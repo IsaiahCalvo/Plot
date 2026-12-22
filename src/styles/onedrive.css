@@ -25,28 +25,79 @@
   margin-bottom: 8px;
 }
 
+.onedrive-modal [data-search],
+.onedrive-modal [data-shared-link] {
+  align-items: flex-end;
+}
+
+.onedrive-modal label { margin-bottom: 0; }
+
+.onedrive-modal [data-search] label,
+.onedrive-modal [data-shared-link] label {
+  flex: 1 1 160px;
+}
+
+.onedrive-modal [role="status"] {
+  min-height: 1.5em;
+}
+
 .onedrive-modal strong {
   overflow-wrap: anywhere;
 }
 
 .onedrive-modal ul {
   list-style: none;
+  margin: 0;
   padding: 4px;
-  max-height: min(40dvh, 320px);
+  /* One height, so nothing jumps from folder to folder. */
+  height: min(40dvh, 320px);
   overflow: auto;
   border: 1px solid var(--hairline-strong);
+  border-radius: 6px;
 }
 
-.onedrive-modal li + li {
-  margin-top: 4px;
+.onedrive-modal.is-save ul {
+  height: min(26dvh, 200px);
 }
 
-.onedrive-modal li button {
+.onedrive-modal [data-save] {
+  align-items: flex-end;
+  margin-top: 12px;
+}
+
+.onedrive-modal [data-save] label:last-of-type {
+  flex: 1 1 180px;
+}
+
+.onedrive-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
   width: 100%;
-  justify-content: flex-start;
+  min-height: 32px;
+  padding: 6px 10px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--ink);
+  font: 13px / 16px var(--font-ui);
   text-align: left;
-  white-space: normal;
   overflow-wrap: anywhere;
+  cursor: pointer;
+  transition: background-color var(--motion-state) var(--ease-out);
+}
+
+.onedrive-row > span { min-width: 0; }
+.onedrive-row > .ic { flex: none; color: var(--ink-muted); }
+@media (hover: hover) { .onedrive-row:hover { background: var(--fill); } }
+.onedrive-row:active { background: var(--pressed); transition: none; }
+.onedrive-row:focus-visible { outline: none; box-shadow: var(--focus-ring); }
+@media (pointer: coarse) { .onedrive-row { min-height: 44px; } }
+
+.onedrive-modal [data-conflict] {
+  display: flex;
+  gap: 8px;
+  margin-top: 8px;
 }
 
 .onedrive-modal [hidden] {

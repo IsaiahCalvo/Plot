@@ -11,7 +11,7 @@ export type IdentityLike = {
   readonly identity_data?: Record<string, unknown> | null;
 };
 
-export type AccountAction = "sign-in" | "link" | "unlink" | null;
+export type AccountAction = "sign-in" | "link" | "unlink" | "check" | null;
 
 export type AccountRow = {
   readonly id: "kalvoe" | "microsoft" | "google";
@@ -39,26 +39,34 @@ export function accountRows(input: {
   microsoftDrive: boolean;
   googleDrive: boolean;
   googleShown: boolean;
+  /** The Google account Google Drive is linked with. */
+  googleEmail?: string | null;
+  /** The server could not say whether Google Drive is linked. */
+  googleUnknown?: boolean;
 }): AccountRow[] {
   const rows: AccountRow[] = [];
   rows.push(input.email
     ? { id: "kalvoe", name: "Kal Voe account", status: `Signed in as ${input.email}`, linked: true, action: null, blocked: false, identities: [], drive: false }
     : { id: "kalvoe", name: "Kal Voe account", status: "Not signed in", linked: false, action: "sign-in", blocked: false, identities: [], drive: false });
   const only = input.identities.length <= 1;
-  const company = (id: "microsoft" | "google", name: string, provider: string, drive: boolean, driveName: string): AccountRow => {
+  const company = (id: "microsoft" | "google", name: string, provider: string, drive: boolean, driveName: string, driveEmail = "", unknown = false): AccountRow => {
     const signIns = input.identities.filter((entry) => entry.provider === provider);
+    if (unknown) {
+      // No answer is not "Not linked": saying so sends people to link again.
+      return { id, name, status: `Could not check ${driveName}. Check your connection.`, linked: false, action: "check", blocked: false, identities: [], drive: false };
+    }
     if (!signIns.length && !drive) {
       return { id, name, status: "Not linked", linked: false, action: input.email || id === "microsoft" ? "link" : null, blocked: false, identities: [], drive: false };
     }
-    const who = emailOf(signIns[0]);
+    const who = driveEmail || emailOf(signIns[0]);
     const parts = [signIns.length ? "sign-in" : "", drive ? driveName : ""].filter(Boolean).join(" and ");
     const status = `${who ? `Linked as ${who}` : "Linked"} · ${parts}`;
     const blocked = signIns.length > 0 && only && !drive;
     return { id, name, status, linked: true, action: "unlink", blocked, identities: only ? [] : signIns, drive };
   };
   rows.push(company("microsoft", "Microsoft", "azure", input.microsoftDrive, "OneDrive"));
-  if (input.googleShown || input.googleDrive || input.identities.some((entry) => entry.provider === "google")) {
-    rows.push(company("google", "Google", "google", input.googleDrive, "Google Drive"));
+  if (input.googleShown || input.googleDrive || input.googleUnknown || input.identities.some((entry) => entry.provider === "google")) {
+    rows.push(company("google", "Google", "google", input.googleDrive, "Google Drive", input.googleEmail ?? "", input.googleUnknown));
   }
   return rows;
 }
@@ -77,6 +85,7 @@ const WORDS: Record<Exclude<AccountAction, null>, (row: AccountRow) => string> =
   "sign-in": () => "Sign in",
   link: (row) => `Link ${row.name}`,
   unlink: () => "Unlink",
+  check: () => "Try again",
 };
 
 /** One row per account. A held-back Unlink says why in words under the status, never only in a tooltip. */

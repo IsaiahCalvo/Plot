@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { crossAppImportUrl } from "../src/shell/home-import.ts";
+import { crossAppImportUrl, readProjectAssets } from "../src/shell/home-import.ts";
 import { homeCrossAppAssetsHtml } from "../src/shell/home.ts";
 import { renderLandingDeskHtml } from "../src/sheet/chrome-ui.ts";
 import { downloadSurveyAsset, usesSurveyPdf, type CrossAppAsset } from "../src/suite/suite-transfer.ts";
@@ -104,4 +104,18 @@ it("offers Google Drive once you are signed in to Kal Voe, whatever the Picker k
   };
   expect(await signedInAs(null, "test")).toBe(false);
   expect(await signedInAs("u1", "")).toBe(true);
+});
+
+it("reads a few projects at a time, and stops when the window closes (#900)", async () => {
+  const ids = Array.from({ length: 81 }, (_, i) => `p${i}`);
+  let now = 0;
+  let most = 0;
+  const read = vi.fn(async (_id: string) => { most = Math.max(most, ++now); await new Promise((done) => setTimeout(done, 1)); now -= 1; return [survey]; });
+  const got: string[] = [];
+  await readProjectAssets(ids, read, (id) => { got.push(id); return true; });
+  expect(most).toBe(6);
+  expect(got.sort()).toEqual([...ids].sort());
+  read.mockClear();
+  await readProjectAssets(ids, read, () => false);
+  expect(read.mock.calls.length).toBeLessThanOrEqual(6);
 });

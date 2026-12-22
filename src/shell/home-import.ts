@@ -72,6 +72,25 @@ export function homeImportBodyHtml(options: { storageOnly: boolean; email: strin
   return `<div class="home-import">${create}${account}${cloud}${device}</div>`;
 }
 
+const ASSET_READS_AT_ONCE = 6;
+const ASSETS_KEPT_MS = 30_000;
+/** Each project's files as last read: opening the window again right away asks nothing (#900). */
+const assetCache = new Map<string, { at: number; rows: CrossAppAsset[] }>();
+function freshAssets(email: string | null, projectId: string): CrossAppAsset[] | undefined {
+  const kept = assetCache.get(`${email}:${projectId}`);
+  return kept && Date.now() - kept.at < ASSETS_KEPT_MS ? kept.rows : undefined;
+}
+
+/** Read each project's files, a few projects at once, until `got` says the window has closed. */
+export async function readProjectAssets(projectIds: readonly string[], read: (projectId: string) => Promise<CrossAppAsset[]>, got: (projectId: string, rows: CrossAppAsset[]) => boolean): Promise<void> {
+  const waiting = [...projectIds];
+  let open = true;
+  const next = async (): Promise<void> => {
+    for (let id = waiting.shift(); id !== undefined && open; id = waiting.shift()) open = got(id, await read(id)) && open;
+  };
+  await Promise.all(Array.from({ length: ASSET_READS_AT_ONCE }, next));
+}
+
 export function showHomeImport(options: {
   storageOnly: boolean;
   email: string | null;
@@ -181,7 +200,48 @@ export function showHomeImport(options: {
     const tabs = [...card.querySelectorAll<HTMLButtonElement>("[data-import-app]")];
     const openApp = card.querySelector<HTMLAnchorElement>("[data-home-import-open-app]");
     let current: CrossAppAsset["app"] = "survey";
-    let assets: { project: typeof options.projects[number]; rows: CrossAppAsset[] }[] | undefined;
+    // Each project's files, filled in as they arrive. Rows show in project order, so a late one never pushes a row down.
+    const assets: (CrossAppAsset[] | undefined)[] = options.projects.map((project) => freshAssets(options.email, project.id));
+    let list = document.createElement("ul");
+    let shown = 0;
+    const rowOf = (project: typeof options.projects[number], asset: CrossAppAsset) => {
+      const app = current === "survey" ? "Survey" : "Walkthru";
+      const row = document.createElement("li");
+      row.innerHTML = `<span>${esc(asset.name)}<small>${esc(project.name)}</small></span>`;
+      if (usesSurveyPdf(asset)) {
+        const action = document.createElement("button");
+        action.type = "button";
+        action.className = "home-dialog-btn";
+        action.textContent = "Import into Plot";
+        action.onclick = () => void importPdf(project.id, asset);
+        row.append(action);
+      } else {
+        const action = document.createElement("a");
+        action.className = "home-dialog-btn";
+        const href = (project.editable || asset.app === "survey") && crossAppImportUrl(project.id, asset);
+        action.href = href || crossAppDocumentUrl(project.id, asset).href;
+        action.textContent = href ? "Import into Plot" : `Open in ${app}`;
+        row.append(action);
+      }
+      return row;
+    };
+    const more = document.createElement("p");
+    more.setAttribute("role", "status");
+    const extend = () => {
+      while (shown < assets.length && assets[shown]) {
+        const project = options.projects[shown]!;
+        list.append(...assets[shown]!.filter((asset) => asset.app === current).map((asset) => rowOf(project, asset)));
+        shown += 1;
+      }
+      if (list.childElementCount && !list.isConnected) results.prepend(list);
+      const done = shown === assets.length;
+      const app = current === "survey" ? "Survey" : "Walkthru";
+      const words = !done ? `Loading ${app} files…`
+        : list.childElementCount ? "" : current === "survey" ? "No Survey documents in your shared projects." : "No Walkthru documents yet.";
+      more.textContent = words;
+      if (words) results.append(more);
+      else more.remove();
+    };
     const paint = () => {
       const app = current === "survey" ? "Survey" : "Walkthru";
       results.setAttribute("aria-label", `${app} files`);
@@ -189,47 +249,24 @@ export function showHomeImport(options: {
         openApp.textContent = `Open ${app}`;
         openApp.href = suiteAppOrigin(current, isNightly());
       }
-      if (!assets) {
-        results.innerHTML = `<p role="status">Loading ${app} files…</p>`;
-        return;
-      }
-      const rows = assets.flatMap(({ project, rows: each }) => each.filter((row) => row.app === current).map((asset) => ({ project, asset })));
-      if (!rows.length) {
-        results.innerHTML = `<p>${current === "survey" ? "No Survey documents in your shared projects." : "No Walkthru documents yet."}</p>`;
-        return;
-      }
-      const list = document.createElement("ul");
+      list = document.createElement("ul");
       list.className = "home-import-list";
-      for (const { project, asset } of rows) {
-        const row = document.createElement("li");
-        row.innerHTML = `<span>${esc(asset.name)}<small>${esc(project.name)}</small></span>`;
-        if (usesSurveyPdf(asset)) {
-          const action = document.createElement("button");
-          action.type = "button";
-          action.className = "home-dialog-btn";
-          action.textContent = "Import into Plot";
-          action.onclick = () => void importPdf(project.id, asset);
-          row.append(action);
-        } else {
-          const action = document.createElement("a");
-          action.className = "home-dialog-btn";
-          const href = (project.editable || asset.app === "survey") && crossAppImportUrl(project.id, asset);
-          action.href = href || crossAppDocumentUrl(project.id, asset).href;
-          action.textContent = href ? "Import into Plot" : `Open in ${app}`;
-          row.append(action);
-        }
-        list.append(row);
-      }
-      results.replaceChildren(list);
+      shown = 0;
+      results.replaceChildren();
+      extend();
     };
     for (const tab of tabs) tab.onclick = () => {
       current = tab.dataset.importApp === "walkthru" ? "walkthru" : "survey";
       tabs.forEach((button) => button.setAttribute("aria-pressed", String(button === tab)));
       paint();
     };
-    void Promise.all(options.projects.map(async (project) => ({
-      project, rows: await listProjectCrossAppAssets(project.id),
-    }))).then((rows) => { assets = rows; if (card.isConnected) paint(); });
+    // A few projects at a time: an account with 81 projects used to send 162 requests at once (#900).
     paint();
+    void readProjectAssets(options.projects.filter((_, index) => !assets[index]).map((project) => project.id), listProjectCrossAppAssets, (projectId, rows) => {
+      assets[options.projects.findIndex((project) => project.id === projectId)] = rows;
+      assetCache.set(`${options.email}:${projectId}`, { at: Date.now(), rows });
+      if (card.isConnected) extend();
+      return card.isConnected;
+    });
   }
 }
