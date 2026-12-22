@@ -243,7 +243,7 @@ export function docRemoteRowHtml(plot: LandingPlot, look: RowLook = DEFAULT_LOOK
               <span class="home-c-thumb">${rowIconThumbHtml("file")}</span>
               <span class="home-c-file landing-row-name"><span class="landing-row-title">${esc(name)}</span>${plot.remote?.available ? "" : `<span class="home-row-note">File pending</span>`}</span>
               ${look.keys.map((key) => columnCellHtml(key, plot, look)).join("")}
-              <span class="home-c-more"></span>
+              <span class="home-c-more"></span>${phoneLineHtml(plot, look)}
             </div>${look.keys.includes("labels") ? `<span class="home-row-labels">${labelCellHtml(markKey(plot), plot.labels ?? [], look.density === "compact", name)}</span>` : ""}${copy}
           </li>`;
 }
@@ -367,7 +367,7 @@ export function teamHtml(projectId: string): string {
  * button. The list pads it 96px from the top (none yet) or 48px (none match).
  */
 export function homeEmptyStateHtml(input: {
-  glyph: "sDoc" | "sSearch" | "sTag" | "sShare" | "sUsers" | "sClock" | "sFolder";
+  glyph: "sDoc" | "sSearch" | "sTag" | "sShare" | "sUsers" | "sClock" | "sFolder" | "sTemplate";
   line: string;
   description?: string;
   action?: { label: string; attr: string };
