@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { describe, expect, it, vi } from "vitest";
 import { applyAction, createProject } from "../src/document/index.ts";
 import { findSheet } from "../src/document/sheet.ts";
@@ -114,5 +115,15 @@ describe("what shows while drawing (KAL-972)", () => {
     } finally {
       vi.unstubAllGlobals();
     }
+  });
+});
+
+describe("a press on empty plan with nothing picked (KAL-972)", () => {
+  // The paint it asked for rebound the desk under the press, and the first window drag after going
+  // into the plan drew no box and picked nothing.
+  it("paints nothing", () => {
+    const main = readFileSync(new URL("../src/main.ts", import.meta.url), "utf8");
+    expect(main).toMatch(/async function selectMarker[\s\S]{0,700}markerId === null && state\.document\.selection\.kind === "none"\) \{\n {4}return;/);
+    expect(main).toMatch(/async function selectItems[\s\S]{0,1200}items\.length === 0 && !placing && before\.selection\.kind === "none" && !state\.selectedDeviceId\) return;/);
   });
 });

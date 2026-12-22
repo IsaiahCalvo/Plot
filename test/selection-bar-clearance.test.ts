@@ -1,5 +1,6 @@
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { unobstructedBarSpot } from "../src/sheet/selection-bar-pick.ts";
+import { FLOATING_CHROME, unobstructedBarSpot } from "../src/sheet/selection-bar-pick.ts";
 
 describe("selection bar clearance", () => {
   const view = { left: 0, top: 0, right: 600, bottom: 400 };
@@ -17,5 +18,9 @@ describe("selection bar clearance", () => {
   });
   it("hides when there is no room on any side", () => {
     expect(unobstructedBarSpot(preferred, view, [view], 120, 36, 8)).toBeNull();
+  });
+  it("keeps off the Viewport strip, whose Done it used to cover (KAL-972)", () => {
+    expect(FLOATING_CHROME.split(", ")).toEqual(["[data-sheet-tab-rail]", ".mode-strip", "[data-dock]"]);
+    expect(readFileSync(new URL("../src/sheet/selection-bar.ts", import.meta.url), "utf8")).toContain("querySelectorAll(FLOATING_CHROME)");
   });
 });

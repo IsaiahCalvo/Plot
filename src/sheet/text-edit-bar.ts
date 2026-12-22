@@ -11,6 +11,7 @@ import { applyStyleEdit } from "../shell/fill-style-bind.ts";
 import { panelAction } from "../shell/selection-panel.ts";
 import { startAddArrow } from "./callout-arrow-ui.ts";
 import { editDesk, say } from "./edit-command.ts";
+import { FLOATING_CHROME } from "./selection-bar-pick.ts";
 import { textBarHtml, textBarSpot, type TextBarControl, type TextBarFacts } from "./text-edit-bar-html.ts";
 import { commitTextEditor, focusTextEditor, onTextEditChange, restyleTextEditor, textEditTarget } from "./text-edit.ts";
 
@@ -23,8 +24,6 @@ import { commitTextEditor, focusTextEditor, onTextEditChange, restyleTextEditor,
  */
 
 const GAP = 8;
-/** The chrome that floats over the canvas, which the bar keeps off: page tabs, mode strip, dock. */
-const FLOATING_CHROME = "[data-sheet-tab-rail], .mode-strip, [data-dock]";
 let bar: HTMLElement | null = null;
 let frame = 0;
 let lastSpot = "";

@@ -9172,6 +9172,11 @@ async function selectMarker(markerId: string | null): Promise<void> {
   if (state.document.selection.kind === "marker" && state.document.selection.markerId === markerId) {
     return;
   }
+  // Every press on empty plan clears the Marker pick. With nothing picked that repainted the desk
+  // under the press, and the first window drag after going into the plan was lost (KAL-972).
+  if (markerId === null && state.document.selection.kind === "none") {
+    return;
+  }
   state.selectedDeviceId = null;
   try {
     state.document = applyTracked({
@@ -9843,6 +9848,8 @@ async function selectItems(items: readonly PickItem[]): Promise<void> {
   if (!(items.length === 1 && (items[0]!.kind === "device" || items[0]!.kind === "shape"))) {
     noteStack(null);
   }
+  // A press on empty plan with nothing picked changes nothing, so it paints nothing (KAL-972, as `selectMarker`).
+  if (items.length === 0 && !placing && before.selection.kind === "none" && !state.selectedDeviceId) return;
   try {
     state.document = applyTracked({
       document: state.document,
