@@ -28,7 +28,10 @@ export function sanitizeFileName(name: string): string {
 }
 
 export function assertSafeRelativeName(name: string, label: string): string {
-  return label === "Job folder" ? validateJobFolderName(name) : validatePlotName(name, label);
+  if (label === "Job folder") return validateJobFolderName(name);
+  // The length counts the job's name, not Plot's own ".plt" after it: a Project named with all 80 letters could never save again.
+  const ending = /\.plt$/i.exec(name.trim())?.[0] ?? "";
+  return validatePlotName(ending ? name.trim().slice(0, -ending.length) : name, label) + ending;
 }
 
 export function resolveUnderRoot(root: string, relativePath: string): string {

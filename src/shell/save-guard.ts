@@ -20,6 +20,7 @@ import { jobLock } from "./job-lock.ts";
 import { hideBanner, pulseBanner, showBanner } from "./save-banner.ts";
 import { lastClashAt, mergeOutsideEdit } from "../document/merge-outside.ts";
 import { NO_BACKUP_ADVICE, UPDATE_ADVICE, newerVersionIn } from "../document/file-errors.ts";
+import { PLOT_NAME_MAX } from "../document/names.ts";
 
 export type SaveInput = { jobFolder: string; fileName: string; document: PlotDocument; waitForCommit?: boolean };
 export type SaveReply = { path: string; revision: string; document?: PlotDocument; /** Words the desk shows instead of its own after this save. */ notice?: string; /** The job's Excel held edits, so the save left it. */ excelKept?: boolean };
@@ -177,10 +178,12 @@ async function diskIsLastAttempt(path: string): Promise<boolean> {
   }
 }
 
-function copyName(fileName: string, now = new Date()): string {
+/** The copy's own name, never past the length Plot saves: a long job name gives up its end, not the copy. */
+export function copyName(fileName: string, now = new Date()): string {
   const pad = (n: number): string => String(n).padStart(2, "0");
   const stamp = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())} ${pad(now.getHours())}.${pad(now.getMinutes())}`;
-  return `${fileName.replace(/\.plt$/i, "")} (my copy ${stamp}).plt`;
+  const ending = ` (my copy ${stamp})`;
+  return `${fileName.replace(/\.plt$/i, "").slice(0, PLOT_NAME_MAX - ending.length).trimEnd()}${ending}.plt`;
 }
 
 /** Write what is on screen to a new file beside the job, and edit that one from now on. */
