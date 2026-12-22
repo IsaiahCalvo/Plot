@@ -1,7 +1,7 @@
 import { safeUnzip } from "./safe-unzip.ts";
-import { strFromU8, strToU8, zipSync } from "fflate";
+import { strToU8, zipSync } from "fflate";
 import type { CellObject, WorkBook, WorkSheet } from "xlsx";
-import { parseDelimited } from "./delimited.ts";
+import { parseDelimited, tableText } from "./delimited.ts";
 import { headingKey } from "./tables/old-headings.ts";
 
 function xmlEscape(value: string): string {
@@ -315,7 +315,7 @@ function fromHeader(rows: string[][]): string[][] {
 export async function readXlsxSheet(bytes: Uint8Array, checkRange?: WorkbookRangeCheck): Promise<string[][]> {
   if (!isWorkbookBytes(bytes)) {
     if (checkRange) throw new Error("Plot could not read this workbook. Save it as XLSX, CSV or TSV and try again.");
-    return fromHeader(parseDelimited(strFromU8(bytes)));
+    return fromHeader(parseDelimited(tableText(bytes)));
   }
   // Loaded on the first import only: SheetJS is ~400 kB, and most sessions never read a workbook.
   return readXlsxSheetWith(await import("xlsx"), bytes, checkRange);
@@ -324,7 +324,7 @@ export async function readXlsxSheet(bytes: Uint8Array, checkRange?: WorkbookRang
 /** readXlsxSheet with SheetJS already loaded: the server reads the job's Excel before it writes over it. */
 export function readXlsxSheetWith(sheetjs: SheetJs, bytes: Uint8Array, checkRange?: WorkbookRangeCheck): string[][] {
   if (!isWorkbookBytes(bytes)) {
-    return fromHeader(parseDelimited(strFromU8(bytes)));
+    return fromHeader(parseDelimited(tableText(bytes)));
   }
   let book: WorkBook;
   try {

@@ -4,7 +4,7 @@ import { readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { autoRoomsFor, withAutoLocations, type AutoRooms } from "../document/auto-location.ts";
 import { planRoomsCli } from "./plan-rooms-cli.ts";
-import { parseDelimited } from "../document/delimited.ts";
+import { parseDelimited, tableText } from "../document/delimited.ts";
 import type { PlotAction, PlotDocument } from "../document/model.ts";
 import { serializePatchingTsv, serializePatchingXlsx } from "../document/patching.ts";
 import { serializeScheduleTsv, serializeScheduleXlsx } from "../document/schedule.ts";
@@ -99,11 +99,11 @@ export function scheduleNote(ctx: Ctx, args: Args) {
 }
 
 /** The file's rows as text: a workbook's first tab, or CSV and TSV (the delimiter told from the text). */
-async function fileRows(file: string): Promise<string[][]> {
+export async function fileRows(file: string): Promise<string[][]> {
   const bytes = new Uint8Array(readFileSync(file));
   if (/\.(xlsx|xls|ods)$/i.test(file)) return readXlsxSheet(bytes);
   // A .csv is commas even when a cell holds a tab; a .tsv is tabs; any other text file is told from its text.
-  return parseDelimited(new TextDecoder().decode(bytes), /\.csv$/i.test(file) ? "," : /\.tsv$/i.test(file) ? "\t" : "auto");
+  return parseDelimited(tableText(bytes), /\.csv$/i.test(file) ? "," : /\.tsv$/i.test(file) ? "\t" : "auto");
 }
 
 function keepOf(args: Args): "mine" | "excel" | undefined {
