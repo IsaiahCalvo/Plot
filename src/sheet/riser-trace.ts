@@ -32,6 +32,7 @@ import { riserAlignMoves, type LabelMove } from "./riser-align.ts";
 import type { AlignTo } from "../document/edit-arrange.ts";
 import { bindDiagramPage } from "./diagram-page.ts";
 import { writeSheetCss } from "./write-sheet-css.ts";
+import { screenMatrix } from "./screen-matrix.ts";
 
 /**
  * Every riser line traces back to real cables. Hover lights the whole run;
@@ -191,7 +192,7 @@ const MAX_IN = RISER_MOVE_MAX_IN;
 
 function inchesPerPx(page: SVGSVGElement): number {
   const svg = page.isConnected ? page : document.querySelector<SVGSVGElement>("svg.riser-sheet") ?? page;
-  const m = svg.getScreenCTM();
+  const m = screenMatrix(svg);
   return m && m.a > 0 ? 1 / m.a : 0;
 }
 
@@ -1201,7 +1202,7 @@ export function riserHitWidth(): string {
 function syncHitWidth(): void {
   const svg = document.querySelector<SVGSVGElement>("[data-desk] svg.riser-sheet");
   if (!svg || (svg === hitPage && !hitStale)) return;
-  const a = svg.getScreenCTM()?.a ?? 0;
+  const a = screenMatrix(svg)?.a ?? 0;
   if (!(a > 0)) return;
   hitPage = svg;
   hitStale = false;
