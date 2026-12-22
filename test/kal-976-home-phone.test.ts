@@ -1,3 +1,4 @@
+import { withoutPltExtension } from "../src/document/names.ts";
 import { readFileSync } from "node:fs";
 import postcss, { type AtRule, type Container } from "postcss";
 import { describe, expect, it } from "vitest";
@@ -80,5 +81,11 @@ describe("KAL-976: the shared list that didn't load", () => {
     const suite = { email: "a@b.co", problem: "Your shared jobs didn't load." } as SuiteState;
     expect(suiteNoteHtml(suite)).toMatch(/home-device-note is-problem" role="status">.*didn't load\.<\/span><button type="button" class="p-btn" data-suite-refresh>Try again</);
     expect(suiteNoteHtml({ ...suite, problem: "" })).toBe("");
+  });
+});
+
+describe("KAL-976: names", () => {
+  it("drop marks that flip the reading order (Survey #2543)", () => {
+    expect(withoutPltExtension("x\u202Edesrever.plt")).toBe("xdesrever");
   });
 });

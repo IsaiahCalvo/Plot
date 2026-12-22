@@ -51,5 +51,6 @@ export function validateJobFolderName(name: string): string {
 
 /** "Smith Co.plt" typed as a job name means "Smith Co": Plot adds .plt itself (KAL-614 made Job.plt/Job.plt.plt). */
 export function withoutPltExtension(name: string): string {
-  return name.replace(/\s*\.plt\s*$/i, "");
+  // Hidden marks that flip the reading order go too: they made a name read as another word (Survey #2543).
+  return name.replace(/[\u202A-\u202E\u2066-\u2069]/g, "").replace(/\s*\.plt\s*$/i, "");
 }
