@@ -382,12 +382,23 @@ export function trackingSvg(zoom: number, scale: number | null): string {
   return parts.join("");
 }
 
+let ruler: CanvasRenderingContext2D | null | undefined;
+
+/** The tip's words at 11px, measured: a guess by letter count left a wide black tail after "Polar: 2.01\" at 270°". */
+function tipWidth(text: string): number {
+  if (ruler === undefined && typeof document !== "undefined" && typeof document.createElement === "function") {
+    ruler = document.createElement("canvas").getContext?.("2d") ?? null;
+    if (ruler) ruler.font = `500 11px ${getComputedStyle(document.documentElement).getPropertyValue("--font-ui").trim() || "sans-serif"}`;
+  }
+  return ruler ? ruler.measureText(text).width : text.length * 6.3;
+}
+
 /** The tooltip below and right of the point, upright on the screen in a turned view. */
 function tipSvg(at: Point, text: string, zoom: number): string {
   const view = liveViewportTurn();
   const off = screenDeltaToPlan(px(16, zoom), px(18, zoom), view);
   const h = px(18, zoom);
-  const w = px(text.length * 6.3 + 14, zoom);
+  const w = px(tipWidth(text) + 14, zoom);
   const font = px(11, zoom);
   const x = at.xIn * PX_PER_IN + off.dx;
   const y = at.yIn * PX_PER_IN + off.dy;
