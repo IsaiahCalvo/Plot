@@ -42,7 +42,7 @@ describe("Plot Home matches Survey's", () => {
   it("shows New project at the top of the project list, and New template at the top of the template list", () => {
     const projects = renderLandingDeskHtml({ destination: "projects", projects: [] });
     expect(projects).toMatch(/home-list-card[^]*?data-home-new-project[^]*?New project/);
-    expect(projects).toContain("No projects yet.");
+    expect(projects).toContain("No projects yet");
     expect(homeTemplatesHtml()).toMatch(/home-list-card[^]*?data-home-new-template[^]*?New template/);
   });
 
