@@ -503,16 +503,20 @@
   align-items: center;
   gap: var(--sp-15);
   min-width: 0;
-  height: var(--h-control);
-  padding: 0 var(--sp-2);
+  height: 32px;
+  padding: 0 10px;
+  border: 1px solid var(--edge);
   border-radius: var(--r-control);
-  background: var(--fill);
+  background: var(--desk);
   color: var(--ink-muted);
 }
 
-.tn-search input {
+/* The box around it is the field, so the dialog's own field look (panels.css)
+   comes off the input: with it on, a second box sat inside the first. */
+.dialog-backdrop .dialog .tn-search input[data-tn-text] {
   flex: 1 1 auto;
   min-width: 0;
+  min-height: 0;
   height: 100%;
   padding: 0;
   border: 0;
@@ -524,10 +528,10 @@
 
 /* A typing field takes no ring (Survey): its line firms to text-3 and it
    lifts to raised-2, as panels.css .pp-input does. */
-.tn-search:focus-within {
+.dialog-backdrop .dialog .tn-search:focus-within {
+  border-color: var(--ink-muted);
   outline: none;
   background: var(--fill-2);
-  box-shadow: inset 0 0 0 1px var(--ink-muted);
 }
 
 .dialog-backdrop .dialog label.tn-file-btn {
@@ -725,6 +729,30 @@
 
 .tn-gap {
   flex: 1 1 auto;
+}
+
+/* One height for every pick: each Kind asks a different number of rows, and a
+   window sized to them moved the chips from under the pointer on every click. */
+@media (min-width: 721px) {
+  .dialog-backdrop .dialog.tn-dialog {
+    height: 784px;
+  }
+
+  .tn-body {
+    flex: 1 1 auto;
+    grid-template-rows: minmax(0, 1fr);
+  }
+
+  .tn-results {
+    max-height: none;
+  }
+
+  [data-tn-preview-host],
+  .tn-preview {
+    box-sizing: border-box;
+    height: 100%;
+    min-height: 0;
+  }
 }
 
 @media (max-width: 720px) {
