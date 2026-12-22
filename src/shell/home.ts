@@ -46,7 +46,8 @@ export function homeProjectMessage(account: { ready: boolean; email: string | nu
   if (!account.ready || (account.email && !account.online && !account.problem)) return "Loading shared project…";
   if (!account.email) return "Sign in to open this shared project.";
   if (!account.online) return "Plot couldn't load this shared project.";
-  return "This account doesn't have access to this shared project.";
+  // Plot can't tell the two apart: an archived project and one never shared both come back as not there (Survey #2193).
+  return "Plot can't open this project. It may be in Archive in Survey, or this account doesn't have access to it.";
 }
 
 export function homeTitle(id: HomeDestination): string {

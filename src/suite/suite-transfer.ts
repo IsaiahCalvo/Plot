@@ -1,5 +1,5 @@
 import { isUuid } from "../document/suite-link.ts";
-import { downloadSurveyPdf, suiteRpc, suiteSession } from "./suite-account.ts";
+import { archivedSurveyDocuments, downloadSurveyPdf, suiteRpc, suiteSession } from "./suite-account.ts";
 import { SURVEY_KEY, SURVEY_ORIGIN, SURVEY_URL, WALKTHRU_ORIGIN } from "./suite-config.ts";
 
 const MAX_BYTES = 150 * 1024 * 1024;
@@ -130,11 +130,12 @@ export async function downloadSuiteTransfer(transfer: SuiteTransfer): Promise<{ 
 
 export async function listProjectCrossAppAssets(projectId: string): Promise<CrossAppAsset[]> {
   try {
-    const [assets, listing] = await Promise.all([
+    const [assets, listing, archived] = await Promise.all([
       suiteRpc("suite_list_project_assets", { p_project_id: projectId }) as Promise<{
         data?: { documents?: unknown[]; walkthroughs?: unknown[] }; error?: unknown;
       }>,
       call({ op: "list", projectId }).catch(() => null),
+      archivedSurveyDocuments(projectId),
     ]);
     if (assets.error || !assets.data) return [];
     const ready: { id?: unknown; source_app?: unknown; target_app?: unknown; metadata?: { sourceId?: unknown; mode?: unknown } }[] =
@@ -159,7 +160,7 @@ export async function listProjectCrossAppAssets(projectId: string): Promise<Cros
         ) ?? (app === "survey" ? surveyFallback : undefined);
         return [{ id: row.id, app, name: row.name, transferId: transfer?.id as string | undefined }];
       });
-    return [...collect("survey", documents), ...collect("walkthru", assets.data.walkthroughs)];
+    return [...collect("survey", documents).filter((row) => !archived.has(row.id)), ...collect("walkthru", assets.data.walkthroughs)];
   } catch {
     return [];
   }
