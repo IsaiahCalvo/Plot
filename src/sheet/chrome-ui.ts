@@ -388,7 +388,7 @@ function sortedPlots(plots: readonly LandingPlot[], sort: LandingSort = "saved",
 }
 
 /** The documents whose name, project or labels hold every word of the search ("Search documents and labels"). */
-function matchingPlots(plots: readonly LandingPlot[], query: string): LandingPlot[] {
+export function matchingPlots(plots: readonly LandingPlot[], query: string): LandingPlot[] {
   return plots.filter((plot) => matchesHomeSearch(`${plot.projectName || plot.name.replace(/\.plt$/i, "")} ${plot.projectLabel ?? plot.jobFolder ?? ""}`, plot.labels ?? [], query));
 }
 
@@ -603,6 +603,13 @@ type LandingInput = {
   archive?: ArchiveView;
 };
 
+/** On a phone New project and New template stand beside the search (Survey's row 2); a wide screen has them on the list card. */
+function phoneNewButtonHtml(destination: HomeDestination): string {
+  if (destination !== "projects" && destination !== "templates") return "";
+  const kind = destination === "projects" ? "project" : "template";
+  return `<button type="button" class="p-btn is-primary home-phone-only home-phone-new" data-home-new-${kind}>${icon("plus", 16)}New ${kind}</button>`;
+}
+
 const NO_ARCHIVE: ArchiveView = { query: "", sort: "archived", selectMode: false, selected: new Set(), picked: null, archivedAt: {} };
 
 const countWords = homeCount;
@@ -656,7 +663,7 @@ function documentsPageHtml(input: LandingInput, plots: readonly LandingPlot[]): 
   }
   // Two or more picked with Ctrl or Shift (not Select mode): Survey's "N selected" pane takes the Preview's place.
   const bulk = !extras.selectMode && extras.selected.size >= 2 ? shown.filter((plot) => !plot.remote && extras.selected.has(docKey(plot))) : [];
-  const picked = input.previewClosed || extras.selectMode || bulk.length >= 2 ? undefined : plots.find((plot) => plot.path === input.picked) ?? shown[0];
+  const picked = input.previewClosed || bulk.length >= 2 ? undefined : plots.find((plot) => plot.path === input.picked) ?? shown[0];
   const pane = bulk.length >= 2 && !input.previewClosed
     ? bulkPaneHtml(bulk, { canDelete: Boolean(input.canDelete), canShare: Boolean(input.account?.rows) })
     : picked ? docPreviewHtml(picked, { suite: input.account?.rows, canDelete: Boolean(input.canDelete) }) : "";
@@ -691,7 +698,7 @@ function projectsPageHtml(input: LandingInput, plots: readonly LandingPlot[]): s
   const list = create + `<div class="home-list-body" data-home-project-list>${input.loading && projects.length === 0
     ? homeListSkeletonHtml(4, "Loading Projects…")
     : projects.length === 0
-      ? `<p class="landing-empty-note home-pad">No projects yet.</p>`
+      ? homeEmptyStateHtml({ glyph: "sFolder", line: "No projects yet", pad: 48 })
       : projectsHtml(projects, selected?.id ?? null, input.projectQuery ?? "")}</div>`;
   // The detail card's head: Survey's 64px row, the name 22/700 on the left and its 28px buttons on the right.
   // The picked project's own document search stays, in the card's head as Walkthru's (it narrows this project's files).
@@ -706,7 +713,7 @@ function projectsPageHtml(input: LandingInput, plots: readonly LandingPlot[]): s
   const body = input.projectMessage
     ? `<p class="landing-empty-note home-pad" role="status">${escapeAttr(input.projectMessage)}</p>`
     : !selected
-      ? `<p class="landing-empty-note home-pad">Pick a project to see its documents.</p>`
+      ? homeEmptyStateHtml({ glyph: "sFolder", line: "Pick a project to see its documents.", pad: 96 })
       : `
               ${input.projectReadOnly ? '<p class="landing-empty-note home-pad">You can view this project. Ask an editor to add documents.</p>' : ""}
               ${input.walkToReview ? `<p class="landing-note home-pad"><button type="button" class="p-btn is-primary" data-review-walk ${input.loadingWalk ? "disabled" : ""}>${input.loadingWalk ? "Loading walkthrough…" : "Review walkthrough from Walkthru"}</button></p>` : ""}
@@ -754,7 +761,7 @@ export function renderLandingDeskHtml(input: LandingInput = {}): string {
   const archive = input.archive ?? NO_ARCHIVE;
   const count = destination === "documents" && extras.selectMode ? `${extras.selected.size} selected`
     : destination === "archive" && archive.selectMode ? `${archive.selected.size} selected`
-    : destination === "documents" ? (input.loading && plots.length === 0 ? "" : countWords(plots.length, "file"))
+    : destination === "documents" ? (input.loading && plots.length === 0 ? "" : countWords(matchingPlots(plots, input.query ?? "").length, "file"))
     : destination === "archive" ? (input.loading && plots.length === 0 ? "" : countWords(plots.length, "item"))
     : destination === "projects" ? (input.loading && !input.projects?.length ? "" : countWords(input.projects?.length ?? 0, "project"))
       : destination === "templates" ? homeTemplatesCountText()
@@ -768,7 +775,7 @@ export function renderLandingDeskHtml(input: LandingInput = {}): string {
       : library
         ? headSearchHtml(destination === "blocks" ? "Blocks" : destination === "typicals" ? "Typicals" : "Templates", "", "data-home-filter")
         : destination === "archive"
-          ? headSearchHtml("Archive", archive.query, "data-home-archive-search", !plots.length)
+          ? headSearchHtml("Archive", archive.query, "data-home-archive-search")
           : "";
   // The rail's Documents fold: open as remembered, or by itself while a shared view is picked.
   const docsView = destination === "documents" ? input.docsView ?? "all" : "all";
@@ -802,6 +809,7 @@ export function renderLandingDeskHtml(input: LandingInput = {}): string {
               <div class="home-head-actions">
                 ${library ? templateTabsHtml(destination) : ""}
                 ${search}
+                ${phoneNewButtonHtml(destination)}
                 ${destination === "documents" ? documentActionsHtml(input, plots.length === 0) : ""}
                 ${destination === "archive" && plots.length ? archiveSortHtml(archive.sort) : ""}
               </div>

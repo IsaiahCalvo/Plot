@@ -41,7 +41,7 @@ function esc(value: string): string {
 
 export function homeImportBodyHtml(options: { storageOnly: boolean; email: string | null; newProject: boolean; open: boolean; google: boolean; googleConnected: boolean; microsoftConnected: boolean }): string {
   const create = options.storageOnly ? "" : `<section aria-label="Create in Plot"><div class="home-import-actions">
-      <button type="button" class="home-dialog-btn" data-home-blank>New document</button>
+      <button type="button" class="home-dialog-btn" data-home-blank autofocus>New document</button>
       ${options.newProject ? '<button type="button" class="home-dialog-btn" data-home-new-project>New project</button>' : ""}
       ${options.open ? '<button type="button" class="home-dialog-btn" data-home-open>Open existing document…</button>' : ""}
     </div></section>`;

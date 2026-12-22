@@ -41,7 +41,7 @@ import { showTabularImport } from "./shell/tabular-import-modal.ts";
 import { openSaveJobTemplate } from "./shell/job-template-save.ts";
 import { bindJobTemplates, jobFromPickedTemplate, jobTemplateDocument, jobTemplateStartHtml, pickedJobTemplate, pickHomeTemplate, homePickedTemplate, refreshJobTemplates, resetJobTemplateStart } from "./shell/job-templates.ts";
 import { projectDropListHtml, readProjectOrder, writeProjectOrder } from "./shell/home.ts";
-import { accountInitials, accountMenuHtml, accountMenuState, accountName, avatarFill, sectionMenuState, setAccountMenu, setSectionMenu, bindHomeLibrary, homeProjects, toggleHomeLabels, LOCAL_DRAWINGS, localGroupFolder, homeProjectId, homeProjectMessage, homeLibraryCountText, homeTypicalsHtml, projectsHtml, type HomeDestination } from "./shell/home.ts";
+import { homeCount, accountInitials, accountMenuHtml, accountMenuState, accountName, avatarFill, sectionMenuState, setAccountMenu, setSectionMenu, bindHomeLibrary, homeProjects, toggleHomeLabels, LOCAL_DRAWINGS, localGroupFolder, homeProjectId, homeProjectMessage, homeLibraryCountText, homeTypicalsHtml, projectsHtml, type HomeDestination } from "./shell/home.ts";
 import { listProjectMembers } from "./suite/suite-account.ts";
 import { docName, editedDate, formatSize, phoneMetaText, projectTeam, setProjectTeam, teamHtml } from "./shell/home-docs.ts";
 import { bindSwipeRows, isPhone as isPhoneHome, openDetailsSheet, pushBackLayer, showMenuHtml, type SwipeAction } from "./shell/home-phone.ts";
@@ -354,7 +354,9 @@ import {
 import {
   CHROME_CLOSED,
   clearPortaledPopovers,
+  countHtml,
   isChromeMenu,
+  matchingPlots,
   renderCreateProjectDialogHtml,
   renderFileMenuHtml,
   renderLandingDeskHtml,
@@ -1200,6 +1202,8 @@ function saveLabelBook(book: LabelBook): void {
 
 /** The Project New Document makes its job in; null for New Project (KAL-907: both buttons show on Projects). */
 let createIn: string | null = null;
+/** The Create dialog's own heading, when it is not New Document (New template). */
+let createTitle: string | null = null;
 let pendingWalk = readWalkTransfer(window.location.search);
 let attemptedWalk: WalkTransfer | null = null;
 let loadingWalk = false;
@@ -1926,6 +1930,12 @@ function redrawLandingRows(): void {
   bindCopyButtons(results);
   // The new rows' page pictures: the ones already drawn are in the markup; the rest are asked for as they come into view.
   fillHomePreviews(results);
+  if (inProject) return;
+  // Survey counts what the search leaves, and shuts the Preview while nothing matches.
+  const found = matchingPlots(plots, landingView.query).length;
+  const count = document.querySelector<HTMLElement>('.home-head .home-count');
+  if (count && !extras.selectMode) count.innerHTML = countHtml(homeCount(found, "file"));
+  results.closest(".home-ledger.has-preview")?.classList.toggle("is-shut", found === 0);
 }
 
 /** Keep the full label for screen readers while the phone toolbar gets a shorter hint. */
@@ -3372,7 +3382,7 @@ function bindHome(): void {
     } else if (target?.closest("[data-home-new-template]")) {
       // A job template is a job set up the way you like: make the job, then
       // name it as a template so it shows here at once (KAL-917).
-      openCreateDialog(undefined, "New template");
+      openCreateDialog(undefined, "New template", null, null, "New template");
       afterCreate = () => openSaveJobTemplate(() => void refreshJobTemplates());
     } else if (target?.closest("[data-home-settings]")) {
       openSettings();
@@ -5017,7 +5027,7 @@ function appHtml(): string {
   const createDialog =
     state.fileDialog === "create"
       ? renderCreateProjectDialogHtml({
-          title: !state.document && createIn ? "New Document" : undefined,
+          title: createTitle ?? undefined,
           jobFolder: state.jobFolder,
           projectName: state.projectName,
           jobFolders: state.jobFolders,
@@ -11494,7 +11504,8 @@ let nameFollowsFolder = true;
 /** The open job's folder and name while the Create dialog is up. */
 let createStash: { jobFolder: string; projectName: string } | null = null;
 
-function openCreateDialog(template?: string, title?: string, plan: File | null = null, inProject: string | null = null): void {
+function openCreateDialog(template?: string, title?: string, plan: File | null = null, inProject: string | null = null, heading: string | null = null): void {
+  createTitle = heading;
   microsoftNewPlan = plan;
   afterCreate = null;
   createIn = state.document ? null : inProject;

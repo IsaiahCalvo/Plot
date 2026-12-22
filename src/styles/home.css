@@ -841,6 +841,7 @@
   height: 28px;
   border: 1px solid var(--edge);
   border-radius: 6px;
+  color: var(--ink);
 }
 #app .home-preview-actions :is(.home-row-more, .home-preview-share) > .ic { width: 16px; height: 16px; }
 
@@ -1348,11 +1349,12 @@
   }
   .home-head-title { display: contents; max-width: none; }
   .home-head-title > .landing-title { display: none; }
-  .home-section { display: block; grid-column: 1; grid-row: 1; align-self: baseline; min-width: 0; }
+  /* .home-head outranks the desktop rules further down the file, which come later at one class. */
+  .home-head .home-section { display: block; grid-column: 1; grid-row: 1; align-self: baseline; min-width: 0; }
   .home-count-band { display: contents; }
   .home-count { grid-column: 2; grid-row: 1; align-self: baseline; min-width: 0; margin: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .home-count-tools { display: contents; }
-  .home-filter-anchor { display: none; }
+  .home-head .home-count-tools { display: contents; }
+  .home-head .home-filter-anchor { display: none; }
   #app .home-select-btn { position: relative; grid-column: 3; grid-row: 1; justify-self: end; min-width: 44px; height: 28px; }
   #app .home-select-btn::after { content: ""; position: absolute; inset: -8px 0; }
   /* Select mode: Done stays where Select was; the bulk actions take row 2 and scroll sideways. */
@@ -1388,13 +1390,16 @@
     flex-wrap: nowrap;
   }
   .home-head-actions > * { flex: none; }
+  /* Templates' three tabs take a line of their own, so the search keeps its words. */
+  .home-head-actions:has(> .home-tabs) { flex-wrap: wrap; row-gap: 12px; }
+  .home-head-actions > .home-tabs { flex: 1 0 100%; }
   .home-head-actions .home-search { position: relative; flex: 1 1 0; width: auto; min-width: 0; height: 28px; }
   .home-head-actions .home-search::after { content: ""; position: absolute; inset: -5px 0 -13px; z-index: -1; }
   .home-head-actions .home-export-list { display: none; }
   /* The gold action is the desktop's primary button: 28px, 10px sides, 11/600, a 12px plus. */
   #app .home-head-actions .p-btn.is-primary { position: relative; height: 28px; padding-inline: 10px; font-size: 11px; font-weight: 600; white-space: nowrap; }
   #app .home-head-actions .p-btn::after { content: ""; position: absolute; inset: -8px 0; }
-  .home-head-actions .p-btn.is-primary > .ic { width: 12px; height: 12px; }
+  #app .home-head-actions .p-btn.is-primary > .ic { width: 12px; height: 12px; }
 
   /* The page: 8px 10px 10px round the one panel; the panel is the scroller. */
   .home-page { display: flex; flex-direction: column; flex: 1; min-height: 0; padding: 8px max(10px, env(safe-area-inset-right, 0px)) 10px max(10px, env(safe-area-inset-left, 0px)); overflow: hidden; }
@@ -1403,14 +1408,15 @@
   .home-ledger.has-preview .home-ledger-list { border-right: 0; }
   .home-ledger .home-preview, .home-bulk-pane { display: none; }
   .home-ledger-list { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior-y: contain; -webkit-overflow-scrolling: touch; }
-  .home-cols, .sk-home-cols { display: none; }
+  #app .home-cols, #app .home-cols.home-doc-grid, .sk-home-cols { display: none; }
 
   /* A row is a line in the panel (hub.css 4567-4640): 22px lead column for
      the ⋮ (its 44px pad overhangs it), the name and a line of detail, the
      page in 52px; 8px 10px 8px 4px; at least 64px; a hairline under each. */
   .home-row.is-grid { position: relative; display: block; padding: 0; border-bottom: 1px solid var(--hairline-mid); touch-action: pan-y; }
   .home-row.is-grid:last-child { border-bottom: 0; box-shadow: 0 1px 0 var(--hairline-mid); }
-  #app .home-row.is-grid > .home-row-main { margin-left: 0; }
+  /* A button shrinks to its words as a grid, so it is told to fill the row. */
+  #app .home-row.is-grid > .home-row-main { width: 100%; margin-left: 0; }
   #app .home-doc-grid {
     display: grid;
     grid-template-columns: 22px minmax(0, 1fr) 52px;
@@ -1426,10 +1432,10 @@
   }
   #app .home-doc-grid > :is(.home-c-project, .home-c-opened, .home-c-created, .home-c-edited, .home-c-size, .home-c-labels, .home-c-more) { display: none; }
   #app .home-doc-grid > .home-c-check { display: block; grid-column: 1; grid-row: 1 / span 2; }
-  #app .home-doc-grid > .home-c-file { grid-column: 2; grid-row: 1; padding: 0; color: var(--ink); font-size: 13px; font-weight: 700; }
+  #app .home-doc-grid > .home-c-file { grid-column: 2; grid-row: 1; align-self: end; padding: 0; color: var(--ink); font-size: 13px; font-weight: 700; }
   #app .home-doc-grid > .home-c-thumb { display: flex; grid-column: 3; grid-row: 1 / span 2; width: 52px; height: 54px; align-items: center; justify-content: center; overflow: hidden; }
   #app .home-doc-grid > .home-c-thumb img { max-width: 52px; max-height: 54px; }
-  .home-phone-line { display: block; grid-column: 2; grid-row: 2; min-width: 0; }
+  .home-phone-line { display: block; grid-column: 2; grid-row: 2; align-self: start; min-width: 0; }
   .home-phone-meta { display: block; margin-top: 4px; overflow: hidden; color: var(--ink-muted); font-size: 11px; font-weight: 400; line-height: 1.35; text-overflow: ellipsis; white-space: nowrap; }
   .home-phone-chips { display: flex; gap: 4px; margin-top: 4px; overflow: hidden; }
   .home-phone-chips .home-label-chip { flex: none; max-width: 100%; height: 20px; padding: 0 7px; border: 1px solid var(--hairline-mid); border-radius: 10px; background: var(--fill-2); color: var(--ink-body); font: 500 11px/1 var(--font-ui); }
@@ -1437,7 +1443,7 @@
   #app .home-row.is-grid > .home-row-more { position: absolute; top: 50%; left: -7px; right: auto; width: 44px; height: 44px; transform: translateY(-50%); }
   .home-row:has(> .home-doc-grid) > .home-menu { left: 8px; right: auto; }
   /* Select mode: an 18px box takes the ⋮'s place; a ticked row takes the raised fill. */
-  .home-ledger-grid.is-selecting .home-row > .home-row-more { display: none; }
+  #app .home-ledger-grid.is-selecting .home-row > .home-row-more:not(.landing-copy) { display: none; }
   .home-row-check { position: absolute; top: 50%; left: 15px; transform: translate(-50%, -50%); }
   .home-row-check .home-check-box { width: 18px; height: 18px; border-color: var(--edge); }
   .home-row-check .home-check-box > .ic { width: 11px; height: 11px; }
@@ -1454,6 +1460,9 @@
   #app .home-row > .home-row-more { width: 44px; height: 44px; }
 
   /* Projects and Templates drill in (Survey's projects-mobile-drill-view): the list, or one project with Back. */
+  /* New project and New template stand in row 2 beside the search (Survey's phone), so the card starts with its rows. */
+  #app .home-head-actions > .home-phone-new { display: inline-flex; }
+  .home-list-card > .home-list-head:has([data-home-new-project], [data-home-new-template]) { display: none; }
   .home-panes, .home-panes.is-three { display: flex; flex-direction: column; flex: 1; min-height: 0; height: auto; gap: 8px; }
   .home-panes > .home-card { flex: 1; min-height: 0; display: flex; flex-direction: column; }
   .home-panes:not(.is-drilled) > .home-project-detail,
@@ -1758,7 +1767,7 @@
   font-weight: 600;
 }
 #app .home-head-actions > .p-btn:not(.is-primary) { border: 1px solid var(--edge); }
-#app .home-head-actions > .p-btn > .ic { width: 11px; height: 11px; }
+#app :is(.home-head-actions, .home-list-head, .home-detail-actions) > .p-btn > .ic { width: 11px; height: 11px; }
 .home-detail-search .home-search-key { display: none; }
 .home-phone-sort { display: none; }
 @media (max-width: 1099px) and (min-device-width: 600px) and (min-device-height: 600px) {
@@ -2490,6 +2499,12 @@
 }
 .home-device-note > .ic { flex: none; width: 14px; height: 14px; }
 .home-device-note > span { flex: 1; min-width: 0; }
+/* The shared list that didn't load: the same card, between the head and the page. */
+.home-device-note.is-problem { margin: 0 8px 8px; }
+@media (max-width: 640px), (max-device-width: 599px), (max-device-height: 599px) {
+  .home-device-note.is-problem { margin: 8px 10px 0; }
+}
+.home-device-note.is-problem > .ic { color: var(--warn); }
 #app .home-device-note > .p-btn { flex: none; height: 28px; min-height: 28px; padding: 0 10px; border: 1px solid var(--edge); border-radius: 6px; font-size: 11px; font-weight: 600; }
 
 /* P13, P14: Home's toast, Survey's ToastHost: bottom centre, 24px up; panel,
@@ -2581,7 +2596,8 @@
 @keyframes home-dialog-out { to { opacity: 0; scale: .98; } }
 .home-dialog-head { display: flex; flex: none; justify-content: space-between; gap: 12px; padding: 18px 18px 14px; }
 .home-dialog-heading { min-width: 0; }
-.home-dialog-title { margin: 0; font-size: 16px; font-weight: 700; line-height: 1.4; letter-spacing: -0.015em; }
+/* base.css greys every h2; a dialog's title is the text colour, as Survey's. */
+.home-dialog-title { margin: 0; color: var(--ink); font-size: 16px; font-weight: 700; line-height: 1.4; letter-spacing: -0.015em; }
 .home-dialog-message { margin: 8px 0 0; color: var(--ink-muted); font-size: 12px; line-height: 1.5; }
 .home-dialog-x {
   display: inline-grid;
@@ -2800,6 +2816,47 @@
 [data-rail-window-pop="settings"] .settings-tab[aria-selected="true"]:hover { background: var(--fill-2); color: var(--ink); font-weight: 500; }
 [data-rail-window-pop="settings"] .settings-panes { padding: 18px 24px; background: var(--desk); color: var(--ink); font: 400 13px/1.4 var(--font-ui); }
 /* The sections, rows, Profile and the choices inside General: account.css (KAL-907, Survey's AccountSettings.css). */
+/* On a phone Settings is the whole screen: the head, the sections on one line that scrolls sideways, the
+   pane under it (Survey's AccountSettings.css phone block). It sits here to come after the desktop rules above. */
+@media (max-width: 640px), (max-device-width: 599px), (max-device-height: 599px) {
+  /* Over the page head's menus and picture (z 91), under the dialogs it opens (4300). */
+  #app .rw-backdrop[data-rail-window-pop="settings"] { z-index: 4200; padding: 0; }
+  #app .rw-backdrop[data-rail-window-pop="settings"] > .rw-window {
+    margin: 0;
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    max-width: none;
+    height: 100%;
+    max-height: none;
+    border: 0;
+    border-radius: 0;
+    background: var(--panel);
+  }
+  [data-rail-window-pop="settings"] .rw-head { padding-top: calc(14px + env(safe-area-inset-top, 0px)); }
+  [data-rail-window-pop="settings"] .rw-x { position: relative; }
+  [data-rail-window-pop="settings"] .rw-x::after { content: ""; position: absolute; inset: -10px; }
+  [data-rail-window-pop="settings"] .settings-win { grid-template-columns: minmax(0, 1fr); grid-template-rows: 48px minmax(0, 1fr); }
+  [data-rail-window-pop="settings"] .settings-side { border-right: 0; background: var(--panel); }
+  [data-rail-window-pop="settings"] .settings-nav {
+    flex-direction: row;
+    gap: 0;
+    padding: 0;
+    border: 0;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scrollbar-width: none;
+  }
+  [data-rail-window-pop="settings"] .settings-nav::-webkit-scrollbar { display: none; }
+  [data-rail-window-pop="settings"] .settings-tab { flex: 0 0 auto; width: auto; height: 48px; padding: 0 12px; border-radius: 0; }
+  [data-rail-window-pop="settings"] .settings-tab[aria-selected="true"] { box-shadow: inset 0 -2px var(--accent); }
+  [data-rail-window-pop="settings"] .settings-panes {
+    padding-bottom: calc(18px + env(safe-area-inset-bottom, 0px));
+    background: var(--panel);
+    box-shadow: inset 0 1px var(--hairline-mid);
+  }
+  [data-settings-window] .settings-form-row { grid-template-columns: minmax(0, 1fr); }
+}
 
 /* P17: the Preview pane glides open and shut over the panel time, keeping its width (Survey's hub.css). */
 .home-ledger.has-preview { transition: grid-template-columns var(--motion-panel) var(--ease-out); }
@@ -2828,8 +2885,8 @@
 .home-import-note { margin-top: 6px !important; color: var(--ink-muted); }
 .home-import-status { margin-top: 8px !important; color: var(--ink-body); }
 .home-import-link { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: stretch; gap: 6px; margin-top: 10px; }
-.home-import-link label { grid-column: 1 / -1; color: var(--ink-muted); font-size: 11px; }
-.home-import-link input { box-sizing: border-box; min-width: 0; min-height: 36px; padding: 4px 9px; border: 1px solid var(--hairline-strong); border-radius: 6px; background: var(--desk); color: var(--ink); font: 13px var(--font-ui); }
+.home-import-link label { grid-column: 1 / -1; margin: 0; color: var(--ink-muted); font-size: 11px; }
+.home-import-link input { margin: 0; box-sizing: border-box; min-width: 0; min-height: 36px; padding: 4px 9px; border: 1px solid var(--hairline-strong); border-radius: 6px; background: var(--desk); color: var(--ink); font: 13px var(--font-ui); }
 .home-import-link input:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
 .home-import-drop {
   display: flex;

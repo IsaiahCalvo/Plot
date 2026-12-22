@@ -363,7 +363,7 @@ export async function refreshSuite(): Promise<void> {
   } catch (error) {
     if (!current()) return;
     const message = error instanceof Error ? error.message : String((error as { message?: unknown })?.message ?? error);
-    set({ online: false, problem: /fetch|network/i.test(message) ? "Offline. Shared jobs send when Plot is back online." : "The shared job list didn't load. Try again." });
+    set({ online: false, problem: /fetch|network/i.test(message) ? "Offline. Shared jobs send when Plot is back online." : "Your shared jobs didn't load." });
   }
 }
 
