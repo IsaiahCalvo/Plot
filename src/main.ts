@@ -6417,6 +6417,8 @@ document.addEventListener("change", (event) => {
 });
 
 let fileImportActive = false;
+/** From this size a PDF takes long enough to read that the desk says so (about a second on a laptop). */
+const BIG_PLAN_BYTES = 2 * 1024 * 1024;
 
 async function placeUnderlay(file: File): Promise<void> {
   if (!state.document || !state.selectedSheetId || fileImportActive || blocksEdits()) return;
@@ -6494,17 +6496,19 @@ async function placeUnderlay(file: File): Promise<void> {
     }
     // A DXF or DWG goes on as a PDF of its lines (sheet/dxf-plan.ts); everything after treats it as a PDF plan.
     let dxfNote = "";
-    if (isDxfFile(file) || isDwgFile(file)) {
+    const cad = isDxfFile(file) || isDwgFile(file);
+    // A big PDF takes a few seconds to read: say so, or the desk looks as if the drop did nothing.
+    if (cad || file.size > BIG_PLAN_BYTES) {
       setStatus(`Reading ${file.name}…`);
       render();
-      ({ file, note: dxfNote } = await openDxfPlan(file));
     }
+    if (cad) ({ file, note: dxfNote } = await openDxfPlan(file));
     checkTarget();
     const before = findSheet(state.document, state.selectedSheetId);
     // A many-page PDF asks which page; a page of another size asks about the scale (audit 6).
-    const source = await prepareUnderlay(file, before?.viewport.underlay ?? null, before ? viewportBoxInches(before) : undefined, state.document?.printPaper === "ansiB" ? "half" : "arch-d");
+    const source = await prepareUnderlay(file, before?.viewport.underlay ?? null, before ? viewportBoxInches(before) : undefined, state.document?.printPaper === "ansiB" ? "half" : "arch-d", cad);
     if (!source || !state.document || !state.selectedSheetId) {
-      setStatus("Kept the floor plan as it was");
+      setStatus(before?.viewport.underlay ? "Kept the floor plan as it was" : "No floor plan placed");
       render();
       return;
     }

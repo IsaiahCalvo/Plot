@@ -48,7 +48,7 @@ export async function inspectPdfBytes(input: {
     if (error instanceof Error && error.name === "PasswordException") {
       throw new Error("This PDF is password-protected. Save an unlocked copy and place it again.");
     }
-    throw new Error(error instanceof Error && error.message.startsWith("That ") ? error.message : "Plot can't read that PDF");
+    throw new Error(error instanceof Error && error.message.startsWith("That ") ? error.message : "Plot can't read that PDF. It may be damaged. Open it in a PDF viewer, save it again, and try that copy.");
   }
 }
 
