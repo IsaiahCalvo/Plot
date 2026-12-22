@@ -55,7 +55,7 @@ export function homeImportBodyHtml(options: { storageOnly: boolean; email: strin
       </div>
       <form class="home-import-link" novalidate data-home-import-link>
         <label for="home-import-link-field">Kal Voe transfer link</label>
-        <input id="home-import-link-field" type="url" autocomplete="off" spellcheck="false" />
+        <input id="home-import-link-field" data-kind="name" type="url" autocomplete="off" spellcheck="false" />
         <button type="submit" class="home-dialog-btn" disabled>Import link</button>
       </form>
       <p class="home-import-status" role="status" hidden></p>`
