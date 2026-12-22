@@ -97,6 +97,7 @@ export function doorGroups(loose: readonly Device[], sheets: readonly Sheet[], r
     }
     let best = reachOn(sheet);
     for (const spot of spots) {
+      if (Math.abs(spot.p.xIn - at.p.xIn) > best) continue;
       const d = dist(at.p, spot.p);
       if (d <= best) {
         best = d;
@@ -127,7 +128,8 @@ export function doorGroups(loose: readonly Device[], sheets: readonly Sheet[], r
       for (const from of cluster) {
         for (const other of free) {
           if (inCluster.has(other.id) || key.has(other.id)) continue;
-          if (dist(from.point, other.point) <= reach) {
+          // Most Devices are nowhere near: the straight distance is worked out only for the few in reach along the sheet.
+          if (Math.abs(from.point.xIn - other.point.xIn) <= reach && dist(from.point, other.point) <= reach) {
             cluster.push(other);
             inCluster.add(other.id);
           }
@@ -170,6 +172,7 @@ function pairDoors(
     let found: Device | null = null;
     for (const other of among) {
       const there = places.get(other.id)!;
+      if (Math.abs(there.p.xIn - at.p.xIn) > best) continue;
       const d = there.sheetId === at.sheetId ? dist(at.p, there.p) : Number.POSITIVE_INFINITY;
       if (d <= best) {
         best = d;

@@ -19,7 +19,7 @@ import { describeEnclosure, ENCLOSURE_KINDS, enclosureRows, enclosureScheduleDra
 import { accessBoxes, type AccessBox } from "../gear-model/access.ts";
 import { panelOffCloset } from "../panel-at-door.ts";
 import { panelJob, panelTypeOf, type PanelHost } from "../panel-layout/index.ts";
-import { boardRideColumn, boardRideOf, panelTypeSheet, type PanelSheetHost } from "../panel-sheets.ts";
+import { boardRideColumn, boardRideOf, panelTypeSheets, type PanelSheetHost } from "../panel-sheets.ts";
 import { handEnclosureRows, withHandRows } from "../hand-gear-feed.ts";
 import { deviceField, NO_HOME_CLOSET } from "../device.ts";
 import { isRemoved, isExisting } from "../device-status.ts";
@@ -141,9 +141,10 @@ function wallTitles(groups: readonly (readonly WallEntry[])[], host: WallFieldHo
 /** Panel Type and its H Sheet for a panel tag, from Section H. */
 function typeOfHost(host: unknown): TypeOf {
   const job = panelJob(host as PanelHost);
+  const sheetOf = panelTypeSheets(host as PanelSheetHost, () => null);
   return (tag) => {
     const type = panelTypeOf(job, tag);
-    return type ? { letter: type.letter, sheet: panelTypeSheet(host as PanelSheetHost, type.letter, () => null) ?? "" } : null;
+    return type ? { letter: type.letter, sheet: sheetOf(type.letter) ?? "" } : null;
   };
 }
 

@@ -25,9 +25,10 @@ const isAcp = (host: HomeHost, device: Device): boolean => findBlock(host.stenci
  */
 export function subpanelController(host: Pick<HomeHost, "devices" | "stencil">, sub: Device): Device | null {
   if (isOffJob(sub) || !isAcp(host as HomeHost, sub)) return null;
-  const panels = (host.devices as readonly Device[]).filter((device) => !isOffJob(device) && isAcp(host as HomeHost, device));
   const named = deviceField(sub, "panel").trim().toLowerCase();
-  const head = named ? panels.find((one) => one.id !== sub.id && one.name.toLowerCase() === named) : undefined;
+  if (!named) return null;
+  const panels = (host.devices as readonly Device[]).filter((device) => !isOffJob(device) && isAcp(host as HomeHost, device));
+  const head = panels.find((one) => one.id !== sub.id && one.name.toLowerCase() === named);
   if (!head || panels.some((one) => one.id !== head.id && one.name.toLowerCase() === deviceField(head, "panel").trim().toLowerCase())) return null;
   return head;
 }

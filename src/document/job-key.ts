@@ -63,8 +63,14 @@ export function jobKeyLessPlotPages(host: object): unknown[] {
  * first visit, and keyed on the whole Sheet the Next card worked the cable runs out again for it, 39 ms of
  * opening a plan Sheet on Watchung (2026-11-15).
  */
-function partsLessNotes(sheet: unknown): unknown[] {
-  const out: unknown[] = [sheet && typeof sheet === "object" ? "sheet" : sheet];
-  if (sheet && typeof sheet === "object") for (const [name, value] of Object.entries(sheet)) if (name !== "notes") out.push(name, value);
+function partsLessNotes(sheet: unknown): readonly unknown[] {
+  if (!sheet || typeof sheet !== "object") return [sheet];
+  // Asked once per cable: a Sheet never changes in place, so its parts are listed once.
+  const known = sheetParts.get(sheet);
+  if (known) return known;
+  const out: unknown[] = ["sheet"];
+  for (const [name, value] of Object.entries(sheet)) if (name !== "notes") out.push(name, value);
+  sheetParts.set(sheet, out);
   return out;
 }
+const sheetParts = new WeakMap<object, readonly unknown[]>();
