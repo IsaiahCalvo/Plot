@@ -56,7 +56,7 @@ import {
   type ZoomChoice,
 } from "../shell/contracts.ts";
 import { pageScaleOf } from "../document/scale.ts";
-import { parseTypedLength, parseTypedPoint } from "./canvas-feedback.ts";
+import { enterFromAngle, parseTypedLength, parseTypedPoint } from "./canvas-feedback.ts";
 import { editHost } from "./edit-spec.ts";
 import { endTracking, takeFromBase, trackingActive, trackingDistance, typedPointFilter } from "./snap-override.ts";
 import { replayPointer } from "./tracking-ui.ts";
@@ -3608,8 +3608,11 @@ export function bindDesk(input: {
         }
         paintCommandPrompt(input.root, input.tool ?? "wall", currentDrawSession()?.points.length ?? 0);
         distance.value = "";
+        // The angle was for that point only, as in AutoCAD: the next length runs toward the pointer again.
+        if (angleField) angleField.value = "";
       }
     });
+    enterFromAngle(root.querySelector<HTMLInputElement>("[data-command-angle]"), distance);
     // After Enter has used the length, the next point is drawn to the pointer again.
     distance?.addEventListener("keydown", (event) => {
       if (event.key === "Enter" && distance.value.trim() === "") setTypedPreview(null, null);
