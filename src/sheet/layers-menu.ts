@@ -76,6 +76,7 @@ export function openLayerMenu(input: { layerId: string; x: number; y: number; re
     ...desk.document.devices
       .filter((device) => device.layerId === layer.id && device.placement.kind === "placed" && device.placement.sheetId === desk.sheet.id)
       .map((device) => ({ kind: "device" as const, id: device.id })),
+    ...(desk.sheet.pathways ?? []).filter((route) => route.layerId === layer.id).map((route) => ({ kind: "pathway" as const, id: route.id })),
   ];
   // LAYISO from the row: this Layer alone (the floor plan stays). While isolated, the way back.
   const isolated = (desk.sheet.layerIsolation?.layerIds.length ?? 0) > 0;

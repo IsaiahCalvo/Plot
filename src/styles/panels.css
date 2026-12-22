@@ -979,6 +979,11 @@ html[data-theme="dark"] [data-stencil] .tile-fig {
   opacity: 0.4;
 }
 
+/* The buttons sit close, so a name keeps the room ("Dimensions" read "Dimensio..."). */
+.layer-row .layer-toggle + .layer-toggle {
+  margin-left: calc(-1 * var(--sp-2));
+}
+
 .layer-toggle.row-toggle {
   display: grid;
   place-items: center;

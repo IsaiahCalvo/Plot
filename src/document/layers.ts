@@ -321,7 +321,7 @@ export const LAYER_COLORS: { readonly [layerId: string]: string } = {
   [LAYER_CAMERA_COUNTS]: "#dc2626",
   [LAYER_REMOVED_TAGS]: "#131313",
   [LAYER_PATHWAYS]: "#ea580c",
-  [LAYER_HOME_RUNS]: "#16324f",
+  [LAYER_HOME_RUNS]: "#ea580c",
   [LAYER_TAGS]: "#131313",
   [LAYER_VIEWS]: "#2f6fde",
   [LAYER_SCHEDULE_TABLE]: "#4b5563",

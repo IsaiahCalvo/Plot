@@ -74,10 +74,12 @@ import { wallDraftSvg, wallScene, wallSceneAboveSvg, wallSceneBelowSvg, wallScen
 import { deskFade, fadeCss, fadedSvg } from "../document/layer-fade.ts";
 import { wordsAndGlyphs } from "../document/wall-scene.ts";
 import { draftThicknessIn, syncOpeningFocus, wallDraft } from "./wall-focus.ts";
+import { pathwayLayerFor } from "../document/pathways.ts";
+import { editDesk } from "./edit-command.ts";
 import { draftPathway, pathwayDraft } from "./pathway-command.ts";
 import { arcRoute, freehandRoute } from "../document/pathway-curves.ts";
 import { pathwayDraftSvg } from "./pathway-layer.ts";
-import { layerColor, LAYER_PATHWAYS } from "../document/layers.ts";
+import { layerColor } from "../document/layers.ts";
 import { matchLineShapeParts } from "./match-line-svg.ts";
 import { ensurePaperFontsOnScreen } from "./paper-fonts-screen.ts";
 import { decodeUnderlayBytes } from "../document/underlay.ts";
@@ -1353,7 +1355,7 @@ export function paintDrawOverlay(overlay: SVGSVGElement, sheet: Sheet, live: Dra
   const stroke = defaultStroke(live.stroke);
   if (live.tool === "pathway") {
     // The kind's real look, so the route reads before it is placed.
-    if (pts.length >= 2) overlay.insertAdjacentHTML("beforeend", pathwayDraftSvg(draftPathway(pts), sheet, layerColor(LAYER_PATHWAYS), PX_PER_IN, zoom));
+    if (pts.length >= 2) overlay.insertAdjacentHTML("beforeend", pathwayDraftSvg(draftPathway(pts), sheet, layerColor(pathwayLayerFor(pathwayDraft.kind), editDesk()?.document.layers), PX_PER_IN, zoom));
   } else if (live.tool === "wall") {
     // Rayon's wall draft: the whole run so far, joined, in selection blue.
     const closes = pts.length >= 4 && samePoint(pts[0]!, pts[pts.length - 1]!, 1e-6);
