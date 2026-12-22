@@ -13,6 +13,7 @@ import { masterStationFollowSteps } from "../document/master-station-cable.ts";
 import { stationDataCableSteps } from "../document/station-data-cable.ts";
 import { ampLineSteps } from "../document/paging-amp-lines.ts";
 import { routesLost } from "../document/backbone-route-check.ts";
+import { putOffPlan } from "../document/off-plan.ts";
 import { keepStep, readJournal, recordStep, stepDocument, writeJournal } from "./journal.ts";
 import { changesBetween, type Changes } from "./changes.ts";
 
@@ -41,7 +42,7 @@ export function resolveJob(root: string, ref: string): string {
     if (!statSync(target).isDirectory()) throw new Error("not a folder");
     plots = listPlotsInJobFolder({ folder: target });
   } catch {
-    const folders = readdirSync(root).filter((name) => !name.startsWith("."));
+    const folders = readdirSync(root, { withFileTypes: true }).filter((entry) => !entry.name.startsWith(".") && !entry.isFile()).map((entry) => entry.name);
     throw new AgentError(`There is no job folder "${trimmed}". The jobs root has: ${folders.join(", ") || "nothing yet"}.`);
   }
   if (plots.length === 1) return plots[0]!;
@@ -106,7 +107,7 @@ export type StepResult = {
   readonly dryRun?: boolean;
   /** The job's Excel holds edits the job lacks, so the save left it as it was (plot-store writePatchingSidecar). */
   readonly excel?: string;
-  /** What the step changed that he may not have meant: a backbone that lost its drawn route (backbone-route-check.ts). */
+  /** What the step changed that he may not have meant: a backbone that lost its drawn route (backbone-route-check.ts), a Device put off its plan (off-plan.ts). */
   readonly warnings?: readonly string[];
 };
 
@@ -162,7 +163,7 @@ export function applySteps(job: OpenJob, steps: readonly Step[], options: { labe
   const changes = changesBetween(before, next);
   // A step that leaves the saved file as it was (a north arrow turned to where it points) saves no empty undo step (CLI-E2E-2).
   const changed = next !== before && savedForm(next) !== savedForm(before);
-  const lost = changed ? routesLost(before, next) : [];
+  const lost = changed ? [...routesLost(before, next), ...putOffPlan(before, next)] : [];
   const warned = lost.length ? { warnings: lost } : {};
   if (!changed || options.dryRun) {
     return { job: job.relative, label, changed, revision: job.revision, changes, document: next, ...warned, ...(options.dryRun ? { dryRun: true } : {}) };

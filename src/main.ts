@@ -11049,6 +11049,15 @@ function bindGlobalKeys(): void {
       saveNow();
       return;
     }
+    // Ctrl+P is Issue wherever the keys are, a field too: let through, the browser prints the window itself.
+    if (matchesShortcut(event, "issue")) {
+      event.preventDefault();
+      if (modalShown()) return;
+      // The field keeps what he typed, as it does on a click on Issue.
+      if (isTextEntryTarget(document.activeElement)) (document.activeElement as HTMLElement).blur();
+      document.querySelector<HTMLButtonElement>("#print-set:not(:disabled)")?.click();
+      return;
+    }
     // In Home, the same shortcut targets the list instead of the drawing's command line.
     if (!state.document && !event.defaultPrevented && matchesShortcut(event, "command-line")) {
       if (modalShown() || document.querySelector("dialog[open]")) return;
@@ -11080,11 +11089,6 @@ function bindGlobalKeys(): void {
     if (matchesShortcut(event, "command-line")) {
       event.preventDefault();
       openCommandLine();
-      return;
-    }
-    if (matchesShortcut(event, "issue")) {
-      event.preventDefault();
-      document.querySelector<HTMLButtonElement>("#print-set:not(:disabled)")?.click();
       return;
     }
     if (matchesShortcut(event, "select-all")) {
@@ -11723,6 +11727,7 @@ async function bootSteps(): Promise<void> {
     paint: () => render(),
     plots: () => state.plots,
     refreshPlots: () => refreshAllPlots({ quiet: true }),
+    open: (path) => openExisting(path),
     // Paint the words now (#690): on the Projects page nothing else repaints, so a failed
     // Copy to this computer said nothing and Sign out left the old error up.
     status: (words, kind) => sayNow(words, kind),

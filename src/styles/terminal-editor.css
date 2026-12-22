@@ -479,8 +479,8 @@
 }
 
 .te-views .p-seg-btn:focus-visible {
-  outline: none;
-  box-shadow: var(--focus-ring);
+  outline: 2px solid var(--focus);
+  outline-offset: -2px;
 }
 
 .te-stage {

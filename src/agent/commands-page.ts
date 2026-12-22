@@ -235,7 +235,7 @@ function pageDxfCommand(ctx: Ctx, args: Args) {
   const name = asked ?? report.fileName;
   const file = resolveUnderRoot(ctx.root, path.join(path.dirname(job.relative), name.toLowerCase().endsWith(".dxf") ? name : `${name}.dxf`));
   writeFileSync(file, text);
-  return { dxf: path.relative(ctx.root, file), ...report };
+  return { dxf: path.relative(ctx.root, file), ...report, fileName: path.basename(file) };
 }
 
 export async function pageRender(ctx: Ctx, args: Args) {

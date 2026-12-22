@@ -261,15 +261,20 @@ function doorBranchesOf(host: RiserHost, doors: readonly Device[]): DoorBranch[]
   }).sort((a, b) => a.head.localeCompare(b.head, undefined, { numeric: true }));
 }
 
-/** "A1", "L,D1", "(2) A1": one Device's codes, as the tick on its branch says them. */
 /** The one data cable a head end with no cable typed runs to the switch, as its Cable Schedule row reads; else "". */
 function ownDataCode(host: RiserHost, device: Device): string {
-  const spec = bubbleCable(host as unknown as SetScheduleHost, device);
-  if (spec.kind !== "list" || spec.items.length !== 1) return "";
-  const code = findCableType(host.cableTypes, spec.items[0]!.cableTypeId)?.code ?? "";
-  return isDataCode(code) ? code : "";
+  const item = ownDataItems(host, device)[0];
+  return item ? findCableType(host.cableTypes, item.cableTypeId)?.code ?? "" : "";
 }
 
+/** The run `ownDataCode` names, as a cable item; none when the Device has another cable or a list of them. */
+function ownDataItems(host: RiserHost, device: Device): readonly CableItem[] {
+  const spec = bubbleCable(host as unknown as SetScheduleHost, device);
+  if (spec.kind !== "list" || spec.items.length !== 1) return [];
+  return isDataCode(findCableType(host.cableTypes, spec.items[0]!.cableTypeId)?.code ?? "") ? spec.items : [];
+}
+
+/** "A1", "L,D1", "(2) A1": one Device's codes, as the tick on its branch says them. */
 export function codesText(items: readonly CableItem[], types: RiserHost["cableTypes"]): string {
   return items.map((item) => `${item.count > 1 ? `(${item.count}) ` : ""}${findCableType(types, item.cableTypeId)?.code ?? "?"}`).join(",");
 }
@@ -547,9 +552,13 @@ function buildRiserModelNow(host: RiserHost): RiserModel {
     const homeRun = (device: Device) => !lead || device.id === lead.id;
     // A9's contact and REX end on the intercom at the door, not in the closet (bughunt 17).
     // A hub past the first takes its 12 VDC from its own supply where it hangs (M18's E2): no run of it to the closet.
+    // A controller at its door with no cable typed still runs its network drop to the switch, as its Cable Schedule
+    // row says: C01 printed "Cable not set" for five A1 runs G02 listed (KAL-973).
+    const typedItems = (device: Device): readonly CableItem[] =>
+      !device.cable && isHeadEnd(host, device) && isWork(device) && panelOffCloset(host, device) ? ownDataItems(host, device) : specItems(device.cable);
     const homeItems = (device: Device): CableItem[] => {
       const local = ownSupplyCodes(host as never, device);
-      const items = homeRunItems(host, device, specItems(device.cable), exitIds.has(device.id));
+      const items = homeRunItems(host, device, typedItems(device), exitIds.has(device.id));
       return local.size ? items.filter((item) => !local.has((findCableType(host.cableTypes, item.cableTypeId)?.code ?? "").toUpperCase())) : items;
     };
     const cables = bucket.devices.reduce<CableItem[]>((sum, device) => (chained.has(device.id) || !homeRun(device) ? sum : addCables(sum, homeItems(device))), []);
@@ -579,7 +588,7 @@ function buildRiserModelNow(host: RiserHost): RiserModel {
     // names the cables on the branch, as the home run's count does: a leg that starts in the door's junction box (B5's D1
     // and E1, to the push button and maglock) runs at the door, not on the branch (blind test 01 round 4, bug 4).
     const first = bucket.devices[0]!;
-    const one = bucket.link || bucket.doorLink ? [] : homeRunItems(host, first, specItems(first.cable), exitIds.has(first.id));
+    const one = bucket.link || bucket.doorLink ? [] : homeRunItems(host, first, typedItems(first), exitIds.has(first.id));
     if (bucket.link || bucket.doorLink) {
       return { key, building: bucket.building, floor: bucket.floor, system: bucket.system, side: bucket.system === "access" ? "right" : "left", closetId: bucket.closetId, deviceIds: [...bucket.devices.map((device) => device.id), ...(ridersOf.get(key) ?? [])], label: `${head} ${tags}`, head, tags, codeText: LINK_WORDS, missing: false, cables: [], cableText: LINK_WORDS, overrides: bucket.overrides, wireless: true } satisfies RiserGroup;
     }

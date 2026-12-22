@@ -170,7 +170,8 @@ function syncLineHtml(sync: SyncView): string {
  */
 /** A card whose count line starts at nothing ("0 clocks"): it goes under the ones in use (first-job walk, 2026-11-09: 9 of 14 cards said 0). */
 function emptySub(sub: string): boolean {
-  return /^0 /.test(sub);
+  // The access card says its kind first: "Card readers · 0 doors".
+  return /^(?:Card readers · )?0 /.test(sub);
 }
 
 export function renderSchedulesListHtml(input: { document: PlotDocument; open: OpenScheduleKind | null }): string {

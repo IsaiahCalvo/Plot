@@ -70,6 +70,14 @@ function modelNames(model: string, aliases: readonly string[] = []): string[] {
   return [...new Set([own, own.replace(/G2$/, ""), /^TPU\d+B$/.test(own) ? own.slice(0, -1) : own, ...aliases.map(squashModel)])];
 }
 
+const productNames = new WeakMap<SystemProduct, readonly string[]>();
+/** A part's names, worked out once: every schedule asks for each Device's (KAL-973). */
+function namesOf(product: SystemProduct): readonly string[] {
+  let names = productNames.get(product);
+  if (!names) productNames.set(product, (names = modelNames(product.model, product.aliases)));
+  return names;
+}
+
 /**
  * The system part a piece of text names as a whole word ("Bogen TPU600-G2", "Bogen, 600 W Telephone Paging
  * Amplifier, 70/25 V, TPU600-G2"), among `among` (every part when not given). A word must be the whole model:
@@ -95,9 +103,10 @@ export function productNamedIn(text: string, among?: (product: SystemProduct) =>
   // Hyphens join a model's parts ("NQ-A4060-G2"); any other mark parts words.
   const words = new Set(text.toUpperCase().split(/[^A-Z0-9-]+/).map((word) => word.replace(/-/g, "")).filter(Boolean));
   if (words.size === 0) return null;
+  const whole = squashModel(text);
   for (const product of SYSTEM_PRODUCTS.values()) {
-    if (among && !among(product)) continue;
-    if (modelNames(product.model, product.aliases).some((name) => words.has(name) || squashModel(text) === name)) return product;
+    if (!namesOf(product).some((name) => words.has(name) || whole === name)) continue;
+    if (!among || among(product)) return product;
   }
   return null;
 }

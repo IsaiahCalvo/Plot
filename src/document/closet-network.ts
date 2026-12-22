@@ -106,6 +106,11 @@ export function findingRecorderClosets(): boolean {
   return depth > 0;
 }
 
+/** True while this very job's recorder closets are being found: its closets read their riser words as they are. */
+export function findingRecorderClosetsOf(host: object): boolean {
+  return finding.has(host);
+}
+
 /** The closets whose recorder EDC supplies (wall-fields/gear.ts), once per document. Finding them reads the closets again, which then take the riser words as they are. */
 function recorderClosets(host: NetworkHost): ReadonlySet<string> {
   const full = host as Partial<WallFieldHost>;
