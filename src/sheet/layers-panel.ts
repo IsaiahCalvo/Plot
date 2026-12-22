@@ -320,7 +320,7 @@ export function bindLayersPanel(input: {
       const name = desk?.document.layers.find((layer) => layer.id === layerId)?.name ?? "Layer";
       if (!layerId || !vp || !desk) return;
       const hide = button.getAttribute("aria-pressed") !== "true";
-      setViewLayers(vp, [layerId], hide, hide ? `${name} hidden in ${layerViewName(desk.sheet, vp)} only` : `${name} shows in ${layerViewName(desk.sheet, vp)} again`);
+      setViewLayers(vp, [layerId], hide, hide ? `${name} hidden in ${layerViewName(desk.sheet, vp)} only` : `${name} will show in ${layerViewName(desk.sheet, vp)} again`);
     });
   });
   input.root.querySelector<HTMLButtonElement>("[data-layer-uniso]")?.addEventListener("click", () => unisolateLayers());

@@ -141,7 +141,7 @@ export function openLayerMenu(input: { layerId: string; x: number; y: number; re
     if (what === "rename") input.rename();
     if (what === "isolate") isolateLayers([layer.id], [layer.name]);
     if (what === "unisolate") unisolateLayers();
-    if (what === "view-hide" && vp) setViewLayers(vp, [layer.id], !viewHidden, viewHidden ? `${layer.name} shows in ${layerViewName(desk.sheet, vp)} again` : `${layer.name} hidden in ${layerViewName(desk.sheet, vp)} only`);
+    if (what === "view-hide" && vp) setViewLayers(vp, [layer.id], !viewHidden, viewHidden ? `${layer.name} will show in ${layerViewName(desk.sheet, vp)} again` : `${layer.name} hidden in ${layerViewName(desk.sheet, vp)} only`);
     if (what === "select") editHost.peek()?.run({ type: "selectItems", sheetId: desk.sheet.id, items: onIt }, `Picked ${onIt.length} on ${layer.name}. Delete removes them.`);
     if (what === "up") runLayer({ type: "moveLayer", layerId: layer.id, toIndex: index - 1 }, "Layer moved up");
     if (what === "down") runLayer({ type: "moveLayer", layerId: layer.id, toIndex: index + 1 }, "Layer moved down");

@@ -71,5 +71,5 @@ export function setLayerPrint(layerId: string, print: boolean): boolean {
   const host = editHost.peek();
   const name = desk?.document.layers.find((layer) => layer.id === layerId)?.name ?? "That Layer";
   if (!host) return false;
-  return host.run({ type: "setLayerPrint", layerId, print }, print ? `${name} prints again` : `${name} stays on the desk and won't print`);
+  return host.run({ type: "setLayerPrint", layerId, print }, print ? `${name} will print again` : `${name} will show here but won't print`);
 }
