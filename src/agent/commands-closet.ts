@@ -484,7 +484,12 @@ export const CLOSET_COMMANDS: Command[] = [
     name: "sheet building",
     usage: 'plot sheet building <job> <sheet> --building "Gym"',
     summary: "Name the building a plan Sheet shows, on a campus job. Blank for a one-building job. One site Sheet (an aerial) that holds several buildings stays blank: give each closet its own building with `closet edit --building`.",
-    run: (ctx, args) => write(ctx, args, (doc) => [{ type: "setSheetBuilding", sheetId: findSheetRef(doc, arg(args, 1, "the Sheet")).id, building: flag(args, "building") ?? "" }]),
+    run: (ctx, args) =>
+      write(ctx, args, (doc) => {
+        const building = flag(args, "building");
+        if (building === undefined) throw new ArgsError('Give --building "Gym", or --building "" to take the name off.');
+        return [{ type: "setSheetBuilding", sheetId: findSheetRef(doc, arg(args, 1, "the Sheet")).id, building }];
+      }),
   },
 ];
 

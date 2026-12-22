@@ -107,6 +107,7 @@ export const PAGING_COVERAGE_COMMANDS: Command[] = [
           return { ...result, ...read(ctx, args, (doc) => ({ rooms: roomRows(doc, findSheetRef(doc, sheetId || ref)) })) };
         }
         if (name !== undefined) throw new ArgsError('Give --area with --name, like --area "10,2 20,8", or --high or --low to mark a room already outlined.');
+        if (high || low) throw new ArgsError(`Give the room's --name with --${high ? "high" : "low"}, like --name "Main Area".`);
         return read(ctx, args, (doc) => {
           const sheet = findSheetRef(doc, ref);
           return { sheet: drawingNumber(sheet.id), rooms: roomRows(doc, sheet) };

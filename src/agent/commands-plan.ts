@@ -672,6 +672,7 @@ export const PLAN_COMMANDS: Command[] = [
       if (nts !== undefined) {
         if (["scale", "from", "to", "length", "snap", "pages"].some((name) => flag(args, name) !== undefined)) throw new ArgsError("--nts goes alone: plot sheet scale <job> <sheet> --nts, or --nts off.");
         const on = !/^(off|false|no)$/i.test(nts.trim());
+        if (on && !/^(|on|true|yes)$/i.test(nts.trim())) throw new ArgsError(`--nts takes on or off, not "${nts}".`);
         const result = write(ctx, args, (doc) => [{ type: "setSheetNotToScale", sheetId: findSheetRef(doc, arg(args, 1, "the Sheet, like B01")).id, on }], on ? "Mark plan not to scale" : "Plan prints its scale again");
         const number = drawingNumberOf(arg(args, 1, ""));
         // A plan with no scale at all (Black Horse Pike's roof aerial, job 169 gap 7): NTS is recorded, so Issue stops

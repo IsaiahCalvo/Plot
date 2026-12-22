@@ -80,6 +80,8 @@ export function scheduleNote(ctx: Ctx, args: Args) {
   const key = Math.max(data.columns.findIndex((item) => sameHeading(item.header, spec.matchBy)), 0);
   const nameOf = (rowKey: string) => data.rows.find((row) => row.key === rowKey)?.cells[key] || rowKey;
   if (flag(args, "row") === undefined && flag(args, "col") === undefined) {
+    const other = ["text", "delete"].find((name) => flag(args, name) !== undefined);
+    if (other) throw new ArgsError(`Name the cell with --${other}: --row and --col, like --row C-1-01 --col Location.`);
     return { job: job.relative, notes: notes.map((note) => ({ row: nameOf(note.row), col: headerOf(note.col), text: note.text })) };
   }
   const wantCol = need(args, "col", "the column, by its header");

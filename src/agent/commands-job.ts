@@ -72,6 +72,12 @@ import type { PlotDocument } from "../document/model.ts";
 import { closetPlanOf } from "../document/closets.ts";
 import { backboneRuleWords } from "../document/backbone-rule.ts";
 
+/** --floor, which the command cannot do without: left out, Sheets went to floor 1 with ok true. */
+function floorNeeded(args: Args): number {
+  need(args, "floor", "the building floor, like 2, P1 or Roof");
+  return floorFlag(args)!;
+}
+
 const jobArg = (args: Args) => arg(args, 0, "the job: a job folder or Folder/File.plt");
 
 /** Words for found Devices `--accept all` could not take, because no Block in this job matches them. */
@@ -502,7 +508,11 @@ export const JOB_COMMANDS: Command[] = [
     usage: "plot sheet delete <job> <sheet> [--devices unplace|delete]",
     summary: "Delete a Sheet. Its Devices go back to the Schedule (unplace) unless you say delete.",
     run: (ctx, args) =>
-      write(ctx, args, (doc) => [{ type: "deleteSheet", sheetId: findSheetRef(doc, arg(args, 1, "the Sheet")).id, devices: flag(args, "devices") === "delete" ? "delete" : "unplace" }]),
+      write(ctx, args, (doc) => {
+        const devices = flag(args, "devices")?.trim().toLowerCase() ?? "unplace";
+        if (devices !== "unplace" && devices !== "delete") throw new ArgsError(`--devices takes unplace or delete, not "${flag(args, "devices")}".`);
+        return [{ type: "deleteSheet", sheetId: findSheetRef(doc, arg(args, 1, "the Sheet")).id, devices }];
+      }),
   },
   {
     name: "sheet title",
@@ -524,7 +534,9 @@ export const JOB_COMMANDS: Command[] = [
     run: (ctx, args) =>
       write(ctx, args, (doc) => {
         const sheet = findSheetRef(doc, arg(args, 1, "the Sheet"));
-        const own = !bool(args, "off");
+        const word = args.positional[2]?.trim().toLowerCase();
+        if (word !== undefined && word !== "on" && word !== "off") throw new ArgsError(`Say on or off, not "${args.positional[2]}".`);
+        const own = !bool(args, "off") && word !== "off";
         // A building is one site: own-site on B04 left B05, the same building's second floor, on the set's site (set 9 job 04 bug 6).
         const building = (sheet.building ?? "").trim().toLowerCase();
         const same = building ? doc.sections.flatMap((section) => section.sheets).filter((one) => one.id !== sheet.id && (one.building ?? "").trim().toLowerCase() === building && Boolean(one.ownSite) !== own) : [];
@@ -623,7 +635,7 @@ export const JOB_COMMANDS: Command[] = [
     name: "sheet floor",
     usage: "plot sheet floor <job> <sheet> --floor 2",
     summary: "Set the building floor a Sheet shows; its Devices take the new floor in their names.",
-    run: (ctx, args) => write(ctx, args, (doc) => [{ type: "setSheetBuildingFloor", sheetId: findSheetRef(doc, arg(args, 1, "the Sheet")).id, buildingFloor: floorFlag(args) ?? 1 }]),
+    run: (ctx, args) => write(ctx, args, (doc) => [{ type: "setSheetBuildingFloor", sheetId: findSheetRef(doc, arg(args, 1, "the Sheet")).id, buildingFloor: floorNeeded(args) }]),
   },
   { name: "block list", usage: "plot block list <job>", summary: "The Blocks you can drop as Devices, with their Category and default Typical.", run: (ctx, args) => read(ctx, args, blockList) },
   {

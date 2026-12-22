@@ -352,7 +352,8 @@ export const BLOCK_COMMANDS: Command[] = [
     summary: "The job's Blocks that match the words (name, tag prefix, Category, or what the figure is: speaker, amplifier, camera...).",
     run: (ctx, args) =>
       read(ctx, args, (doc) => {
-        const words = arg(args, 1, "the words to look for").toLowerCase().split(/\s+/).filter(Boolean);
+        arg(args, 1, "the words to look for");
+        const words = args.positional.slice(1).join(" ").toLowerCase().split(/\s+/).filter(Boolean);
         const series = new Map(doc.stencil.series.map((s) => [s.id, s.name]));
         const categories = new Map(doc.stencil.categories.map((c) => [c.id, c.name]));
         const has = (text: string) => words.every((w) => new RegExp(`(^|[^a-z0-9])${w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}`).test(text));

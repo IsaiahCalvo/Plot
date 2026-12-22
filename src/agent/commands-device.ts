@@ -1378,7 +1378,8 @@ export const DEVICE_COMMANDS: Command[] = [
       const list = (Array.isArray(parsed) ? parsed : [parsed]) as PlotAction[];
       const known = new Set(actionCatalog().map((entry) => entry.type));
       for (const action of list) {
-        if (!action || typeof action !== "object" || !known.has(action.type)) throw new Error(`Plot has no action "${(action as { type?: string })?.type}". Run plot actions to see them.`);
+        if (!action || typeof action !== "object" || typeof action.type !== "string") throw new ArgsError('An action is JSON with a type, like {"type":"setSheetInSet","sheetId":"B1","inSet":false}. Run plot actions to see them.');
+        if (!known.has(action.type)) throw new Error(`Plot has no action "${(action as { type: string }).type}". Run plot actions to see them.`);
         // Labor is a Plot Nightly feature (docs/suite/plot-nightly.md).
         if (action.type === "setLabor" && !isNightly()) throw new Error(`plot act takes "setLabor" only in Plot Nightly: add --nightly or set PLOT_NIGHTLY=1.`);
       }

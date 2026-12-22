@@ -7,17 +7,22 @@ import { FLOOR_HINT, parseFloor } from "../document/floor-label.ts";
  * keeps every value (`--model A --model B`).
  */
 
-export type Args = { positional: string[]; flags: Map<string, string[]> };
+export type Args = {
+  positional: string[];
+  flags: Map<string, string[]>;
+  /** Flags that take a value and were given none, by name: `--tag` at the end of the line, or before another flag. */
+  bare?: string[];
+};
 
 export class ArgsError extends Error {
   readonly name = "ArgsError";
 }
 
-const BOOLEAN = new Set(["dry-run", "help", "no-devices", "force", "gap", "keep-parts", "keep-patch", "keep-location", "replace-parts", "replace", "remove", "fit", "off", "on", "back", "reset", "lock", "unlock", "list", "only", "no-mark", "show-mark", "case", "word"]);
-
-export function parseArgs(argv: readonly string[]): Args {
+/** `isSwitch` says which flags take no value: the word after one is a word of its own (arg-rules.ts). */
+export function parseArgs(argv: readonly string[], isSwitch: (name: string) => boolean = (name) => name === "dry-run" || name === "help"): Args {
   const positional: string[] = [];
   const flags = new Map<string, string[]>();
+  const bare: string[] = [];
   const add = (name: string, value: string) => flags.set(name, [...(flags.get(name) ?? []), value]);
   for (let i = 0; i < argv.length; i += 1) {
     const word = argv[i]!;
@@ -36,14 +41,16 @@ export function parseArgs(argv: readonly string[]): Args {
     }
     const name = word.slice(2);
     const next = argv[i + 1];
-    if (BOOLEAN.has(name) || next === undefined || (next.startsWith("--") && next.length > 2)) {
+    const alone = next === undefined || (next.startsWith("--") && next.length > 2);
+    if (isSwitch(name) || alone) {
+      if (!isSwitch(name)) bare.push(name);
       add(name, "true");
     } else {
       add(name, next);
       i += 1;
     }
   }
-  return { positional, flags };
+  return { positional, flags, ...(bare.length ? { bare } : {}) };
 }
 
 export function flag(args: Args, name: string): string | undefined {
@@ -75,7 +82,8 @@ export function num(args: Args, name: string): number | undefined {
   const value = flag(args, name);
   if (value === undefined) return undefined;
   const n = Number(value);
-  if (!Number.isFinite(n)) throw new ArgsError(`--${name} takes a number, not "${value}"`);
+  // A blank is no number: Number("") is 0, so --deg "" turned north to 0.
+  if (!Number.isFinite(n) || value.trim() === "") throw new ArgsError(`--${name} takes a number, not "${value}"`);
   return n;
 }
 

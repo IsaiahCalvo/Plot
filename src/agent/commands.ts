@@ -1,4 +1,7 @@
+import { existsSync } from "node:fs";
+import path from "node:path";
 import { ArgsError, parseArgs, type Args } from "./args.ts";
+import { argsProblem, isSwitch } from "./arg-rules.ts";
 import { AgentRefError } from "./refs.ts";
 import { AgentError } from "./session.ts";
 import { JOB_COMMANDS } from "./commands-job.ts";
@@ -169,6 +172,16 @@ export async function runCommand(root: string, argv: readonly string[]): Promise
   }
 }
 
+/** A file that is not there, in plain words: Node's own read "ENOENT: no such file or directory, open '...'". */
+function noFile(error: unknown): string | null {
+  const { code, path: file } = (error ?? {}) as { code?: unknown; path?: unknown };
+  if (code === "EISDIR") return `${typeof file === "string" ? file : "That"} is a folder. Name a file.`;
+  if (typeof file !== "string") return null;
+  if (code !== "ENOENT") return null;
+  const folder = path.dirname(file);
+  return existsSync(folder) ? `There is no file ${file}.` : `There is no folder ${folder}.`;
+}
+
 async function runOne(root: string, argv: readonly string[]): Promise<CommandReply> {
   const words = argv.filter((word) => word !== "--root");
   if (words.length === 0 || words[0] === "help" || words[0] === "--help") {
@@ -185,7 +198,7 @@ async function runOne(root: string, argv: readonly string[]): Promise<CommandRep
     return { ok: false, error: `Plot has no command "${words.slice(0, 2).join(" ")}".${near.length ? ` Try: ${near.join(", ")}.` : " Run plot help."}` };
   }
   const { command, rest } = found;
-  const args = parseArgs(rest);
+  const args = parseArgs(rest, (name) => isSwitch(command.name, name));
   if (args.flags.has("help")) return { ok: true, command: command.name, result: `${command.usage}\n${command.summary}` };
   // These write files themselves, not through one undo step, so a dry run would still write (CLI-E2E).
   if (args.flags.has("dry-run") && NO_DRY_RUN.includes(command.name)) {
@@ -195,13 +208,15 @@ async function runOne(root: string, argv: readonly string[]): Promise<CommandRep
   if (unknown.length) {
     return { ok: false, command: command.name, error: `plot ${command.name} takes no ${unknown.map((f) => `--${f}`).join(", ")}. It takes: ${[...usageFlags(command)].map((f) => `--${f}`).join(" ") || "no flags"}.`, usage: command.usage };
   }
+  const problem = argsProblem(command, args);
+  if (problem) return { ok: false, command: command.name, error: problem, usage: command.usage };
   try {
     const result = await command.run({ root }, args);
     // The job's Excel gets the rooms a new or moved Device's plan shows (patching-rooms.ts).
     await settlePatchingRooms();
     return { ok: true, command: command.name, result };
   } catch (error) {
-    const message = error instanceof Error ? error.message : String(error);
+    const message = noFile(error) ?? (error instanceof Error ? error.message : String(error));
     const usage = error instanceof ArgsError || error instanceof AgentRefError || error instanceof AgentError ? command.usage : undefined;
     // A damaged job file keeps the file check's own words for the agent.
     const detail = (error as { detail?: unknown } | null)?.detail;

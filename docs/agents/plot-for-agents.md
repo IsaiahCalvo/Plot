@@ -10,7 +10,7 @@ How an AI agent works on Plot jobs: what a job holds, the `plot` command line, a
 - **With the app running** (optional) (`npm run dev`), set `PLOT_URL=http://127.0.0.1:5173` and every command runs inside the app's own server (`POST /api/agent/run`). Same commands, same replies.
 - **Output is JSON.** A write replies with `label` (the step's name in History), `changes` (`added`, `removed`, `changed` by name) and the file `revision`. A mistake replies `{"ok": false, "error": "…", "usage": "…"}` and exit code 1, and writes nothing.
 - `--dry-run` on any write shows the change without saving (`undo` and `redo` too). Commands that write files outside one undo step (`job new`, `job rename`, `job issue`, `sheet print`, `part save`, the renders) refuse it. `--label "words"` names the step.
-- **A flag a command does not take is refused**, never ignored: the error lists the flags it takes. `plot <command> --help` prints its usage; the usage names every flag.
+- **A flag a command does not take is refused**, never ignored: the error lists the flags it takes. So is a flag left with no value (`--tag` alone) and an extra word with no flag (`sheet delete <job> B01 B02` deletes nothing): put a name of more than one word in quotes. `plot <command> --help` prints its usage; the usage names every flag.
 
 ## Use Plot from an MCP client
 
