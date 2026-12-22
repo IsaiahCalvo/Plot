@@ -4,6 +4,7 @@ import { microsoftConnected } from "../suite/microsoft-drive.ts";
 import { checkGoogleDrive, googleDriveAvailable, googleDriveConnected, openGoogleDrive } from "./google-drive-picker.ts";
 
 import { isNightly } from "../document/nightly.ts";
+import { FILE_ACCEPT, FILE_KINDS } from "./file-import.ts";
 import { openHomeDialog } from "./home-dialog.ts";
 import { icon } from "./icons.ts";
 
@@ -33,7 +34,7 @@ export function crossAppImportUrl(projectId: string, asset: CrossAppAsset): stri
  * Storage, and From this device: a dashed drop zone, "Choose a file or drop
  * it here", with the kinds Plot takes under it.
  */
-export const HOME_IMPORT_ACCEPT = ".vsdx,.pdf,.kvjob,.xlsx,.xls,.csv";
+export const HOME_IMPORT_ACCEPT = `${FILE_ACCEPT},.kvjob`;
 
 function esc(value: string): string {
   return value.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;");
@@ -67,7 +68,7 @@ export function homeImportBodyHtml(options: { storageOnly: boolean; email: strin
   const device = options.storageOnly ? "" : `<section><h3>From this device</h3>
       <input type="file" accept="${HOME_IMPORT_ACCEPT}" hidden data-home-file-input />
       <button type="button" class="home-import-drop" data-home-files aria-label="Choose a file" aria-describedby="home-import-formats">
-        ${icon("sUpload", 19)}<span><strong>Choose a file</strong><span class="home-import-drop-hint"> or drop it here</span><small id="home-import-formats">PDF, Visio, Excel, Kal Voe job (.kvjob)</small></span>
+        ${icon("sUpload", 19)}<span><strong>Choose a file</strong><span class="home-import-drop-hint"> or drop it here</span><small id="home-import-formats">${FILE_KINDS}</small></span>
       </button></section>`;
   return `<div class="home-import">${create}${account}${cloud}${device}</div>`;
 }

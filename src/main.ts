@@ -34,7 +34,7 @@ import { canMoveToSheet, moveToSheetRows } from "./sheet/move-to-sheet-ui.ts";
 import { newProjectDocument, withProjectSite } from "./document/new-project.ts";
 import { NO_COMPANY, type CompanyChrome } from "./document/template.ts";
 import { importSvg } from "./sheet/svg-import-ui.ts";
-import { checkImportFile, fileRoute, newestPick } from "./shell/file-import.ts";
+import { checkImportFile, FILE_KINDS, fileRoute, newestPick } from "./shell/file-import.ts";
 import { normalizePlanImage } from "./document/image-normalize.ts";
 import { applyTabularSteps, inspectTabular, planTabularImport, readTabularRows, type ImportStep } from "./document/csv-import.ts";
 import { showTabularImport } from "./shell/tabular-import-modal.ts";
@@ -55,6 +55,7 @@ import { forgetAccountMarks, onAccountMarks, sendLabelChanges, sendOpened, syncA
 import { showHomeImport } from "./shell/home-import.ts";
 import { showHomeProjectAccess } from "./shell/home-project-access.ts";
 import { inspectUnderlayFile } from "./sheet/underlay-source.ts";
+import { readImportFile } from "./sheet/read-import-file.ts";
 import { bindScrollAreas } from "./shell/scroll-area.ts";
 import { bindModalTraps, modalShown } from "./shell/modal-trap.ts";
 import { bindDialogFade } from "./shell/dialog-fade.ts";
@@ -2215,7 +2216,10 @@ function importHomeFile(file: File, survey?: SurveyImportContext, projectId = la
   // opening, a Survey PDF downloading), it waits for that to finish and then looks again, so opening a job stays quiet
   // and a failed download doesn't drop the file.
   const movedOn = () => !isNewest() || !!state.document || landingView.projectId !== projectId;
-  return checkImportFile(file, inspectUnderlayFile).then(
+  // A big file takes seconds to read: say so, or Home looks as if nothing happened.
+  const reading = window.setTimeout(() => { if (isNewest() && !state.document) showHomeToast({ text: `Reading ${file.name}…`, ms: 120_000 }, "reading"); }, 400);
+  const done = () => { window.clearTimeout(reading); if (isNewest()) hideHomeToast("reading"); };
+  return checkImportFile(file, readImportFile).finally(done).then(
     async () => {
       while (!movedOn() && (state.busy || loadingWalk)) await new Promise((done) => setTimeout(done, 200));
       if (movedOn()) return;
@@ -2654,7 +2658,7 @@ function watchHomeDrop(): void {
     el.className = "home-drop-veil";
     el.setAttribute("data-home-drop-veil", "");
     el.style.cssText = `left:${box.left + 8}px;top:${box.top + 8}px;width:${box.width - 16}px;height:${box.height - 16}px`;
-    el.innerHTML = `<span>${icon("sUpload", 24)}Drop to import<small>PDF, Visio, Excel, Kal Voe job (.kvjob)</small></span>`;
+    el.innerHTML = `<span>${icon("sUpload", 24)}Drop to import<small>${FILE_KINDS}</small></span>`;
     document.body.append(el);
   });
   document.addEventListener("dragover", (event) => {

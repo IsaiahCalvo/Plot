@@ -1,4 +1,4 @@
-import { DXF_MAX_PIECES, looksLikeDwg } from "../document/dxf-tags.ts";
+import { DXF_MAX_PIECES, DXF_NOT_DXF, isDwgFile, looksLikeDwg } from "../document/dxf-tags.ts";
 import type { DxfPdf } from "../document/dxf-to-pdf.ts";
 
 /**
@@ -22,13 +22,28 @@ export function dxfPlacedNote(fileName: string, made: Pick<DxfPdf, "units" | "ca
   return words.join(" ");
 }
 
-/** The DXF or DWG as a one-page PDF file named like it, and the note to show once it is placed. */
-export async function openDxfPlan(file: File): Promise<{ file: File; note: string }> {
+const opened = new WeakMap<File, Promise<{ file: File; note: string }>>();
+
+/**
+ * The DXF or DWG as a one-page PDF file named like it, and the note to show once it is placed. Home reads the file
+ * before it makes the document and then places it, so one picked file is converted once.
+ */
+export function openDxfPlan(file: File): Promise<{ file: File; note: string }> {
+  const made = opened.get(file) ?? convert(file);
+  opened.set(file, made);
+  return made;
+}
+
+async function convert(file: File): Promise<{ file: File; note: string }> {
   const bytes = new Uint8Array(await file.arrayBuffer());
   // The readers and pdf-lib load only when someone opens a DXF or DWG; a DWG named .dxf is still a DWG.
   const { dxfToPdf } = await import("../document/dxf-to-pdf.ts");
   if (!looksLikeDwg(bytes)) {
-    const made = await dxfToPdf(bytes, file.name);
+    const made = await dxfToPdf(bytes, file.name).catch(async (error: unknown) => {
+      // He picked a .dwg that is neither: the words are about a DWG.
+      if (isDwgFile(file) && error instanceof Error && error.message === DXF_NOT_DXF) throw new Error((await import("../document/dwg-read.ts")).DWG_DAMAGED);
+      throw error;
+    });
     return { file: asPdf(made.bytes, file), note: dxfPlacedNote(file.name, made) };
   }
   const { dwgToDxf, dwgWords } = await import("../document/dwg-read.ts");

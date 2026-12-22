@@ -536,7 +536,7 @@ function landingEmptyHtml(listTitle: string, readOnly = false): string {
   return homeEmptyStateHtml({
     glyph: "sDoc",
     line: `No ${listTitle.toLowerCase()} yet`,
-    description: readOnly ? "Nothing has been shared with you yet." : "Start a drawing, or bring in a Visio, PDF or job file. You can drag one here.",
+    description: readOnly ? "Nothing has been shared with you yet." : "Start a drawing, or bring in a PDF, CAD, Visio or job file. You can drag one here.",
     action: readOnly ? undefined : { label: "New / Import", attr: 'data-landing-start="create"' },
     pad: 96,
   });
