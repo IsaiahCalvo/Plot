@@ -237,6 +237,23 @@ function deviceRefs(args: Args, doc?: PlotDocument, known?: (ref: string) => boo
   return refs;
 }
 
+/**
+ * A camera given a door Typical, or a door given a camera's: refused, with the way to the cable of the same code. A1 is
+ * a card reader door and the CAT 6 cable both, so a camera on "A1" took a panel port, moved other doors to another ACP
+ * and bought a lock (issue 763).
+ */
+function wrongKindTypical(document: PlotDocument, deviceId: string, text: string): string | null {
+  const device = document.devices.find((one) => one.id === deviceId);
+  const figure = document.stencil.blocks.find((block) => block.id === device?.blockId)?.figure;
+  const code = text.trim().toUpperCase();
+  // device set asks before the library's Typical comes in, so a code the job lacks is read from the library.
+  const kind = (document.typicals.find((one) => typicalCode(one).toUpperCase() === code) ?? builtinOfCode(code))?.kind;
+  const camera = figure === "camera" && kind === "door";
+  if (!device || (!camera && !((figure === "cardReader" || figure === "lock") && kind === "camera"))) return null;
+  const cable = document.cableTypes.some((type) => type.code.toUpperCase() === code) ? ` For the cable ${code}, use --cable ${code}.` : "";
+  return `${device.name} is a ${camera ? "camera" : "door"}, and ${code} is a ${kind} Typical. Pick a ${camera ? "camera Typical, like N1" : "door Typical, like A1"}.${cable}`;
+}
+
 /** The facts `device add` and `device set` can write, by flag, as the Schedule and Patching grids write them. */
 function fieldActions(document: PlotDocument, deviceId: string, args: Args): PlotAction[] {
   const out: PlotAction[] = [];
@@ -254,7 +271,12 @@ function fieldActions(document: PlotDocument, deviceId: string, args: Args): Plo
     if (value !== undefined && field !== "description") out.push({ type: "editPatchingField", deviceId, field: field as PatchingField, value });
   }
   const typical = flag(args, "typical");
-  if (typical !== undefined) out.push({ type: "setDeviceLinkText", deviceId, field: "typical", text: jobTypicalCode(document, typical) });
+  if (typical !== undefined) {
+    const text = jobTypicalCode(document, typical);
+    const wrong = wrongKindTypical(document, deviceId, text);
+    if (wrong) throw new ArgsError(wrong);
+    out.push({ type: "setDeviceLinkText", deviceId, field: "typical", text });
+  }
   const cable = flag(args, "cable");
   if (cable !== undefined) out.push({ type: "setDeviceLinkText", deviceId, field: "cable", text: cable });
   const tag = flag(args, "tag");
