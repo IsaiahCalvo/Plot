@@ -32,6 +32,8 @@
 }
 
 :root {
+  /* Initials on a person's own colour (src/vendor/survey-feel userColors.js): Survey's ink, the same in light and dark. */
+  --ink-on-person: #1c1f26;
   /* Drawing content. These print; they are not interface tokens, and no
      theme changes them. */
   --paper: #ffffff;
