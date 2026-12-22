@@ -122,7 +122,8 @@ export function outlineRowFor(strokes: readonly StrokeStyle[], target: string, o
 /** Both, as the Style section shows them. */
 export function styleRowsHtml(shapes: readonly Shape[]): string {
   // A hatch region (hatch-fill.ts) is its Fill alone: it has no outline to style.
-  const outlined = shapes.filter((shape) => !(shape.geom.kind === "polyline" && shape.geom.region === "hatch"));
+  // A picture draws no outline either, so its color, weight and dash did nothing.
+  const outlined = shapes.filter((shape) => shape.geom.kind !== "image" && !(shape.geom.kind === "polyline" && shape.geom.region === "hatch"));
   return `${fillRowsHtml(shapes)}${outlineRowHtml(outlined)}`;
 }
 
