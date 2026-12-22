@@ -17,3 +17,10 @@ it("still glides from a split to one view", () => {
   const end = split.slice(split.indexOf("function endInsetGlide(): void {"), split.indexOf("function fadeHost("));
   expect(end).toMatch(/setInsets\(glide\.to\);[\s\S]*glide\.done\?\.\(\);/);
 });
+
+it("lets a table pane's last row scroll clear of the undo and zoom bar in the corner", () => {
+  const css = readFileSync("src/styles/split-view.css", "utf8");
+  expect(css).toMatch(/\.split-pane:last-of-type > \.split-body\.is-table \{\s*padding-bottom: calc\(var\(--h-bar\) \+ 2 \* var\(--dock-gap\)\);/);
+  // The bar sits in the last pane's corner in every split: panes come first to last, left to right, top to bottom.
+  expect(split).toMatch(/columns: \[\[1, 1\], \[3, 1\]\],\s*rows: \[\[1, 1\], \[1, 3\]\],\s*quad: \[\[1, 1\], \[3, 1\], \[1, 3\], \[3, 3\]\]/);
+});
