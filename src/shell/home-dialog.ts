@@ -147,33 +147,34 @@ export function homeConfirm(input: { title: string; message: string; confirm: st
   });
 }
 
-/** Survey's prompt (Rename): one field, Cancel and the action; resolves the trimmed words, or null. */
-export function homePrompt(input: { title: string; label: string; value: string; confirm: string; maxLength?: number; check?: (value: string) => string }): Promise<string | null> {
+/**
+ * Survey's prompt (Rename, Create project): one field, Cancel and the action;
+ * resolves the trimmed words, or null. The action stays off while the field is
+ * empty or still holds the name it opened with, so a press always does something.
+ */
+export function homePrompt(input: { title: string; label: string; value: string; confirm: string; maxLength?: number }): Promise<string | null> {
   return new Promise((resolve) => {
     let answer: string | null = null;
     const dialog = openHomeDialog({
       title: input.title,
       form: true,
-      bodyHtml: `<label class="home-dialog-label" for="home-prompt-field">${esc(input.label)}</label><input id="home-prompt-field" class="home-dialog-field" data-kind="name" name="value" value="${esc(input.value)}" maxlength="${input.maxLength ?? 120}" autocomplete="off" spellcheck="false" autofocus /><p class="home-dialog-error" role="alert" hidden></p>`,
-      footerHtml: `<button type="button" class="home-dialog-btn" data-home-dialog-cancel>Cancel</button><button type="submit" class="home-dialog-btn is-primary">${esc(input.confirm)}</button>`,
+      bodyHtml: `<label class="home-dialog-label" for="home-prompt-field">${esc(input.label)}</label><input id="home-prompt-field" class="home-dialog-field" data-kind="name" name="value" value="${esc(input.value)}" maxlength="${input.maxLength ?? 120}" autocomplete="off" spellcheck="false" autofocus />`,
+      footerHtml: `<button type="button" class="home-dialog-btn" data-home-dialog-cancel>Cancel</button><button type="submit" class="home-dialog-btn is-primary" disabled>${esc(input.confirm)}</button>`,
       onClose: () => resolve(answer),
     });
     const field = dialog.card.querySelector<HTMLInputElement>("input")!;
-    const error = dialog.card.querySelector<HTMLElement>(".home-dialog-error")!;
+    const ok = dialog.card.querySelector<HTMLButtonElement>("button[type=submit]")!;
+    const typed = () => field.value.replace(/\s+/g, " ").trim();
+    const ready = () => typed() !== "" && typed() !== input.value.trim();
+    field.addEventListener("input", () => {
+      ok.disabled = !ready();
+    });
     requestAnimationFrame(() => field.select());
     dialog.card.querySelector("[data-home-dialog-cancel]")?.addEventListener("click", () => dialog.close());
     dialog.card.addEventListener("submit", (event) => {
       event.preventDefault();
-      const value = field.value.replace(/\s+/g, " ").trim();
-      const problem = !value ? "Type a name." : input.check?.(value) ?? "";
-      if (problem) {
-        error.textContent = problem;
-        error.hidden = false;
-        field.setAttribute("aria-invalid", "true");
-        field.focus();
-        return;
-      }
-      answer = value;
+      if (!ready()) return;
+      answer = typed();
       dialog.close();
     });
   });

@@ -135,7 +135,7 @@ export function homePreviewSkeletonHtml(input: { share?: boolean } = {}): string
             <div class="home-facts">${range(4).map((i) => `<div>${skeletonBlockHtml({ w: 48, h: 8 })}${skeletonBlockHtml({ w: skeletonWidth(i + 4, 0.7), h: i === 3 ? 20 : 10, radius: i === 3 ? 10 : undefined })}</div>`).join("")}</div>
           </div>
           <div class="home-preview-actions">${skeletonBlockHtml({ h: 28, radius: 6, className: "sk sk-home-open" })}${input.share ? square : ""}${square}</div>
-          <p class="home-preview-hint">Double-click a row to open it</p>
+          <p class="home-preview-hint">Double-click a row or press Enter to open it</p>
         </aside>`;
 }
 

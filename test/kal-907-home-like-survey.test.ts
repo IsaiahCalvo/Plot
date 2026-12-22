@@ -62,7 +62,7 @@ describe("Plot Home in Survey's order and layout", () => {
     expect(html).toContain('data-home-pick="Adelphi/Security.plt" aria-pressed="false"');
     const pane = html.slice(html.indexOf("data-home-preview"));
     expect(pane).toContain('data-home-open-picked="Oak Ridge/Oak Ridge.plt"');
-    expect(pane).toContain("Double-click a row to open it");
+    expect(pane).toContain("Double-click a row or press Enter to open it");
     expect(pane).toContain(`data-home-picture-key="${previewKey({ kind: "plot", path: "Oak Ridge/Oak Ridge.plt", savedAt: "2026-12-05T10:00:00Z" }).replaceAll('"', "&quot;")}"`);
     const picked = renderLandingDeskHtml({ plots, picked: "Adelphi/Security.plt" });
     expect(picked).toContain('data-home-open-picked="Adelphi/Security.plt"');

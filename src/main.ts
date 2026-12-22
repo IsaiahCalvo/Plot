@@ -41,7 +41,7 @@ import { showTabularImport } from "./shell/tabular-import-modal.ts";
 import { openSaveJobTemplate } from "./shell/job-template-save.ts";
 import { bindJobTemplates, jobFromPickedTemplate, jobTemplateDocument, jobTemplateStartHtml, pickedJobTemplate, pickHomeTemplate, homePickedTemplate, refreshJobTemplates, resetJobTemplateStart } from "./shell/job-templates.ts";
 import { projectDropListHtml, readProjectOrder, writeProjectOrder } from "./shell/home.ts";
-import { homeCount, accountInitials, accountMenuHtml, accountMenuState, accountName, avatarFill, sectionMenuState, setAccountMenu, setSectionMenu, bindHomeLibrary, homeProjects, toggleHomeLabels, LOCAL_DRAWINGS, localGroupFolder, homeProjectId, homeProjectMessage, homeLibraryCountText, homeTypicalsHtml, projectsHtml, type HomeDestination } from "./shell/home.ts";
+import { countHtml, homeCount, accountInitials, accountMenuHtml, accountMenuState, accountName, avatarFill, sectionMenuState, setAccountMenu, setSectionMenu, bindHomeLibrary, homeProjects, toggleHomeLabels, LOCAL_DRAWINGS, localGroupFolder, homeProjectId, homeProjectMessage, homeLibraryCountText, homeTypicalsHtml, projectsHtml, type HomeDestination } from "./shell/home.ts";
 import { listProjectMembers } from "./suite/suite-account.ts";
 import { docName, editedDate, formatSize, phoneMetaText, projectTeam, setProjectTeam, teamHtml } from "./shell/home-docs.ts";
 import { bindSwipeRows, isPhone as isPhoneHome, openDetailsSheet, pushBackLayer, showMenuHtml, type SwipeAction } from "./shell/home-phone.ts";
@@ -357,7 +357,6 @@ import {
 import {
   CHROME_CLOSED,
   clearPortaledPopovers,
-  countHtml,
   isChromeMenu,
   matchingPlots,
   renderCreateProjectDialogHtml,
@@ -1221,6 +1220,7 @@ function saveLabelBook(book: LabelBook): void {
 let createIn: string | null = null;
 /** The Create dialog's own heading, when it is not New Document (New template). */
 let createTitle: string | null = null;
+const NEW_TEMPLATE = "New template";
 let pendingWalk = readWalkTransfer(window.location.search);
 let attemptedWalk: WalkTransfer | null = null;
 let loadingWalk = false;
@@ -1291,6 +1291,11 @@ function landingScope() {
     if (group) group.name = local.name;
     else projects.push(local);
     for (const doc of documents) if (doc.homeProjectId === local.id) doc.projectLabel = local.name;
+  }
+  // A desk's Projects page opens on its first project, as Survey's and Walkthru's; a phone shows the list first.
+  if (landingView.destination === "projects" && !landingView.projectId && state.plotsListed && projects[0] && !isPhoneHome()) {
+    landingView.projectId = projects[0].id;
+    return landingScope();
   }
   const selectedProject = projects.find((project) => project.id === landingView.projectId);
   // KAL-907: each document's labels and Last opened, this person's, keyed by the job's own id: from the
@@ -1421,7 +1426,7 @@ async function renameHomeDocument(path: string): Promise<void> {
   const plot = state.plots.find((each) => each.path === path);
   if (!plot) return;
   const before = docName(plot);
-  const name = await homePrompt({ title: "Rename", label: "Name", value: before, confirm: "Rename", maxLength: PLOT_NAME_MAX });
+  const name = await homePrompt({ title: "Rename document", label: "Name", value: before, confirm: "Save", maxLength: PLOT_NAME_MAX });
   if (!name || name === before) return;
   await homeFileJob("rename this document", async () => {
     const document = await openStored(path);
@@ -2026,7 +2031,7 @@ function savedHomeProjects(): { id: string; name: string; count: number }[] {
 
 function openNewHomeProject(): void {
   // Survey's DialogCard, not the browser's dialog (decision 15).
-  void homePrompt({ title: "New project", label: "Project name (kept on this device)", value: "", confirm: "Create project", maxLength: 120, check: (value) => (value.trim() ? "" : "Give the project a name.") }).then((name) => {
+  void homePrompt({ title: "Create project", label: "Project name (kept on this device)", value: "", confirm: "Create project", maxLength: 120 }).then((name) => {
     const clean = name?.trim();
     if (!clean) return;
     const id = `local:${crypto.randomUUID()}`;
@@ -2046,7 +2051,7 @@ function renameHomeProject(id: string): void {
   const own = saved.find((entry) => entry.id === id);
   const shown = landingScope().projects.find((project) => project.id === id);
   if (!shown) return;
-  void homePrompt({ title: "Rename project", label: "Project name", value: shown.name, confirm: "Rename", maxLength: 120, check: (value) => (value.trim() ? "" : "Give the project a name.") }).then((name) => {
+  void homePrompt({ title: "Rename project", label: "Project name", value: shown.name, confirm: "Save", maxLength: 120 }).then((name) => {
     const clean = name?.trim();
     if (!clean || clean === shown.name) return;
     try {
@@ -3424,7 +3429,7 @@ function bindHome(): void {
     } else if (target?.closest("[data-home-new-template]")) {
       // A job template is a job set up the way you like: make the job, then
       // name it as a template so it shows here at once (KAL-917).
-      openCreateDialog(undefined, "New template", null, null, "New template");
+      openCreateDialog(undefined, NEW_TEMPLATE, null, null, NEW_TEMPLATE);
       afterCreate = () => openSaveJobTemplate(() => void refreshJobTemplates());
     } else if (target?.closest("[data-home-settings]")) {
       openSettings();
@@ -3500,7 +3505,7 @@ function bindHome(): void {
             list.innerHTML = homeTypicalsHtml();
             bindHomeLibrary(list);
             const count = document.querySelector<HTMLElement>(".home-main .home-count");
-            if (count && landingView.destination === "typicals") count.textContent = homeLibraryCountText("typicals");
+            if (count && landingView.destination === "typicals") count.innerHTML = countHtml(homeLibraryCountText("typicals"));
           }
         });
       }
@@ -5070,6 +5075,7 @@ function appHtml(): string {
     state.fileDialog === "create"
       ? renderCreateProjectDialogHtml({
           title: createTitle ?? undefined,
+          forTemplate: createTitle === NEW_TEMPLATE,
           jobFolder: state.jobFolder,
           projectName: state.projectName,
           jobFolders: state.jobFolders,
@@ -5081,7 +5087,7 @@ function appHtml(): string {
           systemsDescription: createExtras.systemsDescription,
           jobNumber: createExtras.jobNumber,
           shareHtml: createShareHtml(),
-          startHtml: jobTemplateStartHtml(hostedPlot()),
+          startHtml: jobTemplateStartHtml(hostedPlot(), createTitle === NEW_TEMPLATE),
         })
       : "";
   const openDialog =
