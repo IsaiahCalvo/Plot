@@ -212,7 +212,7 @@ import { repaintViewCones } from "./sheet/view-cone-layer.ts";
 import { repaintRanges } from "./sheet/range-layer.ts";
 import { pathwayDrawAction, pathwayDrawnStatus } from "./sheet/pathway-command.ts";
 import { editPathwayOn } from "./document/pathway-actions.ts";
-import { holdOverRuns, repaintPathways, previewDeviceDrag } from "./sheet/pathway-layer.ts";
+import { holdOverRuns, overRunsOwed, repaintPathways, previewDeviceDrag, setOverRunsLate } from "./sheet/pathway-layer.ts";
 import { PX_PER_IN } from "./sheet/camera.ts";
 import { keepScroll } from "./shell/keep-scroll.ts";
 import { holdStill } from "./shell/hold-still.ts";
@@ -286,6 +286,7 @@ import type { FindHit } from "./sheet/find-search.ts";
 import { dismissDeviceCard, installDeviceCard, isPhone, showNoteCard, withoutPhoneSchedule } from "./sheet/device-card.ts";
 import { installPatchingJump, revealDevice } from "./sheet/schedule-link.ts";
 import { focusScheduleGrid, linkScheduleRow } from "./sheet/schedule-grid.ts";
+import { loadGridEngine } from "./sheet/grid-engine.ts";
 import { copyPickOn, zoomToSelection } from "./sheet/edit-clipboard.ts";
 import { planRoomsOf, roomsForBlankLocations } from "./sheet/room-labels.ts";
 import { autoRoomsFor, withAutoLocations } from "./document/auto-location.ts";
@@ -1124,6 +1125,7 @@ function settledStep(document: PlotDocument): PlotDocument {
   const from = lateDocs.get(document);
   if (!from) return document;
   const settled = settleDragPages(document, from);
+  lateDocs.delete(settled);
   if (history.current() === document) history.amendCurrent(settled);
   return settled;
 }
@@ -1158,13 +1160,21 @@ function pageIdsOf(document: PlotDocument): string[] {
   return document.sections.flatMap((section) => section.sheets.map((one) => one.id));
 }
 
-/** The late pages, then the Next card's closet steps that waited with them (page-rail.ts). True when either wants a paint. */
+/** The late pages, then the Next card's closet steps (page-rail.ts) and the too-long marks (pathway-layer.ts) that waited with them. True when either wants a paint. */
 function settleLatePagesAndCard(): boolean {
   const pages = settleLatePages();
   const card = !pagesLate && state.document ? closetStepsOwed(state.document) : false;
-  return pages || card;
+  const marks = !pagesLate && state.document ? overRunsOwed(state.document, selectedSheet()) : false;
+  return pages || card || marks;
 }
-setClosetStepsLate(() => pagesLate);
+/**
+ * True from an Undo or Redo until its write: the step paints first, and what reads every cable of its job (the Next
+ * card's closet steps, the too-long marks) follows in the write. Worked out before the paint, it held each Ctrl+Z for
+ * 600 ms on a job of 1,825 Devices.
+ */
+let stepPaint = false;
+setClosetStepsLate(() => pagesLate || stepPaint);
+setOverRunsLate(() => pagesLate || stepPaint);
 
 // The open Sheet goes with each step, so Undo of a Duplicate goes back to the Sheet it was made from.
 const history = createHistory({ openSheet: () => state.selectedSheetId });
@@ -4415,11 +4425,15 @@ window.addEventListener("plot:underlay-painted", () => settleNotesNow());
 let idleWarm = 0;
 let idleWarmWait = 0;
 function warmWhenIdle(): void {
+  // Safari has no requestIdleCallback: there only the spreadsheet engine comes ahead.
   const idle = (globalThis as { requestIdleCallback?: (run: (deadline: { timeRemaining(): number }) => void) => number }).requestIdleCallback;
-  if (!idle) return;
   // Only after a pause: while he is working, each edit would draw them all again.
   window.clearTimeout(idleWarmWait);
-  idleWarmWait = window.setTimeout(() => warmSoon(idle), 1200);
+  idleWarmWait = window.setTimeout(() => {
+    // Here before he opens a schedule, and for a job he opens a schedule in with no connection.
+    if (state.document) void loadGridEngine();
+    if (idle) warmSoon(idle);
+  }, 1200);
 }
 /**
  * A page can't be cut in two (20 to 200 ms), so one starts only once the pointer and keys
@@ -6001,7 +6015,7 @@ function readField(id: string): string {
 let leavingPage = false;
 /** Saves waiting for their frame; a page being left has no next frame, so they go at once. */
 const waitingForPaint = new Set<() => void>();
-function afterPaint(): Promise<void> {
+function afterPaint(frame = true): Promise<void> {
   return new Promise((resolve) => {
     if (leavingPage || typeof requestAnimationFrame !== "function" || document.hidden) {
       resolve();
@@ -6012,13 +6026,14 @@ function afterPaint(): Promise<void> {
       resolve();
     };
     waitingForPaint.add(go);
-    requestAnimationFrame(() => window.setTimeout(go, 0));
+    if (frame) requestAnimationFrame(() => window.setTimeout(go, 0));
+    else window.setTimeout(go, 0);
   });
 }
 
 async function persistOpen(okPrefix: string, waitForCommit = false): Promise<PlotResponse | null> {
   const release = holdSaving();
-  const run = persistChain.then(afterPaint).then(() => writeOpen(okPrefix, waitForCommit)).finally(release);
+  const run = persistChain.then(() => afterPaint()).then(() => writeOpen(okPrefix, waitForCommit)).finally(release);
   persistChain = run.then(
     () => undefined,
     () => undefined,
@@ -6056,7 +6071,7 @@ async function persistStep(before: PlotDocument | null, okPrefix: string): Promi
   // Queued behind any save or rename in flight, so a quick redo after an undo
   // reads the file name the undo left, not the one it was moving away from.
   const release = holdSaving();
-  const run = persistChain.then(afterPaint).then(() => writeStep(before, okPrefix)).finally(release);
+  const run = persistChain.then(() => afterPaint()).then(() => writeStep(before, okPrefix)).finally(release);
   persistChain = run.then(
     () => undefined,
     () => undefined,
@@ -6065,6 +6080,10 @@ async function persistStep(before: PlotDocument | null, okPrefix: string): Promi
 }
 
 async function writeStep(before: PlotDocument | null, okPrefix: string): Promise<void> {
+  // What the paint put off, a turn at a time, so the next Ctrl+Z waits for one part and not for all of them.
+  const stepped = state.document;
+  while (stepPaint && !leavingPage && !pagesLate && stepped && state.document === stepped && warmNextSetSchedule(stepped)) await afterPaint(false);
+  stepPaint = false;
   if (settleLatePagesAndCard()) render();
   const now = state.document;
   const path = state.openPath;
@@ -7073,7 +7092,7 @@ async function openSchedule(kind: OpenScheduleKind): Promise<void> {
     setStatus(error instanceof Error ? error.message : "Plot can't open that Schedule", "error");
   }
   render();
-  landKeysOnGrid(kind);
+  void loadGridEngine().then(() => landKeysOnGrid(kind));
   void readDerivedRooms();
 }
 
@@ -10742,6 +10761,7 @@ async function undoStep(): Promise<void> {
   resetDrawSession();
   syncSelectedSheet();
   syncSelectedDevice();
+  stepPaint = true;
   render();
   // A card standing open over the page (a closet's) shows the step too, as Visio's Shape Data window does.
   window.dispatchEvent(new CustomEvent("plot:stepped"));
@@ -10773,6 +10793,7 @@ async function redoStep(): Promise<void> {
   resetDrawSession();
   syncSelectedSheet();
   syncSelectedDevice();
+  stepPaint = true;
   render();
   // A card standing open over the page (a closet's) shows the step too, as Visio's Shape Data window does.
   window.dispatchEvent(new CustomEvent("plot:stepped"));
@@ -12575,6 +12596,7 @@ async function jumpHistory(offset: number): Promise<void> {
   resetDrawSession();
   syncSelectedSheet();
   syncSelectedDevice();
+  stepPaint = true;
   render();
   await persistStep(before, offset < 0 ? `Undo ${Math.abs(offset)} step${offset === -1 ? "" : "s"}` : `Redo ${offset} step${offset === 1 ? "" : "s"}`);
   render();

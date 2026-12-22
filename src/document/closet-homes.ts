@@ -2,12 +2,15 @@ import { isDcSignalTypical } from "./dc-signal.ts";
 import { closetSpotOnCut, closetSpotOnStack } from "./closet-spot-cuts.ts";
 import { closetPlanOf, sameBuilding, type Closet, type ClosetPlan, type ClosetSource, type RiserSystem } from "./closets.ts";
 import { closetSpotOn, closetTagPoint, type Closet as LinkCloset } from "./links/types.ts";
-import { devicesNamedLoosely } from "./device-index.ts";
+import { deviceById, devicesNamedLoosely } from "./device-index.ts";
 import { deviceField, findBlock, findCategory, findSeries, NO_HOME_CLOSET, onOwnGateway, poeMasterStation, type Device, type Stencil } from "./device.ts";
 import type { Sheet } from "./sheet.ts";
 import { findTypical, type Typical, type TypicalKind } from "./typicals.ts";
 import { isOffJob } from "./device-status.ts";
 import { isRadioDevice } from "./radio-words.ts";
+import { findingRecorderClosetsOf } from "./closet-network.ts";
+import { jobKeyLessPlotPages } from "./job-key.ts";
+import { sharedAnswer } from "./set-schedules/device-reads.ts";
 
 /**
  * Where each Device's cable runs (riser decision 4) and which system it
@@ -125,8 +128,37 @@ function homeOf(homes: ClosetPlan["homes"], deviceId: string): ClosetPlan["homes
   return known.get(deviceId);
 }
 
+type HomeAnswer = { readonly closetId: string; readonly reason: HomeReason };
+
+/** Every Device's home, worked out once per job: each schedule, the riser and the wall fields asked again for every Device, 34,000 times on one move of a 1,825-Device job (KAL-981). */
+const sharedHomes = sharedAnswer((host: HomeHost): ReadonlyMap<string, HomeAnswer | null> => {
+  const homes = new Map<string, HomeAnswer | null>();
+  for (const device of host.devices) {
+    const home = deviceHomeNow(host, device);
+    homes.set(device.id, home && { closetId: home.closet.id, reason: home.reason });
+  }
+  return homes;
+}, jobKeyLessPlotPages);
+
 /** The Closet a Device runs to, and why. Null when the job has no Closets. */
 export function deviceHome(host: HomeHost, device: Device): DeviceHomeInfo | null {
+  // While a home is being worked out (its reach, its panel's landing, the recorder closets) the answer is a step on
+  // the way, not the home; and a Device that is no part of the job, or a part-built host, has no shared answer.
+  if (reaching || landing || !host.closets?.length || !host.devices || !host.typicals || !host.sections || findingRecorderClosetsOf(host) || deviceById(host.devices, device.id) !== device) return deviceHomeNow(host, device);
+  const home = sharedHomes(host).get(device.id);
+  if (!home) return null;
+  const closet = closetById(closetPlanOf(host), home.closetId);
+  return closet ? { closet, reason: home.reason } : null;
+}
+
+const closetsById = new WeakMap<ClosetPlan, ReadonlyMap<string, Closet>>();
+function closetById(plan: ClosetPlan, id: string): Closet | undefined {
+  let known = closetsById.get(plan);
+  if (!known) closetsById.set(plan, (known = new Map([...plan.closets].reverse().map((closet) => [closet.id, closet]))));
+  return known.get(id);
+}
+
+function deviceHomeNow(host: HomeHost, device: Device): DeviceHomeInfo | null {
   // Sent to no closet: it has no home run (River Edge gap 6).
   if (device.homeClosetId === NO_HOME_CLOSET) return null;
   // On its own Wi-Fi gateway at the Device: no closet, no riser group (Denville, hub job 55).
@@ -169,7 +201,8 @@ export function setRunReach(reach: RunReach): void {
  */
 export function reachHome(host: object, plan: ClosetPlan, device: PlacedLike, home: DeviceHomeInfo | null): DeviceHomeInfo | null {
   if (!runReach || reaching || !home || home.reason !== "nearest" || !device.id || device.placement.kind !== "placed") return null;
-  const whole = ((host as { readonly devices?: readonly Device[] }).devices ?? []).find((item) => item.id === device.id);
+  const devices = (host as { readonly devices?: readonly Device[] }).devices;
+  const whole = devices && deviceById(devices, device.id);
   if (!whole) return null;
   const sheetId = device.placement.sheetId;
   const sheet = sheetIn((host as Partial<Pick<HomeHost, "sections">>).sections, sheetId);
@@ -197,6 +230,7 @@ export function reachHome(host: object, plan: ClosetPlan, device: PlacedLike, ho
 /** The closet a door lands in: the closet of the panel its port is on, told by the panel layouts (panel-layout/index.ts). */
 type LandingCloset = (host: object, device: Device) => { readonly closetId: string; readonly panelClosets: ReadonlySet<string> } | null | undefined;
 let landingClosetOf: LandingCloset | null = null;
+let landing = false;
 
 /** Panel layouts tell homing where each door lands; kept as a hook so homing does not import the panel layouts. */
 export function setDoorLandingCloset(find: LandingCloset): void {
@@ -212,9 +246,16 @@ export function setDoorLandingCloset(find: LandingCloset): void {
  */
 export function landedHome(host: object, plan: ClosetPlan, device: PlacedLike, home: DeviceHomeInfo | null): DeviceHomeInfo | null {
   if (!landingClosetOf || (home && home.reason !== "nearest" && home.reason !== "main") || !device.id) return null;
-  const landed = landingClosetOf(host, device as Device);
+  const outer = landing;
+  landing = true;
+  let landed: ReturnType<LandingCloset>;
+  try {
+    landed = landingClosetOf(host, device as Device);
+  } finally {
+    landing = outer;
+  }
   const id = landed?.closetId;
-  if (!id || id === home?.closet.id || (home && !landed.panelClosets.has(home.closet.id))) return null;
+  if (!id || id === home?.closet.id || (home && !landed!.panelClosets.has(home.closet.id))) return null;
   const closet = plan.closets.find((one) => one.id === id);
   if (!closet) return null;
   const building = (host as Partial<Pick<HomeHost, "sections">>).sections ? deviceBuilding(host as Pick<HomeHost, "sections">, device as Device) : "";

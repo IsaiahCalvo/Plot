@@ -237,8 +237,12 @@ button:disabled,
   display: none;
 }
 
-/* Full-size overlay, so the visible control really opens the file chooser. */
+/* Full-size overlay, so the visible control really opens the file chooser.
+   Safari lets the file box's own words spill out of it and take clicks: the
+   arrow beside Place opened the file chooser, not its menu. So it is clipped. */
 .sr-file {
+  overflow: hidden;
+  clip-path: inset(0);
   position: absolute;
   inset: 0;
   width: 100%;
@@ -2468,7 +2472,7 @@ label.dock-btn {
 }
 
 /* Phone: the bar keeps both buttons; the job folder drops under the name. */
-@media (max-width: 767px) {
+@media (max-width: 767px), (max-device-width: 599px), (max-device-height: 599px) {
   .landing-bar {
     padding: 0 var(--sp-2) 0 var(--sp-3);
   }
@@ -3119,7 +3123,7 @@ label.dock-btn {
   display: none;
 }
 
-@media (max-width: 767px) {
+@media (max-width: 767px), (max-device-width: 599px), (max-device-height: 599px) {
   #app .app > .top-bar {
     display: none;
   }
@@ -3685,6 +3689,26 @@ label.dock-btn {
 @keyframes phone-drawer-out {
   to {
     transform: translateY(100%);
+  }
+}
+
+/* Held sideways there is too little height for the 60% rule: a drawer stops 8px under the top instead, and its
+   seven tabs take one row. The job's name, Share and Issue are in File there (issue 889). */
+@media (orientation: landscape) and (max-height: 599px) {
+  .is-phone .left-panel:not([hidden]),
+  .is-phone[data-phone-open="props"] .region-right-rail,
+  .is-phone[data-phone-open="tools"] .phone-tools,
+  .is-phone[data-phone-open="file"] .phone-drawer[data-phone-drawer="file"],
+  .is-phone .is-drawer-leaving {
+    max-height: calc(100dvh - var(--h-phone-bottom-bar) - env(safe-area-inset-bottom, 0px) - var(--sp-2));
+  }
+
+  #app .is-phone .props-head {
+    display: none;
+  }
+
+  #app .is-phone[data-phone-open] :is(.left-panel, .props-panel) .phone-pane-tabs {
+    grid-template-columns: repeat(7, minmax(0, 1fr));
   }
 }
 

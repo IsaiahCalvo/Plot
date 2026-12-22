@@ -1,5 +1,5 @@
 import { renderDeskRegionHtml, type DeskRenderInput } from "../sheet/desk.ts";
-import { breakpointFor, renderFrameHtml } from "./layout.ts";
+import { renderFrameHtml, windowBreakpoint } from "./layout.ts";
 import { renderIconSpriteHtml } from "./icons.ts";
 import { renderSheetTabsHtml } from "./title-bar.ts";
 import { modeStripSlotHtml } from "../sheet/edit-mode.ts";
@@ -112,8 +112,7 @@ export function frameToolBarHtml(input: Pick<DeskRenderInput, "sheet" | "tool" |
  * for one frame, and a tap in that frame would land on the wrong thing.
  */
 function initialFrameClass(): string {
-  const width = typeof window === "undefined" ? 1440 : window.innerWidth;
-  const breakpoint = breakpointFor(width);
+  const breakpoint = windowBreakpoint();
   const state = chromeState();
   const leftShown = breakpoint === "phone"
     ? state.phoneStop === "sheets" || state.phoneStop === "stencil" || state.phoneStop === "layers"

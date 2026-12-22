@@ -18,6 +18,7 @@ import { reconcilePages } from "./recipes/reconcile.ts";
 import { patchingExcelKeys, sortPatchingLines, type PatchingPrintKey } from "./patching-print.ts";
 import { isDataType, patchRunOf, portViewOfEnd, runsOfDevice } from "./links/index.ts";
 import type { PlotDocument } from "./model.ts";
+import { keptList } from "./job-key.ts";
 import type { SlotHost } from "./links/slots.ts";
 import { subpanelController } from "./riser/riser-rs485.ts";
 import { preampLandings } from "./systems/preamp-ports.ts";
@@ -695,7 +696,7 @@ export function buildPatchingScheduleOn(input: Omit<PatchingGroupHost, "sections
   const titleFrom = titleSourceSheet(input)?.titleBlock;
   // An old page with its PS number keeps its place among the pages: match it by key first.
   const legacy = (sheet: Sheet): Sheet => (sheet.generated || !isPatchingSheet(sheet) ? sheet : { ...sheet, generated: { recipe: "schedule", key: `${PATCHING_KEY_PREFIX}${(patchingSheetIndex(sheet.id) ?? 0) + 1}`, title: sheet.titleBlock.drawingTitle } });
-  return input.sections.map((section) => {
+  const sections = input.sections.map((section) => {
     if (section.letter !== PATCHING_SECTION) {
       return section.sheets.some(isPatchingSheet) ? { ...section, sheets: section.sheets.filter((sheet) => !isPatchingSheet(sheet)) } : section;
     }
@@ -712,6 +713,7 @@ export function buildPatchingScheduleOn(input: Omit<PatchingGroupHost, "sections
     if (!sheets) return section;
     return { ...section, title: section.title || PATCHING_SECTION_TITLE, sheets };
   });
+  return keptList(input.sections, sections);
 }
 
 function normalizeTag(value: string): string {

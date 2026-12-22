@@ -30,6 +30,15 @@ export function jobKey(host: object): unknown[] {
   return out;
 }
 
+/**
+ * The list as it was when an edit left every item in it alone. A new list of the same things reads as a changed job
+ * to every cache keyed on the job: a pick handed back a new, empty Groups list, and each first click worked out every
+ * cable of the set again (200 ms on 1,825 Devices).
+ */
+export function keptList<T>(before: readonly T[], after: readonly T[]): T[] {
+  return (before.length === after.length && before.every((item, at) => item === after[at]) ? before : after) as T[];
+}
+
 /** Two job keys with the same parts. */
 export function sameJob(a: readonly unknown[], b: readonly unknown[]): boolean {
   return a.length === b.length && a.every((value, i) => value === b[i]);

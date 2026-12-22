@@ -1109,7 +1109,7 @@ html[data-theme="dark"] [data-stencil] .tile-fig {
   user-select: none;
 }
 
-@media (min-width: 768px) {
+@media (min-width: 768px) and (min-device-width: 600px) and (min-device-height: 600px) {
   .app.has-schedule .region-desk,
   .app.has-schedule .region-canvas-top {
     margin-bottom: var(--sc-dock-h, min(420px, 55dvh));
@@ -2009,7 +2009,7 @@ html[data-status-off~="sum"] .sc-stat[data-stat="sum"] {
   font-variant-numeric: tabular-nums;
 }
 
-@media (max-width: 767px) {
+@media (max-width: 767px), (max-device-width: 599px), (max-device-height: 599px) {
   .sc-grid-hint {
     display: none;
   }
@@ -2185,7 +2185,7 @@ button.sc-sync:hover > span {
   text-decoration: underline;
 }
 
-@media (max-width: 767px) {
+@media (max-width: 767px), (max-device-width: 599px), (max-device-height: 599px) {
   .schedule-dock {
     top: calc(var(--h-phone-top-bar) + var(--sp-2));
     left: var(--sp-2);
@@ -2328,7 +2328,7 @@ button.sc-sync:hover > span {
 
 /* While it rises the plan keeps its full height under it, so no empty band
    shows below the plan (leave-fade.ts). The tool bar stays at the bottom. */
-@media (min-width: 768px) {
+@media (min-width: 768px) and (min-device-width: 600px) and (min-device-height: 600px) {
   html.is-dock-rising .app.has-schedule .region-desk,
   html.is-dock-rising .app.has-schedule .region-canvas-top {
     margin-bottom: 0;

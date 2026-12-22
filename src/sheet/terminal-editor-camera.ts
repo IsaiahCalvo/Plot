@@ -1,5 +1,6 @@
 import { ZOOM_STEP } from "./camera.ts";
 import { createWheelRegimeLock } from "./wheel.ts";
+import { screenMatrix } from "./screen-matrix.ts";
 
 /**
  * The terminal editor's picture camera, the desk's gestures on a small
@@ -94,7 +95,7 @@ function camOf(stage: HTMLElement, svg: SVGSVGElement): Cam {
 }
 
 function toSvg(svg: SVGSVGElement, x: number, y: number): DOMPoint {
-  const m = svg.getScreenCTM();
+  const m = screenMatrix(svg);
   return m ? new DOMPoint(x, y).matrixTransform(m.inverse()) : new DOMPoint(x, y);
 }
 
@@ -118,7 +119,7 @@ export function zoomAt(stage: HTMLElement, factor: number, clientX?: number, cli
 /** Move the view by screen pixels (a wheel's delta; a drag passes its negative). */
 export function panBy(stage: HTMLElement, dxPx: number, dyPx: number): void {
   const svg = svgOf(stage);
-  const m = svg?.getScreenCTM();
+  const m = screenMatrix(svg);
   if (!svg || !m || !m.a || !m.d) return;
   const cam = camOf(stage, svg);
   cam.cx += dxPx / m.a;

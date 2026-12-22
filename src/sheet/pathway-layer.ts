@@ -11,7 +11,7 @@ import { selectionItems } from "../document/select.ts";
 import { viewportBoxInches, type Sheet } from "../document/sheet.ts";
 import type { Point } from "../document/geom.ts";
 import { markSlotDirty } from "../shell/paint-slots.ts";
-import { overSection, runOverText, runsOverOn } from "../document/max-run.ts";
+import { overSection, runOverText, runsOverOn, type RunOver } from "../document/max-run.ts";
 import { ENDPOINT_PX, gripPadSvg, handleSize, RING_PX } from "./handles.ts";
 import { paintLiveLengths, routeDragPillSvg } from "./cable-length-live.ts";
 import { carryViewCones } from "./view-cone-layer.ts";
@@ -130,6 +130,34 @@ export function holdOverRuns(from: { document: PlotDocument; sheet: Sheet } | nu
   overHeld = from;
 }
 
+/**
+ * While a quick edit's pages are owed (main.ts `pagesLate`), a full paint keeps the too-long marks it last worked out:
+ * they read every cable's length, 250 ms of the paint after each nudge on a job of 1,825 Devices. The save that lays
+ * the pages out works the cables out anyway, then asks whether the marks changed (`overRunsOwed`).
+ */
+let marksLate: () => boolean = () => false;
+let lastMarks: { sheet: Sheet; runs: readonly RunOver[] } | null = null;
+let marksStale = false;
+
+export function setOverRunsLate(late: () => boolean): void {
+  marksLate = late;
+}
+
+/** After the late pages settle: true when the marks on screen are older than the job and have changed since. */
+export function overRunsOwed(document: PlotDocument, sheet: Sheet | null | undefined): boolean {
+  if (!marksStale) return false;
+  marksStale = false;
+  if (!sheet || !lastMarks || lastMarks.sheet.id !== sheet.id) return false;
+  return JSON.stringify(runsOverOn(document, sheet)) !== JSON.stringify(lastMarks.runs);
+}
+
+/** The too-long runs a full paint marks: this job's, or the last ones worked out while the pages are owed. */
+function markedRuns(document: PlotDocument, sheet: Sheet): readonly RunOver[] {
+  if (lastMarks?.sheet.id === sheet.id && marksLate()) marksStale = true;
+  else lastMarks = { sheet, runs: runsOverOn(document, sheet) };
+  return lastMarks.runs;
+}
+
 function overRunsSvg(document: PlotDocument, sheet: Sheet, px: number, zoom: number, given?: { document: PlotDocument; sheet: Sheet }): string {
   const scale = planScaleOf(sheet);
   if (!scale) return "";
@@ -137,7 +165,7 @@ function overRunsSvg(document: PlotDocument, sheet: Sheet, px: number, zoom: num
   // `known`: which runs are over is read from the job as it stood (one cached answer), and drawn on
   // the routes as they are now. Asking again each frame of a Device drag read the whole Cable
   // Schedule: 7 ms of every frame with 46 Devices, and a drag at 48 frames a second (2026-11-09).
-  return runsOverOn(known?.document ?? document, known?.sheet ?? sheet)
+  return (known ? runsOverOn(known.document, known.sheet) : markedRuns(document, sheet))
     .flatMap((over) => {
       const pathway = sheet.pathways?.find((item) => item.id === over.pathwayId);
       const device = document.devices.find((item) => item.id === over.deviceId);

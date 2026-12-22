@@ -1,10 +1,12 @@
+import { isPhoneWindow } from "./layout.ts";
 import "../styles/split-view.css";
 import Split, { type SplitInstance } from "../../vendor/split-grid/split-grid.js";
 import type { OpenScheduleKind, PickItem, PlotDocument } from "../document/model.ts";
 import { drawingNumber, findSheet } from "../document/sheet.ts";
 import { SheetPane, type PaperBox } from "../sheet/split-pane.ts";
 import { holdDeskFits } from "../sheet/desk.ts";
-import { mountPaneGrid, type GridHandlers, type PaneGrid } from "../sheet/schedule-grid.ts";
+import { GRID_NOT_LOADED, mountPaneGrid, type GridHandlers, type PaneGrid } from "../sheet/schedule-grid.ts";
+import { gridEngineReady, loadGridEngine } from "../sheet/grid-engine.ts";
 import { CARD_KINDS } from "../sheet/schedule-ui.ts";
 import { tableSpec, tableSpecsOf } from "../document/tables/index.ts";
 import { isCustomTableKind } from "../document/schedule.ts";
@@ -73,8 +75,6 @@ export type SplitHost = {
   closeStrip(): void;
 };
 
-/** Below this the phone layout takes over and the split is drawn as one view. */
-const PHONE_MAX = 767;
 /** View panes repaint at most this often while the job keeps changing (a drag). */
 const REPAINT_MS = 90;
 const MIN_PANE_PX = 160;
@@ -112,7 +112,7 @@ export function currentLayout(): SplitLayout {
 }
 
 function isPhone(): boolean {
-  return typeof window !== "undefined" && window.innerWidth <= PHONE_MAX;
+  return isPhoneWindow();
 }
 
 function context(): SplitContext | null {
@@ -504,6 +504,16 @@ function buildView(view: PaneView, index: number, document: PlotDocument, conten
     body.innerHTML = `<div class="split-empty"><p>That table is gone. It went with its Page.</p><button type="button" class="btn" data-split-pick>Pick a Page or a table</button></div>`;
   } else if (content.kind === "table" && host) {
     body.classList.add("is-table");
+    if (!gridEngineReady()) {
+      body.setAttribute("aria-busy", "true");
+      void loadGridEngine().then((ready) => {
+        const now = host?.document();
+        if (!body.isConnected || !now) return;
+        if (ready) buildView(view, index, now, content);
+        else body.innerHTML = `<div class="split-empty"><p>${GRID_NOT_LOADED}</p></div>`;
+      });
+      return;
+    }
     view.table = mountPaneGrid({ slot: body, document, kind: content.table, handlers: host.gridHandlers });
   } else {
     body.innerHTML = `<div class="split-empty"><p>This pane is empty.</p><button type="button" class="btn" data-split-pick>Pick a Page or a table</button></div>`;

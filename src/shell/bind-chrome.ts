@@ -1,6 +1,6 @@
 import { DEFAULT_SNAP_KINDS_OFF } from "../document/snap-curves.ts";
 import { camera, cameraApi, fillSlot, historyFacts, placeBars, repaintApp, repaintDock, selection, setArrowheads, setPlainScale, setSnap, statusFacts, type HeadChoice } from "./contracts.ts";
-import { applyBreakpointClasses, breakpointFor, type BreakpointName } from "./layout.ts";
+import { applyBreakpointClasses, isPhoneWindow, windowBreakpoint, type BreakpointName } from "./layout.ts";
 import { fitRail } from "./rail-fit.ts";
 import { collapseProps, propsBodyShown, propsFold, toggleProps } from "./props-fold.ts";
 import { BARS_SIZES, barsSize, bottomBarsInset, setBarsSize, type BarsSize } from "./bottom-bars.ts";
@@ -363,7 +363,7 @@ function escapeLeftPane(): boolean {
   if (document.querySelector(CARRY_MARKS)) return false;
   const active = document.activeElement;
   const host = active?.closest("[data-left-panel-host]");
-  if (!host || breakpointFor(window.innerWidth) === "phone") return false;
+  if (!host || isPhoneWindow()) return false;
   if (active instanceof HTMLTextAreaElement || active instanceof HTMLSelectElement || (active instanceof HTMLElement && active.isContentEditable)) return false;
   // A menu or card opened from a row closes on its own Esc first.
   const over = [...document.querySelectorAll<HTMLElement>('[role="menu"], [role="dialog"], .popover')].some((el) => !el.hidden && el.getClientRects().length > 0 && !host.contains(el));
@@ -397,7 +397,7 @@ export function closePhoneDrawer(): void {
  * the panel steps down; the rail icon brings the list back.
  */
 export function closeOverlaidLeftPanel(): void {
-  const breakpoint = breakpointFor(window.innerWidth);
+  const breakpoint = windowBreakpoint();
   if ((breakpoint !== "medium" && breakpoint !== "narrow") || chromeState().leftPanel === null) {
     return;
   }
@@ -727,8 +727,7 @@ export function applyChromeState(root: ParentNode = document): void {
   if (!frame) {
     return;
   }
-  const width = typeof window === "undefined" ? 1440 : window.innerWidth;
-  const breakpoint = applyBreakpointClasses(frame, width);
+  const breakpoint = applyBreakpointClasses(frame, windowBreakpoint());
   if (breakpoint !== "phone" && chromeState().phoneStop !== null) {
     setChromeState({ phoneStop: null });
   }

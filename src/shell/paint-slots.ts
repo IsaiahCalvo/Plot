@@ -1,4 +1,5 @@
 import { inDeskScope } from "./bind-scope.ts";
+import { screenMatrix } from "../sheet/screen-matrix.ts";
 
 /**
  * Patch painting. `main.ts` builds the whole app as one HTML string, and until
@@ -379,7 +380,7 @@ export function captureRowMoves(root: ParentNode | null, again: () => ParentNode
       // nested <svg> whose own box is in its viewBox units, so its bbox gave the
       // wrong scale and sent the symbols far off the sheet mid-slide.
       if (row instanceof SVGElement) {
-        const ctm = (row.parentNode as SVGGraphicsElement | null)?.getScreenCTM?.();
+        const ctm = screenMatrix(row.parentNode as SVGGraphicsElement | null);
         if (ctm?.d) dy /= ctm.d;
         if (ctm?.a) dx /= ctm.a;
       }

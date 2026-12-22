@@ -123,7 +123,7 @@ function closetPointAnywhereOn(host: Host, closet: Closet, sheet: Sheet, floorOn
     const at = device?.placement;
     if (at?.kind === "placed" && at.sheetId === sheet.id) return { xIn: at.xIn, yIn: at.yIn };
   }
-  return closetSpotOnCut(host.sections.flatMap((section) => section.sheets), closet, sheet);
+  return closetSpotOnCut(sheetsIn(host), closet, sheet);
 }
 
 /**
@@ -246,7 +246,7 @@ function closetLegFeet(host: Host, from: Closet, to: Closet, known: boolean | "m
  * closet's spot carried onto the to closet's plan, each plan at its own scale. Null when no pin joins their plans.
  */
 function pinnedFeet(host: Host, from: Closet, to: Closet): number | null {
-  const sheets = host.sections.flatMap((section) => section.sheets);
+  const sheets = sheetsIn(host);
   if (!sheets.some((sheet) => sheet.lineUp)) return null;
   // Each closet's own floor first: on another floor's plan its spot is at best where a run meets the riser (KAL-612
   // fixes 138, Washington Irving: IDF 1's leg to the MDF measured from the sub-basement run's riser end, not IDF 1).
@@ -256,7 +256,7 @@ function pinnedFeet(host: Host, from: Closet, to: Closet): number | null {
     if (!a) continue;
     for (const other of onFloor(to.buildingFloor)) {
       const scale = planScaleOf(other);
-      const map = scale ? pinnedMap(sheets, one, other, alikePageMap(sheets)) : null;
+      const map = scale ? linedUp(sheets, one, other) : null;
       const b = map ? closetPointOn(host, to, other, true) : null;
       if (map && b && scale) return square(map(a), b, other) / scale / 12;
     }
@@ -305,7 +305,7 @@ export function backboneRoute(host: Host, from: Closet, to: Closet): { feet: num
  * (Trenton McKnight, job 172 gap 8: the MDF on B01 and both IDFs on B02 measured 24 ft each).
  */
 function stackedFeet(host: Host, from: Closet, to: Closet): number | null {
-  const sheets = host.sections.flatMap((section) => section.sheets);
+  const sheets = sheetsIn(host);
   for (const one of sheets) {
     const scale = planScaleOf(one);
     const a = scale ? closetPointOn(host, from, one) : null;
@@ -627,14 +627,14 @@ function closetFloorLeg(host: Host, sheet: Sheet, riser: Point, end: Closet): nu
   if (sheet.buildingFloor === end.buildingFloor) return 0;
   const scale = planScaleOf(sheet);
   if (!scale) return 0;
-  const sheets = host.sections.flatMap((section) => section.sheets);
+  const sheets = sheetsIn(host);
   const others = sheets.filter((other) => other.id !== sheet.id && other.buildingFloor === end.buildingFloor);
   // Plans he lined up with `sheet line-up`, each at its own scale (KAL-612 fixes 102), first: his pin beats a page that
   // only looks like it stacks. Community School 35 (blind test set 7 job 02, page 6 of the plans) draws the community
   // wing's basement and first floor side by side on one page; cut into two Sheets, the page match measured the first
   // floor's runs from the wrong half of the page, about 150 ft long, though he had pinned the two plans.
   for (const other of others) {
-    const map = pinnedMap(sheets, sheet, other, alikePageMap(sheets));
+    const map = linedUp(sheets, sheet, other);
     const spot = map ? closetPointOn(host, end, other) : null;
     const otherScale = planScaleOf(other);
     if (map && spot && otherScale) return square(map(riser), spot, other) / otherScale / 12;
@@ -657,6 +657,27 @@ function closetFloorLeg(host: Host, sheet: Sheet, riser: Point, end: Closet): nu
     if (map && spot && otherScale) return square(map(riser), spot, other) / otherScale / 12;
   }
   return others.some((other) => closetPointOn(host, end, other)) ? null : 0;
+}
+
+/** Every Sheet of the job, one list for each `sections`: what is worked out from the Sheets is kept by that list. */
+const sheetLists = new WeakMap<Host["sections"], readonly Sheet[]>();
+function sheetsIn(host: Host): readonly Sheet[] {
+  let sheets = sheetLists.get(host.sections);
+  if (!sheets) sheetLists.set(host.sections, (sheets = host.sections.flatMap((section) => section.sheets)));
+  return sheets;
+}
+
+type SpotMap = ((point: Point) => Point) | null;
+/** How two plans line up, kept for each list of Sheets: every Device far from its closet asks the same few pairs. */
+const linedUpPairs = new WeakMap<readonly Sheet[], WeakMap<Sheet, WeakMap<Sheet, { readonly map: SpotMap }>>>();
+function linedUp(sheets: readonly Sheet[], from: Sheet, to: Sheet): SpotMap {
+  let pairs = linedUpPairs.get(sheets);
+  if (!pairs) linedUpPairs.set(sheets, (pairs = new WeakMap()));
+  let ends = pairs.get(from);
+  if (!ends) pairs.set(from, (ends = new WeakMap()));
+  let kept = ends.get(to);
+  if (!kept) ends.set(to, (kept = { map: pinnedMap(sheets, from, to, alikePageMap(sheets)) }));
+  return kept.map;
 }
 
 /** True when another Sheet cuts a part of this Sheet's page that this one leaves out: the page holds several plans. */
@@ -767,14 +788,14 @@ function pageMap(one: Sheet, other: Sheet): ((point: Point) => Point) | null {
 function viaStack(host: Host, sheet: Sheet, scale: number, at: Point, landing: Closet): Option | null {
   const mine = sheet.viewport.underlay?.placement;
   if (!mine || (sheet.building ?? "").trim().toLowerCase() !== (landing.building ?? "").trim().toLowerCase()) return null;
-  const sheets = host.sections.flatMap((section) => section.sheets);
+  const sheets = sheetsIn(host);
   const sameFloor = sheet.buildingFloor === landing.buildingFloor;
   for (const other of sheets) {
     const theirs = other.viewport.underlay?.placement;
     const otherScale = planScaleOf(other);
     if (other.id === sheet.id || !theirs || !otherScale || other.buildingFloor !== landing.buildingFloor) continue;
     // His pin first: it beats a page that only looks like it stacks (St. Joseph High School, blind test set 7 job 04).
-    const pinned = pinnedMap(sheets, other, sheet, alikePageMap(sheets));
+    const pinned = linedUp(sheets, other, sheet);
     // Two plans of one floor sit side by side, not stacked: a closet on this floor's other plan keeps the blank length
     // until he types the backbone's length (bughunt 17 ruling), or lines the two plans up (KAL-612 fixes 114: St. Joseph's
     // lower floor B lined up with lower floor A at the gas meter printed blank lengths).
@@ -877,14 +898,14 @@ export function closetFloorLineUp(host: Host, sheet: Sheet, route: Pathway): { r
   if (!parts || parts.closetFloorFt !== null) return null;
   const end = closetOfLabel(host, route.toLabel, sheet);
   if (!end) return null;
-  const sheets = host.sections.flatMap((section) => section.sheets).filter((other) => other.id !== sheet.id && other.buildingFloor === end.buildingFloor);
+  const sheets = sheetsIn(host).filter((other) => other.id !== sheet.id && other.buildingFloor === end.buildingFloor);
   const closetPlan = sheets.find((other) => closetPointOn(host, end, other));
   if (!closetPlan) return null;
   const wing = wingOf(sheet);
   const via = wing && wingOf(closetPlan) !== wing ? sheets.find((other) => other.viewport.underlay && wingOf(other) === wing) : undefined;
   // The run's plan already lines up with its own area's plan on the closet's floor, page for page (KAL-612 fixes 138):
   // one pin, from that plan to the closet's, does it.
-  const all = host.sections.flatMap((section) => section.sheets);
+  const all = sheetsIn(host);
   const viaStacks = via && alikePageMap(all)(sheet, via) ? { viaStacks: true as const } : {};
   return { closetPlan, ...(via ? { via } : {}), ...viaStacks };
 }
@@ -913,7 +934,7 @@ export function closetFloorLineUpWords(host: Host, sheet: Sheet, route: Pathway,
  */
 export function closetFloorLegHint(host: Host, job: string): { readonly runs: string[]; readonly hint: string } | null {
   const found: { run: string; words: string | null }[] = [];
-  for (const sheet of host.sections.flatMap((section) => section.sheets)) {
+  for (const sheet of sheetsIn(host)) {
     (sheet.pathways ?? []).forEach((route, index) => {
       if (homeRunParts(host, sheet, route)?.closetFloorFt !== null) return;
       found.push({ run: `${drawingNumber(sheet.id)}/${index + 1}`, words: closetFloorLineUpWords(host, sheet, route, job) });

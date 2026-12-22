@@ -118,12 +118,12 @@ describe("the dock's frame", () => {
   });
 
   it("shrinks the canvas by the dock's height on a desk, not on a phone", () => {
-    const desk = css.slice(css.indexOf("@media (min-width: 768px) {\n  .app.has-schedule"));
+    const desk = css.slice(css.indexOf("@media (min-width: 768px) and (min-device-width: 600px) and (min-device-height: 600px) {\n  .app.has-schedule"));
     expect(desk).toMatch(/\.app\.has-schedule \.region-desk,[\s\S]*?margin-bottom: var\(--sc-dock-h/);
   });
 
   it("keeps the tool dock at the window's bottom over the band's footer, not on the plan (first-use walk, 2026-11-16)", () => {
-    const desk = css.slice(css.indexOf("@media (min-width: 768px) {\n  .app.has-schedule"));
+    const desk = css.slice(css.indexOf("@media (min-width: 768px) and (min-device-width: 600px) and (min-device-height: 600px) {\n  .app.has-schedule"));
     const toolBar = desk.slice(desk.indexOf(".app.has-schedule .region-tool-bar {"), desk.indexOf("}", desk.indexOf(".app.has-schedule .region-tool-bar {")));
     expect(toolBar).not.toContain("--sc-dock-h");
     expect(toolBar).toContain("z-index: calc(var(--z-drawer) + 1)");
@@ -139,7 +139,7 @@ describe("the dock's frame", () => {
   });
 
   it("keeps today's full-screen sheet on a phone, with no edge", () => {
-    const phone = css.slice(css.indexOf("@media (max-width: 767px) {\n  .schedule-dock {"));
+    const phone = css.slice(css.indexOf("@media (max-width: 767px), (max-device-width: 599px), (max-device-height: 599px) {\n  .schedule-dock {"));
     expect(phone).toMatch(/\.sc-dock-edge \{\s*display: none;/);
     expect(phone).toMatch(/\.schedule-card \{[\s\S]*?box-shadow: var\(--shadow-float\)/);
   });

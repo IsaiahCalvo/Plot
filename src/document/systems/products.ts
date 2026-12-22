@@ -100,13 +100,29 @@ export function edcSoldAs(model: string): SystemProduct | null {
 }
 
 export function productNamedIn(text: string, among?: (product: SystemProduct) => boolean): SystemProduct | null {
+  const named = productsNamedIn(text);
+  return (among ? named.find(among) : named[0]) ?? null;
+}
+
+const namedIn = new Map<string, readonly SystemProduct[]>();
+const NO_PRODUCTS: readonly SystemProduct[] = [];
+
+/** Every part the text names, in the list's order. A job types the same few models on hundreds of Devices, and each schedule asks for each (KAL-981). */
+function productsNamedIn(text: string): readonly SystemProduct[] {
+  if (!text) return NO_PRODUCTS;
+  let named = namedIn.get(text);
+  if (!named) {
+    named = findProductsNamedIn(text);
+    if (namedIn.size >= 2000) namedIn.clear();
+    namedIn.set(text, named);
+  }
+  return named;
+}
+
+function findProductsNamedIn(text: string): readonly SystemProduct[] {
   // Hyphens join a model's parts ("NQ-A4060-G2"); any other mark parts words.
   const words = new Set(text.toUpperCase().split(/[^A-Z0-9-]+/).map((word) => word.replace(/-/g, "")).filter(Boolean));
-  if (words.size === 0) return null;
+  if (words.size === 0) return NO_PRODUCTS;
   const whole = squashModel(text);
-  for (const product of SYSTEM_PRODUCTS.values()) {
-    if (!namesOf(product).some((name) => words.has(name) || whole === name)) continue;
-    if (!among || among(product)) return product;
-  }
-  return null;
+  return [...SYSTEM_PRODUCTS.values()].filter((product) => namesOf(product).some((name) => words.has(name) || whole === name));
 }

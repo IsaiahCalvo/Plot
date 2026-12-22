@@ -38,12 +38,24 @@ export function breakpointFor(width: number): BreakpointName {
   return (BREAKPOINTS.find((stop) => width >= stop.min) ?? BREAKPOINTS[BREAKPOINTS.length - 1]!).name;
 }
 
+/** Survey's phone rule: the device's short side under 600px, held either way, never a narrow desktop window. */
+export const PHONE_DEVICE_QUERY = "(max-device-width: 599px), (max-device-height: 599px)";
+
+/** The window's own stop. A phone keeps the phone layout when it is held sideways, though it is then over 768 wide (issue 889). */
+export function windowBreakpoint(): BreakpointName {
+  if (typeof window === "undefined") return breakpointFor(1440);
+  return window.matchMedia?.(PHONE_DEVICE_QUERY).matches ? "phone" : breakpointFor(window.innerWidth);
+}
+
+export function isPhoneWindow(): boolean {
+  return typeof window !== "undefined" && windowBreakpoint() === "phone";
+}
+
 /**
  * Puts `data-breakpoint` and one `is-<name>` class on the root, so CSS can key
  * off the frame's own idea of width rather than repeating media queries.
  */
-export function applyBreakpointClasses(root: HTMLElement, width: number): BreakpointName {
-  const name = breakpointFor(width);
+export function applyBreakpointClasses(root: HTMLElement, name: BreakpointName): BreakpointName {
   root.dataset.breakpoint = name;
   for (const stop of BREAKPOINTS) {
     root.classList.toggle(`is-${stop.name}`, stop.name === name);

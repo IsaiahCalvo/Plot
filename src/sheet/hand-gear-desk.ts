@@ -13,6 +13,7 @@ import { hitsSvg } from "./hand-gear-view.ts";
 import { nudgeGroup, pickAllBoxes, startGroupDrag, startHandArea } from "./hand-gear-group.ts";
 import { isCopyEvent, watchCopyKey } from "./copy-drag.ts";
 import { handCopyAt, type HandCopy } from "./hand-gear-copy.ts";
+import { screenMatrix } from "./screen-matrix.ts";
 
 /**
  * Pick, drag and delete boxes on a layout he draws himself (BUILD-PLAN
@@ -29,7 +30,7 @@ type Sheetish = NonNullable<ReturnType<typeof handSheetOf>>;
 
 /** A client point in the hand sheet's Viewport inches. */
 export function svgPoint(svg: SVGSVGElement, clientX: number, clientY: number): { x: number; y: number } | null {
-  const ctm = svg.getScreenCTM();
+  const ctm = screenMatrix(svg);
   if (!ctm) return null;
   const p = new DOMPoint(clientX, clientY).matrixTransform(ctm.inverse());
   return { x: p.x, y: p.y };

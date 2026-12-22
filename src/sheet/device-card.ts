@@ -3,7 +3,7 @@ import type { PlotAction, PlotDocument } from "../document/model.ts";
 import type { PlotSelection } from "../document/notes.ts";
 import { selectedDeviceIds } from "../document/select.ts";
 import { deviceField, findBlock, isIpDevice, type Device } from "../document/device.ts";
-import { breakpointFor } from "../shell/layout.ts";
+import { isPhoneWindow } from "../shell/layout.ts";
 import { morphInner } from "../shell/paint-slots.ts";
 import { drawingNumber } from "../document/sheet.ts";
 import { blockLabel, tileWords } from "./stencil.ts";
@@ -30,7 +30,7 @@ function esc(value: string): string {
 const CLOSE_SVG = `<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>`;
 
 export function isPhone(): boolean {
-  return typeof window !== "undefined" && breakpointFor(window.innerWidth) === "phone";
+  return isPhoneWindow();
 }
 
 /** A Schedule left open at the desk does not come back over the phone plan. */
