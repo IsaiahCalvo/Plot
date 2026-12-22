@@ -286,6 +286,7 @@ import type { FindHit } from "./sheet/find-search.ts";
 import { dismissDeviceCard, installDeviceCard, isPhone, showNoteCard, withoutPhoneSchedule } from "./sheet/device-card.ts";
 import { installPatchingJump, revealDevice } from "./sheet/schedule-link.ts";
 import { focusScheduleGrid, linkScheduleRow } from "./sheet/schedule-grid.ts";
+import { loadGridEngine } from "./sheet/grid-engine.ts";
 import { copyPickOn, zoomToSelection } from "./sheet/edit-clipboard.ts";
 import { planRoomsOf, roomsForBlankLocations } from "./sheet/room-labels.ts";
 import { autoRoomsFor, withAutoLocations } from "./document/auto-location.ts";
@@ -4392,11 +4393,15 @@ window.addEventListener("plot:underlay-painted", () => settleNotesNow());
 let idleWarm = 0;
 let idleWarmWait = 0;
 function warmWhenIdle(): void {
+  // Safari has no requestIdleCallback: there only the spreadsheet engine comes ahead.
   const idle = (globalThis as { requestIdleCallback?: (run: (deadline: { timeRemaining(): number }) => void) => number }).requestIdleCallback;
-  if (!idle) return;
   // Only after a pause: while he is working, each edit would draw them all again.
   window.clearTimeout(idleWarmWait);
-  idleWarmWait = window.setTimeout(() => warmSoon(idle), 1200);
+  idleWarmWait = window.setTimeout(() => {
+    // Here before he opens a schedule, and for a job he opens a schedule in with no connection.
+    if (state.document) void loadGridEngine();
+    if (idle) warmSoon(idle);
+  }, 1200);
 }
 /**
  * A page can't be cut in two (20 to 200 ms), so one starts only once the pointer and keys
@@ -7042,7 +7047,7 @@ async function openSchedule(kind: OpenScheduleKind): Promise<void> {
     setStatus(error instanceof Error ? error.message : "Plot can't open that Schedule", "error");
   }
   render();
-  landKeysOnGrid(kind);
+  void loadGridEngine().then(() => landKeysOnGrid(kind));
   void readDerivedRooms();
 }
 

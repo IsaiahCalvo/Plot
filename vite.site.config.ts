@@ -69,6 +69,8 @@ function vendorChunk(id: string): string | undefined {
   if (id.includes("/@pdf-lib/fontkit/")) return undefined;
   if (id.includes("/pdf-lib/") || id.includes("/@pdf-lib/")) return "vendor-pdflib";
   if (id.includes("/@supabase/")) return "vendor-supabase";
+  // The grid's styles come with the desk; in the engine's chunk they would bring the engine along (#775).
+  if (id.endsWith(".css")) return undefined;
   if (id.includes("/jspreadsheet-ce/") || id.includes("/@jspreadsheet/") || id.includes("/jsuites/")) return "vendor-grid";
   return undefined;
 }

@@ -5,7 +5,8 @@ import type { OpenScheduleKind, PickItem, PlotDocument } from "../document/model
 import { drawingNumber, findSheet } from "../document/sheet.ts";
 import { SheetPane, type PaperBox } from "../sheet/split-pane.ts";
 import { holdDeskFits } from "../sheet/desk.ts";
-import { mountPaneGrid, type GridHandlers, type PaneGrid } from "../sheet/schedule-grid.ts";
+import { GRID_NOT_LOADED, mountPaneGrid, type GridHandlers, type PaneGrid } from "../sheet/schedule-grid.ts";
+import { gridEngineReady, loadGridEngine } from "../sheet/grid-engine.ts";
 import { CARD_KINDS } from "../sheet/schedule-ui.ts";
 import { tableSpec, tableSpecsOf } from "../document/tables/index.ts";
 import { isCustomTableKind } from "../document/schedule.ts";
@@ -503,6 +504,16 @@ function buildView(view: PaneView, index: number, document: PlotDocument, conten
     body.innerHTML = `<div class="split-empty"><p>That table is gone. It went with its Page.</p><button type="button" class="btn" data-split-pick>Pick a Page or a table</button></div>`;
   } else if (content.kind === "table" && host) {
     body.classList.add("is-table");
+    if (!gridEngineReady()) {
+      body.setAttribute("aria-busy", "true");
+      void loadGridEngine().then((ready) => {
+        const now = host?.document();
+        if (!body.isConnected || !now) return;
+        if (ready) buildView(view, index, now, content);
+        else body.innerHTML = `<div class="split-empty"><p>${GRID_NOT_LOADED}</p></div>`;
+      });
+      return;
+    }
     view.table = mountPaneGrid({ slot: body, document, kind: content.table, handlers: host.gridHandlers });
   } else {
     body.innerHTML = `<div class="split-empty"><p>This pane is empty.</p><button type="button" class="btn" data-split-pick>Pick a Page or a table</button></div>`;
