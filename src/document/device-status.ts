@@ -101,6 +101,26 @@ export const STATUS_MARK: { readonly [Key in DeviceStatus]: string } = {
   replace: "RP",
 };
 
+/**
+ * How wide the mark's ring is: round for one letter, longer with round ends for two (OF, RP), whose letters
+ * stood on the ring's own line (KAL-973). The letters keep their size, the smallest a plan may print.
+ */
+export function statusMarkWidthIn(lettersWidthIn: number, heightIn: number): number {
+  return Math.max(heightIn, lettersWidthIn + heightIn * 0.45);
+}
+
+/** The outline of a mark `w` wide and `h` tall about (cx, cy), its two ends half circles. */
+export function statusMarkRing(cx: number, cy: number, w: number, h: number): { readonly x: number; readonly y: number }[] {
+  const r = h / 2;
+  const reach = w / 2 - r;
+  const end = (at: number, from: number) =>
+    Array.from({ length: 13 }, (_, i) => {
+      const angle = ((from + (i * 180) / 12) * Math.PI) / 180;
+      return { x: at + r * Math.cos(angle), y: cy + r * Math.sin(angle) };
+    });
+  return [...end(cx + reach, -90), ...end(cx - reach, 90)];
+}
+
 /** What the Legend says each mark means. */
 export const STATUS_LEGEND: { readonly [Key in DeviceStatus]: string } = {
   new: "New",

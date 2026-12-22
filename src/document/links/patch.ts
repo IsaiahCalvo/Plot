@@ -16,8 +16,13 @@ const EMPTY_VIEW: PortView = { switch: "", switchPort: "", patchPanelPort: "" };
 
 type Lists = { equipment: Equipment[]; cableRuns: CableRun[] };
 
+/** Kept per run list: the schedules ask for one Device's run at a time (KAL-973). */
+const kept = new WeakMap<readonly CableRun[], { types: SlotHost["cableTypes"]; runs: ReadonlyMap<string, CableRun> }>();
+
 /** Every Device's data run, by Device id: its first data cable (an A-code, or the job's reused copy of one), else its "patch" run. */
-export function patchRuns(host: SlotHost): Map<string, CableRun> {
+export function patchRuns(host: SlotHost): ReadonlyMap<string, CableRun> {
+  const known = kept.get(runsOf(host));
+  if (known && known.types === host.cableTypes) return known.runs;
   const dataTypes = new Set(host.cableTypes.filter((type) => isDataType(type)).map((type) => type.id));
   const out = new Map<string, CableRun>();
   for (const run of runsOf(host)) {
@@ -26,6 +31,7 @@ export function patchRuns(host: SlotHost): Map<string, CableRun> {
     const have = out.get(run.a.deviceId);
     if (data ? !have || have.slot === PATCH_SLOT : !have && run.slot === PATCH_SLOT) out.set(run.a.deviceId, run);
   }
+  kept.set(runsOf(host), { types: host.cableTypes, runs: out });
   return out;
 }
 

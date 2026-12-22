@@ -592,6 +592,8 @@ function doSync(force: boolean): void {
   }
   if (layout.mode === "single" || isPhone() || wholeSetOnFor(path) || !window.document.querySelector(".region-desk")) {
     hide();
+    // The whole set measures the desk right after this: mid-glide it took one pane for the whole desk (KAL-973).
+    if (leaving && wholeSetOnFor(path)) endInsetGlide();
     return;
   }
   // Back into a split while the last one fades out: that one goes at once.

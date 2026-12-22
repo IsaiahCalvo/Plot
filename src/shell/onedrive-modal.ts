@@ -1,4 +1,5 @@
 import { connectMicrosoft, disconnectMicrosoft, DriveError, MicrosoftDrive, microsoftConnected, microsoftFileUrl, type DriveItem } from "../suite/microsoft-drive.ts";
+import { icon } from "./icons.ts";
 import "../styles/onedrive.css";
 
 export const importMicrosoftLabel = "Import from OneDrive / SharePoint";
@@ -17,8 +18,14 @@ type Options = { plotPath?: string | null; error?: string; connectOnOpen?: boole
   | { mode: "save"; name: string; cad: boolean; make: (format: CloudFormat) => Promise<Blob> });
 
 type Place = { name: string; drive?: string; folder?: string; load: (query: string) => Promise<Row[]> };
-type Row = { name: string; open: () => void | Promise<void> };
-const supported = /\.(pdf|dxf|dwg|svg|png|jpe?g|xlsx|xls|csv|vsdx|kvjob)$/i;
+type Row = { name: string; file?: true; open: () => void | Promise<void> };
+const supported = /\.(pdf|dxf|dwg|svg|png|jpe?g|xlsx|xls|csv|vsdx)$/i;
+/** What each window lists. A Kal Voe job makes a new document, so only Home opens one (#893). */
+export function opensHere(mode: Options["mode"], name: string): boolean {
+  if (mode === "save") return false;
+  if (mode === "excel-link") return /\.xlsx$/i.test(name);
+  return supported.test(name) || (mode === "home" && /\.kvjob$/i.test(name));
+}
 
 export function microsoftAccountRow(message = ""): HTMLElement {
   const row = document.createElement("p");
@@ -58,7 +65,7 @@ export function openOneDriveModal(options: Options): void {
   const trigger = document.activeElement;
   const drive = new MicrosoftDrive();
   const modal = document.createElement("dialog");
-  modal.className = "dialog onedrive-modal";
+  modal.className = `dialog onedrive-modal${save ? " is-save" : ""}`;
   modal.setAttribute("aria-labelledby", "onedrive-title");
   modal.innerHTML = `
     <header><h2 id="onedrive-title">${save ? saveMicrosoftLabel : mode === "excel-link" ? "Link Excel workbook" : importMicrosoftLabel}</h2>
@@ -97,7 +104,7 @@ export function openOneDriveModal(options: Options): void {
   const tell = (words: string) => { status.textContent = words; };
   const report = (error: unknown) => {
     tell(error instanceof Error ? error.message : "Could not reach Microsoft. Try again.");
-    connect.hidden = microsoftConnected();
+    connect.hidden = microsoftConnected() && !(error instanceof DriveError && error.status === 401);
   };
   function locked(value: boolean): void {
     busy = value;
@@ -124,7 +131,7 @@ export function openOneDriveModal(options: Options): void {
     staged = undefined;
     conflict.hidden = true;
     get<HTMLAnchorElement>("a").hidden = true;
-    get<HTMLElement>(".onedrive-path strong").textContent = stack.map((item) => item.name).join(" / ");
+    get<HTMLElement>(".onedrive-path strong").textContent = stack.map((item) => item.name).join(" › ");
     up.disabled = stack.length < 2;
     sharedLink.hidden = place.name !== "Shared with me" || stack.length !== 1;
     saveForm.hidden = !save || !place.drive;
@@ -134,10 +141,15 @@ export function openOneDriveModal(options: Options): void {
       if (turn !== revision || !modal.open) return;
       for (const row of rows) {
         const li = document.createElement("li");
-        li.append(button(row.name, row.open));
+        const open = button("", row.open);
+        open.className = "onedrive-row";
+        open.innerHTML = `${icon(row.file ? "file" : "folder", 14)}<span></span>`;
+        open.querySelector("span")!.textContent = row.name;
+        if (!row.file) open.setAttribute("aria-label", `${row.name}, folder`);
+        li.append(open);
         list.append(li);
       }
-      tell(!sharedLink.hidden ? "Open a OneDrive shortcut or paste a link someone shared with you." : rows.length ? "" : save && place.drive ? "No subfolders here. You can save in this folder." : "No matches.");
+      tell(!sharedLink.hidden ? "Open a OneDrive shortcut or paste a link someone shared with you." : rows.length ? "" : save && place.drive ? "No subfolders here. You can save in this folder." : search.value.trim() ? "No matches." : save ? "No folders here." : "No folders or files Plot opens here.");
     } catch (error) {
       if (turn === revision && modal.open) report(error);
     }
@@ -164,9 +176,9 @@ export function openOneDriveModal(options: Options): void {
       const item = entry.remoteItem ?? entry;
       const id = item.parentReference?.driveId ?? fallback;
       if (!id || !item.name.toLowerCase().includes(query.toLowerCase())) return [];
-      if (item.folder) return [{ name: `${item.name} /`, open: () => enter(folder(item.name, id, item.id)) }];
-      if ((mode === "excel-link" && !/\.xlsx$/i.test(item.name)) || save || !supported.test(item.name) || (mode === "home" && /\.xlsx$/i.test(item.name))) return [];
-      return [{ name: item.name, open: () => openFile(item, id) }];
+      if (item.folder) return [{ name: item.name, open: () => enter(folder(item.name, id, item.id)) }];
+      if (!opensHere(mode, item.name)) return [];
+      return [{ name: item.name, file: true, open: () => openFile(item, id) }];
     });
   }
   function folder(name: string, id: string, parent?: string): Place {

@@ -90,6 +90,8 @@ function write(db: IDBDatabase, key: string, value: string | null): Promise<void
     const store = tx.objectStore(STORE);
     if (value === null) store.delete(key);
     else store.put(value, key);
+    // Committed now, not when the page next has a turn: a closing page has none, and its last save was dropped (#942).
+    tx.commit?.();
     tx.oncomplete = () => resolve();
     tx.onerror = () => reject(tx.error);
     tx.onabort = () => reject(tx.error);
@@ -128,6 +130,7 @@ function writeBlobsBatch(db: IDBDatabase, entries: readonly (readonly [string, s
     const tx = db.transaction(BLOB_STORE, "readwrite");
     const store = tx.objectStore(BLOB_STORE);
     for (const [id, value] of entries) store.put(value, id);
+    tx.commit?.();
     tx.oncomplete = () => resolve();
     tx.onerror = () => reject(tx.error);
     tx.onabort = () => reject(tx.error);

@@ -1,4 +1,7 @@
+import { existsSync } from "node:fs";
+import path from "node:path";
 import { ArgsError, parseArgs, type Args } from "./args.ts";
+import { argsProblem, isSwitch } from "./arg-rules.ts";
 import { AgentRefError } from "./refs.ts";
 import { AgentError } from "./session.ts";
 import { JOB_COMMANDS } from "./commands-job.ts";
@@ -113,7 +116,8 @@ export function commandsFor(nightly: boolean = isNightly()): readonly Command[] 
   return nightly ? [...COMMANDS, ...NIGHTLY_COMMANDS] : COMMANDS;
 }
 
-export type CommandReply = { ok: true; command: string; result: unknown } | { ok: false; command?: string; error: string; usage?: string; detail?: string };
+/** `ok` says the command ran; `passed` says what a check found (job check, check, spec check, part check). */
+export type CommandReply = { ok: true; command: string; passed?: boolean; result: unknown } | { ok: false; command?: string; error: string; usage?: string; detail?: string };
 
 /** The command the words name: the longest name that starts them ("riser backbone add" before "riser"). */
 export function findCommand(words: readonly string[], nightly: boolean = isNightly()): { command: Command; rest: string[] } | null {
@@ -133,7 +137,7 @@ export function helpText(topic?: string, nightly: boolean = isNightly()): string
   return [
     "plot: Plot's command layer. Every edit is a desk action, saved as one undo step.",
     "The jobs root is PLOT_JOBS_ROOT (or --root). With PLOT_URL set, commands run through the running app's local API.",
-    "Output is JSON. Errors are {\"ok\": false, \"error\": ...} with exit code 1.",
+    "Output is JSON. Errors are {\"ok\": false, \"error\": ...} with exit code 1. Help prints plain words: add --json to get them in the same JSON reply.",
     "",
     ...lines,
     "",
@@ -169,23 +173,50 @@ export async function runCommand(root: string, argv: readonly string[]): Promise
   }
 }
 
+/** What a check found, from its own ok or pass: ok beside it says only that the check ran (issue 911). */
+function passOf(result: unknown): boolean | undefined {
+  const { ok, pass } = (result ?? {}) as { ok?: unknown; pass?: unknown };
+  return typeof ok === "boolean" ? ok : typeof pass === "boolean" ? pass : undefined;
+}
+
+/** A command Plot does not have, with its group's commands, or the ones that hold the word: photo add names device photo (issue 779). */
+function noCommand(words: readonly string[]): CommandReply {
+  const names = commandsFor().map((c) => c.name);
+  const group = names.filter((name) => name.split(" ")[0] === words[0]);
+  const near = group.length ? group : names.filter((name) => name.split(/[ -]/).includes(words[0]!)).slice(0, 12);
+  return { ok: false, error: `Plot has no command "${words.slice(0, 2).join(" ")}".${near.length ? ` Try: ${near.join(", ")}.` : " Run plot help."}` };
+}
+
+/** A file that is not there, in plain words: Node's own read "ENOENT: no such file or directory, open '...'". */
+function noFile(error: unknown): string | null {
+  const { code, path: file } = (error ?? {}) as { code?: unknown; path?: unknown };
+  if (code === "EISDIR") return `${typeof file === "string" ? file : "That"} is a folder. Name a file.`;
+  if (typeof file !== "string") return null;
+  if (code !== "ENOENT") return null;
+  const folder = path.dirname(file);
+  return existsSync(folder) ? `There is no file ${file}.` : `There is no folder ${folder}.`;
+}
+
 async function runOne(root: string, argv: readonly string[]): Promise<CommandReply> {
   const words = argv.filter((word) => word !== "--root");
   if (words.length === 0 || words[0] === "help" || words[0] === "--help") {
-    return { ok: true, command: "help", result: helpText(words[1]) };
+    // plot help --json gives this same reply as JSON (src/cli/plot.ts), so --json is no topic (issue 811).
+    const topic = words.slice(1).filter((word) => word !== "--json" && word !== "--help").join(" ");
+    if (topic && !commandsFor().some((c) => c.name.startsWith(topic))) return noCommand(topic.split(" "));
+    return { ok: true, command: "help", result: helpText(topic || undefined) };
   }
   const found = findCommand(words);
   if (!found) {
     const near = commandsFor().filter((c) => c.name.split(" ")[0] === words[0]).map((c) => c.name);
     // A group word with --help ("plot labor --help") prints the usage of every command in that group, as "plot help labor"
     // does (blind test set 5 job 04: it failed with "Plot has no command labor --help").
-    if (near.length && words.slice(1).every((word) => word === "--help" || word === "-h") && words.length > 1) {
+    if (near.length && words.slice(1).every((word) => word === "--help" || word === "-h" || word === "--json") && words.length > 1) {
       return { ok: true, command: "help", result: helpText(`${words[0]} `) };
     }
-    return { ok: false, error: `Plot has no command "${words.slice(0, 2).join(" ")}".${near.length ? ` Try: ${near.join(", ")}.` : " Run plot help."}` };
+    return noCommand(words);
   }
   const { command, rest } = found;
-  const args = parseArgs(rest);
+  const args = parseArgs(rest, (name) => isSwitch(command.name, name));
   if (args.flags.has("help")) return { ok: true, command: command.name, result: `${command.usage}\n${command.summary}` };
   // These write files themselves, not through one undo step, so a dry run would still write (CLI-E2E).
   if (args.flags.has("dry-run") && NO_DRY_RUN.includes(command.name)) {
@@ -195,13 +226,16 @@ async function runOne(root: string, argv: readonly string[]): Promise<CommandRep
   if (unknown.length) {
     return { ok: false, command: command.name, error: `plot ${command.name} takes no ${unknown.map((f) => `--${f}`).join(", ")}. It takes: ${[...usageFlags(command)].map((f) => `--${f}`).join(" ") || "no flags"}.`, usage: command.usage };
   }
+  const problem = argsProblem(command, args);
+  if (problem) return { ok: false, command: command.name, error: problem, usage: command.usage };
   try {
     const result = await command.run({ root }, args);
     // The job's Excel gets the rooms a new or moved Device's plan shows (patching-rooms.ts).
     await settlePatchingRooms();
-    return { ok: true, command: command.name, result };
+    const passed = command.name.endsWith("check") ? passOf(result) : undefined;
+    return { ok: true, command: command.name, ...(passed === undefined ? {} : { passed }), result };
   } catch (error) {
-    const message = error instanceof Error ? error.message : String(error);
+    const message = noFile(error) ?? (error instanceof Error ? error.message : String(error));
     const usage = error instanceof ArgsError || error instanceof AgentRefError || error instanceof AgentError ? command.usage : undefined;
     // A damaged job file keeps the file check's own words for the agent.
     const detail = (error as { detail?: unknown } | null)?.detail;

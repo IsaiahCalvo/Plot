@@ -111,6 +111,9 @@ export function floatBeside(floating: HTMLElement, anchor: FloatAnchor, options:
   floating.dataset.float = "";
   floating.style.left = `${Math.round(box.left)}px`;
   floating.style.top = `${Math.round(box.bottom)}px`;
+  // The height too: a caller scrolls its list to the picked row in this same task, and a menu still at
+  // its full length has nothing to scroll (a 49-Page list opened on A01 with S05 open, KAL-973).
+  if (options.fitHeight) floating.style.maxHeight = `${window.innerHeight - 2 * (options.margin ?? 8)}px`;
   let stop = (): void => {};
   stop = autoUpdate(reference, floating, () => {
     if (!floating.isConnected || (anchor instanceof Element && !anchor.isConnected)) {

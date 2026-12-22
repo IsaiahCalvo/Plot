@@ -3282,6 +3282,11 @@ label.dock-btn {
   z-index: calc(var(--z-drawer) + 1);
 }
 
+/* Filled to the canvas, the table covers the Properties panel as it covers the left one, and stops at the strip. */
+.is-schedule-full .app.has-schedule .desk-stack:not(.is-phone) .region-right-rail {
+  z-index: auto;
+}
+
 .strip-row {
   display: contents;
 }
@@ -3557,6 +3562,12 @@ label.dock-btn {
 
 #app .is-phone [data-place-stack] :is(.command-card, .command-bar) {
   height: auto;
+}
+
+/* An open sheet (File, Pages, Layers) takes the bar's place: it stood on Export and Rename (issue 760).
+   The Block stays armed, and the bar is back once the sheet shuts. */
+#app .is-phone[data-phone-open]:not([data-phone-open=""]) [data-place-stack] {
+  visibility: hidden;
 }
 
 #app .is-phone [data-place-stack] :is([data-place-repeat], .command-done) {

@@ -14,6 +14,21 @@ import { isRadioDevice } from "./radio-words.ts";
  * belongs to (decision 7: IP left, access control right).
  */
 
+type SheetLists = readonly { readonly sheets: readonly Sheet[] }[];
+const sheetsById = new WeakMap<SheetLists, ReadonlyMap<string, Sheet>>();
+
+/** A Sheet by its id. The list by id is kept per job: homing asks for each Device's Sheet, thousands of times on a big job (KAL-973). */
+function sheetIn(sections: SheetLists | undefined, id: string): Sheet | undefined {
+  if (!sections) return undefined;
+  let byId = sheetsById.get(sections);
+  if (!byId) {
+    const made = new Map<string, Sheet>();
+    for (const section of sections) for (const sheet of section.sheets) if (!made.has(sheet.id)) made.set(sheet.id, sheet);
+    sheetsById.set(sections, (byId = made));
+  }
+  return byId.get(id);
+}
+
 export type HomeHost = ClosetSource & {
   /* Closets: model-linking's lists and Project.riser, via ClosetSource. */
   readonly devices: readonly Device[];
@@ -50,7 +65,7 @@ export function deviceSite(host: Pick<HomeHost, "sections">, device: Device): st
   const building = deviceBuilding(host, device).trim();
   if (building || device.placement.kind !== "placed") return building;
   const sheetId = device.placement.sheetId;
-  const sheet = host.sections.flatMap((section) => section.sheets).find((one) => one.id === sheetId);
+  const sheet = sheetIn(host.sections, sheetId);
   return sheet?.ownSite ? sheet.titleBlock.site.trim() : "";
 }
 
@@ -157,7 +172,7 @@ export function reachHome(host: object, plan: ClosetPlan, device: PlacedLike, ho
   const whole = ((host as { readonly devices?: readonly Device[] }).devices ?? []).find((item) => item.id === device.id);
   if (!whole) return null;
   const sheetId = device.placement.sheetId;
-  const sheet = ((host as Partial<Pick<HomeHost, "sections">>).sections ?? []).flatMap((section) => section.sheets).find((item) => item.id === sheetId);
+  const sheet = sheetIn((host as Partial<Pick<HomeHost, "sections">>).sections, sheetId);
   if ((sheet?.pathways ?? []).some((item) => item.kind === "homeRun" && item.deviceIds.includes(whole.id))) return null;
   reaching = true;
   try {
@@ -237,7 +252,7 @@ const isSitePlan = (sheet: Sheet): boolean => /\bsite\b/i.test(sheet.name) || /\
 function siteShown(host: PlanHost, plan: ClosetPlan, device: PlacedLike, seen: ReadonlySet<string>): DeviceHomeInfo | null {
   if (device.placement.kind !== "placed") return null;
   const placed = device.placement;
-  const sheet = host.sections.flatMap((section) => section.sheets).find((item) => item.id === placed.sheetId);
+  const sheet = sheetIn(host.sections, placed.sheetId);
   if (!sheet || !isSitePlan(sheet)) return null;
   const tagged: Shown[] = plan.closets.flatMap((closet) => {
     const at = closetPointOnSheet(host.closets?.find((raw) => raw.id === closet.id), sheet);
@@ -299,7 +314,7 @@ function nearestShown(host: PlanHost, plan: ClosetPlan, device: PlacedLike, firs
   const peers = plan.closets.filter((closet) => closet.buildingFloor === first.buildingFloor && sameBuilding(closet.building, first.building));
   if (peers.length < 2) return null;
   const placed = device.placement;
-  const sheet = host.sections.flatMap((section) => section.sheets).find((item) => item.id === placed.sheetId);
+  const sheet = sheetIn(host.sections, placed.sheetId);
   if (!sheet) return null;
   const rawOf = (closet: Closet) => host.closets?.find((raw) => raw.id === closet.id);
   const sheets = host.sections.flatMap((section) => section.sheets);
@@ -512,7 +527,7 @@ function farEnds(host: FarHost): Map<string, Device> {
     const mate = aimed ?? aimedHere ?? near;
     if (!mate) continue;
     const there = center(mate)!;
-    const sheet = host.sections.flatMap((section) => section.sheets).find((one) => one.id === at.sheetId);
+    const sheet = sheetIn(host.sections, at.sheetId);
     const spotOf = (closet: Closet) => (sheet && there.sheetId === at.sheetId ? closetPointOnSheet(host.closets?.find((raw) => raw.id === closet.id), sheet) : null);
     const farther = (spot: { xIn: number; yIn: number }) => Math.hypot(at.x - spot.xIn, at.y - spot.yIn) > Math.hypot(there.x - spot.xIn, there.y - spot.yIn) + 0.01;
     if (pinnedLinkFar(host, radio, mate, aimed === mate || aimedHere === mate, noHome, pinnedTo(mate), homeOf, spotOf, farther)) {

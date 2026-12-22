@@ -208,6 +208,7 @@ function viewFromArgs(document: PlotDocument, kind: string, args: Args): TableVi
   const printColumns = print !== undefined ? [...new Set([keyCol, ...columnKeys(columns, print, title)].filter(Boolean))] : now.printColumns;
   const orderKeys = order !== undefined ? columnKeys(columns, order, title) : now.order;
   const sortCol = sort !== undefined ? columnKeys(columns, sort, title)[0] : now.sort?.col;
+  if (bool(args, "desc") && !sortCol) throw new ArgsError("Give --sort with --desc, like --sort From --desc.");
   const dir = bool(args, "desc") ? ("desc" as const) : sort !== undefined ? ("asc" as const) : (now.sort?.dir ?? ("asc" as const));
   return { ...(printColumns ? { printColumns } : {}), ...(orderKeys ? { order: orderKeys } : {}), ...(sortCol ? { sort: { col: sortCol, dir } } : {}) };
 }
@@ -338,7 +339,7 @@ export const SCHEDULE_COMMANDS: Command[] = [
     summary: "What a printed schedule prints, saved in the job: the columns (--print, the key column always prints), their order (--order; the rest follow in Plot's order) and the row sort (--sort, --desc). With no flag it lists the columns and whether each prints. --reset puts Plot's columns, order and sort back.",
     run: (ctx, args) => {
       const ref = arg(args, 1, "the schedule");
-      const wants = ["print", "order", "sort"].some((name) => flag(args, name) !== undefined) || bool(args, "reset");
+      const wants = ["print", "order", "sort", "desc"].some((name) => flag(args, name) !== undefined) || bool(args, "reset");
       if (!wants) return read(ctx, args, (doc) => printColumnsReport(doc, printedKindOfName(ref)));
       return write(ctx, args, (doc) => {
         const kind = printedKindOfName(ref);
