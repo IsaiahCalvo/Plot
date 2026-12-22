@@ -311,21 +311,25 @@ export function askPlaceAtScale(input: { printed: string; target: string; cad?: 
  * The file he picked, ready to place: the page he chose, and whether the old
  * scale stays. Null when he canceled one of the questions.
  */
-export async function prepareUnderlay(file: File, current: Underlay | null, view?: { w: number; h: number }, paper: "half" | "arch-d" = "half", cad = false): Promise<PlaceUnderlayInput | null> {
+export async function prepareUnderlay(file: File, current: Underlay | null, view?: { w: number; h: number }, paper: "half" | "arch-d" = "half", cad = false, busy: (words: "Reading" | "Placing" | null) => void = () => undefined): Promise<PlaceUnderlayInput | null> {
   let source = await inspectUnderlayFile(file);
   pickedTitle = null;
   if ((source.pageCount ?? 1) > 1) {
     const bytes = new Uint8Array(await file.arrayBuffer());
+    busy(null);
     const page = await pickPdfPage({ bytes, fileName: source.fileName, pageCount: source.pageCount ?? 1 });
     if (page === null) return null;
+    busy("Reading");
     if (page !== source.page) {
       source = await inspectPdfBytes({ fileName: source.fileName, mimeType: source.mimeType, bytes, page });
     }
   }
   const carried = current ? carriedScaleLabel(current, { width: source.sourceWidth, height: source.sourceHeight }) : null;
   if (carried && !carried.sameSize) {
+    busy(null);
     const keep = await askKeepScale(carried.label);
     if (keep === null) return null;
+    busy("Placing");
     source = { ...source, keepScale: keep };
   }
   const pdf = source.mimeType === "application/pdf" || /\.pdf$/i.test(source.fileName);
@@ -341,10 +345,12 @@ export async function prepareUnderlay(file: File, current: Underlay | null, view
       ? largestFittingScale({ pageWidthIn: source.sourceWidth / 72, pageHeightIn: source.sourceHeight / 72, native, view, paper })
       : null;
     if (native && fit) {
+      busy(null);
       const yes = await askPlaceAtScale({ printed: printedScaleLabel(native), target: fit.label, cad });
       if (yes === null) return null;
       if (yes) source = { ...source, placeAt: { native, target: fit.paperInPerWorldIn, label: fit.label } };
     }
   }
+  busy("Placing");
   return source;
 }

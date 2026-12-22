@@ -3837,16 +3837,19 @@ function setStatus(
   if (message && kind === "ok") {
     const timeoutMs = durationMs ?? (goSheet || action ? 8000 : 3000);
     // A toast with a step to take (or an explanatory hint) stays long enough to read.
-    statusClearTimer = window.setTimeout(() => {
-      state.status = "";
-      state.statusGoSheet = null;
-      toastAction = null;
-      statusClearTimer = undefined;
-      removeToastNoteElement(document);
-      // The same words later paint a fresh toast, not the gone one's unchanged slot.
-      markSlotDirty("toast");
-    }, timeoutMs);
+    statusClearTimer = window.setTimeout(clearStatus, timeoutMs);
   }
+}
+
+function clearStatus(): void {
+  if (statusClearTimer !== undefined) window.clearTimeout(statusClearTimer);
+  statusClearTimer = undefined;
+  state.status = "";
+  state.statusGoSheet = null;
+  toastAction = null;
+  removeToastNoteElement(document);
+  // The same words later paint a fresh toast, not the gone one's unchanged slot.
+  markSlotDirty("toast");
 }
 
 /**
@@ -6440,6 +6443,19 @@ async function placeUnderlay(file: File): Promise<void> {
       throw new Error("The job or sheet changed. Pick the file again.");
     }
   };
+  // What a slow place is doing stays up until it ends: a 99 MB plan went quiet for 10 s after Keep. It steps
+  // aside while a question is open.
+  let busySays = "";
+  const busy = (words: "Reading" | "Placing" | null) => {
+    if (!words) {
+      if (busySays && state.status === busySays) clearStatus();
+      busySays = "";
+      return;
+    }
+    setStatus(`${words} ${file.name}…`, "ok", null, null, 600_000);
+    busySays = state.status;
+    render();
+  };
   fileImportActive = true;
   try {
     if (!file.size) throw new Error("That file is empty.");
@@ -6509,15 +6525,13 @@ async function placeUnderlay(file: File): Promise<void> {
     let dxfNote = "";
     const cad = isDxfFile(file) || isDwgFile(file);
     // A big PDF takes a few seconds to read: say so, or the desk looks as if the drop did nothing.
-    if (cad || file.size > BIG_PLAN_BYTES) {
-      setStatus(`Reading ${file.name}…`);
-      render();
-    }
+    const slow = cad || file.size > BIG_PLAN_BYTES;
+    if (slow) busy("Reading");
     if (cad) ({ file, note: dxfNote } = await openDxfPlan(file));
     checkTarget();
     const before = findSheet(state.document, state.selectedSheetId);
     // A many-page PDF asks which page; a page of another size asks about the scale (audit 6).
-    const source = await prepareUnderlay(file, before?.viewport.underlay ?? null, before ? viewportBoxInches(before) : undefined, state.document?.printPaper === "ansiB" ? "half" : "arch-d", cad);
+    const source = await prepareUnderlay(file, before?.viewport.underlay ?? null, before ? viewportBoxInches(before) : undefined, state.document?.printPaper === "ansiB" ? "half" : "arch-d", cad, slow ? busy : undefined);
     if (!source || !state.document || !state.selectedSheetId) {
       setStatus(before?.viewport.underlay ? "Kept the floor plan as it was" : "No floor plan placed");
       render();
@@ -6606,6 +6620,7 @@ async function placeUnderlay(file: File): Promise<void> {
     const message = error instanceof Error ? error.message : "Plot can't place that Underlay";
     setStatus(message, "error");
   } finally {
+    busy(null);
     fileImportActive = false;
   }
   render();
