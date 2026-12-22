@@ -1,5 +1,6 @@
 (function () {
   var shown = false;
+  var AGAIN = "plot.load-again";
   var LOAD = /dynamically imported module|Importing a module script failed|Failed to load module script|Unable to preload|Setting up fake worker failed|Loading chunk|ChunkLoadError/i;
   function started() { return Boolean(document.querySelector("#app .app")); }
   function reloadButton() {
@@ -15,8 +16,27 @@
     node.textContent = text;
     return node;
   }
+  // A release can swap the files while the page is still loading. Load it once
+  // more before saying anything: the page itself is never cached. Once the app
+  // runs it never reloads by itself, so nobody loses the step they are on.
+  function triedAgain() {
+    try {
+      if (window.navigator.onLine === false) return false;
+      var last = Number(window.sessionStorage.getItem(AGAIN)) || 0;
+      if (Date.now() - last < 20000) return false;
+      window.sessionStorage.setItem(AGAIN, String(Date.now()));
+    } catch (error) {
+      return false;
+    }
+    location.reload();
+    return true;
+  }
   function show(kind, detail) {
     if (shown) return;
+    if (kind === "load" && !started() && triedAgain()) {
+      shown = true;
+      return;
+    }
     var app = document.getElementById("app");
     if (!app) return;
     shown = true;

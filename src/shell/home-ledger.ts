@@ -300,7 +300,7 @@ export function labelPopoverHtml(input: { title: string; known: readonly string[
   return `<div class="home-pop home-label-pop" role="dialog" aria-label="Labels for ${esc(input.title)}" data-home-label-pop>
     <div class="home-label-pop-title">${esc(input.title)}</div>
     <form class="home-label-pop-field" data-home-label-form>
-      <input type="text" name="labels" placeholder="Separate labels with commas" aria-label="New labels" maxlength="400" autocomplete="off" spellcheck="false" />
+      <input type="text" data-kind="name" name="labels" placeholder="Separate labels with commas" aria-label="New labels" maxlength="400" autocomplete="off" spellcheck="false" />
       <button type="submit" class="home-icon-btn" aria-label="Add labels" disabled>${icon("sPlus", 14)}</button>
     </form>
     ${chips}

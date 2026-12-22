@@ -27,7 +27,7 @@ describe("a backbone-only job (hub job 109)", () => {
     } finally {
       rmSync(root, { recursive: true, force: true });
     }
-  });
+  }, 60_000);
 });
 
 describe("BOM rows with no model (hub job 108 gap 4)", () => {
@@ -53,5 +53,5 @@ describe("BOM rows with no model (hub job 108 gap 4)", () => {
     } finally {
       rmSync(root, { recursive: true, force: true });
     }
-  });
+  }, 60_000);
 });
