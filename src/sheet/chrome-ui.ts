@@ -172,7 +172,7 @@ export function renderCreateProjectDialogHtml(input: {
   const jobOptions = input.jobFolders.map((name) => `<option value="${escapeAttr(name)}"></option>`).join("");
   return `
     <div class="dialog-backdrop" data-create-dialog>
-      <div class="dialog create-dialog" role="dialog" aria-modal="true" aria-labelledby="create-project-title">
+      <div class="dialog create-dialog" role="dialog" aria-modal="true" aria-labeledby="create-project-title">
         <h2 id="create-project-title">${escapeAttr(input.title ?? "New Document")}</h2>
         <form id="create-form">
           ${input.hosted ? "" : `<label>Job folder
@@ -217,7 +217,7 @@ export function renderOpenPlotsDialogHtml(input: {
   const rows = sortedPlots(input.plots, input.sort).map((plot) => landingRowHtml(plot, plot.path === input.openPath, undefined, input.canDelete)).join("");
   return `
     <div class="dialog-backdrop" data-open-dialog>
-      <div class="dialog open-dialog" role="dialog" aria-modal="true" aria-labelledby="open-plots-title">
+      <div class="dialog open-dialog" role="dialog" aria-modal="true" aria-labeledby="open-plots-title">
         <h2 id="open-plots-title">Open a Document</h2>
         ${input.loading && !rows ? landingSkeletonHtml(4) : rows ? `<ul class="landing-list plots${input.canDelete ? " has-delete" : ""}" aria-label="Documents">${rows}</ul>` : `<p class="empty-note">No Documents yet. New Document makes one.</p>`}
         <div class="dialog-actions">

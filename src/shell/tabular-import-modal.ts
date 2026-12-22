@@ -7,7 +7,7 @@ type Preview = { imported: number; warnings: readonly { row: number; why: string
 export function showTabularImport(file: string, data: TabularData, plan: (options: Options) => Preview, commit: () => Promise<void>): Promise<void> {
   const dialog = document.createElement("dialog");
   dialog.className = "tabular-import";
-  dialog.setAttribute("aria-labelledby", "tabular-import-title");
+  dialog.setAttribute("aria-labeledby", "tabular-import-title");
   dialog.innerHTML = `
     <form>
       <h2 id="tabular-import-title">Review data import</h2>

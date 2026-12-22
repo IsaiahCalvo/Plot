@@ -54,7 +54,7 @@ export function renderImportReviewHtml(input: {
   const canPick = report.skipped.some((row) => row.reason === "unknown-block");
   return `
     <div class="dialog-backdrop" data-import-review>
-      <div class="dialog import-review" role="dialog" aria-modal="true" aria-labelledby="import-review-title">
+      <div class="dialog import-review" role="dialog" aria-modal="true" aria-labeledby="import-review-title">
         <div class="dialog-head">
           <h2 id="import-review-title">Imported from ${escapeHtml(input.source)}</h2>
           <button type="button" class="p-btn is-icon dialog-x" data-ir-done aria-label="Close">${CLOSE_SVG}</button>

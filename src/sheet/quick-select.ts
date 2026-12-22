@@ -76,7 +76,7 @@ export function openQuickSelect(): void {
   dialog.className = "dialog-backdrop";
   dialog.dataset.qselect = "";
   dialog.innerHTML = `
-    <div class="dialog qselect" role="dialog" aria-modal="true" aria-labelledby="qselect-title">
+    <div class="dialog qselect" role="dialog" aria-modal="true" aria-labeledby="qselect-title">
       <h2 id="qselect-title">Quick Select</h2>
       <div class="qselect-grid">
         <label>Apply to<select data-qs="scope"><option value="sheet">Whole Page</option>${picked.size ? `<option value="pick">Current pick (${picked.size})</option>` : ""}</select></label>

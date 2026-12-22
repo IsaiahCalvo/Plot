@@ -410,7 +410,7 @@
   filter: brightness(0.92);
 }
 
-/* --- lock home run: one labelled choice per lock cable, over the conductors */
+/* --- lock home run: one labeled choice per lock cable, over the conductors */
 
 .te-homes {
   display: flex;

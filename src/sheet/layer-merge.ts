@@ -49,7 +49,7 @@ export function openMergeLayer(sourceId?: string): void {
   const fromOptions = own.map((layer) => `<option value="${esc(layer.id)}" ${layer.id === first.id ? "selected" : ""}>${esc(layer.name)}</option>`).join("");
   const caret = `<svg class="pp-caret" viewBox="0 0 12 12" aria-hidden="true"><path d="m3 4.5 3 3 3-3"/></svg>`;
   host.innerHTML = `
-    <form class="dialog layer-merge" role="dialog" aria-modal="true" aria-labelledby="layer-merge-title">
+    <form class="dialog layer-merge" role="dialog" aria-modal="true" aria-labeledby="layer-merge-title">
       <div class="dialog-head"><h2 id="layer-merge-title">Merge Layers</h2></div>
       <p class="dialog-sub" data-layer-merge-sub></p>
       <label class="p-row"><span class="p-label">Merge</span><span class="pp-select"><select data-layer-merge-from aria-label="Layer to merge">${fromOptions}</select>${caret}</span></label>

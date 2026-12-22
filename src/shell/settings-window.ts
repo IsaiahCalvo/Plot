@@ -99,7 +99,7 @@ export function settingsSections(): SettingsSection[] {
 }
 
 function group(title: string, body: string, id = ""): string {
-  return `<div class="settings-group"${id ? ` aria-labelledby="${id}"` : ""}><h3 class="settings-group-title"${id ? ` id="${id}"` : ""}>${esc(title)}</h3>${body}</div>`;
+  return `<div class="settings-group"${id ? ` aria-labeledby="${id}"` : ""}><h3 class="settings-group-title"${id ? ` id="${id}"` : ""}>${esc(title)}</h3>${body}</div>`;
 }
 
 /**
@@ -136,7 +136,7 @@ function profileHtml(view: AccountView): string {
     </dl>`;
   // Plot can't reach Survey here, so the name is shown and not changed.
   const readOnly = view.available ? "" : `<p class="settings-field-hint settings-profile-note">Plot can't reach your Kal Voe account here, so your name can't be changed in Plot.</p>`;
-  return `<div class="settings-group" aria-labelledby="settings-profile-heading"><div class="settings-section-head"><h3 class="settings-group-title" id="settings-profile-heading">Profile</h3>${edit}</div>${list}${readOnly}</div>`;
+  return `<div class="settings-group" aria-labeledby="settings-profile-heading"><div class="settings-section-head"><h3 class="settings-group-title" id="settings-profile-heading">Profile</h3>${edit}</div>${list}${readOnly}</div>`;
 }
 
 function nameChanged(view: AccountView): boolean {
@@ -149,7 +149,7 @@ function profileFormHtml(view: AccountView): string {
   const field = (id: string, name: "first" | "last", label: string, auto: string) =>
     `<div class="settings-form-group"><label for="${id}">${label}</label><input id="${id}" name="${name}" type="text" value="${esc(draft[name])}" autocomplete="${auto}" data-settings-name="${name}" data-kind="name"${off}></div>`;
   const save = `<button type="submit" class="settings-btn is-primary is-form"${saving || !nameChanged(view) ? " disabled" : ""} data-settings-save-profile>${saving ? "Saving…" : "Save changes"}</button>`;
-  return `<form class="settings-group settings-profile-form" aria-labelledby="settings-profile-heading" data-settings-profile-form novalidate>
+  return `<form class="settings-group settings-profile-form" aria-labeledby="settings-profile-heading" data-settings-profile-form novalidate>
       <h3 class="settings-group-title" id="settings-profile-heading">Profile</h3>
       <div class="settings-form-row">${field("settings-first-name", "first", "First name", "given-name")}${field("settings-last-name", "last", "Last name", "family-name")}</div>
       <div class="settings-form-group"><label for="settings-email">Email</label><input id="settings-email" data-kind="name" type="email" value="${esc(view.email ?? "")}" autocomplete="email" disabled><div class="settings-field-hint">You can't change your email.</div></div>
@@ -248,7 +248,7 @@ export function settingsWindowHtml(): string {
     })
     .join("");
   const panes = sections
-    .map((one) => `<section class="settings-pane" role="tabpanel" id="settings-pane-${one.id}" aria-labelledby="settings-tab-${one.id}" data-settings-pane="${one.id}" ${one.id === shownSection ? "" : "hidden"}>${paneHtml(one.id)}</section>`)
+    .map((one) => `<section class="settings-pane" role="tabpanel" id="settings-pane-${one.id}" aria-labeledby="settings-tab-${one.id}" data-settings-pane="${one.id}" ${one.id === shownSection ? "" : "hidden"}>${paneHtml(one.id)}</section>`)
     .join("");
   // The build now stands in the account menu's footer, as Survey's (P4); kept here only for scripts, out of sight.
   const build = `<code class="settings-build" data-plot-build-id hidden>${esc(plotBuild())}</code>`;

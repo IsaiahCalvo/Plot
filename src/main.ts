@@ -7490,7 +7490,7 @@ function openExcelSync(connectionError?: string): void {
 
   const modal = document.createElement("dialog");
   modal.className = "dialog onedrive-modal excel-sync-modal";
-  modal.setAttribute("aria-labelledby", "excel-sync-title");
+  modal.setAttribute("aria-labeledby", "excel-sync-title");
   modal.innerHTML = `
     <header><h2 id="excel-sync-title">Sync Excel workbook</h2><form method="dialog"><button class="p-btn">Close</button></form></header>
     <p><a target="_blank" rel="noopener noreferrer"></a></p>

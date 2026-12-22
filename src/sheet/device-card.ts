@@ -62,7 +62,7 @@ export function deviceCardHtml(document: PlotDocument, device: Device): string {
       : "",
   ].join("");
   return `
-    <aside class="device-card" data-device-card="${esc(device.id)}" role="dialog" aria-labelledby="device-card-title">
+    <aside class="device-card" data-device-card="${esc(device.id)}" role="dialog" aria-labeledby="device-card-title">
       <span class="phone-grab" aria-hidden="true"></span>
       <header class="dc-head">
         <div><h2 class="num" id="device-card-title">${esc(device.name)}</h2><p class="dc-sub">${esc(sub)}</p></div>
@@ -104,7 +104,7 @@ function linkFieldsHtml(document: PlotDocument, device: Device): string {
 
 export function noteCardHtml(sheetId: string, number: number, text: string): string {
   return `
-    <aside class="device-card is-note" data-device-card="note" role="dialog" aria-labelledby="device-card-title">
+    <aside class="device-card is-note" data-device-card="note" role="dialog" aria-labeledby="device-card-title">
       <span class="phone-grab" aria-hidden="true"></span>
       <header class="dc-head">
         <div><h2 class="num" id="device-card-title">Keynote ${number}</h2><p class="dc-sub num">${esc(sheetId)}</p></div>

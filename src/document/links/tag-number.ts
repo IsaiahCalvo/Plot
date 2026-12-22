@@ -196,10 +196,10 @@ function build(host: TagHost): Map<string, number> {
 function buildWith(host: TagHost, pins: ReadonlyMap<string, number>): Map<string, number> {
   const doors = doorNumbers(host);
   // A Device's labels, read once: a moved one tries number after number.
-  const labelled = new Map<Device, NumberedLabel[]>();
+  const labeled = new Map<Device, NumberedLabel[]>();
   const keysOf = (device: Device, n: number): string[] => {
-    let labels = labelled.get(device);
-    if (!labels) labelled.set(device, (labels = numberedLabels(host, device)));
+    let labels = labeled.get(device);
+    if (!labels) labeled.set(device, (labels = numberedLabels(host, device)));
     return keysAt(labels, device, n);
   };
   const places = new Map<Device, TagKey>();

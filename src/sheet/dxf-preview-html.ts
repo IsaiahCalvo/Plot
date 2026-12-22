@@ -22,7 +22,7 @@ export function dxfPreviewHtml(number: string, facts: DxfPreviewFacts, unread: s
       </div>
     </figure>`;
   return `
-    <form class="dialog dxf-preview" role="dialog" aria-modal="true" aria-labelledby="dxf-preview-title">
+    <form class="dialog dxf-preview" role="dialog" aria-modal="true" aria-labeledby="dxf-preview-title">
       <div class="dialog-head"><h2 id="dxf-preview-title">Export ${esc(number)} as DXF</h2></div>
       <div class="dxp-tools">
         <label class="p-check dxp-check"><input type="checkbox" data-dxp-overlay /><span>Show the Page under the DXF</span></label>

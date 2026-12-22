@@ -80,7 +80,7 @@ export const SIREN_V4: TypicalSpec = {
     { cable: "PWR", drops: [{ part: "SIR", lands: ["L1", "L2", "EG"] }] },
   ],
   jumpers: [{ a: { part: "SIR", terminal: "N" }, b: { part: "SIR", terminal: "GND" } }],
-  // The siren cable starts in the head-end rack: labelled by rack and port, as Schneider labels panel cables.
+  // The siren cable starts in the head-end rack: labeled by rack and port, as Schneider labels panel cables.
   labelLegend: ["Cable Label:", "yy-Rack Number", "zz-Port Number"],
   operation: {
     heading: "Siren Operation",

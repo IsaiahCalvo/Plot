@@ -97,11 +97,11 @@ export function setAppearance(choice: Appearance): void {
 }
 
 /** Light, Dark and Match system side by side; a click on one is handled below, wherever it sits. */
-export function appearanceChoicesHtml(choice: Appearance = savedAppearance(), labelledBy = "appearance-label"): string {
+export function appearanceChoicesHtml(choice: Appearance = savedAppearance(), labeledBy = "appearance-label"): string {
   const items = CHOICES.map(
     ([value, label]) => `<button type="button" class="p-seg-btn" data-appearance="${value}" aria-pressed="${value === choice}">${label}</button>`,
   ).join("");
-  return `<div class="p-seg" role="group" aria-labelledby="${labelledBy}">${items}</div>`;
+  return `<div class="p-seg" role="group" aria-labeledby="${labeledBy}">${items}</div>`;
 }
 
 /** The Appearance row of a menu: its name, and the three choices side by side. */

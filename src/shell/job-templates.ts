@@ -198,7 +198,7 @@ export function jobTemplateStartHtml(hosted = false, forTemplate = false): strin
     <div class="stencil-tabs start-tabs" role="tablist" aria-label="Start from">
       ${tab("blank", "Blank")}${tab("template", "Job templates", ` <span class="tab-count" data-job-template-count>${start.rows.length || ""}</span>`)}
     </div>
-    <div class="start-panel" id="start-panel-template" role="tabpanel" aria-labelledby="start-tab-template" data-start-panel="template" ${start.tab === "template" ? "" : "hidden"}>
+    <div class="start-panel" id="start-panel-template" role="tabpanel" aria-labeledby="start-tab-template" data-start-panel="template" ${start.tab === "template" ? "" : "hidden"}>
       ${listHtml()}
       <span class="field-hint">The new Project gets the template's Pages, title block, Template, Layers and settings. Nothing is placed on the plans yet.</span>
     </div>`;

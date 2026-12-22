@@ -498,7 +498,7 @@ export function renderPrintDialogHtml(prompt: PrintPrompt, busy = false): string
     : `<p class="print-preview p-foot-note" data-print-preview>${escapeAttr(previewLine(prompt))}</p>`;
   return `
     <div class="dialog-backdrop" data-print-dialog data-page-count="${prompt.pageCount}" data-page-numbers="${escapeAttr((prompt.numbers ?? []).join(" "))}" data-lockable-at="${(prompt.lockableAt ?? []).map((on) => (on ? "1" : "0")).join("")}">
-      <div class="dialog print-dialog" role="dialog" aria-modal="true" aria-labelledby="print-set-title" tabindex="-1">
+      <div class="dialog print-dialog" role="dialog" aria-modal="true" aria-labeledby="print-set-title" tabindex="-1">
         <div class="dialog-head">
           <h2 id="print-set-title">Issue Revision</h2>
           <button type="button" class="p-btn is-icon dialog-x" data-print-cancel aria-label="Close" ${disabled}><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button>
@@ -508,7 +508,7 @@ export function renderPrintDialogHtml(prompt: PrintPrompt, busy = false): string
         <form id="print-set-form" novalidate>
           <div class="print-body">
             <div class="p-row"><span class="p-label" id="print-pages-label">Pages</span>
-              <div class="p-seg" role="radiogroup" aria-labelledby="print-pages-label">${seg("all", "Whole set")}${seg("range", "Page range")}</div>
+              <div class="p-seg" role="radiogroup" aria-labeledby="print-pages-label">${seg("all", "Whole set")}${seg("range", "Page range")}</div>
             </div>
             ${paperHtml(prompt)}
             <div class="p-row print-range"><span class="p-label">From, to</span>

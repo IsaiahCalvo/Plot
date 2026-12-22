@@ -100,7 +100,7 @@ export function renderImportPreviewHtml(preview: ImportPreview, source: string):
   const held = preview.skipped > 0 ? ` Plot can't read ${preview.skipped} row${preview.skipped === 1 ? "" : "s"}; you see ${preview.skipped === 1 ? "it" : "them"} after you apply.` : "";
   return `
     <div class="dialog-backdrop" data-import-preview>
-      <div class="dialog import-review" role="dialog" aria-modal="true" aria-labelledby="import-preview-title">
+      <div class="dialog import-review" role="dialog" aria-modal="true" aria-labeledby="import-preview-title">
         <div class="dialog-head">
           <h2 id="import-preview-title">Check the changes from ${esc(source)}</h2>
           <button type="button" class="p-btn is-icon dialog-x" data-ip-cancel aria-label="Cancel">${CLOSE_SVG}</button>

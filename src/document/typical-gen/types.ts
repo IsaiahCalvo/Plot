@@ -757,7 +757,7 @@ export interface DoorContext {
   calloutFont?: "calibri" | "arial";
   /** False: a pair's meeting stiles are one line, no astragal (Galaxy B3). */
   astragal?: boolean;
-  /** No ceiling drawn or labelled (Galaxy D2's overhead door). */
+  /** No ceiling drawn or labeled (Galaxy D2's overhead door). */
   noCeiling?: boolean;
   /** A `barrier` lane: the height the station's pedestal post reaches, the station's foot (inches above grade). */
   pedestalIn?: number;

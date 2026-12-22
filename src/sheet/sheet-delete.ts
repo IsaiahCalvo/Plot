@@ -73,7 +73,7 @@ export function openDeleteSheet(sheetId: string): void {
   wrap.className = "dialog-backdrop";
   wrap.dataset.sheetDelete = sheetId;
   wrap.innerHTML = `
-    <form class="dialog sheet-delete" role="alertdialog" aria-modal="true" aria-labelledby="sheet-delete-title">
+    <form class="dialog sheet-delete" role="alertdialog" aria-modal="true" aria-labeledby="sheet-delete-title">
       <div class="dialog-head"><h2 id="sheet-delete-title">${esc(title)}</h2></div>
       ${body}${choice}${shiftLine}
       <p class="dialog-sub sd-undo">${keyText("undo")} brings it all back.</p>

@@ -320,7 +320,7 @@ export function askCustomFilter(input: CustomFilterInput): void {
   wrap.dataset.gridCustomFilter = "";
   const ops = TEXT_OPS.map((item) => `<option value="${item.op}">${item.words}</option>`).join("");
   wrap.innerHTML = `
-    <form class="dialog sc-custom-filter" role="dialog" aria-modal="true" aria-labelledby="grid-custom-filter-title">
+    <form class="dialog sc-custom-filter" role="dialog" aria-modal="true" aria-labeledby="grid-custom-filter-title">
       <div class="dialog-head"><h2 id="grid-custom-filter-title">Custom AutoFilter</h2></div>
       <p class="sc-custom-lead">Show rows where: ${escapeHtml(input.title)}</p>
       <div class="sc-custom-row"><select data-custom-op="1" aria-label="First condition">${ops}</select><input type="text" data-kind="name" data-custom-text="1" aria-label="First value" autocomplete="off" spellcheck="false" /></div>

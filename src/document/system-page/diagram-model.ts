@@ -50,7 +50,7 @@ export type DiagramNode = {
   readonly children: readonly DiagramNode[];
   /** False for another trade's gear drawn only for a tie (the phone system, the fire alarm panel): it has no run to the bar. */
   readonly bar?: false;
-  /** The letters in that gear's box, as Plot's own labelled boxes carry theirs: "TEL", "FACP". */
+  /** The letters in that gear's box, as Plot's own labeled boxes carry theirs: "TEL", "FACP". */
   readonly letters?: string;
   /** A top node that reaches the cloud by cell: it hangs from the cell cloud, never from the LAN bar. */
   readonly cell?: true;

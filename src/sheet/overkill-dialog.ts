@@ -55,7 +55,7 @@ export function openOverkill(): void {
   dialog.dataset.overkill = "";
   const check = (name: string, label: string, on: boolean): string => `<label><input type="checkbox" data-ok="${name}" ${on ? "checked" : ""} /> ${label}</label>`;
   dialog.innerHTML = `
-    <div class="dialog qselect" role="dialog" aria-modal="true" aria-labelledby="overkill-title">
+    <div class="dialog qselect" role="dialog" aria-modal="true" aria-labeledby="overkill-title">
       <h2 id="overkill-title">Delete Duplicate Objects</h2>
       <p class="overkill-scope">${anyPick ? `The ${pickWords(picked.length, pickedDevices.size)} you picked` : "Every Annotation and Block on this Page"}</p>
       <label>Tolerance<input data-ok="tolerance" data-kind="length" inputmode="decimal" placeholder="Exact, or a length like 1/8&quot;" aria-label="Tolerance" /></label>

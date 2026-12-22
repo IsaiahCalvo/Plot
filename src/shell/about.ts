@@ -47,7 +47,7 @@ export function renderAboutDialogHtml(): string {
     )
     .join("");
   return `<div class="dialog-backdrop about-backdrop" data-about-dialog>
-      <div class="dialog about-dialog" role="dialog" aria-modal="true" aria-labelledby="about-title">
+      <div class="dialog about-dialog" role="dialog" aria-modal="true" aria-labeledby="about-title">
         <div class="dialog-head">
           <h2 id="about-title">About Plot</h2>
           <button type="button" class="p-btn is-icon dialog-x" data-about-close aria-label="Close">${icon("x", 14)}</button>

@@ -48,7 +48,7 @@ export function renderDuplicateDialogHtml(prompt: DuplicatePrompt, busy = false)
     : "";
   return `
     <div class="dialog-backdrop" data-duplicate-dialog>
-      <div class="dialog duplicate-dialog" role="dialog" aria-modal="true" aria-labelledby="duplicate-sheet-title">
+      <div class="dialog duplicate-dialog" role="dialog" aria-modal="true" aria-labeledby="duplicate-sheet-title">
         <div class="dialog-head">
           <h2 id="duplicate-sheet-title">Duplicate Page</h2>
           <button type="button" class="p-btn is-icon dialog-x" data-forward="[data-duplicate-cancel]" aria-label="Close"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button>

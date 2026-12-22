@@ -8,7 +8,7 @@ import type { TypicalSpec } from "./typical-gen/types.ts";
  *
  * Only the head moves: each label keeps its own middle and tail (CR-D-xx-yy stays a door's -D- label), and a label
  * with another head (DC-D-xx-yy beside CR-D-xx-yy) is another cable's, so it stays. A wiring with no label under the
- * old head takes the new head on its first labelled home run, the cable the rule was read from (commands-typical.ts).
+ * old head takes the new head on its first labeled home run, the cable the rule was read from (commands-typical.ts).
  */
 export function wiringUnderRule(wiring: TypicalSpec, was: string, now: string): TypicalSpec {
   const head = (text: string): string => /^([A-Za-z][A-Za-z0-9]*)-/.exec(text.trim())?.[1] ?? "";

@@ -72,7 +72,7 @@ export function railWindowHtml(key: string, title: string, body: string, options
   const lead = options.lead ? `<p class="rw-lead">${esc(options.lead)}</p>` : "";
   const pin = shown && open.windowTop !== null ? ` is-pinned" style="--rw-top:${open.windowTop}px` : "";
   return `<div class="rw-backdrop${pin}" data-rail-window-pop="${esc(key)}" ${shown ? "" : "hidden"}>
-      <div class="rw-window${options.wide ? " is-wide" : ""}" role="dialog" ${shown ? `aria-modal="true"` : ""} aria-labelledby="rw-title-${esc(key)}">
+      <div class="rw-window${options.wide ? " is-wide" : ""}" role="dialog" ${shown ? `aria-modal="true"` : ""} aria-labeledby="rw-title-${esc(key)}">
         <div class="rw-head"><h2 id="rw-title-${esc(key)}">${esc(title)}</h2><button type="button" class="${options.suite ? "rw-x" : "icon-btn"}" data-rail-close aria-label="Close">${options.suite ? icon("sClose", 13) : icon("x", 14)}</button></div>
         ${lead}<div class="rw-body">${body}</div>
       </div>

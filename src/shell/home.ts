@@ -342,12 +342,12 @@ export function homeCrossAppAssetsHtml(projectId: string, assets: readonly Cross
           ${importAction}
         </div></li>`;
     }).join("");
-    return rows ? `<section class="home-linked-app" aria-labelledby="home-linked-${source}">
+    return rows ? `<section class="home-linked-app" aria-labeledby="home-linked-${source}">
       <h3 id="home-linked-${source}">${app}</h3>
       <ul class="home-rows">${rows}</ul>
     </section>` : "";
   }).join("");
-  return `<section class="home-linked-assets" aria-labelledby="home-linked-heading">
+  return `<section class="home-linked-assets" aria-labeledby="home-linked-heading">
     <h2 id="home-linked-heading">From your Kal Voe account</h2>${groups}
   </section>`;
 }
