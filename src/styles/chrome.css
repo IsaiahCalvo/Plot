@@ -3269,6 +3269,11 @@ label.dock-btn {
   z-index: calc(var(--z-drawer) + 1);
 }
 
+/* Filled to the canvas, the table covers the Properties panel as it covers the left one, and stops at the strip. */
+.is-schedule-full .app.has-schedule .desk-stack:not(.is-phone) .region-right-rail {
+  z-index: auto;
+}
+
 .strip-row {
   display: contents;
 }

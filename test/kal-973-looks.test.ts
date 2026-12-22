@@ -1,5 +1,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
+import { headerMenuItems } from "../src/sheet/schedule-columns.ts";
+import { dockSpan } from "../src/sheet/schedule-dock.ts";
 
 /** KAL-973: small looks on the desk. */
 
@@ -24,5 +26,25 @@ describe("desk looks", () => {
 
   it("draws the sheet of paper down to the canvas's own last pixel", () => {
     expect(rule(css("desk"), ".paper-slot::before")).toContain("bottom: -1px");
+  });
+
+  it("lets a schedule's … menu grow to its longest row, not wrap it", () => {
+    const menu = rule(css("panels"), "\n.sc-menu");
+    expect(menu).toContain("width: max-content");
+    expect(menu).toContain("min-width: 180px");
+  });
+
+  it("puts a filled table under the tab strip and over the Properties panel", () => {
+    expect(rule(css("chrome"), ".is-schedule-full .app.has-schedule .desk-stack:not(.is-phone) .region-right-rail")).toContain("z-index: auto");
+    expect(readFileSync("src/sheet/schedule-dock.ts", "utf8")).toContain("full ? area - top : height");
+    const at = { canvasLeft: 308, canvasRight: 1132, railRight: 44, windowWidth: 1440 };
+    // Filled, it stops at the strip of icons on the right; Full width still runs to the edge.
+    expect(dockSpan({ ...at, wide: true, stripLeft: 1396 })).toEqual({ left: 44, right: 44 });
+    expect(dockSpan({ ...at, wide: true })).toEqual({ left: 44, right: 0 });
+  });
+
+  it("says in the header's own word which column always shows", () => {
+    const [row] = headerMenuItems({ kind: "camera", column: { key: "tag", title: "Block Name" }, onHide: () => undefined, onShowAll: () => undefined });
+    expect(row).toMatchObject({ title: "Block Name always shows", disabled: true });
   });
 });

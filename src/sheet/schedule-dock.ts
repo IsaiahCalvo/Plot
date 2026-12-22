@@ -73,9 +73,11 @@ export function dockHeightFor(area: number, stored: number | null): number {
 
 /**
  * Where the band sits across the window: under the canvas, or under
- * everything but the icon rail at Full width.
+ * everything but the icon rail at Full width. Filled to the canvas it stops at
+ * the strip of icons on the right too, `stripLeft`.
  */
-export function dockSpan(input: { canvasLeft: number; canvasRight: number; railRight: number; windowWidth: number; wide: boolean }): { left: number; right: number } {
+export function dockSpan(input: { canvasLeft: number; canvasRight: number; railRight: number; windowWidth: number; wide: boolean; stripLeft?: number }): { left: number; right: number } {
+  if (input.stripLeft !== undefined) return { left: Math.round(input.railRight), right: Math.max(0, Math.round(input.windowWidth - input.stripLeft)) };
   if (input.wide) return { left: Math.round(input.railRight), right: 0 };
   return { left: Math.round(input.canvasLeft), right: Math.max(0, Math.round(input.windowWidth - input.canvasRight)) };
 }
@@ -180,14 +182,18 @@ export function syncScheduleDock(options: { ease?: boolean } = {}): void {
   document.documentElement.classList.toggle("is-schedule-full", full);
   const canvas = workAreaRect();
   const rail = document.querySelector<HTMLElement>(".icon-rail")?.getBoundingClientRect();
+  // Filled, it stops under the tab strip across the top and beside the strip of icons on the right.
+  const top = Math.max(0, rail?.top ?? 0);
+  const strip = full ? document.querySelector<HTMLElement>(".right-strip")?.getBoundingClientRect() : undefined;
   const span = dockSpan({
     canvasLeft: canvas?.left ?? 0,
     canvasRight: canvas?.right ?? window.innerWidth,
     railRight: rail?.right ?? 44,
     windowWidth: window.innerWidth,
     wide: full || Boolean(dock.querySelector(".schedule-card.is-wide")),
+    ...(strip && strip.width > 0 ? { stripLeft: strip.left } : {}),
   });
-  const box = { height: `${full ? area : height}px`, left: `${span.left}px`, right: `${span.right}px` };
+  const box = { height: `${full ? area - top : height}px`, left: `${span.left}px`, right: `${span.right}px` };
   // A sync mid-glide that asks for the box it is gliding to (a paint) leaves the glide be.
   const same = bandGlide?.dock === dock && bandTarget !== null && bandTarget.height === box.height && bandTarget.left === box.left && bandTarget.right === box.right;
   if (!same || options.ease) {
