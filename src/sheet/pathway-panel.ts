@@ -31,11 +31,11 @@ function note(text: string): string {
 }
 
 /** The length, in red with how far over when the cable is too long for its run. A drag updates the plain one live. */
-function lengthValue(length: string | null, over: RunOver | undefined, deviceId: string, ends: string): string {
+function lengthValue(length: string | null, over: RunOver | undefined, deviceId: string, ends: string, short = false): string {
   const { esc, stat } = ppKit;
   if (!over) return stat(length || "No length", `Cable to the closet end, with ${ends}`, liveLengthAttr("run", deviceId));
   // Over its limit, the length is the one G04 prints, backbone leg and all, so it matches "ft over" (bughunt 35).
-  return `<span class="pp-static is-over" title="${esc(runOverText(over))}" data-run-over="${esc(over.deviceId)}">${esc(`${over.lengthFt} ft · ${over.overFt} ft over`)}</span>`;
+  return `<span class="pp-static is-over" title="${esc(runOverText(over))}" data-run-over="${esc(over.deviceId)}">${esc(short ? `${over.lengthFt} ft` : `${over.lengthFt} ft · ${over.overFt} ft over`)}</span>`;
 }
 
 function overNotes(overs: readonly RunOver[]): string {
@@ -49,7 +49,8 @@ function deviceRow(document: PlotDocument, sheet: Sheet, pathway: Pathway, devic
   const remove = canEdit() && pathway.deviceIds.includes(device.id)
     ? `<button type="button" class="pp-btn pp-btn-inline" data-pathway-unlink="${esc(device.id)}" data-pathway-id="${esc(pathway.id)}" data-pathway-keep="${esc(pathway.deviceIds.filter((id) => id !== device.id).join(","))}" title="This pathway stops serving ${esc(device.name)}">Remove</button>`
     : "";
-  return row(device.name, `<div class="pp-pair">${lengthValue(length, over, device.id, allowanceWords(document))}${remove}</div>`, `data-pathway-served="${esc(device.id)}"`);
+  // Beside Remove there is no room for "ft over" (it read "721 ft · 4…"); the red line under the row says it whole.
+  return row(device.name, `<div class="pp-pair">${lengthValue(length, over, device.id, allowanceWords(document), true)}${remove}</div>`, `data-pathway-served="${esc(device.id)}"`);
 }
 
 function kindValue(pathway: Pathway): string {
