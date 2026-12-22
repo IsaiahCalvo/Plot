@@ -52,6 +52,77 @@ describe("plot job export-kvjob", () => {
     expect(repeat).toMatchObject({ from: "plot", devices: 0, alreadyHere: { count: 1 }, changed: false });
   }, 120_000);
 
+  it("brings a Plot export back as plans, with no title block inside a title block (#882)", async () => {
+    const { readPlot } = await import("../src/document/plot-store.ts");
+    const { allSheets } = await import("../src/document/sheet.ts");
+    const { pdfPlanLayers } = await import("../src/document/pdf-plan-layers.ts");
+    const { decodeUnderlayBytes } = await import("../src/document/underlay.ts");
+    await ok("job", "new", "Nest", "--name", "Nest");
+    await ok("device", "add", "Nest", "--block", "C", "--sheet", "B01", "--at", "5,5");
+    await ok("device", "add", "Nest", "--block", "CR", "--sheet", "B01", "--at", "9,6");
+    const exported = await ok("job", "export-kvjob", "Nest");
+    const pkg = JSON.parse(strFromU8(unzipSync(readFileSync(path.join(root, exported.kvjob)))["package.json"]!));
+    const b01 = pkg.pages.find((page: any) => page.pageId === "B01");
+    expect(b01.plan).toMatchObject({ itemLayers: ["Cameras", "Doors"], notes: { layer: "Keynotes" } });
+    expect(pkg.pages.filter((page: any) => page.plan)).toEqual([b01]);
+
+    await ok("job", "new", "Nested", "--name", "Nested");
+    const back = await ok("job", "import-kvjob", "Nested", exported.kvjob);
+    expect(back.pages).toEqual([{ page: "B01", sheet: "B02", title: "First Floor Plan" }]);
+    expect(back.notes.join(" ")).toMatch(/plan pages only.*left out A01, A02, A03/);
+
+    const from = readPlot(path.join(root, "Nest", "Nest.plt")).document;
+    const to = readPlot(path.join(root, "Nested", "Nested.plt")).document;
+    const sheet = allSheets(to).find((one) => one.suitePage?.startsWith("plot:"))!;
+    const plan = sheet.viewport.underlay!;
+    // The plan is the drawing's frame alone, and it fills the new Page's frame, so nothing moves or changes size.
+    expect(plan.source.width).toBeCloseTo(b01.plan.box.width * b01.widthPt, 1);
+    expect(plan.source.height).toBeCloseTo(b01.plan.box.height * b01.heightPt, 1);
+    for (const was of from.devices) {
+      const now = to.devices.find((device) => device.name === was.name)!;
+      if (was.placement.kind !== "placed" || now.placement.kind !== "placed") throw new Error("Not placed");
+      expect(now.placement.xIn).toBeCloseTo(was.placement.xIn, 2);
+      expect(now.placement.yIn).toBeCloseTo(was.placement.yIn, 2);
+    }
+    // The picture's own symbols, tags and Keynotes are off: the Devices draw them.
+    if (plan.source.kind !== "pdf") throw new Error("Not a PDF plan");
+    const drawn = pdfPlanLayers(await PDFDocument.load(decodeUnderlayBytes(plan.source.bytesBase64)), 0).map((layer) => layer.name);
+    expect(drawn).toEqual(expect.arrayContaining(["Cameras", "Doors", "Keynotes"]));
+    expect(plan.layersOff).toEqual(["Cameras", "Doors", "Keynotes"]);
+  }, 240_000);
+
+  it("keeps a symbol in the plan's picture when no Device takes its place (#882)", async () => {
+    const { planWalkImport, readWalkFile } = await import("../src/document/walk-import.ts");
+    const { newProjectDocument } = await import("../src/document/new-project.ts");
+    const { strToU8, zipSync } = await import("fflate");
+    await ok("job", "new", "Partly", "--name", "Partly");
+    await ok("device", "add", "Partly", "--block", "C", "--sheet", "B01", "--at", "5,5");
+    const exported = await ok("job", "export-kvjob", "Partly");
+    const files = unzipSync(readFileSync(path.join(root, exported.kvjob)));
+    const pkg = JSON.parse(strFromU8(files["package.json"]!));
+    pkg.items[0].library = { categoryName: "Fire alarm", typeName: "Pull station" };
+    const plan = await planWalkImport(newProjectDocument({ name: "Other" }), readWalkFile(zipSync({ ...files, "package.json": strToU8(JSON.stringify(pkg)) })));
+    expect(plan.notInJob).toHaveLength(1);
+    expect(plan.actions.filter((action) => action.type === "setPlanLayers").flatMap((action) => action.off)).not.toContain("Cameras");
+
+    // A file from before Plot wrote `plan`: every plan had the usual frame, so the title block stays out all the same.
+    const { box } = pkg.pages.find((page: any) => page.plan).plan;
+    for (const page of pkg.pages) delete page.plan;
+    const old = await planWalkImport(newProjectDocument({ name: "Old" }), readWalkFile(zipSync({ ...files, "package.json": strToU8(JSON.stringify(pkg)) })));
+    expect(old.pages.map((page) => page.page)).toEqual(["B01"]);
+    expect(old.actions.some((action) => action.type === "setPlanLayers")).toBe(false);
+    expect(old.actions.find((action) => action.type === "placeUnderlay")).toMatchObject({ sourceWidth: expect.closeTo(box.width * 1224, 1), sourceHeight: expect.closeTo(box.height * 792, 1) });
+    expect(old.notes.join(" ")).toContain("An older Plot made this file");
+  }, 240_000);
+
+  it("knows a Plot job that Survey sent back from any other package (#882)", async () => {
+    const { plotReturnJobId } = await import("../src/document/field-changes.ts");
+    const job = { suiteJobId: "job-1", source: { app: "plot" } };
+    expect(plotReturnJobId({ sourceApp: "survey", job })).toBe("job-1");
+    expect(plotReturnJobId({ sourceApp: "plot", job })).toBeUndefined();
+    expect(plotReturnJobId({ sourceApp: "survey", job: { ...job, source: { app: "survey" } } })).toBeUndefined();
+  });
+
   it("puts a layout point on an 11x17 page where the scaled-down Arch D layout prints it", () => {
     expect(pageFraction({ xIn: 18, yIn: 12 }, 1224, 792)).toEqual({ x: 0.5, y: 0.5 });
     expect(pageFraction({ xIn: 0, yIn: 0 }, 2592, 1728)).toEqual({ x: 0, y: 0 });

@@ -8,6 +8,7 @@ writes for that, and how Plot reads it. Words follow `docs/suite/SUITE-RULES.md`
 
 The same `.kvjob` Plot sends (KAL-558, `src/document/kvjob.ts`), with `sourceApp: "survey"`.
 Only `package.json` is needed; `pages/*.pdf` may be left out.
+Survey sends only what changed: a Device, Tag, Location or position it leaves out is as Plot sent it.
 
 - `pages[]`: keep Plot's `pageId` (the drawing number, B01) and `source` (`app: "plot"`,
   `nativeId` = Plot's Sheet id) for each page Plot sent. Plot finds the Sheet by `source.nativeId`
