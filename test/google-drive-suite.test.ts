@@ -2,7 +2,7 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
 vi.mock("@supabase/supabase-js", () => ({ createClient: () => ({}) }));
 
-import { connectGoogle, downloadGoogleFile, googleConnected, listGoogleFiles, needsConnect, saveToGoogleDrive } from "../src/suite/google-drive.ts";
+import { connectGoogle, downloadGoogleFile, googleConnected, googleLink, listGoogleFiles, needsConnect, saveToGoogleDrive, unlinkGoogle } from "../src/suite/google-drive.ts";
 
 import type { SuiteCall as Call } from "../src/suite/google-drive.ts";
 const answers = (byAction: Record<string, unknown>): Call & { seen: Record<string, unknown>[] } => {
@@ -36,6 +36,10 @@ function fakeDrive() {
     if (url.pathname === "/drive/v3/files" && method === "GET" && url.searchParams.get("q")?.includes("'root' in parents")) {
       const name = /name = '([^']*)'/.exec(url.searchParams.get("q")!)?.[1];
       return json(200, { files: drive.folders.filter((f) => f.name === name) });
+    }
+    if (url.pathname === "/drive/v3/files" && method === "GET" && url.searchParams.get("q")?.includes("name contains")) {
+      const [, stem, parent] = /name contains '([^']*)' and '([^']*)' in parents/.exec(url.searchParams.get("q")!)!;
+      return json(200, { files: drive.files.filter((f) => f.name.startsWith(stem!) && f.parents.includes(parent!)) });
     }
     if (url.pathname === "/drive/v3/files" && method === "GET") {
       return json(200, { files: [
@@ -120,4 +124,48 @@ it("connect sends the tab to Google and claims the code the finish page leaves",
   expect(localStorage.getItem("survey-sheet-sync-claim")).toBeNull();
   expect(JSON.parse(localStorage.getItem("survey-sheet-sync-claim-result")!)).toMatchObject({ provider: "google", ok: true });
   expect(await googleConnected(call)).toBe(true);
+});
+
+// KAL-977
+it("a second save of the same name is numbered, not put beside the first", async () => {
+  const call = answers({ drivePickerToken: { accessToken: "t1" } });
+  const { drive, fetchImpl } = fakeDrive();
+  const save = () => saveToGoogleDrive(new Blob(["x"], { type: "application/pdf" }), "School.pdf", { call, fetchImpl });
+  expect((await save()).name).toBe("School.pdf");
+  expect((await save()).name).toBe("School 1.pdf");
+  expect((await save()).name).toBe("School 2.pdf");
+  expect(drive.files.map((f) => f.name)).toEqual(["School.pdf", "School 1.pdf", "School 2.pdf"]);
+});
+
+it("a full or busy drive, a lost connection and an ended Plot sign-in each say so", async () => {
+  const call = answers({ drivePickerToken: { accessToken: "t1" } });
+  const refuse = (status: number, reason: string) => (async () => json(status, { error: { errors: [{ reason }], message: "raw google words" } })) as unknown as typeof fetch;
+  const words = (fetchImpl: typeof fetch) => listGoogleFiles(undefined, { call, fetchImpl }).then(() => "", (error: Error) => error.message);
+  expect(await words(refuse(403, "storageQuotaExceeded"))).toBe("Your Google Drive is full. Free some space and try again.");
+  expect(await words(refuse(403, "userRateLimitExceeded"))).toBe("Google Drive is busy. Try again in a moment.");
+  expect(await words(refuse(500, "backendError"))).toBe("Could not list your Google Drive files. Try again in a moment.");
+  expect(await words((async () => { throw new TypeError("Failed to fetch"); }) as unknown as typeof fetch)).toBe("Could not reach Google Drive. Check your connection.");
+  // supabase-js hands both of these back as an answer, not a throw.
+  const dropped = (async () => ({ data: null, error: Object.assign(new Error("Failed to send a request"), { name: "FunctionsFetchError", context: new TypeError("Failed to fetch") }) })) as Call;
+  await expect(listGoogleFiles(undefined, { call: dropped })).rejects.toThrow("Could not reach Google Drive. Check your connection.");
+  await expect(listGoogleFiles(undefined, { call: answers({ drivePickerToken: { refuse: { error: "unauthorized" } } }) })).rejects.toThrow("Your Plot sign-in has ended. Sign in again.");
+});
+
+it("saying no to Google ends the wait at once, in words", async () => {
+  vi.useFakeTimers();
+  const call = answers({ connect: { url: "https://accounts.google.com/o/oauth2/auth?x=1" } });
+  const tab = { closed: false, location: { href: "about:blank" } } as unknown as Window;
+  const done = connectGoogle(tab, { call }).then(() => "", (error: Error) => error.message);
+  await vi.advanceTimersByTimeAsync(1000);
+  localStorage.setItem("survey-sheet-sync-claim-result", JSON.stringify({ provider: "google", cancelled: true, result: "cancelled", at: Date.now() }));
+  await vi.advanceTimersByTimeAsync(2000);
+  expect(await done).toBe("Google was not connected: you stopped before saying yes.");
+});
+
+it("Unlink ends the link on the account, and a refused one throws", async () => {
+  const call = answers({ status: { google: { connected: true, email: "pat@example.com" } }, disconnect: { ok: true } });
+  expect(await googleLink(call)).toEqual({ connected: true, email: "pat@example.com" });
+  await unlinkGoogle(call);
+  expect(call.seen.at(-1)).toMatchObject({ action: "disconnect", provider: "google" });
+  await expect(unlinkGoogle(answers({ disconnect: { refuse: { error: "Try again." } } }))).rejects.toThrow("Try again.");
 });
