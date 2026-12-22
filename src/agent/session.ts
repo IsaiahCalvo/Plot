@@ -42,7 +42,7 @@ export function resolveJob(root: string, ref: string): string {
     if (!statSync(target).isDirectory()) throw new Error("not a folder");
     plots = listPlotsInJobFolder({ folder: target });
   } catch {
-    const folders = readdirSync(root).filter((name) => !name.startsWith("."));
+    const folders = readdirSync(root, { withFileTypes: true }).filter((entry) => !entry.name.startsWith(".") && !entry.isFile()).map((entry) => entry.name);
     throw new AgentError(`There is no job folder "${trimmed}". The jobs root has: ${folders.join(", ") || "nothing yet"}.`);
   }
   if (plots.length === 1) return plots[0]!;
