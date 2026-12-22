@@ -1,6 +1,7 @@
 (function () {
   var shown = false;
   var AGAIN = "plot.load-again";
+  var FIRST = "plot.load-first-miss";
   var LOAD = /dynamically imported module|Importing a module script failed|Failed to load module script|Unable to preload|Setting up fake worker failed|Loading chunk|ChunkLoadError/i;
   function started() { return Boolean(document.querySelector("#app .app")); }
   function reloadButton() {
@@ -31,6 +32,26 @@
     location.reload();
     return true;
   }
+  // Right after a release the site can serve the new page about a minute before
+  // all its files (seen Dec 22, 2026). Keep trying for two minutes, then stop.
+  function keepTrying() {
+    try {
+      if (window.navigator.onLine === false) return false;
+      var now = Date.now();
+      var first = Number(window.sessionStorage.getItem(FIRST)) || 0;
+      if (now - first > 600000) {
+        first = now;
+        window.sessionStorage.setItem(FIRST, String(now));
+      }
+      if (now - first > 120000) return false;
+    } catch (error) {
+      return false;
+    }
+    setTimeout(function () {
+      if (window.navigator.onLine !== false && !started()) location.reload();
+    }, 10000);
+    return true;
+  }
   function show(kind, detail) {
     if (shown) return;
     if (kind === "load" && !started() && triedAgain()) {
@@ -55,6 +76,7 @@
       note.append(line("h1", "", "Plot stopped while it was starting"), line("p", "", "Reload the page to try again. Your jobs stay saved in this browser."));
     } else {
       note.append(line("h1", "", "Plot didn't load"), line("p", "", "A file it needs is missing, or the connection dropped. Reload the page to try again. If you see this again, the site is missing a file."));
+      if (kind === "load" && keepTrying()) note.append(line("p", "", "Plot also tries again by itself every few seconds."));
     }
     if (detail) note.append(line("p", "boot-file", detail));
     note.append(reloadButton());

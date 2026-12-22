@@ -54,6 +54,24 @@ optional `media/*` and `library.json`. Plot reads `package.json` and the page PD
 - `notes[]`: what Walkthru says about the file (a picture page, a drawing it couldn't read).
   Plot shows them first among its own notes.
 
+## A file Plot wrote
+
+`sourceApp: "plot"` comes in the same way, with these differences (GitHub #882):
+
+- Only the plan pages come in. Plot makes the cover, schedule, diagram and detail pages itself, so
+  it leaves those out and names them in the notes.
+- `pages[].plan`, on a plan page: `box { x, y, width, height }` is the drawing's frame on the printed
+  page, 0 to 1 from the top left. Plot brings in that part alone, so no title block sits inside a title
+  block, and moves the items and marks to match. For a file from before `plan`, Plot takes the usual
+  frame, which every plan had, and says that its symbols may show twice.
+- `plan.itemLayers` and `plan.markLayers`: the page PDF's layers that the items and marks draw again.
+  Plot switches them off in the picture once every item on that page is placed. `plan.notes { layer, texts }`
+  is the Keynotes box, switched off when the new Page writes the same Keynotes.
+- The Sheet's title drops its old drawing number: "B01 First Floor Plan" is "First Floor Plan".
+
+A Plot job that Survey sent back (`sourceApp: "survey"`, `job.source.app: "plot"`), opened from Home, opens the
+document it came from and lists its changes (`docs/spec/kvjob-return.md`).
+
 ## What Plot does
 
 `plot job import-kvjob <job> <walk.kvjob> [--block <Category>=<Block>]... [--dry-run]`, or File, Import a walk (.kvjob) on the

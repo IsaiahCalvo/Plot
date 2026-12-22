@@ -1,13 +1,15 @@
 import { strFromU8 } from "fflate";
 import { ArchiveLimitError, safeUnzip } from "./safe-unzip.ts";
-import { PDFDocument } from "pdf-lib";
+import { PDFDocument, type PDFPage } from "pdf-lib";
 import { deviceSuiteId, isJobMediaPath, type FieldEvidence, type JobAttachment } from "./device.ts";
 import { blockForItem, categoryForLibrary, fieldMarkId, markupShape, surveyEvidence, type IncomingFieldEvidence, type KvjobMarkup } from "./field-changes.ts";
 import { distinctWalkSuiteId, pageTurn, quarterTurn, shownSpot, walkPageKey } from "./walk-page.ts";
 import { floorLabel, floorPlanTitle, isPlainFloor, LOWEST_FLOOR, parseFloor } from "./floor-label.ts";
 import { applyActionsInOneSync, previewAction, type PlotAction, type PlotDocument } from "./model.ts";
 import { underlayToViewport } from "./scale.ts";
-import { allSheets, drawingNumber, offCanvas, type Sheet } from "./sheet.ts";
+import { pageFraction } from "./kvjob.ts";
+import { ARCH_D_HEIGHT_IN, ARCH_D_WIDTH_IN } from "./pdf-write.ts";
+import { allSheets, drawingNumber, offCanvas, TITLE_STRIP_DEPTH_IN, VIEWPORT_LEFT_IN, VIEWPORT_MARGIN_IN, type Sheet } from "./sheet.ts";
 import { decodeUnderlayBytes, encodeUnderlayBytes, type Underlay } from "./underlay.ts";
 import { imageMime, imageSize } from "./image-size.ts";
 import { unmeasuredPlanSteps } from "./underlay-settle.ts";
@@ -27,7 +29,9 @@ import { copyPageKeepingLayers } from "./pdf-plan-layers.ts";
 
 type Fraction = { readonly x: number; readonly y: number };
 type Source = { readonly app?: string; readonly nativeId?: string; readonly version?: number };
-export type WalkPage = { readonly pageId?: string; readonly file?: string; readonly pageIndex?: number; readonly widthPt?: number; readonly heightPt?: number; readonly title?: string; readonly name?: string; readonly building?: string; readonly wing?: string; readonly floor?: string | number; readonly source?: Source };
+export type WalkPage = { readonly pageId?: string; readonly file?: string; readonly pageIndex?: number; readonly widthPt?: number; readonly heightPt?: number; readonly title?: string; readonly name?: string; readonly building?: string; readonly wing?: string; readonly floor?: string | number; readonly source?: Source;
+  /** A Plot page's drawing on its printed page (kvjob.ts `KvjobPagePlan`): brought in without the title block round it. */
+  readonly plan?: { readonly box?: { readonly x?: number; readonly y?: number; readonly width?: number; readonly height?: number }; readonly itemLayers?: readonly unknown[]; readonly markLayers?: readonly unknown[]; readonly notes?: { readonly layer?: unknown; readonly texts?: readonly unknown[] } } };
 export type WalkItem = IncomingFieldEvidence & { readonly suiteId?: string; readonly tag?: string; readonly library?: { readonly categoryEntryId?: string; readonly typeEntryId?: string; readonly categoryName?: string; readonly typeName?: string }; readonly pageId?: string; readonly position?: Fraction; readonly building?: string; readonly wing?: string; readonly floor?: string | number; readonly location?: string; readonly mediaIds?: readonly string[]; readonly source?: Source };
 export type WalkMedia = {
   readonly mediaId?: string;
@@ -127,8 +131,31 @@ function shortBuilding(name: string, given: Map<string, string>): string {
 
 export { distinctWalkSuiteId, shownSpot, walkPageKey } from "./walk-page.ts";
 
-/** The page's PDF as one page of its own, with its size as it shows (after /Rotate, as pdf.js reads it). */
-async function onePagePdf(bytes: Uint8Array, index: number): Promise<{ bytes: Uint8Array; width: number; height: number; turn: number } | string> {
+type Box = { readonly x: number; readonly y: number; readonly width: number; readonly height: number };
+
+/** A plan from a Plot that did not yet say where its drawing sits: every plan it printed had the frame a new Page has. */
+const oldPlotPlan = (page: WalkPage, app: string | undefined): boolean => app === "plot" && !page.plan && !!clean(page.floor) && (page.widthPt ?? 0) > 0 && (page.heightPt ?? 0) > 0;
+
+function usualBox(page: WalkPage): Box {
+  const from = pageFraction({ xIn: VIEWPORT_LEFT_IN, yIn: VIEWPORT_MARGIN_IN }, page.widthPt!, page.heightPt!);
+  const to = pageFraction({ xIn: ARCH_D_WIDTH_IN - TITLE_STRIP_DEPTH_IN, yIn: ARCH_D_HEIGHT_IN - VIEWPORT_MARGIN_IN }, page.widthPt!, page.heightPt!);
+  return { x: from.x, y: from.y, width: to.x - from.x, height: to.y - from.y };
+}
+
+/** The part of a Plot page that is the drawing, or nothing for a page that says none or says it wrong. */
+function planBox(page: WalkPage, app: string | undefined): Box | undefined {
+  if (oldPlotPlan(page, app)) return usualBox(page);
+  const box = page.plan?.box;
+  if (!box || ![box.x, box.y, box.width, box.height].every(Number.isFinite)) return undefined;
+  const { x, y, width, height } = box as Box;
+  return x >= 0 && y >= 0 && width > 0.01 && height > 0.01 && x + width <= 1.0001 && y + height <= 1.0001 ? { x, y, width, height } : undefined;
+}
+
+/** A spot on the whole printed page, as a spot on the drawing cut out of it. */
+const spotInBox = (p: Fraction, box: Box | undefined): Fraction => (box ? { x: (p.x - box.x) / box.width, y: (p.y - box.y) / box.height } : p);
+
+/** The page's PDF as one page of its own, with its size as it shows (after /Rotate, as pdf.js reads it). With `cut`, only that part of the page shows. */
+async function onePagePdf(bytes: Uint8Array, index: number, cut?: Box): Promise<{ bytes: Uint8Array; width: number; height: number; turn: number } | string> {
   let pdf: PDFDocument;
   try {
     pdf = await PDFDocument.load(bytes, { updateMetadata: false, ignoreEncryption: true });
@@ -139,15 +166,56 @@ async function onePagePdf(bytes: Uint8Array, index: number): Promise<{ bytes: Ui
   if (index < 0 || index >= count) return `its PDF has ${count} page${count === 1 ? "" : "s"}, not page ${index + 1}`;
   let page = pdf.getPage(index);
   let out = bytes;
+  // A turned page is not one Plot wrote: it comes in whole.
+  const cutting = cut && quarterTurn(page.getRotation().angle) === 0 ? cut : undefined;
   if (count > 1) {
     const alone = await PDFDocument.create();
     page = alone.addPage(copyPageKeepingLayers(pdf, alone, index));
+    if (cutting) cutPage(page, cutting);
     out = await alone.save();
+  } else if (cutting) {
+    cutPage(page, cutting);
+    out = await pdf.save();
   }
   const box = page.getCropBox();
   const turn = quarterTurn(page.getRotation().angle);
   const turned = turn % 180 === 90;
   return { bytes: out, width: turned ? box.height : box.width, height: turned ? box.width : box.height, turn };
+}
+
+/** Show only this part of the page: a reader, the desk and the issued set all keep to a page's crop box. */
+function cutPage(page: PDFPage, cut: Box): void {
+  const whole = page.getCropBox();
+  page.setCropBox(whole.x + cut.x * whole.width, whole.y + (1 - cut.y - cut.height) * whole.height, cut.width * whole.width, cut.height * whole.height);
+}
+
+/**
+ * The pages to bring in. A Plot file holds its whole printed set: the cover, schedules and details are drawings Plot
+ * makes itself, and as plans they put a title block inside a title block (#882). Only its plans come in.
+ */
+function pagesToBring(walk: WalkFile, notes: string[]): readonly WalkPage[] {
+  const all = walk.pkg.pages ?? [];
+  if (walk.pkg.sourceApp !== "plot") return all;
+  const holds = new Set((walk.pkg.items ?? []).map((item) => clean(item.pageId)));
+  const plans = all.filter((page) => clean(page.floor) || page.plan || holds.has(clean(page.pageId)));
+  if (plans.length === 0 || plans.length === all.length) return all;
+  const left = all.filter((page) => !plans.includes(page)).map((page) => clean(page.pageId)).filter(Boolean);
+  notes.push(`Plot brings in the plan pages only. It makes the cover, schedule and detail pages itself, so it left out ${left.join(", ")}.`);
+  return plans;
+}
+
+/** True when the new Page writes the very Keynotes the Plot page's picture shows. */
+function sameNotes(sheet: Sheet | undefined, page: WalkPage): boolean {
+  const said = page.plan?.notes?.texts;
+  const own = sheet?.notes?.notes;
+  return Array.isArray(said) && !!own && own.length === said.length && own.every((note, index) => note.text === said[index]);
+}
+
+/** A Plot page's title without its old drawing number: "B01 First Floor Plan" is "First Floor Plan" on its new Page. */
+function pageTitle(page: WalkPage, app: string | undefined): string {
+  const title = clean(page.title) || clean(page.name);
+  const number = clean(page.pageId);
+  return app === "plot" && number && title.startsWith(`${number} `) ? title.slice(number.length + 1).trim() : title;
 }
 
 /**
@@ -190,29 +258,39 @@ export async function planWalkImport(document: PlotDocument, walk: WalkFile, pic
   const sheetOfPage = new Map<string, Sheet>();
   const belowGradeByBuilding = new Map<string, Map<number, string>>();
   const buildings = new Map<string, string>();
+  const boxes = new Map<string, Box>();
+  const bring = pagesToBring(walk, notes);
+  if (bring.some((page) => oldPlotPlan(page, walk.pkg.sourceApp))) {
+    notes.push("An older Plot made this file, so its plans may show each symbol twice, once in gray. To fix that, export the job from Plot again and import the new file.");
+  }
   // Names that fit keep themselves, so a cut name never takes one of them.
   for (const page of walk.pkg.pages ?? []) {
     const name = clean(page.building).replace(/\s+/g, " ");
     if (name && name.length <= BUILDING_MAX) buildings.set(name, name);
   }
-  for (const [index, page] of (walk.pkg.pages ?? []).entries()) {
+  for (const [index, page] of bring.entries()) {
     const label = shownPageLabel(page, index);
-    const title = clean(page.title) || clean(page.name);
+    const title = pageTitle(page, walk.pkg.sourceApp);
+    const box = planBox(page, walk.pkg.sourceApp);
     const app = walk.pkg.sourceApp === "plot" ? `plot:${clean(walk.pkg.job?.suiteJobId)}` : walk.pkg.sourceApp;
     const key = walkPageKey(page, app);
     const had = key ? allSheets(draft).find((sheet) => sheet.suitePage === key) : undefined;
     const pageIndex = Number.isInteger(page.pageIndex) ? page.pageIndex! : 0;
     if (had) {
       sheetOfPage.set(clean(page.pageId), had);
+      // A Page made before Plot cut the drawing out holds the whole printed page: its spots stay as they are.
+      const held = had.viewport.underlay?.source;
+      if (box && held && Math.abs(held.width - box.width * (page.widthPt ?? 0)) < 1 && Math.abs(held.height - box.height * (page.heightPt ?? 0)) < 1) boxes.set(clean(page.pageId), box);
       turns.set(clean(page.pageId), await pageTurn(walk.files[clean(page.file)], pageIndex));
       pages.push({ page: label, sheet: drawingNumber(had.id), title: had.name, isNew: false });
       continue;
     }
     const pdf = walk.files[clean(page.file)];
     const picture = /\.(heic|heif|webp|png|jpe?g|gif|tiff?)$/i.exec(clean(page.file))?.[1];
-    const read = picture ? `it is a ${picture.toUpperCase()} picture, and Plot reads PDF pages only` : pdf ? await onePagePdf(pdf, pageIndex) : "the file has no PDF for it";
+    const read = picture ? `it is a ${picture.toUpperCase()} picture, and Plot reads PDF pages only` : pdf ? await onePagePdf(pdf, pageIndex, box) : "the file has no PDF for it";
     if (typeof read === "string") { notes.push(`${label} is left out: ${read}.`); continue; }
     turns.set(clean(page.pageId), read.turn);
+    if (box && read.turn === 0) boxes.set(clean(page.pageId), box);
     const floorWords = clean(page.floor);
     let floor = parseFloor(page.floor);
     let floorReassigned = false;
@@ -279,13 +357,14 @@ export async function planWalkImport(document: PlotDocument, walk: WalkFile, pic
     sheetOfPage.set(clean(page.pageId), sheet);
     pages.push({ page: label, sheet: drawingNumber(sheet.id), title: sheet.name, isNew: true });
   }
-  const placed = placeItems(document, walk, sheetOfPage, turns, picks, notes);
+  const placed = placeItems(document, walk, sheetOfPage, { turns, boxes }, picks, notes);
   if (placed.drops.length > 0) {
     // Batch all device drops into one dropDevice action so syncStep runs once instead of once per device (#672).
     const [first, ...more] = placed.drops;
     actions.push({ type: "dropDevice", ...first!, ...(more.length ? { more } : {}) });
   }
   const marks = new Map<string, NonNullable<ReturnType<typeof markupShape>>[]>();
+  const marksLeftOut = new Set<string>();
   const survey = walk.pkg.sourceApp === "survey";
   const surveyPins = survey ? (walk.pkg.items ?? []).flatMap((item) => {
     const id = clean(item.suiteId);
@@ -295,15 +374,21 @@ export async function planWalkImport(document: PlotDocument, walk: WalkFile, pic
       label: clean(item.tag) || "Survey marker" }];
   }) : [];
   for (const raw of [...walk.pkg.annotations ?? [], ...surveyPins]) {
+    const block = walk.pkg.sourceApp === "plot" ? raw as { tag?: string; typeName?: string; shape?: string } | null : null;
+    if (block && !block.shape && clean(block.typeName)) {
+      notes.push(`${clean(block.tag) || clean(block.typeName)} is a Block with no Category, so it stays in the plan's picture.`);
+      continue;
+    }
     const mark = walkMarkup(raw);
     const sheet = mark && sheetOfPage.get(mark.pageId);
     const plan = sheet && sheet.viewport.underlay;
     const shape = mark && sheet && plan && markupShape(sheet, {}, mark, fieldMarkId(mark), (point) => {
-      const spot = shownSpot(point, turns.get(mark.pageId) ?? 0);
+      const spot = spotInBox(shownSpot(point, turns.get(mark.pageId) ?? 0), boxes.get(mark.pageId));
       return underlayToViewport({ u: spot.x, v: spot.y }, plan.placement);
     });
     if (!sheet || !shape) {
-      notes.push(`A ${survey ? "Survey" : "Walkthru"} mark has no supported shape or page, so Plot left it out.`);
+      if (mark) marksLeftOut.add(mark.pageId);
+      notes.push(`A ${survey ? "Survey" : walk.pkg.sourceApp === "plot" ? "Plot" : "Walkthru"} mark has no supported shape or page, so Plot left it out.`);
       continue;
     }
     const existing = marks.get(sheet.id) ?? [];
@@ -317,7 +402,24 @@ export async function planWalkImport(document: PlotDocument, walk: WalkFile, pic
     const photo = walkPhoto(found);
     if (found.length || evidence) actions.push({ type: "keepJobItemData", key: suiteId, bySuite: true, ...(found.length ? { attachments: found } : {}), ...(photo ? { photo } : {}), evidence, description });
   }
-  const work = actions.length > 0 ? applyActionsInOneSync(document, actions) : document;
+  let work = actions.length > 0 ? applyActionsInOneSync(document, actions) : document;
+  // The picture of a Plot plan shows the Devices, red lines and Keynotes that now sit over it: their layers go off, so none shows twice.
+  const landed = new Set(placed.list.map((one) => one.suiteId));
+  for (const page of boxes.size ? bring : []) {
+    const pageId = clean(page.pageId);
+    const sheet = sheetOfPage.get(pageId);
+    if (!sheet || !planSheetIds.has(sheet.id) || !boxes.has(pageId)) continue;
+    const items = (walk.pkg.items ?? []).filter((item) => clean(item.pageId) === pageId);
+    const off = [
+      ...(items.every((item) => landed.has(clean(item.suiteId))) ? page.plan?.itemLayers ?? [] : []),
+      ...(sameNotes(allSheets(work).find((one) => one.id === sheet.id), page) ? [page.plan?.notes?.layer] : []),
+      ...(marksLeftOut.has(pageId) ? [] : page.plan?.markLayers ?? []),
+    ].filter((name): name is string => typeof name === "string");
+    if (!off.length) continue;
+    const action: PlotAction = { type: "setPlanLayers", sheetId: sheet.id, off };
+    actions.push(action);
+    work = previewAction({ document: work, action });
+  }
   // The Tags the job ends with: one taken or blank took Plot's next Tag.
   const deviceBySuite = new Map(work.devices.map((d) => [deviceSuiteId(d), d]));
   const devices = placed.list.map((one) => {
@@ -504,7 +606,7 @@ function choicesFor(document: PlotDocument, item: WalkItem): { blockId: string; 
 }
 
 /** Collect each item as a batched dropDevice entry with its Wing and Location. */
-function placeItems(document: PlotDocument, walk: WalkFile, sheetOfPage: ReadonlyMap<string, Sheet>, turns: ReadonlyMap<string, number>, picks: WalkPicks, notes: string[]): Placed {
+function placeItems(document: PlotDocument, walk: WalkFile, sheetOfPage: ReadonlyMap<string, Sheet>, frames: { readonly turns: ReadonlyMap<string, number>; readonly boxes: ReadonlyMap<string, Box> }, picks: WalkPicks, notes: string[]): Placed {
   const out: Placed = { itemData: [], list: [], drops: [], notInJob: new Map(), alreadyHere: [], notes: [] };
   // The shared ids ALREADY in the job before this import, with the Tag each goes by here.
   const existing = new Map(document.devices.map((device) => [deviceSuiteId(device), device.name]));
@@ -542,7 +644,7 @@ function placeItems(document: PlotDocument, walk: WalkFile, sheetOfPage: Readonl
     const plan = sheet?.viewport.underlay;
     if (!sheet || !plan) { notes.push(`${name} is on ${clean(item.pageId) || "no page"}, which this import has no plan for, so it is left out.`); continue; }
     if (!isFraction(item.position)) { notes.push(`${name} has no spot on its page, so it is left out.`); continue; }
-    const spot = shownSpot(item.position, turns.get(clean(item.pageId)) ?? 0);
+    const spot = spotInBox(shownSpot(item.position, frames.turns.get(clean(item.pageId)) ?? 0), frames.boxes.get(clean(item.pageId)));
     const at = underlayToViewport({ u: spot.x, v: spot.y }, plan.placement);
     // A spot far off the plan (a damaged or hand-edited file) can't be dropped: leave just that Node out and say so in
     // the review. It used to stop the whole import with "Drop the Block in the Viewport" (#723).

@@ -155,6 +155,32 @@ it("starts a desk Tab walk at the active Page instead of Home (#795)", async () 
   }
 });
 
+it("gives the desk its keys back after a press that never ended (#986)", async () => {
+  const addEventListener = vi.fn();
+  vi.resetModules();
+  const field = { isConnected: true, closest: (selector: string) => (selector.startsWith("input") ? field : null), attributes: [], localName: "input" } as Record<string, unknown>;
+  class FakeElement {}
+  Object.setPrototypeOf(field, FakeElement.prototype);
+  const desk = { dataset: {} as Record<string, string>, contains: () => false, focus: vi.fn() };
+  vi.stubGlobal("window", { addEventListener, setTimeout });
+  vi.stubGlobal("Element", FakeElement);
+  vi.stubGlobal("document", { activeElement: null, addEventListener: vi.fn(), querySelector: () => null });
+  try {
+    const { focusDeskForKeys, installTabStart } = await import("../src/shell/tab-start.ts");
+    installTabStart();
+    const on = (name: string) => addEventListener.mock.calls.filter(([event]) => event === name).map(([, run]) => run);
+    for (const run of on("pointerdown")) run({ target: field });
+    focusDeskForKeys(desk as unknown as HTMLElement);
+    expect(desk.focus).not.toHaveBeenCalled();
+    for (const run of on("keydown")) run({ key: "Escape", target: field });
+    focusDeskForKeys(desk as unknown as HTMLElement);
+    expect(desk.focus).toHaveBeenCalledOnce();
+  } finally {
+    vi.unstubAllGlobals();
+    vi.resetModules();
+  }
+});
+
 it("skips the unused engine menu and its global wheel listener (#789)", async () => {
   const { plotGridContextMenu } = await import("../src/sheet/schedule-grid-engine-menu.ts");
   const vendor = vi.fn();

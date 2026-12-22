@@ -1,6 +1,6 @@
 // Bughunt 11: the test site's first visit (docs/ui/build-v4/BUGHUNT-11.md).
 import { readFileSync } from "node:fs";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { LOAD_FAILED, isLoadFailure, plainLoadWords } from "../src/shell/load-failure.ts";
 import { SET_SCHEDULE_KINDS, rowCount, setScheduleOf } from "../src/document/set-schedules/index.ts";
 import { landAllPlans } from "../src/document/land-all.ts";
@@ -78,6 +78,42 @@ describe("bughunt 11: the test site says what is going on", () => {
     running.fire("unhandledrejection", { reason: new Error("Failed to fetch dynamically imported module: https://host/assets/x.js") });
     expect(running.reloads()).toBe(0);
     expect(running.body.children[0]!.attrs["data-load-failure"]).toBe("banner");
+  });
+
+  it("keeps trying for two minutes while a release is still arriving, then stops", () => {
+    vi.useFakeTimers();
+    try {
+      const store = new Map<string, string>();
+      const open = (onLine = true) => {
+        const page = fakePage(false);
+        page.window.navigator = { onLine };
+        page.window.sessionStorage = { getItem: (key: string) => store.get(key) ?? null, setItem: (key: string, value: string) => store.set(key, value) };
+        page.fire("error", { target: { tagName: "SCRIPT", src: "https://host/assets/main-AB12.js" } });
+        return page;
+      };
+      expect(open().reloads()).toBe(1);
+      const second = open();
+      expect(second.words(second.app)).toContain("Plot also tries again by itself");
+      vi.advanceTimersByTime(9_000);
+      expect(second.reloads()).toBe(0);
+      vi.advanceTimersByTime(1_000);
+      expect(second.reloads()).toBe(1);
+      // Two minutes on it stops, so a file that is really gone makes no endless loop.
+      vi.advanceTimersByTime(125_000);
+      open();
+      const late = open();
+      expect(late.words(late.app)).toContain("Plot didn't load");
+      expect(late.words(late.app)).not.toContain("by itself");
+      vi.advanceTimersByTime(60_000);
+      expect(late.reloads()).toBe(0);
+      // With no connection it never reloads into the browser's own error page.
+      store.clear();
+      const offline = open(false);
+      vi.advanceTimersByTime(60_000);
+      expect(offline.reloads()).toBe(0);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("says Plot stopped when it throws while starting", () => {
