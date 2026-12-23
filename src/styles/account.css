@@ -86,8 +86,8 @@
 
 .settings-accounts {
   display: grid;
-  gap: var(--sp-2);
-  margin: var(--sp-3) 0 0;
+  gap: 12px;
+  margin: 0;
   padding: 0;
   list-style: none;
 }
@@ -95,13 +95,16 @@
 .settings-account {
   display: flex;
   align-items: center;
-  gap: var(--sp-3);
+  gap: 12px;
   min-height: 62px;
   box-sizing: border-box;
   padding: 12px;
   border: var(--bd-hairline);
   border-radius: 10px;
+  background: var(--panel);
+  transition: background-color var(--motion-state) var(--ease-out);
 }
+@media (hover: hover) { .settings-account:hover { background: var(--fill); } }
 
 .settings-account > .settings-row-words { flex: 1; }
 /* Survey's 36px tile round each company's mark (.account-connected-account-icon). */
@@ -116,8 +119,12 @@
   border-radius: 6px;
   background: var(--fill-2);
 }
+.settings-account-mark > svg { width: 24px; height: 24px; }
 .settings-account-mark.sk-block { border: 0; }
 [data-settings-window] .settings-account .settings-row-name { font-size: 14px; }
+[data-settings-window] .settings-account .settings-row-hint { line-height: normal; }
+/* Survey's .account-secondary-button. */
+[data-settings-window] .settings-account .p-btn { padding-inline: 12px; font: 500 12px / normal var(--font-ui); }
 @media (pointer: coarse) {
   [data-settings-window] .settings-account .p-btn { min-height: 44px; }
 }
@@ -206,7 +213,7 @@ html[data-theme="dark"] [data-settings-window] {
 [data-settings-window] .settings-group-title {
   margin: 0 0 16px;
   color: var(--ink);
-  font: 700 15px / 1.4 var(--font-ui);
+  font: 700 15px / normal var(--font-ui);
   letter-spacing: -0.02em;
 }
 
@@ -243,7 +250,7 @@ html[data-theme="dark"] [data-settings-window] {
 [data-settings-window] .settings-row-name {
   margin: 0 0 2px;
   color: var(--ink);
-  font: 600 13px / 1.4 var(--font-ui);
+  font: 600 13px / normal var(--font-ui);
 }
 
 [data-settings-window] .settings-row-hint {
@@ -251,6 +258,9 @@ html[data-theme="dark"] [data-settings-window] {
   color: var(--ink-muted);
   font: 400 12px / 1.45 var(--font-ui);
 }
+
+/* The line under a section's heading (.account-section-description). */
+[data-settings-window] .settings-group-title + .settings-row-hint { margin: -8px 0 16px; font-size: 12.5px; line-height: 1.5; }
 
 [data-settings-window] .settings-row-status:empty {
   display: none;
@@ -297,14 +307,14 @@ html[data-theme="dark"] [data-settings-window] {
 
 [data-settings-window] .settings-profile-row dt {
   color: var(--ink-muted);
-  font: 500 12px / 1.4 var(--font-ui);
+  font: 500 12px / normal var(--font-ui);
 }
 
 [data-settings-window] .settings-profile-row dd {
   min-width: 0;
   margin: 0;
   color: var(--ink);
-  font: 400 13px / 1.4 var(--font-ui);
+  font: 400 13px / normal var(--font-ui);
   overflow-wrap: anywhere;
 }
 
@@ -315,7 +325,7 @@ html[data-theme="dark"] [data-settings-window] {
 [data-settings-window] .settings-field-hint {
   margin-top: 4px;
   color: var(--ink-muted);
-  font: 400 11px / 1.4 var(--font-ui);
+  font: 400 11px / normal var(--font-ui);
 }
 
 [data-settings-window] .settings-profile-row .settings-field-hint {

@@ -77,7 +77,7 @@ describe("Connected services shows one state and one button per account", () => 
   it("holds Unlink back, and says why in words, when it is the only way to sign in", () => {
     const [, microsoft] = accountRows({ email: "pat@kalvoe.com", identities: [azure], microsoftDrive: false, googleDrive: false, googleShown: false });
     expect(microsoft).toMatchObject({ action: "unlink", blocked: true });
-    expect(accountRowsHtml([microsoft!])).toMatch(/This is how you sign in\. Link another account first\.[^]*?disabled aria-describedby="account-why-microsoft"/);
+    expect(accountRowsHtml([microsoft!])).toMatch(/Link another sign-in method before unlinking this one\.[^]*?disabled aria-describedby="account-why-microsoft"/);
   });
 
   it("says it could not check, not that Google is unlinked, when the server gave no answer (KAL-977)", () => {

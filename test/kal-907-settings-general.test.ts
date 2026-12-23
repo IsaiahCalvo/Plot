@@ -198,7 +198,7 @@ describe("Settings > General, Survey's layout (KAL-907)", () => {
 
 describe("Settings > General, Survey's sizes (AccountSettings.css, ButtonGroup.css)", () => {
   it("sections: 15px 700 headings, 14px and a hairline between sections", () => {
-    expect(rule("[data-settings-window] .settings-group-title")).toMatch(/margin: 0 0 16px;[\s\S]*font: 700 15px \/ 1\.4 var\(--font-ui\);[\s\S]*letter-spacing: -0\.02em;/);
+    expect(rule("[data-settings-window] .settings-group-title")).toMatch(/margin: 0 0 16px;[\s\S]*font: 700 15px \/ normal var\(--font-ui\);[\s\S]*letter-spacing: -0\.02em;/);
     expect(rule("[data-settings-window] .settings-group + .settings-group")).toMatch(/margin-top: 14px;\s*padding-top: 14px;\s*border-top: 1px solid var\(--hairline-mid\);/);
   });
 
@@ -206,15 +206,15 @@ describe("Settings > General, Survey's sizes (AccountSettings.css, ButtonGroup.c
     expect(rule("[data-settings-window] .settings-row")).toMatch(/display: flex;[\s\S]*justify-content: space-between;[\s\S]*gap: 16px;/);
     expect(rule("[data-settings-window] .settings-row + .settings-row")).toContain("margin-top: 18px;");
     expect(rule("[data-settings-window] .settings-action-row")).toContain("align-items: center;");
-    expect(rule("[data-settings-window] .settings-row-name")).toContain("font: 600 13px / 1.4 var(--font-ui);");
+    expect(rule("[data-settings-window] .settings-row-name")).toContain("font: 600 13px / normal var(--font-ui);");
     expect(rule("[data-settings-window] .settings-row-hint")).toContain("font: 400 12px / 1.45 var(--font-ui);");
   });
 
   it("Profile rows: a 120px label column, 10px rows with a hairline between, 12px labels and 13px values", () => {
     expect(rule("[data-settings-window] .settings-profile-row")).toMatch(/grid-template-columns: 120px minmax\(0, 1fr\);[\s\S]*gap: 16px;[\s\S]*padding: 10px 0;/);
     expect(rule("[data-settings-window] .settings-profile-row + .settings-profile-row")).toContain("border-top: 1px solid var(--hairline-mid);");
-    expect(rule("[data-settings-window] .settings-profile-row dt")).toContain("font: 500 12px / 1.4 var(--font-ui);");
-    expect(rule("[data-settings-window] .settings-profile-row dd")).toContain("font: 400 13px / 1.4 var(--font-ui);");
+    expect(rule("[data-settings-window] .settings-profile-row dt")).toContain("font: 500 12px / normal var(--font-ui);");
+    expect(rule("[data-settings-window] .settings-profile-row dd")).toContain("font: 400 13px / normal var(--font-ui);");
     expect(rule("[data-settings-window] .settings-section-head")).toMatch(/justify-content: space-between;[\s\S]*margin-bottom: 8px;/);
   });
 
