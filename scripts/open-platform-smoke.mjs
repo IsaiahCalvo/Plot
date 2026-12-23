@@ -27,7 +27,6 @@ try {
   const errors = [];
   page.setDefaultTimeout(8000);
   page.on("pageerror", (error) => errors.push(error.message));
-  page.on("dialog", (dialog) => dialog.accept("Saved drawing"));
   await page.addInitScript(() => {
     globalThis.plotSuiteOff = true;
     const tools = new Map();
@@ -55,6 +54,8 @@ try {
   await shape.dblclick();
   await shape.click();
   await page.locator('[data-sel-bar="save-block"]').click();
+  await page.locator("#home-prompt-field").fill("Saved drawing");
+  await page.locator("#home-prompt-field").press("Enter");
   await list("Saved drawing");
   console.log("Saved selected drawing as a block");
   await page.locator('[data-custom-block-file="image"]').setInputFiles(svg);

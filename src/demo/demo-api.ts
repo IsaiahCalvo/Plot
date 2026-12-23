@@ -23,6 +23,8 @@ import { parseToolSettings } from "../document/tool-settings.ts";
 import { createBackupWriter, whenIdle, type Backups } from "./demo-backups.ts";
 import { askToKeep, openBigKeeps, type BigKeeps } from "./demo-idb.ts";
 import { saveState } from "../shell/contracts.ts";
+import { inDesktopApp, placeWords } from "../shell/desktop-words.ts";
+import { NO_LOCAL_APP } from "../shell/map-fetch.ts";
 import { valueOfBody } from "../document/save-body.ts";
 
 /** What a build seeds: each sample job by its `<job folder>/<file>.plt` path, and where the first visit opens. */
@@ -457,7 +459,8 @@ function fileNameFor(name: string): string {
 }
 
 function json(status: number, body: unknown): Response {
-  return new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
+  const error = (body as { error?: unknown } | null)?.error;
+  return new Response(JSON.stringify(typeof error === "string" ? { ...(body as object), error: placeWords(error) } : body), { status, headers: { "Content-Type": "application/json" } });
 }
 
 function folders(store: Store): string[] {
@@ -729,12 +732,12 @@ async function handle(url: string, init?: RequestInit): Promise<Response> {
     void showIssuedPdf(bytes, name);
     return json(200, { path: `${name} (shown on screen)`, pageCount: inspection.pageCount, mediaBoxes: inspection.mediaBoxes });
   }
-  if (url.startsWith("/api/plots/patching-xlsx")) return json(404, { error: "The job Excel file needs the Plot app on your computer. Use Import Excel instead." });
+  if (url.startsWith("/api/plots/patching-xlsx")) return json(404, { error: inDesktopApp() ? "Plot keeps no job Excel file here. Use Import Excel instead." : "The job Excel file needs the Plot app on your computer. Use Import Excel instead." });
   // The makers' art is licensed for EDC's drawings only, so the browser build carries none: racks show plain faces.
   if (method === "GET" && url === "/api/vendor-art") return json(200, { dir: null, bundles: [], errors: [] });
   if (method === "GET" && url.startsWith("/api/agent/revision")) return json(200, { revision: null, label: null });
   // Maps go through the local app on his computer (src/node/map-api.ts); this site has none.
-  if (url.startsWith("/api/map/")) return json(503, { error: "Maps need the Plot app on your computer." });
+  if (url.startsWith("/api/map/")) return json(503, { error: NO_LOCAL_APP });
   return json(404, { error: "Plot can't find that" });
 }
 
@@ -812,7 +815,7 @@ function showSaveTrouble(): void {
     banner.append(text, close);
     window.document.body.append(banner);
   }
-  banner.querySelector("span")!.textContent = words;
+  banner.querySelector("span")!.textContent = placeWords(words);
 }
 
 const NO_ROOM = "This browser has no room left to save your jobs.";

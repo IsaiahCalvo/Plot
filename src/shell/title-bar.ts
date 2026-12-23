@@ -53,8 +53,9 @@ export function setSaveDetailsOpen(open: boolean): void {
  */
 export function renderSaveStateHtml(): string {
   const value = saveState.get();
-  const online = globalThis.navigator?.onLine;
-  const word = saveWord(value, online);
+  const word = saveWord(value);
+  // A Wi-Fi with no internet still counts as online to the computer; a shared job's word knows better.
+  const online = word === "Offline" ? false : globalThis.navigator?.onLine;
   const why = value === "saved" && online === false
     ? "You are offline. Changes still save to the job file on this computer."
     : SAVE_WHY[value];

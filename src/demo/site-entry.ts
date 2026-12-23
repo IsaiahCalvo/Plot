@@ -8,7 +8,9 @@ import { installDemoApi, storedSeedEdition, writeStore, settleDemoWrites } from 
 import { loadArt } from "../document/typical-gen/art.ts";
 import { noteUntilArt } from "./art-gate.ts";
 import { downloadJobs, readJobsFile } from "./jobs-download.ts";
-import { setDeviceJobsReader } from "../suite/device-jobs.ts";
+import { importJobsFile } from "./jobs-import.ts";
+import { placeWords } from "../shell/desktop-words.ts";
+import { setDeviceJobsImporter, setDeviceJobsReader } from "../suite/device-jobs.ts";
 
 const PREFIX = "plot.site";
 const SAMPLES = [
@@ -59,7 +61,7 @@ async function startApp(): Promise<void> {
     open: { jobFolder: "Sample School", openPath: SAMPLES[0][0], selectedSheetId: "B1" },
     keyPrefix: PREFIX,
     seedEdition: SEED_EDITION,
-    jobsRoot: "This browser",
+    jobsRoot: placeWords("This browser"),
     startAtHome: true,
   });
   if (import.meta.env.VITE_PLOT_SUITE_OFF === "1") {
@@ -71,6 +73,11 @@ async function startApp(): Promise<void> {
     writeStore();
     await settleDemoWrites();
     return readJobsFile();
+  });
+  setDeviceJobsImporter(async (file) => {
+    writeStore();
+    await settleDemoWrites();
+    return importJobsFile(file, PREFIX);
   });
   document.addEventListener("click", async (event) => {
     if (!(event.target instanceof Element) || !event.target.closest("[data-download-browser-jobs]")) return;

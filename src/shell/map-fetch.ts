@@ -1,5 +1,6 @@
 import { planTiles, type LatLon, type TilePlan } from "../document/map-geo.ts";
 import type { Footprint, MapSource } from "../document/map-sources.ts";
+import { inDesktopApp } from "./desktop-words.ts";
 
 /**
  * The desk's side of map backgrounds: it asks the local app (src/node/map-api.ts)
@@ -8,7 +9,7 @@ import type { Footprint, MapSource } from "../document/map-sources.ts";
  * fails with NO_LOCAL_APP.
  */
 
-export const NO_LOCAL_APP = "Maps need the Plot app on your computer.";
+export const NO_LOCAL_APP = inDesktopApp() ? "Plot can't load maps here yet. Place a picture of the map instead." : "Maps need the Plot app on your computer.";
 const OFFLINE = "Plot can't reach the map service. Check your internet connection, then try again.";
 
 /** Fetches JSON from the local map door, turning every failure into one plain sentence. */

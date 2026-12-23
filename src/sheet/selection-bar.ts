@@ -1,5 +1,6 @@
 import { artFromShapes } from "../document/custom-symbol.ts";
 import { customBlock } from "../shell/custom-block-import.ts";
+import { homePrompt } from "../shell/home-dialog.ts";
 import { NO_HOME_CLOSET } from "../document/device.ts";
 import { closetLabel, closetLabelIn, closetPlanOf } from "../document/closets.ts";
 import type { PickItem, PlotAction } from "../document/model.ts";
@@ -426,13 +427,15 @@ function act(id: SelectionBarAction, button: HTMLElement): void {
   else if (id === "save-block") {
     const ids = new Set(pick.filter((item) => item.kind === "shape").map((item) => item.id));
     const shapes = d.sheet.shapes.filter((shape) => ids.has(shape.id));
-    const name = window.prompt("Custom block name")?.trim();
-    if (!name) return;
-    try {
-      run(customBlock(name, artFromShapes(shapes)), `Saved ${name} as a custom block`);
-    } catch (error) {
-      say(error instanceof Error ? error.message : "Could not save the selection.", "error");
-    }
+    // Not window.prompt: the desktop app has none.
+    void homePrompt({ title: "Save as Custom Block", label: "Block name", value: "", confirm: "Save" }).then((name) => {
+      if (!name) return;
+      try {
+        run(customBlock(name, artFromShapes(shapes)), `Saved ${name} as a custom block`);
+      } catch (error) {
+        say(error instanceof Error ? error.message : "Could not save the selection.", "error");
+      }
+    });
   }
   else if (id === "move-sheet") menu(moveToSheetRows(pick, want.fromSheetId));
   else if (id === "closet") menu(closetRows(d, deviceIdsOf(pick)));

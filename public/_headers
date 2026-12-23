@@ -21,6 +21,9 @@
 /seed/*
   Cache-Control: no-cache
 
+/desktop-sw.js
+  Cache-Control: no-cache
+
 /teams
   ! X-Frame-Options
   ! Content-Security-Policy

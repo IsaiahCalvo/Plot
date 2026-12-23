@@ -1,5 +1,6 @@
 (function () {
   var shown = false;
+  var STAY = window.kalvoeDesktop ? " Your jobs stay saved on this computer." : " Your jobs stay saved in this browser.";
   var AGAIN = "plot.load-again";
   var FIRST = "plot.load-first-miss";
   var LOAD = /dynamically imported module|Importing a module script failed|Failed to load module script|Unable to preload|Setting up fake worker failed|Loading chunk|ChunkLoadError/i;
@@ -65,7 +66,7 @@
       var banner = line("div", "load-banner", "");
       banner.setAttribute("role", "alert");
       banner.setAttribute("data-load-failure", "banner");
-      banner.append(line("span", "", "Part of Plot didn't load, so that step stopped. Reload the page to try again. Your jobs stay saved in this browser."), reloadButton());
+      banner.append(line("span", "", "Part of Plot didn't load, so that step stopped. Reload the page to try again." + STAY), reloadButton());
       document.body.append(banner);
       return;
     }
@@ -73,7 +74,7 @@
     note.setAttribute("role", "alert");
     note.setAttribute("data-load-failure", kind);
     if (kind === "error") {
-      note.append(line("h1", "", "Plot stopped while it was starting"), line("p", "", "Reload the page to try again. Your jobs stay saved in this browser."));
+      note.append(line("h1", "", "Plot stopped while it was starting"), line("p", "", "Reload the page to try again." + STAY));
     } else {
       note.append(line("h1", "", "Plot didn't load"), line("p", "", "A file it needs is missing, or the connection dropped. Reload the page to try again. If you see this again, the site is missing a file."));
       if (kind === "load" && keepTrying()) note.append(line("p", "", "Plot also tries again by itself every few seconds."));

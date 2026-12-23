@@ -1,5 +1,6 @@
 import { suiteAppOrigin } from "../suite/suite-config.ts";
 import { listProjectCrossAppAssets, usesSurveyPdf, type CrossAppAsset } from "../suite/suite-transfer.ts";
+import { deviceJobsImporter } from "../suite/device-jobs.ts";
 import { microsoftConnected } from "../suite/microsoft-drive.ts";
 import { checkGoogleDrive, googleDriveAvailable, googleDriveConnected, openGoogleDrive } from "./google-drive-picker.ts";
 
@@ -66,9 +67,9 @@ export function homeImportBodyHtml(options: { storageOnly: boolean; email: strin
       <button type="button" class="home-dialog-btn" data-home-google${options.google ? "" : ' disabled aria-describedby="home-import-google-note"'}>${!options.google || options.googleConnected ? "" : "Connect "}Google Drive</button>
     </div>${options.google ? "" : '<p class="home-import-note" id="home-import-google-note">Sign in to Kal Voe to use Google Drive.</p>'}</section>`;
   const device = options.storageOnly ? "" : `<section><h3>From this device</h3>
-      <input type="file" accept="${HOME_IMPORT_ACCEPT}" hidden data-home-file-input />
+      <input type="file" accept="${HOME_IMPORT_ACCEPT}${deviceJobsImporter() ? ",.json" : ""}" hidden data-home-file-input />
       <button type="button" class="home-import-drop" data-home-files aria-label="Choose a file" aria-describedby="home-import-formats">
-        ${icon("sUpload", 19)}<span><strong>Choose a file</strong><span class="home-import-drop-hint"> or drop it here</span><small id="home-import-formats">${FILE_KINDS}</small></span>
+        ${icon("sUpload", 19)}<span><strong>Choose a file</strong><span class="home-import-drop-hint"> or drop it here</span><small id="home-import-formats">${FILE_KINDS}${deviceJobsImporter() ? ", Plot jobs file (.json)" : ""}</small></span>
       </button></section>`;
   return `<div class="home-import">${create}${account}${cloud}${device}</div>`;
 }
