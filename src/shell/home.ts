@@ -190,10 +190,21 @@ export function setAccountMenu(open: boolean, confirm = false): void {
 }
 
 /**
+ * Whether to offer the desktop app: on a Mac or a Windows computer in a
+ * browser. An iPad says it is a Mac, so touch tells them apart. The same rule
+ * is in Survey and Walkthru.
+ */
+export function offersDesktopApp(): boolean {
+  if (typeof navigator === "undefined" || "kalvoeDesktop" in globalThis) return false;
+  return /Windows NT/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && !(navigator.maxTouchPoints > 1));
+}
+
+/**
  * Survey's ProfileMenu (HubShell.jsx): opens above the chip inside the rail,
  * 270px; the head (34px picture, the name 13/600, the email 11px muted),
  * a line, the rows (Archive on a phone, Settings / Account, Connected
- * Storage, Keyboard shortcuts, Help & support, Sign out, which asks first),
+ * Storage, Get the desktop app in a computer's browser, Keyboard shortcuts,
+ * Help & support, Sign out, which asks first),
  * then the footer "Plot <version>" and "Build <sha>".
  */
 export function accountMenuHtml(profile: HomeProfile | undefined, build: string, steady = false): string {
@@ -214,6 +225,7 @@ export function accountMenuHtml(profile: HomeProfile | undefined, build: string,
             <div class="home-phone-archive">${row("sClock", "Archive", 'data-home-view="archive"')}</div>
             ${row("sSettings", "Settings / Account", "data-home-settings")}
             ${row("sCloud", "Connected Storage", "data-home-storage")}
+            ${offersDesktopApp() ? `<div class="home-desktop-only">${row("sMonitorDown", "Get the desktop app", "data-home-desktop-app")}</div>` : ""}
             <div class="home-desktop-only">${row("sKeyboard", "Keyboard shortcuts", "data-home-shortcuts")}</div>
             ${row("sInfo", "Help &amp; support", "data-home-help")}
             ${signOut}

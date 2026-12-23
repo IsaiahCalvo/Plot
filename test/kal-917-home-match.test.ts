@@ -1,5 +1,5 @@
 import { accountMenuHtml } from "../src/shell/home.ts";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { renderLandingDeskHtml } from "../src/sheet/chrome-ui.ts";
 import { homeNavHtml, homeTitle, templateTabsHtml } from "../src/shell/home.ts";
 import { homeTemplatesHtml } from "../src/shell/job-templates.ts";
@@ -24,6 +24,24 @@ describe("Plot Home matches Survey's", () => {
     expect(rows).toEqual(["Archive", "Settings / Account", "Connected Storage", "Keyboard shortcuts", "Help &amp; support", "Sign out"]);
     expect(menu).toMatch(/home-menu-row is-danger" data-home-signout/);
     expect(menu).toContain("<span>Plot 0.1.0</span><span>Build abc1234</span>");
+  });
+
+  it("offers the desktop app in a Mac or Windows browser, and nowhere else (KAL-993)", () => {
+    const mac = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)";
+    const offered = (userAgent: string, maxTouchPoints = 0) => {
+      vi.stubGlobal("navigator", { userAgent, maxTouchPoints });
+      return accountMenuHtml({ email: "pat@example.com", online: true }, "abc1234").includes("Get the desktop app");
+    };
+    try {
+      expect(offered(mac)).toBe(true);
+      expect(offered("Mozilla/5.0 (Windows NT 10.0; Win64; x64)", 10)).toBe(true);
+      expect(offered(mac, 5), "an iPad").toBe(false);
+      expect(offered("Mozilla/5.0 (Linux; Android 16)", 5)).toBe(false);
+      vi.stubGlobal("kalvoeDesktop", { platform: "darwin" });
+      expect(offered(mac), "the desktop app itself").toBe(false);
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 
   it("keeps Blocks and Typicals as tabs under Templates, with Templates lit in the rail", () => {
