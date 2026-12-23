@@ -3,6 +3,7 @@
  * page by page with pdf.js into a full-screen sheet with a Close button.
  */
 import { pdfjs } from "../sheet/pdfjs.ts";
+import { inDesktopApp } from "../shell/desktop-words.ts";
 import { focusDeskForKeys } from "../shell/tab-start.ts";
 
 export async function showIssuedPdf(bytes: Uint8Array, name: string): Promise<void> {
@@ -17,7 +18,7 @@ export async function showIssuedPdf(bytes: Uint8Array, name: string): Promise<vo
   host.innerHTML = `
     <div class="demo-preview-bar">
       <span class="demo-preview-title">${/ Draft\.pdf$/.test(name) ? "Draft" : "Issued"} · ${name.replace(/[<>&]/g, "")}</span>
-      <span class="demo-preview-note">Preview only. The installed app saves this PDF to the job folder.</span>
+      <span class="demo-preview-note">${inDesktopApp() ? "This is a preview. The PDF itself is the file you saved." : "Preview only. The installed app saves this PDF to the job folder."}</span>
       <button type="button" class="p-btn is-primary" data-demo-close>Close</button>
     </div>
     <div class="demo-preview-pages" data-demo-pages><p class="demo-preview-wait">Drawing the PDF…</p></div>`;

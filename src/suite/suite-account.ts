@@ -48,9 +48,20 @@ function env(name: string): string | undefined {
   return value && value.trim() ? value.trim() : undefined;
 }
 
+/** A Wi-Fi with no internet can leave a call hanging for minutes: small calls give up, so the next try can run. */
+const CALL_MS = 30_000;
+const fetchInTime: typeof fetch = (input, init) => {
+  const url = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
+  const small = /\/(rest|auth)\/v1\/|\/plot-job-file$/.test(url) && !init?.signal;
+  return fetch(input, small ? { ...init, signal: AbortSignal.timeout(CALL_MS) } : init);
+};
+
+const NO_SIGNAL = /fetch|network|timed? ?out|abort/i;
+
 function suite(): SupabaseClient {
   client ??= createClient(env("VITE_SUITE_SUPABASE_URL") ?? SURVEY_URL, env("VITE_SUITE_SUPABASE_KEY") ?? SURVEY_KEY, {
     auth: { persistSession: true, autoRefreshToken: true, storageKey: AUTH_STORAGE_KEY, storage: kalvoeSharedAuthStorage },
+    global: { fetch: fetchInTime },
   });
   return client;
 }
@@ -164,6 +175,15 @@ function showAccount(user: { id: string; email?: string; user_metadata?: Record<
   }
 }
 
+/**
+ * Who is signed in on this computer. With no internet an hour-old session can't be renewed, and the client
+ * then answers "no session" though it keeps it: the stored one says who it is until it really goes.
+ */
+function storedUser(): Parameters<typeof showAccount>[0] {
+  const stored = kalvoeSharedAuthStorage.getItem(AUTH_STORAGE_KEY);
+  return storedSuiteUserId(stored) ? (JSON.parse(stored!) as { user: { id: string } }).user : undefined;
+}
+
 function saveNameWords(message: string): string {
   return /fetch|network/i.test(message) ? "Plot can't reach Survey. Check the internet connection and try again." : "Plot couldn’t save your name. Try again.";
 }
@@ -200,17 +220,21 @@ export async function syncSuiteSession(): Promise<void> {
   const stored = kalvoeSharedAuthStorage.getItem(AUTH_STORAGE_KEY);
   if (state.userId && storedSuiteUserId(stored) !== state.userId) showAccount(undefined);
   const session = await suiteSession();
-  if ((session?.user.id ?? null) !== storedSuiteUserId(kalvoeSharedAuthStorage.getItem(AUTH_STORAGE_KEY))) return;
-  const changed = (session?.user.id ?? null) !== state.userId;
-  showAccount(session?.user);
-  if (session && (changed || !state.online)) await refreshSuite();
+  const kept = storedUser();
+  if (session && session.user.id !== kept?.id) return;
+  const user = session?.user ?? kept;
+  const changed = (user?.id ?? null) !== state.userId;
+  showAccount(user);
+  if (user && (changed || !state.online)) await refreshSuite();
 }
 
 /** Read the saved session, then listen for changes made by this client. */
 export function startSuite(): Promise<void> {
   authStarted ??= (async () => {
     try {
-      suite().auth.onAuthStateChange((_event, session) => showAccount(session?.user));
+      const kept = storedUser();
+      if (kept) showAccount(kept);
+      suite().auth.onAuthStateChange((_event, session) => showAccount(session?.user ?? storedUser()));
       await syncSuiteSession();
     } catch {
       set({ ready: true });
@@ -350,6 +374,9 @@ export async function refreshSuite(): Promise<void> {
   const revision = accountRevision;
   const current = () => revision === accountRevision && storedSuiteUserId(kalvoeSharedAuthStorage.getItem(AUTH_STORAGE_KEY)) === state.userId;
   try {
+    // Asked without a session, Survey answers with empty lists, not an error.
+    if (!(await suiteSession())) throw new Error("network: the session can't be renewed");
+    if (!current()) return;
     // The plan for the account chip's "Synced · Free" (Survey's my_effective_tier); a failed read keeps the last one.
     try {
       void Promise.resolve(suite().rpc("my_effective_tier")).then((tier) => {
@@ -373,7 +400,7 @@ export async function refreshSuite(): Promise<void> {
   } catch (error) {
     if (!current()) return;
     const message = error instanceof Error ? error.message : String((error as { message?: unknown })?.message ?? error);
-    set({ online: false, problem: /fetch|network/i.test(message) ? "Offline. Shared jobs send when Plot is back online." : "Your shared jobs didn't load." });
+    set({ online: false, problem: NO_SIGNAL.test(message) ? "Offline. Shared jobs send when Plot is back online." : "Your shared jobs didn't load." });
   }
 }
 
@@ -521,6 +548,8 @@ export function fileWords(reason: string): { problem: string; stop: boolean } {
 async function fileCall(body: Record<string, unknown>): Promise<Record<string, unknown>> {
   const reply = await invokeFileCall(body);
   if (reply.reason === "not_signed_in" || reply.error === "not_signed_in") {
+    // Refused because the session couldn't be renewed yet, not because it ended.
+    if (storedUser() && !(await suiteSession())) return { stored: false, reason: "unavailable" };
     await signOut().catch(() => undefined);
     set({ problem: "Sign in again." });
     return { ...reply, reason: "not_signed_in" };
@@ -547,7 +576,7 @@ export async function uploadJobFile(jobId: string, revision: string, text: strin
     const bytes = new TextEncoder().encode(text);
     const link = await fileCall({ op: "upload", jobId, revision, bytes: bytes.byteLength });
     if (link.stored !== true || typeof link.url !== "string") return { stored: false, ...fileWords(String(link.reason ?? "unavailable")) };
-    const put = await fetch(link.url, { method: "PUT", body: bytes, headers: { "Content-Type": "application/octet-stream" } });
+    const put = await fetch(link.url, { method: "PUT", body: bytes, headers: { "Content-Type": "application/octet-stream" }, signal: AbortSignal.timeout(120_000 + Math.ceil(bytes.byteLength / 25)) });
     if (!put.ok) return { stored: false, ...fileWords("unavailable") };
     const done = await fileCall({ op: "commit", jobId, key: link.key });
     if (done.stored !== true) return { stored: false, ...fileWords(String(done.reason ?? done.error ?? "unavailable")) };

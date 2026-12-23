@@ -4,6 +4,7 @@ import { accountView, type AccountView } from "./head-menus.ts";
 import { type IconName } from "./icons.ts";
 import { closeRailLayers, installRailMore, openRailWindow, railWindowHtml } from "./rail-more.ts";
 import { minimapOn, toggleMinimap } from "../sheet/minimap.ts";
+import { placeWords } from "./desktop-words.ts";
 import { homeConfirm, homeTypedConfirm } from "./home-dialog.ts";
 import {
   DELETE_ACCOUNT_CONFIRM,
@@ -175,7 +176,7 @@ function displayHtml(): string {
 /** Survey's Your data row: the whole account and this browser's jobs as one ZIP file. */
 function yourDataHtml(): string {
   const off = exporting !== null || deleting ? " disabled" : "";
-  return row(YOUR_DATA_ROW.title, button(exportButtonLabel(exporting), `data-settings-act="download-my-data"${off}`), YOUR_DATA_ROW.hint, { action: true, attrs: 'data-pref-row="your-data"' });
+  return row(YOUR_DATA_ROW.title, button(exportButtonLabel(exporting), `data-settings-act="download-my-data"${off}`), placeWords(YOUR_DATA_ROW.hint), { action: true, attrs: 'data-pref-row="your-data"' });
 }
 
 /**
@@ -192,7 +193,7 @@ function accountHtml(view: AccountView): string {
   if (hosted && view.email && view.available) {
     rows.push(yourDataHtml());
   } else if (hosted) {
-    rows.push(`<div class="settings-row settings-action-row"><div class="settings-row-words"><span class="settings-row-name">Your data</span><span class="settings-row-hint">One file with the jobs saved in this browser.</span><span class="settings-row-hint settings-row-status" role="status" data-download-browser-jobs-status></span></div><div class="settings-row-value">${button("Download my jobs as a file", "data-download-browser-jobs")}</div></div>`);
+    rows.push(`<div class="settings-row settings-action-row"><div class="settings-row-words"><span class="settings-row-name">Your data</span><span class="settings-row-hint">${placeWords("One file with the jobs saved in this browser.")}</span><span class="settings-row-hint settings-row-status" role="status" data-download-browser-jobs-status></span></div><div class="settings-row-value">${button("Download my jobs as a file", "data-download-browser-jobs")}</div></div>`);
   }
   if (view.email) rows.push(row("Sign out", button("Sign out", 'data-settings-act="sign-out"'), "Sign out of Plot on this device.", { action: true }));
   if (hosted && view.email && view.available) {

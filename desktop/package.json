@@ -1,0 +1,76 @@
+{
+  "name": "plot-desktop",
+  "productName": "Plot",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Plot, installed on a computer. Works with no internet.",
+  "author": "Kal Voe LLC",
+  "license": "UNLICENSED",
+  "main": "main.cjs",
+  "scripts": {
+    "pack": "electron-builder --publish never",
+    "release": "electron-builder --publish always"
+  },
+  "dependencies": {
+    "electron-updater": "^6.8.11"
+  },
+  "devDependencies": {
+    "electron": "45.1.0",
+    "electron-builder": "26.18.0"
+  },
+  "build": {
+    "appId": "com.kalvoe.plot",
+    "productName": "Plot",
+    "directories": {
+      "output": "out",
+      "buildResources": "icons"
+    },
+    "files": [
+      "main.cjs",
+      "preload.cjs",
+      "policy.cjs",
+      "app.config.cjs",
+      "package.json",
+      "site/**/*"
+    ],
+    "asar": true,
+    "npmRebuild": false,
+    "mac": {
+      "target": [
+        {
+          "target": "dmg",
+          "arch": [
+            "arm64",
+            "x64"
+          ]
+        }
+      ],
+      "category": "public.app-category.productivity",
+      "icon": "icons/icon.png",
+      "identity": "-",
+      "hardenedRuntime": false,
+      "artifactName": "Plot-mac-${arch}.${ext}"
+    },
+    "win": {
+      "target": "nsis",
+      "icon": "icons/icon.png",
+      "artifactName": "Plot-windows.${ext}"
+    },
+    "linux": {
+      "target": "dir",
+      "icon": "icons/icon.png"
+    },
+    "nsis": {
+      "oneClick": true,
+      "perMachine": false
+    },
+    "publish": [
+      {
+        "provider": "github",
+        "owner": "IsaiahCalvo",
+        "repo": "Plot",
+        "releaseType": "release"
+      }
+    ]
+  }
+}

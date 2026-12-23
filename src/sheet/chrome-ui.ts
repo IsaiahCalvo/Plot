@@ -8,6 +8,7 @@ import type { PlotShareFacts } from "../document/plot-share.ts";
 import { noteFromToastHtml } from "../shell/status-strip.ts";
 import { keyText } from "../shell/keymap.ts";
 import { nightlyRowHtml } from "../shell/nightly.ts";
+import { placeWords } from "../shell/desktop-words.ts";
 import { homeLedgerSkeletonHtml, homeListSkeletonHtml, homePreviewSkeletonHtml, landingSkeletonHtml } from "../shell/skeleton.ts";
 import type { CrossAppAsset } from "../suite/suite-transfer.ts";
 import { DOCS_VIEWS, docsNavHasActive, docsNavOpenNow, docsViewEmpty, type DocsCounts, type DocsView } from "../shell/home-docs-nav.ts";
@@ -629,7 +630,7 @@ const countWords = homeCount;
 function deviceNoticeHtml(plots: readonly LandingPlot[], signedIn: boolean): string {
   if (!plots.some((plot) => !plot.remote && plot.projectLabel === ON_THIS_DEVICE)) return "";
   return `<div class="home-device-note" role="note">${icon("sDownload", 14)}<span>${signedIn
-    ? 'Files marked "On this device" are only in this browser. Share them to a Kal Voe project to keep them safe and use them anywhere.'
+    ? placeWords('Files marked "On this device" are only in this browser. Share them to a Kal Voe project to keep them safe and use them anywhere.')
     : "These files are only on this device. Sign in to keep them safe and use them anywhere."}</span>${signedIn ? "" : '<button type="button" class="p-btn" data-suite-sign-in>Sign in</button>'}</div>`;
 }
 

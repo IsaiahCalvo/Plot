@@ -391,6 +391,7 @@ import { historyHtml, syncSnapMenu } from "./shell/zoom-control.ts";
 import { loadToolSettings, onToolSettingsChange, setToolSettings, toolSettings } from "./sheet/tool-settings-client.ts";
 import { plainLoadWords } from "./shell/load-failure.ts";
 import { takeOAuthIntent } from "./suite/oauth-intent.ts";
+import { deviceJobsImporter } from "./suite/device-jobs.ts";
 import { showOAuthReturnError, bindShareButtons, bindCopyButtons, bindSuiteLanding, createShareHtml, createShareLink, landingAccount, openShareFor, openSignIn, openConnectedAccounts, fillConnectedServices, resetCreateShare, landingRows, copyHere, sendShared, signOutNow, startSuiteLanding, suiteAvailable, suiteDialogNow } from "./suite/suite-main.ts";
 import { deleteAccount as deleteSuiteAccount, downloadAccountData, onSuiteChange, refreshSuite, saveProfileName, suiteRpc, suiteSession, suiteState } from "./suite/suite-account.ts";
 import { plotFileKey, canEdit as canEditSuiteProject } from "./suite/suite-jobs.ts";
@@ -404,6 +405,7 @@ import { openShortcutSheet } from "./shell/shortcuts.ts";
 import { bindMenuGlide } from "./shell/menu-glide.ts";
 import { homeMenuPlace } from "./shell/home-menu-place.ts";
 import { openHomeHelp } from "./shell/home-help.ts";
+import { placeWords } from "./shell/desktop-words.ts";
 import { bindProjectTitle } from "./shell/home-project-title.ts";
 import { bindHomeProjectDrag } from "./shell/home-project-drag.ts";
 import { homeConfirm, homePrompt, openHomeDialog } from "./shell/home-dialog.ts";
@@ -1237,7 +1239,7 @@ function saveLabelBook(book: LabelBook): void {
   const kept = writeLabelBook(owner, book);
   const userId = suiteState().userId;
   if (userId) void sendLabelChanges(userId, before, book);
-  else if (!kept) sayNow("This browser keeps no storage, so the labels last only for this visit.", "error");
+  else if (!kept) sayNow(placeWords("This browser keeps no storage, so the labels last only for this visit."), "error");
 }
 
 /** The Project New Document makes its job in; null for New Project (KAL-907: both buttons show on Projects). */
@@ -2405,6 +2407,23 @@ async function importHomeSurveyPdf(projectId: string, asset: CrossAppAsset): Pro
   }
 }
 
+/** The jobs file from Settings' "Download my jobs as a file": its jobs, libraries and settings come in at once, so Plot loads again. */
+async function bringInJobs(file: File, bring: (file: File) => Promise<string>): Promise<void> {
+  if (state.document || state.busy) return;
+  try {
+    const words = await bring(file);
+    const dialog = openHomeDialog({
+      title: "Jobs file",
+      message: words,
+      footerHtml: '<button type="button" class="home-dialog-btn is-primary" data-home-dialog-ok>OK</button>',
+      onClose: () => window.location.reload(),
+    });
+    dialog.card.querySelector("[data-home-dialog-ok]")?.addEventListener("click", () => dialog.close());
+  } catch (error) {
+    sayNow(error instanceof Error ? error.message : "Plot can't read that file.", "error");
+  }
+}
+
 /** Which Home file pick is newest (importHomeFile). */
 const homePick = newestPick();
 
@@ -2419,6 +2438,8 @@ function importHomeFile(file: File, survey?: SurveyImportContext, projectId = la
     void importHomePackage(file);
     return;
   }
+  const bringJobs = deviceJobsImporter();
+  if (bringJobs && /\.json$/i.test(file.name)) return bringInJobs(file, bringJobs);
   // A file Plot can't read is refused here, before the New Document dialog, so no blank document is left (#896).
   // Only the newest pick opens the dialog, and only while Home still shows: a slow check that ends after a later pick,
   // after a job opened, or after another project showed does nothing. If Plot is busy when the check ends (a job
@@ -12178,7 +12199,8 @@ function installHeaderAccount(): void {
     if (!link) return "Saved on this device";
     const revision = openedRevision();
     const synced = revision !== null && suiteState().jobs.some((job) => job.id === link.jobId && job.revision === revision && job.fileKey === plotFileKey(link.jobId, revision));
-    return sharedSaveWord(synced);
+    if (suiteState().ready && !suiteState().email) return "Saved on this device";
+    return sharedSaveWord(synced, navigator.onLine && !suiteState().problem.startsWith("Offline"));
   });
   setAccountSource(() => ({ available: suiteAvailable(), email: suiteState().email, firstName: suiteState().firstName ?? "", lastName: suiteState().lastName ?? "" }));
   document.addEventListener("click", (event) => {
@@ -12303,7 +12325,7 @@ async function bootSteps(): Promise<void> {
     });
     // A link to a PLT that was renamed or moved says so, not just lands on the list (bughunt 16).
     const gone = missingPlotWords(requested, state.plots.map((plot) => plot.path));
-    const goneWords = gone && hostedPlot() ? "This drawing is no longer in this browser. Choose a drawing from Home." : gone;
+    const goneWords = gone && hostedPlot() ? placeWords("This drawing is no longer in this browser. Choose a drawing from Home.") : gone;
     if (!pendingTransfer && !pendingWalk && target && (requested === target || !landingView.projectId || (resumeProjectDocument && target === saved.openPath))) {
       await openExisting(target);
       if (goneWords) setStatus(goneWords, "error");

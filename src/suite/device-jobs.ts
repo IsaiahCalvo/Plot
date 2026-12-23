@@ -12,6 +12,17 @@ export function setDeviceJobsReader(next: (() => Promise<DeviceJobsFile | null>)
   reader = next;
 }
 
+let importer: ((file: File) => Promise<string>) | null = null;
+
+/** The way back in for the jobs file: answers with what came in, in words. */
+export function setDeviceJobsImporter(next: ((file: File) => Promise<string>) | null): void {
+  importer = next;
+}
+
+export function deviceJobsImporter(): ((file: File) => Promise<string>) | null {
+  return importer;
+}
+
 export function deviceJobsReader(): (() => Promise<DeviceJobsFile | null>) | null {
   return reader;
 }

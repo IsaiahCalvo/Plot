@@ -64,7 +64,7 @@ export async function startSuiteLanding(input: Hooks): Promise<void> {
   let shown = "";
   onSuiteChange((next) => {
     // An open job paints too when who is signed in changes: its header's account button and Settings show it.
-    const who = `${next.ready}|${next.email ?? ""}|${next.jobs.map((job) => job.fileKey).join("|")}`;
+    const who = `${next.ready}|${next.email ?? ""}|${next.problem}|${next.jobs.map((job) => job.fileKey).join("|")}`;
     if (!input.jobOpen() || who !== shown) input.paint();
     shown = who;
     // Send when Plot comes online or someone signs in, not on every fresh list.
@@ -78,7 +78,8 @@ export async function startSuiteLanding(input: Hooks): Promise<void> {
   const runPeriodicSync = () => {
     if (typeof document !== "undefined" && document.hidden) return;
     lastPeriodicSyncAt = Date.now();
-    void sendShared(true);
+    // A Wi-Fi that gets its internet back tells nobody: ask, and the send follows once Survey answers.
+    void (suiteState().online ? sendShared(true) : refreshSuite());
   };
   window.setInterval(runPeriodicSync, 60_000);
   const syncOnReturn = async () => {

@@ -3,12 +3,14 @@
 //  1. draw the made-up school plans (make-school-plan.mjs) into a temp folder
 //  2. vite build with vite.site.config.ts (site.html -> dist-site/)
 //  3. write the sample jobs to dist-site/seed/ (make-site-jobs.ts)
-//  4. rename site.html to index.html, escape raw control bytes, list every file
+//  4. rename site.html to index.html, escape raw control bytes
+//  5. write desktop-sw.js, which lists the finished files, then list every file
 import { execFileSync } from "node:child_process";
 import { mkdtempSync, readdirSync, renameSync, rmSync, statSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { makeWorker } from "../../desktop/make-worker.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
 const OUT = path.join(ROOT, "dist-site");
@@ -30,6 +32,8 @@ try {
 }
 renameSync(path.join(OUT, "site.html"), path.join(OUT, "index.html"));
 run("scripts/demo/escape-control.mjs", path.join(OUT, "assets"));
+// Last: it names the build after every file's contents.
+makeWorker(OUT);
 
 const files = [];
 const walk = (dir) => {

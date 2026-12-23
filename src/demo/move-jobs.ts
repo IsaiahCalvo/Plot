@@ -83,13 +83,25 @@ function folderOf(path: string): string {
   return path.split("/")[0] ?? path;
 }
 
-function renamedJob(document: unknown, name: string): unknown {
-  if (isRecord(document) && isRecord(document.project)) return { ...document, project: { ...document.project, name } };
-  return document;
+/** `here` is the job that keeps the name. Another copy of that same job becomes its own, so it is never sent to the shared one's Project. */
+function renamedJob(document: unknown, name: string, here: unknown): unknown {
+  if (!isRecord(document) || !isRecord(document.project)) return document;
+  const { suite, ...project } = document.project;
+  const twin = suite !== undefined && isRecord(here) && isRecord(here.project) && here.project.id === project.id;
+  return { ...document, project: twin ? { ...project, id: crypto.randomUUID(), name } : { ...document.project, name } };
+}
+
+function readRevisions(snapshot: Snapshot, prefix: string): Record<string, unknown> {
+  try {
+    const value: unknown = JSON.parse(snapshot.local[revisionsKey(prefix)] ?? "{}");
+    return isRecord(value) ? value : {};
+  } catch {
+    return {};
+  }
 }
 
 /** Combine what this browser has (`current`) with what came from the old address (`incoming`). */
-export function mergeSnapshots(current: Snapshot, incoming: Snapshot, prefix: string): { snapshot: Snapshot; report: MoveReport } {
+export function mergeSnapshots(current: Snapshot, incoming: Snapshot, prefix: string, suffix = MOVED_SUFFIX): { snapshot: Snapshot; report: MoveReport } {
   const here = normalize(current, prefix);
   const old = normalize(incoming, prefix);
   const incomingJobs = readKeep<unknown>(old, jobsKey(prefix));
@@ -130,10 +142,10 @@ export function mergeSnapshots(current: Snapshot, incoming: Snapshot, prefix: st
       continue;
     }
     const folder = folderOf(path);
-    let name = `${folder} (${MOVED_SUFFIX})`;
-    for (let n = 2; Object.keys(jobs).some((p) => folderOf(p) === name); n += 1) name = `${folder} (${MOVED_SUFFIX} ${n})`;
+    let name = `${folder} (${suffix})`;
+    for (let n = 2; Object.keys(jobs).some((p) => folderOf(p) === name); n += 1) name = `${folder} (${suffix} ${n})`;
     const target = `${name}/${name}.plt`;
-    jobs[target] = renamedJob(document, name);
+    jobs[target] = renamedJob(document, name, jobs[path]);
     renamed.push([path, target]);
     moved.set(path, target);
   }
@@ -164,6 +176,15 @@ export function mergeSnapshots(current: Snapshot, incoming: Snapshot, prefix: st
       keptHere.push(key);
     }
   }
+
+  // The new jobs keep their save numbers: Survey knows a shared job by its own, and another open tab sees that jobs came in.
+  const revisions = readRevisions(here, prefix);
+  const oldRevisions = readRevisions(old, prefix);
+  for (const path of [...added, ...moved.keys()]) {
+    const revision = oldRevisions[path];
+    if (revision !== undefined) revisions[moved.get(path) ?? path] = revision;
+  }
+  if (added.length + renamed.length > 0) local[revisionsKey(prefix)] = JSON.stringify(revisions);
 
   return {
     snapshot: {
@@ -231,22 +252,22 @@ export async function writeSnapshot(snapshot: Snapshot, prefix: string, opts?: M
 }
 
 /** Bring `incoming` into this browser and say what happened. */
-export async function receiveSnapshot(incoming: Snapshot, prefix: string, opts?: MoveStorage): Promise<MoveReport> {
+export async function receiveSnapshot(incoming: Snapshot, prefix: string, opts?: MoveStorage, suffix = MOVED_SUFFIX): Promise<MoveReport> {
   const current = await readSnapshot(opts);
-  const { snapshot, report } = mergeSnapshots(current, incoming, prefix);
+  const { snapshot, report } = mergeSnapshots(current, incoming, prefix, suffix);
   await writeSnapshot(snapshot, prefix, opts);
   return report;
 }
 
 /** A plain sentence for what a move did. */
-export function describeMove(report: MoveReport): string {
+export function describeMove(report: MoveReport, suffix = MOVED_SUFFIX): string {
   const count = report.added.length + report.renamed.length;
   const jobs = (n: number): string => `${n} job${n === 1 ? "" : "s"}`;
   if (count === 0 && report.same.length === 0) return "The old address had no saved jobs to bring.";
   const parts = [count === 0 ? "Your jobs were already here." : `Brought ${jobs(count)} here.`];
   if (report.renamed.length > 0) {
     parts.push(
-      `${jobs(report.renamed.length)} had the same name as a job already here, so ${report.renamed.length === 1 ? "it came" : "they came"} in with "(${MOVED_SUFFIX})" added.`,
+      `${jobs(report.renamed.length)} had the same name as a job already here, so ${report.renamed.length === 1 ? "it came" : "they came"} in with "(${suffix})" added.`,
     );
   }
   if (report.keptHere.length > 0) parts.push("Settings you already changed here were kept.");
