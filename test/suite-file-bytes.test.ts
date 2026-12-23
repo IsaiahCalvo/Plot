@@ -24,3 +24,13 @@ it("reserves the exact UTF-8 byte count sent to R2", async () => {
 it("stops retrying after the file store rejects the session", () => {
   expect(fileWords("not_signed_in")).toEqual({ problem: "Sign in again.", stop: true });
 });
+
+it("reads neither list again after an upload, so each one costs the database less (KAL-996)", async () => {
+  invoke.mockReset();
+  invoke.mockResolvedValueOnce({ data: { stored: true, url: "https://files.example/put", key: "jobs/job/rev.plt" } })
+    .mockResolvedValueOnce({ data: { stored: true } });
+  vi.stubGlobal("fetch", vi.fn<typeof fetch>().mockResolvedValue(new Response()));
+  // The client here has no `rpc`: a list read would throw, and the answer would be "not stored".
+  expect(await uploadJobFile("job", "rev", "{}")).toMatchObject({ stored: true });
+  expect(invoke).toHaveBeenCalledTimes(2);
+});

@@ -392,7 +392,7 @@ import { loadToolSettings, onToolSettingsChange, setToolSettings, toolSettings }
 import { plainLoadWords } from "./shell/load-failure.ts";
 import { takeOAuthIntent } from "./suite/oauth-intent.ts";
 import { deviceJobsImporter } from "./suite/device-jobs.ts";
-import { showOAuthReturnError, bindShareButtons, bindCopyButtons, bindSuiteLanding, createShareHtml, createShareLink, landingAccount, openShareFor, openSignIn, openConnectedAccounts, fillConnectedServices, resetCreateShare, landingRows, copyHere, sendShared, signOutNow, startSuiteLanding, suiteAvailable, suiteDialogNow } from "./suite/suite-main.ts";
+import { showOAuthReturnError, bindShareButtons, bindCopyButtons, bindSuiteLanding, createShareHtml, createShareLink, landingAccount, openShareFor, openSignIn, openConnectedAccounts, fillConnectedServices, resetCreateShare, landingRows, copyHere, lastEditOwed, sendLastEdits, sendShared, signOutNow, startSuiteLanding, suiteAvailable, suiteDialogNow } from "./suite/suite-main.ts";
 import { deleteAccount as deleteSuiteAccount, downloadAccountData, onSuiteChange, refreshSuite, saveProfileName, suiteRpc, suiteSession, suiteState } from "./suite/suite-account.ts";
 import { plotFileKey, canEdit as canEditSuiteProject } from "./suite/suite-jobs.ts";
 import { downloadSuiteTransfer, uploadSuiteTransfer, readSuiteTransfer, transferUrl, listProjectCrossAppAssets, downloadSurveyAsset, usesSurveyPdf, type CrossAppAsset, type TransferTarget } from "./suite/suite-transfer.ts";
@@ -867,7 +867,15 @@ if (typeof window !== "undefined") {
 // Critique 6, finding 5: a reload inside those 280 ms asked "Leave site?" and,
 // on Leave, dropped the edit. The waiting save starts now instead; the
 // question gives it the moment it needs, and a small job goes out keepalive.
-window.addEventListener("beforeunload", () => {
+window.addEventListener("beforeunload", (event) => {
+  // The others would keep the save before this one until this computer opens Plot again: send it, and ask (KAL-996).
+  const link = state.document?.project.suite;
+  const saved = openedRevision();
+  if (lastEditOwed(link && saved ? { jobId: link.jobId, revision: saved } : null)) {
+    sendLastEdits();
+    event.preventDefault();
+    event.returnValue = "";
+  }
   leavingPage = true;
   // Stayed on the page: saves wait for the frame again.
   window.setTimeout(() => {
@@ -3959,6 +3967,8 @@ async function returnToHome(): Promise<void> {
     closePhoneDrawer();
     writeSession();
     setStatus("");
+    // The job is closed: its last save goes to the others now (KAL-996).
+    sendLastEdits();
   } finally {
     state.busy = false;
     render();
@@ -11981,7 +11991,11 @@ async function openJob(relativePath: string): Promise<void> {
     state.fileDialog = null;
     // No "Opened" toast: the Sheet on screen already says so.
     setStatus("");
-    if (otherJob) landKeysOnJob(false);
+    if (otherJob) {
+      landKeysOnJob(false);
+      // The job this one took the place of sends its last save now (KAL-996).
+      sendLastEdits();
+    }
     // The marks a first open leaves (plans measured, notes looked at) ride the next save of his own:
     // opening a job to look at it does not write the file (2026-11-12).
   } catch (error) {

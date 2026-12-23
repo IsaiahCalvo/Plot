@@ -49,3 +49,18 @@ it("a damaged file is not saved", async () => {
   expect(await copyHere(J1)).toBeNull();
   expect(said.at(-1)).toContain("came back damaged");
 });
+
+it("says so when the newest save's file isn't online yet, and never counts the older copy as that save (KAL-996)", async () => {
+  const kept = new Map<string, string>();
+  vi.stubGlobal("localStorage", { getItem: (key: string) => kept.get(key) ?? null, setItem: (key: string, value: string) => void kept.set(key, value) });
+  download.mockResolvedValue({ text: "{}", key: `jobs/${J1}/r0.plt` });
+  const { copyHere, said } = await start();
+  expect(await copyHere(J1)).toBe("Collier/Collier.plt");
+  expect(said.at(-1)).toContain("last changes aren't online yet");
+  expect(JSON.parse(kept.get("plot.suite.knownSaves")!)).toEqual({ [J1]: "r0" });
+
+  download.mockResolvedValue({ text: "{}", key: `jobs/${J1}/r1.plt` });
+  await copyHere(J1);
+  expect(said.at(-1)).toBe("Collier is on this computer now, in the Collier folder.");
+  expect(JSON.parse(kept.get("plot.suite.knownSaves")!)).toEqual({ [J1]: "r1" });
+});

@@ -38,8 +38,13 @@ Survey's and Walkthru's files. Someone in the same Survey Project sees the job
 under "Shared jobs on other computers" and presses **Copy to this computer**.
 The copy lands in its own job folder, still shared in that Project.
 
-- After Plot sends a shared job's details, it uploads that save's file, at
-  most every five minutes a job (`uploadFiles` in `src/suite/suite-main.ts`).
+- After Plot sends a shared job's details, it uploads that save's file
+  (`uploadFiles` in `src/suite/suite-main.ts`). While the job is on screen it
+  waits between uploads: 30 seconds plus 10 for each MB, five minutes at most.
+  A job that is closed, or whose tab is hidden, uploads its last save at once.
+  Closing Plot before that save is up asks first (`lastEditOwed`).
+- Someone who copies a job while its newest file isn't online yet gets the
+  save before it. Plot says so, and never sends that copy over the newer save.
   Only the save Survey lists goes up, so a "my copy" file never replaces the
   newer one.
 - Survey's `plot-job-file` edge function signs each upload or download link

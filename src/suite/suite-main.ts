@@ -15,7 +15,7 @@ import type { LandingPlot, LandingSuite } from "../sheet/chrome-ui.ts";
 import { jobIdFor, type SuiteLink } from "../document/suite-link.ts";
 import { getLinkedIdentities, linkOAuthProvider, unlinkIdentityAccount, cancelProjectInvite, downloadJobFile, inviteToProject, listProjectInvites, onSuiteChange, refreshSuite, removeJob, removeProjectPerson, resendProjectInvite, sendJobs, signIn, signInWithProvider, type OAuthProvider, signOut, startSuite, syncSuiteSession, suiteState, uploadJobFile } from "./suite-account.ts";
 import { isEmail, normalizeEmail, type ProjectInviteRole } from "./suite-invites.ts";
-import { canEdit, filesToUpload, folderFor, jobsBehind, jobsElsewhere, jobsToSend, jobsToTakeOut, sharedInName, type LocalJob } from "./suite-jobs.ts";
+import { canEdit, filesToUpload, folderFor, jobsBehind, jobsElsewhere, jobsToSend, jobsToTakeOut, plotFileKey, sharedInName, type LocalJob } from "./suite-jobs.ts";
 import { elsewhereHtml, INVITE_MESSAGE_MAX, suiteBarHtml, suiteDialogHtml, suiteNoteHtml, type InvitePart, type SuiteDialog } from "./suite-landing.ts";
 import { glideFrom } from "../shell/flip-glide.ts";
 import { reducedMotion } from "../shell/dialog-fade.ts";
@@ -44,8 +44,24 @@ const sendFailedFor = new Map<string, { name: string; problem: string }>();
 const nextUploadAt = new Map<string, number>();
 const noUpload = new Set<string>();
 let uploadsOff = false;
-const UPLOAD_EVERY_MS = 5 * 60_000;
+/**
+ * KAL-996: between two sends of the job on screen, so a run of edits is a few files and not one each. A bigger file
+ * waits longer. A job nobody is editing here (closed, or its tab hidden) sends its last save at once.
+ */
+const UPLOAD_WAIT_MS = 30_000;
+const UPLOAD_WAIT_PER_MB_MS = 10_000;
+const UPLOAD_WAIT_MAX_MS = 5 * 60_000;
 const UPLOAD_RETRY_MS = 15_000;
+/** When a job whose last send failed may try again. */
+const retryUploadAt = new Map<string, number>();
+/** Send every waiting file on the next round, whatever its wait. */
+let sendNow = false;
+/** A send was asked for while one ran: go round once more. */
+let sendAgain = false;
+let uploading = false;
+/** A file still to go up after the last round, so a hidden tab keeps trying. */
+let fileWaiting = false;
+let uploadTimer: ReturnType<typeof setTimeout> | undefined;
 /** Jobs being copied to this computer, so a second click waits. */
 const copying = new Set<string>();
 
@@ -76,7 +92,7 @@ export async function startSuiteLanding(input: Hooks): Promise<void> {
   // A job saved in the desk sends its new details within a minute, page or not — skip while hidden to avoid background disk/network churn.
   let lastPeriodicSyncAt = Date.now();
   const runPeriodicSync = () => {
-    if (typeof document !== "undefined" && document.hidden) return;
+    if (pageHidden() && !fileWaiting) return;
     lastPeriodicSyncAt = Date.now();
     // A Wi-Fi that gets its internet back tells nobody: ask, and the send follows once Survey answers.
     void (suiteState().online ? sendShared(true) : refreshSuite());
@@ -89,7 +105,11 @@ export async function startSuiteLanding(input: Hooks): Promise<void> {
   };
   const onReturn = () => { void syncOnReturn().catch(() => undefined); };
   window.addEventListener("focus", onReturn);
-  if (typeof document !== "undefined") document.addEventListener("visibilitychange", onReturn);
+  if (typeof document !== "undefined") {
+    document.addEventListener("visibilitychange", onReturn);
+    // A hidden tab is often closed next, or its computer shut: the last save goes now (KAL-996).
+    document.addEventListener("visibilitychange", () => { if (document.hidden) sendLastEdits(); });
+  }
   await startSuite();
 }
 
@@ -147,11 +167,43 @@ function knowSave(jobId: string, revision: string | null): void {
 /** Each newer save asked about once a session, not again every minute. */
 const askedBehind = new Set<string>();
 
+function pageHidden(): boolean {
+  return typeof document !== "undefined" && document.hidden;
+}
+
+/** The job on screen was closed, or the page is on its way out: send each waiting save now, not after its wait (KAL-996). */
+export function sendLastEdits(): void {
+  sendNow = true;
+  void sendShared(true);
+}
+
+/**
+ * True while the last save here is on its way to the others: closing Plot now would leave them the save before it
+ * until this computer opens Plot again. A save that can't go (offline, no room, a failed try) is not worth asking about.
+ */
+export function lastEditOwed(open: { readonly jobId: string; readonly revision: string } | null): boolean {
+  const suite = suiteState();
+  if (!suite.email || !suite.online) return false;
+  if (uploading) return true;
+  if (!open || uploadsOff || noUpload.has(open.jobId) || retryUploadAt.has(open.jobId)) return false;
+  const there = suite.jobs.find((job) => job.id === open.jobId);
+  if (!there || !canEdit(suite.projects.find((project) => project.id === there.projectId))) return false;
+  if (there.revision !== open.revision) return sending && knownSaves().get(there.id) === there.revision;
+  return there.fileKey !== plotFileKey(there.id, there.revision);
+}
+
 /** Send the shared jobs Survey's list is missing or holds an older save of. */
 export async function sendShared(listAgain = false): Promise<void> {
   const suite = suiteState();
-  if (!hooks || sending || !suite.email || !suite.online) return;
+  if (!hooks || !suite.email || !suite.online) return;
+  if (sending) {
+    sendAgain = true;
+    return;
+  }
   sending = true;
+  // Taken before the list is read, so an ask made while this round runs counts for the next one.
+  const now = sendNow;
+  sendNow = false;
   try {
     const plots = listAgain ? await listQuietly() : hooks.plots();
     const local = plots as readonly LocalJob[];
@@ -204,22 +256,46 @@ export async function sendShared(listAgain = false): Promise<void> {
       if (stillFailing) hooks.status(notShared(stillFailing), "error");
       else hooks.status(`${recovered[0]![1].name} is shared now.`, "ok");
     }
-    await uploadFiles(local);
+    await uploadFiles(local, now);
   } finally {
     sending = false;
+    if (sendAgain) {
+      sendAgain = false;
+      void sendShared(true);
+    }
   }
 }
 
-/** Put each shared job's newest save online. Failed uploads can retry sooner than successful ones. */
-async function uploadFiles(local: readonly LocalJob[]): Promise<void> {
+/** How long the job on screen waits after a send of this size. */
+function uploadWait(bytes: number): number {
+  return Math.min(UPLOAD_WAIT_MAX_MS, UPLOAD_WAIT_MS + Math.round((bytes / 1_000_000) * UPLOAD_WAIT_PER_MB_MS));
+}
+
+/** Put each shared job's newest save online: at once, or after its wait while he is still editing it. */
+async function uploadFiles(local: readonly LocalJob[], now: boolean): Promise<void> {
   const suite = suiteState();
+  fileWaiting = false;
+  let soonest = Infinity;
   for (const file of filesToUpload(local, suite.jobs, suite.projects)) {
-    if (uploadsOff || noUpload.has(file.jobId) || Date.now() < (nextUploadAt.get(file.jobId) ?? 0)) continue;
+    if (uploadsOff || noUpload.has(file.jobId)) continue;
+    if (Date.now() < (retryUploadAt.get(file.jobId) ?? 0)) {
+      fileWaiting = true;
+      continue;
+    }
+    const onScreen = hooks?.openPath?.() === file.path && !pageHidden();
+    const due = nextUploadAt.get(file.jobId) ?? 0;
+    if (onScreen && !now && Date.now() < due) {
+      fileWaiting = true;
+      soonest = Math.min(soonest, due);
+      continue;
+    }
     const text = await readRaw(file.path);
     if (text === null) continue;
-    const answer = await uploadJobFile(file.jobId, file.revision, text);
+    uploading = true;
+    const answer = await uploadJobFile(file.jobId, file.revision, text).finally(() => { uploading = false; });
     if (answer.stored) {
-      nextUploadAt.set(file.jobId, Date.now() + UPLOAD_EVERY_MS);
+      retryUploadAt.delete(file.jobId);
+      nextUploadAt.set(file.jobId, Date.now() + uploadWait(answer.bytes ?? text.length));
       continue;
     }
     if (!suiteState().email) {
@@ -233,7 +309,8 @@ async function uploadFiles(local: readonly LocalJob[]): Promise<void> {
       // Not set up is no news to the designer: the job works as it always did.
       if (/isn't set up/.test(answer.problem)) continue;
     } else {
-      nextUploadAt.set(file.jobId, Date.now() + UPLOAD_RETRY_MS);
+      retryUploadAt.set(file.jobId, Date.now() + UPLOAD_RETRY_MS);
+      fileWaiting = true;
     }
     const said = `${file.path}\n${answer.problem}`;
     if (!told.has(said)) {
@@ -241,6 +318,9 @@ async function uploadFiles(local: readonly LocalJob[]): Promise<void> {
       hooks?.status(answer.problem, "error");
     }
   }
+  // The save that waits goes when its wait is over, not at the next minute's round.
+  clearTimeout(uploadTimer);
+  if (soonest < Infinity) uploadTimer = setTimeout(() => void sendShared(true), Math.max(0, soonest - Date.now()));
 }
 
 async function readRaw(path: string): Promise<string | null> {
@@ -257,7 +337,7 @@ async function readRaw(path: string): Promise<string | null> {
  * once it has said why there is no copy.
  */
 export async function copyHere(jobId: string, thenOpen = false): Promise<string | null> {
-  const job = suiteState().jobs.find((each) => each.id === jobId);
+  let job = suiteState().jobs.find((each) => each.id === jobId);
   if (!hooks || !job || copying.has(jobId)) return null;
   copying.add(jobId);
   hooks.status(`Copying ${job.name} to this computer…`);
@@ -267,6 +347,13 @@ export async function copyHere(jobId: string, thenOpen = false): Promise<string 
       hooks.status(got.problem, "error");
       return null;
     }
+    // The list read a while ago can name an older save than the file that came: read it again before comparing.
+    if (got.key && got.key !== plotFileKey(jobId, job.revision)) {
+      await refreshSuite();
+      job = suiteState().jobs.find((each) => each.id === jobId) ?? job;
+    }
+    // The newest save's file isn't online yet, so this is the one before it (KAL-996).
+    const older = got.key && got.key !== plotFileKey(jobId, job.revision) ? got.key.slice(got.key.lastIndexOf("/") + 1).replace(/\.plt$/, "") : null;
     let document: unknown;
     try {
       document = JSON.parse(got.text);
@@ -287,10 +374,14 @@ export async function copyHere(jobId: string, thenOpen = false): Promise<string 
         hooks.status(body.error ?? `Plot couldn't save ${job.name} on this computer.`, "error");
         return null;
       }
-      knowSave(jobId, job.revision);
+      // Known as what it is: an older copy never goes over the newer save the list names (tester report #681).
+      if (older) {
+        knowSave(jobId, older);
+        askedBehind.add(`${jobId}\n${job.revision}`);
+      } else knowSave(jobId, job.revision);
       const saved = (await reply.json().catch(() => ({}))) as { path?: string };
       await hooks.refreshPlots();
-      hooks.status(`${job.name} is on this computer now, in the ${folder} folder.`, "ok");
+      hooks.status(`${job.name} is on this computer now, in the ${folder} folder.${older ? " Its last changes aren't online yet, so this is the save before them." : ""}`, "ok");
       // They may have opened another job while this one came down.
       if (thenOpen && saved.path && !hooks.jobOpen()) await hooks.open?.(saved.path);
       return saved.path ?? null;
