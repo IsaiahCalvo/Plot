@@ -3,12 +3,11 @@ import { keyText } from "../shell/keymap.ts";
 import { tipAttrs } from "../shell/tooltip.ts";
 
 /**
- * Rayon's selection bar (live study section 4, `FloatingRightBar`): a 38 px
- * card with "Selecting" at 60 % and what is picked, then the few actions used
- * most. Plot's copy floats just above the pick instead of over the dock (the
- * dock keeps its own row), and its buttons are the right-click menu's own:
- * Move to Sheet, Duplicate, Send to closet, Typical, Delete. While the right
- * panel is collapsed, Survey's Expand menu ends the bar and opens it.
+ * Survey's selection bar (components/SelectionQuickBar.jsx): a card just above
+ * the pick with what is picked, its color, line and fill, then the few actions
+ * used most: Move to Sheet, Duplicate, Send to closet, Typical, Delete, and
+ * More for the right-click menu. While the right panel is collapsed, Expand
+ * menu opens it; while it is open the look is changed there, as in Survey.
  */
 
 export type SelectionBarFacts = {
@@ -40,9 +39,11 @@ export type SelectionBarFacts = {
   readonly opening?: true;
   /** The right panel is collapsed: Expand menu opens it, as on Survey's quick bar (props-fold.ts). */
   readonly expand?: boolean;
+  /** The color, line, fill and words buttons (selection-bar-style.ts), already drawn. Left out while the panel holds them. */
+  readonly style?: string;
 };
 
-export type SelectionBarAction = "save-block" | "move-sheet" | "duplicate" | "closet" | "typical" | "status" | "delete" | "expand";
+export type SelectionBarAction = "save-block" | "move-sheet" | "duplicate" | "closet" | "typical" | "status" | "delete" | "expand" | "more";
 
 /** What the bar says is picked: "C101", "Line", "3 Devices", "2 Shapes", "4 items". */
 export function selectionWord(facts: SelectionBarFacts): string {
@@ -69,7 +70,9 @@ export function selectionBarButtons(facts: SelectionBarFacts): Button[] {
   if (facts.devices > 0) out.push({ id: "status", label: "Status", icon: "hammer", menu: true });
   if (facts.canSaveBlock) out.push({ id: "save-block", label: "Save Selection as Custom Block", icon: "typical" });
   out.push({ id: "delete", label: "Delete", icon: "trash", key: keyText("delete") });
-  return [...out, ...expand];
+  // More opens the right-click menu, as on Survey's bar.
+  const more: Button[] = facts.onPlan === true ? [{ id: "more", label: "More", icon: "more", menu: true }] : [];
+  return [...out, ...expand, ...more];
 }
 
 /** Why a Device verb is not on the bar, and what the pick left out, a sentence each; empty when nothing is missing. */
@@ -93,11 +96,12 @@ function esc(value: string): string {
 /** The bar's inside: the words, a rule, then one 28 px icon button per action. */
 export function selectionBarHtml(facts: SelectionBarFacts): string {
   const buttons = selectionBarButtons(facts)
-    .map((b) => `<button type="button" class="dock-btn sel-bar-btn" data-sel-bar="${b.id}" ${b.menu ? `aria-haspopup="menu"` : ""} ${tipAttrs(b.menu ? `${b.label}…` : b.label, b.key ?? null)}>${icon(b.icon)}</button>`)
+    .map((b) => `<button type="button" class="dock-btn sel-bar-btn" data-sel-bar="${b.id}" ${b.menu ? `aria-haspopup="menu"` : ""} ${tipAttrs(b.menu && b.id !== "more" ? `${b.label}…` : b.label, b.key ?? null)}>${icon(b.icon)}</button>`)
     .join("");
   const why = missingVerbs(facts);
   // A verb that is not on the bar says why on hover of the small info mark (writing rules: answer first).
   const note = why ? `<span class="sel-bar-why" data-sel-bar-why data-tip="${esc(why)}" aria-label="${esc(why)}" role="note">${icon("info", 14)}</span>` : "";
   const words = `<span class="sel-bar-words"><span class="sel-bar-lead">Selecting</span> <span class="sel-bar-what" data-sel-bar-what>${esc(selectionWord(facts))}</span></span>${note}`;
-  return `${words}${buttons ? `<span class="sel-bar-rule" aria-hidden="true"></span>${buttons}` : ""}`;
+  const style = facts.style && !facts.readOnly ? `<span class="sel-bar-rule" aria-hidden="true"></span>${facts.style}` : "";
+  return `${words}${style}${buttons ? `<span class="sel-bar-rule" aria-hidden="true"></span>${buttons}` : ""}`;
 }

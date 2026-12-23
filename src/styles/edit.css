@@ -363,6 +363,15 @@ body:has(> .dialog-backdrop, .dialog-host > .dialog-backdrop) .selection-bar {
   opacity: 0.6;
 }
 
+/* On the bar itself the word is for a screen reader: Survey's bar shows only what is picked. */
+.selection-bar .sel-bar-lead {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
 /* Why a verb is missing (slice 16): a small muted mark whose tip says it. */
 .sel-bar-why {
   display: inline-flex;

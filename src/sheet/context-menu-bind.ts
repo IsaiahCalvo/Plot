@@ -273,6 +273,14 @@ export function openMenuAt(x: number, y: number, list: Row[], byPointer: boolean
   });
 }
 
+/** The right-click menu for what is picked, opened from a button (the selection bar's More). */
+export function openPickMenu(x: number, y: number, obstacles?: () => Box[]): void {
+  const pick = currentItems();
+  if (!editDesk() || pick.length === 0) return;
+  const device = pick.length === 1 && pick[0]!.kind === "device" ? pick[0]!.id : null;
+  openMenuAt(x, y, rowsFor(null, device, pick, null), true, false, obstacles);
+}
+
 /**
  * The menu for what is picked, beside the pick, as Windows opens Shift+F10 at the selected item.
  * It used to open at the middle of the plan, far from a Device at the plan's edge. With nothing

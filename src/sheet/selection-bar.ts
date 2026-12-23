@@ -5,6 +5,7 @@ import { closetLabel, closetLabelIn, closetPlanOf } from "../document/closets.ts
 import type { PickItem, PlotAction } from "../document/model.ts";
 import { closetSpotsOf } from "../document/links/types.ts";
 import { isTurnedRectangle, type Shape } from "../document/shapes.ts";
+import { textSizeLabel } from "../document/text-size.ts";
 import type { TypicalSlot } from "../document/device-links.ts";
 import { activeTool, camera, saveState, selection } from "../shell/contracts.ts";
 import { panelAction } from "../shell/selection-panel.ts";
@@ -12,7 +13,7 @@ import { TOOL_FACTS } from "../shell/tool-labels.ts";
 import { leavesPicked } from "./draft-look.ts";
 import { isDrawTool, type DeskTool } from "./draw-ui.ts";
 import type { Row } from "./context-menu.ts";
-import { openMenuAt } from "./context-menu-bind.ts";
+import { openMenuAt, openPickMenu } from "./context-menu-bind.ts";
 import { isPhone } from "./device-card.ts";
 import { duplicateSelection } from "./edit-clipboard.ts";
 import { currentItems, editDesk, say, type EditDesk } from "./edit-command.ts";
@@ -34,6 +35,7 @@ import { isEditingText, onTextEditChange } from "./text-edit.ts";
 import { glideFrom } from "../shell/flip-glide.ts";
 import { haloPicked } from "./mark-halo.ts";
 import { placeTurnHandle } from "./turn-side.ts";
+import { closeStyleCard, refreshStyleCard, stepTextSize, styleButtonsHtml, styleFactsOf, toggleStyleCard, type StyleFacts } from "./selection-bar-style.ts";
 
 /**
  * Puts the selection bar on the canvas, just above what is picked (below it
@@ -66,7 +68,14 @@ type Want = {
   readonly fromSheetId: string;
 };
 
-function factsOf(want: Want): SelectionBarFacts {
+/** The look of the picked marks. Null for Blocks and doors, and while the open panel holds it (Survey's rule). */
+function styleOf(want: Want): StyleFacts | null {
+  if (want.mode !== "plan" || propsFold.get().open || focusedOpening() || want.pick.some((item) => item.kind !== "shape")) return null;
+  const ids = new Set(want.pick.map((item) => item.id));
+  return styleFactsOf(want.d.sheet.shapes.filter((shape) => ids.has(shape.id)));
+}
+
+function factsOf(want: Want, style: StyleFacts | null): SelectionBarFacts {
   const { d, pick } = want;
   const devices = pick.filter((p) => p.kind === "device");
   // On a riser page, a group on two floors says how many of its Devices the pick left out.
@@ -92,6 +101,7 @@ function factsOf(want: Want): SelectionBarFacts {
     ...(elsewhere ? { elsewhere } : {}),
     ...(opening ? { opening: true as const } : {}),
     ...(!propsFold.get().open ? { expand: true } : {}),
+    ...(style ? { style: styleButtonsHtml(style) } : {}),
   };
 }
 
@@ -205,6 +215,7 @@ function whereOf(want: Want): Where | null {
 function remove(): void {
   document.querySelectorAll("[data-selection-bar]").forEach((node) => node.remove());
   letSyncGrow();
+  closeStyleCard();
 }
 
 /** The sync line takes its whole width back once the bar no longer sits beside it. */
@@ -249,7 +260,8 @@ export function paintSelectionBar(): void {
   if (!want || !where) return remove();
   const { host } = where;
   let bar = host.querySelector<HTMLElement>(":scope > [data-selection-bar]");
-  const html = selectionBarHtml(factsOf(want));
+  const style = styleOf(want);
+  const html = selectionBarHtml(factsOf(want, style));
   if (!bar) {
     remove();
     // Kept by paints that write the chrome in place (sheet-paint.ts): no skeleton draws it.
@@ -270,6 +282,7 @@ export function paintSelectionBar(): void {
     bar.dataset.html = html;
   }
   placeBar(bar, where);
+  refreshStyleCard(bar.hidden ? null : style);
   if (was && was.width > 0 && !bar.hidden) glideFrom(bar, was);
 }
 
@@ -450,6 +463,25 @@ function act(id: SelectionBarAction, button: HTMLElement): void {
   // Typical names run long ("A5 Door, Card Reader, Electric Strike"): a wider list shows them whole.
   else if (id === "typical") menu(typicalRows(d, deviceIdsOf(pick)), true);
   else if (id === "status") menu(statusRows(d, deviceIdsOf(pick)), true);
+  else if (id === "more") openPickMenu(at.left, at.bottom + 4, () => whereOf(want)?.protectedBoxes ?? []);
+}
+
+/** The Line and Fill cards, and a Text box's size and bold. */
+function restyle(button: HTMLElement): void {
+  const want = wanted();
+  const style = want ? styleOf(want) : null;
+  if (!want || !style) return;
+  const card = button.dataset.selStyle;
+  if (card === "line" || card === "fill") return toggleStyleCard(card, style, (why) => say(why, "error"));
+  if (!style.text) return;
+  const target = { sheetId: want.d.sheet.id, shapeIds: style.ids };
+  if (button.dataset.selText === "bold") {
+    const weight = style.text.bold ? "regular" : "bold";
+    return run({ type: "setTextLook", ...target, look: { weight } }, weight === "bold" ? "Text bold" : "Text regular");
+  }
+  if (style.text.sizePt === null) return say("These boxes have different text sizes. Pick one box, or set the size in the panel.", "error");
+  const sizePt = stepTextSize(style.text.sizePt, button.dataset.selText === "larger" ? 1 : -1);
+  if (sizePt !== null) run({ type: "setTextSize", ...target, sizePt }, `Text at ${textSizeLabel(sizePt)}`);
 }
 
 let queued = false;
@@ -469,10 +501,11 @@ export function bindSelectionBar(): void {
   // Collapse menu or Expand menu adds or takes away the bar's last button without a repaint.
   propsFold.onChange(() => soon());
   document.addEventListener("click", (event) => {
-    const button = event.target instanceof Element ? event.target.closest<HTMLElement>("[data-sel-bar]") : null;
+    const button = event.target instanceof Element ? event.target.closest<HTMLElement>("[data-sel-bar], [data-sel-style], [data-sel-text]") : null;
     if (!button) return;
     event.preventDefault();
     event.stopPropagation();
+    if (!button.dataset.selBar) return restyle(button);
     act(button.dataset.selBar as SelectionBarAction, button);
   });
   // A press on the canvas (or on the table the rows came from) hides the bar until the button

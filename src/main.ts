@@ -335,7 +335,7 @@ import { deleteToast, keepDeleteChoice } from "./document/delete-choice.ts";
 import { bindEditKeys } from "./sheet/edit-keys.ts";
 import { bindCanvasMenu } from "./sheet/context-menu-bind.ts";
 import { bindMinimap } from "./sheet/minimap.ts";
-import { bindSelectionBar } from "./sheet/selection-bar.ts";
+import { bindSelectionBar, paintSelectionBar } from "./sheet/selection-bar.ts";
 import type { DeskFocus } from "./sheet/title-block.ts";
 import { installDockFit } from "./shell/dock-fit.ts";
 import { installSheetManage } from "./sheet/sheet-bind.ts";
@@ -4340,6 +4340,8 @@ function render(): void {
     restoreStill();
     restoreScroll();
   }
+  // A paint that kept the desk bound nothing again: the bar shows the pick's new color, line or fill here.
+  if (document.querySelector("[data-selection-bar]")) paintSelectionBar();
   markNotesSettling();
   settleNotesNow();
   warmWhenIdle();

@@ -1,0 +1,213 @@
+/* The selection bar's color, line, fill and words buttons and their two cards
+   (selection-bar-style.ts): Survey's quick bar, size for size. */
+
+.sel-swatch {
+  display: block;
+  width: 20px;
+  height: 20px;
+  border: 1px solid var(--hairline-strong);
+  border-radius: var(--r-control);
+  background: var(--swatch, var(--paper));
+}
+
+/* The outline's color shows as a frame, the fill's as a filled square. */
+.sel-swatch.is-ring {
+  border: 4px solid var(--swatch, var(--hairline-strong));
+  background: transparent;
+  box-shadow: 0 0 0 1px var(--hairline-strong);
+}
+
+.sel-swatch.is-none,
+.sel-dot.is-none {
+  background:
+    linear-gradient(to top right, transparent calc(50% - 0.75px), var(--error) calc(50% - 0.75px), var(--error) calc(50% + 0.75px), transparent calc(50% + 0.75px)),
+    var(--paper);
+}
+
+.sel-swatch.is-mixed {
+  background: repeating-linear-gradient(45deg, var(--fill) 0 3px, var(--hairline-strong) 3px 4px);
+}
+
+.sel-line {
+  width: 20px;
+  height: 20px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.75;
+  stroke-linecap: butt;
+}
+
+.sel-line.is-dots {
+  stroke-linecap: round;
+}
+
+.sel-size {
+  min-width: 40px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+#app .sel-bar-btn.is-open,
+#app .sel-bar-btn.is-on {
+  background: var(--pressed);
+  color: var(--ink);
+}
+
+.sel-style-card {
+  z-index: calc(var(--z-popover) + 20);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 196px;
+  padding: 6px;
+  border-radius: var(--r-menu);
+  background: var(--panel);
+  box-shadow: var(--shadow-popover);
+  color: var(--ink-body);
+  font-family: var(--font-ui);
+  --sel-card-from: -8px;
+  animation: sel-card-in var(--motion-menu) var(--ease-out) both;
+}
+
+.sel-style-card[data-side="top"] {
+  --sel-card-from: 8px;
+}
+
+@keyframes sel-card-in {
+  from {
+    opacity: 0;
+    transform: translateY(var(--sel-card-from));
+  }
+}
+
+.sel-widths,
+.sel-opacities {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
+  gap: 2px;
+}
+
+.sel-opacities,
+.sel-dashes {
+  padding-top: 6px;
+  border-top: 1px solid var(--hairline-mid);
+}
+
+.sel-dashes {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.sel-width,
+.sel-dash {
+  margin: 0;
+  border: 0;
+  border-radius: 5px;
+  background: transparent;
+  color: var(--ink-body);
+  cursor: pointer;
+  transition: background-color var(--motion-state) var(--ease-out), color var(--motion-state) var(--ease-out);
+}
+
+.sel-width {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  min-width: 32px;
+  height: 36px;
+  padding: 4px 0 3px;
+  font: var(--weight-medium) 10px / 1 var(--font-ui);
+}
+
+.sel-width-line {
+  width: 18px;
+  margin-top: 6px;
+  border-radius: 3px;
+  background: currentColor;
+}
+
+.sel-opacity {
+  width: 18px;
+  height: 10px;
+  margin-top: 3px;
+  border-radius: 2px;
+  background: currentColor;
+}
+
+.sel-dash {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 30px;
+  padding: 0 8px;
+  font: var(--weight-regular) 13px / 1 var(--font-ui);
+  text-align: left;
+}
+
+.sel-dash .sel-line {
+  width: 28px;
+  height: 28px;
+}
+
+@media (hover: hover) {
+  .sel-width:hover,
+  .sel-dash:hover {
+    background: var(--fill);
+    color: var(--ink);
+  }
+}
+
+.sel-width.is-on,
+.sel-dash.is-on {
+  background: var(--pressed);
+  color: var(--ink);
+}
+
+.sel-width:active,
+.sel-dash:active {
+  background: var(--pressed);
+  color: var(--ink);
+  transition: none;
+}
+
+.sel-dots {
+  display: grid;
+  grid-template-columns: repeat(7, 22px);
+  justify-content: center;
+  gap: 6px;
+  padding: 2px;
+}
+
+.sel-dot {
+  width: 22px;
+  height: 22px;
+  margin: 0;
+  padding: 0;
+  border: 1px solid var(--hairline-strong);
+  border-radius: var(--r-control);
+  background: var(--swatch, var(--paper));
+  cursor: pointer;
+}
+
+.sel-dot:hover {
+  border-color: var(--ink-faint);
+}
+
+.sel-dot:active {
+  border-color: var(--ink);
+}
+
+.sel-dot.is-on {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+.sel-width:focus-visible,
+.sel-dash:focus-visible,
+.sel-dot:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+}
