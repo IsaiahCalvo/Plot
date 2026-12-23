@@ -1504,7 +1504,7 @@ function openMoveCopy(paths: readonly string[], kind: "move" | "copy"): void {
   });
 }
 
-/** Move or copy documents into a project kept on this device: the names of those that went. */
+/** Move or copy documents into a project kept on this device: how many went. */
 async function moveCopyFiles(paths: readonly string[], kind: "move" | "copy", project: { readonly id: string }): Promise<number> {
   const folder = localGroupFolder(project.id);
   if (!folder) return 0;
