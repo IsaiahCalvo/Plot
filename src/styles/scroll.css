@@ -165,7 +165,7 @@ html.has-whole-set .region-desk .scroll-rails {
   display: none;
 }
 
-/* Keyboard shortcuts' grid keeps its width when it starts to scroll, so its columns don't shift (#816). */
-.keys-grid {
+/* Keyboard shortcuts keeps its width when it starts to scroll (#816). */
+.keys-dialog {
   scrollbar-gutter: stable;
 }
