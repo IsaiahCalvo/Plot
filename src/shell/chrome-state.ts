@@ -54,6 +54,8 @@ export type ChromeState = {
   drawRepeat: DrawRepeat;
   /** Survey's two erasers: Full takes a whole Pen stroke, Partial cuts it where the drag passed. */
   eraseWhole: boolean;
+  /** How wide the eraser is, in points of the Page, 1 to 100 (Survey). */
+  erasePt: number;
 };
 
 export type DrawRepeat = "once" | "loop";
@@ -71,6 +73,7 @@ function initial(): ChromeState {
     lastCommand: null,
     drawRepeat: "loop",
     eraseWhole: false,
+    erasePt: 20,
   };
 }
 
@@ -92,6 +95,18 @@ export function toggleDrawRepeat(): DrawRepeat {
   const next: DrawRepeat = state.drawRepeat === "once" ? "loop" : "once";
   setChromeState({ drawRepeat: next });
   return next;
+}
+
+/** Half the eraser's width, in inches of the Page. */
+export function eraseRadiusIn(): number {
+  return state.erasePt / 2 / 72;
+}
+
+/** Survey keeps the eraser between 1 and 100 points wide. Words that are no number change nothing. */
+export function setErasePt(words: string): number {
+  const typed = Math.round(Number.parseFloat(words));
+  if (Number.isFinite(typed)) setChromeState({ erasePt: Math.min(100, Math.max(1, typed)) });
+  return state.erasePt;
 }
 
 /** Rayon: clicking the active rail icon closes the panel; another icon swaps it. */

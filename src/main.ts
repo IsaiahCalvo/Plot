@@ -237,7 +237,7 @@ import { wallDrawAction, wallDrawStatus } from "./sheet/wall-tools.ts";
 import { setFocusedOpening } from "./sheet/wall-focus.ts";
 import { isWall } from "./document/wall-actions.ts";
 import { applyChromeState, bindAppFrame, closeOverlaidLeftPanel, closePhoneDrawer } from "./shell/bind-chrome.ts";
-import { chromeState, openLeftPanel, setChromeState, toggleDrawRepeat, type DrawRepeat } from "./shell/chrome-state.ts";
+import { chromeState, eraseRadiusIn, openLeftPanel, setChromeState, setErasePt, toggleDrawRepeat, type DrawRepeat } from "./shell/chrome-state.ts";
 import { openCommandLine } from "./shell/command-line.ts";
 import { allCommands, commandById, exactShortName, registerCommand, registerFinder, runCommand } from "./shell/command-registry.ts";
 import { findItemCommands, hiddenDeviceWords } from "./shell/find-commands.ts";
@@ -10030,14 +10030,14 @@ async function eraseAt(xIn: number, yIn: number): Promise<void> {
   const hit = hitAt({ sheet, devices: state.document.devices, xIn, yIn, kinds: ["shape", "device"] });
   const shape = hit?.item.kind === "shape" ? sheet.shapes.find((one) => one.id === hit.item.id) : undefined;
   if (!hit || shape?.geom.kind === "pen") {
-    await erase({ type: "partialErase", sheetId: sheet.id, path: [{ xIn, yIn }], whole: chromeState().eraseWhole });
+    await erase({ type: "partialErase", sheetId: sheet.id, path: [{ xIn, yIn }], whole: chromeState().eraseWhole, radiusIn: eraseRadiusIn() });
     return;
   }
   await erase({ type: "eraseAt", sheetId: sheet.id, xIn, yIn });
 }
 
 async function partialErase(path: readonly { xIn: number; yIn: number }[]): Promise<void> {
-  if (state.selectedSheetId) await erase({ type: "partialErase", sheetId: state.selectedSheetId, path, whole: chromeState().eraseWhole });
+  if (state.selectedSheetId) await erase({ type: "partialErase", sheetId: state.selectedSheetId, path, whole: chromeState().eraseWhole, radiusIn: eraseRadiusIn() });
 }
 
 async function erase(action: Extract<PlotAction, { type: "eraseAt" | "partialErase" }>): Promise<void> {
@@ -10888,6 +10888,12 @@ function typeAnywhere(event: KeyboardEvent): boolean {
     openCommandLine(event.key);
     return true;
   }
+  if (matchesShortcut(event, "erase-partial") && !isDrafting()) {
+    event.preventDefault();
+    setEraseWhole(false);
+    armDeskTool("erase");
+    return true;
+  }
   const key = event.key.toLowerCase();
   if (!/^[a-z]$/.test(key) || event.shiftKey) {
     return false;
@@ -10991,8 +10997,32 @@ function bindToastGoSheet(): void {
   });
 }
 
+/** Survey's eraser settings: Full or Partial, and its width. */
+function setEraseWhole(whole: boolean): void {
+  setChromeState({ eraseWhole: whole });
+  document.querySelectorAll<HTMLButtonElement>("[data-erase-kind]").forEach((button) => {
+    button.setAttribute("aria-pressed", String((button.dataset.eraseKind === "full") === whole));
+  });
+}
+
+function bindEraserSettings(): void {
+  document.addEventListener("click", (event) => {
+    const button = event.target instanceof Element ? event.target.closest<HTMLElement>("[data-erase-kind]") : null;
+    if (button) setEraseWhole(button.dataset.eraseKind === "full");
+  });
+  const sizeField = (event: Event): HTMLInputElement | null => (event.target instanceof HTMLInputElement && event.target.matches("[data-erase-size]") ? event.target : null);
+  document.addEventListener("change", (event) => {
+    const field = sizeField(event);
+    if (field) field.value = String(setErasePt(field.value));
+  });
+  document.addEventListener("keydown", (event) => {
+    if (event.key === "Enter") sizeField(event)?.blur();
+  });
+}
+
 function bindDrawRepeat(): void {
   bindToastGoSheet();
+  bindEraserSettings();
   document.addEventListener("click", (event) => {
     const button = event.target instanceof Element ? event.target.closest<HTMLElement>("[data-draw-repeat]") : null;
     const value = button?.dataset.drawRepeat;

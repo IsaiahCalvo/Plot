@@ -977,7 +977,7 @@ export type PlotAction =
    * Text boxes, Callouts, Dimension words, Keynotes and a Device's free text fields. `hitIds`: only those hits.
    */
   | { readonly type: "replaceText"; readonly find: string; readonly with: string; readonly matchCase?: boolean; readonly wholeWord?: boolean; readonly hitIds?: readonly string[] }
-  | { readonly type: "partialErase"; readonly sheetId: string; readonly path: readonly DrawPoint[]; readonly whole?: boolean }
+  | { readonly type: "partialErase"; readonly sheetId: string; readonly path: readonly DrawPoint[]; readonly whole?: boolean; readonly radiusIn?: number }
   | { readonly type: "trimAt"; readonly sheetId: string; readonly xIn: number; readonly yIn: number; readonly zoom?: number }
   | { readonly type: "trimShape"; readonly sheetId: string; readonly shapeId: string; readonly point: DrawPoint }
   | { readonly type: "editVerb"; readonly sheetId: string; readonly edit: EditVerb }

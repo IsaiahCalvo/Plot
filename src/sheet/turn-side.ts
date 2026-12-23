@@ -2,7 +2,8 @@ import { FLOATING_CHROME } from "./selection-bar-pick.ts";
 
 /**
  * Which side of the frame the rotate handle hangs on: Survey's rule (rotateGrabberRoom.js, KAL-968).
- * It hangs below. When the desk's own bars cover that spot, or it falls out of view, it goes above
+ * It hangs below. When the desk's own bars cover that spot, or it falls out of view
+ * or past the edge of the plan frame or Page (which cuts it off), it goes above
  * the frame; when neither side is free it stays, so it never flickers. The kit paints it below with
  * the way to the other side in `data-flip` (handle-svg.ts).
  */
@@ -12,9 +13,15 @@ const place = { key: "", flips: 0, above: false };
 /** The selection bar and the degree box move out of the handle's way by themselves, so they never count. */
 const MOVES_ASIDE = "[data-selection-bar], .turn-pill, [data-turn-pill]";
 
-function spotFree(desk: Element, x: number, y: number, radius: number): boolean {
-  const view = desk.getBoundingClientRect();
-  if (y + radius > view.bottom || y - radius < view.top || x < view.left || x > view.right) return false;
+/** What cuts the handle off: the desk, and the Page and plan frame it is drawn inside. */
+function holders(desk: Element, group: Element): Element[] {
+  return [desk, group.closest(".paper"), group.closest(".viewport-hit")].filter((node): node is Element => Boolean(node));
+}
+
+function spotFree(desk: Element, views: readonly DOMRect[], x: number, y: number, radius: number): boolean {
+  for (const view of views) {
+    if (y + radius > view.bottom || y - radius < view.top || x < view.left || x > view.right) return false;
+  }
   const top = desk.ownerDocument.elementsFromPoint(x, y).find((node) => !node.closest(MOVES_ASIDE));
   return !top || (desk.contains(top) && !top.closest(FLOATING_CHROME));
 }
@@ -40,6 +47,7 @@ export function placeTurnHandle(desk: Element): void {
     const box = knob.getBoundingClientRect();
     return { x: box.left + box.width / 2, y: box.top + box.height / 2, r: Math.max(box.width, box.height) / 2 };
   };
+  const views = holders(desk, group).map((node) => node.getBoundingClientRect());
   put(group, false);
   const below = middle();
   put(group, true);
@@ -51,8 +59,8 @@ export function placeTurnHandle(desk: Element): void {
   }
   const next = turnSide({
     above: place.above,
-    belowFree: () => spotFree(desk, below.x, below.y, below.r),
-    aboveFree: () => spotFree(desk, above.x, above.y, above.r),
+    belowFree: () => spotFree(desk, views, below.x, below.y, below.r),
+    aboveFree: () => spotFree(desk, views, above.x, above.y, above.r),
   });
   if (next !== place.above && place.flips < MAX_FLIPS_PER_PLACE) {
     place.flips += 1;

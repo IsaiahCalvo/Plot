@@ -1172,6 +1172,11 @@ button:disabled,
   width: 116px;
 }
 
+/* The eraser's width sits beside Full and Partial, and takes three digits. */
+.command-modes .arg-pill {
+  width: 84px;
+}
+
 .arg-pill:focus-within {
   border-color: var(--ink-muted);
   background: var(--fill-2);

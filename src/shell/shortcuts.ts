@@ -77,6 +77,7 @@ export function shortcutGroups(): readonly Group[] {
       title: "Modify",
       rows: [
         ...tools(["move", "copy", "rotate", "scale", "mirror", "trim", "offset", "fillet", "erase"]),
+        keys("erase-partial"),
         ["Edit selected text or Tag, or rename the open Page", "F2"],
         keys("delete"),
         keys("undo"),

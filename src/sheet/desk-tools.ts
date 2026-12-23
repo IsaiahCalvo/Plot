@@ -114,8 +114,7 @@ import {
   repaintCalibrateForm,
 } from "./desk-underlay.ts";
 import { erasedWhole } from "../document/draw.ts";
-import { ERASE_RADIUS_IN } from "../document/ink.ts";
-import { chromeState } from "../shell/chrome-state.ts";
+import { chromeState, eraseRadiusIn } from "../shell/chrome-state.ts";
 import { leavesPicked } from "./draft-look.ts";
 import { clearErase, eraseCursor, lightErased, paintEraseTrail } from "./erase-look.ts";
 import {
@@ -344,8 +343,8 @@ export function bindUnderlay(input: {
   /** Survey's band along the drag, and the marks it will take whole lit up. */
   const paintErase = (): void => {
     if (!eraseSwipe || !drawOverlay) return;
-    paintEraseTrail(drawOverlay, eraseSwipe, ERASE_RADIUS_IN, worldScale());
-    lightErased(input.desk, erasedWhole(input.sheet, eraseSwipe, chromeState().eraseWhole));
+    paintEraseTrail(drawOverlay, eraseSwipe, eraseRadiusIn(), worldScale());
+    lightErased(input.desk, erasedWhole(input.sheet, eraseSwipe, chromeState().eraseWhole, eraseRadiusIn()));
   };
 
   // Read at event time: a patch paint moves the document on without a rebind.

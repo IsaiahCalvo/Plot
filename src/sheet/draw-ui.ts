@@ -413,7 +413,7 @@ export function commandPrompt(tool: DeskTool, pending: number): string {
     return editSession()?.tool === tool ? promptNow(0) : editPromptText(tool as EditTool, { picking: false, step: 0, picked: 0 });
   }
   if (tool === "erase") {
-    return "Click what to erase";
+    return "Click or drag over what to erase";
   }
   if (tool === "opening") {
     return openingPrompt();

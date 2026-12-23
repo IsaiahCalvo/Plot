@@ -124,9 +124,20 @@ function repeatSegHtml(): string {
   return `<div class="seg" role="group" aria-label="After one Annotation">${toggle("data-draw-repeat", "once", "Once", repeat === "once")}${toggle("data-draw-repeat", "loop", "Loop", repeat === "loop")}</div>`;
 }
 
+/** Survey's two erasers and the eraser's width. */
+function eraserCardHtml(): string {
+  const { eraseWhole, erasePt } = chromeState();
+  const kind = (value: string, label: string, on: boolean): string =>
+    toggle("data-erase-kind", value, label, on).replaceAll(`"${label}"`, `"${label} Eraser"`);
+  return `<div class="command-card command-modes"><div class="seg" role="group" aria-label="Eraser type">${kind("full", "Full", eraseWhole)}${kind("partial", "Partial", !eraseWhole)}</div><span class="seg-rule" aria-hidden="true"></span><label class="arg-pill"><span class="arg-label">Size</span><input data-erase-size data-kind="whole" inputmode="numeric" autocomplete="off" spellcheck="false" value="${erasePt}" /><span class="arg-unit">pt</span></label></div>`;
+}
+
 function modesCardHtml(tool: DeskTool, circle: CircleConstruction, arc: ArcConstruction): string {
   if (isEditTool(tool)) {
     return editModesCardHtml();
+  }
+  if (tool === "erase") {
+    return eraserCardHtml();
   }
   const construction = constructionSegHtml(tool, circle, arc) || wallModesHtml(tool) || pathwayModesHtml(tool) || splineModesHtml(tool) || polylineModesHtml(tool) || shapeModesHtml(tool);
   const repeat = isDrawTool(tool) || tool === "opening" || tool === "zone" ? repeatSegHtml() : "";

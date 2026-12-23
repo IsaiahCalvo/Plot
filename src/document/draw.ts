@@ -514,28 +514,32 @@ const ERASE_BY_CLICK: ReadonlySet<string> = new Set(["wall", "zone", "matchline"
  * The marks a drag of the eraser takes whole, as in Survey: any mark it touches but ink, which it
  * cuts. With `whole` the ink goes whole too (Survey's Full eraser).
  */
-export function erasedWhole(sheet: Sheet, path: readonly Point[], whole = false): string[] {
+export function erasedWhole(sheet: Sheet, path: readonly Point[], whole = false, radiusIn = ERASE_RADIUS_IN): string[] {
   const steps = path.flatMap((point, index) => {
     const from = path[index - 1];
     if (!from) return [point];
-    const count = Math.max(1, Math.ceil(distance(from, point) / (ERASE_RADIUS_IN / 2)));
+    const count = Math.max(1, Math.ceil(distance(from, point) / (radiusIn / 2)));
     return Array.from({ length: count }, (_, i) => ({ xIn: from.xIn + ((point.xIn - from.xIn) * (i + 1)) / count, yIn: from.yIn + ((point.yIn - from.yIn) * (i + 1)) / count }));
   });
   return sheet.shapes
     .filter((shape) => !ERASE_BY_CLICK.has(shape.geom.kind) && (whole || shape.geom.kind !== "pen"))
     .filter((shape) => !isLayerLocked(sheet.layerStates, shape.layerId) && !isLayerHidden(sheet.layerStates, shape.layerId))
-    .filter((shape) => steps.some((point) => distanceToShape(point, shape) <= ERASE_RADIUS_IN + shape.stroke.weightIn / 2))
+    .filter((shape) => steps.some((point) => distanceToShape(point, shape) <= radiusIn + shape.stroke.weightIn / 2))
     .map((shape) => shape.id);
 }
 
 /** A drag of the eraser: ink is cut where it passed, and any other mark it touched goes whole. */
-export function partialEraseOn(sheet: Sheet, input: { path: readonly Point[]; whole?: boolean }): Sheet {
+export function partialEraseOn(sheet: Sheet, input: { path: readonly Point[]; whole?: boolean; radiusIn?: number }): Sheet {
   refuseLocked(sheet, "erase");
   if (!Array.isArray(input.path) || input.path.length < 1) {
     throw new Error("Drag over what you want to erase");
   }
   const path = input.path.map((point, index) => requirePoint(point, `Erase point ${index + 1}`));
-  const gone = erasedWhole(sheet, path, input.whole === true);
+  const radiusIn = input.radiusIn ?? ERASE_RADIUS_IN;
+  if (!(radiusIn > 0)) {
+    throw new Error("Eraser size must be more than 0");
+  }
+  const gone = erasedWhole(sheet, path, input.whole === true, radiusIn);
   const base = gone.reduce((next, id) => deleteShapeOn(next, id), sheet);
   if (input.whole) return base;
   const next: Shape[] = [];
@@ -546,7 +550,7 @@ export function partialEraseOn(sheet: Sheet, input: { path: readonly Point[]; wh
       continue;
     }
     const ink = shape.geom.points;
-    const pieces = carvePolyline(ink, path, ERASE_RADIUS_IN);
+    const pieces = carvePolyline(ink, path, radiusIn);
     const same = pieces.length === 1 && pieces[0]!.length === ink.length && pieces[0]!.every((point, index) => samePoint(point, ink[index]!));
     if (same) {
       next.push(shape);
