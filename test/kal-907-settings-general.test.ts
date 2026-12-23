@@ -295,7 +295,7 @@ describe("Settings > General > Account > Delete account (KAL-907, Survey's)", ()
   it("the words: Survey's two dialogs, and one sentence that it is the account for all three apps", () => {
     expect(DELETE_ACCOUNT_PROMPT.title).toBe("Delete account");
     expect(DELETE_ACCOUNT_PROMPT.message).toBe(
-      "This permanently removes your account, your documents, projects, issues, survey photos and audio, and the Walkthru walks you own. Documents other people own stay with them, and walks in a shared Walkthru organization go to its next member. It is one account for Survey, Walkthru and Plot, so it is removed from all three.",
+      "This permanently removes your account, your documents, projects, issues, survey photos and audio, and the Walkthru walks you own, also for everyone you shared them with. Documents other people own stay with them, and walks in a shared Walkthru organization go to its next member. It is one account for Survey, Walkthru and Plot, so it is removed from all three.",
     );
     expect(DELETE_ACCOUNT_PROMPT.label).toBe("Type DELETE to continue");
     expect(DELETE_ACCOUNT_PROMPT.confirm).toBe("Continue");

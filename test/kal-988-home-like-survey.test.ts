@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { archiveMatches, archivePageHtml, archiveToolsHtml, bulkMenuHtml, docMenuHtml, docRowHtml } from "../src/shell/home-docs.ts";
+import { archiveMatches, archivePageHtml, archiveToolsHtml, bulkMenuHtml, docMenuHtml, docRowHtml, homeLoadErrorHtml } from "../src/shell/home-docs.ts";
 import { nextSelection } from "../src/shell/home-ledger.ts";
 import { movedIds } from "../src/shell/home-project-drag.ts";
 import { renderShortcutSheetHtml } from "../src/shell/shortcuts.ts";
@@ -184,5 +184,14 @@ describe("Archive", () => {
     expect(ask).toContain('title: "Delete forever?"');
     expect(ask).toContain('busy: "Deleting…"');
     expect(readFileSync("src/shell/home-dialog.ts", "utf8")).toContain("dialog.hold(true)");
+  });
+});
+
+describe("a list that could not load", () => {
+  it("says so with Try again, and keeps the files already on screen", () => {
+    expect(homeLoadErrorHtml("documents")).toMatch(/role="alert"[^]*Couldn't load documents\. Check your connection and try again\.[^]*Try again</);
+    const list = main.slice(main.indexOf("async function refreshAllPlots("), main.indexOf("function fileNameFromRelativePath("));
+    expect(list).toContain("state.plotsFailed = true;");
+    expect(list).not.toContain("state.plots = [];");
   });
 });

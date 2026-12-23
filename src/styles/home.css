@@ -2473,6 +2473,8 @@
 
 /* P58, P59: Survey's EmptyState. */
 .home-empty { box-sizing: border-box; }
+.home-load-error { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; min-height: 220px; padding: 24px; box-sizing: border-box; text-align: center; }
+.home-load-error > p { margin: 0; color: var(--ink); font-size: 13px; }
 .home-empty-in {
   display: flex;
   flex-direction: column;
@@ -2718,7 +2720,8 @@ html[data-home-undo-open] .home-toast-stack:not(.is-undo) { bottom: calc(68px + 
   color: var(--ink);
   font: 13px var(--font-ui);
 }
-.home-dialog-field:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
+/* Survey's: a click or a dialog's own first focus only firms the edge; the keys bring the 2px ring (chrome.css). */
+.home-dialog-field:focus { outline: none; border-color: var(--ink-muted); }
 @media (max-device-width: 599px), (max-device-height: 599px) {
   .home-dialog-field { font-size: 16px; }
   .home-dialog-btn { min-height: 44px; }
@@ -3016,7 +3019,7 @@ a.home-dialog-btn { display: inline-flex; align-items: center; box-sizing: borde
 .home-import-link { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: stretch; gap: 6px; margin-top: 10px; }
 .home-import-link label { grid-column: 1 / -1; margin: 0; color: var(--ink-body); font-size: 12px; }
 .home-import-link input { margin: 0; box-sizing: border-box; min-width: 0; min-height: 36px; padding: 4px 9px; border: 1px solid var(--edge); border-radius: 6px; background: var(--desk); color: var(--ink); font: 13px var(--font-ui); }
-.home-import-link input:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
+.home-import-link input:focus { outline: none; border-color: var(--ink-muted); }
 .home-import-drop {
   display: flex;
   align-items: center;

@@ -45,7 +45,7 @@ import { bindJobTemplates, jobFromPickedTemplate, jobTemplateDocument, jobTempla
 import { projectDropListHtml, readProjectOrder, writeProjectOrder } from "./shell/home.ts";
 import { countHtml, homeCount, accountInitials, accountMenuHtml, accountMenuState, accountName, avatarFill, sectionMenuState, setAccountMenu, setSectionMenu, bindHomeLibrary, homeProjects, toggleHomeLabels, LOCAL_DRAWINGS, localGroupFolder, homeProjectId, homeProjectMessage, homeLibraryCountText, homeTypicalsHtml, projectsHtml, type HomeDestination } from "./shell/home.ts";
 import { listProjectMembers } from "./suite/suite-account.ts";
-import { archiveDir, archiveMatches, bulkMenuHtml, docName, editedDate, formatSize, phoneMetaText, projectTeam, setProjectTeam, teamHtml } from "./shell/home-docs.ts";
+import { archiveDir, archiveMatches, bulkMenuHtml, docName, editedDate, formatSize, homeLoadErrorHtml, phoneMetaText, projectTeam, setProjectTeam, teamHtml } from "./shell/home-docs.ts";
 import { bindSwipeRows, isPhone as isPhoneHome, openDetailsSheet, pushBackLayer, showMenuHtml, type SwipeAction } from "./shell/home-phone.ts";
 import { previewSlotHtml } from "./shell/home-preview.ts";
 import { DOCS_VIEWS, docsNavHasActive, docsNavOpenNow, docsViewCounts, inDocsView, PHONE_DEVICE_QUERY, previewPaneFits, readDocsView, toggleDocsNav, type DocsView } from "./shell/home-docs-nav.ts";
@@ -429,6 +429,8 @@ type AppState = {
   plots: LandingPlot[];
   /** False until the first job list comes back: the Projects page shows skeleton rows, not "No Projects yet". */
   plotsListed: boolean;
+  /** The last try at the list failed: with nothing to show, Home says so instead of "No documents yet". */
+  plotsFailed: boolean;
   canDeletePlots: boolean;
   fileDialog: FileDialog;
   status: string;
@@ -477,6 +479,7 @@ const state: AppState = {
   jobFolders: [],
   plots: [],
   plotsListed: false,
+  plotsFailed: false,
   canDeletePlots: false,
   fileDialog: null,
   status: "",
@@ -3275,7 +3278,22 @@ function phoneSearchWords(): void {
 }
 
 /** Home's round-4 controls: one click and one change listener on the page, bound after each paint. */
+/** Home could not load its files: the card says so with Try again (Survey's HubLoadError), never "No documents yet". */
+function showHomeLoadError(): void {
+  const page = document.querySelector<HTMLElement>("[data-home-page]");
+  const name = page?.dataset.homePage ?? "";
+  if (!page || !state.plotsFailed || state.plots.length || !["documents", "projects", "archive"].includes(name) || page.querySelector(".home-row")) return;
+  page.innerHTML = homeLoadErrorHtml(name);
+  document.querySelector(".home-count-band")?.replaceChildren();
+  page.querySelector<HTMLButtonElement>("[data-home-reload]")?.addEventListener("click", () => {
+    state.plotsListed = false;
+    render();
+    void refreshAllPlots({ quiet: true });
+  });
+}
+
 function bindHomeExtras(): void {
+  showHomeLoadError();
   watchHomeExtras();
   watchHomeTyping();
   watchHomeDrop();
@@ -11925,6 +11943,7 @@ async function refreshAllPlots(input?: { quiet?: boolean }): Promise<void> {
     if (ask !== plotsAsked) return;
     state.plots = listed.plots;
     state.plotsListed = true;
+    state.plotsFailed = false;
     state.canDeletePlots = Boolean(listed.canDelete);
     // Shared jobs saved since Survey's list last heard of them go now (KAL-580).
     void sendShared();
@@ -11937,8 +11956,9 @@ async function refreshAllPlots(input?: { quiet?: boolean }): Promise<void> {
     }
   } catch (error) {
     if (ask !== plotsAsked) return;
-    state.plots = [];
+    // The list already on screen stays (Survey's): one failed read never takes the files off the page.
     state.plotsListed = true;
+    state.plotsFailed = true;
     if (!input?.quiet) {
       setStatus(error instanceof Error ? error.message : "Plot can't list the job files", "error");
     }

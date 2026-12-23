@@ -199,7 +199,6 @@
 }
 .dialog-backdrop .suite-auth.suite-auth .suite-auth-field > input::placeholder { color: var(--ink-off); }
 .dialog-backdrop .suite-auth.suite-auth .suite-auth-field > input:focus { border-color: var(--ink-muted); }
-.dialog-backdrop .suite-auth.suite-auth .suite-auth-field > input:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
 .dialog-backdrop .suite-auth.suite-auth .suite-auth-field > input:disabled { background: var(--panel); color: var(--ink-off); cursor: not-allowed; }
 .suite-auth-forgot { grid-row: 1; grid-column: 2; font-size: 12px; font-weight: 500; text-decoration: none; }
 .suite-auth-forgot:hover { text-decoration: underline; }

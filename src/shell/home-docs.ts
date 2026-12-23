@@ -389,6 +389,11 @@ export function homeEmptyStateHtml(input: {
   return `<div class="home-empty" style="padding-top:${input.pad ?? 48}px" role="status"><div class="home-empty-in"><span class="home-empty-tile${input.glyph === "sDoc" ? " is-doc" : ""}" aria-hidden="true">${icon(input.glyph, 20)}</span>${words}${action}${secondary}</div></div>`;
 }
 
+/** A list that could not load, in Survey's words and with its one button. */
+export function homeLoadErrorHtml(name: string): string {
+  return `<section class="home-load-error" role="alert"><p>Couldn't load ${name === "archive" ? "Archive" : esc(name)}. Check your connection and try again.</p><button type="button" class="p-btn is-primary home-empty-action" data-home-reload>Try again</button></section>`;
+}
+
 /**
  * Survey's "N selected" pane (DocumentsLedger.jsx documents-bulk-pane, P18):
  * the Preview's place while two or more documents are picked with Ctrl or
