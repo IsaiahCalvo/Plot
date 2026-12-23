@@ -5,8 +5,8 @@ import type { DeskTool } from "../sheet/draw-ui.ts";
 import { allKeysText, bindingText, KEYMAP, keyText, matchesShortcut, MOD_TEXT, type ShortcutId } from "./keymap.ts";
 
 /**
- * The keyboard shortcut sheet (critique 3, finding 6): Rayon's "Keyboard
- * shortcuts  Alt Q", a two-column sheet grouped the way the dock is grouped.
+ * The keyboard shortcut sheet (critique 3, finding 6), Survey's list since
+ * KAL-988 (Rayon's two columns before), grouped the way the dock is grouped.
  * It opens from `?`, F1 and Alt Q, the rail's keyboard button, the menu's
  * Help row and the command line. Survey's letters read "R" and take
  * their tool at once; the rest read "W ↵", typed names Enter (or Space) runs.
@@ -137,7 +137,7 @@ export function renderShortcutSheetHtml(): string {
       <div class="dialog keys-dialog" role="dialog" aria-modal="true" aria-labelledby="keys-title">
         <div class="about-head">
           <h2 id="keys-title">Keyboard shortcuts</h2>
-          <button type="button" class="about-close" data-shortcut-close aria-label="Close">${icon("x", 14)}</button>
+          <button type="button" class="rw-x" data-shortcut-close aria-label="Close keyboard shortcuts">${icon("sClose", 13)}</button>
         </div>
         <div class="keys-grid" tabindex="0" aria-label="Shortcut list">${groups}</div>
       </div>
@@ -148,9 +148,9 @@ export function renderShortcutSheetHtml(): string {
 let opener: HTMLElement | null = null;
 
 export function closeShortcutSheet(): boolean {
-  const open = document.querySelector("[data-shortcut-sheet]");
+  const open = document.querySelector<HTMLElement>("[data-shortcut-sheet]");
   const had = open?.contains(document.activeElement) ?? false;
-  open?.remove();
+  open?.remove(); // dialog-fade.ts plays the exit
   window.removeEventListener("keydown", onKey, true);
   // Esc or the X shut the sheet and the keys fell on the next rail button, not the one that opened it.
   const back = opener;

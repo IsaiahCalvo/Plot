@@ -1,3 +1,4 @@
+import { focusByKey, focusKeyOf } from "./home-focus.ts";
 import { icon } from "./icons.ts";
 
 /**
@@ -14,10 +15,16 @@ import { icon } from "./icons.ts";
 export type HomeDialog = {
   readonly card: HTMLElement;
   close: () => void;
+  /** False from the moment it starts to leave. */
+  isOpen: () => boolean;
+  /** While its work runs nothing closes it (Survey's `busy`). */
+  hold: (busy: boolean) => void;
 };
 
 export type HomeDialogInput = {
   readonly title: string;
+  /** A small line over the title that says which dialog this is, when the title is a file's name (Survey's Move or copy). */
+  readonly eyebrow?: string;
   readonly message?: string;
   readonly bodyHtml?: string;
   readonly footerHtml?: string;
@@ -36,6 +43,8 @@ function esc(value: string): string {
   return value.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;");
 }
 
+export const homeDialogEsc = esc;
+
 let serial = 0;
 
 /** The markup, for tests and for openHomeDialog. */
@@ -44,7 +53,7 @@ export function homeDialogHtml(input: HomeDialogInput, id = "home-dialog"): stri
   const message = input.message ? `<p class="home-dialog-message" id="${id}-message">${esc(input.message)}</p>` : "";
   return `<div class="home-dialog-scrim" data-home-dialog-scrim>
     <${tag} class="home-dialog${input.className ? ` ${input.className}` : ""}" role="${input.role ?? "dialog"}" aria-modal="true" aria-labelledby="${id}-title"${input.message ? ` aria-describedby="${id}-message"` : ""} style="width:${input.width ?? 380}px" data-home-dialog>
-      <div class="home-dialog-head"><div class="home-dialog-heading"><h2 class="home-dialog-title" id="${id}-title">${esc(input.title)}</h2>${message}</div><button type="button" class="home-dialog-x" data-home-dialog-close aria-label="Close" data-tip="Close">${icon("sClose", 13)}</button></div>
+      <div class="home-dialog-head"><div class="home-dialog-heading">${input.eyebrow ? `<div class="home-dialog-eyebrow">${esc(input.eyebrow)}</div>` : ""}<h2 class="home-dialog-title" id="${id}-title">${esc(input.title)}</h2>${message}</div><button type="button" class="home-dialog-x" data-home-dialog-close aria-label="Close" data-tip="Close">${icon("sClose", 13)}</button></div>
       ${input.bodyHtml ? `<div class="home-dialog-body">${input.bodyHtml}</div>` : ""}
       ${input.footerHtml ? `<div class="home-dialog-foot">${input.footerHtml}</div>` : ""}
     </${tag}>
@@ -56,6 +65,7 @@ const FOCUSABLE = "button:not(:disabled), [href], input:not(:disabled), select:n
 /** Open a dialog over the page; it returns the card (to bind its parts) and its close. */
 export function openHomeDialog(input: HomeDialogInput): HomeDialog {
   const back = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+  const backKey = focusKeyOf(back);
   const id = `home-dialog-${++serial}`;
   const holder = document.createElement("div");
   holder.innerHTML = homeDialogHtml(input, id);
@@ -66,11 +76,12 @@ export function openHomeDialog(input: HomeDialogInput): HomeDialog {
   const wasInert = app?.inert ?? false;
   if (app) app.inert = true;
   let closed = false;
+  let busy = false;
   const onKey = (event: KeyboardEvent) => {
     if (event.key === "Escape") {
       event.preventDefault();
       event.stopPropagation();
-      close();
+      if (!busy) close();
     } else if (event.key === "Tab") {
       const items = [...card.querySelectorAll<HTMLElement>(FOCUSABLE)].filter((each) => each.getClientRects().length > 0);
       if (!items.length) return;
@@ -107,21 +118,41 @@ export function openHomeDialog(input: HomeDialogInput): HomeDialog {
     };
     card.addEventListener("animationend", once, { once: true });
     window.setTimeout(once, 300);
-    if (back?.isConnected) back.focus({ preventScroll: true });
+    if (back?.isConnected && back !== document.body) back.focus({ preventScroll: true });
+    else {
+      // The page was painted under the dialog: the control that took the opener's place.
+      if (card.contains(document.activeElement)) (document.activeElement as HTMLElement).blur();
+      // A file that moved has a new path, so its row is found as the picked one; else the page's title takes it.
+      if (!focusByKey(backKey) && backKey) {
+        const next = document.querySelector<HTMLElement>(".home-row.is-picked > [data-home-menu], .home-tile.is-picked > [data-home-menu]") ?? document.querySelector<HTMLElement>(".home-shell .landing-title");
+        next?.focus({ preventScroll: true });
+      }
+    }
   }
   document.addEventListener("keydown", onKey, true);
   // A press that starts and ends on the scrim closes it (Survey's onClick), not one that ends there from a drag.
   let downOnScrim = false;
   scrim.addEventListener("pointerdown", (event) => { downOnScrim = event.target === scrim; });
   scrim.addEventListener("click", (event) => {
-    if (event.target === scrim && downOnScrim && (input.scrimCloses?.() ?? true)) close();
+    if (event.target === scrim && downOnScrim && !busy && (input.scrimCloses?.() ?? true)) close();
   });
   card.querySelector("[data-home-dialog-close]")?.addEventListener("click", close);
   requestAnimationFrame(() => {
-    const first = card.querySelector<HTMLElement>("[autofocus], input:not(:disabled), textarea") ?? card.querySelector<HTMLElement>(".home-dialog-foot .is-primary, .home-dialog-foot .is-danger") ?? card.querySelector<HTMLElement>(FOCUSABLE);
+    // Survey's useFocusTrap: the field, else the first control. A question with no field starts on its ×, so an
+    // Enter held over from the menu never says yes to a delete.
+    const first = card.querySelector<HTMLElement>("[autofocus]") ?? card.querySelector<HTMLElement>("input:not(:disabled):not([type=file]), textarea, select:not(:disabled)") ?? card.querySelector<HTMLElement>(FOCUSABLE);
     first?.focus({ preventScroll: true });
   });
-  return { card, close };
+  return {
+    card,
+    close,
+    isOpen: () => !closed,
+    hold: (on) => {
+      busy = on;
+      const x = card.querySelector<HTMLButtonElement>("[data-home-dialog-close]");
+      if (x) x.disabled = on;
+    },
+  };
 }
 
 /**
@@ -129,20 +160,36 @@ export function openHomeDialog(input: HomeDialogInput): HomeDialog {
  * question, a sentence on what happens, then Cancel and the action. Resolves
  * true for the action, false for anything else.
  */
-export function homeConfirm(input: { title: string; message: string; confirm: string; danger?: boolean }): Promise<boolean> {
+export function homeConfirm(input: { title: string; message: string; confirm: string; danger?: boolean; strong?: string; busy?: string; run?: () => Promise<void> }): Promise<boolean> {
   return new Promise((resolve) => {
     let answer = false;
     const dialog = openHomeDialog({
       title: input.title,
       message: input.message,
       role: input.danger ? "alertdialog" : "dialog",
+      bodyHtml: input.strong ? `<strong class="home-dialog-strong">${esc(input.strong)}</strong>` : undefined,
       footerHtml: `<button type="button" class="home-dialog-btn" data-home-dialog-cancel>Cancel</button><button type="button" class="home-dialog-btn ${input.danger ? "is-danger" : "is-primary"}" data-home-dialog-ok>${esc(input.confirm)}</button>`,
       onClose: () => resolve(answer),
     });
-    dialog.card.querySelector("[data-home-dialog-cancel]")?.addEventListener("click", () => dialog.close());
-    dialog.card.querySelector("[data-home-dialog-ok]")?.addEventListener("click", () => {
+    const cancel = dialog.card.querySelector<HTMLButtonElement>("[data-home-dialog-cancel]")!;
+    const ok = dialog.card.querySelector<HTMLButtonElement>("[data-home-dialog-ok]")!;
+    cancel.addEventListener("click", () => dialog.close());
+    ok.addEventListener("click", () => {
+      if (ok.disabled) return;
       answer = true;
-      dialog.close();
+      if (!input.run) {
+        dialog.close();
+        return;
+      }
+      // Survey's: the question stays up while the work runs, its action says so, and it can't be shut or pressed twice.
+      dialog.hold(true);
+      cancel.disabled = true;
+      ok.disabled = true;
+      if (input.busy) ok.innerHTML = `<span class="home-spinner" aria-hidden="true"></span><span>${esc(input.busy)}</span>`;
+      void input.run().finally(() => {
+        dialog.hold(false);
+        dialog.close();
+      });
     });
   });
 }

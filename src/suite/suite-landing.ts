@@ -124,41 +124,45 @@ function behindHtml(dialog: Extract<SuiteDialog, { kind: "behind" }>): string {
 const CREATE_ACCOUNT_URL = `${SURVEY_ORIGIN}/?signup=1`;
 const FORGOT_PASSWORD_URL = `${WALKTHRU_ORIGIN}/auth?view=forgot`;
 
+/** Survey's AuthModal, part for part: the account words, email and password, then Google and Microsoft. */
 function signInHtml(dialog: Extract<SuiteDialog, { kind: "sign-in" }>): string {
   const off = dialog.busy ? "disabled" : "";
+  const working = dialog.busy && !dialog.provider;
+  const ring = '<span class="home-spinner" aria-hidden="true"></span>';
   return `
-    <div class="dialog-backdrop" data-suite-dialog>
-      <div class="dialog suite-dialog" role="dialog" aria-modal="true" aria-labelledby="suite-sign-in-title">
-        <h2 id="suite-sign-in-title">Sign in</h2>
-        <p class="dialog-sub">Use your Kal Voe account. Signed in, you can share jobs in your Survey Projects. Jobs on this computer open either way.</p>
+    <div class="dialog-backdrop suite-auth-backdrop" data-suite-dialog>
+      <div class="dialog suite-dialog suite-auth" role="dialog" aria-modal="true" aria-labelledby="suite-sign-in-title">
+        <button type="button" class="dialog-x suite-auth-x" data-suite-cancel aria-label="Close" ${off}>${icon("sClose", 13)}</button>
+        <h2 id="suite-sign-in-title">Welcome back</h2>
+        <p class="suite-auth-sub">Sign in to your Kal Voe account</p>
+        ${dialog.error ? `<p class="suite-auth-error" id="suite-sign-in-error" role="alert">${esc(dialog.error)}</p>` : ""}
+        <form id="suite-sign-in-form">
+          <div class="suite-auth-field">
+            <label for="suite-email">Email</label>
+            <input id="suite-email" type="email" data-kind="text" name="username" autocomplete="username" inputmode="email" autocapitalize="none" autocorrect="off" spellcheck="false" placeholder="you@example.com" value="${esc(dialog.email)}" ${off} />
+          </div>
+          <div class="suite-auth-field">
+            <label for="suite-password">Password</label>
+            <input id="suite-password" type="password" name="password" autocomplete="current-password" ${off} ${dialog.error ? `aria-invalid="true" aria-describedby="suite-sign-in-error"` : ""} />
+            <a class="suite-auth-forgot" href="${FORGOT_PASSWORD_URL}" target="_blank" rel="noreferrer">Forgot password?</a>
+          </div>
+          ${siteKey && !dialog.busy ? '<div data-suite-captcha></div><div data-suite-captcha-status role="status"></div>' : ""}
+          <button type="submit" class="suite-auth-submit" ${off}>${working ? `${ring}Signing in…` : "Sign in"}</button>
+        </form>
+        <div class="suite-auth-or"><span>or</span></div>
         <div class="suite-oauth" aria-busy="${Boolean(dialog.provider)}">
-          <button type="button" class="p-btn" data-suite-oauth="google" ${off}>
+          <button type="button" class="suite-auth-provider" data-suite-oauth="google" ${off}>
             <svg viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5Z"/><path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.24 5.48-4.76 7.18l7.73 6C44.41 38.03 46.98 31.83 46.98 24.55Z"/><path fill="#FBBC05" d="M10.53 28.59a14.4 14.4 0 0 1 0-9.18l-7.98-6.19a24 24 0 0 0 0 21.56Z"/><path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.91-5.8l-7.73-6c-2.15 1.45-4.92 2.3-8.18 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48Z"/></svg>
             ${dialog.provider === "google" ? "Opening Google…" : "Continue with Google"}
           </button>
-          <button type="button" class="p-btn" data-suite-oauth="azure" ${off}>
+          <button type="button" class="suite-auth-provider" data-suite-oauth="azure" ${off}>
             <svg viewBox="0 0 21 21" aria-hidden="true"><path fill="#f25022" d="M0 0h10v10H0z"/><path fill="#7fba00" d="M11 0h10v10H11z"/><path fill="#00a4ef" d="M0 11h10v10H0z"/><path fill="#ffb900" d="M11 11h10v10H11z"/></svg>
             ${dialog.provider === "azure" ? "Opening Microsoft…" : "Continue with Microsoft"}
           </button>
         </div>
-        ${dialog.error ? `<p class="field-error" id="suite-sign-in-error" role="alert">${esc(dialog.error)}</p>` : ""}
-        <form id="suite-sign-in-form">
-          <label>Email
-            <input id="suite-email" type="email" data-kind="text" autocomplete="username" value="${esc(dialog.email)}" ${off} />
-          </label>
-          <label>Password
-            <input id="suite-password" type="password" autocomplete="current-password" ${off} ${dialog.error ? `aria-invalid="true" aria-describedby="suite-sign-in-error"` : ""} />
-          </label>
-          ${siteKey && !dialog.busy ? '<div data-suite-captcha></div><div data-suite-captcha-status role="status"></div>' : ""}
-          <div class="dialog-foot suite-sign-in-foot">
-            <div class="dialog-actions">
-              <button type="button" class="p-btn" data-suite-cancel ${off}>Cancel</button>
-              <button type="submit" class="p-btn is-primary" ${off}>${dialog.busy && !dialog.provider ? "Signing in…" : "Sign in"}</button>
-            </div>
-            <p class="field-hint">No Kal Voe account yet? <a href="${CREATE_ACCOUNT_URL}" target="_blank" rel="noreferrer">Create one</a> · <a href="${FORGOT_PASSWORD_URL}" target="_blank" rel="noreferrer">Forgot password?</a></p>
-            <p class="field-hint"><a href="https://kalvoe.com/privacy" target="_blank" rel="noreferrer">Privacy</a> · <a href="https://kalvoe.com/terms" target="_blank" rel="noreferrer">Terms</a> · <a href="https://kalvoe.com/docs/plot" target="_blank" rel="noreferrer">Docs</a></p>
-          </div>
-        </form>
+        <p class="suite-auth-terms">By continuing with Google or Microsoft you agree to the <a href="https://kalvoe.com/terms" target="_blank" rel="noreferrer">Terms of Service</a> and <a href="https://kalvoe.com/privacy" target="_blank" rel="noreferrer">Privacy Policy</a>.</p>
+        <p class="suite-auth-foot">Don't have an account? <a href="${CREATE_ACCOUNT_URL}" target="_blank" rel="noreferrer">Create an account</a></p>
+        <button type="button" class="suite-auth-skip" data-suite-cancel ${off}>Continue without an account</button>
       </div>
     </div>`;
 }

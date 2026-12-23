@@ -32,7 +32,7 @@ export const DELETE_ACCOUNT_ROW = { title: "Delete account", hint: "Permanently 
 export const DELETE_ACCOUNT_PROMPT = {
   title: "Delete account",
   message:
-    "This permanently removes your account, your documents, projects, issues, survey photos and audio, and the Walkthru walks you own. Documents other people own stay with them, and walks in a shared Walkthru organization go to its next member. " +
+    "This permanently removes your account, your documents, projects, issues, survey photos and audio, and the Walkthru walks you own, also for everyone you shared them with. Documents other people own stay with them, and walks in a shared Walkthru organization go to its next member. " +
     "It is one account for Survey, Walkthru and Plot, so it is removed from all three.",
   label: `Type ${ACCOUNT_DELETION_CONFIRMATION} to continue`,
   confirm: "Continue",

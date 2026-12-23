@@ -5,6 +5,9 @@
  * files the suite's apps share with Google (drive.file); files made elsewhere
  * are downloaded first and uploaded from this device.
  */
+import "../styles/onedrive.css";
+import { openHomeDialog, type HomeDialog } from "./home-dialog.ts";
+import { icon } from "./icons.ts";
 import { suiteState } from "../suite/suite-account.ts";
 import {
   connectGoogle, downloadGoogleFile, googleConnected, googleLink, GOOGLE_SAVE_FOLDER, listGoogleFiles, needsConnect, saveToGoogleDrive, unlinkGoogle,
@@ -56,23 +59,23 @@ function words(error: unknown, fallback: string): string {
   return error instanceof Error && error.message ? error.message : fallback;
 }
 
-function googleDialog(label: string): { dialog: HTMLDialogElement; status: HTMLParagraphElement; body: HTMLDivElement } {
-  const dialog = document.createElement("dialog");
-  dialog.className = "dialog home-import home-google";
-  dialog.setAttribute("aria-label", label);
-  dialog.innerHTML = `<header><h2>${label}</h2><form method="dialog"><button class="p-btn">Close</button></form></header>
-    <p class="home-import-status" role="status"></p><div data-google-body></div>`;
-  dialog.addEventListener("close", () => dialog.remove(), { once: true });
-  document.body.append(dialog);
-  dialog.showModal();
-  return { dialog, status: dialog.querySelector("p")!, body: dialog.querySelector<HTMLDivElement>("[data-google-body]")! };
+/** Survey's "Open from OneDrive" frame (components/DriveFilePicker.jsx): the title, a sentence under it, the x, then the list. */
+function googleDialog(title: string, message: string): { dialog: HomeDialog; status: HTMLParagraphElement; body: HTMLDivElement } {
+  const dialog = openHomeDialog({
+    title,
+    message,
+    width: 420,
+    className: "home-drive",
+    bodyHtml: '<p class="home-drive-status" role="status"></p><div class="home-drive-stack" data-google-body></div>',
+  });
+  return { dialog, status: dialog.card.querySelector<HTMLParagraphElement>("[role=status]")!, body: dialog.card.querySelector<HTMLDivElement>("[data-google-body]")! };
 }
 
 /**
  * Connect when needed. Call during the click: a sign-in tab is opened at once
  * (browsers block one opened later), and closed again if Google is connected.
  */
-async function ensureConnected(status: HTMLParagraphElement, dialog: HTMLDialogElement): Promise<void> {
+async function ensureConnected(status: HTMLParagraphElement, dialog: HomeDialog): Promise<void> {
   if (linked()) return;
   const tab = window.open("about:blank", "_blank");
   if (!tab) {
@@ -86,7 +89,7 @@ async function ensureConnected(status: HTMLParagraphElement, dialog: HTMLDialogE
     learn(await googleConnected());
     if (linked()) return;
     status.textContent = "Say yes on the Google page in the new tab. Plot finishes on its own.";
-    await connectGoogle(tab, { stopped: () => !dialog.open });
+    await connectGoogle(tab, { stopped: () => !dialog.isOpen() });
     learn(true);
   } finally {
     tab.close();
@@ -95,19 +98,21 @@ async function ensureConnected(status: HTMLParagraphElement, dialog: HTMLDialogE
 
 export function openGoogleDrive(onFile: (file: File) => void): void {
   if (!googleDriveAvailable()) return;
-  const { dialog, status, body } = googleDialog("Google Drive");
+  const { dialog, status, body } = googleDialog("Open from Google Drive", "Pick a file to bring into Plot. This list shows the files your Kal Voe apps already share with Google Drive.");
   const list = document.createElement("ul");
-  list.className = "home-source-list";
+  list.className = "home-drive-list";
+  list.setAttribute("aria-label", "Google Drive files");
   const more = document.createElement("button");
-  more.className = "p-btn";
+  more.type = "button";
+  more.className = "home-dialog-btn";
   more.textContent = "Load more";
   more.hidden = true;
   const note = document.createElement("p");
-  note.className = "landing-empty-note";
-  note.textContent = "This list shows files your Kal Voe apps already share with Google Drive. For other files, download them from Google Drive and upload them from this device.";
+  note.className = "home-drive-note";
+  note.textContent = "File not here? Download it from Google Drive, then upload it from this device.";
   const again = document.createElement("button");
   again.type = "button";
-  again.className = "p-btn is-primary";
+  again.className = "home-dialog-btn is-primary";
   again.dataset.googleAgain = "";
   again.hidden = true;
   body.append(list, again, more, note);
@@ -123,15 +128,15 @@ export function openGoogleDrive(onFile: (file: File) => void): void {
   };
   const add = (files: GoogleFile[]) => {
     for (const file of files) {
+      // The whole row opens it, as in Survey's picker.
       const row = document.createElement("li");
-      const name = document.createElement("span");
-      name.textContent = file.name;
       const open = document.createElement("button");
       open.type = "button";
-      open.className = "p-btn";
-      open.textContent = "Import into Plot";
+      open.className = "home-drive-row";
+      open.innerHTML = `${icon("file", 14)}<span></span>`;
+      open.querySelector("span")!.textContent = file.name;
       open.onclick = () => void pick(file);
-      row.append(name, open);
+      row.append(open);
       list.append(row);
     }
   };
@@ -140,7 +145,7 @@ export function openGoogleDrive(onFile: (file: File) => void): void {
     // A page can hold only files Plot does not open; look a few pages on before saying there are none.
     for (let page = 0; page < 5; page += 1) {
       const next = await listGoogleFiles(cursor);
-      if (!dialog.open) return;
+      if (!dialog.isOpen()) return;
       add(next.files);
       cursor = next.cursor;
       if (next.files.length || !cursor) break;
@@ -152,10 +157,10 @@ export function openGoogleDrive(onFile: (file: File) => void): void {
     if (busy) return;
     busy = true;
     body.inert = true;
+    dialog.hold(true);
     status.textContent = `Downloading ${file.name}…`;
     try {
       const got = await downloadGoogleFile(file);
-      if (!dialog.open) return;
       dialog.close();
       onFile(got);
     } catch (error) {
@@ -163,6 +168,7 @@ export function openGoogleDrive(onFile: (file: File) => void): void {
     } finally {
       busy = false;
       body.inert = false;
+      dialog.hold(false);
     }
   };
   more.onclick = () => {
@@ -190,14 +196,14 @@ export function openGoogleSave(
   make: (format: string) => Promise<{ blob: Blob; name: string }>,
   signIn?: () => void,
 ): void {
-  const { dialog, status, body } = googleDialog("Save to Google Drive");
+  const { dialog, status, body } = googleDialog("Save to Google Drive", `Pick a format. Plot saves it in Google Drive › ${GOOGLE_SAVE_FOLDER}.`);
   if (!googleDriveAvailable()) {
     // Signed out: say why, and offer the Kal Voe sign-in, as New / Import does.
     status.textContent = "Sign in to Kal Voe to use Google Drive.";
     if (signIn) {
       const button = document.createElement("button");
       button.type = "button";
-      button.className = "p-btn is-primary";
+      button.className = "home-dialog-btn is-primary";
       button.dataset.googleSignIn = "";
       button.textContent = "Sign in";
       button.onclick = () => { dialog.close(); signIn(); };
@@ -209,18 +215,15 @@ export function openGoogleSave(
   // Learn whether Google is linked before the first click, so a linked user gets no blank tab.
   if (linked() === null) checkGoogleDrive();
   const actions = document.createElement("div");
-  actions.className = "home-import-actions";
+  actions.className = "home-drive-formats";
   actions.setAttribute("role", "group");
   actions.setAttribute("aria-label", "Format");
-  const where = document.createElement("p");
-  where.className = "landing-empty-note";
-  where.textContent = `Saves in Google Drive › ${GOOGLE_SAVE_FOLDER}.`;
-  body.append(actions, where);
+  body.append(actions);
   let busy = false;
   for (const format of formats) {
     const button = document.createElement("button");
     button.type = "button";
-    button.className = "p-btn";
+    button.className = "home-dialog-btn";
     button.dataset.googleSave = format.id;
     button.textContent = format.label;
     button.onclick = () => {
@@ -232,10 +235,10 @@ export function openGoogleSave(
       void connected.then(async () => {
         status.textContent = `Making ${format.label}…`;
         const file = await make(format.id);
-        if (!dialog.open) return;
+        if (!dialog.isOpen()) return;
         status.textContent = "Saving to Google Drive…";
         const saved = await saveToGoogleDrive(file.blob, file.name);
-        if (!dialog.open) return;
+        if (!dialog.isOpen()) return;
         status.replaceChildren(`Saved in Google Drive › ${saved.folder} as `);
         const link = saved.webViewLink && /^https:\/\//.test(saved.webViewLink) ? document.createElement("a") : null;
         if (link) {

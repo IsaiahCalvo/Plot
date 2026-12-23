@@ -1,105 +1,101 @@
-.onedrive-modal {
-  width: min(620px, calc(100vw - 24px));
-  max-height: calc(100dvh - 24px);
-  overflow: auto;
+/* The cloud drive windows (onedrive-modal.ts, google-drive-picker.ts), on Home's
+   dialog: Survey's SheetSyncButton.css sizes. */
+.home-drive .home-dialog-body,
+.home-drive-stack {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 10px;
 }
 
-.onedrive-modal header,
-.onedrive-modal nav,
-.onedrive-modal form,
-.onedrive-path {
+.home-drive .home-dialog-body > .home-dialog-btn,
+.home-drive-stack > .home-dialog-btn {
+  align-self: flex-start;
+}
+
+.home-drive [hidden] { display: none; }
+
+.home-drive-places,
+.home-drive-formats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.home-drive-places > .home-dialog-btn { flex: 1 1 0; white-space: nowrap; }
+.home-drive-places > .home-dialog-btn[aria-pressed="true"] { background: var(--fill-2); }
+
+.home-drive-line {
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+}
+
+.home-drive-line > .home-dialog-field { flex: 1; min-width: 0; }
+.home-drive-line > .home-dialog-btn { flex: none; min-height: 32px; }
+.home-drive-line > label:last-of-type { flex: 1; min-width: 0; }
+
+.home-drive-label { display: block; color: var(--ink-body); font-size: 12px; }
+form > .home-drive-label { margin-bottom: 6px; }
+.home-drive-line > .home-drive-label { margin-bottom: 0; }
+.home-drive-label > .home-dialog-field { margin-top: 6px; }
+
+/* Its line is there from the start, so the card never grows when the first folder opens. */
+.home-drive-crumbs { min-height: 18px; color: var(--ink-muted); font-size: 12px; overflow-wrap: anywhere; }
+
+.home-drive-crumb {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ink-body);
+  font: inherit;
+  cursor: pointer;
+}
+.home-drive-crumb:hover { color: var(--ink); text-decoration: underline; }
+.home-drive-crumb:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; border-radius: 2px; }
+
+.home-drive-list {
+  box-sizing: border-box;
+  max-height: 220px;
+  margin: 0;
+  padding: 4px;
+  overflow-y: auto;
+  border: 1px solid var(--hairline-mid);
+  border-radius: 6px;
+  list-style: none;
+}
+.home-drive-list:empty { display: none; }
+/* One height, so nothing jumps from folder to folder. */
+.home-drive-list.is-steady { display: block; height: 220px; }
+
+.home-drive-row {
   display: flex;
   align-items: center;
   gap: 8px;
-  flex-wrap: wrap;
-}
-
-.onedrive-modal header {
-  justify-content: space-between;
-  margin-bottom: 12px;
-}
-
-.onedrive-modal nav,
-.onedrive-path,
-.onedrive-modal [data-search] {
-  margin-bottom: 8px;
-}
-
-.onedrive-modal [data-search],
-.onedrive-modal [data-shared-link] {
-  align-items: flex-end;
-}
-
-.onedrive-modal label { margin-bottom: 0; }
-
-.onedrive-modal [data-search] label,
-.onedrive-modal [data-shared-link] label {
-  flex: 1 1 160px;
-}
-
-.onedrive-modal [role="status"] {
-  min-height: 1.5em;
-}
-
-.onedrive-modal strong {
-  overflow-wrap: anywhere;
-}
-
-.onedrive-modal ul {
-  list-style: none;
-  margin: 0;
-  padding: 4px;
-  /* One height, so nothing jumps from folder to folder. */
-  height: min(40dvh, 320px);
-  overflow: auto;
-  border: 1px solid var(--hairline-strong);
-  border-radius: 6px;
-}
-
-.onedrive-modal.is-save ul {
-  height: min(26dvh, 200px);
-}
-
-.onedrive-modal [data-save] {
-  align-items: flex-end;
-  margin-top: 12px;
-}
-
-.onedrive-modal [data-save] label:last-of-type {
-  flex: 1 1 180px;
-}
-
-.onedrive-row {
-  display: flex;
-  align-items: center;
-  gap: 10px;
   width: 100%;
-  min-height: 32px;
-  padding: 6px 10px;
+  padding: 6px 8px;
   border: 0;
-  border-radius: 6px;
+  border-radius: 4px;
   background: transparent;
   color: var(--ink);
-  font: 13px / 16px var(--font-ui);
+  font: 13px var(--font-ui);
+  line-height: 1.5;
   text-align: left;
-  overflow-wrap: anywhere;
   cursor: pointer;
   transition: background-color var(--motion-state) var(--ease-out);
 }
+.home-drive-row > .ic { flex: none; width: 14px; height: 14px; }
+.home-drive-row > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+@media (hover: hover) { .home-drive-row:hover { background: var(--fill); } }
+.home-drive-row:active { background: var(--pressed); transition: none; }
+.home-drive-row:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
+@media (pointer: coarse) { .home-drive-row { min-height: 44px; } }
 
-.onedrive-row > span { min-width: 0; }
-.onedrive-row > .ic { flex: none; color: var(--ink-muted); }
-@media (hover: hover) { .onedrive-row:hover { background: var(--fill); } }
-.onedrive-row:active { background: var(--pressed); transition: none; }
-.onedrive-row:focus-visible { outline: none; box-shadow: var(--focus-ring); }
-@media (pointer: coarse) { .onedrive-row { min-height: 44px; } }
+.home-drive-empty { margin: 6px 4px; color: var(--ink-muted); font-size: 12px; }
+.home-drive-skeleton { height: 12px; margin: 8px 4px; border-radius: 4px; background: var(--fill-2); }
+.home-drive-skeleton.is-short { width: 60%; }
 
-.onedrive-modal [data-conflict] {
-  display: flex;
-  gap: 8px;
-  margin-top: 8px;
-}
-
-.onedrive-modal [hidden] {
-  display: none;
-}
+.home-drive-status,
+.home-drive-note { margin: 0; color: var(--ink-body); font-size: 12px; overflow-wrap: anywhere; }
+.home-drive-note { color: var(--ink-muted); }
+.home-drive-status:empty { display: none; }

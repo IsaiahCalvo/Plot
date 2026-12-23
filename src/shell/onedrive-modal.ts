@@ -1,4 +1,5 @@
 import { connectMicrosoft, disconnectMicrosoft, DriveError, MicrosoftDrive, microsoftConnected, microsoftFileUrl, type DriveItem } from "../suite/microsoft-drive.ts";
+import { openHomeDialog } from "./home-dialog.ts";
 import { icon } from "./icons.ts";
 import "../styles/onedrive.css";
 
@@ -59,32 +60,35 @@ export function microsoftAccountRow(message = ""): HTMLElement {
 }
 
 export function openOneDriveModal(options: Options): void {
-  if (document.querySelector(".onedrive-modal")) return;
+  if (document.querySelector(".home-dialog-scrim:not(.is-leaving) .onedrive-modal")) return;
   const { mode } = options;
   const save = options.mode === "save" ? options : null;
-  const trigger = document.activeElement;
   const drive = new MicrosoftDrive();
-  const modal = document.createElement("dialog");
-  modal.className = `dialog onedrive-modal${save ? " is-save" : ""}`;
-  modal.setAttribute("aria-labelledby", "onedrive-title");
-  modal.innerHTML = `
-    <header><h2 id="onedrive-title">${save ? saveMicrosoftLabel : mode === "excel-link" ? "Link Excel workbook" : importMicrosoftLabel}</h2>
-      <form method="dialog"><button class="p-btn">Close</button></form></header>
-    <button class="p-btn" type="button" data-connect>Connect Microsoft</button>
-    <section hidden>
-      <nav aria-label="Microsoft file locations"></nav>
-      <div class="onedrive-path"><button class="p-btn" type="button" data-up>Back</button><strong></strong></div>
-      <form data-search><label>Search <input type="search" /></label><button class="p-btn">Search</button></form>
-      <form data-shared-link hidden>
-        <label>Microsoft sharing link <input type="url" data-kind="text" required /></label><button class="p-btn">Open link</button>
+  // Survey's window of the same name (components/OfficeDriveImportDialog.jsx), plus Plot's search.
+  const dialog = openHomeDialog({
+    title: save ? saveMicrosoftLabel : mode === "excel-link" ? "Link Excel workbook" : importMicrosoftLabel,
+    message: save ? "Choose a folder, a format and a name." : mode === "excel-link" ? "Choose the Excel workbook to link." : "Choose a PDF, picture, CAD, Excel or Visio file.",
+    width: 510,
+    className: `home-drive onedrive-modal${save ? " is-save" : ""}`,
+    bodyHtml: `
+    <button class="home-dialog-btn is-primary" type="button" data-connect>Connect Microsoft</button>
+    <section class="home-drive-stack" hidden>
+      <div class="home-drive-places" role="group" aria-label="Microsoft file source"></div>
+      <nav class="home-drive-crumbs" aria-label="Folder"></nav>
+      <form class="home-drive-line" data-search><input class="home-dialog-field" type="search" aria-label="Search" placeholder="Search" autocomplete="off" spellcheck="false" /><button class="home-dialog-btn">Search</button></form>
+      <ul class="home-drive-list is-steady" aria-label="Files and folders"></ul>
+      <form data-shared-link>
+        <label class="home-drive-label" for="onedrive-link">Shared file or folder link</label>
+        <div class="home-drive-line"><input id="onedrive-link" class="home-dialog-field" type="url" data-kind="text" autocomplete="off" spellcheck="false" required /><button class="home-dialog-btn" disabled>Open link</button></div>
       </form>
-      <ul aria-label="Files and folders"></ul>
-      <form data-save hidden><label>Format <select></select></label><label>Filename <input data-kind="file-name" required /></label>
-        <button class="p-btn is-primary" type="submit">Save here</button></form>
-      <div data-conflict hidden><button type="button" class="p-btn" data-replace>Overwrite</button>
-        <button type="button" class="p-btn" data-copy>Save a copy</button></div>
+      <form class="home-drive-line" data-save hidden><label class="home-drive-label">Format <select class="home-dialog-field"></select></label><label class="home-drive-label">File name <input class="home-dialog-field" data-kind="file-name" required /></label>
+        <button class="home-dialog-btn is-primary" type="submit">Save here</button></form>
+      <div class="home-drive-line" data-conflict hidden><button type="button" class="home-dialog-btn" data-replace>Overwrite</button>
+        <button type="button" class="home-dialog-btn" data-copy>Save a copy</button></div>
     </section>
-    <p role="status"></p><a target="_blank" rel="noopener noreferrer" hidden>Open in OneDrive</a>`;
+    <p class="home-drive-status" role="status"></p><a target="_blank" rel="noopener noreferrer" hidden>Open in OneDrive</a>`,
+  });
+  const modal = dialog.card;
   const get = <T extends Element>(selector: string) => modal.querySelector<T>(selector)!;
   const status = get<HTMLParagraphElement>("[role=status]");
   const connect = get<HTMLButtonElement>("[data-connect]");
@@ -92,7 +96,7 @@ export function openOneDriveModal(options: Options): void {
   const list = get<HTMLUListElement>("ul");
   const search = get<HTMLInputElement>("input[type=search]");
   const sharedLink = get<HTMLFormElement>("[data-shared-link]");
-  const up = get<HTMLButtonElement>("[data-up]");
+  const linkField = sharedLink.querySelector("input")!;
   const saveForm = get<HTMLFormElement>("[data-save]");
   const filename = saveForm.querySelector("input")!;
   const formats = saveForm.querySelector("select")!;
@@ -109,12 +113,12 @@ export function openOneDriveModal(options: Options): void {
   function locked(value: boolean): void {
     busy = value;
     section.inert = value;
-    get<HTMLButtonElement>("header button").disabled = value;
+    dialog.hold(value);
   }
   function button(label: string, run: () => void | Promise<void>): HTMLButtonElement {
     const node = document.createElement("button");
     node.type = "button";
-    node.className = "p-btn";
+    node.className = "home-dialog-btn";
     node.textContent = label;
     node.addEventListener("click", run);
     return node;
@@ -124,34 +128,61 @@ export function openOneDriveModal(options: Options): void {
     search.value = "";
     void show();
   }
+  /** The way back, one button a folder (Survey's crumbs). */
+  function paintCrumbs(): void {
+    const crumbs = get<HTMLElement>(".home-drive-crumbs");
+    crumbs.replaceChildren(...stack.flatMap((place, index) => {
+      const crumb = button(place.name, () => { stack = stack.slice(0, index + 1); search.value = ""; void show(); });
+      crumb.className = "home-drive-crumb";
+      const mark = document.createElement("span");
+      mark.setAttribute("aria-hidden", "true");
+      mark.textContent = " › ";
+      return index ? [mark, crumb] : [crumb];
+    }));
+    for (const source of sources.querySelectorAll("button")) source.setAttribute("aria-pressed", String(source.textContent === stack[0]?.name));
+  }
+  /** Grey rows while it loads, in a list of one height: nothing moves under the pointer. */
+  function loading(): void {
+    list.innerHTML = '<li class="home-drive-skeleton" aria-hidden="true"></li><li class="home-drive-skeleton is-short" aria-hidden="true"></li>';
+    list.setAttribute("aria-busy", "true");
+    tell("");
+  }
   async function show(): Promise<void> {
     const turn = ++revision;
     const place = stack.at(-1)!;
-    list.replaceChildren();
+    loading();
     staged = undefined;
     conflict.hidden = true;
     get<HTMLAnchorElement>("a").hidden = true;
-    get<HTMLElement>(".onedrive-path strong").textContent = stack.map((item) => item.name).join(" › ");
-    up.disabled = stack.length < 2;
-    sharedLink.hidden = place.name !== "Shared with me" || stack.length !== 1;
+    paintCrumbs();
     saveForm.hidden = !save || !place.drive;
-    tell("Loading…");
     try {
       const rows = await place.load(search.value.trim());
-      if (turn !== revision || !modal.open) return;
+      if (turn !== revision || !dialog.isOpen()) return;
+      list.replaceChildren();
       for (const row of rows) {
         const li = document.createElement("li");
         const open = button("", row.open);
-        open.className = "onedrive-row";
+        open.className = "home-drive-row";
         open.innerHTML = `${icon(row.file ? "file" : "folder", 14)}<span></span>`;
         open.querySelector("span")!.textContent = row.name;
         if (!row.file) open.setAttribute("aria-label", `${row.name}, folder`);
         li.append(open);
         list.append(li);
       }
-      tell(!sharedLink.hidden ? "Open a OneDrive shortcut or paste a link someone shared with you." : rows.length ? "" : save && place.drive ? "No subfolders here. You can save in this folder." : search.value.trim() ? "No matches." : save ? "No folders here." : "No folders or files Plot opens here.");
+      if (!rows.length) {
+        const none = document.createElement("li");
+        none.className = "home-drive-empty";
+        none.textContent = save && place.drive ? "No subfolders here. You can save in this folder." : search.value.trim() ? "No matches." : save ? "No folders here." : "No supported files or folders here.";
+        list.append(none);
+      }
     } catch (error) {
-      if (turn === revision && modal.open) report(error);
+      if (turn === revision && dialog.isOpen()) {
+        list.replaceChildren();
+        report(error);
+      }
+    } finally {
+      if (turn === revision) list.removeAttribute("aria-busy");
     }
   }
   async function openFile(item: DriveItem, id: string): Promise<void> {
@@ -160,13 +191,13 @@ export function openOneDriveModal(options: Options): void {
     try {
       if (options.mode === "excel-link") {
         await options.onLink(id, await drive.driveItem(id, item.id));
-        modal.close();
+        dialog.close();
         return;
       }
       const blob = await drive.downloadDriveFile(id, item.id);
       if (!blob.size) throw new Error("That file is empty.");
       if (options.mode === "save") return;
-      modal.close();
+      dialog.close();
       options.onImport(new File([blob], item.name, { type: item.file?.mimeType ?? blob.type }));
     } catch (error) { report(error); }
     finally { locked(false); }
@@ -184,19 +215,23 @@ export function openOneDriveModal(options: Options): void {
   function folder(name: string, id: string, parent?: string): Place {
     return { name, drive: id, folder: parent, load: async (query) => items(await drive.listDriveChildren(id, parent), query, id) };
   }
-  const nav = get<HTMLElement>("nav");
-  nav.append(
-    button("My Files", async () => {
+  const sources = get<HTMLElement>(".home-drive-places");
+  sources.append(
+    button("My OneDrive", async () => {
       const turn = ++revision;
       locked(true);
-      tell("Loading…");
+      loading();
       try {
         const mine = await drive.myDrive();
-        if (turn === revision && modal.open) enter(folder("My Files", mine.id), true);
-      } catch (error) { report(error); }
+        if (turn === revision && dialog.isOpen()) enter(folder("My OneDrive", mine.id), true);
+      } catch (error) {
+        list.replaceChildren();
+        list.removeAttribute("aria-busy");
+        report(error);
+      }
       finally { locked(false); }
     }),
-    button("Shared with me", () => enter({ name: "Shared with me", load: async (query) => items(await drive.listSharedWithMe(), query) }, true)),
+    button("Shared", () => enter({ name: "Shared", load: async (query) => items(await drive.listSharedWithMe(), query) }, true)),
     button("SharePoint Sites", () => enter({ name: "SharePoint Sites", load: async (query) => (
       await drive.listSharePointSites(query)
     ).map((site) => ({
@@ -214,14 +249,14 @@ export function openOneDriveModal(options: Options): void {
     locked(true);
     tell("Opening link…");
     try {
-      const item = await drive.resolveShareLink(sharedLink.querySelector("input")!.value);
+      const item = await drive.resolveShareLink(linkField.value);
       const rows = items([item], "");
       if (!rows[0]) throw new Error(save ? "Use a link to a folder." : "Use a link to a folder or a supported file.");
       await rows[0].open();
     } catch (error) { report(error); }
     finally { locked(false); }
   });
-  up.addEventListener("click", () => { stack.pop(); search.value = ""; void show(); });
+  linkField.addEventListener("input", () => { sharedLink.querySelector("button")!.disabled = !linkField.value.trim(); });
   get<HTMLFormElement>("[data-search]").addEventListener("submit", (event) => { event.preventDefault(); void show(); });
   connect.addEventListener("click", async () => {
     connect.disabled = true;
@@ -230,7 +265,7 @@ export function openOneDriveModal(options: Options): void {
       if (microsoftConnected()) {
         connect.hidden = true;
         section.hidden = false;
-        nav.querySelector("button")?.click();
+        sources.querySelector("button")?.click();
       }
     } catch (error) { report(error); }
     finally { connect.disabled = false; }
@@ -293,16 +328,9 @@ export function openOneDriveModal(options: Options): void {
       });
     }
   }
-  modal.addEventListener("cancel", (event) => { if (busy) event.preventDefault(); });
-  modal.addEventListener("close", () => {
-    modal.remove();
-    if (trigger instanceof HTMLElement) trigger.focus();
-  }, { once: true });
-  document.body.append(modal);
-  modal.showModal();
   connect.hidden = microsoftConnected() && !options.error;
   section.hidden = !microsoftConnected();
-  if (!section.hidden && !options.error) nav.querySelector("button")?.click();
+  if (!section.hidden && !options.error) sources.querySelector("button")?.click();
   else {
     tell(options.error ?? "Connect Microsoft to choose files and folders.");
     if (options.connectOnOpen && !options.error) connect.click();

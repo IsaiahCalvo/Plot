@@ -151,12 +151,12 @@ export function phoneMetaText(plot: LandingPlot, sort: string): string {
   return [plot.projectLabel ?? "", date, size].filter(Boolean).join(" · ");
 }
 
-/** The buttons laid over a row: its check in Select mode, and its Labels cell. */
+/** The buttons laid over a row: its check (home.css shows it in Select mode, and once two or more are picked), and its Labels cell. */
 function rowOverlaysHtml(plot: LandingPlot, look: RowLook): string {
   const name = docName(plot);
-  const check = look.selectMode ? checkBoxHtml({ state: look.checked ? "true" : "false", label: `Select ${name}`, attr: `data-home-check="${esc(docKey(plot))}"` }) : "";
+  const check = checkBoxHtml({ state: look.checked ? "true" : "false", label: `Select ${name}`, attr: `data-home-check="${esc(docKey(plot))}"` });
   const labels = look.keys.includes("labels") ? labelCellHtml(markKey(plot), plot.labels ?? [], look.density === "compact", name) : "";
-  return `${check ? `<span class="home-row-check">${check}</span>` : ""}${labels ? `<span class="home-row-labels">${labels}</span>` : ""}`;
+  return `<span class="home-row-check">${check}</span>${labels ? `<span class="home-row-labels">${labels}</span>` : ""}`;
 }
 
 export type DocRowInput = {
@@ -202,7 +202,7 @@ export function docMenuHtml(plot: LandingPlot, input: Pick<DocRowInput, "suite" 
 
 /** The ⋯ button: 24px in a row, 28px beside the Preview's Open; a 14px glyph in both, as Survey's. */
 export function moreButtonHtml(name: string): string {
-  return `<button type="button" class="home-icon-btn home-row-more" data-home-menu aria-haspopup="menu" aria-expanded="false" aria-label="More for ${esc(name)}">${icon("sMore", 14)}</button>`;
+  return `<button type="button" class="home-icon-btn home-row-more" data-home-menu aria-haspopup="menu" aria-expanded="false" aria-label="More for ${esc(name)}" data-tip="More">${icon("sMore", 14)}</button>`;
 }
 
 /**
@@ -313,16 +313,16 @@ export function docPreviewHtml(plot: LandingPlot, input: Pick<DocRowInput, "suit
   ].join("");
   const team = shared && plot.share?.suite?.projectId ? teamHtml(plot.share.suite.projectId) : "";
   const share = input.suite && !plot.damage && !plot.remote
-    ? `<button type="button" class="home-icon-btn home-preview-share" data-suite-share="${esc(plot.path)}" aria-label="${shared ? `Shared in ${esc(shared)}. Change sharing` : "Share"}" data-tip="Share">${icon("sShare", 16)}</button>`
+    ? `<button type="button" class="home-icon-btn home-preview-share" data-suite-share="${esc(plot.path)}" aria-label="${shared ? `Shared in ${esc(shared)}. Change sharing` : "Share"}" data-tip="Share" data-tip-side="top">${icon("sShare", 16)}</button>`
     : "";
   const download = !plot.damage && !plot.remote
-    ? `<button type="button" class="home-icon-btn home-preview-share home-preview-download" data-home-download="${esc(plot.path)}" aria-label="Download" data-tip="Download PDF">${icon("sDownload", 16)}</button>`
+    ? `<button type="button" class="home-icon-btn home-preview-share home-preview-download" data-home-download="${esc(plot.path)}" aria-label="Download" data-tip="Download PDF" data-tip-side="top">${icon("sDownload", 16)}</button>`
     : "";
   return `
         <aside class="home-preview" data-home-preview aria-label="${esc(name)}">
           <div class="home-preview-head">
             <span class="home-section-label">Preview</span>
-            <button type="button" class="home-icon-btn home-preview-close" data-home-preview-close aria-label="Close preview">${icon("sClose", 13)}</button>
+            <button type="button" class="home-icon-btn home-preview-close" data-home-preview-close aria-label="Close preview" data-tip="Close preview">${icon("sClose", 13)}</button>
           </div>
           <h2 class="home-preview-title">${esc(name)}</h2>
           ${meta ? `<p class="home-preview-meta">${esc(meta)}</p>` : ""}
@@ -389,6 +389,11 @@ export function homeEmptyStateHtml(input: {
   return `<div class="home-empty" style="padding-top:${input.pad ?? 48}px" role="status"><div class="home-empty-in"><span class="home-empty-tile${input.glyph === "sDoc" ? " is-doc" : ""}" aria-hidden="true">${icon(input.glyph, 20)}</span>${words}${action}${secondary}</div></div>`;
 }
 
+/** A list that could not load, in Survey's words and with its one button. */
+export function homeLoadErrorHtml(name: string): string {
+  return `<section class="home-load-error" role="alert"><p>Couldn't load ${name === "archive" ? "Archive" : esc(name)}. Check your connection and try again.</p><button type="button" class="p-btn is-primary home-empty-action" data-home-reload>Try again</button></section>`;
+}
+
 /**
  * Survey's "N selected" pane (DocumentsLedger.jsx documents-bulk-pane, P18):
  * the Preview's place while two or more documents are picked with Ctrl or
@@ -404,7 +409,7 @@ export function bulkPaneHtml(plots: readonly LandingPlot[], input: { canDelete: 
   }).join("");
   const names = plots.slice(0, 4).map((plot) => `<li>${esc(docName(plot))}</li>`).join("") + (plots.length > 4 ? `<li class="is-meta">and ${plots.length - 4} more</li>` : "");
   const row = (attr: string, glyph: Parameters<typeof icon>[0], label: string, danger = false, off = "") =>
-    `<button type="button" class="home-menu-item${danger ? " is-danger" : ""}" ${attr}${off ? ` aria-disabled="true" data-tip="${esc(off)}"` : ""}>${icon(glyph, 14)}<span>${label}</span></button>`;
+    `<button type="button" class="home-menu-item${danger ? " is-danger" : ""}" ${attr}${off ? ` aria-disabled="true" data-tip="${esc(off)}" data-tip-side="top"` : ""}>${icon(glyph, 14)}<span>${label}</span></button>`;
   return `<aside class="home-preview home-bulk-pane" aria-label="${plots.length} documents selected" data-home-bulk-pane>
           <div class="home-preview-head"><span class="home-bulk-count">${plots.length} documents selected</span><button type="button" class="home-icon-btn home-preview-close" data-home-clear-selection aria-label="Clear selection" data-tip="Clear selection">${icon("sClose", 13)}</button></div>
           <div class="home-bulk-stack" aria-hidden="true">${sheets}</div>
@@ -422,6 +427,21 @@ export function bulkPaneHtml(plots: readonly LandingPlot[], input: { canDelete: 
         </aside>`;
 }
 
+/** Right-click inside a selection of two or more: the pane's actions as a menu, Delete saying how many (Survey's). */
+export function bulkMenuHtml(count: number, input: { canDelete: boolean; canShare: boolean }): string {
+  const row = (attr: string, glyph: Parameters<typeof icon>[0], label: string, danger = false) =>
+    `<button type="button" role="menuitem" class="home-menu-item${danger ? " is-danger" : ""}" ${attr}>${icon(glyph, 14)}<span>${label}</span></button>`;
+  return `<div class="home-menu home-bulk-menu" role="menu" aria-label="${count} documents selected" hidden><span class="home-menu-glide" aria-hidden="true"><span class="home-menu-glide-bar"></span></span>${[
+    row("data-home-bulk-download", "sDownload", "Download"),
+    row("data-home-bulk-move", "sMoveTo", "Move to project…"),
+    row("data-home-bulk-copy", "sCopy", "Copy to project…"),
+    row("data-home-bulk-duplicate", "sDuplicate", "Duplicate"),
+    row("data-home-bulk-labels", "sTag", "Add labels…"),
+    input.canShare ? `<button type="button" role="menuitem" class="home-menu-item" aria-disabled="true" data-tip="Plot shares one document at a time">${icon("sShare", 14)}<span>Share</span></button>` : "",
+    input.canDelete ? `<div class="home-menu-sep" role="separator"></div>${row("data-home-bulk-archive", "sTrash", `Delete ${count} documents`, true)}` : "",
+  ].join("")}</div>`;
+}
+
 /**
  * Archive, Survey's (ArchiveScreen.jsx, P61 and matrix 56-60): the same
  * ledger as Documents (the 32px check column, the page picture, File, Type,
@@ -431,18 +451,28 @@ export function bulkPaneHtml(plots: readonly LandingPlot[], input: { canDelete: 
 export type ArchiveView = {
   readonly query: string;
   readonly sort: "archived" | "name";
+  /** Which way round; without it, each sort's first way: names A to Z, the newest archived first. */
+  readonly dir?: "asc" | "desc";
   readonly selectMode: boolean;
   readonly selected: ReadonlySet<string>;
   readonly picked: string | null;
+  readonly previewClosed?: boolean;
   readonly archivedAt: Readonly<Record<string, string>>;
 };
 
-export function archiveMatches(plots: readonly LandingPlot[], view: Pick<ArchiveView, "query" | "sort" | "archivedAt">): LandingPlot[] {
+export function archiveMatches(plots: readonly LandingPlot[], view: Pick<ArchiveView, "query" | "sort" | "dir" | "archivedAt">): LandingPlot[] {
   const words = view.query.toLowerCase().split(/\s+/).filter(Boolean);
   const shown = plots.filter((plot) => words.every((word) => `${docName(plot)} ${plot.projectLabel ?? ""}`.toLowerCase().includes(word)));
+  const sign = archiveDir(view) === "asc" ? 1 : -1;
+  const byName = (a: LandingPlot, b: LandingPlot) => docName(a).localeCompare(docName(b));
   return [...shown].sort((a, b) => view.sort === "name"
-    ? docName(a).localeCompare(docName(b))
-    : (view.archivedAt[b.path] ?? "").localeCompare(view.archivedAt[a.path] ?? "") || docName(a).localeCompare(docName(b)));
+    ? sign * byName(a, b)
+    : sign * (view.archivedAt[a.path] ?? "").localeCompare(view.archivedAt[b.path] ?? "") || byName(a, b));
+}
+
+/** The way round a list is sorted: names open A to Z, dates newest first (Survey's nextSortState). */
+export function archiveDir(view: Pick<ArchiveView, "sort" | "dir">): "asc" | "desc" {
+  return view.dir ?? (view.sort === "name" ? "asc" : "desc");
 }
 
 function archiveRowHtml(plot: LandingPlot, view: ArchiveView): string {
@@ -465,24 +495,27 @@ function archiveRowHtml(plot: LandingPlot, view: ArchiveView): string {
 }
 
 export function archivePageHtml(plots: readonly LandingPlot[], view: ArchiveView): string {
-  if (!plots.length) return `<section class="home-card home-ledger home-archive"><div class="home-ledger-list">${homeEmptyStateHtml({ glyph: "sClock", line: "Nothing in Archive", description: "Documents you delete wait here. Restore one to put it back.", action: { label: "Go to documents", attr: 'data-home-view="documents"', glyph: "sDoc" }, pad: 96 })}</div></section>`;
+  if (!plots.length) return `<section class="home-card home-ledger home-archive"><div class="home-ledger-list">${homeEmptyStateHtml({ glyph: "sClock", line: "Nothing in Archive", description: "Documents you delete wait here, so you can restore them.", action: { label: "Go to documents", attr: 'data-home-view="documents"', glyph: "sDoc" }, pad: 96 })}</div></section>`;
   const shown = archiveMatches(plots, view);
-  const picked = view.selectMode ? undefined : shown.find((plot) => plot.path === view.picked) ?? shown[0];
+  // Shut, or while selecting, the pane stays drawn at no width, so it glides both ways (Survey's useStaysForExit).
+  const shut = view.selectMode || Boolean(view.previewClosed);
+  const picked = shown.find((plot) => plot.path === view.picked) ?? shown[0];
   const order = shown.map((plot) => plot.path);
-  const head = `<div class="home-cols home-archive-grid" role="presentation"><span class="home-c-check">${view.selectMode ? checkBoxHtml({ state: headCheckState(order, view.selected), label: headCheckState(order, view.selected) === "true" ? "Select none" : "Select all items", attr: "data-home-archive-check-all" }) : ""}</span><span class="home-c-thumb"></span><span class="home-c-file"><span class="home-col-label">File</span></span><span class="home-c-type"><span class="home-col-label">Type</span></span><span class="home-c-archived"><span class="home-col-label">Archived</span></span><span class="home-c-more"></span></div>`;
+  const sorter = (key: ArchiveView["sort"], label: string) => `<button type="button" class="home-col-sort" data-home-archive-col="${key}" aria-pressed="${view.sort === key}">${label}${view.sort === key ? `<span class="home-col-arrow" aria-hidden="true">${archiveDir(view) === "asc" ? "↑" : "↓"}</span>` : ""}</button>`;
+  const head = `<div class="home-cols home-archive-grid" role="presentation"><span class="home-c-check">${view.selectMode ? checkBoxHtml({ state: headCheckState(order, view.selected), label: headCheckState(order, view.selected) === "true" ? "Select none" : "Select all items", attr: "data-home-archive-check-all" }) : ""}</span><span class="home-c-thumb"></span><span class="home-c-file">${sorter("name", "Name")}</span><span class="home-c-type"><span class="home-col-label">Type</span></span><span class="home-c-archived">${sorter("archived", "Archived")}</span><span class="home-c-more"></span></div>`;
   const list = shown.length
     ? `<div class="home-ledger-grid is-medium${view.selectMode ? " is-selecting" : ""}">${head}<ul class="home-rows" aria-label="Archived documents">${shown.map((plot) => archiveRowHtml(plot, view)).join("")}</ul></div>`
-    : homeEmptyStateHtml({ glyph: "sSearch", line: "Nothing in Archive matches your search", secondary: { label: "Clear search", attr: "data-home-archive-clear-search" }, pad: 48 });
+    : homeEmptyStateHtml({ glyph: "sSearch", line: "No archived items match your search", secondary: { label: "Clear search", attr: "data-home-archive-clear-search" }, pad: 48 });
   const pane = picked ? `
-        <aside class="home-preview" data-home-preview aria-label="${esc(docName(picked))}">
-          <div class="home-preview-head"><span class="home-section-label">Preview</span></div>
+        <aside class="home-preview" data-home-preview aria-label="${esc(docName(picked))}"${shut ? " inert" : ""}>
+          <div class="home-preview-head"><span class="home-section-label">Preview</span><button type="button" class="home-icon-btn" data-home-archive-preview-close aria-label="Close preview" data-tip="Close preview">${icon("sClose", 14)}</button></div>
           <h2 class="home-preview-title">${esc(docName(picked))}</h2>
           <p class="home-preview-meta">${esc([picked.projectLabel ?? "", formatSize(picked.bytes)].filter(Boolean).join(" · "))}</p>
           ${picked.damage ? `<div class="home-preview-page is-note"><span class="home-preview-note">${esc(String(picked.damage))}</span></div>` : previewSlotHtml({ kind: "plot", path: picked.path, savedAt: picked.modifiedAt }, `${docName(picked)}, first floor plan`)}
           <dl class="home-facts"><div><dt>Archived</dt><dd class="num">${esc(relativeTime(view.archivedAt[picked.path]) || "—")}</dd></div><div><dt>Last edited</dt><dd class="num">${esc(editedDate(picked.modifiedAt) || "—")}</dd></div></dl>
           <div class="home-preview-actions"><button type="button" class="p-btn is-primary home-preview-open" data-home-restore="${esc(picked.path)}">Restore</button><button type="button" class="home-icon-btn home-preview-share home-archive-forever" data-delete-plot="${esc(picked.path)}" data-delete-plot-name="${esc(docName(picked))}" aria-label="Delete forever" data-tip="Delete forever">${icon("sTrash", 16)}</button></div>
         </aside>` : "";
-  return `<section class="home-card home-ledger home-archive${pane ? " has-preview" : ""}"><div class="home-ledger-list">${list}</div>${pane}</section>`;
+  return `<section class="home-card home-ledger home-archive${pane ? " has-preview" : ""}${pane && shut ? " is-shut" : ""}"><div class="home-ledger-list">${list}</div>${pane}</section>`;
 }
 
 /** Archive's count row: Select (Done while selecting), then Restore and Delete forever, as Survey's. */
@@ -492,8 +525,8 @@ export function archiveToolsHtml(view: ArchiveView, total: number): string {
   const select = `<button type="button" class="home-icon-btn home-count-btn home-select-btn${view.selectMode ? " is-active" : ""}" data-home-archive-select aria-pressed="${view.selectMode}" aria-label="${view.selectMode ? "Done" : "Select"}" data-tip="${view.selectMode ? "Done" : "Select"}"${total ? "" : " disabled"}>${icon(view.selectMode ? "sListDone" : "sListChecks", 16)}</button>`;
   const bar = view.selectMode ? `<span class="home-bulk-bar" role="toolbar" aria-label="Selected items">
     <button type="button" class="home-icon-btn home-count-btn is-word" data-home-archive-all aria-label="${all ? "Select none" : "Select all"}">${all ? "None" : "All"}</button>
-    <button type="button" class="home-icon-btn home-count-btn" data-home-archive-restore-selected aria-label="Restore" data-tip="${off ? "Select something to restore" : "Restore"}"${off ? " disabled" : ""}>${icon("sRestore", 16)}</button>
-    <button type="button" class="home-icon-btn home-count-btn" data-home-archive-forever-selected aria-label="Delete forever" data-tip="${off ? "Select something to delete" : "Delete forever"}"${off ? " disabled" : ""}>${icon("sTrash", 16)}</button>
+    <button type="button" class="p-btn home-archive-act" data-home-archive-restore-selected${off ? " disabled" : ""}>Restore</button>
+    <button type="button" class="p-btn home-archive-act is-forever" data-home-archive-forever-selected${off ? " disabled" : ""}>Delete forever</button>
   </span>` : "";
   return `<span class="home-count-tools">${select}${bar}</span>`;
 }

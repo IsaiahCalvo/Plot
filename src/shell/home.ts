@@ -238,7 +238,7 @@ export function homeNavHtml(selection: HomeDestination, profile?: HomeProfile, d
     <div class="home-side-foot">
       <div class="home-desktop-archive">${button("archive", "Archive", "sClock")}</div>
       <div class="home-profile${open ? " is-open" : ""}" data-home-profile>
-        <button type="button" class="home-profile-chip" data-home-profile-chip aria-haspopup="menu" aria-expanded="${open}" aria-label="Open account menu" data-tip="${esc(email || name)}"><span class="home-avatar" style="background-color:${fill}" aria-hidden="true">${esc(accountInitials(name))}</span><span class="home-profile-who"><strong>${esc(name)}</strong><small>${esc(meta)}</small></span></button>
+        <button type="button" class="home-profile-chip" data-home-profile-chip aria-haspopup="menu" aria-expanded="${open}" aria-label="Open account menu" data-tip="${esc(email || name)}" data-tip-side="right"><span class="home-avatar" style="background-color:${fill}" aria-hidden="true">${esc(accountInitials(name))}</span><span class="home-profile-who"><strong>${esc(name)}</strong><small>${esc(meta)}</small></span></button>
         ${open ? `<div class="home-profile-scrim" data-home-profile-scrim aria-hidden="true"></div>${accountMenuHtml(profile, build, true)}` : ""}
       </div>
     </div>
@@ -385,11 +385,11 @@ function projectRowHtml(project: HomeProject, current: boolean, canReorder: bool
   const items = [
     local ? item("sEdit", "Rename", `data-home-project-rename="${esc(project.id)}"`) : "",
     shared ? item("sUsers", "Share / Members", `data-home-project-access="${esc(project.id)}"`) : "",
-    local ? `${items_sep()}${item("sTrash", "Delete project", `data-home-project-delete="${esc(project.id)}"`, true)}` : "",
+    local ? `${items_sep()}${item("sTrash", "Delete", `data-home-project-delete="${esc(project.id)}"`, true)}` : "",
   ].join("");
   const grip = canReorder
-    ? `<span class="home-list-grip" draggable="true" data-home-project-grip="${esc(project.id)}" aria-hidden="true" title="Drag to reorder">${icon("sGrip", 14)}</span>`
-    : `<span class="home-list-grip is-still" aria-hidden="true">${icon("sGrip", 14)}</span>`;
+    ? `<span class="home-list-grip" role="button" tabindex="0" data-home-project-grip="${esc(project.id)}" aria-label="Drag to rearrange" data-tip="Drag to rearrange">${icon("sGrip", 11)}</span>`
+    : `<span class="home-list-grip is-still" aria-hidden="true">${icon("sGrip", 11)}</span>`;
   const more = items
     ? `<button type="button" class="home-icon-btn home-row-more home-project-more" data-home-menu aria-haspopup="menu" aria-expanded="false" aria-label="More for ${esc(project.name)}" data-tip="More">${icon("sMore", 14)}</button><div class="home-menu" role="menu" aria-label="${esc(project.name)}" hidden><span class="home-menu-glide" aria-hidden="true"><span class="home-menu-glide-bar"></span></span>${items}</div>`
     : "";

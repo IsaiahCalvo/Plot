@@ -1,9 +1,12 @@
 import { isUuid } from "../document/suite-link.ts";
 import { isNightly } from "../document/nightly.ts";
-import { listProjectMembers } from "../suite/suite-account.ts";
+import { listProjectMembers, suiteState } from "../suite/suite-account.ts";
 import { suiteAppOrigin } from "../suite/suite-config.ts";
+import { homeDialogEsc as esc, openHomeDialog } from "./home-dialog.ts";
+import { accountInitials, avatarFill } from "./home.ts";
 
 type Project = { id: string; name: string };
+type Member = { name: string; role: string; userId?: string };
 
 export function projectAccessLinks(projectId: string, plotOrigin: string, nightly: boolean): { plot: string; survey: string } | null {
   if (!isUuid(projectId)) return null;
@@ -15,66 +18,60 @@ export function projectAccessLinks(projectId: string, plotOrigin: string, nightl
   return { plot: plot.href, survey: survey.href };
 }
 
+/** One person: a 30px picture, the name with "(you)" after yours, and the role (Survey's TeamRow). */
+export function projectMembersHtml(members: readonly Member[], me = ""): string {
+  if (!members.length) return '<p class="home-access-note">No members to show.</p>';
+  const sorted = [...members].sort((a, b) => Number(b.role === "owner") - Number(a.role === "owner"));
+  return `<div class="home-access-head" aria-hidden="true"><span></span><span>Users</span><span>Role</span></div>
+    <ul class="home-access-list" aria-label="Project members">${sorted.map((person) => `<li>
+      <span class="home-avatar is-row" style="background-color:${avatarFill(person.userId || person.name)}" aria-hidden="true">${esc(accountInitials(person.name))}</span>
+      <span class="home-access-who">${esc(person.name)}${me && person.userId === me ? " <span>(you)</span>" : ""}</span>
+      <span class="home-access-role">${esc(person.role ? person.role[0]!.toUpperCase() + person.role.slice(1) : "")}</span></li>`).join("")}</ul>`;
+}
+
+/**
+ * A project's people and its link, in the frame of Survey's Manage team
+ * (ManageTeamModal.jsx, KAL-988): a 560px card, the small line over the
+ * project's name, one row per person, the count and Done at the foot. People
+ * are added and changed in Survey, so its button goes there.
+ */
 export function showHomeProjectAccess(project: Project): void {
-  if (document.querySelector(".home-project-access")) return;
-  const trigger = document.activeElement;
+  if (document.querySelector("[data-home-project-people]")) return;
   const links = projectAccessLinks(project.id, window.location.origin, isNightly());
-  const dialog = document.createElement("dialog");
-  dialog.className = "dialog home-import home-project-access";
-  dialog.setAttribute("aria-labelledby", "project-access-heading");
-  dialog.innerHTML = `
-    <header><h2 id="project-access-heading">Share / Members</h2>
-      <form method="dialog"><button class="p-btn">Close</button></form></header>
-    <p class="home-access-name"></p>
-    ${links ? `<section><h3>Members</h3><p data-members-status role="status">Loading members…</p><ul class="home-source-list" aria-label="Project members" hidden></ul></section>
-      <section><h3>Project link</h3><p>People with project access can open this link.</p>
-        <div class="home-import-actions">
-          <button type="button" class="p-btn is-primary" data-copy-project>Copy link</button>
-          <a class="p-btn" data-manage-project target="_blank" rel="noopener">Manage members in Survey</a>
-        </div>
-        <input aria-label="Project link" data-kind="text" readonly hidden>
-        <p class="home-import-status" data-link-status role="status" hidden></p>
-      </section>` : "<p>This project is saved on this device. Add a drawing to a shared Kal Voe project to work with others.</p>"}`;
-  dialog.querySelector(".home-access-name")!.textContent = project.name;
-  dialog.addEventListener("close", () => {
-    dialog.remove();
-    if (trigger instanceof HTMLElement && trigger.isConnected) trigger.focus();
-  }, { once: true });
-  document.body.append(dialog);
-  dialog.showModal();
+  const dialog = openHomeDialog({
+    eyebrow: "Share / Members",
+    title: project.name,
+    width: 560,
+    className: "home-access",
+    bodyHtml: links
+      ? `<div data-members role="status"><p class="home-access-note">Loading members…</p></div>
+        <section class="home-access-link"><h3>Project link</h3>
+          <div><input class="home-dialog-field" aria-label="Project link" data-kind="text" readonly value="${esc(links.plot)}"><button type="button" class="home-dialog-btn" data-copy-project>Copy link</button></div>
+          <p data-link-status role="status">People with project access can open this link.</p></section>`
+      : '<p class="home-access-note">This project is saved on this device. Add a drawing to a shared Kal Voe project to work with others.</p>',
+    footerHtml: `<span class="home-access-count" data-member-count></span>${links ? `<a class="home-dialog-btn" href="${esc(links.survey)}" target="_blank" rel="noopener">Manage members in Survey</a>` : ""}<button type="button" class="home-dialog-btn" data-access-done autofocus>Done</button>`,
+  });
+  const card = dialog.card;
+  card.setAttribute("data-home-project-people", "");
+  card.querySelector("[data-access-done]")?.addEventListener("click", dialog.close);
   if (!links) return;
 
-  dialog.querySelector<HTMLAnchorElement>("[data-manage-project]")!.href = links.survey;
-  dialog.querySelector<HTMLButtonElement>("[data-copy-project]")!.onclick = async () => {
-    const status = dialog.querySelector<HTMLElement>("[data-link-status]")!;
-    status.hidden = false;
-    try {
-      await navigator.clipboard.writeText(links.plot);
-      status.textContent = "Project link copied.";
-    } catch {
-      const field = dialog.querySelector("input")!;
-      field.value = links.plot;
-      field.hidden = false;
-      field.select();
-      status.textContent = "Copy the selected link.";
-    }
-  };
-  const status = dialog.querySelector<HTMLElement>("[data-members-status]")!;
-  const list = dialog.querySelector("ul")!;
+  const copy = card.querySelector<HTMLButtonElement>("[data-copy-project]")!;
+  const field = card.querySelector<HTMLInputElement>(".home-access-link input")!;
+  const said = card.querySelector<HTMLElement>("[data-link-status]")!;
+  copy.addEventListener("click", () => void navigator.clipboard.writeText(links.plot).then(() => {
+    // Survey's Copy link: the word turns to Copied for a moment.
+    copy.textContent = "Copied";
+    window.setTimeout(() => { copy.textContent = "Copy link"; }, 1800);
+  }, () => {
+    field.select();
+    said.textContent = "Plot couldn't copy the link. Copy the selected words.";
+  }));
+  const people = card.querySelector<HTMLElement>("[data-members]")!;
   void listProjectMembers(project.id).then((members) => {
-    if (!dialog.open) return;
-    for (const { name, role } of members) {
-      const row = document.createElement("li");
-      const label = document.createElement("span");
-      const access = document.createElement("small");
-      label.textContent = name;
-      access.textContent = role ? role[0]!.toUpperCase() + role.slice(1) : "";
-      row.append(label, access);
-      list.append(row);
-    }
-    status.textContent = members.length ? "" : "No members to show.";
-    list.hidden = members.length === 0;
+    people.innerHTML = projectMembersHtml(members, suiteState().userId ?? "");
+    card.querySelector("[data-member-count]")!.textContent = `${members.length} member${members.length === 1 ? "" : "s"}`;
   }).catch(() => {
-    status.textContent = "Plot couldn't load the members. Check access in Survey.";
+    people.innerHTML = '<p class="home-access-note">Plot couldn\'t load the members. Check access in Survey.</p>';
   });
 }
