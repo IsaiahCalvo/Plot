@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
-// KAL-991: a phone's browser is sent to get-app.html. The two scripts are
+// KAL-991: a phone's browser is sent on by get-app.html. The two scripts are
 // Survey's, byte for byte (its tests/phoneGate.test.mjs covers what they do):
 // change them in Survey first, copy them here, then update the sums.
 const read = (path: string): string => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
@@ -17,13 +17,13 @@ describe("a phone's browser and Plot", () => {
   });
 
   it("carries Survey's scripts unchanged", () => {
-    expect(sum("public/phone-gate.js")).toBe("c152dece64187a0585b5156676bfd9d22b94aa810a09dd72d4ffe3b80baa4f7c");
-    expect(sum("public/get-app.js")).toBe("1efa8f0fdf6d1cc5a01200d589891b8410bb3938a95c3b21cabb0c813810ec17");
+    expect(sum("public/phone-gate.js")).toBe("03dd97ee85dd0190cf59839aea94c4abaadd32e60e72c93911199325e879d29c");
+    expect(sum("public/get-app.js")).toBe("d2eea65e8c705c3463429bf23fca3628318753199f268334a19049bb9bdab326");
   });
 
   it("names Plot on the page a phone gets, with no inline script (the page rules block it)", () => {
     const page = read("public/get-app.html");
-    expect(page).toContain('<html lang="en" data-app="plot" data-app-store="" data-google-play="">');
+    expect(page).toContain('<html lang="en" data-app="plot">');
     expect(page).toContain("<title>Plot</title>");
     expect(page).not.toContain("<script>");
   });
