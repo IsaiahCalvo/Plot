@@ -239,7 +239,7 @@ import { isWall } from "./document/wall-actions.ts";
 import { applyChromeState, bindAppFrame, closeOverlaidLeftPanel, closePhoneDrawer } from "./shell/bind-chrome.ts";
 import { chromeState, openLeftPanel, setChromeState, toggleDrawRepeat, type DrawRepeat } from "./shell/chrome-state.ts";
 import { openCommandLine } from "./shell/command-line.ts";
-import { allCommands, commandById, registerCommand, registerFinder, runCommand } from "./shell/command-registry.ts";
+import { allCommands, commandById, exactShortName, registerCommand, registerFinder, runCommand } from "./shell/command-registry.ts";
 import { findItemCommands, hiddenDeviceWords } from "./shell/find-commands.ts";
 import { closetsOf } from "./document/links/types.ts";
 import { liveLayersOf } from "./sheet/live-viewport.ts";
@@ -250,7 +250,10 @@ import { installFloorAreaDesk } from "./sheet/floor-area-bind.ts";
 import { installMenuCommands } from "./sheet/menu-commands.ts";
 import { CHROME_SURFACES } from "./shell/layout.ts";
 import { setPolylineArc } from "./sheet/polyline-command.ts";
-import { commandPrompt, currentDrawSession, finishDraw, finishStandingRun, isDrawTool, isTraceMode, resetDrawSession, setPolarLock, setSnapping, type DrawCommit, type DeskTool } from "./sheet/draw-ui.ts";
+import { leavesPicked } from "./sheet/draft-look.ts";
+import { TOOL_LETTERS } from "./shell/tool-labels.ts";
+import { hitAt } from "./document/select.ts";
+import { commandPrompt, currentDrawSession, isDrafting, finishDraw, finishStandingRun, isDrawTool, isTraceMode, resetDrawSession, setPolarLock, setSnapping, type DrawCommit, type DeskTool } from "./sheet/draw-ui.ts";
 import { DEFAULT_SNAP_KINDS_OFF, setSnapKindsOff } from "./document/snap-curves.ts";
 import { nextMatchTarget } from "./sheet/match-line-panel.ts";
 import { bindAnnotate } from "./sheet/annotate-wire.ts";
@@ -5676,14 +5679,17 @@ function bind(): void {
         // A save that came due while the pointer was down left the late pages for now.
         if (pagesLate) saveSoon("Saved");
       },
-      onReleaseTool: () => {
+      onReleaseTool: (end) => {
         if (state.tool === "select") return false;
+        // One Esc, one step back, as in Survey: the mark just drawn is let go first and the tool stays on.
+        if (!end && dropDrawnPick()) return true;
         state.tool = "select";
         resetDrawSession();
         setStatus("Select");
         render();
         return true;
       },
+      onDropPick: dropDrawnPick,
       onTool: (tool) => {
         armDeskTool(tool);
       },
@@ -10015,38 +10021,36 @@ async function runSelect(
   render();
 }
 
+/** A click with the eraser: the Block or mark under it goes, and Pen ink is cut there (Survey). */
 async function eraseAt(xIn: number, yIn: number): Promise<void> {
-  if (!state.document || !state.selectedSheetId) {
+  const sheet = selectedSheet();
+  if (!state.document || !sheet) return;
+  const hit = hitAt({ sheet, devices: state.document.devices, xIn, yIn, kinds: ["shape", "device"] });
+  const shape = hit?.item.kind === "shape" ? sheet.shapes.find((one) => one.id === hit.item.id) : undefined;
+  if (!hit || shape?.geom.kind === "pen") {
+    await erase({ type: "partialErase", sheetId: sheet.id, path: [{ xIn, yIn }], whole: chromeState().eraseWhole });
     return;
   }
+  await erase({ type: "eraseAt", sheetId: sheet.id, xIn, yIn });
+}
+
+async function partialErase(path: readonly { xIn: number; yIn: number }[]): Promise<void> {
+  if (state.selectedSheetId) await erase({ type: "partialErase", sheetId: state.selectedSheetId, path, whole: chromeState().eraseWhole });
+}
+
+async function erase(action: Extract<PlotAction, { type: "eraseAt" | "partialErase" }>): Promise<void> {
+  if (!state.document) return;
+  const before = findSheet(state.document, action.sheetId)?.shapes;
   try {
-    state.document = applyTracked({
-      document: state.document,
-      action: { type: "eraseAt", sheetId: state.selectedSheetId, xIn, yIn },
-    });
+    const next = applyAction({ document: state.document, action });
+    // Nothing under the eraser: no step to undo and nothing to say, as in Survey.
+    if (action.type === "partialErase" && findSheet(next, action.sheetId)?.shapes === before) return;
+    state.document = applyTracked({ document: state.document, action });
     render();
     await persistOpen("Saved");
     setStatus("Erased");
   } catch (error) {
     setStatus(error instanceof Error ? error.message : "Plot can't erase", "error");
-  }
-  render();
-}
-
-async function partialErase(path: readonly { xIn: number; yIn: number }[]): Promise<void> {
-  if (!state.document || !state.selectedSheetId) {
-    return;
-  }
-  try {
-    state.document = applyTracked({
-      document: state.document,
-      action: { type: "partialErase", sheetId: state.selectedSheetId, path },
-    });
-    render();
-    await persistOpen("Saved");
-    setStatus("Carved Pen");
-  } catch (error) {
-    setStatus(error instanceof Error ? error.message : "Plot can't carve Pen", "error");
   }
   render();
 }
@@ -10125,8 +10129,17 @@ function keepStandingRun(): void {
   }
 }
 
+/** With a drawing tool on, the pick is the mark it made last. True when there was one to let go. */
+function dropDrawnPick(): boolean {
+  if (!isDrawTool(state.tool) || !state.document || state.document.selection.kind === "none") return false;
+  void selectItems([]);
+  return true;
+}
+
 function takeDeskTool(tool: DeskTool): void {
   if (tool !== state.tool) keepStandingRun();
+  // Survey: taking a drawing tool lets go of the pick, so the settings on show are the tool's own.
+  if (tool !== state.tool && (isDrawTool(tool) || tool === "erase") && state.document && state.document.selection.kind !== "none") void selectItems([]);
   state.tool = tool;
   // Each drawing tool draws with the paint it used last (Survey's tools do).
   if (isPaintTool(tool)) {
@@ -10244,6 +10257,10 @@ async function drawCommit(commit: DrawCommit): Promise<void> {
     }
     // A divider that split a Zone leaves the new piece picked, its name ready to type.
     const splitZone = commit.type === "drawZoneDivider" && created?.geom.kind === "zone" ? created : null;
+    // Survey: ink and a Text box are not left picked while their tool stays on.
+    if (created && chromeState().drawRepeat === "loop" && !leavesPicked(state.tool)) {
+      state.document = applyTracked({ document: state.document, action: { type: "selectItems", sheetId: state.selectedSheetId, items: [] } });
+    }
     state.selectedDeviceId = null;
     // Rayon's Once: one Shape, then back to Select with it picked. Loop keeps
     // the command armed for the next one.
@@ -10813,10 +10830,41 @@ async function redoStep(): Promise<void> {
 }
 
 /**
- * Rayon's type-anywhere, meshed with §11's letters. A mapped letter arms its
- * tool at once (press it again to put it down; `m` is Move, as in AutoCAD);
- * `n` and `b` place a Notes frame and a Marker; any other letter opens the command line with that letter in it.
- * While a command waits for a number, a digit goes straight into its pill.
+ * Survey's letters take their tool at once (tool-labels.ts TOOL_LETTERS). Typing a command still
+ * works: a second letter soon after the first, or Enter or Space, was meant for the command line, so
+ * the first letter's tool is put back with whatever was picked (RO on a picked Rectangle turns it).
+ */
+let letter: { key: string; at: number; tool: DeskTool; pick: ReturnType<typeof selectionItems> } | null = null;
+const LETTER_MS = 700;
+
+function freshLetter(event: KeyboardEvent): typeof letter {
+  return letter && event.timeStamp - letter.at < LETTER_MS ? letter : null;
+}
+
+function takeLetterBack(from: NonNullable<typeof letter>): void {
+  letter = null;
+  takeDeskTool(from.tool);
+  if (from.pick.length > 0) void selectItems(from.pick);
+}
+
+/** Enter or Space right after a letter: the typed command of that name ("M" is Move, "C" Circle). */
+function finishLetter(event: KeyboardEvent): boolean {
+  const from = event.key === "Enter" || event.key === " " ? freshLetter(event) : null;
+  if (!from) return false;
+  const command = exactShortName(from.key);
+  const same = command?.id === `tool:${state.tool}`;
+  if (same || !command) letter = null;
+  else {
+    takeLetterBack(from);
+    runCommand(command);
+    render();
+  }
+  return true;
+}
+
+/**
+ * Rayon's type-anywhere. Survey's letters arm their tool; any other letter opens the command line
+ * with that letter in it. While a command waits for a number, a digit goes straight into its pill.
  */
 function typeAnywhere(event: KeyboardEvent): boolean {
   if (event.ctrlKey || event.metaKey || event.altKey || event.key.length !== 1 || !state.document) {
@@ -10849,16 +10897,20 @@ function typeAnywhere(event: KeyboardEvent): boolean {
     repaintApp.peek()?.();
     return true;
   }
-  // Inside any command that shows Once / Loop (Shapes, Wall, Dimension...), L is
-  // Rayon's toggle, not the Line tool.
-  if (matchesShortcut(event, "place-repeat") && (isDrawTool(state.tool) || repeatToggleShown())) {
-    flipDrawRepeat();
+  const first = freshLetter(event);
+  if (first) {
+    takeLetterBack(first);
+    openCommandLine(first.key + event.key);
     return true;
   }
-  // Rayon's Command line mode and AutoCAD: a letter never arms a tool by itself.
-  // It opens the command line with that letter in it, more letters build the
-  // name (RO, CO, DIM), and Space or Enter runs the top match. A draw in
-  // progress stays as it is until he runs something else or presses Esc.
+  const tool = TOOL_LETTERS[key];
+  // A mark half drawn stays as it is until he runs something else or presses Esc.
+  if (tool && !isDrafting()) {
+    letter = { key, at: event.timeStamp, tool: state.tool, pick: selectionItems(state.document.selection) };
+    armDeskTool(tool);
+    return true;
+  }
+  // AutoCAD's names: more letters build the name (CO, DIM), and Space or Enter runs the top match.
   openCommandLine(event.key);
   return true;
 }
@@ -10879,16 +10931,6 @@ function editSelectedText(key = "Enter"): boolean {
   const only = items.length === 1 ? items[0]! : null;
   if (only?.kind === "device") return key === "F2" && editDeviceTag(only.id);
   return only?.kind === "shape" ? editShapeTextInPlace(only.id) : false;
-}
-
-/** True while a running command shows the Once / Loop toggle on screen. */
-function repeatToggleShown(): boolean {
-  if (state.tool === "select") {
-    return false;
-  }
-  return Array.from(document.querySelectorAll<HTMLElement>("[data-draw-repeat]")).some(
-    (button) => button.getClientRects().length > 0,
-  );
 }
 
 function flipDrawRepeat(to?: DrawRepeat): void {
@@ -10970,6 +11012,14 @@ let spacePanned = false;
 const PRESSABLE = "button, a[href], summary, select, input, [role='button'], [role^='menuitem'], [role='checkbox'], [role='switch'], [role='radio'], [role='tab'], [role='option']";
 
 function bindSpaceTap(): void {
+  window.addEventListener("keydown", (event) => {
+    if (!finishLetter(event)) return;
+    event.preventDefault();
+    event.stopImmediatePropagation();
+  }, true);
+  window.addEventListener("pointerdown", () => {
+    letter = null;
+  }, true);
   window.addEventListener("keydown", (event) => {
     if (event.code !== "Space" || event.ctrlKey || event.metaKey || event.altKey || isTextEntryTarget(event.target) || (event.target instanceof Element && event.target.closest(PRESSABLE))) {
       return;
@@ -11114,6 +11164,7 @@ function bindGlobalKeys(): void {
     }
     if (event.key === "Escape" && event.code !== LEAVE_MODE_CODE && state.tool !== "select") {
       event.preventDefault();
+      if (dropDrawnPick()) return;
       resetDrawSession();
       state.tool = "select";
       setStatus("Select");

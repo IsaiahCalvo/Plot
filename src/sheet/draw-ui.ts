@@ -86,6 +86,7 @@ import { ensurePaperFontsOnScreen } from "./paper-fonts-screen.ts";
 import { decodeUnderlayBytes } from "../document/underlay.ts";
 import { splineCubics, type SplineKnots, type SplineMethod } from "../document/spline.ts";
 import { splineDraft } from "./spline-command.ts";
+import { draftLook } from "./draft-look.ts";
 import { polygonDraft, polygonIsRegular, rectangleByThree } from "./shape-command.ts";
 import { heightPoint, regularPolygonPoints, signedHeight, threePointRectangle } from "../document/regular-shapes.ts";
 
@@ -1355,6 +1356,7 @@ export function paintDrawOverlay(overlay: SVGSVGElement, sheet: Sheet, live: Dra
   const view = viewportBoxInches(sheet);
   overlay.setAttribute("viewBox", `0 0 ${view.w * PX_PER_IN} ${view.h * PX_PER_IN}`);
   overlay.replaceChildren();
+  draftLook(isDrafting(live));
   if (!live || ((live.tool === "text" || live.tool === "callout") && isEditingText())) {
     return;
   }
@@ -1423,7 +1425,7 @@ export function paintDrawOverlay(overlay: SVGSVGElement, sheet: Sheet, live: Dra
       overlay.insertAdjacentHTML("beforeend", `<path class="spline-frame" d="${pathFromPoints(pts, PX_PER_IN, false)}" fill="none" stroke-width="${screenFloor(zoom, 1)}" stroke-dasharray="${screenFloor(zoom, 4)} ${screenFloor(zoom, 3)}" />`);
     }
   }
-  overlay.insertAdjacentHTML("beforeend", draftFeedbackSvg(sheet, live, pts, zoom));
+  overlay.insertAdjacentHTML("beforeend", draftFeedbackSvg(sheet, live, pts, zoom) + finishTicksSvg(live, zoom));
 }
 
 /**
@@ -1921,6 +1923,34 @@ export function addDrawPoint(point: Point): DrawCommit | "pending" | "close-poly
     return finishDraw();
   }
   return "pending";
+}
+
+/** Survey's finish ticks (polyDraft.js): a Polygon's first and last points, a Polyline's last point. */
+export function finishSpots(live: DrawSession | null): Point[] {
+  if (!live || matchPick || regularNow(live)) return [];
+  const first = live.points[0];
+  const last = live.points[live.points.length - 1];
+  if (live.tool === "polygon" && live.points.length >= 3) return [first!, last!];
+  return live.tool === "polyline" && live.points.length >= 2 ? [last!] : [];
+}
+
+/** The tick's drawn radius on screen, which is also how close a press must land. */
+export const FINISH_TICK_PX = 9.5;
+
+function finishTicksSvg(live: DrawSession, zoom: number): string {
+  const s = screenFloor(zoom, 1);
+  return finishSpots(live)
+    .map((point) => {
+      const x = point.xIn * PX_PER_IN;
+      const y = point.yIn * PX_PER_IN;
+      return `<g class="finish-tick" transform="translate(${x} ${y}) scale(${s})"><circle r="${FINISH_TICK_PX}" /><path d="M-4.6 0.4 L-1.4 3.6 L4.8 -3.8" /></g>`;
+    })
+    .join("");
+}
+
+/** True while a mark is on its way: a point is down, or a drag is drawing it out. */
+export function isDrafting(live: DrawSession | null = session): boolean {
+  return Boolean(live && (live.points.length > 0 || live.drag));
 }
 
 export function finishDraw(closeSpline = false): DrawCommit | null {

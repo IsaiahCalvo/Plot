@@ -1090,7 +1090,9 @@ export function bindDesk(input: {
   onEditStart?: () => void;
   onEditCancel?: () => void;
   onEditEnd?: () => void;
-  onReleaseTool?: () => boolean | void;
+  onReleaseTool?: (end?: boolean) => boolean | void;
+  /** Let go of the mark the drawing tool made last; true when there was one. */
+  onDropPick?: () => boolean;
   onSelectWindow?: (x0: number, y0: number, x1: number, y1: number) => void;
   onSelectCrossing?: (x0: number, y0: number, x1: number, y1: number) => void;
   onSelectLasso?: (points: readonly ScalePoint[]) => void;
@@ -3096,7 +3098,7 @@ export function bindDesk(input: {
         event.preventDefault();
         event.stopPropagation();
         input.onDraw?.(kept);
-        input.onReleaseTool?.();
+        input.onReleaseTool?.(true);
         return;
       }
       if (cancelDraw()) {
@@ -3118,6 +3120,7 @@ export function bindDesk(input: {
         if (overlay && input.sheet) {
           paintDrawOverlay(overlay, input.sheet, null, camera.zoom);
         }
+        input.onDropPick?.();
         return;
       }
       if (input.pendingMarkerNoteId) {
@@ -3304,6 +3307,7 @@ export function bindDesk(input: {
         overlay: drawOverlay,
         onDraw: input.onDraw,
         onReleaseTool: input.onReleaseTool,
+        onDropPick: input.onDropPick,
       }),
       bindDeviceDrag({
         viewport,

@@ -48,10 +48,12 @@ export type ChromeState = {
   /** Space with nothing typed runs this again. */
   lastCommand: string | null;
   /**
-   * Rayon's Once / Loop. Once (the default) puts a Shape command down after
-   * one Shape and leaves that Shape selected; Loop keeps drawing. L toggles.
+   * Loop (the default, as every tool in Survey) keeps the tool on after each Shape; Once puts it
+   * down after one.
    */
   drawRepeat: DrawRepeat;
+  /** Survey's two erasers: Full takes a whole Pen stroke, Partial cuts it where the drag passed. */
+  eraseWhole: boolean;
 };
 
 export type DrawRepeat = "once" | "loop";
@@ -67,7 +69,8 @@ function initial(): ChromeState {
     phoneStop: null,
     commandLine: { open: false, query: "", active: 0 },
     lastCommand: null,
-    drawRepeat: "once",
+    drawRepeat: "loop",
+    eraseWhole: false,
   };
 }
 

@@ -113,6 +113,11 @@ import {
   bindUnderlayPlacement,
   repaintCalibrateForm,
 } from "./desk-underlay.ts";
+import { erasedWhole } from "../document/draw.ts";
+import { ERASE_RADIUS_IN } from "../document/ink.ts";
+import { chromeState } from "../shell/chrome-state.ts";
+import { leavesPicked } from "./draft-look.ts";
+import { clearErase, eraseCursor, lightErased, paintEraseTrail } from "./erase-look.ts";
 import {
   addDrawPoint,
   appendStreamPoint,
@@ -140,6 +145,9 @@ import {
   updateDragOut,
   type DrawCommit,
   type DeskTool,
+  FINISH_TICK_PX,
+  finishSpots,
+  isDrafting,
 } from "./draw-ui.ts";
 import { deviceFrameBox, markPrehighlight, paintedDeviceBox, paintPickOverlay, renderResizeDialogHtml, selectionBox } from "./select-ui.ts";
 import { viewportBoxInches, type DeskFocus } from "./title-block.ts";
@@ -331,6 +339,14 @@ export function bindUnderlay(input: {
     }, INK_SHAPE_HOLD_MS);
   };
   let eraseSwipe: ScalePoint[] | null = null;
+  let erasePress: { x: number; y: number } | null = null;
+  eraseCursor(input.desk, input.tool === "erase");
+  /** Survey's band along the drag, and the marks it will take whole lit up. */
+  const paintErase = (): void => {
+    if (!eraseSwipe || !drawOverlay) return;
+    paintEraseTrail(drawOverlay, eraseSwipe, ERASE_RADIUS_IN, worldScale());
+    lightErased(input.desk, erasedWhole(input.sheet, eraseSwipe, chromeState().eraseWhole));
+  };
 
   // Read at event time: a patch paint moves the document on without a rebind.
   const liveDevices = () => input.document?.devices ?? [];
@@ -734,6 +750,7 @@ export function bindUnderlay(input: {
     // Drag-out tools belong to `bindDrawGestures` now. Version 1's click-per-point
     // path stays only for the tools that genuinely need more than one press:
     // Polyline, Polygon, Arc, Callout and the three-point Circle.
+    if (event.target instanceof Element && event.target.closest("[data-text-editor]")) return;
     if (
       isClickDrawTool(tool) &&
       !drawsByDragOut(tool, input.circleConstruction ?? "radius") &&
@@ -763,6 +780,15 @@ export function bindUnderlay(input: {
         return;
       }
       const raw = pointFromEvent(event);
+      const onTick = (point: ScalePoint, px: number): boolean =>
+        finishSpots(currentDrawSession()).some((spot) => Math.hypot(spot.xIn - point.xIn, spot.yIn - point.yIn) * PX_PER_IN * worldScale() <= px);
+      if (onTick(raw, FINISH_TICK_PX)) {
+        lastDrawPress = null;
+        event.preventDefault();
+        event.stopPropagation();
+        commitDraw(finishDraw());
+        return;
+      }
       const view = viewportBoxInches(input.sheet);
       if (offCanvas(input.sheet, raw.xIn, raw.yIn)) {
         event.preventDefault();
@@ -792,7 +818,8 @@ export function bindUnderlay(input: {
         refreshDraw();
         return;
       }
-      commitDraw(addDrawPoint(at));
+      // The snap brought the press onto the tick's own point.
+      commitDraw(onTick(at, 1) ? finishDraw() : addDrawPoint(at));
       return;
     }
     if (
@@ -804,6 +831,8 @@ export function bindUnderlay(input: {
     ) {
       const point = pointFromEvent(event);
       eraseSwipe = [point];
+      erasePress = { x: event.clientX, y: event.clientY };
+      paintErase();
       viewport.setPointerCapture(event.pointerId);
       event.preventDefault();
       event.stopPropagation();
@@ -1023,6 +1052,7 @@ export function bindUnderlay(input: {
     }
     if (eraseSwipe) {
       eraseSwipe = [...eraseSwipe, pointFromEvent(event)];
+      paintErase();
       return;
     }
     if (isClickDrawTool(tool) && !calibrate.session) {
@@ -1070,18 +1100,14 @@ export function bindUnderlay(input: {
     }
     if (eraseSwipe) {
       const path = eraseSwipe;
+      const from = erasePress;
       eraseSwipe = null;
-      if (path.length >= 2) {
-        const travel = Math.hypot(path[path.length - 1]!.xIn - path[0]!.xIn, path[path.length - 1]!.yIn - path[0]!.yIn);
-        if (travel > 0.08) {
-          input.onPartialErase?.(path);
-          return;
-        }
-      }
-      const start = path[0];
-      if (start) {
-        input.onEraseAt?.(start.xIn, start.yIn);
-      }
+      clearErase(input.desk, drawOverlay);
+      // A cancelled press (a second finger, a lost pointer) takes nothing.
+      if (event?.type === "pointercancel") return;
+      const still = !event || !from || Math.hypot(event.clientX - from.x, event.clientY - from.y) <= CLICK_VS_DRAG_PX;
+      if (still) input.onEraseAt?.(path[0]!.xIn, path[0]!.yIn);
+      else input.onPartialErase?.(path);
       return;
     }
     if (bending && event) {
@@ -1137,6 +1163,8 @@ export function bindDrawGestures(input: {
   onDraw?: (commit: DrawCommit) => void;
   /** True when a tool was released, so this Esc is spent and the mode stays (round 7 review). */
   onReleaseTool?: () => boolean | void;
+  /** Let go of the mark the tool drew last. */
+  onDropPick?: () => void;
 }): () => void {
   const tool = input.tool;
   if (!isDrawTool(tool) || !isDragOutTool(tool)) {
@@ -1217,6 +1245,8 @@ export function bindDrawGestures(input: {
     cancelDragOut();
     arm();
     repaint();
+    // The last mark's handles stepped aside for this draft; the pick goes with it, as in Survey.
+    input.onDropPick?.();
   };
 
   const onKeyDown = (event: KeyboardEvent): void => {
@@ -1265,6 +1295,8 @@ export function bindDrawGestures(input: {
     if (event.button !== 0 || calibrate.session) {
       return;
     }
+    // A press in the box being typed in, or on its cross and tick, is not a new mark.
+    if (event.target instanceof Element && event.target.closest("[data-text-editor]")) return;
     const raw = pointFrom(event);
     const view = viewportBoxInches(input.sheet);
     if (offCanvas(input.sheet, raw.xIn, raw.yIn)) {
@@ -1423,6 +1455,9 @@ export type PickTransform =
   | { readonly verb: "scale"; readonly ratio: number; readonly origin: ScalePoint; readonly ratioY?: number; readonly flipX?: boolean; readonly flipY?: boolean }
   | { readonly verb: "rotate"; readonly deg: number; readonly center: ScalePoint; readonly turnDevices?: boolean };
 
+/** Presses a handle gave back to the drawing tool. */
+const passedOn = new WeakSet<Event>();
+
 export function bindShapeEditing(input: {
   viewport: HTMLElement;
   overlay?: SVGSVGElement | null;
@@ -1460,7 +1495,10 @@ export function bindShapeEditing(input: {
   onEditCancel?: () => void;
   onEditEnd?: () => void;
 }): () => void {
-  if ((input.tool ?? "select") !== "select") {
+  // With a drawing tool on, the mark it just drew keeps live handles (Survey): a press on a handle
+  // resizes it, and a press anywhere else draws the next one.
+  const armed = isDrawTool(input.tool) && leavesPicked(input.tool);
+  if (input.tool !== "select" && !armed) {
     return () => {};
   }
   // Read at event time: a patch paint moves the document on without a rebind.
@@ -2340,14 +2378,33 @@ export function bindShapeEditing(input: {
     if (desk && desk.hasAttribute("data-over-pick") !== over) desk.toggleAttribute("data-over-pick", over);
   }, { passive: true });
 
+  /** A click on a handle that does not travel is a point for the tool, so a Line can start at the last one's end. */
+  const passStillClick = (press: PointerEvent): void => {
+    const onUp = (up: PointerEvent): void => {
+      if (up.pointerId !== press.pointerId) return;
+      window.removeEventListener("pointerup", onUp, true);
+      if (!drag) return;
+      if (Math.hypot(up.clientX - press.clientX, up.clientY - press.clientY) > CLICK_VS_DRAG_PX) return;
+      abandon();
+      const init: PointerEventInit = { bubbles: true, cancelable: true, composed: true, pointerId: press.pointerId, pointerType: press.pointerType, isPrimary: true, clientX: press.clientX, clientY: press.clientY, shiftKey: press.shiftKey, altKey: press.altKey, ctrlKey: press.ctrlKey, metaKey: press.metaKey, button: 0 };
+      const again = new PointerEvent("pointerdown", { ...init, buttons: 1 });
+      passedOn.add(again);
+      input.viewport.dispatchEvent(again);
+      window.dispatchEvent(new PointerEvent("pointerup", { ...init, buttons: 0 }));
+    };
+    window.addEventListener("pointerup", onUp, true);
+  };
+
   const onDown = (event: PointerEvent): void => {
     if (event.button !== 0 || calibrate.session) {
       return;
     }
-    // Select owns moving and the marquee. Erase, Trim, Offset, and the draw
-    // tools own the same press, and this capture listener must not swallow it.
-    if ((input.tool ?? "select") !== "select") {
-      return;
+    // Select owns moving and the marquee. A drawing tool owns every press but one on a handle.
+    if (armed) {
+      if (passedOn.has(event) || isDrafting()) return;
+      const grip = event.target instanceof Element ? event.target.closest("[data-handle]") : null;
+      if (!grip || selected().length === 0) return;
+      passStillClick(event);
     }
     if (input.pendingPlacement === true) {
       // He has a Block or a Marker on the end of the pointer, and this press is
@@ -2444,6 +2501,7 @@ export function bindShapeEditing(input: {
         return;
       }
     }
+    if (armed) return;
     const body = devicesAt(event.clientX, event.clientY).length > 0 ? null : target?.closest("[data-shape-id]");
     // A Device, a Marker and the chrome keep their own presses. An Underlay does
     // not: it is the paper under the work, and picking the Shape he drew on top of
@@ -2689,7 +2747,9 @@ export function bindShapeEditing(input: {
     }
   };
 
-  input.viewport.addEventListener("pointerdown", onDown, true);
+  // Above the Viewport while a drawing tool is on, so a handle is asked before the tool takes the press.
+  const pressHost = armed ? (input.viewport.parentElement ?? input.viewport) : input.viewport;
+  pressHost.addEventListener("pointerdown", onDown, true);
   window.addEventListener("keydown", onKeyDown, true);
   const unbindPinShow = bindPinShow(input.viewport);
   // Survey's degree box at the turn handle (turn-pill.ts): one Shape or one Device has one angle to type.
@@ -2742,7 +2802,7 @@ export function bindShapeEditing(input: {
     unbindPinShow();
     unbindTurnPill();
     window.removeEventListener(PIN_MOVED_EVENT, onPinMoved);
-    input.viewport.removeEventListener("pointerdown", onDown, true);
+    pressHost.removeEventListener("pointerdown", onDown, true);
     window.removeEventListener("keydown", onKeyDown, true);
   };
 }

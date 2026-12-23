@@ -9,7 +9,8 @@ import type { TypicalSlot } from "../document/device-links.ts";
 import { activeTool, camera, saveState, selection } from "../shell/contracts.ts";
 import { panelAction } from "../shell/selection-panel.ts";
 import { TOOL_FACTS } from "../shell/tool-labels.ts";
-import type { DeskTool } from "./draw-ui.ts";
+import { leavesPicked } from "./draft-look.ts";
+import { isDrawTool, type DeskTool } from "./draw-ui.ts";
 import type { Row } from "./context-menu.ts";
 import { openMenuAt } from "./context-menu-bind.ts";
 import { isPhone } from "./device-card.ts";
@@ -217,11 +218,14 @@ function letSyncGrow(keep?: HTMLElement): void {
 
 const asDevices = (ids: readonly string[]): PickItem[] => ids.map((id) => ({ kind: "device" as const, id }));
 
+/** Select, or a drawing tool that left its last mark picked (draft-look.ts). */
+const showsPick = (tool: DeskTool): boolean => tool === "select" || (isDrawTool(tool) && leavesPicked(tool));
+
 /** Whether the bar belongs on screen now, and for what pick: a table's rows, the open plan, or a page Plot draws. */
 function wanted(): Want | null {
   const d = editDesk();
   // While words are typed in place, the text bar beside them takes this spot (text-edit-bar.ts).
-  if (!d || !d.desk.isConnected || isPhone() || editSession() || isEditingText() || activeTool.get() !== "select") return null;
+  if (!d || !d.desk.isConnected || isPhone() || editSession() || isEditingText() || !showsPick(activeTool.get())) return null;
   const selection = d.document.selection;
   const fromSheetId = selection.kind === "pick" ? selection.sheetId : d.sheet.id;
   const grid = pickGrid();

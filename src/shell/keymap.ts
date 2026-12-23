@@ -116,7 +116,6 @@ export const KEYMAP = {
   stop: { label: "Stop, or step back out of a mode", keys: ["Escape"] },
   finish: { label: "Finish", keys: ["Space"], also: ["Enter"] },
   "repeat-command": { label: "Repeat the last command", keys: ["Space"] },
-  "place-repeat": { label: "Once or loop", keys: ["l"], also: ["Shift+l"] },
 } as const satisfies Record<string, Spec>;
 
 export type ShortcutId = keyof typeof KEYMAP;

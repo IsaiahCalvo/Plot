@@ -1,3 +1,4 @@
+import { icon } from "../shell/icons.ts";
 import { PX_PER_IN } from "./camera.ts";
 import { paintedScale } from "./viewport-camera.ts";
 
@@ -139,6 +140,35 @@ function close(keep: boolean): void {
   changed();
 }
 
+/**
+ * Survey's pair under the box (TextEditOverlay.jsx): the cross throws the typing away, the tick keeps
+ * it. They hold their size on screen at any zoom.
+ */
+function addTicks(node: HTMLElement): void {
+  const pair = document.createElement("div");
+  pair.className = "text-ticks";
+  pair.innerHTML = `<button type="button" class="text-tick" data-text-tick="discard" aria-label="Discard changes" data-tip="Discard changes">${icon("x")}</button><button type="button" class="text-tick is-keep" data-text-tick="keep" aria-label="Keep text" data-tip="Keep text">${icon("check")}</button>`;
+  // The words keep the caret until the click lands.
+  pair.addEventListener("pointerdown", (event) => event.preventDefault());
+  pair.addEventListener("click", (event) => {
+    const which = event.target instanceof Element ? event.target.closest<HTMLElement>("[data-text-tick]")?.dataset.textTick : undefined;
+    if (!which) return;
+    event.stopPropagation();
+    close(which === "keep");
+  });
+  node.append(pair);
+  let shown = 0;
+  // Every frame while typing: a zoom or a glide changes the page's scale, not the pair's.
+  const size = (): void => {
+    if (live?.node !== node) return;
+    const zoom = node.offsetWidth > 0 ? paintedScale(node) || 1 : 1;
+    if (zoom !== shown) node.style.setProperty("--tick-scale", String(1 / zoom));
+    shown = zoom;
+    if (typeof requestAnimationFrame === "function") requestAnimationFrame(size);
+  };
+  size();
+}
+
 /** Commit whatever is open. Safe to call when nothing is. */
 export function commitTextEditor(): void {
   close(true);
@@ -148,6 +178,11 @@ function onOutside(event: PointerEvent): void {
   const target = event.target;
   if (live && target instanceof Node && live.node.contains(target)) return;
   if (target instanceof Element && target.closest(KEEPS_EDIT)) return;
+  // Survey: a click away from a new box only ends the typing. It does not start the next box too.
+  if (live?.shapeId === null && target instanceof Element && target.closest("[data-viewport]")) {
+    event.preventDefault();
+    event.stopPropagation();
+  }
   close(true);
 }
 
@@ -260,6 +295,7 @@ export function openTextEditor(input: {
   hideOriginal(live.shapeId);
   fit(field);
   if (!screen) magnify(node, field);
+  if (!screen && !input.singleLine) addTicks(node);
   field.focus({ preventScroll: true });
   field.setSelectionRange(field.value.length, field.value.length);
   if (input.seed) field.select();

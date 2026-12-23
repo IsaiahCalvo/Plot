@@ -8,7 +8,7 @@ import { fitTextGeom } from "./print-text.ts";
 import { parseTextSize, TEXT_SIZE_MAX_PT, TEXT_SIZE_MIN_PT, textSizeLabel } from "./text-size.ts";
 import { carvePolyline, ERASE_RADIUS_IN, fitCubics, requireInkPoints } from "./ink.ts";
 import { splineCubics, splinePoints, type SplineKnots, type SplineMethod } from "./spline.ts";
-import { isLayerLocked, LAYER_CLOUDS, LAYER_PICTURES, LAYER_SHAPES } from "./layers.ts";
+import { isLayerHidden, isLayerLocked, LAYER_CLOUDS, LAYER_PICTURES, LAYER_SHAPES } from "./layers.ts";
 import {
   constrainSegmentTo15,
   distance,
@@ -28,6 +28,7 @@ import {
   defaultHeads,
   defaultStroke,
   deleteShapeOn,
+  distanceToShape,
   requireSize,
   requireViewportDrop,
   requireViewportPoint,
@@ -506,45 +507,57 @@ export function editShapeTextOn(sheet: Sheet, input: { shapeId: string; text: st
   return { ...sheet, shapes: sheet.shapes.map((shape) => (shape.id === current.id ? { ...shape, geom } : shape)) };
 }
 
-export function partialEraseOn(sheet: Sheet, input: { path: readonly Point[] }): Sheet {
+/** Kinds a drag of the eraser passes over: the building itself and placed pictures go by a click or Delete. */
+const ERASE_BY_CLICK: ReadonlySet<string> = new Set(["wall", "zone", "matchline", "image"]);
+
+/**
+ * The marks a drag of the eraser takes whole, as in Survey: any mark it touches but ink, which it
+ * cuts. With `whole` the ink goes whole too (Survey's Full eraser).
+ */
+export function erasedWhole(sheet: Sheet, path: readonly Point[], whole = false): string[] {
+  const steps = path.flatMap((point, index) => {
+    const from = path[index - 1];
+    if (!from) return [point];
+    const count = Math.max(1, Math.ceil(distance(from, point) / (ERASE_RADIUS_IN / 2)));
+    return Array.from({ length: count }, (_, i) => ({ xIn: from.xIn + ((point.xIn - from.xIn) * (i + 1)) / count, yIn: from.yIn + ((point.yIn - from.yIn) * (i + 1)) / count }));
+  });
+  return sheet.shapes
+    .filter((shape) => !ERASE_BY_CLICK.has(shape.geom.kind) && (whole || shape.geom.kind !== "pen"))
+    .filter((shape) => !isLayerLocked(sheet.layerStates, shape.layerId) && !isLayerHidden(sheet.layerStates, shape.layerId))
+    .filter((shape) => steps.some((point) => distanceToShape(point, shape) <= ERASE_RADIUS_IN + shape.stroke.weightIn / 2))
+    .map((shape) => shape.id);
+}
+
+/** A drag of the eraser: ink is cut where it passed, and any other mark it touched goes whole. */
+export function partialEraseOn(sheet: Sheet, input: { path: readonly Point[]; whole?: boolean }): Sheet {
   refuseLocked(sheet, "erase");
-  if (!Array.isArray(input.path) || input.path.length < 2) {
-    throw new Error("Swipe to carve Pen");
+  if (!Array.isArray(input.path) || input.path.length < 1) {
+    throw new Error("Drag over what you want to erase");
   }
   const path = input.path.map((point, index) => requirePoint(point, `Erase point ${index + 1}`));
-  if (distance(path[0]!, path[path.length - 1]!) < MIN_SEGMENT_IN && path.length < 3) {
-    throw new Error("Swipe to carve Pen");
-  }
+  const gone = erasedWhole(sheet, path, input.whole === true);
+  const base = gone.reduce((next, id) => deleteShapeOn(next, id), sheet);
+  if (input.whole) return base;
   const next: Shape[] = [];
   let carved = false;
-  for (const shape of sheet.shapes) {
-    if (shape.geom.kind !== "pen") {
+  for (const shape of base.shapes) {
+    if (shape.geom.kind !== "pen" || isLayerLocked(sheet.layerStates, shape.layerId) || isLayerHidden(sheet.layerStates, shape.layerId)) {
       next.push(shape);
       continue;
     }
     const ink = shape.geom.points;
     const pieces = carvePolyline(ink, path, ERASE_RADIUS_IN);
-    const same =
-      pieces.length === 1 &&
-      pieces[0]!.length === ink.length &&
-      pieces[0]!.every((point, index) => samePoint(point, ink[index]!));
+    const same = pieces.length === 1 && pieces[0]!.length === ink.length && pieces[0]!.every((point, index) => samePoint(point, ink[index]!));
     if (same) {
       next.push(shape);
       continue;
     }
     carved = true;
     for (const [index, points] of pieces.entries()) {
-      next.push({
-        ...shape,
-        id: index === 0 ? shape.id : crypto.randomUUID(),
-        geom: { kind: "pen", points },
-      });
+      next.push({ ...shape, id: index === 0 ? shape.id : crypto.randomUUID(), geom: { kind: "pen", points } });
     }
   }
-  if (!carved) {
-    return sheet;
-  }
-  return { ...sheet, shapes: next };
+  return carved ? { ...base, shapes: next } : base;
 }
 
 export { deleteShapeOn, snapStraight, constrainSegmentTo15, trimShapeOn };

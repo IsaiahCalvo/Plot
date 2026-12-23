@@ -8,8 +8,8 @@ import { allKeysText, bindingText, KEYMAP, keyText, matchesShortcut, MOD_TEXT, t
  * The keyboard shortcut sheet (critique 3, finding 6): Rayon's "Keyboard
  * shortcuts  Alt Q", a two-column sheet grouped the way the dock is grouped.
  * It opens from `?`, F1 and Alt Q, the rail's keyboard button, the menu's
- * Help row and the command line. Tool letters read "W ↵": a letter opens the
- * command line and Enter (or Space) runs it.
+ * Help row and the command line. Survey's letters read "R" and take
+ * their tool at once; the rest read "W ↵", typed names Enter (or Space) runs.
  *
  * Like About, it lives on `document.body`, so the app's repaints leave it be.
  */
@@ -34,6 +34,7 @@ export function shortcutGroups(): readonly Group[] {
     {
       title: "How keys work",
       rows: [
+        ["Take a tool", "R"],
         ["Type a command, then Enter or Space", "W ↵"],
         ["Repeat the last command in Select mode", "Enter or Space"],
         keys("finish", "Finish or leave the active tool"),
@@ -44,8 +45,8 @@ export function shortcutGroups(): readonly Group[] {
     {
       title: "Select and view",
       rows: [
-        ["Select", "V ↵"],
-        ["Pan", "Space drag"],
+        ["Select", "V"],
+        ["Pan", "M, or hold Space"],
         ["Zoom about the pointer", `${MOD_TEXT} wheel`],
         keys("fit-sheet"),
         keys("fit-width"),

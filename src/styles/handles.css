@@ -34,9 +34,9 @@
   stroke: var(--handle-ring);
 }
 
-/* Survey: while a pick is moved, resized or turned, its frame and grabbers step out of the way
+/* Survey: while a pick is moved, resized or turned, or the next mark is being drawn, its frame and grabbers step out of the way
    (gesture-look.ts). Opacity, so the grabber in hand keeps its pointer. */
-[data-selection-gesture] :is(.kit-frame, .kit-wash, .kit-dot, .kit-pill, .kit-rotate, .kit-html, [data-callout-grips] .handle) {
+:is([data-selection-gesture], [data-drafting]) :is(.kit-frame, .kit-wash, .kit-dot, .kit-pill, .kit-rotate, .kit-html, [data-callout-grips] .handle) {
   opacity: 0;
 }
 

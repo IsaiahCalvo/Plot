@@ -1,13 +1,14 @@
 {
-  "surveyCommit": "2b08cfefbb9ddaf3bff4e496c34e081e3e90261e",
+  "surveyCommit": "544f0eb5e451035e340041856f6dc6affb90e80c",
   "files": {
     "src/utils/zoomGlide.js": "f0cea81f2c57585ef0925e5a695bfa9ab6048aceec2efea5a7a4c913cac9814a",
-    "src/utils/elasticEdges.js": "81b92bdffa3aa2012739f90666a924c6e7203ed1b38067d28457d68dee042144",
-    "src/utils/panMomentum.js": "c0b449d6a20fb68d6ef608e76c619c1f0d766f3894470d2b7faf06874e20d3bc",
+    "src/utils/elasticEdges.js": "0a6e1ba7d441cd1a767e2346ff0676abe0e0c90a319c709369bb6000757dc6f7",
+    "src/utils/panMomentum.js": "976dc94ddd2c27e7803fdbf2a52bc1370185d722bdf1418892fdfe18990a3694",
     "src/utils/userColors.js": "8ffe31b58b1d3addebbedfc9bdc0b10b4cde46790ddcfdb84263c0805676f1f6",
     "src/home/accountName.js": "be4ac479442a804dd46285ce2a6a4b8dde60889bc71ff4e4e433b706b89347de",
     "src/utils/kalvoeSharedAuthStorage.js": "d6a1d7c776ce458da2c5d18cbddd53175d59c27e45f4fe4f979efd0d01e30c85",
     "src/utils/focusRingSource.js": "8effd89105fc27b2a8d2240ab393456fa2c0bd7c3956e9b7f2e05f3a6ee07a0f",
+    "src/utils/eraserLook.js": "fb1e946ce3e5a8ee2179a2f4eb7962e71211d2ca25e5c5acae974a70a47169a5",
     "src/styles/suite-tokens.css": "d3a191d791934aaad4f522878d609dc89d197f02a194c051feded6eb101c1381"
   }
 }

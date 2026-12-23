@@ -65,6 +65,21 @@
      grey edge and a shadow, a point's grip is white with a blue ring, and a pick takes a light wash. */
   --handle-fill: #ffffff;
   --handle-ring: var(--select);
+  /* Survey's eraser band and lit marks (eraserLook.js), and its finish and text ticks. On the paper, so the same in light and dark. */
+  --erase-edge: #313131;
+  --erase-middle: #ffffff;
+  --erase-lit: #e6563d66;
+  --finish-tick: #2f6fed;
+  --finish-tick-ink: #ffffff;
+  --tick-fill: #ffffff;
+  --tick-hover: #f1f5f9;
+  --tick-pressed: #e2e8f0;
+  --tick-edge: #cbd5e1;
+  --tick-ink: #475569;
+  --tick-keep: #2563eb;
+  --tick-keep-hover: #3b76f0;
+  --tick-keep-edge: #1d4ed8;
+  --tick-shadow: 0 1px 3px #0000004d;
   --handle-edge: rgb(0 0 0 / 0.16);
   --handle-icon: #000000;
   --handle-shadow: rgb(0 0 0 / 0.28);

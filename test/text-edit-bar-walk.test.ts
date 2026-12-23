@@ -83,6 +83,8 @@ describe("typing in place, with the text bar beside the words", () => {
     await page.mouse.click(frame.x + frame.width * 0.3, frame.y + frame.height * 0.45);
     await page.keyboard.type("Lobby note");
     await page.keyboard.press("Escape");
+    // The Text tool stays on for the next box, as in Survey; the second Esc puts it down.
+    await page.keyboard.press("Escape");
     const box = (await page.locator("[data-text-shape]").first().boundingBox())!;
     await page.mouse.dblclick(box.x + box.width / 2, box.y + box.height / 2);
     await page.waitForSelector("[data-text-edit-bar]");

@@ -61,7 +61,7 @@ describe("Rayon parity 5: the selection bar", () => {
     const source = readFileSync("src/sheet/selection-bar.ts", "utf8");
     expect(source).toMatch(/addEventListener\("pointerdown"[\s\S]*pressing = true/);
     expect(source).toMatch(/addEventListener\("pointerup", release/);
-    expect(source).toContain(`activeTool.get() !== "select"`);
+    expect(source).toContain(`!showsPick(activeTool.get())`);
   });
 });
 

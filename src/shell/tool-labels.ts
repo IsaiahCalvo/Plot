@@ -8,9 +8,9 @@ import type { IconName } from "./icons.ts";
  */
 /**
  * `key` is the tool's one letter and `alias` its AutoCAD name (CO, RO, PL).
- * Neither arms anything by itself: typing on the canvas opens the command line
- * with the letters in it, and Space or Enter runs the match (Rayon's Command
- * line mode, AutoCAD's command prompt). Either one is an exact match.
+ * Both are typed names: letters on the canvas open the command line, and Space
+ * or Enter runs the match (AutoCAD's command prompt). Either one is an exact
+ * match. The letters that take a tool at once are Survey's, in TOOL_LETTERS.
  */
 export type ToolFacts = { label: string; icon: IconName; key: string | null; alias?: string };
 
@@ -128,8 +128,16 @@ export function typedHint(key: string | null | undefined): string | null {
   return /^[A-Z]{1,4}$/.test(key) ? `${key} ↵` : key;
 }
 
-/** The hint a tooltip or menu row shows: the letter, else the typed alias, then Enter. */
+/** Survey's tool letters: one press takes the tool. Every other letter opens the command line. */
+export const TOOL_LETTERS: Readonly<Record<string, DeskTool>> = {
+  v: "select", m: "pan", p: "pen", h: "highlighter", e: "erase", r: "rectangle", o: "circle", g: "polygon",
+  k: "polyline", l: "line", a: "arrow", t: "text", q: "callout",
+};
+
+/** The hint a tooltip or menu row shows: Survey's letter, else the typed name, then Enter. */
 export function toolKeyHint(tool: DeskTool): string | null {
+  const letter = Object.keys(TOOL_LETTERS).find((key) => TOOL_LETTERS[key] === tool);
+  if (letter) return letter.toUpperCase();
   const facts = TOOL_FACTS[tool];
   return typedHint(facts.key ?? facts.alias ?? null);
 }

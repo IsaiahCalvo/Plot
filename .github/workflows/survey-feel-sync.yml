@@ -2,7 +2,8 @@ name: Copy Survey's zoom feel
 
 # KAL-966: Survey holds the one copy of how zoom glides and stretches past its
 # limits, and how a pan flick coasts (src/utils/zoomGlide.js,
-# src/utils/elasticEdges.js, src/utils/panMomentum.js), and Home's chip colour
+# src/utils/elasticEdges.js, src/utils/panMomentum.js), the eraser's look
+# (src/utils/eraserLook.js), and Home's chip colour
 # and account name rules (src/utils/userColors.js, src/home/accountName.js), and
 # the shared sign-in cookies (src/utils/kalvoeSharedAuthStorage.js). Plot keeps a
 # byte-for-byte mirror in src/vendor/survey-feel. Each night this copies
