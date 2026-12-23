@@ -19,7 +19,7 @@ import { camera, repaintApp } from "../shell/contracts.ts";
 import { burstAction, panelAction } from "../shell/selection-panel.ts";
 import { pickDevices, pickedDeviceIds, pickSent, withPicked, type PickSent } from "../shell/show-on.ts";
 import { selection } from "../shell/contracts.ts";
-import { insideArea, paperPressOn, startAreaSelect } from "./area-select.ts";
+import { paperPressOn, startAreaSelect } from "./area-select.ts";
 import { editHost } from "./edit-spec.ts";
 import { openClosetCard } from "./closet-card.ts";
 import { riserShapePick, setRiserShapePick, shapePickNode } from "./riser-shape-pick.ts";
@@ -1414,8 +1414,9 @@ function pickGroups(keys: readonly string[], adding: boolean): void {
 }
 
 /**
- * A drag from empty riser paper boxes groups (area-select.ts): a group is
- * picked when every part of it, symbol and words, lies inside. Closets and
+ * A drag from empty riser paper boxes groups (area-select.ts): left to right a
+ * group is picked when every part of it, symbol and words, lies inside; right
+ * to left, when the box touches any part of it. Closets and
  * backbones have no Devices of their own, so they are left out. A press that
  * does not travel lets go of the pick and picks the Viewport frame, as before.
  */
@@ -1431,15 +1432,18 @@ function onPaperDown(event: PointerEvent): void {
   event.preventDefault();
   const { svg, sheetId } = paper;
   cancelArea = startAreaSelect(event, {
-    area: (rect, adding) => {
+    area: ({ caught, mode, adding, removing }) => {
       const parts = new Map<string, Element[]>();
       for (const el of svg.querySelectorAll("[data-riser-group]")) {
         const key = el.getAttribute("data-riser-group") ?? "";
         parts.set(key, [...(parts.get(key) ?? []), el]);
       }
-      const inside = [...parts].filter(([, els]) => els.every((el) => insideArea(el, rect))).map(([key]) => key);
-      if (!adding) setRiserShapePick(null);
-      pickGroups(inside, adding);
+      const took = [...parts].filter(([, els]) => (mode === "crossing" ? els.some(caught) : els.every(caught))).map(([key]) => key);
+      if (!adding && !removing) setRiserShapePick(null);
+      if (removing) {
+        const left = [...parts.keys()].filter((key) => !took.includes(key) && groupOf(key) !== undefined && pickedNow(groupOf(key)!));
+        pickGroups(left, false);
+      } else pickGroups(took, adding);
     },
     click: () => {
       picked = null;

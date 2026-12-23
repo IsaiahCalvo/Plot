@@ -396,7 +396,7 @@ const LABELS: Record<string, string | null> = {
   setShapeEnd: "Drag Annotation end",
   editShapeVertex: "Edit a point",
   eraseAt: "Erase",
-  partialErase: "Carve Pen",
+  partialErase: "Erase",
   trimAt: "Trim",
   trimShape: "Trim",
   groupSelection: "Group",

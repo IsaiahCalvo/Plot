@@ -1,0 +1,199 @@
+import "../styles/selection-bar-style.css";
+import { canFill, FILL_PRESETS, fillOf, type FillStyle } from "../document/fill-style.ts";
+import { DASH_PRESETS, dashKeyOf } from "../document/dash-presets.ts";
+import type { Shape } from "../document/shapes.ts";
+import { canvasPt, pt11Of } from "../document/paper-tokens.ts";
+import { TEXT_SIZES_PT11, textRegular, textSizeLabel, textSizeOf } from "../document/text-size.ts";
+import { applyStyleEdit, installFillStyleListeners } from "../shell/fill-style-bind.ts";
+import { floatBeside } from "../shell/float.ts";
+import { icon } from "../shell/icons.ts";
+import { tipAttrs } from "../shell/tooltip.ts";
+
+/**
+ * The look of what is picked, on the selection bar: color, line and fill, and
+ * for words their size and bold. Survey's quick bar
+ * (components/SelectionQuickBar.jsx) has the same buttons with the same two
+ * cards, and like Survey's they step aside while the properties panel is open,
+ * because the panel holds them then.
+ */
+
+export type StyleFacts = {
+  readonly ids: readonly string[];
+  /** Null when the picks differ. */
+  readonly color: string | null;
+  readonly opacity: number | null;
+  readonly line?: { readonly weightIn: number | null; readonly dash: string | null };
+  readonly fill?: { readonly ids: readonly string[]; readonly color: string | "none" | null };
+  readonly text?: { readonly sizePt: number | null; readonly bold: boolean };
+};
+
+function common<T>(values: readonly T[]): T | null {
+  return values.length > 0 && values.every((value) => value === values[0]) ? values[0]! : null;
+}
+
+const isHatch = (shape: Shape): boolean => shape.geom.kind === "polyline" && shape.geom.region === "hatch";
+const holdsWords = (shape: Shape): boolean => shape.geom.kind === "text" || shape.geom.kind === "callout";
+
+/** What the bar can restyle in this pick, or null when a pick has no line, words or fill of its own (a picture). */
+export function styleFactsOf(shapes: readonly Shape[]): StyleFacts | null {
+  if (shapes.length === 0 || shapes.some((shape) => shape.geom.kind === "image" || isHatch(shape))) return null;
+  const strokes = shapes.map((shape) => shape.stroke);
+  const weight = common(strokes.map((stroke) => stroke.weightIn.toFixed(4)));
+  const fills: FillStyle[] | null = shapes.every(canFill) ? shapes.map(fillOf) : null;
+  const words = shapes.every(holdsWords) ? shapes.map((shape) => shape.geom).filter((geom) => geom.kind === "text" || geom.kind === "callout") : null;
+  return {
+    ids: shapes.map((shape) => shape.id),
+    color: common(strokes.map((stroke) => stroke.color.toLowerCase())),
+    opacity: common(strokes.map((stroke) => stroke.opacity ?? 1)),
+    // A Text box has no line of its own: its color is its words'.
+    ...(shapes.some((shape) => shape.geom.kind === "text") ? {} : { line: { weightIn: weight === null ? null : Number(weight), dash: common(strokes.map((stroke) => dashKeyOf(stroke.dash))) } }),
+    ...(fills ? { fill: { ids: shapes.map((shape) => shape.id), color: common(fills.map((fill) => (fill.kind === "none" ? "none" : fill.color.toLowerCase()))) } } : {}),
+    ...(words ? { text: { sizePt: common(words.map(textSizeOf)), bold: words.every((geom) => !textRegular(geom)) } } : {}),
+  };
+}
+
+const RULE = `<span class="sel-bar-rule" aria-hidden="true"></span>`;
+
+function lineSample(dash: string): string {
+  const pattern = DASH_PRESETS.find((preset) => preset.key === dash)?.dash ?? [];
+  // 25 to the inch, so the longest pattern (Phantom) still fits the sample once; dots need more room to stand apart.
+  const perIn = dash === "dotted" ? 65 : 25;
+  const drawn = pattern.map((part) => Math.max(0.01, Math.round(part * perIn * 10) / 10)).join(" ");
+  // A dot is a dash with no length: only a round end shows it.
+  return `<svg class="ic sel-line${dash === "dotted" ? " is-dots" : ""}" viewBox="0 0 24 24" aria-hidden="true"><path d="M1 12H23"${drawn ? ` stroke-dasharray="${drawn}"` : ""}/></svg>`;
+}
+
+/** The style buttons, each group after a rule of its own, as Survey draws them. */
+export function styleButtonsHtml(facts: StyleFacts): string {
+  installFillStyleListeners();
+  const hex = facts.color ?? "";
+  const pct = facts.opacity === null ? "" : String(Math.round(facts.opacity * 100));
+  const color = `<button type="button" class="dock-btn sel-bar-btn sel-swatch-btn" data-fs-swatch="line" data-fs-ids="${facts.ids.join(",")}" data-fs-color="${hex}" data-fs-opacity="${pct}" ${tipAttrs(facts.text && !facts.line ? "Text color" : "Color", null)}><span class="sel-swatch is-ring${facts.color ? "" : " is-mixed"}"${hex ? ` style="--swatch:${hex}"` : ""}></span></button>`;
+  const groups = [color];
+  if (facts.line) groups.push(`<button type="button" class="dock-btn sel-bar-btn" data-sel-style="line" aria-haspopup="dialog" ${tipAttrs("Line", null)}>${lineSample(facts.line.dash ?? "solid")}</button>`);
+  if (facts.fill) {
+    const now = facts.fill.color;
+    groups.push(`<button type="button" class="dock-btn sel-bar-btn sel-swatch-btn" data-sel-style="fill" aria-haspopup="dialog" ${tipAttrs("Fill", null)}><span class="sel-swatch${now === "none" ? " is-none" : now === null ? " is-mixed" : ""}"${now && now !== "none" ? ` style="--swatch:${now}"` : ""}></span></button>`);
+  }
+  if (facts.text) {
+    const size = facts.text.sizePt === null ? "Mixed" : textSizeLabel(facts.text.sizePt);
+    groups.push(`<button type="button" class="dock-btn sel-bar-btn" data-sel-text="smaller" ${tipAttrs("Smaller text", null)}>${icon("minus")}</button><span class="sel-size" aria-label="Text size ${size}">${size}</span><button type="button" class="dock-btn sel-bar-btn" data-sel-text="larger" ${tipAttrs("Larger text", null)}>${icon("plus")}</button><button type="button" class="dock-btn sel-bar-btn${facts.text.bold ? " is-on" : ""}" data-sel-text="bold" aria-pressed="${facts.text.bold}" ${tipAttrs("Bold", null)}>${icon("bold")}</button>`);
+  }
+  return groups.join(RULE);
+}
+
+/** The next size up or down the list, in canvas points; null at the end of the list. */
+export function stepTextSize(sizePt: number, by: 1 | -1): number | null {
+  const now = pt11Of(sizePt);
+  const next = by > 0 ? TEXT_SIZES_PT11.find((size) => size > now + 0.05) : [...TEXT_SIZES_PT11].reverse().find((size) => size < now - 0.05);
+  return next === undefined ? null : Math.round(canvasPt(next) * 1000) / 1000;
+}
+
+/** Survey's six widths, in points of the printed line. */
+const WIDTHS_PT: readonly number[] = [1, 2, 3, 4, 6, 8];
+const OPACITIES: readonly number[] = [25, 50, 75, 100];
+
+export function lineCardHtml(facts: StyleFacts): string {
+  const { weightIn, dash } = facts.line ?? { weightIn: null, dash: null };
+  const pct = facts.opacity === null ? null : Math.round(facts.opacity * 100);
+  const widths = WIDTHS_PT.map((pt) => {
+    const on = weightIn !== null && Math.abs(pt / 72 - weightIn) < 5e-4;
+    return `<button type="button" class="sel-width${on ? " is-on" : ""}" data-line-pt="${pt}" aria-pressed="${on}" aria-label="Width ${pt} pt"><span class="sel-width-line" style="height:${Math.min(6, pt)}px"></span><span>${pt}</span></button>`;
+  }).join("");
+  const opacities = OPACITIES.map((value) => `<button type="button" class="sel-width${value === pct ? " is-on" : ""}" data-line-opacity="${value}" aria-pressed="${value === pct}" aria-label="Opacity ${value}%"><span class="sel-opacity" style="opacity:${value / 100}"></span><span>${value}%</span></button>`).join("");
+  const styles = DASH_PRESETS.map((preset) => `<button type="button" class="sel-dash${preset.key === dash ? " is-on" : ""}" data-line-dash="${preset.key}" aria-pressed="${preset.key === dash}">${lineSample(preset.key)}<span>${preset.label}</span></button>`).join("");
+  return `<div class="sel-widths" role="group" aria-label="Line width">${widths}</div><div class="sel-opacities" role="group" aria-label="Opacity">${opacities}</div><div class="sel-dashes" role="group" aria-label="Line style">${styles}</div>`;
+}
+
+export function fillCardHtml(facts: StyleFacts): string {
+  const now = facts.fill?.color ?? null;
+  const dot = (value: string, label: string): string => `<button type="button" class="sel-dot${value === "none" ? " is-none" : ""}${value === now ? " is-on" : ""}" data-fill-pick="${value}" aria-pressed="${value === now}" ${tipAttrs(label, null)}${value === "none" ? "" : ` style="--swatch:${value}"`}></button>`;
+  return `<div class="sel-dots" role="group" aria-label="Fill">${dot("none", "No fill")}${FILL_PRESETS.map((preset) => dot(preset.value, preset.label)).join("")}</div>`;
+}
+
+type Kind = "line" | "fill";
+let card: { readonly root: HTMLElement; readonly kind: Kind; readonly key: string; stop: () => void } | null = null;
+
+const buttonFor = (kind: Kind): HTMLElement | null => document.querySelector<HTMLElement>(`[data-selection-bar] [data-sel-style="${kind}"]`);
+
+export function closeStyleCard(focus = false): void {
+  if (!card) return;
+  const { root, kind, stop } = card;
+  card = null;
+  stop();
+  root.remove();
+  document.removeEventListener("keydown", onKey, true);
+  document.removeEventListener("pointerdown", onDown, true);
+  const button = buttonFor(kind);
+  button?.classList.remove("is-open");
+  button?.setAttribute("aria-expanded", "false");
+  if (focus) button?.focus();
+}
+
+function onKey(event: KeyboardEvent): void {
+  if (event.key !== "Escape") return;
+  event.preventDefault();
+  event.stopImmediatePropagation();
+  closeStyleCard(true);
+}
+
+function onDown(event: PointerEvent): void {
+  if (!card || !(event.target instanceof Node) || card.root.contains(event.target) || buttonFor(card.kind)?.contains(event.target)) return;
+  closeStyleCard();
+}
+
+/** Opens a card beside its button, on the side away from the pick; a second press shuts it. */
+export function toggleStyleCard(kind: Kind, facts: StyleFacts, refuse: (why: string) => void): void {
+  const again = card?.kind === kind;
+  closeStyleCard();
+  const button = buttonFor(kind);
+  if (again || !button) return;
+  const root = document.createElement("div");
+  root.className = "sel-style-card";
+  root.dataset.selStyleCard = kind;
+  root.setAttribute("role", "dialog");
+  root.setAttribute("aria-label", kind === "line" ? "Line" : "Fill");
+  // applyStyleEdit reads what to restyle off the element it is given.
+  root.dataset.fsIds = (kind === "fill" ? facts.fill?.ids ?? [] : facts.ids).join(",");
+  root.innerHTML = kind === "line" ? lineCardHtml(facts) : fillCardHtml(facts);
+  document.body.append(root);
+  card = { root, kind, key: facts.ids.join(), stop: () => {} };
+  hang(button);
+  root.addEventListener("click", (event) => {
+    const pressed = event.target instanceof Element ? event.target.closest<HTMLElement>("button") : null;
+    if (!pressed) return;
+    const { linePt, lineOpacity, lineDash, fillPick } = pressed.dataset;
+    const dash = DASH_PRESETS.find((preset) => preset.key === lineDash)?.dash;
+    const refused = linePt ? applyStyleEdit(root, { stroke: { weightIn: Number(linePt) / 72 } }, true)
+      : lineOpacity ? applyStyleEdit(root, { stroke: { opacity: Number(lineOpacity) / 100 } }, true)
+        : dash ? applyStyleEdit(root, { stroke: { dash } }, true)
+          : fillPick ? applyStyleEdit(root, { fill: fillPick === "none" ? { kind: "none" } : { color: fillPick } }, true) : undefined;
+    if (typeof refused === "string") refuse(refused);
+  });
+  document.addEventListener("keydown", onKey, true);
+  document.addEventListener("pointerdown", onDown, true);
+}
+
+function hang(button: HTMLElement): void {
+  if (!card) return;
+  card.stop();
+  button.classList.add("is-open");
+  button.setAttribute("aria-expanded", "true");
+  const below = button.closest("[data-selection-bar]")?.classList.contains("is-below");
+  card.stop = floatBeside(card.root, button, { placement: below ? "bottom" : "top", gap: 8 });
+}
+
+/** The bar was drawn again: an open card shows the new values on the new button, or shuts when the pick has changed. */
+export function refreshStyleCard(facts: StyleFacts | null): void {
+  if (!card) return;
+  const button = buttonFor(card.kind);
+  if (!facts || !button || facts.ids.join() !== card.key) return closeStyleCard();
+  const html = card.kind === "line" ? lineCardHtml(facts) : fillCardHtml(facts);
+  if (card.root.dataset.html !== html) {
+    const at = [...card.root.querySelectorAll("button")].indexOf(document.activeElement as HTMLButtonElement);
+    card.root.innerHTML = html;
+    card.root.dataset.html = html;
+    if (at >= 0) card.root.querySelectorAll("button")[at]?.focus({ preventScroll: true });
+  }
+  if (!button.classList.contains("is-open")) hang(button);
+}

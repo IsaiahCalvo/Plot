@@ -14,7 +14,7 @@ import { selectionItems, type PickItem } from "../document/select.ts";
 
 import { viewportBoxInches } from "../document/sheet.ts";
 import { apertureInches, snapOverride, snapPoint, type SnapAxis, type SnapHit } from "../document/snap.ts";
-import { calloutLeaderRuns, DEFAULT_ARROW_IN, DEFAULT_WEIGHT_IN, defaultStroke, geomSegments, HIGHLIGHTER_STROKE, isClosedGeom, shapeTurnDeg, textCorners } from "../document/shapes.ts";
+import { calloutAnchor, calloutLeaderRuns, DEFAULT_ARROW_IN, DEFAULT_WEIGHT_IN, defaultStroke, geomSegments, HIGHLIGHTER_STROKE, isClosedGeom, shapeTurnDeg, textCorners } from "../document/shapes.ts";
 import { arcFromConstruction, circleFromConstruction, type ArcConstruction, type CircleConstruction, type Shape, type ShapeGeom, type StrokeStyle } from "../document/shapes.ts";
 import { cloudOutline } from "../document/cloud.ts";
 import { cloudBorderD, drawsCloud } from "../document/cloud-border.ts";
@@ -47,6 +47,7 @@ import { isEditingText } from "./text-edit.ts";
 import {
   ENDPOINT_PX,
   GHOST_PX,
+  GRIP_RING_PX,
   HANDLE_PX,
   handleSize,
   handlesForShape,
@@ -85,6 +86,7 @@ import { ensurePaperFontsOnScreen } from "./paper-fonts-screen.ts";
 import { decodeUnderlayBytes } from "../document/underlay.ts";
 import { splineCubics, type SplineKnots, type SplineMethod } from "../document/spline.ts";
 import { splineDraft } from "./spline-command.ts";
+import { draftLook } from "./draft-look.ts";
 import { polygonDraft, polygonIsRegular, rectangleByThree } from "./shape-command.ts";
 import { heightPoint, regularPolygonPoints, signedHeight, threePointRectangle } from "../document/regular-shapes.ts";
 
@@ -411,7 +413,7 @@ export function commandPrompt(tool: DeskTool, pending: number): string {
     return editSession()?.tool === tool ? promptNow(0) : editPromptText(tool as EditTool, { picking: false, step: 0, picked: 0 });
   }
   if (tool === "erase") {
-    return "Click what to erase";
+    return "Click or drag over what to erase";
   }
   if (tool === "opening") {
     return openingPrompt();
@@ -461,7 +463,7 @@ export function commandPrompt(tool: DeskTool, pending: number): string {
   }
   // A text box or callout opens on placement; while typing, the prompt says so (critique 5, #582).
   if ((tool === "text" || tool === "callout") && isEditingText()) {
-    return "Type the text · Enter for a new line · Esc or a click away keeps it";
+    return "Type the text · Esc or a click away keeps it";
   }
   if (tool === "text") {
     return pending ? "Set the other corner" : "Click where the text goes, or drag its box";
@@ -498,7 +500,7 @@ export function commandPrompt(tool: DeskTool, pending: number): string {
   }
   // Rayon's prompts move on with each press: start, end, place.
   if (tool === "callout") {
-    return pending === 0 ? "Set the arrow point" : pending === 1 ? "Set the first corner of the text" : "Set the other corner of the text";
+    return pending ? "Set where the text goes" : "Drag from the arrow point to where the text goes";
   }
   if (tool === "arc" && pending > 0) {
     return pending === 1 ? "Set the second point" : "Set the end point";
@@ -772,17 +774,13 @@ export function drawHint(tool: DeskTool, pending: number): string {
     return pending ? "Cloud · Click the opposite corner · Esc cancels" : "Cloud · Click two corners for a revision cloud";
   }
   if ((tool === "text" || tool === "callout") && isEditingText()) {
-    return "Type the text · Enter for a new line · Esc or a click away keeps it";
+    return "Type the text · Esc or a click away keeps it";
   }
   if (tool === "text") {
     return pending ? "Text · Type now, or click the opposite corner for a width · Esc cancels" : "Text · Click, then type · Not a Keynote";
   }
   if (tool === "callout") {
-    return pending === 1
-      ? "Callout · Click the first corner of the text · Esc cancels"
-      : pending === 2
-        ? "Callout · Type now, or click the other corner · Esc cancels"
-        : "Callout · Click the tip, then the text box · Not a Keynote";
+    return pending ? "Callout · Click where the text goes · Esc cancels" : "Callout · Drag from the tip to the text box · Not a Keynote";
   }
   if (tool === "view") {
     return pending ? "View · drag the other corner · Esc cancels" : "View · drag a window on the Page";
@@ -1041,7 +1039,7 @@ export function svgForHandles(shape: Shape, px: number, zoom: number): string {
   const kitMarks = kit.length > 0 ? kitSvg({ handles: kit, box, px, zoom, own, frame: shape.geom.kind !== "rectangle" && !isTurnedRectangle(shape), turn }) : "";
   const marks = rest.map((handle) => svgForHandle(shape.id, handle, px, zoom, handle.id === pickedId, padPx)).join("");
   // A Line's or Arrow's middle grip moves it (Alt bends it), so its pointer says move, not add.
-  const midMoves = geom.kind === "line" || geom.kind === "arrow" ? " data-mid-moves" : "";
+  const midMoves = geom.kind === "line" || geom.kind === "arrow" ? " data-mid-moves" : geom.kind === "callout" ? " data-callout-grips" : "";
   return `<g class="handle-layer" data-handle-layer="${escapeAttr(shape.id)}"${midMoves}>${kitMarks}${marks}</g>`;
 }
 
@@ -1058,8 +1056,8 @@ function svgForHandle(shapeId: string, handle: Handle, px: number, zoom: number,
   const cy = handle.yIn * px;
   const own = `data-handle="${handle.id}" data-handle-shape="${escapeAttr(shapeId)}"`;
   if (handle.shape === "vertex" || handle.shape === "ghost") {
-    // Draw.io's grips: a square on every vertex, a paler one on each side's
-    // middle. A clear pad under each keeps a finger's 44 px target (Survey
+    // Survey's grips: a round dot on every vertex, and a smaller one with a +
+    // on each side's middle that adds a corner. A Line's middle dot has no +. A clear pad under each keeps a finger's 44 px target (Survey
     // handleHitPad) without painting a bigger square.
     const size = gripSize(handle.shape === "vertex" ? HANDLE_PX : GHOST_PX, zoom);
     // A ghost keeps a small pad: the stroke around it is where a drag moves the
@@ -1067,7 +1065,8 @@ function svgForHandle(shapeId: string, handle: Handle, px: number, zoom: number,
     const pad = handleSize(handle.shape === "ghost" ? Math.min(padPx, 14) : padPx, zoom);
     const cls = handle.shape === "vertex" ? `handle handle-vertex${picked ? " is-picked" : ""}` : "handle handle-ghost";
     return `<rect class="handle-grab handle-pad" ${own} x="${cx - pad / 2}" y="${cy - pad / 2}" width="${pad}" height="${pad}" />` +
-      `<rect class="${cls}" ${own} x="${cx - size / 2}" y="${cy - size / 2}" width="${size}" height="${size}" stroke-width="${gripSize(RING_PX, zoom)}" />`;
+      gripDot(cls, own, cx, cy, size, zoom) +
+      (handle.shape === "ghost" ? `<path class="ghost-plus" d="M${cx - size / 4} ${cy}H${cx + size / 4}M${cx} ${cy - size / 4}V${cy + size / 4}" stroke-width="${gripSize(RING_PX, zoom)}" />` : "");
   }
   if (handle.shape === "diamond") {
     const size = gripSize(SECONDARY_PX, zoom);
@@ -1083,7 +1082,12 @@ function svgForHandle(shapeId: string, handle: Handle, px: number, zoom: number,
   // An end grip was its own 8 px and no more: a press 5 px off it moved the whole Line (drag audit, 2026-11-09).
   const pad = handleSize(padPx, zoom);
   return `<rect class="handle-grab handle-pad" ${own} x="${cx - pad / 2}" y="${cy - pad / 2}" width="${pad}" height="${pad}" />` +
-    `<rect class="${cls}" ${own} x="${cx - size / 2}" y="${cy - size / 2}" width="${size}" height="${size}" stroke-width="${gripSize(RING_PX, zoom)}" />`;
+    gripDot(cls, own, cx, cy, size, zoom);
+}
+
+/** Survey's point grip: a white dot with a blue ring. */
+function gripDot(cls: string, own: string, cx: number, cy: number, size: number, zoom: number): string {
+  return `<circle class="${cls}" ${own} cx="${cx}" cy="${cy}" r="${size / 2}" stroke-width="${gripSize(GRIP_RING_PX, zoom)}" />`;
 }
 
 function cubicPath(cubics: readonly { p0: Point; c1: Point; c2: Point; p1: Point }[], px: number): string {
@@ -1311,7 +1315,7 @@ function neededPoints(session: DrawSession): number {
   if (rectangleByThree(session.tool)) {
     return 3;
   }
-  if (session.tool === "arc" || session.tool === "callout") {
+  if (session.tool === "arc") {
     return 3;
   }
   return 2;
@@ -1344,11 +1348,47 @@ function sheetScaleOf(sheet: Sheet): number | null {
   return underlay ? (pageScaleOf(underlay)?.paperInPerWorldIn ?? null) : null;
 }
 
+/** Survey's new callout: a box of this size with its top left corner at the pointer, and this far clear of the tip. */
+const CALLOUT_BOX_IN = { widthIn: 120 / 72, heightIn: 32 / 72 };
+const CALLOUT_CLEAR_IN = 10 / 72;
+
+/** The box's two corners for a drag from the tip to `to`. Where it would cover the tip it slides out by the nearest side. */
+export function calloutBoxAt(tip: Point, to: Point): { a: Point; b: Point } {
+  const left = tip.xIn - CALLOUT_BOX_IN.widthIn - CALLOUT_CLEAR_IN;
+  const right = tip.xIn + CALLOUT_CLEAR_IN;
+  const top = tip.yIn - CALLOUT_BOX_IN.heightIn - CALLOUT_CLEAR_IN;
+  const bottom = tip.yIn + CALLOUT_CLEAR_IN;
+  let { xIn, yIn } = to;
+  if (xIn > left && xIn < right && yIn > top && yIn < bottom) {
+    const least = Math.min(xIn - left, right - xIn, yIn - top, bottom - yIn);
+    if (least === xIn - left) xIn = left;
+    else if (least === right - xIn) xIn = right;
+    else if (least === yIn - top) yIn = top;
+    else yIn = bottom;
+  }
+  return { a: { xIn, yIn }, b: { xIn: xIn + CALLOUT_BOX_IN.widthIn, yIn: yIn + CALLOUT_BOX_IN.heightIn } };
+}
+
+/** The new Callout whose words he is typing: its leader stays on the plan, as in Survey. */
+let typedCallout: { tip: Point; origin: Point } | null = null;
+
+export function setTypedCallout(next: { tip: Point; origin: Point } | null): void {
+  typedCallout = next;
+}
+
+function typedLeaderSvg(typed: { tip: Point; origin: Point }, stroke: StrokeStyle, zoom: number): string {
+  const from = calloutAnchor({ kind: "callout", tip: typed.tip, origin: typed.origin, ...CALLOUT_BOX_IN, text: "" });
+  const geom = { kind: "arrow" as const, a: from, b: typed.tip, mid: null, heads: { start: false, end: true, sizeIn: DEFAULT_ARROW_IN } };
+  return svgForShape({ id: "draft", layerId: "layer-shapes", stroke, geom }, PX_PER_IN, false, zoom);
+}
+
 export function paintDrawOverlay(overlay: SVGSVGElement, sheet: Sheet, live: DrawSession | null, zoom = 1): void {
   const view = viewportBoxInches(sheet);
   overlay.setAttribute("viewBox", `0 0 ${view.w * PX_PER_IN} ${view.h * PX_PER_IN}`);
   overlay.replaceChildren();
+  draftLook(isDrafting(live));
   if (!live || ((live.tool === "text" || live.tool === "callout") && isEditingText())) {
+    if (live && typedCallout && isEditingText()) overlay.insertAdjacentHTML("beforeend", typedLeaderSvg(typedCallout, defaultStroke(live.stroke), zoom));
     return;
   }
   const pts = lockTypedSpan(live, previewPoints(live));
@@ -1381,17 +1421,7 @@ export function paintDrawOverlay(overlay: SVGSVGElement, sheet: Sheet, live: Dra
                 ? { kind: "polyline", points: turnedRectangleCorners(pts[0]!, pts[1]!, rectangleTurnNow(live)), closed: true }
                 : { kind: "rectangle", a: pts[0]!, b: pts[1]! }
           : live.tool === "callout" && pts.length >= 2
-            ? {
-                kind: "callout",
-                tip: pts[0]!,
-                origin: {
-                  xIn: Math.min(pts[1]!.xIn, (pts[2] ?? pts[1]!).xIn),
-                  yIn: Math.min(pts[1]!.yIn, (pts[2] ?? pts[1]!).yIn),
-                },
-                widthIn: Math.abs((pts[2] ?? { xIn: pts[1]!.xIn + 2.4, yIn: pts[1]!.yIn }).xIn - pts[1]!.xIn) || 2.4,
-                heightIn: Math.abs((pts[2] ?? { xIn: pts[1]!.xIn, yIn: pts[1]!.yIn + 0.85 }).yIn - pts[1]!.yIn) || 0.85,
-                text: "",
-              }
+            ? { kind: "callout", tip: pts[0]!, origin: calloutBoxAt(pts[0]!, pts[1]!).a, ...CALLOUT_BOX_IN, text: "" }
           : live.tool === "spline"
             ? splinePreview(pts)
           : live.tool === "pen" || live.tool === "highlighter"
@@ -1416,7 +1446,7 @@ export function paintDrawOverlay(overlay: SVGSVGElement, sheet: Sheet, live: Dra
       overlay.insertAdjacentHTML("beforeend", `<path class="spline-frame" d="${pathFromPoints(pts, PX_PER_IN, false)}" fill="none" stroke-width="${screenFloor(zoom, 1)}" stroke-dasharray="${screenFloor(zoom, 4)} ${screenFloor(zoom, 3)}" />`);
     }
   }
-  overlay.insertAdjacentHTML("beforeend", draftFeedbackSvg(sheet, live, pts, zoom));
+  overlay.insertAdjacentHTML("beforeend", draftFeedbackSvg(sheet, live, pts, zoom) + finishTicksSvg(live, zoom));
 }
 
 /**
@@ -1451,7 +1481,7 @@ function draftFeedbackSvg(sheet: Sheet, live: DrawSession, pts: readonly Point[]
       parts.push(boxPillsSvg(pts[0]!, last, zoom, scale));
     } else if (live.tool === "circle" && live.circle === "radius") {
       parts.push(segmentPillsSvg(pts[0]!, last, zoom, scale));
-    } else if (live.tool !== "circle" && live.tool !== "arc") {
+    } else if (live.tool !== "circle" && live.tool !== "arc" && live.tool !== "callout") {
       parts.push(segmentPillsSvg(before, last, zoom, scale));
     }
   }
@@ -1916,6 +1946,34 @@ export function addDrawPoint(point: Point): DrawCommit | "pending" | "close-poly
   return "pending";
 }
 
+/** Survey's finish ticks (polyDraft.js): a Polygon's first and last points, a Polyline's last point. */
+export function finishSpots(live: DrawSession | null): Point[] {
+  if (!live || matchPick || regularNow(live)) return [];
+  const first = live.points[0];
+  const last = live.points[live.points.length - 1];
+  if (live.tool === "polygon" && live.points.length >= 3) return [first!, last!];
+  return live.tool === "polyline" && live.points.length >= 2 ? [last!] : [];
+}
+
+/** The tick's drawn radius on screen, which is also how close a press must land. */
+export const FINISH_TICK_PX = 9.5;
+
+function finishTicksSvg(live: DrawSession, zoom: number): string {
+  const s = screenFloor(zoom, 1);
+  return finishSpots(live)
+    .map((point) => {
+      const x = point.xIn * PX_PER_IN;
+      const y = point.yIn * PX_PER_IN;
+      return `<g class="finish-tick" transform="translate(${x} ${y}) scale(${s})"><circle r="${FINISH_TICK_PX}" /><path d="M-4.6 0.4 L-1.4 3.6 L4.8 -3.8" /></g>`;
+    })
+    .join("");
+}
+
+/** True while a mark is on its way: a point is down, or a drag is drawing it out. */
+export function isDrafting(live: DrawSession | null = session): boolean {
+  return Boolean(live && (live.points.length > 0 || live.drag));
+}
+
 export function finishDraw(closeSpline = false): DrawCommit | null {
   if (!session) {
     return null;
@@ -2052,8 +2110,8 @@ export function finishDraw(closeSpline = false): DrawCommit | null {
     resetDrawSession();
     return commit;
   }
-  if (tool === "callout" && pts[0] && pts[1] && pts[2]) {
-    const commit = { type: "drawCallout" as const, tip: pts[0], a: pts[1], b: pts[2], stroke };
+  if (tool === "callout" && pts[0] && pts[1]) {
+    const commit = { type: "drawCallout" as const, tip: pts[0], ...calloutBoxAt(pts[0], pts[1]), stroke };
     resetDrawSession();
     return commit;
   }
@@ -2071,13 +2129,13 @@ export function finishDraw(closeSpline = false): DrawCommit | null {
  */
 export function isDragOutTool(tool: DeskTool): tool is DragOutTool {
   // Wall is not one: Rayon's Wall keeps going, corner after corner, like Polyline.
-  return tool === "line" || tool === "divider" || tool === "matchline" || tool === "arrow" || tool === "rectangle" || tool === "view" || tool === "cloud" || tool === "text" || tool === "circle";
+  return tool === "line" || tool === "divider" || tool === "matchline" || tool === "arrow" || tool === "rectangle" || tool === "view" || tool === "cloud" || tool === "text" || tool === "callout" || tool === "circle";
 }
 
 /**
  * True when the armed tool is drawn by one drag, so `bindDrawGestures` owns the
  * gesture and version 1's click-per-point path must stand down. A three-point
- * Circle still needs three clicks, and so do Polyline, Polygon, Arc and Callout.
+ * Circle still needs three clicks, and so do Polyline, Polygon and Arc.
  */
 export function drawsByDragOut(tool: DeskTool, circle: CircleConstruction = "radius"): boolean {
   return isDragOutTool(tool) && !(tool === "circle" && circle === "3point") && !rectangleByThree(tool);

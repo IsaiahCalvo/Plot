@@ -5,7 +5,7 @@ import { typicalOfDevice } from "../document/systems/host.ts";
 import { panelAction } from "../shell/selection-panel.ts";
 import { pickDevices } from "../shell/show-on.ts";
 import { sheetHost } from "./sheet-manage.ts";
-import { paperPressOn, startAreaSelect, toolPress, touchesArea } from "./area-select.ts";
+import { paperPressOn, startAreaSelect, toolPress } from "./area-select.ts";
 import { writeSheetCss } from "./write-sheet-css.ts";
 
 /**
@@ -103,10 +103,12 @@ export function openDetail(id: string): void {
 function startArea(event: PointerEvent, svg: SVGSVGElement, under: string | null): void {
   const adding = event.shiftKey || event.ctrlKey || event.metaKey;
   startAreaSelect(event, {
-    area: (rect, add) => {
-      const inside = [...svg.querySelectorAll<SVGElement>("[data-open-typical]")].filter((hit) => touchesArea(hit, rect)).map((hit) => hit.getAttribute("data-open-typical") ?? "");
-      if (!add) panelAction.peek()?.({ type: "clearSelection" }, "");
-      pickDetails(add ? [...picked, ...inside] : inside);
+    // Details are whole columns: the box takes what it touches either way, so it is always the green one.
+    always: "crossing",
+    area: ({ caught, join, adding: add, removing }) => {
+      const inside = [...svg.querySelectorAll<SVGElement>("[data-open-typical]")].filter(caught).map((hit) => hit.getAttribute("data-open-typical") ?? "");
+      if (!add && !removing) panelAction.peek()?.({ type: "clearSelection" }, "");
+      pickDetails(join([...picked], inside));
     },
     click: () => {
       if (!under) {

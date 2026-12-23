@@ -1,7 +1,8 @@
 import type { PlotSelection } from "../document/model.ts";
 import { devicesAt } from "./stack-pick.ts";
 import { markSlotDirty } from "../shell/paint-slots.ts";
-import { selectedDeviceIds } from "../document/select.ts";
+import { selectedDeviceIds, selectionItems } from "../document/select.ts";
+import { gestureLook } from "./gesture-look.ts";
 import { PX_PER_IN } from "./camera.ts";
 import { TAG_LAYOUT_PX_PER_IN, type TagLeader } from "./device-tags.ts";
 import { planDeltaToScreen, screenDeltaToPlan } from "./viewport-camera.ts";
@@ -276,6 +277,7 @@ export function bindDeviceDrag(input: {
       return;
     }
     const moving = Boolean(dxIn || dyIn);
+    gestureLook(moving);
     input.onDragFrame?.(press?.ids ?? [], dxIn, dyIn, Boolean(copying?.keys.copy()));
     const transform = moving ? `translate(${dxIn * PX_PER_IN}px, ${dyIn * PX_PER_IN}px)` : "";
     if (moving) {
@@ -328,6 +330,7 @@ export function bindDeviceDrag(input: {
     copying?.keys.see(event);
     const copy = Boolean(copying?.keys.copy());
     endCopyWatch();
+    gestureLook(false);
     detach();
     press = null;
     pressPlan = null;
@@ -478,7 +481,8 @@ export function bindDeviceDrag(input: {
   };
 
   const onDown = (event: PointerEvent): void => {
-    if (event.button !== 0 || event.shiftKey || !input.enabled()) {
+    // Shift adds to the pick and Alt takes away, as in Survey: neither starts a drag.
+    if (event.button !== 0 || event.shiftKey || event.altKey || !input.enabled()) {
       return;
     }
     const target = event.target instanceof Element ? event.target : null;
@@ -532,6 +536,8 @@ export function bindDeviceDrag(input: {
     // In a stack, the picked Device under the press is the one that moves,
     // even when another is drawn on top of it (feel audit 10).
     const held = picked.includes(id) || devicesAt(event.clientX, event.clientY).some((itemId) => picked.includes(itemId));
+    // Shapes in the pick too: the whole pick moves as one (desk-tools.ts startPickMove).
+    if (held && !armed && input.selection && selectionItems(input.selection).some((item) => item.kind === "shape")) return;
     const ids = (armed ? [...touchMoveIds] : held ? picked : [id]).filter(free);
     if (ids.length === 0) return;
     pressPlan = null;

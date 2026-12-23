@@ -97,7 +97,7 @@ function sheetRows(document: PlotDocument, sheet: Sheet): string {
 /** Duplicate stays a door on the phone, where there are no Sheet tabs to right-click. */
 function duplicateHtml(document: PlotDocument, sheet: Sheet): string {
   if (isGeneratedPage(document, sheet)) return "";
-  return `<div class="pp-actions"><button type="button" class="pp-btn" data-forward="[data-duplicate-sheet]" title="Copy this Page onto a new floor" ${ppKit.canEdit() ? "" : "disabled"}>${icon("copy", 14)}Duplicate Page…</button></div>`;
+  return `<div class="pp-actions"><button type="button" class="pp-btn" data-forward="[data-duplicate-sheet]" title="Copy this Page onto a new floor" ${ppKit.canEdit() ? "" : "disabled"}>${icon("duplicate", 14)}Duplicate Page…</button></div>`;
 }
 
 /**

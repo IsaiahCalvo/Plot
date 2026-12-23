@@ -51,14 +51,14 @@ function line(ax: number, ay: number, bx: number, by: number, id = "l1"): Shape 
 const screenPx = (units: number, zoom: number): number => units * zoom;
 
 describe("the rotate handle stands off the body in screen pixels", () => {
-  it("sets the stem by Survey's rule: 36 page units, never short of the top grabber", () => {
+  it("sets the stem by Survey's rule: 36 page units below the body, never short of the bottom grabber", () => {
     const shape = rect(1, 1, 4, 3);
     const box = shapeBox(shape);
     for (const zoom of ZOOMS) {
       const rotate = boxHandles({ box, zoom }).find((handle) => handle.id === "mtr");
       expect(rotate).toBeDefined();
-      // The stem starts on Survey's frame, 2 points above the box.
-      const off = (box.yIn - KIT_FRAME_PAD_IN - rotate!.yIn) * PX_PER_IN;
+      // It is measured from Survey's frame, 2 points below the box.
+      const off = (rotate!.yIn - (box.yIn + box.heightIn + KIT_FRAME_PAD_IN)) * PX_PER_IN;
       expect(screenPx(off, zoom)).toBeCloseTo(armPx(adaptiveHandleSpec({ box, zoom }), zoom), 6);
       // Survey: 36 page units at 72 to the inch, so 48 px at Plot's 100% and four times that at 400%.
       expect(screenPx(off, zoom)).toBeGreaterThanOrEqual(Math.min(36, 36 * zoom * (96 / 72)) - 1e-9);

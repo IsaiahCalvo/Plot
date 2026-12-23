@@ -49,8 +49,15 @@ async function at(page: Page, fx: number, fy: number): Promise<{ x: number; y: n
   return { x: box.x + box.width * fx, y: box.y + box.height * fy };
 }
 
+/** A tool stays on after each mark, as in Survey. For the checks on what Select does next, put it down after one. */
+async function once(page: Page): Promise<void> {
+  await page.waitForFunction(() => document.querySelector('[data-draw-repeat="once"]') !== null);
+  await page.evaluate(() => document.querySelector<HTMLElement>('[data-draw-repeat="once"]')!.click());
+}
+
 async function drawDimension(page: Page): Promise<void> {
   await armDockTool(page, "dimension");
+  await once(page);
   const a = await at(page, 0.3, 0.12);
   const b = await at(page, 0.5, 0.12);
   const c = await at(page, 0.5, 0.08);
@@ -138,7 +145,7 @@ describe("annotation tools, in the browser", () => {
       const a = await at(page, 0.3, 0.12);
       const b = await at(page, 0.4, 0.16);
       // One point is a draft for the tools Esc would keep at two; the rest take two.
-      const two = tool === "polygon" || tool === "arc" || tool === "callout" || tool === "dimension";
+      const two = tool === "polygon" || tool === "arc" || tool === "dimension";
       const points = async (): Promise<void> => {
         await page.mouse.click(a.x, a.y);
         await page.waitForTimeout(350);
@@ -183,9 +190,7 @@ describe("annotation tools, in the browser", () => {
         const page = await open();
         await page.evaluate((t) => document.querySelector<HTMLElement>(`[data-desk-tool="${t}"]`)!.click(), tool);
         await page.waitForFunction((t) => document.querySelector<HTMLElement>("[data-desk]")?.dataset.tool === t, tool);
-        if (repeat === "loop") {
-          await page.evaluate(() => document.querySelector<HTMLElement>('[data-draw-repeat="loop"]')!.click());
-        }
+        if (repeat === "once") await once(page);
         for (let i = 0; i < count; i += 1) {
           const p = await at(page, 0.25 + i * 0.07, 0.08 + (i % 2) * 0.05);
           await page.mouse.click(p.x, p.y);
@@ -217,6 +222,7 @@ describe("annotation tools, in the browser", () => {
     await armDockTool(page, "line");
     await page.waitForFunction(() => document.querySelector<HTMLElement>("[data-desk]")?.dataset.focus === "viewport");
     expect(await frame()).toBe(before);
+    await once(page);
     const a = await at(page, 0.3, 0.1);
     const b = await at(page, 0.45, 0.14);
     await page.mouse.move(a.x, a.y);
@@ -275,6 +281,7 @@ describe("annotation tools, in the browser", () => {
     const page = await open();
     await page.evaluate(() => document.querySelector<HTMLElement>("[data-desk-tool=pathway]")?.click());
     await page.waitForFunction(() => document.querySelector<HTMLElement>("[data-desk]")?.dataset.tool === "pathway");
+    await once(page);
     const a = await at(page, 0.3, 0.3);
     const b = await at(page, 0.5, 0.3);
     const c = await at(page, 0.5, 0.45);
@@ -327,6 +334,7 @@ describe("annotation tools, in the browser", () => {
     const page = await open();
     const tool = (name: string): Promise<void> => page.evaluate((t) => document.querySelector<HTMLElement>(`[data-desk-tool="${t}"]`)?.click(), name);
     await tool("wall");
+    await once(page);
     const a = await at(page, 0.25, 0.25);
     const b = await at(page, 0.5, 0.25);
     const c = await at(page, 0.5, 0.5);
@@ -503,10 +511,10 @@ describe("annotation tools, in the browser", () => {
       expect(first.tool).toBe(tool);
       expect(first.undo).toBe("Nothing to undo");
       expect(await marks()).toBe(before);
-      // The second tap, 80 px on, ends the span.
+      // The second tap, 80 px on, ends the span. The tool stays on and the new mark is picked, as in Survey.
       await slip(a.x + 80, a.y + 40);
-      await page.waitForFunction(() => document.querySelector<HTMLElement>("[data-desk]")?.dataset.tool === "select");
-      expect(await marks()).toBe(before + 1);
+      await page.waitForFunction((n) => document.querySelectorAll("[data-shape-layer] .shape-mark").length === n, before + 1);
+      expect((await seen(page)).tool).toBe(tool);
       expect((await seen(page)).picked).toBe(1);
       await page.context().close();
     }, 90_000);
@@ -550,9 +558,9 @@ describe("annotation tools, in the browser", () => {
     }, 90_000);
   }
 
-  // A drag on a picked Line's middle grip moves the Line, but the pointer over it was
-  // the "add" one that a Polyline's middle grip shows, where a drag does add a corner.
-  it("the pointer over a Line's middle grip says move, and over a Polyline's says add", async () => {
+  // Survey: a Line's middle grip shows the pointing hand its ends do; a Polyline's, where a drag
+  // adds a corner, shows the crosshair.
+  it("the pointer over a Line's middle grip is the hand, and over a Polyline's the crosshair", async () => {
     const page = await open();
     const empty = await at(page, 0.7, 0.06);
     await page.mouse.dblclick(empty.x, empty.y);
@@ -568,7 +576,7 @@ describe("annotation tools, in the browser", () => {
     await page.mouse.move(400, 390, { steps: 5 });
     await page.mouse.up();
     await page.waitForSelector("[data-desk] .handle-ghost[data-handle=m0]");
-    expect(await midCursor()).toBe("move");
+    expect(await midCursor()).toBe("pointer");
     await page.keyboard.press("Escape");
     await page.evaluate(() => document.querySelector<HTMLElement>("[data-desk-tool=polyline]")?.click());
     await page.waitForFunction(() => document.querySelector<HTMLElement>("[data-desk]")?.dataset.tool === "polyline");
@@ -576,9 +584,8 @@ describe("annotation tools, in the browser", () => {
     await page.waitForTimeout(200);
     await page.mouse.click(400, 460);
     await page.keyboard.press("Enter");
-    await page.waitForFunction(() => document.querySelector<HTMLElement>("[data-desk]")?.dataset.tool === "select");
     await page.waitForSelector("[data-desk] .handle-ghost[data-handle=m0]");
-    expect(await midCursor()).toBe("copy");
+    expect(await midCursor()).toBe("crosshair");
     await page.context().close();
   }, 90_000);
 
@@ -592,6 +599,7 @@ describe("annotation tools, in the browser", () => {
     const boxes = (): Promise<number> => page.evaluate(() => document.querySelectorAll("[data-text-layer] [data-text-shape]").length);
     const before = await boxes();
     await page.evaluate(() => document.querySelector<HTMLElement>("[data-desk-tool=text]")?.click());
+    await once(page);
     await page.mouse.move(300, 330);
     await page.mouse.down();
     await page.mouse.move(400, 390, { steps: 5 });
@@ -628,6 +636,7 @@ describe("annotation tools, in the browser", () => {
     await page.mouse.dblclick(empty.x, empty.y);
     await page.waitForFunction(() => document.querySelector<HTMLElement>("[data-desk]")?.dataset.focus === "viewport");
     await page.evaluate(() => document.querySelector<HTMLElement>("[data-desk-tool=rectangle]")?.click());
+    await once(page);
     await page.mouse.move(300, 330);
     await page.mouse.down();
     await page.mouse.move(400, 390, { steps: 5 });
@@ -663,6 +672,7 @@ describe("annotation tools, in the browser", () => {
     await page.waitForFunction(() => document.querySelector<HTMLElement>("[data-desk]")?.dataset.focus === "viewport");
     await page.evaluate(() => document.querySelector<HTMLElement>("[data-desk-tool=spline]")?.click());
     await page.waitForFunction(() => document.querySelector<HTMLElement>("[data-desk]")?.dataset.tool === "spline");
+    await once(page);
     for (const [x, y] of [[300, 330], [360, 390], [430, 340], [500, 400]] as const) {
       await page.mouse.click(x, y);
       await page.waitForTimeout(200);

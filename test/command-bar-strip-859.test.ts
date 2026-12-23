@@ -12,7 +12,7 @@ describe("#859: the command bar never runs under the strip", () => {
 
   it("caps the command bar's least width at the room left of the strip, on the desk", () => {
     expect(css).toContain(
-      '#app .desk-stack:not(.is-phone) .region-tool-bar:has(> [data-slot-shows="command"]) {\n  min-width: min(578px, calc(100% - var(--strip-w, 0px) - 3 * var(--sp-2)));\n}',
+      '#app .desk-stack:not(.is-phone) .region-tool-bar {\n  min-width: min(578px, calc(100% - var(--strip-w, 0px) - 3 * var(--sp-2)));\n}',
     );
   });
 

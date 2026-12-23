@@ -24,10 +24,10 @@ installPolylineCommandListeners();
 installShapeCommandListeners();
 
 /**
- * Rayon's command flow, measured: while a command waits, the dock is replaced
- * by a 578 x 38 bar (tool icon on a blue tint, a one-line prompt with the nouns
- * in bold, and a blue Done). Argument pills sit in their own card above-left,
- * mode toggles in their own card above-right, 10px above the bar.
+ * Rayon's command flow, measured: while a command waits, a 578 x 38 row stands
+ * above the dock, where Survey puts a tool's settings (tool icon on a blue tint, a one-line prompt with the nouns
+ * in bold, and a blue Done). Argument pills sit in their own card above it;
+ * mode toggles sit beside it, or under it when they are wide.
  *
  * `desk.ts` binds `[data-command-done]`, `[data-command-distance]`,
  * `[data-command-angle]`, `[data-command-number]` and the construction toggles
@@ -118,15 +118,26 @@ function constructionSegHtml(tool: DeskTool, circle: CircleConstruction, arc: Ar
   return "";
 }
 
-/** Rayon's Once / Loop on every Shape command; L toggles it while the command runs. */
+/** Rayon's Once / Loop on every Shape command. */
 function repeatSegHtml(): string {
   const repeat = chromeState().drawRepeat;
-  return `<div class="seg" role="group" aria-label="After one Annotation">${toggle("data-draw-repeat", "once", "Once", repeat === "once", "L")}${toggle("data-draw-repeat", "loop", "Loop", repeat === "loop", "L")}</div>`;
+  return `<div class="seg" role="group" aria-label="After one Annotation">${toggle("data-draw-repeat", "once", "Once", repeat === "once")}${toggle("data-draw-repeat", "loop", "Loop", repeat === "loop")}</div>`;
+}
+
+/** Survey's two erasers and the eraser's width. */
+function eraserCardHtml(): string {
+  const { eraseWhole, erasePt } = chromeState();
+  const kind = (value: string, label: string, on: boolean): string =>
+    toggle("data-erase-kind", value, label, on).replaceAll(`"${label}"`, `"${label} Eraser"`);
+  return `<div class="command-card command-modes"><div class="seg" role="group" aria-label="Eraser type">${kind("full", "Full", eraseWhole)}${kind("partial", "Partial", !eraseWhole)}</div><span class="seg-rule" aria-hidden="true"></span><label class="arg-pill"><span class="arg-label">Size</span><input data-erase-size data-kind="whole" inputmode="numeric" autocomplete="off" spellcheck="false" value="${erasePt}" /><span class="arg-unit">pt</span></label></div>`;
 }
 
 function modesCardHtml(tool: DeskTool, circle: CircleConstruction, arc: ArcConstruction): string {
   if (isEditTool(tool)) {
     return editModesCardHtml();
+  }
+  if (tool === "erase") {
+    return eraserCardHtml();
   }
   const construction = constructionSegHtml(tool, circle, arc) || wallModesHtml(tool) || pathwayModesHtml(tool) || splineModesHtml(tool) || polylineModesHtml(tool) || shapeModesHtml(tool);
   const repeat = isDrawTool(tool) || tool === "opening" || tool === "zone" ? repeatSegHtml() : "";

@@ -12,7 +12,7 @@ import { viewportBoxInches, type Sheet } from "../document/sheet.ts";
 import type { Point } from "../document/geom.ts";
 import { markSlotDirty } from "../shell/paint-slots.ts";
 import { overSection, runOverText, runsOverOn, type RunOver } from "../document/max-run.ts";
-import { ENDPOINT_PX, gripPadSvg, handleSize, RING_PX } from "./handles.ts";
+import { ENDPOINT_PX, gripPadSvg, GRIP_RING_PX, handleSize } from "./handles.ts";
 import { paintLiveLengths, routeDragPillSvg } from "./cable-length-live.ts";
 import { carryViewCones } from "./view-cone-layer.ts";
 import { repaintRanges } from "./range-layer.ts";
@@ -82,7 +82,7 @@ function pickedHtml(document: PlotDocument, sheet: Sheet, pathway: Pathway, px: 
     .join("");
   const free = !isLayerLocked(sheet.layerStates, pathway.layerId);
   const r = handleSize(ENDPOINT_PX / 2, zoom);
-  const ring = handleSize(RING_PX, zoom);
+  const ring = handleSize(GRIP_RING_PX, zoom);
   const shown = free ? pathway.points.map((p, i) => (gripAt(pathway.points, i) ? p : null)) : [];
   // Every pad goes under every grip, so a grip wins a direct hit where two pads overlap.
   const pads = shown.map((p, i) => (p ? gripPadSvg(`data-pathway-grip="${esc(pathway.id)}" data-index="${i}"`, p.xIn * px, p.yIn * px, ENDPOINT_PX, zoom) : "")).join("");

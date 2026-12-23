@@ -240,12 +240,12 @@ Rayon has no phone layout; this one is Plot's own.
 
 **On-canvas feedback** (interface, never prints):
 
-- `--select` `#4A90E2`: hover and selection. 1px box, 8px white corner squares, blue tag.
+- `--select` `#4A90E2`: selection. Survey's look: `--pick-wash` over the pick, white round corner dots and side pills, `--pick-halo` behind a hovered Shape. The Shape keeps its own color.
 - `--snap-mark` `#8B5CF6`: the snap marker. Square for an endpoint, triangle for a midpoint, circled
   X for a center, X for an intersection, a foot for a perpendicular, an hourglass for nearest. 12px,
   2px stroke on a white halo, so it reads over a Device. Nothing snaps without it.
 - `--guide` `#E11D74`: smart guides while dragging.
-- `--marquee-fill` / `--marquee-line`: window and crossing selection.
+- `--pick-window-*` (blue, solid) and `--pick-crossing-*` (green, dashed): the selection box, the same in every app. `--pick-fence-line` (amber): the Fence.
 
 **Paper content** (prints; not interface tokens, never reachable from the chrome):
 

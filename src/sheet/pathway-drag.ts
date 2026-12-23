@@ -4,7 +4,7 @@ import type { PlotDocument } from "../document/model.ts";
 import type { PathwayPatch } from "../document/pathway-actions.ts";
 import { nearestOnPolyline, type Pathway } from "../document/pathways.ts";
 import { HOME_RUN_IN } from "../document/pathway-scene.ts";
-import { selectionItems, togglePick, type PickItem } from "../document/select.ts";
+import { clickWithKeys, selectionItems, type PickItem } from "../document/select.ts";
 import type { Sheet } from "../document/sheet.ts";
 import { pickToleranceIn, topShapeUnderPointer } from "./hit.ts";
 import type { DeskTool } from "./draw-ui.ts";
@@ -196,8 +196,9 @@ export function bindPathwayEditing(input: {
       if (!pathway) return;
       const item: PickItem = { kind: "pathway", id: pathway.id };
       const now = selectionItems(input.document.selection);
-      input.onSelectItems?.(event.shiftKey ? togglePick(now, item) : [item]);
-      if (!event.shiftKey) {
+      const keyed = clickWithKeys({ existing: now, item, groups: input.document.groups ?? [], keys: event });
+      input.onSelectItems?.(keyed ?? [item]);
+      if (!keyed) {
         live = { pathway, index: -1, grab: point, from: point, downX: event.clientX, downY: event.clientY, moved: false, last: "" };
         window.addEventListener("keydown", onKey, true);
         window.addEventListener("pointermove", move);

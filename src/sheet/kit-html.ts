@@ -33,7 +33,7 @@ export function kitHandlesHtml(own: (id: HandleId) => string, cls = "kit-box-han
       const h = edge ? (across ? KIT.pillShort : KIT.pillLong) : KIT.cornerR * 2;
       const look = edge ? "kit-html-pill" : "kit-html-dot";
       const hide = hideAt(id);
-      return `<span class="${cls} kit-html ${look}" ${own(id)} data-kit-handle="${id}"${hide ? ` data-kit-tier-hide="${hide}"` : ""} style="left:${at.xIn}%;top:${at.yIn}%;cursor:${cursorForHandle(id)};--hw:${w};--hh:${h}" aria-hidden="true"></span>`;
+      return `<span class="${cls} kit-html ${look}" ${own(id)} data-kit-handle="${id}"${hide ? ` data-kit-tier-hide="${hide}"` : ""} style="left:${at.xIn}%;top:${at.yIn}%;cursor:${cursorForHandle(id).replaceAll('"', "&quot;")};--hw:${w};--hh:${h}" aria-hidden="true"></span>`;
     })
     .join("");
 }

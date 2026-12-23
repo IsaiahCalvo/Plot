@@ -12,7 +12,7 @@
  */
 
 const TABBABLE = 'a[href], button, input, select, textarea, [tabindex], [contenteditable]:not([contenteditable="false"])';
-const DOCK = '[data-dock-slot][data-slot-shows="dock"]';
+const DOCK = '[data-dock-slot]:not([data-slot-shows="command-line"])';
 const STRIP = "[data-bottom-strip]";
 
 type Focusable = HTMLElement;

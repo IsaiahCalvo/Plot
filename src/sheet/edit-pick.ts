@@ -72,13 +72,15 @@ export function clickPick(document: PlotDocument, sheet: Sheet, current: readonl
 }
 
 /** A drag while the command waits: Window left to right, Crossing right to left, added to the pick. */
-export function dragPick(document: PlotDocument, sheet: Sheet, current: readonly PickItem[], a: { xIn: number; yIn: number }, b: { xIn: number; yIn: number }): PickItem[] {
+export function dragPick(document: PlotDocument, sheet: Sheet, current: readonly PickItem[], a: { xIn: number; yIn: number }, b: { xIn: number; yIn: number }, flip = false): PickItem[] {
   const picked = pickByMarquee({
     sheet: deskSheet(sheet),
     devices: deskDocument(document, sheet.id).devices,
     groups: document.groups,
     existing: current,
-    modifiers: {},
+    // A command asks for objects until Enter, so each box adds.
+    modifiers: { shiftKey: true },
+    flip,
     x0: a.xIn,
     y0: a.yIn,
     x1: b.xIn,

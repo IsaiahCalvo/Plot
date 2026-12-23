@@ -16,17 +16,21 @@ import { armPx, kitFactor, kitFrame, kitTier, padBasePx, pinPoint, type Pin } fr
  */
 
 /**
- * Screen-pixel sizes. A line's two ends and the vertex grips keep Rayon's
- * 8 x 8 white square (rayon-live-study.md section 6). The box set -- corners,
+ * Screen-pixel sizes. A line's two ends and the vertex grips are Survey's
+ * round dots, 11 px across (HANDLE_RADIUS 5.5, KAL-989). The box set -- corners,
  * edges, the rotate handle and the pin -- is Survey's, and its sizes live in
  * handle-kit.ts (Isaiah, 2026-10-07: "Study my app called Survey").
  */
-export const HANDLE_PX = 8;
-export const ENDPOINT_PX = 8;
+export const HANDLE_PX = 11;
+export const ENDPOINT_PX = 11;
 export const SECONDARY_PX = 7;
 export const EDGE_BAR_PX = { length: 24, thickness: 6 };
 export const ROTATE_R_PX = 5.5;
 export const RING_PX = 1;
+/** The blue ring round a point grip (Survey HANDLE_RING_WIDTH). */
+export const GRIP_RING_PX = 1.5;
+/** Survey shows no + on a side shorter than three of its dots. */
+export const GHOST_SIDE_PX = 33;
 export const HANDLE_GAP_PX = 4;
 
 /**
@@ -118,8 +122,8 @@ export function gripIndex(id: string | null, prefix: "v" | "m"): number | null {
   return Number(id.slice(1));
 }
 
-/** Draw.io's ghost grip is smaller than a vertex grip, so the two read apart. */
-export const GHOST_PX = 6;
+/** Survey's second size (HANDLE_RADIUS_SECONDARY): a Line's middle, and the + that adds a corner. */
+export const GHOST_PX = 8;
 
 export type Handle = {
   readonly id: HandleId;
@@ -164,7 +168,7 @@ export function adaptiveHandleSpec(input: { box: Box; zoom: number; alwaysAll?: 
 /**
  * The box handles for a selection box, already culled for its size: Survey's
  * set (selection-handles ruling 1). Round corners, a pill on each edge, the
- * rotate handle on its stem above the top middle, and Visio's pin (ruling 2).
+ * rotate handle below the bottom middle (turn-side.ts moves it above when that spot is taken), and Visio's pin (ruling 2).
  * `pin` is where the pin sits inside the box; the center when left out.
  */
 export function boxHandles(input: { box: Box; zoom: number; rotation?: boolean; alwaysAll?: boolean; pin?: Pin | null }): Handle[] {
@@ -198,7 +202,7 @@ export function boxHandles(input: { box: Box; zoom: number; rotation?: boolean; 
   }
   const arm = unitsFor(armPx(spec, input.zoom), input.zoom) / 96;
   const pin = pinPoint(input.box, input.pin);
-  const rotate: Handle = { id: "mtr", shape: "rotate", xIn: cx, yIn: y0 - arm };
+  const rotate: Handle = { id: "mtr", shape: "rotate", xIn: cx, yIn: y1 + arm };
   // The pin rides along in every tier. It stays out of sight until the pointer
   // rests on the rotate handle, as in Visio (pin-show.ts), so it never covers
   // the body he grabs to move the thing, and a small camera can still have its
@@ -253,7 +257,12 @@ export function handlesForShape(input: { shape: Shape; box: Box; zoom: number; b
       quiet.has(index) || index === fixed ? [] : [{ id: `v${index}` as HandleId, shape: "vertex" as HandleShape, xIn: point.xIn, yIn: point.yIn }],
     );
     const sides = vertexMidpoints(spec).filter((mid) => !quietSide(quiet, mid.after, spec.points.length));
-    const ghosts: Handle[] = sides.map((mid) => ({
+    const roomFor = (after: number): boolean => {
+      const from = spec.points[after]!;
+      const to = spec.points[(after + 1) % spec.points.length]!;
+      return Math.hypot(to.xIn - from.xIn, to.yIn - from.yIn) * 96 * Math.max(input.zoom, MIN_ZOOM) >= GHOST_SIDE_PX;
+    };
+    const ghosts: Handle[] = sides.filter((mid) => roomFor(mid.after)).map((mid) => ({
       id: `m${mid.after}` as HandleId,
       shape: "ghost" as HandleShape,
       xIn: mid.point.xIn,

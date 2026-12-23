@@ -107,8 +107,8 @@ describe("the Libraries tab while a symbol is armed (UI audit 37)", () => {
     const css = read("src/styles/chrome.css");
     const stack = css.slice(css.indexOf(".command-stack {"), css.indexOf("}", css.indexOf(".command-stack {")));
     expect(stack).toContain("min-width: min(578px, 100%)");
-    const region = '.region-tool-bar:has(> [data-slot-shows="command"]) {';
-    expect(css.slice(css.indexOf(region), css.indexOf("}", css.indexOf(region)))).toContain("min-width: min(578px, calc(100% - var(--sp-4)))");
+    const region = ".region-tool-bar {";
+    expect(css).toContain(`${region}\n  min-width: min(578px, calc(100% - var(--sp-4)));`);
     // A phone's stack keeps fitting its own words.
     expect(css).toContain(`.is-phone ${region}\n  min-width: 0;`);
   });

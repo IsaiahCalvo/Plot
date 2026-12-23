@@ -27,8 +27,8 @@ export { paintCommandPrompt } from "./command-bar.ts";
  * Rayon's dock, measured: a white 608 x 68 card 16px above the bottom of the
  * canvas, radius 12, padding 5. Groups are 2 x 2 grids of 28px buttons with a
  * 16px caret column; the caret opens the group's menu above it. Faces are
- * fixed, like Rayon's. While a command runs the dock is replaced by the
- * command bar, and Ctrl+K or typing puts the command line in the same slot.
+ * fixed, like Rayon's. While a command runs its bar stands above the dock,
+ * and Ctrl+K or typing puts the command line in the same slot.
  *
  * Undo, Redo, Snap and zoom live in the bottom-right strip, not here.
  */
@@ -187,10 +187,11 @@ export function renderToolBarHtml(input: {
   // Search opens a one-row strip on the dock's top edge; the dock stays.
   const body = line.open
     ? `<div class="dock-search-host">${renderCommandLineHtml()}${renderDockHtml(input)}</div>`
-    : command || placing || renderDockHtml(input);
-  // The dock and the command stack that takes its place share a slot, so arming
-  // a tool swaps them in place instead of rebuilding the app (a 200 to 300 ms
-  // stall after each tool button, 2026-10-21).
+    : `${command || placing}${renderDockHtml(input)}`;
+  // The tools stay while one is in use, as Survey's tool bar does, so the next
+  // tool is one click away; the command's own row stands above them (KAL-989).
+  // They share a slot, so arming a tool patches it instead of rebuilding the app
+  // (a 200 to 300 ms stall after each tool button, 2026-10-21).
   return `
     <div class="dock-slot" data-dock-slot data-slot-shows="${line.open ? "command-line" : command || placing ? "command" : "dock"}" data-edit-mode="${input.focus ?? "sheet"}" data-has-underlay="${input.hasUnderlay}">
       ${slot("dock", body)}

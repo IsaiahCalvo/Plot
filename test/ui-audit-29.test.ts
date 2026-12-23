@@ -41,10 +41,10 @@ describe("the printed set (UI audit 29)", () => {
 });
 
 describe("the desk (UI audit 29)", () => {
-  it("names a picked door on the selection bar, and offers only Delete", () => {
+  it("names a picked door on the selection bar, with Delete and the menu", () => {
     const facts = { count: 1, devices: 0, oneName: "Door", canMoveSheet: false, hasClosets: true, onPlan: true, opening: true as const };
     expect(selectionWord(facts)).toBe("Door");
-    expect(selectionBarButtons(facts).map((b) => b.id)).toEqual(["delete"]);
+    expect(selectionBarButtons(facts).map((b) => b.id)).toEqual(["delete", "more"]);
   });
 
   it("steps the Opening prompt once a wall is clicked", () => {

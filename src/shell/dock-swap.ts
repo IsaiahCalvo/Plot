@@ -3,13 +3,13 @@ import { motionMs } from "./motion-time.ts";
 import { beforeSlotPatch } from "./paint-slots.ts";
 
 /**
- * The dock and the command bar that takes its place cross-fade (KAL-864). Arming
- * a tool swapped the 2 x 2 dock for the command cards in one frame, and Done
- * swapped them back. Both share the "dock" slot (tool-bar.ts), so the patch
- * that swaps them is the one place to see it: the bar that goes stays as a
- * still copy over the spot it held, fading and sinking 4px, while the new one
- * fades in and rises 4px, both on --motion-panel. Neither changes size, and
- * the copy takes no clicks and no keys.
+ * The command bar fades in above the dock and out again (KAL-864). The dock
+ * itself stays put, as Survey's tool bar does under a tool's settings
+ * (KAL-989). Both share the "dock" slot (tool-bar.ts), so the patch that draws
+ * them is the one place to see it: a command bar that goes stays as a still
+ * copy over the spot it held, fading and sinking 4px, and a new one fades in
+ * and rises 4px, both on --motion-panel. Neither changes size, and the copy
+ * takes no clicks and no keys.
  */
 
 export type BarKind = "dock" | "command";
@@ -177,11 +177,11 @@ function swapSeen(parent: HTMLElement, old: HTMLElement, from: BarKind, shown: S
   const elapsed = swapping ? performance.now() - swapping.start : Infinity;
   if (!crossFades(from, to)) {
     // Redrawn mid-fade (a typed distance, a mode picked): the new copy carries on from there.
-    if (swapping && swapping.to === to && elapsed < swapping.ms) fadeIn(now, elapsed);
+    if (to === "command" && swapping && swapping.to === to && elapsed < swapping.ms) fadeIn(now, elapsed);
     return;
   }
-  if (shown.rect.width > 0 && shown.rect.height > 0) leaveCopy(old, shown.rect, parent);
-  fadeIn(now, 0);
+  if (from === "command" && shown.rect.width > 0 && shown.rect.height > 0) leaveCopy(old, shown.rect, parent);
+  if (to === "command") fadeIn(now, 0);
   swapping = { to, start: performance.now(), ms: motionMs("--motion-panel") };
   // A whole paint built the panel anew: the one on screen now is the one to glide.
   const panel = overlaidPanel();

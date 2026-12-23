@@ -10,7 +10,10 @@ import { commandPrompt, drawHint, isDrawTool, selectFrameSvg, type DeskTool } fr
 import { boxHandles, CORNER_IDS, HANDLE_PX, handleSize, type Handle } from "./handles.ts";
 import { kitSvg } from "./handle-svg.ts";
 import { KIT, kitFactor, pinFrom } from "./handle-kit.ts";
+import { flipMode, marqueeMode, type MarqueeMode } from "../document/drawing-geometry.ts";
+import { pickBoxClass, pickDash } from "./marquee-flip.ts";
 import { deviceKit, paintedDeviceBox } from "./device-frame.ts";
+import { addHalo, dropHalo } from "./mark-halo.ts";
 import { pinFor, pinKey } from "./pin-state.ts";
 import { groupTurnFor } from "./group-turn.ts";
 
@@ -173,10 +176,13 @@ function renderSelectionBoxHtml(input: {
 
 /**
  * Rayon's live pre-highlight: while a window or crossing is being dragged,
- * everything it would pick turns blue before he lets go.
+ * everything it would pick shows Survey's blue halo before he lets go (mark-halo.ts).
  */
 export function markPrehighlight(root: ParentNode, items: readonly PickItem[] | null): void {
-  root.querySelectorAll(".is-prehover").forEach((node) => node.classList.remove("is-prehover"));
+  root.querySelectorAll(".is-prehover").forEach((node) => {
+    node.classList.remove("is-prehover");
+    if (node.matches(".shape-mark:not(.is-selected)")) dropHalo(node);
+  });
   for (const item of items ?? []) {
     const selector =
       item.kind === "shape"
@@ -187,7 +193,10 @@ export function markPrehighlight(root: ParentNode, items: readonly PickItem[] | 
             ? `[data-pathway-layer] [data-pathway="${CSS.escape(item.id)}"]`
             : "";
     if (selector) {
-      root.querySelectorAll(selector).forEach((node) => node.classList.add("is-prehover"));
+      root.querySelectorAll(selector).forEach((node) => {
+        node.classList.add("is-prehover");
+        if (item.kind === "shape" && node.matches(".shape-mark")) addHalo(node);
+      });
     }
   }
 }
@@ -280,10 +289,7 @@ export function selectionIsGrouped(document: PlotDocument): boolean {
 export function paintPickOverlay(
   overlay: SVGSVGElement,
   sheet: Sheet,
-  draft:
-    | { kind: "rect"; x0: number; y0: number; x1: number; y1: number }
-    | { kind: "lasso"; points: { xIn: number; yIn: number }[] }
-    | null,
+  draft: { x0: number; y0: number; x1: number; y1: number; /** Space swapped Window and Crossing. */ flip?: boolean } | null,
   zoom = 1,
   turnDeg = 0,
 ): void {
@@ -293,52 +299,29 @@ export function paintPickOverlay(
   if (!draft) {
     return;
   }
-  if (draft.kind === "rect" && turnDeg % 360 !== 0) {
+  const one = handleSize(1, zoom);
+  const paint = (node: SVGElement, mode: MarqueeMode): void => {
+    node.setAttribute("stroke-width", String(one));
+    if (mode === "crossing") node.setAttribute("stroke-dasharray", pickDash(mode, zoom));
+    node.setAttribute("class", pickBoxClass(mode));
+    overlay.append(node);
+  };
+  if (turnDeg % 360 !== 0) {
     // A turned view: the box is square to the screen, so on the plan it is turned.
     const turned = turnedMarquee(turnDeg, { xIn: draft.x0, yIn: draft.y0 }, { xIn: draft.x1, yIn: draft.y1 });
-    const crossing = turned.mode === "crossing";
-    const one = handleSize(1, zoom);
     const quad = document.createElementNS("http://www.w3.org/2000/svg", "polygon");
     quad.setAttribute("points", turned.quad.map((p) => `${p.xIn * PX_PER_IN},${p.yIn * PX_PER_IN}`).join(" "));
-    quad.setAttribute("stroke-width", String(one));
-    if (crossing) quad.setAttribute("stroke-dasharray", `${one * 2} ${one * 2}`);
-    quad.setAttribute("class", crossing ? "pick-rect is-crossing" : "pick-rect is-window");
-    overlay.append(quad);
+    paint(quad, flipMode(turned.mode, draft.flip));
     return;
   }
-  if (draft.kind === "rect") {
-    // Rayon: left to right is a window with a solid 1 px border, right to left
-    // is a crossing with a dotted one. Same pale blue fill for both. The line
-    // and its dots are screen pixels, whatever the zoom.
-    const x = Math.min(draft.x0, draft.x1) * PX_PER_IN;
-    const y = Math.min(draft.y0, draft.y1) * PX_PER_IN;
-    const w = Math.abs(draft.x1 - draft.x0) * PX_PER_IN;
-    const h = Math.abs(draft.y1 - draft.y0) * PX_PER_IN;
-    const crossing = draft.x1 < draft.x0;
-    const one = handleSize(1, zoom);
-    const rect = document.createElementNS("http://www.w3.org/2000/svg", "rect");
-    rect.setAttribute("x", String(x));
-    rect.setAttribute("y", String(y));
-    rect.setAttribute("width", String(Math.max(w, one)));
-    rect.setAttribute("height", String(Math.max(h, one)));
-    rect.setAttribute("stroke-width", String(one));
-    if (crossing) {
-      rect.setAttribute("stroke-dasharray", `${one * 2} ${one * 2}`);
-    }
-    rect.setAttribute("class", crossing ? "pick-rect is-crossing" : "pick-rect is-window");
-    overlay.append(rect);
-    return;
-  }
-  if (draft.points.length < 2) {
-    return;
-  }
-  const path = document.createElementNS("http://www.w3.org/2000/svg", "polyline");
-  path.setAttribute("class", "pick-lasso");
-  path.setAttribute(
-    "points",
-    draft.points.map((point) => `${point.xIn * PX_PER_IN},${point.yIn * PX_PER_IN}`).join(" "),
-  );
-  overlay.append(path);
+  // Survey: left to right is a blue Window with a solid line, right to left a green
+  // dashed Crossing. The line and its dashes are screen pixels, whatever the zoom.
+  const rect = document.createElementNS("http://www.w3.org/2000/svg", "rect");
+  rect.setAttribute("x", String(Math.min(draft.x0, draft.x1) * PX_PER_IN));
+  rect.setAttribute("y", String(Math.min(draft.y0, draft.y1) * PX_PER_IN));
+  rect.setAttribute("width", String(Math.max(Math.abs(draft.x1 - draft.x0) * PX_PER_IN, one)));
+  rect.setAttribute("height", String(Math.max(Math.abs(draft.y1 - draft.y0) * PX_PER_IN, one)));
+  paint(rect, flipMode(marqueeMode(draft.x0, draft.x1), draft.flip));
 }
 
 export function pickHint(tool: DeskTool, pendingCorner: boolean): string {

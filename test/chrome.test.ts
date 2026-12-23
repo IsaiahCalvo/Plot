@@ -218,13 +218,14 @@ describe("the dock", () => {
     expect(renderToolBarHtml({ tool: "select", hasUnderlay: false })).toMatch(/data-desk-tool="select" aria-pressed="true"/);
   });
 
-  it("is replaced by the command bar while a command runs", () => {
+  it("stays under the command bar while a command runs, as Survey's tools do", () => {
     resetChromeState();
     const html = renderToolBarHtml({ tool: "rectangle", hasUnderlay: false });
     expect(html).toContain('data-slot-shows="command"');
     expect(html).toContain("data-command-bar");
     expect(html).toContain("data-command-done");
-    expect(html).not.toContain("data-dock>");
+    expect(html.indexOf("data-command-bar")).toBeLessThan(html.indexOf("data-dock>"));
+    expect(html).toMatch(/data-desk-tool="rectangle" aria-pressed="true"/);
     const circle = renderToolBarHtml({ tool: "circle", hasUnderlay: false, circle: "diameter" });
     expect(circle).toMatch(/data-circle-construction="diameter" aria-pressed="true"/);
     const line = renderToolBarHtml({ tool: "line", hasUnderlay: false });
