@@ -5,6 +5,8 @@ import { nextSelection } from "../src/shell/home-ledger.ts";
 import { movedIds } from "../src/shell/home-project-drag.ts";
 import { renderShortcutSheetHtml } from "../src/shell/shortcuts.ts";
 import { homeToastHtml, homeToastMs } from "../src/shell/home-toast.ts";
+import { SELECT_SWAP } from "../src/shell/home-select-motion.ts";
+import { pressEndsTyping } from "../src/shell/home-typing.ts";
 import { projectMembersHtml } from "../src/shell/home-project-access.ts";
 import type { LandingPlot } from "../src/sheet/chrome-ui.ts";
 
@@ -128,5 +130,28 @@ describe("Share / Members and the drive windows", () => {
     const text = readFileSync("src/shell/home-import.ts", "utf8");
     expect(text).toContain("dialog.hold(");
     expect(text).not.toContain("autofocus");
+  });
+});
+
+describe("typing on Home", () => {
+  it("the first press elsewhere only ends the typing; openers, fields and Clear search work at once", () => {
+    const search = { contains: (node: unknown) => node === field };
+    const field = { matches: () => true, closest: (sel: string) => (sel.includes(".home-search") ? search : null) } as unknown as Element;
+    const other = (opens: boolean) => ({ closest: () => (opens ? {} : null) }) as unknown as Element;
+    expect(pressEndsTyping(field, other(false))).toBe(field);
+    expect(pressEndsTyping(field, other(true))).toBeNull();
+    expect(pressEndsTyping(field, field)).toBeNull();
+    expect(pressEndsTyping({ matches: () => false } as unknown as Element, other(false))).toBeNull();
+    const text = readFileSync("src/shell/home-typing.ts", "utf8");
+    for (const part of ["[aria-haspopup]", "[data-landing-start]", ".home-empty button"]) expect(text).toContain(part);
+  });
+});
+
+describe("motion", () => {
+  it("Select mode's buttons swap in Survey's 200ms, and the Preview opens as it shuts", () => {
+    expect(SELECT_SWAP).toEqual({ ms: 200, easing: "cubic-bezier(0.45, 0, 0.55, 1)", small: "0.6" });
+    expect(main).toContain("swapSelectButtons(render);");
+    const open = main.slice(main.indexOf("function glidePreview"), main.indexOf("function pickHomeDocument"));
+    expect(open.indexOf('card.style.transition = "none"')).toBeLessThan(open.lastIndexOf('classList.add("is-shut")'));
   });
 });

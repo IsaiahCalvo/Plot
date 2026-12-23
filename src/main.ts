@@ -1,6 +1,8 @@
 import { startTeamsTab } from "./suite/teams.ts";
 import { exportVisio } from "./document/visio-export.ts";
 import { copyLinkedExcel, excelLink, exportLinkedExcel, previewLinkedExcel, pullLinkedExcel, pushLinkedExcel, type ExcelLink } from "./suite/microsoft-excel-sync.ts";
+import { swapSelectButtons } from "./shell/home-select-motion.ts";
+import { watchHomeTyping } from "./shell/home-typing.ts";
 import { cloudFormats, openOneDriveModal, type CloudFormat } from "./shell/onedrive-modal.ts";
 import { openGoogleSave } from "./shell/google-drive-picker.ts";
 import { DriveError, MicrosoftDrive, microsoftFileUrl, finishMicrosoftSignIn } from "./suite/microsoft-drive.ts";
@@ -1697,8 +1699,12 @@ function glidePreview(way: "open" | "close"): void {
     return;
   }
   if (!card || ms <= 0) return;
+  // The paint may have measured the open card already: from there "shut" would itself start a glide, and
+  // taking it off at once would turn that one round on the spot. Shut it with no motion, then let it open.
+  card.style.transition = "none";
   card.classList.add("is-shut");
   void card.offsetWidth;
+  card.style.transition = "";
   card.classList.remove("is-shut");
 }
 
@@ -1854,8 +1860,10 @@ function bindHomeRows(root: ParentNode): void {
         }
         tickHomeRow(path, event.shiftKey);
         if (homeExtras.selected.size === 1) landingView.picked = [...homeExtras.selected][0]!;
+        const wasClosed = landingView.previewClosed;
         landingView.previewClosed = false;
         renderKeeping(`[data-home-pick="${CSS.escape(path)}"]`);
+        if (wasClosed) glidePreview("open");
         return;
       }
       if (homeExtras.selected.size && landingView.destination === "documents") {
@@ -2045,6 +2053,8 @@ function redrawLandingRows(): void {
   const count = document.querySelector<HTMLElement>('.home-head .home-count');
   if (count && !extras.selectMode) count.innerHTML = countHtml(homeCount(found, "file"));
   results.closest(".home-ledger.has-preview")?.classList.toggle("is-shut", found === 0);
+  // Nothing listed, nothing to export (Survey's).
+  document.querySelectorAll<HTMLButtonElement>(".home-head [data-export-list]").forEach((button) => { button.disabled = found === 0; });
 }
 
 /** Keep the full label for screen readers while the phone toolbar gets a shorter hint. */
@@ -2053,6 +2063,8 @@ function syncDocumentSearchHint(): void {
   if (!input) return;
   const phone = window.matchMedia?.(PHONE_DEVICE_QUERY).matches;
   input.placeholder = phone ? "Search" : "Search documents";
+  // It finds labels too: say so, in Survey's words.
+  input.setAttribute("aria-label", "Search documents and labels");
 }
 
 function bindLandingTools(): void {
@@ -2505,7 +2517,7 @@ async function openPlotReturn(walk: WalkFile, bytes: Uint8Array, isCurrent: () =
 
 /** Paint again and put the focus back on the control that had it (the paint makes new elements). */
 function renderKeeping(selector: string | null): void {
-  render();
+  swapSelectButtons(render);
   if (selector) document.querySelector<HTMLElement>(selector)?.focus({ preventScroll: true });
 }
 
@@ -2887,6 +2899,7 @@ function watchHomeExtras(): void {
     event.preventDefault();
     homeExtras.selected = new Set(keys);
     homeExtras.anchor = keys[0]!;
+    const wasClosed = landingView.previewClosed;
     landingView.previewClosed = false;
     renderKeeping(target?.closest<HTMLElement>("[data-home-pick]") ? `[data-home-pick="${CSS.escape(target.closest<HTMLElement>("[data-home-pick]")!.dataset.homePick ?? "")}"]` : null);
   });
@@ -3225,6 +3238,7 @@ function phoneSearchWords(): void {
 /** Home's round-4 controls: one click and one change listener on the page, bound after each paint. */
 function bindHomeExtras(): void {
   watchHomeExtras();
+  watchHomeTyping();
   watchHomeDrop();
   watchLedgerWidth();
   if (homeExtras.labelsOpenFor) paintLabelPopover();

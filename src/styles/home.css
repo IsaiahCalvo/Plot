@@ -2335,7 +2335,9 @@
 /* P21: the active-filter pill is neutral, Survey's surface-3 with the body ink. */
 .home-filter-count { border-radius: 999px; background: var(--fill-2); color: var(--ink); font-variant-numeric: tabular-nums; }
 /* P23: in Select mode All / None is a 28px word button at 13/500; the actions 28px with 16px glyphs. */
-.home-bulk-bar { gap: 4px; margin-left: 8px; }
+/* 8px from Done, as Survey: the row's own 10px less 2. */
+.home-bulk-bar { gap: 4px; margin-left: -2px; }
+.home-select-leaving { position: fixed; inset: 0; z-index: var(--z-popover, 50); pointer-events: none; }
 #app .home-bulk-bar .home-count-btn { width: 28px; height: 28px; margin-block: -3px; }
 #app .home-bulk-bar .home-count-btn.is-word { width: auto; min-width: 28px; padding: 0 4px; font: 500 13px/1 var(--font-ui); }
 #app .home-bulk-bar .home-count-btn > .ic { width: 16px; height: 16px; }
