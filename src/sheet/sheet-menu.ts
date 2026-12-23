@@ -111,7 +111,7 @@ export function openSheetMenu(input: { sheetId: string; x: number; y: number; an
     <p class="popover-head"><b class="num">${esc(drawingNumber(sheet.id))}</b> ${esc(sheetTitle(sheet))}</p>
     ${menuButton("open", "Open", icon("sheet", 14), sheet.id === host.current())}
     ${menuButton("rename", "Rename", icon("text", 14), false, keyText("rename-sheet"))}
-    ${sheet.generated ? menuButton("duplicate", "Duplicate", icon("copy", 14), !canDetach(sheet)) : menuButton("duplicate", "Duplicate…", icon("copy", 14), patching)}
+    ${sheet.generated ? menuButton("duplicate", "Duplicate", icon("duplicate", 14), !canDetach(sheet)) : menuButton("duplicate", "Duplicate…", icon("duplicate", 14), patching)}
     ${menuButton("add", `Add Page after ${drawingNumber(sheet.id)}`, icon("plus", 14), patching)}
     <div class="menu-rule" role="separator"></div>
     ${menuButton("up", "Move earlier", icon("chev", 14), Boolean(fixed) || where.index === 0, keyText("sheet-earlier"))}

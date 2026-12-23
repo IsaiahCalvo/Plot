@@ -63,7 +63,7 @@ export function selectionBarButtons(facts: SelectionBarFacts): Button[] {
   if (facts.readOnly) return expand;
   const out: Button[] = [];
   if (facts.devices > 0 && facts.canMoveSheet) out.push({ id: "move-sheet", label: "Move to Page", icon: "sheet", menu: true });
-  if (facts.onPlan !== false && !facts.opening) out.push({ id: "duplicate", label: "Duplicate", icon: "copy", key: keyText("duplicate") });
+  if (facts.onPlan !== false && !facts.opening) out.push({ id: "duplicate", label: "Duplicate", icon: "duplicate", key: keyText("duplicate") });
   if (facts.devices > 0 && facts.hasClosets) out.push({ id: "closet", label: "Send to closet", icon: "network", menu: true });
   if (facts.devices > 0) out.push({ id: "typical", label: "Typical", icon: "typical", menu: true });
   // New, existing, relocate or remove, for every picked Device at once (device-status.ts).

@@ -160,7 +160,7 @@ export function renderSheetTabMenuHtml(input: { document: PlotDocument; sheetId:
     <div class="popover tab-menu" data-tab-menu="${escapeAttr(sheet.id)}" role="menu" aria-label="Page ${escapeAttr(drawingNumber(sheet.id))}" ${open ? "" : "hidden"}>
       <p class="menu-group">Page ${escapeAttr(drawingNumber(sheet.id))}</p>
       <button type="button" class="menu-item" data-rename-sheet role="menuitem">${icon("text")}<span>Rename</span></button>
-      <button type="button" class="menu-item" data-duplicate-sheet role="menuitem" ${generated ? "hidden" : ""}>${icon("copy")}<span>Duplicate…</span></button>
+      <button type="button" class="menu-item" data-duplicate-sheet role="menuitem" ${generated ? "hidden" : ""}>${icon("duplicate")}<span>Duplicate…</span></button>
       <p class="menu-group" ${generated ? "" : "hidden"}>Plot draws this Page, so it has no copy.</p>
       <label class="menu-field"><span>Floor</span>
         <input data-building-floor data-kind="floor" type="text" spellcheck="false" autocomplete="off" value="${escapeAttr(sheetFloorLabel(sheet))}" />

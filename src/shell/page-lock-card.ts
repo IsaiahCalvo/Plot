@@ -43,7 +43,7 @@ export function lockCardHtml(document: PlotDocument, sheet: Sheet): string {
   const id = esc(sheet.id);
   const detach = canDetach(sheet) ? btn(`data-pc-detach="${id}"`, "Detach", "Turn this page into Annotations you can move. Plot stops drawing it.", off) : "";
   // Visio's page Duplicate: a copy in Shapes beside it, while this page stays live (sheet-menu.ts).
-  const duplicate = canDetach(sheet) ? btn(`data-pc-duplicate="${id}"`, `${icon("copy", 14)}Duplicate`, "Copy this page as Annotations you can move, onto a new Page after it. This page stays live.", off) : "";
+  const duplicate = canDetach(sheet) ? btn(`data-pc-duplicate="${id}"`, `${icon("duplicate", 14)}Duplicate`, "Copy this page as Annotations you can move, onto a new Page after it. This page stays live.", off) : "";
   if (!isLocked(sheet)) {
     const lock = btn(`data-pc-lock="${id}"`, `${icon("lock", 14)}Lock`, "Keep this page as it is now, while the job changes", off);
     return `<div class="pc-state" data-pc-state="live"><p class="pp-note">Live. Plot draws this page from the job. Lock keeps it as it is now.</p><div class="pp-actions">${lock}${duplicate}${detach}</div></div>`;

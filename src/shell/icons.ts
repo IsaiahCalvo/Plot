@@ -10,7 +10,7 @@
 import { EDIT_SYMBOLS, type EditIconName } from "./icons-edit.ts";
 
 export type IconName =
-  | "plot" | "undo" | "redo" | "select" | "hand" | "lasso" | "line" | "wall" | "offset" | "fillet" | "chamfer" | "rotate" | "move" | "copy" | "scale" | "mirror" | "array" | "arrow" | "polyline" | "arc"
+  | "plot" | "undo" | "redo" | "select" | "hand" | "lasso" | "line" | "wall" | "offset" | "fillet" | "chamfer" | "rotate" | "move" | "copy" | "duplicate" | "scale" | "mirror" | "array" | "arrow" | "polyline" | "arc"
   | "square" | "circle" | "polygon" | "cloud" | "hatch" | "pen" | "highlighter" | "freehand" | "text" | "callout" | "dimension" | "measure"
   | "image" | "block" | "notes" | "marker" | "view" | "eraser" | "trim" | "group" | "ungroup"
   | "layers" | "table" | "magnet" | "eye" | "eyeoff" | "lock" | "unlock" | "print"
@@ -127,6 +127,8 @@ const SYMBOLS: Readonly<Record<IconName, string>> = {
   rotate: `<path d="M21 12a9 9 0 1 1-3-6.7"/><path d="M21 3v6h-6"/>`,
   move: `<path d="M12 2v20"/><path d="M2 12h20"/><path d="m15 5 4 7-4 7"/><path d="m9 5-4 7 4 7"/>`,
   copy: `<rect x="8" y="8" width="12" height="12" rx="1"/><path d="M4 16V4h12"/>`,
+  // Survey's Duplicate (Lucide copy-plus): Copy with a plus, so the two never share an icon.
+  duplicate: `<path d="M15 12v6M12 15h6"/><rect x="8" y="8" width="14" height="14" rx="1.56"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/>`,
   scale: `<path d="M15 3h6v6"/><path d="m21 3-7 7"/><path d="M9 21H3v-6"/><path d="m3 21 7-7"/>`,
   mirror: `<path d="M12 3v18"/><path d="M12 7 5 17h7"/><path d="M12 7l7 10h-7"/>`,
   array: `<rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/>`,
