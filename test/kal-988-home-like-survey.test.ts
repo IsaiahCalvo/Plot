@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { bulkMenuHtml, docMenuHtml, docRowHtml } from "../src/shell/home-docs.ts";
+import { archiveMatches, archivePageHtml, archiveToolsHtml, bulkMenuHtml, docMenuHtml, docRowHtml } from "../src/shell/home-docs.ts";
 import { nextSelection } from "../src/shell/home-ledger.ts";
 import { movedIds } from "../src/shell/home-project-drag.ts";
 import { renderShortcutSheetHtml } from "../src/shell/shortcuts.ts";
@@ -153,5 +153,36 @@ describe("motion", () => {
     expect(main).toContain("swapSelectButtons(render);");
     const open = main.slice(main.indexOf("function glidePreview"), main.indexOf("function pickHomeDocument"));
     expect(open.indexOf('card.style.transition = "none"')).toBeLessThan(open.lastIndexOf('classList.add("is-shut")'));
+  });
+});
+
+describe("Archive", () => {
+  const plots = [{ path: "/a.plt", name: "A" }, { path: "/b.plt", name: "B" }].map((each) => ({ ...each, modifiedAt: "2026-12-01", bytes: 1 })) as never as Parameters<typeof archivePageHtml>[0];
+  const view = (over: object = {}) => ({ query: "", sort: "archived" as const, selectMode: false, selected: new Set<string>(), picked: null, archivedAt: { "/a.plt": "2026-12-01", "/b.plt": "2026-12-02" }, ...over });
+  const order = (over: object) => archiveMatches(plots, view(over)).map((plot) => plot.path).join(" ");
+
+  it("sorts by its Name and Archived heads, each way", () => {
+    expect(order({})).toBe("/b.plt /a.plt");
+    expect(order({ dir: "asc" })).toBe("/a.plt /b.plt");
+    expect(order({ sort: "name" })).toBe("/a.plt /b.plt");
+    expect(order({ sort: "name", dir: "desc" })).toBe("/b.plt /a.plt");
+    expect(archivePageHtml(plots, view())).toContain('data-home-archive-col="archived" aria-pressed="true"');
+  });
+
+  it("shuts its Preview with Survey's ×, and while selecting, without taking it off the page mid-glide", () => {
+    expect(archivePageHtml(plots, view())).toContain('aria-label="Close preview"');
+    expect(archivePageHtml(plots, view())).not.toContain("is-shut");
+    for (const over of [{ previewClosed: true }, { selectMode: true }]) expect(archivePageHtml(plots, view(over))).toMatch(/has-preview is-shut[^]*<aside [^>]*inert/);
+  });
+
+  it("names Restore and Delete forever in words, off until something is picked", () => {
+    expect(archiveToolsHtml(view({ selectMode: true }), 2)).toMatch(/restore-selected disabled>Restore<[^]*forever-selected disabled>Delete forever</);
+  });
+
+  it("asks once, names what goes, and holds the question while it deletes", () => {
+    const ask = main.slice(main.indexOf("function deleteForever("), main.indexOf("function archiveWithUndo("));
+    expect(ask).toContain('title: "Delete forever?"');
+    expect(ask).toContain('busy: "Deleting…"');
+    expect(readFileSync("src/shell/home-dialog.ts", "utf8")).toContain("dialog.hold(true)");
   });
 });

@@ -160,20 +160,36 @@ export function openHomeDialog(input: HomeDialogInput): HomeDialog {
  * question, a sentence on what happens, then Cancel and the action. Resolves
  * true for the action, false for anything else.
  */
-export function homeConfirm(input: { title: string; message: string; confirm: string; danger?: boolean }): Promise<boolean> {
+export function homeConfirm(input: { title: string; message: string; confirm: string; danger?: boolean; strong?: string; busy?: string; run?: () => Promise<void> }): Promise<boolean> {
   return new Promise((resolve) => {
     let answer = false;
     const dialog = openHomeDialog({
       title: input.title,
       message: input.message,
       role: input.danger ? "alertdialog" : "dialog",
+      bodyHtml: input.strong ? `<strong class="home-dialog-strong">${esc(input.strong)}</strong>` : undefined,
       footerHtml: `<button type="button" class="home-dialog-btn" data-home-dialog-cancel>Cancel</button><button type="button" class="home-dialog-btn ${input.danger ? "is-danger" : "is-primary"}" data-home-dialog-ok>${esc(input.confirm)}</button>`,
       onClose: () => resolve(answer),
     });
-    dialog.card.querySelector("[data-home-dialog-cancel]")?.addEventListener("click", () => dialog.close());
-    dialog.card.querySelector("[data-home-dialog-ok]")?.addEventListener("click", () => {
+    const cancel = dialog.card.querySelector<HTMLButtonElement>("[data-home-dialog-cancel]")!;
+    const ok = dialog.card.querySelector<HTMLButtonElement>("[data-home-dialog-ok]")!;
+    cancel.addEventListener("click", () => dialog.close());
+    ok.addEventListener("click", () => {
+      if (ok.disabled) return;
       answer = true;
-      dialog.close();
+      if (!input.run) {
+        dialog.close();
+        return;
+      }
+      // Survey's: the question stays up while the work runs, its action says so, and it can't be shut or pressed twice.
+      dialog.hold(true);
+      cancel.disabled = true;
+      ok.disabled = true;
+      if (input.busy) ok.innerHTML = `<span class="home-spinner" aria-hidden="true"></span><span>${esc(input.busy)}</span>`;
+      void input.run().finally(() => {
+        dialog.hold(false);
+        dialog.close();
+      });
     });
   });
 }

@@ -45,7 +45,7 @@ import { bindJobTemplates, jobFromPickedTemplate, jobTemplateDocument, jobTempla
 import { projectDropListHtml, readProjectOrder, writeProjectOrder } from "./shell/home.ts";
 import { countHtml, homeCount, accountInitials, accountMenuHtml, accountMenuState, accountName, avatarFill, sectionMenuState, setAccountMenu, setSectionMenu, bindHomeLibrary, homeProjects, toggleHomeLabels, LOCAL_DRAWINGS, localGroupFolder, homeProjectId, homeProjectMessage, homeLibraryCountText, homeTypicalsHtml, projectsHtml, type HomeDestination } from "./shell/home.ts";
 import { listProjectMembers } from "./suite/suite-account.ts";
-import { bulkMenuHtml, docName, editedDate, formatSize, phoneMetaText, projectTeam, setProjectTeam, teamHtml } from "./shell/home-docs.ts";
+import { archiveDir, archiveMatches, bulkMenuHtml, docName, editedDate, formatSize, phoneMetaText, projectTeam, setProjectTeam, teamHtml } from "./shell/home-docs.ts";
 import { bindSwipeRows, isPhone as isPhoneHome, openDetailsSheet, pushBackLayer, showMenuHtml, type SwipeAction } from "./shell/home-phone.ts";
 import { previewSlotHtml } from "./shell/home-preview.ts";
 import { DOCS_VIEWS, docsNavHasActive, docsNavOpenNow, docsViewCounts, inDocsView, PHONE_DEVICE_QUERY, previewPaneFits, readDocsView, toggleDocsNav, type DocsView } from "./shell/home-docs-nav.ts";
@@ -1296,7 +1296,7 @@ function archivedAt(): Record<string, string> {
 }
 
 /** Archive's search, sort, pick and Select mode (Survey's ArchiveScreen), for the visit. */
-const archiveView = { query: "", sort: "archived" as "archived" | "name", selectMode: false, selected: new Set<string>(), picked: null as string | null };
+const archiveView: { query: string; sort: "archived" | "name"; dir: "asc" | "desc" | undefined; selectMode: boolean; selected: Set<string>; picked: string | null; previewClosed: boolean } = { query: "", sort: "archived", dir: undefined, selectMode: false, selected: new Set(), picked: null, previewClosed: false };
 
 function landingScope() {
   const account = landingAccount(landingView.projectId);
@@ -1573,15 +1573,24 @@ function restoreWithUndo(paths: readonly string[]): void {
 function deleteForever(paths: readonly string[]): void {
   if (!paths.length) return;
   const names = paths.map((path) => state.plots.find((plot) => plot.path === path)).map((plot) => (plot ? docName(plot) : "this document"));
+  const many = paths.length > 1;
   void homeConfirm({
-    title: paths.length === 1 ? `Delete ${names[0]} forever?` : `Delete ${paths.length} items forever?`,
-    message: "They are removed from this browser. You can't undo this.",
+    title: "Delete forever?",
+    message: "This cannot be undone. The selected items and everything they contain will be permanently deleted.",
+    strong: many ? `Delete ${paths.length} files?` : `Delete ${names[0]}?`,
     confirm: "Delete forever",
+    busy: "Deleting…",
     danger: true,
-  }).then(async (yes) => {
-    if (!yes) return;
-    for (const [index, path] of paths.entries()) await deleteStoredPlot(path, names[index] ?? "this document");
-    archiveView.selected = new Set();
+    run: async () => {
+      const failed: string[] = [];
+      for (const [index, path] of paths.entries()) if (!(await deleteStoredPlot(path, names[index] ?? "this document", { quiet: true }))) failed.push(names[index] ?? "this document");
+      archiveView.selected = new Set();
+      render();
+      const gone = paths.length - failed.length;
+      const items = (count: number) => `${count} ${count === 1 ? "item" : "items"}`;
+      showHomeToast(!failed.length ? { text: `Deleted ${items(gone)}.` }
+        : { text: `${gone ? `Deleted ${items(gone)}. ` : ""}Plot couldn't delete ${failed.slice(0, 3).join(", ")}${failed.length > 3 ? ` and ${failed.length - 3} more` : ""}.`, kind: "error" });
+    },
   });
 }
 
@@ -1706,6 +1715,29 @@ function glidePreview(way: "open" | "close"): void {
   void card.offsetWidth;
   card.style.transition = "";
   card.classList.remove("is-shut");
+}
+
+/** Change Archive and paint it; its Preview glides open or shut when the change moved it (Survey's useStaysForExit). */
+function changeArchive(change: () => void, focus: string | null): void {
+  const pane = () => document.querySelector<HTMLElement>(".home-archive.has-preview");
+  const before = pane();
+  const wasShut = before?.classList.contains("is-shut");
+  change();
+  renderKeeping(focus);
+  const card = pane();
+  if (!before || !card || panelMs() <= 0) return;
+  const shut = card.classList.contains("is-shut");
+  if (shut === wasShut) return;
+  card.style.transition = "none";
+  card.classList.toggle("is-shut", !shut);
+  void card.offsetWidth;
+  card.style.transition = "";
+  card.classList.toggle("is-shut", shut);
+}
+
+/** The archived rows on screen: what Select all takes, and what a search keeps picked (Survey's). */
+function archivedRowPaths(): string[] {
+  return archiveMatches(landingScope().plots, { ...archiveView, archivedAt: archivedAt() }).map((plot) => plot.path);
 }
 
 /** Pick a Document's row: the Preview pane shows it (KAL-907). Focus stays on the row through the repaint. */
@@ -2005,8 +2037,9 @@ function leaveGoneProject(): void {
   window.history.replaceState(null, "", url);
 }
 
-async function deleteStoredPlot(filePath: string, name: string): Promise<void> {
-  if (state.busy) return;
+/** Returns true once the file is gone. `quiet` leaves the words to the caller. */
+async function deleteStoredPlot(filePath: string, name: string, options: { quiet?: boolean } = {}): Promise<boolean> {
+  if (state.busy) return false;
   state.busy = true;
   render();
   try {
@@ -2024,9 +2057,11 @@ async function deleteStoredPlot(filePath: string, name: string): Promise<void> {
       state.fileDialog = null;
     }
     await refreshAllPlots({ quiet: true });
-    setStatus(`Deleted ${name}`);
+    if (!options.quiet) setStatus(`Deleted ${name}`);
+    return true;
   } catch (error) {
-    setStatus(error instanceof Error ? error.message : "Plot can't delete that job", "error");
+    if (!options.quiet) setStatus(error instanceof Error ? error.message : "Plot can't delete that job", "error");
+    return false;
   } finally {
     state.busy = false;
     render();
@@ -2082,6 +2117,9 @@ function bindLandingTools(): void {
   // Archive's head search (Survey's): the page redraws and the field keeps the cursor at its end.
   document.querySelector<HTMLInputElement>("[data-home-archive-search]")?.addEventListener("input", (event) => {
     archiveView.query = (event.target as HTMLInputElement).value;
+    // A row the search hides is no longer picked, so Delete forever never takes one you can't see (Survey's).
+    const shown = new Set(archivedRowPaths());
+    for (const path of archiveView.selected) if (!shown.has(path)) archiveView.selected.delete(path);
     render();
     const field = document.querySelector<HTMLInputElement>("[data-home-archive-search]");
     field?.focus({ preventScroll: true });
@@ -2918,9 +2956,10 @@ function watchHomeExtras(): void {
       return;
     }
     if (archiveView.selectMode && landingView.destination === "archive" && !document.querySelector("[role=dialog][aria-modal=true]")) {
-      archiveView.selectMode = false;
-      archiveView.selected = new Set();
-      renderKeeping("[data-home-archive-select]");
+      changeArchive(() => {
+        archiveView.selectMode = false;
+        archiveView.selected = new Set();
+      }, "[data-home-archive-select]");
       return;
     }
     if (homeExtras.selectMode && !document.querySelector("dialog[open], [role=dialog][aria-modal=true]")) {
@@ -3282,20 +3321,38 @@ function bindHomeExtras(): void {
       if (window.matchMedia?.(PHONE_DEVICE_QUERY).matches) {
         archiveView.selectMode = true;
         archiveView.selected = new Set([archivePick]);
-      } else archiveView.picked = archivePick;
-      renderKeeping(`[data-home-archive-pick="${CSS.escape(archivePick)}"]`);
+        renderKeeping(`[data-home-archive-pick="${CSS.escape(archivePick)}"]`);
+        return;
+      }
+      changeArchive(() => {
+        archiveView.picked = archivePick;
+        archiveView.previewClosed = false;
+      }, `[data-home-archive-pick="${CSS.escape(archivePick)}"]`);
+      return;
+    }
+    if (target.closest("[data-home-archive-preview-close]")) {
+      changeArchive(() => { archiveView.previewClosed = true; }, null);
+      return;
+    }
+    const archiveCol = target.closest<HTMLElement>("[data-home-archive-col]")?.dataset.homeArchiveCol;
+    if (archiveCol === "archived" || archiveCol === "name") {
+      // A click sorts by that column, a second click turns it round.
+      archiveView.dir = archiveView.sort === archiveCol ? (archiveDir(archiveView) === "asc" ? "desc" : "asc") : undefined;
+      archiveView.sort = archiveCol;
+      renderKeeping(`[data-home-archive-col="${archiveCol}"]`);
       return;
     }
     if (target.closest("[data-home-archive-check-all], [data-home-archive-all]")) {
-      const keys = landingScope().plots.map((plot) => plot.path);
+      const keys = archivedRowPaths();
       archiveView.selected = keys.every((key) => archiveView.selected.has(key)) ? new Set() : new Set(keys);
       renderKeeping(target.closest("[data-home-archive-all]") ? "[data-home-archive-all]" : "[data-home-archive-check-all]");
       return;
     }
     if (target.closest("[data-home-archive-select]")) {
-      archiveView.selectMode = !archiveView.selectMode;
-      archiveView.selected = new Set();
-      renderKeeping("[data-home-archive-select]");
+      changeArchive(() => {
+        archiveView.selectMode = !archiveView.selectMode;
+        archiveView.selected = new Set();
+      }, "[data-home-archive-select]");
       return;
     }
     if (target.closest("[data-home-archive-restore-selected]")) {
@@ -3308,6 +3365,7 @@ function bindHomeExtras(): void {
     }
     if (archiveSort === "archived" || archiveSort === "name") {
       archiveView.sort = archiveSort;
+      archiveView.dir = undefined;
       closeHomeMenus();
       render();
       return;

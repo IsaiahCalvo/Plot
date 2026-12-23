@@ -905,9 +905,10 @@
 }
 
 /* Survey's rows run to the card's own edges: no inset, no rounded fill, a
-   hairline under each. */
+   hairline under each. A short list keeps its rows' own height. */
 .home-list {
   display: grid;
+  align-content: start;
   gap: 0;
   margin: 0;
   padding: 0;
@@ -2433,13 +2434,16 @@
 .home-label-pop-field:focus-within { border-color: var(--edge); outline: 2px solid var(--focus); outline-offset: 1px; }
 
 /* P48-P51: Tiles. Sorts 16px apart; a picked tile on surface-3 with the
-   strong line; no hover edge; the page at its own shape on surface-1. */
-.home-tiles-sorts { gap: 16px; }
+   strong line; no hover edge; the page at its own shape on surface-1. The sorts' own
+   6px sides make up the 16. */
+.home-tiles-sorts { gap: 4px; }
+.home-tiles-sort-by { margin-right: 6px; }
 #app .home-tile:hover { border-color: var(--hairline-mid); }
 #app .home-tile.is-picked { background: var(--fill-2); border-color: var(--hairline-strong); }
 .home-tile-thumb { background: var(--desk); }
-.home-tile-thumb .home-thumb { width: auto; height: auto; max-width: calc(100% - 24px); max-height: calc(100% - 24px); border: var(--bd-hairline); border-color: var(--hairline-mid); border-radius: 2px; background: var(--desk); }
-.home-tile-thumb .home-thumb > img { width: auto; height: auto; max-width: 100%; max-height: 126px; }
+.home-tile-thumb .home-thumb { width: 100%; height: 100%; border: 0; border-radius: 0; background: transparent; }
+/* The page fills the tile's width, as Survey's, its own 1px edge round it. */
+.home-tile-thumb .home-thumb > img { box-sizing: border-box; width: 100%; height: auto; max-height: 100%; border: var(--bd-hairline); border-color: var(--hairline-mid); border-radius: 2px; }
 .home-tile-thumb .home-thumb:not(:has(> img)):not(.is-icon) { width: 70%; height: 70%; background: var(--panel); }
 /* P52 (decision with W51): Survey's tiles show no check; a ticked tile shows as picked. */
 .home-tile-check { display: none; }
@@ -3101,11 +3105,17 @@ a.home-dialog-btn { display: inline-flex; align-items: center; box-sizing: borde
 .home-row-main.home-archive-grid > .home-c-type { color: var(--ink-body); font-size: 12px; }
 .home-row-main.home-archive-grid > .home-c-archived { color: var(--ink-body); font-size: 11px; }
 .home-archive-grid > :is(.home-c-thumb, .home-c-check) { display: flex; align-items: center; justify-content: center; }
-.home-archive-sort { position: relative; }
+/* The column heads sort, so on a desk the menu would be the same two sorts again (Survey's design review
+   2026-10-27); a phone has no heads and keeps it. */
+.home-archive-sort { position: relative; display: none; }
+#app .home-bulk-bar .home-archive-act,
 #app .home-head-actions .home-archive-sort > .p-btn { height: 28px; min-height: 28px; gap: 6px; padding: 0 8px; border: 1px solid var(--edge); border-radius: 6px; font-size: 11px; font-weight: 600; }
 #app .home-head-actions .home-archive-sort > .p-btn > .ic { width: 11px; height: 11px; }
 .home-menu-heading { padding: 6px 10px 2px; color: var(--ink-muted); font-size: 11px; font-weight: 600; }
 #app .home-preview-actions .home-archive-forever { color: var(--error-text); }
+#app .home-bulk-bar .home-archive-act { flex: none; margin-block: -3px; white-space: nowrap; }
+#app .home-bulk-bar .home-archive-act.is-forever:not(:disabled) { color: var(--error-text); }
+.home-dialog-strong { color: var(--ink); font-weight: 700; overflow-wrap: anywhere; }
 
 /* Archive on a phone (Survey's archive-mobile-card, hub.css 4335-4360 and 4567-4640): the same line as a
    document's, the box in the 22px lead column, the name over "Drawing · Archived …", the page in 52px.
@@ -3131,7 +3141,7 @@ a.home-dialog-btn { display: inline-flex; align-items: center; box-sizing: borde
 /* P63: Survey has no pill switch on Templates. Plot keeps its three kinds (job templates, Blocks,
    Typicals) as plain words, the way Survey's Settings lists its tabs: no box, no fill, no shadow;
    the picked one in the ink at 600, the others muted. */
-#app .home-tabs { gap: 14px; padding: 0; border: 0; border-radius: 0; background: transparent; box-shadow: none; }
+#app .home-tabs { gap: 14px; margin-right: 8px; padding: 0; border: 0; border-radius: 0; background: transparent; box-shadow: none; }
 #app .home-tab { height: 28px; padding: 0; border-radius: 0; background: transparent; color: var(--ink-muted); font-size: 12px; font-weight: 500; line-height: 28px; box-shadow: none; }
 #app .home-tab:hover, #app .home-tab:active { background: transparent; color: var(--ink); }
 #app .home-tab[aria-selected="true"] { background: transparent; color: var(--ink); font-weight: 600; box-shadow: none; }
