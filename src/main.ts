@@ -398,6 +398,8 @@ import { openShortcutSheet } from "./shell/shortcuts.ts";
 import { bindMenuGlide } from "./shell/menu-glide.ts";
 import { homeMenuPlace } from "./shell/home-menu-place.ts";
 import { openHomeHelp } from "./shell/home-help.ts";
+import { bindProjectTitle } from "./shell/home-project-title.ts";
+import { bindHomeProjectDrag } from "./shell/home-project-drag.ts";
 import { homeConfirm, homePrompt, openHomeDialog } from "./shell/home-dialog.ts";
 import { hideHomeToast, homeUndoIsUp, showHomeToast } from "./shell/home-toast.ts";
 import { fadeHomeFills, homeFills } from "./shell/home-fade.ts";
@@ -1915,6 +1917,21 @@ function bindHomeRows(root: ParentNode): void {
       openRowContextMenu(row, { x: event.clientX, y: event.clientY }, event.button !== 2 && !event.ctrlKey);
     });
   });
+  const openProject = landingView.projectId;
+  if (landingView.destination === "projects" && openProject && localGroupFolder(openProject)) {
+    const project = landingScope().projects.find((each) => each.id === openProject);
+    if (project) bindProjectTitle(project, (name) => saveHomeProjectName(project.id, name));
+  }
+  // A project's row opens its menu at the pointer too, and is not picked by it (Survey's ProjectsFolderTree).
+  root.querySelectorAll<HTMLElement>(".home-project-item").forEach((row) => {
+    row.addEventListener("contextmenu", (event) => {
+      if (event.target instanceof Element && event.target.closest(".home-menu")) return;
+      event.preventDefault();
+      const menu = row.querySelector<HTMLElement>(":scope > .home-menu");
+      if (menu) openHomeMenu(menu, { x: event.clientX, y: event.clientY }, event.button !== 2 && !event.ctrlKey);
+      else closeHomeMenus();
+    });
+  });
   root.querySelectorAll<HTMLElement>(".home-menu").forEach(bindHomeMenu);
   root.querySelectorAll<HTMLButtonElement>("[data-home-open-picked]").forEach((button) => {
     button.addEventListener("click", () => {
@@ -2119,22 +2136,26 @@ function openNewHomeProject(): void {
 
 /** Rename a project kept on this device (its ⋮ menu). */
 function renameHomeProject(id: string): void {
-  const saved = savedHomeProjects();
-  const own = saved.find((entry) => entry.id === id);
   const shown = landingScope().projects.find((project) => project.id === id);
   if (!shown) return;
   void homePrompt({ title: "Rename project", label: "Project name", value: shown.name, confirm: "Save", maxLength: 120 }).then((name) => {
-    const clean = name?.trim();
-    if (!clean || clean === shown.name) return;
-    try {
-      const next = own ? saved.map((entry) => (entry.id === id ? { ...entry, name: clean } : entry)) : [...saved, { id, name: clean, count: shown.count }];
-      localStorage.setItem(localProjectsKey, JSON.stringify(next));
-    } catch {
-      showHomeToast({ text: "Plot couldn't rename the project.", kind: "error" });
-      return;
-    }
-    render();
+    if (name) saveHomeProjectName(id, name);
   });
+}
+
+function saveHomeProjectName(id: string, name: string): void {
+  const saved = savedHomeProjects();
+  const shown = landingScope().projects.find((project) => project.id === id);
+  const clean = name.trim();
+  if (!shown || !clean || clean === shown.name) return;
+  try {
+    const next = saved.some((entry) => entry.id === id) ? saved.map((entry) => (entry.id === id ? { ...entry, name: clean } : entry)) : [...saved, { id, name: clean, count: shown.count }];
+    localStorage.setItem(localProjectsKey, JSON.stringify(next));
+  } catch {
+    showHomeToast({ text: "Plot couldn't rename the project.", kind: "error" });
+    return;
+  }
+  render();
 }
 
 /** Delete a project kept on this device: only an empty one, after an in-app confirm. */
@@ -2185,16 +2206,19 @@ function dragGhost(names: readonly string[]): HTMLElement {
 }
 
 /**
- * Drag on Home (P19, P60): a project's grip moves it up or down the list;
- * a document dragged from a row shows the rail's drop list (Survey's
- * ProjectDropList) and the Projects list takes it too; a drop moves it.
+ * Drag on Home (P19): a document dragged from a row shows the rail's drop
+ * list (Survey's ProjectDropList) and the Projects list takes it too; a drop
+ * moves it. The project grips move on home-project-drag.ts.
  */
 function watchHomeDrag(): void {
   if (homeDragWatch) return;
   homeDragWatch = true;
   const DOCS = "application/x-plot-docs";
-  const PROJECT = "application/x-plot-project";
-  let dragging: { kind: "docs"; paths: string[] } | { kind: "project"; id: string } | null = null;
+  bindHomeProjectDrag((ids, moved, fromKeys) => {
+    writeProjectOrder(ids);
+    renderKeeping(fromKeys ? `[data-home-project-grip="${CSS.escape(moved)}"]` : `[data-home-project="${CSS.escape(moved)}"]`);
+  });
+  let dragging: { paths: string[] } | null = null;
   let paintAfterDrag = false;
   const clear = () => {
     dragging = null;
@@ -2208,14 +2232,6 @@ function watchHomeDrag(): void {
   };
   document.addEventListener("dragstart", (event) => {
     if (state.document || !(event.target instanceof Element) || !event.dataTransfer) return;
-    const grip = event.target.closest<HTMLElement>("[data-home-project-grip]");
-    if (grip) {
-      dragging = { kind: "project", id: grip.dataset.homeProjectGrip ?? "" };
-      event.dataTransfer.setData(PROJECT, dragging.id);
-      event.dataTransfer.effectAllowed = "move";
-      grip.closest(".home-project-item")?.classList.add("is-dragging");
-      return;
-    }
     const row = event.target.closest<HTMLElement>("li.home-row[data-home-doc]");
     if (!row || isPhoneHome()) return;
     // In Select mode a press ticks a row; nothing drags (Survey's).
@@ -2235,7 +2251,7 @@ function watchHomeDrag(): void {
       paintAfterDrag = true;
       document.querySelectorAll<HTMLElement>("li.home-row[data-home-doc]").forEach((each) => each.classList.toggle("is-picked", each === row));
     }
-    dragging = { kind: "docs", paths: picked };
+    dragging = { paths: picked };
     event.dataTransfer.setData(DOCS, JSON.stringify(picked));
     event.dataTransfer.effectAllowed = "move";
     const ghost = dragGhost(picked.map((each) => { const plot = state.plots.find((one) => one.path === each); return plot ? docName(plot) : "Document"; }));
@@ -2248,16 +2264,14 @@ function watchHomeDrag(): void {
   });
   const targetOf = (event: DragEvent) => {
     const at = event.target instanceof Element ? event.target : null;
-    if (dragging?.kind === "docs") return at?.closest<HTMLElement>("[data-home-drop-project], .home-project-item") ?? null;
-    if (dragging?.kind === "project") return at?.closest<HTMLElement>(".home-project-item") ?? null;
-    return null;
+    return dragging ? at?.closest<HTMLElement>("[data-home-drop-project], .home-project-item") ?? null : null;
   };
   document.addEventListener("dragover", (event) => {
     const target = targetOf(event);
     document.querySelectorAll(".is-drop-target").forEach((node) => { if (node !== target) node.classList.remove("is-drop-target"); });
     if (!target) return;
     const id = target.dataset.homeDropProject ?? target.dataset.homeProjectRow ?? "";
-    if (dragging?.kind === "docs" && !localGroupFolder(id)) return;
+    if (!localGroupFolder(id)) return;
     event.preventDefault();
     if (event.dataTransfer) event.dataTransfer.dropEffect = "move";
     target.classList.add("is-drop-target");
@@ -2269,20 +2283,8 @@ function watchHomeDrag(): void {
     event.preventDefault();
     const id = target.dataset.homeDropProject ?? target.dataset.homeProjectRow ?? "";
     clear();
-    if (now.kind === "docs") {
-      const project = landingScope().projects.find((each) => each.id === id);
-      if (project && localGroupFolder(project.id)) dropOnProject(now.paths, project);
-      return;
-    }
-    if (now.id === id) return;
-    const ids = [...document.querySelectorAll<HTMLElement>("[data-home-project-row]")].map((node) => node.dataset.homeProjectRow ?? "").filter(Boolean);
-    const from = ids.indexOf(now.id);
-    const to = ids.indexOf(id);
-    if (from < 0 || to < 0) return;
-    ids.splice(from, 1);
-    ids.splice(to, 0, now.id);
-    writeProjectOrder(ids);
-    renderKeeping(`[data-home-project="${CSS.escape(now.id)}"]`);
+    const project = landingScope().projects.find((each) => each.id === id);
+    if (project && localGroupFolder(project.id)) dropOnProject(now.paths, project);
   });
   document.addEventListener("dragend", clear);
 }
@@ -3481,6 +3483,8 @@ function bindAccountMenu(layout: HTMLElement): void {
     } else if (target.closest("[data-home-shortcuts]")) {
       openShortcutSheet();
     } else if (target.closest("[data-home-help]")) {
+      // Its row goes with the menu: the focus comes back to the picture, and Keyboard shortcuts opened from Help too (KAL-988).
+      layout.querySelector<HTMLElement>("[data-home-profile-chip]")?.focus({ preventScroll: true });
       openHomeHelp({ build: plotBuild(), shortcuts: openShortcutSheet });
     }
   });

@@ -162,9 +162,10 @@ describe("the tab strip, the head and the search are Survey's", () => {
     expect(tokens).not.toContain("--h-top-bar: 36px;");
   });
 
-  it("lines every page's title up with the search (baseline), and drops it 3.5px where nothing is on the right", () => {
-    expect(css).toMatch(/\.home-head \{\s*display: flex;[^}]*align-items: baseline;[^}]*padding: 12px 18px 8px;/);
-    expect(css).toContain(".home-head:not(:has(.home-head-actions > *)) { padding-top: 15.5px; }");
+  it("stands every page's title at one height, 3.5px under the controls' top (Survey's head; KAL-988)", () => {
+    // The baseline moved the title and every card by 2px on Templates and 11px on Archive.
+    expect(css).toMatch(/\.home-head \{\s*display: flex;[^}]*align-items: flex-start;[^}]*padding: 12px 18px 8px;/);
+    expect(css).toMatch(/\.home-head-title \{[^}]*margin-top: 3\.5px;/);
   });
 
   it("bolds the count's number in the body colour, the word muted", () => {

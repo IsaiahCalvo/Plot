@@ -2,6 +2,8 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { bulkMenuHtml, docMenuHtml, docRowHtml } from "../src/shell/home-docs.ts";
 import { nextSelection } from "../src/shell/home-ledger.ts";
+import { movedIds } from "../src/shell/home-project-drag.ts";
+import { renderShortcutSheetHtml } from "../src/shell/shortcuts.ts";
 import { homeToastHtml, homeToastMs } from "../src/shell/home-toast.ts";
 import type { LandingPlot } from "../src/sheet/chrome-ui.ts";
 
@@ -67,5 +69,36 @@ describe("tooltips", () => {
     expect(tooltip).toContain('anchor.closest(TIP_BELOW) ? "bottom" : "top"');
     expect(tooltip).toContain("const GAP_PX = { top: 10, bottom: 10, left: 8, right: 8 } as const;");
     expect(tooltip).toContain('document.addEventListener("focusin", onFocusIn);');
+  });
+});
+
+describe("projects", () => {
+  it("a grip carries a project to its new place, by mouse or by arrows", () => {
+    expect(movedIds(["a", "b", "c"], 0, 2)).toEqual(["b", "c", "a"]);
+    expect(movedIds(["a", "b", "c"], 2, 0)).toEqual(["c", "a", "b"]);
+    const home = readFileSync("src/shell/home.ts", "utf8");
+    expect(home).toMatch(/role="button" tabindex="0"[^>]*aria-label="Drag to rearrange"/);
+    const drag = readFileSync("src/shell/home-project-drag.ts", "utf8");
+    expect(drag).toContain('event.key === "ArrowUp" || event.key === "ArrowDown"');
+    expect(drag).toContain('event.key === "Escape"');
+  });
+  it("the title renames where it stands: Enter saves, Escape backs out, leaving saves nothing", () => {
+    const title = readFileSync("src/shell/home-project-title.ts", "utf8");
+    expect(title).toContain('field.dataset.tip = "Click to rename"');
+    expect(title).toContain('if (event.key === "Enter") commit();');
+    expect(title).not.toContain('addEventListener("blur"');
+  });
+});
+
+describe("Keyboard shortcuts", () => {
+  it("is Survey's one list: 620px, 18px title, the one dialog x; one exit only", () => {
+    const sheet = readFileSync("src/styles/edit-mode.css", "utf8");
+    expect(renderShortcutSheetHtml()).toContain('class="rw-x" data-shortcut-close aria-label="Close keyboard shortcuts"');
+    expect(sheet).toContain("width: min(620px, calc(100vw - 32px));");
+    expect(sheet).toMatch(/\.keys-dialog > \.about-head h2 \{[^}]*font: 700 18px/);
+    expect(sheet).not.toContain("is-leaving-keys");
+  });
+  it("opened from Help, hands the focus back to your picture", () => {
+    expect(main).toMatch(/data-home-help\]"\)\) \{[^}]*data-home-profile-chip\]"\)\?\.focus/);
   });
 });

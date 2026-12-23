@@ -120,7 +120,11 @@ export function openHomeDialog(input: HomeDialogInput): HomeDialog {
     else {
       // The page was painted under the dialog: the control that took the opener's place.
       if (card.contains(document.activeElement)) (document.activeElement as HTMLElement).blur();
-      focusByKey(backKey);
+      // A file that moved has a new path, so its row is found as the picked one; else the page's title takes it.
+      if (!focusByKey(backKey) && backKey) {
+        const next = document.querySelector<HTMLElement>(".home-row.is-picked > [data-home-menu], .home-tile.is-picked > [data-home-menu]") ?? document.querySelector<HTMLElement>(".home-shell .landing-title");
+        next?.focus({ preventScroll: true });
+      }
     }
   }
   document.addEventListener("keydown", onKey, true);

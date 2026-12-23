@@ -385,11 +385,11 @@ function projectRowHtml(project: HomeProject, current: boolean, canReorder: bool
   const items = [
     local ? item("sEdit", "Rename", `data-home-project-rename="${esc(project.id)}"`) : "",
     shared ? item("sUsers", "Share / Members", `data-home-project-access="${esc(project.id)}"`) : "",
-    local ? `${items_sep()}${item("sTrash", "Delete project", `data-home-project-delete="${esc(project.id)}"`, true)}` : "",
+    local ? `${items_sep()}${item("sTrash", "Delete", `data-home-project-delete="${esc(project.id)}"`, true)}` : "",
   ].join("");
   const grip = canReorder
-    ? `<span class="home-list-grip" draggable="true" data-home-project-grip="${esc(project.id)}" aria-hidden="true" title="Drag to reorder">${icon("sGrip", 14)}</span>`
-    : `<span class="home-list-grip is-still" aria-hidden="true">${icon("sGrip", 14)}</span>`;
+    ? `<span class="home-list-grip" role="button" tabindex="0" data-home-project-grip="${esc(project.id)}" aria-label="Drag to rearrange" data-tip="Drag to rearrange">${icon("sGrip", 11)}</span>`
+    : `<span class="home-list-grip is-still" aria-hidden="true">${icon("sGrip", 11)}</span>`;
   const more = items
     ? `<button type="button" class="home-icon-btn home-row-more home-project-more" data-home-menu aria-haspopup="menu" aria-expanded="false" aria-label="More for ${esc(project.name)}" data-tip="More">${icon("sMore", 14)}</button><div class="home-menu" role="menu" aria-label="${esc(project.name)}" hidden><span class="home-menu-glide" aria-hidden="true"><span class="home-menu-glide-bar"></span></span>${items}</div>`
     : "";

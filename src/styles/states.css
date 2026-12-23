@@ -474,6 +474,7 @@ html.is-carrying-block :is(.props-panel, .dock-slot, .sheet-tabs, [data-title-bl
 :is(#app, body) .fp-words.is-lifted,
 :is(#app, body) .fp-row.fp-abbr.is-lifted,
 :is(#app, body) .rev-item.is-lifted,
+:is(#app, body) .home-project-item.is-lifted > .home-list-row,
 body > .sheet-drag-ghost,
 body > .sheet-drag-ghost .sl-row,
 body > .sheet-drag-ghost.sheet-tab {

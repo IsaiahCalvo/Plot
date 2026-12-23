@@ -230,18 +230,14 @@
    one height on every page and in every state (KAL-907). */
 .home-head {
   display: flex;
-  /* Survey's header lines the title up with the search's words (baseline),
-     on every page, so the title and the cards sit at one height everywhere. */
-  align-items: baseline;
+  /* Survey's header: the title 3.5px under the controls' top, on every page,
+     so the title and the cards sit at one height everywhere (KAL-988: the
+     baseline moved both by 2px on Templates and 11px on Archive). */
+  align-items: flex-start;
   justify-content: space-between;
   gap: 14px;
   padding: 12px 18px 8px;
 }
-
-/* A page with nothing on the right (Archive) has no search to line up with:
-   Survey drops its title the 3.5px the baseline would have, so the cards
-   start where they do on every other page. */
-.home-head:not(:has(.home-head-actions > *)) { padding-top: 15.5px; }
 
 .home-shell .landing-title {
   margin: 0;
@@ -988,6 +984,17 @@
 
 .home-list-ghost > .home-list-text { gap: 6px; }
 
+/* The picked project's name is a field as wide as its words (Survey's .hub-autowidth and .hub-rename). */
+.home-title-field { display: inline-grid; align-items: center; max-width: 100%; min-width: 0; vertical-align: top; }
+.home-title-field::after { content: attr(data-value) " "; grid-area: 1 / 1; height: 0; overflow: hidden; visibility: hidden; white-space: pre; }
+#app .home-title-input { grid-area: 1 / 1; width: 100%; min-width: 3ch; height: 28px; padding: 0; border: 0; border-bottom: 1px dotted transparent; border-radius: 0; outline: 0; background: transparent; box-shadow: none; color: inherit; font: inherit; letter-spacing: inherit; text-overflow: ellipsis; cursor: text; }
+@media (hover: hover) { #app .home-title-input:hover { border-bottom-color: var(--edge); } }
+#app .home-title-input:focus { border-bottom-color: var(--ink-muted); }
+.home-title-save { display: inline-flex; gap: 8px; margin-left: 8px; }
+.home-title-save[hidden] { display: none; }
+#app .home-title-save > .p-btn { height: 22px; min-height: 22px; padding: 0 8px; border-radius: 6px; font-size: 11px; font-weight: 600; }
+#app .home-title-save > .p-btn:not(.is-primary) { border: 1px solid var(--edge); }
+
 /* The picked project's card: its own head (Survey's .projects-open-head) with
    the name 22/700 and the 28px buttons 8px apart on the right, 14px 18px in,
    64px with its hairline; the documents scroll under it. With no project
@@ -1118,7 +1125,7 @@
   font-size: 10px;
   font-weight: 600;
 }
-.home-avatar.is-large { flex-basis: 34px; height: 34px; font-size: 13px; }
+.home-avatar.is-large { flex-basis: 34px; height: 34px; font-size: calc(34px * 0.42); }
 /* A press outside lands on this clear layer and only closes the menu (Survey's profile-menu-scrim). */
 .home-profile-scrim { position: fixed; inset: 0; z-index: 49; background: transparent; }
 .home-profile-menu {
@@ -1277,7 +1284,7 @@
 .home-archive { height: 100%; overflow: auto; }
 /* Typicals sit in a wrapper the list redraws into; it fills the page as Blocks' panes do. */
 .home-page > [data-home-typicals] { height: 100%; min-height: 0; }
-.home-head-title { min-width: 0; overflow-wrap: anywhere; }
+.home-head-title { min-width: 0; margin-top: 3.5px; overflow-wrap: anywhere; }
 
 /* Over Home the tab strip is Survey's TabBar (--h-top-bar, 32px) at every
    desktop window width; only a phone drops it. */
@@ -1794,7 +1801,8 @@
   font-weight: 600;
 }
 #app .home-head-actions > .p-btn:not(.is-primary) { border: 1px solid var(--edge); }
-#app :is(.home-head-actions, .home-list-head, .home-detail-actions) > .p-btn > .ic { width: 11px; height: 11px; }
+/* The page writes these glyphs 16px on the element itself, so only !important reaches them (KAL-988). */
+#app :is(.home-head-actions, .home-list-head, .home-detail-actions) > .p-btn > .ic { width: 11px !important; height: 11px !important; }
 .home-detail-search .home-search-key { display: none; }
 .home-phone-sort { display: none; }
 @media (max-width: 1099px) and (min-device-width: 600px) and (min-device-height: 600px) {
@@ -2667,6 +2675,8 @@ html[data-home-undo-open] .home-toast-stack:not(.is-undo) { bottom: calc(68px + 
 .home-dialog-x:active > .ic { transform: scale(.88); }
 .home-dialog-x:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
 .home-dialog-body { min-width: 0; min-height: 0; padding: 0 18px 16px; overflow-x: hidden; overflow-y: auto; color: var(--ink-body); font-size: 12px; line-height: 1.5; }
+/* Survey's dialog buttons (.hub-btn): 8px in. */
+.home-dialog .p-btn { padding-inline: 8px; }
 .home-dialog-foot { display: flex; flex: none; flex-wrap: wrap; justify-content: flex-end; gap: 8px; padding: 12px 16px; border-top: 1px solid var(--hairline-mid); background: var(--desk); }
 .home-dialog-btn {
   height: 28px;
@@ -2878,7 +2888,7 @@ html[data-home-undo-open] .home-toast-stack:not(.is-undo) { bottom: calc(68px + 
   border-bottom: 1px solid var(--hairline-mid);
   background: var(--panel);
 }
-[data-rail-window-pop="settings"] .rw-head h2 { color: var(--ink); font: 700 18px/1.4 var(--font-ui); letter-spacing: -0.03em; }
+[data-rail-window-pop="settings"] .rw-head h2 { color: var(--ink); font: 700 18px/normal var(--font-ui); letter-spacing: -0.03em; }
 .rw-x {
   display: inline-grid;
   place-items: center;
@@ -2905,7 +2915,7 @@ html[data-home-undo-open] .home-toast-stack:not(.is-undo) { bottom: calc(68px + 
   padding: 8px 10px;
   border-radius: 6px;
   color: var(--ink-muted);
-  font: 500 12.5px/1.4 var(--font-ui);
+  font: 500 12.5px/normal var(--font-ui);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -2913,7 +2923,7 @@ html[data-home-undo-open] .home-toast-stack:not(.is-undo) { bottom: calc(68px + 
 @media (hover: hover) { [data-rail-window-pop="settings"] .settings-tab:hover { background: var(--hover-ground); color: var(--ink); } }
 [data-rail-window-pop="settings"] .settings-tab[aria-selected="true"],
 [data-rail-window-pop="settings"] .settings-tab[aria-selected="true"]:hover { background: var(--fill-2); color: var(--ink); font-weight: 500; }
-[data-rail-window-pop="settings"] .settings-panes { padding: 18px 24px; background: var(--desk); color: var(--ink); font: 400 13px/1.4 var(--font-ui); }
+[data-rail-window-pop="settings"] .settings-panes { padding: 18px 24px; background: var(--desk); color: var(--ink); font: 400 13px/normal var(--font-ui); }
 /* The sections, rows, Profile and the choices inside General: account.css (KAL-907, Survey's AccountSettings.css). */
 /* On a phone Settings is the whole screen: the head, the sections on one line that scrolls sideways, the
    pane under it (Survey's AccountSettings.css phone block). It sits here to come after the desktop rules above. */
@@ -3136,11 +3146,11 @@ body:has(.desk-stack.is-landing) .dialog-backdrop { background: var(--overlay); 
 #app .home-project-item > .home-list-row { padding-right: 44px; }
 .home-list-grip { position: absolute; top: 0; bottom: 0; left: 16px; z-index: 1; display: grid; place-items: center; width: 28px; color: var(--ink-muted); cursor: grab; }
 .home-list-grip.is-still { cursor: default; opacity: .5; }
-.home-list-grip .ic { width: 14px; height: 14px; }
+.home-list-grip:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; border-radius: 6px; }
+.home-project-item.is-lifted { z-index: 2; }
 @media (hover: hover) { .home-list-grip:not(.is-still):hover { color: var(--ink); } }
 #app .home-project-item > .home-project-more { position: absolute; top: 50%; right: 12px; transform: translateY(-50%); }
 .home-project-item > .home-menu { top: calc(50% + 14px); right: 12px; }
-.home-project-item.is-dragging { opacity: .5; }
 .home-project-item.is-drop-target > .home-list-row { box-shadow: inset 0 0 0 2px var(--accent); }
 
 /* P19: a dragged document's drop list in the rail (Survey's ProjectDropList). */
