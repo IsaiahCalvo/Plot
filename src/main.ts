@@ -3680,6 +3680,9 @@ function bindHome(): void {
       openSettings();
     } else if (target?.closest("[data-home-storage]")) {
       openHomeImport(true);
+    } else if (target?.closest("[data-home-desktop-app]")) {
+      closeHomeMenus();
+      window.open("/desktop-app.html", "_blank", "noopener");
     } else if (target?.closest("[data-home-access]") && scope.selectedProject) {
       showHomeProjectAccess(scope.selectedProject);
     } else if (target?.closest("[data-review-walk], [data-review-suite-transfer]")) {

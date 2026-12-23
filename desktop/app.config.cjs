@@ -3,5 +3,7 @@
 module.exports = {
   name: "Plot",
   origin: "https://plot.kalvoe.com",
-  releases: "https://github.com/IsaiahCalvo/Plot/releases/latest",
+  releases: "https://plot.kalvoe.com/desktop-app.html",
+  // Where a computer without the app gets it.
+  notKept: [/^desktop-app\./],
 };
