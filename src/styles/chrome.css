@@ -77,8 +77,9 @@
 
 /* The command bar is 578 wide where the canvas has room, and the canvas's width
    where it has less (Libraries open at 1366 leaves 535): the stack's own
-   min(578px, 100%) reads this width (UI audit 37). */
-.region-tool-bar:has(> [data-slot-shows="command"]) {
+   min(578px, 100%) reads this width (UI audit 37). The room is kept while no
+   command runs too, so the dock does not move as one starts (KAL-989). */
+.region-tool-bar {
   min-width: min(578px, calc(100% - var(--sp-4)));
 }
 
@@ -830,6 +831,7 @@ button:disabled,
   display: flex;
   flex-direction: column;
   align-items: center;
+  gap: var(--sp-25);
   pointer-events: none;
 }
 
@@ -837,9 +839,9 @@ button:disabled,
   pointer-events: auto;
 }
 
-/* The dock and the command bar cross-fade as one swaps for the other
-   (dock-swap.ts): the new bar fades in and rises 4px; the old one's still
-   copy, held over the spot it left, fades and sinks 4px and takes no press. */
+/* The command bar fades in above the dock and rises 4px (dock-swap.ts); as it
+   goes, its still copy, held over the spot it left, fades and sinks 4px and
+   takes no press. The dock stays put. */
 .dock-slot > .is-swap-entering {
   animation: dock-swap-in var(--motion-panel) var(--ease-out) both;
 }
@@ -1002,8 +1004,8 @@ button:disabled,
 
 /* --- command bar --------------------------------------------------------- */
 
-/* Cross-fades with the dock (dock-swap.ts). 578 wide; its cards stack 10px
-   apart: arguments above-left, modes above-right, the prompt bar below. */
+/* Stands above the dock (dock-swap.ts). 578 wide; its cards stack 10px apart.
+   On a desk the modes sit beside the prompt, so the plan loses one row, not two. */
 .command-stack {
   display: flex;
   flex-direction: column;
@@ -1021,6 +1023,40 @@ button:disabled,
 
 .command-stack > * {
   pointer-events: auto;
+}
+
+/* Rows fill from the dock up: the prompt with its modes beside it, then wide modes,
+   then the arguments, which come and go with the first point and move nothing. */
+.desk-stack:not(.is-phone) .dock-slot > .command-stack {
+  flex-flow: row wrap-reverse;
+  width: min(578px, 100%);
+}
+
+.desk-stack:not(.is-phone) .dock-slot > .command-stack > .command-cards {
+  display: contents;
+}
+
+.desk-stack:not(.is-phone) .dock-slot > .command-stack > .command-cards > .grow {
+  display: none;
+}
+
+.desk-stack:not(.is-phone) .dock-slot > .command-stack > .command-bar {
+  order: 1;
+  flex: 1 1 380px;
+  min-width: 0;
+}
+
+.desk-stack:not(.is-phone) .dock-slot > .command-stack .command-modes {
+  order: 2;
+}
+
+.desk-stack:not(.is-phone) .dock-slot > .command-stack .command-args {
+  order: 3;
+}
+
+.is-phone .dock-slot[data-slot-shows="command"] > .dock,
+#app .desk-stack.bars-hidden:not(.is-phone) .dock-slot[data-slot-shows="command"] > .dock {
+  display: none;
 }
 
 .command-cards {
@@ -3331,7 +3367,7 @@ label.dock-btn {
 /* The command bar's 578 gives way to the strip too: with a left panel open at 1280 the canvas is 664
    wide, a 578 bar can't slide clear, and the strip's scale button sat over Done (issue 859). The words
    end in "…" first; the mark and Done always show. */
-#app .desk-stack:not(.is-phone) .region-tool-bar:has(> [data-slot-shows="command"]) {
+#app .desk-stack:not(.is-phone) .region-tool-bar {
   min-width: min(578px, calc(100% - var(--strip-w, 0px) - 3 * var(--sp-2)));
 }
 
@@ -3390,8 +3426,8 @@ label.dock-btn {
   overflow: hidden;
 }
 
-/* A running command's cards stand 48px taller than the dock; so does the gap.
-   The foot moves up and back down with the dock and command bar's cross-fade
+/* A running command's two rows stand above the dock; the gap leaves room for them.
+   The foot moves up and back down with the command bar's fade
    on the same time, by a clip the swap plays (dock-swap.ts glidePanelFoot):
    it snapped 48px in one frame (KAL-864). */
 
@@ -3407,7 +3443,7 @@ label.dock-btn {
 
 .is-medium:has([data-slot-shows="command"]) .left-panel,
 .is-narrow:has([data-slot-shows="command"]) .left-panel {
-  bottom: calc(var(--dock-gap) + var(--h-bar) * 2 + 10px + var(--sp-2));
+  bottom: calc(var(--dock-gap) + var(--bars-h) + (var(--h-bar) + var(--sp-25)) * 2 + var(--sp-2));
 }
 
 /* The Sheet tabs step out from under the open panel, and the toast centers
@@ -3542,7 +3578,7 @@ label.dock-btn {
 
 /* 578 is the desktop width: on a phone the stack fits the screen, so the
    Distance pill (a length typed on a tracking guide) and the prompt show whole. */
-.is-phone .region-tool-bar:has(> [data-slot-shows="command"]) {
+.is-phone .region-tool-bar {
   min-width: 0;
 }
 

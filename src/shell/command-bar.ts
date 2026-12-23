@@ -24,10 +24,10 @@ installPolylineCommandListeners();
 installShapeCommandListeners();
 
 /**
- * Rayon's command flow, measured: while a command waits, the dock is replaced
- * by a 578 x 38 bar (tool icon on a blue tint, a one-line prompt with the nouns
- * in bold, and a blue Done). Argument pills sit in their own card above-left,
- * mode toggles in their own card above-right, 10px above the bar.
+ * Rayon's command flow, measured: while a command waits, a 578 x 38 row stands
+ * above the dock, where Survey puts a tool's settings (tool icon on a blue tint, a one-line prompt with the nouns
+ * in bold, and a blue Done). Argument pills sit in their own card above it;
+ * mode toggles sit beside it, or under it when they are wide.
  *
  * `desk.ts` binds `[data-command-done]`, `[data-command-distance]`,
  * `[data-command-angle]`, `[data-command-number]` and the construction toggles
