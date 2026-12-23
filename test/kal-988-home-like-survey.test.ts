@@ -5,6 +5,7 @@ import { nextSelection } from "../src/shell/home-ledger.ts";
 import { movedIds } from "../src/shell/home-project-drag.ts";
 import { renderShortcutSheetHtml } from "../src/shell/shortcuts.ts";
 import { homeToastHtml, homeToastMs } from "../src/shell/home-toast.ts";
+import { projectMembersHtml } from "../src/shell/home-project-access.ts";
 import type { LandingPlot } from "../src/sheet/chrome-ui.ts";
 
 /** KAL-988: what Home shares with Survey works, moves and looks as Survey's does. */
@@ -100,5 +101,32 @@ describe("Keyboard shortcuts", () => {
   });
   it("opened from Help, hands the focus back to your picture", () => {
     expect(main).toMatch(/data-home-help\]"\)\) \{[^}]*data-home-profile-chip\]"\)\?\.focus/);
+  });
+});
+
+describe("Share / Members and the drive windows", () => {
+  it("lists the owner first, marks you, and escapes names", () => {
+    const html = projectMembersHtml([
+      { userId: "u2", name: "Ana <b>", role: "editor" },
+      { userId: "u1", name: "Lee Park", role: "owner" },
+    ], "u2");
+    expect(html.indexOf("Lee Park")).toBeLessThan(html.indexOf("Ana"));
+    expect(html).toContain("Ana &lt;b&gt; <span>(you)</span>");
+    expect(html).toContain(">Owner</span>");
+    expect(projectMembersHtml([])).toContain("No members to show.");
+  });
+  it("both drive windows stand in Home's one dialog: its x, its exit, its focus back", () => {
+    for (const file of ["src/shell/onedrive-modal.ts", "src/shell/google-drive-picker.ts"]) {
+      const text = readFileSync(file, "utf8");
+      expect(text).toContain("openHomeDialog({");
+      expect(text).not.toContain('createElement("dialog")');
+    }
+    const drive = readFileSync("src/styles/onedrive.css", "utf8");
+    expect(drive).toContain(".home-drive-list.is-steady { display: block; height: 220px; }");
+  });
+  it("New / Import holds still while it works", () => {
+    const text = readFileSync("src/shell/home-import.ts", "utf8");
+    expect(text).toContain("dialog.hold(");
+    expect(text).not.toContain("autofocus");
   });
 });
