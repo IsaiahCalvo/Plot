@@ -162,9 +162,10 @@ describe("the tab strip, the head and the search are Survey's", () => {
     expect(tokens).not.toContain("--h-top-bar: 36px;");
   });
 
-  it("lines every page's title up with the search (baseline), and drops it 3.5px where nothing is on the right", () => {
-    expect(css).toMatch(/\.home-head \{\s*display: flex;[^}]*align-items: baseline;[^}]*padding: 12px 18px 8px;/);
-    expect(css).toContain(".home-head:not(:has(.home-head-actions > *)) { padding-top: 15.5px; }");
+  it("stands every page's title at one height, 3.5px under the controls' top (Survey's head; KAL-988)", () => {
+    // The baseline moved the title and every card by 2px on Templates and 11px on Archive.
+    expect(css).toMatch(/\.home-head \{\s*display: flex;[^}]*align-items: flex-start;[^}]*padding: 12px 18px 8px;/);
+    expect(css).toMatch(/\.home-head-title \{[^}]*margin-top: 3\.5px;/);
   });
 
   it("bolds the count's number in the body colour, the word muted", () => {
@@ -196,13 +197,13 @@ describe("the Preview pane's foot is Survey's", () => {
   it("says Project · size · pages, then Open file filling the width, Share, Download, and the hint", () => {
     const pane = docPreviewHtml(plot, { canDelete: true, suite: { sharedIn: () => "" } });
     expect(pane).toContain('<p class="home-preview-meta">Adelphi · 3.1 KB · 4 pages</p>');
-    expect(pane).toContain('data-home-preview-close aria-label="Close preview"><svg class="ic" style="width:13px;height:13px"');
+    expect(pane).toContain('data-home-preview-close aria-label="Close preview" data-tip="Close preview"><svg class="ic" style="width:13px;height:13px"');
     const foot = pane.slice(pane.indexOf('class="home-preview-actions"'), pane.indexOf('class="home-preview-hint"'));
     const order = [...foot.matchAll(/class="(p-btn is-primary home-preview-open|home-icon-btn home-preview-share(?: home-preview-download)?)"/g)].map((m) => m[1]);
     expect(order).toEqual(["p-btn is-primary home-preview-open", "home-icon-btn home-preview-share", "home-icon-btn home-preview-share home-preview-download"]);
     expect(pane).toContain(">Open file</button>");
-    expect(pane).toContain('data-suite-share="Adelphi/Security.plt" aria-label="Share" data-tip="Share"><svg class="ic" style="width:16px;height:16px"');
-    expect(pane).toContain('data-home-download="Adelphi/Security.plt" aria-label="Download" data-tip="Download PDF"><svg class="ic" style="width:16px;height:16px"');
+    expect(pane).toContain('data-suite-share="Adelphi/Security.plt" aria-label="Share" data-tip="Share" data-tip-side="top"><svg class="ic" style="width:16px;height:16px"');
+    expect(pane).toContain('data-home-download="Adelphi/Security.plt" aria-label="Download" data-tip="Download PDF" data-tip-side="top"><svg class="ic" style="width:16px;height:16px"');
     expect(pane).toMatch(/<\/div>\s*<p class="home-preview-hint">Double-click a row or press Enter to open it<\/p>/);
     // Signed out there is no Share: Open file and Download.
     expect(docPreviewHtml(plot, { canDelete: true })).not.toContain("data-suite-share");

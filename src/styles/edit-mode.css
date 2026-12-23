@@ -351,65 +351,54 @@
   color: var(--ink);
 }
 
-/* Keyboard shortcuts (src/shell/shortcuts.ts): Rayon's two-column sheet. Group
-   titles 12/600 ink, rows 12/400 muted, keys in Geist Mono 12/500 #999 as in
-   Rayon's menus and tooltips. */
+/* Keyboard shortcuts (src/shell/shortcuts.ts): Survey's sheet
+   (KeyboardShortcutsOverlay.jsx, KAL-988). 620px wide, 24px in, the title
+   18/700 with the one dialog x, then one list per group: an 11/600 heading,
+   40px rows with a hairline between, the words 13px and the keys at the right.
+   The keys can't be changed here, so they wear Survey's fixed look: no box. */
 .dialog-backdrop .dialog.keys-dialog {
-  width: min(760px, 94vw);
-  max-width: min(760px, 94vw);
-  max-height: min(640px, 88vh);
-  padding: var(--sp-3) var(--sp-4);
-  display: flex;
-  flex-direction: column;
-  overflow: hidden;
+  display: block;
+  box-sizing: border-box;
+  width: min(620px, calc(100vw - 32px));
+  max-width: none;
+  max-height: 80vh;
+  padding: 24px;
+  border: var(--bd-hairline);
+  overflow: auto;
+  overscroll-behavior: contain;
 }
 
-.keys-grid {
-  overflow-y: auto;
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr));
-  align-items: start;
-  column-gap: var(--sp-6, 24px);
-}
-
-.keys-group {
-  break-inside: avoid;
-  margin: 0 0 var(--sp-4, 16px);
-}
-
-.keys-group h3 {
-  margin: 0 0 var(--sp-1, 4px);
-  color: var(--ink);
-  font: var(--weight-strong) var(--text-sm) / var(--lh-sm) var(--font-ui);
-}
-
-.keys-group dl {
-  margin: 0;
-}
+.keys-dialog > .about-head { margin-bottom: 24px; }
+.dialog-backdrop .keys-dialog > .about-head h2 { margin: 0; color: var(--ink); font: 700 18px / normal var(--font-ui); letter-spacing: -0.03em; }
+.keys-grid { display: flex; flex-direction: column; gap: 20px; }
+.keys-group { margin: 0; }
+.keys-group h3 { margin: 0 0 10px; color: var(--ink-body); font: 600 11px / normal var(--font-ui); }
+.keys-group dl { margin: 0; }
 
 .keys-row {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: var(--sp-3, 12px);
-  min-height: 26px;
-  border-bottom: var(--bd-hairline);
+  gap: 12px;
+  box-sizing: border-box;
+  min-height: 40px;
+  padding: 4px 2px;
 }
 
-.keys-row dt {
-  color: var(--ink-muted);
-  font: var(--weight-regular) var(--text-sm) / var(--lh-sm) var(--font-ui);
-}
-
-.keys-row dd {
-  margin: 0;
-  white-space: nowrap;
-}
+.keys-row + .keys-row { border-top: var(--bd-hairline); }
+.keys-row dt { color: var(--ink-body); font: 400 13px / normal var(--font-ui); }
+.keys-row dd { margin: 0; white-space: nowrap; }
 
 .keys-row kbd {
-  color: var(--ink-faint);
-  font: 500 12px / 1 var(--font-mono, "Geist Mono", ui-monospace, monospace);
-  letter-spacing: 0.5px;
+  display: inline-block;
+  box-sizing: border-box;
+  min-width: 44px;
+  height: 26px;
+  padding: 0 8px;
+  color: var(--ink-muted);
+  font: 400 12px / 26px var(--font-ui);
+  letter-spacing: 0;
+  text-align: center;
 }
 
 /* While a strip is open the card may be wider than its tabs: the row of tabs

@@ -27,5 +27,6 @@ export const EXEMPT: Record<string, string> = {
   "wpt-box": PAPER,
   "cp-alpha": "a colour slider: the colour is the user's, so nothing is painted over it",
   "sr-file": "the see-through file box over a label; the label shows the states",
+  "home-toast": "a note: a click only puts it away, and it holds still under the pointer, as Survey's (KAL-988)",
   "nl-row": FIELD,
 };
