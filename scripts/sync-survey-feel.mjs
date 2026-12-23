@@ -9,17 +9,22 @@
 //   node scripts/sync-survey-feel.mjs --verify-only        fail when the mirror differs from its manifest
 import { createHash } from "node:crypto";
 import { execFileSync } from "node:child_process";
-import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 export const REPO_ROOT = fileURLToPath(new URL("..", import.meta.url));
 export const MIRROR_ROOT = path.join(REPO_ROOT, "src/vendor/survey-feel");
-/** Survey files copied in. Each must import nothing, so the copy runs as it is. */
-export const FILES = Object.freeze(["src/utils/zoomGlide.js", "src/utils/elasticEdges.js", "src/utils/panMomentum.js", "src/utils/userColors.js", "src/home/accountName.js", "src/utils/kalvoeSharedAuthStorage.js", "src/utils/focusRingSource.js", "src/utils/eraserLook.js", "src/styles/suite-tokens.css"]);
+/** Survey files copied in. Each imports nothing but another mirrored file, so the copy runs as it is. */
+export const FILES = Object.freeze(["src/utils/zoomGlide.js", "src/utils/elasticEdges.js", "src/utils/panMomentum.js", "src/utils/userColors.js", "src/home/accountName.js", "src/utils/kalvoeSharedAuthStorage.js", "src/utils/focusRingSource.js", "src/utils/eraserLook.js", "src/styles/suite-tokens.css", "src/utils/motion.js", "src/tabs/tabStripGlide.js"]);
+/** These two keep Survey's folders in the mirror: the tab strip's glide reads the motion times beside it. */
+const NESTED = new Set(["src/utils/motion.js", "src/tabs/tabStripGlide.js"]);
 
 const sha256 = (bytes) => createHash("sha256").update(bytes).digest("hex");
-const mirrorPath = (file) => path.join(MIRROR_ROOT, path.basename(file));
+const mirrorPath = (file) => path.join(MIRROR_ROOT, NESTED.has(file) ? path.relative("src", file) : path.basename(file));
+/** True when every module a file imports is mirrored where the import looks for it. */
+const importsMirrored = (file, text) =>
+  [...text.matchAll(/^\s*import\s[^"']*["']([^"']+)["']/gm)].every(([, from]) => NESTED.has(file) && NESTED.has(path.posix.join(path.posix.dirname(file), from))) && !/\bimport\(|\brequire\(/.test(text);
 
 function surveyCommit(surveyRoot) {
   try {
@@ -34,7 +39,7 @@ function readSurvey(surveyRoot) {
     const full = path.join(surveyRoot, file);
     if (!existsSync(full)) throw new Error(`Survey has no ${file}`);
     const bytes = readFileSync(full);
-    if (/^\s*import\s|\bimport\(|\brequire\(/m.test(bytes.toString("utf8"))) {
+    if (!importsMirrored(file, bytes.toString("utf8"))) {
       throw new Error(`${file} imports another module now; teach scripts/sync-survey-feel.mjs to follow it`);
     }
     return { file, bytes };
@@ -82,6 +87,7 @@ function main(argv) {
   }
   const manifest = { surveyCommit: surveyCommit(surveyRoot), files: {} };
   for (const { file, bytes } of files) {
+    mkdirSync(path.dirname(mirrorPath(file)), { recursive: true });
     writeFileSync(mirrorPath(file), bytes);
     manifest.files[file] = sha256(bytes);
   }

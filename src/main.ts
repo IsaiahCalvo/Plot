@@ -228,7 +228,8 @@ import { clearFoundWords, markFoundWords } from "./sheet/find-mark.ts";
 import { copyPictureNow, copyViewPicture, openPicturePdf, pagePdfForPicture, pdfPagePicture } from "./sheet/copy-picture.ts";
 import { TAG_AT_MAX_IN, type DevicePin } from "./document/device.ts";
 import { frameToolBarHtml, renderAppFrameHtml } from "./shell/frame.ts";
-import { closeTab, forgetTab, noteOpenJob, openTabs, renderTopBarHtml } from "./shell/open-tabs.ts";
+import { closeTab, forgetTab, noteOpenJob, openTabs, pathsToClose, renameTab, renderTopBarHtml } from "./shell/open-tabs.ts";
+import { aroundTabPaint, bindTabStrip } from "./shell/app-tab-strip.ts";
 import { inCard } from "./shell/own-keys.ts";
 import { keepPanelFocus, burstAction, burstQuiet, panelAction } from "./shell/selection-panel.ts";
 import { closetStepsOwed, setClosetStepsLate } from "./shell/page-rail.ts";
@@ -1448,9 +1449,10 @@ async function renameHomeDocument(path: string): Promise<void> {
     const reply = await api<{ path: string }>("/api/plots/rename", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ path, name, document: renamed }) });
     if (reply.path !== path) {
       moveMarks(path, reply.path);
-      forgetTab(path);
       if (landingView.picked === path) landingView.picked = reply.path;
     }
+    // Its tab stays where it is, under the new name.
+    renameTab(path, { path: reply.path, name });
     return `Renamed to ${name}`;
   });
 }
@@ -3567,6 +3569,57 @@ function bindTopBar(): void {
     event.preventDefault();
     void closeJobTab(tab.dataset.appTab ?? "");
   });
+  // Drag to reorder, the right-click menu, and the list of every open job (app-tab-strip.ts).
+  bindTabStrip({
+    repaint: render,
+    show: (path) => void showJobTab(path),
+    close: (path) => void closeJobTab(path),
+    closeAll: () => void closeJobTabs("all", ""),
+    menu: openTabMenu,
+  });
+}
+
+/** A tab's right-click menu: Survey's rows, in its words and order. */
+function openTabMenu(path: string, at: { x: number; y: number }, byPointer: boolean): void {
+  // Home never binds the desk, so its own menu keys may not be on yet.
+  bindCanvasMenu();
+  const here = path === state.openPath;
+  openMenuAt(at.x, at.y, [
+    { kind: "item", id: "tab-close", label: "Close tab", run: () => void closeJobTab(path) },
+    { kind: "item", id: "tab-close-others", label: "Close other tabs", off: openTabs().length < 2, run: () => void closeJobTabs("others", path) },
+    { kind: "item", id: "tab-close-all", label: "Close all tabs", run: () => void closeJobTabs("all", path) },
+    { kind: "rule" },
+    { kind: "item", id: "tab-download", label: "Download", run: () => void downloadJobTab(path) },
+    { kind: "item", id: "tab-rename", label: "Rename document", off: here ? blocksEdits() : !state.plots.some((plot) => plot.path === path && !plot.damage), run: () => void renameJobTab(path) },
+  ], byPointer);
+}
+
+/** Close other tabs, Close all tabs. The job on screen is saved first, as its own X does. */
+async function closeJobTabs(action: "others" | "all", path: string): Promise<void> {
+  if (state.busy) return;
+  const paths = pathsToClose(openTabs(), action, path);
+  const leaves = state.openPath !== null && paths.includes(state.openPath);
+  if (leaves && !(await settledToLeave())) return;
+  for (const each of paths) closeTab(each);
+  if (!leaves) render();
+  else await leaveClosedJob(action === "others" ? path : null);
+}
+
+/** Download: the drawing PDF, as Home's. The job on screen is saved first, so the PDF holds his last edit. */
+async function downloadJobTab(path: string): Promise<void> {
+  if (path === state.openPath && !(await settledToLeave())) return;
+  await downloadHomeDocuments([path]);
+}
+
+async function renameJobTab(path: string): Promise<void> {
+  if (path !== state.openPath || !state.document) {
+    await renameHomeDocument(path);
+    render();
+    return;
+  }
+  const before = state.document.project.name;
+  const name = await homePrompt({ title: "Rename document", label: "Name", value: before, confirm: "Save", maxLength: PLOT_NAME_MAX });
+  if (name && name !== before && path === state.openPath) await renameAndSave(name);
 }
 
 /** The work on screen is written, or he is told why not: what Home and a tab switch both need first. */
@@ -3595,6 +3648,23 @@ async function showJobTab(path: string): Promise<void> {
   }
 }
 
+/** The job on screen whose tab was just closed: a paint while the next job opens must not put its tab back. */
+let leavingTab: string | null = null;
+
+/** Leave the job on screen, its tab gone already, for another job or for Home. */
+async function leaveClosedJob(next: string | null): Promise<void> {
+  leavingTab = state.openPath;
+  try {
+    if (next === null) await returnToHome();
+    else await openExisting(next);
+  } finally {
+    const stayed = leavingTab !== null && state.openPath === leavingTab;
+    leavingTab = null;
+    // The other job would not open: he is still here, so the tab comes back.
+    if (stayed) render();
+  }
+}
+
 /** A tab's X: it leaves the strip; closing the job on screen shows the tab beside it, or Home. */
 async function closeJobTab(path: string): Promise<void> {
   if (!path || state.busy) return;
@@ -3604,12 +3674,7 @@ async function closeJobTab(path: string): Promise<void> {
     return;
   }
   if (!(await settledToLeave())) return;
-  const next = closeTab(path);
-  if (next) {
-    await openExisting(next.path);
-    return;
-  }
-  await returnToHome();
+  await leaveClosedJob(closeTab(path)?.path ?? null);
 }
 
 /** A local project (a job folder, or Local drawings) with no Document left is gone, not shared: leave it (#818). */
@@ -4333,9 +4398,11 @@ function render(): void {
   const restoreScroll = keepScroll(app);
   const restoreStill = holdStill(app);
   measureSettleAhead(app);
+  const settleTabs = aroundTabPaint();
   try {
     paintInto(app);
   } finally {
+    settleTabs();
     dropSettleAhead();
     restoreStill();
     restoreScroll();
@@ -5070,7 +5137,7 @@ function appHtml(): string {
       })
     : "";
   // The job on screen joins the tab strip, or its tab follows a rename (open-tabs.ts).
-  if (state.document && state.openPath) noteOpenJob({ path: state.openPath, name: state.document.project.name, id: state.document.project.id });
+  if (state.document && state.openPath && state.openPath !== leavingTab) noteOpenJob({ path: state.openPath, name: state.document.project.name, id: state.document.project.id });
   const desk = state.document
     ? renderAppFrameHtml({
         document: state.document,

@@ -3,7 +3,8 @@ name: Copy Survey's zoom feel
 # KAL-966: Survey holds the one copy of how zoom glides and stretches past its
 # limits, and how a pan flick coasts (src/utils/zoomGlide.js,
 # src/utils/elasticEdges.js, src/utils/panMomentum.js), the eraser's look
-# (src/utils/eraserLook.js), and Home's chip colour
+# (src/utils/eraserLook.js), how the tab strip glides when a tab opens or
+# closes (src/tabs/tabStripGlide.js, src/utils/motion.js), and Home's chip colour
 # and account name rules (src/utils/userColors.js, src/home/accountName.js), and
 # the shared sign-in cookies (src/utils/kalvoeSharedAuthStorage.js). Plot keeps a
 # byte-for-byte mirror in src/vendor/survey-feel. Each night this copies
@@ -51,6 +52,7 @@ jobs:
             src/utils
             src/styles
             src/home
+            src/tabs
           persist-credentials: false
 
       - name: Copy the zoom feel
@@ -80,7 +82,7 @@ jobs:
         run: |
           npm ci
           npm run build
-          npx vitest run test/survey-feel-mirror.test.ts test/appearance.test.ts test/motion-names.test.ts test/interaction-states.test.ts test/kal-864-glides.test.ts test/kal-864-glides-2.test.ts test/wheel.test.ts test/wave17-wheel-zoom-clamp.test.ts test/tester-615-held-ctrl-wheel.test.ts test/title-block-expand-zoom.test.ts test/title-block-expand.test.ts test/kal-907-home-round5.test.ts test/kalvoe-suite-unification.test.ts test/grok-suite-live-auth.test.ts
+          npx vitest run test/survey-feel-mirror.test.ts test/kal-989-job-tabs.test.ts test/appearance.test.ts test/motion-names.test.ts test/interaction-states.test.ts test/kal-864-glides.test.ts test/kal-864-glides-2.test.ts test/wheel.test.ts test/wave17-wheel-zoom-clamp.test.ts test/tester-615-held-ctrl-wheel.test.ts test/title-block-expand-zoom.test.ts test/title-block-expand.test.ts test/kal-907-home-round5.test.ts test/kalvoe-suite-unification.test.ts test/grok-suite-live-auth.test.ts
 
       - name: Push and open the pull request
         if: steps.copy.outputs.changed == 'true'

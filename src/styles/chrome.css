@@ -3030,12 +3030,64 @@ label.dock-btn {
 }
 
 .app-tabs {
+  /* The frame a closed tab's leaving copy lies in, outside the lane that scrolls. */
+  position: relative;
   display: flex;
   align-items: stretch;
   flex: 1 1 auto;
   min-width: 0;
-  /* Each tab gives way down to 96px; past that the strip clips, as it has room for a working day's jobs. */
-  overflow: hidden;
+}
+
+/* Each tab gives way down to 96px; past that the lane scrolls. */
+.app-tabs-lane {
+  position: relative;
+  display: flex;
+  align-items: stretch;
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: auto hidden;
+}
+
+/* How many jobs are open, at the lane's end while the tabs don't fit: it lists them all. */
+#app .app-tabs-more {
+  display: flex;
+  align-items: center;
+  flex: none;
+  gap: var(--sp-1);
+  height: 100%;
+  margin: 0;
+  padding: 0 10px;
+  border: 0;
+  border-left: var(--bd-hairline);
+  border-radius: 0;
+  background: var(--desk);
+  color: var(--ink-body);
+  font: inherit;
+  font-weight: var(--weight-medium);
+  cursor: pointer;
+  transition: background-color var(--motion-state) var(--ease-out), color var(--motion-state) var(--ease-out);
+  animation: divider-fade var(--motion-panel) var(--ease-out);
+}
+
+#app .app-tabs-more[hidden] {
+  display: none;
+}
+
+#app .app-tabs-more[aria-expanded="true"] {
+  background: var(--hover-ground);
+  color: var(--ink);
+}
+
+@media (hover: hover) {
+  #app .app-tabs-more:hover {
+    background: var(--hover-ground);
+    color: var(--ink);
+  }
+}
+
+#app .app-tabs-more:active {
+  background: var(--pressed-ground);
+  transition-duration: 0s;
 }
 
 #app .app-tab {
@@ -3064,11 +3116,25 @@ label.dock-btn {
   text-align: left;
 }
 
+/* Little room and three jobs or more: Home is its icon alone. */
+#app .app-tab.is-home.is-compact {
+  flex-basis: 40px;
+  justify-content: center;
+  width: 40px;
+}
+
+.app-tab.is-compact .app-tab-name {
+  display: none;
+}
+
 #app .app-tab.is-job {
   flex: 1 1 220px;
   min-width: 96px;
   max-width: 280px;
   padding: 0 4px 0 10px;
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
 }
 
 #app .app-tab[aria-current="page"] {
@@ -3109,7 +3175,7 @@ label.dock-btn {
   color: inherit;
   font: inherit;
   text-align: left;
-  cursor: pointer;
+  cursor: inherit;
 }
 
 .app-tab-name {
@@ -3141,6 +3207,163 @@ label.dock-btn {
 #app .app-tab-close:hover,
 #app .app-tab-open:hover {
   color: var(--ink);
+}
+
+/* Picked up: the suite's one lift (states.css), solid, so no tab under it shows through. */
+#app .top-bar .app-tabs .app-tab.is-lifted {
+  z-index: 5;
+  border-color: transparent;
+  border-radius: var(--drag-lift-radius);
+  background: linear-gradient(var(--drag-lift-bg), var(--drag-lift-bg)), var(--chrome);
+  box-shadow: var(--drag-lift-shadow);
+  color: var(--ink);
+}
+
+/* A tab that got narrower keeps the room it lost for the glide with a strip of its own fill that folds
+   away, so no gap opens beside it (Survey's TabBar.css, vendor/survey-feel/tabs/tabStripGlide.js). */
+.app-tab[data-tab-filling]::after {
+  content: "";
+  position: absolute;
+  top: -2px;
+  bottom: 0;
+  left: 100%;
+  box-sizing: border-box;
+  width: calc(var(--tab-flip-fill, 0px) + 1px);
+  border-top: inherit;
+  border-right: var(--bd-hairline);
+  background: inherit;
+  transform-origin: left center;
+  pointer-events: none;
+}
+
+.app-tab[data-tab-filling] > .app-tab-close {
+  position: relative;
+  z-index: 1;
+}
+
+/* Every open job, under the count: Survey's list, 300px wide. */
+.tab-list {
+  position: fixed;
+  z-index: 400;
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  width: 300px;
+  max-width: calc(100vw - 16px);
+  overflow: hidden;
+  border-radius: var(--r-menu);
+  background: var(--chrome);
+  box-shadow: var(--shadow-float);
+  color: var(--ink);
+  font: var(--menu-font);
+  animation: tab-list-in var(--motion-menu) var(--ease-out);
+}
+
+@keyframes tab-list-in {
+  from {
+    opacity: 0;
+    transform: translateY(-8px);
+  }
+}
+
+.tab-list-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-2);
+  padding: 8px 8px 6px 12px;
+  border-bottom: var(--bd-hairline);
+  color: var(--ink-body);
+  font-weight: var(--weight-medium);
+}
+
+.tab-list button {
+  margin: 0;
+  border: 0;
+  background: transparent;
+  color: var(--ink-body);
+  font: inherit;
+  cursor: pointer;
+}
+
+.tab-list .tab-list-all {
+  height: 24px;
+  padding: 0 8px;
+  border-radius: var(--r-menu-row);
+}
+
+.tab-list-rows {
+  max-height: min(60vh, 420px);
+  padding: 4px;
+  overflow-y: auto;
+}
+
+.tab-list-row {
+  position: relative;
+  display: flex;
+  align-items: center;
+  min-height: 30px;
+  border-radius: var(--r-menu-row);
+}
+
+.tab-list-row[aria-current="page"] {
+  background: var(--fill-2);
+}
+
+/* The job on screen wears the strip's own accent line, on its side. */
+.tab-list-row[aria-current="page"]::before {
+  content: "";
+  position: absolute;
+  top: 6px;
+  bottom: 6px;
+  left: 0;
+  width: 2px;
+  border-radius: 1px;
+  background: var(--accent);
+}
+
+.tab-list .tab-list-open {
+  display: flex;
+  align-items: center;
+  flex: 1 1 auto;
+  min-width: 0;
+  height: 30px;
+  padding: 0 4px 0 12px;
+  text-align: left;
+}
+
+.tab-list-open span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tab-list-row[aria-current="page"] .tab-list-open {
+  color: var(--ink);
+  font-weight: var(--weight-medium);
+}
+
+.tab-list .tab-list-x {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 26px;
+  height: 26px;
+  margin-right: 2px;
+  padding: 0;
+  color: var(--ink-muted);
+}
+
+@media (hover: hover) {
+  .tab-list-row:not([aria-current="page"]):hover,
+  .tab-list .tab-list-all:hover {
+    background: var(--fill);
+  }
+
+  .tab-list .tab-list-all:hover,
+  .tab-list .tab-list-x:hover {
+    color: var(--ink);
+  }
 }
 
 .top-bar-end {
