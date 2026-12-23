@@ -31,6 +31,8 @@ import { deleteOpening } from "./wall-gestures.ts";
 import { openingOf } from "./wall-tools.ts";
 import { isEditingText, onTextEditChange } from "./text-edit.ts";
 import { glideFrom } from "../shell/flip-glide.ts";
+import { haloPicked } from "./mark-halo.ts";
+import { placeTurnHandle } from "./turn-side.ts";
 
 /**
  * Puts the selection bar on the canvas, just above what is picked (below it
@@ -233,6 +235,11 @@ function wanted(): Want | null {
 
 /** Draws, moves or removes the bar. Called after each desk paint, camera move and pick change. */
 export function paintSelectionBar(): void {
+  const desk = editDesk()?.desk;
+  if (desk?.isConnected) {
+    haloPicked(desk);
+    placeTurnHandle(desk);
+  }
   const want = wanted();
   const where = want ? whereOf(want) : null;
   if (!want || !where) return remove();

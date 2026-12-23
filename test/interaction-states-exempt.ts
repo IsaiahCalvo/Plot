@@ -19,6 +19,7 @@ export const EXEMPT: Record<string, string> = {
   minimap: PAPER,
   "opening-hit": PAPER,
   "pathway-grip": PAPER,
+  "shape-mark": PAPER,
   "space-pan": PAPER,
   "tb-expand": PAPER,
   "te-hit": PAPER,

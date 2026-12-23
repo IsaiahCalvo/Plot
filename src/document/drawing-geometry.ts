@@ -178,6 +178,11 @@ export function marqueeMode(x0: number, x1: number): MarqueeMode {
   return x1 >= x0 ? "window" : "crossing";
 }
 
+/** Space swaps the two while the box is being drawn, as in Survey (cycleMarqueeDirection). */
+export function flipMode(mode: MarqueeMode, flip = false): MarqueeMode {
+  return flip ? (mode === "window" ? "crossing" : "window") : mode;
+}
+
 export const NUDGE_IN = 1 / 16;
 export const NUDGE_SHIFT_IN = 1 / 4;
 export const NUDGE_FINE_IN = 1 / 64;

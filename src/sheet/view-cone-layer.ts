@@ -12,7 +12,7 @@ import { coneClipBox, coneColors } from "../document/view-cone-colors.ts";
 import { matchLineCut } from "../document/view-cone-match-cut.ts";
 import { planTextNow } from "../document/plan-text-read.ts";
 import { deviceRotateAt } from "./device-frame.ts";
-import { gripPadSvg, handleSize, RING_PX, ROTATE_R_PX } from "./handles.ts";
+import { gripPadSvg, GRIP_RING_PX, handleSize, ROTATE_R_PX } from "./handles.ts";
 import { markSlotDirty } from "../shell/paint-slots.ts";
 
 /**
@@ -151,7 +151,7 @@ export function renderViewConeLayerHtml(input: ConeLayerInput): string {
     if (chosen && free) {
       const zoom = input.zoom ?? 1;
       const r = handleSize(ROTATE_R_PX, zoom);
-      const ring = handleSize(RING_PX, zoom);
+      const ring = handleSize(GRIP_RING_PX, zoom);
       const ax = device.placement.xIn * px;
       const ay = device.placement.yIn * px;
       // Stand off at least HANDLE_MIN_REACH_PX (48 on coarse) and at most HANDLE_REACH_PX

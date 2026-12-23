@@ -47,6 +47,7 @@ import { isEditingText } from "./text-edit.ts";
 import {
   ENDPOINT_PX,
   GHOST_PX,
+  GRIP_RING_PX,
   HANDLE_PX,
   handleSize,
   handlesForShape,
@@ -1041,7 +1042,7 @@ export function svgForHandles(shape: Shape, px: number, zoom: number): string {
   const kitMarks = kit.length > 0 ? kitSvg({ handles: kit, box, px, zoom, own, frame: shape.geom.kind !== "rectangle" && !isTurnedRectangle(shape), turn }) : "";
   const marks = rest.map((handle) => svgForHandle(shape.id, handle, px, zoom, handle.id === pickedId, padPx)).join("");
   // A Line's or Arrow's middle grip moves it (Alt bends it), so its pointer says move, not add.
-  const midMoves = geom.kind === "line" || geom.kind === "arrow" ? " data-mid-moves" : "";
+  const midMoves = geom.kind === "line" || geom.kind === "arrow" ? " data-mid-moves" : geom.kind === "callout" ? " data-callout-grips" : "";
   return `<g class="handle-layer" data-handle-layer="${escapeAttr(shape.id)}"${midMoves}>${kitMarks}${marks}</g>`;
 }
 
@@ -1058,8 +1059,8 @@ function svgForHandle(shapeId: string, handle: Handle, px: number, zoom: number,
   const cy = handle.yIn * px;
   const own = `data-handle="${handle.id}" data-handle-shape="${escapeAttr(shapeId)}"`;
   if (handle.shape === "vertex" || handle.shape === "ghost") {
-    // Draw.io's grips: a square on every vertex, a paler one on each side's
-    // middle. A clear pad under each keeps a finger's 44 px target (Survey
+    // Survey's grips: a round dot on every vertex, and a smaller one with a +
+    // on each side's middle that adds a corner. A Line's middle dot has no +. A clear pad under each keeps a finger's 44 px target (Survey
     // handleHitPad) without painting a bigger square.
     const size = gripSize(handle.shape === "vertex" ? HANDLE_PX : GHOST_PX, zoom);
     // A ghost keeps a small pad: the stroke around it is where a drag moves the
@@ -1067,7 +1068,8 @@ function svgForHandle(shapeId: string, handle: Handle, px: number, zoom: number,
     const pad = handleSize(handle.shape === "ghost" ? Math.min(padPx, 14) : padPx, zoom);
     const cls = handle.shape === "vertex" ? `handle handle-vertex${picked ? " is-picked" : ""}` : "handle handle-ghost";
     return `<rect class="handle-grab handle-pad" ${own} x="${cx - pad / 2}" y="${cy - pad / 2}" width="${pad}" height="${pad}" />` +
-      `<rect class="${cls}" ${own} x="${cx - size / 2}" y="${cy - size / 2}" width="${size}" height="${size}" stroke-width="${gripSize(RING_PX, zoom)}" />`;
+      gripDot(cls, own, cx, cy, size, zoom) +
+      (handle.shape === "ghost" ? `<path class="ghost-plus" d="M${cx - size / 4} ${cy}H${cx + size / 4}M${cx} ${cy - size / 4}V${cy + size / 4}" stroke-width="${gripSize(RING_PX, zoom)}" />` : "");
   }
   if (handle.shape === "diamond") {
     const size = gripSize(SECONDARY_PX, zoom);
@@ -1083,7 +1085,12 @@ function svgForHandle(shapeId: string, handle: Handle, px: number, zoom: number,
   // An end grip was its own 8 px and no more: a press 5 px off it moved the whole Line (drag audit, 2026-11-09).
   const pad = handleSize(padPx, zoom);
   return `<rect class="handle-grab handle-pad" ${own} x="${cx - pad / 2}" y="${cy - pad / 2}" width="${pad}" height="${pad}" />` +
-    `<rect class="${cls}" ${own} x="${cx - size / 2}" y="${cy - size / 2}" width="${size}" height="${size}" stroke-width="${gripSize(RING_PX, zoom)}" />`;
+    gripDot(cls, own, cx, cy, size, zoom);
+}
+
+/** Survey's point grip: a white dot with a blue ring. */
+function gripDot(cls: string, own: string, cx: number, cy: number, size: number, zoom: number): string {
+  return `<circle class="${cls}" ${own} cx="${cx}" cy="${cy}" r="${size / 2}" stroke-width="${gripSize(GRIP_RING_PX, zoom)}" />`;
 }
 
 function cubicPath(cubics: readonly { p0: Point; c1: Point; c2: Point; p1: Point }[], px: number): string {

@@ -1,3 +1,4 @@
+import { bindHoverHalo } from "./mark-halo.ts";
 import { picksOn } from "../document/edit-shared.ts";
 import { overrideRefuses, spendSnapOverride, takeFromBase, throughFrom, throughMid, trackingActive, trackingDistance, endTracking, typedPointFilter } from "./snap-override.ts";
 import { tangentTarget } from "../document/curve-actions.ts";
@@ -7,6 +8,8 @@ import { canOffset, offsetRefusal } from "../document/edit-offset.ts";
 import { PX_PER_IN } from "./camera.ts";
 import { liveViewportTurn } from "./viewport-camera.ts";
 import { turnedMarquee } from "../document/select.ts";
+import { flipMode, marqueeMode } from "../document/drawing-geometry.ts";
+import { pickBoxClass, pickDash, watchFlip } from "./marquee-flip.ts";
 import { formatLength, parseTypedLength, parseTypedPoint, px } from "./canvas-feedback.ts";
 import { lengthOf } from "../document/edit-lengthen.ts";
 import {
@@ -486,9 +489,24 @@ export function bindEditCommand(input: EditDesk & { tool: string }): void {
   paintMinimap();
   paintSelectionBar();
   input.desk.addEventListener("scroll", () => { paintMinimap(); paintSelectionBar(); }, { passive: true });
+  bindHoverHalo(input.desk);
   if (!isEditTool(input.tool)) return;
   const vp = input.viewport;
   let press: { x: number; y: number; at: Point } | null = null;
+  /** Space swapped Window and Crossing during this box. */
+  let flipped = false;
+  const paintPressBox = (from: Point, to: Point): void => {
+    const z = input.zoom();
+    const turn = liveViewportTurn();
+    // A turned view: the box is square to the screen, so on the plan it is turned.
+    const turned = turn ? turnedMarquee(turn, from, to) : null;
+    const mode = flipMode(turned ? turned.mode : marqueeMode(from.xIn, to.xIn), flipped);
+    const look = `class="edit-marquee ${pickBoxClass(mode)}" stroke-width="${px(1, z)}"${mode === "crossing" ? ` stroke-dasharray="${pickDash(mode, z)}"` : ""}`;
+    const shape = turned
+      ? `<polygon ${look} points="${turned.quad.map((p) => `${p.xIn * PX_PER_IN},${p.yIn * PX_PER_IN}`).join(" ")}" />`
+      : `<rect ${look} x="${Math.min(from.xIn, to.xIn) * PX_PER_IN}" y="${Math.min(from.yIn, to.yIn) * PX_PER_IN}" width="${Math.abs(to.xIn - from.xIn) * PX_PER_IN}" height="${Math.abs(to.yIn - from.yIn) * PX_PER_IN}" />`;
+    paintEditOverlay(editOverlay(input.desk, input.sheet), "", shape, z);
+  };
   vp.addEventListener("pointerdown", (event) => {
     const s = editSession();
     if (!s || event.button !== 0) return;
@@ -512,6 +530,15 @@ export function bindEditCommand(input: EditDesk & { tool: string }): void {
     }
     if (s.picking) {
       press = { x: event.clientX, y: event.clientY, at: raw };
+      flipped = false;
+      let last = raw;
+      const follow = (move: PointerEvent): void => void (last = input.pointFromEvent(move));
+      vp.addEventListener("pointermove", follow, true);
+      window.addEventListener("pointerup", () => vp.removeEventListener("pointermove", follow, true), { once: true });
+      watchFlip(() => {
+        flipped = !flipped;
+        if (press) paintPressBox(press.at, last);
+      });
       vp.setPointerCapture?.(event.pointerId);
       return;
     }
@@ -551,19 +578,7 @@ export function bindEditCommand(input: EditDesk & { tool: string }): void {
       return;
     }
     if (press) {
-      const box = { x: Math.min(press.at.xIn, raw.xIn), y: Math.min(press.at.yIn, raw.yIn), w: Math.abs(raw.xIn - press.at.xIn), h: Math.abs(raw.yIn - press.at.yIn) };
-      const z = input.zoom();
-      const turn = liveViewportTurn();
-      if (turn) {
-        // A turned view: the box is square to the screen, so on the plan it is turned.
-        const turned = turnedMarquee(turn, press.at, raw);
-        const dash = turned.mode === "crossing" ? `stroke-dasharray="${px(3, z)} ${px(3, z)}"` : "";
-        const pts = turned.quad.map((p) => `${p.xIn * PX_PER_IN},${p.yIn * PX_PER_IN}`).join(" ");
-        paintEditOverlay(editOverlay(input.desk, input.sheet), "", `<polygon class="edit-marquee ${dash ? "is-crossing" : ""}" stroke-width="${px(1, z)}" ${dash} points="${pts}" />`, z);
-        return;
-      }
-      const crossing = raw.xIn < press.at.xIn;
-      paintEditOverlay(editOverlay(input.desk, input.sheet), "", `<rect class="edit-marquee ${crossing ? "is-crossing" : ""}" stroke-width="${px(1, z)}" ${crossing ? `stroke-dasharray="${px(3, z)} ${px(3, z)}"` : ""} x="${box.x * PX_PER_IN}" y="${box.y * PX_PER_IN}" width="${box.w * PX_PER_IN}" height="${box.h * PX_PER_IN}" />`, z);
+      paintPressBox(press.at, raw);
       return;
     }
     // Offset's side: a ghost of the copy follows the pointer (D#9), as AutoCAD's does.
@@ -612,7 +627,7 @@ export function bindEditCommand(input: EditDesk & { tool: string }): void {
         const turn = liveViewportTurn();
         s.window = turn ? turnedMarquee(turn, start.at, raw).quad : [start.at, { xIn: raw.xIn, yIn: start.at.yIn }, raw, { xIn: start.at.xIn, yIn: raw.yIn }];
       }
-      setPicks(dragPick(input.document, input.sheet, current, start.at, raw));
+      setPicks(dragPick(input.document, input.sheet, current, start.at, raw, flipped));
       return;
     }
     const item = itemAt(input.document, input.sheet, raw, input.zoom());

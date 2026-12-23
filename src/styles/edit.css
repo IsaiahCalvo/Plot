@@ -58,11 +58,6 @@
   opacity: 0.85;
 }
 
-.edit-marquee {
-  fill: color-mix(in srgb, var(--accent) 4%, transparent);
-  stroke: color-mix(in srgb, var(--accent) 45%, white);
-}
-
 /* --- right-click menu: 200 wide, Survey's corners and 13 px rows (KAL-792) -- */
 
 /* The selection bar's Typical list: long Typical names show whole. */

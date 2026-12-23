@@ -1,3 +1,4 @@
+import { resizeArrowCursor } from "../src/sheet/arrow-cursor.ts";
 import { describe, expect, it } from "vitest";
 import { defaultStroke, frameMiddle, frameToPaper, mirrorShapeAbout, parseShape, resizeInFrame, rotateShapeAbout, shapeFrame, shapeTurnDeg, type Shape } from "../src/document/shapes.ts";
 import { kitSvg, kitTurnOf } from "../src/sheet/handle-svg.ts";
@@ -77,7 +78,8 @@ describe("the handle kit turns as one", () => {
     const svg = kitSvg({ handles, box, px: 96, zoom: 1, own: (h) => `data-handle="${h.id}"`, turn: { deg: 45, xIn: 2, yIn: 1.5 } });
     expect(svg.startsWith(`<g class="kit-turn" data-kit-turn="45" transform="rotate(45 192 144)">`)).toBe(true);
     // The top-left corner pulls straight up once the box turns 45 degrees.
-    expect(svg).toMatch(/data-handle="tl" style="cursor:ns-resize"/);
+    const cursor = resizeArrowCursor(90, "ns-resize").replaceAll('"', "&quot;");
+    expect(svg).toContain(`data-handle="tl" style="cursor:${cursor}"`);
     const group = { getAttribute: () => "45" };
     expect(kitTurnOf({ closest: () => group } as unknown as Element)).toBe(45);
     expect(kitTurnOf(null)).toBe(0);

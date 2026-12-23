@@ -61,14 +61,26 @@
      and stays the suite's selection blue in both modes, so it stands off
      coloured marks and red clouds (suite rule: "What the theme never paints"). */
   --select: #4a90e2; /* the suite's selection blue */
-  /* Selection handles, Survey's look (handle-kit.ts): white center, blue ring, grey stem */
+  /* Selection handles, Survey's look (handleStyle.js): a frame's grabbers are white with a soft
+     grey edge and a shadow, a point's grip is white with a blue ring, and a pick takes a light wash. */
   --handle-fill: #ffffff;
   --handle-ring: var(--select);
-  --handle-hover: color-mix(in srgb, var(--select) 8%, #ffffff);
-  --handle-stem: #d4d4d4;
-  --handle-shadow: drop-shadow(0 1px 2px rgb(0 0 0 / 0.18));
+  --handle-edge: rgb(0 0 0 / 0.16);
+  --handle-icon: #000000;
+  --handle-shadow: rgb(0 0 0 / 0.28);
+  --turn-shadow: rgb(0 0 0 / 0.25);
+  --grip-shadow: rgb(0 0 0 / 0.15);
+  --pick-wash: rgb(74 144 226 / 0.16);
+  --pick-halo: rgb(74 144 226 / 0.4);
   --snap-mark: #8b5cf6;
   --guide: #e11d74;
+  /* The pick box, Survey's own colors: a Window is blue, a Crossing green, a Fence amber.
+     The color says what the box takes, so it is the same in every app (KAL-989). */
+  --pick-window-fill: rgb(0 100 255 / 0.15);
+  --pick-window-line: rgb(0 100 255 / 0.8);
+  --pick-crossing-fill: rgb(0 200 100 / 0.15);
+  --pick-crossing-line: rgb(0 200 100 / 0.8);
+  --pick-fence-line: #f5ae26;
   --marquee-fill: color-mix(in srgb, var(--select) 5%, transparent);
   --marquee-line: color-mix(in srgb, var(--select) 55%, #ffffff);
   /* A replaced plan's compare marks (sheet/plan-changes.ts): ink the new plan

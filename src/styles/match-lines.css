@@ -24,10 +24,6 @@
   text-decoration: underline;
 }
 
-.shape-mark.is-selected .match-line-text {
-  fill: var(--select);
-}
-
 /* The white casing over a Color Underlay is for strokes; the words wear their own halo. */
 .plan-casing .match-line-label {
   display: none;

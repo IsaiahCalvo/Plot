@@ -10,17 +10,11 @@
     crosshair;
 }
 
-/* A saved Dimension: its text takes the selection blue with its strokes. */
+/* A saved Dimension. */
 .dimension-mark .dim-text {
   font-variant-numeric: tabular-nums;
   pointer-events: none;
   user-select: none;
-}
-
-.desk[data-tool="select"] .dimension-mark:hover .dim-text,
-.dimension-mark.is-prehover .dim-text,
-.dimension-mark.is-selected .dim-text {
-  fill: var(--select);
 }
 
 .dim-link {

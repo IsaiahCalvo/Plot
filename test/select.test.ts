@@ -19,6 +19,7 @@ import {
 import { marqueeMode } from "../src/document/drawing-geometry.ts";
 import {
   pickByMarquee,
+  clickWithKeys,
   togglePick,
   type MarqueeModifiers,
   type PickItem,
@@ -426,7 +427,7 @@ describe("the marquee, with modifiers", () => {
     const { document, sheet, ids } = sheetWithThree();
     return {
       ids,
-      run: (extra: { existing?: readonly PickItem[]; modifiers?: MarqueeModifiers } = {}) =>
+      run: (extra: { existing?: readonly PickItem[]; modifiers?: MarqueeModifiers; flip?: boolean } = {}) =>
         pickByMarquee({
           sheet,
           devices: document.devices,
@@ -457,34 +458,56 @@ describe("the marquee, with modifiers", () => {
     expect(crossing.items.length).toBeGreaterThanOrEqual(1);
   });
 
-  // AutoCAD (Autodesk, To Select Objects; PICKADD 2): a drag adds, Shift-drag takes away, Alt does nothing.
-  it("adds to the selection with a plain drag", () => {
+  // Survey's keys, the same in every app (KAL-989): a drag starts a new pick, Shift adds, Alt takes away.
+  it("starts a new selection with a plain drag", () => {
     const { ids, run } = band({ x0: 3.2, x1: 4.8 });
     const result = run({ existing: [{ kind: "device", id: ids[2]! }] });
-    expect(result.items).toHaveLength(2);
-    expect(result.items).toContainEqual({ kind: "device", id: ids[2]! });
+    expect(result.items).toEqual([{ kind: "device", id: ids[0]! }]);
   });
 
-  it("takes away from the selection when he holds Shift", () => {
+  it("clears the selection with a plain drag that takes nothing", () => {
+    const { ids, run } = band({ x0: 5.6, x1: 6.2 });
+    expect(run({ existing: [{ kind: "device", id: ids[2]! }] }).items).toEqual([]);
+  });
+
+  it("swaps Window and Crossing when Space flips the box", () => {
+    const { run } = band({ x0: 3.2, x1: 8 });
+    expect(run().items).toHaveLength(1);
+    const flipped = run({ flip: true });
+    expect(flipped.mode).toBe("crossing");
+    expect(flipped.items).toHaveLength(2);
+  });
+
+  it("takes away from the selection when he holds Alt", () => {
     const { ids, run } = band({ x0: 3.2, x1: 4.8 });
     const existing: PickItem[] = [
       { kind: "device", id: ids[0]! },
       { kind: "device", id: ids[2]! },
     ];
-    const result = run({ existing, modifiers: { shiftKey: true } });
+    const result = run({ existing, modifiers: { altKey: true } });
     expect(result.items).toEqual([{ kind: "device", id: ids[2]! }]);
   });
 
-  it("does nothing different with Alt", () => {
+  it("adds to the selection when he holds Shift", () => {
     const { ids, run } = band({ x0: 3.2, x1: 4.8 });
-    const result = run({ existing: [{ kind: "device", id: ids[2]! }], modifiers: { altKey: true } });
+    const result = run({ existing: [{ kind: "device", id: ids[2]! }], modifiers: { shiftKey: true } });
     expect(result.items).toHaveLength(2);
   });
 
   it("never lists the same thing twice after a drag", () => {
     const { ids, run } = band({ x0: 3.2, x1: 4.8 });
-    const result = run({ existing: [{ kind: "device", id: ids[0]! }] });
+    const result = run({ existing: [{ kind: "device", id: ids[0]! }], modifiers: { shiftKey: true } });
     expect(result.items).toEqual([{ kind: "device", id: ids[0]! }]);
+  });
+
+  it("adds one thing with a Shift-click and takes it away with an Alt-click", () => {
+    const a: PickItem = { kind: "shape", id: "a" };
+    const b: PickItem = { kind: "shape", id: "b" };
+    const click = (existing: PickItem[], item: PickItem, keys: MarqueeModifiers) => clickWithKeys({ existing, item, groups: [], keys });
+    expect(click([a], b, { shiftKey: true })).toEqual([a, b]);
+    expect(click([a, b], b, { shiftKey: true })).toEqual([a, b]);
+    expect(click([a, b], b, { altKey: true })).toEqual([a]);
+    expect(click([a], b, {})).toBeNull();
   });
 
   it("toggles one thing in and back out on a Shift-click", () => {
