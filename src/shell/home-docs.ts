@@ -151,12 +151,12 @@ export function phoneMetaText(plot: LandingPlot, sort: string): string {
   return [plot.projectLabel ?? "", date, size].filter(Boolean).join(" · ");
 }
 
-/** The buttons laid over a row: its check in Select mode, and its Labels cell. */
+/** The buttons laid over a row: its check (home.css shows it in Select mode, and once two or more are picked), and its Labels cell. */
 function rowOverlaysHtml(plot: LandingPlot, look: RowLook): string {
   const name = docName(plot);
-  const check = look.selectMode ? checkBoxHtml({ state: look.checked ? "true" : "false", label: `Select ${name}`, attr: `data-home-check="${esc(docKey(plot))}"` }) : "";
+  const check = checkBoxHtml({ state: look.checked ? "true" : "false", label: `Select ${name}`, attr: `data-home-check="${esc(docKey(plot))}"` });
   const labels = look.keys.includes("labels") ? labelCellHtml(markKey(plot), plot.labels ?? [], look.density === "compact", name) : "";
-  return `${check ? `<span class="home-row-check">${check}</span>` : ""}${labels ? `<span class="home-row-labels">${labels}</span>` : ""}`;
+  return `<span class="home-row-check">${check}</span>${labels ? `<span class="home-row-labels">${labels}</span>` : ""}`;
 }
 
 export type DocRowInput = {
@@ -202,7 +202,7 @@ export function docMenuHtml(plot: LandingPlot, input: Pick<DocRowInput, "suite" 
 
 /** The ⋯ button: 24px in a row, 28px beside the Preview's Open; a 14px glyph in both, as Survey's. */
 export function moreButtonHtml(name: string): string {
-  return `<button type="button" class="home-icon-btn home-row-more" data-home-menu aria-haspopup="menu" aria-expanded="false" aria-label="More for ${esc(name)}">${icon("sMore", 14)}</button>`;
+  return `<button type="button" class="home-icon-btn home-row-more" data-home-menu aria-haspopup="menu" aria-expanded="false" aria-label="More for ${esc(name)}" data-tip="More">${icon("sMore", 14)}</button>`;
 }
 
 /**
@@ -313,16 +313,16 @@ export function docPreviewHtml(plot: LandingPlot, input: Pick<DocRowInput, "suit
   ].join("");
   const team = shared && plot.share?.suite?.projectId ? teamHtml(plot.share.suite.projectId) : "";
   const share = input.suite && !plot.damage && !plot.remote
-    ? `<button type="button" class="home-icon-btn home-preview-share" data-suite-share="${esc(plot.path)}" aria-label="${shared ? `Shared in ${esc(shared)}. Change sharing` : "Share"}" data-tip="Share">${icon("sShare", 16)}</button>`
+    ? `<button type="button" class="home-icon-btn home-preview-share" data-suite-share="${esc(plot.path)}" aria-label="${shared ? `Shared in ${esc(shared)}. Change sharing` : "Share"}" data-tip="Share" data-tip-side="top">${icon("sShare", 16)}</button>`
     : "";
   const download = !plot.damage && !plot.remote
-    ? `<button type="button" class="home-icon-btn home-preview-share home-preview-download" data-home-download="${esc(plot.path)}" aria-label="Download" data-tip="Download PDF">${icon("sDownload", 16)}</button>`
+    ? `<button type="button" class="home-icon-btn home-preview-share home-preview-download" data-home-download="${esc(plot.path)}" aria-label="Download" data-tip="Download PDF" data-tip-side="top">${icon("sDownload", 16)}</button>`
     : "";
   return `
         <aside class="home-preview" data-home-preview aria-label="${esc(name)}">
           <div class="home-preview-head">
             <span class="home-section-label">Preview</span>
-            <button type="button" class="home-icon-btn home-preview-close" data-home-preview-close aria-label="Close preview">${icon("sClose", 13)}</button>
+            <button type="button" class="home-icon-btn home-preview-close" data-home-preview-close aria-label="Close preview" data-tip="Close preview">${icon("sClose", 13)}</button>
           </div>
           <h2 class="home-preview-title">${esc(name)}</h2>
           ${meta ? `<p class="home-preview-meta">${esc(meta)}</p>` : ""}
@@ -404,7 +404,7 @@ export function bulkPaneHtml(plots: readonly LandingPlot[], input: { canDelete: 
   }).join("");
   const names = plots.slice(0, 4).map((plot) => `<li>${esc(docName(plot))}</li>`).join("") + (plots.length > 4 ? `<li class="is-meta">and ${plots.length - 4} more</li>` : "");
   const row = (attr: string, glyph: Parameters<typeof icon>[0], label: string, danger = false, off = "") =>
-    `<button type="button" class="home-menu-item${danger ? " is-danger" : ""}" ${attr}${off ? ` aria-disabled="true" data-tip="${esc(off)}"` : ""}>${icon(glyph, 14)}<span>${label}</span></button>`;
+    `<button type="button" class="home-menu-item${danger ? " is-danger" : ""}" ${attr}${off ? ` aria-disabled="true" data-tip="${esc(off)}" data-tip-side="top"` : ""}>${icon(glyph, 14)}<span>${label}</span></button>`;
   return `<aside class="home-preview home-bulk-pane" aria-label="${plots.length} documents selected" data-home-bulk-pane>
           <div class="home-preview-head"><span class="home-bulk-count">${plots.length} documents selected</span><button type="button" class="home-icon-btn home-preview-close" data-home-clear-selection aria-label="Clear selection" data-tip="Clear selection">${icon("sClose", 13)}</button></div>
           <div class="home-bulk-stack" aria-hidden="true">${sheets}</div>
@@ -420,6 +420,21 @@ export function bulkPaneHtml(plots: readonly LandingPlot[], input: { canDelete: 
             ${input.canDelete ? row("data-home-bulk-archive", "sTrash", "Delete", true) : ""}
           </div>
         </aside>`;
+}
+
+/** Right-click inside a selection of two or more: the pane's actions as a menu, Delete saying how many (Survey's). */
+export function bulkMenuHtml(count: number, input: { canDelete: boolean; canShare: boolean }): string {
+  const row = (attr: string, glyph: Parameters<typeof icon>[0], label: string, danger = false) =>
+    `<button type="button" role="menuitem" class="home-menu-item${danger ? " is-danger" : ""}" ${attr}>${icon(glyph, 14)}<span>${label}</span></button>`;
+  return `<div class="home-menu home-bulk-menu" role="menu" aria-label="${count} documents selected" hidden><span class="home-menu-glide" aria-hidden="true"><span class="home-menu-glide-bar"></span></span>${[
+    row("data-home-bulk-download", "sDownload", "Download"),
+    row("data-home-bulk-move", "sMoveTo", "Move to project…"),
+    row("data-home-bulk-copy", "sCopy", "Copy to project…"),
+    row("data-home-bulk-duplicate", "sDuplicate", "Duplicate"),
+    row("data-home-bulk-labels", "sTag", "Add labels…"),
+    input.canShare ? `<button type="button" role="menuitem" class="home-menu-item" aria-disabled="true" data-tip="Plot shares one document at a time">${icon("sShare", 14)}<span>Share</span></button>` : "",
+    input.canDelete ? `<div class="home-menu-sep" role="separator"></div>${row("data-home-bulk-archive", "sTrash", `Delete ${count} documents`, true)}` : "",
+  ].join("")}</div>`;
 }
 
 /**

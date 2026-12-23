@@ -399,6 +399,9 @@
   display: flex;
   justify-content: center;
 }
+/* The check shows in Select mode, and once two or more documents are picked (Survey's). */
+.home-ledger-grid:not(.is-selecting) .home-row-check[class] { display: none; }
+.home-ledger:has([data-home-bulk-pane]) .home-ledger-grid:not(.is-selecting) .home-row-check[class] { display: flex; }
 .home-row-labels {
   z-index: 1;
   grid-row: 1;
@@ -1102,6 +1105,8 @@
 #app .home-profile.is-open > .home-profile-chip { background: var(--fill-2); }
 #app .home-profile-chip:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
 .home-profile-who { min-width: 0; }
+/* Survey's meta line is its own 13px high, so the chip is 35px and Archive over it does not ride up. */
+#app .home-profile-who > small { line-height: 13px; }
 .home-avatar {
   display: grid;
   place-items: center;
@@ -1840,7 +1845,7 @@
   color: var(--ink-muted);
 }
 #app .home-count-btn > .ic { width: 14px; height: 14px; }
-#app .home-count-btn:disabled { color: var(--ink-off); background: transparent; cursor: default; }
+#app .home-count-btn:disabled { color: var(--ink-off); background: transparent; cursor: not-allowed; }
 #app .home-count-btn.is-word {
   width: auto;
   min-width: 24px;
@@ -1890,7 +1895,7 @@
   border: var(--bd-hairline);
   border-radius: 8px;
   background: var(--panel);
-  box-shadow: var(--shadow-popover);
+  box-shadow: var(--shadow-menu);
   color: var(--ink);
   font-family: var(--font-ui);
   text-align: left;
@@ -2304,14 +2309,15 @@
 #app .home-icon-btn,
 #app .home-icon-btn:hover,
 #app .home-icon-btn:active { background: transparent; }
-#app .home-icon-btn { transition: color var(--motion-menu) var(--ease-out); }
-#app .home-icon-btn > .ic { transition: transform var(--motion-menu) var(--ease-out); }
+#app .home-icon-btn { transition: color var(--motion-state) var(--ease-out); }
+/* 120ms is Survey's own (hub.css .hub-icon-btn svg); 0 under reduced motion with the menu time. */
+#app .home-icon-btn > .ic { transition: transform calc(var(--motion-menu) * 1.2) var(--ease-out); }
 #app .home-icon-btn:not(:disabled):hover { color: var(--ink); }
 @media (hover: hover) and (pointer: fine) {
   #app .home-icon-btn:not(:disabled):hover:not(:active) > .ic { transform: scale(1.12); }
   #app .home-count-btn:not(:disabled):hover:not(:active) > .ic { transform: scale(1.08); }
 }
-#app .home-icon-btn:not(:disabled):active > .ic { transform: scale(0.88); }
+#app .home-icon-btn:not(:disabled):active > .ic { transform: scale(0.88); transition-duration: var(--motion-menu-exit); }
 #app .home-count-btn:not(:disabled):active > .ic { transform: scale(0.92); }
 #app .home-icon-btn:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
 /* The preview foot's Share and Download keep Survey's outlined 28px box. */
@@ -2348,7 +2354,7 @@
 
 
 /* P37, P39, P10: the row menu, Survey's hub-menu: 168px or wider, 4px in, 28px rows on 4px corners, the icon quieter than the word. */
-.home-menu { min-width: 168px; border-color: var(--hairline-mid); }
+.home-menu { min-width: 168px; border-color: var(--hairline-mid); box-shadow: var(--shadow-menu); }
 #app .home-menu-item { min-height: 28px; border-radius: 4px; white-space: nowrap; }
 #app .home-menu-item:not(.is-danger) > .ic { color: var(--ink-muted); }
 #app .home-menu-item > .ic { flex: none; width: 14px; height: 14px; }
@@ -2540,14 +2546,15 @@
 .home-device-note.is-problem > .ic { color: var(--warn); }
 #app .home-device-note > .p-btn { flex: none; height: 28px; min-height: 28px; padding: 0 10px; border: 1px solid var(--edge); border-radius: 6px; font-size: 11px; font-weight: 600; }
 
-/* P13, P14: Home's toast, Survey's ToastHost: bottom centre, 24px up; panel,
-   a line, 13/500 words, 9px 14px, 8px corners; in it rises 8px, out it
-   fades as it drops 4px. */
+/* P13, P14: Home's toasts, Survey's ToastHost: a stack at the bottom centre,
+   24px up; panel, a line, 13/500 words, 9px 14px, 8px corners; in it rises
+   8px, out it fades as it drops 4px. The Undo toast (UndoToast.css) sits 8px
+   up on its own, and lifts the stack over it. */
 .home-toast-stack {
   position: fixed;
   bottom: calc(24px + env(safe-area-inset-bottom));
   left: 50%;
-  z-index: 4200;
+  z-index: 4400;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -2555,40 +2562,48 @@
   translate: -50% 0;
   pointer-events: none;
 }
+.home-toast-stack.is-undo { bottom: calc(8px + env(safe-area-inset-bottom)); z-index: 4200; }
+html[data-home-undo-open] .home-toast-stack:not(.is-undo) { bottom: calc(68px + env(safe-area-inset-bottom)); }
 .home-toast {
   display: flex;
   align-items: center;
   gap: 16px;
   max-width: min(420px, calc(100vw - 16px));
-  min-height: 36px;
   box-sizing: border-box;
   padding: 9px 14px;
   border: 1px solid var(--hairline-mid);
   border-radius: 8px;
   background: var(--panel);
-  box-shadow: var(--shadow-popover);
+  box-shadow: var(--shadow-menu);
   color: var(--ink);
-  font: 500 13px/1.4 var(--font-ui);
+  font: 500 13px/1.45 var(--font-ui);
+  cursor: pointer;
   pointer-events: auto;
   animation: home-toast-in var(--motion-toast) var(--ease-out);
 }
+.home-toast-stack.is-undo .home-toast { cursor: default; }
 .home-toast[data-kind="error"] { border-color: color-mix(in srgb, var(--error) 45%, transparent); background: color-mix(in srgb, var(--error) 12%, var(--panel)); }
+.home-toast[data-kind="warn"] { border-color: color-mix(in srgb, var(--warn) 45%, transparent); background: color-mix(in srgb, var(--warn) 12%, var(--panel)); }
 .home-toast.is-leaving { animation: home-toast-out var(--motion-toast-exit) var(--ease-in) forwards; pointer-events: none; }
 .home-toast-text { min-width: 0; }
+.home-toast-icon { flex: none; display: inline-flex; margin-right: -8px; color: var(--warn); }
+.home-toast-icon > .ic { width: 16px; height: 16px; }
+/* The action is Survey's calm text link. */
 .home-toast-action {
   flex: none;
-  height: 24px;
-  margin: -4px -6px -4px 0;
-  padding: 0 6px;
+  margin: 0;
+  padding: 0;
   border: 0;
-  border-radius: 4px;
   background: transparent;
-  color: var(--accent);
-  font: 600 13px/1 var(--font-ui);
+  color: var(--ink-body);
+  font: inherit;
+  font-weight: 400;
+  text-decoration: underline;
   cursor: pointer;
+  transition: color var(--motion-state) var(--ease-out);
 }
-.home-toast-action:hover { background: var(--fill); }
-.home-toast-action:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
+.home-toast-action:hover { color: var(--ink); }
+.home-toast-action:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; border-radius: 2px; }
 @keyframes home-toast-in { from { opacity: 0; translate: 0 8px; } }
 @keyframes home-toast-out { to { opacity: 0; translate: 0 4px; } }
 
@@ -2644,9 +2659,9 @@
   background: transparent;
   color: var(--ink-muted);
   cursor: pointer;
-  transition: color var(--motion-menu) var(--ease-out);
+  transition: color var(--motion-state) var(--ease-out);
 }
-.home-dialog-x > .ic { width: 13px; height: 13px; transition: transform var(--motion-menu) var(--ease-out); }
+.home-dialog-x > .ic { width: 13px; height: 13px; transition: transform calc(var(--motion-menu) * 1.2) var(--ease-out); }
 .home-dialog-x:hover { color: var(--ink); }
 @media (hover: hover) and (pointer: fine) { .home-dialog-x:hover:not(:active) > .ic { transform: scale(1.12); } }
 .home-dialog-x:active > .ic { transform: scale(.88); }
@@ -2672,6 +2687,8 @@
 .home-dialog-btn.is-primary:hover { filter: brightness(1.08); }
 .home-dialog-btn.is-danger { border-color: var(--danger-fill); background: var(--danger-fill); color: var(--on-danger); }
 .home-dialog-btn.is-danger:hover { border-color: var(--danger-fill-hover); background: var(--danger-fill-hover); }
+/* Survey's Spinner: a 14px ring at the left of the word while a dialog's work runs. */
+.home-spinner { display: inline-block; flex: none; width: 14px; height: 14px; box-sizing: border-box; margin-right: 6px; border: 2px solid var(--hairline-strong); border-top-color: currentColor; border-radius: 50%; vertical-align: -3px; animation: save-spin 800ms linear infinite; }
 /* Survey's typed-word prompt keeps its action off until the word is right. */
 .home-dialog-btn:disabled { border-color: var(--hairline-mid); }
 .home-dialog-btn:disabled:hover { background: transparent; filter: none; }
@@ -2746,37 +2763,89 @@
 .home-menu { overflow-x: hidden; overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; }
 .home-menu.opens-up { animation-name: home-pop-in-up; }
 .home-menu.is-steady { animation: none; }
-.home-phone-only { display: none; }
+/* The view menu is as wide as its four words want, from 128px (Survey's documents-view-menu). */
+.home-view-menu { min-width: 128px; }
+.home-phone-only,
+#app .home-menu .home-phone-only { display: none; }
 @media (max-device-width: 599px), (max-device-height: 599px) {
   #app .home-menu .home-phone-only { display: flex; }
   #app .home-menu-item { min-height: 44px; }
 }
 
-/* Move / Copy to project: Survey's pick list, a 32px row per project. */
-.home-pick-list { display: flex; flex-direction: column; gap: 2px; max-height: 280px; overflow: auto; }
-.home-pick-row {
-  position: relative;
-  display: flex;
-  align-items: center;
-  gap: 8px;
+/* Move or copy: Survey's MoveCopyModal (BulkModals.jsx). Its head and its body are divided by a line; the
+   projects are rows in one frame, the picked one a surface step with the accent down its left edge. */
+.home-dialog-eyebrow { color: var(--ink-muted); font-size: 11px; font-weight: 600; line-height: 1.4; }
+.home-dialog-eyebrow + .home-dialog-title { margin-top: 4px; font-size: 17px; overflow-wrap: anywhere; }
+.home-move-copy > .home-dialog-head { padding: 16px 18px 14px; border-bottom: 1px solid var(--hairline-mid); }
+.home-move-copy > .home-dialog-body { display: flex; flex-direction: column; gap: 14px; padding: 16px 18px; }
+/* Survey's ButtonGroup: one outline, a hairline between, the chosen one a surface step in 600. */
+.home-seg { display: flex; box-sizing: border-box; border: 1px solid var(--hairline-mid); border-radius: 6px; background: var(--panel); }
+.home-seg > button {
+  flex: 1 1 0;
+  min-width: 0;
   min-height: 32px;
-  padding: 0 8px;
-  border-radius: 6px;
-  color: var(--ink);
-  font-size: 13px;
+  margin: 0;
+  padding: 0 12px;
+  border: 0;
+  background: transparent;
+  color: var(--ink-body);
+  font: 500 13px/1.2 var(--font-ui);
   cursor: pointer;
+  transition: color var(--motion-state) var(--ease-out), background-color var(--motion-state) var(--ease-out);
 }
-.home-pick-row > input { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
-.home-pick-row > input:checked + .home-filter-mark { border-color: var(--accent); background: var(--accent); }
-.home-pick-row > input:checked + .home-filter-mark > .home-filter-dot { opacity: 1; }
-.home-pick-row > input:focus-visible + .home-filter-mark { outline: 2px solid var(--focus); outline-offset: 1px; }
-.home-pick-row > input[type="radio"] + .home-filter-mark { border-radius: 50%; }
-.home-pick-row > .ic { flex: none; width: 14px; height: 14px; color: var(--ink-muted); }
-.home-pick-row:has(input:checked) { background: var(--fill-2); }
-@media (hover: hover) { .home-pick-row:hover { background: var(--fill); } }
-.home-pick-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.home-pick-count { color: var(--ink-muted); font-size: 11px; }
-.home-pick-none { margin: 0; color: var(--ink-muted); }
+.home-seg > button + button { border-left: 1px solid var(--hairline-mid); }
+.home-seg > button:first-child { border-radius: 5px 0 0 5px; }
+.home-seg > button:last-child { border-radius: 0 5px 5px 0; }
+@media (hover: hover) { .home-seg > button:not(:disabled):not([aria-checked="true"]):hover { background: var(--fill); color: var(--ink); } }
+.home-seg > button:not(:disabled):active { background: var(--pressed); transition: none; }
+.home-seg > button[aria-checked="true"] { background: var(--fill-2); color: var(--ink); font-weight: 600; }
+.home-seg > button:disabled { color: var(--ink-off); cursor: default; }
+.home-seg > button:focus-visible { z-index: 1; outline: 2px solid var(--focus); outline-offset: -2px; }
+.home-pick-explain { margin: 0; color: var(--ink-muted); font-size: 11px; line-height: 1.4; }
+.home-pick-error { margin: 0; color: var(--error-text); font-size: 12px; line-height: 1.4; }
+.home-pick-label { margin-bottom: 8px; color: var(--ink-muted); font-size: 11px; font-weight: 600; line-height: 1.4; }
+.home-pick-list { max-height: 200px; overflow-y: auto; border: 1px solid var(--hairline-mid); border-radius: 6px; }
+.home-pick-row {
+  display: block;
+  width: 100%;
+  padding: 9px 12px;
+  border: 0;
+  border-left: 2px solid transparent;
+  background: transparent;
+  color: var(--ink);
+  font: 400 13px/1.2 var(--font-ui);
+  text-align: left;
+  cursor: pointer;
+  transition: background-color var(--motion-state) var(--ease-out);
+}
+.home-pick-row + .home-pick-row { border-top: 1px solid var(--hairline-mid); }
+@media (hover: hover) { .home-pick-row:not(:disabled):not([aria-pressed="true"]):hover { background: var(--fill); } }
+.home-pick-row:not(:disabled):active { background: var(--pressed); transition: none; }
+.home-pick-row[aria-pressed="true"] { border-left-color: var(--accent); background: var(--fill-2); }
+.home-pick-row:disabled { color: var(--ink-off); cursor: not-allowed; }
+.home-pick-row:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
+.home-pick-none { margin: 0; padding: 12px; color: var(--ink-muted); }
+/* Documents on the move (Survey's makeDocumentDragGhost): stacked name cards and a count. */
+.home-drag-ghost { position: fixed; top: -1000px; left: -1000px; z-index: -1; width: 340px; height: 64px; pointer-events: none; }
+.home-drag-card {
+  position: absolute;
+  top: 12px;
+  left: 10px;
+  width: 320px;
+  height: 40px;
+  box-sizing: border-box;
+  padding: 0 14px;
+  overflow: hidden;
+  border: 1px solid var(--hairline-mid);
+  border-radius: 6px;
+  background: var(--panel);
+  box-shadow: var(--shadow-lift);
+  color: var(--ink);
+  font: 600 13px/38px var(--font-ui);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.home-drag-count { position: absolute; top: 2px; left: 2px; z-index: 20; min-width: 20px; height: 20px; box-sizing: border-box; padding: 0 6px; border-radius: 10px; background: var(--ink); color: var(--panel); font: 700 11px/20px var(--font-ui); text-align: center; }
 .home-dialog .ic { stroke-width: 1.5; }
 
 /* P6 (decision 10): Settings in Survey's shell (AccountSettings.css): a dim
@@ -2953,25 +3022,29 @@
 }
 
 /* P18: Survey's "N selected" pane in the Preview's place. */
-.home-bulk-count { color: var(--ink); font-size: 13px; font-weight: 600; }
-.home-bulk-stack { position: relative; flex: none; height: 180px; margin: 24px 20px 0 0; }
-.home-bulk-sheet { position: absolute; inset: 0; display: grid; place-items: center; }
-.home-bulk-sheet .home-thumb { width: auto; height: auto; max-width: 100%; max-height: 100%; border: 1px solid var(--hairline-mid); border-radius: 2px; background: var(--desk); box-shadow: var(--shadow-lift); }
-.home-bulk-sheet .home-thumb > img { display: block; max-width: 100%; max-height: 170px; }
-.home-bulk-names { margin: 14px 0 0; padding: 0; list-style: none; color: var(--ink); font-size: 12px; line-height: 1.6; }
+.home-bulk-count { color: var(--ink); font-size: 15px; font-weight: 700; line-height: 1.4; }
+.home-bulk-stack { position: relative; flex: 0 1 auto; height: 220px; min-height: 0; margin: 24px 20px 0 0; }
+.home-bulk-sheet { position: absolute; inset: 0; display: grid; place-items: center; box-sizing: border-box; overflow: hidden; border: 1px solid var(--hairline-mid); border-radius: 4px; background: var(--desk); box-shadow: var(--shadow-lift); }
+.home-bulk-sheet .home-thumb { width: 100%; height: 100%; border: 0; border-radius: 0; background: transparent; }
+.home-bulk-sheet .home-thumb > img { display: block; max-width: 100%; max-height: 100%; }
+.home-bulk-names { display: grid; flex: none; gap: 4px; margin: 18px 0 0; padding: 0; list-style: none; color: var(--ink); font-size: 12px; line-height: 1.4; }
 .home-bulk-names > li { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .home-bulk-names > .is-meta { color: var(--ink-muted); }
 .home-bulk-fill { flex: 1 !important; min-height: 0; }
-.home-bulk-actions { display: flex; flex-direction: column; }
-#app .home-bulk-actions .home-menu-item[aria-disabled="true"] { color: var(--ink-muted); cursor: not-allowed; }
+.home-bulk-actions { display: grid; flex: none; gap: 2px; margin: 14px -6px 0; }
+#app .home-bulk-actions .home-menu-item { min-height: 32px; }
+#app :is(.home-bulk-actions, .home-bulk-menu) .home-menu-item[aria-disabled="true"] { color: var(--ink-muted); cursor: not-allowed; }
 
-/* Matrix 23: Survey's middle cut: the name's head gives way with an ellipsis, its end always shows. */
+/* A name too long for its row ends in an ellipsis on a desk, as Survey's list does (KAL-988); on a
+   phone it keeps both ends (Survey issue 2709). The name is drawn as its head and its end. */
 .landing-row-title:has(> .home-name-head),
-.home-tile-name:has(> .home-name-head) { display: flex; min-width: 0; }
-.home-name-head { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: pre; }
-.home-name-tail { flex: none; white-space: pre; }
+.home-tile-name:has(> .home-name-head) { overflow: hidden; min-width: 0; text-overflow: ellipsis; white-space: nowrap; }
 /* On a phone a name too long for one line puts its end on a second line, so both ends show (Survey issue 2709). */
 @media (max-device-width: 599px), (max-device-height: 599px) {
+  .landing-row-title:has(> .home-name-head),
+  .home-tile-name:has(> .home-name-head) { display: flex; }
+  .home-name-head { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: pre; }
+  .home-name-tail { flex: none; white-space: pre; }
   .home-row .landing-row-title:has(> .home-name-head) { flex-wrap: wrap; }
   .home-row :is(.home-name-head, .home-name-tail) { max-width: 100%; }
   .home-row .home-name-tail { overflow: hidden; text-overflow: ellipsis; }

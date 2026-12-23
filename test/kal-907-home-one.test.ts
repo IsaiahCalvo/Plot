@@ -196,13 +196,13 @@ describe("the Preview pane's foot is Survey's", () => {
   it("says Project · size · pages, then Open file filling the width, Share, Download, and the hint", () => {
     const pane = docPreviewHtml(plot, { canDelete: true, suite: { sharedIn: () => "" } });
     expect(pane).toContain('<p class="home-preview-meta">Adelphi · 3.1 KB · 4 pages</p>');
-    expect(pane).toContain('data-home-preview-close aria-label="Close preview"><svg class="ic" style="width:13px;height:13px"');
+    expect(pane).toContain('data-home-preview-close aria-label="Close preview" data-tip="Close preview"><svg class="ic" style="width:13px;height:13px"');
     const foot = pane.slice(pane.indexOf('class="home-preview-actions"'), pane.indexOf('class="home-preview-hint"'));
     const order = [...foot.matchAll(/class="(p-btn is-primary home-preview-open|home-icon-btn home-preview-share(?: home-preview-download)?)"/g)].map((m) => m[1]);
     expect(order).toEqual(["p-btn is-primary home-preview-open", "home-icon-btn home-preview-share", "home-icon-btn home-preview-share home-preview-download"]);
     expect(pane).toContain(">Open file</button>");
-    expect(pane).toContain('data-suite-share="Adelphi/Security.plt" aria-label="Share" data-tip="Share"><svg class="ic" style="width:16px;height:16px"');
-    expect(pane).toContain('data-home-download="Adelphi/Security.plt" aria-label="Download" data-tip="Download PDF"><svg class="ic" style="width:16px;height:16px"');
+    expect(pane).toContain('data-suite-share="Adelphi/Security.plt" aria-label="Share" data-tip="Share" data-tip-side="top"><svg class="ic" style="width:16px;height:16px"');
+    expect(pane).toContain('data-home-download="Adelphi/Security.plt" aria-label="Download" data-tip="Download PDF" data-tip-side="top"><svg class="ic" style="width:16px;height:16px"');
     expect(pane).toMatch(/<\/div>\s*<p class="home-preview-hint">Double-click a row or press Enter to open it<\/p>/);
     // Signed out there is no Share: Open file and Download.
     expect(docPreviewHtml(plot, { canDelete: true })).not.toContain("data-suite-share");

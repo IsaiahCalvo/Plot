@@ -238,7 +238,7 @@ export function homeNavHtml(selection: HomeDestination, profile?: HomeProfile, d
     <div class="home-side-foot">
       <div class="home-desktop-archive">${button("archive", "Archive", "sClock")}</div>
       <div class="home-profile${open ? " is-open" : ""}" data-home-profile>
-        <button type="button" class="home-profile-chip" data-home-profile-chip aria-haspopup="menu" aria-expanded="${open}" aria-label="Open account menu" data-tip="${esc(email || name)}"><span class="home-avatar" style="background-color:${fill}" aria-hidden="true">${esc(accountInitials(name))}</span><span class="home-profile-who"><strong>${esc(name)}</strong><small>${esc(meta)}</small></span></button>
+        <button type="button" class="home-profile-chip" data-home-profile-chip aria-haspopup="menu" aria-expanded="${open}" aria-label="Open account menu" data-tip="${esc(email || name)}" data-tip-side="right"><span class="home-avatar" style="background-color:${fill}" aria-hidden="true">${esc(accountInitials(name))}</span><span class="home-profile-who"><strong>${esc(name)}</strong><small>${esc(meta)}</small></span></button>
         ${open ? `<div class="home-profile-scrim" data-home-profile-scrim aria-hidden="true"></div>${accountMenuHtml(profile, build, true)}` : ""}
       </div>
     </div>

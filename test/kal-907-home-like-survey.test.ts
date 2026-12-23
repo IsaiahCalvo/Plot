@@ -36,11 +36,11 @@ describe("Plot Home in Survey's order and layout", () => {
     expect(html).toContain('placeholder="Search documents"');
   });
 
-  it("shows no hover tooltips, no enter arrow, and one ⋯ menu per row in place of two icons laid over each other", () => {
+  it("shows no hover tooltips but More, no enter arrow, and one ⋯ menu per row in place of two icons laid over each other", () => {
     const html = renderLandingDeskHtml({ plots, canDelete: true, account: { barHtml: "", noteHtml: "", afterHtml: "", rows: suite } });
-    // No row grows a hover tooltip (the head's icon buttons keep Survey's tips, round 4).
+    // A row's one tip is its ⋮'s "More", as Survey's (KAL-988; the head's icon buttons keep Survey's tips, round 4).
     const rows = html.slice(html.indexOf('<ul class="home-rows"'), html.indexOf("</ul>", html.indexOf('<ul class="home-rows"')));
-    expect(rows).not.toContain("data-tip=");
+    expect([...rows.matchAll(/data-tip="([^"]*)"/g)].every((tip) => tip[1] === "More")).toBe(true);
     expect(html).not.toContain("landing-row-go");
     expect(html).not.toContain("landing-share");
     expect(html).not.toContain("landing-delete");

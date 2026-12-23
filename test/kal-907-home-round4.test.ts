@@ -81,7 +81,7 @@ describe("2. the Filter button and popover", () => {
     const on = filterButtonHtml({ count: 2 });
     expect(on).toContain("is-on");
     expect(on).toContain('<span class="home-filter-count num">2</span>');
-    expect(on).toContain('aria-label="Filter, 2 on"');
+    expect(on).toContain('aria-label="Filter documents, 2 on"');
     expect(css).toMatch(/\.home-filter-count \{[^}]*min-width: 14px;\s*height: 14px;/);
     expect(css).toMatch(/#app \.home-filter-btn\.is-on \{[^}]*color: var\(--ink\);/);
   });
@@ -112,7 +112,7 @@ describe("2. the Filter button and popover", () => {
   });
 
   it("uses Survey's popover look: 300px, the panel, a 1px line, 8px corners, a shadow, 12px in", () => {
-    expect(css).toMatch(/\.home-pop \{[^}]*width: 300px;[^}]*padding: 12px;[^}]*border: var\(--bd-hairline\);\s*border-radius: 8px;\s*background: var\(--panel\);\s*box-shadow: var\(--shadow-popover\);/);
+    expect(css).toMatch(/\.home-pop \{[^}]*width: 300px;[^}]*padding: 12px;[^}]*border: var\(--bd-hairline\);\s*border-radius: 8px;\s*background: var\(--panel\);\s*box-shadow: var\(--shadow-menu\);/);
     expect(css).toMatch(/\.home-filter-heading \{[^}]*font-size: 11px; font-weight: 600;/);
     expect(css).toMatch(/\.home-filter-hint \{[^}]*color: var\(--ink-muted\); font-size: 11px;/);
   });
@@ -253,7 +253,7 @@ describe("4. labels, as Survey's", () => {
     expect(css).toMatch(/\.home-label-chip \{[^}]*height: 20px;\s*padding: 0 7px;[^}]*border-radius: 10px;/);
     // The Labels button sits over the row in its own column, as a button can't hold a button.
     const row = docRowHtml(plots[0]!, { picked: false, canDelete: false });
-    expect(row).toMatch(/<\/button><span class="home-row-labels"><button type="button" class="home-label-cell" data-home-labels="Adelphi\/Security.plt"/);
+    expect(row).toMatch(/<\/span><span class="home-row-labels"><button type="button" class="home-label-cell" data-home-labels="Adelphi\/Security.plt"/);
     expect(css).toMatch(/\.home-row-labels \{[^}]*grid-column: labels;/);
   });
 
