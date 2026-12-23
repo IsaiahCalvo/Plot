@@ -90,9 +90,9 @@ const label = (id: string, fallback: string) => () => {
 
 const SPECS: Spec[] = [
   { row: "copy", label: "Copy to clipboard", icon: "copy", key: keyText("copy"), words: "clipboard" },
-  { row: "cut", label: "Cut", icon: "copy", key: keyText("cut"), words: "clipboard" },
-  { row: "paste", label: "Paste", icon: "copy", key: keyText("paste"), words: "clipboard" },
-  { row: "paste-in-place", label: "Paste in place", icon: "copy", key: keyText("paste-in-place"), words: "clipboard same spot" },
+  { row: "cut", label: "Cut", icon: "cut", key: keyText("cut"), words: "clipboard" },
+  { row: "paste", label: "Paste", icon: "paste", key: keyText("paste"), words: "clipboard" },
+  { row: "paste-in-place", label: "Paste in place", icon: "paste", key: keyText("paste-in-place"), words: "clipboard same spot" },
   { row: "duplicate", label: "Duplicate", icon: "duplicate", key: keyText("duplicate"), words: "copy clone" },
   { row: "edit-text", label: "Edit text", icon: "text", words: "type words note" },
   { row: "same-kind", label: "Select same kind", icon: "select", words: "similar pick all like" },

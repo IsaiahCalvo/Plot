@@ -16,7 +16,7 @@ function escapeHtml(value: string): string {
  */
 const ROW_ICONS: Readonly<Record<string, IconName>> = {
   copy: "copy", cut: "cut", paste: "paste", "paste-in-place": "paste", "paste-at": "paste",
-  duplicate: "copy", delete: "trash", "delete-point": "trash", "add-point": "plus", "remove-arrow": "trash", "add-arrow": "arrow",
+  duplicate: "duplicate", "hand-duplicate": "duplicate", delete: "trash", "delete-point": "trash", "add-point": "plus", "remove-arrow": "trash", "add-arrow": "arrow",
   "select-all": "select", "quick-select": "search", "edit-text": "text", info: "info",
   move: "move", rotate: "rotate", array: "array", polar: "polar", patharray: "pathArray", align: "alignLeft",
   group: "group", ungroup: "ungroup", front: "front", forward: "front", backward: "back", back: "back", "hatches-back": "back", "words-front": "front", straighten: "line",
