@@ -44,7 +44,8 @@ describe("typed commands, AutoCAD style", () => {
 
   it("says the typed name in the tooltip, not Ctrl K", () => {
     expect(toolKeyHint("rotate")).toBe("RO ↵");
-    expect(toolKeyHint("line")).toBe("L ↵");
+    // One letter takes the tool at once, as in Survey (KAL-989).
+    expect(toolKeyHint("line")).toBe("L");
   });
 });
 

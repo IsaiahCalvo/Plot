@@ -13,6 +13,6 @@ export function leavesPicked(tool: string): boolean {
 
 /** While a mark is being drawn, the last one's handles and bar step out of the way (handles.css). */
 export function draftLook(on: boolean): void {
-  if (typeof document === "undefined" || !document.body) return;
+  if (typeof document === "undefined" || !document.body?.hasAttribute) return;
   if (document.body.hasAttribute("data-drafting") !== on) document.body.toggleAttribute("data-drafting", on);
 }

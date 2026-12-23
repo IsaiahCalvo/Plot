@@ -95,6 +95,10 @@ export type CameraApi = {
   zoomToClientBox(box: { left: number; top: number; right: number; bottom: number }, how?: { fill?: number; window?: boolean }): void;
   step(direction: 1 | -1): void;
   apply(choice: ZoomChoice): void;
+  /** Page Down and Page Up, as in Survey: one screen on, gliding. False when the page has no more that way. */
+  pageBy?(direction: 1 | -1): boolean;
+  /** Survey's Ctrl+M: keep this zoom, so a panel or a window size no longer fits the page again. */
+  keepZoom?(): void;
   /** Re-fit because the visible desk changed — a drawer, a dock, a resize. */
   refit(): void;
   /** Bring a sheet-space box into view by the minimum scroll. §6.2, §2.9. */

@@ -7,7 +7,7 @@ import { frontOf } from "../document/front-matter.ts";
 import { dropCoverPicture, openCoverPictureChooser } from "../shell/front-picture-panel.ts";
 import { applyChromeState } from "../shell/bind-chrome.ts";
 import { setChromeState } from "../shell/chrome-state.ts";
-import { askGripBase, currentItems, editDesk, exitGrip, setGripMode, toggleGripCopy, undoGripCopy } from "./edit-command.ts";
+import { askGripBase, currentItems, editDesk, exitGrip, sendVerb, setGripMode, toggleGripCopy, undoGripCopy } from "./edit-command.ts";
 import { editSession } from "./edit-state.ts";
 import { copySelection, cutSelection, duplicateSelection, notePointer, pasteClip, pointerAt, zoomExtents, zoomPrevious, zoomToSelection } from "./edit-clipboard.ts";
 import { itemAt } from "./edit-pick.ts";
@@ -447,6 +447,12 @@ function walkMenu(event: KeyboardEvent): boolean {
   return true;
 }
 
+/** Survey's Ctrl+] and Ctrl+[, and with Shift, all the way. */
+const ORDER_KEYS = [["front", "Brought to front"], ["back", "Sent to back"], ["forward", "Brought forward"], ["backward", "Sent backward"]] as const;
+function orderKey(event: KeyboardEvent): (typeof ORDER_KEYS)[number] | undefined {
+  return ORDER_KEYS.find(([id]) => matchesShortcut(event, id));
+}
+
 function onKey(event: KeyboardEvent): void {
   if (open && event.key === "Escape") {
     event.preventDefault();
@@ -471,7 +477,10 @@ function onKey(event: KeyboardEvent): void {
   else if (matchesShortcut(event, "cut") && currentItems().length > 0) act(() => { planCopied(); cutSelection(); });
   else if (matchesShortcut(event, "paste") || matchesShortcut(event, "paste-in-place")) act(() => pasteClip(event.shiftKey, pointerAt()));
   else if (matchesShortcut(event, "duplicate") && currentItems().length > 0) act(duplicateSelection);
-  else if (matchesShortcut(event, "zoom-selection")) act(zoomToSelection);
+  else if (orderKey(event) && currentItems().length > 0) {
+    const [to, word] = orderKey(event)!;
+    act(() => sendVerb({ verb: "arrange", items: currentItems(), to }, word, false));
+  } else if (matchesShortcut(event, "zoom-selection")) act(zoomToSelection);
   else if (matchesShortcut(event, "minimap")) act(toggleMinimap);
 }
 

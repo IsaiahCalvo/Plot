@@ -162,7 +162,7 @@ function addTicks(node: HTMLElement): void {
   const size = (): void => {
     if (live?.node !== node) return;
     const zoom = node.offsetWidth > 0 ? paintedScale(node) || 1 : 1;
-    if (zoom !== shown) node.style.setProperty("--tick-scale", String(1 / zoom));
+    if (zoom !== shown) node.style.setProperty?.("--tick-scale", String(1 / zoom));
     shown = zoom;
     if (typeof requestAnimationFrame === "function") requestAnimationFrame(size);
   };

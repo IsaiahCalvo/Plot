@@ -41,6 +41,7 @@ import { bindScrollbars, type ScrollbarHandle } from "./scrollbars.ts";
 import { WHEEL_SETTLE_MS, createMouseWheelLock, createWheelRegimeLock, wheelIntent, wheelZoomFactor, type WheelIntent } from "./wheel.ts";
 import { liveCardCamera } from "./title-block-expand-gestures.ts";
 import { createZoomGlide, prefersReducedMotion, retargetZoomGlide, rubberZoom, stepZoomGlide, unrubberZoom, type GlideMode, type ZoomGlide } from "./zoom-glide.ts";
+import { easeOutCubic } from "../vendor/survey-feel/zoomGlide.js";
 import { kitFactor, padFactor } from "./handle-kit.ts";
 import { cullKitBoxes } from "./kit-html.ts";
 import type { DevicePin } from "../document/device.ts";
@@ -2190,6 +2191,11 @@ export function bindDesk(input: {
       }
       zoomAbout(chosen, pointerOnDesk ?? undefined);
     },
+    pageBy: (direction) => pageBy(direction),
+    keepZoom() {
+      camera = { ...camera, fitted: false };
+      applyCamera();
+    },
     refit() {
       // The desk is measured and fitted on the first frame it has a size. A
       // drawer or an observer that fires before then must not write a camera:
@@ -2786,6 +2792,67 @@ export function bindDesk(input: {
       flash();
     },
   });
+  /**
+   * Survey's Page Down and Page Up (PdfjsViewerContainer.jsx): one screen on, over
+   * 250 ms, easing out. A second press goes on from where the first is headed. A
+   * wheel, a press or a zoom stops it. In Viewport mode the plan moves in its
+   * frame, no further than its own edge.
+   */
+  let pageGlide: { left: number; at: number; frame: number } | null = null;
+  const stopPageGlide = (): void => {
+    if (pageGlide) cancelAnimationFrame(pageGlide.frame);
+    pageGlide = null;
+  };
+  const moveDown = (dy: number): void => {
+    if (planMoves()) {
+      vpCam = panViewport(vpCam, 0, -dy / camera.zoom / PX_PER_IN);
+      applyViewportWorld();
+      publish();
+      return;
+    }
+    desk.scrollTop += dy;
+    flash();
+  };
+  const pageBy = (direction: 1 | -1): boolean => {
+    if (liveCardCamera()) return true;
+    const plan = planMoves();
+    const view = desk.getBoundingClientRect();
+    const frame = plan ? viewportEl?.getBoundingClientRect() : null;
+    const top = Math.max(view.top, frame?.top ?? view.top);
+    const bottom = Math.min(view.top + desk.clientHeight, frame?.bottom ?? Infinity);
+    const drawn = plan ? unionClientBounds(viewportEl?.querySelectorAll("[data-underlay], [data-shape-layer] [data-shape-id], [data-device-layer] .device-mark") ?? []) : (paper?.getBoundingClientRect() ?? null);
+    if (!drawn) return plan;
+    const ahead = pageGlide?.left ?? 0;
+    // How much of the page is still out of sight that way, once the glide under way lands.
+    const hidden = direction > 0 ? drawn.bottom - ahead - bottom : top - (drawn.top - ahead);
+    if (hidden <= 1) return plan;
+    const total = ahead + direction * Math.min(bottom - top, hidden);
+    stopGlide();
+    panGlide.cancel();
+    stopPageGlide();
+    if (prefersReducedMotion() || typeof requestAnimationFrame !== "function") {
+      moveDown(total);
+      return true;
+    }
+    const run: { left: number; at: number; frame: number } = { left: total, at: performance.now(), frame: 0 };
+    const tick = (now: number): void => {
+      if (pageGlide !== run || !desk.isConnected || glide) {
+        if (pageGlide === run) pageGlide = null;
+        return;
+      }
+      const u = Math.min(1, Math.max(0, (now - run.at) / 250));
+      const left = total * (1 - easeOutCubic(u));
+      moveDown(run.left - left);
+      run.left = left;
+      if (u < 1) run.frame = requestAnimationFrame(tick);
+      else pageGlide = null;
+    };
+    pageGlide = run;
+    run.frame = requestAnimationFrame(tick);
+    return true;
+  };
+  desk.addEventListener("wheel", stopPageGlide, { capture: true, passive: true });
+  desk.addEventListener("pointerdown", stopPageGlide, { capture: true, passive: true });
   // A wheel or a new press takes the view from a glide.
   desk.addEventListener("wheel", () => panGlide.cancel(), { capture: true, passive: true });
 

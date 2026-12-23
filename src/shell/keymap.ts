@@ -38,6 +38,11 @@ export const KEYMAP = {
   paste: { label: "Paste", keys: ["$mod+v"] },
   "paste-in-place": { label: "Paste in place", keys: ["$mod+Shift+v"] },
   duplicate: { label: "Duplicate", keys: ["$mod+d"] },
+  // Survey's order keys.
+  forward: { label: "Bring forward", keys: ["$mod+]"], also: ["$mod+BracketRight"] },
+  backward: { label: "Send backward", keys: ["$mod+["], also: ["$mod+BracketLeft"] },
+  front: { label: "Bring to front", keys: ["$mod+Shift+]"], also: ["$mod+Shift+BracketRight"] },
+  back: { label: "Send to back", keys: ["$mod+Shift+["], also: ["$mod+Shift+BracketLeft"] },
   delete: { label: "Delete", keys: ["Delete"], also: ["Backspace"] },
   "edit-text": { label: "Edit text", keys: ["Enter"], also: ["F2"] },
   // Only while typing in a Text box or Callout on the plan (text-edit-bar.ts).
@@ -53,6 +58,12 @@ export const KEYMAP = {
   find: { label: "Find a Block", keys: ["$mod+f"] },
   "next-sheet": { label: "Next Page", keys: ["Control+PageDown"] },
   "prev-sheet": { label: "Previous Page", keys: ["Control+PageUp"] },
+  // Survey's Page Up and Down, Home and End, and Ctrl+M (keyboardShortcuts.js).
+  "page-down": { label: "Down one screen", keys: ["PageDown"] },
+  "page-up": { label: "Up one screen", keys: ["PageUp"] },
+  "first-sheet": { label: "First Page", keys: ["Home"] },
+  "last-sheet": { label: "Last Page", keys: ["End"] },
+  "keep-zoom": { label: "Keep this zoom (stop fitting)", keys: ["$mod+m"] },
   "next-pane": { label: "Next pane", keys: ["F6"] },
   "prev-pane": { label: "Previous pane", keys: ["Shift+F6"] },
   // F3 is AutoCAD's; Shift+S is Survey's and Walkthru's (#741).
@@ -76,7 +87,7 @@ export const KEYMAP = {
   "pane-9": { label: "Annotations panel", keys: ["Alt+Digit9"] },
   "pane-fold": { label: "Fold the left panel", keys: ["Alt+Digit0"] },
   card: { label: "Go to the card on the right", keys: ["Alt+Enter"] },
-  shortcuts: { label: "Keyboard shortcuts", keys: ["Alt+KeyQ", "F1", "?"], also: ["Shift+?"] },
+  shortcuts: { label: "Keyboard shortcuts", keys: ["Alt+KeyQ", "F1", "?", "$mod+/"], also: ["Shift+?"] },
   "rename-sheet": { label: "Rename", keys: ["F2"] },
   "sheet-earlier": { label: "Move earlier", keys: ["Alt+ArrowUp"], also: ["Alt+ArrowLeft"] },
   "sheet-later": { label: "Move later", keys: ["Alt+ArrowDown"], also: ["Alt+ArrowRight"] },

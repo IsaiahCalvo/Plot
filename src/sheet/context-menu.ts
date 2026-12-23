@@ -364,8 +364,8 @@ function pickRows(at: Point | null, deviceId: string | null, pick: readonly Pick
     item("ungroup", "Ungroup", () => click("[data-ungroup-pick]"), { key: keyText("ungroup"), off: !inGroup }),
     rule,
     { kind: "sub", id: "arrange", label: "Arrange", rows: [
-      item("front", "Bring to front", arrange("front", "Brought to front")), item("forward", "Bring forward", arrange("forward", "Brought forward")),
-      item("backward", "Send backward", arrange("backward", "Sent backward")), item("back", "Send to back", arrange("back", "Sent to back")),
+      item("front", "Bring to front", arrange("front", "Brought to front"), { key: keyText("front") }), item("forward", "Bring forward", arrange("forward", "Brought forward"), { key: keyText("forward") }),
+      item("backward", "Send backward", arrange("backward", "Sent backward"), { key: keyText("backward") }), item("back", "Send to back", arrange("back", "Sent to back"), { key: keyText("back") }),
       rule, ...kindRows,
     ] },
     ...(door ? sub("layer", "Layer", openingLayerRows(door)) : layerRows(d, pick, layers, locked)),

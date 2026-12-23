@@ -1,5 +1,7 @@
 import { openMenuAt } from "../sheet/context-menu-bind.ts";
 import type { Row } from "../sheet/context-menu.ts";
+import { isTextEntryTarget } from "../document/history.ts";
+import { cameraApi } from "./contracts.ts";
 import { matchesShortcut } from "./keymap.ts";
 
 /**
@@ -142,6 +144,38 @@ export function stepSheet(direction: 1 | -1): boolean {
   return true;
 }
 
+/**
+ * Survey's Page Down and Up, Home, End and Ctrl+M (PdfjsViewerContainer.jsx).
+ * A field, a list, a menu, a schedule or anything that scrolls keeps its own.
+ */
+function onViewKey(event: KeyboardEvent): void {
+  const down = matchesShortcut(event, "page-down");
+  const first = matchesShortcut(event, "first-sheet");
+  const last = matchesShortcut(event, "last-sheet");
+  const keep = matchesShortcut(event, "keep-zoom");
+  if (!down && !matchesShortcut(event, "page-up") && !first && !last && !keep) return;
+  const desk = document.querySelector<HTMLElement>("[data-desk]");
+  const camera = cameraApi.peek();
+  if (event.defaultPrevented || !desk || !camera || desk.getClientRects().length === 0) return;
+  if (document.querySelector('[aria-modal="true"], dialog[open]') || isTextEntryTarget(event.target) || isTextEntryTarget(document.activeElement)) return;
+  const at = event.target instanceof Element ? event.target : null;
+  if (!keep && at && at !== document.body && at !== document.documentElement && !desk.contains(at)) {
+    if (at.closest('[role="menu"], [role="listbox"], [role="slider"], [role="dialog"], [role="tree"], [role="grid"]')) return;
+    if ((first || last) && at.closest('[role="toolbar"], [role="tablist"], [role="radiogroup"], [role="menubar"], [role="spinbutton"]')) return;
+    for (let node: Element | null = at; node && node !== document.body; node = node.parentElement) {
+      const flow = getComputedStyle(node).overflowY;
+      if ((flow === "auto" || flow === "scroll") && node.scrollHeight > node.clientHeight + 1) return;
+    }
+  }
+  event.preventDefault();
+  if (keep) camera.keepZoom?.();
+  else if (first || last) {
+    const list = tabs();
+    const to = first ? list[0] : list.at(-1);
+    if (to && to.getAttribute("aria-selected") !== "true") to.click();
+  } else if (camera.pageBy?.(down ? 1 : -1) === false) stepSheet(down ? 1 : -1);
+}
+
 function onKey(event: KeyboardEvent): void {
   const next = matchesShortcut(event, "next-sheet");
   if (!next && !matchesShortcut(event, "prev-sheet")) return;
@@ -207,5 +241,6 @@ export function installSheetStrip(): void {
   document.addEventListener("scroll", onScroll, { capture: true, passive: true });
   document.addEventListener("click", onClick);
   window.addEventListener("keydown", onKey, true);
+  window.addEventListener("keydown", onViewKey);
   window.addEventListener("resize", () => syncSheetStrip());
 }
