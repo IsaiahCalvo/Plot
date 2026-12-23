@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { applyAction, createProject, erasedWhole, findSheet } from "../src/document/index.ts";
 import { leavesPicked } from "../src/sheet/draft-look.ts";
-import { finishSpots } from "../src/sheet/draw-ui.ts";
+import { calloutBoxAt, finishSpots, isDragOutTool } from "../src/sheet/draw-ui.ts";
 import { TOOL_LETTERS, toolKeyHint } from "../src/shell/tool-labels.ts";
 
 function sheetWith() {
@@ -60,5 +60,22 @@ describe("KAL-989: drawing as in Survey", () => {
     expect(TOOL_LETTERS).toEqual({ v: "select", m: "pan", p: "pen", h: "highlighter", e: "erase", r: "rectangle", o: "circle", g: "polygon", k: "polyline", l: "line", a: "arrow", t: "text", q: "callout" });
     expect(toolKeyHint("rectangle")).toBe("R");
     expect(toolKeyHint("wall")).toBe("W ↵");
+  });
+});
+
+describe("KAL-989: one drag makes a Callout, as in Survey", () => {
+  it("puts the box's top left corner where the drag ends", () => {
+    expect(isDragOutTool("callout")).toBe(true);
+    const { a, b } = calloutBoxAt({ xIn: 2, yIn: 2 }, { xIn: 5, yIn: 4 });
+    expect(a).toEqual({ xIn: 5, yIn: 4 });
+    expect(b.xIn - a.xIn).toBeCloseTo(120 / 72);
+    expect(b.yIn - a.yIn).toBeCloseTo(32 / 72);
+  });
+
+  it("never lets the box cover the arrow point", () => {
+    for (const to of [{ xIn: 2.05, yIn: 2 }, { xIn: 1.5, yIn: 1.8 }, { xIn: 0.6, yIn: 1.9 }, { xIn: 1.9, yIn: 1.6 }]) {
+      const { a, b } = calloutBoxAt({ xIn: 2, yIn: 2 }, to);
+      expect(a.xIn < 2 && b.xIn > 2 && a.yIn < 2 && b.yIn > 2).toBe(false);
+    }
   });
 });

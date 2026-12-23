@@ -145,7 +145,7 @@ describe("annotation tools, in the browser", () => {
       const a = await at(page, 0.3, 0.12);
       const b = await at(page, 0.4, 0.16);
       // One point is a draft for the tools Esc would keep at two; the rest take two.
-      const two = tool === "polygon" || tool === "arc" || tool === "callout" || tool === "dimension";
+      const two = tool === "polygon" || tool === "arc" || tool === "dimension";
       const points = async (): Promise<void> => {
         await page.mouse.click(a.x, a.y);
         await page.waitForTimeout(350);

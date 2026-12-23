@@ -162,7 +162,7 @@ describe("Callout prompt and ghost stop while typing (#582)", () => {
       (globalThis as unknown as { requestAnimationFrame: unknown }).requestAnimationFrame = () => 0;
       (globalThis as unknown as { getComputedStyle: unknown }).getComputedStyle = () => ({ fontSize: "13px" });
 
-      expect(commandPrompt("callout", 2)).toBe("Set the other corner of the text");
+      expect(commandPrompt("callout", 1)).toBe("Set where the text goes");
 
       openTextEditor({
         box: { xIn: 2, yIn: 2, widthIn: 2, heightIn: 0.6 },
@@ -171,8 +171,8 @@ describe("Callout prompt and ghost stop while typing (#582)", () => {
         onCommit: () => {},
       });
 
-      expect(commandPrompt("callout", 2)).toBe("Type the text · Enter for a new line · Esc or a click away keeps it");
-      expect(drawHint("callout", 2)).toBe("Type the text · Enter for a new line · Esc or a click away keeps it");
+      expect(commandPrompt("callout", 2)).toBe("Type the text · Esc or a click away keeps it");
+      expect(drawHint("callout", 2)).toBe("Type the text · Esc or a click away keeps it");
 
       const doc = apply(createProject({ name: "CalloutQA" }), { type: "createSheet", section: "B", buildingFloor: 1 });
       const sheet = findSheet(doc, S)!;

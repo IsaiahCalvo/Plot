@@ -1030,6 +1030,8 @@ button:disabled,
 .desk-stack:not(.is-phone) .dock-slot > .command-stack {
   flex-flow: row wrap-reverse;
   width: min(578px, 100%);
+  /* A long prompt gives way inside its bar. It never widens the slot, which would move the tools. */
+  contain: inline-size;
 }
 
 .desk-stack:not(.is-phone) .dock-slot > .command-stack > .command-cards {

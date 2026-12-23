@@ -130,6 +130,7 @@ import {
   currentDrawSession,
   drawHint,
   drawsByDragOut,
+  setTypedCallout,
   ensureDrawSession,
   finishDraw,
   isMatchMode,
@@ -153,7 +154,7 @@ import { viewportBoxInches, type DeskFocus } from "./title-block.ts";
 import { viewportInchesFromClient } from "./desk.ts";
 import { bindTrimHover } from "./trim-hover.ts";
 import { bindEditCommand } from "./edit-pointer.ts";
-import { editShapeTextInPlace, isEditingText, openTextEditor } from "./text-edit.ts";
+import { editShapeTextInPlace, isEditingText, onTextEditChange, openTextEditor } from "./text-edit.ts";
 import { DEFAULT_TEXT_SIZE_PT, firstTextSizePt } from "../document/text-size.ts";
 import { paintForTool } from "../document/tool-settings.ts";
 import { toolSettings } from "./tool-settings-client.ts";
@@ -366,7 +367,7 @@ export function bindUnderlay(input: {
     }
     const readout = input.root.querySelector<HTMLElement>("[data-command-readout]");
     if (readout) {
-      const drag = isEditingText() ? null : currentDragOut();
+      const drag = isEditingText() || tool === "callout" ? null : currentDragOut();
       readout.textContent = drag ? commandReadout(drag.start, drag.current) : "";
     }
     const hint = input.root.querySelector(".desk-hint");
@@ -748,7 +749,7 @@ export function bindUnderlay(input: {
     }
     // Drag-out tools belong to `bindDrawGestures` now. Version 1's click-per-point
     // path stays only for the tools that genuinely need more than one press:
-    // Polyline, Polygon, Arc, Callout and the three-point Circle.
+    // Polyline, Polygon, Arc and the three-point Circle.
     if (event.target instanceof Element && event.target.closest("[data-text-editor]")) return;
     if (
       isClickDrawTool(tool) &&
@@ -1227,9 +1228,16 @@ export function bindDrawGestures(input: {
     const commit = commitDragOut({ pointerId, point: start ?? resolve(event), zoom: input.zoom() });
     // A single snap (END, MID...) armed for the second click was used by this release.
     spendSnapOverride();
-    if (commit && commit.type === "drawText" && !commit.text) {
+    if (commit && (commit.type === "drawText" || commit.type === "drawCallout") && !commit.text) {
       // A Text box drawn by drag still has to be told what it says.
       askShapeTextIn(commit, input.sheet, (text) => input.onDraw?.({ ...commit, text }));
+      // The box or leader he let go of is no longer being measured.
+      document.querySelector("[data-command-readout]")?.replaceChildren();
+      const stop = onTextEditChange(() => {
+        if (isEditingText()) return;
+        stop();
+        repaint();
+      });
     } else if (commit) {
       input.onDraw?.(commit);
     }
@@ -1391,6 +1399,7 @@ function askShapeTextIn(commit: DrawCommit, sheet: Sheet, onDone: (text: string)
     sizePt: paintForTool(toolSettings(), commit.type === "drawCallout" ? "callout" : "text").sizePt ?? firstTextSizePt(sheet),
     regular: true,
   };
+  setTypedCallout(commit.type === "drawCallout" ? { tip: commit.tip, origin: { xIn: box.xIn, yIn: box.yIn } } : null);
   openTextEditor({ box, seed: "", label: commit.type === "drawCallout" ? "Callout text" : "Text box text", onCommit: onDone });
 }
 

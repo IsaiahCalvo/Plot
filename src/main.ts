@@ -10208,7 +10208,7 @@ function toolLabel(tool: DeskTool): string {
     return "Text · click two corners, then type · not a Note";
   }
   if (tool === "callout") {
-    return "Callout · click the tip, then the box · not a Note";
+    return "Callout · drag from the tip to the box · not a Note";
   }
   if (tool === "view") {
     return "View · drag a window on the Page";

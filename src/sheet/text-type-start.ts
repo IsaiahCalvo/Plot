@@ -7,7 +7,7 @@ import { currentDrawSession, resetDrawSession, type DrawCommit } from "./draw-ui
  * followed by typing sent the words to the command line with the spaces eaten.
  * Now, once the first corner is down, the first letter opens the editor there
  * with a 2 in wide box that grows down as he types; a second click or a drag
- * still sets the width. A Callout starts typing after its tip and first corner.
+ * still sets the width.
  *
  * The listener goes on at import, ahead of the command line's, and the desk
  * hands in how to open the editor each time it binds.
@@ -27,9 +27,6 @@ function onKey(event: KeyboardEvent): void {
   if (session.tool === "text" && pts.length === 1) {
     const a = pts[0]!;
     commit = { type: "drawText", a, b: { xIn: a.xIn + DEFAULT_WIDTH_IN, yIn: a.yIn + DEFAULT_HEIGHT_IN }, stroke: session.stroke };
-  } else if (session.tool === "callout" && pts.length === 2) {
-    const a = pts[1]!;
-    commit = { type: "drawCallout", tip: pts[0]!, a, b: { xIn: a.xIn + DEFAULT_WIDTH_IN, yIn: a.yIn + DEFAULT_HEIGHT_IN }, stroke: session.stroke };
   }
   if (!commit) return;
   event.preventDefault();
