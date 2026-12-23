@@ -55,7 +55,7 @@ export function movedFarEnough(zoom: number, from: Point, to: Point, screenPx = 
   return traveledPx(zoom, from, to) > screenPx;
 }
 
-export type DragOutTool = "line" | "divider" | "matchline" | "arrow" | "wall" | "rectangle" | "view" | "circle" | "cloud" | "text";
+export type DragOutTool = "line" | "divider" | "matchline" | "arrow" | "wall" | "rectangle" | "view" | "circle" | "cloud" | "text" | "callout";
 
 /**
  * Spec 4.4.6 -- below the gate nothing happens: no Shape, no selection change,
@@ -176,6 +176,11 @@ export type MarqueeMode = "window" | "crossing";
 /** AutoCAD's rule: left to right is Window, right to left is Crossing. */
 export function marqueeMode(x0: number, x1: number): MarqueeMode {
   return x1 >= x0 ? "window" : "crossing";
+}
+
+/** Space swaps the two while the box is being drawn, as in Survey (cycleMarqueeDirection). */
+export function flipMode(mode: MarqueeMode, flip = false): MarqueeMode {
+  return flip ? (mode === "window" ? "crossing" : "window") : mode;
 }
 
 export const NUDGE_IN = 1 / 16;

@@ -5,7 +5,7 @@ import { tileWords } from "../sheet/stencil.ts";
 import { libraryView } from "../sheet/library-panel.ts";
 import { librarySymbol } from "../library/catalog.ts";
 import { icon } from "./icons.ts";
-import { keyText, matchesShortcut } from "./keymap.ts";
+import { keyText } from "./keymap.ts";
 import { markSlotDirty, slot } from "./paint-slots.ts";
 import { armed } from "./armed.ts";
 
@@ -73,7 +73,7 @@ export function togglePlaceRepeat(value?: PlaceRepeat): PlaceRepeat {
 }
 
 function toggle(value: PlaceRepeat, label: string): string {
-  return `<button type="button" class="seg-item" data-place-repeat="${value}" aria-pressed="${placeMode.repeat === value}" data-tip="${label}" data-tip-key="${keyText("place-repeat")}" aria-label="${label}">${label}</button>`;
+  return `<button type="button" class="seg-item" data-place-repeat="${value}" aria-pressed="${placeMode.repeat === value}" data-tip="${label}" aria-label="${label}">${label}</button>`;
 }
 
 /** How long a placing note ("Click inside the plan frame") stands in for the prompt. */
@@ -188,14 +188,6 @@ function install(): void {
     if (event.button !== 0 || !isPlacing()) return;
     const target = event.target instanceof Element ? event.target : null;
     if (target && missesPlanFrame(target)) flashPlaceNote(isTouch() ? "Tap inside the plan frame" : "Click inside the plan frame");
-  }, true);
-  window.addEventListener("keydown", (event) => {
-    const typing = event.target instanceof HTMLElement && /^(INPUT|TEXTAREA|SELECT)$/.test(event.target.tagName);
-    if (typing || !matchesShortcut(event, "place-repeat")) return;
-    if (!document.querySelector("[data-place-stack]")) return;
-    event.preventDefault();
-    event.stopPropagation();
-    togglePlaceRepeat();
   }, true);
 }
 

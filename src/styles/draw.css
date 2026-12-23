@@ -305,32 +305,6 @@
   opacity: 1;
 }
 
-/* Hover and selection turn the glyph Rayon blue. The frame and the four
-   corner handles of a picked Device are drawn by the resize layer. */
-.desk[data-focus="viewport"][data-tool="select"] .device-mark:hover .figure-svg [stroke="#1f4e79"],
-.device-mark.is-selected .figure-svg [stroke="#1f4e79"],
-.device-mark.is-prehover .figure-svg [stroke="#1f4e79"],
-.desk[data-focus="viewport"][data-tool="select"] .device-mark:hover .figure-svg [stroke="#000000"],
-.device-mark.is-selected .figure-svg [stroke="#000000"],
-.device-mark.is-prehover .figure-svg [stroke="#000000"],
-.desk[data-focus="viewport"][data-tool="select"] .device-mark:hover .figure-svg [stroke="#141414"],
-.device-mark.is-selected .figure-svg [stroke="#141414"],
-.device-mark.is-prehover .figure-svg [stroke="#141414"] {
-  stroke: var(--select);
-}
-
-.desk[data-focus="viewport"][data-tool="select"] .device-mark:hover .figure-svg [fill="#1f4e79"],
-.device-mark.is-selected .figure-svg [fill="#1f4e79"],
-.device-mark.is-prehover .figure-svg [fill="#1f4e79"] {
-  fill: var(--select);
-}
-
-.desk[data-focus="viewport"][data-tool="select"] .device-mark:hover .device-label,
-.device-mark.is-selected .device-label,
-.device-mark.is-prehover .device-label {
-  color: var(--select);
-}
-
 /* A keyboard ring that reads at any zoom: 2 screen px, 2 px out, however far
    the paper is zoomed (critique 5, finding 6). */
 .device-mark:focus-visible {
@@ -382,20 +356,23 @@
   height: 100%;
 }
 
-/* Marquee, Rayon's measured look. Left to right is a Window: pale blue fill,
-   solid 1 px border. Right to left is a Crossing: the same fill, dotted
-   border. select-ui.ts writes the screen-true width and dots. */
+/* The pick box, Survey's look (KAL-989). Left to right is a Window: blue with
+   a solid 1 px line. Right to left is a Crossing: green, dashed 5 and 5.
+   marquee-flip.ts writes the class and the screen-true dashes. */
 .pick-rect {
-  fill: var(--marquee-fill);
-  stroke: var(--marquee-line);
+  fill: var(--pick-window-fill);
+  stroke: var(--pick-window-line);
 }
 
-.pick-lasso {
-  fill: var(--marquee-fill);
-  stroke: var(--marquee-line);
-  stroke-width: 1;
-  stroke-dasharray: 2 2;
-  vector-effect: non-scaling-stroke;
+.pick-rect.is-crossing {
+  fill: var(--pick-crossing-fill);
+  stroke: var(--pick-crossing-line);
+}
+
+/* A fence picks what its line crosses, so it has no inside. */
+.pick-rect.is-fence {
+  fill: none;
+  stroke: var(--pick-fence-line);
 }
 
 /* Rayon's magenta smart guides while a pick is dragged. */
@@ -417,60 +394,24 @@
   gap: 0.6rem;
 }
 
-.desk[data-tool="line"],
-.desk[data-tool="arrow"],
-.desk[data-tool="polyline"],
-.desk[data-tool="polygon"],
-.desk[data-tool="rectangle"],
-.desk[data-tool="circle"],
-.desk[data-tool="arc"],
-.desk[data-tool="pen"],
-.desk[data-tool="freehand"],
-.desk[data-tool="cloud"],
-.desk[data-tool="text"],
-.desk[data-tool="callout"],
-.desk[data-tool="trim"],
-.desk[data-tool="offset"],
-.desk[data-tool="fillet"],
-.desk[data-tool="chamfer"],
-.desk[data-tool="rotate"],
-.desk[data-tool="move"],
-.desk[data-tool="copy"],
-.desk[data-tool="scale"],
-.desk[data-tool="mirror"],
-.desk[data-tool="array"],
-.desk[data-tool="wall"],
-.desk[data-tool="view"] {
-  /* Rayon's drawing cursor: a thin blue crosshair with 15 px arms and a small
-     open center, haloed so it reads on the Underlay. */
-  cursor:
-    url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" width="31" height="31" viewBox="0 0 31 31"><path d="M0 15.5h12.5M18.5 15.5H31M15.5 0v12.5M15.5 18.5V31" stroke="%23ffffff" stroke-width="3"/><path d="M0 15.5h12.5M18.5 15.5H31M15.5 0v12.5M15.5 18.5V31" stroke="%234a90e2" stroke-width="1"/></svg>')
-      15 15,
-    crosshair;
+.desk:not([data-tool="select"], [data-tool="pan"], [data-tool="erase"], [data-tool="text"]) {
+  /* Survey's drawing cursor: the system's own crosshair. */
+  cursor: crosshair;
 }
 
 /* Add arrow on a Callout (callout-arrow-ui.ts): the drawing crosshair over everything until the click. */
 .desk[data-add-arrow] .viewport-hit,
 .desk[data-add-arrow] .viewport-hit * {
-  cursor:
-    url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" width="31" height="31" viewBox="0 0 31 31"><path d="M0 15.5h12.5M18.5 15.5H31M15.5 0v12.5M15.5 18.5V31" stroke="%23ffffff" stroke-width="3"/><path d="M0 15.5h12.5M18.5 15.5H31M15.5 0v12.5M15.5 18.5V31" stroke="%234a90e2" stroke-width="1"/></svg>')
-      15 15,
-    crosshair !important;
+  cursor: crosshair !important;
 }
 
-/*
- * Erase shows the size of its own bite. `ERASE_RADIUS_IN` is 0.16 in, which is a
- * 31 px circle at 100% zoom, so the ring is drawn at that size and centered on
- * the hot spot. A cursor image cannot follow zoom; the `.erase-ring` overlay
- * below is the zoom-true version, and it lights up once the editing binder is
- * wired. Until then a fixed ring beats the `cell` crosshair, which said nothing
- * about how much a swipe would take.
- */
+.desk[data-tool="text"] {
+  cursor: text;
+}
+
+/* Survey's eraser cursor: a cross with a small eraser at its corner (erase-look.ts). */
 .desk[data-tool="erase"] {
-  cursor:
-      url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32"><circle cx="16" cy="16" r="15" fill="none" stroke="%23ffffff" stroke-width="3"/><circle cx="16" cy="16" r="15" fill="none" stroke="%23b4231c" stroke-width="1.5"/><circle cx="16" cy="16" r="1" fill="%23b4231c"/></svg>')
-      16 16,
-    cell;
+  cursor: var(--erase-cursor, crosshair);
 }
 
 .desk:not([data-tool="select"]) .notes-frame,
@@ -536,12 +477,16 @@
   stroke-width: max(var(--ink-w), calc(1px / (var(--desk-zoom, 1) * var(--plan-zoom, 1))));
 }
 
-/* Rayon: hover pre-highlights a Shape blue with no handles; a picked Shape
-   keeps the blue and gets its handles. The marquee pre-highlight is the same. */
-.desk[data-tool="select"] .shape-mark:hover .shape-stroke,
-.shape-mark.is-prehover .shape-stroke,
-.shape-mark.is-selected .shape-stroke {
-  stroke: var(--select);
+/* Survey: a mark keeps its own color hovered and picked. A faint blue halo behind it says a click
+   or the box takes it, and marks each member of a pick of several (mark-halo.ts). Its width is
+   Survey's: 6 pt, or the line and 4 pt more. */
+.shape-halo {
+  fill: none;
+  stroke: var(--pick-halo);
+  stroke-width: max(8px, calc(var(--ink-w, 0px) + 5.33px));
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  pointer-events: none;
 }
 
 /* Wipeouts sit right over the plan picture (the Underlay host is z 1 too, and
@@ -567,19 +512,14 @@
   stroke-opacity: 1;
 }
 
-.desk[data-tool="select"] .shape-mark:hover .shape-head,
-.shape-mark.is-prehover .shape-head,
-.shape-mark.is-selected .shape-head {
-  fill: var(--select);
-}
-
-/* A press on a stroke picks it and a drag moves it, so the stroke says so
-   (feel audit 16). */
+/* Survey: the pointing hand over a mark a click picks, the move cursor once it is picked. */
 .desk[data-tool="select"] .shape-mark {
-  cursor: move;
+  cursor: pointer;
 }
 
-.desk[data-tool="select"] .shape-mark.is-selected {
+.desk[data-tool="select"] .shape-mark.is-selected,
+.desk[data-tool="select"][data-over-pick],
+.desk[data-tool="select"][data-over-pick] :is(.shape-mark, .shape-text) {
   cursor: move;
 }
 
@@ -702,6 +642,65 @@
   appearance: none;
 }
 
+/* Survey's pair under the box: the cross throws the typing away, the tick keeps it. */
+.text-ticks {
+  position: absolute;
+  top: 100%;
+  left: 50%;
+  display: flex;
+  gap: 8px;
+  transform: translateX(-50%) scale(var(--tick-scale, 1));
+  transform-origin: 50% 0;
+}
+
+.text-tick {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+}
+
+.text-tick .ic {
+  box-sizing: border-box;
+  width: 20px;
+  height: 20px;
+  padding: 4px;
+  border: 1px solid var(--tick-edge);
+  border-radius: 50%;
+  background: var(--tick-fill);
+  color: var(--tick-ink);
+  stroke-width: 3;
+  box-shadow: var(--tick-shadow);
+  transition: background-color var(--motion-state) var(--ease-state, ease-out);
+}
+
+.text-tick:hover .ic {
+  background: var(--tick-hover);
+}
+
+.text-tick:active .ic {
+  background: var(--tick-pressed);
+  transition: none;
+}
+
+.text-tick.is-keep .ic {
+  border-color: var(--tick-keep-edge);
+  background: var(--tick-keep);
+  color: var(--tick-fill);
+}
+
+.text-tick.is-keep:hover .ic {
+  background: var(--tick-keep-hover);
+}
+
+.text-tick.is-keep:active .ic {
+  background: var(--tick-keep-edge);
+}
+
 /* Magnified while typing at a small zoom (text-edit.ts magnify): the box
    stands in front, on white, at a readable 12 px, and shrinks back on leave. */
 .shape-text.is-magnified {
@@ -736,10 +735,23 @@
   pointer-events: auto;
 }
 
-.handle-square:hover,
-.handle-endpoint:hover,
-.grip-pad:hover + .handle-endpoint {
-  fill: var(--accent-wash);
+/* Survey's point grips (a Line's ends, a corner, the + that adds one): white, a blue ring, a soft
+   shadow and the pointing hand. */
+.handle:is(.handle-endpoint, .handle-vertex, .handle-ghost) {
+  fill: var(--handle-fill);
+  stroke: var(--handle-ring);
+  filter: drop-shadow(0 calc(1px / (var(--desk-zoom, 1) * var(--plan-zoom, 1))) calc(3px / (var(--desk-zoom, 1) * var(--plan-zoom, 1))) var(--grip-shadow));
+}
+
+.ghost-plus {
+  fill: none;
+  stroke: var(--handle-ring);
+  pointer-events: none;
+}
+
+/* A Line's middle dot bends or moves it: no +. */
+[data-mid-moves] .ghost-plus {
+  display: none;
 }
 
 /* The bend diamond is Plot's, not Rayon's, so it waits until he points at the
@@ -797,50 +809,33 @@
   cursor: nesw-resize;
 }
 
-.handle-endpoint,
-.handle-bar {
-  cursor: move;
+.handle-endpoint {
+  cursor: pointer;
 }
 
 .handle-diamond {
   cursor: move;
 }
 
-/* Vertex grips, draw.io's model in Rayon's squares: a white square on every
-   vertex, a paler half-size one on each side's middle that adds a vertex. The
-   picked vertex (Delete takes it) is filled. The pad is the invisible target. */
+/* The picked vertex (Delete takes it) is filled. The pad is the invisible target. */
 .handle-vertex,
 .handle-pad {
-  cursor: move;
+  cursor: pointer;
 }
 
-.handle-vertex:hover {
-  fill: var(--accent-wash);
-}
-
-.handle-vertex.is-picked {
+.handle.handle-vertex.is-picked {
   fill: var(--select);
 }
 
-.handle-ghost {
-  fill: var(--select);
-  stroke: var(--paper);
-  opacity: 0.45;
-  cursor: copy;
-}
-
-.handle-ghost:hover {
-  opacity: 1;
-}
-
+.handle-ghost,
 .handle-pad[data-handle^="m"] {
-  cursor: copy;
+  cursor: crosshair;
 }
 
 /* A Line's or Arrow's middle grip moves the Line; only a Polyline's adds a corner. */
 [data-mid-moves] .handle-ghost,
 [data-mid-moves] .handle-pad[data-handle^="m"] {
-  cursor: move;
+  cursor: pointer;
 }
 
 .select-ticks {
@@ -860,12 +855,43 @@
   pointer-events: none;
 }
 
-.erase-ring {
+/* Survey's eraser look (erase-look.ts): the band the drag leaves, and the marks it will take. */
+.erase-trail {
+  opacity: 0.5;
   fill: none;
-  stroke: var(--error);
-  stroke-width: 1.5;
-  vector-effect: non-scaling-stroke;
+  stroke-linecap: round;
+  stroke-linejoin: round;
   pointer-events: none;
+}
+
+.erase-trail-edge {
+  stroke: var(--erase-edge);
+}
+
+.erase-trail-middle {
+  stroke: var(--erase-middle);
+}
+
+.erase-halo {
+  fill: none;
+  stroke: var(--erase-lit);
+  stroke-width: calc(var(--ink-w, 1px) + 4px);
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  pointer-events: none;
+}
+
+/* Survey's finish tick on a Polyline's or Polygon's end point. */
+.finish-tick circle {
+  fill: var(--finish-tick);
+}
+
+.finish-tick path {
+  fill: none;
+  stroke: var(--finish-tick-ink);
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
 }
 
 /* Draft feedback, Rayon section 6: blue `+` crosshairs on the points and the
@@ -2010,18 +2036,12 @@ html.is-copy-drag * {
   font-family: var(--font-paper);
 }
 
-/* Letters set into a line, as —C— (letter-line.ts): Helvetica, as print sets them, and blue with the line when
-   it is hovered or picked. The white casing over a Color plan leaves them out. */
+/* Letters set into a line, as —C— (letter-line.ts): Helvetica, as print sets them, in the line's own
+   color. The white casing over a Color plan leaves them out. */
 .shape-letters {
   font-family: var(--font-paper-helvetica);
   pointer-events: none;
   user-select: none;
-}
-
-.desk[data-tool="select"] .shape-mark:hover .shape-letters,
-.shape-mark.is-prehover .shape-letters,
-.shape-mark.is-selected .shape-letters {
-  fill: var(--select);
 }
 
 .plan-casing .shape-letters {
@@ -2041,10 +2061,12 @@ html.is-copy-drag * {
   translate: var(--paper-anchor, 0 0);
 }
 
-.desk[data-focus="viewport"][data-tool="select"] .device-mark:hover,
-.device-mark.is-prehover {
-  outline: 1px solid var(--accent);
-  box-shadow: 0 0 0 2px var(--paper);
+/* Survey's marker halo: 6 pt of faint blue on the mark's edge, hovered, about to be boxed, or one of several picked. */
+.desk[data-focus="viewport"][data-tool="select"] .device-mark:not(.is-selected):hover,
+.device-mark.is-prehover,
+.viewport-world:has([data-selection-box]) .device-mark.is-selected {
+  outline: 8px solid var(--pick-halo);
+  outline-offset: -4px;
 }
 
 .desk[data-focus="viewport"][data-tool="select"] .pathway.is-route-hover,

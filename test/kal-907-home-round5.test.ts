@@ -244,7 +244,7 @@ describe("projects and the Preview's team (P19, P56, P60)", () => {
     const html = projectDropListHtml([local, shared]);
     expect(html).toContain(`data-home-drop-project="${local.id}"`);
     expect(html).not.toContain(shared.id);
-    expect(main).toContain('moveCopyTo(now.paths, "move", project)');
+    expect(main).toContain("dropOnProject(now.paths, project)");
   });
 
   it("asks for a new project's name in the app's own dialog", () => {

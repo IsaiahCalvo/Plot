@@ -322,13 +322,18 @@ body.is-wall-box-dragging * {
   stroke-width: 0.03;
 }
 
-/* Visio's area select on a wall layout (wall-box-drag.ts): the marquee's fill and line, drawn over the page. */
+/* Visio's area select on a wall layout (wall-box-drag.ts): the pick box's colors, drawn over the page. */
 .wall-area-pick {
   position: fixed;
   top: 0;
   left: 0;
   z-index: 5;
   pointer-events: none;
-  border: 1px solid var(--marquee-line);
-  background: var(--marquee-fill);
+  border: 1px solid var(--pick-window-line);
+  background: var(--pick-window-fill);
+}
+
+.wall-area-pick.is-crossing {
+  border: 1px dashed var(--pick-crossing-line);
+  background: var(--pick-crossing-fill);
 }

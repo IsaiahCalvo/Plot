@@ -7,7 +7,7 @@ import { movedLayout, type HandGearAction } from "../document/hand-gear-actions.
 import { panelAction } from "../shell/selection-panel.ts";
 import { sheetHost } from "./sheet-manage.ts";
 import { pickFrame } from "./frame-pick.ts";
-import { insideArea, paperPressOn, startAreaSelect } from "./area-select.ts";
+import { paperPressOn, startAreaSelect } from "./area-select.ts";
 import { handPicks, handSheetOf, runHand, setHandPick, setHandPicks } from "./hand-gear-pick.ts";
 import { dragStepFor, landingAt, markDragging, paintLive, setCancelDrag, svgPoint, type DragStart } from "./hand-gear-desk.ts";
 import { watchCopyKey } from "./copy-drag.ts";
@@ -241,10 +241,10 @@ export function startHandArea(event: PointerEvent): boolean {
   event.preventDefault();
   const { svg, sheetId } = paper;
   setCancelDrag(startAreaSelect(event, {
-    area: (rect, adding) => {
-      const inside = [...svg.querySelectorAll<SVGRectElement>("[data-hand-box]")].filter((hit) => insideArea(hit, rect)).map((hit) => hit.dataset.handBox ?? "");
-      const had = adding ? handPicks().filter((p) => p.sheetId === sheetId).map((p) => p.boxId) : [];
-      setHandPicks(sheetId, [...had, ...inside], true);
+    area: ({ caught, join }) => {
+      const inside = [...svg.querySelectorAll<SVGRectElement>("[data-hand-box]")].filter(caught).map((hit) => hit.dataset.handBox ?? "");
+      const had = handPicks().filter((p) => p.sheetId === sheetId).map((p) => p.boxId);
+      setHandPicks(sheetId, join(had, inside), true);
     },
     click: () => {
       setHandPick(null);

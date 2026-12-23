@@ -143,7 +143,11 @@ async function createWindow() {
   // On a Wi-Fi with no internet the first page takes seconds: the empty window says the app is starting.
   setTimeout(() => { if (win && !win.isVisible()) win.show(); }, 1000);
   win.on("close", saveBounds);
-  win.on("closed", () => { win = null; });
+  win.on("closed", () => {
+    win = null;
+    // A sign-in or print window left open would keep the app running with no window to come back to.
+    for (const other of BrowserWindow.getAllWindows()) other.destroy();
+  });
 
   const contents = win.webContents;
   // The site asks before it is closed with work it has not saved.
@@ -229,6 +233,13 @@ if (!app.requestSingleInstanceLock()) {
     try { fs.writeFileSync(keptFlag(), ""); } catch { /* asked again next time */ }
   });
   app.whenReady().then(() => {
+    // Chromium writes cookies up to 30 seconds late: a computer that switches off before that signs the person out.
+    const { cookies } = session.defaultSession;
+    let writing;
+    cookies.on("changed", () => {
+      clearTimeout(writing);
+      writing = setTimeout(() => void cookies.flushStore().catch(() => {}), 300);
+    });
     const allowed = new Set(["media", "clipboard-read", "clipboard-sanitized-write", "fullscreen", "fileSystem", "geolocation", "storage-access", "persistent-storage", "window-management"]);
     session.defaultSession.setPermissionRequestHandler(async (contents, permission, done, details) => {
       const url = details.requestingUrl || contents?.getURL() || "";

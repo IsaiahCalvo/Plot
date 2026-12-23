@@ -3,6 +3,7 @@ import type { PickItem } from "../document/model.ts";
 import { pickAll, pickByFence, pickByPolygon } from "../document/select-fence.ts";
 import { uniquePicks } from "../document/select.ts";
 import { PX_PER_IN } from "./camera.ts";
+import { pickDash } from "./marquee-flip.ts";
 import { px } from "./canvas-feedback.ts";
 import { currentItems, editDesk, repaint, say, setPicks } from "./edit-command.ts";
 import { editSession, type EditSession } from "./edit-state.ts";
@@ -102,8 +103,9 @@ export function lassoSvg(s: EditSession, zoom: number): string {
   const pts = [...s.lasso.points, ...(s.cursor ? [s.cursor] : [])];
   if (pts.length < 2) return "";
   const d = pts.map((p) => `${p.xIn * PX_PER_IN},${p.yIn * PX_PER_IN}`).join(" ");
-  const dash = s.lasso.kind === "wp" ? "" : `stroke-dasharray="${px(3, zoom)} ${px(3, zoom)}"`;
+  // Survey's lasso: a window is solid blue, a crossing dashed green, a fence dashed amber.
+  const look = s.lasso.kind === "wp" ? "is-window" : s.lasso.kind === "fence" ? "is-fence" : "is-crossing";
+  const dash = s.lasso.kind === "wp" ? "" : `stroke-dasharray="${s.lasso.kind === "fence" ? `${px(3, zoom)} ${px(4, zoom)}` : pickDash("crossing", zoom)}"`;
   const tag = s.lasso.kind === "fence" ? "polyline" : "polygon";
-  const fill = s.lasso.kind === "fence" ? ` style="fill:none"` : "";
-  return `<${tag} class="edit-marquee ${s.lasso.kind === "wp" ? "" : "is-crossing"}" data-select-lasso="${s.lasso.kind}" stroke-width="${px(1, zoom)}" ${dash}${fill} points="${d}" />`;
+  return `<${tag} class="edit-marquee pick-rect ${look}" data-select-lasso="${s.lasso.kind}" stroke-width="${px(1, zoom)}" ${dash} points="${d}" />`;
 }

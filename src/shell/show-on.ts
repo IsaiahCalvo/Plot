@@ -9,7 +9,7 @@ import { pageGo } from "./page-card.ts";
 import { panelAction, ppKit } from "./selection-panel.ts";
 import { revealShown } from "../sheet/schedule-link.ts";
 import { onMoreOpen, openMoreKey } from "./rail-more.ts";
-import { paperPressOn, startAreaSelect, touchesArea } from "../sheet/area-select.ts";
+import { paperPressOn, startAreaSelect } from "../sheet/area-select.ts";
 import { pickFrame } from "../sheet/frame-pick.ts";
 import { offerFirstPick } from "../sheet/first-pick.ts";
 
@@ -363,11 +363,13 @@ function pickRows(document: PlotDocument, spots: readonly HTMLElement[], adding:
 let areaEndedAt = -1;
 function startRowArea(event: PointerEvent, svg: SVGSVGElement, sheetId: string, onRow: boolean): void {
   startAreaSelect(event, {
-    area: (rect, adding) => {
+    // Rows go by touch both ways, so the box is always the green one.
+    always: "crossing",
+    area: ({ caught, adding }) => {
       areaEndedAt = performance.now();
       const doc = live;
       if (!doc) return;
-      const spots = [...svg.querySelectorAll<HTMLElement>(".ds-hit[data-row-n]")].filter((hit) => touchesArea(hit, rect));
+      const spots = [...svg.querySelectorAll<HTMLElement>(".ds-hit[data-row-n]")].filter(caught);
       if (spots.length === 0 && !adding) {
         panelAction.peek()?.({ type: "clearSelection" }, "");
         return;

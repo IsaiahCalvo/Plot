@@ -1,3 +1,4 @@
+import { resizeArrowCursor } from "../src/sheet/arrow-cursor.ts";
 import { describe, expect, it } from "vitest";
 import { applyAction, createProject, findSheet } from "../src/document/index.ts";
 import { MIN_ZOOM } from "../src/document/drawing-geometry.ts";
@@ -40,7 +41,7 @@ function rect(xIn: number, yIn: number, widthIn: number, heightIn: number, id = 
 describe("handle sizing", () => {
   it("holds spec screen size at Fit sheet, 100% and 400%", () => {
     for (const zoom of [0.25, 1, 4]) {
-      expect(handleScreenSize(HANDLE_PX, zoom)).toBeCloseTo(8, 6);
+      expect(handleScreenSize(HANDLE_PX, zoom)).toBeCloseTo(11, 6);
       expect(handleScreenSize(EDGE_BAR_PX.length, zoom)).toBeCloseTo(24, 6);
       expect(handleScreenSize(EDGE_BAR_PX.thickness, zoom)).toBeCloseTo(6, 6);
       expect(handleScreenSize(ROTATE_R_PX, zoom) * 2).toBeCloseTo(11, 6);
@@ -76,9 +77,9 @@ describe("which handles a Shape gets", () => {
     const handles = boxHandles({ box, zoom: 1 });
     expect(handles.map((handle) => handle.id)).toEqual(["mt", "mr", "mb", "ml", "tl", "tr", "br", "bl", "mtr", "pin"]);
     const rotate = handles.find((handle) => handle.shape === "rotate")!;
-    // The rotate handle sits on its stem above the top middle, outside the body.
+    // Survey: the rotate handle hangs below the bottom middle, outside the body.
     expect(rotate.xIn).toBeCloseTo(box.xIn + box.widthIn / 2, 9);
-    expect(rotate.yIn).toBeLessThan(box.yIn);
+    expect(rotate.yIn).toBeGreaterThan(box.yIn + box.heightIn);
     // The pin starts in the middle (Visio).
     expect(handles.find((handle) => handle.id === "pin")).toMatchObject({ xIn: box.xIn + box.widthIn / 2, yIn: box.yIn + box.heightIn / 2 });
   });
@@ -185,9 +186,11 @@ describe("dragging a box handle", () => {
   });
 
   it("turns the cursor with the Shape, so a rotated corner points the right way", () => {
-    expect(cursorForHandle("br", 0)).toBe("nwse-resize");
-    expect(cursorForHandle("br", 90)).toBe("nesw-resize");
-    expect(cursorForHandle("mtr", 0)).toBe("crosshair");
+    // Survey's own turned arrow, with the browser's nearest one behind it.
+    expect(cursorForHandle("br", 0)).toBe(resizeArrowCursor(45, "nwse-resize"));
+    expect(cursorForHandle("br", 90)).toBe(resizeArrowCursor(135, "nesw-resize"));
+    expect(cursorForHandle("mr", 30)).toContain(encodeURIComponent("rotate(30 15 15)"));
+    expect(cursorForHandle("mtr", 0)).toBe("pointer");
   });
 });
 

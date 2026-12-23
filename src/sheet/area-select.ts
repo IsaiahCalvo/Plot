@@ -1,7 +1,12 @@
+import { flipMode, marqueeMode, type MarqueeMode } from "../document/drawing-geometry.ts";
+import { pickBoxClass, watchFlip } from "./marquee-flip.ts";
+
 /**
- * Visio's area select on a drawn page: a drag from empty paper draws a box,
- * and the shapes "completely inside the area" are picked ("Select shapes on
- * a page", Visio). Shift or Ctrl adds them to the pick. A press that does not
+ * The area select on a drawn page: a drag from empty paper draws a box with the
+ * same rules and colors as the plan's (Survey's, KAL-989). Left to right is
+ * blue and picks what lies wholly inside; right to left is green and picks
+ * what it touches; Space swaps the two. Shift or Ctrl adds to the pick, and
+ * Alt takes away. A press that does not
  * travel is a click. Esc lets go without a pick. Wall layouts
  * (wall-box-drag.ts) and risers (riser-trace.ts) both use it.
  */
@@ -22,26 +27,56 @@ export function touchesArea(el: Element, area: AreaRect): boolean {
   return r.width + r.height > 0 && r.left <= area.right && r.right >= area.left && r.top <= area.bottom && r.bottom >= area.top;
 }
 
+/** What the box takes, and what the keys at the press say to do with it. */
+export type AreaTake = {
+  readonly rect: AreaRect;
+  /** Whether the box takes this element: wholly inside a Window, touched by a Crossing. */
+  readonly caught: (el: Element) => boolean;
+  readonly mode: MarqueeMode;
+  /** The new pick from the one there was and what the box took. */
+  readonly join: <T>(had: readonly T[], took: readonly T[]) => T[];
+  readonly adding: boolean;
+  readonly removing: boolean;
+};
+
+export function joinPicks<T>(had: readonly T[], took: readonly T[], keys: { adding: boolean; removing: boolean }): T[] {
+  if (keys.removing) return had.filter((item) => !took.includes(item));
+  return keys.adding ? [...new Set([...had, ...took])] : [...took];
+}
+
 /** Start the area select from a press; returns the way to cancel it. */
-export function startAreaSelect(event: PointerEvent, then: { area: (rect: AreaRect, adding: boolean) => void; click: () => void; ended?: () => void }): () => void {
+export function startAreaSelect(event: PointerEvent, then: { area: (take: AreaTake) => void; click: () => void; ended?: () => void; always?: MarqueeMode }): () => void {
   const sx = event.clientX, sy = event.clientY;
-  const adding = event.shiftKey || event.ctrlKey || event.metaKey;
+  const removing = event.altKey;
+  const adding = !removing && (event.shiftKey || event.ctrlKey || event.metaKey);
+  let flip = false;
+  let x = sx;
+  const modeNow = (): MarqueeMode => then.always ?? flipMode(marqueeMode(sx, x), flip);
+  const color = (): void => {
+    if (box) box.className = `wall-area-pick ${pickBoxClass(modeNow())}`;
+  };
   let box: HTMLDivElement | null = null;
   let rect: AreaRect = { left: sx, top: sy, right: sx, bottom: sy };
   const move = (e: PointerEvent): void => {
     if (!box && Math.hypot(e.clientX - sx, e.clientY - sy) < SLOP_PX) return;
     if (!box) {
       box = document.createElement("div");
-      box.className = "wall-area-pick";
       box.setAttribute("aria-hidden", "true");
       document.body.append(box);
     }
+    x = e.clientX;
+    color();
     rect = { left: Math.min(sx, e.clientX), top: Math.min(sy, e.clientY), right: Math.max(sx, e.clientX), bottom: Math.max(sy, e.clientY) };
     box.style.transform = `translate(${rect.left}px, ${rect.top}px)`;
     box.style.width = `${rect.right - rect.left}px`;
     box.style.height = `${rect.bottom - rect.top}px`;
   };
+  const unflip = watchFlip(() => {
+    flip = !flip;
+    color();
+  });
   const end = (): void => {
+    unflip();
     window.removeEventListener("pointermove", move, true);
     window.removeEventListener("pointerup", up, true);
     window.removeEventListener("pointercancel", end, true);
@@ -52,7 +87,10 @@ export function startAreaSelect(event: PointerEvent, then: { area: (rect: AreaRe
   const up = (): void => {
     const drew = box !== null;
     end();
-    if (drew) then.area(rect, adding);
+    if (drew) {
+      const mode = modeNow();
+      then.area({ rect, mode, adding, removing, caught: (el) => (mode === "crossing" ? touchesArea(el, rect) : insideArea(el, rect)), join: (had, took) => joinPicks(had, took, { adding, removing }) });
+    }
     else then.click();
   };
   const key = (e: KeyboardEvent): void => {

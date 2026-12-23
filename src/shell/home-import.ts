@@ -43,7 +43,7 @@ function esc(value: string): string {
 
 export function homeImportBodyHtml(options: { storageOnly: boolean; email: string | null; newProject: boolean; open: boolean; google: boolean; googleConnected: boolean; microsoftConnected: boolean }): string {
   const create = options.storageOnly ? "" : `<section aria-label="Create in Plot"><div class="home-import-actions">
-      <button type="button" class="home-dialog-btn" data-home-blank autofocus>New document</button>
+      <button type="button" class="home-dialog-btn" data-home-blank>New document</button>
       ${options.newProject ? '<button type="button" class="home-dialog-btn" data-home-new-project>New project</button>' : ""}
       ${options.open ? '<button type="button" class="home-dialog-btn" data-home-open>Open existing document…</button>' : ""}
     </div></section>`;
@@ -59,8 +59,7 @@ export function homeImportBodyHtml(options: { storageOnly: boolean; email: strin
         <label for="home-import-link-field">Kal Voe transfer link</label>
         <input id="home-import-link-field" data-kind="name" type="url" autocomplete="off" spellcheck="false" />
         <button type="submit" class="home-dialog-btn" disabled>Import link</button>
-      </form>
-      <p class="home-import-status" role="status" hidden></p>`
+      </form>`
     : '<button type="button" class="home-dialog-btn" data-home-import-sign-in>Sign in to see your Kal Voe files</button>'}</section>`;
   const cloud = `<section><h3>From Cloud Storage</h3><div class="home-import-actions">
       <button type="button" class="home-dialog-btn" data-home-microsoft>${options.microsoftConnected ? "" : "Connect "}OneDrive / SharePoint</button>
@@ -161,38 +160,46 @@ export function showHomeImport(options: {
     take([...(event.dataTransfer?.files ?? [])]);
   });
   const results = card.querySelector<HTMLElement>("[data-home-account-files]");
-  const status = card.querySelector<HTMLParagraphElement>(".home-import-status");
+  // Survey's foot: a spinner and what is running, or what went wrong. It holds the window while it works.
+  const say = (words: string, kind: "busy" | "error" | null) => {
+    card.querySelector(".home-import-feedback")?.remove();
+    dialog.hold(kind === "busy");
+    if (!kind) return;
+    const foot = document.createElement("div");
+    foot.className = "home-dialog-foot home-import-feedback";
+    foot.innerHTML = kind === "busy" ? `<p role="status"><span class="home-spinner"></span>${esc(words)}</p>` : `<p class="is-error" role="alert">${esc(words)}</p>`;
+    card.append(foot);
+  };
   const link = card.querySelector<HTMLFormElement>("[data-home-import-link]");
   const linkField = link?.querySelector<HTMLInputElement>("input");
   const linkButton = link?.querySelector<HTMLButtonElement>("button[type=submit]");
   linkField?.addEventListener("input", () => { if (linkButton) linkButton.disabled = !linkField.value.trim(); });
   link?.addEventListener("submit", (event) => {
     event.preventDefault();
-    if (!linkField || !status) return;
+    if (!linkField) return;
     if (options.transfer?.(linkField.value.trim())) {
       dialog.close();
       return;
     }
-    status.hidden = false;
-    status.textContent = "Enter a valid Kal Voe transfer link.";
+    say("Enter a valid Kal Voe transfer link.", "error");
     linkField.setAttribute("aria-invalid", "true");
     linkField.focus();
   });
-  if (results && status) {
+  if (results) {
     const importPdf = async (projectId: string, asset: CrossAppAsset) => {
       if (importing) return;
       importing = true;
       const buttons = [...card.querySelectorAll<HTMLButtonElement>("button:not(:disabled)")];
       buttons.forEach((button) => { button.disabled = true; });
       results.inert = true;
-      status.hidden = false;
-      status.textContent = `Importing ${asset.name}…`;
+      say(`Importing ${asset.name}…`, "busy");
       try {
         await options.surveyPdf(projectId, asset);
         importing = false;
+        say("", null);
         dialog.close();
       } catch (error) {
-        status.textContent = error instanceof Error ? error.message : "Plot couldn't import that PDF. Try again.";
+        say(error instanceof Error ? error.message : "Plot couldn't import that PDF. Try again.", "error");
       } finally {
         importing = false;
         results.inert = false;

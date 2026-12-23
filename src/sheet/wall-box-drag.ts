@@ -15,7 +15,7 @@ import { dragStepIn, GRID_IN } from "../document/hand-gear.ts";
 import { sheetHost } from "./sheet-manage.ts";
 import { openClosetCard } from "./closet-card.ts";
 import { clearFramePick, pickFrame } from "./frame-pick.ts";
-import { insideArea, paperPressOn, startAreaSelect, toolPress } from "./area-select.ts";
+import { paperPressOn, startAreaSelect, toolPress } from "./area-select.ts";
 import { markOpened } from "./page-opened.ts";
 import { burstQuiet, panelAction } from "../shell/selection-panel.ts";
 import { selection } from "../shell/contracts.ts";
@@ -623,9 +623,9 @@ function pickNext(back: boolean): boolean {
  */
 function startArea(event: PointerEvent, svg: SVGSVGElement, sheetId: string): void {
   cancelDrag = startAreaSelect(event, {
-    area: (rect, adding) => {
-      const inside = [...svg.querySelectorAll<SVGRectElement>("[data-wall-box]")].filter((hit) => insideArea(hit, rect)).map((hit) => hit.getAttribute("data-wall-box") ?? "");
-      pickBoxes(adding ? [...picks, ...inside] : inside);
+    area: ({ caught, join }) => {
+      const inside = [...svg.querySelectorAll<SVGRectElement>("[data-wall-box]")].filter(caught).map((hit) => hit.getAttribute("data-wall-box") ?? "");
+      pickBoxes(join([...picks], inside));
     },
     click: () => {
       setPicks([]);

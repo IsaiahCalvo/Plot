@@ -4314,7 +4314,6 @@ button.sc-sync:hover > span {
   gap: 8px;
   margin-block: 12px;
 }
-.suite-oauth .p-btn { justify-content: center; min-height: 38px; gap: 10px; }
 .suite-oauth svg { width: 18px; height: 18px; }
 
 /* #721: the From, to row greys out for the whole set; the line under it says how to use it, in the side notes' grey. */

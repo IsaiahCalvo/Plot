@@ -58,7 +58,7 @@ html.has-split .desk-stack > .region {
   html.has-split #app .desk-stack:not(.is-phone) .region-tool-bar {
     max-width: calc(100% - var(--strip-w, 0px) - 3 * var(--sp-2) - var(--split-l, 0px) - var(--split-r, 0px));
   }
-  html.has-split #app .desk-stack:not(.is-phone) .region-tool-bar:has(> [data-slot-shows="command"]) {
+  html.has-split #app .desk-stack:not(.is-phone) .region-tool-bar {
     min-width: min(578px, calc(100% - var(--strip-w, 0px) - 3 * var(--sp-2) - var(--split-l, 0px) - var(--split-r, 0px)));
   }
 

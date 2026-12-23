@@ -94,7 +94,7 @@ export function accountRowsHtml(rows: readonly AccountRow[]): string {
     const button = row.action
       ? `<button type="button" class="p-btn" data-account-act="${row.action}" data-account="${row.id}" ${row.blocked ? 'disabled aria-describedby="account-why-' + row.id + '"' : ""}>${WORDS[row.action](row)}</button>`
       : "";
-    const why = row.blocked ? `<span class="settings-row-hint" id="account-why-${row.id}">This is how you sign in. Link another account first.</span>` : "";
+    const why = row.blocked ? `<span class="settings-row-hint" id="account-why-${row.id}">Link another sign-in method before unlinking this one.</span>` : "";
     return `<li class="settings-account" data-account-row="${row.id}">
       <span class="settings-account-mark">${MARKS[row.id]}</span>
       <span class="settings-row-words"><span class="settings-row-name">${esc(row.name)}</span><span class="settings-row-hint">${esc(row.status)}</span>${why}</span>

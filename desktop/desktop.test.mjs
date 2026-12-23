@@ -55,7 +55,7 @@ function build(files) {
   makeWorker(dir);
   return { dir, text: readFileSync(path.join(dir, "desktop-sw.js"), "utf8") };
 }
-const SITE = { "index.html": "page 1", "_headers": "x", "favicon.svg": "icon", "assets/a-1.js": "a1", "assets/404.html": "gone" };
+const SITE = { "index.html": "page 1", "_headers": "x", "favicon.svg": "icon", "assets/a-1.js": "a1", "assets/404.html": "gone", ".vite/manifest.json": "{}", "fonts/LICENSE": "words" };
 
 function computer() {
   const stores = new Map();
@@ -82,12 +82,13 @@ function computer() {
   };
   const start = (text) => {
     const heard = {};
-    const self = { addEventListener: (name, run) => { heard[name] = run; }, navigator: { get onLine() { return state.online; } }, location: { origin: APP }, clients: { claim: async () => {} } };
+    const self = { addEventListener: (name, run) => { (heard[name] ??= []).push(run); }, navigator: { get onLine() { return state.online; } }, location: { origin: APP }, clients: { claim: async () => {} } };
     vm.runInNewContext(text, { self, caches, fetch, URL, Response, Promise, Set, Error, setTimeout, String, Array });
-    const wait = async (name) => { let work; heard[name]({ waitUntil: (promise) => { work = promise; } }); await work; };
+    const wait = async (name) => { const work = []; for (const run of heard[name]) run({ waitUntil: (promise) => work.push(promise) }); await Promise.all(work); };
     const ask = async (at, more = {}) => {
       let answer;
-      heard.fetch({ request: { method: "GET", mode: "no-cors", url: APP + at, ...more }, respondWith: (promise) => { answer = promise; } });
+      const event = { request: { method: "GET", mode: "no-cors", url: APP + at, ...more }, respondWith: (promise) => { answer = promise; } };
+      for (const run of heard.fetch) if (answer === undefined) run(event);
       return answer === undefined ? "not answered" : (await answer).text();
     };
     return { install: () => wait("install"), activate: () => wait("activate"), ask };
@@ -98,6 +99,9 @@ function computer() {
 describe("the worker that keeps the site on this computer", () => {
   it("lists what a page can ask for, not the host's settings", () => {
     expect(siteFiles(build(SITE).dir)).toEqual(["assets/a-1.js", "favicon.svg", "index.html"]);
+  });
+  it("leaves out what the app says it never needs", () => {
+    expect(siteFiles(build(SITE).dir, [/^favicon/])).toEqual(["assets/a-1.js", "index.html"]);
   });
   it("is the same worker for the same files, and a new one when a file changes", () => {
     expect(build(SITE).text).toBe(build(SITE).text);

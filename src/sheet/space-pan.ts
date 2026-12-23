@@ -1,3 +1,4 @@
+import { pickBoxOpen } from "./marquee-flip.ts";
 import { isTextEntryTarget } from "../document/history.ts";
 import { CHROME_SURFACES } from "../shell/layout.ts";
 
@@ -81,6 +82,8 @@ function install(): void {
   window.addEventListener(
     "keydown",
     (event) => {
+      // A box select owns Space: it swaps Window and Crossing (marquee-flip.ts).
+      if (pickBoxOpen()) return;
       if (event.code !== "Space" || event.ctrlKey || event.metaKey || event.altKey) return;
       if (isTextEntryTarget(event.target) || (event.target instanceof Element && event.target.closest(PRESSABLE))) return;
       setHeld(true);

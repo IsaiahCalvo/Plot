@@ -363,7 +363,7 @@ export function matchesHomeSearch(text: string, labels: readonly string[], query
 /** The Filter button: a 24px funnel; with a filter on, the count in a 14px pill and the glyph in the body ink. */
 export function filterButtonHtml(input: { count: number; open?: boolean; disabled?: boolean }): string {
   const on = input.count > 0;
-  return `<button type="button" class="home-icon-btn home-count-btn home-filter-btn${on ? " is-on" : ""}" data-home-filter-button aria-haspopup="dialog" aria-expanded="${Boolean(input.open)}" aria-label="${on ? `Filter, ${input.count} on` : "Filter"}" data-tip="Filter"${input.disabled ? " disabled" : ""}>${icon("sFilter", 16)}${on ? `<span class="home-filter-count num">${input.count}</span>` : ""}</button>`;
+  return `<button type="button" class="home-icon-btn home-count-btn home-filter-btn${on ? " is-on" : ""}" data-home-filter-button aria-haspopup="dialog" aria-expanded="${Boolean(input.open)}" aria-label="${on ? `Filter documents, ${input.count} on` : "Filter documents"}" data-tip="Filter"${input.disabled ? " disabled" : ""}>${icon("sFilter", 16)}${on ? `<span class="home-filter-count num">${input.count}</span>` : ""}</button>`;
 }
 
 type FilterPopoverInput = {
@@ -414,14 +414,14 @@ export function filterPopoverHtml(input: FilterPopoverInput): string {
 /* Select mode                                                         */
 /* ------------------------------------------------------------------ */
 
-/** Survey's selection rules (documentSelection.js): one, toggle, or a range from the anchor. */
-export function nextSelection(input: { order: readonly string[]; selected: ReadonlySet<string>; anchor: string | null; id: string; mode: "toggle" | "range" | "only" }): { selected: Set<string>; anchor: string } {
+/** Survey's selection rules (documentSelection.js): one, toggle, or the run from the anchor (`run`); Select mode adds that run to the rest (`range`). */
+export function nextSelection(input: { order: readonly string[]; selected: ReadonlySet<string>; anchor: string | null; id: string; mode: "toggle" | "range" | "run" | "only" }): { selected: Set<string>; anchor: string } {
   const { order, selected, anchor, id, mode } = input;
-  if (mode === "range" && anchor && order.includes(anchor)) {
+  if ((mode === "range" || mode === "run") && anchor && order.includes(anchor)) {
     const a = order.indexOf(anchor);
     const b = order.indexOf(id);
     const [from, to] = a < b ? [a, b] : [b, a];
-    const next = new Set(selected);
+    const next = mode === "run" ? new Set<string>() : new Set(selected);
     for (const each of order.slice(from, to + 1)) next.add(each);
     return { selected: next, anchor };
   }
@@ -462,7 +462,7 @@ export function bulkBarHtml(input: { count: number; total: number; canArchive: b
   const off = input.count === 0;
   const button = (attr: string, glyph: Parameters<typeof icon>[0], label: string, empty: string, disabled = off) =>
     `<button type="button" class="home-icon-btn home-count-btn" ${attr} aria-label="${label}" data-tip="${off ? empty : label}"${disabled ? " disabled" : ""}>${icon(glyph, 16)}</button>`;
-  const more = `<span class="home-menu-anchor">${button('data-home-menu data-home-bulk-more aria-haspopup="menu" aria-expanded="false"', "sMore", "More", "Select something first")}<div class="home-menu" role="menu" aria-label="More for the selected documents" hidden><span class="home-menu-glide" aria-hidden="true"><span class="home-menu-glide-bar"></span></span><button type="button" role="menuitem" class="home-menu-item" data-home-bulk-download>${icon("sDownload", 14)}<span>Download</span></button><button type="button" role="menuitem" class="home-menu-item" data-home-bulk-labels>${icon("sTag", 14)}<span>Add labels…</span></button></div></span>`;
+  const more = `<span class="home-menu-anchor">${button('data-home-menu data-home-bulk-more aria-haspopup="menu" aria-expanded="false"', "sMore", "More actions", "Select something first")}<div class="home-menu" role="menu" aria-label="More for the selected documents" hidden><span class="home-menu-glide" aria-hidden="true"><span class="home-menu-glide-bar"></span></span><button type="button" role="menuitem" class="home-menu-item" data-home-bulk-download>${icon("sDownload", 14)}<span>Download</span></button><button type="button" role="menuitem" class="home-menu-item" data-home-bulk-labels>${icon("sTag", 14)}<span>Add labels…</span></button></div></span>`;
   return `<span class="home-bulk-bar" role="toolbar" aria-label="Selected documents">
     <button type="button" class="home-icon-btn home-count-btn is-word" data-home-select-all aria-label="${all ? "Select none" : "Select all"}"${input.total ? "" : " disabled"}>${all ? "None" : "All"}</button>
     ${button("data-home-bulk-duplicate", "sDuplicate", "Duplicate", "Select something to duplicate")}

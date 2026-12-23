@@ -19,6 +19,7 @@ import { gapCut } from "../document/edit-divide.ts";
 import { offsetPreview } from "../document/edit-offset.ts";
 import { paintPathArray } from "./path-array-ui.ts";
 import { lassoSvg } from "./select-options.ts";
+import { pickBoxClass } from "./marquee-flip.ts";
 import { translation, twoPointMatch, type Placement } from "../document/edit-transform.ts";
 import { canExplode } from "../document/edit-path.ts";
 import { anyLocked, editableItems, offsetPreset } from "./edit-pick.ts";
@@ -158,7 +159,7 @@ export function paintPreview(): void {
     const c = s.cursor ?? base;
     const x = Math.min(base.xIn, c.xIn) * PX_PER_IN, y = Math.min(base.yIn, c.yIn) * PX_PER_IN;
     const w = Math.abs(c.xIn - base.xIn) * PX_PER_IN, h = Math.abs(c.yIn - base.yIn) * PX_PER_IN;
-    paintEditOverlay(overlay, "", `<rect class="edit-marquee" stroke-width="${px(1, zoom)}" x="${x}" y="${y}" width="${w}" height="${h}" />`, zoom);
+    paintEditOverlay(overlay, "", `<rect class="edit-marquee ${pickBoxClass("window")}" stroke-width="${px(1, zoom)}" x="${x}" y="${y}" width="${w}" height="${h}" />`, zoom);
     return;
   }
   if (s.tool === "align") {

@@ -111,7 +111,8 @@ describe("Pen and partial erase", () => {
         ],
       },
     });
-    expect(findSheet(document, "B1")?.shapes.some((shape) => shape.id === lineId)).toBe(true);
+    // Survey's eraser takes any other mark it crosses whole.
+    expect(findSheet(document, "B1")?.shapes.some((shape) => shape.id === lineId)).toBe(false);
     expect(document.devices.some((device) => device.id === deviceId)).toBe(true);
   });
 

@@ -59,7 +59,7 @@ function verbsHtml(): string {
   return `
     <div class="pp-inline-actions tool-set-verbs" role="group" aria-label="Tool set">
       ${iconBtn("plus", "New Tool set", "data-toolset-new")}
-      ${iconBtn("copy", "Duplicate this set", "data-toolset-duplicate")}
+      ${iconBtn("duplicate", "Duplicate this set", "data-toolset-duplicate")}
       ${iconBtn("pencil", "Rename this set", "data-toolset-rename")}
       ${iconBtn("arrowUp", "Move this set up", "data-toolset-move=\"-1\"", index === 0)}
       ${iconBtn("arrowDown", "Move this set down", "data-toolset-move=\"1\"", index === settings.toolSets.length - 1)}

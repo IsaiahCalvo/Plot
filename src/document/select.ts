@@ -1,5 +1,6 @@
 import { keptList } from "./job-key.ts";
-import { marqueeMode, type MarqueeMode } from "./drawing-geometry.ts";
+import { flipMode, marqueeMode, type MarqueeMode } from "./drawing-geometry.ts";
+import { boxCorners, shapeTouchesRing } from "./shape-outline.ts";
 import { isDeviceHidden, isDeviceLocked, isLayerHidden, isLayerLocked, type Layer } from "./layers.ts";
 import {
   boxContains,
@@ -231,9 +232,17 @@ export function pickByCrossing(input: {
   y1: number;
 }): PickItem[] {
   const outer = normalizeBox(input.x0, input.y0, input.x1, input.y1);
-  // A route is crossed when one of its legs enters the box, not its bounds.
+  // A route is crossed when one of its legs enters the box, and a Shape when its drawn line does, not its
+  // bounds: a box drawn inside a hollow Rectangle touches nothing (Survey, marqueeSelection.js).
+  const shapes = new Map(input.sheet.shapes.map((shape) => [shape.id, shape]));
+  const ring = boxCorners(outer);
   const hits = unlockedPickables(input)
-    .filter((entry) => (entry.points ? polylineToBox(entry.points, outer) === 0 : boxesOverlap(entry.box, outer)))
+    .filter((entry) => {
+      if (entry.points) return polylineToBox(entry.points, outer) === 0;
+      if (!boxesOverlap(entry.box, outer)) return false;
+      const shape = entry.item.kind === "shape" ? shapes.get(entry.item.id) : undefined;
+      return !shape || shapeTouchesRing(shape, ring);
+    })
     .map((entry) => entry.item);
   return expandGroups(groupsOfSheet(input.groups, input.sheet.id), uniquePicks(hits));
 }
@@ -241,24 +250,33 @@ export function pickByCrossing(input: {
 export type MarqueeModifiers = { shiftKey?: boolean; altKey?: boolean };
 
 /**
- * AutoCAD's rule (Isaiah, 2026-10-20: the floor plan copies AutoCAD): a window
- * or crossing adds what it catches to the pick (PICKADD 2, its default), and
- * Shift-drag takes it away ("Shift-click or Shift-drag to remove", Autodesk,
- * To Select Objects). Esc clears the pick. Alt does nothing: AutoCAD has no
- * Alt-drag. Before, a plain drag replaced the pick and Shift added (spec 5.4).
+ * Survey's rule in every app (Isaiah, 2026-12-23, KAL-989): a plain box takes
+ * the place of the pick, Shift adds what it catches, and Alt takes it away.
+ * A click follows the same keys (`clickWithKeys`). From 2026-10-20 to then a
+ * plain box added and Shift took away, as in AutoCAD.
  */
 export function combinePicks(input: {
   existing: readonly PickItem[];
   hits: readonly PickItem[];
   modifiers: MarqueeModifiers;
 }): PickItem[] {
-  if (input.modifiers.shiftKey === true) {
+  if (input.modifiers.altKey === true) {
     return input.existing.filter((item) => !input.hits.some((hit) => samePick(hit, item)));
   }
-  return uniquePicks([...input.existing, ...input.hits]);
+  return input.modifiers.shiftKey === true ? uniquePicks([...input.existing, ...input.hits]) : uniquePicks(input.hits);
 }
 
-/** Shift-click on a Shape toggles it into the selection. Survey 2.4. */
+/**
+ * A click with Shift or Alt held: Shift adds the thing and never drops it, Alt
+ * takes it out with the rest of its group. Null when neither key is down, so
+ * the click is a plain pick.
+ */
+export function clickWithKeys(input: { existing: readonly PickItem[]; item: PickItem; groups: readonly Group[]; keys: MarqueeModifiers }): PickItem[] | null {
+  if (input.keys.altKey !== true && input.keys.shiftKey !== true) return null;
+  return combinePicks({ existing: input.existing, hits: expandGroups(input.groups, [input.item]), modifiers: input.keys });
+}
+
+/** Adds one thing, or takes it back: a click while an edit command asks for objects (edit-pick.ts). */
 export function togglePick(existing: readonly PickItem[], item: PickItem): PickItem[] {
   return existing.some((entry) => samePick(entry, item))
     ? existing.filter((entry) => !samePick(entry, item))
@@ -285,13 +303,16 @@ export function pickByMarquee(input: {
    * what looks inside it, and its drag direction is read on the screen.
    */
   turnDeg?: number;
+  /** Space, tapped during the drag, swaps Window and Crossing (marquee-flip.ts). */
+  flip?: boolean;
 }): { mode: MarqueeMode; items: PickItem[] } {
   if (input.turnDeg && input.turnDeg % 360 !== 0) {
     const turned = turnedMarquee(input.turnDeg, { xIn: input.x0, yIn: input.y0 }, { xIn: input.x1, yIn: input.y1 });
-    const hits = pickByTurnedBox(input, turned.quad, turned.mode);
-    return { mode: turned.mode, items: combinePicks({ existing: input.existing ?? [], hits, modifiers: input.modifiers ?? {} }) };
+    const mode = flipMode(turned.mode, input.flip);
+    const hits = pickByTurnedBox(input, turned.quad, mode);
+    return { mode, items: combinePicks({ existing: input.existing ?? [], hits, modifiers: input.modifiers ?? {} }) };
   }
-  const mode = marqueeMode(input.x0, input.x1);
+  const mode = flipMode(marqueeMode(input.x0, input.x1), input.flip);
   const hits = mode === "window" ? pickByWindow(input) : pickByCrossing(input);
   return {
     mode,
@@ -578,12 +599,16 @@ function pickByTurnedBox(input: { sheet: Sheet; devices: readonly Device[]; grou
     { xIn: box.xIn + box.widthIn, yIn: box.yIn + box.heightIn },
     { xIn: box.xIn, yIn: box.yIn + box.heightIn },
   ];
+  const shapes = new Map(input.sheet.shapes.map((shape) => [shape.id, shape]));
   const lineTouches = (points: readonly Point[]): boolean =>
     points.some(inside) || points.some((p, i) => i > 0 && quad.some((q, j) => segmentsIntersect(points[i - 1]!, p, q, quad[(j + 1) % quad.length]!)));
   const hits = unlockedPickables(input)
     .filter((entry) => {
       if (mode === "window") return (entry.points ?? cornersOf(entry.box)).every(inside);
-      return entry.points ? lineTouches(entry.points) : lassoTouches(entry.box, quad);
+      if (entry.points) return lineTouches(entry.points);
+      if (!lassoTouches(entry.box, quad)) return false;
+      const shape = entry.item.kind === "shape" ? shapes.get(entry.item.id) : undefined;
+      return !shape || shapeTouchesRing(shape, quad);
     })
     .map((entry) => entry.item);
   return expandGroups(groupsOfSheet(input.groups, input.sheet.id), uniquePicks(hits));

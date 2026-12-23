@@ -29,7 +29,7 @@ describe("the bar's verbs off the plan", () => {
   it("gives a pick from a table or a page Plot draws Move to Sheet, Send to closet, Typical and Delete, not Duplicate", () => {
     expect(selectionBarButtons(five).map((b) => b.id)).toEqual(["move-sheet", "closet", "typical", "status", "delete"]);
     expect(selectionWord(five)).toBe("5 Blocks");
-    expect(selectionBarButtons({ ...five, onPlan: true }).map((b) => b.id)).toEqual(["move-sheet", "duplicate", "closet", "typical", "status", "delete"]);
+    expect(selectionBarButtons({ ...five, onPlan: true }).map((b) => b.id)).toEqual(["move-sheet", "duplicate", "closet", "typical", "status", "delete", "more"]);
     // Older callers pass no onPlan: the plan's bar is unchanged.
     const { onPlan: _skip, ...plan } = five;
     expect(selectionBarButtons(plan).map((b) => b.id)).toContain("duplicate");

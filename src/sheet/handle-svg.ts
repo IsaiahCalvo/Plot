@@ -6,8 +6,8 @@ import { cursorForHandle } from "./handle-drag.ts";
 
 /**
  * Paints the shared handle kit (handle-kit.ts) into a paper SVG: Survey's
- * dashed frame, round corners, edge pills, the rotate handle on its stem, and
- * Visio's pin. Every size is a screen-pixel size turned into paper units, so
+ * dashed frame over a light blue wash, round corners, edge pills, the rotate
+ * handle below the frame, and Visio's pin. Every size is a screen-pixel size turned into paper units, so
  * the camera leaves it the same on screen at every zoom.
  *
  * `own` writes the attributes that say who owns a grabber: a Shape
@@ -65,7 +65,7 @@ export function kitSvg(input: KitPaint): string {
   const hit = new Map([...clearBody(tiled.rects, items, body, base, kept), ...pinRects].map((rect) => [rect.id, rect]));
   const deg = input.turn?.deg ?? 0;
   // Survey: each resize grabber's cursor points the way it pulls on screen, so it turns with the box.
-  const cursor = (handle: Handle): string => (deg && isBoxHandle(handle) ? ` style="cursor:${cursorForHandle(handle.id, deg)}"` : "");
+  const cursor = (handle: Handle): string => (isBoxHandle(handle) ? ` style="cursor:${cursorForHandle(handle.id, deg).replaceAll('"', "&quot;")}"` : "");
   const padRect = (handle: Handle, cls: string, round: number): string => {
     const r = hit.get(handle.id);
     if (!r) return "";
@@ -77,16 +77,13 @@ export function kitSvg(input: KitPaint): string {
     return `<rect class="handle-grab handle-pad kit-pad${cls}" ${input.own(handle)} x="${x - w / 2}" y="${y - h / 2}" width="${w}" height="${h}" rx="${Math.min(w, h) * round}"${cursor(handle)} />`;
   };
   const parts: string[] = [];
+  const b = kitFrame(input.box);
+  // Survey: every pick takes a light blue wash; a mark whose own line is its frame shows no dashes over it.
+  parts.push(`<rect class="kit-wash" x="${b.xIn * input.px}" y="${b.yIn * input.px}" width="${b.widthIn * input.px}" height="${b.heightIn * input.px}" />`);
   if (input.frame) {
-    const b = kitFrame(input.box);
     parts.push(
       `<rect class="select-frame kit-frame" x="${b.xIn * input.px}" y="${b.yIn * input.px}" width="${b.widthIn * input.px}" height="${b.heightIn * input.px}" stroke-width="${fixed(2)}" stroke-dasharray="${fixed(4)} ${fixed(4)}" />`,
     );
-  }
-  if (rotate) {
-    const top = at(rotate);
-    const stemFrom = kitFrame(input.box).yIn * input.px;
-    parts.push(`<line class="kit-stem" x1="${top.x}" y1="${stemFrom}" x2="${top.x}" y2="${top.y}" stroke-width="${u(1)}" />`);
   }
   // Pads first, so each grabber paints over its own pad and wins a direct hit.
   for (const handle of box) parts.push(padRect(handle, "", 0.25));
@@ -94,11 +91,13 @@ export function kitSvg(input: KitPaint): string {
   if (rotate) {
     const p = at(rotate);
     const icon = u(KIT.rotateIcon);
+    // The way to the same spot above the frame (turn-side.ts).
+    const flip = (b.yIn * 2 + b.heightIn - rotate.yIn * 2) * input.px;
     parts.push(
-      `<g class="kit-rotate">` +
+      `<g class="kit-rotate" data-flip="${flip}">` +
         padRect(rotate, " kit-rotate-pad", 0.5) +
         `<circle class="handle handle-rotate" ${input.own(rotate)} cx="${p.x}" cy="${p.y}" r="${u(KIT.rotateR)}" stroke-width="${u(KIT.ring)}" />` +
-        `<g class="kit-rotate-icon-at"><svg class="kit-rotate-icon" x="${p.x - icon / 2}" y="${p.y - icon / 2}" width="${icon}" height="${icon}" viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/></svg></g>` +
+        `<g class="kit-rotate-icon-at"><svg class="kit-rotate-icon" x="${p.x - icon / 2}" y="${p.y - icon / 2}" width="${icon}" height="${icon}" viewBox="0 0 24 24"><path d="M22 12l-3 3-3-3M2 12l3-3 3 3M19.016 14v-1.95A7.05 7.05 0 0 0 8 6.22M16.016 17.845A7.05 7.05 0 0 1 5 12.015V10M5 10V9M19 15v-1"/></svg></g>` +
         `</g>`,
     );
   }

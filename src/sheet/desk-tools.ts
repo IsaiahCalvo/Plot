@@ -16,12 +16,16 @@ import { markSlotDirty } from "../shell/paint-slots.ts";
 import { snapStraight } from "../document/geom.ts";
 import { isTextEntryTarget } from "../document/history.ts";
 import { inCard, ownsKeys, walksList } from "../shell/own-keys.ts";
-import { isLayerHidden, isLayerLocked } from "../document/layers.ts";
+import { isDeviceLocked, isLayerHidden, isLayerLocked } from "../document/layers.ts";
 import { cycleStackPick, devicesAt, itemOfKey, pickStack, shapesUnder } from "./stack-pick.ts";
 import { deskSheet } from "./object-view.ts";
 import { pickFrame } from "./frame-pick.ts";
 import { clearPlaceGhost, paintPlaceGhost } from "./place-ghost.ts";
-import { expandGroups, isMemberPick, pickByMarquee, selectedDeviceIds, selectionItems, togglePick } from "../document/select.ts";
+import { clickWithKeys, expandGroups, isMemberPick, pickByMarquee, selectedDeviceIds, selectionItems } from "../document/select.ts";
+import { hasSolidMiddle } from "../document/shape-outline.ts";
+import { watchFlip } from "./marquee-flip.ts";
+import { gestureLook } from "./gesture-look.ts";
+import { inMoveZone } from "./move-zone.ts";
 import { deviceBox, frameMiddle, frameToPaper, isClosedGeom, isTurnedRectangle, keepsTurn, paperToFrame, rotateShapeAbout, shapeBox, shapeFrame, shownBox, type Box, type Shape, type ShapeEnd, type ShapeFrame } from "../document/shapes.ts";
 import { beginGroupTurn, endGroupTurn, setGroupTurn } from "./group-turn.ts";
 import { kitTurnOf } from "./handle-svg.ts";
@@ -37,7 +41,7 @@ function turnBy(x: number, y: number, deg: number): { x: number; y: number } {
 function uprightOf(shape: Shape, frame: ShapeFrame): Shape {
   return rotateShapeAbout(shape, -frame.deg, frameMiddle(frame));
 }
-import { reachOf, holdDelta, shapePaintBox } from "../document/frame-hold.ts";
+import { reachOf, holdDelta, placedDeviceBox, shapePaintBox } from "../document/frame-hold.ts";
 import { noteDragHeld } from "../document/frame-keep.ts";
 import { alignGuides, edgeLines, edgePull, guidesSvg, type GuideLine } from "./smart-guides.ts";
 import { cornerOf } from "./handle-drag.ts";
@@ -109,6 +113,10 @@ import {
   bindUnderlayPlacement,
   repaintCalibrateForm,
 } from "./desk-underlay.ts";
+import { erasedWhole } from "../document/draw.ts";
+import { chromeState, eraseRadiusIn } from "../shell/chrome-state.ts";
+import { leavesPicked } from "./draft-look.ts";
+import { clearErase, eraseCursor, lightErased, paintEraseTrail } from "./erase-look.ts";
 import {
   addDrawPoint,
   appendStreamPoint,
@@ -122,6 +130,7 @@ import {
   currentDrawSession,
   drawHint,
   drawsByDragOut,
+  setTypedCallout,
   ensureDrawSession,
   finishDraw,
   isMatchMode,
@@ -136,13 +145,16 @@ import {
   updateDragOut,
   type DrawCommit,
   type DeskTool,
+  FINISH_TICK_PX,
+  finishSpots,
+  isDrafting,
 } from "./draw-ui.ts";
 import { deviceFrameBox, markPrehighlight, paintedDeviceBox, paintPickOverlay, renderResizeDialogHtml, selectionBox } from "./select-ui.ts";
 import { viewportBoxInches, type DeskFocus } from "./title-block.ts";
 import { viewportInchesFromClient } from "./desk.ts";
 import { bindTrimHover } from "./trim-hover.ts";
 import { bindEditCommand } from "./edit-pointer.ts";
-import { editShapeTextInPlace, isEditingText, openTextEditor } from "./text-edit.ts";
+import { editShapeTextInPlace, isEditingText, onTextEditChange, openTextEditor } from "./text-edit.ts";
 import { DEFAULT_TEXT_SIZE_PT, firstTextSizePt } from "../document/text-size.ts";
 import { paintForTool } from "../document/tool-settings.ts";
 import { toolSettings } from "./tool-settings-client.ts";
@@ -327,6 +339,14 @@ export function bindUnderlay(input: {
     }, INK_SHAPE_HOLD_MS);
   };
   let eraseSwipe: ScalePoint[] | null = null;
+  let erasePress: { x: number; y: number } | null = null;
+  eraseCursor(input.desk, input.tool === "erase");
+  /** Survey's band along the drag, and the marks it will take whole lit up. */
+  const paintErase = (): void => {
+    if (!eraseSwipe || !drawOverlay) return;
+    paintEraseTrail(drawOverlay, eraseSwipe, eraseRadiusIn(), worldScale());
+    lightErased(input.desk, erasedWhole(input.sheet, eraseSwipe, chromeState().eraseWhole, eraseRadiusIn()));
+  };
 
   // Read at event time: a patch paint moves the document on without a rebind.
   const liveDevices = () => input.document?.devices ?? [];
@@ -347,7 +367,7 @@ export function bindUnderlay(input: {
     }
     const readout = input.root.querySelector<HTMLElement>("[data-command-readout]");
     if (readout) {
-      const drag = isEditingText() ? null : currentDragOut();
+      const drag = isEditingText() || tool === "callout" ? null : currentDragOut();
       readout.textContent = drag ? commandReadout(drag.start, drag.current) : "";
     }
     const hint = input.root.querySelector(".desk-hint");
@@ -472,6 +492,7 @@ export function bindUnderlay(input: {
       return;
     }
     const r = resizing;
+    gestureLook(true);
     // Along the plan's axes: a turned view's handle pulls the way it looks.
     const plan = screenDeltaToPlan(event.clientX - r.startX, event.clientY - r.startY);
     // Survey: on a turned Device the corner pulls along the symbol's own sides.
@@ -538,6 +559,7 @@ export function bindUnderlay(input: {
       return;
     }
     resizing = null;
+    gestureLook(false);
     paintDeviceSize(null);
     window.removeEventListener("pointermove", applyDeviceResize);
     window.removeEventListener("pointerup", endDeviceResize);
@@ -646,6 +668,16 @@ export function bindUnderlay(input: {
         focus: input.focus,
       }),
   });
+  /** Shift adds, Alt takes away; null when neither key is down (Survey's rule, document/select.ts). */
+  const keyedPick = (event: PointerEvent, item: PickItem): PickItem[] | null =>
+    input.document
+      ? clickWithKeys({
+          existing: selectionItems(input.document.selection),
+          item,
+          groups: (input.document.groups ?? []).filter((group) => group.sheetId === input.sheet.id),
+          keys: event,
+        })
+      : null;
   /** Sheet mode: a Device press picks the Viewport frame and drops any other pick (frame-pick.ts). */
   const pickFrameNotDevice = (): void => {
     if (input.document && input.document.selection.kind !== "none") input.onSelectItems?.([]);
@@ -717,7 +749,8 @@ export function bindUnderlay(input: {
     }
     // Drag-out tools belong to `bindDrawGestures` now. Version 1's click-per-point
     // path stays only for the tools that genuinely need more than one press:
-    // Polyline, Polygon, Arc, Callout and the three-point Circle.
+    // Polyline, Polygon, Arc and the three-point Circle.
+    if (event.target instanceof Element && event.target.closest("[data-text-editor]")) return;
     if (
       isClickDrawTool(tool) &&
       !drawsByDragOut(tool, input.circleConstruction ?? "radius") &&
@@ -747,6 +780,15 @@ export function bindUnderlay(input: {
         return;
       }
       const raw = pointFromEvent(event);
+      const onTick = (point: ScalePoint, px: number): boolean =>
+        finishSpots(currentDrawSession()).some((spot) => Math.hypot(spot.xIn - point.xIn, spot.yIn - point.yIn) * PX_PER_IN * worldScale() <= px);
+      if (onTick(raw, FINISH_TICK_PX)) {
+        lastDrawPress = null;
+        event.preventDefault();
+        event.stopPropagation();
+        commitDraw(finishDraw());
+        return;
+      }
       const view = viewportBoxInches(input.sheet);
       if (offCanvas(input.sheet, raw.xIn, raw.yIn)) {
         event.preventDefault();
@@ -776,7 +818,8 @@ export function bindUnderlay(input: {
         refreshDraw();
         return;
       }
-      commitDraw(addDrawPoint(at));
+      // The snap brought the press onto the tick's own point.
+      commitDraw(onTick(at, 1) ? finishDraw() : addDrawPoint(at));
       return;
     }
     if (
@@ -788,6 +831,8 @@ export function bindUnderlay(input: {
     ) {
       const point = pointFromEvent(event);
       eraseSwipe = [point];
+      erasePress = { x: event.clientX, y: event.clientY };
+      paintErase();
       viewport.setPointerCapture(event.pointerId);
       event.preventDefault();
       event.stopPropagation();
@@ -867,7 +912,8 @@ export function bindUnderlay(input: {
     if (textSelect instanceof HTMLElement && textSelect.dataset.textShape && (input.tool ?? "select") === "select") {
       event.preventDefault();
       event.stopPropagation();
-      input.onSelectItems?.([{ kind: "shape", id: textSelect.dataset.textShape }]);
+      const words = { kind: "shape" as const, id: textSelect.dataset.textShape };
+      input.onSelectItems?.(keyedPick(event, words) ?? [words]);
       return;
     }
     const shapeHit = event.target instanceof Element ? event.target.closest("[data-shape-id]") : null;
@@ -878,7 +924,7 @@ export function bindUnderlay(input: {
       event.preventDefault();
       event.stopPropagation();
       const item = { kind: "shape" as const, id: shapeId };
-      input.onSelectItems?.(event.shiftKey && input.document ? togglePick(selectionItems(input.document.selection), item) : [item]);
+      input.onSelectItems?.(keyedPick(event, item) ?? [item]);
       return;
     }
     const fromTarget = event.target instanceof Element ? event.target.closest("[data-device-id]") : null;
@@ -893,10 +939,11 @@ export function bindUnderlay(input: {
         pickFrameNotDevice();
         return;
       }
-      // Review 8: Shift and a click adds a Device to the pick or takes it out,
-      // as Visio, AutoCAD and Rayon do; it never starts a drag (device-drag.ts).
-      if (event.shiftKey && input.document) {
-        input.onSelectItems?.(togglePick(selectionItems(input.document.selection), { kind: "device", id: deviceHit.dataset.deviceId }));
+      // Survey's keys: Shift and a click adds the Device, Alt and a click takes it
+      // out, and neither starts a drag (device-drag.ts).
+      const keyed = keyedPick(event, { kind: "device", id: deviceHit.dataset.deviceId });
+      if (keyed) {
+        input.onSelectItems?.(keyed);
         return;
       }
       // A picked Device anywhere in the stack under the press keeps the pick, so
@@ -910,17 +957,14 @@ export function bindUnderlay(input: {
       if (!held) {
         input.onSelectItems?.([itemOfKey(key)]);
       }
-      const press = { x: event.clientX, y: event.clientY, pointerId: event.pointerId, altKey: event.altKey };
+      const press = { x: event.clientX, y: event.clientY, pointerId: event.pointerId };
       const onUp = (up: PointerEvent): void => {
         if (up.pointerId !== press.pointerId) return;
         window.removeEventListener("pointerup", onUp, true);
         if (Math.hypot(up.clientX - press.x, up.clientY - press.y) > 3) return;
-        const next = cycleStackPick({ x: press.x, y: press.y, altKey: press.altKey, current: key, stack });
-        if (next) {
-          input.onSelectItems?.([itemOfKey(next)]);
-        } else if (held && picked.length > 1) {
-          input.onSelectItems?.([itemOfKey(key)]);
-        }
+        // Survey: a click on one of several picked things keeps them all.
+        const next = held && picked.length > 1 ? null : cycleStackPick({ x: press.x, y: press.y, current: key, stack });
+        if (next) input.onSelectItems?.([itemOfKey(next)]);
       };
       window.addEventListener("pointerup", onUp, true);
       return;
@@ -1008,6 +1052,7 @@ export function bindUnderlay(input: {
     }
     if (eraseSwipe) {
       eraseSwipe = [...eraseSwipe, pointFromEvent(event)];
+      paintErase();
       return;
     }
     if (isClickDrawTool(tool) && !calibrate.session) {
@@ -1055,18 +1100,14 @@ export function bindUnderlay(input: {
     }
     if (eraseSwipe) {
       const path = eraseSwipe;
+      const from = erasePress;
       eraseSwipe = null;
-      if (path.length >= 2) {
-        const travel = Math.hypot(path[path.length - 1]!.xIn - path[0]!.xIn, path[path.length - 1]!.yIn - path[0]!.yIn);
-        if (travel > 0.08) {
-          input.onPartialErase?.(path);
-          return;
-        }
-      }
-      const start = path[0];
-      if (start) {
-        input.onEraseAt?.(start.xIn, start.yIn);
-      }
+      clearErase(input.desk, drawOverlay);
+      // A cancelled press (a second finger, a lost pointer) takes nothing.
+      if (event?.type === "pointercancel") return;
+      const still = !event || !from || Math.hypot(event.clientX - from.x, event.clientY - from.y) <= CLICK_VS_DRAG_PX;
+      if (still) input.onEraseAt?.(path[0]!.xIn, path[0]!.yIn);
+      else input.onPartialErase?.(path);
       return;
     }
     if (bending && event) {
@@ -1122,6 +1163,8 @@ export function bindDrawGestures(input: {
   onDraw?: (commit: DrawCommit) => void;
   /** True when a tool was released, so this Esc is spent and the mode stays (round 7 review). */
   onReleaseTool?: () => boolean | void;
+  /** Let go of the mark the tool drew last. */
+  onDropPick?: () => void;
 }): () => void {
   const tool = input.tool;
   if (!isDrawTool(tool) || !isDragOutTool(tool)) {
@@ -1185,9 +1228,16 @@ export function bindDrawGestures(input: {
     const commit = commitDragOut({ pointerId, point: start ?? resolve(event), zoom: input.zoom() });
     // A single snap (END, MID...) armed for the second click was used by this release.
     spendSnapOverride();
-    if (commit && commit.type === "drawText" && !commit.text) {
+    if (commit && (commit.type === "drawText" || commit.type === "drawCallout") && !commit.text) {
       // A Text box drawn by drag still has to be told what it says.
       askShapeTextIn(commit, input.sheet, (text) => input.onDraw?.({ ...commit, text }));
+      // The box or leader he let go of is no longer being measured.
+      document.querySelector("[data-command-readout]")?.replaceChildren();
+      const stop = onTextEditChange(() => {
+        if (isEditingText()) return;
+        stop();
+        repaint();
+      });
     } else if (commit) {
       input.onDraw?.(commit);
     }
@@ -1202,6 +1252,8 @@ export function bindDrawGestures(input: {
     cancelDragOut();
     arm();
     repaint();
+    // The last mark's handles stepped aside for this draft; the pick goes with it, as in Survey.
+    input.onDropPick?.();
   };
 
   const onKeyDown = (event: KeyboardEvent): void => {
@@ -1250,6 +1302,8 @@ export function bindDrawGestures(input: {
     if (event.button !== 0 || calibrate.session) {
       return;
     }
+    // A press in the box being typed in, or on its cross and tick, is not a new mark.
+    if (event.target instanceof Element && event.target.closest("[data-text-editor]")) return;
     const raw = pointFrom(event);
     const view = viewportBoxInches(input.sheet);
     if (offCanvas(input.sheet, raw.xIn, raw.yIn)) {
@@ -1345,6 +1399,7 @@ function askShapeTextIn(commit: DrawCommit, sheet: Sheet, onDone: (text: string)
     sizePt: paintForTool(toolSettings(), commit.type === "drawCallout" ? "callout" : "text").sizePt ?? firstTextSizePt(sheet),
     regular: true,
   };
+  setTypedCallout(commit.type === "drawCallout" ? { tip: commit.tip, origin: { xIn: box.xIn, yIn: box.yIn } } : null);
   openTextEditor({ box, seed: "", label: commit.type === "drawCallout" ? "Callout text" : "Text box text", onCommit: onDone });
 }
 
@@ -1367,6 +1422,8 @@ type EditDrag =
       paints: Box[];
       held: boolean;
     }
+  /** A pick of Shapes and Devices together, or Devices dragged by the bare plan between them (Survey's group move). */
+  | { kind: "pickMove"; items: PickItem[]; origin: ScalePoint; start: ScalePoint; moved: boolean; dx: number; dy: number; box: Box | null; targets: Box[]; paints: Box[]; held: boolean }
   | { kind: "resize"; id: string; handle: HandleId; box: Box; grab: ScalePoint; pad: { x: number; y: number }; press: ScalePoint; moved: boolean; pin: Pin; frame: ShapeFrame; targets?: Box[]; lines?: GuideLine[] }
   | { kind: "rotate"; id: string; center: ScalePoint; from: number; /** The Shape's own turn at the press. */ start: number; press: ScalePoint; moved: boolean; applied: number; key: string; framed: boolean }
   /** Visio's pin, dragged to a new spot on its box (selection-handles ruling 2). */
@@ -1391,7 +1448,8 @@ type EditDrag =
   /** The box around a multi-selection: a corner scales the pick, a turn zone turns it. */
   | { kind: "groupScale"; anchor: ScalePoint; far: ScalePoint; middle: ScalePoint; corner: ScalePoint; press: ScalePoint; moved: boolean; last: number; lastY: number; flipX: boolean; flipY: boolean; handle: HandleId; least: { x: number; y: number } }
   | { kind: "groupRotate"; center: ScalePoint; from: number; /** A lone Device's turn at the press; 0 for a pick of several. */ start: number; press: ScalePoint; moved: boolean; last: number; key: string }
-  | { kind: "marquee"; start: ScalePoint; live: boolean; shiftKey: boolean; altKey: boolean; tap?: { x: number; y: number } };
+  /** `flip`: Space swapped Window and Crossing. `onMark`: the press picked a mark, so a plain click keeps that pick. */
+  | { kind: "marquee"; start: ScalePoint; last: ScalePoint; live: boolean; flip: boolean; onMark: boolean; shiftKey: boolean; altKey: boolean; tap?: { x: number; y: number } };
 
 /**
  * Selection and editing: move, resize, rotate, endpoint drag, bend, marquee and
@@ -1401,8 +1459,12 @@ type EditDrag =
  * release reports `normal`, which is spec 8's granularity rule and item 30.
  */
 export type PickTransform =
+  | { readonly verb: "move"; readonly dxIn: number; readonly dyIn: number }
   | { readonly verb: "scale"; readonly ratio: number; readonly origin: ScalePoint; readonly ratioY?: number; readonly flipX?: boolean; readonly flipY?: boolean }
   | { readonly verb: "rotate"; readonly deg: number; readonly center: ScalePoint; readonly turnDevices?: boolean };
+
+/** Presses a handle gave back to the drawing tool. */
+const passedOn = new WeakSet<Event>();
 
 export function bindShapeEditing(input: {
   viewport: HTMLElement;
@@ -1421,7 +1483,7 @@ export function bindShapeEditing(input: {
   onSetShapeEnd?: (id: string, end: ShapeEnd, point: ScalePoint, policy: EditPolicy) => void;
   onBendShape?: (id: string, mid: ScalePoint | null, policy: EditPolicy) => void;
   onEditVertex?: (id: string, op: VertexOp, policy: EditPolicy) => void;
-  /** Scale or turn the whole pick, from where it was when the drag began. */
+  /** Move, scale or turn the whole pick, from where it was when the drag began. */
   onTransformPick?: (edit: PickTransform, policy: EditPolicy) => void;
   /** Save a lone Device's pin (Visio's LocPin), or null to put it back to its Block's. */
   onSetDevicePin?: (deviceId: string, pin: DevicePin | null) => void;
@@ -1441,7 +1503,10 @@ export function bindShapeEditing(input: {
   onEditCancel?: () => void;
   onEditEnd?: () => void;
 }): () => void {
-  if ((input.tool ?? "select") !== "select") {
+  // With a drawing tool on, the mark it just drew keeps live handles (Survey): a press on a handle
+  // resizes it, and a press anywhere else draws the next one.
+  const armed = isDrawTool(input.tool) && leavesPicked(input.tool);
+  if (input.tool !== "select" && !armed) {
     return () => {};
   }
   // Read at event time: a patch paint moves the document on without a rebind.
@@ -1475,13 +1540,14 @@ export function bindShapeEditing(input: {
     resolveDrawPoint({ cursor: pointFrom(event), sheet: input.sheet, devices: liveDevices(), zoom: feelZoom(), shift: event.shiftKey }).point;
 
   /**
-   * The middle of a hollow Shape, picked in geometry rather than by the DOM: the
-   * fat hit target is a stroke, so nothing is painted across a rectangle's inside
-   * for a press to land on. `interiorShapeUnderPointer` holds the rule.
+   * The middle of a filled Shape, picked in geometry rather than by the DOM: the
+   * fat hit target is a stroke, so nothing is painted across its inside for a
+   * press to land on. A Shape with no Fill is picked by its line alone, as in
+   * Survey (SVGAnnotationLayer `hasFill ? 'all' : 'stroke'`).
    */
   const interiorPick = (point: ScalePoint): string | null => {
     const visible = input.sheet.shapes.filter(
-      (shape) => !isLayerHidden(input.sheet.layerStates, shape.layerId) && !isLayerLocked(input.sheet.layerStates, shape.layerId),
+      (shape) => hasSolidMiddle(shape) && !isLayerHidden(input.sheet.layerStates, shape.layerId) && !isLayerLocked(input.sheet.layerStates, shape.layerId),
     );
     return interiorShapeUnderPointer({ shapes: visible, point, zoom: feelZoom() })?.id ?? null;
   };
@@ -1496,18 +1562,18 @@ export function bindShapeEditing(input: {
     // A pick box's corner is not a new point either: Survey's group resize reads the pointer as it is
     // (useSVGInteraction "group-resize"). With the drawing's 16 px snap the corner leapt 12 px and then
     // stood still for 20 (drag trace, 2026-11-09). A lone box's handle has its own 6 px edge snap (resizeTarget).
-    kind === "marquee" || kind === "move" || kind === "rotate" || kind === "groupRotate" || kind === "groupScale" || kind === "resize" ? pointFrom(event) : snapped(event);
+    kind === "marquee" || kind === "move" || kind === "pickMove" || kind === "rotate" || kind === "groupRotate" || kind === "groupScale" || kind === "resize" ? pointFrom(event) : snapped(event);
 
   const shapeOf = (id: string) => input.sheet.shapes.find((shape) => shape.id === id) ?? null;
 
-  /** A click on overlapping Shapes that does not travel: Alt, or a second click on the spot, picks the next one down. */
+  /** A click on overlapping Shapes that does not travel: a second click on the spot picks the next one down. */
   const cycleOnRelease = (event: PointerEvent, current: string, stack: readonly string[]): void => {
-    const press = { x: event.clientX, y: event.clientY, pointerId: event.pointerId, altKey: event.altKey };
+    const press = { x: event.clientX, y: event.clientY, pointerId: event.pointerId };
     const onUp = (up: PointerEvent): void => {
       if (up.pointerId !== press.pointerId) return;
       window.removeEventListener("pointerup", onUp, true);
       if (Math.hypot(up.clientX - press.x, up.clientY - press.y) > 3) return;
-      const next = cycleStackPick({ x: press.x, y: press.y, altKey: press.altKey, current, stack });
+      const next = cycleStackPick({ x: press.x, y: press.y, current, stack });
       if (next) input.onSelectItems?.([itemOfKey(next)]);
     };
     window.addEventListener("pointerup", onUp, true);
@@ -1685,12 +1751,12 @@ export function bindShapeEditing(input: {
    */
   const feelZoom = (): number => (screenScale() * PX_PER_IN) / 96;
 
-  const paintMarquee = (start: ScalePoint, current: ScalePoint | null): void => {
+  const paintMarquee = (start: ScalePoint, current: ScalePoint | null, flip = false): void => {
     if (input.overlay) {
       paintPickOverlay(
         input.overlay,
         input.sheet,
-        current ? { kind: "rect", x0: start.xIn, y0: start.yIn, x1: current.xIn, y1: current.yIn } : null,
+        current ? { x0: start.xIn, y0: start.yIn, x1: current.xIn, y1: current.yIn, flip } : null,
         screenScale(),
         liveViewportTurn(),
       );
@@ -1700,7 +1766,7 @@ export function bindShapeEditing(input: {
       markPrehighlight(input.viewport, null);
       return;
     }
-    const would = pickByMarquee({ sheet: input.sheet, devices: liveDevices(), groups: liveGroups(), x0: start.xIn, y0: start.yIn, x1: current.xIn, y1: current.yIn, turnDeg: liveViewportTurn() });
+    const would = pickByMarquee({ sheet: input.sheet, devices: liveDevices(), groups: liveGroups(), x0: start.xIn, y0: start.yIn, x1: current.xIn, y1: current.yIn, turnDeg: liveViewportTurn(), flip });
     markPrehighlight(input.viewport, would.items);
   };
 
@@ -1795,7 +1861,40 @@ export function bindShapeEditing(input: {
     return { xIn: x0, yIn: y0, widthIn: x1 - x0, heightIn: y1 - y0 };
   };
 
+  /** How far a move drag has gone: Ortho, the smart guides and the Viewport's edge all have their say. */
+  const travelOf = (state: { origin: ScalePoint; box: Box | null; targets: Box[]; paints: Box[] }, point: ScalePoint, event: PointerEvent): { dx: number; dy: number; lines: readonly GuideLine[]; held: boolean } => {
+    // Rayon's smart guides: the travel is pulled onto the nearest alignment
+    // with the rest of the Sheet, and the magenta guides say which. Alt skips.
+    let dx = point.xIn - state.origin.xIn;
+    let dy = point.yIn - state.origin.yIn;
+    // AutoCAD's Ortho (F8; Shift, pressed at any time in the drag, flips it):
+    // the move holds level or plumb on screen, whichever it has traveled furthest along (audit 16).
+    const locked = orthoNow(event.shiftKey);
+    if (locked) {
+      const seen = planDeltaToScreen(dx, dy);
+      const square = Math.abs(seen.dx) >= Math.abs(seen.dy) ? screenDeltaToPlan(seen.dx, 0) : screenDeltaToPlan(0, seen.dy);
+      dx = square.dx;
+      dy = square.dy;
+    }
+    let lines: readonly GuideLine[] = [];
+    if (state.box && !event.altKey && !locked) {
+      const moving = { ...state.box, xIn: state.box.xIn + dx, yIn: state.box.yIn + dy };
+      const guide = alignGuides(moving, state.targets, GUIDE_PULL_PX / (PX_PER_IN * screenScale()));
+      dx += guide.dx;
+      dy += guide.dy;
+      lines = guide.lines;
+    }
+    // The pick stops at the Viewport's edge, whole (frame-hold.ts).
+    const hold = holdDelta(state.paints, dx, dy, reachOf(input.sheet));
+    return { dx: hold.dxIn, dy: hold.dyIn, lines, held: hold.held };
+  };
+
   const onMove = (event: PointerEvent): void => {
+    dragTo(event);
+    if (drag && drag.kind !== "marquee" && drag.kind !== "pin" && drag.moved) gestureLook(true);
+  };
+
+  const dragTo = (event: PointerEvent): void => {
     if (!drag || pointerId === null || event.pointerId !== pointerId) {
       return;
     }
@@ -1815,7 +1914,8 @@ export function bindShapeEditing(input: {
         return;
       }
       drag.live = true;
-      paintMarquee(drag.start, point);
+      drag.last = point;
+      paintMarquee(drag.start, point, drag.flip);
       return;
     }
     if (drag.kind === "groupScale" || drag.kind === "groupRotate") {
@@ -1858,39 +1958,31 @@ export function bindShapeEditing(input: {
         return;
       }
       // Before the first write moves them: the picture left home is of the Shapes where they were.
-      if (!drag.moved) startCopyWatch(drag.ids, event);
+      if (!drag.moved) startCopyWatch(drag.ids.map((id) => ({ kind: "shape", id })), event);
       copying?.keys.see(event);
       drag.moved = true;
-      // Rayon's smart guides: the travel is pulled onto the nearest alignment
-      // with the rest of the Sheet, and the magenta guides say which. Alt skips.
-      let dx = point.xIn - drag.origin.xIn;
-      let dy = point.yIn - drag.origin.yIn;
-      // AutoCAD's Ortho (F8; Shift, pressed at any time in the drag, flips it):
-      // the move holds level or plumb on screen, whichever it has traveled furthest along (audit 16).
-      const locked = orthoNow(event.shiftKey);
-      if (locked) {
-        const seen = planDeltaToScreen(dx, dy);
-        const square = Math.abs(seen.dx) >= Math.abs(seen.dy) ? screenDeltaToPlan(seen.dx, 0) : screenDeltaToPlan(0, seen.dy);
-        dx = square.dx;
-        dy = square.dy;
-      }
-      let lines: readonly GuideLine[] = [];
-      if (drag.box && !event.altKey && !locked) {
-        const moving = { ...drag.box, xIn: drag.box.xIn + dx, yIn: drag.box.yIn + dy };
-        const guide = alignGuides(moving, drag.targets, GUIDE_PULL_PX / (PX_PER_IN * screenScale()));
-        dx += guide.dx;
-        dy += guide.dy;
-        lines = guide.lines;
-      }
-      // The pick stops at the Viewport's edge, whole (frame-hold.ts).
-      const hold = holdDelta(drag.paints, dx, dy, reachOf(input.sheet));
-      drag.held = hold.held;
-      dx = hold.dxIn;
-      dy = hold.dyIn;
+      const { dx, dy, lines, held } = travelOf(drag, point, event);
+      drag.held = held;
       paintGuides(lines, segmentPillsSvg(drag.origin, { xIn: drag.origin.xIn + dx, yIn: drag.origin.yIn + dy }, screenScale(), sheetScale()));
       input.onMoveShapes?.(drag.ids, dx - drag.applied.dx, dy - drag.applied.dy, "skip");
       drag.applied = { dx, dy };
       drag.start = point;
+      return;
+    }
+    if (drag.kind === "pickMove") {
+      if (!drag.moved && !movedFarEnough(feelZoom(), drag.start, point)) {
+        return;
+      }
+      if (!drag.moved) startCopyWatch(drag.items, event);
+      copying?.keys.see(event);
+      drag.moved = true;
+      const { dx, dy, lines, held } = travelOf(drag, point, event);
+      drag.held = held;
+      drag.dx = dx;
+      drag.dy = dy;
+      const zoom = screenScale();
+      input.onTransformPick?.({ verb: "move", dxIn: dx, dyIn: dy }, "skip");
+      paintGuides(lines, segmentPillsSvg(drag.origin, { xIn: drag.origin.xIn + dx, yIn: drag.origin.yIn + dy }, zoom, sheetScale()), zoom);
       return;
     }
     if (drag.kind === "pin") {
@@ -1998,7 +2090,7 @@ export function bindShapeEditing(input: {
         // Reporting an empty selection as a change repaints the desk on every
         // stray press, and a press that straddles a repaint fires no `click`.
         // Shift, Ctrl or Cmd keeps it: that press adds a riser group or a schedule row to the pick (slice 16).
-        if (selected().length > 0 && !(event.shiftKey || event.ctrlKey || event.metaKey)) {
+        if (!state.onMark && selected().length > 0 && !(event.shiftKey || event.altKey || event.ctrlKey || event.metaKey)) {
           input.onSelectItems?.([]);
         }
         return;
@@ -2014,6 +2106,7 @@ export function bindShapeEditing(input: {
         x1: point.xIn,
         y1: point.yIn,
         turnDeg: liveViewportTurn(),
+        flip: state.flip,
       });
       input.onSelectItems?.(picked.items);
       return;
@@ -2038,6 +2131,26 @@ export function bindShapeEditing(input: {
         }
         input.onMoveShapes?.(state.ids, 0, 0, "normal");
       }
+      return;
+    }
+    if (state.kind === "pickMove") {
+      paintGuides([]);
+      copying?.keys.see(event);
+      const copy = Boolean(copying?.keys.copy());
+      endCopyWatch();
+      if (!state.moved) return;
+      if (state.held) noteDragHeld();
+      if (!state.dx && !state.dy) {
+        input.onEditCancel?.();
+        return;
+      }
+      if (copy) {
+        input.onEditCancel?.();
+        if (dragCopy(state.items, state.dx, state.dy)) return;
+        input.onEditStart?.();
+        input.onEditEnd?.();
+      }
+      input.onTransformPick?.({ verb: "move", dxIn: state.dx, dyIn: state.dy }, "normal");
       return;
     }
     if (state.kind === "pin") {
@@ -2125,9 +2238,9 @@ export function bindShapeEditing(input: {
    * keys can flip it either way until the release, which decides.
    */
   let copying: { keys: CopyWatch; home: ReturnType<typeof homeClones> } | null = null;
-  const startCopyWatch = (ids: readonly string[], event: PointerEvent): void => {
+  const startCopyWatch = (items: readonly PickItem[], event: PointerEvent): void => {
     endCopyWatch();
-    const nodes = ids.flatMap((id) => [...input.viewport.querySelectorAll(`[data-shape-layer] [data-shape-id="${CSS.escape(id)}"]:not(.handle-layer), [data-wipeout-layer] [data-shape-id="${CSS.escape(id)}"], [data-text-layer] [data-text-shape="${CSS.escape(id)}"]`)]);
+    const nodes = items.flatMap(({ kind, id }) => [...input.viewport.querySelectorAll(kind === "device" ? `[data-device-layer] .device-mark[data-device-id="${CSS.escape(id)}"]` : `[data-shape-layer] [data-shape-id="${CSS.escape(id)}"]:not(.handle-layer), [data-wipeout-layer] [data-shape-id="${CSS.escape(id)}"], [data-text-layer] [data-text-shape="${CSS.escape(id)}"]`)]);
     const home = homeClones(nodes);
     const keys = watchCopyKey(isCopyEvent(event), (copy) => home.show(copy));
     home.show(keys.copy());
@@ -2183,13 +2296,24 @@ export function bindShapeEditing(input: {
     if (drag?.kind === "pin" || drag?.kind === "rotate" || drag?.kind === "groupRotate") holdPin(true);
     // A turned frame keeps its pin as a share of its own box, so only an upright box needs the hold.
     if ((drag?.kind === "rotate" && !drag.framed) || drag?.kind === "groupRotate") holdPinAt(drag.key, drag.center, true);
+    if (drag?.kind === "marquee" && !drag.tap) {
+      unflip = watchFlip(() => {
+        if (drag?.kind !== "marquee") return;
+        drag.flip = !drag.flip;
+        if (drag.live) paintMarquee(drag.start, drag.last, drag.flip);
+      });
+    }
     window.addEventListener("pointerdown", onOther, true);
     window.addEventListener("pointermove", onMove);
     window.addEventListener("pointerup", finish);
     window.addEventListener("pointercancel", abandon);
   };
 
+  let unflip: (() => void) | null = null;
   const detach = (): void => {
+    unflip?.();
+    unflip = null;
+    gestureLook(false);
     endGroupTurn();
     holdPin(false);
     endTurnHolds();
@@ -2199,14 +2323,96 @@ export function bindShapeEditing(input: {
     window.removeEventListener("pointercancel", abandon);
   };
 
+  const shapeMove = (ids: string[], point: ScalePoint): EditDrag => ({
+    kind: "move",
+    ids,
+    start: point,
+    moved: false,
+    origin: point,
+    applied: { dx: 0, dy: 0 },
+    box: unionBox(ids),
+    targets: guideTargets(ids),
+    paints: ids.map((id) => shapeOf(id)).filter((shape): shape is Shape => shape !== null).map(shapePaintBox),
+    held: false,
+  });
+
+  const hold = (event: PointerEvent, next: EditDrag): void => {
+    drag = next;
+    pointerId = event.pointerId;
+    input.onEditStart?.();
+    attach();
+    event.preventDefault();
+    event.stopPropagation();
+  };
+  const startShapeMove = (event: PointerEvent, point: ScalePoint, ids: string[]): void => hold(event, shapeMove(ids, point));
+  const startPickMove = (event: PointerEvent, point: ScalePoint): void => {
+    const items = selected();
+    const paints = items.flatMap((item): Box[] => {
+      const shape = item.kind === "shape" ? shapeOf(item.id) : null;
+      if (shape) return [shapePaintBox(shape)];
+      const device = item.kind === "device" ? liveDevices().find((entry) => entry.id === item.id) : undefined;
+      const box = device ? placedDeviceBox(device) : null;
+      return box ? [box] : [];
+    });
+    hold(event, { kind: "pickMove", items, origin: point, start: point, moved: false, dx: 0, dy: 0, box: pickBox(), targets: guideTargets(items.map((item) => item.id)), paints, held: false });
+  };
+
+  /** True inside the pick's own box, a little past it: Survey's move zone. A lone Shape's box turns with it. */
+  const inPickZone = (point: ScalePoint): boolean => {
+    const items = selected().filter((item) => item.kind === "shape" || item.kind === "device");
+    if (items.length === 0 || items.length !== selected().filter((item) => item.kind !== "pathway").length) return false;
+    const stuck = items.some((item) => {
+      const shape = item.kind === "shape" ? shapeOf(item.id) : null;
+      if (shape) return isLayerLocked(input.sheet.layerStates, shape.layerId);
+      const device = item.kind === "device" ? liveDevices().find((entry) => entry.id === item.id) : undefined;
+      return !device || isDeviceLocked(input.sheet.layerStates, device);
+    });
+    if (stuck) return false;
+    const lone = items.length === 1 && items[0]!.kind === "shape" ? shapeOf(items[0]!.id) : null;
+    if (lone) {
+      const frame = shapeFrame(lone);
+      return inMoveZone(frame.box, paperToFrame(frame, point), feelZoom());
+    }
+    const box = pickBox();
+    return box !== null && inMoveZone(box, point, feelZoom());
+  };
+
+  // Survey's cursor rule: the move cursor wherever a press would move the pick, its hollow middle too.
+  const desk = input.viewport.closest<HTMLElement>(".desk");
+  input.viewport.addEventListener("pointermove", (event) => {
+    if (event.buttons !== 0) return;
+    const onGrip = event.target instanceof Element && event.target.closest(".handle, .handle-grab, .viewport-tools") !== null;
+    const over = event.pointerType !== "touch" && !event.shiftKey && !event.altKey && (input.tool ?? "select") === "select" && !onGrip && selected().length > 0 && inPickZone(pointFrom(event));
+    if (desk && desk.hasAttribute("data-over-pick") !== over) desk.toggleAttribute("data-over-pick", over);
+  }, { passive: true });
+
+  /** A click on a handle that does not travel is a point for the tool, so a Line can start at the last one's end. */
+  const passStillClick = (press: PointerEvent): void => {
+    const onUp = (up: PointerEvent): void => {
+      if (up.pointerId !== press.pointerId) return;
+      window.removeEventListener("pointerup", onUp, true);
+      if (!drag) return;
+      if (Math.hypot(up.clientX - press.clientX, up.clientY - press.clientY) > CLICK_VS_DRAG_PX) return;
+      abandon();
+      const init: PointerEventInit = { bubbles: true, cancelable: true, composed: true, pointerId: press.pointerId, pointerType: press.pointerType, isPrimary: true, clientX: press.clientX, clientY: press.clientY, shiftKey: press.shiftKey, altKey: press.altKey, ctrlKey: press.ctrlKey, metaKey: press.metaKey, button: 0 };
+      const again = new PointerEvent("pointerdown", { ...init, buttons: 1 });
+      passedOn.add(again);
+      input.viewport.dispatchEvent(again);
+      window.dispatchEvent(new PointerEvent("pointerup", { ...init, buttons: 0 }));
+    };
+    window.addEventListener("pointerup", onUp, true);
+  };
+
   const onDown = (event: PointerEvent): void => {
     if (event.button !== 0 || calibrate.session) {
       return;
     }
-    // Select owns moving and the marquee. Erase, Trim, Offset, and the draw
-    // tools own the same press, and this capture listener must not swallow it.
-    if ((input.tool ?? "select") !== "select") {
-      return;
+    // Select owns moving and the marquee. A drawing tool owns every press but one on a handle.
+    if (armed) {
+      if (passedOn.has(event) || isDrafting()) return;
+      const grip = event.target instanceof Element ? event.target.closest("[data-handle]") : null;
+      if (!grip || selected().length === 0) return;
+      passStillClick(event);
     }
     if (input.pendingPlacement === true) {
       // He has a Block or a Marker on the end of the pointer, and this press is
@@ -2303,6 +2509,7 @@ export function bindShapeEditing(input: {
         return;
       }
     }
+    if (armed) return;
     const body = devicesAt(event.clientX, event.clientY).length > 0 ? null : target?.closest("[data-shape-id]");
     // A Device, a Marker and the chrome keep their own presses. An Underlay does
     // not: it is the paper under the work, and picking the Shape he drew on top of
@@ -2324,6 +2531,19 @@ export function bindShapeEditing(input: {
     const pressedId = ghostBody ?? inside ?? domId ?? textId ?? (owned ? null : interiorPick(point));
     // Overlapping Shapes cycle as stacked Devices do (stack-pick.ts): a picked one anywhere
     // under the press keeps the pick, so one reached by cycling can be dragged.
+    const keys = event.shiftKey || event.altKey;
+    // Survey: a pick of Shapes and Devices moves as one, whichever of them the press lands on.
+    const byHand = event.pointerType !== "touch" && !keys;
+    const onPicked = (): boolean => {
+      const under = devicesAt(event.clientX, event.clientY);
+      if (under.length > 0) return selected().some((item) => item.kind === "device" && under.includes(item.id));
+      return pressedId !== null && selected().some((item) => item.kind === "shape" && item.id === pressedId);
+    };
+    const hasKind = (kind: PickItem["kind"]): boolean => selected().some((item) => item.kind === kind);
+    if (byHand && hasKind("shape") && hasKind("device") && !target?.closest(".device-label, [data-marker-id], .viewport-tools, .sheet-tools, .notes-frame") && onPicked()) {
+      startPickMove(event, point);
+      return;
+    }
     const stack = pressedId && !ghostBody && !event.shiftKey ? pickStack([], shapesUnder(cyclableShapes(input.sheet), point, feelZoom())) : [];
     const pickedKeys = selected().map((item) => `${item.kind}:${item.id}`);
     const heldKey = stack.find((key) => pickedKeys.includes(key));
@@ -2332,6 +2552,14 @@ export function bindShapeEditing(input: {
       const shape = shapeOf(bodyId);
       const already = selected().some((item) => item.kind === "shape" && item.id === bodyId);
       pickVertex(null);
+      // Survey: Shift and a click adds, Alt and a click takes away, and neither starts a drag.
+      const keyed = clickWithKeys({ existing: selected(), item: { kind: "shape", id: bodyId }, groups: liveGroups().filter((group) => group.sheetId === input.sheet.id), keys: event });
+      if (keyed) {
+        input.onSelectItems?.(keyed);
+        event.preventDefault();
+        event.stopPropagation();
+        return;
+      }
       // Survey: a double-click on a picked polyline, polygon, Zone, Cloud or
       // Callout swaps its vertex grips for the box that scales and turns it,
       // and a second double-click swaps back. One set at a time, so they never
@@ -2353,31 +2581,28 @@ export function bindShapeEditing(input: {
         event.stopPropagation();
         return;
       }
-      const next = event.shiftKey ? togglePick(selected(), { kind: "shape", id: bodyId }) : already ? selected() : [{ kind: "shape" as const, id: bodyId }];
+      const next = already ? selected() : [{ kind: "shape" as const, id: bodyId }];
       // The drag is armed before the selection is reported, because reporting it
       // repaints the desk, and whoever repaints has to know a pointer is already
       // holding this one. A full repaint under a live drag hands the rest of the
       // gesture a desk that is no longer on the page, and its arithmetic then
       // reads a viewport at 0,0 and a zoom from before the repaint.
-      if (shape && !isLayerLocked(input.sheet.layerStates, shape.layerId)) {
+      // Survey (selectModes.js resolveToolPress): a press on a mark that was not picked picks it, and a
+      // drag from there is a box select. Only a picked mark moves. Ctrl or Cmd and a drag still copies it.
+      const boxFromMark = !already && event.pointerType !== "touch" && !isCopyEvent(event);
+      if (boxFromMark) {
+        drag = { kind: "marquee", start: point, last: point, live: false, flip: false, onMark: true, shiftKey: false, altKey: false };
+        pointerId = event.pointerId;
+        input.onEditStart?.();
+        attach();
+      } else if (shape && !isLayerLocked(input.sheet.layerStates, shape.layerId)) {
         const ids = next.filter((item) => item.kind === "shape").map((item) => item.id);
-        drag = {
-          kind: "move",
-          ids,
-          start: point,
-          moved: false,
-          origin: point,
-          applied: { dx: 0, dy: 0 },
-          box: unionBox(ids),
-          targets: guideTargets(ids),
-          paints: ids.map((id) => shapeOf(id)).filter((shape): shape is Shape => shape !== null).map(shapePaintBox),
-          held: false,
-        };
+        drag = shapeMove(ids, point);
         pointerId = event.pointerId;
         input.onEditStart?.();
         attach();
       }
-      if (!event.shiftKey && drag) {
+      if (drag) {
         // Under a live drag only the Shape layers repaint, so the Device frame
         // from the last pick would ride along until release. Drop it now.
         markSlotDirty("devices", "resize");
@@ -2386,7 +2611,7 @@ export function bindShapeEditing(input: {
       }
       // A press on a Shape picked inside its group keeps that pick, so the drag moves it alone.
       const sheetGroups = liveGroups().filter((group) => group.sheetId === input.sheet.id);
-      if (!(already && !event.shiftKey && isMemberPick(sheetGroups, selected()))) input.onSelectItems?.(expandGroups(sheetGroups, next));
+      if (!(already && isMemberPick(sheetGroups, selected()))) input.onSelectItems?.(expandGroups(sheetGroups, next));
       if (stack.length > 0) cycleOnRelease(event, `shape:${bodyId}`, stack);
       event.preventDefault();
       event.stopPropagation();
@@ -2403,11 +2628,19 @@ export function bindShapeEditing(input: {
     if (pressCount(event) >= 2 || hasTouchMoveArmed()) {
       return;
     }
+    // Survey's move zone (KAL-989): with a pick, a press inside its box moves it, the bare middle of a
+    // hollow Shape and the plan between several picked things alike. A mark under the press was asked first.
+    if (byHand && inPickZone(point)) {
+      const ids = selected().every((item) => item.kind !== "device") ? shapeIdsSelected() : [];
+      if (ids.length > 0) startShapeMove(event, point, ids);
+      else startPickMove(event, point);
+      return;
+    }
     pickVertex(null);
     // A finger on bare paper pans (Survey); the marquee is the mouse's. A tap
     // that does not travel still clears the pick, as a click does.
     const tap = event.pointerType === "touch" ? { x: event.clientX, y: event.clientY } : undefined;
-    drag = { kind: "marquee", start: point, live: false, shiftKey: event.shiftKey, altKey: event.altKey, tap };
+    drag = { kind: "marquee", start: point, last: point, live: false, flip: false, onMark: false, shiftKey: event.shiftKey, altKey: event.altKey, tap };
     pointerId = event.pointerId;
     attach();
   };
@@ -2522,7 +2755,9 @@ export function bindShapeEditing(input: {
     }
   };
 
-  input.viewport.addEventListener("pointerdown", onDown, true);
+  // Above the Viewport while a drawing tool is on, so a handle is asked before the tool takes the press.
+  const pressHost = armed ? (input.viewport.parentElement ?? input.viewport) : input.viewport;
+  pressHost.addEventListener("pointerdown", onDown, true);
   window.addEventListener("keydown", onKeyDown, true);
   const unbindPinShow = bindPinShow(input.viewport);
   // Survey's degree box at the turn handle (turn-pill.ts): one Shape or one Device has one angle to type.
@@ -2575,7 +2810,7 @@ export function bindShapeEditing(input: {
     unbindPinShow();
     unbindTurnPill();
     window.removeEventListener(PIN_MOVED_EVENT, onPinMoved);
-    input.viewport.removeEventListener("pointerdown", onDown, true);
+    pressHost.removeEventListener("pointerdown", onDown, true);
     window.removeEventListener("keydown", onKeyDown, true);
   };
 }

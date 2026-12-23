@@ -14,7 +14,7 @@ import type { CrossAppAsset } from "../suite/suite-transfer.ts";
 import { DOCS_VIEWS, docsNavHasActive, docsNavOpenNow, docsViewEmpty, type DocsCounts, type DocsView } from "../shell/home-docs-nav.ts";
 import { ON_THIS_DEVICE, countHtml, sectionSwitchHtml, homeCount, homeCrossAppAssetsHtml, homeBlocksHtml, homeLibraryCountText, homeListHeadHtml, homeNavHtml, homeTitle, homeTypicalsHtml, templateTabsHtml, projectsHtml, type HomeProfile, type HomeProject, type HomeDestination } from "../shell/home.ts";
 import { homeTemplatesCountText, homeTemplatesHtml } from "../shell/job-templates.ts";
-import { archivePageHtml as archiveLedgerHtml, archiveSortHtml, archiveToolsHtml, type ArchiveView, bulkPaneHtml, docPreviewHtml, docRemoteRowHtml, docRowHtml, docTileHtml, editedDate, homeEmptyStateHtml, phoneMetaText, type RowLook } from "../shell/home-docs.ts";
+import { archiveMatches, archivePageHtml as archiveLedgerHtml, archiveSortHtml, archiveToolsHtml, type ArchiveView, bulkPaneHtml, docPreviewHtml, docRemoteRowHtml, docRowHtml, docTileHtml, editedDate, homeEmptyStateHtml, phoneMetaText, type RowLook } from "../shell/home-docs.ts";
 import { phoneShowLabel, showButtonHtml } from "../shell/home-phone.ts";
 import { bulkBarHtml, checkBoxHtml, COLUMN_LABEL, EDITED_CHOICES, LIST_DENSITIES, DEFAULT_COLUMNS, densityRow, filterButtonHtml, filterPopoverHtml, headCheckState, homeLedgerColumns, matchesHomeSearch, relativeTime, selectButtonHtml, viewButtonHtml, type HomeColumn, type HomeDensity, type HomeFilter } from "../shell/home-ledger.ts";
 import { docKey } from "../shell/home-marks.ts";
@@ -419,7 +419,7 @@ export const sortLabels = { name: "File", project: "Project", opened: "Last open
 function documentActionsHtml(view: LandingInput, empty: boolean): string {
   const sort = view.sort ?? "saved";
   const disabled = empty ? " disabled" : "";
-  return `<button type="button" class="p-btn home-export-list" data-export-list aria-label="Export list" title="Export list (CSV)"${disabled}>${icon("sDownload", 11)}<span>Export list</span></button>
+  return `<button type="button" class="p-btn home-export-list" data-export-list aria-label="Export list" title="Export the drawing list as a CSV"${disabled}>${icon("sDownload", 11)}<span>Export list</span></button>
     ${showButtonHtml(phoneShowLabel({
       view: view.docsView ?? "all",
       views: DOCS_VIEWS,
@@ -431,7 +431,7 @@ function documentActionsHtml(view: LandingInput, empty: boolean): string {
       sorts: Object.entries(sortLabels),
       sort,
     }), Boolean(view.loading && empty))}
-    <button type="button" class="p-btn is-primary" data-empty-create>${icon("sPlus", 11)}New / Import</button>`;
+    <button type="button" class="p-btn is-primary" data-empty-create aria-haspopup="dialog">${icon("sPlus", 11)}New / Import</button>`;
 }
 
 /**
@@ -480,7 +480,7 @@ export function ledgerHeadHtml(view: { sort: LandingSort; dir?: LandingSortDir }
 /** Tiles have no columns to head: the head is a row of sorts, then the view switcher (Survey's). */
 function tilesHeadHtml(view: { sort: LandingSort; dir?: LandingSortDir }, extras: LedgerExtras): string {
   const dir = view.dir ?? firstSortDir(view.sort);
-  const sorts = (["name", "opened", "created", "saved", "size"] as const).map((key) =>
+  const sorts = (["name", "opened", "created", "saved", "pages", "size"] as const).map((key) =>
     `<button type="button" class="home-col-sort" data-landing-sort-key="${key}" aria-pressed="${view.sort === key}">${sortLabels[key]}${view.sort === key ? `<span class="home-col-arrow" aria-hidden="true">${dir === "asc" ? "↑" : "↓"}</span>` : ""}</button>`).join("");
   return `<div class="home-cols home-tiles-head" role="presentation"><span class="home-tiles-sorts"><span class="home-tiles-sort-by">Sort by</span>${sorts}</span><span class="home-c-more">${viewButtonHtml(extras.density)}</span></div>`;
 }
@@ -507,7 +507,11 @@ export function renderLandingResultsHtml(
     if (linked) return linked;
     if (!view.query.trim()) return homeEmptyStateHtml({ glyph: "sDoc", line: `No ${title.toLowerCase()} yet`, pad: 48 });
     // Survey's words and way back (DocumentsLedger.jsx emptyNotice): no capital mid-sentence, a quiet Clear search.
-    return homeEmptyStateHtml({ glyph: "sSearch", line: `No ${title.toLowerCase()} match your search`, secondary: { label: "Clear search", attr: "data-home-clear-search" }, pad: 48 });
+    // The heads stay over it, so the card does not change shape as you type (Survey's).
+    const none = homeEmptyStateHtml({ glyph: "sSearch", line: `No ${title.toLowerCase()} match your search`, secondary: { label: "Clear search", attr: "data-home-clear-search" }, pad: 48 });
+    return extras.density === "tiles"
+      ? `<div class="home-ledger-grid is-tiles">${tilesHeadHtml(view, extras)}</div>${none}`
+      : `<div class="home-ledger-grid is-${extras.density}" style="--home-doc-cols: ${ledgerLayout(extras).template}">${ledgerHeadHtml(view, extras)}</div>${none}`;
   }
   const order = shown.filter((plot) => !plot.remote).map((plot) => docKey(plot));
   const lookOf = (plot: LandingPlot, keys: readonly HomeColumn[]): RowLook => ({
@@ -701,7 +705,7 @@ function projectsPageHtml(input: LandingInput, plots: readonly LandingPlot[]): s
   // The picked project's own document search stays, in the card's head as Walkthru's (it narrows this project's files).
   const actions = [
     selected && !input.projectMessage ? headSearchHtml("Documents", input.query ?? "", "data-landing-search").replace('class="p-search home-search"', 'class="p-search home-search home-detail-search"') : "",
-    !input.projectMessage && !input.projectReadOnly ? `<button type="button" class="p-btn is-primary" data-empty-create>${icon("plus", 16)}New / Import</button>` : "",
+    !input.projectMessage && !input.projectReadOnly ? `<button type="button" class="p-btn is-primary" data-empty-create aria-haspopup="dialog">${icon("plus", 16)}New / Import</button>` : "",
     `<button type="button" class="p-btn" data-empty-open>${icon("folder", 16)}Open…</button>`,
     selected ? `<button type="button" class="p-btn" data-home-access="${escapeAttr(selected.id)}">${icon("users", 16)}Share / Members</button>` : "",
   ].join("");
@@ -759,7 +763,7 @@ export function renderLandingDeskHtml(input: LandingInput = {}): string {
   const count = destination === "documents" && extras.selectMode ? `${extras.selected.size} selected`
     : destination === "archive" && archive.selectMode ? `${archive.selected.size} selected`
     : destination === "documents" ? (input.loading && plots.length === 0 ? "" : countWords(matchingPlots(plots, input.query ?? "").length, "file"))
-    : destination === "archive" ? (input.loading && plots.length === 0 ? "" : countWords(plots.length, "item"))
+    : destination === "archive" ? (input.loading && plots.length === 0 ? "" : countWords(archiveMatches(plots, archive).length, "item"))
     : destination === "projects" ? (input.loading && !input.projects?.length ? "" : countWords(input.projects?.length ?? 0, "project"))
       : destination === "templates" ? homeTemplatesCountText()
         : destination === "blocks" || destination === "typicals" ? homeLibraryCountText(destination) : "";

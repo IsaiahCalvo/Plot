@@ -5,11 +5,11 @@ import type { DeskTool } from "../sheet/draw-ui.ts";
 import { allKeysText, bindingText, KEYMAP, keyText, matchesShortcut, MOD_TEXT, type ShortcutId } from "./keymap.ts";
 
 /**
- * The keyboard shortcut sheet (critique 3, finding 6): Rayon's "Keyboard
- * shortcuts  Alt Q", a two-column sheet grouped the way the dock is grouped.
+ * The keyboard shortcut sheet (critique 3, finding 6), Survey's list since
+ * KAL-988 (Rayon's two columns before), grouped the way the dock is grouped.
  * It opens from `?`, F1 and Alt Q, the rail's keyboard button, the menu's
- * Help row and the command line. Tool letters read "W ↵": a letter opens the
- * command line and Enter (or Space) runs it.
+ * Help row and the command line. Survey's letters read "R" and take
+ * their tool at once; the rest read "W ↵", typed names Enter (or Space) runs.
  *
  * Like About, it lives on `document.body`, so the app's repaints leave it be.
  */
@@ -34,6 +34,7 @@ export function shortcutGroups(): readonly Group[] {
     {
       title: "How keys work",
       rows: [
+        ["Take a tool", "R"],
         ["Type a command, then Enter or Space", "W ↵"],
         ["Repeat the last command in Select mode", "Enter or Space"],
         keys("finish", "Finish or leave the active tool"),
@@ -44,8 +45,8 @@ export function shortcutGroups(): readonly Group[] {
     {
       title: "Select and view",
       rows: [
-        ["Select", "V ↵"],
-        ["Pan", "Space drag"],
+        ["Select", "V"],
+        ["Pan", "M, or hold Space"],
         ["Zoom about the pointer", `${MOD_TEXT} wheel`],
         keys("fit-sheet"),
         keys("fit-width"),
@@ -56,6 +57,9 @@ export function shortcutGroups(): readonly Group[] {
         keys("find"),
         ["Find next, the one before", `${keyText("find-next")}, ${keyText("find-prev")}`],
         keys("grid-replace", "Find and replace words"),
+        ["Down, up one screen", `${keyText("page-down")}, ${keyText("page-up")}`],
+        ["First, last Page", `${keyText("first-sheet")}, ${keyText("last-sheet")}`],
+        keys("keep-zoom"),
         ["Next, previous Page", `${keyText("next-sheet")}, ${keyText("prev-sheet")}`],
       ],
     },
@@ -73,6 +77,7 @@ export function shortcutGroups(): readonly Group[] {
       title: "Modify",
       rows: [
         ...tools(["move", "copy", "rotate", "scale", "mirror", "trim", "offset", "fillet", "erase"]),
+        keys("erase-partial"),
         ["Edit selected text or Tag, or rename the open Page", "F2"],
         keys("delete"),
         keys("undo"),
@@ -82,6 +87,8 @@ export function shortcutGroups(): readonly Group[] {
         keys("paste-in-place"),
         keys("duplicate"),
         keys("select-all"),
+        ["Bring forward, send backward", `${keyText("forward")}, ${keyText("backward")}`],
+        ["Bring to front, send to back", `${keyText("front")}, ${keyText("back")}`],
       ],
     },
     { title: "Place", rows: [keys("panel-stencil"), ["Pick the Block on a tile", "↵"], ["Drop it at the cursor", "Arrows, ↵"], ["Keynotes frame", "N ↵"], ["Keynote", `${MARKER_KEY} ↵`]] },
@@ -130,7 +137,7 @@ export function renderShortcutSheetHtml(): string {
       <div class="dialog keys-dialog" role="dialog" aria-modal="true" aria-labelledby="keys-title">
         <div class="about-head">
           <h2 id="keys-title">Keyboard shortcuts</h2>
-          <button type="button" class="about-close" data-shortcut-close aria-label="Close">${icon("x", 14)}</button>
+          <button type="button" class="rw-x" data-shortcut-close aria-label="Close keyboard shortcuts">${icon("sClose", 13)}</button>
         </div>
         <div class="keys-grid" tabindex="0" aria-label="Shortcut list">${groups}</div>
       </div>
@@ -141,9 +148,9 @@ export function renderShortcutSheetHtml(): string {
 let opener: HTMLElement | null = null;
 
 export function closeShortcutSheet(): boolean {
-  const open = document.querySelector("[data-shortcut-sheet]");
+  const open = document.querySelector<HTMLElement>("[data-shortcut-sheet]");
   const had = open?.contains(document.activeElement) ?? false;
-  open?.remove();
+  open?.remove(); // dialog-fade.ts plays the exit
   window.removeEventListener("keydown", onKey, true);
   // Esc or the X shut the sheet and the keys fell on the next rail button, not the one that opened it.
   const back = opener;

@@ -1,4 +1,5 @@
 import { icon } from "./icons.ts";
+import { slot } from "./paint-slots.ts";
 import { tipAttrs } from "./tooltip.ts";
 
 /**
@@ -11,6 +12,8 @@ import { tipAttrs } from "./tooltip.ts";
  * - A job opened from Home, the Menu or a link joins the strip. Its tab takes you back to it; the X
  *   (or a middle click) closes the tab, and closing the job on screen moves to the tab beside it, or
  *   Home when it was the last.
+ * - A tab drags along the strip to reorder it, a right-click opens its menu, and when the tabs no longer
+ *   fit a button at the end lists them all (app-tab-strip.ts).
  * - Plot keeps one job in memory at a time and saves as you go, so a tab is a quick way back, not a
  *   second copy held open: going to another tab saves this job first, as Home does.
  *
@@ -95,6 +98,34 @@ export function closeTab(path: string): OpenTab | null {
   return next;
 }
 
+/** Which tabs a row of the tab's menu closes, in strip order. */
+export function pathsToClose(list: readonly OpenTab[], action: "others" | "all", path: string): string[] {
+  return list.filter((tab) => action === "all" || tab.path !== path).map((tab) => tab.path);
+}
+
+/** A drag along the strip: the tab at `from` lands at `to`. */
+export function moveTab(path: string, to: number): boolean {
+  const next = withTabAt(tabs, path, to);
+  if (next === tabs) return false;
+  keep(next);
+  return true;
+}
+
+/** Pure: the strip with this tab at `to` (same array when nothing moves). */
+export function withTabAt(list: readonly OpenTab[], path: string, to: number): OpenTab[] {
+  const from = list.findIndex((tab) => tab.path === path);
+  const at = Math.min(Math.max(to, 0), list.length - 1);
+  if (from < 0 || from === at) return list as OpenTab[];
+  const next = [...list];
+  next.splice(at, 0, ...next.splice(from, 1));
+  return next;
+}
+
+/** A job renamed while it is not the one on screen: its tab takes the new name and file, in place. */
+export function renameTab(path: string, to: { path: string; name: string }): void {
+  if (tabs.some((tab) => tab.path === path)) keep(tabs.map((tab) => (tab.path === path ? { ...tab, ...to } : tab)));
+}
+
 /** A job deleted or gone from this browser leaves the strip. */
 export function forgetTab(path: string): void {
   if (tabs.some((tab) => tab.path === path)) keep(tabs.filter((tab) => tab.path !== path));
@@ -124,9 +155,11 @@ export function renderTopBarHtml(input: { active: string | null; tabs?: readonly
         <button type="button" class="app-tab-close" data-app-tab-close="${esc(tab.path)}" aria-label="Close ${esc(tab.name)}">${icon("x", 11)}</button>
       </div>`;
   }).join("");
+  // Shown only while the tabs don't fit (app-tab-strip.ts).
+  const overflow = `<button type="button" class="app-tabs-more" data-app-tabs-more aria-label="All open jobs (${list.length})" aria-haspopup="dialog" aria-expanded="false" hidden><span>${list.length}</span>${icon("chev", 12)}</button>`;
   return `
     <header class="top-bar" data-top-bar>
-      <nav class="app-tabs" aria-label="Open jobs">${homeTab}${jobTabs}</nav>
+      <nav class="app-tabs" aria-label="Open jobs">${slot("app-tabs", `<div class="app-tabs-lane" data-app-tabs-lane>${homeTab}${jobTabs}</div>${overflow}`)}</nav>
       ${input.actionsHtml ? `<div class="top-bar-end">${input.actionsHtml}</div>` : ""}
     </header>`;
 }

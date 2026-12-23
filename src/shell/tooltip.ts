@@ -4,7 +4,9 @@
  * about 700 ms on the first hover, then swaps instantly between neighbors.
  *
  * Any element with `data-tip` gets one. `data-tip-key` adds the shortcut and
- * `data-tip-side` picks the side (top by default, right for the icon rail).
+ * `data-tip-side` picks the side. Without one it is the side Survey uses:
+ * under the control on Home and in a dialog, over it on the drawing page,
+ * whose tool bar sits at the foot (KAL-988).
  * One node, one listener set, bound once on the document.
  */
 
@@ -14,7 +16,10 @@ import { placeFloating } from "./float.ts";
 const OPEN_DELAY_MS = 400;
 /** Moving to a neighbor inside this window shows its tip at once. */
 const SKIP_WINDOW_MS = 600;
-const GAP_PX = 6;
+/** Survey's room between a control and its tip: 10px over or under it, 8px beside it (tooltipAnchorFor). */
+const GAP_PX = { top: 10, bottom: 10, left: 8, right: 8 } as const;
+/** Where a control on Home or in a dialog says nothing, its tip hangs under it, as Survey's. */
+const TIP_BELOW = ".home-shell, .home-dialog-scrim, .home-pop-layer, .settings-dialog, dialog, [role=dialog][aria-modal=true]";
 
 let node: HTMLElement | null = null;
 let timer: number | undefined;
@@ -44,9 +49,9 @@ const SIDES = new Set(["top", "right", "bottom", "left"]);
 
 /** Centered on the chosen side; Floating UI flips it when that side has no room and keeps it in the window. */
 function place(tip: HTMLElement, anchor: HTMLElement): void {
-  const asked = anchor.dataset.tipSide ?? "top";
+  const asked = anchor.dataset.tipSide ?? (anchor.closest(TIP_BELOW) ? "bottom" : "top");
   const side = (SIDES.has(asked) ? asked : "top") as "top" | "right" | "bottom" | "left";
-  void placeFloating(tip, anchor, { placement: side, gap: GAP_PX, margin: 4 });
+  void placeFloating(tip, anchor, { placement: side, gap: GAP_PX[side], margin: 4 });
 }
 
 /**
@@ -77,6 +82,7 @@ export function hideTooltip(): void {
   window.clearTimeout(timer);
   timer = undefined;
   target = null;
+  tipByFocus = null;
   if (showing) {
     lastHiddenAt = performance.now();
   }
@@ -203,6 +209,27 @@ function onOver(event: PointerEvent): void {
   }, OPEN_DELAY_MS);
 }
 
+/** When the last key that moves the focus went down, or 0 after a press. */
+let focusKeyAt = 0;
+/** The control whose tip the keyboard raised: it goes when the focus moves on. */
+let tipByFocus: HTMLElement | null = null;
+const FOCUS_KEYS = new Set(["Tab", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Home", "End"]);
+
+/**
+ * Tab to a control and its tip shows at once, as Survey's: that is a
+ * deliberate act, never a pass-through. Focus a dialog or a menu hands over
+ * (on opening, or back on closing) is not the person moving it, so no tip.
+ */
+function onFocusIn(event: FocusEvent): void {
+  if (!focusKeyAt || performance.now() - focusKeyAt > 60) return;
+  const from = event.target instanceof HTMLElement && event.target.matches("[data-tip]:focus-visible") ? event.target : null;
+  if (!from || from.getAttribute("aria-expanded") === "true") return;
+  hideTooltip();
+  target = from;
+  tipByFocus = from;
+  show(from);
+}
+
 export function bindTooltips(): void {
   const marks = window as unknown as Record<string, boolean>;
   if (marks.__plotTooltips) {
@@ -212,12 +239,17 @@ export function bindTooltips(): void {
   document.addEventListener("pointerover", onOver);
   document.addEventListener("pointerdown", (event) => {
     hideTooltip();
-    lastHiddenAt = 0;
+    focusKeyAt = 0;
     pressAt = { x: event.clientX, y: event.clientY };
     // The pressed control keeps the pointer: a move inside it (icon to padding) does not arm its tip again.
     target = event.target instanceof Element ? event.target.closest<HTMLElement>("[data-tip]") : null;
   }, true);
-  document.addEventListener("keydown", () => hideTooltip(), true);
+  document.addEventListener("keydown", (event) => {
+    hideTooltip();
+    focusKeyAt = FOCUS_KEYS.has(event.key) ? performance.now() : 0;
+  }, true);
+  document.addEventListener("focusin", onFocusIn);
+  document.addEventListener("focusout", (event) => { if (tipByFocus && event.target === tipByFocus) hideTooltip(); });
   window.addEventListener("blur", () => hideTooltip());
   document.addEventListener("scroll", () => hideTooltip(), true);
 }

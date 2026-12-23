@@ -48,10 +48,14 @@ export type ChromeState = {
   /** Space with nothing typed runs this again. */
   lastCommand: string | null;
   /**
-   * Rayon's Once / Loop. Once (the default) puts a Shape command down after
-   * one Shape and leaves that Shape selected; Loop keeps drawing. L toggles.
+   * Loop (the default, as every tool in Survey) keeps the tool on after each Shape; Once puts it
+   * down after one.
    */
   drawRepeat: DrawRepeat;
+  /** Survey's two erasers: Full takes a whole Pen stroke, Partial cuts it where the drag passed. */
+  eraseWhole: boolean;
+  /** How wide the eraser is, in points of the Page, 1 to 100 (Survey). */
+  erasePt: number;
 };
 
 export type DrawRepeat = "once" | "loop";
@@ -67,7 +71,9 @@ function initial(): ChromeState {
     phoneStop: null,
     commandLine: { open: false, query: "", active: 0 },
     lastCommand: null,
-    drawRepeat: "once",
+    drawRepeat: "loop",
+    eraseWhole: false,
+    erasePt: 20,
   };
 }
 
@@ -89,6 +95,18 @@ export function toggleDrawRepeat(): DrawRepeat {
   const next: DrawRepeat = state.drawRepeat === "once" ? "loop" : "once";
   setChromeState({ drawRepeat: next });
   return next;
+}
+
+/** Half the eraser's width, in inches of the Page. */
+export function eraseRadiusIn(): number {
+  return state.erasePt / 2 / 72;
+}
+
+/** Survey keeps the eraser between 1 and 100 points wide. Words that are no number change nothing. */
+export function setErasePt(words: string): number {
+  const typed = Math.round(Number.parseFloat(words));
+  if (Number.isFinite(typed)) setChromeState({ erasePt: Math.min(100, Math.max(1, typed)) });
+  return state.erasePt;
 }
 
 /** Rayon: clicking the active rail icon closes the panel; another icon swaps it. */
