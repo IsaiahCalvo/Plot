@@ -580,15 +580,17 @@ export async function uploadJobFile(jobId: string, revision: string, text: strin
     if (!put.ok) return { stored: false, ...fileWords("unavailable") };
     const done = await fileCall({ op: "commit", jobId, key: link.key });
     if (done.stored !== true) return { stored: false, ...fileWords(String(done.reason ?? done.error ?? "unavailable")) };
-    await refreshSuite();
+    // Only the file changed: note it here, so each send needn't read both whole lists again (KAL-996).
+    const fileKey = String(link.key);
+    set({ jobs: state.jobs.map((job) => (job.id === jobId ? { ...job, fileKey } : job)) });
     return { stored: true, bytes: bytes.byteLength };
   } catch {
     return { stored: false, ...fileWords("unavailable") };
   }
 }
 
-/** Fetch a shared job's file from Plot's file store. */
-export async function downloadJobFile(jobId: string): Promise<{ text: string } | { problem: string }> {
+/** Fetch a shared job's file from Plot's file store. `key` names the save it holds (plotFileKey). */
+export async function downloadJobFile(jobId: string): Promise<{ text: string; key?: string } | { problem: string }> {
   try {
     const link = await fileCall({ op: "download", jobId });
     if (link.stored !== true || typeof link.url !== "string") {
@@ -596,7 +598,7 @@ export async function downloadJobFile(jobId: string): Promise<{ text: string } |
     }
     const reply = await fetch(link.url);
     if (!reply.ok) return { problem: fileWords("unavailable").problem };
-    return { text: await reply.text() };
+    return { text: await reply.text(), ...(typeof link.key === "string" ? { key: link.key } : {}) };
   } catch {
     return { problem: fileWords("unavailable").problem };
   }
