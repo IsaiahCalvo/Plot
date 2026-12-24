@@ -211,8 +211,8 @@
 .popover.toolbars-card {
   box-sizing: border-box;
   width: 260px;
-  padding: 6px;
-  border: 1px solid var(--hairline-mid);
+  padding: 7px;
+  border: 0;
   border-radius: 8px;
   background: var(--panel);
   box-shadow: var(--shadow-popover);
