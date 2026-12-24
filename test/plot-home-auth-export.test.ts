@@ -16,12 +16,12 @@ afterEach(() => vi.unstubAllGlobals());
 
 it("offers both OAuth buttons and asks Google and Azure to return to Plot's root", async () => {
   vi.stubGlobal("window", { location: { origin: "https://plot.example" } });
-  const html = suiteDialogHtml({ kind: "sign-in", email: "", error: "", busy: false }, []);
+  const html = suiteDialogHtml({ kind: "sign-in", email: "", error: "", busy: false });
   expect(html).toMatch(/data-suite-oauth="google"[\s\S]*Continue with Google/);
   expect(html).toMatch(/data-suite-oauth="azure"[\s\S]*Continue with Microsoft/);
   // Survey's order (KAL-988): the email and password first, Google and Microsoft under them.
   expect(html.indexOf("Continue with Google")).toBeGreaterThan(html.indexOf("suite-sign-in-form"));
-  expect(suiteDialogHtml({ kind: "sign-in", email: "", error: "", busy: true, provider: "azure" }, [])).toContain("Opening Microsoft");
+  expect(suiteDialogHtml({ kind: "sign-in", email: "", error: "", busy: true, provider: "azure" })).toContain("Opening Microsoft");
   auth.signInWithOAuth.mockResolvedValueOnce({ error: null }).mockResolvedValueOnce({ error: { message: "network" } });
   await expect(signInWithProvider("google")).resolves.toBeNull();
   await expect(signInWithProvider("azure")).resolves.toBe("Could not sign in right now. Check your connection and try again.");

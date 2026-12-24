@@ -9,7 +9,8 @@
 import { signInCredentials } from "./turnstile.ts";
 import { createClient, type SupabaseClient, type UserIdentity, type Session } from "@supabase/supabase-js";
 import { readSuiteJob, readSuiteProject, type JobToSend, type SuiteJob, type SuiteProject } from "./suite-jobs.ts";
-import { inviteMailWords, newInviteRow, newInviteToken, readProjectInvite, type ProjectInvite, type ProjectInviteRole } from "./suite-invites.ts";
+import { inviteMailWords, newInviteRow, newInviteToken, type ProjectInviteRole } from "./suite-invites.ts";
+import { readOpenInvites, readPeople, type ProjectAccess } from "./project-access.ts";
 
 import { AUTH_STORAGE_KEY, kalvoeSharedAuthStorage, storedSuiteUserId } from "./kalvoe-shared-auth-storage.ts";
 import { SURVEY_ORIGIN, SURVEY_URL, SURVEY_KEY } from "./suite-config.ts";
@@ -512,42 +513,7 @@ export async function removeJob(jobId: string): Promise<string | null> {
   return null;
 }
 
-/** The live person invites to a Project (owners only: Survey's row rules hide the rest). */
-export async function listProjectInvites(projectId: string): Promise<{ invites: ProjectInvite[] } | { problem: string }> {
-  const { data, error } = await suite().from("project_invites").select("id,target_email,role,intended_role,expires_at,accepted_at,accepted_by,accepted_role,revoked_at,created_at").eq("project_id", projectId).is("revoked_at", null).order("created_at", { ascending: true });
-  if (error) return { problem: /fetch|network/i.test(error.message) ? "Offline. Invites show when Plot is back online." : "The invites didn't load. Try again." };
-  // Each joined person's role in the Project now. If this read fails, the
-  // invite's accepted_role still shows the access they got when they joined.
-  const liveRoles = new Map<string, string>();
-  const { data: people, error: peopleError } = await suite().from("project_collaborators").select("user_id,role,status").eq("project_id", projectId);
-  for (const person of (people ?? []) as Record<string, unknown>[]) {
-    if (typeof person.user_id === "string" && typeof person.role === "string" && (person.status ?? "active") === "active") liveRoles.set(person.user_id, person.role);
-  }
-  // Someone who joined and was later removed (Remove access, or in Survey)
-  // is no longer in the Project: their used invite drops off the list.
-  const peopleKnown = !peopleError && Array.isArray(people);
-  const rows = (data as Record<string, unknown>[]).filter(
-    (row) => !(peopleKnown && row.accepted_at && typeof row.accepted_by === "string" && !liveRoles.has(row.accepted_by)),
-  );
-  return { invites: rows.flatMap((row) => readProjectInvite(row, Date.now(), liveRoles) ?? []) };
-}
-
-/**
- * Take a person who joined through an invite out of the Project, as Survey's
- * Manage access "Remove access" does. Their Plot jobs list loses the Project's
- * jobs at once. Owners only: Survey's row rules refuse anyone else.
- */
-export async function removeProjectPerson(projectId: string, inviteId: string): Promise<string | null> {
-  const { data: invite, error } = await suite().from("project_invites").select("accepted_by").eq("id", inviteId).eq("project_id", projectId).maybeSingle();
-  const userId = (invite as { accepted_by?: unknown } | null)?.accepted_by;
-  if (error || typeof userId !== "string") return "Plot couldn't find that person in the Project. Close and open Share again.";
-  const removed = await suite().from("project_collaborators").delete().eq("project_id", projectId).eq("user_id", userId).neq("role", "owner").select("user_id");
-  if (removed.error) return /fetch|network/i.test(removed.error.message) ? "Offline. Try again when Plot is back online." : "Plot couldn't remove their access. Try again.";
-  if (!removed.data?.length) return "Only the Project's owner can remove people.";
-  return null;
-}
-
-export type InviteAnswer = { readonly invite: ProjectInvite | null; readonly emailed: boolean; readonly note: string };
+export type InviteAnswer = { readonly emailed: boolean; readonly note: string };
 
 /**
  * Invite someone to a Project, and have Survey email them a Plot invite.
@@ -557,13 +523,55 @@ export async function inviteToProject(input: { projectId: string; projectName: s
   const { data: who } = await suite().auth.getUser();
   if (!who.user) return { problem: "Sign in again to invite people." };
   const row = newInviteRow({ projectId: input.projectId, email: input.email, role: input.role, userId: who.user.id, token: newInviteToken() });
-  const { data, error } = await suite().from("project_invites").insert(row).select("id,token,target_email,role,intended_role,expires_at,accepted_at,accepted_by,accepted_role,revoked_at").single();
+  const { data, error } = await suite().from("project_invites").insert(row).select("token").single();
   if (error || !data) {
     return { problem: /row-level security|permission/i.test(error?.message ?? "") ? "Only the Project's owner can invite people." : "The invite didn't save. Try again." };
   }
-  const invite = readProjectInvite(data as Record<string, unknown>);
   const mail = await emailInvite(String((data as { token: string }).token), input.projectName, inviterName(who.user), input.message);
-  return { invite, emailed: mail.sent, note: mail.sent ? `Invite emailed to ${row.target_email}.` : mail.words };
+  return { emailed: mail.sent, note: mail.sent ? `Invite emailed to ${row.target_email}.` : mail.words };
+}
+
+/** Everyone in a Project and every invite still open, for the Document access dialog. Only owners can read the invites. */
+export async function readProjectAccess(projectId: string): Promise<ProjectAccess | { problem: string }> {
+  const db = suite();
+  const [members, names, invites, project] = await Promise.all([
+    db.from("project_collaborators").select("user_id,email,role").eq("project_id", projectId).eq("status", "active"),
+    db.rpc("project_people_names", { p_project_ids: [projectId] }),
+    db.from("project_invites").select("id,token,target_email,role,intended_role,expires_at,accepted_at,revoked_at,created_at").eq("project_id", projectId).is("accepted_at", null).is("revoked_at", null).order("created_at", { ascending: true }),
+    db.from("projects").select("user_id").eq("id", projectId).maybeSingle(),
+  ]);
+  const wrong = members.error ?? names.error ?? invites.error;
+  if (wrong) return { problem: NO_SIGNAL.test(wrong.message) ? "Offline. The people show when Plot is back online." : "The people didn't load. Try again." };
+  const people = readPeople((members.data ?? []) as Record<string, unknown>[], (names.data ?? []) as Record<string, unknown>[]);
+  return { people, creator: String((project.data as { user_id?: unknown } | null)?.user_id ?? ""), invites: readOpenInvites((invites.data ?? []) as Record<string, unknown>[], people) };
+}
+
+/** Survey's row rules turn a change by anyone but an owner into no change at all, so an empty answer is a no. */
+function peopleChange(answer: { data: unknown[] | null; error: { message: string } | null }, act: string): string | null {
+  if (answer.error) return NO_SIGNAL.test(answer.error.message) ? "Offline. Try again when Plot is back online." : `Plot couldn't ${act}. Try again.`;
+  return answer.data?.length ? null : "Only the Project's owner can change or remove people.";
+}
+
+export async function setPersonRole(projectId: string, userId: string, role: ProjectInviteRole): Promise<string | null> {
+  return peopleChange(await suite().from("project_collaborators").update({ role }).eq("project_id", projectId).eq("user_id", userId).select("user_id"), "change their role");
+}
+
+export async function removePerson(projectId: string, userId: string): Promise<string | null> {
+  return peopleChange(await suite().from("project_collaborators").delete().eq("project_id", projectId).eq("user_id", userId).select("user_id"), "remove their access");
+}
+
+/** The page an invite opens: Survey's, for all three apps. */
+export function inviteUrl(token: string): string {
+  return `${SURVEY_ORIGIN}/invite/${token}`;
+}
+
+/** A link anyone with an account can join the Project by, for seven days. */
+export async function newProjectLink(projectId: string, role: ProjectInviteRole): Promise<{ token: string } | { problem: string }> {
+  const { data: who } = await suite().auth.getUser();
+  if (!who.user) return { problem: "Sign in again to invite people." };
+  const { data, error } = await suite().from("project_invites").insert(newInviteRow({ projectId, email: null, role, userId: who.user.id, token: newInviteToken() })).select("token").single();
+  if (error || !data) return { problem: /row-level security|permission/i.test(error?.message ?? "") ? "Only the Project's owner can invite people." : "Plot couldn't make the link. Try again." };
+  return { token: String((data as { token: string }).token) };
 }
 
 /** Send an invite again: Survey gives it seven more days and a fresh email. */

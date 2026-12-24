@@ -68,9 +68,10 @@ describe("a paint while a spinner turns (E38)", () => {
 
   it("ends the opening fade and leaves the endless spinner, so Sign in goes on to send", () => {
     class FakeAnimation {
+      readonly end: number;
       finish = vi.fn(() => { if (this.end === Infinity) throw new Error("InvalidStateError"); });
       effect = { getComputedTiming: () => ({ endTime: this.end }) };
-      constructor(readonly end: number) {}
+      constructor(end: number) { this.end = end; }
     }
     vi.stubGlobal("CSSAnimation", FakeAnimation);
     const spinner = new FakeAnimation(Infinity);
@@ -78,7 +79,8 @@ describe("a paint while a spinner turns (E38)", () => {
     // The tests have no browser: only what holdStill asks of an element.
     class FakeElement {
       hidden = false;
-      constructor(readonly isConnected: boolean) {}
+      readonly isConnected: boolean;
+      constructor(isConnected: boolean) { this.isConnected = isConnected; }
       getAttribute = (name: string) => (name === "id" ? "d" : null);
       getClientRects = () => [{}];
       getAnimations() { return [spinner, fade]; }

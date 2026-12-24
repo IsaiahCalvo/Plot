@@ -1,7 +1,7 @@
 import { expect, it } from "vitest";
 import { suiteDialogHtml } from "../src/suite/suite-landing.ts";
 
-const html = suiteDialogHtml({ kind: "sign-in", email: "", error: "", busy: false }, []);
+const html = suiteDialogHtml({ kind: "sign-in", email: "", error: "", busy: false });
 
 it("links to the Terms and the Privacy Policy under Google and Microsoft, as Survey's sign-in", () => {
   expect(html).toMatch(/Continue with Microsoft[\s\S]+By continuing with Google or Microsoft you agree/);
@@ -21,5 +21,5 @@ it("reads and orders as Survey's: Welcome back, the fields, Google and Microsoft
   const at = parts.map((part) => html.indexOf(part));
   expect(at).toEqual([...at].sort((a, b) => a - b));
   expect(Math.min(...at)).toBeGreaterThan(-1);
-  expect(suiteDialogHtml({ kind: "sign-in", email: "", error: "", busy: true }, [])).toMatch(/home-spinner[^]*Signing in…/);
+  expect(suiteDialogHtml({ kind: "sign-in", email: "", error: "", busy: true })).toMatch(/home-spinner[^]*Signing in…/);
 });

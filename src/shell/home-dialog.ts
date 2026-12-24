@@ -47,6 +47,9 @@ export const homeDialogEsc = esc;
 
 let serial = 0;
 
+/** The open dialogs, last opened last: only the top one answers Escape and Tab (Document access under its Invite). */
+const stack: HTMLElement[] = [];
+
 /** The markup, for tests and for openHomeDialog. */
 export function homeDialogHtml(input: HomeDialogInput, id = "home-dialog"): string {
   const tag = input.form ? "form" : "div";
@@ -77,7 +80,9 @@ export function openHomeDialog(input: HomeDialogInput): HomeDialog {
   if (app) app.inert = true;
   let closed = false;
   let busy = false;
+  stack.push(scrim);
   const onKey = (event: KeyboardEvent) => {
+    if (stack.at(-1) !== scrim || event.defaultPrevented) return;
     if (event.key === "Escape") {
       event.preventDefault();
       event.stopPropagation();
@@ -100,6 +105,7 @@ export function openHomeDialog(input: HomeDialogInput): HomeDialog {
     if (closed) return;
     closed = true;
     document.removeEventListener("keydown", onKey, true);
+    stack.splice(stack.indexOf(scrim), 1);
     if (app) app.inert = wasInert;
     // Leaving, it is no longer a dialog for anything that asks (a New Document waits for open dialogs to go).
     card.removeAttribute("aria-modal");
