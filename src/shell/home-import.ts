@@ -8,6 +8,7 @@ import { isNightly } from "../document/nightly.ts";
 import { FILE_ACCEPT, FILE_KINDS } from "./file-import.ts";
 import { openHomeDialog } from "./home-dialog.ts";
 import { icon } from "./icons.ts";
+import { failureWords } from "../vendor/survey-feel/failureWords.js";
 
 export function crossAppDocumentUrl(projectId: string, asset: CrossAppAsset): URL {
   const origin = suiteAppOrigin(asset.app, isNightly());
@@ -199,7 +200,7 @@ export function showHomeImport(options: {
         say("", null);
         dialog.close();
       } catch (error) {
-        say(error instanceof Error ? error.message : "Plot couldn't import that PDF. Try again.", "error");
+        say(failureWords("Plot couldn't import that PDF. Try again.", error), "error");
       } finally {
         importing = false;
         results.inert = false;

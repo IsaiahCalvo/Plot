@@ -19,6 +19,18 @@
     visibility: hidden;
   }
 
+  /* The Sheet's picture stands in until the desk has drawn its floor plan. The desk still takes the press. */
+  html.has-whole-set.ws-desk-wait:not(.ws-desk-over) .region-desk {
+    opacity: 0;
+  }
+
+  /* He is working on it already: what he picks and draws shows over the picture. */
+
+  html.has-whole-set.ws-desk-over .region-desk .paper-slot::before {
+    background: transparent;
+    box-shadow: none;
+  }
+
   /* The desk only ever shows paper here: no map of the Sheet (its bars are hidden in scroll.css). */
   html.has-whole-set .minimap {
     display: none;
@@ -27,6 +39,14 @@
   html.has-whole-set .region-desk .desk {
     overflow: hidden;
     background: var(--paper);
+  }
+
+  html.has-whole-set.ws-desk-over .region-desk :is(.desk, .paper) {
+    background: transparent;
+  }
+
+  html.has-whole-set.ws-desk-over .region-desk .paper-svg > rect[fill="#fff"] {
+    fill: none;
   }
 }
 
@@ -58,16 +78,28 @@
   will-change: transform;
 }
 
+/* Every Sheet's paper and picture (whole-set-paint.ts). Presses go through it to the pages. */
+.ws-board {
+  position: absolute;
+  left: 0;
+  top: 0;
+  pointer-events: none;
+}
+
+/* A page's place on the board: it takes presses, and draws itself only while it is live. */
 .ws-page {
   position: absolute;
-  background: var(--paper);
-  box-shadow: var(--shadow-paper);
 }
 
 .ws-paper {
   position: absolute;
   inset: 0;
   overflow: hidden;
+  opacity: 0;
+}
+
+.ws-page.is-live .ws-paper {
+  opacity: 1;
 }
 
 /* Figma's frame names: a layer of their own over the board, unscaled. */
@@ -123,14 +155,9 @@
   color: var(--accent);
 }
 
-/* A draft, out of the set (slice 19): a dashed edge and a faded page, so the
-   whole set shows at a glance which pages Issue leaves out. */
-.ws-page.is-draft {
-  outline: 1.5px dashed var(--ink-faint);
-  outline-offset: 3px;
-}
-
-.ws-page.is-draft .ws-paper {
+/* A draft, out of the set (slice 19): the board fades it and gives it a dashed
+   edge, so the whole set shows at a glance which pages Issue leaves out. */
+.ws-page.is-live.is-draft .ws-paper {
   opacity: 0.6;
 }
 

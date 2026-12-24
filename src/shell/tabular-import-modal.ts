@@ -1,5 +1,6 @@
 import { IMPORT_COLUMNS, importDestination, type ColumnMapping, type ImportDestination, type TabularData } from "../document/csv-import.ts";
 import "../styles/tabular-import.css";
+import { failureWords } from "../vendor/survey-feel/failureWords.js";
 
 type Options = { destination: ImportDestination; mapping: ColumnMapping };
 type Preview = { imported: number; warnings: readonly { row: number; why: string; skipped?: true }[] };
@@ -81,7 +82,7 @@ export function showTabularImport(file: string, data: TabularData, plan: (option
       }
       submit.disabled = preview.imported === 0;
     } catch (error) {
-      summary.textContent = error instanceof Error ? error.message : String(error);
+      summary.textContent = failureWords("Couldn't read that file", error);
       warnings.replaceChildren();
       submit.disabled = true;
     }
@@ -102,7 +103,7 @@ export function showTabularImport(file: string, data: TabularData, plan: (option
         await commit();
         dialog.close();
       } catch (error) {
-        summary.textContent = error instanceof Error ? error.message : String(error);
+        summary.textContent = failureWords("Couldn't import that file", error);
       } finally {
         busy = false;
         form.inert = false;

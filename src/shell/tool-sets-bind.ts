@@ -14,6 +14,7 @@ import {
 import { setToolSettings, toolSettings } from "../sheet/tool-settings-client.ts";
 import { armTool, repaintApp } from "./contracts.ts";
 import { TOOL_FACTS } from "./tool-labels.ts";
+import { failureWords } from "../vendor/survey-feel/failureWords.js";
 
 /**
  * What the Tool sets section does when he clicks it. One set of listeners on
@@ -41,7 +42,7 @@ function step(change: (settings: ToolSettings) => ToolSettings): boolean {
     setToolSettings(next);
     return true;
   } catch (error) {
-    ui.error = error instanceof Error ? error.message : "Plot can't change the Tool set";
+    ui.error = failureWords("Plot can't change the Tool set", error);
     repaint();
     return false;
   }

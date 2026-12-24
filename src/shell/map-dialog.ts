@@ -3,6 +3,7 @@ import { DEFAULT_MAP_WIDTH_FT, requireMapWidthFt } from "../document/map-place.t
 import { mapKeySaved, saveMapKey } from "./map-fetch.ts";
 import { runMapRequest } from "./map-run.ts";
 import { showStatus } from "./contracts.ts";
+import { failureWords } from "../vendor/survey-feel/failureWords.js";
 
 
 /**
@@ -137,7 +138,7 @@ async function submit(q: <T extends Element>(selector: string) => T, say: (text:
     close();
     showDone(done);
   } catch (why) {
-    say(why instanceof Error ? why.message : "Plot can't get that map.", true);
+    say(failureWords("Plot can't get that map.", why), true);
     go.disabled = false;
   }
 }

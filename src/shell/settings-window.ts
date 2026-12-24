@@ -16,6 +16,7 @@ import {
   isAccountDeletionConfirmed,
 } from "../suite/account-deletion.ts";
 import { ACCOUNT_EXPORT_FAILED, YOUR_DATA_ROW, accountExportDoneText, exportButtonLabel, type ExportProgress } from "../suite/account-export.ts";
+import { failureWords } from "../vendor/survey-feel/failureWords.js";
 
 /**
  * Settings (docs/suite/SUITE-RULES.md "Settings"): the same sections, in the
@@ -321,7 +322,7 @@ export async function saveEditProfile(): Promise<void> {
   try {
     answer = await saveName(draft.first, draft.last);
   } catch (error) {
-    answer = { problem: error instanceof Error ? error.message : "Plot couldn’t save your name. Try again." };
+    answer = { problem: failureWords("Plot couldn’t save your name. Try again.", error) };
   }
   saving = false;
   if ("problem" in answer) {

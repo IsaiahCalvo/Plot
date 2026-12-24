@@ -414,6 +414,7 @@ import { hideHomeToast, homeUndoIsUp, showHomeToast } from "./shell/home-toast.t
 import { fadeHomeFills, homeFills } from "./shell/home-fade.ts";
 import { focusByKey, focusKeyOf } from "./shell/home-focus.ts";
 import { openMoveCopyDialog } from "./shell/home-move-copy.ts";
+import { failureWords } from "./vendor/survey-feel/failureWords.js";
 
 type JobsRootResponse = { jobsRoot: string };
 type JobsResponse = { jobFolders: string[] };
@@ -1464,7 +1465,7 @@ async function homeFileJob(words: string, job: () => Promise<string | null>): Pr
     await refreshAllPlots({ quiet: true });
     if (done) showHomeToast({ text: done });
   } catch (error) {
-    showHomeToast({ text: error instanceof Error ? error.message : `Plot couldn't ${words}. Try again.`, kind: "error" });
+    showHomeToast({ text: failureWords(`Plot couldn't ${words}`, error), kind: "error" });
   } finally {
     homeBusyWith = "";
   }
@@ -3439,6 +3440,11 @@ function bindHomeExtras(): void {
     if (target.closest("[data-home-clear-selection]")) {
       homeExtras.selected = new Set();
       renderKeeping(landingView.picked ? `[data-home-pick="${CSS.escape(landingView.picked)}"]` : null);
+      return;
+    }
+    if (target.closest("[data-home-projects-clear-search]")) {
+      landingView.projectQuery = "";
+      renderKeeping("[data-home-project-search]");
       return;
     }
     if (target.closest("[data-home-clear-search]")) {
@@ -8096,7 +8102,7 @@ async function exportKvjob(document = state.document, reportError = false) {
     setStatus(`Exported ${file}: ${items} Device${items === 1 ? "" : "s"} on ${pages} page${pages === 1 ? "" : "s"}. Open it in a Survey Project.`);
     return { file, items, pages, annotations };
   } catch (error) {
-    setStatus(error instanceof Error ? error.message : String(error), "error");
+    setStatus(failureWords("Couldn't export the job", error), "error");
     if (reportError) throw error;
   } finally {
     state.busy = false;
@@ -8125,7 +8131,7 @@ async function sendToSuite(job: PlotDocument, target: TransferTarget): Promise<v
     const transfer = await uploadSuiteTransfer(projectId, target, file, Uint8Array.from(bytes), job.project.suite?.jobId ?? job.project.id);
     window.location.assign(transferUrl(target, transfer));
   } catch (error) {
-    sayNow(error instanceof Error ? error.message : String(error), "error");
+    sayNow(failureWords("Couldn't send the job", error), "error");
   } finally {
     state.busy = false;
     render();
@@ -8178,7 +8184,7 @@ async function importFieldChanges(): Promise<void> {
     const bytes = new Uint8Array(await file.arrayBuffer());
     await reviewFieldPackage(bytes, file.name);
   } catch (error) {
-    setStatus(error instanceof Error ? error.message : String(error), "error");
+    setStatus(failureWords("Couldn't open that file", error), "error");
   }
 }
 
@@ -8209,7 +8215,7 @@ async function reviewFieldPackage(bytes: Uint8Array, fileName: string, transfer?
           if (!state.document || state.openPath !== path) return;
           if (await acceptFieldChanges(picked, Boolean(transfer))) transfer?.onSaved();
         } catch (error) {
-          sayNow(error instanceof Error ? error.message : String(error), "error");
+          sayNow(failureWords("Couldn't save the field changes", error), "error");
         }
       },
       onPick: (pickKey, deviceId) => {
@@ -8247,7 +8253,7 @@ async function acceptFieldChanges(picked: readonly FieldSuggestion[], waitForCom
     await persistOpen("Saved field changes", waitForCommit);
     setStatus(`${label.replace("Accept", "Accepted")}. Ctrl+Z takes them back.`, "ok");
   } catch (error) {
-    setStatus(error instanceof Error ? error.message : String(error), "error");
+    setStatus(failureWords("Couldn't save the field changes", error), "error");
     render();
     return false;
   }
@@ -8272,7 +8278,7 @@ async function importWalk(): Promise<void> {
     await reviewWalk(before, walk, () => path === state.openPath,
       (plan, source, replan) => landWalk(plan, source, before, path, replan));
   } catch (error) {
-    sayNow(error instanceof Error ? error.message : String(error), "error");
+    sayNow(failureWords("Couldn't open that walk", error), "error");
   }
 }
 
@@ -8305,7 +8311,7 @@ async function reviewWalk(
         saveWalkPicks(picks);
         await show();
       },
-      onError: (error) => sayNow(error instanceof Error ? error.message : String(error), "error"),
+      onError: (error) => sayNow(failureWords("Couldn't show the walk", error), "error"),
     });
   };
   await show();
@@ -8420,7 +8426,7 @@ async function reviewWalkTransfer(): Promise<void> {
       }
     }, { warnings, newDocumentIn: project.name });
   } catch (error) {
-    sayNow(error instanceof Error ? error.message : String(error), "error");
+    sayNow(failureWords("Couldn't import that walk", error), "error");
   } finally {
     loadingWalk = false;
     render();
@@ -8509,7 +8515,7 @@ async function landWalk(
     ].filter(Boolean);
     setStatus(`Imported ${parts.join(" and ") || "nothing new"} from ${source}. Ctrl+Z takes it back.`, "ok");
   } catch (error) {
-    setStatus(error instanceof Error ? error.message : String(error), "error");
+    setStatus(failureWords("Couldn't import that walk", error), "error");
   } finally {
     state.busy = false;
     render();

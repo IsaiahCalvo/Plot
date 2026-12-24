@@ -2,6 +2,7 @@ import { connectMicrosoft, disconnectMicrosoft, DriveError, MicrosoftDrive, micr
 import { openHomeDialog } from "./home-dialog.ts";
 import { icon } from "./icons.ts";
 import "../styles/onedrive.css";
+import { failureWords } from "../vendor/survey-feel/failureWords.js";
 
 export const importMicrosoftLabel = "Import from OneDrive / SharePoint";
 export const saveMicrosoftLabel = "Save to OneDrive / SharePoint";
@@ -53,7 +54,7 @@ export function microsoftAccountRow(message = ""): HTMLElement {
       if (microsoftConnected()) status.textContent = "Connected.";
     }
     catch (error) {
-      status.textContent = error instanceof Error ? error.message : "Could not connect Microsoft.";
+      status.textContent = failureWords("Could not connect Microsoft.", error);
     } finally { button.disabled = false; }
   });
   return row;
@@ -107,7 +108,7 @@ export function openOneDriveModal(options: Options): void {
   let staged: { place: Place; name: string; bytes: Blob; type: string } | undefined;
   const tell = (words: string) => { status.textContent = words; };
   const report = (error: unknown) => {
-    tell(error instanceof Error ? error.message : "Could not reach Microsoft. Try again.");
+    tell(failureWords("Could not reach Microsoft. Try again.", error));
     connect.hidden = microsoftConnected() && !(error instanceof DriveError && error.status === 401);
   };
   function locked(value: boolean): void {
@@ -173,7 +174,7 @@ export function openOneDriveModal(options: Options): void {
       if (!rows.length) {
         const none = document.createElement("li");
         none.className = "home-drive-empty";
-        none.textContent = save && place.drive ? "No subfolders here. You can save in this folder." : search.value.trim() ? "No matches." : save ? "No folders here." : "No supported files or folders here.";
+        none.textContent = save && place.drive ? "No subfolders here. You can save in this folder." : search.value.trim() ? `No matches for “${search.value.trim()}”.` : save ? "No folders here." : "No supported files or folders here.";
         list.append(none);
       }
     } catch (error) {

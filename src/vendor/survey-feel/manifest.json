@@ -1,10 +1,11 @@
 {
-  "surveyCommit": "914612598e1f82419ab92b142a667f6d198ea496",
+  "surveyCommit": "8172486d7bca136d4b7d0156f9c2bdb05b5d8b93",
   "files": {
     "src/utils/zoomGlide.js": "f0cea81f2c57585ef0925e5a695bfa9ab6048aceec2efea5a7a4c913cac9814a",
     "src/utils/elasticEdges.js": "0a6e1ba7d441cd1a767e2346ff0676abe0e0c90a319c709369bb6000757dc6f7",
     "src/utils/panMomentum.js": "976dc94ddd2c27e7803fdbf2a52bc1370185d722bdf1418892fdfe18990a3694",
     "src/utils/userColors.js": "8ffe31b58b1d3addebbedfc9bdc0b10b4cde46790ddcfdb84263c0805676f1f6",
+    "src/utils/failureWords.js": "89b650b6144be37d8cebea6a3aaf582cc0182f24465aece5dd3727abb40226c1",
     "src/home/accountName.js": "be4ac479442a804dd46285ce2a6a4b8dde60889bc71ff4e4e433b706b89347de",
     "src/utils/kalvoeSharedAuthStorage.js": "d6a1d7c776ce458da2c5d18cbddd53175d59c27e45f4fe4f979efd0d01e30c85",
     "src/utils/focusRingSource.js": "8effd89105fc27b2a8d2240ab393456fa2c0bd7c3956e9b7f2e05f3a6ee07a0f",

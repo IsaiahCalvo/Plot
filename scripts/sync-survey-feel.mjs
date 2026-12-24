@@ -16,7 +16,7 @@ import { fileURLToPath } from "node:url";
 export const REPO_ROOT = fileURLToPath(new URL("..", import.meta.url));
 export const MIRROR_ROOT = path.join(REPO_ROOT, "src/vendor/survey-feel");
 /** Survey files copied in. Each imports nothing but another mirrored file, so the copy runs as it is. */
-export const FILES = Object.freeze(["src/utils/zoomGlide.js", "src/utils/elasticEdges.js", "src/utils/panMomentum.js", "src/utils/userColors.js", "src/home/accountName.js", "src/utils/kalvoeSharedAuthStorage.js", "src/utils/focusRingSource.js", "src/utils/eraserLook.js", "src/styles/suite-tokens.css", "src/utils/motion.js", "src/tabs/tabStripGlide.js", "src/sidebar/railFootFlip.js"]);
+export const FILES = Object.freeze(["src/utils/zoomGlide.js", "src/utils/elasticEdges.js", "src/utils/panMomentum.js", "src/utils/userColors.js", "src/utils/failureWords.js", "src/home/accountName.js", "src/utils/kalvoeSharedAuthStorage.js", "src/utils/focusRingSource.js", "src/utils/eraserLook.js", "src/styles/suite-tokens.css", "src/utils/motion.js", "src/tabs/tabStripGlide.js", "src/sidebar/railFootFlip.js"]);
 /** These two keep Survey's folders in the mirror: the tab strip's glide reads the motion times beside it. */
 const NESTED = new Set(["src/utils/motion.js", "src/tabs/tabStripGlide.js", "src/sidebar/railFootFlip.js"]);
 
