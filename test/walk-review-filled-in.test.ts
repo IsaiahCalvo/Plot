@@ -2,7 +2,11 @@ import { strToU8, zipSync } from "fflate";
 import { PDFDocument } from "pdf-lib";
 import { describe, expect, it } from "vitest";
 import { blockForItem, categoryMatch, plainBlocks } from "../src/document/field-changes.ts";
+import { doorRoleOf } from "../src/document/door-schedule.ts";
+import { deviceTypical } from "../src/document/links/resolve.ts";
 import { createProject, type PlotDocument } from "../src/document/model.ts";
+import { accessSchedule } from "../src/document/set-schedules/access.ts";
+import { tableRows } from "../src/document/set-schedules/table.ts";
 import { addedSentence, leftOutSentence, leftOutWords, planWalkImport, readWalkFile } from "../src/document/walk-import.ts";
 import { renderWalkReviewHtml, walkReviewStart } from "../src/sheet/walk-review.ts";
 
@@ -38,15 +42,25 @@ describe("a walk's review starts filled in (KAL-1005)", () => {
 
   it("lands all 14 devices of the tester's walk with no pick made", async () => {
     const plan = await planWalkImport(job(), await walkOf(tester));
-    expect(plan.byBlock).toEqual([{ block: "C", count: 6 }, { block: "CR", count: 3 }, { block: "Data outlet", count: 5 }]);
+    expect(plan.byBlock).toEqual([{ block: "C", count: 6 }, { block: "D", count: 3 }, { block: "Data outlet", count: 5 }]);
     expect(plan.notInJob.map((one) => [one.category, one.block, one.auto, one.total, one.count])).toEqual([
-      ["Camera", "C", true, 6, 0], ["Door", "CR", true, 3, 0], ["Network drop", "Data outlet", true, 5, 0],
+      ["Camera", "C", true, 6, 0], ["Door", "D", true, 3, 0], ["Network drop", "Data outlet", true, 5, 0],
     ]);
     expect(leftOutWords(plan)).toBe("");
     expect(addedSentence(plan)).toBe(" 14 devices added.");
     const html = renderWalkReviewHtml({ plan, source: "Filled walk" });
     expect(html.match(/Picked for you/g)).toHaveLength(3);
     expect(html).not.toContain("Left out:");
+  });
+
+  it("a bare Door is a plain door on the door schedule; only a Card reader brings the reader's Typical", async () => {
+    const plan = await planWalkImport(job(), await walkOf({ Door: 1, "Card reader": 1 }));
+    expect(plan.notInJob.map((one) => [one.category, one.block])).toEqual([["Door", "D"], ["Card reader", "CR"]]);
+    const doc = plan.after!;
+    const door = doc.devices.find((one) => one.blockId === "block-d")!;
+    expect(deviceTypical(doc, door)).toBeNull();
+    expect(doorRoleOf(doc.stencil, door)).toBe("door");
+    expect(tableRows(accessSchedule(doc)).flat()).toContain(door.name);
   });
 
   it("finds a Category by an everyday word only when the job has one it can mean", () => {
@@ -116,6 +130,7 @@ describe("a walk's review starts filled in (KAL-1005)", () => {
   it("names each Block by its name and its code, not the code alone", async () => {
     const html = renderWalkReviewHtml({ plan: await planWalkImport(job(), await walkOf(tester)), source: "Filled walk" });
     expect(html).toContain(">Card reader (CR)</option>");
+    expect(html).toMatch(/ selected>[A-Z][A-Za-z ]+ \(D\)<\/option>/);
     expect(html).not.toContain(">CR</option>");
   });
 });

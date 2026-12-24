@@ -44,8 +44,9 @@ optional `media/*` and `library.json`. Plot reads `package.json` and the page PD
       Category; else, with no `typeName`, the Category's only Block.
     - Walkthru has no Category Types, so its items carry `categoryName` only. When the walk
       doesn't settle the Block, the Category starts on the Block picked for it last time on this
-      computer, else on its plain Block (`plainBlocks`: Cameras C, Doors CR, Data outlets the Data
-      outlet). The review lists each such Category with a menu of Blocks, marked "Picked for you",
+      computer, else on its plain Block (`plainBlocks`: Cameras C, Doors the Access Control Door
+      (D), or the Card reader (CR) when the walk says Card reader, Data outlets the Data outlet). A bare "Door" is a D
+      because it is a door on the door schedule with no Typical: a CR brings the full card reader Typical. The review lists each such Category with a menu of Blocks, marked "Picked for you",
       and the designer may change it or pick Leave out. A Category with no such Block starts on
       Leave out. On the command line, `--block "Camera=Verkada CD43"` picks and `--block
       "Camera="` leaves out.

@@ -705,7 +705,7 @@ function startBlock(document: PlotDocument, item: WalkItem, row: Unmatched, matc
   if (picked !== undefined) return { block: offered(picked) ?? null, auto: false };
   // Left out of this job the last time: it stays out until the designer picks a Block for it.
   if (leftOut?.includes(row.category)) return { block: null, auto: false };
-  const block = offered(options.remembered?.[row.category]) ?? blockForItem(document, item) ?? (match ? plainBlockOf(document, match.category) : undefined);
+  const block = offered(options.remembered?.[row.category]) ?? blockForItem(document, item) ?? (match ? plainBlockOf(document, match.category, clean(item.library?.categoryName)) : undefined);
   return { block: block ?? null, auto: Boolean(block) };
 }
 

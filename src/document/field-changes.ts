@@ -296,17 +296,24 @@ export function categoryForLibrary(document: PlotDocument, lib: { readonly categ
   return categoryMatch(document, lib)?.category;
 }
 
-/** The plain Block a Category's items take when nothing else names one, by Plot's own ids for the Category and the Block. */
+/**
+ * The plain Block a Category's items take when nothing else names one, by Plot's own ids for the Category and the Block.
+ * A door that says no more is the Access Control Door (D): a row on the door schedule and a door in the count, with no
+ * Typical yet. A Card reader brings the whole reader Typical with it, which a "Door contact only" door never asked for.
+ */
 export const plainBlocks: Readonly<Record<string, string>> = {
   cameras: "block-c",
-  doors: "block-cr",
+  doors: "block-d",
   data: "block-do",
 };
 
-/** A Category's plain Block: the one in the table, else its only Block. None when the job no longer has it there. */
-export function plainBlockOf(document: PlotDocument, category: Category): Block | undefined {
+/** A walk's Category that names one of those Blocks itself. */
+const namedBlocks: Readonly<Record<string, string>> = { "card reader": "block-cr" };
+
+/** A Category's plain Block: the one the walk's own word for it names, else the one in the table, else its only Block. None when the job no longer has it there. */
+export function plainBlockOf(document: PlotDocument, category: Category, word = ""): Block | undefined {
   const blocks = document.stencil.blocks.filter((one) => one.categoryId === category.id);
-  return blocks.length === 1 ? blocks[0] : blocks.find((one) => one.id === plainBlocks[category.id]);
+  return blocks.length === 1 ? blocks[0] : blocks.find((one) => one.id === namedBlocks[plainName(word)]) ?? blocks.find((one) => one.id === plainBlocks[category.id]);
 }
 
 /**
