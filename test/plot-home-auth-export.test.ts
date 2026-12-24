@@ -24,7 +24,7 @@ it("offers both OAuth buttons and asks Google and Azure to return to Plot's root
   expect(suiteDialogHtml({ kind: "sign-in", email: "", error: "", busy: true, provider: "azure" }, [])).toContain("Opening Microsoft");
   auth.signInWithOAuth.mockResolvedValueOnce({ error: null }).mockResolvedValueOnce({ error: { message: "network" } });
   await expect(signInWithProvider("google")).resolves.toBeNull();
-  await expect(signInWithProvider("azure")).resolves.toContain("internet");
+  await expect(signInWithProvider("azure")).resolves.toBe("Could not sign in right now. Check your connection and try again.");
   expect(auth.signInWithOAuth).toHaveBeenNthCalledWith(1, { provider: "google", options: { redirectTo: "https://plot.example/" } });
   expect(auth.signInWithOAuth).toHaveBeenNthCalledWith(2, { provider: "azure", options: { redirectTo: "https://plot.example/", scopes: "email" } });
 });

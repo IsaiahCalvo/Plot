@@ -1,4 +1,3 @@
-import { siteKey } from "./turnstile.ts";
 /**
  * KAL-580: the Projects page's sign-in and sharing, in HTML.
  *
@@ -10,10 +9,10 @@ import { icon } from "../shell/icons.ts";
 import { canEdit, type ElsewhereJob, type SuiteProject } from "./suite-jobs.ts";
 import { inviteRoleWords, inviteStatusDetail, inviteStatusWord, type ProjectInvite, type ProjectInviteRole } from "./suite-invites.ts";
 import type { SuiteState } from "./suite-account.ts";
-import { SURVEY_ORIGIN, WALKTHRU_ORIGIN } from "./suite-config.ts";
+import { authDialogHtml, type AuthDialog } from "./auth-form.ts";
 
 export type SuiteDialog =
-  | { kind: "sign-in"; email: string; error: string; busy: boolean; provider?: "google" | "azure" }
+  | AuthDialog
   | { kind: "share"; path: string; name: string; choice: string; error: string; busy: boolean; invites?: InvitePart }
   /** Tester report #681: another computer sent a newer save of a shared job this computer changed too. */
   | { kind: "behind"; jobId: string; name: string; savedAt: string | null; busy: boolean };
@@ -96,7 +95,7 @@ function shortWhen(iso: string): string {
 export function suiteDialogHtml(dialog: SuiteDialog | null, projects: readonly SuiteProject[]): string {
   if (!dialog) return "";
   if (dialog.kind === "behind") return behindHtml(dialog);
-  return dialog.kind === "sign-in" ? signInHtml(dialog) : shareHtml(dialog, projects);
+  return dialog.kind === "sign-in" ? authDialogHtml(dialog) : shareHtml(dialog, projects);
 }
 
 function behindHtml(dialog: Extract<SuiteDialog, { kind: "behind" }>): string {
@@ -113,56 +112,6 @@ function behindHtml(dialog: Extract<SuiteDialog, { kind: "behind" }>): string {
           <button type="button" class="p-btn" data-suite-send-mine ${off}>Send mine over theirs</button>
           <button type="button" class="p-btn is-primary" data-suite-copy-theirs ${off}>Copy theirs here</button>
         </div>
-      </div>
-    </div>`;
-}
-
-/**
- * One Kal Voe account opens all three apps, so Plot sends people to the pages that already make an account and
- * reset a password, in a new tab, so an open job stays open (KAL-974).
- */
-const CREATE_ACCOUNT_URL = `${SURVEY_ORIGIN}/?signup=1`;
-const FORGOT_PASSWORD_URL = `${WALKTHRU_ORIGIN}/auth?view=forgot`;
-
-/** Survey's AuthModal, part for part: the account words, email and password, then Google and Microsoft. */
-function signInHtml(dialog: Extract<SuiteDialog, { kind: "sign-in" }>): string {
-  const off = dialog.busy ? "disabled" : "";
-  const working = dialog.busy && !dialog.provider;
-  const ring = '<span class="home-spinner" aria-hidden="true"></span>';
-  return `
-    <div class="dialog-backdrop suite-auth-backdrop" data-suite-dialog>
-      <div class="dialog suite-dialog suite-auth" role="dialog" aria-modal="true" aria-labelledby="suite-sign-in-title">
-        <button type="button" class="dialog-x suite-auth-x" data-suite-cancel aria-label="Close" ${off}>${icon("sClose", 13)}</button>
-        <h2 id="suite-sign-in-title">Welcome back</h2>
-        <p class="suite-auth-sub">Sign in to your Kal Voe account</p>
-        ${dialog.error ? `<p class="suite-auth-error" id="suite-sign-in-error" role="alert">${esc(dialog.error)}</p>` : ""}
-        <form id="suite-sign-in-form">
-          <div class="suite-auth-field">
-            <label for="suite-email">Email</label>
-            <input id="suite-email" type="email" data-kind="text" name="username" autocomplete="username" inputmode="email" autocapitalize="none" autocorrect="off" spellcheck="false" placeholder="you@example.com" value="${esc(dialog.email)}" ${off} />
-          </div>
-          <div class="suite-auth-field">
-            <label for="suite-password">Password</label>
-            <input id="suite-password" type="password" name="password" autocomplete="current-password" ${off} ${dialog.error ? `aria-invalid="true" aria-describedby="suite-sign-in-error"` : ""} />
-            <a class="suite-auth-forgot" href="${FORGOT_PASSWORD_URL}" target="_blank" rel="noreferrer">Forgot password?</a>
-          </div>
-          ${siteKey && !dialog.busy ? '<div data-suite-captcha></div><div data-suite-captcha-status role="status"></div>' : ""}
-          <button type="submit" class="suite-auth-submit" ${off}>${working ? `${ring}Signing in…` : "Sign in"}</button>
-        </form>
-        <div class="suite-auth-or"><span>or</span></div>
-        <div class="suite-oauth" aria-busy="${Boolean(dialog.provider)}">
-          <button type="button" class="suite-auth-provider" data-suite-oauth="google" ${off}>
-            <svg viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5Z"/><path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.24 5.48-4.76 7.18l7.73 6C44.41 38.03 46.98 31.83 46.98 24.55Z"/><path fill="#FBBC05" d="M10.53 28.59a14.4 14.4 0 0 1 0-9.18l-7.98-6.19a24 24 0 0 0 0 21.56Z"/><path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.91-5.8l-7.73-6c-2.15 1.45-4.92 2.3-8.18 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48Z"/></svg>
-            ${dialog.provider === "google" ? "Opening Google…" : "Continue with Google"}
-          </button>
-          <button type="button" class="suite-auth-provider" data-suite-oauth="azure" ${off}>
-            <svg viewBox="0 0 21 21" aria-hidden="true"><path fill="#f25022" d="M0 0h10v10H0z"/><path fill="#7fba00" d="M11 0h10v10H11z"/><path fill="#00a4ef" d="M0 11h10v10H0z"/><path fill="#ffb900" d="M11 11h10v10H11z"/></svg>
-            ${dialog.provider === "azure" ? "Opening Microsoft…" : "Continue with Microsoft"}
-          </button>
-        </div>
-        <p class="suite-auth-terms">By continuing with Google or Microsoft you agree to the <a href="https://kalvoe.com/terms" target="_blank" rel="noreferrer">Terms of Service</a> and <a href="https://kalvoe.com/privacy" target="_blank" rel="noreferrer">Privacy Policy</a>.</p>
-        <p class="suite-auth-foot">Don't have an account? <a href="${CREATE_ACCOUNT_URL}" target="_blank" rel="noreferrer">Create an account</a></p>
-        <button type="button" class="suite-auth-skip" data-suite-cancel ${off}>Continue without an account</button>
       </div>
     </div>`;
 }

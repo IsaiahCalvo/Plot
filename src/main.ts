@@ -393,7 +393,7 @@ import { loadToolSettings, onToolSettingsChange, setToolSettings, toolSettings }
 import { plainLoadWords } from "./shell/load-failure.ts";
 import { takeOAuthIntent } from "./suite/oauth-intent.ts";
 import { deviceJobsImporter } from "./suite/device-jobs.ts";
-import { showOAuthReturnError, bindShareButtons, bindCopyButtons, bindSuiteLanding, createShareHtml, createShareLink, landingAccount, openShareFor, openSignIn, openConnectedAccounts, fillConnectedServices, resetCreateShare, landingRows, copyHere, lastEditOwed, sendLastEdits, sendShared, signOutNow, startSuiteLanding, suiteAvailable, suiteDialogNow } from "./suite/suite-main.ts";
+import { showExpiredLink, showOAuthReturnError, bindShareButtons, bindCopyButtons, bindSuiteLanding, createShareHtml, createShareLink, landingAccount, openShareFor, openSignIn, openConnectedAccounts, fillConnectedServices, resetCreateShare, landingRows, copyHere, lastEditOwed, sendLastEdits, sendShared, signOutNow, startSuiteLanding, suiteAvailable, suiteDialogNow } from "./suite/suite-main.ts";
 import { deleteAccount as deleteSuiteAccount, downloadAccountData, onSuiteChange, refreshSuite, saveProfileName, suiteRpc, suiteSession, suiteState } from "./suite/suite-account.ts";
 import { plotFileKey, canEdit as canEditSuiteProject } from "./suite/suite-jobs.ts";
 import { downloadSuiteTransfer, uploadSuiteTransfer, readSuiteTransfer, transferUrl, listProjectCrossAppAssets, downloadSurveyAsset, usesSurveyPdf, type CrossAppAsset, type TransferTarget } from "./suite/suite-transfer.ts";
@@ -12342,6 +12342,12 @@ async function bootSteps(): Promise<void> {
         if (landingView.projectId) landingView.destination = "projects";
         pendingWalk = readWalkTransfer(url.search);
         pendingTransfer = readSuiteTransfer(url.search);
+      } else if (oauthError) {
+        // An emailed link that is too old, or used already.
+        for (const key of ["error", "error_code", "error_description"]) url.searchParams.delete(key);
+        url.hash = "";
+        window.history.replaceState(window.history.state, "", url);
+        showExpiredLink();
       }
     } catch { /* The tab may restrict browser storage. */ }
   }

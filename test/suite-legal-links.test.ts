@@ -9,9 +9,11 @@ it("links to the Terms and the Privacy Policy under Google and Microsoft, as Sur
   expect(html).toContain('<a href="https://kalvoe.com/terms" target="_blank" rel="noreferrer">Terms of Service</a>');
 });
 
-it("offers a new account and a password reset, in a new tab", () => {
-  expect(html).toContain('<a href="https://survey.kalvoe.com/?signup=1" target="_blank" rel="noreferrer">Create an account</a>');
-  expect(html).toMatch(/href="https:\/\/walkthru\.kalvoe\.com\/auth\?view=forgot" target="_blank" rel="noreferrer">Forgot password\?<\/a>/);
+it("offers a new account, a password reset and company sign-in as forms in the same card, never a link to another app (KAL-1001)", () => {
+  expect(html).toMatch(/<button type="button" class="suite-auth-link" data-suite-auth="signup" >Create an account<\/button>/);
+  expect(html).toMatch(/<button type="button" class="suite-auth-forgot" data-suite-auth="reset" >Forgot password\?<\/button>/);
+  expect(html).toMatch(/data-suite-auth="sso" >Sign in with company SSO<\/button>/);
+  expect(html).not.toMatch(/(survey|walkthru)\.kalvoe\.com/);
 });
 
 it("reads and orders as Survey's: Welcome back, the fields, Google and Microsoft, then the way on without an account (KAL-988)", () => {
