@@ -22,6 +22,11 @@ const TABBABLE =
 let chosen = false;
 let quiet = false;
 
+/** The desk wears its 2 px ring only while Tab is what brought him to it (desk.css). */
+const TAB = "tabFocus";
+let tabAt = 0;
+let byTab = false;
+
 /** Focus the desk for its keys, without making it where Tab starts. */
 export function focusDeskForKeys(desk: HTMLElement | null): void {
   // Words typed in place keep the keys too: a Tag typed over its label floats outside the desk, and a
@@ -35,6 +40,8 @@ export function focusDeskForKeys(desk: HTMLElement | null): void {
   desk.focus({ preventScroll: true });
   quiet = false;
   if (document.activeElement === desk && !chosen) desk.dataset[AUTO] = "";
+  // A paint gives the desk a fresh node: the ring he reached with Tab goes on it too.
+  if (document.activeElement === desk && byTab) desk.dataset[TAB] = "";
 }
 
 function shown(node: HTMLElement): boolean {
@@ -61,6 +68,7 @@ function onKey(event: KeyboardEvent): void {
   // A key means the press is over, even where its pointerup never came (let go outside the window, or another
   // handler stopped it): a press held for good kept the desk from taking its keys back, so Esc did nothing.
   pressing = null;
+  tabAt = event.key === "Tab" ? event.timeStamp : 0;
   if (event.key !== "Tab" || event.ctrlKey || event.metaKey || event.altKey) return;
   // A drawing tool with several snaps in reach: Tab steps through them (tracking-ui.ts), as in AutoCAD.
   const tool = document.querySelector<HTMLElement>("[data-desk]")?.dataset.tool ?? "select";
@@ -119,7 +127,12 @@ function clear(event: Event): void {
   const desk = target?.closest<HTMLElement>("[data-desk]") ?? null;
   if (event.type === "pointerdown") {
     chosen = desk !== null;
-    if (desk) delete desk.dataset[AUTO];
+    byTab = false;
+    tabAt = 0;
+    if (desk) {
+      delete desk.dataset[AUTO];
+      delete desk.dataset[TAB];
+    }
     if (desk && target) leaveField(desk, target);
     // The press is on a desk that the field's commit just painted over. Its mousedown would land on nothing and
     // the browser would hand the keys to the page body; the press is spent, so keep the keys where they now are.
@@ -127,8 +140,11 @@ function clear(event: Event): void {
   } else if (event.type === "focusin" && !quiet) {
     // Focus a paint put back on a fresh desk is not a choice; anything else is.
     chosen = desk !== null;
+    byTab = desk !== null && target === desk && tabAt > 0;
+    if (byTab) desk!.dataset[TAB] = "";
   } else if (event.type === "focusout" && target instanceof HTMLElement && target.matches("[data-desk]")) {
     delete target.dataset[AUTO];
+    delete target.dataset[TAB];
   }
 }
 

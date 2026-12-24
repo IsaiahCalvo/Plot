@@ -231,7 +231,7 @@ export function allCommands(): Command[] {
     panel("schedules", "Schedules", "table", keyText("pane-4")),
     panel("typicals", "Typicals", "typical", keyText("pane-5"), "edc library detail cable types mounting heights"),
     // What he does there, so Search finds it by the job (bughunt 21): "backbone", "land all", "rack".
-    panel("closets", "Closets and riser", "network", keyText("pane-6"), "backbone fiber rack land all send to closet mdf idf building campus"),
+    panel("closets", "Closets", "network", keyText("pane-6"), "riser backbone fiber rack land all send to closet mdf idf building campus"),
     panel("links", "Links", "route", keyText("pane-7")),
     panel("notes", "Keynotes", "notes", keyText("pane-8"), "notes markers"),
     panel("markups", "Annotations", "annotations", keyText("pane-9")),

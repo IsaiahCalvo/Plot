@@ -47,9 +47,9 @@
 }
 
 /* Reached with Tab, the plan shows the 2px ring like every control (issue 844).
-   Drawn inside its edge: the room around the desk clips anything outside it. Not when a click or Plot itself
-   gave it the keys (tab-start.ts): after a reload or a page turn the browser rings a focus no one chose. */
-html[data-focus-ring="keyboard"] .desk:focus-visible:not([data-auto-focus]) {
+   Drawn inside its edge: the room around the desk clips anything outside it. Only when Tab brought him here
+   (tab-start.ts marks it): after a click, Enter or an arrow the frame stayed round the plan (KAL-1001). */
+html[data-focus-ring="keyboard"] .desk[data-tab-focus]:focus-visible {
   outline: 2px solid var(--focus);
   outline-offset: -2px;
 }

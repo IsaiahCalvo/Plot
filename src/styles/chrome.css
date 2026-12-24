@@ -178,7 +178,7 @@ button:disabled,
   width: var(--h-control);
   height: var(--h-control);
   flex: 0 0 auto;
-  color: var(--ink-muted);
+  color: var(--ink-body);
 }
 
 #app .icon-btn {
@@ -186,7 +186,7 @@ button:disabled,
 }
 
 #app .icon-btn:hover:not(:disabled) {
-  color: var(--ink-body);
+  color: var(--ink);
 }
 
 #app .icon-btn.is-small {
@@ -282,13 +282,13 @@ button:disabled,
 #app .rail-btn {
   padding: 0;
   border: 0;
-  border-radius: 0;
+  border-radius: var(--r-control);
   background: transparent;
-  color: var(--ink-muted);
+  color: var(--ink-body);
 }
 
 #app .rail-btn:hover {
-  color: var(--ink-strong);
+  color: var(--ink);
 }
 
 /* Chosen: the glyph alone turns the accent, with no plate behind it. */
@@ -389,18 +389,22 @@ button:disabled,
   min-height: 0;
 }
 
+/* Survey's panel head (surveyRailPanel.css): one 36px line with a hairline under it, a 13px title,
+   and the plus right after the title (KAL-1001). */
 .panel-head {
   display: flex;
   align-items: center;
   gap: var(--sp-05);
   flex: 0 0 auto;
-  height: 48px;
-  padding: 0 var(--sp-2) 0 var(--sp-25);
+  box-sizing: border-box;
+  height: 36px;
+  padding: 0 calc(var(--sp-3) - 6px) 0 var(--sp-3);
+  border-bottom: var(--bd-hairline);
 }
 
 .panel-head h2 {
   margin: 0;
-  font: var(--weight-strong) var(--text-sm) / var(--lh-sm) var(--font-ui);
+  font: var(--weight-strong) 13px / var(--lh-sm) var(--font-ui);
   letter-spacing: var(--tracking-ui);
   text-transform: none;
   color: var(--ink);
@@ -415,7 +419,7 @@ button:disabled,
 
 /* W3's lists (Sheets, Schedules, Notes) carry Rayon's 10px inset themselves. */
 .pane-body.is-flush {
-  padding: 0;
+  padding: var(--sp-2) 0 0;
 }
 
 .empty-line {
@@ -1585,8 +1589,12 @@ label.dock-btn {
   --press-fill: var(--pressed-2);
 }
 
+/* Survey's menu icons: 14px in a thin line (KAL-1001). */
 .menu-item .ic {
+  width: 14px;
+  height: 14px;
   color: var(--ink-muted);
+  stroke-width: 1.5;
 }
 
 /* The Snap menu's polar angles: one row of small choices, so the menu fits a 768 px window. */

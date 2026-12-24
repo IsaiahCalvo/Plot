@@ -74,6 +74,15 @@
   stroke-linejoin: round;
 }
 
+/* The arrow sits at the right end, as Survey's sections have it (KAL-1001). */
+.pp-title > .pp-chev {
+  margin-left: auto;
+}
+
+.pp-title > .pp-kind + .pp-chev {
+  margin-left: 0;
+}
+
 .pp-sect.is-folded .pp-chev,
 .pp-title[aria-expanded="false"] .pp-chev {
   transform: rotate(-90deg);
@@ -544,7 +553,7 @@
 /* --- Stencil: search, folding categories, white tiles -------------------- */
 
 [data-stencil] .search-row {
-  padding: 0 var(--sp-25) var(--sp-2);
+  padding: var(--sp-2) var(--sp-25);
 }
 
 .p-search {
@@ -2050,8 +2059,8 @@ html[data-status-off~="sum"] .sc-stat[data-stat="sum"] {
 }
 
 .sc-card[aria-pressed="true"] {
-  border-color: var(--accent-soft);
-  background: var(--accent-wash);
+  border-color: var(--hairline-strong);
+  background: var(--fill-2);
   /* The open Schedule's card does nothing more on a click, so it loses the hand (tester C#21). */
   cursor: default;
 }
@@ -3183,7 +3192,7 @@ button.sc-sync:hover > span {
 }
 
 .sl-row[aria-current="true"] {
-  background: var(--accent-wash);
+  background: var(--fill-2);
   color: var(--ink);
   font-weight: var(--weight-medium);
 }
@@ -3322,7 +3331,7 @@ button.sc-sync:hover > span {
 
 .nl-row.is-picked,
 .nl-row:focus-within {
-  background: var(--accent-wash);
+  background: var(--fill-2);
 }
 
 .nl-num,

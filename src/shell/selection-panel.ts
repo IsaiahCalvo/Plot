@@ -20,6 +20,7 @@ import { projectTagPt, type PlotAction, type PlotDocument } from "../document/mo
 import { canvasTagPt, printedTagPt, printedTagRange, tagPaperName } from "../document/tag-print.ts";
 import { MAX_TAG_PT, MIN_TAG_PT } from "../document/device.ts";
 import type { Sheet } from "../document/sheet.ts";
+import { NOTE_MAX, SUBJECT_MAX } from "../document/mark-facts.ts";
 import { isRiserSheet, pickedRiserGroups } from "../document/riser/riser-sheets.ts";
 import { alsoPickedGroups } from "../sheet/riser-also-pick.ts";
 import { selectionItems } from "../document/select.ts";
@@ -128,8 +129,8 @@ function section(key: string, title: string, rows: string, extra = ""): string {
   return `
     <div class="pp-sect ${open ? "" : "is-folded"}" data-pp-sect="${esc(key)}">
       <button type="button" class="pp-title" data-pp-fold="${esc(key)}" aria-expanded="${open}">
-        <svg class="pp-chev" viewBox="0 0 12 12" aria-hidden="true"><path d="m3 4.5 3 3 3-3"/></svg>
         <span>${esc(title)}</span>${extra}
+        <svg class="pp-chev" viewBox="0 0 12 12" aria-hidden="true"><path d="m3 4.5 3 3 3-3"/></svg>
       </button>
       <div class="pp-body">${rows}</div>
     </div>`;
@@ -653,13 +654,22 @@ function sizeIn(field: HTMLInputElement | null): number | string {
   return finite(field);
 }
 
+/** Survey's two fields for what a mark says about itself (KAL-1001). They never print. */
+function factsSection(shape: Shape): string {
+  // A locked mark's words can be read, not changed (mark-facts.ts).
+  const who = `data-shape-id-edit="${esc(shape.id)}"${shape.locked ? " readonly" : ""}`;
+  const subject = row("Subject", input({ edit: "shape-subject", value: shape.subject ?? "", label: "Subject", placeholder: "Add a subject", data: `${who} maxlength="${SUBJECT_MAX}"` }));
+  const note = row("Note", area({ edit: "shape-note", value: shape.note ?? "", label: "Note", placeholder: "Add a note", data: `${who} maxlength="${NOTE_MAX}"` }), "data-tall");
+  return section("words", "Subject and note", subject + note);
+}
+
 function shapeBody(document: PlotDocument, sheet: Sheet, shapeId: string): string {
   const shape = sheet.shapes.find((item) => item.id === shapeId);
   if (!shape) {
     return `<p class="pp-empty">That Annotation is gone.</p>`;
   }
   if (shape.geom.kind === "dimension") {
-    return dimensionBodyHtml(document, sheet, shape);
+    return dimensionBodyHtml(document, sheet, shape, factsSection(shape));
   }
   const box = shapePanelBox(shape);
   const who = `data-shape-id-edit="${esc(shape.id)}"`;
@@ -703,6 +713,7 @@ function shapeBody(document: PlotDocument, sheet: Sheet, shapeId: string): strin
   return `
     ${closetTag ? nextStepHtml(document, sheet) : ""}
     ${section("selection", "Selection", selectionRows + leaderRow, `<span class="pp-kind">${esc(closetTag ? "Closet tag" : shapeWord(shape))}</span>`)}
+    ${closetTag ? "" : factsSection(shape)}
     ${section("modify", "Modify", modifyRows + lineUpRowHtml(sheet, [{ kind: "shape", id: shape.id }]))}
     ${styleRows ? section("style", "Style", styleRows) : ""}
     ${props}
@@ -1322,6 +1333,10 @@ function areaAction(field: HTMLTextAreaElement): Edit | null {
   if (field.dataset.ppEdit === "device-description") {
     return { action: { type: "editScheduleField", deviceId, field: "description", value }, done: "Description saved" };
   }
+  if (field.dataset.ppEdit === "shape-note") {
+    const sheetId = document.querySelector<HTMLElement>("[data-desk]")?.dataset.sheetId ?? "";
+    return { action: { type: "setMarkFacts", sheetId, shapeIds: [field.dataset.shapeIdEdit ?? ""], facts: { note: value } }, done: value ? "Note saved" : "Note cleared" };
+  }
   // A Pending RFI's words grow as you type (UI audit 6); the row reads all three fields.
   return rfiFieldAction(field) ?? null;
 }
@@ -1507,6 +1522,8 @@ function actionFor(field: PanelField): Edit | string | null {
       const rotDeg = textTurnOf(value);
       return { action: { type: "setTextLook", sheetId, shapeIds: [shapeId], look: { rotDeg } }, done: rotDeg ? `Text turned to ${rotDeg}°` : "Text level" };
     }
+    case "shape-subject":
+      return { action: { type: "setMarkFacts", sheetId, shapeIds: [shapeId], facts: { subject: field.value } }, done: field.value.trim() ? "Subject saved" : "Subject cleared" };
     case "shape-revision": {
       const revision = field.value.trim();
       if (revision.length > 4) return "Type a revision number of 4 characters or fewer, like 2";

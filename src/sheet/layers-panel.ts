@@ -38,7 +38,12 @@ function escapeAttr(value: string): string {
 
 /** The head's "+": Rayon's add-layer button, and More: saved Layer sets and Layer Walk (layer-sets-menu.ts). */
 export function layersAddButtonHtml(): string {
-  return `<button type="button" class="icon-btn" data-layer-sets aria-haspopup="menu" aria-expanded="false" aria-label="Layer sets and Layer Walk" ${tipAttrs("Layer sets and Layer Walk")}>${icon("more")}</button><button type="button" class="icon-btn" data-layer-add aria-label="Add a Layer" ${tipAttrs("Add a Layer")}>${icon("plus")}</button>`;
+  return `<button type="button" class="icon-btn" data-layer-add aria-label="Add a Layer" ${tipAttrs("Add a Layer")}>${icon("plus")}</button>`;
+}
+
+/** Layer sets and Layer Walk, at the right of the head. */
+export function layerSetsButtonHtml(): string {
+  return `<button type="button" class="icon-btn" data-layer-sets aria-haspopup="menu" aria-expanded="false" aria-label="Layer sets and Layer Walk" ${tipAttrs("Layer sets and Layer Walk")}>${icon("more")}</button>`;
 }
 
 export function renderLayersPanelHtml(input: { document: PlotDocument; sheet: Sheet }): string {

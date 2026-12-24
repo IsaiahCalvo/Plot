@@ -34,7 +34,7 @@ export const TOOL_FACTS: Readonly<Record<DeskTool, ToolFacts>> = {
   freehand: { label: "Freehand", icon: "freehand", key: null },
   // AutoCAD's SPLINE (SPL): fit points or control vertices.
   spline: { label: "Spline", icon: "spline", key: null, alias: "SPL" },
-  text: { label: "Text box", icon: "text", key: "T", alias: "MT" },
+  text: { label: "Text", icon: "text", key: "T", alias: "MT" },
   callout: { label: "Callout", icon: "callout", key: "K" },
   dimension: { label: "Dimension", icon: "dimension", key: "D", alias: "DIM" },
   measure: { label: "Measure", icon: "measure", key: null, alias: "DI" },

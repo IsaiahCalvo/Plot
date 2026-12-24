@@ -1,6 +1,6 @@
-import { canFill, fillOf } from "./fill-style.ts";
+import { canFill, fillOf, type FillStyle } from "./fill-style.ts";
 import { isLayerLocked } from "./layers.ts";
-import type { Shape } from "./shapes.ts";
+import type { Arrowheads, Shape, StrokeStyle } from "./shapes.ts";
 import type { Sheet } from "./sheet.ts";
 import { requireShape } from "./edit-shared.ts";
 
@@ -12,16 +12,46 @@ import { requireShape } from "./edit-shared.ts";
  */
 export function matchedShape(source: Shape, target: Shape): Shape {
   const next: Shape = { ...target, layerId: source.layerId, stroke: { ...source.stroke } };
-  if (canFill(source) && canFill(target)) {
-    const fill = fillOf(source);
-    if (target.geom.kind === "polyline" && target.geom.fill) {
-      const { fill: _old, ...geom } = target.geom;
-      return { ...next, fill, geom };
-    }
-    if (target.geom.kind === "wall") return { ...next, fill, geom: { ...target.geom, fill: fill.kind } } as Shape;
-    return { ...next, fill };
+  return canFill(source) ? withFill(next, fillOf(source)) : next;
+}
+
+function withFill(shape: Shape, fill: FillStyle): Shape {
+  if (!canFill(shape)) return shape;
+  if (shape.geom.kind === "polyline" && shape.geom.fill) {
+    const { fill: _old, ...geom } = shape.geom;
+    return { ...shape, fill, geom };
   }
-  return next;
+  if (shape.geom.kind === "wall") return { ...shape, fill, geom: { ...shape.geom, fill: fill.kind } } as Shape;
+  return { ...shape, fill };
+}
+
+/**
+ * What Copy format keeps (Survey's markFormat.js): the line, the Fill and the
+ * arrowheads. Not the Layer: Paste format changes how a mark looks, not where
+ * it belongs. It is plain data, so it pastes on any Page, also after the mark
+ * it came from is gone.
+ */
+export type MarkFormat = { readonly stroke: StrokeStyle; readonly fill?: FillStyle; readonly heads?: Arrowheads };
+
+export function markFormatOf(shape: Shape): MarkFormat {
+  return {
+    stroke: { ...shape.stroke },
+    ...(canFill(shape) ? { fill: fillOf(shape) } : {}),
+    ...(shape.geom.kind === "arrow" ? { heads: { ...shape.geom.heads } } : {}),
+  };
+}
+
+/** Each mark takes only what it has: a Line keeps no Fill, a Rectangle no arrowheads. */
+export function formattedShape(shape: Shape, format: MarkFormat): Shape {
+  const lined: Shape = { ...shape, stroke: { ...format.stroke } };
+  const headed: Shape = format.heads && lined.geom.kind === "arrow" ? { ...lined, geom: { ...lined.geom, heads: { ...format.heads } } } : lined;
+  return format.fill ? withFill(headed, format.fill) : headed;
+}
+
+export function pasteFormatOn(sheet: Sheet, shapeIds: readonly string[], format: MarkFormat): Sheet {
+  const ids = new Set(shapeIds);
+  if (!sheet.shapes.some((shape) => ids.has(shape.id))) throw new Error("Pick an Annotation to paste the format on");
+  return { ...sheet, shapes: sheet.shapes.map((shape) => (ids.has(shape.id) ? formattedShape(shape, format) : shape)) };
 }
 
 export function matchPropsOn(sheet: Sheet, input: { shapeId: string; sourceId: string }): Sheet {
