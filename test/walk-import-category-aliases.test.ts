@@ -138,8 +138,9 @@ describe("Walkthru Category names", () => {
     const file = path.join(root, "default-singular.kvjob");
     writeFileSync(file, zipSync({ "package.json": strToU8(JSON.stringify(pkg)), "pages/P1.pdf": await pdf(1) }));
     const dry = await ok("job", "import-kvjob", "U", file, "--dry-run");
-    expect(dry.byBlock).toEqual({ C: 1, CR: 1, IC: 1 });
-    expect(dry.notInJob.map((one: any) => [one.category, one.block, one.auto, one.count])).toEqual([["Camera", "C", true, 0], ["Door", "CR", true, 0]]);
+    // A bare "Door" is the door on the door schedule, not a card reader with its full Typical.
+    expect(dry.byBlock).toEqual({ C: 1, D: 1, IC: 1 });
+    expect(dry.notInJob.map((one: any) => [one.category, one.block, one.auto, one.count])).toEqual([["Camera", "C", true, 0], ["Door", "D", true, 0]]);
     const cameras = dry.notInJob.find((one: any) => one.category === "Camera");
     expect(cameras.blocks).toEqual(expect.arrayContaining(["C", "Verkada CD43"]));
     expect(cameras.blocks).not.toContain("WAP");
@@ -150,7 +151,7 @@ describe("Walkthru Category names", () => {
 
   it("--block \"Camera=\" leaves a Category out", async () => {
     const left = await ok("job", "import-kvjob", "U", path.join(root, "default-singular.kvjob"), "--dry-run", "--block", "Camera=");
-    expect(left.byBlock).toEqual({ CR: 1, IC: 1 });
+    expect(left.byBlock).toEqual({ D: 1, IC: 1 });
     expect(left.notInJob[0]).toMatchObject({ category: "Camera", count: 1, tags: ["C-1-01"] });
   });
 });
