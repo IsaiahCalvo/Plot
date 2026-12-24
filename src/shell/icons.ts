@@ -39,7 +39,7 @@ export type SurveyIconName =
   | "sDoc" | "sFolder" | "sTemplate" | "sClock" | "sChevRight" | "sChevDown" | "sTag" | "sSearch" | "sDownload" | "sUpload"
   | "sPlus" | "sFilter" | "sListChecks" | "sListDone" | "sListView" | "sPages" | "sCheck" | "sMore" | "sClose" | "sSettings"
   | "sCloud" | "sMonitorDown" | "sKeyboard" | "sInfo" | "sSignout" | "sEdit" | "sTrash" | "sShare" | "sDuplicate" | "sMoveTo" | "sCopy"
-  | "sMenu" | "sGrip" | "sUsers" | "sHomeTab" | "sOpen" | "sRestore" | "sLink";
+  | "sMenu" | "sGrip" | "sUsers" | "sHomeTab" | "sOpen" | "sRestore" | "sLink" | "sPaste" | "sLock" | "sLockOpen" | "sOffline";
 // Layers 2: Don't print, and hide in this view only.
 export type LayerIconName = "printOff" | "viewEye" | "viewEyeOff";
 
@@ -87,6 +87,10 @@ export const SURVEY_SYMBOLS: Readonly<Record<SurveyIconName, string>> = {
   // Survey's homeTab is drawn on a 192 grid at stroke 12 (= 1.5 on 24); here scaled to the 24 grid.
   sHomeTab: `<path${W} stroke-miterlimit="5" d="M5.217 20.017v-7.4H2.75L12 3.983l9.25 8.634h-2.467v7.4H13.85v-5.55h-3.7v5.55z"/>`,
   sOpen: `<path${W} d="M15 3h6v6M10 14 21 3M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/>`,
+  sPaste: `<rect${W} x="8" y="2" width="8" height="4" rx="0.44"/><path${W} d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/>`,
+  sLock: `<rect${W} x="4" y="11" width="16" height="10" rx="1.11"/><path${W} d="M8 11V7A4 4 0 0 1 16 7V11"/>`,
+  sLockOpen: `<rect${W} x="4" y="11" width="16" height="10" rx="1.11"/><path${W} d="M8 11V7A4 4 0 0 1 15.75 5.6"/>`,
+  sOffline: `<path${W} d="M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z"/><path${W} d="M12 8v8"/><path${W} d="M8.5 12.5 12 16l3.5-3.5"/>`,
   sRestore: `<path${W} d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path${W} d="M3 3v5h5"/>`,
   sLink: `<path${W} d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path${W} d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/>`,
 };
