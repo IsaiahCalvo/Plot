@@ -189,6 +189,11 @@ button:disabled,
   color: var(--ink);
 }
 
+#app .icon-btn[data-page-pictures][aria-pressed="true"] {
+  background: var(--fill-2);
+  color: var(--accent);
+}
+
 #app .icon-btn.is-small {
   width: var(--h-icon-button);
   height: var(--h-icon-button);
@@ -3424,9 +3429,56 @@ label.dock-btn {
 
 .props-head-top {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   gap: var(--sp-1);
   min-width: 0;
+}
+
+/* What is picked, its kind, who drew it and when: Survey's panel title (KAL-1001). With nothing picked, the
+   Page, and the job's name under it, which opens the Project settings. */
+.props-head-text {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.props-title h2,
+.props-title-line {
+  margin: 0;
+  padding: 0 var(--sp-15);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.props-title h2 {
+  color: var(--ink);
+  font: var(--weight-strong) 13px / 20px var(--font-ui);
+}
+
+.props-title-line {
+  color: var(--ink);
+  font: var(--weight-regular) 13px / 18px var(--font-ui);
+}
+
+.props-title-line + .props-title-line {
+  color: var(--ink-muted);
+  font-size: var(--text-sm);
+}
+
+#app .props-head-text > .project-name {
+  max-width: 100%;
+  height: 20px;
+  min-height: 20px;
+  color: var(--ink-muted);
+  font-weight: var(--weight-regular);
+}
+
+#app .props-head-text > .project-name:hover {
+  color: var(--ink);
+}
+
+#app .props-head-text > .project-name.has-file {
+  height: auto;
 }
 
 .right-strip {

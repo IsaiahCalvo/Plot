@@ -107,7 +107,7 @@ function offAttr(why: string | null | undefined): string {
 }
 
 const face = (person: { name: string; id: string }, size = ""): string =>
-  `<span class="home-avatar${size}" style="background-color:${avatarFill(person.id)}" aria-hidden="true">${esc(accountInitials(person.name))}</span>`;
+  `<span class="home-avatar${size}" style="background-color:${avatarFill(person.id)}" aria-hidden="true">${esc(size === " is-face" ? accountInitials(person.name).slice(0, 1) : accountInitials(person.name))}</span>`;
 
 /* ------------------------------------------------------------------ */
 /* Heading and tabs                                                     */

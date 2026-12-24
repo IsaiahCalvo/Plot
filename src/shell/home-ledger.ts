@@ -94,6 +94,8 @@ export function toggleColumn(columns: readonly HomeColumn[], key: HomeColumn): H
 
 /** Survey's widths (homeLibrary.js COLUMN_WIDTH), and the order they drop in as the list narrows. */
 export const COLUMN_WIDTH: Readonly<Record<HomeColumn, number>> = { owner: 120, project: 120, opened: 108, created: 104, edited: 110, size: 72, labels: 156 };
+/** A project's own files: Owner and Edited 90px, 12px apart (Survey's project page). */
+const PROJECT_COLUMN_WIDTH: Readonly<Partial<Record<HomeColumn, number>>> = { owner: 102, edited: 90 };
 export const DROP_ORDER: readonly HomeColumn[] = ["owner", "size", "created", "project", "edited", "labels", "opened"];
 /** Check, More and the row's 2px left edge. */
 const FIXED = 32 + 36 + 2;
@@ -105,7 +107,7 @@ export const NAME_MIN = 160;
  * on screen. The template names each column's lines, so a button laid over a
  * row (the check, the labels cell) finds its column by name.
  */
-export function homeLedgerColumns(input: { width?: number; visible?: readonly HomeColumn[]; thumb?: number } = {}): { keys: HomeColumn[]; template: string } {
+export function homeLedgerColumns(input: { width?: number; visible?: readonly HomeColumn[]; thumb?: number; project?: boolean } = {}): { keys: HomeColumn[]; template: string } {
   const thumb = input.thumb ?? DENSITY_ROW.medium.thumb;
   const visible = (["owner", ...COLUMN_ORDER] as const).filter((key) => (input.visible ?? DEFAULT_COLUMNS).includes(key));
   const shown = new Set(visible);
@@ -118,12 +120,13 @@ export function homeLedgerColumns(input: { width?: number; visible?: readonly Ho
     }
   }
   const keys = visible.filter((key) => shown.has(key));
+  // A project's own files stand in Survey's narrower columns (.projects-file-grid).
   const tracks = [
-    ["check", "32px"],
-    ["thumb", `${thumb + 24}px`],
+    ["check", input.project ? "40px" : "32px"],
+    ["thumb", input.project ? "48px" : `${thumb + 24}px`],
     ["file", `minmax(${NAME_MIN}px, 2fr)`],
-    ...keys.map((key) => [key, `${COLUMN_WIDTH[key]}px`] as const),
-    ["more", "36px"],
+    ...keys.map((key) => [key, `${input.project ? PROJECT_COLUMN_WIDTH[key] ?? COLUMN_WIDTH[key] : COLUMN_WIDTH[key]}px`] as const),
+    ["more", input.project ? "50px" : "36px"],
   ] as const;
   // Neighbouring lines share one bracket ("[check-end thumb-start]"): two
   // brackets in a row are not valid CSS, and the browser then drops the whole

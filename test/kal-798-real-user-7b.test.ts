@@ -82,8 +82,9 @@ describe("D#8: the panel names X,Y as the top-left corner", () => {
     const id = findSheet(drawn, "B1")!.shapes.at(-1)!.id;
     const doc = act(drawn, { type: "selectItems", sheetId: "B1", items: [{ kind: "shape", id }] });
     const html = renderSelectionSectionHtml({ document: doc, sheet: findSheet(doc, "B1")!, tool: "select" });
-    expect(html).toContain(`<span class="pp-label">Top left</span>`);
-    expect(html).toContain("X of the top-left corner");
+    // KAL-1001: X and Y are a pair of lettered fields, as Survey's, and each field's own name says the corner.
+    expect(html).toContain("X of the top-left corner, from the Page's left edge");
+    expect(html).toContain("Y of the top-left corner, from the Page's top edge");
     expect(html).not.toContain(`<span class="pp-label">X,Y</span>`);
   });
 });

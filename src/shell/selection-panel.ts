@@ -552,7 +552,7 @@ const SHAPE_WORD: Record<string, string> = {
   freehand: "Pen",
 };
 
-function shapeWord(shape: Shape): string {
+export function shapeWord(shape: Shape): string {
   const placed = placedWord(shape);
   if (placed) {
     return placed;
@@ -589,52 +589,40 @@ function lengthOf(shape: Shape): number | null {
   return null;
 }
 
-/**
- * A Shape's width and height. On a scaled Sheet they are the building's feet
- * and inches, as its Length and a Wall's are (round 7 review: a rectangle read
- * "2.92 in" beside a polyline's 109'-5/8"), and X,Y read in the same unit
- * (positionRows). A Text box or Callout is sized on the paper, so it reads
- * paper inches (UI audit 22).
- */
-function sizePair(box: { widthIn: number; heightIn: number }, who: string, scale: number | null): string {
-  if (!scale) {
-    return row("W,H", pair(
-      { edit: "shape-w", value: num(box.widthIn), label: "Width", unit: "in", numeric: true, data: `${who} data-pp-exact="${box.widthIn}"` },
-      { edit: "shape-h", value: num(box.heightIn), label: "Height", unit: "in", numeric: true, data: `${who} data-pp-exact="${box.heightIn}"` },
-    ));
-  }
-  const data = (exactIn: number): string => `${who} data-pp-scale="${scale}" data-pp-exact="${exactIn}"`;
-  const w = formatSpan(box.widthIn, scale);
-  const h = formatSpan(box.heightIn, scale);
-  return sizeRows(input({ edit: "shape-w", value: w, label: "Width", kind: "length", data: data(box.widthIn) }), input({ edit: "shape-h", value: h, label: "Height", kind: "length", data: data(box.heightIn) }), [w, h]);
+/** Survey's Transform rows (SelectionPropertiesPanel.jsx, KAL-1001): two short letters and their fields on one line. */
+function letterRow(...fields: readonly (readonly [string, string])[]): string {
+  return `<div class="pp-letters">${fields.map(([letter, field]) => `<span class="pp-letter" aria-hidden="true">${letter}</span>${field}`).join("")}</div>`;
 }
 
 /**
- * A Shape's X,Y in the unit its Width and Height read in (shape-position.ts):
+ * A Shape's width and height. On a scaled Sheet they are the building's feet
+ * and inches, as its Length and a Wall's are (round 7 review: a rectangle read
+ * "2.92 in" beside a polyline's 109'-5/8"), and X and Y read in the same unit
+ * (positionRow). A Text box or Callout is sized on the paper, so it reads
+ * paper inches (UI audit 22).
+ */
+function sizeRow(box: { widthIn: number; heightIn: number }, who: string, scale: number | null): string {
+  const field = (edit: string, label: string, exactIn: number): string =>
+    scale
+      ? input({ edit, value: formatSpan(exactIn, scale), label, kind: "length", data: `${who} data-pp-scale="${scale}" data-pp-exact="${exactIn}"` })
+      : input({ edit, value: num(exactIn), label, unit: "in", numeric: true, data: `${who} data-pp-exact="${exactIn}"` });
+  return letterRow(["W", field("shape-w", "Width", box.widthIn)], ["H", field("shape-h", "Height", box.heightIn)]);
+}
+
+/**
+ * A Shape's X and Y in the unit its Width and Height read in (shape-position.ts):
  * the building's feet and inches on a scaled Sheet, paper inches otherwise.
  * `data-pp-paper` keeps the exact paper inches, so a move or a resize never
  * starts from the rounded number shown.
  */
-function positionRows(box: { xIn: number; yIn: number }, who: string, scale: number | null): string {
-  const data = (paperIn: number): string => `${who} data-pp-paper="${paperIn}"${scale ? ` data-pp-scale="${scale}"` : ""}`;
-  // X,Y are the box's top-left corner, not the pin: a corner drag that keeps that corner keeps
-  // them, whatever Pin Pos says (D#8), so the row says which point they are.
-  const xWords = "X of the top-left corner, from the Page's left edge";
-  const yWords = "Y of the top-left corner, from the Page's top edge";
-  if (!scale) {
-    return row("Top left", pair(
-      { edit: "shape-x", value: num(box.xIn), label: xWords, unit: "in", numeric: true, data: data(box.xIn) },
-      { edit: "shape-y", value: num(box.yIn), label: yWords, unit: "in", numeric: true, data: data(box.yIn) },
-    ));
-  }
-  const x = formatPosition(box.xIn, scale);
-  const y = formatPosition(box.yIn, scale);
-  return sizeRows(
-    input({ edit: "shape-x", value: x, label: xWords, kind: "length", data: data(box.xIn) }),
-    input({ edit: "shape-y", value: y, label: yWords, kind: "length", data: data(box.yIn) }),
-    [x, y],
-    ["Top left", "Left edge", "Top edge"],
-  );
+function positionRow(box: { xIn: number; yIn: number }, who: string, scale: number | null): string {
+  // X and Y are the box's top-left corner, not the pin: a corner drag that keeps that corner keeps
+  // them, whatever Pin Pos says (D#8), so each field's words say which point they are.
+  const field = (edit: string, label: string, paperIn: number): string => {
+    const data = `${who} data-pp-paper="${paperIn}"${scale ? ` data-pp-scale="${scale}"` : ""}`;
+    return scale ? input({ edit, value: formatPosition(paperIn, scale), label, kind: "length", data }) : input({ edit, value: num(paperIn), label, unit: "in", numeric: true, data });
+  };
+  return letterRow(["X", field("shape-x", "X of the top-left corner, from the Page's left edge", box.xIn)], ["Y", field("shape-y", "Y of the top-left corner, from the Page's top edge", box.yIn)]);
 }
 
 /** A size field in paper inches: feet and inches on a scaled Sheet, a number otherwise. */
@@ -678,11 +666,11 @@ function shapeBody(document: PlotDocument, sheet: Sheet, shapeId: string): strin
   const selectionRows = `
     ${row("Layer", layerValue(document, shape.layerId, [{ kind: "shape", id: shape.id }]))}${textRow}`;
   const modifyRows = `
-    ${positionRows(box, who, textGeom ? null : sheetScale(sheet))}
-    ${sizePair(box, who, textGeom ? null : sheetScale(sheet))}
-    ${keepsRotation(shape) ? row("Rotation", input({ edit: "shape-turn", value: String(rotationOf(shape)), label: "Rotation, degrees clockwise. It turns about its pin", unit: "°", numeric: true, data: who })) : ""}
+    ${positionRow(box, who, textGeom ? null : sheetScale(sheet))}
+    ${sizeRow(box, who, textGeom ? null : sheetScale(sheet))}
+    ${keepsRotation(shape) ? letterRow(["R", input({ edit: "shape-turn", value: String(rotationOf(shape)), label: "Rotation, degrees clockwise. It turns about its pin", unit: "°", numeric: true, data: who })]) : ""}
     ${shapeTurns(shape) ? pinPosRow(shapePinPos(shape), [...PIN_POS.map((pos) => pos.name), "Custom"], who) : ""}
-    ${shape.geom.kind === "text" && !closetTagHere ? row("Rotation", input({ edit: "text-turn", value: String(shape.geom.rotDeg ?? 0), label: "Rotation, degrees clockwise. One line of Text turns about its first letter", unit: "°", numeric: true, data: who })) : ""}`;
+    ${shape.geom.kind === "text" && !closetTagHere ? letterRow(["R", input({ edit: "text-turn", value: String(shape.geom.rotDeg ?? 0), label: "Rotation, degrees clockwise. One line of Text turns about its first letter", unit: "°", numeric: true, data: who })]) : ""}`;
   const arrow = shape.geom.kind === "arrow" ? shape.geom : null;
   // A cloud's revision number, printed in its delta triangle (cloud-delta.ts). Blank shows none.
   const revisionRow = drawsCloud(shape)

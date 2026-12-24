@@ -512,10 +512,11 @@ export function editShapeTextOn(sheet: Sheet, input: { shapeId: string; text: st
 const ERASE_BY_CLICK: ReadonlySet<string> = new Set(["wall", "zone", "matchline", "image"]);
 
 /**
- * The marks a drag of the eraser takes whole, as in Survey: any mark it touches but ink, which it
- * cuts. With `whole` the ink goes whole too (Survey's Full eraser).
+ * The marks a drag of the eraser takes whole: with `whole` (Survey's Full eraser), any mark it touches.
+ * Without it (Partial) the eraser only cuts ink and leaves every other mark alone, as in Survey.
  */
 export function erasedWhole(sheet: Sheet, path: readonly Point[], whole = false, radiusIn = ERASE_RADIUS_IN): string[] {
+  if (!whole) return [];
   const steps = path.flatMap((point, index) => {
     const from = path[index - 1];
     if (!from) return [point];
@@ -523,13 +524,13 @@ export function erasedWhole(sheet: Sheet, path: readonly Point[], whole = false,
     return Array.from({ length: count }, (_, i) => ({ xIn: from.xIn + ((point.xIn - from.xIn) * (i + 1)) / count, yIn: from.yIn + ((point.yIn - from.yIn) * (i + 1)) / count }));
   });
   return sheet.shapes
-    .filter((shape) => !ERASE_BY_CLICK.has(shape.geom.kind) && (whole || shape.geom.kind !== "pen"))
+    .filter((shape) => !ERASE_BY_CLICK.has(shape.geom.kind))
     .filter((shape) => !isShapeLocked(sheet, shape) && !isLayerHidden(sheet.layerStates, shape.layerId))
     .filter((shape) => steps.some((point) => distanceToShape(point, shape) <= radiusIn + shape.stroke.weightIn / 2))
     .map((shape) => shape.id);
 }
 
-/** A drag of the eraser: ink is cut where it passed, and any other mark it touched goes whole. */
+/** A drag of the eraser: Partial cuts ink where it passed; Full takes every mark it touched. */
 export function partialEraseOn(sheet: Sheet, input: { path: readonly Point[]; whole?: boolean; radiusIn?: number }): Sheet {
   refuseLocked(sheet, "erase");
   if (!Array.isArray(input.path) || input.path.length < 1) {

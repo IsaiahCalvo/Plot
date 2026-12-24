@@ -89,7 +89,10 @@ export type PlotHistory = {
   onChange(listener: () => void): () => void;
 };
 
-export function createHistory(options: { limit?: number; openSheet?: () => string | null } = {}): PlotHistory {
+/** One step taken, undone or redone, for the job's own History (activity.ts). */
+export type HistoryStep = { readonly before: PlotDocument; readonly after: PlotDocument; readonly label: string; readonly did: "step" | "undo" | "redo" };
+
+export function createHistory(options: { limit?: number; openSheet?: () => string | null; onStep?: (step: HistoryStep) => void } = {}): PlotHistory {
   const limit = Math.max(1, options.limit ?? HISTORY_LIMIT);
   let past: Checkpoint[] = [];
   let future: Checkpoint[] = [];
@@ -122,6 +125,7 @@ export function createHistory(options: { limit?: number; openSheet?: () => strin
       while (past.length > limit + 1) {
         past.shift();
       }
+      if (top) options.onStep?.({ before: top.document, after: document, label, did: "step" });
       announce();
     },
 
@@ -140,6 +144,7 @@ export function createHistory(options: { limit?: number; openSheet?: () => strin
       }
       const undone = past.pop()!;
       future.unshift(undone);
+      options.onStep?.({ before: past[past.length - 1]!.document, after: undone.document, label: undone.label, did: "undo" });
       announce();
       return { label: undone.label, document: past[past.length - 1]!.document, pickBefore: undone.pickBefore, sheetBefore: undone.sheetBefore };
     },
@@ -149,6 +154,7 @@ export function createHistory(options: { limit?: number; openSheet?: () => strin
       if (!redone) {
         return null;
       }
+      if (past.length > 0) options.onStep?.({ before: past[past.length - 1]!.document, after: redone.document, label: redone.label, did: "redo" });
       past.push(redone);
       announce();
       return redone;
@@ -193,7 +199,7 @@ export function createHistory(options: { limit?: number; openSheet?: () => strin
  * touched are the same objects, so only the rebuilt ones are read, and the first difference ends it. */
 export function sameWork(a: PlotDocument, b: PlotDocument): boolean {
   if (a === b) return true;
-  return sameValue({ ...a, selection: null, project: { ...a.project, updatedAt: "" } }, { ...b, selection: null, project: { ...b.project, updatedAt: "" } });
+  return sameValue({ ...a, activity: null, selection: null, project: { ...a.project, updatedAt: "" } }, { ...b, activity: null, selection: null, project: { ...b.project, updatedAt: "" } });
 }
 
 function sameValue(a: unknown, b: unknown): boolean {
@@ -378,6 +384,7 @@ const LABELS: Record<string, string | null> = {
   drawCloud: "Draw Cloud",
   updateFieldMark: "Accept field red line edit",
   addFieldMarks: "Accept field red lines",
+  restoreMarks: "Restore Annotation",
   placeImportedShapes: "Import SVG",
   drawPen: "Draw Pen",
   drawFreehand: "Draw Freehand",

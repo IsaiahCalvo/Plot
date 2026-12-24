@@ -2,6 +2,7 @@ import type { PlotAction, PlotDocument } from "../document/model.ts";
 import type { PlanTextBox } from "../document/plan-text.ts";
 import { findReplaceHits, hitsToReplace, replaceCount, type ReplaceHit, type ReplaceQuery } from "../document/text-replace.ts";
 import { findInProject, type FindHit } from "./find-search.ts";
+import { byPage, groupedHtml, matchParts, statusText } from "./find-panel.ts";
 import { nextAfterReplace, planWordMatches, replacedMessage, replaceHitToFind } from "./find-replace.ts";
 import { MORE_SVG, planNoteText, replaceEmptyHtml, replaceHitHtml, replaceSectionHtml } from "./find-replace-ui.ts";
 import { drawingNumber } from "../document/sheet.ts";
@@ -10,15 +11,22 @@ import { registerCommand } from "../shell/command-registry.ts";
 import { keyText, matchesShortcut } from "../shell/keymap.ts";
 import { focusDeskForKeys } from "../shell/tab-start.ts";
 import { glideFrom } from "../shell/flip-glide.ts";
+import { applyChromeState } from "../shell/bind-chrome.ts";
+import { chromeState, openLeftPanel, setChromeState } from "../shell/chrome-state.ts";
+import { isPhoneWindow } from "../shell/layout.ts";
+import { onLeftPanel } from "../shell/left-seat.ts";
+import { tipAttrs } from "../shell/tooltip.ts";
 
 /**
- * The Find box. Ctrl+F on the desk, the Find button in a Schedule card, and
- * the Find stop on the phone bar all open it. It lives on the body, outside
- * Plot's repaint, like the browser's own find bar, and keeps the last query.
+ * Find. On a computer it is the Search text panel on the left rail, as in
+ * Survey (KAL-1001): it stays open while you step through the hits. Ctrl+F on
+ * the desk, the rail's glass and the Find button in a Schedule card open it. On
+ * the phone it is a box on the body, opened from the bottom bar. Either way it
+ * is one node outside Plot's repaint, and it keeps the last query.
  *
  * Ctrl+H, the typed REPLACE, or the chevron opens its Replace half (AutoCAD's
  * FIND with Replace, find-replace-ui.ts). There a click on a hit goes to it and
- * the box stays open, so you can look, then replace.
+ * the list stays open, so you can look, then replace.
  */
 
 function escapeHtml(value: string): string {
@@ -26,10 +34,19 @@ function escapeHtml(value: string): string {
 }
 
 const SEARCH_SVG = `<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>`;
+const UP_SVG = `<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="m18 15-6-6-6 6"/></svg>`;
+/** The count and its arrows, in Survey's words. */
+const STATUS_HTML = `<div class="find-status is-idle" aria-live="polite" data-find-status>
+        <span class="find-count num" data-find-count></span>
+        <button type="button" class="p-btn is-icon" data-find-prev ${tipAttrs("Previous match", keyText("find-prev"))}>${UP_SVG}</button>
+        <button type="button" class="p-btn is-icon" data-find-next ${tipAttrs("Next match", keyText("find-next"))}>${MORE_SVG}</button>
+      </div>`;
 const CLOSE_SVG = `<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>`;
 
 type Wiring = {
   readonly document: () => PlotDocument | null;
+  /** Which job is open: another one starts the panel again. */
+  readonly job?: () => string | null;
   readonly onGo: (hit: FindHit) => void;
   /** The rooms the plan names for Devices with a blank Location, as the Schedule grid shows them. */
   readonly rooms?: (document: PlotDocument) => Promise<ReadonlyMap<string, string>>;
@@ -62,24 +79,47 @@ let undoArmed = false;
 /** The job the list was worked out from: an undo elsewhere makes it stale. */
 let seenDoc: PlotDocument | null = null;
 let pressedInPop = false;
+/** The job the panel was built for, and the field in it that has the keys. */
+let builtFor: string | null = null;
+let keysIn: HTMLElement | null = null;
+let fromRail = false;
+let leaving = 0;
+let catchUp = 0;
+
+/** The panel lists every hit it can; the phone's short box keeps to the best ones. */
+const PANEL_LIMIT = 300;
+const PHONE_LIMIT = 40;
+
+function docked(): boolean {
+  return pop !== null && pop.classList.contains("is-docked");
+}
+
+function hitsIn(document: PlotDocument, query: string): FindHit[] {
+  return isPhoneWindow() ? findInProject(document, query, PHONE_LIMIT, rooms, planWords) : byPage(findInProject(document, query, PANEL_LIMIT, rooms, planWords, PANEL_LIMIT));
+}
+
+/** The words you typed stand out in each row, as in Survey. */
+function marked(text: string): string {
+  return matchParts(text, lastQuery).map((part) => (part.match ? `<b class="find-match">${escapeHtml(part.text)}</b>` : escapeHtml(part.text))).join("");
+}
 
 function hitHtml(hit: FindHit, index: number): string {
   const on = index === active;
   if (hit.kind === "note") {
     return `<li role="option" id="find-hit-${index}" class="find-hit" aria-selected="${on}" data-find-hit="${index}">
       <span class="find-tag num">Keynote ${hit.number}</span><span class="find-where num">${escapeHtml(drawingNumber(hit.sheetId))}</span>
-      <span class="find-line">${escapeHtml(hit.text || "Empty keynote")}</span></li>`;
+      <span class="find-line">${hit.text ? marked(hit.text) : "Empty keynote"}</span></li>`;
   }
   if (hit.kind === "annotation" || hit.kind === "plan") {
     // Plan words are the architect's, printed on the PDF; an Annotation is words he put on the Page.
     return `<li role="option" id="find-hit-${index}" class="find-hit" aria-selected="${on}" data-find-hit="${index}">
       <span class="find-tag">${hit.kind === "plan" ? "On the plan" : "Annotation"}</span><span class="find-where num">${escapeHtml(drawingNumber(hit.sheetId))}</span>
-      <span class="find-line">${escapeHtml(hit.text)}</span></li>`;
+      <span class="find-line">${marked(hit.text)}</span></li>`;
   }
   const line = hit.value ? `${hit.field === "Description" ? "" : `${hit.field} `}${hit.value}` : "No description";
   return `<li role="option" id="find-hit-${index}" class="find-hit" aria-selected="${on}" data-find-hit="${index}">
-    <span class="find-tag num">${escapeHtml(hit.tag)}</span><span class="find-where num">${escapeHtml(hit.sheet === "Unplaced" ? hit.sheet : drawingNumber(hit.sheet))}</span>
-    <span class="find-line">${escapeHtml(line)}</span></li>`;
+    <span class="find-tag num">${marked(hit.tag)}</span><span class="find-where num">${escapeHtml(hit.sheet === "Unplaced" ? hit.sheet : drawingNumber(hit.sheet))}</span>
+    <span class="find-line">${marked(line)}</span></li>`;
 }
 
 function replaceQuery(): ReplaceQuery {
@@ -125,12 +165,24 @@ function paintHits(): void {
     list.innerHTML = shown > 0 ? replaceHits.map((hit, index) => replaceHitHtml(hit, index, index === active, lastQuery, lastWith, { matchCase, wholeWord })).join("") : replaceEmptyHtml(lastQuery);
   } else {
     list.innerHTML = hits.length > 0
-      ? hits.map(hitHtml).join("")
+      ? docked() ? groupedHtml(hits, hitHtml) : hits.map(hitHtml).join("")
       : query ? `<li class="find-empty">Nothing matches “${escapeHtml(query)}”. Try a tag like C-2-04, a room, or an IP.</li>` : `<li class="find-empty">Type a tag, a room, an IP, keynote text, or words on the plan.</li>`;
   }
   input.setAttribute("aria-activedescendant", shown > 0 ? `find-hit-${active}` : "");
   list.querySelector(`[data-find-hit="${active}"]`)?.scrollIntoView({ block: "nearest" });
+  paintStatus(query, shown);
   paintReplace();
+}
+
+/** Survey's line under the field: "3 of 12", and the arrows. It keeps its room before you type. */
+function paintStatus(query: string, count: number): void {
+  const status = pop?.querySelector<HTMLElement>("[data-find-status]");
+  if (!pop || !status) return;
+  status.classList.toggle("is-idle", query === "");
+  status.querySelector<HTMLElement>("[data-find-count]")!.textContent = statusText({ typed: query !== "", count, at: active, most: !replaceOpen && count >= PANEL_LIMIT });
+  status.querySelectorAll<HTMLButtonElement>("button").forEach((button) => (button.disabled = count === 0));
+  const clear = pop.querySelector<HTMLElement>("[data-find-clear]");
+  if (clear) clear.hidden = query === "";
 }
 
 function search(): void {
@@ -138,7 +190,7 @@ function search(): void {
   const document = wiring?.document() ?? null;
   lastQuery = input?.value ?? "";
   seenDoc = document;
-  hits = document ? findInProject(document, lastQuery, 40, rooms, planWords) : [];
+  hits = document ? hitsIn(document, lastQuery) : [];
   replaceHits = document && replaceOpen ? findReplaceHits(document, replaceQuery()) : [];
   active = 0;
   paintHits();
@@ -174,10 +226,25 @@ function go(index: number): void {
   const hit = hits[index];
   if (!hit) return;
   stepping = { query: lastQuery, hits, at: index };
-  closeFind();
+  const stays = docked();
+  if (stays) {
+    active = index;
+    paintHits();
+  } else closeFind();
   // A hit picked answers an earlier "Find something first".
   wiring.say?.("");
   wiring.onGo(hit);
+  if (stays) keysIn?.focus({ preventScroll: true });
+}
+
+/** The panel's arrows, Enter and Shift+F4: to the hit the list stands on, then on to the next one, or the one before. */
+function walkHits(by: 1 | -1): void {
+  const count = replaceOpen ? replaceHits.length : hits.length;
+  if (count === 0) return;
+  // The list may have been read again since: the hit he went to is known by what it is.
+  const was = stepping?.query === lastQuery ? stepping.hits[stepping.at] : undefined;
+  const there = replaceOpen || (was !== undefined && sameHit(was, hits[active]!));
+  go(there ? (active + (by > 0 ? 1 : count - 1)) % count : active);
 }
 
 /** One hit's name for the toast: its tag, keynote, or words. */
@@ -206,7 +273,11 @@ function sameHit(a: FindHit, b: FindHit): boolean {
 export function stepFind(by: 1 | -1): void {
   const job = wiring?.document();
   if (!wiring || !job) return;
-  if (findOpen()) {
+  if (findOpen() && docked() && lastQuery.trim()) {
+    walkHits(by);
+    return;
+  }
+  if (findOpen() && !docked()) {
     const count = replaceOpen ? replaceHits.length : hits.length;
     if (count > 0) active = (active + (by > 0 ? 1 : count - 1)) % count;
     paintHits();
@@ -217,7 +288,7 @@ export function stepFind(by: 1 | -1): void {
     return;
   }
   const was = stepping.hits[stepping.at];
-  const now = findInProject(job, stepping.query, 40, rooms, planWords);
+  const now = hitsIn(job, stepping.query);
   if (now.length === 0) {
     wiring.say?.(`Nothing matches “${stepping.query.trim()}” now.`, "error");
     stepping = null;
@@ -230,7 +301,7 @@ export function stepFind(by: 1 | -1): void {
   active = at;
   // Going there can open another Page, which clears the toast: say it after.
   wiring.onGo(now[at]!);
-  wiring.say?.(`${at + 1} of ${now.length}${now.length >= 40 ? " or more" : ""}: ${hitLabel(now[at]!)}`);
+  wiring.say?.(`${at + 1} of ${now.length}${now.length >= (isPhoneWindow() ? PHONE_LIMIT : PANEL_LIMIT) ? " or more" : ""}: ${hitLabel(now[at]!)}`);
 }
 
 /** Replace in the hits named by id, or in every one; true when the job changed. */
@@ -290,7 +361,7 @@ function setReplaceOpen(open: boolean): void {
   const more = pop.querySelector<HTMLElement>("[data-find-more]");
   more?.setAttribute("aria-expanded", String(open));
   if (more) more.dataset.tip = open ? "Hide Replace" : "Replace";
-  glideFrom(pop, was);
+  if (!docked()) glideFrom(pop, was);
   search();
   const field = pop.querySelector<HTMLInputElement>(open ? "[data-find-with]" : "[data-find-input]");
   field?.focus();
@@ -300,13 +371,18 @@ function setReplaceOpen(open: boolean): void {
 export function closeFind(): void {
   // The keys go back to the desk: with Find gone they sat on the page body, and Tab started at the left rail, not at the first Device.
   const held = pop !== null && document.activeElement instanceof Node && pop.contains(document.activeElement);
-  pop?.remove();
-  pop = null;
+  if (docked()) {
+    setChromeState({ leftPanel: null, leftPanelChosen: true });
+    applyChromeState();
+  } else {
+    pop?.remove();
+    pop = null;
+  }
   if (held) focusDeskForKeys(document.querySelector<HTMLElement>("[data-desk]"));
 }
 
 export function findOpen(): boolean {
-  return pop !== null && pop.isConnected;
+  return pop !== null && pop.isConnected && (!docked() || chromeState().leftPanel === "search");
 }
 
 /** Move the row the arrow keys stand on. */
@@ -319,30 +395,46 @@ function step(down: boolean): void {
 /** `replace` opens the Replace half too (Ctrl+H, REPLACE); a plain open is Find alone. */
 export function openFind(replace = false): void {
   if (!wiring?.document()) return;
+  if (!isPhoneWindow() && chromeState().leftPanel !== "search") {
+    openLeftPanel("search");
+    applyChromeState();
+  }
   if (findOpen()) {
     if (replace && !replaceOpen) setReplaceOpen(true);
-    else pop?.querySelector<HTMLInputElement>(replace ? "[data-find-with]" : "[data-find-input]")?.select();
+    const field = pop?.querySelector<HTMLInputElement>(replace ? "[data-find-with]" : "[data-find-input]");
+    field?.focus({ preventScroll: true });
+    field?.select();
     return;
   }
+  document.body.append(buildFind(replace, false));
+  const first = pop!.querySelector<HTMLInputElement>(replace ? "[data-find-with]" : "[data-find-input]")!;
+  first.focus();
+  first.select();
+}
+
+/** The panel and the box are one thing: the field, its Replace half and the list. */
+function buildFind(replace: boolean, inPanel: boolean): HTMLElement {
   replaceOpen = replace;
   said = null;
   undoArmed = false;
   const host = document.createElement("div");
   host.innerHTML = `
-    <div class="find-pop" role="dialog" aria-label="Find" data-find ${replace ? "data-replace" : ""}>
+    <div class="find-pop${inPanel ? " is-docked" : ""}" ${inPanel ? `role="search" aria-label="Search text"` : `role="dialog" aria-label="Find"`} data-find ${replace ? "data-replace" : ""}>
       <div class="find-field">
         <button type="button" class="p-btn is-icon find-more" data-find-more aria-expanded="${replace}" aria-label="Replace" data-tip="${replace ? "Hide Replace" : "Replace"}" data-tip-key="${keyText("grid-replace")}" data-tip-side="bottom">${MORE_SVG}</button>
         ${SEARCH_SVG}
         <input type="search" class="find-input" data-find-input placeholder="Find a tag, room, keynote or plan words" aria-label="Find" role="combobox" aria-expanded="true" aria-controls="find-list" autocomplete="off" spellcheck="false" enterkeyhint="go" value="${escapeHtml(lastQuery)}" />
-        <button type="button" class="p-btn is-icon" data-find-close aria-label="Close Find" title="Close (Esc)">${CLOSE_SVG}</button>
+        ${inPanel
+          ? `<button type="button" class="p-btn is-icon" data-find-clear hidden ${tipAttrs("Clear search")}>${CLOSE_SVG}</button>`
+          : `<button type="button" class="p-btn is-icon" data-find-close aria-label="Close Find" title="Close (Esc)">${CLOSE_SVG}</button>`}
       </div>
       ${replaceSectionHtml({ with: lastWith, matchCase, wholeWord }, replace)}
+      ${inPanel ? STATUS_HTML : ""}
       <ul class="find-list" id="find-list" role="listbox" data-find-list></ul>
       <p class="find-note" data-find-plan hidden></p>
       <p class="find-note find-said" data-find-said role="status" hidden></p>
     </div>`;
   pop = host.firstElementChild as HTMLElement;
-  document.body.append(pop);
   const input = pop.querySelector<HTMLInputElement>("[data-find-input]")!;
   const withInput = pop.querySelector<HTMLInputElement>("[data-find-with]")!;
   const typed = (): void => {
@@ -362,7 +454,8 @@ export function openFind(replace = false): void {
       replaceAll();
     } else if (event.key === "Enter") {
       event.preventDefault();
-      go(active);
+      if (inPanel) walkHits(event.shiftKey ? -1 : 1);
+      else go(active);
     }
   });
   withInput.addEventListener("keydown", (event) => {
@@ -401,6 +494,20 @@ export function openFind(replace = false): void {
   pop.addEventListener("focusin", refreshIfStale);
   pop.addEventListener("pointerenter", refreshIfStale);
   pop.querySelector("[data-find-close]")?.addEventListener("click", closeFind);
+  pop.querySelector("[data-find-prev]")?.addEventListener("click", () => walkHits(-1));
+  pop.querySelector("[data-find-next]")?.addEventListener("click", () => walkHits(1));
+  pop.querySelector("[data-find-clear]")?.addEventListener("click", () => {
+    input.value = "";
+    typed();
+    input.focus();
+  });
+  if (inPanel) {
+    // A repaint takes the panel off the page and drops the keys: seatFind gives them back to this one.
+    pop.addEventListener("focusin", (event) => (keysIn = event.target instanceof HTMLElement ? event.target : null));
+    pop.addEventListener("focusout", () => queueMicrotask(() => {
+      if (pop?.isConnected && !pop.contains(document.activeElement)) keysIn = null;
+    }));
+  }
   pop.querySelector("[data-find-more]")?.addEventListener("click", () => setReplaceOpen(!replaceOpen));
   pop.querySelector("[data-replace-one]")?.addEventListener("click", replaceOne);
   pop.querySelector("[data-replace-all]")?.addEventListener("click", replaceAll);
@@ -423,12 +530,68 @@ export function openFind(replace = false): void {
     if (item) go(Number(item.dataset.findHit));
   });
   search();
-  const first = replace ? withInput : input;
-  first.focus();
-  first.select();
-  const job = wiring.document();
-  if (job && wiring.rooms) readLater(job, wiring.rooms(job), (found) => (rooms = found));
-  if (job && wiring.planWords) readLater(job, wiring.planWords(job), (found) => (planWords = found));
+  const job = wiring?.document();
+  if (job && wiring?.rooms) readLater(job, wiring.rooms(job), (found) => (rooms = found));
+  if (job && wiring?.planWords) readLater(job, wiring.planWords(job), (found) => (planWords = found));
+  return pop;
+}
+
+function takeKeys(): void {
+  if (!fromRail) return;
+  fromRail = false;
+  const input = pop?.querySelector<HTMLInputElement>("[data-find-input]");
+  input?.focus({ preventScroll: true });
+  input?.select();
+}
+
+/** After each paint, and as the panel opens or shuts: the Search text panel's node goes in its seat. */
+function seatFind(): void {
+  const seat = document.querySelector<HTMLElement>("[data-find-seat]");
+  if (chromeState().leftPanel !== "search" || isPhoneWindow() || !seat || !wiring?.document()) {
+    // It stays while the panel slides shut, then goes.
+    if (docked() && !leaving) {
+      if (pop!.parentElement !== seat) seat?.append(pop!);
+      leaving = window.setTimeout(() => {
+        leaving = 0;
+        pop?.remove();
+        pop = null;
+        keysIn = null;
+      }, 250);
+    }
+    return;
+  }
+  window.clearTimeout(leaving);
+  leaving = 0;
+  const job = wiring.job?.() ?? null;
+  if (pop && (!docked() || job !== builtFor)) {
+    pop.remove();
+    pop = null;
+    keysIn = null;
+  }
+  if (!pop) {
+    if (job !== builtFor) {
+      rooms = new Map();
+      planWords = new Map();
+      stepping = null;
+    }
+    builtFor = job;
+    seat.append(buildFind(false, true));
+    takeKeys();
+    return;
+  }
+  if (pop.parentElement !== seat) {
+    const top = pop.querySelector<HTMLElement>("[data-find-list]")?.scrollTop ?? 0;
+    seat.append(pop);
+    pop.querySelector<HTMLElement>("[data-find-list]")!.scrollTop = top;
+    if (keysIn && (document.activeElement === null || document.activeElement === document.body)) keysIn.focus({ preventScroll: true });
+  }
+  takeKeys();
+  // The job changed on the plan (a pick alone does not count): the list follows once he pauses.
+  const now = wiring.document();
+  if (now?.devices !== seenDoc?.devices || now?.sections !== seenDoc?.sections) {
+    window.clearTimeout(catchUp);
+    catchUp = window.setTimeout(refreshIfStale, 300);
+  }
 }
 
 /** Read the plan's rooms and words once Find is open; search again when they arrive. */
@@ -444,11 +607,12 @@ function readLater<T>(document: PlotDocument, reading: Promise<T>, keep: (found:
   }).catch(() => undefined);
 }
 
-/** Once per page: Ctrl+F and every `[data-open-find]` button open Find. */
+/** Once per page: Ctrl+F, the rail's Search text and every `[data-open-find]` button open Find. */
 export function installFind(input: Wiring): void {
   const first = wiring === null;
   wiring = input;
   if (!first) return;
+  onLeftPanel(seatFind);
   document.addEventListener("keydown", (event) => {
     // Ctrl+H is Excel's Find and Replace: a schedule cell takes it first (schedule-grid.ts), the desk gets this one.
     const replace = matchesShortcut(event, "grid-replace");
@@ -486,9 +650,15 @@ export function installFind(input: Wiring): void {
       openFind();
       return;
     }
+    if (docked()) return;
     // A press that began in the box and let go outside it is a cancelled click, not a click away.
     if (pop && event.target instanceof Node && !pop.contains(event.target) && !pressedInPop) closeFind();
   });
+  // The rail's glass gives you the field in the same press. A frame later, the first letters you typed were
+  // taken again by the field's own select on a slow machine.
+  document.addEventListener("click", (event) => {
+    fromRail = event.target instanceof Element && event.target.closest('[data-left-panel="search"]') !== null;
+  }, true);
   document.addEventListener("pointerdown", (event) => {
     pressedInPop = Boolean(pop && event.target instanceof Node && pop.contains(event.target));
   }, true);

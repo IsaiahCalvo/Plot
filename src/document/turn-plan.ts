@@ -1,8 +1,10 @@
 import { degrees, PDFDocument } from "pdf-lib";
 import { turnedTagAt, type Device } from "./device.ts";
 import { isLayerLocked } from "./layers.ts";
-import type { Sheet } from "./sheet.ts";
-import { rotateShapeAbout, turnPoint, type Point } from "./shapes.ts";
+import { largestFittingScale } from "./printed-scale.ts";
+import { pageScaleOf, standardScales } from "./scale.ts";
+import { viewportBoxInches, type Sheet } from "./sheet.ts";
+import { rotateShapeAbout, shapeBox, turnPoint, type Box, type Point } from "./shapes.ts";
 import { decodeUnderlayBytes, encodeUnderlayBytes, type Underlay } from "./underlay.ts";
 import { shownPlacement } from "./underlay-clip.ts";
 
@@ -122,6 +124,65 @@ export function turnPlanContents(input: { sheet: Sheet; devices: readonly Device
       ...(enlarged ? { enlargedPlans: enlarged } : {}),
     },
   };
+}
+
+type Placed = { readonly sheet: Sheet; readonly devices: readonly Device[] };
+
+/** The box, centered on the plan, that holds the plan and every mark and Block that stands inside the page's frame. */
+function reach(at: Placed, held: ReadonlySet<string>): { middle: Point; w: number; h: number } {
+  const shown = shownPlacement(at.sheet.viewport.underlay!);
+  const middle = { xIn: shown.xIn + shown.widthIn / 2, yIn: shown.yIn + shown.heightIn / 2 };
+  let w = shown.widthIn;
+  let h = shown.heightIn;
+  for (const [id, box] of boxesOf(at)) {
+    if (!held.has(id)) continue;
+    w = Math.max(w, 2 * Math.abs(box.xIn - middle.xIn), 2 * Math.abs(box.xIn + box.widthIn - middle.xIn));
+    h = Math.max(h, 2 * Math.abs(box.yIn - middle.yIn), 2 * Math.abs(box.yIn + box.heightIn - middle.yIn));
+  }
+  return { middle, w, h };
+}
+
+function boxesOf(at: Placed): [string, Box][] {
+  return [
+    ...at.sheet.shapes.map((shape): [string, Box] => [shape.id, shapeBox(shape)]),
+    ...at.devices.flatMap((device): [string, Box][] =>
+      device.placement.kind === "placed" && device.placement.sheetId === at.sheet.id ? [[device.id, { xIn: device.placement.xIn, yIn: device.placement.yIn, widthIn: 0, heightIn: 0 }]] : [],
+    ),
+  ];
+}
+
+/**
+ * Rotate on the desk keeps the turned plan whole on its page. Survey turns the paper too; Plot's page keeps its
+ * title block, so a wide plan turned upright ran off the top and the bottom, and the marks on it went with it.
+ * The plan takes the largest standard scale that fits, or the largest size when it has no scale. A plan that
+ * already filled its frame fills it again, so turning back gives the size it had. Null: it fits as it is.
+ */
+export function turnRefit(input: { before: Placed; after: Placed; paper: "half" | "arch-d" }): { k: number; about: Point; dxIn: number; dyIn: number } | null {
+  const { before, after, paper } = input;
+  const view = viewportBoxInches(after.sheet);
+  if (!(view.w > 0) || !(view.h > 0)) return null;
+  const inFrame = (box: Box): boolean => box.xIn >= -0.01 && box.yIn >= -0.01 && box.xIn + box.widthIn <= view.w + 0.01 && box.yIn + box.heightIn <= view.h + 0.01;
+  const held = new Set(boxesOf(before).filter(([, box]) => inFrame(box)).map(([id]) => id));
+  const scaleNow = pageScaleOf(before.sheet.viewport.underlay!)?.paperInPerWorldIn;
+  const best = (at: Placed, size: { w: number; h: number }): number => {
+    const fill = Math.min(view.w / size.w, view.h / size.h);
+    const scale = pageScaleOf(at.sheet.viewport.underlay!)?.paperInPerWorldIn;
+    // A plan placed to fill its frame, or with no scale, fills it again; one at a standard scale goes to another.
+    const standard = Boolean(scaleNow) && (["architectural", "engineering"] as const).some((kind) => standardScales(kind, paper).some((one) => Math.abs(one.paperInPerWorldIn / scaleNow! - 1) < 0.005));
+    if (!scale || !standard) return fill;
+    const step = largestFittingScale({ pageWidthIn: size.w, pageHeightIn: size.h, native: scale, view, paper });
+    return step ? step.paperInPerWorldIn / scale : fill;
+  };
+  const was = reach(before, held);
+  const now = reach(after, held);
+  const filled = Math.abs(best(before, was) - 1) < 0.02;
+  const over = now.w > view.w + 0.01 || now.h > view.h + 0.01;
+  const left = now.middle.xIn - now.w / 2;
+  const top = now.middle.yIn - now.h / 2;
+  const off = left < -0.01 || top < -0.01 || left + now.w > view.w + 0.01 || top + now.h > view.h + 0.01;
+  if (!filled && !over && !off) return null;
+  const k = filled || over ? best(after, now) : 1;
+  return { k, about: now.middle, dxIn: view.w / 2 - now.middle.xIn, dyIn: view.h / 2 - now.middle.yIn };
 }
 
 /**

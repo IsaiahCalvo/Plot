@@ -32,6 +32,8 @@ export function screenPxToUserUnits(zoom: number, screenPx: number): number {
 // --- click versus drag, spec 4.3 ---------------------------------------------
 
 /** A marquee or lasso does not start until the pointer has traveled this far. */
+/** Survey's lasso takes a new point every 4 screen pixels. */
+export const LASSO_GAP_PX = 4;
 export const MARQUEE_DRAG_PX = 5;
 
 /** Below this, a pointerup on a Shape was a click, not a drag. */

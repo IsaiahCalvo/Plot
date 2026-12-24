@@ -369,6 +369,32 @@
   stroke: var(--pick-crossing-line);
 }
 
+/* The color a mark on words draws in, under its icon, as Survey's bar shows it. */
+#app .word-bar .sel-bar-btn {
+  position: relative;
+}
+
+.word-ink {
+  position: absolute;
+  bottom: 3px;
+  left: 50%;
+  width: 14px;
+  height: 2px;
+  border-radius: 1px;
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+
+/* Text Select: the wash over the words he took, and the I-beam over the plan. */
+.word-pick rect {
+  fill: var(--pick-window-fill);
+}
+
+.is-text-select .desk[data-tool="select"] [data-viewport],
+.is-text-select .desk[data-tool="select"] [data-viewport] * {
+  cursor: text;
+}
+
 /* A fence picks what its line crosses, so it has no inside. */
 .pick-rect.is-fence {
   fill: none;
@@ -528,6 +554,11 @@
   inset: 0;
   z-index: 5;
   pointer-events: none;
+}
+
+/* While you type, the box and its tick stand over the Device tags beside it (z-index 6 and 7). */
+.text-layer:has(> .is-editing) {
+  z-index: 8;
 }
 
 /* A Text box or Callout's words on their Background (text-background.ts):

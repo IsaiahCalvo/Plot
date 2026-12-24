@@ -1,3 +1,4 @@
+import { isTitleBlockExpanded } from "../sheet/title-block-expand.ts";
 import { snapGlyphSvg } from "../sheet/canvas-feedback.ts";
 import { isPolarLock } from "../sheet/draw-ui.ts";
 import { viewLockNow } from "../sheet/edit-mode.ts";
@@ -13,6 +14,7 @@ import { TOOL_FACTS, ZOOM_EXTENTS_ALIAS, ZOOM_PREVIOUS_ALIAS } from "./tool-labe
 const ZOOM_WINDOW_ALIAS = TOOL_FACTS.zoomwindow.alias;
 import { minimapOn } from "../sheet/minimap.ts";
 import { keyText } from "./keymap.ts";
+import { cameraZoomFor, realZoom } from "./real-size.ts";
 import { trackingState } from "../sheet/tracking-ui.ts";
 import { POLAR_SNAP_LABELS, POLAR_STEPS } from "../document/tool-settings.ts";
 
@@ -54,8 +56,15 @@ export function currentZoom(): number {
   return Number.isFinite(painted) && painted > 0 ? painted : reading.zoom;
 }
 
+/** A Viewport and the big title block count from their own fit, not from the printed page. */
+function countsFromItsFit(): boolean {
+  return inViewport() || isTitleBlockExpanded();
+}
+
+/** Inside a Viewport the percent is the view's own; on the Page it is the printed page's real size (real-size.ts). */
 export function zoomPercent(): string {
-  return `${Math.round(currentZoom() * 100)}%`;
+  const zoom = currentZoom();
+  return `${Math.round((countsFromItsFit() ? zoom : realZoom(zoom)) * 100)}%`;
 }
 
 function escapeHtml(value: string): string {
@@ -295,5 +304,10 @@ export function applyZoomChoice(raw: string): void {
     return;
   }
   const numeric = Number.parseFloat(raw);
-  api.apply(Number.isFinite(numeric) ? numeric : (raw as ZoomChoice));
+  const share = raw === "actual" ? 1 : numeric;
+  if (!Number.isFinite(share)) {
+    api.apply(raw as ZoomChoice);
+    return;
+  }
+  api.apply(countsFromItsFit() ? (raw === "actual" ? "actual" : share) : cameraZoomFor(share));
 }

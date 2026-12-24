@@ -12,6 +12,7 @@ import { icon } from "../shell/icons.ts";
 import { LINE_STYLES, styleEdit } from "../shell/line-card.ts";
 import { styleKeyOf } from "../shell/style-swatch.ts";
 import { tipAttrs } from "../shell/tooltip.ts";
+import type { MarkGroup } from "./mark-who.ts";
 
 /**
  * The look of what is picked, on the selection bar: color, line and fill, and
@@ -36,6 +37,11 @@ function common<T>(values: readonly T[]): T | null {
 
 const isHatch = (shape: Shape): boolean => shape.geom.kind === "polyline" && shape.geom.region === "hatch";
 const holdsWords = (shape: Shape): boolean => shape.geom.kind === "text" || shape.geom.kind === "callout";
+
+/** What the bar's cards show: the pick, its look when it can be restyled, and who drew it. */
+export type CardFacts = { readonly ids: readonly string[]; readonly style: StyleFacts | null; readonly people?: readonly MarkGroup[] };
+
+const esc = (value: string): string => value.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;");
 
 /** What the bar can restyle in this pick, or null when a pick has no line, words or fill of its own (a picture). */
 export function styleFactsOf(shapes: readonly Shape[]): StyleFacts | null {
@@ -116,7 +122,16 @@ export function fillCardHtml(facts: StyleFacts): string {
   return `<div class="sel-dots" role="group" aria-label="Fill">${dot("none", "No fill")}${FILL_PRESETS.map((preset) => dot(preset.value, preset.label)).join("")}</div>`;
 }
 
-type Kind = "line" | "fill";
+type Kind = "line" | "fill" | "people";
+const CARD_NAME: Readonly<Record<Kind, string>> = { line: "Line", fill: "Fill", people: "Who drew these" };
+
+/** Survey's table of the pick by person, with each mark's date and Layer. */
+export function peopleCardHtml(groups: readonly MarkGroup[]): string {
+  const rows = groups.map(({ person, marks }) => `<tbody>${marks.map((mark, index) => `<tr><td>${index === 0 ? esc(marks.length > 1 ? `${person} (${marks.length})` : person) : ""}</td><td>${mark.date || "—"}</td><td>${esc(mark.layer) || "—"}</td></tr>`).join("")}</tbody>`);
+  return `<table><thead><tr><th scope="col">Person</th><th scope="col">Date</th><th scope="col">Layer</th></tr></thead>${rows.join("")}</table>`;
+}
+
+const cardHtml = (kind: Kind, facts: CardFacts): string => (kind === "people" ? peopleCardHtml(facts.people ?? []) : !facts.style ? "" : kind === "line" ? lineCardHtml(facts.style) : fillCardHtml(facts.style));
 let card: { readonly root: HTMLElement; readonly kind: Kind; readonly key: string; stop: () => void } | null = null;
 
 const buttonFor = (kind: Kind): HTMLElement | null => document.querySelector<HTMLElement>(`[data-selection-bar] [data-sel-style="${kind}"]`);
@@ -148,7 +163,7 @@ function onDown(event: PointerEvent): void {
 }
 
 /** Opens a card beside its button, on the side away from the pick; a second press shuts it. */
-export function toggleStyleCard(kind: Kind, facts: StyleFacts, refuse: (why: string) => void): void {
+export function toggleStyleCard(kind: Kind, facts: CardFacts, refuse: (why: string) => void): void {
   const again = card?.kind === kind;
   closeStyleCard();
   const button = buttonFor(kind);
@@ -157,10 +172,10 @@ export function toggleStyleCard(kind: Kind, facts: StyleFacts, refuse: (why: str
   root.className = "sel-style-card";
   root.dataset.selStyleCard = kind;
   root.setAttribute("role", "dialog");
-  root.setAttribute("aria-label", kind === "line" ? "Line" : "Fill");
+  root.setAttribute("aria-label", CARD_NAME[kind]);
   // applyStyleEdit reads what to restyle off the element it is given.
-  root.dataset.fsIds = (kind === "fill" ? facts.fill?.ids ?? [] : facts.ids).join(",");
-  root.innerHTML = kind === "line" ? lineCardHtml(facts) : fillCardHtml(facts);
+  root.dataset.fsIds = (kind === "fill" ? facts.style?.fill?.ids ?? [] : facts.ids).join(",");
+  root.innerHTML = cardHtml(kind, facts);
   document.body.append(root);
   card = { root, kind, key: facts.ids.join(), stop: () => {} };
   hang(button);
@@ -188,11 +203,11 @@ function hang(button: HTMLElement): void {
 }
 
 /** The bar was drawn again: an open card shows the new values on the new button, or shuts when the pick has changed. */
-export function refreshStyleCard(facts: StyleFacts | null): void {
+export function refreshStyleCard(facts: CardFacts | null): void {
   if (!card) return;
   const button = buttonFor(card.kind);
   if (!facts || !button || facts.ids.join() !== card.key) return closeStyleCard();
-  const html = card.kind === "line" ? lineCardHtml(facts) : fillCardHtml(facts);
+  const html = cardHtml(card.kind, facts);
   if (card.root.dataset.html !== html) {
     const at = [...card.root.querySelectorAll("button")].indexOf(document.activeElement as HTMLButtonElement);
     card.root.innerHTML = html;
