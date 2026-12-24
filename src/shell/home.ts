@@ -1,5 +1,5 @@
 import "../styles/home.css";
-import { crossAppDocumentUrl, crossAppImportUrl } from "./home-import.ts";
+import { crossAppDocumentUrl, crossAppImportUrl, sentWords } from "./home-import.ts";
 import { accountDisplayName } from "../vendor/survey-feel/accountName.js";
 import { userColorFill } from "../vendor/survey-feel/userColors.js";
 import { usesSurveyPdf, type CrossAppAsset } from "../suite/suite-transfer.ts";
@@ -345,9 +345,10 @@ export function homeCrossAppAssetsHtml(projectId: string, assets: readonly Cross
   const groups = ([["survey", "Survey"], ["walkthru", "Walkthru"]] as const).map(([source, app]) => {
     const rows = shown.filter((asset) => asset.app === source).map((asset) => {
       const href = (!readOnly || source === "survey") && crossAppImportUrl(projectId, asset);
+      const sent = sentWords(asset);
       const importAction = usesSurveyPdf(asset)
         ? `<button type="button" class="p-btn" data-home-survey-import="${esc(asset.id)}">Import into Plot</button>`
-        : href ? `<a class="p-btn" href="${esc(href)}">Import into Plot</a>` : "";
+        : href ? `<a class="p-btn" href="${esc(href)}"${sent ? ` data-tip="${esc(sent)}"` : ""}>Import into Plot</a>` : "";
       return `<li class="home-linked-row">
         <span class="home-linked-name">${icon("sDoc", 16)}<span>${esc(asset.name)}</span></span>
         <div class="home-linked-actions">

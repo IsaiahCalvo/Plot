@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { crossAppImportUrl, readProjectAssets } from "../src/shell/home-import.ts";
+import { crossAppImportUrl, readProjectAssets, sentWords } from "../src/shell/home-import.ts";
 import { homeCrossAppAssetsHtml } from "../src/shell/home.ts";
 import { renderLandingDeskHtml } from "../src/sheet/chrome-ui.ts";
 import { downloadSurveyAsset, usesSurveyPdf, type CrossAppAsset } from "../src/suite/suite-transfer.ts";
@@ -49,6 +49,17 @@ it("leaves an existing transfer on its package path", async () => {
   expect(crossAppImportUrl(project, asset)).toBe(`?project=${project}&transfer=${transferId}`);
   await expect(downloadSurveyAsset(project, asset)).rejects.toThrow();
   expect(db.from).not.toHaveBeenCalled();
+});
+
+it("says when the copy it imports was sent, and nothing for a file it reads as it is now (KAL-1005)", () => {
+  const now = new Date(2026, 11, 24, 15, 0);
+  const walk: CrossAppAsset = { id: survey.id, app: "walkthru", name: "East Wing Walk", transferId, sentAt: new Date(2026, 11, 22, 9, 5).toISOString() };
+  const spaces = (words: string) => words.replace(/\s/g, " ");
+  expect(spaces(sentWords(walk, now))).toBe("Imports the copy sent Dec 22 at 9:05 AM");
+  expect(spaces(sentWords({ ...walk, sentAt: new Date(2026, 11, 24, 9, 5).toISOString() }, now))).toBe("Imports the copy sent today at 9:05 AM");
+  expect(sentWords({ ...walk, transferId: undefined }, now)).toBe("");
+  expect(sentWords({ ...walk, sentAt: undefined }, now)).toBe("");
+  expect(homeCrossAppAssetsHtml(project, [walk], false)).toContain('data-tip="Imports the copy sent Dec 22');
 });
 
 it("does not request Storage for a missing, denied or archived document", async () => {

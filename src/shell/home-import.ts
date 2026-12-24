@@ -74,6 +74,14 @@ export function homeImportBodyHtml(options: { storageOnly: boolean; email: strin
   return `<div class="home-import">${create}${account}${cloud}${device}</div>`;
 }
 
+/** When the copy Plot would import was sent, for a file that comes as a copy; blank for one Plot reads as it is now. */
+export function sentWords(asset: CrossAppAsset, now = new Date()): string {
+  const at = asset.transferId && asset.sentAt ? new Date(asset.sentAt) : null;
+  if (!at || Number.isNaN(at.getTime())) return "";
+  const day = at.toDateString() === now.toDateString() ? "today" : at.toLocaleDateString(undefined, { month: "short", day: "numeric", ...(at.getFullYear() === now.getFullYear() ? {} : { year: "numeric" }) });
+  return `Imports the copy sent ${day} at ${at.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" })}`;
+}
+
 const ASSET_READS_AT_ONCE = 6;
 const ASSETS_KEPT_MS = 30_000;
 /** Each project's files as last read: opening the window again right away asks nothing (#900). */
@@ -217,7 +225,8 @@ export function showHomeImport(options: {
     const rowOf = (project: typeof options.projects[number], asset: CrossAppAsset) => {
       const app = current === "survey" ? "Survey" : "Walkthru";
       const row = document.createElement("li");
-      row.innerHTML = `<span>${esc(asset.name)}<small>${esc(project.name)}</small></span>`;
+      const sent = sentWords(asset);
+      row.innerHTML = `<span>${esc(asset.name)}<small>${esc(project.name)}</small>${sent ? `<small>${esc(sent)}</small>` : ""}</span>`;
       if (usesSurveyPdf(asset)) {
         const action = document.createElement("button");
         action.type = "button";
