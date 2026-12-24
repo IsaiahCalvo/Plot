@@ -23,7 +23,7 @@ export type IconName =
   | "bookmarkPlus" | "pencil" | "arrowUp" | "arrowDown" | "map"
   | "splitColumns" | "splitRows" | "splitQuad" | "wholeSet" | "layoutGrid" | "expand" | "collapse" | "pipette"
   | "crosshair" | "draftingCompass" | "sort" | "crop" | "sparkle" | "users" | "user" | "bold" | "annotations"
-  | "clipboard" | "clock" | "share" | "person" | "settings" | "logIn" | "logOut" | "link" | "expandMenu" | "panelRight" | "toolbars" | "pin"
+  | "clipboard" | "clock" | "share" | "person" | "settings" | "logIn" | "logOut" | "link" | "expandMenu" | "panelRight" | "toolbars" | "stamp" | "stickyNote" | "pin"
   // One icon for one thing (SUITE-RULES): each File and Share row has its own glyph (#755, #832).
   | "projectSettings" | "folderPlus" | "cloudDownload" | "cloudUpload" | "driveUpload" | "fieldChanges" | "importIn" | "sendSurvey" | "sendWalkthru" | "cable"
   | "filePdf" | "presentation" | "fileSpreadsheet" | "workflow" | "refresh" | "package" | "backup" | "fileCad"
@@ -266,7 +266,10 @@ const SYMBOLS: Readonly<Record<IconName, string>> = {
   settings: `<path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/>`,
   logIn: `<path d="m10 17 5-5-5-5"/><path d="M15 12H3"/><path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"/>`,
   logOut: `<path d="m16 17 5-5-5-5"/><path d="M21 12H9"/><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/>`,
-  // Lucide link, for Settings' Connected services (KAL-917).
+  // Survey's Stamp and Note glyphs (Icons.jsx).
+  stamp: `<path d="M10 11V8.5a2 2 0 1 1 4 0V11"/><rect x="4.75" y="11" width="14.5" height="4.5" rx="0.5"/><path d="M5.5 19H18.5"/>`,
+  stickyNote: `<path d="M21 9a2.4 2.4 0 0 0-.706-1.706l-3.588-3.588A2.4 2.4 0 0 0 15 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2z"/><path d="M15 3v5a1 1 0 0 0 1 1h5"/>`,
+  // Lucide link, for the Hyperlink tool and Settings' Connected services (KAL-917).
   link: `<path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/>`,
   // Lucide 0.460: sliders-horizontal, folder-plus, cloud-download, cloud-upload, file-diff, import, clipboard-check (Send to Survey: its checklists),
   // footprints (Send to Walkthru: the walk), cable (Patching Schedule),

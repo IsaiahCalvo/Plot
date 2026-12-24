@@ -3,6 +3,7 @@ import { canFill, FILL_PRESETS, fillOf, type FillStyle } from "../document/fill-
 import { canCloud } from "../document/cloud-border.ts";
 import { DASH_PRESETS } from "../document/dash-presets.ts";
 import type { Shape } from "../document/shapes.ts";
+import { placedWord } from "../document/placed-marks.ts";
 import { canvasPt, pt11Of } from "../document/paper-tokens.ts";
 import { TEXT_SIZES_PT11, textRegular, textSizeLabel, textSizeOf } from "../document/text-size.ts";
 import { applyStyleEdit, installFillStyleListeners } from "../shell/fill-style-bind.ts";
@@ -38,11 +39,12 @@ const holdsWords = (shape: Shape): boolean => shape.geom.kind === "text" || shap
 
 /** What the bar can restyle in this pick, or null when a pick has no line, words or fill of its own (a picture). */
 export function styleFactsOf(shapes: readonly Shape[]): StyleFacts | null {
-  if (shapes.length === 0 || shapes.some((shape) => shape.geom.kind === "image" || isHatch(shape))) return null;
+  if (shapes.length === 0 || shapes.some((shape) => shape.geom.kind === "image" || shape.sticky || shape.link || isHatch(shape))) return null;
   const strokes = shapes.map((shape) => shape.stroke);
   const weight = common(strokes.map((stroke) => stroke.weightIn.toFixed(4)));
   const fills: FillStyle[] | null = shapes.every(canFill) ? shapes.map(fillOf) : null;
-  const words = shapes.every(holdsWords) ? shapes.map((shape) => shape.geom).filter((geom) => geom.kind === "text" || geom.kind === "callout") : null;
+  // A stamp keeps its own words and size: only its color changes here, as in Survey.
+  const words = shapes.every(holdsWords) && !shapes.some((shape) => placedWord(shape) === "Stamp") ? shapes.map((shape) => shape.geom).filter((geom) => geom.kind === "text" || geom.kind === "callout") : null;
   return {
     ids: shapes.map((shape) => shape.id),
     color: common(strokes.map((stroke) => stroke.color.toLowerCase())),

@@ -180,12 +180,14 @@ export function applyRenumber<H extends SheetHost>(host: H, ids: ReadonlyMap<str
 /**
  * A match line that named a deleted Sheet names none, so its label reads
  * MATCH LINE and a new Sheet later given that number is not named by mistake.
+ * A Hyperlink to it goes nowhere until he picks another Page, for the same reason.
  */
 function dropMatchTargets(sheet: Sheet, gone: ReadonlySet<string>): Sheet {
   const named = (shape: Sheet["shapes"][number]): boolean =>
     shape.geom.kind === "matchline" && shape.geom.targetSheetId !== null && gone.has(shape.geom.targetSheetId);
-  if (!sheet.shapes.some(named)) return sheet;
-  return { ...sheet, shapes: sheet.shapes.map((shape) => (named(shape) && shape.geom.kind === "matchline" ? { ...shape, geom: { ...shape.geom, targetSheetId: null } } : shape)) };
+  const linked = (shape: Sheet["shapes"][number]): boolean => shape.link !== undefined && shape.link.kind !== "url" && gone.has(shape.link.sheetId);
+  if (!sheet.shapes.some((shape) => named(shape) || linked(shape))) return sheet;
+  return { ...sheet, shapes: sheet.shapes.map((shape) => (linked(shape) ? { ...shape, link: { kind: "page" as const, sheetId: "" } } : named(shape) && shape.geom.kind === "matchline" ? { ...shape, geom: { ...shape.geom, targetSheetId: null } } : shape)) };
 }
 
 /**

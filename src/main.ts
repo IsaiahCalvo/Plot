@@ -234,6 +234,7 @@ import { holdPaperTags, holdTagFit, paperTagsFor, tagDropFor, tagFitOf, tagSpots
 import type { TagDropPreview } from "./sheet/device-drag.ts";
 import { loadPlanText, planTextNow, planTextPending } from "./document/plan-text-read.ts";
 import type { PlanTextBox } from "./document/plan-text.ts";
+import { goToPlace } from "./sheet/place-marks.ts";
 import { clearFoundWords, markFoundWords } from "./sheet/find-mark.ts";
 import { copyPictureNow, copyViewPicture, openPicturePdf, pagePdfForPicture, pdfPagePicture } from "./sheet/copy-picture.ts";
 import { TAG_AT_MAX_IN, type DevicePin } from "./document/device.ts";
@@ -9317,7 +9318,7 @@ function goToFindHit(hit: FindHit): void {
 }
 
 /** Words found by Find on a Page: an Annotation is picked, words on the plan get a ring; either way the view zooms to them. */
-function goToFoundWords(hit: Extract<FindHit, { kind: "annotation" | "plan" }>): void {
+function goToFoundWords(hit: Extract<FindHit, { kind: "annotation" | "plan" }>, padOf: (side: number) => number = (side) => Math.max(120, side * 2)): void {
   if (!state.document) return;
   const moved = hit.sheetId !== state.selectedSheetId;
   if (moved) turnToSheet(hit.sheetId);
@@ -9339,7 +9340,7 @@ function goToFoundWords(hit: Extract<FindHit, { kind: "annotation" | "plan" }>):
     if (!ring || !api) return;
     // Room round the words, so the walls and doors beside them say where on the floor they are.
     const box = ring.getBoundingClientRect();
-    const pad = Math.max(120, Math.max(box.width, box.height) * 2);
+    const pad = padOf(Math.max(box.width, box.height));
     api.zoomToClientBox({ left: box.left - pad, top: box.top - pad, right: box.right + pad, bottom: box.bottom + pad });
   }, moved ? 260 : 0);
 }
@@ -11494,6 +11495,11 @@ function typeAnywhere(event: KeyboardEvent): boolean {
     armDeskTool("erase");
     return true;
   }
+  if (matchesShortcut(event, "hyperlink") && !isDrafting()) {
+    event.preventDefault();
+    armDeskTool("hyperlink");
+    return true;
+  }
   const key = event.key.toLowerCase();
   if (!/^[a-z]$/.test(key) || event.shiftKey) {
     return false;
@@ -12908,6 +12914,10 @@ function provideSlots(): void {
     if (!runSheetEdit(actions as PlotAction[], `Set ${many ? "clouds" : "a cloud"} to revision ${revision.trim()}`, `${actions.length} ${many ? "clouds now say" : "cloud now says"} revision ${revision.trim()}`)) return;
     if (state.printPrompt && state.document) state.printPrompt = { ...state.printPrompt, pastClouds: cloudsFromPastIssues(state.document) };
     render();
+  });
+  goToPlace.provide((sheetId, area) => {
+    if (area) goToFoundWords({ kind: "plan", sheetId, box: { x0: area.xIn, y0: area.yIn, x1: area.xIn + area.widthIn, y1: area.yIn + area.heightIn } } as Extract<FindHit, { kind: "plan" }>, (side) => side * 0.05); // The area fills the desk, as Survey's.
+    else if (sheetId !== state.selectedSheetId) openSheet(sheetId);
   });
   pickDevicesNow.provide((sheetId, deviceIds, row) => {
     if (!state.document || deviceIds.length === 0) return;

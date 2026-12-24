@@ -19,7 +19,7 @@ export type MarkFacts = {
 };
 
 export const SUBJECT_MAX = 200;
-export const NOTE_MAX = 4000;
+export const NOTE_MAX = 5000;
 
 function words(value: unknown, max: number): string {
   return typeof value === "string" ? value.trim().slice(0, max) : "";

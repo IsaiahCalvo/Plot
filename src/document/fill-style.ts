@@ -4,6 +4,7 @@ import { hasArcs, polylinePath } from "./polyline-arcs.ts";
 import type { Point } from "./geom.ts";
 import { DEFAULT_HATCH, hatchPattern, MAX_HATCH_SCALE, MIN_HATCH_SCALE, paperFactor } from "./hatch.ts";
 import type { Shape } from "./shapes.ts";
+import { stickyFigure } from "./placed-marks.ts";
 
 /**
  * A closed Shape's Fill: None, Solid in a color, or a Hatch pattern
@@ -215,6 +216,8 @@ const CIRCLE_SIDES = 96;
 /** The outline a Fill covers, Viewport inches; null when it has none. Walls fill through wall-geometry.ts instead. */
 export function fillRing(shape: Shape): Point[] | null {
   const geom = shape.geom;
+  const note = stickyFigure(shape);
+  if (note) return note.bubble;
   if (geom.kind === "polyline") return geom.closed && (geom.points.length >= 3 || hasArcs(geom)) ? polylinePath(geom) : null;
   if (geom.kind === "rectangle") {
     const x0 = Math.min(geom.a.xIn, geom.b.xIn);

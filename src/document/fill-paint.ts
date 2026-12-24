@@ -118,7 +118,7 @@ export function shapesUnderWalls(shapes: readonly Shape[]): ReadonlySet<string> 
   const under = new Set<string>();
   if (walls.length === 0) return under;
   for (const shape of shapes) {
-    if (shape.geom.kind === "wall" || shape.wipeout || fillOf(shape).kind !== "solid") continue;
+    if (shape.geom.kind === "wall" || shape.wipeout || shape.sticky || fillOf(shape).kind !== "solid") continue;
     const rings = shapeRings(shape);
     const ring = rings?.[0];
     if (!ring || ring.length < 3) continue;
