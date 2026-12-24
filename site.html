@@ -64,9 +64,10 @@
       vite-ignore
       data-app="plot"
       data-regions='[
-        {"page":"home","name":"side","at":"aside.home-side","only":true,"foot":".home-side-foot"},
+        {"page":"home","name":"side","at":"aside.home-side","only":true,"foot":".home-side-foot","busy":".home-ledger [data-skeleton], [data-account-reading]"},
         {"page":"home","name":"tabs","at":"[data-top-bar]"},
-        {"page":"home","name":"head","at":"header.home-head"},
+        {"page":"home","name":"head","at":"header.home-head","busy":".home-ledger [data-skeleton], [data-account-reading]"},
+        {"page":"home","name":"list","at":"section.home-card.home-ledger","bars":true,"busy":".home-ledger [data-skeleton]"},
         {"page":"doc","name":"tabs","at":"[data-top-bar]"},
         {"page":"doc","name":"left","at":"nav.icon-rail","only":true,"foot":".icon-rail-foot, .rail-account"},
         {"page":"doc","name":"right","at":"nav.right-strip"}
