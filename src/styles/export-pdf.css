@@ -22,7 +22,7 @@
 .xpdf-page:first-child { border-top: 0; }
 .xpdf-page:hover { background: var(--hover-ground); }
 .xpdf-page:active { background: var(--pressed-ground); transition: none; }
-.xpdf-page.is-on { background: var(--fill-2); cursor: default; }
+.xpdf-page.is-on { background: var(--fill-2); --press-fill: var(--pressed-2); cursor: default; }
 .xpdf-page:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
 .xpdf-page:disabled { background: transparent; color: var(--ink-off); cursor: not-allowed; }
 .xpdf-page:disabled :is(.xpdf-page-detail, .xpdf-page-count) { color: var(--ink-off); }

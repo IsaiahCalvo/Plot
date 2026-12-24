@@ -50,6 +50,7 @@
 
 .sl-more:hover {
   background: var(--fill-2);
+  --press-fill: var(--pressed-2);
   color: var(--ink);
 }
 
@@ -474,6 +475,7 @@ body.is-sheet-dragging :is([data-sheets-list], [data-sheet-tabs]) {
    (Survey tokens.css revision 5). The icon may keep the accent. */
 .ml-row[aria-pressed="true"] {
   background: var(--fill-2);
+  --press-fill: var(--pressed-2);
   color: var(--ink);
   font-weight: var(--weight-strong);
 }

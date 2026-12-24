@@ -54,7 +54,7 @@
 }
 
 #app .landing-share:active {
-  background: var(--pressed);
+  background: var(--press-fill, var(--pressed));
 }
 
 #app .landing-share:focus-visible {
@@ -167,7 +167,7 @@
 }
 .suite-auth-x > .ic { width: 13px; height: 13px; }
 .suite-auth-x:hover { background: var(--fill); color: var(--ink); }
-.suite-auth-x:active { background: var(--pressed); transition-duration: 0s; }
+.suite-auth-x:active { background: var(--press-fill, var(--pressed)); transition-duration: 0s; }
 .suite-auth.suite-auth .suite-auth-error {
   margin: 0 0 16px;
   padding: 10px 12px;
@@ -249,7 +249,7 @@
 .suite-auth .suite-auth-submit:disabled { background: var(--fill-2); color: var(--ink-muted); cursor: not-allowed; }
 .suite-auth .suite-auth-provider { gap: 10px; border: 1px solid var(--hairline-mid); background: var(--fill-2); color: var(--ink-body); font-weight: 600; }
 .suite-auth .suite-auth-provider:hover { background: var(--fill); }
-.suite-auth .suite-auth-provider:active { background: var(--pressed); transition-duration: 0s; }
+.suite-auth .suite-auth-provider:active { background: var(--press-fill, var(--pressed)); transition-duration: 0s; }
 .suite-auth .suite-auth-provider:disabled { background: var(--fill-2); color: var(--ink-off); cursor: not-allowed; }
 .suite-auth .suite-oauth { margin: 0; }
 .suite-auth-or { display: flex; align-items: center; gap: 14px; margin: 20px 0; color: var(--ink-muted); font-size: 12px; }

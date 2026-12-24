@@ -103,7 +103,7 @@
 
 #app .home-nav-row > .ic { flex: none; opacity: .9; }
 #app .home-nav-row:hover { background: var(--hover-ground); }
-#app .home-nav-row[aria-current="page"] { background: var(--fill-2); color: var(--ink); cursor: default; }
+#app .home-nav-row[aria-current="page"] { background: var(--fill-2); --press-fill: var(--pressed-2); color: var(--ink); cursor: default; }
 #app .home-nav-row:active { background: var(--pressed-ground); }
 #app .home-nav-row:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
 
@@ -184,7 +184,7 @@
   white-space: nowrap;
 }
 
-#app .home-nav-item[aria-current="true"] { background: var(--fill-2); color: var(--ink); }
+#app .home-nav-item[aria-current="true"] { background: var(--fill-2); --press-fill: var(--pressed-2); color: var(--ink); }
 
 /* One highlight at a time: with the fold open, the picked view carries the
    fill and Documents above it reads as the open heading, bright and bold
@@ -387,7 +387,7 @@
 #app .home-row.is-grid > .home-row-main { grid-row: 1; grid-column: 1 / -1; width: auto; margin-left: -2px; }
 /* The row is one surface: hovering its Labels button or check keeps the row's hover fill. */
 #app .home-row.is-grid:hover > .home-row-main { background: var(--home-row-hover); }
-#app .home-row.is-grid.is-picked > .home-row-main { background: var(--fill-2); }
+#app .home-row.is-grid.is-picked > .home-row-main { background: var(--fill-2); --press-fill: var(--pressed-2); }
 .home-row-check {
   z-index: 1;
   grid-row: 1;
@@ -515,8 +515,8 @@
 }
 
 #app .home-row-main:hover { background: var(--home-row-hover); }
-#app .home-row-main:active { background: var(--pressed); }
-#app .home-row.is-picked > .home-row-main { background: var(--fill-2); }
+#app .home-row-main:active { background: var(--press-fill, var(--pressed)); }
+#app .home-row.is-picked > .home-row-main { background: var(--fill-2); --press-fill: var(--pressed-2); }
 #app .home-row-main:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
 
 /* A job on another computer: the same columns, but not a button (it can't open here). */
@@ -629,7 +629,7 @@
 
 #app .home-icon-btn > .ic { width: 14px; height: 14px; }
 #app .home-icon-btn:hover { background: var(--fill); color: var(--ink); }
-#app .home-icon-btn:active { background: var(--pressed); }
+#app .home-icon-btn:active { background: var(--press-fill, var(--pressed)); }
 #app .home-icon-btn:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
 
 /* Only a list row floats its ⋯ at the right edge, centred in the row's last
@@ -680,7 +680,7 @@
 
 #app .home-menu-item:hover,
 #app .home-menu-item:focus-visible { background: var(--fill); outline: none; }
-#app .home-menu-item:active { background: var(--pressed); }
+#app .home-menu-item:active { background: var(--press-fill, var(--pressed)); }
 #app .home-menu-item.is-danger { color: var(--error-text); }
 .home-menu-item .ic { color: currentColor; }
 
@@ -949,8 +949,8 @@
 }
 
 #app .home-list-row:hover { background: var(--fill); }
-#app .home-list-row:active { background: var(--pressed); }
-#app .home-list-row[aria-current="true"] { background: var(--fill-2); }
+#app .home-list-row:active { background: var(--press-fill, var(--pressed)); }
+#app .home-list-row[aria-current="true"] { background: var(--fill-2); --press-fill: var(--pressed-2); }
 #app .home-list-row:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
 
 .home-list-ic { display: inline-flex; justify-content: center; color: var(--ink-muted); }
@@ -1110,7 +1110,7 @@
 }
 #app .home-profile-chip:hover { background: var(--hover-ground); }
 #app .home-profile-chip:active { background: var(--pressed-ground); transition-duration: 0s; }
-#app .home-profile.is-open > .home-profile-chip { background: var(--fill-2); }
+#app .home-profile.is-open > .home-profile-chip { background: var(--fill-2); --press-fill: var(--pressed-2); }
 #app .home-profile-chip:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
 .home-profile-who { min-width: 0; }
 /* Survey's meta line is its own 13px high, so the chip is 35px and Archive over it does not ride up. */
@@ -1169,7 +1169,7 @@
 }
 #app .home-menu-row > .ic { flex: none; width: 14px; height: 14px; color: var(--ink-muted); }
 @media (hover: hover) and (pointer: fine) { #app .home-menu-row:hover { background: var(--fill); } }
-#app .home-menu-row:active { background: var(--pressed); transition: none; }
+#app .home-menu-row:active { background: var(--press-fill, var(--pressed)); transition: none; }
 #app .home-menu-row:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
 #app .home-menu-row.is-danger { color: var(--error-text); }
 #app .home-menu-row.is-danger > .ic { color: var(--error); }
@@ -1465,8 +1465,8 @@
   .home-row-check .home-check-box { width: 18px; height: 18px; border-color: var(--edge); }
   .home-row-check .home-check-box > .ic { width: 11px; height: 11px; }
   #app .home-ledger .home-row.is-picked > .home-row-main:not(:active) { background: transparent; }
-  #app .home-ledger-grid.is-selecting .home-row.is-picked > .home-row-main:not(:active) { background: var(--fill-2); }
-  #app .home-row.is-grid > .home-row-main:active { background: var(--pressed); }
+  #app .home-ledger-grid.is-selecting .home-row.is-picked > .home-row-main:not(:active) { background: var(--fill-2); --press-fill: var(--pressed-2); }
+  #app .home-row.is-grid > .home-row-main:active { background: var(--press-fill, var(--pressed)); }
   #app .sk-home-row.home-doc-grid { height: 64px; padding-block: 0; }
 
   #app .home-row-main.is-blocks,
@@ -1573,7 +1573,7 @@
 #app .home-section-menu > button > span { flex: 1 1 auto; }
 #app .home-section-menu > button > .ic { width: 14px; height: 14px; color: var(--ink-muted); }
 #app .home-section-menu > button:is(:hover, :focus-visible) { background: var(--fill); outline: none; }
-#app .home-section-menu > button:active { background: var(--pressed); }
+#app .home-section-menu > button:active { background: var(--press-fill, var(--pressed)); }
 @media (prefers-reduced-motion: reduce) {
   .home-section-menu, .home-section.is-open .home-section-menu, #app .home-section-btn > .ic { transition: none; }
 }
@@ -1588,9 +1588,9 @@
 .home-show-visual { display: inline-flex; align-items: center; justify-content: center; gap: 6px; width: 100%; height: 28px; box-sizing: border-box; padding: 5px 10px; border: 1px solid var(--edge); border-radius: 6px; background: transparent; }
 .home-show-visual > .ic { flex: none; width: 12px; height: 12px; }
 .home-show-visual > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-#app .home-show-btn.is-filtered .home-show-visual { border-color: var(--fill-2); background: var(--fill-2); color: var(--ink); }
-#app .home-show-btn[aria-expanded="true"] .home-show-visual { background: var(--fill-2); }
-#app .home-show-btn:active .home-show-visual { background: var(--pressed); }
+#app .home-show-btn.is-filtered .home-show-visual { border-color: var(--fill-2); background: var(--fill-2); --press-fill: var(--pressed-2); color: var(--ink); }
+#app .home-show-btn[aria-expanded="true"] .home-show-visual { background: var(--fill-2); --press-fill: var(--pressed-2); }
+#app .home-show-btn:active .home-show-visual { background: var(--press-fill, var(--pressed)); }
 #app .home-show-btn:focus-visible { outline: none; }
 #app .home-show-btn:focus-visible .home-show-visual { outline: 2px solid var(--focus); outline-offset: 1px; }
 .home-show-menu {
@@ -1625,9 +1625,9 @@
   cursor: pointer;
 }
 .home-show-item:disabled { color: var(--ink-disabled, var(--ink-muted)); cursor: default; }
-.home-show-item.is-active { background: var(--fill-2); color: var(--ink); font-weight: 700; }
+.home-show-item.is-active { background: var(--fill-2); --press-fill: var(--pressed-2); color: var(--ink); font-weight: 700; }
 .home-show-item:not(:disabled):is(:hover, :focus-visible) { background: var(--fill); outline: none; }
-.home-show-item:not(:disabled):active { background: var(--pressed); }
+.home-show-item:not(:disabled):active { background: var(--press-fill, var(--pressed)); }
 .home-show-heading { padding: 8px 9px 4px; color: var(--ink-muted); font: 600 11px var(--font-ui); letter-spacing: .02em; }
 .home-show-sep { height: 1px; margin: 4px 0; background: var(--hairline-mid); }
 .home-show-label { display: inline-flex; align-items: center; gap: 6px; min-width: 0; }
@@ -1990,7 +1990,7 @@
 #app .home-check:focus-visible { outline: none; box-shadow: 0 0 0 2px var(--focus); }
 /* The head's select-all box keeps its 28px target inside the 32px head. */
 .home-cols > .home-c-check { display: flex; align-items: center; justify-content: center; padding: 0; }
-#app .home-ledger-grid.is-selecting .home-row.is-picked > .home-row-main { background: var(--fill-2); }
+#app .home-ledger-grid.is-selecting .home-row.is-picked > .home-row-main { background: var(--fill-2); --press-fill: var(--pressed-2); }
 
 /* --- Created, Last opened (and Compact's Last edited): Survey's home-rel-time --- */
 .home-row-main > .home-rel-time {
@@ -2056,7 +2056,7 @@
 #app .home-label-cell > .ic { flex: none; }
 #app .home-label-cell:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
 @media (hover: hover) and (pointer: fine) {
-  #app .home-label-cell:hover { background: var(--fill-2); }
+  #app .home-label-cell:hover { background: var(--fill-2); --press-fill: var(--pressed-2); }
   /* An empty row's "Add label" shows on hover, on the picked row, and on focus, as Survey's. */
   #app .home-row .home-label-cell.is-empty { opacity: 0; }
   #app .home-row:hover .home-label-cell.is-empty,
@@ -2118,7 +2118,7 @@
 .home-nav-pending-bar { display: inline-block; height: 8px; border-radius: 2px; background: currentColor; opacity: .18; vertical-align: middle; }
 .home-nav-labels-in { display: flex; flex-direction: column; gap: 1px; }
 .home-nav-empty { padding: 4px 8px 4px 30px; color: var(--ink-muted); font-size: 11px; line-height: 1.4; }
-#app .home-nav-item.is-label[aria-current="true"] { background: var(--fill-2); color: var(--ink); }
+#app .home-nav-item.is-label[aria-current="true"] { background: var(--fill-2); --press-fill: var(--pressed-2); color: var(--ink); }
 #app .home-nav-docs-row:has(+ .home-nav-docs-fold:not(.is-shut) .home-nav-item.is-label[aria-current="true"]) > .home-nav-row[aria-current="page"] {
   background: transparent;
   font-weight: 600;
@@ -2437,7 +2437,7 @@
 .home-tiles-sorts { gap: 4px; }
 .home-tiles-sort-by { margin-right: 6px; }
 #app .home-tile:hover { border-color: var(--hairline-mid); }
-#app .home-tile.is-picked { background: var(--fill-2); border-color: var(--hairline-strong); }
+#app .home-tile.is-picked { background: var(--fill-2); --press-fill: var(--pressed-2); border-color: var(--hairline-strong); }
 .home-tile-thumb { background: var(--desk); }
 .home-tile-thumb .home-thumb { width: 100%; height: 100%; border: 0; border-radius: 0; background: transparent; }
 /* The page fills the tile's width, as Survey's, its own 1px edge round it. */
@@ -2527,7 +2527,7 @@
   transition: background-color var(--motion-state) var(--ease-out), color var(--motion-state) var(--ease-out);
 }
 #app .home-ghost-btn:hover { background: var(--fill); color: var(--ink); }
-#app .home-ghost-btn:active { background: var(--pressed); transition: none; }
+#app .home-ghost-btn:active { background: var(--press-fill, var(--pressed)); transition: none; }
 #app .home-ghost-btn:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
 
 /* P36: Survey's device-files note inside the card. */
@@ -2784,7 +2784,7 @@ a.home-dialog-btn { display: inline-flex; align-items: center; box-sizing: borde
   #app .home-menu-glide ~ :is([role="menuitem"], [role="menuitemradio"]):hover { background: transparent; }
 }
 #app .home-menu-glide ~ :is([role="menuitem"], [role="menuitemradio"]):focus-visible { background: transparent; }
-.home-menu-glide:has(~ :is([role="menuitem"], [role="menuitemradio"]):active) { background: var(--pressed); }
+.home-menu-glide:has(~ :is([role="menuitem"], [role="menuitemradio"]):active) { background: var(--press-fill, var(--pressed)); }
 /* P9, P16, P40: the row menu sits fixed under its ⋮, right edges in line, 4px down; it slides 8px in and fades out. */
 .home-menu { position: fixed; top: auto; right: auto; animation: home-pop-in var(--motion-menu) var(--ease-out); }
 /* Plot issue 967: a menu taller than the room on either side of its ⋮ (a phone 320 or 360 wide) gets a max-height
@@ -2826,8 +2826,8 @@ a.home-dialog-btn { display: inline-flex; align-items: center; box-sizing: borde
 .home-seg > button:first-child { border-radius: 5px 0 0 5px; }
 .home-seg > button:last-child { border-radius: 0 5px 5px 0; }
 @media (hover: hover) { .home-seg > button:not(:disabled):not([aria-checked="true"]):hover { background: var(--fill); color: var(--ink); } }
-.home-seg > button:not(:disabled):active { background: var(--pressed); transition: none; }
-.home-seg > button[aria-checked="true"] { background: var(--fill-2); color: var(--ink); font-weight: 600; }
+.home-seg > button:not(:disabled):active { background: var(--press-fill, var(--pressed)); transition: none; }
+.home-seg > button[aria-checked="true"] { background: var(--fill-2); --press-fill: var(--pressed-2); color: var(--ink); font-weight: 600; }
 .home-seg > button:disabled { color: var(--ink-off); cursor: default; }
 .home-seg > button:focus-visible { z-index: 1; outline: 2px solid var(--focus); outline-offset: -2px; }
 .home-pick-explain { margin: 0; color: var(--ink-muted); font-size: 11px; line-height: 1.4; }
@@ -2849,8 +2849,8 @@ a.home-dialog-btn { display: inline-flex; align-items: center; box-sizing: borde
 }
 .home-pick-row + .home-pick-row { border-top: 1px solid var(--hairline-mid); }
 @media (hover: hover) { .home-pick-row:not(:disabled):not([aria-pressed="true"]):hover { background: var(--fill); } }
-.home-pick-row:not(:disabled):active { background: var(--pressed); transition: none; }
-.home-pick-row[aria-pressed="true"] { border-left-color: var(--accent); background: var(--fill-2); }
+.home-pick-row:not(:disabled):active { background: var(--press-fill, var(--pressed)); transition: none; }
+.home-pick-row[aria-pressed="true"] { border-left-color: var(--accent); background: var(--fill-2); --press-fill: var(--pressed-2); }
 .home-pick-row:disabled { color: var(--ink-off); cursor: not-allowed; }
 .home-pick-row:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
 .home-pick-none { margin: 0; padding: 12px; color: var(--ink-muted); }
@@ -2939,7 +2939,7 @@ a.home-dialog-btn { display: inline-flex; align-items: center; box-sizing: borde
 }
 @media (hover: hover) { [data-rail-window-pop="settings"] .settings-tab:hover { background: var(--hover-ground); color: var(--ink); } }
 [data-rail-window-pop="settings"] .settings-tab[aria-selected="true"],
-[data-rail-window-pop="settings"] .settings-tab[aria-selected="true"]:hover { background: var(--fill-2); color: var(--ink); font-weight: 500; }
+[data-rail-window-pop="settings"] .settings-tab[aria-selected="true"]:hover { background: var(--fill-2); --press-fill: var(--pressed-2); color: var(--ink); font-weight: 500; }
 [data-rail-window-pop="settings"] .settings-panes { padding: 18px 24px; background: var(--desk); color: var(--ink); font: 400 13px/normal var(--font-ui); }
 /* The sections, rows, Profile and the choices inside General: account.css (KAL-907, Survey's AccountSettings.css). */
 /* On a phone Settings is the whole screen: the head, the sections on one line that scrolls sideways, the
@@ -2998,7 +2998,7 @@ a.home-dialog-btn { display: inline-flex; align-items: center; box-sizing: borde
 .home-import-account { border: 1px solid var(--hairline-mid); border-radius: 6px; background: var(--desk); }
 .home-import-account-nav { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; padding: 6px 10px; border-bottom: 1px solid var(--hairline-mid); }
 .home-import-sources { display: flex; gap: 4px; }
-.home-import-sources .home-dialog-btn[aria-pressed="true"] { border-color: var(--edge); background: var(--fill-2); }
+.home-import-sources .home-dialog-btn[aria-pressed="true"] { border-color: var(--edge); background: var(--fill-2); --press-fill: var(--pressed-2); }
 .home-import-results { padding: 8px 10px; }
 .home-import-list { max-height: 190px; margin: 0; padding: 2px 3px; overflow: auto; list-style: none; }
 .home-import-list li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 12px; padding: 6px 0; }
@@ -3193,8 +3193,8 @@ li.home-row.is-dragging { opacity: .5; }
 }
 .home-swipe-layer:active { background: color-mix(in srgb, var(--ink) 64%, var(--panel)); }
 .home-swipe-layer.is-danger:active { background: var(--danger-fill-press); }
-.home-filter-choice:active:not(:has(input:disabled)) { background: var(--pressed); }
-.home-pick-row:active { background: var(--pressed); }
+.home-filter-choice:active:not(:has(input:disabled)) { background: var(--press-fill, var(--pressed)); }
+.home-pick-row:active { background: var(--press-fill, var(--pressed)); }
 #app .home-tile:active:not(.is-remote) { border-color: var(--edge); }
 #app .home-tile-main:active { background: transparent; }
 .home-list-grip:not(.is-still):active { color: var(--ink); cursor: grabbing; }

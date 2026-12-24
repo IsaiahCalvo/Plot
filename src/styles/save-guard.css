@@ -74,6 +74,7 @@
 
 .save-banner .btn-secondary:hover {
   background: var(--fill-2);
+  --press-fill: var(--pressed-2);
 }
 
 .save-banner.is-pulse {

@@ -271,7 +271,7 @@
 }
 
 .fs-color-pop .cp-bylayer:active {
-  background: var(--pressed);
+  background: var(--press-fill, var(--pressed));
 }
 
 .fs-color-pop .cp-bylayer[aria-pressed="true"] {

@@ -26,8 +26,8 @@
 .access-row .home-avatar.is-link { color: var(--ink); }
 .access-more { display: grid; place-items: center; justify-self: end; width: 24px; height: 24px; min-height: 0; padding: 0; border: 0; border-radius: 6px; background: transparent; color: var(--ink-muted); cursor: pointer; transition: background-color var(--motion-state) var(--ease-out), color var(--motion-state) var(--ease-out); }
 .access-more:is(:hover, [aria-expanded="true"]) { background: var(--fill); color: var(--ink); }
-.access-row.is-pending .access-more:is(:hover, [aria-expanded="true"]) { background: var(--fill-2); }
-.access-more:active { background: var(--pressed); transition: none; }
+.access-row.is-pending .access-more:is(:hover, [aria-expanded="true"]) { background: var(--fill-2); --press-fill: var(--pressed-2); }
+.access-more:active { background: var(--press-fill, var(--pressed)); transition: none; }
 .access-more:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
 .access-here { position: absolute; right: -1px; bottom: -1px; width: 9px; height: 9px; border-radius: 50%; background: var(--ok); box-shadow: 0 0 0 2px var(--panel); }
 .access-who { display: flex; flex-direction: column; gap: 2px; min-width: 0; line-height: 1.3; }
@@ -57,7 +57,7 @@
 .access-menu { position: fixed; z-index: 1; min-width: 168px; padding: 4px; border: 1px solid var(--hairline-mid); border-radius: 8px; background: var(--panel); box-shadow: var(--shadow-menu); animation: home-scrim-in var(--motion-menu) var(--ease-out); }
 .access-menu-item { display: flex; align-items: center; width: 100%; min-height: 28px; padding: 6px 10px; border: 0; border-radius: 4px; background: transparent; color: var(--ink); font: 13px/16px var(--font-ui); text-align: left; white-space: nowrap; cursor: pointer; }
 .access-menu-item:is(:hover, :focus-visible) { background: var(--fill); outline: none; }
-.access-menu-item:active { background: var(--pressed); }
+.access-menu-item:active { background: var(--press-fill, var(--pressed)); }
 .access-menu-item.is-danger { color: var(--error-text); }
 .access-menu-item[aria-disabled="true"] { background: transparent; color: var(--ink-off); cursor: not-allowed; }
 .access-menu-line { height: 1px; margin: 4px 0; background: var(--hairline-mid); }

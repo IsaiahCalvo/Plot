@@ -23,7 +23,7 @@
 }
 
 .home-drive-places > .home-dialog-btn { flex: 1 1 0; white-space: nowrap; }
-.home-drive-places > .home-dialog-btn[aria-pressed="true"] { background: var(--fill-2); }
+.home-drive-places > .home-dialog-btn[aria-pressed="true"] { background: var(--fill-2); --press-fill: var(--pressed-2); }
 
 .home-drive-line {
   display: flex;
@@ -87,7 +87,7 @@ form > .home-drive-label { margin-bottom: 6px; }
 .home-drive-row > .ic { flex: none; width: 14px; height: 14px; }
 .home-drive-row > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 @media (hover: hover) { .home-drive-row:hover { background: var(--fill); } }
-.home-drive-row:active { background: var(--pressed); transition: none; }
+.home-drive-row:active { background: var(--press-fill, var(--pressed)); transition: none; }
 .home-drive-row:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
 @media (pointer: coarse) { .home-drive-row { min-height: 44px; } }
 

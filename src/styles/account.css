@@ -33,6 +33,7 @@
 @media (hover: hover) {
   #app .head-avatar:hover {
     background: var(--fill-2);
+    --press-fill: var(--pressed-2);
     color: var(--ink-body);
   }
 
@@ -193,15 +194,8 @@
      border --hairline-mid         border-strong --edge
      text-1 --ink  text-2 --ink-body  text-3 --ink-muted
      hover --fill (light #f5f5f5, dark #242426)
-     pressed --set-pressed below (light #ebebeb, dark #131315)
+     pressed --pressed (light #ebebeb, dark #131315)
    Survey's gold is Plot's blue on the one primary button (Save changes). */
-[data-settings-window] {
-  --set-pressed: var(--fill-2);
-}
-
-html[data-theme="dark"] [data-settings-window] {
-  --set-pressed: var(--pressed);
-}
 
 [data-settings-window] .settings-group + .settings-group {
   margin-top: 14px;
@@ -398,7 +392,7 @@ html[data-theme="dark"] [data-settings-window] {
 /* The Settings button (.account-btn-secondary.account-btn-sm): 28px,
    outlined in the identifying line, transparent at rest, hover lightens. */
 [data-settings-window] .settings-btn {
-  --press-fill: var(--set-pressed);
+  --press-fill: var(--pressed);
   display: inline-flex;
   flex-shrink: 0;
   align-items: center;
@@ -513,7 +507,7 @@ html[data-theme="dark"] [data-settings-window] {
 }
 
 [data-settings-window] .settings-row .p-seg-btn {
-  --press-fill: var(--set-pressed);
+  --press-fill: var(--pressed);
   display: inline-flex;
   flex: 0 1 auto;
   align-items: center;
@@ -540,6 +534,7 @@ html[data-theme="dark"] [data-settings-window] {
 
 [data-settings-window] .settings-row .p-seg-btn[aria-pressed="true"] {
   background: var(--fill-2);
+  --press-fill: var(--pressed-2);
   color: var(--ink);
   font-weight: 600;
 }
@@ -660,7 +655,7 @@ html[data-theme="dark"] [data-settings-window] {
   .settings-switch[aria-checked="true"]:hover .settings-switch-track { background: var(--accent-hover); box-shadow: none; }
 }
 
-.settings-switch:active .settings-switch-track { background: var(--set-pressed); transition: none; }
+.settings-switch:active .settings-switch-track { background: var(--pressed); transition: none; }
 .settings-switch[aria-checked="true"]:active .settings-switch-track { background: var(--accent-press); }
 [data-settings-window] .settings-switch:focus-visible { outline: none; }
 .settings-switch:focus-visible .settings-switch-track { outline: 2px solid var(--focus); outline-offset: 2px; }
@@ -771,8 +766,8 @@ html[data-theme="dark"] [data-settings-window] {
 .company-chips { display: flex; flex-wrap: wrap; gap: 4px; }
 [data-settings-window] .company-chip { height: 28px; min-height: 0; padding: 0 10px; border: 1px solid var(--hairline-mid); border-radius: 999px; background: transparent; color: var(--ink-body); font: 400 12px / normal var(--font-ui); cursor: pointer; }
 [data-settings-window] .company-chip:hover { background: var(--fill); }
-[data-settings-window] .company-chip[aria-pressed="true"] { border-color: var(--edge); background: var(--fill-2); color: var(--ink); font-weight: 600; }
-[data-settings-window] .company-chip:active { background: var(--set-pressed); }
+[data-settings-window] .company-chip[aria-pressed="true"] { border-color: var(--edge); background: var(--fill-2); --press-fill: var(--pressed-2); color: var(--ink); font-weight: 600; }
+[data-settings-window] .company-chip:active { background: var(--pressed); }
 .company-log { margin: 0; padding: 0; overflow: hidden; border: 1px solid var(--hairline-mid); border-radius: 8px; list-style: none; }
 .company-log > li { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; padding: 8px 10px; color: var(--ink); font: 400 12.5px / normal var(--font-ui); }
 .company-log > li > span { overflow-wrap: anywhere; }

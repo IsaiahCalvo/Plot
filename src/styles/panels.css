@@ -514,6 +514,7 @@
 
 .pp-join:hover {
   background: var(--fill-2);
+  --press-fill: var(--pressed-2);
   color: var(--ink);
 }
 
@@ -763,7 +764,7 @@ span.cat-fold {
 }
 
 [data-stencil] .tile:active:not([aria-pressed="true"]) {
-  background: var(--pressed);
+  background: var(--press-fill, var(--pressed));
   transition-duration: 0s;
 }
 
@@ -772,6 +773,7 @@ span.cat-fold {
 [data-stencil] .tile[aria-pressed="true"] {
   border-color: var(--hairline-mid);
   background: var(--fill-2);
+  --press-fill: var(--pressed-2);
   font-weight: var(--weight-strong);
 }
 
@@ -913,7 +915,7 @@ html[data-theme="dark"] [data-stencil] .tile-fig {
 }
 
 .layer-fold:active {
-  background: var(--pressed);
+  background: var(--press-fill, var(--pressed));
 }
 
 .layer-fold:focus-visible {
@@ -1009,6 +1011,7 @@ html[data-theme="dark"] [data-stencil] .tile-fig {
 
 .layer-toggle.row-toggle:hover {
   background: var(--fill-2);
+  --press-fill: var(--pressed-2);
   color: var(--ink);
 }
 
@@ -3682,6 +3685,7 @@ button.sc-sync:hover > span {
 
 #app .fp-toggle.row-toggle:hover:not(:disabled) {
   background: var(--fill-2);
+  --press-fill: var(--pressed-2);
   color: var(--ink);
 }
 

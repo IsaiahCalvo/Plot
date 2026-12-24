@@ -119,12 +119,15 @@ html[data-theme="dark"] :is(.paper, .paper-draft, .theme-paper, [data-stencil] .
   --panel: var(--kv-light-panel); /* panel */
   --fill: var(--kv-light-raised); /* raised: a field, and the one hover fill */
   /* One look for every control (docs/suite/SUITE-RULES.md, KAL-657; applied by
-     states.css). Hover is --fill. Pressed is one step darker than every hover
-     in the chrome, so a press never reads as a hover. A coloured button keeps
+     states.css). Hover is --fill. Pressed is one step darker than the hover
+     it follows, so a press never reads as a hover. A coloured button keeps
      its own three steps: --accent, --accent-hover, --accent-press. */
   /* raised-2: hover on a control that already rests on raised (a grey button) */
   --fill-2: #ebebeb;
-  --pressed: #e0e0e0; /* pressed-2 */
+  --pressed: #ebebeb; /* pressed: raised-2 in light, as Survey */
+  /* pressed-2: the press on a control whose hover or chosen fill is already
+     raised-2, so a press never matches it. Those rules name it as --press-fill. */
+  --pressed-2: #e0e0e0;
   /* ground-hover, ground-pressed: a control that rests on ground (--desk).
      --fill is one level off --desk in light, too close to see as a hover. */
   --hover-ground: var(--kv-light-ground-hover);
@@ -252,6 +255,7 @@ html[data-theme="dark"] :is(.paper, .paper-draft, .theme-paper, [data-stencil] .
   --fill: var(--kv-dark-raised); /* raised */
   --fill-2: #2c2c2f; /* raised-2 */
   --pressed: #131315; /* ground: the one pressed fill */
+  --pressed-2: #131315;
   /* ground-pressed: --pressed IS ground in dark, so a control resting on
      ground presses one step darker. */
   --hover-ground: var(--kv-dark-ground-hover);

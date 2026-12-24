@@ -131,6 +131,7 @@
 .p-btn:is(.is-on, [aria-pressed="true"]):not(.is-icon):hover {
   border-color: transparent;
   background: var(--fill-2);
+  --press-fill: var(--pressed-2);
   color: var(--ink);
   font-weight: var(--weight-strong);
 }
@@ -282,7 +283,7 @@
 #app .seg-item:active:not([aria-pressed="true"], [aria-selected="true"], :disabled),
 .p-seg-item:active input:not(:checked, :disabled) + span,
 .p-seg-btn:active:not([aria-pressed="true"], :disabled) {
-  background: var(--pressed);
+  background: var(--press-fill, var(--pressed));
 }
 
 #app .seg-item[aria-pressed="true"],
