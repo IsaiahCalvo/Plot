@@ -82,7 +82,7 @@ export const KEYMAP = {
   "pane-3": { label: "Template panel", keys: ["Alt+Digit3"] },
   "pane-4": { label: "Schedules panel", keys: ["Alt+Digit4"] },
   "pane-5": { label: "Typicals panel", keys: ["Alt+Digit5"] },
-  "pane-6": { label: "Closets and riser panel", keys: ["Alt+Digit6"] },
+  "pane-6": { label: "Closets panel", keys: ["Alt+Digit6"] },
   "pane-7": { label: "Links panel", keys: ["Alt+Digit7"] },
   "pane-8": { label: "Keynotes panel", keys: ["Alt+Digit8"] },
   "pane-9": { label: "Annotations panel", keys: ["Alt+Digit9"] },

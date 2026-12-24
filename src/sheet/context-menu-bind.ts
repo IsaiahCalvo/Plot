@@ -12,6 +12,7 @@ import { editSession } from "./edit-state.ts";
 import { copySelection, cutSelection, duplicateSelection, notePointer, pasteClip, pointerAt, zoomExtents, zoomPrevious, zoomToSelection } from "./edit-clipboard.ts";
 import { itemAt } from "./edit-pick.ts";
 import { rowsFor, rowsHtml, type Row, type VertexAt } from "./context-menu.ts";
+import { findRow } from "./context-menu-rows.ts";
 import { nearestSide, vertexSpec } from "../document/vertex-edit.ts";
 import { topShapeUnderPointer } from "./hit.ts";
 import { pickVertex } from "./grip-state.ts";
@@ -52,11 +53,19 @@ function close(): void {
   if (hadKeys || document.activeElement === document.body) back?.focus({ preventScroll: true });
 }
 
+/** Where a menu may stand: the window under the top bar and the page tabs, as Survey's (KAL-1001). It scrolls inside when it is taller. */
+function menuRoom(): { x: number; y: number; width: number; height: number } {
+  const desk = document.querySelector("[data-desk]")?.getBoundingClientRect();
+  const top = desk && desk.height > 0 ? Math.max(0, desk.top) : 0;
+  return { x: 0, y: top, width: window.innerWidth, height: window.innerHeight - phoneBarInset() - top };
+}
+
 function clearSelection(menu: HTMLElement, x: number, y: number): void {
   if (!selectionObstacles) return;
   const obstacles = selectionObstacles();
   if (menu !== open && open) obstacles.push(open.getBoundingClientRect());
-  const view = { left: 0, top: 0, right: window.innerWidth, bottom: window.innerHeight - phoneBarInset() };
+  const room = menuRoom();
+  const view = { left: 0, top: room.y, right: room.width, bottom: room.y + room.height };
   const w = menu.offsetWidth, h = menu.offsetHeight, gap = 4;
   let spot = unobstructedBarSpot({ left: x, top: y }, view, obstacles, w, h, gap);
   if (!spot) {
@@ -83,25 +92,14 @@ function clearSelection(menu: HTMLElement, x: number, y: number): void {
  * tall menu to the room it has, where it scrolls inside.
  */
 function place(menu: HTMLElement, x: number, y: number): void {
-  floatBeside(menu, { x, y }, { placement: "bottom-start", margin: 4, fitHeight: true, clearSelection });
-}
-
-function find(list: readonly Row[], id: string): Row | undefined {
-  for (const row of list) {
-    if (row.kind !== "rule" && row.id === id) return row;
-    if (row.kind === "sub") {
-      const inner = find(row.rows, id);
-      if (inner) return inner;
-    }
-  }
-  return undefined;
+  floatBeside(menu, { x, y }, { placement: "bottom-start", margin: 4, fitHeight: true, room: menuRoom, clearSelection });
 }
 
 function openSub(button: HTMLElement): void {
   document.querySelectorAll(".canvas-menu.is-sub").forEach((node) => node.remove());
   open?.querySelectorAll("[data-canvas-sub]").forEach((node) => node.setAttribute("aria-expanded", "false"));
   if (button.matches(":disabled")) return;
-  const row = find(rows, button.dataset.canvasSub ?? "");
+  const row = findRow(rows, button.dataset.canvasSub ?? "");
   if (!row || row.kind !== "sub") return;
   button.setAttribute("aria-expanded", "true");
   const sub = document.createElement("div");
@@ -110,7 +108,7 @@ function openSub(button: HTMLElement): void {
   sub.innerHTML = rowsHtml(row.rows);
   document.body.append(sub);
   // Beside its row, first rows level; on the left when the right has no room.
-  floatBeside(sub, button, { placement: "right-start", gap: 6, slide: -4, margin: 4, fitHeight: true, clearSelection });
+  floatBeside(sub, button, { placement: "right-start", gap: 6, slide: -4, margin: 4, fitHeight: true, room: menuRoom, clearSelection });
 }
 
 function gripRows(s: NonNullable<ReturnType<typeof editSession>>): Row[] {
@@ -174,12 +172,22 @@ function show(event: MouseEvent): void {
   if (fresh) {
     selectItems.peek()?.([hit]);
   }
-  const pick = fresh ? [hit] : picked;
+  // Survey's: a right-click on the bare page lets go of the pick, so the menu that opens is the page's (KAL-1001).
+  // A picked cable route has no box of its own to hit: its line says it is there.
+  const onRoute = !hit && picked.length > 0 && overRoute(event);
+  if (!hit && !onRoute && picked.length > 0) selectItems.peek()?.([]);
+  const pick = fresh ? [hit] : hit || onRoute ? picked : [];
   const device = hit?.kind === "device" ? hit.id : null;
   const vertex = vertexUnder(event, at, fresh ? null : hit);
   // A pick changes the rows, so build them once the pick above has landed.
   queueMicrotask(() => openMenuAt(event.clientX + 2, event.clientY, rowsFor(at, device, pick, vertex), event.button === 2, false,
     pick.length ? () => planPickElements(d.desk).map(el => el.getBoundingClientRect()) : undefined));
+}
+
+/** True on a cable route's drawn line. */
+function overRoute(event: MouseEvent): boolean {
+  if (typeof document.elementsFromPoint !== "function") return false;
+  return document.elementsFromPoint(event.clientX, event.clientY).some((node) => node.closest("[data-pathway-id]") !== null);
 }
 
 /** The rows for a right-click on the cover's picture or its empty place; null anywhere else. */
@@ -409,7 +417,7 @@ function onClick(event: MouseEvent): void {
   }
   const button = from.closest<HTMLElement>("[data-canvas-item]");
   if (button && !(button as HTMLButtonElement).disabled) {
-    const row = find(rows, button.dataset.canvasItem ?? "");
+    const row = findRow(rows, button.dataset.canvasItem ?? "");
     close();
     if (row && row.kind === "item") row.run();
     return;
@@ -433,10 +441,21 @@ function onOver(event: MouseEvent): void {
  * Enter and Space press the focused row as any button does.
  */
 function walkMenu(event: KeyboardEvent): boolean {
-  if (!open || !["ArrowDown", "ArrowUp", "Home", "End"].includes(event.key) || event.altKey || event.ctrlKey || event.metaKey) return false;
+  if (!open || !["ArrowDown", "ArrowUp", "ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key) || event.altKey || event.ctrlKey || event.metaKey) return false;
   const from = document.activeElement instanceof HTMLElement ? document.activeElement : null;
   const menu = from?.closest<HTMLElement>(".canvas-menu") ?? open;
-  const items = [...menu.querySelectorAll<HTMLElement>(".menu-item:not(:disabled)")];
+  const all = [...menu.querySelectorAll<HTMLElement>(".menu-item:not(:disabled)")];
+  // The icon row is one stop for Up and Down; Left and Right walk along it, as in Survey's menu.
+  const strip = from?.closest<HTMLElement>(".menu-icons") ?? null;
+  if (event.key === "ArrowLeft" || event.key === "ArrowRight") {
+    if (!strip) return false;
+    const along = [...strip.querySelectorAll<HTMLElement>(".menu-item:not(:disabled)")];
+    event.preventDefault();
+    event.stopImmediatePropagation();
+    along[(along.indexOf(from!) + (event.key === "ArrowRight" ? 1 : -1) + along.length) % along.length]?.focus({ preventScroll: true });
+    return true;
+  }
+  const items = all.filter((item) => item === from || !item.closest(".menu-icons") || (item.closest(".menu-icons") !== strip && item === item.closest(".menu-icons")!.querySelector(".menu-item:not(:disabled)")));
   if (items.length === 0) return false;
   const at = from ? items.indexOf(from) : -1;
   const next = event.key === "Home" ? 0 : event.key === "End" ? items.length - 1 : at < 0 ? (event.key === "ArrowDown" ? 0 : items.length - 1) : (at + (event.key === "ArrowDown" ? 1 : -1) + items.length) % items.length;

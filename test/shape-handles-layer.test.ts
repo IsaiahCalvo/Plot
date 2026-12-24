@@ -38,7 +38,10 @@ describe("the picked Shape's handles", () => {
   it("go when the Shape's Layer is locked: they took no press (KAL-972)", () => {
     const layerId = (sheetOf(picked) as unknown as { shapes: { id: string; layerId: string }[] }).shapes.at(-1)!.layerId;
     const locked = applyAction({ document: picked, action: { type: "setSheetLayerLocked", sheetId, layerId, locked: true } });
-    expect(renderShapeHandlesHtml({ sheet: sheetOf(locked), selection: locked.selection, pxPerIn: 96 })).not.toContain("handle-layer");
+    const html = renderShapeHandlesHtml({ sheet: sheetOf(locked), selection: locked.selection, pxPerIn: 96 });
+    // Survey's locked frame: dashed, with nothing on it to press.
+    expect(html).toContain('class="handle-layer is-locked"');
+    expect(html).not.toContain("data-handle=");
   });
 
   it("sit after the Device layer in the desk, so they paint over tags", () => {

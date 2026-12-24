@@ -1,3 +1,4 @@
+import { isShapeLocked } from "../document/mark-facts.ts";
 import { planTextNow } from "../document/plan-text-read.ts";
 import { endTangent, hasArcs, polylineSvgPath, tangentBulge } from "../document/polyline-arcs.ts";
 import { polylineDraft, setPolylineArc } from "./polyline-command.ts";
@@ -1051,6 +1052,12 @@ export function selectFrameSvg(inner: Box, px: number, zoom: number): string {
   return `<rect class="select-frame kit-frame" x="${box.xIn * px}" y="${box.yIn * px}" width="${box.widthIn * px}" height="${box.heightIn * px}" stroke-width="${handleSize(2, zoom)}" stroke-dasharray="${handleSize(4, zoom)} ${handleSize(4, zoom)}" />`;
 }
 
+function lockedFrame(shape: Shape, px: number, zoom: number): string {
+  const { box, deg } = shapeFrame(shape);
+  const frame = selectFrameSvg(box, px, zoom);
+  return deg ? `<g transform="rotate(${deg} ${(box.xIn + box.widthIn / 2) * px} ${(box.yIn + box.heightIn / 2) * px})">${frame}</g>` : frame;
+}
+
 function svgForHandle(shapeId: string, handle: Handle, px: number, zoom: number, picked = false, padPx = 16): string {
   const cx = handle.xIn * px;
   const cy = handle.yIn * px;
@@ -1208,8 +1215,9 @@ export function renderShapeHandlesHtml(input: { sheet: Sheet; selection: PlotSel
   const items = selectionItems(input.selection);
   const view = viewportBoxInches(input.sheet);
   const zoom = input.zoom ?? 1;
-  const picked = items.length === 1 && items[0]!.kind === "shape" ? input.sheet.shapes.find((shape) => shape.id === items[0]!.id && !shape.wipeout && !isLayerHidden(input.sheet.layerStates, shape.layerId) && !isLayerLocked(input.sheet.layerStates, shape.layerId)) : undefined;
-  const handles = picked ? svgForHandles(picked, input.pxPerIn, zoom).replace('<g class="handle-layer"', `<g class="handle-layer" data-shape-id="${escapeAttr(picked.id)}"`) : "";
+  const picked = items.length === 1 && items[0]!.kind === "shape" ? input.sheet.shapes.find((shape) => shape.id === items[0]!.id && !shape.wipeout && !isLayerHidden(input.sheet.layerStates, shape.layerId)) : undefined;
+  // A locked mark shows the pick's frame and no grips: it is picked, and nothing on it can be dragged.
+  const handles = picked && isShapeLocked(input.sheet, picked) ? `<g class="handle-layer is-locked" data-shape-id="${escapeAttr(picked.id)}">${lockedFrame(picked, input.pxPerIn, zoom)}</g>` : picked ? svgForHandles(picked, input.pxPerIn, zoom).replace('<g class="handle-layer"', `<g class="handle-layer" data-shape-id="${escapeAttr(picked.id)}"`) : "";
   return `<svg class="shape-layer shape-handles" data-shape-handles viewBox="0 0 ${view.w * input.pxPerIn} ${view.h * input.pxPerIn}" aria-hidden="true">${handles}</svg>`;
 }
 

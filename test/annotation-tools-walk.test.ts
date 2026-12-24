@@ -207,9 +207,8 @@ describe("annotation tools, in the browser", () => {
     }
   }
 
-  // In Sheet focus a click on the plan picks only the Viewport's frame. A tool
-  // armed there drew in the Viewport anyway and left its thing picked, and once
-  // he clicked away it could not be clicked again. Arming goes into the Viewport.
+  // One click picks a thing on a plan's Page, as in Survey (KAL-1001). Arming a tool used to
+  // go into the Viewport so the new thing could be clicked again; now the Page stays as it was.
   it("a thing drawn from the Sheet can be clicked again, with nothing moving", async () => {
     const page = await open();
     const focus = (): Promise<string> => page.evaluate(() => document.querySelector<HTMLElement>("[data-desk]")?.dataset.focus ?? "");
@@ -220,7 +219,8 @@ describe("annotation tools, in the browser", () => {
     expect(await focus()).toBe("sheet");
     const before = await frame();
     await armDockTool(page, "line");
-    await page.waitForFunction(() => document.querySelector<HTMLElement>("[data-desk]")?.dataset.focus === "viewport");
+    await page.waitForFunction(() => document.querySelector<HTMLElement>("[data-desk]")?.dataset.tool === "line");
+    expect(await focus()).toBe("sheet");
     expect(await frame()).toBe(before);
     await once(page);
     const a = await at(page, 0.3, 0.1);
@@ -403,7 +403,7 @@ describe("annotation tools, in the browser", () => {
     await page.mouse.move(spot.x - 5, spot.y);
     await page.mouse.click(spot.x, spot.y);
     await page.waitForFunction(() => document.querySelectorAll("[data-desk] [data-marker-id].is-selected").length === 1);
-    expect((await markers()).focus).toBe("viewport");
+    expect((await markers()).focus).toBe("sheet");
 
     // Place marker stays armed, as placing a Device does. Esc stops it and
     // drops the pick; then a click on the Marker picks it.
@@ -627,9 +627,8 @@ describe("annotation tools, in the browser", () => {
     await page.context().close();
   }, 90_000);
 
-  // Copy a Shape, open another plan Sheet and paste: the copy landed picked, but the desk
-  // stayed in Sheet focus, where a click on the plan picks only the frame. Once he clicked
-  // away, the copy could not be clicked or deleted.
+  // Copy a Shape, open another plan Sheet and paste: once he clicked away, the copy could not
+  // be clicked or deleted. One click picks it on the Page now, with no step into the Viewport.
   it("a Shape pasted on another Sheet can be clicked again", async () => {
     const page = await open();
     const empty = await at(page, 0.7, 0.06);
@@ -651,7 +650,7 @@ describe("annotation tools, in the browser", () => {
     await page.mouse.move(500, 400);
     await page.keyboard.press("Control+v");
     await page.waitForFunction(() => document.querySelectorAll("[data-shape-layer] .shape-mark.is-selected").length === 1);
-    expect(await page.evaluate(() => document.querySelector<HTMLElement>("[data-desk]")?.dataset.focus)).toBe("viewport");
+    expect(await page.evaluate(() => document.querySelector<HTMLElement>("[data-desk]")?.dataset.focus)).toBe("sheet");
     const box = (await page.locator("[data-shape-layer] .shape-mark.is-selected").boundingBox())!;
     const away = await at(page, 0.75, 0.08);
     await page.mouse.click(away.x, away.y);

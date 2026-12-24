@@ -1,3 +1,4 @@
+import { isShapeLocked, stampNewMarks } from "./document/mark-facts.ts";
 import { startTeamsTab } from "./suite/teams.ts";
 import { exportVisio } from "./document/visio-export.ts";
 import { copyLinkedExcel, excelLink, exportLinkedExcel, previewLinkedExcel, pullLinkedExcel, pushLinkedExcel, type ExcelLink } from "./suite/microsoft-excel-sync.ts";
@@ -263,8 +264,6 @@ import { DEFAULT_SNAP_KINDS_OFF, setSnapKindsOff } from "./document/snap-curves.
 import { nextMatchTarget } from "./sheet/match-line-panel.ts";
 import { bindAnnotate } from "./sheet/annotate-wire.ts";
 import { installChoiceKeys } from "./shell/choice-keys.ts";
-import { isAnnotateTool } from "./sheet/annotate-state.ts";
-import { isDiagramPage } from "./document/diagram-page.ts";
 import { selectedNoteOf, syncMarkerNumbers } from "./sheet/notes.ts";
 import { focusNoteRow, installNotesList, keepNoteFocus, notesListActions } from "./sheet/notes-list-bind.ts";
 import { keepListFocus } from "./shell/keep-keys.ts";
@@ -566,7 +565,7 @@ function nudgeSelection(dxIn: number, dyIn: number): void {
   const items = selectionItems(state.document.selection);
   const shapeIds = items.filter((item) => item.kind === "shape").map((item) => item.id).filter((id) => {
     const shape = sheet.shapes.find((entry) => entry.id === id);
-    return shape ? !isLayerLocked(sheet.layerStates, shape.layerId) : false;
+    return shape ? !isShapeLocked(sheet, shape) : false;
   });
   // Devices on a locked Layer stay too; they used to move (broken-feel audit, 2026-11-10).
   const deviceIds = items.filter((item) => item.kind === "device").map((item) => item.id).filter((id) => {
@@ -4048,7 +4047,8 @@ function applyTracked(input: {
   // plain click). Pages owed stay owed; a job with none owed has none to lay out.
   const pick = passive && PICKS.has(input.action.type);
   const held = frame || quick || pick || (passive && pagesLate && input.document === state.document);
-  const next = held ? applyActionHoldingPages({ document: from, action: input.action, now: input.now }) : applyAction({ document: from, action: input.action, now: input.now });
+  const applied = held ? applyActionHoldingPages({ document: from, action: input.action, now: input.now }) : applyAction({ document: from, action: input.action, now: input.now });
+  const next = passive || pick ? applied : withMarkStamps(from, applied, input.action);
   if (quick || (passive && pagesLate)) lateDocs.set(next, lateFrom ?? from);
   if (takeFrameHold() + Number(takeDragHeld()) > 0) sayHeld();
   const plain = input.label ?? historyLabel(input.action);
@@ -4061,6 +4061,18 @@ function applyTracked(input: {
     pickBefore: input.document.selection,
   });
   return next;
+}
+
+/** A mark drawn or copied on this Page says who made it and when, as Survey's do. Field marks come with their own story. */
+function withMarkStamps(before: PlotDocument, after: PlotDocument, action: PlotAction): PlotDocument {
+  if (before === after || action.type === "addFieldMarks") return after;
+  const sheetId = "sheetId" in action && typeof action.sheetId === "string" ? action.sheetId : state.selectedSheetId;
+  const was = allSheets(before).filter((sheet) => sheet.id === sheetId);
+  const now = allSheets(after).filter((sheet) => sheet.id === sheetId);
+  if (was.length === 0) return after;
+  const shapes = stampNewMarks(was, now, { by: suiteState().name ?? null, at: Date.now() }).get(sheetId!);
+  if (!shapes) return after;
+  return { ...after, sections: after.sections.map((section) => (section.sheets.some((sheet) => sheet.id === sheetId) ? { ...section, sheets: section.sheets.map((sheet) => (sheet.id === sheetId ? { ...sheet, shapes } : sheet)) } : section)) };
 }
 
 /** Exposed so W1's toolbar can bind Undo and Redo without importing main.ts. */
@@ -9704,12 +9716,6 @@ function togglePlaceMarker(): void {
   }
   state.pendingMarkerNoteId = note.id;
   state.pendingBlockId = null;
-  // A Marker lands in the Viewport, so placing one works in the Viewport, as
-  // arming a draw tool does (takeDeskTool): in Sheet focus the Marker he had
-  // just placed could not be clicked again.
-  if (state.focus === "sheet" && !isDiagramPage(selectedSheet())) {
-    state.focus = "viewport";
-  }
   closePhoneDrawer();
   setStatus(`Click the Viewport to mark Note ${note.number}`);
   render();
@@ -10509,14 +10515,8 @@ function takeDeskTool(tool: DeskTool): void {
   if (!isDrawTool(tool)) {
     resetDrawSession();
   }
-  // A tool that draws in the Viewport works in the Viewport. Armed from the
-  // Sheet it still drew there and left the new thing picked, but in Sheet
-  // focus a click on the plan picks only the frame, so once he clicked away
-  // the thing he had just drawn could not be clicked again.
-  const drawsInViewport = (isDrawTool(tool) && tool !== "view") || isAnnotateTool(tool) || tool === "opening" || tool === "zone" || tool === "hatch";
-  if (drawsInViewport && state.focus === "sheet" && !isDiagramPage(selectedSheet())) {
-    state.focus = "viewport";
-  }
+  // Arming a tool changes the pointer and nothing else, as in Survey (KAL-1001). It used to go
+  // into the Viewport: a blue bar, a blue frame, and a wheel that then changed what prints.
   setStatus(commandPrompt(tool, 0) || (tool === "pan" ? "Pan · drag to move the view · Esc for Select" : "Select"));
 }
 
@@ -12808,19 +12808,13 @@ function provideSlots(): void {
           state.document = applyTracked({ document: state.document, action: { type: "selectItems", sheetId: state.selectedSheetId, items: then.pick } });
         }
         syncSelectedDevice();
-        // A paste or duplicate made from Sheet focus lands in the Viewport, picked. In Sheet focus
-        // a click on the plan picks only the frame, so once he clicked away the copy could not be
-        // clicked again. He goes into the Viewport with it, as arming a draw tool takes him there.
-        const madeCopy = action.type === "addMarker" || action.type === "placeImportedShapes" || (action.type === "editVerb" && (action.edit.verb === "paste" || action.edit.verb === "copy"));
-        const entered = madeCopy && state.focus === "sheet" && !isDiagramPage(selectedSheet());
-        if (entered) state.focus = "viewport";
         // With the save that follows any edit, not in the task after this one: on a plan the save
         // lays the schedule pages out (settleLatePages), 100 ms under the hand right after a paste.
         saveSoon("Saved");
         setStatus(word, "ok", null, step ?? null);
         if (then?.tool) takeDeskTool(then.tool);
         // A paste, a copy, a turn: the plan shows it in this frame, the card and the toast in the next.
-        if (entered || then?.tool || !state.selectedSheetId || !paintPlanFirst(before, state.selectedSheetId)) render();
+        if (then?.tool || !state.selectedSheetId || !paintPlanFirst(before, state.selectedSheetId)) render();
         return true;
       } catch (error) {
         setStatus(error instanceof Error ? error.message : "Plot can't do that", "error");
@@ -13006,7 +13000,7 @@ function runSheetEdit(actions: readonly PlotAction[], label: string, done: strin
   let next = before;
   try {
     for (const action of actions) {
-      const after = applyAction({ document: next, action });
+      const after = withMarkStamps(next, applyAction({ document: next, action }), action);
       // A Sheet this step made (not in `next` yet) is found by its id; any other is followed.
       if (follow) follow = findSheet(next, follow) ? sheetIdAfter(next, after, follow) : findSheet(after, follow) ? follow : null;
       next = after;

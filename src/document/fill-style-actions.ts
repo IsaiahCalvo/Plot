@@ -1,3 +1,4 @@
+import { isShapeLocked } from "./mark-facts.ts";
 import { canFill, cleanFillStyle, fillDefaults, fillOf, requireHex, requireOpacity, type FillStyle, type FillStyleInput } from "./fill-style.ts";
 import { isLayerLocked } from "./layers.ts";
 import { byLayerAfterEdit, type ByLayerEdit } from "./layer-style.ts";
@@ -40,7 +41,7 @@ export function withShapeStyle(sheet: Sheet, shapeIds: readonly string[], edit: 
   const targets = sheet.shapes.filter((shape) => ids.has(shape.id));
   if (targets.length === 0) throw new Error("Pick an annotation to style.");
   if (!edit.fill && !edit.stroke) throw new Error("Say what to change: the fill or the outline.");
-  if (targets.some((shape) => isLayerLocked(sheet.layerStates, shape.layerId))) throw new Error("That annotation is on a locked Layer. Unlock it first.");
+  if (targets.some((shape) => isShapeLocked(sheet, shape))) throw new Error("That annotation is on a locked Layer. Unlock it first.");
   if (edit.fill && !targets.some(canFill)) {
     throw new Error("Only a closed annotation takes a fill: a wall, rectangle, circle, cloud or polygon.");
   }
