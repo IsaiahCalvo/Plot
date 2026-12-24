@@ -55,7 +55,7 @@ import { fillHomePreviews, homePagePicture } from "./shell/home-preview.ts";
 import { addLabels, allLabels, EDITED_CHOICES, LIST_DENSITIES, relativeTime, filterPopoverHtml, homeLedgerColumns, labelCounts, labelPopoverHtml, NO_FILTER, nextSelection, parseLabelInput, passesFilter, readColumns, readHomeSort, readListView, removeLabel, toggleColumn, writeColumns, writeHomeSort, writeListView, densityRow, hasLabel, type EditedWithin, type HomeColumn, type HomeDensity, type HomeFilter, type LabelBook } from "./shell/home-ledger.ts";
 import { docKey, isJobKey, markKey, markOpened, markOwner, migrateMarkKeys, moveMarks, readLabelBook, readOpened, writeLabelBook } from "./shell/home-marks.ts";
 import { forgetAccountMarks, onAccountMarks, sendLabelChanges, sendOpened, syncAccountMarks } from "./shell/home-marks-account.ts";
-import { showHomeImport } from "./shell/home-import.ts";
+import { askSameWalk, showHomeImport } from "./shell/home-import.ts";
 import { showHomeProjectAccess } from "./shell/home-project-access.ts";
 import { inspectUnderlayFile } from "./sheet/underlay-source.ts";
 import { readImportFile } from "./sheet/read-import-file.ts";
@@ -2545,6 +2545,7 @@ async function importHomePackage(file: File, surveyCopy?: { transfer: NonNullabl
     const walk = readWalkFile(bytes, surveyCopy ? "survey" : "any");
     if (!isCurrent()) return;
     if (!surveyCopy && (await openPlotReturn(walk, bytes, isCurrent))) return;
+    if (!surveyCopy && (await openSameWalk(walk, isCurrent))) return;
     const { title } = walkTransferNames(walk.pkg.job?.name, crypto.randomUUID());
     const made = newProjectDocument({ name: title, company: deskCompany(), firstPlan: false });
     const project = surveyCopy ? undefined : suiteState().projects.find((entry) => entry.id === projectId);
@@ -2601,6 +2602,28 @@ async function openPlotReturn(walk: WalkFile, bytes: Uint8Array, isCurrent: () =
   if (!match) throw new Error("This file holds Survey's changes to a Plot document that is not on this device. Copy that document here, then import the file again.");
   await openExisting(match.path);
   if (state.openPath === match.path) await reviewFieldPackage(bytes, "Survey");
+  return true;
+}
+
+/**
+ * A walk this device has a document of already (KAL-1005): ask whether to update that one, which opens it and lists what
+ * changed, or to make a second. The one saved last when there are several. Answers true when there is nothing left to do.
+ */
+async function openSameWalk(walk: WalkFile, isCurrent: () => boolean): Promise<boolean> {
+  const walkId = walk.pkg.sourceApp === "walkthru" ? walk.pkg.job?.suiteJobId?.trim() : undefined;
+  if (!walkId) return false;
+  const listed = await api<PlotsResponse>("/api/plots");
+  if (!isCurrent()) return true;
+  const match = listed.plots.filter((plot) => plot.share?.walkIds?.includes(walkId)).sort((a, b) => (b.modifiedAt ?? "").localeCompare(a.modifiedAt ?? ""))[0];
+  if (!match) return false;
+  const answer = await askSameWalk({ walk: walk.pkg.job?.name?.trim() || "Walkthrough", document: docName(match) });
+  if (answer === null || !isCurrent()) return true;
+  if (answer === "new") return false;
+  await openExisting(match.path);
+  const before = state.document as PlotDocument | null;
+  if (!before || state.openPath !== match.path || blocksEdits()) return true;
+  await reviewWalk(before, walk, () => state.openPath === match.path,
+    (plan, source, replan) => landWalk(plan, source, before, match.path, replan));
   return true;
 }
 

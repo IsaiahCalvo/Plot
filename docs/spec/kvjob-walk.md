@@ -86,6 +86,17 @@ send is read against it (`src/document/walk-resend.ts`, on `fieldSuggestions`, t
 - A job from before Plot kept this has no last send to compare: differences are listed, not ticked, save a note
   the Device still holds as the walk wrote it.
 
+## A new document from a walk
+
+A walk opened from Home, or sent from Walkthru to a Project that has no document of it, makes a new document. It
+holds the front pages and the walk's plans only, from B01, and opens on the first one.
+
+- Opened from Home as a file, when a document on this device has that walk already (its id is in the job's `walks`, and
+  the job list says so in `share.walkIds`), Plot asks: **Update it** opens that document and lists what changed; **New
+  document** makes a second one. A document imported before Plot kept `walks` has no id to match, so Plot doesn't ask.
+- New / Import, Walkthru lists the walks sent to Plot. Import brings the copy last sent, not the walk as it is now, and
+  the row says when that copy was sent. A walk never sent is read as it is now.
+
 ## A file Plot wrote
 
 `sourceApp: "plot"` comes in the same way, with these differences (GitHub #882):

@@ -62,6 +62,12 @@ function walksSoFar(sheets: readonly Sheet[], devices: readonly Device[]): reado
   }];
 }
 
+/** What a job's listing says of its walks: their ids, or nothing. */
+export function walkIdsOf(document: PlotDocument): { readonly walkIds?: readonly string[] } {
+  const ids = (document.walks ?? []).map((one) => one.id).filter(Boolean);
+  return ids.length > 0 ? { walkIds: ids } : {};
+}
+
 /** Keep what a walk sent: over its last record, taking nothing off it. */
 export function withWalk(walks: readonly WalkRecord[] | undefined, next: WalkRecord): readonly WalkRecord[] {
   const list = walks ?? [];
