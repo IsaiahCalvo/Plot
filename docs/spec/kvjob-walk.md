@@ -32,17 +32,24 @@ optional `media/*` and `library.json`. Plot reads `package.json` and the page PD
     left out and listed.
   - `tag`: the Node's title, kept as the Device's Tag. A blank Tag, or one the job already has,
     gets Plot's next Tag, and the reply says so.
-  - `library { categoryName, typeName?, categoryEntryId?, typeEntryId? }`: the Block, found as
-    field changes find one (`blockForItem`): the Block whose library id is `typeEntryId`; else
-    the Block named `typeName` in the Category (by `categoryEntryId`, else `categoryName`); else,
-    with no `typeName`, the Category's one Block when it has only one. Never a guess.
-    Plot checks the exact Category name first, then recognizes Camera/Cameras, Door/Doors
-    and Intercom/Intercoms when there is one match.
-    Walkthru has no Category Types, so its items carry `categoryName` (and `categoryEntryId`
-    once linked) only. A Category with several Blocks here waits for you to pick one, once a
-    Category: the review lists it under "Not in this job" with a menu of its Blocks (every Block
-    in a Category when the job has no such Category), and `--block "Cameras=Verkada CD43"` does
-    the same on the command line.
+  - `library { categoryName, typeName?, categoryEntryId?, typeEntryId? }`: the Category, then
+    the Block in it.
+    - **Category**: the one whose library id is `categoryEntryId`; else the one of that name;
+      else the one name that differs only by case or a plural s; else the one Category an
+      everyday word means (`suiteCategoryNames` in `field-changes.ts`): Network drop, Data drop,
+      Drop, Data or Network outlet for Data outlets; CCTV, CCTV camera or Cam for Cameras; Card
+      reader or Access control door for Doors; Access point or Wireless access point for WAPs.
+      Two that fit are no match.
+    - **Block**: the one whose library id is `typeEntryId`; else the one named `typeName` in the
+      Category; else, with no `typeName`, the Category's only Block.
+    - Walkthru has no Category Types, so its items carry `categoryName` only. When the walk
+      doesn't settle the Block, the Category starts on the Block picked for it last time on this
+      computer, else on its plain Block (`plainBlocks`: Cameras C, Doors CR, Data outlets the Data
+      outlet). The review lists each such Category with a menu of Blocks, marked "Picked for you",
+      and the designer may change it or pick Leave out. A Category with no such Block starts on
+      Leave out. On the command line, `--block "Camera=Verkada CD43"` picks and `--block
+      "Camera="` leaves out.
+    - What is left out is counted beside the Import button and in the message after the import.
   - `pageId`, `position {x, y}`: the spot, 0 to 1 from the top left of the page upright, before
     its `/Rotate` turn (Walkthru's canonical `x_pct`, `y_pct`, as Survey reads them). Plot turns
     it to the page as it shows (`shownSpot`: a 90° page takes `x, y` to `1 - y, x`) and places
@@ -82,7 +89,7 @@ desk, which shows the same counts with Import and Not now.
 | A page no Sheet came from | A new plan Sheet, next free number in Section B, with the page's PDF under it, fitted |
 | A page a Sheet came from (`Sheet.suitePage`) | That Sheet, as it is |
 | An item Plot finds a Block for | A Device on its page's Sheet, with its shared id, Tag, Wing and Location |
-| An item whose Category Plot can't match | Listed under "Not in this job" with its count and the Blocks to pick from; not placed until one is picked for its Category |
+| An item whose Block the walk doesn't settle | Its Category is listed with the Block it starts on, to change; with none it is left out, and the review and the message after say so |
 | An item whose shared id a Device has | Skipped and counted under "Already here" |
 
 It all lands in one undo step. `--dry-run` lists the pages, the Devices by Block, the items not

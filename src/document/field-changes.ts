@@ -252,32 +252,55 @@ export function markupShape(sheet: Sheet, page: InPage, mark: KvjobMarkup, id: s
   }
 }
 
-// The suite uses singular names for these built-in Categories. Plot's stencil uses plurals.
-const suiteCategoryNames = [
-  ["camera", "cameras"],
-  ["door", "doors"],
-  ["intercom", "intercoms"],
-] as const;
+/** A Category name with its case, spacing and plural set aside: "Network Drops" is "network drop". */
+export function plainName(name: string): string {
+  const words = name.trim().replace(/\s+/g, " ").toLowerCase();
+  return /(ch|sh|x|ss)es$/.test(words) ? words.slice(0, -2) : /[^s]s$/.test(words) ? words.slice(0, -1) : words;
+}
 
-/** Find the Category by library id, exact name, or a known suite name. */
-export function categoryForLibrary(document: PlotDocument, lib: { readonly categoryEntryId?: string; readonly categoryName?: string }): Category | undefined {
+/** Everyday names for one thing, each as `plainName` writes it. A name finds only a Category this job has. */
+const suiteCategoryNames: readonly (readonly string[])[] = [
+  ["camera", "cam", "cctv", "cctv camera"],
+  ["door", "card reader", "access control door"],
+  ["data outlet", "data", "drop", "data drop", "network drop", "network outlet"],
+  ["wap", "access point", "wireless access point"],
+  ["intercom"],
+];
+
+/** The Category a suite item belongs to, and how it was found: by library id, by the same name, or by an everyday word for it. */
+export function categoryMatch(document: PlotDocument, lib: { readonly categoryEntryId?: string; readonly categoryName?: string }): { readonly category: Category; readonly by: "id" | "name" | "word" } | undefined {
   const categories = document.stencil.categories;
   const id = clean(lib.categoryEntryId);
   const name = clean(lib.categoryName);
   const byId = id ? categories.find((one) => one.libraryEntryId === id) : undefined;
-  if (byId || !name) return byId;
-
+  if (byId) return { category: byId, by: "id" };
+  if (!name) return undefined;
   const exact = categories.find((one) => one.name.trim() === name);
-  if (exact) return exact;
+  if (exact) return { category: exact, by: "name" };
+  const plain = plainName(name);
+  const same = categories.filter((one) => plainName(one.name) === plain);
+  if (same.length > 0) return same.length === 1 ? { category: same[0]!, by: "name" } : undefined;
+  const words = suiteCategoryNames.find((names) => names.includes(plain));
+  const near = words ? categories.filter((one) => words.includes(plainName(one.name))) : [];
+  return near.length === 1 ? { category: near[0]!, by: "word" } : undefined;
+}
 
-  const pair = suiteCategoryNames.find(([singular, plural]) => name.toLowerCase() === singular || name.toLowerCase() === plural);
-  if (!pair) return undefined;
-  const [singular, plural] = pair;
-  const matches = categories.filter((one) => {
-    const candidate = one.name.trim().toLowerCase();
-    return candidate === singular || candidate === plural;
-  });
-  return matches.length === 1 ? matches[0] : undefined;
+/** Find the Category by library id, by name (case and a plural s aside), or by an everyday word for it. */
+export function categoryForLibrary(document: PlotDocument, lib: { readonly categoryEntryId?: string; readonly categoryName?: string }): Category | undefined {
+  return categoryMatch(document, lib)?.category;
+}
+
+/** The plain Block a Category's items take when nothing else names one, by Plot's own ids for the Category and the Block. */
+export const plainBlocks: Readonly<Record<string, string>> = {
+  cameras: "block-c",
+  doors: "block-cr",
+  data: "block-do",
+};
+
+/** A Category's plain Block: the one in the table, else its only Block. None when the job no longer has it there. */
+export function plainBlockOf(document: PlotDocument, category: Category): Block | undefined {
+  const blocks = document.stencil.blocks.filter((one) => one.categoryId === category.id);
+  return blocks.length === 1 ? blocks[0] : blocks.find((one) => one.id === plainBlocks[category.id]);
 }
 
 /**

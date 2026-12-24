@@ -1,10 +1,11 @@
 import { strFromU8 } from "fflate";
 import { ArchiveLimitError, safeUnzip } from "./safe-unzip.ts";
 import { PDFDocument, type PDFPage } from "pdf-lib";
-import { deviceSuiteId, isJobMediaPath, type FieldEvidence, type JobAttachment } from "./device.ts";
-import { blockForItem, categoryForLibrary, fieldMarkId, markupShape, surveyEvidence, type IncomingFieldEvidence, type KvjobMarkup } from "./field-changes.ts";
+import { deviceSuiteId, isJobMediaPath, type Block, type Category, type FieldEvidence, type JobAttachment } from "./device.ts";
+import { blockForItem, categoryMatch, fieldMarkId, plainBlockOf, markupShape, surveyEvidence, type IncomingFieldEvidence, type KvjobMarkup } from "./field-changes.ts";
 import { distinctWalkSuiteId, pageTurn, quarterTurn, shownSpot, walkPageKey } from "./walk-page.ts";
 import { floorLabel, floorPlanTitle, isPlainFloor, LOWEST_FLOOR, parseFloor } from "./floor-label.ts";
+import { blockWord } from "./block-words.ts";
 import { applyActionsInOneSync, previewAction, type PlotAction, type PlotDocument } from "./model.ts";
 import { underlayToViewport } from "./scale.ts";
 import { pageFraction } from "./kvjob.ts";
@@ -22,9 +23,11 @@ import { copyPageKeepingLayers } from "./pdf-plan-layers.ts";
  * plan Sheet with that PDF under it; each item becomes a Device at its spot, keeping its shared id, Tag, Wing and
  * Location.
  *
- * Plot looks up the Block by library id, then by name (`blockForItem`). It knows the suite's names for Cameras,
- * Doors and Intercoms. Unmatched items are listed under "Not in this job". Plot uses the shared id to skip Devices
- * it already has, and `Sheet.suitePage` to reuse Sheets from an earlier import.
+ * Plot looks up the Category by library id, by name, then by an everyday word for it ("Network drop" is Data
+ * outlets), and the Block by Type (`blockForItem`). When neither names one Block, the Category starts on the Block
+ * picked for it last time, else on its plain one (`plainBlocks`), and the review shows that pick to change. What is
+ * left has no Block and is left out. Plot uses the shared id to skip Devices it already has, and `Sheet.suitePage`
+ * to reuse Sheets from an earlier import.
  */
 
 type Fraction = { readonly x: number; readonly y: number };
@@ -53,9 +56,11 @@ export type WalkPlan = {
   readonly addedSheets?: readonly { readonly sheet: string; readonly title: string }[];
   readonly devices: readonly { readonly tag: string; readonly block: string; readonly sheet: string; readonly suiteId: string }[];
   readonly byBlock: readonly { readonly block: string; readonly count: number }[];
+  /** Each of those Blocks as the Blocks panel names it. */
+  readonly labels?: Readonly<Record<string, string>>;
   /**
-   * Each Category Plot can't match by itself (Walkthru has no Category Types, so a Category with several Blocks
-   * needs one picked), with the Blocks the user may pick for it. Left out unless `blockId` names the one picked.
+   * Each Category with a Block to pick (Walkthru has no Category Types, so a Category may have several Blocks), with
+   * the Blocks the user may pick for it. `blockId` is the one it comes in as; a Category without it is left out.
    */
   readonly notInJob: readonly WalkUnmatched[];
   /** Items whose shared id a Device in the job already has: skipped. */
@@ -67,9 +72,24 @@ export type WalkPlan = {
   readonly after?: PlotDocument;
 };
 
-export type WalkUnmatched = { readonly category: string; readonly count: number; readonly tags: readonly string[]; readonly choices: readonly { readonly blockId: string; readonly name: string }[]; readonly blockId?: string; readonly block?: string };
-/** The Block the user picked for each unmatched Category, by its `category` words. */
+export type WalkChoice = { readonly blockId: string; readonly name: string;
+  /** Its name as the Blocks panel says it, "Card reader (CR)". */
+  readonly label?: string;
+  /** Its Category's name, when the choices span more than one. */
+  readonly group?: string };
+export type WalkUnmatched = { readonly category: string;
+  /** How many are left out, and their Tags. */
+  readonly count: number; readonly tags: readonly string[]; readonly choices: readonly WalkChoice[]; readonly blockId?: string; readonly block?: string;
+  /** How many of the walk's new items are in this Category. */
+  readonly total?: number;
+  /** Plot filled the Block in: the user has not picked it in this review. */
+  readonly auto?: boolean };
+/** The Block the user picked for each Category, by its `category` words. An empty one leaves the Category out. */
 export type WalkPicks = Readonly<Record<string, string>>;
+export type WalkOptions = {
+  /** The Blocks picked in earlier imports, where this review has no pick. */
+  readonly remembered?: WalkPicks;
+};
 
 const clean = (value: unknown): string => (typeof value === "string" ? value.trim() : typeof value === "number" && Number.isFinite(value) ? String(value) : "");
 const isFraction = (p: unknown): p is Fraction => !!p && Number.isFinite((p as Fraction).x) && Number.isFinite((p as Fraction).y);
@@ -241,7 +261,7 @@ const fileName = (page: WalkPage, label: string): string => {
  * What importing this walk would do to the job, and the steps that do it. Nothing is written: the steps go to the
  * job as one undo step (applySteps on the command line, applyBatchWithHistory on the desk).
  */
-export async function planWalkImport(document: PlotDocument, walk: WalkFile, picks: WalkPicks = {}): Promise<WalkPlan> {
+export async function planWalkImport(document: PlotDocument, walk: WalkFile, picks: WalkPicks = {}, options: WalkOptions = {}): Promise<WalkPlan> {
   const actions: PlotAction[] = [];
   // What Walkthru itself says about the file (a picture page, a drawing it couldn't read) comes first.
   const notes: string[] = (walk.pkg.notes ?? []).map(clean).filter(Boolean);
@@ -357,7 +377,7 @@ export async function planWalkImport(document: PlotDocument, walk: WalkFile, pic
     sheetOfPage.set(clean(page.pageId), sheet);
     pages.push({ page: label, sheet: drawingNumber(sheet.id), title: sheet.name, isNew: true });
   }
-  const placed = placeItems(document, walk, sheetOfPage, { turns, boxes }, picks, notes);
+  const placed = placeItems(document, walk, sheetOfPage, { turns, boxes }, picks, notes, options);
   if (placed.drops.length > 0) {
     // Batch all device drops into one dropDevice action so syncStep runs once instead of once per device (#672).
     const [first, ...more] = placed.drops;
@@ -444,6 +464,7 @@ export async function planWalkImport(document: PlotDocument, walk: WalkFile, pic
     devices,
     byBlock: [...counts].map(([block, count]) => ({ block, count })),
     notInJob: [...placed.notInJob.values()].map((one) => ({ ...one, count: one.tags.length, tags: one.tags.filter(Boolean) })),
+    labels: Object.fromEntries(document.stencil.blocks.filter((block) => counts.has(block.name)).map((block) => [block.name, labelOf(document, block)])),
     alreadyHere: { count: placed.alreadyHere.length, tags: placed.alreadyHere.filter(Boolean) },
     notes: [...notes, ...placed.notes],
     actions,
@@ -625,21 +646,74 @@ type WalkDrop = {
   readonly wing?: string;
   readonly location?: string;
 };
-type Unmatched = { category: string; tags: string[]; choices: { blockId: string; name: string }[]; blockId?: string; block?: string };
+type Unmatched = { category: string; tags: string[]; choices: WalkChoice[]; blockId?: string; block?: string; total: number; auto?: boolean };
 type Placed = { itemData: { suiteId: string; attachments: readonly string[]; evidence?: FieldEvidence; description?: string }[]; list: { suiteId: string; asked: string; block: string; sheet: string }[]; drops: WalkDrop[]; notInJob: Map<string, Unmatched>; alreadyHere: string[]; notes: string[] };
 
-/** The words an item's Category goes by in the review: "Cameras", or "Cameras, PTZ" with a Type. */
-export const walkCategoryWords = (item: WalkItem): string => [clean(item.library?.categoryName), clean(item.library?.typeName)].filter(Boolean).join(", ") || "No Category";
+const many = (n: number, name: string): string => {
+  if (n === 1) return /(ch|sh|x|ss)es$/i.test(name) ? name.slice(0, -2) : /[^s]s$/i.test(name) ? name.slice(0, -1) : name;
+  return /s$/i.test(name) ? name : /(ch|sh|x)$/i.test(name) ? `${name}es` : `${name}s`;
+};
 
-/** The Blocks a user may pick for an item: its Category's, when Plot has that Category, else every Block in a Category. */
-function choicesFor(document: PlotDocument, item: WalkItem): { blockId: string; name: string }[] {
-  const category = categoryForLibrary(document, item.library ?? {});
-  const blocks = document.stencil.blocks.filter((block) => (category ? block.categoryId === category.id : !!block.categoryId));
-  return blocks.map((block) => ({ blockId: block.id, name: block.name })).sort((a, b) => a.name.localeCompare(b.name));
+/** What a walk's import leaves out, in words: "5 Network drops", "2 Doors and 1 device with no Category". Empty when nothing is. */
+export function leftOutWords(plan: Pick<WalkPlan, "notInJob">): string {
+  const parts = plan.notInJob.filter((one) => !one.blockId && one.count > 0).map((one) => {
+    if (one.category === NO_CATEGORY) return `${one.count} ${many(one.count, "device")} with no Category`;
+    const [name = "", ...type] = one.category.split(", ");
+    return `${one.count} ${many(one.count, name)}${type.length ? ` (${type.join(", ")})` : ""}`;
+  });
+  return parts.length > 1 ? `${parts.slice(0, -1).join(", ")} and ${parts.at(-1)}` : parts[0] ?? "";
+}
+
+/** The sentence on what was left out, for the message after an import. */
+export function leftOutSentence(plan: Pick<WalkPlan, "notInJob">): string {
+  const words = leftOutWords(plan);
+  const count = plan.notInJob.reduce((sum, one) => sum + (one.blockId ? 0 : one.count), 0);
+  return words ? ` ${words} ${count === 1 ? "was" : "were"} left out.` : "";
+}
+
+/** The same for a new job: how many devices came in, then what was left out. */
+export function addedSentence(plan: Pick<WalkPlan, "notInJob" | "devices">): string {
+  const n = plan.devices.length;
+  return `${n ? ` ${n} ${many(n, "device")} added.` : ""}${leftOutSentence(plan)}`;
+}
+
+const NO_CATEGORY = "No Category";
+
+/** The words an item's Category goes by in the review: "Cameras", or "Cameras, PTZ" with a Type. */
+export const walkCategoryWords = (item: WalkItem): string => [clean(item.library?.categoryName), clean(item.library?.typeName)].filter(Boolean).join(", ") || NO_CATEGORY;
+
+/** A Block as the Blocks panel names it: "Card reader (CR)", or "Verkada CD43" when the words are the code. */
+function labelOf(document: PlotDocument, block: Block): string {
+  const word = blockWord(block, document.stencil.series.find((one) => one.id === block.seriesId)?.name ?? "");
+  return word === block.name ? word : `${word} (${block.name})`;
+}
+
+/**
+ * The Blocks a user may pick for an item: its Category's when Plot has that Category, else every Block in a Category.
+ * An everyday word is a looser match, so it offers every Block too, its own Category's first.
+ */
+function choicesFor(document: PlotDocument, match: ReturnType<typeof categoryMatch>): WalkChoice[] {
+  const own = match?.category;
+  const byName = (list: WalkChoice[]) => list.sort((a, b) => a.name.localeCompare(b.name));
+  const of = (category: Category, group?: string) => byName(document.stencil.blocks
+    .filter((block) => block.categoryId === category.id)
+    .map((block) => ({ blockId: block.id, name: block.name, label: labelOf(document, block), ...(group ? { group } : {}) })));
+  if (own && match.by !== "word") return of(own);
+  const rest = document.stencil.categories.filter((one) => one !== own).sort((a, b) => a.name.localeCompare(b.name));
+  return [...(own ? [own] : []), ...rest].flatMap((one) => of(one, one.name));
+}
+
+/** The Block a Category starts on when the walk names none, and whether the user picked it in this review. Null leaves it out. */
+function startBlock(document: PlotDocument, item: WalkItem, row: Unmatched, match: ReturnType<typeof categoryMatch>, picks: WalkPicks, options: WalkOptions): { block: Block | null; auto: boolean } {
+  const offered = (id: string | undefined) => (id && row.choices.some((one) => one.blockId === id) ? document.stencil.blocks.find((one) => one.id === id) : undefined);
+  const picked = picks[row.category];
+  if (picked !== undefined) return { block: offered(picked) ?? null, auto: false };
+  const block = offered(options.remembered?.[row.category]) ?? blockForItem(document, item) ?? (match ? plainBlockOf(document, match.category) : undefined);
+  return { block: block ?? null, auto: Boolean(block) };
 }
 
 /** Collect each item as a batched dropDevice entry with its Wing and Location. */
-function placeItems(document: PlotDocument, walk: WalkFile, sheetOfPage: ReadonlyMap<string, Sheet>, frames: { readonly turns: ReadonlyMap<string, number>; readonly boxes: ReadonlyMap<string, Box> }, picks: WalkPicks, notes: string[]): Placed {
+function placeItems(document: PlotDocument, walk: WalkFile, sheetOfPage: ReadonlyMap<string, Sheet>, frames: { readonly turns: ReadonlyMap<string, number>; readonly boxes: ReadonlyMap<string, Box> }, picks: WalkPicks, notes: string[], options: WalkOptions): Placed {
   const out: Placed = { itemData: [], list: [], drops: [], notInJob: new Map(), alreadyHere: [], notes: [] };
   // The shared ids ALREADY in the job before this import, with the Tag each goes by here.
   const existing = new Map(document.devices.map((device) => [deviceSuiteId(device), device.name]));
@@ -660,17 +734,20 @@ function placeItems(document: PlotDocument, walk: WalkFile, sheetOfPage: Readonl
       }
       continue;
     }
-    let block = blockForItem(document, item);
+    const match = categoryMatch(document, item.library ?? {});
+    let block = match?.by === "word" ? undefined : blockForItem(document, item);
     if (!block) {
-      // No plain match: the Block the user picked for this Category, else it is left out and listed.
+      // The walk doesn't settle the Block by itself: the review shows the Category with the Block it starts on.
       const category = walkCategoryWords(item);
-      const row = out.notInJob.get(category) ?? { category, tags: [], choices: choicesFor(document, item) };
+      const row: Unmatched = out.notInJob.get(category) ?? { category, tags: [], choices: choicesFor(document, match), total: 0 };
       out.notInJob.set(category, row);
-      const picked = picks[category] ? row.choices.find((one) => one.blockId === picks[category]) : undefined;
-      block = picked ? document.stencil.blocks.find((one) => one.id === picked.blockId) : undefined;
-      if (!block) { row.tags.push(tag); continue; }
+      row.total += 1;
+      const start = startBlock(document, item, row, match, picks, options);
+      if (!start.block) { row.tags.push(tag); continue; }
+      block = start.block;
       row.blockId = block.id;
       row.block = block.name;
+      if (start.auto) row.auto = true;
     }
     if (!suiteId) { notes.push(`${name} has no shared id, so it is left out. Send the walk again from Walkthru.`); continue; }
     const sheet = sheetOfPage.get(clean(item.pageId));

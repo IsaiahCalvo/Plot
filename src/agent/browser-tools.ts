@@ -260,7 +260,7 @@ export function browserToolExecutor(host: BrowserHost) {
         const picks = Object.fromEntries(Object.entries(record(args.blocks) ? args.blocks : {}).map(([category, ref]) => {
           if (typeof ref !== "string") throw new Error("Each Category needs a Block name.");
           if (!categories.has(category)) throw new Error(`The walk has no Category "${category}".`);
-          return [category, findBlockRef(doc, ref).id];
+          return [category, ref.trim() ? findBlockRef(doc, ref).id : ""];
         }));
         const plan = await planWalkImport(doc, walk, picks);
         const wrong = plan.notInJob.find((item) => picks[item.category] && item.blockId !== picks[item.category]);

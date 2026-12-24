@@ -76,7 +76,7 @@ const wiring: Schema = {
   }, ["context", "parts", "cables"]),
   description: "Use wiringSpec from plot_get_typical, or the JSON returned by plot spec from.",
 };
-const blockMap: Schema = { type: "object", additionalProperties: block, description: "Map Walkthru Category names to Plot Blocks." };
+const blockMap: Schema = { type: "object", additionalProperties: words("Block name or id. Use plot_list_symbols to look one up."), description: "Map Walkthru Category names to Plot Blocks. An empty name leaves the Category out." };
 const fieldPicks: Schema = { type: "object", additionalProperties: text("Plot Device Tag."), description: "Map a shared Device id to a Plot Tag to resolve an ambiguous field match." };
 const accept = text('Use "all" or comma-separated suggestion numbers. Omit to preview.');
 const dryRun = boolean("Preview the edit without saving.");

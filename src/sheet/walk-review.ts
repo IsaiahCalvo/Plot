@@ -1,4 +1,4 @@
-import type { WalkPlan } from "../document/walk-import.ts";
+import { leftOutWords, type WalkChoice, type WalkPlan } from "../document/walk-import.ts";
 
 /**
  * Import a walk (KAL-616): what a Walkthru job file would add, before anything changes. Built like the field changes
@@ -20,9 +20,19 @@ function group(title: string, count: number, rows: readonly string[]): string {
     </section>`;
 }
 
+/** The Blocks to pick from, under their Categories when they span more than one. */
+function optionsHtml(choices: readonly WalkChoice[], blockId: string | undefined): string {
+  const option = (one: WalkChoice) => `<option value="${escapeHtml(one.blockId)}"${one.blockId === blockId ? " selected" : ""}>${escapeHtml(one.label ?? one.name)}</option>`;
+  const groups = [...new Set(choices.map((one) => one.group))];
+  return groups.map((group) => {
+    const options = choices.filter((one) => one.group === group).map(option).join("");
+    return group === undefined ? options : `<optgroup label="${escapeHtml(group)}">${options}</optgroup>`;
+  }).join("");
+}
+
 /**
- * One row for each Category Plot can't match by itself, with a menu of the Blocks to place its Nodes as. Walkthru has
- * no Category Types, so a Category with several Blocks here waits for a pick; until then it is left out.
+ * One row for each Category with a Block to pick: Walkthru has no Category Types, so a Category may have several
+ * Blocks here. It starts on the Block Plot would use, marked as picked for the designer; one with none is left out.
  *
  * Rows always stay in their original order inside one list so picking a Block for one Category never shifts the
  * remaining pickers (#569). When any Category has a Block picked, the heading switches from "Not in this job" to
@@ -31,10 +41,10 @@ function group(title: string, count: number, rows: readonly string[]): string {
 function pickGroup(plan: WalkPlan): string {
   if (plan.notInJob.length === 0) return "";
   const row = (one: WalkPlan["notInJob"][number], index: number): string => {
-    const tags = one.blockId ? "" : `${one.tags.length ? `: ${one.tags.join(", ")}` : ""}`;
-    const what = one.blockId ? `${escapeHtml(one.category)} comes in as ${escapeHtml(one.block ?? "")}` : `${one.count} × ${escapeHtml(one.category)}${escapeHtml(tags)}`;
-    const options = [`<option value="">Leave out</option>`, ...one.choices.map((choice) => `<option value="${escapeHtml(choice.blockId)}"${choice.blockId === one.blockId ? " selected" : ""}>${escapeHtml(choice.name)}</option>`)];
-    return `<li class="wr-li wr-pick"><label class="ir-why" for="wr-pick-${index}">${what}</label><select id="wr-pick-${index}" class="p-input ir-pick" data-wr-pick="${escapeHtml(one.category)}" aria-label="Block for ${escapeHtml(one.category)}"${one.choices.length ? "" : " disabled"}>${options.join("")}</select></li>`;
+    const tags = one.blockId || !one.tags.length ? "" : `: ${one.tags.join(", ")}`;
+    const count = one.blockId ? one.total : one.count;
+    const what = `${count ? `${count} × ` : ""}${escapeHtml(one.category)}${escapeHtml(tags)}${one.blockId && one.auto ? `<span class="wr-auto">Picked for you</span>` : ""}`;
+    return `<li class="wr-li wr-pick"><label class="ir-why" for="wr-pick-${index}">${what}</label><select id="wr-pick-${index}" class="p-input ir-pick" data-wr-pick="${escapeHtml(one.category)}" aria-label="Block for ${escapeHtml(one.category)}"${one.choices.length ? "" : " disabled"}><option value="">Leave out</option>${optionsHtml(one.choices, one.blockId)}</select></li>`;
   };
   const left = plan.notInJob.filter((one) => !one.blockId);
   const pickedCount = plan.notInJob.length - left.length;
@@ -62,9 +72,10 @@ export function renderWalkReviewHtml(input: { plan: WalkPlan; source: string; su
   // A Survey page already reads as its document's name (#885): the Sheet's same name is not said twice.
   const pages = plan.pages.map((page) => `${page.page} ${page.isNew ? "becomes" : "is already"} ${page.sheet}${page.title && !page.page.startsWith(`${page.title}, page `) ? `, ${page.title}` : ""}`);
   const extraSheets = added.map((one) => `${one.sheet}${one.title ? `, ${one.title}` : ""}`);
-  const blocks = plan.byBlock.map((one) => `${one.count} × ${one.block}`);
+  const blocks = plan.byBlock.map((one) => `${one.count} × ${plan.labels?.[one.block] ?? one.block}`);
   const here = plan.alreadyHere.count ? [`${plural(plan.alreadyHere.count, "device is", "devices are")} in this job already, so ${plan.alreadyHere.count === 1 ? "it is" : "they are"} skipped.`] : [];
   const can = plan.actions.length > 0;
+  const leftOut = leftOutWords(plan);
   const summaryParts: string[] = [];
   if (fresh.length > 0 || added.length === 0) summaryParts.push(plural(fresh.length, "plan Sheet", "plan Sheets"));
   if (added.length > 0) summaryParts.push(`${plural(added.length, "other Sheet", "other Sheets")} (${added.map((one) => one.sheet).join(", ")})`);
@@ -87,6 +98,7 @@ export function renderWalkReviewHtml(input: { plan: WalkPlan; source: string; su
         <p class="dialog-sub">${escapeHtml(sub)}</p>
         <div class="ir-list">${group("Pages", plan.pages.length, pages)}${group("Other Sheets added", added.length, extraSheets)}${group("Devices", plan.devices.length, blocks)}${pickGroup(plan)}${group("Already here", plan.alreadyHere.count, here)}${group("Notes", plan.notes.length, plan.notes)}</div>
         <div class="dialog-actions">
+          ${leftOut ? `<p class="wr-left">Left out: ${escapeHtml(leftOut)}</p>` : ""}
           <button type="button" class="secondary" data-wr-close>${can ? "Not now" : "Close"}</button>
           ${can ? `<button type="button" data-wr-import>Import</button>` : ""}
         </div>

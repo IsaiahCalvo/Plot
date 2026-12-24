@@ -29,8 +29,8 @@ Survey sends only what changed: a Device, Tag, Location or position it leaves ou
   - `library { categoryName, typeName, categoryEntryId?, typeEntryId? }`. A found Device takes
     the Block whose library id is `typeEntryId`; else the Block named `typeName` in the Category
     (by `categoryEntryId`, else `categoryName`); else, with no `typeName`, the Category's one
-    Block when it has only one. Else the designer adds it by hand. Plot checks the exact Category name first, then recognizes
-    Camera/Cameras, Door/Doors and Intercom/Intercoms when there is one match.
+    Block when it has only one. Else the designer adds it by hand. The Category is found as a walk's is
+    (`docs/spec/kvjob-walk.md`): by name, then with case and a plural s aside, then by an everyday word.
 - `annotations[]`: red lines, each a markup:
 
 ```json

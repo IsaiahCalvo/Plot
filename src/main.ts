@@ -161,7 +161,7 @@ import { walkPageTurns } from "./document/walk-page.ts";
 import { openFieldReview } from "./sheet/field-review.ts";
 import { packPdf } from "./document/pdf-pack.ts";
 import { openWalkReview } from "./sheet/walk-review.ts";
-import { planWalkImport, readWalkFile, settleWalkImport, settleWalkOnLatest, type WalkFile, type WalkPlan } from "./document/walk-import.ts";
+import { addedSentence, leftOutSentence, planWalkImport, readWalkFile, settleWalkImport, settleWalkOnLatest, type WalkFile, type WalkPlan } from "./document/walk-import.ts";
 import { draftPdfName, inspectIssuePdf, issuedPdfName, renderDraftPdf, renderIssuePdf, renderPreviewPdf, sheetsForIssue as issuedSheetsInScope, warmIssueReads } from "./document/print.ts";
 import { powerPointFromPdf } from "./document/pptx-export.ts";
 import { dxfOffered, exportPageDxf } from "./sheet/dxf-export.ts";
@@ -2566,7 +2566,7 @@ async function importHomePackage(file: File, surveyCopy?: { transfer: NonNullabl
         state.busy = false;
         await openExisting(saved.path);
         await refreshAllPlots({ quiet: true });
-        sayNow(`Imported ${title}.`);
+        sayNow(`Imported ${title}.${addedSentence(plan)}`);
       } finally {
         state.busy = false;
         render();
@@ -8289,10 +8289,13 @@ async function reviewWalk(
 ): Promise<void> {
   const survey = walk.pkg.sourceApp === "survey";
   const source = walk.pkg.job?.name?.trim() || (survey ? "Survey" : walk.pkg.sourceApp === "plot" ? "Plot" : "Walkthru");
-  const picks = readWalkPicks();
+  // The Blocks picked for each Category on this computer before, and what is picked in this review ("" leaves one out).
+  const remembered = readWalkPicks();
+  const picks: Record<string, string> = {};
+  const planFor = (document: PlotDocument) => planWalkImport(document, walk, picks, { remembered });
   let canceled = false;
   const show = async (): Promise<void> => {
-    const plan = await planWalkImport(before, walk, picks);
+    const plan = await planFor(before);
     if (canceled || !isCurrent()) return;
     const warnings = transferOptions.warnings ?? [];
     openWalkReview({
@@ -8300,15 +8303,16 @@ async function reviewWalk(
       source,
       survey,
       newDocumentIn: transferOptions.newDocumentIn,
-      onImport: () => accept(plan, source, (document) => planWalkImport(document, walk, picks)),
+      onImport: () => accept(plan, source, planFor),
       onClose: () => {
         canceled = true;
         if (!plan.actions.length) transferOptions.onNoChanges?.();
       },
       onPick: async (category, blockId) => {
-        if (blockId) picks[category] = blockId;
-        else delete picks[category];
-        saveWalkPicks(picks);
+        picks[category] = blockId;
+        if (blockId) remembered[category] = blockId;
+        else delete remembered[category];
+        saveWalkPicks(remembered);
         await show();
       },
       onError: (error) => sayNow(failureWords("Couldn't show the walk", error), "error"),
@@ -8419,7 +8423,7 @@ async function reviewWalkTransfer(): Promise<void> {
         const sheet = firstImported && state.document ? allSheets(state.document).find((page) => drawingNumber(page.id) === firstImported) : null;
         if (sheet) turnToSheet(sheet.id);
         await refreshAllPlots({ quiet: true });
-        sayNow(`Imported ${title} into ${project.name}.`);
+        sayNow(`Imported ${title} into ${project.name}.${addedSentence(plan)}`);
       } finally {
         state.busy = false;
         render();
@@ -8513,7 +8517,7 @@ async function landWalk(
       extra ? `${extra} other ${extra === 1 ? "Sheet" : "Sheets"}` : "",
       plan.devices.length ? `${plan.devices.length} ${plan.devices.length === 1 ? "device" : "devices"}` : "",
     ].filter(Boolean);
-    setStatus(`Imported ${parts.join(" and ") || "nothing new"} from ${source}. Ctrl+Z takes it back.`, "ok");
+    setStatus(`Imported ${parts.join(" and ") || "nothing new"} from ${source}.${leftOutSentence(plan)} Ctrl+Z takes it back.`, "ok");
   } catch (error) {
     setStatus(failureWords("Couldn't import that walk", error), "error");
   } finally {

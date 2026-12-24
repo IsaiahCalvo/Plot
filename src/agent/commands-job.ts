@@ -261,7 +261,7 @@ export const JOB_COMMANDS: Command[] = [
   {
     name: "job import-kvjob",
     usage: "plot job import-kvjob <job> <file.kvjob> [--block <Category>=<Block>]... [--dry-run]",
-    summary: "Bring pages and Blocks from a Plot or Walkthru job file (.kvjob) into this job. Each walk page becomes a new plan Sheet in Section B with that page's PDF under it, and its Building, Wing and floor. Each Node with a Category becomes a Device at its spot, keeping its shared id, Tag (a blank or taken Tag gets Plot's next one, and the reply says so), Wing and Location. Its Block is found by library id, then by the Category and exact Category Type names. Plot recognizes Camera/Cameras, Door/Doors and Intercom/Intercoms. A Node Plot can't match is listed under notInJob, with the Blocks you may pick for its Category (blocks), and left out. Walkthru has no Category Types, so a Category with several Blocks here needs one picked: --block \"Camera=Verkada CD43\" places that Category's Nodes as that Block (repeat it, one a Category). A Node whose shared id is already on a Device is skipped (alreadyHere), and a page imported before keeps its Sheet, so a second import adds nothing. Walkthru marks stay in Walkthru. All in one undo step; --dry-run lists what would happen and writes nothing. Use a path inside the Plot jobs root or an absolute path the server can read. Format in docs/spec/kvjob-walk.md.",
+    summary: "Bring pages and Blocks from a Plot or Walkthru job file (.kvjob) into this job. Each walk page becomes a new plan Sheet in Section B with that page's PDF under it, and its Building, Wing and floor. Each Node with a Category becomes a Device at its spot, keeping its shared id, Tag (a blank or taken Tag gets Plot's next one, and the reply says so), Wing and Location. Its Category is found by library id, by name (case and a plural s aside), or by an everyday name for it (CCTV, Card reader, Access point, Network drop); its Block by library id or exact Category Type name. Walkthru has no Category Types, so a Category with no Type starts on its plain Block (Camera C, Door CR, Data outlet). Each such Category is listed under notInJob with the Blocks you may pick for it (blocks), the Block Plot used (block, with auto when Plot picked it) and how many are left out (count): --block \"Camera=Verkada CD43\" places that Category's Nodes as that Block, and --block \"Camera=\" leaves them out (repeat it, one a Category). A Category with no Block here is left out until you pick one. A Node whose shared id is already on a Device is skipped (alreadyHere), and a page imported before keeps its Sheet, so a second import adds nothing. Walkthru marks stay in Walkthru. All in one undo step; --dry-run lists what would happen and writes nothing. Use a path inside the Plot jobs root or an absolute path the server can read. Format in docs/spec/kvjob-walk.md.",
     run: async (ctx, args) => {
       const ref = arg(args, 1, "the job file Plot or Walkthru wrote (.kvjob)");
       const file = path.isAbsolute(ref) ? ref : resolveUnderRoot(ctx.root, ref);
@@ -277,7 +277,8 @@ export const JOB_COMMANDS: Command[] = [
       for (const pair of flags(args, "block")) {
         const at = pair.lastIndexOf("=");
         if (at <= 0) throw new ArgsError(`--block wants a Category and a Block, as "Cameras=Verkada CD43", not "${pair}".`);
-        picks[pair.slice(0, at).trim()] = findBlockRef(document, pair.slice(at + 1)).id;
+        const ref = pair.slice(at + 1).trim();
+        picks[pair.slice(0, at).trim()] = ref ? findBlockRef(document, ref).id : "";
       }
       const plan = await planWalkImport(document, walk, picks);
       const inWalk = new Set((walk.pkg.items ?? []).map(walkCategoryWords));
@@ -293,7 +294,7 @@ export const JOB_COMMANDS: Command[] = [
         ...(plan.addedSheets?.length ? { addedSheets: plan.addedSheets } : {}),
         devices: plan.devices.length,
         byBlock,
-        notInJob: plan.notInJob.map(({ choices, blockId: _id, ...one }) => ({ ...one, blocks: choices.map((choice) => choice.name) })),
+        notInJob: plan.notInJob.map(({ choices, blockId: _id, total: _total, ...one }) => ({ ...one, blocks: choices.map((choice) => choice.name) })),
         alreadyHere: plan.alreadyHere,
         ...(plan.notes.length ? { notes: plan.notes } : {}),
       };
