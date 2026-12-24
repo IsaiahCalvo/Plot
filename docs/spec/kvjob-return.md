@@ -7,7 +7,7 @@ writes for that, and how Plot reads it. Words follow `docs/suite/SUITE-RULES.md`
 ## The file
 
 The same `.kvjob` Plot sends (KAL-558, `src/document/kvjob.ts`), with `sourceApp: "survey"`.
-Only `package.json` is needed; `pages/*.pdf` may be left out.
+Only `package.json` and the new `media/*` are needed; `pages/*.pdf` may be left out.
 Survey sends only what changed: a Device, Tag, Location or position it leaves out is as Plot sent it.
 
 - `pages[]`: keep Plot's `pageId` (the drawing number, B01) and `source` (`app: "plot"`,
@@ -31,6 +31,9 @@ Survey sends only what changed: a Device, Tag, Location or position it leaves ou
     (by `categoryEntryId`, else `categoryName`); else, with no `typeName`, the Category's one
     Block when it has only one. Else the designer adds it by hand. The Category is found as a walk's is
     (`docs/spec/kvjob-walk.md`): by name, then with case and a plural s aside, then by an everyday word.
+- `media[]`: the photos (and videos and voice notes) the field added, `{ mediaId, kind: "photo", file:
+  "media/...", suiteId, capturedAt?, caption? }`, each with its file in the zip. `suiteId` is the device's; it
+  need not have an item of its own. Plot skips one whose `mediaId` or whose picture the Device has already.
 - `annotations[]`: red lines, each a markup:
 
 ```json
@@ -55,10 +58,12 @@ Survey sends only what changed: a Device, Tag, Location or position it leaves ou
 | Location | Same shared id, another Location (blank in the file is no change) | Sets the Location |
 | Description | Same shared id, other notes, description or checklist | Sets the Description and keeps the field's own words |
 | Add | A shared id Plot doesn't have | Drops the Block whose name is exactly the item's Category Type (inside its Category); with none, it is listed but can't be accepted |
+| Photos | Media the Device does not have, by its shared id: "2 photos on Camera 3" | Keeps them on the Device as Import a walk does (`src/document/walk-media.ts`); the first fills the Photo field when it is empty |
 | Red line | Each markup | Draws it on the Field marks Layer, in its own color (red if none) |
 
 `--accept all` takes every suggestion that can be accepted, in one undo step, and lists a
 found Device with no matching Block under `skipped` so you add it by hand. `--accept 1,3`
 takes the ones named: if one of those has no Block, none of them are taken. A Device Plot
-has that the file leaves out is not a delete: nothing is suggested for it. Reading the
+has that the file leaves out is not a delete: nothing is suggested for it. An item, or a photo,
+for a device this job no longer has is listed under Left out by its Tag, else its Category and Location. Reading the
 same file again after accepting lists only what was not taken.

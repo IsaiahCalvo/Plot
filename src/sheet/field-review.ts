@@ -1,4 +1,5 @@
 import { fieldSummaryLine, type FieldChoice, type FieldSuggestion } from "../document/field-changes.ts";
+import { mediaSort } from "../document/walk-media.ts";
 
 /**
  * Field changes from Survey (KAL-619): each suggestion the job file brings back, ticked, for the designer to accept
@@ -17,6 +18,7 @@ const GROUPS: readonly { readonly kind: Exclude<FieldSuggestion["kind"], "ambigu
   { kind: "tag", title: "Retagged" },
   { kind: "location", title: "New Location" },
   { kind: "description", title: "Field notes and descriptions" },
+  { kind: "photos", title: "New photos" },
   { kind: "new", title: "Found in the field" },
   { kind: "redline", title: "Red lines" },
   { kind: "redline-update", title: "Red line edits" },
@@ -68,9 +70,10 @@ export function renderFieldReviewHtml(input: { suggestions: readonly FieldSugges
   const groups = GROUPS.map((group) => {
     const rows = input.suggestions.filter((s) => s.kind === group.kind);
     if (rows.length === 0) return "";
+    const title = rows.every((s) => s.kind !== "photos" || s.attachments.every((entry) => mediaSort(entry) === "photo")) ? group.title : "New Media";
     return `
     <section class="ir-group">
-      <h3>${group.title} <span class="num">${rows.length}</span></h3>
+      <h3>${title} <span class="num">${rows.length}</span></h3>
       <ul class="ir-rows">${rows.map((s) => `
         <li class="fr-li"><label class="p-check fr-row"><input type="checkbox" data-fr-pick="${s.n}" ${canAccept(s) ? "checked" : "disabled"} /><span>${escapeHtml(s.words)}</span></label></li>`).join("")}</ul>
     </section>`;

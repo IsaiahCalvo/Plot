@@ -1,6 +1,6 @@
 import { strFromU8 } from "fflate";
 import { ArchiveLimitError, safeUnzip } from "./safe-unzip.ts";
-import { deviceSuiteId, parseChecklistAnswers, type Block, type Category, type Device, type FieldEvidence } from "./device.ts";
+import { deviceSuiteId, parseChecklistAnswers, type Block, type Category, type Device, type FieldEvidence, type JobAttachment } from "./device.ts";
 import { markupGeometry, pageFraction, paperFromFraction } from "./kvjob.ts";
 import { LAYER_FIELD_MARKS } from "./layers.ts";
 import type { PlotAction, PlotDocument } from "./model.ts";
@@ -12,6 +12,7 @@ import { defaultHeads, type Shape } from "./shapes.ts";
 import { allSheets, drawingNumber, holdsDevices, type Sheet } from "./sheet.ts";
 import { paperToPlan, planToPaper, sheetViewports } from "./viewports.ts";
 import { underlayToViewport, viewportToUnderlay } from "./scale.ts";
+import { collectMedia, mediaWords, newMedia, walkPhoto, type WalkMedia } from "./walk-media.ts";
 import { distinctWalkSuiteId, shownSpot, walkPageKey } from "./walk-page.ts";
 
 /**
@@ -39,11 +40,15 @@ export type KvjobMarkup = {
   readonly createdAt?: string;
 };
 type InPage = { readonly pageId?: string; readonly widthPt?: number; readonly heightPt?: number; readonly source?: { readonly app?: string; readonly nativeId?: string } };
-type InItem = IncomingFieldEvidence & { readonly source?: { readonly nativeId?: string }; readonly suiteId?: string; readonly tag?: string; readonly pageId?: string; readonly position?: Fraction; readonly location?: string; readonly wing?: string; readonly library?: { readonly categoryEntryId?: string; readonly typeEntryId?: string; readonly categoryName?: string; readonly typeName?: string } };
+type InItem = IncomingFieldEvidence & { readonly source?: { readonly nativeId?: string }; readonly suiteId?: string; readonly tag?: string; readonly pageId?: string; readonly position?: Fraction; readonly location?: string; readonly wing?: string; readonly mediaIds?: readonly string[]; readonly library?: { readonly categoryEntryId?: string; readonly typeEntryId?: string; readonly categoryName?: string; readonly typeName?: string } };
 export type FieldPackage = { readonly format?: string; readonly sourceApp?: string; readonly pages?: readonly InPage[]; readonly items?: readonly InItem[]; readonly annotations?: readonly unknown[];
   readonly job?: { readonly suiteJobId?: string; readonly source?: { readonly app?: string } };
   /** Survey must list only the original marks it successfully hydrated and inspected. */
   readonly inspectedMarkups?: readonly { readonly pageId: string; readonly id: string }[];
+  /** What the field added to a device, by its shared id: `{ mediaId, kind: "photo", file: "media/...", suiteId }`. */
+  readonly media?: readonly WalkMedia[];
+  /** The zip's own files, for the media. Only `readFieldPackage` sets it. */
+  readonly files?: Readonly<Record<string, Uint8Array>>;
 };
 
 export type FieldCandidate = { readonly deviceId: string; readonly tag: string; readonly sheet: string };
@@ -62,7 +67,8 @@ export type FieldSuggestion = { readonly n: number; readonly words: string; read
   | { readonly kind: "tag"; readonly deviceId: string; readonly newTag: string }
   | { readonly kind: "description"; readonly deviceId: string; readonly newDescription: string; readonly evidence?: FieldEvidence }
   | { readonly kind: "location"; readonly deviceId: string; readonly newLocation: string }
-  | { readonly kind: "new"; readonly sheetId: string; readonly at: { xIn: number; yIn: number }; readonly blockId: string | null; readonly newTag: string; readonly suiteId?: string; readonly location?: string; readonly wing?: string; readonly evidence?: FieldEvidence; readonly description?: string }
+  | { readonly kind: "new"; readonly sheetId: string; readonly at: { xIn: number; yIn: number }; readonly blockId: string | null; readonly newTag: string; readonly suiteId?: string; readonly location?: string; readonly wing?: string; readonly evidence?: FieldEvidence; readonly description?: string; readonly attachments?: readonly JobAttachment[] }
+  | { readonly kind: "photos"; readonly deviceId: string; readonly attachments: readonly JobAttachment[] }
   | { readonly kind: "redline"; readonly sheetId: string; readonly shape: Shape }
   | { readonly kind: "redline-update"; readonly sheetId: string; readonly shape: Shape }
   | { readonly kind: "redline-remove"; readonly sheetId: string; readonly shapeId: string }
@@ -90,7 +96,7 @@ export function readFieldPackage(bytes: Uint8Array): FieldPackage {
   if (!raw) throw new Error("This is not a job file: it has no package.json.");
   const pkg = JSON.parse(strFromU8(raw)) as FieldPackage;
   if (pkg.format !== "kalvoe.job") throw new Error("This is not a Kal Voe job file.");
-  return pkg;
+  return { ...pkg, files };
 }
 
 /** The Plot job a package Survey wrote belongs to, or undefined for a job that did not start in Plot. */
@@ -366,7 +372,7 @@ export function surveyEvidence(item: IncomingFieldEvidence, device?: Device): { 
 export function fieldSummaryLine(suggestions: number, notes: readonly string[]): string {
   if (suggestions > 0) return `${suggestions} change${suggestions === 1 ? "" : "s"} from the field. Nothing changes until you accept. Red lines go on the Field marks Layer.`;
   if (notes.length === 0) return "Nothing to change: the job already matches the field.";
-  const offPage = notes.some((note) => note.includes("is on no page of this job"));
+  const offPage = notes.every((note) => note.includes("is on no page of this job"));
   return offPage
     ? `Nothing here can go into this job: ${notes.length === 1 ? "the item is" : `all ${notes.length} items are`} on pages it doesn't have. Import the walk into this job first, then import the field changes.`
     : `Nothing here can go into this job. ${notes.length === 1 ? "The item below is" : `The ${notes.length} items below are`} left out.`;
@@ -399,6 +405,7 @@ export function fieldSuggestions(
   const choices: FieldChoice[] = [];
   const push = (s: Unnumbered) => out.push({ ...s, n: out.length + 1 } as FieldSuggestion);
   const usedWalkIds = new Set<string>();
+  const deviceOf = new Map<string, Device>();
   for (const item of pkg.items ?? []) {
     const page = pages.get(clean(item.pageId));
     const where = page ? onSheet(sheets, page, pkg.sourceApp, turns) : undefined;
@@ -410,7 +417,8 @@ export function fieldSuggestions(
     const newTag = clean(item.tag);
     if (matches.length === 0) {
       if (!where || !isFraction(item.position)) {
-        notes.push(`${newTag || "A Device"} is on no page of this job, so it is left out.`);
+        // Survey says only what changed, so a device deleted here comes back with no spot and no Tag.
+        notes.push(where ? `${nameOf(document, item)} is not in this job now, so its field changes are left out.` : `${nameOf(document, item)} is on no page of this job, so it is left out.`);
         continue;
       }
       const { sheet } = where;
@@ -480,6 +488,7 @@ export function fieldSuggestions(
       }
     }
     if (!device) continue;
+    if (suiteId && !deviceOf.has(suiteId)) deviceOf.set(suiteId, device);
     moveOf(device, where, item, push, notes, walkthru, pkg.sourceApp, document.printPaper === "ansiB" ? CANVAS_TO_11X17 : 1, options.acrossPages === true);
     if (newTag && newTag !== device.name) push({ kind: "tag", deviceId: device.id, newTag, tag: device.name, words: `Retag ${device.name} as ${newTag}` });
     if (pkg.sourceApp === "survey" || pkg.sourceApp === "walkthru") {
@@ -496,6 +505,21 @@ export function fieldSuggestions(
     const newLocation = clean(item.location);
     const was = clean(locationOf(device, document as never));
     if (newLocation && newLocation !== was) push({ kind: "location", deviceId: device.id, newLocation, tag: device.name, words: `${device.name}'s Location: "${was || "blank"}" to "${newLocation}"` });
+  }
+  for (const { suiteId, media } of fieldMedia(pkg, bySuite, notes)) {
+    const words = mediaWords(media);
+    // A copy made here keeps the shared id: the photo is for the one its item names, else the first.
+    const device = deviceOf.get(suiteId) ?? bySuite.get(suiteId)?.[0];
+    const found = out.findIndex((one) => one.kind === "new" && one.suiteId === suiteId);
+    if (device) {
+      push({ kind: "photos", deviceId: device.id, attachments: media, tag: device.name, ...(device.placement.kind === "placed" ? { sheet: drawingNumber(device.placement.sheetId) } : {}), words: `${words} on ${device.name}` });
+    } else if (found >= 0) {
+      const was = out[found]!;
+      out[found] = { ...was, attachments: media, words: `${was.words}. It comes with ${words}` } as FieldSuggestion;
+    } else {
+      const item = (pkg.items ?? []).find((one) => clean(one.suiteId) === suiteId);
+      notes.push(`${nameOf(document, item ?? { suiteId })} is not in this job, so its ${words.replace(/^1 /, "")} ${media.length === 1 ? "is" : "are"} left out.`);
+    }
   }
   const presentMarks = new Set<string>();
   const seenMarks = new Set<string>();
@@ -551,6 +575,29 @@ export function fieldSuggestions(
     }
   }
   return { suggestions: out, notes, choices };
+}
+
+/** What to call an item in a note: its Tag, else the Tag its walk gave it here, else its Category and Location. */
+function nameOf(document: PlotDocument, item: InItem): string {
+  const sent = (document.walks ?? []).map((walk) => walk.devices[clean(item.suiteId)]).find((one) => one?.tagHere || one?.tag);
+  const facts = [clean(item.library?.categoryName), clean(item.location)].filter(Boolean).join(", ");
+  return clean(item.tag) || sent?.tagHere || sent?.tag || (facts ? `A device (${facts})` : "A device");
+}
+
+/** The media the field added, by device: only what that device does not have yet, read as an import of a walk reads it. */
+function fieldMedia(pkg: FieldPackage, here: ReadonlyMap<string, readonly Device[]>, notes: string[]): { suiteId: string; media: JobAttachment[] }[] {
+  if (!pkg.files || !Array.isArray(pkg.media)) return [];
+  const itemOfMedia = new Map((pkg.items ?? []).flatMap((item) => (item.mediaIds ?? []).map((id) => [clean(id), clean(item.suiteId)] as const)));
+  const fresh = pkg.media.filter((one) => one && typeof one === "object").map((one) => ({ one, id: clean(one.mediaId) || clean(one.id), suiteId: clean(one.suiteId) || itemOfMedia.get(clean(one.mediaId) || clean(one.id)) || "" }))
+    .filter(({ id, suiteId }) => !(here.get(suiteId) ?? []).some((device) => device.jobAttachments?.some((entry) => entry.mediaId === id)));
+  const owners = [...new Set(fresh.filter((one) => one.id && one.suiteId).map((one) => one.suiteId))].map((suiteId) => ({
+    suiteId, tag: here.get(suiteId)?.[0]?.name ?? "", mediaIds: fresh.filter((one) => one.suiteId === suiteId).map((one) => one.id),
+  }));
+  const kept = collectMedia({ items: owners, media: fresh.map(({ one }) => one), files: pkg.files }, notes);
+  return owners.flatMap(({ suiteId, mediaIds }) => {
+    const media = newMedia(here.get(suiteId)?.[0]?.jobAttachments, mediaIds.flatMap((id) => kept.get(id) ?? []).filter((entry) => entry.bytesBase64));
+    return media.length ? [{ suiteId, media }] : [];
+  });
 }
 
 /** Compare only properties that survive the package, in normalized page units. */
@@ -645,6 +692,13 @@ function moveOf(
   push({ kind: "move", deviceId: device.id, sheetId: sheet.id, dxIn: to.xIn - at.xIn, dyIn: to.yIn - at.yIn, tag: device.name, sheet: drawingNumber(sheet.id), words: `Move ${device.name} ${(paperIn * printShare).toFixed(2)} in on the printed ${drawingNumber(sheet.id)}, where the field put it` });
 }
 
+/** A device's new media, and its first photo for the Photo field, as Import a walk keeps them. */
+function withMedia(attachments: readonly JobAttachment[] | undefined): Pick<Extract<PlotAction, { type: "keepJobItemData" }>, "attachments" | "photo"> {
+  if (!attachments?.length) return {};
+  const photo = walkPhoto(attachments);
+  return { attachments, ...(photo ? { photo } : {}) };
+}
+
 /** The desk actions that accept these suggestions, as one undo step. */
 export function acceptActions(document: PlotDocument, accepted: readonly FieldSuggestion[]): PlotAction[] {
   const moves: PlotAction[] = [];
@@ -682,9 +736,11 @@ export function acceptActions(document: PlotDocument, accepted: readonly FieldSu
         ...(s.location ? { location: s.location } : {}),
         ...(s.wing ? { wing: s.wing } : {}),
       });
-      if (s.suiteId && s.evidence) adds.push({
-        type: "keepJobItemData", key: s.suiteId, bySuite: true, evidence: s.evidence, description: s.description,
+      if (s.suiteId && (s.evidence || s.attachments)) adds.push({
+        type: "keepJobItemData", key: s.suiteId, bySuite: true, evidence: s.evidence, description: s.description, ...withMedia(s.attachments),
       });
+    } else if (s.kind === "photos") {
+      fieldEdits.push({ type: "keepJobItemData", key: s.deviceId, ...withMedia(s.attachments) });
     } else if (s.kind === "redline-update") {
       fieldEdits.push({ type: "updateFieldMark", sheetId: s.sheetId, shape: s.shape });
     } else if (s.kind === "redline-remove") {

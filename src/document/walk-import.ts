@@ -1,7 +1,7 @@
 import { strFromU8 } from "fflate";
 import { ArchiveLimitError, safeUnzip } from "./safe-unzip.ts";
 import { PDFDocument, type PDFPage } from "pdf-lib";
-import { deviceSuiteId, isJobMediaPath, type Block, type Category, type FieldEvidence, type JobAttachment } from "./device.ts";
+import { deviceSuiteId, type Block, type Category, type Device, type FieldEvidence, type JobAttachment } from "./device.ts";
 import { blockForItem, categoryMatch, fieldMarkId, plainBlockOf, markupShape, surveyEvidence, type IncomingFieldEvidence, type KvjobMarkup } from "./field-changes.ts";
 import { distinctWalkSuiteId, pageTurn, placedTurn, quarterTurn, shownSpot, walkPageKey } from "./walk-page.ts";
 import { floorLabel, floorPlanTitle, isPlainFloor, LOWEST_FLOOR, parseFloor } from "./floor-label.ts";
@@ -11,9 +11,9 @@ import { underlayToViewport } from "./scale.ts";
 import { pageFraction } from "./kvjob.ts";
 import { ARCH_D_HEIGHT_IN, ARCH_D_WIDTH_IN } from "./pdf-write.ts";
 import { allSheets, drawingNumber, offCanvas, TITLE_STRIP_DEPTH_IN, VIEWPORT_LEFT_IN, VIEWPORT_MARGIN_IN, type Sheet } from "./sheet.ts";
-import { decodeUnderlayBytes, encodeUnderlayBytes, type Underlay } from "./underlay.ts";
-import { imageMime, imageSize } from "./image-size.ts";
+import { encodeUnderlayBytes, type Underlay } from "./underlay.ts";
 import { walkMemory, type WalkRecord } from "./walk-record.ts";
+import { collectMedia, mediaWords, newMedia, walkPhoto, type WalkMedia } from "./walk-media.ts";
 import { resentChanges, sentOf, type ResentItem, type WalkChange } from "./walk-resend.ts";
 import { unmeasuredPlanSteps } from "./underlay-settle.ts";
 import type { PlanMeasure } from "./underlay-display.ts";
@@ -38,16 +38,6 @@ export type WalkPage = { readonly pageId?: string; readonly file?: string; reado
   /** A Plot page's drawing on its printed page (kvjob.ts `KvjobPagePlan`): brought in without the title block round it. */
   readonly plan?: { readonly box?: { readonly x?: number; readonly y?: number; readonly width?: number; readonly height?: number }; readonly itemLayers?: readonly unknown[]; readonly markLayers?: readonly unknown[]; readonly notes?: { readonly layer?: unknown; readonly texts?: readonly unknown[] } } };
 export type WalkItem = IncomingFieldEvidence & { readonly suiteId?: string; readonly tag?: string; readonly library?: { readonly categoryEntryId?: string; readonly typeEntryId?: string; readonly categoryName?: string; readonly typeName?: string; readonly aliases?: readonly unknown[] }; readonly pageId?: string; readonly position?: Fraction; readonly building?: string; readonly wing?: string; readonly floor?: string | number; readonly location?: string; readonly mediaIds?: readonly string[]; readonly source?: Source };
-export type WalkMedia = {
-  readonly mediaId?: string;
-  readonly id?: string;
-  readonly kind?: string;
-  readonly file?: string;
-  readonly capturedAt?: string;
-  readonly caption?: string;
-  readonly suiteId?: string;
-  readonly source?: Source;
-};
 export type WalkPackage = { readonly format?: string; readonly version?: number; readonly sourceApp?: string; readonly exportedAt?: string; readonly job?: { readonly name?: string; readonly suiteJobId?: string }; readonly pages?: readonly WalkPage[]; readonly items?: readonly WalkItem[]; readonly annotations?: readonly unknown[]; readonly media?: readonly WalkMedia[]; readonly notes?: readonly unknown[] };
 export type WalkFile = { readonly pkg: WalkPackage; readonly files: Readonly<Record<string, Uint8Array>> };
 
@@ -73,12 +63,16 @@ export type WalkPlan = {
   readonly deletedHere?: readonly { readonly id: string; readonly words: string; readonly ticked: boolean }[];
   /** What the walk no longer has and this job does, in words. It stays. */
   readonly gone?: readonly string[];
+  /** The photos, videos and voice notes the walk now has for devices this job had already. */
+  readonly newMedia?: readonly NewMedia[];
   readonly notes: readonly string[];
   /** The steps, as one undo step. */
   readonly actions: readonly PlotAction[];
   /** The settled preview document after `actions`, so callers don't replay `actions` just to inspect unmeasured underlays. */
   readonly after?: PlotDocument;
 };
+
+export type NewMedia = { readonly tag: string; readonly media: readonly Pick<JobAttachment, "kind" | "file">[] };
 
 export type WalkChoice = { readonly blockId: string; readonly name: string;
   /** Its name as the Blocks panel says it, "Card reader (CR)". */
@@ -453,9 +447,12 @@ export async function planWalkImport(document: PlotDocument, walk: WalkFile, pic
     marks.set(sheet.id, [...existing, shape]);
   }
   for (const [sheetId, shapes] of marks) actions.push({ type: "addFieldMarks", sheetId, shapes });
-  const attachments = collectMedia(walk, notes);
-  for (const { suiteId, attachments: entries, evidence, description } of placed.itemData) {
-    const found = entries.flatMap((id) => attachments.get(id) ?? []);
+  const attachments = collectMedia({ items: walk.pkg.items ?? [], media: walk.pkg.media ?? [], files: walk.files }, notes);
+  const mediaHere: NewMedia[] = [];
+  for (const { suiteId, attachments: entries, evidence, description, had } of placed.itemData) {
+    const all = entries.flatMap((id) => attachments.get(id) ?? []);
+    const found = had ? newMedia(had.jobAttachments, all) : all;
+    if (had && found.length) mediaHere.push({ tag: had.name, media: found.map(({ kind, file }) => ({ kind, file })) });
     const photo = walkPhoto(found);
     if (found.length || evidence) actions.push({ type: "keepJobItemData", key: suiteId, bySuite: true, ...(found.length ? { attachments: found } : {}), ...(photo ? { photo } : {}), evidence, description });
   }
@@ -526,6 +523,7 @@ export async function planWalkImport(document: PlotDocument, walk: WalkFile, pic
     ...(resent.changes.length ? { changes: resent.changes } : {}),
     ...(deletedPages.size || deleted.rows.length ? { deletedHere: [...[...deletedPages.values()].map((one) => ({ ...one, ticked: ticks[one.id] === true })), ...deleted.rows] } : {}),
     ...(gone.length ? { gone } : {}),
+    ...(mediaHere.length ? { newMedia: mediaHere } : {}),
     notes: [...notes, ...placed.notes],
     actions,
     after: work,
@@ -610,103 +608,6 @@ function walkMarkup(raw: unknown): KvjobMarkup | undefined {
   return { ...mark, kind: "markup", shape: kind as KvjobMarkup["shape"], id, pageId, points: mark.points ?? (point ? [point] : []) };
 }
 
-/**
- * The first JPEG or PNG among a Node's media, for the Device's Photo field. It came in kept on the
- * Device and went back out to Survey, but the Photo field said "Add photo" (#810). Its caption is the
- * photo's note.
- */
-function walkPhoto(found: readonly JobAttachment[]): { mimeType: string; bytesBase64: string; widthPx: number; heightPx: number; source: string; note: string } | null {
-  for (const entry of found) {
-    if (!entry.bytesBase64 || /^(video|audio)/i.test(entry.kind ?? "")) continue;
-    // The header is near the front: a JPEG's size sits after its EXIF block, which is under 64 KB.
-    // 96,000 is a multiple of 4, so the cut lands on a whole base64 group.
-    let head: Uint8Array;
-    try { head = decodeUnderlayBytes(entry.bytesBase64.slice(0, 96_000)); } catch { continue; }
-    const mimeType = imageMime(head);
-    let size = mimeType ? imageSize(head) : null;
-    // A JPEG with a big ICC profile or XMP block puts its size past the cut: read the whole file then.
-    if (mimeType && !size && entry.bytesBase64.length > 96_000) {
-      try { size = imageSize(decodeUnderlayBytes(entry.bytesBase64)); } catch { size = null; }
-    }
-    if (!mimeType || !size || size.width <= 0 || size.height <= 0) continue;
-    return { mimeType, bytesBase64: entry.bytesBase64, widthPx: size.width, heightPx: size.height, source: entry.file ?? "", note: (entry.caption ?? "").trim() };
-  }
-  return null;
-}
-
-function collectMedia(walk: WalkFile, notes: string[]): Map<string, JobAttachment> {
-  const attachments = new Map<string, JobAttachment>();
-  const records = (walk.pkg.media ?? []).filter((rec): rec is WalkMedia => Boolean(rec && typeof rec === "object"));
-  const recordById = new Map<string, WalkMedia>();
-  for (const rec of records) {
-    const id = clean(rec.mediaId) || clean(rec.id);
-    if (id && !recordById.has(id)) recordById.set(id, rec);
-  }
-  const referencedBy = new Map<string, string[]>();
-  for (const item of walk.pkg.items ?? []) {
-    const who = clean(item.tag) || clean(item.suiteId) || "a device";
-    for (const rawId of item.mediaIds ?? []) {
-      const id = clean(rawId);
-      if (!id) continue;
-      const list = referencedBy.get(id);
-      if (list) list.push(who);
-      else referencedBy.set(id, [who]);
-    }
-  }
-  const hasFile = (filePath: string): boolean => Object.prototype.hasOwnProperty.call(walk.files, filePath);
-
-  const missingFiles: string[] = [];
-  const missingRecords: string[] = [];
-  const orphanRecords: string[] = [];
-  for (const [id, owners] of referencedBy) {
-    const rec = recordById.get(id);
-    if (!rec) {
-      missingRecords.push(`${id} (${owners[0]})`);
-      continue;
-    }
-    const filePath = rec.file;
-    if (filePath !== undefined && !isJobMediaPath(filePath)) {
-      notes.push(`Media ${id} has an unsafe file path, so Plot left it out.`);
-      continue;
-    }
-    if (filePath && !hasFile(filePath)) {
-      missingFiles.push(`${filePath} (${owners[0]})`);
-      continue;
-    }
-    const bytes = filePath ? walk.files[filePath] : undefined;
-    if (bytes?.length === 0) {
-      notes.push(`${filePath} is empty, so Plot left it out.`);
-      continue;
-    }
-    attachments.set(id, {
-      mediaId: id, kind: rec.kind, capturedAt: rec.capturedAt, caption: rec.caption, source: rec.source,
-      ...(filePath && bytes ? { file: filePath, bytesBase64: encodeUnderlayBytes(bytes) } : {}),
-    });
-  }
-  for (const rec of records) {
-    const id = clean(rec.mediaId) || clean(rec.id);
-    if (id && referencedBy.has(id)) continue;
-    const filePath = clean(rec.file);
-    const label = id && filePath ? `${id} (${filePath})` : id || filePath || "unnamed media";
-    orphanRecords.push(label);
-    if (rec.file !== undefined && !isJobMediaPath(rec.file)) {
-      notes.push(`Media ${id || "record"} has an unsafe file path, so Plot left it out.`);
-    } else if (filePath && !hasFile(filePath)) {
-      missingFiles.push(`${filePath} (${id || "orphan"})`);
-    }
-  }
-  if (missingFiles.length > 0) {
-    notes.push(`${missingFiles.length} ${missingFiles.length === 1 ? "media file is" : "media files are"} missing from this archive: ${missingFiles.join(", ")}.`);
-  }
-  if (missingRecords.length > 0) {
-    notes.push(`${missingRecords.length} ${missingRecords.length === 1 ? "media reference has" : "media references have"} no media record in this archive: ${missingRecords.join(", ")}.`);
-  }
-  if (orphanRecords.length > 0) {
-    notes.push(`${orphanRecords.length} orphan ${orphanRecords.length === 1 ? "media record is" : "media records are"} not linked to any item: ${orphanRecords.join(", ")}.`);
-  }
-  return attachments;
-}
-
 type WalkDrop = {
   readonly sheetId: string;
   readonly blockId: string;
@@ -722,7 +623,7 @@ type Memory = ReturnType<typeof walkMemory>;
 /** What the designer deleted here: pages left out whole (`left`) or ticked back in (`back`), and the row for each device. */
 type Deleted = { readonly memory: Memory; readonly ticks: Readonly<Record<string, boolean>>; readonly left: ReadonlySet<string>; readonly back: ReadonlySet<string>; readonly rows: { id: string; words: string; ticked: boolean }[] };
 type Unmatched = { category: string; tags: string[]; choices: WalkChoice[]; blockId?: string; block?: string; total: number; auto?: boolean };
-type Placed = { itemData: { suiteId: string; attachments: readonly string[]; evidence?: FieldEvidence; description?: string }[]; list: { suiteId: string; asked: string; block: string; sheet: string }[]; drops: WalkDrop[]; notInJob: Map<string, Unmatched>; alreadyHere: string[]; notes: string[] };
+type Placed = { itemData: { suiteId: string; attachments: readonly string[]; evidence?: FieldEvidence; description?: string; had?: Device }[]; list: { suiteId: string; asked: string; block: string; sheet: string }[]; drops: WalkDrop[]; notInJob: Map<string, Unmatched>; alreadyHere: string[]; notes: string[] };
 
 const many = (n: number, name: string): string => {
   if (n === 1) return /(ch|sh|x|ss)es$/i.test(name) ? name.slice(0, -2) : /[^s]s$/i.test(name) ? name.slice(0, -1) : name;
@@ -746,10 +647,14 @@ export function leftOutSentence(plan: Pick<WalkPlan, "notInJob">): string {
   return words ? ` ${words} ${count === 1 ? "was" : "were"} left out.` : "";
 }
 
-/** What an import changed on devices the job had, for the message after: " 3 changes from the walk." */
-export function changedSentence(plan: Pick<WalkPlan, "changes">): string {
+/** The new photos, videos and voice notes for devices the job had, in words: "2 photos". Empty when there are none. */
+export const newMediaWords = (plan: Pick<WalkPlan, "newMedia">): string => mediaWords((plan.newMedia ?? []).flatMap((one) => one.media));
+
+/** What an import changed on devices the job had, for the message after: " 3 changes from the walk made. 2 photos added." */
+export function changedSentence(plan: Pick<WalkPlan, "changes" | "newMedia">): string {
   const n = (plan.changes ?? []).filter((one) => one.ticked).length;
-  return n ? ` ${n} ${n === 1 ? "change" : "changes"} from the walk made.` : "";
+  const media = newMediaWords(plan);
+  return `${n ? ` ${n} ${n === 1 ? "change" : "changes"} from the walk made.` : ""}${media ? ` ${media} added.` : ""}`;
 }
 
 /** The same for a new job: how many devices came in, then what was left out. */
@@ -811,9 +716,7 @@ function placeItems(document: PlotDocument, walk: WalkFile, sheetOfPage: Readonl
       out.alreadyHere.push(existing.get(suiteId) ?? tag);
       if (item.mediaIds?.length) {
         const device = document.devices.find((one) => deviceSuiteId(one) === suiteId);
-        const kept = new Set(device?.jobAttachments?.map((entry) => entry.mediaId));
-        const missing = item.mediaIds.map(clean).filter((id) => !kept.has(id));
-        if (missing.length) out.itemData.push({ suiteId, attachments: missing });
+        if (device) out.itemData.push({ suiteId, attachments: item.mediaIds.map(clean), had: device });
       }
       continue;
     }

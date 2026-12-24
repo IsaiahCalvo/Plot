@@ -77,6 +77,8 @@ send is read against it (`src/document/walk-resend.ts`, on `fieldSuggestions`, t
   tick each. It starts ticked when the job still says what the walk last sent. When the designer has changed it
   here since, it is listed with "You changed this here." and not ticked. A file older than the last one ticks
   nothing. A Tag another Device has can't be ticked.
+- **New photos** (New Media with a voice note or video among them): what the walk now has for a device already here,
+  counted by device, in the line at the top and in the message after.
 - **You deleted these here**: devices, or whole pages, the job had from the walk and the designer deleted. Not
   ticked; a tick brings one back.
 - **Gone from the walk**: pages and devices the walk no longer has. They stay; Plot deletes nothing by itself.

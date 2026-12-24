@@ -1,4 +1,5 @@
-import { leftOutWords, type WalkChoice, type WalkPlan } from "../document/walk-import.ts";
+import { leftOutWords, newMediaWords, type WalkChoice, type WalkPlan } from "../document/walk-import.ts";
+import { mediaSort, mediaWords } from "../document/walk-media.ts";
 
 /**
  * Import a walk (KAL-616): what a Walkthru job file would add, before anything changes. Built like the field changes
@@ -104,11 +105,15 @@ export function renderWalkReviewHtml(input: { plan: WalkPlan; source: string; su
   const waiting = !can && (changes.length > 0 || deleted.length > 0);
   const taken = changes.filter((one) => one.ticked).length;
   const leftOut = leftOutWords(plan);
+  const media = plan.newMedia ?? [];
+  const mediaTitle = media.every((one) => one.media.every((entry) => mediaSort(entry) === "photo")) ? "New photos" : "New Media";
+  const onlyMedia = media.length > 0 && fresh.length === 0 && added.length === 0 && plan.devices.length === 0;
   const summaryParts: string[] = [];
-  if (fresh.length > 0 || (added.length === 0 && plan.devices.length === 0)) summaryParts.push(plural(fresh.length, "plan Sheet", "plan Sheets"));
+  if (fresh.length > 0 || (!onlyMedia && added.length === 0 && plan.devices.length === 0)) summaryParts.push(plural(fresh.length, "plan Sheet", "plan Sheets"));
   if (added.length > 0) summaryParts.push(`${plural(added.length, "other Sheet", "other Sheets")} (${added.map((one) => one.sheet).join(", ")})`);
-  summaryParts.push(plural(plan.devices.length, "device", "devices"));
-  const onlyChanges = taken > 0 && fresh.length === 0 && added.length === 0 && plan.devices.length === 0;
+  if (!onlyMedia) summaryParts.push(plural(plan.devices.length, "device", "devices"));
+  if (media.length > 0) summaryParts.push(`${newMediaWords(plan)} for devices already here`);
+  const onlyChanges = taken > 0 && fresh.length === 0 && added.length === 0 && plan.devices.length === 0 && !onlyMedia;
   const joined = summaryParts.length === 1 ? summaryParts[0] : summaryParts.length === 2
     ? `${summaryParts[0]} and ${summaryParts[1]}`
     : `${summaryParts.slice(0, -1).join(", ")}, and ${summaryParts.at(-1)}`;
@@ -126,7 +131,7 @@ export function renderWalkReviewHtml(input: { plan: WalkPlan; source: string; su
           <button type="button" class="p-btn is-icon dialog-x" data-wr-close aria-label="Close">${CLOSE_SVG}</button>
         </div>
         <p class="dialog-sub">${escapeHtml(sub)}</p>
-        <div class="ir-list">${group("Pages", plan.pages.length, pages)}${pickGroup(plan)}${tickGroup("Changed in the walk", "Ticked changes are made here when you import.", changes)}${tickGroup("You deleted these here", "Tick one to bring it back.", deleted)}${goneGroup(gone)}${group("Devices", plan.devices.length, blocks)}${group("Other Sheets added", added.length, extraSheets)}${group("Already here", plan.alreadyHere.count, here)}${group("Notes", plan.notes.length, plan.notes)}</div>
+        <div class="ir-list">${group("Pages", plan.pages.length, pages)}${pickGroup(plan)}${tickGroup("Changed in the walk", "Ticked changes are made here when you import.", changes)}${tickGroup("You deleted these here", "Tick one to bring it back.", deleted)}${group(mediaTitle, media.length, media.map((one) => `${mediaWords(one.media)} on ${one.tag}`))}${goneGroup(gone)}${group("Devices", plan.devices.length, blocks)}${group("Other Sheets added", added.length, extraSheets)}${group("Already here", plan.alreadyHere.count, here)}${group("Notes", plan.notes.length, plan.notes)}</div>
         <div class="dialog-actions">
           ${leftOut ? `<p class="wr-left">Left out: ${escapeHtml(leftOut)}</p>` : ""}
           <button type="button" class="secondary" data-wr-close>${can || waiting ? "Not now" : "Close"}</button>
