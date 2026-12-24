@@ -11,7 +11,7 @@ export type KitMedia = { id: string; kind: string; bytes: Uint8Array; ext?: stri
 /** A JPEG header with a 3 x 2 frame, and `n` at its end so two are not the same photo. */
 export const jpeg = (n = 0): Uint8Array => new Uint8Array([0xff, 0xd8, 0xff, 0xc0, 0x00, 0x11, 0x08, 0x00, 0x02, 0x00, 0x03, 0x03, 0x01, 0x22, 0x00, 0x02, 0x11, 0x01, 0x03, 0x11, 0x01, n, 0xff, 0xd9]);
 
-export async function walkBytes(walk: { id?: string; name?: string; note?: string; sentAt?: string; pages?: readonly KitPage[]; nodes: readonly KitNode[]; media?: readonly KitMedia[] }): Promise<Uint8Array> {
+export async function walkBytes(walk: { id?: string; name?: string; note?: string; sentAt?: string; pages?: readonly KitPage[]; nodes: readonly KitNode[]; media?: readonly KitMedia[]; marks?: readonly object[] }): Promise<Uint8Array> {
   const files: Record<string, Uint8Array> = {};
   const pages: { readonly pageId: string; readonly source: { readonly app: string; readonly nativeId: string }; readonly [key: string]: unknown }[] = [];
   for (const [index, page] of (walk.pages ?? [{ id: "page-1" }]).entries()) {
@@ -31,7 +31,7 @@ export async function walkBytes(walk: { id?: string; name?: string; note?: strin
       ...(node.location ? { location: node.location } : {}), ...(node.notes ? { notes: node.notes.map((text) => ({ text })) } : {}),
       mediaIds: node.mediaIds ?? [], source: { app: "walkthru", nativeId: `node-${node.id}` },
     })),
-    annotations: [],
+    annotations: walk.marks ?? [],
     media: (walk.media ?? []).map((one) => ({ mediaId: one.id, kind: one.kind, file: `media/${one.id}.${one.ext ?? "jpg"}`, ...(one.caption ? { caption: one.caption } : {}), ...(one.node ? { suiteId: one.node } : {}) })),
   };
   return zipSync({ "package.json": strToU8(JSON.stringify(pkg)), ...files });
