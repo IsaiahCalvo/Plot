@@ -9,6 +9,9 @@ Plot, Walkthru and Survey alike.
 `eraserLook.js` (Survey's `src/utils/`) holds the eraser's cursor and the
 band its drag leaves. `src/sheet/erase-look.ts` draws them in Plot.
 
+`inkSmoothing.js` (Survey's `src/utils/`) turns a Pen stroke's samples into a
+smooth curve. `src/document/ink-steady.ts` calls it.
+
 `userColors.js` (Survey's `src/utils/`) and `accountName.js` (Survey's
 `src/home/`) are Home's shared rules: the colour of a person's chip and the
 name the account menu shows. `src/shell/home.ts` reads them.
@@ -17,6 +20,9 @@ name the account menu shows. `src/shell/home.ts` reads them.
 sign-in Survey, Walkthru and Plot share on kalvoe.com (the chunked
 `kv_sb_auth` cookies). `src/suite/kalvoe-shared-auth-storage.ts` reads it
 with Plot's own old key, `plot.suite.auth`.
+
+`railFootFlip.js` (Survey's `src/sidebar/`) moves the left rail's foot to its
+place under an open panel and back. `src/shell/rail-foot.ts` runs it.
 
 `focusRingSource.js` (Survey's `src/utils/`) decides when the keyboard focus
 ring shows. `src/shell/focus-ring-source.ts` starts it.

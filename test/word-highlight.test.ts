@@ -52,9 +52,13 @@ describe("highlight the plan's words", () => {
 
 describe("tall words", () => {
   it("never makes a band heavier than Plot's heaviest line", () => {
+    // The heaviest line is 50 pt, as in Survey: a 0.4 inch title is covered whole, a taller one stops at 50 pt.
     const title: PlanTextBox = { text: "FIRST FLOOR", x0: 1, y0: 1, x1: 4, y1: 1.4 };
     const band = wordHighlight([{ xIn: 0.9, yIn: 1.2 }, { xIn: 4.1, yIn: 1.21 }], [title]);
-    expect(band!.weightIn).toBe(0.25);
+    expect(band!.weightIn).toBeCloseTo(0.5, 9);
+    const tall: PlanTextBox = { text: "FIRST FLOOR", x0: 1, y0: 1, x1: 4, y1: 2 };
+    const capped = wordHighlight([{ xIn: 0.9, yIn: 1.5 }, { xIn: 4.1, yIn: 1.51 }], [tall]);
+    expect(capped!.weightIn).toBe(50 / 72);
   });
 });
 

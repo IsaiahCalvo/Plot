@@ -373,7 +373,7 @@ const LABELS: Record<string, string | null> = {
   drawPolyline: "Draw Polyline",
   drawArc: "Draw Arc",
   drawRectangle: "Draw Rectangle",
-  drawCircle: "Draw Circle",
+  drawCircle: "Draw Ellipse",
   drawPolygon: "Draw Polygon",
   drawCloud: "Draw Cloud",
   updateFieldMark: "Accept field red line edit",
@@ -500,7 +500,7 @@ const LABELS: Record<string, string | null> = {
 
 /** The undo names of the edit verbs (`src/document/edit-verbs.ts`). */
 const EDIT_VERB_LABEL: Record<Extract<PlotAction, { type: "editVerb" }>["edit"]["verb"], string> = {
-  move: "Move", copy: "Copy", stretch: "Stretch", lengthen: "Lengthen", matchProps: "Match properties", overkill: "Delete duplicates", rotate: "Rotate", scale: "Scale", mirror: "Mirror", array: "Array", polar: "Polar array",
+  move: "Move", copy: "Copy", stretch: "Stretch", lengthen: "Lengthen", matchProps: "Match properties", pasteFormat: "Paste format", overkill: "Delete duplicates", rotate: "Rotate", scale: "Scale", mirror: "Mirror", array: "Array", polar: "Polar array",
   align: "Align", match: "Line up", arrange: "Arrange", drawOrder: "Arrange", extend: "Extend", join: "Join", explode: "Explode", break: "Break", divide: "Divide", paste: "Paste", pathArray: "Path array",
   textCase: "Change case", textCount: "Number text",
 };
@@ -534,6 +534,7 @@ export function historyLabel(action: PlotAction): string | null {
   if (action.type === "setTableView") return `Change what the ${printedTitle(action.kind)} prints`;
   // A Highlighter's stroke is a Pen stroke in its ink, and a highlight to him (KAL-791).
   if ((action.type === "drawPen" || action.type === "drawLine") && action.stroke?.blend === "multiply") return "Highlight";
+  if (action.type === "setMarkFacts") return action.facts.locked === true ? "Lock" : action.facts.locked === false ? "Unlock" : action.facts.note !== undefined ? "Edit note" : "Edit subject";
   const known = LABELS[action.type];
   if (known !== undefined) {
     return known;

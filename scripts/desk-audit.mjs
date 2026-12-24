@@ -385,14 +385,14 @@ async function auditViewport(browser, viewport) {
     viewport: viewport.name,
     phase: phaseSheet,
     control: "Draw",
-    selector: phone ? '[data-phone-stop="tools"]' : '[data-flyout="g-lines"]',
+    selector: phone ? '[data-phone-stop="tools"]' : '[data-flyout="g-shapes"]',
     expect: () =>
-      surfaceOnScreen(page, phone ? '[data-phone-drawer="tools"]' : '[data-dock-group="g-lines"] .popover.flyout'),
+      surfaceOnScreen(page, phone ? '[data-phone-drawer="tools"]' : '[data-dock-group="g-shapes"] .popover.flyout'),
   });
   // The phone's site kit is a short list (phone-bar.ts PHONE_TOOLS); the
   // others are desk only, so the phone presses only the ones it offers.
   const phoneTools = ["line", "pen", "cloud", "text", "callout"];
-  const drawTools = ["line", "arrow", "polyline", "polygon", "rectangle", "circle", "arc", "pen", "freehand", "cloud", "text", "callout"];
+  const drawTools = ["line", "arrow", "polyline", "polygon", "rectangle", "circle", "arc", "pen", "cloud", "text", "callout"];
   for (const tool of drawTools.filter((item) => !phone || phoneTools.includes(item))) {
     await clickControl(page, {
       viewport: viewport.name,

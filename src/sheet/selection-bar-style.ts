@@ -1,20 +1,22 @@
 import "../styles/selection-bar-style.css";
 import { canFill, FILL_PRESETS, fillOf, type FillStyle } from "../document/fill-style.ts";
-import { DASH_PRESETS, dashKeyOf } from "../document/dash-presets.ts";
+import { canCloud } from "../document/cloud-border.ts";
+import { DASH_PRESETS } from "../document/dash-presets.ts";
 import type { Shape } from "../document/shapes.ts";
 import { canvasPt, pt11Of } from "../document/paper-tokens.ts";
 import { TEXT_SIZES_PT11, textRegular, textSizeLabel, textSizeOf } from "../document/text-size.ts";
 import { applyStyleEdit, installFillStyleListeners } from "../shell/fill-style-bind.ts";
 import { floatBeside } from "../shell/float.ts";
 import { icon } from "../shell/icons.ts";
+import { LINE_STYLES, styleEdit } from "../shell/line-card.ts";
+import { styleKeyOf } from "../shell/style-swatch.ts";
 import { tipAttrs } from "../shell/tooltip.ts";
 
 /**
  * The look of what is picked, on the selection bar: color, line and fill, and
  * for words their size and bold. Survey's quick bar
  * (components/SelectionQuickBar.jsx) has the same buttons with the same two
- * cards, and like Survey's they step aside while the properties panel is open,
- * because the panel holds them then.
+ * cards. They stay while the properties panel is open (KAL-1001).
  */
 
 export type StyleFacts = {
@@ -22,7 +24,7 @@ export type StyleFacts = {
   /** Null when the picks differ. */
   readonly color: string | null;
   readonly opacity: number | null;
-  readonly line?: { readonly weightIn: number | null; readonly dash: string | null };
+  readonly line?: { readonly weightIn: number | null; readonly dash: string | null; /** Every pick can be drawn as a cloud. */ readonly canCloud?: boolean };
   readonly fill?: { readonly ids: readonly string[]; readonly color: string | "none" | null };
   readonly text?: { readonly sizePt: number | null; readonly bold: boolean };
 };
@@ -46,7 +48,7 @@ export function styleFactsOf(shapes: readonly Shape[]): StyleFacts | null {
     color: common(strokes.map((stroke) => stroke.color.toLowerCase())),
     opacity: common(strokes.map((stroke) => stroke.opacity ?? 1)),
     // A Text box has no line of its own: its color is its words'.
-    ...(shapes.some((shape) => shape.geom.kind === "text") ? {} : { line: { weightIn: weight === null ? null : Number(weight), dash: common(strokes.map((stroke) => dashKeyOf(stroke.dash))) } }),
+    ...(shapes.some((shape) => shape.geom.kind === "text") ? {} : { line: { weightIn: weight === null ? null : Number(weight), dash: common(shapes.map(styleKeyOf)), ...(shapes.every(canCloud) ? { canCloud: true } : {}) } }),
     ...(fills ? { fill: { ids: shapes.map((shape) => shape.id), color: common(fills.map((fill) => (fill.kind === "none" ? "none" : fill.color.toLowerCase()))) } } : {}),
     ...(words ? { text: { sizePt: common(words.map(textSizeOf)), bold: words.every((geom) => !textRegular(geom)) } } : {}),
   };
@@ -55,9 +57,10 @@ export function styleFactsOf(shapes: readonly Shape[]): StyleFacts | null {
 const RULE = `<span class="sel-bar-rule" aria-hidden="true"></span>`;
 
 function lineSample(dash: string): string {
+  if (dash === "cloud") return `<svg class="ic sel-line" viewBox="0 0 24 24" aria-hidden="true"><path d="M1.5 15a3.5 4 0 0 1 7 0a3.5 4 0 0 1 7 0a3.5 4 0 0 1 7 0"/></svg>`;
   const pattern = DASH_PRESETS.find((preset) => preset.key === dash)?.dash ?? [];
-  // 25 to the inch, so the longest pattern (Phantom) still fits the sample once; dots need more room to stand apart.
-  const perIn = dash === "dotted" ? 65 : 25;
+  // Survey's samples show about three dashes; a long pattern shrinks until it fits once. Dots need more room to stand apart.
+  const perIn = dash === "dotted" ? 65 : Math.min(60, 22 / Math.max(0.01, pattern.reduce((sum, part) => sum + part, 0)));
   const drawn = pattern.map((part) => Math.max(0.01, Math.round(part * perIn * 10) / 10)).join(" ");
   // A dot is a dash with no length: only a round end shows it.
   return `<svg class="ic sel-line${dash === "dotted" ? " is-dots" : ""}" viewBox="0 0 24 24" aria-hidden="true"><path d="M1 12H23"${drawn ? ` stroke-dasharray="${drawn}"` : ""}/></svg>`;
@@ -101,7 +104,7 @@ export function lineCardHtml(facts: StyleFacts): string {
     return `<button type="button" class="sel-width${on ? " is-on" : ""}" data-line-pt="${pt}" aria-pressed="${on}" aria-label="Width ${pt} pt"><span class="sel-width-line" style="height:${Math.min(6, pt)}px"></span><span>${pt}</span></button>`;
   }).join("");
   const opacities = OPACITIES.map((value) => `<button type="button" class="sel-width${value === pct ? " is-on" : ""}" data-line-opacity="${value}" aria-pressed="${value === pct}" aria-label="Opacity ${value}%"><span class="sel-opacity" style="opacity:${value / 100}"></span><span>${value}%</span></button>`).join("");
-  const styles = DASH_PRESETS.map((preset) => `<button type="button" class="sel-dash${preset.key === dash ? " is-on" : ""}" data-line-dash="${preset.key}" aria-pressed="${preset.key === dash}">${lineSample(preset.key)}<span>${preset.label}</span></button>`).join("");
+  const styles = LINE_STYLES.filter((preset) => preset.key !== "cloud" || facts.line?.canCloud).map((preset) => `<button type="button" class="sel-dash${preset.key === dash ? " is-on" : ""}" data-line-dash="${preset.key}" aria-pressed="${preset.key === dash}">${lineSample(preset.key)}<span>${preset.label}</span></button>`).join("");
   return `<div class="sel-widths" role="group" aria-label="Line width">${widths}</div><div class="sel-opacities" role="group" aria-label="Opacity">${opacities}</div><div class="sel-dashes" role="group" aria-label="Line style">${styles}</div>`;
 }
 
@@ -163,10 +166,9 @@ export function toggleStyleCard(kind: Kind, facts: StyleFacts, refuse: (why: str
     const pressed = event.target instanceof Element ? event.target.closest<HTMLElement>("button") : null;
     if (!pressed) return;
     const { linePt, lineOpacity, lineDash, fillPick } = pressed.dataset;
-    const dash = DASH_PRESETS.find((preset) => preset.key === lineDash)?.dash;
     const refused = linePt ? applyStyleEdit(root, { stroke: { weightIn: Number(linePt) / 72 } }, true)
       : lineOpacity ? applyStyleEdit(root, { stroke: { opacity: Number(lineOpacity) / 100 } }, true)
-        : dash ? applyStyleEdit(root, { stroke: { dash } }, true)
+        : lineDash ? applyStyleEdit(root, styleEdit(lineDash), true)
           : fillPick ? applyStyleEdit(root, { fill: fillPick === "none" ? { kind: "none" } : { color: fillPick } }, true) : undefined;
     if (typeof refused === "string") refuse(refused);
   });

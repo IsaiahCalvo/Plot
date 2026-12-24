@@ -25,19 +25,20 @@ export const TOOL_FACTS: Readonly<Record<DeskTool, ToolFacts>> = {
   // Rayon and AutoCAD give Arc A, but A is Arrow here; U is free and looks like an arc.
   arc: { label: "Arc", icon: "arc", key: "U" },
   rectangle: { label: "Rectangle", icon: "square", key: "R", alias: "REC" },
-  circle: { label: "Circle", icon: "circle", key: "C" },
+  circle: { label: "Ellipse", icon: "circle", key: "C" },
   polygon: { label: "Polygon", icon: "polygon", key: null, alias: "POL" },
   cloud: { label: "Cloud", icon: "cloud", key: "G" },
   pen: { label: "Pen", icon: "pen", key: "P" },
   highlighter: { label: "Highlighter", icon: "highlighter", key: "HL" },
-  freehand: { label: "Freehand", icon: "freehand", key: null },
+  // The Pen smooths as Survey's does, so Freehand is the same tool under its old name: kept for the tool sets that hold it.
+  freehand: { label: "Pen", icon: "freehand", key: null },
   // AutoCAD's SPLINE (SPL): fit points or control vertices.
   spline: { label: "Spline", icon: "spline", key: null, alias: "SPL" },
-  text: { label: "Text box", icon: "text", key: "T", alias: "MT" },
+  text: { label: "Text", icon: "text", key: "T", alias: "MT" },
   callout: { label: "Callout", icon: "callout", key: "K" },
   dimension: { label: "Dimension", icon: "dimension", key: "D", alias: "DIM" },
   measure: { label: "Measure", icon: "measure", key: null, alias: "DI" },
-  erase: { label: "Erase", icon: "eraser", key: "E" },
+  erase: { label: "Eraser", icon: "eraser", key: "E" },
   trim: { label: "Trim", icon: "trim", key: "X", alias: "TR" },
   offset: { label: "Offset", icon: "offset", key: "O" },
   fillet: { label: "Fillet", icon: "fillet", key: "F" },
@@ -95,7 +96,7 @@ export const TOOL_KEYS: Readonly<Record<string, DeskTool>> = Object.fromEntries(
 export const SPLIT_FAMILIES = {
   line: ["line", "wall", "arrow", "polyline", "arc"],
   shape: ["rectangle", "circle", "polygon", "cloud"],
-  ink: ["pen", "highlighter", "freehand"],
+  ink: ["pen", "highlighter"],
   text: ["text", "callout"],
 } as const satisfies Record<string, readonly DeskTool[]>;
 

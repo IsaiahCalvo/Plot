@@ -39,11 +39,14 @@ export function polylineLength(points: readonly Point[]): number {
   return length;
 }
 
-export function requireInkPoints(points: readonly Point[], label: string): Point[] {
+/** Closer than this two points of a Pen stroke are one: the smoothed curve keeps its short pieces (ink-steady.ts). */
+export const PEN_KEEP_IN = 0.002;
+
+export function requireInkPoints(points: readonly Point[], label: string, minDist = PEN_SAMPLE_IN / 2): Point[] {
   if (!Array.isArray(points) || points.length < 2) {
     throw new Error(`${label} needs a stroke`);
   }
-  const thinned = thinPoints(points, PEN_SAMPLE_IN / 2);
+  const thinned = thinPoints(points, minDist);
   if (thinned.length < 2 || polylineLength(thinned) < MIN_INK_IN) {
     throw new Error(`${label} is too short`);
   }

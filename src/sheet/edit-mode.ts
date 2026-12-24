@@ -108,6 +108,11 @@ export function provideViewLock(read: () => { readonly sheetId: string; readonly
   viewLock = read;
 }
 
+/** The open plan's lock, for the button by the zoom (zoom-control.ts); null where there is no printed view to lock. */
+export function viewLockNow(): { readonly locked: boolean } | null {
+  return viewLock();
+}
+
 function viewLockToolHtml(locked: boolean): string {
   const word = locked ? "Unlock view" : "Lock view";
   return `<button type="button" class="mode-tool" data-view-lock aria-pressed="${locked}" data-tip="${word}">${icon(locked ? "lock" : "unlock", 14)}<span>${word}</span></button>`;

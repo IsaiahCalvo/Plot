@@ -33,7 +33,9 @@ describe("#854 at 1280: a dock that changes rows fades into its new shape", () =
   const chrome = read("src/shell/bind-chrome.ts");
 
   it("reads the dock where it stands before the panel's state changes", () => {
-    expect(chrome).toContain('if (!phone && frame.classList.contains("is-left-open") !== leftShown) noteDockShown(frame);');
+    expect(chrome).toContain('const turning = !phone && frame.classList.contains("is-left-open") !== leftShown;');
+    expect(chrome).toContain("if (turning) noteDockShown(frame);");
+    expect(chrome.indexOf("if (turning) noteDockShown(frame);")).toBeLessThan(chrome.indexOf('frame.classList.toggle("is-left-open", leftShown);'));
   });
 
   it("fades a still copy of the old rows out where they stood, and the new rows in as they ride", () => {

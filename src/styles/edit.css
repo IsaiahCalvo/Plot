@@ -185,6 +185,51 @@
   }
 }
 
+/* Capped to its room, the menu scrolls: its rows never squash. */
+.canvas-menu > * {
+  flex-shrink: 0;
+}
+
+/* Survey's row of icons on top of a mark's menu (annotationContextMenu.css, KAL-1001). */
+.canvas-menu .menu-icons {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 2px;
+}
+
+.canvas-menu .menu-item.menu-icon {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  padding: 0;
+}
+
+.canvas-menu .menu-item.menu-icon .ic {
+  width: 16px;
+  height: 16px;
+  color: inherit;
+}
+
+/* The page's name, over the menu of an empty page. */
+.canvas-menu .menu-head {
+  padding: 6px var(--menu-item-pad-x);
+  overflow: hidden;
+  color: var(--ink-muted);
+  font-size: 12px;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.apply-pages-seg {
+  margin-bottom: 12px;
+}
+
+.apply-pages-error {
+  margin-top: 8px;
+  color: var(--error-text);
+}
+
 .canvas-menu .menu-rule {
   height: 1px;
   margin: 4px 0;

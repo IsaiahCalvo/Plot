@@ -15,11 +15,12 @@ export type RailTab = "layers" | "notes" | "schedules";
 
 export type FlyoutName =
   | "file"
-  | "g-elements"
-  | "g-lines"
+  | "g-draw"
   | "g-shapes"
-  | "g-annotate"
-  | "g-place"
+  | "g-text"
+  | "g-measure"
+  | "g-insert"
+  | "g-elements"
   | "g-modify"
   | "g-edit"
   | "g-sets"

@@ -13,6 +13,7 @@
  * (`paint-slots.ts`), so the dock's tools stayed gray until a reload (KAL-1005).
  */
 import { repaintApp, saveState } from "./contracts.ts";
+import { bannerKind } from "./save-banner.ts";
 
 /** The places that change the job. The desk's own gestures are refused by `blocksEdits`. */
 const SURFACES = ["[data-selection-section]", "[data-left-pane='notes']", ".device-card", "[data-notes-frame]", "[data-title-block]"];
@@ -20,7 +21,7 @@ const TEXT = "input:not([type]), input[type='text'], input[type='number'], input
 const SWITCHES = "input[type='checkbox'], input[type='radio'], input[type='range'], select, button";
 /** Buttons that only show or move the view, never the job. */
 const LOOK_ONLY = "[data-pp-fold], [data-layer-jump]";
-const WHY = "Read-only in this tab. Take over editing to change it.";
+const why = () => (bannerKind() === "locked" ? "This document is locked. Unlock it in Home to change it." : "Read-only in this tab. Take over editing to change it.");
 /**
  * Tools that only draw or place: armed in a read-only tab they said "Set the
  * first point" and then dropped the work (round 7 review). Select, Measure and
@@ -50,7 +51,7 @@ function markText(field: HTMLInputElement | HTMLTextAreaElement): void {
   field.readOnly = true;
   field.tabIndex = -1;
   field.setAttribute("aria-readonly", "true");
-  if (!field.title) field.title = WHY;
+  if (!field.title) field.title = why();
 }
 
 function markSwitch(control: HTMLElement): void {
@@ -58,7 +59,7 @@ function markSwitch(control: HTMLElement): void {
   remember(control, ["disabled", "title"]);
   control.dataset.ro = "";
   (control as HTMLButtonElement).disabled = true;
-  if (!control.title) control.title = WHY;
+  if (!control.title) control.title = why();
 }
 
 /** Mark every job-editing field under `root` (or the page) read-only. */

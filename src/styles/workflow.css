@@ -37,8 +37,9 @@
   user-select: none;
 }
 
-.layer-row.is-focus {
-  border-color: var(--accent);
+.layer-row.rail-row.is-focus {
+  background: var(--fill-2);
+  color: var(--ink);
 }
 
 .layer-row.is-lifted {
@@ -819,8 +820,8 @@ body.is-renumbering .kit-rotate {
   cursor: pointer;
 }
 
-.layer-row.is-walk-pick {
-  background: var(--accent-wash);
+.layer-row.rail-row.is-walk-pick {
+  background: var(--fill-2);
 }
 
 /* The bar holds the keys for Up and Down; it is a status, not a control, so it takes no ring. */

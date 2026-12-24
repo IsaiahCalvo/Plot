@@ -178,7 +178,7 @@ button:disabled,
   width: var(--h-control);
   height: var(--h-control);
   flex: 0 0 auto;
-  color: var(--ink-muted);
+  color: var(--ink-body);
 }
 
 #app .icon-btn {
@@ -186,7 +186,7 @@ button:disabled,
 }
 
 #app .icon-btn:hover:not(:disabled) {
-  color: var(--ink-body);
+  color: var(--ink);
 }
 
 #app .icon-btn.is-small {
@@ -265,37 +265,30 @@ button:disabled,
   z-index: calc(var(--z-drawer) + 1);
   display: flex;
   flex-direction: column;
-  padding: 5px 0;
   border-right: var(--bd-hairline);
   background: var(--chrome);
 }
 
-/* Rayon keeps Keyboard shortcuts at the foot of the rail. */
-.rail-foot {
-  margin-top: auto;
-  padding-bottom: 4px;
-}
-
-/* 43 x 34 hit box; the 28px square is a ::before, inset 3 / 7.5, radius 7. */
+/* The rail's full width by 40, Survey's rail row; the glyph alone changes. */
 .rail-btn {
   position: relative;
   display: grid;
   place-items: center;
-  width: 43px;
-  height: 34px;
+  width: 100%;
+  height: 40px;
   color: var(--ink-muted);
 }
 
 #app .rail-btn {
   padding: 0;
   border: 0;
-  border-radius: 0;
+  border-radius: var(--r-control);
   background: transparent;
-  color: var(--ink-muted);
+  color: var(--ink-body);
 }
 
 #app .rail-btn:hover {
-  color: var(--ink-strong);
+  color: var(--ink);
 }
 
 /* Chosen: the glyph alone turns the accent, with no plate behind it. */
@@ -315,7 +308,7 @@ button:disabled,
   flex: 0 0 auto;
   width: 20px;
   height: 2px;
-  margin: 5px 12px;
+  margin: 3px 14px;
   border-radius: 2px;
   background: var(--hairline);
 }
@@ -396,18 +389,22 @@ button:disabled,
   min-height: 0;
 }
 
+/* Survey's panel head (surveyRailPanel.css): one 36px line with a hairline under it, a 13px title,
+   and the plus right after the title (KAL-1001). */
 .panel-head {
   display: flex;
   align-items: center;
   gap: var(--sp-05);
   flex: 0 0 auto;
-  height: 48px;
-  padding: 0 var(--sp-2) 0 var(--sp-25);
+  box-sizing: border-box;
+  height: 36px;
+  padding: 0 calc(var(--sp-3) - 6px) 0 var(--sp-3);
+  border-bottom: var(--bd-hairline);
 }
 
 .panel-head h2 {
   margin: 0;
-  font: var(--weight-strong) var(--text-sm) / var(--lh-sm) var(--font-ui);
+  font: var(--weight-strong) 13px / var(--lh-sm) var(--font-ui);
   letter-spacing: var(--tracking-ui);
   text-transform: none;
   color: var(--ink);
@@ -422,7 +419,7 @@ button:disabled,
 
 /* W3's lists (Sheets, Schedules, Notes) carry Rayon's 10px inset themselves. */
 .pane-body.is-flush {
-  padding: 0;
+  padding: var(--sp-2) 0 0;
 }
 
 .empty-line {
@@ -628,10 +625,6 @@ button:disabled,
   position: relative;
   display: inline-grid;
   flex: none;
-  --badge-ring: var(--desk);
-}
-
-.props-head-actions .head-face {
   --badge-ring: var(--chrome);
 }
 
@@ -659,10 +652,6 @@ button:disabled,
   border: 2px solid var(--badge-ring);
   border-radius: 50%;
   transition: background-color var(--motion-state) var(--ease-out);
-}
-
-.head-face .save-details {
-  right: -10px;
 }
 
 /* Survey's one spinner: a faint track with a coloured top arc, 0.8 s a turn. */
@@ -1598,8 +1587,12 @@ label.dock-btn {
   background: var(--fill-2);
 }
 
+/* Survey's menu icons: 14px in a thin line (KAL-1001). */
 .menu-item .ic {
+  width: 14px;
+  height: 14px;
   color: var(--ink-muted);
+  stroke-width: 1.5;
 }
 
 /* The Snap menu's polar angles: one row of small choices, so the menu fits a 768 px window. */
@@ -3132,7 +3125,8 @@ label.dock-btn {
   flex: 1 1 220px;
   min-width: 96px;
   max-width: 280px;
-  padding: 0 4px 0 10px;
+  /* Survey's tab: 10px each side, the words 19px further in, where its unsaved dot has its place. */
+  padding: 0 10px 0 29px;
   cursor: grab;
   touch-action: none;
   user-select: none;
@@ -3194,9 +3188,9 @@ label.dock-btn {
   display: grid;
   place-items: center;
   flex: none;
-  width: 20px;
-  height: 20px;
-  margin: 0 0 0 4px;
+  width: 17px;
+  height: 17px;
+  margin: 0 0 0 7px;
   padding: 0;
   border: 0;
   border-radius: var(--r-small);
@@ -3435,7 +3429,6 @@ label.dock-btn {
   min-width: 0;
 }
 
-.props-head-panel,
 .right-strip {
   display: none;
 }
@@ -3443,12 +3436,6 @@ label.dock-btn {
 /* On a desk the head actions sit in the tab strip; the phone's drawer takes them back. */
 .props-head-actions:empty {
   display: none;
-}
-
-#app .desk-stack:not(.is-phone) .props-head-panel {
-  display: inline-flex;
-  align-items: center;
-  flex: none;
 }
 
 #app .desk-stack:not(.is-phone) .region-right-rail {
@@ -3526,7 +3513,7 @@ label.dock-btn {
    The tool bar in the middle and the strip at the right (Undo, Redo, Snap,
    scale and zoom) share one height, one corner and one gap above the bottom,
    in each size. Large: 68 tall, each group's four tools; Small (the start):
-   one 38px row; Hidden: one small button brings them back. */
+   one 38px row; Hidden: the rail's Toolbars button brings them back. */
 
 #app .desk-stack.bars-large {
   --bars-h: var(--h-dock);
@@ -3606,40 +3593,17 @@ label.dock-btn {
   height: var(--bars-h);
 }
 
-.bars-show {
-  display: none;
+/* Hidden, both bars sink out of sight and come back the same way. */
+#app .desk-stack:not(.is-phone) :is(.dock-slot[data-slot-shows="dock"], .bottom-strip) {
+  transition: opacity var(--motion-panel) var(--ease-out), translate var(--motion-panel) var(--ease-out), visibility 0s;
 }
 
 #app .desk-stack.bars-hidden:not(.is-phone) :is(.dock-slot[data-slot-shows="dock"], .bottom-strip) {
-  display: none;
-}
-
-#app .desk-stack.bars-hidden:not(.is-phone) .bars-show {
-  display: grid;
-  place-items: center;
-  width: 44px;
-  height: 20px;
-  margin: 0 auto;
-  padding: 0;
-  border: 0;
-  border-radius: var(--r-dock);
-  background: var(--chrome);
-  color: var(--ink-muted);
-  box-shadow: var(--shadow-float);
-  pointer-events: auto;
-}
-
-#app .desk-stack.bars-hidden:not(.is-phone) .bars-show .ic {
-  rotate: 180deg;
-}
-
-#app .desk-stack.bars-hidden:not(.is-phone) .bars-show:hover {
-  color: var(--ink);
-}
-
-/* The size button ends the tool bar: the group carets' column, 16 wide. */
-#app .dock-size {
-  align-self: stretch;
+  opacity: 0;
+  translate: 0 calc(var(--bars-h) + var(--dock-gap));
+  visibility: hidden;
+  pointer-events: none;
+  transition: opacity var(--motion-panel) var(--ease-out), translate var(--motion-panel) var(--ease-out), visibility 0s var(--motion-panel);
 }
 
 /* Here the panel is Rayon's side popover: a floating 15px card beside the rail

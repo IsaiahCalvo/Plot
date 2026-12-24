@@ -23,6 +23,9 @@
   pointer-events: none;
 }
 
+/* A start that leads to a job never shows Home first (boot-page.js, KAL-999). */
+html[data-boot-page="doc"] .boot-frame { display: none; }
+
 .boot-frame span { display: block; }
 
 .boot-tabs {

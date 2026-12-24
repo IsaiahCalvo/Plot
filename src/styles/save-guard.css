@@ -56,6 +56,18 @@
   border-left-color: var(--error);
 }
 
+/* Survey's locked note: the accent's wash with the accent under it. It stays up as long as the lock does, so it
+   stands over the bottom dock, clear of the Page tabs and the Viewport bar. */
+.save-banner[data-kind="locked"] {
+  --save-banner-from: 8px;
+  top: auto;
+  bottom: 62px;
+  padding: 8px 16px;
+  border-bottom: 1px solid var(--accent);
+  border-left: 0;
+  background: linear-gradient(var(--accent-wash), var(--accent-wash)), var(--chrome);
+}
+
 .save-banner-text {
   flex: 1 1 280px;
   margin: 0;

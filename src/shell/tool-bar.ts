@@ -1,11 +1,4 @@
 import { importMicrosoftLabel } from "./onedrive-modal.ts";
-import { barsShowHtml, barsSizeDockHtml } from "./bottom-bars.ts";
-import { fillOf } from "../document/fill-style.ts";
-import { isLayerHidden, isLayerLocked } from "../document/layers.ts";
-import { selectionItems } from "../document/select.ts";
-import { isPaintTool, paintForTool } from "../document/tool-settings.ts";
-import type { PlotDocument, Sheet } from "../document/model.ts";
-import { toolSettings } from "../sheet/tool-settings-client.ts";
 import { FILE_ACCEPT } from "./file-import.ts";
 import type { DeskTool } from "../sheet/draw-ui.ts";
 import type { ArcConstruction, CircleConstruction } from "../document/shapes.ts";
@@ -55,15 +48,18 @@ const group: Entry = { kind: "verb", label: "Group", icon: "group", key: keyText
 const ungroup: Entry = { kind: "verb", label: "Ungroup", icon: "ungroup", key: keyText("ungroup"), attrs: `data-forward="[data-ungroup-pick]"` };
 
 export const DOCK_GROUPS: readonly Group[] = [
-  // Rayon's Elements, all four: Wall, Opening, Location and Location divider.
-  // Pathway rides in the menu: cable routes are drawn on the rooms these make.
-  { id: "g-elements", title: "Elements", faces: [t("wall"), t("opening"), t("zone"), t("divider")], menu: [t("wall"), t("opening"), t("zone"), t("divider"), t("pathway")] },
-  { id: "g-lines", title: "Lines", faces: [t("line"), t("polyline"), t("arc"), t("arrow")], menu: [t("line"), t("polyline"), t("arc"), t("spline"), t("arrow")] },
-  { id: "g-shapes", title: "Annotations", faces: [t("rectangle"), t("circle"), t("polygon"), t("cloud")], menu: [t("rectangle"), t("circle"), t("ttr"), t("ttt"), t("polygon"), t("cloud"), t("hatch")] },
-  { id: "g-annotate", title: "Annotate", faces: [t("dimension"), t("callout"), t("text"), t("measure")], menu: [t("dimension"), t("measure"), t("text"), t("callout"), t("matchline"), t("arrow"), t("pen"), t("highlighter"), t("freehand")] },
-  { id: "g-place", title: "Place", faces: [floorPlan, block, notesFrame, marker], menu: [floorPlan, mapBackground, importSvg, calibrate, t("cropplan"), block, notesFrame, marker, t("view")] },
-  { id: "g-modify", title: "Modify", faces: [t("move"), t("copy"), t("rotate"), t("erase")], menu: [t("move"), t("copy"), t("stretch"), t("rotate"), t("scale"), t("mirror"), t("array"), t("polar"), t("patharray"), t("align"), t("offset")] },
-  { id: "g-edit", title: "Edit", faces: [t("trim"), t("fillet"), group, ungroup], menu: [t("trim"), t("extend"), t("lengthen"), t("erase"), t("fillet"), t("chamfer"), t("join"), t("explode"), t("break"), t("divide"), t("matchprop"), group, ungroup] },
+  // Survey's five groups in its order (KAL-1001), each tool in one group only. A closed
+  // group shows its lead: Pen, Rectangle, Text, Dimension, the plan.
+  { id: "g-draw", title: "Draw", faces: [t("pen"), t("highlighter"), t("erase")], menu: [t("pen"), t("highlighter"), t("erase")] },
+  { id: "g-shapes", title: "Shapes", faces: [t("rectangle"), t("circle"), t("line"), t("arrow")], menu: [t("rectangle"), t("circle"), t("polygon"), t("cloud"), t("polyline"), t("line"), t("arrow"), t("arc"), t("spline"), t("ttr"), t("ttt"), t("hatch")] },
+  { id: "g-text", title: "Text", faces: [t("text"), t("callout")], menu: [t("text"), t("callout")] },
+  // Dimension prints on the drawing and Measure does not, so both stay.
+  { id: "g-measure", title: "Measure", faces: [t("dimension"), t("measure"), calibrate], menu: [t("dimension"), t("measure"), calibrate] },
+  { id: "g-insert", title: "Insert", faces: [floorPlan, block, notesFrame, marker], menu: [floorPlan, mapBackground, importSvg, t("cropplan"), block, notesFrame, marker, t("view")] },
+  // Plot's own: what a plan is drawn with, then the edits.
+  { id: "g-elements", title: "Elements", faces: [t("wall"), t("opening"), t("zone"), t("divider")], menu: [t("wall"), t("opening"), t("zone"), t("divider"), t("pathway"), t("matchline")] },
+  { id: "g-modify", title: "Modify", faces: [t("move"), t("copy"), t("rotate"), t("mirror")], menu: [t("move"), t("copy"), t("stretch"), t("rotate"), t("scale"), t("mirror"), t("array"), t("polar"), t("patharray"), t("align"), t("offset")] },
+  { id: "g-edit", title: "Edit", faces: [t("trim"), t("fillet"), group, ungroup], menu: [t("trim"), t("extend"), t("lengthen"), t("fillet"), t("chamfer"), t("join"), t("explode"), t("break"), t("divide"), t("matchprop"), group, ungroup] },
 ];
 
 function faceHtml(entry: Entry, armed: DeskTool): string {
@@ -167,7 +163,6 @@ export function renderDockHtml(input: { tool: DeskTool }): string {
       ${DOCK_GROUPS.map((group) => `<span class="dock-sep" aria-hidden="true"></span>${groupHtml(group, armed)}`).join("")}
       <span class="dock-sep" aria-hidden="true"></span>
       ${toolSetsDockHtml(armed)}
-      ${barsSizeDockHtml()}
     </div>`;
 }
 
@@ -196,21 +191,5 @@ export function renderToolBarHtml(input: {
     <div class="dock-slot" data-dock-slot data-slot-shows="${line.open ? "command-line" : command || placing ? "command" : "dock"}" data-edit-mode="${input.focus ?? "sheet"}" data-has-underlay="${input.hasUnderlay}">
       ${slot("dock", body)}
     </div>
-    ${barsShowHtml()}
     ${proxyActionsHtml(input.hasUnderlay)}`;
-}
-
-export function renderOpacityPill(document: PlotDocument | undefined, sheet: Sheet | null, tool: DeskTool): string {
-  if (!document || !sheet) return "";
-  const ids = new Set(selectionItems(document.selection).filter((item) => item.kind === "shape").map((item) => item.id));
-  const shapes = sheet.shapes.filter((shape) => ids.has(shape.id) && !isLayerLocked(sheet.layerStates, shape.layerId) && !isLayerHidden(sheet.layerStates, shape.layerId));
-  const armed = isPaintTool(tool) ? paintForTool(toolSettings(), tool) : null;
-  if (!armed && !shapes.length) return "";
-  const fills = armed ? [armed.fill] : shapes.map(fillOf);
-  const fillValues = fills.flatMap((fill) => fill && fill.kind !== "none" ? [fill.opacity ?? 1] : []);
-  const values = [...(armed ? [armed.stroke.opacity ?? 1] : shapes.map((shape) => shape.stroke.opacity ?? 1)), ...fillValues];
-  const percents = new Set(values.map((opacity) => Math.round(opacity * 100)));
-  const percent = percents.size === 1 ? [...percents][0] : undefined;
-  const targets = armed ? `data-fs-tool="${tool}"` : `data-fs-ids="${shapes.map((shape) => shape.id).join(",")}"`;
-  return `<button type="button" class="opacity-pill" data-opacity-pill ${targets} ${fillValues.length ? "data-opacity-fill" : ""} data-fs-opacity="${percent ?? ""}" aria-haspopup="dialog" aria-expanded="false">Opacity <span>${percent === undefined ? "Mixed" : percent + "%"}</span></button>`;
 }

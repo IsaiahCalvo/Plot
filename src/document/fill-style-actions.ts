@@ -1,3 +1,5 @@
+import { isShapeLocked } from "./mark-facts.ts";
+import { canCloud } from "./cloud-border.ts";
 import { canFill, cleanFillStyle, fillDefaults, fillOf, requireHex, requireOpacity, type FillStyle, type FillStyleInput } from "./fill-style.ts";
 import { isLayerLocked } from "./layers.ts";
 import { byLayerAfterEdit, type ByLayerEdit } from "./layer-style.ts";
@@ -12,6 +14,8 @@ import type { Sheet } from "./sheet.ts";
  */
 export type ShapeStyleEdit = {
   readonly fill?: FillStyleInput;
+  /** Cloud is a line style, as in Survey: a Rectangle, an Ellipse or a closed shape takes it (cloud-border.ts). */
+  readonly border?: "cloud" | "line";
   readonly stroke?: { readonly color?: string; readonly weightIn?: number; readonly dash?: readonly number[]; readonly opacity?: number; readonly letters?: string; readonly byLayer?: ByLayerEdit };
 };
 
@@ -35,23 +39,39 @@ function withStroke(stroke: StrokeStyle, edit: NonNullable<ShapeStyleEdit["strok
   return defaultStroke({ ...rest, ...(edit.weightIn !== undefined ? { weightIn: edit.weightIn } : {}), ...(edit.dash ? { dash: [...edit.dash] } : {}), color, ...(opacity !== undefined ? { opacity } : {}), ...(letters ? { letters } : {}), byLayer: byLayerAfterEdit(stroke.byLayer, edit, edit.byLayer) });
 }
 
+function withBorder(shape: Shape, border: "cloud" | "line"): Shape {
+  const { border: _old, ...rest } = shape;
+  return border === "cloud" ? { ...rest, border } : rest;
+}
+
 export function withShapeStyle(sheet: Sheet, shapeIds: readonly string[], edit: ShapeStyleEdit): Sheet {
   const ids = new Set(shapeIds);
   const targets = sheet.shapes.filter((shape) => ids.has(shape.id));
   if (targets.length === 0) throw new Error("Pick an annotation to style.");
-  if (!edit.fill && !edit.stroke) throw new Error("Say what to change: the fill or the outline.");
-  if (targets.some((shape) => isLayerLocked(sheet.layerStates, shape.layerId))) throw new Error("That annotation is on a locked Layer. Unlock it first.");
+  if (!edit.fill && !edit.stroke && !edit.border) throw new Error("Say what to change: the fill or the outline.");
+  if (targets.some((shape) => isShapeLocked(sheet, shape))) throw new Error("That annotation is on a locked Layer. Unlock it first.");
   if (edit.fill && !targets.some(canFill)) {
     throw new Error("Only a closed annotation takes a fill: a wall, rectangle, circle, cloud or polygon.");
+  }
+  if (edit.border === "cloud" && !targets.some(canCloud)) {
+    throw new Error("Only a rectangle, a closed shape or an ellipse takes a cloud border.");
   }
   const changed = new Map<string, Shape>();
   for (const shape of targets) {
     let next = shape;
     if (edit.fill && canFill(shape)) next = withFill(next, cleanFillStyle(edit.fill, fillOf(shape), fillDefaults(shape)));
     if (edit.stroke) next = { ...next, stroke: withStroke(next.stroke, edit.stroke) };
+    if (edit.border && canCloud(shape)) next = withBorder(next, edit.border);
     changed.set(shape.id, next);
   }
   return { ...sheet, shapes: sheet.shapes.map((shape) => changed.get(shape.id) ?? shape) };
+}
+
+/** A shape just drawn takes the tool's cloud border, tagged with the current revision as a Cloud is. */
+export function withNewShapesBorder(before: Sheet, after: Sheet, border: "cloud" | undefined, revision: string | undefined): Sheet {
+  if (border !== "cloud" || after === before) return after;
+  const old = new Set(before.shapes.map((shape) => shape.id));
+  return { ...after, shapes: after.shapes.map((shape) => (!old.has(shape.id) && canCloud(shape) ? { ...withBorder(shape, "cloud"), ...(revision ? { revision } : {}) } : shape)) };
 }
 
 /** A shape just drawn takes the tool's last Fill: every Shape in `after` that `before` lacks and that has an inside. */

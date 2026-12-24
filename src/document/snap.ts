@@ -1,3 +1,4 @@
+import { ellipseCenter, ellipseQuadrants, isEllipse } from "./ellipse.ts";
 import type { Device } from "./device.ts";
 import {
   angleContains,
@@ -96,6 +97,8 @@ export function geometryForSnap(input: { sheet: Sheet; devices: readonly Device[
   circles: SnapCircle[];
   /** The straight edges of drawn marks only (no Device boxes, no cut curves): Apparent intersection extends these. */
   straight: SnapSegment[];
+  /** The four ends of an Ellipse's axes; a Circle's come from `circles`. */
+  quadrants: Point[];
 } {
   const endpoints: Point[] = [];
   const midpoints: Point[] = [];
@@ -105,6 +108,7 @@ export function geometryForSnap(input: { sheet: Sheet; devices: readonly Device[
   const segments: SnapSegment[] = [];
   const circles: SnapCircle[] = [];
   const straight: SnapSegment[] = [];
+  const quadrants: Point[] = [];
 
   for (const shape of input.sheet.shapes) {
     if (isLayerHidden(input.sheet.layerStates, shape.layerId)) {
@@ -118,6 +122,7 @@ export function geometryForSnap(input: { sheet: Sheet; devices: readonly Device[
     collectShape(shape, endpoints, midpoints, centers, segments, circles);
     const gc = geometricCenter(shape);
     if (gc) gcenters.push(gc);
+    if (isEllipse(shape.geom)) quadrants.push(...ellipseQuadrants(shape.geom));
     ends.push(...lineEnds(shape));
     if (hasStraightEdges(shape)) for (const [a, b] of straightEdges(shape)) straight.push({ a, b });
   }
@@ -145,6 +150,7 @@ export function geometryForSnap(input: { sheet: Sheet; devices: readonly Device[
     segments,
     circles,
     straight,
+    quadrants,
   };
 }
 
@@ -220,6 +226,12 @@ function collectShape(
     return;
   }
   const segs = geomSegments(geom);
+  if (isEllipse(geom)) {
+    // Its chords are not sides: only its middle and its edge snap, and its four quadrants (geometryForSnap).
+    centers.push(ellipseCenter(geom));
+    for (const [a, b] of segs) segments.push({ a, b });
+    return;
+  }
   for (const [a, b] of segs) {
     segments.push({ a, b });
     endpoints.push(a, b);
@@ -258,7 +270,7 @@ export function ringCentroid(ring: readonly Point[]): Point | null {
 export function geometricCenter(shape: Shape): Point | null {
   const geom = shape.geom;
   if (geom.kind === "polyline" && geom.closed && geom.region !== "hatch" && geom.points.length >= 3) return ringCentroid(polylinePath(geom));
-  if (geom.kind === "curve" && geom.cubics.length > 0 && distance(geom.cubics[0]!.p0, geom.cubics.at(-1)!.p1) < 1e-6) {
+  if (geom.kind === "curve" && !isEllipse(geom) && geom.cubics.length > 0 && distance(geom.cubics[0]!.p0, geom.cubics.at(-1)!.p1) < 1e-6) {
     return ringCentroid(geomSegments(geom).map(([a]) => a));
   }
   if (geom.kind === "cloud") return ringCentroid(geomSegments(geom).map(([a]) => a));
@@ -514,6 +526,7 @@ function snapHits(
 
   // Quadrant and Tangent live in snap-curves.ts.
   curveSnapCandidates(geom.circles, input.from ?? null, consider);
+  for (const point of geom.quadrants) consider("quadrant", point);
   const deferred = input.deferTangent && !input.from && kindCounts("tangent") ? deferredTangentAt(geom.circles, input.cursor, aperture) : null;
 
   for (const seg of geom.segments) {

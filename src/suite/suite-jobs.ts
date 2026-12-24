@@ -27,6 +27,16 @@ export type SuiteJob = {
   readonly updatedAt: string;
   /** Where its file is in Plot's file store (KAL-581), once uploaded. */
   readonly fileKey?: string | null;
+  /** The online file's size, and when the job was first shared. */
+  readonly bytes?: number;
+  readonly createdAt?: string;
+  /** KAL-1001: who shared it, its lock, when it went to Archive, and whether this person may lock, archive and restore it. */
+  readonly createdBy?: string | null;
+  readonly lockedAt?: string | null;
+  readonly lockedBy?: string | null;
+  readonly lockedLabel?: string | null;
+  readonly archivedAt?: string | null;
+  readonly canManage?: boolean;
 };
 
 /** What the listing knows of one local .plt. */
@@ -79,6 +89,8 @@ export function jobsToSend(local: readonly LocalJob[], remote: readonly SuiteJob
     if (!editable.has(suite.projectId)) continue;
     const there = byId.get(jobId);
     if (there && there.projectId === suite.projectId && there.revision === share.revision) continue;
+    // Locked or in Archive (KAL-1001): the server takes no save of it.
+    if (there?.lockedAt || there?.archivedAt) continue;
     // Another computer's newer save is never written over: the designer picks (jobsBehind).
     if (there && movedOn(there, job, known)) continue;
     out.push({
@@ -178,6 +190,16 @@ export function readSuiteJob(row: Record<string, unknown>): SuiteJob | null {
     savedAt: typeof row.saved_at === "string" ? row.saved_at : null,
     updatedAt: typeof row.updated_at === "string" ? row.updated_at : "",
     fileKey: typeof row.file_key === "string" ? row.file_key : null,
+    ...(typeof row.file_bytes === "number" ? { bytes: row.file_bytes } : {}),
+    ...(typeof row.created_at === "string" ? { createdAt: row.created_at } : {}),
+    ...(typeof row.can_manage === "boolean" ? {
+      canManage: row.can_manage,
+      createdBy: typeof row.created_by === "string" ? row.created_by : null,
+      lockedAt: typeof row.locked_at === "string" ? row.locked_at : null,
+      lockedBy: typeof row.locked_by === "string" ? row.locked_by : null,
+      lockedLabel: typeof row.locked_label === "string" ? row.locked_label : null,
+      archivedAt: typeof row.archived_at === "string" ? row.archived_at : null,
+    } : {}),
   };
 }
 

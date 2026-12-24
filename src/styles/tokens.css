@@ -52,7 +52,6 @@
   --font-paper-text: Arial, Helvetica, "Liberation Sans", "Arimo", sans-serif;
   --font-notes: "Times New Roman", Times, serif;
   --font-marker: "Segoe UI", system-ui, sans-serif;
-  --shadow-text-lift: 0 0.5px 3px rgb(0 0 0 / 0.18);
   /* The chosen Home tab sits a hair above the rail. */
   --shadow-tab: 0 1px 2px rgb(0 0 0 / 0.08);
   --shadow-drag-ghost: drop-shadow(0 2px 6px rgba(0, 0, 0, 0.35));
@@ -64,6 +63,10 @@
   /* Selection handles, Survey's look (handleStyle.js): a frame's grabbers are white with a soft
      grey edge and a shadow, a point's grip is white with a blue ring, and a pick takes a light wash. */
   --handle-fill: #ffffff;
+  /* The round Custom color button, as Survey's: every hue, and a white plus over the color he made (KAL-1001). */
+  --hue-ring: conic-gradient(#ff3b30, #ffcc00, #34c759, #00c7ff, #5856d6, #ff2d92, #ff3b30);
+  --on-color: #ffffff;
+  --on-color-edge: rgb(0 0 0 / 0.7);
   --handle-ring: var(--select);
   /* Survey's eraser band and lit marks (eraserLook.js), and its finish and text ticks. On the paper, so the same in light and dark. */
   --erase-edge: #313131;
@@ -414,9 +417,9 @@ html[data-theme="dark"] :is(.paper, .paper-draft, .theme-paper, [data-stencil] .
   --h-title-bar: 44px;
   --h-tool-bar: 48px;
   --h-status-strip: 28px;
-  --w-left-rail: 264px;
+  --w-left-rail: 320px;
   --w-right-rail: 264px;
-  --w-rail-strip: 44px;
+  --w-rail-strip: 48px;
   /* The right column: the strip of icons at the edge and, while open, the panel beside it
      (props-fold.ts). Shut, only the strip; html.plot-props-shut sets that below. */
   --w-right-col: calc(var(--w-rail-strip) + var(--w-right-rail));

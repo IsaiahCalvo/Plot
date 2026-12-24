@@ -55,9 +55,9 @@ export async function openSheet(page, id) {
   await page.waitForTimeout(300);
 }
 
-/** Arm a tool the way he does: the Annotate group's caret, then its menu row. */
+/** Arm a tool the way he does: the Elements group's caret, then its menu row. */
 export async function armFromAnnotate(page, tool) {
-  await page.click('[data-flyout="g-annotate"]');
+  await page.click('[data-flyout="g-elements"]');
   await page.click(`.dock-menu [data-desk-tool="${tool}"]`);
   await page.waitForTimeout(150);
 }

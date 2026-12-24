@@ -484,16 +484,16 @@ export function selectButtonHtml(input: { active: boolean; disabled?: boolean })
 export function bulkBarHtml(input: { count: number; total: number; canArchive: boolean; canShare?: boolean }): string {
   const all = input.count > 0 && input.count === input.total;
   const off = input.count === 0;
-  const button = (attr: string, glyph: Parameters<typeof icon>[0], label: string, empty: string, disabled = off) =>
-    `<button type="button" class="home-icon-btn home-count-btn" ${attr} aria-label="${label}" data-tip="${off ? empty : label}"${disabled ? " disabled" : ""}>${icon(glyph, 16)}</button>`;
-  const more = `<span class="home-menu-anchor">${button('data-home-menu data-home-bulk-more aria-haspopup="menu" aria-expanded="false"', "sMore", "More actions", "Select something first")}<div class="home-menu" role="menu" aria-label="More for the selected documents" hidden><span class="home-menu-glide" aria-hidden="true"><span class="home-menu-glide-bar"></span></span><button type="button" role="menuitem" class="home-menu-item" data-home-bulk-download>${icon("sDownload", 14)}<span>Download</span></button><button type="button" role="menuitem" class="home-menu-item" data-home-bulk-labels>${icon("sTag", 14)}<span>Add labels…</span></button></div></span>`;
+  const button = (attr: string, glyph: Parameters<typeof icon>[0], label: string, empty: string, disabled = off, danger = false) =>
+    `<button type="button" class="home-icon-btn home-count-btn${danger ? " is-danger" : ""}" ${attr} aria-label="${label}" data-tip="${off ? empty : label}"${disabled ? " disabled" : ""}>${icon(glyph, 16)}</button>`;
+  const more = `<span class="home-menu-anchor">${button('data-home-menu data-home-bulk-more aria-haspopup="menu" aria-expanded="false"', "sMore", "More actions", "Select something first")}<div class="home-menu" role="menu" aria-label="More for the selected documents" hidden><span class="home-menu-glide" aria-hidden="true"><span class="home-menu-glide-bar"></span></span><button type="button" role="menuitem" class="home-menu-item" data-home-bulk-download>${icon("sDownload", 14)}<span>Download</span></button><button type="button" role="menuitem" class="home-menu-item" data-home-bulk-labels>${icon("sTag", 14)}<span>Add labels…</span></button><button type="button" role="menuitem" class="home-menu-item" data-home-bulk-export>${icon("sDownload", 14)}<span>Export list (CSV)</span></button></div></span>`;
   return `<span class="home-bulk-bar" role="toolbar" aria-label="Selected documents">
     <button type="button" class="home-icon-btn home-count-btn is-word" data-home-select-all aria-label="${all ? "Select none" : "Select all"}"${input.total ? "" : " disabled"}>${all ? "None" : "All"}</button>
     ${button("data-home-bulk-duplicate", "sDuplicate", "Duplicate", "Select something to duplicate")}
-    ${button("data-home-bulk-move", "sMoveTo", "Move to project", "Select something to move")}
-    ${button("data-home-bulk-copy", "sCopy", "Copy to project", "Select something to copy")}
+    ${button("data-home-bulk-move", "sMoveTo", "Move", "Select something to move")}
+    ${button("data-home-bulk-copy", "sCopy", "Copy", "Select something to copy")}
     ${input.canShare === false ? "" : button("data-home-bulk-share", "sShare", input.count > 1 ? "Share one document at a time" : "Share", "Select something to share", off || input.count > 1)}
-    ${input.canArchive ? button("data-home-bulk-archive", "sTrash", "Delete", "Select something to delete") : ""}
-    ${more}
+    ${input.canArchive ? button("data-home-bulk-archive", "sTrash", "Delete", "Select something to delete", off, true) : ""}
+    ${off ? "" : more}
   </span>`;
 }

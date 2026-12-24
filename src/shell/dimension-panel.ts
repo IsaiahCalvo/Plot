@@ -23,7 +23,7 @@ function esc(value: string): string {
 }
 
 function section(key: string, title: string, rows: string, extra = ""): string {
-  return `<div class="pp-sect" data-pp-sect="${esc(key)}"><button type="button" class="pp-title" data-pp-fold="${esc(key)}" aria-expanded="true"><svg class="pp-chev" viewBox="0 0 12 12" aria-hidden="true"><path d="m3 4.5 3 3 3-3"/></svg><span>${esc(title)}</span>${extra}</button><div class="pp-body">${rows}</div></div>`;
+  return `<div class="pp-sect" data-pp-sect="${esc(key)}"><button type="button" class="pp-title" data-pp-fold="${esc(key)}" aria-expanded="true"><span>${esc(title)}</span>${extra}<svg class="pp-chev" viewBox="0 0 12 12" aria-hidden="true"><path d="m3 4.5 3 3 3-3"/></svg></button><div class="pp-body">${rows}</div></div>`;
 }
 
 function row(label: string, value: string): string {
@@ -76,7 +76,7 @@ export function dimensionWordsFieldHtml(words: string | undefined, target: strin
   return `<label class="pp-input"><input type="text" data-kind="text" spellcheck="false" autocomplete="off" maxlength="${DIMENSION_WORDS_MAX}" data-dim-words ${target} value="${value}" data-was="${value}" placeholder="&lt;&gt; TYP." aria-label="Words. &lt;&gt; is the length" data-tip="Words to print. &lt;&gt; is the length, so &lt;&gt; TYP. reads 12'-6&quot; TYP. Empty shows the length alone." /></label>`;
 }
 
-export function dimensionBodyHtml(document: PlotDocument, sheet: Sheet, shape: Shape): string {
+export function dimensionBodyHtml(document: PlotDocument, sheet: Sheet, shape: Shape, facts = ""): string {
   if (shape.geom.kind !== "dimension") {
     return "";
   }
@@ -97,7 +97,7 @@ export function dimensionBodyHtml(document: PlotDocument, sheet: Sheet, shape: S
     // With nothing to unlink it reads as plain words, as Length does, not as a field.
     row("Linked", unlink ? `<div class="pp-joined"><span class="pp-static">${tieWord(geom)}</span>${unlink}</div>` : `<span class="pp-static">${tieWord(geom)}</span>`),
   ].join("");
-  return `${section("selection", "Selection", selection, `<span class="pp-kind">${geom.measure ? `${MEASURE_WORD[geom.measure]} dimension` : "Dimension"}</span>`)}${section("style", "Style", styleRows(geom, target, geom.measure === "angle" ? (geom.roundDeg ?? 1) : null) + offset)}${section("properties", "Properties", props)}<div class="pp-actions"><button type="button" class="pp-btn" data-forward="[data-delete-selected]">${icon("trash", 14)}Delete</button></div>`;
+  return `${section("selection", "Selection", selection, `<span class="pp-kind">${geom.measure ? `${MEASURE_WORD[geom.measure]} dimension` : "Dimension"}</span>`)}${facts}${section("style", "Style", styleRows(geom, target, geom.measure === "angle" ? (geom.roundDeg ?? 1) : null) + offset)}${section("properties", "Properties", props)}<div class="pp-actions"><button type="button" class="pp-btn" data-forward="[data-delete-selected]">${icon("trash", 14)}Delete</button></div>`;
 }
 
 export function nextDimensionHtml(): string {

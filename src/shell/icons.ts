@@ -7,6 +7,7 @@
  * built chrome and the accepted visual contract draw the same glyphs.
  */
 
+import { MENU_SYMBOLS, type MenuIconName } from "./menu-icons.ts";
 import { EDIT_SYMBOLS, type EditIconName } from "./icons-edit.ts";
 
 export type IconName =
@@ -22,12 +23,13 @@ export type IconName =
   | "bookmarkPlus" | "pencil" | "arrowUp" | "arrowDown" | "map"
   | "splitColumns" | "splitRows" | "splitQuad" | "wholeSet" | "layoutGrid" | "expand" | "collapse" | "pipette"
   | "crosshair" | "draftingCompass" | "sort" | "crop" | "sparkle" | "users" | "user" | "bold" | "annotations"
-  | "clipboard" | "clock" | "share" | "person" | "settings" | "logIn" | "logOut" | "link" | "expandMenu" | "panelRight" | "pin"
+  | "clipboard" | "clock" | "share" | "person" | "settings" | "logIn" | "logOut" | "link" | "expandMenu" | "panelRight" | "toolbars" | "pin"
   // One icon for one thing (SUITE-RULES): each File and Share row has its own glyph (#755, #832).
   | "projectSettings" | "folderPlus" | "cloudDownload" | "cloudUpload" | "driveUpload" | "fieldChanges" | "importIn" | "sendSurvey" | "sendWalkthru" | "cable"
   | "filePdf" | "presentation" | "fileSpreadsheet" | "workflow" | "refresh" | "package" | "backup" | "fileCad"
   // Home's Documents list, Survey's glyphs (KAL-907 round 4): Filter, Select and Done, Labels, Download, Tiles.
   | "filter" | "listChecks" | "listChecksDone" | "tag" | "download" | "pages"
+  | MenuIconName
   | SurveyIconName;
 /**
  * KAL-907 round 5: Survey's own Home glyphs (src/Icons.jsx), path for path
@@ -39,7 +41,7 @@ export type SurveyIconName =
   | "sDoc" | "sFolder" | "sTemplate" | "sClock" | "sChevRight" | "sChevDown" | "sTag" | "sSearch" | "sDownload" | "sUpload"
   | "sPlus" | "sFilter" | "sListChecks" | "sListDone" | "sListView" | "sPages" | "sCheck" | "sMore" | "sClose" | "sSettings"
   | "sCloud" | "sMonitorDown" | "sKeyboard" | "sInfo" | "sSignout" | "sEdit" | "sTrash" | "sShare" | "sDuplicate" | "sMoveTo" | "sCopy"
-  | "sMenu" | "sGrip" | "sUsers" | "sHomeTab" | "sOpen" | "sRestore" | "sLink";
+  | "sMenu" | "sGrip" | "sUsers" | "sHomeTab" | "sOpen" | "sRestore" | "sLink" | "sPaste" | "sLock" | "sLockOpen" | "sOffline";
 // Layers 2: Don't print, and hide in this view only.
 export type LayerIconName = "printOff" | "viewEye" | "viewEyeOff";
 
@@ -87,6 +89,10 @@ export const SURVEY_SYMBOLS: Readonly<Record<SurveyIconName, string>> = {
   // Survey's homeTab is drawn on a 192 grid at stroke 12 (= 1.5 on 24); here scaled to the 24 grid.
   sHomeTab: `<path${W} stroke-miterlimit="5" d="M5.217 20.017v-7.4H2.75L12 3.983l9.25 8.634h-2.467v7.4H13.85v-5.55h-3.7v5.55z"/>`,
   sOpen: `<path${W} d="M15 3h6v6M10 14 21 3M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/>`,
+  sPaste: `<rect${W} x="8" y="2" width="8" height="4" rx="0.44"/><path${W} d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/>`,
+  sLock: `<rect${W} x="4" y="11" width="16" height="10" rx="1.11"/><path${W} d="M8 11V7A4 4 0 0 1 16 7V11"/>`,
+  sLockOpen: `<rect${W} x="4" y="11" width="16" height="10" rx="1.11"/><path${W} d="M8 11V7A4 4 0 0 1 15.75 5.6"/>`,
+  sOffline: `<path${W} d="M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z"/><path${W} d="M12 8v8"/><path${W} d="M8.5 12.5 12 16l3.5-3.5"/>`,
   sRestore: `<path${W} d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path${W} d="M3 3v5h5"/>`,
   sLink: `<path${W} d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path${W} d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/>`,
 };
@@ -96,8 +102,10 @@ const SYMBOLS: Readonly<Record<IconName, string>> = {
   // The suite's one Annotations glyph (SUITE-RULES, "One icon for one thing"):
   // a list led by a circle, a square and a triangle, as Survey and Walkthru draw it.
   annotations: `<circle cx="5.5" cy="5.75" r="2.25"/><rect x="3.25" y="9.75" width="4.5" height="4.5" rx="0.5"/><path d="M5.5 16.5 7.9 20.75H3.1Z"/><path d="M11 6h9.5M11 12h9.5M11 18.5h9.5"/>`,
-  // Lucide history and list.
-  history: `<path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l4 2"/>`,
+  // The left rail's foot: Survey's ToolbarsGlyph (ToolbarsMenu.jsx), a window with its top bar.
+  toolbars: `<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18M7 6.5h4"/>`,
+  // Survey's history (src/Icons.jsx), then Lucide's list.
+  history: `<path d="M3.0156 10H7M3.0156 10V6M3.0156 10L6.34315 6.34315C9.46734 3.21895 14.5327 3.21895 17.6569 6.34315C20.781 9.46734 20.781 14.5327 17.6569 17.6569C14.5327 20.781 9.46734 20.781 6.34315 17.6569C5.55928 16.873 4.97209 15.9669 4.58158 15M12 9V13L15 14.5"/>`,
   // Lucide clipboard-list, for the Typicals panel: numbered install details.
   typical: `<rect width="8" height="4" x="8" y="2" rx="1" ry="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><path d="M12 11h4"/><path d="M12 16h4"/><path d="M8 11h.01"/><path d="M8 16h.01"/>`,
   // Lucide pipette, for the color popover's eyedropper.
@@ -160,7 +168,8 @@ const SYMBOLS: Readonly<Record<IconName, string>> = {
   notes: `<path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v5h5"/><path d="M16 13H8"/><path d="M16 17H8"/>`,
   marker: `<path d="M20 10c0 5-5.5 10.2-7.4 11.8a1 1 0 0 1-1.2 0C9.5 20.2 4 15 4 10a8 8 0 0 1 16 0"/><circle cx="12" cy="10" r="3"/>`,
   view: `<rect x="3" y="4" width="18" height="16" rx="1"/><rect x="6" y="7" width="9" height="7"/>`,
-  eraser: `<path d="m7 21-4.3-4.3c-1-1-1-2.5 0-3.4l9.6-9.6c1-1 2.5-1 3.4 0l5.6 5.6c1 1 1 2.5 0 3.4L13 21"/><path d="M22 21H7"/><path d="m5 11 9 9"/>`,
+  // Survey's eraser (src/Icons.jsx): a block on its corner with the sleeve line across it.
+  eraser: `<g transform="rotate(225 12 12)"><rect x="7" y="4" width="10" height="16" rx="1.11"/><path d="M7 10h10"/></g>`,
   trim: `<path d="M20 4 8.1 15.9"/><path d="M14.5 14.5 20 20"/><path d="M8.1 8.1 12 12"/><circle cx="6" cy="6" r="3"/><circle cx="6" cy="18" r="3"/>`,
   group: `<rect x="3" y="3" width="12" height="12" rx="1"/><path d="M9 21h12V9"/>`,
   ungroup: `<rect x="3" y="3" width="8" height="8" rx="1"/><rect x="13" y="13" width="8" height="8" rx="1"/>`,
@@ -290,6 +299,7 @@ const SYMBOLS: Readonly<Record<IconName, string>> = {
   download: `<path d="M21 15V19C21 19.5304 20.7893 20.0391 20.4142 20.4142C20.0391 20.7893 19.5304 21 19 21H5C4.46957 21 3.96086 20.7893 3.58579 20.4142C3.21071 20.0391 3 19.5304 3 19V15"/><path d="M7 10L12 15L17 10"/><path d="M12 15V3"/>`,
   pages: `<rect x="3" y="5.5" width="9" height="13" rx="1"/><rect x="12" y="5.5" width="9" height="13" rx="1"/>`,
   ...EDIT_SYMBOLS,
+  ...MENU_SYMBOLS,
   ...SURVEY_SYMBOLS,
 };
 

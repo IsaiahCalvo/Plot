@@ -1,3 +1,4 @@
+import { NAME_PX } from "../shell/whole-set-layout.ts";
 import type { PlotDocument, Sheet } from "../document/model.ts";
 import { findSheet } from "../document/sheet.ts";
 import { PX_PER_IN } from "./camera.ts";
@@ -38,11 +39,11 @@ function pageStyles(): CSSStyleSheet[] {
 }
 
 /** A page's name is this tall on screen. */
-const LABEL_PX = 18;
+const LABEL_PX = NAME_PX.full;
 /** The least gap between a name and the page above it; less, and the name is cut to fit. */
-const LABEL_CLEAR_PX = 10;
+const LABEL_CLEAR_PX = NAME_PX.clear;
 /** Shorter than this, a name can't be read, so it leaves. */
-const LABEL_MIN_PX = 12;
+const LABEL_MIN_PX = NAME_PX.least;
 
 /** Below this zoom a page shows a small copy of its plan's bitmap. */
 const THUMB_BELOW = 0.25;

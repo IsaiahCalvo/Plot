@@ -10,7 +10,7 @@ import { gridPlacements } from "./edit-grid-array.ts";
 import { pathArrayOn, type PathEnds, type PathRef } from "./edit-path-array.ts";
 import { extendShapeOn } from "./edit-extend.ts";
 import { lengthenShapeOn, type LengthenMode } from "./edit-lengthen.ts";
-import { matchPropsOn } from "./edit-matchprop.ts";
+import { matchPropsOn, pasteFormatOn, type MarkFormat } from "./edit-matchprop.ts";
 import { overkillOn, type OverkillOptions } from "./edit-overkill.ts";
 import { stretchPicks } from "./edit-stretch.ts";
 import { textCaseOn, textCountOn, type TextCase, type TextCountOptions } from "./text-tools.ts";
@@ -60,6 +60,8 @@ export type EditVerb =
   | { readonly verb: "lengthen"; readonly shapeId: string; readonly point: Point; readonly mode: LengthenMode; readonly value: number }
   /** AutoCAD's MATCHPROP: `shapeId` takes the Layer, outline and Fill of `sourceId` (edit-matchprop.ts). */
   | { readonly verb: "matchProps"; readonly shapeId: string; readonly sourceId: string }
+  /** Paste format: the picked marks take a copied line, Fill and arrowheads (edit-matchprop.ts). */
+  | { readonly verb: "pasteFormat"; readonly items: readonly PickItem[]; readonly format: MarkFormat }
   | { readonly verb: "join"; readonly items: readonly PickItem[] }
   | { readonly verb: "explode"; readonly items: readonly PickItem[] }
   | { readonly verb: "overkill"; readonly items: readonly PickItem[]; readonly options: OverkillOptions }
@@ -81,7 +83,7 @@ type Context = { sheet: Sheet; devices: readonly Device[]; stencil: Stencil; lay
 
 const WORD: Readonly<Record<EditVerbName, string>> = {
   move: "move", copy: "copy", stretch: "stretch", rotate: "rotate", scale: "scale", mirror: "mirror", array: "array", polar: "array",
-  align: "align", match: "line up", arrange: "arrange", drawOrder: "arrange", extend: "extend", lengthen: "lengthen", matchProps: "match properties", join: "join", explode: "explode", overkill: "clean up", break: "break", divide: "divide", paste: "paste", pathArray: "place along a path", textCase: "change the case of", textCount: "number",
+  align: "align", match: "line up", arrange: "arrange", drawOrder: "arrange", extend: "extend", lengthen: "lengthen", matchProps: "match properties", pasteFormat: "paste the format on", join: "join", explode: "explode", overkill: "clean up", break: "break", divide: "divide", paste: "paste", pathArray: "place along a path", textCase: "change the case of", textCount: "number",
 };
 
 function outcome(result: EditResult): EditOutcome {
@@ -140,6 +142,11 @@ export function applyEditVerb(ctx: Context, edit: EditVerb): EditOutcome {
   if (edit.verb === "drawOrder") {
     const sheet = orderKindOn(ctx.sheet, edit.to, (layerId) => isLayerLocked(ctx.sheet.layerStates, layerId));
     return { sheet, devices: ctx.devices, items: [...edit.items] };
+  }
+  if (edit.verb === "pasteFormat") {
+    const picks = picksOn(ctx.sheet, ctx.devices, edit.items);
+    refuseLockedPicks(ctx.sheet, ctx.layers, { shapes: picks.shapes, devices: [] }, verb);
+    return { sheet: pasteFormatOn(ctx.sheet, picks.shapes.map((shape) => shape.id), edit.format), devices: ctx.devices, items: [...edit.items] };
   }
   if (edit.verb === "textCase" || edit.verb === "textCount") {
     const ids = edit.items.filter((item) => item.kind === "shape").map((item) => item.id);

@@ -1,8 +1,9 @@
+import { isShapeLocked } from "../document/mark-facts.ts";
 import { planTextNow } from "../document/plan-text-read.ts";
 import { endTangent, hasArcs, polylineSvgPath, tangentBulge } from "../document/polyline-arcs.ts";
 import { polylineDraft, setPolylineArc } from "./polyline-command.ts";
 import { wordHighlight, type WordBand } from "../document/word-highlight.ts";
-import { steadyInk } from "../document/ink-steady.ts";
+import { smoothInk } from "../document/ink-steady.ts";
 import { letterLayoutOf, type LetterLayout } from "../document/letter-line.ts";
 import { editPromptText, isEditTool, type EditTool, type NewEditTool } from "./edit-spec.ts";
 import { editSession, promptNow } from "./edit-state.ts";
@@ -14,8 +15,12 @@ import { selectionItems, type PickItem } from "../document/select.ts";
 
 import { viewportBoxInches } from "../document/sheet.ts";
 import { apertureInches, snapOverride, snapPoint, type SnapAxis, type SnapHit } from "../document/snap.ts";
-import { calloutAnchor, calloutLeaderRuns, DEFAULT_ARROW_IN, DEFAULT_WEIGHT_IN, defaultStroke, geomSegments, HIGHLIGHTER_STROKE, isClosedGeom, shapeTurnDeg, textCorners } from "../document/shapes.ts";
-import { arcFromConstruction, circleFromConstruction, type ArcConstruction, type CircleConstruction, type Shape, type ShapeGeom, type StrokeStyle } from "../document/shapes.ts";
+import { calloutAnchor, calloutLeaderRuns, DEFAULT_ARROW_IN, DEFAULT_WEIGHT_IN, defaultStroke, DRAWN_HEADS, geomSegments, isClosedGeom, shapeTurnDeg, textCorners } from "../document/shapes.ts";
+import { drawnDash } from "../document/dash-presets.ts";
+import { paintForTool } from "../document/tool-settings.ts";
+import { toolSettings } from "./tool-settings-client.ts";
+import { ellipseInBox, squareBoxEnd } from "../document/ellipse.ts";
+import { arcFromConstruction, ellipseFromConstruction, type ArcConstruction, type CircleConstruction, type Shape, type ShapeGeom, type StrokeStyle } from "../document/shapes.ts";
 import { cloudOutline } from "../document/cloud.ts";
 import { cloudBorderD, drawsCloud } from "../document/cloud-border.ts";
 import { cloudDeltaSvg } from "../document/cloud-delta.ts";
@@ -38,6 +43,7 @@ import {
   headSizeIn,
   insetEnd,
   screenPxToUserUnits,
+  openHeadPoints,
   solidHeadPoints,
   type DragOutTool,
 } from "../document/drawing-geometry.ts";
@@ -160,7 +166,7 @@ export type DrawCommit =
   | { readonly type: "drawZoneDivider"; readonly a: Point; readonly b: Point }
   | { readonly type: "drawMatchLine"; readonly a: Point; readonly b: Point }
   | { readonly type: "drawWalls"; readonly points: readonly Point[]; readonly closed: boolean; readonly thicknessIn: number | null }
-  | { readonly type: "drawArrow"; readonly a: Point; readonly b: Point; readonly stroke: StrokeStyle }
+  | { readonly type: "drawArrow"; readonly a: Point; readonly b: Point; readonly stroke: StrokeStyle; readonly heads: typeof DRAWN_HEADS }
   | { readonly type: "drawPolyline"; readonly points: readonly Point[]; readonly stroke: StrokeStyle; readonly bulges?: readonly number[] }
   | { readonly type: "drawPolygon"; readonly points: readonly Point[]; readonly stroke: StrokeStyle; readonly traceAxisDeg?: number }
   | { readonly type: "drawRectangle"; readonly a: Point; readonly b: Point; readonly stroke: StrokeStyle; readonly turnDeg?: number }
@@ -307,10 +313,10 @@ const DRAW_LABEL: { readonly [Tool in DrawTool]: string } = {
   polyline: "Polyline",
   polygon: "Polygon",
   rectangle: "Rectangle",
-  circle: "Circle",
+  circle: "Ellipse",
   arc: "Arc",
   pen: "Pen",
-  freehand: "Freehand",
+  freehand: "Pen",
   spline: "Spline",
   cloud: "Cloud",
   text: "Text",
@@ -335,9 +341,9 @@ export function renderDrawToolsHtml(input: {
   const drawActive = isDrawTool(input.tool);
   const constructions =
     input.tool === "circle"
-      ? `<label class="draw-construct" data-draw-construct="circle">Circle
+      ? `<label class="draw-construct" data-draw-construct="circle">Ellipse
           <select data-circle-construction>
-            ${(["radius", "diameter", "2point", "3point"] as const)
+            ${(["box", "radius", "diameter", "2point", "3point"] as const)
               .map((item) => `<option value="${item}" ${input.circle === item ? "selected" : ""}>${circleLabel(item)}</option>`)
               .join("")}
           </select>
@@ -359,10 +365,9 @@ export function renderDrawToolsHtml(input: {
         ${btn("polyline", "Polyline")}
         ${btn("polygon", "Polygon")}
         ${btn("rectangle", "Rectangle")}
-        ${btn("circle", "Circle")}
+        ${btn("circle", "Ellipse")}
         ${btn("arc", "Arc")}
         ${btn("pen", "Pen", "P")}
-        ${btn("freehand", "Freehand")}
         ${btn("cloud", "Cloud", "Q")}
         ${btn("text", "Text")}
         ${btn("callout", "Callout")}
@@ -389,6 +394,9 @@ export function renderDrawToolsHtml(input: {
 }
 
 function circleLabel(kind: CircleConstruction): string {
+  if (kind === "box") {
+    return "Box";
+  }
   if (kind === "radius") {
     return "Radius";
   }
@@ -459,6 +467,7 @@ export function commandPrompt(tool: DeskTool, pending: number): string {
     return pending ? "Pick the start" : "Pick an annotation";
   }
   if (tool === "circle") {
+    if (session?.circle === "box") return pending ? "Set the other corner. Hold Shift for a true circle" : "Drag its box, or click the first corner";
     return pending ? "Set the radius" : "Set the center";
   }
   // A text box or callout opens on placement; while typing, the prompt says so (critique 5, #582).
@@ -756,7 +765,8 @@ export function drawHint(tool: DeskTool, pending: number): string {
     return pending ? `Rectangle · Click the opposite corner${square} · Esc cancels` : `Rectangle · Click two corners${square}`;
   }
   if (tool === "circle") {
-    return pending ? "Circle · Click the next point · Esc cancels" : "Circle · Pick a method, then click in the Viewport";
+    if (session?.circle === "box") return pending ? "Ellipse · Click the other corner · Shift for a true circle · Esc cancels" : "Ellipse · Drag its box, corner to corner · Shift for a true circle";
+    return pending ? "Ellipse · Click the next point · Esc cancels" : "Ellipse · Pick a method, then click in the Viewport";
   }
   if (tool === "arc") {
     return pending ? "Arc · Click the next point · Esc cancels" : "Arc · Pick 3-point or center, start, end";
@@ -802,7 +812,7 @@ function screenFloor(zoom: number, screenPx: number): number {
 const INK_ZOOM = 1;
 
 function strokeAttrs(stroke: StrokeStyle, px: number, zoom: number, inkVar = false): string {
-  const dash = stroke.dash.map((item) => item * px).join(" ");
+  const dash = drawnDash(stroke).map((item) => item * px).join(" ");
   // A line draws at its own paper weight, held to 1 screen px so a hairline
   // still shows. Picking it turns it blue but keeps its width: a thicker
   // floor while picked hid every Stroke pick he made (control sweep, 2026-10-06).
@@ -831,6 +841,12 @@ function arrowHead(from: Point, to: Point, weightIn: number, px: number, color: 
   if (style === "openCircle") {
     const width = Math.max(weightIn * px, screenFloor(zoom, 1));
     return `<circle class="shape-head" cx="${to.xIn * px}" cy="${to.yIn * px}" r="${(size / 2) * px}" fill="none" stroke="${escapeAttr(color)}" stroke-width="${width}" />`;
+  }
+  if (style === "vShape") {
+    const width = Math.max(weightIn * px, screenFloor(zoom, 1));
+    const lengthIn = Math.hypot(to.xIn - from.xIn, to.yIn - from.yIn);
+    const d = pathFromPoints(openHeadPoints({ at: to, angleRad: angle, weightIn, lengthIn }), px, false);
+    return `<path class="shape-head" d="${d}" fill="none" stroke="${escapeAttr(color)}" stroke-width="${width}" stroke-linecap="round" stroke-linejoin="round" />`;
   }
   const points = solidHeadPoints({ at: to, angleRad: angle, sizeIn: size })
     .map((point) => `${point.xIn * px},${point.yIn * px}`)
@@ -955,8 +971,8 @@ export function svgForShape(shape: Shape, px: number, selected: boolean, zoom = 
     visible = `<path ${attrs} d="${d}" />`;
     extras = `<path ${hit} d="${d}" />`;
   } else if (geom.kind === "curve") {
-    const d = cubicPath(geom.cubics, px);
-    visible = `<path ${attrs} d="${d}" />`;
+    const d = geom.ellipse ? `${cubicPath(geom.cubics, px)} Z` : cubicPath(geom.cubics, px);
+    visible = `${geom.ellipse ? shapeFillSvg(shape, px) : ""}<path ${attrs} d="${d}" />`;
     extras = `<path ${hit} d="${d}" />`;
   } else if (geom.kind === "cloud") {
     const d = pathFromPoints(cloudOutline(geom.a, geom.b, geom.points), px, true);
@@ -1049,6 +1065,12 @@ const KIT_SHAPES: ReadonlySet<string> = new Set(["square", "bar-h", "bar-v", "ro
 export function selectFrameSvg(inner: Box, px: number, zoom: number): string {
   const box = kitFrame(inner);
   return `<rect class="select-frame kit-frame" x="${box.xIn * px}" y="${box.yIn * px}" width="${box.widthIn * px}" height="${box.heightIn * px}" stroke-width="${handleSize(2, zoom)}" stroke-dasharray="${handleSize(4, zoom)} ${handleSize(4, zoom)}" />`;
+}
+
+function lockedFrame(shape: Shape, px: number, zoom: number): string {
+  const { box, deg } = shapeFrame(shape);
+  const frame = selectFrameSvg(box, px, zoom);
+  return deg ? `<g transform="rotate(${deg} ${(box.xIn + box.widthIn / 2) * px} ${(box.yIn + box.heightIn / 2) * px})">${frame}</g>` : frame;
 }
 
 function svgForHandle(shapeId: string, handle: Handle, px: number, zoom: number, picked = false, padPx = 16): string {
@@ -1208,8 +1230,9 @@ export function renderShapeHandlesHtml(input: { sheet: Sheet; selection: PlotSel
   const items = selectionItems(input.selection);
   const view = viewportBoxInches(input.sheet);
   const zoom = input.zoom ?? 1;
-  const picked = items.length === 1 && items[0]!.kind === "shape" ? input.sheet.shapes.find((shape) => shape.id === items[0]!.id && !shape.wipeout && !isLayerHidden(input.sheet.layerStates, shape.layerId) && !isLayerLocked(input.sheet.layerStates, shape.layerId)) : undefined;
-  const handles = picked ? svgForHandles(picked, input.pxPerIn, zoom).replace('<g class="handle-layer"', `<g class="handle-layer" data-shape-id="${escapeAttr(picked.id)}"`) : "";
+  const picked = items.length === 1 && items[0]!.kind === "shape" ? input.sheet.shapes.find((shape) => shape.id === items[0]!.id && !shape.wipeout && !isLayerHidden(input.sheet.layerStates, shape.layerId)) : undefined;
+  // A locked mark shows the pick's frame and no grips: it is picked, and nothing on it can be dragged.
+  const handles = picked && isShapeLocked(input.sheet, picked) ? `<g class="handle-layer is-locked" data-shape-id="${escapeAttr(picked.id)}">${lockedFrame(picked, input.pxPerIn, zoom)}</g>` : picked ? svgForHandles(picked, input.pxPerIn, zoom).replace('<g class="handle-layer"', `<g class="handle-layer" data-shape-id="${escapeAttr(picked.id)}"`) : "";
   return `<svg class="shape-layer shape-handles" data-shape-handles viewBox="0 0 ${view.w * input.pxPerIn} ${view.h * input.pxPerIn}" aria-hidden="true">${handles}</svg>`;
 }
 
@@ -1382,6 +1405,18 @@ function typedLeaderSvg(typed: { tip: Point; origin: Point }, stroke: StrokeStyl
   return svgForShape({ id: "draft", layerId: "layer-shapes", stroke, geom }, PX_PER_IN, false, zoom);
 }
 
+/** The fill and the cloud border the annotation being drawn will have, so it looks as it will. */
+function draftLookOf(tool: DrawTool): Pick<Shape, "fill" | "border"> {
+  if (tool !== "rectangle" && tool !== "circle" && tool !== "polygon" && tool !== "cloud") return {};
+  const { fill, border } = paintForTool(toolSettings(), tool);
+  return { ...(fill ? { fill } : {}), ...(border && tool !== "cloud" ? { border } : {}) };
+}
+
+/** A Highlighter's ink always lets the plan show through it. */
+function inkOf(input: { readonly tool: DrawTool; readonly stroke: StrokeStyle }): StrokeStyle {
+  return input.tool === "highlighter" ? { ...paintForTool(toolSettings(), "highlighter").stroke, blend: "multiply" } : input.stroke;
+}
+
 export function paintDrawOverlay(overlay: SVGSVGElement, sheet: Sheet, live: DrawSession | null, zoom = 1): void {
   const view = viewportBoxInches(sheet);
   overlay.setAttribute("viewBox", `0 0 ${view.w * PX_PER_IN} ${view.h * PX_PER_IN}`);
@@ -1411,6 +1446,7 @@ export function paintDrawOverlay(overlay: SVGSVGElement, sheet: Sheet, live: Dra
       id: "draft",
       layerId: "layer-shapes",
       stroke,
+      ...draftLookOf(live.tool),
       geom:
         live.tool === "rectangle" || live.tool === "view" || live.tool === "cloud" || live.tool === "text"
           ? live.tool === "cloud"
@@ -1427,7 +1463,7 @@ export function paintDrawOverlay(overlay: SVGSVGElement, sheet: Sheet, live: Dra
           : live.tool === "pen" || live.tool === "highlighter"
             ? live.inkShape
               ? inkShapeGeom(live.inkShape)
-              : { kind: "pen", points: pts }
+              : { kind: "pen", points: smoothInk(pts, 96 * Math.max(zoom, 0.04)) }
             : live.tool === "freehand"
               ? { kind: "polyline", points: pts, closed: false }
           : live.tool === "circle" && pts.length >= neededPoints(live)
@@ -1437,7 +1473,7 @@ export function paintDrawOverlay(overlay: SVGSVGElement, sheet: Sheet, live: Dra
               : live.tool === "polygon"
                 ? { kind: "polyline", points: pts, closed: pts.length >= 3 }
                 : live.tool === "arrow"
-                  ? { kind: "arrow", a: pts[0]!, b: pts[pts.length - 1]!, mid: null, heads: { start: false, end: true, sizeIn: DEFAULT_ARROW_IN } }
+                  ? { kind: "arrow", a: pts[0]!, b: pts[pts.length - 1]!, mid: null, heads: { ...DRAWN_HEADS, sizeIn: DEFAULT_ARROW_IN } }
                   : { kind: "polyline", points: pts, closed: false, ...draftBulges(live, pts) },
     };
     overlay.insertAdjacentHTML("beforeend", svgForShape(draft, PX_PER_IN, false, zoom));
@@ -1477,7 +1513,7 @@ function draftFeedbackSvg(sheet: Sheet, live: DrawSession, pts: readonly Point[]
       const [a, b, c] = turnedRectangleCorners(pts[0]!, last, turn);
       const middle = { xIn: (a!.xIn + c!.xIn) / 2, yIn: (a!.yIn + c!.yIn) / 2 };
       parts.push(sidePillSvg(a!, b!, middle, zoom, scale), sidePillSvg(b!, c!, middle, zoom, scale));
-    } else if (live.tool === "rectangle" || live.tool === "view" || live.tool === "cloud" || live.tool === "text") {
+    } else if (live.tool === "rectangle" || live.tool === "view" || live.tool === "cloud" || live.tool === "text" || (live.tool === "circle" && live.circle === "box")) {
       parts.push(boxPillsSvg(pts[0]!, last, zoom, scale));
     } else if (live.tool === "circle" && live.circle === "radius") {
       parts.push(segmentPillsSvg(pts[0]!, last, zoom, scale));
@@ -1535,7 +1571,8 @@ function splinePreview(pts: Point[]): Shape["geom"] {
 
 function circlePreview(live: DrawSession, pts: Point[]): Shape["geom"] {
   try {
-    return circleFromConstruction(live.circle, pts);
+    if (live.circle === "box") return ellipseInBox(pts[0]!, pts[1]!);
+    return ellipseFromConstruction(live.circle, pts);
   } catch {
     return { kind: "polyline", points: pts, closed: false };
   }
@@ -1573,14 +1610,13 @@ export function ensureDrawSession(input: {
       snap: null,
       circle: input.circle,
       arc: input.arc,
-      // The Highlighter keeps its own ink, whatever the line style is set to.
-      stroke: input.tool === "highlighter" ? HIGHLIGHTER_STROKE : input.stroke,
+      stroke: inkOf(input),
       drag: null,
     };
   } else {
     session.circle = input.circle;
     session.arc = input.arc;
-    session.stroke = input.tool === "highlighter" ? HIGHLIGHTER_STROKE : input.stroke;
+    session.stroke = inkOf(input);
   }
   return session;
 }
@@ -1847,6 +1883,11 @@ export function resolveDrawPoint(input: {
       hit = settled.hit;
     }
   }
+  // Survey's Shift on a Rectangle or an Ellipse: a true square or circle.
+  if (input.shift && from && live && squaresWithShift(live)) {
+    point = squareBoxEnd(from, point);
+    hit = null;
+  }
   // A Plot pull (a corner of this run, the photo's edge) took the point off the guide.
   const shown = lastTrack();
   if (shown && !samePoint(shown.point, point, 1e-9)) dropTrack();
@@ -1856,6 +1897,13 @@ export function resolveDrawPoint(input: {
     live.snap = hit;
   }
   return { point, snap: hit };
+}
+
+/** The tools drawn as a box from corner to corner that Shift holds square, as in Survey. */
+function squaresWithShift(live: DrawSession): boolean {
+  if (live.points.length !== 1) return false;
+  if (live.tool === "circle") return live.circle === "box";
+  return live.tool === "rectangle" && !rectangleByThree(live.tool) && !rectangleTurnNow(live);
 }
 
 /** The middle of the Device glyph under the pointer on this Sheet, if any. */
@@ -2006,7 +2054,7 @@ export function finishDraw(closeSpline = false): DrawCommit | null {
     return commit;
   }
   if (tool === "arrow" && pts[0] && pts[1]) {
-    const commit = { type: "drawArrow" as const, a: pts[0], b: pts[1], stroke };
+    const commit = { type: "drawArrow" as const, a: pts[0], b: pts[1], stroke, heads: DRAWN_HEADS };
     resetDrawSession();
     return commit;
   }
@@ -2086,7 +2134,7 @@ export function finishDraw(closeSpline = false): DrawCommit | null {
       ? inkShapeCommit(shape, stroke)
       : band
         ? { type: "drawPen" as const, points: [band.a, band.b], stroke: { ...stroke, weightIn: band.weightIn } }
-        : { type: "drawPen" as const, points: steadyInk(pts, 96 * Math.max(lastZoom, 0.04)), stroke };
+        : { type: "drawPen" as const, points: smoothInk(pts, 96 * Math.max(lastZoom, 0.04)), stroke };
     resetDrawSession();
     return commit;
   }

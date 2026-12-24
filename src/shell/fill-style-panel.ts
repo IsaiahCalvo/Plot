@@ -7,16 +7,22 @@ import { hatchPreviewSvg } from "./fill-type-menu.ts";
 import { ppKit } from "./selection-panel.ts";
 import { installFillStyleListeners } from "./fill-style-bind.ts";
 import type { ByLayerPart } from "../document/layer-style.ts";
+import { canCloud } from "../document/cloud-border.ts";
+import { commonPt, weightInOf, WEIGHTS_PT } from "../document/line-weight.ts";
+import { lineButtonHtml } from "./line-card.ts";
+import { lookAttr, lookOfShapes, styleKeyOf, type StyleLook } from "./style-swatch.ts";
 
 /**
  * The Style section's Fill and Outline rows, Rayon's way: a color swatch and
  * a compact type control on one line. Fill is [swatch][None/Solid/pattern ▾],
  * with Scale and Angle on one line under it when the fill is a hatch. Outline
- * is [swatch][weight][dash]. One set of rows serves one Shape, many Shapes and
+ * is [swatch][line ▾], a card with Survey's widths, opacity and styles
+ * (line-card.ts). One set of rows serves one Shape, many Shapes and
  * Walls; every change is one `setShapeStyle` step (fill-style-bind.ts).
  */
 
-export const OUTLINE_WEIGHTS: readonly number[] = [0.008, 0.01, 0.012, 0.015, 0.02, 0.03, 0.05];
+/** Survey's widths up to 12 pt, in inches of the printed line. */
+export const OUTLINE_WEIGHTS: readonly number[] = WEIGHTS_PT.slice(0, 8).map(weightInOf);
 export const OUTLINE_DASHES = DASH_PRESETS;
 /** The weight or dash choice that follows the Layer. */
 export const LAYER_CHOICE = "layer";
@@ -51,19 +57,20 @@ function typeLabelHtml(style: FillStyle | null): string {
 export function fillRowsHtml(shapes: readonly Shape[]): string {
   const able = shapes.filter(canFill);
   if (able.length === 0) return "";
-  return fillRowsFor(able.map(fillOf), `data-fs-ids="${ppKit.esc(able.map((shape) => shape.id).join(","))}"`, ppKit.canEdit() ? "" : "disabled");
+  return fillRowsFor(able.map(fillOf), `data-fs-ids="${ppKit.esc(able.map((shape) => shape.id).join(","))}"`, ppKit.canEdit() ? "" : "disabled", lookOfShapes(able));
 }
 
 /** Fill rows for any list of fills; `target` names what they write to (data-fs-ids or data-fs-tool). */
-export function fillRowsFor(fills: readonly FillStyle[], target: string, off: string): string {
+export function fillRowsFor(fills: readonly FillStyle[], target: string, off: string, look?: StyleLook): string {
   installFillStyleListeners();
+  const shown = look ? `data-fs-side="fill" ${lookAttr(look)}` : "";
   // The type reads one name when every pick shares its kind and pattern; color, scale and angle may differ.
   const style = common(fills, (f) => (f.kind === "hatch" ? `hatch:${f.pattern}` : f.kind));
   const colors = fills.filter((f): f is Exclude<FillStyle, { kind: "none" }> => f.kind !== "none").map((f) => f.color);
   const color = fills.every((f) => f.kind === "none") ? "none" : common(colors);
   const swatch = color === "none"
-    ? `<button type="button" class="fs-swatch is-none" data-fs-swatch="fill" ${target} data-fs-color="" aria-label="Fill color: none" title="Fill color: none. Pick one to fill it." ${off}></button>`
-    : swatchHtml("fill", target, color, "Fill color", off, common(fills.map((f) => (f.kind === "none" ? 1 : (f.opacity ?? 1)))));
+    ? `<button type="button" class="fs-swatch is-none" data-fs-swatch="fill" ${target} data-fs-color="" aria-label="Fill color: none" title="Fill color: none. Pick one to fill it." ${shown} ${off}></button>`
+    : swatchHtml("fill", target, color, "Fill color", `${shown} ${off}`, common(fills.map((f) => (f.kind === "none" ? 1 : (f.opacity ?? 1)))));
   const type = `<button type="button" class="fs-type" data-fs-type ${target} data-fs-now="${ppKit.esc(style ? (style.kind === "hatch" ? style.pattern : style.kind) : "")}" aria-haspopup="listbox" aria-label="Fill type" ${off}>${typeLabelHtml(style)}<svg class="pp-caret" viewBox="0 0 12 12" aria-hidden="true"><path d="m3 4.5 3 3 3-3"/></svg></button>`;
   const hatches = fills.filter((f): f is Extract<FillStyle, { kind: "hatch" }> => f.kind === "hatch");
   let hatchRow = "";
@@ -77,12 +84,12 @@ export function fillRowsFor(fills: readonly FillStyle[], target: string, off: st
   return `${ppKit.row("Fill", `<div class="fs-line">${swatch}${type}</div>`)}${hatchRow}`;
 }
 
-/** Outline: color and weight on one line, dash under it, for every picked shape. */
+/** Outline: the color, and one button for the width, opacity and line style, for every picked shape. */
 export function outlineRowHtml(shapes: readonly Shape[]): string {
   if (shapes.length === 0) return "";
   const target = `data-fs-ids="${ppKit.esc(shapes.map((shape) => shape.id).join(","))}"`;
   const off = ppKit.canEdit() ? "" : "disabled";
-  const outline = outlineRowFor(shapes.map((shape) => shape.stroke), target, off);
+  const outline = outlineRowFor(shapes.map((shape) => shape.stroke), target, off, { styles: shapes.map(styleKeyOf), canCloud: shapes.every(canCloud), look: lookOfShapes(shapes) });
   return shapes.every((shape) => letterPath(shape)) ? `${outline}${lettersRowHtml(shapes, target, off)}` : outline;
 }
 
@@ -94,29 +101,27 @@ function lettersRowHtml(shapes: readonly Shape[], target: string, off: string): 
   return ppKit.row("Letters", field);
 }
 
-export function outlineRowFor(strokes: readonly StrokeStyle[], target: string, off: string): string {
+/** `look` gives the color pop-up its sample and `cloud` the Cloud line style; a list of bare strokes has neither. */
+export function outlineRowFor(strokes: readonly StrokeStyle[], target: string, off: string, more: { readonly styles?: readonly string[]; readonly canCloud?: boolean; readonly look?: StyleLook } = {}): string {
   installFillStyleListeners();
   const color = common(strokes.map((stroke) => stroke.color.toLowerCase()));
   // By layer reads as its own choice only when every pick follows the Layer (layer-style.ts).
   const by = (part: ByLayerPart): boolean => strokes.length > 0 && strokes.every((stroke) => stroke.byLayer?.[part]);
-  const weight = by("weight") ? LAYER_CHOICE : common(strokes.map((stroke) => stroke.weightIn), (w) => w.toFixed(4));
-  const dash = by("dash") ? LAYER_CHOICE : common(strokes.map((stroke) => dashKeyOf(stroke.dash)));
-  const own = typeof weight === "number" ? weight : null;
-  const list = own === null || OUTLINE_WEIGHTS.some((w) => Math.abs(w - own) < 5e-4) ? OUTLINE_WEIGHTS : [...OUTLINE_WEIGHTS, own].sort((a, b) => a - b);
-  const weights = [
-    ...(weight === null ? [{ value: "", label: "Mixed", on: true }] : []),
-    { value: LAYER_CHOICE, label: "By layer", on: weight === LAYER_CHOICE },
-    ...list.map((w) => ({ value: String(w), label: `${w.toFixed(3)} in`, on: own !== null && Math.abs(w - own) < 5e-4 })),
-  ];
-  const dashes = [
-    ...(dash === null ? [{ value: "", label: "Mixed", on: true }] : []),
-    { value: LAYER_CHOICE, label: "By layer", on: dash === LAYER_CHOICE },
-    ...OUTLINE_DASHES.map((d) => ({ value: d.key, label: d.label, on: d.key === dash })),
-  ];
-  const weightBox = ppKit.selectBox(`data-fs-weight ${target} ${off}`, weights, "Outline weight");
-  const dashBox = ppKit.selectBox(`data-fs-dash ${target} ${off}`, dashes, "Outline dash");
-  // The dash gets its own row: three controls in the 140 px value column cut every label short.
-  return `${ppKit.row("Outline", `<div class="fs-line">${swatchHtml("line", target, color, by("color") ? "Outline color: By layer" : "Outline color", `${off}${by("color") ? " data-fs-by-layer" : ""}`, common(strokes.map((stroke) => stroke.opacity ?? 1)))}${weightBox}</div>`)}${ppKit.row("Dash", dashBox)}`;
+  const opacity = common(strokes.map((stroke) => stroke.opacity ?? 1));
+  const line = lineButtonHtml(
+    {
+      pt: commonPt(strokes),
+      pct: opacity === null ? null : Math.round(opacity * 100),
+      style: common(more.styles ?? strokes.map((stroke) => dashKeyOf(stroke.dash))),
+      color: color ?? "#888888",
+      byLayer: { weight: by("weight"), dash: by("dash") },
+      canCloud: more.canCloud === true,
+    },
+    target,
+    off,
+  );
+  const extra = `${off}${by("color") ? " data-fs-by-layer" : ""}${more.look ? ` data-fs-side="line" ${lookAttr(more.look)}` : ""}`;
+  return ppKit.row("Outline", `<div class="fs-line">${swatchHtml("line", target, color, by("color") ? "Outline color: By layer" : "Outline color", extra, opacity)}${line}</div>`);
 }
 
 /** Both, as the Style section shows them. */

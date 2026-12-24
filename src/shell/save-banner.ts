@@ -6,8 +6,9 @@
  */
 
 import { glideFrom } from "./flip-glide.ts";
+import { lockedWords, type DocLock } from "./home-locks.ts";
 
-export type BannerKind = "failed" | "conflict" | "readonly" | "damaged";
+export type BannerKind = "failed" | "conflict" | "readonly" | "locked" | "damaged";
 export type BannerAction = { label: string; primary?: boolean; run: () => void };
 
 let host: HTMLElement | null = null;
@@ -72,6 +73,14 @@ export function showBanner(input: { kind: BannerKind; tone: "error" | "info"; te
     }
     el.append(row);
   }
+}
+
+/** Survey's locked note: a strip across the top of the open document that says who signed it off, and when. */
+export function showLockNote(lock: DocLock): void {
+  showBanner({ kind: "locked", tone: "info", text: lockedWords(lock), actions: [] });
+  const strong = document.createElement("strong");
+  strong.textContent = "Document locked. ";
+  host?.querySelector(".save-banner-text:not(:has(strong))")?.prepend(strong);
 }
 
 /** Hide the banner; with a kind, only when that is what it shows. */

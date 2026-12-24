@@ -29,6 +29,7 @@ import { searchCommands } from "../src/shell/command-registry.ts";
 import { renderCanvasReadoutHtml, noteFromToastHtml, renderToastHtml } from "../src/shell/status-strip.ts";
 import { headActionsHtml, renderContextRailHtml, renderPropsHeaderHtml } from "../src/shell/context-rail.ts";
 import { phoneLayerPane, renderLeftSideHtml } from "../src/shell/left-panel.ts";
+import { railFootHtml } from "../src/shell/rail-foot.ts";
 import { renderPhoneBottomBarHtml, renderPhoneFileDrawerHtml, renderPhoneToolsHtml } from "../src/shell/phone-bar.ts";
 import { renderZoomControlHtml } from "../src/shell/zoom-control.ts";
 import { chromeState, resetChromeState, setChromeState, toggleLeftPanel } from "../src/shell/chrome-state.ts";
@@ -119,16 +120,16 @@ describe("the frame's header pieces", () => {
   it("shows the save state as Survey's avatar dot: amber while saving, Survey's words", () => {
     saveState.set("unsaved");
     setSaveDetailsOpen(false);
-    const html = rightPanel();
+    const html = railFootHtml();
     expect(html).toContain('data-save-state="unsaved"');
     expect(html).toContain("save-dot is-unsaved");
     expect(html).not.toContain("save-spin");
     expect(html).toContain('data-tip="Saving..."');
     saveState.set("failed");
-    expect(rightPanel()).toContain('save-dot is-failed');
-    expect(rightPanel()).toContain('data-tip="Not saved"');
+    expect(railFootHtml()).toContain('save-dot is-failed');
+    expect(railFootHtml()).toContain('data-tip="Not saved"');
     saveState.set("saved");
-    const saved = rightPanel();
+    const saved = railFootHtml();
     expect(saved).toContain('save-dot is-saved');
     expect(saved).toContain('data-tip="Up to date"');
     expect(saved).toContain('aria-label="Up to date. Plot saves every change to the job file as you work."');
@@ -137,13 +138,13 @@ describe("the frame's header pieces", () => {
   it("opens the save details dialog in every state (including Up to date) and only sets aria-controls when open", () => {
     saveState.set("saved");
     setSaveDetailsOpen(false);
-    const closed = rightPanel();
+    const closed = railFootHtml();
     expect(closed).not.toContain('class="save-details"');
     expect(closed).not.toContain('aria-controls="save-details"');
     expect(closed).toContain('aria-expanded="false"');
 
     setSaveDetailsOpen(true);
-    const savedOpen = rightPanel();
+    const savedOpen = railFootHtml();
     expect(savedOpen).toContain('class="save-details"');
     expect(savedOpen).toContain('id="save-details"');
     expect(savedOpen).toContain('aria-controls="save-details"');
@@ -154,7 +155,7 @@ describe("the frame's header pieces", () => {
     expect(savedOpen).not.toContain("data-save-retry");
 
     saveState.set("failed");
-    const failedOpen = rightPanel();
+    const failedOpen = railFootHtml();
     expect(failedOpen).toContain('class="save-details"');
     expect(failedOpen).toContain('<h2 class="save-details-title" id="save-details-title">Save status details</h2>');
     expect(failedOpen).toContain('<span class="save-details-word">Not saved</span>');
@@ -183,8 +184,9 @@ describe("the dock", () => {
   it("reaches every tool from a face or a group menu, with no More and no Draw menu", () => {
     resetChromeState();
     const html = renderToolBarHtml({ tool: "select", hasUnderlay: false });
+    // Freehand is Pen under its old name (KAL-1001): the bar shows Pen once.
     // Zoom window is a view tool: it lives in the zoom menu with Zoom previous, as AutoCAD's ZOOM does.
-    for (const tool of Object.keys(TOOL_FACTS).filter((t) => t !== "zoomwindow")) {
+    for (const tool of Object.keys(TOOL_FACTS).filter((t) => t !== "zoomwindow" && t !== "freehand")) {
       expect(html, tool).toContain(`data-desk-tool="${tool}"`);
     }
     expect(html).not.toContain(">More<");
@@ -195,11 +197,11 @@ describe("the dock", () => {
   it("groups faces 2 x 2 with a caret menu that opens above", () => {
     resetChromeState();
     const html = renderToolBarHtml({ tool: "select", hasUnderlay: false });
-    // Rayon's Elements (Wall, Opening, Zone) lead the other six groups.
-    expect(html.match(/class="dock-grp"/g) ?? []).toHaveLength(7);
+    // Survey's five groups, then Elements, Modify and Edit (KAL-1001).
+    expect(html.match(/class="dock-grp"/g) ?? []).toHaveLength(8);
     expect(html).toMatch(/data-flyout="g-shapes"[^>]*aria-expanded="false"/);
     setChromeState({ flyout: "g-shapes" });
-    expect(renderToolBarHtml({ tool: "select", hasUnderlay: false })).toMatch(/aria-label="Annotations" >/);
+    expect(renderToolBarHtml({ tool: "select", hasUnderlay: false })).toMatch(/aria-label="Shapes" >/);
     resetChromeState();
     expect(readStyle("chrome")).toMatch(/\.popover\.dock-menu,\s*\.popover\.strip-menu \{\s*animation-name: plot-pop-up/);
   });

@@ -59,14 +59,14 @@ function panel(pane: LeftPane, label: string, icon: IconName, key?: string, more
 }
 
 function toolCommands(): Command[] {
-  return (Object.keys(TOOL_FACTS) as DeskTool[]).map((tool) => ({
+  return (Object.keys(TOOL_FACTS) as DeskTool[]).filter((tool) => tool !== "freehand").map((tool) => ({
     id: `tool:${tool}`,
     label: TOOL_FACTS[tool].label,
     icon: TOOL_FACTS[tool].icon,
     key: TOOL_FACTS[tool].key ?? TOOL_FACTS[tool].alias ?? null,
     alias: TOOL_FACTS[tool].alias ?? null,
     ...(tool === "rectangle" ? { aliases: ["RECTANG"] } : {}),
-    words: tool === "cropplan" ? "xclip clip pdfclip imageclip boundary floor plan underlay title block" : tool === "cloud" ? "revision markup" : tool === "text" ? "note label" : tool === "callout" ? "leader mleader qleader note" : tool === "rectangle" ? "box rec" : tool === "opening" ? "op door window" : tool === "zone" ? "z room area zone" : tool === "divider" ? "dv split room open office zone location" : tool === "matchline" ? "ml match line continue next sheet page" : tool === "wall" ? "w partition" : tool === "pathway" ? "pw cable route home run conduit j-hook hook tray" : tool === "ttr" ? "circle tangent tan tan radius" : tool === "ttt" ? "circle tangent tan tan tan inscribed" : tool === "hatch" ? "bhatch fill pattern bucket poche" : tool === "highlighter" ? "highlight marker yellow mark done checked" : tool === "patharray" ? "measure divide along path blocks devices speakers strobes corridor spacing" : "",
+    words: tool === "cropplan" ? "xclip clip pdfclip imageclip boundary floor plan underlay title block" : tool === "cloud" ? "revision markup" : tool === "text" ? "note label" : tool === "callout" ? "leader mleader qleader note" : tool === "rectangle" ? "box rec" : tool === "opening" ? "op door window" : tool === "zone" ? "z room area zone" : tool === "divider" ? "dv split room open office zone location" : tool === "matchline" ? "ml match line continue next sheet page" : tool === "wall" ? "w partition" : tool === "pathway" ? "pw cable route home run conduit j-hook hook tray" : tool === "ttr" ? "circle tangent tan tan radius" : tool === "ttt" ? "circle tangent tan tan tan inscribed" : tool === "hatch" ? "bhatch fill pattern bucket poche" : tool === "pen" ? "freehand ink sketch" : tool === "erase" ? "erase rubber" : tool === "highlighter" ? "highlight marker yellow mark done checked" : tool === "patharray" ? "measure divide along path blocks devices speakers strobes corridor spacing" : "",
     run: () => armTool.peek()?.(tool),
     enabled: () => armTool.peek() !== null,
   }));
@@ -219,13 +219,13 @@ export function allCommands(): Command[] {
       words: "help keys hotkeys shortcut sheet f1",
       run: () => document.querySelector<HTMLElement>("[data-open-shortcuts]")?.click(),
     },
-    panel("sheets", "Pages", "sheet", keyText("pane-1"), "sheets"),
+    panel("sheets", "Pages", "pages", keyText("pane-1"), "sheets"),
     panel("layers", "Layers", "layers", keyText("pane-2")),
     panel("stencil", "Template", "block", keyText("pane-3"), "stencil"),
     panel("schedules", "Schedules", "table", keyText("pane-4")),
     panel("typicals", "Typicals", "typical", keyText("pane-5"), "edc library detail cable types mounting heights"),
     // What he does there, so Search finds it by the job (bughunt 21): "backbone", "land all", "rack".
-    panel("closets", "Closets and riser", "network", keyText("pane-6"), "backbone fiber rack land all send to closet mdf idf building campus"),
+    panel("closets", "Closets", "network", keyText("pane-6"), "riser backbone fiber rack land all send to closet mdf idf building campus"),
     panel("links", "Links", "route", keyText("pane-7")),
     panel("notes", "Keynotes", "notes", keyText("pane-8"), "notes markers"),
     panel("markups", "Annotations", "annotations", keyText("pane-9")),

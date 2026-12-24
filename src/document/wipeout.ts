@@ -1,3 +1,4 @@
+import { isEllipse } from "./ellipse.ts";
 import type { Point } from "./geom.ts";
 import { isLayerLocked, LAYER_SHAPES, LAYER_WIPEOUTS } from "./layers.ts";
 import type { Sheet } from "./sheet.ts";
@@ -25,7 +26,7 @@ export const WIPEOUT_PAPER = "#ffffff";
 export function canWipeout(shape: Shape): boolean {
   const geom = shape.geom;
   if (geom.kind === "polyline") return geom.closed && geom.points.length >= 3;
-  return geom.kind === "rectangle" || geom.kind === "circle";
+  return geom.kind === "rectangle" || geom.kind === "circle" || isEllipse(geom);
 }
 
 /** A Shape as a Wipeout: a Solid fill in `color`, an outline that does not print. */
@@ -43,12 +44,12 @@ export function asWipeout(shape: Shape, color: string): Shape {
 /** Turn these Shapes on the Sheet into Wipeouts. Throws when one cannot be one. */
 export function makeWipeoutsOn(sheet: Sheet, shapeIds: readonly string[], colors: Readonly<Record<string, string>> | string): Sheet {
   const wanted = new Set(shapeIds);
-  if (wanted.size === 0) throw new Error("Pick a Rectangle, a closed Polyline or a Circle to make a Wipeout.");
+  if (wanted.size === 0) throw new Error("Pick a Rectangle, a closed Polyline or an Ellipse to make a Wipeout.");
   const found = sheet.shapes.filter((shape) => wanted.has(shape.id));
   if (found.length !== wanted.size) throw new Error("An Annotation to make a Wipeout of is gone.");
   if (found.some((shape) => isLayerLocked(sheet.layerStates, shape.layerId))) throw new Error("An Annotation's Layer is locked on this Page. Unlock it in Layers to make a Wipeout.");
   const bad = found.find((shape) => !canWipeout(shape));
-  if (bad) throw new Error("A Wipeout is a Rectangle, a closed Polyline or a Circle.");
+  if (bad) throw new Error("A Wipeout is a Rectangle, a closed Polyline or an Ellipse.");
   const colorOf = (id: string): string => cleanColor(typeof colors === "string" ? colors : (colors[id] ?? WIPEOUT_PAPER));
   return { ...sheet, shapes: sheet.shapes.map((shape) => (wanted.has(shape.id) ? asWipeout(shape, colorOf(shape.id)) : shape)) };
 }

@@ -1,3 +1,4 @@
+import { smoothInkCenterline } from "../vendor/survey-feel/inkSmoothing.js";
 import type { Point } from "./shapes.ts";
 
 /**
@@ -81,4 +82,17 @@ function thinned(points: readonly Point[], tolerance: number): Point[] {
 export function steadyInk(points: readonly Point[], pxPerIn: number): Point[] {
   if (points.length < 3 || !(pxPerIn > 0)) return [...points];
   return thinned(averaged(points, REACH_PX / pxPerIn), KEEP_PX / pxPerIn);
+}
+
+const PT = 72;
+
+/**
+ * The stroke as Survey draws it (its inkSmoothing.js, copied): the shake out
+ * first, then a curve through every point left, so no straight run shows. A
+ * sharp turn stays sharp. The live stroke and the kept one both come from here.
+ */
+export function smoothInk(points: readonly Point[], pxPerIn: number): Point[] {
+  const steady = steadyInk(points, pxPerIn);
+  if (steady.length < 3) return steady;
+  return smoothInkCenterline(steady.map((p) => ({ x: p.xIn * PT, y: p.yIn * PT }))).map((p) => ({ xIn: p.x / PT, yIn: p.y / PT }));
 }

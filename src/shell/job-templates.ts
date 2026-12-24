@@ -2,6 +2,7 @@ import type { JobTemplateRow } from "../document/job-template-api.ts";
 import { jobFromTemplate } from "../document/job-template.ts";
 import { parsePlotValue, type PlotDocument } from "../document/model.ts";
 import { openSaveJobTemplate } from "./job-template-save.ts";
+import { homeSelectHtml, syncHomeSelects } from "./home-select.ts";
 import { icon } from "./icons.ts";
 import { homeListSkeletonHtml, skeletonBlockHtml, skeletonHtml, skeletonWidth } from "./skeleton.ts";
 import { fillHomePreviews, previewSlotHtml } from "./home-preview.ts";
@@ -69,7 +70,10 @@ export async function refreshJobTemplates(): Promise<void> {
   if (list) list.outerHTML = listHtml();
   repaintHomeTemplates();
   const select = document.querySelector<HTMLSelectElement>("[data-create-template]");
-  if (select) select.innerHTML = templateOptions();
+  if (select) {
+    select.innerHTML = templateOptions();
+    syncHomeSelects();
+  }
   syncTabCount();
 }
 
@@ -192,7 +196,10 @@ function templateOptions(): string {
 }
 
 export function jobTemplateStartHtml(hosted = false, forTemplate = false): string {
-  if (hosted) return `<label>${forTemplate ? "Start from" : "Template (optional)"}<span class="pp-select"><select data-create-template>${templateOptions()}</select><svg class="pp-caret" viewBox="0 0 12 12" aria-hidden="true"><path d="m3 4.5 3 3 3-3"/></svg></span></label>`;
+  if (hosted) {
+    const label = forTemplate ? "Start from" : "Template (optional)";
+    return `<div><span class="home-dialog-label" aria-hidden="true">${label}</span>${homeSelectHtml(`<select data-create-template>${templateOptions()}</select>`, label)}</div>`;
+  }
   const tab = (id: StartTab, label: string, extra = ""): string =>
     `<button type="button" class="stencil-tab" role="tab" id="start-tab-${id}" data-start-tab="${id}" aria-selected="${start.tab === id}" ${id === "template" ? `aria-controls="start-panel-template"` : ""}>${label}${extra}</button>`;
   return `

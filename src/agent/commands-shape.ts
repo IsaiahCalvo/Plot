@@ -414,7 +414,7 @@ export const SHAPE_COMMANDS: Command[] = [
           const colors: Record<string, string> = {};
           for (const id of list) {
             const shape = sheet.shapes.find((s) => s.id === id)!;
-            if (!canWipeout(shape)) throw new ArgsError(`${id} is a ${shape.geom.kind}. A Wipeout is a Rectangle, a closed Polyline or a Circle.`);
+            if (!canWipeout(shape)) throw new ArgsError(`${id} is a ${shape.geom.kind}. A Wipeout is a Rectangle, a closed Polyline or an Ellipse.`);
             colors[id] = wipeoutColor(sheet, color, shapeOutlineBox(shape), pictures, pick);
           }
           return { type: "makeWipeout", sheetId: sheet.id, shapeIds: list, colors };

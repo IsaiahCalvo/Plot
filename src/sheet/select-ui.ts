@@ -1,3 +1,4 @@
+import { isShapeLocked } from "../document/mark-facts.ts";
 import type { Device } from "../document/device.ts";
 import { isLayerHidden, isLayerLocked, isDeviceHidden, isDeviceLocked } from "../document/layers.ts";
 import type { Group, PickItem, PlotDocument, PlotSelection, Sheet } from "../document/model.ts";
@@ -162,7 +163,7 @@ function renderSelectionBoxHtml(input: {
     }
     if (item.kind !== "shape") return false;
     const shape = input.sheet.shapes.find((entry) => entry.id === item.id);
-    return !shape || isLayerLocked(input.sheet.layerStates, shape.layerId);
+    return !shape || isShapeLocked(input.sheet, shape);
   });
   // Survey's pick box (useSVGInteraction group resize): the corners stretch
   // the pick each way freely, the side grips one way, with the rotate handle

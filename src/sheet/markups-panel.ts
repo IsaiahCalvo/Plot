@@ -1,3 +1,4 @@
+import { isEllipse } from "../document/ellipse.ts";
 import type { PlotDocument } from "../document/model.ts";
 import { keepKeysOn } from "../shell/keep-keys.ts";
 import type { Sheet } from "../document/sheet.ts";
@@ -25,10 +26,10 @@ const KINDS: Readonly<Record<string, Kind>> = {
   arrow: { word: "Arrow", glyph: "arrow", group: "lines" },
   polyline: { word: "Polyline", glyph: "polyline", group: "lines" },
   pen: { word: "Pen", glyph: "pen", group: "lines" },
-  curve: { word: "Freehand", glyph: "freehand", group: "lines" },
+  curve: { word: "Pen", glyph: "pen", group: "lines" },
   arc: { word: "Arc", glyph: "arc", group: "lines" },
   rectangle: { word: "Rectangle", glyph: "square", group: "shapes" },
-  circle: { word: "Circle", glyph: "circle", group: "shapes" },
+  circle: { word: "Ellipse", glyph: "circle", group: "shapes" },
   cloud: { word: "Cloud", glyph: "cloud", group: "shapes" },
   text: { word: "Text", glyph: "text", group: "text" },
   callout: { word: "Callout", glyph: "callout", group: "text" },
@@ -53,6 +54,7 @@ function esc(value: string): string {
 
 function kindOf(shape: Shape): Kind {
   const geom = shape.geom as { kind: string; closed?: boolean; region?: string; spline?: true };
+  if (isEllipse(geom)) return { word: "Ellipse", glyph: "circle", group: "shapes" };
   if (geom.kind === "curve" && geom.spline) return { word: "Spline", glyph: "spline", group: "lines" };
   if (geom.kind === "pen" && shape.stroke.blend === "multiply") return { word: "Highlight", glyph: "highlighter", group: "lines" };
   if (geom.kind === "polyline" && geom.region === "hatch") return { word: "Hatch", glyph: "hatch", group: "shapes" };

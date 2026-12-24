@@ -1,6 +1,3 @@
-import { artFromShapes } from "../document/custom-symbol.ts";
-import { customBlock } from "../shell/custom-block-import.ts";
-import { homePrompt } from "../shell/home-dialog.ts";
 import { NO_HOME_CLOSET } from "../document/device.ts";
 import { closetLabel, closetLabelIn, closetPlanOf } from "../document/closets.ts";
 import type { PickItem, PlotAction } from "../document/model.ts";
@@ -37,7 +34,6 @@ import { glideFrom } from "../shell/flip-glide.ts";
 import { haloPicked } from "./mark-halo.ts";
 import { placeTurnHandle } from "./turn-side.ts";
 import { closeStyleCard, refreshStyleCard, stepTextSize, styleButtonsHtml, styleFactsOf, toggleStyleCard, type StyleFacts } from "./selection-bar-style.ts";
-import { failureWords } from "../vendor/survey-feel/failureWords.js";
 
 /**
  * Puts the selection bar on the canvas, just above what is picked (below it
@@ -50,12 +46,12 @@ import { failureWords } from "../vendor/survey-feel/failureWords.js";
 const GAP = 8;
 let pressing = false;
 
-/** The bar names a Shape as the right panel does (bughunt 10): a closed polyline is a Polygon, a curve is Freehand. */
+/** The bar names a Shape as the right panel does (bughunt 10): a closed polyline is a Polygon, a smooth curve is Pen. */
 function shapeWord(shape: Shape | undefined): string {
   if (shape?.wipeout) return "Wipeout";
-  const geom = shape?.geom as { readonly kind: string; readonly closed?: boolean; readonly region?: string; readonly spline?: true } | undefined;
+  const geom = shape?.geom as { readonly kind: string; readonly closed?: boolean; readonly region?: string; readonly spline?: true; readonly ellipse?: true } | undefined;
   // A turned Rectangle is kept as its four turned corners, and is still a Rectangle to him.
-  const kind = !geom || !shape ? "annotation" : isTurnedRectangle(shape) ? "rectangle" : geom.kind === "polyline" && geom.region === "hatch" ? "hatch" : geom.kind === "polyline" && geom.closed ? "polygon" : geom.kind === "curve" ? (geom.spline ? "spline" : "freehand") : geom.kind;
+  const kind = !geom || !shape ? "annotation" : isTurnedRectangle(shape) ? "rectangle" : geom.kind === "polyline" && geom.region === "hatch" ? "hatch" : geom.kind === "polyline" && geom.closed ? "polygon" : geom.kind === "curve" ? (geom.ellipse ? "circle" : geom.spline ? "spline" : "pen") : geom.kind;
   const facts = (TOOL_FACTS as Record<string, { label: string } | undefined>)[kind as DeskTool];
   return facts?.label ?? `${kind.slice(0, 1).toUpperCase()}${kind.slice(1)}`;
 }
@@ -70,9 +66,9 @@ type Want = {
   readonly fromSheetId: string;
 };
 
-/** The look of the picked marks. Null for Blocks and doors, and while the open panel holds it (Survey's rule). */
+/** The look of the picked marks, with the panel open or shut. Null for Blocks and doors. */
 function styleOf(want: Want): StyleFacts | null {
-  if (want.mode !== "plan" || propsFold.get().open || focusedOpening() || want.pick.some((item) => item.kind !== "shape")) return null;
+  if (want.mode !== "plan" || focusedOpening() || want.pick.some((item) => item.kind !== "shape")) return null;
   const ids = new Set(want.pick.map((item) => item.id));
   return styleFactsOf(want.d.sheet.shapes.filter((shape) => ids.has(shape.id)));
 }
@@ -99,7 +95,6 @@ function factsOf(want: Want, style: StyleFacts | null): SelectionBarFacts {
     hasClosets: closetPlanOf(d.document).closets.length > 0,
     readOnly: saveState.get() === "readonly" || panelAction.peek() === null,
     onPlan: want.mode === "plan",
-    canSaveBlock: want.mode === "plan" && !opening && pick.every((item) => item.kind === "shape"),
     ...(elsewhere ? { elsewhere } : {}),
     ...(opening ? { opening: true as const } : {}),
     ...(!propsFold.get().open ? { expand: true } : {}),
@@ -448,19 +443,6 @@ function act(id: SelectionBarAction, button: HTMLElement): void {
     const door = focusedOpening();
     if (door && pick.length === 1 && pick[0]!.id === door.wallId) deleteOpening(door);
     else document.querySelector<HTMLElement>("[data-delete-selected]")?.click();
-  }
-  else if (id === "save-block") {
-    const ids = new Set(pick.filter((item) => item.kind === "shape").map((item) => item.id));
-    const shapes = d.sheet.shapes.filter((shape) => ids.has(shape.id));
-    // Not window.prompt: the desktop app has none.
-    void homePrompt({ title: "Save as Custom Block", label: "Block name", value: "", confirm: "Save" }).then((name) => {
-      if (!name) return;
-      try {
-        run(customBlock(name, artFromShapes(shapes)), `Saved ${name} as a custom block`);
-      } catch (error) {
-        say(failureWords("Could not save the selection.", error), "error");
-      }
-    });
   }
   else if (id === "move-sheet") menu(moveToSheetRows(pick, want.fromSheetId));
   else if (id === "closet") menu(closetRows(d, deviceIdsOf(pick)));

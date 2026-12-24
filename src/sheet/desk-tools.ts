@@ -1,6 +1,7 @@
+import { isShapeLocked } from "../document/mark-facts.ts";
 import { isPhone } from "./device-card.ts";
 import { offCanvas } from "../document/sheet.ts";
-import { isDiagramPage } from "../document/diagram-page.ts";
+import { picksOnPage } from "../document/diagram-page.ts";
 import { clickTaken, midActive, overrideRefuses, spendSnapOverride, throughFrom, throughMid } from "./snap-override.ts";
 import {
   MARQUEE_DRAG_PX,
@@ -628,16 +629,17 @@ export function bindUnderlay(input: {
     event.stopPropagation();
     return true;
   };
-  // Sheet mode is AutoCAD's paper space: a press inside the Viewport picks the
-  // Viewport itself and nothing in it. Double-click goes in to work on the plan
-  // (Isaiah, 2026-10-20). One gate, first in line, instead of a check per kind.
+  // On a Page Plot lays out itself (a schedule, a wall layout, a riser) a press picks
+  // the Page's own rows and boxes, or the Viewport. A mark drawn over it picks on one
+  // click, as on a plan and as in Survey (KAL-1001). One gate, first in line.
   viewport.addEventListener(
     "pointerdown",
     (event) => {
       if (input.focus !== "sheet" || event.button !== 0 || (input.tool ?? "select") !== "select") return;
       if (input.pendingBlockId || input.pendingMarkerNoteId || calibrate.session) return;
-      // A diagram he draws is a Visio page: its Shapes pick, drag and box-select from here (diagram-page.ts).
-      if (isDiagramPage(input.sheet)) return;
+      // A plan or a diagram he draws: its Devices and marks pick, drag and box-select from here (diagram-page.ts).
+      if (picksOnPage(input.sheet)) return;
+      if (event.target instanceof Element && event.target.closest("[data-shape-id], [data-text-shape], [data-handle], [data-handle-shape]")) return;
       if (input.desk.classList.contains("space-pan") || input.desk.classList.contains("is-panning")) return;
       if (event.target instanceof Element && event.target.closest(".viewport-tools, .calibrate-form, .sheet-tools")) return;
       event.preventDefault();
@@ -665,7 +667,7 @@ export function bindUnderlay(input: {
         pendingBlockId: input.pendingBlockId,
         pendingMarkerNoteId: input.pendingMarkerNoteId,
         calibrating: Boolean(calibrate.session),
-        focus: input.focus,
+        focus: picksOnPage(input.sheet) && input.focus === "sheet" ? "viewport" : input.focus,
       }),
   });
   /** Shift adds, Alt takes away; null when neither key is down (Survey's rule, document/select.ts). */
@@ -678,11 +680,13 @@ export function bindUnderlay(input: {
           keys: event,
         })
       : null;
-  /** Sheet mode: a Device press picks the Viewport frame and drops any other pick (frame-pick.ts). */
+  /** A press on a Page Plot lays out picks the Viewport frame and drops any other pick (frame-pick.ts). */
   const pickFrameNotDevice = (): void => {
     if (input.document && input.document.selection.kind !== "none") input.onSelectItems?.([]);
     pickFrame(input.sheet.id);
   };
+  /** Whether a press here picks Devices and marks: inside the Viewport, or right on a plan's Page. */
+  const devicesPick = (): boolean => input.focus === "viewport" || (input.focus === "sheet" && picksOnPage(input.sheet));
   viewport.addEventListener("pointerdown", (event) => {
     if (event.button !== 0) {
       return;
@@ -883,7 +887,7 @@ export function bindUnderlay(input: {
         gesture.abort();
         if (!viewport.isConnected || Math.hypot(up.clientX - start.x, up.clientY - start.y) >= 10 || performance.now() - start.at >= 600) return;
         if (!id) drop(up);
-        else if (!phoneStamp && input.focus !== "viewport") pickFrameNotDevice();
+        else if (!phoneStamp && !devicesPick()) pickFrameNotDevice();
         else input.onSelectItems?.([{ kind: "device", id }]);
       }, options);
       return;
@@ -932,10 +936,8 @@ export function bindUnderlay(input: {
     if (deviceHit instanceof HTMLElement && deviceHit.dataset.deviceId) {
       event.preventDefault();
       event.stopPropagation();
-      // Sheet mode: the Viewport is one object on the paper. A click on a
-      // Device picks its frame; a double-click enters Viewport mode and picks
-      // the Device there (desk.ts). Devices are picked only in Viewport mode.
-      if (input.focus !== "viewport") {
+      // In Title block mode, and on a Page Plot lays out, a Device is not the thing to pick.
+      if (!devicesPick()) {
         pickFrameNotDevice();
         return;
       }
@@ -974,7 +976,7 @@ export function bindUnderlay(input: {
     }
     // Picking by drag belongs to `bindShapeEditing`: one drag is one marquee,
     // with Shift and Alt, instead of version 1's corner-click-corner-click.
-    if (input.focus !== "viewport" && !isDiagramPage(input.sheet)) {
+    if (!devicesPick()) {
       return;
     }
     if (event.target instanceof Element && event.target.closest(".viewport-tools, .calibrate-form, .sheet-tools")) {
@@ -1205,6 +1207,9 @@ export function bindDrawGestures(input: {
       return;
     }
     if (event.buttons === 0) {
+      // Chrome sends a move of its own, with no button, when the page is painted under a still
+      // pointer (Shift does that). It has not moved, so it is not the button coming up.
+      if (pressed && event.clientX === pressed.x && event.clientY === pressed.y) return;
       finish(event);
       return;
     }
@@ -1530,7 +1535,7 @@ export function bindShapeEditing(input: {
       .map((item) => item.id)
       .filter((id) => {
         const shape = input.sheet.shapes.find((entry) => entry.id === id);
-        return shape ? !isLayerLocked(input.sheet.layerStates, shape.layerId) : false;
+        return shape ? !isShapeLocked(input.sheet, shape) : false;
       });
 
   const pointFrom = (event: PointerEvent): ScalePoint =>
@@ -1670,7 +1675,7 @@ export function bindShapeEditing(input: {
   const pressGrip = (event: PointerEvent, id: string, which: string, point: ScalePoint): boolean => {
     const shape = shapeOf(id);
     const spec = shape ? vertexSpec(shape.geom) : null;
-    if (!shape || !spec || isLayerLocked(input.sheet.layerStates, shape.layerId)) {
+    if (!shape || !spec || isShapeLocked(input.sheet, shape)) {
       return false;
     }
     const vertex = gripIndex(which, "v");
@@ -2363,7 +2368,7 @@ export function bindShapeEditing(input: {
     if (items.length === 0 || items.length !== selected().filter((item) => item.kind !== "pathway").length) return false;
     const stuck = items.some((item) => {
       const shape = item.kind === "shape" ? shapeOf(item.id) : null;
-      if (shape) return isLayerLocked(input.sheet.layerStates, shape.layerId);
+      if (shape) return isShapeLocked(input.sheet, shape);
       const device = item.kind === "device" ? liveDevices().find((entry) => entry.id === item.id) : undefined;
       return !device || isDeviceLocked(input.sheet.layerStates, device);
     });
@@ -2480,7 +2485,7 @@ export function bindShapeEditing(input: {
         ghostBody = id;
       }
       const shape = id && !ghostBody ? shapeOf(id) : null;
-      if (shape && which === "pin" && !isLayerLocked(input.sheet.layerStates, shape.layerId)) {
+      if (shape && which === "pin" && !isShapeLocked(input.sheet, shape)) {
         const key = pinKey([{ kind: "shape", id: shape.id }]);
         // The pin lives in the Shape's own turned frame, as Visio's LocPin does.
         const frame = shapeFrame(shape);
@@ -2499,7 +2504,7 @@ export function bindShapeEditing(input: {
       // A turned Shape is asked in its own turned box, where its rotate handle stands clear of it.
       const pressFrame = shape ? shapeFrame(shape) : null;
       const grab = shape && pressFrame ? grabForPress({ handle: which, box: pressFrame.box, point: paperToFrame(pressFrame, point) }) : "handle";
-      if (id && which && shape && grab === "handle" && !isLayerLocked(input.sheet.layerStates, shape.layerId)) {
+      if (id && which && shape && grab === "handle" && !isShapeLocked(input.sheet, shape)) {
         drag = dragForHandle(which, shape, point);
         pointerId = event.pointerId;
         input.onEditStart?.();
@@ -2595,7 +2600,7 @@ export function bindShapeEditing(input: {
         pointerId = event.pointerId;
         input.onEditStart?.();
         attach();
-      } else if (shape && !isLayerLocked(input.sheet.layerStates, shape.layerId)) {
+      } else if (shape && !isShapeLocked(input.sheet, shape)) {
         const ids = next.filter((item) => item.kind === "shape").map((item) => item.id);
         drag = shapeMove(ids, point);
         pointerId = event.pointerId;
@@ -2769,7 +2774,7 @@ export function bindShapeEditing(input: {
       const shapeId = handle.getAttribute("data-handle-shape");
       if (shapeId && items[0]!.kind === "shape" && items[0]!.id === shapeId) {
         const shape = shapeOf(shapeId);
-        if (!shape || isLayerLocked(input.sheet.layerStates, shape.layerId)) return null;
+        if (!shape || isShapeLocked(input.sheet, shape)) return null;
         const frame = shapeFrame(shape);
         return {
           deg: frame.deg,

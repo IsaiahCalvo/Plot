@@ -2,8 +2,9 @@ import { afterEach, describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
 import { viewKey, keyText } from "../src/shell/keymap.ts";
 import { renderTopBarHtml, resetOpenTabs, withOpenJob, withoutTab, type OpenTab } from "../src/shell/open-tabs.ts";
-import { BARS_SIZES, barsShowHtml, barsSize, barsSizeDockHtml, bottomBarsInset, resetBarsSize, setBarsSize } from "../src/shell/bottom-bars.ts";
+import { BARS_SIZES, barsSize, bottomBarsInset, resetBarsSize, setBarsSize, shownBarsSize, toggleBarsCompact, toggleBarsShown } from "../src/shell/bottom-bars.ts";
 import { renderBottomStripHtml } from "../src/shell/zoom-control.ts";
+import { toolbarsMenuHtml } from "../src/shell/rail-foot.ts";
 import { renderDockHtml, renderToolBarHtml } from "../src/shell/tool-bar.ts";
 import { readStyle } from "./styles.ts";
 
@@ -114,20 +115,25 @@ describe("the bars along the bottom", () => {
   it("starts Small, and Large and Hidden are one choice away", () => {
     expect(barsSize.get()).toBe("small");
     expect(BARS_SIZES).toEqual(["large", "small", "hidden"]);
-    const menu = barsSizeDockHtml("small");
-    expect(menu).toContain('data-flyout="bars"');
-    expect(menu).toContain('data-bars-size="large" aria-checked="false"');
-    expect(menu).toContain('data-bars-size="small" aria-checked="true"');
-    expect(menu).toContain('data-bars-size="hidden" aria-checked="false"');
-    expect(menu).toContain(">Large toolbars<");
     setBarsSize("large");
     expect(barsSize.get()).toBe("large");
   });
 
-  it("puts the size button at the tool bar's end and a Show toolbars button beside it", () => {
-    const dock = renderDockHtml({ tool: "select" });
-    expect(dock.lastIndexOf('data-dock-group="bars"')).toBeGreaterThan(dock.indexOf('data-dock-group="g-sets"'));
-    expect(renderToolBarHtml({ tool: "select", hasUnderlay: false })).toContain(barsShowHtml());
+  it("hides and shows from the rail's Toolbars card, and comes back at the size it had", () => {
+    setBarsSize("large");
+    toggleBarsShown();
+    expect(barsSize.get()).toBe("hidden");
+    expect(shownBarsSize()).toBe("large");
+    toggleBarsShown();
+    expect(barsSize.get()).toBe("large");
+    toggleBarsCompact();
+    expect(barsSize.get()).toBe("small");
+  });
+
+  it("keeps the size choice off the tool bar: Toolbars at the rail's foot has it, as in Survey", () => {
+    expect(renderDockHtml({ tool: "select" })).not.toContain('data-flyout="bars"');
+    expect(renderToolBarHtml({ tool: "select", hasUnderlay: false })).not.toContain("bars-show");
+    expect(toolbarsMenuHtml()).toContain('data-flyout="bars"');
   });
 
   it("keeps the page clear of the bars at Fit, by their size", () => {

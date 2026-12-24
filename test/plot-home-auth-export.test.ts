@@ -52,8 +52,8 @@ it("restores only pending navigation once after a same-tab redirect", () => {
 
 it("uses a simple hosted form and gives blank and template projects distinct IDs and a Site", () => {
   const html = renderCreateProjectDialogHtml({ hosted: true, jobFolder: "", projectName: "", jobFolders: [], jobError: "", nameError: "", busy: false });
-  // New Document's field says Document name (34e8b2d06), Survey's word.
-  expect(html).toContain("Document name");
+  // Survey's New blank document names its field Name (KAL-1001 A75).
+  expect(html).toContain('<span class="home-dialog-label">Name</span>');
   expect(html).toContain("Site (optional)");
   expect(html).not.toMatch(/datalist|Job folder|\.plt|Job number/);
   const blank = newProjectDocument({ name: "School", site: "Main campus" });

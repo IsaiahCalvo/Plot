@@ -152,7 +152,7 @@ export function renderTopBarHtml(input: { active: string | null; tabs?: readonly
     const on = tab.path === input.active;
     return `<div class="app-tab is-job" data-app-tab="${esc(tab.path)}" data-tab-active="${on}" aria-current="${on ? "page" : "false"}">
         <button type="button" class="app-tab-open" data-app-tab-open="${esc(tab.path)}" ${tipAttrs(tab.name, null, "bottom")}><span class="app-tab-name">${esc(tab.name)}</span></button>
-        <button type="button" class="app-tab-close" data-app-tab-close="${esc(tab.path)}" aria-label="Close ${esc(tab.name)}">${icon("x", 11)}</button>
+        <button type="button" class="app-tab-close" data-app-tab-close="${esc(tab.path)}" aria-label="Close ${esc(tab.name)}" data-tip="Close tab" data-tip-side="bottom">${icon("x", 11)}</button>
       </div>`;
   }).join("");
   // Shown only while the tabs don't fit (app-tab-strip.ts).

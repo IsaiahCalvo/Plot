@@ -160,7 +160,7 @@ describe("Trace's Next shape says what Trace draws", () => {
     expect(tracing).not.toContain("data-toolset-save");
     takeTraceArming();
     expect(isTraceMode()).toBe(false);
-    expect(renderSelectionSectionHtml({ document: doc, sheet, tool: "polygon" })).toContain('data-next-paint="color"');
+    expect(renderSelectionSectionHtml({ document: doc, sheet, tool: "polygon" })).toMatch(/data-fs-swatch="line" data-fs-tool="polygon"/);
   });
 });
 

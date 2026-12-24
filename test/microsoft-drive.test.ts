@@ -1,7 +1,8 @@
 import { readFileSync } from "node:fs";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { exportMenuHtml, shareExportItems, accountMenuItems } from "../src/shell/head-menus.ts";
+import { exportMenuHtml, shareExportItems } from "../src/shell/head-menus.ts";
 import { homeImportBodyHtml, showHomeImport } from "../src/shell/home-import.ts";
+import { accountMenuHtml } from "../src/shell/home.ts";
 import { opensHere } from "../src/shell/onedrive-modal.ts";
 import { connectMicrosoft, disconnectMicrosoft, finishMicrosoftSignIn, MicrosoftDrive, microsoftAuthUrl, microsoftConnected, microsoftHosts, microsoftFileUrl } from "../src/suite/microsoft-drive.ts";
 
@@ -164,13 +165,13 @@ it("allows Microsoft calls under the host CSP and offers Microsoft from Home, Ac
     expect(connect).toContain(`https://${host}`);
   }
   // KAL-907 round 5: New / Import is Survey's DialogCard; its body names OneDrive / SharePoint under From Cloud Storage.
-  const body = homeImportBodyHtml({ storageOnly: false, email: null, newProject: false, open: false, google: false, googleConnected: false, microsoftConnected: false });
+  const body = homeImportBodyHtml({ storageOnly: false, email: null, open: false, google: false, googleConnected: false, microsoftConnected: false });
   expect(body).toMatch(/data-home-microsoft>[^<]* OneDrive \/ SharePoint/);
   expect(body).toContain("From Cloud Storage");
   expect(showHomeImport).toBeTypeOf("function");
   expect(exportMenuHtml(true)).toContain('data-export-format="microsoft"');
   expect(shareExportItems({ email: null, available: false })).toContainEqual(expect.objectContaining({ id: "export-microsoft" }));
-  expect(accountMenuItems({ email: null, available: false })).toContainEqual(expect.objectContaining({ id: "connected-accounts" }));
+  expect(accountMenuHtml(undefined, "test")).toContain("Connected Storage");
 });
 
 // KAL-977

@@ -248,6 +248,6 @@ describe("Plot wires it in", () => {
   });
 
   it("keeps a moved job's id, so its labels follow it", () => {
-    expect(main).toContain('const newId = kind === "move" && !document.project.suite && isJobKey(oldId) ? document.project.id : crypto.randomUUID();');
+    expect(main).toContain('const newId = !wasShared && isJobKey(oldId) ? document.project.id : crypto.randomUUID();');
   });
 });
