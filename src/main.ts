@@ -176,7 +176,7 @@ import { artReady, loadArt } from "./document/typical-gen/art.ts";
 import { issueRecordOf, type RecordFields } from "./sheet/print-issue-record.ts";
 import { isCustomTableKind, isReadOnlyScheduleKind, isScheduleKind, parseScheduleTsv, parseScheduleXlsx, serializeScheduleTsv, serializeScheduleXlsx } from "./document/schedule.ts";
 import { SET_SCHEDULE_INFO, warmNextSetSchedule } from "./document/set-schedules/index.ts";
-import { setScheduleSheetsOf } from "./document/set-schedules/sheets.ts";
+import { isSetScheduleSheet, setScheduleSheetsOf } from "./document/set-schedules/sheets.ts";
 import { panelTableSheet } from "./document/panel-sheets.ts";
 import { printedSheetIds } from "./sheet/schedule-print.ts";
 import { printedTitle } from "./document/schedule-actions.ts";
@@ -7522,9 +7522,12 @@ let derivedFor: { devices: unknown; sections: unknown } | null = null;
  * (critique 6) and a Patching Sheet on the desk (review 8: it printed the room
  * and showed "B01").
  */
+/** A Page whose table has a Location column that takes the room off the plan. */
+const printsRooms = (sheet: NonNullable<ReturnType<typeof findSheet>>): boolean => isPatchingSheet(sheet) || isSetScheduleSheet(sheet);
+
 function wantsDerivedRooms(document: PlotDocument | null): boolean {
   const sheet = document && state.selectedSheetId ? findSheet(document, state.selectedSheetId) : undefined;
-  return Boolean(document?.scheduleView) || Boolean(globalThis.document?.querySelector("[data-device-card]")) || Boolean(sheet && isPatchingSheet(sheet));
+  return Boolean(document?.scheduleView) || Boolean(globalThis.document?.querySelector("[data-device-card]")) || Boolean(sheet && printsRooms(sheet));
 }
 
 async function readDerivedRooms(): Promise<void> {
@@ -7535,7 +7538,7 @@ async function readDerivedRooms(): Promise<void> {
   if (setDerivedRooms(new Map(found.map((item) => [item.deviceId, item.room]))) && state.document) {
     refreshScheduleGrid(state.document);
     const sheet = state.selectedSheetId ? findSheet(state.document, state.selectedSheetId) : undefined;
-    if (sheet && isPatchingSheet(sheet)) render();
+    if (sheet && printsRooms(sheet)) render();
   }
   // The card is already up: its blank Location takes the room as its hint.
   const card = globalThis.document?.querySelector<HTMLElement>("[data-device-card]");

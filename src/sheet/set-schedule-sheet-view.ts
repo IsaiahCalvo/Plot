@@ -5,6 +5,7 @@ import { viewportBoxInches } from "../document/sheet.ts";
 import { scheduleRowHits, scheduleTableHits } from "../document/page-sources.ts";
 import { showsAttr } from "./detail-sheet-view.ts";
 import { roundingOf } from "../document/pathways.ts";
+import { withDerivedLocations } from "./derived-rooms.ts";
 
 /**
  * A schedule Sheet on the desk: the same items the Issue prints
@@ -77,7 +78,9 @@ export function scheduleRowHitsSvg(document: PlotDocument, sheet: Sheet): string
 /** Cached per Sheet object and model state: a long schedule is many items to rebuild on every paint. */
 const cache = new WeakMap<Sheet, { key: unknown[]; svg: string }>();
 
-export function renderSetScheduleSheetSvg(input: { document: PlotDocument; sheet: Sheet }): string {
+export function renderSetScheduleSheetSvg(drawn: { document: PlotDocument; sheet: Sheet }): string {
+  // A blank Location shows the room the plan gives it, as the grid does and as Issue prints it.
+  const input = { document: withDerivedLocations(drawn.document), sheet: drawn.sheet };
   const kind = setScheduleKindOfSheet(input.sheet);
   if (!kind) return "";
   const key = [input.document.devices, input.document.typicals, input.document.cableTypes, input.document.stencil, input.document.sections, input.document.cableRuns, input.document.equipment, input.document.overrides, roundingOf(input.document), input.document.tableViews];

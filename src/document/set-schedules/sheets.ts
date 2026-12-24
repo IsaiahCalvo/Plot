@@ -858,11 +858,14 @@ export function setScheduleWants(host: SetScheduleHost, kinds: readonly SetSched
   const riding = new Set([...shared.values()].flat());
   // The Sheet the Patching Schedule rides is named for both tables too.
   const patching = patchingHostKey(host as unknown as ShareHost);
+  const pagesOf = (kind: SetScheduleKind) => Math.max(1, setScheduleLayout(host, kind).pages.length);
+  // Two Sheets named "Schedules" can't be told apart on the Drawing List: each is then named for its own first table.
+  const namedAlike = kinds.filter((kind) => !riding.has(kind) && (shared.has(kind) || patching === kind) && SECTION_TITLES[kind] === SECTION_TITLES.cable && pagesOf(kind) === 1).length + (shared.has(ENCLOSURE_LEAD) ? 1 : 0) > 1;
   return kinds.flatMap((kind) => {
     // A schedule that shares another's Sheet has no page of its own; the Sheet they share is named for them all.
     if (riding.has(kind)) return [];
-    const count = Math.max(1, setScheduleLayout(host, kind).pages.length);
-    if (count === 1 && (shared.has(kind) || patching === kind)) return [{ recipe: "schedule", key: `schedule:${kind}:1`, title: SECTION_TITLES[kind] }];
+    const count = pagesOf(kind);
+    if (count === 1 && (shared.has(kind) || patching === kind) && !(namedAlike && SECTION_TITLES[kind] === SECTION_TITLES.cable)) return [{ recipe: "schedule", key: `schedule:${kind}:1`, title: SECTION_TITLES[kind] }];
     // A long schedule keeps its own name on every page. Its last page names what rides under it too, so the
     // Drawing List says where that table is: Watchung's Bill of Materials sat on "Cable Schedule 2 of 2" and
     // Saddle River's Patching Schedule on G03, named nowhere (look pass 8).
