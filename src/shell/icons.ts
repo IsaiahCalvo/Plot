@@ -41,7 +41,7 @@ export type SurveyIconName =
   | "sDoc" | "sFolder" | "sTemplate" | "sClock" | "sChevRight" | "sChevDown" | "sTag" | "sSearch" | "sDownload" | "sUpload"
   | "sPlus" | "sFilter" | "sListChecks" | "sListDone" | "sListView" | "sPages" | "sCheck" | "sMore" | "sClose" | "sSettings"
   | "sCloud" | "sMonitorDown" | "sKeyboard" | "sInfo" | "sSignout" | "sEdit" | "sTrash" | "sShare" | "sDuplicate" | "sMoveTo" | "sCopy"
-  | "sMenu" | "sGrip" | "sUsers" | "sHomeTab" | "sOpen" | "sRestore" | "sLink" | "sPaste" | "sLock" | "sLockOpen" | "sOffline";
+  | "sMenu" | "sGrip" | "sUsers" | "sHomeTab" | "sRestore" | "sLink" | "sPaste" | "sLock" | "sLockOpen" | "sOffline" | "sLibrary" | "sGridView" | "sImage";
 // Layers 2: Don't print, and hide in this view only.
 export type LayerIconName = "printOff" | "viewEye" | "viewEyeOff";
 
@@ -65,6 +65,10 @@ export const SURVEY_SYMBOLS: Readonly<Record<SurveyIconName, string>> = {
   sListDone: `<path${W} d="M3 6h18M3 12h9M3 18h5"/><path${W} d="M13 17l3 3 5-6"/>`,
   // The List view button's own glyph (decision 7: not Select's): rows in a box.
   sListView: `<path${W} d="M4 6H4.01M4 12H4.01M4 18H4.01M9 6H20M9 12H20M9 18H20"/>`,
+  sLibrary: `<path${W} d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20M6.5 2H20V22H6.5A2.5 2.5 0 0 1 4 19.5V4.5A2.5 2.5 0 0 1 6.5 2Z"/>`,
+  // The Grid view button (Survey's SheetViewGlyph, drawn on 16, here on 24).
+  sGridView: `<rect${W} x="3" y="3" width="7.5" height="7.5" rx="1.5"/><rect${W} x="13.5" y="3" width="7.5" height="7.5" rx="1.5"/><rect${W} x="3" y="13.5" width="7.5" height="7.5" rx="1.5"/><rect${W} x="13.5" y="13.5" width="7.5" height="7.5" rx="1.5"/>`,
+  sImage: `<rect${W} x="3" y="3" width="18" height="18" rx="1.56"/><circle${W} cx="9" cy="9" r="2"/><path${W} d="M21 15 17.5 11.5 6 21"/>`,
   sPages: `<rect${W} x="3" y="5.5" width="9" height="13" rx="1"/><rect${W} x="12" y="5.5" width="9" height="13" rx="1"/>`,
   sCheck: `<path${W} d="M20 6L9 17L4 12"/>`,
   sMore: `<circle${F} cx="12" cy="5" r="1.5"/><circle${F} cx="12" cy="12" r="1.5"/><circle${F} cx="12" cy="19" r="1.5"/>`,
@@ -88,12 +92,11 @@ export const SURVEY_SYMBOLS: Readonly<Record<SurveyIconName, string>> = {
   sUsers: `<circle${W} cx="9" cy="8" r="3.5"/><path${W} d="M2 20A7 7 0 0 1 16 20M17 11A3 3 0 1 0 15 6M22 19A5 5 0 0 0 17 14"/>`,
   // Survey's homeTab is drawn on a 192 grid at stroke 12 (= 1.5 on 24); here scaled to the 24 grid.
   sHomeTab: `<path${W} stroke-miterlimit="5" d="M5.217 20.017v-7.4H2.75L12 3.983l9.25 8.634h-2.467v7.4H13.85v-5.55h-3.7v5.55z"/>`,
-  sOpen: `<path${W} d="M15 3h6v6M10 14 21 3M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/>`,
   sPaste: `<rect${W} x="8" y="2" width="8" height="4" rx="0.44"/><path${W} d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/>`,
   sLock: `<rect${W} x="4" y="11" width="16" height="10" rx="1.11"/><path${W} d="M8 11V7A4 4 0 0 1 16 7V11"/>`,
   sLockOpen: `<rect${W} x="4" y="11" width="16" height="10" rx="1.11"/><path${W} d="M8 11V7A4 4 0 0 1 15.75 5.6"/>`,
   sOffline: `<path${W} d="M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z"/><path${W} d="M12 8v8"/><path${W} d="M8.5 12.5 12 16l3.5-3.5"/>`,
-  sRestore: `<path${W} d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path${W} d="M3 3v5h5"/>`,
+  sRestore: `<g transform="matrix(1 0 0 -1 0.5 22.5)"><path${W} d="M9 14H14C17.3137 14 20 11.3137 20 8C20 4.68629 17.3137 2 14 2H9"/><path${W} d="M9 14V19L3 14L9 9V14Z" fill="currentColor"/></g>`,
   sLink: `<path${W} d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path${W} d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/>`,
 };
 

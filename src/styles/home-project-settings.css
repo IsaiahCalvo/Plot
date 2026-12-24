@@ -1,0 +1,56 @@
+/* Project settings: Survey's projectAccess.css at Plot's names (KAL-1001 A89). */
+.home-project-settings [data-settings-body] { display: flex; flex-direction: column; gap: 12px; font-size: 13px; }
+.home-settings-cover { position: relative; display: flex; align-items: center; justify-content: center; height: 128px; flex: none; box-sizing: border-box; overflow: hidden; border: 1px solid var(--hairline-mid); border-radius: 8px; background: var(--panel); }
+.home-settings-cover > img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.home-settings-cover > .home-dialog-btn { display: inline-flex; align-items: center; gap: 6px; }
+.home-settings-cover > p { display: inline-flex; align-items: center; gap: 8px; margin: 0; color: var(--ink-muted); font-size: 12px; }
+.home-settings-cover > span { position: absolute; top: 8px; right: 8px; display: flex; gap: 6px; }
+.home-settings-cover .ic { width: 14px; height: 14px; }
+.home-settings-round { display: inline-flex; align-items: center; justify-content: center; width: 30px; height: 30px; padding: 0; border: 1px solid var(--edge); border-radius: 50%; background: var(--desk); color: var(--ink); cursor: pointer; transition: background-color var(--motion-state) var(--ease-out); }
+@media (hover: hover) { .home-settings-round:hover { background: var(--hover-ground); } }
+.home-settings-round:active { background: var(--pressed-ground); transition: none; }
+.home-settings-round:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
+.home-settings-field { display: flex; margin: 0; flex-direction: column; gap: 6px; }
+.home-settings-field > span, .home-settings-access > legend { color: var(--ink-body); font-size: 12px; font-weight: 600; }
+.home-settings-field > textarea.home-dialog-field { height: auto; min-height: 76px; margin: 0; padding: 8px 10px; resize: vertical; }
+.home-settings-field > input, .home-create-project .home-dialog-field { margin: 0; }
+.home-settings-field > :disabled { color: var(--ink-body); }
+.home-settings-access { min-width: 0; margin: 0; padding: 0; border: 0; }
+.home-settings-access > legend { margin-bottom: 6px; padding: 0; }
+.home-settings-access > div { display: flex; flex-direction: column; gap: 8px; }
+.home-settings-access p { margin: 0; color: var(--ink-muted); font-size: 12px; }
+.home-settings-choices { display: flex; flex-direction: column; gap: 6px; }
+.home-settings-choice { display: flex; align-items: flex-start; gap: 10px; width: 100%; box-sizing: border-box; padding: 10px 12px; border: 1px solid var(--hairline-mid); border-radius: 8px; background: transparent; color: var(--ink); font: inherit; text-align: left; cursor: pointer; transition: background-color var(--motion-state) var(--ease-out); }
+.home-settings-choice > span:first-child { position: relative; flex: none; width: 14px; height: 14px; box-sizing: border-box; margin-top: 2px; border: 1.5px solid var(--edge); border-radius: 50%; }
+.home-settings-choice strong { display: block; font-size: 13px; font-weight: 600; }
+.home-settings-choice small { display: block; margin-top: 2px; color: var(--ink-muted); font-size: 12px; }
+.home-settings-choice[aria-checked="true"] { border-color: var(--edge); background: var(--fill-2); }
+.home-settings-choice[aria-checked="true"] > span:first-child::after { content: ""; position: absolute; inset: 2px; border-radius: 50%; background: var(--ink); }
+.home-settings-choice:disabled, .home-settings-access:disabled .home-settings-choice { cursor: not-allowed; }
+.home-settings-choice:disabled:not([aria-checked="true"]), .home-settings-choice:disabled:not([aria-checked="true"]) small { color: var(--ink-off); }
+@media (hover: hover) { .home-settings-choice:not(:disabled):not([aria-checked="true"]):hover { background: var(--fill); } }
+.home-settings-choice:not(:disabled):active { background: var(--pressed); transition: none; }
+.home-settings-choice:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
+.home-settings-roles { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding-left: 2px; color: var(--ink-body); font-size: 12px; }
+.home-settings-roles > button { height: 26px; padding: 0 12px; border: 1px solid var(--hairline-mid); border-radius: 999px; background: transparent; color: var(--ink-body); font: 600 12px var(--font-ui); cursor: pointer; transition: background-color var(--motion-state) var(--ease-out); }
+.home-settings-roles > button[aria-checked="true"] { border-color: var(--edge); background: var(--fill-2); color: var(--ink); }
+@media (hover: hover) { .home-settings-roles > button:not([aria-checked="true"]):hover { background: var(--fill); } }
+.home-settings-roles > button:active { background: var(--pressed); transition: none; }
+.home-settings-roles > button:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
+.home-project-settings .home-dialog-link { align-self: flex-start; padding: 2px 0; }
+.home-settings-error { margin: 0; color: var(--error-text); font-size: 12px; overflow-wrap: anywhere; }
+.home-settings-error[hidden] { display: none; }
+.home-role-guide { width: 100%; border-collapse: collapse; font-size: 12px; }
+.home-role-guide :is(th, td) { padding: 7px 6px; border-bottom: 1px solid var(--hairline-mid); color: var(--ink-body); text-align: center; }
+.home-role-guide tbody th { color: var(--ink); font-weight: 400; text-align: left; }
+.home-role-guide .ic { width: 13px; height: 13px; }
+@media (max-device-width: 599px), (max-device-height: 599px) { .home-settings-round { width: 44px; height: 44px; } }
+
+/* Create project's PDFs (Survey's CreateProjectModal.jsx, A90). */
+.home-create-project > .home-dialog-body { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; }
+.home-create-files > .home-dialog-btn { display: inline-flex; align-items: center; gap: 6px; }
+.home-create-files .ic { width: 13px; height: 13px; }
+.home-create-list { display: grid; grid-template-columns: minmax(0, 1fr); gap: 4px; margin: 0; padding: 0; list-style: none; }
+.home-create-list > li { display: flex; align-items: center; gap: 8px; min-width: 0; min-height: 32px; box-sizing: border-box; padding: 2px 4px 2px 10px; border: 1px solid var(--hairline-mid); border-radius: 6px; background: var(--desk); color: var(--ink); font-size: 12px; }
+.home-create-list > li > span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.home-create-project .home-create-note { margin: 0; color: var(--ink-muted); font-size: 12px; }

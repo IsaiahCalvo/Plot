@@ -3,6 +3,8 @@ import { icon } from "./icons.ts";
 import { previewSlotHtml, rowIconThumbHtml, rowThumbHtml } from "./home-preview.ts";
 import { checkBoxHtml, DEFAULT_COLUMNS, headCheckState, homeLedgerColumns, labelCellHtml, relativeTime, type HomeColumn, type HomeDensity } from "./home-ledger.ts";
 import { docKey, markKey } from "./home-marks.ts";
+import { userColorFill } from "../vendor/survey-feel/userColors.js";
+import { accountInitials } from "./home.ts";
 import { NOT_YOURS_TO_LOCK, type DocFacts } from "./home-online.ts";
 
 /**
@@ -101,6 +103,15 @@ export function formatSize(bytes: number | undefined): string {
   return `${n} B`;
 }
 
+/** Edited on a project's page, Survey's shortWhen: "Today", "3d ago", then "Nov 2". */
+export function shortWhen(iso: string | undefined, now = Date.now()): string {
+  const at = Date.parse(iso ?? "");
+  if (!Number.isFinite(at) || at <= 0) return "—";
+  const days = Math.floor((now - at) / 86_400_000);
+  if (days <= 0) return "Today";
+  return days < 30 ? `${days}d ago` : new Date(at).toLocaleDateString(undefined, { month: "short", day: "numeric" });
+}
+
 /** The Last edited cell: the time over the date, 11px on a 1.35 line, as Survey's; Compact gives the relative time on one line. */
 function editedCellHtml(iso: string | undefined, compact = false): string {
   if (compact) return `<span class="home-c-edited home-rel-time num">${esc(relativeTime(iso) || "—")}</span>`;
@@ -118,15 +129,22 @@ export type RowLook = {
   readonly checked: boolean;
   /** The phone card's line under the name (Survey's mobileDocMeta): Project · date · size. */
   readonly phoneMeta?: string;
+  /** A project's own files: one line a row, Edited in few words (Survey's project page). */
+  readonly project?: boolean;
 };
 
 export const DEFAULT_LOOK: RowLook = { keys: homeLedgerColumns({ visible: DEFAULT_COLUMNS }).keys, density: "medium", selectMode: false, checked: false };
 
 /** One column's cell in a row, Survey's homeCell: Project 12px, the dates relative, Size in even figures; Labels' cell holds its place under the labels button. */
 function columnCellHtml(key: HomeColumn, plot: LandingPlot, look: RowLook): string {
+  if (key === "owner") {
+    const who = plot.owner;
+    return `<span class="home-c-owner">${who ? `<span class="home-avatar is-owner" style="background-color:${userColorFill(who.id)}" aria-hidden="true">${esc(accountInitials(who.name))}</span><span class="home-owner-name">${esc(who.name.split(" ")[0] ?? who.name)}</span>` : "—"}</span>`;
+  }
   if (key === "project") return `<span class="home-c-project landing-row-job">${esc(plot.projectLabel ?? plot.jobFolder ?? "")}</span>`;
   if (key === "opened") return `<span class="home-c-opened home-rel-time num">${esc(relativeTime(plot.openedAt) || "—")}</span>`;
   if (key === "created") return `<span class="home-c-created home-rel-time num">${esc(relativeTime(plot.createdAt) || "—")}</span>`;
+  if (key === "edited" && look.project) return `<span class="home-c-edited num">${esc(shortWhen(plot.modifiedAt))}</span>`;
   if (key === "edited") return editedCellHtml(plot.modifiedAt, look.density === "compact");
   if (key === "size") return `<span class="home-c-size num">${esc(formatSize(plot.bytes))}</span>`;
   return `<span class="home-c-labels"></span>`;
@@ -274,7 +292,7 @@ function offlineBadgeHtml(plot: LandingPlot): string {
 /** "24 blocks" under the name (Survey's "24 marks"); nothing at 0 or in Compact, which has one line. */
 function blocksLineHtml(plot: LandingPlot, look: RowLook): string {
   const count = plot.share?.devices ?? 0;
-  return count > 0 && look.density !== "compact" ? `<span class="home-file-count num">${count} ${count === 1 ? "block" : "blocks"}</span>` : "";
+  return count > 0 && look.density !== "compact" && !look.project ? `<span class="home-file-count num">${count} ${count === 1 ? "block" : "blocks"}</span>` : "";
 }
 
 /**
@@ -393,7 +411,7 @@ export function teamHtml(projectId: string): string {
  * button. The list pads it 96px from the top (none yet) or 48px (none match).
  */
 export function homeEmptyStateHtml(input: {
-  glyph: "sDoc" | "sSearch" | "sTag" | "sShare" | "sUsers" | "sClock" | "sFolder" | "sTemplate";
+  glyph: "sDoc" | "sSearch" | "sTag" | "sShare" | "sUsers" | "sClock" | "sFolder" | "sTemplate" | "sLibrary" | "sFilter";
   line: string;
   description?: string;
   action?: { label: string; attr: string; glyph?: "sPlus" | "sDoc" };
@@ -473,6 +491,8 @@ export function bulkMenuHtml(plots: readonly LandingPlot[], input: { canDelete: 
  * Archived), search in the head, a Sort menu, "N items", Select with Restore
  * and Delete forever, and a Preview pane with Restore and Delete forever.
  */
+export type ArchiveType = "all" | "documents" | "projects";
+const ARCHIVE_TYPES: readonly (readonly [ArchiveType, string])[] = [["all", "All"], ["documents", "Documents"], ["projects", "Projects"]];
 export type ArchiveView = {
   readonly query: string;
   readonly sort: "archived" | "name";
@@ -482,14 +502,15 @@ export type ArchiveView = {
   readonly selected: ReadonlySet<string>;
   readonly picked: string | null;
   readonly previewClosed?: boolean;
-  /** Which kind shows (Survey's "All types"). Plot archives documents. */
-  readonly type?: "all" | "documents";
+  /** Which kind shows (Survey's "All types"). */
+  readonly type?: ArchiveType;
   readonly archivedAt: Readonly<Record<string, string>>;
 };
 
-export function archiveMatches(plots: readonly LandingPlot[], view: Pick<ArchiveView, "query" | "sort" | "dir" | "archivedAt">): LandingPlot[] {
+export function archiveMatches(plots: readonly LandingPlot[], view: Pick<ArchiveView, "query" | "sort" | "dir" | "type" | "archivedAt">): LandingPlot[] {
   const words = view.query.toLowerCase().split(/\s+/).filter(Boolean);
-  const shown = plots.filter((plot) => words.every((word) => `${docName(plot)} ${plot.projectLabel ?? ""}`.toLowerCase().includes(word)));
+  const type = view.type ?? "all";
+  const shown = plots.filter((plot) => (type === "all" || (type === "projects") === Boolean(plot.archivedProject)) && words.every((word) => `${docName(plot)} ${plot.projectLabel ?? ""}`.toLowerCase().includes(word)));
   const sign = archiveDir(view) === "asc" ? 1 : -1;
   const byName = (a: LandingPlot, b: LandingPlot) => docName(a).localeCompare(docName(b));
   return [...shown].sort((a, b) => view.sort === "name"
@@ -504,6 +525,15 @@ export function archiveDir(view: Pick<ArchiveView, "sort" | "dir">): "asc" | "de
 
 /** Plot deletes nothing by a clock, so Archive's Days remaining says so. */
 const KEPT = "Kept until you delete it";
+/** A project is Survey's to keep: 30 days, then its own clean-up deletes it (archiveContract.js, KAL-1001 E80). */
+const PROJECT_DAYS = 30;
+export function archiveTimeLeft(plot: LandingPlot, at: string | undefined, now = Date.now()): { text: string; soon: boolean } {
+  const start = Date.parse(at ?? "");
+  if (!plot.archivedProject || Number.isNaN(start)) return { text: plot.archivedProject ? `${PROJECT_DAYS} days` : KEPT, soon: false };
+  const days = Math.max(0, Math.ceil(PROJECT_DAYS - (now - start) / 86_400_000));
+  return { text: days === 0 ? "Today" : `${days} ${days === 1 ? "day" : "days"}`, soon: days <= 3 };
+}
+const archiveKind = (plot: LandingPlot): string => (plot.archivedProject ? "Project" : "Document");
 
 /** An archived row's ⋯ menu and right-click: Restore, then Delete forever. */
 function archiveMenuHtml(plot: LandingPlot): string {
@@ -517,40 +547,43 @@ function archiveRowHtml(plot: LandingPlot, view: ArchiveView): string {
   const on = view.selectMode ? checked : plot.path === view.picked;
   const check = view.selectMode ? `<span class="home-row-check">${checkBoxHtml({ state: checked ? "true" : "false", label: `Select ${name}`, attr: `data-home-archive-check="${esc(plot.path)}"` })}</span>` : "";
   const at = view.archivedAt[plot.path];
+  const left = archiveTimeLeft(plot, at);
   return `
           <li class="home-row is-grid is-medium${on ? " is-picked" : ""}" data-home-archived="${esc(plot.path)}">
             <button type="button" class="home-row-main home-archive-grid" data-home-archive-pick="${esc(plot.path)}" aria-pressed="${on}" aria-label="${esc(name)}">
               <span class="home-c-check"></span>
-              <span class="home-c-thumb">${plot.remote ? rowIconThumbHtml("file") : rowPictureHtml(plot)}</span>
+              <span class="home-c-thumb">${plot.archivedProject ? rowIconThumbHtml("sFolder") : plot.remote ? rowIconThumbHtml("file") : rowPictureHtml(plot)}</span>
               <span class="home-c-file landing-row-name"><span class="landing-row-title">${middleNameHtml(name)}</span></span>
-              <span class="home-c-type">Document</span>
+              <span class="home-c-type">${archiveKind(plot)}</span>
               <span class="home-c-archived num">${esc(editedDate(at) || "—")}</span>
-              <span class="home-c-days">${KEPT}</span>
+              <span class="home-c-days${left.soon ? " is-soon" : ""}">${left.text}</span>
               <span class="home-c-more"></span>
-              <span class="home-phone-line" aria-hidden="true"><span class="home-phone-meta">${esc(["Document", editedDate(at), KEPT].filter(Boolean).join(" · "))}</span></span>
+              <span class="home-phone-line" aria-hidden="true"><span class="home-phone-meta">${esc([archiveKind(plot), editedDate(at), left.text].filter(Boolean).join(" · "))}</span></span>
             </button>${check}${moreButtonHtml(name)}${archiveMenuHtml(plot)}
           </li>`;
 }
 
 export function archivePageHtml(plots: readonly LandingPlot[], view: ArchiveView): string {
-  if (!plots.length) return `<section class="home-card home-ledger home-archive"><div class="home-ledger-list">${homeEmptyStateHtml({ glyph: "sClock", line: "Nothing in Archive", description: "Documents you delete wait here until you restore them or delete them forever.", action: { label: "Go to documents", attr: 'data-home-view="documents"', glyph: "sDoc" }, pad: 96 })}</div></section>`;
+  if (!plots.length) return `<section class="home-card home-ledger home-archive"><div class="home-ledger-list">${homeEmptyStateHtml({ glyph: "sClock", line: "Nothing in Archive", description: "Documents and projects you delete wait here. A project waits 30 days, a document until you delete it forever.", action: { label: "Go to documents", attr: 'data-home-view="documents"', glyph: "sDoc" }, pad: 96 })}</div></section>`;
   const shown = archiveMatches(plots, view);
   // Shut, or while selecting, the pane stays drawn at no width, so it glides both ways (Survey's useStaysForExit).
   const shut = view.selectMode || Boolean(view.previewClosed);
   const picked = shown.find((plot) => plot.path === view.picked) ?? shown[0];
+  const left = picked ? archiveTimeLeft(picked, view.archivedAt[picked.path]) : null;
   const order = shown.map((plot) => plot.path);
   const sorter = (key: ArchiveView["sort"], label: string) => `<button type="button" class="home-col-sort" data-home-archive-col="${key}" aria-pressed="${view.sort === key}">${label}${view.sort === key ? `<span class="home-col-arrow" aria-hidden="true">${archiveDir(view) === "asc" ? "↑" : "↓"}</span>` : ""}</button>`;
   const head = `<div class="home-cols home-archive-grid" role="presentation"><span class="home-c-check">${view.selectMode ? checkBoxHtml({ state: headCheckState(order, view.selected), label: headCheckState(order, view.selected) === "true" ? "Select none" : "Select all items", attr: "data-home-archive-check-all" }) : ""}</span><span class="home-c-thumb"></span><span class="home-c-file">${sorter("name", "Name")}</span><span class="home-c-type"><span class="home-col-label">Type</span></span><span class="home-c-archived">${sorter("archived", "Archived")}</span><span class="home-c-days"><span class="home-col-label">Days remaining</span></span><span class="home-c-more"></span></div>`;
   const list = shown.length
-    ? `<div class="home-ledger-grid is-medium${view.selectMode ? " is-selecting" : ""}">${head}<ul class="home-rows" aria-label="Archived documents">${shown.map((plot) => archiveRowHtml(plot, view)).join("")}</ul></div>`
+    ? `<div class="home-ledger-grid is-medium${view.selectMode ? " is-selecting" : ""}">${head}<ul class="home-rows" aria-label="Archived items">${shown.map((plot) => archiveRowHtml(plot, view)).join("")}</ul></div>`
+    : !view.query.trim() ? homeEmptyStateHtml({ glyph: "sFilter", line: "No archived items of this type", secondary: { label: "Show all types", attr: 'data-home-archive-type="all"' }, pad: 48 })
     : homeEmptyStateHtml({ glyph: "sSearch", line: "No archived items match your search", description: searchedFor(view.query), secondary: { label: "Clear search", attr: "data-home-archive-clear-search" }, pad: 48 });
   const pane = picked ? `
         <aside class="home-preview" data-home-preview aria-label="${esc(docName(picked))}"${shut ? " inert" : ""}>
           <div class="home-preview-head"><span class="home-section-label">Preview</span><button type="button" class="home-icon-btn" data-home-archive-preview-close aria-label="Close preview" data-tip="Close preview">${icon("sClose", 14)}</button></div>
           <h2 class="home-preview-title">${esc(docName(picked))}</h2>
-          <p class="home-preview-meta">${esc(["Document", formatSize(picked.bytes), pagesText(picked.share?.sheets)].filter(Boolean).join(" · "))}</p>
-          ${picked.damage || (picked.remote && !picked.remote.available) ? `<div class="home-preview-page is-note"><span class="home-preview-note">${esc(picked.damage ? String(picked.damage) : `${FILE_PENDING}.`)}</span></div>` : picked.remote ? '<div class="home-preview-page is-note"><span class="home-preview-note">Restore it to see its Pages.</span></div>' : previewSlotHtml({ kind: "plot", path: picked.path, savedAt: picked.modifiedAt }, `${docName(picked)}, first floor plan`)}
-          <dl class="home-facts"><div><dt>Archived</dt><dd class="num">${esc(editedDate(view.archivedAt[picked.path]) || "—")}</dd></div><div><dt>Last edited</dt><dd class="num">${esc(editedDate(picked.modifiedAt) || "—")}</dd></div><div><dt>Time remaining</dt><dd>${KEPT}</dd></div></dl>
+          <p class="home-preview-meta">${esc([archiveKind(picked), picked.archivedProject ? "" : formatSize(picked.bytes), pagesText(picked.share?.sheets)].filter(Boolean).join(" · "))}</p>
+          ${picked.archivedProject ? '<div class="home-preview-page is-note"><span class="home-preview-note">Its documents wait here with it. Restore it to see them.</span></div>' : picked.damage || (picked.remote && !picked.remote.available) ? `<div class="home-preview-page is-note"><span class="home-preview-note">${esc(picked.damage ? String(picked.damage) : `${FILE_PENDING}.`)}</span></div>` : picked.remote ? '<div class="home-preview-page is-note"><span class="home-preview-note">Restore it to see its Pages.</span></div>' : previewSlotHtml({ kind: "plot", path: picked.path, savedAt: picked.modifiedAt }, `${docName(picked)}, first floor plan`)}
+          <dl class="home-facts"><div><dt>Archived</dt><dd class="num">${esc(editedDate(view.archivedAt[picked.path]) || "—")}</dd></div>${picked.archivedProject ? "" : `<div><dt>Last edited</dt><dd class="num">${esc(editedDate(picked.modifiedAt) || "—")}</dd></div>`}<div><dt>Time remaining</dt><dd${left?.soon ? ' class="home-c-days is-soon"' : ""}>${left?.text}</dd></div></dl>
           <div class="home-preview-actions"><button type="button" class="p-btn is-primary home-preview-open" data-home-restore="${esc(picked.path)}">Restore</button><button type="button" class="home-icon-btn home-preview-share home-archive-forever" data-delete-plot="${esc(picked.path)}" data-delete-plot-name="${esc(docName(picked))}" aria-label="Delete forever" data-tip="Delete forever">${icon("sTrash", 16)}</button></div>
         </aside>` : "";
   return `<section class="home-card home-ledger home-archive${pane ? " has-preview" : ""}${pane && shut ? " is-shut" : ""}"><div class="home-ledger-list">${list}</div>${pane}</section>`;
@@ -576,5 +609,5 @@ export function archiveToolsHtml(view: ArchiveView, total: number): string {
 export function archiveSortHtml(view: Pick<ArchiveView, "sort" | "type">): string {
   const row = (on: boolean, attr: string, label: string, phone = false) => `<button type="button" role="menuitemradio" aria-checked="${on}" class="home-menu-item home-view-item${phone ? " home-phone-only" : ""}" ${attr}><span class="home-view-check">${on ? icon("sCheck", 12) : ""}</span><span>${label}</span></button>`;
   const type = view.type ?? "all";
-  return `<span class="home-menu-anchor home-archive-sort"><button type="button" class="p-btn" data-home-menu aria-haspopup="menu" aria-expanded="false">${icon("sFilter", 11)}<span>${type === "all" ? "All types" : "Documents"}</span></button><div class="home-menu" role="menu" aria-label="Show" hidden><span class="home-menu-glide" aria-hidden="true"><span class="home-menu-glide-bar"></span></span><div class="home-menu-heading">Show</div>${row(type === "all", 'data-home-archive-type="all"', "All types")}${row(type === "documents", 'data-home-archive-type="documents"', "Documents")}<div class="home-menu-heading home-phone-only">Sort by</div>${row(view.sort === "archived", 'data-home-archive-sort="archived"', "Archived", true)}${row(view.sort === "name", 'data-home-archive-sort="name"', "Name", true)}</div></span>`;
+  return `<span class="home-menu-anchor home-archive-sort"><button type="button" class="p-btn" data-home-menu aria-haspopup="menu" aria-expanded="false">${icon("sFilter", 11)}<span>${type === "all" ? "All types" : ARCHIVE_TYPES.find(([key]) => key === type)![1]}</span></button><div class="home-menu" role="menu" aria-label="Show" hidden><span class="home-menu-glide" aria-hidden="true"><span class="home-menu-glide-bar"></span></span><div class="home-menu-heading">Show</div>${ARCHIVE_TYPES.map(([key, label]) => row(type === key, `data-home-archive-type="${key}"`, label)).join("")}<div class="home-menu-heading home-phone-only">Sort by</div>${row(view.sort === "archived", 'data-home-archive-sort="archived"', "Archived", true)}${row(view.sort === "name", 'data-home-archive-sort="name"', "Name", true)}</div></span>`;
 }
