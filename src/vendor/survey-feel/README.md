@@ -21,6 +21,10 @@ with Plot's own old key, `plot.suite.auth`.
 `focusRingSource.js` (Survey's `src/utils/`) decides when the keyboard focus
 ring shows. `src/shell/focus-ring-source.ts` starts it.
 
+`failureWords.js` (Survey's `src/utils/`) turns a raw error into plain words: what
+failed, whose fault it is and what to do. `src/shell/load-failure.ts` puts every
+error message through it.
+
 `suite-tokens.css` is Survey's `src/styles/suite-tokens.css`: the suite's
 greys, each app's accent and the motion times, made from the tables in
 SUITE-RULES. `src/styles/tokens.css` loads it first and points Plot's own

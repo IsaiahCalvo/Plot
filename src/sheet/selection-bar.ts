@@ -37,6 +37,7 @@ import { glideFrom } from "../shell/flip-glide.ts";
 import { haloPicked } from "./mark-halo.ts";
 import { placeTurnHandle } from "./turn-side.ts";
 import { closeStyleCard, refreshStyleCard, stepTextSize, styleButtonsHtml, styleFactsOf, toggleStyleCard, type StyleFacts } from "./selection-bar-style.ts";
+import { failureWords } from "../vendor/survey-feel/failureWords.js";
 
 /**
  * Puts the selection bar on the canvas, just above what is picked (below it
@@ -457,7 +458,7 @@ function act(id: SelectionBarAction, button: HTMLElement): void {
       try {
         run(customBlock(name, artFromShapes(shapes)), `Saved ${name} as a custom block`);
       } catch (error) {
-        say(error instanceof Error ? error.message : "Could not save the selection.", "error");
+        say(failureWords("Could not save the selection.", error), "error");
       }
     });
   }

@@ -1,4 +1,5 @@
 import { createSlot } from "../shell/store.ts";
+import { failureWords } from "../vendor/survey-feel/failureWords.js";
 
 /**
  * Copy picture: what the desk shows of a Page, as a picture on the clipboard,
@@ -119,7 +120,7 @@ export function copyViewPicture(input: { sheetId: string; number: string; say: (
         download(blob, fileName);
         input.say(`The clipboard said no, so the picture of ${input.number} downloaded as ${fileName}`);
       })
-      .catch((error: unknown) => input.say(error instanceof Error ? error.message : "Plot can't make that picture", "error"));
+      .catch((error: unknown) => input.say(failureWords("Plot can't make that picture", error), "error"));
   };
   if (typeof ClipboardItem === "undefined" || !navigator.clipboard?.write) {
     fallback();
