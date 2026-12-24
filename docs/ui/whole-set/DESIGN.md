@@ -78,7 +78,7 @@ The Sample School has 21 Sheets. Target: 60 frames a second while panning and zo
 
 - **Workers draw them.** `set-picture-worker.ts` makes the Page's PDF with the same code that prints it, on the desk's own paper (the whole drawing canvas, not the 11x17 print; layers set to Don't print show), and turns it into a picture. Up to four workers, one fewer than the computer has cores.
 - **One small picture of every Sheet, sharper ones for what is on screen.** 512 px wide for all; 1024 to 3840 px for the Sheets in view, let go again past 180 MB.
-- **They are there before he asks.** Four seconds after a job opens, the workers start on its pictures off to the side. They are kept in this browser (IndexedDB `plot-set-pictures`, the last 30 jobs), so the next time every Sheet shows at once, and each is then checked against the job.
+- **They are there before he asks.** Four seconds after a job opens, the workers start on its pictures off to the side. With the whole set off they wait until the mouse and keys have rested for 1.5 seconds: drawing during a zoom right after opening cost a 0.3 second stall, now 0.05. They are kept in this browser (IndexedDB `plot-set-pictures`, the last 30 jobs), so the next time every Sheet shows at once, and each is then checked against the job.
 - **An edit is cheap.** A plan's file goes to a worker once; after that only the job's changed fields go. Each Page has a mark made from what it draws: same mark, same picture.
 - **The desk takes over without a blink.** From 360 px wide the current page is the real desk; smaller, it stays a picture. While the desk draws its floor plan the picture stands in (`ws-desk-wait`), and once he picks or draws, the desk shows over it (`ws-desk-over`).
 

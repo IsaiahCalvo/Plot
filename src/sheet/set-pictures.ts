@@ -33,6 +33,9 @@ const IDLE_MS = 20_000;
 const HIRE_MS = 120;
 /** A job just opened has its kept pictures at once; drawing the others waits this long, so the desk comes first. */
 const READY_MS = 4000;
+/** With the whole set off, nothing is drawn until he has left the mouse and the keys alone this long: his zoom or drag gets the whole computer. */
+const REST_MS = 1500;
+const HIS_MOVES = ["pointerdown", "pointermove", "wheel", "keydown"] as const;
 
 type Picture = { readonly bitmap: ImageBitmap; readonly width: number; readonly mark: string; seen: number };
 type Page = {
@@ -61,6 +64,8 @@ export class SetPictures {
   private quiet = 0;
   private idle = 0;
   private hiring = 0;
+  private resting = 0;
+  private lastMove = 0;
   private waiting = 0;
   private paused = false;
   private wide = false;
@@ -74,11 +79,16 @@ export class SetPictures {
   readonly key: string;
   private readonly changed: () => void;
 
+  private readonly moved = (): void => {
+    this.lastMove = performance.now();
+  };
+
   constructor(jobPath: string, document: PlotDocument, changed: () => void) {
     this.key = `${jobPath}|${document.project.id}`;
     this.document = document;
     this.changed = changed;
     this.syncIds();
+    for (const kind of HIS_MOVES) window.addEventListener(kind, this.moved, { capture: true, passive: true });
     this.waiting = window.setTimeout(() => {
       this.waiting = 0;
       this.plan();
@@ -247,6 +257,12 @@ export class SetPictures {
       if (!this.wide && !this.hands.some((hand) => hand.busy)) this.idle = window.setTimeout(() => this.stopHands(), IDLE_MS);
       return;
     }
+    window.clearTimeout(this.resting);
+    const rest = this.wide ? 0 : this.lastMove + REST_MS - performance.now();
+    if (this.lastMove > 0 && rest > 0) {
+      this.resting = window.setTimeout(() => this.pump(), rest);
+      return;
+    }
     const size = this.size();
     // One new worker at a time: each first takes a copy of the job, and four copies in one go would hold a frame up.
     if (this.hands.length < Math.min(size, this.hands.filter((hand) => hand.busy).length + this.queue.length)) {
@@ -377,6 +393,8 @@ export class SetPictures {
     window.clearTimeout(this.idle);
     window.clearTimeout(this.hiring);
     window.clearTimeout(this.waiting);
+    window.clearTimeout(this.resting);
+    for (const kind of HIS_MOVES) window.removeEventListener(kind, this.moved, { capture: true });
     this.stopHands();
     for (const page of this.pages.values()) this.drop(page);
     this.pages.clear();
