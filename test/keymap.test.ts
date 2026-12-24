@@ -68,9 +68,9 @@ describe("spelling a shortcut", () => {
   it("writes each the way Plot writes keys", () => {
     expect(keyText("undo")).toBe("Ctrl Z");
     expect(keyText("redo")).toBe("Ctrl Y");
-    expect(allKeysText("redo")).toBe("Ctrl Y, Ctrl ⇧ Z");
-    expect(keyText("ungroup")).toBe("Ctrl ⇧ G");
-    expect(keyText("zoom-selection")).toBe("⇧ Z");
+    expect(allKeysText("redo")).toBe("Ctrl Y, Ctrl Shift Z");
+    expect(keyText("ungroup")).toBe("Ctrl Shift G");
+    expect(keyText("zoom-selection")).toBe("Shift Z");
     expect(keyText("shortcuts")).toBe("Alt Q");
     expect(keyText("snap")).toBe("F3");
     expect(keyText("delete")).toBe("Del");

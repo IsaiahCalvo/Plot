@@ -36,19 +36,19 @@ function escapeAttr(value: string): string {
 
 const RAIL: readonly (readonly { pane: LeftPane; label: string; glyph: IconName; key?: string }[])[] = [
   [
-    { pane: "sheets", label: "Pages", glyph: "sheet", key: keyText("pane-1") },
-    { pane: "layers", label: "Layers", glyph: "layers", key: keyText("pane-2") },
+    { pane: "sheets", label: "Pages", glyph: "sheet", get key() { return keyText("pane-1"); } },
+    { pane: "layers", label: "Layers", glyph: "layers", get key() { return keyText("pane-2"); } },
   ],
   [
-    { pane: "stencil", label: "Template", glyph: "block", key: keyText("pane-3") },
-    { pane: "schedules", label: "Schedules", glyph: "table", key: keyText("pane-4") },
-    { pane: "typicals", label: "Typicals", glyph: "typical", key: keyText("pane-5") },
-    { pane: "closets", label: "Closets and riser", glyph: "network", key: keyText("pane-6") },
-    { pane: "links", label: "Links", glyph: "route", key: keyText("pane-7") },
+    { pane: "stencil", label: "Template", glyph: "block", get key() { return keyText("pane-3"); } },
+    { pane: "schedules", label: "Schedules", glyph: "table", get key() { return keyText("pane-4"); } },
+    { pane: "typicals", label: "Typicals", glyph: "typical", get key() { return keyText("pane-5"); } },
+    { pane: "closets", label: "Closets and riser", glyph: "network", get key() { return keyText("pane-6"); } },
+    { pane: "links", label: "Links", glyph: "route", get key() { return keyText("pane-7"); } },
   ],
   [
-    { pane: "notes", label: "Keynotes", glyph: "notes", key: keyText("pane-8") },
-    { pane: "markups", label: "Annotations", glyph: "annotations", key: keyText("pane-9") },
+    { pane: "notes", label: "Keynotes", glyph: "notes", get key() { return keyText("pane-8"); } },
+    { pane: "markups", label: "Annotations", glyph: "annotations", get key() { return keyText("pane-9"); } },
     { pane: "history", label: "History", glyph: "history" },
   ],
 ];

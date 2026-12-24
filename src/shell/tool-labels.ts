@@ -1,5 +1,6 @@
 import type { DeskTool } from "../sheet/draw-ui.ts";
 import type { IconName } from "./icons.ts";
+import { bindingText } from "./keymap.ts";
 
 /**
  * §4.1 and §11 — every tool's word, its icon and its letter, in one table, so
@@ -137,7 +138,8 @@ export const TOOL_LETTERS: Readonly<Record<string, DeskTool>> = {
 /** The hint a tooltip or menu row shows: Survey's letter, else the typed name, then Enter. */
 export function toolKeyHint(tool: DeskTool): string | null {
   const letter = Object.keys(TOOL_LETTERS).find((key) => TOOL_LETTERS[key] === tool);
-  if (letter) return letter.toUpperCase();
+  // His own key, if he changed it (Keyboard shortcuts).
+  if (letter) return bindingText(letter);
   const facts = TOOL_FACTS[tool];
   return typedHint(facts.key ?? facts.alias ?? null);
 }

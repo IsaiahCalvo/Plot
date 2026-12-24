@@ -11,9 +11,10 @@ import { plansOutOfFloorOrder } from "../document/sheet-actions.ts";
 import { sheetHost } from "../sheet/sheet-manage.ts";
 import { armFrom, armMidBetween, armPointFilter, armSnapOverride, armTempTrack, armTracking, FROM_POINT, MID_BETWEEN, POINT_FILTERS, SNAP_OVERRIDES, TEMP_TRACK, TRACKING } from "../sheet/snap-override.ts";
 import { numberPlansByFloor } from "../sheet/sheet-menu.ts";
+import { toggleFullScreen } from "./full-screen.ts";
 import { recentBoost, rememberCommand } from "./command-history.ts";
 import { setMode } from "../sheet/edit-state.ts";
-import { startDimensionKind, startDimensionRun } from "../sheet/dimension-run.ts";
+import { startDimensionKind, startDimensionRun, startMeasure } from "../sheet/dimension-run.ts";
 
 /**
  * Every action the command line can run. Tools arm through the `armTool` slot;
@@ -129,6 +130,9 @@ export function allCommands(): Command[] {
     { id: "tool:dimension-radius", label: "Radius dimension", icon: "dimension", key: "DRA", alias: "DIMRADIUS", words: "radius circle arc dimension", run: () => startDimensionKind("radius"), enabled: () => armTool.peek() !== null },
     { id: "tool:dimension-diameter", label: "Diameter dimension", icon: "dimension", key: "DDI", alias: "DIMDIAMETER", words: "diameter circle arc dimension", run: () => startDimensionKind("diameter"), enabled: () => armTool.peek() !== null },
     { id: "tool:dimension-baseline", label: "Baseline dimension", icon: "dimension", key: "DBA", alias: "DIMBASELINE", words: "baseline stacked dimension from first point", run: () => startDimensionRun("baseline"), enabled: () => armTool.peek() !== null },
+    { id: "measure:length", label: "Measure a length", icon: "measure", key: keyText("measure-length"), words: "distance", run: () => startMeasure("distance"), enabled: () => armTool.peek() !== null },
+    { id: "measure:perimeter", label: "Measure a perimeter", icon: "measure", key: keyText("measure-perimeter"), words: "way round outline", run: () => startMeasure("perimeter"), enabled: () => armTool.peek() !== null },
+    { id: "measure:area", label: "Measure an area", icon: "measure", key: keyText("measure-area"), words: "square feet", run: () => startMeasure("area"), enabled: () => armTool.peek() !== null },
     // AutoCAD's single object snaps, typed at a point prompt: END, MID, INT ... for the next point only.
     ...SNAP_OVERRIDES.map((o): Command => ({
       id: `snap-override:${o.kind}`,
@@ -211,6 +215,7 @@ export function allCommands(): Command[] {
         return doc ? plansOutOfFloorOrder(doc.sections, "B") : false;
       },
     },
+    { id: "full-screen", label: "Full screen", icon: "expand", key: keyText("full-screen"), words: "fullscreen browser bars hide focus", run: () => void toggleFullScreen() },
     {
       id: "shortcuts",
       label: "Keyboard shortcuts",

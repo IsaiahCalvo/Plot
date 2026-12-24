@@ -30,9 +30,9 @@ const CHOICE_LABEL: Readonly<Record<string, string>> = {
 };
 
 const CHOICE_KEY: Readonly<Record<string, string>> = {
-  "fit-sheet": keyText("fit-sheet"),
-  "fit-width": keyText("fit-width"),
-  "fit-height": keyText("fit-height"),
+  get "fit-sheet"() { return keyText("fit-sheet"); },
+  get "fit-width"() { return keyText("fit-width"); },
+  get "fit-height"() { return keyText("fit-height"); },
 };
 
 export function choiceLabel(choice: ZoomChoice): string {

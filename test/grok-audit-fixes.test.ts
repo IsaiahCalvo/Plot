@@ -67,10 +67,11 @@ describe("Plot Grok audit regressions", () => {
 
   it("explains active-tool Finish separately from Repeat and names the schedule keys (#784)", () => {
     expect(shortcutGroups().flatMap((group) => group.rows)).toEqual(expect.arrayContaining([
-      ["Repeat the last command in Select mode", "Enter or Space"],
-      ["Go To Special", expect.stringMatching(/G.*F5/i)],
-      ["Pick from list", expect.stringMatching(/↓/)],
-      [expect.stringContaining("rename the open Page"), "F2"],
+      ["Finish the shape", ["Space", "Enter"]],
+      ["Repeat the last command, with Select on", ["Space"]],
+      ["Go To Special", ["Control+g", "F5"]],
+      ["Pick from list", ["Alt+ArrowDown"]],
+      ["Rename the page", ["F2"]],
     ]));
     expect(renderShortcutSheetHtml()).toContain('tabindex="0" aria-label="Shortcut list"');
   });

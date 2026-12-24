@@ -1,3 +1,5 @@
+// First: its key listener stands ahead of every other one.
+import "./shell/key-custom.ts";
 import { startTeamsTab } from "./suite/teams.ts";
 import { exportVisio } from "./document/visio-export.ts";
 import { copyLinkedExcel, excelLink, exportLinkedExcel, previewLinkedExcel, pullLinkedExcel, pushLinkedExcel, type ExcelLink } from "./suite/microsoft-excel-sync.ts";
@@ -231,7 +233,9 @@ import { clearFoundWords, markFoundWords } from "./sheet/find-mark.ts";
 import { copyPictureNow, copyViewPicture, openPicturePdf, pagePdfForPicture, pdfPagePicture } from "./sheet/copy-picture.ts";
 import { TAG_AT_MAX_IN, type DevicePin } from "./document/device.ts";
 import { frameToolBarHtml, renderAppFrameHtml } from "./shell/frame.ts";
-import { closeTab, forgetTab, noteOpenJob, openTabs, pathsToClose, renameTab, renderTopBarHtml } from "./shell/open-tabs.ts";
+import { closeTab, forgetTab, noteOpenJob, openTabs, pathsToClose, renameTab, renderTopBarHtml, steppedTab } from "./shell/open-tabs.ts";
+import { toggleFullScreen } from "./shell/full-screen.ts";
+import { startMeasure } from "./sheet/dimension-run.ts";
 import { aroundTabPaint, bindTabStrip } from "./shell/app-tab-strip.ts";
 import { inCard } from "./shell/own-keys.ts";
 import { keepPanelFocus, burstAction, burstQuiet, panelAction } from "./shell/selection-panel.ts";
@@ -256,6 +260,7 @@ import { CHROME_SURFACES } from "./shell/layout.ts";
 import { setPolylineArc } from "./sheet/polyline-command.ts";
 import { leavesPicked } from "./sheet/draft-look.ts";
 import { TOOL_LETTERS } from "./shell/tool-labels.ts";
+import { letterMeans } from "./shell/key-custom.ts";
 import { hitAt } from "./document/select.ts";
 import { commandPrompt, currentDrawSession, isDrafting, finishDraw, finishStandingRun, isDrawTool, isTraceMode, resetDrawSession, setPolarLock, setSnapping, type DrawCommit, type DeskTool } from "./sheet/draw-ui.ts";
 import { DEFAULT_SNAP_KINDS_OFF, setSnapKindsOff } from "./document/snap-curves.ts";
@@ -11300,7 +11305,8 @@ function typeAnywhere(event: KeyboardEvent): boolean {
     openCommandLine(first.key + event.key);
     return true;
   }
-  const tool = TOOL_LETTERS[key];
+  const means = letterMeans(event);
+  const tool = means === null ? undefined : TOOL_LETTERS[means];
   // A mark half drawn stays as it is until he runs something else or presses Esc.
   if (tool && !isDrafting()) {
     letter = { key, at: event.timeStamp, tool: state.tool, pick: selectionItems(state.document.selection) };
@@ -11309,6 +11315,25 @@ function typeAnywhere(event: KeyboardEvent): boolean {
   }
   // AutoCAD's names: more letters build the name (CO, DIM), and Space or Enter runs the top match.
   openCommandLine(event.key);
+  return true;
+}
+
+/** Survey's keys for full screen, the tab beside this one and Measure. True when the press was one of them. */
+function suiteKey(event: KeyboardEvent): boolean {
+  if (matchesShortcut(event, "full-screen")) {
+    void toggleFullScreen();
+    return true;
+  }
+  const step = matchesShortcut(event, "next-tab") ? 1 : matchesShortcut(event, "prev-tab") ? -1 : 0;
+  if (step !== 0) {
+    if (modalShown()) return false;
+    const next = steppedTab(openTabs(), state.document ? state.openPath : null, step);
+    if (next) void showJobTab(next.path);
+    return true;
+  }
+  const measure = matchesShortcut(event, "measure-length") ? "distance" : matchesShortcut(event, "measure-perimeter") ? "perimeter" : matchesShortcut(event, "measure-area") ? "area" : null;
+  if (!measure || !state.document || modalShown()) return false;
+  startMeasure(measure);
   return true;
 }
 
@@ -11707,6 +11732,10 @@ function bindGlobalKeys(): void {
     if (matchesShortcut(event, "command-line")) {
       event.preventDefault();
       openCommandLine();
+      return;
+    }
+    if (suiteKey(event)) {
+      event.preventDefault();
       return;
     }
     if (matchesShortcut(event, "select-all")) {
@@ -12550,7 +12579,7 @@ function provideSlots(): void {
     id: "select-all",
     label: "Select all on this Page",
     icon: "select",
-    key: keyText("select-all"),
+    get key() { return keyText("select-all"); },
     run: () => selectAllOnSheet(),
     enabled: () => Boolean(selectedSheet()),
   });

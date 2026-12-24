@@ -45,14 +45,14 @@ type Group = { id: FlyoutName; title: string; faces: readonly Entry[]; menu: rea
 
 const t = (tool: DeskTool): Entry => ({ kind: "tool", tool });
 const floorPlan: Entry = { kind: "file", label: "Import plan or data", icon: "image" };
-const block: Entry = { kind: "verb", label: "Block", icon: "block", key: keyText("panel-stencil"), attrs: "data-focus-stencil" };
+const block: Entry = { kind: "verb", label: "Block", icon: "block", get key() { return keyText("panel-stencil"); }, attrs: "data-focus-stencil" };
 const notesFrame: Entry = { kind: "verb", label: "Keynotes frame", icon: "notes", key: "N", attrs: `data-forward="[data-add-notes]"` };
 const marker: Entry = { kind: "verb", label: "Keynote", icon: "marker", key: MARKER_KEY, attrs: `data-forward="[data-place-marker]"` };
 const calibrate: Entry = { kind: "verb", label: "Calibrate Drawing Scale", icon: "ruler", attrs: `data-forward="[data-calibrate-start]"` };
 const mapBackground: Entry = { kind: "verb", label: "Map background…", icon: "map", attrs: "data-map-open" };
 const importSvg: Entry = { kind: "verb", label: "Import SVG…", icon: "file", attrs: "data-import-svg" };
-const group: Entry = { kind: "verb", label: "Group", icon: "group", key: keyText("group"), attrs: `data-forward="[data-group-pick]"` };
-const ungroup: Entry = { kind: "verb", label: "Ungroup", icon: "ungroup", key: keyText("ungroup"), attrs: `data-forward="[data-ungroup-pick]"` };
+const group: Entry = { kind: "verb", label: "Group", icon: "group", get key() { return keyText("group"); }, attrs: `data-forward="[data-group-pick]"` };
+const ungroup: Entry = { kind: "verb", label: "Ungroup", icon: "ungroup", get key() { return keyText("ungroup"); }, attrs: `data-forward="[data-ungroup-pick]"` };
 
 export const DOCK_GROUPS: readonly Group[] = [
   // Rayon's Elements, all four: Wall, Opening, Location and Location divider.
@@ -161,7 +161,7 @@ export function renderDockHtml(input: { tool: DeskTool }): string {
       <div class="dock-grp is-single">
         <div class="dock-grid is-single">
           <button type="button" class="dock-btn" data-desk-tool="pan" aria-pressed="${armed === "pan"}" ${tipAttrs(pan.label, "Hold Space")}>${icon(pan.icon)}</button>
-          <button type="button" class="dock-btn" data-desk-tool="select" aria-pressed="${armed === "select"}" ${tipAttrs(select.label, select.key)}>${icon("select")}</button>
+          <button type="button" class="dock-btn" data-desk-tool="select" aria-pressed="${armed === "select"}" ${tipAttrs(select.label, toolKeyHint("select"))}>${icon("select")}</button>
         </div>
       </div>
       ${DOCK_GROUPS.map((group) => `<span class="dock-sep" aria-hidden="true"></span>${groupHtml(group, armed)}`).join("")}

@@ -31,6 +31,6 @@ describe("Survey's page and order keys", () => {
 
   it("lists them all", () => {
     const words = shortcutGroups().flatMap((group) => group.rows.map(([label]) => label));
-    for (const label of ["Down, up one screen", "First, last Page", "Keep this zoom (stop fitting)", "Bring forward, send backward", "Bring to front, send to back"]) expect(words).toContain(label);
+    for (const label of ["Scroll down one screen", "Scroll up one screen", "First page", "Last page", "Keep this zoom (stop fitting)", "Bring forward", "Send backward", "Bring to front", "Send to back"]) expect(words).toContain(label);
   });
 });

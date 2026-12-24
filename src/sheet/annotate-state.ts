@@ -21,7 +21,7 @@ export type DimensionChain = "single" | "chained" | "baseline";
 export type DimensionOrient = "aligned" | "linear";
 /** What the next Dimension measures: a length, or AutoCAD's DIMANGULAR, DIMRADIUS, DIMDIAMETER. */
 export type DimensionKind = "length" | "angle" | "radius" | "diameter";
-export type MeasureMode = "distance" | "area" | "angle" | "quick";
+export type MeasureMode = "distance" | "perimeter" | "area" | "angle" | "quick";
 export type AreaSign = "add" | "subtract";
 
 /** The choices he makes once and keeps: the mode card and the next Dimension's style. */
@@ -61,7 +61,7 @@ export type AnnotateSession = {
   last: DimensionGeom | null;
   /** Measure: the picked points, and a finished outline or run he can keep. */
   points: Point[];
-  done: { kind: "distance" | "area" | "angle"; points: Point[] } | null;
+  done: { kind: "distance" | "perimeter" | "area" | "angle"; points: Point[] } | null;
   /** Area: the outlines measured so far in this run, each added or taken away. */
   pieces: AreaPiece[];
   /** Angle: the first line he clicked, and where on it. */
@@ -159,7 +159,10 @@ export function annotatePrompt(tool: AnnotateTool): string {
     if (annotate.done.kind === "area") {
       return annotate.pieces.length > 1 ? "Area totaled. Keep as text, or measure the next area" : "Area measured. Keep as text, or measure the next area";
     }
-    return "Distance measured. Keep as text or click to start again";
+    return `${annotate.done.kind === "perimeter" ? "Perimeter" : "Distance"} measured. Keep as text or click to start again`;
+  }
+  if (mode === "perimeter") {
+    return annotate.points.length === 0 ? "Click inside a closed shape, or set the first point" : annotate.points.length < 3 ? "Set the next point" : "Set the next point, or the first point to close";
   }
   if (mode === "area") {
     const verb = annotateModes.areaSign === "subtract" ? "take away" : "add";

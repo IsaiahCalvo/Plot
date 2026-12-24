@@ -1016,6 +1016,6 @@ export function installSplitView(input: SplitHost): void {
     registerCommand({ id: `split:${fact.mode}`, label: fact.label, icon: fact.icon, words: fact.words, run: () => setSplitMode(fact.mode), enabled: () => Boolean(host?.document()) });
   }
   registerCommand({ id: "split:sync", label: "Zoom plans together", icon: "search", words: "split sync zoom pan plans together bluebeam compare follow", run: () => setSyncZoom(!syncPlans()), enabled: () => Boolean(host?.document()) });
-  registerCommand({ id: "split:next", label: "Next pane", icon: "splitQuad", key: keyText("next-pane"), words: "split pane focus move", run: () => focusPane(1), enabled: () => layout.mode !== "single" });
-  registerCommand({ id: "split:previous", label: "Previous pane", icon: "splitQuad", key: keyText("prev-pane"), words: "split pane focus move back", run: () => focusPane(-1), enabled: () => layout.mode !== "single" });
+  registerCommand({ id: "split:next", label: "Next pane", icon: "splitQuad", get key() { return keyText("next-pane"); }, words: "split pane focus move", run: () => focusPane(1), enabled: () => layout.mode !== "single" });
+  registerCommand({ id: "split:previous", label: "Previous pane", icon: "splitQuad", get key() { return keyText("prev-pane"); }, words: "split pane focus move back", run: () => focusPane(-1), enabled: () => layout.mode !== "single" });
 }

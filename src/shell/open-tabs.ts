@@ -82,6 +82,14 @@ export function withOpenJob(list: readonly OpenTab[], job: OpenTab): OpenTab[] {
   return list.map((tab, index) => (index === at ? job : tab));
 }
 
+/** Pure: the open job a step along the strip, wrapping round. From Home, next is the first (Survey's tabKeys.js). */
+export function steppedTab(list: readonly OpenTab[], path: string | null, step: 1 | -1): OpenTab | null {
+  if (list.length === 0) return null;
+  const at = list.findIndex((tab) => tab.path === path);
+  if (at < 0) return (step > 0 ? list[0] : list[list.length - 1]) ?? null;
+  return list[(at + step + list.length) % list.length] ?? null;
+}
+
 /** Pure: the strip without this tab, and the tab to go to when it was the one on screen. */
 export function withoutTab(list: readonly OpenTab[], path: string): { tabs: OpenTab[]; next: OpenTab | null } {
   const at = list.findIndex((tab) => tab.path === path);
