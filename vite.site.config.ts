@@ -83,6 +83,10 @@ export default defineConfig({
   base: "./",
   plugins: [artAfterFirstScreen(), browserActionCatalog()],
   worker: {
+    // The whole set's picture worker loads its fonts and art as it needs them.
+    format: "es",
+    // The page hands that worker the art it already has (art.ts `artToShare`), so it only needs the first of the two plugins.
+    plugins: () => artAfterFirstScreen().slice(0, 1),
     rollupOptions: { output: { entryFileNames: "assets/[name]-[hash]-b.js", chunkFileNames: "assets/[name]-[hash]-b.js", assetFileNames: "assets/[name]-[hash]-b[extname]" } },
   },
   build: {

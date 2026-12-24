@@ -1,16 +1,22 @@
 import { isPhoneWindow } from "./layout.ts";
 import "../styles/whole-set.css";
 import type { PlotDocument } from "../document/model.ts";
-import { drawingNumber } from "../document/sheet.ts";
+import { drawingNumber, findSheet } from "../document/sheet.ts";
+import { isLayerHidden } from "../document/layers.ts";
+import { shownUnderlay } from "../document/plan-marks.ts";
 import { isTextEntryTarget } from "../document/history.ts";
 import { SetPage } from "../sheet/set-page.ts";
+import { SHARP_WIDTHS, SetPictures } from "../sheet/set-pictures.ts";
 import { setDeskPin } from "../sheet/desk.ts";
 import { createWheelRegimeLock, wheelIntent } from "../sheet/wheel.ts";
 import { camera, cameraApi, showStatus } from "./contracts.ts";
 import { registerCommand } from "./command-registry.ts";
 import { focusDeskForKeys } from "./tab-start.ts";
 import { handOffPress, pressRoute } from "./press-handoff.ts";
+import { boardLook, paintBoard, sizeBoard, type BoardLook } from "./whole-set-paint.ts";
+import { stepZoom } from "../sheet/camera.ts";
 import {
+  BOARD_MIN_ZOOM,
   WHOLE_SET_OFF,
   camForPagePlace,
   camToFitAll,
@@ -35,10 +41,13 @@ import {
 
 /**
  * The whole set view (docs/ui/whole-set/DESIGN.md). Every Sheet is a page on
- * one board with one camera. The current page is the real desk: the desk
+ * one board with one camera, painted on one canvas from ready pictures of the
+ * Sheets (set-pictures.ts), so a zoom costs the same with 5 Sheets or 100. The
+ * current page is the real desk once it is big enough to work on: the desk
  * region is shrunk to the part of the page on screen and its paper is pinned
- * onto the page. Every other page is a live view (set-page.ts). While the
- * board moves the desk is hidden and the current page shows as a live view.
+ * onto the page. While the board moves the desk is hidden and the page's
+ * picture shows. A live view (set-page.ts) draws a page only where a picture
+ * can't: zoomed in past the sharpest one, or just edited.
  */
 
 export type WholeSetHost = {
@@ -57,8 +66,15 @@ const REST_MS = 140;
 /** The current page changes only once the board has been still this long: a new Sheet is a full paint of the app. */
 const FOLLOW_MS = 450;
 let followTimer = 0;
-/** Pages near the view draw again once the board has been still this long. */
-const WAKE_MS = 300;
+/** Pages near the view get sharp pictures once the board has been still this long. */
+const WAKE_MS = 60;
+/** While the board moves, it asks for sharper pictures this often. */
+const ASK_MS = 160;
+/** A page narrower than this on screen (CSS px) is too small to work on: it stays a picture, and the desk hides. */
+const DESK_FROM = 360;
+/** The longest a picture stands in for a desk whose floor plan is still being drawn. */
+const HOLD_MS = 5000;
+let holding = false;
 let wakeTimer = 0;
 const REPAINT_MS = 90;
 const CLICK_SLOP = 4;
@@ -72,6 +88,16 @@ let loadedFor: string | null = null;
 let shown = false;
 let root: HTMLElement | null = null;
 let world: HTMLElement | null = null;
+let canvas: HTMLCanvasElement | null = null;
+let look: BoardLook | null = null;
+let lookTheme = "";
+let pictures: SetPictures | null = null;
+let paintFrame = 0;
+let lastAsk = 0;
+let glideFrame = 0;
+/** Pages that draw themselves (live) at this moment, under a clear place on the canvas. */
+const liveNow = new Set<string>();
+const drafts = new Set<string>();
 let labels: HTMLElement | null = null;
 const pages = new Map<string, SetPage>();
 let rects: PageRect[] = [];
@@ -219,7 +245,10 @@ function ensureRoot(): void {
   // The names float over the desk too: a name on the current page's corner stays readable.
   labels = document.createElement("div");
   labels.className = "ws-labels";
-  root.append(world);
+  canvas = document.createElement("canvas");
+  canvas.className = "ws-board";
+  canvas.setAttribute("aria-hidden", "true");
+  root.append(world, canvas);
   document.body.append(labels);
   bindBoard(labels);
   document.body.append(root);
@@ -240,6 +269,8 @@ function syncPages(document: PlotDocument): void {
   }
   syncSectionLabels(document);
   const ids = new Set(rects.map((rect) => rect.sheetId));
+  drafts.clear();
+  for (const section of document.sections) for (const sheet of section.sheets) if (sheet.inSet === false) drafts.add(sheet.id);
   for (const [id, page] of pages) {
     if (!ids.has(id)) {
       page.destroy();
@@ -259,9 +290,8 @@ function syncPages(document: PlotDocument): void {
     page.place(rect.x, rect.y, rect.w, rect.h, rect.room);
     page.el.classList.toggle("is-current", rect.sheetId === knownSheet);
     page.label.classList.toggle("is-current", rect.sheetId === knownSheet);
-    const draft = document.sections.some((section) => section.sheets.some((sheet) => sheet.id === rect.sheetId && sheet.inSet === false));
-    page.el.classList.toggle("is-draft", draft);
-    page.label.classList.toggle("is-draft", draft);
+    page.el.classList.toggle("is-draft", drafts.has(rect.sheetId));
+    page.label.classList.toggle("is-draft", drafts.has(rect.sheetId));
   }
 }
 
@@ -288,10 +318,13 @@ function placeSectionLabels(): void {
   sectionSpots.forEach((spot, at) => {
     const el = sectionEls[at];
     if (!el) return;
-    const width = spot.w * cam!.zoom - 12;
+    const margin = spot.w * cam!.zoom;
+    const width = margin - 12;
     const words = width >= 96 ? el.dataset.title ?? "" : el.dataset.letter ?? "";
     if (el.textContent !== words) el.textContent = words;
-    el.style.transform = `translate(${Math.round(cam!.x + spot.x * cam!.zoom + 4)}px, ${Math.round(cam!.y + spot.y * cam!.zoom)}px)`;
+    // Zoomed far out the margin is as thin as the letter: it sits against the margin's left edge, clear of the page.
+    const inset = Math.max(-3, Math.min(4, margin - 16));
+    el.style.transform = `translate(${Math.round(cam!.x + spot.x * cam!.zoom + inset)}px, ${Math.round(cam!.y + spot.y * cam!.zoom)}px)`;
     el.style.maxWidth = `${Math.max(12, Math.round(width))}px`;
   });
 }
@@ -307,6 +340,101 @@ function placeWorld(): void {
   const near = pagesNear(rects, cam, view(), 0.25);
   for (const page of pages.values()) page.placeLabel(cam, near.has(page.sheetId));
   placeSectionLabels();
+  paint();
+}
+
+/** The board's canvas, now. It is the size of the window, not the desk: a rail that opens never clears it. */
+function paint(): void {
+  if (!canvas || !cam || !shown) return;
+  const context = canvas.getContext("2d");
+  if (!context) return;
+  const dpr = window.devicePixelRatio || 1;
+  sizeBoard(canvas, window.innerWidth, window.innerHeight, dpr);
+  const theme = document.documentElement.dataset.theme ?? "";
+  if (!look || lookTheme !== theme) {
+    look = boardLook(root!);
+    lookTheme = theme;
+  }
+  paintBoard(context, {
+    rects,
+    cam,
+    view: view(),
+    dpr,
+    look,
+    picture: (sheetId, neededPx) => pictures?.best(sheetId, neededPx) ?? null,
+    live: (sheetId) => liveNow.has(sheetId),
+    draft: (sheetId) => drafts.has(sheetId),
+  });
+  // How far the pictures are, for the walks and the measuring script (scripts/perf/whole-set-lag.mjs).
+  const at = pictures?.stats();
+  if (at) {
+    canvas.dataset.ready = `${at.ready}/${at.pages}`;
+    canvas.dataset.fresh = `${at.fresh}/${at.pages}`;
+  }
+}
+
+/** A new picture came: show it on the next frame, moving or not. */
+function repaintBoard(): void {
+  if (paintFrame || !shown) return;
+  paintFrame = requestAnimationFrame(() => {
+    paintFrame = 0;
+    paint();
+    const doc = host?.document();
+    if (!moving && doc) settleLive(doc);
+  });
+}
+
+function setLive(sheetId: string, live: boolean): void {
+  if (liveNow.has(sheetId) === live) return;
+  if (live) liveNow.add(sheetId);
+  else liveNow.delete(sheetId);
+  pages.get(sheetId)?.el.classList.toggle("is-live", live);
+}
+
+/** How wide a page is on screen, in CSS px. */
+function widthOf(sheetId: string | null): number {
+  const rect = rectOf(sheetId);
+  return rect && cam ? rect.w * cam.zoom : 0;
+}
+
+/** True when the current page must draw itself: its picture is behind an edit, or the zoom is past the sharpest picture. */
+function needsLive(sheetId: string): boolean {
+  if (!pictures || pictures.isLost(sheetId)) return true;
+  if (sheetId !== knownSheet || widthOf(sheetId) < DESK_FROM) return false;
+  return !pictures.isFresh(sheetId) || widthOf(sheetId) * (window.devicePixelRatio || 1) > SHARP_WIDTHS.at(-1)! * 1.1;
+}
+
+/** Ask for the pictures the view needs: the Sheets on screen, from its middle out. */
+function askPictures(): void {
+  if (!cam || !pictures) return;
+  lastAsk = performance.now();
+  const v = view();
+  const dpr = window.devicePixelRatio || 1;
+  const far = (rect: PageRect): number => {
+    const s = screenRect(rect, cam!);
+    return Math.hypot(s.left + s.width / 2 - v.width / 2, s.top + s.height / 2 - v.height / 2);
+  };
+  pictures.want(
+    rects
+      .filter(shownOnScreen)
+      .map((rect) => ({ rect, far: far(rect) }))
+      .sort((a, b) => a.far - b.far)
+      .map(({ rect }) => ({ sheetId: rect.sheetId, neededPx: rect.w * cam!.zoom * dpr })),
+  );
+}
+
+function usePictures(path: string, doc: PlotDocument): SetPictures {
+  if (pictures?.key !== SetPictures.keyOf(path, doc)) {
+    pictures?.destroy();
+    pictures = new SetPictures(path, doc, repaintBoard);
+  }
+  pictures.setDocument(doc);
+  return pictures;
+}
+
+function dropPictures(): void {
+  pictures?.destroy();
+  pictures = null;
 }
 
 /** A page keeps the zoom it was drawn for until the board's zoom is this far off. */
@@ -320,35 +448,29 @@ function zoomFor(page: SetPage): number {
   return was > 0 && now / was < ZOOM_BAND && was / now < ZOOM_BAND ? was : now;
 }
 
-/**
- * Bring the pages near the view alive and let the far ones go blank. Nothing
- * is drawn while the board moves: a page that comes into view mid-fling shows
- * as blank paper with its name, as a PDF viewer does, and fills in at rest.
- * At rest the pages are drawn a few at a time, the ones on screen first, so a
- * click or the next wheel tick never waits for the whole set.
- */
-function wakePages(doc: PlotDocument): void {
+/** The pages that draw themselves at rest, and no others: the rest of the board is pictures. */
+function settleLive(doc: PlotDocument): void {
   if (!cam) return;
-  const v = view();
-  const near = pagesNear(rects, cam, v, WAKE_MARGIN);
-  const keep = pagesNear(rects, cam, v, SLEEP_MARGIN);
-  const onScreen: string[] = [];
-  const nearby: string[] = [];
+  const near = pagesNear(rects, cam, view(), WAKE_MARGIN);
+  queue = [];
   for (const rect of rects) {
     const page = pages.get(rect.sheetId);
     if (!page) continue;
-    if (!keep.has(rect.sheetId)) {
+    const live = near.has(rect.sheetId) && (pictures?.isLost(rect.sheetId) ?? false);
+    // The current page sits under the desk: its live page is drawn when the board next moves (startMove).
+    if (live) queue.push(rect.sheetId);
+    else if (rect.sheetId !== knownSheet || !needsLive(rect.sheetId)) {
+      setLive(rect.sheetId, false);
       page.sleep();
-      continue;
     }
-    if (!near.has(rect.sheetId) && !page.isLive) continue;
-    // The current page sits under the desk: drawn last, ready for the next move.
-    if (rect.sheetId === knownSheet) continue;
-    (shownOnScreen(rect) ? onScreen : nearby).push(rect.sheetId);
   }
-  queue = [...onScreen, ...nearby];
-  if (knownSheet && pages.has(knownSheet)) queue.push(knownSheet);
   pump(doc);
+}
+
+/** At rest: sharp pictures of what is on screen. */
+function wakePages(doc: PlotDocument): void {
+  askPictures();
+  settleLive(doc);
 }
 
 function pump(doc: PlotDocument): void {
@@ -358,10 +480,15 @@ function pump(doc: PlotDocument): void {
     if (moving || !shown) return;
     const selected = host?.selectedDeviceId() ?? null;
     const started = performance.now();
+    let drew = false;
     while (queue.length > 0 && performance.now() - started < 12) {
       const page = pages.get(queue.shift()!);
-      if (page) page.show(host?.document() ?? doc, selected, zoomFor(page));
+      if (!page) continue;
+      page.show(host?.document() ?? doc, selected, zoomFor(page));
+      setLive(page.sheetId, true);
+      drew = true;
     }
+    if (drew) paint();
     pump(doc);
   });
 }
@@ -381,11 +508,69 @@ function placeDesk(): void {
   const top = Math.max(0, Math.floor(s.top));
   const right = Math.min(area.width, Math.ceil(s.left + s.width));
   const bottom = Math.min(area.height, Math.ceil(s.top + s.height));
-  const off = right - left < 48 || bottom - top < 48;
+  const small = s.width < DESK_FROM && !(host?.armed?.() ?? false);
+  const off = small || right - left < 48 || bottom - top < 48;
   html.classList.toggle("ws-off-page", off);
-  if (off) return;
+  if (off) {
+    // The desk is out of sight, so the board tells the zoom button where it stands.
+    if (camera.get().zoom !== cam.zoom) camera.set({ ...camera.get(), zoom: cam.zoom, fitted: false });
+    return;
+  }
   applyInsets({ top, left, right: Math.round(area.width - right), bottom: Math.round(area.height - bottom) });
   cameraApi.peek()?.refit();
+  holdPicture();
+}
+
+/** The floor plan the desk is still drawing, or none. */
+function deskDrawing(): boolean {
+  const desk = document.querySelector<HTMLElement>("[data-desk]");
+  const doc = host?.document();
+  if (!desk || !doc || !knownSheet || host?.openSheetId() !== knownSheet) return false;
+  const sheet = findSheet(doc, knownSheet);
+  const underlay = sheet ? shownUnderlay(sheet) : null;
+  if (!sheet || !underlay || isLayerHidden(sheet.layerStates, underlay.layerId) || !desk.querySelector("[data-underlay-host]")) return false;
+  const plan = desk.querySelector<HTMLElement>("[data-underlay]");
+  return !plan || (plan instanceof HTMLImageElement ? !plan.complete : plan.dataset.painted !== "1");
+}
+
+/**
+ * A Sheet the desk has just opened comes up without its floor plan for a moment. Its picture is whole, so
+ * the picture stays on show, and the desk works under it unseen, until the plan is there. Once he picks,
+ * drags or draws on it, the desk shows over the picture (`ws-desk-over`), so what he does is there at once.
+ */
+function holdPicture(): void {
+  const html = document.documentElement;
+  if (holding || !knownSheet || !pictures || !deskDrawing()) return;
+  holding = true;
+  // The desk's own plan first: the pictures of the other Sheets wait for it.
+  pictures.setPaused(true);
+  const until = performance.now() + HOLD_MS;
+  const before = host?.document();
+  let pressed = false;
+  const press = (): void => {
+    pressed = true;
+  };
+  window.addEventListener("pointerdown", press, true);
+  const look = (): void => {
+    if (shown && deskDrawing() && performance.now() < until) {
+      const has = Boolean(knownSheet && pictures?.best(knownSheet, 1));
+      html.classList.toggle("ws-desk-wait", has);
+      // Its live page would be without the plan too.
+      if (has && !moving && liveNow.has(knownSheet!)) {
+        setLive(knownSheet!, false);
+        repaintBoard();
+      }
+      const used = pressed || Boolean(host?.selectedDeviceId() || host?.armed?.()) || host?.document() !== before;
+      html.classList.toggle("ws-desk-over", used && has);
+      requestAnimationFrame(look);
+      return;
+    }
+    holding = false;
+    html.classList.remove("ws-desk-wait", "ws-desk-over");
+    window.removeEventListener("pointerdown", press, true);
+    pictures?.setPaused(false);
+  };
+  look();
 }
 
 /** Where the desk's paper goes: the pin the desk reads (desk.ts `setDeskPin`). */
@@ -410,14 +595,17 @@ function deskFocus(): string {
   return document.querySelector<HTMLElement>("[data-desk]")?.dataset.focus ?? "sheet";
 }
 
-/** The board starts to move: the desk steps aside and its page shows live. */
+/** The board starts to move: the desk steps aside and its page's picture shows. */
 function startMove(): void {
   if (moving) return;
   moving = true;
   document.documentElement.classList.add("ws-moving");
   const doc = host?.document();
   const page = pages.get(knownSheet ?? "");
-  if (doc && page) page.show(doc, host?.selectedDeviceId() ?? null, zoomFor(page));
+  if (!doc || !page || !knownSheet) return;
+  const live = needsLive(knownSheet);
+  if (live) page.show(doc, host?.selectedDeviceId() ?? null, zoomFor(page));
+  setLive(knownSheet, live);
 }
 
 /** The camera changed under a gesture: draw on the next frame, rest a little later. */
@@ -427,6 +615,7 @@ function moved(): void {
     moveFrame = requestAnimationFrame(() => {
       moveFrame = 0;
       placeWorld();
+      if (performance.now() - lastAsk > ASK_MS) askPictures();
     });
   }
   window.clearTimeout(restTimer);
@@ -457,15 +646,12 @@ function rest(): void {
   moving = false;
   placeDesk();
   document.documentElement.classList.remove("ws-moving");
-  // Pages draw again a little later: a mouse wheel turned notch by notch rests between notches.
   window.clearTimeout(wakeTimer);
   wakeTimer = window.setTimeout(() => {
     const now = host?.document();
     if (!moving && shown && now) wakePages(now);
   }, WAKE_MS);
-  for (const rect of rects) {
-    if (shownOnScreen(rect)) pages.get(rect.sheetId)?.sharpen(doc);
-  }
+  for (const sheetId of liveNow) pages.get(sheetId)?.sharpen(doc);
 }
 
 function shownOnScreen(rect: PageRect): boolean {
@@ -479,8 +665,31 @@ function shownOnScreen(rect: PageRect): boolean {
 function follow(): void {
   if (!cam || !host || deskFocus() !== "sheet" || isTextEntryTarget(document.activeElement)) return;
   const next = currentPage(rects, cam, view(), knownSheet);
-  if (!next || next === knownSheet) return;
+  // Zoomed far out no page is being worked on: opening one would only paint the app again.
+  if (!next || next === knownSheet || widthOf(next) < DESK_FROM) return;
   openPage(next);
+}
+
+/** Zoom about the window's middle, gliding: the zoom button, its menu and the keys (desk.ts `DeskPin`). */
+function zoomBoard(to: { step: 1 | -1 } | { zoom: number }): boolean {
+  if (!shown || !cam || deskFocus() === "viewport") return false;
+  const from = cam;
+  const up = "step" in to ? stepZoom(from.zoom, to.step) : to.zoom;
+  // The desk's ladder ends at 4%; the board goes on down, so a set of any size fits.
+  const zoom = "step" in to && to.step === -1 && up >= from.zoom ? from.zoom / 1.25 : up;
+  const v = view();
+  const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const start = performance.now();
+  cancelAnimationFrame(glideFrame);
+  const tick = (): void => {
+    const t = still ? 1 : Math.min(1, (performance.now() - start) / 220);
+    const eased = 1 - (1 - t) ** 3;
+    cam = zoomAbout(from, from.zoom * (Math.max(BOARD_MIN_ZOOM, zoom) / from.zoom) ** eased, v.width / 2, v.height / 2);
+    moved();
+    if (t < 1) glideFrame = requestAnimationFrame(tick);
+  };
+  tick();
+  return true;
 }
 
 function markCurrent(): void {
@@ -499,6 +708,8 @@ function openPage(sheetId: string): void {
   // The desk region moves onto the page first, so the new Sheet lands pinned in the right box.
   placeDesk();
   if (host.openSheetId() !== sheetId) host.openSheet(sheetId);
+  // Before this frame is painted: the new Sheet's desk has no plan in it yet.
+  holdPicture();
 }
 
 /** Adopt a camera the desk set itself (a zoom step, a reveal): the board follows its paper. */
@@ -523,6 +734,9 @@ function teardown(): void {
   const was = shown;
   shown = false;
   setDeskPin(null);
+  cancelAnimationFrame(glideFrame);
+  liveNow.clear();
+  pictures?.setShown(false);
   for (const page of pages.values()) page.destroy();
   pages.clear();
   rects = [];
@@ -541,7 +755,7 @@ function teardown(): void {
   if (root) root.hidden = true;
   if (labels) labels.hidden = true;
   const html = document.documentElement;
-  html.classList.remove("has-whole-set", "ws-moving", "ws-off-page");
+  html.classList.remove("has-whole-set", "ws-moving", "ws-off-page", "ws-desk-wait", "ws-desk-over");
   applyInsets({ top: 0, right: 0, bottom: 0, left: 0 });
   insets = { top: -1, right: -1, bottom: -1, left: -1 };
   if (was) requestAnimationFrame(() => cameraApi.peek()?.apply("fit-sheet"));
@@ -584,6 +798,7 @@ function doSync(force: boolean): void {
   const path = host?.jobPath() ?? null;
   if (!host || !doc || !path) {
     teardown();
+    dropPictures();
     return;
   }
   if (loadedFor !== path) {
@@ -594,13 +809,17 @@ function doSync(force: boolean): void {
   const region = document.querySelector(".region-desk");
   if (!state.on || isPhone() || !region) {
     if (shown || root?.hidden === false) teardown();
+    // Its pictures get ready off to the side, so it shows every Sheet the moment he turns it on.
+    if (isPhone()) dropPictures();
+    else usePictures(path, doc).setShown(false);
     return;
   }
+  usePictures(path, doc).setShown(true);
   const entering = !shown;
   ensureRoot();
   if (entering) {
     shown = true;
-    setDeskPin({ place: pinPlace, fit: fitCurrentPage });
+    setDeskPin({ place: pinPlace, fit: fitCurrentPage, zoom: zoomBoard });
   }
   const area = workArea();
   if (!area) return;
@@ -642,6 +861,7 @@ const regime = createWheelRegimeLock();
 
 function onWheel(event: WheelEvent): void {
   if (!cam || !root) return;
+  cancelAnimationFrame(glideFrame);
   event.preventDefault();
   event.stopPropagation();
   const r = boardBox;
@@ -715,6 +935,9 @@ function bindBoard(el: HTMLElement): void {
     }
     const id = pageEl!.dataset.wsPage!;
     const page = pages.get(id);
+    // A page big enough to pick a Device on draws itself under the press; its picture has no Devices to hit.
+    const doc = host?.document();
+    if (doc && page && event.button === 0 && widthOf(id) >= DESK_FROM) page.show(doc, host?.selectedDeviceId() ?? null, zoomFor(page));
     const deviceId = event.button === 0 ? page?.deviceAt(event.clientX, event.clientY) ?? null : null;
     const armed = event.button === 0 && (host?.armed?.() ?? false);
     if (pressRoute({ button: event.button, current: id === knownSheet, armed, deviceId }) !== "own") {

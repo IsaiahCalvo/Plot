@@ -9,6 +9,8 @@ const walks = walkFiles(import.meta.dirname);
 
 export default defineConfig({
   define: buildIdDefine,
+  // The whole set's picture worker loads its fonts and art as it needs them.
+  worker: { format: "es" },
   plugins: [plotLocalApi(), browserActionCatalog()],
   server: {
     host: "127.0.0.1",
