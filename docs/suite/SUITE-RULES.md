@@ -381,10 +381,8 @@ token, then use it everywhere. When an app adds one, fill it in here.
 ## One colour set: shared greys, one accent per app
 
 Owner, 2026-11-23: all three apps use the same greys. Only the accent
-differs, one per app. Owner, 2026-12-17 (KAL-907 follow-up): all three apps
-have the same Appearance setting, Light, Dark or Match system, dark until the
-user picks. This replaces the 2026-11-24 rule that made Survey and Walkthru
-dark only.
+differs, one per app. Owner, 2026-12-17: all three have a light mode and a
+dark mode, picked in Appearance (see "Light and dark").
 
 - **Plot: blue**, close to Rayon's.
 - **Walkthru: coral**, as it has always been.
@@ -400,8 +398,7 @@ Gold is Survey's accent alone.
 The light greys are Plot's own. The dark greys are Walkthru's own. Each
 accent has a bright tone with dark words for dark mode and a deeper tone with
 white words for light mode, because a bright accent is too pale to read on
-white. Survey and Walkthru use their light rows only where the page is white
-outside the app: their public web pages and their emails.
+white. Light mode, public web pages and emails use the light rows.
 
 ### The colours
 
@@ -485,21 +482,27 @@ alone.
 
 ### Light and dark
 
-- Every app has one setting, **Appearance**, in Settings > General: Light,
-  Dark, or Match system, in those words (owner 2026-12-17). It is saved on
-  the device, not on the account, under the one key `kalvoe.appearance`
-  (values `light`, `dark`, `system`). Until the user picks, every app opens
-  dark. Plot reads its older `plot.appearance` once and moves it to the
-  shared key.
+- Owner, 2026-12-17 (KAL-907): the theme choices match across all three
+  apps. Each has one setting, **Appearance**, in Settings > General: Light,
+  Dark, or Match system, as a segmented control.
+- It is saved on the device, not on the account, under the one localStorage
+  key `kalvoe.appearance` (`"light"`, `"dark"` or `"system"`). Until the user
+  picks, every app opens dark. Plot reads its older `plot.appearance` once
+  and moves it to the shared key.
 - The choice sits on `<html>` as `data-theme="light"` or
   `data-theme="dark"`, with `color-scheme` set to match. Colour names take
   their values from that one attribute. A component never asks which mode
   it is in.
 - The mode is set before the first paint, so the app never flashes the
-  wrong one.
+  wrong one. Match system follows `prefers-color-scheme` while the app is
+  open, not only at launch.
+- Light uses the Light column above and each app's light accent row, so the
+  three apps look the same in Light, each with its own accent.
 - Shadows are lighter in light mode. A floating thing in light mode also
   takes a `line` hairline, since a shadow alone is weak on white.
-- Every Plot screen is checked on screen in both modes before it ships.
+- A control that rests on ground hovers to `ground-hover` and presses to
+  `ground-pressed`: in light, `raised` is too close to ground to see.
+- Every screen is checked on screen in both modes before it ships.
 
 ### One font
 
@@ -519,7 +522,7 @@ Words drawn on a page keep the font their mark picked.
 | edge | `--border-strong` | `--edge` | `--edge` |
 | text, text-2, text-3 | `--text-1`, `--text-2`, `--text-3` | `--text-primary`, `--text-secondary`, `--text-muted`, `--ink`, `--ink-soft`, `--ink-muted` | `--ink`, `--ink-body`, `--ink-muted` |
 | text-off | `--text-disabled` | `--text-off` | `--ink-off` |
-| ground-hover, ground-pressed | `--hover-ground`, `--pressed-ground` | not needed: `--state-hover` and `--state-pressed` are tints, so they show over ground | `--hover-ground`, `--pressed-ground` |
+| ground-hover, ground-pressed | `--hover-ground`, `--pressed-ground` | `--hover-ground`, `--pressed-ground` (the side menu, Settings tabs, an idle tab); `--state-hover` and `--state-pressed` are tints, so they show over ground too | `--hover-ground`, `--pressed-ground` |
 | accent | `--accent` (hover `--accent-light`, pressed `--accent-press`) | `--accent` (`--accent-hover`, `--accent-pressed`) | `--accent` (`--accent-hover`, `--accent-press`) |
 | on-accent | `--accent-text` | `--on-accent` | `--ink-inverse` |
 | accent-wash | `--accent-soft` | `--accent-bg` | `--accent-wash` |
@@ -533,16 +536,21 @@ fills a "to add" cell, or its theme ships, write it here.
 
 Survey: built (KAL-663, PR 1505). The look sits behind the Nightly flag
 `one-look`, and wears gold there (green from 2026-11-23, gold again from
-2026-11-24), dark only. The tab icon, public pages
+2026-11-24). The tab icon, public pages
 and emails still wear coral for everyone (PR 1510); they turn gold in one
 step when the look leaves Nightly (`docs/suite/survey-gold-flip.md`).
+Light mode and the Appearance setting came back on 2026-12-17 (KAL-907):
+`src/appearance.js`, the light values in `src/styles/tokens.css` under
+`html[data-theme="light"]`, dark until the user picks.
 
-Walkthru: built (KAL-663, PR 218), dark only. Its light mode and the
-Nightly flag `appearance` were removed on 2026-11-24, on the web and the
-phone.
+Walkthru: built (KAL-663, PR 218). Light mode came back on 2026-12-17
+(KAL-907), on the web and the phone, with no flag: Appearance in Settings >
+General, key `kalvoe.appearance`, values in `apps/web/src/app/globals.css`
+under `html[data-theme="light"]` and `apps/mobile/src/theme.ts`.
 
-Plot: built and shipped, no flag (KAL-663, PR 420). Plot opens dark until
-the user picks (light until 2026-12-16). Its accent went back to blue on 2026-11-23, tab icon too.
+Plot: built and shipped, no flag (KAL-663, PR 420). It opens dark until the
+user picks (light until 2026-12-16). Its accent went back to blue on
+2026-11-23, tab icon too.
 
 ## Where things sit
 
