@@ -104,14 +104,29 @@ function move(menu: HTMLElement, event: KeyboardEvent): boolean {
   const active = document.activeElement;
   const at = items.findIndex((item) => item === active || item.contains(active));
   let next: HTMLElement | undefined;
-  if (event.key === "ArrowDown") next = items[(at + 1) % items.length];
-  else if (event.key === "ArrowUp") next = items[at < 0 ? items.length - 1 : (at - 1 + items.length) % items.length];
+  // A row of icons (the canvas menu's Duplicate, Cut, Copy…) is one stop for Up and Down; Left and Right walk along it.
+  const strip = active?.closest(".menu-icons") ?? null;
+  const step = (by: 1 | -1): HTMLElement | undefined => {
+    for (let n = 1, i = at < 0 && by < 0 ? 0 : at; n <= items.length; n++) {
+      i = (i + by + items.length) % items.length;
+      const row = items[i]!.closest(".menu-icons");
+      if (!row) return items[i];
+      if (row !== strip) return items.find((item) => row.contains(item));
+    }
+    return undefined;
+  };
+  if (event.key === "ArrowDown") next = step(1);
+  else if (event.key === "ArrowUp") next = step(-1);
+  else if ((event.key === "ArrowLeft" || event.key === "ArrowRight") && strip) {
+    const along = items.filter((item) => strip.contains(item));
+    next = along[(along.findIndex((item) => item === active) + (event.key === "ArrowRight" ? 1 : -1) + along.length) % along.length];
+  }
   else if (event.key === "Home") next = items[0];
   else if (event.key === "End") next = items[items.length - 1];
   else if (event.key.length === 1 && /\S/.test(event.key)) {
     // Type-ahead: the next item whose words start with the letter.
     const letter = event.key.toLowerCase();
-    const words = (item: HTMLElement): string => (item.querySelector("span")?.textContent ?? item.textContent ?? "").trim().toLowerCase();
+    const words = (item: HTMLElement): string => (item.querySelector("span")?.textContent ?? (item.textContent?.trim() || item.getAttribute("aria-label")) ?? "").trim().toLowerCase();
     for (let step = 1; step <= items.length && !next; step++) {
       const item = items[(at + step + items.length) % items.length]!;
       if (words(item).startsWith(letter)) next = item;

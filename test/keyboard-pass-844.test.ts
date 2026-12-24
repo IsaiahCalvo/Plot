@@ -45,9 +45,9 @@ describe("Tab order at the foot of the window", () => {
 });
 
 describe("Focus rings the keys show", () => {
-  it("rings the plan inside its edge when Tab reaches it, and never after a click, a reload or a page turn", () => {
+  it("rings the plan inside its edge when Tab reaches it, and never after a click, another key, a reload or a page turn", () => {
     const css = readFileSync("src/styles/desk.css", "utf8");
-    expect(css).toMatch(/html\[data-focus-ring="keyboard"\] \.desk:focus-visible:not\(\[data-auto-focus\]\) \{\s*outline: 2px solid var\(--focus\);\s*outline-offset: -2px;/);
+    expect(css).toMatch(/html\[data-focus-ring="keyboard"\] \.desk\[data-tab-focus\]:focus-visible \{\s*outline: 2px solid var\(--focus\);\s*outline-offset: -2px;/);
   });
 
   it("rings a typing field, or the box round a search field, only while the keys move focus", () => {

@@ -3,13 +3,13 @@ import { easeEdge, type EdgeEase } from "./edge-ease.ts";
 /**
  * The left panel's width, dragged at its right edge (Rayon parity 4). Rayon's
  * left panel has a 6 px handle with an e-resize cursor and no line, and its
- * width stays between 264 and 528 px. The width is one CSS token,
- * `--w-left-rail`, so the canvas, the Sheet tabs and the Schedule card all
- * follow. Double-click the edge for 264 again. Arrow keys move it 16 px;
+ * width stays between 264 and 528 px. It starts at Survey's 320 (KAL-1001).
+ * The width is one CSS token, `--w-left-rail`, so the canvas, the Sheet tabs
+ * and the Schedule card all follow. Double-click the edge for 320 again. Arrow keys move it 16 px;
  * Home and End go to the narrowest and widest.
  *
  * The width is a per-viewer convenience kept in this browser; a blocked or
- * empty store just gives 264.
+ * empty store just gives 320.
  */
 
 /** Said on the window while the edge moves: the desk holds its fits (desk.ts `holdDeskFits`). An event, since the shell does not load the desk. */
@@ -17,6 +17,8 @@ export const HOLD_FITS_EVENT = "plot:hold-desk-fits";
 
 export const LEFT_PANEL_MIN = 264;
 export const LEFT_PANEL_MAX = 528;
+/** Where it starts, as Survey's left panel; `--w-left-rail` in tokens.css is the same number. */
+export const LEFT_PANEL_START = 320;
 const KEY = "plot.leftPanelWidth";
 const STEP = 16;
 
@@ -39,7 +41,7 @@ export function fitLeftPanelWidth(width: number, viewport: number): number {
 }
 
 /** The width he asked for; the window may show less. */
-let wanted = LEFT_PANEL_MIN;
+let wanted = LEFT_PANEL_START;
 
 function readSaved(): number | null {
   try {
@@ -52,7 +54,7 @@ function readSaved(): number | null {
 
 function save(width: number): void {
   try {
-    if (width === LEFT_PANEL_MIN) window.localStorage.removeItem(KEY);
+    if (width === LEFT_PANEL_START) window.localStorage.removeItem(KEY);
     else window.localStorage.setItem(KEY, String(width));
   } catch {
     // A private window or blocked storage: the width lasts until reload.
@@ -63,14 +65,14 @@ function apply(asked: number): void {
   wanted = clampLeftPanelWidth(asked);
   const width = fitLeftPanelWidth(wanted, window.innerWidth);
   const root = document.documentElement;
-  if (width === LEFT_PANEL_MIN) root.style.removeProperty("--w-left-rail");
+  if (width === LEFT_PANEL_START) root.style.removeProperty("--w-left-rail");
   else root.style.setProperty("--w-left-rail", `${width}px`);
   document.querySelectorAll<HTMLElement>("[data-left-resize]").forEach((handle) => handle.setAttribute("aria-valuenow", String(width)));
 }
 
 function current(): number {
   const host = document.querySelector<HTMLElement>("[data-left-panel-host]");
-  return clampLeftPanelWidth(host?.getBoundingClientRect().width || LEFT_PANEL_MIN);
+  return clampLeftPanelWidth(host?.getBoundingClientRect().width || LEFT_PANEL_START);
 }
 
 /** The handle, inside the left panel. */
@@ -79,13 +81,13 @@ export function leftPanelResizeHtml(): string {
 }
 
 function readSavedSafe(): number {
-  return typeof window === "undefined" ? LEFT_PANEL_MIN : readSaved() ?? LEFT_PANEL_MIN;
+  return typeof window === "undefined" ? LEFT_PANEL_START : readSaved() ?? LEFT_PANEL_START;
 }
 
 /** A reset or a key's step under way: the next key steps on from where it is headed. */
 let gliding: { ease: EdgeEase; to: number } | null = null;
 
-/** Double-click, Home, End and the arrows glide the edge to its new width (KAL-864); it jumped up to 264 px in one frame. */
+/** Double-click, Home, End and the arrows glide the edge to its new width (KAL-864); it jumped in one frame. */
 function glideTo(width: number): void {
   const from = current();
   gliding?.ease.cancel();
@@ -102,10 +104,8 @@ export function bindLeftPanelResize(): void {
   if (marks.__plotLeftResize) return;
   marks.__plotLeftResize = true;
   const saved = readSaved();
-  if (saved !== null) apply(saved);
-  window.addEventListener("resize", () => {
-    if (wanted !== LEFT_PANEL_MIN) apply(wanted);
-  });
+  apply(saved ?? LEFT_PANEL_START);
+  window.addEventListener("resize", () => apply(wanted));
 
   document.addEventListener("pointerdown", (event) => {
     const handle = (event.target as Element | null)?.closest?.<HTMLElement>("[data-left-resize]");
@@ -141,7 +141,7 @@ export function bindLeftPanelResize(): void {
 
   document.addEventListener("dblclick", (event) => {
     if (!(event.target as Element | null)?.closest?.("[data-left-resize]")) return;
-    glideTo(LEFT_PANEL_MIN);
+    glideTo(fitLeftPanelWidth(LEFT_PANEL_START, window.innerWidth));
   });
 
   // Capture on window, so the arrows reach the handle before the desk's nudge keys.

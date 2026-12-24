@@ -1,3 +1,4 @@
+import { isShapeLocked } from "../document/mark-facts.ts";
 import "../styles/text-edit-bar.css";
 import { isLayerLocked } from "../document/layers.ts";
 import type { PlotAction } from "../document/model.ts";
@@ -55,7 +56,7 @@ export function textBarFacts(shape: Shape, off: boolean): TextBarFacts | null {
 
 function readOnly(shape: Shape): boolean {
   const d = editDesk();
-  return saveState.get() === "readonly" || panelAction.peek() === null || (d ? isLayerLocked(d.sheet.layerStates, shape.layerId) : false);
+  return saveState.get() === "readonly" || panelAction.peek() === null || (d ? isShapeLocked(d.sheet, shape) : false);
 }
 
 function hide(): void {

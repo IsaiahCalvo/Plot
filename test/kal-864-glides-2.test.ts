@@ -39,7 +39,7 @@ describe("panel edges that jump to a new place", () => {
     expect(ease).toContain('const HOLD_FITS_EVENT = "plot:hold-desk-fits";');
     expect(read("src/shell/panel-resize.ts")).toContain('export const HOLD_FITS_EVENT = "plot:hold-desk-fits";');
     const panel = read("src/shell/panel-resize.ts");
-    expect(panel).toMatch(/dblclick[\s\S]*?glideTo\(LEFT_PANEL_MIN\)/);
+    expect(panel).toMatch(/dblclick[\s\S]*?glideTo\(fitLeftPanelWidth\(LEFT_PANEL_START, window\.innerWidth\)\)/);
     expect(panel).toMatch(/event\.key === "End" \? end[\s\S]*?glideTo\(width\)/);
     const dock = read("src/sheet/schedule-dock.ts");
     expect(dock).toContain('edge.addEventListener("dblclick", () => glideHeight(dock, null));');

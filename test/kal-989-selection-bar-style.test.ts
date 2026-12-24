@@ -8,7 +8,7 @@ const box = (id: string, color = "#FF0000", weightIn = 2 / 72): Shape =>
   ({ id, layerId: "shapes", stroke: defaultStroke({ color, weightIn }), geom: { kind: "rectangle", a: { xIn: 0, yIn: 0 }, b: { xIn: 1, yIn: 1 } } }) as unknown as Shape;
 const words = (id: string): Shape =>
   ({ id, layerId: "shapes", stroke: defaultStroke({}), geom: { kind: "text", origin: { xIn: 0, yIn: 0 }, widthIn: 1, heightIn: 1, text: "Hi", sizePt: canvasPt(8), weight: "regular" } }) as unknown as Shape;
-const one: SelectionBarFacts = { count: 1, devices: 0, oneName: "Rectangle", canMoveSheet: false, hasClosets: false, onPlan: true, canSaveBlock: true };
+const one: SelectionBarFacts = { count: 1, devices: 0, oneName: "Rectangle", canMoveSheet: false, hasClosets: false, onPlan: true };
 
 /** Survey's quick bar (SelectionQuickBar.jsx): color, line, fill, words, then the actions, Expand menu and More. */
 describe("the selection bar holds what Survey's does (KAL-989)", () => {
@@ -45,7 +45,7 @@ describe("the selection bar holds what Survey's does (KAL-989)", () => {
   });
 
   it("ends with Expand menu and More, and a read-only job gets no look to change", () => {
-    expect(selectionBarButtons({ ...one, expand: true }).map((b) => b.id)).toEqual(["duplicate", "save-block", "delete", "expand", "more"]);
+    expect(selectionBarButtons({ ...one, expand: true }).map((b) => b.id)).toEqual(["duplicate", "delete", "expand", "more"]);
     expect(selectionBarHtml({ ...one, style: "<i data-look></i>" })).toContain("data-look");
     expect(selectionBarHtml({ ...one, readOnly: true, style: "<i data-look></i>" })).not.toContain("data-look");
   });

@@ -1,5 +1,6 @@
 import { snapGlyphSvg } from "../sheet/canvas-feedback.ts";
 import { isPolarLock } from "../sheet/draw-ui.ts";
+import { viewLockNow } from "../sheet/edit-mode.ts";
 import { slot } from "./paint-slots.ts";
 import { PLAN_SNAP_KIND, type SnapKind } from "../document/snap.ts";
 import { isSnapKindOn } from "../document/snap-curves.ts";
@@ -205,6 +206,15 @@ function zoomStepsHtml(): string {
  * other label and read as a sub-item of "Zoom to 400%". The plain rows now keep
  * the tick's room (chrome.css), and a rule sets the toggle apart (polish 3).
  */
+/**
+ * Keeps what the floor plan prints from moving, by the zoom (KAL-1001). It was only on the blue strip of Viewport
+ * mode, and drawing no longer opens that. edit-mode.ts hears the click.
+ */
+function viewLockHtml(lock: { readonly locked: boolean } | null): string {
+  if (!lock) return "";
+  return `<button type="button" class="strip-btn" data-view-lock aria-pressed="${lock.locked}" ${tipAttrs(lock.locked ? "Unlock view" : "Lock view")}>${icon(lock.locked ? "lock" : "unlock")}</button>`;
+}
+
 export function renderZoomControlHtml(input: { scaleLabel?: string; hasUnderlay?: boolean; plainScale?: { readonly current: string | null } } = {}): string {
   const open = chromeState().flyout === "zoom";
   const rows = (choices: readonly ZoomChoice[]) => choices.map((choice) => {
@@ -213,7 +223,7 @@ export function renderZoomControlHtml(input: { scaleLabel?: string; hasUnderlay?
     return `<button type="button" class="menu-item" role="menuitem" data-zoom-choice="${value}"><span${choice === "fit-sheet" ? " data-fit-label" : ""}>${choice === "actual" ? "Zoom to 100%" : typeof choice === "number" ? `Zoom to ${choiceLabel(choice)}` : choice === "fit-sheet" && inViewport() ? "Fit plan" : choiceLabel(choice)}</span>${key ? `<kbd>${key}</kbd>` : ""}</button>`;
   }).join("");
   const scale = input.scaleLabel && input.scaleLabel !== "None" ? input.scaleLabel : "No scale";
-  return `
+  return `${viewLockHtml(viewLockNow())}
     <span class="strip-anchor strip-scale" data-zoom>
       <button type="button" class="scale-btn" data-zoom-readout data-flyout="zoom" aria-expanded="${open}" aria-haspopup="menu" ${tipAttrs("Zoom and Drawing Scale")}>
         ${slot("scale", `<span class="scale-word" data-scale-word>${escapeHtml(scale.replace(" = ", "\u2009=\u2009"))}</span>`)}${slot("zoom", `<span class="scale-zoom-in" data-zoom-in ${inViewport() ? "" : "hidden"}>View</span><span class="scale-zoom num" data-zoom-value>${zoomPercent()}</span>`)}${icon("caret", 12)}

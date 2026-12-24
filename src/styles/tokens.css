@@ -414,7 +414,7 @@ html[data-theme="dark"] :is(.paper, .paper-draft, .theme-paper, [data-stencil] .
   --h-title-bar: 44px;
   --h-tool-bar: 48px;
   --h-status-strip: 28px;
-  --w-left-rail: 264px;
+  --w-left-rail: 320px;
   --w-right-rail: 264px;
   --w-rail-strip: 48px;
   /* The right column: the strip of icons at the edge and, while open, the panel beside it

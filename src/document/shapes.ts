@@ -1,4 +1,5 @@
 import { annotationTools } from "./annotationTools.ts";
+import { parseMarkFacts, type MarkFacts } from "./mark-facts.ts";
 import { parseTextBackground, type TextBackground } from "./text-background.ts";
 import { parseFillStyle, type FillStyle } from "./fill-style.ts";
 import { cloudOutline } from "./cloud.ts";
@@ -332,7 +333,7 @@ export type Shape = {
   readonly pin?: ShapePin;
   /** A Wipeout (wipeout.ts): it hides the plan under it, paints at the back, and its outline never prints. */
   readonly wipeout?: true;
-};
+} & MarkFacts;
 
 /** A Shape's pin as shares of its framed box (0.5, 0.5 is the middle). */
 export type ShapePin = { readonly fx: number; readonly fy: number };
@@ -1889,6 +1890,7 @@ export function parseShape(value: unknown): Shape {
       ...withTurn(typeof value.turnDeg === "number" ? value.turnDeg : 0),
       ...parseShapePin(value.pin),
       ...(value.wipeout === true ? { wipeout: true as const } : {}),
+      ...parseMarkFacts(value),
     };
   }
   const xIn = value.xIn;

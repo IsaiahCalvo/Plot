@@ -233,6 +233,7 @@ import {
   trimShapeOn,
 } from "./draw.ts";
 import { makeWipeoutsOn } from "./wipeout.ts";
+import { heldMarks, LOCKED_WORDS, setMarkFactsOn } from "./mark-facts.ts";
 import { placeImportedShapesOn, type PlaceShapesAction } from "./svg-place.ts";
 import type { ArcConstruction, Arrowheads, Box, CircleConstruction, ShapeEnd, StrokeStyle } from "./shapes.ts";
 import type { Point as DrawPoint } from "./geom.ts";
@@ -940,6 +941,8 @@ export type PlotAction =
   | { readonly type: "setShapeFill"; readonly sheetId: string; readonly shapeIds: readonly string[]; readonly fill: PolylineFill | "none" }
   /** Fill (None, Solid or a Hatch, each with its color) and the outline's color, weight and dash on many Shapes, one step (fill-style-actions.ts). */
   | { readonly type: "setShapeStyle"; readonly sheetId: string; readonly shapeIds: readonly string[]; readonly style: ShapeStyleEdit }
+  /** A mark's Subject, Note or lock (mark-facts.ts), on every Shape named. */
+  | { readonly type: "setMarkFacts"; readonly sheetId: string; readonly shapeIds: readonly string[]; readonly facts: { readonly subject?: string; readonly note?: string; readonly locked?: boolean } }
   /** Turn closed Shapes into Wipeouts (wipeout.ts): one color for all, or a color per Shape id. */
   | { readonly type: "drawPicture"; readonly sheetId: string; readonly a: DrawPoint; readonly b: DrawPoint; readonly mimeType: string; readonly bytesBase64: string; readonly widthPx: number; readonly heightPx: number; readonly id?: string }
   | { readonly type: "makeWipeout"; readonly sheetId: string; readonly shapeIds: readonly string[]; readonly colors: Readonly<Record<string, string>> | string }
@@ -2473,7 +2476,7 @@ export function applyAction(input: { document: PlotDocument; action: PlotAction;
   const edited = withTagScope(input.document, () => applyActionCore(input));
   // A Device on a part of the plan that shows another floor takes that floor (floor-areas.ts, KAL-717).
   const core = edited === input.document ? edited : withTagScope(edited, () => settleFloorAreas(input.document, edited));
-  const held = holdTouchedForAction(input.document, core, input.action);
+  const held = holdLockedMarks(input.document, holdTouchedForAction(input.document, core, input.action), input.action);
   // Outlines set By layer take their Layer's color, weight and dash after every step (layer-style.ts).
   return syncStep(input.document, syncByLayer(notesOffPlanInStep(input.document, held, input.action)), input.action);
 }
@@ -2510,7 +2513,28 @@ function notesOffPlanInStep(before: PlotDocument, after: PlotDocument, action: P
  */
 export function previewAction(input: { document: PlotDocument; action: PlotAction; now?: Date }): PlotDocument {
   const core = syncByLayer(withTagScope(input.document, () => applyActionCore(input)));
-  return holdTouchedForAction(input.document, core, input.action);
+  return holdLockedMarks(input.document, holdTouchedForAction(input.document, core, input.action), input.action);
+}
+
+/** Acts on the whole plan or Page carry locked marks along with everything else on it. */
+const CARRIES_LOCKED: ReadonlySet<PlotAction["type"]> = new Set<PlotAction["type"]>([
+  "setMarkFacts", "movePlan", "turnPlan", "levelPlan", "resizePlan", "nudgeUnderlay", "placeUnderlay", "resizeSheetByRatio", "calibrateDrawingScale", "setDrawingScale", "renameLayer",
+]);
+
+/** A mark locked by itself (mark-facts.ts) stays put while the rest of the edit goes on; an edit of locked marks alone is refused. */
+function holdLockedMarks(before: PlotDocument, after: PlotDocument, action: PlotAction): PlotDocument {
+  if (after === before || CARRIES_LOCKED.has(action.type)) return after;
+  const { shapes, held } = heldMarks(allSheets(before), allSheets(after));
+  if (held === 0) return after;
+  const sections = after.sections.map((section) => ({ ...section, sheets: section.sheets.map((sheet) => (shapes.has(sheet.id) ? { ...sheet, shapes: shapes.get(sheet.id)! } : sheet)) }));
+  const next = { ...after, sections };
+  const now = allSheets(next);
+  const idle = after.devices === before.devices && allSheets(before).every((sheet, i) => {
+    const one = now[i];
+    return one?.id === sheet.id && one.shapes === sheet.shapes && one.pathways === sheet.pathways && one.notes === sheet.notes && one.markers === sheet.markers;
+  });
+  if (idle) throw new PlotDocumentError(LOCKED_WORDS);
+  return next;
 }
 
 /** Everything that follows an edit in the same step, from the document before it to the edit's own result. */
@@ -3787,6 +3811,10 @@ function applyActionCore(input: {
       if (added.some((shape) => taken.has(shape.id))) throw new PlotDocumentError("A field mark's id is taken on this Sheet.");
       return updateSheet(document, action.sheetId, { ...current, shapes: [...current.shapes, ...added] }, input.now);
     }
+    case "setMarkFacts":
+      return withSheetSelection(document, action.sheetId, input.now, (sheet) => ({
+        sheet: wrapDrawError(() => setMarkFactsOn(sheet, action.shapeIds, action.facts)),
+      }));
     case "makeWipeout":
       return withSheetSelection(document, action.sheetId, input.now, (sheet) => ({
         sheet: wrapDrawError(() => makeWipeoutsOn(sheet, action.shapeIds, action.colors)),

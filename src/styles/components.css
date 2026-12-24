@@ -97,30 +97,22 @@
   padding: 0;
   border-color: transparent;
   background: transparent;
-  color: var(--ink-muted);
+  color: var(--ink-body);
 }
 
-/* Survey's lone-icon button (hub.css .hub-icon-btn): no plate on hover, ever;
-   the glyph brightens and grows a little, and shrinks while pressed. */
+/* A lone icon takes the hover plate every other button takes, and its glyph
+   never grows or shrinks (KAL-1001, SUITE-RULES "The states"). Mouse only: a
+   tap on a phone would leave the plate on after the finger lifted. The press
+   is states.css's. */
 .p-btn.is-icon:hover {
   background: transparent;
   color: var(--ink);
 }
 
-.p-btn.is-icon > svg {
-  transition: transform var(--motion-state) var(--ease-out);
-}
-
-/* Mouse only (suite rule: no hover on touch), as Survey's hub.css: on a
-   phone a tap left the glyph sitting at 112% after the finger lifted. */
 @media (hover: hover) and (pointer: fine) {
-  .p-btn.is-icon:not(:disabled):hover:not(:active) > svg {
-    transform: scale(1.12);
+  .p-btn.is-icon:not(:disabled):hover {
+    background: var(--fill);
   }
-}
-
-.p-btn.is-icon:not(:disabled):active > svg {
-  transform: scale(0.88);
 }
 
 /* On (a toggle that is pressed), Survey's chosen look (tokens.css revision
