@@ -80,7 +80,7 @@ export function authDialogHtml(dialog: AuthDialog): string {
   const field = (id: string, label: string, attrs: string, value: string, after = "") => `
           <div class="suite-auth-field">
             <label for="${id}">${label}</label>
-            <input id="${id}" ${attrs} value="${esc(value)}" ${off} />${after}
+            <input id="${id}" data-kind="text" ${attrs} value="${esc(value)}" ${off} />${after}
           </div>`;
   // A wrong email and password is said on the password; the other forms say it on the field itself (suite-main.ts).
   const wrong = dialog.error ? 'aria-invalid="true" aria-describedby="suite-sign-in-error"' : "";

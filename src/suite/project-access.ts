@@ -4,7 +4,7 @@
  * everyone in its Survey Project, so its people, roles, invites and invite links are the Project's.
  */
 import { icon } from "../shell/icons.ts";
-import { accountInitials, avatarFill } from "../shell/home.ts";
+import { accountInitials, avatarFill } from "../shell/person-face.ts";
 import type { ProjectInviteRole } from "./suite-invites.ts";
 
 export type AccessRole = "owner" | "editor" | "commenter" | "viewer";
