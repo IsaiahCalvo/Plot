@@ -71,6 +71,7 @@ import { showHomeImport } from "./shell/home-import.ts";
 import { bindHomeProjects, drawProjectApps, leaveSelecting, leavingProjects, loadArchivedProjects, moveArchivedProjects, openNewProject } from "./shell/home-projects.ts";
 import { deleteProjectForever } from "./suite/suite-projects.ts";
 import { archivedProjects, fileOwner, projectFilesHeadHtml, projectListHeadHtml, projectsHtml, projectView, shownProjects } from "./shell/home-project-page.ts";
+import { keepLastPage, readLastPage } from "./shell/home-last-page.ts";
 import { bindHomeLibraryPage } from "./shell/home-library-page.ts";
 import { inspectUnderlayFile } from "./sheet/underlay-source.ts";
 import { readImportFile } from "./sheet/read-import-file.ts";
@@ -1252,7 +1253,7 @@ function sortLandingBy(key: LandingSort): void {
 }
 /** The Projects page's search and order (UI audit 25); Open lists in the same order. */
 const landingView: { sort: LandingSort; dir: LandingSortDir; query: string; projectQuery: string; destination: HomeDestination; projectId: string | null; picked: string | null; previewClosed: boolean; docsView: DocsView } = {
-  ...savedLandingSort(), query: "", projectQuery: "", destination: homeProjectId(window.location.search) ? "projects" : "documents", projectId: homeProjectId(window.location.search),
+  ...savedLandingSort(), query: "", projectQuery: "", destination: homeProjectId(window.location.search) ? "projects" : readLastPage(), projectId: homeProjectId(window.location.search),
   picked: null, previewClosed: false, docsView: "all",
 };
 /**
@@ -3942,6 +3943,25 @@ function bindAccountMenu(layout: HTMLElement | Document, within = ""): void {
   });
 }
 
+/** The Templates and Typicals pages read their lists when they show: on a click, and when Home opens on one. */
+function readHomePageLists(): void {
+  if (landingView.destination === "templates") {
+    bindJobTemplates();
+    void refreshJobTemplates();
+  }
+  if (landingView.destination === "typicals") {
+    void loadLibrary().then(() => {
+      const list = document.querySelector<HTMLElement>("[data-home-typicals]");
+      if (list) {
+        list.innerHTML = homeTypicalsHtml();
+        bindHomeLibrary(list);
+        const count = document.querySelector<HTMLElement>(".home-main .home-count");
+        if (count && landingView.destination === "typicals") count.innerHTML = countHtml(homeLibraryCountText("typicals"));
+      }
+    });
+  }
+}
+
 function bindHome(): void {
   // First, so a click on the project page is its own and goes no further.
   if (!state.document) bindProjects();
@@ -4036,21 +4056,7 @@ function bindHome(): void {
       window.history.replaceState(null, "", url);
       render();
       document.querySelector<HTMLElement>(".landing-title")?.focus({ preventScroll: true });
-      if (landingView.destination === "templates") {
-        bindJobTemplates();
-        void refreshJobTemplates();
-      }
-      if (landingView.destination === "typicals") {
-        void loadLibrary().then(() => {
-          const list = document.querySelector<HTMLElement>("[data-home-typicals]");
-          if (list) {
-            list.innerHTML = homeTypicalsHtml();
-            bindHomeLibrary(list);
-            const count = document.querySelector<HTMLElement>(".home-main .home-count");
-            if (count && landingView.destination === "typicals") count.innerHTML = countHtml(homeLibraryCountText("typicals"));
-          }
-        });
-      }
+      readHomePageLists();
     }
   });
   if (layout) bindAccountMenu(layout);
@@ -4956,6 +4962,7 @@ function render(): void {
   // A dropped riser closet's move is written before anything paints the job without it.
   flushClosetMove();
   leaveEmptyLocalProject();
+  if (!state.document) keepLastPage(landingView.destination);
   const app = document.querySelector("#app");
   if (!(app instanceof HTMLElement)) {
     return;
@@ -12672,6 +12679,7 @@ async function boot(): Promise<void> {
       pendingTransfer = readSuiteTransfer(window.location.search);
     }
     await bootSteps();
+    readHomePageLists();
     if (microsoft?.mode === "account") openConnectedAccounts(microsoft.error);
     else if (microsoft?.mode === "home") importFromMicrosoft("home", microsoft.error);
     else if (microsoft?.mode === "import" && microsoftPlot === state.openPath && state.document) importFromMicrosoft("import", microsoft.error);
