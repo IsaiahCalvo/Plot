@@ -87,3 +87,14 @@
   .access-grid { grid-template-columns: 30px minmax(0, 1fr) auto 24px; }
   .access-grid > :nth-child(4) { display: none; }
 }
+
+/* Send to Survey, Send to Walkthru: Survey's SuiteSendDialog.jsx (KAL-1001 E54). */
+.send-dialog:focus { outline: none; }
+.send-dialog .home-dialog-message { overflow-wrap: anywhere; }
+.send-dialog .pp-select { height: 32px; }
+.send-dialog .pp-select select { height: 32px; min-height: 32px; padding: 0 26px 0 10px; font-size: 13px; }
+.send-dialog .pp-select select:has(option[value=""]:checked) { color: var(--ink-muted); }
+.send-dialog [data-send-new] { margin-top: 12px; }
+.send-dialog .home-dialog-field:disabled { border-color: var(--hairline-mid); color: var(--ink-off); }
+.send-go { min-width: 104px; }
+.send-problem { margin: 12px 0 0; color: var(--error-text); }

@@ -1,0 +1,150 @@
+import { homeDialogEsc as esc, openHomeDialog } from "../shell/home-dialog.ts";
+import type { SuiteProject } from "./suite-jobs.ts";
+
+/**
+ * "Send to Survey" and "Send to Walkthru" (KAL-1001 E54): the one Send window, with the same words in all
+ * three apps (Survey's components/SuiteSendDialog.jsx). It asks one thing, which Project the job goes to,
+ * and can make a new one on the way. The send itself is main.ts's; this is only its window.
+ */
+export type SendInput = {
+  readonly app: "Survey" | "Walkthru";
+  /** The job's name, under the heading. */
+  readonly file: string;
+  /** The Projects you can edit. */
+  readonly projects: readonly SuiteProject[];
+  /** Make a Project; what is wrong when it can't. */
+  readonly create: (name: string) => Promise<{ project: SuiteProject } | { problem: string }>;
+  /** Send the job: what went wrong, or null once it is on its way. */
+  readonly send: (projectId: string) => Promise<string | null>;
+};
+
+export const NEW_PROJECT = "new";
+/** Survey's projectNameRules.js. */
+export const PROJECT_NAME_MAX = 255;
+export const PROJECT_NAME_TAKEN = "A project with this name already exists. Please choose a different name.";
+
+const CARET = '<svg class="pp-caret" viewBox="0 0 12 12" aria-hidden="true"><path d="m3 4.5 3 3 3-3"/></svg>';
+
+/** The name as it is kept: trimmed, one space at a time, with no marks that flip the reading order. */
+export function cleanProjectName(value: string): string {
+  return value.replace(/[\u202A-\u202E\u2066-\u2069]/g, "").replace(/\s+/g, " ").trim();
+}
+
+export function projectNameTaken(name: string, projects: readonly SuiteProject[]): boolean {
+  const key = cleanProjectName(name).toLowerCase();
+  return projects.some((project) => cleanProjectName(project.name).toLowerCase() === key);
+}
+
+/** Why a send failed. No connection says so; the rest already speaks for itself. */
+export function sendProblem(error: unknown, app: string, online = globalThis.navigator?.onLine !== false): string {
+  const words = error instanceof Error ? error.message : String(error);
+  return !online || /failed to fetch|networkerror|load failed|timed? ?out/i.test(words) ? `You're offline. Sending to ${app} needs a connection.` : words;
+}
+
+export function sendOptionsHtml(projects: readonly SuiteProject[], picked = ""): string {
+  const option = (value: string, name: string) => `<option value="${esc(value)}"${value === picked ? " selected" : ""}>${esc(name)}</option>`;
+  return `<option value="" disabled hidden${picked ? "" : " selected"}>Choose a project</option>${projects.map((project) => option(project.id, project.name)).join("")}${option(NEW_PROJECT, "New project…")}`;
+}
+
+export function sendBodyHtml(projects: readonly SuiteProject[]): string {
+  return `<label class="home-dialog-label" for="send-project">Project</label>
+    <span class="pp-select"><select id="send-project" data-send-project>${sendOptionsHtml(projects)}</select>${CARET}</span>
+    <div data-send-new hidden><label class="home-dialog-label" for="send-name">Project name</label><input id="send-name" class="home-dialog-field" data-kind="name" data-send-name maxlength="${PROJECT_NAME_MAX}" autocomplete="off" spellcheck="false" /></div>
+    <p class="send-problem" role="alert" data-send-problem hidden></p>`;
+}
+
+export function openSendDialog(input: SendInput): void {
+  let projects = [...input.projects];
+  let sending = false;
+  /** The Project this window has just made: picked once the send stops, so a second try never makes another. */
+  let madeId = "";
+  let name: HTMLInputElement | null = null;
+  const dialog = openHomeDialog({
+    title: `Send to ${input.app}`,
+    message: input.file,
+    form: true,
+    className: "send-dialog",
+    bodyHtml: sendBodyHtml(projects),
+    footerHtml: '<button type="button" class="home-dialog-btn" data-home-dialog-cancel>Cancel</button><button type="submit" class="home-dialog-btn is-primary send-go" disabled>Send</button>',
+    // A stray press on the cover never throws typing away.
+    scrimCloses: () => !name?.value,
+  });
+  const { card } = dialog;
+  const pick = card.querySelector<HTMLSelectElement>("[data-send-project]")!;
+  const fresh = card.querySelector<HTMLElement>("[data-send-new]")!;
+  const wrong = card.querySelector<HTMLElement>("[data-send-problem]")!;
+  const cancel = card.querySelector<HTMLButtonElement>("[data-home-dialog-cancel]")!;
+  const go = card.querySelector<HTMLButtonElement>("button[type=submit]")!;
+  const field = card.querySelector<HTMLInputElement>("[data-send-name]")!;
+  name = field;
+
+  const isNew = () => pick.value === NEW_PROJECT;
+  const ready = () => (isNew() ? cleanProjectName(field.value) !== "" : pick.value !== "");
+  const say = (problem: string) => {
+    wrong.textContent = problem;
+    wrong.hidden = !problem;
+  };
+  const paint = () => {
+    fresh.hidden = !isNew();
+    pick.disabled = field.disabled = cancel.disabled = sending;
+    go.disabled = sending || !ready();
+    go.innerHTML = sending ? '<span class="home-spinner" aria-hidden="true"></span><span>Sending…</span>' : "Send";
+    if (sending) card.setAttribute("aria-busy", "true");
+    else card.removeAttribute("aria-busy");
+    dialog.hold(sending);
+  };
+  /** The Project to send to, made first when it is a new one. */
+  const target = async (): Promise<{ id: string } | { problem: string }> => {
+    if (!isNew()) return { id: pick.value };
+    const typed = cleanProjectName(field.value);
+    if (projectNameTaken(typed, projects)) return { problem: PROJECT_NAME_TAKEN };
+    const made = await input.create(typed);
+    if ("problem" in made) return made;
+    projects = [made.project, ...projects];
+    madeId = made.project.id;
+    return { id: madeId };
+  };
+
+  pick.addEventListener("change", () => {
+    say("");
+    paint();
+    // Picking "New project…" is asking to type its name.
+    if (isNew()) field.focus({ preventScroll: true });
+  });
+  field.addEventListener("input", () => {
+    say("");
+    paint();
+  });
+  cancel.addEventListener("click", () => dialog.close());
+  card.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    if (sending || !ready()) return;
+    sending = true;
+    say("");
+    paint();
+    // Every control is off now: the focus waits on the card, not on the page behind it.
+    card.tabIndex = -1;
+    card.focus({ preventScroll: true });
+    let problem: string | null;
+    try {
+      const to = await target();
+      problem = "problem" in to ? to.problem : await input.send(to.id);
+    } catch (error) {
+      problem = error instanceof Error ? error.message : String(error);
+    }
+    sending = false;
+    dialog.hold(false);
+    if (problem === null) {
+      dialog.close();
+      return;
+    }
+    if (madeId) {
+      pick.innerHTML = sendOptionsHtml(projects, madeId);
+      field.value = "";
+      madeId = "";
+    }
+    paint();
+    say(problem);
+    (isNew() ? field : go).focus({ preventScroll: true });
+  });
+}

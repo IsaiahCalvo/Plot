@@ -603,6 +603,27 @@ export async function removePerson(projectId: string, userId: string): Promise<s
   return peopleChange(await suite().from("project_collaborators").delete().eq("project_id", projectId).eq("user_id", userId).select("user_id"), "remove their access");
 }
 
+/** Make a Kal Voe Project you own, as Survey's New project does. */
+export async function createSuiteProject(name: string): Promise<{ project: SuiteProject } | { problem: string }> {
+  if (!state.userId) return { problem: "Sign in again to make a project." };
+  try {
+    const { data, error } = await suite().from("projects").insert({ user_id: state.userId, name }).select("id,name").single();
+    if (error || !data) {
+      if (NO_SIGNAL.test(error?.message ?? "")) return { problem: "You're offline. A new project needs a connection." };
+      // The server's own plan check refuses the row.
+      return { problem: /row-level security|permission/i.test(error?.message ?? "") ? "You've reached your plan's limit of projects. Upgrade to Pro for unlimited projects." : "Plot couldn't make the project. Try again." };
+    }
+    const row = data as { id: string; name: string };
+    const project: SuiteProject = { id: row.id, name: row.name, role: "owner" };
+    const projects = [...state.projects.filter((each) => each.id !== project.id), project];
+    keepProjects(state.userId, projects);
+    set({ projects });
+    return { project };
+  } catch {
+    return { problem: "Plot couldn't make the project. Try again." };
+  }
+}
+
 /** The page an invite opens: Survey's, for all three apps. */
 export function inviteUrl(token: string): string {
   return `${SURVEY_ORIGIN}/invite/${token}`;

@@ -400,8 +400,9 @@ import { plainLoadWords } from "./shell/load-failure.ts";
 import { takeOAuthIntent } from "./suite/oauth-intent.ts";
 import { deviceJobsImporter } from "./suite/device-jobs.ts";
 import { showExpiredLink, showOAuthReturnError, bindShareButtons, bindCopyButtons, bindSuiteLanding, createShareHtml, createShareLink, landingAccount, openShareFor, openSignIn, openConnectedAccounts, fillConnectedServices, resetCreateShare, landingRows, copyHere, lastEditOwed, sendLastEdits, sendShared, signOutNow, startSuiteLanding, suiteAvailable, suiteDialogNow } from "./suite/suite-main.ts";
-import { deleteAccount as deleteSuiteAccount, downloadAccountData, onSuiteChange, refreshSuite, savePasswordAndName, saveProfileName, sendResetLink, suiteRpc, suiteSession, suiteState } from "./suite/suite-account.ts";
+import { createSuiteProject, deleteAccount as deleteSuiteAccount, downloadAccountData, onSuiteChange, refreshSuite, savePasswordAndName, saveProfileName, sendResetLink, suiteRpc, suiteSession, suiteState } from "./suite/suite-account.ts";
 import { plotFileKey, canEdit as canEditSuiteProject } from "./suite/suite-jobs.ts";
+import { openSendDialog, sendProblem } from "./suite/send-dialog.ts";
 import { downloadSuiteTransfer, uploadSuiteTransfer, readSuiteTransfer, transferUrl, listProjectCrossAppAssets, downloadSurveyAsset, usesSurveyPdf, type CrossAppAsset, type TransferTarget } from "./suite/suite-transfer.ts";
 import { fetchWalkTransfer, readWalkTransfer, walkTransferJobId, walkTransferNames, type WalkTransfer } from "./suite/walk-transfer.ts";
 import { installClientErrorReporter, installCrashLog } from "./suite/client-errors.ts";
@@ -8158,8 +8159,39 @@ async function sendToSuite(job: PlotDocument, target: TransferTarget): Promise<v
   }
   const linked = suiteState().projects.find((project) => project.id === job.project.suite?.projectId);
   const projects = suiteState().projects.filter(canEditSuiteProject);
-  const projectId = canEditSuiteProject(linked) ? linked!.id : await chooseTransferProject(projects, name);
-  if (!projectId || state.document !== job || state.busy) return;
+  if (!canEditSuiteProject(linked)) {
+    // The Send window says "Sending…" itself, and shows what went wrong. A save behind it may replace the
+    // document, so it sends the one that is open then, as long as it is still this job.
+    const path = state.openPath;
+    openSendDialog({
+      app: name,
+      file: job.project.name,
+      projects,
+      create: createSuiteProject,
+      send: async (projectId) => {
+        try {
+          const current = state.document;
+          if (!current || state.openPath !== path) throw new Error("This job is no longer open. Open it and send it again.");
+          if (state.busy) throw new Error("Plot is still busy. Try again in a moment.");
+          await sendJobTo(current, target, projectId);
+          return null;
+        } catch (error) {
+          return sendProblem(error, name);
+        }
+      },
+    });
+    return;
+  }
+  if (state.busy) return;
+  try {
+    await sendJobTo(job, target, linked!.id);
+  } catch (error) {
+    sayNow(error instanceof Error ? error.message : String(error), "error");
+  }
+}
+
+/** Pack the job, put it in the Project's transfer and open the other app on it. */
+async function sendJobTo(job: PlotDocument, target: TransferTarget, projectId: string): Promise<void> {
   state.busy = true;
   render();
   try {
@@ -8169,33 +8201,10 @@ async function sendToSuite(job: PlotDocument, target: TransferTarget): Promise<v
     if (saveState.get() === "failed" || saveState.get() === "conflict") throw new Error("Save this document before sending it.");
     const transfer = await uploadSuiteTransfer(projectId, target, file, Uint8Array.from(bytes), job.project.suite?.jobId ?? job.project.id);
     window.location.assign(transferUrl(target, transfer));
-  } catch (error) {
-    sayNow(error instanceof Error ? error.message : String(error), "error");
   } finally {
     state.busy = false;
     render();
   }
-}
-
-function chooseTransferProject(projects: readonly { id: string; name: string }[], app: string): Promise<string | null> {
-  if (!projects.length) {
-    sayNow("You need a Kal Voe project you can edit. Open Export to download the package.", "error");
-    return Promise.resolve(null);
-  }
-  return new Promise((resolve) => {
-    const dialog = document.createElement("dialog");
-    dialog.className = "dialog";
-    dialog.setAttribute("aria-label", `Send to ${app}`);
-    dialog.innerHTML = '<form method="dialog"><label>Kal Voe Project <select required></select></label><button class="p-btn" value="cancel" formnovalidate>Cancel</button><button class="p-btn is-primary" value="send">Send</button></form>';
-    const select = dialog.querySelector("select")!;
-    for (const project of projects) select.add(new Option(project.name, project.id));
-    dialog.addEventListener("close", () => {
-      resolve(dialog.returnValue === "send" ? select.value : null);
-      dialog.remove();
-    }, { once: true });
-    document.body.append(dialog);
-    dialog.showModal();
-  });
 }
 
 /** Pick the job file Survey sent back. */
