@@ -2528,6 +2528,13 @@ async function saveHomeSurveyPdf(file: File, title: string, context: SurveyImpor
   if (state.openPath === saved.path) sayNow(shared ? `Imported ${name} into ${project.name}.` : `Imported ${name} to this device.`);
 }
 
+/** A new document from a walk opens on the walk's first plan, now and the next time, not on its cover. */
+function openOnFirstPlan(document: PlotDocument, plan: WalkPlan): PlotDocument {
+  const first = plan.pages.find((page) => page.isNew)?.sheet;
+  const sheet = first ? allSheets(document).find((page) => drawingNumber(page.id) === first) : undefined;
+  return sheet ? { ...document, lastOpenSheetId: sheet.id } : document;
+}
+
 async function importHomePackage(file: File, surveyCopy?: { transfer: NonNullable<typeof pendingTransfer>; userId: string }): Promise<void> {
   if (state.document || state.busy || (loadingWalk && !surveyCopy)) return;
   const projectId = landingView.projectId;
@@ -2548,7 +2555,7 @@ async function importHomePackage(file: File, surveyCopy?: { transfer: NonNullabl
       if (!isCurrent() || state.busy) return;
       state.busy = true;
       try {
-        const document = await settleWalkImport(before, plan, measureOfUnderlay);
+        const document = openOnFirstPlan(await settleWalkImport(before, plan, measureOfUnderlay), plan);
         if (surveyCopy && (await suiteSession())?.user.id !== surveyCopy.userId) {
           throw new Error("Sign in to the same Kal Voe account and try again.");
         }
@@ -8408,7 +8415,7 @@ async function reviewWalkTransfer(): Promise<void> {
     await reviewWalk(before, walk, isCurrent, async (plan) => {
       state.busy = true;
       try {
-        const document = await settleWalkImport(before, plan, measureOfUnderlay);
+        const document = openOnFirstPlan(await settleWalkImport(before, plan, measureOfUnderlay), plan);
         await checkSuiteProjectEditor(transfer.projectId, session.user.id);
         const existing = await findWalkTransferJob(transfer, jobId);
         if (existing.match || existing.remote) {
@@ -8424,9 +8431,6 @@ async function reviewWalkTransfer(): Promise<void> {
         finishWalkTransfer();
         state.busy = false;
         await openExisting(saved.path);
-        const firstImported = plan.pages.find((page) => page.isNew)?.sheet;
-        const sheet = firstImported && state.document ? allSheets(state.document).find((page) => drawingNumber(page.id) === firstImported) : null;
-        if (sheet) turnToSheet(sheet.id);
         await refreshAllPlots({ quiet: true });
         sayNow(`Imported ${title} into ${project.name}.${addedSentence(plan)}`);
       } finally {
