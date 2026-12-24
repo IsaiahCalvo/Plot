@@ -227,7 +227,8 @@ export const JOB_COMMANDS: Command[] = [
         picks[pair.slice(0, at).trim()] = pair.slice(at + 1).trim();
       }
       // Read against the job as it exports, with the room names its plans fill in, so a Location Plot sent is no change.
-      const listed = fieldSuggestions(await withPlanRoomsCli(openJob(ctx.root, jobArg(args)).document), pkg, await walkPageTurns(bytes), picks);
+      const before = await withPlanRoomsCli(openJob(ctx.root, jobArg(args)).document);
+      const listed = fieldSuggestions(before, pkg, await walkPageTurns(bytes, allSheets(before)), picks);
       const view = (list: typeof listed.suggestions) =>
         list.map((s) => ({
           n: s.n,

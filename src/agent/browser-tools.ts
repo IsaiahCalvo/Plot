@@ -13,6 +13,7 @@ import { typicalWiring } from "../document/typical-gen-input.ts";
 import { isTypicalKind, TYPICAL_KIND_INFO, typicalCode } from "../document/typicals.ts";
 import { libraryIdOf, type TypicalsLibrary } from "../document/typicals-library.ts";
 import { readWalkFile, planWalkImport, walkCategoryWords } from "../document/walk-import.ts";
+import { allSheets } from "../document/sheet.ts";
 import { walkPageTurns } from "../document/walk-page.ts";
 import { blockList, deviceList, jobSummary, sheetList, typicalList, typicalView } from "./describe.ts";
 import { record, requireNoStdin } from "./mcp-tools.ts";
@@ -273,7 +274,7 @@ export function browserToolExecutor(host: BrowserHost) {
         const bytes = await packageBytes(host, args);
         const pkg = readFieldPackage(bytes);
         const picks = record(args.picks) ? args.picks as Record<string, string> : {};
-        const { suggestions, notes } = fieldSuggestions(await host.withRooms(doc), pkg, await walkPageTurns(bytes), picks);
+        const { suggestions, notes } = fieldSuggestions(await host.withRooms(doc), pkg, await walkPageTurns(bytes, allSheets(doc)), picks);
         const summarize = (items: typeof suggestions) => items.map((item) => ({
           n: item.n, kind: item.kind, words: item.words,
           ...(item.kind === "ambiguous" ? { suiteId: item.suiteId, candidates: item.candidates } : {}),

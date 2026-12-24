@@ -1,6 +1,8 @@
 import { strFromU8 } from "fflate";
 import { ArchiveLimitError, safeUnzip } from "./safe-unzip.ts";
 import { PDFDocument } from "pdf-lib";
+import type { Sheet } from "./sheet.ts";
+import { decodeUnderlayBytes } from "./underlay.ts";
 
 /**
  * How Plot reads a Walkthru page (docs/spec/kvjob-walk.md). `plot job import-kvjob` and `plot job field-changes`
@@ -45,10 +47,19 @@ export async function pageTurn(bytes: Uint8Array | undefined, index: number): Pr
 }
 
 /**
- * Each Walkthru page's turn, by page id, read from the page PDFs in the job file as the import reads them. A page
- * whose PDF the file leaves out is 0, as on import. Empty for a file not from Walkthru.
+ * The turn of the plan a Sheet already holds. A walk's spots land by it, not by the turn of the page in a file sent
+ * later: someone may have turned the page in Walkthru since, and the plan here still shows the way it came in.
  */
-export async function walkPageTurns(bytes: Uint8Array): Promise<Map<string, number>> {
+export async function placedTurn(sheet: Sheet): Promise<number | undefined> {
+  const held = sheet.viewport.underlay?.source;
+  return held?.kind === "pdf" ? pageTurn(decodeUnderlayBytes(held.bytesBase64), held.page - 1) : undefined;
+}
+
+/**
+ * Each Walkthru page's turn, by page id: the turn of the plan on the Sheet the job made from it, else the page PDF's
+ * in the job file, as the import reads it. A page whose PDF the file leaves out is 0. Empty for a file not from Walkthru.
+ */
+export async function walkPageTurns(bytes: Uint8Array, sheets: readonly Sheet[] = []): Promise<Map<string, number>> {
   const turns = new Map<string, number>();
   let files: Record<string, Uint8Array>;
   try {
@@ -68,7 +79,9 @@ export async function walkPageTurns(bytes: Uint8Array): Promise<Map<string, numb
   for (const page of pkg.pages ?? []) {
     if ((page.source?.app ?? pkg.sourceApp) !== "walkthru") continue;
     const index = Number.isInteger(page.pageIndex) ? page.pageIndex! : 0;
-    turns.set(clean(page.pageId), await pageTurn(files[clean(page.file)], index));
+    const key = walkPageKey(page);
+    const sheet = key ? sheets.find((one) => one.suitePage === key) : undefined;
+    turns.set(clean(page.pageId), (sheet && await placedTurn(sheet)) ?? await pageTurn(files[clean(page.file)], index));
   }
   return turns;
 }

@@ -3,7 +3,7 @@ import { ArchiveLimitError, safeUnzip } from "./safe-unzip.ts";
 import { PDFDocument, type PDFPage } from "pdf-lib";
 import { deviceSuiteId, isJobMediaPath, type Block, type Category, type FieldEvidence, type JobAttachment } from "./device.ts";
 import { blockForItem, categoryMatch, fieldMarkId, plainBlockOf, markupShape, surveyEvidence, type IncomingFieldEvidence, type KvjobMarkup } from "./field-changes.ts";
-import { distinctWalkSuiteId, pageTurn, quarterTurn, shownSpot, walkPageKey } from "./walk-page.ts";
+import { distinctWalkSuiteId, pageTurn, placedTurn, quarterTurn, shownSpot, walkPageKey } from "./walk-page.ts";
 import { floorLabel, floorPlanTitle, isPlainFloor, LOWEST_FLOOR, parseFloor } from "./floor-label.ts";
 import { blockWord } from "./block-words.ts";
 import { applyActionsInOneSync, previewAction, type PlotAction, type PlotDocument } from "./model.ts";
@@ -301,7 +301,7 @@ export async function planWalkImport(document: PlotDocument, walk: WalkFile, pic
       // A Page made before Plot cut the drawing out holds the whole printed page: its spots stay as they are.
       const held = had.viewport.underlay?.source;
       if (box && held && Math.abs(held.width - box.width * (page.widthPt ?? 0)) < 1 && Math.abs(held.height - box.height * (page.heightPt ?? 0)) < 1) boxes.set(clean(page.pageId), box);
-      turns.set(clean(page.pageId), await pageTurn(walk.files[clean(page.file)], pageIndex));
+      turns.set(clean(page.pageId), await placedTurn(had) ?? await pageTurn(walk.files[clean(page.file)], pageIndex));
       pages.push({ page: label, sheet: drawingNumber(had.id), title: had.name, isNew: false });
       continue;
     }
