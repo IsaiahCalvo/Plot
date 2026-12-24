@@ -37,12 +37,12 @@ export const LABEL_ROOM = 1.2 * PX_PER_IN;
 /** The grid is looked at zoomed far out: more room between rows, so a name still fits, clear of the row above, at 6%. */
 export const GRID_LABEL_ROOM = 4.8 * PX_PER_IN;
 
-/** The grid's left margin, where each Section's name sits beside its first row. */
-export const SECTION_GUTTER = 4 * PX_PER_IN;
+/** More room above a row where a Section starts, for the Section's name over the name of its first page. */
+export const SECTION_ROOM = 5 * PX_PER_IN;
 /** The grid is laid out to fill a window about this wide for its height. */
 const GRID_ASPECT = 1.6;
 
-/** Where a Section's name goes in the grid: in the margin left of its first page, board px. */
+/** Where a Section's name goes in the grid: over its first page, board px. `y` is that page's top; `w` runs to the next Section in the row. */
 export type SectionSpot = { section: string; x: number; y: number; w: number };
 
 /** A Section's pages, cut into runs no longer than `across` (a long Section wraps). */
@@ -58,7 +58,7 @@ function sectionRuns(pages: readonly SetPageInput[], across: number): SetPageInp
 
 /**
  * The grid's rows, each a list of runs of one Section. The set keeps its bound
- * order, A, B, C..., and each Section starts at its own name; short Sections
+ * order, A, B, C..., and each Section starts under its own name; short Sections
  * share a row, so a set of many one-page Sections still fits the window (UI
  * audit 8: one row each put L to T below the fold). A Section breaks across
  * rows only when it is longer than a row.
@@ -80,9 +80,20 @@ export function sectionRows(pages: readonly SetPageInput[], across: number): Set
   return rows;
 }
 
+/** Whether a new Section starts in each row; a row that only goes on with a long Section has no name over it. */
+function rowsWithNames(rows: readonly SetPageInput[][][]): boolean[] {
+  let last: string | null = null;
+  return rows.map((row) => {
+    const starts = row.some((run) => run[0]!.section !== last);
+    last = row.at(-1)![0]!.section;
+    return starts;
+  });
+}
+
 function gridSize(rows: readonly SetPageInput[][][], w: number, h: number): { width: number; height: number } {
-  const width = Math.max(...rows.map((row) => row.reduce((sum, run) => sum + SECTION_GUTTER + run.length * (w + PAGE_GAP), 0)));
-  return { width, height: rows.length * (h + PAGE_GAP + GRID_LABEL_ROOM) };
+  const across = Math.max(...rows.map((row) => row.reduce((sum, run) => sum + run.length, 0)));
+  const named = rowsWithNames(rows).filter(Boolean).length;
+  return { width: across * (w + PAGE_GAP), height: rows.length * (h + PAGE_GAP + GRID_LABEL_ROOM) + named * SECTION_ROOM };
 }
 
 /**
@@ -106,29 +117,51 @@ export function sectionAcross(pages: readonly SetPageInput[], aspect = GRID_ASPE
   return best;
 }
 
-/** The grid: pages in rows of Sections, and where each Section's name goes. */
+/**
+ * The grid: pages in rows of Sections, and where each Section's name goes. The
+ * pages stand in columns, the same from row to row, so a Section that starts
+ * partway along a row still lines up with the pages above it.
+ */
 export function layoutGrid(pages: readonly SetPageInput[], aspect = GRID_ASPECT): { rects: PageRect[]; sections: SectionSpot[] } {
   const rects: PageRect[] = [];
   const sections: SectionSpot[] = [];
+  const column = Math.max(0, ...pages.map((page) => page.widthIn * PX_PER_IN)) + PAGE_GAP;
+  const rows = sectionRows(pages, sectionAcross(pages, aspect));
+  const named = rowsWithNames(rows);
   let y = LABEL_ROOM;
-  sectionRows(pages, sectionAcross(pages, aspect)).forEach((runs, row) => {
-    let x = 0;
+  rows.forEach((runs, row) => {
+    if (named[row]) y += SECTION_ROOM;
+    let at = 0;
     let tallest = 0;
     for (const run of runs) {
       // A wrapped Section's next row goes on under its one name.
-      if (sections.at(-1)?.section !== run[0]!.section) sections.push({ section: run[0]!.section, x, y, w: SECTION_GUTTER });
-      x += SECTION_GUTTER;
+      if (sections.at(-1)?.section !== run[0]!.section) sections.push({ section: run[0]!.section, x: at * column, y, w: run.length * column - PAGE_GAP });
       for (const page of run) {
         const w = page.widthIn * PX_PER_IN;
         const h = page.heightIn * PX_PER_IN;
-        rects.push({ sheetId: page.sheetId, x, y, w, h, room: GRID_LABEL_ROOM + PAGE_GAP });
-        x += w + PAGE_GAP;
+        rects.push({ sheetId: page.sheetId, x: at * column, y, w, h, room: GRID_LABEL_ROOM + PAGE_GAP });
+        at += 1;
         tallest = Math.max(tallest, h);
       }
     }
     y += tallest + PAGE_GAP + GRID_LABEL_ROOM;
   });
   return { rects, sections };
+}
+
+/** How a name over a page is sized on screen: full height, the least it can be read at, and the gap it keeps from the page above. */
+export const NAME_PX = { full: 18, least: 12, clear: 10 } as const;
+
+/**
+ * A Section's name on screen: how far its bottom sits above its first page, and
+ * its height. It stands on that page's own name; zoomed so far out that page
+ * names have left, it takes their place. Null when there is no room to read it.
+ */
+export function sectionNameAt(zoom: number): { up: number; height: number } | null {
+  const pageRoom = Math.floor((GRID_LABEL_ROOM + PAGE_GAP) * zoom - NAME_PX.clear / 2);
+  const up = pageRoom >= NAME_PX.least ? Math.min(pageRoom, NAME_PX.full) : 0;
+  const height = Math.min(NAME_PX.full, Math.floor((GRID_LABEL_ROOM + PAGE_GAP + SECTION_ROOM) * zoom - NAME_PX.clear / 2) - up);
+  return height >= NAME_PX.least ? { up, height } : null;
 }
 
 export function layoutPages(pages: readonly SetPageInput[], arrange: Arrange): PageRect[] {
@@ -155,9 +188,9 @@ export function gridAcross(count: number): number {
 /** The whole board, for the fit that shows every page. */
 export function boardBounds(rects: readonly PageRect[]): { x: number; y: number; w: number; h: number } {
   if (rects.length === 0) return { x: 0, y: 0, w: 0, h: 0 };
-  // From 0: the grid's Section names sit in the margin left of the pages.
   const x0 = Math.min(0, ...rects.map((r) => r.x));
-  const y0 = Math.min(...rects.map((r) => r.y - LABEL_ROOM));
+  // From 0: the grid's Section names sit over the names of the first row.
+  const y0 = Math.min(0, ...rects.map((r) => r.y - LABEL_ROOM));
   const x1 = Math.max(...rects.map((r) => r.x + r.w));
   const y1 = Math.max(...rects.map((r) => r.y + r.h));
   return { x: x0, y: y0, w: x1 - x0, h: y1 - y0 };

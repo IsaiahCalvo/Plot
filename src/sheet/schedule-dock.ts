@@ -187,7 +187,7 @@ export function syncScheduleDock(options: { ease?: boolean } = {}): void {
   const span = dockSpan({
     canvasLeft: canvas?.left ?? 0,
     canvasRight: canvas?.right ?? window.innerWidth,
-    railRight: rail?.right ?? 44,
+    railRight: rail?.right ?? 48,
     windowWidth: window.innerWidth,
     wide: full || Boolean(dock.querySelector(".schedule-card.is-wide")),
     ...(strip && strip.width > 0 ? { stripLeft: strip.left } : {}),

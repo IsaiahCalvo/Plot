@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { afterEach, describe, expect, it } from "vitest";
 import { generateTypical } from "../src/document/typical-gen/detail.ts";
 import { NET_J1, NET_J2, NET_J3, NET_TYPICALS, NET_U1, NET_U2, NET_W1, NET_W2, NET_W4 } from "../src/document/typical-gen/presets/net-index.ts";
@@ -7,6 +8,10 @@ import { typicalGenInput } from "../src/document/typical-gen-input.ts";
 import { registerVendorArt, unregisterVendorArt } from "../src/document/typical-gen/symbols/products/vendor.ts";
 import { TYPICAL_KIND_INFO } from "../src/document/typicals.ts";
 import type { Prim } from "../src/document/typical-gen/geometry.ts";
+import { typicalsOnDetailSheet, withDetailSheets } from "../src/document/detail-sheets.ts";
+import type { PlotDocument } from "../src/document/model.ts";
+import type { Sheet } from "../src/document/sheet.ts";
+import { sampleSchool } from "../scripts/demo/make-site-jobs.ts";
 
 /** Network typicals (ClickUp gap 7): docs/ui/build-v3/typical-gen/network-typicals.md. */
 
@@ -90,8 +95,8 @@ describe("network typicals", () => {
     expect(vendor.length).toBe(1);
   });
 
-  it("ships in the library as kind network, section T, and draws from the Typical", () => {
-    expect(TYPICAL_KIND_INFO.network.section).toBe("T");
+  it("ships in the library as kind network, section D, and draws from the Typical", () => {
+    expect(TYPICAL_KIND_INFO.network.section).toBe("D");
     const lib = builtinTypicalsLibrary().typicals.filter((t) => t.kind === "network");
     // #705 added W6 (#843). It ships right after the generated network set, so it lists after U2.
     expect(lib.map((t) => `${t.family}${t.number}`)).toEqual(["J1", "J2", "J3", "J4", "J5", "W1", "W2", "W3", "W4", "W5", "U1", "U2", "W6"]);
@@ -105,4 +110,48 @@ describe("network typicals", () => {
     expect(j1.cableLabelRule).toBe("DO-yy-zz");
     expect(words(generateTypical(typicalGenInput(j1)!).drawing.prims)).toContain("DOB-yy-zz");
   });
+});
+
+describe("where network details print (KAL-1002)", () => {
+  const sample = () => sampleSchool(readFileSync("scripts/demo/demo-floor-plan.pdf"), readFileSync("scripts/demo/demo-aerial.png"));
+  const letterOf = (doc: PlotDocument, id: string) => doc.sections.find((section) => section.letter === id)!;
+  const network = (doc: PlotDocument) => doc.sections.flatMap((section) => section.sheets).filter((sheet) => sheet.generated?.key.startsWith("detail:network:"));
+  /** The same job as saved before the move: its network details in T. */
+  const asBefore = (doc: PlotDocument, change: (sheet: Sheet) => Sheet = (sheet) => sheet): PlotDocument => ({
+    ...doc,
+    sections: doc.sections.map((section) => {
+      if (section.letter === "D") return { ...section, title: "Schedules", sheets: section.sheets.filter((sheet) => !network(doc).includes(sheet)) };
+      if (section.letter === "T") return { ...section, title: "Network Details", sheets: network(doc).map((sheet, at) => change({ ...sheet, id: `T${at + 1}` })) };
+      return section;
+    }),
+  });
+  /** An edit that lays the details out again: the access points' Typical pinned. */
+  const edit = (doc: PlotDocument) => {
+    const w1 = doc.typicals.find((typical) => typical.kind === "network")!;
+    return withDetailSheets({ ...doc, typicals: doc.typicals.map((typical) => (typical === w1 ? { ...typical, pinned: true } : typical)) });
+  };
+
+  it("puts a new job's network details in D, after the Patching Schedule, and names both", () => {
+    const doc = sample();
+    const d = letterOf(doc, "D");
+    expect(d.sheets.map((sheet) => sheet.name)).toEqual([expect.stringMatching(/^Patching/), expect.stringMatching(/^Patching/), "Network Details"]);
+    expect(d.title).toBe("Schedules and Network Details");
+    expect(letterOf(doc, "T").sheets).toEqual([]);
+    const page = network(doc)[0]!;
+    expect(typicalsOnDetailSheet(doc as never, page).map((typical) => `${typical.family}${typical.number}`)).toContain("W1");
+  }, 60_000);
+
+  it("leaves them in T, with their numbers, in a job that has them there", () => {
+    const old = asBefore(sample());
+    const sections = edit(old);
+    expect(sections.find((section) => section.letter === "T")!.sheets.map((sheet) => sheet.id)).toEqual(["T1"]);
+    expect(sections.find((section) => section.letter === "D")!.sheets.map((sheet) => sheet.id)).toEqual(["D1", "D2"]);
+    expect(typicalsOnDetailSheet(old as never, letterOf(old, "T").sheets[0]!).length).toBeGreaterThan(0);
+  }, 60_000);
+
+  it("draws no second copy in D when he detached the one in T", () => {
+    const old = asBefore(sample(), ({ generated, ...sheet }) => ({ ...sheet, kind: "plan", detachedFrom: { recipe: "detail", key: generated!.key } }) as Sheet);
+    const sections = edit(old);
+    expect(sections.find((section) => section.letter === "D")!.sheets.map((sheet) => sheet.id)).toEqual(["D1", "D2"]);
+  }, 60_000);
 });

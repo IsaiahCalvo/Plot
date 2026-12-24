@@ -219,7 +219,7 @@ export function allCommands(): Command[] {
       words: "help keys hotkeys shortcut sheet f1",
       run: () => document.querySelector<HTMLElement>("[data-open-shortcuts]")?.click(),
     },
-    panel("sheets", "Pages", "sheet", keyText("pane-1"), "sheets"),
+    panel("sheets", "Pages", "pages", keyText("pane-1"), "sheets"),
     panel("layers", "Layers", "layers", keyText("pane-2")),
     panel("stencil", "Template", "block", keyText("pane-3"), "stencil"),
     panel("schedules", "Schedules", "table", keyText("pane-4")),

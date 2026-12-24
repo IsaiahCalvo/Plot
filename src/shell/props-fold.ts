@@ -65,11 +65,6 @@ export function expandProps(): void {
   setPropsOpen(true);
 }
 
-/** Collapse, in the panel's own header. */
-export function collapseProps(): void {
-  setPropsOpen(false);
-}
-
 /** For tests: start over as a fresh browser would. */
 export function resetPropsFold(next: Partial<PropsFold> = {}): void {
   propsFold.set({ open: true, ...next });

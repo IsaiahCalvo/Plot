@@ -265,25 +265,18 @@ button:disabled,
   z-index: calc(var(--z-drawer) + 1);
   display: flex;
   flex-direction: column;
-  padding: 5px 0;
   border-right: var(--bd-hairline);
   background: var(--chrome);
 }
 
-/* Rayon keeps Keyboard shortcuts at the foot of the rail. */
-.rail-foot {
-  margin-top: auto;
-  padding-bottom: 4px;
-}
-
-/* 43 x 34 hit box; the 28px square is a ::before, inset 3 / 7.5, radius 7. */
+/* The rail's full width by 40, Survey's rail row; the glyph alone changes. */
 .rail-btn {
   position: relative;
   display: grid;
   place-items: center;
-  width: 43px;
-  height: 34px;
-  color: var(--ink-body);
+  width: 100%;
+  height: 40px;
+  color: var(--ink-muted);
 }
 
 #app .rail-btn {
@@ -315,7 +308,7 @@ button:disabled,
   flex: 0 0 auto;
   width: 20px;
   height: 2px;
-  margin: 5px 12px;
+  margin: 3px 14px;
   border-radius: 2px;
   background: var(--hairline);
 }
@@ -632,10 +625,6 @@ button:disabled,
   position: relative;
   display: inline-grid;
   flex: none;
-  --badge-ring: var(--desk);
-}
-
-.props-head-actions .head-face {
   --badge-ring: var(--chrome);
 }
 
@@ -663,10 +652,6 @@ button:disabled,
   border: 2px solid var(--badge-ring);
   border-radius: 50%;
   transition: background-color var(--motion-state) var(--ease-out);
-}
-
-.head-face .save-details {
-  right: -10px;
 }
 
 /* Survey's one spinner: a faint track with a coloured top arc, 0.8 s a turn. */
@@ -3443,7 +3428,6 @@ label.dock-btn {
   min-width: 0;
 }
 
-.props-head-panel,
 .right-strip {
   display: none;
 }
@@ -3451,12 +3435,6 @@ label.dock-btn {
 /* On a desk the head actions sit in the tab strip; the phone's drawer takes them back. */
 .props-head-actions:empty {
   display: none;
-}
-
-#app .desk-stack:not(.is-phone) .props-head-panel {
-  display: inline-flex;
-  align-items: center;
-  flex: none;
 }
 
 #app .desk-stack:not(.is-phone) .region-right-rail {
@@ -3534,7 +3512,7 @@ label.dock-btn {
    The tool bar in the middle and the strip at the right (Undo, Redo, Snap,
    scale and zoom) share one height, one corner and one gap above the bottom,
    in each size. Large: 68 tall, each group's four tools; Small (the start):
-   one 38px row; Hidden: one small button brings them back. */
+   one 38px row; Hidden: the rail's Toolbars button brings them back. */
 
 #app .desk-stack.bars-large {
   --bars-h: var(--h-dock);
@@ -3614,40 +3592,17 @@ label.dock-btn {
   height: var(--bars-h);
 }
 
-.bars-show {
-  display: none;
+/* Hidden, both bars sink out of sight and come back the same way. */
+#app .desk-stack:not(.is-phone) :is(.dock-slot[data-slot-shows="dock"], .bottom-strip) {
+  transition: opacity var(--motion-panel) var(--ease-out), translate var(--motion-panel) var(--ease-out), visibility 0s;
 }
 
 #app .desk-stack.bars-hidden:not(.is-phone) :is(.dock-slot[data-slot-shows="dock"], .bottom-strip) {
-  display: none;
-}
-
-#app .desk-stack.bars-hidden:not(.is-phone) .bars-show {
-  display: grid;
-  place-items: center;
-  width: 44px;
-  height: 20px;
-  margin: 0 auto;
-  padding: 0;
-  border: 0;
-  border-radius: var(--r-dock);
-  background: var(--chrome);
-  color: var(--ink-muted);
-  box-shadow: var(--shadow-float);
-  pointer-events: auto;
-}
-
-#app .desk-stack.bars-hidden:not(.is-phone) .bars-show .ic {
-  rotate: 180deg;
-}
-
-#app .desk-stack.bars-hidden:not(.is-phone) .bars-show:hover {
-  color: var(--ink);
-}
-
-/* The size button ends the tool bar: the group carets' column, 16 wide. */
-#app .dock-size {
-  align-self: stretch;
+  opacity: 0;
+  translate: 0 calc(var(--bars-h) + var(--dock-gap));
+  visibility: hidden;
+  pointer-events: none;
+  transition: opacity var(--motion-panel) var(--ease-out), translate var(--motion-panel) var(--ease-out), visibility 0s var(--motion-panel);
 }
 
 /* Here the panel is Rayon's side popover: a floating 15px card beside the rail

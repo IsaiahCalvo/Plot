@@ -19,14 +19,15 @@ import { saveState } from "./contracts.ts";
 import { renderLinksListHtml } from "../sheet/links-panel.ts";
 import { leftPanelResizeHtml } from "./panel-resize.ts";
 import { paneCloseHtml } from "./pane-close.ts";
+import { railFootHtml } from "./rail-foot.ts";
 
 /**
- * Rayon's left side, measured: a 44px icon rail (43px buttons, 20px glyphs, a
- * 28px highlight square), and one 264px panel at a time beside it. Clicking the
- * active icon closes the panel; another icon swaps it, with no animation.
+ * The left side: Survey's 48px icon rail (18px glyphs, 40px rows) and one 264px
+ * panel at a time beside it. Clicking the active icon closes the panel; another
+ * icon swaps it.
  *
  * The rail is Plot's own list: Menu, then Sheets and Layers, then Stencil and
- * Schedules, then Notes. W3 owns what goes inside Stencil and Layers; this
+ * Schedules, then Notes, and Survey's foot under it (rail-foot.ts). W3 owns what goes inside Stencil and Layers; this
  * file owns the rail and the panel that holds them.
  */
 
@@ -36,7 +37,7 @@ function escapeAttr(value: string): string {
 
 const RAIL: readonly (readonly { pane: LeftPane; label: string; glyph: IconName; key?: string }[])[] = [
   [
-    { pane: "sheets", label: "Pages", glyph: "sheet", key: keyText("pane-1") },
+    { pane: "sheets", label: "Pages", glyph: "pages", key: keyText("pane-1") },
     { pane: "layers", label: "Layers", glyph: "layers", key: keyText("pane-2") },
   ],
   [
@@ -49,7 +50,6 @@ const RAIL: readonly (readonly { pane: LeftPane; label: string; glyph: IconName;
   [
     { pane: "notes", label: "Keynotes", glyph: "notes", key: keyText("pane-8") },
     { pane: "markups", label: "Annotations", glyph: "annotations", key: keyText("pane-9") },
-    { pane: "history", label: "History", glyph: "history" },
   ],
 ];
 
@@ -65,6 +65,7 @@ function railHtml(fileHtml: string, menuOpen: boolean): string {
   ).join(`<span class="rail-sep" aria-hidden="true"></span>`);
   return `
     <nav class="icon-rail" aria-label="Panels">
+      <div class="rail-list">
       <div class="rail-menu">
         <button type="button" class="rail-btn" data-toggle-chrome="file" data-rail-file aria-haspopup="menu" aria-expanded="${menuOpen}" ${tipAttrs("Menu", null, "right")}>${icon("menu", 18)}</button>
         ${fileHtml}
@@ -72,9 +73,8 @@ function railHtml(fileHtml: string, menuOpen: boolean): string {
       <button type="button" class="rail-btn" data-return-home aria-label="Home" ${tipAttrs("Home", null, "right")}>${icon("home", 18)}</button>
       <span class="rail-sep" aria-hidden="true"></span>
       ${groups}
-      <div class="rail-foot">
-        <button type="button" class="rail-btn" data-open-shortcuts ${tipAttrs("Keyboard shortcuts", keyText("shortcuts"), "right")}>${icon("keyboard", 18)}</button>
       </div>
+      ${railFootHtml()}
     </nav>`;
 }
 

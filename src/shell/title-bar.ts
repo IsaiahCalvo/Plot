@@ -67,7 +67,7 @@ export function renderSaveStateHtml(): string {
   // saving shows as the amber dot. The details card keeps the spinner.
   const dot = `<span class="save-dot ${busy ? "is-unsaved" : saveDotClass(value, online)}" aria-hidden="true"></span>`;
   const open = saveDetailsShown();
-  const tip = open ? "" : ` data-tip="${escapeAttr(word)}" data-tip-side="bottom"`;
+  const tip = open ? "" : ` data-tip="${escapeAttr(word)}" data-tip-side="right"`;
   const controls = open ? ` aria-controls="save-details"` : "";
   const label = `${word.replace(/\.\.\.$/, "")}. ${why}`;
   const actions = value === "failed"

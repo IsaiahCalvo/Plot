@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { followMark, pressRoute } from "../src/shell/press-handoff.ts";
 import { stillDeviceLayerHtml } from "../src/sheet/enlarged-plan-ui.ts";
-import { LABEL_ROOM, SECTION_GUTTER, boardBounds, camToFitAll, layoutGrid, sectionAcross, sectionRows, type SetPageInput } from "../src/shell/whole-set-layout.ts";
+import { LABEL_ROOM, PAGE_GAP, boardBounds, camToFitAll, layoutGrid, sectionAcross, sectionRows, type SetPageInput } from "../src/shell/whole-set-layout.ts";
 import { SYNC_KEY, planSyncKey, readSync, writeSync } from "../src/shell/split-layout.ts";
 import type { Sheet } from "../src/document/model.ts";
 
@@ -75,18 +75,23 @@ describe("the whole set grid by Section", () => {
   it("picks how many across so the board fills a wide window", () => {
     const across = sectionAcross(SCHOOL);
     expect(across).toBeGreaterThanOrEqual(2);
-    expect(across).toBeLessThanOrEqual(6);
+    // Seven since a name stands over each Section (KAL-1002): taller rows, so a wide window takes more across.
+    expect(across).toBeLessThanOrEqual(7);
     expect(sectionAcross([])).toBe(2);
   });
 
-  it("names each Section once, beside its first row, and the fit takes the names in", () => {
+  it("names each Section once, over its first page, and the fit takes the names in", () => {
     const { rects, sections } = layoutGrid(SCHOOL);
     expect(sections.map((s) => s.section)).toEqual(["A", "B", "C", "D", "G", "H", "I", "K", "N", "O"]);
-    const g = sections.find((s) => s.section === "G")!;
-    expect(g.y).toBe(rects.find((r) => r.sheetId === "G1")!.y);
-    expect(g.x).toBe(0);
-    expect(g.w).toBe(SECTION_GUTTER);
+    for (const spot of sections) {
+      const first = rects.find((r) => r.sheetId === `${spot.section}1`)!;
+      expect([spot.x, spot.y]).toEqual([first.x, first.y]);
+      // The name may run as far as the Section's pages do, never over the next Section's.
+      const next = sections.find((s) => s.y === spot.y && s.x > spot.x);
+      if (next) expect(spot.x + spot.w).toBeLessThanOrEqual(next.x - PAGE_GAP);
+    }
     expect(boardBounds(rects).x).toBe(0);
+    expect(boardBounds(rects).y).toBe(0);
   });
 });
 
