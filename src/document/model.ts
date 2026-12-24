@@ -823,6 +823,8 @@ export type PlotAction =
       readonly suiteId?: string;
       readonly location?: string;
       readonly wing?: string;
+      /** What the walk calls the Device's Category (`Device.walkCategory`). */
+      readonly walkCategory?: string;
       readonly more?: readonly {
         readonly sheetId: string;
         readonly blockId: string;
@@ -834,6 +836,7 @@ export type PlotAction =
         readonly suiteId?: string;
         readonly location?: string;
         readonly wing?: string;
+        readonly walkCategory?: string;
       }[];
     }
   | { readonly type: "createUnplacedDevice"; readonly blockId: string; readonly buildingFloor?: number; readonly ownTypical?: boolean }
@@ -3590,6 +3593,7 @@ function applyActionCore(input: {
           suiteId: item.suiteId,
           wing: item.wing,
           location: item.location,
+          walkCategory: item.walkCategory,
         };
       });
       const devices = wrapDeviceError(() =>

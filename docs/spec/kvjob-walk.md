@@ -49,6 +49,11 @@ optional `media/*` and `library.json`. Plot reads `package.json` and the page PD
       and the designer may change it or pick Leave out. A Category with no such Block starts on
       Leave out. On the command line, `--block "Camera=Verkada CD43"` picks and `--block
       "Camera="` leaves out.
+    - The Device remembers the walk's Category name (`Device.walkCategory`, with the Category it
+      landed in). Plot's own `.kvjob` writes it as `library.aliases: ["Network drop"]` when it is
+      not the Category's name, so Survey can match its Template by either. A Device added in Plot
+      takes the alias when all the aliased Devices of its Category share one; one swapped to a
+      Block of another Category loses it.
     - What is left out is counted beside the Import button and in the message after the import.
   - `pageId`, `position {x, y}`: the spot, 0 to 1 from the top left of the page upright, before
     its `/Rotate` turn (Walkthru's canonical `x_pct`, `y_pct`, as Survey reads them). Plot turns

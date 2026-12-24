@@ -228,6 +228,8 @@ export type JobAttachment = {
   readonly bytesBase64?: string;
 };
 
+export type WalkCategory = { readonly name: string; readonly categoryId: string };
+
 export type Device = {
   readonly id: string;
   readonly blockId: string;
@@ -331,6 +333,8 @@ export type Device = {
   readonly suiteId?: string;
   /** The Wing of the building this Device is in (KAL-584). Kept as read. */
   readonly wing?: string;
+  /** What the walk it came from calls its Category (a "Network drop" on a Data outlets Block), and the Category it landed in. */
+  readonly walkCategory?: WalkCategory;
   /** The add alternate the bid prices it in (device-alternate.ts): 1, 2. Absent: the base bid. */
   readonly alternate?: number;
   /**
@@ -1540,6 +1544,7 @@ export type DeviceDropSpec = {
   readonly suiteId?: string;
   readonly wing?: string;
   readonly location?: string;
+  readonly walkCategory?: string;
 };
 
 /**
@@ -1603,6 +1608,8 @@ export function dropDevicesOn(input: {
     if (suiteId) device = { ...device, suiteId };
     const wing = suiteText(drop.wing);
     if (wing) device = { ...device, wing };
+    const walkCategory = suiteText(drop.walkCategory);
+    if (walkCategory && block.categoryId) device = { ...device, walkCategory: { name: walkCategory, categoryId: block.categoryId } };
     const location = drop.location?.trim();
     if (location) device = withDeviceField(device, "location", location);
     const wantedTag = drop.tag?.trim();
@@ -1946,10 +1953,16 @@ function parseDevice(value: unknown): Device {
     ...(value.status === "existing" && typeof value.removedTag === "string" && value.removedTag.trim() ? { removedTag: value.removedTag.trim() } : {}),
     ...keptText(value, "suiteId"),
     ...keptText(value, "wing"),
+    ...parseWalkCategory(value.walkCategory),
     ...parseAlternate(value.alternate),
     ...(typeof value.building === "string" && value.building.trim() ? { building: value.building.trim() } : {}),
     ...parsePartSpots(value.partSpots),
   };
+}
+
+function parseWalkCategory(value: unknown): { walkCategory?: WalkCategory } {
+  const { name, categoryId } = (value && typeof value === "object" ? value : {}) as Record<string, unknown>;
+  return typeof name === "string" && name.trim() && typeof categoryId === "string" && categoryId ? { walkCategory: { name: name.trim(), categoryId } } : {};
 }
 
 /** A suite field (KAL-589) kept exactly as the file had it when it is text with something in it; else left out. */

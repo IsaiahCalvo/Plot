@@ -35,7 +35,7 @@ type Source = { readonly app?: string; readonly nativeId?: string; readonly vers
 export type WalkPage = { readonly pageId?: string; readonly file?: string; readonly pageIndex?: number; readonly widthPt?: number; readonly heightPt?: number; readonly title?: string; readonly name?: string; readonly building?: string; readonly wing?: string; readonly floor?: string | number; readonly source?: Source;
   /** A Plot page's drawing on its printed page (kvjob.ts `KvjobPagePlan`): brought in without the title block round it. */
   readonly plan?: { readonly box?: { readonly x?: number; readonly y?: number; readonly width?: number; readonly height?: number }; readonly itemLayers?: readonly unknown[]; readonly markLayers?: readonly unknown[]; readonly notes?: { readonly layer?: unknown; readonly texts?: readonly unknown[] } } };
-export type WalkItem = IncomingFieldEvidence & { readonly suiteId?: string; readonly tag?: string; readonly library?: { readonly categoryEntryId?: string; readonly typeEntryId?: string; readonly categoryName?: string; readonly typeName?: string }; readonly pageId?: string; readonly position?: Fraction; readonly building?: string; readonly wing?: string; readonly floor?: string | number; readonly location?: string; readonly mediaIds?: readonly string[]; readonly source?: Source };
+export type WalkItem = IncomingFieldEvidence & { readonly suiteId?: string; readonly tag?: string; readonly library?: { readonly categoryEntryId?: string; readonly typeEntryId?: string; readonly categoryName?: string; readonly typeName?: string; readonly aliases?: readonly unknown[] }; readonly pageId?: string; readonly position?: Fraction; readonly building?: string; readonly wing?: string; readonly floor?: string | number; readonly location?: string; readonly mediaIds?: readonly string[]; readonly source?: Source };
 export type WalkMedia = {
   readonly mediaId?: string;
   readonly id?: string;
@@ -645,6 +645,7 @@ type WalkDrop = {
   readonly suiteId: string;
   readonly wing?: string;
   readonly location?: string;
+  readonly walkCategory?: string;
 };
 type Unmatched = { category: string; tags: string[]; choices: WalkChoice[]; blockId?: string; block?: string; total: number; auto?: boolean };
 type Placed = { itemData: { suiteId: string; attachments: readonly string[]; evidence?: FieldEvidence; description?: string }[]; list: { suiteId: string; asked: string; block: string; sheet: string }[]; drops: WalkDrop[]; notInJob: Map<string, Unmatched>; alreadyHere: string[]; notes: string[] };
@@ -765,6 +766,8 @@ function placeItems(document: PlotDocument, walk: WalkFile, sheetOfPage: Readonl
     const location = clean(item.location);
     // A Device follows its Sheet's Wing; it keeps its own only when the walk says another.
     const ownWing = wing && wing !== clean(sheet.wing) ? wing : "";
+    // The walk's own name for the Category goes back out as an alias. A Plot file hands on the one it holds.
+    const walkName = walk.pkg.sourceApp === "walkthru" ? clean(item.library?.categoryName) : walk.pkg.sourceApp === "plot" ? clean(item.library?.aliases?.[0]) : "";
     out.drops.push({
       sheetId: sheet.id,
       blockId: block.id,
@@ -774,6 +777,7 @@ function placeItems(document: PlotDocument, walk: WalkFile, sheetOfPage: Readonl
       suiteId,
       ...(ownWing ? { wing: ownWing } : {}),
       ...(location ? { location } : {}),
+      ...(walkName ? { walkCategory: walkName } : {}),
     });
     const page = pageOf.get(clean(item.pageId));
     const where = (key: "building" | "floor") => clean(item[key]) && clean(page?.[key]) && clean(item[key]) !== clean(page?.[key]) ? clean(item[key]) : "";
