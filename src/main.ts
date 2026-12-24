@@ -2761,10 +2761,13 @@ async function importHomePackage(file: File, sent?: { transfer: NonNullable<type
     // A Plot job sent back on its own still belongs on the job it came from,
     // and a walk sent again on the document it made.
     if (!sent || sent.transfer.projectId === null) {
-      if ((await openPlotReturn(walk, bytes, isCurrent)) || (await openSameWalk(walk, isCurrent))) {
-        if (sent && pendingTransfer === sent.transfer) finishWalkTransfer();
+      const finish = () => { if (sent && pendingTransfer === sent.transfer) finishWalkTransfer(); };
+      if (await openPlotReturn(walk, bytes, isCurrent)) {
+        finish();
         return;
       }
+      // Done with only once its changes are saved: canceled, or not saved, a reload offers the walk again.
+      if (await openSameWalk(walk, isCurrent, finish)) return;
     }
     const { title } = walkTransferNames(walk.pkg.job?.name, crypto.randomUUID());
     const made = newProjectDocument({ name: title, company: deskCompany(), firstPlan: false });
@@ -2829,7 +2832,7 @@ async function openPlotReturn(walk: WalkFile, bytes: Uint8Array, isCurrent: () =
  * A walk this device has a document of already (KAL-1005): ask whether to update that one, which opens it and lists what
  * changed, or to make a second. The one saved last when there are several. Answers true when there is nothing left to do.
  */
-async function openSameWalk(walk: WalkFile, isCurrent: () => boolean): Promise<boolean> {
+async function openSameWalk(walk: WalkFile, isCurrent: () => boolean, finish: () => void): Promise<boolean> {
   const walkId = walk.pkg.sourceApp === "walkthru" ? walk.pkg.job?.suiteJobId?.trim() : undefined;
   if (!walkId) return false;
   const listed = await api<PlotsResponse>("/api/plots");
@@ -2843,7 +2846,9 @@ async function openSameWalk(walk: WalkFile, isCurrent: () => boolean): Promise<b
   const before = state.document as PlotDocument | null;
   if (!before || state.openPath !== match.path) return true;
   await reviewWalk(before, walk, () => state.openPath === match.path,
-    async (plan, source, replan) => void await landWalk(plan, source, before, match.path, replan));
+    async (plan, source, replan) => {
+      if (await landWalk(plan, source, before, match.path, replan)) finish();
+    }, { onNoChanges: finish });
   return true;
 }
 

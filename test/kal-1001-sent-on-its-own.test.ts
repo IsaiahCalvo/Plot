@@ -39,6 +39,8 @@ describe("a file sent on its own, or with its whole project (KAL-1001)", () => {
 
   it("puts a Plot job that comes back on the job it came from, not in a second copy", () => {
     const main = readFileSync("src/main.ts", "utf8");
-    expect(main).toMatch(/if \(!sent \|\| sent\.transfer\.projectId === null\) \{\s+if \(\(await openPlotReturn\(.*\(await openSameWalk\(/);
+    expect(main).toMatch(/if \(!sent \|\| sent\.transfer\.projectId === null\) \{[\s\S]{0,140}if \(await openPlotReturn\([\s\S]{0,260}if \(await openSameWalk\(walk, isCurrent, finish\)\) return;/);
+    // A walk that was canceled, or not saved, is still waiting (KAL-1005).
+    expect(main).toMatch(/if \(await landWalk\(plan, source, before, match\.path, replan\)\) finish\(\);/);
   });
 });
