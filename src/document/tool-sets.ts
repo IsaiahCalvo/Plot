@@ -5,6 +5,7 @@ import {
   MAX_TOOL_SETS,
   newId,
   QUICK_COLORS,
+  printedPaint,
   quickColorsFor,
   withToolPaint,
   type PaintTool,
@@ -47,13 +48,14 @@ function findSet(settings: ToolSettings, id: string): ToolSet {
 /** Save the tool as it is now into the active set. The same tool and paint twice is one preset. */
 export function savePreset(settings: ToolSettings, tool: PaintTool, paint: ToolPaint, label: string): ToolSettings {
   const set = activeToolSet(settings);
-  if (set.presets.some((p) => signature(p.tool, p.paint) === signature(tool, paint))) {
+  const kept = printedPaint(paint);
+  if (set.presets.some((p) => signature(p.tool, p.paint) === signature(tool, kept))) {
     throw new Error(`${set.name} already has this tool`);
   }
   if (set.presets.length >= MAX_PRESETS) {
     throw new Error(`A Tool set holds ${MAX_PRESETS} tools. Remove one first.`);
   }
-  const preset: ToolPreset = { id: newId("preset"), tool, label: cleanName(label) ?? tool, paint };
+  const preset: ToolPreset = { id: newId("preset"), tool, label: cleanName(label) ?? tool, paint: kept };
   return withActive(settings, (s) => ({ ...s, presets: [...s.presets, preset] }));
 }
 
@@ -65,7 +67,7 @@ export function removePreset(settings: ToolSettings, presetId: string): ToolSett
 export function usePreset(settings: ToolSettings, presetId: string): { settings: ToolSettings; tool: PaintTool } {
   const preset = activeToolSet(settings).presets.find((p) => p.id === presetId);
   if (!preset) throw new Error("That tool is gone from the set");
-  return { settings: withToolPaint(settings, preset.tool, preset.paint), tool: preset.tool };
+  return { settings: { ...settings, paint: { ...settings.paint, [preset.tool]: preset.paint } }, tool: preset.tool };
 }
 
 function roomForSet(settings: ToolSettings): void {

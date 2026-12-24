@@ -667,6 +667,7 @@
   background: transparent;
   color: inherit;
   font: inherit;
+  text-align: inherit;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
   width: 100%;
@@ -772,7 +773,7 @@
   pointer-events: none;
 }
 
-/* A Line's middle dot bends or moves it: no +. */
+/* A Line's middle dot bends it: no +. */
 [data-mid-moves] .ghost-plus {
   display: none;
 }
@@ -855,7 +856,7 @@
   cursor: crosshair;
 }
 
-/* A Line's or Arrow's middle grip moves the Line; only a Polyline's adds a corner. */
+/* A Line's or Arrow's middle dot bends it; only a Polyline's adds a corner. */
 [data-mid-moves] .handle-ghost,
 [data-mid-moves] .handle-pad[data-handle^="m"] {
   cursor: pointer;

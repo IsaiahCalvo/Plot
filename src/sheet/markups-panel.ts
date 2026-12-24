@@ -16,12 +16,14 @@ import { revealCurrentStep } from "./history-panel.ts";
 import { outsideFrame, type Stray } from "../document/frame-keep.ts";
 import { markerNumber } from "../document/notes.ts";
 import { panelAction } from "../shell/selection-panel.ts";
+import { openManageMenu } from "./manage-ui.ts";
+import { say } from "./edit-command.ts";
 
 /**
  * The Annotations panel, Survey's (sidebar/MarkupsPanel.jsx, KAL-1001): every
  * mark in the set, Page by Page, with its color, who drew it and where. Search
- * it, narrow it by kind or person, group it by Page, kind, person or Layer. A
- * click opens the mark's Page, picks it and zooms to it.
+ * it, narrow it by kind or person, group it by kind, Page, person or Layer. A
+ * click opens the mark's Page, picks it and zooms to it; a right-click has Survey's two rows.
  */
 
 /** main.ts opens the Page a mark is on, picks these marks there and zooms to them. */
@@ -62,15 +64,15 @@ const kindRank = (word: string): number => {
 const manyOf = (word: string): string => MANY[kindRank(word)]?.[1] ?? `${word}s`;
 
 type GroupBy = "page" | "kind" | "person" | "layer";
-const GROUPINGS: readonly (readonly [GroupBy, string])[] = [["page", "Page"], ["kind", "Kind"], ["person", "Person"], ["layer", "Layer"]];
+const GROUPINGS: readonly (readonly [GroupBy, string])[] = [["kind", "Kind"], ["page", "Page"], ["person", "Person"], ["layer", "Layer"]];
 const GROUP_KEY = "plot.annotations.group";
 
 function keptGroup(): GroupBy {
   try {
     const kept = localStorage.getItem(GROUP_KEY);
-    return GROUPINGS.find(([id]) => id === kept)?.[0] ?? "page";
+    return GROUPINGS.find(([id]) => id === kept)?.[0] ?? "kind";
   } catch {
-    return "page";
+    return "kind";
   }
 }
 
@@ -335,6 +337,15 @@ export function applyMarkupFilter(root: ParentNode = document): void {
   for (const chip of list.querySelectorAll<HTMLElement>("[data-markup-kind]")) chip.setAttribute("aria-pressed", String(filter.kinds.has(chip.dataset.markupKind ?? "")));
 }
 
+async function copyWords(words: string): Promise<void> {
+  try {
+    await navigator.clipboard.writeText(words);
+    say("Copied the text");
+  } catch {
+    say("Your browser didn't let Plot copy the text", "error");
+  }
+}
+
 let bound = false;
 /** The row a Shift+click in the Markups list runs from. */
 let anchor = "";
@@ -358,7 +369,7 @@ export function bindMarkupsPanel(): void {
       filter.text = target.value;
       applyMarkupFilter();
     } else if (target instanceof HTMLSelectElement && target.matches("[data-markup-by]")) {
-      filter.by = GROUPINGS.find(([id]) => id === target.value)?.[0] ?? "page";
+      filter.by = GROUPINGS.find(([id]) => id === target.value)?.[0] ?? "kind";
       try {
         localStorage.setItem(GROUP_KEY, filter.by);
       } catch {
@@ -373,6 +384,22 @@ export function bindMarkupsPanel(): void {
   document.addEventListener("keydown", (event) => {
     if (event.target instanceof HTMLInputElement && event.target.matches("[data-markup-search]")) event.stopPropagation();
   }, true);
+  document.addEventListener("contextmenu", (event) => {
+    const row = event.target instanceof Element ? event.target.closest<HTMLElement>("[data-markup]") : null;
+    const id = row?.dataset.markup;
+    const page = row?.dataset.markupSheet ?? "";
+    if (!row || !id) return;
+    event.preventDefault();
+    const shape = lastInput?.document.sections.flatMap((section) => section.sheets).find((sheet) => sheet.id === page)?.shapes.find((one) => one.id === id);
+    const words = shape ? fullText(shape) : "";
+    // Shift+F10 sends no spot of its own.
+    const box = row.getBoundingClientRect();
+    const [x, y] = event.clientX || event.clientY ? [event.clientX, event.clientY] : [box.left + 16, box.bottom];
+    openManageMenu(x, y, [
+      { label: "Go to mark", run: () => { anchor = id; goToMarks.peek()?.(page, [id]); } },
+      ...(words ? [{ label: "Copy text", run: () => void copyWords(words) }] : []),
+    ]);
+  });
   document.addEventListener("click", (event) => {
     const target = event.target instanceof Element ? event.target : null;
     const chip = target?.closest<HTMLElement>("[data-markup-kind]")?.dataset.markupKind;

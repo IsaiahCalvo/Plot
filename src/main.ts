@@ -256,6 +256,7 @@ import { wallDrawAction, wallDrawStatus } from "./sheet/wall-tools.ts";
 import { setFocusedOpening } from "./sheet/wall-focus.ts";
 import { isWall } from "./document/wall-actions.ts";
 import { applyChromeState, bindAppFrame, closeOverlaidLeftPanel, closePhoneDrawer } from "./shell/bind-chrome.ts";
+import { setRealSize } from "./shell/real-size.ts";
 import { chromeState, eraseRadiusIn, openLeftPanel, setChromeState, setErasePt, toggleDrawRepeat, type DrawRepeat } from "./shell/chrome-state.ts";
 import { openCommandLine } from "./shell/command-line.ts";
 import { allCommands, commandById, exactShortName, registerCommand, registerFinder, runCommand } from "./shell/command-registry.ts";
@@ -272,7 +273,7 @@ import { setPolylineArc } from "./sheet/polyline-command.ts";
 import { leavesPicked } from "./sheet/draft-look.ts";
 import { TOOL_LETTERS } from "./shell/tool-labels.ts";
 import { hitAt } from "./document/select.ts";
-import { commandPrompt, currentDrawSession, isDrafting, finishDraw, finishStandingRun, isDrawTool, isTraceMode, resetDrawSession, setPolarLock, setSnapping, type DrawCommit, type DeskTool } from "./sheet/draw-ui.ts";
+import { calloutKneeAt, commandPrompt, currentDrawSession, isDrafting, finishDraw, finishStandingRun, isDrawTool, isTraceMode, resetDrawSession, setPolarLock, setSnapping, type DrawCommit, type DeskTool } from "./sheet/draw-ui.ts";
 import { DEFAULT_SNAP_KINDS_OFF, setSnapKindsOff } from "./document/snap-curves.ts";
 import { nextMatchTarget } from "./sheet/match-line-panel.ts";
 import { bindAnnotate } from "./sheet/annotate-wire.ts";
@@ -406,8 +407,10 @@ import { isPaintTool, paintForTool, trackingSettings, withToolPaint } from "./do
 import { setTracking } from "./sheet/tracking-ui.ts";
 import type { FillStyle } from "./document/fill-style.ts";
 import type { TextBackground } from "./document/text-background.ts";
-import { DEFAULT_TEXT_SIZE_PT, firstTextSizePt } from "./document/text-size.ts";
+import { DEFAULT_TEXT_SIZE_PT, firstTextSizePt, textSideOf } from "./document/text-size.ts";
+import type { TextLook } from "./document/text-look.ts";
 import { shapeTextHeightIn } from "./document/print-text.ts";
+import { heldForPan } from "./sheet/pan-hold.ts";
 import { draftPaint } from "./sheet/draft-paint.ts";
 import { historyHtml, syncSnapMenu } from "./shell/zoom-control.ts";
 import { loadToolSettings, onToolSettingsChange, setToolSettings, toolSettings } from "./sheet/tool-settings-client.ts";
@@ -4919,8 +4922,10 @@ function markNotesSettling(): void {
 let quickInsertTypical: { blockId: string; typicalId: string } | null = null;
 
 function render(): void {
+  if (heldForPan(render)) return;
   if (quickInsertTypical?.blockId !== state.pendingBlockId) quickInsertTypical = null;
   paintSerial += 1;
+  setRealSize(state.document?.printPaper);
   // Print this draft greys out while Plot is busy, as Issue does (UI audit 40).
   plotBusy.set(state.busy);
   // The split view's other panes follow this paint on the next frame (split-view.ts).
@@ -6227,12 +6232,12 @@ function bind(): void {
       onBendShape: (shapeId, mid, policy) => {
         void bendShape(shapeId, mid, policy);
       },
-      onMoveShapes: (ids, dxIn, dyIn, policy) => {
+      onMoveShapes: (ids, dxIn, dyIn, policy, holdTips) => {
         const pathwayIds = pickedPathwayIds();
-        editShapes({ type: "moveShapes", sheetId: state.selectedSheetId!, shapeIds: [...ids], dxIn, dyIn, ...(pathwayIds.length ? { pathwayIds } : {}) }, policy);
+        editShapes({ type: "moveShapes", sheetId: state.selectedSheetId!, shapeIds: [...ids], dxIn, dyIn, ...(pathwayIds.length ? { pathwayIds } : {}), ...(holdTips ? { holdTips: true as const } : {}) }, policy);
       },
-      onResizeShape: (id, box, policy) => {
-        editShapes({ type: "resizeShape", sheetId: state.selectedSheetId!, shapeId: id, box }, policy);
+      onResizeShape: (id, box, policy, words) => {
+        editShapes({ type: "resizeShape", sheetId: state.selectedSheetId!, shapeId: id, box, ...(words ? { words: true as const } : {}) }, policy);
       },
       onRotateShape: (id, deg, policy, center) => {
         // The turn goes about the pin (handle-kit.ts), which is the middle until he moves it.
@@ -9309,7 +9314,7 @@ function goToFindHit(hit: FindHit): void {
     showDevice(hit.deviceId);
     return;
   }
-  if (hit.kind === "annotation" || hit.kind === "plan") {
+  if (hit.kind === "annotation" || hit.kind === "plan" || hit.kind === "page") {
     goToFoundWords(hit);
     return;
   }
@@ -9321,7 +9326,7 @@ function goToFindHit(hit: FindHit): void {
 }
 
 /** Words found by Find on a Page: an Annotation is picked, words on the plan get a ring; either way the view zooms to them. */
-function goToFoundWords(hit: Extract<FindHit, { kind: "annotation" | "plan" }>, padOf: (side: number) => number = (side) => Math.max(120, side * 2)): void {
+function goToFoundWords(hit: Extract<FindHit, { kind: "annotation" | "plan" | "page" }>, padOf: (side: number) => number = (side) => Math.max(120, side * 2)): void {
   if (!state.document) return;
   const moved = hit.sheetId !== state.selectedSheetId;
   if (moved) turnToSheet(hit.sheetId);
@@ -9330,7 +9335,7 @@ function goToFoundWords(hit: Extract<FindHit, { kind: "annotation" | "plan" }>, 
   if (hit.kind === "annotation") {
     state.document = applyTracked({ document: state.document, action: { type: "selectItems", sheetId: hit.sheetId, items: [{ kind: "shape", id: hit.shapeId }] } });
   } else {
-    markFoundWords(hit.sheetId, hit.box);
+    markFoundWords(hit.sheetId, hit.box, hit.kind === "page");
   }
   render();
   window.setTimeout(() => {
@@ -11026,10 +11031,11 @@ function drawAction(commit: ShapeCommit, sheetId: string): PlotAction {
       origin: { xIn, yIn },
       widthIn,
       // The box he drew sets the width; its height follows the words, as in Survey.
-      heightIn: shapeTextHeightIn(commit.text ?? "", widthIn, nextTextSize("text", sheetId), true),
+      heightIn: shapeTextHeightIn(commit.text ?? "", widthIn, nextTextSize("text", sheetId), paintForTool(toolSettings(), "text").bold !== true),
       text: commit.text ?? "",
       stroke: commit.stroke,
       ...nextBackground("text"),
+      ...nextLook("text"),
       sizePt: nextTextSize("text", sheetId),
     };
   }
@@ -11040,12 +11046,14 @@ function drawAction(commit: ShapeCommit, sheetId: string): PlotAction {
       type: "drawCallout",
       sheetId,
       tip: commit.tip,
+      ...calloutKneeAt(commit.tip, { xIn, yIn }),
       origin: { xIn, yIn },
       widthIn: Math.abs(commit.b.xIn - commit.a.xIn),
       heightIn: Math.abs(commit.b.yIn - commit.a.yIn),
       text: commit.text ?? "",
       stroke: commit.stroke,
       ...nextBackground("callout"),
+      ...nextLook("callout"),
       sizePt: nextTextSize("callout", sheetId),
     };
   }
@@ -11079,6 +11087,12 @@ function nextFill(tool: "polygon" | "rectangle" | "circle" | "cloud"): { fillSty
 function nextTextSize(tool: "text" | "callout", sheetId?: string): number {
   const sheet = sheetId && state.document ? allSheets(state.document).find((item) => item.id === sheetId) : null;
   return paintForTool(toolSettings(), tool).sizePt ?? firstTextSizePt(sheet);
+}
+
+/** Bold, and the side the words keep to, when that tool was set to something other than the start. */
+function nextLook(tool: "text" | "callout"): { look?: TextLook } {
+  const { bold, align } = paintForTool(toolSettings(), tool);
+  return bold || align ? { look: { ...(bold ? { weight: "bold" as const } : {}), ...(align ? { align } : {}) } } : {};
 }
 
 /** The background a new Text box or Callout gets: the one that tool last used, when not the default. */
@@ -12746,7 +12760,7 @@ function provideSlots(): void {
         return null;
       }
       const g = shape.geom;
-      return { box: { xIn: g.origin.xIn, yIn: g.origin.yIn, widthIn: g.widthIn, heightIn: g.heightIn, ...(g.sizePt ? { sizePt: g.sizePt } : {}), ...(g.weight === "regular" ? { regular: true } : {}), ...(g.kind === "text" ? { color: shape.stroke.color } : {}) }, text: g.text };
+      return { box: { xIn: g.origin.xIn, yIn: g.origin.yIn, widthIn: g.widthIn, heightIn: g.heightIn, ...(g.sizePt ? { sizePt: g.sizePt } : {}), ...(g.weight === "regular" ? { regular: true } : {}), side: textSideOf(g), ...(g.kind === "text" ? { color: shape.stroke.color } : {}) }, text: g.text };
     },
     commit: (shapeId, text) => {
       void editShapeText(shapeId, text);
@@ -13496,6 +13510,7 @@ installFind({
   onGo: goToFindHit,
   rooms: async (document) => new Map((await roomsForBlankLocations(document).catch(() => [])).map((item) => [item.deviceId, item.room])),
   planWords: planWordsOf,
+  pageWords: async (document) => (await import("./document/page-words.ts")).pageWordsOf(document as never),
   say: (words, tone) => {
     setStatus(words, tone);
     render();

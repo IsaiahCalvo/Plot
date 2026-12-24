@@ -1,0 +1,114 @@
+/* Survey's Endings picker, size for size (line-ends-card.ts). */
+.ends-sample {
+  display: block;
+  fill: none;
+  stroke: currentColor;
+  stroke-linejoin: miter;
+}
+
+.ends-sample .is-full {
+  fill: currentColor;
+  stroke: none;
+}
+
+.line-ends {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  color: var(--ink-body);
+  font: var(--weight-regular) 12px / 1 var(--font-ui);
+}
+
+.ends-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.ends-head > span {
+  color: var(--ink);
+  font-weight: var(--weight-strong);
+}
+
+.ends-sides {
+  display: inline-flex;
+  padding: 1px;
+  border-radius: 8px;
+  background: var(--desk);
+}
+
+.ends-side,
+.ends-tile {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--ink-muted);
+  font: inherit;
+  cursor: pointer;
+  transition: background-color var(--motion-state) var(--ease-out), color var(--motion-state) var(--ease-out);
+}
+
+.ends-side {
+  min-width: 38px;
+  height: 22px;
+}
+
+.ends-row {
+  display: grid;
+  grid-template-columns: repeat(5, 30px) 24px;
+  gap: 3px;
+}
+
+.ends-row.is-all {
+  grid-template-columns: repeat(5, 30px);
+}
+
+.ends-tile {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 26px;
+  background: var(--fill);
+  color: var(--ink-body);
+}
+
+.ends-more {
+  width: 24px;
+  background: transparent;
+}
+
+.ends-more:not(.is-open) .ic {
+  transform: rotate(180deg);
+}
+
+@media (hover: hover) {
+  .ends-side:hover,
+  .ends-tile:hover {
+    background: var(--fill-2);
+    color: var(--ink);
+  }
+}
+
+.ends-side.is-on {
+  background: var(--fill-2);
+  color: var(--ink);
+}
+
+.ends-tile.is-on {
+  color: var(--accent);
+}
+
+.ends-side:active,
+.ends-tile:active {
+  background: var(--pressed);
+  transition: none;
+}
+
+.ends-side:focus-visible,
+.ends-tile:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+}

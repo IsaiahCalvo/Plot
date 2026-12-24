@@ -1,7 +1,7 @@
 import { haloWidthPt } from "./halo.ts";
 import { boldWidthIn, regularWidthIn, SHAPE_TEXT_LINE_IN, SHAPE_TEXT_PAD_X_IN, SHAPE_TEXT_PAD_Y_IN, SHAPE_TEXT_PT, wrapShapeText } from "./print-text.ts";
 import type { TextGeom } from "./shapes.ts";
-import { textCentered, textRegular, textSizeOf } from "./text-size.ts";
+import { lineStartIn, textCentered, textRegular, textSideOf, textSizeOf } from "./text-size.ts";
 
 export type InkBox = { readonly x0: number; readonly y0: number; readonly x1: number; readonly y1: number };
 
@@ -28,7 +28,7 @@ export function textInkBoxes(geom: TextGeom, haloed = false): InkBox[] {
     const top = firstTop + index * lineIn;
     if (!words.trim() || top > geom.origin.yIn + geom.heightIn) return;
     const width = widthOf(words, sizePt);
-    const left = geom.origin.xIn + (centered ? Math.max(SHAPE_TEXT_PAD_X_IN, (geom.widthIn - widthOf(line, sizePt)) / 2) : SHAPE_TEXT_PAD_X_IN);
+    const left = geom.origin.xIn + lineStartIn(textSideOf(geom), geom.widthIn, widthOf(line, sizePt), SHAPE_TEXT_PAD_X_IN);
     const y0 = top + (lineIn - sizeIn) / 2;
     out.push({ x0: left - grow, y0: y0 - grow, x1: left + width + grow, y1: y0 + sizeIn + grow });
   });

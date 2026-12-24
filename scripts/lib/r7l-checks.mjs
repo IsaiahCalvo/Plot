@@ -14,7 +14,8 @@ export async function checkFindRooms(ctx, page, width) {
   // The plan is read once Find opens; the rooms come a moment later. The plan's own words ("On the plan
   // OFFICE 101") can land first, so wait for a Block's row and judge the Block rows alone.
   await page.waitForFunction(() => [...document.querySelectorAll("[data-find-hit]")].some((hit) => /Location/.test(hit.textContent ?? "")), null, { timeout: 15_000 }).catch(() => {});
-  const office = (await hits(page)).filter((line) => !/^(On the plan|Annotation)/.test(line));
+  // "On the page": the words Plot prints itself, such as the title block's job name (KAL-1001).
+  const office = (await hits(page)).filter((line) => !/^(On the plan|On the page|Annotation)/.test(line));
   ctx.report(`find-rooms-${width}`, office.length > 0 && office.every((line) => /Location .*office/i.test(line)), { office });
   await ctx.shot(page, `find-rooms-${width}`);
   await page.fill("[data-find-input]", "C-1-01");

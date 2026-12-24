@@ -1,5 +1,5 @@
 import { MIN_ZOOM } from "../document/drawing-geometry.ts";
-import type { Box, Shape } from "../document/shapes.ts";
+import { textBoxOf, type Box, type Shape } from "../document/shapes.ts";
 import { quietRoundVertices, quietSide } from "../document/round-grips.ts";
 import { vertexMidpoints, vertexRunLength, vertexSpec } from "../document/vertex-edit.ts";
 import { armPx, kitFactor, kitFrame, kitTier, padBasePx, pinPoint, type Pin } from "./handle-kit.ts";
@@ -225,7 +225,9 @@ export function handlesForShape(input: { shape: Shape; box: Box; zoom: number; b
     // and a pale ghost on the middle of each side that a drag turns into a new
     // vertex. The rest of the stroke moves the Line (feel audit 4).
     const spec = vertexSpec(geom)!;
-    const ghosts: Handle[] = vertexMidpoints(spec).map((mid) => ({
+    // A short one keeps its middle clear, so it can still be picked up and moved.
+    const long = Math.hypot(geom.b.xIn - geom.a.xIn, geom.b.yIn - geom.a.yIn) * 96 * Math.max(input.zoom, MIN_ZOOM) >= GHOST_SIDE_PX;
+    const ghosts: Handle[] = (long ? vertexMidpoints(spec) : []).map((mid) => ({
       id: `m${mid.after}` as HandleId,
       shape: "ghost" as HandleShape,
       xIn: mid.point.xIn,
@@ -268,11 +270,13 @@ export function handlesForShape(input: { shape: Shape; box: Box; zoom: number; b
       xIn: mid.point.xIn,
       yIn: mid.point.yIn,
     }));
+    // Survey's callout: its words' box has the box handles too, so it sizes on its own while the tip stays put.
+    const words = geom.kind === "callout" ? boxHandles({ box: textBoxOf(geom), zoom: input.zoom, rotation: false }) : [];
     // Ghosts first, so a vertex grip paints on top and wins where they meet.
-    return [...ghosts, ...grips];
+    return [...words, ...ghosts, ...grips];
   }
   // A Cloud keeps every handle: losing an axis on a revision cloud is a bug.
   // A Text box or Callout keeps its words square to the page: no turn.
-  const turns = geom.kind !== "text" && geom.kind !== "callout";
+  const turns = geom.kind !== "callout";
   return boxHandles({ box: input.box, zoom: input.zoom, rotation: turns, pin: input.pin });
 }

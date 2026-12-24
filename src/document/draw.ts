@@ -4,6 +4,7 @@ import { parseBulges } from "./polyline-arcs.ts";
 import { parseTextBackground, type TextBackground } from "./text-background.ts";
 import { requireCloudSize } from "./cloud.ts";
 import { canCloud, drawsCloud } from "./cloud-border.ts";
+import { withCloudBump } from "./cloud-bump.ts";
 import { cleanRevision } from "./cloud-delta.ts";
 import { fitTextGeom } from "./print-text.ts";
 import { parseTextSize, TEXT_SIZE_MAX_PT, TEXT_SIZE_MIN_PT, textSizeLabel } from "./text-size.ts";
@@ -423,7 +424,7 @@ export function drawCloudOn(sheet: Sheet, input: { a: Point; b: Point; stroke?: 
   const shape: Shape = {
     id: crypto.randomUUID(),
     layerId: LAYER_CLOUDS,
-    stroke: strokeOf(input.stroke),
+    stroke: strokeOf(withCloudBump(input.stroke ?? {})),
     geom: { kind: "cloud", a, b },
     ...(revision ? { revision } : {}),
   };
@@ -480,17 +481,18 @@ export function drawTextOn(
 
 export function drawCalloutOn(
   sheet: Sheet,
-  input: { tip: Point; origin: Point; widthIn?: number; heightIn?: number; text: string; stroke?: DrawStrokeInput; background?: TextBackground; sizePt?: number },
+  input: { tip: Point; knee?: Point; origin: Point; widthIn?: number; heightIn?: number; text: string; stroke?: DrawStrokeInput; background?: TextBackground; sizePt?: number; look?: TextLook },
 ): Sheet {
   refuseLocked(sheet, "draw");
   const tip = requireViewportPoint(sheet, input.tip, "Callout");
   const origin = requireViewportDrop(sheet, input.origin.xIn, input.origin.yIn, "Callout");
   const box = clampTextBox(sheet, origin, input.widthIn ?? DEFAULT_TEXT_WIDTH_IN, input.heightIn ?? DEFAULT_TEXT_HEIGHT_IN);
+  const plain = fitTextGeom({ kind: "callout" as const, tip, ...(input.knee ? { knee: requireViewportPoint(sheet, input.knee, "Callout bend") } : {}), ...box, text: requireShapeText(input.text), ...backgroundOf(input.background), ...textSizeInput(input.sizePt) });
   const shape: Shape = {
     id: crypto.randomUUID(),
     layerId: LAYER_SHAPES,
     stroke: strokeOf(input.stroke),
-    geom: fitTextGeom({ kind: "callout" as const, tip, ...box, text: requireShapeText(input.text), ...backgroundOf(input.background), ...textSizeInput(input.sizePt) }),
+    geom: input.look ? textGeomWithLook(plain, input.look) : plain,
   };
   return { ...sheet, shapes: [...sheet.shapes, shape] };
 }

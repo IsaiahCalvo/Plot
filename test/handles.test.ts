@@ -61,12 +61,14 @@ describe("handle sizing", () => {
 });
 
 describe("which handles a Shape gets", () => {
-  it("gives a line two endpoints and draw.io's ghost on its middle, at every zoom", () => {
+  it("gives a line two endpoints, and draw.io's ghost on its middle once the line has room for it", () => {
     const shape = line({ xIn: 1, yIn: 1 }, { xIn: 5, yIn: 3 });
     for (const zoom of ZOOMS) {
       const handles = handlesForShape({ shape, box: shapeBox(shape), zoom });
-      expect(handles.map((handle) => handle.id)).toEqual(["m0", "p1", "p2"]);
-      expect(handles[0]).toMatchObject({ xIn: 3, yIn: 2, shape: "ghost" });
+      // Under 33 px the dot would cover the whole line, and no press could pick it up to move it (KAL-1001).
+      const long = Math.hypot(4, 2) * 96 * Math.max(zoom, MIN_ZOOM) >= 33;
+      expect(handles.map((handle) => handle.id)).toEqual(long ? ["m0", "p1", "p2"] : ["p1", "p2"]);
+      if (long) expect(handles[0]).toMatchObject({ xIn: 3, yIn: 2, shape: "ghost" });
     }
     expect(handleModeFor(shape)).toBe("ends");
   });
@@ -94,7 +96,7 @@ describe("which handles a Shape gets", () => {
     expect(boxHandles({ box: small, zoom: 1, pin: { fx: 1, fy: 1 } }).find((handle) => handle.id === "pin")).toMatchObject({ xIn: 0.25, yIn: 0.25 });
   });
 
-  it("gives a Text box no rotate handle, because its words stay square to the page", () => {
+  it("gives a Text box Survey's rotate handle, and a Callout none (KAL-1001)", () => {
     const text: Shape = {
       id: "t1",
       layerId: "shapes",
@@ -102,8 +104,10 @@ describe("which handles a Shape gets", () => {
       stroke: defaultStroke(),
     };
     const handles = handlesForShape({ shape: text, box: shapeBox(text), zoom: 1 });
-    expect(handles.some((handle) => handle.id === "mtr")).toBe(false);
+    expect(handles.filter((handle) => handle.id === "mtr")).toHaveLength(1);
     expect(handles.filter((handle) => handle.shape === "square")).toHaveLength(4);
+    const callout: Shape = { ...text, geom: { kind: "callout", tip: { xIn: 6, yIn: 6 }, origin: { xIn: 1, yIn: 1 }, widthIn: 3, heightIn: 1, text: "Note" } as Shape["geom"] };
+    expect(handlesForShape({ shape: callout, box: shapeBox(callout), zoom: 1 }).some((handle) => handle.id === "mtr")).toBe(false);
   });
 
   it("culls to corners, then to one grabber, as the box shrinks on screen", () => {
@@ -229,11 +233,14 @@ describe("hit tolerance in screen pixels", () => {
   });
 });
 
-describe("a hollow closed Shape has a fill you can click", () => {
-  it("paints a transparent fill on a rectangle and none on a line", () => {
-    const box = rect(1, 1, 4, 3);
+describe("a closed Shape has a middle you can click when it is filled or picked", () => {
+  it("paints a transparent fill on a filled or picked rectangle, and none on a hollow one or a line", () => {
+    const hollow = rect(1, 1, 4, 3);
+    const box: Shape = { ...hollow, fill: { kind: "solid", color: "#cccccc" } };
     const stroke = line({ xIn: 0, yIn: 0 }, { xIn: 2, yIn: 2 });
     expect(svgForShape(box, PX_PER_IN, false, 0.25)).toContain('fill="transparent"');
+    expect(svgForShape(hollow, PX_PER_IN, true, 0.25)).toContain('fill="transparent"');
+    expect(svgForShape(hollow, PX_PER_IN, false, 0.25)).not.toContain('fill="transparent"');
     expect(svgForShape(stroke, PX_PER_IN, false, 0.25)).toContain('fill="none"');
   });
 });

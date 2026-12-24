@@ -11,6 +11,7 @@ import { askGripBase, currentItems, editDesk, exitGrip, sendVerb, setGripMode, t
 import { editSession } from "./edit-state.ts";
 import { copySelection, cutSelection, duplicateSelection, notePointer, pasteClip, pointerAt, zoomExtents, zoomPrevious, zoomToSelection } from "./edit-clipboard.ts";
 import { itemAt } from "./edit-pick.ts";
+import { hasSolidMiddle } from "../document/shape-outline.ts";
 import { rowsFor, rowsHtml, type Row, type VertexAt } from "./context-menu.ts";
 import { findRow } from "./context-menu-rows.ts";
 import { nearestSide, vertexSpec } from "../document/vertex-edit.ts";
@@ -167,7 +168,11 @@ function show(event: MouseEvent): void {
   // A tag stands off its Device on a leader; right-clicking it is that Device.
   const tagOf = event.target instanceof Element ? event.target.closest(".device-label")?.closest<HTMLElement>(".device-mark[data-device-id]")?.dataset.deviceId : undefined;
   const onTag = tagOf ? { kind: "device" as const, id: tagOf } : null;
-  const hit = onGrip ?? onTag ?? itemAt(d.document, d.sheet, at, d.zoom());
+  const under = onGrip ?? onTag ?? itemAt(d.document, d.sheet, at, d.zoom());
+  // The empty middle of a hollow mark is the page's, as in Survey, until the mark is picked.
+  const shape = under?.kind === "shape" ? d.sheet.shapes.find((one) => one.id === under.id) : undefined;
+  const bare = shape && !shape.wipeout && !hasSolidMiddle(shape) && !topShapeUnderPointer({ shapes: [shape], point: at, zoom: d.zoom() }) && !picked.some((p) => p.kind === "shape" && p.id === shape.id);
+  const hit = bare ? null : under;
   const fresh = hit && !picked.some((p) => p.kind === hit.kind && p.id === hit.id);
   if (fresh) {
     selectItems.peek()?.([hit]);

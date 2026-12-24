@@ -47,7 +47,7 @@ export function closedShapeOutline(shape: Shape): Point[] | null {
   const geom = shape.geom;
   if (geom.kind === "rectangle") return rectCorners(geom.a, geom.b);
   if (geom.kind === "polyline" && geom.closed) return polylinePath(geom);
-  if (geom.kind === "cloud") return cloudOutline(geom.a, geom.b, geom.points);
+  if (geom.kind === "cloud") return cloudOutline(geom.a, geom.b, geom.points, shape.stroke.bumpIn);
   if (geom.kind === "zone") return geom.points.length >= 3 ? [...geom.points] : null;
   if (isEllipse(geom)) return ellipseRing(geom);
   if (geom.kind === "circle") {

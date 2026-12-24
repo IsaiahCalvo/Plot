@@ -58,6 +58,11 @@ export function canCloud(shape: Shape): boolean {
   return shape.geom.kind !== "cloud" && cloudFrame(shape) !== null;
 }
 
+/** Whether its line style can read Cloud: a Cloud's own does already. */
+export function takesCloudStyle(shape: Shape): boolean {
+  return shape.geom.kind === "cloud" || canCloud(shape);
+}
+
 /** Whether Plot draws this Shape with the cloud engine: a Cloud, or a closed Shape with the cloud border. */
 export function drawsCloud(shape: Shape): boolean {
   return shape.geom.kind === "cloud" || (shape.border === "cloud" && canCloud(shape));
@@ -79,7 +84,7 @@ export function cloudBorderPaths(shape: Shape): readonly CloudSubpath[] {
   });
   if (clean.length < (frame.kind === "polygon" ? 3 : 2)) return [];
   const out: CloudSubpath[] = [];
-  for (const run of cloudRuns(makeCloudShape(frame.kind, clean))) {
+  for (const run of cloudRuns(makeCloudShape(frame.kind, clean, shape.stroke.bumpIn === undefined ? undefined : shape.stroke.bumpIn * PT))) {
     if (!run.d) continue;
     let current: { start: Point; segments: { c1: Point; c2: Point; to: Point }[] } | null = null;
     const pt = (p: { x: number; y: number }): Point => ({ xIn: p.x / PT, yIn: p.y / PT });

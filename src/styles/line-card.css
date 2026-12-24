@@ -59,14 +59,14 @@
 }
 
 /* A tool that draws in one color: three discs, and a rainbow one for the rest. */
-.style-row .sw-group.quick-dots {
+.sw-group.quick-dots {
   --sw-size: 18px;
   grid-template-columns: repeat(3, var(--sw-size));
   gap: 10px;
   padding: 0 4px;
 }
 
-.style-row .quick-dots .sw {
+.quick-dots .sw {
   border-radius: 50%;
 }
 
@@ -206,6 +206,43 @@
 }
 
 #app .set-pill.is-size:focus-within {
+  box-shadow: var(--focus-ring);
+}
+
+/* Survey's Bump: the word and a small number field, while the line is a cloud. */
+#app .set-bump {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex: 0 0 auto;
+  margin: 0 6px 0 0;
+  color: var(--ink-muted);
+  font: 11px / 1 var(--font-ui);
+}
+
+#app .set-bump input {
+  width: 36px;
+  height: 20px;
+  margin: 0;
+  padding: 0 4px;
+  border: 0;
+  border-radius: 5px;
+  outline: none;
+  background: var(--fill);
+  box-shadow: none;
+  color: var(--ink-body);
+  font: 12px / 1 var(--font-ui);
+  text-align: center;
+  cursor: text;
+}
+
+@media (hover: hover) {
+  #app .set-bump input:hover {
+    background: var(--fill-2);
+  }
+}
+
+#app .set-bump input:focus {
   box-shadow: var(--focus-ring);
 }
 

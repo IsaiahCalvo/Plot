@@ -232,7 +232,7 @@ export function fillRing(shape: Shape): Point[] | null {
       return { xIn: geom.cx + Math.cos(a) * geom.r, yIn: geom.cy + Math.sin(a) * geom.r };
     });
   }
-  if (geom.kind === "cloud") return cloudOutline(geom.a, geom.b, geom.points);
+  if (geom.kind === "cloud") return cloudOutline(geom.a, geom.b, geom.points, shape.stroke.bumpIn);
   if (isEllipse(geom)) return ellipseRing(geom);
   return null;
 }

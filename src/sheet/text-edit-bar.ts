@@ -4,7 +4,7 @@ import { isLayerLocked } from "../document/layers.ts";
 import type { PlotAction } from "../document/model.ts";
 import type { Shape } from "../document/shapes.ts";
 import { parseTextBackground, textBackgroundOf } from "../document/text-background.ts";
-import { parseTextSize, textRegular, textSizeLabel, textSizeOf } from "../document/text-size.ts";
+import { parseTextSize, textRegular, textSideOf, textSizeLabel, textSizeOf } from "../document/text-size.ts";
 import { isColorPopoverOpen, openColorPopover } from "../shell/color-popover.ts";
 import { saveState } from "../shell/contracts.ts";
 import { matchesShortcut } from "../shell/keymap.ts";
@@ -13,6 +13,7 @@ import { panelAction } from "../shell/selection-panel.ts";
 import { startAddArrow } from "./callout-arrow-ui.ts";
 import { editDesk, say } from "./edit-command.ts";
 import { FLOATING_CHROME } from "./selection-bar-pick.ts";
+import { nextSide, sideWord } from "../shell/text-side.ts";
 import { textBarHtml, textBarSpot, type TextBarControl, type TextBarFacts } from "./text-edit-bar-html.ts";
 import { commitTextEditor, focusTextEditor, onTextEditChange, restyleTextEditor, textEditTarget } from "./text-edit.ts";
 
@@ -47,6 +48,7 @@ export function textBarFacts(shape: Shape, off: boolean): TextBarFacts | null {
     shapeId: shape.id,
     sizePt: textSizeOf(geom),
     bold: lifted ? lifted === "bold" : !textRegular(geom),
+    ...(lifted ? {} : { side: textSideOf(geom) }),
     color: shape.stroke.color,
     opacity: shape.stroke.opacity ?? 1,
     background: lifted ? null : textBackgroundOf(geom),
@@ -156,6 +158,10 @@ function act(id: TextBarControl, control: HTMLElement): void {
   const { shape, sheetId } = now;
   const ids = [shape.id];
   if (id === "bold") toggleTextBold();
+  else if (id === "align" && (shape.geom.kind === "text" || shape.geom.kind === "callout")) {
+    const align = nextSide(textSideOf(shape.geom));
+    send({ type: "setTextLook", sheetId, shapeIds: ids, look: { align } }, sideWord(align));
+  }
   else if (id === "size" && control instanceof HTMLSelectElement) {
     const sizePt = parseTextSize(Number(control.value));
     if (sizePt !== null) send({ type: "setTextSize", sheetId, shapeIds: ids, sizePt }, `Text at ${textSizeLabel(sizePt)}`);
