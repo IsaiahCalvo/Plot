@@ -57,6 +57,7 @@ export const KEYMAP = {
   "zoom-out": { label: "Zoom out", keys: ["$mod+Minus"], also: ["$mod+Shift+Minus", "$mod+NumpadSubtract"] },
   "zoom-selection": { label: "Zoom to selection", keys: ["Shift+z"] },
   "erase-partial": { label: "Partial Eraser", keys: ["Shift+e"] },
+  hyperlink: { label: "Hyperlink", keys: ["Shift+h"] },
   minimap: { label: "Minimap", keys: ["Shift+m"] },
   find: { label: "Find a Block", keys: ["$mod+f"] },
   "next-sheet": { label: "Next Page", keys: ["Control+PageDown"] },

@@ -72,6 +72,11 @@ function suite(): SupabaseClient {
   return client;
 }
 
+/** The one Kal Voe client, for the project and library modules (suite-projects.ts): the row rules decide what it may do. */
+export function suiteClient(): SupabaseClient {
+  return suite();
+}
+
 export async function suiteRpc(name: string, args: Record<string, unknown>): Promise<unknown> {
   return suite().rpc(name, args);
 }
@@ -591,22 +596,23 @@ export async function removeJob(jobId: string): Promise<string | null> {
   return null;
 }
 
-export type InviteAnswer = { readonly emailed: boolean; readonly note: string };
+export type InviteAnswer = { readonly invite: { readonly id: string } | null; readonly emailed: boolean; readonly note: string };
 
 /**
  * Invite someone to a Project, and have Survey email them a Plot invite.
  * The invite is kept if Survey can't confirm the email.
  */
-export async function inviteToProject(input: { projectId: string; projectName: string; email: string; role: ProjectInviteRole; message?: string }): Promise<InviteAnswer | { problem: string }> {
+export async function inviteToProject(input: { projectId: string; projectName: string; email: string; role: ProjectInviteRole | "owner"; message?: string }): Promise<InviteAnswer | { problem: string }> {
   const { data: who } = await suite().auth.getUser();
   if (!who.user) return { problem: "Sign in again to invite people." };
   const row = newInviteRow({ projectId: input.projectId, email: input.email, role: input.role, userId: who.user.id, token: newInviteToken() });
-  const { data, error } = await suite().from("project_invites").insert(row).select("token").single();
+  const { data, error } = await suite().from("project_invites").insert(row).select("id,token").single();
   if (error || !data) {
     return { problem: /row-level security|permission/i.test(error?.message ?? "") ? "Only the Project's owner can invite people." : "The invite didn't save. Try again." };
   }
   const mail = await emailInvite(String((data as { token: string }).token), input.projectName, inviterName(who.user), input.message);
-  return { emailed: mail.sent, note: mail.sent ? `Invite emailed to ${row.target_email}.` : mail.words };
+  const { id } = data as { id?: string };
+  return { invite: id ? { id } : null, emailed: mail.sent, note: mail.sent ? `Invite emailed to ${row.target_email}.` : mail.words };
 }
 
 /** Everyone in a Project and every invite still open, for the Document access dialog. Only owners can read the invites. */

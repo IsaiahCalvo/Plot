@@ -457,6 +457,20 @@ body:has(> .dialog-backdrop, .dialog-host > .dialog-backdrop) .selection-bar {
   transition: none;
 }
 
+/* Where a picked Hyperlink goes, in words, as on Survey's bar. */
+#app .sel-bar-btn.is-words {
+  width: auto;
+  max-width: 220px;
+  padding: 0 8px;
+  font-size: 12px;
+}
+
+#app .sel-bar-btn.is-words > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 #app .sel-bar-btn .ic {
   width: 20px;
   height: 20px;

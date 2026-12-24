@@ -2,7 +2,8 @@ import { accountMenuHtml } from "../src/shell/home.ts";
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { renderLandingDeskHtml, renderLandingResultsHtml, type LandingPlot } from "../src/sheet/chrome-ui.ts";
-import { homeNavHtml, projectsHtml } from "../src/shell/home.ts";
+import { homeNavHtml } from "../src/shell/home.ts";
+import { projectsHtml } from "../src/shell/home-project-page.ts";
 import { homeBlocksHtml } from "../src/shell/home-library.ts";
 import { previewKey, previewSlotHtml } from "../src/shell/home-preview.ts";
 import { homeTemplatesHtml } from "../src/shell/job-templates.ts";
@@ -16,14 +17,14 @@ const plots: LandingPlot[] = [
 const suite = { sharedIn: (plot: LandingPlot) => (plot.path.startsWith("Adelphi") ? "Adelphi HS" : "") };
 
 describe("Plot Home in Survey's order and layout", () => {
-  it("lists Documents, Projects and Templates first, then Blocks and Typicals, each with its own icon", () => {
+  it("lists Documents, Projects, Templates and Library, each with its own icon", () => {
     const nav = homeNavHtml("documents");
     const destinations = nav.match(/aria-label="Plot Home">([^]*?)<\/nav>/)?.[1] ?? "";
     const order = [...destinations.matchAll(/data-home-view="([a-z]+)"/g)].map((m) => m[1]);
-    expect(order).toEqual(["documents", "projects", "templates"]);
+    expect(order).toEqual(["documents", "projects", "templates", "library"]);
     const icons = [...destinations.matchAll(/data-home-view="[a-z]+"[^>]*>\s*<svg[^>]*><use href="#ic-([a-zA-Z]+)"/g)].map((m) => m[1]);
     // Round 5: Survey's own glyphs (icons.ts s*).
-    expect(icons).toEqual(["sDoc", "sFolder", "sTemplate"]);
+    expect(icons).toEqual(["sDoc", "sFolder", "sTemplate", "sLibrary"]);
     expect(nav).toMatch(/class="home-desktop-archive">[^]*?href="#ic-sClock"[^]*?<div class="home-profile" data-home-profile>/);
     expect(accountMenuHtml(undefined, "dev")).toMatch(/class="home-phone-archive">[^]*?href="#ic-sClock"/);
   });
@@ -85,8 +86,7 @@ describe("Plot Home in Survey's order and layout", () => {
     expect(html).toContain('data-home-project="local-drawings" aria-current="true"');
     expect(html).not.toContain('aria-label="Breadcrumb"');
     expect(html).toContain("data-home-project-search");
-    expect(html).toContain('data-home-access="local-drawings"');
-    expect(html).toContain("data-empty-create");
+    expect(html).toContain("data-project-new");
     expect(html).toContain(">New / Import<");
     expect(html).toContain('aria-label="Documents"');
     expect(projectsHtml(projects, "p2")).toContain('data-home-project="p2" aria-current="true"');

@@ -41,9 +41,13 @@ export type SelectionBarFacts = {
   readonly expand?: boolean;
   /** The color, line, fill and words buttons (selection-bar-style.ts), already drawn. */
   readonly style?: string;
+  /** One Note is picked: the bar opens its words. */
+  readonly note?: true;
+  /** One Hyperlink is picked: where it goes, in words ("Go to page B03"). */
+  readonly goTo?: string;
 };
 
-export type SelectionBarAction = "move-sheet" | "duplicate" | "closet" | "typical" | "status" | "delete" | "expand" | "more";
+export type SelectionBarAction = "note" | "go-to" | "link" | "move-sheet" | "duplicate" | "closet" | "typical" | "status" | "delete" | "expand" | "more";
 
 /** What the bar says is picked: "C101", "Line", "3 Devices", "2 Shapes", "4 items". */
 export function selectionWord(facts: SelectionBarFacts): string {
@@ -53,15 +57,18 @@ export function selectionWord(facts: SelectionBarFacts): string {
   return `${facts.count} items`;
 }
 
-type Button = { readonly id: SelectionBarAction; readonly label: string; readonly icon: IconName; readonly key?: string; readonly menu?: boolean };
+type Button = { readonly id: SelectionBarAction; readonly label: string; readonly icon: IconName; readonly key?: string; readonly menu?: boolean; /** Words in place of an icon. */ readonly words?: true };
 
 /** The buttons this pick gets, in the bar's order. Device rows only when Devices are picked. */
 export function selectionBarButtons(facts: SelectionBarFacts): Button[] {
   if (facts.count === 0) return [];
   // Survey's quick bar ends with Expand menu while its panel is shut; a read-only job still reads it.
   const expand: Button[] = facts.expand ? [{ id: "expand", label: "Expand menu", icon: "expandMenu" }] : [];
-  if (facts.readOnly) return expand;
-  const out: Button[] = [];
+  // A Note's words and where a Hyperlink goes are for reading too.
+  const reads: Button[] = [...(facts.note ? [{ id: "note", label: "Note", icon: "stickyNote" } as const] : []), ...(facts.goTo ? [{ id: "go-to", label: facts.goTo, icon: "link", words: true } as const] : [])];
+  if (facts.readOnly) return [...reads, ...expand];
+  const out: Button[] = [...reads];
+  if (facts.goTo) out.push({ id: "link", label: "Link", icon: "link" });
   if (facts.devices > 0 && facts.canMoveSheet) out.push({ id: "move-sheet", label: "Move to Page", icon: "sheet", menu: true });
   if (facts.onPlan !== false && !facts.opening) out.push({ id: "duplicate", label: "Duplicate", icon: "duplicate", key: keyText("duplicate") });
   if (facts.devices > 0 && facts.hasClosets) out.push({ id: "closet", label: "Send to closet", icon: "network", menu: true });
@@ -95,7 +102,7 @@ function esc(value: string): string {
 /** The bar's inside: the words, a rule, then one 28 px icon button per action. */
 export function selectionBarHtml(facts: SelectionBarFacts): string {
   const buttons = selectionBarButtons(facts)
-    .map((b) => `<button type="button" class="dock-btn sel-bar-btn" data-sel-bar="${b.id}" ${b.menu ? `aria-haspopup="menu"` : ""} ${tipAttrs(b.menu && b.id !== "more" ? `${b.label}…` : b.label, b.key ?? null)}>${icon(b.icon)}</button>`)
+    .map((b) => `<button type="button" class="dock-btn sel-bar-btn${b.words ? " is-words" : ""}" data-sel-bar="${b.id}" ${b.menu ? `aria-haspopup="menu"` : ""} ${tipAttrs(b.menu && b.id !== "more" ? `${b.label}…` : b.label, b.key ?? null)}>${b.words ? `<span>${esc(b.label)}</span>` : icon(b.icon)}</button>`)
     .join("");
   const why = missingVerbs(facts);
   // A verb that is not on the bar says why on hover of the small info mark (writing rules: answer first).

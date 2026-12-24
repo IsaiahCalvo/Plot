@@ -1,0 +1,80 @@
+/* Survey's stamp card, note dialog and hyperlink dialog (StampPickerCard.css, StickyNoteHost.css, HyperlinkDialog.jsx). */
+.desk:is([data-tool="stamp"], [data-tool="sticky"], [data-tool="hyperlink"]) .viewport-hit { cursor: crosshair; }
+
+.pm-gap { display: block; margin-bottom: 14px; }
+.home-seg.pm-gap { display: flex; }
+.pm-gap[hidden] { display: none; }
+.pm-area-line { margin: 0 0 14px; color: var(--ink-muted); font-size: 12px; }
+.pm-error { margin: -8px 0 12px; color: var(--error-text); font-size: 12px; }
+
+.pm-note-text {
+  display: block;
+  width: 100%;
+  min-height: 112px;
+  box-sizing: border-box;
+  margin-bottom: 14px;
+  padding: 8px 10px;
+  border: 1px solid var(--edge);
+  border-radius: 6px;
+  outline: none;
+  background: var(--desk);
+  color: var(--ink);
+  font: 13px/1.45 var(--font-ui);
+  resize: vertical;
+}
+.pm-note-text:focus { border-color: var(--ink-muted); }
+.pm-note-text:focus-visible { box-shadow: var(--focus-ring); }
+
+.pm-dots { display: flex; flex-wrap: wrap; gap: 8px; }
+.pm-dot { box-sizing: border-box; padding: 0; border: 1px solid var(--hairline-strong); border-radius: 50%; cursor: pointer; }
+.pm-dot.is-note { width: 26px; height: 26px; }
+.pm-dot.is-link { width: 24px; height: 24px; }
+.pm-dot[aria-checked="true"] { box-shadow: 0 0 0 2px var(--panel), 0 0 0 4px var(--ink); }
+.pm-dot:focus-visible { outline: 2px solid var(--focus); outline-offset: 4px; }
+/* A color swatch takes a ring, never a fill, on hover and press. */
+@media (hover: hover) { .pm-dot:not([aria-checked="true"]):hover { box-shadow: 0 0 0 2px var(--panel), 0 0 0 3px var(--edge); } }
+.pm-dot:active { box-shadow: 0 0 0 2px var(--panel), 0 0 0 4px var(--edge); }
+
+.pm-card {
+  position: fixed;
+  z-index: 40;
+  display: flex;
+  flex-direction: column;
+  width: 260px;
+  box-sizing: border-box;
+  overflow: hidden;
+  border-radius: 10px;
+  background: var(--panel);
+  box-shadow: var(--shadow-float);
+  color: var(--ink-body);
+  font: 12px/1.4 var(--font-ui);
+}
+.pm-card-head { display: flex; flex: none; align-items: center; justify-content: space-between; padding: 8px 8px 8px 12px; border-bottom: 1px solid var(--hairline-mid); }
+.pm-card-head h2 { margin: 0; color: var(--ink); font-size: 13px; font-weight: 600; }
+/* The card sits beside #app, where a bare button still wears the old blue fill (base.css). */
+.pm-card .icon-btn { padding: 0; border: 0; background: transparent; }
+.pm-card-body { overflow-y: auto; }
+.pm-card-group { margin: 0; padding: 10px 12px 6px; font-weight: 600; }
+.pm-stamps { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; padding: 0 12px 12px; }
+.pm-stamp {
+  display: flex;
+  box-sizing: border-box;
+  aspect-ratio: 2 / 1;
+  min-width: 0;
+  padding: 2px;
+  border: 1px solid var(--hairline-mid);
+  border-radius: 6px;
+  background: var(--paper);
+  cursor: pointer;
+  transition: border-color var(--motion-state);
+}
+.pm-stamp svg { display: block; width: 100%; height: 100%; }
+@media (hover: hover) { .pm-stamp:hover { border-color: var(--edge); } }
+.pm-stamp:active { border-color: var(--ink); transition: none; }
+.pm-stamp[aria-selected="true"] { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+.pm-stamp:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+
+/* The box a Hyperlink, or the area it opens, is dragged out with. */
+.link-drag { fill: var(--link-wash); stroke: var(--select); stroke-width: 1.5px; stroke-dasharray: 4 3; vector-effect: non-scaling-stroke; }
+/* Survey's blue over a link's box: on the desk only, never printed. */
+.link-tint { fill: var(--link-fill); stroke: none; }

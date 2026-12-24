@@ -1,8 +1,6 @@
 import "../styles/home.css";
-import { crossAppDocumentUrl, crossAppImportUrl } from "./home-import.ts";
 import { accountDisplayName } from "../vendor/survey-feel/accountName.js";
 import { accountInitials, avatarFill } from "./person-face.ts";
-import { usesSurveyPdf, type CrossAppAsset } from "../suite/suite-transfer.ts";
 import { isUuid } from "../document/suite-link.ts";
 import type { LandingPlot } from "../sheet/chrome-ui.ts";
 import type { SuiteJob } from "../suite/suite-jobs.ts";
@@ -10,20 +8,20 @@ import { onlineRow } from "./home-online.ts";
 import { libraryWords } from "../sheet/typicals-pane.ts";
 import { icon, type IconName } from "./icons.ts";
 import { DOCS_VIEWS, docsNavCountPlacement, type DocsCounts, type DocsView } from "./home-docs-nav.ts";
-import { homeEmptyStateHtml, searchedFor } from "./home-docs.ts";
 
 export { DOCS_NAV_OPEN_KEY, docsNavOpenNow, docsViewCounts, inDocsView, readDocsView, toggleDocsNav, type DocsCounts, type DocsView } from "./home-docs-nav.ts";
 export { bindHomeLibrary, homeBlocksHtml, countHtml, homeCount, homeLibraryCountText, homeListHeadHtml, homeTypicalsHtml, libraryEntryMatches } from "./home-library.ts";
 
 /**
- * Plot's Home rail, as all three apps have it (KAL-917): Documents, Projects
- * and Templates. Plot's Blocks and Typicals are part of what a job template
+ * Plot's Home rail, as all three apps have it (KAL-917): Documents, Projects,
+ * Templates and Library. Plot's Blocks and Typicals are part of what a job template
  * carries, so they sit as tabs on the Templates page, not in the rail.
  */
 const destinations = [
   ["documents", "Documents", "sDoc"],
   ["projects", "Projects", "sFolder"],
   ["templates", "Templates", "sTemplate"],
+  ["library", "Library", "sLibrary"],
 ] as const satisfies readonly (readonly [string, string, IconName])[];
 
 /** The Templates page's tabs: job templates, then Plot's own Blocks and Typicals. */
@@ -326,84 +324,10 @@ export function sortedHomeProjects(projects: readonly HomeProject[]): HomeProjec
   return [...projects].sort((a, b) => (b.modifiedAt ?? "").localeCompare(a.modifiedAt ?? "") || a.name.localeCompare(b.name));
 }
 
-export function homeCrossAppAssetsHtml(projectId: string, assets: readonly CrossAppAsset[], readOnly: boolean, query = ""): string {
-  if (!isUuid(projectId)) return "";
-  const words = libraryWords(query);
-  const shown = assets.filter((asset) => words.every((word) => asset.name.toLowerCase().includes(word)));
-  if (!shown.length) return "";
-  const groups = ([["survey", "Survey"], ["walkthru", "Walkthru"]] as const).map(([source, app]) => {
-    const rows = shown.filter((asset) => asset.app === source).map((asset) => {
-      const href = (!readOnly || source === "survey") && crossAppImportUrl(projectId, asset);
-      const importAction = usesSurveyPdf(asset)
-        ? `<button type="button" class="p-btn" data-home-survey-import="${esc(asset.id)}">Import into Plot</button>`
-        : href ? `<a class="p-btn" href="${esc(href)}">Import into Plot</a>` : "";
-      return `<li class="home-linked-row">
-        <span class="home-linked-name">${icon("sDoc", 16)}<span>${esc(asset.name)}</span></span>
-        <div class="home-linked-actions">
-          <a class="p-btn is-ghost" href="${esc(crossAppDocumentUrl(projectId, asset).href)}">Open in ${app}</a>
-          ${importAction}
-        </div></li>`;
-    }).join("");
-    return rows ? `<section class="home-linked-app" aria-labelledby="home-linked-${source}">
-      <h3 id="home-linked-${source}">${app}</h3>
-      <ul class="home-rows">${rows}</ul>
-    </section>` : "";
-  }).join("");
-  return `<section class="home-linked-assets" aria-labelledby="home-linked-heading">
-    <h2 id="home-linked-heading">From your Kal Voe account</h2>${groups}
-  </section>`;
-}
-
 /** Projects whose name has every word of the search, as Survey's "Search projects". */
 export function matchingHomeProjects(projects: readonly HomeProject[], query = ""): HomeProject[] {
   const words = libraryWords(query);
   return sortedHomeProjects(projects).filter((project) => words.every((word) => project.name.toLowerCase().includes(word)));
-}
-
-/**
- * The Projects list: Survey's full-width 50px rows (ProjectsFolderTree.jsx),
- * the name 13/600 on one line and the count under it. The page head's search
- * narrows it by name.
- */
-export function projectsHtml(projects: readonly HomeProject[], selectedId: string | null = null, query = ""): string {
-  const shown = orderedHomeProjects(matchingHomeProjects(projects, query));
-  if (!shown.length && projects.length) return homeEmptyStateHtml({ glyph: "sSearch", line: "No projects match your search", description: searchedFor(query), secondary: { label: "Clear search", attr: "data-home-projects-clear-search" }, pad: 48 });
-  return `<ul class="home-list" aria-label="Projects">
-    ${shown.map((project) => projectRowHtml(project, project.id === selectedId, !query.trim())).join("")}
-  </ul>`;
-}
-
-/**
- * One project (Survey's ProjectsFolderTree row, KAL-907 round 5 P60): the
- * 28px grip that drags it up or down the list (kept on this device), the
- * name 13/600 over its 11px line, and the ⋮ with the project's menu: Rename
- * and Delete for a project kept here, Share / Members for a Kal Voe one.
- */
-function projectRowHtml(project: HomeProject, current: boolean, canReorder: boolean): string {
-  const local = Boolean(localGroupFolder(project.id));
-  const shared = isUuid(project.id);
-  const item = (glyph: IconName, label: string, attr: string, danger = false) =>
-    `<button type="button" role="menuitem" class="home-menu-item${danger ? " is-danger" : ""}" ${attr}>${icon(glyph, 14)}<span>${label}</span></button>`;
-  const items = [
-    local ? item("sEdit", "Rename", `data-home-project-rename="${esc(project.id)}"`) : "",
-    shared ? item("sUsers", "Share / Members", `data-home-project-access="${esc(project.id)}"`) : "",
-    local ? `${items_sep()}${item("sTrash", "Delete", `data-home-project-delete="${esc(project.id)}"`, true)}` : "",
-  ].join("");
-  const grip = canReorder
-    ? `<span class="home-list-grip" role="button" tabindex="0" data-home-project-grip="${esc(project.id)}" aria-label="Drag to rearrange" data-tip="Drag to rearrange">${icon("sGrip", 11)}</span>`
-    : `<span class="home-list-grip is-still" aria-hidden="true">${icon("sGrip", 11)}</span>`;
-  const more = items
-    ? `<button type="button" class="home-icon-btn home-row-more home-project-more" data-home-menu aria-haspopup="menu" aria-expanded="false" aria-label="More for ${esc(project.name)}" data-tip="More">${icon("sMore", 14)}</button><div class="home-menu" role="menu" aria-label="${esc(project.name)}" hidden><span class="home-menu-glide" aria-hidden="true"><span class="home-menu-glide-bar"></span></span>${items}</div>`
-    : "";
-  return `
-      <li class="home-project-item" data-home-project-row="${esc(project.id)}">${grip}<button type="button" class="home-list-row" data-home-project="${esc(project.id)}" ${current ? 'aria-current="true"' : ""}>
-        <span class="home-list-ic">${icon("sFolder", 16)}</span>
-        <span class="home-list-text"><span class="home-list-name">${esc(project.name)}</span><span class="home-list-meta">${project.count} ${project.count === 1 ? "document" : "documents"}</span></span>
-      </button>${more}</li>`;
-}
-
-function items_sep(): string {
-  return '<div class="home-menu-sep" role="separator"></div>';
 }
 
 /** The order he dragged the projects into, kept on this device; the rest follow, newest first. */

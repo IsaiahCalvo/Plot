@@ -12,7 +12,7 @@ import { shapePrintPaths, type PrintPath } from "./print-shape-geometry.ts";
 import { SHAPE_TEXT_PAD_X_IN, SHAPE_TEXT_PAD_Y_IN } from "./print-text.ts";
 import type { PolylineGeom, Shape } from "./shapes.ts";
 import { parseSymbolPath, symbolMapper } from "./symbols.ts";
-import { textBackgroundOf } from "./text-background.ts";
+import { textBordered } from "./text-background.ts";
 import { textCentered, textSizeOf } from "./text-size.ts";
 import { openingMarks } from "./openings.ts";
 import { wallOutline } from "./wall-geometry.ts";
@@ -125,7 +125,7 @@ function wordsEntities(shape: Shape, ctx: DxfShapeCtx): DxfEntity[] {
   if (geom.kind !== "text" && geom.kind !== "callout") return [];
   const out: DxfEntity[] = [];
   const { layer } = ctx.look(shape);
-  if (textBackgroundOf(geom) === "border") {
+  if (textBordered(geom)) {
     const o = geom.origin;
     const corners = [o, { xIn: o.xIn + geom.widthIn, yIn: o.yIn }, { xIn: o.xIn + geom.widthIn, yIn: o.yIn + geom.heightIn }, { xIn: o.xIn, yIn: o.yIn + geom.heightIn }];
     out.push({ ...ctx.look(shape, true), kind: "polyline", points: corners.map(ctx.to), closed: true });

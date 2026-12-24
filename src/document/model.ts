@@ -234,6 +234,7 @@ import {
 } from "./draw.ts";
 import { makeWipeoutsOn } from "./wipeout.ts";
 import { heldMarks, LOCKED_WORDS, setMarkFactsOn } from "./mark-facts.ts";
+import { drawLinkOn, drawNoteOn, drawStampOn, setLinkOn, setNoteOn, type LinkStyle, type MarkLink } from "./placed-marks.ts";
 import { placeImportedShapesOn, type PlaceShapesAction } from "./svg-place.ts";
 import type { ArcConstruction, Arrowheads, Box, CircleConstruction, ShapeEnd, StrokeStyle } from "./shapes.ts";
 import type { Point as DrawPoint } from "./geom.ts";
@@ -945,6 +946,11 @@ export type PlotAction =
   /** A mark's Subject, Note or lock (mark-facts.ts), on every Shape named. */
   | { readonly type: "setMarkFacts"; readonly sheetId: string; readonly shapeIds: readonly string[]; readonly facts: { readonly subject?: string; readonly note?: string; readonly locked?: boolean } }
   /** Turn closed Shapes into Wipeouts (wipeout.ts): one color for all, or a color per Shape id. */
+  | { readonly type: "drawStamp"; readonly sheetId: string; readonly at: DrawPoint; readonly stamp: string; readonly id?: string }
+  | { readonly type: "drawNote"; readonly sheetId: string; readonly at: DrawPoint; readonly text: string; readonly color?: string; readonly id?: string }
+  | { readonly type: "setNote"; readonly sheetId: string; readonly shapeId: string; readonly text?: string; readonly color?: string }
+  | { readonly type: "drawLink"; readonly sheetId: string; readonly a: DrawPoint; readonly b: DrawPoint; readonly link: MarkLink; readonly style?: LinkStyle; readonly color?: string; readonly id?: string }
+  | { readonly type: "setLink"; readonly sheetId: string; readonly shapeId: string; readonly link?: MarkLink; readonly style?: LinkStyle; readonly color?: string }
   | { readonly type: "drawPicture"; readonly sheetId: string; readonly a: DrawPoint; readonly b: DrawPoint; readonly mimeType: string; readonly bytesBase64: string; readonly widthPx: number; readonly heightPx: number; readonly id?: string }
   | { readonly type: "makeWipeout"; readonly sheetId: string; readonly shapeIds: readonly string[]; readonly colors: Readonly<Record<string, string>> | string }
   /** Draw a Wipeout: a Rectangle from `a` to `b`, or a closed outline through `points`. */
@@ -3820,6 +3826,16 @@ function applyActionCore(input: {
       return withSheetSelection(document, action.sheetId, input.now, (sheet) => ({
         sheet: wrapDrawError(() => makeWipeoutsOn(sheet, action.shapeIds, action.colors)),
       }));
+    case "drawStamp":
+      return withSheetSelection(document, action.sheetId, input.now, (sheet) => ({ sheet: wrapDrawError(() => drawStampOn(sheet, action)) }));
+    case "drawNote":
+      return withSheetSelection(document, action.sheetId, input.now, (sheet) => ({ sheet: wrapDrawError(() => drawNoteOn(sheet, action)) }));
+    case "setNote":
+      return withSheetSelection(document, action.sheetId, input.now, (sheet) => ({ sheet: wrapDrawError(() => setNoteOn(sheet, action)) }));
+    case "drawLink":
+      return withSheetSelection(document, action.sheetId, input.now, (sheet) => ({ sheet: wrapDrawError(() => drawLinkOn(sheet, action)) }));
+    case "setLink":
+      return withSheetSelection(document, action.sheetId, input.now, (sheet) => ({ sheet: wrapDrawError(() => setLinkOn(sheet, action)) }));
     case "drawPicture":
       return withSheetSelection(document, action.sheetId, input.now, (sheet) => ({
         sheet: wrapDrawError(() => drawPictureOn(sheet, action)),

@@ -6,27 +6,35 @@ import type { Shape } from "./shapes.ts";
  * print on a white box with its stroke round it, and that stays the default:
  * White with border. White drops the outline and keeps the knockout, so the
  * words read on a dark aerial. None drops both and lets the words wear a white
- * halo instead, the way Device tags do.
+ * halo instead, the way Device tags do. Border only is a Stamp's: the outline,
+ * with the plan showing through and no halo.
  */
-export type TextBackground = "none" | "white" | "border";
+export type TextBackground = "none" | "white" | "border" | "outline";
 
 export const TEXT_BACKGROUNDS: readonly { readonly value: TextBackground; readonly label: string }[] = [
   { value: "none", label: "None" },
   { value: "white", label: "White" },
   { value: "border", label: "White with border" },
+  { value: "outline", label: "Border only" },
 ];
 
 /** The knockout's fill, on screen and in the PDF. */
 export const TEXT_KNOCKOUT_FILL = "#ffffff";
 
 export function parseTextBackground(value: unknown): TextBackground | undefined {
-  return value === "none" || value === "white" || value === "border" ? value : undefined;
+  return value === "none" || value === "white" || value === "border" || value === "outline" ? value : undefined;
 }
 
 type TextLike = { readonly kind: "text" | "callout"; readonly background?: TextBackground };
 
 export function textBackgroundOf(geom: TextLike): TextBackground {
   return parseTextBackground(geom.background) ?? "border";
+}
+
+/** The box's own line is drawn. */
+export function textBordered(geom: TextLike): boolean {
+  const background = textBackgroundOf(geom);
+  return background === "border" || background === "outline";
 }
 
 function isTextShape(shape: Shape): boolean {
@@ -36,7 +44,7 @@ function isTextShape(shape: Shape): boolean {
 /** Sets the background on each picked Text box and Callout; other Shapes are left alone. */
 export function withTextBackground(sheet: Sheet, shapeIds: readonly string[], background: TextBackground): Sheet {
   if (!parseTextBackground(background)) {
-    throw new Error("Pick None, White or White with border");
+    throw new Error("Pick None, White, White with border or Border only");
   }
   const ids = new Set(shapeIds);
   const shapes = sheet.shapes.map((shape) =>

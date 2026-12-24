@@ -1,0 +1,31 @@
+/* Home's Library (KAL-1001 A95): Survey's library.css and its section head, at Plot's own names. */
+.home-library { display: flex; flex-direction: column; min-height: 0; max-height: 100%; overflow: hidden; }
+.home-page > .home-library { height: auto; }
+.home-library-head { display: flex; flex: none; align-items: center; justify-content: space-between; padding: 8px 8px 0 14px; }
+.home-library-add { display: flex; flex: none; align-items: center; gap: 8px; padding: 6px 14px 10px; border-bottom: 1px solid var(--hairline-mid); }
+.home-library-add .home-dialog-field { flex: 1; width: auto; min-width: 0; height: 28px; }
+.home-library-body { min-height: 0; overflow: auto; }
+.home-library-list { margin: 0; padding: 0; list-style: none; }
+.home-library-row { position: relative; display: flex; align-items: center; gap: 8px; min-height: 40px; box-sizing: border-box; padding: 4px 8px 4px 14px; border-bottom: 1px solid var(--hairline-mid); font-size: 13px; transition: background-color var(--motion-state) var(--ease-out); }
+.home-library-body > .home-library-list > li:last-child > .home-library-row:last-child,
+.home-library-body > .home-library-list > li:last-child > .home-library-list > li:last-child > .home-library-row { border-bottom: 0; }
+.home-library-row.is-type { padding-left: 34px; }
+.home-library-name { flex: 1; min-width: 0; overflow: hidden; color: var(--ink); font-weight: 500; text-overflow: ellipsis; white-space: nowrap; }
+.home-library-row.is-type .home-library-name { color: var(--ink-body); font-weight: 400; }
+.home-library-count { flex: none; color: var(--ink-muted); font-size: 12px; }
+@media (hover: hover) { .home-library-row:hover { background: var(--fill); } }
+.home-library-row:has(> [aria-expanded="true"]) { background: var(--fill); }
+
+/* My library and Company library: one switch, the chosen side on the selected fill. */
+.home-library-tabs { display: inline-flex; gap: 2px; padding: 2px; border: 1px solid var(--hairline-mid); border-radius: 8px; background: var(--panel); }
+#app .home-library-tabs > button { height: 26px; padding: 0 12px; border: 0; border-radius: 6px; background: transparent; color: var(--ink-body); font: 500 12px/1 var(--font-ui); cursor: pointer; transition: background-color var(--motion-state) var(--ease-out), color var(--motion-state) var(--ease-out); }
+@media (hover: hover) { #app .home-library-tabs > button:hover { background: var(--fill); color: var(--ink); } }
+#app .home-library-tabs > button[aria-selected="true"] { --press-fill: var(--pressed-2); background: var(--fill-2); color: var(--ink); cursor: default; }
+#app .home-library-tabs > button:active { background: var(--pressed); transition: none; }
+#app .home-library-tabs > button:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
+
+@media (max-device-width: 599px), (max-device-height: 599px) {
+  .home-library-row { min-height: 44px; }
+  .home-library-add .home-dialog-field { height: 44px; }
+  #app .home-library-add > .p-btn { height: 44px; }
+}

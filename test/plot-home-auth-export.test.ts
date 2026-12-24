@@ -75,7 +75,7 @@ it("lists projects by stable group and shows drawings with a Project column", ()
   ], []);
   expect(result.projects.map((project) => [project.id, project.count])).toEqual([[`local:${first}`, 1], [`local:${second}`, 1], [LOCAL_DRAWINGS, 1]]);
   const projects = renderLandingDeskHtml({ destination: "projects", projects: result.projects });
-  expect(projects).toContain("1 document");
+  expect(projects).toContain("1 file");
   expect(projects).not.toContain("data-open-path");
   const documents = renderLandingDeskHtml({ destination: "documents", plots: result.documents });
   expect(documents).toContain('<span class="home-c-project"><button type="button" class="home-col-sort" data-landing-sort-key="project" aria-pressed="false">Project</button></span>');

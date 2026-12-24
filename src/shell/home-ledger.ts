@@ -38,7 +38,8 @@ function storage(): Store {
 /* ------------------------------------------------------------------ */
 
 /** The columns that can be shown or hidden. File is always there. */
-export type HomeColumn = "project" | "opened" | "created" | "edited" | "size" | "labels";
+/** Owner shows in a project's own files only; the Filter does not offer it (KAL-1001). */
+export type HomeColumn = "owner" | "project" | "opened" | "created" | "edited" | "size" | "labels";
 
 /** Their order in a row, Survey's (homeLedgerColumns): Project, Last opened, Created, Last edited, Size, Labels. */
 export const COLUMN_ORDER: readonly HomeColumn[] = ["project", "opened", "created", "edited", "size", "labels"];
@@ -48,6 +49,7 @@ const FILTER_COLUMNS: readonly HomeColumn[] = ["project", "created", "opened", "
 
 export const COLUMN_LABEL: Readonly<Record<HomeColumn | "file", string>> = {
   file: "File",
+  owner: "Owner",
   project: "Project",
   opened: "Last opened",
   created: "Created",
@@ -91,8 +93,8 @@ export function toggleColumn(columns: readonly HomeColumn[], key: HomeColumn): H
 }
 
 /** Survey's widths (homeLibrary.js COLUMN_WIDTH), and the order they drop in as the list narrows. */
-export const COLUMN_WIDTH: Readonly<Record<HomeColumn, number>> = { project: 120, opened: 108, created: 104, edited: 110, size: 72, labels: 156 };
-export const DROP_ORDER: readonly HomeColumn[] = ["size", "created", "project", "edited", "labels", "opened"];
+export const COLUMN_WIDTH: Readonly<Record<HomeColumn, number>> = { owner: 120, project: 120, opened: 108, created: 104, edited: 110, size: 72, labels: 156 };
+export const DROP_ORDER: readonly HomeColumn[] = ["owner", "size", "created", "project", "edited", "labels", "opened"];
 /** Check, More and the row's 2px left edge. */
 const FIXED = 32 + 36 + 2;
 export const NAME_MIN = 160;
@@ -105,7 +107,7 @@ export const NAME_MIN = 160;
  */
 export function homeLedgerColumns(input: { width?: number; visible?: readonly HomeColumn[]; thumb?: number } = {}): { keys: HomeColumn[]; template: string } {
   const thumb = input.thumb ?? DENSITY_ROW.medium.thumb;
-  const visible = COLUMN_ORDER.filter((key) => (input.visible ?? DEFAULT_COLUMNS).includes(key));
+  const visible = (["owner", ...COLUMN_ORDER] as const).filter((key) => (input.visible ?? DEFAULT_COLUMNS).includes(key));
   const shown = new Set(visible);
   const need = () => FIXED + thumb + 24 + NAME_MIN + [...shown].reduce((sum, key) => sum + COLUMN_WIDTH[key], 0);
   const width = input.width ?? 0;

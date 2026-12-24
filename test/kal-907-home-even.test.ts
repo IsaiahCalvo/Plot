@@ -17,7 +17,10 @@ const plots: LandingPlot[] = [
   { name: "Security.plt", path: "Adelphi/Security.plt", jobFolder: "Adelphi", projectLabel: "Adelphi", modifiedAt: "2026-12-01T10:00:00Z" },
   { name: "Oak Ridge.plt", path: "Oak Ridge/Oak Ridge.plt", jobFolder: "Oak Ridge", projectLabel: "Oak Ridge", modifiedAt: "2026-12-05T10:00:00Z" },
 ];
-const projects = [{ id: "local-drawings", name: "Local drawings", count: 2, modifiedAt: "2026-12-05T10:00:00Z" }];
+const projects = [
+  { id: "local-drawings", name: "Local drawings", count: 2, modifiedAt: "2026-12-05T10:00:00Z" },
+  { id: "p2", name: "Tower", count: 0 },
+];
 
 const css = readFileSync("src/styles/home.css", "utf8");
 const rule = (selector: string): string => {
@@ -58,7 +61,7 @@ describe("Home's head is one height on every page and while loading", () => {
     expect(bandOf(pages["documents loading"])).toMatch(/<p class="home-count landing-count num"><\/p>/);
     expect(bandOf(pages["documents empty"])).toContain("<b>0</b> files<");
     expect(bandOf(pages.projects)).toContain("<b>1</b> project<");
-    // Survey's Projects head counts the projects, with one picked too (KAL-907).
+    // Survey's Projects head counts the projects, with one picked too (KAL-907). "On this device" is not one (KAL-1001).
     expect(bandOf(pages["a picked project"])).toContain("<b>1</b> project<");
     expect(bandOf(pages["projects loading"])).toMatch(/<p class="home-count landing-count num"><\/p>/);
     expect(bandOf(pages.blocks)).toMatch(/<b>\d+<\/b> blocks?</);

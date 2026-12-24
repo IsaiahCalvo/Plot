@@ -1252,32 +1252,14 @@
 #app .home-tab:focus-visible { outline: none; box-shadow: var(--focus-ring); }
 
 .home-phone-archive { display: none; }
-.home-archive-row, .home-linked-row {
+.home-archive-row {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 8px;
 }
-.home-archive-row, .home-linked-row { padding: var(--sp-2); border-bottom: var(--bd-hairline); }
+.home-archive-row { padding: var(--sp-2); border-bottom: var(--bd-hairline); }
 .home-archive-row > span { flex: 1 1 130px; min-width: 0; overflow-wrap: anywhere; }
-.home-linked-name {
-  display: flex;
-  align-items: center;
-  gap: var(--sp-2);
-  flex: 1 1 150px;
-  min-width: 0;
-  overflow-wrap: anywhere;
-}
-.home-linked-name > .ic { flex: none; color: var(--ink-muted); }
-.home-linked-assets { border-top: var(--bd-hairline); padding: 12px 14px; }
-.home-linked-assets:first-child { border-top: 0; }
-/* Survey's headings (.suite-project-account): both 13px in the ink, 8px over what they name. */
-.home-shell .home-linked-assets :is(h2, h3) { margin: 0 0 8px; padding: 0; color: var(--ink); font-size: 13px; font-weight: 650; }
-.home-linked-app + .home-linked-app { margin-top: 14px; }
-.home-shell .home-linked-row .home-linked-name { font-size: 12px; font-weight: 600; }
-.home-linked-row:last-child { border-bottom: 0; }
-.home-linked-actions { display: flex; flex-wrap: wrap; gap: var(--sp-2); }
-.home-linked-actions a.p-btn { text-decoration: none; }
 #app .home-desktop-archive .home-nav-row { width: 100%; }
 .home-archive { height: 100%; overflow: auto; }
 /* Typicals sit in a wrapper the list redraws into; it fills the page as Blocks' panes do. */
@@ -1771,11 +1753,8 @@
 .home-head-actions .home-search input::placeholder,
 .home-detail-actions .home-search input::placeholder { color: var(--ink-muted); font-size: 12px; }
 #app .home-head-actions > .p-btn:disabled { border-color: var(--hairline-mid); }
-/* The search's own clear button, in place of the browser's. */
+/* No browser x in the search, as Survey and Walkthru: the empty list has Clear search. */
 .home-head-search input::-webkit-search-cancel-button { display: none; }
-#app .home-search .home-search-clear { flex: none; width: 20px; height: 20px; margin: 0 -4px 0 0; color: var(--ink-muted); }
-#app .home-search .home-search-clear[hidden] { display: none; }
-#app .home-search .home-search-clear > .ic { width: 12px; height: 12px; }
 .home-search-key {
   flex: none;
   padding: 1px 5px;
@@ -2732,23 +2711,8 @@ html[data-home-undo-open] .home-toast-stack:not(.is-undo) { bottom: calc(84px + 
   .home-dialog-btn { min-height: 44px; }
 }
 
-/* Share / Members, in the frame of Survey's Manage team (ManageTeamModal.jsx). */
 a.home-dialog-btn { display: inline-flex; align-items: center; box-sizing: border-box; text-decoration: none; }
-.home-access-head, .home-access-list li { display: grid; grid-template-columns: 30px minmax(0, 1fr) 103px; gap: 14px; align-items: center; padding: 8px 10px; }
-.home-access-head { margin: 0 -18px; padding: 8px 28px 6px; border-bottom: 1px solid var(--hairline-mid); color: var(--ink-muted); font-size: 11px; font-weight: 600; line-height: 1.4; }
-.home-access-list { display: grid; gap: 2px; max-height: 260px; margin: 0; padding: 6px 0 12px; overflow-y: auto; list-style: none; }
-.home-access-list li { min-height: 50px; box-sizing: border-box; border-radius: 6px; }
 .home-avatar.is-row { flex: none; width: 30px; height: 30px; font-size: 11px; }
-.home-access-who { min-width: 0; overflow: hidden; color: var(--ink); font-size: 13px; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
-.home-access-who > span { color: var(--ink-muted); font-weight: 400; }
-.home-access-role { color: var(--ink-body); }
-.home-access-note { min-height: 86px; box-sizing: border-box; margin: 0; padding: 20px 10px; color: var(--ink-muted); }
-.home-access-link { padding-top: 14px; border-top: 1px solid var(--hairline-mid); }
-.home-access-link h3 { margin: 0 0 8px; color: var(--ink-muted); font-size: 11px; font-weight: 600; }
-.home-access-link > div { display: grid; grid-template-columns: minmax(0, 1fr) 82px; align-items: center; gap: 6px; }
-.home-access-link .home-dialog-field { height: 30px; color: var(--ink-body); font: 12px var(--font-mono); }
-.home-access-link p { margin: 8px 0 0; color: var(--ink-muted); font-size: 11px; }
-.home-access-count { flex: 1; align-self: center; color: var(--ink-muted); font-size: 11px; font-weight: 600; }
 
 /* Help & support (Survey's HelpSupportDialog). */
 .home-help-heading { margin: 14px 0 6px; color: var(--ink); font-size: 12px; font-weight: 600; }

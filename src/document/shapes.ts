@@ -1,5 +1,6 @@
 import { ellipseInBox, ellipseRing, isEllipse, type EllipseGeom } from "./ellipse.ts";
 import { annotationTools } from "./annotationTools.ts";
+import { parsePlacedMark, type PlacedMark } from "./placed-marks.ts";
 import { parseMarkFacts, type MarkFacts } from "./mark-facts.ts";
 import { parseTextBackground, type TextBackground } from "./text-background.ts";
 import { parseFillStyle, type FillStyle } from "./fill-style.ts";
@@ -341,7 +342,7 @@ export type Shape = {
   readonly pin?: ShapePin;
   /** A Wipeout (wipeout.ts): it hides the plan under it, paints at the back, and its outline never prints. */
   readonly wipeout?: true;
-} & MarkFacts;
+} & MarkFacts & PlacedMark;
 
 /** A Shape's pin as shares of its framed box (0.5, 0.5 is the middle). */
 export type ShapePin = { readonly fx: number; readonly fy: number };
@@ -1911,6 +1912,7 @@ export function parseShape(value: unknown): Shape {
       ...parseShapePin(value.pin),
       ...(value.wipeout === true ? { wipeout: true as const } : {}),
       ...parseMarkFacts(value),
+      ...parsePlacedMark(value),
     };
   }
   const xIn = value.xIn;

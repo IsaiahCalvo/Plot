@@ -328,7 +328,7 @@ describe("5. Select mode, as Survey's", () => {
   it("leaves Select mode on Escape and on another page; a row click ticks it there", () => {
     expect(main).toContain("if (homeExtras.selectMode && !document.querySelector(\"dialog[open], [role=dialog][aria-modal=true]\")) {");
     expect(main).toContain("tickHomeRow(path, event.shiftKey);");
-    expect(main).toMatch(/if \(view\) \{\s*setSelectMode\(false\);/);
+    expect(main).toMatch(/setSelectMode\(false\);\s*if \(view\) \{\s*leaveSelecting\(\);/);
   });
 });
 

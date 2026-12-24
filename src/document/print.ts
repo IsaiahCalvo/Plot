@@ -55,6 +55,7 @@ import {
   n,
 } from "./pdf-write.ts";
 import { validatePlotName } from "./names.ts";
+import { pdfMarksOf } from "./pdf-mark-annots.ts";
 import { clipToViewport, drawShapes, drawViewportEdge, drawWipeouts } from "./print-shapes.ts";
 import type { PlanTextBox } from "./plan-text.ts";
 import { loadPlanText } from "./plan-text-read.ts";
@@ -804,7 +805,7 @@ async function writeSheets(document: PrintDocument, sheets: readonly Sheet[], bu
     const sheetNumber = typicalSheetOf(detailHost, typical.id);
     if (sheetNumber && !cableCodes.has(code)) codes.set(code, sheetNumber);
   }
-  const bytes = await writeArchDPdf(built.map((item) => item.page), { pages, layers: document.layers ?? defaultLayers(), title, author: EDC_COMPANY.name, codes });
+  const bytes = await writeArchDPdf(built.map((item) => item.page), { pages, layers: document.layers ?? defaultLayers(), title, author: EDC_COMPANY.name, codes, marks: pdfMarksOf(sheets) });
   const planned = await attachPdfUnderlays(bytes, built.map((item) => item.use));
   // The desk shows the drawing canvas edge to edge. Half size (11x17) is one transform per page at write time (riser decision 11).
   return asOnDesk ? planned : onPaper(planned, setPaper(document));

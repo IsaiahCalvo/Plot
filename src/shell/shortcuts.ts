@@ -50,7 +50,8 @@ function typedTools(): Row[] {
   return (Object.keys(TOOL_FACTS) as DeskTool[]).flatMap((tool) => {
     const { label, key, alias } = TOOL_FACTS[tool];
     const name = key ?? alias;
-    return lettered.has(tool) || !name ? [] : [[label, [typed(name)]] as const];
+    // Hyperlink has a key of its own, listed under Edit.
+    return lettered.has(tool) || tool in KEYMAP || !name ? [] : [[label, [typed(name)]] as const];
   });
 }
 
@@ -90,6 +91,7 @@ export function shortcutGroups(): readonly Group[] {
     {
       title: "Edit",
       rows: [
+        keys("hyperlink"),
         keys("undo"),
         keys("redo"),
         keys("select-all", "Select everything on the page"),

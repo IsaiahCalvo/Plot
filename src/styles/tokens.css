@@ -63,6 +63,9 @@
   /* Selection handles, Survey's look (handleStyle.js): a frame's grabbers are white with a soft
      grey edge and a shadow, a point's grip is white with a blue ring, and a pick takes a light wash. */
   --handle-fill: #ffffff;
+  /* A Hyperlink's box on the desk, and the box it is dragged out with, in Survey's blue. */
+  --link-fill: rgb(0 120 215 / 0.3);
+  --link-wash: rgb(0 120 215 / 0.15);
   /* The round Custom color button, as Survey's: every hue, and a white plus over the color he made (KAL-1001). */
   --hue-ring: conic-gradient(#ff3b30, #ffcc00, #34c759, #00c7ff, #5856d6, #ff2d92, #ff3b30);
   --on-color: #ffffff;
