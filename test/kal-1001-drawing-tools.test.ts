@@ -103,7 +103,7 @@ describe("the settings row over the tools (KAL-1001)", () => {
     expect(openers("arrow")).toEqual(["weight", "opacity", "style", "ends"]);
     expect(openers("line")).toEqual(["weight", "opacity", "style", "ends"]);
     expect(openers("pen")).toEqual(["weight", "opacity"]);
-    expect(openers("text")).toEqual(["opacity"]);
+    expect(openers("text")).toEqual(["weight", "opacity", "style"]);
     expect(styleRowHtml("text")).toContain('aria-label="Text size"');
     for (const tool of ["select", "move", "hatch", "wall"]) expect(styleRowHtml(tool), tool).toBe("");
   });

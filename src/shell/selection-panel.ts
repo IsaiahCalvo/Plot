@@ -31,7 +31,7 @@ import { cableLengthTbd, deviceField, isIpDevice, type Block, type Device } from
 import { ampZones, isAmplifier, isPagingSpeaker, speakerTap, tapWords, zoneKey } from "../document/systems/paging-zones.ts";
 import { tapProblem } from "../document/systems/tap-text.ts";
 import { defaultStroke, geomBox, isTurnedRectangle, type Arrowheads, type Shape, type StrokeStyle } from "../document/shapes.ts";
-import { canCloud, drawsCloud } from "../document/cloud-border.ts";
+import { canCloud, marksRevision } from "../document/cloud-border.ts";
 import { saveState, selection } from "./contracts.ts";
 import { ownSiteSelectAction, titleBlockPanelEdit } from "./title-block-panel.ts";
 import { frontClickAction, frontFieldAction, frontSelectAction } from "./front-panel.ts";
@@ -678,7 +678,7 @@ function shapeBody(document: PlotDocument, sheet: Sheet, shapeId: string): strin
     ${shape.geom.kind === "text" && shape.geom.face ? letterRow(["R", input({ edit: "text-turn", value: String(shape.geom.rotDeg ?? 0), label: "Rotation, degrees clockwise. One line of Text turns about its first letter", unit: "°", numeric: true, data: who })]) : ""}`;
   const arrow = shape.geom.kind === "arrow" ? shape.geom : null;
   // A cloud's revision number, printed in its delta triangle (cloud-delta.ts). Blank shows none.
-  const revisionRow = drawsCloud(shape)
+  const revisionRow = marksRevision(shape)
     ? row("Revision", input({ edit: "shape-revision", kind: "code", value: shape.revision ?? "", label: "Revision number in the cloud's triangle", placeholder: "None", data: who }))
     : "";
   const styleRows = `${styleRowsHtml([shape])}${revisionRow}${arrow ? headRows(shape.id, arrow.heads) : ""}${textBackgroundRowHtml([shape])}`;

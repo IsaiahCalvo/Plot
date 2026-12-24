@@ -1,4 +1,5 @@
 import { cloudOutline } from "./cloud.ts";
+import { cloudFillRing, drawsCloud } from "./cloud-border.ts";
 import { ellipseRing, isEllipse } from "./ellipse.ts";
 import { hasArcs, polylinePath } from "./polyline-arcs.ts";
 import type { Point } from "./geom.ts";
@@ -218,6 +219,8 @@ export function fillRing(shape: Shape): Point[] | null {
   const geom = shape.geom;
   const note = stickyFigure(shape);
   if (note) return note.bubble;
+  const cloud = drawsCloud(shape) ? cloudFillRing(shape) : null;
+  if (cloud) return cloud;
   if (geom.kind === "polyline") return geom.closed && (geom.points.length >= 3 || hasArcs(geom)) ? polylinePath(geom) : null;
   if (geom.kind === "rectangle") {
     const x0 = Math.min(geom.a.xIn, geom.b.xIn);

@@ -591,6 +591,31 @@
   background: transparent;
 }
 
+/* A cloud border draws its own white, inside its bumps: the box's square corners would show past them. */
+.shape-text[data-cloud] {
+  overflow: visible;
+  background: transparent;
+}
+
+.words-cloud {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  pointer-events: none;
+  /* Still shown while its words are typed over (text-edit.ts hides the words' box). */
+  visibility: visible;
+}
+
+.words-cloud-fill {
+  fill: var(--paper);
+}
+
+.shape-text[data-cloud] .shape-text-body {
+  position: relative;
+}
+
 .shape-text[data-bg="none"] .shape-text-body {
   -webkit-text-stroke: 0.4em var(--paper);
   paint-order: stroke fill;

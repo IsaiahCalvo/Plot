@@ -19,6 +19,7 @@ import { sameUnderlaySize } from "./underlay-carry.ts";
 import { parseUnderlayTrace, withShapeFill, withUnderlayTrace, type UnderlayTracePatch } from "./trace.ts";
 import type { PolylineFill } from "./shapes.ts";
 import type { FillStyle } from "./fill-style.ts";
+import { isWords } from "./cloud-border.ts";
 import { withNewShapesBorder, withNewShapesFill, withShapeStyle, type ShapeStyleEdit } from "./fill-style-actions.ts";
 import { drawHatchOn, followBoundHatches } from "./hatch-fill.ts";
 
@@ -987,8 +988,8 @@ export type PlotAction =
   | { readonly type: "addFieldMarks"; readonly sheetId: string; readonly shapes: readonly Shape[] }
   /** Deleted marks put back from History, each at its own place. */
   | { readonly type: "restoreMarks"; readonly sheetId: string; readonly shapes: readonly Shape[] }
-  | { readonly type: "drawText"; readonly sheetId: string; readonly origin: DrawPoint; readonly widthIn?: number; readonly heightIn?: number; readonly text: string; readonly stroke?: Partial<StrokeStyle>; readonly background?: TextBackground; readonly sizePt?: number; readonly align?: "left" | "center"; readonly look?: TextLook }
-  | { readonly type: "drawCallout"; readonly sheetId: string; readonly tip: DrawPoint; readonly knee?: DrawPoint; readonly origin: DrawPoint; readonly widthIn?: number; readonly heightIn?: number; readonly text: string; readonly stroke?: Partial<StrokeStyle>; readonly background?: TextBackground; readonly sizePt?: number; readonly look?: TextLook }
+  | { readonly type: "drawText"; readonly sheetId: string; readonly origin: DrawPoint; readonly widthIn?: number; readonly heightIn?: number; readonly text: string; readonly stroke?: Partial<StrokeStyle>; readonly background?: TextBackground; readonly border?: "cloud"; readonly sizePt?: number; readonly align?: "left" | "center"; readonly look?: TextLook }
+  | { readonly type: "drawCallout"; readonly sheetId: string; readonly tip: DrawPoint; readonly knee?: DrawPoint; readonly origin: DrawPoint; readonly widthIn?: number; readonly heightIn?: number; readonly text: string; readonly stroke?: Partial<StrokeStyle>; readonly background?: TextBackground; readonly border?: "cloud"; readonly sizePt?: number; readonly look?: TextLook }
   | { readonly type: "editShapeText"; readonly sheetId: string; readonly shapeId: string; readonly text: string }
   /**
    * Find and replace words across the job in one step (AutoCAD's FIND with Replace, text-replace.ts):
@@ -3882,7 +3883,7 @@ function applyActionCore(input: {
       const styled = withShapeStyle(current, action.shapeIds, action.style);
       // A border turned to cloud is tagged with the current revision, as a new cloud is.
       const revision = action.style.border === "cloud" ? currentRevision(current, document.issues) : undefined;
-      const tagged = revision ? { ...styled, shapes: styled.shapes.map((shape) => (action.shapeIds.includes(shape.id) && shape.border === "cloud" && !shape.revision ? { ...shape, revision } : shape)) } : styled;
+      const tagged = revision ? { ...styled, shapes: styled.shapes.map((shape) => (action.shapeIds.includes(shape.id) && shape.border === "cloud" && !isWords(shape) && !shape.revision ? { ...shape, revision } : shape)) } : styled;
       return updateSheet(document, action.sheetId, tagged, input.now);
     }
     case "setShapeFill": {
@@ -4509,7 +4510,7 @@ function applyActionCore(input: {
           // Turning a border to cloud tags it with the current revision, as a new cloud is.
           const shape = next.shapes.find((s) => s.id === action.shapeId);
           const revision = currentRevision(sheet, document.issues);
-          return action.border === "cloud" && shape && !shape.revision && revision
+          return action.border === "cloud" && shape && !isWords(shape) && !shape.revision && revision
             ? setCloudRevisionOn(next, { shapeId: action.shapeId, revision })
             : next;
         }),
@@ -4537,11 +4538,11 @@ function applyActionCore(input: {
       }));
     case "drawText":
       return withSheetSelection(document, action.sheetId, input.now, (sheet) => ({
-        sheet: wrapDrawError(() => drawTextOn(sheet, action)),
+        sheet: wrapDrawError(() => withNewShapesBorder(sheet, drawTextOn(sheet, action), action.border, undefined)),
       }));
     case "drawCallout":
       return withSheetSelection(document, action.sheetId, input.now, (sheet) => ({
-        sheet: wrapDrawError(() => drawCalloutOn(sheet, action)),
+        sheet: wrapDrawError(() => withNewShapesBorder(sheet, drawCalloutOn(sheet, action), action.border, undefined)),
       }));
     case "editShapeText":
       return withSheetSelection(document, action.sheetId, input.now, (sheet) => ({

@@ -1,4 +1,4 @@
-import { cloudBorderPaths, drawsCloud } from "./cloud-border.ts";
+import { cloudBorderPaths, drawsCloud, isWords } from "./cloud-border.ts";
 import { bulgeArc, hasArcs, polySegments, type BulgedPolyline } from "./polyline-arcs.ts";
 import { calloutLeaderRuns, headFrom, lineRun, runShortOfEnd, type HeadStyle, type Shape } from "./shapes.ts";
 import { cloudOutline } from "./cloud.ts";
@@ -99,15 +99,18 @@ export function headPath(from: Point, to: Point, weightIn: number, style: HeadSt
   return { ...polyPath(pts, true, style === "openTriangle" ? "stroke" : "fill")!, undashed: true };
 }
 
+/** Survey's scallops, one open stroke each, the same outline the desk paints. */
+export function cloudPrintPaths(shape: Shape): PrintPath[] {
+  return cloudBorderPaths(shape).map((sub) => ({ start: sub.start, segments: sub.segments.map((s) => ({ kind: "C" as const, ...s })), closed: false, paint: "stroke" as const }));
+}
+
 /** Every stroked or filled path the screen paints for this Shape, in viewport inches. */
 export function shapePrintPaths(shape: Shape): PrintPath[] {
   const geom = shape.geom;
   const weight = shape.stroke.weightIn;
   const out: (PrintPath | null)[] = [];
-  if (drawsCloud(shape)) {
-    // Survey's scallops, one open stroke each, the same outline the desk paints.
-    return cloudBorderPaths(shape).map((sub) => ({ start: sub.start, segments: sub.segments.map((s) => ({ kind: "C" as const, ...s })), closed: false, paint: "stroke" as const }));
-  }
+  // Clouded words keep their plain box here: their cloud is drawn with the words (cloudPrintPaths).
+  if (drawsCloud(shape) && !isWords(shape)) return cloudPrintPaths(shape);
   if (geom.kind === "line" || geom.kind === "arrow") {
     const heads = geom.kind === "arrow" ? geom.heads : null;
     const inset = (end: "a" | "b", on: boolean, style: HeadStyle = "solid"): number => (on ? bodyInsetIn(style, weight, headSize(headFrom(geom, end), geom[end], weight), distance(headFrom(geom, end), geom[end])) : 0);

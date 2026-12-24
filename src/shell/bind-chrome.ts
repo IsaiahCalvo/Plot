@@ -1019,6 +1019,9 @@ function watchStripWidth(frame: HTMLElement): void {
       const left = barBox.left - now;
       const overlap = clear > 0 ? right + 8 - stripBox.left : 0;
       if (overlap > 0) shift = -Math.min(Math.ceil(overlap), Math.max(0, Math.floor(left - roomBox.left - 8)));
+      // The settings row stands above the strip, so it may run past the bar, to the canvas's edge (line-card.css).
+      const rowRoom = `${Math.floor(roomBox.right - left - shift - 8)}px`;
+      if (frame.style.getPropertyValue("--row-room") !== rowRoom) frame.style.setProperty("--row-room", rowRoom);
     }
     if (frame.style.getPropertyValue("--strip-w") !== `${clear}px`) frame.style.setProperty("--strip-w", `${clear}px`);
     if (frame.style.getPropertyValue("--dock-lift") !== `${lift}px`) frame.style.setProperty("--dock-lift", `${lift}px`);

@@ -1,4 +1,4 @@
-import { cloudFrame, drawsCloud } from "./cloud-border.ts";
+import { cloudFrame, marksRevision } from "./cloud-border.ts";
 import type { Point } from "./geom.ts";
 import type { Shape } from "./shapes.ts";
 import { sheetRevisionRows } from "./revisions.ts";
@@ -37,7 +37,7 @@ export function cleanRevision(value: unknown): string {
 
 export function cloudDelta(shape: Shape): CloudDelta | null {
   const label = cleanRevision(shape.revision);
-  if (!label || !drawsCloud(shape)) return null;
+  if (!label || !marksRevision(shape)) return null;
   const frame = cloudFrame(shape);
   if (!frame || frame.points.length === 0) return null;
   // The corner farthest down and right; a turned or reshaped cloud still has one.
@@ -101,7 +101,7 @@ export function cloudsFromPastIssues(host: PlotLike & { readonly issues?: readon
   const issued = new Set((host.issues ?? []).map((issue) => cleanRevision(issue.number)).filter(Boolean));
   if (issued.size === 0) return [];
   return setSheets(host).flatMap((sheet) => {
-    const old = sheet.shapes.filter(drawsCloud).map((shape) => cleanRevision(shape.revision)).filter((revision) => issued.has(revision));
+    const old = sheet.shapes.filter(marksRevision).map((shape) => cleanRevision(shape.revision)).filter((revision) => issued.has(revision));
     return old.length ? [{ sheetId: sheet.id, number: drawingNumber(sheet.id), revisions: [...new Set(old)], count: old.length }] : [];
   });
 }
@@ -116,7 +116,7 @@ export function pastCloudActions(host: PlotLike & { readonly issues?: readonly {
   if (!revision || issued.size === 0) return [];
   return setSheets(host).flatMap((sheet) =>
     sheet.shapes
-      .filter((shape) => drawsCloud(shape) && issued.has(cleanRevision(shape.revision)))
+      .filter((shape) => marksRevision(shape) && issued.has(cleanRevision(shape.revision)))
       .map((shape) => ({ type: "setCloudRevision" as const, sheetId: sheet.id, shapeId: shape.id, revision })),
   );
 }
@@ -134,7 +134,7 @@ export function pastCloudRemovals(host: PlotLike & { readonly issues?: readonly 
   const issued = new Set((host.issues ?? []).map((issue) => cleanRevision(issue.number)).filter(Boolean));
   if (issued.size === 0) return [];
   return setSheets(host).flatMap((sheet) => {
-    const old = sheet.shapes.filter((shape) => drawsCloud(shape) && issued.has(cleanRevision(shape.revision)));
+    const old = sheet.shapes.filter((shape) => marksRevision(shape) && issued.has(cleanRevision(shape.revision)));
     const drawn = old.filter((shape) => shape.geom.kind === "cloud");
     const bordered = old.filter((shape) => shape.geom.kind !== "cloud");
     return [

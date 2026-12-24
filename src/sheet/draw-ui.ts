@@ -24,7 +24,7 @@ import { toolSettings } from "./tool-settings-client.ts";
 import { ellipseInBox, squareBoxEnd } from "../document/ellipse.ts";
 import { arcFromConstruction, ellipseFromConstruction, type ArcConstruction, type CircleConstruction, type Shape, type ShapeGeom, type StrokeStyle } from "../document/shapes.ts";
 import { cloudOutline } from "../document/cloud.ts";
-import { cloudBorderD, drawsCloud } from "../document/cloud-border.ts";
+import { cloudBorderD, cloudFillD, drawsCloud, isWords } from "../document/cloud-border.ts";
 import { withCloudBump } from "../document/cloud-bump.ts";
 import { cloudDeltaSvg } from "../document/cloud-delta.ts";
 import { PLAN_CASING_IN, planNeedsCasing } from "../document/underlay-display.ts";
@@ -35,7 +35,7 @@ import { edgeSnap, warmEdgeField } from "./trace-edge-cache.ts";
 
 
 import { boxCorners, linkLines, stickyFigure } from "../document/placed-marks.ts";
-import { textBackgroundOf, textBordered } from "../document/text-background.ts";
+import { hasBorder, textBackgroundOf, textBordered } from "../document/text-background.ts";
 import { osmCreditSvg, shapeFillSvg } from "../document/print-fill.ts";
 import { shapesUnderWalls } from "../document/fill-paint.ts";
 import { textCentered, textRegular, textSideOf } from "../document/text-size.ts";
@@ -999,7 +999,8 @@ export function svgForShape(shape: Shape, px: number, selected: boolean, zoom = 
     const deg = shapeTurnDeg(shape);
     const tf = deg ? ` transform="rotate(${deg} ${x + w / 2} ${y + h / 2})"` : "";
     // White with border and Border only draw the outline; None and White draw none.
-    visible = textBordered(geom) ? `<rect ${attrs} x="${x}" y="${y}" width="${w}" height="${h}"${tf} />` : "";
+    // A cloud goes with the words (wordsCloudSvg); one still being drawn has no words layer yet.
+    visible = drawsCloud(shape) ? (shape.id === "draft" ? `<path ${attrs} d="${cloudBorderD(shape, px)}" />` : "") : textBordered(geom) ? `<rect ${attrs} x="${x}" y="${y}" width="${w}" height="${h}"${tf} />` : "";
     // A label turned up a wire (Detach) is hit by its turned box, as it shows.
     extras = geom.kind === "text" && geom.face && geom.rotDeg
       ? `<path ${hit} d="${pathFromPoints(textCorners(geom), px, true)}" />`
@@ -1014,7 +1015,7 @@ export function svgForShape(shape: Shape, px: number, selected: boolean, zoom = 
       }
     }
   }
-  if (drawsCloud(shape)) {
+  if (drawsCloud(shape) && !isWords(shape)) {
     // The cloud border replaces the plain outline; the old outline still takes clicks.
     // A traced outline keeps its fill and its map credit under the cloud.
     visible = `${shapeFillSvg(shape, px)}<path ${attrs} d="${cloudBorderD(shape, px)}" />${osmCreditSvg(shape, px)}${cloudDeltaSvg(shape, px)}`;
@@ -1177,7 +1178,11 @@ function shapeCasingsSvg(sheet: Sheet, px: number, zoom: number, skip: ReadonlyS
       if (shape.geom.kind === "symbol") {
         return symbolCasingSvg(shape, px, width);
       }
-      const mark = svgForShape(shape, px, false, zoom, false).replace(/^<g class="shape-mark\s*" data-shape-id="[^"]*"( data-wipeout)?>/, "<g>");
+      const deg = isWords(shape) ? shapeTurnDeg(shape) : 0;
+      const box = shape.geom.kind === "text" ? shape.geom : null;
+      const turn = deg && box ? ` transform="rotate(${deg} ${(box.origin.xIn + box.widthIn / 2) * px} ${(box.origin.yIn + box.heightIn / 2) * px})"` : "";
+      const words = isWords(shape) && drawsCloud(shape) ? `<path class="shape-stroke" fill="none" d="${cloudBorderD(shape, px)}"${turn} />` : "";
+      const mark = words + svgForShape(shape, px, false, zoom, false).replace(/^<g class="shape-mark\s*" data-shape-id="[^"]*"( data-wipeout)?>/, "<g>");
       return fadedSvg(`<g class="plan-casing" style="--cw:${width}px">${mark}</g>`, deskFade(shape.layerId));
     })
     .join("");
@@ -1280,6 +1285,14 @@ export function renderWipeoutLayerHtml(input: { sheet: Sheet; selection: PlotSel
   return `<svg class="shape-layer wipeout-layer" data-wipeout-layer viewBox="0 0 ${view.w * input.pxPerIn} ${view.h * input.pxPerIn}" aria-hidden="true">${marks}</svg>`;
 }
 
+/** The cloud round a Text box or a Callout's words, under them in their own box, so it turns and stacks with them as it prints. */
+function wordsCloudSvg(shape: Shape, px: number): string {
+  if (!isWords(shape) || !drawsCloud(shape)) return "";
+  const geom = shape.geom as Extract<Shape["geom"], { kind: "text" | "callout" }>;
+  const fill = textBackgroundOf(geom) === "border" ? `<path class="words-cloud-fill" d="${cloudFillD(shape, px)}" />` : "";
+  return `<svg class="words-cloud" viewBox="${geom.origin.xIn * px} ${geom.origin.yIn * px} ${geom.widthIn * px} ${geom.heightIn * px}" aria-hidden="true">${fill}<path ${strokeAttrs(shape.stroke, px, INK_ZOOM, true)} class="shape-stroke" d="${cloudBorderD(shape, px)}" /></svg>`;
+}
+
 export function renderTextLayerHtml(input: {
   sheet: Sheet;
   selection: PlotSelection;
@@ -1312,7 +1325,7 @@ export function renderTextLayerHtml(input: {
       const see = shape.stroke.opacity !== undefined && shape.stroke.opacity < 1 ? ` data-see style="--text-opacity:${shape.stroke.opacity}"` : "";
       // A plan note set regular, as the PDF sets it (UI audit 22).
       const weight = textRegular(geom) ? ` data-weight="regular"` : "";
-      return `<div class="shape-text ${selected.has(shape.id) ? "is-selected" : ""}"${geom.kind === "text" ? " data-plan-words" : ""} data-bg="${textBackgroundOf(geom)}"${face}${weight} data-text-shape="${escapeAttr(shape.id)}" style="left:${geom.origin.xIn * input.pxPerIn}px;top:${geom.origin.yIn * input.pxPerIn}px;width:${geom.widthIn * input.pxPerIn}px;height:${geom.heightIn * input.pxPerIn}px${lifted}${sized}${inked}${tag}${turned}${fadeCss(deskFade(shape.layerId))}"><div class="shape-text-body"${see}>${escapeHtml(geom.text)}</div></div>`;
+      return `<div class="shape-text ${selected.has(shape.id) ? "is-selected" : ""}"${geom.kind === "text" ? " data-plan-words" : ""} data-bg="${textBackgroundOf(geom)}"${drawsCloud(shape) ? " data-cloud" : ""}${face}${weight} data-text-shape="${escapeAttr(shape.id)}" style="left:${geom.origin.xIn * input.pxPerIn}px;top:${geom.origin.yIn * input.pxPerIn}px;width:${geom.widthIn * input.pxPerIn}px;height:${geom.heightIn * input.pxPerIn}px${lifted}${sized}${inked}${tag}${turned}${fadeCss(deskFade(shape.layerId))}">${wordsCloudSvg(shape, input.pxPerIn)}<div class="shape-text-body"${see}>${escapeHtml(geom.text)}</div></div>`;
     })
     .join("");
   return `<div class="text-layer" data-text-layer>${boxes}</div>`;
@@ -1453,9 +1466,9 @@ function typedLeaderSvg(typed: { tip: Point; origin: Point }, stroke: StrokeStyl
 
 /** The fill and the cloud border the annotation being drawn will have, so it looks as it will. */
 function draftLookOf(tool: DrawTool): Pick<Shape, "fill" | "border"> {
-  if (tool !== "rectangle" && tool !== "circle" && tool !== "polygon" && tool !== "cloud") return {};
-  const { fill, border } = paintForTool(toolSettings(), tool);
-  return { ...(fill ? { fill } : {}), ...(border && tool !== "cloud" ? { border } : {}) };
+  if (tool !== "rectangle" && tool !== "circle" && tool !== "polygon" && tool !== "cloud" && tool !== "text" && tool !== "callout") return {};
+  const { fill, border, background } = paintForTool(toolSettings(), tool);
+  return { ...(fill ? { fill } : {}), ...(border && tool !== "cloud" && hasBorder(background) ? { border } : {}) };
 }
 
 /** The heads the Line or Arrow tool puts on what it draws next. */

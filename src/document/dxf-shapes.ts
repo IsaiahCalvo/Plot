@@ -1,3 +1,4 @@
+import { drawsCloud } from "./cloud-border.ts";
 import { cloudDelta } from "./cloud-delta.ts";
 import { bulgesOf, hasArcs } from "./polyline-arcs.ts";
 import { dimensionTextWidthIn } from "./dimension.ts";
@@ -8,7 +9,7 @@ import { fillOf, fillRing } from "./fill-style.ts";
 import type { Point } from "./geom.ts";
 import { hatchPattern } from "./hatch.ts";
 import { letterLayoutOf } from "./letter-line.ts";
-import { shapePrintPaths, type PrintPath } from "./print-shape-geometry.ts";
+import { cloudPrintPaths, shapePrintPaths, type PrintPath } from "./print-shape-geometry.ts";
 import { SHAPE_TEXT_PAD_X_IN, SHAPE_TEXT_PAD_Y_IN } from "./print-text.ts";
 import { boxTurnCorners, shapeTurnDeg, turnPoint, turnsAsBox, type PolylineGeom, type Shape } from "./shapes.ts";
 import { parseSymbolPath, symbolMapper } from "./symbols.ts";
@@ -125,7 +126,12 @@ function wordsEntities(shape: Shape, ctx: DxfShapeCtx): DxfEntity[] {
   if (geom.kind !== "text" && geom.kind !== "callout") return [];
   const out: DxfEntity[] = [];
   const { layer } = ctx.look(shape);
-  if (textBordered(geom)) {
+  if (drawsCloud(shape)) {
+    // The bumps turn with the box.
+    const middle = { xIn: geom.origin.xIn + geom.widthIn / 2, yIn: geom.origin.yIn + geom.heightIn / 2 };
+    const deg = shapeTurnDeg(shape);
+    out.push(...pathEntities(cloudPrintPaths(shape), shape, deg ? { ...ctx, to: (p) => ctx.to(turnPoint(p, deg, middle)) } : ctx));
+  } else if (textBordered(geom)) {
     const o = geom.origin;
     const corners = [o, { xIn: o.xIn + geom.widthIn, yIn: o.yIn }, { xIn: o.xIn + geom.widthIn, yIn: o.yIn + geom.heightIn }, { xIn: o.xIn, yIn: o.yIn + geom.heightIn }];
     out.push({ ...ctx.look(shape, true), kind: "polyline", points: (turnsAsBox(shape) ? boxTurnCorners(shape) : corners).map(ctx.to), closed: true });

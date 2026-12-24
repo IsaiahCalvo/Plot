@@ -6,6 +6,16 @@
   padding: 5px 9px;
 }
 
+/* A Text box's or a Callout's settings need more than the bar's 578: the last pill hung off the row's end
+   (KAL-1001). The row is as wide as they are, up to the canvas's edge, and takes a second line past that. */
+.desk-stack:not(.is-phone) .command-stack .style-row {
+  flex: none;
+  flex-wrap: wrap;
+  max-width: max(100%, var(--row-room, 100%));
+  height: auto;
+  min-height: var(--h-bar);
+}
+
 .style-row .seg-rule {
   margin: 0 3px;
 }
