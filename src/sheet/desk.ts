@@ -2834,7 +2834,8 @@ export function bindDesk(input: {
    */
   const planScroll = (): { left: number; top: number } => ({ left: -vpCam.xIn * camera.zoom * PX_PER_IN, top: -vpCam.yIn * camera.zoom * PX_PER_IN });
   const panGlide = createPanGlide({
-    onSettle: (reason) => panRests(reason === "cancelled"),
+    // Any other reason is a glide cut short by a new touch.
+    onSettle: (reason) => panRests(!["settled", "external-scroll", "gone"].includes(reason)),
     alive: () => desk.isConnected,
     getScroll: () => (planMoves() ? planScroll() : { left: desk.scrollLeft, top: desk.scrollTop }),
     scrollBy: (dx, dy) => {
