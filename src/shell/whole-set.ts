@@ -31,6 +31,7 @@ import {
   stepPage,
   writeWholeSet,
   zoomAbout,
+  sectionNameAt,
   type Arrange,
   type BoardCam,
   type Cover,
@@ -295,7 +296,7 @@ function syncPages(document: PlotDocument): void {
   }
 }
 
-/** One small name per Section beside its first row in the grid: "B · Floor Plans", or "B" when zoomed far out. */
+/** One name per Section over its first page in the grid: "B · Floor plans", at every zoom. */
 function syncSectionLabels(document: PlotDocument): void {
   while (sectionEls.length > sectionSpots.length) sectionEls.pop()!.remove();
   sectionSpots.forEach((spot, at) => {
@@ -308,24 +309,23 @@ function syncSectionLabels(document: PlotDocument): void {
       sectionEls.push(el);
     }
     const title = document.sections.find((section) => section.letter === spot.section)?.title ?? "";
-    el.dataset.letter = spot.section;
-    el.dataset.title = title ? `${spot.section} · ${title}` : spot.section;
+    const words = title ? `${spot.section} · ${title}` : spot.section;
+    if (el.textContent !== words) el.textContent = words;
   });
 }
 
 function placeSectionLabels(): void {
   if (!cam) return;
+  const { zoom, x, y } = cam;
+  const name = sectionNameAt(zoom);
   sectionSpots.forEach((spot, at) => {
     const el = sectionEls[at];
     if (!el) return;
-    const margin = spot.w * cam!.zoom;
-    const width = margin - 12;
-    const words = width >= 96 ? el.dataset.title ?? "" : el.dataset.letter ?? "";
-    if (el.textContent !== words) el.textContent = words;
-    // Zoomed far out the margin is as thin as the letter: it sits against the margin's left edge, clear of the page.
-    const inset = Math.max(-3, Math.min(4, margin - 16));
-    el.style.transform = `translate(${Math.round(cam!.x + spot.x * cam!.zoom + inset)}px, ${Math.round(cam!.y + spot.y * cam!.zoom)}px)`;
-    el.style.maxWidth = `${Math.max(12, Math.round(width))}px`;
+    el.hidden = !name;
+    if (!name) return;
+    el.style.transform = `translate(${Math.round(x + spot.x * zoom)}px, ${Math.round(y + spot.y * zoom) - name.up}px) translateY(-100%)`;
+    el.style.maxWidth = `${Math.max(0, Math.round(spot.w * zoom))}px`;
+    el.style.maxHeight = `${name.height}px`;
   });
 }
 
