@@ -209,6 +209,7 @@ import { missingPlotWords, plotPathForBoot, sessionPathOk } from "./document/boo
 import { viewportWorldToLocal } from "./sheet/viewport-camera.ts";
 import { cameraFor, bindDesk, releaseDesk, enterTracking, forgetDeskViews, mainViewportViews, onPlanViewLeft, onViewportViewMoved, viewCommits, seedViewportViews, viewportCamFor, rebindDockControls, layerZoomFor, repaintShapeLayers, stashUnderlayGraphic, switchDeskMode, updateDeskLive, repaintPickFrame } from "./sheet/desk.ts";
 import { isPlainMode, setDockMode, skeletonInMode, stripSlot, withoutTitleEdit } from "./shell/mode-paint.ts";
+import { endJobOpening, showJobOpening } from "./shell/job-opening.ts";
 import { bindDeskScope, releaseDeskScope } from "./shell/bind-scope.ts";
 import { applyChromeEdits, applyStripEdits, caughtUp, chromeEdits, chromeShapeDiff, onlyAttrs, onlyToolDiffers, onlyWords, splitDesk, splitStrip, WORD_ATTRS } from "./shell/sheet-paint.ts";
 import { repaintViewCones } from "./sheet/view-cone-layer.ts";
@@ -11976,6 +11977,7 @@ async function openJob(relativePath: string): Promise<void> {
   state.renameError = "";
   state.busy = true;
   render();
+  if (!state.document) showJobOpening(relativePath);
   try {
     await flushPendingFieldSave();
     const opened = await api<PlotResponse>("/api/plots/open", {
@@ -12049,6 +12051,7 @@ async function openJob(relativePath: string): Promise<void> {
   } finally {
     state.busy = false;
     render();
+    endJobOpening(Boolean(state.document));
   }
 }
 
