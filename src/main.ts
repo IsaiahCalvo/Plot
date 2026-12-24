@@ -3593,10 +3593,10 @@ function paintAccountMenu(confirm: boolean): void {
   (confirm ? accountMenuEl()?.querySelector<HTMLElement>("[data-home-signout-cancel]") : accountMenuEl()?.querySelector<HTMLElement>("[data-home-signout]"))?.focus({ preventScroll: true });
 }
 
-function bindAccountMenu(layout: HTMLElement): void {
+function bindAccountMenu(layout: HTMLElement | Document, within = ""): void {
   layout.addEventListener("click", (event) => {
     const target = event.target instanceof Element ? event.target : null;
-    if (!target) return;
+    if (!target?.closest(`${within}[data-home-profile]`)) return;
     if (target.closest("[data-home-profile-chip]")) {
       if (accountMenuEl()) closeAccountMenu(false);
       else openAccountMenu((event as MouseEvent).detail === 0);
@@ -3623,7 +3623,7 @@ function bindAccountMenu(layout: HTMLElement): void {
   });
   layout.addEventListener("keydown", (event) => {
     const menu = accountMenuEl();
-    if (!menu || !(event.target instanceof Element) || !event.target.closest("[data-home-profile]")) return;
+    if (!menu || !(event instanceof KeyboardEvent) || !(event.target instanceof Element) || !event.target.closest(`${within}[data-home-profile]`)) return;
     const rows = accountRows();
     const at = rows.indexOf(document.activeElement as HTMLElement);
     if (event.key === "Escape") {
@@ -12252,7 +12252,7 @@ function installHeaderAccount(): void {
     if (suiteState().ready && !suiteState().email) return "Saved on this device";
     return sharedSaveWord(synced, navigator.onLine && !suiteState().problem.startsWith("Offline"));
   });
-  setAccountSource(() => ({ available: suiteAvailable(), email: suiteState().email, firstName: suiteState().firstName ?? "", lastName: suiteState().lastName ?? "" }));
+  setAccountSource(() => ({ available: suiteAvailable(), email: suiteState().email, firstName: suiteState().firstName ?? "", lastName: suiteState().lastName ?? "", userId: suiteState().userId, name: suiteState().name }));
   document.addEventListener("click", (event) => {
     const target = event.target instanceof Element ? event.target : null;
     if (target?.closest("[data-phone-export-pdf]")) void exportProject("pdf");
@@ -12273,10 +12273,16 @@ function installHeaderAccount(): void {
     },
     export: (format) => void exportProject(format),
     canExportCad: () => Boolean(state.selectedSheetId && dxfOffered(state.selectedSheetId)),
-    signIn: () => openSignIn(),
-    signOut: () => signOutNow(),
-    connectedAccounts: () => openConnectedAccounts(),
-    settings: () => openSettings(),
+  });
+  // Your picture at the foot of an open job's rail opens Home's own menu (rail-foot.ts, KAL-999).
+  bindAccountMenu(document, "[data-app-frame] ");
+  document.addEventListener("click", (event) => {
+    const row = event.target instanceof Element ? event.target.closest("[data-app-frame] .home-profile-menu [role=menuitem]") : null;
+    if (!row || row.matches("[data-home-signout]")) return;
+    closeAccountMenu(false);
+    if (row.matches("[data-home-settings]")) openSettings();
+    else if (row.matches("[data-home-storage]")) openConnectedAccounts();
+    else if (row.matches("[data-home-desktop-app]")) window.open("/desktop-app.html", "_blank", "noopener");
   });
   markPlotBuild();
   installSettingsWindow({

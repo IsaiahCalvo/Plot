@@ -1,8 +1,8 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { applyAction, createProject } from "../src/document/model.ts";
 import { pageRailHtml } from "../src/shell/page-rail.ts";
-import { headActionsHtml, issueButtonHtml, propsPanelButtonsHtml, rightStripHtml } from "../src/shell/context-rail.ts";
-import { collapseProps, expandProps, propsBodyShown, propsFold, resetPropsFold, setPropsOpen, toggleProps } from "../src/shell/props-fold.ts";
+import { headActionsHtml, issueButtonHtml, renderPropsHeaderHtml, rightStripHtml } from "../src/shell/context-rail.ts";
+import { expandProps, propsBodyShown, propsFold, resetPropsFold, setPropsOpen, toggleProps } from "../src/shell/props-fold.ts";
 import { selectionBarButtons } from "../src/sheet/selection-bar-html.ts";
 import { iconNames } from "../src/shell/icons.ts";
 
@@ -28,14 +28,14 @@ describe("the panel is docked and opens and shuts from its strip", () => {
     expect(propsBodyShown(propsFold.get())).toBe(true);
   });
 
-  it("the strip's button shuts it and opens it again; Collapse and Expand menu do the same", () => {
+  it("the strip's button shuts it and opens it again; Expand menu opens it too", () => {
     toggleProps();
     expect(propsBodyShown(propsFold.get())).toBe(false);
     expect(rightStripHtml(false)).toContain('data-props-toggle aria-pressed="false" aria-label="Show properties"');
     toggleProps();
     expect(propsBodyShown(propsFold.get())).toBe(true);
     expect(rightStripHtml(true)).toContain('aria-pressed="true"');
-    collapseProps();
+    toggleProps();
     expect(propsFold.get().open).toBe(false);
     expandProps();
     expect(propsFold.get().open).toBe(true);
@@ -54,11 +54,11 @@ describe("the panel is docked and opens and shuts from its strip", () => {
     }
   });
 
-  it("has a Collapse button on the name's line and no float or pin", () => {
-    const html = propsPanelButtonsHtml();
-    expect(html).toContain('data-props-collapse aria-label="Collapse panel"');
-    expect(html).not.toContain("data-props-pin");
-    expect(html).not.toContain("data-props-expand-menu");
+  // Isaiah, 2026-12-24: two collapse buttons side by side made no sense. The strip's one stays.
+  it("has one collapse button, the strip's, and no float or pin", () => {
+    const head = renderPropsHeaderHtml({ document: job(), busy: false });
+    expect(head).not.toContain("data-props-");
+    expect((head + rightStripHtml(true)).match(/data-props-(?:toggle|collapse)/g)).toEqual(["data-props-toggle"]);
   });
 
   it("puts Survey's Expand menu at the end of the selection bar while the panel is shut", () => {
