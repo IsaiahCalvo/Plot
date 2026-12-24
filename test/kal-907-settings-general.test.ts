@@ -235,8 +235,11 @@ describe("Settings > General, Survey's sizes (AccountSettings.css, ButtonGroup.c
   });
 
   it("the pressed step is Survey's in each theme: raised-2 in light, ground in dark", () => {
-    expect(rule("[data-settings-window]")).toContain("--set-pressed: var(--fill-2);");
-    expect(rule('html[data-theme="dark"] [data-settings-window]')).toContain("--set-pressed: var(--pressed);");
+    // It is the app's own press now (KAL-1001), so Settings names no press of its own.
+    expect(css).not.toContain("--set-pressed");
+    const [light, dark] = readFileSync("src/styles/tokens.css", "utf8").split("color-scheme: dark;");
+    expect(light).toContain("--pressed: #ebebeb;");
+    expect(dark).toContain("--pressed: #131315;");
   });
 
   it("Plot's old Profile picture and the large Appearance control are gone", () => {
