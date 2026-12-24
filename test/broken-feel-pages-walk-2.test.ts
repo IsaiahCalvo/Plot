@@ -132,6 +132,8 @@ describe("keys on the pages Plot draws, in the browser (2)", () => {
     const steps = (): Promise<number> => page.evaluate(() => document.querySelectorAll("[data-left-panel-host] .hl-row").length);
     await drawRectangles(page, [-200, 100]);
     await page.locator('[data-left-panel="history"]').click();
+    // The panel opens on who changed what, as Survey's does (KAL-1001); the steps are the tab beside it.
+    await page.locator('[data-left-panel-host] [data-dh-tab="steps"]').click();
     await page.waitForFunction(() => document.querySelectorAll("[data-left-panel-host] .hl-row").length === 3);
     // Enter on the first rectangle's step goes back to it, and the keys stay in the list.
     await page.locator("[data-left-panel-host] .hl-row").nth(1).focus();
@@ -185,7 +187,8 @@ describe("keys on the pages Plot draws, in the browser (2)", () => {
     await page.waitForFunction(() => document.querySelectorAll('[data-left-panel-host] .ml-row[aria-pressed="true"]').length === 3, undefined, { timeout: 5000 });
     await row(1).click({ modifiers: ["Control"] });
     await page.waitForFunction(() => document.querySelectorAll('[data-left-panel-host] .ml-row[aria-pressed="true"]').length === 2, undefined, { timeout: 5000 });
-    expect(await pressed()).toBe("101");
+    // Every Page's marks are listed, as in Survey (KAL-1001): the open Page's three are first, and no other is picked.
+    expect(await pressed()).toMatch(/^1010*$/);
     expect(await page.evaluate(() => document.querySelectorAll("[data-desk]:not(.sp-desk) .shape-mark.is-selected").length)).toBe(2);
     await row(1).click({ modifiers: ["Control"] });
     await page.waitForFunction(() => document.querySelectorAll('[data-left-panel-host] .ml-row[aria-pressed="true"]').length === 3, undefined, { timeout: 5000 });
@@ -403,7 +406,12 @@ describe("keys on the pages Plot draws, in the browser (2)", () => {
     await page.locator(".props-panel button:visible, .props-panel a:visible").filter({ hasText: "Blocks home here" }).first().click();
     const wall = page.locator(".closet-card [data-closet-wall]");
     await wall.focus();
+    // The arrow opens the list, as Survey's fields do (KAL-1001); the next one moves in it and Enter picks.
     await page.keyboard.press("ArrowDown");
+    await page.waitForSelector(".lc-row");
+    expect(await wall.inputValue()).toBe("new");
+    await page.keyboard.press("ArrowDown");
+    await page.keyboard.press("Enter");
     await page.waitForFunction(() => /^Undo Closet setting/.test(document.querySelector("[data-history=undo]")?.getAttribute("aria-label") ?? ""));
     // The desk's paint took the keys to the plan while the card stayed up.
     await page.waitForTimeout(600);
@@ -844,7 +852,11 @@ describe("keys on the pages Plot draws, in the browser (2)", () => {
     await tools.nth(1).focus();
     // The dock says role="toolbar", but an arrow on it did nothing, or nudged the picked Device.
     await page.keyboard.press("ArrowRight");
+    // Select has its own arrow now (Lasso and Text Select, KAL-1001), as Pen and the rest do, so it comes before Pen.
+    expect(await page.evaluate(() => document.activeElement?.getAttribute("aria-label"))).toBe("Select tools");
+    await page.keyboard.press("ArrowRight");
     expect(await page.evaluate(() => document.activeElement?.getAttribute("aria-label"))).toBe(second);
+    await page.keyboard.press("ArrowLeft");
     await page.keyboard.press("ArrowLeft");
     await page.keyboard.press("ArrowLeft");
     await page.keyboard.press("End");

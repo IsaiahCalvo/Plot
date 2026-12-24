@@ -48,7 +48,7 @@ function watch(selector: string, frames: number, token: { on: boolean }): void {
 }
 
 /** Lists whose rows keep the keys when pressed: the steps of the History panel and the Markups list. */
-const KEPT_ROWS = ".hl-row, .ml-row";
+const KEPT_ROWS = ".hl-row, .dh-row, .ml-row";
 
 /**
  * A paint rebuilds the left panel's lists. The row with the keys comes back
@@ -127,8 +127,9 @@ function keepPaneButton(active: HTMLElement): () => void {
   // A button clicked with the mouse holds the keys only by the browser's habit: the desk may take them (the
   // tab-start rule). A press that opened another Sheet hands them to that page, as a dialog does (fault 79).
   // Next explicitly focuses Blocks search, even with a pointer. Placing a plan
-  // can finish saving just afterwards and replace the focused input.
-  const search = active instanceof HTMLInputElement && active.matches("[data-stencil-search], [data-library-search]") ? active : null;
+  // can finish saving just afterwards and replace the focused input. Search text too: the plan's words
+  // read late painted under him, and the select below threw away the letters he had typed.
+  const search = active instanceof HTMLInputElement && active.matches("[data-stencil-search], [data-library-search], [data-find] input") ? active : null;
   if ((!pane && !card) || (lastInput !== "key" && !search)) return () => {};
   const start = search?.selectionStart;
   const end = search?.selectionEnd;

@@ -1,6 +1,7 @@
 import { drawingNumber, isInSet } from "../document/sheet.ts";
 import type { PlotDocument } from "../document/model.ts";
 import { isPatchingSheet } from "../document/patching.ts";
+import { pagePictureHtml, pagePicturesOn } from "./page-pictures.ts";
 import { icon } from "../shell/icons.ts";
 
 function esc(value: string): string {
@@ -22,6 +23,7 @@ export const GRIP = `<svg class="ic" width="14" height="14" viewBox="0 0 24 24" 
  */
 export function renderSheetsListHtml(input: { document: PlotDocument; selectedSheetId: string | null; busy?: boolean }): string {
   const sections = input.document.sections;
+  const pictures = pagePicturesOn();
   // An empty Section that shares its name with one that has Pages hides: two "Schedules" groups read as a mistake (KAL-614).
   const named = new Set(sections.filter((section) => section.sheets.length > 0).map((section) => section.title.trim().toLowerCase()));
   const groups = sections
@@ -40,7 +42,7 @@ export function renderSheetsListHtml(input: { document: PlotDocument; selectedSh
           <div class="sl-item${draft ? " is-draft" : ""}" data-sheet-row="${esc(sheet.id)}" data-patching="${patching}"${draft ? " data-draft" : ""}>
             ${grip}
             <button type="button" class="sl-row" data-open-sheet="${esc(sheet.id)}" aria-current="${current}" title="${esc(tip)}" aria-keyshortcuts="Delete F2 Alt+ArrowUp Alt+ArrowDown">
-              <span class="sl-id num">${esc(drawingNumber(sheet.id))}</span>
+              ${pictures ? pagePictureHtml(sheet) : ""}<span class="sl-id num">${esc(drawingNumber(sheet.id))}</span>
               <span class="sl-title">${esc(title)}</span>${draft ? `<span class="sl-draft">Draft</span>` : ""}
             </button>
             <button type="button" class="sl-more" data-sheet-more aria-haspopup="menu" aria-label="More for ${esc(drawingNumber(sheet.id))}" title="Rename, move, duplicate, delete">${icon("more", 14)}</button>
@@ -57,5 +59,5 @@ export function renderSheetsListHtml(input: { document: PlotDocument; selectedSh
         </div>`;
     })
     .join("");
-  return `<div class="sl" data-sheets-list>${groups || `<p class="sl-empty">This Project has no Pages yet.</p>`}</div>`;
+  return `<div class="sl${pictures ? " has-pictures" : ""}" data-sheets-list>${groups || `<p class="sl-empty">This Project has no Pages yet.</p>`}</div>`;
 }

@@ -32,7 +32,7 @@ describe("the eraser's settings", () => {
     const made = applyAction({ document: createProject({ name: "Eraser" }), action: { type: "createSheet", section: "B", buildingFloor: 1 } });
     const drawn = applyAction({ document: made, action: { type: "drawLine", sheetId: "B1", a: { xIn: 2, yIn: 2 }, b: { xIn: 6, yIn: 2 } } });
     const swipe = [{ xIn: 3, yIn: 2.4 }, { xIn: 4, yIn: 2.4 }];
-    const left = (radiusIn: number) => findSheet(applyAction({ document: drawn, action: { type: "partialErase", sheetId: "B1", path: swipe, radiusIn } }), "B1")!.shapes.length;
+    const left = (radiusIn: number) => findSheet(applyAction({ document: drawn, action: { type: "partialErase", sheetId: "B1", path: swipe, radiusIn, whole: true } }), "B1")!.shapes.length;
     expect(left(10 / 72)).toBe(1);
     expect(left(40 / 72)).toBe(0);
   });

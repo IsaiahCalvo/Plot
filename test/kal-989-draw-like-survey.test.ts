@@ -26,12 +26,12 @@ describe("KAL-989: Plot's eraser works as Survey's", () => {
     expect(shapes(next).some((shape) => shape.geom.kind === "line")).toBe(true);
   });
 
-  it("takes any other mark whole, and lights the same marks during the drag", () => {
+  it("takes any other mark whole with Full, and lights the same marks during the drag", () => {
     const document = sheetWith();
     const path = [{ xIn: 6, yIn: 7.5 }, { xIn: 6, yIn: 8.5 }];
     const line = shapes(document).find((shape) => shape.geom.kind === "line")!;
-    expect(erasedWhole(findSheet(document, "B1")!, path)).toEqual([line.id]);
-    expect(shapes(applyAction({ document, action: { type: "partialErase", sheetId: "B1", path } })).map((shape) => shape.geom.kind)).toEqual(["pen"]);
+    expect(erasedWhole(findSheet(document, "B1")!, path, true)).toEqual([line.id]);
+    expect(shapes(applyAction({ document, action: { type: "partialErase", sheetId: "B1", path, whole: true } })).map((shape) => shape.geom.kind)).toEqual(["pen"]);
   });
 
   it("changes nothing when the drag meets no mark", () => {
@@ -42,9 +42,9 @@ describe("KAL-989: Plot's eraser works as Survey's", () => {
 });
 
 describe("KAL-989: drawing as in Survey", () => {
-  it("leaves a new shape picked, but not ink or a Text box", () => {
-    expect(["rectangle", "line", "polygon", "callout"].every(leavesPicked)).toBe(true);
-    expect(["pen", "highlighter", "freehand", "text"].some(leavesPicked)).toBe(false);
+  it("leaves a new shape or a Text box picked, but not ink", () => {
+    expect(["rectangle", "line", "polygon", "callout", "text"].every(leavesPicked)).toBe(true);
+    expect(["pen", "highlighter", "freehand"].some(leavesPicked)).toBe(false);
   });
 
   it("shows a finish tick on a Polygon's two ends and a Polyline's last point", () => {

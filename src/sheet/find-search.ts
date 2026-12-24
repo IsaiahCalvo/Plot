@@ -94,6 +94,7 @@ export function findInProject(
   rooms: ReadonlyMap<string, string> = new Map(),
   /** The words on each Sheet's plan, by Sheet id, as plan-text-read.ts reads them. */
   planWords: ReadonlyMap<string, readonly PlanTextBox[]> = new Map(),
+  planLimit = PLAN_HIT_CAP,
 ): FindHit[] {
   const query = norm(raw);
   if (query.length === 0) {
@@ -135,7 +136,7 @@ export function findInProject(
   for (const section of document.sections) {
     for (const sheet of section.sheets) {
       for (const box of planWords.get(sheet.id) ?? []) {
-        if (planHits >= PLAN_HIT_CAP) break;
+        if (planHits >= planLimit) break;
         // Plot's own printed words (a door number, a keynote oval) are found as what they are, not as plan words.
         if (box.own || !norm(box.text).includes(query)) continue;
         hits.push({ kind: "plan", sheetId: sheet.id, text: box.text.replace(/\s+/g, " ").trim(), box: { x0: box.x0, y0: box.y0, x1: box.x1, y1: box.y1 }, rank: 5 });

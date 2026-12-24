@@ -88,12 +88,14 @@ export function shortcutGroups(): readonly Group[] {
         keys("paste-in-place"),
         keys("duplicate"),
         keys("select-all"),
+        keys("select-lasso"),
+        keys("select-text"),
         ["Bring forward, send backward", `${keyText("forward")}, ${keyText("backward")}`],
         ["Bring to front, send to back", `${keyText("front")}, ${keyText("back")}`],
       ],
     },
     { title: "Place", rows: [keys("panel-stencil"), ["Pick the Block on a tile", "↵"], ["Drop it at the cursor", "Arrows, ↵"], ["Keynotes frame", "N ↵"], ["Keynote", `${MARKER_KEY} ↵`]] },
-    { title: "Panels", rows: [keys("left-panel"), ["Left panels, in order", `${keyText("pane-1")} to ${keyText("pane-9")}`], keys("pane-fold"), keys("card"), keys("panel-layers"), keys("command-line", "Find a setting or command"), keys("snap"), keys("object-track"), keys("polar-track"), keys("ortho")] },
+    { title: "Panels", rows: [keys("left-panel"), ["Left panels but Search text, in order", `${keyText("pane-1")} to ${keyText("pane-9")}`], keys("pane-fold"), keys("card"), keys("panel-layers"), keys("command-line", "Find a setting or command"), keys("snap"), keys("object-track"), keys("polar-track"), keys("ortho")] },
     { title: "File", rows: [keys("save"), keys("issue"), keys("shortcuts", "This sheet")] },
     {
       // The menu keys every menu takes now (menu-keys.ts), and F6, which was in no list.

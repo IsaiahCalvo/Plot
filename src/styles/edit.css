@@ -417,6 +417,46 @@ body:has(> .dialog-backdrop, .dialog-host > .dialog-backdrop) .selection-bar {
   clip-path: inset(50%);
 }
 
+/* Who drew the pick and when: the pill Survey's bar starts with (SelectionQuickBar.css). */
+#app .sel-bar-who,
+.selection-bar .sel-bar-who {
+  flex: 0 0 auto;
+  max-width: 180px;
+  height: 26px;
+  min-height: 26px;
+  margin: 0 var(--sp-1) 0 0;
+  padding: 0 8px;
+  overflow: hidden;
+  border: 0;
+  border-radius: 999px;
+  background: var(--fill-2);
+  color: var(--ink);
+  font: var(--weight-regular) var(--text-sm) / 1 var(--font-ui);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  pointer-events: auto;
+  cursor: pointer;
+}
+
+#app .sel-bar-who:hover,
+#app .sel-bar-who.is-open {
+  background: var(--hairline-strong);
+}
+
+#app .sel-bar-who:active {
+  background: var(--pressed);
+}
+
+/* One mark: the pill stands in for its kind, which a screen reader still hears. */
+.sel-bar-words.is-heard {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
 /* Why a verb is missing (slice 16): a small muted mark whose tip says it. */
 .sel-bar-why {
   display: inline-flex;

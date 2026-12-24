@@ -5,10 +5,11 @@ import { chromeState, type LeftPane } from "./chrome-state.ts";
 import { icon, type IconName } from "./icons.ts";
 import { tipAttrs } from "./tooltip.ts";
 import { slot } from "./paint-slots.ts";
+import { pagePicturesButtonHtml } from "../sheet/page-pictures.ts";
 import { renderSheetsListHtml } from "../sheet/sheets-panel.ts";
 import { renderSchedulesListHtml } from "../sheet/schedule-ui.ts";
 import { renderNotesListHtml } from "../sheet/notes.ts";
-import { historyHeadHtml, renderHistoryListHtml } from "../sheet/history-panel.ts";
+import { historyHeadHtml, renderHistoryPanelHtml } from "../sheet/history-panel.ts";
 import { renderMarkupsListHtml } from "../sheet/markups-panel.ts";
 import { keyText } from "./keymap.ts";
 import { renderTypicalsPaneHtml, typicalsPaneState } from "../sheet/typicals-pane.ts";
@@ -26,8 +27,8 @@ import { railFootHtml } from "./rail-foot.ts";
  * panel at a time beside it. Clicking the active icon closes the panel; another
  * icon swaps it.
  *
- * The rail is Plot's own list: Menu, then Sheets and Layers, then Stencil and
- * Schedules, then Notes, and Survey's foot under it (rail-foot.ts). W3 owns what goes inside Stencil and Layers; this
+ * The rail starts as Survey's does: Menu, Home, Pages, Search text. Plot's own
+ * panels follow, then Annotations, and Survey's foot under it (rail-foot.ts). W3 owns what goes inside Stencil and Layers; this
  * file owns the rail and the panel that holds them.
  */
 
@@ -38,6 +39,7 @@ function escapeAttr(value: string): string {
 const RAIL: readonly (readonly { pane: LeftPane; label: string; glyph: IconName; key?: string }[])[] = [
   [
     { pane: "sheets", label: "Pages", glyph: "pages", key: keyText("pane-1") },
+    { pane: "search", label: "Search text", glyph: "search", key: keyText("find") },
     { pane: "layers", label: "Layers", glyph: "layers", key: keyText("pane-2") },
   ],
   [
@@ -165,7 +167,7 @@ function paneLists(input: LeftPanelInput): Partial<Record<LeftPane, readonly [st
     links: ["links-list", () => renderLinksListHtml(input.document)],
     notes: ["notes-list", () => (input.sheet ? renderNotesListHtml({ sheet: input.sheet, pendingMarkerNoteId: input.pendingMarkerNoteId, pendingMarkerPuff: input.pendingMarkerPuff, selectedNoteId: highlightedNoteId(input.document.selection, input.sheet.markers), refs: input.document }) : noSheet)],
     markups: ["markups-list", () => renderMarkupsListHtml({ document: input.document, sheet: input.sheet })],
-    history: ["history-list", renderHistoryListHtml],
+    history: ["history-list", () => renderHistoryPanelHtml(input.document)],
   };
 }
 
@@ -194,7 +196,9 @@ export function renderLeftSideHtml(input: LeftPanelInput): string {
   rememberClosetsDocument(input.document, input.sheet);
   // W3's lists carry their own 10px inset, so they mount with no pane padding.
   const panes: readonly { name: LeftPane; html: string }[] = [
-    { name: "sheets", html: `${head("Pages", addSheet)}<div class="pane-body is-flush">${fill("sheets")}</div>` },
+    { name: "sheets", html: `${head("Pages", addSheet, slot("pages-head", pagePicturesButtonHtml()))}<div class="pane-body is-flush">${fill("sheets")}</div>` },
+    // The Find box sits in here itself (find-ui.ts), outside the paint.
+    { name: "search", html: `${head("Search text")}<div class="pane-body is-flush find-seat" data-find-seat></div>` },
     { name: "layers", html: `${head("Layers", input.sheet ? layersAddButtonHtml() : "", input.sheet ? layerSetsButtonHtml() : "")}<div class="pane-body is-flush">${fill("layers")}</div>` },
     { name: "stencil", html: input.stencilHtml },
     { name: "schedules", html: `${head("Schedules")}<div class="pane-body is-flush">${fill("schedules")}</div>` },

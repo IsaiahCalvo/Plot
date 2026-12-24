@@ -211,3 +211,32 @@
   outline: none;
   box-shadow: var(--focus-ring);
 }
+
+/* The pick by person: Survey's authors table. */
+.sel-style-card[data-sel-style-card="people"] {
+  max-height: 240px;
+  min-width: 0;
+  padding: 6px 8px;
+  overflow-y: auto;
+}
+
+.sel-style-card table {
+  border-collapse: collapse;
+  font-size: 12px;
+  color: var(--ink);
+}
+
+.sel-style-card :is(th, td) {
+  padding: 3px 10px 3px 0;
+  text-align: left;
+  white-space: nowrap;
+}
+
+.sel-style-card th {
+  color: var(--ink-muted);
+  font-weight: var(--weight-strong);
+}
+
+.sel-style-card tbody + tbody tr:first-child td {
+  border-top: 1px solid var(--hairline-mid);
+}

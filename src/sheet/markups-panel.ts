@@ -2,23 +2,30 @@ import { placedWord } from "../document/placed-marks.ts";
 import { isEllipse } from "../document/ellipse.ts";
 import type { PlotDocument } from "../document/model.ts";
 import { keepKeysOn } from "../shell/keep-keys.ts";
-import type { Sheet } from "../document/sheet.ts";
+import { drawingNumber, type Sheet } from "../document/sheet.ts";
 import { isTurnedRectangle, type Shape } from "../document/shapes.ts";
 import { selectionItems } from "../document/select.ts";
-import { historyFacts, selectItems } from "../shell/contracts.ts";
+import { selectItems } from "../shell/contracts.ts";
+import { createSlot } from "../shell/store.ts";
+import { tipAttrs } from "../shell/tooltip.ts";
 import { icon, type IconName } from "../shell/icons.ts";
 import { zoomToSelection } from "./edit-clipboard.ts";
-import { clockTime, revealCurrentStep } from "./history-panel.ts";
+import { markPerson } from "./mark-who.ts";
+import { suiteState } from "../suite/suite-account.ts";
+import { revealCurrentStep } from "./history-panel.ts";
 import { outsideFrame, type Stray } from "../document/frame-keep.ts";
 import { markerNumber } from "../document/notes.ts";
 import { panelAction } from "../shell/selection-panel.ts";
 
 /**
- * The Markups list, Bluebeam's: every Shape on the open Sheet (lines, text,
- * callouts, dimensions, symbols, walls, zones) with its type, what it says,
- * its Layer, and when it was added this session. Type a word or pick a type to
- * narrow it; click a row to pick that Shape and zoom to it.
+ * The Annotations panel, Survey's (sidebar/MarkupsPanel.jsx, KAL-1001): every
+ * mark in the set, Page by Page, with its color, who drew it and where. Search
+ * it, narrow it by kind or person, group it by Page, kind, person or Layer. A
+ * click opens the mark's Page, picks it and zooms to it.
  */
+
+/** main.ts opens the Page a mark is on, picks these marks there and zooms to them. */
+export const goToMarks = createSlot<(sheetId: string, shapeIds: readonly string[]) => void>("goToMarks");
 
 type Kind = { word: string; glyph: IconName; group: string };
 
@@ -42,12 +49,33 @@ const KINDS: Readonly<Record<string, Kind>> = {
   divider: { word: "Location divider", glyph: "divider", group: "walls" },
 };
 
-const GROUPS: readonly [string, string][] = [
-  ["all", "All types"], ["lines", "Lines"], ["shapes", "Shapes"], ["text", "Text and callouts"],
-  ["dimensions", "Dimensions"], ["symbols", "Symbols"], ["walls", "Walls and locations"],
+/** Survey's order and its words for more than one; a word not here goes last, with an s. */
+const MANY: readonly (readonly [string, string])[] = [
+  ["Cloud", "Clouds"], ["Callout", "Callouts"], ["Text", "Text boxes"], ["Note", "Notes"], ["Stamp", "Stamps"], ["Rectangle", "Rectangles"], ["Ellipse", "Ellipses"],
+  ["Polygon", "Polygons"], ["Polyline", "Polylines"], ["Line", "Lines"], ["Arrow", "Arrows"], ["Arc", "Arcs"], ["Spline", "Splines"], ["Pen", "Pen strokes"], ["Highlight", "Highlighter strokes"],
+  ["Hatch", "Hatches"], ["Dimension", "Dimensions"], ["Image", "Images"], ["Hyperlink", "Hyperlinks"], ["Symbol", "Symbols"], ["Match line", "Match lines"], ["Wall", "Walls"], ["Location", "Locations"], ["Location divider", "Location dividers"],
 ];
+const kindRank = (word: string): number => {
+  const at = MANY.findIndex(([one]) => one === word);
+  return at < 0 ? MANY.length : at;
+};
+const manyOf = (word: string): string => MANY[kindRank(word)]?.[1] ?? `${word}s`;
 
-const filter = { text: "", group: "all" };
+type GroupBy = "page" | "kind" | "person" | "layer";
+const GROUPINGS: readonly (readonly [GroupBy, string])[] = [["page", "Page"], ["kind", "Kind"], ["person", "Person"], ["layer", "Layer"]];
+const GROUP_KEY = "plot.annotations.group";
+
+function keptGroup(): GroupBy {
+  try {
+    const kept = localStorage.getItem(GROUP_KEY);
+    return GROUPINGS.find(([id]) => id === kept)?.[0] ?? "page";
+  } catch {
+    return "page";
+  }
+}
+
+const filter = { text: "", kinds: new Set<string>(), person: "", by: null as GroupBy | null, shut: new Set<string>() };
+const groupBy = (): GroupBy => (filter.by ??= keptGroup());
 
 function esc(value: string): string {
   return value.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;");
@@ -67,6 +95,12 @@ function kindOf(shape: Shape): Kind {
   if (geom.kind === "polyline" && geom.closed) return { word: "Polygon", glyph: "polygon", group: "shapes" };
   return KINDS[geom.kind] ?? { word: geom.kind, glyph: "square", group: "shapes" };
 }
+
+/** A mark's kind in the list's word: "Rectangle". */
+export const markWord = (shape: Shape): string => kindOf(shape).word;
+
+const GLYPHS: Readonly<Record<string, IconName>> = { Stamp: "stamp", Note: "stickyNote", Hyperlink: "link", Image: "image", Ellipse: "circle", Spline: "spline", Highlight: "highlighter", Hatch: "hatch", Polygon: "polygon", ...Object.fromEntries(Object.values(KINDS).map((kind) => [kind.word, kind.glyph])) };
+export const markGlyph = (word: string): IconName => GLYPHS[word] ?? "annotations";
 
 function detailOf(shape: Shape): string {
   const geom = shape.geom as { text?: unknown; name?: unknown };
@@ -116,27 +150,82 @@ function markNames(shapes: readonly Shape[]): Map<string, string> {
   return names;
 }
 
-/** The mark's own ink as a small pill beside its name; a color that isn't a plain CSS color shows none. */
-function inkPill(color: string): string {
-  return /^(#[0-9a-f]{3,8}|[a-z]+)$/i.test(color) ? `<i class="pp-pill ml-ink" style="background:${color}" aria-hidden="true"></i>` : "";
+/** One mark in the list. */
+export type MarkRow = {
+  readonly id: string;
+  readonly sheetId: string;
+  /** "B01", as the title block prints it. */
+  readonly page: string;
+  readonly kind: string;
+  /** Its words, else its Subject, else its numbered kind. */
+  readonly title: string;
+  readonly name: string;
+  readonly subject: string;
+  readonly note: string;
+  readonly color: string;
+  readonly person: string;
+  readonly layer: string;
+};
+
+let rowsMemo: { readonly from: readonly unknown[]; readonly rows: readonly MarkRow[] } | null = null;
+
+/** Every mark in the set, Page by Page. A pick changes no Section, so a click reuses the rows. */
+export function markRows(document: PlotDocument): readonly MarkRow[] {
+  const from = [document.sections, document.layers, suiteState().name];
+  if (rowsMemo && rowsMemo.from.every((value, i) => value === from[i])) return rowsMemo.rows;
+  const layers = new Map(document.layers.map((layer) => [layer.id, layer.name]));
+  const rows = document.sections.flatMap((section) => section.sheets).flatMap((sheet) => {
+    const names = markNames(sheet.shapes);
+    return sheet.shapes.map((shape): MarkRow => {
+      const kind = kindOf(shape).word;
+      const name = names.get(shape.id) ?? kind;
+      return {
+        id: shape.id,
+        sheetId: sheet.id,
+        page: drawingNumber(sheet.id),
+        kind,
+        title: detailOf(shape) || shape.subject || name,
+        name,
+        subject: shape.subject ?? "",
+        note: (shape.note ?? "").replace(/\s+/g, " "),
+        color: /^(#[0-9a-f]{3,8}|[a-z]+)$/i.test(shape.stroke.color) ? shape.stroke.color : "",
+        person: markPerson(shape),
+        layer: layers.get(shape.layerId) ?? "",
+      };
+    });
+  });
+  rowsMemo = { from, rows };
+  return rows;
 }
 
-/**
- * When each Shape first appears in this session's history. A mark already there when the job opened has no
- * time: "Earlier" on every row told you nothing (issue 751).
- */
-function addedTimes(sheet: Sheet): Map<string, string> {
-  const steps = (historyFacts.peek()?.timeline() ?? []).filter((entry) => entry.offset <= 0);
-  const seen = new Map<string, string>();
-  steps.forEach((entry, index) => {
-    const there = entry.document.sections.flatMap((section) => section.sheets).find((item) => item.id === sheet.id)
-      ?? entry.document.sections.flatMap((section) => section.sheets).find((item) => item.shapes === sheet.shapes);
-    const when = index === 0 ? "" : clockTime(entry.at);
-    for (const shape of there?.shapes ?? []) {
-      if (!seen.has(shape.id)) seen.set(shape.id, when);
-    }
+export type MarkFilter = { readonly text?: string; readonly kinds?: ReadonlySet<string>; readonly person?: string };
+
+export function filterMarkRows(rows: readonly MarkRow[], by: MarkFilter): readonly MarkRow[] {
+  const words = (by.text ?? "").toLowerCase().split(/\s+/).filter(Boolean);
+  return rows.filter((row) => {
+    if (by.kinds?.size && !by.kinds.has(row.kind)) return false;
+    if (by.person && row.person !== by.person) return false;
+    if (words.length === 0) return true;
+    const hay = `${row.name} ${manyOf(row.kind)} ${row.title} ${row.subject} ${row.note} ${row.layer} ${row.page} ${row.person}`.toLowerCase();
+    return words.every((word) => hay.includes(word));
   });
-  return seen;
+}
+
+type RowGroup = { readonly key: string; readonly label: string; readonly rows: readonly MarkRow[] };
+
+/** In the set's own order by Page, in Survey's order by kind, and by name for people and Layers. */
+export function groupMarkRows(rows: readonly MarkRow[], by: GroupBy): readonly RowGroup[] {
+  const groups = new Map<string, MarkRow[]>();
+  const keyOf = (row: MarkRow): string => (by === "page" ? row.sheetId : by === "kind" ? row.kind : by === "person" ? row.person : row.layer);
+  for (const row of rows) {
+    const key = keyOf(row);
+    const list = groups.get(key);
+    if (list) list.push(row);
+    else groups.set(key, [row]);
+  }
+  const out = [...groups].map(([key, list]) => ({ key: `${by}:${key}`, label: by === "page" ? `Page ${list[0]!.page}` : by === "kind" ? manyOf(key) : key || "No Layer", rows: list }));
+  if (by === "page") return out;
+  return out.sort((a, b) => (by === "kind" ? kindRank(a.rows[0]!.kind) - kindRank(b.rows[0]!.kind) : 0) || a.label.localeCompare(b.label));
 }
 
 /**
@@ -174,59 +263,76 @@ function strayHtml(document: PlotDocument, sheet: Sheet, strays: readonly Stray[
 
 function exportButton(document: PlotDocument): string {
   const any = document.sections.some((section) => section.sheets.some((sheet) => sheet.shapes.length > 0));
-  return `<button type="button" class="p-btn ml-export" data-export-markups title="Save the markups on every Page as an Excel file"${any ? "" : " disabled"}>${icon("fileDown", 14)}<span>Export .xlsx</span></button>`;
+  return `<button type="button" class="icon-btn ml-export" data-export-markups ${tipAttrs("Save this list as Excel")}${any ? "" : " disabled"}>${icon("download")}</button>`;
 }
 
-export function renderMarkupsListHtml(input: { document: PlotDocument; sheet: Sheet | null }): string {
-  if (!input.sheet) return `<p class="empty-line">Open a Page to see its markups.</p>`;
-  const sheet = input.sheet;
-  const strays = outsideFrame(input.document, sheet);
-  const strayShapes = new Set(strays.filter((stray) => stray.kind === "shape").map((stray) => stray.id));
+const select = (attr: string, label: string, options: readonly (readonly [string, string])[], value: string): string =>
+  `<label class="ml-by"><span>${label}</span><span class="pp-select"><select ${attr}>${options.map(([id, words]) => `<option value="${esc(id)}"${id === value ? " selected" : ""}>${esc(words)}</option>`).join("")}</select><svg class="pp-caret" viewBox="0 0 12 12" aria-hidden="true"><path d="m3 4.5 3 3 3-3"/></svg></span></label>`;
+
+function rowHtml(row: MarkRow, by: GroupBy, oneLayer: boolean, picked: ReadonlySet<string>, strays: ReadonlySet<string>): string {
+  const meta = [row.title === row.name ? "" : row.name, row.title === row.subject ? "" : row.subject, by === "person" ? "" : row.person, by === "layer" || oneLayer ? "" : row.layer].filter(Boolean).join(" · ");
+  const stray = strays.has(row.id);
+  return `<li><button type="button" class="ml-row is-mark${stray ? " is-stray" : ""}" data-markup="${esc(row.id)}" data-markup-sheet="${esc(row.sheetId)}" aria-pressed="${picked.has(row.id)}">
+      ${stray ? icon("warn", 14) : `<i class="ml-ink"${row.color ? ` style="background:${row.color}"` : ""} aria-hidden="true"></i>`}
+      <span class="ml-main"><span class="ml-type">${esc(row.title)}</span><span class="ml-meta">${esc(meta)}</span>${row.note ? `<span class="ml-note">${esc(row.note.slice(0, 160))}</span>` : ""}</span>
+      ${by === "page" ? "" : `<span class="ml-page num">${esc(row.page)}</span>`}</button></li>`;
+}
+
+/** The count and the groups: what a search, a chip or a drop-down changes. */
+function bodyHtml(input: { document: PlotDocument; sheet: Sheet | null }): string {
+  const rows = markRows(input.document);
+  if (rows.length === 0) return `<p class="empty-line">No annotations yet. Marks you draw show up here.</p>`;
+  const shown = filterMarkRows(rows, filter);
   const picked = new Set(selectionItems(input.document.selection).filter((item) => item.kind === "shape").map((item) => item.id));
-  const layers = new Map(input.document.layers.map((layer) => [layer.id, layer.name]));
-  const added = addedTimes(sheet);
-  const names = markNames(sheet.shapes);
-  const rows = sheet.shapes.map((shape) => {
-    const kind = kindOf(shape);
-    const name = names.get(shape.id) ?? kind.word;
-    const detail = detailOf(shape);
-    const layer = layers.get(shape.layerId) ?? "";
-    const hay = `${name} ${detail} ${layer}`.toLowerCase();
-    return `<li data-markup-group="${kind.group}" data-markup-hay="${esc(hay)}"><button type="button" class="ml-row${strayShapes.has(shape.id) ? " is-stray" : ""}" data-markup="${esc(shape.id)}" aria-pressed="${picked.has(shape.id)}">
-      ${icon(strayShapes.has(shape.id) ? "warn" : kind.glyph, 14)}${inkPill(shape.stroke.color)}<span class="ml-type">${esc(name)}</span><span class="ml-detail"${detail ? ` title="${esc(detail)}"` : ""}>${esc(detail)}</span>
-      <span class="ml-layer">${esc(layer)}</span><span class="ml-time num">${esc(added.get(shape.id) ?? "")}</span></button></li>`;
-  }).join("");
-  const options = GROUPS.map(([id, label]) => `<option value="${id}" ${id === filter.group ? "selected" : ""}>${label}</option>`).join("");
+  const strays = new Set(input.sheet ? outsideFrame(input.document, input.sheet).filter((stray) => stray.kind === "shape").map((stray) => stray.id) : []);
+  const narrowed = filter.text.trim() !== "" || filter.kinds.size > 0 || filter.person !== "";
+  const by = groupBy();
+  const oneLayer = rows.every((row) => row.layer === rows[0]!.layer);
+  const count = narrowed ? `${shown.length} of ${rows.length} annotations` : `${rows.length} ${rows.length === 1 ? "annotation" : "annotations"}`;
+  const groups = groupMarkRows(shown, by).map((group) => {
+    const open = !filter.shut.has(group.key);
+    return `<section class="ml-group"><button type="button" class="ml-group-head" data-markup-fold="${esc(group.key)}" aria-expanded="${open}">${icon("caret", 12)}<span>${esc(group.label)}</span><span class="ml-n num">${group.rows.length}</span></button>
+      ${open ? `<ol class="ml-list">${group.rows.map((row) => rowHtml(row, by, oneLayer, picked, strays)).join("")}</ol>` : ""}</section>`;
+  });
+  return `<p class="ml-count" aria-live="polite"><span data-markup-count>${count}</span>${narrowed ? `<button type="button" class="ml-clear" data-markup-clear>Clear</button>` : ""}</p>${groups.join("")}`;
+}
+
+/** What the last paint built the list from, so a search narrows it without a paint. */
+let lastInput: { document: PlotDocument; sheet: Sheet | null } | null = null;
+
+export function renderMarkupsListHtml(input: { document: PlotDocument; sheet: Sheet | null }): string {
+  lastInput = input;
+  const rows = markRows(input.document);
+  const strays = input.sheet ? strayHtml(input.document, input.sheet, outsideFrame(input.document, input.sheet)) : "";
+  if (rows.length === 0) return `<div class="ml" data-markups>${strays}<div data-markup-body>${bodyHtml(input)}</div></div>`;
+  const kinds = groupMarkRows(rows, "kind");
+  // A kind or a person with nothing left in the set is no filter any more: it hid every row with no chip to turn off.
+  for (const kind of filter.kinds) if (!rows.some((row) => row.kind === kind)) filter.kinds.delete(kind);
+  const people = [...new Set(rows.map((row) => row.person))].sort((a, b) => a.localeCompare(b));
+  if (!people.includes(filter.person)) filter.person = "";
+  const chips = kinds.map((group) => {
+    const kind = group.rows[0]!.kind;
+    return `<button type="button" class="ml-chip" data-markup-kind="${esc(kind)}" aria-pressed="${filter.kinds.has(kind)}">${esc(group.label)} <span class="ml-n num">${group.rows.length}</span></button>`;
+  });
   return `<div class="ml" data-markups>
     <div class="ml-filter">
-      <label class="p-search">${icon("search", 14)}<input type="search" data-markup-search placeholder="Filter by type, text or Layer" value="${esc(filter.text)}" aria-label="Filter markups" autocomplete="off" spellcheck="false" /></label>
-      <span class="pp-select"><select data-markup-group-pick aria-label="Type">${options}</select><svg class="pp-caret" viewBox="0 0 12 12" aria-hidden="true"><path d="m3 4.5 3 3 3-3"/></svg></span>
+      <label class="p-search">${icon("search", 14)}<input type="search" data-markup-search placeholder="Search annotations" value="${esc(filter.text)}" aria-label="Search annotations" autocomplete="off" spellcheck="false" /></label>${exportButton(input.document)}
     </div>
-    ${strayHtml(input.document, sheet, strays)}
-    <div class="ml-foot"><p class="ml-count" data-markup-count></p>${exportButton(input.document)}</div>
-    ${sheet.shapes.length ? `<ol class="ml-list${sheet.shapes.some((shape) => added.get(shape.id)) ? " has-times" : ""}">${rows}</ol>` : `<p class="empty-line">Nothing drawn on this Page yet.</p>`}
+    ${chips.length > 1 ? `<div class="ml-chips" role="group" aria-label="Show kinds">${chips.join("")}</div>` : ""}
+    ${select("data-markup-by", "Group by", GROUPINGS, groupBy())}
+    ${people.length > 1 ? select("data-markup-person", "By", [["", "Everyone"], ...people.map((one) => [one, one] as const)], filter.person) : ""}
+    ${strays}
+    <div data-markup-body>${bodyHtml(input)}</div>
   </div>`;
 }
 
-/** Show only the rows the filter keeps, in place, so typing never loses focus. */
+/** Show what the filter keeps, in place, so typing never loses focus. */
 export function applyMarkupFilter(root: ParentNode = document): void {
   const list = root.querySelector<HTMLElement>("[data-markups]");
-  if (!list) return;
-  const words = filter.text.toLowerCase().split(/\s+/).filter(Boolean);
-  let shown = 0;
-  const rows = list.querySelectorAll<HTMLElement>("[data-markup-group]");
-  rows.forEach((row) => {
-    const hay = row.dataset.markupHay ?? "";
-    const keep = (filter.group === "all" || row.dataset.markupGroup === filter.group) && words.every((word) => hay.includes(word));
-    if (row.hidden !== !keep) row.hidden = !keep;
-    if (keep) shown += 1;
-  });
-  // Written only when it changes: the observer below runs this after any change
-  // on the page, so writing the same words again woke it every frame, for as
-  // long as a Sheet with Markups was open (6 to 12 ms a frame, 2026-10-21).
-  const count = list.querySelector<HTMLElement>("[data-markup-count]");
-  const said = rows.length === 0 ? "" : shown === rows.length ? `${rows.length} on this Page` : `${shown} of ${rows.length} shown`;
-  if (count && count.textContent !== said) count.textContent = said;
+  const body = list?.querySelector<HTMLElement>("[data-markup-body]");
+  if (!list || !body || !lastInput) return;
+  body.innerHTML = bodyHtml(lastInput);
+  for (const chip of list.querySelectorAll<HTMLElement>("[data-markup-kind]")) chip.setAttribute("aria-pressed", String(filter.kinds.has(chip.dataset.markupKind ?? "")));
 }
 
 let bound = false;
@@ -236,15 +342,13 @@ let anchor = "";
 export function bindMarkupsPanel(): void {
   if (bound) return;
   bound = true;
-  // A repaint writes the list fresh; put the filter back on it, and keep the
-  // History panel's current step in view. Once a frame at most.
+  // A repaint keeps the History panel's current step in view. Once a frame at most.
   let queued = false;
   new MutationObserver(() => {
     if (queued) return;
     queued = true;
     requestAnimationFrame(() => {
       queued = false;
-      applyMarkupFilter();
       revealCurrentStep();
     });
   }).observe(document.body, { childList: true, subtree: true });
@@ -253,8 +357,16 @@ export function bindMarkupsPanel(): void {
     if (target instanceof HTMLInputElement && target.matches("[data-markup-search]")) {
       filter.text = target.value;
       applyMarkupFilter();
-    } else if (target instanceof HTMLSelectElement && target.matches("[data-markup-group-pick]")) {
-      filter.group = target.value;
+    } else if (target instanceof HTMLSelectElement && target.matches("[data-markup-by]")) {
+      filter.by = GROUPINGS.find(([id]) => id === target.value)?.[0] ?? "page";
+      try {
+        localStorage.setItem(GROUP_KEY, filter.by);
+      } catch {
+        // Kept for this visit only.
+      }
+      applyMarkupFilter();
+    } else if (target instanceof HTMLSelectElement && target.matches("[data-markup-person]")) {
+      filter.person = target.value;
       applyMarkupFilter();
     }
   });
@@ -263,6 +375,26 @@ export function bindMarkupsPanel(): void {
   }, true);
   document.addEventListener("click", (event) => {
     const target = event.target instanceof Element ? event.target : null;
+    const chip = target?.closest<HTMLElement>("[data-markup-kind]")?.dataset.markupKind;
+    const fold = target?.closest<HTMLElement>("[data-markup-fold]")?.dataset.markupFold;
+    if (chip !== undefined || fold !== undefined || target?.closest("[data-markup-clear]")) {
+      const flip = (set: Set<string>, key: string): void => void (set.delete(key) || set.add(key));
+      if (chip !== undefined) flip(filter.kinds, chip);
+      else if (fold !== undefined) flip(filter.shut, fold);
+      else {
+        filter.text = "";
+        filter.person = "";
+        filter.kinds.clear();
+        const field = document.querySelector<HTMLInputElement>("[data-markup-search]");
+        const person = document.querySelector<HTMLSelectElement>("[data-markup-person]");
+        if (field) field.value = "";
+        if (person) person.value = "";
+        field?.focus();
+      }
+      applyMarkupFilter();
+      if (fold !== undefined) document.querySelector<HTMLElement>(`[data-markup-fold="${CSS.escape(fold)}"]`)?.focus({ preventScroll: true });
+      return;
+    }
     const sheetId = target?.closest("[data-markups]") ? document.querySelector<HTMLElement>("[data-desk]")?.dataset.sheetId : undefined;
     if (target?.closest("[data-pull-inside]") && sheetId) {
       panelAction.peek()?.({ type: "pullIntoViewport", sheetId }, "Pulled inside the Viewport");
@@ -282,9 +414,10 @@ export function bindMarkupsPanel(): void {
     const row = event.target instanceof Element ? event.target.closest<HTMLElement>("[data-markup]") : null;
     const id = row?.dataset.markup;
     if (!id) return;
-    // Bluebeam's list, and every file list: Ctrl or ⌘ adds a row to the pick or takes it out, Shift
-    // takes the rows from the last one clicked to this one. Both used to pick the one row alone.
-    const shown = [...document.querySelectorAll<HTMLElement>("[data-left-panel-host] [data-markup]")].filter((el) => el.getClientRects().length > 0);
+    const page = row.dataset.markupSheet ?? "";
+    // Every file list: Ctrl or ⌘ adds a row to the pick or takes it out, Shift takes the rows from the last one
+    // clicked to this one. A pick lives on one Page, so both keep to the rows of this one.
+    const shown = [...document.querySelectorAll<HTMLElement>("[data-left-panel-host] [data-markup]")].filter((el) => el.dataset.markupSheet === page && el.getClientRects().length > 0);
     const order = shown.map((el) => el.dataset.markup ?? "");
     const held = shown.filter((el) => el.getAttribute("aria-pressed") === "true").map((el) => el.dataset.markup ?? "");
     let ids = [id];
@@ -295,8 +428,7 @@ export function bindMarkupsPanel(): void {
       ids = order.slice(from, (to ?? 0) + 1);
     }
     if (!event.shiftKey) anchor = id;
-    selectItems.peek()?.(ids.map((one) => ({ kind: "shape" as const, id: one })));
-    if (ids.length > 0) requestAnimationFrame(() => requestAnimationFrame(() => zoomToSelection()));
+    goToMarks.peek()?.(page, ids);
     // Pressed with Enter: the keys stay on the row, as in Bluebeam's list, so the arrows go on down
     // the list. They fell to the plan, where the next arrow nudged the markup (keys-only walk, fault 58).
     if (event.detail === 0) keepKeysOn(`[data-left-panel-host] [data-markup="${CSS.escape(id)}"]`);

@@ -325,6 +325,14 @@ export function paintPickOverlay(
   paint(rect, flipMode(marqueeMode(draft.x0, draft.x1), draft.flip));
 }
 
+/** Lasso Select's line and its wash, in the pick box's own look. */
+export function paintLassoOverlay(overlay: SVGSVGElement, sheet: Sheet, trail: readonly { xIn: number; yIn: number }[], mode: MarqueeMode, zoom: number): void {
+  const view = viewportBoxInches(sheet);
+  overlay.setAttribute("viewBox", `0 0 ${view.w * PX_PER_IN} ${view.h * PX_PER_IN}`);
+  const points = trail.map((p) => `${p.xIn * PX_PER_IN},${p.yIn * PX_PER_IN}`).join(" ");
+  overlay.innerHTML = `<polygon class="${pickBoxClass(mode)}" data-lasso="${mode}" points="${points}" stroke-width="${handleSize(1, zoom)}"${mode === "crossing" ? ` stroke-dasharray="${pickDash(mode, zoom)}"` : ""} />`;
+}
+
 export function pickHint(tool: DeskTool, pendingCorner: boolean): string {
   if (tool === "erase") {
     return "Erase · Click deletes an Annotation or Block · Swipe carves Pen only · Esc returns to Select";

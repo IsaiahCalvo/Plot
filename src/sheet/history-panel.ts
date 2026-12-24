@@ -1,5 +1,7 @@
 import type { HistoryEntry } from "../document/history.ts";
 import { historyFacts } from "../shell/contracts.ts";
+import type { PlotDocument } from "../document/model.ts";
+import { bindActivityFeed, renderActivityHtml, view } from "./activity-feed.ts";
 import { icon } from "../shell/icons.ts";
 import { tipAttrs } from "../shell/tooltip.ts";
 import { createSlot } from "../shell/store.ts";
@@ -8,7 +10,7 @@ import { watchKeptSheets } from "../shell/kept-toast.ts";
 import { keepKeysOn } from "../shell/keep-keys.ts";
 
 /**
- * The History panel, Photoshop's History and Bluebeam's undo list: every
+ * The steps he can undo, Photoshop's History and Bluebeam's undo list: every
  * step he can take back, by name and time, oldest first. The current step is
  * marked; the steps he undid stay below it, grayed, until he does something
  * new. Clicking a row goes to that step in one move (and saves once);
@@ -37,8 +39,15 @@ export function historyHeadHtml(): string {
   const redo = facts?.canRedo() ?? false;
   const undoWhy = undo ? `Undo ${facts?.undoLabel() ?? ""}` : "Nothing to undo";
   const redoWhy = redo ? `Redo ${facts?.redoLabel() ?? ""}` : "Nothing to redo";
-  return `<button type="button" class="icon-btn" data-history="undo" ${undo ? "" : "disabled"} ${tipAttrs(undoWhy, keyText("undo"))}>${icon("undo")}</button>
+  const search = view.tab === "changes" ? `<button type="button" class="icon-btn" data-dh-search-open aria-pressed="${view.searching}" ${tipAttrs(view.searching ? "Close search" : "Search history")}>${icon("search")}</button>` : "";
+  return `${search}<button type="button" class="icon-btn" data-history="undo" ${undo ? "" : "disabled"} ${tipAttrs(undoWhy, keyText("undo"))}>${icon("undo")}</button>
     <button type="button" class="icon-btn" data-history="redo" ${redo ? "" : "disabled"} ${tipAttrs(redoWhy, keyText("redo"))}>${icon("redo")}</button>`;
+}
+
+/** The panel: Survey's feed of who changed what, and the steps he can undo as a tab beside it. */
+export function renderHistoryPanelHtml(document: PlotDocument): string {
+  const tab = (id: typeof view.tab, label: string): string => `<button type="button" class="seg-item" data-dh-tab="${id}" aria-pressed="${view.tab === id}">${label}</button>`;
+  return `<div class="dh" data-dh><div class="seg pp-seg dh-tabs" role="group" aria-label="Show">${tab("changes", "Changes")}${tab("steps", "Undo steps")}</div>${view.tab === "changes" ? renderActivityHtml(document) : renderHistoryListHtml()}</div>`;
 }
 
 export function renderHistoryListHtml(entries: readonly HistoryEntry[] = historyFacts.peek()?.timeline() ?? []): string {
@@ -70,6 +79,7 @@ export function bindHistoryPanel(): void {
   bound = true;
   // A step that keeps a page Plot no longer draws says so in a toast (generated-keep.ts).
   watchKeptSheets();
+  bindActivityFeed();
   // A step's name cut short shows whole on hover; one that fits keeps the row's tip (UI audit 36, as round 35's
   // Layer names). Capture, so the tip is set before the tooltip's own listener reads it.
   document.addEventListener("pointerover", (event) => {

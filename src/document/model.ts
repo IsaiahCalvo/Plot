@@ -1,3 +1,4 @@
+import { parseActivity, type ActivityEvent } from "./activity.ts";
 import { ALLOWANCE_KEYS, ALLOWANCE_LIMITS, checkAllowance, parseCableAllowances, withAllowance, type CableAllowanceKey, type CableAllowances } from "./cable-allowances.ts";
 import { watchFields, withKeptFields, type KeptFields } from "./kept-fields.ts";
 import { lineUpField, type PlanLineUp } from "./plan-line-up.ts";
@@ -48,7 +49,7 @@ import { carryUnderlayScale } from "./underlay-carry.ts";
 import { relinkDimensions } from "./dimension-links.ts";
 import { reglueLines } from "./line-glue.ts";
 import { movePlanContents, planCanMove, scalePlanContents } from "./move-plan.ts";
-import { turnPlanContents } from "./turn-plan.ts";
+import { turnPlanContents, turnRefit } from "./turn-plan.ts";
 import { levelPlanContents, type BakedPlan } from "./level-plan.ts";
 import { withTextLook, type TextLook } from "./text-look.ts";
 import { autoRoomsFor, type AutoRooms } from "./auto-location.ts";
@@ -532,6 +533,8 @@ export type PlotDocument = {
   readonly scheduleCopies: ScheduleCopies;
   readonly patchingTableStyle: PatchingTableStyle;
   readonly lastOpenSheetId: string | null;
+  /** Who changed what (activity.ts), written with each save. No step of its own, and undo never takes a line back. */
+  readonly activity?: readonly ActivityEvent[];
   /**
    * The main Viewport's view on each Sheet, as he left it: a zoom and the plan
    * point at the frame's corner. AutoCAD keeps a viewport's view in the
@@ -764,7 +767,7 @@ export type PlotAction =
   /** Resize plan: the floor plan and every unlocked Layer on it grow or shrink together about `pivot` (the middle of the part that shows when absent); `fit` sizes the part that shows to the Viewport and centers it. For a picture plan with no scale placed too small (Hazlet B02). */
   | { readonly type: "resizePlan"; readonly sheetId: string; readonly k?: number; readonly fit?: true; readonly pivot?: { readonly xIn: number; readonly yIn: number } }
   /** Rotate plan 90° (turn-plan.ts): `bytesBase64` is the page already turned by turnedPdfBytes. */
-  | { readonly type: "turnPlan"; readonly sheetId: string; readonly deg: 90 | -90; readonly bytesBase64: string }
+  | { readonly type: "turnPlan"; readonly sheetId: string; readonly deg: 90 | -90; readonly bytesBase64: string; /** Resize the turned plan to fit the page's frame (the desk's Rotate). */ readonly fit?: boolean }
   /** Turn plan by any angle (level-plan.ts): `baked` is the plan already turned by leveledPlanBytes; a Sheet with no floor plan needs none. */
   | { readonly type: "levelPlan"; readonly sheetId: string; readonly deg: number; readonly baked?: BakedPlan; readonly keepRoutes?: boolean }
   /** Pull everything the frame cuts back inside it (frame-keep.ts). */
@@ -982,6 +985,8 @@ export type PlotAction =
   /** Red lines the field drew in Survey, accepted from Import field changes (field-changes.ts): whole Shapes on the Field marks Layer. */
   | { readonly type: "updateFieldMark"; readonly sheetId: string; readonly shape: Shape }
   | { readonly type: "addFieldMarks"; readonly sheetId: string; readonly shapes: readonly Shape[] }
+  /** Deleted marks put back from History, each at its own place. */
+  | { readonly type: "restoreMarks"; readonly sheetId: string; readonly shapes: readonly Shape[] }
   | { readonly type: "drawText"; readonly sheetId: string; readonly origin: DrawPoint; readonly widthIn?: number; readonly heightIn?: number; readonly text: string; readonly stroke?: Partial<StrokeStyle>; readonly background?: TextBackground; readonly sizePt?: number; readonly align?: "left" | "center"; readonly look?: TextLook }
   | { readonly type: "drawCallout"; readonly sheetId: string; readonly tip: DrawPoint; readonly origin: DrawPoint; readonly widthIn?: number; readonly heightIn?: number; readonly text: string; readonly stroke?: Partial<StrokeStyle>; readonly background?: TextBackground; readonly sizePt?: number }
   | { readonly type: "editShapeText"; readonly sheetId: string; readonly shapeId: string; readonly text: string }
@@ -1536,6 +1541,27 @@ function movePlanOn(document: PlotDocument, sheetId: string, dxIn: number, dyIn:
   return withDevices(updateSheet(document, sheetId, moved.sheet, now), moved.devices, now);
 }
 
+/** The plan and everything on it `k` times as large about `pivot`. */
+function resizedPlan(current: Sheet, devices: readonly Device[], k: number, pivot: { readonly xIn: number; readonly yIn: number }): { sheet: Sheet; devices: Device[] } {
+  const underlay = current.viewport.underlay!;
+  const scaled = scalePlanContents({ sheet: current, devices, k, pivot });
+  const p = underlay.placement;
+  // A plan with a scale keeps it true: the same floor on more paper reads at a larger scale.
+  const scales = underlay.pageScales.map((scale) => {
+    const paperInPerWorldIn = scale.paperInPerWorldIn * k;
+    return { ...scale, paperInPerWorldIn, label: formatDrawingScale(paperInPerWorldIn) };
+  });
+  const own = scales.find((scale) => scale.page === underlay.source.page);
+  const sheet: Sheet = {
+    ...scaled.sheet,
+    viewport: {
+      drawingScale: own ? own.label : current.viewport.drawingScale,
+      underlay: { ...underlay, pageScales: scales, placement: { xIn: pivot.xIn + (p.xIn - pivot.xIn) * k, yIn: pivot.yIn + (p.yIn - pivot.yIn) * k, widthIn: p.widthIn * k, heightIn: p.heightIn * k } },
+    },
+  };
+  return { sheet, devices: scaled.devices };
+}
+
 function resizePlanOn(document: PlotDocument, sheetId: string, by: { k?: number; fit?: true; pivot?: { readonly xIn: number; readonly yIn: number } }, now?: Date): PlotDocument {
   const current = requireSheet(document, sheetId);
   const underlay = current.viewport.underlay;
@@ -1548,23 +1574,9 @@ function resizePlanOn(document: PlotDocument, sheetId: string, by: { k?: number;
   if (by.pivot && !(Number.isFinite(by.pivot.xIn) && Number.isFinite(by.pivot.yIn))) throw new PlotDocumentError("Type the point to resize about as two numbers of inches.");
   const middle = { xIn: shown.xIn + shown.widthIn / 2, yIn: shown.yIn + shown.heightIn / 2 };
   const pivot = by.fit ? middle : (by.pivot ?? middle);
-  const scaled = scalePlanContents({ sheet: current, devices: document.devices, k, pivot });
-  const p = underlay.placement;
-  // A plan with a scale keeps it true: the same floor on more paper reads at a larger scale.
-  const scales = underlay.pageScales.map((scale) => {
-    const paperInPerWorldIn = scale.paperInPerWorldIn * k;
-    return { ...scale, paperInPerWorldIn, label: formatDrawingScale(paperInPerWorldIn) };
-  });
-  const own = scales.find((scale) => scale.page === underlay.source.page);
-  const resized: Sheet = {
-    ...scaled.sheet,
-    viewport: {
-      drawingScale: own ? own.label : current.viewport.drawingScale,
-      underlay: { ...underlay, pageScales: scales, placement: { xIn: pivot.xIn + (p.xIn - pivot.xIn) * k, yIn: pivot.yIn + (p.yIn - pivot.yIn) * k, widthIn: p.widthIn * k, heightIn: p.heightIn * k } },
-    },
-  };
+  const resized = resizedPlan(current, document.devices, k, pivot);
   // Fit centers the part that shows in the Viewport; everything on the plan slides with it.
-  const centered = by.fit ? movePlanContents({ sheet: resized, devices: scaled.devices, dxIn: view.w / 2 - middle.xIn, dyIn: view.h / 2 - middle.yIn }) : { sheet: resized, devices: scaled.devices };
+  const centered = by.fit ? movePlanContents({ ...resized, dxIn: view.w / 2 - middle.xIn, dyIn: view.h / 2 - middle.yIn }) : resized;
   return withDevices(updateSheet(document, sheetId, centered.sheet, now), centered.devices, now);
 }
 
@@ -1614,7 +1626,7 @@ function setPlanViewOn(document: PlotDocument, sheetId: string, view: { zoom: nu
   return withDevices(updateSheet(document, sheetId, projected.sheet, now), projected.devices, now);
 }
 
-function turnPlanOn(document: PlotDocument, sheetId: string, deg: 90 | -90, bytesBase64: string, now?: Date): PlotDocument {
+function turnPlanOn(document: PlotDocument, sheetId: string, deg: 90 | -90, bytesBase64: string, fit: boolean, now?: Date): PlotDocument {
   const current = requireSheet(document, sheetId);
   if (deg !== 90 && deg !== -90) throw new PlotDocumentError("Rotate the plan 90° one way or the other");
   if (typeof bytesBase64 !== "string" || bytesBase64.length === 0) throw new PlotDocumentError("The turned floor plan is missing");
@@ -1624,6 +1636,11 @@ function turnPlanOn(document: PlotDocument, sheetId: string, deg: 90 | -90, byte
     turned = turnPlanContents({ sheet: current, devices: document.devices, deg, bytesBase64, isCamera: (device) => cameras.has(device.blockId) });
   } catch (error) {
     throw new PlotDocumentError(error instanceof Error ? error.message : "Plot can't rotate the plan");
+  }
+  const refit = fit ? turnRefit({ before: { sheet: current, devices: document.devices }, after: turned, paper: document.printPaper === "ansiB" ? "half" : "arch-d" }) : null;
+  if (refit) {
+    if (Math.abs(refit.k - 1) > 1e-9) turned = resizedPlan(turned.sheet, turned.devices, refit.k, refit.about);
+    if (Math.hypot(refit.dxIn, refit.dyIn) > 1e-9) turned = movePlanContents({ ...turned, dxIn: refit.dxIn, dyIn: refit.dyIn });
   }
   return withDevices(updateSheet(document, sheetId, turned.sheet, now), turned.devices, now);
 }
@@ -2732,7 +2749,7 @@ function issuesFollowPages(before: PlotDocument, after: PlotDocument): PlotDocum
   // Only Notes or drawing-only Shapes changed (the notes finding their corner on a plan's first visit): no page
   // Plot draws moved, and asking which Sheet carries the Board Schedule worked every closet's wall out again,
   // 70 ms of opening a plan Sheet on Watchung (2026-11-15).
-  if (sameExcept(before, after, "sections", "selection", "lastOpenSheetId", "viewportViews", "scheduleView", "project") && samePagesFor(before, after)) return after;
+  if (sameExcept(before, after, "sections", "selection", "lastOpenSheetId", "viewportViews", "scheduleView", "activity", "project") && samePagesFor(before, after)) return after;
   const keyOf = (sheet: Sheet): string | null => (sheet.generated ? `${sheet.generated.recipe}|${sheet.generated.key}` : null);
   // What a Sheet shows, by key: its own page, and each short schedule that shares it (set-schedules/sheets.ts).
   // A schedule that moves onto a shared Sheet, or back onto its own, takes its revisions along: the Sheet it
@@ -3069,7 +3086,7 @@ function samePagesFor(before: PlotDocument, after: PlotDocument): boolean {
  * No Sheet comes, goes or changes its name for that, so the steps that ask which Sheet carries which table rest.
  */
 function onlyPlacesMoved(before: PlotDocument, after: PlotDocument): boolean {
-  return sameExcept(before, after, "overrides", "selection", "lastOpenSheetId", "viewportViews", "scheduleView", "project") && sameExcept(before.project, after.project, "updatedAt") && sameButPlaces(before.overrides, after.overrides);
+  return sameExcept(before, after, "overrides", "selection", "lastOpenSheetId", "viewportViews", "scheduleView", "activity", "project") && sameExcept(before.project, after.project, "updatedAt") && sameButPlaces(before.overrides, after.overrides);
 }
 
 /** Every own field but the skipped ones is the same object. */
@@ -3818,6 +3835,16 @@ function applyActionCore(input: {
       if (added.some((shape) => taken.has(shape.id))) throw new PlotDocumentError("A field mark's id is taken on this Sheet.");
       return updateSheet(document, action.sheetId, { ...current, shapes: [...current.shapes, ...added] }, input.now);
     }
+    case "restoreMarks": {
+      const current = requireSheet(document, action.sheetId);
+      const taken = new Set(current.shapes.map((shape) => shape.id));
+      const back = parseShapes(action.shapes).filter((shape) => !taken.has(shape.id));
+      if (back.length === 0) throw new PlotDocumentError("That annotation is on the Page already.");
+      const layers = new Set(document.layers.map((layer) => layer.id));
+      // Its Layer went after it did: it comes back on the Annotations Layer.
+      const shapes = back.map((shape) => (layers.has(shape.layerId) ? shape : { ...shape, layerId: "layer-shapes" }));
+      return updateSheet(document, action.sheetId, { ...current, shapes: [...current.shapes, ...shapes] }, input.now);
+    }
     case "setMarkFacts":
       return withSheetSelection(document, action.sheetId, input.now, (sheet) => ({
         sheet: wrapDrawError(() => setMarkFactsOn(sheet, action.shapeIds, action.facts)),
@@ -3934,7 +3961,7 @@ function applyActionCore(input: {
       return withDevices(updateSheet(document, action.sheetId, turned.sheet, input.now), turned.devices, input.now);
     }
     case "turnPlan":
-      return turnPlanOn(document, action.sheetId, action.deg, action.bytesBase64, input.now);
+      return turnPlanOn(document, action.sheetId, action.deg, action.bytesBase64, action.fit === true, input.now);
     case "pullIntoViewport": {
       let pulled: PlotDocument;
       try {
@@ -5425,6 +5452,7 @@ export function parsePlotValue(input: unknown, asLockCopy = false): PlotDocument
     })(),
     lastOpenSheetId: parseLastOpenSheetId(raw.lastOpenSheetId),
     ...parseViewportViews(raw.viewportViews),
+    ...parseActivity(raw.activity),
     ...parseSymbolStyle(raw, catalog.stencil, catalog.devices),
     ...parsePhotos(raw.photos),
     ...parseWallPhotos(raw.wallPhotos),

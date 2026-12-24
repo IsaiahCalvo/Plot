@@ -54,6 +54,9 @@ export const KEYMAP = {
   "zoom-in": { label: "Zoom in", keys: ["$mod+Equal"], also: ["$mod+Shift+Equal", "$mod+NumpadAdd"] },
   "zoom-out": { label: "Zoom out", keys: ["$mod+Minus"], also: ["$mod+Shift+Minus", "$mod+NumpadSubtract"] },
   "zoom-selection": { label: "Zoom to selection", keys: ["Shift+z"] },
+  // Survey's two other ways to select (select-mode.ts); V alone is the box.
+  "select-lasso": { label: "Lasso Select", keys: ["Alt+v"], also: ["Alt+KeyV"] },
+  "select-text": { label: "Text Select", keys: ["Shift+v"] },
   "erase-partial": { label: "Partial Eraser", keys: ["Shift+e"] },
   hyperlink: { label: "Hyperlink", keys: ["Shift+h"] },
   minimap: { label: "Minimap", keys: ["Shift+m"] },
