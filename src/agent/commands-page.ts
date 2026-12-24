@@ -6,7 +6,7 @@ import { COMBINED_TITLE, FRONT_TITLES, isFrontSheet } from "../document/front-sh
 import { isRiserSheet, riserLayout, riserPageIndex } from "../document/riser/riser-sheets.ts";
 import { isPatchingSheet, patchingPageIndex, PATCHING_TITLE } from "../document/patching.ts";
 import { isSetScheduleSheet, setScheduleKindOfSheet, setSchedulePageOf } from "../document/set-schedules/sheets.ts";
-import { isDetailSheet } from "../document/detail-sheets.ts";
+import { detailKindOf, isDetailSheet } from "../document/detail-sheets.ts";
 import { ENCLOSURE_TITLE, isEnclosureScheduleSheet, isWallFieldSheet, wallClosetKeysOnSheet, WALL_FIELD_TITLE } from "../document/wall-fields/sheets.ts";
 import { SET_SCHEDULE_INFO, type SetScheduleKind } from "../document/set-schedules/index.ts";
 import { panelLayoutPages, PANEL_SECTION } from "../document/panel-sheets.ts";
@@ -79,7 +79,7 @@ export function pageKind(document: PlotDocument, sheet: Sheet): PageKind {
     return made("boardSchedule", `boardSchedule:${page ? page.index + 1 : index + 1}`);
   }
   if (isDetailSheet(sheet)) {
-    const kind = TYPICAL_KINDS.find((item) => TYPICAL_KIND_INFO[item].section === letter);
+    const kind = detailKindOf(letter, document.sections);
     const index = (document.sections.find((section) => section.letter === letter)?.sheets ?? []).filter(isDetailSheet).findIndex((one) => one.id === sheet.id);
     return made("detail", `detail:${kind ?? letter}:${index + 1}`);
   }

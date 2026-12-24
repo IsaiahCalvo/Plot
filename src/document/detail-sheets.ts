@@ -231,12 +231,39 @@ export function needsFullSheet(typical: Typical, columns: number): boolean {
 
 export type DetailLayout = { readonly kind: TypicalKind; readonly letter: string; readonly pages: readonly (readonly Typical[])[] };
 
-export function detailLayout(host: Pick<DetailHost, "typicals" | "devices">): DetailLayout[] {
+/** Where network details went until 2026-12-24 (KAL-1002). */
+const OLD_NETWORK_SECTION = "T";
+const NETWORK_KEY = "detail:network:";
+
+/**
+ * The Section a kind's details print in. A job that already has its network
+ * details in T keeps them there, a page he detached too: its Sheet numbers may
+ * be on drawings he has sent out.
+ */
+export function detailLetter(kind: TypicalKind, sections: readonly SectionLike[]): string {
+  const old =
+    kind === "network" &&
+    sections.some(
+      (section) =>
+        section.letter === OLD_NETWORK_SECTION &&
+        section.sheets.some((sheet) =>
+          sheet.generated ? sheet.generated.key.startsWith(NETWORK_KEY) : sheet.detachedFrom ? sheet.detachedFrom.key.startsWith(NETWORK_KEY) : isDetailSheet(sheet),
+        ),
+    );
+  return old ? OLD_NETWORK_SECTION : TYPICAL_KIND_INFO[kind].section;
+}
+
+/** The kind whose details print in this Section, if any. */
+export function detailKindOf(letter: string | undefined, sections: readonly SectionLike[]): TypicalKind | undefined {
+  return TYPICAL_KINDS.find((kind) => detailLetter(kind, sections) === letter);
+}
+
+export function detailLayout(host: Pick<DetailHost, "typicals" | "devices" | "sections">): DetailLayout[] {
   const shown = typicalsInSet(host);
   return TYPICAL_KINDS.flatMap((kind) => {
     const info = TYPICAL_KIND_INFO[kind];
     const pages = detailPages(shown.filter((typical) => typical.kind === kind), info.columns);
-    return pages.length > 0 ? [{ kind, letter: info.section, pages }] : [];
+    return pages.length > 0 ? [{ kind, letter: detailLetter(kind, host.sections), pages }] : [];
   });
 }
 
@@ -291,6 +318,16 @@ export function detailWants(host: Omit<DetailHost, "sections"> & { readonly sect
 /** A title Plot wrote on a detail Sheet before pages carried their mark. */
 const legacyTitle = (title: string): boolean => /^.+ (Details|Schedule)( \d+ of \d+)?$/.test(title);
 
+/** A Section takes its details' name when it has none. D, "Schedules" for its Patching Schedule, names both while it holds network details. */
+function sectionTitleWith(section: SectionLike, wanted: string | undefined): string {
+  if (section.letter === "D") {
+    if (wanted && section.title === D_TITLE) return `${D_TITLE} and ${wanted}`;
+    if (!wanted && section.title === `${D_TITLE} and ${TYPICAL_KIND_INFO.network.sheetTitle}`) return D_TITLE;
+  }
+  return section.title || (wanted ?? section.title);
+}
+const D_TITLE = "Schedules";
+
 export function withDetailSheets<S extends SectionLike>(host: Omit<DetailHost, "sections"> & { readonly sections: readonly S[] }): readonly S[] {
   // The paging measures the drawings: until the test site's art lands, the job keeps the pages it has (UI audit 22:
   // the site opened the Sample School without L02, because unmeasured door details all fit three to L01).
@@ -310,7 +347,7 @@ export function withDetailSheets<S extends SectionLike>(host: Omit<DetailHost, "
     });
     if (!sheets) return section;
     changed = true;
-    return { ...section, title: section.title || (want?.title ?? section.title), sheets } as unknown as S;
+    return { ...section, title: sectionTitleWith(section, want?.title), sheets } as unknown as S;
   });
   return changed ? sections : host.sections;
 }
@@ -353,7 +390,7 @@ export function typicalAsPrinted(host: Pick<DetailHost, "typicals" | "devices" |
 /** Columns this detail Sheet is cut into: its kind's column count, or one for a wide Typical's own Sheet. */
 export function detailColumnsOf(host: Pick<DetailHost, "sections" | "typicals" | "devices">, sheet: Sheet): number {
   const section = host.sections.find((item) => item.sheets.some((one) => one.id === sheet.id));
-  const kind = TYPICAL_KINDS.find((item) => TYPICAL_KIND_INFO[item].section === section?.letter);
+  const kind = detailKindOf(section?.letter, host.sections);
   const columns = kind ? TYPICAL_KIND_INFO[kind].columns : 3;
   const shown = typicalsOnDetailSheet(host, sheet);
   if (columns > 1 && shown.length === 1 && needsFullSheet(shown[0]!, columns)) return 1;
