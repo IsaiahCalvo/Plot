@@ -1,3 +1,5 @@
+// First: its key listener stands ahead of every other one.
+import "./shell/key-custom.ts";
 import { installViewCard } from "./shell/view-card.ts";
 import { installViewLooks } from "./shell/view-looks.ts";
 import { marksHidden } from "./shell/view-store.ts";
@@ -85,7 +87,7 @@ import { focusDeskForKeys, installTabStart } from "./shell/tab-start.ts";
 import { fieldAtRest, installFieldRest, showSavedInFieldAtRest } from "./shell/field-rest.ts";
 import { installRevisionList } from "./shell/revisions-list.ts";
 import { NOTES_ROOM_IN } from "./sheet/notes-spot.ts";
-import { calibrate, clearCalibrate } from "./sheet/calibrate-ui.ts";
+import { calibrate, calibrateUnits, clearCalibrate } from "./sheet/calibrate-ui.ts";
 import { deskScaleLabel, liveCamFor, liveExtraViewport, liveViewScaleLabel, nearestStandardScale } from "./sheet/live-viewport.ts";
 import { forgetNotesSettle, giveUpNotesSettle, notesAwaitSettle, pickNotesCorner, settleNotesSpot } from "./sheet/notes-settle.ts";
 import { GENERAL_NOTES_WIDTH_IN } from "./document/general-notes.ts";
@@ -99,7 +101,6 @@ import { selectionSheetId } from "./document/select.ts";
 import { takeDragHeld, takeFrameHold } from "./document/frame-keep.ts";
 import { reachOf, holdDelta, placedDeviceBox, shapePaintBox } from "./document/frame-hold.ts";
 import { jsonBody } from "./document/save-body.ts";
-import { transferProjectOptions } from "./shell/transfer-project-pick.ts";
 import { openedRevision, blocksEdits, closed as guardClosed, configureSaveGuard, guardedRename, guardedSave, holdSaving, opened as guardOpened, reportOpenError, takeOverToEdit, typingNotSaved } from "./shell/save-guard.ts";
 import {
   applyBatchWithHistory,
@@ -247,7 +248,9 @@ import { clearFoundWords, markFoundWords } from "./sheet/find-mark.ts";
 import { copyPictureNow, copyViewPicture, openPicturePdf, pagePdfForPicture, pdfPagePicture } from "./sheet/copy-picture.ts";
 import { TAG_AT_MAX_IN, type DevicePin } from "./document/device.ts";
 import { frameToolBarHtml, renderAppFrameHtml } from "./shell/frame.ts";
-import { closeTab, forgetTab, noteOpenJob, openTabs, pathsToClose, renameTab, renderTopBarHtml } from "./shell/open-tabs.ts";
+import { closeTab, forgetTab, noteOpenJob, openTabs, pathsToClose, renameTab, renderTopBarHtml, steppedTab } from "./shell/open-tabs.ts";
+import { toggleFullScreen } from "./shell/full-screen.ts";
+import { startMeasure } from "./sheet/dimension-run.ts";
 import { aroundTabPaint, bindTabStrip } from "./shell/app-tab-strip.ts";
 import { inCard } from "./shell/own-keys.ts";
 import { keepPanelFocus, burstAction, burstQuiet, panelAction } from "./shell/selection-panel.ts";
@@ -257,6 +260,7 @@ import { wallDrawAction, wallDrawStatus } from "./sheet/wall-tools.ts";
 import { setFocusedOpening } from "./sheet/wall-focus.ts";
 import { isWall } from "./document/wall-actions.ts";
 import { applyChromeState, bindAppFrame, closeOverlaidLeftPanel, closePhoneDrawer } from "./shell/bind-chrome.ts";
+import { setRealSize } from "./shell/real-size.ts";
 import { chromeState, eraseRadiusIn, openLeftPanel, setChromeState, setErasePt, toggleDrawRepeat, type DrawRepeat } from "./shell/chrome-state.ts";
 import { openCommandLine } from "./shell/command-line.ts";
 import { allCommands, commandById, exactShortName, registerCommand, registerFinder, runCommand } from "./shell/command-registry.ts";
@@ -272,9 +276,11 @@ import { CHROME_SURFACES } from "./shell/layout.ts";
 import { setPolylineArc } from "./sheet/polyline-command.ts";
 import { leavesPicked } from "./sheet/draft-look.ts";
 import { TOOL_LETTERS } from "./shell/tool-labels.ts";
+import { letterMeans } from "./shell/key-custom.ts";
 import { hitAt } from "./document/select.ts";
-import { commandPrompt, currentDrawSession, isDrafting, finishDraw, finishStandingRun, isDrawTool, isTraceMode, resetDrawSession, setPolarLock, setSnapping, type DrawCommit, type DeskTool } from "./sheet/draw-ui.ts";
+import { calloutKneeAt, commandPrompt, currentDrawSession, isDrafting, finishDraw, finishStandingRun, isDrawTool, isTraceMode, resetDrawSession, setPolarLock, setSnapping, type DrawCommit, type DeskTool } from "./sheet/draw-ui.ts";
 import { DEFAULT_SNAP_KINDS_OFF, setSnapKindsOff } from "./document/snap-curves.ts";
+import { setShiftStepDeg } from "./document/geom.ts";
 import { nextMatchTarget } from "./sheet/match-line-panel.ts";
 import { bindAnnotate } from "./sheet/annotate-wire.ts";
 import { installChoiceKeys } from "./shell/choice-keys.ts";
@@ -406,23 +412,30 @@ import {
 import { isPaintTool, paintForTool, trackingSettings, withToolPaint } from "./document/tool-settings.ts";
 import { setTracking } from "./sheet/tracking-ui.ts";
 import type { FillStyle } from "./document/fill-style.ts";
-import type { TextBackground } from "./document/text-background.ts";
-import { DEFAULT_TEXT_SIZE_PT, firstTextSizePt } from "./document/text-size.ts";
+import { hasBorder, type TextBackground } from "./document/text-background.ts";
+import { DEFAULT_TEXT_SIZE_PT, firstTextSizePt, textSideOf } from "./document/text-size.ts";
+import type { TextLook } from "./document/text-look.ts";
 import { shapeTextHeightIn } from "./document/print-text.ts";
+import { heldForPan } from "./sheet/pan-hold.ts";
 import { draftPaint } from "./sheet/draft-paint.ts";
 import { historyHtml, syncSnapMenu } from "./shell/zoom-control.ts";
 import { loadToolSettings, onToolSettingsChange, setToolSettings, toolSettings } from "./sheet/tool-settings-client.ts";
 import { plainLoadWords } from "./shell/load-failure.ts";
 import { takeOAuthIntent } from "./suite/oauth-intent.ts";
 import { deviceJobsImporter } from "./suite/device-jobs.ts";
-import { showOAuthReturnError, bindShareButtons, bindCopyButtons, bindSuiteLanding, createShareHtml, createShareLink, landingAccount, openShareFor, openSignIn, openConnectedAccounts, fillConnectedServices, resetCreateShare, landingRows, copyHere, putInProject, lastEditOwed, sendLastEdits, sendShared, signOutNow, startSuiteLanding, suiteAvailable, suiteDialogNow } from "./suite/suite-main.ts";
-import { deleteAccount as deleteSuiteAccount, downloadAccountData, onSuiteChange, refreshSuite, saveProfileName, suiteRpc, suiteSession, suiteState } from "./suite/suite-account.ts";
+import { showExpiredLink, showOAuthReturnError, bindShareButtons, bindCopyButtons, bindSuiteLanding, createShareHtml, createShareLink, landingAccount, openShareFor, openSignIn, openConnectedAccounts, fillConnectedServices, resetCreateShare, landingRows, copyHere, putInProject, lastEditOwed, sendLastEdits, sendShared, signOutNow, startSuiteLanding, suiteAvailable, suiteDialogNow } from "./suite/suite-main.ts";
+import { createSuiteProject, deleteAccount as deleteSuiteAccount, downloadAccountData, onSuiteChange, refreshSuite, savePasswordAndName, saveProfileName, sendResetLink, suiteRpc, suiteSession, suiteState } from "./suite/suite-account.ts";
 import { plotFileKey, canEdit as canEditSuiteProject } from "./suite/suite-jobs.ts";
+import { openSendDialog, sendProblem } from "./suite/send-dialog.ts";
 import { downloadSuiteTransfer, uploadSuiteTransfer, readSuiteTransfer, transferUrl, downloadSurveyAsset, type CrossAppAsset, type TransferTarget } from "./suite/suite-transfer.ts";
 import { fetchWalkTransfer, readWalkTransfer, walkTransferJobId, walkTransferNames, type WalkTransfer } from "./suite/walk-transfer.ts";
-import { installClientErrorReporter } from "./suite/client-errors.ts";
+import { installClientErrorReporter, installCrashLog } from "./suite/client-errors.ts";
 import { installHeadMenus, setAccountSource, type ExportFormat } from "./shell/head-menus.ts";
-import { installSettingsWindow, openSettings } from "./shell/settings-window.ts";
+import { openExportPdfDialog, type ExportChoice, type ExportKind } from "./shell/export-pdf-dialog.ts";
+import { printPdf } from "./shell/print-pdf.ts";
+import { exportFileName, exportPageCount, exportPageOf, pagesWithMarks, withoutMarks } from "./document/export-pages.ts";
+import { installSettingsWindow, openSettings, restoreSettingsForm } from "./shell/settings-window.ts";
+import { loadCompany } from "./shell/settings-company.ts";
 import { markPlotBuild, plotBuild } from "./shell/build-id.ts";
 import { openShortcutSheet } from "./shell/shortcuts.ts";
 import { bindMenuGlide } from "./shell/menu-glide.ts";
@@ -1444,7 +1457,8 @@ function landingScope() {
     extras: { ...ledgerLook(), listWidth: ledgerWidthNow(landingView.destination === "projects" ? "projects" : "documents"), selectMode: homeExtras.selectMode, selected: homeExtras.selected, ...(landingView.destination === "projects" ? { project: { viewer: Boolean(selectedShared && !canEditSuiteProject(selectedShared)) } } : {}) },
     filter, filterOpen: homeExtras.filterOpen && landingView.destination === "documents", filterProjects,
     labelsInUse: allLabels(labelsOf), labelRows: state.plotsListed || documents.length ? labelRows : null,
-    transferToReview: Boolean(state.plotsListed && pendingTransfer && selectedShared?.id === pendingTransfer.projectId && suiteState().online),
+    transferSignIn: Boolean(pendingTransfer?.projectId === null && suiteState().ready && !suiteState().userId),
+    transferToReview: Boolean(state.plotsListed && pendingTransfer && suiteState().online && (pendingTransfer.projectId === null || selectedShared?.id === pendingTransfer.projectId)),
     projectReadOnly: Boolean(selectedShared && !canEditSuiteProject(selectedShared)),
     walkToReview: Boolean(state.plotsListed && pendingWalk && selectedShared?.id === pendingWalk.projectId && canEditSuiteProject(selectedShared) && suiteState().online),
   };
@@ -2578,7 +2592,7 @@ function openHomeImport(storageOnly = false): void {
       }
       if (!transfer) return false;
       const url = new URL(window.location.href);
-      url.search = new URLSearchParams({ project: transfer.projectId, transfer: transfer.transferId }).toString();
+      url.search = new URLSearchParams({ ...(transfer.projectId ? { project: transfer.projectId } : {}), transfer: transfer.transferId }).toString();
       window.location.assign(url.toString());
       return true;
     },
@@ -2733,20 +2747,27 @@ function openOnFirstPlan(document: PlotDocument, plan: WalkPlan): PlotDocument {
   return sheet ? { ...document, lastOpenSheetId: sheet.id } : document;
 }
 
-async function importHomePackage(file: File, surveyCopy?: { transfer: NonNullable<typeof pendingTransfer>; userId: string }): Promise<void> {
-  if (state.document || state.busy || (loadingWalk && !surveyCopy)) return;
+/** `sent`: a package from another app that comes in as a new document of its own, in no Project. */
+async function importHomePackage(file: File, sent?: { transfer: NonNullable<typeof pendingTransfer>; userId: string; app: TransferTarget }): Promise<void> {
+  if (state.document || state.busy || (loadingWalk && !sent)) return;
   const projectId = landingView.projectId;
-  const isCurrent = () => !state.document && landingView.projectId === projectId && (!surveyCopy || pendingTransfer === surveyCopy.transfer);
+  const isCurrent = () => !state.document && landingView.projectId === projectId && (!sent || pendingTransfer === sent.transfer);
   try {
     if (file.size > 150 * 1024 * 1024) throw new Error("Use a package under 150 MB.");
     const bytes = new Uint8Array(await file.arrayBuffer());
-    const walk = readWalkFile(bytes, surveyCopy ? "survey" : "any");
+    const walk = readWalkFile(bytes, sent ? sent.app : "any");
     if (!isCurrent()) return;
-    if (!surveyCopy && (await openPlotReturn(walk, bytes, isCurrent))) return;
-    if (!surveyCopy && (await openSameWalk(walk, isCurrent))) return;
+    // A Plot job sent back on its own still belongs on the job it came from,
+    // and a walk sent again on the document it made.
+    if (!sent || sent.transfer.projectId === null) {
+      if ((await openPlotReturn(walk, bytes, isCurrent)) || (await openSameWalk(walk, isCurrent))) {
+        if (sent && pendingTransfer === sent.transfer) finishWalkTransfer();
+        return;
+      }
+    }
     const { title } = walkTransferNames(walk.pkg.job?.name, crypto.randomUUID());
     const made = newProjectDocument({ name: title, company: deskCompany(), firstPlan: false });
-    const project = surveyCopy ? undefined : suiteState().projects.find((entry) => entry.id === projectId);
+    const project = sent ? undefined : suiteState().projects.find((entry) => entry.id === projectId);
     const before = project && canEditSuiteProject(project)
       ? { ...made, project: { ...made.project, suite: { jobId: made.project.id, projectId: project.id, projectName: project.name } } }
       : made;
@@ -2755,7 +2776,7 @@ async function importHomePackage(file: File, surveyCopy?: { transfer: NonNullabl
       state.busy = true;
       try {
         const document = openOnFirstPlan(await settleWalkImport(before, plan, measureOfUnderlay), plan);
-        if (surveyCopy && (await suiteSession())?.user.id !== surveyCopy.userId) {
+        if (sent && (await suiteSession())?.user.id !== sent.userId) {
           throw new Error("Sign in to the same Kal Voe account and try again.");
         }
         if (!isCurrent()) throw new Error("The project changed. Open the package again.");
@@ -2768,7 +2789,7 @@ async function importHomePackage(file: File, surveyCopy?: { transfer: NonNullabl
           body: JSON.stringify({ jobFolder: localGroupFolder(projectId) ?? made.project.id, document,
             fileName: `${made.project.id}.plt`, create: true, waitForCommit: true }),
         });
-        if (surveyCopy) finishWalkTransfer();
+        if (sent) finishWalkTransfer();
         state.busy = false;
         await openExisting(saved.path);
         await refreshAllPlots({ quiet: true });
@@ -4040,7 +4061,7 @@ function bindHome(): void {
         pendingWalk = null;
         url.searchParams.delete("walk");
       }
-      if (pendingTransfer?.projectId !== landingView.projectId) {
+      if ((pendingTransfer?.projectId ?? null) !== (landingView.projectId ?? null)) {
         pendingTransfer = null;
         url.searchParams.delete("transfer");
       }
@@ -4950,8 +4971,10 @@ function markNotesSettling(): void {
 let quickInsertTypical: { blockId: string; typicalId: string } | null = null;
 
 function render(): void {
+  if (heldForPan(render)) return;
   if (quickInsertTypical?.blockId !== state.pendingBlockId) quickInsertTypical = null;
   paintSerial += 1;
+  setRealSize(state.document?.printPaper);
   // Print this draft greys out while Plot is busy, as Issue does (UI audit 40).
   plotBusy.set(state.busy);
   // The split view's other panes follow this paint on the next frame (split-view.ts).
@@ -6119,6 +6142,7 @@ function bind(): void {
   bindHomeLibrary(document);
   if (!state.document) fillHomePreviews(document);
   bindSuiteLanding(document);
+  restoreSettingsForm();
   bindSheetButtons(document);
   document.querySelector("[data-rename-sheet]")?.addEventListener("click", () => {
     closeChromeMenus();
@@ -6258,12 +6282,12 @@ function bind(): void {
       onBendShape: (shapeId, mid, policy) => {
         void bendShape(shapeId, mid, policy);
       },
-      onMoveShapes: (ids, dxIn, dyIn, policy) => {
+      onMoveShapes: (ids, dxIn, dyIn, policy, holdTips) => {
         const pathwayIds = pickedPathwayIds();
-        editShapes({ type: "moveShapes", sheetId: state.selectedSheetId!, shapeIds: [...ids], dxIn, dyIn, ...(pathwayIds.length ? { pathwayIds } : {}) }, policy);
+        editShapes({ type: "moveShapes", sheetId: state.selectedSheetId!, shapeIds: [...ids], dxIn, dyIn, ...(pathwayIds.length ? { pathwayIds } : {}), ...(holdTips ? { holdTips: true as const } : {}) }, policy);
       },
-      onResizeShape: (id, box, policy) => {
-        editShapes({ type: "resizeShape", sheetId: state.selectedSheetId!, shapeId: id, box }, policy);
+      onResizeShape: (id, box, policy, words) => {
+        editShapes({ type: "resizeShape", sheetId: state.selectedSheetId!, shapeId: id, box, ...(words ? { words: true as const } : {}) }, policy);
       },
       onRotateShape: (id, deg, policy, center) => {
         // The turn goes about the pin (handle-kit.ts), which is the middle until he moves it.
@@ -8043,19 +8067,20 @@ function downloadBytes(bytes: Uint8Array, fileName: string, type: string): void 
 }
 
 /** Use the issued set for both local and Microsoft PDF and PowerPoint exports. */
-async function makePrintExport(current: PlotDocument, format: "pdf" | "pptx"): Promise<Uint8Array> {
-  await sayIssueStep("Reading the plans…");
+async function makePrintExport(current: PlotDocument, format: "pdf" | "pptx", choice: ExportChoice = { mode: "flattened", scope: { kind: "all" } }, say: (words: string) => Promise<void> = sayIssueStep): Promise<Uint8Array> {
+  await say("Reading the plans…");
   const rooms = await roomsForBlankLocations(current).catch(() => []);
-  const printed = withLockedCopies(withRoomsFilled(current, rooms), (copy) => withRoomsFilled(copy, rooms));
+  const filled = withLockedCopies(withRoomsFilled(current, rooms), (copy) => withRoomsFilled(copy, rooms));
+  const printed = choice.mode === "plain" ? withoutMarks(filled) : filled;
   await Promise.all([vendorArtReady(), loadArt()]);
-  const scope = { kind: "all" } as const;
-  const pdf = await renderIssuePdf(printed, scope, (done, total) => sayIssueStep(done < total ? `Drawing sheet ${done + 1} of ${total}…` : "Preparing the export…"));
+  const { scope } = choice;
+  const pdf = await renderIssuePdf(printed, scope, (done, total) => say(done < total ? `Page ${done + 1} of ${total}…` : "Putting the plans in…"));
   if (format === "pdf") return packPdf(pdf);
   const titles = issuedSheetsInScope(printed, scope).map((sheet) => ({
     number: drawingNumber(sheet.id),
     title: sheet.titleBlock.drawingTitle || sheet.name,
   }));
-  return powerPointFromPdf(pdf, titles, (page, total) => sayIssueStep(`Creating slide ${page} of ${total}…`));
+  return powerPointFromPdf(pdf, titles, (page, total) => say(`Slide ${page} of ${total}…`));
 }
 
 async function scheduleExportBytes(current: PlotDocument): Promise<Uint8Array> {
@@ -8334,11 +8359,44 @@ function openExcelSync(connectionError?: string): void {
   modal.showModal();
 }
 
+/** Export PDF…, Export PowerPoint and Print…: Survey's dialog asks for the marks and the pages first (KAL-1001 E51, E55). */
+function openExportDialog(kind: ExportKind): void {
+  closeChromeMenus();
+  closePhoneDrawer();
+  settleLatePages();
+  render();
+  const current = state.document;
+  if (!current) return;
+  if (exportPageCount(current) === 0) return sayNow("This job has no page in the set yet. Add a page, or put a draft in the set.", "error");
+  const stem = current.project.name.replace(/[\\/:*?"<>|]+/g, " ").trim() || "Plot";
+  openExportPdfDialog({
+    kind,
+    fileName: current.project.name,
+    info: { numPages: exportPageCount(current), currentPage: exportPageOf(current, state.selectedSheetId), marked: pagesWithMarks(current) },
+    run: async (choice, say) => {
+      const extension = kind === "pptx" ? "pptx" : "pdf";
+      const file = exportFileName(stem, extension, choice.scope);
+      state.busy = true;
+      render();
+      try {
+        const bytes = await makePrintExport(current, extension, choice, say);
+        if (kind === "print") return await printPdf(bytes, stem, say);
+        downloadBytes(bytes, file, cloudFormats[extension][1]);
+        setStatus(`Exported ${file}`);
+      } finally {
+        state.busy = false;
+        render();
+      }
+    },
+  });
+}
+
 async function exportProject(format: ExportFormat): Promise<void> {
   if (!state.document || state.busy) return;
   if (format === "microsoft") return saveToMicrosoft();
   if (format === "google") return saveToGoogle();
   if (format === "excel-sync") return openExcelSync();
+  if (format === "pdf" || format === "pptx" || format === "print") return openExportDialog(format);
   closeChromeMenus();
   closePhoneDrawer();
   settleLatePages();
@@ -8361,7 +8419,7 @@ async function exportProject(format: ExportFormat): Promise<void> {
       setStatus("Saved a backup.");
       return;
     }
-    downloadBytes(format === "vsdx" ? exportVisio(current) : await makePrintExport(current, format), file, cloudFormats[format][1]);
+    downloadBytes(exportVisio(current), file, cloudFormats[format][1]);
     setStatus(`Exported ${file}`);
   } catch (error) {
     setStatus(error instanceof Error ? error.message : "Plot couldn’t export the project.", "error");
@@ -8408,14 +8466,35 @@ async function exportKvjob(document = state.document, reportError = false) {
 async function sendToSuite(job: PlotDocument, target: TransferTarget): Promise<void> {
   const name = target === "survey" ? "Survey" : "Walkthru";
   if (!suiteState().email) {
-    sayNow(`Sign in to send to ${name}, or download the Survey package from Export.`, "error");
+    sayNow(`Sign in to send to ${name}, or download the job file from Share.`, "error");
     openSignIn();
     return;
   }
-  const linked = suiteState().projects.find((project) => project.id === job.project.suite?.projectId);
-  const projects = suiteState().projects.filter(canEditSuiteProject);
-  const projectId = canEditSuiteProject(linked) ? linked!.id : await chooseTransferProject(projects, name);
-  if (!projectId || state.document !== job || state.busy) return;
+  // The Send window says "Sending…" itself, and shows what went wrong. A save behind it may replace the
+  // document, so it sends the one that is open then, as long as it is still this job.
+  const path = state.openPath;
+  openSendDialog({
+    app: name,
+    file: job.project.name,
+    projects: suiteState().projects.filter(canEditSuiteProject),
+    projectId: job.project.suite?.projectId,
+    create: createSuiteProject,
+    send: async (projectId) => {
+      try {
+        const current = state.document;
+        if (!current || state.openPath !== path) throw new Error("This job is no longer open. Open it and send it again.");
+        if (state.busy) throw new Error("Plot is still busy. Try again in a moment.");
+        await sendJobTo(current, target, projectId);
+        return null;
+      } catch (error) {
+        return sendProblem(error, name);
+      }
+    },
+  });
+}
+
+/** Pack the job, put it in the Project's transfer (or its own, with no Project) and open the other app on it. */
+async function sendJobTo(job: PlotDocument, target: TransferTarget, projectId: string | null): Promise<void> {
   state.busy = true;
   render();
   try {
@@ -8425,33 +8504,10 @@ async function sendToSuite(job: PlotDocument, target: TransferTarget): Promise<v
     if (saveState.get() === "failed" || saveState.get() === "conflict") throw new Error("Save this document before sending it.");
     const transfer = await uploadSuiteTransfer(projectId, target, file, Uint8Array.from(bytes), job.project.suite?.jobId ?? job.project.id);
     window.location.assign(transferUrl(target, transfer));
-  } catch (error) {
-    sayNow(failureWords("Couldn't send the job", error), "error");
   } finally {
     state.busy = false;
     render();
   }
-}
-
-function chooseTransferProject(projects: readonly { id: string; name: string }[], app: string): Promise<string | null> {
-  if (!projects.length) {
-    sayNow("You need a Kal Voe project you can edit. Open Export to download the package.", "error");
-    return Promise.resolve(null);
-  }
-  return new Promise((resolve) => {
-    const dialog = document.createElement("dialog");
-    dialog.className = "dialog";
-    dialog.setAttribute("aria-label", `Send to ${app}`);
-    dialog.innerHTML = '<form method="dialog"><label>Kal Voe Project <select required></select></label><button class="p-btn" value="cancel" formnovalidate>Cancel</button><button class="p-btn is-primary" value="send">Send</button></form>';
-    const select = dialog.querySelector("select")!;
-    select.innerHTML = transferProjectOptions(projects);
-    dialog.addEventListener("close", () => {
-      resolve(dialog.returnValue === "send" ? select.value : null);
-      dialog.remove();
-    }, { once: true });
-    document.body.append(dialog);
-    dialog.showModal();
-  });
 }
 
 /** Pick the job file Survey sent back. */
@@ -8652,8 +8708,28 @@ function finishWalkTransfer(): void {
   window.history.replaceState(window.history.state, "", url);
 }
 
+/** A file sent on its own, with no Project (KAL-1001): it opens as a new document. */
+async function reviewOwnTransfer(own: NonNullable<typeof pendingTransfer>): Promise<void> {
+  if (loadingWalk || state.busy || state.document) return;
+  loadingWalk = true;
+  render();
+  try {
+    const session = await suiteSession();
+    if (!session) throw new Error("Sign in to Plot again to open this file.");
+    const { bytes, sourceApp } = await downloadSuiteTransfer(own);
+    if (pendingTransfer !== own || state.document) return;
+    await importHomePackage(new File([Uint8Array.from(bytes)], "Sent.kvjob"), { transfer: own, userId: session.user.id, app: sourceApp });
+  } catch (error) {
+    sayNow(failureWords("Couldn't open the file you sent", error), "error");
+  } finally {
+    loadingWalk = false;
+    render();
+  }
+}
+
 async function reviewWalkTransfer(): Promise<void> {
   const direct = pendingTransfer;
+  if (direct?.projectId === null) return reviewOwnTransfer(direct);
   const transfer = direct ? { projectId: direct.projectId, walkId: direct.transferId } : pendingWalk;
   const staysPending = () => direct ? pendingTransfer === direct : pendingWalk === transfer;
   if (!transfer || loadingWalk || state.busy || state.document) return;
@@ -8668,7 +8744,7 @@ async function reviewWalkTransfer(): Promise<void> {
     if (direct && downloaded && !canEditSuiteProject(project)) {
       if (downloaded.sourceApp !== "survey") throw new Error("Ask a project editor to import this package.");
       if (!staysPending() || state.document) return;
-      await importHomePackage(new File([Uint8Array.from(downloaded.bytes)], "Survey.kvjob"), { transfer: direct, userId: session.user.id });
+      await importHomePackage(new File([Uint8Array.from(downloaded.bytes)], "Survey.kvjob"), { transfer: direct, userId: session.user.id, app: "survey" });
       return;
     }
     const fieldPackage = downloaded?.sourceApp === "survey" ? readFieldPackage(downloaded.bytes) : null;
@@ -9376,7 +9452,7 @@ function goToFindHit(hit: FindHit): void {
     showDevice(hit.deviceId);
     return;
   }
-  if (hit.kind === "annotation" || hit.kind === "plan") {
+  if (hit.kind === "annotation" || hit.kind === "plan" || hit.kind === "page") {
     goToFoundWords(hit);
     return;
   }
@@ -9388,7 +9464,7 @@ function goToFindHit(hit: FindHit): void {
 }
 
 /** Words found by Find on a Page: an Annotation is picked, words on the plan get a ring; either way the view zooms to them. */
-function goToFoundWords(hit: Extract<FindHit, { kind: "annotation" | "plan" }>, padOf: (side: number) => number = (side) => Math.max(120, side * 2)): void {
+function goToFoundWords(hit: Extract<FindHit, { kind: "annotation" | "plan" | "page" }>, padOf: (side: number) => number = (side) => Math.max(120, side * 2)): void {
   if (!state.document) return;
   const moved = hit.sheetId !== state.selectedSheetId;
   if (moved) turnToSheet(hit.sheetId);
@@ -9397,7 +9473,7 @@ function goToFoundWords(hit: Extract<FindHit, { kind: "annotation" | "plan" }>, 
   if (hit.kind === "annotation") {
     state.document = applyTracked({ document: state.document, action: { type: "selectItems", sheetId: hit.sheetId, items: [{ kind: "shape", id: hit.shapeId }] } });
   } else {
-    markFoundWords(hit.sheetId, hit.box);
+    markFoundWords(hit.sheetId, hit.box, hit.kind === "page");
   }
   render();
   window.setTimeout(() => {
@@ -11093,10 +11169,12 @@ function drawAction(commit: ShapeCommit, sheetId: string): PlotAction {
       origin: { xIn, yIn },
       widthIn,
       // The box he drew sets the width; its height follows the words, as in Survey.
-      heightIn: shapeTextHeightIn(commit.text ?? "", widthIn, nextTextSize("text", sheetId), true),
+      heightIn: shapeTextHeightIn(commit.text ?? "", widthIn, nextTextSize("text", sheetId), paintForTool(toolSettings(), "text").bold !== true),
       text: commit.text ?? "",
       stroke: commit.stroke,
       ...nextBackground("text"),
+      ...nextCloud("text"),
+      ...nextLook("text"),
       sizePt: nextTextSize("text", sheetId),
     };
   }
@@ -11107,12 +11185,15 @@ function drawAction(commit: ShapeCommit, sheetId: string): PlotAction {
       type: "drawCallout",
       sheetId,
       tip: commit.tip,
+      ...calloutKneeAt(commit.tip, { xIn, yIn }),
       origin: { xIn, yIn },
       widthIn: Math.abs(commit.b.xIn - commit.a.xIn),
       heightIn: Math.abs(commit.b.yIn - commit.a.yIn),
       text: commit.text ?? "",
       stroke: commit.stroke,
       ...nextBackground("callout"),
+      ...nextCloud("callout"),
+      ...nextLook("callout"),
       sizePt: nextTextSize("callout", sheetId),
     };
   }
@@ -11146,6 +11227,18 @@ function nextFill(tool: "polygon" | "rectangle" | "circle" | "cloud"): { fillSty
 function nextTextSize(tool: "text" | "callout", sheetId?: string): number {
   const sheet = sheetId && state.document ? allSheets(state.document).find((item) => item.id === sheetId) : null;
   return paintForTool(toolSettings(), tool).sizePt ?? firstTextSizePt(sheet);
+}
+
+/** Bold, and the side the words keep to, when that tool was set to something other than the start. */
+function nextLook(tool: "text" | "callout"): { look?: TextLook } {
+  const { bold, align } = paintForTool(toolSettings(), tool);
+  return bold || align ? { look: { ...(bold ? { weight: "bold" as const } : {}), ...(align ? { align } : {}) } } : {};
+}
+
+/** The cloud border a new Text box or Callout gets, when that tool has one and a border to draw it with. */
+function nextCloud(tool: "text" | "callout"): { border?: "cloud" } {
+  const { border, background } = paintForTool(toolSettings(), tool);
+  return border === "cloud" && hasBorder(background) ? { border } : {};
 }
 
 /** The background a new Text box or Callout gets: the one that tool last used, when not the default. */
@@ -11637,7 +11730,8 @@ function typeAnywhere(event: KeyboardEvent): boolean {
     openCommandLine(first.key + event.key);
     return true;
   }
-  const tool = TOOL_LETTERS[key];
+  const means = letterMeans(event);
+  const tool = means === null ? undefined : TOOL_LETTERS[means];
   // A mark half drawn stays as it is until he runs something else or presses Esc.
   if (tool && !isDrafting()) {
     letter = { key, at: event.timeStamp, tool: state.tool, pick: selectionItems(state.document.selection) };
@@ -11648,6 +11742,25 @@ function typeAnywhere(event: KeyboardEvent): boolean {
   }
   // AutoCAD's names: more letters build the name (CO, DIM), and Space or Enter runs the top match.
   openCommandLine(event.key);
+  return true;
+}
+
+/** Survey's keys for full screen, the tab beside this one and Measure. True when the press was one of them. */
+function suiteKey(event: KeyboardEvent): boolean {
+  if (matchesShortcut(event, "full-screen")) {
+    void toggleFullScreen();
+    return true;
+  }
+  const step = matchesShortcut(event, "next-tab") ? 1 : matchesShortcut(event, "prev-tab") ? -1 : 0;
+  if (step !== 0) {
+    if (modalShown()) return false;
+    const next = steppedTab(openTabs(), state.document ? state.openPath : null, step);
+    if (next) void showJobTab(next.path);
+    return true;
+  }
+  const measure = matchesShortcut(event, "measure-length") ? "distance" : matchesShortcut(event, "measure-perimeter") ? "perimeter" : matchesShortcut(event, "measure-area") ? "area" : null;
+  if (!measure || !state.document || modalShown()) return false;
+  startMeasure(measure);
   return true;
 }
 
@@ -12009,13 +12122,14 @@ function bindGlobalKeys(): void {
       saveNow();
       return;
     }
-    // Ctrl+P is Issue wherever the keys are, a field too: let through, the browser prints the window itself.
-    if (matchesShortcut(event, "issue")) {
+    // Ctrl+P prints wherever the keys are, a field too: let through, the browser prints the window itself (KAL-1001 E55).
+    if (matchesShortcut(event, "print")) {
       event.preventDefault();
       if (modalShown()) return;
-      // The field keeps what he typed, as it does on a click on Issue.
+      if (!state.document || state.busy) return;
+      // The field keeps what he typed, as it does on a click.
       if (isTextEntryTarget(document.activeElement)) (document.activeElement as HTMLElement).blur();
-      document.querySelector<HTMLButtonElement>("#print-set:not(:disabled)")?.click();
+      void exportProject("print");
       return;
     }
     // In Home, the same shortcut targets the list instead of the drawing's command line.
@@ -12049,6 +12163,10 @@ function bindGlobalKeys(): void {
     if (matchesShortcut(event, "command-line")) {
       event.preventDefault();
       openCommandLine();
+      return;
+    }
+    if (suiteKey(event)) {
+      event.preventDefault();
       return;
     }
     if (matchesShortcut(event, "select-all")) {
@@ -12688,6 +12806,8 @@ function installHeaderAccount(): void {
     toolSets: () => setChromeState({ flyout: "g-sets" }),
     connected: (pane) => fillConnectedServices(pane),
     saveName: (first, last) => saveProfileName(first, last),
+    savePassword: (input) => savePasswordAndName(input),
+    resetLink: (email, captchaToken) => sendResetLink(email, captchaToken),
     deleteAccount: () => deleteAccountAndLeave(),
     downloadMyData: (onProgress) => downloadAccountData(onProgress),
   });
@@ -12696,6 +12816,7 @@ function installHeaderAccount(): void {
 async function bootSteps(): Promise<void> {
   watchDragCursor();
   void loadVendorArt(() => render());
+  installCrashLog();
   if (!(globalThis as { plotSuiteOff?: boolean }).plotSuiteOff) installClientErrorReporter(suiteRpc);
   const callback = new URL(window.location.href);
   const oauthError = new URLSearchParams(callback.hash.slice(1)).has("error") || callback.searchParams.has("error");
@@ -12708,6 +12829,7 @@ async function bootSteps(): Promise<void> {
   // Read again each time the account's lists are read (sign-in, return to the tab, the minute's refresh),
   // so a label added on another device shows here too.
   let marksReadFor: unknown = null;
+  let companyReadFor: string | null = null;
   installHomeOnline({
     plot: homePlot,
     render: () => { if (!state.document) render(); },
@@ -12719,6 +12841,13 @@ async function bootSteps(): Promise<void> {
   });
   onSuiteChange(followOnlineLists);
   onSuiteChange((next) => {
+    // Read once per account, so Settings > Company is there before Settings opens.
+    if ((next.online || !next.userId) && companyReadFor !== next.userId) {
+      companyReadFor = next.userId;
+      void loadCompany(next.userId).then((read) => {
+        if (!read) companyReadFor = null;
+      });
+    }
     if (!next.userId) {
       marksReadFor = null;
       void syncAccountMarks(null);
@@ -12754,6 +12883,12 @@ async function bootSteps(): Promise<void> {
         if (landingView.projectId) landingView.destination = "projects";
         pendingWalk = readWalkTransfer(url.search);
         pendingTransfer = readSuiteTransfer(url.search);
+      } else if (oauthError) {
+        // An emailed link that is too old, or used already.
+        for (const key of ["error", "error_code", "error_description"]) url.searchParams.delete(key);
+        url.hash = "";
+        window.history.replaceState(window.history.state, "", url);
+        showExpiredLink();
       }
     } catch { /* The tab may restrict browser storage. */ }
   }
@@ -12813,7 +12948,7 @@ function provideSlots(): void {
         return null;
       }
       const g = shape.geom;
-      return { box: { xIn: g.origin.xIn, yIn: g.origin.yIn, widthIn: g.widthIn, heightIn: g.heightIn, ...(g.sizePt ? { sizePt: g.sizePt } : {}), ...(g.weight === "regular" ? { regular: true } : {}), ...(g.kind === "text" ? { color: shape.stroke.color } : {}) }, text: g.text };
+      return { box: { xIn: g.origin.xIn, yIn: g.origin.yIn, widthIn: g.widthIn, heightIn: g.heightIn, ...(g.sizePt ? { sizePt: g.sizePt } : {}), ...(g.weight === "regular" ? { regular: true } : {}), side: textSideOf(g), ...(g.kind === "text" ? { color: shape.stroke.color } : {}) }, text: g.text };
     },
     commit: (shapeId, text) => {
       void editShapeText(shapeId, text);
@@ -12915,13 +13050,13 @@ function provideSlots(): void {
     id: "select-all",
     label: "Select all on this Page",
     icon: "select",
-    key: keyText("select-all"),
+    get key() { return keyText("select-all"); },
     run: () => selectAllOnSheet(),
     enabled: () => Boolean(selectedSheet()),
   });
   registerCommand({
     id: "export-kvjob",
-    label: "Download Survey package (.kvjob)",
+    label: "Download job file (.kvjob)",
     icon: "file",
     words: "survey kvjob suite field job file export",
     run: () => void exportKvjob(),
@@ -13011,6 +13146,8 @@ function provideSlots(): void {
     showSnapping(toolSettings().snapOff !== true);
     setSnapKindsOff(toolSettings().snapKindsOff ?? DEFAULT_SNAP_KINDS_OFF);
     setTracking(trackingSettings(toolSettings()));
+    setShiftStepDeg(toolSettings().shiftStepDeg);
+    calibrateUnits.units = toolSettings().units ?? "imperial";
     if (isPaintTool(state.tool)) {
       state.stroke = paintForTool(toolSettings(), state.tool).stroke;
     }
@@ -13563,6 +13700,7 @@ installFind({
   onGo: goToFindHit,
   rooms: async (document) => new Map((await roomsForBlankLocations(document).catch(() => [])).map((item) => [item.deviceId, item.room])),
   planWords: planWordsOf,
+  pageWords: async (document) => (await import("./document/page-words.ts")).pageWordsOf(document as never),
   say: (words, tone) => {
     setStatus(words, tone);
     render();

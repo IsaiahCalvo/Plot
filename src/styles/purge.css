@@ -97,7 +97,7 @@
 }
 
 .dialog-backdrop .dialog .purge-row:active {
-  background-color: var(--pressed);
+  background-color: var(--press-fill, var(--pressed));
   transition-duration: 0s;
 }
 

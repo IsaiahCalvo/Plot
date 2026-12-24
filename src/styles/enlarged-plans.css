@@ -184,7 +184,7 @@
   border: 1px solid var(--hairline-strong);
   border-radius: 8px;
   background: var(--panel);
-  box-shadow: var(--shadow-popover);
+  box-shadow: var(--shadow-menu);
   cursor: default;
   font: 12px var(--font-ui, system-ui);
   color: var(--ink);
@@ -353,7 +353,7 @@
   border: 1px solid var(--hairline-strong);
   border-radius: 8px;
   background: var(--panel);
-  box-shadow: var(--shadow-popover);
+  box-shadow: var(--shadow-menu);
 }
 
 .viewport-card-layer-more {

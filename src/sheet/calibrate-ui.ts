@@ -47,6 +47,20 @@ export function calibrateSessionFor(sheetId: string): CalibrateSession | null {
  */
 export const calibratePaper: { paper: "half" | "arch-d" } = { paper: "half" };
 
+/** Settings' Units, as the desk hands them in: where Set scale starts (Survey's default units). */
+export const calibrateUnits: { units: "imperial" | "metric" } = { units: "imperial" };
+
+/** The typed length, with its unit: a plain number is feet, or meters with Units on Metric. */
+export function lengthTyped(session: CalibrateSession): string {
+  const text = session.length.trim();
+  return calibrateUnits.units === "metric" && /^\d+(?:\.\d+)?$/.test(text) ? `${text} m` : session.length;
+}
+
+/** What the empty Length field shows. */
+export function lengthPlaceholder(): string {
+  return calibrateUnits.units === "metric" ? "6, 250 cm or 20'" : `20', 10'-6" or 6 m`;
+}
+
 export function isCalibrating(sheetId: string): boolean {
   return calibrateSessionFor(sheetId) !== null;
 }
@@ -94,18 +108,19 @@ export function snapSuggestion(session: CalibrateSession, sheet?: Sheet): Standa
   try {
     const paper = paperDistanceInches(session.a, session.b);
     if (paper < 1e-4) return null;
-    const measured = paper / parseWorldInches(session.length);
-    const all = standardScales("architectural", calibratePaper.paper);
+    const measured = paper / parseWorldInches(lengthTyped(session));
+    const metric = calibrateUnits.units === "metric";
+    const all = standardScales(metric ? "metric" : "architectural", calibratePaper.paper);
     if (all.some((scale) => Math.abs(scale.paperInPerWorldIn / measured - 1) < 1e-4)) return null;
     const at = sheet?.viewport.underlay?.placement;
     const box = sheet ? viewportBoxInches(sheet) : null;
     const fits = (scale: StandardScale): boolean => !at || !box || (at.widthIn * (scale.paperInPerWorldIn / measured) <= box.w + 1e-6 && at.heightIn * (scale.paperInPerWorldIn / measured) <= box.h + 1e-6);
-    const near = nearestStandardScale(measured, undefined, calibratePaper.paper);
+    const near = nearestStandardScale(measured, undefined, calibratePaper.paper, metric ? "metric" : "architectural");
     if (near && fits(near)) return near;
     // Without the Sheet there is no page to fit: only the near one is offered, as before.
     if (!sheet) return near;
     // Architectural first; a plan too big for the smallest of them takes an engineer's scale, as Place Floor Plan does.
-    for (const kind of ["architectural", "engineering"] as const) {
+    for (const kind of metric ? (["metric"] as const) : (["architectural", "engineering"] as const)) {
       const list = standardScales(kind, calibratePaper.paper);
       if (list.some((scale) => Math.abs(scale.paperInPerWorldIn / measured - 1) < 1e-4)) return null;
       const smaller = list.filter((scale) => scale.paperInPerWorldIn < measured && fits(scale)).sort((x, y) => y.paperInPerWorldIn - x.paperInPerWorldIn)[0];
@@ -118,7 +133,7 @@ export function snapSuggestion(session: CalibrateSession, sheet?: Sheet): Standa
 }
 
 function measuredLabel(session: CalibrateSession): string {
-  return scaleLabelOnPaper(paperDistanceInches(session.a!, session.b!) / parseWorldInches(session.length), calibratePaper.paper);
+  return scaleLabelOnPaper(paperDistanceInches(session.a!, session.b!) / parseWorldInches(lengthTyped(session)), calibratePaper.paper);
 }
 
 /**
@@ -137,7 +152,7 @@ export function snapButtonHtml(session: CalibrateSession, sheet?: Sheet): string
 export function setButtonWords(session: CalibrateSession, sheet?: Sheet): { label: string; title: string } {
   const snap = snapSuggestion(session, sheet);
   if (!snap || !session.a || !session.b) return { label: "Set scale", title: "" };
-  const measured = paperDistanceInches(session.a, session.b) / parseWorldInches(session.length);
+  const measured = paperDistanceInches(session.a, session.b) / parseWorldInches(lengthTyped(session));
   const change = Math.round((snap.paperInPerWorldIn / measured - 1) * 1000) / 10;
   return { label: `Set ${snap.label}`, title: `Resizes the plan ${change > 0 ? "up" : "down"} ${Math.abs(change)}% so it prints at a standard scale` };
 }
@@ -147,7 +162,7 @@ export function scalePreview(session: CalibrateSession): string {
     return "Type a length to see the scale";
   }
   try {
-    const world = parseWorldInches(session.length);
+    const world = parseWorldInches(lengthTyped(session));
     const paper = paperDistanceInches(session.a, session.b);
     if (paper < 1e-4) {
       return "Those two points are the same place";
@@ -170,7 +185,7 @@ export function printedNote(sheet: Sheet, session: CalibrateSession): { text: st
   if (!text) return null;
   let off = false;
   try {
-    off = session.length.trim().length > 0 && offPrinted(underlay, paper / parseWorldInches(session.length));
+    off = session.length.trim().length > 0 && offPrinted(underlay, paper / parseWorldInches(lengthTyped(session)));
   } catch {
     off = false;
   }

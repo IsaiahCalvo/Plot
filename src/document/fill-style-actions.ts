@@ -1,6 +1,10 @@
 import { isShapeLocked } from "./mark-facts.ts";
-import { canCloud } from "./cloud-border.ts";
+import { canCloud, CLOUD_REFUSAL, drawsCloud, isWords, takesCloudStyle } from "./cloud-border.ts";
+import { withCloudBump } from "./cloud-bump.ts";
 import { canFill, cleanFillStyle, fillDefaults, fillOf, requireHex, requireOpacity, type FillStyle, type FillStyleInput } from "./fill-style.ts";
+import { endsOf, withEnds, type LineEnds } from "./line-ends.ts";
+import { borderedGeom } from "./text-background.ts";
+import { textGeomWithLook, type TextLook } from "./text-look.ts";
 import { isLayerLocked } from "./layers.ts";
 import { byLayerAfterEdit, type ByLayerEdit } from "./layer-style.ts";
 import { defaultStroke, type Shape, type StrokeStyle } from "./shapes.ts";
@@ -16,7 +20,11 @@ export type ShapeStyleEdit = {
   readonly fill?: FillStyleInput;
   /** Cloud is a line style, as in Survey: a Rectangle, an Ellipse or a closed shape takes it (cloud-border.ts). */
   readonly border?: "cloud" | "line";
-  readonly stroke?: { readonly color?: string; readonly weightIn?: number; readonly dash?: readonly number[]; readonly opacity?: number; readonly letters?: string; readonly byLayer?: ByLayerEdit };
+  /** What a Line or Arrow has at its ends (line-ends.ts). */
+  readonly ends?: Partial<LineEnds>;
+  /** How a Text box or Callout sets its words. */
+  readonly text?: Pick<TextLook, "weight" | "align">;
+  readonly stroke?: { readonly color?: string; readonly weightIn?: number; readonly dash?: readonly number[]; readonly opacity?: number; readonly letters?: string; readonly bumpIn?: number; readonly byLayer?: ByLayerEdit };
 };
 
 function withFill(shape: Shape, fill: FillStyle): Shape {
@@ -36,25 +44,28 @@ function withStroke(stroke: StrokeStyle, edit: NonNullable<ShapeStyleEdit["strok
   const opacity = edit.opacity !== undefined ? requireOpacity(edit.opacity) : stroke.opacity;
   const { opacity: _old, letters: oldLetters, ...rest } = stroke;
   const letters = edit.letters !== undefined ? edit.letters : oldLetters;
-  return defaultStroke({ ...rest, ...(edit.weightIn !== undefined ? { weightIn: edit.weightIn } : {}), ...(edit.dash ? { dash: [...edit.dash] } : {}), color, ...(opacity !== undefined ? { opacity } : {}), ...(letters ? { letters } : {}), byLayer: byLayerAfterEdit(stroke.byLayer, edit, edit.byLayer) });
+  return defaultStroke({ ...rest, ...(edit.weightIn !== undefined ? { weightIn: edit.weightIn } : {}), ...(edit.dash ? { dash: [...edit.dash] } : {}), ...(edit.bumpIn !== undefined ? { bumpIn: edit.bumpIn } : {}), color, ...(opacity !== undefined ? { opacity } : {}), ...(letters ? { letters } : {}), byLayer: byLayerAfterEdit(stroke.byLayer, edit, edit.byLayer) });
 }
 
 function withBorder(shape: Shape, border: "cloud" | "line"): Shape {
   const { border: _old, ...rest } = shape;
-  return border === "cloud" ? { ...rest, border } : rest;
+  return border === "cloud" ? { ...rest, geom: borderedGeom(shape.geom), border, ...(drawsCloud(shape) ? {} : { stroke: defaultStroke(withCloudBump(shape.stroke)) }) } : rest;
 }
 
 export function withShapeStyle(sheet: Sheet, shapeIds: readonly string[], edit: ShapeStyleEdit): Sheet {
   const ids = new Set(shapeIds);
   const targets = sheet.shapes.filter((shape) => ids.has(shape.id));
   if (targets.length === 0) throw new Error("Pick an annotation to style.");
-  if (!edit.fill && !edit.stroke && !edit.border) throw new Error("Say what to change: the fill or the outline.");
+  if (!edit.fill && !edit.stroke && !edit.border && !edit.ends && !edit.text) throw new Error("Say what to change: the fill or the outline.");
   if (targets.some((shape) => isShapeLocked(sheet, shape))) throw new Error("That annotation is on a locked Layer. Unlock it first.");
   if (edit.fill && !targets.some(canFill)) {
     throw new Error("Only a closed annotation takes a fill: a wall, rectangle, circle, cloud or polygon.");
   }
-  if (edit.border === "cloud" && !targets.some(canCloud)) {
-    throw new Error("Only a rectangle, a closed shape or an ellipse takes a cloud border.");
+  if (edit.border === "cloud" && !targets.some(takesCloudStyle)) {
+    throw new Error(CLOUD_REFUSAL);
+  }
+  if (edit.ends && !targets.some((shape) => endsOf(shape))) {
+    throw new Error("Only a line or an arrow takes line ends.");
   }
   const changed = new Map<string, Shape>();
   for (const shape of targets) {
@@ -62,6 +73,10 @@ export function withShapeStyle(sheet: Sheet, shapeIds: readonly string[], edit: 
     if (edit.fill && canFill(shape)) next = withFill(next, cleanFillStyle(edit.fill, fillOf(shape), fillDefaults(shape)));
     if (edit.stroke) next = { ...next, stroke: withStroke(next.stroke, edit.stroke) };
     if (edit.border && canCloud(shape)) next = withBorder(next, edit.border);
+    // A Cloud is drawn with bumps anyway: picking Cloud takes its dashes off.
+    if (edit.border === "cloud" && shape.geom.kind === "cloud") next = { ...next, stroke: withStroke(next.stroke, { dash: [] }) };
+    if (edit.ends) next = withEnds(next, edit.ends);
+    if (edit.text && (next.geom.kind === "text" || next.geom.kind === "callout")) next = { ...next, geom: textGeomWithLook(next.geom, edit.text) };
     changed.set(shape.id, next);
   }
   return { ...sheet, shapes: sheet.shapes.map((shape) => changed.get(shape.id) ?? shape) };
@@ -71,7 +86,7 @@ export function withShapeStyle(sheet: Sheet, shapeIds: readonly string[], edit: 
 export function withNewShapesBorder(before: Sheet, after: Sheet, border: "cloud" | undefined, revision: string | undefined): Sheet {
   if (border !== "cloud" || after === before) return after;
   const old = new Set(before.shapes.map((shape) => shape.id));
-  return { ...after, shapes: after.shapes.map((shape) => (!old.has(shape.id) && canCloud(shape) ? { ...withBorder(shape, "cloud"), ...(revision ? { revision } : {}) } : shape)) };
+  return { ...after, shapes: after.shapes.map((shape) => (!old.has(shape.id) && canCloud(shape) ? { ...withBorder(shape, "cloud"), ...(revision && !isWords(shape) ? { revision } : {}) } : shape)) };
 }
 
 /** A shape just drawn takes the tool's last Fill: every Shape in `after` that `before` lacks and that has an inside. */

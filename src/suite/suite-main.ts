@@ -10,17 +10,17 @@ import type { UserIdentity } from "@supabase/supabase-js";
  * binding, and each fresh job list. Everything else about Survey lives here.
  */
 import { clearOAuthIntent, saveOAuthIntent } from "./oauth-intent.ts";
-import { bindTurnstile, siteKey, turnstileResponse } from "./turnstile.ts";
+import { bindTurnstile, siteKey, turnstileBroken, turnstileResponse } from "./turnstile.ts";
+import { EMPTY_AUTH_FIELDS, passwordRulesHtml, resendWords, type AuthDialog, type AuthFields, type AuthMode } from "./auth-form.ts";
+import { COMPANY_DOMAIN_MISSING, companyDomainFrom, companyFailureIn, companyOfferWords, companyRequiredWords, passwordMeetsRules, resendWaitSeconds } from "./auth-flow.ts";
 import type { LandingPlot, LandingSuite } from "../sheet/chrome-ui.ts";
 import { jobIdFor, type SuiteLink } from "../document/suite-link.ts";
-import { getLinkedIdentities, linkOAuthProvider, unlinkIdentityAccount, cancelProjectInvite, downloadJobFile, inviteToProject, listProjectInvites, onSuiteChange, refreshSuite, removeJob, removeProjectPerson, resendProjectInvite, sendJobs, signIn, signInWithProvider, type OAuthProvider, signOut, startSuite, syncSuiteSession, suiteState, uploadJobFile } from "./suite-account.ts";
-import { isEmail, normalizeEmail, type ProjectInviteRole } from "./suite-invites.ts";
+import { getLinkedIdentities, linkOAuthProvider, unlinkIdentityAccount, downloadJobFile, onSuiteChange, refreshSuite, removeJob, sendJobs, resendConfirmation, sendResetLink, signIn, signInWithCompany, signInWithProvider, signUp, type OAuthProvider, signOut, startSuite, syncSuiteSession, suiteState, uploadJobFile } from "./suite-account.ts";
+import { isEmail } from "./suite-invites.ts";
 import { canEdit, filesToUpload, folderFor, jobsBehind, jobsElsewhere, jobsToSend, jobsToTakeOut, plotFileKey, sharedInName, type LocalJob } from "./suite-jobs.ts";
-import { elsewhereHtml, INVITE_MESSAGE_MAX, suiteBarHtml, suiteDialogHtml, suiteNoteHtml, type InvitePart, type SuiteDialog } from "./suite-landing.ts";
+import { elsewhereHtml, suiteBarHtml, suiteDialogHtml, suiteNoteHtml, type SuiteDialog } from "./suite-landing.ts";
+import { showShareDialog } from "./share-dialog.ts";
 import { homeSelectHtml } from "../shell/home-select.ts";
-import { glideFrom } from "../shell/flip-glide.ts";
-import { reducedMotion } from "../shell/dialog-fade.ts";
-import { motionMs } from "../shell/motion-time.ts";
 
 type Hooks = {
   paint: () => void;
@@ -36,7 +36,6 @@ type Hooks = {
 
 let hooks: Hooks | null = null;
 let dialog: SuiteDialog | null = null;
-let inviteListRequest = 0;
 let sending = false;
 const told = new Set<string>();
 /** Jobs whose send to Survey failed and was said, by path, with the job's name and the reason, so the note when it goes up names it and another job's failure can be said again (#883). */
@@ -81,6 +80,8 @@ export async function startSuiteLanding(input: Hooks): Promise<void> {
   let shown = "";
   onSuiteChange((next) => {
     // An open job paints too when who is signed in changes: its header's account button and Settings show it.
+    // Signed in somewhere else (the emailed link, another tab): the card has done its job.
+    if (next.email && dialog?.kind === "sign-in" && !dialog.busy) dialog = null;
     const who = `${next.ready}|${next.email ?? ""}|${next.problem}|${next.jobs.map((job) => job.fileKey).join("|")}`;
     if (!input.jobOpen() || who !== shown) input.paint();
     shown = who;
@@ -143,7 +144,7 @@ export function landingRows(): LandingSuite | undefined {
 }
 
 export function suiteDialogNow(): string {
-  return suiteDialogHtml(dialog, suiteState().projects);
+  return suiteDialogHtml(dialog);
 }
 
 /**
@@ -414,11 +415,21 @@ async function listQuietly(): Promise<readonly LandingPlot[]> {
 }
 
 function setDialog(next: SuiteDialog | null): void {
-  if (dialog?.kind === "share" && (next?.kind !== "share" || next.invites !== dialog.invites)) inviteListRequest++;
   dialog = next;
   hooks?.paint();
-  if (next?.kind === "sign-in") document.querySelector<HTMLInputElement>(next.email ? "#suite-password" : "#suite-email")?.focus();
-  if (next?.kind === "share") document.querySelector<HTMLInputElement>('input[name="suite-share"]:checked')?.focus();
+  if (next?.kind === "sign-in") focusAuth(next);
+}
+
+/** The first field still to fill in, else the last one; the card's main button when it has no form (Check your email). */
+function focusAuth(next: AuthDialog): void {
+  if (next.busy) {
+    // Every field is off while it works: hold the focus on the card, or the trap hands it to the Terms link.
+    document.querySelector<HTMLElement>(".suite-auth")?.focus();
+    return;
+  }
+  const fields = [...document.querySelectorAll<HTMLInputElement>(".suite-auth [data-suite-field]")];
+  const target = fields.find((field) => !field.value) ?? fields.at(-1) ?? document.querySelector<HTMLElement>(".suite-auth [data-suite-resend]:not(:disabled), .suite-auth [data-suite-auth]");
+  target?.focus();
 }
 
 /** True when Plot can reach Survey at all: the hosted demo has no sign-in. */
@@ -521,140 +532,9 @@ export async function openShareFor(job: { readonly path: string; readonly name: 
   openShareDialog(job.path, job.name, plot?.share?.suite?.projectId ?? "");
 }
 
-/** The Share dialog, with "Invite people" when the job is already shared in a Project. */
+/** Survey's Document access dialog over the job's Project (share-dialog.ts). */
 function openShareDialog(path: string, name: string, projectId: string): void {
-  const project = projectId ? suiteState().projects.find((each) => each.id === projectId) : undefined;
-  const owner = project?.role === "owner";
-  const invites: InvitePart | undefined = project
-    ? { projectId: project.id, projectName: project.name, owner, list: owner ? null : [], email: "", role: "viewer", note: "", error: "", busy: false }
-    : undefined;
-  setDialog({ kind: "share", path, name, choice: projectId, error: "", busy: false, invites });
-  if (owner) void loadInvites(project.id);
-}
-
-/** The Invite part's pieces that glide when the dialog repaints. */
-function invitePartsNow(): HTMLElement[] {
-  if (typeof document === "undefined" || typeof document.querySelectorAll !== "function") return [];
-  return [...document.querySelectorAll<HTMLElement>(".suite-invites [data-glide-key]")];
-}
-
-/** A part that wasn't there before (a note, a new row) fades in where it lands. */
-function fadeInPart(el: HTMLElement): void {
-  const ms = motionMs("--motion-panel");
-  if (reducedMotion() || typeof el.animate !== "function" || ms <= 0) return;
-  el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: ms, easing: "cubic-bezier(0.33, 1, 0.68, 1)" });
-}
-
-/** Change the Invite part and paint, keeping the email box in focus. */
-function setInvites(patch: Partial<InvitePart>, projectId: string, focusEmail = true): void {
-  if (dialog?.kind !== "share" || !dialog.invites || dialog.invites.projectId !== projectId) return;
-  // A paint draws the dialog afresh, so put focus back where it was.
-  const active = document.activeElement as HTMLElement | null;
-  const name = active?.getAttribute("name");
-  const again = active?.id ? `#${active.id}` : name ? `[name="${name}"]:checked` : null;
-  // Nothing jumps (SUITE-RULES Motion): read where the parts below the form
-  // stand, paint, then let each glide from there; a new part fades in.
-  const was = new Map<string, { left: number; top: number }>();
-  invitePartsNow().forEach((el) => {
-    const box = el.getBoundingClientRect();
-    was.set(el.dataset.glideKey ?? "", { left: box.left, top: box.top });
-  });
-  // The paint also makes the dialog and the list afresh, back at their tops:
-  // keep where you had them scrolled (the browser trims it if they got shorter).
-  const scrolled = INVITE_SCROLLERS.map((sel) => document.querySelector?.<HTMLElement>(sel)?.scrollTop ?? 0);
-  dialog = { ...dialog, invites: { ...dialog.invites, ...patch } };
-  hooks?.paint();
-  INVITE_SCROLLERS.forEach((sel, i) => {
-    const el = document.querySelector?.<HTMLElement>(sel);
-    if (el && scrolled[i]) el.scrollTop = scrolled[i];
-  });
-  if (was.size) {
-    invitePartsNow().forEach((el) => {
-      const from = was.get(el.dataset.glideKey ?? "");
-      if (from) glideFrom(el, from);
-      else fadeInPart(el);
-    });
-  }
-  if (dialog.invites?.busy) return;
-  const target = focusEmail ? "#suite-invite-email" : again;
-  if (target) document.querySelector<HTMLElement>(target)?.focus({ preventScroll: true });
-}
-
-/** What scrolls in the Share window: the dialog itself, and the invite list. */
-const INVITE_SCROLLERS = [".dialog-backdrop .dialog.suite-dialog", ".suite-invite-list"];
-
-async function loadInvites(projectId: string): Promise<void> {
-  const request = ++inviteListRequest;
-  const answer = await listProjectInvites(projectId);
-  if (request !== inviteListRequest || dialog?.kind !== "share" || !dialog.invites) return;
-  if ("problem" in answer) return setInvites({ list: dialog.invites.list ?? [], error: dialog.invites.error || answer.problem }, projectId, false);
-  setInvites({ list: answer.invites }, projectId, false);
-}
-
-async function submitInvite(): Promise<void> {
-  if (dialog?.kind !== "share" || !dialog.invites || dialog.invites.busy) return;
-  const part = dialog.invites;
-  const typed = document.querySelector<HTMLInputElement>("#suite-invite-email")?.value ?? part.email;
-  const role = (document.querySelector<HTMLSelectElement>("#suite-invite-role")?.value === "editor" ? "editor" : "viewer") as ProjectInviteRole;
-  const message = document.querySelector<HTMLTextAreaElement>("#suite-invite-message")?.value ?? part.message ?? "";
-  const email = normalizeEmail(typed);
-  if (!isEmail(email)) return setInvites({ email: typed, role, note: "", error: "Enter a full email address, like name@example.com." }, part.projectId);
-  if (email === normalizeEmail(suiteState().email ?? "")) return setInvites({ email: typed, role, note: "", error: "That's your own email. You're already in this Project." }, part.projectId);
-  if ((part.list ?? []).some((each) => each.email === email && each.state !== "expired")) {
-    return setInvites({ email: typed, role, note: "", error: `${email} is already invited. Press Resend invite to email them again.` }, part.projectId);
-  }
-  const request = inviteListRequest;
-  setInvites({ email: typed, role, message, busy: true, note: "", error: "" }, part.projectId);
-  const answer = await inviteToProject({ projectId: part.projectId, projectName: part.projectName, email, role, message });
-  if (request !== inviteListRequest) return;
-  if ("problem" in answer) return setInvites({ busy: false, error: answer.problem }, part.projectId);
-  const current = dialog.invites.list ?? [];
-  const added = answer.invite;
-  const list = added ? [...current.filter((each) => each.id !== added.id), added] : current;
-  setInvites(answer.emailed ? { busy: false, email: "", message: "", list, note: answer.note } : { busy: false, email: "", message: "", list, error: answer.note }, part.projectId);
-  await loadInvites(part.projectId);
-}
-
-async function resendInvite(inviteId: string): Promise<void> {
-  if (dialog?.kind !== "share" || !dialog.invites || dialog.invites.busy) return;
-  const part = dialog.invites;
-  const request = inviteListRequest;
-  setInvites({ busy: true, note: "", error: "" }, part.projectId);
-  const answer = await resendProjectInvite(inviteId, part.projectName);
-  if (request !== inviteListRequest) return;
-  if ("problem" in answer) return setInvites({ busy: false, error: answer.problem }, part.projectId);
-  setInvites(answer.emailed ? { busy: false, note: answer.note } : { busy: false, error: answer.note }, part.projectId, false);
-  await loadInvites(part.projectId);
-}
-
-async function removeAccess(inviteId: string): Promise<void> {
-  if (dialog?.kind !== "share" || !dialog.invites || dialog.invites.busy) return;
-  const part = dialog.invites;
-  const request = inviteListRequest;
-  setInvites({ busy: true, note: "", error: "" }, part.projectId, false);
-  const problem = await removeProjectPerson(part.projectId, inviteId);
-  if (request !== inviteListRequest) return;
-  if (problem) return setInvites({ busy: false, error: problem }, part.projectId, false);
-  // A read started before the removal may still list them.
-  inviteListRequest++;
-  const list = dialog.invites.list ?? [];
-  const gone = list.find((each) => each.id === inviteId);
-  setInvites({ busy: false, list: list.filter((each) => each.id !== inviteId), note: gone ? `Removed ${gone.email}.` : "Removed." }, part.projectId, false);
-}
-
-async function cancelInvite(inviteId: string): Promise<void> {
-  if (dialog?.kind !== "share" || !dialog.invites || dialog.invites.busy) return;
-  const part = dialog.invites;
-  const request = inviteListRequest;
-  setInvites({ busy: true, note: "", error: "" }, part.projectId);
-  const problem = await cancelProjectInvite(inviteId);
-  if (request !== inviteListRequest) return;
-  if (problem) return setInvites({ busy: false, error: problem }, part.projectId);
-  // A read started before the cancellation may still include the revoked invite.
-  inviteListRequest++;
-  const list = dialog.invites.list ?? [];
-  const gone = list.find((each) => each.id === inviteId);
-  setInvites({ busy: false, list: list.filter((each) => each.id !== inviteId), note: gone ? `Invite to ${gone.email} revoked. Its link no longer works.` : "Invite revoked." }, part.projectId);
+  showShareDialog({ name, projectId, save: (choice) => shareIn(path, choice) });
 }
 
 /** Bind the bar's buttons, the rows' Share buttons and the open dialog. */
@@ -700,50 +580,7 @@ export function bindSuiteLanding(root: ParentNode): void {
   root.querySelectorAll<HTMLButtonElement>("[data-suite-oauth]").forEach((button) => {
     button.addEventListener("click", () => void submitOAuth(button.dataset.suiteOauth === "azure" ? "azure" : "google"));
   });
-  void bindTurnstile(root.querySelector<HTMLElement>("[data-suite-captcha]"));
-  root.querySelector("#suite-sign-in-form")?.addEventListener("submit", (event) => {
-    event.preventDefault();
-    void submitSignIn(event.currentTarget as HTMLFormElement);
-  });
-  root.querySelector("#suite-share-form")?.addEventListener("submit", (event) => {
-    event.preventDefault();
-    void submitShare();
-  });
-  root.querySelector("#suite-invite-form")?.addEventListener("submit", (event) => {
-    event.preventDefault();
-    void submitInvite();
-  });
-  // Kept as typed, so a repaint (a list loading) never wipes the box.
-  root.querySelector<HTMLInputElement>("#suite-invite-email")?.addEventListener("input", (event) => {
-    if (dialog?.kind === "share" && dialog.invites) dialog.invites.email = (event.target as HTMLInputElement).value;
-  });
-  root.querySelector<HTMLSelectElement>("#suite-invite-role")?.addEventListener("change", (event) => {
-    if (dialog?.kind === "share" && dialog.invites) dialog.invites.role = (event.target as HTMLSelectElement).value === "editor" ? "editor" : "viewer";
-    // The Send button names the role, as in Survey.
-    const send = root.querySelector<HTMLButtonElement>("#suite-invite-form button[type=submit]");
-    if (send && dialog?.kind === "share" && dialog.invites && !dialog.invites.busy) send.textContent = `Send ${dialog.invites.role} invite`;
-  });
-  const messageBox = root.querySelector<HTMLTextAreaElement>("#suite-invite-message");
-  messageBox?.addEventListener("input", () => {
-    if (dialog?.kind === "share" && dialog.invites) dialog.invites.message = messageBox.value;
-    const count = root.querySelector<HTMLElement>("[data-invite-count]");
-    if (count) count.textContent = `${messageBox.value.length}/${INVITE_MESSAGE_MAX}`;
-  });
-  messageBox?.addEventListener("keydown", (event) => {
-    if (event.key === "Enter" && event.shiftKey) {
-      event.preventDefault();
-      void submitInvite();
-    }
-  });
-  root.querySelectorAll<HTMLButtonElement>("[data-invite-resend]").forEach((button) => {
-    button.addEventListener("click", () => void resendInvite(button.dataset.inviteResend ?? ""));
-  });
-  root.querySelectorAll<HTMLButtonElement>("[data-invite-cancel]").forEach((button) => {
-    button.addEventListener("click", () => void cancelInvite(button.dataset.inviteCancel ?? ""));
-  });
-  root.querySelectorAll<HTMLButtonElement>("[data-invite-remove]").forEach((button) => {
-    button.addEventListener("click", () => void removeAccess(button.dataset.inviteRemove ?? ""));
-  });
+  bindAuth(root);
 }
 
 /** The rows' Share buttons, bound again when search or sort redraws the rows. */
@@ -771,64 +608,209 @@ export function bindShareButtons(root: ParentNode): void {
   });
 }
 
+/** Bind the sign-in card: its links to the other forms, what is typed (kept through a paint), and its buttons. */
+function bindAuth(root: ParentNode): void {
+  void bindTurnstile(root.querySelector<HTMLElement>("[data-suite-captcha]"));
+  if (dialog?.kind !== "sign-in") return;
+  const card = root.querySelector<HTMLElement>(".suite-auth");
+  if (!card) return;
+  const kept = dialog.fields ?? EMPTY_AUTH_FIELDS;
+  card.querySelectorAll<HTMLInputElement>("input[type=password]").forEach((field) => {
+    field.value = field.dataset.suiteField === "confirm" ? kept.confirm : kept.password;
+  });
+  card.addEventListener("input", (event) => {
+    if (dialog?.kind !== "sign-in" || !(event.target instanceof HTMLInputElement)) return;
+    const box = event.target;
+    const which = box.dataset.suiteField as "email" | Exclude<keyof AuthFields, "agreed"> | undefined;
+    if (which === "email") dialog.email = box.value;
+    else if (which) dialog.fields = { ...EMPTY_AUTH_FIELDS, ...dialog.fields, [which]: box.value };
+    else if ("suiteAgree" in box.dataset) dialog.fields = { ...EMPTY_AUTH_FIELDS, ...dialog.fields, agreed: box.checked };
+    const rules = card.querySelector<HTMLElement>("[data-suite-password-rules]");
+    if (rules && dialog.fields) rules.innerHTML = passwordRulesHtml(dialog.fields.password, { email: dialog.email, firstName: dialog.fields.first, lastName: dialog.fields.last });
+  });
+  card.querySelectorAll<HTMLButtonElement>("[data-suite-auth]").forEach((button) => {
+    button.addEventListener("click", () => {
+      if (dialog?.kind !== "sign-in" || dialog.busy) return;
+      openAuthForm(button.dataset.suiteAuth as AuthMode, "suiteOtherEmail" in button.dataset ? "" : dialog.email);
+    });
+  });
+  card.querySelector("#suite-sign-in-form")?.addEventListener("submit", (event) => {
+    event.preventDefault();
+    void submitAuth();
+  });
+  card.querySelector("[data-suite-resend]")?.addEventListener("click", () => void sendConfirmationAgain());
+  tickResend();
+}
+
+/** Another form in the same card. A new password and the tick belong to one try, so they don't come along (Survey's setMode). */
+function openAuthForm(mode: AuthMode, email: string, patch: Partial<AuthDialog> = {}): void {
+  setDialog({ kind: "sign-in", mode, email, error: "", busy: false, ...patch });
+}
+
+let resendTick: ReturnType<typeof setTimeout> | undefined;
+
+/** Count the wait after an email down on its button, in place. */
+function tickResend(): void {
+  clearTimeout(resendTick);
+  if (dialog?.kind !== "sign-in" || dialog.busy || !dialog.sentAt || (dialog.mode !== "confirm" && dialog.mode !== "reset")) return;
+  const button = document.querySelector<HTMLButtonElement>(".suite-auth [data-suite-resend], .suite-auth [data-suite-reset-send]");
+  if (!button) return;
+  const { label, off } = resendWords(dialog.mode, dialog.sentAt, false);
+  button.textContent = label;
+  button.disabled = off;
+  if (off) resendTick = setTimeout(tickResend, 1000);
+}
+
 async function submitOAuth(provider: OAuthProvider): Promise<void> {
   if (dialog?.kind !== "sign-in" || dialog.busy) return;
-  const email = document.querySelector<HTMLInputElement>("#suite-email")?.value ?? dialog.email;
-  setDialog({ ...dialog, email, busy: true, error: "", provider });
+  const { email, mode, fields } = dialog;
+  setDialog({ ...dialog, busy: true, error: "", message: "", provider });
   try {
     saveOAuthIntent(window.sessionStorage, window.location.search, hooks?.openPath?.());
     const problem = await signInWithProvider(provider);
     if (problem) {
       clearOAuthIntent(window.sessionStorage);
-      setDialog({ kind: "sign-in", email, busy: false, error: problem });
+      setDialog({ kind: "sign-in", mode, fields, email, busy: false, error: problem });
     }
   } catch {
-    setDialog({ kind: "sign-in", email, busy: false, error: "Plot couldn’t prepare sign-in. Check that this tab can use browser storage." });
+    setDialog({ kind: "sign-in", mode, fields, email, busy: false, error: "Plot couldn’t prepare sign-in. Check that this tab can use browser storage." });
   }
 }
 
-export function showOAuthReturnError(): void {
+export function showOAuthReturnError(href = window.location.href): void {
+  const company = companyFailureIn(href, window.sessionStorage);
+  if (company) return openAuthForm("sso", "", { error: company.message, fields: { ...EMPTY_AUTH_FIELDS, domain: company.domain } });
   setDialog({ kind: "sign-in", email: "", busy: false, error: "Sign-in didn’t finish. Please try again." });
 }
 
-async function submitSignIn(form: HTMLFormElement): Promise<void> {
-  if (dialog?.kind !== "sign-in" || dialog.busy) return;
-  const email = document.querySelector<HTMLInputElement>("#suite-email")?.value ?? "";
-  const password = document.querySelector<HTMLInputElement>("#suite-password")?.value ?? "";
-  const captchaToken = turnstileResponse();
-  if (siteKey && !captchaToken) {
-    const status = form.querySelector("[data-suite-captcha-status]");
-    if (status) status.textContent = "Complete the sign-in check first.";
+/** The link in a "confirm your email" mail was opened too late, or twice. */
+export function showExpiredLink(): void {
+  if (suiteState().email) return;
+  openAuthForm("login", "", { error: "That link has expired or was used already. Sign in, or create the account again to get a new link." });
+}
+
+/** Why the form can't go yet, in Survey's words, and the field to put right; null when it can. */
+function authFormProblem(mode: AuthMode, email: string, fields: AuthFields): readonly [words: string, field: string] | null {
+  if (mode === "sso") return companyDomainFrom(fields.domain) ? null : [COMPANY_DOMAIN_MISSING, "domain"];
+  if (mode === "login") return email && fields.password ? null : ["Type your email and password.", email ? "password" : "email"];
+  if (!isEmail(email)) return ["Enter a full email address, like name@example.com.", "email"];
+  if (mode === "reset") return null;
+  if (!fields.first.trim() || !fields.last.trim()) return ["Enter a first and last name.", fields.first.trim() ? "last" : "first"];
+  if (!passwordMeetsRules(fields.password, { email, firstName: fields.first, lastName: fields.last })) return ["Password does not meet requirements", "password"];
+  if (fields.password !== fields.confirm) return ["Passwords do not match", "confirm"];
+  return fields.agreed ? null : ["Tick the box to agree to the Terms of Service and Privacy Policy.", "agree"];
+}
+
+/** Say what is wrong in the card as it stands: a paint would draw a fresh "I'm human" check over a finished one. */
+function sayInAuth(words: string, field = ""): void {
+  if (dialog?.kind !== "sign-in") return;
+  dialog.error = words;
+  dialog.message = "";
+  const card = document.querySelector<HTMLElement>(".suite-auth");
+  if (!card) return;
+  card.querySelector(".suite-auth-message")?.remove();
+  let box = card.querySelector<HTMLElement>(".suite-auth-error");
+  if (!box) {
+    box = document.createElement("p");
+    box.className = "suite-auth-error";
+    box.id = "suite-sign-in-error";
+    box.setAttribute("role", "alert");
+    card.querySelector(".suite-auth-sub")?.after(box);
+  }
+  box.textContent = words;
+  card.querySelectorAll("[aria-invalid]").forEach((each) => each.removeAttribute("aria-invalid"));
+  const wrong = field === "agree" ? card.querySelector<HTMLElement>("[data-suite-agree]") : card.querySelector<HTMLElement>(`[data-suite-field="${field}"]`);
+  wrong?.setAttribute("aria-invalid", "true");
+  wrong?.setAttribute("aria-describedby", "suite-sign-in-error");
+  wrong?.focus();
+  card.scrollTop = 0;
+}
+
+async function submitAuth(): Promise<void> {
+  if (dialog?.kind !== "sign-in" || dialog.busy || !hooks) return;
+  const card = document.querySelector<HTMLElement>(".suite-auth");
+  // A password manager can fill a field without an input event: read them all as they stand.
+  const value = (which: string, kept: string) => card?.querySelector<HTMLInputElement>(`[data-suite-field="${which}"]`)?.value ?? kept;
+  const mode = dialog.mode ?? "login";
+  const was = { ...EMPTY_AUTH_FIELDS, ...dialog.fields };
+  const fields: AuthFields = { first: value("first", was.first), last: value("last", was.last), password: value("password", was.password), confirm: value("confirm", was.confirm), domain: value("domain", was.domain), agreed: card?.querySelector<HTMLInputElement>("[data-suite-agree]")?.checked ?? was.agreed };
+  const email = value("email", dialog.email).trim();
+  const sentAt = dialog.sentAt ?? 0;
+  if (mode === "confirm" || (mode === "reset" && resendWaitSeconds(sentAt) > 0)) return;
+  const stay = (error: string, patch: Partial<AuthDialog> = {}) => setDialog({ kind: "sign-in", mode, email, fields, error, busy: false, sentAt, ...patch });
+  const problem = authFormProblem(mode, email, fields);
+  if (problem) return sayInAuth(...problem);
+  const captcha = turnstileResponse();
+  if (siteKey && !captcha && !turnstileBroken()) return sayInAuth("Please complete the \"I'm human\" check below, then try again.");
+
+  const sent = (dialog = { kind: "sign-in", mode, email, fields, error: "", busy: true, sentAt } as AuthDialog);
+  hooks.paint();
+  focusAuth(sent);
+  /** False once he shut the card, or went to another form: the answer has nowhere to show. */
+  const waiting = () => dialog === sent;
+
+  if (mode === "sso") {
+    saveOAuthIntent(window.sessionStorage, window.location.search, hooks.openPath?.());
+    const domain = companyDomainFrom(fields.domain);
+    const answer = await signInWithCompany(domain, captcha);
+    if (answer === null) return;
+    clearOAuthIntent(window.sessionStorage);
+    if (waiting()) stay(answer);
     return;
   }
-  setDialog({ ...dialog, email, busy: true, error: "" });
-  const problem = await signIn(email, password, captchaToken);
-  if (problem) {
-    setDialog({ kind: "sign-in", email, busy: false, error: problem });
+  if (mode === "reset") {
+    const answer = await sendResetLink(email, captcha);
+    if (!waiting()) return;
+    if (answer) stay(answer);
+    else stay("", { message: "If this account exists, check your email for a reset link.", sentAt: Date.now() });
     return;
   }
+  if (mode === "signup") {
+    const answer = await signUp({ email, password: fields.password, firstName: fields.first, lastName: fields.last, captchaToken: captcha });
+    if (!waiting()) return;
+    if ("problem" in answer) stay(answer.problem);
+    else if (answer.signedIn) signedInNow(email);
+    else openAuthForm("confirm", email, { sentAt: Date.now() });
+    return;
+  }
+  const answer = await signIn(email, fields.password, captcha);
+  if (!waiting()) return;
+  if (answer === null) signedInNow(email);
+  else if (typeof answer === "string") stay(answer);
+  else openAuthForm("sso", email, { fields: { ...EMPTY_AUTH_FIELDS, domain: answer.domain }, error: answer.sso === "required" ? companyRequiredWords(answer.domain) : companyOfferWords(answer.domain) });
+}
+
+function signedInNow(email: string): void {
   setDialog(null);
   hooks?.status(`Signed in as ${suiteState().email ?? email}.`, "ok");
 }
 
-async function submitShare(): Promise<void> {
-  if (dialog?.kind !== "share" || dialog.busy || !hooks) return;
-  const choice = document.querySelector<HTMLInputElement>('input[name="suite-share"]:checked')?.value ?? "";
-  const plot = hooks.plots().find((each) => each.path === (dialog as { path: string }).path);
+async function sendConfirmationAgain(): Promise<void> {
+  if (dialog?.kind !== "sign-in" || dialog.busy || dialog.mode !== "confirm") return;
+  const { email } = dialog;
+  const sent = (dialog = { ...dialog, busy: true, error: "", message: "" });
+  hooks?.paint();
+  focusAuth(sent);
+  const problem = await resendConfirmation(email);
+  if (dialog !== sent) return;
+  openAuthForm("confirm", email, problem ? { error: problem } : { message: "Confirmation email sent! Check your inbox.", sentAt: Date.now() });
+}
+
+/** Put a job in a Project, or take it out (""). Why it couldn't, or null. */
+async function shareIn(path: string, choice: string): Promise<string | null> {
+  if (!hooks) return "Plot is still starting. Try again.";
+  const plot = hooks.plots().find((each) => each.path === path);
   const before = plot?.share?.suite ?? null;
-  if ((before?.projectId ?? "") === choice) return setDialog(null);
+  if ((before?.projectId ?? "") === choice) return null;
   const project = suiteState().projects.find((each) => each.id === choice);
-  if (choice && !canEdit(project)) return setDialog({ ...dialog, choice, error: "You can't edit in that Project. Pick another." });
-  const shown = dialog;
-  setDialog({ ...dialog, choice, busy: true, error: "" });
+  if (choice && !canEdit(project)) return "You can't edit in that Project. Pick another.";
   const link: SuiteLink | null = project ? { jobId: jobIdFor({ id: plot?.share?.projectId ?? "", suite: before ?? undefined }), projectId: project.id, projectName: project.name } : null;
-  const problem = await writeLink(shown.path, link);
-  if (problem) return setDialog({ ...shown, choice, busy: false, error: problem });
+  const problem = await writeLink(path, link);
+  if (problem) return problem;
   // Taken out: off Survey's list now. Put in: the fresh list below sends it.
   if (!link && before && suiteState().online) await removeJob(before.jobId);
-  setDialog(null);
   await hooks.refreshPlots();
-  hooks.status(link ? `${shown.name} is shared in ${link.projectName}.` : `${shown.name} is only on this computer now.`, "ok");
+  return null;
 }
 
 /**

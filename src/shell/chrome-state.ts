@@ -1,3 +1,4 @@
+import { onThisPaper } from "../document/line-weight.ts";
 /**
  * The chrome's own state: which left panel is open, which menu is showing,
  * which phone drawer is up, whether the command line is out and what he typed.
@@ -101,7 +102,7 @@ export function toggleDrawRepeat(): DrawRepeat {
 
 /** Half the eraser's width, in inches of the Page. */
 export function eraseRadiusIn(): number {
-  return state.erasePt / 2 / 72;
+  return onThisPaper(state.erasePt / 2 / 72);
 }
 
 /** Survey keeps the eraser between 1 and 100 points wide. Words that are no number change nothing. */

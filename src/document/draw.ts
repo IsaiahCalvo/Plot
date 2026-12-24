@@ -1,9 +1,10 @@
 import { isShapeLocked } from "./mark-facts.ts";
 import { textGeomWithLook, type TextLook } from "./text-look.ts";
 import { parseBulges } from "./polyline-arcs.ts";
-import { parseTextBackground, type TextBackground } from "./text-background.ts";
+import { borderedGeom, parseTextBackground, type TextBackground } from "./text-background.ts";
 import { requireCloudSize } from "./cloud.ts";
-import { canCloud, drawsCloud } from "./cloud-border.ts";
+import { canCloud, CLOUD_REFUSAL, marksRevision } from "./cloud-border.ts";
+import { withCloudBump } from "./cloud-bump.ts";
 import { cleanRevision } from "./cloud-delta.ts";
 import { fitTextGeom } from "./print-text.ts";
 import { parseTextSize, TEXT_SIZE_MAX_PT, TEXT_SIZE_MIN_PT, textSizeLabel } from "./text-size.ts";
@@ -333,10 +334,11 @@ export function setShapeStrokeOn(
     geom = { ...geom, heads: defaultHeads({ ...geom.heads, ...input.heads }) };
   }
   if (input.border === "cloud" && !canCloud(current)) {
-    throw new Error("Only a rectangle, a closed shape or an ellipse takes a cloud border.");
+    throw new Error(CLOUD_REFUSAL);
   }
   const { border: _old, ...rest } = current;
   const border = input.border === undefined ? current.border : input.border === "cloud" ? "cloud" : undefined;
+  if (input.border === "cloud") geom = borderedGeom(geom);
   return {
     ...sheet,
     shapes: sheet.shapes.map((shape) => (shape.id === current.id ? { ...rest, stroke, geom, ...(border ? { border } : {}) } : shape)),
@@ -423,7 +425,7 @@ export function drawCloudOn(sheet: Sheet, input: { a: Point; b: Point; stroke?: 
   const shape: Shape = {
     id: crypto.randomUUID(),
     layerId: LAYER_CLOUDS,
-    stroke: strokeOf(input.stroke),
+    stroke: strokeOf(withCloudBump(input.stroke ?? {})),
     geom: { kind: "cloud", a, b },
     ...(revision ? { revision } : {}),
   };
@@ -435,7 +437,7 @@ export function setCloudRevisionOn(sheet: Sheet, input: { shapeId: string; revis
   refuseLocked(sheet, "restyle");
   const current = sheet.shapes.find((shape) => shape.id === input.shapeId);
   if (!current) throw new Error("That Annotation is not on this Page");
-  if (!drawsCloud(current)) throw new Error("Only a cloud shows a revision number.");
+  if (!marksRevision(current)) throw new Error("Only a cloud shows a revision number.");
   if (typeof input.revision === "string" && input.revision.trim().length > 4) {
     throw new Error("Type a revision number of 4 characters or fewer, like 2.");
   }
@@ -480,17 +482,18 @@ export function drawTextOn(
 
 export function drawCalloutOn(
   sheet: Sheet,
-  input: { tip: Point; origin: Point; widthIn?: number; heightIn?: number; text: string; stroke?: DrawStrokeInput; background?: TextBackground; sizePt?: number },
+  input: { tip: Point; knee?: Point; origin: Point; widthIn?: number; heightIn?: number; text: string; stroke?: DrawStrokeInput; background?: TextBackground; sizePt?: number; look?: TextLook },
 ): Sheet {
   refuseLocked(sheet, "draw");
   const tip = requireViewportPoint(sheet, input.tip, "Callout");
   const origin = requireViewportDrop(sheet, input.origin.xIn, input.origin.yIn, "Callout");
   const box = clampTextBox(sheet, origin, input.widthIn ?? DEFAULT_TEXT_WIDTH_IN, input.heightIn ?? DEFAULT_TEXT_HEIGHT_IN);
+  const plain = fitTextGeom({ kind: "callout" as const, tip, ...(input.knee ? { knee: requireViewportPoint(sheet, input.knee, "Callout bend") } : {}), ...box, text: requireShapeText(input.text), ...backgroundOf(input.background), ...textSizeInput(input.sizePt) });
   const shape: Shape = {
     id: crypto.randomUUID(),
     layerId: LAYER_SHAPES,
     stroke: strokeOf(input.stroke),
-    geom: fitTextGeom({ kind: "callout" as const, tip, ...box, text: requireShapeText(input.text), ...backgroundOf(input.background), ...textSizeInput(input.sizePt) }),
+    geom: input.look ? textGeomWithLook(plain, input.look) : plain,
   };
   return { ...sheet, shapes: [...sheet.shapes, shape] };
 }

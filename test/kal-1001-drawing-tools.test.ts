@@ -43,13 +43,13 @@ describe("line widths in points (KAL-1001)", () => {
     expect(commonPt([s(2), s(3)])).toBeNull();
   });
 
-  it("draws and keeps a 50 pt line, and refuses a thicker one", () => {
+  it("draws and keeps a 50 pt line, and refuses one thicker than 50 pt on 11x17", () => {
     let doc = job();
     doc = applyAction({ document: doc, action: { type: "drawLine", sheetId: "B1", a: P(2, 2), b: P(8, 2) } as never });
     const id = findSheet(doc, "B1")!.shapes[0]!.id;
     const style = (weightIn: number) => ({ type: "setShapeStyle", sheetId: "B1", shapeIds: [id], style: { stroke: { weightIn } } }) as never;
     expect(findSheet(applyAction({ document: doc, action: style(50 / 72) }), "B1")!.shapes[0]!.stroke.weightIn).toBeCloseTo(50 / 72, 6);
-    expect(() => applyAction({ document: doc, action: style(80 / 72) })).toThrow();
+    expect(() => applyAction({ document: doc, action: style(110 / 72) })).toThrow();
   });
 });
 
@@ -100,9 +100,10 @@ describe("the settings row over the tools (KAL-1001)", () => {
 
   it("has Survey's settings in Survey's order for each tool", () => {
     expect(openers("rectangle")).toEqual(["weight", "opacity", "style"]);
-    expect(openers("arrow")).toEqual(["weight", "opacity", "style"]);
+    expect(openers("arrow")).toEqual(["weight", "opacity", "style", "ends"]);
+    expect(openers("line")).toEqual(["weight", "opacity", "style", "ends"]);
     expect(openers("pen")).toEqual(["weight", "opacity"]);
-    expect(openers("text")).toEqual(["opacity"]);
+    expect(openers("text")).toEqual(["weight", "opacity", "style"]);
     expect(styleRowHtml("text")).toContain('aria-label="Text size"');
     for (const tool of ["select", "move", "hatch", "wall"]) expect(styleRowHtml(tool), tool).toBe("");
   });

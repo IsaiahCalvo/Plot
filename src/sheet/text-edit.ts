@@ -18,7 +18,7 @@ import { paintedScale } from "./viewport-camera.ts";
  */
 
 /** `sizePt`: the words' own size in canvas points (text-size.ts); absent is 9.75. */
-export type TextBox = { readonly xIn: number; readonly yIn: number; readonly widthIn: number; readonly heightIn: number; readonly sizePt?: number; readonly regular?: boolean; readonly color?: string };
+export type TextBox = { readonly xIn: number; readonly yIn: number; readonly widthIn: number; readonly heightIn: number; readonly sizePt?: number; readonly regular?: boolean; readonly color?: string; readonly side?: "left" | "center" | "right" };
 
 type Session = {
   node: HTMLElement;
@@ -216,6 +216,7 @@ function styleBox(node: HTMLElement, box: TextBox): void {
   else delete node.dataset.weight;
   node.style.fontSize = box.sizePt ? `${(box.sizePt / 9.75) * 13}px` : "";
   node.style.color = box.color ?? "";
+  node.style.textAlign = box.side ?? "";
   node.style.left = `${box.xIn * PX_PER_IN}px`;
   node.style.top = `${box.yIn * PX_PER_IN}px`;
   node.style.width = `${Math.max(box.widthIn, 0.6) * PX_PER_IN}px`;
@@ -257,7 +258,7 @@ export function openTextEditor(input: {
     const left = Math.min(Math.max(room.left + 4, want), room.right - 4 - width);
     node.style.cssText = `position:fixed;left:${left}px;top:${screen.top}px;width:${width}px;min-height:${screen.height * grow}px;font-size:${font}px;text-align:${screen.align}`;
   } else {
-    node.style.cssText = `left:${input.box.xIn * PX_PER_IN}px;top:${input.box.yIn * PX_PER_IN}px;width:${w * PX_PER_IN}px;min-height:${h * PX_PER_IN}px${input.box.sizePt ? `;font-size:${(input.box.sizePt / 9.75) * 13}px` : ""}${input.box.color ? `;color:${input.box.color}` : ""}`;
+    node.style.cssText = `left:${input.box.xIn * PX_PER_IN}px;top:${input.box.yIn * PX_PER_IN}px;width:${w * PX_PER_IN}px;min-height:${h * PX_PER_IN}px${input.box.side ? `;text-align:${input.box.side}` : ""}${input.box.sizePt ? `;font-size:${(input.box.sizePt / 9.75) * 13}px` : ""}${input.box.color ? `;color:${input.box.color}` : ""}`;
   }
   const field = document.createElement("textarea");
   field.className = "shape-text-edit";
@@ -274,6 +275,8 @@ export function openTextEditor(input: {
   node.addEventListener("pointerdown", (event) => event.stopPropagation());
   live = { node, field, shapeId: input.shapeId ?? null, seed: input.seed, onCommit: input.onCommit, onCancel: input.onCancel ?? (() => {}), onEmpty: input.onEmpty ?? null, singleLine: input.singleLine === true };
   hideOriginal(live.shapeId);
+  // A cloud stays round the words while they change, as a plain border does.
+  if (live.shapeId && document.querySelector(`[data-text-shape="${CSS.escape(live.shapeId)}"][data-cloud]`)) node.dataset.cloud = "";
   fit(field);
   if (!screen && !input.singleLine) addTicks(node);
   field.focus({ preventScroll: true });

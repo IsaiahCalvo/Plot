@@ -32,7 +32,7 @@ import { hasSolidMiddle } from "../document/shape-outline.ts";
 import { watchFlip } from "./marquee-flip.ts";
 import { gestureLook } from "./gesture-look.ts";
 import { inMoveZone } from "./move-zone.ts";
-import { deviceBox, frameMiddle, frameToPaper, isClosedGeom, isTurnedRectangle, keepsTurn, paperToFrame, rotateShapeAbout, shapeBox, shapeFrame, shownBox, type Box, type Shape, type ShapeEnd, type ShapeFrame } from "../document/shapes.ts";
+import { boxContains, deviceBox, frameMiddle, frameToPaper, isClosedGeom, isTurnedRectangle, keepsTurn, paperToFrame, rotateShapeAbout, shapeBox, shapeFrame, shownBox, textBoxOf, type Box, type Shape, type ShapeEnd, type ShapeFrame } from "../document/shapes.ts";
 import { beginGroupTurn, endGroupTurn, setGroupTurn } from "./group-turn.ts";
 import { kitTurnOf } from "./handle-svg.ts";
 
@@ -67,7 +67,7 @@ import { focusPanel } from "./page-go.ts";
 import { focusedOpening } from "./wall-focus.ts";
 import { boxPad, grabOffset, gripCursor, unpadBox } from "./grip-drag.ts";
 import { startGripModes } from "./edit-command.ts";
-import { holdBoxMode, pickVertex, pickedVertex, toggleBoxMode } from "./grip-state.ts";
+import { holdBoxMode, isBoxMode, pickVertex, pickedVertex, toggleBoxMode } from "./grip-state.ts";
 import { startsOnBox, vertexAnchor, vertexSpec, type VertexOp } from "../document/vertex-edit.ts";
 import type { CalibrateDrawingScaleInput, PickItem, PlotDocument, ScalePoint, Sheet } from "../document/model.ts";
 import type { ArcConstruction, CircleConstruction, StrokeStyle } from "../document/shapes.ts";
@@ -1403,14 +1403,16 @@ function askShapeTextIn(commit: DrawCommit, sheet: Sheet, onDone: (text: string)
   if (commit.type !== "drawText" && commit.type !== "drawCallout") {
     return;
   }
+  const paint = paintForTool(toolSettings(), commit.type === "drawCallout" ? "callout" : "text");
   const box = {
     xIn: Math.min(commit.a.xIn, commit.b.xIn),
     yIn: Math.min(commit.a.yIn, commit.b.yIn),
     widthIn: Math.abs(commit.b.xIn - commit.a.xIn),
     heightIn: Math.abs(commit.b.yIn - commit.a.yIn),
     // Typed at the size the box will print at (text-size.ts, UI audit 21).
-    sizePt: paintForTool(toolSettings(), commit.type === "drawCallout" ? "callout" : "text").sizePt ?? firstTextSizePt(sheet),
-    regular: true,
+    sizePt: paint.sizePt ?? firstTextSizePt(sheet),
+    regular: paint.bold !== true,
+    side: paint.align ?? ("left" as const),
   };
   setTypedCallout(commit.type === "drawCallout" ? { tip: commit.tip, origin: { xIn: box.xIn, yIn: box.yIn } } : null);
   openTextEditor({ box, seed: "", label: commit.type === "drawCallout" ? "Callout text" : "Text box text", onCommit: onDone });
@@ -1428,6 +1430,8 @@ type EditDrag =
       /** Where the press landed, and how much travel has been written so far. */
       origin: ScalePoint;
       applied: { dx: number; dy: number };
+      /** A lone Callout held by its words: its arrow stays where it points. A copy takes the whole mark. */
+      holdTips: boolean;
       /** The pick's box at the press, and everything else it can line up with. */
       box: Box | null;
       targets: Box[];
@@ -1437,7 +1441,7 @@ type EditDrag =
     }
   /** A pick of Shapes and Devices together, or Devices dragged by the bare plan between them (Survey's group move). */
   | { kind: "pickMove"; items: PickItem[]; origin: ScalePoint; start: ScalePoint; moved: boolean; dx: number; dy: number; box: Box | null; targets: Box[]; paints: Box[]; held: boolean }
-  | { kind: "resize"; id: string; handle: HandleId; box: Box; grab: ScalePoint; pad: { x: number; y: number }; press: ScalePoint; moved: boolean; pin: Pin; frame: ShapeFrame; targets?: Box[]; lines?: GuideLine[] }
+  | { kind: "resize"; words: boolean; id: string; handle: HandleId; box: Box; grab: ScalePoint; pad: { x: number; y: number }; press: ScalePoint; moved: boolean; pin: Pin; frame: ShapeFrame; targets?: Box[]; lines?: GuideLine[] }
   | { kind: "rotate"; id: string; center: ScalePoint; from: number; /** The Shape's own turn at the press. */ start: number; press: ScalePoint; moved: boolean; applied: number; key: string; framed: boolean }
   /** Visio's pin, dragged to a new spot on its box (selection-handles ruling 2). */
   | { kind: "pin"; key: string; box: Box; press: ScalePoint; moved: boolean; from: ScalePoint; pin: Pin; target: PinTarget; point: ScalePoint; frame?: ShapeFrame; shapeId?: string }
@@ -1453,7 +1457,7 @@ type EditDrag =
       moved: boolean;
       inserted: boolean;
       /** A Line's ghost adds its vertex only once the drag starts, so a click writes nothing. */
-      pending: { after: number; point: ScalePoint } | null;
+      pending: { after: number; point: ScalePoint; curve?: true } | null;
     }
   | { kind: "bend"; id: string; press: ScalePoint; moved: boolean }
   /** A Polyline side's middle grip bending that side into an arc through the pointer (polyline-arcs.ts). */
@@ -1489,8 +1493,10 @@ export function bindShapeEditing(input: {
   /** True when the next press on the paper places a Block or a Marker he picked. */
   pendingPlacement?: boolean;
   onSelectItems?: (items: readonly PickItem[]) => void;
-  onMoveShapes?: (ids: readonly string[], dxIn: number, dyIn: number, policy: EditPolicy) => void;
-  onResizeShape?: (id: string, box: Box, policy: EditPolicy) => void;
+  /** `holdTips`: a Callout dragged by its words, so its arrow stays where it points. */
+  onMoveShapes?: (ids: readonly string[], dxIn: number, dyIn: number, policy: EditPolicy, holdTips?: boolean) => void;
+  /** `words`: the box is a Callout's words' box, not the box round its arrow too. */
+  onResizeShape?: (id: string, box: Box, policy: EditPolicy, words?: boolean) => void;
   /** Turn one Shape by `deg` more, about `center` (the pin) or its own middle. */
   onRotateShape?: (id: string, deg: number, policy: EditPolicy, center?: ScalePoint) => void;
   onSetShapeEnd?: (id: string, end: ShapeEnd, point: ScalePoint, policy: EditPolicy) => void;
@@ -1718,16 +1724,10 @@ export function bindShapeEditing(input: {
         attach();
         return true;
       }
-      if ((shape.geom.kind === "line" || shape.geom.kind === "arrow") && !event.altKey) {
-        // Critique 4, finding 14: a drag on a picked Line's middle bent it.
-        // AutoCAD's midpoint grip and Rayon move the Line; Alt on the midpoint
-        // diamond bends it.
-        return false;
-      }
       if (shape.geom.kind === "line" || shape.geom.kind === "arrow") {
-        // draw.io's virtual bend: the vertex appears when the drag starts, so a
-        // click on a Line's middle changes nothing and writes no undo step.
-        drag = { kind: "vertex", id, index: ghost + 1, grab: grabOffset(mid, point), anchor: a, press: point, moved: false, inserted: false, pending: { after: ghost, point: mid } };
+        // Survey's middle dot: a drag bends the line into a curve through it; Alt makes a corner.
+        // It bends once the drag starts, so a click on a Line's middle changes nothing and writes no undo step.
+        drag = { kind: "vertex", id, index: ghost + 1, grab: grabOffset(mid, point), anchor: a, press: point, moved: false, inserted: false, pending: { after: ghost, point: mid, ...(shape.geom.mid || event.altKey ? {} : { curve: true as const }) } };
         pointerId = event.pointerId;
         input.onEditStart?.();
         attach();
@@ -1993,13 +1993,16 @@ export function bindShapeEditing(input: {
         return;
       }
       // Before the first write moves them: the picture left home is of the Shapes where they were.
-      if (!drag.moved) startCopyWatch(drag.ids.map((id) => ({ kind: "shape", id })), event);
+      if (!drag.moved) {
+        startCopyWatch(drag.ids.map((id) => ({ kind: "shape", id })), event);
+        if (isCopyEvent(event)) drag.holdTips = false;
+      }
       copying?.keys.see(event);
       drag.moved = true;
       const { dx, dy, lines, held } = travelOf(drag, point, event);
       drag.held = held;
       paintGuides(lines, segmentPillsSvg(drag.origin, { xIn: drag.origin.xIn + dx, yIn: drag.origin.yIn + dy }, screenScale(), sheetScale()));
-      input.onMoveShapes?.(drag.ids, dx - drag.applied.dx, dy - drag.applied.dy, "skip");
+      input.onMoveShapes?.(drag.ids, dx - drag.applied.dx, dy - drag.applied.dy, "skip", drag.holdTips);
       drag.applied = { dx, dy };
       drag.start = point;
       return;
@@ -2042,7 +2045,7 @@ export function bindShapeEditing(input: {
       }
       drag.moved = true;
       const next = resizeTarget(drag, event);
-      input.onResizeShape?.(drag.id, next, "skip");
+      input.onResizeShape?.(drag.id, next, "skip", drag.words);
       // Survey's live readout: the new width and height beside the box.
       if (drag.frame.deg) paintGuides([]);
       else paintGuides(drag.lines ?? [], boxPillsSvg({ xIn: next.xIn, yIn: next.yIn }, { xIn: next.xIn + next.widthIn, yIn: next.yIn + next.heightIn }, screenScale(), sheetScale()));
@@ -2062,7 +2065,7 @@ export function bindShapeEditing(input: {
       }
       drag.moved = true;
       if (drag.pending) {
-        input.onEditVertex?.(drag.id, { op: "insert", after: drag.pending.after, point: drag.pending.point }, "skip");
+        input.onEditVertex?.(drag.id, { op: "insert", ...drag.pending }, "skip");
         drag.pending = null;
         drag.inserted = true;
       }
@@ -2164,11 +2167,11 @@ export function bindShapeEditing(input: {
           // drops as the move it showed instead, and says why.
           input.onEditCancel?.();
           if (!dragCopy(state.ids.map((id) => ({ kind: "shape" as const, id })), state.applied.dx, state.applied.dy)) {
-            input.onMoveShapes?.(state.ids, state.applied.dx, state.applied.dy, "normal");
+            input.onMoveShapes?.(state.ids, state.applied.dx, state.applied.dy, "normal", state.holdTips);
           }
           return;
         }
-        input.onMoveShapes?.(state.ids, 0, 0, "normal");
+        input.onMoveShapes?.(state.ids, 0, 0, "normal", state.holdTips);
       }
       return;
     }
@@ -2208,7 +2211,7 @@ export function bindShapeEditing(input: {
     if (state.kind === "resize") {
       paintGuides([]);
       if (state.moved) {
-        input.onResizeShape?.(state.id, resizeTarget(state, event), "normal");
+        input.onResizeShape?.(state.id, resizeTarget(state, event), "normal", state.words);
       }
       return;
     }
@@ -2219,8 +2222,14 @@ export function bindShapeEditing(input: {
     if (state.kind === "vertex") {
       // One edit, one undo step: the release writes the last frame as `normal`.
       // A ghost clicked without a drag still adds its vertex, as in draw.io.
-      if (state.moved) {
-        input.onEditVertex?.(state.id, { op: "move", index: state.index, point: gripPoint(state, event) }, "normal");
+      const line = shapeOf(state.id)?.geom;
+      const to = gripPoint(state, event);
+      // Survey: let go near the straight line between its ends, a curve goes straight again.
+      const flat = state.moved && state.index === 1 && (line?.kind === "line" || line?.kind === "arrow") && line.curved === true && snapStraight(line.a, line.b, to, feelZoom()) === null;
+      if (flat) {
+        input.onEditVertex?.(state.id, { op: "remove", index: 1 }, "normal");
+      } else if (state.moved) {
+        input.onEditVertex?.(state.id, { op: "move", index: state.index, point: to }, "normal");
       } else if (state.pending) {
         // A click on a Line's ghost: nothing to write.
       } else if (state.inserted) {
@@ -2363,6 +2372,9 @@ export function bindShapeEditing(input: {
     window.removeEventListener("pointercancel", abandon);
   };
 
+  /** Survey: dragging a Callout by its words moves the words alone; by its arrow, the whole mark. */
+  const byWords = (shape: Shape | null, point: ScalePoint): boolean => shape?.geom.kind === "callout" && boxContains(textBoxOf(shape.geom), point.xIn, point.yIn);
+
   const shapeMove = (ids: string[], point: ScalePoint): EditDrag => ({
     kind: "move",
     ids,
@@ -2370,6 +2382,7 @@ export function bindShapeEditing(input: {
     moved: false,
     origin: point,
     applied: { dx: 0, dy: 0 },
+    holdTips: ids.length === 1 && byWords(shapeOf(ids[0]!), point),
     box: unionBox(ids),
     targets: guideTargets(ids),
     paints: ids.map((id) => shapeOf(id)).filter((shape): shape is Shape => shape !== null).map(shapePaintBox),
@@ -2722,9 +2735,13 @@ export function bindShapeEditing(input: {
     if (which === "bend") {
       return { kind: "bend", id, press, moved: false };
     }
+    if (shape.geom.kind === "callout" && !isBoxMode(id, startsOnBox(shape))) {
+      const words = textBoxOf(shape.geom);
+      return { kind: "resize", words: true, id, handle: which, box: words, grab: grabOffset(cornerOf(which, words), press), pad: { x: 0, y: 0 }, press, moved: false, pin, frame: { box: words, deg: 0 } };
+    }
     const corner = cornerOf(which, box);
     // The grab is measured in the upright frame, so a turned Shape's corner never jumps to the pointer.
-    return { kind: "resize", id, handle: which, box, grab: grabOffset(corner, paperToFrame(frame, press)), pad: frame.deg ? boxPad(uprightOf(shape, frame)) : boxPad(shape), press, moved: false, pin, frame };
+    return { kind: "resize", words: false, id, handle: which, box, grab: grabOffset(corner, paperToFrame(frame, press)), pad: frame.deg ? boxPad(uprightOf(shape, frame)) : boxPad(shape), press, moved: false, pin, frame };
   };
 
   const onKeyDown = (event: KeyboardEvent): void => {

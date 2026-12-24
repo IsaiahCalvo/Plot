@@ -60,7 +60,7 @@ p.job-template-list {
 }
 
 .job-template-row:active {
-  background: var(--pressed);
+  background: var(--press-fill, var(--pressed));
   transition: none;
 }
 

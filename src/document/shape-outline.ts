@@ -1,3 +1,4 @@
+import { cloudOutline } from "./cloud.ts";
 import { fillOf } from "./fill-style.ts";
 import { segmentsIntersect, type Point } from "./geom.ts";
 import { geomSegments, shapeContainsPoint, type Box, type Shape } from "./shapes.ts";
@@ -34,6 +35,10 @@ export function shapeSegs(shape: Shape): Seg[] {
     let sweep = g.endRad - g.startRad;
     while (sweep <= 0) sweep += Math.PI * 2;
     return roundSegs(g.cx, g.cy, g.r, g.startRad, sweep);
+  }
+  if (g.kind === "cloud") {
+    const ring = cloudOutline(g.a, g.b, g.points, shape.stroke.bumpIn);
+    return ring.map((point, i): Seg => [point, ring[(i + 1) % ring.length]!]);
   }
   return geomSegments(g);
 }

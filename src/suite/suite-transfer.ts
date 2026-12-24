@@ -5,7 +5,8 @@ import { SURVEY_KEY, SURVEY_ORIGIN, SURVEY_URL, WALKTHRU_ORIGIN } from "./suite-
 const MAX_BYTES = 150 * 1024 * 1024;
 
 export type TransferTarget = "survey" | "walkthru";
-export type SuiteTransfer = { projectId: string; transferId: string };
+/** projectId null: a file sent on its own, to the person who sent it (KAL-1001). */
+export type SuiteTransfer = { projectId: string | null; transferId: string };
 /** `transferId`: Plot imports the copy last sent, not the file as it is now; `sentAt` is when that copy was sent. */
 export type CrossAppAsset = { id: string; name: string; app: TransferTarget; transferId?: string; sentAt?: string };
 
@@ -27,13 +28,13 @@ export function readSuiteTransfer(search: string): SuiteTransfer | null {
   const query = new URLSearchParams(search);
   const projectId = query.get("project");
   const transferId = query.get("transfer");
-  return isUuid(projectId) && isUuid(transferId)
-    ? { projectId: projectId.toLowerCase(), transferId: transferId.toLowerCase() } : null;
+  if (!isUuid(transferId) || (projectId && !isUuid(projectId))) return null;
+  return { projectId: projectId?.toLowerCase() || null, transferId: transferId.toLowerCase() };
 }
 
 export function transferUrl(target: TransferTarget, { projectId, transferId }: SuiteTransfer): URL {
   const url = new URL(target === "survey" ? SURVEY_ORIGIN : "/import", WALKTHRU_ORIGIN);
-  url.search = new URLSearchParams({ project: projectId, transfer: transferId }).toString();
+  url.search = new URLSearchParams({ ...(projectId ? { project: projectId } : {}), transfer: transferId }).toString();
   return url;
 }
 
@@ -77,9 +78,9 @@ async function call(body: Record<string, unknown>) {
   return reply.json();
 }
 
-export async function uploadSuiteTransfer(projectId: string, targetApp: TransferTarget, title: string, bytes: Uint8Array<ArrayBuffer>, sourceId?: string): Promise<SuiteTransfer> {
+export async function uploadSuiteTransfer(projectId: string | null, targetApp: TransferTarget, title: string, bytes: Uint8Array<ArrayBuffer>, sourceId?: string): Promise<SuiteTransfer> {
   if (!bytes.length || bytes.length > MAX_BYTES) throw new Error("The package must be 150 MB or less.");
-  const link = await call({ op: "upload", projectId, sourceApp: "plot", targetApp, title: title.slice(0, 200), kind: "kvjob", bytes: bytes.length, ...(isUuid(sourceId) ? { metadata: { sourceId } } : {}) });
+  const link = await call({ op: "upload", ...(projectId ? { projectId } : {}), sourceApp: "plot", targetApp, title: title.slice(0, 200), kind: "kvjob", bytes: bytes.length, ...(isUuid(sourceId) ? { metadata: { sourceId } } : {}) });
   if (!isUuid(link.transferId) || !isTrustedTransferUrl(link.uploadUrl)) {
     throw new Error("Plot couldn't start the transfer.");
   }
@@ -94,7 +95,7 @@ export async function uploadSuiteTransfer(projectId: string, targetApp: Transfer
 
 export async function downloadSuiteTransfer(transfer: SuiteTransfer): Promise<{ sourceApp: TransferTarget; sourceId?: string; bytes: Uint8Array }> {
   const link = await call({ op: "download", transferId: transfer.transferId });
-  if (link.transferId !== transfer.transferId || link.projectId !== transfer.projectId || link.targetApp !== "plot" ||
+  if (link.transferId !== transfer.transferId || (link.projectId ?? null) !== transfer.projectId || link.targetApp !== "plot" ||
       link.kind !== "kvjob" || !Number.isSafeInteger(link.bytes) || link.bytes <= 0 || link.bytes > MAX_BYTES ||
       !isTrustedTransferUrl(link.downloadUrl) ||
       (link.sourceApp !== "survey" && link.sourceApp !== "walkthru")) {

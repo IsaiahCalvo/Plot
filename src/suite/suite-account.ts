@@ -10,12 +10,15 @@ import { forgetPictures } from "../sheet/set-picture-store.ts";
 import { signInCredentials } from "./turnstile.ts";
 import { createClient, type SupabaseClient, type UserIdentity, type Session } from "@supabase/supabase-js";
 import { readSuiteJob, readSuiteProject, type JobToSend, type SuiteJob, type SuiteProject } from "./suite-jobs.ts";
-import { inviteMailWords, newInviteRow, newInviteToken, readProjectInvite, type ProjectInvite, type ProjectInviteRole } from "./suite-invites.ts";
+import { inviteMailWords, newInviteRow, newInviteToken, type ProjectInviteRole } from "./suite-invites.ts";
+import { readOpenInvites, readPeople, type ProjectAccess } from "./project-access.ts";
 
 import { AUTH_STORAGE_KEY, kalvoeSharedAuthStorage, storedSuiteUserId } from "./kalvoe-shared-auth-storage.ts";
-import { SURVEY_URL, SURVEY_KEY } from "./suite-config.ts";
+import { SURVEY_ORIGIN, SURVEY_URL, SURVEY_KEY } from "./suite-config.ts";
+import { authWords, companyDomainFrom, companySignInWords, isNoAnswer, noAnswerWords, noteCompanyAttempt, termsAccepted, type AuthAct } from "./auth-flow.ts";
 import { microsoftGraphScopes } from "./microsoft-scopes.ts";
 import { profileNameMetadata, profileNameParts, profileNameProblem } from "./profile-name.ts";
+import { currentPasswordProblem, onlyNameSavedWords, savedWords } from "./password-change.ts";
 import { requestAccountDeletion } from "./account-deletion.ts";
 import { downloadMyData, saveZipFile, type ExportProgress } from "./account-export.ts";
 import { deviceJobsReader } from "./device-jobs.ts";
@@ -81,6 +84,11 @@ export async function suiteRpc(name: string, args: Record<string, unknown>): Pro
 /** One call to a Survey edge function as the signed-in Kal Voe account (Google Drive rides sheet-sync). */
 export async function suiteFunction(name: string, body: Record<string, unknown>) {
   return suite().functions.invoke(name, { body });
+}
+
+/** One table of Survey's, read with the caller's own rights. */
+export function suiteTable(name: string) {
+  return suite().from(name);
 }
 
 export async function suiteSession() {
@@ -213,14 +221,51 @@ export async function saveProfileName(first: string, last: string): Promise<{ pr
   } catch (error) {
     return { problem: saveNameWords(error instanceof Error ? error.message : String(error)) };
   }
-  let mailed = false;
+  return { message: savedWords(["name"], await mailProfileChange(["name"])) };
+}
+
+/** Survey emails the owner what changed. The change stands without the mail. */
+async function mailProfileChange(changedFields: readonly string[]): Promise<boolean> {
   try {
-    const { error } = await suite().functions.invoke("send-profile-change-notification", { body: { changedFields: ["name"] } });
-    mailed = !error;
+    const { error } = await suite().functions.invoke("send-profile-change-notification", { body: { changedFields } });
+    return !error;
   } catch {
-    // The name is saved; only the confirmation email is missing.
+    return false;
   }
-  return { message: mailed ? "Your name has been updated successfully. A confirmation email has been sent." : "Your name has been updated successfully." };
+}
+
+/**
+ * Save a new password, and the name with it when that changed too, as Survey's Edit profile does. The current
+ * password is asked of the server first: being signed in alone must not let someone at an open computer change
+ * it. The database then takes a new one only from a session that asked (begin_auth_change).
+ */
+export async function savePasswordAndName(input: { current: string; next: string; name: { first: string; last: string } | null; captchaToken?: string }): Promise<{ problem: string } | { message: string }> {
+  if (!state.email) return { problem: "Sign in again, then change your password." };
+  if (globalThis.navigator?.onLine === false) return { problem: noAnswerWords("change your password") };
+  try {
+    const { error } = await answered(suite().auth.signInWithPassword(signInCredentials(state.email, input.current, input.captchaToken)));
+    if (error) return { problem: currentPasswordProblem(error) };
+  } catch (error) {
+    return { problem: currentPasswordProblem(error) };
+  }
+  const changed: string[] = [];
+  if (input.name) {
+    try {
+      const { data, error } = await suite().auth.updateUser({ data: profileNameMetadata(input.name.first, input.name.last) });
+      if (error) return { problem: saveNameWords(error.message) };
+      if (data.user) showAccount(data.user);
+      changed.push("name");
+    } catch (error) {
+      return { problem: saveNameWords(error instanceof Error ? error.message : String(error)) };
+    }
+  }
+  const problem = await authCall("change your password", async () => {
+    const asked = await suite().rpc("begin_auth_change", { p_action: "password" });
+    return asked.error ? asked : suite().auth.updateUser({ password: input.next, current_password: input.current });
+  });
+  if (problem) return { problem: changed.length ? onlyNameSavedWords(problem) : problem };
+  changed.push("password");
+  return { message: savedWords(changed, await mailProfileChange(changed)) };
 }
 
 /** Read the auth store again when an existing tab returns to the foreground. */
@@ -253,22 +298,109 @@ export function startSuite(): Promise<void> {
 
 /** Plain words for what Survey's sign-in said. */
 export function signInWords(message: string): string {
-  if (/invalid login credentials/i.test(message)) return "That email and password don't match a Kal Voe account.";
-  if (/email not confirmed/i.test(message)) return "Confirm your email first. Survey sent you a link.";
-  if (/fetch|network/i.test(message)) return "Plot can't reach Survey. Check the internet connection and try again.";
-  return "Plot couldn’t sign you in. Try again.";
+  return authWords({ message }, "sign in");
 }
 
-export async function signIn(email: string, password: string, captchaToken?: string): Promise<string | null> {
-  if (!email.trim() || !password) return "Type your email and password.";
+/** A press on the form's button answers within this, even on a Wi-Fi with no internet (Walkthru's AUTH_REQUEST_TIMEOUT_MS). */
+const AUTH_MS = 15_000;
+
+/** The two company questions are asked on the way, so they give up sooner (AUTH_AUX_TIMEOUT_MS). */
+const AUTH_ASIDE_MS = 4_000;
+
+function answered<T>(work: Promise<T>, ms = AUTH_MS): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const late = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => reject(new Error("timed out")), ms);
+  });
+  return Promise.race([work, late]).finally(() => clearTimeout(timer));
+}
+
+/** One call to the account server: null when it went, else why not in words. */
+async function authCall(act: AuthAct, call: () => Promise<{ error: unknown }>): Promise<string | null> {
+  if (globalThis.navigator?.onLine === false) return noAnswerWords(act);
   try {
-    const { data, error } = await suite().auth.signInWithPassword(signInCredentials(email, password, captchaToken));
-    if (error) return signInWords(error.message);
+    const { error } = await answered(call());
+    return error ? authWords(error, act) : null;
+  } catch (error) {
+    return authWords(error, act);
+  }
+}
+
+/** Survey's two questions about an email's company: must it sign in with its own account, and can it. No answer reads as no. */
+async function companyAnswer(rpc: "sso_required_for_email" | "company_sign_in_for_email", email: string): Promise<boolean> {
+  if (!email.includes("@")) return false;
+  try {
+    const { data, error } = await answered(Promise.resolve(suite().rpc(rpc, { p_email: email.trim() })), AUTH_ASIDE_MS);
+    return !error && data === true;
+  } catch {
+    return false;
+  }
+}
+
+export type SignInAnswer = null | string | { readonly sso: "required" | "offered"; readonly domain: string };
+
+/** Sign in with email and password: null when in, the words when not, or the company whose own sign-in it needs (Survey's AuthModal). */
+export async function signIn(email: string, password: string, captchaToken?: string): Promise<SignInAnswer> {
+  if (!email.trim() || !password) return "Type your email and password.";
+  if (globalThis.navigator?.onLine === false) return noAnswerWords("sign in");
+  if (await companyAnswer("sso_required_for_email", email)) return { sso: "required", domain: companyDomainFrom(email) };
+  try {
+    const { data, error } = await answered(suite().auth.signInWithPassword(signInCredentials(email, password, captchaToken)));
+    if (error) {
+      // A work email whose company signs in with its own account usually has no password here.
+      if (!isNoAnswer(error) && (await companyAnswer("company_sign_in_for_email", email))) return { sso: "offered", domain: companyDomainFrom(email) };
+      return authWords(error, "sign in");
+    }
     showAccount(data.user ?? undefined);
     await refreshSuite();
     return null;
   } catch (error) {
-    return signInWords(error instanceof Error ? error.message : String(error));
+    return authWords(error, "sign in");
+  }
+}
+
+/** Make a Kal Voe account (Survey's signUp). The link in the email comes back to Plot, signed in. */
+export async function signUp(input: { email: string; password: string; firstName: string; lastName: string; captchaToken?: string }): Promise<{ problem: string } | { signedIn: boolean }> {
+  let signedIn = false;
+  const problem = await authCall("create your account", async () => {
+    const { data, error } = await suite().auth.signUp({
+      email: input.email.trim(),
+      password: input.password,
+      options: {
+        data: { ...profileNameMetadata(input.firstName, input.lastName), terms_accepted: termsAccepted() },
+        emailRedirectTo: window.location.origin + "/",
+        ...(input.captchaToken ? { captchaToken: input.captchaToken } : {}),
+      },
+    });
+    if (!error && data.session) {
+      signedIn = true;
+      showAccount(data.user ?? undefined);
+      void refreshSuite();
+    }
+    return { error };
+  });
+  return problem ? { problem } : { signedIn };
+}
+
+/** Send the "confirm your email" link again. */
+export function resendConfirmation(email: string): Promise<string | null> {
+  return authCall("send the email", () => suite().auth.resend({ type: "signup", email: email.trim(), options: { emailRedirectTo: window.location.origin + "/" } }));
+}
+
+/** Email a link that sets a new password. It opens Survey's one page for that, for the one account. */
+export function sendResetLink(email: string, captchaToken?: string): Promise<string | null> {
+  return authCall("send a reset link", () => suite().auth.resetPasswordForEmail(email.trim(), { redirectTo: `${SURVEY_ORIGIN}/reset-password`, ...(captchaToken ? { captchaToken } : {}) }));
+}
+
+/** Go to the company's own sign-in page. Null means the page is on its way there. */
+export async function signInWithCompany(domain: string, captchaToken?: string): Promise<string | null> {
+  if (globalThis.navigator?.onLine === false) return noAnswerWords("start company sign-in");
+  try {
+    noteCompanyAttempt(globalThis.window?.sessionStorage, domain);
+    const { error } = await answered(suite().auth.signInWithSSO({ domain, options: { redirectTo: window.location.origin + "/", ...(captchaToken ? { captchaToken } : {}) } }));
+    return error ? companySignInWords(error, domain) : null;
+  } catch (error) {
+    return companySignInWords(error, domain);
   }
 }
 
@@ -464,42 +596,7 @@ export async function removeJob(jobId: string): Promise<string | null> {
   return null;
 }
 
-/** The live person invites to a Project (owners only: Survey's row rules hide the rest). */
-export async function listProjectInvites(projectId: string): Promise<{ invites: ProjectInvite[] } | { problem: string }> {
-  const { data, error } = await suite().from("project_invites").select("id,target_email,role,intended_role,expires_at,accepted_at,accepted_by,accepted_role,revoked_at,created_at").eq("project_id", projectId).is("revoked_at", null).order("created_at", { ascending: true });
-  if (error) return { problem: /fetch|network/i.test(error.message) ? "Offline. Invites show when Plot is back online." : "The invites didn't load. Try again." };
-  // Each joined person's role in the Project now. If this read fails, the
-  // invite's accepted_role still shows the access they got when they joined.
-  const liveRoles = new Map<string, string>();
-  const { data: people, error: peopleError } = await suite().from("project_collaborators").select("user_id,role,status").eq("project_id", projectId);
-  for (const person of (people ?? []) as Record<string, unknown>[]) {
-    if (typeof person.user_id === "string" && typeof person.role === "string" && (person.status ?? "active") === "active") liveRoles.set(person.user_id, person.role);
-  }
-  // Someone who joined and was later removed (Remove access, or in Survey)
-  // is no longer in the Project: their used invite drops off the list.
-  const peopleKnown = !peopleError && Array.isArray(people);
-  const rows = (data as Record<string, unknown>[]).filter(
-    (row) => !(peopleKnown && row.accepted_at && typeof row.accepted_by === "string" && !liveRoles.has(row.accepted_by)),
-  );
-  return { invites: rows.flatMap((row) => readProjectInvite(row, Date.now(), liveRoles) ?? []) };
-}
-
-/**
- * Take a person who joined through an invite out of the Project, as Survey's
- * Manage access "Remove access" does. Their Plot jobs list loses the Project's
- * jobs at once. Owners only: Survey's row rules refuse anyone else.
- */
-export async function removeProjectPerson(projectId: string, inviteId: string): Promise<string | null> {
-  const { data: invite, error } = await suite().from("project_invites").select("accepted_by").eq("id", inviteId).eq("project_id", projectId).maybeSingle();
-  const userId = (invite as { accepted_by?: unknown } | null)?.accepted_by;
-  if (error || typeof userId !== "string") return "Plot couldn't find that person in the Project. Close and open Share again.";
-  const removed = await suite().from("project_collaborators").delete().eq("project_id", projectId).eq("user_id", userId).neq("role", "owner").select("user_id");
-  if (removed.error) return /fetch|network/i.test(removed.error.message) ? "Offline. Try again when Plot is back online." : "Plot couldn't remove their access. Try again.";
-  if (!removed.data?.length) return "Only the Project's owner can remove people.";
-  return null;
-}
-
-export type InviteAnswer = { readonly invite: ProjectInvite | null; readonly emailed: boolean; readonly note: string };
+export type InviteAnswer = { readonly invite: { readonly id: string } | null; readonly emailed: boolean; readonly note: string };
 
 /**
  * Invite someone to a Project, and have Survey email them a Plot invite.
@@ -509,13 +606,77 @@ export async function inviteToProject(input: { projectId: string; projectName: s
   const { data: who } = await suite().auth.getUser();
   if (!who.user) return { problem: "Sign in again to invite people." };
   const row = newInviteRow({ projectId: input.projectId, email: input.email, role: input.role, userId: who.user.id, token: newInviteToken() });
-  const { data, error } = await suite().from("project_invites").insert(row).select("id,token,target_email,role,intended_role,expires_at,accepted_at,accepted_by,accepted_role,revoked_at").single();
+  const { data, error } = await suite().from("project_invites").insert(row).select("id,token").single();
   if (error || !data) {
     return { problem: /row-level security|permission/i.test(error?.message ?? "") ? "Only the Project's owner can invite people." : "The invite didn't save. Try again." };
   }
-  const invite = readProjectInvite(data as Record<string, unknown>);
   const mail = await emailInvite(String((data as { token: string }).token), input.projectName, inviterName(who.user), input.message);
-  return { invite, emailed: mail.sent, note: mail.sent ? `Invite emailed to ${row.target_email}.` : mail.words };
+  const { id } = data as { id?: string };
+  return { invite: id ? { id } : null, emailed: mail.sent, note: mail.sent ? `Invite emailed to ${row.target_email}.` : mail.words };
+}
+
+/** Everyone in a Project and every invite still open, for the Document access dialog. Only owners can read the invites. */
+export async function readProjectAccess(projectId: string): Promise<ProjectAccess | { problem: string }> {
+  const db = suite();
+  const [members, names, invites, project] = await Promise.all([
+    db.from("project_collaborators").select("user_id,email,role").eq("project_id", projectId).eq("status", "active"),
+    db.rpc("project_people_names", { p_project_ids: [projectId] }),
+    db.from("project_invites").select("id,token,target_email,role,intended_role,expires_at,accepted_at,revoked_at,created_at").eq("project_id", projectId).is("accepted_at", null).is("revoked_at", null).order("created_at", { ascending: true }),
+    db.from("projects").select("user_id").eq("id", projectId).maybeSingle(),
+  ]);
+  const wrong = members.error ?? names.error ?? invites.error;
+  if (wrong) return { problem: NO_SIGNAL.test(wrong.message) ? "Offline. The people show when Plot is back online." : "The people didn't load. Try again." };
+  const people = readPeople((members.data ?? []) as Record<string, unknown>[], (names.data ?? []) as Record<string, unknown>[]);
+  return { people, creator: String((project.data as { user_id?: unknown } | null)?.user_id ?? ""), invites: readOpenInvites((invites.data ?? []) as Record<string, unknown>[], people) };
+}
+
+/** Survey's row rules turn a change by anyone but an owner into no change at all, so an empty answer is a no. */
+function peopleChange(answer: { data: unknown[] | null; error: { message: string } | null }, act: string): string | null {
+  if (answer.error) return NO_SIGNAL.test(answer.error.message) ? "Offline. Try again when Plot is back online." : `Plot couldn't ${act}. Try again.`;
+  return answer.data?.length ? null : "Only the Project's owner can change or remove people.";
+}
+
+export async function setPersonRole(projectId: string, userId: string, role: ProjectInviteRole): Promise<string | null> {
+  return peopleChange(await suite().from("project_collaborators").update({ role }).eq("project_id", projectId).eq("user_id", userId).select("user_id"), "change their role");
+}
+
+export async function removePerson(projectId: string, userId: string): Promise<string | null> {
+  return peopleChange(await suite().from("project_collaborators").delete().eq("project_id", projectId).eq("user_id", userId).select("user_id"), "remove their access");
+}
+
+/** Make a Kal Voe Project you own, as Survey's New project does. */
+export async function createSuiteProject(name: string): Promise<{ project: SuiteProject } | { problem: string }> {
+  if (!state.userId) return { problem: "Sign in again to make a project." };
+  try {
+    const { data, error } = await suite().from("projects").insert({ user_id: state.userId, name }).select("id,name").single();
+    if (error || !data) {
+      if (NO_SIGNAL.test(error?.message ?? "")) return { problem: "You're offline. A new project needs a connection." };
+      // The server's own plan check refuses the row.
+      return { problem: /row-level security|permission/i.test(error?.message ?? "") ? "You've reached your plan's limit of projects. Upgrade to Pro for unlimited projects." : "Plot couldn't make the project. Try again." };
+    }
+    const row = data as { id: string; name: string };
+    const project: SuiteProject = { id: row.id, name: row.name, role: "owner" };
+    const projects = [...state.projects.filter((each) => each.id !== project.id), project];
+    keepProjects(state.userId, projects);
+    set({ projects });
+    return { project };
+  } catch {
+    return { problem: "Plot couldn't make the project. Try again." };
+  }
+}
+
+/** The page an invite opens: Survey's, for all three apps. */
+export function inviteUrl(token: string): string {
+  return `${SURVEY_ORIGIN}/invite/${token}`;
+}
+
+/** A link anyone with an account can join the Project by, for seven days. */
+export async function newProjectLink(projectId: string, role: ProjectInviteRole): Promise<{ token: string } | { problem: string }> {
+  const { data: who } = await suite().auth.getUser();
+  if (!who.user) return { problem: "Sign in again to invite people." };
+  const { data, error } = await suite().from("project_invites").insert(newInviteRow({ projectId, email: null, role, userId: who.user.id, token: newInviteToken() })).select("token").single();
+  if (error || !data) return { problem: /row-level security|permission/i.test(error?.message ?? "") ? "Only the Project's owner can invite people." : "Plot couldn't make the link. Try again." };
+  return { token: String((data as { token: string }).token) };
 }
 
 /** Send an invite again: Survey gives it seven more days and a fresh email. */

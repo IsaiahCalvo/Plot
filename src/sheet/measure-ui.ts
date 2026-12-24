@@ -34,7 +34,7 @@ export function closedOutline(shape: Shape): Point[] | null {
     return polylinePath(geom);
   }
   if (geom.kind === "cloud") {
-    return cloudOutline(geom.a, geom.b, geom.points);
+    return cloudOutline(geom.a, geom.b, geom.points, shape.stroke.bumpIn);
   }
   if (isEllipse(geom)) {
     return ellipseRing(geom);
@@ -95,6 +95,14 @@ function closeArea(points: Point[]): void {
   annotate.points = [];
 }
 
+/** The whole way round: the first point comes again at the end, so the run counts the closing side. */
+function closePerimeter(points: Point[]): void {
+  const first = points[0]!;
+  const last = points[points.length - 1]!;
+  annotate.done = { kind: "perimeter", points: Math.hypot(first.xIn - last.xIn, first.yIn - last.yIn) < 1e-6 ? points : [...points, first] };
+  annotate.points = [];
+}
+
 function angleClick(sheet: Sheet, point: Point, pick: MeasurePick): void {
   if (annotate.done) {
     annotate.done = null;
@@ -152,18 +160,19 @@ export function measureClick(sheet: Sheet, point: Point, closeTolIn: number, pic
     annotate.done = null;
     annotate.points = [];
   }
-  if (mode === "area") {
+  if (mode === "area" || mode === "perimeter") {
+    const close = mode === "area" ? closeArea : closePerimeter;
     if (annotate.points.length === 0) {
       // On the bare paper the point is paper inches, so no plan Shape is under it.
       const outline = frameReadsPlan(annotate.frame) ? closedShapeAt(sheet, point) : null;
       if (outline) {
-        closeArea(outline);
+        close(outline);
         return;
       }
     }
     const first = annotate.points[0];
     if (first && annotate.points.length >= 3 && Math.hypot(first.xIn - point.xIn, first.yIn - point.yIn) <= closeTolIn) {
-      closeArea(annotate.points);
+      close(annotate.points);
       return;
     }
   }
@@ -179,6 +188,10 @@ export function finishMeasure(): boolean {
   const mode = annotateModes.measure;
   if (mode === "area" && annotate.points.length >= 3) {
     closeArea(annotate.points);
+    return true;
+  }
+  if (mode === "perimeter" && annotate.points.length >= 3) {
+    closePerimeter(annotate.points);
     return true;
   }
   if (mode === "distance" && annotate.points.length >= 2) {
@@ -215,7 +228,7 @@ export function keepMeasureAction(sheet: Sheet): PlotAction | null {
   if (!annotate.done || !read) {
     return null;
   }
-  const text = read.angle ? read.text : read.area ? `Area ${read.text.replace(/^Total /, "").replace(/ · .*$/, "")}` : read.text.replace(/^Total /, "");
+  const text = read.angle ? read.text : annotate.done.kind === "perimeter" ? `Perimeter ${read.text}` : read.area ? `Area ${read.text.replace(/^Total /, "").replace(/ · .*$/, "")}` : read.text.replace(/^Total /, "");
   // Wide enough for one line of the Text box's own bold face, with room for the screen font's wider cut.
   const widthIn = Math.max(0.6, boldWidthIn(text, SHAPE_TEXT_PT) * 1.15 + SHAPE_TEXT_PAD_X_IN * 2 + 0.12);
   const heightIn = 0.35;

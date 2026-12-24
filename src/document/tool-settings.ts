@@ -1,8 +1,11 @@
 import { annotationTools } from "./annotationTools.ts";
-import { defaultStroke, type StrokeStyle } from "./shapes.ts";
+import { asPrinted, onThisPaper } from "./line-weight.ts";
+import { defaultStroke, MAX_WEIGHT_IN, MIN_WEIGHT_IN, type StrokeStyle } from "./shapes.ts";
 import { parseTextBackground, type TextBackground } from "./text-background.ts";
 import { parseFillStyle, type FillStyle } from "./fill-style.ts";
+import { parseLineEnds, type LineEnds } from "./line-ends.ts";
 import { parseTextSize } from "./text-size.ts";
+import { SHIFT_STEP_CHOICES, SHIFT_STEP_DEG } from "./geom.ts";
 
 /**
  * Tool settings: how each drawing tool draws next, and his saved Tool sets.
@@ -38,6 +41,12 @@ export type ToolPaint = {
   readonly border?: "cloud";
   /** A Text box or Callout's size, canvas points (text-size.ts). Absent is 6.29 pt on 11x17. */
   readonly sizePt?: number;
+  /** The Line and Arrow tools' ends. Absent: the tool's own (line-ends.ts). */
+  readonly ends?: LineEnds;
+  /** A Text box or Callout starts bold. */
+  readonly bold?: true;
+  /** Which side its words keep to. Absent is left. */
+  readonly align?: "center" | "right";
 };
 
 /** The tools whose shapes have an inside, so their next shape takes a Fill. */
@@ -81,6 +90,10 @@ export type ToolSettings = {
   readonly polarSnap?: true;
   /** Which step of `POLAR_SNAP_FEET` (a scaled Page) or `POLAR_SNAP_PAPER_IN` (no scale). Absent is 1. */
   readonly polarSnapStep?: number;
+  /** Settings' Shift snap angle: 45 or 90. Absent is 15, as Survey's. */
+  readonly shiftStepDeg?: number;
+  /** Settings' Units: where Set scale starts. Absent is imperial. */
+  readonly units?: "metric";
 };
 
 /** The polar increments offered, as AutoCAD's list. */
@@ -159,21 +172,39 @@ export function defaultPaint(): ToolPaint {
   return { stroke: defaultStroke() };
 }
 
-/** The paint the tool drew with last, or Plot's default. */
+/**
+ * His tools cross jobs, so a kept thickness is a printed one ("2 pt" stays 2 pt on any
+ * paper). These two turn it into the open job's own inches and back.
+ */
+function withWeight(paint: ToolPaint, to: (inches: number) => number): ToolPaint {
+  const weightIn = Math.min(MAX_WEIGHT_IN, Math.max(MIN_WEIGHT_IN, to(paint.stroke.weightIn)));
+  const bumpIn = paint.stroke.bumpIn;
+  return { ...paint, stroke: { ...paint.stroke, weightIn, ...(bumpIn === undefined ? {} : { bumpIn: to(bumpIn) }) } };
+}
+
+export function printedPaint(paint: ToolPaint): ToolPaint {
+  return withWeight(paint, asPrinted);
+}
+
+/** The paint the tool drew with last, or Plot's default, in the open job's inches. */
 export function paintForTool(settings: ToolSettings, tool: string): ToolPaint {
-  if (!isPaintTool(tool)) return defaultPaint();
+  const kept = isPaintTool(tool) ? keptPaint(settings, tool) : null;
+  return kept ? withWeight(kept, onThisPaper) : defaultPaint();
+}
+
+function keptPaint(settings: ToolSettings, tool: PaintTool): ToolPaint | null {
   const saved = settings.paint[tool];
   if (saved) return saved;
   // Survey's text box: black words in a thin black frame.
   if (tool === "text") return { stroke: defaultStroke({ color: "#000000", weightIn: 1 / 72 }) };
   const key = tool === "rectangle" ? "rect" : tool === "circle" ? "ellipse" : tool;
-  if (!Object.hasOwn(annotationTools, key)) return defaultPaint();
+  if (!Object.hasOwn(annotationTools, key)) return null;
   const style = annotationTools[key as keyof typeof annotationTools];
   return { stroke: defaultStroke({ color: style.strokeColor, weightIn: style.strokeWidth / 72, opacity: style.strokeOpacity / 100 }) };
 }
 
 export function withToolPaint(settings: ToolSettings, tool: PaintTool, paint: ToolPaint): ToolSettings {
-  return { ...settings, paint: { ...settings.paint, [tool]: cleanPaint(paint) } };
+  return { ...settings, paint: { ...settings.paint, [tool]: cleanPaint(printedPaint(paint)) } };
 }
 
 export function activeToolSet(settings: ToolSettings): ToolSet {
@@ -188,14 +219,15 @@ function cleanPaint(paint: ToolPaint): ToolPaint {
   const background = parseTextBackground(paint.background);
   const fill = parseFillStyle(paint.fill);
   const sizePt = parseTextSize(paint.sizePt);
-  return { stroke: { ...stroke, color }, ...(background ? { background } : {}), ...(fill && fill.kind !== "none" ? { fill } : {}), ...(paint.border === "cloud" ? { border: "cloud" as const } : {}), ...(sizePt !== null ? { sizePt } : {}) };
+  const ends = parseLineEnds(paint.ends);
+  return { stroke: { ...stroke, color }, ...(background ? { background } : {}), ...(fill && fill.kind !== "none" ? { fill } : {}), ...(paint.border === "cloud" ? { border: "cloud" as const } : {}), ...(sizePt !== null ? { sizePt } : {}), ...(ends ? { ends } : {}), ...(paint.bold === true ? { bold: true as const } : {}), ...(paint.align === "center" || paint.align === "right" ? { align: paint.align } : {}) };
 }
 
 /** A bad paint record is dropped, never thrown on: old or hand-edited files still load. */
 export function parsePaint(raw: unknown): ToolPaint | null {
   if (!isRecord(raw) || !isRecord(raw.stroke)) return null;
   try {
-    return cleanPaint({ stroke: raw.stroke as StrokeStyle, background: raw.background as TextBackground, fill: raw.fill as FillStyle, border: raw.border as "cloud", sizePt: raw.sizePt as number });
+    return cleanPaint({ stroke: raw.stroke as StrokeStyle, background: raw.background as TextBackground, fill: raw.fill as FillStyle, border: raw.border as "cloud", sizePt: raw.sizePt as number, ends: raw.ends as LineEnds, bold: raw.bold as true, align: raw.align as "center" });
   } catch {
     return null;
   }
@@ -249,6 +281,8 @@ export function parseToolSettings(raw: unknown): ToolSettings {
     ...(validSnapStep(raw.polarSnapStep) !== null && raw.polarSnapStep !== DEFAULT_POLAR_SNAP_STEP ? { polarSnapStep: raw.polarSnapStep as number } : {}),
     ...(kindsOff.length > 0 ? { snapKindsOff: kindsOff } : {}),
     ...(typeof raw.polarDeg === "number" && POLAR_STEPS.includes(raw.polarDeg) && raw.polarDeg !== DEFAULT_POLAR_DEG ? { polarDeg: raw.polarDeg } : {}),
+    ...(typeof raw.shiftStepDeg === "number" && raw.shiftStepDeg !== SHIFT_STEP_DEG && SHIFT_STEP_CHOICES.includes(raw.shiftStepDeg) ? { shiftStepDeg: raw.shiftStepDeg } : {}),
+    ...(raw.units === "metric" ? { units: "metric" as const } : {}),
   };
 }
 

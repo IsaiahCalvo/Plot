@@ -40,14 +40,14 @@ type Group = { id: FlyoutName; title: string; faces: readonly Entry[]; menu: rea
 const t = (tool: DeskTool): Entry => ({ kind: "tool", tool });
 const floorPlan: Entry = { kind: "file", label: "Import plan or data", icon: "sPages" };
 const picture: Entry = { kind: "verb", label: "Image", icon: "image", attrs: "data-place-picture" };
-const block: Entry = { kind: "verb", label: "Block", icon: "block", key: keyText("panel-stencil"), attrs: "data-focus-stencil" };
+const block: Entry = { kind: "verb", label: "Block", icon: "block", get key() { return keyText("panel-stencil"); }, attrs: "data-focus-stencil" };
 const notesFrame: Entry = { kind: "verb", label: "Keynotes frame", icon: "notes", key: "N", attrs: `data-forward="[data-add-notes]"` };
 const marker: Entry = { kind: "verb", label: "Keynote", icon: "marker", key: MARKER_KEY, attrs: `data-forward="[data-place-marker]"` };
 const calibrate: Entry = { kind: "verb", label: "Calibrate Drawing Scale", icon: "ruler", attrs: `data-forward="[data-calibrate-start]"` };
 const mapBackground: Entry = { kind: "verb", label: "Map background…", icon: "map", attrs: "data-map-open" };
 const importSvg: Entry = { kind: "verb", label: "Import SVG…", icon: "file", attrs: "data-import-svg" };
-const group: Entry = { kind: "verb", label: "Group", icon: "group", key: keyText("group"), attrs: `data-forward="[data-group-pick]"` };
-const ungroup: Entry = { kind: "verb", label: "Ungroup", icon: "ungroup", key: keyText("ungroup"), attrs: `data-forward="[data-ungroup-pick]"` };
+const group: Entry = { kind: "verb", label: "Group", icon: "group", get key() { return keyText("group"); }, attrs: `data-forward="[data-group-pick]"` };
+const ungroup: Entry = { kind: "verb", label: "Ungroup", icon: "ungroup", get key() { return keyText("ungroup"); }, attrs: `data-forward="[data-ungroup-pick]"` };
 
 export const DOCK_GROUPS: readonly Group[] = [
   // Survey's five groups in its order (KAL-1001), each tool in one group only. A closed
@@ -150,7 +150,7 @@ function toolSetsDockHtml(armed: DeskTool): string {
 }
 
 /** V is a tool letter; the other two are chords in the one key table. */
-const selectKey = (key: (typeof SELECT_MODES)[number]["key"]): string => (key === "V" ? key : keyText(key));
+const selectKey = (key: (typeof SELECT_MODES)[number]["key"]): string => (key === "V" ? toolKeyHint("select") ?? key : keyText(key));
 
 export function renderDockHtml(input: { tool: DeskTool }): string {
   const armed = input.tool;

@@ -1,5 +1,6 @@
 import type { DeskTool } from "../sheet/draw-ui.ts";
 import type { IconName } from "./icons.ts";
+import { bindingText, keyText } from "./keymap.ts";
 
 /**
  * §4.1 and §11 — every tool's word, its icon and its letter, in one table, so
@@ -80,7 +81,7 @@ export const TOOL_FACTS: Readonly<Record<DeskTool, ToolFacts>> = {
   // Survey's Insert tools (place-marks.ts). Shift+H is Survey's and Drawboard's key for a link (keymap.ts).
   stamp: { label: "Stamp", icon: "stamp", key: null, alias: "STAMP" },
   sticky: { label: "Note", icon: "stickyNote", key: null, alias: "NOTE" },
-  hyperlink: { label: "Hyperlink", icon: "link", key: "⇧H" },
+  hyperlink: { label: "Hyperlink", icon: "link", get key() { return keyText("hyperlink"); } },
   zone: { label: "Location", icon: "zone", key: "Z" },
   // Rayon's Zone divider is DV in both its shortcut sets; typed, then Enter.
   divider: { label: "Location divider", icon: "divider", key: "DV" },
@@ -142,7 +143,8 @@ export const TOOL_LETTERS: Readonly<Record<string, DeskTool>> = {
 /** The hint a tooltip or menu row shows: Survey's letter, else the typed name, then Enter. */
 export function toolKeyHint(tool: DeskTool): string | null {
   const letter = Object.keys(TOOL_LETTERS).find((key) => TOOL_LETTERS[key] === tool);
-  if (letter) return letter.toUpperCase();
+  // His own key, if he changed it (Keyboard shortcuts).
+  if (letter) return bindingText(letter);
   const facts = TOOL_FACTS[tool];
   return typedHint(facts.key ?? facts.alias ?? null);
 }

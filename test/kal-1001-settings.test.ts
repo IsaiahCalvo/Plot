@@ -1,0 +1,153 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { activitySentence, activityToCsv, formatBytesShort, inviteEmailSummary, parseEmails, type CompanyActivity } from "../src/suite/company.ts";
+import { clearCrashReports, CRASH_LOG_MAX, isCrash, readCrashReports, recordCrash } from "../src/suite/crash-log.ts";
+import { currentPasswordProblem, passwordChangeProblem, savedWords } from "../src/suite/password-change.ts";
+import { setUsageStatsOn, usageStatsOn } from "../src/suite/usage-stats.ts";
+import { YOUR_DATA_ROW } from "../src/suite/account-export.ts";
+import { DELETE_ACCOUNT_CONFIRM } from "../src/suite/account-deletion.ts";
+import { setAccountSource } from "../src/shell/head-menus.ts";
+import { companyHtml, companyShown, setCompanyView } from "../src/shell/settings-company.ts";
+import { crashReportsHtml, privacyHtml } from "../src/shell/settings-crash.ts";
+import { passwordBlockHtml, passwordRulesLineHtml } from "../src/shell/settings-password.ts";
+import { cancelEditProfile, generalHtml, installSettingsWindow, saveEditProfile, settingsSections, startEditProfile, typePassword, typeProfileName } from "../src/shell/settings-window.ts";
+
+// Settings, Survey's sections, words and checks (KAL-1001 E6, E7, E12 to E15).
+
+const owner = { email: "ann@example.com", firstName: "Ann", lastName: "Lee" };
+const good = "New-Password-22";
+
+beforeEach(() => {
+  const kept = new Map<string, string>();
+  vi.stubGlobal("localStorage", { getItem: (k: string) => kept.get(k) ?? null, setItem: (k: string, v: string) => void kept.set(k, v), removeItem: (k: string) => void kept.delete(k) });
+});
+afterEach(() => vi.unstubAllGlobals());
+
+describe("Change password", () => {
+  it("checks in Survey's order and words", () => {
+    const say = (current: string, next: string, confirm: string) => passwordChangeProblem({ current, next, confirm }, owner);
+    expect(say("", good, "")).toBe("Please enter your current password to change your password");
+    expect(say("old", "", "")).toBe("Please enter a new password");
+    expect(say("old", good, "other")).toBe("New passwords do not match");
+    expect(say("old", "short", "short")).toBe("Password does not meet requirements");
+    expect(say(good, good, good)).toBe("Your new password must be different from your current password");
+    expect(say("old", good, good)).toBeNull();
+    expect(currentPasswordProblem({ code: "invalid_credentials" })).toBe("Current password is incorrect");
+    expect(currentPasswordProblem({ message: "captcha protection: request disallowed" })).toBe("Verification failed — please redo the \"I'm human\" check and save again.");
+    expect(savedWords(["name", "password"], true)).toBe("Your name and password has been updated successfully. A confirmation email has been sent.");
+  });
+
+  it("never writes what is typed into the page's markup", () => {
+    const html = passwordBlockHtml({ off: false, rulesOpen: true, draft: { current: "Secret-One", next: "Secret-Two", confirm: "Secret-Two" }, owner });
+    expect(html).not.toContain("Secret-");
+    expect(html).toContain("Change password (optional)");
+    expect(html).toContain('placeholder="Required to change password"');
+    expect(html).toContain("Forgot your current password? Email me a reset link");
+    expect(passwordRulesLineHtml("short", owner, false)).toContain("Password does not meet requirements");
+    expect(passwordRulesLineHtml("", owner, false)).toContain(">Password requirements<");
+  });
+
+  it("saves the name and the password together, and forgets the password", async () => {
+    const savePassword = vi.fn(async () => ({ message: "Saved." }));
+    setAccountSource(() => ({ available: true, ...owner }));
+    vi.stubGlobal("document", { documentElement: { dataset: {} }, querySelectorAll: () => [], querySelector: () => null, addEventListener: () => {} });
+    delete (globalThis as Record<string, unknown>).__plotSettingsWindow;
+    installSettingsWindow({ signIn: () => {}, signOut: () => {}, shortcuts: () => {}, toolSets: () => {}, savePassword });
+    startEditProfile();
+    typeProfileName("first", "Anna");
+    expect(typePassword("next", good)).toBe(true);
+    await saveEditProfile();
+    expect(savePassword).not.toHaveBeenCalled();
+    expect(generalHtml()).toContain("Please enter your current password to change your password");
+    typePassword("current", "old");
+    typePassword("confirm", good);
+    await saveEditProfile();
+    expect(savePassword).toHaveBeenCalledWith({ current: "old", next: good, name: { first: "Anna", last: "Lee" }, captchaToken: undefined });
+    startEditProfile();
+    expect(typePassword("next", "")).toBe(false);
+    cancelEditProfile();
+    setAccountSource(() => ({ available: false, email: null }));
+  });
+});
+
+describe("Crash reports and Privacy", () => {
+  it("keeps the last 20 crashes, counts repeats, and leaves out browser noise and lost connections", () => {
+    recordCrash({ kind: "error", message: "one", stack: null }, 1_000);
+    recordCrash({ kind: "error", message: "one", stack: null }, 2_000);
+    expect(readCrashReports()).toHaveLength(1);
+    expect(readCrashReports()[0]!.count).toBe(2);
+    for (let i = 0; i < 30; i++) recordCrash({ kind: "error", message: `n${i}`, stack: null }, 100_000 + i);
+    expect(readCrashReports()).toHaveLength(CRASH_LOG_MAX);
+    expect(isCrash("error", "ResizeObserver loop completed")).toBe(false);
+    expect(isCrash("rejection", "Failed to fetch")).toBe(false);
+    expect(crashReportsHtml()).toContain('data-settings-act="copy-crashes">Copy<');
+    clearCrashReports();
+    const none = crashReportsHtml();
+    expect(none).toContain("No crashes recorded on this device.");
+    expect(none).not.toContain("copy-crashes");
+    expect(none).toContain('role="status"');
+  });
+
+  it("the switch is on until it is turned off, on this device", () => {
+    expect(usageStatsOn()).toBe(true);
+    setUsageStatsOn(false);
+    expect(usageStatsOn()).toBe(false);
+    expect(privacyHtml()).toMatch(/aria-checked="false"[^>]*data-settings-switch="usage-stats"/);
+    setUsageStatsOn(true);
+    expect(usageStatsOn()).toBe(true);
+  });
+
+  it("a Plot that never reaches the internet says nothing is sent, and has no Privacy", () => {
+    vi.stubGlobal("plotSuiteOff", true);
+    expect(crashReportsHtml()).toContain("Nothing is sent anywhere.");
+    expect(settingsSections().map((one) => one.id)).not.toContain("privacy");
+  });
+});
+
+describe("Company", () => {
+  const company = { id: "o1", name: "Acme", my_role: "member", seat_limit: 5, seats_used: 2, member_count: 2, storage_used_bytes: 1536, storage_limit_bytes: 5e10, billing_status: "active" } as const;
+  const members = [
+    { user_id: "me", email: "ann@example.com", full_name: "Ann Lee", role: "owner", last_sign_in_at: null, storage_bytes: 0 },
+    { user_id: "u2", email: "bob@example.com", full_name: null, role: "member", last_sign_in_at: null, storage_bytes: 0 },
+  ] as const;
+  afterEach(() => setCompanyView({}));
+
+  it("is listed only for a person in a company, or with an invite to one", () => {
+    expect(companyShown()).toBe(false);
+    setCompanyView({ mine: [{ id: "i", organization_name: "Acme", role: "member", invited_by_email: "ann@example.com" }] });
+    expect(settingsSections().map((one) => one.label)).toEqual(["General", "Annotations", "Connected services", "Company", "Crash reports", "Privacy"]);
+    expect(companyHtml()).toContain("ann@example.com invited you as member");
+    expect(companyHtml()).toContain('data-company-act="join:i">Join<');
+  });
+
+  it("a member sees the people and can leave; only an owner or admin can invite, change roles and read the log", () => {
+    setCompanyView({ user: "u2", company, members: [...members] });
+    const member = companyHtml();
+    expect(member).toContain('data-company-act="leave"');
+    expect(member).not.toMatch(/company-invite-emails|data-company-pick|Activity log|Open in Survey|data-company-act="delete"/);
+    setCompanyView({ user: "me", company: { ...company, my_role: "owner" }, members: [...members] });
+    const own = companyHtml();
+    expect(own).toMatch(/company-invite-emails/);
+    expect(own).toContain('data-company-pick="role:u2"');
+    expect(own).toContain("Activity log");
+    // The last owner can't leave, and a paid company can't be deleted.
+    expect(own).not.toContain('data-company-act="leave"');
+    expect(own).toMatch(/data-company-act="delete" disabled/);
+  });
+
+  it("words, sizes and the CSV are Survey's", () => {
+    const row = (action: string, target: string | null, details: Record<string, unknown> = {}): CompanyActivity => ({ id: 1, actor_email: "ann@example.com", action, target_label: target, details, created_at: "2026-12-01T00:00:00Z" });
+    expect(activitySentence(row("member.role_changed", "bob@example.com", { from: "member", to: "admin" }))).toBe("ann@example.com changed the role of bob@example.com Member to Admin");
+    expect(activitySentence(row("member.joined", "ann@example.com"))).toBe("ann@example.com joined the company");
+    expect(activityToCsv([row("project.created", "=SUM(A1)")])).toContain("'=SUM(A1)");
+    expect(formatBytesShort(1536)).toBe("1.5 KB");
+    expect(parseEmails("A@x.com, b@x.com;a@x.com")).toEqual(["a@x.com", "b@x.com"]);
+    expect(inviteEmailSummary([{ address: "a@x.com", mail: "sent" }])).toBe("Invited a@x.com. We emailed them; they join from Settings, Company.");
+  });
+});
+
+describe("Account words", () => {
+  it("Your data names what the file holds and links the Privacy policy; the last question says can't", () => {
+    expect(YOUR_DATA_ROW.hint).toBe("One ZIP file with your Survey documents, Plot jobs and Walkthru walks, with their marks, photos and audio, and your account details.");
+    expect(DELETE_ACCOUNT_CONFIRM.message).toMatch(/^This can't be undone\./);
+  });
+});

@@ -126,7 +126,7 @@
 .viewport-hit.is-live .floor-area .floor-area-tag:active,
 .viewport-hit.is-live .floor-area .floor-area-tag.is-pressed {
   /* A press is also a hover: pressed wins over it, and over the picked fill (states.css says why). */
-  background: var(--pressed) !important;
+  background: var(--press-fill, var(--pressed)) !important;
   transition-duration: 0s;
 }
 
@@ -190,7 +190,7 @@
 }
 
 .fa-row:active:not(:has(input:active, button:active, label:active)) {
-  background: var(--pressed);
+  background: var(--press-fill, var(--pressed));
   transition-duration: 0s;
 }
 
@@ -232,7 +232,7 @@
 }
 
 .fa-remove:active:not(:disabled) {
-  background: var(--pressed);
+  background: var(--press-fill, var(--pressed));
   transition-duration: 0s;
 }
 

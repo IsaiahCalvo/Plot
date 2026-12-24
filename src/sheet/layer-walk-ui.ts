@@ -95,8 +95,8 @@ function typing(target: EventTarget | null): boolean {
 /** Esc anywhere but a field, menu or dialog ends the walk; Up and Down step while the Layers panel has the keys. */
 function onKey(event: KeyboardEvent): void {
   if (!walk || event.defaultPrevented) return;
-  // The walk is a look, never a print: Issue sees the Page as saved.
-  if (matchesShortcut(event, "issue")) return closeLayerWalk();
+  // The walk is a look, never a print: Print sees the Page as saved.
+  if (matchesShortcut(event, "print")) return closeLayerWalk();
   if (typing(event.target)) return;
   if (event.key === "Escape") {
     if (document.querySelector("[data-layer-menu], [data-layer-sets-menu], .dialog-backdrop")) return;

@@ -8,6 +8,7 @@
 .arg-pill.is-active {
   border-color: var(--ink-muted);
   background: var(--fill-2);
+  --press-fill: var(--pressed-2);
   color: var(--ink-body);
 }
 
@@ -131,6 +132,7 @@
 .canvas-menu .menu-item:focus-visible,
 .canvas-menu .menu-item[aria-expanded="true"] {
   background: var(--fill-2);
+  --press-fill: var(--pressed-2);
   outline: none;
 }
 
@@ -384,6 +386,9 @@ body:has(.is-phone .toast-stack > .toast) .frame-pick-hint {
   visibility: hidden;
 }
 
+.selection-bar .set-pill,
+.selection-bar .quick-dots,
+.selection-bar .quick-custom,
 .selection-bar .sel-bar-btn {
   pointer-events: auto;
 }

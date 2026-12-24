@@ -1,3 +1,4 @@
+import { sideWord } from "./text-side.ts";
 import { REASON_MS, sayAtField } from "./field-guard.ts";
 import { cleanFillStyle, FILL_GRAY, FILL_PRESETS, HATCH_COLOR, WALL_SOLID_GRAY, type FillStyle, type FillStyleInput } from "../document/fill-style.ts";
 import { hatchPattern } from "../document/hatch.ts";
@@ -5,8 +6,10 @@ import { keepWallFill, wallDraft } from "../sheet/wall-focus.ts";
 import { paintAnnotationStyles, repaintApp } from "./contracts.ts";
 import { withShapeStyle, type ShapeStyleEdit } from "../document/fill-style-actions.ts";
 import { isPaintTool, paintForTool, withToolPaint, type PaintTool } from "../document/tool-settings.ts";
-import { defaultStroke } from "../document/shapes.ts";
+import { defaultStroke, type TextSide } from "../document/shapes.ts";
 import { byLayerAfterEdit, layerLine, strokeFromLayer } from "../document/layer-style.ts";
+import { END_TOOLS, HEAD_GRID, startingEnds } from "../document/line-ends.ts";
+import { bumpInOf, readBump } from "../document/cloud-bump.ts";
 import { cleanLetters } from "../document/letter-line.ts";
 import { setToolSettings, toolSettings } from "../sheet/tool-settings-client.ts";
 import { openColorPopover } from "./color-popover.ts";
@@ -38,6 +41,8 @@ function colorWords(hex: string): string {
   return preset ? preset.label.toLowerCase() : hex;
 }
 
+const headWord = (value: string): string => (HEAD_GRID.find((head) => head.value === value)?.label ?? value).toLowerCase();
+
 function capital(text: string): string {
   return text.slice(0, 1).toUpperCase() + text.slice(1);
 }
@@ -59,8 +64,12 @@ function describeColorEdit(edit: ShapeStyleEdit, base?: FillStyle): string {
   if (edit.stroke?.color) return `Outline: ${colorWords(edit.stroke.color)}`;
   if (edit.stroke?.letters !== undefined) return edit.stroke.letters ? `Letters: ${edit.stroke.letters}` : "Letters taken off";
   if (edit.border === "cloud") return "Line: Cloud";
+  if (edit.ends) return edit.ends.start ? `Start: ${headWord(edit.ends.start)}` : `End: ${headWord(edit.ends.end ?? "none")}`;
+  if (edit.text?.weight) return edit.text.weight === "bold" ? "Text bold" : "Text regular";
+  if (edit.text?.align) return sideWord(edit.text.align);
   if (edit.stroke?.weightIn !== undefined) return `Line: ${weightLabel(edit.stroke.weightIn)}`;
   if (edit.stroke?.dash) return `Line: ${DASH_PRESETS.find((preset) => preset.key === dashKeyOf(edit.stroke!.dash!))?.label ?? "Dashed"}`;
+  if (edit.stroke?.bumpIn !== undefined) return "Cloud bump size changed";
   if (edit.stroke) return "Outline changed";
   const fill = edit.fill;
   if (!fill) return "Style changed";
@@ -125,9 +134,14 @@ function editTool(tool: PaintTool, edit: ShapeStyleEdit): string | void {
     const base = paint.fill ?? (tool === "hatch" ? DEFAULT_REGION_FILL : { kind: "none" as const });
     const fill = edit.fill ? cleanFillStyle(edit.fill, base, { scale: 0.5, solid: FILL_GRAY, hatch: HATCH_COLOR }) : paint.fill;
     const stroke = edit.stroke ? defaultStroke({ ...paint.stroke, ...edit.stroke, ...(edit.stroke.dash ? { dash: [...edit.stroke.dash] } : {}), byLayer: byLayerAfterEdit(paint.stroke.byLayer, edit.stroke, edit.stroke.byLayer) }) : paint.stroke;
-    const { fill: _old, border: was, ...rest } = paint;
+    const { fill: _old, border: was, bold: wasBold, align: wasAlign, ...rest } = paint;
+    const ends = edit.ends ? { ...(paint.ends ?? startingEnds(tool) ?? END_TOOLS.line), ...edit.ends } : paint.ends;
+    const bold = edit.text?.weight ? edit.text.weight === "bold" : wasBold === true;
+    const align = edit.text?.align ?? wasAlign;
+    // The Cloud tool's plain line is the cloud itself.
+    const plain = tool === "cloud" && edit.border === "cloud";
     const cloud = edit.border === undefined ? was === "cloud" : edit.border === "cloud";
-    setToolSettings(withToolPaint(settings, tool, { ...rest, stroke: strokeFromLayer(stroke, layerLine(editDesk()?.document.layers, LAYER_SHAPES)), ...(fill && fill.kind !== "none" ? { fill } : {}), ...(cloud ? { border: "cloud" as const } : {}) }));
+    setToolSettings(withToolPaint(settings, tool, { ...rest, stroke: strokeFromLayer(plain ? { ...stroke, dash: [] } : stroke, layerLine(editDesk()?.document.layers, LAYER_SHAPES)), ...(fill && fill.kind !== "none" ? { fill } : {}), ...(cloud ? { border: "cloud" as const } : {}), ...(ends ? { ends } : {}), ...(bold ? { bold: true as const } : {}), ...(align === "center" || align === "right" ? { align } : {}) }));
   } catch (error) {
     return error instanceof Error ? error.message : String(error);
   }
@@ -276,6 +290,12 @@ function onClick(event: MouseEvent): void {
     });
     return;
   }
+  const words = from?.closest<HTMLButtonElement>("[data-fs-weight], [data-fs-align]");
+  if (words) {
+    const { fsWeight, fsAlign } = words.dataset;
+    applyStyleEdit(words, { text: fsWeight ? { weight: fsWeight === "bold" ? "bold" : "regular" } : { align: fsAlign as TextSide } }, true);
+    return;
+  }
   const swatch = from?.closest<HTMLButtonElement>("[data-fs-swatch]:not(:disabled)");
   if (swatch) {
     // A ring with both sides opens on Fill, as Survey's does.
@@ -299,6 +319,12 @@ function onChange(event: Event): void {
     const letters = cleanLetters(field.value);
     if (letters === (field.dataset.ppWas ?? "")) return;
     showRefusal(field, applyStyleEdit(field, { stroke: { letters } }));
+  } else if (field.matches("[data-fs-bump]")) {
+    const level = readBump(field.value);
+    // Survey's field: words or nothing in it change nothing.
+    field.value = level === null ? (field.dataset.ppWas ?? "") : String(level);
+    if (level === null || field.value === field.dataset.ppWas) return;
+    showRefusal(field, applyStyleEdit(field, { stroke: { bumpIn: bumpInOf(level) } }));
   } else if (field.matches("[data-fs-scale], [data-fs-angle]")) {
     const text = field.value.trim().replace(/[×x°]$/i, "").trim();
     if (text === "" || text === field.dataset.ppWas) return;
@@ -310,7 +336,7 @@ function onChange(event: Event): void {
 
 function onKey(event: KeyboardEvent): void {
   const field = event.target;
-  if (event.key === "Enter" && field instanceof HTMLInputElement && field.matches("[data-fs-scale], [data-fs-angle], [data-fs-letters]")) {
+  if (event.key === "Enter" && field instanceof HTMLInputElement && field.matches("[data-fs-scale], [data-fs-angle], [data-fs-letters], [data-fs-bump]")) {
     event.preventDefault();
     field.blur();
   }

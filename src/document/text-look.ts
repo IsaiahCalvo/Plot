@@ -1,5 +1,5 @@
 import { boldWidthIn, fitTextGeom, regularWidthIn, shapeLineIn, SHAPE_TEXT_PAD_X_IN, SHAPE_TEXT_PAD_Y_IN } from "./print-text.ts";
-import type { CalloutGeom, Shape, TextFamily, TextGeom } from "./shapes.ts";
+import { isTextSide, type CalloutGeom, type Shape, type TextFamily, type TextGeom, type TextSide } from "./shapes.ts";
 import type { Sheet } from "./sheet.ts";
 import { textCentered, textRegular, textSizeOf } from "./text-size.ts";
 
@@ -14,6 +14,8 @@ import { textCentered, textRegular, textSizeOf } from "./text-size.ts";
  */
 export type TextLook = {
   readonly weight?: "bold" | "regular";
+  /** Which side of the box the words keep to. One turned line has no box, so it takes none. */
+  readonly align?: TextSide;
   /** Degrees clockwise. 0 sets a turned line level again. */
   readonly rotDeg?: number;
   /** null: the app's own print face. */
@@ -32,6 +34,7 @@ export function textTurnOf(deg: number): number {
 
 function cleanLook(look: TextLook): TextLook {
   if (look.weight !== undefined && look.weight !== "bold" && look.weight !== "regular") throw new Error("Text is bold or regular");
+  if (look.align !== undefined && !isTextSide(look.align)) throw new Error("Text goes left, center or right");
   if (look.family !== undefined && look.family !== null && !TEXT_LOOK_FAMILIES.includes(look.family)) throw new Error(`Pick a typeface: ${TEXT_LOOK_FAMILIES.join(", ")}`);
   return { ...look, ...(look.rotDeg !== undefined ? { rotDeg: textTurnOf(look.rotDeg) } : {}) };
 }
@@ -54,9 +57,11 @@ function oneLine(geom: TextGeom, look: TextLook): TextGeom {
 
 function lookOn<G extends TextGeom | CalloutGeom>(geom: G, look: TextLook): G {
   if (geom.kind === "callout" || (geom.kind === "text" && !geom.face && !(look.rotDeg || look.family || look.italic))) {
-    if (look.weight === undefined || (geom.kind === "text" && geom.face)) return geom;
-    const { weight: _was, ...rest } = geom;
-    return fitTextGeom({ ...rest, ...(look.weight === "regular" ? { weight: "regular" as const } : {}) }) as G;
+    if (geom.kind === "text" && geom.face) return geom;
+    const { weight: was, align: side, ...rest } = geom;
+    const weight = look.weight === undefined ? was : look.weight === "regular" ? ("regular" as const) : undefined;
+    const align = look.align ?? side;
+    return fitTextGeom({ ...rest, ...(weight ? { weight } : {}), ...(align ? { align } : {}) }) as G;
   }
   const text = geom as TextGeom;
   const line = text.face ? text : oneLine(text, look);

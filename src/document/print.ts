@@ -107,11 +107,13 @@ import {
 } from "./print-underlay-pdf.ts";
 import { onPaper, type PrintPaper } from "./print-paper.ts";
 import { printedUnderlayName } from "./map-sources.ts";
-import { appendAttachments } from "./print-attachments.ts";
+import { appendAttachments, emptyPdf } from "./print-attachments.ts";
 
 export type PrintScope =
   | { readonly kind: "all" }
-  | { readonly kind: "range"; readonly from: number; readonly to: number };
+  | { readonly kind: "range"; readonly from: number; readonly to: number }
+  /** Any pages of the whole set's PDF, 1 is the first; the attached PDFs' pages count on after the last Sheet. */
+  | { readonly kind: "pages"; readonly pages: readonly number[] };
 
 export type PrintDocument = {
   readonly project: { readonly name: string };
@@ -151,6 +153,10 @@ export function parsePrintScope(input: PrintScope | undefined, total: number): P
   if (!input || input.kind === "all") {
     return { kind: "all" };
   }
+  if (input.kind === "pages") {
+    if (input.pages.length === 0 || input.pages.some((page) => !Number.isInteger(page) || page < 1)) throw new IssueError("Type whole page numbers");
+    return { kind: "pages", pages: [...new Set(input.pages)].sort((a, b) => a - b) };
+  }
   const from = input.from;
   const to = input.to;
   if (!Number.isInteger(from) || !Number.isInteger(to)) {
@@ -182,6 +188,7 @@ export function sheetsForIssue(document: PrintDocument, scope?: PrintScope): She
   if (parsed.kind === "all") {
     return sheets;
   }
+  if (parsed.kind === "pages") return parsed.pages.flatMap((page) => sheets[page - 1] ?? []);
   return sheets.slice(parsed.from - 1, parsed.to);
 }
 
@@ -597,23 +604,7 @@ function renderSheetPage(document: PrintDocument, sheet: Sheet, pdfSource: PdfUn
     // The key plan's view of the whole floor, under its lines (key-plan-view.ts).
     if (furniture?.keyView) drawKeyView(page, sheet, furniture.keyView.vp, planIn(false));
     if (furniture) drawGeneratedColumn(page, { ...furniture, scale: 1 }, viewportBoxInches(sheet));
-    // The plan's own legend, when its box is on in the Show row (plan-legend.ts): white under it, so the plan does not show through.
-    const legend = planLegend(document as unknown as FrontHost, sheet);
-    if (legend) {
-      const view = viewportBoxInches(sheet);
-      page.inLayer(LAYER_PLAN_LEGEND, () => {
-        page.fillRgb("#ffffff").rectIn(view.x + legend.box.x, view.y + legend.box.y, legend.box.w, legend.box.h, "f");
-        drawFrontItems(page, legend.items, view);
-      });
-    }
-    // EDC's camera count box and Removed box, each on its own Layer (plan-boxes.ts): white under them too.
-    for (const planBox of planBoxes(document as unknown as FrontHost, sheet)) {
-      const view = viewportBoxInches(sheet);
-      page.inLayer(planBox.layerId, () => {
-        page.fillRgb("#ffffff").rectIn(view.x + planBox.box.x, view.y + planBox.box.y, planBox.box.w, planBox.box.h, "f");
-        drawFrontItems(page, planBox.items, view);
-      });
-    }
+    drawPlanBoxes(page, document, sheet);
   }
   // A schedule put on the Page (Put on sheet) prints where the desk shows it, over the plan and
   // its boxes, unless its Layer is off. A schedule page draws its own table (#641).
@@ -621,6 +612,48 @@ function renderSheetPage(document: PrintDocument, sheet: Sheet, pdfSource: PdfUn
     page.inLayer(LAYER_SCHEDULE_TABLE, () => drawPlacedSheetTable(page, document as unknown as PlotDocument, sheet));
   }
   return { page: page.build(), use };
+}
+
+/** The boxes Plot prints on a plan: its legend, the camera count and the Removed box. */
+function drawPlanBoxes(page: PdfPageBuilder, document: PrintDocument, sheet: Sheet): void {
+  // The plan's own legend, when its box is on in the Show row (plan-legend.ts): white under it, so the plan does not show through.
+  const legend = planLegend(document as unknown as FrontHost, sheet);
+  if (legend) {
+    const view = viewportBoxInches(sheet);
+    page.inLayer(LAYER_PLAN_LEGEND, () => {
+      page.fillRgb("#ffffff").rectIn(view.x + legend.box.x, view.y + legend.box.y, legend.box.w, legend.box.h, "f");
+      drawFrontItems(page, legend.items, view);
+    });
+  }
+  // EDC's camera count box and Removed box, each on its own Layer (plan-boxes.ts): white under them too.
+  for (const planBox of planBoxes(document as unknown as FrontHost, sheet)) {
+    const view = viewportBoxInches(sheet);
+    page.inLayer(planBox.layerId, () => {
+      page.fillRgb("#ffffff").rectIn(view.x + planBox.box.x, view.y + planBox.box.y, planBox.box.w, planBox.box.h, "f");
+      drawFrontItems(page, planBox.items, view);
+    });
+  }
+}
+
+/**
+ * The page's own printed words and lines as PDF operators, for Search (page-words.ts): the title block, what Plot
+ * draws, and the boxes and tables it sets on a plan. His Shapes, Devices and keynotes are left out, since Search
+ * finds each of those as itself.
+ */
+export function pagePrintsOps(document: PrintDocument, sheet: Sheet): string {
+  const page = new PdfPageBuilder();
+  drawTitleBlock(page, document, sheet);
+  if (isHandLayoutSheet(sheet)) drawHandLayoutSheet(page, sheet);
+  else if (isCustomTableSheet(sheet)) drawCustomTableSheet(page, document as unknown as CustomHost, sheet);
+  else if (!drawMadeContent(page, document, sheet)) {
+    const furniture = planFurniture(document, sheet);
+    if (furniture) drawGeneratedColumn(page, { ...furniture, scale: 1 }, viewportBoxInches(sheet));
+    drawPlanBoxes(page, document, sheet);
+  }
+  if (sheet.sheetTable && !isSetScheduleSheet(sheet) && !isLayerHidden(sheet.layerStates, LAYER_SCHEDULE_TABLE)) {
+    drawPlacedSheetTable(page, document as unknown as PlotDocument, sheet);
+  }
+  return page.build().operators;
 }
 
 /** Loads each printed PDF Underlay once; a file that will not load stays null. */
@@ -655,6 +688,13 @@ async function loadPdfUnderlays(sheets: readonly Sheet[]): Promise<Map<string, P
   return out;
 }
 
+/** True when the plan's own PDF came with marks and they print (KAL-1001: Export PDF's "Pages with marks"). */
+export async function sheetHasCustomerMarks(sheet: Sheet, layers: PrintDocument["layers"]): Promise<boolean> {
+  const printed = sheetAsPrinted(sheet, layers);
+  if (printed.viewport.underlay?.source.kind !== "pdf" || !underlayPrints(printed) || isLayerHidden(printed.layerStates, LAYER_CUSTOMER_MARKS)) return false;
+  return Boolean((await loadPdfUnderlays([printed])).get(printed.id)?.marks);
+}
+
 /**
  * Reads the plans a whole-set Issue needs while the Issue box is still open, one file at a time
  * with a breath between, so pressing Issue starts on Sheet 1 instead of on ten seconds of reading.
@@ -682,7 +722,14 @@ export function setPaper(document: Pick<PrintDocument, "printPaper">): PrintPape
 export type IssueProgress = (done: number, total: number) => void | Promise<void>;
 
 export async function renderIssuePdf(document: PrintDocument, scope?: PrintScope, onProgress?: IssueProgress): Promise<Uint8Array> {
-  const bytes = await renderSheetsPdf(document, sheetsForIssue(document, scope), false, onProgress);
+  const sheets = sheetsForIssue(document, scope);
+  if (scope?.kind === "pages") {
+    const last = issuedSheets(document).length;
+    const attached = new Set(scope.pages.filter((page) => page > last).map((page) => page - last - 1));
+    const drawn = sheets.length > 0 ? await renderSheetsPdf(document, sheets, false, onProgress) : await emptyPdf();
+    return attached.size > 0 ? appendAttachments(drawn, document.front?.attachments, (index) => attached.has(index)) : drawn;
+  }
+  const bytes = await renderSheetsPdf(document, sheets, false, onProgress);
   // The Drawing List's Attached PDFs go at the end of the whole set, never with a page range (slice 19).
   return !scope || scope.kind === "all" ? appendAttachments(bytes, document.front?.attachments) : bytes;
 }

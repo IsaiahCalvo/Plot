@@ -178,7 +178,8 @@ describe("keys on the pages Plot draws, in the browser (2)", () => {
     await openSheet(page, "B1");
     await drawRectangles(page, [-260, 0, 200]);
     await page.locator('[data-left-panel="markups"]').click();
-    const row = (n: number) => page.locator("[data-left-panel-host] .ml-row").nth(n);
+    // The list is grouped by kind, as in Survey, so the three drawn here are the first Rectangles.
+    const row = (n: number) => page.locator(".ml-group", { has: page.locator("[data-markup-fold]", { hasText: /^Rectangles/ }) }).locator(".ml-row").nth(n);
     const pressed = (): Promise<string> => page.evaluate(() => [...document.querySelectorAll("[data-left-panel-host] .ml-row")].map((el) => (el.getAttribute("aria-pressed") === "true" ? "1" : "0")).join(""));
     await row(0).click();
     await page.waitForFunction(() => document.querySelectorAll('[data-left-panel-host] .ml-row[aria-pressed="true"]').length === 1);
@@ -187,8 +188,8 @@ describe("keys on the pages Plot draws, in the browser (2)", () => {
     await page.waitForFunction(() => document.querySelectorAll('[data-left-panel-host] .ml-row[aria-pressed="true"]').length === 3, undefined, { timeout: 5000 });
     await row(1).click({ modifiers: ["Control"] });
     await page.waitForFunction(() => document.querySelectorAll('[data-left-panel-host] .ml-row[aria-pressed="true"]').length === 2, undefined, { timeout: 5000 });
-    // Every Page's marks are listed, as in Survey (KAL-1001): the open Page's three are first, and no other is picked.
-    expect(await pressed()).toMatch(/^1010*$/);
+    // Every Page's marks are listed, as in Survey (KAL-1001): the first and third Rectangle are picked, and no other mark is.
+    expect(await pressed()).toMatch(/^0*1010*$/);
     expect(await page.evaluate(() => document.querySelectorAll("[data-desk]:not(.sp-desk) .shape-mark.is-selected").length)).toBe(2);
     await row(1).click({ modifiers: ["Control"] });
     await page.waitForFunction(() => document.querySelectorAll('[data-left-panel-host] .ml-row[aria-pressed="true"]').length === 3, undefined, { timeout: 5000 });

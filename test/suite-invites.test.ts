@@ -1,13 +1,14 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import type { LandingPlot } from "../src/sheet/chrome-ui.ts";
 import * as account from "../src/suite/suite-account.ts";
-import { inviteMailWords, inviteRoleWords, inviteStatus, isEmail, joinedBelowInvite, newInviteRow, newInviteToken, readProjectInvite } from "../src/suite/suite-invites.ts";
-import { suiteDialogHtml, type InvitePart } from "../src/suite/suite-landing.ts";
-import { bindSuiteLanding, openShareFor, startSuiteLanding, suiteDialogNow } from "../src/suite/suite-main.ts";
+import { accessCountWords, accessRowsHtml, inviteBlocked, readOpenInvites, readPeople, sendWords, sortPeople, typedEmails, type ProjectAccess } from "../src/suite/project-access.ts";
+import { inviteBodyHtml, projectHint, shareBodyHtml } from "../src/suite/share-dialog.ts";
+import { NEW_PROJECT } from "../src/suite/send-dialog.ts";
+import { inviteMailWords, isEmail, newInviteRow, newInviteToken } from "../src/suite/suite-invites.ts";
 
 /**
- * Share > Invite people: a shared job lives in a Survey Project, so inviting
- * someone to it is a Project invite that Survey emails as a Plot invite.
+ * Share is Survey's Document access dialog (KAL-1001 E41). A shared job lives in a
+ * Survey Project, so its people are the Project's, and inviting someone to it is a
+ * Project invite that Survey emails as a Plot invite.
  */
 
 const NOW = Date.parse("2026-12-03T12:00:00Z");
@@ -40,23 +41,26 @@ afterEach(() => {
 });
 
 describe("Plot project invites", () => {
-  it("reads a live invite and its state", () => {
-    expect(readProjectInvite(row, NOW)).toEqual({
-      id: "i1",
-      email: "friend@example.com",
-      // role is the access invited with; joinedAs, once joined, is the access they got.
-      role: "editor",
-      state: "invited",
-      expiresAt: "2026-12-10T12:00:00Z",
-      joinedAs: null,
-    });
-    expect(readProjectInvite({ ...row, accepted_at: "2026-12-03T11:00:00Z" }, NOW)?.state).toBe("joined");
-    expect(readProjectInvite({ ...row, expires_at: "2026-12-01T00:00:00Z" }, NOW)?.state).toBe("expired");
+  it("lists the invites still open, to a person or as a link, less anyone already in", () => {
+    const people = readPeople([{ user_id: "u2", email: "In@Example.com", role: "viewer" }], []);
+    const rows = [
+      { ...row, token: "t" },
+      { ...row, id: "link", target_email: null, token: "t2" },
+      { ...row, id: "used", accepted_at: "2026-12-03T11:00:00Z" },
+      { ...row, id: "old", expires_at: "2026-12-01T00:00:00Z" },
+      { ...row, id: "gone", revoked_at: "2026-12-02T00:00:00Z" },
+      { ...row, id: "in", target_email: "in@example.com" },
+    ];
+    expect(readOpenInvites(rows, people, NOW).map((each) => [each.id, each.email, each.role])).toEqual([["i1", "friend@example.com", "editor"], ["link", "", "editor"]]);
   });
 
-  it("leaves out revoked invites and link-only invites", () => {
-    expect(readProjectInvite({ ...row, revoked_at: "2026-12-02T00:00:00Z" }, NOW)).toBeNull();
-    expect(readProjectInvite({ ...row, target_email: null }, NOW)).toBeNull();
+  it("shows the access a person has in the Project now, not the one they were invited with (Plot #824)", () => {
+    expect(readPeople([{ user_id: "u2", email: "b@x.co", role: "viewer" }], [{ user_id: "u2", name: "Bob", email: "b@x.co" }])).toEqual([{ userId: "u2", name: "Bob", email: "b@x.co", role: "viewer" }]);
+  });
+
+  it("lists the Project's owner, who has no member row", () => {
+    const people = readPeople([{ user_id: "u2", email: "", role: "editor" }], [{ user_id: "u1", name: "Ann", email: "a@x.co" }, { user_id: "u2", name: "Bob", email: "b@x.co" }]);
+    expect(sortPeople(people, "role").map((each) => [each.name, each.role, each.email])).toEqual([["Ann", "owner", "a@x.co"], ["Bob", "editor", "b@x.co"]]);
   });
 
   it("writes a lower-case invite that lasts seven days with a strong token", () => {
@@ -74,6 +78,11 @@ describe("Plot project invites", () => {
     });
   });
 
+  it("writes an invite with no address as a link anyone can join by", () => {
+    expect(newInviteRow({ projectId: "p1", email: null, role: "editor", userId: "u1", token: "t", now: NOW })).toMatchObject({ target_email: null, role: "editor" });
+    expect(account.inviteUrl("abc")).toBe("https://survey.kalvoe.com/invite/abc");
+  });
+
   it("checks addresses simply", () => {
     expect(isEmail("a@b.co")).toBe(true);
     expect(isEmail("a@b")).toBe(false);
@@ -84,7 +93,6 @@ describe("Plot project invites", () => {
     expect(inviteMailWords(403, "")).toContain("Pro plan");
     expect(inviteMailWords(429, "")).toContain("Too many");
     expect(inviteMailWords(0, "")).toContain("The invite is saved");
-    expect(inviteStatus(readProjectInvite(row, NOW)!)).toBe("Pending · Expires Dec 10");
   });
 
   it("puts the inviter's message in the Plot email, trimmed and capped as in Survey", async () => {
@@ -103,146 +111,84 @@ describe("Plot project invites", () => {
     const answer = await account.inviteToProject({ projectId: "p1", projectName: "Lobby", email: row.target_email, role: "editor" });
     expect(mail.invoke).toHaveBeenLastCalledWith("send-invite-email", { body: { token: "test-token", app: "plot", displayName: "Lobby", inviterName: "owner@example.com" } });
     expect(answer).toMatchObject({
-      invite: { id: row.id },
       emailed,
       note: emailed ? "Invite emailed to friend@example.com." : "The invite is saved. Survey didn't confirm that it sent a Plot email.",
     });
   });
 });
 
-describe("Share dialog's Invite people", () => {
-  const part = (over: Partial<InvitePart> = {}): InvitePart => ({
-    projectId: "p1",
-    projectName: "Lobby <cameras>",
-    owner: true,
-    list: [],
-    email: "",
-    role: "viewer",
-    note: "",
-    error: "",
-    busy: false,
-    ...over,
-  });
-  const html = (invites?: InvitePart) =>
-    suiteDialogHtml({ kind: "share", path: "/jobs/a.plt", name: "A", choice: "p1", error: "", busy: false, invites }, [{ id: "p1", name: "Lobby", role: "owner" }]);
+describe("the Document access dialog", () => {
+  const access: ProjectAccess = {
+    creator: "u1",
+    people: [
+      { userId: "u2", name: "Bob <b>", email: "b@x.co", role: "editor" },
+      { userId: "u1", name: "Ann", email: "a@x.co", role: "owner" },
+      { userId: "u3", name: "", email: "aa@x.co", role: "viewer" },
+    ],
+    invites: [
+      { id: "i1", token: "t1", email: "new@x.co", role: "viewer", expiresAt: "2026-12-10T12:00:00Z", createdAt: "2026-12-03T12:00:00Z" },
+      { id: "i2", token: "t2", email: "", role: "editor", expiresAt: "2026-12-10T12:00:00Z", createdAt: "2026-12-03T12:00:00Z" },
+    ],
+  };
+  const rows = (linksOpen = false) => accessRowsHtml(access, { me: "u1", sort: "role", linksOpen, linkUrl: account.inviteUrl });
+  const projects = [{ id: "p1", name: "Lobby <cameras>", role: "owner" }, { id: "p2", name: "Seen only", role: "viewer" }] as const;
 
-  it("shows only for a job already shared in a Project", () => {
-    expect(html()).not.toContain("suite-invite-form");
-    expect(html(part())).toContain("Invite people to Lobby &lt;cameras&gt;");
-  });
-
-  it("lays the form out as Survey's Share window: Permission, email, Message, then Send", () => {
-    const form = html(part({ role: "editor", message: "Hi <there>" }));
-    const at = (text: string) => form.indexOf(text);
-    expect(at(">Permission<")).toBeGreaterThan(-1);
-    expect(at(">Permission<")).toBeLessThan(at(">Invite by email<"));
-    expect(at(">Invite by email<")).toBeLessThan(at(">Message (optional)<"));
-    expect(at(">Message (optional)<")).toBeLessThan(at(">Send editor invite<"));
-    // What was typed in the message survives a repaint, escaped.
-    expect(form).toContain(">Hi &lt;there&gt;</textarea>");
-    expect(form).toContain(">10/500<");
+  it("has the Project the job is in, and only the ones you can edit to pick from", () => {
+    const html = shareBodyHtml({ projects, projectId: "p1" });
+    expect(html).toContain('<option value="p1" selected>Lobby &lt;cameras&gt;</option>');
+    expect(html).toContain(">Not shared</option>");
+    expect(html).not.toContain("Seen only");
+    expect(shareBodyHtml({ projects, projectId: "p2" })).toContain('<option value="p2" selected>Seen only</option>');
   });
 
-  it("an owner gets the form; anyone else is told to ask the owner", () => {
-    expect(html(part())).toContain('id="suite-invite-form"');
-    const notOwner = html(part({ owner: false }));
-    expect(notOwner).not.toContain('id="suite-invite-form"');
-    expect(notOwner).toContain("Only the Project's owner can invite people.");
+  it("says what Save will do before it does it", () => {
+    expect(projectHint("", "")).toBe("Only on this computer. Pick a Project, or New project… to share this job alone.");
+    expect(projectHint("p1", "")).toContain("Save to share");
+    expect(projectHint("", "p1")).toContain("stop seeing it");
+    expect(projectHint(NEW_PROJECT, "")).toBe("Save to make this Project with the job in it. Then invite people.");
+    expect(projectHint(NEW_PROJECT, "p1")).toContain("move the job into it");
   });
 
-  it("shows placeholder rows while the list loads, then each invite", () => {
-    expect(html(part({ list: null })).match(/is-placeholder/g)).toHaveLength(2);
-    const list = html(part({
-      list: [
-        { id: "a", email: "a@x.co", role: "viewer", state: "invited", expiresAt: null, joinedAs: null },
-        { id: "b", email: "b@x.co", role: "editor", state: "joined", expiresAt: null, joinedAs: "editor" },
-        { id: "c", email: "c@x.co", role: "editor", state: "joined", expiresAt: null, joinedAs: "viewer" },
-      ],
-    }));
-    expect(list).toContain('data-invite-resend="a"');
-    expect(list).toContain('data-invite-cancel="a"');
-    // Someone who joined needs no second email and has no invite to cancel.
-    expect(list).not.toContain('data-invite-resend="b"');
-    // Survey's words: Pending, Active, Resend invite, Revoke invite.
-    expect(list).toContain('Viewer · <span class="is-pending">Pending</span>');
-    expect(list).toContain('Editor · <span class="is-active">Active</span>');
-    expect(list).toContain(">Resend invite</button>");
-    expect(list).toContain(">Revoke invite</button>");
-    // A free account invited to edit joined as a viewer: the list says so (Plot #824).
-    expect(list).toContain('Viewer · <span class="is-active">Active</span> · Invited as Editor, but a free Survey account can only view until it upgrades.');
+  it("offers a new Project named after the job, so one job can be shared on its own", () => {
+    const html = shareBodyHtml({ projects: [], projectId: "", name: 'East <wing>' });
+    expect(html).toContain(`<option value="${NEW_PROJECT}">New project…</option></select>`);
+    expect(html).toContain('value="East &lt;wing&gt;"');
+    expect(html).toMatch(/data-access-new hidden/);
   });
 
-  it("shows the access a person joined with, not the access they were invited with (Plot #824)", () => {
-    const joined = { ...row, accepted_at: "2026-12-04T09:00:00Z", accepted_by: "u2", accepted_role: "viewer" };
-    const downgraded = readProjectInvite(joined, NOW)!;
-    expect(downgraded).toMatchObject({ role: "editor", state: "joined", joinedAs: "viewer" });
-    expect(joinedBelowInvite(downgraded)).toBe(true);
-    expect(inviteRoleWords(downgraded)).toBe("Viewer");
-    expect(inviteStatus(downgraded)).toContain("can only view until it upgrades");
-
-    // After they upgrade, their live row in the Project wins over accepted_role.
-    const upgraded = readProjectInvite(joined, NOW, new Map([["u2", "editor"]]))!;
-    expect(upgraded.joinedAs).toBe("editor");
-    expect(joinedBelowInvite(upgraded)).toBe(false);
-    expect(inviteRoleWords(upgraded)).toBe("Editor");
-    expect(inviteStatus(upgraded)).toBe("Active");
-
-    // Not joined yet: the list shows the access the invite gives.
-    const open = readProjectInvite(row, NOW)!;
-    expect(open.joinedAs).toBeNull();
-    expect(inviteRoleWords(open)).toBe("Editor");
+  it("draws one row a person: the owner first, (you), the role and a More menu", () => {
+    const html = rows();
+    expect(html.indexOf("Ann")).toBeLessThan(html.indexOf("Bob"));
+    expect(html).toContain("Ann <i>(you)</i>");
+    expect(html).toContain("Bob &lt;b&gt;");
+    expect(html).toContain('data-access-menu="person:u2"');
+    expect(html).toContain('<b class="access-waiting">Pending</b>');
+    expect(accessCountWords(access)).toBe("3 members · 1 pending · 1 share link");
   });
 
-  it("keeps what was typed across a repaint and shows errors as alerts", () => {
-    const shown = html(part({ email: "half@typ", role: "editor", error: "Enter a full email address." }));
-    expect(shown).toContain('value="half@typ"');
-    expect(shown).toMatch(/<option value="editor" selected>/);
-    expect(shown).toContain('role="alert">Enter a full email address.');
+  it("keeps the share links folded until they are opened", () => {
+    expect(rows()).toContain("Active share links (1)");
+    expect(rows()).not.toContain("/invite/t2");
+    expect(rows(true)).toContain("https://survey.kalvoe.com/invite/t2");
   });
 
-  it("keeps a revoked invite out when an older resend list arrives last", async () => {
-    const invite = readProjectInvite(row, NOW)!;
-    let resolveStale!: (answer: { invites: typeof invite[] }) => void;
-    const stale = new Promise<{ invites: typeof invite[] }>((resolve) => { resolveStale = resolve; });
-    const list = vi.spyOn(account, "listProjectInvites")
-      .mockResolvedValueOnce({ invites: [invite] })
-      .mockReturnValueOnce(stale);
-    vi.spyOn(account, "resendProjectInvite").mockResolvedValue({ emailed: true, note: "Sent again." });
-    const cancel = vi.spyOn(account, "cancelProjectInvite").mockResolvedValue(null);
-    vi.spyOn(account, "onSuiteChange").mockReturnValue(() => undefined);
-    vi.spyOn(account, "startSuite").mockResolvedValue(undefined);
-    vi.spyOn(account, "suiteState").mockReturnValue({
-      ready: true, userId: "owner", email: "owner@example.com", projects: [{ id: "p1", name: "Lobby", role: "owner" }], jobs: [], online: true, problem: "",
-    });
-    vi.stubGlobal("window", { addEventListener: () => undefined, setInterval: () => 0 });
-    vi.stubGlobal("document", { activeElement: null, addEventListener: () => undefined, querySelector: () => null });
-    const plot: LandingPlot = {
-      path: "/jobs/a.plt", name: "A",
-      share: { projectId: "local-job", sheets: 1, devices: 0, revision: "r1", suite: { jobId: "j1", projectId: "p1", projectName: "Lobby" } },
-    };
-    startSuiteLanding({ paint: () => undefined, plots: () => [plot], refreshPlots: async () => undefined, status: () => undefined, jobOpen: () => false });
-    await openShareFor(plot);
-    expect(suiteDialogNow()).toContain('data-invite-row="i1"');
+  it("lays the invite out as Survey's Share window: Permission, link, email, Message", () => {
+    const html = inviteBodyHtml("");
+    const at = [">Permission<", ">Invite link<", ">Copy link<", ">Invite by email<", ">Message (optional)<"].map((part) => html.indexOf(part));
+    expect(at).toEqual([...at].sort((a, b) => a - b));
+    expect(Math.min(...at)).toBeGreaterThan(-1);
+  });
 
-    const resendButton = Object.assign(new EventTarget(), { dataset: { inviteResend: "i1" } });
-    const cancelButton = Object.assign(new EventTarget(), { dataset: { inviteCancel: "i1" } });
-    const root = {
-      querySelector: () => null,
-      querySelectorAll: (selector: string) => {
-        if (selector === "[data-invite-resend]") return [resendButton];
-        if (selector === "[data-invite-cancel]") return [cancelButton];
-        return [];
-      },
-    } as unknown as ParentNode;
-    bindSuiteLanding(root);
-    resendButton.dispatchEvent(new Event("click"));
-    await vi.waitFor(() => expect(list).toHaveBeenCalledTimes(2));
-    cancelButton.dispatchEvent(new Event("click"));
-    await vi.waitFor(() => expect(suiteDialogNow()).toContain("Invite to friend@example.com revoked."));
-    expect(cancel).toHaveBeenCalledWith("i1");
+  it("stops a free plan before it sends, and lets an unread plan try", () => {
+    expect(inviteBlocked("free")).toContain("Upgrade to Pro");
+    expect(inviteBlocked("pro")).toBe("");
+    expect(inviteBlocked(null)).toBe("");
+    expect(inviteBodyHtml(inviteBlocked("free"))).toMatch(/data-invite-copy disabled/);
+  });
 
-    resolveStale({ invites: [invite] });
-    await stale;
-    expect(suiteDialogNow()).not.toContain('data-invite-row="i1"');
+  it("reads many addresses at once and sums the send up in one line", () => {
+    expect(typedEmails("A@x.co, b@x.co\nnope a@x.co")).toEqual(["a@x.co", "b@x.co"]);
+    expect(sendWords([{ email: "a@x.co", sent: true, words: "" }], "viewer")).toMatchObject({ good: true, words: "Sent viewer invite to a@x.co." });
+    expect(sendWords([{ email: "a@x.co", sent: true, words: "" }, { email: "b@x.co", sent: false, words: "Too many." }], "editor")).toEqual({ good: false, words: "1 of 2 invite emails sent.", lines: ["b@x.co: Too many."] });
   });
 });

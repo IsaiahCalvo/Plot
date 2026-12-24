@@ -52,6 +52,8 @@ type Wiring = {
   readonly rooms?: (document: PlotDocument) => Promise<ReadonlyMap<string, string>>;
   /** The words printed on each Sheet's plan, by Sheet id. */
   readonly planWords?: (document: PlotDocument) => Promise<ReadonlyMap<string, readonly PlanTextBox[]>>;
+  /** The words Plot prints on each page (page-words.ts). */
+  readonly pageWords?: (document: PlotDocument) => Promise<ReadonlyMap<string, readonly PlanTextBox[]>>;
   /** Says a line in the status toast: Find next's "2 of 9". */
   readonly say?: (words: string, tone?: "error") => void;
   /** Make one tracked edit (a `replaceText`); returns why it failed, if it did. */
@@ -67,6 +69,7 @@ let hits: FindHit[] = [];
 let active = 0;
 let rooms: ReadonlyMap<string, string> = new Map();
 let planWords: ReadonlyMap<string, readonly PlanTextBox[]> = new Map();
+let pageWords: ReadonlyMap<string, readonly PlanTextBox[]> = new Map();
 let replaceOpen = false;
 let lastWith = "";
 let matchCase = false;
@@ -95,7 +98,7 @@ function docked(): boolean {
 }
 
 function hitsIn(document: PlotDocument, query: string): FindHit[] {
-  return isPhoneWindow() ? findInProject(document, query, PHONE_LIMIT, rooms, planWords) : byPage(findInProject(document, query, PANEL_LIMIT, rooms, planWords, PANEL_LIMIT));
+  return isPhoneWindow() ? findInProject(document, query, PHONE_LIMIT, rooms, planWords, undefined, pageWords) : byPage(findInProject(document, query, PANEL_LIMIT, rooms, planWords, PANEL_LIMIT, pageWords));
 }
 
 /** The words you typed stand out in each row, as in Survey. */
@@ -110,10 +113,10 @@ function hitHtml(hit: FindHit, index: number): string {
       <span class="find-tag num">Keynote ${hit.number}</span><span class="find-where num">${escapeHtml(drawingNumber(hit.sheetId))}</span>
       <span class="find-line">${hit.text ? marked(hit.text) : "Empty keynote"}</span></li>`;
   }
-  if (hit.kind === "annotation" || hit.kind === "plan") {
-    // Plan words are the architect's, printed on the PDF; an Annotation is words he put on the Page.
+  if (hit.kind === "annotation" || hit.kind === "plan" || hit.kind === "page") {
+    // Plan words are the architect's, printed on the PDF; page words are Plot's own; an Annotation is words he put on the Page.
     return `<li role="option" id="find-hit-${index}" class="find-hit" aria-selected="${on}" data-find-hit="${index}">
-      <span class="find-tag">${hit.kind === "plan" ? "On the plan" : "Annotation"}</span><span class="find-where num">${escapeHtml(drawingNumber(hit.sheetId))}</span>
+      <span class="find-tag">${hit.kind === "plan" ? "On the plan" : hit.kind === "page" ? "On the page" : "Annotation"}</span><span class="find-where num">${escapeHtml(drawingNumber(hit.sheetId))}</span>
       <span class="find-line">${marked(hit.text)}</span></li>`;
   }
   const line = hit.value ? `${hit.field === "Description" ? "" : `${hit.field} `}${hit.value}` : "No description";
@@ -166,7 +169,7 @@ function paintHits(): void {
   } else {
     list.innerHTML = hits.length > 0
       ? docked() ? groupedHtml(hits, hitHtml) : hits.map(hitHtml).join("")
-      : query ? `<li class="find-empty">Nothing matches “${escapeHtml(query)}”. Try a tag like C-2-04, a room, or an IP.</li>` : `<li class="find-empty">Type a tag, a room, an IP, keynote text, or words on the plan.</li>`;
+      : query ? `<li class="find-empty">Nothing matches “${escapeHtml(query)}”. Try a tag like C-2-04, a room, or an IP.</li>` : `<li class="find-empty">Type a tag, a room, an IP, keynote text, or any words on a page.</li>`;
   }
   input.setAttribute("aria-activedescendant", shown > 0 ? `find-hit-${active}` : "");
   list.querySelector(`[data-find-hit="${active}"]`)?.scrollIntoView({ block: "nearest" });
@@ -261,7 +264,7 @@ function sameHit(a: FindHit, b: FindHit): boolean {
   if (a.kind === "device" && b.kind === "device") return a.deviceId === b.deviceId;
   if (a.kind === "note" && b.kind === "note") return a.noteId === b.noteId;
   if (a.kind === "annotation" && b.kind === "annotation") return a.shapeId === b.shapeId;
-  if (a.kind === "plan" && b.kind === "plan") return a.sheetId === b.sheetId && a.box.x0 === b.box.x0 && a.box.y0 === b.box.y0;
+  if ((a.kind === "plan" && b.kind === "plan") || (a.kind === "page" && b.kind === "page")) return a.sheetId === b.sheetId && a.box.x0 === b.box.x0 && a.box.y0 === b.box.y0;
   return false;
 }
 
@@ -533,6 +536,7 @@ function buildFind(replace: boolean, inPanel: boolean): HTMLElement {
   const job = wiring?.document();
   if (job && wiring?.rooms) readLater(job, wiring.rooms(job), (found) => (rooms = found));
   if (job && wiring?.planWords) readLater(job, wiring.planWords(job), (found) => (planWords = found));
+  if (job && wiring?.pageWords) readLater(job, wiring.pageWords(job), (found) => (pageWords = found));
   return pop;
 }
 
@@ -572,6 +576,7 @@ function seatFind(): void {
     if (job !== builtFor) {
       rooms = new Map();
       planWords = new Map();
+      pageWords = new Map();
       stepping = null;
     }
     builtFor = job;

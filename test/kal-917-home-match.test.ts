@@ -72,7 +72,7 @@ describe("Plot Home matches Survey's", () => {
 
   it("adds Connected services to Settings, after Drawing", () => {
     const html = settingsWindowHtml();
-    expect(html.indexOf('data-settings-tab="drawing"')).toBeLessThan(html.indexOf('data-settings-tab="connected"'));
+    expect(html.indexOf('data-settings-tab="annotations"')).toBeLessThan(html.indexOf('data-settings-tab="connected"'));
     expect(html).toContain("The accounts linked to your Kal Voe account.");
   });
 });

@@ -134,7 +134,10 @@ export { DEFAULT_TEXT_WIDTH_IN, DEFAULT_TEXT_HEIGHT_IN } from "./draw.ts";
 export {
   constrainSegmentTo15,
   snapStraight,
+  setShiftStepDeg,
+  SHIFT_STEP_CHOICES,
   SHIFT_STEP_DEG,
+  shiftStepDeg,
   STRAIGHT_SNAP_PX,
   SNAP_APERTURE_PX,
 } from "./geom.ts";

@@ -6,6 +6,16 @@
   padding: 5px 9px;
 }
 
+/* A Text box's or a Callout's settings need more than the bar's 578: the last pill hung off the row's end
+   (KAL-1001). The row is as wide as they are, up to the canvas's edge, and takes a second line past that. */
+.desk-stack:not(.is-phone) .command-stack .style-row {
+  flex: none;
+  flex-wrap: wrap;
+  max-width: max(100%, var(--row-room, 100%));
+  height: auto;
+  min-height: var(--h-bar);
+}
+
 .style-row .seg-rule {
   margin: 0 3px;
 }
@@ -59,14 +69,14 @@
 }
 
 /* A tool that draws in one color: three discs, and a rainbow one for the rest. */
-.style-row .sw-group.quick-dots {
+.sw-group.quick-dots {
   --sw-size: 18px;
   grid-template-columns: repeat(3, var(--sw-size));
   gap: 10px;
   padding: 0 4px;
 }
 
-.style-row .quick-dots .sw {
+.quick-dots .sw {
   border-radius: 50%;
 }
 
@@ -157,18 +167,18 @@
 
 @media (hover: hover) {
   #app .set-pill:hover {
-    background: var(--fill-2);
+    background: var(--fill-2); --press-fill: var(--pressed-2);
     color: var(--ink);
   }
 }
 
 #app .set-pill[aria-expanded="true"] {
-  background: var(--fill-2);
+  background: var(--fill-2); --press-fill: var(--pressed-2);
   color: var(--ink);
 }
 
 #app .set-pill:active {
-  background: var(--pressed);
+  background: var(--press-fill, var(--pressed));
   transition: none;
 }
 
@@ -206,6 +216,44 @@
 }
 
 #app .set-pill.is-size:focus-within {
+  box-shadow: var(--focus-ring);
+}
+
+/* Survey's Bump: the word and a small number field, while the line is a cloud. */
+#app .set-bump {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex: 0 0 auto;
+  margin: 0 6px 0 0;
+  color: var(--ink-muted);
+  font: 11px / 1 var(--font-ui);
+}
+
+#app .set-bump input {
+  width: 36px;
+  height: 20px;
+  margin: 0;
+  padding: 0 4px;
+  border: 0;
+  border-radius: 5px;
+  outline: none;
+  background: var(--fill);
+  box-shadow: none;
+  color: var(--ink-body);
+  font: 12px / 1 var(--font-ui);
+  text-align: center;
+  cursor: text;
+}
+
+@media (hover: hover) {
+  #app .set-bump input:hover {
+    background: var(--fill-2);
+    --press-fill: var(--pressed-2);
+  }
+}
+
+#app .set-bump input:focus {
   box-shadow: var(--focus-ring);
 }
 
@@ -389,13 +437,13 @@
 }
 
 .line-card :is(.line-chip, .line-row).is-on {
-  background: var(--fill-2);
+  background: var(--fill-2); --press-fill: var(--pressed-2);
   color: var(--ink);
   font-weight: 600;
 }
 
 .line-card :is(.line-chip, .line-row):active {
-  background: var(--pressed);
+  background: var(--press-fill, var(--pressed));
   transition: none;
 }
 

@@ -43,8 +43,14 @@ const KINDS: Readonly<Record<string, StyleLook["kind"]>> = { rectangle: "box", c
 
 export const sampleKind = (tool: string): StyleLook["kind"] => KINDS[tool] ?? "line";
 
+/** The Cloud tool's plain line is a cloud, as Survey names it. */
+export const toolStyleKey = (tool: string, dash: readonly number[]): string => {
+  const key = dashKeyOf(dash);
+  return tool === "cloud" && key === "solid" ? "cloud" : key;
+};
+
 /** A line's style as the list names it: a dash choice's key, or "cloud". */
-export const styleKeyOf = (shape: Shape): string => (shape.geom.kind !== "cloud" && drawsCloud(shape) ? "cloud" : dashKeyOf(shape.stroke.dash));
+export const styleKeyOf = (shape: Shape): string => (shape.geom.kind === "cloud" ? toolStyleKey("cloud", shape.stroke.dash) : drawsCloud(shape) ? "cloud" : dashKeyOf(shape.stroke.dash));
 
 export function lookOfShapes(shapes: readonly Shape[]): StyleLook {
   const geom = shapes[0]?.geom;

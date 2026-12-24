@@ -73,17 +73,17 @@ describe("#755 Share's rows: one icon for one thing", () => {
   const icons = (items: readonly HeadItem[]): { words: string; icon: string }[] =>
     items.filter((item): item is Exclude<HeadItem, "rule"> => item !== "rule").map((item) => ({ words: item.label, icon: item.icon }));
 
-  it("no two rows share one, and nothing wears the Share button's own", () => {
+  // KAL-1001: signed in, the first row is Share…, and it wears share as in Survey and Walkthru.
+  it("no two rows share one, and only Share… wears the Share button's own", () => {
     for (const view of [{ available: true, email: "a@example.com" }, { available: true, email: null }, { available: false, email: null }]) {
       const rows = icons(shareExportItems(view));
-      expect(rows.map((row) => row.icon)).not.toContain("share");
+      expect(rows.filter((row) => row.icon === "share").map((row) => row.words)).toEqual(view.available ? ["Share…"] : []);
       expect(sharedIcons(rows)).toEqual([]);
     }
   });
 
-  it("Sign in to share wears Sign in's icon, and sharing in a Project wears Home's people", () => {
-    expect(icons(shareExportItems({ available: true, email: null }))[0]).toEqual({ words: "Sign in to share…", icon: "logIn" });
-    expect(icons(shareExportItems({ available: true, email: "a@example.com" }))[0]).toEqual({ words: "Share in a Survey Project…", icon: "users" });
+  it("Share… is the first row, signed in or not", () => {
+    for (const email of [null, "a@example.com"]) expect(icons(shareExportItems({ available: true, email }))[0]).toEqual({ words: "Share…", icon: "share" });
   });
 
   it("Home's ⋯ menu sends with the same glyph as Share's menu", () => {
@@ -111,7 +111,7 @@ describe("#834 and #752 Export is a Plot dialog of menu rows", () => {
 
   it("its rows are menu rows with their own icons, no blue buttons", () => {
     const rows = rowIcons(html, "menu-item");
-    expect(rows).toHaveLength(12);
+    expect(rows).toHaveLength(13);
     expect(sharedIcons(rows)).toEqual([]);
     const chrome = readFileSync(new URL("../src/styles/chrome.css", import.meta.url), "utf8");
     // The menu row look (transparent, --ink words, Survey's menu text) reaches the picker's rows.
