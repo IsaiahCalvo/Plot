@@ -13,6 +13,7 @@ import { openColorPopover } from "./color-popover.ts";
 import { dashKeyOf, DASH_PRESETS } from "../document/dash-presets.ts";
 import { weightLabel } from "../document/line-weight.ts";
 import { toggleLineCard } from "./line-card.ts";
+import { bindAlphaDrag, paintAlphaBar } from "./color-popover-parts.ts";
 import { readLook, sampleSvg } from "./style-swatch.ts";
 import { layerColor, LAYER_SHAPES } from "../document/layers.ts";
 import { editDesk } from "../sheet/edit-command.ts";
@@ -315,6 +316,37 @@ function onKey(event: KeyboardEvent): void {
   }
 }
 
+const opacityBars = new WeakSet<HTMLElement>();
+
+/** The panel's Opacity bar is drawn with the panel, so it is bound the first time it is pressed or focused. */
+function bindPanelOpacity(event: Event): void {
+  const bar = event.target instanceof Element ? event.target.closest<HTMLElement>("[data-pp-opacity] .cp-alpha") : null;
+  const holder = bar?.closest<HTMLElement>("[data-pp-opacity]");
+  if (!bar || !holder || opacityBars.has(bar)) return;
+  opacityBars.add(bar);
+  const current = (): number => (holder.dataset.ppOpacity ? Number(holder.dataset.ppOpacity) : 1);
+  const style = (value: number): ShapeStyleEdit => opacityEdit("both", value, holder.hasAttribute("data-line-filled"));
+  // A paint keeps this node for the next pick, so what it writes to is read at each press.
+  let live: ReturnType<typeof previewOpacity> | null = null;
+  bindAlphaDrag({
+    bar,
+    current,
+    preview: (value) => {
+      if (value !== null) live ??= previewOpacity(holder, style);
+      live?.preview(value);
+      if (value === null) live = null;
+      paintAlphaBar(bar, holder.dataset.lineColor ?? "#888888", value ?? current());
+      holder.querySelector("output")!.value = value === null && !holder.dataset.ppOpacity ? "Mixed" : `${Math.round((value ?? current()) * 100)}%`;
+    },
+    commit: (value) => {
+      const refused = (live ?? previewOpacity(holder, style)).commit(() => applyStyleEdit(holder, style(value), true));
+      live = null;
+      showRefusal(holder, refused);
+      return typeof refused !== "string";
+    },
+  });
+}
+
 let installed = false;
 
 export function installFillStyleListeners(): void {
@@ -323,4 +355,6 @@ export function installFillStyleListeners(): void {
   document.addEventListener("click", onClick);
   document.addEventListener("change", onChange);
   document.addEventListener("keydown", onKey);
+  document.addEventListener("pointerdown", bindPanelOpacity, true);
+  document.addEventListener("focusin", bindPanelOpacity);
 }

@@ -8,13 +8,14 @@
  */
 
 /** One left panel at a time, chosen from the icon rail. Rayon's LeftSider. */
-export type LeftPane = "sheets" | "layers" | "stencil" | "schedules" | "typicals" | "closets" | "links" | "notes" | "markups" | "history";
+export type LeftPane = "sheets" | "search" | "layers" | "stencil" | "schedules" | "typicals" | "closets" | "links" | "notes" | "markups" | "history";
 
 /** Kept for the phone drawer's tabs, which still say Layers / Notes / Schedules. */
 export type RailTab = "layers" | "notes" | "schedules";
 
 export type FlyoutName =
   | "file"
+  | "g-select"
   | "g-draw"
   | "g-shapes"
   | "g-text"

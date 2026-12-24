@@ -40,10 +40,11 @@ describe("Markups to Excel", () => {
     expect(back.slice(0, rows.length).map((row) => row.slice(0, 5))).toEqual(rows.map((row) => row.map(String)));
   });
 
-  it("offers the button in the Markups list, off until something is drawn", () => {
+  it("offers the button in the Annotations list once something is drawn", () => {
     const empty = newProjectDocument({ name: "Maple" });
     const sheet = allSheets(empty)[0]!;
-    expect(renderMarkupsListHtml({ document: empty, sheet })).toMatch(/data-export-markups[^>]*disabled/);
+    // KAL-1001: with nothing drawn the panel is one plain line, as Survey's, with no button to press.
+    expect(renderMarkupsListHtml({ document: empty, sheet })).not.toContain("data-export-markups");
     const doc = job();
     expect(renderMarkupsListHtml({ document: doc, sheet: allSheets(doc)[0]! })).toMatch(/data-export-markups(?![^>]*disabled)/);
   });

@@ -1,4 +1,6 @@
 import { drawnAt, fanShifts } from "../document/device-fan.ts";
+import { createWheelPage, wheelPage } from "./wheel-page.ts";
+import { sheetThatWay, stepSheet } from "../shell/sheet-strip.ts";
 import { projectPlanView } from "../document/model.ts";
 import type { TagDropPreview } from "./device-drag.ts";
 import { bindSafariPinch } from "./safari-pinch.ts";
@@ -17,6 +19,7 @@ import { generatedColumnSvg } from "../document/typical-drawing-svg.ts";
 import { clearTouchMove, isDeviceDragOwning, isTouchMoveArmed } from "./device-drag.ts";
 import { isTextEntryTarget } from "../document/history.ts";
 import { matchesShortcut } from "../shell/keymap.ts";
+import { noteFit } from "../shell/fit-now.ts";
 import { isDeviceLocked, isLayerHidden, isLayerLocked, LAYER_PLAN_LEGEND, LAYER_SCHEDULE_TABLE, LAYER_TAGS } from "../document/layers.ts";
 import type { CalibrateDrawingScaleInput, PickItem, PlotDocument, PlotSelection, ScalePoint, Sheet, ViewportView } from "../document/model.ts";
 import type { ArcConstruction, Box, CircleConstruction, ShapeEnd, StrokeStyle } from "../document/shapes.ts";
@@ -210,6 +213,7 @@ import { shownUnderlay } from "../document/plan-marks.ts";
 import { focusDeskForKeys } from "../shell/tab-start.ts";
 import { objectIsolateChipHtml } from "./object-isolate-ui.ts";
 import { deskDocument, deskSheet, objectViewOn } from "./object-view.ts";
+import { pageLookStyle } from "./page-look.ts";
 
 export type DeskCamera = {
   zoom: number;
@@ -304,8 +308,8 @@ function layoutMoved(sheetId: string): boolean {
 export type DeskPin = {
   /** The paper's top left in client px, and the zoom; null to leave the camera alone. */
   place(): { zoom: number; left: number; top: number } | null;
-  /** Fit sheet while pinned: the board fits the page. */
-  fit(): void;
+  /** Fit page, width or height while pinned: the board fits the page. */
+  fit(axis?: "width" | "height"): void;
   /** The zoom button, its menu and the keys while pinned: the board zooms. False leaves it to the desk. */
   zoom(to: { step: 1 | -1 } | { zoom: number }): boolean;
 };
@@ -353,6 +357,10 @@ let tapDown: { id: number; x: number; y: number } | null = null;
  * How much of the desk an open rail or drawer is standing on. W1's chrome
  * measures it and fires `plot:desk-inset`; the camera fits to what is left. §2.8.
  */
+/** Outlives the Page: a turn paints a new desk, and the swipe that made it is still running. */
+const wheelPaging = createWheelPage();
+/** The view a wheel that turned the Page carries to the next one, as Survey's one zoom does. */
+let pageTurn: { readonly from: string; readonly end: "top" | "bottom"; readonly camera: DeskCamera } | null = null;
 let deskInset = { left: 0, right: 0, bottom: 0, down: 0 };
 /**
  * `down` moves the fitted paper that many pixels down inside the same room, with no change of size: the
@@ -710,7 +718,7 @@ export function renderDeskRegionHtml(input: DeskRenderInput): string {
     <div class="desk-frame">
     <div class="desk" data-desk="sheet" data-sheet-id="${escapeAttr(input.sheet.id)}"${picksOnPage(input.sheet) ? ' data-picks="page"' : ""} data-focus="${input.focus}" data-tool="${tool}" tabindex="0">
       <div class="desk-space">
-        <div class="paper-slot" style="width:${paperW}px;height:${paperH}px">
+        <div class="paper-slot" style="width:${paperW}px;height:${paperH}px${pageLookStyle(input.document, input.sheet)}">
           ${renderPaperHtml(input, input.sheet, { liveVp })}
         </div>
       </div>
@@ -2177,6 +2185,7 @@ export function bindDesk(input: {
       }
       if (choice === "fit-sheet") {
         if (input.focus === "viewport" && fitPlan()) return;
+        noteFit(choice);
         if (deskPin) {
           deskPin.fit();
           return;
@@ -2186,7 +2195,10 @@ export function bindDesk(input: {
       }
       if (choice === "fit-width" || choice === "fit-height") {
         const axis = choice === "fit-width" ? "width" : "height";
-        if (input.focus !== "viewport" || !fitPlan(axis)) fitPaperAxis(axis);
+        if (input.focus === "viewport" && fitPlan(axis)) return;
+        noteFit(choice);
+        if (deskPin) deskPin.fit(axis);
+        else fitPaperAxis(axis);
         return;
       }
       const chosen = choice === "actual" ? 1 : choice;
@@ -2364,8 +2376,22 @@ export function bindDesk(input: {
     // nothing — no focus change, no re-render — refits it. AUDIT TB-2, TB-3, SC-8.
     // On phone, leaving Viewport mode (Done) re-centers the plan in the visible canvas
     // so an inspector-card scroll never leaves it stranded above a blank area (issue #631).
+    const turn = pageTurn && pageTurn.from !== sheet.id ? pageTurn : null;
+    pageTurn = null;
+    // The Page the wheel turned to opens at the zoom he was reading at, from its top going down.
+    if (turn?.camera.fitted) cameras.delete(sheet.id);
     if (pinned()) {
       // The whole set's board decides where this paper goes.
+    } else if (turn && !turn.camera.fitted) {
+      camera = { ...turn.camera };
+      applyCamera();
+      const drawn = paper.getBoundingClientRect();
+      const view = desk.getBoundingClientRect();
+      const top = view.top + deskInset.down;
+      const bottom = view.top + desk.clientHeight - deskInset.bottom;
+      // A Page that fits stands in the middle, as it does at that zoom.
+      if (drawn.height <= bottom - top) recenter();
+      else desk.scrollTop += turn.end === "top" ? drawn.top - top : drawn.bottom - bottom;
     } else if (!cameras.has(sheet.id) || leftViewportOnPhone) {
       fitHolds.delete(sheet.id);
       if (!fitPlanForPhone()) {
@@ -2648,6 +2674,7 @@ export function bindDesk(input: {
       return;
     }
     if (intent.kind === "pan") {
+      if (turnsPage(event, intent.dxPx, intent.dyPx)) return;
       // The sheet camera is the desk's own scroller, so a pan is native: the
       // browser scrolls both axes, Shift+wheel goes sideways. §7.5, AUDIT SC-6.
       flash();
@@ -2656,6 +2683,26 @@ export function bindDesk(input: {
     event.preventDefault();
     const at = { clientX: event.clientX, clientY: event.clientY };
     asGesture(() => (prefersReducedMotion() ? zoomAbout(floored(camera.zoom * intent.factor), at) : pinchSheet(intent.factor, at)));
+  };
+  /** Past the end of the Page a wheel turns to the next one (wheel-page.ts). Not with a line half drawn or a button down. */
+  const turnsPage = (event: WheelEvent, dx: number, dy: number): boolean => {
+    if (input.focus !== "sheet" || isPhoneViewport() || event.shiftKey || event.buttons !== 0 || document.body.hasAttribute("data-drafting")) return false;
+    const drawn = paper?.getBoundingClientRect();
+    if (!drawn) return false;
+    const view = desk.getBoundingClientRect();
+    const way = dy > 0 ? 1 : -1;
+    // The Page's end clears the tool bar, and its top the Page tabs, before the wheel turns it.
+    const hidden = way > 0 ? drawn.bottom - (view.top + desk.clientHeight - deskInset.bottom) : view.top + deskInset.down - drawn.top;
+    const does = wheelPage(wheelPaging, { dx, dy, pixels: event.deltaMode === 0, at: event.timeStamp || performance.now(), hidden, more: sheetThatWay(way) });
+    if (does === "scroll") return false;
+    event.preventDefault();
+    if (does === "turn") {
+      pageTurn = { from: sheet.id, end: way > 0 ? "top" : "bottom", camera };
+      stepSheet(way);
+      // The turn itself took a while on a big Page: the rest of the swipe came in behind it.
+      if (wheelPaging.lockUntil > 0 && event.deltaMode === 0 && Math.abs(event.deltaY) < 50) wheelPaging.lockUntil = Math.max(wheelPaging.lockUntil, performance.now() + 220);
+    }
+    return true;
   };
   desk.addEventListener("wheel", onDeskWheel, { passive: false });
   deskWheel = { desk, run: onDeskWheel };

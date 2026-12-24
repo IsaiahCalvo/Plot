@@ -10,6 +10,7 @@ import type { ByLayerPart } from "../document/layer-style.ts";
 import { canCloud } from "../document/cloud-border.ts";
 import { commonPt, weightInOf, WEIGHTS_PT } from "../document/line-weight.ts";
 import { lineButtonHtml } from "./line-card.ts";
+import { alphaBarHtml } from "./color-popover-parts.ts";
 import { lookAttr, lookOfShapes, styleKeyOf, type StyleLook } from "./style-swatch.ts";
 
 /**
@@ -129,7 +130,20 @@ export function styleRowsHtml(shapes: readonly Shape[]): string {
   // A hatch region (hatch-fill.ts) is its Fill alone: it has no outline to style.
   // A picture draws no outline either, so its color, weight and dash did nothing.
   const outlined = shapes.filter((shape) => shape.geom.kind !== "image" && !(shape.geom.kind === "polyline" && shape.geom.region === "hatch"));
-  return `${fillRowsHtml(shapes)}${outlineRowHtml(outlined)}`;
+  return `${fillRowsHtml(shapes)}${outlineRowHtml(outlined)}${opacityRowHtml(outlined)}`;
+}
+
+/** Survey's Opacity row: one bar for the line and the fill together (fill-style-bind.ts moves it). */
+function opacityRowHtml(shapes: readonly Shape[]): string {
+  if (shapes.length === 0) return "";
+  const fills = shapes.filter(canFill).map(fillOf);
+  const filled = fills.length === shapes.length && fills.some((fill) => fill.kind !== "none");
+  const parts = [...shapes.map((shape) => shape.stroke.opacity ?? 1), ...(filled ? fills.flatMap((fill) => (fill.kind === "none" ? [] : [fill.opacity ?? 1])) : [])];
+  const now = common(parts);
+  const color = common(shapes.map((shape) => shape.stroke.color.toLowerCase())) ?? "#888888";
+  const words = now === null ? "Mixed" : `${Math.round(now * 100)}%`;
+  if (!ppKit.canEdit()) return ppKit.row("Opacity", `<span class="pp-static">${words}</span>`);
+  return ppKit.row("Opacity", `<div class="pp-opacity" data-pp-opacity="${now ?? ""}" data-fs-ids="${ppKit.esc(shapes.map((shape) => shape.id).join(","))}" data-line-color="${ppKit.esc(color)}"${filled ? " data-line-filled" : ""}>${alphaBarHtml(color, now ?? 1)}<output>${words}</output></div>`);
 }
 
 export const HATCH_CHOICES = HATCH_PATTERNS.map((pattern) => ({ name: pattern.name, label: pattern.label }));

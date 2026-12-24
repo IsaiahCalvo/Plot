@@ -267,7 +267,7 @@ describe("the big title block: zoom like a Viewport, and the job number", () => 
     await page.waitForFunction(() => document.querySelectorAll(".tb-expand").length === 0, null, { timeout: 15_000 });
     expect(await focusOf(page)).toBe("titleBlock");
     const sheetPercent = await page.evaluate(() => document.querySelector("[data-zoom-value]")?.textContent?.trim() ?? "");
-    expect(sheetPercent).toBe(`${Math.round(Number(fit.deskZoom) * 100)}%`);
+    expect(sheetPercent).toBe(`${Math.round(Number(fit.deskZoom) * (96 / 72) * 100)}%`);
     await page.click("[data-tb-expand]");
     await finishAll(page);
     const again = await facts(page);

@@ -1,3 +1,4 @@
+import { pageLookStyle } from "./page-look.ts";
 import { NAME_PX } from "../shell/whole-set-layout.ts";
 import type { PlotDocument, Sheet } from "../document/model.ts";
 import { findSheet } from "../document/sheet.ts";
@@ -167,7 +168,7 @@ export class SetPage {
     const paperW = sheet.template.paper.widthIn * PX_PER_IN;
     const paperH = sheet.template.paper.heightIn * PX_PER_IN;
     const paper = renderPaperHtml({ document, sheet, focus: "sheet", selectedDeviceId: selected }, sheet, { cam: IDENTITY_VIEWPORT_CAM, zoom });
-    this.world.innerHTML = `<div class="paper-slot" style="width:${paperW}px;height:${paperH}px">${paper}</div>`;
+    this.world.innerHTML = `<div class="paper-slot" style="width:${paperW}px;height:${paperH}px${pageLookStyle(document, sheet)}">${paper}</div>`;
     this.view.style.setProperty("--desk-zoom", String(zoom));
     this.view.querySelector<HTMLElement>("[data-viewport-world]")?.style.setProperty("--plan-zoom", "1");
     const host = this.world.querySelector<HTMLElement>("[data-underlay-host]");

@@ -268,6 +268,18 @@ function install(): void {
     },
     true,
   );
+  // A key (a copy, a paste, Delete, Undo) changes the pick with the mouse still where the handle was, and no
+  // pointer leaves a handle that a paint took away: the box stayed on the page with nothing picked.
+  window.addEventListener(
+    "keydown",
+    (event) => {
+      if (["Shift", "Control", "Alt", "Meta"].includes(event.key)) return;
+      if (event.target instanceof Element && event.target.closest("[data-turn-pill]")) return;
+      overHandle = false;
+      hide();
+    },
+    true,
+  );
   // The page moved under the box (a zoom, a pan): it goes, as a tooltip does.
   window.addEventListener("wheel", () => { if (pill && document.activeElement !== field) hide(); else if (pill) place(); }, { passive: true, capture: true });
   window.addEventListener("resize", () => hide());

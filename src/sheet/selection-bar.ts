@@ -35,7 +35,8 @@ import { isEditingText, onTextEditChange } from "./text-edit.ts";
 import { glideFrom } from "../shell/flip-glide.ts";
 import { haloPicked } from "./mark-halo.ts";
 import { placeTurnHandle } from "./turn-side.ts";
-import { closeStyleCard, refreshStyleCard, stepTextSize, styleButtonsHtml, styleFactsOf, toggleStyleCard, type StyleFacts } from "./selection-bar-style.ts";
+import { markGroups, markGroupsText, type MarkGroup } from "./mark-who.ts";
+import { type CardFacts, closeStyleCard, refreshStyleCard, stepTextSize, styleButtonsHtml, styleFactsOf, toggleStyleCard, type StyleFacts } from "./selection-bar-style.ts";
 
 /**
  * Puts the selection bar on the canvas, just above what is picked (below it
@@ -77,6 +78,17 @@ function styleOf(want: Want): StyleFacts | null {
   return styleFactsOf(want.d.sheet.shapes.filter((shape) => ids.has(shape.id)));
 }
 
+function peopleOf(want: Want): readonly MarkGroup[] {
+  if (want.mode !== "plan" || focusedOpening() || want.pick.some((item) => item.kind !== "shape")) return [];
+  const ids = new Set(want.pick.map((item) => item.id));
+  const layers = new Map(want.d.document.layers.map((layer) => [layer.id, layer.name]));
+  return markGroups(want.d.sheet.shapes.filter((shape) => ids.has(shape.id)), (id) => layers.get(id) ?? "");
+}
+
+function cardFactsOf(want: Want, style: StyleFacts | null): CardFacts {
+  return { ids: want.pick.map((item) => item.id), style, people: peopleOf(want) };
+}
+
 function factsOf(want: Want, style: StyleFacts | null): SelectionBarFacts {
   const { d, pick } = want;
   const devices = pick.filter((p) => p.kind === "device");
@@ -92,8 +104,10 @@ function factsOf(want: Want, style: StyleFacts | null): SelectionBarFacts {
       // A closet's tag is named for what it is, as the panel names it; "Text box" told nobody whose it was.
       ? (d.document.closets ?? []).some((closet) => closetSpotsOf(closet).some((spot) => spot.sheetId === d.sheet.id && spot.shapeId === one.id)) ? "Closet tag" : shapeWord(d.sheet.shapes.find((s) => s.id === one.id))
       : undefined;
+  const who = oneName === "Closet tag" ? "" : markGroupsText(peopleOf(want));
   return {
     count: pick.length,
+    ...(who ? { who } : {}),
     devices: devices.length,
     ...(oneName ? { oneName } : {}),
     canMoveSheet: moveToSheetRows(pick, want.fromSheetId).some((row) => row.kind === "item" && !row.off),
@@ -286,7 +300,7 @@ export function paintSelectionBar(): void {
     bar.dataset.html = html;
   }
   placeBar(bar, where);
-  refreshStyleCard(bar.hidden ? null : style);
+  refreshStyleCard(bar.hidden ? null : cardFactsOf(want, style));
   if (was && was.width > 0 && !bar.hidden) glideFrom(bar, was);
 }
 
@@ -470,10 +484,9 @@ function act(id: SelectionBarAction, button: HTMLElement): void {
 function restyle(button: HTMLElement): void {
   const want = wanted();
   const style = want ? styleOf(want) : null;
-  if (!want || !style) return;
   const card = button.dataset.selStyle;
-  if (card === "line" || card === "fill") return toggleStyleCard(card, style, (why) => say(why, "error"));
-  if (!style.text) return;
+  if (want && (card === "people" || (style && (card === "line" || card === "fill")))) return toggleStyleCard(card, cardFactsOf(want, style), (why) => say(why, "error"));
+  if (!want || !style?.text) return;
   const target = { sheetId: want.d.sheet.id, shapeIds: style.ids };
   if (button.dataset.selText === "bold") {
     const weight = style.text.bold ? "regular" : "bold";

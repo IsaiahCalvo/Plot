@@ -1,3 +1,4 @@
+import { documentWithoutMarks } from "../sheet/marks-hidden.ts";
 import { isPhoneWindow } from "./layout.ts";
 import "../styles/whole-set.css";
 import type { PlotDocument } from "../document/model.ts";
@@ -6,6 +7,7 @@ import { isLayerHidden } from "../document/layers.ts";
 import { shownUnderlay } from "../document/plan-marks.ts";
 import { isTextEntryTarget } from "../document/history.ts";
 import { SetPage } from "../sheet/set-page.ts";
+import { drawPagePictures, pagePictureSource } from "../sheet/page-pictures.ts";
 import { SHARP_WIDTHS, SetPictures } from "../sheet/set-pictures.ts";
 import { setDeskPin } from "../sheet/desk.ts";
 import { createWheelRegimeLock, wheelIntent } from "../sheet/wheel.ts";
@@ -13,22 +15,28 @@ import { camera, cameraApi, showStatus } from "./contracts.ts";
 import { registerCommand } from "./command-registry.ts";
 import { focusDeskForKeys } from "./tab-start.ts";
 import { handOffPress, pressRoute } from "./press-handoff.ts";
-import { boardLook, paintBoard, sizeBoard, type BoardLook } from "./whole-set-paint.ts";
+import { boardLook, paintBoard, sizeBoard, type BoardLook, type BoardPaint } from "./whole-set-paint.ts";
+import { boardLooks } from "./board-looks.ts";
+import { gridShowing, looksChanged } from "./view-looks.ts";
+import { gridStepPt, printedPointPx } from "../sheet/page-look.ts";
 import { stepZoom } from "../sheet/camera.ts";
 import {
   BOARD_MIN_ZOOM,
   WHOLE_SET_OFF,
   camForPagePlace,
   camToFitAll,
+  camToFitAxis,
   camToFitPage,
   camToShowPage,
   currentPage,
-  layoutGrid,
-  layoutPages,
+  layoutSet,
   pagesNear,
   readWholeSet,
   screenRect,
+  rectAround,
+  spreadsOf,
   stepPage,
+  stepSpread,
   writeWholeSet,
   zoomAbout,
   sectionNameAt,
@@ -103,6 +111,8 @@ let labels: HTMLElement | null = null;
 const pages = new Map<string, SetPage>();
 let rects: PageRect[] = [];
 let rectsKey = "";
+/** Every Sheet of the job in order. Page by page the board holds only the spread he is on. */
+let setIds: string[] = [];
 /** The grid's Section names: where each goes, and its label in the names layer. */
 let sectionSpots: SectionSpot[] = [];
 let sectionEls: HTMLElement[] = [];
@@ -144,16 +154,17 @@ function save(): void {
   if (path) writeWholeSet(path, state);
 }
 
-/** Turn the whole set on (in an arrangement) or off. */
-export function setWholeSet(on: boolean, arrange: Arrange = state.arrange): void {
+/** Turn the whole set on (in an arrangement) or off. The arrangement he is in keeps its columns and its way to scroll. */
+export function setWholeSet(on: boolean, arrange: Arrange = state.arrange, layout: Pick<WholeSetState, "columns" | "flow"> = arrange === state.arrange ? state : state.columns ? { columns: state.columns } : {}): void {
   if (!host?.document()) return;
   if (on && isPhone()) {
     showStatus.peek()?.("The whole set needs a wider window.");
     return;
   }
-  if (on === state.on && arrange === state.arrange) return;
-  const arrangeChanged = on && state.on && arrange !== state.arrange;
-  state = { on, arrange };
+  const next: WholeSetState = { on, arrange, ...(layout.columns ? { columns: layout.columns } : {}), ...(layout.flow ? { flow: layout.flow } : {}) };
+  if (JSON.stringify(next) === JSON.stringify(state)) return;
+  const arrangeChanged = on && state.on;
+  state = next;
   save();
   // A split gives the desk back first, so the board measures the whole desk, not one pane (bughunt 12).
   beforeShow?.();
@@ -162,6 +173,11 @@ export function setWholeSet(on: boolean, arrange: Arrange = state.arrange): void
     cam = null;
   }
   doSync(true);
+}
+
+/** The View card's rows: a whole new state (whole-set-layout.ts pickPages, pickScroll, pickColumns). */
+export function pickWholeSet(next: WholeSetState): void {
+  setWholeSet(next.on, next.arrange, next);
 }
 
 let beforeShow: (() => void) | null = null;
@@ -220,6 +236,21 @@ function fitAllCam(): BoardCam {
   return camToFitAll(rects, view(), 48, cover());
 }
 
+/** What a fit fits: the page he is on, or the pair it stands in. */
+function spreadRect(): PageRect | undefined {
+  const rect = rectOf(knownSheet);
+  if (!rect || (state.arrange !== "double" && state.arrange !== "cover")) return rect;
+  const ids = spreadsOf(setIds, state.arrange).find((spread) => spread.includes(rect.sheetId)) ?? [];
+  return rectAround(rects.filter((each) => ids.includes(each.sheetId))) ?? rect;
+}
+
+/** The camera a layout opens on. A single row or column keeps the page where the desk had it. */
+function openingCam(): BoardCam | null {
+  if (state.arrange === "grid" && rects.length > 0) return fitAllCam();
+  const rect = spreadRect();
+  return rect && state.arrange !== "column" ? camToFitPage(rect, view()) : entryCam();
+}
+
 function sheetWords(document: PlotDocument, sheetId: string): string {
   for (const section of document.sections) {
     const sheet = section.sheets.find((item) => item.id === sheetId);
@@ -261,12 +292,14 @@ function syncPages(document: PlotDocument): void {
   const inputs = document.sections.flatMap((section) =>
     section.sheets.map((sheet) => ({ sheetId: sheet.id, section: section.letter, widthIn: sheet.template.paper.widthIn, heightIn: sheet.template.paper.heightIn })),
   );
-  const key = `${state.arrange}|${inputs.map((p) => `${p.sheetId}:${p.widthIn}x${p.heightIn}`).join(",")}`;
+  setIds = inputs.map((page) => page.sheetId);
+  const spread = state.flow === "page" ? spreadsOf(setIds, state.arrange).findIndex((ids) => ids.includes(knownSheet ?? "")) : "";
+  const key = `${state.arrange}|${state.columns ?? ""}|${state.flow ?? ""}|${spread}|${inputs.map((p) => `${p.sheetId}:${p.widthIn}x${p.heightIn}`).join(",")}`;
   if (key !== rectsKey) {
     rectsKey = key;
-    const grid = state.arrange === "grid" ? layoutGrid(inputs, gridAspect()) : null;
-    rects = grid ? grid.rects : layoutPages(inputs, state.arrange);
-    sectionSpots = grid ? grid.sections : [];
+    const set = layoutSet(inputs, state, { aspect: gridAspect(), open: knownSheet });
+    rects = set.rects;
+    sectionSpots = set.sections;
   }
   syncSectionLabels(document);
   const ids = new Set(rects.map((rect) => rect.sheetId));
@@ -343,6 +376,19 @@ function placeWorld(): void {
   paint();
 }
 
+/** The View card's Page grid and Paper, on the pictures as on a Page of its own. */
+function looksOnBoard(dpr: number): BoardPaint["looks"] {
+  const looks = boardLooks(look!.gridInk, repaintBoard);
+  const doc = host?.document();
+  if (!looks || !doc) return undefined;
+  const pt = printedPointPx(doc.printPaper);
+  const { base, feet } = gridShowing();
+  return (context, sheetId, box, scale) => {
+    const sheet = findSheet(doc, sheetId);
+    if (sheet) looks.paint(context, box, pt * scale, gridStepPt(sheet, doc.printPaper, base, feet), Math.max(1, Math.round(dpr)));
+  };
+}
+
 /** The board's canvas, now. It is the size of the window, not the desk: a rail that opens never clears it. */
 function paint(): void {
   if (!canvas || !cam || !shown) return;
@@ -350,7 +396,8 @@ function paint(): void {
   if (!context) return;
   const dpr = window.devicePixelRatio || 1;
   sizeBoard(canvas, window.innerWidth, window.innerHeight, dpr);
-  const theme = document.documentElement.dataset.theme ?? "";
+  const { theme: mode = "", darkPages = "" } = document.documentElement.dataset;
+  const theme = `${mode} ${darkPages}`;
   if (!look || lookTheme !== theme) {
     look = boardLook(root!);
     lookTheme = theme;
@@ -364,6 +411,7 @@ function paint(): void {
     picture: (sheetId, neededPx) => pictures?.best(sheetId, neededPx) ?? null,
     live: (sheetId) => liveNow.has(sheetId),
     draft: (sheetId) => drafts.has(sheetId),
+    looks: looksOnBoard(dpr),
   });
   // How far the pictures are, for the walks and the measuring script (scripts/perf/whole-set-lag.mjs).
   const at = pictures?.stats();
@@ -426,9 +474,13 @@ function askPictures(): void {
 function usePictures(path: string, doc: PlotDocument): SetPictures {
   if (pictures?.key !== SetPictures.keyOf(path, doc)) {
     pictures?.destroy();
-    pictures = new SetPictures(path, doc, repaintBoard);
+    pictures = new SetPictures(path, documentWithoutMarks(doc), () => {
+      repaintBoard();
+      drawPagePictures();
+    });
+    pagePictureSource.provide((sheetId, neededPx) => pictures?.best(sheetId, neededPx) ?? null);
   }
-  pictures.setDocument(doc);
+  pictures.setDocument(documentWithoutMarks(doc));
   return pictures;
 }
 
@@ -484,7 +536,7 @@ function pump(doc: PlotDocument): void {
     while (queue.length > 0 && performance.now() - started < 12) {
       const page = pages.get(queue.shift()!);
       if (!page) continue;
-      page.show(host?.document() ?? doc, selected, zoomFor(page));
+      page.show(documentWithoutMarks(host?.document() ?? doc), selected, zoomFor(page));
       setLive(page.sheetId, true);
       drew = true;
     }
@@ -582,10 +634,10 @@ function pinPlace(): { zoom: number; left: number; top: number } | null {
   return { zoom: cam.zoom, left: area.left + s.left, top: area.top + s.top };
 }
 
-function fitCurrentPage(): void {
-  const rect = rectOf(knownSheet);
+function fitCurrentPage(axis?: "width" | "height"): void {
+  const rect = spreadRect();
   if (!rect) return;
-  cam = camToFitPage(rect, view());
+  cam = axis ? camToFitAxis(rect, view(), axis, cover()) : camToFitPage(rect, view());
   settle();
 }
 
@@ -604,7 +656,7 @@ function startMove(): void {
   const page = pages.get(knownSheet ?? "");
   if (!doc || !page || !knownSheet) return;
   const live = needsLive(knownSheet);
-  if (live) page.show(doc, host?.selectedDeviceId() ?? null, zoomFor(page));
+  if (live) page.show(documentWithoutMarks(doc), host?.selectedDeviceId() ?? null, zoomFor(page));
   setLive(knownSheet, live);
 }
 
@@ -839,7 +891,7 @@ function doSync(force: boolean): void {
     knownSheet = open;
     askedSheet = null;
     syncPages(doc);
-    const rect = rectOf(open);
+    const rect = state.flow === "page" ? spreadRect() : rectOf(open);
     if (jump && rect && cam) {
       cam = camToShowPage(rect, cam, view());
       jumped = true;
@@ -847,7 +899,7 @@ function doSync(force: boolean): void {
   } else {
     syncPages(doc);
   }
-  if (!cam) cam = state.arrange === "grid" && rects.length > 0 ? fitAllCam() : entryCam();
+  if (!cam) cam = openingCam();
   document.documentElement.classList.add("has-whole-set");
   placeWorld();
   paintPages(doc, force || entering);
@@ -937,7 +989,7 @@ function bindBoard(el: HTMLElement): void {
     const page = pages.get(id);
     // A page big enough to pick a Device on draws itself under the press; its picture has no Devices to hit.
     const doc = host?.document();
-    if (doc && page && event.button === 0 && widthOf(id) >= DESK_FROM) page.show(doc, host?.selectedDeviceId() ?? null, zoomFor(page));
+    if (doc && page && event.button === 0 && widthOf(id) >= DESK_FROM) page.show(documentWithoutMarks(doc), host?.selectedDeviceId() ?? null, zoomFor(page));
     const deviceId = event.button === 0 ? page?.deviceAt(event.clientX, event.clientY) ?? null : null;
     const armed = event.button === 0 && (host?.armed?.() ?? false);
     if (pressRoute({ button: event.button, current: id === knownSheet, armed, deviceId }) !== "own") {
@@ -959,6 +1011,19 @@ function bindBoard(el: HTMLElement): void {
 /** Go to the page after or before the current one (Page Down, Page Up). */
 export function stepWholeSetPage(direction: 1 | -1): void {
   if (!shown || !cam) return;
+  const doc = host?.document();
+  if (state.flow === "page" && doc) {
+    // The next pair takes the place of this one, at the zoom he has.
+    const first = stepSpread(setIds, state.arrange, knownSheet, direction);
+    if (!first) return;
+    knownSheet = first;
+    syncPages(doc);
+    const spread = spreadRect();
+    if (spread) cam = camToShowPage(spread, cam, view());
+    openPage(first);
+    settle();
+    return;
+  }
   const next = stepPage(rects, knownSheet, direction);
   const rect = rectOf(next);
   if (!next || !rect) return;
@@ -975,6 +1040,8 @@ function fitAll(): void {
 
 export const WHOLE_SET_CHOICES: readonly { arrange: Arrange; label: string; words: string }[] = [
   { arrange: "column", label: "Whole set: one column", words: "whole set all sheets pages pdf continuous scroll stack column" },
+  { arrange: "double", label: "Whole set: two side by side", words: "whole set all sheets pages double spread pair two up side by side" },
+  { arrange: "cover", label: "Whole set: cover, then pairs", words: "whole set all sheets pages double spread cover book two up" },
   { arrange: "grid", label: "Whole set: grid", words: "whole set all sheets pages grid canvas overview" },
 ];
 
@@ -982,6 +1049,7 @@ let installed = false;
 
 /** `main.ts` hands over what the whole set needs from the app, once. */
 export function installWholeSet(input: WholeSetHost): void {
+  looksChanged.add(repaintBoard);
   host = input;
   if (installed || typeof window === "undefined") return;
   installed = true;

@@ -5,18 +5,21 @@ import { screenRect, type BoardCam, type PageRect } from "./whole-set-layout.ts"
  * (set-pictures.ts). A frame of a zoom or a pan is one short paint, however many Sheets the job has.
  */
 
-export type BoardLook = { readonly paper: string; readonly edge: string; readonly shade: string; readonly draftEdge: string };
+export type BoardLook = { readonly paper: string; readonly edge: string; readonly shade: string; readonly draftEdge: string; readonly gridInk: string };
 
 /** The app's colors, read from its tokens; read again only when the theme changes. */
 export function boardLook(el: HTMLElement): BoardLook {
   const style = getComputedStyle(el);
+  // Dark pages turns the board over (view-looks.css), and a dark shade would come out as a light band.
+  const turned = document.documentElement.dataset.darkPages === "on";
   const dark = document.documentElement.dataset.theme === "dark";
   return {
     paper: style.getPropertyValue("--paper").trim() || "#fff",
+    gridInk: style.getPropertyValue("--page-grid-line").trim() || "transparent",
     draftEdge: style.getPropertyValue("--ink-faint").trim() || "#999",
     // --shadow-paper's hairline and its soft shade below, as flat steps: a real blur for each Sheet on each frame is dear.
-    edge: dark ? "rgba(0,0,0,0.4)" : "rgba(0,0,0,0.12)",
-    shade: dark ? "rgba(0,0,0,0.1)" : "rgba(0,0,0,0.016)",
+    edge: turned ? "transparent" : dark ? "rgba(0,0,0,0.4)" : "rgba(0,0,0,0.12)",
+    shade: turned ? "transparent" : dark ? "rgba(0,0,0,0.1)" : "rgba(0,0,0,0.016)",
   };
 }
 
@@ -31,6 +34,8 @@ export type BoardPaint = {
   /** The Sheet draws itself under the canvas (its live page): leave its place clear. */
   live(sheetId: string): boolean;
   draft(sheetId: string): boolean;
+  /** The Page grid and Paper, when on. `scale` is the page's device px in one px of its paper. */
+  looks?(context: CanvasRenderingContext2D, sheetId: string, box: { readonly x: number; readonly y: number; readonly w: number; readonly h: number }, scale: number): void;
 };
 
 export function sizeBoard(canvas: HTMLCanvasElement, width: number, height: number, dpr: number): void {
@@ -78,6 +83,7 @@ export function paintBoard(context: CanvasRenderingContext2D, input: BoardPaint)
       context.drawImage(picture, x, y, w, h);
       context.globalAlpha = 1;
     }
+    input.looks?.(context, rect.sheetId, { x, y, w, h }, w / rect.w);
     if (draft) {
       // A draft, out of the set (slice 19): a dashed edge and a faded page.
       context.strokeStyle = look.draftEdge;

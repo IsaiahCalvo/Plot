@@ -19,6 +19,7 @@ import { applyZoomChoice, refreshZoomReadout } from "./zoom-control.ts";
 import { refreshStatusStrip } from "./status-strip.ts";
 import { placeFlyouts } from "./flyouts.ts";
 import { openPaneList, phoneLayerPane } from "./left-panel.ts";
+import { seatLeftPanels } from "./left-seat.ts";
 import { focusDeskForKeys } from "./tab-start.ts";
 import { untilHeActs } from "./keep-keys.ts";
 import { LIST_ROWS } from "./own-keys.ts";
@@ -518,7 +519,7 @@ function landKeysInPane(pane: LeftPane, tries: number, held = 0, token = untilHe
 
 const PANEL_KEYS: readonly (readonly [ShortcutId, LeftPane])[] = [
   ["panel-layers", "layers"],
-  // Alt+1 to Alt+9 open the left panels in the icon column's order (left-panel.ts).
+  // Alt+1 to Alt+9 open the left panels in the icon column's order (left-panel.ts). Search text has Ctrl+F.
   ["pane-1", "sheets"],
   ["pane-2", "layers"],
   ["pane-3", "stencil"],
@@ -791,6 +792,7 @@ export function applyChromeState(root: ParentNode = document): void {
   if (state.commandLine.open) {
     focusCommandLine(frame);
   }
+  seatLeftPanels();
   // A pane opened in place was left empty by the last paint: its list is built
   // now, in this task, so its rows are in before the frame is drawn (left-panel.ts).
   const list = buildingPane ? null : openPaneList(frame);
@@ -966,6 +968,19 @@ function noteShiftShown(frame: HTMLElement): void {
   });
 }
 
+/**
+ * The work area. The whole set moves the desk with its zoom by margins (whole-set.ts applyInsets): the room is what
+ * the desk stands in, not the desk, or the tool bar slid back under the strip as he zoomed out (KAL-1001).
+ */
+function roomOf(desk: HTMLElement): DOMRect {
+  const box = desk.getBoundingClientRect();
+  const html = document.documentElement;
+  if (!html.classList.contains("has-whole-set")) return box;
+  const inset = (side: string): number => Number.parseFloat(html.style.getPropertyValue(`--ws-${side}`)) || 0;
+  const [top, right, bottom, left] = [inset("t"), inset("r"), inset("b"), inset("l")];
+  return new DOMRect(box.left - left, box.top - top, box.width + left + right, box.height + top + bottom);
+}
+
 function watchStripWidth(frame: HTMLElement): void {
   const strip = frame.classList.contains("is-phone") ? null : frame.querySelector<HTMLElement>("[data-bottom-strip]");
   const bar = frame.querySelector<HTMLElement>(".region-tool-bar");
@@ -985,7 +1000,7 @@ function watchStripWidth(frame: HTMLElement): void {
     let clear = width;
     let lift = 0;
     if (stripBox && bar && room && width > 0) {
-      const roomBox = room.getBoundingClientRect();
+      const roomBox = roomOf(room);
       // In a split the strip keeps the work area's corner while the dock goes with the active pane: the dock gives
       // way only in the pane the strip is over, and stands above the strip where the two don't fit side by side.
       if (document.documentElement.classList.contains("has-split")) {

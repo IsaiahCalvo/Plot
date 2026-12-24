@@ -1,6 +1,7 @@
 import { devicesWithoutHidden, isObjectHidden, sheetWithoutHidden, type ObjectView } from "../document/object-isolate.ts";
 import type { PlotDocument } from "../document/model.ts";
 import type { Sheet } from "../document/sheet.ts";
+import { sheetWithoutMarks } from "./marks-hidden.ts";
 
 /**
  * The one Show only these / Hide these view (object-isolate.ts), held for the
@@ -34,7 +35,9 @@ const sheets = new WeakMap<Sheet, { view: ObjectView; out: Sheet }>();
 const docs = new WeakMap<PlotDocument, { view: ObjectView; sheetId: string; out: PlotDocument }>();
 
 /** The Page as the desk draws, picks and snaps it: its hidden Shapes and Pathways left out. */
-export function deskSheet<S extends Sheet | undefined>(sheet: S): S {
+export function deskSheet<S extends Sheet | undefined>(whole: S): S {
+  // Hide all marks (the View card) comes first: every reader of the desk skips them.
+  const sheet = whole && (sheetWithoutMarks(whole) as S);
   if (!sheet || !view || view.sheetId !== sheet.id) return sheet;
   const kept = sheets.get(sheet);
   if (kept?.view === view) return kept.out as S;

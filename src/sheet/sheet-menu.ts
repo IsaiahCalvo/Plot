@@ -11,6 +11,9 @@ import { floatBeside } from "../shell/float.ts";
 import { addSheetAt, esc, icon, menuButton, moveSheetTo, nextFloor, renameSheet, sectionOfSheet, sectionOptions, sheetHost, sheetTitle } from "./sheet-manage.ts";
 import { keyText } from "../shell/keymap.ts";
 import { plotBusy, printDraftNow } from "../shell/print-draft-slot.ts";
+import { canPastePage, clipPage, copyRefusal, cutRefusal, pastePage } from "./page-clipboard.ts";
+import { planTurnRefusal } from "../document/turn-plan.ts";
+import { turnPlan } from "./turn-plan-ui.ts";
 import { dxfOffered, exportPageDxf } from "./dxf-export.ts";
 
 /**
@@ -96,6 +99,10 @@ export function openSheetMenu(input: { sheetId: string; x: number; y: number; an
   const patching = isPatchingSheet(sheet);
   // A Sheet Plot keeps in place (a riser, a schedule, a detail, the Patching Schedule): its moves are greyed out, and the menu says why.
   const fixed = sheetMoveRefusal(sheet);
+  const cutOff = cutRefusal(sheet);
+  const copyOff = copyRefusal(sheet);
+  const pasteOff = !canPastePage(doc, sheet.id);
+  const turnOff = planTurnRefusal(sheet, true);
   const sections = sectionOptions(doc, where.letter);
   // A page Plot makes (Cover, Legend, a schedule) has no floor: the right panel
   // leaves Floor off it, and so does this menu (UI audit 31).
@@ -111,8 +118,16 @@ export function openSheetMenu(input: { sheetId: string; x: number; y: number; an
     <p class="popover-head"><b class="num">${esc(drawingNumber(sheet.id))}</b> ${esc(sheetTitle(sheet))}</p>
     ${menuButton("open", "Open", icon("sheet", 14), sheet.id === host.current())}
     ${menuButton("rename", "Rename", icon("text", 14), false, keyText("rename-sheet"))}
+    <div class="menu-rule" role="separator"></div>
+    ${menuButton("cut", "Cut", icon("cut", 14), Boolean(cutOff), "", cutOff)}
+    ${menuButton("copy", "Copy", icon("copy", 14), Boolean(copyOff), "", copyOff)}
+    ${menuButton("paste-above", "Paste above", icon("paste", 14), pasteOff)}
+    ${menuButton("paste-below", "Paste below", icon("paste", 14), pasteOff)}
     ${sheet.generated ? menuButton("duplicate", "Duplicate", icon("duplicate", 14), !canDetach(sheet)) : menuButton("duplicate", "Duplicate…", icon("duplicate", 14), patching)}
     ${menuButton("add", `Add Page after ${drawingNumber(sheet.id)}`, icon("plus", 14), patching)}
+    <div class="menu-rule" role="separator"></div>
+    ${menuButton("rotate-left", "Rotate left", icon("rotateCcw", 14), Boolean(turnOff), "", turnOff)}
+    ${menuButton("rotate-right", "Rotate right", icon("rotateCw", 14), Boolean(turnOff), "", turnOff)}
     <div class="menu-rule" role="separator"></div>
     ${menuButton("up", "Move earlier", icon("chev", 14), Boolean(fixed) || where.index === 0, keyText("sheet-earlier"))}
     ${menuButton("down", "Move later", icon("chev", 14), Boolean(fixed) || where.index >= where.count - 1, keyText("sheet-later"))}
@@ -159,6 +174,14 @@ export function openSheetMenu(input: { sheetId: string; x: number; y: number; an
     if (what === "duplicate") {
       if (sheet.id !== host.current()) host.open(sheet.id);
       requestAnimationFrame(() => sheetHost.peek()?.duplicate());
+    }
+    if (what === "cut" || what === "copy") clipPage(what, sheet.id);
+    if (what === "paste-above") pastePage(sheet.id, "above");
+    if (what === "paste-below") pastePage(sheet.id, "below");
+    if (what === "rotate-left" || what === "rotate-right") {
+      // The turn works on the open Page, so its Page opens first.
+      if (sheet.id !== host.current()) host.open(sheet.id);
+      requestAnimationFrame(() => void turnPlan(what === "rotate-left" ? -90 : 90));
     }
     if (what === "add") addSheetAt(where.letter, nextFloor(doc, where.letter), where.index + 1);
     if (what === "up") moveSheetTo(sheet.id, where.letter, where.index - 1);

@@ -134,6 +134,13 @@ function onScroll(event: Event): void {
   paintEdges(rail);
 }
 
+/** Whether a Page comes after this one, or before it. */
+export function sheetThatWay(direction: 1 | -1): boolean {
+  const list = tabs();
+  const at = list.findIndex((tab) => tab.getAttribute("aria-selected") === "true");
+  return at >= 0 && list[at + direction] !== undefined;
+}
+
 /** Open the next or previous Sheet, in the order the tabs show them. */
 export function stepSheet(direction: 1 | -1): boolean {
   const list = tabs();

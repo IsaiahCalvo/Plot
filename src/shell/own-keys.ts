@@ -13,7 +13,7 @@ export function ownsKeys(target: unknown): boolean {
 }
 
 /** The rows of a left panel list: Up and Down walk them (bind-chrome.ts), so they never nudge the pick. */
-export const LIST_ROWS = ".sl-row, .sc-card, .ml-row, .hl-row, .layer-pill";
+export const LIST_ROWS = ".sl-row, .sc-card, .ml-row, .hl-row, .dh-row, .layer-pill";
 
 /**
  * True for an arrow pressed on a row of a left panel list (Up and Down walk it), or on any other

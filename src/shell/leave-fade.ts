@@ -17,7 +17,7 @@ import { ghostOf, identity, reducedMotion } from "./dialog-fade.ts";
 // The selection bar and Find too: they vanished on every pick and press on the canvas, and on Esc (KAL-864).
 // A table's column filter menu and its Find and Replace box too: they came in on the menu time and went in one frame.
 // The file banner too (save-banner.ts), on the toast's exit time (save-guard.css).
-const LEAVERS = ".rw-backdrop, .pp-more-pop, .popover, .canvas-menu, .schedule-dock, .toast, .toast-stack, .selection-bar, .find-pop, .sc-filter-menu, .sc-find-box, .save-banner";
+const LEAVERS = ".rw-backdrop, .pp-more-pop, .popover, .canvas-menu, .schedule-dock, .toast, .toast-stack, .selection-bar, .find-pop, .sc-filter-menu, .sc-find-box, .save-banner, .view-card, .view-flyout, .marks-hidden-chip";
 
 /** Things that rise into place when they first come, and are not menus: the Schedule dock. */
 const RISERS = ".schedule-dock";

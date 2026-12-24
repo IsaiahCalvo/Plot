@@ -100,18 +100,11 @@ describe("Pen and partial erase", () => {
     expect(pens.length).toBeLessThanOrEqual(2);
     expect(sheet.shapes.some((shape) => shape.id === lineId && shape.geom.kind === "line")).toBe(true);
     expect(document.devices.some((device) => device.id === deviceId)).toBe(true);
-    document = applyAction({
-      document,
-      action: {
-        type: "partialErase",
-        sheetId: "B1",
-        path: [
-          { xIn: 6, yIn: 7.6 },
-          { xIn: 6, yIn: 8.4 },
-        ],
-      },
-    });
-    // Survey's eraser takes any other mark it crosses whole.
+    const across = { type: "partialErase" as const, sheetId: "B1", path: [{ xIn: 6, yIn: 7.6 }, { xIn: 6, yIn: 8.4 }] };
+    // Survey's Partial eraser only cuts ink; its Full eraser takes any mark it crosses whole.
+    document = applyAction({ document, action: across });
+    expect(findSheet(document, "B1")?.shapes.some((shape) => shape.id === lineId)).toBe(true);
+    document = applyAction({ document, action: { ...across, whole: true } });
     expect(findSheet(document, "B1")?.shapes.some((shape) => shape.id === lineId)).toBe(false);
     expect(document.devices.some((device) => device.id === deviceId)).toBe(true);
   });

@@ -9,13 +9,14 @@
 
 import { MENU_SYMBOLS, type MenuIconName } from "./menu-icons.ts";
 import { EDIT_SYMBOLS, type EditIconName } from "./icons-edit.ts";
+import { SELECT_SYMBOLS, type SelectIconName } from "./select-icons.ts";
 
 export type IconName =
   | "plot" | "undo" | "redo" | "select" | "hand" | "lasso" | "line" | "wall" | "offset" | "fillet" | "chamfer" | "rotate" | "move" | "copy" | "duplicate" | "scale" | "mirror" | "array" | "arrow" | "polyline" | "arc"
   | "square" | "circle" | "polygon" | "cloud" | "hatch" | "pen" | "highlighter" | "freehand" | "text" | "callout" | "dimension" | "measure"
   | "image" | "block" | "notes" | "marker" | "view" | "eraser" | "trim" | "group" | "ungroup"
   | "layers" | "table" | "magnet" | "eye" | "eyeoff" | "lock" | "unlock" | "print"
-  | "search" | "chev" | "chevs" | "chevLeft" | "chevRight" | "plus" | "minus" | "more" | "ruler" | "file" | "sheet"
+  | "search" | "command" | "chev" | "chevs" | "chevLeft" | "chevRight" | "plus" | "minus" | "more" | "ruler" | "file" | "sheet"
   | "save" | "fileDown" | "warn" | "trash" | "folder" | "home" | "menu" | "x" | "check" | "enter" | "caret" | "keyboard" | "info" | "appearance" | "grip"
   | EditIconName
   | LayerIconName
@@ -23,13 +24,14 @@ export type IconName =
   | "bookmarkPlus" | "pencil" | "arrowUp" | "arrowDown" | "map"
   | "splitColumns" | "splitRows" | "splitQuad" | "wholeSet" | "layoutGrid" | "expand" | "collapse" | "pipette"
   | "crosshair" | "draftingCompass" | "sort" | "crop" | "sparkle" | "users" | "user" | "bold" | "annotations"
-  | "clipboard" | "clock" | "share" | "person" | "settings" | "logIn" | "logOut" | "link" | "expandMenu" | "panelRight" | "toolbars" | "stamp" | "stickyNote" | "pin"
+  | "clipboard" | "clock" | "share" | "person" | "settings" | "logIn" | "logOut" | "link" | "stamp" | "stickyNote" | "rotateCcw" | "rotateCw" | "expandMenu" | "panelRight" | "toolbars" | "pin"
   // One icon for one thing (SUITE-RULES): each File and Share row has its own glyph (#755, #832).
   | "projectSettings" | "folderPlus" | "cloudDownload" | "cloudUpload" | "driveUpload" | "fieldChanges" | "importIn" | "sendSurvey" | "sendWalkthru" | "cable"
   | "filePdf" | "presentation" | "fileSpreadsheet" | "workflow" | "refresh" | "package" | "backup" | "fileCad"
   // Home's Documents list, Survey's glyphs (KAL-907 round 4): Filter, Select and Done, Labels, Download, Tiles.
   | "filter" | "listChecks" | "listChecksDone" | "tag" | "download" | "pages"
   | MenuIconName
+  | SelectIconName
   | SurveyIconName;
 /**
  * KAL-907 round 5: Survey's own Home glyphs (src/Icons.jsx), path for path
@@ -224,6 +226,8 @@ const SYMBOLS: Readonly<Record<IconName, string>> = {
   check: `<path d="M20 6 9 17l-5-5"/>`,
   enter: `<path d="M9 10 4 15l5 5"/><path d="M20 4v7a4 4 0 0 1-4 4H4"/>`,
   caret: `<path d="m7 14 5-5 5 5"/>`,
+  /** Lucide command: the box that runs an action by its name. The glass is the plan's words (Search text). */
+  command: `<path d="M15 6v12a3 3 0 1 0 3-3H6a3 3 0 1 0 3 3V6a3 3 0 1 0-3 3h12a3 3 0 1 0-3-3"/>`,
   keyboard: `<rect x="2" y="5" width="20" height="14" rx="2"/><path d="M6 9h.01M10 9h.01M14 9h.01M18 9h.01M6 13h.01M18 13h.01M9 15h6"/>`,
   info: `<circle cx="12" cy="12" r="9"/><path d="M12 16v-4"/><path d="M12 8h.01"/>`,
   // Lucide contrast, for Appearance: light, dark, or the system's.
@@ -272,6 +276,9 @@ const SYMBOLS: Readonly<Record<IconName, string>> = {
   // Survey's Stamp and Note glyphs (Icons.jsx).
   stamp: `<path d="M10 11V8.5a2 2 0 1 1 4 0V11"/><rect x="4.75" y="11" width="14.5" height="4.5" rx="0.5"/><path d="M5.5 19H18.5"/>`,
   stickyNote: `<path d="M21 9a2.4 2.4 0 0 0-.706-1.706l-3.588-3.588A2.4 2.4 0 0 0 15 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2z"/><path d="M15 3v5a1 1 0 0 0 1 1h5"/>`,
+  // Survey's page menu glyphs (Icons.jsx), for the same rows here (KAL-1001).
+  rotateCcw: `<path d="M4 12A8 8 0 1 0 6.4 6.3"/><path d="M3 3V8H8"/>`,
+  rotateCw: `<path d="M20 12A8 8 0 1 1 17.6 6.3"/><path d="M21 3V8H16"/>`,
   // Lucide link, for the Hyperlink tool and Settings' Connected services (KAL-917).
   link: `<path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/>`,
   // Lucide 0.460: sliders-horizontal, folder-plus, cloud-download, cloud-upload, file-diff, import, clipboard-check (Send to Survey: its checklists),
@@ -306,6 +313,7 @@ const SYMBOLS: Readonly<Record<IconName, string>> = {
   pages: `<rect x="3" y="5.5" width="9" height="13" rx="1"/><rect x="12" y="5.5" width="9" height="13" rx="1"/>`,
   ...EDIT_SYMBOLS,
   ...MENU_SYMBOLS,
+  ...SELECT_SYMBOLS,
   ...SURVEY_SYMBOLS,
 };
 

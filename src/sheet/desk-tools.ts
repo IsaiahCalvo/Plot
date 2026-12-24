@@ -9,7 +9,12 @@ import {
   nudgeDelta,
   rotationDeg,
   CLICK_VS_DRAG_PX,
+  flipMode,
+  LASSO_GAP_PX,
+  type MarqueeMode,
 } from "../document/drawing-geometry.ts";
+import { pickByPolygon } from "../document/select-fence.ts";
+import { selectMode } from "./select-mode.ts";
 import { hasTouchMoveArmed, isDeviceDragOwning, tagUnderPad } from "./device-drag.ts";
 import { homeClones, isCopyEvent, watchCopyKey, type CopyWatch } from "./copy-drag.ts";
 import { dragCopy } from "./edit-clipboard.ts";
@@ -22,7 +27,7 @@ import { cycleStackPick, devicesAt, itemOfKey, pickStack, shapesUnder } from "./
 import { deskSheet } from "./object-view.ts";
 import { pickFrame } from "./frame-pick.ts";
 import { clearPlaceGhost, paintPlaceGhost } from "./place-ghost.ts";
-import { clickWithKeys, expandGroups, isMemberPick, pickByMarquee, selectedDeviceIds, selectionItems } from "../document/select.ts";
+import { clickWithKeys, combinePicks, expandGroups, isMemberPick, pickByMarquee, selectedDeviceIds, selectionItems } from "../document/select.ts";
 import { hasSolidMiddle } from "../document/shape-outline.ts";
 import { watchFlip } from "./marquee-flip.ts";
 import { gestureLook } from "./gesture-look.ts";
@@ -48,6 +53,7 @@ import { alignGuides, edgeLines, edgePull, guidesSvg, type GuideLine } from "./s
 import { cornerOf } from "./handle-drag.ts";
 import { KIT_MIN_IN, pinFrom, pinPoint, resizeAbout, resizeAnchorFor, snapTurn, type Pin } from "./handle-kit.ts";
 import { bindTurnPill } from "./turn-pill.ts";
+import { draftPaint } from "./draft-paint.ts";
 import { endTurnHolds, holdPinAt, pinFor, pinKey, setPin, shapePin } from "./pin-state.ts";
 import { bindPinShow, holdPin } from "./pin-show.ts";
 import { PIN_MOVED_EVENT } from "./pin-pos.ts";
@@ -150,7 +156,7 @@ import {
   finishSpots,
   isDrafting,
 } from "./draw-ui.ts";
-import { deviceFrameBox, markPrehighlight, paintedDeviceBox, paintPickOverlay, renderResizeDialogHtml, selectionBox } from "./select-ui.ts";
+import { deviceFrameBox, markPrehighlight, paintedDeviceBox, paintLassoOverlay, paintPickOverlay, renderResizeDialogHtml, selectionBox } from "./select-ui.ts";
 import { viewportBoxInches, type DeskFocus } from "./title-block.ts";
 import { viewportInchesFromClient } from "./desk.ts";
 import { bindTrimHover } from "./trim-hover.ts";
@@ -380,6 +386,8 @@ export function bindUnderlay(input: {
       paintCommandPrompt(input.root, tool, pending);
     }
   };
+
+  draftPaint.now = refreshDraw;
 
   const commitDraw = (commit: DrawCommit | "pending" | "close-polygon" | null): void => {
     if (commit && commit !== "pending" && commit !== "close-polygon") {
@@ -1454,7 +1462,7 @@ type EditDrag =
   | { kind: "groupScale"; anchor: ScalePoint; far: ScalePoint; middle: ScalePoint; corner: ScalePoint; press: ScalePoint; moved: boolean; last: number; lastY: number; flipX: boolean; flipY: boolean; handle: HandleId; least: { x: number; y: number } }
   | { kind: "groupRotate"; center: ScalePoint; from: number; /** A lone Device's turn at the press; 0 for a pick of several. */ start: number; press: ScalePoint; moved: boolean; last: number; key: string }
   /** `flip`: Space swapped Window and Crossing. `onMark`: the press picked a mark, so a plain click keeps that pick. */
-  | { kind: "marquee"; start: ScalePoint; last: ScalePoint; live: boolean; flip: boolean; onMark: boolean; shiftKey: boolean; altKey: boolean; tap?: { x: number; y: number } };
+  | { kind: "marquee"; /** Lasso Select: the line drawn so far. */ trail?: ScalePoint[]; start: ScalePoint; last: ScalePoint; live: boolean; flip: boolean; onMark: boolean; shiftKey: boolean; altKey: boolean; tap?: { x: number; y: number } };
 
 /**
  * Selection and editing: move, resize, rotate, endpoint drag, bend, marquee and
@@ -1775,6 +1783,22 @@ export function bindShapeEditing(input: {
     markPrehighlight(input.viewport, would.items);
   };
 
+  /** Survey's lasso: drawn off to the right first it is a Window, to the left a Crossing; Space swaps them. */
+  const lassoMode = (trail: readonly ScalePoint[], flip: boolean): MarqueeMode => {
+    const turn = (liveViewportTurn() * Math.PI) / 180;
+    const across = (p: ScalePoint): number => (p.xIn - trail[0]!.xIn) * Math.cos(turn) - (p.yIn - trail[0]!.yIn) * Math.sin(turn);
+    const first = trail.find((p) => Math.abs(across(p)) * feelZoom() * 96 >= 5);
+    return flipMode(first && across(first) < 0 ? "crossing" : "window", flip);
+  };
+
+  const inLasso = (trail: readonly ScalePoint[], flip: boolean): PickItem[] =>
+    pickByPolygon({ sheet: input.sheet, devices: liveDevices(), groups: liveGroups(), points: trail, mode: lassoMode(trail, flip) });
+
+  const paintLasso = (trail: readonly ScalePoint[], flip: boolean): void => {
+    if (input.overlay) paintLassoOverlay(input.overlay, input.sheet, trail, lassoMode(trail, flip), screenScale());
+    markPrehighlight(input.viewport, inLasso(trail, flip));
+  };
+
   const paintGuides = (lines: readonly GuideLine[], pills = "", zoom?: number): void => {
     if (!input.overlay) {
       return;
@@ -1920,6 +1944,12 @@ export function bindShapeEditing(input: {
       }
       drag.live = true;
       drag.last = point;
+      if (drag.trail) {
+        const at = drag.trail.at(-1)!;
+        if (movedFarEnough(feelZoom(), at, point, LASSO_GAP_PX)) drag.trail.push(point);
+        paintLasso(drag.trail, drag.flip);
+        return;
+      }
       paintMarquee(drag.start, point, drag.flip);
       return;
     }
@@ -2098,6 +2128,10 @@ export function bindShapeEditing(input: {
         if (!state.onMark && selected().length > 0 && !(event.shiftKey || event.altKey || event.ctrlKey || event.metaKey)) {
           input.onSelectItems?.([]);
         }
+        return;
+      }
+      if (state.trail) {
+        input.onSelectItems?.(combinePicks({ existing: selected(), hits: inLasso([...state.trail, point], state.flip), modifiers: { shiftKey: state.shiftKey, altKey: state.altKey } }));
         return;
       }
       const picked = pickByMarquee({
@@ -2305,7 +2339,8 @@ export function bindShapeEditing(input: {
       unflip = watchFlip(() => {
         if (drag?.kind !== "marquee") return;
         drag.flip = !drag.flip;
-        if (drag.live) paintMarquee(drag.start, drag.last, drag.flip);
+        if (drag.live && drag.trail) paintLasso(drag.trail, drag.flip);
+        else if (drag.live) paintMarquee(drag.start, drag.last, drag.flip);
       });
     }
     window.addEventListener("pointerdown", onOther, true);
@@ -2645,7 +2680,7 @@ export function bindShapeEditing(input: {
     // A finger on bare paper pans (Survey); the marquee is the mouse's. A tap
     // that does not travel still clears the pick, as a click does.
     const tap = event.pointerType === "touch" ? { x: event.clientX, y: event.clientY } : undefined;
-    drag = { kind: "marquee", start: point, last: point, live: false, flip: false, onMark: false, shiftKey: event.shiftKey, altKey: event.altKey, tap };
+    drag = { kind: "marquee", ...(selectMode() === "lasso" && !tap ? { trail: [point] } : {}), start: point, last: point, live: false, flip: false, onMark: false, shiftKey: event.shiftKey, altKey: event.altKey, tap };
     pointerId = event.pointerId;
     attach();
   };

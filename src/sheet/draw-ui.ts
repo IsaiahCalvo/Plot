@@ -418,7 +418,7 @@ function circleLabel(kind: CircleConstruction): string {
 }
 
 /** The short line Rayon puts in the bar above the dock. */
-export function commandPrompt(tool: DeskTool, pending: number): string {
+export function commandPrompt(tool: DeskTool, pending: number, circle: CircleConstruction | undefined = session?.circle): string {
   if (isAnnotateTool(tool)) {
     return annotatePrompt(tool);
   }
@@ -478,7 +478,7 @@ export function commandPrompt(tool: DeskTool, pending: number): string {
     return pending ? "Pick the start" : "Pick an annotation";
   }
   if (tool === "circle") {
-    if (session?.circle === "box") return pending ? "Set the other corner. Hold Shift for a true circle" : "Drag its box, or click the first corner";
+    if (circle === "box") return pending ? "Set the other corner. Hold Shift for a true circle" : "Drag its box, or click the first corner";
     return pending ? "Set the radius" : "Set the center";
   }
   // A text box or callout opens on placement; while typing, the prompt says so (critique 5, #582).

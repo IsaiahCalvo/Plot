@@ -271,6 +271,139 @@ body:has(> .find-pop) .frame-pick-hint {
   }
 }
 
+/* --- Search text: Find on the left rail, as Survey's (searchTextPanel.css) --- */
+
+.pane-body.find-seat {
+  display: flex;
+  flex-direction: column;
+  padding: 0;
+}
+
+.find-status .p-btn:disabled {
+  border-color: transparent;
+}
+
+.find-pop.is-docked {
+  position: relative;
+  top: auto;
+  left: auto;
+  right: auto;
+  z-index: auto;
+  flex: 1 1 auto;
+  width: auto;
+  min-height: 0;
+  translate: none;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  animation: none;
+}
+
+/* The field is a 30px well, 8px in from the panel's edges; the chevron that opens Replace stands before it. */
+.find-pop.is-docked .find-field {
+  position: relative;
+  gap: var(--sp-1);
+  margin: var(--sp-2) var(--sp-2) 0 calc(var(--sp-1) + var(--h-control));
+  padding: 0 1px 0 var(--sp-2);
+  height: 30px;
+  border: 1px solid var(--edge);
+  border-radius: var(--r-control);
+  background: var(--fill);
+}
+
+.find-pop.is-docked .find-field:focus-within {
+  border-color: var(--ink-muted);
+  color: var(--ink-muted);
+}
+
+.find-pop.is-docked .find-more {
+  position: absolute;
+  top: 0;
+  left: calc(-1 * var(--h-control) - 2px);
+}
+
+.find-pop.is-docked .find-replace,
+.find-pop.is-docked .find-status {
+  border-bottom: 1px solid var(--hairline);
+}
+
+.find-pop.is-docked .find-replace {
+  border-bottom: 0;
+}
+
+.find-pop.is-docked .find-replace-bar {
+  flex-wrap: wrap;
+  padding: var(--sp-15) var(--sp-2) 0 calc(var(--sp-1) + var(--h-control));
+}
+
+.find-status {
+  display: flex;
+  align-items: center;
+  height: 30px;
+  padding: 0 var(--sp-1) 0 var(--sp-25);
+  color: var(--ink-body);
+}
+
+/* It keeps its room before the first letter, so typing never pushes the list down. */
+.find-status.is-idle > * {
+  visibility: hidden;
+}
+
+.find-count {
+  flex: 1 1 auto;
+}
+
+.find-pop.is-docked .find-list {
+  flex: 1 1 auto;
+  min-height: 0;
+  max-height: none;
+  padding: 0;
+}
+
+.find-page {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  display: flex;
+  justify-content: space-between;
+  padding: 10px var(--sp-3) var(--sp-1);
+  background: var(--chrome);
+  color: var(--ink-muted);
+  font-size: var(--text-xs);
+  font-weight: var(--weight-strong);
+}
+
+.find-pop.is-docked .find-hit {
+  padding: 7px var(--sp-3);
+  border-top: 1px solid var(--hairline);
+  border-radius: 0;
+  content-visibility: auto;
+  contain-intrinsic-size: auto 47px;
+}
+
+.find-pop.is-docked .find-page + .find-hit {
+  border-top-color: transparent;
+}
+
+.find-pop.is-docked .find-hit:not(.find-rhit) .find-line {
+  color: var(--ink-muted);
+}
+
+.find-match {
+  color: var(--ink);
+  font-weight: var(--weight-strong);
+}
+
+/* The line over the rows names the Page already. */
+.find-pop.is-docked .find-hit:not(.find-rhit) .find-where {
+  display: none;
+}
+
+.find-pop.is-docked .find-empty {
+  padding: 32px 20px;
+  text-align: center;
+}
+
 /* --- The phone Device card: a sheet above the bottom bar --------------- */
 
 .device-card {

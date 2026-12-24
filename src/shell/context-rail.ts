@@ -1,11 +1,14 @@
+import { stripFootHtml } from "./view-rows.ts";
 import type { PlotDocument } from "../document/model.ts";
 import type { Sheet } from "../document/sheet.ts";
 import { allSheets, drawingScaleLabel } from "../document/sheet.ts";
 import { pageScaleOf } from "../document/scale.ts";
+import { propsTitleOf } from "./props-title.ts";
 import { renderSelectionSectionHtml } from "./selection-panel.ts";
 import { renderBottomStripHtml } from "./zoom-control.ts";
 import { phonePaneTabsHtml } from "./left-panel.ts";
 import { statusFacts } from "./contracts.ts";
+import { setRealSize } from "./real-size.ts";
 import { tipAttrs } from "./tooltip.ts";
 import { slot } from "./paint-slots.ts";
 import { projectWindowHtml } from "./project-window.ts";
@@ -51,6 +54,7 @@ export function rightStripHtml(open: boolean = propsFold.get().open): string {
   const words = open ? "Hide properties" : "Show properties";
   return `<nav class="right-strip" aria-label="Side panel">
         <button type="button" class="rail-btn" data-props-toggle aria-pressed="${open}" ${tipAttrs(words, null, "left")}>${icon("panelRight", 18)}</button>
+        ${stripFootHtml()}
       </nav>`;
 }
 
@@ -84,15 +88,18 @@ export function headActionsHtml(input: { document: PlotDocument; busy: boolean }
       </div>`;
 }
 
-export function renderPropsHeaderHtml(input: { document: PlotDocument; busy: boolean; openFile?: string | null }): string {
+export function renderPropsHeaderHtml(input: { document: PlotDocument; busy: boolean; openFile?: string | null; sheet?: Sheet | null }): string {
   const name = input.document.project.name;
   const file = otherFileName(name, input.openFile);
   const tip = file ? `${name} · open file ${file} · click for the Project settings` : `${name} · click for the Project settings`;
-  // The name. The phone puts the head actions on a second line (data-head-actions-phone).
+  // What is picked, or the open Page. With nothing picked the job's name stands under the
+  // Page, and opens the Project settings. The phone puts the head actions on a second line (data-head-actions-phone).
+  const now = propsTitleOf(input.document, input.sheet ?? null);
+  const lines = now.lines.map((line) => `<p class="props-title-line">${escapeAttr(line)}</p>`).join("");
   return `
     <header class="props-head">
       <div class="props-head-top">
-        <button type="button" class="project-name${file ? " has-file" : ""}" data-rail-window="project" aria-haspopup="dialog" ${tipAttrs(tip, null, "bottom")}><span>${escapeAttr(name)}</span>${file ? `<span class="project-file" data-open-file>${escapeAttr(file)}</span>` : ""}</button>
+        <div class="props-head-text">${slot("props-title", `<div class="props-title" data-panel-title${now.picked ? " data-picked" : ""}><h2>${escapeAttr(now.title)}</h2>${lines}</div>${now.picked ? "" : `<button type="button" class="project-name${file ? " has-file" : ""}" data-rail-window="project" aria-haspopup="dialog" ${tipAttrs(tip, null, "bottom")}><span>${escapeAttr(name)}</span>${file ? `<span class="project-file" data-open-file>${escapeAttr(file)}</span>` : ""}</button>`}`)}</div>
       </div>
       <div class="props-head-actions" data-head-actions-phone></div>
     </header>`;
@@ -100,10 +107,11 @@ export function renderPropsHeaderHtml(input: { document: PlotDocument; busy: boo
 
 export function renderContextRailHtml(input: RailInput): string {
   const sheet = input.sheet ?? null;
+  setRealSize(input.document?.printPaper);
   const scale = sheet ? (statusFacts.get().scaleLabel !== "None" ? statusFacts.get().scaleLabel : drawingScaleLabel(sheet, input.document?.printPaper === "ansiB" ? "half" : "arch-d")) : "None";
   return `
     <aside class="props-panel" aria-label="Properties">
-      ${renderPropsHeaderHtml({ document: input.document, busy: input.busy ?? false, openFile: input.openFile ?? null })}
+      ${renderPropsHeaderHtml({ document: input.document, busy: input.busy ?? false, openFile: input.openFile ?? null, sheet })}
       <span class="phone-grab" aria-hidden="true"></span>
       ${phonePaneTabsHtml()}
       <div class="props-body" data-props-body>

@@ -4,6 +4,8 @@ import { underlayPdfData } from "../document/plan-marks.ts";
 import { underlayDisplayOf, underlayLevelsOf, underlayWeightOf, type UnderlayTone } from "../document/underlay-display.ts";
 import { pdfjs } from "./pdfjs.ts";
 import { pdfRenderOptions } from "./underlay-raster.ts";
+import { uniformLines } from "../shell/view-store.ts";
+import { wrapUniformStroke } from "../vendor/survey-feel/uniformStroke.js";
 import { keepRawRaster, paintTone, paintToneInSlices } from "./underlay-tone.ts";
 import { liveViewportTurn, paintedScale, screenDeltaToPlan } from "./viewport-camera.ts";
 
@@ -169,6 +171,7 @@ async function drawDetail(underlay: Underlay, key: string, d: Detail, scale: num
     // card, the whole draw waited inside one `getImageData` and no frame could come between.
     const context = raw.getContext("2d", { alpha: false, willReadFrequently: true });
     if (!context || !wanted()) return null;
+    if (uniformLines.get()) wrapUniformStroke(context);
     context.fillStyle = "#fff";
     context.fillRect(0, 0, raw.width, raw.height);
     const layers = await planLayersRender(pdf, underlay);
