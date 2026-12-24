@@ -1,4 +1,5 @@
 import { ALLOWANCE_KEYS, ALLOWANCE_LIMITS, checkAllowance, parseCableAllowances, withAllowance, type CableAllowanceKey, type CableAllowances } from "./cable-allowances.ts";
+import { watchFields, withKeptFields, type KeptFields } from "./kept-fields.ts";
 import { lineUpField, type PlanLineUp } from "./plan-line-up.ts";
 import { parseLayersOff, withLayersOff } from "./plan-layers.ts";
 import { titlesFollowSystems } from "./systems-words.ts";
@@ -640,6 +641,8 @@ export type PlotDocument = {
   readonly overrides?: Overrides;
   /** Slice 13: the job as it stood when pages were locked, by lock id (recipes/page-state.ts). Absent: no page is locked. */
   readonly lockedSources?: LockedSources;
+  /** Fields a newer Plot wrote, set aside until this job is saved (kept-fields.ts). */
+  readonly keptFields?: KeptFields;
   /**
    * True once Plot has looked for hand-typed page numbers in the notes and made the sure ones live
    * (note-refs-live.ts). A new job carries it; an old one gets it the first time it opens on the desk.
@@ -5304,6 +5307,8 @@ export function parsePlotValue(input: unknown, asLockCopy = false): PlotDocument
   } else if (raw.version !== PLOT_VERSION) {
     throw new PlotDocumentError(`A newer Plot saved this file (file version ${String(raw.version)}).`);
   }
+  const watched = watchFields(raw);
+  raw = watched.raw;
   if (!isRecord(raw.project)) {
     throw new PlotDocumentError("The file is damaged: its Project is missing.");
   }
@@ -5476,7 +5481,8 @@ export function parsePlotValue(input: unknown, asLockCopy = false): PlotDocument
   const onLayout = raw.layout === "11x17" || (raw.printPaper === "ansiB" && raw.tagSizePt === DEFAULT_TAG_PT);
   const laidOut = withLockedSources(onLayout ? { ...parsed, layout: "11x17" as const } : onto11x17Layout(parsed), raw.lockedSources);
   const viewed = laidOut.viewportViews ? setViewportViewsOn(laidOut, laidOut.viewportViews) : laidOut;
-  return pruneDocument({ ...viewed, lastOpenSheetId, selection: pruneSelection(incoming, selectedSheet) });
+  const keptFields = watched.kept();
+  return pruneDocument({ ...viewed, lastOpenSheetId, selection: pruneSelection(incoming, selectedSheet), ...(keptFields ? { keptFields } : {}) });
 }
 
 /**
@@ -5583,7 +5589,7 @@ const SHARED_FILE_MIN = 1024;
 export function serializePlot(document: PlotDocument): string {
   const ids = new Map<string, string>();
   const text = JSON.stringify(
-    document,
+    withKeptFields(document),
     (key, value: unknown) => {
       if (key !== "bytesBase64" || typeof value !== "string" || value.length < SHARED_FILE_MIN) return value;
       let id = ids.get(value);

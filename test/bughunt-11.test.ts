@@ -25,7 +25,7 @@ function fakePage(started: boolean) {
   const document = { getElementById: () => app, querySelector: () => (started ? {} : null), createElement: make, body };
   const window: Record<string, unknown> = { addEventListener: (type: string, fn: (event: unknown) => void) => (listeners[type] ??= []).push(fn) };
   let reloads = 0;
-  new Function("window", "document", "location", "addEventListener", GUARD)(window, document, { reload: () => { reloads += 1; } }, window.addEventListener);
+  new Function("window", "document", "location", "addEventListener", GUARD)(window, document, { pathname: "/", search: "", hash: "", reload: () => { reloads += 1; } }, window.addEventListener);
   const fire = (type: string, event: unknown) => listeners[type]?.forEach((fn) => fn(event));
   const words = (node: Node): string => [node.textContent, ...node.children.map(words)].join(" ").replace(/\s+/g, " ").trim();
   return { app, body, fire, window, words, reloads: () => reloads };
@@ -42,8 +42,8 @@ describe("bughunt 11: the test site says what is going on", () => {
   });
 
   it("replaces the page with a plain message when a file fails before the app starts", () => {
-    expect(SITE.indexOf('<script src="/site-load-boot.js"></script>')).toBeGreaterThan(-1);
-    expect(SITE.indexOf('<script src="/site-load-boot.js"></script>')).toBeLessThan(SITE.indexOf('<script type="module"'));
+    expect(SITE.indexOf('<script src="/site-load-boot.js" vite-ignore></script>')).toBeGreaterThan(-1);
+    expect(SITE.indexOf('<script src="/site-load-boot.js" vite-ignore></script>')).toBeLessThan(SITE.indexOf('<script type="module"'));
     const page = fakePage(false);
     page.fire("error", { target: { tagName: "SCRIPT", src: "https://host/x/assets/tool-settings-AB12.js" } });
     const text = page.words(page.app);

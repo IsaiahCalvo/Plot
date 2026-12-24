@@ -1,3 +1,11 @@
+/* A wrong or old address: say so instead of opening Home under it (Survey #2595, the same page in all three apps).
+   Here and not in _redirects, because a 404.html at the top would also catch /teams (docs/deploy/cloudflare-pages.md). */
+(function () {
+  if (/^\/(?:index\.html|site(?:\.html)?|not-found(?:\.html)?|teams\/?)?$/.test(location.pathname)) return;
+  if (/[?#&](?:code|access_token|token_hash|error)=/.test(location.search + location.hash)) return;
+  window.stop();
+  location.replace("/not-found.html");
+})();
 (function () {
   var shown = false;
   var STAY = window.kalvoeDesktop ? " Your jobs stay saved on this computer." : " Your jobs stay saved in this browser.";

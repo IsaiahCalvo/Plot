@@ -32,6 +32,7 @@ Vite automatically copies `public/_headers` and `public/_redirects` into both `d
 - **Fresh entry point and seeds (`/`, `/index.html`, `/seed/*`):** `Cache-Control: no-cache` so browsers pick up new releases right away.
 - **SPA fallback (`public/_redirects`):** `/* /index.html 200` (Cloudflare Pages always serves existing static files like `/assets/*` and `/seed/*` first).
 - **Missing assets (`public/assets/404.html`):** Pages answers with the nearest `404.html` before the fallback, so a script from an older release gets a 404 with `Cache-Control: no-store`. Without it, the browser gets the app's page and keeps it under the script's name for a year. Never add a `404.html` at the top level: it would turn `/teams` into a 404.
+- **Wrong addresses (`public/not-found.html`):** `site-load-boot.js` sends any address Plot doesn't answer there. A new address goes in its list first.
 
 ## Local check before deploying
 
