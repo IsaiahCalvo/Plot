@@ -1,5 +1,5 @@
 import { spawn, type ChildProcess } from "node:child_process";
-import { mkdtempSync } from "node:fs";
+import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { createServer } from "node:net";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -10,6 +10,7 @@ import { launchChromium } from "./launch-chromium.ts";
 import { boxNow, openJob } from "../scripts/lib/oss-walk-kit.mjs";
 // @ts-expect-error: plain ES module walk helpers
 import { resetViewportJob } from "../scripts/lib/viewport-owns-kit.mjs";
+import { applyAction, parsePlot, serializePlot } from "../src/document/index.ts";
 import { TEST_PICTURE } from "./test-picture.ts";
 
 /**
@@ -95,8 +96,9 @@ describe("nothing feels broken, in the browser", () => {
     child?.kill();
   });
 
-  async function open(): Promise<Page> {
-    await resetViewportJob(baseUrl);
+  async function open(change?: (file: string) => void): Promise<Page> {
+    const file: string = await resetViewportJob(baseUrl);
+    change?.(file);
     const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
     const page = await context.newPage();
     await openJob(page, baseUrl);
@@ -470,8 +472,21 @@ describe("nothing feels broken, in the browser", () => {
     await page.context().close();
   }, 90_000);
   it("Delete, Cut, Copy and Duplicate on the picked Viewport frame say why they do nothing", async () => {
-    const page = await open();
-    const p = await at(page, 0.5, 0.5);
+    const page = await open((file) => {
+      let job = applyAction({ document: parsePlot(readFileSync(file, "utf8")), action: { type: "setScheduleAlone", kind: "patching", alone: true } });
+      job = applyAction({ document: job, action: { type: "buildPatchingSchedule" } });
+      job = applyAction({ document: job, action: { type: "closeSchedule" } });
+      writeFileSync(file, serializePlot(job));
+    });
+    // On a plan a click never picks the frame now (KAL-1001): one click picks a thing or draws a box.
+    const plan = await at(page, 0.5, 0.06);
+    await page.mouse.click(plan.x, plan.y);
+    await page.waitForTimeout(200);
+    expect(await page.locator("[data-frame-pick-hint]").count()).toBe(0);
+    // The Patching Schedule's own Page still picks its Viewport.
+    await page.evaluate(() => document.querySelector<HTMLElement>('[data-sheet-tab="D1"]')!.click());
+    await page.waitForFunction(() => document.querySelector<HTMLElement>("[data-desk]")?.dataset.sheetId === "D1");
+    const p = await at(page, 0.5, 0.97);
     await page.mouse.click(p.x, p.y);
     await page.waitForSelector("[data-frame-pick-hint]");
     const before = (await seen(page)).undo;
