@@ -5,6 +5,7 @@ import { noteUntilArt } from "../src/demo/art-gate.ts";
 // Plot's tests have no page: this one holds what the note puts on it.
 type Bit = { textContent: string; dataset: Record<string, string>; setAttribute(): void; remove(): void };
 let standing: Bit[] = [];
+let opening = false;
 const box = { append: (bit: Bit) => void standing.push(bit) };
 const createElement = (): Bit => {
   const bit: Bit = { textContent: "", dataset: {}, setAttribute: () => {}, remove: () => void (standing = standing.filter((each) => each !== bit)) };
@@ -14,7 +15,8 @@ const note = () => standing.find((bit) => "artGate" in bit.dataset);
 beforeEach(() => {
   vi.useFakeTimers();
   standing = [];
-  vi.stubGlobal("document", { createElement, head: box, body: box });
+  opening = false;
+  vi.stubGlobal("document", { createElement, head: box, body: box, querySelector: () => (opening ? {} : null) });
   vi.stubGlobal("window", globalThis);
 });
 afterEach(() => {
@@ -41,4 +43,18 @@ it("shows on a slow load, and never for less than 200 ms", async () => {
   expect(note()).not.toBeUndefined();
   await vi.advanceTimersByTimeAsync(100);
   expect(note()).toBeUndefined();
+});
+
+it("stays away while a job opens, and for half a second after", async () => {
+  let land = () => {};
+  opening = true;
+  noteUntilArt(new Promise<void>((done) => (land = done)));
+  await vi.advanceTimersByTimeAsync(3000);
+  expect(note()).toBeUndefined();
+  opening = false;
+  await vi.advanceTimersByTimeAsync(400);
+  expect(note()).toBeUndefined();
+  await vi.advanceTimersByTimeAsync(200);
+  expect(note()).toBeDefined();
+  land();
 });
