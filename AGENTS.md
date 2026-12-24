@@ -6,6 +6,8 @@ This repo is one of three suite apps (Walkthru, Plot, Survey). Read
 `docs/suite/SUITE-RULES.md` before building any ticket: check the ticket isn't
 taken, claim it, start from the newest default branch.
 
+**PR checks:** Follow [the free check fallback](docs/suite/CI-FALLBACK.md) when GitHub cannot run.
+
 Contractor shop drawing app for Eastern DataComm.
 
 ## Current flow
