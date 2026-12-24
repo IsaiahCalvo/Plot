@@ -534,7 +534,7 @@ export async function openShareFor(job: { readonly path: string; readonly name: 
 
 /** Survey's Document access dialog over the job's Project (share-dialog.ts). */
 function openShareDialog(path: string, name: string, projectId: string): void {
-  showShareDialog({ name, projectId, save: (choice) => shareIn(path, choice) });
+  showShareDialog({ name, projectId, jobId: () => hooks?.plots().find((each) => each.path === path)?.share?.suite?.jobId ?? "", save: (choice) => shareIn(path, choice) });
 }
 
 /** Bind the bar's buttons, the rows' Share buttons and the open dialog. */
