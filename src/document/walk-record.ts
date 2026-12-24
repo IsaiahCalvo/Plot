@@ -25,6 +25,8 @@ export type WalkRecord = {
   /** The walk's id (`job.suiteJobId`); blank on a job from before Plot kept this. */
   readonly id: string;
   readonly sentAt?: string;
+  /** What the person wrote about the whole walk (`job.note`). It goes on to Survey with the job. */
+  readonly note?: string;
   /** The title of each page it brought, by `Sheet.suitePage`. */
   readonly pages: Readonly<Record<string, string>>;
   readonly devices: Readonly<Record<string, WalkSent>>;
@@ -41,6 +43,7 @@ export function parseWalks(raw: unknown, sheets: readonly Sheet[], devices: read
   const out = raw.filter(isRecord).map((one): WalkRecord => ({
     id: typeof one.id === "string" ? one.id : "",
     ...text(one, "sentAt"),
+    ...text(one, "note"),
     pages: isRecord(one.pages) ? Object.fromEntries(Object.entries(one.pages).filter((entry): entry is [string, string] => typeof entry[1] === "string")) : {},
     devices: isRecord(one.devices) ? Object.fromEntries(Object.entries(one.devices).filter((entry): entry is [string, Record<string, unknown>] => isRecord(entry[1])).map(([id, sent]) => [id, {
       ...text(sent, "tag"), ...text(sent, "tagHere"), ...text(sent, "page"), ...text(sent, "location"), ...text(sent, "note"),
@@ -74,6 +77,11 @@ export function withWalk(walks: readonly WalkRecord[] | undefined, next: WalkRec
   const before = list.find((one) => one.id === next.id);
   const merged = { ...next, pages: { ...before?.pages, ...next.pages }, devices: { ...before?.devices, ...next.devices } };
   return before ? list.map((one) => (one === before ? merged : one)) : [...list, merged];
+}
+
+/** The notes of the job's walks, for the job file Survey reads: one as it is, several under each other. */
+export function walkNotes(document: PlotDocument): string {
+  return [...new Set((document.walks ?? []).map((one) => one.note?.trim() ?? "").filter(Boolean))].join("\n\n");
 }
 
 /** What this job knows of a walk. Ids are the suite's own, so what another record says of one holds for this walk too. */

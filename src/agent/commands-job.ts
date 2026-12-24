@@ -300,7 +300,7 @@ export const JOB_COMMANDS: Command[] = [
         ...(plan.changes ? { changes: plan.changes.map(({ words, ticked, why }) => ({ words, taken: ticked, ...(why ? { why } : {}) })) } : {}),
         ...(plan.deletedHere ? { deletedHere: plan.deletedHere.map((one) => one.words) } : {}),
         ...(plan.gone ? { goneFromWalk: plan.gone } : {}),
-        ...(plan.newMedia ? { newMedia: plan.newMedia } : {}),
+        ...(plan.newMedia ? { newMedia: plan.newMedia } : {}), ...(plan.walkNote ? { walkNote: plan.walkNote } : {}),
         ...(plan.notes.length ? { notes: plan.notes } : {}),
       };
       if (plan.actions.length === 0) return { ...summary, changed: false, note: "Nothing to add: the job already has this walk." };

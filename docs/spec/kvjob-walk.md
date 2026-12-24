@@ -64,6 +64,9 @@ optional `media/*` and `library.json`. Plot reads `package.json` and the page PD
   - `building`, `floor`: the Device takes its page's. One that differs is listed in the notes.
   - `notes`, `mediaIds`: the notes become the Device's Description; its photos, audio and video stay with it.
 - `annotations[]`: Walkthru marks, drawn on the Field marks Layer. One Plot can't draw is counted in the notes.
+- `job.note`: what the person wrote about the whole walk ("Work over spring break"). Plot has no place for job notes, so
+  the review shows it, the job keeps it on the walk's record (`WalkRecord.note`), and Plot's own `.kvjob` carries it on to
+  Survey as `job.note`. Sent again unchanged, it is not shown again.
 - `notes[]`: what Walkthru says about the file (a picture page, a drawing it couldn't read).
   Plot shows them first among its own notes.
 

@@ -38,7 +38,7 @@ export type WalkPage = { readonly pageId?: string; readonly file?: string; reado
   /** A Plot page's drawing on its printed page (kvjob.ts `KvjobPagePlan`): brought in without the title block round it. */
   readonly plan?: { readonly box?: { readonly x?: number; readonly y?: number; readonly width?: number; readonly height?: number }; readonly itemLayers?: readonly unknown[]; readonly markLayers?: readonly unknown[]; readonly notes?: { readonly layer?: unknown; readonly texts?: readonly unknown[] } } };
 export type WalkItem = IncomingFieldEvidence & { readonly suiteId?: string; readonly tag?: string; readonly library?: { readonly categoryEntryId?: string; readonly typeEntryId?: string; readonly categoryName?: string; readonly typeName?: string; readonly aliases?: readonly unknown[] }; readonly pageId?: string; readonly position?: Fraction; readonly building?: string; readonly wing?: string; readonly floor?: string | number; readonly location?: string; readonly mediaIds?: readonly string[]; readonly source?: Source };
-export type WalkPackage = { readonly format?: string; readonly version?: number; readonly sourceApp?: string; readonly exportedAt?: string; readonly job?: { readonly name?: string; readonly suiteJobId?: string }; readonly pages?: readonly WalkPage[]; readonly items?: readonly WalkItem[]; readonly annotations?: readonly unknown[]; readonly media?: readonly WalkMedia[]; readonly notes?: readonly unknown[] };
+export type WalkPackage = { readonly format?: string; readonly version?: number; readonly sourceApp?: string; readonly exportedAt?: string; readonly job?: { readonly name?: string; readonly suiteJobId?: string; readonly note?: string }; readonly pages?: readonly WalkPage[]; readonly items?: readonly WalkItem[]; readonly annotations?: readonly unknown[]; readonly media?: readonly WalkMedia[]; readonly notes?: readonly unknown[] };
 export type WalkFile = { readonly pkg: WalkPackage; readonly files: Readonly<Record<string, Uint8Array>> };
 
 export type WalkPlan = {
@@ -63,6 +63,8 @@ export type WalkPlan = {
   readonly deletedHere?: readonly { readonly id: string; readonly words: string; readonly ticked: boolean }[];
   /** What the walk no longer has and this job does, in words. It stays. */
   readonly gone?: readonly string[];
+  /** The person's own note on the whole walk, when this job does not have it yet. */
+  readonly walkNote?: string;
   /** The photos, videos and voice notes the walk now has for devices this job had already. */
   readonly newMedia?: readonly NewMedia[];
   readonly notes: readonly string[];
@@ -492,7 +494,10 @@ export async function planWalkImport(document: PlotDocument, walk: WalkFile, pic
     }));
   const gone = fromWalkthru ? goneFromWalk(document, memory.record, new Set(sentNow.map((one) => one.suiteId)), new Set(keyOfPage.values())) : [];
   const notInJob = [...placed.notInJob.values()].map((one) => ({ ...one, count: one.tags.length, tags: one.tags.filter(Boolean) }));
-  if (fromWalkthru && walkId && actions.length > 0) {
+  // An older file's note is not news, and a blank one takes none away.
+  const walkNote = fromWalkthru && walkId && !older ? clean(walk.pkg.job?.note) : "";
+  const newNote = walkNote && walkNote !== memory.record?.note ? walkNote : "";
+  if (fromWalkthru && walkId && (actions.length > 0 || newNote)) {
     const landedNow = new Map(devices.map((one) => [one.suiteId, one.tag]));
     const tagHere = ({ suiteId, item }: ResentItem): string | undefined => {
       const was = memory.devices.get(suiteId);
@@ -502,6 +507,7 @@ export async function planWalkImport(document: PlotDocument, walk: WalkFile, pic
     const record: WalkRecord = {
       id: walkId,
       ...(older ? { sentAt: memory.record!.sentAt } : clean(walk.pkg.exportedAt) ? { sentAt: clean(walk.pkg.exportedAt) } : {}),
+      ...(walkNote || memory.record?.note ? { note: walkNote || memory.record?.note } : {}),
       pages: Object.fromEntries([...keyOfPage.values()].flatMap((key) => (titles.has(key) ? [[key, titles.get(key)!]] : []))),
       devices: Object.fromEntries(sentNow.filter((one) => deviceBySuite.has(one.suiteId)).map((one) => [one.suiteId, sentOf(one, tagHere(one))])),
       leftOut: [...new Set([...notInJob.filter((one) => !one.blockId && one.count > 0).map((one) => one.category), ...(memory.record?.leftOut ?? []).filter((name) => !notInJob.some((one) => one.category === name))])],
@@ -523,6 +529,7 @@ export async function planWalkImport(document: PlotDocument, walk: WalkFile, pic
     ...(resent.changes.length ? { changes: resent.changes } : {}),
     ...(deletedPages.size || deleted.rows.length ? { deletedHere: [...[...deletedPages.values()].map((one) => ({ ...one, ticked: ticks[one.id] === true })), ...deleted.rows] } : {}),
     ...(gone.length ? { gone } : {}),
+    ...(newNote ? { walkNote: newNote } : {}),
     ...(mediaHere.length ? { newMedia: mediaHere } : {}),
     notes: [...notes, ...placed.notes],
     actions,
@@ -653,10 +660,10 @@ export function leftOutSentence(plan: Pick<WalkPlan, "notInJob">): string {
 export const newMediaWords = (plan: Pick<WalkPlan, "newMedia">): string => mediaWords((plan.newMedia ?? []).flatMap((one) => one.media));
 
 /** What an import changed on devices the job had, for the message after: " 3 changes from the walk made. 2 photos added." */
-export function changedSentence(plan: Pick<WalkPlan, "changes" | "newMedia">): string {
+export function changedSentence(plan: Pick<WalkPlan, "changes" | "newMedia" | "walkNote">): string {
   const n = (plan.changes ?? []).filter((one) => one.ticked).length;
   const media = newMediaWords(plan);
-  return `${n ? ` ${n} ${n === 1 ? "change" : "changes"} from the walk made.` : ""}${media ? ` ${media} added.` : ""}`;
+  return `${n ? ` ${n} ${n === 1 ? "change" : "changes"} from the walk made.` : ""}${media ? ` ${media} added.` : ""}${plan.walkNote ? " The walk's note is kept with this job." : ""}`;
 }
 
 /** The same for a new job: how many devices came in, then what was left out. */

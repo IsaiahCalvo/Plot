@@ -15,6 +15,7 @@ import { locationOf } from "./set-schedules/table.ts";
 import { allSheets, drawingNumber } from "./sheet.ts";
 import type { Sheet } from "./sheet.ts";
 import { planToPaper, sheetViewports } from "./viewports.ts";
+import { walkNotes } from "./walk-record.ts";
 
 /**
  * The suite's job package (KAL-558 v1, KAL-617): a Plot job as a `.kvjob` zip a Survey Project opens. Each page of the
@@ -56,7 +57,9 @@ export type KvjobPackage = {
   readonly version: 1;
   readonly sourceApp: "plot";
   readonly exportedAt: string;
-  readonly job: { readonly suiteJobId: string; readonly name: string; readonly address?: string; readonly source: { readonly app: "plot"; readonly nativeId: string } };
+  readonly job: { readonly suiteJobId: string; readonly name: string; readonly address?: string;
+    /** The note of the walk the job came from, as Walkthru wrote it. */
+    readonly note?: string; readonly source: { readonly app: "plot"; readonly nativeId: string } };
   readonly pages: readonly KvjobPage[];
   readonly items: readonly KvjobItem[];
   readonly annotations: readonly KvjobAnnotation[];
@@ -168,10 +171,11 @@ export function kvjobPackage(document: PlotDocument, printed: readonly { readonl
       });
     }
   }
+  const note = walkNotes(document);
   const address = sheets.map((sheet) => text(sheet.titleBlock.address)).find(Boolean);
   return {
     format: "kalvoe.job", version: 1, sourceApp: "plot", exportedAt,
-    job: { suiteJobId: document.project.id, name: document.project.name, ...(address ? { address } : {}), source: { app: "plot", nativeId: document.project.id } },
+    job: { suiteJobId: document.project.id, name: document.project.name, ...(address ? { address } : {}), ...(note ? { note } : {}), source: { app: "plot", nativeId: document.project.id } },
     pages: pages.map((page, index) => {
       const sheet = sheetOfPage.get(index);
       return sheet && page.floor !== undefined ? { ...page, plan: pagePlan(document, sheet, page, exportedDevices, annotations) } : page;
