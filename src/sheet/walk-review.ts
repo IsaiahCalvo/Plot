@@ -137,6 +137,26 @@ export function renderWalkReviewHtml(input: { plan: WalkPlan; source: string; su
 }
 
 let mounted: HTMLElement | null = null;
+/** The picker or tick just answered: the review is built again after it, and the focus goes back there. */
+let answered: string | null = null;
+
+/**
+ * What has the focus when the review opens, so what Enter presses. Import only when nothing is left out (KAL-1005): a
+ * walk with devices left out starts on their Category's picker, so Enter can't make a job without them by accident.
+ */
+export function walkReviewStart(plan: WalkPlan): string {
+  const notNow = ".dialog-actions [data-wr-close]";
+  const leftOut = plan.notInJob.filter((one) => !one.blockId && one.count > 0);
+  if (leftOut.length > 0) {
+    const open = leftOut.find((one) => one.choices.length > 0);
+    return open ? fieldOf("pick", open.category) : notNow;
+  }
+  if (plan.actions.length > 0) return "[data-wr-import]";
+  const tick = [...(plan.changes ?? []), ...(plan.deletedHere ?? [])].find((one) => !("blocked" in one && one.blocked));
+  return tick ? fieldOf("tick", tick.id) : notNow;
+}
+
+const fieldOf = (kind: "pick" | "tick", value: string): string => `[data-wr-${kind}="${value.replaceAll("\\", "\\\\").replaceAll('"', '\\"')}"]`;
 
 export function closeWalkReview(): void {
   mounted?.remove();
@@ -169,12 +189,14 @@ export function openWalkReview(input: {
   const dismiss = (): void => {
     if (mounted !== root || go?.getAttribute("aria-busy") === "true") return;
     closeWalkReview();
+    answered = null;
     input.onClose();
   };
   const ticks = root.querySelectorAll<HTMLInputElement>("[data-wr-tick]");
   /** Work the plan out again on a changed answer; nothing else may change meanwhile. */
-  const answer = (run: Promise<void> | undefined): void => {
+  const answer = (field: string, run: Promise<void> | undefined): void => {
     if (!run) return;
+    answered = field;
     if (go) go.disabled = true;
     [...selects, ...ticks].forEach((field) => { field.disabled = true; });
     void run.catch((error) => {
@@ -183,8 +205,8 @@ export function openWalkReview(input: {
       input.onError(error);
     });
   };
-  selects.forEach((select) => select.addEventListener("change", () => answer(input.onPick?.(select.dataset.wrPick ?? "", select.value))));
-  ticks.forEach((tick) => tick.addEventListener("change", () => answer(input.onTick?.(tick.dataset.wrTick ?? "", tick.checked))));
+  selects.forEach((select) => select.addEventListener("change", () => answer(fieldOf("pick", select.dataset.wrPick ?? ""), input.onPick?.(select.dataset.wrPick ?? "", select.value))));
+  ticks.forEach((tick) => tick.addEventListener("change", () => answer(fieldOf("tick", tick.dataset.wrTick ?? ""), input.onTick?.(tick.dataset.wrTick ?? "", tick.checked))));
   go?.addEventListener("click", () => {
     if (go?.getAttribute("aria-busy") === "true") return;
     go.setAttribute("aria-busy", "true");
@@ -213,5 +235,8 @@ export function openWalkReview(input: {
       dismiss();
     }
   });
-  (go ?? root.querySelector<HTMLElement>("[data-wr-close]"))?.focus();
+  const back = answered ? root.querySelector<HTMLElement>(answered) : null;
+  answered = null;
+  if (back) back.focus({ preventScroll: true });
+  else root.querySelector<HTMLElement>(walkReviewStart(input.plan))?.focus();
 }

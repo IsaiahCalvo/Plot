@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import { blockForItem, categoryMatch, plainBlocks } from "../src/document/field-changes.ts";
 import { createProject, type PlotDocument } from "../src/document/model.ts";
 import { addedSentence, leftOutSentence, leftOutWords, planWalkImport, readWalkFile } from "../src/document/walk-import.ts";
-import { renderWalkReviewHtml } from "../src/sheet/walk-review.ts";
+import { renderWalkReviewHtml, walkReviewStart } from "../src/sheet/walk-review.ts";
 
 const src = (nativeId: string) => ({ app: "walkthru", nativeId });
 
@@ -90,5 +90,25 @@ describe("a walk's review starts filled in (KAL-1005)", () => {
     expect(plan.notInJob[0]).toMatchObject({ category: "Camera", count: 6 });
     expect(plan.notInJob[0]!.block).toBeUndefined();
     expect(leftOutWords(plan)).toBe("6 Cameras");
+  });
+
+  it("starts on what is left out, so Enter doesn't import without it", async () => {
+    // Everything has a Block: Enter imports.
+    expect(walkReviewStart(await planWalkImport(job(), await walkOf(tester)))).toBe("[data-wr-import]");
+    // The Network drops are left out: the focus is on their picker.
+    const some = await planWalkImport(job(), await walkOf(tester), { "Network drop": "" });
+    expect(leftOutWords(some)).toBe("5 Network drops");
+    expect(walkReviewStart(some)).toBe('[data-wr-pick="Network drop"]');
+    // A name with a quote in it still finds its picker.
+    expect(walkReviewStart(await planWalkImport(job(), await walkOf({ 'The "big" one': 2 })))).toBe('[data-wr-pick="The \\"big\\" one"]');
+    // Nothing to do: the way out.
+    const empty = await planWalkImport(job(), await walkOf({}));
+    expect(walkReviewStart({ ...empty, actions: [] })).toBe(".dialog-actions [data-wr-close]");
+  });
+
+  it("names each Block by its name and its code, not the code alone", async () => {
+    const html = renderWalkReviewHtml({ plan: await planWalkImport(job(), await walkOf(tester)), source: "Filled walk" });
+    expect(html).toContain(">Card reader (CR)</option>");
+    expect(html).not.toContain(">CR</option>");
   });
 });

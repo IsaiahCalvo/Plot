@@ -54,7 +54,8 @@ optional `media/*` and `library.json`. Plot reads `package.json` and the page PD
       not the Category's name, so Survey can match its Template by either. A Device added in Plot
       takes the alias when all the aliased Devices of its Category share one; one swapped to a
       Block of another Category loses it.
-    - What is left out is counted beside the Import button and in the message after the import.
+    - What is left out is counted beside the Import button and in the message after the import. While any
+      device would be left out, the review opens with the focus on that Category's menu, not on Import.
   - `pageId`, `position {x, y}`: the spot, 0 to 1 from the top left of the page upright, before
     its `/Rotate` turn (Walkthru's canonical `x_pct`, `y_pct`, as Survey reads them). Plot turns
     it to the page as it shows (`shownSpot`: a 90° page takes `x, y` to `1 - y, x`) and places
