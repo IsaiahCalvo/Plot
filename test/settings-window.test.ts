@@ -1,7 +1,8 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { renderFileMenuHtml } from "../src/sheet/chrome-ui.ts";
 import { setAccountSource } from "../src/shell/head-menus.ts";
-import { drawingHtml, generalHtml, settingsSections, settingsWindowHtml } from "../src/shell/settings-window.ts";
+import { annotationsHtml } from "../src/shell/settings-annotations.ts";
+import { generalHtml, settingsSections, settingsWindowHtml } from "../src/shell/settings-window.ts";
 
 // Settings (docs/suite/SUITE-RULES.md "Settings"): General first (Profile, Display, then the
 // account, as Survey's General, KAL-907), Plot's own tool settings next, and no Subscription,
@@ -12,13 +13,13 @@ const titles = (html: string): string[] => [...html.matchAll(/<h3 class="setting
 afterEach(() => setAccountSource(() => ({ available: false, email: null })));
 
 describe("the Settings window", () => {
-  it("lists General first, then Plot's drawing settings, and leaves Subscription out", () => {
-    expect(settingsSections().map((one) => one.label)).toEqual(["General", "Drawing", "Connected services"]);
+  it("lists Survey's sections in Survey's order, and leaves Subscription out (KAL-1001 E6, E7, E8)", () => {
+    expect(settingsSections().map((one) => one.label)).toEqual(["General", "Annotations", "Connected services", "Crash reports", "Privacy"]);
     const html = settingsWindowHtml();
     expect(html).toContain('data-rail-window-pop="settings"');
     expect(html).toContain(">Settings</h2>");
     expect(html).not.toMatch(/Subscription/);
-    expect(html.indexOf('data-settings-tab="general"')).toBeLessThan(html.indexOf('data-settings-tab="drawing"'));
+    expect(html.indexOf('data-settings-tab="general"')).toBeLessThan(html.indexOf('data-settings-tab="annotations"'));
     expect(html).toMatch(/data-settings-tab="general"[^>]*>/);
     expect(html).toMatch(/aria-selected="true" tabindex="0" data-settings-tab="general"/);
   });
@@ -49,16 +50,21 @@ describe("the Settings window", () => {
     expect(html).toContain("Light, dark, or the same as this device. Saved on this device.");
     // Inside the round-5 Settings shell, in the General pane.
     const shell = settingsWindowHtml();
-    const general = shell.slice(shell.indexOf('data-settings-pane="general"'), shell.indexOf('data-settings-pane="drawing"'));
+    const general = shell.slice(shell.indexOf('data-settings-pane="general"'), shell.indexOf('data-settings-pane="annotations"'));
     expect(general).toContain('data-appearance="system"');
   });
 
-  it("Drawing holds the minimap, Tool sets and Keyboard shortcuts, in Survey's rows", () => {
-    const html = drawingHtml();
-    expect(html).toContain('class="settings-btn" data-settings-act="tool-sets">Open<');
+  it("Annotations holds Survey's drawing rows, then the minimap switch, Tool sets and Keyboard shortcuts", () => {
+    const html = annotationsHtml();
+    expect(titles(html)).toEqual(["Drawing", "Tools"]);
+    expect([...html.matchAll(/settings-row-name"[^>]*>([^<]+)</g)].map((m) => m[1])).toEqual(["Snapping", "Snap to the drawing", "Shift snap angle", "Units", "Minimap", "Tool sets", "Keyboard shortcuts"]);
+    expect(html).toContain("Shift+S also turns it on and off. Hold Alt while dragging to skip it once.");
+    expect(html).toMatch(/role="switch" aria-checked="true"[^>]*data-settings-switch="snapping"/);
+    expect(html).toMatch(/role="switch"[^>]*data-settings-switch="minimap"/);
+    expect(html).toMatch(/data-settings-choice="snap-angle" data-value="15" aria-pressed="true" aria-label="15 degrees">15°</);
+    expect(html).toMatch(/data-settings-choice="units" data-value="imperial" aria-pressed="true">Imperial</);
     expect(html).not.toContain("p-btn");
-    expect(html).toContain('data-settings-minimap="on"');
-    expect(html).toContain('data-settings-act="tool-sets"');
+    expect(html).toContain('class="settings-btn" data-settings-act="tool-sets">Open<');
     expect(html).toContain('data-settings-act="shortcuts"');
   });
 });

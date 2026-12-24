@@ -149,6 +149,9 @@ const APPLE = typeof navigator === "object" && /Mac|iPod|iPhone|iPad/.test(navig
 /** How the platform's command key reads: "Ctrl", or "⌘" on a Mac ("Ctrl wheel" zooms). */
 export const MOD_TEXT = APPLE ? "⌘" : "Ctrl";
 
+/** Shift in a sentence or a name, written out. */
+export const SHIFT_TEXT = "Shift";
+
 /**
  * A sentence that names keys the Windows way ("Ctrl+Z takes it back", "Alt+Down opens a list"),
  * as the platform says them: ⌘Z and ⌥Down on a Mac (Apple's style guide writes the symbol
@@ -222,6 +225,30 @@ export function bindingText(binding: string): string {
 /** The shortcut as a tooltip or menu shows it: its first key. */
 export function keyText(id: ShortcutId): string {
   return bindingText(KEYMAP[id].keys[0]);
+}
+
+/** The caps of one binding, each key written out as Survey's list and hints write them: "Ctrl", "Shift", "G". */
+const CAP_WORDS: Readonly<Record<string, string>> = {
+  Delete: "Delete", Backspace: "Backspace", Escape: "Esc", Enter: "Enter", Space: "Space", PageDown: "Page Down", PageUp: "Page Up",
+  Equal: "+", Minus: "-", ArrowUp: "Up", ArrowDown: "Down", ArrowLeft: "Left", ArrowRight: "Right", Semicolon: ";", ContextMenu: "Menu",
+};
+
+export function keyCaps(binding: string): string[] {
+  const { mods, key } = pressOf(binding);
+  const caps: string[] = [];
+  if (mods.has("$mod")) caps.push(MOD_TEXT);
+  if (mods.has("Control")) caps.push("Ctrl");
+  if (mods.has("Alt")) caps.push("Alt");
+  if (mods.has("Shift")) caps.push("Shift");
+  const bare = key.replace(/^(Key|Digit|Numpad)(?=.)/, "");
+  caps.push(CAP_WORDS[key] ?? (bare.length === 1 ? bare.toUpperCase() : bare));
+  return caps;
+}
+
+/** One key of a shortcut in a sentence: "Shift+S also turns it on and off." */
+export function keyInWords(id: ShortcutId, index = 0): string {
+  const keys = KEYMAP[id].keys as readonly string[];
+  return keyCaps(keys[index] ?? keys[0]!).join("+");
 }
 
 /** Every shown key of a shortcut, for the shortcut sheet: "Ctrl Y, Ctrl ⇧ Z". */

@@ -72,7 +72,7 @@ import { focusDeskForKeys, installTabStart } from "./shell/tab-start.ts";
 import { fieldAtRest, installFieldRest, showSavedInFieldAtRest } from "./shell/field-rest.ts";
 import { installRevisionList } from "./shell/revisions-list.ts";
 import { NOTES_ROOM_IN } from "./sheet/notes-spot.ts";
-import { calibrate, clearCalibrate } from "./sheet/calibrate-ui.ts";
+import { calibrate, calibrateUnits, clearCalibrate } from "./sheet/calibrate-ui.ts";
 import { deskScaleLabel, liveCamFor, liveExtraViewport, liveViewScaleLabel, nearestStandardScale } from "./sheet/live-viewport.ts";
 import { forgetNotesSettle, giveUpNotesSettle, notesAwaitSettle, pickNotesCorner, settleNotesSpot } from "./sheet/notes-settle.ts";
 import { GENERAL_NOTES_WIDTH_IN } from "./document/general-notes.ts";
@@ -259,6 +259,7 @@ import { TOOL_LETTERS } from "./shell/tool-labels.ts";
 import { hitAt } from "./document/select.ts";
 import { commandPrompt, currentDrawSession, isDrafting, finishDraw, finishStandingRun, isDrawTool, isTraceMode, resetDrawSession, setPolarLock, setSnapping, type DrawCommit, type DeskTool } from "./sheet/draw-ui.ts";
 import { DEFAULT_SNAP_KINDS_OFF, setSnapKindsOff } from "./document/snap-curves.ts";
+import { setShiftStepDeg } from "./document/geom.ts";
 import { nextMatchTarget } from "./sheet/match-line-panel.ts";
 import { bindAnnotate } from "./sheet/annotate-wire.ts";
 import { installChoiceKeys } from "./shell/choice-keys.ts";
@@ -394,16 +395,17 @@ import { plainLoadWords } from "./shell/load-failure.ts";
 import { takeOAuthIntent } from "./suite/oauth-intent.ts";
 import { deviceJobsImporter } from "./suite/device-jobs.ts";
 import { showExpiredLink, showOAuthReturnError, bindShareButtons, bindCopyButtons, bindSuiteLanding, createShareHtml, createShareLink, landingAccount, openShareFor, openSignIn, openConnectedAccounts, fillConnectedServices, resetCreateShare, landingRows, copyHere, lastEditOwed, sendLastEdits, sendShared, signOutNow, startSuiteLanding, suiteAvailable, suiteDialogNow } from "./suite/suite-main.ts";
-import { deleteAccount as deleteSuiteAccount, downloadAccountData, onSuiteChange, refreshSuite, saveProfileName, suiteRpc, suiteSession, suiteState } from "./suite/suite-account.ts";
+import { deleteAccount as deleteSuiteAccount, downloadAccountData, onSuiteChange, refreshSuite, savePasswordAndName, saveProfileName, sendResetLink, suiteRpc, suiteSession, suiteState } from "./suite/suite-account.ts";
 import { plotFileKey, canEdit as canEditSuiteProject } from "./suite/suite-jobs.ts";
 import { downloadSuiteTransfer, uploadSuiteTransfer, readSuiteTransfer, transferUrl, listProjectCrossAppAssets, downloadSurveyAsset, usesSurveyPdf, type CrossAppAsset, type TransferTarget } from "./suite/suite-transfer.ts";
 import { fetchWalkTransfer, readWalkTransfer, walkTransferJobId, walkTransferNames, type WalkTransfer } from "./suite/walk-transfer.ts";
-import { installClientErrorReporter } from "./suite/client-errors.ts";
+import { installClientErrorReporter, installCrashLog } from "./suite/client-errors.ts";
 import { installHeadMenus, setAccountSource, type ExportFormat } from "./shell/head-menus.ts";
 import { openExportPdfDialog, type ExportChoice, type ExportKind } from "./shell/export-pdf-dialog.ts";
 import { printPdf } from "./shell/print-pdf.ts";
 import { exportFileName, exportPageCount, exportPageOf, pagesWithMarks, withoutMarks } from "./document/export-pages.ts";
-import { installSettingsWindow, openSettings } from "./shell/settings-window.ts";
+import { installSettingsWindow, openSettings, restoreSettingsForm } from "./shell/settings-window.ts";
+import { loadCompany } from "./shell/settings-company.ts";
 import { markPlotBuild, plotBuild } from "./shell/build-id.ts";
 import { openShortcutSheet } from "./shell/shortcuts.ts";
 import { bindMenuGlide } from "./shell/menu-glide.ts";
@@ -5824,6 +5826,7 @@ function bind(): void {
   bindHomeLibrary(document);
   if (!state.document) fillHomePreviews(document);
   bindSuiteLanding(document);
+  restoreSettingsForm();
   bindSheetButtons(document);
   document.querySelector("[data-rename-sheet]")?.addEventListener("click", () => {
     closeChromeMenus();
@@ -12324,6 +12327,8 @@ function installHeaderAccount(): void {
     toolSets: () => setChromeState({ flyout: "g-sets" }),
     connected: (pane) => fillConnectedServices(pane),
     saveName: (first, last) => saveProfileName(first, last),
+    savePassword: (input) => savePasswordAndName(input),
+    resetLink: (email, captchaToken) => sendResetLink(email, captchaToken),
     deleteAccount: () => deleteAccountAndLeave(),
     downloadMyData: (onProgress) => downloadAccountData(onProgress),
   });
@@ -12332,6 +12337,7 @@ function installHeaderAccount(): void {
 async function bootSteps(): Promise<void> {
   watchDragCursor();
   void loadVendorArt(() => render());
+  installCrashLog();
   if (!(globalThis as { plotSuiteOff?: boolean }).plotSuiteOff) installClientErrorReporter(suiteRpc);
   const callback = new URL(window.location.href);
   const oauthError = new URLSearchParams(callback.hash.slice(1)).has("error") || callback.searchParams.has("error");
@@ -12344,7 +12350,15 @@ async function bootSteps(): Promise<void> {
   // Read again each time the account's lists are read (sign-in, return to the tab, the minute's refresh),
   // so a label added on another device shows here too.
   let marksReadFor: unknown = null;
+  let companyReadFor: string | null = null;
   onSuiteChange((next) => {
+    // Read once per account, so Settings > Company is there before Settings opens.
+    if ((next.online || !next.userId) && companyReadFor !== next.userId) {
+      companyReadFor = next.userId;
+      void loadCompany(next.userId).then((read) => {
+        if (!read) companyReadFor = null;
+      });
+    }
     if (!next.userId) {
       marksReadFor = null;
       void syncAccountMarks(null);
@@ -12632,6 +12646,8 @@ function provideSlots(): void {
     showSnapping(toolSettings().snapOff !== true);
     setSnapKindsOff(toolSettings().snapKindsOff ?? DEFAULT_SNAP_KINDS_OFF);
     setTracking(trackingSettings(toolSettings()));
+    setShiftStepDeg(toolSettings().shiftStepDeg);
+    calibrateUnits.units = toolSettings().units ?? "imperial";
     if (isPaintTool(state.tool)) {
       state.stroke = paintForTool(toolSettings(), state.tool).stroke;
     }

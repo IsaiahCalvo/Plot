@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { setAccountSource, type AccountView } from "../src/shell/head-menus.ts";
-import { cancelEditProfile, deleteAccountFlow, downloadMyDataFlow, drawingHtml, generalHtml, installSettingsWindow, saveEditProfile, setDeleteAccountDialogs, startEditProfile, typeProfileName } from "../src/shell/settings-window.ts";
+import { cancelEditProfile, deleteAccountFlow, downloadMyDataFlow, generalHtml, installSettingsWindow, saveEditProfile, setDeleteAccountDialogs, startEditProfile, typeProfileName } from "../src/shell/settings-window.ts";
 import { homeConfirm, homeTypedConfirm } from "../src/shell/home-dialog.ts";
 import { profileNameMetadata, profileNameParts, profileNameProblem } from "../src/suite/profile-name.ts";
 import {
@@ -116,7 +116,7 @@ describe("Settings > General, Survey's layout (KAL-907)", () => {
     expect(titles(html)).toEqual(["Profile", "Display", "Account"]);
     expect(html).not.toContain("Browser jobs");
     const account = html.slice(html.indexOf(">Account<"));
-    expect(account).toMatch(/<span class="settings-row-name">Your data<\/span><span class="settings-row-hint">One ZIP file with your Plot jobs and the jobs saved in this browser, /);
+    expect(account).toMatch(/<span class="settings-row-name">Your data<\/span><span class="settings-row-hint">One ZIP file with your Survey documents, Plot jobs and Walkthru walks, /);
     expect(account).toMatch(/<button type="button" class="settings-btn" data-settings-act="download-my-data">Download my data<\/button>/);
     expect(account).not.toContain("data-download-browser-jobs");
     // Your data first, then Sign out, as Survey.
@@ -188,12 +188,6 @@ describe("Settings > General, Survey's layout (KAL-907)", () => {
     }
   });
 
-  it("Drawing keeps Plot's own settings, in Survey's rows and buttons", () => {
-    const html = drawingHtml();
-    expect(html).toMatch(/<div class="settings-row"><div class="settings-row-words"><span class="settings-row-name">Minimap<\/span>/);
-    expect(html).toMatch(/class="settings-row settings-action-row"><div class="settings-row-words"><span class="settings-row-name">Tool sets<\/span>/);
-    expect(html).toContain('class="settings-btn" data-settings-act="shortcuts">Open<');
-  });
 });
 
 describe("Settings > General, Survey's sizes (AccountSettings.css, ButtonGroup.css)", () => {
@@ -301,7 +295,7 @@ describe("Settings > General > Account > Delete account (KAL-907, Survey's)", ()
     expect(DELETE_ACCOUNT_PROMPT.confirm).toBe("Continue");
     expect(DELETE_ACCOUNT_CONFIRM).toEqual({
       title: "Delete account?",
-      message: "This cannot be undone. Your account and its data will be removed and you will be signed out.",
+      message: "This can't be undone. Your account and its data will be removed and you will be signed out.",
       confirm: "Delete account",
     });
     expect(isAccountDeletionConfirmed(" DELETE ")).toBe(true);
@@ -477,7 +471,7 @@ describe("Settings > General > Account > Your data (KAL-907, Survey's Download m
 
   it("the row: Survey's words, the hint lists what the ZIP holds, before Sign out", () => {
     const account = hostedGeneral().slice(hostedGeneral().indexOf(">Account<"));
-    expect(account).toContain('<div class="settings-row settings-action-row" data-pref-row="your-data"><div class="settings-row-words"><span class="settings-row-name">Your data</span><span class="settings-row-hint">One ZIP file with your Plot jobs and the jobs saved in this browser, your Survey documents, annotations, issues, survey photos and audio, your Walkthru walks, and account details.</span></div><div class="settings-row-value"><button type="button" class="settings-btn" data-settings-act="download-my-data">Download my data</button></div></div>');
+    expect(account).toContain('<div class="settings-row settings-action-row" data-pref-row="your-data"><div class="settings-row-words"><span class="settings-row-name">Your data</span><span class="settings-row-hint">One ZIP file with your Survey documents, Plot jobs and Walkthru walks, with their marks, photos and audio, and your account details. <a class="settings-text-link" href="https://kalvoe.com/privacy" target="_blank" rel="noopener noreferrer">Privacy policy</a></span></div><div class="settings-row-value"><button type="button" class="settings-btn" data-settings-act="download-my-data">Download my data</button></div></div>');
     // Not on a Plot that isn't hosted.
     expect(generalHtml(signedIn)).not.toContain("download-my-data");
   });

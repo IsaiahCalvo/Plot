@@ -41,7 +41,7 @@ export const DELETE_ACCOUNT_PROMPT = {
 /** The second dialog, Survey's last word before the call. */
 export const DELETE_ACCOUNT_CONFIRM = {
   title: "Delete account?",
-  message: "This cannot be undone. Your account and its data will be removed and you will be signed out.",
+  message: "This can't be undone. Your account and its data will be removed and you will be signed out.",
   confirm: "Delete account",
 } as const;
 

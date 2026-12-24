@@ -17,6 +17,7 @@ import { SURVEY_ORIGIN, SURVEY_URL, SURVEY_KEY } from "./suite-config.ts";
 import { authWords, companyDomainFrom, companySignInWords, isNoAnswer, noAnswerWords, noteCompanyAttempt, termsAccepted, type AuthAct } from "./auth-flow.ts";
 import { microsoftGraphScopes } from "./microsoft-scopes.ts";
 import { profileNameMetadata, profileNameParts, profileNameProblem } from "./profile-name.ts";
+import { currentPasswordProblem, onlyNameSavedWords, savedWords } from "./password-change.ts";
 import { requestAccountDeletion } from "./account-deletion.ts";
 import { downloadMyData, saveZipFile, type ExportProgress } from "./account-export.ts";
 import { deviceJobsReader } from "./device-jobs.ts";
@@ -75,6 +76,11 @@ export async function suiteRpc(name: string, args: Record<string, unknown>): Pro
 /** One call to a Survey edge function as the signed-in Kal Voe account (Google Drive rides sheet-sync). */
 export async function suiteFunction(name: string, body: Record<string, unknown>) {
   return suite().functions.invoke(name, { body });
+}
+
+/** One table of Survey's, read with the caller's own rights. */
+export function suiteTable(name: string) {
+  return suite().from(name);
 }
 
 export async function suiteSession() {
@@ -207,14 +213,51 @@ export async function saveProfileName(first: string, last: string): Promise<{ pr
   } catch (error) {
     return { problem: saveNameWords(error instanceof Error ? error.message : String(error)) };
   }
-  let mailed = false;
+  return { message: savedWords(["name"], await mailProfileChange(["name"])) };
+}
+
+/** Survey emails the owner what changed. The change stands without the mail. */
+async function mailProfileChange(changedFields: readonly string[]): Promise<boolean> {
   try {
-    const { error } = await suite().functions.invoke("send-profile-change-notification", { body: { changedFields: ["name"] } });
-    mailed = !error;
+    const { error } = await suite().functions.invoke("send-profile-change-notification", { body: { changedFields } });
+    return !error;
   } catch {
-    // The name is saved; only the confirmation email is missing.
+    return false;
   }
-  return { message: mailed ? "Your name has been updated successfully. A confirmation email has been sent." : "Your name has been updated successfully." };
+}
+
+/**
+ * Save a new password, and the name with it when that changed too, as Survey's Edit profile does. The current
+ * password is asked of the server first: being signed in alone must not let someone at an open computer change
+ * it. The database then takes a new one only from a session that asked (begin_auth_change).
+ */
+export async function savePasswordAndName(input: { current: string; next: string; name: { first: string; last: string } | null; captchaToken?: string }): Promise<{ problem: string } | { message: string }> {
+  if (!state.email) return { problem: "Sign in again, then change your password." };
+  if (globalThis.navigator?.onLine === false) return { problem: noAnswerWords("change your password") };
+  try {
+    const { error } = await answered(suite().auth.signInWithPassword(signInCredentials(state.email, input.current, input.captchaToken)));
+    if (error) return { problem: currentPasswordProblem(error) };
+  } catch (error) {
+    return { problem: currentPasswordProblem(error) };
+  }
+  const changed: string[] = [];
+  if (input.name) {
+    try {
+      const { data, error } = await suite().auth.updateUser({ data: profileNameMetadata(input.name.first, input.name.last) });
+      if (error) return { problem: saveNameWords(error.message) };
+      if (data.user) showAccount(data.user);
+      changed.push("name");
+    } catch (error) {
+      return { problem: saveNameWords(error instanceof Error ? error.message : String(error)) };
+    }
+  }
+  const problem = await authCall("change your password", async () => {
+    const asked = await suite().rpc("begin_auth_change", { p_action: "password" });
+    return asked.error ? asked : suite().auth.updateUser({ password: input.next, current_password: input.current });
+  });
+  if (problem) return { problem: changed.length ? onlyNameSavedWords(problem) : problem };
+  changed.push("password");
+  return { message: savedWords(changed, await mailProfileChange(changed)) };
 }
 
 /** Read the auth store again when an existing tab returns to the foreground. */

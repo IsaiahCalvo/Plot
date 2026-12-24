@@ -30,7 +30,7 @@ export const ACCOUNT_EXPORT_FAILED = "Your data couldn't be downloaded.";
 /** The row, in Survey's words, listing what Plot's ZIP holds. */
 export const YOUR_DATA_ROW = {
   title: "Your data",
-  hint: "One ZIP file with your Plot jobs and the jobs saved in this browser, your Survey documents, annotations, issues, survey photos and audio, your Walkthru walks, and account details.",
+  hint: "One ZIP file with your Survey documents, Plot jobs and Walkthru walks, with their marks, photos and audio, and your account details.",
   button: "Download my data",
 } as const;
 
