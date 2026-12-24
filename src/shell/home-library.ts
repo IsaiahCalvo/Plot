@@ -7,6 +7,7 @@ import { libraryHay, libraryWords } from "../sheet/typicals-pane.ts";
 import { compareTypicals, TYPICAL_KIND_INFO, typicalCode, type Typical } from "../document/typicals.ts";
 import { blockFigureKey, figureSvg } from "../sheet/figures.ts";
 import { currentLibrary } from "../sheet/typicals-library-client.ts";
+import { homeEmptyStateHtml, searchedFor } from "./home-docs.ts";
 
 /**
  * Home's Blocks and Typicals, laid out as Survey's Templates (KAL-907): the
@@ -77,7 +78,7 @@ function panesHtml(kind: Kind, input: { entries: readonly Entry[]; groups: reado
     <section class="home-card home-detail" aria-label="${name}">
       <div class="home-cols is-${kind}" role="presentation"><span></span>${input.columns.map((column) => `<span>${column}</span>`).join("")}</div>
       <ul class="home-rows" aria-label="${name}">${input.entries.map((entry) => entry.row).join("")}</ul>
-      <p class="landing-empty-note home-pad" data-library-empty ${input.entries.some((entry) => !input.category || entry.category === input.category) ? "hidden" : ""} role="status">No matching ${name.toLowerCase()}.</p>
+      ${libraryNoneHtml(name, input.entries.some((entry) => !input.category || entry.category === input.category))}
     </section>
     <div class="home-card home-side-preview" data-home-library-pane>${input.preview}</div>
   </div>`;
@@ -196,9 +197,15 @@ function redrawWhenArt(pane: HTMLElement, kind: Kind): void {
   });
 }
 
+/** What a list says when its search or group leaves no row: the words typed and the way back (KAL-1003). */
+export function libraryNoneHtml(name: string, hidden: boolean): string {
+  return `<div data-library-empty${hidden ? " hidden" : ""}>${homeEmptyStateHtml({ glyph: "sSearch", line: `No ${name.toLowerCase()} match your search`, description: " ", secondary: { label: "Clear search", attr: "data-library-clear-search" }, pad: 48 })}</div>`;
+}
+
 /** The head's search field and the page's groups narrow the rows, on every Home list that carries them. */
 export function filterHomeRows(page: ParentNode): void {
-  const words = libraryWords(page.ownerDocument?.querySelector<HTMLInputElement>("[data-home-filter]")?.value ?? "");
+  const typed = page.ownerDocument?.querySelector<HTMLInputElement>("[data-home-filter]")?.value ?? "";
+  const words = libraryWords(typed);
   const current = page.querySelector<HTMLElement>("[data-library-category][aria-pressed='true']")?.dataset.libraryCategory ?? "";
   let count = 0;
   for (const entry of page.querySelectorAll<HTMLElement>("[data-library-entry]")) {
@@ -206,7 +213,12 @@ export function filterHomeRows(page: ParentNode): void {
     if (!entry.hidden) count++;
   }
   const empty = page.querySelector<HTMLElement>("[data-library-empty]");
-  if (empty) empty.hidden = count > 0;
+  if (!empty) return;
+  empty.hidden = count > 0;
+  const said = empty.querySelector<HTMLElement>(".home-empty-note");
+  if (said) said.textContent = typed.trim() ? searchedFor(typed) : "This group is empty.";
+  const clear = empty.querySelector<HTMLElement>("[data-library-clear-search]");
+  if (clear) clear.hidden = !typed.trim();
 }
 
 export function bindHomeLibrary(root: ParentNode): void {
@@ -215,6 +227,12 @@ export function bindHomeLibrary(root: ParentNode): void {
   doc?.querySelector<HTMLInputElement>("[data-home-filter]")?.addEventListener("input", () => {
     const now = doc.querySelector<HTMLElement>("[data-home-page]");
     if (now) filterHomeRows(now);
+  });
+  page?.querySelector<HTMLButtonElement>("[data-library-clear-search]")?.addEventListener("click", () => {
+    const field = doc?.querySelector<HTMLInputElement>("[data-home-filter]");
+    if (field) field.value = "";
+    filterHomeRows(page);
+    field?.focus({ preventScroll: true });
   });
   for (const section of root.querySelectorAll<HTMLElement>("[data-home-library]")) {
     const kind = section.dataset.homeLibrary as Kind;

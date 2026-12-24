@@ -21,6 +21,7 @@ import { icon } from "../shell/icons.ts";
 import { beginTypical, canEdit, currentLibrary, say, send, settleTypical, showTypical, typicalsDocument } from "./typicals-bind.ts";
 import { typicalsPaneState } from "./typicals-pane.ts";
 import { readTypicalPicture } from "./typical-picture.ts";
+import { failureWords } from "../vendor/survey-feel/failureWords.js";
 
 /**
  * The New Typical window. He says what the device has, three ways at once:
@@ -369,7 +370,7 @@ function addBlank(picture: File | null): void {
       .then((image) => {
         if (image) send({ type: "editTypical", typicalId: id, patch: { drawing: image } }, "Picture set on the new Typical");
       })
-      .catch((error: unknown) => say(error instanceof Error ? error.message : "Plot can't read that file"));
+      .catch((error: unknown) => say(failureWords("Plot can't read that file", error)));
   }
   requestAnimationFrame(() => document.querySelector<HTMLElement>('[data-ty-key="subtitle"]')?.focus({ preventScroll: true }));
 }

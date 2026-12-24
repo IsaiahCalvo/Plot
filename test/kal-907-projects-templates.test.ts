@@ -80,7 +80,7 @@ describe("Projects: the page head is Survey's and never changes on a pick", () =
     expect(matchingHomeProjects(projects, "").length).toBe(2);
     expect(projectsHtml(projects, null, "local")).toContain('data-home-project="local-drawings"');
     expect(projectsHtml(projects, null, "local")).not.toContain('data-home-project="p2"');
-    expect(projectsHtml(projects, null, "zzz")).toContain("No projects match your search.");
+    expect(projectsHtml(projects, null, "zzz")).toContain("No projects match your search");
     const searched = renderLandingDeskHtml({ destination: "projects", projects, projectQuery: "local" });
     expect(headOf(searched)).toContain('value="local"');
     expect(searched).not.toContain('data-home-project="p2"');

@@ -1,4 +1,5 @@
 import { readSnapshot } from "./move-read.ts";
+import { failureWords } from "../vendor/survey-feel/failureWords.js";
 
 /** The file's name: plot-jobs-<year>-<month>-<day>.json, in this device's own date. */
 export function jobsFileName(now = new Date()): string {
@@ -29,7 +30,7 @@ export async function downloadJobs(status: HTMLElement): Promise<void> {
     status.textContent = "Downloaded your jobs as a file.";
     status.dataset.tone = "good";
   } catch (error) {
-    status.textContent = `Couldn't save the file: ${error instanceof Error ? error.message : String(error)}`;
+    status.textContent = failureWords("Couldn't save the file", error);
     status.dataset.tone = "bad";
   }
 }

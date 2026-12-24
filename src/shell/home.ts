@@ -8,6 +8,7 @@ import type { LandingPlot } from "../sheet/chrome-ui.ts";
 import { libraryWords } from "../sheet/typicals-pane.ts";
 import { icon, type IconName } from "./icons.ts";
 import { DOCS_VIEWS, docsNavCountPlacement, type DocsCounts, type DocsView } from "./home-docs-nav.ts";
+import { homeEmptyStateHtml, searchedFor } from "./home-docs.ts";
 
 export { DOCS_NAV_OPEN_KEY, docsNavOpenNow, docsViewCounts, inDocsView, readDocsView, toggleDocsNav, type DocsCounts, type DocsView } from "./home-docs-nav.ts";
 export { bindHomeLibrary, homeBlocksHtml, countHtml, homeCount, homeLibraryCountText, homeListHeadHtml, homeTypicalsHtml, libraryEntryMatches } from "./home-library.ts";
@@ -377,7 +378,7 @@ export function matchingHomeProjects(projects: readonly HomeProject[], query = "
  */
 export function projectsHtml(projects: readonly HomeProject[], selectedId: string | null = null, query = ""): string {
   const shown = orderedHomeProjects(matchingHomeProjects(projects, query));
-  if (!shown.length && projects.length) return `<p class="landing-empty-note home-pad" role="status">No projects match your search.</p>`;
+  if (!shown.length && projects.length) return homeEmptyStateHtml({ glyph: "sSearch", line: "No projects match your search", description: searchedFor(query), secondary: { label: "Clear search", attr: "data-home-projects-clear-search" }, pad: 48 });
   return `<ul class="home-list" aria-label="Projects">
     ${shown.map((project) => projectRowHtml(project, project.id === selectedId, !query.trim())).join("")}
   </ul>`;

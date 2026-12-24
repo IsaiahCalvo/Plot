@@ -1,4 +1,5 @@
 import { homeDialogEsc as esc, openHomeDialog } from "./home-dialog.ts";
+import { failureWords } from "../vendor/survey-feel/failureWords.js";
 
 /**
  * Survey's Move or copy (BulkModals.jsx MoveCopyModal, KAL-988): the file's
@@ -102,7 +103,7 @@ export function openMoveCopyDialog(input: MoveCopyInput): void {
     }, (reason: unknown) => {
       busy = false;
       dialog.hold(false);
-      const said = reason instanceof Error ? reason.message.replace(/[.\s]*$/, ".") : `Plot couldn't ${mode} the documents.`;
+      const said = failureWords(`Plot couldn't ${mode} the documents`, reason).replace(/[.\s]*$/, ".");
       error.textContent = /try again/i.test(said) ? said : `${said} Try again.`;
       error.hidden = false;
       sync();

@@ -7,6 +7,8 @@
  * (docs/ui/writing-rules.md). site.html says the same before the app starts.
  */
 
+import { failureWords, isRawWords } from "../vendor/survey-feel/failureWords.js";
+
 export const LOAD_FAILED = "Part of Plot didn't load, so that step stopped. Reload the page to try again.";
 
 const LOAD_ERROR = /dynamically imported module|Importing a module script failed|Failed to load module script|Unable to preload|Setting up fake worker failed|Loading chunk|ChunkLoadError/i;
@@ -16,7 +18,12 @@ export function isLoadFailure(message: string): boolean {
   return LOAD_ERROR.test(message);
 }
 
-/** The message, or Plot's plain words when it is a load failure. */
+/**
+ * The message, or Plot's plain words when the browser, a parser or the server
+ * wrote it ("Failed to fetch", "Cannot read properties of undefined"). Every
+ * error toast passes through here (KAL-1003).
+ */
 export function plainLoadWords(message: string): string {
-  return isLoadFailure(message) ? LOAD_FAILED : message;
+  if (isLoadFailure(message)) return LOAD_FAILED;
+  return isRawWords(message) ? failureWords("That didn't work", message) : message;
 }

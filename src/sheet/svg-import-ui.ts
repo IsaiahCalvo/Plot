@@ -2,6 +2,7 @@ import type { Point } from "../document/geom.ts";
 import { isSvgFileName, svgImport } from "../document/svg-import.ts";
 import { registerCommand } from "../shell/command-registry.ts";
 import { editDesk, say, send, setPicks } from "./edit-command.ts";
+import { failureWords } from "../vendor/survey-feel/failureWords.js";
 
 /**
  * The desk's Import SVG (Rayon, Sep '26): an .svg file becomes Annotations
@@ -69,7 +70,7 @@ export async function importSvg(file?: File | null): Promise<{ words: string; to
     setPicks(imported.action.shapes.map((shape) => ({ kind: "shape" as const, id: shape.id })));
     return { words: imported.words };
   } catch (error) {
-    return { words: error instanceof Error ? error.message : `Plot can't import ${picked.name}.`, tone: "error" };
+    return { words: failureWords(`Plot can't import ${picked.name}.`, error), tone: "error" };
   }
 }
 

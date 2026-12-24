@@ -4,6 +4,7 @@ import { allSheets, type Sheet } from "../document/sheet.ts";
 import { currentDocument, repaintApp, showStatus } from "../shell/contracts.ts";
 import { panelAction } from "../shell/selection-panel.ts";
 import { libraryNotes, loadNotesLibrary, onNotesLibraryChange, removeNoteFromLibrary, saveNoteToLibrary } from "./notes-library-client.ts";
+import { failureWords } from "../vendor/survey-feel/failureWords.js";
 
 /**
  * The Notes pane's two slice 15 pieces: under a note with a live reference,
@@ -88,7 +89,7 @@ async function onClick(event: MouseEvent): Promise<void> {
       await saveNoteToLibrary(name, note.text);
       say(`Saved "${name.trim()}" to the keynotes library`);
     } catch (error) {
-      say(error instanceof Error ? error.message : "Plot can't save the keynotes library", "error");
+      say(failureWords("Plot can't save the keynotes library", error), "error");
     }
     return;
   }
@@ -97,7 +98,7 @@ async function onClick(event: MouseEvent): Promise<void> {
       await removeNoteFromLibrary(pick);
       say(`Removed "${pick}" from your library`);
     } catch (error) {
-      say(error instanceof Error ? error.message : "Plot can't save the keynotes library", "error");
+      say(failureWords("Plot can't save the keynotes library", error), "error");
     }
   }
 }
