@@ -4,11 +4,11 @@ import { icon } from "./icons.ts";
 import "../styles/onedrive.css";
 
 export const importMicrosoftLabel = "Import from OneDrive / SharePoint";
-export const saveMicrosoftLabel = "Save to OneDrive / SharePoint";
+export const saveMicrosoftLabel = "Save to OneDrive";
 export const cloudFormats = {
   pdf: ["PDF", "application/pdf"],
   pptx: ["PowerPoint (.pptx)", "application/vnd.openxmlformats-officedocument.presentationml.presentation"],
-  xlsx: ["Excel Schedules (.xlsx)", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"],
+  xlsx: ["Excel (.xlsx)", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"],
   vsdx: ["Visio (.vsdx)", "application/vnd.ms-visio.drawing"],
   dxf: ["CAD (.dxf)", "application/dxf"],
 } as const;

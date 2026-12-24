@@ -1,0 +1,47 @@
+/* Export PDF, Export PowerPoint and Print: Survey's dialog (ExportPdfDialog.css, PdfToolsDialog.css), KAL-1001 E51, E55. */
+.xpdf { max-height: 88vh; }
+.xpdf .home-dialog-head { align-items: center; justify-content: flex-start; gap: 10px; padding: 14px 14px 12px 18px; border-bottom: 1px solid var(--hairline-mid); }
+.xpdf .home-dialog-heading { flex: 1; }
+.xpdf .home-dialog-message { margin: 2px 0 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.xpdf .home-dialog-body { display: flex; flex-direction: column; gap: 18px; padding: 16px 18px; }
+.xpdf-head-icon { display: inline-flex; flex: none; align-items: center; justify-content: center; width: 32px; height: 32px; border-radius: 8px; background: var(--accent-wash); color: var(--accent); }
+.xpdf-section { display: flex; flex-direction: column; gap: 8px; }
+.xpdf-label { color: var(--ink-body); font-size: 12px; font-weight: 600; }
+.xpdf .p-seg-btn { height: 34px; min-height: 34px; }
+
+.xpdf-mode-detail { display: flex; align-items: center; gap: 12px; padding: 8px 12px 8px 8px; border: 1px solid var(--hairline-mid); border-radius: 10px; background: var(--desk); }
+.xpdf-mode-detail p { margin: 0; color: var(--ink-body); font-size: 12px; line-height: 1.45; }
+.xpdf-preview { flex: none; width: 64px; height: 48px; border-radius: 6px; background: var(--fill-2); }
+/* A picture of paper with a red mark on it: the theme never paints either. */
+.xpdf-preview-page { fill: var(--paper); stroke: var(--picture-print); stroke-width: 0.6; }
+.xpdf-preview-lines { fill: none; stroke: var(--picture-print); stroke-linecap: round; stroke-width: 1.6; }
+.xpdf-preview-mark { fill: color-mix(in srgb, var(--picture-mark) 18%, transparent); stroke: var(--picture-mark); stroke-width: 1.4; }
+
+.xpdf-pages { display: flex; flex-direction: column; overflow: hidden; border: 1px solid var(--hairline-mid); border-radius: 10px; background: var(--desk); }
+.xpdf-page { display: flex; align-items: center; gap: 10px; min-height: 38px; padding: 0 12px; border: 0; border-top: 1px solid var(--hairline-mid); background: transparent; color: var(--ink); font: 13.5px var(--font-ui); text-align: left; cursor: pointer; transition: background-color var(--motion-state) var(--ease-out); }
+.xpdf-page:first-child { border-top: 0; }
+.xpdf-page:hover { background: var(--hover-ground); }
+.xpdf-page:active { background: var(--pressed-ground); transition: none; }
+.xpdf-page.is-on { background: var(--fill-2); cursor: default; }
+.xpdf-page:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
+.xpdf-page:disabled { background: transparent; color: var(--ink-off); cursor: not-allowed; }
+.xpdf-page:disabled :is(.xpdf-page-detail, .xpdf-page-count) { color: var(--ink-off); }
+.xpdf-radio { flex: none; width: 16px; height: 16px; box-sizing: border-box; border: 1.5px solid var(--edge); border-radius: 50%; }
+.xpdf-page.is-on .xpdf-radio { border: 5px solid var(--accent); }
+.xpdf-page:disabled .xpdf-radio { border-color: var(--hairline-strong); }
+.xpdf-page-label { flex: 1 1 auto; min-width: 0; }
+.xpdf-page-detail { color: var(--ink-muted); font-size: 12px; }
+.xpdf-page-count { min-width: 24px; box-sizing: border-box; padding: 1px 7px; border-radius: 999px; background: var(--fill-2); color: var(--ink-body); font-size: 12px; font-variant-numeric: tabular-nums; text-align: center; }
+.xpdf-page.is-on .xpdf-page-count { background: var(--desk); }
+.xpdf-custom { display: flex; flex-direction: column; gap: 2px; }
+.xpdf-custom .home-dialog-field { height: 36px; background: var(--desk); font-size: 14px; }
+.xpdf-help { margin: 4px 0 0; color: var(--ink-muted); font-size: 12.5px; line-height: 1.5; }
+.xpdf-help.is-error, .xpdf-error { color: var(--error-text); }
+.xpdf-error { margin: 0; font-size: 13px; }
+
+.xpdf .home-dialog-foot { align-items: center; }
+.xpdf-summary { display: inline-flex; align-items: center; margin-right: auto; color: var(--ink-muted); font-size: 12.5px; }
+.xpdf .home-dialog-foot .is-primary { display: inline-flex; align-items: center; gap: 6px; }
+@media (max-width: 560px) {
+  .xpdf-page { min-height: 44px; }
+}

@@ -400,6 +400,9 @@ import { downloadSuiteTransfer, uploadSuiteTransfer, readSuiteTransfer, transfer
 import { fetchWalkTransfer, readWalkTransfer, walkTransferJobId, walkTransferNames, type WalkTransfer } from "./suite/walk-transfer.ts";
 import { installClientErrorReporter } from "./suite/client-errors.ts";
 import { installHeadMenus, setAccountSource, type ExportFormat } from "./shell/head-menus.ts";
+import { openExportPdfDialog, type ExportChoice, type ExportKind } from "./shell/export-pdf-dialog.ts";
+import { printPdf } from "./shell/print-pdf.ts";
+import { exportFileName, exportPageCount, exportPageOf, pagesWithMarks, withoutMarks } from "./document/export-pages.ts";
 import { installSettingsWindow, openSettings } from "./shell/settings-window.ts";
 import { markPlotBuild, plotBuild } from "./shell/build-id.ts";
 import { openShortcutSheet } from "./shell/shortcuts.ts";
@@ -7742,19 +7745,20 @@ function downloadBytes(bytes: Uint8Array, fileName: string, type: string): void 
 }
 
 /** Use the issued set for both local and Microsoft PDF and PowerPoint exports. */
-async function makePrintExport(current: PlotDocument, format: "pdf" | "pptx"): Promise<Uint8Array> {
-  await sayIssueStep("Reading the plans…");
+async function makePrintExport(current: PlotDocument, format: "pdf" | "pptx", choice: ExportChoice = { mode: "flattened", scope: { kind: "all" } }, say: (words: string) => Promise<void> = sayIssueStep): Promise<Uint8Array> {
+  await say("Reading the plans…");
   const rooms = await roomsForBlankLocations(current).catch(() => []);
-  const printed = withLockedCopies(withRoomsFilled(current, rooms), (copy) => withRoomsFilled(copy, rooms));
+  const filled = withLockedCopies(withRoomsFilled(current, rooms), (copy) => withRoomsFilled(copy, rooms));
+  const printed = choice.mode === "plain" ? withoutMarks(filled) : filled;
   await Promise.all([vendorArtReady(), loadArt()]);
-  const scope = { kind: "all" } as const;
-  const pdf = await renderIssuePdf(printed, scope, (done, total) => sayIssueStep(done < total ? `Drawing sheet ${done + 1} of ${total}…` : "Preparing the export…"));
+  const { scope } = choice;
+  const pdf = await renderIssuePdf(printed, scope, (done, total) => say(done < total ? `Page ${done + 1} of ${total}…` : "Putting the plans in…"));
   if (format === "pdf") return packPdf(pdf);
   const titles = issuedSheetsInScope(printed, scope).map((sheet) => ({
     number: drawingNumber(sheet.id),
     title: sheet.titleBlock.drawingTitle || sheet.name,
   }));
-  return powerPointFromPdf(pdf, titles, (page, total) => sayIssueStep(`Creating slide ${page} of ${total}…`));
+  return powerPointFromPdf(pdf, titles, (page, total) => say(`Slide ${page} of ${total}…`));
 }
 
 async function scheduleExportBytes(current: PlotDocument): Promise<Uint8Array> {
@@ -8033,11 +8037,44 @@ function openExcelSync(connectionError?: string): void {
   modal.showModal();
 }
 
+/** Export PDF…, Export PowerPoint and Print…: Survey's dialog asks for the marks and the pages first (KAL-1001 E51, E55). */
+function openExportDialog(kind: ExportKind): void {
+  closeChromeMenus();
+  closePhoneDrawer();
+  settleLatePages();
+  render();
+  const current = state.document;
+  if (!current) return;
+  if (exportPageCount(current) === 0) return sayNow("This job has no page in the set yet. Add a page, or put a draft in the set.", "error");
+  const stem = current.project.name.replace(/[\\/:*?"<>|]+/g, " ").trim() || "Plot";
+  openExportPdfDialog({
+    kind,
+    fileName: current.project.name,
+    info: { numPages: exportPageCount(current), currentPage: exportPageOf(current, state.selectedSheetId), marked: pagesWithMarks(current) },
+    run: async (choice, say) => {
+      const extension = kind === "pptx" ? "pptx" : "pdf";
+      const file = exportFileName(stem, extension, choice.scope);
+      state.busy = true;
+      render();
+      try {
+        const bytes = await makePrintExport(current, extension, choice, say);
+        if (kind === "print") return await printPdf(bytes, stem, say);
+        downloadBytes(bytes, file, cloudFormats[extension][1]);
+        setStatus(`Exported ${file}`);
+      } finally {
+        state.busy = false;
+        render();
+      }
+    },
+  });
+}
+
 async function exportProject(format: ExportFormat): Promise<void> {
   if (!state.document || state.busy) return;
   if (format === "microsoft") return saveToMicrosoft();
   if (format === "google") return saveToGoogle();
   if (format === "excel-sync") return openExcelSync();
+  if (format === "pdf" || format === "pptx" || format === "print") return openExportDialog(format);
   closeChromeMenus();
   closePhoneDrawer();
   settleLatePages();
@@ -8060,7 +8097,7 @@ async function exportProject(format: ExportFormat): Promise<void> {
       setStatus("Saved a backup.");
       return;
     }
-    downloadBytes(format === "vsdx" ? exportVisio(current) : await makePrintExport(current, format), file, cloudFormats[format][1]);
+    downloadBytes(exportVisio(current), file, cloudFormats[format][1]);
     setStatus(`Exported ${file}`);
   } catch (error) {
     setStatus(error instanceof Error ? error.message : "Plot couldn’t export the project.", "error");
@@ -8107,7 +8144,7 @@ async function exportKvjob(document = state.document, reportError = false) {
 async function sendToSuite(job: PlotDocument, target: TransferTarget): Promise<void> {
   const name = target === "survey" ? "Survey" : "Walkthru";
   if (!suiteState().email) {
-    sayNow(`Sign in to send to ${name}, or download the Survey package from Export.`, "error");
+    sayNow(`Sign in to send to ${name}, or download the job file from Share.`, "error");
     openSignIn();
     return;
   }
@@ -11626,13 +11663,14 @@ function bindGlobalKeys(): void {
       saveNow();
       return;
     }
-    // Ctrl+P is Issue wherever the keys are, a field too: let through, the browser prints the window itself.
-    if (matchesShortcut(event, "issue")) {
+    // Ctrl+P prints wherever the keys are, a field too: let through, the browser prints the window itself (KAL-1001 E55).
+    if (matchesShortcut(event, "print")) {
       event.preventDefault();
       if (modalShown()) return;
-      // The field keeps what he typed, as it does on a click on Issue.
+      if (!state.document || state.busy) return;
+      // The field keeps what he typed, as it does on a click.
       if (isTextEntryTarget(document.activeElement)) (document.activeElement as HTMLElement).blur();
-      document.querySelector<HTMLButtonElement>("#print-set:not(:disabled)")?.click();
+      void exportProject("print");
       return;
     }
     // In Home, the same shortcut targets the list instead of the drawing's command line.
@@ -12504,7 +12542,7 @@ function provideSlots(): void {
   });
   registerCommand({
     id: "export-kvjob",
-    label: "Download Survey package (.kvjob)",
+    label: "Download job file (.kvjob)",
     icon: "file",
     words: "survey kvjob suite field job file export",
     run: () => void exportKvjob(),

@@ -29,7 +29,7 @@ export const KEYMAP = {
   undo: { label: "Undo", keys: ["$mod+z"] },
   redo: { label: "Redo", keys: ["$mod+y", "$mod+Shift+z"] },
   save: { label: "Save now", keys: ["$mod+s"] },
-  issue: { label: "Issue the set to PDF", keys: ["$mod+p"] },
+  print: { label: "Print", keys: ["$mod+p"] },
   "select-all": { label: "Select all", keys: ["$mod+a"] },
   group: { label: "Group", keys: ["$mod+g"] },
   ungroup: { label: "Ungroup", keys: ["$mod+Shift+g"] },

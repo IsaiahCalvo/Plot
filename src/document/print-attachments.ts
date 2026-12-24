@@ -46,17 +46,29 @@ export function attachedPageCount(attachments: readonly Attachment[] | undefined
   return attachedFiles(attachments).reduce((sum, file) => sum + file.pages, 0);
 }
 
-/** The issued PDF with each attached PDF's pages copied on at the end; a file that will not load is skipped. */
-export async function appendAttachments(bytes: Uint8Array, attachments: readonly Attachment[] | undefined): Promise<Uint8Array> {
+/** A PDF with no page yet, for an export of attached pages alone. */
+export async function emptyPdf(): Promise<Uint8Array> {
+  return (await PDFDocument.create({ updateMetadata: false })).save({ addDefaultPage: false });
+}
+
+/**
+ * The issued PDF with each attached PDF's pages copied on at the end; a file that will not load is skipped.
+ * `keep` picks pages by their place among all the attached pages (0 is the first), for an export of some pages.
+ */
+export async function appendAttachments(bytes: Uint8Array, attachments: readonly Attachment[] | undefined, keep: (index: number) => boolean = () => true): Promise<Uint8Array> {
   const files = attachedFiles(attachments);
   if (files.length === 0) return bytes;
   const out = await PDFDocument.load(bytes, { updateMetadata: false });
   const labels = readPageLabels(out);
   const marks: { title: string; pageIndex: number }[] = [];
+  let before = 0;
   for (const file of files) {
+    const first = before;
+    before += file.pages;
     try {
       const source = await PDFDocument.load(decodeUnderlayBytes(file.bytesBase64), { updateMetadata: false, ignoreEncryption: true });
-      const pages = await out.copyPages(source, source.getPageIndices());
+      const pages = await out.copyPages(source, source.getPageIndices().filter((index) => keep(first + index)));
+      if (pages.length === 0) continue;
       const start = out.getPageCount();
       for (const page of pages) out.addPage(page);
       // Its pages read "Cut sheet 1", "Cut sheet 2" in a viewer, after the sheet numbers, with one bookmark (pdf-layers.ts).

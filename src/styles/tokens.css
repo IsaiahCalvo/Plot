@@ -98,6 +98,9 @@
   --pick-fence-line: #f5ae26;
   --marquee-fill: color-mix(in srgb, var(--select) 5%, transparent);
   --marquee-line: color-mix(in srgb, var(--select) 55%, #ffffff);
+  /* Export PDF's small picture of a page: grey print and one red mark on --paper, the same in both modes. */
+  --picture-print: #c7cdd6;
+  --picture-mark: #ef4444;
   /* A replaced plan's compare marks (sheet/plan-changes.ts): ink the new plan
      dropped, and ink it adds. They sit on white paper in both modes. */
   --plan-removed: #d92d20;
