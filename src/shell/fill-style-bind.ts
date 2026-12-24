@@ -1,5 +1,3 @@
-import { alphaBarHtml, bindAlphaDrag, paintAlphaBar } from "./color-popover-parts.ts";
-import { floatBeside } from "./float.ts";
 import { REASON_MS, sayAtField } from "./field-guard.ts";
 import { cleanFillStyle, FILL_GRAY, FILL_PRESETS, HATCH_COLOR, WALL_SOLID_GRAY, type FillStyle, type FillStyleInput } from "../document/fill-style.ts";
 import { hatchPattern } from "../document/hatch.ts";
@@ -11,8 +9,11 @@ import { defaultStroke } from "../document/shapes.ts";
 import { byLayerAfterEdit, layerLine, strokeFromLayer } from "../document/layer-style.ts";
 import { cleanLetters } from "../document/letter-line.ts";
 import { setToolSettings, toolSettings } from "../sheet/tool-settings-client.ts";
-import { closeColorPopover, openColorPopover } from "./color-popover.ts";
-import { LAYER_CHOICE, OUTLINE_DASHES } from "./fill-style-panel.ts";
+import { openColorPopover } from "./color-popover.ts";
+import { dashKeyOf, DASH_PRESETS } from "../document/dash-presets.ts";
+import { weightLabel } from "../document/line-weight.ts";
+import { toggleLineCard } from "./line-card.ts";
+import { readLook, sampleSvg } from "./style-swatch.ts";
 import { layerColor, LAYER_SHAPES } from "../document/layers.ts";
 import { editDesk } from "../sheet/edit-command.ts";
 import { openFillTypeMenu } from "./fill-type-menu.ts";
@@ -56,6 +57,9 @@ function describeColorEdit(edit: ShapeStyleEdit, base?: FillStyle): string {
   if (by) return `Outline ${by.color ? "color" : by.weight ? "weight" : "dash"}: By layer`;
   if (edit.stroke?.color) return `Outline: ${colorWords(edit.stroke.color)}`;
   if (edit.stroke?.letters !== undefined) return edit.stroke.letters ? `Letters: ${edit.stroke.letters}` : "Letters taken off";
+  if (edit.border === "cloud") return "Line: Cloud";
+  if (edit.stroke?.weightIn !== undefined) return `Line: ${weightLabel(edit.stroke.weightIn)}`;
+  if (edit.stroke?.dash) return `Line: ${DASH_PRESETS.find((preset) => preset.key === dashKeyOf(edit.stroke!.dash!))?.label ?? "Dashed"}`;
   if (edit.stroke) return "Outline changed";
   const fill = edit.fill;
   if (!fill) return "Style changed";
@@ -120,8 +124,9 @@ function editTool(tool: PaintTool, edit: ShapeStyleEdit): string | void {
     const base = paint.fill ?? (tool === "hatch" ? DEFAULT_REGION_FILL : { kind: "none" as const });
     const fill = edit.fill ? cleanFillStyle(edit.fill, base, { scale: 0.5, solid: FILL_GRAY, hatch: HATCH_COLOR }) : paint.fill;
     const stroke = edit.stroke ? defaultStroke({ ...paint.stroke, ...edit.stroke, ...(edit.stroke.dash ? { dash: [...edit.stroke.dash] } : {}), byLayer: byLayerAfterEdit(paint.stroke.byLayer, edit.stroke, edit.stroke.byLayer) }) : paint.stroke;
-    const { fill: _old, ...rest } = paint;
-    setToolSettings(withToolPaint(settings, tool, { ...rest, stroke: strokeFromLayer(stroke, layerLine(editDesk()?.document.layers, LAYER_SHAPES)), ...(fill && fill.kind !== "none" ? { fill } : {}) }));
+    const { fill: _old, border: was, ...rest } = paint;
+    const cloud = edit.border === undefined ? was === "cloud" : edit.border === "cloud";
+    setToolSettings(withToolPaint(settings, tool, { ...rest, stroke: strokeFromLayer(stroke, layerLine(editDesk()?.document.layers, LAYER_SHAPES)), ...(fill && fill.kind !== "none" ? { fill } : {}), ...(cloud ? { border: "cloud" as const } : {}) }));
   } catch (error) {
     return error instanceof Error ? error.message : String(error);
   }
@@ -216,115 +221,65 @@ function previewOpacity(from: HTMLElement, style: (value: number) => ShapeStyleE
   return { preview, commit };
 }
 
-let closeOpacity: (() => void) | null = null;
+/** Finds a pop-up's own button again after the panel draws itself anew. */
+function keyOf(swatch: HTMLElement): string {
+  return ["data-fs-swatch", "data-fs-ids", "data-fs-tool", "data-fs-side"].map((name) => (swatch.hasAttribute(name) ? `[${name}="${CSS.escape(swatch.getAttribute(name)!)}"]` : "")).join("");
+}
 
-function openOpacity(anchor: HTMLButtonElement): void {
-  const wasOpen = anchor.getAttribute("aria-expanded") === "true";
-  closeOpacity?.();
-  closeColorPopover();
-  if (wasOpen) return;
-  const root = document.createElement("div");
-  root.className = "fs-pop opacity-pop";
-  root.setAttribute("role", "dialog");
-  root.setAttribute("aria-label", "Opacity");
-  const color = "#0062e6";
-  let value = Number(anchor.dataset.fsOpacity || 100) / 100;
-  let mixed = anchor.dataset.fsOpacity === "";
-  const filled = anchor.hasAttribute("data-opacity-fill");
-  const style = (next: number) => opacityEdit("both", next, filled);
-  const opacity = previewOpacity(anchor, style);
-  root.innerHTML = `<div class="opacity-pop-head"><span>Opacity</span><output></output></div>${alphaBarHtml(color, value)}<p class="fs-pop-error" role="alert" hidden></p>`;
-  const bar = root.querySelector<HTMLElement>(".cp-alpha")!;
-  const readout = root.querySelector("output")!;
-  const error = root.querySelector<HTMLElement>(".fs-pop-error")!;
-  const show = (next: number | null): void => {
-    const shown = next ?? value;
-    readout.value = next === null && mixed ? "Mixed" : `${Math.round(shown * 100)}%`;
-    paintAlphaBar(bar, color, shown);
-    if (next === null && mixed) bar.setAttribute("aria-valuetext", "Mixed opacity");
+/** The color pop-up on one side of the swatch's annotation; its tabs open the other side in its place. */
+function openSwatch(swatch: HTMLElement, which: "line" | "fill"): void {
+  const look = readLook(swatch);
+  const both = look?.fill !== undefined;
+  const side = !look ? null : which === "fill" ? look.fill ?? null : look.line;
+  const none = side?.color === "none";
+  const color = side ? (none ? null : side.color) : swatch.dataset.fsColor || null;
+  const shownPct = side ? (side.opacity === null ? null : Math.round(side.opacity * 100)) : swatch.dataset.fsOpacity === "" ? null : Math.min(100, Math.max(0, Number(swatch.dataset.fsOpacity ?? "100") || 0));
+  const key = keyOf(swatch);
+  const find = (): HTMLElement | null => document.querySelector<HTMLElement>(key);
+  const opacity = previewOpacity(swatch, (value) => opacityEdit(which, value));
+  const byLayer = look ? look.line.byLayer : swatch.hasAttribute("data-fs-by-layer");
+  const fillColor = look?.fill?.color && look.fill.color !== "none" ? look.fill.color : null;
+  const sample = look && {
+    svg: sampleSvg(look),
+    style: `--cp-line:${look.line.color ?? "#888888"};--cp-line-a:${look.line.opacity ?? 1};--cp-fill:${fillColor ?? "#ffffff"};--cp-fill-a:${fillColor ? look.fill!.opacity ?? 1 : 0}`,
   };
-  show(null);
-  document.body.append(root);
-  anchor.setAttribute("aria-expanded", "true");
-  let stop = floatBeside(root, anchor, { placement: "bottom-start", gap: 6 });
-  const cancel = bindAlphaDrag({
-    bar,
-    current: () => value,
-    preview: (next) => { opacity.preview(next); show(next); },
-    commit: (next) => {
-      const refused = opacity.commit(() => applyStyleEdit(anchor, style(next), true));
-      if (typeof refused === "string") {
-        error.hidden = false;
-        error.textContent = refused;
-        return false;
-      }
-      error.hidden = true;
-      value = next;
-      mixed = false;
-      const fresh = document.querySelector<HTMLButtonElement>("[data-opacity-pill]");
-      if (fresh && fresh !== anchor) {
-        stop();
-        anchor = fresh;
-        anchor.setAttribute("aria-expanded", "true");
-        stop = floatBeside(root, anchor, { placement: "bottom-start", gap: 6 });
-      }
-      show(null);
+  openColorPopover({
+    anchor: swatch,
+    label: which === "line" ? "Outline color" : "Fill color",
+    value: color,
+    opacity: shownPct === null ? null : shownPct / 100,
+    findAnchor: find,
+    ...(sample ? { sample } : {}),
+    ...(both ? { tabs: { on: which === "fill" ? "fill" as const : "border" as const, pick: (next: "fill" | "border") => openSwatch(find() ?? swatch, next === "fill" ? "fill" : "line") } } : {}),
+    ...(look && which === "fill" ? { none: { on: none, pick: () => applyStyleEdit(swatch, { fill: { kind: "none" } }, true) } } : {}),
+    ...(which === "line" && fillColor ? { match: fillColor } : {}),
+    ...(look && which === "fill" && swatch.dataset.fsSwatch === "line" ? { paintAnchor: (at: HTMLElement, hex: string) => at.style.setProperty("--ring-fill", hex) } : {}),
+    ...(which === "line" ? { byLayer: { on: byLayer, color: swatchLayerColor(swatch), pick: () => applyStyleEdit(swatch, { stroke: { byLayer: { color: true } } }, true) } } : {}),
+    onPreviewOpacity: opacity.preview,
+    onPickOpacity: (value) => opacity.commit(() => applyStyleEdit(swatch, opacityEdit(which, value), true)),
+    onPick: (hex, value) => {
+      // Opacity rides along only when it moved, so a plain color pick reads "Fill: Solid blue".
+      const alpha = value !== undefined && Math.round(value * 100) !== (shownPct ?? 100) ? { opacity: value } : {};
+      return applyStyleEdit(swatch, which === "line" ? { stroke: { color: hex, ...alpha } } : { fill: { color: hex, ...alpha } }, true);
     },
   });
-  const onKey = (event: KeyboardEvent): void => {
-    if (event.key !== "Escape") return;
-    event.preventDefault();
-    event.stopImmediatePropagation();
-    close(true);
-  };
-  const onDown = (event: PointerEvent): void => {
-    if (!root.contains(event.target as Node) && !anchor.contains(event.target as Node)) close(false);
-  };
-  function close(focus: boolean): void {
-    cancel();
-    stop();
-    root.remove();
-    document.removeEventListener("keydown", onKey, true);
-    document.removeEventListener("pointerdown", onDown, true);
-    anchor.setAttribute("aria-expanded", "false");
-    if (focus) document.querySelector<HTMLElement>("[data-opacity-pill]")?.focus();
-    closeOpacity = null;
-  }
-  closeOpacity = () => close(false);
-  document.addEventListener("keydown", onKey, true);
-  document.addEventListener("pointerdown", onDown, true);
-  bar.focus();
 }
 
 function onClick(event: MouseEvent): void {
   const from = event.target instanceof Element ? event.target : null;
-  const pill = from?.closest<HTMLButtonElement>("[data-opacity-pill]");
-  if (pill) {
-    openOpacity(pill);
+  const line = from?.closest<HTMLButtonElement>("[data-line-open]:not(:disabled)");
+  if (line) {
+    toggleLineCard(line, {
+      apply: (at, edit) => applyStyleEdit(at, edit, true),
+      opacity: (at) => previewOpacity(at, (value) => opacityEdit("both", value, at.hasAttribute("data-line-filled"))),
+    });
     return;
   }
   const swatch = from?.closest<HTMLButtonElement>("[data-fs-swatch]:not(:disabled)");
   if (swatch) {
-    const which = swatch.dataset.fsSwatch === "line" ? "line" : "fill";
-    const pct = swatch.dataset.fsOpacity ?? "100";
-    // The same swatch after the panel draws itself anew: its row's kind and target.
-    const key = ["data-fs-swatch", "data-fs-ids", "data-fs-tool"].map((name) => (swatch.hasAttribute(name) ? `[${name}="${CSS.escape(swatch.getAttribute(name)!)}"]` : "")).join("");
-    const opacity = previewOpacity(swatch, (value) => opacityEdit(which, value));
-    openColorPopover({
-      anchor: swatch,
-      label: which === "line" ? "Outline color" : "Fill color",
-      value: swatch.dataset.fsColor || null,
-      opacity: pct === "" ? null : Math.min(100, Math.max(0, Number(pct) || 0)) / 100,
-      findAnchor: () => document.querySelector<HTMLElement>(key),
-      ...(which === "line" ? { byLayer: { on: swatch.hasAttribute("data-fs-by-layer"), color: swatchLayerColor(swatch), pick: () => applyStyleEdit(swatch, { stroke: { byLayer: { color: true } } }, true) } } : {}),
-      onPreviewOpacity: opacity.preview,
-      onPickOpacity: (value) => opacity.commit(() => applyStyleEdit(swatch, opacityEdit(which, value), true)),
-      onPick: (hex, opacity) => {
-        // Opacity rides along only when it moved, so a plain color pick reads "Fill: Solid blue".
-        const alpha = opacity !== undefined && Math.round(opacity * 100) !== Number(swatch.dataset.fsOpacity ?? 100) ? { opacity } : {};
-        return applyStyleEdit(swatch, which === "line" ? { stroke: { color: hex, ...alpha } } : { fill: { color: hex, ...alpha } }, true);
-      },
-    });
+    // A ring with both sides opens on Fill, as Survey's does.
+    const side = swatch.dataset.fsSide ?? (swatch.hasAttribute("data-fs-look") && readLook(swatch)?.fill ? "fill" : swatch.dataset.fsSwatch);
+    openSwatch(swatch, side === "line" ? "line" : "fill");
     return;
   }
   const type = from?.closest<HTMLButtonElement>("[data-fs-type]:not(:disabled)");
@@ -339,15 +294,7 @@ function onClick(event: MouseEvent): void {
 function onChange(event: Event): void {
   const field = event.target;
   if (!(field instanceof HTMLInputElement || field instanceof HTMLSelectElement)) return;
-  if (field.matches("[data-fs-weight], [data-fs-dash]") && field.value === LAYER_CHOICE) {
-    const part = field.matches("[data-fs-weight]") ? "weight" : "dash";
-    showRefusal(field, applyStyleEdit(field, { stroke: { byLayer: { [part]: true } } }));
-  } else if (field.matches("[data-fs-weight]") && field.value) {
-    showRefusal(field, applyStyleEdit(field, { stroke: { weightIn: Number(field.value) } }));
-  } else if (field.matches("[data-fs-dash]") && field.value) {
-    const dash = OUTLINE_DASHES.find((d) => d.key === field.value)?.dash;
-    if (dash) showRefusal(field, applyStyleEdit(field, { stroke: { dash } }));
-  } else if (field.matches("[data-fs-letters]")) {
+  if (field.matches("[data-fs-letters]")) {
     const letters = cleanLetters(field.value);
     if (letters === (field.dataset.ppWas ?? "")) return;
     showRefusal(field, applyStyleEdit(field, { stroke: { letters } }));

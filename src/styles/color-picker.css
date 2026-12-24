@@ -1,62 +1,97 @@
-/* The color popover (src/shell/color-popover.ts), after Kibo UI's and Figma's
-   pickers: a compact 224 px card on a 12 / 8 px rhythm, small swatches, the
-   saturation square at the card's width, slim hue and opacity bars, and one
-   row of 28 px controls at the foot. Tokens only; the bar's own color comes
-   in as --cp-color. The rules reset base.css's label and input margins and
-   padding, which pushed the foot row out of line (Isaiah, live v118). */
+/* The color popover (src/shell/color-popover.ts): Survey's compact picker
+   (CompactColorPicker.jsx), size for size. A sample of the annotation in a card
+   of its own, then a 210 px card: eight 20 px columns with 4 px between them,
+   10 px in from its edge. Tokens only; the colors come in as --cp-*. The rules
+   reset base.css's label and input margins, which pushed the foot row out of
+   line (Isaiah, live v118). */
 
 .fs-pop.fs-color-pop {
-  width: 224px;
-  gap: var(--sp-2);
-  padding: var(--sp-3);
+  gap: 8px;
+  width: 210px;
+  padding: 0;
+  overflow: visible;
+  background: transparent;
+  box-shadow: none;
 }
 
-/* The head: the field's name, and Survey's switch between the grid and the spectrum. */
-.fs-color-pop .cp-head {
+.fs-color-pop .cp-sample,
+.fs-color-pop .cp-card {
+  border-radius: 8px;
+  background: var(--panel);
+  box-shadow: inset 0 0 0 1px var(--hairline-mid), var(--shadow-popover);
+}
+
+.fs-color-pop .cp-sample {
+  flex: none;
+  padding: 9px;
+}
+
+/* The sample sits on paper: a pale line on a dark card would not read as it prints. */
+.fs-color-pop .cp-sample svg {
+  display: block;
+  width: 192px;
+  height: 41px;
+  border-radius: 6px;
+  background: var(--paper);
+}
+
+.fs-color-pop .cp-card {
   display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--sp-2);
+  flex: 0 1 auto;
+  flex-direction: column;
+  gap: 8px;
+  min-height: 0;
+  padding: 11px;
+  overflow-y: auto;
 }
 
+.fs-color-pop .cp-tabs,
 .fs-color-pop .cp-views {
   display: flex;
   flex: none;
-  gap: 2px;
-  height: 24px;
   padding: 2px;
-  border-radius: var(--r-control);
+  border-radius: 9px;
   background: var(--fill);
 }
 
-.fs-color-pop .cp-view-tab {
+.fs-color-pop :is(.cp-tab, .cp-view-tab) {
   display: grid;
   place-items: center;
-  width: 20px;
+  flex: 1 1 0;
   height: 20px;
   margin: 0;
   padding: 0;
   border: 0;
-  border-radius: 4px;
+  border-radius: 6px;
   background: transparent;
   color: var(--ink-muted);
+  font: 500 11px / 1 var(--font-ui);
   cursor: pointer;
-  transition: background var(--motion-state) var(--ease-out), color var(--motion-state) var(--ease-out);
+  transition: background-color var(--motion-state) var(--ease-out), color var(--motion-state) var(--ease-out);
 }
 
-.fs-color-pop .cp-view-tab:hover {
+.fs-color-pop :is(.cp-tab, .cp-view-tab):hover {
   color: var(--ink);
 }
 
-.fs-color-pop .cp-view-tab[aria-selected="true"] {
+.fs-color-pop :is(.cp-tab, .cp-view-tab)[aria-selected="true"] {
   background: var(--chrome);
   color: var(--ink);
   box-shadow: 0 0 0 1px var(--hairline-mid);
 }
 
-.fs-color-pop .cp-view-tab:focus-visible {
+.fs-color-pop :is(.cp-tab, .cp-view-tab):active {
+  background: var(--pressed);
+  transition: none;
+}
+
+.fs-color-pop :is(.cp-tab, .cp-view-tab):focus-visible {
   outline: none;
   box-shadow: var(--focus-ring);
+}
+
+.fs-color-pop .cp-views {
+  width: 46px;
 }
 
 /* The grid and the spectrum take the same room, so the card never jumps. */
@@ -65,45 +100,70 @@
   display: none;
 }
 
-.fs-color-pop .sw-group.cp-grid {
-  row-gap: calc((148px - 6 * var(--sw-size)) / 5);
-}
-
-.fs-color-pop .fs-pop-head {
-  margin: 0;
-  font-size: var(--text-sm);
-  line-height: var(--lh-sm);
-}
-
 .fs-color-pop .fs-pop-sub {
-  margin: var(--sp-05) 0 calc(var(--sp-1) * -1);
+  margin: 0 0 calc(var(--sp-1) * -1);
   padding: 0;
   color: var(--ink-muted);
   font-size: 11px;
   line-height: 14px;
-  letter-spacing: 0.4px;
-  text-transform: uppercase;
 }
 
-/* Eight to a row, as Survey's picker (KAL-792): the drafting, recent and
-   grid swatches all stand in the same eight columns. */
+/* Eight to a row: the preset, recent and grid colors stand in the same columns. */
 .fs-color-pop .sw-group {
   --sw-size: 20px;
+  flex: none;
   grid-template-columns: repeat(8, var(--sw-size));
   justify-content: space-between;
-  /* Eight 20 px swatches leave 5 px between them in the 200 px card; a fixed 8 px pushed the last column past its edge. */
-  gap: var(--sp-2) 0;
-  padding: 0 var(--sp-05);
+  gap: 4px;
+  padding: 0;
+}
+
+.fs-color-pop .sw-group .sw {
+  border-radius: 6px;
+}
+
+.fs-color-pop .sw-group.cp-dots .sw {
+  border-radius: 50%;
+}
+
+.fs-color-pop .sw-group.cp-dots .sw {
+  --sw-size: 16px;
+  margin: 2px;
+}
+
+/* Survey's picked color: a ring in the color itself and the color smaller inside it. */
+.fs-color-pop .sw[aria-checked="true"] {
+  box-shadow: inset 0 0 0 1.5px var(--swatch), inset 0 0 0 3px var(--panel);
+}
+
+.fs-color-pop .sw.is-light[aria-checked="true"] {
+  box-shadow: inset 0 0 0 1.5px var(--ink), inset 0 0 0 3px var(--panel);
+}
+
+html[data-theme="dark"] .fs-color-pop .sw.is-light[aria-checked="true"] {
+  box-shadow: inset 0 0 0 1.5px var(--swatch), inset 0 0 0 3px var(--panel);
+}
+
+html[data-theme="dark"] .fs-color-pop .sw.is-ink[aria-checked="true"] {
+  box-shadow: inset 0 0 0 1.5px var(--ink-body), inset 0 0 0 3px var(--panel);
+}
+
+.fs-color-pop .cp-none {
+  background: conic-gradient(var(--hairline-strong) 25%, var(--paper) 0 50%, var(--hairline-strong) 0 75%, var(--paper) 0) 0 0 / 8px 8px;
+}
+
+.fs-color-pop .cp-none[aria-pressed="true"] {
+  box-shadow: 0 0 0 1.5px var(--panel), 0 0 0 3px var(--ink);
 }
 
 .fs-color-pop .fs-picker {
   width: 100%;
-  height: 148px;
+  height: 140px;
 }
 
 .fs-color-pop .fs-picker::part(saturation) {
   border-bottom: 0;
-  border-radius: var(--r-small);
+  border-radius: 6px;
 }
 
 .fs-color-pop .fs-picker::part(hue) {
@@ -118,6 +178,12 @@
   height: 14px;
   border-width: 2px;
   box-shadow: var(--shadow-popover);
+}
+
+/* No fill has no opacity to set. */
+.fs-color-pop.is-none .cp-alpha {
+  opacity: 0.45;
+  pointer-events: none;
 }
 
 /* Opacity: the color fading to clear, over a checkerboard. */
@@ -153,42 +219,55 @@
   box-shadow: inset 0 0 0 1px var(--hairline-strong), var(--focus-ring);
 }
 
-/* The foot: eyedropper, hex and opacity on one 28 px row. Each control is a
-   28 px box with the control radius; the "#" and "%" sit inside their boxes on
-   the words' baseline. Only the hex field grows. */
+/* The foot, one 24 px row: the switch between the views, then one box with the
+   eyedropper, the hex and the opacity. Only the hex grows. */
 .cp-row {
   display: flex;
-  flex-wrap: nowrap;
+  flex: none;
   align-items: center;
-  gap: var(--sp-15);
-  height: var(--h-control);
+  gap: 6px;
+  height: 24px;
   margin: 0;
 }
 
-.fs-color-pop .cp-dropper,
-.fs-color-pop .cp-field {
-  box-sizing: border-box;
+.fs-color-pop .cp-fields {
   display: flex;
+  flex: 1 1 auto;
   align-items: center;
-  height: var(--h-control);
-  margin: 0;
-  border: 1px solid transparent;
-  border-radius: var(--r-control);
-  background: var(--fill);
+  min-width: 0;
+  height: 24px;
+  border: 1px solid var(--edge);
+  border-radius: 5px;
   color: var(--ink-muted);
-  font: var(--weight-regular) var(--text-sm) / var(--lh-sm) var(--font-mono);
+  font: var(--weight-regular) 11.5px / 1 var(--font-ui);
+  font-variant-numeric: tabular-nums;
+}
+
+.fs-color-pop .cp-fields > * + * {
+  border-left: 1px solid var(--hairline-mid);
 }
 
 .fs-color-pop .cp-dropper {
-  flex: none;
-  justify-content: center;
-  width: var(--h-control);
+  display: grid;
+  place-items: center;
+  flex: 0 0 22px;
+  height: 100%;
+  margin: 0;
   padding: 0;
+  border: 0;
+  border-radius: 4px 0 0 4px;
+  background: transparent;
+  color: var(--ink-muted);
   cursor: pointer;
 }
 
 .fs-color-pop .cp-dropper:hover {
+  background: var(--fill);
   color: var(--ink);
+}
+
+.fs-color-pop .cp-dropper:active {
+  background: var(--pressed);
 }
 
 .fs-color-pop .cp-dropper:focus-visible {
@@ -197,8 +276,12 @@
 }
 
 .fs-color-pop .cp-field {
-  gap: var(--sp-05);
-  padding: 0 var(--sp-2);
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  height: 100%;
+  margin: 0;
+  padding: 0 5px;
 }
 
 .fs-color-pop .cp-hex {
@@ -207,8 +290,7 @@
 }
 
 .fs-color-pop .cp-pct {
-  flex: 0 0 56px;
-  width: 56px;
+  flex: 0 0 45px;
 }
 
 .fs-color-pop .cp-field input {
@@ -226,6 +308,7 @@
   box-shadow: none;
   color: var(--ink);
   font: inherit;
+  font-size: 12px;
   text-transform: lowercase;
 }
 
@@ -233,18 +316,12 @@
   text-align: right;
 }
 
-.fs-color-pop .cp-field:focus-within {
+.fs-color-pop .cp-fields:focus-within {
   border-color: var(--accent);
 }
 
-.fs-color-pop .cp-field:has(input[aria-invalid="true"]) {
+.fs-color-pop .cp-fields:has(input[aria-invalid="true"]) {
   border-color: var(--error);
-}
-
-@media (max-width: 700px) {
-  .fs-pop.fs-color-pop {
-    width: 224px;
-  }
 }
 
 /* By layer: the outline takes its Layer's color (layer-style.ts). A row, as a menu item. */

@@ -19,8 +19,8 @@ function lineWith(dash: readonly number[], letters?: string): PlotDocument {
 }
 
 describe("dash presets", () => {
-  it("offers seven choices, the four new ones acad.lin's patterns at 0.24 of their size", () => {
-    expect(DASH_PRESETS.map((d) => d.label)).toEqual(["Solid", "Dashed", "Dash-dot", "Hidden", "Center", "Phantom", "Dotted"]);
+  it("offers Survey's five first, then the drafting ones, acad.lin's patterns at 0.24 of their size", () => {
+    expect(DASH_PRESETS.map((d) => d.label)).toEqual(["Solid", "Dashed", "Dotted", "Long dash", "Dash-dot", "Hidden", "Center", "Phantom"]);
     for (const [key, acad] of Object.entries(ACAD)) {
       expect(dashOfKey(key)!.map((v) => v / 0.24)).toEqual(acad.map((v) => expect.closeTo(v, 9)));
     }

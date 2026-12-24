@@ -13,7 +13,7 @@ it("puts Export list between Documents search and New / Import; Open lives in Ne
   expect(header).not.toContain("data-empty-open");
   expect(header).toContain('<span class="sr-only">Search Documents</span>');
   expect(header).toMatch(/class="home-search-key"[^>]*>(⌘K|Ctrl K)<\/kbd>/);
-  expect(header).toContain("Export the drawing list as a CSV");
+  expect(header).toContain("Export the list as a CSV");
   // The phone's Show / Sort button names the sort (its menu is laid over the page, KAL-907 round 5).
   expect(header).toMatch(/data-home-show-button[^>]*>[^]*<span>Last edited<\/span>/);
   expect(renderLandingDeskHtml({ plots: [] })).toMatch(/data-export-list[^>]*disabled/);

@@ -1,4 +1,5 @@
 import { homeDialogEsc as esc, openHomeDialog } from "../shell/home-dialog.ts";
+import { homeSelectHtml, syncHomeSelects } from "../shell/home-select.ts";
 import type { SuiteProject } from "./suite-jobs.ts";
 
 /**
@@ -27,8 +28,6 @@ export const NO_PROJECT = "none";
 export const PROJECT_NAME_MAX = 255;
 export const PROJECT_NAME_TAKEN = "A project with this name already exists. Please choose a different name.";
 
-const CARET = '<svg class="pp-caret" viewBox="0 0 12 12" aria-hidden="true"><path d="m3 4.5 3 3 3-3"/></svg>';
-
 /** The name as it is kept: trimmed, one space at a time, with no marks that flip the reading order. */
 export function cleanProjectName(value: string): string {
   return value.replace(/[\u202A-\u202E\u2066-\u2069]/g, "").replace(/\s+/g, " ").trim();
@@ -51,8 +50,8 @@ export function sendOptionsHtml(projects: readonly SuiteProject[], picked = NO_P
 }
 
 export function sendBodyHtml(projects: readonly SuiteProject[], picked?: string): string {
-  return `<label class="home-dialog-label" for="send-project">Project</label>
-    <span class="pp-select"><select id="send-project" data-send-project>${sendOptionsHtml(projects, picked)}</select>${CARET}</span>
+  return `<span class="home-dialog-label" aria-hidden="true">Project</span>
+    ${homeSelectHtml(`<select id="send-project" data-send-project>${sendOptionsHtml(projects, picked)}</select>`, "Project")}
     <div data-send-new hidden><label class="home-dialog-label" for="send-name">Project name</label><input id="send-name" class="home-dialog-field" data-kind="name" data-send-name maxlength="${PROJECT_NAME_MAX}" autocomplete="off" spellcheck="false" /></div>
     <p class="send-problem" role="alert" data-send-problem hidden></p>`;
 }
@@ -81,6 +80,9 @@ export function openSendDialog(input: SendInput): void {
   const go = card.querySelector<HTMLButtonElement>("button[type=submit]")!;
   const field = card.querySelector<HTMLInputElement>("[data-send-name]")!;
   name = field;
+  // The keys start on the Project, before anything is painted over it.
+  const pickButton = card.querySelector<HTMLButtonElement>(".home-value-btn")!;
+  pickButton.setAttribute("autofocus", "");
 
   const isNew = () => pick.value === NEW_PROJECT;
   const ready = () => !isNew() || cleanProjectName(field.value) !== "";
@@ -96,6 +98,7 @@ export function openSendDialog(input: SendInput): void {
     if (sending) card.setAttribute("aria-busy", "true");
     else card.removeAttribute("aria-busy");
     dialog.hold(sending);
+    syncHomeSelects(card);
   };
   /** The Project to send to, made first when it is a new one. */
   const target = async (): Promise<{ id: string | null } | { problem: string }> => {
@@ -151,4 +154,5 @@ export function openSendDialog(input: SendInput): void {
     say(problem);
     (isNew() ? field : go).focus({ preventScroll: true });
   });
+  paint();
 }

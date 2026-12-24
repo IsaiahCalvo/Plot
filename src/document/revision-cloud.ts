@@ -11,8 +11,8 @@ import { runBetween } from "./revision-cloud-run.ts";
  */
 
 const PT = 72;
-/** A scallop's width on paper, inches: Survey's 28 pt default is 0.39 in; Plot's old cloud used 0.3. */
-export const CLOUD_SIZE_IN = 0.3;
+/** A scallop's width on paper, inches: Survey's 28 pt default. */
+export const CLOUD_SIZE_IN = 28 / 72;
 /** Survey's roundness on its 2 to 40 scale; 12 is its default. */
 export const CLOUD_DEPTH = 12;
 

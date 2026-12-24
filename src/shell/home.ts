@@ -5,6 +5,8 @@ import { accountInitials, avatarFill } from "./person-face.ts";
 import { usesSurveyPdf, type CrossAppAsset } from "../suite/suite-transfer.ts";
 import { isUuid } from "../document/suite-link.ts";
 import type { LandingPlot } from "../sheet/chrome-ui.ts";
+import type { SuiteJob } from "../suite/suite-jobs.ts";
+import { onlineRow } from "./home-online.ts";
 import { libraryWords } from "../sheet/typicals-pane.ts";
 import { icon, type IconName } from "./icons.ts";
 import { DOCS_VIEWS, docsNavCountPlacement, type DocsCounts, type DocsView } from "./home-docs-nav.ts";
@@ -284,19 +286,25 @@ export function localGroupFolder(id: string | null): string | null {
 
 export type HomeProject = { id: string; name: string; count: number; modifiedAt?: string };
 
+/**
+ * Home's projects and every document in them. A folder is a project only when
+ * `isProject` says he made one: each document gets a folder of its own to be
+ * saved in, and that alone must not put a project on his list (KAL-1001, A80).
+ */
 export function homeProjects(
   plots: readonly LandingPlot[],
   shared: readonly { id: string; name: string }[],
-  remote: readonly { id: string; name: string; projectId: string; savedAt: string | null; updatedAt: string; fileKey?: string | null }[] = [],
+  remote: readonly SuiteJob[] = [],
+  isProject: (folder: string) => boolean = () => true,
 ): { projects: HomeProject[]; documents: (LandingPlot & { homeProjectId: string })[] } {
   const groups = new Map<string, HomeProject>(shared.map((project) => [project.id, { ...project, count: 0 }]));
   const documents: (LandingPlot & { homeProjectId: string })[] = plots.map((plot) => {
     const sharedId = plot.share?.suite?.projectId;
     const folder = plot.jobFolder ?? "";
-    const homeProjectId = sharedId && groups.has(sharedId) ? sharedId : isUuid(folder) ? `local:${folder}` : LOCAL_DRAWINGS;
+    const homeProjectId = sharedId && groups.has(sharedId) ? sharedId : isUuid(folder) && isProject(folder) ? `local:${folder}` : LOCAL_DRAWINGS;
     const name = plot.projectName || plot.name.replace(/\.plt$/i, "");
     const group = groups.get(homeProjectId) ?? { id: homeProjectId, name: homeProjectId === LOCAL_DRAWINGS ? ON_THIS_DEVICE : name, count: 0 };
-    if (!sharedId && folder && plot.share?.projectId === folder) group.name = name;
+    if (!sharedId && folder && plot.share?.projectId === folder && homeProjectId !== LOCAL_DRAWINGS) group.name = name;
     group.count++;
     if ((plot.modifiedAt ?? "") > (group.modifiedAt ?? "")) group.modifiedAt = plot.modifiedAt;
     groups.set(homeProjectId, group);
@@ -306,16 +314,9 @@ export function homeProjects(
     const group = groups.get(job.projectId);
     if (!group) continue;
     group.count++;
-    const modifiedAt = job.savedAt ?? job.updatedAt;
-    if (modifiedAt > (group.modifiedAt ?? "")) group.modifiedAt = modifiedAt;
-    documents.push({
-      name: job.name,
-      path: "",
-      projectName: job.name,
-      homeProjectId: job.projectId,
-      modifiedAt,
-      remote: { id: job.id, available: Boolean(job.fileKey) },
-    });
+    const row = onlineRow(job, group.name);
+    if ((row.modifiedAt ?? "") > (group.modifiedAt ?? "")) group.modifiedAt = row.modifiedAt;
+    documents.push({ ...row, homeProjectId: job.projectId });
   }
   return { projects: [...groups.values()], documents: documents.map((plot) => ({ ...plot, projectLabel: groups.get(plot.homeProjectId)?.name })) };
 }
@@ -434,11 +435,10 @@ export function orderedHomeProjects(projects: readonly HomeProject[], order: rea
   }).map(({ project }) => project);
 }
 
-/** The drop list a dragged document shows in the rail (Survey's ProjectDropList): the projects it can move to. */
+/** The rows a dragged document shows under Projects in the rail (Walkthru's): the projects it can move to. */
 export function projectDropListHtml(projects: readonly HomeProject[]): string {
-  const local = projects.filter((project) => localGroupFolder(project.id));
+  if (!projects.length) return "";
   return `<div class="home-rail-drop" data-home-rail-drop role="group" aria-label="Move to project">
-      <div class="home-rail-drop-head">Move to project</div>
-      ${local.length ? local.map((project) => `<div class="home-rail-drop-row" data-home-drop-project="${esc(project.id)}">${icon("sFolder", 14)}<span>${esc(project.name)}</span></div>`).join("") : '<p class="home-rail-drop-none">No projects on this device yet.</p>'}
+      ${orderedHomeProjects(sortedHomeProjects(projects)).map((project) => `<div class="home-rail-drop-row" data-home-drop-project="${esc(project.id)}">${icon("sFolder", 14)}<span>${esc(project.name)}</span></div>`).join("")}
     </div>`;
 }

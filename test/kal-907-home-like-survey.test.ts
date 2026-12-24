@@ -40,7 +40,8 @@ describe("Plot Home in Survey's order and layout", () => {
     const html = renderLandingDeskHtml({ plots, canDelete: true, account: { barHtml: "", noteHtml: "", afterHtml: "", rows: suite } });
     // A row's one tip is its ⋮'s "More", as Survey's (KAL-988; the head's icon buttons keep Survey's tips, round 4).
     const rows = html.slice(html.indexOf('<ul class="home-rows"'), html.indexOf("</ul>", html.indexOf('<ul class="home-rows"')));
-    expect([...rows.matchAll(/data-tip="([^"]*)"/g)].every((tip) => tip[1] === "More")).toBe(true);
+    // A menu row that can't be used says why (KAL-1001 A37).
+    expect([...rows.replace(/aria-disabled="true" data-tip="[^"]*"/g, "").matchAll(/data-tip="([^"]*)"/g)].every((tip) => tip[1] === "More")).toBe(true);
     expect(html).not.toContain("landing-row-go");
     expect(html).not.toContain("landing-share");
     expect(html).not.toContain("landing-delete");
@@ -50,7 +51,7 @@ describe("Plot Home in Survey's order and layout", () => {
     const row = html.slice(html.indexOf('data-home-doc="Adelphi/Security.plt"'));
     const menu = row.slice(row.indexOf('class="home-menu"'), row.indexOf("</li>"));
     const words = [...menu.matchAll(/<span>([^<]+)<\/span><\/button>/g)].map((m) => m[1]);
-    expect(words.filter((word) => word !== "Details" && word !== "Open")).toEqual(["Rename", "Duplicate", "Add label…", "Download", "Send to Survey", "Send to Walkthru", "Share", "Move to project…", "Copy to project…", "Delete"]);
+    expect(words.filter((word) => word !== "Details" && word !== "Open")).toEqual(["Rename", "Duplicate", "Copy", "Paste", "Add label…", "Download", "Send to Survey", "Send to Walkthru", "Share", "Move to project…", "Copy to project…", "Lock document", "Delete"]);
     expect(menu).toMatch(/home-menu-sep[^]*data-delete-plot/);
     expect(menu).toContain("hidden");
   });

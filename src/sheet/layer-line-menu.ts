@@ -1,5 +1,6 @@
 import { isBuiltinLayer, LAYER_SHAPES, type Layer } from "../document/layers.ts";
 import { cleanLayerWeight } from "../document/layer-style.ts";
+import { weightLabel } from "../document/line-weight.ts";
 import { DASH_PRESETS, dashKeyOf } from "../document/dash-presets.ts";
 import type { PlotDocument } from "../document/model.ts";
 import { OUTLINE_WEIGHTS } from "../shell/fill-style-panel.ts";
@@ -22,7 +23,7 @@ export function layerLineHtml(document: PlotDocument, layer: Layer): string {
   const list = weight === undefined || OUTLINE_WEIGHTS.some((w) => Math.abs(w - weight) < 5e-4) ? OUTLINE_WEIGHTS : [...OUTLINE_WEIGHTS, weight].sort((a, b) => a - b);
   const weights = [
     { value: "", label: "Default", on: weight === undefined },
-    ...list.map((w) => ({ value: String(w), label: `${w.toFixed(3)} in`, on: weight !== undefined && Math.abs(w - weight) < 5e-4 })),
+    ...list.map((w) => ({ value: String(w), label: weightLabel(w), on: weight !== undefined && Math.abs(w - weight) < 5e-4 })),
   ];
   const dash = dashKeyOf(layer.dash ?? []);
   const dashes = DASH_PRESETS.map((d) => ({ value: d.key, label: d.label, on: d.key === dash }));
@@ -39,7 +40,7 @@ export function layerLineHtml(document: PlotDocument, layer: Layer): string {
 export function bindLayerLine(menu: HTMLElement, layer: Layer): void {
   menu.querySelector<HTMLSelectElement>("[data-layer-weight]")?.addEventListener("change", (event) => {
     const value = (event.target as HTMLSelectElement).value;
-    runLayer({ type: "setLayerLine", layerId: layer.id, weightIn: value ? Number(value) : null }, value ? `${layer.name} line at ${Number(value).toFixed(3)} in` : `${layer.name} line at the default weight`);
+    runLayer({ type: "setLayerLine", layerId: layer.id, weightIn: value ? Number(value) : null }, value ? `${layer.name} line at ${weightLabel(Number(value))}` : `${layer.name} line at the default weight`);
   });
   menu.querySelector<HTMLSelectElement>("[data-layer-dash]")?.addEventListener("change", (event) => {
     const preset = DASH_PRESETS.find((d) => d.key === (event.target as HTMLSelectElement).value);

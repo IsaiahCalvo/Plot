@@ -1,4 +1,5 @@
 import { symbolTurnDeg } from "../document/plan-symbols.ts";
+import { weightInOf, weightLabel, WEIGHTS_PT } from "../document/line-weight.ts";
 import { ALLOWANCE_KEYS, ALLOWANCE_LABELS, ALLOWANCE_LIMITS } from "../document/cable-allowances.ts";
 import { hideFieldTip, REASON_MS, sayAtField } from "./field-guard.ts";
 import { polylineLength } from "../document/polyline-arcs.ts";
@@ -231,15 +232,17 @@ function layerValue(document: PlotDocument, layerId: string | null, items: reado
   return layerSelectHtml(document, layerId, items, canEdit() && items.length > 0);
 }
 
-const WEIGHT_CHOICES: readonly number[] = [0.008, 0.01, 0.012, 0.015, 0.02, 0.03, 0.05];
+/** Survey's widths up to 12 pt, in inches of the printed line. */
+const WEIGHT_CHOICES: readonly number[] = WEIGHTS_PT.slice(0, 8).map(weightInOf);
 
 /** Dash patterns, in inches on paper. The keys match what `desk.ts` reads for the next Shape. */
 const DASHES = DASH_PRESETS;
 const dashKey = dashKeyOf;
 
 function weightOptions(weightIn: number): { value: string; label: string; on: boolean }[] {
-  const list = WEIGHT_CHOICES.includes(weightIn) ? WEIGHT_CHOICES : [...WEIGHT_CHOICES, weightIn].sort((a, b) => a - b);
-  return list.map((value) => ({ value: String(value), label: `${value.toFixed(3)} in`, on: Math.abs(value - weightIn) < 0.0005 }));
+  const same = (value: number): boolean => Math.abs(value - weightIn) < 5e-4;
+  const list = WEIGHT_CHOICES.some(same) ? WEIGHT_CHOICES : [...WEIGHT_CHOICES, weightIn].sort((a, b) => a - b);
+  return list.map((value) => ({ value: String(value), label: weightLabel(value), on: same(value) }));
 }
 
 /**
@@ -254,23 +257,8 @@ export function renderStrokeFieldsHtml(stroke: StrokeStyle): string {
     ${row("Dash", selectBox(`id="sel-dash" data-stroke-dash`, dashes, "Dash"))}`;
 }
 
-/** Border: Line or Cloud, on rectangles, closed shapes and circles (cloud-border.ts). */
-function borderRow(shapes: readonly Shape[]): string {
-  const able = shapes.filter(canCloud);
-  if (able.length === 0) return "";
-  const ids = esc(able.map((shape) => shape.id).join(","));
-  const clouds = able.filter((shape) => shape.border === "cloud").length;
-  const mixed = clouds > 0 && clouds < able.length;
-  const options = [
-    ...(mixed ? [{ value: "", label: "Mixed", on: true }] : []),
-    { value: "line", label: "Line", on: !mixed && clouds === 0 },
-    { value: "cloud", label: "Cloud", on: !mixed && clouds > 0 },
-  ];
-  return row("Border", selectBox(`data-pp-border data-pp-shapes="${ids}" ${canEdit() ? "" : "disabled"}`, options, "Border"));
-}
-
 /**
- * Arrowheads: None, Solid, Open or Circle at each end, as Rayon's Ends row.
+ * Arrowheads: None, Solid, Open, Triangle or Circle at each end, as Rayon's Ends row.
  * The choice goes to `setArrowheads`, which `bind-chrome.ts` calls on change.
  */
 function headRows(shapeId: string, heads: Arrowheads): string {
@@ -281,7 +269,8 @@ function headRows(shapeId: string, heads: Arrowheads): string {
       [
         { value: "none", label: "None", on: current === "none" },
         { value: "solid", label: "Solid", on: current === "solid" },
-        { value: "openTriangle", label: "Open", on: current === "openTriangle" },
+        { value: "vShape", label: "Open", on: current === "vShape" },
+        { value: "openTriangle", label: "Triangle", on: current === "openTriangle" },
         { value: "openCircle", label: "Circle", on: current === "openCircle" },
       ],
       `Arrowhead at the ${which}`,
@@ -552,14 +541,14 @@ const SHAPE_WORD: Record<string, string> = {
   polygon: "Polygon",
   rect: "Rectangle",
   rectangle: "Rectangle",
-  circle: "Circle",
+  circle: "Ellipse",
   arc: "Arc",
   text: "Text",
   callout: "Callout",
   cloud: "Cloud",
   wall: "Wall",
   pen: "Pen",
-  freehand: "Freehand",
+  freehand: "Pen",
 };
 
 function shapeWord(shape: Shape): string {
@@ -577,7 +566,7 @@ function shapeWord(shape: Shape): string {
   }
   // The tool's own name, as the Selection bar and the Markups list say it (the panel said "Curve").
   if (shape.geom.kind === "curve") {
-    return shape.geom.spline ? "Spline" : "Freehand";
+    return shape.geom.ellipse ? "Ellipse" : shape.geom.spline ? "Spline" : "Pen";
   }
   const kind = shape.geom.kind as string;
   return SHAPE_WORD[kind] ?? kind.charAt(0).toUpperCase() + kind.slice(1);
@@ -694,7 +683,7 @@ function shapeBody(document: PlotDocument, sheet: Sheet, shapeId: string): strin
   const revisionRow = drawsCloud(shape)
     ? row("Revision", input({ edit: "shape-revision", kind: "code", value: shape.revision ?? "", label: "Revision number in the cloud's triangle", placeholder: "None", data: who }))
     : "";
-  const styleRows = `${styleRowsHtml([shape])}${borderRow([shape])}${revisionRow}${arrow ? headRows(shape.id, arrow.heads) : ""}${textBackgroundRowHtml([shape])}`;
+  const styleRows = `${styleRowsHtml([shape])}${revisionRow}${arrow ? headRows(shape.id, arrow.heads) : ""}${textBackgroundRowHtml([shape])}`;
   const length = lengthOf(shape);
   const props = length === null ? "" : section("properties", "Properties", row("Length", stat(formatRunLength(length, sheetScale(sheet)))));
   // A closet's tag stays picked once it is set down, to be dragged into its room. The panel called it a
@@ -758,7 +747,7 @@ function multiBody(document: PlotDocument, sheet: Sheet, items: readonly { kind:
   ].join("");
   const kindWord = devices ? "Blocks" : shapeIds.length ? "Annotations" : "items";
   const count = oneKind ? `<span class="pp-kind">${items.length} ${kindWord}</span>` : `<span class="pp-kind num">${items.length}</span>`;
-  const manyStyleRows = shapes.length > 0 ? styleRowsHtml(shapes) + borderRow(shapes) + textBackgroundRowHtml(shapes) : "";
+  const manyStyleRows = shapes.length > 0 ? styleRowsHtml(shapes) + textBackgroundRowHtml(shapes) : "";
   const style = manyStyleRows ? section("style", "Style", manyStyleRows) : "";
   void document;
   // Rayon's multi-select Align row: the pick's own box is the reference.
@@ -1250,11 +1239,6 @@ function onSelectChange(field: HTMLSelectElement, send: (action: PlotAction, don
     for (const shapeId of ids) {
       send({ type: "setShapeStroke", sheetId, shapeId, stroke }, "Stroke changed");
     }
-  } else if (field.dataset.ppBorder !== undefined && sheetId && (field.value === "cloud" || field.value === "line")) {
-    const border = field.value;
-    for (const shapeId of (field.dataset.ppShapes ?? "").split(",").filter(Boolean)) {
-      send({ type: "setShapeStroke", sheetId, shapeId, border }, border === "cloud" ? "Cloud border on" : "Plain border");
-    }
   } else if (field.dataset.frontStatus !== undefined || field.dataset.frontSymbolStyle !== undefined) {
     const edit = frontSelectAction(field);
     if (edit) send(edit.action, edit.done);
@@ -1645,7 +1629,7 @@ export function renderSelectionSectionHtml(input: { document: PlotDocument; shee
     // Trace draws its outline in black whatever Polygon's own paint is (draw-ui.ts TRACE_STROKE).
     const tracing = input.tool === "polygon" && isTraceMode();
     const next = tracing
-      ? `${row("Color", stat("Black"))}${row("Stroke", stat(`${num(TRACE_STROKE.weightIn)} in`))}<p class="pp-note">Trace draws the outline in black. Polygon keeps its own color for your other annotations.</p>`
+      ? `${row("Color", stat("Black"))}${row("Stroke", stat(`${weightLabel(TRACE_STROKE.weightIn)}`))}<p class="pp-note">Trace draws the outline in black. Polygon keeps its own color for your other annotations.</p>`
       : isPaintTool(input.tool)
         ? nextPaintRowsHtml(input.tool)
         : FIXED_LOOK[input.tool] !== undefined

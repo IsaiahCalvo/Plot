@@ -11,12 +11,21 @@ import "../styles/swatch.css";
 
 export type Swatch = { readonly value: string; readonly label: string };
 
+function luminance(hex: string): number | null {
+  const m = /^#?([0-9a-f]{6})$/i.exec(hex.trim());
+  if (!m) return null;
+  const [r, g, b] = [0, 2, 4].map((i) => parseInt(m[1]!.slice(i, i + 2), 16) / 255).map((c) => (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4)) as [number, number, number];
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+}
+
 /** Relative luminance over 0.55 reads as a light color: its check is dark. */
 export function isLightColor(hex: string): boolean {
-  const m = /^#?([0-9a-f]{6})$/i.exec(hex.trim());
-  if (!m) return false;
-  const [r, g, b] = [0, 2, 4].map((i) => parseInt(m[1]!.slice(i, i + 2), 16) / 255).map((c) => (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4)) as [number, number, number];
-  return 0.2126 * r + 0.7152 * g + 0.0722 * b > 0.55;
+  return (luminance(hex) ?? 0) > 0.55;
+}
+
+/** So near black that its own ring is lost on the dark panel. */
+function isInkColor(hex: string): boolean {
+  return (luminance(hex) ?? 1) < 0.045;
 }
 
 const CHECK = `<svg class="sw-check" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.5l3 3 6-7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
@@ -27,17 +36,17 @@ function esc(text: string): string {
 
 /** One swatch: a radio button. `attrs` carries the row's own data attributes (its click handler reads them). */
 export function swatchHtml(swatch: Swatch, picked: boolean, attrs: string, cls = ""): string {
-  const tone = isLightColor(swatch.value) ? " is-light" : "";
+  const tone = isLightColor(swatch.value) ? " is-light" : isInkColor(swatch.value) ? " is-ink" : "";
   return `<button type="button" role="radio" class="sw${cls ? ` ${cls}` : ""}${tone}" aria-checked="${picked}" tabindex="${picked ? 0 : -1}" aria-label="${esc(swatch.label)}" title="${esc(swatch.label)}" style="--swatch:${esc(swatch.value)}" ${attrs}>${CHECK}</button>`;
 }
 
 /** A row of swatches as one radio group. `attrsOf` gives each swatch its data attributes. */
-export function swatchGroupHtml(input: { readonly label: string; readonly swatches: readonly Swatch[]; readonly current: string | null; readonly attrsOf: (swatch: Swatch) => string; readonly cls?: string; readonly groupCls?: string; readonly extra?: string }): string {
+export function swatchGroupHtml(input: { readonly label: string; readonly swatches: readonly Swatch[]; readonly current: string | null; readonly attrsOf: (swatch: Swatch) => string; readonly cls?: string; readonly groupCls?: string; readonly extra?: string; /** Goes before the first swatch. */ readonly lead?: string }): string {
   const current = input.current?.toLowerCase() ?? null;
   const items = input.swatches.map((s) => swatchHtml(s, s.value.toLowerCase() === current, input.attrsOf(s), input.cls));
   // With nothing picked, the first swatch takes Tab.
   if (!input.swatches.some((s) => s.value.toLowerCase() === current) && items.length > 0) items[0] = items[0]!.replace('tabindex="-1"', 'tabindex="0"');
-  return `<div class="sw-group${input.groupCls ? ` ${input.groupCls}` : ""}" role="radiogroup" aria-label="${esc(input.label)}">${items.join("")}${input.extra ?? ""}</div>`;
+  return `<div class="sw-group${input.groupCls ? ` ${input.groupCls}` : ""}" role="radiogroup" aria-label="${esc(input.label)}">${input.lead ?? ""}${items.join("")}${input.extra ?? ""}</div>`;
 }
 
 /** The swatch to move to from `from` for one arrow key, in a wrapped grid; null for any other key. */

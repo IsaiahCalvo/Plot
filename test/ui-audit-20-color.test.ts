@@ -62,22 +62,27 @@ describe("swatches", () => {
 describe("the popover's look (Isaiah, live v118: one row, evenly aligned, less bulky)", () => {
   const css = readFileSync("src/styles/color-picker.css", "utf8");
   const rule = (selector: string) => {
-    const at = css.indexOf(`${selector} {`);
+    const at = css.indexOf(`\n${selector} {`);
     return at < 0 ? "" : css.slice(at, css.indexOf("}", at));
   };
-  it("keeps the eyedropper, hex and opacity on one row of 28 px controls", () => {
-    expect(rule(".cp-row")).toContain("flex-wrap: nowrap;");
-    expect(rule(".fs-color-pop .cp-dropper,\n.fs-color-pop .cp-field")).toMatch(/height: var\(--h-control\);[\s\S]*margin: 0;[\s\S]*border-radius: var\(--r-control\);/);
+  it("keeps the eyedropper, hex and opacity on one row, 24 px high", () => {
+    // Survey's foot (CompactColorPicker.jsx): one box, 24 px high, with a line between its parts (KAL-1001).
+    expect(rule(".cp-row")).toMatch(/display: flex;[\s\S]*height: 24px;/);
+    expect(rule(".cp-row")).not.toContain("wrap");
+    expect(rule(".fs-color-pop .cp-fields")).toMatch(/height: 24px;[\s\S]*border: 1px solid var\(--edge\);/);
+    expect(rule(".fs-color-pop .cp-dropper")).toMatch(/flex: 0 0 22px;[\s\S]*height: 100%;[\s\S]*margin: 0;/);
+    expect(rule(".fs-color-pop .cp-field")).toMatch(/height: 100%;[\s\S]*margin: 0;/);
     // base.css gives every input a top margin and padding: the fields take both off.
     expect(rule(".fs-color-pop .cp-field input")).toMatch(/margin: 0;[\s\S]*padding: 0;[\s\S]*border: 0;/);
     expect(rule(".fs-color-pop .cp-hex")).toContain("flex: 1 1 auto;");
-    expect(rule(".fs-color-pop .cp-pct")).toContain("flex: 0 0 56px;");
+    expect(rule(".fs-color-pop .cp-pct")).toContain("flex: 0 0 45px;");
   });
-  it("is a compact card: 224 px, 18 px swatches, slim bars", () => {
-    expect(rule(".fs-pop.fs-color-pop")).toContain("width: 224px;");
+  it("is Survey's compact card: 210 px, 20 px swatches 4 px apart, slim bars", () => {
+    expect(rule(".fs-pop.fs-color-pop")).toContain("width: 210px;");
     expect(rule(".fs-color-pop .sw-group")).toContain("--sw-size: 20px;");
-    // 8 x 20 in the card's 196 px: a fixed 8 px between them cut the last column off (KAL-972).
-    expect(rule(".fs-color-pop .sw-group")).toContain("gap: var(--sp-2) 0;");
+    // 8 x 20 and 7 x 4 are 188, the card's 210 less 11 a side: the last column is never cut off (KAL-972).
+    expect(rule(".fs-color-pop .sw-group")).toContain("\n  gap: 4px;");
+    expect(css).toMatch(/\.fs-color-pop \.cp-card \{\s*display: flex;[^}]*padding: 11px;/);
     expect(rule(".cp-alpha")).toContain("height: 10px;");
     expect(rule(".fs-color-pop .fs-picker::part(hue)")).toContain("flex: 0 0 10px;");
   });
@@ -89,8 +94,8 @@ describe("the popover's look (Isaiah, live v118: one row, evenly aligned, less b
   });
   it("puts the # and % inside their fields", () => {
     const html = popoverHtml({ label: "Fill color", value: "#1e6fd9", opacity: 0.5 }, []);
-    expect(html).toMatch(/<div class="cp-row">(<button[^>]*data-cp-dropper[\s\S]*?<\/button>)?<label class="cp-field cp-hex fs-hex"><span aria-hidden="true">#<\/span><input/);
-    expect(html).toMatch(/<label class="cp-field cp-pct"><input[^>]*\/><span aria-hidden="true">%<\/span><\/label><\/div>/);
+    expect(html).toMatch(/<div class="cp-fields">(<button[^>]*data-cp-dropper[\s\S]*?<\/button>)?<label class="cp-field cp-hex fs-hex"><span aria-hidden="true">#<\/span><input/);
+    expect(html).toMatch(/<label class="cp-field cp-pct"><input[^>]*\/><span aria-hidden="true">%<\/span><\/label><\/div><\/div>/);
   });
 });
 

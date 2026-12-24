@@ -14,10 +14,11 @@ import type { CrossAppAsset } from "../suite/suite-transfer.ts";
 import { DOCS_VIEWS, docsNavHasActive, docsNavOpenNow, docsViewEmpty, type DocsCounts, type DocsView } from "../shell/home-docs-nav.ts";
 import { ON_THIS_DEVICE, countHtml, sectionSwitchHtml, homeCount, homeCrossAppAssetsHtml, homeBlocksHtml, homeLibraryCountText, homeListHeadHtml, homeNavHtml, homeTitle, homeTypicalsHtml, templateTabsHtml, projectsHtml, type HomeProfile, type HomeProject, type HomeDestination } from "../shell/home.ts";
 import { homeTemplatesCountText, homeTemplatesHtml } from "../shell/job-templates.ts";
-import { searchedFor, archiveMatches, archivePageHtml as archiveLedgerHtml, archiveSortHtml, archiveToolsHtml, type ArchiveView, bulkPaneHtml, docPreviewHtml, docRemoteRowHtml, docRowHtml, docTileHtml, editedDate, homeEmptyStateHtml, phoneMetaText, type RowLook } from "../shell/home-docs.ts";
+import { searchedFor, archiveMatches, archivePageHtml as archiveLedgerHtml, archiveSortHtml, archiveToolsHtml, type ArchiveView, bulkPaneHtml, docPreviewHtml, docRowHtml, docTileHtml, homeEmptyStateHtml, phoneMetaText, type RowLook } from "../shell/home-docs.ts";
 import { phoneShowLabel, showButtonHtml } from "../shell/home-phone.ts";
 import { bulkBarHtml, checkBoxHtml, COLUMN_LABEL, EDITED_CHOICES, LIST_DENSITIES, DEFAULT_COLUMNS, densityRow, filterButtonHtml, filterPopoverHtml, headCheckState, homeLedgerColumns, matchesHomeSearch, relativeTime, selectButtonHtml, viewButtonHtml, type HomeColumn, type HomeDensity, type HomeFilter } from "../shell/home-ledger.ts";
 import { docKey } from "../shell/home-marks.ts";
+import type { DocFacts } from "../shell/home-online.ts";
 import { settingsWindowHtml } from "../shell/settings-window.ts";
 import { plotBuild } from "../shell/build-id.ts";
 
@@ -150,6 +151,31 @@ export function renderFileMenuHtml(input: {
     </div>`;
 }
 
+/**
+ * New document in Home's own dialog (Survey's NewDocumentDialog, KAL-1001 A75): its frame, 24px x, 11px labels
+ * and shared drop-downs. Template and Share in are Plot's own; Plot draws its own Pages, so it asks no page size.
+ */
+function hostedCreateHtml(input: Parameters<typeof renderCreateProjectDialogHtml>[0]): string {
+  const off = input.busy ? " disabled" : "";
+  return `
+    <div class="dialog-backdrop home-create" data-create-dialog>
+      <form id="create-form" class="home-dialog create-dialog" role="dialog" aria-modal="true" aria-labelledby="create-project-title" style="width:400px">
+        <div class="home-dialog-head"><div class="home-dialog-heading"><h2 class="home-dialog-title" id="create-project-title">${escapeAttr(input.title ?? "New blank document")}</h2></div><button type="button" class="home-dialog-x" data-create-cancel aria-label="Close" data-tip="Close"${off}>${icon("sClose", 13)}</button></div>
+        <div class="home-dialog-body">
+          <label><span class="home-dialog-label">${input.forTemplate ? "Template name" : "Name"}</span>
+            <input id="project-name" class="home-dialog-field" data-kind="file-name" maxlength="${PLOT_NAME_MAX}" value="${escapeAttr(input.projectName)}" placeholder="Like Main Street Library" autocomplete="off" ${input.nameError ? `aria-invalid="true" aria-describedby="project-name-error"` : ""} />
+            ${input.nameError ? `<span class="field-error" id="project-name-error" role="alert">${escapeAttr(input.nameError)}</span>` : ""}
+          </label>
+          <label><span class="home-dialog-label">Site (optional)</span>
+            <input id="project-site" class="home-dialog-field" data-kind="name" value="${escapeAttr(input.site ?? "")}" autocomplete="off" />
+          </label>
+          ${input.startHtml ?? ""}${input.shareHtml ?? ""}
+        </div>
+        <div class="home-dialog-foot"><button type="button" class="home-dialog-btn" data-create-cancel${off}>Cancel</button><button type="submit" class="home-dialog-btn is-primary" id="create"${off}>${input.busy ? "Creating…" : "Create"}</button></div>
+      </form>
+    </div>`;
+}
+
 export function renderCreateProjectDialogHtml(input: {
   title?: string;
   /** Making a job template: the words say so. */
@@ -170,31 +196,30 @@ export function renderCreateProjectDialogHtml(input: {
   /** Blank or Job templates, and the list (src/shell/job-templates.ts). */
   startHtml?: string;
 }): string {
+  if (input.hosted) return hostedCreateHtml(input);
   const jobOptions = input.jobFolders.map((name) => `<option value="${escapeAttr(name)}"></option>`).join("");
   return `
     <div class="dialog-backdrop" data-create-dialog>
       <div class="dialog create-dialog" role="dialog" aria-modal="true" aria-labelledby="create-project-title">
         <h2 id="create-project-title">${escapeAttr(input.title ?? "New Document")}</h2>
         <form id="create-form">
-          ${input.hosted ? "" : `<label>Job folder
+          <label>Job folder
             <span class="field-pick"><input id="job-folder" data-kind="file-name" list="job-folders" maxlength="${PLOT_NAME_MAX}" value="${escapeAttr(input.jobFolder)}" autocomplete="off" placeholder="Like Main Street Library" ${input.jobError ? `aria-invalid="true" aria-describedby="job-folder-error"` : ""} /><svg class="pp-caret" viewBox="0 0 12 12" aria-hidden="true"><path d="m3 4.5 3 3 3-3"/></svg></span>
             ${input.jobError ? `<span class="field-error" id="job-folder-error" role="alert">${escapeAttr(input.jobError)}</span>` : ""}
           </label>
-          <datalist id="job-folders">${jobOptions}</datalist>`}
+          <datalist id="job-folders">${jobOptions}</datalist>
           <label>${input.forTemplate ? "Template name" : "Document name"}
-            <input id="project-name" data-kind="file-name" maxlength="${PLOT_NAME_MAX}" value="${escapeAttr(input.projectName)}" placeholder="${input.hosted ? "Like Main Street Library" : "Same as the job folder"}" autocomplete="off" ${input.nameError ? `aria-invalid="true" aria-describedby="project-name-error"` : ""} />
+            <input id="project-name" data-kind="file-name" maxlength="${PLOT_NAME_MAX}" value="${escapeAttr(input.projectName)}" placeholder="Same as the job folder" autocomplete="off" ${input.nameError ? `aria-invalid="true" aria-describedby="project-name-error"` : ""} />
             ${input.nameError ? `<span class="field-error" id="project-name-error" role="alert">${escapeAttr(input.nameError)}</span>` : ""}
           </label>
-          ${input.hosted ? `<label>Site (optional)
-            <input id="project-site" data-kind="name" value="${escapeAttr(input.site ?? "")}" autocomplete="off" />
-          </label>${input.startHtml ?? ""}` : `${input.startHtml ?? ""}<label>Systems
+          ${input.startHtml ?? ""}<label>Systems
             <input id="systems-description" data-kind="name" value="${escapeAttr(input.systemsDescription ?? "")}" placeholder="Like Access Control and Video Surveillance" autocomplete="off" />
             <span class="field-hint">Prints in every title block. You can change it later.</span>
           </label>
           <label>Job number (optional)
             <input id="job-number" data-kind="name" value="${escapeAttr(input.jobNumber ?? "")}" placeholder="Like 24-117" autocomplete="off" />
             <span class="field-hint">Prints only when you type one.</span>
-          </label>`}${input.shareHtml ?? ""}
+          </label>${input.shareHtml ?? ""}
           <div class="dialog-actions">
             <button type="button" class="p-btn" data-create-cancel ${input.busy ? "disabled" : ""}>Cancel</button>
             <button type="submit" class="p-btn is-primary" id="create" ${input.busy ? "disabled" : ""}>Create</button>
@@ -278,6 +303,8 @@ export type LandingPlot = {
   openedAt?: string;
   /** This person's labels on it (home-marks.ts). */
   labels?: readonly string[];
+  /** What its row can do: rename, lock, archive, keep offline (home-online.ts). */
+  facts?: DocFacts;
 };
 
 /** "Sep 29, 4:03 AM", or the time alone for today. */
@@ -413,13 +440,19 @@ export function documentListCsv(plots: readonly LandingPlot[], view: { query: st
   return "\uFEFFFile,Project,Created,Last opened,Last edited,Size (bytes),Labels\r\n" + rows.join("\r\n");
 }
 
+/** "Documents 2026-11-12.csv", the name all three apps give this file (Survey's registerCsvName). */
+export function documentListName(now = new Date()): string {
+  const two = (value: number) => String(value).padStart(2, "0");
+  return `Documents ${now.getFullYear()}-${two(now.getMonth() + 1)}-${two(now.getDate())}.csv`;
+}
+
 /** Survey's sorts in its order (homeLibrary.js HOME_SORTS, matrix 21): Pages is the drawing's sheet count. */
 export const sortLabels = { name: "File", project: "Project", opened: "Last opened", created: "Created", saved: "Last edited", pages: "Pages", size: "Size" } as const;
 
 function documentActionsHtml(view: LandingInput, empty: boolean): string {
   const sort = view.sort ?? "saved";
   const disabled = empty ? " disabled" : "";
-  return `<button type="button" class="p-btn home-export-list" data-export-list aria-label="Export list" title="Export the drawing list as a CSV"${disabled}>${icon("sDownload", 11)}<span>Export list</span></button>
+  return `<button type="button" class="p-btn home-export-list" data-export-list aria-label="Export list" data-tip="Export the list as a CSV"${disabled}>${icon("sDownload", 11)}<span>Export list</span></button>
     ${showButtonHtml(phoneShowLabel({
       view: view.docsView ?? "all",
       views: DOCS_VIEWS,
@@ -489,7 +522,7 @@ function tilesHeadHtml(view: { sort: LandingSort; dir?: LandingSortDir }, extras
 function tileMeta(plot: LandingPlot, sort: LandingSort): string {
   if (sort === "opened" && plot.openedAt) return `Opened ${relativeTime(plot.openedAt).toLowerCase()}`;
   if (sort === "created" && plot.createdAt) return `Created ${relativeTime(plot.createdAt).toLowerCase()}`;
-  return [plot.projectLabel ?? "", editedDate(plot.modifiedAt)].filter(Boolean).join(" · ");
+  return [plot.projectLabel ?? "", relativeTime(plot.modifiedAt)].filter(Boolean).join(" · ");
 }
 
 /** The ledger's rows, or why none show. Search and sort redraw only this, so the field keeps the cursor. */
@@ -513,7 +546,7 @@ export function renderLandingResultsHtml(
       ? `<div class="home-ledger-grid is-tiles">${tilesHeadHtml(view, extras)}</div>${none}`
       : `<div class="home-ledger-grid is-${extras.density}" style="--home-doc-cols: ${ledgerLayout(extras).template}">${ledgerHeadHtml(view, extras)}</div>${none}`;
   }
-  const order = shown.filter((plot) => !plot.remote).map((plot) => docKey(plot));
+  const order = shown.map((plot) => docKey(plot));
   const lookOf = (plot: LandingPlot, keys: readonly HomeColumn[]): RowLook => ({
     keys,
     density: extras.density === "tiles" ? "medium" : extras.density,
@@ -529,9 +562,7 @@ export function renderLandingResultsHtml(
         ${linked}`;
   }
   const { keys, template } = ledgerLayout(extras);
-  const rows = shown.map((plot) => plot.remote
-    ? docRemoteRowHtml(plot, lookOf(plot, keys))
-    : docRowHtml(plot, { picked: !extras.selectMode && (extras.selected.size >= 2 ? extras.selected.has(docKey(plot)) : plot.path === view.picked), current: plot.path === view.openPath, suite, canDelete, look: lookOf(plot, keys) })).join("");
+  const rows = shown.map((plot) => docRowHtml(plot, { picked: !extras.selectMode && (extras.selected.size >= 2 ? extras.selected.has(docKey(plot)) : plot.path === view.picked), current: plot.path === view.openPath, suite, canDelete, look: lookOf(plot, keys) })).join("");
   return `
         <div class="home-ledger-grid is-${extras.density}${extras.selectMode ? " is-selecting" : ""}" style="--home-doc-cols: ${template}" data-cols="${keys.join(" ")}">${ledgerHeadHtml(view, extras, order)}
         <ul class="home-rows" aria-label="${title}">${rows}</ul></div>
@@ -556,8 +587,9 @@ function landingEmptyHtml(listTitle: string, readOnly = false): string {
  * nothing to search yet.
  */
 function headSearchHtml(label: string, value: string, attr: string, disabled = false): string {
-  return `<label class="p-search home-search">${icon("sSearch", 13)}<span class="sr-only">Search ${escapeAttr(label)}</span>
+  return `<label class="p-search home-search home-head-search">${icon("sSearch", 13)}<span class="sr-only">Search ${escapeAttr(label)}</span>
                   <input type="search" ${attr} placeholder="${escapeAttr(label === "documents" || label === "Documents" ? "Search documents" : `Search ${label.toLowerCase()}`)}" value="${escapeAttr(value)}" autocomplete="off" spellcheck="false"${disabled ? " disabled" : ""} />
+                  <button type="button" class="home-icon-btn home-search-clear" data-home-search-clear aria-label="Clear search" data-tip="Clear search"${value ? "" : " hidden"}>${icon("sClose", 12)}</button>
                   ${disabled ? "" : `<kbd class="home-search-key" aria-hidden="true">${keyText("command-line").replace("⌘ ", "⌘")}</kbd>`}
                 </label>`;
 }
@@ -673,7 +705,7 @@ function documentsPageHtml(input: LandingInput, plots: readonly LandingPlot[]): 
       : homeEmptyStateHtml({ glyph: "sSearch", line: "No documents match these filters", secondary: { label: "Clear filters", attr: "data-home-filter-clear" }, pad: 48 })}</div></section>`;
   }
   // Two or more picked with Ctrl or Shift (not Select mode): Survey's "N selected" pane takes the Preview's place.
-  const bulk = !extras.selectMode && extras.selected.size >= 2 ? shown.filter((plot) => !plot.remote && extras.selected.has(docKey(plot))) : [];
+  const bulk = !extras.selectMode && extras.selected.size >= 2 ? shown.filter((plot) => extras.selected.has(docKey(plot))) : [];
   const picked = input.previewClosed || bulk.length >= 2 ? undefined : plots.find((plot) => plot.path === input.picked) ?? shown[0];
   const pane = bulk.length >= 2 && !input.previewClosed
     ? bulkPaneHtml(bulk, { canDelete: Boolean(input.canDelete), canShare: Boolean(input.account?.rows) })
@@ -681,7 +713,7 @@ function documentsPageHtml(input: LandingInput, plots: readonly LandingPlot[]): 
   return `
           <section class="home-card home-ledger${pane ? " has-preview" : ""}">
             <div class="home-ledger-list">
-              ${deviceNoticeHtml(plots, Boolean(input.profile?.email))}
+              ${deviceNoticeHtml(shown, Boolean(input.profile?.email))}
               <div class="landing-results" data-landing-results>${renderLandingResultsHtml(plots, { ...view, picked: picked?.path ?? null, openPath: input.openPath }, input.account?.rows, input.canDelete)}</div>
               ${input.account?.afterHtml ?? ""}
             </div>
@@ -714,7 +746,7 @@ function projectsPageHtml(input: LandingInput, plots: readonly LandingPlot[]): s
   // The detail card's head: Survey's 64px row, the name 22/700 on the left and its 28px buttons on the right.
   // The picked project's own document search stays, in the card's head as Walkthru's (it narrows this project's files).
   const actions = [
-    selected && !input.projectMessage ? headSearchHtml("Documents", input.query ?? "", "data-landing-search").replace('class="p-search home-search"', 'class="p-search home-search home-detail-search"') : "",
+    selected && !input.projectMessage ? headSearchHtml("Documents", input.query ?? "", "data-landing-search").replace("home-head-search", "home-head-search home-detail-search") : "",
     !input.projectMessage && !input.projectReadOnly ? `<button type="button" class="p-btn is-primary" data-empty-create aria-haspopup="dialog">${icon("plus", 16)}New / Import</button>` : "",
     `<button type="button" class="p-btn" data-empty-open>${icon("folder", 16)}Open…</button>`,
     selected ? `<button type="button" class="p-btn" data-home-access="${escapeAttr(selected.id)}">${icon("users", 16)}Share / Members</button>` : "",
@@ -754,7 +786,8 @@ function countToolsHtml(input: LandingInput, plots: readonly LandingPlot[], show
   // The popover itself is laid over the page by main.ts (a portal, as Survey's), so a toggle inside it
   // never redraws it and its entry plays once, on open (KAL-907 round 5, P15).
   const popover = "";
-  const selectable = plots.filter((plot) => !plot.remote).length;
+  // Nothing listed (an empty page, or a search that finds none): nothing to select (A59).
+  const selectable = matchingPlots(plots, input.query ?? "").length;
   return `<span class="home-count-tools"><span class="home-filter-anchor">${filterButtonHtml({ count, open: Boolean(input.filterOpen && !loading), disabled: loading })}${popover}</span>${selectButtonHtml({ active: extras.selectMode, disabled: loading || selectable === 0 })}${extras.selectMode ? bulkBarHtml({ count: extras.selected.size, total: selectable, canArchive: Boolean(input.canDelete), canShare: Boolean(input.account?.rows) }) : ""}</span>`;
 }
 
@@ -819,10 +852,10 @@ export function renderLandingDeskHtml(input: LandingInput = {}): string {
               </div>
               <div class="home-head-actions">
                 ${library ? templateTabsHtml(destination) : ""}
+                ${destination === "archive" && plots.length ? archiveSortHtml(archive) : ""}
                 ${search}
                 ${phoneNewButtonHtml(destination)}
-                ${destination === "documents" ? documentActionsHtml(input, plots.length === 0) : ""}
-                ${destination === "archive" && plots.length ? archiveSortHtml(archive.sort) : ""}
+                ${destination === "documents" ? documentActionsHtml(input, matchingPlots(plots, input.query ?? "").length === 0) : ""}
               </div>
             </header>
             ${note ? `<p class="landing-note" data-kind="${escapeAttr(note.kind)}" role="status">${escapeAttr(note.text)}</p>` : ""}

@@ -33,9 +33,9 @@ await page.waitForTimeout(500);
 
 async function openDialog() {
   if (await page.locator("[data-map-dialog]").count()) await page.click("button.secondary[data-map-cancel]");
-  await page.click('[data-flyout="g-place"]');
+  await page.click('[data-flyout="g-insert"]');
   await page.waitForTimeout(200);
-  await page.click('[data-dock-group="g-place"] .dock-menu [data-map-open]');
+  await page.click('[data-dock-group="g-insert"] .dock-menu [data-map-open]');
   await page.waitForSelector("[data-map-dialog]");
 }
 const errorText = () => page.locator("[data-map-error]").innerText().catch(() => "");

@@ -1,19 +1,19 @@
 import "../styles/tool-sets.css";
 import { defaultStroke } from "../document/shapes.ts";
-import { DASH_PRESETS, dashKeyOf } from "../document/dash-presets.ts";
+import { dashKeyOf } from "../document/dash-presets.ts";
 import { TEXT_BACKGROUNDS, parseTextBackground } from "../document/text-background.ts";
 import { DEFAULT_TEXT_SIZE_PT, parseTextSize, textSizeChoices } from "../document/text-size.ts";
-import { FILL_TOOLS, isPaintTool, paintForTool, QUICK_COLORS, withToolPaint, type PaintTool, type ToolPaint } from "../document/tool-settings.ts";
-import { fillRowsFor, LAYER_CHOICE } from "./fill-style-panel.ts";
+import { FILL_TOOLS, isPaintTool, paintForTool, withToolPaint, type PaintTool, type ToolPaint } from "../document/tool-settings.ts";
+import { fillRowsFor, LAYER_CHOICE, outlineRowFor } from "./fill-style-panel.ts";
 import { layerLine, strokeFromLayer, withByLayerPart } from "../document/layer-style.ts";
 import { layerColor, LAYER_SHAPES } from "../document/layers.ts";
 import { editDesk } from "../sheet/edit-command.ts";
-import type { StrokeStyle } from "../document/shapes.ts";
 import { DEFAULT_REGION_FILL } from "../document/hatch-fill.ts";
 import { installFillStyleListeners } from "./fill-style-bind.ts";
 import { setToolSettings, toolSettings } from "../sheet/tool-settings-client.ts";
 import { dashPattern, ppKit } from "./selection-panel.ts";
-import { installSwatchKeys, swatchGroupHtml } from "./swatch-picker.ts";
+import { CLOUD_BORDER_TOOLS } from "./style-row.ts";
+import { lookOf, sampleKind } from "./style-swatch.ts";
 
 /**
  * "Next shape" in the right panel while a drawing tool is armed: the color,
@@ -24,37 +24,11 @@ import { installSwatchKeys, swatchGroupHtml } from "./swatch-picker.ts";
  * hands the armed tool's paint to the desk.
  */
 
-const DASH_CHOICES = DASH_PRESETS;
-
-/** Survey's quick style row: a few colors to tap, and one to pick. */
-function colorRowHtml(tool: PaintTool, stroke: StrokeStyle): string {
-  const { esc, row } = ppKit;
-  installSwatchKeys();
-  // By layer shows the Layer's color on the More colors swatch, and no quick color as picked.
-  const byColor = stroke.byLayer?.color === true;
-  const color = byColor ? layerColor(LAYER_SHAPES, editDesk()?.document.layers) : stroke.color;
-  // Round swatches in one radio group (swatch-picker.ts, UI audit 20).
-  const quick = swatchGroupHtml({ label: "Color", swatches: QUICK_COLORS, current: byColor ? null : color, attrsOf: (c) => `data-next-paint="color" data-value="${c.value}" data-tool="${tool}"`, cls: "paint-swatch" });
-  const custom = !byColor && QUICK_COLORS.some((c) => c.value === color.toLowerCase()) ? "" : " is-on";
-  // More colors open the same picker every Fill and Outline swatch opens (color-popover.ts).
-  const pct = String(Math.round((paintForTool(toolSettings(), tool).stroke.opacity ?? 1) * 100));
-  const picker = `<button type="button" class="paint-swatch is-custom${custom}" data-fs-swatch="line" data-fs-tool="${tool}" data-fs-color="${esc(color)}" data-fs-opacity="${pct}"${byColor ? " data-fs-by-layer" : ""} title="${byColor ? "Color: By layer" : "More colors"}" aria-label="${byColor ? "Color: By layer" : "More colors"}" style="--swatch:${esc(color)}"></button>`;
-  return row("Color", `<div class="paint-swatches">${quick}${picker}</div>`);
-}
-
+/** What the settings row above the tools has no room for: the fill's type, a text box's size and background. */
 export function nextPaintRowsHtml(tool: string): string {
   if (!isPaintTool(tool)) return "";
-  const { row, selectBox, weightOptions } = ppKit;
+  const { row, selectBox } = ppKit;
   const paint = paintForTool(toolSettings(), tool);
-  const stroke = paint.stroke;
-  const byLayer = (part: "weight" | "dash") => ({ value: LAYER_CHOICE, label: "By layer", on: stroke.byLayer?.[part] === true });
-  const own = (on: boolean, part: "weight" | "dash"): boolean => on && stroke.byLayer?.[part] !== true;
-  const weights = selectBox(`data-next-paint="weight" data-tool="${tool}"`, [byLayer("weight"), ...weightOptions(stroke.weightIn).map((o) => ({ ...o, on: own(o.on, "weight") }))], "Stroke weight");
-  const dashes = selectBox(
-    `data-next-paint="dash" data-tool="${tool}"`,
-    [byLayer("dash"), ...DASH_CHOICES.map((d) => ({ value: d.key, label: d.label, on: own(dashKeyOf(stroke.dash) === d.key, "dash") }))],
-    "Dash",
-  );
   const text = tool === "text" || tool === "callout";
   const bgNow = paint.background ?? "border";
   const background = text
@@ -66,14 +40,17 @@ export function nextPaintRowsHtml(tool: string): string {
   const size = text
     ? row("Size", selectBox(`data-next-paint="size" data-tool="${tool}"`, textSizeChoices(paint.sizePt ?? DEFAULT_TEXT_SIZE_PT), "Text size"))
     : "";
-  // Hatch lays a Fill and nothing else: no outline to color, weigh or dash.
-  if (tool === "hatch") {
-    installFillStyleListeners();
-    return fillRowsFor([paint.fill ?? DEFAULT_REGION_FILL], `data-fs-tool="${tool}"`, "");
-  }
-  const fill = FILL_TOOLS.includes(tool) ? fillRowsFor([paint.fill ?? { kind: "none" }], `data-fs-tool="${tool}"`, "") : "";
   installFillStyleListeners();
-  return `${colorRowHtml(tool, stroke)}${row("Stroke", weights)}${row("Dash", dashes)}${fill}${size}${background}`;
+  const target = `data-fs-tool="${tool}"`;
+  // Hatch lays a Fill and nothing else: no outline to color, weigh or dash.
+  if (tool === "hatch") return fillRowsFor([paint.fill ?? DEFAULT_REGION_FILL], target, "");
+  const color = paint.stroke.byLayer?.color ? layerColor(LAYER_SHAPES, editDesk()?.document.layers) : paint.stroke.color;
+  const stroke = { ...paint.stroke, color };
+  const cloud = CLOUD_BORDER_TOOLS.includes(tool);
+  const styles = [cloud && paint.border === "cloud" ? "cloud" : dashKeyOf(stroke.dash)];
+  const fills = FILL_TOOLS.includes(tool) ? [paint.fill ?? { kind: "none" as const }] : null;
+  const look = lookOf(sampleKind(tool), [stroke], styles, fills);
+  return `${fills ? fillRowsFor(fills, target, "", look) : ""}${outlineRowFor([stroke], target, "", { styles, canCloud: cloud, look })}${size}${background}`;
 }
 
 /** The new paint for `tool` after he changes one field. Null when the value makes no sense. */

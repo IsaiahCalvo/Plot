@@ -41,7 +41,7 @@ export type SurveyIconName =
   | "sDoc" | "sFolder" | "sTemplate" | "sClock" | "sChevRight" | "sChevDown" | "sTag" | "sSearch" | "sDownload" | "sUpload"
   | "sPlus" | "sFilter" | "sListChecks" | "sListDone" | "sListView" | "sPages" | "sCheck" | "sMore" | "sClose" | "sSettings"
   | "sCloud" | "sMonitorDown" | "sKeyboard" | "sInfo" | "sSignout" | "sEdit" | "sTrash" | "sShare" | "sDuplicate" | "sMoveTo" | "sCopy"
-  | "sMenu" | "sGrip" | "sUsers" | "sHomeTab" | "sOpen" | "sRestore" | "sLink";
+  | "sMenu" | "sGrip" | "sUsers" | "sHomeTab" | "sOpen" | "sRestore" | "sLink" | "sPaste" | "sLock" | "sLockOpen" | "sOffline";
 // Layers 2: Don't print, and hide in this view only.
 export type LayerIconName = "printOff" | "viewEye" | "viewEyeOff";
 
@@ -89,6 +89,10 @@ export const SURVEY_SYMBOLS: Readonly<Record<SurveyIconName, string>> = {
   // Survey's homeTab is drawn on a 192 grid at stroke 12 (= 1.5 on 24); here scaled to the 24 grid.
   sHomeTab: `<path${W} stroke-miterlimit="5" d="M5.217 20.017v-7.4H2.75L12 3.983l9.25 8.634h-2.467v7.4H13.85v-5.55h-3.7v5.55z"/>`,
   sOpen: `<path${W} d="M15 3h6v6M10 14 21 3M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/>`,
+  sPaste: `<rect${W} x="8" y="2" width="8" height="4" rx="0.44"/><path${W} d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/>`,
+  sLock: `<rect${W} x="4" y="11" width="16" height="10" rx="1.11"/><path${W} d="M8 11V7A4 4 0 0 1 16 7V11"/>`,
+  sLockOpen: `<rect${W} x="4" y="11" width="16" height="10" rx="1.11"/><path${W} d="M8 11V7A4 4 0 0 1 15.75 5.6"/>`,
+  sOffline: `<path${W} d="M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z"/><path${W} d="M12 8v8"/><path${W} d="M8.5 12.5 12 16l3.5-3.5"/>`,
   sRestore: `<path${W} d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path${W} d="M3 3v5h5"/>`,
   sLink: `<path${W} d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path${W} d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/>`,
 };
@@ -164,7 +168,8 @@ const SYMBOLS: Readonly<Record<IconName, string>> = {
   notes: `<path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v5h5"/><path d="M16 13H8"/><path d="M16 17H8"/>`,
   marker: `<path d="M20 10c0 5-5.5 10.2-7.4 11.8a1 1 0 0 1-1.2 0C9.5 20.2 4 15 4 10a8 8 0 0 1 16 0"/><circle cx="12" cy="10" r="3"/>`,
   view: `<rect x="3" y="4" width="18" height="16" rx="1"/><rect x="6" y="7" width="9" height="7"/>`,
-  eraser: `<path d="m7 21-4.3-4.3c-1-1-1-2.5 0-3.4l9.6-9.6c1-1 2.5-1 3.4 0l5.6 5.6c1 1 1 2.5 0 3.4L13 21"/><path d="M22 21H7"/><path d="m5 11 9 9"/>`,
+  // Survey's eraser (src/Icons.jsx): a block on its corner with the sleeve line across it.
+  eraser: `<g transform="rotate(225 12 12)"><rect x="7" y="4" width="10" height="16" rx="1.11"/><path d="M7 10h10"/></g>`,
   trim: `<path d="M20 4 8.1 15.9"/><path d="M14.5 14.5 20 20"/><path d="M8.1 8.1 12 12"/><circle cx="6" cy="6" r="3"/><circle cx="6" cy="18" r="3"/>`,
   group: `<rect x="3" y="3" width="12" height="12" rx="1"/><path d="M9 21h12V9"/>`,
   ungroup: `<rect x="3" y="3" width="8" height="8" rx="1"/><rect x="13" y="13" width="8" height="8" rx="1"/>`,

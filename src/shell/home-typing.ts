@@ -4,6 +4,7 @@
  * else only ends the typing. A press on another field, on a button that opens
  * a menu or a dialog, or on Clear search works at once. Escape ends the typing
  * in a search box and keeps the words (in the label popover it closes it).
+ * A row still drags on that first press: only its click is spent (KAL-1001).
  */
 const SEARCH = ".home-search";
 const SURFACES = `${SEARCH}, [data-home-label-pop]`;
@@ -25,8 +26,8 @@ function stop(event: Event): void {
   event.stopImmediatePropagation();
 }
 
-/** The rest of this press (its release and its click) does nothing either; the next press works. */
-function swallowPress(press: PointerEvent): void {
+/** The rest of this press (its release and its click) does nothing either; the next press works. `drags`: the browser may still start a drag from it. */
+function swallowPress(press: PointerEvent, drags: boolean): void {
   let timer = 0;
   const kinds = ["mousedown", "mouseup", "click"] as const;
   const done = (): void => {
@@ -36,7 +37,8 @@ function swallowPress(press: PointerEvent): void {
     window.removeEventListener("pointercancel", done, true);
   };
   const eat = (event: Event): void => {
-    stop(event);
+    if (drags && event.type === "mousedown") event.stopImmediatePropagation();
+    else stop(event);
     if (event.type === "click") done();
   };
   const up = (event: PointerEvent): void => {
@@ -57,8 +59,11 @@ export function watchHomeTyping(): void {
     if (event.button !== 0) return;
     const field = pressEndsTyping(document.activeElement, event.target instanceof Element ? event.target : null);
     if (!field) return;
-    stop(event);
-    swallowPress(event);
+    const drags = event.target instanceof Element && event.target.closest('[draggable="true"]') !== null;
+    // preventDefault here or on the mousedown would also stop the browser's drag.
+    if (drags) event.stopImmediatePropagation();
+    else stop(event);
+    swallowPress(event, drags);
     field.blur();
   }, true);
   window.addEventListener("keydown", (event) => {

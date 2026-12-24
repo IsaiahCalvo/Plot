@@ -14,7 +14,7 @@ describe("Home, second pass (KAL-976)", () => {
   it("asks what a new template starts from, in a list box with the app's own arrow", () => {
     const html = jobTemplateStartHtml(true, true);
     expect(html).toContain("Start from");
-    expect(html).toMatch(/class="pp-select"><select data-create-template>[^]*?class="pp-caret"/);
+    expect(html).toMatch(/class="home-value"[^>]*><select aria-label="Start from" data-create-template>[^]*?class="home-value-btn"/);
     expect(jobTemplateStartHtml(true)).toContain("Template (optional)");
   });
 

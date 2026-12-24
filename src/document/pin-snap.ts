@@ -1,3 +1,4 @@
+import { ellipseCenter, isEllipse } from "./ellipse.ts";
 import type { Point } from "./geom.ts";
 import { geomSegments, shownBox, type Box, type Shape } from "./shapes.ts";
 
@@ -61,6 +62,7 @@ export function shapeStops(shape: Shape): PinStop[] {
   const geom = shape.geom;
   if (geom.kind === "dimension") return [];
   if (geom.kind === "circle") return circleStops({ xIn: geom.cx, yIn: geom.cy });
+  if (isEllipse(geom)) return circleStops(ellipseCenter(geom), "ellipse");
   if (geom.kind === "arc") {
     const end = (rad: number): Point => ({ xIn: geom.cx + Math.cos(rad) * geom.r, yIn: geom.cy + Math.sin(rad) * geom.r });
     return [

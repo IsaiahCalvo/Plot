@@ -1,3 +1,4 @@
+import { ellipseRing, isEllipse } from "../document/ellipse.ts";
 import { polygonCentroid } from "../document/dimension-format.ts";
 import { polylinePath } from "../document/polyline-arcs.ts";
 import { boldWidthIn, SHAPE_TEXT_PAD_X_IN, SHAPE_TEXT_PT } from "../document/print-text.ts";
@@ -34,6 +35,9 @@ export function closedOutline(shape: Shape): Point[] | null {
   }
   if (geom.kind === "cloud") {
     return cloudOutline(geom.a, geom.b, geom.points);
+  }
+  if (isEllipse(geom)) {
+    return ellipseRing(geom);
   }
   if (geom.kind === "circle") {
     return Array.from({ length: 96 }, (_, i) => {

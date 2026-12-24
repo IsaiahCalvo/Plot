@@ -1,5 +1,6 @@
 import { homeDialogEsc as esc, openHomeDialog, type HomeDialog } from "../shell/home-dialog.ts";
 import { homeMenuPlace } from "../shell/home-menu-place.ts";
+import { homeSelectHtml, syncHomeSelects } from "../shell/home-select.ts";
 import { accessCountWords, accessRowsHtml, inviteBlocked, roleWord, sendWords, typedEmails, type AccessPerson, type AccessSort, type ProjectAccess, type SentInvite } from "./project-access.ts";
 import { cleanProjectName, NEW_PROJECT, PROJECT_NAME_MAX, PROJECT_NAME_TAKEN, projectNameTaken } from "./send-dialog.ts";
 import { cancelProjectInvite, createSuiteProject, inviteToProject, inviteUrl, newProjectLink, readProjectAccess, removePerson, resendProjectInvite, setPersonRole, suiteState } from "./suite-account.ts";
@@ -24,19 +25,17 @@ export type ShareInput = {
 /** The longest note an invite email carries, as in Survey (INVITE_MESSAGE_MAX). */
 export const INVITE_MESSAGE_MAX = 500;
 
-const CARET = '<svg class="pp-caret" viewBox="0 0 12 12" aria-hidden="true"><path d="m3 4.5 3 3 3-3"/></svg>';
-
 export function shareBodyHtml(input: { projects: readonly SuiteProject[]; projectId: string; name?: string }): string {
   const editable = input.projects.filter((project) => project.role === "owner" || project.role === "editor" || project.id === input.projectId);
   const options = editable.map((project) => `<option value="${esc(project.id)}"${project.id === input.projectId ? " selected" : ""}>${esc(project.name)}</option>`).join("");
   return `<div class="access-project">
-      <label for="access-project">Project</label>
-      <span class="pp-select"><select id="access-project" data-access-project aria-describedby="access-project-hint"><option value="">Not shared</option>${options}<option value="${NEW_PROJECT}">New project…</option></select>${CARET}</span>
+      <span class="access-project-word" aria-hidden="true">Project</span>
+      ${homeSelectHtml(`<select id="access-project" data-access-project><option value="">Not shared</option>${options}<option value="${NEW_PROJECT}">New project…</option></select>`, "Project")}
       <button type="button" class="home-dialog-btn is-primary" data-access-save hidden>Save</button>
       <div class="access-new" data-access-new hidden><label for="access-new-name">Project name</label><input id="access-new-name" class="home-dialog-field" data-kind="name" data-access-name maxlength="${PROJECT_NAME_MAX}" autocomplete="off" spellcheck="false" value="${esc(cleanProjectName(input.name ?? "").slice(0, PROJECT_NAME_MAX))}" /></div>
       <p id="access-project-hint" data-access-hint></p>
     </div>
-    <div class="access-bar"><strong data-access-people>People</strong><label>Sort by <span class="pp-select"><select data-access-sort aria-label="Sort people by"><option value="role">Role</option><option value="name">Name</option></select>${CARET}</span></label></div>
+    <div class="access-bar"><strong data-access-people>People</strong><div class="access-sort"><span aria-hidden="true">Sort by</span>${homeSelectHtml('<select data-access-sort><option value="role">Role</option><option value="name">Name</option></select>', "Sort people by")}</div></div>
     <div class="access-grid access-head" aria-hidden="true"><span></span><span>Users</span><span>Role</span><span>Status</span><span></span></div>
     <ul class="access-list" aria-label="People with access" data-access-list></ul>
     <p class="access-said" role="status" data-access-said hidden></p>`;
@@ -83,6 +82,8 @@ export function showShareDialog(input: ShareInput): void {
   invite.textContent = "Invite";
   card.querySelector("[data-home-dialog-close]")!.before(invite);
 
+  /** What the Project setting shows and takes the keys on (home-select.ts). */
+  const projectButton = () => card.querySelector<HTMLButtonElement>(".access-project .home-value-btn")!;
   const project = () => suiteState().projects.find((each) => each.id === saved);
   const owns = () => project()?.role === "owner";
   const say = (words: string, wrong = false): void => {
@@ -113,6 +114,7 @@ export function showShareDialog(input: ShareInput): void {
     part("new").hidden = pick !== NEW_PROJECT;
     if (!busy) part<HTMLButtonElement>("save").disabled = pick === NEW_PROJECT && !cleanProjectName(part<HTMLInputElement>("name").value);
     part("hint").textContent = projectHint(pick, saved);
+    syncHomeSelects(card);
     const why = !saved ? "Pick a Project first" : owns() ? "" : "Only the Project's owner can invite people";
     invite.setAttribute("aria-disabled", String(Boolean(why)));
     if (why) invite.dataset.tip = why;
@@ -218,6 +220,7 @@ export function showShareDialog(input: ShareInput): void {
     pick.disabled = true;
     save.disabled = true;
     name.disabled = true;
+    syncHomeSelects(card);
     save.innerHTML = '<span class="home-spinner" aria-hidden="true"></span>Saving…';
     say("");
     let problem: string | null = null;
@@ -245,7 +248,7 @@ export function showShareDialog(input: ShareInput): void {
     saved = pick.value;
     access = null;
     paint();
-    pick.focus();
+    projectButton().focus();
     say(saved ? `${input.name} is shared in ${project()?.name ?? "the Project"}.` : `${input.name} is only on this computer now.`);
     await load();
   });
@@ -253,7 +256,7 @@ export function showShareDialog(input: ShareInput): void {
   invite.addEventListener("click", () => {
     if (!saved) {
       say("Pick a Project first. The people you invite join it and see every job in it. To share this job alone, pick New project….");
-      part("project").focus();
+      projectButton().focus();
       return;
     }
     const now = project();
@@ -273,14 +276,14 @@ export function showShareDialog(input: ShareInput): void {
   });
   card.querySelector(".home-dialog-body")!.addEventListener("scroll", closeMenu, true);
   // Where the work starts: the people of a shared job, else the Project to share it in.
-  (saved && owns() ? invite : part("project")).setAttribute("autofocus", "");
+  (saved && owns() ? invite : projectButton()).setAttribute("autofocus", "");
   paint();
   void load();
 }
 
 /** Survey's Invite dialog: one role for the link and the emails, the link, the addresses, a note. */
 export function inviteBodyHtml(blocked: string): string {
-  return `<div class="access-permission"><label class="home-dialog-label" for="access-role">Permission</label><span class="pp-select"><select id="access-role" data-invite-role><option value="viewer">Viewer</option><option value="editor">Editor</option><option value="owner">Owner</option></select>${CARET}</span></div>
+  return `<div class="access-permission"><span class="home-dialog-label" aria-hidden="true">Permission</span>${homeSelectHtml('<select id="access-role" data-invite-role><option value="viewer">Viewer</option><option value="editor">Editor</option><option value="owner">Owner</option></select>', "Permission")}</div>
     <section><h3 class="home-dialog-label">Invite link</h3>
       <div class="access-link-line"><output class="access-link-box" data-invite-link>No link yet</output><button type="button" class="home-dialog-btn" data-invite-copy${blocked ? " disabled" : ""}>Copy link</button></div>
       <p class="access-hint" data-invite-words></p></section>
@@ -325,6 +328,7 @@ function showInviteDialog(project: SuiteProject, access: ProjectAccess | null, o
     send.innerHTML = busy ? '<span class="home-spinner" aria-hidden="true"></span>Sending invite…' : `Send ${role()} invite`;
     send.disabled = busy || Boolean(blocked) || !emails.value.trim();
     copy.disabled = busy || Boolean(blocked);
+    syncHomeSelects(dialog.card);
   };
   const say = (text: string, good: boolean, lines: readonly string[] = []): void => {
     const notice = part("notice");

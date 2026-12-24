@@ -20,6 +20,7 @@ import { isEmail } from "./suite-invites.ts";
 import { canEdit, filesToUpload, folderFor, jobsBehind, jobsElsewhere, jobsToSend, jobsToTakeOut, plotFileKey, sharedInName, type LocalJob } from "./suite-jobs.ts";
 import { elsewhereHtml, suiteBarHtml, suiteDialogHtml, suiteNoteHtml, type SuiteDialog } from "./suite-landing.ts";
 import { showShareDialog } from "./share-dialog.ts";
+import { homeSelectHtml } from "../shell/home-select.ts";
 
 type Hooks = {
   paint: () => void;
@@ -340,18 +341,26 @@ async function readRaw(path: string): Promise<string | null> {
 
 /**
  * Copy a job shared from another computer into this computer's jobs folder. Answers with its path here, or null
- * once it has said why there is no copy.
+ * once it has said why there is no copy. `quiet` is for a caller with words of its own: no notes that it is coming and that
+ * it came, and the reason there is no copy is thrown.
  */
-export async function copyHere(jobId: string, thenOpen = false): Promise<string | null> {
+export async function copyHere(jobId: string, thenOpen = false, quiet = false): Promise<string | null> {
   let job = suiteState().jobs.find((each) => each.id === jobId);
-  if (!hooks || !job || copying.has(jobId)) return null;
+  if (!hooks || !job || copying.has(jobId)) {
+    if (quiet) throw new Error(job ? "It is still coming down. Try again in a moment." : "It is no longer in your projects.");
+    return null;
+  }
+  const refuse = (words: string): null => {
+    if (quiet) throw new Error(words);
+    hooks?.status(words, "error");
+    return null;
+  };
   copying.add(jobId);
-  hooks.status(`Copying ${job.name} to this computer…`);
+  if (!quiet) hooks.status(`Copying ${job.name} to this computer…`);
   try {
     const got = await downloadJobFile(jobId);
     if ("problem" in got) {
-      hooks.status(got.problem, "error");
-      return null;
+      return refuse(got.problem);
     }
     // The list read a while ago can name an older save than the file that came: read it again before comparing.
     if (got.key && got.key !== plotFileKey(jobId, job.revision)) {
@@ -364,21 +373,19 @@ export async function copyHere(jobId: string, thenOpen = false): Promise<string 
     try {
       document = JSON.parse(got.text);
     } catch {
-      hooks.status(`${job.name} came back damaged. Ask whoever shared it to save it again.`, "error");
-      return null;
+      return refuse(`${job.name} came back damaged. Ask whoever shared it to save it again.`);
     }
     const base = folderFor(job.name);
     for (const folder of [base, `${base} (2)`, `${base} (3)`]) {
       const reply = await fetch("/api/plots/save", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ jobFolder: folder, fileName: job.fileName.toLowerCase().endsWith(".plt") ? folderFor(job.fileName) : `${folderFor(job.name)}.plt`, document, create: true }),
+        body: JSON.stringify({ jobFolder: folder, fileName: job.fileName.toLowerCase().endsWith(".plt") ? folderFor(job.fileName) : `${folderFor(job.name)}.plt`, document, create: true, ...(older || !job.revision ? {} : { revision: job.revision }) }),
       });
       if (reply.status === 409) continue;
       if (!reply.ok) {
         const body = (await reply.json().catch(() => ({}))) as { error?: string };
-        hooks.status(body.error ?? `Plot couldn't save ${job.name} on this computer.`, "error");
-        return null;
+        return refuse(body.error ?? `Plot couldn't save ${job.name} on this computer.`);
       }
       // Known as what it is: an older copy never goes over the newer save the list names (tester report #681).
       if (older) {
@@ -387,13 +394,12 @@ export async function copyHere(jobId: string, thenOpen = false): Promise<string 
       } else knowSave(jobId, job.revision);
       const saved = (await reply.json().catch(() => ({}))) as { path?: string };
       await hooks.refreshPlots();
-      hooks.status(`${job.name} is on this computer now, in the ${folder} folder.${older ? " Its last changes aren't online yet, so this is the save before them." : ""}`, "ok");
+      if (!quiet || older) hooks.status(`${job.name} is on this computer now, in the ${folder} folder.${older ? " Its last changes aren't online yet, so this is the save before them." : ""}`, "ok");
       // They may have opened another job while this one came down.
       if (thenOpen && saved.path && !hooks.jobOpen()) await hooks.open?.(saved.path);
       return saved.path ?? null;
     }
-    hooks.status(`Plot already has folders named ${base}. Rename one, then copy again.`, "error");
-    return null;
+    return refuse(`Plot already has folders named ${base}. Rename one, then copy again.`);
   } finally {
     copying.delete(jobId);
   }
@@ -807,6 +813,29 @@ async function shareIn(path: string, choice: string): Promise<string | null> {
   return null;
 }
 
+/**
+ * Put a document kept here into a Kal Voe project, or (null) take it out to this device. The fresh list that
+ * follows sends it. Throws the reason it can't.
+ */
+export async function putInProject(path: string, projectId: string | null): Promise<void> {
+  const plot = hooks?.plots().find((each) => each.path === path);
+  if (!plot) throw new Error("It is no longer on this device.");
+  const before = plot.share?.suite ?? null;
+  if ((before?.projectId ?? null) === projectId) return;
+  const { projects, jobs, online } = suiteState();
+  const project = projects.find((each) => each.id === projectId);
+  if (projectId && !canEdit(project)) throw new Error("You can view that project, not add to it.");
+  const there = before ? jobs.find((each) => each.id === before.jobId) : undefined;
+  if (before && !projectId) {
+    if (there && there.canManage === false) throw new Error("Only the project's owner or the person who shared it can take it out of its project. Copy it instead.");
+    if (!online) throw new Error("You're offline. Connect and try again.");
+    const problem = there ? await removeJob(before.jobId) : null;
+    if (problem) throw new Error(problem);
+  }
+  const problem = await writeLink(path, project ? { jobId: jobIdFor({ id: plot.share?.projectId ?? "", suite: before ?? undefined }), projectId: project.id, projectName: project.name } : null);
+  if (problem) throw new Error(problem);
+}
+
 async function writeLink(path: string, link: SuiteLink | null): Promise<string | null> {
   try {
     const reply = await fetch("/api/plots/share", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ path, link }) });
@@ -826,10 +855,9 @@ export function createShareHtml(): string {
   const esc = (value: string) => value.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll('"', "&quot;");
   const options = editable.map((project) => `<option value="${esc(project.id)}"${project.id === createChoice ? " selected" : ""}>${esc(project.name)}</option>`).join("");
   return `
-          <label>Share in
-            <span class="pp-select"><select id="create-share"><option value="">Not shared, only on this computer</option>${options}</select><svg class="pp-caret" viewBox="0 0 12 12" aria-hidden="true"><path d="m3 4.5 3 3 3-3"/></svg></span>
-            <span class="field-hint">Everyone in that Survey Project sees this job in their Plot.</span>
-          </label>`;
+          <div><span class="home-dialog-label" aria-hidden="true">Share in</span>${homeSelectHtml(`<select id="create-share"><option value="">Not shared, only on this device</option>${options}</select>`, "Share in")}
+            <p class="home-dialog-hint">Everyone in that project sees this document in their Plot.</p>
+          </div>`;
 }
 
 /** The link a new job gets from New Project's pick, or none. */

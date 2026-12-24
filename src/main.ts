@@ -46,9 +46,9 @@ import { showTabularImport } from "./shell/tabular-import-modal.ts";
 import { openSaveJobTemplate } from "./shell/job-template-save.ts";
 import { bindJobTemplates, jobFromPickedTemplate, jobTemplateDocument, jobTemplateStartHtml, pickedJobTemplate, pickHomeTemplate, homePickedTemplate, refreshJobTemplates, resetJobTemplateStart } from "./shell/job-templates.ts";
 import { projectDropListHtml, readProjectOrder, writeProjectOrder } from "./shell/home.ts";
-import { countHtml, homeCount, accountInitials, accountMenuHtml, accountMenuState, accountName, avatarFill, sectionMenuState, setAccountMenu, setSectionMenu, bindHomeLibrary, homeProjects, toggleHomeLabels, LOCAL_DRAWINGS, localGroupFolder, homeProjectId, homeProjectMessage, homeLibraryCountText, homeTypicalsHtml, projectsHtml, type HomeDestination } from "./shell/home.ts";
+import { countHtml, homeCount, accountInitials, accountMenuHtml, accountMenuState, accountName, avatarFill, sectionMenuState, setAccountMenu, setSectionMenu, bindHomeLibrary, homeProjects, toggleHomeLabels, LOCAL_DRAWINGS, localGroupFolder, orderedHomeProjects, sortedHomeProjects, homeProjectId, homeProjectMessage, homeLibraryCountText, homeTypicalsHtml, projectsHtml, type HomeDestination } from "./shell/home.ts";
 import { listProjectMembers } from "./suite/suite-account.ts";
-import { archiveDir, archiveMatches, bulkMenuHtml, docName, editedDate, formatSize, homeLoadErrorHtml, phoneMetaText, projectTeam, setProjectTeam, teamHtml } from "./shell/home-docs.ts";
+import { archiveDir, archiveMatches, bulkMenuHtml, clip, docName, editedDate, FILE_PENDING, formatSize, NOT_YOURS_TO_DELETE, lockedReason, homeLoadErrorHtml, phoneMetaText, projectTeam, setProjectTeam, teamHtml } from "./shell/home-docs.ts";
 import { jobBack } from "./shell/job-back.ts";
 import { bindSwipeRows, isPhone as isPhoneHome, openDetailsSheet, pushBackLayer, showMenuHtml, type SwipeAction } from "./shell/home-phone.ts";
 import { previewSlotHtml } from "./shell/home-preview.ts";
@@ -57,6 +57,11 @@ import { icon } from "./shell/icons.ts";
 import { fillHomePreviews, homePagePicture } from "./shell/home-preview.ts";
 import { addLabels, allLabels, EDITED_CHOICES, LIST_DENSITIES, relativeTime, filterPopoverHtml, homeLedgerColumns, labelCounts, labelPopoverHtml, NO_FILTER, nextSelection, parseLabelInput, passesFilter, readColumns, readHomeSort, readListView, removeLabel, toggleColumn, writeColumns, writeHomeSort, writeListView, densityRow, hasLabel, type EditedWithin, type HomeColumn, type HomeDensity, type HomeFilter, type LabelBook } from "./shell/home-ledger.ts";
 import { docKey, isJobKey, markKey, markOpened, markOwner, migrateMarkKeys, moveMarks, readLabelBook, readOpened, writeLabelBook } from "./shell/home-marks.ts";
+import { syncHomeSelects } from "./shell/home-select.ts";
+import { importManyFiles } from "./shell/home-import-many.ts";
+import { readLocks } from "./shell/home-locks.ts";
+import { archiveSends, docFacts, inArchive, knownArchived, onlineRow, queueArchiveSend, remoteId } from "./shell/home-online.ts";
+import { bringHere, followOnlineLists, forgetOnline, installHomeOnline, makingOffline, readOnline, sendArchive, toggleLock, toggleOffline } from "./shell/home-online-ui.ts";
 import { forgetAccountMarks, onAccountMarks, sendLabelChanges, sendOpened, syncAccountMarks } from "./shell/home-marks-account.ts";
 import { showHomeImport } from "./shell/home-import.ts";
 import { showHomeProjectAccess } from "./shell/home-project-access.ts";
@@ -386,7 +391,7 @@ import {
   type LandingSortDir,
   firstSortDir,
   landingSortKey,
-  documentListCsv,
+  documentListCsv, documentListName,
   sortLabels,
 } from "./sheet/chrome-ui.ts";
 import { isPaintTool, paintForTool, trackingSettings, withToolPaint } from "./document/tool-settings.ts";
@@ -399,7 +404,7 @@ import { loadToolSettings, onToolSettingsChange, setToolSettings, toolSettings }
 import { plainLoadWords } from "./shell/load-failure.ts";
 import { takeOAuthIntent } from "./suite/oauth-intent.ts";
 import { deviceJobsImporter } from "./suite/device-jobs.ts";
-import { showExpiredLink, showOAuthReturnError, bindShareButtons, bindCopyButtons, bindSuiteLanding, createShareHtml, createShareLink, landingAccount, openShareFor, openSignIn, openConnectedAccounts, fillConnectedServices, resetCreateShare, landingRows, copyHere, lastEditOwed, sendLastEdits, sendShared, signOutNow, startSuiteLanding, suiteAvailable, suiteDialogNow } from "./suite/suite-main.ts";
+import { showExpiredLink, showOAuthReturnError, bindShareButtons, bindCopyButtons, bindSuiteLanding, createShareHtml, createShareLink, landingAccount, openShareFor, openSignIn, openConnectedAccounts, fillConnectedServices, resetCreateShare, landingRows, copyHere, putInProject, lastEditOwed, sendLastEdits, sendShared, signOutNow, startSuiteLanding, suiteAvailable, suiteDialogNow } from "./suite/suite-main.ts";
 import { createSuiteProject, deleteAccount as deleteSuiteAccount, downloadAccountData, onSuiteChange, refreshSuite, savePasswordAndName, saveProfileName, sendResetLink, suiteRpc, suiteSession, suiteState } from "./suite/suite-account.ts";
 import { plotFileKey, canEdit as canEditSuiteProject } from "./suite/suite-jobs.ts";
 import { openSendDialog, sendProblem } from "./suite/send-dialog.ts";
@@ -521,7 +526,7 @@ const state: AppState = {
   pendingPatchingRows: null,
   newSheetFloor: 1,
   tool: "select",
-  circleConstruction: "radius",
+  circleConstruction: "box",
   arcConstruction: "3point",
   stroke: defaultStroke(),
   chrome: { ...CHROME_CLOSED },
@@ -1337,13 +1342,37 @@ function archivedAt(): Record<string, string> {
 }
 
 /** Archive's search, sort, pick and Select mode (Survey's ArchiveScreen), for the visit. */
-const archiveView: { query: string; sort: "archived" | "name"; dir: "asc" | "desc" | undefined; selectMode: boolean; selected: Set<string>; picked: string | null; previewClosed: boolean } = { query: "", sort: "archived", dir: undefined, selectMode: false, selected: new Set(), picked: null, previewClosed: false };
+const archiveView: { type: "all" | "documents"; query: string; sort: "archived" | "name"; dir: "asc" | "desc" | undefined; selectMode: boolean; selected: Set<string>; picked: string | null; previewClosed: boolean } = { type: "all", query: "", sort: "archived", dir: undefined, selectMode: false, selected: new Set(), picked: null, previewClosed: false };
+
+/** Every document Home knows: the ones here, the ones only online, and Archive's (this device's marks and the server's). */
+function homeDocuments() {
+  const account = landingAccount(landingView.projectId);
+  const suite = suiteState();
+  const book = { marks: archivedPaths(), sends: archiveSends(), known: knownArchived() };
+  const here = new Set(state.plots.map((plot) => plot.share?.suite?.jobId));
+  const online = [...(account.elsewhere ?? []), ...(suite.archivedJobs ?? []).filter((job) => job.canManage && !here.has(job.id))];
+  const inBook = (jobId: string) => inArchive({ path: "", remote: { id: jobId, available: true } }, book);
+  const saved = new Set(savedHomeProjects().map((project) => project.id));
+  const { projects, documents } = homeProjects(state.plots.filter((plot) => !inArchive(plot, book)), account.projects, online.filter((job) => !inBook(job.id)), (folder) => saved.has(`local:${folder}`));
+  const names = new Map(account.projects.map((project) => [project.id, project.name] as const));
+  const archived: LandingPlot[] = [...state.plots.filter((plot) => inArchive(plot, book)), ...online.filter((job) => inBook(job.id)).map((job) => onlineRow(job, names.get(job.projectId) ?? ""))];
+  const facts = { projects: suite.projects, jobs: [...suite.jobs, ...(suite.archivedJobs ?? [])], locks: readLocks(), making: makingOffline };
+  for (const plot of [...documents, ...archived]) plot.facts = docFacts(plot, facts);
+  const dates = archivedAt();
+  const archivedOn = Object.fromEntries(archived.map((plot) => [plot.path, book.known[plot.remote?.id ?? plot.share?.suite?.jobId ?? ""] ?? dates[plot.path] ?? ""]));
+  return { account, projects, documents, archived, archivedOn };
+}
+
+/** One of Home's documents by its row's path, archived or not. */
+function homePlot(path: string): LandingPlot | undefined {
+  const { documents, archived } = homeDocuments();
+  return [...documents, ...archived].find((plot) => plot.path === path) ?? state.plots.find((plot) => plot.path === path);
+}
 
 function landingScope() {
-  const account = landingAccount(landingView.projectId);
+  keepOldProjects();
+  const { account, projects, documents, archived, archivedOn } = homeDocuments();
   const selectedShared = account.projects.find((project) => project.id === landingView.projectId);
-  const archived = archivedPaths();
-  const { projects, documents } = homeProjects(state.plots.filter((plot) => !archived.has(plot.path)), account.projects, account.elsewhere);
   for (const local of savedHomeProjects()) {
     const group = projects.find((project) => project.id === local.id);
     if (group) group.name = local.name;
@@ -1376,7 +1405,7 @@ function landingScope() {
   const docsView = landingView.destination === "documents" ? landingView.docsView : "all";
   const docsCounts = docsViewCounts(state.plotsListed || documents.length ? documents : null, sharing);
   const filter = homeExtras.filter;
-  const plots = landingView.destination === "archive" ? state.plots.filter((plot) => archived.has(plot.path))
+  const plots = landingView.destination === "archive" ? archived
     : landingView.destination === "documents"
       ? documents.filter((plot) => inDocsView(plot, docsView, sharing) && passesFilter({ projectKey: plot.homeProjectId, labels: plot.labels ?? [], modifiedAt: plot.modifiedAt }, filter))
       : documents.filter((plot) => plot.homeProjectId === landingView.projectId);
@@ -1389,14 +1418,20 @@ function landingScope() {
     .sort((a, b) => Number(a.key === LOCAL_DRAWINGS) - Number(b.key === LOCAL_DRAWINGS) || a.name.localeCompare(b.name));
   // Select mode keeps only rows still in the list.
   if (homeExtras.selectMode && landingView.destination === "documents" && state.plotsListed) {
-    const keys = new Set(plots.filter((plot) => !plot.remote).map((plot) => docKey(plot)));
+    const keys = new Set(plots.map((plot) => docKey(plot)));
     for (const key of homeExtras.selected) if (!keys.has(key)) homeExtras.selected.delete(key);
+  }
+  // Archive's too, and with nothing left to select its Select mode ends (A112).
+  if (archiveView.selectMode) {
+    const paths = new Set(archived.map((plot) => plot.path));
+    for (const path of archiveView.selected) if (!paths.has(path)) archiveView.selected.delete(path);
+    if (state.plotsListed && !archived.length) archiveView.selectMode = false;
   }
   const listTitle = landingView.destination === "documents" || selectedProject ? "Documents" as const : "Projects" as const;
   const projectMessage = landingView.projectId && !selectedProject ? homeProjectMessage(suiteState()) : null;
   return {
     profile: suiteState(), account: { ...account, afterHtml: "" }, projects, selectedProject, plots, listTitle, projectMessage, loadingWalk, openPath: state.openPath,
-    archive: { ...archiveView, archivedAt: archivedAt() },
+    archive: { ...archiveView, archivedAt: archivedOn },
     docsView, docsCounts, docsNavOpen: docsNavOpenNow(docsNavHasActive(docsView, landingView.destination === "documents" && filter.labels.length ? filter.labels[0]! : null)),
     extras: { columns: homeExtras.columns, listWidth: ledgerWidthNow(landingView.destination === "projects" ? "projects" : "documents"), density: homeExtras.density, selectMode: homeExtras.selectMode && landingView.destination === "documents", selected: homeExtras.selected },
     filter, filterOpen: homeExtras.filterOpen && landingView.destination === "documents", filterProjects,
@@ -1452,14 +1487,19 @@ function copyName(base: string, taken: ReadonlySet<string>): string {
 }
 
 async function openStored(path: string): Promise<PlotDocument> {
+  const online = remoteId(path);
+  if (online) return readOnline(online);
   return (await api<PlotResponse>("/api/plots/open", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ path }) })).document;
 }
 
-/** A new job file from a document: a fresh project id, no Kal Voe link (the copy is its own), in the job folder given. */
-async function saveCopy(document: PlotDocument, jobFolder: string, name: string, id: string = crypto.randomUUID()): Promise<string> {
+/**
+ * A new job file from a document: a fresh project id and its own link, or none, in the job folder given. `shared`
+ * is the Kal Voe project the copy goes in.
+ */
+async function saveCopy(document: PlotDocument, jobFolder: string, name: string, id: string = crypto.randomUUID(), shared: { readonly id: string; readonly name: string } | null = null): Promise<string> {
   const now = new Date().toISOString();
   const { suite: _link, ...project } = document.project;
-  const copy: PlotDocument = { ...document, project: { ...project, id, name, createdAt: now, updatedAt: now } };
+  const copy: PlotDocument = { ...document, project: { ...project, id, name, createdAt: now, updatedAt: now, ...(shared ? { suite: { jobId: id.toLowerCase(), projectId: shared.id, projectName: shared.name } } : {}) } };
   const reply = await api<{ path: string }>("/api/plots/save", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ jobFolder, document: copy, create: true }) });
   return reply.path;
 }
@@ -1485,12 +1525,16 @@ async function homeFileJob(words: string, job: () => Promise<string | null>): Pr
 
 /** Rename (Survey's prompt): the job's name and its file follow, its labels and Last opened too. */
 async function renameHomeDocument(path: string): Promise<void> {
-  const plot = state.plots.find((each) => each.path === path);
+  const plot = homePlot(path);
   if (!plot) return;
   const before = docName(plot);
   const name = await homePrompt({ title: "Rename document", label: "Name", value: before, confirm: "Save", maxLength: PLOT_NAME_MAX });
   if (!name || name === before) return;
   await homeFileJob("rename this document", async () => {
+    // One that is only online comes down first; its new name goes back up on its own.
+    const row = path;
+    path = await bringHere(row);
+    if (landingView.picked === row) landingView.picked = path;
     const document = await openStored(path);
     // The same rename as File's: sheets and title blocks that printed the old name follow (KAL-960, #949).
     const renamed: PlotDocument = applyAction({ document, action: { type: "renameProject", name } });
@@ -1505,89 +1549,143 @@ async function renameHomeDocument(path: string): Promise<void> {
   });
 }
 
-/** Duplicate (Survey's): "Name (copy)" beside it, in the same job folder. */
+/** The Kal Voe project a document is in, when he can add to it: its copies go there too. */
+function sharedHome(path: string): { id: string; name: string } | null {
+  const id = homePlot(path)?.share?.suite?.projectId;
+  const project = suiteState().projects.find((each) => each.id === id);
+  return project && canEditSuiteProject(project) ? { id: project.id, name: project.name } : null;
+}
+
+/** Duplicate (Survey's): "Name (copy)" beside it, in the same project. */
 async function duplicateHomeDocuments(paths: readonly string[]): Promise<void> {
   await homeFileJob(paths.length === 1 ? "duplicate this document" : "duplicate these documents", async () => {
-    const taken = new Set(state.plots.map((each) => docName(each).toLowerCase()));
+    const taken = new Set(landingScope().plots.map((each) => docName(each).toLowerCase()));
     for (const path of paths) {
       const document = await openStored(path);
       const name = copyName(document.project.name, taken);
       taken.add(name.toLowerCase());
-      await saveCopy(document, jobFolderOf(path), name);
+      const shared = sharedHome(path);
+      const id = crypto.randomUUID();
+      await saveCopy(document, shared || remoteId(path) ? id : jobFolderOf(path), name, id, shared);
     }
     return null;
   });
 }
 
-/**
- * Move to project… and Copy to project… (Survey's MoveCopyModal, KAL-988):
- * Plot keeps a project's drawings in its own job folder on this device, so a
- * move puts the file in that folder and a copy saves a new one there. A Kal
- * Voe project takes a drawing through Share, which the dialog says.
- */
+/** Paste (Survey's): the copied documents into the project that is open, or beside themselves. */
+async function pasteHomeDocuments(): Promise<void> {
+  const paths = clip.paths().filter((path) => homePlot(path));
+  if (!paths.length) {
+    showHomeToast({ text: "The copied document is gone. Copy it again." });
+    return;
+  }
+  const open = landingView.destination === "projects" ? landingScope().selectedProject : undefined;
+  if (!open || open.id === LOCAL_DRAWINGS) return duplicateHomeDocuments(paths);
+  await homeFileJob(paths.length === 1 ? "paste this document" : "paste these documents", async () => {
+    await moveCopyFiles(paths, "copy", open);
+    return null;
+  });
+}
+
+/** The projects a document can go in: the ones on this device, and the Kal Voe ones he can add to. */
+function takesDocuments(id: string): boolean {
+  return Boolean(localGroupFolder(id)) || suiteState().projects.some((project) => project.id === id && canEditSuiteProject(project));
+}
+
+/** False, once it has said why, when one of these can't leave its project: it is locked, or he can only view it. */
+function canMove(plots: readonly LandingPlot[]): boolean {
+  const locked = lockedReason(plots, "move");
+  const held = plots.find((plot) => plot.facts?.edit === false);
+  if (locked || held) showHomeToast({ text: locked ?? `You can view ${docName(held!)}, not move it`, kind: "error" });
+  return !locked && !held;
+}
+
+/** Move to project… and Copy to project… (Survey's MoveCopyModal, KAL-988): every project he can put a file in. */
 function openMoveCopy(paths: readonly string[], kind: "move" | "copy"): void {
   if (!paths.length) return;
   const { projects } = landingScope();
-  const here = new Set(paths.map((path) => jobFolderOf(path)));
-  const only = paths.length === 1 ? state.plots.find((plot) => plot.path === paths[0]) : undefined;
+  const going = paths.map((path) => homePlot(path)).filter((plot): plot is LandingPlot & { homeProjectId?: string } => Boolean(plot));
+  if (kind === "move" && !canMove(going)) return;
+  const here = new Set(going.map((plot) => plot.homeProjectId ?? ""));
   openMoveCopyDialog({
     mode: kind,
     count: paths.length,
-    name: only ? docName(only) : "",
-    projects: projects.filter((project) => localGroupFolder(project.id)).map((project) => ({ id: project.id, name: project.name, here: here.size === 1 && here.has(localGroupFolder(project.id)!) })),
+    name: going.length === 1 ? docName(going[0]!) : "",
+    projects: orderedHomeProjects(sortedHomeProjects(projects.filter((project) => takesDocuments(project.id)))).map((project) => ({ id: project.id, name: project.name, here: here.size === 1 && here.has(project.id) })),
     run: async (id, mode) => {
       const project = projects.find((each) => each.id === id);
       if (!project) throw new Error("That project is gone.");
-      await moveCopyFiles(paths, mode, project);
+      const count = await moveCopyFiles(paths, mode, project);
+      homeExtras.selected = new Set();
       await refreshAllPlots({ quiet: true });
+      showHomeToast({ text: `${mode === "move" ? "Moved" : "Copied"} ${count === 1 ? "1 document" : `${count} documents`} to ${project.name}` });
     },
   });
 }
 
-/** Move or copy documents into a project kept on this device: how many went. */
-async function moveCopyFiles(paths: readonly string[], kind: "move" | "copy", project: { readonly id: string }): Promise<number> {
+/**
+ * Move or copy documents into a project: how many went. One kept on this device is a job folder here; a Kal Voe
+ * project is the link the file carries, and the list goes up on its own.
+ */
+async function moveCopyFiles(paths: readonly string[], kind: "move" | "copy", project: { readonly id: string; readonly name: string }): Promise<number> {
   const folder = localGroupFolder(project.id);
-  if (!folder) return 0;
-  const going = kind === "move" ? paths.filter((path) => jobFolderOf(path) !== folder) : [...paths];
-  const taken = new Set(state.plots.filter((each) => jobFolderOf(each.path) === folder).map((each) => docName(each).toLowerCase()));
-  for (const path of going) {
+  const { documents } = homeDocuments();
+  const going = kind === "copy" ? [...paths] : paths.filter((path) => documents.find((plot) => plot.path === path)?.homeProjectId !== project.id);
+  const taken = new Set(documents.filter((each) => each.homeProjectId === project.id).map((each) => docName(each).toLowerCase()));
+  for (const row of going) {
+    if (kind === "copy") {
+      const document = await openStored(row);
+      const id = crypto.randomUUID();
+      const name = taken.has(document.project.name.toLowerCase()) ? copyName(document.project.name, taken) : document.project.name;
+      taken.add(name.toLowerCase());
+      await saveCopy(document, folder ?? id, name, id, folder ? null : project);
+      continue;
+    }
+    const path = await bringHere(row);
+    if (landingView.picked === row) landingView.picked = path;
+    if (!folder) {
+      await putInProject(path, project.id);
+      continue;
+    }
+    const oldId = String((await openStored(path)).project.id ?? "").toLowerCase();
+    // Out of its Kal Voe project first: when that is refused, nothing here has changed.
+    const wasShared = Boolean(state.plots.find((plot) => plot.path === path)?.share?.suite);
+    if (wasShared) await putInProject(path, null);
     const document = await openStored(path);
     const own = document.project.name;
     const name = taken.has(own.toLowerCase()) ? copyName(own, taken) : own;
     taken.add(name.toLowerCase());
-    // A move keeps the job's own id, so its labels and Last opened (keyed by it) stay with it; a job
-    // shared to a Kal Voe project takes a new id, as before, so its shared row is left alone, and its
-    // marks move to the new id (KAL-907).
-    const oldId = String(document.project.id ?? "").toLowerCase();
-    const newId = kind === "move" && !document.project.suite && isJobKey(oldId) ? document.project.id : crypto.randomUUID();
-    const to = await saveCopy(kind === "move" ? { ...document, project: { ...document.project } } : document, folder, name, newId);
-    if (kind === "move") {
-      await api("/api/plots/delete", { method: "POST", body: JSON.stringify({ path }) });
-      moveMarks(path, to);
-      if (isJobKey(oldId) && newId.toLowerCase() !== oldId) {
-        moveMarks(oldId, newId.toLowerCase());
-        const book = labelBook();
-        if (book[oldId]) {
-          const next = { ...book, [newId.toLowerCase()]: book[oldId]! };
-          delete next[oldId];
-          saveLabelBook(next);
-        }
+    // A move keeps the job's own id, so its labels and Last opened (keyed by it) stay with it; one that was
+    // shared takes a new id, so its shared row is left alone, and its marks move to the new id (KAL-907).
+    const newId = !wasShared && isJobKey(oldId) ? document.project.id : crypto.randomUUID();
+    const to = await saveCopy(document, folder, name, newId);
+    await api("/api/plots/delete", { method: "POST", body: JSON.stringify({ path }) });
+    moveMarks(path, to);
+    if (isJobKey(oldId) && newId.toLowerCase() !== oldId) {
+      moveMarks(oldId, newId.toLowerCase());
+      const book = labelBook();
+      if (book[oldId]) {
+        const next = { ...book, [newId.toLowerCase()]: book[oldId]! };
+        delete next[oldId];
+        saveLabelBook(next);
       }
-      forgetTab(path);
-      if (landingView.picked === path) landingView.picked = to;
     }
+    renameTab(path, { path: to, name });
+    if (landingView.picked === path) landingView.picked = to;
   }
   return going.length;
 }
 
 /** Documents dropped on a project: Survey's words, for the files that moved. */
 function dropOnProject(paths: readonly string[], project: { readonly id: string; readonly name: string }): void {
-  const folder = localGroupFolder(project.id);
-  if (!folder || !paths.length) return;
-  if (paths.every((path) => jobFolderOf(path) === folder)) {
+  if (!paths.length) return;
+  const { documents } = homeDocuments();
+  const going = documents.filter((plot) => paths.includes(plot.path));
+  if (going.every((plot) => plot.homeProjectId === project.id)) {
     showHomeToast({ text: `Already in ${project.name}` });
     return;
   }
+  if (!canMove(going)) return;
   void homeFileJob("move these documents", async () => {
     const moved = await moveCopyFiles(paths, "move", project);
     homeExtras.selected = new Set();
@@ -1595,44 +1693,70 @@ function dropOnProject(paths: readonly string[], project: { readonly id: string;
   });
 }
 
+/**
+ * Put a document in Archive or bring it back. One in a Kal Voe project that is his to delete goes there for
+ * everyone, as Survey's; the server hears of it now, or when the connection is back. Anything else is this device's.
+ */
+function setArchived(path: string, archive: boolean): void {
+  const plot = homePlot(path);
+  const jobId = plot?.remote?.id ?? plot?.share?.suite?.jobId;
+  const { jobs, archivedJobs } = suiteState();
+  const shared = jobId && [...jobs, ...(archivedJobs ?? [])].some((job) => job.id === jobId && job.canManage);
+  if (shared) queueArchiveSend(jobId, archive);
+  if (!shared || !archive) updateArchive(path, archive);
+  if (archive) forgetTab(path);
+}
+
 /** Restore from Archive, with Undo in the toast (Survey's). */
 function restoreWithUndo(paths: readonly string[]): void {
   if (!paths.length) return;
+  const only = paths.length === 1 ? homePlot(paths[0]!) : undefined;
   try {
-    for (const path of paths) updateArchive(path, false);
+    for (const path of paths) setArchived(path, false);
   } catch {
-    showHomeToast({ text: "Plot couldn't restore this.", kind: "error" });
+    showHomeToast({ text: paths.length === 1 ? "Plot couldn't restore this document." : "Plot couldn't restore these documents.", kind: "error" });
     return;
   }
   for (const path of paths) archiveView.selected.delete(path);
   render();
+  void sendArchive();
   showHomeToast({
-    text: paths.length === 1 ? "Restored" : `Restored ${paths.length} items`,
-    action: { label: "Undo", run: () => { for (const path of paths) updateArchive(path, true); render(); } },
+    text: only ? `Restored "${docName(only)}"` : `Restored ${paths.length} items`,
+    action: { label: "Undo", run: () => { for (const path of paths) setArchived(path, true); render(); void sendArchive(); } },
   });
 }
 
 /** Delete forever, after Survey's in-app question; one file after another. */
 function deleteForever(paths: readonly string[]): void {
-  if (!paths.length) return;
-  const names = paths.map((path) => state.plots.find((plot) => plot.path === path)).map((plot) => (plot ? docName(plot) : "this document"));
-  const many = paths.length > 1;
+  const plots = paths.map((path) => homePlot(path)).filter((plot): plot is LandingPlot => Boolean(plot));
+  if (!plots.length) return;
+  const many = plots.length > 1;
   void homeConfirm({
-    title: "Delete forever?",
-    message: "This cannot be undone. The selected items and everything they contain will be permanently deleted.",
-    strong: many ? `Delete ${paths.length} files?` : `Delete ${names[0]}?`,
+    title: many ? `Delete ${plots.length} items forever?` : `Delete "${docName(plots[0]!)}" forever?`,
+    message: `${many ? "Their" : "Its"} Pages, Blocks, Tags and drawings go too. This can't be undone.`,
     confirm: "Delete forever",
     busy: "Deleting…",
     danger: true,
     run: async () => {
       const failed: string[] = [];
-      for (const [index, path] of paths.entries()) if (!(await deleteStoredPlot(path, names[index] ?? "this document", { quiet: true }))) failed.push(names[index] ?? "this document");
+      let why: unknown = null;
+      const online = new Set((suiteState().archivedJobs ?? []).map((job) => job.id));
+      for (const plot of plots) {
+        const jobId = plot.remote?.id ?? plot.share?.suite?.jobId;
+        try {
+          if (jobId && (online.has(jobId) || archiveSends()[jobId])) await forgetOnline(jobId);
+          if (!plot.remote && !(await deleteStoredPlot(plot.path, docName(plot), { quiet: true }))) throw new Error("");
+        } catch (error) {
+          failed.push(docName(plot));
+          why = error;
+        }
+      }
       archiveView.selected = new Set();
       render();
-      const gone = paths.length - failed.length;
+      const gone = plots.length - failed.length;
       const items = (count: number) => `${count} ${count === 1 ? "item" : "items"}`;
-      showHomeToast(!failed.length ? { text: `Deleted ${items(gone)}.` }
-        : { text: `${gone ? `Deleted ${items(gone)}. ` : ""}Plot couldn't delete ${failed.slice(0, 3).join(", ")}${failed.length > 3 ? ` and ${failed.length - 3} more` : ""}.`, kind: "error" });
+      showHomeToast(!failed.length ? { text: many ? `Deleted ${items(gone)}` : `Deleted "${docName(plots[0]!)}"` }
+        : { text: failureWords(`${gone ? `Deleted ${items(gone)}. ` : ""}Plot couldn't delete ${failed.slice(0, 3).join(", ")}${failed.length > 3 ? ` and ${failed.length - 3} more` : ""}`, why), kind: "error" });
     },
   });
 }
@@ -1641,10 +1765,19 @@ function deleteForever(paths: readonly string[]): void {
  * Survey's Delete on Home (P13): the files go to Archive and a toast at the
  * bottom says so with Undo, which puts them back.
  */
-function archiveWithUndo(paths: readonly string[]): void {
-  if (!paths.length) return;
+function archiveWithUndo(asked: readonly string[]): void {
+  const locked = lockedReason(asked.flatMap((path) => homePlot(path) ?? []), "delete");
+  if (locked) {
+    showHomeToast({ text: locked, kind: "error" });
+    return;
+  }
+  const paths = asked.filter((path) => homePlot(path)?.facts?.remove !== false);
+  if (!paths.length) {
+    if (asked.length) showHomeToast({ text: NOT_YOURS_TO_DELETE, kind: "error" });
+    return;
+  }
   try {
-    for (const path of paths) updateArchive(path, true);
+    for (const path of paths) setArchived(path, true);
   } catch {
     // Retry asks for the same files again, as Survey's.
     showHomeToast({ text: paths.length === 1 ? "Plot couldn't move this document to Archive." : "Plot couldn't move these documents to Archive.", kind: "error", action: { label: "Retry", run: () => archiveWithUndo(paths) } });
@@ -1653,6 +1786,8 @@ function archiveWithUndo(paths: readonly string[]): void {
   for (const path of paths) homeExtras.selected.delete(path);
   if (paths.includes(landingView.picked ?? "")) landingView.picked = null;
   render();
+  void sendArchive();
+  if (paths.length < asked.length) showHomeToast({ text: `${asked.length - paths.length === 1 ? "1 document stays" : `${asked.length - paths.length} documents stay`}. ${NOT_YOURS_TO_DELETE}.`, kind: "warn" });
   // A second Archive while Undo is still up adds to it, so Undo brings all of them back (Survey's).
   undoArchive = homeUndoIsUp() ? [...undoArchive, ...paths] : [...paths];
   const all = undoArchive;
@@ -1664,12 +1799,13 @@ function archiveWithUndo(paths: readonly string[]): void {
       run: () => {
         undoArchive = [];
         try {
-          for (const path of all) updateArchive(path, false);
+          for (const path of all) setArchived(path, false);
         } catch {
           showHomeToast({ text: "Plot couldn't put them back.", kind: "error" });
           return;
         }
         render();
+        void sendArchive();
       },
     },
   });
@@ -1851,6 +1987,8 @@ function openHomeMenu(menu: HTMLElement, at: { button?: HTMLElement; x?: number;
 function bindHomeMenu(menu: HTMLElement): void {
   menu.addEventListener("click", (event) => {
     if (!(event.target instanceof Element) || !event.target.closest("[role^='menuitem']")) return;
+    // A row that can't work now keeps the menu up; the page says why (bindHomeExtras).
+    if (event.target.closest('[aria-disabled="true"]')) return;
     closeHomeMenus();
     // The focus goes back to the ⋮ first, so a dialog the row opens hands it back there (Survey's).
     menu.parentElement?.querySelector<HTMLElement>("[data-home-menu]")?.focus({ preventScroll: true });
@@ -1881,13 +2019,23 @@ function bindHomeMenu(menu: HTMLElement): void {
 
 /** The menu of a right-clicked row (or the menu key on one): its own, or the selection's when it is one of several picked. */
 function openRowContextMenu(row: HTMLElement, at: { x: number; y: number }, fromKeys: boolean): void {
+  const archived = row.dataset.homeArchived;
+  if (archived !== undefined) {
+    if (!archiveView.selectMode && archiveView.picked !== archived) {
+      archiveView.picked = archived;
+      render();
+    }
+    const menu = document.querySelector<HTMLElement>(`[data-home-archived="${CSS.escape(archived)}"] > .home-menu`);
+    if (menu) openHomeMenu(menu, at, fromKeys);
+    return;
+  }
   const path = row.dataset.homeDoc ?? "";
-  const plot = state.plots.find((each) => each.path === path);
+  const plot = homePlot(path);
   if (!plot) return;
   const documents = landingView.destination === "documents";
   if (documents && homeExtras.selected.size >= 2 && homeExtras.selected.has(docKey(plot))) {
     row.querySelector(":scope > .home-bulk-menu")?.remove();
-    row.insertAdjacentHTML("beforeend", bulkMenuHtml(homeExtras.selected.size, { canDelete: state.canDeletePlots, canShare: Boolean(suiteState().email) }));
+    row.insertAdjacentHTML("beforeend", bulkMenuHtml([...homeExtras.selected].flatMap((path) => homePlot(path) ?? []), { canDelete: state.canDeletePlots, canShare: Boolean(suiteState().email) }));
     const menu = row.querySelector<HTMLElement>(":scope > .home-bulk-menu")!;
     bindHomeMenu(menu);
     openHomeMenu(menu, at, fromKeys);
@@ -1991,7 +2139,7 @@ function bindHomeRows(root: ParentNode): void {
   // A right-click on a row or a tile opens its menu at the pointer, as Survey's (P9, KAL-988): a row
   // outside the selection is picked and previewed first; inside a selection of two or more the menu
   // acts on all of them. In Select mode the browser keeps its own menu.
-  root.querySelectorAll<HTMLElement>(".home-row[data-home-doc], .home-tile[data-home-doc]").forEach((row) => {
+  root.querySelectorAll<HTMLElement>(".home-row[data-home-doc], .home-tile[data-home-doc], .home-row[data-home-archived]").forEach((row) => {
     row.addEventListener("contextmenu", (event) => {
       if (event.shiftKey && event.button === 2 || (event.target instanceof Element && event.target.closest("input, textarea, .home-menu"))) return;
       if (homeExtras.selectMode && landingView.destination === "documents") return;
@@ -2121,6 +2269,7 @@ function redrawLandingRows(): void {
   bindHomeRows(results);
   bindShareButtons(results);
   bindCopyButtons(results);
+  markDraggableRows();
   // The new rows' page pictures: the ones already drawn are in the markup; the rest are asked for as they come into view.
   fillHomePreviews(results);
   if (inProject) return;
@@ -2131,6 +2280,28 @@ function redrawLandingRows(): void {
   results.closest(".home-ledger.has-preview")?.classList.toggle("is-shut", found === 0);
   // Nothing listed, nothing to export (Survey's).
   document.querySelectorAll<HTMLButtonElement>(".home-head [data-export-list]").forEach((button) => { button.disabled = found === 0; });
+  // Nor to select, and the note about files on this device goes with its rows (A59).
+  const select = document.querySelector<HTMLButtonElement>("[data-home-page] [data-home-select], .home-count-band [data-home-select]");
+  if (select && !extras.selectMode) select.disabled = found === 0;
+  const note = document.querySelector<HTMLElement>(".home-device-note");
+  if (note) note.hidden = found === 0;
+  syncSearchClear();
+}
+
+/** The search's own clear button shows while there is something to clear (A58). */
+function syncSearchClear(): void {
+  document.querySelectorAll<HTMLElement>("[data-home-search-clear]").forEach((button) => {
+    const field = button.parentElement?.querySelector<HTMLInputElement>("input");
+    button.hidden = !field?.value;
+  });
+}
+
+/** Export list (Survey's): the rows as listed, or the ticked ones, as "Documents <date>.csv". */
+function exportHomeList(plots: readonly LandingPlot[], query = landingView.query): void {
+  const count = matchingPlots(plots, query).length;
+  if (!count) return;
+  downloadBytes(new TextEncoder().encode(documentListCsv(plots, { ...landingView, query })), documentListName(), "text/csv;charset=utf-8");
+  showHomeToast({ text: `Exported ${count === 1 ? "1 document" : `${count} documents`}` });
 }
 
 /** Keep the full label for screen readers while the phone toolbar gets a shorter hint. */
@@ -2146,9 +2317,16 @@ function syncDocumentSearchHint(): void {
 function bindLandingTools(): void {
   syncDocumentSearchHint();
   document.querySelectorAll("[data-export-list]").forEach((button) => {
+    button.addEventListener("click", () => exportHomeList(landingScope().plots));
+  });
+  document.querySelectorAll<HTMLElement>("[data-home-search-clear]").forEach((button) => {
     button.addEventListener("click", () => {
-      const csv = documentListCsv(landingScope().plots, landingView);
-      downloadBytes(new TextEncoder().encode(csv), "Plot-documents.csv", "text/csv;charset=utf-8");
+      const field = button.parentElement?.querySelector<HTMLInputElement>("input");
+      if (!field) return;
+      field.value = "";
+      field.dispatchEvent(new Event("input", { bubbles: true }));
+      const now = field.isConnected ? field : document.querySelector<HTMLInputElement>(".home-head .home-head-search input");
+      now?.focus({ preventScroll: true });
     });
   });
   document.querySelector<HTMLInputElement>("[data-landing-search]")?.addEventListener("input", (event) => {
@@ -2172,6 +2350,7 @@ function bindLandingTools(): void {
     const list = document.querySelector<HTMLElement>("[data-home-project-list]");
     const { projects, selectedProject } = landingScope();
     if (list && projects.length) list.innerHTML = projectsHtml(projects, selectedProject?.id ?? null, landingView.projectQuery);
+    syncSearchClear();
   });
 }
 
@@ -2206,6 +2385,24 @@ function savedHomeProjects(): { id: string; name: string; count: number }[] {
     return Array.isArray(raw) ? raw.filter((entry) => entry && localGroupFolder(entry.id) && typeof entry.name === "string") : [];
   } catch {
     return [];
+  }
+}
+
+/**
+ * Once: a folder that holds two documents or more was put together on purpose, from before Plot kept a list of
+ * projects, so it stays a project. A document alone in its own folder is only where Plot saved it (A80).
+ */
+function keepOldProjects(): void {
+  const key = "plot.home.projects.kept.v1";
+  try {
+    if (!state.plotsListed || localStorage.getItem(key)) return;
+    const saved = savedHomeProjects();
+    const old = homeProjects(state.plots, suiteState().projects).projects
+      .filter((project) => project.count > 1 && localGroupFolder(project.id) && !saved.some((each) => each.id === project.id));
+    if (old.length) localStorage.setItem(localProjectsKey, JSON.stringify([...saved, ...old.map(({ id, name }) => ({ id, name, count: 0 }))]));
+    localStorage.setItem(key, "1");
+  } catch {
+    // No storage: the folders show under On this device.
   }
 }
 
@@ -2331,7 +2528,7 @@ function watchHomeDrag(): void {
       return;
     }
     const path = row.dataset.homeDoc ?? "";
-    const own = state.plots.find((plot) => plot.path === path);
+    const own = homePlot(path);
     const many = own !== undefined && homeExtras.selected.size > 1 && homeExtras.selected.has(docKey(own));
     const picked = many ? selectedHomeDocs().map((plot) => plot.path) : [path];
     if (!many && landingView.picked !== path) {
@@ -2345,13 +2542,15 @@ function watchHomeDrag(): void {
     dragging = { paths: picked };
     event.dataTransfer.setData(DOCS, JSON.stringify(picked));
     event.dataTransfer.effectAllowed = "move";
-    const ghost = dragGhost(picked.map((each) => { const plot = state.plots.find((one) => one.path === each); return plot ? docName(plot) : "Document"; }));
+    const ghost = dragGhost(picked.map((each) => { const plot = homePlot(each); return plot ? docName(plot) : "Document"; }));
     event.dataTransfer.setDragImage(ghost, 24, 18);
     requestAnimationFrame(() => ghost.remove());
     closeHomeMenus();
     row.classList.add("is-dragging");
-    const side = document.querySelector<HTMLElement>(".home-side .home-nav");
-    if (side && !document.querySelector("[data-home-rail-drop]")) side.insertAdjacentHTML("afterend", projectDropListHtml(landingScope().projects));
+    if (!document.querySelector("[data-home-rail-drop]")) {
+      const folders = landingScope().projects.filter((project) => takesDocuments(project.id));
+      document.querySelector('.home-side .home-nav [data-home-view="projects"]')?.insertAdjacentHTML("afterend", projectDropListHtml(folders));
+    }
   });
   const targetOf = (event: DragEvent) => {
     const at = event.target instanceof Element ? event.target : null;
@@ -2362,7 +2561,7 @@ function watchHomeDrag(): void {
     document.querySelectorAll(".is-drop-target").forEach((node) => { if (node !== target) node.classList.remove("is-drop-target"); });
     if (!target) return;
     const id = target.dataset.homeDropProject ?? target.dataset.homeProjectRow ?? "";
-    if (!localGroupFolder(id)) return;
+    if (!takesDocuments(id)) return;
     event.preventDefault();
     if (event.dataTransfer) event.dataTransfer.dropEffect = "move";
     target.classList.add("is-drop-target");
@@ -2375,7 +2574,7 @@ function watchHomeDrag(): void {
     const id = target.dataset.homeDropProject ?? target.dataset.homeProjectRow ?? "";
     clear();
     const project = landingScope().projects.find((each) => each.id === id);
-    if (project && localGroupFolder(project.id)) dropOnProject(now.paths, project);
+    if (project && takesDocuments(project.id)) dropOnProject(now.paths, project);
   });
   document.addEventListener("dragend", clear);
 }
@@ -2393,17 +2592,12 @@ function openHomeImport(storageOnly = false): void {
     storageOnly,
     email: account.email,
     projects: account.projects.map((project) => ({ ...project, editable: canEditSuiteProject(project) })),
-    newProject: landingView.destination === "projects" && !projectId,
     signIn: openSignIn,
     microsoft: () => importFromMicrosoft("home", undefined, true),
     open: () => void openPlotsDialog(),
     blank: () => openCreateDialog(undefined, undefined, null, projectId),
     project: openNewHomeProject,
-    file: (file, more) => {
-      // Each file opens its own New Document, so Plot takes one at a time and says so (KAL-907 round 5).
-      if (more > 0) showHomeToast({ text: `Plot opens one file at a time. It took ${file.name}.` });
-      void importHomeFile(file, undefined, projectId);
-    },
+    files: (files) => importHomeFiles(files, projectId),
     surveyPdf: importHomeSurveyPdf,
     // Survey's "Kal Voe transfer link" field: the link's project and transfer open the review here.
     transfer: (link) => {
@@ -2453,6 +2647,29 @@ async function bringInJobs(file: File, bring: (file: File) => Promise<string>): 
   } catch (error) {
     sayNow(error instanceof Error ? error.message : "Plot can't read that file.", "error");
   }
+}
+
+/** One file opens New document; several each become a document of their own (home-import-many.ts, A79). */
+function importHomeFiles(files: readonly File[], projectId = landingView.projectId): void {
+  if (files.length === 1) {
+    void importHomeFile(files[0]!, undefined, projectId);
+    return;
+  }
+  void homeFileJob("import these files", async () => {
+    const taken = new Set(landingScope().plots.map((plot) => docName(plot).toLowerCase()));
+    const shared = suiteState().projects.find((project) => project.id === projectId && canEditSuiteProject(project)) ?? null;
+    await importManyFiles(files, async (fileName, plan) => {
+      const name = taken.has(fileName.toLowerCase()) ? copyName(fileName, taken) : fileName;
+      const made = newProjectDocument({ name, company: deskCompany() });
+      const sheet = allSheets(made).find((page) => page.kind === "plan");
+      if (!sheet) throw new Error("Plot couldn't make a floor plan for it");
+      const drawing = applyAction({ document: made, action: { type: "placeUnderlay", sheetId: sheet.id, ...plan } });
+      const id = made.project.id;
+      await saveCopy({ ...drawing, lastOpenSheetId: sheet.id }, localGroupFolder(projectId) ?? id, name, id, shared);
+      taken.add(name.toLowerCase());
+    });
+    return null;
+  });
 }
 
 /** Which Home file pick is newest (importHomeFile). */
@@ -2638,7 +2855,7 @@ function focusSelector(element: Element | null): string | null {
 
 /** The documents Select mode acts on, in the list's order: the rows ticked. */
 function selectedHomeDocs(): LandingPlot[] {
-  return landingScope().plots.filter((plot) => !plot.remote && homeExtras.selected.has(docKey(plot)));
+  return landingScope().plots.filter((plot) => homeExtras.selected.has(docKey(plot)));
 }
 
 function homeOrder(): string[] {
@@ -2681,6 +2898,13 @@ function tickHomeRow(key: string, shift: boolean): void {
   homeExtras.anchor = next.anchor;
 }
 
+/** Share asks about the file on this device, so one that is only online comes down first. */
+function shareHomeDocument(plot: LandingPlot): void {
+  void bringHere(plot.path).then((path) => openShareFor({ path, name: docName(plot) }), (error: unknown) => {
+    showHomeToast({ text: failureWords(`Plot couldn't share ${docName(plot)}`, error), kind: "error" });
+  });
+}
+
 let homeDownloading = false;
 /**
  * Download from Home: the drawing PDF, the whole set as Issue prints it
@@ -2693,12 +2917,12 @@ async function downloadHomeDocuments(paths: readonly string[]): Promise<void> {
   let done = 0;
   try {
     for (const path of paths) {
-      const plot = state.plots.find((each) => each.path === path);
+      const plot = homePlot(path);
       const name = plot ? docName(plot) : fileNameFromRelativePath(path).replace(/\.plt$/i, "");
       sayNow(paths.length > 1 ? `Making ${name}'s PDF (${done + 1} of ${paths.length})…` : `Making ${name}'s PDF…`);
-      const opened = await api<PlotResponse>("/api/plots/open", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ path }) });
-      const rooms = await roomsForBlankLocations(opened.document).catch(() => []);
-      const printed = withLockedCopies(withRoomsFilled(opened.document, rooms), (copy) => withRoomsFilled(copy, rooms));
+      const stored = await openStored(path);
+      const rooms = await roomsForBlankLocations(stored).catch(() => []);
+      const printed = withLockedCopies(withRoomsFilled(stored, rooms), (copy) => withRoomsFilled(copy, rooms));
       await Promise.all([vendorArtReady(), loadArt()]);
       const bytes = await packPdf(await renderIssuePdf(printed, { kind: "all" }));
       downloadBytes(bytes, `${name.replace(/[<>:"/\\|?*]/g, "-").trim() || "Plot"}.pdf`, "application/pdf");
@@ -2922,8 +3146,7 @@ function openLabelPopover(keys: string[], from: HTMLElement): void {
 /**
  * Drop files on Home to bring them in (decision 15, Survey's useFileDropZone):
  * while files are over the page a dashed accent veil says where they go; a
- * drop takes the first file into New Document (each file opens its own, so
- * Plot takes one at a time and says so).
+ * drop brings them all in.
  */
 let homeDropWatch = false;
 function watchHomeDrop(): void {
@@ -2968,10 +3191,7 @@ function watchHomeDrop(): void {
     if (!onHome(event)) return;
     event.preventDefault();
     const files = [...(event.dataTransfer?.files ?? [])];
-    const [first] = files;
-    if (!first) return;
-    if (files.length > 1) showHomeToast({ text: `Plot opens one file at a time. It took ${first.name}.` });
-    void importHomeFile(first, undefined, landingView.projectId);
+    if (files.length) importHomeFiles(files);
   });
   window.addEventListener("blur", hide);
 }
@@ -2997,7 +3217,7 @@ function watchHomeExtras(): void {
     const target = event.target instanceof Element ? event.target : null;
     if (target?.closest("input, textarea, select, [contenteditable=true], [role=dialog], [role=menu]")) return;
     if (document.querySelector("dialog[open], [role=dialog][aria-modal=true]")) return;
-    const keys = landingScope().plots.filter((plot) => !plot.remote).map((plot) => docKey(plot));
+    const keys = matchingPlots(landingScope().plots, landingView.query).map((plot) => docKey(plot));
     if (!keys.length) return;
     event.preventDefault();
     homeExtras.selected = new Set(keys);
@@ -3177,8 +3397,7 @@ function bindShowMenu(menu: HTMLElement): void {
       showMenuOpen = false;
       renderKeeping("[data-home-show-button]");
     } else if (d.homeShowExport !== undefined) {
-      const csv = documentListCsv(landingScope().plots, landingView);
-      downloadBytes(new TextEncoder().encode(csv), "Plot-documents.csv", "text/csv;charset=utf-8");
+      exportHomeList(landingScope().plots);
       closeShowMenu(true);
     }
   });
@@ -3209,7 +3428,7 @@ function setSectionOpen(open: boolean, focus: "first" | "button" | null = null):
 /** The Details sheet for one document (Survey's documents-mobile-detail). */
 async function openHomeDetails(path: string): Promise<void> {
   closeHomeMenus();
-  const plot = landingScope().plots.find((each) => each.path === path) ?? state.plots.find((each) => each.path === path);
+  const plot = landingScope().plots.find((each) => each.path === path) ?? homePlot(path);
   if (!plot) return;
   const name = docName(plot);
   const pages = plot.share?.sheets;
@@ -3324,7 +3543,7 @@ function fillHomeTeams(): void {
     setProjectTeam(id, "loading");
     const me = suiteState().userId;
     void listProjectMembers(id).then((members) => {
-      setProjectTeam(id, members.map((person) => ({ name: person.name, role: person.role, you: Boolean(me && person.userId === me), fill: avatarFill(person.userId || person.name), initials: accountInitials(person.name) })));
+      setProjectTeam(id, members.map((person) => ({ name: accountName({ email: "", name: person.name, online: true }), role: person.role, you: Boolean(me && person.userId === me), fill: avatarFill(person.userId || person.name), initials: accountInitials(person.name) })));
     }).catch(() => setProjectTeam(id, "failed")).finally(() => {
       document.querySelectorAll<HTMLElement>(`[data-home-team="${CSS.escape(id)}"]`).forEach((node) => { node.outerHTML = teamHtml(id); });
     });
@@ -3380,7 +3599,7 @@ function bindHomeExtras(): void {
     const download = target.closest<HTMLElement>("[data-home-download]")?.dataset.homeDownload;
     const railLabel = target.closest<HTMLElement>("[data-home-label-pick]")?.dataset.homeLabelPick;
     const keep = focusSelector(target.closest("button, input"));
-    const off = target.closest<HTMLElement>(':is(.home-bulk-actions, .home-bulk-menu) [aria-disabled="true"]');
+    const off = target.closest<HTMLElement>(':is(.home-bulk-actions, .home-menu) [aria-disabled="true"]');
     if (off) {
       showHomeToast({ text: off.dataset.tip ?? "Not available" });
       return;
@@ -3432,6 +3651,13 @@ function bindHomeExtras(): void {
         archiveView.selectMode = !archiveView.selectMode;
         archiveView.selected = new Set();
       }, "[data-home-archive-select]");
+      return;
+    }
+    const archiveType = target.closest<HTMLElement>("[data-home-archive-type]")?.dataset.homeArchiveType;
+    if (archiveType === "all" || archiveType === "documents") {
+      archiveView.type = archiveType;
+      closeHomeMenus();
+      renderKeeping(".home-archive-sort [data-home-menu]");
       return;
     }
     if (target.closest("[data-home-archive-restore-selected]")) {
@@ -3491,11 +3717,11 @@ function bindHomeExtras(): void {
       setSelectMode(!homeExtras.selectMode);
       renderKeeping("[data-home-select]");
     } else if (target.closest("[data-home-select-all]")) {
-      const keys = landingScope().plots.filter((plot) => !plot.remote).map((plot) => docKey(plot));
+      const keys = matchingPlots(landingScope().plots, landingView.query).map((plot) => docKey(plot));
       homeExtras.selected = keys.every((key) => homeExtras.selected.has(key)) ? new Set() : new Set(keys);
       renderKeeping("[data-home-select-all]");
     } else if (target.closest("[data-home-check-all]")) {
-      const keys = landingScope().plots.filter((plot) => !plot.remote).map((plot) => docKey(plot));
+      const keys = matchingPlots(landingScope().plots, landingView.query).map((plot) => docKey(plot));
       homeExtras.selected = keys.every((key) => homeExtras.selected.has(key)) ? new Set() : new Set(keys);
       renderKeeping("[data-home-check-all]");
     } else if (check) {
@@ -3510,7 +3736,25 @@ function bindHomeExtras(): void {
       openMoveCopy(selectedHomeDocs().map((plot) => plot.path), "copy");
     } else if (target.closest("[data-home-bulk-share]")) {
       const [one] = selectedHomeDocs();
-      if (one) void openShareFor({ path: one.path, name: docName(one) });
+      if (one) shareHomeDocument(one);
+    } else if (target.closest("[data-home-bulk-export]")) {
+      exportHomeList(selectedHomeDocs(), "");
+    } else if (target.closest('[data-suite-share^="remote:"]')) {
+      const one = homePlot(target.closest<HTMLElement>("[data-suite-share]")!.dataset.suiteShare ?? "");
+      if (one) shareHomeDocument(one);
+    } else if (target.closest("[data-home-clip-copy]")) {
+      const path = target.closest<HTMLElement>("[data-home-clip-copy]")!.dataset.homeClipCopy ?? "";
+      const plot = homePlot(path);
+      if (!plot) return;
+      clip.take([path]);
+      render();
+      showHomeToast({ text: `Copied ${docName(plot)}` });
+    } else if (target.closest("[data-home-clip-paste]")) {
+      void pasteHomeDocuments();
+    } else if (target.closest("[data-home-lock]")) {
+      void toggleLock(target.closest<HTMLElement>("[data-home-lock]")!.dataset.homeLock ?? "");
+    } else if (target.closest("[data-home-offline]")) {
+      void toggleOffline(target.closest<HTMLElement>("[data-home-offline]")!.dataset.homeOffline ?? "");
     } else if (target.closest("[data-home-rename]")) {
       void renameHomeDocument(target.closest<HTMLElement>("[data-home-rename]")!.dataset.homeRename ?? "");
     } else if (target.closest("[data-home-duplicate]")) {
@@ -3706,8 +3950,9 @@ function bindHome(): void {
     } else if (restore) {
       restoreWithUndo([restore]);
     } else if (send?.dataset.path) {
+      const online = remoteId(send.dataset.path) !== null;
       void openExisting(send.dataset.path).then(() => {
-        if (state.document && state.openPath === send.dataset.path) void sendToSuite(state.document, send.dataset.homeSend === "survey" ? "survey" : "walkthru");
+        if (state.document && (online || state.openPath === send.dataset.path)) void sendToSuite(state.document, send.dataset.homeSend === "survey" ? "survey" : "walkthru");
       });
     } else if (target?.closest("[data-home-new-project]")) {
       openNewHomeProject();
@@ -5483,7 +5728,7 @@ function appHtml(): string {
   const createDialog =
     state.fileDialog === "create"
       ? renderCreateProjectDialogHtml({
-          title: createTitle ?? undefined,
+          title: createTitle ?? (microsoftNewPlan ? "New document" : undefined),
           forTemplate: createTitle === NEW_TEMPLATE,
           jobFolder: state.jobFolder,
           projectName: state.projectName,
@@ -5502,7 +5747,7 @@ function appHtml(): string {
   const openDialog =
     state.fileDialog === "open"
       ? renderOpenPlotsDialogHtml({
-          plots: hostedPlot() ? homeProjects(state.plots, suiteState().projects).documents : state.plots,
+          plots: hostedPlot() ? homeDocuments().documents.filter((plot) => !plot.remote) : state.plots,
           loading: !state.plotsListed,
           openPath: state.openPath,
           busy: state.busy,
@@ -5811,9 +6056,8 @@ function bind(): void {
   document.querySelector("[data-open-another]")?.addEventListener("click", () => {
     void openPlotsDialog();
   });
-  document.querySelector("[data-create-cancel]")?.addEventListener("click", () => {
-    closeFileDialog();
-  });
+  document.querySelectorAll("[data-create-cancel]").forEach((button) => button.addEventListener("click", () => closeFileDialog()));
+  syncHomeSelects();
   document.querySelector("[data-open-cancel]")?.addEventListener("click", () => {
     closeFileDialog();
   });
@@ -10616,7 +10860,7 @@ function toolLabel(tool: DeskTool): string {
     return "Rectangle · click two corners";
   }
   if (tool === "circle") {
-    return `Circle · ${state.circleConstruction}`;
+    return state.circleConstruction === "box" ? "Ellipse · drag its box · Shift for a true circle" : `Ellipse · ${state.circleConstruction}`;
   }
   if (tool === "arc") {
     return `Arc · ${state.arcConstruction === "cse" ? "center / start / end" : "3-point"}`;
@@ -10625,7 +10869,7 @@ function toolLabel(tool: DeskTool): string {
     return "Pen · press and drag to ink";
   }
   if (tool === "freehand") {
-    return "Freehand · press and drag to draw a smooth curve";
+    return "Pen · press and drag to ink";
   }
   if (tool === "cloud") {
     return "Cloud · click two corners for a revision cloud";
@@ -10777,7 +11021,7 @@ function drawAction(commit: ShapeCommit, sheetId: string): PlotAction {
     return { type: "drawMatchLine", sheetId, a: commit.a, b: commit.b, targetSheetId };
   }
   if (commit.type === "drawArrow") {
-    return { type: "drawArrow", sheetId, a: commit.a, b: commit.b, stroke: commit.stroke };
+    return { type: "drawArrow", sheetId, a: commit.a, b: commit.b, stroke: commit.stroke, heads: commit.heads };
   }
   if (commit.type === "drawPolyline") {
     return { type: "drawPolyline", sheetId, points: commit.points, stroke: commit.stroke, ...(commit.bulges ? { bulges: commit.bulges } : {}) };
@@ -10851,10 +11095,10 @@ function drawAction(commit: ShapeCommit, sheetId: string): PlotAction {
   return { type: "drawArc", sheetId, construction: commit.construction, points: commit.points, stroke: commit.stroke };
 }
 
-/** The Fill a new closed shape gets: the one that tool last used (fill-style.ts). None adds nothing. */
-function nextFill(tool: "polygon" | "rectangle" | "circle" | "cloud"): { fillStyle?: FillStyle } {
-  const fill = paintForTool(toolSettings(), tool).fill;
-  return fill && fill.kind !== "none" ? { fillStyle: fill } : {};
+/** The Fill and cloud border a new closed shape gets: the ones that tool last used. None adds nothing. */
+function nextFill(tool: "polygon" | "rectangle" | "circle" | "cloud"): { fillStyle?: FillStyle; border?: "cloud" } {
+  const { fill, border } = paintForTool(toolSettings(), tool);
+  return { ...(fill && fill.kind !== "none" ? { fillStyle: fill } : {}), ...(border && tool !== "cloud" ? { border } : {}) };
 }
 
 /** The size a new Text box or Callout gets: the one that tool last used, 6.29 pt on 11x17 at first (text-size.ts). */
@@ -10898,7 +11142,7 @@ function savedShapeStatus(commit: ShapeCommit): string {
     return commit.turnDeg ? `Drew a Rectangle square to the building, at ${commit.turnDeg} degrees` : "Drew a Rectangle";
   }
   if (commit.type === "drawCircle") {
-    return `Drew a ${commit.construction} Circle`;
+    return commit.construction === "box" ? "Drew an Ellipse" : `Drew an Ellipse by ${commit.construction}`;
   }
   if (commit.type === "drawPen") {
     return "Drew Pen ink";
@@ -11922,6 +12166,7 @@ async function createAndSave(): Promise<void> {
     forgetJobViews();
     state.openPath = saved.path;
     guardOpened(saved.path, saved.revision ?? null, saved.document);
+    rememberOpened(saved.document, saved.path);
     // Open on the first floor plan, where the work starts, not on the cover.
     state.selectedSheetId = allSheets(saved.document).find((sheet) => sheet.kind === "plan")?.id ?? allSheets(saved.document)[0]?.id ?? null;
     state.selectedDeviceId = null;
@@ -12033,6 +12278,13 @@ async function renameAndSave(name?: string): Promise<void> {
 let liveDue = false;
 
 async function openExisting(relativePath: string): Promise<void> {
+  const online = remoteId(relativePath);
+  if (online) {
+    // Only online: it comes down, then opens. Its computer may not have sent the file yet.
+    if (homePlot(relativePath)?.remote?.available === false) showHomeToast({ text: `${FILE_PENDING}.` });
+    else await copyHere(online, true);
+    return;
+  }
   try {
     await openJob(relativePath);
   } finally {
@@ -12063,6 +12315,14 @@ async function settlePlansOnOpen(document: PlotDocument): Promise<PlotDocument |
   }
 }
 
+/** Home's Last opened, this person's, keyed by the job's own id: on this device, and in the Kal Voe account when signed in, on the server's clock (KAL-907). */
+function rememberOpened(document: PlotDocument, path: string): void {
+  const jobId = String(document.project.id ?? "").toLowerCase();
+  const key = isJobKey(jobId) ? jobId : path;
+  markOpened(markOwner(suiteState()), key);
+  void sendOpened(suiteState().userId, key);
+}
+
 async function openJob(relativePath: string): Promise<void> {
   if (state.busy) {
     return;
@@ -12080,14 +12340,7 @@ async function openJob(relativePath: string): Promise<void> {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ path: relativePath }),
     });
-    // Home's Last opened, this person's, keyed by the job's own id: on this device, and in the
-    // Kal Voe account when signed in, on the server's clock (KAL-907).
-    {
-      const jobId = String(opened.document.project.id ?? "").toLowerCase();
-      const key = isJobKey(jobId) ? jobId : relativePath;
-      markOpened(markOwner(suiteState()), key);
-      void sendOpened(suiteState().userId, key);
-    }
+    rememberOpened(opened.document, relativePath);
     // A job opens with nothing picked, so the right panel starts on the Sheet.
     state.document = withoutPhoneSchedule(applyAction({ document: opened.document, action: { type: "clearSelection" } }));
     // Once per job: typed page numbers in notes are looked at after it is on screen (notes-live-pane.ts).
@@ -12420,6 +12673,16 @@ async function bootSteps(): Promise<void> {
   // so a label added on another device shows here too.
   let marksReadFor: unknown = null;
   let companyReadFor: string | null = null;
+  installHomeOnline({
+    plot: homePlot,
+    render: () => { if (!state.document) render(); },
+    removeHere: async (path) => {
+      await api("/api/plots/delete", { method: "POST", body: JSON.stringify({ path }) });
+      forgetTab(path);
+      await refreshAllPlots({ quiet: true });
+    },
+  });
+  onSuiteChange(followOnlineLists);
   onSuiteChange((next) => {
     // Read once per account, so Settings > Company is there before Settings opens.
     if ((next.online || !next.userId) && companyReadFor !== next.userId) {
@@ -12864,7 +13127,7 @@ function provideSlots(): void {
   // Home's Preview pane (KAL-907): the job's (or job template's) first floor plan as it prints, small.
   homePagePicture.provide(async (source) => {
     const doc = source.kind === "plot"
-      ? (await api<PlotResponse>("/api/plots/open", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ path: source.path }) })).document
+      ? await openStored(source.path)
       : await jobTemplateDocument(source.name);
     const sheets = allSheets(doc);
     const sheet = sheets.find((each) => each.id.startsWith("B")) ?? sheets[0];

@@ -3712,7 +3712,7 @@ export function bindDesk(input: {
     root.querySelectorAll<HTMLButtonElement>("button[data-circle-construction]").forEach((button) => {
       button.addEventListener("click", () => {
         const value = button.dataset.circleConstruction;
-        if (value === "radius" || value === "diameter" || value === "2point" || value === "3point") {
+        if (value === "box" || value === "radius" || value === "diameter" || value === "2point" || value === "3point") {
           resetDrawSession();
           input.onCircleConstruction?.(value);
         }
@@ -3721,7 +3721,7 @@ export function bindDesk(input: {
     root.querySelectorAll<HTMLSelectElement>("select[data-circle-construction]").forEach((field) => {
       field.addEventListener("change", () => {
         const value = field.value;
-        if (value === "radius" || value === "diameter" || value === "2point" || value === "3point") {
+        if (value === "box" || value === "radius" || value === "diameter" || value === "2point" || value === "3point") {
           resetDrawSession();
           input.onCircleConstruction?.(value);
         }

@@ -243,7 +243,8 @@ describe("projects and the Preview's team (P19, P56, P60)", () => {
   it("shows a dragged document the projects it can move to, and moves it on a drop", () => {
     const html = projectDropListHtml([local, shared]);
     expect(html).toContain(`data-home-drop-project="${local.id}"`);
-    expect(html).not.toContain(shared.id);
+    // Every project a file can go in, a Kal Voe one too (KAL-1001 A42).
+    expect(html).toContain(`data-home-drop-project="${shared.id}"`);
     expect(main).toContain("dropOnProject(now.paths, project)");
   });
 

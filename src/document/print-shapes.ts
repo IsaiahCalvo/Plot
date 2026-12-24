@@ -1,3 +1,4 @@
+import { drawnDash } from "./dash-presets.ts";
 import { MATCH_LINE_WEIGHT_IN } from "./match-lines.ts";
 import type { PlanTextBox } from "./plan-text.ts";
 import { isLayerHidden, isShapeHidden } from "./layers.ts";
@@ -89,7 +90,7 @@ function paintPath(page: PdfPageBuilder, path: PrintPath, shape: Shape, o: Offse
     page.fillRgb(shape.stroke.color).pathIn(start, segments, "f");
     return;
   }
-  page.dashIn(path.undashed ? [] : shape.stroke.dash);
+  page.dashIn(path.undashed ? [] : drawnDash(shape.stroke));
   page.pathIn(start, segments, path.closed ? "s" : "S");
 }
 

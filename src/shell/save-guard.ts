@@ -17,10 +17,11 @@ import { jsonBody } from "../document/save-body.ts";
 import { saveState } from "./contracts.ts";
 import { renderSaveStateHtml, saveDetailsShown, setSaveDetailsOpen } from "./title-bar.ts";
 import { jobLock } from "./job-lock.ts";
-import { hideBanner, pulseBanner, showBanner } from "./save-banner.ts";
+import { hideBanner, pulseBanner, showBanner, showLockNote } from "./save-banner.ts";
 import { lastClashAt, mergeOutsideEdit } from "../document/merge-outside.ts";
 import { NO_BACKUP_ADVICE, UPDATE_ADVICE, newerVersionIn } from "../document/file-errors.ts";
 import { PLOT_NAME_MAX } from "../document/names.ts";
+import { lockId, lockOf, LOCKS_KEY, type DocLock } from "./home-locks.ts";
 
 export type SaveInput = { jobFolder: string; fileName: string; document: PlotDocument; waitForCommit?: boolean };
 export type SaveReply = { path: string; revision: string; document?: PlotDocument; /** Words the desk shows instead of its own after this save. */ notice?: string; /** The job's Excel held edits, so the save left it. */ excelKept?: boolean };
@@ -250,6 +251,10 @@ export async function guardedSave(input: SaveInput, rebased = 0): Promise<SaveRe
     saveState.set("readonly");
     return null;
   }
+  if (locked) {
+    saveState.set("readonly");
+    return null;
+  }
   if (mode === "conflict") {
     saveState.set("conflict");
     return null;
@@ -284,7 +289,7 @@ export async function guardedSave(input: SaveInput, rebased = 0): Promise<SaveRe
 
 /** Rename the job file with the Project (critique 5, finding 9). Throws with a plain reason. */
 export async function guardedRename(input: { path: string; name: string; document: PlotDocument }): Promise<SaveReply | null> {
-  if (mode !== "editor") {
+  if (mode !== "editor" || locked) {
     pulseBanner();
     return null;
   }
@@ -346,8 +351,35 @@ export function opened(path: string, rev: string | null, document: PlotDocument 
   stopRetrying();
   hideBanner();
   mode = "editor";
+  locked = null;
   settled();
   claimFor(path);
+  followLock();
+}
+
+/** The open document's lock (home-locks.ts): it shows, prints and exports, and takes no change. */
+let locked: DocLock | null = null;
+
+/** Read the open document's lock again: as it opens, and when it is locked or unlocked in another tab or by the server. */
+export function followLock(): void {
+  const project = (base ?? deps?.current()?.document)?.project;
+  const next = openPath && project ? lockOf(lockId(project)) : null;
+  if (JSON.stringify(next) === JSON.stringify(locked)) return;
+  // What he had changed before the lock came is his: it goes to the file first.
+  if (next && !locked && saveState.get() !== "saved" && mode === "editor") {
+    const path = openPath;
+    void deps?.flush().then(() => { if (openPath === path && saveState.get() === "saved") followLock(); });
+    return;
+  }
+  locked = next;
+  if (mode !== "editor") return;
+  if (locked) {
+    saveState.set("readonly");
+    showLockNote(locked);
+  } else {
+    hideBanner("locked");
+    settled();
+  }
 }
 
 /** Ask the browser for this job's lock; refused, the tab turns read-only. */
@@ -369,6 +401,7 @@ export function closed(): void {
   revision = null;
   base = null;
   mode = "editor";
+  locked = null;
   stopRetrying();
   hideBanner();
   saveState.set("saved");
@@ -376,7 +409,7 @@ export function closed(): void {
 
 /** True while this tab may not change the job. The edit is dropped and the banner nudges. */
 export function blocksEdits(): boolean {
-  if (mode !== "readonly") return false;
+  if (mode !== "readonly" && !locked) return false;
   pulseBanner();
   return true;
 }
@@ -561,6 +594,7 @@ export function configureSaveGuard(next: Deps): void {
   window.addEventListener("pageshow", (event) => {
     if (event.persisted && openPath) opened(openPath, revision);
   });
+  window.addEventListener("storage", (event) => { if (event.key === LOCKS_KEY) followLock(); });
   window.addEventListener("offline", paintSaveState);
   window.addEventListener("online", () => {
     paintSaveState();

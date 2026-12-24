@@ -5,7 +5,7 @@
  * others glide to their new places. A note stays 3s, trouble 9s; a pointer
  * or the focus on one holds its clock. A click anywhere on it puts it away.
  *
- * "Moved to Archive · Undo" is Survey's UndoToast: one at a time, 8px from
+ * "Moved to Archive · Undo" is Survey's UndoToast: one at a time, 24px from
  * the foot, 5s for one file and 6s for more, a new one in the old one's
  * place; while it is up the stack stands above it.
  *

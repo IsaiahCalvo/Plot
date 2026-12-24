@@ -394,8 +394,8 @@
   gap: 0.6rem;
 }
 
-.desk:not([data-tool="select"], [data-tool="pan"], [data-tool="erase"], [data-tool="text"]) {
-  /* Survey's drawing cursor: the system's own crosshair. */
+.desk:not(.landing, [data-tool="select"], [data-tool="pan"], [data-tool="erase"], [data-tool="text"]) {
+  /* Survey's drawing cursor: the system's own crosshair. Home is a desk too, and has no tool. */
   cursor: crosshair;
 }
 
@@ -405,12 +405,12 @@
   cursor: crosshair !important;
 }
 
-.desk[data-tool="text"] {
+.desk[data-tool="text"]:not(.landing) {
   cursor: text;
 }
 
 /* Survey's eraser cursor: a cross with a small eraser at its corner (erase-look.ts). */
-.desk[data-tool="erase"] {
+.desk[data-tool="erase"]:not(.landing) {
   cursor: var(--erase-cursor, crosshair);
 }
 
@@ -699,14 +699,6 @@
 
 .text-tick.is-keep:active .ic {
   background: var(--tick-keep-edge);
-}
-
-/* Magnified while typing at a small zoom (text-edit.ts magnify): the box
-   stands in front, on white, at a readable 12 px, and shrinks back on leave. */
-.shape-text.is-magnified {
-  z-index: 40;
-  background: var(--paper);
-  box-shadow: var(--shadow-text-lift);
 }
 
 /* The box's own blue outline is the focus mark; no second ring inside it. */
@@ -2074,43 +2066,3 @@ html.is-copy-drag * {
   --pathway: var(--accent) !important;
 }
 
-/* Under the Page tabs, level with the toasts: up beside them it sat on the last tabs and their +
-   as soon as the set was long or the window narrow (KAL-972). */
-.opacity-pill {
-  position: absolute;
-  top: calc(var(--sp-2) + 30px + var(--sp-15));
-  right: 16px;
-  pointer-events: auto;
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  border: 1px solid var(--hairline-mid);
-  border-radius: 20px;
-  padding: 5px 10px;
-  background: var(--panel);
-  color: var(--ink);
-  font: inherit;
-  cursor: pointer;
-}
-
-.opacity-pill:hover,
-.opacity-pill[aria-expanded="true"] {
-  background: var(--fill);
-}
-
-.opacity-pill span,
-.opacity-pop output {
-  font-variant-numeric: tabular-nums;
-}
-
-.opacity-pop {
-  min-width: 180px;
-  padding: 12px;
-}
-
-.opacity-pop-head {
-  display: flex;
-  justify-content: space-between;
-  gap: 16px;
-  margin-bottom: 8px;
-}

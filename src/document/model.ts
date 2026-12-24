@@ -18,7 +18,7 @@ import { sameUnderlaySize } from "./underlay-carry.ts";
 import { parseUnderlayTrace, withShapeFill, withUnderlayTrace, type UnderlayTracePatch } from "./trace.ts";
 import type { PolylineFill } from "./shapes.ts";
 import type { FillStyle } from "./fill-style.ts";
-import { withNewShapesFill, withShapeStyle, type ShapeStyleEdit } from "./fill-style-actions.ts";
+import { withNewShapesBorder, withNewShapesFill, withShapeStyle, type ShapeStyleEdit } from "./fill-style-actions.ts";
 import { drawHatchOn, followBoundHatches } from "./hatch-fill.ts";
 
 import { withTextBackground, type TextBackground } from "./text-background.ts";
@@ -930,6 +930,7 @@ export type PlotAction =
       readonly stroke?: Partial<StrokeStyle>;
       readonly fill?: PolylineFill;
       /** The Polygon tool's last Fill (fill-style.ts); wins over `fill`. */
+      readonly border?: "cloud";
       readonly fillStyle?: FillStyle;
       /** "osm": a starter outline from OpenStreetMap; it prints a credit beside it. */
       readonly source?: "osm";
@@ -948,8 +949,8 @@ export type PlotAction =
   | { readonly type: "makeWipeout"; readonly sheetId: string; readonly shapeIds: readonly string[]; readonly colors: Readonly<Record<string, string>> | string }
   /** Draw a Wipeout: a Rectangle from `a` to `b`, or a closed outline through `points`. */
   | { readonly type: "drawWipeout"; readonly sheetId: string; readonly a?: DrawPoint; readonly b?: DrawPoint; readonly points?: readonly DrawPoint[]; readonly color: string; readonly id?: string }
-  | { readonly type: "drawRectangle"; readonly sheetId: string; readonly a: DrawPoint; readonly b: DrawPoint; readonly stroke?: Partial<StrokeStyle>; readonly fillStyle?: FillStyle; readonly turnDeg?: number }
-  | { readonly type: "drawCircle"; readonly sheetId: string; readonly construction: CircleConstruction; readonly points: readonly DrawPoint[]; readonly stroke?: Partial<StrokeStyle>; readonly fillStyle?: FillStyle }
+  | { readonly type: "drawRectangle"; readonly sheetId: string; readonly a: DrawPoint; readonly b: DrawPoint; readonly stroke?: Partial<StrokeStyle>; readonly border?: "cloud"; readonly fillStyle?: FillStyle; readonly turnDeg?: number }
+  | { readonly type: "drawCircle"; readonly sheetId: string; readonly construction: CircleConstruction; readonly points: readonly DrawPoint[]; readonly stroke?: Partial<StrokeStyle>; readonly border?: "cloud"; readonly fillStyle?: FillStyle }
   | { readonly type: "drawArc"; readonly sheetId: string; readonly construction: ArcConstruction; readonly points: readonly DrawPoint[]; readonly stroke?: Partial<StrokeStyle> }
   | { readonly type: "bendShape"; readonly sheetId: string; readonly shapeId: string; readonly mid: DrawPoint | null; readonly zoom?: number }
   | { readonly type: "moveShapes"; readonly sheetId: string; readonly shapeIds: readonly string[]; readonly dxIn: number; readonly dyIn: number; readonly pathwayIds?: readonly string[] }
@@ -3835,7 +3836,11 @@ function applyActionCore(input: {
       }));
     case "setShapeStyle": {
       const current = requireSheet(document, action.sheetId);
-      return updateSheet(document, action.sheetId, withShapeStyle(current, action.shapeIds, action.style), input.now);
+      const styled = withShapeStyle(current, action.shapeIds, action.style);
+      // A border turned to cloud is tagged with the current revision, as a new cloud is.
+      const revision = action.style.border === "cloud" ? currentRevision(current, document.issues) : undefined;
+      const tagged = revision ? { ...styled, shapes: styled.shapes.map((shape) => (action.shapeIds.includes(shape.id) && shape.border === "cloud" && !shape.revision ? { ...shape, revision } : shape)) } : styled;
+      return updateSheet(document, action.sheetId, tagged, input.now);
     }
     case "setShapeFill": {
       const current = requireSheet(document, action.sheetId);
@@ -4381,15 +4386,15 @@ function applyActionCore(input: {
       }));
     case "drawPolygon":
       return withSheetSelection(document, action.sheetId, input.now, (sheet) => ({
-        sheet: wrapDrawError(() => withNewShapesFill(sheet, drawPolygonOn(sheet, action), action.fillStyle)),
+        sheet: wrapDrawError(() => withNewShapesBorder(sheet, withNewShapesFill(sheet, drawPolygonOn(sheet, action), action.fillStyle), action.border, currentRevision(sheet, document.issues))),
       }));
     case "drawRectangle":
       return withSheetSelection(document, action.sheetId, input.now, (sheet) => ({
-        sheet: wrapDrawError(() => withNewShapesFill(sheet, drawRectangleOn(sheet, action), action.fillStyle)),
+        sheet: wrapDrawError(() => withNewShapesBorder(sheet, withNewShapesFill(sheet, drawRectangleOn(sheet, action), action.fillStyle), action.border, currentRevision(sheet, document.issues))),
       }));
     case "drawCircle":
       return withSheetSelection(document, action.sheetId, input.now, (sheet) => ({
-        sheet: wrapDrawError(() => withNewShapesFill(sheet, drawCircleOn(sheet, action), action.fillStyle)),
+        sheet: wrapDrawError(() => withNewShapesBorder(sheet, withNewShapesFill(sheet, drawCircleOn(sheet, action), action.fillStyle), action.border, currentRevision(sheet, document.issues))),
       }));
     case "drawArc":
       return withSheetSelection(document, action.sheetId, input.now, (sheet) => ({

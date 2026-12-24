@@ -36,7 +36,7 @@
    1. Timing. Hover in and out, pressed back to hover, and selected take
       --motion-state. A swatch keeps its own grow (swatch.css).
    -------------------------------------------------------------------------- */
-:is(#app, body) :where(button, summary, [role="button"], [role="tab"], [role="option"], [role="menuitem"], [role="menuitemcheckbox"], [role="menuitemradio"], label.dock-btn, label.pp-btn, label.p-btn, .layer-row, .rail-row, .note-row, .unplaced-row, .fp-row, .sc-stat, .ws-label, .p-check input):not(.sw, .paint-swatch, .tn-chip, .paper *) {
+:is(#app, body) :where(button, summary, [role="button"], [role="tab"], [role="option"], [role="menuitem"], [role="menuitemcheckbox"], [role="menuitemradio"], label.dock-btn, label.pp-btn, label.p-btn, .layer-row, .rail-row, .note-row, .unplaced-row, .fp-row, .sc-stat, .ws-label, .p-check input):not(.sw, .paint-swatch, .quick-custom, .style-ring, .tn-chip, .paper *) {
   transition:
     background-color var(--motion-state) var(--ease-out),
     color var(--motion-state) var(--ease-out),
@@ -49,7 +49,7 @@
       --press-fill is how a coloured control names its own pressed step. A
       lifted row is held, not pressed: the buttons in it keep the lift.
    -------------------------------------------------------------------------- */
-:is(#app, body) :where(button, summary, [role="button"], [role="tab"], [role="option"], [role="menuitem"], [role="menuitemcheckbox"], [role="menuitemradio"], label.dock-btn, label.pp-btn, label.p-btn):active:not(:disabled, [aria-disabled="true"], .sw, .paint-swatch, .cp-alpha, .layer-pill, .paper *, .is-lifted *) {
+:is(#app, body) :where(button, summary, [role="button"], [role="tab"], [role="option"], [role="menuitem"], [role="menuitemcheckbox"], [role="menuitemradio"], label.dock-btn, label.pp-btn, label.p-btn):active:not(:disabled, [aria-disabled="true"], .sw, .paint-swatch, .quick-custom, .style-ring, .cp-alpha, .layer-pill, .paper *, .is-lifted *) {
   background-color: var(--press-fill, var(--pressed)) !important;
   transition-duration: 0s;
 }
