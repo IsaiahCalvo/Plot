@@ -86,6 +86,7 @@ import { selectionSheetId } from "./document/select.ts";
 import { takeDragHeld, takeFrameHold } from "./document/frame-keep.ts";
 import { reachOf, holdDelta, placedDeviceBox, shapePaintBox } from "./document/frame-hold.ts";
 import { jsonBody } from "./document/save-body.ts";
+import { transferProjectOptions } from "./shell/transfer-project-pick.ts";
 import { openedRevision, blocksEdits, closed as guardClosed, configureSaveGuard, guardedRename, guardedSave, holdSaving, opened as guardOpened, reportOpenError, takeOverToEdit, typingNotSaved } from "./shell/save-guard.ts";
 import {
   applyBatchWithHistory,
@@ -8182,7 +8183,7 @@ function chooseTransferProject(projects: readonly { id: string; name: string }[]
     dialog.setAttribute("aria-label", `Send to ${app}`);
     dialog.innerHTML = '<form method="dialog"><label>Kal Voe Project <select required></select></label><button class="p-btn" value="cancel" formnovalidate>Cancel</button><button class="p-btn is-primary" value="send">Send</button></form>';
     const select = dialog.querySelector("select")!;
-    for (const project of projects) select.add(new Option(project.name, project.id));
+    select.innerHTML = transferProjectOptions(projects);
     dialog.addEventListener("close", () => {
       resolve(dialog.returnValue === "send" ? select.value : null);
       dialog.remove();
