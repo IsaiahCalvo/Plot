@@ -20,7 +20,7 @@
 .home-library-tabs { display: inline-flex; gap: 2px; padding: 2px; border: 1px solid var(--hairline-mid); border-radius: 8px; background: var(--panel); }
 #app .home-library-tabs > button { height: 26px; padding: 0 12px; border: 0; border-radius: 6px; background: transparent; color: var(--ink-body); font: 500 12px/1 var(--font-ui); cursor: pointer; transition: background-color var(--motion-state) var(--ease-out), color var(--motion-state) var(--ease-out); }
 @media (hover: hover) { #app .home-library-tabs > button:hover { background: var(--fill); color: var(--ink); } }
-#app .home-library-tabs > button[aria-selected="true"] { background: var(--fill-2); color: var(--ink); cursor: default; }
+#app .home-library-tabs > button[aria-selected="true"] { --press-fill: var(--pressed-2); background: var(--fill-2); color: var(--ink); cursor: default; }
 #app .home-library-tabs > button:active { background: var(--pressed); transition: none; }
 #app .home-library-tabs > button:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
 

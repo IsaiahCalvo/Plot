@@ -16,6 +16,7 @@
 
 #app .right-strip .view-btn[aria-expanded="true"] {
   background: var(--fill-2);
+  --press-fill: var(--pressed-2);
   color: var(--ink);
 }
 
@@ -31,7 +32,6 @@
 .view-card,
 .view-flyout {
   box-sizing: border-box;
-  border: 1px solid var(--hairline-mid);
   border-radius: var(--r-menu);
   background: var(--panel);
   box-shadow: var(--shadow-float);
@@ -140,11 +140,13 @@
 
 .view-card .view-cell:hover:not([aria-checked="true"], [aria-disabled="true"]) {
   background: var(--fill-2);
+  --press-fill: var(--pressed-2);
   color: var(--ink);
 }
 
 .view-card .view-cell[aria-checked="true"] {
   background: var(--fill-2);
+  --press-fill: var(--pressed-2);
   box-shadow: inset 0 0 0 1px var(--hairline-mid);
   color: var(--accent);
   font-weight: var(--weight-strong);
@@ -152,7 +154,7 @@
 }
 
 .view-card .view-cell:active:not([aria-disabled="true"]) {
-  background: var(--pressed);
+  background: var(--press-fill, var(--pressed));
   transition-duration: 0s;
 }
 
@@ -227,7 +229,7 @@
 }
 
 .view-card .view-toggle:active {
-  background: var(--pressed);
+  background: var(--press-fill, var(--pressed));
   transition-duration: 0s;
 }
 
@@ -289,7 +291,7 @@
 }
 
 .view-card .view-flyout-row:active {
-  background: var(--pressed);
+  background: var(--press-fill, var(--pressed));
   transition-duration: 0s;
 }
 
@@ -582,7 +584,7 @@
 }
 
 .view-card .paper-swatch:active {
-  background: var(--pressed);
+  background: var(--press-fill, var(--pressed));
 }
 
 .view-card .paper-swatch[aria-checked="true"] {

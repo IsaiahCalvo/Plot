@@ -495,7 +495,7 @@
   border: 1px solid var(--hairline-strong);
   border-radius: 50%;
   background: var(--chrome);
-  box-shadow: var(--shadow-float);
+  box-shadow: var(--shadow-menu);
   appearance: none;
 }
 
@@ -505,7 +505,7 @@
   border: 1px solid var(--hairline-strong);
   border-radius: 50%;
   background: var(--chrome);
-  box-shadow: var(--shadow-float);
+  box-shadow: var(--shadow-menu);
 }
 
 .pp-slider input[type="range"]:focus-visible {
@@ -558,6 +558,7 @@
 
 .pp-join:hover {
   background: var(--fill-2);
+  --press-fill: var(--pressed-2);
   color: var(--ink);
 }
 
@@ -807,7 +808,7 @@ span.cat-fold {
 }
 
 [data-stencil] .tile:active:not([aria-pressed="true"]) {
-  background: var(--pressed);
+  background: var(--press-fill, var(--pressed));
   transition-duration: 0s;
 }
 
@@ -816,6 +817,7 @@ span.cat-fold {
 [data-stencil] .tile[aria-pressed="true"] {
   border-color: var(--hairline-mid);
   background: var(--fill-2);
+  --press-fill: var(--pressed-2);
   font-weight: var(--weight-strong);
 }
 
@@ -957,7 +959,7 @@ html[data-theme="dark"] [data-stencil] .tile-fig {
 }
 
 .layer-fold:active {
-  background: var(--pressed);
+  background: var(--press-fill, var(--pressed));
 }
 
 .layer-fold:focus-visible {
@@ -1053,6 +1055,7 @@ html[data-theme="dark"] [data-stencil] .tile-fig {
 
 .layer-toggle.row-toggle:hover {
   background: var(--fill-2);
+  --press-fill: var(--pressed-2);
   color: var(--ink);
 }
 
@@ -1920,7 +1923,7 @@ html[data-theme="dark"] [data-stencil] .tile-fig {
   border-radius: var(--r-control);
   background: var(--panel);
   color: var(--ink-muted);
-  box-shadow: var(--shadow-popover);
+  box-shadow: var(--shadow-menu);
   cursor: pointer;
 }
 
@@ -2093,6 +2096,7 @@ html[data-status-off~="sum"] .sc-stat[data-stat="sum"] {
 .sc-card[aria-pressed="true"] {
   border-color: var(--hairline-strong);
   background: var(--fill-2);
+  --press-fill: var(--pressed-2);
   /* The open Schedule's card does nothing more on a click, so it loses the hand (tester C#21). */
   cursor: default;
 }
@@ -2324,9 +2328,6 @@ button.sc-sync:hover > span {
   place-items: center;
   padding: var(--sp-4);
   background: var(--overlay);
-  /* Keep the work behind the dialog legible through the scrim. */
-  -webkit-backdrop-filter: blur(3px);
-  backdrop-filter: blur(3px);
   animation: plot-overlay-in var(--motion-dialog) var(--ease-out);
 }
 
@@ -2434,7 +2435,7 @@ button.sc-sync:hover > span {
   /* Survey's DialogCard: 18px round the header and sides, 16px under the body. */
   padding: 18px 18px var(--sp-4);
   overflow-y: auto;
-  border: 0;
+  border: var(--bd-hairline);
   border-radius: var(--r-dialog);
   outline: none;
   background: var(--chrome);
@@ -2532,6 +2533,7 @@ button.sc-sync:hover > span {
 .dialog-backdrop .dialog select:hover,
 .dialog-backdrop .dialog textarea:hover {
   background: var(--hover-ground);
+  --press-fill: var(--pressed-ground);
 }
 
 .dialog-backdrop .dialog input:not([type="checkbox"], [type="radio"]):focus,
@@ -3032,7 +3034,7 @@ button.sc-sync:hover > span {
   width: 100%;
   margin: 0;
   padding: var(--sp-25) var(--sp-3) var(--sp-3);
-  border: 0;
+  border: var(--bd-hairline);
   border-radius: var(--r-dialog);
   background: var(--chrome);
   box-shadow: var(--shadow-dialog);
@@ -3227,6 +3229,7 @@ button.sc-sync:hover > span {
 
 .sl-row[aria-current="true"] {
   background: var(--fill-2);
+  --press-fill: var(--pressed-2);
   color: var(--ink);
   font-weight: var(--weight-medium);
 }
@@ -3366,6 +3369,7 @@ button.sc-sync:hover > span {
 .nl-row.is-picked,
 .nl-row:focus-within {
   background: var(--fill-2);
+  --press-fill: var(--pressed-2);
 }
 
 .nl-num,
@@ -3729,6 +3733,7 @@ button.sc-sync:hover > span {
 
 #app .fp-toggle.row-toggle:hover:not(:disabled) {
   background: var(--fill-2);
+  --press-fill: var(--pressed-2);
   color: var(--ink);
 }
 

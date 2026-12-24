@@ -16,24 +16,39 @@ const labels = (items: readonly HeadItem[]): string[] => items.map((item) => (it
 afterEach(() => setAccountSource(() => DEMO));
 
 describe("the Share menu", () => {
-  it("offers the shared project action", () => {
-    expect(labels(shareMenuItems(IN))).toEqual(["Share in a Survey Project…"]);
-  });
+  // The three apps share one list, one order and one set of words (KAL-1001 E45, E47, E48, E50).
+  const EXPORTS = [
+    "Send to Survey", "Send to Walkthru", "—",
+    "Export PDF…", "Print…", "Export PowerPoint (.pptx)", "Export Excel (.xlsx)", "Export Visio (.vsdx)", "Export CAD (.dxf)", "—",
+    "Save to OneDrive…", "Save to Google Drive…", "Sync Excel workbook", "—",
+    "Download job file (.kvjob)", "Save backup",
+  ];
 
-  it("offers Sign in when nobody is signed in", () => {
-    expect(labels(shareMenuItems(OUT))).toEqual(["Sign in to share…"]);
+  it("reads Share…, the sends, the exports, the drives, then the job file", () => {
+    expect(labels(shareExportItems(IN))).toEqual(["Share…", "—", ...EXPORTS]);
+    // Signed out the row keeps its name: Share asks for the sign-in itself.
+    expect(labels(shareExportItems(OUT))).toEqual(["Share…", "—", ...EXPORTS]);
+    expect(labels(shareMenuItems(OUT))).toEqual(["Share…"]);
   });
 
   it("keeps Export available without a Suite account", () => {
     expect(labels(shareMenuItems(DEMO))).toEqual([]);
-    // No Survey account: Share still shows, holding the exports alone.
     expect(headShareHtml(DEMO)).toContain('data-head-menu="share"');
-    expect(labels(shareExportItems(DEMO)).slice(0, 4)).toEqual(["Send to Survey", "Send to Walkthru", "—", "Export PDF"]);
-    // File's Export… and the phone keep the format picker.
+    expect(labels(shareExportItems(DEMO))).toEqual(EXPORTS);
+  });
+
+  it("gives File's Export… the same rows in the same order", () => {
     const menu = exportMenuHtml(false);
-    for (const label of ["PDF", "PowerPoint (.pptx)", "Excel Schedules (.xlsx)", "Visio (.vsdx)", "Sync Excel workbook", "CAD (.dxf)", "Save to OneDrive / SharePoint", "Send to Survey", "Send to Walkthru", "Download Survey package (.kvjob)", "Save backup"]) {
-      expect(menu).toContain(`>${label}</span>`);
-    }
+    const rows = [...menu.matchAll(/data-export-format="[^"]+"[^>]*>.*?<span>([^<]+)<\/span>/g)].map((row) => row[1]);
+    expect(rows).toEqual(EXPORTS.filter((label) => label !== "—"));
+    expect(menu).toContain('data-export-format="dxf" disabled data-tip="Open a drawing to export CAD"');
+    expect(menu).not.toContain(" title=");
+  });
+
+  it("gives each row its one icon", () => {
+    const icons = Object.fromEntries(shareExportItems(IN).flatMap((item) => (item === "rule" ? [] : [[item.id, item.icon]])));
+    expect(icons).toMatchObject({ share: "share", "export-survey": "sendSurvey", "export-walkthru": "sendWalkthru", "export-pdf": "filePdf", "export-print": "print", "export-pptx": "presentation", "export-xlsx": "fileSpreadsheet", "export-microsoft": "cloudUpload", "export-google": "driveUpload", "export-kvjob": "package" });
+    expect(new Set(Object.values(icons)).size).toBe(Object.keys(icons).length);
   });
 
   it("is one icon-only button with Lucide share-2, Export inside it (Survey's share-export-one)", () => {
@@ -45,27 +60,6 @@ describe("the Share menu", () => {
     expect(html).toMatch(/id="head-menu-share" role="menu"[^>]*hidden/);
     expect(html).not.toContain("head-export");
     expect(html).not.toContain("data-open-export");
-  });
-
-  it("groups the sends between project sharing and file exports", () => {
-    expect(labels(shareExportItems(IN))).toEqual([
-      "Share in a Survey Project…",
-      "—",
-      "Send to Survey",
-      "Send to Walkthru",
-      "—",
-      "Export PDF",
-      "Export PowerPoint (.pptx)",
-      "Export Excel Schedules (.xlsx)",
-      "Export Visio (.vsdx)",
-      "Sync Excel workbook",
-      "Export CAD (.dxf)",
-      "Save to OneDrive / SharePoint",
-      "Save to Google Drive",
-      "Download Survey package (.kvjob)",
-      "Save backup",
-    ]);
-    expect(headShareHtml(IN)).toContain('data-head-item="export-pdf"');
   });
 
   it("greys the exports out while Plot is busy, but not Share", () => {

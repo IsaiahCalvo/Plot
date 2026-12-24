@@ -349,7 +349,8 @@
    (KeyboardShortcutsOverlay.jsx, KAL-988). 620px wide, 24px in, the title
    18/700 with the one dialog x, then one list per group: an 11/600 heading,
    40px rows with a hairline between, the words 13px and the keys at the right.
-   The keys can't be changed here, so they wear Survey's fixed look: no box. */
+   A key he can change sits in Survey's 26px box (.shortcut-key-field); one he
+   can't has the same slot and type with no box. */
 .dialog-backdrop .dialog.keys-dialog {
   display: block;
   box-sizing: border-box;
@@ -381,19 +382,55 @@
 
 .keys-row + .keys-row { border-top: var(--bd-hairline); }
 .keys-row dt { color: var(--ink-body); font: 400 13px / normal var(--font-ui); }
-.keys-row dd { margin: 0; white-space: nowrap; }
+.keys-row dd { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 4px; margin: 0; }
+.dialog-backdrop .keys-dialog > .keys-how { margin: 0 0 16px; color: var(--ink-muted); font: 400 13px / normal var(--font-ui); }
+.dialog-backdrop .keys-dialog > .keys-problem { margin: 0 0 16px; color: var(--error-text); font: 400 13px / normal var(--font-ui); }
+.keys-or { color: var(--ink-muted); font: 400 12px / normal var(--font-ui); }
 
-.keys-row kbd {
+.keys-field,
+.keys-fixed {
   display: inline-block;
   box-sizing: border-box;
   min-width: 44px;
+  max-width: 200px;
   height: 26px;
   padding: 0 8px;
+  overflow: hidden;
   color: var(--ink-muted);
-  font: 400 12px / 26px var(--font-ui);
+  font: 400 12px / 24px var(--font-ui);
   letter-spacing: 0;
   text-align: center;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
+
+.keys-field {
+  border: 1px solid var(--hairline-mid);
+  border-radius: 6px;
+  background: var(--fill);
+  color: var(--ink);
+  cursor: pointer;
+  transition: background-color var(--motion-state) var(--ease-out), border-color var(--motion-state) var(--ease-out);
+}
+.keys-field:hover { background: var(--fill-2); --press-fill: var(--pressed-2); }
+.keys-field:active { background: var(--pressed-2); transition: none; }
+.keys-field:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
+/* Waiting for the new keys: Survey's 2px accent edge. */
+.keys-field.is-listening { border-color: var(--accent); outline: 1px solid var(--accent); outline-offset: 0; background: var(--panel); color: var(--ink-body); }
+
+.keys-reset {
+  height: 26px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--ink-body);
+  font: 600 11px / normal var(--font-ui);
+  cursor: pointer;
+}
+.keys-reset:hover { color: var(--ink); }
+.keys-reset:active { color: var(--ink-muted); }
+.keys-reset:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
 
 /* While a strip is open the card may be wider than its tabs: the row of tabs
    fills it, so +, the Sheet list and split sit at the card's right end, not

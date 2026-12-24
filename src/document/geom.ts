@@ -4,6 +4,18 @@ export type Point = {
 };
 
 export const SHIFT_STEP_DEG = 15;
+/** The Shift snap angles Settings offers, as Survey's. */
+export const SHIFT_STEP_CHOICES: readonly number[] = [15, 45, 90];
+let shiftStep = SHIFT_STEP_DEG;
+
+/** Settings > Annotations, Shift snap angle: the steps Shift keeps lines, sides and turns on. */
+export function setShiftStepDeg(deg: number | undefined): void {
+  shiftStep = deg !== undefined && SHIFT_STEP_CHOICES.includes(deg) ? deg : SHIFT_STEP_DEG;
+}
+
+export function shiftStepDeg(): number {
+  return shiftStep;
+}
 export const MIN_SEGMENT_IN = 1e-4;
 export const SNAP_APERTURE_PX = 16;
 export const STRAIGHT_SNAP_PX = 10;
@@ -63,7 +75,7 @@ export function constrainSegmentTo15(from: Point, to: Point, shiftHeld: boolean)
   if (length < MIN_SEGMENT_IN) {
     return to;
   }
-  const step = degToRad(SHIFT_STEP_DEG);
+  const step = degToRad(shiftStep);
   const snapped = Math.round(angleOf(from, to) / step) * step;
   return {
     xIn: from.xIn + Math.cos(snapped) * length,

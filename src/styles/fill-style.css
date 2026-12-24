@@ -232,6 +232,7 @@
    (Survey tokens.css revision 5). */
 .fs-opt[aria-selected="true"] {
   background: var(--fill-2);
+  --press-fill: var(--pressed-2);
   color: var(--ink);
   font-weight: var(--weight-strong);
 }

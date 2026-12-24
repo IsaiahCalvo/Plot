@@ -1,6 +1,6 @@
 import "../styles/home.css";
 import { accountDisplayName } from "../vendor/survey-feel/accountName.js";
-import { userColorFill } from "../vendor/survey-feel/userColors.js";
+import { accountInitials, avatarFill } from "./person-face.ts";
 import { isUuid } from "../document/suite-link.ts";
 import type { LandingPlot } from "../sheet/chrome-ui.ts";
 import type { SuiteJob } from "../suite/suite-jobs.ts";
@@ -69,12 +69,8 @@ function esc(value: string): string {
   return value.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;");
 }
 
+export { accountInitials, avatarFill };
 export type HomeProfile = { userId?: string | null; email: string | null; online: boolean; problem?: string; name?: string | null; tier?: string | null };
-
-// Survey's own userColors.js (src/vendor/survey-feel, KAL-966) keeps a person's chip the same colour in every app.
-export function avatarFill(id: string): string {
-  return userColorFill(id);
-}
 
 /**
  * The rail's Documents fold: which view is picked, each view's count, whether
@@ -166,14 +162,6 @@ export function tierLabel(tier: string | null | undefined): string {
  */
 export function accountName(profile?: HomeProfile): string {
   return accountDisplayName({ email: profile?.email ?? "", name: profile?.name ?? "" }, "Guest");
-}
-
-/** Survey's initials rule (presenceIdentity.js presenceInitials): the first and last parts' letters, else two letters. */
-export function accountInitials(name: string): string {
-  const source = name.includes("@") ? name.slice(0, name.indexOf("@")) : name;
-  const parts = source.split(/[\s._-]+/).filter(Boolean);
-  if (parts.length >= 2) return `${parts[0]![0] ?? ""}${parts[parts.length - 1]![0] ?? ""}`.toUpperCase();
-  return (parts[0] ?? "").replace(/[^\p{L}\p{N}]/gu, "").slice(0, 2).toUpperCase() || "?";
 }
 
 /**

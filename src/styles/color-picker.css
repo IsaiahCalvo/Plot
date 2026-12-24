@@ -209,7 +209,7 @@ html[data-theme="dark"] .fs-color-pop .sw.is-ink[aria-checked="true"] {
   border: 2px solid var(--paper);
   border-radius: 50%;
   background: linear-gradient(var(--cp-color), var(--cp-color)), var(--cp-check);
-  box-shadow: var(--shadow-popover);
+  box-shadow: var(--shadow-menu);
   transform: translate(-50%, -50%);
   pointer-events: none;
 }
@@ -348,7 +348,7 @@ html[data-theme="dark"] .fs-color-pop .sw.is-ink[aria-checked="true"] {
 }
 
 .fs-color-pop .cp-bylayer:active {
-  background: var(--pressed);
+  background: var(--press-fill, var(--pressed));
 }
 
 .fs-color-pop .cp-bylayer[aria-pressed="true"] {

@@ -6,5 +6,9 @@
   "outputDirectory": "dist-site",
   "git": {
     "deploymentEnabled": false
-  }
+  },
+  "redirects": [
+    { "source": "/delete-account", "destination": "https://survey.kalvoe.com/delete-account/", "permanent": false },
+    { "source": "/delete-account/", "destination": "https://survey.kalvoe.com/delete-account/", "permanent": false }
+  ]
 }

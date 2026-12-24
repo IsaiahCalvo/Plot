@@ -1,6 +1,6 @@
 import { findSheet } from "../document/sheet.ts";
 import { armTool } from "../shell/contracts.ts";
-import { annotateModes, resetAnnotate, type DimensionKind } from "./annotate-state.ts";
+import { annotateModes, resetAnnotate, type DimensionKind, type MeasureMode } from "./annotate-state.ts";
 import { continueRun, type DimensionRun } from "./dimension-draft.ts";
 import { sheetHost } from "./sheet-manage.ts";
 
@@ -23,6 +23,13 @@ export function startDimensionRun(run: DimensionRun): void {
     continueRun(shape.geom, run);
   }
   armTool.peek()?.("dimension");
+}
+
+/** Survey's Alt+Shift+L, P and A: Measure, set to a length, the way round or an area. */
+export function startMeasure(mode: Extract<MeasureMode, "distance" | "perimeter" | "area">): void {
+  annotateModes.measure = mode;
+  resetAnnotate(null);
+  armTool.peek()?.("measure");
 }
 
 /** AutoCAD's DIMANGULAR (DAN), DIMRADIUS (DRA) and DIMDIAMETER (DDI) from the command line. */

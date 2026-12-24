@@ -86,7 +86,9 @@ export function measureReadout(sheet: Sheet): { text: string; points: Point[]; a
   if (annotate.points.length === 0) {
     return null;
   }
-  return { text: `Total ${readLength(sheet, runLengthIn(live))}`, points: live, area: false };
+  // A perimeter counts the side back to the first point from the third point on.
+  const round = mode === "perimeter" && live.length >= 3 ? [...live, live[0]!] : live;
+  return { text: `Total ${readLength(sheet, runLengthIn(round))}`, points: live, area: false };
 }
 
 function measureSvg(sheet: Sheet, zoom: number): string {
@@ -122,7 +124,7 @@ function measureSvg(sheet: Sheet, zoom: number): string {
   if (drawLive && live.length >= 2) {
     const cls = area ? (annotateModes.areaSign === "subtract" && !annotate.done ? "annot-area is-subtract" : "annot-area") : "annot-run";
     const dash = cls.includes("is-subtract") ? ` stroke-dasharray="${n(px(5, zoom))} ${n(px(3, zoom))}"` : "";
-    parts.push(`<path class="${cls}" stroke-width="${n(px(1.5, zoom))}"${dash} d="${path(live, area && live.length >= 3)}" />`);
+    parts.push(`<path class="${cls}" stroke-width="${n(px(1.5, zoom))}"${dash} d="${path(live, (area || (mode === "perimeter" && !annotate.done)) && live.length >= 3)}" />`);
   }
   for (const point of annotate.done ? (annotate.done.kind === "area" ? [] : annotate.done.points) : annotate.points) {
     parts.push(crossSvg(point, zoom));

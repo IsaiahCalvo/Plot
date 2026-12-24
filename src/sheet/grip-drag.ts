@@ -4,7 +4,7 @@ import type { Sheet } from "../document/sheet.ts";
 import { geomBox, shapeBox, type Box, type Shape } from "../document/shapes.ts";
 import { snapPoint } from "../document/snap.ts";
 import { isSnapping, onAxis, segmentAxis } from "./draw-ui.ts";
-import { orthoNow } from "./tracking-ui.ts";
+import { heldStepDeg, orthoNow } from "./tracking-ui.ts";
 
 /**
  * Where a grip drag puts the grip. Three things keep it from jumping, the way
@@ -31,7 +31,7 @@ export function gripCursor(input: {
 }): Point {
   const cursor = { xIn: input.raw.xIn + input.grab.xIn, yIn: input.raw.yIn + input.grab.yIn };
   const others: Sheet = { ...input.sheet, shapes: input.sheet.shapes.filter((shape) => shape.id !== input.shapeId) };
-  const axis = input.axis !== false && orthoNow(input.shiftKey) && input.anchor ? segmentAxis(input.anchor, cursor, true) : null;
+  const axis = input.axis !== false && orthoNow(input.shiftKey) && input.anchor ? segmentAxis(input.anchor, cursor, true, null, heldStepDeg()) : null;
   // An object snap wins over Ortho (AutoCAD, About Orthogonal Locking).
   const snap = isSnapping()
     ? snapPoint({ cursor, sheet: others, devices: input.devices, zoom: input.zoom, axis: null, from: input.anchor, deviceSnap: "last" })

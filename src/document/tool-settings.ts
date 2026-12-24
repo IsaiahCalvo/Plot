@@ -5,6 +5,7 @@ import { parseTextBackground, type TextBackground } from "./text-background.ts";
 import { parseFillStyle, type FillStyle } from "./fill-style.ts";
 import { parseLineEnds, type LineEnds } from "./line-ends.ts";
 import { parseTextSize } from "./text-size.ts";
+import { SHIFT_STEP_CHOICES, SHIFT_STEP_DEG } from "./geom.ts";
 
 /**
  * Tool settings: how each drawing tool draws next, and his saved Tool sets.
@@ -89,6 +90,10 @@ export type ToolSettings = {
   readonly polarSnap?: true;
   /** Which step of `POLAR_SNAP_FEET` (a scaled Page) or `POLAR_SNAP_PAPER_IN` (no scale). Absent is 1. */
   readonly polarSnapStep?: number;
+  /** Settings' Shift snap angle: 45 or 90. Absent is 15, as Survey's. */
+  readonly shiftStepDeg?: number;
+  /** Settings' Units: where Set scale starts. Absent is imperial. */
+  readonly units?: "metric";
 };
 
 /** The polar increments offered, as AutoCAD's list. */
@@ -276,6 +281,8 @@ export function parseToolSettings(raw: unknown): ToolSettings {
     ...(validSnapStep(raw.polarSnapStep) !== null && raw.polarSnapStep !== DEFAULT_POLAR_SNAP_STEP ? { polarSnapStep: raw.polarSnapStep as number } : {}),
     ...(kindsOff.length > 0 ? { snapKindsOff: kindsOff } : {}),
     ...(typeof raw.polarDeg === "number" && POLAR_STEPS.includes(raw.polarDeg) && raw.polarDeg !== DEFAULT_POLAR_DEG ? { polarDeg: raw.polarDeg } : {}),
+    ...(typeof raw.shiftStepDeg === "number" && raw.shiftStepDeg !== SHIFT_STEP_DEG && SHIFT_STEP_CHOICES.includes(raw.shiftStepDeg) ? { shiftStepDeg: raw.shiftStepDeg } : {}),
+    ...(raw.units === "metric" ? { units: "metric" as const } : {}),
   };
 }
 

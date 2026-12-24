@@ -48,6 +48,7 @@ function glyph(name: string): string {
 /** Each Measure mode's tooltip, in a few words. */
 const MEASURE_TIPS: Readonly<Record<string, string>> = {
   distance: "Measure a length",
+  perimeter: "Measure the way round a shape",
   area: "Measure an area",
   angle: "Measure an angle",
   quick: "Read the gaps around the pointer",
@@ -82,8 +83,9 @@ function modesHtml(tool: AnnotateTool): string {
     const m = annotateModes.measure;
     const s = annotateModes.areaSign;
     const modes = seg("data-annot-measure", "Measure", [
-      ["distance", "Distance", m === "distance"],
-      ["area", "Area", m === "area"],
+      ["distance", "Distance", m === "distance", keyText("measure-length")],
+      ["perimeter", "Perimeter", m === "perimeter", keyText("measure-perimeter")],
+      ["area", "Area", m === "area", keyText("measure-area")],
       ["angle", "Angle", m === "angle"],
       ["quick", "Quick", m === "quick"],
     ]);

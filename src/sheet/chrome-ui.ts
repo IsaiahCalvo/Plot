@@ -619,6 +619,8 @@ type LandingInput = {
   projectReadOnly?: boolean;
   walkToReview?: boolean;
   transferToReview?: boolean;
+  /** A file sent on its own is waiting, and nobody is signed in. */
+  transferSignIn?: boolean;
   /** The Kal Voe projects he can see, with his role in each. */
   sharedProjects?: readonly SuiteProject[];
   /** Whose activity reads "You". */
@@ -674,6 +676,14 @@ function deviceNoticeHtml(plots: readonly LandingPlot[], signedIn: boolean): str
   return `<div class="home-device-note" role="note">${icon("sDownload", 14)}<span>${signedIn
     ? placeWords('Files marked "On this device" are only in this browser. Share them to a Kal Voe project to keep them safe and use them anywhere.')
     : "These files are only on this device. Sign in to keep them safe and use them anywhere."}</span>${signedIn ? "" : '<button type="button" class="p-btn" data-suite-sign-in>Sign in</button>'}</div>`;
+}
+
+/** A file another app sent on its own, with no Project, says so over the documents (KAL-1001). */
+function sentFileNoteHtml(input: { transferSignIn?: boolean; transferToReview?: boolean; loadingWalk?: boolean }): string {
+  const note = (words: string, control: string) => `<div class="home-device-note is-sent" role="note">${icon("sDownload", 14)}<span>${words}</span>${control}</div>`;
+  if (input.transferSignIn) return note("Sign in to open the file you sent to Plot.", '<button type="button" class="p-btn" data-suite-sign-in>Sign in</button>');
+  if (!input.transferToReview) return "";
+  return note("A file sent to Plot is ready to open.", `<button type="button" class="p-btn" data-review-suite-transfer ${input.loadingWalk ? "disabled" : ""}>${input.loadingWalk ? "Opening…" : "Open"}</button>`);
 }
 
 /** One label picked in the rail and nothing else: Survey's "No documents with the label" words. */
@@ -863,6 +873,7 @@ export function renderLandingDeskHtml(input: LandingInput = {}): string {
             </header>
             ${note ? `<p class="landing-note" data-kind="${escapeAttr(note.kind)}" role="status">${escapeAttr(note.text)}</p>` : ""}
             ${input.account?.noteHtml ?? ""}
+            ${destination === "documents" ? sentFileNoteHtml(input) : ""}
             <div class="home-page" data-home-page="${destination}">${page}</div>
           </main>
           </div>

@@ -16,6 +16,8 @@
  * Tool letters ("W ↵") are typed commands, not chords: `tool-labels.ts`.
  */
 
+import { boundBinding } from "./key-custom.ts";
+
 type Spec = {
   readonly label: string;
   /** Shown and matched; the first is the one a tooltip shows. */
@@ -29,7 +31,7 @@ export const KEYMAP = {
   undo: { label: "Undo", keys: ["$mod+z"] },
   redo: { label: "Redo", keys: ["$mod+y", "$mod+Shift+z"] },
   save: { label: "Save now", keys: ["$mod+s"] },
-  issue: { label: "Issue the set to PDF", keys: ["$mod+p"] },
+  print: { label: "Print", keys: ["$mod+p"] },
   "select-all": { label: "Select all", keys: ["$mod+a"] },
   group: { label: "Group", keys: ["$mod+g"] },
   ungroup: { label: "Ungroup", keys: ["$mod+Shift+g"] },
@@ -130,11 +132,21 @@ export const KEYMAP = {
   "grid-note": { label: "New or edit the cell's note", keys: ["Shift+F2"] },
   "open-menu": { label: "Open the menu", keys: ["ContextMenu"], also: ["Shift+F10"] },
   stop: { label: "Stop, or step back out of a mode", keys: ["Escape"] },
+  // Survey's full screen (focusMode.js), its two tab keys and its three measure keys (measureKeys.js).
+  "full-screen": { label: "Full screen", keys: ["$mod+Shift+f"] },
+  "next-tab": { label: "Next open document", keys: ["Alt+Shift+]"], also: ["Alt+Shift+BracketRight"] },
+  "prev-tab": { label: "Previous open document", keys: ["Alt+Shift+["], also: ["Alt+Shift+BracketLeft"] },
+  "measure-length": { label: "Length", keys: ["Alt+Shift+KeyL"] },
+  "measure-perimeter": { label: "Perimeter", keys: ["Alt+Shift+KeyP"] },
+  "measure-area": { label: "Area", keys: ["Alt+Shift+KeyA"] },
   finish: { label: "Finish", keys: ["Space"], also: ["Enter"] },
   "repeat-command": { label: "Repeat the last command", keys: ["Space"] },
 } as const satisfies Record<string, Spec>;
 
 export type ShortcutId = keyof typeof KEYMAP;
+
+/** The same press on another keyboard: it works, but listing it says nothing new. */
+export const SAME_PRESS: ReadonlySet<string> = new Set(["Shift+?", "Shift+/", "$mod+Shift+Equal", "$mod+Shift+Minus", "$mod+NumpadAdd", "$mod+NumpadSubtract"]);
 
 /** The parts of a keyboard event matching reads. A real `KeyboardEvent` has them. */
 export type KeyLike = {
@@ -153,10 +165,13 @@ const APPLE = typeof navigator === "object" && /Mac|iPod|iPhone|iPad/.test(navig
 /** How the platform's command key reads: "Ctrl", or "⌘" on a Mac ("Ctrl wheel" zooms). */
 export const MOD_TEXT = APPLE ? "⌘" : "Ctrl";
 
+/** Shift in a sentence or a name, written out. */
+export const SHIFT_TEXT = "Shift";
+
 /**
  * A sentence that names keys the Windows way ("Ctrl+Z takes it back", "Alt+Down opens a list"),
- * as the platform says them: ⌘Z and ⌥Down on a Mac (Apple's style guide writes the symbol
- * against the key). Every status line and typed hint passes through here, so no sentence
+ * as the platform says them: ⌘Z on a Mac (Apple's style guide writes the symbol against the
+ * key). Shift and Alt stay words on every system, as in Survey. Every status line and typed hint passes through here, so no sentence
  * tells a Mac user to press a key his keyboard does not have.
  */
 export function platformKeys(text: string, apple: boolean = APPLE): string {
@@ -166,10 +181,8 @@ export function platformKeys(text: string, apple: boolean = APPLE): string {
     .replace(/\bCtrl ?\+ ?(?=[a-z]{2})/g, "⌘ ")
     .replace(/\bCtrl ?\+ ?(?=\S)/g, "⌘")
     .replace(/\bCtrl (?=[A-Z0-9]\b)/g, "⌘")
-    .replace(/\bCtrl\b/g, "⌘")
-    .replace(/\bAlt ?\+ ?(?=[a-z]{2})/g, "⌥ ")
-    .replace(/\bAlt ?\+ ?(?=\S)/g, "⌥")
-    .replace(/\bAlt\b/g, "⌥");
+    .replace(/\bCtrl\b/g, "⌘");
+
 }
 
 /** tinykeys' `parseKeybinding`, one press: mods split on a `+` after a word, the key last. */
@@ -210,14 +223,14 @@ const KEY_WORDS: Readonly<Record<string, string>> = {
   Equal: "+", Minus: "−", ArrowUp: "↑", ArrowDown: "↓", ArrowLeft: "←", ArrowRight: "→",
 };
 
-/** One binding as Plot writes it: "Ctrl ⇧ G", "⇧ Z", "Alt Q", "F3", "Del". */
+/** One binding as Plot writes it in a tooltip or a menu, his own key if he changed it: "Ctrl Shift G", "Alt Q", "F3", "Del". */
 export function bindingText(binding: string): string {
-  const { mods, key } = pressOf(binding);
+  const { mods, key } = pressOf(boundBinding(binding));
   const words: string[] = [];
   if (mods.has("$mod")) words.push(MOD_TEXT);
-  if (mods.has("Control")) words.push(APPLE ? "⌃" : "Ctrl");
-  if (mods.has("Alt")) words.push(APPLE ? "⌥" : "Alt");
-  if (mods.has("Shift")) words.push("⇧");
+  if (mods.has("Control")) words.push("Ctrl");
+  if (mods.has("Alt")) words.push("Alt");
+  if (mods.has("Shift")) words.push(SHIFT_TEXT);
   const bare = key.replace(/^(Key|Digit|Numpad)(?=.)/, "");
   words.push(KEY_WORDS[key] ?? (bare.length === 1 ? bare.toUpperCase() : bare));
   return words.join(" ");
@@ -228,7 +241,31 @@ export function keyText(id: ShortcutId): string {
   return bindingText(KEYMAP[id].keys[0]);
 }
 
-/** Every shown key of a shortcut, for the shortcut sheet: "Ctrl Y, Ctrl ⇧ Z". */
+/** The caps of one binding, each key written out as Survey's list and hints write them: "Ctrl", "Shift", "G". */
+const CAP_WORDS: Readonly<Record<string, string>> = {
+  Delete: "Delete", Backspace: "Backspace", Escape: "Esc", Enter: "Enter", Space: "Space", PageDown: "Page Down", PageUp: "Page Up",
+  Equal: "+", Minus: "-", ArrowUp: "Up", ArrowDown: "Down", ArrowLeft: "Left", ArrowRight: "Right", Semicolon: ";", ContextMenu: "Menu",
+};
+
+export function keyCaps(binding: string): string[] {
+  const { mods, key } = pressOf(boundBinding(binding));
+  const caps: string[] = [];
+  if (mods.has("$mod")) caps.push(MOD_TEXT);
+  if (mods.has("Control")) caps.push("Ctrl");
+  if (mods.has("Alt")) caps.push("Alt");
+  if (mods.has("Shift")) caps.push("Shift");
+  const bare = key.replace(/^(Key|Digit|Numpad)(?=.)/, "");
+  caps.push(CAP_WORDS[key] ?? (bare.length === 1 ? bare.toUpperCase() : bare));
+  return caps;
+}
+
+/** One key of a shortcut in a sentence: "Shift+S also turns it on and off." */
+export function keyInWords(id: ShortcutId, index = 0): string {
+  const keys = KEYMAP[id].keys as readonly string[];
+  return keyCaps(keys[index] ?? keys[0]!).join("+");
+}
+
+/** Every shown key of a shortcut, for the shortcut sheet: "Ctrl Y, Ctrl Shift Z". */
 export function allKeysText(id: ShortcutId): string {
   return (KEYMAP[id].keys as readonly string[]).map(bindingText).join(", ");
 }

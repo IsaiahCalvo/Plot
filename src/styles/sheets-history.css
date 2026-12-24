@@ -92,6 +92,7 @@
 
 .sl-more:hover {
   background: var(--fill-2);
+  --press-fill: var(--pressed-2);
   color: var(--ink);
 }
 
@@ -480,11 +481,12 @@ body.is-sheet-dragging :is([data-sheets-list], [data-sheet-tabs]) {
 }
 
 .dh-legend > button:active {
-  background: var(--pressed);
+  background: var(--press-fill, var(--pressed));
 }
 
 .dh-legend > button[aria-pressed="true"] {
   background: var(--fill-2);
+  --press-fill: var(--pressed-2);
   color: var(--ink);
 }
 
@@ -732,11 +734,12 @@ body.is-sheet-dragging :is([data-sheets-list], [data-sheet-tabs]) {
 }
 
 .ml-chip:active {
-  background: var(--pressed);
+  background: var(--press-fill, var(--pressed));
 }
 
 .ml-chip[aria-pressed="true"] {
   background: var(--fill-2);
+  --press-fill: var(--pressed-2);
   color: var(--accent);
 }
 
@@ -767,10 +770,11 @@ body.is-sheet-dragging :is([data-sheets-list], [data-sheet-tabs]) {
 #app .left-panel .ml-by select:hover,
 #app .left-panel .ml-by select:focus {
   background: var(--fill-2);
+  --press-fill: var(--pressed-2);
 }
 
 #app .left-panel .ml-by select:active {
-  background: var(--pressed);
+  background: var(--press-fill, var(--pressed));
 }
 
 .ml-count {
@@ -900,6 +904,7 @@ body.is-sheet-dragging :is([data-sheets-list], [data-sheet-tabs]) {
    (Survey tokens.css revision 5). */
 .ml-row[aria-pressed="true"] {
   background: var(--fill-2);
+  --press-fill: var(--pressed-2);
   color: var(--ink);
   font-weight: var(--weight-strong);
 }

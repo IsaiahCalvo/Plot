@@ -30,6 +30,8 @@ import { copyPageKeepingLayers } from "./pdf-plan-layers.ts";
 type Fraction = { readonly x: number; readonly y: number };
 type Source = { readonly app?: string; readonly nativeId?: string; readonly version?: number };
 export type WalkPage = { readonly pageId?: string; readonly file?: string; readonly pageIndex?: number; readonly widthPt?: number; readonly heightPt?: number; readonly title?: string; readonly name?: string; readonly building?: string; readonly wing?: string; readonly floor?: string | number; readonly source?: Source;
+  /** The document this page came from, when a whole Project was sent as one file (KAL-1001). */
+  readonly job?: { readonly suiteJobId?: string; readonly name?: string };
   /** A Plot page's drawing on its printed page (kvjob.ts `KvjobPagePlan`): brought in without the title block round it. */
   readonly plan?: { readonly box?: { readonly x?: number; readonly y?: number; readonly width?: number; readonly height?: number }; readonly itemLayers?: readonly unknown[]; readonly markLayers?: readonly unknown[]; readonly notes?: { readonly layer?: unknown; readonly texts?: readonly unknown[] } } };
 export type WalkItem = IncomingFieldEvidence & { readonly suiteId?: string; readonly tag?: string; readonly library?: { readonly categoryEntryId?: string; readonly typeEntryId?: string; readonly categoryName?: string; readonly typeName?: string }; readonly pageId?: string; readonly position?: Fraction; readonly building?: string; readonly wing?: string; readonly floor?: string | number; readonly location?: string; readonly mediaIds?: readonly string[]; readonly source?: Source };
@@ -218,6 +220,13 @@ function pageTitle(page: WalkPage, app: string | undefined): string {
   return app === "plot" && number && title.startsWith(`${number} `) ? title.slice(number.length + 1).trim() : title;
 }
 
+/** With a whole Project in one file, a page also says which document it came from: "East wing, Floor 1". */
+function withDocumentName(title: string, page: WalkPage, pages: readonly WalkPage[]): string {
+  const name = clean(page.job?.name);
+  if (!name || name === title || new Set(pages.map((each) => clean(each.job?.suiteJobId))).size < 2) return title;
+  return title ? `${name}, ${title}` : name;
+}
+
 /**
  * How the review names a walk page (#885). Walkthru's ids ("P1") read fine. Survey names a page by its document's
  * internal id and page number ("2f326c5c-…:1"), which means nothing to a person, so that page reads as its document's
@@ -270,7 +279,7 @@ export async function planWalkImport(document: PlotDocument, walk: WalkFile, pic
   }
   for (const [index, page] of bring.entries()) {
     const label = shownPageLabel(page, index);
-    const title = pageTitle(page, walk.pkg.sourceApp);
+    const title = withDocumentName(pageTitle(page, walk.pkg.sourceApp), page, walk.pkg.pages ?? []);
     const box = planBox(page, walk.pkg.sourceApp);
     const app = walk.pkg.sourceApp === "plot" ? `plot:${clean(walk.pkg.job?.suiteJobId)}` : walk.pkg.sourceApp;
     const key = walkPageKey(page, app);

@@ -14,6 +14,19 @@ describe("vercel.json", () => {
     expect(config.git?.deploymentEnabled).toBe(false);
   });
 
+  it("sends /delete-account to the one Kal Voe page, on either host (KAL-1001)", () => {
+    const page = "https://survey.kalvoe.com/delete-account/";
+    for (const source of ["/delete-account", "/delete-account/"]) expect(config.redirects).toContainEqual({ source, destination: page, permanent: false });
+    const lines = readFileSync("public/_redirects", "utf8").split("\n");
+    expect(lines).toContain(`/delete-account ${page} 302`);
+    // Cloudflare takes the first line that fits, so it stands before the catch-all.
+    expect(lines.indexOf(`/delete-account ${page} 302`)).toBeLessThan(lines.indexOf("/* /index.html 200"));
+  });
+
+  it("names the browser tab Plot, in every page of the app", () => {
+    for (const page of ["index.html", "site.html"]) expect(readFileSync(page, "utf8")).toContain("<title>Plot</title>");
+  });
+
   it("publishes the in-browser build", () => {
     expect(config.buildCommand).toBe("npm run site:build");
     expect(config.outputDirectory).toBe("dist-site");

@@ -168,7 +168,7 @@
 
 .sel-width:active,
 .sel-dash:active {
-  background: var(--pressed);
+  background: var(--press-fill, var(--pressed));
   color: var(--ink);
   transition: none;
 }

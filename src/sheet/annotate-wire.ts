@@ -57,7 +57,7 @@ function bindBar(root: HTMLElement): void {
       }
     } else if (annotOrient === "linear" || annotOrient === "aligned") {
       annotateModes.orient = annotOrient;
-    } else if (annotMeasure === "distance" || annotMeasure === "area" || annotMeasure === "angle" || annotMeasure === "quick") {
+    } else if (annotMeasure === "distance" || annotMeasure === "perimeter" || annotMeasure === "area" || annotMeasure === "angle" || annotMeasure === "quick") {
       annotateModes.measure = annotMeasure;
       resetAnnotate(liveAnnotate()?.sheet.id ?? null);
     } else if (annotSign === "add" || annotSign === "subtract") {

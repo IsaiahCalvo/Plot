@@ -10,12 +10,12 @@ describe("a Mac's keys", () => {
     expect(platformKeys("Copied it. Ctrl+Z takes it off.", false)).toBe("Copied it. Ctrl+Z takes it off.");
   });
 
-  it("says Ctrl as the command key and Alt as Option on a Mac", () => {
+  it("says Ctrl as the command key on a Mac, and leaves Alt a word as Survey does", () => {
     expect(platformKeys("Copied it. Ctrl+Z takes it off.", true)).toBe("Copied it. ⌘Z takes it off.");
     expect(platformKeys("View · pinch or Ctrl + wheel zooms the plan", true)).toBe("View · pinch or ⌘ wheel zooms the plan");
-    expect(platformKeys("Alt+drag copies. Ctrl+click adds.", true)).toBe("⌥ drag copies. ⌘ click adds.");
+    expect(platformKeys("Alt+drag copies. Ctrl+click adds.", true)).toBe("Alt+drag copies. ⌘ click adds.");
     expect(platformKeys("Ctrl Z brings it all back.", true)).toBe("⌘Z brings it all back.");
-    expect(platformKeys("F2 to edit, Alt+Down opens a list.", true)).toBe("F2 to edit, ⌥Down opens a list.");
+    expect(platformKeys("F2 to edit, Alt+Down opens a list.", true)).toBe("F2 to edit, Alt+Down opens a list.");
     expect(platformKeys("pinch or Ctrl + wheel zooms the plan", true)).toBe("pinch or ⌘ wheel zooms the plan");
     expect(platformKeys("C or Ctrl to copy", true)).toBe("C or ⌘ to copy");
   });
@@ -31,8 +31,8 @@ describe("a Mac's keys", () => {
     expect(src("src/shell/title-bar.ts")).toMatch(/platformKeys\("Your changes save to the job file in a moment. Press Ctrl\+S/);
   });
 
-  it("shows the Control-only keys with the Mac's Control sign", () => {
-    expect(src("src/shell/keymap.ts")).toMatch(/mods\.has\("Control"\)\) words\.push\(APPLE \? "⌃" : "Ctrl"\)/);
+  it("writes the Control-only keys Ctrl on a Mac too, beside ⌘ for the command key", () => {
+    expect(src("src/shell/keymap.ts")).toMatch(/mods\.has\("Control"\)\) words\.push\("Ctrl"\)/);
   });
 });
 

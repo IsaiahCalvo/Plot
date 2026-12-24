@@ -22,7 +22,7 @@
 .home-detail-actions .home-project-tools > .home-detail-search { flex: 0 1 200px; min-width: 100px; }
 .home-project-views { display: inline-flex; flex: none; gap: 2px; }
 #app .home-project-view { display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; padding: 0; border: 1px solid transparent; border-radius: 6px; background: transparent; color: var(--ink-muted); cursor: pointer; transition: background-color var(--motion-state) var(--ease-out), color var(--motion-state) var(--ease-out); }
-#app .home-project-view[aria-checked="true"] { border-color: var(--hairline-strong); background: var(--fill-2); color: var(--ink); cursor: default; }
+#app .home-project-view[aria-checked="true"] { --press-fill: var(--pressed-2); border-color: var(--hairline-strong); background: var(--fill-2); color: var(--ink); cursor: default; }
 @media (hover: hover) { #app .home-project-view:not([aria-checked="true"]):hover { background: var(--fill); color: var(--ink); } }
 #app .home-project-view:active { background: var(--pressed); transition: none; }
 #app .home-project-view:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
@@ -39,7 +39,7 @@
 .home-project-tabs { display: flex; flex: none; gap: 2px; padding: 8px 14px 0; border-bottom: var(--bd-hairline); }
 #app .home-project-tabs > button { height: 32px; margin-bottom: -1px; padding: 0 12px; border: 0; border-bottom: 2px solid transparent; border-radius: 6px 6px 0 0; background: transparent; color: var(--ink-muted); font: 600 12px var(--font-ui); cursor: pointer; transition: background-color var(--motion-state) var(--ease-out), color var(--motion-state) var(--ease-out); }
 #app .home-project-tabs > button[aria-selected="true"] { border-bottom-color: var(--accent); color: var(--ink); cursor: default; }
-@media (hover: hover) { #app .home-project-tabs > button:not([aria-selected="true"]):hover { background: var(--hover-ground); color: var(--ink); } }
+@media (hover: hover) { #app .home-project-tabs > button:not([aria-selected="true"]):hover { --press-fill: var(--pressed-ground); background: var(--hover-ground); color: var(--ink); } }
 #app .home-project-tabs > button:active { background: var(--pressed-ground); transition: none; }
 #app .home-project-tabs > button:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
 

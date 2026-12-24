@@ -167,18 +167,18 @@
 
 @media (hover: hover) {
   #app .set-pill:hover {
-    background: var(--fill-2);
+    background: var(--fill-2); --press-fill: var(--pressed-2);
     color: var(--ink);
   }
 }
 
 #app .set-pill[aria-expanded="true"] {
-  background: var(--fill-2);
+  background: var(--fill-2); --press-fill: var(--pressed-2);
   color: var(--ink);
 }
 
 #app .set-pill:active {
-  background: var(--pressed);
+  background: var(--press-fill, var(--pressed));
   transition: none;
 }
 
@@ -249,6 +249,7 @@
 @media (hover: hover) {
   #app .set-bump input:hover {
     background: var(--fill-2);
+    --press-fill: var(--pressed-2);
   }
 }
 
@@ -436,13 +437,13 @@
 }
 
 .line-card :is(.line-chip, .line-row).is-on {
-  background: var(--fill-2);
+  background: var(--fill-2); --press-fill: var(--pressed-2);
   color: var(--ink);
   font-weight: 600;
 }
 
 .line-card :is(.line-chip, .line-row):active {
-  background: var(--pressed);
+  background: var(--press-fill, var(--pressed));
   transition: none;
 }
 

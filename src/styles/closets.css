@@ -181,4 +181,5 @@
 
 .clo-found .p-btn:hover {
   background: var(--fill-2);
+  --press-fill: var(--pressed-2);
 }

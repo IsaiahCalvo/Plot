@@ -4,9 +4,10 @@ import { tipAttrs } from "./tooltip.ts";
 
 /**
  * The Share menu at the right end of the tab strip, left of Issue, where Survey
- * and Walkthru keep it (docs/suite/SUITE-RULES.md "Where things sit"): share
- * this job in a Survey Project, then every export below a rule, as Survey's one
- * Share button lists them. File's Export… and the phone keep the format picker.
+ * and Walkthru keep it (docs/suite/SUITE-RULES.md "Where things sit"): the three
+ * apps' one list in one order (KAL-1001 E45): Share…, the sends, the exports, the
+ * drives, then the job file, with a thin line between the groups. File's Export…
+ * and the phone keep the format picker.
  * Your picture and its menu sit at the foot of the left rail (rail-foot.ts).
  *
  * Which menu is open lives here. A click shows or hides it in place, with no
@@ -57,12 +58,9 @@ export function openHeadMenu(): HeadMenu | null {
   return open;
 }
 
-/** Share the open drawing in a Survey project. */
+/** Share the open job. Signed out it asks for a sign-in first, so the row keeps its name. */
 export function shareMenuItems(view: AccountView): HeadItem[] {
-  const share: HeadItem[] = view.available
-    ? [{ id: "share", label: view.email ? "Share in a Survey Project…" : "Sign in to share…", icon: view.email ? "users" : "logIn" }]
-    : [];
-  return share;
+  return view.available ? [{ id: "share", label: "Share…", icon: "share" }] : [];
 }
 
 function itemsHtml(items: readonly HeadItem[]): string {
@@ -77,12 +75,10 @@ function popHtml(key: HeadMenu, label: string, inner: string): string {
   return `<div class="popover head-pop" id="head-menu-${key}" role="menu" aria-label="${esc(label)}" data-head-pop="${key}" ${place} ${shown ? "data-still" : "hidden"}>${inner}</div>`;
 }
 
-/** Share's menu: sharing first, then every export below a rule (Survey's one Share button). */
+/** Share's menu: the suite's one order, a rule between the groups. */
 export function shareExportItems(view: AccountView): HeadItem[] {
-  const share = shareMenuItems(view);
-  const item = ([id, label, glyph]: (typeof exportItems)[number]): HeadItem =>
-    ({ id: `export-${id}`, label: EXPORT_WORDS[id] ?? label, icon: glyph });
-  return [...share, ...(share.length ? ["rule" as const] : []), ...sendItems.map(item), "rule", ...fileExportItems.map(item)];
+  const groups: HeadItem[][] = [shareMenuItems(view), ...exportGroups.map((group) => group.map(([id, label, glyph]): HeadItem => ({ id: `export-${id}`, label, icon: glyph })))];
+  return groups.filter((group) => group.length > 0).flatMap((group, index) => (index ? ["rule" as const, ...group] : group));
 }
 
 /** The Share button and its menu: an icon-only 28px chrome button, Export inside it. */
@@ -131,8 +127,8 @@ function toggle(button: HTMLElement): void {
   if (key === "share" && cad) {
     const off = !canCad();
     cad.disabled = off;
-    if (off) cad.title = "Open a drawing to export CAD";
-    else cad.removeAttribute("title");
+    if (off) cad.dataset.tip = CAD_OFF;
+    else cad.removeAttribute("data-tip");
   }
   sync();
 }
@@ -175,36 +171,34 @@ export function installHeadMenus(actions: HeadActions): void {
   }, true);
 }
 
-const sendItems = [
-  ["survey", "Send to Survey", "sendSurvey"],
-  ["walkthru", "Send to Walkthru", "sendWalkthru"],
-] as const;
+/** Every export, in the order the three apps share (KAL-1001 E45); one icon for one thing (E48). */
+const exportGroups = [
+  [
+    ["survey", "Send to Survey", "sendSurvey"],
+    ["walkthru", "Send to Walkthru", "sendWalkthru"],
+  ],
+  [
+    ["pdf", "Export PDF…", "filePdf"],
+    ["print", "Print…", "print"],
+    ["pptx", "Export PowerPoint (.pptx)", "presentation"],
+    ["xlsx", "Export Excel (.xlsx)", "fileSpreadsheet"],
+    ["vsdx", "Export Visio (.vsdx)", "workflow"],
+    ["dxf", "Export CAD (.dxf)", "fileCad"],
+  ],
+  [
+    ["microsoft", `${saveMicrosoftLabel}…`, "cloudUpload"],
+    ["google", "Save to Google Drive…", "driveUpload"],
+    ["excel-sync", "Sync Excel workbook", "refresh"],
+  ],
+  [
+    ["kvjob", "Download job file (.kvjob)", "package"],
+    ["backup", "Save backup", "backup"],
+  ],
+] as const satisfies readonly (readonly (readonly [string, string, IconName])[])[];
 
-const fileExportItems = [
-  ["pdf", "PDF", "filePdf"],
-  ["pptx", "PowerPoint (.pptx)", "presentation"],
-  ["xlsx", "Excel Schedules (.xlsx)", "fileSpreadsheet"],
-  ["vsdx", "Visio (.vsdx)", "workflow"],
-  ["excel-sync", "Sync Excel workbook", "refresh"],
-  ["dxf", "CAD (.dxf)", "fileCad"],
-  ["microsoft", saveMicrosoftLabel, "cloudUpload"],
-  ["google", "Save to Google Drive", "driveUpload"],
-  ["kvjob", "Download Survey package (.kvjob)", "package"],
-  ["backup", "Save backup", "backup"],
-] as const satisfies readonly (readonly [string, string, IconName])[];
+export type ExportFormat = (typeof exportGroups)[number][number][0];
 
-const exportItems = [...sendItems, ...fileExportItems] as const;
-
-export type ExportFormat = (typeof exportItems)[number][0];
-
-/** In Share's menu each export says what it does, as Survey's do ("Export PDF…"); the picker keeps the bare format. */
-const EXPORT_WORDS: Partial<Record<ExportFormat, string>> = {
-  pdf: "Export PDF",
-  pptx: "Export PowerPoint (.pptx)",
-  xlsx: "Export Excel Schedules (.xlsx)",
-  vsdx: "Export Visio (.vsdx)",
-  dxf: "Export CAD (.dxf)",
-};
+const CAD_OFF = "Open a drawing to export CAD";
 
 /**
  * File's Export… and the phone's Export: a Plot dialog like Settings, on the grey backdrop, so it fades and
@@ -213,8 +207,8 @@ const EXPORT_WORDS: Partial<Record<ExportFormat, string>> = {
  * It sits on <body>, as Plot's other dialogs do, because a full repaint replaces everything inside #app.
  */
 export function exportMenuHtml(canExportCad: boolean): string {
-  const rows = exportItems.map(([id, label, glyph]) => `${id === "pdf" ? '<div class="menu-rule" role="separator"></div>' : ""}
-      <button type="button" class="menu-item" data-export-format="${id}" ${id === "dxf" && !canExportCad ? 'disabled title="Open a drawing to export CAD"' : ""}>${icon(glyph, 16)}<span>${label}</span></button>`).join("");
+  const rows = exportGroups.map((group) => group.map(([id, label, glyph]) => `
+      <button type="button" class="menu-item" data-export-format="${id}" ${id === "dxf" && !canExportCad ? `disabled data-tip="${CAD_OFF}"` : ""}>${icon(glyph, 16)}<span>${label}</span></button>`).join("")).join('<div class="menu-rule" role="separator"></div>');
   return `<div class="dialog-backdrop" data-export-backdrop>
     <div class="dialog export-menu" role="dialog" aria-modal="true" aria-labelledby="export-menu-title">
       <div class="dialog-head"><h2 id="export-menu-title">Export</h2><button type="button" class="p-btn is-icon dialog-x" data-export-close aria-label="Close Export">${icon("x", 16)}</button></div>

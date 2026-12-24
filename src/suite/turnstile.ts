@@ -1,7 +1,7 @@
 export const siteKey = import.meta.env?.VITE_TURNSTILE_SITE_KEY?.trim() ?? "";
 
 type Turnstile = {
-  render(node: HTMLElement, options: { sitekey: string; "error-callback": () => void }): string;
+  render(node: HTMLElement, options: { sitekey: string; action?: string; theme?: "light" | "dark"; "error-callback": () => boolean }): string;
   getResponse(id: string): string | undefined;
   remove(id: string): void;
 };
@@ -9,6 +9,12 @@ type Turnstile = {
 let loading: Promise<Turnstile> | undefined;
 let widget: { node: HTMLElement; api: Turnstile; id: string } | undefined;
 let requestedNode: HTMLElement | null = null;
+/** The check on screen can't load (an ad blocker, no Cloudflare): the form goes on without it, as Survey's; the server still decides. */
+let broken = false;
+
+export function turnstileBroken(): boolean {
+  return broken;
+}
 
 function loadTurnstile(): Promise<Turnstile> {
   return loading ??= new Promise<Turnstile>((resolve, reject) => {
@@ -30,23 +36,27 @@ function loadTurnstile(): Promise<Turnstile> {
 export async function bindTurnstile(node: HTMLElement | null): Promise<void> {
   if (!siteKey || (widget && widget.node === node)) return;
   requestedNode = node;
+  broken = false;
   if (widget) {
     widget.api.remove(widget.id);
     widget = undefined;
   }
   if (!node) return;
-  const status = node.parentElement?.querySelector("[data-suite-captcha-status]");
-  const showError = () => {
-    if (status) status.textContent = "Plot couldn’t load the sign-in check. Close this dialog and try again.";
+  const giveUp = () => {
+    if (requestedNode !== node) return true;
+    broken = true;
+    node.hidden = true;
+    return true;
   };
   try {
     const api = await loadTurnstile();
     if (node.isConnected && requestedNode === node && !widget) {
-      const id = api.render(node, { sitekey: siteKey, "error-callback": showError });
+      const theme = document.documentElement.dataset.theme === "light" ? "light" : "dark";
+      const id = api.render(node, { sitekey: siteKey, action: node.dataset.suiteCaptcha || "login", theme, "error-callback": giveUp });
       widget = { node, api, id };
     }
   } catch {
-    showError();
+    giveUp();
   }
 }
 

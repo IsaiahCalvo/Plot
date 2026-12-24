@@ -85,7 +85,7 @@
 }
 
 .find-hit:active {
-  background: var(--pressed);
+  background: var(--press-fill, var(--pressed));
   transition: none;
 }
 
@@ -173,6 +173,7 @@ body:has(> .find-pop) .frame-pick-hint {
 .find-pop .find-opt[aria-pressed="true"],
 .find-pop .find-opt[aria-pressed="true"]:hover {
   background: var(--fill-2);
+  --press-fill: var(--pressed-2);
   color: var(--ink);
   font-weight: var(--weight-strong);
 }

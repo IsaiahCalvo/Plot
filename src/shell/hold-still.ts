@@ -45,7 +45,8 @@ export function holdStill(root: Element): () => void {
       const now = findKey(root, key);
       if (!now) continue;
       for (const animation of now.getAnimations({ subtree: true })) {
-        if (animation instanceof CSSAnimation) animation.finish();
+        // A spinner turns for ever: it has no end to jump to, and asking for one threw, so "Signing in…" never sent (KAL-1001 E38).
+        if (animation instanceof CSSAnimation && animation.effect?.getComputedTiming().endTime !== Infinity) animation.finish();
       }
     }
   };

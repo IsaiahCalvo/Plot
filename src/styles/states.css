@@ -57,7 +57,7 @@
 /* A row that is not a button. Pressing a button inside it (an eye, a lock)
    presses that button, not the row around it. */
 :is(#app, body) :where(.layer-row, .rail-row, .note-row, .unplaced-row, .sc-stat, .ws-label):active:not(:has(:is(button, input, select, textarea, a):active), .is-lifted, [aria-disabled="true"]) {
-  background-color: var(--pressed) !important;
+  background-color: var(--press-fill, var(--pressed)) !important;
   transition-duration: 0s;
 }
 
@@ -140,6 +140,7 @@
   :is(#app, body) .hand-card-check:hover input:not(:checked, :disabled) {
     border-color: var(--ink-faint);
     background-color: var(--fill-2);
+    --press-fill: var(--pressed-2);
   }
 
   :is(#app, body) .p-check:hover input:checked:not(:disabled) {
@@ -170,6 +171,7 @@
   :is(#app, body) .about-close:hover,
   :is(#app, body) .pp-window-btn:hover {
     background-color: var(--fill-2);
+    --press-fill: var(--pressed-2);
   }
 
   /* The save chip is an icon button on the panel (Survey's narrow sync
@@ -201,7 +203,7 @@
 
 :is(#app, body) .p-check:active input:not(:checked, :disabled),
 :is(#app, body) .hand-card-check:active input:not(:checked, :disabled) {
-  background-color: var(--pressed);
+  background-color: var(--press-fill, var(--pressed));
   transition-duration: 0s;
 }
 
@@ -214,7 +216,7 @@
 /* Controls that are not buttons: a segmented choice built on a radio, a
    Library's checkbox line, a row's grip, an Abbreviation draft row. */
 :is(#app, body) .p-seg-item:active span {
-  background-color: var(--pressed);
+  background-color: var(--press-fill, var(--pressed));
   transition-duration: 0s;
 }
 
@@ -228,7 +230,7 @@
 }
 
 :is(#app, body) .fp-row.fp-abbr-draft:active:not(:has(:is(button, input, select, textarea, a):active)) {
-  background-color: var(--pressed);
+  background-color: var(--press-fill, var(--pressed));
   transition-duration: 0s;
 }
 
@@ -238,7 +240,7 @@
 :is(#app, body) .object-iso-chip button:active,
 :is(#app, body) .viewport-card-button:active:not(:disabled),
 :is(#app, body) .enlarged-plan-delete:active {
-  background-color: var(--pressed);
+  background-color: var(--press-fill, var(--pressed));
   transition-duration: 0s;
 }
 

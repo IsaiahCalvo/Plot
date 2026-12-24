@@ -1,4 +1,5 @@
 import { MIN_ZOOM } from "../document/drawing-geometry.ts";
+import { shiftStepDeg } from "../document/geom.ts";
 import type { Box } from "../document/shapes.ts";
 
 /**
@@ -316,7 +317,7 @@ export const TURN_MAGNET_DEG = 4;
  * Without it a turned box could not be brought back square by hand.
  */
 export function snapTurn(delta: number, startDeg: number, how: { shift?: boolean; free?: boolean }): number {
-  if (how.shift) return Math.round(delta / 15) * 15;
+  if (how.shift) return Math.round(delta / shiftStepDeg()) * shiftStepDeg();
   if (how.free) return delta;
   const now = startDeg + delta;
   const right = Math.round(now / 90) * 90;

@@ -38,7 +38,7 @@ All in `src/styles/tokens.css`. Names are kept from version 2; values are Rayon'
 | Grid glyphs | `--glyph-*`: the schedule grid's arrows, tick and filter button as pictures, one copy per mode | a picture cannot read a colour name |
 | On-canvas feedback | `--select`, `--snap-mark`, `--guide`, `--marquee-*` | pixel samples, study §6 |
 | Paper (prints) | `--paper`, `--paper-ink`, `--record`, `--underlay-gray`, `--sheet-ink`, `--sheet-text`, `--sheet-device`, `--sheet-markup`, `--sheet-notes-fill`, `--sheet-table-head`, `--sheet-table-rule` | Plot's own; not Rayon |
-| Type | `--font-ui` (Geist), `--font-mono` (Geist Mono); paper faces `--font-paper`, `--font-paper-text`, `--font-notes`, `--font-marker`; sizes `--text-*` 12/16, badge 9 | 12/400/16, tracking 0.1px, study §2 |
+| Type | `--font-ui` (Geist), `--font-mono` (Geist Mono); paper faces `--font-paper`, `--font-paper-text`, `--font-notes`, `--font-marker`; sizes `--text-*` 13/16, quiet notes 12, badge 9 | 13/400/16, tracking 0.1px, study §2 |
 | Space | `--sp-05` 2 … `--sp-8` 32 | 2px steps, 4px rhythm |
 | Size | `--h-control` 28, `--h-icon-button` 24, `--h-bar` 38 | study §3 |
 | Radius | `--r-small` 4, `--r-menu-row` 5, `--r-thumb-seg` 6, `--r-control` 6, `--r-tooltip`/`--r-card`/`--r-edit-bar`/`--r-menu`/`--r-panel`/`--r-dock` 8, `--r-dialog` 10, `--r-side` 15, `--r-chip` 20 (matched to Survey, KAL-792) | study §3 radius table |

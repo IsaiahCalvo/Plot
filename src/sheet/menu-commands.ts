@@ -78,10 +78,10 @@ const label = (id: string, fallback: string) => () => {
 };
 
 const SPECS: Spec[] = [
-  { row: "copy", label: "Copy to clipboard", icon: "copy", key: keyText("copy"), words: "clipboard" },
-  { row: "cut", label: "Cut", icon: "cut", key: keyText("cut"), words: "clipboard" },
-  { row: "paste", label: "Paste", icon: "paste", key: keyText("paste"), words: "clipboard" },
-  { row: "paste-in-place", label: "Paste in place", icon: "pasteInPlace", key: keyText("paste-in-place"), words: "clipboard same spot" },
+  { row: "copy", label: "Copy to clipboard", icon: "copy", get key() { return keyText("copy"); }, words: "clipboard" },
+  { row: "cut", label: "Cut", icon: "cut", get key() { return keyText("cut"); }, words: "clipboard" },
+  { row: "paste", label: "Paste", icon: "paste", get key() { return keyText("paste"); }, words: "clipboard" },
+  { row: "paste-in-place", label: "Paste in place", icon: "pasteInPlace", get key() { return keyText("paste-in-place"); }, words: "clipboard same spot" },
   { row: "copy-format", label: "Copy format", icon: "copyFormat", words: "format painter style look brush match" },
   { row: "paste-format", label: "Paste format", icon: "pasteFormat", words: "format painter style look match" },
   { row: "save-block", label: "Save as Custom Block…", icon: "blockPlus", words: "library symbol make block" },
@@ -92,7 +92,7 @@ const SPECS: Spec[] = [
   { row: "edit-note", label: "Edit note", icon: "note", words: "annotation comment words" },
   { row: "mark-lock", label: () => (rowNow("mark-lock")?.label === "Unlock" ? "Unlock annotation" : "Lock annotation"), icon: "lock", words: "hold freeze mark" },
   { row: "unlock-marks", label: "Unlock all on this page", icon: "unlock", words: "locked annotations layers" },
-  { row: "duplicate", label: "Duplicate", icon: "duplicate", key: keyText("duplicate"), words: "copy clone" },
+  { row: "duplicate", label: "Duplicate", icon: "duplicate", get key() { return keyText("duplicate"); }, words: "copy clone" },
   { row: "edit-text", label: "Edit text", icon: "text", words: "type words note" },
   { row: "same-kind", label: "Select same kind", icon: "selectLike", words: "similar pick all like" },
   { row: "same-layer", label: "Select same Layer", icon: "layerOne", words: "similar pick all" },
@@ -108,7 +108,7 @@ const SPECS: Spec[] = [
   { row: "resize-ratio", label: "Resize everything by ratio…", icon: "scale", words: "scale size blocks tags ratio" },
   { row: "move-plan", label: "Move plan", icon: "move", words: "floor plan underlay shift nudge architect background" },
   { row: "plan-lock", label: label("plan-lock", "Lock plan"), icon: "lock", words: "floor plan underlay lock unlock freeze" },
-  { row: "zoom-selection", label: "Zoom to selection", icon: "zoomSelection", key: keyText("zoom-selection"), words: "zoom view fit pick" },
+  { row: "zoom-selection", label: "Zoom to selection", icon: "zoomSelection", get key() { return keyText("zoom-selection"); }, words: "zoom view fit pick" },
   { row: "resize-block", label: "Resize this Block…", icon: "scale", words: "size device block symbol" },
   { row: "tag-back", label: label("tag-back", "Put tag back"), icon: "marker", words: "tag label leader reset" },
 ];

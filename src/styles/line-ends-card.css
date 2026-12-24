@@ -88,12 +88,14 @@
   .ends-side:hover,
   .ends-tile:hover {
     background: var(--fill-2);
+    --press-fill: var(--pressed-2);
     color: var(--ink);
   }
 }
 
 .ends-side.is-on {
   background: var(--fill-2);
+  --press-fill: var(--pressed-2);
   color: var(--ink);
 }
 
@@ -103,7 +105,7 @@
 
 .ends-side:active,
 .ends-tile:active {
-  background: var(--pressed);
+  background: var(--press-fill, var(--pressed));
   transition: none;
 }
 

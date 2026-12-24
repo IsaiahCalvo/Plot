@@ -322,6 +322,7 @@ html.has-split .strip-split.icon-btn {
 #app .tab-picker:hover,
 #app .tab-picker[aria-expanded="true"] {
   background: var(--fill-2);
+  --press-fill: var(--pressed-2);
 }
 
 #app .tab-picker-number {

@@ -10,8 +10,8 @@ import { PLOT_VERSION } from "./home.ts";
 export const HELP_STEPS = [
   ["Start a drawing", "Choose New / Import, or drag a Visio, PDF or job file onto Home."],
   ["Place devices", "Pick a device on the left and click the floor plan. Esc puts you back on Select."],
-  ["Lay out the sheets", "Each sheet has its title block. Add sheets from the Sheets menu."],
-  ["Issue a set", "Issue prints every sheet to one PDF, ready to send."],
+  ["Lay out the Pages", "Each Page has its title block. Add one from the Pages panel."],
+  ["Issue a set", "Issue prints every Page to one PDF, ready to send."],
   ["Bring in your team", "Share a drawing to a Kal Voe project so everyone works on the same job."],
 ] as const;
 
@@ -20,9 +20,14 @@ export const HELP_TIPS = [
   "Can't sign in? Close other Plot tabs, then sign in again.",
 ] as const;
 
+/** The same rows, words and order in Survey, Walkthru and Plot (KAL-1001 E28); only Docs opens each app's own. */
 export const HELP_LINKS = [
-  ["Plot docs", "How each part of Plot works", "https://kalvoe.com/docs/plot"],
-  ["Privacy", "What Plot keeps and why", "https://kalvoe.com/privacy"],
+  ["Docs", "How each part of Plot works", "https://kalvoe.com/docs/plot"],
+  ["Questions and answers", "Answers to common questions", "https://survey.kalvoe.com/faq/"],
+  ["Email us", "support@kalvoe.com", "mailto:support@kalvoe.com"],
+  ["Service status", "Is everything up right now?", "https://survey.kalvoe.com/status/"],
+  ["What's new", "Recent changes", "https://survey.kalvoe.com/whats-new/"],
+  ["Privacy", "What we keep and why", "https://kalvoe.com/privacy"],
   ["Terms", "The terms of use", "https://kalvoe.com/terms"],
 ] as const;
 
@@ -33,7 +38,7 @@ export function helpBodyHtml(build: string): string {
     <ul class="home-help-tips">${HELP_TIPS.map((text) => `<li>${text}</li>`).join("")}</ul>
     <button type="button" class="home-dialog-btn home-help-reload" data-help-reload>Reload Plot</button>
     <div class="home-help-heading">More help</div>
-    <div class="home-help-links">${HELP_LINKS.map(([label, note, href]) => `<a class="home-help-link" href="${href}" target="_blank" rel="noopener noreferrer"><span>${label}</span><small>${note}</small></a>`).join("")}</div>
+    <div class="home-help-links">${HELP_LINKS.map(([label, note, href]) => `<a class="home-help-link" href="${href}"${href.startsWith("mailto:") ? "" : ' target="_blank" rel="noopener noreferrer"'}><span>${label}</span><small>${note}</small></a>`).join("")}</div>
     <div class="home-help-version" data-help-version>Plot ${PLOT_VERSION}, build ${build}</div>`;
 }
 

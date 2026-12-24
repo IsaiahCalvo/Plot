@@ -3,7 +3,7 @@ import { icon } from "./icons.ts";
 
 /**
  * Survey's DialogCard for Home (components/DialogCard.jsx, KAL-907 round 5):
- * the scrim (rgba(10,10,11,.6) with an 8px blur) and a card (panel, a 1px
+ * the scrim (--overlay, plain, no blur) and a card (panel, a 1px
  * line, 10px corners), its head 18px 18px 14px with the 16/700 title, an
  * optional 12px muted message under it and Survey's 24px × with a 13px
  * glyph; the body 0 18px 16px at 12/1.5; the foot 12px 16px on the ground
@@ -47,6 +47,9 @@ export const homeDialogEsc = esc;
 
 let serial = 0;
 
+/** The open dialogs, last opened last: only the top one answers Escape and Tab (Document access under its Invite). */
+const stack: HTMLElement[] = [];
+
 /** The markup, for tests and for openHomeDialog. */
 export function homeDialogHtml(input: HomeDialogInput, id = "home-dialog"): string {
   const tag = input.form ? "form" : "div";
@@ -77,9 +80,9 @@ export function openHomeDialog(input: HomeDialogInput): HomeDialog {
   if (app) app.inert = true;
   let closed = false;
   let busy = false;
+  stack.push(scrim);
   const onKey = (event: KeyboardEvent) => {
-    // With a second window over this one, the keys are that one's.
-    if ([...document.querySelectorAll(".home-dialog-scrim:not(.is-leaving)")].at(-1) !== scrim) return;
+    if (stack.at(-1) !== scrim || event.defaultPrevented) return;
     if (event.key === "Escape") {
       event.preventDefault();
       event.stopPropagation();
@@ -102,6 +105,7 @@ export function openHomeDialog(input: HomeDialogInput): HomeDialog {
     if (closed) return;
     closed = true;
     document.removeEventListener("keydown", onKey, true);
+    stack.splice(stack.indexOf(scrim), 1);
     if (app) app.inert = wasInert;
     // Leaving, it is no longer a dialog for anything that asks (a New Document waits for open dialogs to go).
     card.removeAttribute("aria-modal");

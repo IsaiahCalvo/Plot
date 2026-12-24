@@ -56,7 +56,7 @@ describe("tester #681: a shared job sync never writes over another computer's ne
   });
 
   it("asks with the stale-save choices: copy theirs here, or send mine over theirs", () => {
-    const html = suiteDialogHtml({ kind: "behind", jobId: J1, name: "Collier", savedAt: null, busy: false }, projects);
+    const html = suiteDialogHtml({ kind: "behind", jobId: J1, name: "Collier", savedAt: null, busy: false });
     expect(html).toContain("Collier changed on another computer");
     expect(html).toContain("Plot didn't send your save over theirs");
     expect(html).toContain("data-suite-copy-theirs");

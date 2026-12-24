@@ -55,7 +55,7 @@
 }
 
 .sc-area-clear:active {
-  background: var(--pressed);
+  background: var(--press-fill, var(--pressed));
   transition-duration: 0ms;
 }
 

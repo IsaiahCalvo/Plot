@@ -1,4 +1,6 @@
-type CrashKind = "error" | "rejection";
+import { recordCrash, type CrashKind } from "./crash-log.ts";
+import { usageStatsOn } from "./usage-stats.ts";
+
 type SuiteRpc = (name: string, args: Record<string, unknown>) => PromiseLike<unknown>;
 
 // One budget per page load, shared if the reporter is installed again.
@@ -21,16 +23,37 @@ function scrubCrashText(text: string | undefined, max: number): string | null {
   return scrubbed.length > max ? scrubbed.slice(0, max - 1) + "…" : scrubbed;
 }
 
+/** Hear every uncaught error and rejection, once each way, scrubbed. */
+function listen(win: Window, heard: (kind: CrashKind, message: string, stack: string | null) => void): () => void {
+  const take = (kind: CrashKind, reason: unknown): void => {
+    const error = reason instanceof Error ? reason : null;
+    heard(kind, scrubCrashText(error?.message ?? (typeof reason === "string" ? reason : undefined), 300) || "Unknown error", scrubCrashText(error?.stack, 1500));
+  };
+  const onError = (event: ErrorEvent): void => {
+    if (!event.error && !event.message) return;
+    take("error", event.error ?? event.message);
+  };
+  const onRejection = (event: PromiseRejectionEvent): void => take("rejection", event.reason);
+  win.addEventListener("error", onError);
+  win.addEventListener("unhandledrejection", onRejection);
+  return () => {
+    win.removeEventListener("error", onError);
+    win.removeEventListener("unhandledrejection", onRejection);
+  };
+}
+
+/** Keep each crash on this device for Settings > Crash reports. Nothing is sent from here. */
+export function installCrashLog(win: Window | undefined = globalThis.window): () => void {
+  return win ? listen(win, (kind, message, stack) => recordCrash({ kind, message, stack })) : () => {};
+}
+
 export function installClientErrorReporter(rpc: SuiteRpc, win: Window | undefined = globalThis.window): () => void {
   if (!win || (globalThis as { plotSuiteOff?: boolean }).plotSuiteOff === true || win.navigator?.webdriver === true) {
     return () => {};
   }
-
-  const report = (kind: CrashKind, reason: unknown): void => {
-    if (seen.size >= MAX_REPORTS) return;
-    const error = reason instanceof Error ? reason : null;
-    const message = scrubCrashText(error?.message ?? (typeof reason === "string" ? reason : undefined), 300) || "Unknown error";
-    const stack = scrubCrashText(error?.stack, 1500);
+  return listen(win, (kind, message, stack) => {
+    // Settings > Privacy, "Send usage statistics": off means nothing leaves this device.
+    if (seen.size >= MAX_REPORTS || !usageStatsOn()) return;
     const key = JSON.stringify([kind, message, stack]);
     if (seen.has(key)) return;
     seen.add(key);
@@ -41,17 +64,5 @@ export function installClientErrorReporter(rpc: SuiteRpc, win: Window | undefine
       p_stack: stack,
       p_platform: "plot-web",
     })).catch(() => {});
-  };
-
-  const onError = (event: ErrorEvent): void => {
-    if (!event.error && !event.message) return;
-    report("error", event.error ?? event.message);
-  };
-  const onRejection = (event: PromiseRejectionEvent): void => report("rejection", event.reason);
-  win.addEventListener("error", onError);
-  win.addEventListener("unhandledrejection", onRejection);
-  return () => {
-    win.removeEventListener("error", onError);
-    win.removeEventListener("unhandledrejection", onRejection);
-  };
+  });
 }

@@ -191,6 +191,7 @@ button:disabled,
 
 #app .icon-btn[data-page-pictures][aria-pressed="true"] {
   background: var(--fill-2);
+  --press-fill: var(--pressed-2);
   color: var(--accent);
 }
 
@@ -1415,6 +1416,7 @@ button:disabled,
    accent words (Survey tokens.css revision 5). Its icon keeps the accent. */
 #app .cl-row[aria-selected="true"] {
   background: var(--fill-2);
+  --press-fill: var(--pressed-2);
   color: var(--ink);
   font-weight: var(--weight-strong);
 }
@@ -1590,6 +1592,7 @@ label.dock-btn {
 .popover .menu-item:hover:not(:disabled),
 .export-menu .menu-item:hover:not(:disabled) {
   background: var(--fill-2);
+  --press-fill: var(--pressed-2);
 }
 
 /* Survey's menu icons: 14px in a thin line (KAL-1001). */
@@ -1660,6 +1663,7 @@ label.dock-btn {
 
 .polar-step:hover {
   background: var(--fill-2);
+  --press-fill: var(--pressed-2);
 }
 
 /* Chosen words never turn the accent (Survey tokens.css revision 5): the
@@ -2016,6 +2020,7 @@ label.dock-btn {
    leaves it alone; a press still shows (states.css). */
 #app .sheet-tab[aria-selected="true"] {
   background: var(--fill-2);
+  --press-fill: var(--pressed-2);
   color: var(--ink);
   font-weight: var(--weight-strong);
 }
@@ -2699,6 +2704,7 @@ label.dock-btn {
 .tile[aria-pressed="true"] {
   border-color: transparent;
   background: var(--fill-2);
+  --press-fill: var(--pressed-2);
   font-weight: var(--weight-strong);
 }
 
@@ -2879,7 +2885,7 @@ label.dock-btn {
   max-height: 80vh;
   overflow-y: auto;
   padding: var(--sp-3);
-  border: 0;
+  border: var(--bd-hairline);
   border-radius: var(--r-dialog);
   background: var(--chrome);
   box-shadow: var(--shadow-dialog);
@@ -3074,12 +3080,14 @@ label.dock-btn {
 
 #app .app-tabs-more[aria-expanded="true"] {
   background: var(--hover-ground);
+  --press-fill: var(--pressed-ground);
   color: var(--ink);
 }
 
 @media (hover: hover) {
   #app .app-tabs-more:hover {
     background: var(--hover-ground);
+    --press-fill: var(--pressed-ground);
     color: var(--ink);
   }
 }
@@ -3154,6 +3162,7 @@ label.dock-btn {
 @media (hover: hover) {
   #app .app-tab:not([aria-current="page"]):hover {
     background: var(--hover-ground);
+    --press-fill: var(--pressed-ground);
   }
 }
 
@@ -3308,6 +3317,7 @@ label.dock-btn {
 
 .tab-list-row[aria-current="page"] {
   background: var(--fill-2);
+  --press-fill: var(--pressed-2);
 }
 
 /* The job on screen wears the strip's own accent line, on its side. */

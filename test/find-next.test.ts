@@ -15,6 +15,6 @@ describe("Find next", () => {
     expect(keyText("find-next")).toMatch(/F4/);
     expect(keyText("find-prev")).toMatch(/F4/);
     const rows = shortcutGroups().flatMap((group) => group.rows);
-    expect(rows.some(([label]) => label === "Find next, the one before")).toBe(true);
+    expect(rows).toEqual(expect.arrayContaining([["Next match", ["Shift+F4"]], ["Previous match", ["$mod+Shift+F4"]]]));
   });
 });

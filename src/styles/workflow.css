@@ -212,10 +212,11 @@ body.is-renumbering .kit-rotate {
 .page-card:hover {
   border-color: var(--hairline-strong);
   background: var(--fill-2);
+  --press-fill: var(--pressed-2);
 }
 
 .page-card:active {
-  background: var(--pressed);
+  background: var(--press-fill, var(--pressed));
 }
 
 /* The filter hides cards; the grid's display would otherwise beat [hidden]. */
@@ -693,7 +694,7 @@ body.is-renumbering .kit-rotate {
 }
 
 .sc-grid .jss_worksheet > thead > tr > td.is-sort-zone:active {
-  background-color: var(--pressed);
+  background-color: var(--press-fill, var(--pressed));
   transition-duration: 0s;
 }
 

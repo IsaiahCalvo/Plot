@@ -82,6 +82,7 @@
    blue wash is kept for the tool that is armed. */
 #app .tool-preset-arm:hover {
   background: var(--fill-2);
+  --press-fill: var(--pressed-2);
 }
 
 #app .tool-preset-arm[aria-pressed="true"] {

@@ -108,6 +108,9 @@
   --pick-fence-line: #f5ae26;
   --marquee-fill: color-mix(in srgb, var(--select) 5%, transparent);
   --marquee-line: color-mix(in srgb, var(--select) 55%, #ffffff);
+  /* Export PDF's small picture of a page: grey print and one red mark on --paper, the same in both modes. */
+  --picture-print: #c7cdd6;
+  --picture-mark: #ef4444;
   /* A replaced plan's compare marks (sheet/plan-changes.ts): ink the new plan
      dropped, and ink it adds. They sit on white paper in both modes. */
   --plan-removed: #d92d20;
@@ -126,12 +129,15 @@ html[data-theme="dark"] :is(.paper, .paper-draft, .theme-paper, [data-stencil] .
   --panel: var(--kv-light-panel); /* panel */
   --fill: var(--kv-light-raised); /* raised: a field, and the one hover fill */
   /* One look for every control (docs/suite/SUITE-RULES.md, KAL-657; applied by
-     states.css). Hover is --fill. Pressed is one step darker than every hover
-     in the chrome, so a press never reads as a hover. A coloured button keeps
+     states.css). Hover is --fill. Pressed is one step darker than the hover
+     it follows, so a press never reads as a hover. A coloured button keeps
      its own three steps: --accent, --accent-hover, --accent-press. */
   /* raised-2: hover on a control that already rests on raised (a grey button) */
   --fill-2: #ebebeb;
-  --pressed: #e0e0e0; /* pressed-2 */
+  --pressed: #ebebeb; /* pressed: raised-2 in light, as Survey */
+  /* pressed-2: the press on a control whose hover or chosen fill is already
+     raised-2, so a press never matches it. Those rules name it as --press-fill. */
+  --pressed-2: #e0e0e0;
   /* ground-hover, ground-pressed: a control that rests on ground (--desk).
      --fill is one level off --desk in light, too close to see as a hover. */
   --hover-ground: var(--kv-light-ground-hover);
@@ -209,13 +215,14 @@ html[data-theme="dark"] :is(.paper, .paper-draft, .theme-paper, [data-stencil] .
   --bd-frame: 1px solid var(--hairline-mid);
   --bd-active: 1px solid var(--accent);
 
-  /* Elevation: one float shadow for every floating surface. Survey's own
-     (KAL-792): a line hairline, a faint ring past it, and one soft drop. */
-  --shadow-float: 0 0 0 1px #ececec, 0 0 0 2px #0000000f, 0 8px 24px #00000024;
+  /* Elevation: one float shadow for every floating surface with no border of its own: one line
+     round it and Survey's popover drop. A surface that has its line border takes --shadow-menu,
+     so the line is never drawn twice (KAL-1001). */
+  --shadow-float: 0 0 0 1px #ececec, 0 12px 28px #0000001f;
   /* Survey's tooltip and toast shadow, the same in both modes (KAL-810). */
   --shadow-tip: 0 12px 30px #00000080;
-  /* A centred dialog card: Survey's --shadow-dialog. */
-  --shadow-dialog: 0 0 0 1px #0000000f, 0 24px 60px #00000038;
+  /* A centred dialog card: Survey's --shadow-dialog, no ring. The card draws its own line border. */
+  --shadow-dialog: 0 24px 60px rgba(0, 0, 0, 0.16);
   --shadow-popover: var(--shadow-float);
   --shadow-paper: 0 0 0 0.5px #00000014, 0 1px 3px #0000000f, 0 4px 16px #00000014;
   /* Home's own drops (KAL-907): a menu or popover that already has its line border, a phone
@@ -223,13 +230,14 @@ html[data-theme="dark"] :is(.paper, .paper-draft, .theme-paper, [data-stencil] .
      --shadow-sheet, --shadow-dialog and --shadow-color in Light), soft on a light ground. */
   --shadow-menu: 0 12px 28px rgba(0, 0, 0, 0.12);
   --shadow-sheet: 0 18px 54px rgba(0, 0, 0, 0.1);
-  --shadow-card: 0 24px 60px rgba(0, 0, 0, 0.16);
+  --shadow-card: var(--shadow-dialog);
   --shadow-lift: 0 6px 18px rgba(0, 0, 0, 0.12);
   /* Survey's content colour for a document (utils/contentTypeColors.js); in Light, Survey's Home blue. */
   --content-doc: #2f6aa3;
   /* The grey behind a dialog: deep enough that the panels under a wide dialog read as set back, not as
-     its own words cut off at its edge (the terminal editor, Isaiah, 2026-11-17). Survey's light scrim. */
-  --overlay: rgba(19, 19, 21, 0.32); /* Survey's light --overlay-scrim */
+     its own words cut off at its edge (the terminal editor, Isaiah, 2026-11-17). Plain, with no blur, in all three apps
+     (KAL-1001): Survey's own no-blur scrim. */
+  --overlay: rgba(19, 19, 21, 0.45);
   --scrim-canvas: color-mix(in srgb, var(--desk) 58%, transparent);
 
   /* Glyphs the schedule grid paints as background pictures. A picture cannot read a
@@ -258,6 +266,7 @@ html[data-theme="dark"] :is(.paper, .paper-draft, .theme-paper, [data-stencil] .
   --fill: var(--kv-dark-raised); /* raised */
   --fill-2: #2c2c2f; /* raised-2 */
   --pressed: #131315; /* ground: the one pressed fill */
+  --pressed-2: #131315;
   /* ground-pressed: --pressed IS ground in dark, so a control resting on
      ground presses one step darker. */
   --hover-ground: var(--kv-dark-ground-hover);
@@ -319,15 +328,15 @@ html[data-theme="dark"] :is(.paper, .paper-draft, .theme-paper, [data-stencil] .
 
   --shadow-float: 0 0 0 1px #2c2c2f, 0 12px 28px #00000080;
   --shadow-tip: 0 12px 30px #00000080;
-  --shadow-dialog: 0 0 0 1px #2c2c2f, 0 24px 60px #0000008c;
+  --shadow-dialog: 0 24px 60px rgba(0, 0, 0, 0.55);
   --shadow-popover: var(--shadow-float);
   --shadow-paper: 0 0 0 0.5px #00000066, 0 1px 3px #00000059, 0 4px 16px #00000066;
   --shadow-menu: 0 12px 28px rgba(0, 0, 0, 0.5);
   --shadow-sheet: 0 18px 54px rgba(0, 0, 0, 0.52);
-  --shadow-card: 0 24px 64px rgba(0, 0, 0, 0.55);
+  --shadow-card: var(--shadow-dialog);
   --shadow-lift: 0 6px 18px rgba(0, 0, 0, 0.35);
   --content-doc: #7ab7e6;
-  --overlay: rgba(10, 10, 11, 0.6); /* Survey suite --overlay-scrim */
+  --overlay: rgba(10, 10, 11, 0.72); /* Survey's no-blur --overlay-scrim */
   --scrim-canvas: color-mix(in srgb, var(--desk) 58%, transparent);
 
   /* Glyphs the schedule grid paints as background pictures. A picture cannot read a
@@ -365,16 +374,16 @@ html[data-theme="dark"] :is(.paper, .paper-draft, .theme-paper, [data-stencil] .
   --lh-toast: 1.45;
   --text-xs: 12px;
   --lh-xs: 16px;
-  --text-sm: 12px;
+  /* The chrome's own words: 13px, as Survey and Walkthru (KAL-1001). --text-xs is the 12px of a quiet note. */
+  --text-sm: 13px;
   --lh-sm: 16px;
-  --text-md: 12px;
+  --text-md: 13px;
   --lh-md: 16px;
   --text-lg: 14px;
   --lh-lg: 20px;
   /* One row of an action menu or a popover list: Survey's --menu-font,
      --menu-item-pad-x and --menu-item-gap (owner 2026-11-25, SUITE-RULES
-     "Menu text and save status"). It replaces Rayon's 12px for menu rows
-     only; the rest of the chrome stays 12/16. Use it as `font: var(--menu-font)`. */
+     "Menu text and save status"). Use it as `font: var(--menu-font)`. */
   --menu-font: 400 13px/16px var(--font-ui);
   --menu-item-pad-x: 10px;
   --menu-item-gap: 10px;
