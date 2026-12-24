@@ -1,6 +1,7 @@
 import { finishTeamsPopup, isTeamsRoute, waitForTeamsReady } from "./teams.ts";
 import { suiteMicrosoftToken, suiteSession, signInWithProvider } from "./suite-account.ts";
 import { microsoftGraphScopes } from "./microsoft-scopes.ts";
+import { failureWords } from "../vendor/survey-feel/failureWords.js";
 
 const authority = "https://login.microsoftonline.com/common/oauth2/v2.0";
 const graph = "https://graph.microsoft.com/v1.0";
@@ -242,7 +243,7 @@ async function completeMicrosoftCode(intent: Intent, code: string | null): Promi
     sessionStorage.setItem(tokenKey, JSON.stringify(token));
     return { mode };
   } catch (error) {
-    return { mode, error: error instanceof Error ? error.message : "Could not connect Microsoft." };
+    return { mode, error: failureWords("Could not connect Microsoft.", error) };
   }
 }
 

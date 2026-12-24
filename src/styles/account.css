@@ -1,4 +1,4 @@
-/* The right panel header's Share and account menus, and the Settings window
+/* The Share menu at the end of the tab strip, and the Settings window
    (src/shell/head-menus.ts, src/shell/settings-window.ts). Where they sit is
    docs/suite/SUITE-RULES.md "Where things sit"; hover, press and focus come
    from states.css on Plot's tokens. */
@@ -9,50 +9,6 @@
   flex: none;
 }
 
-/* Your picture: a 24px circle. Signed out, a person on the raised grey;
-   signed in, the email's first letter on Plot's blue. */
-.head-avatar {
-  display: inline-grid;
-  place-items: center;
-  flex: none;
-  width: 24px;
-  height: 24px;
-  padding: 0;
-  border: 0;
-  border-radius: var(--r-thumb);
-  background: var(--fill);
-  color: var(--ink-muted);
-  cursor: pointer;
-}
-
-#app .head-avatar {
-  padding: 0;
-  border-radius: var(--r-thumb);
-}
-
-@media (hover: hover) {
-  #app .head-avatar:hover {
-    background: var(--fill-2);
-    --press-fill: var(--pressed-2);
-    color: var(--ink-body);
-  }
-
-  #app .head-avatar.is-signed-in:hover {
-    background: var(--accent-hover);
-    color: var(--ink-inverse);
-  }
-}
-
-.head-avatar.is-signed-in {
-  --press-fill: var(--accent-press);
-  background: var(--accent);
-  color: var(--ink-inverse);
-}
-
-.head-avatar-letter {
-  font: var(--weight-strong) 12px / 1 var(--font-ui);
-}
-
 /* The menus open under their button, right edges together, over the desk. */
 .popover.head-pop {
   position: fixed;
@@ -61,13 +17,6 @@
   left: auto;
   min-width: 216px;
   max-width: 280px;
-}
-
-.head-email {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  color: var(--ink);
 }
 
 /* --- Settings ----------------------------------------------------------- */

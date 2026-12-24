@@ -56,6 +56,22 @@
       html[data-theme="dark"] .load-banner { background: #1c1c1e; border-color: #ef4444; box-shadow: 0 6px 24px rgba(0, 0, 0, 0.5); }
     </style>
     <script src="/site-load-boot.js" vite-ignore></script>
+    <!-- The rails, tabs and Home's head as they last stood, drawn in the first
+         paint until the real ones are up (KAL-999). Survey's file. -->
+    <script src="/boot-page.js" vite-ignore></script>
+    <script
+      src="/rail-paint.js"
+      vite-ignore
+      data-app="plot"
+      data-regions='[
+        {"page":"home","name":"side","at":"aside.home-side","only":true,"foot":".home-side-foot"},
+        {"page":"home","name":"tabs","at":"[data-top-bar]"},
+        {"page":"home","name":"head","at":"header.home-head"},
+        {"page":"doc","name":"tabs","at":"[data-top-bar]"},
+        {"page":"doc","name":"left","at":"nav.icon-rail","only":true,"foot":".icon-rail-foot, .rail-account"},
+        {"page":"doc","name":"right","at":"nav.right-strip"}
+      ]'
+    ></script>
   </head>
   <body>
     <div id="app">

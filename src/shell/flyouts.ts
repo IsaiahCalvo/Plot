@@ -48,6 +48,10 @@ function spec(popover: HTMLElement): Spec | null {
     const anchor = button("[data-flyout]");
     return base("top-start", 11, anchor);
   }
+  if (popover.matches(".toolbars-card")) {
+    // Beside the rail's Toolbars button, their bottoms level (Survey's toolBarVisibility.css).
+    return base("right-end", 8, button("[data-flyout]"));
+  }
   if (popover.matches(".strip-menu")) {
     // Above the strip control, right-aligned to its group.
     return base("top-end", 6, popover.parentElement);

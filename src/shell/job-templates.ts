@@ -6,7 +6,8 @@ import { icon } from "./icons.ts";
 import { homeListSkeletonHtml, skeletonBlockHtml, skeletonHtml, skeletonWidth } from "./skeleton.ts";
 import { fillHomePreviews, previewSlotHtml } from "./home-preview.ts";
 import { homeEmptyStateHtml } from "./home-docs.ts";
-import { countHtml, filterHomeRows, homeCount, homeListHeadHtml } from "./home-library.ts";
+import { countHtml, filterHomeRows, homeCount, homeListHeadHtml, libraryNoneHtml } from "./home-library.ts";
+import { failureWords } from "../vendor/survey-feel/failureWords.js";
 
 function escapeHtml(value: string): string {
   return value.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;");
@@ -59,7 +60,7 @@ export async function refreshJobTemplates(): Promise<void> {
     start.rows = reply.templates;
     start.failed = "";
   } catch (error) {
-    start.failed = error instanceof Error ? error.message : "Plot can't read the job templates.";
+    start.failed = failureWords("Plot can't read the job templates.", error);
   }
   start.loaded = true;
   if (start.picked && !start.rows.some((row) => row.name === start.picked)) start.picked = null;
@@ -141,7 +142,7 @@ export function homeTemplatesHtml(picked: string | null = homePicked): string {
                 <span class="home-list-text"><span class="home-list-name">${escapeHtml(row.name)}</span><span class="home-list-meta">${row.pages} ${row.pages === 1 ? "page" : "pages"} · ${escapeHtml(templateCategory(row))}</span></span>
               </button>
             </li>`).join("")}
-          </ul><p class="landing-empty-note home-pad" data-library-empty hidden role="status">No matching templates.</p>`;
+          </ul>${libraryNoneHtml("Templates", true)}`;
   const create = homeListHeadHtml(`<button type="button" class="p-btn is-primary" data-home-new-template>${icon("plus", 16)}New template</button>`);
   return `<div class="home-panes${picked ? " is-drilled" : ""}" data-home-templates>
     <section class="home-card home-list-card" aria-label="Job Templates">${create}<div class="home-list-body">${list}</div></section>

@@ -1,4 +1,5 @@
 import { currentDocument, showStatus } from "./contracts.ts";
+import { failureWords } from "../vendor/survey-feel/failureWords.js";
 
 /**
  * The file menu's "Save as job template…" dialog (job-templates.ts has the
@@ -72,7 +73,7 @@ export function openSaveJobTemplate(saved: () => void): void {
         saved();
         showStatus.peek()?.(`Job template ${reply.name ?? name} is ready. Pick it in New Document, under Job templates.`, "ok");
       })
-      .catch((error: unknown) => paint(name, error instanceof Error ? error.message : "Plot can't save the job template.", false));
+      .catch((error: unknown) => paint(name, failureWords("Plot can't save the job template.", error), false));
   });
   document.addEventListener("keydown", onKey, true);
   document.body.append(backdrop);

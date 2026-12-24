@@ -29,6 +29,7 @@ import { readTypicalPicture } from "./typical-picture.ts";
 import { bindNewTypical, openNewTypical } from "./typical-new.ts";
 import { openTerminalEditor } from "./terminal-editor.ts";
 import { bindTerminalEditorEvents } from "./terminal-editor-bind.ts";
+import { failureWords } from "../vendor/survey-feel/failureWords.js";
 
 /** Clicks, changes and keys in the Typicals panel. */
 
@@ -190,7 +191,7 @@ function onEditorClick(hit: (selector: string) => HTMLElement | null, typicalId:
     const doc = typicalsDocument();
     void saveToLibrary(typical, doc?.cableTypes ?? [])
       .then(() => say(`${typical.family}${typical.number} saved to the library`))
-      .catch((error: unknown) => say(error instanceof Error ? error.message : "Plot can't save the library"));
+      .catch((error: unknown) => say(failureWords("Plot can't save the library", error)));
     return;
   }
   const remove = hit("[data-ty-delete]");
@@ -219,7 +220,7 @@ function onChange(event: Event): void {
       .then((picture) => {
         if (picture) send({ type: "editTypical", typicalId: typical.id, patch: { drawing: picture } }, `Picture set for ${typical.family}${typical.number}`);
       })
-      .catch((error: unknown) => say(error instanceof Error ? error.message : "Plot can't read that file"));
+      .catch((error: unknown) => say(failureWords("Plot can't read that file", error)));
     return;
   }
   if ((field instanceof HTMLInputElement || field instanceof HTMLTextAreaElement) && field.dataset.tyKey && canEdit()) {

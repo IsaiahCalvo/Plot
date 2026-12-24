@@ -14,7 +14,7 @@ import type { CrossAppAsset } from "../suite/suite-transfer.ts";
 import { DOCS_VIEWS, docsNavHasActive, docsNavOpenNow, docsViewEmpty, type DocsCounts, type DocsView } from "../shell/home-docs-nav.ts";
 import { ON_THIS_DEVICE, countHtml, sectionSwitchHtml, homeCount, homeCrossAppAssetsHtml, homeBlocksHtml, homeLibraryCountText, homeListHeadHtml, homeNavHtml, homeTitle, homeTypicalsHtml, templateTabsHtml, projectsHtml, type HomeProfile, type HomeProject, type HomeDestination } from "../shell/home.ts";
 import { homeTemplatesCountText, homeTemplatesHtml } from "../shell/job-templates.ts";
-import { archiveMatches, archivePageHtml as archiveLedgerHtml, archiveSortHtml, archiveToolsHtml, type ArchiveView, bulkPaneHtml, docPreviewHtml, docRemoteRowHtml, docRowHtml, docTileHtml, editedDate, homeEmptyStateHtml, phoneMetaText, type RowLook } from "../shell/home-docs.ts";
+import { searchedFor, archiveMatches, archivePageHtml as archiveLedgerHtml, archiveSortHtml, archiveToolsHtml, type ArchiveView, bulkPaneHtml, docPreviewHtml, docRemoteRowHtml, docRowHtml, docTileHtml, editedDate, homeEmptyStateHtml, phoneMetaText, type RowLook } from "../shell/home-docs.ts";
 import { phoneShowLabel, showButtonHtml } from "../shell/home-phone.ts";
 import { bulkBarHtml, checkBoxHtml, COLUMN_LABEL, EDITED_CHOICES, LIST_DENSITIES, DEFAULT_COLUMNS, densityRow, filterButtonHtml, filterPopoverHtml, headCheckState, homeLedgerColumns, matchesHomeSearch, relativeTime, selectButtonHtml, viewButtonHtml, type HomeColumn, type HomeDensity, type HomeFilter } from "../shell/home-ledger.ts";
 import { docKey } from "../shell/home-marks.ts";
@@ -508,7 +508,7 @@ export function renderLandingResultsHtml(
     if (!view.query.trim()) return homeEmptyStateHtml({ glyph: "sDoc", line: `No ${title.toLowerCase()} yet`, pad: 48 });
     // Survey's words and way back (DocumentsLedger.jsx emptyNotice): no capital mid-sentence, a quiet Clear search.
     // The heads stay over it, so the card does not change shape as you type (Survey's).
-    const none = homeEmptyStateHtml({ glyph: "sSearch", line: `No ${title.toLowerCase()} match your search`, secondary: { label: "Clear search", attr: "data-home-clear-search" }, pad: 48 });
+    const none = homeEmptyStateHtml({ glyph: "sSearch", line: `No ${title.toLowerCase()} match your search`, description: searchedFor(view.query), secondary: { label: "Clear search", attr: "data-home-clear-search" }, pad: 48 });
     return extras.density === "tiles"
       ? `<div class="home-ledger-grid is-tiles">${tilesHeadHtml(view, extras)}</div>${none}`
       : `<div class="home-ledger-grid is-${extras.density}" style="--home-doc-cols: ${ledgerLayout(extras).template}">${ledgerHeadHtml(view, extras)}</div>${none}`;
@@ -699,7 +699,7 @@ function projectsPageHtml(input: LandingInput, plots: readonly LandingPlot[]): s
   const list = create + `<div class="home-list-body" data-home-project-list>${input.loading && projects.length === 0
     ? homeListSkeletonHtml(4, "Loading Projects…")
     : projects.length === 0
-      ? homeEmptyStateHtml({ glyph: "sFolder", line: "No projects yet", pad: 48 })
+      ? homeEmptyStateHtml({ glyph: "sFolder", line: "No projects yet", description: "New project groups the documents of one job.", pad: 48 })
       : projectsHtml(projects, selected?.id ?? null, input.projectQuery ?? "")}</div>`;
   // The detail card's head: Survey's 64px row, the name 22/700 on the left and its 28px buttons on the right.
   // The picked project's own document search stays, in the card's head as Walkthru's (it narrows this project's files).

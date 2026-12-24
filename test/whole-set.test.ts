@@ -1,9 +1,10 @@
 import { describe, expect, it } from "vitest";
 import {
+  BOARD_MIN_ZOOM,
   GRID_LABEL_ROOM,
   LABEL_ROOM,
   PAGE_GAP,
-  SECTION_GUTTER,
+  SECTION_ROOM,
   WHOLE_SET_OFF,
   boardBounds,
   camForPagePlace,
@@ -17,6 +18,7 @@ import {
   parseWholeSet,
   readWholeSet,
   screenRect,
+  sectionNameAt,
   shownArea,
   stepPage,
   wholeSetKey,
@@ -68,29 +70,41 @@ describe("whole set layout", () => {
     expect(rects[1]!.x).toBe((W - 17 * 96) / 2);
   });
 
-  it("lays the grid out in rows of Sections, each Section starting at its own name", () => {
+  it("lays the grid out in rows of Sections, the pages in the same columns on every row", () => {
     expect(gridAcross(21)).toBe(5);
     const rects = layoutPages(SET, "grid");
     const at = (id: string) => rects.find((r) => r.sheetId === id)!;
-    // A and B share a row, each after its own name's margin; G is too long to join them.
-    expect(at("A1").x).toBe(SECTION_GUTTER);
+    // A and B share a row; G is too long to join them.
+    expect(at("A1").x).toBe(0);
     expect(at("A2").y).toBe(at("A1").y);
-    expect(at("A2").x).toBe(SECTION_GUTTER + W + PAGE_GAP);
+    expect(at("A2").x).toBe(W + PAGE_GAP);
     expect(at("B1").y).toBe(at("A1").y);
-    expect(at("B1").x).toBe(at("A2").x + W + PAGE_GAP + SECTION_GUTTER);
-    expect(at("G1").x).toBe(SECTION_GUTTER);
-    expect(at("G1").y).toBeCloseTo(at("A1").y + H + PAGE_GAP + GRID_LABEL_ROOM);
+    expect(at("G1").x).toBe(0);
+    // B starts partway along its row, right over G's third page.
+    expect(at("B1").x).toBe(at("G3").x);
+    expect(new Set(rects.map((r) => r.x % (W + PAGE_GAP)))).toEqual(new Set([0]));
+    expect(at("G1").y).toBeCloseTo(at("A1").y + H + PAGE_GAP + GRID_LABEL_ROOM + SECTION_ROOM);
     expect(at("G1").room).toBeCloseTo(PAGE_GAP + GRID_LABEL_ROOM);
     // The first row names its pages above them too, not as chips on their corners (UI audit 9).
     expect(at("A1").room).toBeCloseTo(at("G1").room);
+  });
+
+  it("stands a Section's name on its first page's name, and in its place once page names have left", () => {
+    expect(sectionNameAt(0.06)).toEqual({ up: 18, height: 18 });
+    // Zoomed out for a set of 70 or so: both still show, one over the other.
+    const far = sectionNameAt(0.031)!;
+    expect(far.up).toBeGreaterThanOrEqual(12);
+    expect(far.height).toBeGreaterThanOrEqual(12);
+    expect(sectionNameAt(0.025)!.up).toBe(0);
+    expect(sectionNameAt(BOARD_MIN_ZOOM)).toBeNull();
   });
 
   it("starts a set too big to fit at the smallest zoom at its first page", () => {
     const many = Array.from({ length: 200 }, (_, i) => page(`B${i}`, "B"));
     const rects = layoutPages(many, "column");
     const cam = camToFitAll(rects, VIEW);
-    expect(cam.zoom).toBe(0.04);
-    expect(screenRect(rects[0]!, cam).top).toBeCloseTo(48 + LABEL_ROOM * 0.04);
+    expect(cam.zoom).toBe(BOARD_MIN_ZOOM);
+    expect(screenRect(rects[0]!, cam).top).toBeCloseTo(48 + LABEL_ROOM * BOARD_MIN_ZOOM);
   });
 
   it("measures the whole board, names included", () => {
@@ -121,7 +135,8 @@ describe("whole set camera", () => {
     expect(after.y).toBeCloseTo(before.y);
     // Survey's 4000% at 72 to the inch is 3000% at Plot's 96 (handles v2).
     expect(zoomAbout(cam, 100, 0, 0).zoom).toBe(30);
-    expect(zoomAbout(cam, 0, 0, 0).zoom).toBe(0.04);
+    // The board goes further out than the desk's 4%, so a set of 100 Sheets fits the window.
+    expect(zoomAbout(cam, 0, 0, 0).zoom).toBe(BOARD_MIN_ZOOM);
   });
 
   it("fits one page, and every page, inside the window", () => {

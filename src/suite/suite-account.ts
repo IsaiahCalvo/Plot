@@ -6,6 +6,7 @@
  * session is kept in this browser, so Plot stays signed in offline and across
  * restarts. Signing out leaves every job file on the computer as it is.
  */
+import { forgetPictures } from "../sheet/set-picture-store.ts";
 import { signInCredentials } from "./turnstile.ts";
 import { createClient, type SupabaseClient, type UserIdentity, type Session } from "@supabase/supabase-js";
 import { readSuiteJob, readSuiteProject, type JobToSend, type SuiteJob, type SuiteProject } from "./suite-jobs.ts";
@@ -454,6 +455,7 @@ export async function signOut(): Promise<void> {
     await suite().auth.signOut({ scope: "local" });
   } finally {
     showAccount(undefined);
+    void forgetPictures();
   }
 }
 

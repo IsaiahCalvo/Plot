@@ -3,21 +3,18 @@ import { icon, type IconName } from "./icons.ts";
 import { tipAttrs } from "./tooltip.ts";
 
 /**
- * The right panel's header carries two menus, where Survey and Walkthru keep
- * them (docs/suite/SUITE-RULES.md "Where things sit"), and where Rayon keeps
- * them in this same header:
- *
- * - **Share**, left of Issue: the three apps' one list in one order (KAL-1001
- *   E45): Share…, the sends, the exports, the drives, then the job file, with a
- *   thin line between the groups. File's Export… and the phone keep the format picker.
- * - **Your picture**, at the right end: Sign in or who is signed in, Settings,
- *   Sign out.
+ * The Share menu at the right end of the tab strip, left of Issue, where Survey
+ * and Walkthru keep it (docs/suite/SUITE-RULES.md "Where things sit"): the three
+ * apps' one list in one order (KAL-1001 E45): Share…, the sends, the exports, the
+ * drives, then the job file, with a thin line between the groups. File's Export…
+ * and the phone keep the format picker.
+ * Your picture and its menu sit at the foot of the left rail (rail-foot.ts).
  *
  * Which menu is open lives here. A click shows or hides it in place, with no
  * repaint; a repaint draws it as it was, without a second pop-in.
  */
 
-export type HeadMenu = "share" | "account";
+export type HeadMenu = "share";
 
 /** Who is signed in, and whether Plot can reach Survey at all (the hosted demo can't). */
 export type AccountView = {
@@ -26,6 +23,9 @@ export type AccountView = {
   /** The account's name (Settings > General > Profile); empty or absent when not set. */
   readonly firstName?: string;
   readonly lastName?: string;
+  /** For your picture at the rail's foot, the same as Home's: its colour comes from the id. */
+  readonly userId?: string | null;
+  readonly name?: string | null;
 };
 
 export type HeadItem = { readonly id: string; readonly label: string; readonly icon: IconName } | "rule";
@@ -34,10 +34,6 @@ export type HeadActions = {
   share: () => void;
   export: (format: ExportFormat) => void;
   canExportCad: () => boolean;
-  signIn: () => void;
-  connectedAccounts?: () => void;
-  signOut: () => void;
-  settings: () => void;
 };
 
 const SIGNED_OUT: AccountView = { available: false, email: null };
@@ -67,11 +63,6 @@ export function shareMenuItems(view: AccountView): HeadItem[] {
   return view.available ? [{ id: "share", label: "Share…", icon: "share" }] : [];
 }
 
-export function accountMenuItems(view: AccountView): HeadItem[] {
-  if (view.email) return [{ id: "connected-accounts", label: "Connected Accounts…", icon: "user" }, { id: "settings", label: "Settings…", icon: "settings" }, "rule", { id: "sign-out", label: "Sign out", icon: "logOut" }];
-  return [...(view.available ? [{ id: "sign-in", label: "Sign in…", icon: "logIn" } as const] : []), { id: "connected-accounts", label: "Connected Accounts…", icon: "user" }, { id: "settings", label: "Settings…", icon: "settings" }];
-}
-
 function itemsHtml(items: readonly HeadItem[]): string {
   return items
     .map((item) => (item === "rule" ? `<div class="menu-rule" role="separator"></div>` : `<button type="button" class="menu-item" role="menuitem" data-head-item="${item.id}">${icon(item.icon)}<span>${esc(item.label)}</span></button>`))
@@ -97,25 +88,6 @@ export function headShareHtml(view: AccountView = accountView(), busy = false): 
   return `<div class="head-menu">
         <button type="button" class="icon-btn head-share" data-head-menu="share" aria-haspopup="menu" aria-expanded="${shown}" aria-controls="head-menu-share" aria-label="Share or export" ${tipAttrs("Share or export", null, "bottom")}>${icon("share")}</button>
         ${popHtml("share", "Share or export", items)}
-      </div>`;
-}
-
-/** The first letter of the email, or nothing (the person glyph shows). */
-export function avatarLetter(email: string | null): string {
-  const first = (email ?? "").trim().charAt(0);
-  return first ? first.toUpperCase() : "";
-}
-
-/** Your picture at the header's right end, and its menu. */
-export function headAccountHtml(view: AccountView = accountView()): string {
-  const shown = open === "account";
-  const letter = avatarLetter(view.email);
-  const tip = view.email ? `Signed in as ${view.email}` : "Account and Settings";
-  const face = letter ? `<span class="head-avatar-letter" aria-hidden="true">${esc(letter)}</span>` : icon("person", 14);
-  const head = view.email ? `<p class="popover-head head-email" title="${esc(view.email)}">${esc(view.email)}</p><div class="menu-rule" role="separator"></div>` : "";
-  return `<div class="head-menu">
-        <button type="button" class="head-avatar${letter ? " is-signed-in" : ""}" data-head-menu="account" aria-haspopup="menu" aria-expanded="${shown}" aria-controls="head-menu-account" aria-label="${esc(tip)}" ${tipAttrs(tip, null, "bottom")}>${face}</button>
-        ${popHtml("account", "Account", head + itemsHtml(accountMenuItems(view)))}
       </div>`;
 }
 
@@ -167,7 +139,6 @@ export function installHeadMenus(actions: HeadActions): void {
   if (typeof document === "undefined" || marks.__plotHeadMenus) return;
   marks.__plotHeadMenus = true;
   canCad = actions.canExportCad;
-  const run: Record<string, () => void> = { share: actions.share, "sign-in": actions.signIn, "sign-out": actions.signOut, settings: actions.settings, "connected-accounts": () => actions.connectedAccounts?.() };
   document.addEventListener("click", (event) => {
     const from = event.target instanceof Element ? event.target : null;
     if (!from) return;
@@ -185,7 +156,7 @@ export function installHeadMenus(actions: HeadActions): void {
       closeHeadMenu();
       const id = item.dataset.headItem ?? "";
       if (id.startsWith("export-")) actions.export(id.slice("export-".length) as ExportFormat);
-      else run[id]?.();
+      else if (id === "share") actions.share();
       return;
     }
     if (open && !from.closest("[data-head-pop]")) closeHeadMenu();

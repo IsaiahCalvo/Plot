@@ -389,6 +389,11 @@ export function homeEmptyStateHtml(input: {
   return `<div class="home-empty" style="padding-top:${input.pad ?? 48}px" role="status"><div class="home-empty-in"><span class="home-empty-tile${input.glyph === "sDoc" ? " is-doc" : ""}" aria-hidden="true">${icon(input.glyph, 20)}</span>${words}${action}${secondary}</div></div>`;
 }
 
+/** What a person typed, under "No … match your search", so a slip shows (KAL-1003). */
+export function searchedFor(query: string): string {
+  return `You searched for “${query.trim()}”.`;
+}
+
 /** A list that could not load, in Survey's words and with its one button. */
 export function homeLoadErrorHtml(name: string): string {
   return `<section class="home-load-error" role="alert"><p>Couldn't load ${name === "archive" ? "Archive" : esc(name)}. Check your connection and try again.</p><button type="button" class="p-btn is-primary home-empty-action" data-home-reload>Try again</button></section>`;
@@ -505,7 +510,7 @@ export function archivePageHtml(plots: readonly LandingPlot[], view: ArchiveView
   const head = `<div class="home-cols home-archive-grid" role="presentation"><span class="home-c-check">${view.selectMode ? checkBoxHtml({ state: headCheckState(order, view.selected), label: headCheckState(order, view.selected) === "true" ? "Select none" : "Select all items", attr: "data-home-archive-check-all" }) : ""}</span><span class="home-c-thumb"></span><span class="home-c-file">${sorter("name", "Name")}</span><span class="home-c-type"><span class="home-col-label">Type</span></span><span class="home-c-archived">${sorter("archived", "Archived")}</span><span class="home-c-more"></span></div>`;
   const list = shown.length
     ? `<div class="home-ledger-grid is-medium${view.selectMode ? " is-selecting" : ""}">${head}<ul class="home-rows" aria-label="Archived documents">${shown.map((plot) => archiveRowHtml(plot, view)).join("")}</ul></div>`
-    : homeEmptyStateHtml({ glyph: "sSearch", line: "No archived items match your search", secondary: { label: "Clear search", attr: "data-home-archive-clear-search" }, pad: 48 });
+    : homeEmptyStateHtml({ glyph: "sSearch", line: "No archived items match your search", description: searchedFor(view.query), secondary: { label: "Clear search", attr: "data-home-archive-clear-search" }, pad: 48 });
   const pane = picked ? `
         <aside class="home-preview" data-home-preview aria-label="${esc(docName(picked))}"${shut ? " inert" : ""}>
           <div class="home-preview-head"><span class="home-section-label">Preview</span><button type="button" class="home-icon-btn" data-home-archive-preview-close aria-label="Close preview" data-tip="Close preview">${icon("sClose", 14)}</button></div>

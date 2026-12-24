@@ -1,3 +1,4 @@
+import { NAME_PX } from "../shell/whole-set-layout.ts";
 import type { PlotDocument, Sheet } from "../document/model.ts";
 import { findSheet } from "../document/sheet.ts";
 import { PX_PER_IN } from "./camera.ts";
@@ -20,7 +21,8 @@ import { samePaper } from "./split-pane-paper.ts";
  * it. The board scales the page; the page draws its paper at paper px and
  * takes the board's zoom only for the layers that keep a screen size.
  *
- * A page far from the view is blank paper (`sleep`), cheap to keep.
+ * Most of the time a page is a picture on the board's canvas and this is an
+ * empty box that takes presses (`sleep`), cheap to keep.
  */
 /** A page is as tall as its paper, not the window: the app caps `#app` at 100dvh. */
 let pageSheet: CSSStyleSheet | null = null;
@@ -37,11 +39,11 @@ function pageStyles(): CSSStyleSheet[] {
 }
 
 /** A page's name is this tall on screen. */
-const LABEL_PX = 18;
+const LABEL_PX = NAME_PX.full;
 /** The least gap between a name and the page above it; less, and the name is cut to fit. */
-const LABEL_CLEAR_PX = 10;
+const LABEL_CLEAR_PX = NAME_PX.clear;
 /** Shorter than this, a name can't be read, so it leaves. */
-const LABEL_MIN_PX = 12;
+const LABEL_MIN_PX = NAME_PX.least;
 
 /** Below this zoom a page shows a small copy of its plan's bitmap. */
 const THUMB_BELOW = 0.25;
@@ -50,9 +52,10 @@ export class SetPage {
   readonly el: HTMLElement;
   /** The page's name: the board keeps it in a layer of its own, above the page, unscaled. */
   readonly label: HTMLButtonElement;
-  private readonly root: ShadowRoot;
-  private readonly view: HTMLElement;
-  private readonly world: HTMLElement;
+  private readonly paper: HTMLElement;
+  private root!: ShadowRoot;
+  private view!: HTMLElement;
+  private world!: HTMLElement;
   private painted: { document: PlotDocument; selected: string | null; zoom: number } | null = null;
   readonly sheetId: string;
   private box = { x: 0, y: 0, w: 0, h: 0, room: 0 };
@@ -72,7 +75,13 @@ export class SetPage {
     const paper = document.createElement("div");
     paper.className = "ws-paper";
     this.el.append(paper);
-    this.root = paper.attachShadow({ mode: "open" });
+    this.paper = paper;
+  }
+
+  /** The page's own tree, made the first time it draws itself: most pages of a set are only ever pictures. */
+  private build(): void {
+    if (this.root) return;
+    this.root = this.paper.attachShadow({ mode: "open" });
     watchPdfMarks(this.root);
     this.root.adoptedStyleSheets = pageStyles();
     this.root.innerHTML = `<div id="app"><div class="app is-desk has-project has-sheet sp-app"><div class="desk sp-desk" data-desk="sheet" data-focus="sheet" data-tool="select"><div class="sp-world"></div></div></div></div>`;
@@ -147,6 +156,7 @@ export class SetPage {
     const sheet = findSheet(document, this.sheetId);
     if (!sheet) return false;
     if (!force && this.isFresh(document, selected, zoom)) return false;
+    this.build();
     this.paint(document, sheet, selected, zoom);
     return true;
   }
@@ -218,12 +228,13 @@ export class SetPage {
   /** The Device under a client point, if any. */
   /** The middle of a Device's mark on this page, in client px. */
   markCenter(deviceId: string): { x: number; y: number } | null {
-    const mark = this.root.querySelector<HTMLElement>(`.device-mark[data-device-id="${CSS.escape(deviceId)}"]`);
+    const mark = this.root?.querySelector<HTMLElement>(`.device-mark[data-device-id="${CSS.escape(deviceId)}"]`);
     const r = mark?.getBoundingClientRect();
     return r && r.width > 0 ? { x: r.left + r.width / 2, y: r.top + r.height / 2 } : null;
   }
 
   deviceAt(clientX: number, clientY: number): string | null {
+    if (!this.painted) return null;
     for (const el of this.root.elementsFromPoint(clientX, clientY)) {
       const mark = el.closest<HTMLElement>("[data-device-id]");
       if (mark) return mark.dataset.deviceId ?? null;

@@ -23,6 +23,7 @@ import { EMPTY_PASSWORD, HUMAN_CHECK_FOR_LINK, HUMAN_CHECK_TO_SAVE, passwordChan
 import { profileNameProblem } from "../suite/profile-name.ts";
 import { bindTurnstile, siteKey, turnstileBroken, turnstileResponse } from "../suite/turnstile.ts";
 import { ACCOUNT_EXPORT_FAILED, YOUR_DATA_ROW, accountExportDoneText, exportButtonLabel, type ExportProgress } from "../suite/account-export.ts";
+import { failureWords } from "../vendor/survey-feel/failureWords.js";
 
 /**
  * Settings (docs/suite/SUITE-RULES.md "Settings"): the same sections, in the
@@ -383,7 +384,7 @@ export async function saveEditProfile(): Promise<void> {
       ? await savePassword!({ current: password.current, next: password.next, name: renamed ? { first: draft.first, last: draft.last } : null, captchaToken })
       : await saveName!(draft.first, draft.last);
   } catch (error) {
-    answer = { problem: error instanceof Error ? error.message : "Plot couldn’t save your name. Try again." };
+    answer = { problem: failureWords("Plot couldn’t save your name. Try again.", error) };
   }
   saving = false;
   if ("problem" in answer) return refuse(answer.problem, newPassword ? "#settings-password-current" : "#settings-first-name");

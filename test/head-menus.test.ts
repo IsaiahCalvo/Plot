@@ -1,11 +1,11 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { createProject } from "../src/document/index.ts";
 import { headActionsHtml, renderPropsHeaderHtml } from "../src/shell/context-rail.ts";
-import { accountMenuItems, avatarLetter, exportMenuHtml, headAccountHtml, headShareHtml, setAccountSource, shareExportItems, shareMenuItems, type HeadItem } from "../src/shell/head-menus.ts";
+import { exportMenuHtml, headShareHtml, setAccountSource, shareExportItems, shareMenuItems, type HeadItem } from "../src/shell/head-menus.ts";
 import { iconNames } from "../src/shell/icons.ts";
 
-// The header's Share and account menus (docs/suite/SUITE-RULES.md "Where things sit"): Share with
-// the exports inside it left of Issue, and your picture at the right end.
+// The header's Share menu (docs/suite/SUITE-RULES.md "Where things sit"): Share with the exports
+// inside it, left of Issue. Your picture is at the foot of the left rail (rail-foot.test.ts).
 
 const OUT = { available: true, email: null };
 const IN = { available: true, email: "isaiah@example.com" };
@@ -69,50 +69,25 @@ describe("the Share menu", () => {
   });
 });
 
-describe("the account menu", () => {
-  it("signed out: offers Connected Accounts and Settings, plus Sign in when available", () => {
-    expect(labels(accountMenuItems(OUT))).toEqual(["Sign in…", "Connected Accounts…", "Settings…"]);
-    expect(labels(accountMenuItems(DEMO))).toEqual(["Connected Accounts…", "Settings…"]);
-  });
-
-  it("signed in: Settings, then Sign out, under the email", () => {
-    expect(labels(accountMenuItems(IN))).toEqual(["Connected Accounts…", "Settings…", "—", "Sign out"]);
-    expect(headAccountHtml(IN)).toContain('<p class="popover-head head-email" title="isaiah@example.com">isaiah@example.com</p>');
-  });
-
-  it("shows the email's first letter, or a person when signed out", () => {
-    expect(avatarLetter("isaiah@example.com")).toBe("I");
-    expect(avatarLetter(" ")).toBe("");
-    expect(headAccountHtml(IN)).toMatch(/class="head-avatar is-signed-in"[^>]*>.*>I</);
-    expect(headAccountHtml(OUT)).toContain('href="#ic-person"');
-    expect(headAccountHtml(OUT)).not.toContain("is-signed-in");
-  });
-});
-
 describe("the right panel header", () => {
-  // Owner 2026-12-08: no separate save chip; the save state is the dot on your picture.
-  it("reads Share, Issue, then your picture with the save dot on it, at the tab strip's right end", () => {
+  // Owner 2026-12-24: your picture is only at the bottom left, with the save dot on it.
+  it("holds Share and Issue at the tab strip's right end, and never your picture", () => {
     setAccountSource(() => IN);
     const html = headActionsHtml({ document: createProject({ name: "Maple" }), busy: false });
-    const at = (needle: string): number => html.indexOf(needle);
-    expect(at('data-head-menu="share"')).toBeLessThan(at('id="print-set"'));
-    expect(at('id="print-set"')).toBeLessThan(at('class="head-face"'));
-    const face = html.slice(at('class="head-face"'));
-    expect(face.indexOf('data-head-menu="account"')).toBeGreaterThan(-1);
-    expect(face.indexOf('data-head-menu="account"')).toBeLessThan(face.indexOf("data-save-state"));
-    expect(face).not.toContain("<button type=\"button\" class=\"p-btn");
+    expect(html.indexOf('data-head-menu="share"')).toBeGreaterThan(-1);
+    expect(html.indexOf('data-head-menu="share"')).toBeLessThan(html.indexOf('id="print-set"'));
+    expect(html).not.toContain("head-face");
+    expect(html).not.toContain("data-home-profile");
+    expect(html).not.toContain("data-save-state");
+    expect(html).not.toContain("head-export");
+    expect(html).not.toContain("data-props-");
   });
 
-  it("keeps the actions to four controls, and the panel's head to the name and Collapse", () => {
-    setAccountSource(() => IN);
-    const actions = headActionsHtml({ document: createProject({ name: "Maple" }), busy: false });
-    expect(actions).toContain("data-save-state");
-    expect(actions).not.toContain("head-export");
-    expect(actions).not.toContain("data-props-");
+  it("keeps the panel's head to the name: the strip's button is the one that shuts the panel", () => {
     const head = renderPropsHeaderHtml({ document: createProject({ name: "Maple" }), busy: false });
-    const top = head.slice(head.indexOf('class="props-head-top"'), head.indexOf('class="props-head-actions"'));
-    expect(top).toContain("project-name");
-    expect(top).toContain("data-props-collapse");
+    expect(head).toContain("project-name");
+    expect(head).not.toContain("data-props-collapse");
+    expect(head).not.toContain("data-props-toggle");
     // The phone's drawer takes the actions back into this empty line (bind-chrome.ts).
     expect(head).toContain('<div class="props-head-actions" data-head-actions-phone></div>');
   });

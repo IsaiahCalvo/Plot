@@ -2,8 +2,9 @@ import { DEFAULT_SNAP_KINDS_OFF } from "../document/snap-curves.ts";
 import { camera, cameraApi, fillSlot, historyFacts, placeBars, repaintApp, repaintDock, selection, setArrowheads, setPlainScale, setSnap, statusFacts, type HeadChoice } from "./contracts.ts";
 import { applyBreakpointClasses, isPhoneWindow, windowBreakpoint, type BreakpointName } from "./layout.ts";
 import { fitRail } from "./rail-fit.ts";
-import { collapseProps, propsBodyShown, propsFold, toggleProps } from "./props-fold.ts";
-import { BARS_SIZES, barsSize, bottomBarsInset, setBarsSize, type BarsSize } from "./bottom-bars.ts";
+import { propsBodyShown, propsFold, toggleProps } from "./props-fold.ts";
+import { BARS_SIZES, barsSize, bottomBarsInset } from "./bottom-bars.ts";
+import { glideRailFoot, installToolbarsCard, syncToolbarsCard } from "./rail-foot.ts";
 import {
   chromeState,
   closeTopChromeLayer,
@@ -195,15 +196,6 @@ function onChromeClick(event: MouseEvent): void {
   const stop = hit("[data-phone-stop]");
   if (stop) {
     openPhoneStop(stop.dataset.phoneStop as PhoneStop | undefined);
-    return;
-  }
-
-  const barsChoice = hit("[data-bars-size]");
-  if (barsChoice) {
-    const size = barsChoice.dataset.barsSize as BarsSize | undefined;
-    setChromeState({ flyout: null });
-    if (size && BARS_SIZES.includes(size)) setBarsSize(size);
-    applyChromeState();
     return;
   }
 
@@ -737,7 +729,9 @@ export function applyChromeState(root: ParentNode = document): void {
   const phone = breakpoint === "phone";
   const leftShown = phone ? state.phoneStop === "sheets" || state.phoneStop === "stencil" || state.phoneStop === "layers" : state.leftPanel !== null;
   // The left panel is about to open or shut: where the dock stands now, for its slide (holdBarsForPanelSlide).
-  if (!phone && frame.classList.contains("is-left-open") !== leftShown) noteDockShown(frame);
+  const turning = !phone && frame.classList.contains("is-left-open") !== leftShown;
+  if (turning) noteDockShown(frame);
+  const footGlide = turning ? glideRailFoot(frame) : null;
   frame.classList.toggle("is-left-open", leftShown);
   frame.dataset.openPane = state.leftPanel ?? "";
   frame.dataset.phoneOpen = state.phoneStop ?? "";
@@ -747,6 +741,7 @@ export function applyChromeState(root: ParentNode = document): void {
   if (host) {
     host.hidden = !leftShown;
   }
+  footGlide?.();
   frame.querySelectorAll<HTMLElement>("[data-left-pane]").forEach((pane) => {
     pane.hidden = pane.dataset.leftPane !== state.leftPanel;
   });
@@ -876,19 +871,23 @@ function slideOpen(frame: HTMLElement): void {
 }
 
 /**
- * Share, Issue and your picture sit at the right end of the tab strip on a desk. The phone has no tab
- * strip, so its panel drawer carries them, as it always has: the one block moves between the two.
+ * Share and Issue sit at the right end of the tab strip on a desk, and your picture at the foot of the left
+ * rail. The phone has neither, so its panel drawer carries them, as it always has: they move between the two.
  */
 function placeHeadActions(frame: HTMLElement, phone: boolean): void {
   const actions = frame.querySelector<HTMLElement>("[data-head-actions]");
   const host = phone ? frame.querySelector<HTMLElement>("[data-head-actions-phone]") : frame.querySelector<HTMLElement>(".top-bar-end");
   if (actions && host && actions.parentElement !== host) host.append(actions);
+  const face = frame.querySelector<HTMLElement>("[data-rail-face]");
+  const seat = phone ? actions : frame.querySelector<HTMLElement>(".rail-account");
+  if (face && seat && face.parentElement !== seat) seat.append(face);
 }
 
 /** The frame's size class for the bars along the bottom (bottom-bars.ts): chrome.css sizes both from it. */
 function syncBarsSize(frame: HTMLElement): void {
   const size = barsSize.get();
   for (const each of BARS_SIZES) frame.classList.toggle(`bars-${each}`, each === size);
+  syncToolbarsCard(frame);
   watchStripWidth(frame);
 }
 
@@ -1028,8 +1027,9 @@ function watchStripWidth(frame: HTMLElement): void {
 }
 
 if (typeof document !== "undefined") {
+  installToolbarsCard(() => applyChromeState());
   barsSize.onChange(() => {
-    // The dock's size button shows the size in use, and the canvas keeps a new height clear at Fit.
+    // The dock folds or unfolds for the size in use, and the canvas keeps a new height clear at Fit.
     repaintDock.peek()?.();
     applyChromeState();
   });
@@ -1088,9 +1088,6 @@ if (typeof document !== "undefined") {
     if (target.closest("[data-props-toggle]")) {
       event.preventDefault();
       toggleProps();
-    } else if (target.closest("[data-props-collapse]")) {
-      event.preventDefault();
-      collapseProps();
     }
   });
 }
