@@ -1,3 +1,4 @@
+import { placedWord } from "../document/placed-marks.ts";
 import { isEllipse } from "../document/ellipse.ts";
 import type { PlotDocument } from "../document/model.ts";
 import { keepKeysOn } from "../shell/keep-keys.ts";
@@ -54,6 +55,9 @@ function esc(value: string): string {
 
 function kindOf(shape: Shape): Kind {
   const geom = shape.geom as { kind: string; closed?: boolean; region?: string; spline?: true };
+  const placed = placedWord(shape);
+  if (placed) return { word: placed, glyph: placed === "Stamp" ? "stamp" : placed === "Note" ? "stickyNote" : "link", group: placed === "Hyperlink" ? "shapes" : "text" };
+  if (geom.kind === "image") return { word: "Image", glyph: "image", group: "shapes" };
   if (isEllipse(geom)) return { word: "Ellipse", glyph: "circle", group: "shapes" };
   if (geom.kind === "curve" && geom.spline) return { word: "Spline", glyph: "spline", group: "lines" };
   if (geom.kind === "pen" && shape.stroke.blend === "multiply") return { word: "Highlight", glyph: "highlighter", group: "lines" };

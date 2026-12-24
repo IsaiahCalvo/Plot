@@ -2,7 +2,8 @@ import { drawnDash } from "./dash-presets.ts";
 import { MATCH_LINE_WEIGHT_IN } from "./match-lines.ts";
 import type { PlanTextBox } from "./plan-text.ts";
 import { isLayerHidden, isShapeHidden } from "./layers.ts";
-import { textBackgroundOf } from "./text-background.ts";
+import { markPoint } from "./pdf-mark-annots.ts";
+import { textBackgroundOf, textBordered } from "./text-background.ts";
 import { textCentered, textRegular, textSizeOf } from "./text-size.ts";
 import { HALO_COLOR } from "./halo.ts";
 import { PLAN_CASING_IN, planNeedsCasing } from "./underlay-display.ts";
@@ -120,14 +121,14 @@ function paintCloudDelta(page: PdfPageBuilder, shape: Shape, o: Offset): void {
 
 /**
  * A Shape's printed paths. A Text box or Callout outlines its box only for the
- * "White with border" background; the box outline is the last path.
+ * bordered backgrounds; the box outline is the last path.
  */
 function inkPaths(shape: Shape): PrintPath[] {
   const lettered = letterLayoutOf(shape);
   if (lettered) return lettered.runs.map((run) => ({ start: run[0]!, segments: run.slice(1).map((to) => ({ kind: "L" as const, to })), closed: false, paint: "stroke" as const }));
   const paths = shapePrintPaths(shape);
   const geom = shape.geom;
-  if ((geom.kind === "text" || geom.kind === "callout") && textBackgroundOf(geom) !== "border") {
+  if ((geom.kind === "text" || geom.kind === "callout") && !textBordered(geom)) {
     return paths.slice(0, -1);
   }
   return paths;
@@ -180,7 +181,7 @@ function paintTextBox(page: PdfPageBuilder, shape: Shape, o: Offset): void {
   }
   const background = textBackgroundOf(geom);
   page.save();
-  if (background !== "none") {
+  if (background === "white" || background === "border") {
     // A bordered box's fill stops at the middle of its line: painted to the box's edge it covered the inner half of
     // the 0.5 pt border, and a viewer at 150 dpi then dropped the top and left sides (South Amboy's "MDF (3)").
     const half = background === "border" ? Math.min(shape.stroke.weightIn / 2, geom.widthIn / 2, geom.heightIn / 2) : 0;
@@ -284,6 +285,7 @@ export function drawShapes(page: PdfPageBuilder, sheet: Sheet, part: "all" | "st
         }
         // A match line saved at the old 0.03 in weight prints at today's 1 pt, as Schneider's do.
         const weightIn = shape.geom.kind === "matchline" ? Math.min(shape.stroke.weightIn, MATCH_LINE_WEIGHT_IN) : shape.stroke.weightIn;
+        markPoint(page, sheet, shape, o);
         paintShapeFill(page, shape, o.dx, o.dy);
         paintOsmCredit(page, shape, o.dx, o.dy);
         // An outline under 100 percent opacity prints see-through, as the desk shows it (UI audit 20).

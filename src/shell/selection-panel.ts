@@ -1,3 +1,4 @@
+import { placedWord } from "../document/placed-marks.ts";
 import { symbolTurnDeg } from "../document/plan-symbols.ts";
 import { weightInOf, weightLabel, WEIGHTS_PT } from "../document/line-weight.ts";
 import { ALLOWANCE_KEYS, ALLOWANCE_LABELS, ALLOWANCE_LIMITS } from "../document/cable-allowances.ts";
@@ -552,6 +553,10 @@ const SHAPE_WORD: Record<string, string> = {
 };
 
 function shapeWord(shape: Shape): string {
+  const placed = placedWord(shape);
+  if (placed) {
+    return placed;
+  }
   if (shape.wipeout) {
     return "Wipeout";
   }

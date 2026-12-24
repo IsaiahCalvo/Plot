@@ -6,6 +6,7 @@ import { embedPaperFonts } from "./pdf-paper-fonts.ts";
 import { missingPdfGlyphs, unicodeTextOperator, writeUnicodeText } from "./pdf-unicode.ts";
 import { fadeOf, type LayerFades } from "./layer-fade.ts";
 import { writeSheetLinks } from "./pdf-links.ts";
+import { writeMarkAnnots, type PdfMark } from "./pdf-mark-annots.ts";
 import { layerResourceName, writeOptionalContent, writeSheetNavigation, type IssueLayerName, type IssuePageMeta } from "./pdf-layers.ts";
 import { OHM_CODE, paperFontResource, type PaperFont } from "./paper-fonts/index.ts";
 import { STRIP_HEIGHT_IN, STRIP_INSET_Y_IN, STRIP_RIGHT_IN } from "../sheet/title-block-layout.ts";
@@ -867,6 +868,8 @@ export type IssueReaderMeta = {
   readonly author?: string;
   /** Codes that stand for a Sheet, as a Typical's "A6" stands for its detail on "L01": a cell that reads the code opens that Sheet. */
   readonly codes?: ReadonlyMap<string, string>;
+  /** What a click on each Note and Hyperlink does, by its Shape's id. */
+  readonly marks?: ReadonlyMap<string, PdfMark> | null;
 };
 
 export async function writeArchDPdf(pages: readonly PdfPageContent[], meta: IssueReaderMeta = {}): Promise<Uint8Array> {
@@ -929,6 +932,7 @@ export async function writeArchDPdf(pages: readonly PdfPageContent[], meta: Issu
   if (meta.pages) writeSheetNavigation(doc, meta.pages);
   // Text that names another Sheet opens it (pdf-links.ts). Nothing is drawn.
   if (meta.pages) writeSheetLinks(doc, operators, meta.pages.map((page) => page.label), meta.codes);
+  if (meta.marks) writeMarkAnnots(doc, operators, meta.marks);
   return doc.save({ useObjectStreams: false, addDefaultPage: false });
 }
 

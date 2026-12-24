@@ -262,7 +262,36 @@ export function sheetLinksOf(operators: string, labels: readonly string[], ownIn
   return links;
 }
 
-const round = (value: number): number => Math.round(value * 100) / 100;
+export const round = (value: number): number => Math.round(value * 100) / 100;
+
+/** Where the page left a named point for a Note or a Hyperlink (pdf-mark-annots.ts), with its box in page points. */
+export function markSpots(operators: string): { readonly id: string; readonly rect: [number, number, number, number] }[] {
+  const out: { id: string; rect: [number, number, number, number] }[] = [];
+  const stack: Matrix[] = [];
+  let ctm: Matrix = IDENTITY;
+  let operands: Token[] = [];
+  for (const token of tokens(operators)) {
+    if (token.kind !== "op") {
+      operands.push(token);
+      continue;
+    }
+    const numbers = operands.flatMap((item) => (item.kind === "number" ? [item.value] : []));
+    if (token.value === "q") stack.push(ctm);
+    else if (token.value === "Q") ctm = stack.pop() ?? ctm;
+    else if (token.value === "cm" && numbers.length >= 6) ctm = join(numbers.slice(-6) as unknown as Matrix, ctm);
+    else if (token.value === "DP" && operands[0]?.kind === "name" && operands[0].value === "PlotMark") {
+      const id = operands.find((item) => item.kind === "string")?.value;
+      const [x0, y0, x1, y1] = numbers;
+      if (typeof id === "string" && y1 !== undefined) {
+        const a = through(ctm, x0!, y0!);
+        const b = through(ctm, x1!, y1);
+        out.push({ id, rect: [Math.min(a[0], b[0]), Math.min(a[1], b[1]), Math.max(a[0], b[0]), Math.max(a[1], b[1])] });
+      }
+    }
+    operands = [];
+  }
+  return out;
+}
 
 /** Writes each page's links as Link annotations that open the Sheet whole, with no border drawn. */
 export function writeSheetLinks(doc: PDFDocument, operators: readonly string[], labels: readonly string[], codes: ReadonlyMap<string, string> = new Map()): void {
@@ -292,6 +321,10 @@ export function scaleAnnotations(doc: PDFDocument, at: { readonly scale: number;
       if (!annot || !rect || rect.size() !== 4) continue;
       const value = (index: number): number => rect.lookupMaybe(index, PDFNumber)?.asNumber() ?? 0;
       annot.set(PDFName.of("Rect"), doc.context.obj([round(value(0) * at.scale + at.tx), round(value(1) * at.scale + at.ty), round(value(2) * at.scale + at.tx), round(value(3) * at.scale + at.ty)]));
+      // A link to an area names it in points too: [page /FitR left bottom right top].
+      const dest = annot.lookupMaybe(PDFName.of("Dest"), PDFArray);
+      if (dest?.size() !== 6) continue;
+      for (let part = 2; part < 6; part += 1) dest.set(part, PDFNumber.of(round((dest.lookupMaybe(part, PDFNumber)?.asNumber() ?? 0) * at.scale + (part % 2 === 0 ? at.tx : at.ty))));
     }
   }
 }

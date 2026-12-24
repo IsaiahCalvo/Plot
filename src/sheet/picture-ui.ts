@@ -70,11 +70,17 @@ export function installPlacePicture(): void {
   installed = true;
   registerCommand({
     id: "place-picture",
-    label: "Place Picture",
+    label: "Image",
     icon: "image",
     alias: "IMAGEATTACH",
     words: "picture photo image insert attach jpeg png photo key camera view mounting spot",
     run: () => void placePicture(),
     enabled: () => editDesk() !== null,
   });
+  // The Insert group's Image button (shell/tool-bar.ts): the dock is painted again often, so listen once on the page.
+  if (typeof document !== "undefined") {
+    document.addEventListener("click", (event) => {
+      if (event.target instanceof Element && event.target.closest("[data-place-picture]")) void placePicture();
+    });
+  }
 }

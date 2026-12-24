@@ -4,6 +4,7 @@ import { calloutLeaderRuns, type HeadStyle, type Shape } from "./shapes.ts";
 import { cloudOutline } from "./cloud.ts";
 import { bodyInsetIn, CALLOUT_HEAD_WEIGHT_IN, headSizeIn, insetEnd, openHeadPoints, solidHeadPoints } from "./drawing-geometry.ts";
 import type { PathPointIn, PathSegmentIn } from "./pdf-write.ts";
+import { linkLines, stickyFigure } from "./placed-marks.ts";
 import type { Point } from "./geom.ts";
 
 /**
@@ -122,6 +123,11 @@ export function shapePrintPaths(shape: Shape): PrintPath[] {
   } else if (geom.kind === "matchline") {
     // The line only; its labels name a Sheet, so print-match-lines.ts sets them with the Project in hand.
     out.push(polyPath([geom.a, geom.b], false));
+  } else if (shape.sticky && stickyFigure(shape)) {
+    const note = stickyFigure(shape)!;
+    out.push(polyPath(note.bubble, true), ...note.lines.map((line) => polyPath(line, false)));
+  } else if (linkLines(shape)) {
+    out.push(...linkLines(shape)!.map((line) => polyPath(line, false)));
   } else if (geom.kind === "polyline") {
     // A hatch region prints its Fill only; the lines it filled print their own edges.
     if (geom.region !== "hatch") out.push(hasArcs(geom) ? bulgedPath(geom) : polyPath(geom.points, geom.closed));

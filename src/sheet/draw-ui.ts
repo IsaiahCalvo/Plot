@@ -31,7 +31,8 @@ import { inkShape, type InkShape } from "../document/ink-shape.ts";
 import { edgeSnap, warmEdgeField } from "./trace-edge-cache.ts";
 
 
-import { textBackgroundOf } from "../document/text-background.ts";
+import { boxCorners, linkLines, stickyFigure } from "../document/placed-marks.ts";
+import { textBackgroundOf, textBordered } from "../document/text-background.ts";
 import { osmCreditSvg, shapeFillSvg } from "../document/print-fill.ts";
 import { shapesUnderWalls } from "../document/fill-paint.ts";
 import { textCentered, textRegular } from "../document/text-size.ts";
@@ -64,6 +65,7 @@ import {
 } from "./handles.ts";
 import { kitSvg } from "./handle-svg.ts";
 import { openingPrompt, zonePrompt } from "./wall-focus.ts";
+import { placePrompt } from "./place-state.ts";
 import { kitFrame } from "./handle-kit.ts";
 import { shapePin } from "./pin-state.ts";
 import { hitStrokeUnits } from "./hit.ts";
@@ -116,7 +118,13 @@ export type DrawTool =
   | "callout"
   | "view"
   | "pathway";
-export type DeskTool = "select" | "pan" | "erase" | "trim" | "offset" | "fillet" | "chamfer" | "rotate" | "move" | "copy" | "scale" | "mirror" | "array" | "dimension" | "measure" | "opening" | "zone" | "hatch" | NewEditTool | DrawTool;
+/** Survey's Insert tools: one click or one drag places it (place-marks.ts). */
+export type PlaceTool = "stamp" | "sticky" | "hyperlink";
+export const PLACE_TOOLS: readonly PlaceTool[] = ["stamp", "sticky", "hyperlink"];
+export function isPlaceTool(tool: string): tool is PlaceTool {
+  return (PLACE_TOOLS as readonly string[]).includes(tool);
+}
+export type DeskTool = "select" | "pan" | "erase" | "trim" | "offset" | "fillet" | "chamfer" | "rotate" | "move" | "copy" | "scale" | "mirror" | "array" | "dimension" | "measure" | "opening" | "zone" | "hatch" | PlaceTool | NewEditTool | DrawTool;
 
 export const DRAW_TOOLS: readonly DrawTool[] = [
   "line",
@@ -429,6 +437,9 @@ export function commandPrompt(tool: DeskTool, pending: number): string {
   if (tool === "zone") {
     return zonePrompt();
   }
+  if (isPlaceTool(tool)) {
+    return placePrompt(tool);
+  }
   if (tool === "hatch") {
     return "Click inside an area closed by lines, walls or arcs to fill it";
   }
@@ -705,6 +716,9 @@ function typedWallCorner(live: DrawSession, distanceIn: number, angleDeg: number
 }
 
 export function drawHint(tool: DeskTool, pending: number): string {
+  if (isPlaceTool(tool)) {
+    return placePrompt(tool);
+  }
   if (tool === "pathway") {
     return pending
       ? "Pathway · Click the next point · Click a Block to link it · Enter or double-click finishes · Esc cancels"
@@ -983,8 +997,8 @@ export function svgForShape(shape: Shape, px: number, selected: boolean, zoom = 
     const y = geom.origin.yIn * px;
     const w = geom.widthIn * px;
     const h = geom.heightIn * px;
-    // The box's outline is the "White with border" background; None and White draw none.
-    visible = textBackgroundOf(geom) === "border" ? `<rect ${attrs} x="${x}" y="${y}" width="${w}" height="${h}" />` : "";
+    // White with border and Border only draw the outline; None and White draw none.
+    visible = textBordered(geom) ? `<rect ${attrs} x="${x}" y="${y}" width="${w}" height="${h}" />` : "";
     // A label turned up a wire (Detach) is hit by its turned box, as it shows.
     extras = geom.kind === "text" && geom.face && geom.rotDeg
       ? `<path ${hit} d="${pathFromPoints(textCorners(geom), px, true)}" />`
@@ -1003,6 +1017,18 @@ export function svgForShape(shape: Shape, px: number, selected: boolean, zoom = 
     // The cloud border replaces the plain outline; the old outline still takes clicks.
     // A traced outline keeps its fill and its map credit under the cloud.
     visible = `${shapeFillSvg(shape, px)}<path ${attrs} d="${cloudBorderD(shape, px)}" />${osmCreditSvg(shape, px)}${cloudDeltaSvg(shape, px)}`;
+  }
+  const note = stickyFigure(shape);
+  if (note) {
+    const d = [pathFromPoints(note.bubble, px, true), ...note.lines.map((line) => pathFromPoints(line, px, false))].join(" ");
+    visible = `${shapeFillSvg(shape, px)}<path ${attrs} d="${d}" />`;
+  }
+  const corners = shape.link ? boxCorners(shape) : null;
+  if (corners) {
+    // Survey's link box: a blue tint on the desk only, and the border its style asks for.
+    const lines = linkLines(shape);
+    const d = lines ? lines.map((line) => pathFromPoints(line, px, false)).join(" ") : pathFromPoints(corners, px, true);
+    visible = `${shapeFillSvg(shape, px)}<path class="link-tint" d="${pathFromPoints(corners, px, true)}" />${d ? `<path ${attrs} d="${d}" />` : ""}`;
   }
   if (geom.kind === "wall" || geom.kind === "zone") {
     ({ visible, extras } = wallShapeParts(shape, px, hitStrokeUnits(zoom, shape.stroke.weightIn)));

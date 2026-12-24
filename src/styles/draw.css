@@ -556,7 +556,7 @@
   opacity: var(--text-opacity, 1);
 }
 
-.shape-text[data-bg="none"] {
+.shape-text:is([data-bg="none"], [data-bg="outline"]) {
   background: transparent;
 }
 

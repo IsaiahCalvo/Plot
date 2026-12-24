@@ -78,6 +78,7 @@ import { calibrateFormHtml } from "./calibrate-form.ts";
 import { bindDrawGestures, bindShapeEditing, bindUnderlay, type EditPolicy, type PickTransform } from "./desk-tools.ts";
 import { bindWallGestures } from "./wall-gestures.ts";
 import { bindHatchGestures } from "./hatch-gestures.ts";
+import { bindPlaceMarks } from "./place-marks.ts";
 import { paintCommandPrompt } from "../shell/command-bar.ts";
 import { clampViewportInches } from "./drop-hit.ts";
 import {
@@ -117,6 +118,7 @@ import {
   renderTextLayerHtml,
   type DrawCommit,
   type DeskTool,
+  isPlaceTool,
 } from "./draw-ui.ts";
 import { bindNotesFrame, notesHint, renderMarkerLayerHtml, renderNotesFrameHtml } from "./notes.ts";
 import { noteText } from "../document/note-refs.ts";
@@ -3457,6 +3459,15 @@ export function bindDesk(input: {
         tool: input.tool ?? "select",
         pointFrom: (event) => viewportInchesFromClient(viewport, camera.zoom, event.clientX, event.clientY),
       }),
+      bindPlaceMarks({
+        viewport,
+        overlay: drawOverlay,
+        get sheet() {
+          return live.sheet;
+        },
+        tool: input.tool ?? "select",
+        pointFrom: (event) => viewportInchesFromClient(viewport, camera.zoom, event.clientX, event.clientY),
+      }),
     ];
   }
 
@@ -3701,7 +3712,7 @@ export function bindDesk(input: {
         // A tool picked from the dock is the plain tool; Trace arms Polygon itself after this.
         takeTraceArming();
         setMatchMode(null);
-        if (tool === "select" || tool === "pan" || tool === "erase" || tool === "trim" || tool === "offset" || tool === "fillet" || tool === "chamfer" || tool === "rotate" || tool === "move" || tool === "copy" || tool === "scale" || tool === "mirror" || tool === "array" || tool === "dimension" || tool === "measure" || tool === "opening" || tool === "zone" || tool === "hatch" || isDrawTool(tool ?? "")) {
+        if (tool === "select" || tool === "pan" || tool === "erase" || tool === "trim" || tool === "offset" || tool === "fillet" || tool === "chamfer" || tool === "rotate" || tool === "move" || tool === "copy" || tool === "scale" || tool === "mirror" || tool === "array" || tool === "dimension" || tool === "measure" || tool === "opening" || tool === "zone" || tool === "hatch" || isPlaceTool(tool ?? "") || isDrawTool(tool ?? "")) {
           if (tool !== input.tool) {
             resetDrawSession();
           }

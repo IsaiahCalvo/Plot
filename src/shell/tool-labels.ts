@@ -77,6 +77,10 @@ export const TOOL_FACTS: Readonly<Record<DeskTool, ToolFacts>> = {
   opening: { label: "Opening", icon: "opening", key: "OP" },
   // AutoCAD's HATCH: H, or BH (BHATCH). Click inside a closed area to fill it.
   hatch: { label: "Hatch", icon: "hatch", key: "H", alias: "BH" },
+  // Survey's Insert tools (place-marks.ts). Shift+H is Survey's and Drawboard's key for a link (keymap.ts).
+  stamp: { label: "Stamp", icon: "stamp", key: null, alias: "STAMP" },
+  sticky: { label: "Note", icon: "stickyNote", key: null, alias: "NOTE" },
+  hyperlink: { label: "Hyperlink", icon: "link", key: "⇧H" },
   zone: { label: "Location", icon: "zone", key: "Z" },
   // Rayon's Zone divider is DV in both its shortcut sets; typed, then Enter.
   divider: { label: "Location divider", icon: "divider", key: "DV" },

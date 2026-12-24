@@ -37,7 +37,8 @@ type Entry =
 type Group = { id: FlyoutName; title: string; faces: readonly Entry[]; menu: readonly Entry[] };
 
 const t = (tool: DeskTool): Entry => ({ kind: "tool", tool });
-const floorPlan: Entry = { kind: "file", label: "Import plan or data", icon: "image" };
+const floorPlan: Entry = { kind: "file", label: "Import plan or data", icon: "sPages" };
+const picture: Entry = { kind: "verb", label: "Image", icon: "image", attrs: "data-place-picture" };
 const block: Entry = { kind: "verb", label: "Block", icon: "block", key: keyText("panel-stencil"), attrs: "data-focus-stencil" };
 const notesFrame: Entry = { kind: "verb", label: "Keynotes frame", icon: "notes", key: "N", attrs: `data-forward="[data-add-notes]"` };
 const marker: Entry = { kind: "verb", label: "Keynote", icon: "marker", key: MARKER_KEY, attrs: `data-forward="[data-place-marker]"` };
@@ -55,7 +56,7 @@ export const DOCK_GROUPS: readonly Group[] = [
   { id: "g-text", title: "Text", faces: [t("text"), t("callout")], menu: [t("text"), t("callout")] },
   // Dimension prints on the drawing and Measure does not, so both stay.
   { id: "g-measure", title: "Measure", faces: [t("dimension"), t("measure"), calibrate], menu: [t("dimension"), t("measure"), calibrate] },
-  { id: "g-insert", title: "Insert", faces: [floorPlan, block, notesFrame, marker], menu: [floorPlan, mapBackground, importSvg, t("cropplan"), block, notesFrame, marker, t("view")] },
+  { id: "g-insert", title: "Insert", faces: [t("stamp"), t("sticky"), picture, t("hyperlink")], menu: [t("stamp"), t("sticky"), picture, t("hyperlink"), floorPlan, mapBackground, importSvg, t("cropplan"), block, notesFrame, marker, t("view")] },
   // Plot's own: what a plan is drawn with, then the edits.
   { id: "g-elements", title: "Elements", faces: [t("wall"), t("opening"), t("zone"), t("divider")], menu: [t("wall"), t("opening"), t("zone"), t("divider"), t("pathway"), t("matchline")] },
   { id: "g-modify", title: "Modify", faces: [t("move"), t("copy"), t("rotate"), t("mirror")], menu: [t("move"), t("copy"), t("stretch"), t("rotate"), t("scale"), t("mirror"), t("array"), t("polar"), t("patharray"), t("align"), t("offset")] },
