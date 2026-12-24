@@ -1772,6 +1772,7 @@
 .home-detail-actions .home-search input { font-size: 12px; text-overflow: ellipsis; }
 .home-head-actions .home-search input::placeholder,
 .home-detail-actions .home-search input::placeholder { color: var(--ink-muted); font-size: 12px; }
+#app .home-head-actions > .p-btn:disabled { border-color: var(--hairline-mid); }
 /* The search's own clear button, in place of the browser's. */
 .home-head-search input::-webkit-search-cancel-button { display: none; }
 #app .home-search .home-search-clear { flex: none; width: 20px; height: 20px; margin: 0 -4px 0 0; color: var(--ink-muted); }
@@ -2443,7 +2444,7 @@
 /* P48-P51: Tiles. Sorts 16px apart; a picked tile on surface-3 with the
    strong line; no hover edge; the page at its own shape on surface-1. The sorts' own
    6px sides make up the 16. */
-.home-tiles-sorts { gap: 4px; }
+.home-tiles-sorts { gap: 10px; }
 .home-tiles-sort-by { margin-right: 6px; }
 #app .home-tile:hover { border-color: var(--hairline-mid); }
 #app .home-tile.is-picked { background: var(--fill-2); border-color: var(--edge); }
@@ -3188,7 +3189,7 @@ body:has(.desk-stack.is-landing) .dialog-backdrop { background: var(--overlay); 
 .home-project-item.is-drop-target > .home-list-row { box-shadow: inset 0 0 0 2px var(--accent); }
 
 /* A dragged document's projects, rows under Projects (Walkthru's ProjectDropList, KAL-1001 A42). */
-.home-rail-drop { display: grid; align-content: start; gap: 2px; max-height: min(50vh, 360px); margin: 0 0 4px 14px; overflow-y: auto; animation: home-pop-in var(--motion-menu) var(--ease-out); }
+.home-rail-drop { display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; box-sizing: border-box; min-width: 0; gap: 2px; max-height: min(50vh, 360px); margin: 0 0 4px 14px; overflow-y: auto; animation: home-pop-in var(--motion-menu) var(--ease-out); }
 .home-rail-drop-row { display: flex; align-items: center; gap: 7px; box-sizing: border-box; min-height: 28px; padding: 0 8px; border-radius: 6px; color: var(--ink-body); font-size: 12px; transition: background-color var(--motion-state) var(--ease-out), color var(--motion-state) var(--ease-out); }
 .home-rail-drop-row > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .home-rail-drop-row .ic { flex: none; color: var(--ink-muted); }
@@ -3221,13 +3222,14 @@ li.home-row.is-dragging { opacity: .5; }
 
 /* KAL-1001. Under a name: "File pending", and how many Blocks (Survey's "24 marks"); beside it, the mark
    of a file kept on this device to use offline. */
-:is(.home-row-note, .home-file-count) { display: block; margin-top: 2px; color: var(--ink-muted); font-size: 11px; font-weight: 400; line-height: 1.3; }
+.home-file-count { grid-column: 1 / -1; margin-top: 1px; color: var(--ink-muted); font-size: 11px; font-weight: 400; line-height: 1.3; }
+.home-row-main .landing-row-name:has(> .home-file-count) { display: grid; grid-template-columns: minmax(0, max-content) minmax(0, max-content); align-content: center; justify-content: start; row-gap: 0; padding-block: 0; }
 .home-offline-badge { display: inline-flex; flex: none; margin-left: 6px; color: var(--ink-muted); vertical-align: -1px; }
 
 /* A drop-down in a Home dialog (Survey's ValueSelect as a field, home-select.ts). */
-.home-select { position: relative; display: block; }
-.home-select > select { position: absolute; inset: 0; width: 100%; opacity: 0; pointer-events: none; }
-.home-select-btn {
+.home-value { position: relative; display: block; }
+.home-value > select { position: absolute; inset: 0; width: 100%; visibility: hidden; }
+.home-value-btn {
   position: relative;
   display: flex;
   align-items: center;
@@ -3246,29 +3248,29 @@ li.home-row.is-dragging { opacity: .5; }
   cursor: pointer;
   transition: background-color var(--motion-state) var(--ease-out);
 }
-.home-select-btn > .home-select-word { flex: 1; min-width: 0; overflow: hidden; line-height: 1.3; text-overflow: ellipsis; white-space: nowrap; }
-.home-select-btn > .ic { flex: none; color: var(--ink-muted); }
-@media (hover: hover) { .home-select-btn:not(:disabled):hover { background: var(--fill-2); } }
-.home-select-btn:not(:disabled):active { background: var(--pressed); transition: none; }
-.home-select-btn:disabled { color: var(--ink-off); cursor: not-allowed; }
-.home-select-btn:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
-.home-menu.home-select-menu { z-index: 4400; max-height: min(320px, 45dvh); }
-.home-select-option { position: relative; display: block; width: 100%; min-height: 28px; margin: 0; padding: 4px 10px; border: 0; border-radius: 4px; background: transparent; color: var(--ink); font: 500 13px/1.35 var(--font-ui); text-align: left; overflow-wrap: anywhere; cursor: pointer; transition: background-color var(--motion-state) var(--ease-out); }
-.home-select-option[aria-selected="true"] { background: var(--fill-2); }
-@media (hover: hover) { .home-select-option:not([aria-selected="true"]):hover { background: var(--fill); } }
-.home-select-option:active { background: var(--pressed); transition: none; }
-.home-select-option:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
+.home-value-btn > .home-value-word { flex: 1; min-width: 0; overflow: hidden; line-height: 1.3; text-overflow: ellipsis; white-space: nowrap; }
+.home-value-btn > .ic { flex: none; color: var(--ink-muted); }
+@media (hover: hover) { .home-value-btn:not(:disabled):hover { background: var(--fill-2); } }
+.home-value-btn:not(:disabled):active { background: var(--pressed); transition: none; }
+.home-value-btn:disabled { color: var(--ink-off); cursor: not-allowed; }
+.home-value-btn:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
+.home-menu.home-value-menu { z-index: 4400; max-height: min(320px, 45dvh); }
+.home-value-option { position: relative; display: block; width: 100%; min-height: 28px; margin: 0; padding: 4px 10px; border: 0; border-radius: 4px; background: transparent; color: var(--ink); font: 500 13px/1.35 var(--font-ui); text-align: left; overflow-wrap: anywhere; cursor: pointer; transition: background-color var(--motion-state) var(--ease-out); }
+.home-value-option[aria-selected="true"] { background: var(--fill-2); }
+@media (hover: hover) { .home-value-option:not([aria-selected="true"]):hover { background: var(--fill); } }
+.home-value-option:active { background: var(--pressed); transition: none; }
+.home-value-option:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
 
 /* New blank document (Survey's NewDocumentDialog): fields 14px apart. */
 .home-create { z-index: 4300; }
 .home-create .home-dialog-body { display: flex; flex-direction: column; gap: 14px; padding-top: 2px; }
-.home-create label { display: block; }
+.home-create label { display: block; margin: 0; }
 .home-create .field-error { display: block; margin-top: 6px; color: var(--error-text); font-size: 12px; }
 .home-dialog-hint { margin: 6px 0 0; color: var(--ink-muted); font-size: 11px; line-height: 1.4; }
 .home-import-open-row { margin-top: 10px; }
 
 /* A phone shows its own list. */
 @media (max-width: 767px), (max-device-width: 599px), (max-device-height: 599px) {
-  .home-select > select { position: static; height: 44px; padding: 0 10px; border: 1px solid var(--edge); border-radius: 6px; opacity: 1; background: var(--fill); color: var(--ink); pointer-events: auto; }
-  .home-select-btn { display: none; }
+  .home-value > select { position: static; height: 44px; padding: 0 10px; border: 1px solid var(--edge); border-radius: 6px; background: var(--fill); color: var(--ink); visibility: visible; }
+  .home-value-btn, .home-row .home-file-count { display: none; }
 }

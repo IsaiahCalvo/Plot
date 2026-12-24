@@ -16,19 +16,19 @@ function esc(value: string): string {
 /** `select` is the <select> as it would stand alone; `label` names it for a screen reader. */
 export function homeSelectHtml(select: string, label: string): string {
   watch();
-  return `<span class="home-select" data-home-select-field>${select.replace("<select ", `<select aria-label="${esc(label)}" `)}<button type="button" class="home-select-btn" aria-haspopup="listbox" aria-expanded="false" data-label="${esc(label)}"><span class="home-select-word"></span>${icon("sChevDown", 10)}</button></span>`;
+  return `<span class="home-value" data-home-select-field>${select.replace("<select ", `<select aria-label="${esc(label)}" `)}<button type="button" class="home-value-btn" aria-haspopup="listbox" aria-expanded="false" data-label="${esc(label)}"><span class="home-value-word"></span>${icon("sChevDown", 10)}</button></span>`;
 }
 
 const fieldOf = (el: Element | null) => el?.closest<HTMLElement>("[data-home-select-field]") ?? null;
-const listOf = (field: HTMLElement) => field.querySelector<HTMLElement>(".home-select-menu:not(.is-leaving)");
+const listOf = (field: HTMLElement) => field.querySelector<HTMLElement>(".home-value-menu:not(.is-leaving)");
 
 /** Write the picked option's words on each button; call it after a paint or when the options change. */
 export function syncHomeSelects(root: ParentNode = document): void {
   for (const field of root.querySelectorAll<HTMLElement>("[data-home-select-field]")) {
     const select = field.querySelector("select")!;
-    const button = field.querySelector<HTMLButtonElement>(".home-select-btn")!;
+    const button = field.querySelector<HTMLButtonElement>(".home-value-btn")!;
     const word = select.selectedOptions[0]?.textContent ?? "";
-    button.querySelector(".home-select-word")!.textContent = word;
+    button.querySelector(".home-value-word")!.textContent = word;
     button.setAttribute("aria-label", `${button.dataset.label}: ${word}`);
     button.disabled = select.disabled;
   }
@@ -36,7 +36,7 @@ export function syncHomeSelects(root: ParentNode = document): void {
 
 function close(field: HTMLElement, refocus: boolean): void {
   const menu = listOf(field);
-  const button = field.querySelector<HTMLButtonElement>(".home-select-btn")!;
+  const button = field.querySelector<HTMLButtonElement>(".home-value-btn")!;
   button.setAttribute("aria-expanded", "false");
   if (menu) {
     menu.classList.add("is-leaving");
@@ -50,13 +50,13 @@ function close(field: HTMLElement, refocus: boolean): void {
 
 function open(field: HTMLElement): void {
   const select = field.querySelector("select")!;
-  const button = field.querySelector<HTMLButtonElement>(".home-select-btn")!;
+  const button = field.querySelector<HTMLButtonElement>(".home-value-btn")!;
   const menu = document.createElement("div");
-  menu.className = "home-menu home-select-menu";
+  menu.className = "home-menu home-value-menu";
   menu.setAttribute("role", "listbox");
   menu.setAttribute("aria-label", button.dataset.label ?? "");
   menu.innerHTML = [...select.options].map((option, index) =>
-    `<button type="button" role="option" tabindex="-1" class="home-select-option" data-index="${index}" aria-selected="${option.selected}">${esc(option.textContent ?? "")}</button>`).join("");
+    `<button type="button" role="option" tabindex="-1" class="home-value-option" data-index="${index}" aria-selected="${option.selected}">${esc(option.textContent ?? "")}</button>`).join("");
   const box = button.getBoundingClientRect();
   menu.style.width = `${box.width}px`;
   field.append(menu);
@@ -78,7 +78,7 @@ function watch(): void {
     const target = event.target instanceof Element ? event.target : null;
     const field = fieldOf(target);
     if (!field || !target) return;
-    const option = target.closest<HTMLElement>(".home-select-option");
+    const option = target.closest<HTMLElement>(".home-value-option");
     if (option) {
       const select = field.querySelector("select")!;
       const index = Number(option.dataset.index);
@@ -87,7 +87,7 @@ function watch(): void {
       select.selectedIndex = index;
       select.dispatchEvent(new Event("change", { bubbles: true }));
       syncHomeSelects(field.parentElement ?? document);
-    } else if (target.closest(".home-select-btn")) {
+    } else if (target.closest(".home-value-btn")) {
       if (listOf(field)) close(field, true);
       else open(field);
     }
@@ -109,7 +109,7 @@ function watch(): void {
       }
       return;
     }
-    const rows = [...menu.querySelectorAll<HTMLElement>(".home-select-option")];
+    const rows = [...menu.querySelectorAll<HTMLElement>(".home-value-option")];
     const at = rows.indexOf(document.activeElement as HTMLElement);
     if (event.key === "Escape" || event.key === "Tab") {
       stop();

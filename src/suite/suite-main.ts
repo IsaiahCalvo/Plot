@@ -379,7 +379,7 @@ export async function copyHere(jobId: string, thenOpen = false, quiet = false): 
       const reply = await fetch("/api/plots/save", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ jobFolder: folder, fileName: job.fileName.toLowerCase().endsWith(".plt") ? folderFor(job.fileName) : `${folderFor(job.name)}.plt`, document, create: true }),
+        body: JSON.stringify({ jobFolder: folder, fileName: job.fileName.toLowerCase().endsWith(".plt") ? folderFor(job.fileName) : `${folderFor(job.name)}.plt`, document, create: true, ...(older || !job.revision ? {} : { revision: job.revision }) }),
       });
       if (reply.status === 409) continue;
       if (!reply.ok) {

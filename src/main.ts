@@ -1657,7 +1657,7 @@ async function moveCopyFiles(paths: readonly string[], kind: "move" | "copy", pr
         saveLabelBook(next);
       }
     }
-    forgetTab(path);
+    renameTab(path, { path: to, name });
     if (landingView.picked === path) landingView.picked = to;
   }
   return going.length;

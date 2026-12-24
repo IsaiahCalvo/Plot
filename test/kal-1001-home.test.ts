@@ -167,3 +167,35 @@ describe("words and controls", () => {
     expect(draw).toContain('.desk[data-tool="text"]:not(.landing)');
   });
 });
+
+describe("A41: a row drags right after a search", () => {
+  const press = async (draggable: boolean) => {
+    vi.resetModules();
+    const on = new Map<string, ((event: unknown) => void)[]>();
+    const search = { contains: () => false };
+    const field = { matches: () => true, closest: () => search, blur: vi.fn() };
+    vi.stubGlobal("window", { addEventListener: (kind: string, run: (event: unknown) => void) => on.set(kind, [...(on.get(kind) ?? []), run]), removeEventListener: () => undefined, setTimeout, clearTimeout });
+    vi.stubGlobal("Element", class {});
+    vi.stubGlobal("document", { activeElement: field });
+    const target = Object.assign(new (globalThis.Element as unknown as new () => object)(), { closest: (sel: string) => (draggable && sel.includes("draggable") ? {} : null) });
+    const { watchHomeTyping } = await import("../src/shell/home-typing.ts");
+    watchHomeTyping();
+    const send = (type: string) => {
+      const event = { type, button: 0, target, pointerId: 1, preventDefault: vi.fn(), stopImmediatePropagation: vi.fn() };
+      for (const run of [...(on.get(type) ?? [])]) run(event);
+      return event;
+    };
+    const events = { down: send("pointerdown"), mouse: send("mousedown"), click: send("click") };
+    vi.unstubAllGlobals();
+    return { ...events, field };
+  };
+  it("the press ends the typing and its click is spent, but the browser may start the drag", async () => {
+    const row = await press(true);
+    expect(row.field.blur).toHaveBeenCalled();
+    expect(row.down.preventDefault).not.toHaveBeenCalled();
+    expect(row.mouse.preventDefault).not.toHaveBeenCalled();
+    expect(row.click.preventDefault).toHaveBeenCalled();
+    const other = await press(false);
+    expect(other.mouse.preventDefault).toHaveBeenCalled();
+  });
+});
