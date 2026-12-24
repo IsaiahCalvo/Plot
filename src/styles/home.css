@@ -3241,15 +3241,15 @@ li.home-row.is-dragging { opacity: .5; }
 }
 .home-value-btn > .home-value-word { flex: 1; min-width: 0; overflow: hidden; line-height: 1.3; text-overflow: ellipsis; white-space: nowrap; }
 .home-value-btn > .ic { flex: none; color: var(--ink-muted); }
-@media (hover: hover) { .home-value-btn:not(:disabled):hover { background: var(--fill-2); } }
-.home-value-btn:not(:disabled):active { background: var(--pressed); transition: none; }
+@media (hover: hover) { .home-value-btn:not(:disabled):hover { background: var(--fill-2); --press-fill: var(--pressed-2); } }
+.home-value-btn:not(:disabled):active { background: var(--press-fill, var(--pressed)); transition: none; }
 .home-value-btn:disabled { color: var(--ink-off); cursor: not-allowed; }
 .home-value-btn:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
 .home-menu.home-value-menu { z-index: 4400; max-height: min(320px, 45dvh); }
 .home-value-option { position: relative; display: block; width: 100%; min-height: 28px; margin: 0; padding: 4px 10px; border: 0; border-radius: 4px; background: transparent; color: var(--ink); font: 500 13px/1.35 var(--font-ui); text-align: left; overflow-wrap: anywhere; cursor: pointer; transition: background-color var(--motion-state) var(--ease-out); }
-.home-value-option[aria-selected="true"] { background: var(--fill-2); }
+.home-value-option[aria-selected="true"] { background: var(--fill-2); --press-fill: var(--pressed-2); }
 @media (hover: hover) { .home-value-option:not([aria-selected="true"]):hover { background: var(--fill); } }
-.home-value-option:active { background: var(--pressed); transition: none; }
+.home-value-option:active { background: var(--press-fill, var(--pressed)); transition: none; }
 .home-value-option:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
 
 /* New blank document (Survey's NewDocumentDialog): fields 14px apart. */
