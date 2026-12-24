@@ -2061,6 +2061,7 @@ html[data-status-off~="sum"] .sc-stat[data-stat="sum"] {
 .sc-card[aria-pressed="true"] {
   border-color: var(--hairline-strong);
   background: var(--fill-2);
+  --press-fill: var(--pressed-2);
   /* The open Schedule's card does nothing more on a click, so it loses the hand (tester C#21). */
   cursor: default;
 }
@@ -3193,6 +3194,7 @@ button.sc-sync:hover > span {
 
 .sl-row[aria-current="true"] {
   background: var(--fill-2);
+  --press-fill: var(--pressed-2);
   color: var(--ink);
   font-weight: var(--weight-medium);
 }
@@ -3332,6 +3334,7 @@ button.sc-sync:hover > span {
 .nl-row.is-picked,
 .nl-row:focus-within {
   background: var(--fill-2);
+  --press-fill: var(--pressed-2);
 }
 
 .nl-num,

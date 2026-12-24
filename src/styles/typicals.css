@@ -127,6 +127,7 @@
 
 .ty-row[aria-pressed="true"] {
   background: var(--fill-2);
+  --press-fill: var(--pressed-2);
   color: var(--ink);
   font-weight: var(--weight-medium);
 }
