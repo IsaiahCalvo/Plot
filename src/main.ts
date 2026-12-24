@@ -46,6 +46,7 @@ import { projectDropListHtml, readProjectOrder, writeProjectOrder } from "./shel
 import { countHtml, homeCount, accountInitials, accountMenuHtml, accountMenuState, accountName, avatarFill, sectionMenuState, setAccountMenu, setSectionMenu, bindHomeLibrary, homeProjects, toggleHomeLabels, LOCAL_DRAWINGS, localGroupFolder, homeProjectId, homeProjectMessage, homeLibraryCountText, homeTypicalsHtml, projectsHtml, type HomeDestination } from "./shell/home.ts";
 import { listProjectMembers } from "./suite/suite-account.ts";
 import { archiveDir, archiveMatches, bulkMenuHtml, docName, editedDate, formatSize, homeLoadErrorHtml, phoneMetaText, projectTeam, setProjectTeam, teamHtml } from "./shell/home-docs.ts";
+import { jobBack } from "./shell/job-back.ts";
 import { bindSwipeRows, isPhone as isPhoneHome, openDetailsSheet, pushBackLayer, showMenuHtml, type SwipeAction } from "./shell/home-phone.ts";
 import { previewSlotHtml } from "./shell/home-preview.ts";
 import { DOCS_VIEWS, docsNavHasActive, docsNavOpenNow, docsViewCounts, inDocsView, PHONE_DEVICE_QUERY, previewPaneFits, readDocsView, toggleDocsNav, type DocsView } from "./shell/home-docs-nav.ts";
@@ -4085,14 +4086,33 @@ function writeSession(): void {
       selectedSheetId: state.selectedSheetId,
     }),
   );
-  if (landingView.projectId && window.history.state?.projectDocument !== state.openPath) {
+  if (!isPhoneHome()) {
+    browserBack ??= jobBack({
+      openPath: () => (state.document ? state.openPath : null),
+      goHome: returnToHome,
+      open: openExisting,
+      homeUrl: () => {
+        const url = new URL(window.location.href);
+        if (landingView.projectId) url.searchParams.set("project", landingView.projectId);
+        else url.searchParams.delete("project");
+        return url.href;
+      },
+    });
+    browserBack.sync(landingView.projectId ? state.openPath : undefined);
+  } else if (landingView.projectId && window.history.state?.projectDocument !== state.openPath) {
     window.history.replaceState({ projectDocument: state.openPath }, "");
   }
 }
 
+/** The browser's Back from a job, on a computer. A phone's Back closes Home's sheets (home-phone.ts). */
+let browserBack: ReturnType<typeof jobBack> | undefined;
+
 async function api<T extends object>(url: string, init?: RequestInit): Promise<T> {
   const response = await fetch(url, init);
-  const body = (await response.json()) as T | ErrorResponse;
+  // A web page came back where Plot's own answer should be: the program that keeps the jobs isn't running.
+  const body = (await response.json().catch(() => {
+    throw Object.assign(new Error("Plot can't read your jobs right now. Reload the page to try again."), { status: response.status });
+  })) as T | ErrorResponse;
   if (!response.ok) {
     const message = "error" in body ? body.error : `The Plot server answered ${response.status}`;
     throw Object.assign(new Error(message), { status: response.status, body });
