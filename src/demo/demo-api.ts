@@ -5,6 +5,7 @@
  * on first visit (or after `?reset`), and Issue also shows the PDF on screen
  * because the host may block downloads.
  */
+import { LOCKED_REFUSAL, lockId, lockOf } from "../shell/home-locks.ts";
 import { APPEARANCE_KEY } from "../shell/appearance.ts";
 import { notesLibraryRoute, type NotesLibraryStore } from "../document/notes-library-api.ts";
 import { jobTemplatesRoute, JobTemplateError, type JobTemplateStore } from "../document/job-template-api.ts";
@@ -617,6 +618,7 @@ async function handle(url: string, init?: RequestInit): Promise<Response> {
     }
     const suite = input.link === null ? null : parseSuiteLink(input.link);
     if (input.link !== null && !suite) return json(400, { error: "That Project link is damaged. Pick the Project again." });
+    if (isLocked(document)) return lockedReply();
     const { suite: _old, ...project } = document.project;
     const revision = nextRev();
     putJobs({ [path]: { document: { ...document, project: suite ? { ...project, suite } : project }, revision } });
@@ -666,6 +668,7 @@ async function handle(url: string, init?: RequestInit): Promise<Response> {
       if (!store[path]) return json(409, { error: `${fileName} is no longer in the job folder. Someone moved, renamed or deleted it outside Plot.`, code: "missing" });
       if ((revs[path] ?? "seed") !== b.baseRevision) return json(409, { error: `${fileName} changed in another window since this one last saved.`, code: "stale" });
     }
+    if (store[path] && isLocked(store[path]!)) return lockedReply();
     if (store[path]) keepBackup(path, store[path]!);
     const revision = nextRev();
     putJobs({ [path]: { document, revision } });
@@ -701,6 +704,7 @@ async function handle(url: string, init?: RequestInit): Promise<Response> {
     const to = `${from.split("/")[0]}/${fileNameFor(String(b.name))}`;
     const revs = readRevs();
     if (!store[from]) return json(409, { error: `${from.split("/")[1]} is not in this browser.`, code: "missing" });
+    if (isLocked(store[from]!)) return lockedReply();
     if (typeof b.baseRevision === "string" && (revs[from] ?? "seed") !== b.baseRevision) return json(409, { error: "This job changed in another window since this one last saved.", code: "stale" });
     if (to !== from && store[to]) return json(409, { error: `${to.split("/")[1]} already exists in this job folder. Pick another name.`, code: "exists" });
     const revision = nextRev();
@@ -715,6 +719,7 @@ async function handle(url: string, init?: RequestInit): Promise<Response> {
     const b = await body(init);
     const found = (readBackups()[String(b.path)] ?? []).find((item) => item.file === b.backup);
     if (!found) return json(404, { error: "That is not one of this job's backups" });
+    if (isLocked(found.document)) return lockedReply();
     const revision = nextRev();
     putJobs({ [String(b.path)]: { document: found.document, revision } });
     return json(200, { document: found.document, path: b.path, revision });
@@ -740,6 +745,10 @@ async function handle(url: string, init?: RequestInit): Promise<Response> {
   if (url.startsWith("/api/map/")) return json(503, { error: NO_LOCAL_APP });
   return json(404, { error: "Plot can't find that" });
 }
+
+/** A locked document takes no save, rename or new Project (KAL-1001), whichever tab asks. */
+const isLocked = (document: PlotDocument): boolean => lockOf(lockId(document.project)) !== null;
+const lockedReply = (): Response => json(423, { error: LOCKED_REFUSAL, code: "locked" });
 
 /** The last PDF the desk handed the browser to download, and the last one shown. */
 let lastPdf: { bytes: Uint8Array; at: number } | null = null;

@@ -30,5 +30,5 @@ it("counts the archived items the search finds", () => {
 it("says New / Import opens a dialog, and what Export list gives", () => {
   const html = renderLandingDeskHtml({ destination: "documents", plots });
   expect(html).toMatch(/data-empty-create aria-haspopup="dialog"/);
-  expect(html).toContain("Export the drawing list as a CSV");
+  expect(html).toContain("Export the list as a CSV");
 });

@@ -480,9 +480,11 @@
   color: inherit;
   font: inherit;
   cursor: pointer;
+  transition: background-color var(--motion-state) var(--ease-out), color var(--motion-state) var(--ease-out);
 }
 
-#app .home-col-sort:hover { background: transparent; color: var(--ink); }
+@media (hover: hover) { #app .home-col-sort:hover { background: var(--fill); color: var(--ink); } }
+#app .home-col-sort:active { background: var(--pressed); color: var(--ink); transition: none; }
 #app .home-col-sort[aria-pressed="true"] { color: var(--ink); }
 #app .home-col-sort:focus-visible { outline: 2px solid var(--focus); outline-offset: 0; }
 
@@ -1765,11 +1767,16 @@
 .home-head-actions .home-search:is(:hover, :focus-within),
 .home-detail-actions .home-search:is(:hover, :focus-within) { border-color: var(--edge); }
 .home-head-actions .home-search:focus-within,
-.home-detail-actions .home-search:focus-within { outline: 2px solid var(--focus); outline-offset: 1px; }
+.home-detail-actions .home-search:focus-within { outline: 2px solid color-mix(in srgb, var(--focus) 70%, transparent); outline-offset: 1px; }
 .home-head-actions .home-search input,
 .home-detail-actions .home-search input { font-size: 12px; text-overflow: ellipsis; }
 .home-head-actions .home-search input::placeholder,
 .home-detail-actions .home-search input::placeholder { color: var(--ink-muted); font-size: 12px; }
+/* The search's own clear button, in place of the browser's. */
+.home-head-search input::-webkit-search-cancel-button { display: none; }
+#app .home-search .home-search-clear { flex: none; width: 20px; height: 20px; margin: 0 -4px 0 0; color: var(--ink-muted); }
+#app .home-search .home-search-clear[hidden] { display: none; }
+#app .home-search .home-search-clear > .ic { width: 12px; height: 12px; }
 .home-search-key {
   flex: none;
   padding: 1px 5px;
@@ -2085,7 +2092,7 @@
   background: var(--desk);
 }
 .home-label-pop-field:focus-within { border-color: var(--accent); }
-.home-label-pop-field input { flex: 1; min-width: 0; border: 0; outline: 0; background: transparent; color: var(--ink); font: 13px var(--font-ui); }
+#app .home-label-pop-field input, .home-label-pop-field input { flex: 1; min-width: 0; padding: 0; border: 0; outline: 0; background: transparent; color: var(--ink); font: 13px var(--font-ui); }
 .home-label-pop-field input::placeholder { color: var(--ink-muted); }
 .home-label-pop-field .home-icon-btn {
   display: inline-grid;
@@ -2431,7 +2438,7 @@
   pointer-events: none;
 }
 /* S5: the label field takes the focus ring, not the accent. */
-.home-label-pop-field:focus-within { border-color: var(--edge); outline: 2px solid var(--focus); outline-offset: 1px; }
+.home-label-pop-field:focus-within { border-color: var(--edge); outline: 2px solid color-mix(in srgb, var(--focus) 70%, transparent); outline-offset: 1px; }
 
 /* P48-P51: Tiles. Sorts 16px apart; a picked tile on surface-3 with the
    strong line; no hover edge; the page at its own shape on surface-1. The sorts' own
@@ -2439,7 +2446,7 @@
 .home-tiles-sorts { gap: 4px; }
 .home-tiles-sort-by { margin-right: 6px; }
 #app .home-tile:hover { border-color: var(--hairline-mid); }
-#app .home-tile.is-picked { background: var(--fill-2); border-color: var(--hairline-strong); }
+#app .home-tile.is-picked { background: var(--fill-2); border-color: var(--edge); }
 .home-tile-thumb { background: var(--desk); }
 .home-tile-thumb .home-thumb { width: 100%; height: 100%; border: 0; border-radius: 0; background: transparent; }
 /* The page fills the tile's width, as Survey's, its own 1px edge round it. */
@@ -2547,6 +2554,7 @@
   font-size: 12px;
   line-height: 1.4;
 }
+.home-device-note[hidden] { display: none; }
 .home-device-note > .ic { flex: none; width: 14px; height: 14px; }
 .home-device-note > span { flex: 1; min-width: 0; }
 /* The shared list that didn't load: the same card, between the head and the page. */
@@ -2559,8 +2567,8 @@
 
 /* P13, P14: Home's toasts, Survey's ToastHost: a stack at the bottom centre,
    24px up; panel, a line, 13/500 words, 9px 14px, 8px corners; in it rises
-   8px, out it fades as it drops 4px. The Undo toast (UndoToast.css) sits 8px
-   up on its own, and lifts the stack over it. */
+   8px, out it fades as it drops 4px. The Undo toast stands on the same 24px,
+   and lifts the stack over it. */
 .home-toast-stack {
   position: fixed;
   bottom: calc(24px + env(safe-area-inset-bottom));
@@ -2573,8 +2581,8 @@
   translate: -50% 0;
   pointer-events: none;
 }
-.home-toast-stack.is-undo { bottom: calc(8px + env(safe-area-inset-bottom)); z-index: 4200; }
-html[data-home-undo-open] .home-toast-stack:not(.is-undo) { bottom: calc(68px + env(safe-area-inset-bottom)); }
+.home-toast-stack.is-undo { z-index: 4200; }
+html[data-home-undo-open] .home-toast-stack:not(.is-undo) { bottom: calc(84px + env(safe-area-inset-bottom)); }
 .home-toast {
   display: flex;
   align-items: center;
@@ -2807,8 +2815,8 @@ a.home-dialog-btn { display: inline-flex; align-items: center; box-sizing: borde
 
 /* Move or copy: Survey's MoveCopyModal (BulkModals.jsx). Its head and its body are divided by a line; the
    projects are rows in one frame, the picked one a surface step with the accent down its left edge. */
-.home-dialog-eyebrow { color: var(--ink-muted); font-size: 11px; font-weight: 600; line-height: 1.4; }
-.home-dialog-eyebrow + .home-dialog-title { margin-top: 4px; font-size: 17px; overflow-wrap: anywhere; }
+.home-dialog-eyebrow { color: var(--ink-muted); font-size: 11px; font-weight: 600; line-height: 1.25; }
+.home-dialog-eyebrow + .home-dialog-title { margin-top: 4px; font-size: 17px; line-height: 1.25; overflow-wrap: anywhere; }
 .home-move-copy > .home-dialog-head { padding: 16px 18px 14px; border-bottom: 1px solid var(--hairline-mid); }
 .home-move-copy > .home-dialog-body { display: flex; flex-direction: column; gap: 14px; padding: 16px 18px; }
 /* Survey's ButtonGroup: one outline, a hairline between, the chosen one a surface step in 600. */
@@ -2837,7 +2845,7 @@ a.home-dialog-btn { display: inline-flex; align-items: center; box-sizing: borde
 .home-pick-explain { margin: 0; color: var(--ink-muted); font-size: 11px; line-height: 1.4; }
 .home-pick-error { margin: 0; color: var(--error-text); font-size: 12px; line-height: 1.4; }
 .home-pick-label { margin-bottom: 8px; color: var(--ink-muted); font-size: 11px; font-weight: 600; line-height: 1.4; }
-.home-pick-list { max-height: 200px; overflow-y: auto; border: 1px solid var(--hairline-mid); border-radius: 6px; }
+.home-pick-list { box-sizing: border-box; min-height: 96px; max-height: 200px; overflow-y: auto; border: 1px solid var(--hairline-mid); border-radius: 6px; }
 .home-pick-row {
   display: block;
   width: 100%;
@@ -2858,6 +2866,10 @@ a.home-dialog-btn { display: inline-flex; align-items: center; box-sizing: borde
 .home-pick-row:disabled { color: var(--ink-off); cursor: not-allowed; }
 .home-pick-row:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
 .home-pick-none { margin: 0; padding: 12px; color: var(--ink-muted); }
+.home-pick-clear { padding: 0; border: 0; border-radius: 4px; background: transparent; color: var(--ink); font: 600 12px/1.4 var(--font-ui); text-decoration: underline; cursor: pointer; }
+@media (hover: hover) { .home-pick-clear:hover { color: var(--ink-body); } }
+.home-pick-clear:active { color: var(--ink-muted); }
+.home-pick-clear:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
 /* Documents on the move (Survey's makeDocumentDragGhost): stacked name cards and a count. */
 .home-drag-ghost { position: fixed; top: -1000px; left: -1000px; z-index: -1; width: 340px; height: 64px; pointer-events: none; }
 .home-drag-card {
@@ -3061,7 +3073,7 @@ a.home-dialog-btn { display: inline-flex; align-items: center; box-sizing: borde
 .home-bulk-fill { flex: 1 !important; min-height: 0; }
 .home-bulk-actions { display: grid; flex: none; gap: 2px; margin: 14px -6px 0; }
 #app .home-bulk-actions .home-menu-item { min-height: 32px; }
-#app :is(.home-bulk-actions, .home-bulk-menu) .home-menu-item[aria-disabled="true"] { color: var(--ink-muted); cursor: not-allowed; }
+#app :is(.home-bulk-actions, .home-menu) .home-menu-item[aria-disabled="true"] { color: var(--ink-muted); cursor: not-allowed; }
 
 /* A name too long for its row ends in an ellipsis on a desk, as Survey's list does (KAL-988); on a
    phone it keeps both ends (Survey issue 2709). The name is drawn as its head and its end. */
@@ -3097,27 +3109,26 @@ a.home-dialog-btn { display: inline-flex; align-items: center; box-sizing: borde
 .home-drop-veil small { color: var(--ink-muted); font-size: 12px; font-weight: 400; }
 .home-drop-veil .ic { width: 24px; height: 24px; stroke-width: 1.5; }
 
-/* P61: Archive on the Documents ledger: check 32, picture 54, File, Type 96, Archived 110, the ⋯ column 36. */
+/* P61: Archive on the Documents ledger: check 32, picture 54, File, Type 96, Archived 110,
+   Days remaining 168, the ⋯ column 36. */
 .home-archive-grid,
-#app .home-archive-grid { grid-template-columns: 32px 54px minmax(160px, 2fr) 96px 110px 36px; }
+#app .home-archive-grid { grid-template-columns: 32px 54px minmax(160px, 2fr) 96px 110px 168px 36px; }
 #app .home-archive-grid { column-gap: 0; padding: 0 0 0 2px; }
-.home-archive .home-row.is-grid { grid-template-columns: 32px 54px minmax(160px, 2fr) 96px 110px 36px; }
+.home-archive .home-row.is-grid { grid-template-columns: 32px 54px minmax(160px, 2fr) 96px 110px 168px 36px; }
 .home-archive .home-row-check { grid-column: 1; }
 :is(.home-row-main, .home-cols).home-archive-grid > .home-c-file { padding: 12px 14px; }
 .home-cols.home-archive-grid > .home-c-file { padding: 0 14px; }
 .home-row-main.home-archive-grid > .home-c-type { color: var(--ink-body); font-size: 12px; }
-.home-row-main.home-archive-grid > .home-c-archived { color: var(--ink-body); font-size: 11px; }
+.home-row-main.home-archive-grid > :is(.home-c-archived, .home-c-days) { color: var(--ink-body); font-size: 11px; }
 .home-archive-grid > :is(.home-c-thumb, .home-c-check) { display: flex; align-items: center; justify-content: center; }
-/* The column heads sort, so on a desk the menu would be the same two sorts again (Survey's design review
-   2026-10-27); a phone has no heads and keeps it. */
-.home-archive-sort { position: relative; display: none; }
-#app .home-bulk-bar .home-archive-act,
-#app .home-head-actions .home-archive-sort > .p-btn { height: 28px; min-height: 28px; gap: 6px; padding: 0 8px; border: 1px solid var(--edge); border-radius: 6px; font-size: 11px; font-weight: 600; }
+/* "All types" stands by the search, as Survey's; a phone, which has no heads, gets Sort by in it too. */
+.home-archive-sort { position: relative; }
+#app .home-head-actions .home-archive-sort > .p-btn { height: 28px; min-height: 28px; gap: 6px; padding: 0 8px; border: 1px solid var(--edge); border-radius: 6px; font-size: 11px; font-weight: 600; white-space: nowrap; }
 #app .home-head-actions .home-archive-sort > .p-btn > .ic { width: 11px; height: 11px; }
 .home-menu-heading { padding: 6px 10px 2px; color: var(--ink-muted); font-size: 11px; font-weight: 600; }
 #app .home-preview-actions .home-archive-forever { color: var(--error-text); }
-#app .home-bulk-bar .home-archive-act { flex: none; margin-block: -3px; white-space: nowrap; }
-#app .home-bulk-bar .home-archive-act.is-forever:not(:disabled) { color: var(--error-text); }
+/* A delete that can run is red; at 0 picked it is dim, as the rest. */
+#app .home-bulk-bar .home-count-btn.is-danger:not(:disabled) { color: var(--error-text); }
 .home-dialog-strong { color: var(--ink); font-weight: 700; overflow-wrap: anywhere; }
 
 /* Archive on a phone (Survey's archive-mobile-card, hub.css 4335-4360 and 4567-4640): the same line as a
@@ -3136,9 +3147,8 @@ a.home-dialog-btn { display: inline-flex; align-items: center; box-sizing: borde
   #app .home-archive-grid > .home-c-check { grid-column: 1; grid-row: 1 / span 2; }
   #app .home-archive-grid > .home-c-thumb { grid-column: 3; grid-row: 1 / span 2; width: 52px; height: 54px; overflow: hidden; }
   #app .home-row-main.home-archive-grid > .home-c-file { grid-column: 2; grid-row: 1; padding: 0; font-size: 13px; font-weight: 700; }
-  #app .home-archive-grid > :is(.home-c-type, .home-c-archived, .home-c-more) { display: none; }
+  #app .home-archive-grid > :is(.home-c-type, .home-c-archived, .home-c-days, .home-c-more) { display: none; }
   .home-archive .home-row-check { position: absolute; top: 50%; left: 15px; transform: translate(-50%, -50%); }
-  .home-archive-sort { display: block; }
 }
 
 /* P63: Survey has no pill switch on Templates. Plot keeps its three kinds (job templates, Blocks,
@@ -3177,14 +3187,12 @@ body:has(.desk-stack.is-landing) .dialog-backdrop { background: var(--overlay); 
 .home-project-item > .home-menu { top: calc(50% + 14px); right: 12px; }
 .home-project-item.is-drop-target > .home-list-row { box-shadow: inset 0 0 0 2px var(--accent); }
 
-/* P19: a dragged document's drop list in the rail (Survey's ProjectDropList). */
-.home-rail-drop { margin: 12px 8px 0; padding: 6px; border: 1px dashed var(--edge); border-radius: 8px; background: var(--panel); animation: home-pop-in var(--motion-menu) var(--ease-out); }
-.home-rail-drop-head { padding: 4px 6px 6px; color: var(--ink-muted); font-size: 11px; font-weight: 600; }
-.home-rail-drop-row { display: flex; align-items: center; gap: 8px; height: 28px; padding: 0 8px; border-radius: 6px; color: var(--ink); font-size: 12px; }
+/* A dragged document's projects, rows under Projects (Walkthru's ProjectDropList, KAL-1001 A42). */
+.home-rail-drop { display: grid; align-content: start; gap: 2px; max-height: min(50vh, 360px); margin: 0 0 4px 14px; overflow-y: auto; animation: home-pop-in var(--motion-menu) var(--ease-out); }
+.home-rail-drop-row { display: flex; align-items: center; gap: 7px; box-sizing: border-box; min-height: 28px; padding: 0 8px; border-radius: 6px; color: var(--ink-body); font-size: 12px; transition: background-color var(--motion-state) var(--ease-out), color var(--motion-state) var(--ease-out); }
 .home-rail-drop-row > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .home-rail-drop-row .ic { flex: none; color: var(--ink-muted); }
-.home-rail-drop-row.is-drop-target { background: var(--fill-2); box-shadow: inset 0 0 0 1px var(--accent); }
-.home-rail-drop-none { margin: 0; padding: 4px 6px; color: var(--ink-muted); font-size: 12px; }
+.home-rail-drop-row.is-drop-target { outline: 2px solid var(--accent); outline-offset: -2px; background: var(--fill-2); color: var(--ink); }
 li.home-row.is-dragging { opacity: .5; }
 @media (max-device-width: 599px), (max-device-height: 599px) {
   .home-list-grip { display: none; }
@@ -3208,4 +3216,59 @@ li.home-row.is-dragging { opacity: .5; }
 #app .home-tile-main:active { background: transparent; }
 .home-list-grip:not(.is-still):active { color: var(--ink); cursor: grabbing; }
 .home-details-actions .home-details-icon[aria-disabled="true"] { color: var(--ink-off); }
-.home-filter-choice:has(input:disabled) > input:checked + .home-filter-mark { border-color: var(--ink-off); background: var(--ink-off); }
+/* A tick that is on and can't be changed keeps the accent, faded (Survey's). */
+.home-filter-choice:has(input:disabled) > input:checked + .home-filter-mark { border-color: transparent; background: color-mix(in srgb, var(--accent) 45%, var(--panel)); }
+
+/* KAL-1001. Under a name: "File pending", and how many Blocks (Survey's "24 marks"); beside it, the mark
+   of a file kept on this device to use offline. */
+:is(.home-row-note, .home-file-count) { display: block; margin-top: 2px; color: var(--ink-muted); font-size: 11px; font-weight: 400; line-height: 1.3; }
+.home-offline-badge { display: inline-flex; flex: none; margin-left: 6px; color: var(--ink-muted); vertical-align: -1px; }
+
+/* A drop-down in a Home dialog (Survey's ValueSelect as a field, home-select.ts). */
+.home-select { position: relative; display: block; }
+.home-select > select { position: absolute; inset: 0; width: 100%; opacity: 0; pointer-events: none; }
+.home-select-btn {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  height: 32px;
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 6px;
+  background: var(--fill);
+  color: var(--ink);
+  font: 500 13px/1 var(--font-ui);
+  text-align: left;
+  cursor: pointer;
+  transition: background-color var(--motion-state) var(--ease-out);
+}
+.home-select-btn > .home-select-word { flex: 1; min-width: 0; overflow: hidden; line-height: 1.3; text-overflow: ellipsis; white-space: nowrap; }
+.home-select-btn > .ic { flex: none; color: var(--ink-muted); }
+@media (hover: hover) { .home-select-btn:not(:disabled):hover { background: var(--fill-2); } }
+.home-select-btn:not(:disabled):active { background: var(--pressed); transition: none; }
+.home-select-btn:disabled { color: var(--ink-off); cursor: not-allowed; }
+.home-select-btn:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
+.home-menu.home-select-menu { z-index: 4400; max-height: min(320px, 45dvh); }
+.home-select-option { position: relative; display: block; width: 100%; min-height: 28px; margin: 0; padding: 4px 10px; border: 0; border-radius: 4px; background: transparent; color: var(--ink); font: 500 13px/1.35 var(--font-ui); text-align: left; overflow-wrap: anywhere; cursor: pointer; transition: background-color var(--motion-state) var(--ease-out); }
+.home-select-option[aria-selected="true"] { background: var(--fill-2); }
+@media (hover: hover) { .home-select-option:not([aria-selected="true"]):hover { background: var(--fill); } }
+.home-select-option:active { background: var(--pressed); transition: none; }
+.home-select-option:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
+
+/* New blank document (Survey's NewDocumentDialog): fields 14px apart. */
+.home-create { z-index: 4300; }
+.home-create .home-dialog-body { display: flex; flex-direction: column; gap: 14px; padding-top: 2px; }
+.home-create label { display: block; }
+.home-create .field-error { display: block; margin-top: 6px; color: var(--error-text); font-size: 12px; }
+.home-dialog-hint { margin: 6px 0 0; color: var(--ink-muted); font-size: 11px; line-height: 1.4; }
+.home-import-open-row { margin-top: 10px; }
+
+/* A phone shows its own list. */
+@media (max-width: 767px), (max-device-width: 599px), (max-device-height: 599px) {
+  .home-select > select { position: static; height: 44px; padding: 0 10px; border: 1px solid var(--edge); border-radius: 6px; opacity: 1; background: var(--fill); color: var(--ink); pointer-events: auto; }
+  .home-select-btn { display: none; }
+}

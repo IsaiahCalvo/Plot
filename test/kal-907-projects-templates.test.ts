@@ -47,7 +47,7 @@ describe("Projects: the page head is Survey's and never changes on a pick", () =
 
   it("holds only a Search projects box, sized as the Documents one", () => {
     const head = headOf(none);
-    expect(head).toContain('class="p-search home-search"');
+    expect(head).toContain('class="p-search home-search home-head-search"');
     expect(head).toMatch(/data-home-project-search[^>]*placeholder="Search projects"/);
     expect(head).not.toContain("data-landing-search");
     expect(head).not.toContain("data-empty-open");
@@ -179,7 +179,7 @@ describe("Templates: the switcher sits in the head, so the cards start where the
       const html = renderLandingDeskHtml({ destination });
       const head = headOf(html);
       expect(head, destination).toContain('role="tablist" aria-label="Templates"');
-      expect(head.indexOf('role="tablist"'), destination).toBeLessThan(head.indexOf('class="p-search home-search"'));
+      expect(head.indexOf('role="tablist"'), destination).toBeLessThan(head.indexOf('class="p-search home-search home-head-search"'));
       const between = html.slice(html.indexOf("</header>") + "</header>".length, html.indexOf('<div class="home-page"'));
       expect(between, destination).not.toContain("home-tabs");
     }

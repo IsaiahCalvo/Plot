@@ -69,7 +69,7 @@ describe("Home's head is one height on every page and while loading", () => {
 
   it("keeps the search in the head on every page that lists something, also while loading", () => {
     for (const name of ["documents", "documents loading", "documents empty", "projects", "a picked project", "projects loading", "templates", "blocks", "typicals"] as const) {
-      expect(headOf(pages[name]), name).toContain('class="p-search home-search"');
+      expect(headOf(pages[name]), name).toContain('class="p-search home-search home-head-search"');
     }
     expect(headOf(pages["documents loading"])).not.toMatch(/data-landing-search[^>]*disabled/);
     expect(headOf(pages["documents empty"])).toMatch(/data-landing-search[^>]*disabled/);
@@ -133,11 +133,11 @@ describe("the Documents ledger: Survey's rows, with each file's page picture", (
     const damaged = renderLandingResultsHtml([{ ...plots[0]!, damage: "Not a Plot file" }], { sort: "saved", query: "" });
     expect(damaged).toContain('class="landing-row-ic home-thumb is-icon"');
     expect(damaged).not.toContain("data-home-thumb=");
-    const remote = renderLandingResultsHtml([{ name: "Annex", path: "", projectName: "Annex", remote: { id: "j1", available: true } }], { sort: "saved", query: "" });
-    expect(remote).toContain('class="landing-row-ic home-thumb is-icon"');
-    // In the same columns as every other row, with Copy to this device in the ⋯ column.
-    expect(remote).toContain('<div class="home-row-main home-doc-grid">');
-    expect(remote).toMatch(/data-suite-copy="j1" aria-label="Copy Annex to this device"/);
+    const remote = renderLandingResultsHtml([{ name: "Annex", path: "remote:j1", projectName: "Annex", remote: { id: "j1", available: true } }], { sort: "saved", query: "" });
+    // A file kept online is a row like any other: its own picture, and its ⋯ menu (KAL-1001 A40).
+    expect(remote).toContain('data-home-thumb-key=');
+    expect(remote).toContain('<button type="button" class="home-row-main home-doc-grid"');
+    expect(remote).toContain('aria-label="More for Annex"');
   });
 
   it("shows the row's ⋯ always, 24 by 24 with a 14px glyph; the Preview's is 28 by 28 beside a 28px Open", () => {

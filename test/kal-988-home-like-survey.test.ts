@@ -175,13 +175,13 @@ describe("Archive", () => {
     for (const over of [{ previewClosed: true }, { selectMode: true }]) expect(archivePageHtml(plots, view(over))).toMatch(/has-preview is-shut[^]*<aside [^>]*inert/);
   });
 
-  it("names Restore and Delete forever in words, off until something is picked", () => {
-    expect(archiveToolsHtml(view({ selectMode: true }), 2)).toMatch(/restore-selected disabled>Restore<[^]*forever-selected disabled>Delete forever</);
+  it("shows Restore and Delete forever as the Documents bar does its own, off until something is picked", () => {
+    expect(archiveToolsHtml(view({ selectMode: true }), 2)).toMatch(/restore-selected aria-label="Restore" data-tip="Restore" disabled>[^]*is-danger" data-home-archive-forever-selected aria-label="Delete forever" data-tip="Delete forever" disabled>/);
   });
 
   it("asks once, names what goes, and holds the question while it deletes", () => {
     const ask = main.slice(main.indexOf("function deleteForever("), main.indexOf("function archiveWithUndo("));
-    expect(ask).toContain('title: "Delete forever?"');
+    expect(ask).toContain('`Delete "${docName(plots[0]!)}" forever?`');
     expect(ask).toContain('busy: "Deleting…"');
     expect(readFileSync("src/shell/home-dialog.ts", "utf8")).toContain("dialog.hold(true)");
   });

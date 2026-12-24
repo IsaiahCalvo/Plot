@@ -3132,7 +3132,8 @@ label.dock-btn {
   flex: 1 1 220px;
   min-width: 96px;
   max-width: 280px;
-  padding: 0 4px 0 10px;
+  /* Survey's tab: 10px each side, the words 19px further in, where its unsaved dot has its place. */
+  padding: 0 10px 0 29px;
   cursor: grab;
   touch-action: none;
   user-select: none;
@@ -3194,9 +3195,9 @@ label.dock-btn {
   display: grid;
   place-items: center;
   flex: none;
-  width: 20px;
-  height: 20px;
-  margin: 0 0 0 4px;
+  width: 17px;
+  height: 17px;
+  margin: 0 0 0 7px;
   padding: 0;
   border: 0;
   border-radius: var(--r-small);

@@ -30,8 +30,7 @@ export function crossAppImportUrl(projectId: string, asset: CrossAppAsset): stri
  * New / Import, Survey's (SuiteImportModal.jsx, KAL-907 round 5 P8 and
  * decision 11): a 640px DialogCard over a dim, blurred page, its × in the
  * head, a press outside closes it. The create buttons in a row with no
- * heading (Plot's own: New document, New project on Projects, Open existing
- * document…), then From your Kal Voe account (Survey / Walkthru switch, Open
+ * heading (New document, New project), then From your Kal Voe account (Survey / Walkthru switch, Open
  * Survey, the file list, the Kal Voe transfer link field), From Cloud
  * Storage, and From this device: a dashed drop zone, "Choose a file or drop
  * it here", with the kinds Plot takes under it.
@@ -42,11 +41,10 @@ function esc(value: string): string {
   return value.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;");
 }
 
-export function homeImportBodyHtml(options: { storageOnly: boolean; email: string | null; newProject: boolean; open: boolean; google: boolean; googleConnected: boolean; microsoftConnected: boolean }): string {
+export function homeImportBodyHtml(options: { storageOnly: boolean; email: string | null; open: boolean; google: boolean; googleConnected: boolean; microsoftConnected: boolean }): string {
   const create = options.storageOnly ? "" : `<section aria-label="Create in Plot"><div class="home-import-actions">
       <button type="button" class="home-dialog-btn" data-home-blank>New document</button>
-      ${options.newProject ? '<button type="button" class="home-dialog-btn" data-home-new-project>New project</button>' : ""}
-      ${options.open ? '<button type="button" class="home-dialog-btn" data-home-open>Open existing document…</button>' : ""}
+      <button type="button" class="home-dialog-btn" data-home-new-project>New project</button>
     </div></section>`;
   const account = options.storageOnly ? "" : `<section><h3>From your Kal Voe account</h3>${options.email
     ? `<div class="home-import-account">
@@ -67,10 +65,10 @@ export function homeImportBodyHtml(options: { storageOnly: boolean; email: strin
       <button type="button" class="home-dialog-btn" data-home-google${options.google ? "" : ' disabled aria-describedby="home-import-google-note"'}>${!options.google || options.googleConnected ? "" : "Connect "}Google Drive</button>
     </div>${options.google ? "" : '<p class="home-import-note" id="home-import-google-note">Sign in to Kal Voe to use Google Drive.</p>'}</section>`;
   const device = options.storageOnly ? "" : `<section><h3>From this device</h3>
-      <input type="file" accept="${HOME_IMPORT_ACCEPT}${deviceJobsImporter() ? ",.json" : ""}" hidden data-home-file-input />
+      <input type="file" accept="${HOME_IMPORT_ACCEPT}${deviceJobsImporter() ? ",.json" : ""}" multiple hidden data-home-file-input />
       <button type="button" class="home-import-drop" data-home-files aria-label="Choose a file" aria-describedby="home-import-formats">
         ${icon("sUpload", 19)}<span><strong>Choose a file</strong><span class="home-import-drop-hint"> or drop it here</span><small id="home-import-formats">${FILE_KINDS}${deviceJobsImporter() ? ", Plot jobs file (.json)" : ""}</small></span>
-      </button></section>`;
+      </button>${options.open ? '<div class="home-import-actions home-import-open-row"><button type="button" class="home-dialog-btn" data-home-open>Open existing document…</button></div>' : ""}</section>`;
   return `<div class="home-import">${create}${account}${cloud}${device}</div>`;
 }
 
@@ -97,13 +95,12 @@ export function showHomeImport(options: {
   storageOnly: boolean;
   email: string | null;
   projects: readonly { id: string; name: string; editable: boolean }[];
-  newProject: boolean;
   signIn: () => void;
   microsoft: () => void;
   open?: () => void;
   blank: () => void;
   project: () => void;
-  file: (file: File, more: number) => void;
+  files: (files: readonly File[]) => void;
   surveyPdf: (projectId: string, asset: CrossAppAsset) => Promise<void>;
   transfer?: (link: string) => boolean;
 }): void {
@@ -114,7 +111,7 @@ export function showHomeImport(options: {
     title: options.storageOnly ? "Connected Storage" : "New / Import",
     width: 640,
     className: "home-import-card",
-    bodyHtml: homeImportBodyHtml({ storageOnly: options.storageOnly, email: options.email, newProject: options.newProject, open: Boolean(options.open), google, googleConnected: googleDriveConnected(), microsoftConnected: microsoftConnected() }),
+    bodyHtml: homeImportBodyHtml({ storageOnly: options.storageOnly, email: options.email, open: Boolean(options.open), google, googleConnected: googleDriveConnected(), microsoftConnected: microsoftConnected() }),
   });
   const card = dialog.card;
   card.setAttribute("data-home-import", "");
@@ -129,7 +126,7 @@ export function showHomeImport(options: {
     if (button && googleDriveConnected()) button.textContent = "Google Drive";
   });
   card.querySelector("[data-home-microsoft]")?.addEventListener("click", () => closeThen(options.microsoft));
-  card.querySelector("[data-home-google]")?.addEventListener("click", () => closeThen(() => openGoogleDrive((file) => options.file(file, 0))));
+  card.querySelector("[data-home-google]")?.addEventListener("click", () => closeThen(() => openGoogleDrive((file) => options.files([file]))));
   const open = options.open;
   if (open) card.querySelector("[data-home-open]")?.addEventListener("click", () => closeThen(open));
   card.querySelector("[data-home-blank]")?.addEventListener("click", () => closeThen(options.blank));
@@ -138,8 +135,7 @@ export function showHomeImport(options: {
   const input = card.querySelector<HTMLInputElement>("[data-home-file-input]");
   const drop = card.querySelector<HTMLButtonElement>("[data-home-files]");
   const take = (files: readonly File[]) => {
-    const [first] = files;
-    if (first) closeThen(() => options.file(first, files.length - 1));
+    if (files.length) closeThen(() => options.files(files));
   };
   drop?.addEventListener("click", () => input?.click());
   input?.addEventListener("change", () => {
