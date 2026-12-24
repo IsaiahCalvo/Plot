@@ -3,8 +3,8 @@ import { describe, expect, it } from "vitest";
 
 // Real-user audit of Plot, batch 4 (KAL-798, Nov 17 findings).
 describe("real-user audit, batch 4", () => {
-  it("shows no click hand over a Block outside Viewport mode, where a click picks the frame", () => {
-    expect(readFileSync("src/styles/draw.css", "utf8")).toMatch(/\.desk:not\(\[data-focus="viewport"\]\) \.device-mark,[\s\S]*?cursor: default;/);
+  it("shows no click hand over a Block where a click does not pick it: not in Viewport mode and not on a plan's Page (KAL-1001)", () => {
+    expect(readFileSync("src/styles/draw.css", "utf8")).toMatch(/\.desk:not\(\[data-focus="viewport"\], \[data-picks\]\[data-focus="sheet"\]\) \.device-mark,[^{]*\{\s*cursor: default;/);
   });
 
   it("puts the Selecting Viewport chip above the frame when there is room", () => {

@@ -5,6 +5,7 @@ import { isLayerLocked } from "./layers.ts";
 import { editNoteOn } from "./notes.ts";
 import { fitNotesFrame } from "./notes-fit.ts";
 import { fitTextGeom } from "./print-text.ts";
+import type { Shape } from "./shapes.ts";
 import type { PlotDocument } from "./model.ts";
 import { allSheets, type Sheet } from "./sheet.ts";
 import { swapText, type ReplaceOptions } from "./text-replace-match.ts";
@@ -143,7 +144,7 @@ function replaceOnSheet(sheet: Sheet, hits: readonly ReplaceHit[]): Sheet {
   const byNote = new Map(hits.filter((hit) => hit.noteId).map((hit) => [hit.noteId!, hit]));
   let next = sheet;
   if (byShape.size > 0) {
-    const shapes = sheet.shapes.flatMap((shape) => {
+    const shapes = sheet.shapes.flatMap((shape): Shape[] => {
       const hit = byShape.get(shape.id);
       if (!hit) return [shape];
       const geom = shape.geom;

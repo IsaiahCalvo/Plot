@@ -209,6 +209,19 @@ export function sayAtField(field: HTMLElement, words: string, clearOf?: () => El
   tipStays = true;
 }
 
+/** The widest gap at which a tip still points at its field. */
+const NEAR_PX = 12;
+
+/** How far the field sits inside the edge of `other` that faces the tip. */
+function pastEdge(field: HTMLElement, other: Element | null, placement: "bottom-start" | "top-start" | "left-start" | "right-start"): number {
+  if (!other) return 0;
+  const at = field.getBoundingClientRect();
+  const box = other.getBoundingClientRect();
+  if (placement === "bottom-start") return box.bottom - at.bottom;
+  if (placement === "top-start") return at.top - box.top;
+  return placement === "left-start" ? at.left - box.left : box.right - at.right;
+}
+
 /**
  * A tip that comes with something it opened (a menu, a window, a panel) must
  * not cover it. Under the field is tried first, as every tip sits; then
@@ -227,6 +240,11 @@ async function keepClear(field: HTMLElement, clearOf: () => Element | null): Pro
   for (const placement of ["bottom-start", "top-start", "left-start", "right-start"] as const) {
     if (tipFor !== field || node.hidden) return;
     await placeFloating(node, field, { placement, gap: 4, margin: 4 });
+    if (!covers()) return;
+    // A cell just inside the edge of what opened: a slightly wider gap puts the tip past that edge.
+    const past = pastEdge(field, clearOf(), placement);
+    if (past <= 4 || past > NEAR_PX) continue;
+    await placeFloating(node, field, { placement, gap: past, margin: 4 });
     if (!covers()) return;
   }
   if (tipFor === field) hideFieldTip();

@@ -35,8 +35,10 @@ export const TYPICAL_KIND_INFO: { readonly [Kind in TypicalKind]: TypicalKindInf
   intercom: { label: "Intercom", section: "K", sheetTitle: "Intercom System Details", columns: 3, families: ["K"], titleWord: "Installation and Wiring Detail" },
   misc: { label: "Miscellaneous", section: "M", sheetTitle: "Miscellaneous Device Details", columns: 4, families: ["M"], titleWord: "Layout and Wiring" },
   av: { label: "Paging", section: "V", sheetTitle: "AV and Paging Details", columns: 2, families: ["V"], titleWord: "Detail" },
-  // Data outlets (J), Wi-Fi access points (W), IDF racks (U); section T after Schneider's telecom sheets (SE-T-...).
-  network: { label: "Network", section: "T", sheetTitle: "Network Details", columns: 2, families: ["J", "W", "U"], titleWord: "Detail" },
+  // Data outlets (J), Wi-Fi access points (W), IDF racks (U). Section D, as 550 Madison's SEC-D01 "Network Details"; T is
+  // Schneider's turnstiles (SEC-T01 to T05). Until 2026-12-24 these went in T, and a job that has them there keeps them
+  // (detail-sheets.ts detailLetter).
+  network: { label: "Network", section: "D", sheetTitle: "Network Details", columns: 2, families: ["J", "W", "U"], titleWord: "Detail" },
   // EDC's school systems (2026-10-02): no Schneider set uses X or Z, so the codes read as LENS and clocks only.
   lens: { label: "LENS", section: "X", sheetTitle: "LENS Lockdown Details", columns: 2, families: ["X"], titleWord: "Detail" },
   clock: { label: "Clock", section: "Z", sheetTitle: "Clock System Details", columns: 2, families: ["Z"], titleWord: "Detail" },

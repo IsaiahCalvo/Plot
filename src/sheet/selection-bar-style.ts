@@ -13,8 +13,7 @@ import { tipAttrs } from "../shell/tooltip.ts";
  * The look of what is picked, on the selection bar: color, line and fill, and
  * for words their size and bold. Survey's quick bar
  * (components/SelectionQuickBar.jsx) has the same buttons with the same two
- * cards, and like Survey's they step aside while the properties panel is open,
- * because the panel holds them then.
+ * cards. They stay while the properties panel is open (KAL-1001).
  */
 
 export type StyleFacts = {

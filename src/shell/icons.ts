@@ -7,6 +7,7 @@
  * built chrome and the accepted visual contract draw the same glyphs.
  */
 
+import { MENU_SYMBOLS, type MenuIconName } from "./menu-icons.ts";
 import { EDIT_SYMBOLS, type EditIconName } from "./icons-edit.ts";
 
 export type IconName =
@@ -22,12 +23,13 @@ export type IconName =
   | "bookmarkPlus" | "pencil" | "arrowUp" | "arrowDown" | "map"
   | "splitColumns" | "splitRows" | "splitQuad" | "wholeSet" | "layoutGrid" | "expand" | "collapse" | "pipette"
   | "crosshair" | "draftingCompass" | "sort" | "crop" | "sparkle" | "users" | "user" | "bold" | "annotations"
-  | "clipboard" | "clock" | "share" | "person" | "settings" | "logIn" | "logOut" | "link" | "expandMenu" | "panelRight" | "pin"
+  | "clipboard" | "clock" | "share" | "person" | "settings" | "logIn" | "logOut" | "link" | "expandMenu" | "panelRight" | "toolbars" | "pin"
   // One icon for one thing (SUITE-RULES): each File and Share row has its own glyph (#755, #832).
   | "projectSettings" | "folderPlus" | "cloudDownload" | "cloudUpload" | "driveUpload" | "fieldChanges" | "importIn" | "sendSurvey" | "sendWalkthru" | "cable"
   | "filePdf" | "presentation" | "fileSpreadsheet" | "workflow" | "refresh" | "package" | "backup" | "fileCad"
   // Home's Documents list, Survey's glyphs (KAL-907 round 4): Filter, Select and Done, Labels, Download, Tiles.
   | "filter" | "listChecks" | "listChecksDone" | "tag" | "download" | "pages"
+  | MenuIconName
   | SurveyIconName;
 /**
  * KAL-907 round 5: Survey's own Home glyphs (src/Icons.jsx), path for path
@@ -100,8 +102,10 @@ const SYMBOLS: Readonly<Record<IconName, string>> = {
   // The suite's one Annotations glyph (SUITE-RULES, "One icon for one thing"):
   // a list led by a circle, a square and a triangle, as Survey and Walkthru draw it.
   annotations: `<circle cx="5.5" cy="5.75" r="2.25"/><rect x="3.25" y="9.75" width="4.5" height="4.5" rx="0.5"/><path d="M5.5 16.5 7.9 20.75H3.1Z"/><path d="M11 6h9.5M11 12h9.5M11 18.5h9.5"/>`,
-  // Lucide history and list.
-  history: `<path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l4 2"/>`,
+  // The left rail's foot: Survey's ToolbarsGlyph (ToolbarsMenu.jsx), a window with its top bar.
+  toolbars: `<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18M7 6.5h4"/>`,
+  // Survey's history (src/Icons.jsx), then Lucide's list.
+  history: `<path d="M3.0156 10H7M3.0156 10V6M3.0156 10L6.34315 6.34315C9.46734 3.21895 14.5327 3.21895 17.6569 6.34315C20.781 9.46734 20.781 14.5327 17.6569 17.6569C14.5327 20.781 9.46734 20.781 6.34315 17.6569C5.55928 16.873 4.97209 15.9669 4.58158 15M12 9V13L15 14.5"/>`,
   // Lucide clipboard-list, for the Typicals panel: numbered install details.
   typical: `<rect width="8" height="4" x="8" y="2" rx="1" ry="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><path d="M12 11h4"/><path d="M12 16h4"/><path d="M8 11h.01"/><path d="M8 16h.01"/>`,
   // Lucide pipette, for the color popover's eyedropper.
@@ -294,6 +298,7 @@ const SYMBOLS: Readonly<Record<IconName, string>> = {
   download: `<path d="M21 15V19C21 19.5304 20.7893 20.0391 20.4142 20.4142C20.0391 20.7893 19.5304 21 19 21H5C4.46957 21 3.96086 20.7893 3.58579 20.4142C3.21071 20.0391 3 19.5304 3 19V15"/><path d="M7 10L12 15L17 10"/><path d="M12 15V3"/>`,
   pages: `<rect x="3" y="5.5" width="9" height="13" rx="1"/><rect x="12" y="5.5" width="9" height="13" rx="1"/>`,
   ...EDIT_SYMBOLS,
+  ...MENU_SYMBOLS,
   ...SURVEY_SYMBOLS,
 };
 

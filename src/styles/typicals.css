@@ -126,8 +126,9 @@
 }
 
 .ty-row[aria-pressed="true"] {
-  background: var(--accent-wash);
-  color: var(--accent);
+  background: var(--fill-2);
+  color: var(--ink);
+  font-weight: var(--weight-medium);
 }
 
 .ty-new-val {

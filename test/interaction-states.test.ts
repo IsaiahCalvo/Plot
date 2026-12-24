@@ -265,20 +265,28 @@ describe("interaction states guard: Plot's controls match Survey (KAL-925)", () 
   const bodyOf = (file: string, selector: string): string =>
     rules.filter((rule) => rule.sheet === file && rule.selector === selector).map((rule) => rule.body).join(";");
 
-  it("gives an icon button no box: the glyph grows on a mouse hover, tightens on a press, and turns the accent when chosen", () => {
+  it("gives every icon button the one hover plate and the one pressed plate, and the glyph never grows (KAL-1001)", () => {
     for (const selector of ["#app .icon-btn:hover:not(:disabled)", '#app .strip-btn:hover:not(:disabled, [aria-pressed="true"])', "#app .dock-btn:hover", '#app .dock-btn[aria-pressed="true"]', '#app .strip-btn[aria-pressed="true"]']) {
       expect(bodyOf("styles/chrome.css", selector), selector).not.toMatch(/background/);
     }
     expect(css("styles/chrome.css")).not.toContain(".rail-btn::before");
     expect(states).not.toContain(".rail-btn:active:not(:disabled)::before");
-    expect(states).toMatch(/:is\(\.icon-btn, \.rail-btn, \.strip-btn, \.strip-caret, \.dock-caret\):active,\n:is\(#app, body\) \.dock-btn:not\(\.sel-bar-btn\):active \{\s*background-color: transparent !important;/);
+    // Hover, for a mouse only; a chosen or a switched-off button keeps its own look.
     const mouse = states.slice(states.indexOf("@media (hover: hover) and (pointer: fine)"));
-    expect(mouse).toMatch(/:hover:not\(:active\) > \.ic \{\s*scale: 1\.08;/);
-    expect(states).toMatch(/:active > \.ic \{\s*scale: 0\.92;/);
+    const hover = mouse.match(/:is\(#app, body\) :is\(\.icon-btn, \.rail-btn, \.strip-btn, \.strip-caret, \.dock-btn, \.dock-caret\):hover:not\(([^)]*)\) \{\s*background-color: var\(--fill\);\s*\}/);
+    expect(hover).not.toBeNull();
+    for (const kept of [":active", ":disabled", '[aria-disabled="true"]', '[aria-pressed="true"]', '[aria-expanded="true"]']) expect(hover![1]).toContain(kept);
+    // Pressed is the one rule every button has: no icon button is let out of it, and none clears its plate.
+    const pressed = states.match(/:where\(button,[^{]*:active:not\(([^{]*)\{\s*background-color: var\(--press-fill, var\(--pressed\)\) !important;/);
+    expect(pressed).not.toBeNull();
+    expect(pressed![1]).not.toMatch(/\.(?:icon-btn|rail-btn|strip-btn|strip-caret|dock-btn|dock-caret)/);
+    expect(states).not.toContain("background-color: transparent !important");
+    expect(states).not.toMatch(/(?:^|[\s;{])scale:/);
   });
 
-  it("grows a lone-icon .p-btn on a mouse hover only, never after a tap", () => {
-    expect(css("styles/components.css")).toMatch(/@media \(hover: hover\) and \(pointer: fine\) \{\s*\.p-btn\.is-icon:not\(:disabled\):hover:not\(:active\) > svg \{\s*transform: scale\(1\.12\);/);
+  it("gives a lone-icon .p-btn the hover plate from a mouse only, never after a tap, and never grows it (KAL-1001)", () => {
+    expect(css("styles/components.css")).toMatch(/@media \(hover: hover\) and \(pointer: fine\) \{\s*\.p-btn\.is-icon:not\(:disabled\):hover \{\s*background: var\(--fill\);/);
+    expect(css("styles/components.css")).not.toMatch(/\.p-btn\.is-icon[^{]*> svg \{[^}]*(?:transform|scale)/);
   });
 
   it("keeps chosen words ink at 600 on raised-2, with no accent words and no accent frame", () => {
@@ -315,7 +323,7 @@ describe("interaction states guard: Plot's controls match Survey (KAL-925)", () 
 });
 
 describe("interaction states guard: one selected fill (KAL-682)", () => {
-  it("paints a chosen Page row, panel tab and Excel-box step with --accent-wash, and a chosen page tab Survey's way; hover leaves it", () => {
+  it("paints a chosen panel tab and Excel-box step with --accent-wash, and a chosen page tab and list row Survey's way; hover leaves it", () => {
     // The chosen page tab follows Survey (KAL-925): ink words at 600 on raised-2, no accent wash.
     const tab = rules.filter((rule) => rule.sheet === "styles/chrome.css" && rule.selector === '#app .sheet-tab[aria-selected="true"]').map((rule) => rule.body).join(";");
     expect(tab).toContain("background: var(--fill-2)");
@@ -329,7 +337,6 @@ describe("interaction states guard: one selected fill (KAL-682)", () => {
     expect(twin).toContain("height: 0");
     expect(twin).toContain("font-weight: var(--weight-strong)");
     const chosen = [
-      ["styles/panels.css", '.sl-row[aria-current="true"]'],
       ["styles/components.css", '#app .cl-tab[aria-selected="true"]'],
       ["styles/components.css", '#app .stencil-tab[aria-selected="true"]'],
       ["styles/workflow.css", '.sc-find-tab[aria-selected="true"]'],
@@ -338,6 +345,22 @@ describe("interaction states guard: one selected fill (KAL-682)", () => {
     for (const [sheet, selector] of chosen) {
       const body = rules.filter((rule) => rule.sheet === sheet && rule.selector === selector).map((rule) => rule.body).join(";");
       expect(body, selector).toContain("background: var(--accent-wash)");
+    }
+    // A chosen row is one grey in every list (KAL-1001): no accent wash and no accent frame.
+    const chosenRows = [
+      ["styles/panels.css", '.sl-row[aria-current="true"]'],
+      ["styles/panels.css", ".nl-row.is-picked"],
+      ["styles/panels.css", '.sc-card[aria-pressed="true"]'],
+      ["styles/sheets-history.css", ".hl-row.is-current"],
+      ["styles/sheets-history.css", '.ml-row[aria-pressed="true"]'],
+      ["styles/typicals.css", '.ty-row[aria-pressed="true"]'],
+      ["styles/workflow.css", ".layer-row.rail-row.is-focus"],
+      ["styles/workflow.css", ".layer-row.rail-row.is-walk-pick"],
+    ] as const;
+    for (const [sheet, selector] of chosenRows) {
+      const body = rules.filter((rule) => rule.sheet === sheet && rule.selector === selector).map((rule) => rule.body).join(";");
+      expect(body, selector).toContain("background: var(--fill-2)");
+      expect(body, selector).not.toMatch(/var\(--accent(?:-wash|-soft)?\)/);
     }
     // The tab's hover is the one hover grey, now that it no longer matches the chosen tab.
     const hover = rules.filter((rule) => rule.selector === "#app .sheet-tab:hover").map((rule) => rule.body).join(";");
