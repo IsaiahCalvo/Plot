@@ -2280,9 +2280,6 @@ button.sc-sync:hover > span {
   place-items: center;
   padding: var(--sp-4);
   background: var(--overlay);
-  /* Keep the work behind the dialog legible through the scrim. */
-  -webkit-backdrop-filter: blur(3px);
-  backdrop-filter: blur(3px);
   animation: plot-overlay-in var(--motion-dialog) var(--ease-out);
 }
 

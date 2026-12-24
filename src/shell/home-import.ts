@@ -27,7 +27,7 @@ export function crossAppImportUrl(projectId: string, asset: CrossAppAsset): stri
 
 /**
  * New / Import, Survey's (SuiteImportModal.jsx, KAL-907 round 5 P8 and
- * decision 11): a 640px DialogCard over a dim, blurred page, its × in the
+ * decision 11): a 640px DialogCard over a dimmed page, its × in the
  * head, a press outside closes it. The create buttons in a row with no
  * heading (Plot's own: New document, New project on Projects, Open existing
  * document…), then From your Kal Voe account (Survey / Walkthru switch, Open

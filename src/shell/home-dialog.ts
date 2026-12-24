@@ -3,7 +3,7 @@ import { icon } from "./icons.ts";
 
 /**
  * Survey's DialogCard for Home (components/DialogCard.jsx, KAL-907 round 5):
- * the scrim (rgba(10,10,11,.6) with an 8px blur) and a card (panel, a 1px
+ * the scrim (--overlay, plain, no blur) and a card (panel, a 1px
  * line, 10px corners), its head 18px 18px 14px with the 16/700 title, an
  * optional 12px muted message under it and Survey's 24px × with a 13px
  * glyph; the body 0 18px 16px at 12/1.5; the foot 12px 16px on the ground

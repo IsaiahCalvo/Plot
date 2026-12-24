@@ -218,8 +218,9 @@ html[data-theme="dark"] :is(.paper, .paper-draft, .theme-paper, [data-stencil] .
   /* Survey's content colour for a document (utils/contentTypeColors.js); in Light, Survey's Home blue. */
   --content-doc: #2f6aa3;
   /* The grey behind a dialog: deep enough that the panels under a wide dialog read as set back, not as
-     its own words cut off at its edge (the terminal editor, Isaiah, 2026-11-17). Survey's light scrim. */
-  --overlay: rgba(19, 19, 21, 0.32); /* Survey's light --overlay-scrim */
+     its own words cut off at its edge (the terminal editor, Isaiah, 2026-11-17). Plain, with no blur, in all three apps
+     (KAL-1001): Survey's own no-blur scrim. */
+  --overlay: rgba(19, 19, 21, 0.45);
   --scrim-canvas: color-mix(in srgb, var(--desk) 58%, transparent);
 
   /* Glyphs the schedule grid paints as background pictures. A picture cannot read a
@@ -317,7 +318,7 @@ html[data-theme="dark"] :is(.paper, .paper-draft, .theme-paper, [data-stencil] .
   --shadow-card: 0 24px 64px rgba(0, 0, 0, 0.55);
   --shadow-lift: 0 6px 18px rgba(0, 0, 0, 0.35);
   --content-doc: #7ab7e6;
-  --overlay: rgba(10, 10, 11, 0.6); /* Survey suite --overlay-scrim */
+  --overlay: rgba(10, 10, 11, 0.72); /* Survey's no-blur --overlay-scrim */
   --scrim-canvas: color-mix(in srgb, var(--desk) 58%, transparent);
 
   /* Glyphs the schedule grid paints as background pictures. A picture cannot read a

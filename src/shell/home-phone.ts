@@ -151,7 +151,7 @@ export function detailsSheetHtml(input: DetailsInput): string {
 }
 
 /**
- * Show the Details sheet over the page: the scrim and blur of every dialog,
+ * Show the Details sheet over the page: the scrim of every dialog,
  * the card rising from the foot, Esc, the scrim and the × close it, focus
  * goes in and comes back. Resolves to what was pressed.
  */

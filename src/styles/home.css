@@ -1636,7 +1636,7 @@
 .home-show-count { flex: none; color: var(--ink-muted); font-size: 11px; font-weight: 400; font-variant-numeric: tabular-nums; }
 .home-show-mark { flex: none; }
 
-/* The Details sheet (hub.css 1956-2110): the dialog scrim and blur, a card at the foot. */
+/* The Details sheet (hub.css 1956-2110): the dialog scrim, a card at the foot. */
 .home-details-scrim {
   position: fixed;
   inset: 0;
@@ -1645,8 +1645,6 @@
   align-items: flex-end;
   padding: 12px 12px calc(12px + env(safe-area-inset-bottom, 0px));
   background: var(--overlay);
-  backdrop-filter: blur(8px);
-  -webkit-backdrop-filter: blur(8px);
   overscroll-behavior: contain;
   touch-action: none;
   animation: home-scrim-in var(--motion-dialog) var(--ease-out);
@@ -2628,8 +2626,6 @@ html[data-home-undo-open] .home-toast-stack:not(.is-undo) { bottom: calc(68px + 
   align-items: center;
   justify-content: center;
   background: var(--overlay);
-  -webkit-backdrop-filter: blur(8px);
-  backdrop-filter: blur(8px);
   font-family: var(--font-ui);
   letter-spacing: -0.005em;
   animation: home-scrim-in var(--motion-dialog) var(--ease-out);
@@ -2890,8 +2886,6 @@ a.home-dialog-btn { display: inline-flex; align-items: center; box-sizing: borde
    under, rows 12px labels over 13px values. */
 .rw-backdrop[data-rail-window-pop="settings"] {
   background: var(--overlay);
-  -webkit-backdrop-filter: none;
-  backdrop-filter: none;
   animation: home-scrim-in var(--motion-dialog) var(--ease-out);
 }
 [data-rail-window-pop="settings"] > .rw-window {
@@ -3149,9 +3143,6 @@ a.home-dialog-btn { display: inline-flex; align-items: center; box-sizing: borde
 #app .home-tab:hover, #app .home-tab:active { background: transparent; color: var(--ink); }
 #app .home-tab[aria-selected="true"] { background: transparent; color: var(--ink); font-weight: 600; box-shadow: none; }
 #app .home-tab:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; box-shadow: none; }
-
-/* Interaction P24: a dialog opened over Home (Share, Members) dims and blurs as Survey's DialogCard: 8px. */
-body:has(.desk-stack.is-landing) .dialog-backdrop { background: var(--overlay); -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); }
 
 /* P56: the Preview's Team (Survey's): 14px above, the 11px heading, rows 6px apart, a 22px picture, the name 12/600. */
 .home-preview-team { flex: none; margin-top: 14px; }
