@@ -1,7 +1,8 @@
-import type { Device } from "../document/device.ts";
+import type { Device, JobAttachment } from "../document/device.ts";
 import type { PlotAction, PlotDocument } from "../document/model.ts";
 import { PHOTO_MAX_PX, PHOTO_NOTE_MAX, photoOf } from "../document/photo-page/photos.ts";
 import type { TypicalImage } from "../document/typicals.ts";
+import { mediaSort } from "../document/walk-media.ts";
 import { showStatus } from "./contracts.ts";
 import { coverPictureFromFile } from "./front-picture-panel.ts";
 import { icon } from "./icons.ts";
@@ -11,7 +12,8 @@ import { panelAction, ppKit } from "./selection-panel.ts";
  * A Device's site photo on its right panel: the spot as it stood on the walk,
  * with a line on what to watch for there. One photo per Device; the photo
  * pages print them (photo-page/photo-sheets.ts). System Surveyor keeps a photo
- * on each element; Plot had only loose pictures placed on a Sheet.
+ * on each element; Plot had only loose pictures placed on a Sheet. Under it,
+ * the voice notes and videos that came with the Device, to play (KAL-1005).
  */
 
 type Edit = { action: PlotAction; done: string };
@@ -20,23 +22,44 @@ const ACCEPT = ".png,.jpg,.jpeg,image/png,image/jpeg";
 /** Above this a photo is saved again as a JPEG: eight to a page need no more. */
 const KEEP_BYTES = 600_000;
 
-const urls = new WeakMap<TypicalImage, string>();
+const urls = new WeakMap<TypicalImage | JobAttachment, string>();
 
 /** The photo as a link the panel can show, made once per picture: the panel draws again on every edit. */
 function thumbUrl(image: TypicalImage): string {
-  const had = urls.get(image);
+  return keptUrl(image, image.mimeType, image.bytesBase64);
+}
+
+function keptUrl(of: TypicalImage | JobAttachment, mimeType: string, bytesBase64: string): string {
+  const had = urls.get(of);
   if (had) return had;
-  let url = `data:${image.mimeType};base64,${image.bytesBase64}`;
+  let url = `data:${mimeType};base64,${bytesBase64}`;
   try {
-    const raw = atob(image.bytesBase64);
+    const raw = atob(bytesBase64);
     const bytes = new Uint8Array(raw.length);
     for (let at = 0; at < raw.length; at += 1) bytes[at] = raw.charCodeAt(at);
-    url = URL.createObjectURL(new Blob([bytes], { type: image.mimeType }));
+    url = URL.createObjectURL(new Blob([bytes], { type: mimeType }));
   } catch {
     // The data link stands in.
   }
-  urls.set(image, url);
+  urls.set(of, url);
   return url;
+}
+
+/** What the browser is told a recording is. An iPhone's .mov plays as MP4, the same box inside. */
+const PLAYS_AS: Readonly<Record<string, string>> = { m4a: "mp4", mp4: "mp4", m4v: "mp4", mov: "mp4", webm: "webm", mp3: "mpeg", wav: "wav", aac: "aac", ogg: "ogg", oga: "ogg", opus: "ogg" };
+
+/** The voice notes and videos the walk or the field took at this Device: they were in the job, and nowhere on screen. */
+function recordingsHtml(device: Device): string {
+  return (device.jobAttachments ?? []).map((entry) => {
+    const sort = mediaSort(entry);
+    if (!entry.bytesBase64 || (sort !== "video" && sort !== "voice note")) return "";
+    const tag = sort === "video" ? "video" : "audio";
+    const ending = entry.file?.split(".").pop()?.toLowerCase() ?? "";
+    const word = sort === "video" ? "Video" : "Voice note";
+    const src = keptUrl(entry, `${tag}/${PLAYS_AS[ending] ?? "mp4"}`, entry.bytesBase64);
+    const caption = entry.caption?.trim();
+    return `<figure class="dp-media"><figcaption>${word}${caption ? `: ${ppKit.esc(caption)}` : ""}</figcaption><${tag} controls preload="metadata" src="${ppKit.esc(src)}" aria-label="${word} of ${ppKit.esc(device.name)}"></${tag}></figure>`;
+  }).join("");
 }
 
 /** The Photo rows of one Device: the picture, the picker (the button itself), Remove, and the note. */
@@ -50,7 +73,7 @@ export function devicePhotoHtml(document: PlotDocument, device: Device): string 
   const drop = photo ? `<button type="button" class="icon-btn fp-move" data-device-photo-drop ${who} aria-label="Take the photo off ${ppKit.esc(device.name)}" title="Take the photo off this Block" ${off}>${icon("x", 14)}</button>` : "";
   const thumb = photo ? `<img class="dp-thumb" src="${ppKit.esc(thumbUrl(photo.image))}" alt="Site photo of ${ppKit.esc(device.name)}" width="${photo.image.widthPx}" height="${photo.image.heightPx}" />` : "";
   const note = photo ? ppKit.row("Photo note", ppKit.input({ edit: "device-photo-note", value: photo.note, label: "Photo note", placeholder: "What to watch for here", data: `${who} maxlength="${PHOTO_NOTE_MAX}"` })) : "";
-  return `${ppKit.row("Photo", `<div class="fp-cover-picture">${pick}${drop}</div>`)}${thumb}${note}<p class="pp-note is-warn fp-attach-why" data-photo-why hidden></p>`;
+  return `${ppKit.row("Photo", `<div class="fp-cover-picture">${pick}${drop}</div>`)}${thumb}${note}${recordingsHtml(device)}<p class="pp-note is-warn fp-attach-why" data-photo-why hidden></p>`;
 }
 
 /** Remove the photo. */
