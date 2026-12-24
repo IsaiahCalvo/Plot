@@ -17,11 +17,7 @@ const ART_BUNDLE = path.join(ROOT, "src/document/typical-gen/art-bundle.ts");
  * The desk, `plot` and the tests keep it bundled.
  */
 function artAfterFirstScreen(): Plugin[] {
-  return [artInItsOwnFile(), prefetchArt()];
-}
-
-function artInItsOwnFile(): Plugin {
-  return {
+  return [{
     name: "plot-art-after-first-screen",
     enforce: "pre",
     async resolveId(source, importer, options) {
@@ -29,7 +25,7 @@ function artInItsOwnFile(): Plugin {
       const resolved = await this.resolve(source, importer, { ...options, skipSelf: true });
       return resolved && path.normalize(resolved.id) === ART_NOW ? ART_NOW_SITE : resolved;
     },
-  };
+  }, prefetchArt()];
 }
 
 /**
@@ -89,8 +85,8 @@ export default defineConfig({
   worker: {
     // The whole set's picture worker loads its fonts and art as it needs them.
     format: "es",
-    // The page hands that worker the art it already has (art.ts `artToShare`).
-    plugins: () => [artInItsOwnFile()],
+    // The page hands that worker the art it already has (art.ts `artToShare`), so it only needs the first of the two plugins.
+    plugins: () => artAfterFirstScreen().slice(0, 1),
     rollupOptions: { output: { entryFileNames: "assets/[name]-[hash]-b.js", chunkFileNames: "assets/[name]-[hash]-b.js", assetFileNames: "assets/[name]-[hash]-b[extname]" } },
   },
   build: {
