@@ -5,7 +5,7 @@ import { isSnapKindOn } from "../document/snap-curves.ts";
 import { warmPlanLines } from "./underlay-vector-cache.ts";
 import { paperDistanceInches, parseWorldInches, resolveScalePages } from "../document/scale.ts";
 import { PX_PER_IN } from "./camera.ts";
-import { calibrate, clearCalibrate, printedNote, readApplyScope, scalePreview, setButtonWords, snapButtonHtml, snapSuggestion, startCalibrate } from "./calibrate-ui.ts";
+import { calibrate, clearCalibrate, lengthTyped, printedNote, readApplyScope, scalePreview, setButtonWords, snapButtonHtml, snapSuggestion, startCalibrate } from "./calibrate-ui.ts";
 import { focusLength } from "./calibrate-focus.ts";
 import { calibrateFormHtml } from "./calibrate-form.ts";
 import { imageUnderlaySrc, rasterPdfUnderlay } from "./underlay-raster.ts";
@@ -120,7 +120,7 @@ export function bindCalibrateForm(input: CalibrateFormInput): void {
       return;
     }
     try {
-      parseWorldInches(session.length);
+      parseWorldInches(lengthTyped(session));
       if (paperDistanceInches(session.a, session.b) < 1e-4) {
         throw new Error("Those two points are the same place");
       }
@@ -140,7 +140,7 @@ export function bindCalibrateForm(input: CalibrateFormInput): void {
       // A snap resizes the plan about its own middle: a plan centred in its Viewport stays centred.
       const at = underlay.placement;
       const about = { xIn: at.xIn + at.widthIn / 2, yIn: at.yIn + at.heightIn / 2 };
-      const payload = { a: session.a, b: session.b, length: session.length, apply, ...(snap ? { snapTo: snap.paperInPerWorldIn, snapAbout: about } : {}) };
+      const payload = { a: session.a, b: session.b, length: lengthTyped(session), apply, ...(snap ? { snapTo: snap.paperInPerWorldIn, snapAbout: about } : {}) };
       clearCalibrate(input.sheet.id);
       input.onCalibrate?.(payload);
     } catch (error) {

@@ -113,6 +113,14 @@ const ARCH_SCALES: { readonly label: string; readonly paperInPerWorldIn: number 
 // site Sheet to 60 or 100 (hub, Nov 12).
 const ENGINEERING_FEET = [10, 20, 30, 40, 50, 60, 80, 100, 200, 300, 400, 500, 600] as const;
 
+/**
+ * The metric plan scales (ISO 5455's, and 1:250, which 550 Madison's base-building plans print). Offered only
+ * with Settings' Units on Metric. No 1:300 or 1:600: those are 1" = 25'-0" and 1" = 50'-0".
+ */
+const METRIC_RATIOS = [20, 50, 100, 200, 250, 500, 1000, 2000] as const;
+/** A metric scale is named only when the plan was set to it: a measured 1" = 8'-4 1/8" stays that. */
+const METRIC_MATCH = 1e-5;
+
 /** How far off a standard scale a calibration may be and still be offered it. */
 export const SNAP_TOLERANCE = 0.12;
 
@@ -128,9 +136,10 @@ function canvasPerPrinted(paper: "half" | "arch-d"): number {
  * inches, each true on `paper`: a set issued on Arch D gets 1/8" = 1'-0" on Arch D, not the 11x17 scale
  * blown up to 1" = 3'-8" (Saddle River, S11).
  */
-export function standardScales(kind: "architectural" | "engineering" = "architectural", paper: "half" | "arch-d" = "half"): readonly StandardScale[] {
+export function standardScales(kind: "architectural" | "engineering" | "metric" = "architectural", paper: "half" | "arch-d" = "half"): readonly StandardScale[] {
   const k = canvasPerPrinted(paper);
   if (kind === "architectural") return paper === "half" ? ARCH_SCALES : PRINTED_ARCH_SCALES.map((scale) => ({ label: scale.label, paperInPerWorldIn: scale.printed * k }));
+  if (kind === "metric") return METRIC_RATIOS.map((ratio) => ({ label: `1:${ratio}`, paperInPerWorldIn: k / ratio }));
   return ENGINEERING_FEET.map((feet) => ({ label: `1" = ${feet}'-0"`, paperInPerWorldIn: k / (feet * 12) }));
 }
 
@@ -139,13 +148,13 @@ export function standardScales(kind: "architectural" | "engineering" = "architec
  * be what the architect drew and not already a match. Bluebeam and every
  * takeoff tool offer the same short list; a set never prints 1" = 5'-1 3/4".
  */
-export function nearestStandardScale(paperInPerWorldIn: number, tolerance = SNAP_TOLERANCE, paper: "half" | "arch-d" = "half"): StandardScale | null {
+export function nearestStandardScale(paperInPerWorldIn: number, tolerance = SNAP_TOLERANCE, paper: "half" | "arch-d" = "half", kind: "architectural" | "metric" = "architectural"): StandardScale | null {
   if (!(paperInPerWorldIn > 0) || !Number.isFinite(paperInPerWorldIn)) {
     return null;
   }
   let best: StandardScale | null = null;
   let bestOff = Infinity;
-  for (const scale of standardScales("architectural", paper)) {
+  for (const scale of standardScales(kind, paper)) {
     const off = Math.abs(Math.log(paperInPerWorldIn / scale.paperInPerWorldIn));
     if (off < bestOff) {
       best = scale;
@@ -310,6 +319,10 @@ function formatPrintedScale(ratio: number, match = SCALE_MATCH): string {
     if (relativeClose(ratio, 1 / (feet * 12), match)) {
       return `1" = ${feet}'-0"`;
     }
+  }
+
+  for (const metric of METRIC_RATIOS) {
+    if (relativeClose(ratio, 1 / metric, METRIC_MATCH)) return `1:${metric}`;
   }
 
   const worldInPerPaperIn = 1 / ratio;

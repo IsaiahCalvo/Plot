@@ -1,5 +1,5 @@
 import type { Sheet } from "../document/model.ts";
-import { printedNote, scalePreview, setButtonWords, snapButtonHtml, type CalibrateSession } from "./calibrate-ui.ts";
+import { lengthPlaceholder, printedNote, scalePreview, setButtonWords, snapButtonHtml, type CalibrateSession } from "./calibrate-ui.ts";
 
 function escapeAttr(value: string): string {
   return value.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;");
@@ -31,7 +31,7 @@ export function calibrateFormHtml(sheet: Sheet, session: CalibrateSession): stri
   const lengthStep =
     session.step === "length"
       ? `<label class="p-row calibrate-length"><span class="p-label">Length</span>
-          <input class="p-input" data-calibrate-length data-kind="real-length" value="${escapeAttr(session.length)}" placeholder="20', 10'-6&quot; or 6 m" inputmode="text" autocomplete="off" spellcheck="false" autofocus ${session.error ? `aria-invalid="true"` : ""} />
+          <input class="p-input" data-calibrate-length data-kind="real-length" value="${escapeAttr(session.length)}" placeholder="${escapeAttr(lengthPlaceholder())}" inputmode="text" autocomplete="off" spellcheck="false" autofocus ${session.error ? `aria-invalid="true"` : ""} />
         </label>
         <div class="p-row"><span class="p-label">Scale</span><span class="pp-static calibrate-preview" data-calibrate-preview>${escapeAttr(preview)}</span></div>
         ${noteRow}

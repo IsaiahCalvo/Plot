@@ -1,5 +1,5 @@
 import type { Device } from "../document/device.ts";
-import { distance, projectOnSegment, type Point } from "../document/geom.ts";
+import { distance, projectOnSegment, shiftStepDeg, type Point } from "../document/geom.ts";
 import type { Sheet } from "../document/sheet.ts";
 import { isTextEntryTarget } from "../document/history.ts";
 import { dropPointModifiers, midFirst, trackingPoints } from "./snap-override.ts";
@@ -68,6 +68,11 @@ export function noteLastLine(a: Point, b: Point): void {
  */
 export function orthoNow(shift: boolean): boolean {
   return ortho !== shift;
+}
+
+/** The steps a held line turns on: square with Ortho (F8) on, else his Shift snap angle (Settings > Annotations). */
+export function heldStepDeg(): number {
+  return ortho ? 90 : shiftStepDeg();
 }
 
 /**

@@ -67,7 +67,7 @@ import { pageScaleOf } from "../document/scale.ts";
 import { boxPillsSvg, crossSvg, segmentPillsSvg, sidePillSvg, snapGlyphSvg } from "./canvas-feedback.ts";
 import { settleTangentLine, TANGENT_TOOLS, tangentStartOf } from "./draw-tangent.ts";
 import type { DeferredTangent } from "../document/snap-curves.ts";
-import { clearTracking, dropTrack, guideUnderPointer, lastTrack, lockedStep, noteLastLine, noteSnap, orthoBaseDeg, orthoNow, trackingSvg, trackPoint, typedOnGuide } from "./tracking-ui.ts";
+import { clearTracking, dropTrack, guideUnderPointer, lastTrack, lockedStep, noteLastLine, noteSnap, heldStepDeg, orthoBaseDeg, orthoNow, trackingSvg, trackPoint, typedOnGuide } from "./tracking-ui.ts";
 import { svgForDimension } from "./dimension-svg.ts";
 import { annotatePrompt, isAnnotateTool } from "./annotate-state.ts";
 import { symbolCasingSvg, symbolShapeParts } from "./symbol-svg.ts";
@@ -1621,13 +1621,13 @@ export function isPolarLock(): boolean {
  * building axis (trace.ts) the steps start from it, so a turned school's walls
  * square to the school and not to the page.
  */
-export function segmentAxis(from: Point, cursor: Point, ortho: boolean, axisDeg: number | null = null): SnapAxis | null {
-  // Ortho (F8, or Shift flipping it) always holds square; off, a segment near square still locks.
+export function segmentAxis(from: Point, cursor: Point, ortho: boolean, axisDeg: number | null = null, stepDeg = 90): SnapAxis | null {
+  // Ortho (F8) holds square; Shift alone holds his Shift snap angle; neither, a segment near square still locks.
   const angleRad = lockToAxis({
     from,
     cursor,
     axisDeg: ortho ? orthoBaseDeg(axisDeg) : axisDeg ?? 0,
-    stepDeg: ortho ? 90 : polarLock ? 45 : 90,
+    stepDeg: ortho ? stepDeg : polarLock ? 45 : 90,
     lockDeg: ortho ? null : axisDeg !== null ? TRACE_LOCK_DEG : SQUARE_LOCK_DEG,
   });
   return angleRad === null ? null : { from, angleRad };
@@ -1759,7 +1759,7 @@ export function resolveDrawPoint(input: {
   const sliding = Boolean(live?.tangentStart && live.points.length === 1);
   // With Snap off and Ortho off nothing pulls: a line 3 degrees off square draws as drawn (broken-feel audit,
   // 2026-11-12: the near-square lock had no way out). Ortho and Shift still hold square.
-  const axis = segmentTool && from && !freeFirstEdge && !matchPick && !sliding && (ortho || snapping) ? segmentAxis(from, input.cursor, ortho, axisDeg) : null;
+  const axis = segmentTool && from && !freeFirstEdge && !matchPick && !sliding && (ortho || snapping) ? segmentAxis(from, input.cursor, ortho, axisDeg, heldStepDeg()) : null;
   // A Pathway point pressed on a Device lands on its middle, and the route serves it.
   const device = live?.tool === "pathway" ? deviceUnder(input.sheet, input.devices, input.cursor) : null;
   if (live && device) {
