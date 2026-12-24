@@ -63,7 +63,29 @@ function pickGroup(plan: WalkPlan): string {
     </section>`;
 }
 
+/** Rows with a tick each: what the walk changed, and what was deleted here. */
+function tickGroup(title: string, hint: string, rows: readonly { readonly id: string; readonly words: string; readonly ticked: boolean; readonly why?: string; readonly blocked?: boolean }[]): string {
+  if (rows.length === 0) return "";
+  return `
+    <section class="ir-group">
+      <h3>${title} <span class="num">${rows.length}</span></h3>
+      <p class="wr-hint">${hint}</p>
+      <ul class="ir-rows">${rows.map((one) => `<li class="fr-li"><label class="p-check fr-row"><input type="checkbox" data-wr-tick="${escapeHtml(one.id)}"${one.ticked ? " checked" : ""}${one.blocked ? " disabled" : ""}/><span>${escapeHtml(one.words)}${one.why && !one.ticked ? `<span class="wr-auto">${escapeHtml(one.why)}</span>` : ""}</span></label></li>`).join("")}</ul>
+    </section>`;
+}
+
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
+
+/** Pages and devices the walk no longer has. Plot deletes nothing by itself. */
+function goneGroup(rows: readonly string[]): string {
+  if (rows.length === 0) return "";
+  return `
+    <section class="ir-group">
+      <h3>Gone from the walk <span class="num">${rows.length}</span></h3>
+      <p class="wr-hint">${rows.length === 1 ? "It stays in this job. Delete it here if you don't need it." : "They stay in this job. Delete them here if you don't need them."}</p>
+      <ul class="ir-rows">${rows.map((row) => `<li class="wr-li"><span class="ir-why">${escapeHtml(row)}</span></li>`).join("")}</ul>
+    </section>`;
+}
 
 export function renderWalkReviewHtml(input: { plan: WalkPlan; source: string; survey?: boolean; newDocumentIn?: string }): string {
   const { plan } = input;
@@ -73,20 +95,28 @@ export function renderWalkReviewHtml(input: { plan: WalkPlan; source: string; su
   const pages = plan.pages.map((page) => `${page.page} ${page.isNew ? "becomes" : "is already"} ${page.sheet}${page.title && !page.page.startsWith(`${page.title}, page `) ? `, ${page.title}` : ""}`);
   const extraSheets = added.map((one) => `${one.sheet}${one.title ? `, ${one.title}` : ""}`);
   const blocks = plan.byBlock.map((one) => `${one.count} × ${plan.labels?.[one.block] ?? one.block}`);
-  const here = plan.alreadyHere.count ? [`${plural(plan.alreadyHere.count, "device is", "devices are")} in this job already, so ${plan.alreadyHere.count === 1 ? "it is" : "they are"} skipped.`] : [];
+  const here = plan.alreadyHere.count ? [`${plural(plan.alreadyHere.count, "device is", "devices are")} in this job already, so ${plan.alreadyHere.count === 1 ? "it is" : "they are"} not added again.`] : [];
   const can = plan.actions.length > 0;
+  const changes = plan.changes ?? [];
+  const deleted = plan.deletedHere ?? [];
+  const gone = plan.gone ?? [];
+  /** Nothing is ticked yet, but a tick would give Import something to do. */
+  const waiting = !can && (changes.length > 0 || deleted.length > 0);
+  const taken = changes.filter((one) => one.ticked).length;
   const leftOut = leftOutWords(plan);
   const summaryParts: string[] = [];
   if (fresh.length > 0 || added.length === 0) summaryParts.push(plural(fresh.length, "plan Sheet", "plan Sheets"));
   if (added.length > 0) summaryParts.push(`${plural(added.length, "other Sheet", "other Sheets")} (${added.map((one) => one.sheet).join(", ")})`);
   summaryParts.push(plural(plan.devices.length, "device", "devices"));
+  const onlyChanges = taken > 0 && fresh.length === 0 && added.length === 0 && plan.devices.length === 0;
   const joined = summaryParts.length === 2
     ? `${summaryParts[0]} and ${summaryParts[1]}`
     : `${summaryParts.slice(0, -1).join(", ")}, and ${summaryParts.at(-1)}`;
   const sub = can
     ? input.newDocumentIn
       ? `Creates a document in ${input.newDocumentIn} with ${joined}.`
-      : `Adds ${joined}. Nothing changes until you import. Ctrl+Z takes it all back.`
+      : `${onlyChanges ? `Makes ${plural(taken, "change", "changes")}` : `Adds ${joined}${taken ? `, and makes ${plural(taken, "change", "changes")}` : ""}`}. Nothing changes until you import. Ctrl+Z takes it all back.`
+    : waiting ? "Tick what you want from the walk. Nothing is ticked now, so nothing changes."
     : input.newDocumentIn ? "Plot couldn't find any pages or devices it could bring in." : input.survey ? "This document already has this Survey package." : "Nothing to add: this job already has this walk.";
   return `
     <div class="dialog-backdrop" data-walk-review>
@@ -96,11 +126,11 @@ export function renderWalkReviewHtml(input: { plan: WalkPlan; source: string; su
           <button type="button" class="p-btn is-icon dialog-x" data-wr-close aria-label="Close">${CLOSE_SVG}</button>
         </div>
         <p class="dialog-sub">${escapeHtml(sub)}</p>
-        <div class="ir-list">${group("Pages", plan.pages.length, pages)}${group("Other Sheets added", added.length, extraSheets)}${group("Devices", plan.devices.length, blocks)}${pickGroup(plan)}${group("Already here", plan.alreadyHere.count, here)}${group("Notes", plan.notes.length, plan.notes)}</div>
+        <div class="ir-list">${group("Pages", plan.pages.length, pages)}${group("Other Sheets added", added.length, extraSheets)}${group("Devices", plan.devices.length, blocks)}${pickGroup(plan)}${tickGroup("Changed in the walk", "Ticked changes are made here when you import.", changes)}${tickGroup("You deleted these here", "Tick one to bring it back.", deleted)}${goneGroup(gone)}${group("Already here", plan.alreadyHere.count, here)}${group("Notes", plan.notes.length, plan.notes)}</div>
         <div class="dialog-actions">
           ${leftOut ? `<p class="wr-left">Left out: ${escapeHtml(leftOut)}</p>` : ""}
-          <button type="button" class="secondary" data-wr-close>${can ? "Not now" : "Close"}</button>
-          ${can ? `<button type="button" data-wr-import>Import</button>` : ""}
+          <button type="button" class="secondary" data-wr-close>${can || waiting ? "Not now" : "Close"}</button>
+          ${can || waiting ? `<button type="button" data-wr-import${can ? "" : " disabled"}>Import</button>` : ""}
         </div>
       </div>
     </div>`;
@@ -121,6 +151,7 @@ export function openWalkReview(input: {
   newDocumentIn?: string;
   onImport: () => Promise<void>;
   onPick?: (category: string, blockId: string) => Promise<void>;
+  onTick?: (id: string, on: boolean) => Promise<void>;
   onClose: () => void;
   onError: (error: unknown) => void;
 }): void {
@@ -140,20 +171,24 @@ export function openWalkReview(input: {
     closeWalkReview();
     input.onClose();
   };
-  selects.forEach((select) => select.addEventListener("change", () => {
-    if (!input.onPick) return;
+  const ticks = root.querySelectorAll<HTMLInputElement>("[data-wr-tick]");
+  /** Work the plan out again on a changed answer; nothing else may change meanwhile. */
+  const answer = (run: Promise<void> | undefined): void => {
+    if (!run) return;
     if (go) go.disabled = true;
-    selects.forEach((field) => { field.disabled = true; });
-    void input.onPick(select.dataset.wrPick ?? "", select.value).catch((error) => {
+    [...selects, ...ticks].forEach((field) => { field.disabled = true; });
+    void run.catch((error) => {
       if (mounted !== root) return;
       dismiss();
       input.onError(error);
     });
-  }));
+  };
+  selects.forEach((select) => select.addEventListener("change", () => answer(input.onPick?.(select.dataset.wrPick ?? "", select.value))));
+  ticks.forEach((tick) => tick.addEventListener("change", () => answer(input.onTick?.(tick.dataset.wrTick ?? "", tick.checked))));
   go?.addEventListener("click", () => {
     if (go?.getAttribute("aria-busy") === "true") return;
     go.setAttribute("aria-busy", "true");
-    root.querySelectorAll<HTMLButtonElement | HTMLSelectElement>("button, select").forEach((field) => { field.disabled = true; });
+    root.querySelectorAll<HTMLButtonElement | HTMLSelectElement | HTMLInputElement>("button, select, input").forEach((field) => { field.disabled = true; });
     const progress = document.createElement("span");
     progress.className = "wr-progress";
     progress.setAttribute("role", "status");
@@ -161,7 +196,7 @@ export function openWalkReview(input: {
     progress.innerHTML = '<span class="save-spin" aria-hidden="true"></span><span></span>';
     progress.lastElementChild!.textContent = input.plan.devices.length
       ? `Importing ${plural(input.plan.devices.length, "device", "devices")}…`
-      : "Importing Sheets…";
+      : input.plan.pages.some((page) => page.isNew) ? "Importing Sheets…" : "Importing…";
     go.before(progress);
     progress.focus({ preventScroll: true });
     void input.onImport().catch(input.onError).finally(() => {

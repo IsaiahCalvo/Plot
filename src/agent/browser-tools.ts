@@ -268,7 +268,7 @@ export function browserToolExecutor(host: BrowserHost) {
         if (wrong) throw new Error(`Pick one of ${wrong.category}'s Blocks: ${wrong.choices.map((item) => item.name).join(", ")}.`);
         const after = plan.after ?? applyActionsInOneSync(doc, plan.actions);
         const next = after !== doc && !args.dryRun ? applyActionsInOneSync(after, await host.measureWalk(after)) : after;
-        return { ...(await finish(next, "Import walk")), pages: plan.pages, devices: plan.devices.length, notInJob: plan.notInJob, alreadyHere: plan.alreadyHere, notes: plan.notes };
+        return { ...(await finish(next, "Import walk")), pages: plan.pages, devices: plan.devices.length, notInJob: plan.notInJob, alreadyHere: plan.alreadyHere, ...(plan.changes ? { changes: plan.changes } : {}), ...(plan.deletedHere ? { deletedHere: plan.deletedHere } : {}), ...(plan.gone ? { goneFromWalk: plan.gone } : {}), notes: plan.notes };
       }
       case "plot_apply_field_changes": {
         const bytes = await packageBytes(host, args);

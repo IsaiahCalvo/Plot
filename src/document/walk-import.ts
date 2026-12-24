@@ -13,6 +13,8 @@ import { ARCH_D_HEIGHT_IN, ARCH_D_WIDTH_IN } from "./pdf-write.ts";
 import { allSheets, drawingNumber, offCanvas, TITLE_STRIP_DEPTH_IN, VIEWPORT_LEFT_IN, VIEWPORT_MARGIN_IN, type Sheet } from "./sheet.ts";
 import { decodeUnderlayBytes, encodeUnderlayBytes, type Underlay } from "./underlay.ts";
 import { imageMime, imageSize } from "./image-size.ts";
+import { walkMemory, type WalkRecord } from "./walk-record.ts";
+import { resentChanges, sentOf, type ResentItem, type WalkChange } from "./walk-resend.ts";
 import { unmeasuredPlanSteps } from "./underlay-settle.ts";
 import type { PlanMeasure } from "./underlay-display.ts";
 import { copyPageKeepingLayers } from "./pdf-plan-layers.ts";
@@ -46,7 +48,7 @@ export type WalkMedia = {
   readonly suiteId?: string;
   readonly source?: Source;
 };
-export type WalkPackage = { readonly format?: string; readonly version?: number; readonly sourceApp?: string; readonly job?: { readonly name?: string; readonly suiteJobId?: string }; readonly pages?: readonly WalkPage[]; readonly items?: readonly WalkItem[]; readonly annotations?: readonly unknown[]; readonly media?: readonly WalkMedia[]; readonly notes?: readonly unknown[] };
+export type WalkPackage = { readonly format?: string; readonly version?: number; readonly sourceApp?: string; readonly exportedAt?: string; readonly job?: { readonly name?: string; readonly suiteJobId?: string }; readonly pages?: readonly WalkPage[]; readonly items?: readonly WalkItem[]; readonly annotations?: readonly unknown[]; readonly media?: readonly WalkMedia[]; readonly notes?: readonly unknown[] };
 export type WalkFile = { readonly pkg: WalkPackage; readonly files: Readonly<Record<string, Uint8Array>> };
 
 export type WalkPlan = {
@@ -65,6 +67,12 @@ export type WalkPlan = {
   readonly notInJob: readonly WalkUnmatched[];
   /** Items whose shared id a Device in the job already has: skipped. */
   readonly alreadyHere: { readonly count: number; readonly tags: readonly string[] };
+  /** What a walk sent again changed on devices it brought before, each with a tick. The ticked ones are in `actions`. */
+  readonly changes?: readonly WalkChange[];
+  /** What the designer deleted here and the walk still has. Ticked, it comes back. */
+  readonly deletedHere?: readonly { readonly id: string; readonly words: string; readonly ticked: boolean }[];
+  /** What the walk no longer has and this job does, in words. It stays. */
+  readonly gone?: readonly string[];
   readonly notes: readonly string[];
   /** The steps, as one undo step. */
   readonly actions: readonly PlotAction[];
@@ -89,6 +97,8 @@ export type WalkPicks = Readonly<Record<string, string>>;
 export type WalkOptions = {
   /** The Blocks picked in earlier imports, where this review has no pick. */
   readonly remembered?: WalkPicks;
+  /** The rows ticked or unticked in this review, by the id of a `changes` or `deletedHere` row. */
+  readonly ticks?: Readonly<Record<string, boolean>>;
 };
 
 const clean = (value: unknown): string => (typeof value === "string" ? value.trim() : typeof value === "number" && Number.isFinite(value) ? String(value) : "");
@@ -280,6 +290,15 @@ export async function planWalkImport(document: PlotDocument, walk: WalkFile, pic
   const buildings = new Map<string, string>();
   const boxes = new Map<string, Box>();
   const bring = pagesToBring(walk, notes);
+  // What this walk sent before, when it is Walkthru's and this job has had it.
+  const fromWalkthru = walk.pkg.sourceApp === "walkthru";
+  const walkId = clean(walk.pkg.job?.suiteJobId);
+  const memory: Memory = fromWalkthru ? walkMemory(document, walkId) : { record: undefined, pages: new Map(), devices: new Map() };
+  const ticks = options.ticks ?? {};
+  const keyOfPage = new Map<string, string>();
+  const deletedPages = new Map<string, { readonly id: string; readonly words: string }>();
+  const broughtBack = new Set<string>();
+  const here = new Set(document.devices.map(deviceSuiteId));
   if (bring.some((page) => oldPlotPlan(page, walk.pkg.sourceApp))) {
     notes.push("An older Plot made this file, so its plans may show each symbol twice, once in gray. To fix that, export the job from Plot again and import the new file.");
   }
@@ -295,6 +314,15 @@ export async function planWalkImport(document: PlotDocument, walk: WalkFile, pic
     const app = walk.pkg.sourceApp === "plot" ? `plot:${clean(walk.pkg.job?.suiteJobId)}` : walk.pkg.sourceApp;
     const key = walkPageKey(page, app);
     const had = key ? allSheets(draft).find((sheet) => sheet.suitePage === key) : undefined;
+    if (key && fromWalkthru) keyOfPage.set(clean(page.pageId), key);
+    if (key && !had && memory.pages.has(key)) {
+      // Its Sheet was deleted here: it comes back only when the designer ticks it, and its devices with it.
+      const id = `page:${key}`;
+      const count = (walk.pkg.items ?? []).filter((item) => clean(item.pageId) === clean(page.pageId) && !here.has(clean(item.suiteId))).length;
+      deletedPages.set(clean(page.pageId), { id, words: `${memory.pages.get(key) || title || label}${count ? `, with ${count} ${count === 1 ? "device" : "devices"}` : ""}` });
+      if (!ticks[id]) continue;
+      broughtBack.add(clean(page.pageId));
+    }
     const pageIndex = Number.isInteger(page.pageIndex) ? page.pageIndex! : 0;
     if (had) {
       sheetOfPage.set(clean(page.pageId), had);
@@ -377,7 +405,15 @@ export async function planWalkImport(document: PlotDocument, walk: WalkFile, pic
     sheetOfPage.set(clean(page.pageId), sheet);
     pages.push({ page: label, sheet: drawingNumber(sheet.id), title: sheet.name, isNew: true });
   }
-  const placed = placeItems(document, walk, sheetOfPage, { turns, boxes }, picks, notes, options);
+  // The devices this job has already: what the walk changed on them since it last came.
+  const used = new Set<string>();
+  const sentNow: ResentItem[] = fromWalkthru ? (walk.pkg.items ?? []).map((item) => ({ suiteId: distinctWalkSuiteId(clean(item.suiteId), item, used), item, page: keyOfPage.get(clean(item.pageId)) })).filter((one) => one.suiteId) : [];
+  const older = Boolean(memory.record?.sentAt && clean(walk.pkg.exportedAt) && clean(walk.pkg.exportedAt) < memory.record.sentAt);
+  if (older) notes.push("This file is older than the last one this job took from the walk.");
+  const resent = resentChanges({ document: draft, pkg: walk.pkg as Parameters<typeof resentChanges>[0]["pkg"], items: sentNow, turns, sent: memory.devices, ticks, older });
+  actions.push(...resent.actions);
+  const deleted: Deleted = { memory, ticks, left: new Set([...deletedPages.keys()].filter((id) => !broughtBack.has(id))), back: broughtBack, rows: [] };
+  const placed = placeItems(resent.document, walk, sheetOfPage, { turns, boxes }, picks, notes, options, deleted);
   if (placed.drops.length > 0) {
     // Batch all device drops into one dropDevice action so syncStep runs once instead of once per device (#672).
     const [first, ...more] = placed.drops;
@@ -400,6 +436,7 @@ export async function planWalkImport(document: PlotDocument, walk: WalkFile, pic
       continue;
     }
     const mark = walkMarkup(raw);
+    if (mark && deleted.left.has(mark.pageId)) continue;
     const sheet = mark && sheetOfPage.get(mark.pageId);
     const plan = sheet && sheet.viewport.underlay;
     const shape = mark && sheet && plan && markupShape(sheet, {}, mark, fieldMarkId(mark), (point) => {
@@ -456,6 +493,26 @@ export async function planWalkImport(document: PlotDocument, walk: WalkFile, pic
       sheet: drawingNumber(sheet.id),
       title: sheet.titleBlock.drawingTitle || sheet.name || "",
     }));
+  const gone = fromWalkthru ? goneFromWalk(document, memory.record, new Set(sentNow.map((one) => one.suiteId)), new Set(keyOfPage.values())) : [];
+  const notInJob = [...placed.notInJob.values()].map((one) => ({ ...one, count: one.tags.length, tags: one.tags.filter(Boolean) }));
+  if (fromWalkthru && walkId && actions.length > 0) {
+    const landedNow = new Map(devices.map((one) => [one.suiteId, one.tag]));
+    const tagHere = ({ suiteId, item }: ResentItem): string | undefined => {
+      const was = memory.devices.get(suiteId);
+      return landedNow.get(suiteId) ?? (was && clean(item.tag) === (was.tag ?? "") ? was.tagHere : undefined);
+    };
+    const titles = new Map(allSheets(work).flatMap((sheet) => (sheet.suitePage ? [[sheet.suitePage, sheet.name] as const] : [])));
+    const record: WalkRecord = {
+      id: walkId,
+      ...(older ? { sentAt: memory.record!.sentAt } : clean(walk.pkg.exportedAt) ? { sentAt: clean(walk.pkg.exportedAt) } : {}),
+      pages: Object.fromEntries([...keyOfPage.values()].flatMap((key) => (titles.has(key) ? [[key, titles.get(key)!]] : []))),
+      devices: Object.fromEntries(sentNow.filter((one) => deviceBySuite.has(one.suiteId)).map((one) => [one.suiteId, sentOf(one, tagHere(one))])),
+      leftOut: [...new Set([...notInJob.filter((one) => !one.blockId && one.count > 0).map((one) => one.category), ...(memory.record?.leftOut ?? []).filter((name) => !notInJob.some((one) => one.category === name))])],
+    };
+    const action: PlotAction = { type: "keepWalk", walk: record };
+    actions.push(action);
+    work = previewAction({ document: work, action });
+  }
   const counts = new Map<string, number>();
   for (const one of devices) counts.set(one.block, (counts.get(one.block) ?? 0) + 1);
   return {
@@ -463,13 +520,27 @@ export async function planWalkImport(document: PlotDocument, walk: WalkFile, pic
     addedSheets,
     devices,
     byBlock: [...counts].map(([block, count]) => ({ block, count })),
-    notInJob: [...placed.notInJob.values()].map((one) => ({ ...one, count: one.tags.length, tags: one.tags.filter(Boolean) })),
+    notInJob,
     labels: Object.fromEntries(document.stencil.blocks.filter((block) => counts.has(block.name)).map((block) => [block.name, labelOf(document, block)])),
     alreadyHere: { count: placed.alreadyHere.length, tags: placed.alreadyHere.filter(Boolean) },
+    ...(resent.changes.length ? { changes: resent.changes } : {}),
+    ...(deletedPages.size || deleted.rows.length ? { deletedHere: [...[...deletedPages.values()].map((one) => ({ ...one, ticked: ticks[one.id] === true })), ...deleted.rows] } : {}),
+    ...(gone.length ? { gone } : {}),
     notes: [...notes, ...placed.notes],
     actions,
     after: work,
   };
+}
+
+/** The pages and devices a walk brought here before and no longer has. They stay: the designer decides. */
+function goneFromWalk(document: PlotDocument, record: WalkRecord | undefined, items: ReadonlySet<string>, pages: ReadonlySet<string>): string[] {
+  if (!record) return [];
+  const sheets = allSheets(document).filter((sheet) => sheet.suitePage && Object.hasOwn(record.pages, sheet.suitePage) && !pages.has(sheet.suitePage));
+  const devices = document.devices.filter((device) => Object.hasOwn(record.devices, deviceSuiteId(device)) && !items.has(deviceSuiteId(device)));
+  return [
+    ...sheets.map((sheet) => `${drawingNumber(sheet.id)}${sheet.name ? `, ${sheet.name}` : ""}`),
+    ...devices.map((device) => `${device.name}${device.placement.kind === "placed" ? ` on ${drawingNumber(device.placement.sheetId)}` : ""}`),
+  ];
 }
 
 /**
@@ -647,6 +718,9 @@ type WalkDrop = {
   readonly location?: string;
   readonly walkCategory?: string;
 };
+type Memory = ReturnType<typeof walkMemory>;
+/** What the designer deleted here: pages left out whole (`left`) or ticked back in (`back`), and the row for each device. */
+type Deleted = { readonly memory: Memory; readonly ticks: Readonly<Record<string, boolean>>; readonly left: ReadonlySet<string>; readonly back: ReadonlySet<string>; readonly rows: { id: string; words: string; ticked: boolean }[] };
 type Unmatched = { category: string; tags: string[]; choices: WalkChoice[]; blockId?: string; block?: string; total: number; auto?: boolean };
 type Placed = { itemData: { suiteId: string; attachments: readonly string[]; evidence?: FieldEvidence; description?: string }[]; list: { suiteId: string; asked: string; block: string; sheet: string }[]; drops: WalkDrop[]; notInJob: Map<string, Unmatched>; alreadyHere: string[]; notes: string[] };
 
@@ -670,6 +744,12 @@ export function leftOutSentence(plan: Pick<WalkPlan, "notInJob">): string {
   const words = leftOutWords(plan);
   const count = plan.notInJob.reduce((sum, one) => sum + (one.blockId ? 0 : one.count), 0);
   return words ? ` ${words} ${count === 1 ? "was" : "were"} left out.` : "";
+}
+
+/** What an import changed on devices the job had, for the message after: " 3 changes from the walk." */
+export function changedSentence(plan: Pick<WalkPlan, "changes">): string {
+  const n = (plan.changes ?? []).filter((one) => one.ticked).length;
+  return n ? ` ${n} ${n === 1 ? "change" : "changes"} from the walk made.` : "";
 }
 
 /** The same for a new job: how many devices came in, then what was left out. */
@@ -705,16 +785,18 @@ function choicesFor(document: PlotDocument, match: ReturnType<typeof categoryMat
 }
 
 /** The Block a Category starts on when the walk names none, and whether the user picked it in this review. Null leaves it out. */
-function startBlock(document: PlotDocument, item: WalkItem, row: Unmatched, match: ReturnType<typeof categoryMatch>, picks: WalkPicks, options: WalkOptions): { block: Block | null; auto: boolean } {
+function startBlock(document: PlotDocument, item: WalkItem, row: Unmatched, match: ReturnType<typeof categoryMatch>, picks: WalkPicks, options: WalkOptions, leftOut: readonly string[] | undefined): { block: Block | null; auto: boolean } {
   const offered = (id: string | undefined) => (id && row.choices.some((one) => one.blockId === id) ? document.stencil.blocks.find((one) => one.id === id) : undefined);
   const picked = picks[row.category];
   if (picked !== undefined) return { block: offered(picked) ?? null, auto: false };
+  // Left out of this job the last time: it stays out until the designer picks a Block for it.
+  if (leftOut?.includes(row.category)) return { block: null, auto: false };
   const block = offered(options.remembered?.[row.category]) ?? blockForItem(document, item) ?? (match ? plainBlockOf(document, match.category) : undefined);
   return { block: block ?? null, auto: Boolean(block) };
 }
 
 /** Collect each item as a batched dropDevice entry with its Wing and Location. */
-function placeItems(document: PlotDocument, walk: WalkFile, sheetOfPage: ReadonlyMap<string, Sheet>, frames: { readonly turns: ReadonlyMap<string, number>; readonly boxes: ReadonlyMap<string, Box> }, picks: WalkPicks, notes: string[], options: WalkOptions): Placed {
+function placeItems(document: PlotDocument, walk: WalkFile, sheetOfPage: ReadonlyMap<string, Sheet>, frames: { readonly turns: ReadonlyMap<string, number>; readonly boxes: ReadonlyMap<string, Box> }, picks: WalkPicks, notes: string[], options: WalkOptions, deleted: Deleted): Placed {
   const out: Placed = { itemData: [], list: [], drops: [], notInJob: new Map(), alreadyHere: [], notes: [] };
   // The shared ids ALREADY in the job before this import, with the Tag each goes by here.
   const existing = new Map(document.devices.map((device) => [deviceSuiteId(device), device.name]));
@@ -735,6 +817,14 @@ function placeItems(document: PlotDocument, walk: WalkFile, sheetOfPage: Readonl
       }
       continue;
     }
+    if (deleted.left.has(clean(item.pageId))) continue;
+    if (suiteId && deleted.memory.devices.has(suiteId) && !deleted.back.has(clean(item.pageId))) {
+      const id = `back:${suiteId}`;
+      const ticked = deleted.ticks[id] === true;
+      const on = sheetOfPage.get(clean(item.pageId));
+      deleted.rows.push({ id, ticked, words: `${name}${on ? ` on ${drawingNumber(on.id)}` : ""}` });
+      if (!ticked) continue;
+    }
     const match = categoryMatch(document, item.library ?? {});
     let block = match?.by === "word" ? undefined : blockForItem(document, item);
     if (!block) {
@@ -743,7 +833,7 @@ function placeItems(document: PlotDocument, walk: WalkFile, sheetOfPage: Readonl
       const row: Unmatched = out.notInJob.get(category) ?? { category, tags: [], choices: choicesFor(document, match), total: 0 };
       out.notInJob.set(category, row);
       row.total += 1;
-      const start = startBlock(document, item, row, match, picks, options);
+      const start = startBlock(document, item, row, match, picks, options, deleted.memory.record?.leftOut);
       if (!start.block) { row.tags.push(tag); continue; }
       block = start.block;
       row.blockId = block.id;

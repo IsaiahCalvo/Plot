@@ -18,7 +18,7 @@ Survey sends only what changed: a Device, Tag, Location or position it leaves ou
   read it (GitHub #534). Each page is found only by the Sheet `plot job import-kvjob` made from it:
   `Sheet.suitePage` is `walkthru:` plus its `source.nativeId` (else its `pageId`), and its P01 is
   never read as a drawing number. Its spots are on the plan, upright, turned by the page PDF's
-  `/Rotate` when the file carries it.
+  `/Rotate`: the turn of the plan on that Sheet, else of the page in the file.
 - `items[]`: one per Survey Marker with a Category.
   - `suiteId`: the shared id Plot sent. Never rewrite it. A Marker the field added has its own
     new shared id (its own id), as SUITE-RULES says.
@@ -53,6 +53,7 @@ Survey sends only what changed: a Device, Tag, Location or position it leaves ou
 | Move | Same shared id, same page, spot more than 1 PDF pt away on the exported page (matching Survey) | Moves the Device there |
 | Retag | Same shared id, another Tag | Sets the Tag |
 | Location | Same shared id, another Location (blank in the file is no change) | Sets the Location |
+| Description | Same shared id, other notes, description or checklist | Sets the Description and keeps the field's own words |
 | Add | A shared id Plot doesn't have | Drops the Block whose name is exactly the item's Category Type (inside its Category); with none, it is listed but can't be accepted |
 | Red line | Each markup | Draws it on the Field marks Layer, in its own color (red if none) |
 

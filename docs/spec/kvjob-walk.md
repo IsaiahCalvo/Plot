@@ -61,10 +61,29 @@ optional `media/*` and `library.json`. Plot reads `package.json` and the page PD
     the Device at that spot of the plan under the Sheet, wherever the plan sits.
   - `wing`: kept on the Device when it is not its page's Wing. `location`: the Device's Location.
   - `building`, `floor`: the Device takes its page's. One that differs is listed in the notes.
-  - `mediaIds`: counted in the notes; photos and notes stay in Walkthru for now.
-- `annotations[]`: Walkthru marks. Counted in the notes; Plot doesn't bring them in yet.
+  - `notes`, `mediaIds`: the notes become the Device's Description; its photos, audio and video stay with it.
+- `annotations[]`: Walkthru marks, drawn on the Field marks Layer. One Plot can't draw is counted in the notes.
 - `notes[]`: what Walkthru says about the file (a picture page, a drawing it couldn't read).
   Plot shows them first among its own notes.
+
+## The same walk, sent again
+
+Plot keeps what each walk last sent on the job (`PlotDocument.walks`, `src/document/walk-record.ts`): its
+pages, and each device's Tag, spot, Location and note. An import adds to it and takes nothing off. The next
+send is read against it (`src/document/walk-resend.ts`, on `fieldSuggestions`, the code Import field changes uses):
+
+- **Changed in the walk**: a device moved (also to another page), renamed, or with a new Location or note, a
+  tick each. It starts ticked when the job still says what the walk last sent. When the designer has changed it
+  here since, it is listed with "You changed this here." and not ticked. A file older than the last one ticks
+  nothing. A Tag another Device has can't be ticked.
+- **You deleted these here**: devices, or whole pages, the job had from the walk and the designer deleted. Not
+  ticked; a tick brings one back.
+- **Gone from the walk**: pages and devices the walk no longer has. They stay; Plot deletes nothing by itself.
+- A Category left out the last time starts on Leave out.
+- New devices on a page the job has land by the turn of the plan on its Sheet, not by the turn of the page in
+  the new file, so a page turned in Walkthru since moves nothing.
+- A job from before Plot kept this has no last send to compare: differences are listed, not ticked, save a note
+  the Device still holds as the walk wrote it.
 
 ## A file Plot wrote
 
@@ -95,8 +114,8 @@ desk, which shows the same counts with Import and Not now.
 | A page a Sheet came from (`Sheet.suitePage`) | That Sheet, as it is |
 | An item Plot finds a Block for | A Device on its page's Sheet, with its shared id, Tag, Wing and Location |
 | An item whose Block the walk doesn't settle | Its Category is listed with the Block it starts on, to change; with none it is left out, and the review and the message after say so |
-| An item whose shared id a Device has | Skipped and counted under "Already here" |
+| An item whose shared id a Device has | Counted under "Already here", with what the walk changed on it listed with a tick each |
 
 It all lands in one undo step. `--dry-run` lists the pages, the Devices by Block, the items not
-matched and those already here, and writes nothing. A second import of the same file adds
-nothing.
+matched, those already here and what changed on them, and writes nothing. It takes the changes that start
+ticked; `plot job field-changes` takes one of the others. A second import of the same file adds nothing.

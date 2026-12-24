@@ -381,6 +381,8 @@ export function fieldSuggestions(
   pkg: FieldPackage,
   turns: ReadonlyMap<string, number> = new Map(),
   picks: FieldPicks = {},
+  /** A walk sent again (walk-resend.ts) also follows a Node taken to another page. */
+  options: { readonly acrossPages?: boolean } = {},
 ): { suggestions: FieldSuggestion[]; notes: string[]; choices: FieldChoice[] } {
   const sheets = allSheets(document);
   const pages = new Map((pkg.pages ?? []).map((page) => [clean(page.pageId), page]));
@@ -478,9 +480,9 @@ export function fieldSuggestions(
       }
     }
     if (!device) continue;
-    moveOf(device, where, item, push, notes, walkthru, pkg.sourceApp, document.printPaper === "ansiB" ? CANVAS_TO_11X17 : 1);
+    moveOf(device, where, item, push, notes, walkthru, pkg.sourceApp, document.printPaper === "ansiB" ? CANVAS_TO_11X17 : 1, options.acrossPages === true);
     if (newTag && newTag !== device.name) push({ kind: "tag", deviceId: device.id, newTag, tag: device.name, words: `Retag ${device.name} as ${newTag}` });
-    if (pkg.sourceApp === "survey") {
+    if (pkg.sourceApp === "survey" || pkg.sourceApp === "walkthru") {
       const { structured, newDescription } = surveyEvidence(item, device);
       // A suggestion only when the field changed what the Device says: its Description or its checklist. Words that
       // come back as Plot sent them are no change (KAL-958).
@@ -584,6 +586,7 @@ function moveOf(
   sourceApp: string | undefined,
   /** Inches on the printed Page for one inch of the canvas: 11/24 on 11x17. */
   printShare: number,
+  acrossPages: boolean,
 ): void {
   const at = device.placement;
   if (at.kind !== "placed" || !isFraction(item.position)) return;
@@ -594,7 +597,7 @@ function moveOf(
   }
   const sheet = where.sheet;
   if (sheet.id !== at.sheetId) {
-    if (walkthru) return;
+    if (walkthru && !acrossPages) return;
     // Offer a cross-sheet move when the target is a plan Page, or flag it for manual handling (#670).
     if (!holdsDevices(sheet)) {
       notes.push(`${device.name} moved to ${drawingNumber(sheet.id)} in the field, which is not a floor plan, so move it by hand.`);

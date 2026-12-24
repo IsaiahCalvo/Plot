@@ -161,7 +161,7 @@ import { walkPageTurns } from "./document/walk-page.ts";
 import { openFieldReview } from "./sheet/field-review.ts";
 import { packPdf } from "./document/pdf-pack.ts";
 import { openWalkReview } from "./sheet/walk-review.ts";
-import { addedSentence, leftOutSentence, planWalkImport, readWalkFile, settleWalkImport, settleWalkOnLatest, type WalkFile, type WalkPlan } from "./document/walk-import.ts";
+import { addedSentence, changedSentence, leftOutSentence, planWalkImport, readWalkFile, settleWalkImport, settleWalkOnLatest, type WalkFile, type WalkPlan } from "./document/walk-import.ts";
 import { draftPdfName, inspectIssuePdf, issuedPdfName, renderDraftPdf, renderIssuePdf, renderPreviewPdf, sheetsForIssue as issuedSheetsInScope, warmIssueReads } from "./document/print.ts";
 import { powerPointFromPdf } from "./document/pptx-export.ts";
 import { dxfOffered, exportPageDxf } from "./sheet/dxf-export.ts";
@@ -8292,7 +8292,8 @@ async function reviewWalk(
   // The Blocks picked for each Category on this computer before, and what is picked in this review ("" leaves one out).
   const remembered = readWalkPicks();
   const picks: Record<string, string> = {};
-  const planFor = (document: PlotDocument) => planWalkImport(document, walk, picks, { remembered });
+  const ticks: Record<string, boolean> = {};
+  const planFor = (document: PlotDocument) => planWalkImport(document, walk, picks, { remembered, ticks });
   let canceled = false;
   const show = async (): Promise<void> => {
     const plan = await planFor(before);
@@ -8313,6 +8314,10 @@ async function reviewWalk(
         if (blockId) remembered[category] = blockId;
         else delete remembered[category];
         saveWalkPicks(remembered);
+        await show();
+      },
+      onTick: async (id, on) => {
+        ticks[id] = on;
         await show();
       },
       onError: (error) => sayNow(failureWords("Couldn't show the walk", error), "error"),
@@ -8517,7 +8522,8 @@ async function landWalk(
       extra ? `${extra} other ${extra === 1 ? "Sheet" : "Sheets"}` : "",
       plan.devices.length ? `${plan.devices.length} ${plan.devices.length === 1 ? "device" : "devices"}` : "",
     ].filter(Boolean);
-    setStatus(`Imported ${parts.join(" and ") || "nothing new"} from ${source}.${leftOutSentence(plan)} Ctrl+Z takes it back.`, "ok");
+    const changed = changedSentence(plan);
+    setStatus(`Imported ${parts.join(" and ") || (changed ? "the walk" : "nothing new")} from ${source}.${changed}${leftOutSentence(plan)} Ctrl+Z takes it back.`, "ok");
   } catch (error) {
     setStatus(failureWords("Couldn't import that walk", error), "error");
   } finally {
