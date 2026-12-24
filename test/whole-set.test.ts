@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  BOARD_MIN_ZOOM,
   GRID_LABEL_ROOM,
   LABEL_ROOM,
   PAGE_GAP,
@@ -89,8 +90,8 @@ describe("whole set layout", () => {
     const many = Array.from({ length: 200 }, (_, i) => page(`B${i}`, "B"));
     const rects = layoutPages(many, "column");
     const cam = camToFitAll(rects, VIEW);
-    expect(cam.zoom).toBe(0.04);
-    expect(screenRect(rects[0]!, cam).top).toBeCloseTo(48 + LABEL_ROOM * 0.04);
+    expect(cam.zoom).toBe(BOARD_MIN_ZOOM);
+    expect(screenRect(rects[0]!, cam).top).toBeCloseTo(48 + LABEL_ROOM * BOARD_MIN_ZOOM);
   });
 
   it("measures the whole board, names included", () => {
@@ -121,7 +122,8 @@ describe("whole set camera", () => {
     expect(after.y).toBeCloseTo(before.y);
     // Survey's 4000% at 72 to the inch is 3000% at Plot's 96 (handles v2).
     expect(zoomAbout(cam, 100, 0, 0).zoom).toBe(30);
-    expect(zoomAbout(cam, 0, 0, 0).zoom).toBe(0.04);
+    // The board goes further out than the desk's 4%, so a set of 100 Sheets fits the window.
+    expect(zoomAbout(cam, 0, 0, 0).zoom).toBe(BOARD_MIN_ZOOM);
   });
 
   it("fits one page, and every page, inside the window", () => {

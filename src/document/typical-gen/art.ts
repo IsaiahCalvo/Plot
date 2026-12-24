@@ -58,4 +58,17 @@ export function loadArt(): Promise<void> {
   return loading;
 }
 
+/**
+ * The art to hand a worker that draws Pages (sheet/set-pictures.ts), so it does not download its own copy.
+ * Null while it is not here, and where the code carries the art: the worker's code carries it too.
+ */
+export function artToShare(): ArtBundle | null {
+  return BUNDLED_ART ? null : current;
+}
+
+/** The worker's end of `artToShare`. */
+export function takeArt(art: ArtBundle): void {
+  install(art);
+}
+
 if (BUNDLED_ART) install(BUNDLED_ART);
