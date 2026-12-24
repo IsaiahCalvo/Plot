@@ -1,3 +1,4 @@
+import { isShapeLocked } from "./mark-facts.ts";
 import { textGeomWithLook, type TextLook } from "./text-look.ts";
 import { parseBulges } from "./polyline-arcs.ts";
 import { parseTextBackground, type TextBackground } from "./text-background.ts";
@@ -523,7 +524,7 @@ export function erasedWhole(sheet: Sheet, path: readonly Point[], whole = false,
   });
   return sheet.shapes
     .filter((shape) => !ERASE_BY_CLICK.has(shape.geom.kind) && (whole || shape.geom.kind !== "pen"))
-    .filter((shape) => !isLayerLocked(sheet.layerStates, shape.layerId) && !isLayerHidden(sheet.layerStates, shape.layerId))
+    .filter((shape) => !isShapeLocked(sheet, shape) && !isLayerHidden(sheet.layerStates, shape.layerId))
     .filter((shape) => steps.some((point) => distanceToShape(point, shape) <= radiusIn + shape.stroke.weightIn / 2))
     .map((shape) => shape.id);
 }
@@ -545,7 +546,7 @@ export function partialEraseOn(sheet: Sheet, input: { path: readonly Point[]; wh
   const next: Shape[] = [];
   let carved = false;
   for (const shape of base.shapes) {
-    if (shape.geom.kind !== "pen" || isLayerLocked(sheet.layerStates, shape.layerId) || isLayerHidden(sheet.layerStates, shape.layerId)) {
+    if (shape.geom.kind !== "pen" || isShapeLocked(sheet, shape) || isLayerHidden(sheet.layerStates, shape.layerId)) {
       next.push(shape);
       continue;
     }

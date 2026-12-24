@@ -142,7 +142,7 @@ import { renderPathwayLayerHtml } from "./pathway-layer.ts";
 import { renderFloorAreaLayerHtml } from "./floor-area-layer.ts";
 import type { PathwayPatch } from "../document/pathway-actions.ts";
 import { isPatchingSheet as isPatchingOnly } from "../document/patching.ts";
-import { isDiagramPage } from "../document/diagram-page.ts";
+import { isDiagramPage, picksOnPage } from "../document/diagram-page.ts";
 import { isDetailSheet } from "../document/detail-sheets.ts";
 import { isFrontSheet } from "../document/front-sheets.ts";
 import { COVER_PICTURE_FIELD } from "../document/front-layout-cover.ts";
@@ -704,7 +704,7 @@ export function renderDeskRegionHtml(input: DeskRenderInput): string {
   noteProjectSheets(input.document);
   return `
     <div class="desk-frame">
-    <div class="desk" data-desk="sheet" data-sheet-id="${escapeAttr(input.sheet.id)}" data-focus="${input.focus}" data-tool="${tool}" tabindex="0">
+    <div class="desk" data-desk="sheet" data-sheet-id="${escapeAttr(input.sheet.id)}"${picksOnPage(input.sheet) ? ' data-picks="page"' : ""} data-focus="${input.focus}" data-tool="${tool}" tabindex="0">
       <div class="desk-space">
         <div class="paper-slot" style="width:${paperW}px;height:${paperH}px">
           ${renderPaperHtml(input, input.sheet, { liveVp })}
@@ -3384,8 +3384,8 @@ export function bindDesk(input: {
         sheetId: sheet.id,
         // Both cameras: in Viewport mode the plan may be zoomed inside the frame.
         zoom: () => camera.zoom * vpCam.zoom,
-        // Devices move only in Viewport mode; in Sheet mode a press on one picks the frame.
-        enabled: () => input.focus === "viewport" && (input.tool ?? "select") === "select" && !input.pendingBlockId && !input.pendingMarkerNoteId,
+        // Devices move inside the Viewport and right on a plan's Page (diagram-page.ts picksOnPage).
+        enabled: () => (input.focus === "viewport" || (input.focus === "sheet" && picksOnPage(live.sheet))) && (input.tool ?? "select") === "select" && !input.pendingBlockId && !input.pendingMarkerNoteId,
         locked: (id) => {
           const device = (live.document ?? input.document)?.devices.find((item) => item.id === id);
           return Boolean(device && isDeviceLocked(live.sheet.layerStates, device));

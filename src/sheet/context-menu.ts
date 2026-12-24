@@ -1,3 +1,4 @@
+import { isShapeLocked } from "../document/mark-facts.ts";
 import { cropPlanBlocked, removeCrop, startCropPlan, trimMargins } from "./crop-plan.ts";
 import { isHatchShape, isWordShape, type ArrangeTo } from "../document/edit-arrange.ts";
 import { orderKind } from "./draw-order-kind.ts";
@@ -35,6 +36,9 @@ import { liveExtraViewport } from "./live-viewport.ts";
 import { copyPictureNow } from "./copy-picture.ts";
 import { calloutArrowAt, calloutArrowCount } from "../document/callout-arrows.ts";
 import type { Shape } from "../document/shapes.ts";
+import { drawingNumber } from "../document/sheet.ts";
+import { applyToPages, copyFormat, editMarkWords, flipPick, hasFormat, lockedMarksOnPage, lockPick, pasteFormat, pickHeld, pickLocked, saveAsBlock, shapesOf, unlockPage } from "./mark-menu.ts";
+import { renameSheet, sheetHost, sheetTitle } from "./sheet-manage.ts";
 import { PX_PER_IN } from "./camera.ts";
 import { startAddArrow } from "./callout-arrow-ui.ts";
 import { hidePick, showAllAgain, showOnlyPick } from "./object-isolate-ui.ts";
@@ -44,12 +48,12 @@ import { blockChoices, openChangeBlock, pickedBlockId, placeAnother } from "./bl
 import { hasWords, TEXT_CASES } from "../document/text-tools.ts";
 
 /**
- * Rayon's right-click menu on the canvas (live study section 7), in Plot's
- * words. Empty desk: the Paste rows, Select all, Copy picture, then Layers,
- * Arrange and Plan as submenus (KAL-793: rows that can't run are left out
- * and rarer ones sit one level down, so the menu fits on screen). With a pick
- * it adds Copy, Cut, Duplicate, Delete, Select similar, Transform, Group,
- * Arrange, the pick's Layer, and Plot's own Resize of a Block. 220 wide,
+ * Survey's right-click menu on the canvas (KAL-1001), with what only a drawing
+ * app has under it. Empty page: the page's name, the Paste rows, Select all,
+ * Unlock all, Set scale, the page's own rows, then Copy picture, Layers,
+ * Arrange and Plan (KAL-793: rarer rows sit one level down, so the menu fits
+ * on screen). With a pick: Survey's row of icons and its rows (mark-menu.ts),
+ * then Select similar, Transform, the pick's Layer and a Block's own rows. 220 wide,
  * radius 8, 28 px rows, a glyph before each row's words as in Survey's menu
  * (KAL-792), opens at the cursor + 2 px and flips to fit.
  */
@@ -61,6 +65,7 @@ type VertexAt =
 
 
 const item = (id: string, label: string, run: () => void, extra: { key?: string; icon?: IconName; off?: boolean } = {}): Row => ({ kind: "item", id, label, run, ...extra });
+const row = (id: string, label: string, run: () => void, key: string, off = false) => ({ kind: "item" as const, id, label, run, key, off });
 const rule: Row = { kind: "rule" };
 
 /**
@@ -141,7 +146,7 @@ function vertexRows(vertex: VertexAt): Row[] {
   const shape = d?.sheet.shapes.find((s) => s.id === vertex.shapeId);
   const spec = shape ? vertexSpec(shape.geom) : null;
   if (!d || !shape || !spec || shape.geom.kind === "zone" || shape.geom.kind === "wall" || shape.geom.kind === "dimension" || shape.geom.kind === "callout") return [];
-  const locked = isLayerLocked(d.sheet.layerStates, shape.layerId);
+  const locked = isShapeLocked(d.sheet, shape);
   const edit = (op: VertexOp, word: string) => () => {
     pickVertex(null);
     send({ type: "editShapeVertex", sheetId: d.sheet.id, shapeId: shape.id, op }, word, false);
@@ -172,7 +177,7 @@ function vertexRows(vertex: VertexAt): Row[] {
 function calloutArrowRows(shape: Shape, at: Point | null): Row[] {
   const d = editDesk();
   if (!d || shape.geom.kind !== "callout") return [];
-  const locked = isLayerLocked(d.sheet.layerStates, shape.layerId);
+  const locked = isShapeLocked(d.sheet, shape);
   const rows: Row[] = [item("add-arrow", "Add arrow", () => startAddArrow(shape.id), { off: locked })];
   const reachIn = ARROW_REACH_PX / (PX_PER_IN * d.zoom());
   const arrow = at && calloutArrowCount(shape.geom) > 1 ? calloutArrowAt(shape.geom, at, reachIn) : null;
@@ -263,9 +268,6 @@ function pickRows(at: Point | null, deviceId: string | null, pick: readonly Pick
   const arrange = (to: ArrangeTo, word: string) => () => sendVerb({ verb: "arrange", items: currentItems(), to }, word, false);
   // TEXTTOFRONT and HATCHTOBACK work on the whole Page, picked or not.
   const kindRows = [item("words-front", "Words to front", () => orderKind("words-front"), { off: !d?.sheet.shapes.some(isWordShape) }), item("hatches-back", "Hatches to back", () => orderKind("hatches-back"), { off: !d?.sheet.shapes.some(isHatchShape) })];
-  const states = d?.sheet.layerStates ?? [];
-  const anyHidden = states.some((s) => s.hidden);
-  const anyLocked = states.some((s) => s.locked);
   if (picked && isPhone()) {
     // On site the long press is Info, Move, Delete (workflow audit 9); the
     // desk's full menu is a pointer's menu.
@@ -281,34 +283,28 @@ function pickRows(at: Point | null, deviceId: string | null, pick: readonly Pick
   }
   // A picked door or window goes on its own, as the Del key takes it (wall-gestures.ts); its Wall stays.
   const door = focusedOpening();
-  // Nothing picked: Copy, Cut, Duplicate and Delete could never run, so the
-  // empty desk's menu leaves them out and stays short (KAL-793).
-  const rows: Row[] = [
-    ...(picked ? [item("copy", "Copy", copySelection, { key: keyText("copy") }), item("cut", "Cut", cutSelection, { key: keyText("cut") })] : []),
-    item("paste", "Paste", () => pasteClip(false, at), { key: keyText("paste"), off: !hasClip() }),
-    // Paste in place and Paste at point live on the empty desk's menu, where a
-    // paste lands; with a pick the menu keeps to Paste (Ctrl Shift V still works).
-    ...(picked
-      ? []
-      : [
-          item("paste-in-place", "Paste in place", () => pasteClip(true), { key: keyText("paste-in-place"), off: !hasClip() }),
-          // COPYBASE's other half: the copy rides the pointer by its base point until a click.
-          item("paste-at", "Paste at point", startPasteAt, { off: !clipNow() }),
-        ]),
-    ...(picked
-      ? [
-          item("duplicate", "Duplicate", duplicateSelection, { key: keyText("duplicate") }),
-          item("delete", door ? `Delete ${openingWord(door)}` : "Delete", () => (door ? deleteOpening(door) : click("[data-delete-selected]")), { key: keyText("delete") }),
-        ]
-      : []),
-    rule,
-  ];
   if (!picked) {
-    rows.push(
+    const states = d?.sheet.layerStates ?? [];
+    const anyHidden = states.some((s) => s.hidden);
+    const anyLocked = states.some((s) => s.locked);
+    const canScale = Boolean(d?.sheet.viewport.underlay);
+    return [
+      // Survey's page menu (KAL-1001): the page's name, the pastes, what works on the whole page, then the page itself.
+      ...(d ? [{ kind: "head" as const, label: `${drawingNumber(d.sheet.id)} ${sheetTitle(d.sheet)}`.trim() }] : []),
+      item("paste", "Paste", () => pasteClip(false, at), { key: keyText("paste"), off: !hasClip() }),
+      item("paste-in-place", "Paste in place", () => pasteClip(true), { key: keyText("paste-in-place"), off: !hasClip() }),
+      // COPYBASE's other half: the copy rides the pointer by its base point until a click.
+      item("paste-at", "Paste at point", startPasteAt, { off: !clipNow() }),
+      rule,
       item("select-all", "Select all", () => window.dispatchEvent(new KeyboardEvent("keydown", { key: "a", ctrlKey: true })), { key: keyText("select-all") }),
+      item("unlock-marks", "Unlock all", unlockPage, { off: !anyLocked && lockedMarksOnPage().length === 0 }),
+      item("set-scale", "Set scale…", () => click("[data-calibrate-start]"), { off: !canScale }),
+      rule,
+      item("page-duplicate", "Duplicate page…", () => sheetHost.peek()?.duplicate()),
+      item("page-rename", "Rename page", () => d && renameSheet(d.sheet.id, null)),
+      rule,
       // Open PDF Studio's snapshot: what shows of the Page, drawn as it prints, onto the clipboard.
       item("copy-picture", "Copy picture of this view", () => copyPictureNow.peek()?.()),
-      rule,
       ...sub("layers", "Layers", [
         item("show-all", "Show all Layers", () => setLayers(states.filter((s) => s.hidden).map((s) => s.layerId), "hidden", false, "Every Layer shows"), { off: !anyHidden }),
         item("unlock-all", "Unlock all Layers", () => setLayers(states.filter((s) => s.locked).map((s) => s.layerId), "locked", false, "Every Layer unlocked"), { off: !anyLocked }),
@@ -337,19 +333,58 @@ function pickRows(at: Point | null, deviceId: string | null, pick: readonly Pick
           ])
         : []),
       item("resize-ratio", "Resize everything by ratio…", () => openResizeDialog("ratio")),
-    );
-    return rows;
+    ];
   }
+  const rows: Row[] = [];
+  // Survey's mark menu, row for row (KAL-1001): the icon row, the format rows, where copies go, Flip,
+  // the mark's own words, Group, Lock and Arrange. What only a drawing app has follows under a rule.
+  rows.push({ kind: "icons", rows: [
+    row("duplicate", "Duplicate", duplicateSelection, keyText("duplicate")),
+    row("cut", "Cut", cutSelection, keyText("cut")),
+    row("copy", "Copy", copySelection, keyText("copy")),
+    row("paste", "Paste", () => pasteClip(false, at), keyText("paste"), !hasClip()),
+    row("delete", door ? `Delete ${openingWord(door)}` : "Delete", () => (door ? deleteOpening(door) : click("[data-delete-selected]")), keyText("delete")),
+  ] }, rule);
   const one = pick.length === 1 && pick[0]!.kind === "shape" ? d?.sheet.shapes.find((s) => s.id === pick[0]!.id) : undefined;
   if (one && (one.geom.kind === "text" || one.geom.kind === "callout")) {
     // draw.io and Visio: Edit text sits at the top of a text shape's menu.
     const id = one.id;
-    rows.unshift(item("edit-text", "Edit text", () => editShapeTextInPlace(id), { key: keyText("edit-text") }), ...calloutArrowRows(one, at), rule);
+    rows.push(item("edit-text", "Edit text", () => editShapeTextInPlace(id), { key: keyText("edit-text"), off: pickHeld(pick) }), ...calloutArrowRows(one, at), rule);
   }
+  const marks = shapesOf(pick);
+  const held = pickHeld(pick);
   const layers = layerIdsOfPick(pick);
   const inGroup = (d?.document.groups ?? []).some((group) => group.members.some((member) => pick.some((p) => p.kind === member.kind && p.id === member.id)));
   const locked = d ? layers.some((id) => isLayerLocked(d.sheet.layerStates, id)) : false;
   rows.push(
+    ...(marks.length > 0 && !door
+      ? [
+          ...(marks.length === 1 ? [item("copy-format", "Copy format", () => copyFormat(marks[0]!))] : []),
+          item("paste-format", "Paste format", () => pasteFormat(pick), { off: !hasFormat() || held }),
+          ...(marks.length === pick.length ? [item("save-block", "Save as Custom Block…", () => saveAsBlock(pick))] : []),
+          item("apply-pages", "Apply to pages…", () => applyToPages(pick)),
+        ]
+      : []),
+    ...(door ? [] : [{ kind: "sub" as const, id: "flip", label: "Flip", off: held, rows: [
+      item("flip-h", "Horizontal", () => flipPick(pick, "h")),
+      item("flip-v", "Vertical", () => flipPick(pick, "v")),
+    ] }]),
+    ...(one && !door
+      ? [
+          item("edit-subject", "Edit subject", () => editMarkWords("shape-subject"), { off: held }),
+          item("edit-note", "Edit note", () => editMarkWords("shape-note"), { off: held }),
+        ]
+      : []),
+    item("group", "Group", () => click("[data-group-pick]"), { key: keyText("group") }),
+    // Off on a pick in no Group: it could only say "That pick is not a Group" (control sweep 3).
+    item("ungroup", "Ungroup", () => click("[data-ungroup-pick]"), { key: keyText("ungroup"), off: !inGroup }),
+    ...(marks.length > 0 && !door ? [item("mark-lock", pickLocked(pick) ? "Unlock" : "Lock", () => lockPick(pick, !pickLocked(pick)))] : []),
+    { kind: "sub", id: "arrange", label: "Arrange", rows: [
+      item("front", "Bring to front", arrange("front", "Brought to front"), { key: keyText("front") }), item("forward", "Bring forward", arrange("forward", "Brought forward"), { key: keyText("forward") }),
+      item("backward", "Send backward", arrange("backward", "Sent backward"), { key: keyText("backward") }), item("back", "Send to back", arrange("back", "Sent to back"), { key: keyText("back") }),
+      rule, ...kindRows,
+    ] },
+    rule,
     { kind: "sub", id: "similar", label: "Select similar", rows: [item("same-kind", "Same kind", () => similar("kind")), item("same-layer", "Same Layer", () => similar("layer")), item("quick-select", "Quick select…", openQuickSelect)] },
     { kind: "sub", id: "transform", label: "Transform", rows: [
       item("move", "Move", arm("move"), { icon: "move" }), item("copy-tool", "Copy", arm("copy"), { icon: "copy" }), item("rotate", "Rotate", arm("rotate"), { icon: "rotate" }),
@@ -358,15 +393,6 @@ function pickRows(at: Point | null, deviceId: string | null, pick: readonly Pick
       // Blocks down a path: only a pick with a Block in it has something to place.
       ...(pick.some((p) => p.kind === "device") ? [item("patharray", "Path array", arm("patharray"), { icon: "pathArray" })] : []),
       item("align", "Align", arm("align"), { icon: "alignLeft" }),
-    ] },
-    item("group", "Group", () => click("[data-group-pick]"), { key: keyText("group") }),
-    // Off on a pick in no Group: it could only say "That pick is not a Group" (control sweep 3).
-    item("ungroup", "Ungroup", () => click("[data-ungroup-pick]"), { key: keyText("ungroup"), off: !inGroup }),
-    rule,
-    { kind: "sub", id: "arrange", label: "Arrange", rows: [
-      item("front", "Bring to front", arrange("front", "Brought to front"), { key: keyText("front") }), item("forward", "Bring forward", arrange("forward", "Brought forward"), { key: keyText("forward") }),
-      item("backward", "Send backward", arrange("backward", "Sent backward"), { key: keyText("backward") }), item("back", "Send to back", arrange("back", "Sent to back"), { key: keyText("back") }),
-      rule, ...kindRows,
     ] },
     ...(door ? sub("layer", "Layer", openingLayerRows(door)) : layerRows(d, pick, layers, locked)),
     // ISOLATEOBJECTS and HIDEOBJECTS: a look at the desk only, never saved or printed.

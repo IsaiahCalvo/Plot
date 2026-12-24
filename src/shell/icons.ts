@@ -7,6 +7,7 @@
  * built chrome and the accepted visual contract draw the same glyphs.
  */
 
+import { MENU_SYMBOLS, type MenuIconName } from "./menu-icons.ts";
 import { EDIT_SYMBOLS, type EditIconName } from "./icons-edit.ts";
 
 export type IconName =
@@ -28,6 +29,7 @@ export type IconName =
   | "filePdf" | "presentation" | "fileSpreadsheet" | "workflow" | "refresh" | "package" | "backup" | "fileCad"
   // Home's Documents list, Survey's glyphs (KAL-907 round 4): Filter, Select and Done, Labels, Download, Tiles.
   | "filter" | "listChecks" | "listChecksDone" | "tag" | "download" | "pages"
+  | MenuIconName
   | SurveyIconName;
 /**
  * KAL-907 round 5: Survey's own Home glyphs (src/Icons.jsx), path for path
@@ -290,6 +292,7 @@ const SYMBOLS: Readonly<Record<IconName, string>> = {
   download: `<path d="M21 15V19C21 19.5304 20.7893 20.0391 20.4142 20.4142C20.0391 20.7893 19.5304 21 19 21H5C4.46957 21 3.96086 20.7893 3.58579 20.4142C3.21071 20.0391 3 19.5304 3 19V15"/><path d="M7 10L12 15L17 10"/><path d="M12 15V3"/>`,
   pages: `<rect x="3" y="5.5" width="9" height="13" rx="1"/><rect x="12" y="5.5" width="9" height="13" rx="1"/>`,
   ...EDIT_SYMBOLS,
+  ...MENU_SYMBOLS,
   ...SURVEY_SYMBOLS,
 };
 

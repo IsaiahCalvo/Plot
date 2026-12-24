@@ -1,6 +1,6 @@
 import { highlightedNoteId, type PlotDocument } from "../document/model.ts";
 import type { Sheet } from "../document/sheet.ts";
-import { layersAddButtonHtml, renderLayersPanelHtml } from "../sheet/layers-panel.ts";
+import { layersAddButtonHtml, layerSetsButtonHtml, renderLayersPanelHtml } from "../sheet/layers-panel.ts";
 import { chromeState, type LeftPane } from "./chrome-state.ts";
 import { icon, type IconName } from "./icons.ts";
 import { tipAttrs } from "./tooltip.ts";
@@ -43,7 +43,7 @@ const RAIL: readonly (readonly { pane: LeftPane; label: string; glyph: IconName;
     { pane: "stencil", label: "Template", glyph: "block", key: keyText("pane-3") },
     { pane: "schedules", label: "Schedules", glyph: "table", key: keyText("pane-4") },
     { pane: "typicals", label: "Typicals", glyph: "typical", key: keyText("pane-5") },
-    { pane: "closets", label: "Closets and riser", glyph: "network", key: keyText("pane-6") },
+    { pane: "closets", label: "Closets", glyph: "network", key: keyText("pane-6") },
     { pane: "links", label: "Links", glyph: "route", key: keyText("pane-7") },
   ],
   [
@@ -175,8 +175,9 @@ let lastInput: LeftPanelInput | null = null;
 export function renderLeftSideHtml(input: LeftPanelInput): string {
   lastInput = input;
   const open = chromeState().leftPanel;
-  const head = (title: string, extra = ""): string =>
-    `<div class="panel-head"><h2>${escapeAttr(title)}</h2><span class="grow"></span>${extra}${paneCloseHtml()}</div>`;
+  // Survey's head: the plus stands right after the title, the rest at the right end (KAL-1001).
+  const head = (title: string, add = "", extra = ""): string =>
+    `<div class="panel-head"><h2>${escapeAttr(title)}</h2>${add}<span class="grow"></span>${extra}${paneCloseHtml()}</div>`;
   const firstTitled = input.document.sections.find((section) => section.letter === "B" && section.title.length > 0)
     ?? input.document.sections.find((section) => section.title.length > 0);
   const addSheet = firstTitled
@@ -194,7 +195,7 @@ export function renderLeftSideHtml(input: LeftPanelInput): string {
   // W3's lists carry their own 10px inset, so they mount with no pane padding.
   const panes: readonly { name: LeftPane; html: string }[] = [
     { name: "sheets", html: `${head("Pages", addSheet)}<div class="pane-body is-flush">${fill("sheets")}</div>` },
-    { name: "layers", html: `${head("Layers", input.sheet ? layersAddButtonHtml() : "")}<div class="pane-body is-flush">${fill("layers")}</div>` },
+    { name: "layers", html: `${head("Layers", input.sheet ? layersAddButtonHtml() : "", input.sheet ? layerSetsButtonHtml() : "")}<div class="pane-body is-flush">${fill("layers")}</div>` },
     { name: "stencil", html: input.stencilHtml },
     { name: "schedules", html: `${head("Schedules")}<div class="pane-body is-flush">${fill("schedules")}</div>` },
     { name: "typicals", html: `${head("Typicals")}<div class="pane-body is-flush">${fill("typicals")}</div>` },
@@ -202,7 +203,7 @@ export function renderLeftSideHtml(input: LeftPanelInput): string {
     { name: "links", html: `${head("Links")}<div class="pane-body is-flush">${fill("links")}</div>` },
     { name: "notes", html: `${head("Keynotes")}<div class="pane-body is-flush">${fill("notes")}</div>` },
     { name: "markups", html: `${head("Annotations")}<div class="pane-body is-flush">${fill("markups")}</div>` },
-    { name: "history", html: `${head("History", slot("history-head", historyHeadHtml()))}<div class="pane-body is-flush">${fill("history")}</div>` },
+    { name: "history", html: `${head("History", "", slot("history-head", historyHeadHtml()))}<div class="pane-body is-flush">${fill("history")}</div>` },
   ];
   const body = panes
     .map((pane) => `<section class="left-pane" data-left-pane="${pane.name}" aria-label="${pane.name}" ${pane.name === open ? "" : "hidden"}>${pane.html}</section>`)

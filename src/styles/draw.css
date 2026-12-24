@@ -280,11 +280,11 @@
    drags alone (device-drag.ts); a click on it still picks its Device. */
 /* Survey's rule (SVGAnnotationLayer: selected ? 'move' : hovered ? 'pointer'): the hand over a
    Device a click picks, the move cursor once it is picked and a drag moves it. */
-.desk[data-focus="viewport"][data-tool="select"] .device-mark.is-selected {
+.desk:is([data-focus="viewport"], [data-picks][data-focus="sheet"])[data-tool="select"] .device-mark.is-selected {
   cursor: move;
 }
 
-.desk[data-focus="viewport"][data-tool="select"] .device-mark .device-label {
+.desk:is([data-focus="viewport"], [data-picks][data-focus="sheet"])[data-tool="select"] .device-mark .device-label {
   pointer-events: auto;
   cursor: move;
 }
@@ -298,7 +298,7 @@
   transition: none;
 }
 
-.desk[data-focus="viewport"][data-tool="select"] .device-mark:hover .device-leader,
+.desk:is([data-focus="viewport"], [data-picks][data-focus="sheet"])[data-tool="select"] .device-mark:hover .device-leader,
 .device-mark.is-selected .device-leader,
 .device-mark.is-prehover .device-leader {
   background: var(--select);
@@ -2048,11 +2048,11 @@ html.is-copy-drag * {
   display: none;
 }
 
-/* Outside Viewport mode a click on a Device picks the Viewport's frame (frame-pick.ts), so the hand
-   that says "click picks this" stays off it (real-user audit, Nov 17: pointer over a camera, then
-   the click picked the Viewport). */
-.desk:not([data-focus="viewport"]) .device-mark,
-.desk:not([data-focus="viewport"]) .device-mark * {
+/* Where a click does not pick a Device (Title block mode, a Page Plot lays out), the hand that says
+   "click picks this" stays off it (real-user audit, Nov 17: pointer over a camera, then the click
+   picked the Viewport). On a plan's Page a click picks it (KAL-1001). */
+.desk:not([data-focus="viewport"], [data-picks][data-focus="sheet"]) .device-mark,
+.desk:not([data-focus="viewport"], [data-picks][data-focus="sheet"]) .device-mark * {
   cursor: default;
 }
 
@@ -2062,14 +2062,14 @@ html.is-copy-drag * {
 }
 
 /* Survey's marker halo: 6 pt of faint blue on the mark's edge, hovered, about to be boxed, or one of several picked. */
-.desk[data-focus="viewport"][data-tool="select"] .device-mark:not(.is-selected):hover,
+.desk:is([data-focus="viewport"], [data-picks][data-focus="sheet"])[data-tool="select"] .device-mark:not(.is-selected):hover,
 .device-mark.is-prehover,
 .viewport-world:has([data-selection-box]) .device-mark.is-selected {
   outline: 8px solid var(--pick-halo);
   outline-offset: -4px;
 }
 
-.desk[data-focus="viewport"][data-tool="select"] .pathway.is-route-hover,
+.desk:is([data-focus="viewport"], [data-picks][data-focus="sheet"])[data-tool="select"] .pathway.is-route-hover,
 .pathway.is-prehover {
   --pathway: var(--accent) !important;
 }
