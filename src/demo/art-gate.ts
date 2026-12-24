@@ -8,10 +8,17 @@
  * codes) and the app paints again when it lands (test/art-not-here-yet.test.ts).
  * The note lets clicks through. If the art fails to load, the note goes and
  * the page's own banner says so.
+ *
+ * It waits 500 ms, so a quick load shows nothing, then stays 200 ms at least
+ * (SUITE-RULES, "Five versions of every screen"). While a job opens, the line
+ * in the middle speaks alone (job-opening.ts).
  */
+const WAIT_MS = 500;
+const LEAST_MS = 200;
 const STYLE = `
 .art-gate-note { position: fixed; top: 12px; left: 50%; transform: translateX(-50%); z-index: 2147483646; pointer-events: none; padding: 7px 14px; border-radius: var(--r-thumb);
   background: var(--chrome); border: 1px solid var(--hairline-strong); box-shadow: var(--shadow-float); font: 13px/1.4 var(--font-ui); color: var(--ink); }
+body:has(> [data-job-opening]) .art-gate-note { visibility: hidden; }
 `;
 
 export function noteUntilArt(art: Promise<void>): void {
@@ -22,11 +29,19 @@ export function noteUntilArt(art: Promise<void>): void {
   note.dataset.artGate = "";
   note.setAttribute("role", "status");
   note.textContent = "Loading the drawings…";
-  document.head.append(style);
-  document.body.append(note);
-  const done = () => {
+  let shownAt = 0;
+  const wait = window.setTimeout(() => {
+    shownAt = Date.now();
+    document.head.append(style);
+    document.body.append(note);
+  }, WAIT_MS);
+  const go = () => {
     note.remove();
     style.remove();
+  };
+  const done = () => {
+    window.clearTimeout(wait);
+    if (shownAt) window.setTimeout(go, Math.max(0, LEAST_MS - (Date.now() - shownAt)));
   };
   art.then(done, done);
 }

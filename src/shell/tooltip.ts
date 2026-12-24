@@ -169,6 +169,10 @@ function onOver(event: PointerEvent): void {
   if (event.pointerType === "touch") {
     return;
   }
+  // The page drew a control under a pointer nobody has moved yet: "Home" stood over the tabs on every start.
+  if (!pointerMoved) {
+    return;
+  }
   // No tip while a button is held: a Sheet row dragged up the list showed each row's name under it.
   if (event.buttons !== 0) {
     hideTooltip();
@@ -209,6 +213,8 @@ function onOver(event: PointerEvent): void {
   }, OPEN_DELAY_MS);
 }
 
+/** The person has moved the pointer since the page loaded. */
+let pointerMoved = false;
 /** When the last key that moves the focus went down, or 0 after a press. */
 let focusKeyAt = 0;
 /** The control whose tip the keyboard raised: it goes when the focus moves on. */
@@ -237,6 +243,7 @@ export function bindTooltips(): void {
   }
   marks.__plotTooltips = true;
   document.addEventListener("pointerover", onOver);
+  document.addEventListener("pointermove", (event) => { pointerMoved = true; onOver(event); }, { once: true });
   document.addEventListener("pointerdown", (event) => {
     hideTooltip();
     focusKeyAt = 0;
