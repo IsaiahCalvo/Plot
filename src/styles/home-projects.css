@@ -58,7 +58,7 @@
 /* Select mode's ticks stand where the ⋮ was, so the picture and the name never move. */
 .home-project-files .home-cols > .home-c-check { visibility: hidden; }
 .home-project-files .is-selecting .home-row-check { grid-column: more; padding-left: 2px; }
-.home-project-files .is-selecting .home-row > .home-row-more { display: none; }
+#app .home-project-files .is-selecting .home-row > .home-row-more { display: none; }
 .home-project-files .home-row { border-bottom: 0; }
 .home-project-files .home-row:not(:last-child)::after { content: ""; position: absolute; right: 10px; bottom: 0; left: 10px; height: 1px; background: var(--hairline-mid); pointer-events: none; }
 #app .home-project-files .home-row-main { border-radius: 6px; }
