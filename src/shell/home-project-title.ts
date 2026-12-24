@@ -1,7 +1,9 @@
+import { PROJECT_NAME_MAX } from "../vendor/survey-feel/home/projectNameRules.js";
+
 /**
  * The picked project's name, renamed where it stands, as Survey's
  * (ProjectsFolderTree.jsx projectNameField, KAL-988): the title is a field as
- * wide as its words; typing brings Cancel and Save beside the page's count,
+ * wide as its words; typing brings Cancel and Save under it,
  * Enter saves, Escape backs out, and leaving the field saves nothing.
  */
 let draft: { id: string; value: string } | null = null;
@@ -16,7 +18,7 @@ export function bindProjectTitle(project: { readonly id: string; readonly name: 
   field.setAttribute("aria-label", "Project name");
   field.dataset.tip = "Click to rename";
   field.dataset.homeProjectTitle = "";
-  field.maxLength = 120;
+  field.maxLength = PROJECT_NAME_MAX;
   field.size = 1;
   field.autocomplete = "off";
   field.spellcheck = false;
@@ -39,7 +41,7 @@ export function bindProjectTitle(project: { readonly id: string; readonly name: 
       const [cancel, keep] = row.querySelectorAll("button");
       cancel!.addEventListener("click", back);
       keep!.addEventListener("click", commit);
-      document.querySelector(".home-head .home-count-band")?.append(row);
+      title.parentElement?.append(row);
     }
     row.hidden = !changed;
   };

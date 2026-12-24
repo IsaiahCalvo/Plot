@@ -44,9 +44,9 @@ import { showTabularImport } from "./shell/tabular-import-modal.ts";
 import { openSaveJobTemplate } from "./shell/job-template-save.ts";
 import { bindJobTemplates, jobFromPickedTemplate, jobTemplateDocument, jobTemplateStartHtml, pickedJobTemplate, pickHomeTemplate, homePickedTemplate, refreshJobTemplates, resetJobTemplateStart } from "./shell/job-templates.ts";
 import { projectDropListHtml, readProjectOrder, writeProjectOrder } from "./shell/home.ts";
-import { countHtml, homeCount, accountInitials, accountMenuHtml, accountMenuState, accountName, avatarFill, sectionMenuState, setAccountMenu, setSectionMenu, bindHomeLibrary, homeProjects, toggleHomeLabels, LOCAL_DRAWINGS, localGroupFolder, orderedHomeProjects, sortedHomeProjects, homeProjectId, homeProjectMessage, homeLibraryCountText, homeTypicalsHtml, projectsHtml, type HomeDestination } from "./shell/home.ts";
+import { countHtml, homeCount, accountInitials, accountMenuHtml, accountMenuState, accountName, avatarFill, sectionMenuState, setAccountMenu, setSectionMenu, bindHomeLibrary, homeProjects, toggleHomeLabels, LOCAL_DRAWINGS, localGroupFolder, orderedHomeProjects, sortedHomeProjects, homeProjectId, homeProjectMessage, homeLibraryCountText, homeTypicalsHtml, type HomeDestination } from "./shell/home.ts";
 import { listProjectMembers } from "./suite/suite-account.ts";
-import { archiveDir, archiveMatches, bulkMenuHtml, clip, docName, editedDate, FILE_PENDING, formatSize, NOT_YOURS_TO_DELETE, lockedReason, homeLoadErrorHtml, phoneMetaText, projectTeam, setProjectTeam, teamHtml } from "./shell/home-docs.ts";
+import { type ArchiveType, archiveDir, archiveMatches, bulkMenuHtml, clip, docName, editedDate, FILE_PENDING, formatSize, NOT_YOURS_TO_DELETE, lockedReason, homeLoadErrorHtml, phoneMetaText, projectTeam, setProjectTeam, teamHtml } from "./shell/home-docs.ts";
 import { jobBack } from "./shell/job-back.ts";
 import { bindSwipeRows, isPhone as isPhoneHome, openDetailsSheet, pushBackLayer, showMenuHtml, type SwipeAction } from "./shell/home-phone.ts";
 import { previewSlotHtml } from "./shell/home-preview.ts";
@@ -62,7 +62,10 @@ import { archiveSends, docFacts, inArchive, knownArchived, onlineRow, queueArchi
 import { bringHere, followOnlineLists, forgetOnline, installHomeOnline, makingOffline, readOnline, sendArchive, toggleLock, toggleOffline } from "./shell/home-online-ui.ts";
 import { forgetAccountMarks, onAccountMarks, sendLabelChanges, sendOpened, syncAccountMarks } from "./shell/home-marks-account.ts";
 import { showHomeImport } from "./shell/home-import.ts";
-import { showHomeProjectAccess } from "./shell/home-project-access.ts";
+import { bindHomeProjects, drawProjectApps, leaveSelecting, leavingProjects, loadArchivedProjects, moveArchivedProjects, openNewProject } from "./shell/home-projects.ts";
+import { deleteProjectForever } from "./suite/suite-projects.ts";
+import { archivedProjects, fileOwner, projectFilesHeadHtml, projectListHeadHtml, projectsHtml, projectView, shownProjects } from "./shell/home-project-page.ts";
+import { bindHomeLibraryPage } from "./shell/home-library-page.ts";
 import { inspectUnderlayFile } from "./sheet/underlay-source.ts";
 import { readImportFile } from "./sheet/read-import-file.ts";
 import { bindScrollAreas } from "./shell/scroll-area.ts";
@@ -401,7 +404,7 @@ import { deviceJobsImporter } from "./suite/device-jobs.ts";
 import { showOAuthReturnError, bindShareButtons, bindCopyButtons, bindSuiteLanding, createShareHtml, createShareLink, landingAccount, openShareFor, openSignIn, openConnectedAccounts, fillConnectedServices, resetCreateShare, landingRows, copyHere, putInProject, lastEditOwed, sendLastEdits, sendShared, signOutNow, startSuiteLanding, suiteAvailable, suiteDialogNow } from "./suite/suite-main.ts";
 import { deleteAccount as deleteSuiteAccount, downloadAccountData, onSuiteChange, refreshSuite, saveProfileName, suiteRpc, suiteSession, suiteState } from "./suite/suite-account.ts";
 import { plotFileKey, canEdit as canEditSuiteProject } from "./suite/suite-jobs.ts";
-import { downloadSuiteTransfer, uploadSuiteTransfer, readSuiteTransfer, transferUrl, listProjectCrossAppAssets, downloadSurveyAsset, usesSurveyPdf, type CrossAppAsset, type TransferTarget } from "./suite/suite-transfer.ts";
+import { downloadSuiteTransfer, uploadSuiteTransfer, readSuiteTransfer, transferUrl, downloadSurveyAsset, type CrossAppAsset, type TransferTarget } from "./suite/suite-transfer.ts";
 import { fetchWalkTransfer, readWalkTransfer, walkTransferJobId, walkTransferNames, type WalkTransfer } from "./suite/walk-transfer.ts";
 import { installClientErrorReporter } from "./suite/client-errors.ts";
 import { installHeadMenus, setAccountSource, type ExportFormat } from "./shell/head-menus.ts";
@@ -412,7 +415,6 @@ import { bindMenuGlide } from "./shell/menu-glide.ts";
 import { homeMenuPlace } from "./shell/home-menu-place.ts";
 import { openHomeHelp } from "./shell/home-help.ts";
 import { placeWords } from "./shell/desktop-words.ts";
-import { bindProjectTitle } from "./shell/home-project-title.ts";
 import { bindHomeProjectDrag } from "./shell/home-project-drag.ts";
 import { homeConfirm, homePrompt, openHomeDialog } from "./shell/home-dialog.ts";
 import { hideHomeToast, homeUndoIsUp, showHomeToast } from "./shell/home-toast.ts";
@@ -1279,20 +1281,6 @@ let loadingWalk = false;
 let pendingTransfer = readSuiteTransfer(window.location.search);
 let attemptedTransfer = "";
 let resolvingSharedJob = false;
-let projectAssets: { key: string; rows: CrossAppAsset[] } | null = null;
-
-function loadHomeAssets(projectId: string): void {
-  const key = `${suiteState().email}:${projectId}`;
-  if (projectAssets?.key === key) return;
-  const request = { key, rows: [] as CrossAppAsset[] };
-  projectAssets = request;
-  void listProjectCrossAppAssets(projectId).then((rows) => {
-    if (projectAssets !== request) return;
-    request.rows = rows;
-    if (!state.document && landingView.projectId === projectId) render();
-  });
-}
-
 const archiveKey = "plot.home.archive.v1";
 function archivedPaths(): Set<string> {
   try {
@@ -1320,6 +1308,8 @@ function updateArchive(path: string, archive: boolean): void {
   if (archive) forgetTab(path);
 }
 
+/** Archive's path for a whole project (KAL-1001 E80). */
+const ARCHIVED_PROJECT = "project:";
 const archiveAtKey = "plot.home.archive.at.v1";
 function archivedAt(): Record<string, string> {
   try {
@@ -1331,7 +1321,7 @@ function archivedAt(): Record<string, string> {
 }
 
 /** Archive's search, sort, pick and Select mode (Survey's ArchiveScreen), for the visit. */
-const archiveView: { type: "all" | "documents"; query: string; sort: "archived" | "name"; dir: "asc" | "desc" | undefined; selectMode: boolean; selected: Set<string>; picked: string | null; previewClosed: boolean } = { type: "all", query: "", sort: "archived", dir: undefined, selectMode: false, selected: new Set(), picked: null, previewClosed: false };
+const archiveView: { type: ArchiveType; query: string; sort: "archived" | "name"; dir: "asc" | "desc" | undefined; selectMode: boolean; selected: Set<string>; picked: string | null; previewClosed: boolean } = { type: "all", query: "", sort: "archived", dir: undefined, selectMode: false, selected: new Set(), picked: null, previewClosed: false };
 
 /** Every document Home knows: the ones here, the ones only online, and Archive's (this device's marks and the server's). */
 function homeDocuments() {
@@ -1342,13 +1332,20 @@ function homeDocuments() {
   const online = [...(account.elsewhere ?? []), ...(suite.archivedJobs ?? []).filter((job) => job.canManage && !here.has(job.id))];
   const inBook = (jobId: string) => inArchive({ path: "", remote: { id: jobId, available: true } }, book);
   const saved = new Set(savedHomeProjects().map((project) => project.id));
-  const { projects, documents } = homeProjects(state.plots.filter((plot) => !inArchive(plot, book)), account.projects, online.filter((job) => !inBook(job.id)), (folder) => saved.has(`local:${folder}`));
+  // The copies here of a project in Archive are part of it, and come back with it (KAL-1001 E80).
+  const gone = new Set(archivedProjects(suite.userId).map((project) => project.id));
+  const { projects, documents } = homeProjects(state.plots.filter((plot) => !inArchive(plot, book) && !gone.has(plot.share?.suite?.projectId ?? "")), account.projects, online.filter((job) => !inBook(job.id)), (folder) => saved.has(`local:${folder}`));
   const names = new Map(account.projects.map((project) => [project.id, project.name] as const));
   const archived: LandingPlot[] = [...state.plots.filter((plot) => inArchive(plot, book)), ...online.filter((job) => inBook(job.id)).map((job) => onlineRow(job, names.get(job.projectId) ?? ""))];
   const facts = { projects: suite.projects, jobs: [...suite.jobs, ...(suite.archivedJobs ?? [])], locks: readLocks(), making: makingOffline };
   for (const plot of [...documents, ...archived]) plot.facts = docFacts(plot, facts);
   const dates = archivedAt();
   const archivedOn = Object.fromEntries(archived.map((plot) => [plot.path, book.known[plot.remote?.id ?? plot.share?.suite?.jobId ?? ""] ?? dates[plot.path] ?? ""]));
+  for (const project of archivedProjects(suite.userId)) {
+    const path = `${ARCHIVED_PROJECT}${project.id}`;
+    archived.push({ name: project.name, projectName: project.name, path, archivedProject: project.id });
+    archivedOn[path] = project.archivedAt ?? "";
+  }
   return { account, projects, documents, archived, archivedOn };
 }
 
@@ -1360,7 +1357,9 @@ function homePlot(path: string): LandingPlot | undefined {
 
 function landingScope() {
   keepOldProjects();
-  const { account, projects, documents, archived, archivedOn } = homeDocuments();
+  const { account, projects: known, documents: all, archived, archivedOn } = homeDocuments();
+  const projects = known.filter((project) => !leavingProjects.has(project.id));
+  const documents = all.filter((plot) => !leavingProjects.has(plot.homeProjectId));
   const selectedShared = account.projects.find((project) => project.id === landingView.projectId);
   for (const local of savedHomeProjects()) {
     const group = projects.find((project) => project.id === local.id);
@@ -1369,8 +1368,10 @@ function landingScope() {
     for (const doc of documents) if (doc.homeProjectId === local.id) doc.projectLabel = local.name;
   }
   // A desk's Projects page opens on its first project, as Survey's and Walkthru's; a phone shows the list first.
-  if (landingView.destination === "projects" && !landingView.projectId && state.plotsListed && projects[0] && !isPhoneHome()) {
-    landingView.projectId = projects[0].id;
+  // On this device is no project: it opens by itself only when there is nothing else.
+  if (landingView.destination === "projects" && !landingView.projectId && state.plotsListed && projects.length && !isPhoneHome()) {
+    const rows = shownProjects(projects, landingView.projectQuery);
+    landingView.projectId = (rows.find((project) => project.id !== LOCAL_DRAWINGS) ?? rows[0] ?? projects[0]!).id;
     return landingScope();
   }
   const selectedProject = projects.find((project) => project.id === landingView.projectId);
@@ -1383,10 +1384,13 @@ function landingScope() {
   const owner = markOwner(suiteState());
   const book = labelBook();
   const opened = readOpened(owner);
+  const makers = new Map(suiteState().jobs.map((job) => [job.id, job.createdBy] as const));
+  const me = { id: suiteState().userId, name: accountName(suiteState()) };
   for (const doc of documents) {
     const key = markKey(doc);
     doc.labels = book[key] ?? [];
     if (opened[key]) doc.openedAt = opened[key];
+    if (landingView.destination === "projects") doc.owner = fileOwner(doc.homeProjectId, doc.remote?.id || doc.share?.suite?.jobId ? makers.get(doc.remote?.id ?? doc.share!.suite!.jobId) : null, me);
   }
   // The rail's Documents fold (KAL-907 round 3): All files, Shared by me and Shared with me, from the
   // Kal Voe projects' roles Plot already reads (home-docs-nav.ts).
@@ -1406,7 +1410,7 @@ function landingScope() {
     .map((project) => ({ key: project.id, name: project.id === LOCAL_DRAWINGS ? "Not in a project" : project.name }))
     .sort((a, b) => Number(a.key === LOCAL_DRAWINGS) - Number(b.key === LOCAL_DRAWINGS) || a.name.localeCompare(b.name));
   // Select mode keeps only rows still in the list.
-  if (homeExtras.selectMode && landingView.destination === "documents" && state.plotsListed) {
+  if (homeExtras.selectMode && state.plotsListed) {
     const keys = new Set(plots.map((plot) => docKey(plot)));
     for (const key of homeExtras.selected) if (!keys.has(key)) homeExtras.selected.delete(key);
   }
@@ -1422,10 +1426,10 @@ function landingScope() {
     profile: suiteState(), account: { ...account, afterHtml: "" }, projects, selectedProject, plots, listTitle, projectMessage, loadingWalk, openPath: state.openPath,
     archive: { ...archiveView, archivedAt: archivedOn },
     docsView, docsCounts, docsNavOpen: docsNavOpenNow(docsNavHasActive(docsView, landingView.destination === "documents" && filter.labels.length ? filter.labels[0]! : null)),
-    extras: { columns: homeExtras.columns, listWidth: ledgerWidthNow(landingView.destination === "projects" ? "projects" : "documents"), density: homeExtras.density, selectMode: homeExtras.selectMode && landingView.destination === "documents", selected: homeExtras.selected },
+    sharedProjects: sharing, me: suiteState().userId,
+    extras: { ...ledgerLook(), listWidth: ledgerWidthNow(landingView.destination === "projects" ? "projects" : "documents"), selectMode: homeExtras.selectMode, selected: homeExtras.selected, ...(landingView.destination === "projects" ? { project: { viewer: Boolean(selectedShared && !canEditSuiteProject(selectedShared)) } } : {}) },
     filter, filterOpen: homeExtras.filterOpen && landingView.destination === "documents", filterProjects,
     labelsInUse: allLabels(labelsOf), labelRows: state.plotsListed || documents.length ? labelRows : null,
-    crossAppAssets: selectedShared && projectAssets?.key === `${suiteState().email}:${selectedShared.id}` ? projectAssets.rows : [],
     transferToReview: Boolean(state.plotsListed && pendingTransfer && selectedShared?.id === pendingTransfer.projectId && suiteState().online),
     projectReadOnly: Boolean(selectedShared && !canEditSuiteProject(selectedShared)),
     walkToReview: Boolean(state.plotsListed && pendingWalk && selectedShared?.id === pendingWalk.projectId && canEditSuiteProject(selectedShared) && suiteState().online),
@@ -1696,8 +1700,14 @@ function setArchived(path: string, archive: boolean): void {
 }
 
 /** Restore from Archive, with Undo in the toast (Survey's). */
-function restoreWithUndo(paths: readonly string[]): void {
-  if (!paths.length) return;
+function restoreWithUndo(picked: readonly string[]): void {
+  if (!picked.length) return;
+  const projects = picked.filter((path) => path.startsWith(ARCHIVED_PROJECT));
+  if (projects.length) {
+    void restoreProjectsWithUndo(projects, picked.filter((path) => !projects.includes(path)));
+    return;
+  }
+  const paths = picked;
   const only = paths.length === 1 ? homePlot(paths[0]!) : undefined;
   try {
     for (const path of paths) setArchived(path, false);
@@ -1709,8 +1719,32 @@ function restoreWithUndo(paths: readonly string[]): void {
   render();
   void sendArchive();
   showHomeToast({
-    text: only ? `Restored "${docName(only)}"` : `Restored ${paths.length} items`,
+    text: only ? `Restored “${docName(only)}”` : `Restored ${paths.length} items`,
     action: { label: "Undo", run: () => { for (const path of paths) setArchived(path, true); render(); void sendArchive(); } },
+  });
+}
+
+/** Archived projects go back on the server, with any files picked beside them, and Undo puts all of it back. */
+async function restoreProjectsWithUndo(projects: readonly string[], paths: readonly string[]): Promise<void> {
+  const name = projects.length + paths.length === 1 ? docName(homePlot(projects[0]!)!) : "";
+  const { done, note, failed } = await moveArchivedProjects(projects.map((path) => path.slice(ARCHIVED_PROJECT.length)), false);
+  if (!failed) for (const path of paths) setArchived(path, false);
+  const count = done.length + (failed ? 0 : paths.length);
+  for (const path of [...projects, ...paths]) archiveView.selected.delete(path);
+  render();
+  void sendArchive();
+  if (failed) showHomeToast({ text: failed, kind: "error" });
+  if (!count) return;
+  showHomeToast({
+    text: name ? note ?? `Restored “${name}”` : [`Restored ${count} ${count === 1 ? "item" : "items"}`, note].filter(Boolean).join(". "),
+    action: { label: "Undo", run: () => {
+      if (!failed) for (const path of paths) setArchived(path, true);
+      void sendArchive();
+      void moveArchivedProjects(done, true).then((again) => {
+        render();
+        if (again.failed) showHomeToast({ text: again.failed, kind: "error" });
+      });
+    } },
   });
 }
 
@@ -1719,9 +1753,10 @@ function deleteForever(paths: readonly string[]): void {
   const plots = paths.map((path) => homePlot(path)).filter((plot): plot is LandingPlot => Boolean(plot));
   if (!plots.length) return;
   const many = plots.length > 1;
+  const whole = plots.filter((plot) => plot.archivedProject).length;
   void homeConfirm({
     title: many ? `Delete ${plots.length} items forever?` : `Delete "${docName(plots[0]!)}" forever?`,
-    message: `${many ? "Their" : "Its"} Pages, Blocks, Tags and drawings go too. This can't be undone.`,
+    message: `${whole ? `All archived files in ${whole === 1 ? "the project" : "the projects"} go too, including files archived separately. Any linked Walkthru walks stay in Walkthru.` : `${many ? "Their" : "Its"} Pages, Blocks, Tags and drawings go too.`} This can't be undone.`,
     confirm: "Delete forever",
     busy: "Deleting…",
     danger: true,
@@ -1732,6 +1767,11 @@ function deleteForever(paths: readonly string[]): void {
       for (const plot of plots) {
         const jobId = plot.remote?.id ?? plot.share?.suite?.jobId;
         try {
+          if (plot.archivedProject) {
+            await deleteProjectForever(plot.archivedProject);
+            for (const copy of state.plots.filter((each) => each.share?.suite?.projectId === plot.archivedProject)) await deleteStoredPlot(copy.path, docName(copy), { quiet: true });
+            continue;
+          }
           if (jobId && (online.has(jobId) || archiveSends()[jobId])) await forgetOnline(jobId);
           if (!plot.remote && !(await deleteStoredPlot(plot.path, docName(plot), { quiet: true }))) throw new Error("");
         } catch (error) {
@@ -1740,10 +1780,14 @@ function deleteForever(paths: readonly string[]): void {
         }
       }
       archiveView.selected = new Set();
+      if (whole) {
+        await refreshSuite();
+        await loadArchivedProjects();
+      }
       render();
       const gone = plots.length - failed.length;
       const items = (count: number) => `${count} ${count === 1 ? "item" : "items"}`;
-      showHomeToast(!failed.length ? { text: many ? `Deleted ${items(gone)}` : `Deleted "${docName(plots[0]!)}"` }
+      showHomeToast(!failed.length ? { text: many ? `Deleted ${items(gone)}` : `Deleted “${docName(plots[0]!)}”` }
         : { text: failureWords(`${gone ? `Deleted ${items(gone)}. ` : ""}Plot couldn't delete ${failed.slice(0, 3).join(", ")}${failed.length > 3 ? ` and ${failed.length - 3} more` : ""}`, why), kind: "error" });
     },
   });
@@ -1828,6 +1872,7 @@ function foldDocsNav(root: ParentNode): void {
 
 /** All files, Shared by me or Shared with me: the Documents page, narrowed to that view. */
 function pickDocsView(view: DocsView): void {
+  if (landingView.destination !== "documents") setSelectMode(false);
   landingView.destination = "documents";
   landingView.projectId = null;
   landingView.docsView = view;
@@ -2056,7 +2101,7 @@ function bindHomeRows(root: ParentNode): void {
     button.addEventListener("click", (event) => {
       if (!path || state.busy) return;
       // Select mode (KAL-907 round 4): a click ticks the row, Shift ticks the run from the last one.
-      if (homeExtras.selectMode && landingView.destination === "documents") {
+      if (homeExtras.selectMode) {
         tickHomeRow(path, event.shiftKey);
         renderKeeping(`[data-home-pick="${CSS.escape(path)}"]`);
         return;
@@ -2099,12 +2144,12 @@ function bindHomeRows(root: ParentNode): void {
     button.addEventListener("dblclick", (event) => {
       // Two quick Ctrl or Shift clicks change the selection twice; they never open a file (Survey's).
       if (event.ctrlKey || event.metaKey || event.shiftKey) return;
-      if (path && !state.busy && !(homeExtras.selectMode && landingView.destination === "documents")) void openExisting(path);
+      if (path && !state.busy && !(homeExtras.selectMode)) void openExisting(path);
     });
     button.addEventListener("keydown", (event) => {
       if (event.key !== "Enter" || !path) return;
       event.preventDefault();
-      if (homeExtras.selectMode && landingView.destination === "documents") {
+      if (homeExtras.selectMode) {
         tickHomeRow(path, event.shiftKey);
         renderKeeping(`[data-home-pick="${CSS.escape(path)}"]`);
         return;
@@ -2130,17 +2175,12 @@ function bindHomeRows(root: ParentNode): void {
   root.querySelectorAll<HTMLElement>(".home-row[data-home-doc], .home-tile[data-home-doc], .home-row[data-home-archived]").forEach((row) => {
     row.addEventListener("contextmenu", (event) => {
       if (event.shiftKey && event.button === 2 || (event.target instanceof Element && event.target.closest("input, textarea, .home-menu"))) return;
-      if (homeExtras.selectMode && landingView.destination === "documents") return;
+      if (homeExtras.selectMode) return;
       if (!row.querySelector(":scope > .home-menu")) return;
       event.preventDefault();
       openRowContextMenu(row, { x: event.clientX, y: event.clientY }, event.button !== 2 && !event.ctrlKey);
     });
   });
-  const openProject = landingView.projectId;
-  if (landingView.destination === "projects" && openProject && localGroupFolder(openProject)) {
-    const project = landingScope().projects.find((each) => each.id === openProject);
-    if (project) bindProjectTitle(project, (name) => saveHomeProjectName(project.id, name));
-  }
   // A project's row opens its menu at the pointer too, and is not picked by it (Survey's ProjectsFolderTree).
   root.querySelectorAll<HTMLElement>(".home-project-item").forEach((row) => {
     row.addEventListener("contextmenu", (event) => {
@@ -2249,10 +2289,10 @@ async function deleteStoredPlot(filePath: string, name: string, options: { quiet
 function redrawLandingRows(): void {
   const results = document.querySelector<HTMLElement>("[data-landing-results]");
   if (!results) return;
-  const { plots, listTitle, selectedProject, crossAppAssets, projectReadOnly, extras } = landingScope();
+  const { plots, listTitle, extras } = landingScope();
   const picked = document.querySelector<HTMLElement>("[data-home-preview] [data-home-open-picked]")?.dataset.homeOpenPicked ?? landingView.picked;
   const inProject = results.classList.contains("home-project-files");
-  results.innerHTML = renderLandingResultsHtml(plots, { ...landingView, listTitle, picked, openPath: state.openPath, projectId: selectedProject?.id, crossAppAssets, projectReadOnly, extras: inProject ? { ...extras, selectMode: false } : extras }, landingRows(), state.canDeletePlots);
+  results.innerHTML = renderLandingResultsHtml(plots, { ...landingView, listTitle, picked, openPath: state.openPath, extras }, landingRows(), state.canDeletePlots);
   bindOpenRows(results);
   bindHomeRows(results);
   bindShareButtons(results);
@@ -2260,9 +2300,14 @@ function redrawLandingRows(): void {
   markDraggableRows();
   // The new rows' page pictures: the ones already drawn are in the markup; the rest are asked for as they come into view.
   fillHomePreviews(results);
-  if (inProject) return;
   // Survey counts what the search leaves, and shuts the Preview while nothing matches.
   const found = matchingPlots(plots, landingView.query).length;
+  if (inProject) {
+    const head = document.querySelector<HTMLElement>("[data-project-files-head]");
+    if (head) head.outerHTML = projectFilesHeadHtml({ shown: found, selecting: extras.selectMode, selected: extras.selected.size, canArchive: state.canDeletePlots, canShare: Boolean(landingRows()), loading: false });
+    drawProjectApps();
+    return;
+  }
   const count = document.querySelector<HTMLElement>('.home-head .home-count');
   if (count && !extras.selectMode) count.innerHTML = countHtml(homeCount(found, "file"));
   results.closest(".home-ledger.has-preview")?.classList.toggle("is-shut", found === 0);
@@ -2273,15 +2318,6 @@ function redrawLandingRows(): void {
   if (select && !extras.selectMode) select.disabled = found === 0;
   const note = document.querySelector<HTMLElement>(".home-device-note");
   if (note) note.hidden = found === 0;
-  syncSearchClear();
-}
-
-/** The search's own clear button shows while there is something to clear (A58). */
-function syncSearchClear(): void {
-  document.querySelectorAll<HTMLElement>("[data-home-search-clear]").forEach((button) => {
-    const field = button.parentElement?.querySelector<HTMLInputElement>("input");
-    button.hidden = !field?.value;
-  });
 }
 
 /** Export list (Survey's): the rows as listed, or the ticked ones, as "Documents <date>.csv". */
@@ -2307,16 +2343,6 @@ function bindLandingTools(): void {
   document.querySelectorAll("[data-export-list]").forEach((button) => {
     button.addEventListener("click", () => exportHomeList(landingScope().plots));
   });
-  document.querySelectorAll<HTMLElement>("[data-home-search-clear]").forEach((button) => {
-    button.addEventListener("click", () => {
-      const field = button.parentElement?.querySelector<HTMLInputElement>("input");
-      if (!field) return;
-      field.value = "";
-      field.dispatchEvent(new Event("input", { bubbles: true }));
-      const now = field.isConnected ? field : document.querySelector<HTMLInputElement>(".home-head .home-head-search input");
-      now?.focus({ preventScroll: true });
-    });
-  });
   document.querySelector<HTMLInputElement>("[data-landing-search]")?.addEventListener("input", (event) => {
     landingView.query = (event.target as HTMLInputElement).value;
     redrawLandingRows();
@@ -2336,9 +2362,13 @@ function bindLandingTools(): void {
   document.querySelector<HTMLInputElement>("[data-home-project-search]")?.addEventListener("input", (event) => {
     landingView.projectQuery = (event.target as HTMLInputElement).value;
     const list = document.querySelector<HTMLElement>("[data-home-project-list]");
-    const { projects, selectedProject } = landingScope();
-    if (list && projects.length) list.innerHTML = projectsHtml(projects, selectedProject?.id ?? null, landingView.projectQuery);
-    syncSearchClear();
+    const { projects, selectedProject, sharedProjects } = landingScope();
+    if (list && projects.length) {
+      list.innerHTML = projectsHtml(projects, selectedProject?.id ?? null, landingView.projectQuery, sharedProjects);
+      bindHomeRows(list);
+      const head = document.querySelector<HTMLElement>("[data-projects-head]");
+      if (head) head.outerHTML = projectListHeadHtml({ shown: shownProjects(projects, landingView.projectQuery), loading: false, shared: sharedProjects });
+    }
   });
 }
 
@@ -2392,69 +2422,6 @@ function keepOldProjects(): void {
   } catch {
     // No storage: the folders show under On this device.
   }
-}
-
-function openNewHomeProject(): void {
-  // Survey's DialogCard, not the browser's dialog (decision 15).
-  void homePrompt({ title: "Create project", label: "Project name (kept on this device)", value: "", confirm: "Create project", maxLength: 120 }).then((name) => {
-    const clean = name?.trim();
-    if (!clean) return;
-    const id = `local:${crypto.randomUUID()}`;
-    try {
-      localStorage.setItem(localProjectsKey, JSON.stringify([...savedHomeProjects(), { id, name: clean, count: 0 }]));
-    } catch {
-      showHomeToast({ text: "Plot couldn't save the project on this device.", kind: "error" });
-      return;
-    }
-    openHomeProject(id);
-  });
-}
-
-/** Rename a project kept on this device (its ⋮ menu). */
-function renameHomeProject(id: string): void {
-  const shown = landingScope().projects.find((project) => project.id === id);
-  if (!shown) return;
-  void homePrompt({ title: "Rename project", label: "Project name", value: shown.name, confirm: "Save", maxLength: 120 }).then((name) => {
-    if (name) saveHomeProjectName(id, name);
-  });
-}
-
-function saveHomeProjectName(id: string, name: string): void {
-  const saved = savedHomeProjects();
-  const shown = landingScope().projects.find((project) => project.id === id);
-  const clean = name.trim();
-  if (!shown || !clean || clean === shown.name) return;
-  try {
-    const next = saved.some((entry) => entry.id === id) ? saved.map((entry) => (entry.id === id ? { ...entry, name: clean } : entry)) : [...saved, { id, name: clean, count: shown.count }];
-    localStorage.setItem(localProjectsKey, JSON.stringify(next));
-  } catch {
-    showHomeToast({ text: "Plot couldn't rename the project.", kind: "error" });
-    return;
-  }
-  render();
-}
-
-/** Delete a project kept on this device: only an empty one, after an in-app confirm. */
-function deleteHomeProject(id: string): void {
-  const shown = landingScope().projects.find((project) => project.id === id);
-  if (!shown) return;
-  if (shown.count > 0) {
-    showHomeToast({ text: `${shown.name} still holds ${shown.count === 1 ? "1 document" : `${shown.count} documents`}. Move or delete them first.` });
-    return;
-  }
-  void homeConfirm({ title: `Delete ${shown.name}?`, message: "The project is empty. This removes it from this device.", confirm: "Delete project", danger: true }).then((yes) => {
-    if (!yes) return;
-    try {
-      localStorage.setItem(localProjectsKey, JSON.stringify(savedHomeProjects().filter((entry) => entry.id !== id)));
-      writeProjectOrder(readProjectOrder().filter((each) => each !== id));
-    } catch {
-      showHomeToast({ text: "Plot couldn't delete the project.", kind: "error" });
-      return;
-    }
-    if (landingView.projectId === id) openHomeProject(null);
-    else render();
-    showHomeToast({ text: `Deleted ${shown.name}` });
-  });
 }
 
 let homeDragWatch = false;
@@ -2511,7 +2478,7 @@ function watchHomeDrag(): void {
     const row = event.target.closest<HTMLElement>("li.home-row[data-home-doc]");
     if (!row || isPhoneHome()) return;
     // In Select mode a press ticks a row; nothing drags (Survey's).
-    if (homeExtras.selectMode && landingView.destination === "documents") {
+    if (homeExtras.selectMode) {
       event.preventDefault();
       return;
     }
@@ -2584,7 +2551,7 @@ function openHomeImport(storageOnly = false): void {
     microsoft: () => importFromMicrosoft("home", undefined, true),
     open: () => void openPlotsDialog(),
     blank: () => openCreateDialog(undefined, undefined, null, projectId),
-    project: openNewHomeProject,
+    project: () => void openNewProject(),
     files: (files) => importHomeFiles(files, projectId),
     surveyPdf: importHomeSurveyPdf,
     // Survey's "Kal Voe transfer link" field: the link's project and transfer open the review here.
@@ -3237,6 +3204,12 @@ function watchHomeExtras(): void {
   }, true);
 }
 
+/** The columns and rows of the list that shows: a project's are Name, Owner and Edited, as a list or a grid (A84). */
+function ledgerLook(): { columns: HomeColumn[]; density: HomeDensity } {
+  if (landingView.destination !== "projects") return { columns: homeExtras.columns, density: homeExtras.density };
+  return { columns: ["owner", "edited"], density: projectView.grid ? "tiles" : homeExtras.density === "tiles" ? "medium" : homeExtras.density };
+}
+
 /**
  * The list's width for its columns: as measured, or before the first
  * measure a guess from the window (the rail, the page's sides, and on
@@ -3248,7 +3221,8 @@ function ledgerWidthNow(page: "documents" | "projects"): number | undefined {
   if (measured) return measured;
   if (typeof window === "undefined" || window.matchMedia?.(PHONE_DEVICE_QUERY).matches) return undefined;
   const card = window.innerWidth - 168 - 16 - 2;
-  if (page === "projects") return Math.max(0, card - 260 - 8 - 2);
+  // Beside the project list and its Team column, inside the pane's 14px sides.
+  if (page === "projects") return Math.max(0, card - 260 - 8 - 2 - 184 - 28);
   const preview = !landingView.previewClosed && !homeExtras.selectMode && previewPaneFits(card);
   return Math.max(0, Math.floor(preview ? (card * 2.2) / 3.2 - 1 : card));
 }
@@ -3263,11 +3237,12 @@ function watchLedgerWidth(): void {
   ledgerObserver = new ResizeObserver((entries) => {
     const width = Math.round(entries[0]?.contentRect.width ?? 0);
     if (!width || width === homeExtras.listWidth[page]) return;
-    const thumb = densityRow(homeExtras.density).thumb;
-    const before = homeLedgerColumns({ width: ledgerWidthNow(page), visible: homeExtras.columns, thumb }).keys.join(" ");
+    const { columns, density } = ledgerLook();
+    const thumb = densityRow(density).thumb;
+    const before = homeLedgerColumns({ width: ledgerWidthNow(page), visible: columns, thumb }).keys.join(" ");
     homeExtras.listWidth[page] = width;
-    const after = homeLedgerColumns({ width, visible: homeExtras.columns, thumb }).keys.join(" ");
-    if (before !== after && homeExtras.density !== "tiles") redrawLandingRows();
+    const after = homeLedgerColumns({ width, visible: columns, thumb }).keys.join(" ");
+    if (before !== after && density !== "tiles") redrawLandingRows();
   });
   ledgerObserver.observe(list);
 }
@@ -3493,6 +3468,7 @@ function bindPhoneRows(): void {
 
 /** Leave or enter a project on the Projects page (the phone's Back button drills out, Survey's). */
 function openHomeProject(id: string | null): void {
+  if (id !== landingView.projectId) setSelectMode(false);
   landingView.destination = "projects";
   landingView.projectId = id;
   landingView.query = "";
@@ -3555,7 +3531,49 @@ function showHomeLoadError(): void {
   });
 }
 
+/** The project page and the project list (home-projects.ts): what it asks of Home. */
+function bindProjects(): void {
+  bindHomeProjects({
+    active: () => !state.document && landingView.destination === "projects",
+    scope: () => ({ ...landingScope(), loading: !state.plotsListed }),
+    documents: () => homeDocuments().documents,
+    query: () => landingView.query,
+    projectQuery: () => landingView.projectQuery,
+    bindRows: bindHomeRows,
+    paint: (keep = null) => { if (!state.document) renderKeeping(keep); },
+    redrawRows: redrawLandingRows,
+    open: openHomeProject,
+    openImport: openHomeImport,
+    openDocument: (path) => void openExisting(path),
+    refresh: async () => {
+      await refreshSuite();
+      await loadArchivedProjects();
+      await refreshAllPlots({ quiet: true });
+    },
+    copyFiles: (paths, project) => moveCopyFiles(paths, "copy", project),
+    importFiles: importHomeFiles,
+    importSurvey: importHomeSurveyPdf,
+    exportFiles: (paths) => void downloadHomeDocuments(paths),
+    send: sendHomeDocument,
+    setArchived: (path, archive) => {
+      setArchived(path, archive);
+      void sendArchive();
+    },
+    readLocal: savedHomeProjects,
+    writeLocal: (projects) => localStorage.setItem(localProjectsKey, JSON.stringify(projects)),
+  });
+}
+
+/** Send to Survey, Send to Walkthru from Home: the job opens and goes. */
+function sendHomeDocument(path: string, app: TransferTarget): void {
+  const online = remoteId(path) !== null;
+  void openExisting(path).then(() => {
+    if (state.document && (online || state.openPath === path)) void sendToSuite(state.document, app);
+  });
+}
+
 function bindHomeExtras(): void {
+  bindHomeLibraryPage({ bindRows: bindHomeRows, signIn: openSignIn });
   showHomeLoadError();
   watchHomeExtras();
   watchHomeTyping();
@@ -3637,7 +3655,7 @@ function bindHomeExtras(): void {
       return;
     }
     const archiveType = target.closest<HTMLElement>("[data-home-archive-type]")?.dataset.homeArchiveType;
-    if (archiveType === "all" || archiveType === "documents") {
+    if (archiveType === "all" || archiveType === "documents" || archiveType === "projects") {
       archiveView.type = archiveType;
       closeHomeMenus();
       renderKeeping(".home-archive-sort [data-home-menu]");
@@ -3892,11 +3910,10 @@ function bindAccountMenu(layout: HTMLElement | Document, within = ""): void {
 }
 
 function bindHome(): void {
+  // First, so a click on the project page is its own and goes no further.
+  if (!state.document) bindProjects();
   if (new URLSearchParams(window.location.search).has("job")) queueMicrotask(() => void openLinkedSharedJob());
   const scope = landingScope();
-  if (scope.selectedProject && suiteState().online && suiteState().projects.some((project) => project.id === scope.selectedProject?.id)) {
-    loadHomeAssets(scope.selectedProject.id);
-  }
   if (scope.transferToReview && pendingTransfer && attemptedTransfer !== pendingTransfer.transferId) {
     attemptedTransfer = pendingTransfer.transferId;
     queueMicrotask(() => void reviewWalkTransfer());
@@ -3917,28 +3934,15 @@ function bindHome(): void {
     const send = target?.closest<HTMLElement>("[data-home-send]");
     // A row of the account menu does its job and the menu goes (Survey's); Sign out asks first.
     if (target?.closest(".home-profile-menu [role=menuitem]") && !target.closest("[data-home-signout]")) closeAccountMenu(false);
-    const surveyImport = target?.closest<HTMLButtonElement>("[data-home-survey-import]");
     const docsViewPick = target?.closest<HTMLElement>("[data-home-docs-view]")?.dataset.homeDocsView;
     if (target?.closest("[data-docs-nav-toggle]")) {
       foldDocsNav(layout);
     } else if (docsViewPick !== undefined) {
       pickDocsView(readDocsView(docsViewPick));
-    } else if (surveyImport && scope.selectedProject) {
-      const asset = scope.crossAppAssets.find((entry) => entry.id === surveyImport.dataset.homeSurveyImport && usesSurveyPdf(entry));
-      if (asset) {
-        sayNow(`Importing ${asset.name}…`);
-        void importHomeSurveyPdf(scope.selectedProject.id, asset).catch((error: unknown) =>
-          sayNow(error instanceof Error ? error.message : "Plot couldn't import that PDF. Try again.", "error"));
-      }
     } else if (restore) {
       restoreWithUndo([restore]);
     } else if (send?.dataset.path) {
-      const online = remoteId(send.dataset.path) !== null;
-      void openExisting(send.dataset.path).then(() => {
-        if (state.document && (online || state.openPath === send.dataset.path)) void sendToSuite(state.document, send.dataset.homeSend === "survey" ? "survey" : "walkthru");
-      });
-    } else if (target?.closest("[data-home-new-project]")) {
-      openNewHomeProject();
+      sendHomeDocument(send.dataset.path, send.dataset.homeSend === "survey" ? "survey" : "walkthru");
     } else if (target?.closest("[data-home-new-template]")) {
       // A job template is a job set up the way you like: make the job, then
       // name it as a template so it shows here at once (KAL-917).
@@ -3951,8 +3955,6 @@ function bindHome(): void {
     } else if (target?.closest("[data-home-desktop-app]")) {
       closeHomeMenus();
       window.open("/desktop-app.html", "_blank", "noopener");
-    } else if (target?.closest("[data-home-access]") && scope.selectedProject) {
-      showHomeProjectAccess(scope.selectedProject);
     } else if (target?.closest("[data-review-walk], [data-review-suite-transfer]")) {
       void reviewWalkTransfer();
     } else if (template) {
@@ -3967,21 +3969,12 @@ function bindHome(): void {
       void refreshJobTemplates();
     } else if (target?.closest("[data-home-project-back]")) {
       openHomeProject(null);
-    } else if (target?.closest("[data-home-project-rename]")) {
-      closeHomeMenus();
-      renameHomeProject(target.closest<HTMLElement>("[data-home-project-rename]")!.dataset.homeProjectRename ?? "");
-    } else if (target?.closest("[data-home-project-delete]")) {
-      closeHomeMenus();
-      deleteHomeProject(target.closest<HTMLElement>("[data-home-project-delete]")!.dataset.homeProjectDelete ?? "");
-    } else if (target?.closest("[data-home-project-access]")) {
-      closeHomeMenus();
-      const project = scope.projects.find((each) => each.id === target.closest<HTMLElement>("[data-home-project-access]")!.dataset.homeProjectAccess);
-      if (project) showHomeProjectAccess(project);
     } else if (view || project) {
       if (target?.closest("[data-home-section-item]")) setSectionOpen(false);
       // Another page leaves Select mode and shuts the Filter (KAL-907 round 4), Archive's too (round 5).
+      setSelectMode(false);
       if (view) {
-        setSelectMode(false);
+        leaveSelecting();
         archiveView.selectMode = false;
         archiveView.selected = new Set();
       }
@@ -6026,9 +6019,6 @@ function bind(): void {
   });
   document.querySelector("[data-empty-create]")?.addEventListener("click", () => {
     openHomeImport();
-  });
-  document.querySelector("[data-empty-open]")?.addEventListener("click", () => {
-    void openPlotsDialog();
   });
   document.querySelector("[data-landing-start='create']")?.addEventListener("click", () => {
     openHomeImport();

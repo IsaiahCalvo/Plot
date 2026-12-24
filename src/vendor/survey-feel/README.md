@@ -28,6 +28,14 @@ ring shows. `src/shell/focus-ring-source.ts` starts it.
 failed, whose fault it is and what to do. `src/shell/load-failure.ts` puts every
 error message through it.
 
+Home's projects and Library follow Survey's own rules, in the folders they have
+there (KAL-1001): `home/projectNameRules.js` (what a project may be called),
+`home/inviteSendSummary.js` (the words after an invite), `projectAccess/` (who may
+do what), `projectItems/` (the other apps' files and Activity's sentences),
+`teamPlus/teamCsv.js` (the team as a CSV file), `library/` (the shared Categories
+and their offline store) and `utils/searchText.js` (how a search compares words).
+`src/shell/home-project*.ts`, `home-team.ts` and `home-library-page.ts` read them.
+
 `suite-tokens.css` is Survey's `src/styles/suite-tokens.css`: the suite's
 greys, each app's accent and the motion times, made from the tables in
 SUITE-RULES. `src/styles/tokens.css` loads it first and points Plot's own

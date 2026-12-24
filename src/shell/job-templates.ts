@@ -3,12 +3,15 @@ import { jobFromTemplate } from "../document/job-template.ts";
 import { parsePlotValue, type PlotDocument } from "../document/model.ts";
 import { openSaveJobTemplate } from "./job-template-save.ts";
 import { homeSelectHtml, syncHomeSelects } from "./home-select.ts";
-import { icon } from "./icons.ts";
+import { icon, type IconName } from "./icons.ts";
 import { homeListSkeletonHtml, skeletonBlockHtml, skeletonHtml, skeletonWidth } from "./skeleton.ts";
 import { fillHomePreviews, previewSlotHtml } from "./home-preview.ts";
 import { homeEmptyStateHtml } from "./home-docs.ts";
 import { countHtml, filterHomeRows, homeCount, homeListHeadHtml, libraryNoneHtml } from "./home-library.ts";
 import { failureWords } from "../vendor/survey-feel/failureWords.js";
+import { freeCopyName } from "../vendor/survey-feel/home/projectNameRules.js";
+import { checkBoxHtml } from "./home-ledger.ts";
+import { showHomeToast } from "./home-toast.ts";
 
 function escapeHtml(value: string): string {
   return value.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;");
@@ -82,7 +85,16 @@ const templateCategory = (row: JobTemplateRow): string => row.category ?? "Gener
 /** The template picked on Home's Templates page; null picks the first. */
 let homePicked: string | null = null;
 
+/** Select mode in the template list (KAL-1001 A102), as the project list's. */
+const choosing = { on: false, names: new Set<string>(), busy: false };
+
 export function pickHomeTemplate(name: string | null): void {
+  if (choosing.on && name) {
+    if (!choosing.names.delete(name)) choosing.names.add(name);
+    repaintHomeTemplates();
+    document.querySelector<HTMLElement>(`[data-home-template-pick="${CSS.escape(name)}"]`)?.focus({ preventScroll: true });
+    return;
+  }
   homePicked = name;
   repaintHomeTemplates();
 }
@@ -94,6 +106,7 @@ export function homePickedTemplate(): string | null {
 
 /** "3 templates" once the list is in; empty (the band keeps its height) while it loads or failed. */
 export function homeTemplatesCountText(): string {
+  if (choosing.on) return `${choosing.names.size} selected`;
   return start.loaded && !start.failed ? homeCount(start.rows.length, "template") : "";
 }
 
@@ -107,6 +120,67 @@ export function repaintHomeTemplates(): void {
   fillHomePreviews(document);
   const page = document.querySelector<HTMLElement>("[data-home-page]");
   if (page) filterHomeRows(page);
+}
+
+function stopChoosing(): void {
+  choosing.on = false;
+  choosing.names.clear();
+}
+
+/** New template, then Select with Duplicate and Delete. A template here is this person's own, so there is no Share. */
+function templatesHeadHtml(): string {
+  const { on, names, busy } = choosing;
+  const none = names.size === 0;
+  const all = !none && names.size === start.rows.length;
+  const tool = (act: string, glyph: IconName, label: string, danger = false) => `<button type="button" class="home-icon-btn home-count-btn${danger ? " is-danger" : ""}" data-templates-do="${act}" aria-label="${label}" data-tip="${none ? `Select something to ${label.toLowerCase()}` : label}"${none || busy ? " disabled" : ""}>${icon(glyph, 16)}</button>`;
+  const bar = on ? `<span class="home-bulk-bar" role="toolbar" aria-label="Selected templates"><button type="button" class="home-icon-btn home-count-btn is-word" data-templates-all aria-label="${all ? "Select none" : "Select all"}">${all ? "None" : "All"}</button>${tool("duplicate", "sDuplicate", "Duplicate")}${tool("delete", "sTrash", "Delete", true)}</span>` : "";
+  const select = `<button type="button" class="home-icon-btn home-count-btn home-select-btn${on ? " is-active" : ""}" data-templates-select aria-pressed="${on}" aria-label="${on ? "Done" : "Select"}" data-tip="${on ? "Done" : start.rows.length ? "Select" : "Nothing to select"}"${start.rows.length ? "" : " disabled"}>${icon(on ? "sListDone" : "sListChecks", 16)}</button>`;
+  return homeListHeadHtml(`<button type="button" class="p-btn is-primary" data-home-new-template aria-label="New template">${icon("plus", 16)}${on ? "New" : "New template"}</button><span class="home-count-tools">${select}${bar}</span>`);
+}
+
+const templateWords = (count: number): string => `${count} ${count === 1 ? "template" : "templates"}`;
+
+/** Duplicate or Delete the picked ones. Delete reads each first, so Undo can put it back. */
+async function changeTemplates(act: string): Promise<void> {
+  const names = start.rows.map((row) => row.name).filter((name) => choosing.names.has(name));
+  if (choosing.busy || !names.length) return;
+  choosing.busy = true;
+  repaintHomeTemplates();
+  const gone: { name: string; document: unknown }[] = [];
+  let done = 0;
+  let wrong: unknown = null;
+  try {
+    for (const name of names) {
+      const { document: kept } = await call<{ document: unknown }>("/api/job-templates/open", { name });
+      if (act === "delete") {
+        await call("/api/job-templates/remove", { name });
+        gone.push({ name, document: kept });
+      } else {
+        const copy = freeCopyName(name, start.rows.map((row) => row.name));
+        start.rows = (await call<{ templates: JobTemplateRow[] }>("/api/job-templates/save", { name: copy, document: kept })).templates;
+      }
+      done += 1;
+    }
+  } catch (error) {
+    wrong = error;
+  }
+  choosing.busy = false;
+  if (!wrong) stopChoosing();
+  await refreshJobTemplates();
+  if (wrong) showHomeToast({ text: failureWords(`${done ? `${templateWords(done)} ${act === "delete" ? "deleted" : "copied"}. ` : ""}Plot couldn't ${act} the ${names.length - done === 1 ? "template" : "templates"}`, wrong), kind: "error" });
+  else if (act !== "delete") showHomeToast({ text: done === 1 ? "Template copied." : `${done} templates copied.` });
+  if (gone.length) showHomeToast({
+    text: gone.length === 1 ? `Deleted “${gone[0]!.name}”` : `Deleted ${templateWords(gone.length)}`,
+    undo: gone.length === 1 ? "one" : "many",
+    action: { label: "Undo", run: () => void (async () => {
+      try {
+        for (const each of gone) await call("/api/job-templates/save", each);
+      } catch (error) {
+        showHomeToast({ text: failureWords("Plot couldn't bring the template back", error), kind: "error" });
+      }
+      await refreshJobTemplates();
+    })() },
+  });
 }
 
 function savedOn(iso: string): string {
@@ -141,15 +215,14 @@ export function homeTemplatesHtml(picked: string | null = homePicked): string {
       : start.rows.length === 0 ? homeEmptyStateHtml({ glyph: "sTemplate", line: "No templates yet", description: "New template starts a job you set up and save as a template.", pad: 48 })
         : `<ul class="home-list home-templates-list" aria-label="Job Templates">
             ${start.rows.map((row) => `<li data-library-entry="${escapeHtml(templateCategory(row))}" data-library-search="${escapeHtml(`${row.name} ${templateCategory(row)}`.toLowerCase())}" data-home-template-name="${escapeHtml(row.name.toLowerCase())}">
-              <button type="button" class="home-list-row" data-home-template-pick="${escapeHtml(row.name)}" ${row.name === chosen?.name ? 'aria-current="true"' : ""}>
+              <button type="button" class="home-list-row" data-home-template-pick="${escapeHtml(row.name)}" ${choosing.on ? `aria-pressed="${choosing.names.has(row.name)}" ` : ""}${(choosing.on ? choosing.names.has(row.name) : row.name === chosen?.name) ? 'aria-current="true"' : ""}>
                 <span class="home-list-ic">${icon("sheet", 16)}</span>
                 <span class="home-list-text"><span class="home-list-name">${escapeHtml(row.name)}</span><span class="home-list-meta">${row.pages} ${row.pages === 1 ? "page" : "pages"} · ${escapeHtml(templateCategory(row))}</span></span>
-              </button>
+              </button>${choosing.on ? `<span class="home-project-check">${checkBoxHtml({ state: choosing.names.has(row.name) ? "true" : "false", label: `Select ${row.name}`, attr: `data-templates-check="${escapeHtml(row.name)}"` })}</span>` : ""}
             </li>`).join("")}
           </ul>${libraryNoneHtml("Templates", true)}`;
-  const create = homeListHeadHtml(`<button type="button" class="p-btn is-primary" data-home-new-template>${icon("plus", 16)}New template</button>`);
   return `<div class="home-panes${picked ? " is-drilled" : ""}" data-home-templates>
-    <section class="home-card home-list-card" aria-label="Job Templates">${create}<div class="home-list-body">${list}</div></section>
+    <section class="home-card home-list-card" aria-label="Job Templates">${templatesHeadHtml()}<div class="home-list-body">${list}</div></section>
     <div class="home-card home-side-preview is-wide">${start.loaded && !start.failed && chosen ? templatePreviewHtml(chosen) : start.loaded && !start.failed ? templatePreviewHtml(undefined) : ""}</div>
   </div>`;
 }
@@ -240,12 +313,42 @@ export function bindJobTemplates(): void {
   bound = true;
   document.addEventListener("click", (event) => {
     const target = event.target instanceof Element ? event.target : null;
+    const chose = target?.closest<HTMLElement>("[data-templates-select], [data-templates-all], [data-templates-check], [data-templates-do]");
+    if (chose) {
+      const { templatesCheck, templatesDo } = chose.dataset;
+      if (templatesDo) {
+        void changeTemplates(templatesDo);
+        return;
+      }
+      if (templatesCheck) {
+        if (!choosing.names.delete(templatesCheck)) choosing.names.add(templatesCheck);
+      } else if (chose.matches("[data-templates-all]")) choosing.names = new Set(choosing.names.size === start.rows.length ? [] : start.rows.map((row) => row.name));
+      else {
+        const on = !choosing.on;
+        stopChoosing();
+        choosing.on = on;
+      }
+      repaintHomeTemplates();
+      document.querySelector<HTMLElement>(templatesCheck ? `[data-templates-check="${CSS.escape(templatesCheck)}"]` : chose.matches("[data-templates-all]") ? "[data-templates-all]" : "[data-templates-select]")?.focus({ preventScroll: true });
+      return;
+    }
+    // Leaving the page ends Select, as on the other lists.
+    if (choosing.on && target?.closest("[data-home-view]")) {
+      stopChoosing();
+      repaintHomeTemplates();
+    }
     const tab = target?.closest<HTMLElement>("[data-start-tab]");
     if (tab) {
       showTab(tab.dataset.startTab === "template" ? "template" : "blank");
       return;
     }
     if (target?.closest("[data-save-job-template]")) openSaveJobTemplate(() => (start.loaded = false));
+  });
+  document.addEventListener("keydown", (event) => {
+    if (event.key !== "Escape" || !choosing.on || !document.querySelector("[data-home-templates]") || document.querySelector("[role=dialog][aria-modal=true]")) return;
+    stopChoosing();
+    repaintHomeTemplates();
+    document.querySelector<HTMLElement>("[data-templates-select]")?.focus({ preventScroll: true });
   });
   document.addEventListener("change", (event) => {
     if (event.target instanceof HTMLSelectElement && event.target.matches("[data-create-template]")) {

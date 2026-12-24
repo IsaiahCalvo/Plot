@@ -69,6 +69,11 @@ function suite(): SupabaseClient {
   return client;
 }
 
+/** The one Kal Voe client, for the project and library modules (suite-projects.ts): the row rules decide what it may do. */
+export function suiteClient(): SupabaseClient {
+  return suite();
+}
+
 export async function suiteRpc(name: string, args: Record<string, unknown>): Promise<unknown> {
   return suite().rpc(name, args);
 }
@@ -500,7 +505,7 @@ export type InviteAnswer = { readonly invite: ProjectInvite | null; readonly ema
  * Invite someone to a Project, and have Survey email them a Plot invite.
  * The invite is kept if Survey can't confirm the email.
  */
-export async function inviteToProject(input: { projectId: string; projectName: string; email: string; role: ProjectInviteRole; message?: string }): Promise<InviteAnswer | { problem: string }> {
+export async function inviteToProject(input: { projectId: string; projectName: string; email: string; role: ProjectInviteRole | "owner"; message?: string }): Promise<InviteAnswer | { problem: string }> {
   const { data: who } = await suite().auth.getUser();
   if (!who.user) return { problem: "Sign in again to invite people." };
   const row = newInviteRow({ projectId: input.projectId, email: input.email, role: input.role, userId: who.user.id, token: newInviteToken() });

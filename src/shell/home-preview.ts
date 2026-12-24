@@ -53,7 +53,7 @@ export function rowThumbHtml(source: PreviewSource): string {
 }
 
 /** The same reserved box holding a file (or warning) icon: a damaged file, or one on another computer. */
-export function rowIconThumbHtml(glyph: "file" | "warn"): string {
+export function rowIconThumbHtml(glyph: "file" | "warn" | "sFolder"): string {
   return `<span class="landing-row-ic home-thumb is-icon" aria-hidden="true">${icon(glyph, 16)}</span>`;
 }
 

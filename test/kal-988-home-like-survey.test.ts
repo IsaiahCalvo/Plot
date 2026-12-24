@@ -7,7 +7,7 @@ import { renderShortcutSheetHtml } from "../src/shell/shortcuts.ts";
 import { homeToastHtml, homeToastMs } from "../src/shell/home-toast.ts";
 import { SELECT_SWAP } from "../src/shell/home-select-motion.ts";
 import { pressEndsTyping } from "../src/shell/home-typing.ts";
-import { projectMembersHtml } from "../src/shell/home-project-access.ts";
+import { teamRowsHtml } from "../src/shell/home-team.ts";
 import type { LandingPlot } from "../src/sheet/chrome-ui.ts";
 
 /** KAL-988: what Home shares with Survey works, moves and looks as Survey's does. */
@@ -79,7 +79,7 @@ describe("projects", () => {
   it("a grip carries a project to its new place, by mouse or by arrows", () => {
     expect(movedIds(["a", "b", "c"], 0, 2)).toEqual(["b", "c", "a"]);
     expect(movedIds(["a", "b", "c"], 2, 0)).toEqual(["c", "a", "b"]);
-    const home = readFileSync("src/shell/home.ts", "utf8");
+    const home = readFileSync("src/shell/home-project-page.ts", "utf8");
     expect(home).toMatch(/role="button" tabindex="0"[^>]*aria-label="Drag to rearrange"/);
     const drag = readFileSync("src/shell/home-project-drag.ts", "utf8");
     expect(drag).toContain('event.key === "ArrowUp" || event.key === "ArrowDown"');
@@ -106,16 +106,16 @@ describe("Keyboard shortcuts", () => {
   });
 });
 
-describe("Share / Members and the drive windows", () => {
-  it("lists the owner first, marks you, and escapes names", () => {
-    const html = projectMembersHtml([
-      { userId: "u2", name: "Ana <b>", role: "editor" },
-      { userId: "u1", name: "Lee Park", role: "owner" },
-    ], "u2");
+describe("Manage team and the drive windows", () => {
+  it("lists the owner first, names the creator, and escapes names", () => {
+    const person = (userId: string, name: string, role: "Owner" | "Editor", creator = false) => ({ userId, name, role, creator, email: "", added: null });
+    const view = { sort: { key: "default", dir: "asc" }, query: "", selecting: false, picked: new Set<string>(), canManage: true, busy: false } as const;
+    const html = teamRowsHtml({ people: [person("u2", "Ana <b>", "Editor"), person("u1", "Lee Park", "Owner", true)], invites: [] }, view);
     expect(html.indexOf("Lee Park")).toBeLessThan(html.indexOf("Ana"));
-    expect(html).toContain("Ana &lt;b&gt; <span>(you)</span>");
+    expect(html).toContain("<b>Ana &lt;b&gt;</b>");
+    expect(html).toContain("<b>Lee Park · creator</b>");
     expect(html).toContain(">Owner</span>");
-    expect(projectMembersHtml([])).toContain("No members to show.");
+    expect(teamRowsHtml({ people: [], invites: [] }, view)).toContain("No one matches your search.");
   });
   it("both drive windows stand in Home's one dialog: its x, its exit, its focus back", () => {
     for (const file of ["src/shell/onedrive-modal.ts", "src/shell/google-drive-picker.ts"]) {

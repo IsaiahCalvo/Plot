@@ -2,11 +2,10 @@ import { accountMenuHtml } from "../src/shell/home.ts";
 import { afterEach, expect, it } from "vitest";
 import { setNightlyForRun } from "../src/document/nightly.ts";
 import { renderLandingDeskHtml } from "../src/sheet/chrome-ui.ts";
-import { projectAccessLinks } from "../src/shell/home-project-access.ts";
+import { projectMenuRows } from "../src/shell/home-project-page.ts";
 import { homeNavHtml } from "../src/shell/home.ts";
 
 const id = "10000000-0000-4000-8000-000000000001";
-const plot = "https://plot.kalvoe.com";
 
 afterEach(() => setNightlyForRun(null));
 
@@ -15,27 +14,23 @@ it("targets the project from its detail even when a Plot file is in the list", (
     selectedProject: { id, name: "School renovation" },
     plots: [{ path: "school/first.plt", name: "first.plt" }],
   });
-  expect(html).toMatch(new RegExp(`data-home-access="${id}"[^>]*>.*Share / Members</button>`));
+  // KAL-1001: "Share / Members" is Survey's "Manage team" now.
+  expect(html).toMatch(new RegExp(`data-project-do="team" data-project="${id}"[^>]*>.*Manage team</button>`));
   expect(html).toContain('data-open-path="school/first.plt"');
-  expect(projectAccessLinks(id, plot, false)).toEqual({
-    plot: `${plot}/?project=${id}`,
-    survey: `https://survey.kalvoe.com/?project=${id}`,
-  });
 });
 
-it("only creates shareable links for shared projects", () => {
-  expect(projectAccessLinks(`local:${id}`, plot, false)).toBeNull();
-  expect(projectAccessLinks(id, plot, true)).toEqual({
-    plot: `${plot}/?project=${id}&nightly=1`,
-    survey: `https://surveytool-nightly.vercel.app/?project=${id}`,
-  });
+it("only gives a link and a team to shared projects", () => {
+  const acts = (project: string) => projectMenuRows({ id: project, name: "School", count: 1 }, "owner").map(([act]) => act);
+  expect(acts(id)).toEqual(expect.arrayContaining(["team", "link"]));
+  expect(acts(`local:${id}`)).not.toContain("team");
+  expect(acts(`local:${id}`)).not.toContain("link");
 });
 
 it("uses 14px rail icons and shows no app switcher", () => {
   setNightlyForRun(true);
   const markup = homeNavHtml("documents");
   expect(markup).toMatch(/data-home-view="documents"[^>]*>[^]*?href="#ic-sDoc"/);
-  expect(markup.match(/width:14px;height:14px/g)).toHaveLength(4);
+  expect(markup.match(/width:14px;height:14px/g)).toHaveLength(5);
   expect(markup).not.toContain("surveytool-nightly.vercel.app");
   expect(markup).not.toContain("walkthu-nightly.vercel.app");
 });
