@@ -82,6 +82,7 @@ describe("an import over a job another tab has open", () => {
     expect(await readOnly(second)).toBe(false);
     expect(await grayTools(second)).toBe(0);
     expect(await readOnly(first)).toBe(true);
+    await first.close();
 
     // Survey sends the job back with one camera retagged, and it opens in a third tab.
     const [job, plt] = path.relative(root, file()).split(path.sep);
