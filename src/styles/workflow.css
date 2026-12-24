@@ -559,7 +559,8 @@ body.is-renumbering .kit-rotate {
   gap: 8px;
 }
 
-[data-wr-import][aria-busy="true"] {
+[data-wr-import][aria-busy="true"],
+[data-fr-accept][aria-busy="true"] {
   cursor: progress;
 }
 

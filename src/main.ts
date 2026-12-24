@@ -86,7 +86,7 @@ import { selectionSheetId } from "./document/select.ts";
 import { takeDragHeld, takeFrameHold } from "./document/frame-keep.ts";
 import { reachOf, holdDelta, placedDeviceBox, shapePaintBox } from "./document/frame-hold.ts";
 import { jsonBody } from "./document/save-body.ts";
-import { openedRevision, blocksEdits, closed as guardClosed, configureSaveGuard, guardedRename, guardedSave, holdSaving, opened as guardOpened, reportOpenError, typingNotSaved } from "./shell/save-guard.ts";
+import { openedRevision, blocksEdits, closed as guardClosed, configureSaveGuard, guardedRename, guardedSave, holdSaving, opened as guardOpened, reportOpenError, takeOverToEdit, typingNotSaved } from "./shell/save-guard.ts";
 import {
   applyBatchWithHistory,
   createHistory,
@@ -156,7 +156,7 @@ import { installWebMcp } from "./agent/webmcp.ts";
 import { browserToolExecutor } from "./agent/browser-tools.ts";
 import { currentLibrary, loadLibrary } from "./sheet/typicals-library-client.ts";
 import { kvjobZip } from "./document/kvjob.ts";
-import { acceptActions, fieldSuggestions, plotReturnJobId, readFieldPackage, type FieldSuggestion } from "./document/field-changes.ts";
+import { acceptActions, fieldSuggestions, plotReturnJobId, readFieldPackage, sameSuggestions, type FieldSuggestion } from "./document/field-changes.ts";
 import { walkPageTurns } from "./document/walk-page.ts";
 import { openFieldReview } from "./sheet/field-review.ts";
 import { packPdf } from "./document/pdf-pack.ts";
@@ -2621,9 +2621,9 @@ async function openSameWalk(walk: WalkFile, isCurrent: () => boolean): Promise<b
   if (answer === "new") return false;
   await openExisting(match.path);
   const before = state.document as PlotDocument | null;
-  if (!before || state.openPath !== match.path || blocksEdits()) return true;
+  if (!before || state.openPath !== match.path) return true;
   await reviewWalk(before, walk, () => state.openPath === match.path,
-    (plan, source, replan) => landWalk(plan, source, before, match.path, replan));
+    async (plan, source, replan) => void await landWalk(plan, source, before, match.path, replan));
   return true;
 }
 
@@ -8225,18 +8225,24 @@ async function reviewFieldPackage(bytes: Uint8Array, fileName: string, transfer?
   beforeSave: () => Promise<void>; onSaved: () => void;
 }): Promise<void> {
   const pkg = readFieldPackage(bytes);
-  const current = state.document;
   const path = state.openPath;
-  if (!current || blocksEdits()) return;
-  const [turns, rooms] = await Promise.all([walkPageTurns(bytes, allSheets(current)), roomsForBlankLocations(current).catch(() => [])]);
-  // Still the same job. Plot writes to it by itself too (Tags settling just after it opens, a save): asking for the
-  // very same document here closed the review, or let Accept do nothing, without a word.
-  if (!state.document || state.openPath !== path) return;
-  const base = withRoomsFilled(current, rooms);
   const source = pkg.sourceApp === "survey" ? "Survey" : pkg.sourceApp === "walkthru" ? "Walkthru" : pkg.sourceApp === "plot" ? "Plot" : fileName;
   const picks: Record<string, string> = {};
+  /** The job as it is now, read for the changes. Null once another job is open. */
+  const read = async () => {
+    const current = state.document;
+    if (!current || state.openPath !== path) return null;
+    const [turns, rooms] = await Promise.all([walkPageTurns(bytes, allSheets(current)), roomsForBlankLocations(current).catch(() => [])]);
+    // Still the same job. Plot writes to it by itself too (Tags settling just after it opens, a save): asking for the
+    // very same document here closed the review, or let Accept do nothing, without a word.
+    if (!state.document || state.openPath !== path) return null;
+    const base = withRoomsFilled(current, rooms);
+    return { document: current, list: () => fieldSuggestions(base, pkg, turns, picks) };
+  };
+  let now = await read();
+  if (!now) return;
   const show = (): void => {
-    const { suggestions, notes, choices } = fieldSuggestions(base, pkg, turns, picks);
+    const { suggestions, notes, choices } = now!.list();
     openFieldReview({
       suggestions,
       notes,
@@ -8245,8 +8251,21 @@ async function reviewFieldPackage(bytes: Uint8Array, fileName: string, transfer?
       onAccept: async (picked) => {
         try {
           await transfer?.beforeSave();
-          if (!state.document || state.openPath !== path) return;
-          if (await acceptFieldChanges(picked, Boolean(transfer))) transfer?.onSaved();
+          await takeOverToEdit();
+          let taking = picked;
+          if (now!.document !== state.document) {
+            // The other tab, or Plot itself, wrote to the job since the box came up: take each change as it reads now.
+            now = await read();
+            if (!now) throw new Error("Another document is open now. Import the changes again.");
+            const same = sameSuggestions(picked, now.list().suggestions);
+            if (!same) {
+              show();
+              sayNow("This job changed while the box was open. Check the list, then accept again.", "error");
+              return;
+            }
+            taking = same;
+          }
+          if (await acceptFieldChanges(taking, Boolean(transfer))) transfer?.onSaved();
         } catch (error) {
           sayNow(failureWords("Couldn't save the field changes", error), "error");
         }
@@ -8258,7 +8277,7 @@ async function reviewFieldPackage(bytes: Uint8Array, fileName: string, transfer?
       },
     });
   };
-  if (transfer && fieldSuggestions(base, pkg, turns, picks).suggestions.length === 0) {
+  if (transfer && now.list().suggestions.length === 0) {
     transfer.onSaved();
     sayNow("This Plot document already has the Survey changes.");
     return;
@@ -8309,7 +8328,7 @@ async function importWalk(): Promise<void> {
     const path = state.openPath;
     const walk = readWalkFile(new Uint8Array(await file.arrayBuffer()));
     await reviewWalk(before, walk, () => path === state.openPath,
-      (plan, source, replan) => landWalk(plan, source, before, path, replan));
+      async (plan, source, replan) => void await landWalk(plan, source, before, path, replan));
   } catch (error) {
     sayNow(failureWords("Couldn't open that walk", error), "error");
   }
@@ -8340,7 +8359,8 @@ async function reviewWalk(
       onImport: () => accept(plan, source, planFor),
       onClose: () => {
         canceled = true;
-        if (!plan.actions.length) transferOptions.onNoChanges?.();
+        // Changes left unticked are still waiting: only a walk with nothing in it for this job is done with.
+        if (!plan.actions.length && !plan.changes?.length && !plan.deletedHere?.length) transferOptions.onNoChanges?.();
       },
       onPick: async (category, blockId) => {
         picks[category] = blockId;
@@ -8421,15 +8441,14 @@ async function reviewWalkTransfer(): Promise<void> {
     if (match) {
       await openExisting(match.path);
       const before = state.document as PlotDocument | null;
-      if (!before || state.openPath !== match.path || blocksEdits()) return;
+      if (!before || state.openPath !== match.path) return;
       if (before.project.suite?.jobId !== jobId || before.project.suite.projectId !== transfer.projectId) {
         throw new Error("This document moved to a different project. Open the project again.");
       }
       const isCurrent = () => state.document !== null && state.openPath === match.path;
       await reviewWalk(before, walk, isCurrent, async (plan, source, replan) => {
         await checkSuiteProjectEditor(transfer.projectId, session.user.id);
-        await landWalk(plan, source, before, match.path, replan);
-        if (saveState.get() === "saved") finishWalkTransfer();
+        if (await landWalk(plan, source, before, match.path, replan)) finishWalkTransfer();
       }, { warnings, onNoChanges: finishWalkTransfer });
       return;
     }
@@ -8514,11 +8533,16 @@ function saveWalkPicks(picks: Record<string, string>): void {
   }
 }
 
+/** Put a reviewed walk in the job. True once it is in and saved; when it isn't, the toast or the banner says why. */
 async function landWalk(
   reviewed: WalkPlan, source: string, beforeReview: PlotDocument, path: string | null,
   replan: (document: PlotDocument) => Promise<WalkPlan>,
-): Promise<void> {
-  if (state.busy || blocksEdits()) return;
+): Promise<boolean> {
+  await takeOverToEdit();
+  if (state.busy) {
+    sayNow("Plot is still busy with something else, so it didn't import the walk. Try again in a moment.", "error");
+    return false;
+  }
   const latest = (): PlotDocument => {
     if (!state.document || state.openPath !== path || blocksEdits()) {
       throw new Error("The Project changed while the walk was open. Review the walk again to import it.");
@@ -8543,7 +8567,7 @@ async function landWalk(
     const first = allSheets(after).find((sheet) => drawingNumber(sheet.id) === newSheet);
     if (first && first.id !== state.selectedSheetId) turnToSheet(first.id);
     render();
-    if (!await persistOpen("Saved the walk")) return;
+    if (!await persistOpen("Saved the walk")) return false;
     // A walk of plans alone brings no devices.
     const sheets = plan.pages.filter((page) => page.isNew).length;
     const extra = plan.addedSheets?.length ?? 0;
@@ -8554,8 +8578,10 @@ async function landWalk(
     ].filter(Boolean);
     const changed = changedSentence(plan);
     setStatus(`Imported ${parts.join(" and ") || (changed ? "the walk" : "nothing new")} from ${source}.${changed}${leftOutSentence(plan)} Ctrl+Z takes it back.`, "ok");
+    return true;
   } catch (error) {
     setStatus(failureWords("Couldn't import that walk", error), "error");
+    return false;
   } finally {
     state.busy = false;
     render();

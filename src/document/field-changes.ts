@@ -706,6 +706,14 @@ function withMedia(attachments: readonly JobAttachment[] | undefined): Pick<Extr
   return { attachments, ...(photo ? { photo } : {}) };
 }
 
+/** The picked suggestions as the job reads now; null when one of them is gone or different, so he looks again first. */
+export function sameSuggestions(picked: readonly FieldSuggestion[], now: readonly FieldSuggestion[]): FieldSuggestion[] | null {
+  const key = (s: FieldSuggestion): string => JSON.stringify({ ...s, n: 0 });
+  const by = new Map(now.map((s) => [key(s), s]));
+  const same = picked.map((s) => by.get(key(s)));
+  return same.every((s): s is FieldSuggestion => s !== undefined) ? same : null;
+}
+
 /** The desk actions that accept these suggestions, as one undo step. */
 export function acceptActions(document: PlotDocument, accepted: readonly FieldSuggestion[]): PlotAction[] {
   const moves: PlotAction[] = [];

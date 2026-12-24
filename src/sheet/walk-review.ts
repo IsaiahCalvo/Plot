@@ -1,5 +1,6 @@
 import { leftOutWords, newMediaWords, type WalkChoice, type WalkPlan } from "../document/walk-import.ts";
 import { mediaSort, mediaWords } from "../document/walk-media.ts";
+import { followReviewLock } from "./review-lock.ts";
 
 /**
  * Import a walk (KAL-616): what a Walkthru job file would add, before anything changes. Built like the field changes
@@ -211,6 +212,7 @@ export function openWalkReview(input: {
     answered = null;
     input.onClose();
   };
+  if (!input.newDocumentIn) followReviewLock(root, go, "import", () => "Import");
   const ticks = root.querySelectorAll<HTMLInputElement>("[data-wr-tick]");
   /** Work the plan out again on a changed answer; nothing else may change meanwhile. */
   const answer = (field: string, run: Promise<void> | undefined): void => {
