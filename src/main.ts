@@ -4203,6 +4203,11 @@ function sayHeld(): void {
   }, 0);
 }
 
+function showSnapping(on: boolean): void {
+  setSnapping(on);
+  if (statusFacts.get().snapOn !== on) statusFacts.set({ ...statusFacts.get(), snapOn: on });
+}
+
 function setStatus(
   message: string,
   kind: "ok" | "error" = "ok",
@@ -12580,6 +12585,7 @@ function provideSlots(): void {
   // His paint per tool and Tool sets cross jobs: a user file, not the .plt.
   onToolSettingsChange(() => {
     setPolarLock(toolSettings().polarLock === true);
+    showSnapping(toolSettings().snapOff !== true);
     setSnapKindsOff(toolSettings().snapKindsOff ?? DEFAULT_SNAP_KINDS_OFF);
     setTracking(trackingSettings(toolSettings()));
     if (isPaintTool(state.tool)) {
@@ -12817,8 +12823,9 @@ function provideSlots(): void {
     void selectItems(items);
   });
   setSnap.provide((on) => {
-    setSnapping(on);
-    statusFacts.set({ ...statusFacts.get(), snapOn: on });
+    showSnapping(on);
+    const { snapOff: _was, ...rest } = toolSettings();
+    setToolSettings(on ? rest : { ...rest, snapOff: true });
   });
   setArrowheads.provide((shapeId, start, end) => {
     if (state.selectedSheetId) {
