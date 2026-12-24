@@ -1,7 +1,8 @@
 import { homeDialogEsc as esc, openHomeDialog, type HomeDialog } from "../shell/home-dialog.ts";
 import { homeMenuPlace } from "../shell/home-menu-place.ts";
 import { accessCountWords, accessRowsHtml, inviteBlocked, roleWord, sendWords, typedEmails, type AccessPerson, type AccessSort, type ProjectAccess, type SentInvite } from "./project-access.ts";
-import { cancelProjectInvite, inviteToProject, inviteUrl, newProjectLink, readProjectAccess, removePerson, resendProjectInvite, setPersonRole, suiteState } from "./suite-account.ts";
+import { cleanProjectName, NEW_PROJECT, PROJECT_NAME_MAX, PROJECT_NAME_TAKEN, projectNameTaken } from "./send-dialog.ts";
+import { cancelProjectInvite, createSuiteProject, inviteToProject, inviteUrl, newProjectLink, readProjectAccess, removePerson, resendProjectInvite, setPersonRole, suiteState } from "./suite-account.ts";
 import type { ProjectInviteRole } from "./suite-invites.ts";
 import type { SuiteProject } from "./suite-jobs.ts";
 
@@ -9,7 +10,8 @@ import type { SuiteProject } from "./suite-jobs.ts";
  * Share: Survey's Document access dialog (home/AccessManagementModal.jsx) and its Invite dialog
  * (home/ShareModal.jsx), part for part (KAL-1001 E41). A Plot job has no people of its own: it is open to
  * everyone in the Survey Project it sits in. So the dialog has one row Survey's doesn't, the Project, and
- * the people, roles, invites and links under it are that Project's.
+ * the people, roles, invites and links under it are that Project's. To share one job and nothing else, New
+ * project… makes a Project for it here, named after the job.
  */
 export type ShareInput = {
   readonly name: string;
@@ -24,13 +26,14 @@ export const INVITE_MESSAGE_MAX = 500;
 
 const CARET = '<svg class="pp-caret" viewBox="0 0 12 12" aria-hidden="true"><path d="m3 4.5 3 3 3-3"/></svg>';
 
-export function shareBodyHtml(input: { projects: readonly SuiteProject[]; projectId: string }): string {
+export function shareBodyHtml(input: { projects: readonly SuiteProject[]; projectId: string; name?: string }): string {
   const editable = input.projects.filter((project) => project.role === "owner" || project.role === "editor" || project.id === input.projectId);
   const options = editable.map((project) => `<option value="${esc(project.id)}"${project.id === input.projectId ? " selected" : ""}>${esc(project.name)}</option>`).join("");
   return `<div class="access-project">
       <label for="access-project">Project</label>
-      <span class="pp-select"><select id="access-project" data-access-project aria-describedby="access-project-hint"><option value="">Not shared</option>${options}</select>${CARET}</span>
+      <span class="pp-select"><select id="access-project" data-access-project aria-describedby="access-project-hint"><option value="">Not shared</option>${options}<option value="${NEW_PROJECT}">New project…</option></select>${CARET}</span>
       <button type="button" class="home-dialog-btn is-primary" data-access-save hidden>Save</button>
+      <div class="access-new" data-access-new hidden><label for="access-new-name">Project name</label><input id="access-new-name" class="home-dialog-field" data-kind="name" data-access-name maxlength="${PROJECT_NAME_MAX}" autocomplete="off" spellcheck="false" value="${esc(cleanProjectName(input.name ?? "").slice(0, PROJECT_NAME_MAX))}" /></div>
       <p id="access-project-hint" data-access-hint></p>
     </div>
     <div class="access-bar"><strong data-access-people>People</strong><label>Sort by <span class="pp-select"><select data-access-sort aria-label="Sort people by"><option value="role">Role</option><option value="name">Name</option></select>${CARET}</span></label></div>
@@ -40,12 +43,11 @@ export function shareBodyHtml(input: { projects: readonly SuiteProject[]; projec
 }
 
 /** What the Project row says under it. */
-export function projectHint(picked: string, saved: string, projects: readonly SuiteProject[]): string {
+export function projectHint(picked: string, saved: string): string {
+  if (picked === NEW_PROJECT) return saved ? "Save to make this Project and move the job into it. Then invite people." : "Save to make this Project with the job in it. Then invite people.";
   if (picked !== saved) return picked ? "Save to share this job with everyone in the Project." : "Save to take this job out of its Project. The people in it stop seeing it.";
   if (picked) return "Everyone in this Project can open this job in Plot.";
-  return projects.some((project) => project.role === "owner" || project.role === "editor")
-    ? "Only on this computer. Pick a Project to share it."
-    : "You can't edit in any Project yet. Make one in Survey, or ask a Project's owner to make you an editor.";
+  return "Only on this computer. Pick a Project, or New project… to share this job alone.";
 }
 
 let open: HomeDialog | null = null;
@@ -64,7 +66,7 @@ export function showShareDialog(input: ShareInput): void {
     title: input.name,
     width: 620,
     className: "access-dialog",
-    bodyHtml: shareBodyHtml({ projects: suiteState().projects, projectId: saved }),
+    bodyHtml: shareBodyHtml({ projects: suiteState().projects, projectId: saved, name: input.name }),
     footerHtml: '<span class="home-access-count" data-access-count></span><button type="button" class="home-dialog-btn" data-access-done>Done</button>',
     onClose: () => {
       closeMenu();
@@ -108,7 +110,9 @@ export function showShareDialog(input: ShareInput): void {
     part("count").textContent = shown ? accessCountWords(shown) : "";
     const pick = part<HTMLSelectElement>("project").value;
     part("save").hidden = pick === saved;
-    part("hint").textContent = projectHint(pick, saved, suiteState().projects);
+    part("new").hidden = pick !== NEW_PROJECT;
+    if (!busy) part<HTMLButtonElement>("save").disabled = pick === NEW_PROJECT && !cleanProjectName(part<HTMLInputElement>("name").value);
+    part("hint").textContent = projectHint(pick, saved);
     const why = !saved ? "Pick a Project first" : owns() ? "" : "Only the Project's owner can invite people";
     invite.setAttribute("aria-disabled", String(Boolean(why)));
     if (why) invite.dataset.tip = why;
@@ -182,9 +186,21 @@ export function showShareDialog(input: ShareInput): void {
     ];
   };
 
-  part("project").addEventListener("change", () => {
+  part("project").addEventListener("change", (event) => {
     say("");
     paint();
+    if ((event.target as HTMLSelectElement).value !== NEW_PROJECT) return;
+    part<HTMLInputElement>("name").focus({ preventScroll: true });
+    part<HTMLInputElement>("name").select();
+  });
+  part("name").addEventListener("input", () => {
+    say("");
+    paint();
+  });
+  part("name").addEventListener("keydown", (event) => {
+    if (event.key !== "Enter" || event.isComposing) return;
+    event.preventDefault();
+    part("save").click();
   });
   part("sort").addEventListener("change", (event) => {
     sort = (event.target as HTMLSelectElement).value === "name" ? "name" : "role";
@@ -194,19 +210,38 @@ export function showShareDialog(input: ShareInput): void {
     if (busy) return;
     const pick = part<HTMLSelectElement>("project");
     const save = part<HTMLButtonElement>("save");
+    const name = part<HTMLInputElement>("name");
+    const typed = cleanProjectName(name.value);
+    if (pick.value === NEW_PROJECT && projectNameTaken(typed, suiteState().projects)) return say(PROJECT_NAME_TAKEN, true);
     busy = true;
     dialog.hold(true);
     pick.disabled = true;
     save.disabled = true;
+    name.disabled = true;
     save.innerHTML = '<span class="home-spinner" aria-hidden="true"></span>Saving…';
     say("");
-    const problem = await input.save(pick.value);
+    let problem: string | null = null;
+    if (pick.value === NEW_PROJECT) {
+      const made = await createSuiteProject(typed);
+      if ("problem" in made) problem = made.problem;
+      else {
+        // It is in the list from now on, so a second try never makes another.
+        const row = new Option(made.project.name, made.project.id);
+        pick.add(row, pick.options.length - 1);
+        pick.value = made.project.id;
+      }
+    }
+    problem ??= await input.save(pick.value);
     busy = false;
     dialog.hold(false);
     pick.disabled = false;
     save.disabled = false;
+    name.disabled = false;
     save.textContent = "Save";
-    if (problem) return say(problem, true);
+    if (problem) {
+      paint();
+      return say(problem, true);
+    }
     saved = pick.value;
     access = null;
     paint();
@@ -217,7 +252,7 @@ export function showShareDialog(input: ShareInput): void {
   part("done").addEventListener("click", dialog.close);
   invite.addEventListener("click", () => {
     if (!saved) {
-      say("Pick a Project first. The people you invite join it, and see this job there.");
+      say("Pick a Project first. The people you invite join it and see every job in it. To share this job alone, pick New project….");
       part("project").focus();
       return;
     }

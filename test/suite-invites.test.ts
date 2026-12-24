@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import * as account from "../src/suite/suite-account.ts";
 import { accessCountWords, accessRowsHtml, inviteBlocked, readOpenInvites, readPeople, sendWords, sortPeople, typedEmails, type ProjectAccess } from "../src/suite/project-access.ts";
 import { inviteBodyHtml, projectHint, shareBodyHtml } from "../src/suite/share-dialog.ts";
+import { NEW_PROJECT } from "../src/suite/send-dialog.ts";
 import { inviteMailWords, isEmail, newInviteRow, newInviteToken } from "../src/suite/suite-invites.ts";
 
 /**
@@ -141,10 +142,18 @@ describe("the Document access dialog", () => {
   });
 
   it("says what Save will do before it does it", () => {
-    expect(projectHint("", "", projects)).toBe("Only on this computer. Pick a Project to share it.");
-    expect(projectHint("p1", "", projects)).toContain("Save to share");
-    expect(projectHint("", "p1", projects)).toContain("stop seeing it");
-    expect(projectHint("", "", [])).toContain("can't edit in any Project yet");
+    expect(projectHint("", "")).toBe("Only on this computer. Pick a Project, or New project… to share this job alone.");
+    expect(projectHint("p1", "")).toContain("Save to share");
+    expect(projectHint("", "p1")).toContain("stop seeing it");
+    expect(projectHint(NEW_PROJECT, "")).toBe("Save to make this Project with the job in it. Then invite people.");
+    expect(projectHint(NEW_PROJECT, "p1")).toContain("move the job into it");
+  });
+
+  it("offers a new Project named after the job, so one job can be shared on its own", () => {
+    const html = shareBodyHtml({ projects: [], projectId: "", name: 'East <wing>' });
+    expect(html).toContain(`<option value="${NEW_PROJECT}">New project…</option></select>`);
+    expect(html).toContain('value="East &lt;wing&gt;"');
+    expect(html).toMatch(/data-access-new hidden/);
   });
 
   it("draws one row a person: the owner first, (you), the role and a More menu", () => {
