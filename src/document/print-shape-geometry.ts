@@ -2,7 +2,7 @@ import { cloudBorderPaths, drawsCloud } from "./cloud-border.ts";
 import { bulgeArc, hasArcs, polySegments, type BulgedPolyline } from "./polyline-arcs.ts";
 import { calloutLeaderRuns, type HeadStyle, type Shape } from "./shapes.ts";
 import { cloudOutline } from "./cloud.ts";
-import { bodyInsetIn, CALLOUT_HEAD_WEIGHT_IN, headSizeIn, insetEnd, solidHeadPoints } from "./drawing-geometry.ts";
+import { bodyInsetIn, CALLOUT_HEAD_WEIGHT_IN, headSizeIn, insetEnd, openHeadPoints, solidHeadPoints } from "./drawing-geometry.ts";
 import type { PathPointIn, PathSegmentIn } from "./pdf-write.ts";
 import type { Point } from "./geom.ts";
 
@@ -88,6 +88,10 @@ export function headPath(from: Point, to: Point, weightIn: number, style: HeadSt
     return { start: arc.start, segments: arc.segments, closed: true, paint: "stroke", undashed: true };
   }
   const angle = Math.atan2(to.yIn - from.yIn, to.xIn - from.xIn);
+  if (style === "vShape") {
+    const lengthIn = Math.hypot(to.xIn - from.xIn, to.yIn - from.yIn);
+    return { ...polyPath(openHeadPoints({ at: to, angleRad: angle, weightIn, lengthIn }), false)!, undashed: true };
+  }
   const pts = solidHeadPoints({ at: to, angleRad: angle, sizeIn: size });
   return { ...polyPath(pts, true, style === "openTriangle" ? "stroke" : "fill")!, undashed: true };
 }
@@ -145,7 +149,7 @@ export function shapePrintPaths(shape: Shape): PrintPath[] {
       out.push({
         start: first.p0,
         segments: geom.cubics.map((c) => ({ kind: "C" as const, c1: c.c1, c2: c.c2, to: c.p1 })),
-        closed: false,
+        closed: geom.ellipse === true,
         paint: "stroke",
       });
     }

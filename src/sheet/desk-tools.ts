@@ -1207,6 +1207,9 @@ export function bindDrawGestures(input: {
       return;
     }
     if (event.buttons === 0) {
+      // Chrome sends a move of its own, with no button, when the page is painted under a still
+      // pointer (Shift does that). It has not moved, so it is not the button coming up.
+      if (pressed && event.clientX === pressed.x && event.clientY === pressed.y) return;
       finish(event);
       return;
     }

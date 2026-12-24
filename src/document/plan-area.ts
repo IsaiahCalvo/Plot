@@ -1,3 +1,4 @@
+import { ellipseRing, isEllipse } from "./ellipse.ts";
 import type { Device } from "./device.ts";
 import type { Point } from "./geom.ts";
 import { areaBox, floorAreasOf, type FloorArea } from "./floor-areas.ts";
@@ -48,6 +49,7 @@ export function closedShapeOutline(shape: Shape): Point[] | null {
   if (geom.kind === "polyline" && geom.closed) return polylinePath(geom);
   if (geom.kind === "cloud") return cloudOutline(geom.a, geom.b, geom.points);
   if (geom.kind === "zone") return geom.points.length >= 3 ? [...geom.points] : null;
+  if (isEllipse(geom)) return ellipseRing(geom);
   if (geom.kind === "circle") {
     return Array.from({ length: 96 }, (_, i) => {
       const t = (i / 96) * Math.PI * 2;

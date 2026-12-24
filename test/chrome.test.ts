@@ -184,8 +184,9 @@ describe("the dock", () => {
   it("reaches every tool from a face or a group menu, with no More and no Draw menu", () => {
     resetChromeState();
     const html = renderToolBarHtml({ tool: "select", hasUnderlay: false });
+    // Freehand is Pen under its old name (KAL-1001): the bar shows Pen once.
     // Zoom window is a view tool: it lives in the zoom menu with Zoom previous, as AutoCAD's ZOOM does.
-    for (const tool of Object.keys(TOOL_FACTS).filter((t) => t !== "zoomwindow")) {
+    for (const tool of Object.keys(TOOL_FACTS).filter((t) => t !== "zoomwindow" && t !== "freehand")) {
       expect(html, tool).toContain(`data-desk-tool="${tool}"`);
     }
     expect(html).not.toContain(">More<");
@@ -196,11 +197,11 @@ describe("the dock", () => {
   it("groups faces 2 x 2 with a caret menu that opens above", () => {
     resetChromeState();
     const html = renderToolBarHtml({ tool: "select", hasUnderlay: false });
-    // Rayon's Elements (Wall, Opening, Zone) lead the other six groups.
-    expect(html.match(/class="dock-grp"/g) ?? []).toHaveLength(7);
+    // Survey's five groups, then Elements, Modify and Edit (KAL-1001).
+    expect(html.match(/class="dock-grp"/g) ?? []).toHaveLength(8);
     expect(html).toMatch(/data-flyout="g-shapes"[^>]*aria-expanded="false"/);
     setChromeState({ flyout: "g-shapes" });
-    expect(renderToolBarHtml({ tool: "select", hasUnderlay: false })).toMatch(/aria-label="Annotations" >/);
+    expect(renderToolBarHtml({ tool: "select", hasUnderlay: false })).toMatch(/aria-label="Shapes" >/);
     resetChromeState();
     expect(readStyle("chrome")).toMatch(/\.popover\.dock-menu,\s*\.popover\.strip-menu \{\s*animation-name: plot-pop-up/);
   });
