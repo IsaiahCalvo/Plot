@@ -146,7 +146,7 @@ describe("plot job import-kvjob: a walk from Walkthru", () => {
     expect(dry.notInJob[0].blocks).toContain("Verkada CD43");
     expect(dry.alreadyHere).toEqual({ count: 0, tags: [] });
     expect(dry.notes.join(" ")).toMatch(/had no Tag/);
-    expect(dry.notes.join(" ")).toMatch(/C-1-01 is taken in this job/);
+    expect(dry.notes.join(" ")).toMatch(/C-1-01 is already used in this job\. The new device in Cameras is /);
     expect(dry.notes.join(" ")).toMatch(/mark has no supported shape or page/);
     expect(dry.notes.filter((note: string) => note.includes("unsafe file path"))).toEqual([
       "Media traversal has an unsafe file path, so Plot left it out.",

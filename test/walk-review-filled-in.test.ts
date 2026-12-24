@@ -76,11 +76,18 @@ describe("a walk's review starts filled in (KAL-1005)", () => {
   it("says in plain sight what is left out, and in the message after", async () => {
     const plan = await planWalkImport(job(), await walkOf({ ...tester, Zebra: 1, "": 2 }), { "Network drop": "" });
     expect(plan.devices).toHaveLength(9);
-    expect(leftOutWords(plan)).toBe("5 Network drops, 1 Zebra and 2 devices with no Category");
-    expect(addedSentence(plan)).toBe(" 9 devices added. 5 Network drops, 1 Zebra and 2 devices with no Category were left out.");
+    expect(leftOutWords(plan)).toBe("5 × Network drop, 1 × Zebra and 2 devices with no Category");
+    expect(addedSentence(plan)).toBe(" 9 devices added. 5 × Network drop, 1 × Zebra and 2 devices with no Category were left out.");
     const html = renderWalkReviewHtml({ plan, source: "Filled walk" });
-    expect(html.slice(html.indexOf('class="dialog-actions"'))).toContain("Left out: 5 Network drops, 1 Zebra and 2 devices with no Category");
-    expect(leftOutSentence({ notInJob: [{ category: "Doors", count: 1, tags: [], choices: [] }] })).toBe(" 1 Door was left out.");
+    expect(html.slice(html.indexOf('class="dialog-actions"'))).toContain("Left out: 5 × Network drop, 1 × Zebra and 2 devices with no Category");
+    expect(leftOutSentence({ notInJob: [{ category: "Gas", count: 1, tags: [], choices: [] }] })).toBe(" 1 × Gas was left out.");
+  });
+
+  it("says a taken Tag with the walk's own name for the device", async () => {
+    const first = await planWalkImport(job(), await walkOf({ Camera: 1 }));
+    const other = await walkOf({ Camera: 1 });
+    const again = { ...other, pkg: { ...other.pkg, items: other.pkg.items!.map((one) => ({ ...one, suiteId: "another" })) } };
+    expect((await planWalkImport(first.after!, again)).notes).toEqual(["T-0-0 is already used in this job. The new camera is C-1-02."]);
   });
 
   it("a plain Block the job no longer has leaves the Category out", async () => {
@@ -89,7 +96,7 @@ describe("a walk's review starts filled in (KAL-1005)", () => {
     const plan = await planWalkImport(document, await walkOf(tester));
     expect(plan.notInJob[0]).toMatchObject({ category: "Camera", count: 6 });
     expect(plan.notInJob[0]!.block).toBeUndefined();
-    expect(leftOutWords(plan)).toBe("6 Cameras");
+    expect(leftOutWords(plan)).toBe("6 × Camera");
   });
 
   it("starts on what is left out, so Enter doesn't import without it", async () => {
@@ -97,7 +104,7 @@ describe("a walk's review starts filled in (KAL-1005)", () => {
     expect(walkReviewStart(await planWalkImport(job(), await walkOf(tester)))).toBe("[data-wr-import]");
     // The Network drops are left out: the focus is on their picker.
     const some = await planWalkImport(job(), await walkOf(tester), { "Network drop": "" });
-    expect(leftOutWords(some)).toBe("5 Network drops");
+    expect(leftOutWords(some)).toBe("5 × Network drop");
     expect(walkReviewStart(some)).toBe('[data-wr-pick="Network drop"]');
     // A name with a quote in it still finds its picker.
     expect(walkReviewStart(await planWalkImport(job(), await walkOf({ 'The "big" one': 2 })))).toBe('[data-wr-pick="The \\"big\\" one"]');

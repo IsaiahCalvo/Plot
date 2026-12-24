@@ -480,7 +480,7 @@ export async function planWalkImport(document: PlotDocument, walk: WalkFile, pic
     const device = deviceBySuite.get(one.suiteId);
     const tag = device?.name ?? one.asked;
     if (!one.asked) notes.push(`A ${one.block} on ${one.sheet} had no Tag, so it is ${tag}.`);
-    else if (tag !== one.asked) notes.push(`${one.asked} is taken in this job, so that ${one.block} is ${tag}.`);
+    else if (tag !== one.asked) notes.push(takenTagNote(one.asked, tag, one.category));
     return { tag, block: one.block, sheet: one.sheet, suiteId: one.suiteId };
   });
   // Discipline, detail, and diagram Sheets Plot creates as side effects of dropping those devices (e.g. C01, D01, G01, L01, O01).
@@ -619,23 +619,25 @@ type WalkDrop = {
   readonly location?: string;
   readonly walkCategory?: string;
 };
+/** A Tag the job had already, said with the walk's own name for the device: "The new camera is C-1-07." */
+function takenTagNote(asked: string, tag: string, category: string): string {
+  const what = category === NO_CATEGORY ? "The new device" : /s$/i.test(category) ? `The new device in ${category}` : `The new ${/^[A-Z][a-z]/.test(category) ? category[0]!.toLowerCase() + category.slice(1) : category}`;
+  return `${asked} is already used in this job. ${what} is ${tag}.`;
+}
+
 type Memory = ReturnType<typeof walkMemory>;
 /** What the designer deleted here: pages left out whole (`left`) or ticked back in (`back`), and the row for each device. */
 type Deleted = { readonly memory: Memory; readonly ticks: Readonly<Record<string, boolean>>; readonly left: ReadonlySet<string>; readonly back: ReadonlySet<string>; readonly rows: { id: string; words: string; ticked: boolean }[] };
 type Unmatched = { category: string; tags: string[]; choices: WalkChoice[]; blockId?: string; block?: string; total: number; auto?: boolean };
-type Placed = { itemData: { suiteId: string; attachments: readonly string[]; evidence?: FieldEvidence; description?: string; had?: Device }[]; list: { suiteId: string; asked: string; block: string; sheet: string }[]; drops: WalkDrop[]; notInJob: Map<string, Unmatched>; alreadyHere: string[]; notes: string[] };
+type Placed = { itemData: { suiteId: string; attachments: readonly string[]; evidence?: FieldEvidence; description?: string; had?: Device }[]; list: { suiteId: string; asked: string; block: string; sheet: string; category: string }[]; drops: WalkDrop[]; notInJob: Map<string, Unmatched>; alreadyHere: string[]; notes: string[] };
 
-const many = (n: number, name: string): string => {
-  if (n === 1) return /(ch|sh|x|ss)es$/i.test(name) ? name.slice(0, -2) : /[^s]s$/i.test(name) ? name.slice(0, -1) : name;
-  return /s$/i.test(name) ? name : /(ch|sh|x)$/i.test(name) ? `${name}es` : `${name}s`;
-};
+const devicesWord = (n: number): string => (n === 1 ? "device" : "devices");
 
-/** What a walk's import leaves out, in words: "5 Network drops", "2 Doors and 1 device with no Category". Empty when nothing is. */
+/** What a walk's import leaves out, in words: "5 × Network drop", "2 × Gas and 1 device with no Category". Empty when nothing is. */
 export function leftOutWords(plan: Pick<WalkPlan, "notInJob">): string {
   const parts = plan.notInJob.filter((one) => !one.blockId && one.count > 0).map((one) => {
-    if (one.category === NO_CATEGORY) return `${one.count} ${many(one.count, "device")} with no Category`;
-    const [name = "", ...type] = one.category.split(", ");
-    return `${one.count} ${many(one.count, name)}${type.length ? ` (${type.join(", ")})` : ""}`;
+    // The walk's own word for it, untouched: a cut or added s turned "Gas" into "1 Ga".
+    return one.category === NO_CATEGORY ? `${one.count} ${devicesWord(one.count)} with no Category` : `${one.count} × ${one.category}`;
   });
   return parts.length > 1 ? `${parts.slice(0, -1).join(", ")} and ${parts.at(-1)}` : parts[0] ?? "";
 }
@@ -660,7 +662,7 @@ export function changedSentence(plan: Pick<WalkPlan, "changes" | "newMedia">): s
 /** The same for a new job: how many devices came in, then what was left out. */
 export function addedSentence(plan: Pick<WalkPlan, "notInJob" | "devices">): string {
   const n = plan.devices.length;
-  return `${n ? ` ${n} ${many(n, "device")} added.` : ""}${leftOutSentence(plan)}`;
+  return `${n ? ` ${n} ${devicesWord(n)} added.` : ""}${leftOutSentence(plan)}`;
 }
 
 const NO_CATEGORY = "No Category";
@@ -786,7 +788,7 @@ function placeItems(document: PlotDocument, walk: WalkFile, sheetOfPage: Readonl
         ...(hasEvidence ? { evidence: structured, description: newDescription } : {}),
       });
     }
-    out.list.push({ suiteId, asked: tag, block: block.name, sheet: drawingNumber(sheet.id) });
+    out.list.push({ suiteId, asked: tag, block: block.name, sheet: drawingNumber(sheet.id), category: clean(item.library?.categoryName) || NO_CATEGORY });
   }
   return out;
 }
