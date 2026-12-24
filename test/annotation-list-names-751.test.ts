@@ -23,7 +23,8 @@ describe("the Annotations list names each mark", () => {
 
   it("numbers marks of the same kind in drawing order, and leaves a lone one bare", () => {
     // A text box goes by its own words, as in Survey (KAL-1001).
-    expect(names).toEqual(["Highlight 1", "Highlight 2", "Highlight 3", "Owner's note"]);
+    // The list opens grouped by kind, Text boxes first, as Survey's does.
+    expect(names).toEqual(["Owner's note", "Highlight 1", "Highlight 2", "Highlight 3"]);
   });
 
   it("shows each mark's own ink beside its name", () => {

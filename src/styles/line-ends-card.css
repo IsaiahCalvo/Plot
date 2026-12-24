@@ -80,7 +80,7 @@
   background: transparent;
 }
 
-.ends-more.is-open .ic {
+.ends-more:not(.is-open) .ic {
   transform: rotate(180deg);
 }
 

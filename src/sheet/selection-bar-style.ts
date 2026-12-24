@@ -5,6 +5,7 @@ import { DASH_PRESETS } from "../document/dash-presets.ts";
 import type { Shape, TextSide } from "../document/shapes.ts";
 import { quickColorsFor } from "../document/tool-settings.ts";
 import { installSwatchKeys, swatchGroupHtml } from "../shell/swatch-picker.ts";
+import { TEXT_BACKGROUNDS, textBackgroundOf, type TextBackground } from "../document/text-background.ts";
 import { weightInOf } from "../document/line-weight.ts";
 import { endsOf, type HeadChoice } from "../document/line-ends.ts";
 import { boldButtonHtml, sideButtonHtml } from "../shell/text-side.ts";
@@ -34,7 +35,7 @@ export type StyleFacts = {
   readonly opacity: number | null;
   readonly line?: { readonly weightIn: number | null; readonly dash: string | null; /** Every pick can be drawn as a cloud. */ readonly canCloud?: boolean };
   readonly fill?: { readonly ids: readonly string[]; readonly color: string | "none" | null };
-  readonly text?: { readonly sizePt: number | null; readonly bold: boolean; /** Null when the picks differ; absent for a turned line, which has no box to keep to. */ readonly side?: TextSide | null };
+  readonly text?: { readonly sizePt: number | null; readonly bold: boolean; /** Null when the picks differ; absent for a turned line, which has no box to keep to. */ readonly side?: TextSide | null; /** What sits behind the words: null when the picks differ, absent for a turned line. */ readonly background?: TextBackground | null };
   /** The tool whose three quick colors fit every pick: marks drawn in one color. */
   readonly quick?: "pen" | "highlighter";
   /** A Line or Arrow's two ends; null at an end where the picks differ. */
@@ -72,7 +73,7 @@ export function styleFactsOf(shapes: readonly Shape[]): StyleFacts | null {
     // A Text box has no line of its own: its color is its words'.
     ...(shapes.some((shape) => shape.geom.kind === "text") ? {} : { line: { weightIn: weight === null ? null : Number(weight), dash: common(shapes.map(styleKeyOf)), ...(shapes.every(canCloud) ? { canCloud: true } : {}) } }),
     ...(fills ? { fill: { ids: shapes.map((shape) => shape.id), color: common(fills.map((fill) => (fill.kind === "none" ? "none" : fill.color.toLowerCase()))) } } : {}),
-    ...(words ? { text: { sizePt: common(words.map(textSizeOf)), bold: words.every((geom) => !textRegular(geom)), ...(words.some((geom) => geom.kind === "text" && geom.face) ? {} : { side: common(words.map(textSideOf)) }) } } : {}),
+    ...(words ? { text: { sizePt: common(words.map(textSizeOf)), bold: words.every((geom) => !textRegular(geom)), ...(words.some((geom) => geom.kind === "text" && geom.face) ? {} : { side: common(words.map(textSideOf)), background: common(words.map(textBackgroundOf)) }) } } : {}),
     ...(ends ? { ends: { start: common(ends.map((one) => one.start)), end: common(ends.map((one) => one.end)) } } : {}),
   };
 }
@@ -119,8 +120,16 @@ export function styleButtonsHtml(facts: StyleFacts): string {
   if (facts.text) {
     const size = facts.text.sizePt === null ? "Mixed" : textSizeLabel(facts.text.sizePt);
     groups.push(`<button type="button" class="dock-btn sel-bar-btn" data-sel-text="smaller" ${tipAttrs("Smaller text", null)}>${icon("minus")}</button><span class="sel-size" aria-label="Text size ${size}">${size}</span><button type="button" class="dock-btn sel-bar-btn" data-sel-text="larger" ${tipAttrs("Larger text", null)}>${icon("plus")}</button>${boldButtonHtml(facts.text.bold, "dock-btn sel-bar-btn", `data-sel-text="bold"`)}${facts.text.side === undefined ? "" : sideButtonHtml(facts.text.side ?? "left", "dock-btn sel-bar-btn", `data-sel-text="align"`)}`);
+    if (facts.text.background !== undefined) groups.push(backgroundHtml(facts.text.background));
   }
   return groups.join(RULE);
+}
+
+/** What sits behind the words, as on the Text tool and beside the box you type in. */
+function backgroundHtml(now: TextBackground | null): string {
+  const mixed = now === null ? '<option value="" selected disabled>Mixed</option>' : "";
+  const options = TEXT_BACKGROUNDS.map((choice) => `<option value="${choice.value}"${choice.value === now ? " selected" : ""}>${choice.label}</option>`).join("");
+  return `<label class="set-pill is-size" ${tipAttrs("Background", null)}><select data-sel-background aria-label="Background">${mixed}${options}</select>${icon("caret", 10)}</label>`;
 }
 
 /** The next size up or down the list, in canvas points; null at the end of the list. */

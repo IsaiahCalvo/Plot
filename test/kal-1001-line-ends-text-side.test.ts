@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { headsOf, HEAD_GRID, endsOf } from "../src/document/line-ends.ts";
 import { applyAction, createProject, type PlotDocument } from "../src/document/model.ts";
@@ -83,6 +84,20 @@ describe("the bar over a picked mark (KAL-1001)", () => {
     expect(colors(line())).toEqual(["#ff0000", "#0000ff", "#000000"]);
     expect(colors(pen({ color: "#ffff00", blend: "multiply" }))).toEqual(["#ffff00", "#22c55e", "#f472b6"]);
     expect(colors(act(job(), { type: "drawRectangle", sheetId: "B1", a: P(4, 4), b: P(8, 6) }))).toEqual([]);
+  });
+
+  it("shows what sits behind a Text box's words, and Mixed when two boxes differ", () => {
+    const text = (background: "none" | "white"): Shape => ({ ...only(line()), id: background, geom: { kind: "text", origin: P(1, 1), widthIn: 2, heightIn: 0.3, text: "Hi", background } }) as unknown as Shape;
+    const chosen = (shapes: Shape[]) => /<select data-sel-background.*?<option value="(\w*)"[^>]* selected/.exec(styleButtonsHtml(styleFactsOf(shapes)!))?.[1];
+    expect(chosen([text("none")])).toBe("none");
+    expect(chosen([text("none"), text("white")])).toBe("");
+    expect(styleButtonsHtml(facts(line()))).not.toContain("data-sel-background");
+  });
+
+  it("lets a click reach the discs and the Background list, as it does the bar's buttons", () => {
+    const css = readFileSync(new URL("../src/styles/edit.css", import.meta.url), "utf8");
+    const takes = [...css.matchAll(/([^{}]*)\{[^}]*pointer-events: auto;[^}]*\}/g)].map((rule) => rule[1]).join(",");
+    for (const part of [".sel-bar-btn", ".set-pill", ".quick-dots", ".quick-custom"]) expect(takes).toContain(`.selection-bar ${part}`);
   });
 
   it("marks the width the line prints at, on 11x17 too", () => {

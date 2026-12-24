@@ -384,6 +384,9 @@ body:has(.is-phone .toast-stack > .toast) .frame-pick-hint {
   visibility: hidden;
 }
 
+.selection-bar .set-pill,
+.selection-bar .quick-dots,
+.selection-bar .quick-custom,
 .selection-bar .sel-bar-btn {
   pointer-events: auto;
 }

@@ -5,6 +5,7 @@ import { closetLabel, closetLabelIn, closetPlanOf } from "../document/closets.ts
 import type { PickItem, PlotAction } from "../document/model.ts";
 import { closetSpotsOf } from "../document/links/types.ts";
 import { isTurnedRectangle, type Shape } from "../document/shapes.ts";
+import { parseTextBackground } from "../document/text-background.ts";
 import { textSizeLabel } from "../document/text-size.ts";
 import type { TypicalSlot } from "../document/device-links.ts";
 import { activeTool, camera, saveState, selection } from "../shell/contracts.ts";
@@ -533,6 +534,14 @@ export function bindSelectionBar(): void {
     event.stopPropagation();
     if (!button.dataset.selBar) return restyle(button);
     act(button.dataset.selBar as SelectionBarAction, button);
+  });
+  document.addEventListener("change", (event) => {
+    const picker = event.target;
+    if (!(picker instanceof HTMLSelectElement) || picker.dataset.selBackground === undefined) return;
+    const want = wanted();
+    const style = want ? styleOf(want) : null;
+    const background = parseTextBackground(picker.value);
+    if (want && style?.text && background) run({ type: "setTextBackground", sheetId: want.d.sheet.id, shapeIds: style.ids, background }, "Background changed");
   });
   // A press on the canvas (or on the table the rows came from) hides the bar until the button
   // comes up: drag, marquee and pan see past it. A press on a page hands the bar back to the page.
