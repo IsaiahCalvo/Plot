@@ -6,7 +6,7 @@ import type { PartSpec, TypicalSpec } from "./typical-gen/types.ts";
 import { emptyOperation, type Typical, type TypicalPart } from "./typicals.ts";
 
 /**
- * EDC's network typicals in the built-in library (kind "network", section T):
+ * EDC's network typicals in the built-in library (kind "network", section D):
  * data outlets J1 to J3, Wi-Fi access points W1 to W4, IDF racks U1 and U2.
  * Each draws from its generator preset (docs/ui/build-v3/typical-gen/network-typicals.md),
  * so it prints on the detail sheet and its bubble shows its code.

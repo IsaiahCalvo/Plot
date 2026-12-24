@@ -150,7 +150,7 @@ describe("an old job opens whole inside the frame, its scale as it was", () => {
 
 describe("details and the desk title block", () => {
   it("sets a lone tall detail side by side so its body words reach Schneider's 5.04 pt", () => {
-    const t1 = sheetOf(school, "T1");
+    const t1 = sheetOf(school, "D3");
     const view = viewportBoxInches(t1);
     const items = detailItems({ typicals: typicalsOnDetailSheet(school as never, t1), cableTypes: school.cableTypes, columns: detailColumnsOf(school as never, t1), w: view.w, h: view.h });
     const drawn = items.filter((item) => item.kind === "generated");

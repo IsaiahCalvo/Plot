@@ -1,6 +1,6 @@
 # Network typicals: data outlets, Wi-Fi access points, IDF racks (J, W, U)
 
-Built 2026-10-02. ClickUp gap 7 (`docs/reference/edc-project-gaps.md`): every EDC job ends at an IDF PoE switch, and phone and Wi-Fi jobs need outlets and APs. Plot had no data-outlet, AP or rack typical. These are library typicals of a new kind, **Network** (section T, after Schneider's telecom sheet numbers SE-T-...), families J, W and U.
+Built 2026-10-02. ClickUp gap 7 (`docs/reference/edc-project-gaps.md`): every EDC job ends at an IDF PoE switch, and phone and Wi-Fi jobs need outlets and APs. Plot had no data-outlet, AP or rack typical. These are library typicals of a new kind, **Network** (section D, as 550 Madison's SEC-D01 "Network Details"; a job that already has them in T keeps them there), families J, W and U.
 
 | Code | Library id | What | How it is built |
 |---|---|---|---|

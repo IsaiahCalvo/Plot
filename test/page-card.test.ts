@@ -53,7 +53,7 @@ describe("the Made by Plot card", () => {
     const generated = sheets(doc).filter((one) => isGeneratedPage(doc, one)).map((one) => one.id);
     const his = sheets(doc).filter((one) => !isGeneratedPage(doc, one)).map((one) => one.id);
     expect(his).toEqual(["B1", "B2"]);
-    expect(generated).toEqual(expect.arrayContaining(["A1", "A2", "A3", "C1", "G1", "G2", "H1", "I1", "L1", "N1", "O1", "T1"]));
+    expect(generated).toEqual(expect.arrayContaining(["A1", "A2", "A3", "C1", "G1", "G2", "H1", "I1", "L1", "N1", "O1", "D3"]));
   });
 
   it("a page Plot kept as a plain Sheet (slice 1) is his: Your Page, Duplicate back", () => {
