@@ -18,6 +18,8 @@ export type ShareInput = {
   readonly name: string;
   /** The Project the job is in now, or "". */
   readonly projectId: string;
+  /** The shared job's id, for when each person last opened it, or "" while it isn't shared. */
+  readonly jobId: () => string;
   /** Put the job in a Project, or take it out (""): why it couldn't, or null. */
   readonly save: (projectId: string) => Promise<string | null>;
 };
@@ -35,8 +37,8 @@ export function shareBodyHtml(input: { projects: readonly SuiteProject[]; projec
       <div class="access-new" data-access-new hidden><label for="access-new-name">Project name</label><input id="access-new-name" class="home-dialog-field" data-kind="name" data-access-name maxlength="${PROJECT_NAME_MAX}" autocomplete="off" spellcheck="false" value="${esc(cleanProjectName(input.name ?? "").slice(0, PROJECT_NAME_MAX))}" /></div>
       <p id="access-project-hint" data-access-hint></p>
     </div>
-    <div class="access-bar"><strong data-access-people>People</strong><div class="access-sort"><span aria-hidden="true">Sort by</span>${homeSelectHtml('<select data-access-sort><option value="role">Role</option><option value="name">Name</option></select>', "Sort people by")}</div></div>
-    <div class="access-grid access-head" aria-hidden="true"><span></span><span>Users</span><span>Role</span><span>Status</span><span></span></div>
+    <div class="access-bar"><strong data-access-people>People</strong><div class="access-sort"><span aria-hidden="true">Sort by</span>${homeSelectHtml('<select data-access-sort><option value="role">Role</option><option value="name">Name</option><option value="activity">Activity</option></select>', "Sort people by")}</div></div>
+    <div class="access-grid access-head" aria-hidden="true"><span></span><span>Users</span><span>Role</span><span>Last opened</span><span></span></div>
     <ul class="access-list" aria-label="People with access" data-access-list></ul>
     <p class="access-said" role="status" data-access-said hidden></p>`;
 }
@@ -104,7 +106,7 @@ export function showShareDialog(input: ShareInput): void {
     const shown = saved ? access : alone();
     const held = document.activeElement instanceof HTMLElement && list.contains(document.activeElement) ? document.activeElement.closest<HTMLElement>("[data-access-row]")?.dataset.accessRow : undefined;
     list.innerHTML = shown
-      ? accessRowsHtml(shown, { me: suiteState().userId ?? "", sort, linksOpen, linkUrl: inviteUrl })
+      ? accessRowsHtml(shown, { me: suiteState().userId ?? "", sort, linksOpen, linkUrl: inviteUrl, local: !saved })
       : [0, 1].map(() => '<li class="access-row access-grid is-loading" aria-hidden="true"><span></span><span></span><span></span></li>').join("");
     if (held) list.querySelector<HTMLElement>(`[data-access-menu="${CSS.escape(held)}"]`)?.focus({ preventScroll: true });
     part("people").textContent = shown ? `People (${shown.people.length})` : "People";
@@ -124,7 +126,7 @@ export function showShareDialog(input: ShareInput): void {
   const load = async (): Promise<void> => {
     const ask = ++asked;
     if (!saved) return paint();
-    const answer = await readProjectAccess(saved);
+    const answer = await readProjectAccess(saved, input.jobId());
     if (ask !== asked || !dialog.isOpen()) return;
     if ("problem" in answer) {
       say(answer.problem, true);
@@ -205,7 +207,7 @@ export function showShareDialog(input: ShareInput): void {
     part("save").click();
   });
   part("sort").addEventListener("change", (event) => {
-    sort = (event.target as HTMLSelectElement).value === "name" ? "name" : "role";
+    sort = (event.target as HTMLSelectElement).value as AccessSort;
     paint();
   });
   part("save").addEventListener("click", async () => {

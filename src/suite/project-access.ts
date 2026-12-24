@@ -9,7 +9,10 @@ import type { ProjectInviteRole } from "./suite-invites.ts";
 
 export type AccessRole = "owner" | "editor" | "commenter" | "viewer";
 
-export type AccessPerson = { readonly userId: string; readonly name: string; readonly email: string; readonly role: AccessRole };
+export type AccessPerson = { readonly userId: string; readonly name: string; readonly email: string; readonly role: AccessRole;
+  /** When they last opened this job; null for not yet, and left out when it couldn't be read. */
+  readonly lastOpenedAt?: string | null;
+};
 
 /** An invite still to be answered: to an address, or a link anyone can join by (no email). */
 export type AccessInvite = {
@@ -28,7 +31,7 @@ export type ProjectAccess = {
   readonly creator: string;
 };
 
-export type AccessSort = "role" | "name";
+export type AccessSort = "role" | "name" | "activity";
 
 const text = (value: unknown): string => (typeof value === "string" ? value : "");
 
@@ -54,6 +57,29 @@ export function readPeople(members: readonly Record<string, unknown>[], names: r
   return [...people.values()];
 }
 
+/** Each person with when they last opened the job, from the server's rows. No rows (it couldn't say) leaves it out. */
+export function withLastOpened(people: readonly AccessPerson[], opens: readonly Record<string, unknown>[] | null): AccessPerson[] {
+  if (!opens) return [...people];
+  const at = new Map(opens.map((each) => [text(each.user_id), text(each.last_opened_at)]));
+  return people.map((person) => ({ ...person, lastOpenedAt: at.get(person.userId) || null }));
+}
+
+/** "Opened 5 mins ago", in Survey's words (openedLabel in home/accessRows.js). */
+export function openedLabel(iso: string | null | undefined, now = Date.now()): string {
+  if (iso === undefined) return "Couldn't check";
+  const ms = iso ? Date.parse(iso) : NaN;
+  if (!Number.isFinite(ms)) return "Not opened yet";
+  const mins = Math.floor(Math.max(0, now - ms) / 60_000);
+  if (mins < 1) return "Opened just now";
+  if (mins < 60) return `Opened ${plural(mins, "min")} ago`;
+  const hours = Math.floor(mins / 60);
+  if (hours < 24) return `Opened ${plural(hours, "hour")} ago`;
+  const days = Math.floor(hours / 24);
+  if (days === 1) return "Opened yesterday";
+  if (days < 30) return `Opened ${plural(days, "day")} ago`;
+  return `Opened ${new Date(ms).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" })}`;
+}
+
 /** The invites still open, less any for someone who is already in (Survey's visibleOpenInvites). */
 export function readOpenInvites(rows: readonly Record<string, unknown>[], people: readonly AccessPerson[], now = Date.now()): AccessInvite[] {
   const inside = new Set(people.map((person) => person.email.trim().toLowerCase()).filter(Boolean));
@@ -68,10 +94,15 @@ export function readOpenInvites(rows: readonly Record<string, unknown>[], people
 
 const RANK: Record<AccessRole, number> = { owner: 0, editor: 1, commenter: 2, viewer: 3 };
 
-/** The Project's owner first, then by role or by name (Survey's sortAccessMembers). */
-export function sortPeople(people: readonly AccessPerson[], sort: AccessSort): AccessPerson[] {
+/** By role, by name, or by who opened the job last, under whoever made the Project (Survey's sortAccessMembers). */
+export function sortPeople(people: readonly AccessPerson[], sort: AccessSort, creator = ""): AccessPerson[] {
+  const opened = (person: AccessPerson) => Date.parse(person.lastOpenedAt ?? "") || 0;
   const byName = (a: AccessPerson, b: AccessPerson) => (a.name || a.email).localeCompare(b.name || b.email, undefined, { sensitivity: "base" });
-  return [...people].sort((a, b) => (sort === "role" ? RANK[a.role] - RANK[b.role] : 0) || byName(a, b));
+  return [...people].sort((a, b) => {
+    if (sort === "role") return RANK[a.role] - RANK[b.role] || byName(a, b);
+    if (sort === "activity") return Number(b.userId === creator) - Number(a.userId === creator) || opened(b) - opened(a) || byName(a, b);
+    return byName(a, b);
+  });
 }
 
 export const roleWord = (role: string): string => role.charAt(0).toUpperCase() + role.slice(1);
@@ -104,12 +135,12 @@ function rowHtml(row: { key: string; face: string; fill: string; name: string; y
 }
 
 /** The people, the invites still to be answered, and the share links, one row each. */
-export function accessRowsHtml(access: ProjectAccess, input: { me: string; sort: AccessSort; linksOpen: boolean; linkUrl: (token: string) => string }): string {
+export function accessRowsHtml(access: ProjectAccess, input: { me: string; sort: AccessSort; linksOpen: boolean; linkUrl: (token: string) => string; local?: boolean }): string {
   const emails = access.invites.filter((invite) => invite.email);
   const links = access.invites.filter((invite) => !invite.email);
-  const people = sortPeople(access.people, input.sort).map((person) => {
+  const people = sortPeople(access.people, input.sort, access.creator).map((person) => {
     const name = person.name || person.email || (person.role === "owner" ? "Owner" : "Collaborator");
-    return rowHtml({ key: `person:${person.userId}`, face: accountInitials(name), fill: avatarFill(person.userId), name, you: person.userId === input.me, under: person.name ? person.email : "", role: roleWord(person.role), status: "Active" });
+    return rowHtml({ key: `person:${person.userId}`, face: accountInitials(name), fill: avatarFill(person.userId), name, you: person.userId === input.me, under: person.name ? person.email : "", role: roleWord(person.role), status: input.local ? "On this computer" : esc(openedLabel(person.lastOpenedAt)) });
   });
   const pending = emails.map((invite) =>
     rowHtml({ key: `invite:${invite.id}`, face: accountInitials(invite.email), fill: "var(--ink-muted)", name: invite.email, under: `Expires ${shortDate(invite.expiresAt)}`, role: roleWord(invite.role), status: '<b class="access-waiting">Pending</b>', pending: true }));

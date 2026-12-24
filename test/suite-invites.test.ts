@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import * as account from "../src/suite/suite-account.ts";
-import { accessCountWords, accessRowsHtml, inviteBlocked, readOpenInvites, readPeople, sendWords, sortPeople, typedEmails, type ProjectAccess } from "../src/suite/project-access.ts";
+import { accessCountWords, accessRowsHtml, inviteBlocked, openedLabel, readOpenInvites, readPeople, sendWords, sortPeople, typedEmails, withLastOpened, type ProjectAccess } from "../src/suite/project-access.ts";
 import { inviteBodyHtml, projectHint, shareBodyHtml } from "../src/suite/share-dialog.ts";
 import { NEW_PROJECT } from "../src/suite/send-dialog.ts";
 import { inviteMailWords, isEmail, newInviteRow, newInviteToken } from "../src/suite/suite-invites.ts";
@@ -52,6 +52,25 @@ describe("Plot project invites", () => {
       { ...row, id: "in", target_email: "in@example.com" },
     ];
     expect(readOpenInvites(rows, people, NOW).map((each) => [each.id, each.email, each.role])).toEqual([["i1", "friend@example.com", "editor"], ["link", "", "editor"]]);
+  });
+
+  it("says when each person last opened the job, in Survey's words", () => {
+    const ago = (minutes: number) => openedLabel(new Date(NOW - minutes * 60_000).toISOString(), NOW);
+    expect([ago(0), ago(1), ago(5), ago(60), ago(180), ago(1500), ago(3 * 1440)]).toEqual(["Opened just now", "Opened 1 min ago", "Opened 5 mins ago", "Opened 1 hour ago", "Opened 3 hours ago", "Opened yesterday", "Opened 3 days ago"]);
+    expect(ago(60 * 1440)).toMatch(/^Opened \S+ \d+, 2026$/);
+    expect(openedLabel(null)).toBe("Not opened yet");
+    expect(openedLabel(undefined)).toBe("Couldn't check");
+  });
+
+  it("sorts by who opened it last, under whoever made the Project", () => {
+    const person = (userId: string) => ({ userId, name: userId, email: "", role: "viewer" as const });
+    const people = withLastOpened(["ann", "bob", "cat", "dan"].map(person), [
+      { user_id: "cat", last_opened_at: "2026-12-03T11:00:00Z" },
+      { user_id: "bob", last_opened_at: "2026-12-02T11:00:00Z" },
+    ]);
+    expect(people[0]!.lastOpenedAt).toBeNull();
+    expect(sortPeople(people, "activity", "dan").map((each) => each.userId)).toEqual(["dan", "cat", "bob", "ann"]);
+    expect(withLastOpened([person("ann")], null)[0]).not.toHaveProperty("lastOpenedAt");
   });
 
   it("shows the access a person has in the Project now, not the one they were invited with (Plot #824)", () => {
@@ -139,6 +158,16 @@ describe("the Document access dialog", () => {
     expect(html).toContain(">Not shared</option>");
     expect(html).not.toContain("Seen only");
     expect(shareBodyHtml({ projects, projectId: "p2" })).toContain('<option value="p2" selected>Seen only</option>');
+  });
+
+  it("has Survey's Last opened column, and says so when the job was never shared", () => {
+    expect(shareBodyHtml({ projects: [], projectId: "" })).toContain("<span>Last opened</span>");
+    expect(shareBodyHtml({ projects: [], projectId: "" })).toContain('<option value="activity">Activity</option>');
+    const opened = { ...access, people: access.people.map((each) => ({ ...each, lastOpenedAt: null })) };
+    const html = (local: boolean) => accessRowsHtml(opened, { me: "u1", sort: "role", linksOpen: false, linkUrl: account.inviteUrl, local });
+    expect(html(false)).toContain(">Not opened yet</span>");
+    expect(html(true)).toContain(">On this computer</span>");
+    expect(html(true)).not.toContain("Not opened yet");
   });
 
   it("says what Save will do before it does it", () => {

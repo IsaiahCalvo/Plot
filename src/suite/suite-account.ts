@@ -11,7 +11,7 @@ import { signInCredentials } from "./turnstile.ts";
 import { createClient, type SupabaseClient, type UserIdentity, type Session } from "@supabase/supabase-js";
 import { readSuiteJob, readSuiteProject, type JobToSend, type SuiteJob, type SuiteProject } from "./suite-jobs.ts";
 import { inviteMailWords, newInviteRow, newInviteToken, type ProjectInviteRole } from "./suite-invites.ts";
-import { readOpenInvites, readPeople, type ProjectAccess } from "./project-access.ts";
+import { readOpenInvites, readPeople, withLastOpened, type ProjectAccess } from "./project-access.ts";
 
 import { AUTH_STORAGE_KEY, kalvoeSharedAuthStorage, storedSuiteUserId } from "./kalvoe-shared-auth-storage.ts";
 import { SURVEY_ORIGIN, SURVEY_URL, SURVEY_KEY } from "./suite-config.ts";
@@ -616,18 +616,19 @@ export async function inviteToProject(input: { projectId: string; projectName: s
 }
 
 /** Everyone in a Project and every invite still open, for the Document access dialog. Only owners can read the invites. */
-export async function readProjectAccess(projectId: string): Promise<ProjectAccess | { problem: string }> {
+export async function readProjectAccess(projectId: string, jobId = ""): Promise<ProjectAccess | { problem: string }> {
   const db = suite();
-  const [members, names, invites, project] = await Promise.all([
+  const [members, names, invites, project, opens] = await Promise.all([
     db.from("project_collaborators").select("user_id,email,role").eq("project_id", projectId).eq("status", "active"),
     db.rpc("project_people_names", { p_project_ids: [projectId] }),
     db.from("project_invites").select("id,token,target_email,role,intended_role,expires_at,accepted_at,revoked_at,created_at").eq("project_id", projectId).is("accepted_at", null).is("revoked_at", null).order("created_at", { ascending: true }),
     db.from("projects").select("user_id").eq("id", projectId).maybeSingle(),
+    jobId ? db.rpc("plot_job_member_activity", { p_job_id: jobId }) : null,
   ]);
   const wrong = members.error ?? names.error ?? invites.error;
   if (wrong) return { problem: NO_SIGNAL.test(wrong.message) ? "Offline. The people show when Plot is back online." : "The people didn't load. Try again." };
   const people = readPeople((members.data ?? []) as Record<string, unknown>[], (names.data ?? []) as Record<string, unknown>[]);
-  return { people, creator: String((project.data as { user_id?: unknown } | null)?.user_id ?? ""), invites: readOpenInvites((invites.data ?? []) as Record<string, unknown>[], people) };
+  return { people: withLastOpened(people, opens && !opens.error && Array.isArray(opens.data) ? (opens.data as Record<string, unknown>[]) : null), creator: String((project.data as { user_id?: unknown } | null)?.user_id ?? ""), invites: readOpenInvites((invites.data ?? []) as Record<string, unknown>[], people) };
 }
 
 /** Survey's row rules turn a change by anyone but an owner into no change at all, so an empty answer is a no. */
