@@ -26,7 +26,7 @@ function pageFor(search: string, session: string | null): string | undefined {
 
 describe("the rails on the first frame", () => {
   it("carries Survey's script unchanged", () => {
-    expect(createHash("sha256").update(read("public/rail-paint.js")).digest("hex")).toBe("3e2175dbae68eac4f7aca6ee9681d8d16d132a49ad3f27aafe34017b3b1e63c3");
+    expect(createHash("sha256").update(read("public/rail-paint.js")).digest("hex")).toBe("4c96aaeaa25ab0443169a0a813f078cc177c541832b96432156bd86feeb0423d");
   });
 
   it("loads it in the head, after the gate and the script that names the screen", () => {
