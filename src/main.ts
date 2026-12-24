@@ -2539,7 +2539,7 @@ async function importHomePackage(file: File, surveyCopy?: { transfer: NonNullabl
     if (!isCurrent()) return;
     if (!surveyCopy && (await openPlotReturn(walk, bytes, isCurrent))) return;
     const { title } = walkTransferNames(walk.pkg.job?.name, crypto.randomUUID());
-    const made = newProjectDocument({ name: title, company: deskCompany() });
+    const made = newProjectDocument({ name: title, company: deskCompany(), firstPlan: false });
     const project = surveyCopy ? undefined : suiteState().projects.find((entry) => entry.id === projectId);
     const before = project && canEditSuiteProject(project)
       ? { ...made, project: { ...made.project, suite: { jobId: made.project.id, projectId: project.id, projectName: project.name } } }
@@ -8402,7 +8402,7 @@ async function reviewWalkTransfer(): Promise<void> {
     }
 
     const { title, folder } = walkTransferNames(walk.pkg.job?.name, jobId);
-    const made = newProjectDocument({ name: title, company: deskCompany() });
+    const made = newProjectDocument({ name: title, company: deskCompany(), firstPlan: false });
     const before = { ...made, project: { ...made.project, suite: { jobId, projectId: project.id, projectName: project.name } } };
     const isCurrent = () => staysPending() && !state.document;
     await reviewWalk(before, walk, isCurrent, async (plan) => {
