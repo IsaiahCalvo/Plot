@@ -2886,7 +2886,7 @@ label.dock-btn {
   max-height: 80vh;
   overflow-y: auto;
   padding: var(--sp-3);
-  border: 0;
+  border: var(--bd-hairline);
   border-radius: var(--r-dialog);
   background: var(--chrome);
   box-shadow: var(--shadow-dialog);
@@ -3081,12 +3081,14 @@ label.dock-btn {
 
 #app .app-tabs-more[aria-expanded="true"] {
   background: var(--hover-ground);
+  --press-fill: var(--pressed-ground);
   color: var(--ink);
 }
 
 @media (hover: hover) {
   #app .app-tabs-more:hover {
     background: var(--hover-ground);
+    --press-fill: var(--pressed-ground);
     color: var(--ink);
   }
 }
@@ -3160,6 +3162,7 @@ label.dock-btn {
 @media (hover: hover) {
   #app .app-tab:not([aria-current="page"]):hover {
     background: var(--hover-ground);
+    --press-fill: var(--pressed-ground);
   }
 }
 

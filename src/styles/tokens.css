@@ -205,13 +205,14 @@ html[data-theme="dark"] :is(.paper, .paper-draft, .theme-paper, [data-stencil] .
   --bd-frame: 1px solid var(--hairline-mid);
   --bd-active: 1px solid var(--accent);
 
-  /* Elevation: one float shadow for every floating surface. Survey's own
-     (KAL-792): a line hairline, a faint ring past it, and one soft drop. */
-  --shadow-float: 0 0 0 1px #ececec, 0 0 0 2px #0000000f, 0 8px 24px #00000024;
+  /* Elevation: one float shadow for every floating surface with no border of its own: one line
+     round it and Survey's popover drop. A surface that has its line border takes --shadow-menu,
+     so the line is never drawn twice (KAL-1001). */
+  --shadow-float: 0 0 0 1px #ececec, 0 12px 28px #0000001f;
   /* Survey's tooltip and toast shadow, the same in both modes (KAL-810). */
   --shadow-tip: 0 12px 30px #00000080;
-  /* A centred dialog card: Survey's --shadow-dialog. */
-  --shadow-dialog: 0 0 0 1px #0000000f, 0 24px 60px #00000038;
+  /* A centred dialog card: Survey's --shadow-dialog, no ring. The card draws its own line border. */
+  --shadow-dialog: 0 24px 60px rgba(0, 0, 0, 0.16);
   --shadow-popover: var(--shadow-float);
   --shadow-paper: 0 0 0 0.5px #00000014, 0 1px 3px #0000000f, 0 4px 16px #00000014;
   /* Home's own drops (KAL-907): a menu or popover that already has its line border, a phone
@@ -219,7 +220,7 @@ html[data-theme="dark"] :is(.paper, .paper-draft, .theme-paper, [data-stencil] .
      --shadow-sheet, --shadow-dialog and --shadow-color in Light), soft on a light ground. */
   --shadow-menu: 0 12px 28px rgba(0, 0, 0, 0.12);
   --shadow-sheet: 0 18px 54px rgba(0, 0, 0, 0.1);
-  --shadow-card: 0 24px 60px rgba(0, 0, 0, 0.16);
+  --shadow-card: var(--shadow-dialog);
   --shadow-lift: 0 6px 18px rgba(0, 0, 0, 0.12);
   /* Survey's content colour for a document (utils/contentTypeColors.js); in Light, Survey's Home blue. */
   --content-doc: #2f6aa3;
@@ -317,12 +318,12 @@ html[data-theme="dark"] :is(.paper, .paper-draft, .theme-paper, [data-stencil] .
 
   --shadow-float: 0 0 0 1px #2c2c2f, 0 12px 28px #00000080;
   --shadow-tip: 0 12px 30px #00000080;
-  --shadow-dialog: 0 0 0 1px #2c2c2f, 0 24px 60px #0000008c;
+  --shadow-dialog: 0 24px 60px rgba(0, 0, 0, 0.55);
   --shadow-popover: var(--shadow-float);
   --shadow-paper: 0 0 0 0.5px #00000066, 0 1px 3px #00000059, 0 4px 16px #00000066;
   --shadow-menu: 0 12px 28px rgba(0, 0, 0, 0.5);
   --shadow-sheet: 0 18px 54px rgba(0, 0, 0, 0.52);
-  --shadow-card: 0 24px 64px rgba(0, 0, 0, 0.55);
+  --shadow-card: var(--shadow-dialog);
   --shadow-lift: 0 6px 18px rgba(0, 0, 0, 0.35);
   --content-doc: #7ab7e6;
   --overlay: rgba(10, 10, 11, 0.72); /* Survey's no-blur --overlay-scrim */
@@ -371,8 +372,7 @@ html[data-theme="dark"] :is(.paper, .paper-draft, .theme-paper, [data-stencil] .
   --lh-lg: 20px;
   /* One row of an action menu or a popover list: Survey's --menu-font,
      --menu-item-pad-x and --menu-item-gap (owner 2026-11-25, SUITE-RULES
-     "Menu text and save status"). It replaces Rayon's 12px for menu rows
-     only; the rest of the chrome stays 12/16. Use it as `font: var(--menu-font)`. */
+     "Menu text and save status"). Use it as `font: var(--menu-font)`. */
   --menu-font: 400 13px/16px var(--font-ui);
   --menu-item-pad-x: 10px;
   --menu-item-gap: 10px;

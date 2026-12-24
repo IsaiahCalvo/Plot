@@ -130,7 +130,7 @@ html[data-focus-ring="keyboard"] .desk:focus-visible:not([data-auto-focus]) {
   background: var(--chrome);
   border: 1px solid var(--hairline);
   border-radius: var(--r-panel);
-  box-shadow: var(--shadow-float);
+  box-shadow: var(--shadow-menu);
   transform: scale(calc(1 / var(--desk-zoom, 1)));
   transform-origin: center center;
 }

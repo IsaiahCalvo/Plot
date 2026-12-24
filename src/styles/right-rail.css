@@ -143,6 +143,7 @@
   width: min(420px, calc(100vw - var(--sp-8)));
   max-height: calc(100dvh - var(--sp-8));
   min-height: 0;
+  border: var(--bd-hairline);
   border-radius: var(--r-dialog);
   background: var(--chrome);
   box-shadow: var(--shadow-dialog);

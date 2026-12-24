@@ -451,7 +451,7 @@
   border: 1px solid var(--hairline-strong);
   border-radius: 50%;
   background: var(--chrome);
-  box-shadow: var(--shadow-float);
+  box-shadow: var(--shadow-menu);
   appearance: none;
 }
 
@@ -461,7 +461,7 @@
   border: 1px solid var(--hairline-strong);
   border-radius: 50%;
   background: var(--chrome);
-  box-shadow: var(--shadow-float);
+  box-shadow: var(--shadow-menu);
 }
 
 .pp-slider input[type="range"]:focus-visible {
@@ -1879,7 +1879,7 @@ html[data-theme="dark"] [data-stencil] .tile-fig {
   border-radius: var(--r-control);
   background: var(--panel);
   color: var(--ink-muted);
-  box-shadow: var(--shadow-popover);
+  box-shadow: var(--shadow-menu);
   cursor: pointer;
 }
 
@@ -2390,7 +2390,7 @@ button.sc-sync:hover > span {
   /* Survey's DialogCard: 18px round the header and sides, 16px under the body. */
   padding: 18px 18px var(--sp-4);
   overflow-y: auto;
-  border: 0;
+  border: var(--bd-hairline);
   border-radius: var(--r-dialog);
   outline: none;
   background: var(--chrome);
@@ -2488,6 +2488,7 @@ button.sc-sync:hover > span {
 .dialog-backdrop .dialog select:hover,
 .dialog-backdrop .dialog textarea:hover {
   background: var(--hover-ground);
+  --press-fill: var(--pressed-ground);
 }
 
 .dialog-backdrop .dialog input:not([type="checkbox"], [type="radio"]):focus,
@@ -2988,7 +2989,7 @@ button.sc-sync:hover > span {
   width: 100%;
   margin: 0;
   padding: var(--sp-25) var(--sp-3) var(--sp-3);
-  border: 0;
+  border: var(--bd-hairline);
   border-radius: var(--r-dialog);
   background: var(--chrome);
   box-shadow: var(--shadow-dialog);

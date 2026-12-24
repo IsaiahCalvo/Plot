@@ -20,7 +20,7 @@
 .xpdf-pages { display: flex; flex-direction: column; overflow: hidden; border: 1px solid var(--hairline-mid); border-radius: 10px; background: var(--desk); }
 .xpdf-page { display: flex; align-items: center; gap: 10px; min-height: 38px; padding: 0 12px; border: 0; border-top: 1px solid var(--hairline-mid); background: transparent; color: var(--ink); font: 13.5px var(--font-ui); text-align: left; cursor: pointer; transition: background-color var(--motion-state) var(--ease-out); }
 .xpdf-page:first-child { border-top: 0; }
-.xpdf-page:hover { background: var(--hover-ground); }
+.xpdf-page:hover { background: var(--hover-ground); --press-fill: var(--pressed-ground); }
 .xpdf-page:active { background: var(--pressed-ground); transition: none; }
 .xpdf-page.is-on { background: var(--fill-2); --press-fill: var(--pressed-2); cursor: default; }
 .xpdf-page:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
