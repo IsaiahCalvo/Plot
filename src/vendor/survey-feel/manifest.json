@@ -12,6 +12,7 @@
     "src/utils/eraserLook.js": "fb1e946ce3e5a8ee2179a2f4eb7962e71211d2ca25e5c5acae974a70a47169a5",
     "src/styles/suite-tokens.css": "d3a191d791934aaad4f522878d609dc89d197f02a194c051feded6eb101c1381",
     "src/utils/motion.js": "df468cff5e76991748b3fb691f5502477e3b2430a87cfdc405a31a3a79adf05f",
-    "src/tabs/tabStripGlide.js": "e109ae6141cf5e07e9e030dc3c6d3d7f64a1429e1dd7bd96e24a8ccb5984651e"
+    "src/tabs/tabStripGlide.js": "e109ae6141cf5e07e9e030dc3c6d3d7f64a1429e1dd7bd96e24a8ccb5984651e",
+    "src/sidebar/railFootFlip.js": "eee887a082444ad24063fbc7bbac68b6f16bf9da9fbeb3dd54aae8595f371ebf"
   }
 }

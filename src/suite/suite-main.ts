@@ -498,6 +498,8 @@ export function fillConnectedServices(pane: HTMLElement): void {
 
 /** Sign out. The job files stay on this computer. */
 export function signOutNow(): void {
+  // The rails kept for the next start hold this account's picture and name.
+  (window as { railPaint?: { forget(): void } }).railPaint?.forget();
   void signOut().then(() => hooks?.status("Signed out. Your job files stay on this computer.", "ok"));
 }
 
