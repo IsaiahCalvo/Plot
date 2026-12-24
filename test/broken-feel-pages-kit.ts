@@ -104,8 +104,12 @@ afterAll(async () => {
   child?.kill();
 });
 
+let opens = 0;
 async function open(job = saved): Promise<Page> {
-  writeFileSync(jobFile, job);
+  // The last test's page can still be saving as it closes. A few blank lines make each file its own
+  // revision, so Plot refuses that late save instead of putting the last test's job in this one.
+  opens += 1;
+  writeFileSync(jobFile, `${job}${"\n".repeat(opens)}`);
   const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
   const page = await context.newPage();
   await openJob(page, baseUrl);
