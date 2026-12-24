@@ -91,6 +91,7 @@ export async function startSuiteLanding(input: Hooks): Promise<void> {
   window.addEventListener("online", () => void refreshSuite());
   // A job saved in the desk sends its new details within a minute, page or not — skip while hidden to avoid background disk/network churn.
   let lastPeriodicSyncAt = Date.now();
+  let lastReturnReadAt = Date.now();
   const runPeriodicSync = () => {
     if (pageHidden() && !fileWaiting) return;
     lastPeriodicSyncAt = Date.now();
@@ -101,7 +102,11 @@ export async function startSuiteLanding(input: Hooks): Promise<void> {
   const syncOnReturn = async () => {
     if (document.hidden) return;
     await syncSuiteSession();
-    if (!document.hidden && Date.now() - lastPeriodicSyncAt >= 60_000) runPeriodicSync();
+    if (document.hidden || Date.now() - lastReturnReadAt < 60_000) return;
+    lastReturnReadAt = Date.now();
+    // Read the lists first, so a job or a Project someone else renamed shows without a reload (Survey and Walkthru do the same).
+    await refreshSuite();
+    if (Date.now() - lastPeriodicSyncAt >= 60_000) runPeriodicSync();
   };
   const onReturn = () => { void syncOnReturn().catch(() => undefined); };
   window.addEventListener("focus", onReturn);
