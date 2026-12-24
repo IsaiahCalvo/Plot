@@ -176,6 +176,30 @@ export function densityRow(density: HomeDensity): { thumb: number; pad: number; 
   return density === "tiles" ? DENSITY_ROW.medium : DENSITY_ROW[density];
 }
 
+/** The picked order stays on this device, as Survey's (homeLibrary.js HOME_SORT_KEY): the same key and words in all three apps. */
+export const HOME_SORT_KEY = "kalvoe.home.sort";
+const SORT_KEYS = ["name", "project", "opened", "created", "edited", "pages", "size"] as const;
+export type SavedSort = { key: (typeof SORT_KEYS)[number]; dir: "asc" | "desc" };
+
+export function readHomeSort(store: Store = storage()): SavedSort {
+  try {
+    const saved = JSON.parse(store?.getItem(HOME_SORT_KEY) ?? "null") as { key?: unknown; dir?: unknown } | null;
+    const key = SORT_KEYS.find((each) => each === saved?.key);
+    if (key && (saved?.dir === "asc" || saved?.dir === "desc")) return { key, dir: saved.dir };
+  } catch {
+    // Private mode, or not our JSON.
+  }
+  return { key: "edited", dir: "desc" };
+}
+
+export function writeHomeSort(sort: SavedSort, store: Store = storage()): void {
+  try {
+    store?.setItem(HOME_SORT_KEY, JSON.stringify(sort));
+  } catch {
+    // Private mode: the choice holds for this visit.
+  }
+}
+
 /** Survey's ListViewButton: a 24px icon button at the column head's right end, and its menu. */
 export function viewButtonHtml(density: HomeDensity): string {
   const items = LIST_DENSITIES.map(([key, label]) =>

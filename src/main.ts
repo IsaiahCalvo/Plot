@@ -51,7 +51,7 @@ import { previewSlotHtml } from "./shell/home-preview.ts";
 import { DOCS_VIEWS, docsNavHasActive, docsNavOpenNow, docsViewCounts, inDocsView, PHONE_DEVICE_QUERY, previewPaneFits, readDocsView, toggleDocsNav, type DocsView } from "./shell/home-docs-nav.ts";
 import { icon } from "./shell/icons.ts";
 import { fillHomePreviews, homePagePicture } from "./shell/home-preview.ts";
-import { addLabels, allLabels, EDITED_CHOICES, LIST_DENSITIES, relativeTime, filterPopoverHtml, homeLedgerColumns, labelCounts, labelPopoverHtml, NO_FILTER, nextSelection, parseLabelInput, passesFilter, readColumns, readListView, removeLabel, toggleColumn, writeColumns, writeListView, densityRow, hasLabel, type EditedWithin, type HomeColumn, type HomeDensity, type HomeFilter, type LabelBook } from "./shell/home-ledger.ts";
+import { addLabels, allLabels, EDITED_CHOICES, LIST_DENSITIES, relativeTime, filterPopoverHtml, homeLedgerColumns, labelCounts, labelPopoverHtml, NO_FILTER, nextSelection, parseLabelInput, passesFilter, readColumns, readHomeSort, readListView, removeLabel, toggleColumn, writeColumns, writeHomeSort, writeListView, densityRow, hasLabel, type EditedWithin, type HomeColumn, type HomeDensity, type HomeFilter, type LabelBook } from "./shell/home-ledger.ts";
 import { docKey, isJobKey, markKey, markOpened, markOwner, migrateMarkKeys, moveMarks, readLabelBook, readOpened, writeLabelBook } from "./shell/home-marks.ts";
 import { forgetAccountMarks, onAccountMarks, sendLabelChanges, sendOpened, syncAccountMarks } from "./shell/home-marks-account.ts";
 import { showHomeImport } from "./shell/home-import.ts";
@@ -1203,9 +1203,20 @@ setOverRunsLate(() => pagesLate || stepPaint);
 // The open Sheet goes with each step, so Undo of a Duplicate goes back to the Sheet it was made from.
 const history = createHistory({ openSheet: () => state.selectedSheetId });
 
+/** The order kept on this device; Plot's own word for Last edited is "saved". */
+function savedLandingSort(): { sort: LandingSort; dir: LandingSortDir } {
+  const { key, dir } = readHomeSort();
+  return { sort: landingSortKey(key), dir };
+}
+/** Survey's heads: a click sorts by that column, a second click turns it round. */
+function sortLandingBy(key: LandingSort): void {
+  landingView.dir = key === landingView.sort ? (landingView.dir === "asc" ? "desc" : "asc") : firstSortDir(key);
+  landingView.sort = key;
+  writeHomeSort({ key: key === "saved" ? "edited" : key, dir: landingView.dir });
+}
 /** The Projects page's search and order (UI audit 25); Open lists in the same order. */
 const landingView: { sort: LandingSort; dir: LandingSortDir; query: string; projectQuery: string; destination: HomeDestination; projectId: string | null; picked: string | null; previewClosed: boolean; docsView: DocsView } = {
-  sort: "saved", dir: "desc", query: "", projectQuery: "", destination: homeProjectId(window.location.search) ? "projects" : "documents", projectId: homeProjectId(window.location.search),
+  ...savedLandingSort(), query: "", projectQuery: "", destination: homeProjectId(window.location.search) ? "projects" : "documents", projectId: homeProjectId(window.location.search),
   picked: null, previewClosed: false, docsView: "all",
 };
 /**
@@ -2002,10 +2013,8 @@ function bindHomeRows(root: ParentNode): void {
   });
   root.querySelectorAll<HTMLButtonElement>("[data-landing-sort-key], [data-phone-sort]").forEach((button) => {
     button.addEventListener("click", () => {
-      // Survey's heads: a click sorts by that column, a second click turns it round.
       const key = landingSortKey(button.dataset.landingSortKey ?? button.dataset.phoneSort);
-      landingView.dir = key === landingView.sort ? (landingView.dir === "asc" ? "desc" : "asc") : firstSortDir(key);
-      landingView.sort = key;
+      sortLandingBy(key);
       const trigger = document.querySelector<HTMLButtonElement>(".home-phone-sort [data-home-menu]");
       document.querySelectorAll<HTMLButtonElement>("[data-phone-sort]").forEach((option) => {
         const selected = option.dataset.phoneSort === key;
@@ -3140,8 +3149,7 @@ function bindShowMenu(menu: HTMLElement): void {
       renderKeeping("[data-home-show-button]");
     } else if (d.homeShowSort !== undefined) {
       const key = landingSortKey(d.homeShowSort);
-      landingView.dir = key === landingView.sort ? (landingView.dir === "asc" ? "desc" : "asc") : firstSortDir(key);
-      landingView.sort = key;
+      sortLandingBy(key);
       showMenuOpen = false;
       renderKeeping("[data-home-show-button]");
     } else if (d.homeShowDensity !== undefined) {
