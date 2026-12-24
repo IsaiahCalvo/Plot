@@ -510,7 +510,7 @@ const state: AppState = {
   pendingPatchingRows: null,
   newSheetFloor: 1,
   tool: "select",
-  circleConstruction: "radius",
+  circleConstruction: "box",
   arcConstruction: "3point",
   stroke: defaultStroke(),
   chrome: { ...CHROME_CLOSED },
@@ -10546,7 +10546,7 @@ function toolLabel(tool: DeskTool): string {
     return "Rectangle · click two corners";
   }
   if (tool === "circle") {
-    return `Circle · ${state.circleConstruction}`;
+    return state.circleConstruction === "box" ? "Ellipse · drag its box · Shift for a true circle" : `Ellipse · ${state.circleConstruction}`;
   }
   if (tool === "arc") {
     return `Arc · ${state.arcConstruction === "cse" ? "center / start / end" : "3-point"}`;
@@ -10555,7 +10555,7 @@ function toolLabel(tool: DeskTool): string {
     return "Pen · press and drag to ink";
   }
   if (tool === "freehand") {
-    return "Freehand · press and drag to draw a smooth curve";
+    return "Pen · press and drag to ink";
   }
   if (tool === "cloud") {
     return "Cloud · click two corners for a revision cloud";
@@ -10707,7 +10707,7 @@ function drawAction(commit: ShapeCommit, sheetId: string): PlotAction {
     return { type: "drawMatchLine", sheetId, a: commit.a, b: commit.b, targetSheetId };
   }
   if (commit.type === "drawArrow") {
-    return { type: "drawArrow", sheetId, a: commit.a, b: commit.b, stroke: commit.stroke };
+    return { type: "drawArrow", sheetId, a: commit.a, b: commit.b, stroke: commit.stroke, heads: commit.heads };
   }
   if (commit.type === "drawPolyline") {
     return { type: "drawPolyline", sheetId, points: commit.points, stroke: commit.stroke, ...(commit.bulges ? { bulges: commit.bulges } : {}) };
@@ -10781,10 +10781,10 @@ function drawAction(commit: ShapeCommit, sheetId: string): PlotAction {
   return { type: "drawArc", sheetId, construction: commit.construction, points: commit.points, stroke: commit.stroke };
 }
 
-/** The Fill a new closed shape gets: the one that tool last used (fill-style.ts). None adds nothing. */
-function nextFill(tool: "polygon" | "rectangle" | "circle" | "cloud"): { fillStyle?: FillStyle } {
-  const fill = paintForTool(toolSettings(), tool).fill;
-  return fill && fill.kind !== "none" ? { fillStyle: fill } : {};
+/** The Fill and cloud border a new closed shape gets: the ones that tool last used. None adds nothing. */
+function nextFill(tool: "polygon" | "rectangle" | "circle" | "cloud"): { fillStyle?: FillStyle; border?: "cloud" } {
+  const { fill, border } = paintForTool(toolSettings(), tool);
+  return { ...(fill && fill.kind !== "none" ? { fillStyle: fill } : {}), ...(border && tool !== "cloud" ? { border } : {}) };
 }
 
 /** The size a new Text box or Callout gets: the one that tool last used, 6.29 pt on 11x17 at first (text-size.ts). */
@@ -10828,7 +10828,7 @@ function savedShapeStatus(commit: ShapeCommit): string {
     return commit.turnDeg ? `Drew a Rectangle square to the building, at ${commit.turnDeg} degrees` : "Drew a Rectangle";
   }
   if (commit.type === "drawCircle") {
-    return `Drew a ${commit.construction} Circle`;
+    return commit.construction === "box" ? "Drew an Ellipse" : `Drew an Ellipse by ${commit.construction}`;
   }
   if (commit.type === "drawPen") {
     return "Drew Pen ink";

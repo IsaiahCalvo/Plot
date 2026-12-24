@@ -113,7 +113,24 @@ export const HEAD_WEIGHT_RATIO = 3;
 
 /** A callout's head is the default arrowhead size (DEFAULT_ARROW_IN, 0.18 in), passed where a stroke weight goes: head = weight x 3 (UI audit 18: it printed 0.54 in, three times over). */
 export const CALLOUT_HEAD_WEIGHT_IN = 0.18 / HEAD_WEIGHT_RATIO;
-export type ArrowheadStyle = "none" | "solid" | "openTriangle" | "openCircle";
+export type ArrowheadStyle = "none" | "solid" | "vShape" | "openTriangle" | "openCircle";
+
+/** Survey's open arrow: two strokes this many line widths long, this far off the line, meeting at the end. */
+const OPEN_ARM_RATIO = 8;
+const OPEN_ARM_SPREAD = Math.PI / 6;
+
+/**
+ * Survey's open arrowhead (lineRenderHelpers.js, V_SHAPE): two strokes that meet on the end itself,
+ * so the line runs right up to it. Held to the same least size as every head, and to the line's length.
+ */
+export function openHeadPoints(input: { at: Point; angleRad: number; weightIn: number; lengthIn: number }): [Point, Point, Point] {
+  const arm = Math.min(Math.max(input.weightIn * OPEN_ARM_RATIO, HEAD_FLOOR_PX / 96), Math.max(input.lengthIn, 0));
+  const end = (spread: number): Point => ({
+    xIn: input.at.xIn - arm * Math.cos(input.angleRad + spread),
+    yIn: input.at.yIn - arm * Math.sin(input.angleRad + spread),
+  });
+  return [end(OPEN_ARM_SPREAD), input.at, end(-OPEN_ARM_SPREAD)];
+}
 
 /** max(3 * weight, 8 screen px), capped at the line's own length. Spec 4.6. */
 export function headSizeIn(input: { weightIn: number; zoom: number; lengthIn: number }): number {

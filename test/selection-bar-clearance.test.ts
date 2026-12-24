@@ -20,14 +20,15 @@ describe("selection bar clearance", () => {
     expect(unobstructedBarSpot(preferred, view, [view], 120, 36, 8)).toBeNull();
   });
   it("keeps off the Viewport strip, whose Done it used to cover, and the left panel, which floats over a narrow desk (KAL-972)", () => {
-    expect(FLOATING_CHROME.split(", ")).toEqual(["[data-sheet-tab-rail]", ".mode-strip", "[data-dock]", "[data-opacity-pill]", "[data-left-panel-host]"]);
+    expect(FLOATING_CHROME.split(", ")).toEqual(["[data-sheet-tab-rail]", ".mode-strip", "[data-dock]", "[data-left-panel-host]"]);
     expect(readFileSync(new URL("../src/sheet/selection-bar.ts", import.meta.url), "utf8")).toContain("querySelectorAll(FLOATING_CHROME)");
   });
 
-  it("sets the Opacity pill under the page tabs, not on their last ones (KAL-972)", () => {
+  it("sets a toast under the page tabs, and has no Opacity pill beside them (KAL-1001)", () => {
     const css = (path: string): string => readFileSync(new URL(path, import.meta.url), "utf8");
-    expect(css("../src/styles/draw.css").match(/\n\.opacity-pill \{[^}]*}/)?.[0]).toContain("top: calc(var(--sp-2) + 30px + var(--sp-15));");
-    expect(css("../src/styles/edit-mode.css")).toContain(".region-canvas-top:has(.mode-strip) :is(.toast-stack, .opacity-pill)");
+    // Opacity is in the settings row above the tools, on the selection bar and in the panel, as in Survey.
+    for (const file of ["../src/styles/draw.css", "../src/styles/edit-mode.css", "../src/shell/frame.ts"]) expect(css(file)).not.toContain("opacity-pill");
+    expect(css("../src/styles/edit-mode.css")).toContain(".region-canvas-top:has(.mode-strip) .toast-stack {");
   });
 
   it("sets the chip of hidden things above the dock, not over its first tools (KAL-972)", () => {

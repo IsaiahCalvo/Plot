@@ -59,14 +59,14 @@ function panel(pane: LeftPane, label: string, icon: IconName, key?: string, more
 }
 
 function toolCommands(): Command[] {
-  return (Object.keys(TOOL_FACTS) as DeskTool[]).map((tool) => ({
+  return (Object.keys(TOOL_FACTS) as DeskTool[]).filter((tool) => tool !== "freehand").map((tool) => ({
     id: `tool:${tool}`,
     label: TOOL_FACTS[tool].label,
     icon: TOOL_FACTS[tool].icon,
     key: TOOL_FACTS[tool].key ?? TOOL_FACTS[tool].alias ?? null,
     alias: TOOL_FACTS[tool].alias ?? null,
     ...(tool === "rectangle" ? { aliases: ["RECTANG"] } : {}),
-    words: tool === "cropplan" ? "xclip clip pdfclip imageclip boundary floor plan underlay title block" : tool === "cloud" ? "revision markup" : tool === "text" ? "note label" : tool === "callout" ? "leader mleader qleader note" : tool === "rectangle" ? "box rec" : tool === "opening" ? "op door window" : tool === "zone" ? "z room area zone" : tool === "divider" ? "dv split room open office zone location" : tool === "matchline" ? "ml match line continue next sheet page" : tool === "wall" ? "w partition" : tool === "pathway" ? "pw cable route home run conduit j-hook hook tray" : tool === "ttr" ? "circle tangent tan tan radius" : tool === "ttt" ? "circle tangent tan tan tan inscribed" : tool === "hatch" ? "bhatch fill pattern bucket poche" : tool === "highlighter" ? "highlight marker yellow mark done checked" : tool === "patharray" ? "measure divide along path blocks devices speakers strobes corridor spacing" : "",
+    words: tool === "cropplan" ? "xclip clip pdfclip imageclip boundary floor plan underlay title block" : tool === "cloud" ? "revision markup" : tool === "text" ? "note label" : tool === "callout" ? "leader mleader qleader note" : tool === "rectangle" ? "box rec" : tool === "opening" ? "op door window" : tool === "zone" ? "z room area zone" : tool === "divider" ? "dv split room open office zone location" : tool === "matchline" ? "ml match line continue next sheet page" : tool === "wall" ? "w partition" : tool === "pathway" ? "pw cable route home run conduit j-hook hook tray" : tool === "ttr" ? "circle tangent tan tan radius" : tool === "ttt" ? "circle tangent tan tan tan inscribed" : tool === "hatch" ? "bhatch fill pattern bucket poche" : tool === "pen" ? "freehand ink sketch" : tool === "erase" ? "erase rubber" : tool === "highlighter" ? "highlight marker yellow mark done checked" : tool === "patharray" ? "measure divide along path blocks devices speakers strobes corridor spacing" : "",
     run: () => armTool.peek()?.(tool),
     enabled: () => armTool.peek() !== null,
   }));

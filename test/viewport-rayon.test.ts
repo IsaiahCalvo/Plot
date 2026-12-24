@@ -8,7 +8,7 @@ import { markPrehighlight, renderOverflowDeskToolsHtml } from "../src/sheet/sele
 import { bindAlphaDrag } from "../src/shell/color-popover-parts.ts";
 import { quickInsertHits } from "../src/sheet/block-search.ts";
 import { matchesShortcut } from "../src/shell/keymap.ts";
-import { renderOpacityPill } from "../src/shell/tool-bar.ts";
+import { styleRowHtml } from "../src/shell/style-row.ts";
 
 // These unit tests only read markup and drive the slider, without opening a plan PDF.
 vi.mock("../src/sheet/pdfjs.ts", () => ({}));
@@ -65,8 +65,8 @@ describe("Viewport framing", () => {
 describe("canvas tools", () => {
   it("offers opacity for an armed paint tool and keeps the drag preview through commit unless canceled", () => {
     const document = job();
-    expect(renderOpacityPill(document, findSheet(document, "B1")!, "rectangle")).toContain("data-opacity-pill");
-    expect(renderOpacityPill(document, findSheet(document, "B1")!, "select")).toBe("");
+    expect(styleRowHtml("rectangle")).toMatch(/data-line-open="opacity"[^>]*data-fs-tool="rectangle"/);
+    expect(styleRowHtml("select")).toBe("");
     let captured = false;
     const bar = Object.assign(new EventTarget(), {
       focus() {},

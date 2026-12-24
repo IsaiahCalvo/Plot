@@ -5,6 +5,7 @@ import {
   MAX_TOOL_SETS,
   newId,
   QUICK_COLORS,
+  quickColorsFor,
   withToolPaint,
   type PaintTool,
   type ToolPaint,
@@ -22,7 +23,7 @@ import {
 
 /** "Line · Red", "Cloud · 0.03 in": the tool, then what sets this one apart. */
 export function presetLabel(toolLabel: string, paint: ToolPaint): string {
-  const quick = QUICK_COLORS.find((c) => c.value === paint.stroke.color)?.label;
+  const quick = [...QUICK_COLORS, ...(quickColorsFor("pen") ?? []), ...(quickColorsFor("highlighter") ?? [])].find((c) => c.value === paint.stroke.color)?.label;
   const dash = paint.stroke.dash.length > 0 ? " dashed" : "";
   const color = quick ?? "Custom color";
   return `${toolLabel} · ${color}${dash}`;

@@ -92,30 +92,12 @@ function showOriginal(shapeId: string | null): void {
   });
 }
 
-/**
- * Words are typed at the size they print, as Survey's TextEditOverlay and
- * Drawboard do: a 6.3 pt note seen at 6 px stays 6 px while you type, so you
- * can judge how it fits (UI audit KAL-798, D#4: it showed at 12 px, then
- * halved on Esc). Only words too small to read at all (under 6 px, as at Fit,
- * critique 4 finding 10) are shown magnified to 9 px, anchored at the box's
- * top-left corner. The whole box scales, so its lines break exactly where the
- * paper's will. Claude's call, 2026-11-24.
+/*
+ * Words are typed at the size they print, as Survey's TextEditOverlay does: the
+ * box holds its size from the first letter to the last, at any zoom, so nothing
+ * jumps when he leaves it (KAL-1001). Words too small to read are read by
+ * zooming in, which the open box follows.
  */
-const READABLE_PX = 6;
-const EDIT_PX = 9;
-
-function magnify(node: HTMLElement, field: HTMLTextAreaElement): void {
-  node.style.transform = "";
-  node.classList.remove("is-magnified");
-  // Read through the view's turn: a turned box paints a wider client rect.
-  const zoom = node.offsetWidth > 0 ? paintedScale(node) || 1 : 1;
-  const screenPx = Number.parseFloat(getComputedStyle(field).fontSize) * zoom;
-  if (!(screenPx > 0) || screenPx >= READABLE_PX) return;
-  node.style.transformOrigin = "0 0";
-  node.style.transform = `scale(${EDIT_PX / screenPx})`;
-  node.classList.add("is-magnified");
-}
-
 function fit(field: HTMLTextAreaElement): void {
   field.style.height = "auto";
   field.style.height = `${field.scrollHeight}px`;
@@ -226,7 +208,6 @@ export function restyleTextEditor(): void {
   if (!found) return;
   styleBox(s.node, found.box);
   fit(s.field);
-  magnify(s.node, s.field);
   changed();
 }
 
@@ -294,7 +275,6 @@ export function openTextEditor(input: {
   live = { node, field, shapeId: input.shapeId ?? null, seed: input.seed, onCommit: input.onCommit, onCancel: input.onCancel ?? (() => {}), onEmpty: input.onEmpty ?? null, singleLine: input.singleLine === true };
   hideOriginal(live.shapeId);
   fit(field);
-  if (!screen) magnify(node, field);
   if (!screen && !input.singleLine) addTicks(node);
   field.focus({ preventScroll: true });
   field.setSelectionRange(field.value.length, field.value.length);
@@ -348,7 +328,6 @@ export function reattachTextEditor(): void {
   const found = s.shapeId ? host?.find(s.shapeId) : null;
   if (found) styleBox(s.node, found.box);
   fit(s.field);
-  magnify(s.node, s.field);
   hideOriginal(s.shapeId);
   // Not while a control of the text bar has the keys (a Size list he is choosing from).
   const elsewhere = document.activeElement instanceof Element && document.activeElement.closest(KEEPS_EDIT);

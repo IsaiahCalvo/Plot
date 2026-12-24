@@ -117,7 +117,7 @@ describe("the eighth review's fixes, in the browser", () => {
     // Every dock menu opens clear of the Viewport strip (it hangs under the tab card).
     await page.mouse.dblclick(box.x + box.width * 0.1, box.y + box.height * 0.9);
     await expect.poll(() => page.evaluate(() => document.querySelector<HTMLElement>("[data-desk]")?.dataset.focus)).toBe("viewport");
-    for (const group of ["g-elements", "g-lines", "g-edit"]) {
+    for (const group of ["g-elements", "g-shapes", "g-edit"]) {
       await page.click(`[data-flyout="${group}"]`);
       await page.waitForTimeout(250);
       const clear = await page.evaluate(() => {

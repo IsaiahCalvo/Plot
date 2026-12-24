@@ -62,6 +62,8 @@ describe("the color popover, as Survey's", () => {
     const swatch = readFileSync("src/styles/swatch.css", "utf8");
     expect(swatch).toMatch(/\.fs-color-pop \.sw-group \{\s*grid-template-columns: repeat\(8, var\(--sw-size\)\);/);
     const css = readFileSync("src/styles/color-picker.css", "utf8");
-    expect(css).toMatch(/\.fs-color-pop \.sw-group\.cp-grid \{\s*row-gap: calc\(\(148px - 6 \* var\(--sw-size\)\) \/ 5\);/);
+    expect(css).toMatch(/\.fs-color-pop \.sw-group \{\s*--sw-size: 20px;\s*flex: none;\s*grid-template-columns: repeat\(8, var\(--sw-size\)\);[^}]*\bgap: 4px;/);
+    // Six 20 px rows with 4 px between them are 140 px, and so is the spectrum.
+    expect(css).toMatch(/\.fs-color-pop \.fs-picker \{\s*width: 100%;\s*height: 140px;/);
   });
 });

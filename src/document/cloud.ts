@@ -1,6 +1,7 @@
 import { distance, pointOnSegment, type Point } from "./geom.ts";
 
-export const CLOUD_SCALLOP_IN = 0.3;
+/** Survey's bump, 28 pt, as the drawn border has it (revision-cloud.ts). */
+export const CLOUD_SCALLOP_IN = 28 / 72;
 export const MIN_CLOUD_IN = 0.45;
 
 export function cloudCorners(a: Point, b: Point): { x0: number; y0: number; x1: number; y1: number } {

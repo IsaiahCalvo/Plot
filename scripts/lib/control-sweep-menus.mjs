@@ -8,7 +8,7 @@ const click = (selector) => async (page) => {
 
 const opened = (name, open, extra = {}) => ({ name, where: "menu or dialog", root: "body", open, ...extra });
 
-const DOCK_GROUPS = ["g-elements", "g-lines", "g-shapes", "g-annotate", "g-place", "g-modify", "g-edit"];
+const DOCK_GROUPS = ["g-draw", "g-shapes", "g-text", "g-measure", "g-insert", "g-elements", "g-modify", "g-edit"];
 
 export const MENU_SURFACES = [
   opened("Main menu", click("[data-rail-file]")),
@@ -24,9 +24,9 @@ export const MENU_SURFACES = [
     await click('[data-rail-more="page"]')(page);
     await click('[data-forward="[data-duplicate-sheet]"]')(page);
   }),
-  // The map's door is the dock's Place menu now (Map background…), not a rail button (sweep 6).
+  // The map's door is the dock's Insert menu now (Map background…), not a rail button (sweep 6).
   opened("Map and outline dialog", async (page) => {
-    await click('[data-flyout="g-place"]')(page);
+    await click('[data-flyout="g-insert"]')(page);
     await click("[data-map-open]")(page);
   }),
   ...DOCK_GROUPS.map((group) => opened(`Dock menu: ${group.slice(2)}`, click(`[data-flyout="${group}"]`))),

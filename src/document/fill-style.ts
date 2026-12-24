@@ -1,4 +1,5 @@
 import { cloudOutline } from "./cloud.ts";
+import { ellipseRing, isEllipse } from "./ellipse.ts";
 import { hasArcs, polylinePath } from "./polyline-arcs.ts";
 import type { Point } from "./geom.ts";
 import { DEFAULT_HATCH, hatchPattern, MAX_HATCH_SCALE, MIN_HATCH_SCALE, paperFactor } from "./hatch.ts";
@@ -184,7 +185,7 @@ export function sameFill(a: FillStyle, b: FillStyle): boolean {
 export function canFill(shape: Shape): boolean {
   const geom = shape.geom;
   if (geom.kind === "polyline") return geom.closed && geom.points.length >= 3;
-  return geom.kind === "rectangle" || geom.kind === "circle" || geom.kind === "cloud" || geom.kind === "wall";
+  return geom.kind === "rectangle" || geom.kind === "circle" || geom.kind === "cloud" || geom.kind === "wall" || isEllipse(geom);
 }
 
 /** Where a Fill on this shape starts: walls are thin on paper, so their lines sit closer, and their stock colors are the poche gray and the wall ink. */
@@ -229,6 +230,7 @@ export function fillRing(shape: Shape): Point[] | null {
     });
   }
   if (geom.kind === "cloud") return cloudOutline(geom.a, geom.b, geom.points);
+  if (isEllipse(geom)) return ellipseRing(geom);
   return null;
 }
 

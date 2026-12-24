@@ -17,11 +17,13 @@ describe("Next shape for tools Plot draws its own way", () => {
       const html = panel(tool);
       expect(html).not.toContain(`aria-label="Stroke weight"`);
       expect(html).not.toContain("data-stroke-dash");
+      expect(html).not.toContain("data-line-open");
     }
     expect(panel("divider")).toContain("thin gray dashed line");
   });
 
   it("keeps the Line tool's stroke weight", () => {
-    expect(panel("line")).toContain(`aria-label="Stroke weight"`);
+    // Survey's one line button holds the weight now (KAL-1001): it names the width and the style, and opens their card.
+    expect(panel("line")).toMatch(/data-line-open="weight opacity style"[^>]*aria-label="Line: 2 pt, Solid"/);
   });
 });
