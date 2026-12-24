@@ -23,7 +23,7 @@ import { lookAttr, lookOfShapes, styleKeyOf, type StyleLook } from "./style-swat
  */
 
 /** Survey's widths up to 12 pt, in inches of the printed line. */
-export const OUTLINE_WEIGHTS: readonly number[] = WEIGHTS_PT.slice(0, 8).map(weightInOf);
+export const outlineWeights = (): number[] => WEIGHTS_PT.slice(0, 8).map(weightInOf);
 export const OUTLINE_DASHES = DASH_PRESETS;
 /** The weight or dash choice that follows the Layer. */
 export const LAYER_CHOICE = "layer";

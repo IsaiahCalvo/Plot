@@ -10,7 +10,8 @@ import type { PlanTextBox } from "../document/plan-text.ts";
  *
  * It also finds the words he typed on a Page (a Text box or a Callout) and,
  * as Open PDF Studio's search does, the words printed on the architect's
- * plan itself: "ELEC 104" finds the room on whichever floor it is on.
+ * plan itself: "ELEC 104" finds the room on whichever floor it is on. Last come
+ * the words Plot prints on its pages, as Survey finds every printed word.
  */
 
 export type FindHit =
@@ -43,6 +44,14 @@ export type FindHit =
   | {
       /** Words printed on a Sheet's plan PDF, where they sit in Viewport inches. */
       readonly kind: "plan";
+      readonly sheetId: string;
+      readonly text: string;
+      readonly box: { readonly x0: number; readonly y0: number; readonly x1: number; readonly y1: number };
+      readonly rank: number;
+    }
+  | {
+      /** Words Plot prints on a page (title block, Legend, schedules), where they sit in paper inches (page-words.ts). */
+      readonly kind: "page";
       readonly sheetId: string;
       readonly text: string;
       readonly box: { readonly x0: number; readonly y0: number; readonly x1: number; readonly y1: number };
@@ -95,6 +104,8 @@ export function findInProject(
   /** The words on each Sheet's plan, by Sheet id, as plan-text-read.ts reads them. */
   planWords: ReadonlyMap<string, readonly PlanTextBox[]> = new Map(),
   planLimit = PLAN_HIT_CAP,
+  /** The words Plot prints on each Sheet, by Sheet id, as page-words.ts reads them. */
+  pageWords: ReadonlyMap<string, readonly PlanTextBox[]> = new Map(),
 ): FindHit[] {
   const query = norm(raw);
   if (query.length === 0) {
@@ -132,18 +143,22 @@ export function findInProject(
       }
     }
   }
-  let planHits = 0;
-  for (const section of document.sections) {
-    for (const sheet of section.sheets) {
-      for (const box of planWords.get(sheet.id) ?? []) {
-        if (planHits >= planLimit) break;
-        // Plot's own printed words (a door number, a keynote oval) are found as what they are, not as plan words.
-        if (box.own || !norm(box.text).includes(query)) continue;
-        hits.push({ kind: "plan", sheetId: sheet.id, text: box.text.replace(/\s+/g, " ").trim(), box: { x0: box.x0, y0: box.y0, x1: box.x1, y1: box.y1 }, rank: 5 });
-        planHits += 1;
+  const printed = (kind: "plan" | "page", words: ReadonlyMap<string, readonly PlanTextBox[]>, rank: number): void => {
+    let found = 0;
+    for (const section of document.sections) {
+      for (const sheet of section.sheets) {
+        for (const box of words.get(sheet.id) ?? []) {
+          if (found >= planLimit) return;
+          // Plot's own words on a plan (a door number, a keynote oval) are found as what they are, not as plan words.
+          if (box.own || !norm(box.text).includes(query)) continue;
+          hits.push({ kind, sheetId: sheet.id, text: box.text.replace(/\s+/g, " ").trim(), box: { x0: box.x0, y0: box.y0, x1: box.x1, y1: box.y1 }, rank });
+          found += 1;
+        }
       }
     }
-  }
+  };
+  printed("plan", planWords, 5);
+  printed("page", pageWords, 6);
   const collator = new Intl.Collator(undefined, { numeric: true, sensitivity: "base" });
   // Plan words keep the order of the set and of the page: the sort is stable.
   const key = (hit: FindHit): string => (hit.kind === "device" ? hit.tag : hit.kind === "note" ? `~${hit.number}` : hit.kind === "annotation" ? `~~${hit.text}` : "");

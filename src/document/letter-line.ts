@@ -1,6 +1,6 @@
 import { regularWidthIn } from "./print-text.ts";
 import { polylinePath } from "./polyline-arcs.ts";
-import type { Point, Shape } from "./shapes.ts";
+import { lineRun, type Point, type Shape } from "./shapes.ts";
 
 /**
  * A line style with letters in it, as —C— marks a cable run and —FO— a fibre run on a shop drawing (AutoCAD's
@@ -39,7 +39,7 @@ export function cleanLetters(value: unknown): string {
 /** The points a lettered shape runs through, or null when the shape can't carry letters. */
 export function letterPath(shape: Shape): { points: readonly Point[]; closed: boolean } | null {
   const geom = shape.geom;
-  if (geom.kind === "line") return { points: geom.mid ? [geom.a, geom.mid, geom.b] : [geom.a, geom.b], closed: false };
+  if (geom.kind === "line") return { points: lineRun(geom), closed: false };
   if (geom.kind === "polyline" && geom.region !== "hatch") return { points: polylinePath(geom), closed: geom.closed === true };
   return null;
 }

@@ -1,5 +1,5 @@
 import type { Sheet } from "./sheet.ts";
-import type { CalloutGeom, Shape, TextGeom } from "./shapes.ts";
+import type { CalloutGeom, Shape, TextGeom, TextSide } from "./shapes.ts";
 import { canvasPt, pt11Of, TYPE } from "./paper-tokens.ts";
 import { SHAPE_TEXT_PT, shapeTextHeightIn, textHugsWords, widestWordBoxIn } from "./print-text.ts";
 
@@ -37,14 +37,25 @@ export const TEXT_SIZES_PT11: readonly number[] = [4.5, 5.04, 6.29, 8, 9.96, 12,
 export const TEXT_SIZE_MIN_PT = 3;
 export const TEXT_SIZE_MAX_PT = 72;
 
-type SizedText = Pick<TextGeom, "kind" | "sizePt" | "align" | "face" | "weight"> | Pick<CalloutGeom, "kind" | "sizePt" | "weight">;
+type SizedText = Pick<TextGeom, "kind" | "sizePt" | "align" | "face" | "weight"> | Pick<CalloutGeom, "kind" | "sizePt" | "weight" | "align">;
 
 /** The words' size in canvas points. */
 export function textSizeOf(geom: SizedText): number {
   return geom.sizePt ?? SHAPE_TEXT_PT;
 }
 
-/** Whether the words sit in the middle of their box. */
+/** Which side of the box each line keeps to. */
+export function textSideOf(geom: SizedText): TextSide {
+  if (textCentered(geom)) return "center";
+  return geom.kind === "text" && geom.face ? "left" : (geom.align ?? "left");
+}
+
+/** Where a line `lineIn` wide starts, from the left of a box `boxIn` wide with `padIn` at each side. */
+export function lineStartIn(side: TextSide, boxIn: number, lineIn: number, padIn: number): number {
+  return side === "left" ? padIn : Math.max(padIn, side === "center" ? (boxIn - lineIn) / 2 : boxIn - padIn - lineIn);
+}
+
+/** Whether a Text box's words sit in the middle of their box, up and down too. */
 export function textCentered(geom: SizedText): boolean {
   if (geom.kind !== "text" || geom.face) return false;
   if (geom.align) return geom.align === "center";

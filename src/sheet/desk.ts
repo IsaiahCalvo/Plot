@@ -4,6 +4,7 @@ import { sheetThatWay, stepSheet } from "../shell/sheet-strip.ts";
 import { projectPlanView } from "../document/model.ts";
 import type { TagDropPreview } from "./device-drag.ts";
 import { bindSafariPinch } from "./safari-pinch.ts";
+import { panEnds, panRests, panStarts } from "./pan-hold.ts";
 import { registerDeskPan, spacePanHeld, type PanSession } from "./space-pan.ts";
 import { createPanGlide, createPanVelocityTracker, panEventTime } from "./pan-momentum.ts";
 import { parseFloor } from "../document/floor-label.ts";
@@ -140,7 +141,7 @@ import { renderWipeoutLayerHtml } from "./draw-ui.ts";
 import { renderDeviceLayerHtml } from "./stencil.ts";
 import { renderViewConeLayerHtml, resizeConeHandle } from "./view-cone-layer.ts";
 import { renderPlanChangesChipHtml, renderPlanChangesLayerHtml } from "./plan-changes.ts";
-import { renderFindMarkHtml } from "./find-mark.ts";
+import { renderFindMarkHtml, renderPaperFindMarkHtml } from "./find-mark.ts";
 import { renderPartSpotLayerHtml } from "./desk-part-spots.ts";
 import { renderRangeLayerHtml, repaintRanges } from "./range-layer.ts";
 import { renderPathwayLayerHtml } from "./pathway-layer.ts";
@@ -879,6 +880,7 @@ export function renderPaperHtml(input: DeskRenderInput, sheet: Sheet, opts: { li
               ${titleStripHtml({ sheet: sheet, document: input.document })}
               ${editing ? `<div class="title-edit">${titleBlockEditFields({ sheet: sheet, document: input.document })}</div>` : ""}
             </div>
+            ${slot("find-mark-paper", renderPaperFindMarkHtml({ sheet, pxPerIn: PX_PER_IN }))}
           </div>
 `;
 }
@@ -1089,8 +1091,8 @@ export function bindDesk(input: {
   onDraw?: (commit: DrawCommit) => void;
   onBendShape?: (shapeId: string, mid: { xIn: number; yIn: number } | null, policy?: EditPolicy) => void;
   onSelectItems?: (items: readonly PickItem[]) => void;
-  onMoveShapes?: (ids: readonly string[], dxIn: number, dyIn: number, policy: EditPolicy) => void;
-  onResizeShape?: (id: string, box: Box, policy: EditPolicy) => void;
+  onMoveShapes?: (ids: readonly string[], dxIn: number, dyIn: number, policy: EditPolicy, holdTips?: boolean) => void;
+  onResizeShape?: (id: string, box: Box, policy: EditPolicy, words?: boolean) => void;
   onRotateShape?: (id: string, deg: number, policy: EditPolicy, center?: { xIn: number; yIn: number }) => void;
   onSetShapeEnd?: (id: string, end: ShapeEnd, point: ScalePoint, policy: EditPolicy) => void;
   onEditVertex?: (id: string, op: VertexOp, policy: EditPolicy) => void;
@@ -2832,6 +2834,7 @@ export function bindDesk(input: {
    */
   const planScroll = (): { left: number; top: number } => ({ left: -vpCam.xIn * camera.zoom * PX_PER_IN, top: -vpCam.yIn * camera.zoom * PX_PER_IN });
   const panGlide = createPanGlide({
+    onSettle: (reason) => panRests(reason === "cancelled"),
     alive: () => desk.isConnected,
     getScroll: () => (planMoves() ? planScroll() : { left: desk.scrollLeft, top: desk.scrollTop }),
     scrollBy: (dx, dy) => {
@@ -2924,8 +2927,11 @@ export function bindDesk(input: {
     const fromLeft = desk.scrollLeft;
     const fromTop = desk.scrollTop;
     desk.classList.add("is-panning");
+    // A finger that only taps is not a pan yet.
+    if (event.pointerType === "mouse") panStarts();
     return {
       move: (moved) => {
+        panStarts();
         velocity.move(moved.clientX, moved.clientY, panEventTime(moved));
         if (plan) {
           vpCam = panViewport(fromCam, (moved.clientX - x0) / camera.zoom / PX_PER_IN, (moved.clientY - y0) / camera.zoom / PX_PER_IN);
@@ -2940,9 +2946,13 @@ export function bindDesk(input: {
       end: (released) => {
         desk.classList.remove("is-panning");
         // Only a real let-go glides; a cancel, a lost focus or a second finger stops dead.
-        if (!released || !desk.isConnected) return;
+        if (!released || !desk.isConnected) {
+          panEnds(false);
+          return;
+        }
         const v = velocity.release(panEventTime(released));
         panGlide.start(v.vx, v.vy);
+        panEnds(panGlide.running());
       },
     };
   };
@@ -2960,6 +2970,12 @@ export function bindDesk(input: {
     }
   });
   desk.addEventListener("pointermove", (event) => {
+    // The release can go missing: the button came up over another window.
+    if (ownPan && event.pointerType === "mouse" && event.buttons === 0) {
+      ownPan.end(null);
+      ownPan = null;
+      return;
+    }
     ownPan?.move(event);
   });
   desk.addEventListener("pointerup", (event) => {

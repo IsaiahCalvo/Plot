@@ -59,14 +59,14 @@
 }
 
 /* A tool that draws in one color: three discs, and a rainbow one for the rest. */
-.style-row .sw-group.quick-dots {
+.sw-group.quick-dots {
   --sw-size: 18px;
   grid-template-columns: repeat(3, var(--sw-size));
   gap: 10px;
   padding: 0 4px;
 }
 
-.style-row .quick-dots .sw {
+.quick-dots .sw {
   border-radius: 50%;
 }
 

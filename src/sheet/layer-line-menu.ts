@@ -3,7 +3,7 @@ import { cleanLayerWeight } from "../document/layer-style.ts";
 import { weightLabel } from "../document/line-weight.ts";
 import { DASH_PRESETS, dashKeyOf } from "../document/dash-presets.ts";
 import type { PlotDocument } from "../document/model.ts";
-import { OUTLINE_WEIGHTS } from "../shell/fill-style-panel.ts";
+import { outlineWeights } from "../shell/fill-style-panel.ts";
 import { ppKit } from "../shell/selection-panel.ts";
 import { runLayer } from "./layers-menu.ts";
 
@@ -20,7 +20,8 @@ function holdsShapes(document: PlotDocument, layerId: string): boolean {
 export function layerLineHtml(document: PlotDocument, layer: Layer): string {
   if (layer.id !== LAYER_SHAPES && isBuiltinLayer(layer.id) && !holdsShapes(document, layer.id)) return "";
   const weight = cleanLayerWeight(layer.weightIn);
-  const list = weight === undefined || OUTLINE_WEIGHTS.some((w) => Math.abs(w - weight) < 5e-4) ? OUTLINE_WEIGHTS : [...OUTLINE_WEIGHTS, weight].sort((a, b) => a - b);
+  const choices = outlineWeights();
+  const list = weight === undefined || choices.some((w) => Math.abs(w - weight) < 5e-4) ? choices : [...choices, weight].sort((a, b) => a - b);
   const weights = [
     { value: "", label: "Default", on: weight === undefined },
     ...list.map((w) => ({ value: String(w), label: weightLabel(w), on: weight !== undefined && Math.abs(w - weight) < 5e-4 })),

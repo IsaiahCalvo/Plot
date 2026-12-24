@@ -10,10 +10,10 @@ import { hatchPattern } from "./hatch.ts";
 import { letterLayoutOf } from "./letter-line.ts";
 import { shapePrintPaths, type PrintPath } from "./print-shape-geometry.ts";
 import { SHAPE_TEXT_PAD_X_IN, SHAPE_TEXT_PAD_Y_IN } from "./print-text.ts";
-import type { PolylineGeom, Shape } from "./shapes.ts";
+import { boxTurnCorners, shapeTurnDeg, turnPoint, turnsAsBox, type PolylineGeom, type Shape } from "./shapes.ts";
 import { parseSymbolPath, symbolMapper } from "./symbols.ts";
 import { textBordered } from "./text-background.ts";
-import { textCentered, textSizeOf } from "./text-size.ts";
+import { textSideOf, textSizeOf } from "./text-size.ts";
 import { openingMarks } from "./openings.ts";
 import { wallOutline } from "./wall-geometry.ts";
 import type { WallGeom } from "./walls.ts";
@@ -128,16 +128,18 @@ function wordsEntities(shape: Shape, ctx: DxfShapeCtx): DxfEntity[] {
   if (textBordered(geom)) {
     const o = geom.origin;
     const corners = [o, { xIn: o.xIn + geom.widthIn, yIn: o.yIn }, { xIn: o.xIn + geom.widthIn, yIn: o.yIn + geom.heightIn }, { xIn: o.xIn, yIn: o.yIn + geom.heightIn }];
-    out.push({ ...ctx.look(shape, true), kind: "polyline", points: corners.map(ctx.to), closed: true });
+    out.push({ ...ctx.look(shape, true), kind: "polyline", points: (turnsAsBox(shape) ? boxTurnCorners(shape) : corners).map(ctx.to), closed: true });
   }
   if (!geom.text.trim()) return out;
   const sizeIn = textSizeOf(geom) / 72;
-  const centered = textCentered(geom);
-  const rotDeg = geom.kind === "text" && geom.rotDeg ? -geom.rotDeg : 0;
-  const at = { xIn: geom.origin.xIn + (centered ? geom.widthIn / 2 : SHAPE_TEXT_PAD_X_IN), yIn: geom.origin.yIn + SHAPE_TEXT_PAD_Y_IN };
+  const side = textSideOf(geom);
+  const turn = shapeTurnDeg(shape);
+  const rotDeg = turn ? -turn : geom.kind === "text" && geom.rotDeg ? -geom.rotDeg : 0;
+  const level = { xIn: geom.origin.xIn + (side === "center" ? geom.widthIn / 2 : side === "right" ? geom.widthIn - SHAPE_TEXT_PAD_X_IN : SHAPE_TEXT_PAD_X_IN), yIn: geom.origin.yIn + SHAPE_TEXT_PAD_Y_IN };
+  const at = turn ? turnPoint(level, turn, { xIn: geom.origin.xIn + geom.widthIn / 2, yIn: geom.origin.yIn + geom.heightIn / 2 }) : level;
   // A Callout's words print navy whatever its leader's color (print-shapes.ts); a Text box's in its own color.
   const color = geom.kind === "text" ? shape.stroke.color : "#16324f";
-  out.push({ layer, color, kind: "mtext", at: ctx.to(at), height: ctx.len(sizeIn * CAP_SHARE), width: ctx.len(Math.max(0.1, geom.widthIn - SHAPE_TEXT_PAD_X_IN * 2)), text: geom.text, attach: centered ? 2 : 1, rotDeg });
+  out.push({ layer, color, kind: "mtext", at: ctx.to(at), height: ctx.len(sizeIn * CAP_SHARE), width: ctx.len(Math.max(0.1, geom.widthIn - SHAPE_TEXT_PAD_X_IN * 2)), text: geom.text, attach: side === "center" ? 2 : side === "right" ? 3 : 1, rotDeg });
   return out;
 }
 

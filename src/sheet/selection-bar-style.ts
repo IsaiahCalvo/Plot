@@ -2,10 +2,16 @@ import "../styles/selection-bar-style.css";
 import { canFill, FILL_PRESETS, fillOf, type FillStyle } from "../document/fill-style.ts";
 import { canCloud } from "../document/cloud-border.ts";
 import { DASH_PRESETS } from "../document/dash-presets.ts";
-import type { Shape } from "../document/shapes.ts";
+import type { Shape, TextSide } from "../document/shapes.ts";
+import { quickColorsFor } from "../document/tool-settings.ts";
+import { installSwatchKeys, swatchGroupHtml } from "../shell/swatch-picker.ts";
+import { weightInOf } from "../document/line-weight.ts";
+import { endsOf, type HeadChoice } from "../document/line-ends.ts";
+import { boldButtonHtml, sideButtonHtml } from "../shell/text-side.ts";
+import { endsBodyHtml, endsPress, endsSampleSvg, resetEndsView } from "../shell/line-ends-card.ts";
 import { placedWord } from "../document/placed-marks.ts";
 import { canvasPt, pt11Of } from "../document/paper-tokens.ts";
-import { TEXT_SIZES_PT11, textRegular, textSizeLabel, textSizeOf } from "../document/text-size.ts";
+import { TEXT_SIZES_PT11, textRegular, textSideOf, textSizeLabel, textSizeOf } from "../document/text-size.ts";
 import { applyStyleEdit, installFillStyleListeners } from "../shell/fill-style-bind.ts";
 import { floatBeside } from "../shell/float.ts";
 import { icon } from "../shell/icons.ts";
@@ -28,7 +34,11 @@ export type StyleFacts = {
   readonly opacity: number | null;
   readonly line?: { readonly weightIn: number | null; readonly dash: string | null; /** Every pick can be drawn as a cloud. */ readonly canCloud?: boolean };
   readonly fill?: { readonly ids: readonly string[]; readonly color: string | "none" | null };
-  readonly text?: { readonly sizePt: number | null; readonly bold: boolean };
+  readonly text?: { readonly sizePt: number | null; readonly bold: boolean; /** Null when the picks differ; absent for a turned line, which has no box to keep to. */ readonly side?: TextSide | null };
+  /** The tool whose three quick colors fit every pick: marks drawn in one color. */
+  readonly quick?: "pen" | "highlighter";
+  /** A Line or Arrow's two ends; null at an end where the picks differ. */
+  readonly ends?: { readonly start: HeadChoice | null; readonly end: HeadChoice | null };
 };
 
 function common<T>(values: readonly T[]): T | null {
@@ -50,16 +60,35 @@ export function styleFactsOf(shapes: readonly Shape[]): StyleFacts | null {
   const weight = common(strokes.map((stroke) => stroke.weightIn.toFixed(4)));
   const fills: FillStyle[] | null = shapes.every(canFill) ? shapes.map(fillOf) : null;
   // A stamp keeps its own words and size: only its color changes here, as in Survey.
+  const two = shapes.map(endsOf).filter((one) => one !== null);
+  const ends = two.length === shapes.length ? two : null;
   const words = shapes.every(holdsWords) && !shapes.some((shape) => placedWord(shape) === "Stamp") ? shapes.map((shape) => shape.geom).filter((geom) => geom.kind === "text" || geom.kind === "callout") : null;
+  const quick = common(shapes.map(quickToolOf));
   return {
+    ...(quick ? { quick } : {}),
     ids: shapes.map((shape) => shape.id),
     color: common(strokes.map((stroke) => stroke.color.toLowerCase())),
     opacity: common(strokes.map((stroke) => stroke.opacity ?? 1)),
     // A Text box has no line of its own: its color is its words'.
     ...(shapes.some((shape) => shape.geom.kind === "text") ? {} : { line: { weightIn: weight === null ? null : Number(weight), dash: common(shapes.map(styleKeyOf)), ...(shapes.every(canCloud) ? { canCloud: true } : {}) } }),
     ...(fills ? { fill: { ids: shapes.map((shape) => shape.id), color: common(fills.map((fill) => (fill.kind === "none" ? "none" : fill.color.toLowerCase()))) } } : {}),
-    ...(words ? { text: { sizePt: common(words.map(textSizeOf)), bold: words.every((geom) => !textRegular(geom)) } } : {}),
+    ...(words ? { text: { sizePt: common(words.map(textSizeOf)), bold: words.every((geom) => !textRegular(geom)), ...(words.some((geom) => geom.kind === "text" && geom.face) ? {} : { side: common(words.map(textSideOf)) }) } } : {}),
+    ...(ends ? { ends: { start: common(ends.map((one) => one.start)), end: common(ends.map((one) => one.end)) } } : {}),
   };
+}
+
+/** Survey's rule (selectionQuickBar.js): strokes and lines take the tool's three discs, a shape or words one swatch. */
+function quickToolOf(shape: Shape): "pen" | "highlighter" | null {
+  if (placedWord(shape)) return null;
+  if (shape.geom.kind === "pen" && shape.stroke.blend === "multiply") return "highlighter";
+  return ["line", "arrow", "pen"].includes(shape.geom.kind) || (shape.geom.kind === "curve" && !shape.geom.ellipse) ? "pen" : null;
+}
+
+function dotsHtml(facts: StyleFacts, tool: "pen" | "highlighter", pct: string): string {
+  installSwatchKeys();
+  const quick = quickColorsFor(tool)!;
+  const own = facts.color === null || quick.some((c) => c.value === facts.color);
+  return `${swatchGroupHtml({ label: "Color", swatches: quick, current: facts.color, attrsOf: (c) => `data-sel-color="${c.value}" data-fs-ids="${facts.ids.join(",")}"`, groupCls: "quick-dots" })}<button type="button" class="quick-custom${own ? "" : " is-on"}" data-fs-swatch="line" data-fs-ids="${facts.ids.join(",")}" data-fs-color="${facts.color ?? ""}" data-fs-opacity="${pct}" aria-haspopup="dialog" ${tipAttrs("Custom color", null)}${facts.color ? ` style="--swatch:${facts.color}"` : ""}>${icon(own ? "plus" : "check", 10)}</button>`;
 }
 
 const RULE = `<span class="sel-bar-rule" aria-hidden="true"></span>`;
@@ -80,15 +109,16 @@ export function styleButtonsHtml(facts: StyleFacts): string {
   const hex = facts.color ?? "";
   const pct = facts.opacity === null ? "" : String(Math.round(facts.opacity * 100));
   const color = `<button type="button" class="dock-btn sel-bar-btn sel-swatch-btn" data-fs-swatch="line" data-fs-ids="${facts.ids.join(",")}" data-fs-color="${hex}" data-fs-opacity="${pct}" ${tipAttrs(facts.text && !facts.line ? "Text color" : "Color", null)}><span class="sel-swatch is-ring${facts.color ? "" : " is-mixed"}"${hex ? ` style="--swatch:${hex}"` : ""}></span></button>`;
-  const groups = [color];
+  const groups = [facts.quick ? dotsHtml(facts, facts.quick, pct) : color];
   if (facts.line) groups.push(`<button type="button" class="dock-btn sel-bar-btn" data-sel-style="line" aria-haspopup="dialog" ${tipAttrs("Line", null)}>${lineSample(facts.line.dash ?? "solid")}</button>`);
+  if (facts.ends) groups.push(`<button type="button" class="dock-btn sel-bar-btn is-wide" data-sel-style="ends" aria-haspopup="dialog" ${tipAttrs("Start and end", null)}>${endsSampleSvg({ ...(facts.ends.start ? { start: facts.ends.start } : {}), ...(facts.ends.end ? { end: facts.ends.end } : {}) }, { width: 26, height: 16, w: 1.4 })}</button>`);
   if (facts.fill) {
     const now = facts.fill.color;
     groups.push(`<button type="button" class="dock-btn sel-bar-btn sel-swatch-btn" data-sel-style="fill" aria-haspopup="dialog" ${tipAttrs("Fill", null)}><span class="sel-swatch${now === "none" ? " is-none" : now === null ? " is-mixed" : ""}"${now && now !== "none" ? ` style="--swatch:${now}"` : ""}></span></button>`);
   }
   if (facts.text) {
     const size = facts.text.sizePt === null ? "Mixed" : textSizeLabel(facts.text.sizePt);
-    groups.push(`<button type="button" class="dock-btn sel-bar-btn" data-sel-text="smaller" ${tipAttrs("Smaller text", null)}>${icon("minus")}</button><span class="sel-size" aria-label="Text size ${size}">${size}</span><button type="button" class="dock-btn sel-bar-btn" data-sel-text="larger" ${tipAttrs("Larger text", null)}>${icon("plus")}</button><button type="button" class="dock-btn sel-bar-btn${facts.text.bold ? " is-on" : ""}" data-sel-text="bold" aria-pressed="${facts.text.bold}" ${tipAttrs("Bold", null)}>${icon("bold")}</button>`);
+    groups.push(`<button type="button" class="dock-btn sel-bar-btn" data-sel-text="smaller" ${tipAttrs("Smaller text", null)}>${icon("minus")}</button><span class="sel-size" aria-label="Text size ${size}">${size}</span><button type="button" class="dock-btn sel-bar-btn" data-sel-text="larger" ${tipAttrs("Larger text", null)}>${icon("plus")}</button>${boldButtonHtml(facts.text.bold, "dock-btn sel-bar-btn", `data-sel-text="bold"`)}${facts.text.side === undefined ? "" : sideButtonHtml(facts.text.side ?? "left", "dock-btn sel-bar-btn", `data-sel-text="align"`)}`);
   }
   return groups.join(RULE);
 }
@@ -108,7 +138,7 @@ export function lineCardHtml(facts: StyleFacts): string {
   const { weightIn, dash } = facts.line ?? { weightIn: null, dash: null };
   const pct = facts.opacity === null ? null : Math.round(facts.opacity * 100);
   const widths = WIDTHS_PT.map((pt) => {
-    const on = weightIn !== null && Math.abs(pt / 72 - weightIn) < 5e-4;
+    const on = weightIn !== null && Math.abs(weightInOf(pt) - weightIn) < 5e-4;
     return `<button type="button" class="sel-width${on ? " is-on" : ""}" data-line-pt="${pt}" aria-pressed="${on}" aria-label="Width ${pt} pt"><span class="sel-width-line" style="height:${Math.min(6, pt)}px"></span><span>${pt}</span></button>`;
   }).join("");
   const opacities = OPACITIES.map((value) => `<button type="button" class="sel-width${value === pct ? " is-on" : ""}" data-line-opacity="${value}" aria-pressed="${value === pct}" aria-label="Opacity ${value}%"><span class="sel-opacity" style="opacity:${value / 100}"></span><span>${value}%</span></button>`).join("");
@@ -122,8 +152,8 @@ export function fillCardHtml(facts: StyleFacts): string {
   return `<div class="sel-dots" role="group" aria-label="Fill">${dot("none", "No fill")}${FILL_PRESETS.map((preset) => dot(preset.value, preset.label)).join("")}</div>`;
 }
 
-type Kind = "line" | "fill" | "people";
-const CARD_NAME: Readonly<Record<Kind, string>> = { line: "Line", fill: "Fill", people: "Who drew these" };
+type Kind = "line" | "ends" | "fill" | "people";
+const CARD_NAME: Readonly<Record<Kind, string>> = { line: "Line", ends: "Start and end", fill: "Fill", people: "Who drew these" };
 
 /** Survey's table of the pick by person, with each mark's date and Layer. */
 export function peopleCardHtml(groups: readonly MarkGroup[]): string {
@@ -131,7 +161,7 @@ export function peopleCardHtml(groups: readonly MarkGroup[]): string {
   return `<table><thead><tr><th scope="col">Person</th><th scope="col">Date</th><th scope="col">Layer</th></tr></thead>${rows.join("")}</table>`;
 }
 
-const cardHtml = (kind: Kind, facts: CardFacts): string => (kind === "people" ? peopleCardHtml(facts.people ?? []) : !facts.style ? "" : kind === "line" ? lineCardHtml(facts.style) : fillCardHtml(facts.style));
+const cardHtml = (kind: Kind, facts: CardFacts): string => (kind === "people" ? peopleCardHtml(facts.people ?? []) : !facts.style ? "" : kind === "line" ? lineCardHtml(facts.style) : kind === "ends" ? endsBodyHtml(facts.style.ends ?? { start: null, end: null }) : fillCardHtml(facts.style));
 let card: { readonly root: HTMLElement; readonly kind: Kind; readonly key: string; stop: () => void } | null = null;
 
 const buttonFor = (kind: Kind): HTMLElement | null => document.querySelector<HTMLElement>(`[data-selection-bar] [data-sel-style="${kind}"]`);
@@ -168,6 +198,7 @@ export function toggleStyleCard(kind: Kind, facts: CardFacts, refuse: (why: stri
   closeStyleCard();
   const button = buttonFor(kind);
   if (again || !button) return;
+  resetEndsView();
   const root = document.createElement("div");
   root.className = "sel-style-card";
   root.dataset.selStyleCard = kind;
@@ -178,12 +209,15 @@ export function toggleStyleCard(kind: Kind, facts: CardFacts, refuse: (why: stri
   root.innerHTML = cardHtml(kind, facts);
   document.body.append(root);
   card = { root, kind, key: facts.ids.join(), stop: () => {} };
+  shown = facts;
   hang(button);
   root.addEventListener("click", (event) => {
     const pressed = event.target instanceof Element ? event.target.closest<HTMLElement>("button") : null;
     if (!pressed) return;
+    const ends = endsPress(pressed);
+    if (ends === "view") return refreshStyleCard(shown);
     const { linePt, lineOpacity, lineDash, fillPick } = pressed.dataset;
-    const refused = linePt ? applyStyleEdit(root, { stroke: { weightIn: Number(linePt) / 72 } }, true)
+    const refused = ends ? applyStyleEdit(root, { ends }, true) : linePt ? applyStyleEdit(root, { stroke: { weightIn: weightInOf(Number(linePt)) } }, true)
       : lineOpacity ? applyStyleEdit(root, { stroke: { opacity: Number(lineOpacity) / 100 } }, true)
         : lineDash ? applyStyleEdit(root, styleEdit(lineDash), true)
           : fillPick ? applyStyleEdit(root, { fill: fillPick === "none" ? { kind: "none" } : { color: fillPick } }, true) : undefined;
@@ -203,8 +237,12 @@ function hang(button: HTMLElement): void {
 }
 
 /** The bar was drawn again: an open card shows the new values on the new button, or shuts when the pick has changed. */
+/** What the open card last showed. */
+let shown: CardFacts | null = null;
+
 export function refreshStyleCard(facts: CardFacts | null): void {
   if (!card) return;
+  shown = facts;
   const button = buttonFor(card.kind);
   if (!facts || !button || facts.ids.join() !== card.key) return closeStyleCard();
   const html = cardHtml(card.kind, facts);

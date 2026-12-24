@@ -2,9 +2,11 @@ import "../styles/line-card.css";
 import { DASH_PRESETS } from "../document/dash-presets.ts";
 import { readWeightPt, sliderAtPt, sliderPtAt, stepPt, weightInOf, WEIGHTS_PT } from "../document/line-weight.ts";
 import type { ShapeStyleEdit } from "../document/fill-style-actions.ts";
+import { parseLineEnds, type LineEnds } from "../document/line-ends.ts";
 import { alphaBarHtml, bindAlphaDrag, paintAlphaBar } from "./color-popover-parts.ts";
 import { floatBeside } from "./float.ts";
 import { icon } from "./icons.ts";
+import { endsBodyHtml, endsPress, endsSampleSvg, resetEndsView } from "./line-ends-card.ts";
 import { tipAttrs } from "./tooltip.ts";
 
 /**
@@ -19,7 +21,7 @@ import { tipAttrs } from "./tooltip.ts";
  * its button again and shows the new values.
  */
 
-export type LinePart = "weight" | "opacity" | "style";
+export type LinePart = "weight" | "opacity" | "style" | "ends";
 
 export type LineFacts = {
   /** Points; null when the picks differ. */
@@ -33,6 +35,8 @@ export type LineFacts = {
   readonly byLayer: { readonly weight: boolean; readonly dash: boolean };
   /** The line can be drawn as a cloud. */
   readonly canCloud: boolean;
+  /** What a Line or Arrow has at its two ends. */
+  readonly ends?: LineEnds;
   /** The opacity sets the fill's too. */
   readonly filled?: boolean;
 };
@@ -57,12 +61,14 @@ export function lineSampleSvg(style: string, width = 28): string {
 
 function factAttrs(facts: LineFacts, parts: readonly LinePart[]): string {
   const by = [facts.byLayer.weight ? "weight" : "", facts.byLayer.dash ? "dash" : ""].filter(Boolean).join(" ");
-  return `data-line-open="${parts.join(" ")}" data-line-pt-now="${facts.pt ?? ""}" data-line-pct-now="${facts.pct ?? ""}" data-line-style-now="${facts.style ?? ""}" data-line-color="${esc(facts.color)}" data-line-by-layer="${by}"${facts.canCloud ? " data-line-cloud" : ""}${facts.filled ? " data-line-filled" : ""}`;
+  return `data-line-open="${parts.join(" ")}" data-line-pt-now="${facts.pt ?? ""}" data-line-pct-now="${facts.pct ?? ""}" data-line-style-now="${facts.style ?? ""}"${facts.ends ? ` data-line-ends-now="${facts.ends.start} ${facts.ends.end}"` : ""} data-line-color="${esc(facts.color)}" data-line-by-layer="${by}"${facts.canCloud ? " data-line-cloud" : ""}${facts.filled ? " data-line-filled" : ""}`;
 }
 
 function factsFrom(button: HTMLElement): LineFacts {
   const d = button.dataset;
   const by = (d.lineByLayer ?? "").split(" ");
+  const [start, end] = (d.lineEndsNow ?? "").split(" ");
+  const ends = parseLineEnds({ start, end });
   return {
     pt: d.linePtNow ? Number(d.linePtNow) : null,
     pct: d.linePctNow ? Number(d.linePctNow) : null,
@@ -71,6 +77,7 @@ function factsFrom(button: HTMLElement): LineFacts {
     byLayer: { weight: by.includes("weight"), dash: by.includes("dash") },
     canCloud: d.lineCloud !== undefined,
     filled: d.lineFilled !== undefined,
+    ...(ends ? { ends } : {}),
   };
 }
 
@@ -83,6 +90,11 @@ export function linePillHtml(part: LinePart, facts: LineFacts, target: string): 
   const name = part === "weight" ? "Width" : part === "opacity" ? "Opacity" : "Style";
   const sample = part === "opacity" ? `<span class="set-pill-box" aria-hidden="true"></span>` : part === "style" && facts.style ? lineSampleSvg(facts.style, 18) : "";
   return `<button type="button" class="set-pill is-${part}" ${factAttrs(facts, [part])} ${target} aria-haspopup="dialog" aria-expanded="false" ${tipAttrs(name).replace(`aria-label="${name}"`, `aria-label="${name}: ${esc(word)}"`)}>${sample}<span class="set-pill-word">${esc(word)}</span>${icon("caret", 10)}</button>`;
+}
+
+/** Survey's Ends pill: the line with its two heads. */
+export function endsPillHtml(facts: LineFacts, target: string): string {
+  return `<button type="button" class="set-pill is-ends" ${factAttrs(facts, ["ends"])} ${target} aria-haspopup="dialog" aria-expanded="false" ${tipAttrs("Endings")}>${endsSampleSvg(facts.ends ?? {}, { width: 22, height: 14, w: 1 })}<span class="set-pill-word">Ends</span>${icon("caret", 10)}</button>`;
 }
 
 /** The properties panel's one button: the line as it is drawn, and its thickness. */
@@ -125,7 +137,7 @@ function styleHtml(facts: LineFacts): string {
 }
 
 export function lineCardBodyHtml(facts: LineFacts, parts: readonly LinePart[]): string {
-  return parts.map((part) => (part === "weight" ? weightHtml(facts) : part === "opacity" ? opacityHtml(facts) : styleHtml(facts))).join("");
+  return parts.map((part) => (part === "weight" ? weightHtml(facts) : part === "opacity" ? opacityHtml(facts) : part === "ends" ? endsBodyHtml(facts.ends ?? { start: null, end: null }) : styleHtml(facts))).join("");
 }
 
 /** What fill-style-bind.ts does for a card: it owns the writes and the opacity preview. */
@@ -314,11 +326,12 @@ export function toggleLineCard(anchor: HTMLElement, cardHost: LineCardHost): voi
   closeLineCard();
   if (again) return;
   host = cardHost;
+  resetEndsView();
   const parts = (anchor.dataset.lineOpen ?? "").split(" ");
   const root = document.createElement("div");
   root.className = `fs-pop line-card is-${parts.length > 1 ? "all" : parts[0]}`;
   root.setAttribute("role", "dialog");
-  root.setAttribute("aria-label", parts.length > 1 ? "Line" : parts[0] === "weight" ? "Width" : parts[0] === "opacity" ? "Opacity" : "Line style");
+  root.setAttribute("aria-label", parts.length > 1 ? "Line" : parts[0] === "weight" ? "Width" : parts[0] === "opacity" ? "Opacity" : parts[0] === "ends" ? "Endings" : "Line style");
   root.innerHTML = `<div class="line-body"></div><p class="fs-pop-error" role="alert" hidden></p>`;
   document.body.append(root);
   open = { root, key: keyOf(anchor), anchor, stop: () => {}, shown: "", cancel: () => {} };
@@ -327,6 +340,10 @@ export function toggleLineCard(anchor: HTMLElement, cardHost: LineCardHost): voi
   root.addEventListener("click", (event) => {
     const button = event.target instanceof Element ? event.target.closest<HTMLElement>("button") : null;
     if (!button) return;
+    const ends = endsPress(button);
+    if (ends === "view") return paintBody();
+    // Survey keeps this card open, so both ends can be set in one go.
+    if (ends) return void send({ ends });
     const { lineWeight, lineStyle, lineLayer } = button.dataset;
     const ok = lineWeight ? sendPt(Number(lineWeight))
       : lineLayer ? send({ stroke: { byLayer: { [lineLayer]: true } } })

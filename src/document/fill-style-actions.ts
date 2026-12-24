@@ -1,6 +1,8 @@
 import { isShapeLocked } from "./mark-facts.ts";
 import { canCloud } from "./cloud-border.ts";
 import { canFill, cleanFillStyle, fillDefaults, fillOf, requireHex, requireOpacity, type FillStyle, type FillStyleInput } from "./fill-style.ts";
+import { endsOf, withEnds, type LineEnds } from "./line-ends.ts";
+import { textGeomWithLook, type TextLook } from "./text-look.ts";
 import { isLayerLocked } from "./layers.ts";
 import { byLayerAfterEdit, type ByLayerEdit } from "./layer-style.ts";
 import { defaultStroke, type Shape, type StrokeStyle } from "./shapes.ts";
@@ -16,6 +18,10 @@ export type ShapeStyleEdit = {
   readonly fill?: FillStyleInput;
   /** Cloud is a line style, as in Survey: a Rectangle, an Ellipse or a closed shape takes it (cloud-border.ts). */
   readonly border?: "cloud" | "line";
+  /** What a Line or Arrow has at its ends (line-ends.ts). */
+  readonly ends?: Partial<LineEnds>;
+  /** How a Text box or Callout sets its words. */
+  readonly text?: Pick<TextLook, "weight" | "align">;
   readonly stroke?: { readonly color?: string; readonly weightIn?: number; readonly dash?: readonly number[]; readonly opacity?: number; readonly letters?: string; readonly byLayer?: ByLayerEdit };
 };
 
@@ -48,7 +54,7 @@ export function withShapeStyle(sheet: Sheet, shapeIds: readonly string[], edit: 
   const ids = new Set(shapeIds);
   const targets = sheet.shapes.filter((shape) => ids.has(shape.id));
   if (targets.length === 0) throw new Error("Pick an annotation to style.");
-  if (!edit.fill && !edit.stroke && !edit.border) throw new Error("Say what to change: the fill or the outline.");
+  if (!edit.fill && !edit.stroke && !edit.border && !edit.ends && !edit.text) throw new Error("Say what to change: the fill or the outline.");
   if (targets.some((shape) => isShapeLocked(sheet, shape))) throw new Error("That annotation is on a locked Layer. Unlock it first.");
   if (edit.fill && !targets.some(canFill)) {
     throw new Error("Only a closed annotation takes a fill: a wall, rectangle, circle, cloud or polygon.");
@@ -56,12 +62,17 @@ export function withShapeStyle(sheet: Sheet, shapeIds: readonly string[], edit: 
   if (edit.border === "cloud" && !targets.some(canCloud)) {
     throw new Error("Only a rectangle, a closed shape or an ellipse takes a cloud border.");
   }
+  if (edit.ends && !targets.some((shape) => endsOf(shape))) {
+    throw new Error("Only a line or an arrow takes line ends.");
+  }
   const changed = new Map<string, Shape>();
   for (const shape of targets) {
     let next = shape;
     if (edit.fill && canFill(shape)) next = withFill(next, cleanFillStyle(edit.fill, fillOf(shape), fillDefaults(shape)));
     if (edit.stroke) next = { ...next, stroke: withStroke(next.stroke, edit.stroke) };
     if (edit.border && canCloud(shape)) next = withBorder(next, edit.border);
+    if (edit.ends) next = withEnds(next, edit.ends);
+    if (edit.text && (next.geom.kind === "text" || next.geom.kind === "callout")) next = { ...next, geom: textGeomWithLook(next.geom, edit.text) };
     changed.set(shape.id, next);
   }
   return { ...sheet, shapes: sheet.shapes.map((shape) => changed.get(shape.id) ?? shape) };

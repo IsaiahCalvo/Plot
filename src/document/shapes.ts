@@ -1,4 +1,5 @@
 import { ellipseInBox, ellipseRing, isEllipse, type EllipseGeom } from "./ellipse.ts";
+import { isGridHead, type GridHead } from "./drawing-geometry.ts";
 import { annotationTools } from "./annotationTools.ts";
 import { parsePlacedMark, type PlacedMark } from "./placed-marks.ts";
 import { parseMarkFacts, type MarkFacts } from "./mark-facts.ts";
@@ -43,8 +44,8 @@ export const MIN_SHAPE_IN = 0.08;
 export const MAX_SHAPE_IN = 48;
 export const DEFAULT_WEIGHT_IN = 0.015;
 export const MIN_WEIGHT_IN = 0.004;
-/** Survey's thickest line, 50 pt. */
-export const MAX_WEIGHT_IN = 50 / 72;
+/** Survey's thickest line, 50 pt, on 11x17: the Page is drawn 24/11 the size it prints there. Rounded up a hair, so 50 pt itself always fits. */
+export const MAX_WEIGHT_IN = 1.5152;
 export const DEFAULT_ARROW_IN = 0.18;
 export const DEFAULT_DASH = [0.08, 0.05] as const;
 
@@ -74,10 +75,7 @@ export const HIGHLIGHTER_STROKE: StrokeStyle = {
 
 /** How a head that is on is drawn. Missing means solid, as version 2 drew them. */
 /** `vShape` is Survey's open arrow of two strokes, the one a drawn Arrow starts with. */
-export type HeadStyle = "solid" | "vShape" | "openTriangle" | "openCircle";
-
-/** The heads of an Arrow drawn with the tool: Survey's open arrow at its end. */
-export const DRAWN_HEADS = { start: false, end: true, endStyle: "vShape" } as const;
+export type HeadStyle = "solid" | "vShape" | "openTriangle" | "openCircle" | GridHead;
 
 export type Arrowheads = {
   readonly start: boolean;
@@ -88,7 +86,7 @@ export type Arrowheads = {
 };
 
 export function isHeadStyle(value: unknown): value is HeadStyle {
-  return value === "solid" || value === "vShape" || value === "openTriangle" || value === "openCircle";
+  return value === "solid" || value === "vShape" || value === "openTriangle" || value === "openCircle" || isGridHead(value);
 }
 
 /** `box` fills the box between two corners, as Survey's Ellipse does (ellipse.ts); the rest draw a true circle. */
@@ -108,6 +106,8 @@ export type LineGeom = {
   readonly a: Point;
   readonly b: Point;
   readonly mid: Point | null;
+  /** Survey's bend: the line curves through `mid`. Absent: `mid` is a corner. */
+  readonly curved?: true;
   readonly aGlue?: LineGlue;
   readonly bGlue?: LineGlue;
 };
@@ -117,6 +117,8 @@ export type ArrowGeom = {
   readonly a: Point;
   readonly b: Point;
   readonly mid: Point | null;
+  /** Survey's bend: the shaft curves through `mid`. Absent: `mid` is a corner. */
+  readonly curved?: true;
   readonly heads: Arrowheads;
   readonly aGlue?: LineGlue;
   readonly bGlue?: LineGlue;
@@ -216,7 +218,7 @@ export type TextGeom = {
   /** Its own type size, canvas points (text-size.ts). Absent: 9.82 canvas pt (SHAPE_TEXT_PT), as every Text box saved before UI audit 21. */
   readonly sizePt?: number;
   /** Where the words sit. Absent: centered when it has a size (a closet's tag, "MDF (120)"), else left (text-size.ts `textCentered`). */
-  readonly align?: "left" | "center";
+  readonly align?: TextSide;
   /** "regular": a plan note's plain face, as Schneider sets it (UI audit 22). Absent: bold, as every box saved before and a closet's tag. */
   readonly weight?: "regular";
   /**
@@ -232,6 +234,12 @@ export type TextGeom = {
   /** With `face`: the words lean, as the page set them. */
   readonly italic?: true;
 };
+
+export type TextSide = "left" | "center" | "right";
+
+export function isTextSide(value: unknown): value is TextSide {
+  return value === "left" || value === "center" || value === "right";
+}
 
 export type TextFace = "regular" | "bold" | "narrow";
 const TEXT_FACES: readonly TextFace[] = ["regular", "bold", "narrow"];
@@ -266,6 +274,8 @@ export type CalloutGeom = {
   readonly sizePt?: number;
   /** "regular": a plan note's plain face (UI audit 22). Absent: bold, as every Callout saved before. */
   readonly weight?: "regular";
+  /** Which side of the box the words keep to. Absent: left. */
+  readonly align?: TextSide;
 };
 
 export type ShapeGeom =
@@ -434,11 +444,64 @@ export function geomBox(geom: ShapeGeom): Box {
   };
 }
 
+const CURVE_STEPS = 32;
+
+/**
+ * The points a Line or an Arrow runs through. A curved one is Survey's quadratic that passes
+ * through its middle point (lineGeometry.js `getCurvedPath`), as fine chords, so the desk, the
+ * PDF, picks and trims all read the same line.
+ */
+export function lineRun(geom: LineGeom | ArrowGeom): Point[] {
+  const { a, b, mid } = geom;
+  if (!mid) return [a, b];
+  if (!geom.curved) return [a, mid, b];
+  const c = { xIn: 2 * mid.xIn - (a.xIn + b.xIn) / 2, yIn: 2 * mid.yIn - (a.yIn + b.yIn) / 2 };
+  const at = (t: number): Point => ({
+    xIn: (1 - t) * (1 - t) * a.xIn + 2 * (1 - t) * t * c.xIn + t * t * b.xIn,
+    yIn: (1 - t) * (1 - t) * a.yIn + 2 * (1 - t) * t * c.yIn + t * t * b.yIn,
+  });
+  return [a, ...Array.from({ length: CURVE_STEPS - 1 }, (_, i) => at((i + 1) / CURVE_STEPS)), b];
+}
+
+/** The point an arrowhead is aimed from at each end: the run's next point, or, on a curve, back along the curve's own lean. */
+export function headFrom(geom: LineGeom | ArrowGeom, end: ShapeEnd): Point {
+  const { a, b, mid } = geom;
+  const to = end === "b" ? b : a;
+  const other = end === "b" ? a : b;
+  if (!mid) return other;
+  if (!geom.curved) return mid;
+  const cx = 2 * mid.xIn - (a.xIn + b.xIn) / 2;
+  const cy = 2 * mid.yIn - (a.yIn + b.yIn) / 2;
+  const lean = Math.hypot(cx - to.xIn, cy - to.yIn);
+  if (lean < 1e-9) return other;
+  const far = Math.max(Math.hypot(a.xIn - b.xIn, a.yIn - b.yIn), lean);
+  return { xIn: to.xIn + ((cx - to.xIn) / lean) * far, yIn: to.yIn + ((cy - to.yIn) / lean) * far };
+}
+
+/** A run cut `d` short of its last point, following the run, so an arrowhead sits on the end of a curve. */
+export function runShortOfEnd(run: readonly Point[], d: number): Point[] {
+  const out = [...run];
+  let left = d;
+  while (out.length >= 2) {
+    const to = out[out.length - 1]!;
+    const from = out[out.length - 2]!;
+    const len = Math.hypot(to.xIn - from.xIn, to.yIn - from.yIn);
+    if (len > left || out.length === 2) {
+      const t = len > 0 ? Math.max(0, 1 - left / len) : 0;
+      out[out.length - 1] = { xIn: from.xIn + (to.xIn - from.xIn) * t, yIn: from.yIn + (to.yIn - from.yIn) * t };
+      return out;
+    }
+    left -= len;
+    out.pop();
+  }
+  return out;
+}
+
 export function geomPoints(geom: ShapeGeom): Point[] {
   switch (geom.kind) {
     case "line":
     case "arrow":
-      return geom.mid ? [geom.a, geom.mid, geom.b] : [geom.a, geom.b];
+      return lineRun(geom);
     case "polyline":
       return [...geom.points];
     case "rectangle":
@@ -496,7 +559,8 @@ export function geomSegments(geom: ShapeGeom): [Point, Point][] {
     return ring.map((point, index): [Point, Point] => [point, ring[(index + 1) % ring.length]!]);
   }
   if (geom.kind === "line" || geom.kind === "arrow") {
-    return geom.mid ? [[geom.a, geom.mid], [geom.mid, geom.b]] : [[geom.a, geom.b]];
+    const run = lineRun(geom);
+    return run.slice(1).map((point, index): [Point, Point] => [run[index]!, point]);
   }
   if (geom.kind === "polyline" && hasArcs(geom)) {
     // Arcs as fine chords, for picks, trims and fences; snaps read the true arcs (snap.ts).
@@ -576,6 +640,16 @@ export function calloutAnchor(geom: CalloutGeom): Point {
   return { xIn: x, yIn: y };
 }
 
+/** The box a Text or a Callout's words sit in, without its arrow. */
+export function textBoxOf(geom: TextGeom | CalloutGeom): Box {
+  return { xIn: geom.origin.xIn, yIn: geom.origin.yIn, widthIn: geom.widthIn, heightIn: geom.heightIn };
+}
+
+/** A Callout whose words' box is `box`: the tips and bends stay where they are, as in Survey. */
+export function calloutWithBox(geom: CalloutGeom, box: Box): CalloutGeom {
+  return fitTextGeom({ ...geom, origin: { xIn: box.xIn, yIn: box.yIn }, widthIn: Math.max(MIN_SHAPE_IN, box.widthIn), heightIn: Math.max(MIN_SHAPE_IN, box.heightIn) });
+}
+
 /**
  * Every leader a Callout draws, each a run from its tip, through its bend point if it has one, to the
  * box edge nearest that bend or tip: its first leader, then each of `more`. The desk, the PDF and
@@ -616,8 +690,8 @@ export function calloutKnee(geom: CalloutGeom): Point | null {
 /** The box a Shape shows in: a turned label's turned words, else its own box. A pick's frame and its grips read it (UI audit 13). */
 export function shownBox(shape: Shape): Box {
   const geom = shape.geom;
-  if (geom.kind === "image" && shape.turnDeg) {
-    const pts = imageCorners(shape);
+  if (turnsAsBox(shape)) {
+    const pts = boxTurnCorners(shape);
     const xs = pts.map((p) => p.xIn);
     const ys = pts.map((p) => p.yIn);
     return { xIn: Math.min(...xs), yIn: Math.min(...ys), widthIn: Math.max(...xs) - Math.min(...xs), heightIn: Math.max(...ys) - Math.min(...ys) };
@@ -629,13 +703,24 @@ export function shownBox(shape: Shape): Box {
   return { xIn: Math.min(...xs), yIn: Math.min(...ys), widthIn: Math.max(...xs) - Math.min(...xs), heightIn: Math.max(...ys) - Math.min(...ys) };
 }
 
-/** The four corners of a Picture Shape on the paper, turned about its center by `turnDeg`. */
-export function imageCorners(shape: Shape): [Point, Point, Point, Point] {
-  const geom = shape.geom as ImageGeom;
-  const corners = rectCorners(geom.a, geom.b);
+/** A Picture or a Text box that stands turned: it keeps its upright box and turns about its middle by `turnDeg`. */
+export function turnsAsBox(shape: Shape): shape is Shape & { readonly geom: ImageGeom | TextGeom; readonly turnDeg: number } {
+  return Boolean(shape.turnDeg) && (shape.geom.kind === "image" || isBoxedText(shape.geom));
+}
+
+/** A Text box typed in Plot. One line lifted off a page (Detach) turns about its first letter instead (`rotDeg`). */
+function isBoxedText(geom: ShapeGeom): geom is TextGeom {
+  return geom.kind === "text" && !geom.face;
+}
+
+/** The four corners of a Picture or a Text box on the paper, turned about its center by `turnDeg`. */
+export function boxTurnCorners(shape: Shape): [Point, Point, Point, Point] {
+  const geom = shape.geom as ImageGeom | TextGeom;
+  const [a, b] = geom.kind === "text" ? [geom.origin, { xIn: geom.origin.xIn + geom.widthIn, yIn: geom.origin.yIn + geom.heightIn }] : [geom.a, geom.b];
+  const corners = rectCorners(a, b);
   const deg = shape.turnDeg ?? 0;
   if (!deg) return corners;
-  const center = { xIn: (geom.a.xIn + geom.b.xIn) / 2, yIn: (geom.a.yIn + geom.b.yIn) / 2 };
+  const center = { xIn: (a.xIn + b.xIn) / 2, yIn: (a.yIn + b.yIn) / 2 };
   return corners.map((p) => turnPoint(p, deg, center)) as [Point, Point, Point, Point];
 }
 
@@ -807,10 +892,10 @@ export function requireViewportPoint(sheet: Sheet, point: Point, label: string):
   return requireViewportDrop(sheet, point.xIn, point.yIn, label);
 }
 
-/** Whether `point` lies inside a closed Shape, honoring a rotated Picture's `turnDeg`. */
+/** Whether `point` lies inside a closed Shape, honoring a turned Picture's or Text box's `turnDeg`. */
 export function shapeContainsPoint(shape: Shape, point: Point): boolean {
-  if (shape.geom.kind === "image" && shape.turnDeg) {
-    return pointInsidePolygon(point, imageCorners(shape));
+  if (turnsAsBox(shape)) {
+    return pointInsidePolygon(point, boxTurnCorners(shape));
   }
   return geomContainsPoint(shape.geom, point);
 }
@@ -852,8 +937,8 @@ export function distanceToShape(point: Point, shape: Shape): number {
   if (geom.kind === "curve") {
     return distanceToPolyline(point, flattenCubics(geom.cubics));
   }
-  if (geom.kind === "image" && shape.turnDeg) {
-    const corners = imageCorners(shape);
+  if (turnsAsBox(shape)) {
+    const corners = boxTurnCorners(shape);
     if (pointInsidePolygon(point, corners)) return 0;
     const segs: [Point, Point][] = [
       [corners[0], corners[1]],
@@ -1271,18 +1356,19 @@ function geomCenter(geom: ShapeGeom): Point {
 /**
  * Rotate about the Shape's own center. A Rectangle becomes the closed Polyline
  * of its rotated corners; a Picture orbits `about` and keeps its angle in
- * `turnDeg`. A Text box and a Callout box stay axis-aligned in printed space:
- * about their own middle they are left alone, and about another point they ride
- * round it, still level.
+ * `turnDeg`. A level Text box and a Callout box stay level when a pick or the
+ * plan turns: about their own middle they are left alone, and about another
+ * point they ride round it. `words` turns a Text box itself, as Survey's rotate
+ * handle does; one already turned keeps its angle to the rest from then on.
  */
-export function rotateShapeAbout(shape: Shape, deg: number, center?: Point): Shape {
+export function rotateShapeAbout(shape: Shape, deg: number, center?: Point, words = false): Shape {
   requireFinite(deg, "Rotation");
   const about = center ?? geomCenter(shape.geom);
   // The pin stays on its spot of the Shape: it turns with the points (Visio's LocPin).
-  return carryPin(shape, turnShapeGeom(shape, deg, about), (point) => turnPoint(point, deg, about));
+  return carryPin(shape, turnShapeGeom(shape, deg, about, words), (point) => turnPoint(point, deg, about));
 }
 
-function turnShapeGeom(shape: Shape, deg: number, about: Point): Shape {
+function turnShapeGeom(shape: Shape, deg: number, about: Point, words = false): Shape {
   const rad = (deg * Math.PI) / 180;
   const cos = Math.cos(rad);
   const sin = Math.sin(rad);
@@ -1290,7 +1376,8 @@ function turnShapeGeom(shape: Shape, deg: number, about: Point): Shape {
     xIn: about.xIn + (point.xIn - about.xIn) * cos - (point.yIn - about.yIn) * sin,
     yIn: about.yIn + (point.xIn - about.xIn) * sin + (point.yIn - about.yIn) * cos,
   });
-  if (shape.geom.kind === "text" || shape.geom.kind === "callout") {
+  const boxTurns = shape.geom.kind === "image" || (isBoxedText(shape.geom) && (words || Boolean(shape.turnDeg)));
+  if (!boxTurns && (shape.geom.kind === "text" || shape.geom.kind === "callout")) {
     // Its words stay level, but in a pick that turns about another point it rides round with the rest
     // (PowerPoint and Survey keep each thing's place in the turned frame); left behind, the pick came apart.
     const box = geomBox(shape.geom);
@@ -1300,8 +1387,8 @@ function turnShapeGeom(shape: Shape, deg: number, about: Point): Shape {
     const dy = to.yIn - middle.yIn;
     return Math.hypot(dx, dy) < 1e-9 ? shape : translateShape(shape, dx, dy);
   }
-  if (shape.geom.kind === "image") {
-    // A Picture keeps its unrotated box centered at its orbiting middle and stores its rotation in `turnDeg` (#590).
+  if (boxTurns) {
+    // A Picture or a Text box keeps its unrotated box centered at its orbiting middle and stores its rotation in `turnDeg` (#590).
     const middle = geomCenter(shape.geom);
     const to = turn(middle);
     const dx = to.xIn - middle.xIn;
@@ -1324,6 +1411,7 @@ export function keepsTurn(geom: ShapeGeom): boolean {
   return (
     geom.kind === "rectangle" ||
     geom.kind === "image" ||
+    isBoxedText(geom) ||
     geom.kind === "polyline" ||
     geom.kind === "pen" ||
     geom.kind === "curve" ||
@@ -1493,9 +1581,9 @@ export function moveShapesOn(sheet: Sheet, shapeIds: readonly string[], dxIn: nu
   return { ...sheet, shapes: sheet.shapes.map((shape) => (wanted.has(shape.id) ? translateShape(shape, dxIn, dyIn) : shape)) };
 }
 
-export function resizeShapeOn(sheet: Sheet, shapeId: string, box: Box): Sheet {
+export function resizeShapeOn(sheet: Sheet, shapeId: string, box: Box, words = false): Sheet {
   requireSize(Math.max(box.widthIn, MIN_SHAPE_IN), Math.max(box.heightIn, MIN_SHAPE_IN), "Annotation");
-  return replaceShape(sheet, shapeId, (shape) => resizeInFrame(shape, box));
+  return replaceShape(sheet, shapeId, (shape) => (words && shape.geom.kind === "callout" ? { ...shape, geom: calloutWithBox(shape.geom, box) } : resizeInFrame(shape, box)));
 }
 
 /**
@@ -1510,13 +1598,13 @@ export function resizeInFrame(shape: Shape, box: Box): Shape {
   const middle = frameMiddle(shapeFrame(shape));
   const upright = rotateShapeAbout(shape, -deg, middle);
   const fitted = fitShapeToBox(upright, box);
-  const back = rotateShapeAbout(fitted, deg, { xIn: box.xIn + box.widthIn / 2, yIn: box.yIn + box.heightIn / 2 });
+  const back = rotateShapeAbout(fitted, deg, { xIn: box.xIn + box.widthIn / 2, yIn: box.yIn + box.heightIn / 2 }, true);
   // A Symbol's turn lives on its axes; the rest carry it as `turnDeg`, which the round trip restored.
   return back;
 }
 
 export function rotateShapeOn(sheet: Sheet, shapeId: string, deg: number, center?: Point): Sheet {
-  return replaceShape(sheet, shapeId, (shape) => rotateShapeAbout(shape, deg, center));
+  return replaceShape(sheet, shapeId, (shape) => rotateShapeAbout(shape, deg, center, true));
 }
 
 export function scaleShapeOn(sheet: Sheet, shapeId: string, ratio: number, origin: Point): Sheet {
@@ -1738,10 +1826,11 @@ function parseGeom(value: unknown): ShapeGeom {
     const a = requirePoint(value.a, "Annotation start");
     const b = requirePoint(value.b, "Annotation end");
     const mid = value.mid == null ? null : requirePoint(value.mid, "Annotation bend");
+    const curved = value.curved === true && mid ? { curved: true as const } : {};
     if (value.kind === "arrow") {
-      return { kind: "arrow", a, b, mid, heads: parseHeads(value.heads), ...parseGlue("aGlue", value.aGlue), ...parseGlue("bGlue", value.bGlue) };
+      return { kind: "arrow", a, b, mid, ...curved, heads: parseHeads(value.heads), ...parseGlue("aGlue", value.aGlue), ...parseGlue("bGlue", value.bGlue) };
     }
-    return { kind: "line", a, b, mid, ...parseGlue("aGlue", value.aGlue), ...parseGlue("bGlue", value.bGlue) };
+    return { kind: "line", a, b, mid, ...curved, ...parseGlue("aGlue", value.aGlue), ...parseGlue("bGlue", value.bGlue) };
   }
   if (value.kind === "polyline") {
     if (!Array.isArray(value.points) || value.points.length < 2) {
@@ -1856,6 +1945,7 @@ function parseGeom(value: unknown): ShapeGeom {
         ...keep,
         ...(parseTextSize(value.sizePt) !== null ? { sizePt: parseTextSize(value.sizePt) as number } : {}),
         ...(value.weight === "regular" ? { weight: "regular" as const } : {}),
+        ...(value.align === "center" || value.align === "right" ? { align: value.align } : {}),
       });
     }
     // Words lifted off a page (Detach) keep the page's own small sizes, down to 3 pt.
@@ -1866,7 +1956,7 @@ function parseGeom(value: unknown): ShapeGeom {
     const rot = face.face && typeof value.rotDeg === "number" && Number.isFinite(value.rotDeg) && value.rotDeg !== 0 ? { rotDeg: value.rotDeg } : {};
     const family = face.face && TEXT_FAMILIES.includes(value.family as TextFamily) ? { family: value.family as TextFamily } : {};
     const italic = face.face && value.italic === true ? { italic: true as const } : {};
-    const align = !face.face && (value.align === "left" || value.align === "center") ? { align: value.align as "left" | "center" } : {};
+    const align = !face.face && isTextSide(value.align) ? { align: value.align } : {};
     const weight = !face.face && value.weight === "regular" ? { weight: "regular" as const } : {};
     return fitTextGeom<TextGeom>({ kind: "text", origin, widthIn, heightIn, text, ...keep, ...sizePt, ...align, ...weight, ...face, ...rot, ...family, ...italic });
   }

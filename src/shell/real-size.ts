@@ -1,3 +1,4 @@
+import { setWeightPaper } from "../document/line-weight.ts";
 import { CANVAS_TO_11X17 } from "../document/paper-tokens.ts";
 import type { PlotDocument } from "../document/model.ts";
 
@@ -16,9 +17,10 @@ export function printedPerCanvas(printPaper: PlotDocument["printPaper"]): number
   return printPaper === "ansiB" ? 1 / CANVAS_TO_11X17 : 1;
 }
 
-/** The job's print paper, told by every paint of the panel the zoom button stands in. */
+/** The job's print paper, told by every paint. Line thickness reads in the same printed points. */
 export function setRealSize(printPaper: PlotDocument["printPaper"]): void {
   perCanvas = printedPerCanvas(printPaper);
+  setWeightPaper(perCanvas);
 }
 
 /** The camera's zoom as the share of real size he reads (1 is 100%). */

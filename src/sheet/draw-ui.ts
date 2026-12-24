@@ -1,4 +1,5 @@
 import { isShapeLocked } from "../document/mark-facts.ts";
+import { hasSolidMiddle } from "../document/shape-outline.ts";
 import { planTextNow } from "../document/plan-text-read.ts";
 import { endTangent, hasArcs, polylineSvgPath, tangentBulge } from "../document/polyline-arcs.ts";
 import { polylineDraft, setPolylineArc } from "./polyline-command.ts";
@@ -15,8 +16,9 @@ import { selectionItems, type PickItem } from "../document/select.ts";
 
 import { viewportBoxInches } from "../document/sheet.ts";
 import { apertureInches, snapOverride, snapPoint, type SnapAxis, type SnapHit } from "../document/snap.ts";
-import { calloutAnchor, calloutLeaderRuns, DEFAULT_ARROW_IN, DEFAULT_WEIGHT_IN, defaultStroke, DRAWN_HEADS, geomSegments, isClosedGeom, shapeTurnDeg, textCorners } from "../document/shapes.ts";
+import { calloutAnchor, calloutKnee, headFrom, lineRun, runShortOfEnd, calloutLeaderRuns, textBoxOf, DEFAULT_ARROW_IN, DEFAULT_WEIGHT_IN, defaultStroke, geomSegments, isClosedGeom, shapeTurnDeg, textCorners } from "../document/shapes.ts";
 import { drawnDash } from "../document/dash-presets.ts";
+import { END_TOOLS, headsOf } from "../document/line-ends.ts";
 import { paintForTool } from "../document/tool-settings.ts";
 import { toolSettings } from "./tool-settings-client.ts";
 import { ellipseInBox, squareBoxEnd } from "../document/ellipse.ts";
@@ -35,20 +37,21 @@ import { boxCorners, linkLines, stickyFigure } from "../document/placed-marks.ts
 import { textBackgroundOf, textBordered } from "../document/text-background.ts";
 import { osmCreditSvg, shapeFillSvg } from "../document/print-fill.ts";
 import { shapesUnderWalls } from "../document/fill-paint.ts";
-import { textCentered, textRegular } from "../document/text-size.ts";
+import { textCentered, textRegular, textSideOf } from "../document/text-size.ts";
 import { SHAPE_TEXT_COLOR, SHAPE_TEXT_LINE_IN, SHAPE_TEXT_PAD_X_IN, SHAPE_TEXT_PAD_Y_IN, SHAPE_TEXT_PT } from "../document/print-text.ts";
 import {
   bodyInsetIn,
   CALLOUT_HEAD_WEIGHT_IN,
   dragOutPassesGate,
+  gridHeadInk,
   headSizeIn,
-  insetEnd,
+  isGridHead,
   screenPxToUserUnits,
   openHeadPoints,
   solidHeadPoints,
   type DragOutTool,
 } from "../document/drawing-geometry.ts";
-import { frameMiddle, isTurnedRectangle, shapeBox, shapeFrame, type Box, type HeadStyle } from "../document/shapes.ts";
+import { frameMiddle, isTurnedRectangle, shapeBox, shapeFrame, type Arrowheads, type Box, type HeadStyle } from "../document/shapes.ts";
 import { PX_PER_IN } from "./camera.ts";
 import { isEditingText } from "./text-edit.ts";
 import {
@@ -174,7 +177,7 @@ export type DrawCommit =
   | { readonly type: "drawZoneDivider"; readonly a: Point; readonly b: Point }
   | { readonly type: "drawMatchLine"; readonly a: Point; readonly b: Point }
   | { readonly type: "drawWalls"; readonly points: readonly Point[]; readonly closed: boolean; readonly thicknessIn: number | null }
-  | { readonly type: "drawArrow"; readonly a: Point; readonly b: Point; readonly stroke: StrokeStyle; readonly heads: typeof DRAWN_HEADS }
+  | { readonly type: "drawArrow"; readonly a: Point; readonly b: Point; readonly stroke: StrokeStyle; readonly heads: Arrowheads }
   | { readonly type: "drawPolyline"; readonly points: readonly Point[]; readonly stroke: StrokeStyle; readonly bulges?: readonly number[] }
   | { readonly type: "drawPolygon"; readonly points: readonly Point[]; readonly stroke: StrokeStyle; readonly traceAxisDeg?: number }
   | { readonly type: "drawRectangle"; readonly a: Point; readonly b: Point; readonly stroke: StrokeStyle; readonly turnDeg?: number }
@@ -851,6 +854,12 @@ function headSizeFor(from: Point, to: Point, weightIn: number, zoom: number): nu
 
 function arrowHead(from: Point, to: Point, weightIn: number, px: number, color: string, zoom: number, style: HeadStyle = "solid"): string {
   const angle = Math.atan2(to.yIn - from.yIn, to.xIn - from.xIn);
+  if (isGridHead(style)) {
+    const ink = gridHeadInk(style, { at: to, angleRad: angle, weightIn, lengthIn: Math.hypot(to.xIn - from.xIn, to.yIn - from.yIn) });
+    const line = `stroke="${escapeAttr(color)}" stroke-width="${Math.max(weightIn * px, screenFloor(zoom, 1))}"`;
+    if (ink.kind === "circle") return `<circle class="shape-head" cx="${ink.center.xIn * px}" cy="${ink.center.yIn * px}" r="${ink.r * px}" fill="none" ${line} />`;
+    return `<path class="shape-head" d="${pathFromPoints(ink.points, px, ink.closed)}" ${ink.fill ? `fill="${escapeAttr(color)}"` : `fill="none" ${line}`} />`;
+  }
   const size = headSizeFor(from, to, weightIn, zoom);
   if (style === "openCircle") {
     const width = Math.max(weightIn * px, screenFloor(zoom, 1));
@@ -870,15 +879,6 @@ function arrowHead(from: Point, to: Point, weightIn: number, px: number, color: 
     return `<polygon class="shape-head" points="${points}" fill="none" stroke="${escapeAttr(color)}" stroke-width="${width}" stroke-linejoin="round" />`;
   }
   return `<polygon class="shape-head" points="${points}" fill="${escapeAttr(color)}" />`;
-}
-
-/** Where the shaft stops so it does not stab through the head. Spec 4.6. */
-function shaftEnd(from: Point, to: Point, weightIn: number, zoom: number, headed: boolean, style: HeadStyle = "solid"): Point {
-  if (!headed) {
-    return to;
-  }
-  const size = headSizeFor(from, to, weightIn, zoom);
-  return insetEnd(from, to, bodyInsetIn(style, weightIn, size));
 }
 
 function pathFromPoints(points: readonly Point[], px: number, closed: boolean): string {
@@ -908,31 +908,29 @@ function letteredSvg(layout: LetterLayout, attrs: string, color: string, px: num
 export function svgForShape(shape: Shape, px: number, selected: boolean, zoom = 1, withHandles = selected): string {
   const geom = shape.geom;
   const attrs = `${strokeAttrs(shape.stroke, px, INK_ZOOM, true)} class="shape-stroke" data-paper-weight="${shape.stroke.weightIn}"`;
-  const fillHit = isClosedGeom(geom) ? `fill="transparent"` : `fill="none"`;
+  // A hollow mark is picked by its line, as in Survey; once picked, a drag from its middle moves it.
+  const fillHit = isClosedGeom(geom) && (selected || shape.wipeout || hasSolidMiddle(shape)) ? `fill="transparent"` : `fill="none"`;
   const hit = `${fillHit} stroke="transparent" stroke-width="${hitStrokeUnits(zoom, shape.stroke.weightIn)}" stroke-linecap="round" stroke-linejoin="round"`;
   let visible = "";
   let extras = "";
   if (geom.kind === "line" || geom.kind === "arrow") {
-    const pts = geom.mid ? [geom.a, geom.mid, geom.b] : [geom.a, geom.b];
+    const pts = lineRun(geom);
     const headed: { start: boolean; end: boolean; startStyle?: HeadStyle; endStyle?: HeadStyle } =
       geom.kind === "arrow" ? geom.heads : { start: false, end: false };
     // The shaft stops short of a head, so the head reads as an end and not as a
     // triangle with a line through it. Spec 4.6.
-    const drawn = [...pts];
-    const beforeEnd = drawn[drawn.length - 2]!;
-    drawn[drawn.length - 1] = shaftEnd(beforeEnd, drawn[drawn.length - 1]!, shape.stroke.weightIn, INK_ZOOM, headed.end, headed.endStyle);
-    drawn[0] = shaftEnd(drawn[1]!, drawn[0]!, shape.stroke.weightIn, INK_ZOOM, headed.start, headed.startStyle);
+    const inset = (end: "a" | "b", on: boolean, style?: HeadStyle): number =>
+      on ? bodyInsetIn(style ?? "solid", shape.stroke.weightIn, headSizeFor(headFrom(geom, end), geom[end], shape.stroke.weightIn, INK_ZOOM), distance(headFrom(geom, end), geom[end])) : 0;
+    const drawn = runShortOfEnd(runShortOfEnd(pts, inset("b", headed.end, headed.endStyle)).reverse(), inset("a", headed.start, headed.startStyle)).reverse();
     const lettered = geom.kind === "line" ? letterLayoutOf(shape) : null;
     visible = lettered ? letteredSvg(lettered, attrs, shape.stroke.color, px) : `<path ${attrs} d="${pathFromPoints(drawn, px, false)}" />`;
     extras = `<path ${hit} d="${pathFromPoints(pts, px, false)}" />`;
     if (geom.kind === "arrow") {
-      const last = pts[pts.length - 2];
-      if (last && geom.heads.end) {
-        extras += arrowHead(last, geom.b, shape.stroke.weightIn, px, shape.stroke.color, INK_ZOOM, geom.heads.endStyle);
+      if (geom.heads.end) {
+        extras += arrowHead(headFrom(geom, "b"), geom.b, shape.stroke.weightIn, px, shape.stroke.color, INK_ZOOM, geom.heads.endStyle);
       }
       if (geom.heads.start) {
-        const next = pts[1] ?? geom.b;
-        extras += arrowHead(next, geom.a, shape.stroke.weightIn, px, shape.stroke.color, INK_ZOOM, geom.heads.startStyle);
+        extras += arrowHead(headFrom(geom, "a"), geom.a, shape.stroke.weightIn, px, shape.stroke.color, INK_ZOOM, geom.heads.startStyle);
       }
     }
   } else if (geom.kind === "polyline" && geom.region === "hatch") {
@@ -997,12 +995,14 @@ export function svgForShape(shape: Shape, px: number, selected: boolean, zoom = 
     const y = geom.origin.yIn * px;
     const w = geom.widthIn * px;
     const h = geom.heightIn * px;
+    const deg = shapeTurnDeg(shape);
+    const tf = deg ? ` transform="rotate(${deg} ${x + w / 2} ${y + h / 2})"` : "";
     // White with border and Border only draw the outline; None and White draw none.
-    visible = textBordered(geom) ? `<rect ${attrs} x="${x}" y="${y}" width="${w}" height="${h}" />` : "";
+    visible = textBordered(geom) ? `<rect ${attrs} x="${x}" y="${y}" width="${w}" height="${h}"${tf} />` : "";
     // A label turned up a wire (Detach) is hit by its turned box, as it shows.
     extras = geom.kind === "text" && geom.face && geom.rotDeg
       ? `<path ${hit} d="${pathFromPoints(textCorners(geom), px, true)}" />`
-      : `<rect ${hit} x="${x}" y="${y}" width="${w}" height="${h}" />`;
+      : `<rect ${hit} x="${x}" y="${y}" width="${w}" height="${h}"${tf} />`;
     if (geom.kind === "callout") {
       // Survey's callout: tip, one bend point, then the box edge nearest the bend. Each extra arrow alike.
       for (const run of calloutLeaderRuns(geom)) {
@@ -1067,10 +1067,12 @@ export function svgForHandles(shape: Shape, px: number, zoom: number): string {
   }
   // Survey: the box and its handles turn with the Shape (shapeFrame), drawn upright and turned as one.
   const shapeTurn = shapeFrame(shape);
-  const box = shapeTurn.box;
+  const boxMode = isBoxMode(shape.id, startsOnBox(shape));
+  // A Callout's box handles sit on its words' box, not on the box round its arrow (Survey).
+  const box = geom.kind === "callout" && !boxMode ? textBoxOf(geom) : shapeTurn.box;
   const turn = shapeTurn.deg ? { deg: shapeTurn.deg, ...frameMiddle(shapeTurn) } : null;
   const pin = shapePin(shape);
-  const handles = handlesForShape({ shape, box, zoom, boxMode: isBoxMode(shape.id, startsOnBox(shape)), pin });
+  const handles = handlesForShape({ shape, box, zoom, boxMode, pin });
   const picked = pickedVertex();
   const pickedId = picked?.shapeId === shape.id ? `v${picked.index}` : null;
   const padPx = gripPadPx(handles, zoom);
@@ -1080,7 +1082,7 @@ export function svgForHandles(shape: Shape, px: number, zoom: number): string {
   const own = (handle: Handle): string => `data-handle="${handle.id}" data-handle-shape="${escapeAttr(shape.id)}"`;
   const kitMarks = kit.length > 0 ? kitSvg({ handles: kit, box, px, zoom, own, frame: shape.geom.kind !== "rectangle" && !isTurnedRectangle(shape), turn }) : "";
   const marks = rest.map((handle) => svgForHandle(shape.id, handle, px, zoom, handle.id === pickedId, padPx)).join("");
-  // A Line's or Arrow's middle grip moves it (Alt bends it), so its pointer says move, not add.
+  // A Line's or Arrow's middle dot bends it into a curve, as in Survey, so it shows no +.
   const midMoves = geom.kind === "line" || geom.kind === "arrow" ? " data-mid-moves" : geom.kind === "callout" ? " data-callout-grips" : "";
   return `<g class="handle-layer" data-handle-layer="${escapeAttr(shape.id)}"${midMoves}>${kitMarks}${marks}</g>`;
 }
@@ -1301,12 +1303,15 @@ export function renderTextLayerHtml(input: {
       const sized = !lifted && geom.sizePt ? `;font-size:${(geom.sizePt / 9.75) * 13}px` : "";
       // A Text box's words in the colour set on it, as the PDF prints them. Navy is the Sheet's own text ink.
       const inked = !lifted && geom.kind === "text" && shape.stroke.color.toLowerCase() !== SHAPE_TEXT_COLOR ? `;color:${escapeAttr(shape.stroke.color)}` : "";
-      const tag = !lifted && textCentered(geom) ? ";text-align:center;display:flex;align-items:center;justify-content:center" : "";
+      const side = textSideOf(geom);
+      const tag = lifted || side === "left" ? "" : textCentered(geom) ? ";text-align:center;display:flex;align-items:center;justify-content:center" : `;text-align:${side}`;
+      // A Text box turned by its handle turns about its middle, box and words as one (Survey).
+      const turned = !lifted && shapeTurnDeg(shape) ? `;transform:rotate(${shapeTurnDeg(shape)}deg)` : "";
       // The words take the outline's opacity, as the PDF prints them (UI audit 21).
       const see = shape.stroke.opacity !== undefined && shape.stroke.opacity < 1 ? ` data-see style="--text-opacity:${shape.stroke.opacity}"` : "";
       // A plan note set regular, as the PDF sets it (UI audit 22).
       const weight = textRegular(geom) ? ` data-weight="regular"` : "";
-      return `<div class="shape-text ${selected.has(shape.id) ? "is-selected" : ""}"${geom.kind === "text" ? " data-plan-words" : ""} data-bg="${textBackgroundOf(geom)}"${face}${weight} data-text-shape="${escapeAttr(shape.id)}" style="left:${geom.origin.xIn * input.pxPerIn}px;top:${geom.origin.yIn * input.pxPerIn}px;width:${geom.widthIn * input.pxPerIn}px;height:${geom.heightIn * input.pxPerIn}px${lifted}${sized}${inked}${tag}${fadeCss(deskFade(shape.layerId))}"><div class="shape-text-body"${see}>${escapeHtml(geom.text)}</div></div>`;
+      return `<div class="shape-text ${selected.has(shape.id) ? "is-selected" : ""}"${geom.kind === "text" ? " data-plan-words" : ""} data-bg="${textBackgroundOf(geom)}"${face}${weight} data-text-shape="${escapeAttr(shape.id)}" style="left:${geom.origin.xIn * input.pxPerIn}px;top:${geom.origin.yIn * input.pxPerIn}px;width:${geom.widthIn * input.pxPerIn}px;height:${geom.heightIn * input.pxPerIn}px${lifted}${sized}${inked}${tag}${turned}${fadeCss(deskFade(shape.layerId))}"><div class="shape-text-body"${see}>${escapeHtml(geom.text)}</div></div>`;
     })
     .join("");
   return `<div class="text-layer" data-text-layer>${boxes}</div>`;
@@ -1401,6 +1406,19 @@ function sheetScaleOf(sheet: Sheet): number | null {
 const CALLOUT_BOX_IN = { widthIn: 120 / 72, heightIn: 32 / 72 };
 const CALLOUT_CLEAR_IN = 10 / 72;
 
+/** Survey's new callout bends once, this far from the tip toward the middle of its words. */
+const CALLOUT_KNEE_IN = 40 / 72;
+
+/** Where a new Callout's leader bends, or nothing when the words sit too close for a bend. */
+export function calloutKneeAt(tip: Point, origin: Point): { knee?: Point } {
+  const dx = origin.xIn + CALLOUT_BOX_IN.widthIn / 2 - tip.xIn;
+  const dy = origin.yIn + CALLOUT_BOX_IN.heightIn / 2 - tip.yIn;
+  const far = Math.hypot(dx, dy);
+  if (far < 1e-6) return {};
+  const knee = { xIn: tip.xIn + (dx / far) * CALLOUT_KNEE_IN, yIn: tip.yIn + (dy / far) * CALLOUT_KNEE_IN };
+  return calloutKnee({ kind: "callout", tip, knee, origin, ...CALLOUT_BOX_IN, text: "" }) ? { knee } : {};
+}
+
 /** The box's two corners for a drag from the tip to `to`. Where it would cover the tip it slides out by the nearest side. */
 export function calloutBoxAt(tip: Point, to: Point): { a: Point; b: Point } {
   const left = tip.xIn - CALLOUT_BOX_IN.widthIn - CALLOUT_CLEAR_IN;
@@ -1426,8 +1444,9 @@ export function setTypedCallout(next: { tip: Point; origin: Point } | null): voi
 }
 
 function typedLeaderSvg(typed: { tip: Point; origin: Point }, stroke: StrokeStyle, zoom: number): string {
-  const from = calloutAnchor({ kind: "callout", tip: typed.tip, origin: typed.origin, ...CALLOUT_BOX_IN, text: "" });
-  const geom = { kind: "arrow" as const, a: from, b: typed.tip, mid: null, heads: { start: false, end: true, sizeIn: DEFAULT_ARROW_IN } };
+  const bend = calloutKneeAt(typed.tip, typed.origin);
+  const from = calloutAnchor({ kind: "callout", tip: typed.tip, ...bend, origin: typed.origin, ...CALLOUT_BOX_IN, text: "" });
+  const geom = { kind: "arrow" as const, a: from, b: typed.tip, mid: bend.knee ?? null, heads: { start: false, end: true, sizeIn: DEFAULT_ARROW_IN } };
   return svgForShape({ id: "draft", layerId: "layer-shapes", stroke, geom }, PX_PER_IN, false, zoom);
 }
 
@@ -1436,6 +1455,11 @@ function draftLookOf(tool: DrawTool): Pick<Shape, "fill" | "border"> {
   if (tool !== "rectangle" && tool !== "circle" && tool !== "polygon" && tool !== "cloud") return {};
   const { fill, border } = paintForTool(toolSettings(), tool);
   return { ...(fill ? { fill } : {}), ...(border && tool !== "cloud" ? { border } : {}) };
+}
+
+/** The heads the Line or Arrow tool puts on what it draws next. */
+function headsFor(tool: "line" | "arrow"): Arrowheads {
+  return headsOf(paintForTool(toolSettings(), tool).ends ?? END_TOOLS[tool]);
 }
 
 /** A Highlighter's ink always lets the plan show through it. */
@@ -1483,7 +1507,7 @@ export function paintDrawOverlay(overlay: SVGSVGElement, sheet: Sheet, live: Dra
                 ? { kind: "polyline", points: turnedRectangleCorners(pts[0]!, pts[1]!, rectangleTurnNow(live)), closed: true }
                 : { kind: "rectangle", a: pts[0]!, b: pts[1]! }
           : live.tool === "callout" && pts.length >= 2
-            ? { kind: "callout", tip: pts[0]!, origin: calloutBoxAt(pts[0]!, pts[1]!).a, ...CALLOUT_BOX_IN, text: "" }
+            ? { kind: "callout", tip: pts[0]!, ...calloutKneeAt(pts[0]!, calloutBoxAt(pts[0]!, pts[1]!).a), origin: calloutBoxAt(pts[0]!, pts[1]!).a, ...CALLOUT_BOX_IN, text: "" }
           : live.tool === "spline"
             ? splinePreview(pts)
           : live.tool === "pen" || live.tool === "highlighter"
@@ -1499,7 +1523,7 @@ export function paintDrawOverlay(overlay: SVGSVGElement, sheet: Sheet, live: Dra
               : live.tool === "polygon"
                 ? { kind: "polyline", points: pts, closed: pts.length >= 3 }
                 : live.tool === "arrow"
-                  ? { kind: "arrow", a: pts[0]!, b: pts[pts.length - 1]!, mid: null, heads: { ...DRAWN_HEADS, sizeIn: DEFAULT_ARROW_IN } }
+                  ? { kind: "arrow", a: pts[0]!, b: pts[pts.length - 1]!, mid: null, heads: headsFor("arrow") }
                   : { kind: "polyline", points: pts, closed: false, ...draftBulges(live, pts) },
     };
     overlay.insertAdjacentHTML("beforeend", svgForShape(draft, PX_PER_IN, false, zoom));
@@ -2068,7 +2092,9 @@ export function finishDraw(closeSpline = false): DrawCommit | null {
     return commit;
   }
   if (tool === "line" && pts[0] && pts[1]) {
-    const commit = { type: "drawLine" as const, a: pts[0], b: pts[1], stroke };
+    // A Line given a head is an Arrow (line-ends.ts).
+    const heads = headsFor("line");
+    const commit = heads.start || heads.end ? { type: "drawArrow" as const, a: pts[0], b: pts[1], stroke, heads } : { type: "drawLine" as const, a: pts[0], b: pts[1], stroke };
     resetDrawSession();
     return commit;
   }
@@ -2080,7 +2106,7 @@ export function finishDraw(closeSpline = false): DrawCommit | null {
     return commit;
   }
   if (tool === "arrow" && pts[0] && pts[1]) {
-    const commit = { type: "drawArrow" as const, a: pts[0], b: pts[1], stroke, heads: DRAWN_HEADS };
+    const commit = { type: "drawArrow" as const, a: pts[0], b: pts[1], stroke, heads: headsFor("arrow") };
     resetDrawSession();
     return commit;
   }

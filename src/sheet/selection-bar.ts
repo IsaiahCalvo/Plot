@@ -36,6 +36,8 @@ import { glideFrom } from "../shell/flip-glide.ts";
 import { haloPicked } from "./mark-halo.ts";
 import { placeTurnHandle } from "./turn-side.ts";
 import { markGroups, markGroupsText, type MarkGroup } from "./mark-who.ts";
+import { applyStyleEdit } from "../shell/fill-style-bind.ts";
+import { nextSide, sideWord } from "../shell/text-side.ts";
 import { type CardFacts, closeStyleCard, refreshStyleCard, stepTextSize, styleButtonsHtml, styleFactsOf, toggleStyleCard, type StyleFacts } from "./selection-bar-style.ts";
 
 /**
@@ -54,6 +56,7 @@ function shapeWord(shape: Shape | undefined): string {
   const placed = shape ? placedWord(shape) : null;
   if (placed) return placed;
   if (shape?.wipeout) return "Wipeout";
+  if (shape?.geom.kind === "pen" && shape.stroke.blend === "multiply") return "Highlight";
   const geom = shape?.geom as { readonly kind: string; readonly closed?: boolean; readonly region?: string; readonly spline?: true; readonly ellipse?: true } | undefined;
   // A turned Rectangle is kept as its four turned corners, and is still a Rectangle to him.
   const kind = !geom || !shape ? "annotation" : isTurnedRectangle(shape) ? "rectangle" : geom.kind === "polyline" && geom.region === "hatch" ? "hatch" : geom.kind === "polyline" && geom.closed ? "polygon" : geom.kind === "curve" ? (geom.ellipse ? "circle" : geom.spline ? "spline" : "pen") : geom.kind;
@@ -485,9 +488,19 @@ function restyle(button: HTMLElement): void {
   const want = wanted();
   const style = want ? styleOf(want) : null;
   const card = button.dataset.selStyle;
-  if (want && (card === "people" || (style && (card === "line" || card === "fill")))) return toggleStyleCard(card, cardFactsOf(want, style), (why) => say(why, "error"));
+  if (want && (card === "people" || (style && (card === "line" || card === "ends" || card === "fill")))) return toggleStyleCard(card, cardFactsOf(want, style), (why) => say(why, "error"));
+  const color = button.dataset.selColor;
+  if (style && color) {
+    const why = applyStyleEdit(button, { stroke: { color } }, true);
+    if (typeof why === "string") say(why, "error");
+    return;
+  }
   if (!want || !style?.text) return;
   const target = { sheetId: want.d.sheet.id, shapeIds: style.ids };
+  if (button.dataset.selText === "align") {
+    const align = nextSide(style.text.side ?? "right");
+    return run({ type: "setTextLook", ...target, look: { align } }, sideWord(align));
+  }
   if (button.dataset.selText === "bold") {
     const weight = style.text.bold ? "regular" : "bold";
     return run({ type: "setTextLook", ...target, look: { weight } }, weight === "bold" ? "Text bold" : "Text regular");
@@ -514,7 +527,7 @@ export function bindSelectionBar(): void {
   // Collapse menu or Expand menu adds or takes away the bar's last button without a repaint.
   propsFold.onChange(() => soon());
   document.addEventListener("click", (event) => {
-    const button = event.target instanceof Element ? event.target.closest<HTMLElement>("[data-sel-bar], [data-sel-style], [data-sel-text]") : null;
+    const button = event.target instanceof Element ? event.target.closest<HTMLElement>("[data-sel-bar], [data-sel-style], [data-sel-text], [data-sel-color]") : null;
     if (!button) return;
     event.preventDefault();
     event.stopPropagation();

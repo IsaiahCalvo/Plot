@@ -16,7 +16,7 @@ export type IconName =
   | "square" | "circle" | "polygon" | "cloud" | "hatch" | "pen" | "highlighter" | "freehand" | "text" | "callout" | "dimension" | "measure"
   | "image" | "block" | "notes" | "marker" | "view" | "eraser" | "trim" | "group" | "ungroup"
   | "layers" | "table" | "magnet" | "eye" | "eyeoff" | "lock" | "unlock" | "print"
-  | "search" | "command" | "chev" | "chevs" | "chevLeft" | "chevRight" | "plus" | "minus" | "more" | "ruler" | "file" | "sheet"
+  | "search" | "command" | "chev" | "chevs" | "chevLeft" | "chevRight" | "plus" | "minus" | "textLeft" | "textCenter" | "textRight" | "more" | "ruler" | "file" | "sheet"
   | "save" | "fileDown" | "warn" | "trash" | "folder" | "home" | "menu" | "x" | "check" | "enter" | "caret" | "keyboard" | "info" | "appearance" | "grip"
   | EditIconName
   | LayerIconName
@@ -204,6 +204,10 @@ const SYMBOLS: Readonly<Record<IconName, string>> = {
   chevs: `<path d="m11 17-5-5 5-5"/><path d="m18 17-5-5 5-5"/>`,
   plus: `<path d="M5 12h14"/><path d="M12 5v14"/>`,
   minus: `<path d="M5 12h14"/>`,
+  // Survey's three (Icons.jsx).
+  textLeft: `<path d="M4 6H20M4 12H14M4 18H18"/>`,
+  textCenter: `<path d="M4 6H20M7 12H17M5 18H19"/>`,
+  textRight: `<path d="M4 6H20M10 12H20M6 18H20"/>`,
   // Lucide list-ordered, for Renumber (Visio's Number Shapes).
   renumber: `<path d="M10 12h11"/><path d="M10 18h11"/><path d="M10 6h11"/><path d="M4 10h2"/><path d="M4 6h1v4"/><path d="M6 18H4c0-1 2-2 2-3s-1-1.5-2-1"/>`,
   more: `<circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/>`,

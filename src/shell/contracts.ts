@@ -57,7 +57,8 @@ export const renameDevice: Slot<(deviceId: string, name: string) => void> = crea
 
 /** W1's Shape properties call this for an arrowhead per end. */
 /** Each end: "none", or the head style drawn there. */
-export type HeadChoice = "none" | HeadStyle;
+export type { HeadChoice } from "../document/line-ends.ts";
+import type { HeadChoice } from "../document/line-ends.ts";
 export const setArrowheads: Slot<(shapeId: string, start: HeadChoice, end: HeadChoice) => void> =
   createSlot("setArrowheads");
 
