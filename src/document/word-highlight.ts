@@ -1,4 +1,4 @@
-import { MAX_WEIGHT_IN, type Point } from "./shapes.ts";
+import type { Point } from "./shapes.ts";
 import type { PlanTextBox } from "./plan-text.ts";
 
 /**
@@ -14,6 +14,8 @@ import type { PlanTextBox } from "./plan-text.ts";
 export type WordBand = { readonly a: Point; readonly b: Point; readonly weightIn: number };
 
 /** The band stands this much taller than the word box, so it covers the letters' tops and tails. */
+/** A band this tall covers the words; past it, it covers their middle. */
+const TALLEST_BAND_IN = 50 / 72;
 const BAND_GROW = 1.25;
 /** A word counts as on the line when its middle is within this share of the line's height. */
 const SAME_LINE = 0.5;
@@ -101,8 +103,8 @@ function bandAlongRow(stroke: readonly Point[], boxes: readonly Box[], splitRuns
   const top = Math.min(...row.map((b) => b.y0));
   const bottom = Math.max(...row.map((b) => b.y1));
   const mid = (top + bottom) / 2;
-  // Title words can stand taller than the heaviest line Plot draws; the band then covers their middle.
-  const weightIn = Math.min(MAX_WEIGHT_IN, (bottom - top) * BAND_GROW);
+  // Title words can stand taller than the band goes; it then covers their middle.
+  const weightIn = Math.min(TALLEST_BAND_IN, (bottom - top) * BAND_GROW);
   // The band's ends are round: pull them in by half its height so it stops at the words' edges.
   const inset = Math.max(0, Math.min(weightIn / 2, (right - left - SHORTEST_BAND_IN) / 2));
   return { a: { xIn: left + inset, yIn: mid }, b: { xIn: right - inset, yIn: mid }, weightIn };

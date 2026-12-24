@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import {
   defaultStroke,
   distanceToShape,
-  imageCorners,
+  boxTurnCorners,
   isTurnedRectangle,
   keepsTurn,
   mirrorShapeAbout,
@@ -115,7 +115,7 @@ describe("#590: Rotate turns a placed Picture", () => {
     // Orbiting about an external center moves the image center and adds turnDeg.
     const orbited = rotateShapeAbout(pic, 90, P(0, 0));
     expect(orbited.turnDeg).toBe(90);
-    const orbitedCorners = imageCorners(orbited);
+    const orbitedCorners = boxTurnCorners(orbited);
     const cx = orbitedCorners.reduce((sum, p) => sum + p.xIn, 0) / 4;
     const cy = orbitedCorners.reduce((sum, p) => sum + p.yIn, 0) / 4;
     // (4, 3) turned 90° clockwise around (0, 0) -> (-3, 4).

@@ -41,6 +41,8 @@ export type SelectionBarFacts = {
   readonly expand?: boolean;
   /** The color, line, fill and words buttons (selection-bar-style.ts), already drawn. */
   readonly style?: string;
+  /** Who drew the picked marks and when ("You · Dec 24, 2026"), as Survey's bar starts with (mark-who.ts). */
+  readonly who?: string;
   /** One Note is picked: the bar opens its words. */
   readonly note?: true;
   /** One Hyperlink is picked: where it goes, in words ("Go to page B03"). */
@@ -107,7 +109,9 @@ export function selectionBarHtml(facts: SelectionBarFacts): string {
   const why = missingVerbs(facts);
   // A verb that is not on the bar says why on hover of the small info mark (writing rules: answer first).
   const note = why ? `<span class="sel-bar-why" data-sel-bar-why data-tip="${esc(why)}" aria-label="${esc(why)}" role="note">${icon("info", 14)}</span>` : "";
+  // One mark: who and when stand in for its kind, as on Survey's bar; the kind is the button's tip.
+  const who = facts.who ? `<button type="button" class="sel-bar-who" data-sel-style="people" aria-haspopup="dialog" aria-expanded="false" ${tipAttrs(facts.count === 1 ? `${selectionWord(facts)}: who drew it` : "Who drew these")}>${esc(facts.who)}</button>` : "";
   const words = `<span class="sel-bar-words"><span class="sel-bar-lead">Selecting</span> <span class="sel-bar-what" data-sel-bar-what>${esc(selectionWord(facts))}</span></span>${note}`;
   const style = facts.style && !facts.readOnly ? `<span class="sel-bar-rule" aria-hidden="true"></span>${facts.style}` : "";
-  return `${words}${style}${buttons ? `<span class="sel-bar-rule" aria-hidden="true"></span>${buttons}` : ""}`;
+  return `${who}${facts.who && facts.count === 1 ? words.replace('class="sel-bar-words"', 'class="sel-bar-words is-heard"') : words}${style}${buttons ? `<span class="sel-bar-rule" aria-hidden="true"></span>${buttons}` : ""}`;
 }

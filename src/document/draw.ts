@@ -4,6 +4,7 @@ import { parseBulges } from "./polyline-arcs.ts";
 import { parseTextBackground, type TextBackground } from "./text-background.ts";
 import { requireCloudSize } from "./cloud.ts";
 import { canCloud, drawsCloud } from "./cloud-border.ts";
+import { withCloudBump } from "./cloud-bump.ts";
 import { cleanRevision } from "./cloud-delta.ts";
 import { fitTextGeom } from "./print-text.ts";
 import { parseTextSize, TEXT_SIZE_MAX_PT, TEXT_SIZE_MIN_PT, textSizeLabel } from "./text-size.ts";
@@ -423,7 +424,7 @@ export function drawCloudOn(sheet: Sheet, input: { a: Point; b: Point; stroke?: 
   const shape: Shape = {
     id: crypto.randomUUID(),
     layerId: LAYER_CLOUDS,
-    stroke: strokeOf(input.stroke),
+    stroke: strokeOf(withCloudBump(input.stroke ?? {})),
     geom: { kind: "cloud", a, b },
     ...(revision ? { revision } : {}),
   };
@@ -480,17 +481,18 @@ export function drawTextOn(
 
 export function drawCalloutOn(
   sheet: Sheet,
-  input: { tip: Point; origin: Point; widthIn?: number; heightIn?: number; text: string; stroke?: DrawStrokeInput; background?: TextBackground; sizePt?: number },
+  input: { tip: Point; knee?: Point; origin: Point; widthIn?: number; heightIn?: number; text: string; stroke?: DrawStrokeInput; background?: TextBackground; sizePt?: number; look?: TextLook },
 ): Sheet {
   refuseLocked(sheet, "draw");
   const tip = requireViewportPoint(sheet, input.tip, "Callout");
   const origin = requireViewportDrop(sheet, input.origin.xIn, input.origin.yIn, "Callout");
   const box = clampTextBox(sheet, origin, input.widthIn ?? DEFAULT_TEXT_WIDTH_IN, input.heightIn ?? DEFAULT_TEXT_HEIGHT_IN);
+  const plain = fitTextGeom({ kind: "callout" as const, tip, ...(input.knee ? { knee: requireViewportPoint(sheet, input.knee, "Callout bend") } : {}), ...box, text: requireShapeText(input.text), ...backgroundOf(input.background), ...textSizeInput(input.sizePt) });
   const shape: Shape = {
     id: crypto.randomUUID(),
     layerId: LAYER_SHAPES,
     stroke: strokeOf(input.stroke),
-    geom: fitTextGeom({ kind: "callout" as const, tip, ...box, text: requireShapeText(input.text), ...backgroundOf(input.background), ...textSizeInput(input.sizePt) }),
+    geom: input.look ? textGeomWithLook(plain, input.look) : plain,
   };
   return { ...sheet, shapes: [...sheet.shapes, shape] };
 }
@@ -512,10 +514,11 @@ export function editShapeTextOn(sheet: Sheet, input: { shapeId: string; text: st
 const ERASE_BY_CLICK: ReadonlySet<string> = new Set(["wall", "zone", "matchline", "image"]);
 
 /**
- * The marks a drag of the eraser takes whole, as in Survey: any mark it touches but ink, which it
- * cuts. With `whole` the ink goes whole too (Survey's Full eraser).
+ * The marks a drag of the eraser takes whole: with `whole` (Survey's Full eraser), any mark it touches.
+ * Without it (Partial) the eraser only cuts ink and leaves every other mark alone, as in Survey.
  */
 export function erasedWhole(sheet: Sheet, path: readonly Point[], whole = false, radiusIn = ERASE_RADIUS_IN): string[] {
+  if (!whole) return [];
   const steps = path.flatMap((point, index) => {
     const from = path[index - 1];
     if (!from) return [point];
@@ -523,13 +526,13 @@ export function erasedWhole(sheet: Sheet, path: readonly Point[], whole = false,
     return Array.from({ length: count }, (_, i) => ({ xIn: from.xIn + ((point.xIn - from.xIn) * (i + 1)) / count, yIn: from.yIn + ((point.yIn - from.yIn) * (i + 1)) / count }));
   });
   return sheet.shapes
-    .filter((shape) => !ERASE_BY_CLICK.has(shape.geom.kind) && (whole || shape.geom.kind !== "pen"))
+    .filter((shape) => !ERASE_BY_CLICK.has(shape.geom.kind))
     .filter((shape) => !isShapeLocked(sheet, shape) && !isLayerHidden(sheet.layerStates, shape.layerId))
     .filter((shape) => steps.some((point) => distanceToShape(point, shape) <= radiusIn + shape.stroke.weightIn / 2))
     .map((shape) => shape.id);
 }
 
-/** A drag of the eraser: ink is cut where it passed, and any other mark it touched goes whole. */
+/** A drag of the eraser: Partial cuts ink where it passed; Full takes every mark it touched. */
 export function partialEraseOn(sheet: Sheet, input: { path: readonly Point[]; whole?: boolean; radiusIn?: number }): Sheet {
   refuseLocked(sheet, "erase");
   if (!Array.isArray(input.path) || input.path.length < 1) {

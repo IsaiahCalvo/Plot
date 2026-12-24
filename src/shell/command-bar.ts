@@ -155,7 +155,7 @@ export function renderCommandStackHtml(input: { tool: DeskTool; circle?: CircleC
     return renderAnnotateStackHtml({ tool: input.tool, scaled: input.scaled ?? false });
   }
   const pending = currentDrawSession()?.points.length ?? 0;
-  const prompt = commandPrompt(input.tool, pending);
+  const prompt = commandPrompt(input.tool, pending, input.circle);
   if (!prompt) {
     return "";
   }

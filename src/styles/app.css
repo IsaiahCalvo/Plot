@@ -33,6 +33,9 @@
 @import "./workflow.css";
 @import "./workflow-find.css";
 @import "./page-card.css";
+@import "./list-card.css";
+@import "./view-card.css";
+@import "./view-looks.css";
 @import "./right-rail.css";
 @import "./suite.css";
 @import "./share-dialog.css";

@@ -5,6 +5,7 @@ import { closetLabel, closetLabelIn, closetPlanOf } from "../document/closets.ts
 import type { PickItem, PlotAction } from "../document/model.ts";
 import { closetSpotsOf } from "../document/links/types.ts";
 import { isTurnedRectangle, type Shape } from "../document/shapes.ts";
+import { parseTextBackground } from "../document/text-background.ts";
 import { textSizeLabel } from "../document/text-size.ts";
 import type { TypicalSlot } from "../document/device-links.ts";
 import { activeTool, camera, saveState, selection } from "../shell/contracts.ts";
@@ -35,7 +36,10 @@ import { isEditingText, onTextEditChange } from "./text-edit.ts";
 import { glideFrom } from "../shell/flip-glide.ts";
 import { haloPicked } from "./mark-halo.ts";
 import { placeTurnHandle } from "./turn-side.ts";
-import { closeStyleCard, refreshStyleCard, stepTextSize, styleButtonsHtml, styleFactsOf, toggleStyleCard, type StyleFacts } from "./selection-bar-style.ts";
+import { markGroups, markGroupsText, type MarkGroup } from "./mark-who.ts";
+import { applyStyleEdit } from "../shell/fill-style-bind.ts";
+import { nextSide, sideWord } from "../shell/text-side.ts";
+import { type CardFacts, closeStyleCard, refreshStyleCard, stepTextSize, styleButtonsHtml, styleFactsOf, toggleStyleCard, type StyleFacts } from "./selection-bar-style.ts";
 
 /**
  * Puts the selection bar on the canvas, just above what is picked (below it
@@ -53,6 +57,7 @@ function shapeWord(shape: Shape | undefined): string {
   const placed = shape ? placedWord(shape) : null;
   if (placed) return placed;
   if (shape?.wipeout) return "Wipeout";
+  if (shape?.geom.kind === "pen" && shape.stroke.blend === "multiply") return "Highlight";
   const geom = shape?.geom as { readonly kind: string; readonly closed?: boolean; readonly region?: string; readonly spline?: true; readonly ellipse?: true } | undefined;
   // A turned Rectangle is kept as its four turned corners, and is still a Rectangle to him.
   const kind = !geom || !shape ? "annotation" : isTurnedRectangle(shape) ? "rectangle" : geom.kind === "polyline" && geom.region === "hatch" ? "hatch" : geom.kind === "polyline" && geom.closed ? "polygon" : geom.kind === "curve" ? (geom.ellipse ? "circle" : geom.spline ? "spline" : "pen") : geom.kind;
@@ -77,6 +82,17 @@ function styleOf(want: Want): StyleFacts | null {
   return styleFactsOf(want.d.sheet.shapes.filter((shape) => ids.has(shape.id)));
 }
 
+function peopleOf(want: Want): readonly MarkGroup[] {
+  if (want.mode !== "plan" || focusedOpening() || want.pick.some((item) => item.kind !== "shape")) return [];
+  const ids = new Set(want.pick.map((item) => item.id));
+  const layers = new Map(want.d.document.layers.map((layer) => [layer.id, layer.name]));
+  return markGroups(want.d.sheet.shapes.filter((shape) => ids.has(shape.id)), (id) => layers.get(id) ?? "");
+}
+
+function cardFactsOf(want: Want, style: StyleFacts | null): CardFacts {
+  return { ids: want.pick.map((item) => item.id), style, people: peopleOf(want) };
+}
+
 function factsOf(want: Want, style: StyleFacts | null): SelectionBarFacts {
   const { d, pick } = want;
   const devices = pick.filter((p) => p.kind === "device");
@@ -92,8 +108,10 @@ function factsOf(want: Want, style: StyleFacts | null): SelectionBarFacts {
       // A closet's tag is named for what it is, as the panel names it; "Text box" told nobody whose it was.
       ? (d.document.closets ?? []).some((closet) => closetSpotsOf(closet).some((spot) => spot.sheetId === d.sheet.id && spot.shapeId === one.id)) ? "Closet tag" : shapeWord(d.sheet.shapes.find((s) => s.id === one.id))
       : undefined;
+  const who = oneName === "Closet tag" ? "" : markGroupsText(peopleOf(want));
   return {
     count: pick.length,
+    ...(who ? { who } : {}),
     devices: devices.length,
     ...(oneName ? { oneName } : {}),
     canMoveSheet: moveToSheetRows(pick, want.fromSheetId).some((row) => row.kind === "item" && !row.off),
@@ -286,7 +304,7 @@ export function paintSelectionBar(): void {
     bar.dataset.html = html;
   }
   placeBar(bar, where);
-  refreshStyleCard(bar.hidden ? null : style);
+  refreshStyleCard(bar.hidden ? null : cardFactsOf(want, style));
   if (was && was.width > 0 && !bar.hidden) glideFrom(bar, was);
 }
 
@@ -470,11 +488,20 @@ function act(id: SelectionBarAction, button: HTMLElement): void {
 function restyle(button: HTMLElement): void {
   const want = wanted();
   const style = want ? styleOf(want) : null;
-  if (!want || !style) return;
   const card = button.dataset.selStyle;
-  if (card === "line" || card === "fill") return toggleStyleCard(card, style, (why) => say(why, "error"));
-  if (!style.text) return;
+  if (want && (card === "people" || (style && (card === "line" || card === "ends" || card === "fill")))) return toggleStyleCard(card, cardFactsOf(want, style), (why) => say(why, "error"));
+  const color = button.dataset.selColor;
+  if (style && color) {
+    const why = applyStyleEdit(button, { stroke: { color } }, true);
+    if (typeof why === "string") say(why, "error");
+    return;
+  }
+  if (!want || !style?.text) return;
   const target = { sheetId: want.d.sheet.id, shapeIds: style.ids };
+  if (button.dataset.selText === "align") {
+    const align = nextSide(style.text.side ?? "right");
+    return run({ type: "setTextLook", ...target, look: { align } }, sideWord(align));
+  }
   if (button.dataset.selText === "bold") {
     const weight = style.text.bold ? "regular" : "bold";
     return run({ type: "setTextLook", ...target, look: { weight } }, weight === "bold" ? "Text bold" : "Text regular");
@@ -501,12 +528,20 @@ export function bindSelectionBar(): void {
   // Collapse menu or Expand menu adds or takes away the bar's last button without a repaint.
   propsFold.onChange(() => soon());
   document.addEventListener("click", (event) => {
-    const button = event.target instanceof Element ? event.target.closest<HTMLElement>("[data-sel-bar], [data-sel-style], [data-sel-text]") : null;
+    const button = event.target instanceof Element ? event.target.closest<HTMLElement>("[data-sel-bar], [data-sel-style], [data-sel-text], [data-sel-color]") : null;
     if (!button) return;
     event.preventDefault();
     event.stopPropagation();
     if (!button.dataset.selBar) return restyle(button);
     act(button.dataset.selBar as SelectionBarAction, button);
+  });
+  document.addEventListener("change", (event) => {
+    const picker = event.target;
+    if (!(picker instanceof HTMLSelectElement) || picker.dataset.selBackground === undefined) return;
+    const want = wanted();
+    const style = want ? styleOf(want) : null;
+    const background = parseTextBackground(picker.value);
+    if (want && style?.text && background) run({ type: "setTextBackground", sheetId: want.d.sheet.id, shapeIds: style.ids, background }, "Background changed");
   });
   // A press on the canvas (or on the table the rows came from) hides the bar until the button
   // comes up: drag, marquee and pan see past it. A press on a page hands the bar back to the page.

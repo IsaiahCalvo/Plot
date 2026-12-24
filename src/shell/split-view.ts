@@ -1,3 +1,4 @@
+import { documentWithoutMarks } from "../sheet/marks-hidden.ts";
 import { isPhoneWindow } from "./layout.ts";
 import "../styles/split-view.css";
 import Split, { type SplitInstance } from "../../vendor/split-grid/split-grid.js";
@@ -553,7 +554,7 @@ function paintPanes(document: PlotDocument, force: boolean): void {
       if (words.textContent !== next) words.textContent = next;
     }
     if (view.sheet && content.kind === "sheet") {
-      view.sheet.show(document, content.sheetId, selected);
+      view.sheet.show(documentWithoutMarks(document), content.sheetId, selected);
       if (view.pendingBox) {
         view.sheet.showBox(view.pendingBox);
         view.pendingBox = null;

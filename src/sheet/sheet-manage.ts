@@ -123,9 +123,9 @@ export function renameSheet(sheetId: string, anchor: HTMLElement | null): void {
   });
 }
 
-export function menuButton(id: string, label: string, glyph: string, off = false, key = ""): string {
+export function menuButton(id: string, label: string, glyph: string, off = false, key = "", why: string | null = null): string {
   const hint = key ? `<kbd class="menu-key">${esc(key)}</kbd>` : "";
-  return `<button type="button" class="menu-item" role="menuitem" data-sheet-item="${id}" ${off ? "disabled" : ""}>${glyph}<span>${esc(label)}</span>${hint}</button>`;
+  return `<button type="button" class="menu-item" role="menuitem" data-sheet-item="${id}" ${off ? "disabled" : ""}${off && why ? ` title="${esc(why)}"` : ""}>${glyph}<span>${esc(label)}</span>${hint}</button>`;
 }
 
 export { icon };

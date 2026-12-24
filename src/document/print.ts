@@ -604,23 +604,7 @@ function renderSheetPage(document: PrintDocument, sheet: Sheet, pdfSource: PdfUn
     // The key plan's view of the whole floor, under its lines (key-plan-view.ts).
     if (furniture?.keyView) drawKeyView(page, sheet, furniture.keyView.vp, planIn(false));
     if (furniture) drawGeneratedColumn(page, { ...furniture, scale: 1 }, viewportBoxInches(sheet));
-    // The plan's own legend, when its box is on in the Show row (plan-legend.ts): white under it, so the plan does not show through.
-    const legend = planLegend(document as unknown as FrontHost, sheet);
-    if (legend) {
-      const view = viewportBoxInches(sheet);
-      page.inLayer(LAYER_PLAN_LEGEND, () => {
-        page.fillRgb("#ffffff").rectIn(view.x + legend.box.x, view.y + legend.box.y, legend.box.w, legend.box.h, "f");
-        drawFrontItems(page, legend.items, view);
-      });
-    }
-    // EDC's camera count box and Removed box, each on its own Layer (plan-boxes.ts): white under them too.
-    for (const planBox of planBoxes(document as unknown as FrontHost, sheet)) {
-      const view = viewportBoxInches(sheet);
-      page.inLayer(planBox.layerId, () => {
-        page.fillRgb("#ffffff").rectIn(view.x + planBox.box.x, view.y + planBox.box.y, planBox.box.w, planBox.box.h, "f");
-        drawFrontItems(page, planBox.items, view);
-      });
-    }
+    drawPlanBoxes(page, document, sheet);
   }
   // A schedule put on the Page (Put on sheet) prints where the desk shows it, over the plan and
   // its boxes, unless its Layer is off. A schedule page draws its own table (#641).
@@ -628,6 +612,48 @@ function renderSheetPage(document: PrintDocument, sheet: Sheet, pdfSource: PdfUn
     page.inLayer(LAYER_SCHEDULE_TABLE, () => drawPlacedSheetTable(page, document as unknown as PlotDocument, sheet));
   }
   return { page: page.build(), use };
+}
+
+/** The boxes Plot prints on a plan: its legend, the camera count and the Removed box. */
+function drawPlanBoxes(page: PdfPageBuilder, document: PrintDocument, sheet: Sheet): void {
+  // The plan's own legend, when its box is on in the Show row (plan-legend.ts): white under it, so the plan does not show through.
+  const legend = planLegend(document as unknown as FrontHost, sheet);
+  if (legend) {
+    const view = viewportBoxInches(sheet);
+    page.inLayer(LAYER_PLAN_LEGEND, () => {
+      page.fillRgb("#ffffff").rectIn(view.x + legend.box.x, view.y + legend.box.y, legend.box.w, legend.box.h, "f");
+      drawFrontItems(page, legend.items, view);
+    });
+  }
+  // EDC's camera count box and Removed box, each on its own Layer (plan-boxes.ts): white under them too.
+  for (const planBox of planBoxes(document as unknown as FrontHost, sheet)) {
+    const view = viewportBoxInches(sheet);
+    page.inLayer(planBox.layerId, () => {
+      page.fillRgb("#ffffff").rectIn(view.x + planBox.box.x, view.y + planBox.box.y, planBox.box.w, planBox.box.h, "f");
+      drawFrontItems(page, planBox.items, view);
+    });
+  }
+}
+
+/**
+ * The page's own printed words and lines as PDF operators, for Search (page-words.ts): the title block, what Plot
+ * draws, and the boxes and tables it sets on a plan. His Shapes, Devices and keynotes are left out, since Search
+ * finds each of those as itself.
+ */
+export function pagePrintsOps(document: PrintDocument, sheet: Sheet): string {
+  const page = new PdfPageBuilder();
+  drawTitleBlock(page, document, sheet);
+  if (isHandLayoutSheet(sheet)) drawHandLayoutSheet(page, sheet);
+  else if (isCustomTableSheet(sheet)) drawCustomTableSheet(page, document as unknown as CustomHost, sheet);
+  else if (!drawMadeContent(page, document, sheet)) {
+    const furniture = planFurniture(document, sheet);
+    if (furniture) drawGeneratedColumn(page, { ...furniture, scale: 1 }, viewportBoxInches(sheet));
+    drawPlanBoxes(page, document, sheet);
+  }
+  if (sheet.sheetTable && !isSetScheduleSheet(sheet) && !isLayerHidden(sheet.layerStates, LAYER_SCHEDULE_TABLE)) {
+    drawPlacedSheetTable(page, document as unknown as PlotDocument, sheet);
+  }
+  return page.build().operators;
 }
 
 /** Loads each printed PDF Underlay once; a file that will not load stays null. */

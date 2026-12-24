@@ -48,6 +48,48 @@
   cursor: pointer;
 }
 
+/* Pictures of the Pages, as Survey's Pages panel: the picture, then the number and name under it (KAL-1001). */
+#app .has-pictures .sl-row {
+  flex-wrap: wrap;
+  row-gap: 6px;
+  height: auto;
+  padding: 8px var(--sp-25) 6px;
+}
+
+.sl-pic {
+  display: block;
+  flex: 0 0 100%;
+  width: 100%;
+  height: auto;
+  border-radius: 3px;
+  background: var(--fill-2);
+  box-shadow: 0 0 0 1px var(--hairline-mid);
+}
+
+.sl-pic[data-drawn] {
+  background: var(--paper);
+}
+
+[aria-current="true"] > .sl-pic {
+  box-shadow: 0 0 0 2px var(--accent);
+}
+
+@media (hover: hover) {
+  .has-pictures .sl-grip {
+    display: none;
+  }
+}
+
+.has-pictures .sl-item > .sl-more {
+  top: auto;
+  bottom: 2px;
+  transform: none;
+}
+
+.is-phone [data-page-pictures] {
+  display: none;
+}
+
 .sl-more:hover {
   background: var(--fill-2);
   --press-fill: var(--pressed-2);
@@ -332,35 +374,20 @@ body.is-sheet-dragging :is([data-sheets-list], [data-sheet-tabs]) {
   text-overflow: ellipsis;
 }
 
-.hl-time,
-.ml-time {
+.hl-time {
   flex: none;
   color: var(--ink-faint);
   font-variant-numeric: tabular-nums;
 }
 
-/* Issue 751: a mark already there when the job opened has no time. Once any
-   row has one, every row keeps a slot as wide as the longest clock time, so
-   the Layer column lines up. A long name gives way after its detail does. */
-.ml-list.has-times .ml-time {
-  min-width: 6.75ch;
-  text-align: right;
-}
-
-/* The name matters more than the Layer: with times showing, the Layer is the
-   one that cuts short ("Annotat…"). Its full name is in the filter. */
-.ml-list.has-times .ml-layer {
-  width: 52px;
-}
-
-/* With times: 14 + 5 + 52 + 54 + 20. */
-.ml-list.has-times .ml-type {
-  max-width: calc(100% - 145px);
-}
-
 /* A mark's own ink can be white on a light panel or navy on a dark one, so
    its pill takes the edge grey ring that every swatch gets. */
 .ml-ink {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--edge);
   box-shadow: 0 0 0 1px var(--edge);
 }
 
@@ -391,6 +418,261 @@ body.is-sheet-dragging :is([data-sheets-list], [data-sheet-tabs]) {
   box-shadow: inset 0 0 0 1px var(--hairline-strong);
 }
 
+/* --- History: Survey's feed (components/revisions/RevisionsPanel.jsx, KAL-1001) --- */
+
+.dh {
+  --dh-created: var(--select);
+  --dh-edited: var(--ok);
+  --dh-deleted: var(--error);
+  --dh-restored: var(--restored);
+  display: flex;
+  flex-direction: column;
+}
+
+.dh-tabs {
+  margin: 0 var(--sp-25) var(--sp-2);
+}
+
+#app .dh .pp-seg {
+  display: flex;
+  width: auto;
+}
+
+#app .dh .pp-seg .seg-item {
+  flex: 1 1 0;
+}
+
+.dh-head {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 0 var(--sp-25) 10px;
+  border-bottom: var(--bd-hairline);
+  background: var(--chrome);
+}
+
+.dh-legend {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.dh-legend > button {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  margin: 0;
+  padding: 3px 4px;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--ink-muted);
+  font: var(--weight-regular) 11px / 16px var(--font-ui);
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.dh-legend > button:hover {
+  background: var(--fill);
+  color: var(--ink);
+}
+
+.dh-legend > button:active {
+  background: var(--pressed);
+}
+
+.dh-legend > button[aria-pressed="true"] {
+  background: var(--fill-2);
+  color: var(--ink);
+}
+
+.dh-st {
+  flex: none;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--dh-c, var(--ink-muted));
+}
+
+.dh [data-status="created"] { --dh-c: var(--dh-created); }
+.dh [data-status="edited"] { --dh-c: var(--dh-edited); }
+.dh [data-status="deleted"] { --dh-c: var(--dh-deleted); }
+.dh [data-status="restored"] { --dh-c: var(--dh-restored); }
+
+.dh-count {
+  margin: 0;
+  padding: 8px var(--sp-25) 0;
+  color: var(--ink-muted);
+}
+
+.dh-list,
+.dh-children {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.dh-day {
+  padding: 12px var(--sp-25) 6px;
+  border-bottom: var(--bd-hairline);
+  color: var(--ink-muted);
+  font-size: 11px;
+  font-weight: var(--weight-strong);
+}
+
+.dh-item {
+  position: relative;
+  border-bottom: var(--bd-hairline);
+}
+
+.dh-item:hover,
+.dh-item.is-picked {
+  background: var(--fill);
+}
+
+.dh-row {
+  display: grid;
+  grid-template-columns: 7px 16px minmax(0, 1fr);
+  align-items: start;
+  gap: 9px;
+  width: 100%;
+  margin: 0;
+  padding: 9px var(--sp-25);
+  border: 0;
+  background: transparent;
+  color: var(--ink-body);
+  font: var(--weight-regular) var(--text-sm) / var(--lh-sm) var(--font-ui);
+  text-align: left;
+  cursor: pointer;
+}
+
+.dh-row:hover {
+  background: var(--fill);
+}
+
+.dh-row:active {
+  background: var(--pressed);
+}
+
+.dh-row .dh-st {
+  margin-top: 5px;
+}
+
+.dh-g {
+  display: grid;
+  color: var(--ink-muted);
+}
+
+.is-picked .dh-g {
+  color: var(--accent);
+}
+
+.dh-main {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.dh-s {
+  overflow-wrap: anywhere;
+}
+
+.dh-s b {
+  color: var(--ink);
+  font-weight: var(--weight-strong);
+}
+
+/* The word takes a tint of its dot, so the kind of change reads at a glance. */
+.dh-v {
+  color: color-mix(in srgb, var(--dh-c, var(--ink-body)) 45%, var(--ink));
+}
+
+.dh-m,
+.dh-note {
+  color: var(--ink-muted);
+}
+
+.dh-item:has(.dh-fold) .dh-m {
+  padding-right: 70px;
+}
+
+.dh-fold {
+  position: absolute;
+  right: var(--sp-2);
+  top: 25px;
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  margin: 0;
+  padding: 2px 4px;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--ink-muted);
+  font: inherit;
+  cursor: pointer;
+}
+
+.dh-fold:hover {
+  color: var(--ink);
+}
+
+.dh-fold .ic {
+  transform: rotate(180deg);
+}
+
+.dh-fold[aria-expanded="true"] .ic {
+  transform: none;
+}
+
+.dh-act {
+  padding: 0 var(--sp-25) 10px calc(var(--sp-25) + 41px);
+}
+
+.dh-restore {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--ink);
+  font: var(--weight-strong) var(--text-sm) / var(--lh-sm) var(--font-ui);
+  cursor: pointer;
+}
+
+.dh-restore:hover {
+  color: var(--accent);
+}
+
+.dh-child {
+  display: flex;
+  justify-content: space-between;
+  padding: 5px var(--sp-25) 5px calc(var(--sp-25) + 41px);
+}
+
+.dh-more {
+  display: block;
+  margin: 6px auto 10px;
+  padding: 6px 10px;
+  border: 0;
+  border-radius: var(--r-control);
+  background: transparent;
+  color: var(--ink-muted);
+  font: inherit;
+  cursor: pointer;
+}
+
+.dh-more:hover {
+  background: var(--fill);
+  color: var(--ink);
+}
+
 /* --- Markups: Bluebeam's list --------------------------------------------- */
 
 .ml {
@@ -400,54 +682,210 @@ body.is-sheet-dragging :is([data-sheets-list], [data-sheet-tabs]) {
   padding: 0 var(--sp-25) var(--sp-25);
 }
 
-/* The count, and the button that saves every Page's markups to Excel beside it. */
-.ml-foot {
+/* Survey's Annotations panel (sidebar/MarkupsPanel.css, KAL-1001): the search
+   and its download button stay put while the list scrolls under them. */
+.ml-filter {
+  position: sticky;
+  top: 0;
+  z-index: 1;
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: var(--sp-1);
+  gap: 6px;
+  padding: 0 0 var(--sp-05);
+  background: var(--chrome);
 }
 
-.ml-foot .ml-count {
+/* Survey's search is a well with an edge, so it reads as a field. */
+.ml-filter .p-search {
   flex: 1;
   min-width: 0;
+  border-color: var(--edge);
+}
+
+.ml-filter .p-search:focus-within {
+  border-color: var(--accent);
 }
 
 .ml-export {
   flex: none;
 }
 
-.ml-filter {
-  position: sticky;
-  top: 0;
-  z-index: 1;
-  display: grid;
-  grid-template-columns: 1fr;
-  gap: var(--sp-1);
-  padding: 0 0 var(--sp-1);
-  background: var(--chrome);
+.ml-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
 }
 
-.ml-row .ic {
-  flex: none;
+.ml-chip {
+  height: 24px;
+  margin: 0;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 12px;
+  background: transparent;
+  color: var(--ink-body);
+  font: var(--weight-medium) var(--text-sm) / 1 var(--font-ui);
+  cursor: pointer;
+}
+
+.ml-chip:hover {
+  background: var(--fill);
+}
+
+.ml-chip:active {
+  background: var(--pressed);
+}
+
+.ml-chip[aria-pressed="true"] {
+  background: var(--fill-2);
+  color: var(--accent);
+}
+
+.ml-n {
+  margin-left: 2px;
+  color: var(--ink-muted);
+  font-weight: var(--weight-regular);
+}
+
+.ml-by {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
   color: var(--ink-muted);
 }
 
-/* The name never shrinks to make room for its detail: a shrink of a fraction
-   of a pixel cut "Text 1" to "Text…". It stops at what is left of the row
-   after the icon, pill, Layer, time and gaps (14 + 5 + 68 + 20). */
-.ml-type {
-  flex: 0 0 auto;
+.ml-by .pp-select {
+  flex: 1;
+}
+
+/* Survey's list pill: its fill shows it is a control, with no edge line. */
+#app .left-panel .ml-by select {
+  border-color: transparent;
+  background: var(--fill);
+}
+
+#app .left-panel .ml-by select:hover,
+#app .left-panel .ml-by select:focus {
+  background: var(--fill-2);
+}
+
+#app .left-panel .ml-by select:active {
+  background: var(--pressed);
+}
+
+.ml-count {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 24px;
+  padding: 0 var(--sp-05);
+  color: var(--ink-muted);
+}
+
+.ml-clear {
+  margin: 0;
+  padding: 2px 4px;
+  border: 0;
+  border-radius: var(--r-control);
+  background: transparent;
+  color: var(--ink-body);
+  font: inherit;
+  cursor: pointer;
+}
+
+.ml-clear:hover {
+  background: var(--fill);
+}
+
+.ml-clear:active {
+  background: var(--pressed);
+}
+
+.ml-group + .ml-group {
+  margin-top: 4px;
+}
+
+.ml-group-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  height: 28px;
+  margin: 0;
+  padding: 0 4px;
+  border: 0;
+  border-radius: var(--r-control);
+  background: transparent;
+  color: var(--ink);
+  font: var(--weight-strong) var(--text-sm) / 1 var(--font-ui);
+  cursor: pointer;
+}
+
+.ml-group-head:hover {
+  background: var(--fill);
+}
+
+.ml-group-head:active,
+.ml-row:active {
+  background: var(--pressed);
+}
+
+/* The caret drawing points up: down while the group is open, right while it is shut. */
+.ml-group-head .ic {
+  flex: none;
+  color: var(--ink-muted);
+  transform: rotate(180deg);
+}
+
+.ml-group-head[aria-expanded="false"] .ic {
+  transform: rotate(90deg);
+}
+
+.ml-row.is-mark {
+  gap: 8px;
+  min-height: 36px;
+  padding: 4px 8px 4px 22px;
+}
+
+.ml-main {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
   min-width: 0;
-  max-width: calc(100% - 107px);
+}
+
+.ml-type {
+  min-width: 0;
   overflow: hidden;
   color: var(--ink);
   white-space: nowrap;
   text-overflow: ellipsis;
 }
 
-.ml-detail:empty {
-  display: none;
+.ml-meta,
+.ml-page {
+  color: var(--ink-muted);
+  font-size: 11px;
+}
+
+.ml-meta {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.ml-note {
+  display: -webkit-box;
+  overflow: hidden;
+  color: var(--ink-body);
+  font-size: 11px;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.ml-page {
+  flex: none;
 }
 
 .ml-detail {
@@ -459,20 +897,8 @@ body.is-sheet-dragging :is([data-sheets-list], [data-sheet-tabs]) {
   text-overflow: ellipsis;
 }
 
-/* One width on every row, at the right, so the column lines up whatever the
-   Layer is called. An empty detail takes no room, so the name gets it. */
-.ml-layer {
-  flex: none;
-  width: 68px;
-  margin-left: auto;
-  overflow: hidden;
-  color: var(--ink-faint);
-  white-space: nowrap;
-  text-overflow: ellipsis;
-}
-
 /* Chosen: ink words at 600 on the raised-2 grey, never accent words
-   (Survey tokens.css revision 5). The icon may keep the accent. */
+   (Survey tokens.css revision 5). */
 .ml-row[aria-pressed="true"] {
   background: var(--fill-2);
   --press-fill: var(--pressed-2);
@@ -480,12 +906,8 @@ body.is-sheet-dragging :is([data-sheets-list], [data-sheet-tabs]) {
   font-weight: var(--weight-strong);
 }
 
-.ml-row[aria-pressed="true"] .ic {
-  color: var(--accent);
-}
-
-.ml-list li[hidden] {
-  display: none;
+.ml-row[aria-pressed="true"] .ml-type {
+  font-weight: var(--weight-strong);
 }
 
 /* Things the Viewport's frame cuts (src/sheet/markups-panel.ts): a warn wash

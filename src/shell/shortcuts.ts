@@ -39,7 +39,7 @@ function keys(id: ShortcutId, label: string = KEYMAP[id].label): Row {
 /** Survey's letters, Pan first as there: one press takes the tool. */
 function letterTools(): Row[] {
   const letters = Object.entries(TOOL_LETTERS).sort(([, a], [, b]) => Number(b === "pan") - Number(a === "pan"));
-  return letters.flatMap(([letter, tool]) => [[TOOL_FACTS[tool].label, [letter]] as const, ...(tool === "erase" ? [keys("erase-partial")] : [])]);
+  return letters.flatMap(([letter, tool]) => [[TOOL_FACTS[tool].label, [letter]] as const, ...(tool === "select" ? [keys("select-lasso"), keys("select-text")] : tool === "erase" ? [keys("erase-partial")] : [])]);
 }
 
 const typed = (name: string): Way => ({ fixed: `${name}, then Enter` });

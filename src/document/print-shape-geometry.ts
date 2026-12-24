@@ -1,11 +1,11 @@
 import { cloudBorderPaths, drawsCloud } from "./cloud-border.ts";
 import { bulgeArc, hasArcs, polySegments, type BulgedPolyline } from "./polyline-arcs.ts";
-import { calloutLeaderRuns, type HeadStyle, type Shape } from "./shapes.ts";
+import { calloutLeaderRuns, headFrom, lineRun, runShortOfEnd, type HeadStyle, type Shape } from "./shapes.ts";
 import { cloudOutline } from "./cloud.ts";
-import { bodyInsetIn, CALLOUT_HEAD_WEIGHT_IN, headSizeIn, insetEnd, openHeadPoints, solidHeadPoints } from "./drawing-geometry.ts";
+import { bodyInsetIn, CALLOUT_HEAD_WEIGHT_IN, gridHeadInk, headSizeIn, isGridHead, openHeadPoints, solidHeadPoints } from "./drawing-geometry.ts";
 import type { PathPointIn, PathSegmentIn } from "./pdf-write.ts";
 import { linkLines, stickyFigure } from "./placed-marks.ts";
-import type { Point } from "./geom.ts";
+import { distance, type Point } from "./geom.ts";
 
 /**
  * The printed outline of each Shape, in viewport inches, built from the same
@@ -77,12 +77,14 @@ function headSize(from: Point, to: Point, weightIn: number): number {
   return headSizeIn({ weightIn, zoom: PRINT_ZOOM, lengthIn });
 }
 
-function shaftEnd(from: Point, to: Point, weightIn: number, headed: boolean, style: HeadStyle = "solid"): Point {
-  return headed ? insetEnd(from, to, bodyInsetIn(style, weightIn, headSize(from, to, weightIn))) : to;
-}
-
 /** One arrowhead, sized and styled as the screen draws it. */
 export function headPath(from: Point, to: Point, weightIn: number, style: HeadStyle = "solid"): PrintPath {
+  if (isGridHead(style)) {
+    const ink = gridHeadInk(style, { at: to, angleRad: Math.atan2(to.yIn - from.yIn, to.xIn - from.xIn), weightIn, lengthIn: distance(from, to) });
+    if (ink.kind === "path") return { ...polyPath(ink.points, ink.closed, ink.fill ? "fill" : "stroke")!, undashed: true };
+    const ring = arcSegments(ink.center.xIn, ink.center.yIn, ink.r, 0, Math.PI * 2);
+    return { start: ring.start, segments: ring.segments, closed: true, paint: "stroke", undashed: true };
+  }
   const size = headSize(from, to, weightIn);
   if (style === "openCircle") {
     const arc = arcSegments(to.xIn, to.yIn, size / 2, 0, Math.PI * 2);
@@ -107,18 +109,15 @@ export function shapePrintPaths(shape: Shape): PrintPath[] {
     return cloudBorderPaths(shape).map((sub) => ({ start: sub.start, segments: sub.segments.map((s) => ({ kind: "C" as const, ...s })), closed: false, paint: "stroke" as const }));
   }
   if (geom.kind === "line" || geom.kind === "arrow") {
-    const pts = geom.mid ? [geom.a, geom.mid, geom.b] : [geom.a, geom.b];
     const heads = geom.kind === "arrow" ? geom.heads : null;
-    const drawn = [...pts];
-    const last = drawn.length - 1;
-    drawn[last] = shaftEnd(drawn[last - 1]!, drawn[last]!, weight, heads?.end === true, heads?.endStyle);
-    drawn[0] = shaftEnd(drawn[1]!, drawn[0]!, weight, heads?.start === true, heads?.startStyle);
+    const inset = (end: "a" | "b", on: boolean, style: HeadStyle = "solid"): number => (on ? bodyInsetIn(style, weight, headSize(headFrom(geom, end), geom[end], weight), distance(headFrom(geom, end), geom[end])) : 0);
+    const drawn = runShortOfEnd(runShortOfEnd(lineRun(geom), inset("b", heads?.end === true, heads?.endStyle)).reverse(), inset("a", heads?.start === true, heads?.startStyle)).reverse();
     out.push(polyPath(drawn, false));
     if (heads?.end) {
-      out.push(headPath(pts[pts.length - 2]!, geom.b, weight, heads.endStyle));
+      out.push(headPath(headFrom(geom, "b"), geom.b, weight, heads.endStyle));
     }
     if (heads?.start) {
-      out.push(headPath(pts[1] ?? geom.b, geom.a, weight, heads.startStyle));
+      out.push(headPath(headFrom(geom, "a"), geom.a, weight, heads.startStyle));
     }
   } else if (geom.kind === "matchline") {
     // The line only; its labels name a Sheet, so print-match-lines.ts sets them with the Project in hand.
@@ -160,7 +159,7 @@ export function shapePrintPaths(shape: Shape): PrintPath[] {
       });
     }
   } else if (geom.kind === "cloud") {
-    out.push(polyPath(cloudOutline(geom.a, geom.b, geom.points), true));
+    out.push(polyPath(cloudOutline(geom.a, geom.b, geom.points, shape.stroke.bumpIn), true));
   } else if (geom.kind === "text" || geom.kind === "callout") {
     const { origin: o, widthIn: w, heightIn: h } = geom;
     if (geom.kind === "callout") {

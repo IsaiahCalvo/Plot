@@ -1,5 +1,9 @@
 // First: its key listener stands ahead of every other one.
 import "./shell/key-custom.ts";
+import { installViewCard } from "./shell/view-card.ts";
+import { installViewLooks } from "./shell/view-looks.ts";
+import { marksHidden } from "./shell/view-store.ts";
+import "./shell/list-card.ts";
 import { isShapeLocked, stampNewMarks } from "./document/mark-facts.ts";
 import { startTeamsTab } from "./suite/teams.ts";
 import { exportVisio } from "./document/visio-export.ts";
@@ -256,6 +260,7 @@ import { wallDrawAction, wallDrawStatus } from "./sheet/wall-tools.ts";
 import { setFocusedOpening } from "./sheet/wall-focus.ts";
 import { isWall } from "./document/wall-actions.ts";
 import { applyChromeState, bindAppFrame, closeOverlaidLeftPanel, closePhoneDrawer } from "./shell/bind-chrome.ts";
+import { setRealSize } from "./shell/real-size.ts";
 import { chromeState, eraseRadiusIn, openLeftPanel, setChromeState, setErasePt, toggleDrawRepeat, type DrawRepeat } from "./shell/chrome-state.ts";
 import { openCommandLine } from "./shell/command-line.ts";
 import { allCommands, commandById, exactShortName, registerCommand, registerFinder, runCommand } from "./shell/command-registry.ts";
@@ -273,7 +278,7 @@ import { leavesPicked } from "./sheet/draft-look.ts";
 import { TOOL_LETTERS } from "./shell/tool-labels.ts";
 import { letterMeans } from "./shell/key-custom.ts";
 import { hitAt } from "./document/select.ts";
-import { commandPrompt, currentDrawSession, isDrafting, finishDraw, finishStandingRun, isDrawTool, isTraceMode, resetDrawSession, setPolarLock, setSnapping, type DrawCommit, type DeskTool } from "./sheet/draw-ui.ts";
+import { calloutKneeAt, commandPrompt, currentDrawSession, isDrafting, finishDraw, finishStandingRun, isDrawTool, isTraceMode, resetDrawSession, setPolarLock, setSnapping, type DrawCommit, type DeskTool } from "./sheet/draw-ui.ts";
 import { DEFAULT_SNAP_KINDS_OFF, setSnapKindsOff } from "./document/snap-curves.ts";
 import { setShiftStepDeg } from "./document/geom.ts";
 import { nextMatchTarget } from "./sheet/match-line-panel.ts";
@@ -355,6 +360,10 @@ import { bindEditKeys } from "./sheet/edit-keys.ts";
 import { bindCanvasMenu } from "./sheet/context-menu-bind.ts";
 import { bindMinimap } from "./sheet/minimap.ts";
 import { bindSelectionBar, paintSelectionBar } from "./sheet/selection-bar.ts";
+import { selectMode, setPickMode, type SelectMode } from "./sheet/select-mode.ts";
+import { installWordSelect, paintWordPick, wordsPicked } from "./sheet/word-select.ts";
+import { MAX_WEIGHT_IN } from "./document/shapes.ts";
+import { WORD_MARK_PAINT, wordMarkLine, type WordMark, type WordPiece } from "./document/word-pick.ts";
 import type { DeskFocus } from "./sheet/title-block.ts";
 import { installDockFit } from "./shell/dock-fit.ts";
 import { installSheetManage } from "./sheet/sheet-bind.ts";
@@ -364,7 +373,9 @@ import { sheetIdAfter } from "./document/sheet-actions.ts";
 import { bindHistoryPanel, historyJump } from "./sheet/history-panel.ts";
 import { amendKeepingLate, settleTopStep } from "./document/late-pages.ts";
 import { writeXlsxSheet } from "./document/xlsx.ts";
-import { bindMarkupsPanel, markupsSummaryRows } from "./sheet/markups-panel.ts";
+import { bindPagePictures } from "./sheet/page-pictures.ts";
+import { noteActivity, startActivity, withActivity } from "./sheet/activity-log.ts";
+import { bindMarkupsPanel, goToMarks, markupsSummaryRows } from "./sheet/markups-panel.ts";
 import { bindLinksPanel, showLinkedDevice } from "./sheet/links-panel.ts";
 import { editShapeTextInPlace, provideShapeTextEditing, reattachTextEditor } from "./sheet/text-edit.ts";
 import { bindTextEditBar } from "./sheet/text-edit-bar.ts";
@@ -402,7 +413,11 @@ import { isPaintTool, paintForTool, trackingSettings, withToolPaint } from "./do
 import { setTracking } from "./sheet/tracking-ui.ts";
 import type { FillStyle } from "./document/fill-style.ts";
 import type { TextBackground } from "./document/text-background.ts";
-import { DEFAULT_TEXT_SIZE_PT, firstTextSizePt } from "./document/text-size.ts";
+import { DEFAULT_TEXT_SIZE_PT, firstTextSizePt, textSideOf } from "./document/text-size.ts";
+import type { TextLook } from "./document/text-look.ts";
+import { shapeTextHeightIn } from "./document/print-text.ts";
+import { heldForPan } from "./sheet/pan-hold.ts";
+import { draftPaint } from "./sheet/draft-paint.ts";
 import { historyHtml, syncSnapMenu } from "./shell/zoom-control.ts";
 import { loadToolSettings, onToolSettingsChange, setToolSettings, toolSettings } from "./sheet/tool-settings-client.ts";
 import { plainLoadWords } from "./shell/load-failure.ts";
@@ -1222,7 +1237,7 @@ setClosetStepsLate(() => pagesLate || stepPaint);
 setOverRunsLate(() => pagesLate || stepPaint);
 
 // The open Sheet goes with each step, so Undo of a Duplicate goes back to the Sheet it was made from.
-const history = createHistory({ openSheet: () => state.selectedSheetId });
+const history = createHistory({ openSheet: () => state.selectedSheetId, onStep: (step) => noteActivity(step, state.selectedSheetId) });
 
 /** The order kept on this device; Plot's own word for Last edited is "saved". */
 function savedLandingSort(): { sort: LandingSort; dir: LandingSortDir } {
@@ -4321,7 +4336,7 @@ function applyTracked(input: {
 
 /** A mark drawn or copied on this Page says who made it and when, as Survey's do. Field marks come with their own story. */
 function withMarkStamps(before: PlotDocument, after: PlotDocument, action: PlotAction): PlotDocument {
-  if (before === after || action.type === "addFieldMarks") return after;
+  if (before === after || action.type === "addFieldMarks" || action.type === "restoreMarks") return after;
   const sheetId = "sheetId" in action && typeof action.sheetId === "string" ? action.sheetId : state.selectedSheetId;
   const was = allSheets(before).filter((sheet) => sheet.id === sheetId);
   const now = allSheets(after).filter((sheet) => sheet.id === sheetId);
@@ -4924,8 +4939,10 @@ function markNotesSettling(): void {
 let quickInsertTypical: { blockId: string; typicalId: string } | null = null;
 
 function render(): void {
+  if (heldForPan(render)) return;
   if (quickInsertTypical?.blockId !== state.pendingBlockId) quickInsertTypical = null;
   paintSerial += 1;
+  setRealSize(state.document?.printPaper);
   // Print this draft greys out while Plot is busy, as Issue does (UI audit 40).
   plotBusy.set(state.busy);
   // The split view's other panes follow this paint on the next frame (split-view.ts).
@@ -4962,6 +4979,7 @@ function render(): void {
   }
   // A paint that kept the desk bound nothing again: the bar shows the pick's new color, line or fill here.
   if (document.querySelector("[data-selection-bar]")) paintSelectionBar();
+  if (wordsPicked().length > 0) paintWordPick();
   if (!state.document) {
     fadeHomeFills(fills);
     focusByKey(focused);
@@ -6232,12 +6250,12 @@ function bind(): void {
       onBendShape: (shapeId, mid, policy) => {
         void bendShape(shapeId, mid, policy);
       },
-      onMoveShapes: (ids, dxIn, dyIn, policy) => {
+      onMoveShapes: (ids, dxIn, dyIn, policy, holdTips) => {
         const pathwayIds = pickedPathwayIds();
-        editShapes({ type: "moveShapes", sheetId: state.selectedSheetId!, shapeIds: [...ids], dxIn, dyIn, ...(pathwayIds.length ? { pathwayIds } : {}) }, policy);
+        editShapes({ type: "moveShapes", sheetId: state.selectedSheetId!, shapeIds: [...ids], dxIn, dyIn, ...(pathwayIds.length ? { pathwayIds } : {}), ...(holdTips ? { holdTips: true as const } : {}) }, policy);
       },
-      onResizeShape: (id, box, policy) => {
-        editShapes({ type: "resizeShape", sheetId: state.selectedSheetId!, shapeId: id, box }, policy);
+      onResizeShape: (id, box, policy, words) => {
+        editShapes({ type: "resizeShape", sheetId: state.selectedSheetId!, shapeId: id, box, ...(words ? { words: true as const } : {}) }, policy);
       },
       onRotateShape: (id, deg, policy, center) => {
         // The turn goes about the pin (handle-kit.ts), which is the middle until he moves it.
@@ -6752,7 +6770,7 @@ async function writeStep(before: PlotDocument | null, okPrefix: string): Promise
  * this PLT lands back on it instead of the empty desk.
  */
 function withLastOpenSheet(document: PlotDocument): PlotDocument {
-  const stamped = applyAction({ document, action: { type: "setLastOpenSheet", sheetId: state.selectedSheetId } });
+  const stamped = withActivity(applyAction({ document, action: { type: "setLastOpenSheet", sheetId: state.selectedSheetId } }));
   return withViewportViews(stamped);
 }
 
@@ -9366,7 +9384,7 @@ function goToFindHit(hit: FindHit): void {
     showDevice(hit.deviceId);
     return;
   }
-  if (hit.kind === "annotation" || hit.kind === "plan") {
+  if (hit.kind === "annotation" || hit.kind === "plan" || hit.kind === "page") {
     goToFoundWords(hit);
     return;
   }
@@ -9378,7 +9396,7 @@ function goToFindHit(hit: FindHit): void {
 }
 
 /** Words found by Find on a Page: an Annotation is picked, words on the plan get a ring; either way the view zooms to them. */
-function goToFoundWords(hit: Extract<FindHit, { kind: "annotation" | "plan" }>, padOf: (side: number) => number = (side) => Math.max(120, side * 2)): void {
+function goToFoundWords(hit: Extract<FindHit, { kind: "annotation" | "plan" | "page" }>, padOf: (side: number) => number = (side) => Math.max(120, side * 2)): void {
   if (!state.document) return;
   const moved = hit.sheetId !== state.selectedSheetId;
   if (moved) turnToSheet(hit.sheetId);
@@ -9387,7 +9405,7 @@ function goToFoundWords(hit: Extract<FindHit, { kind: "annotation" | "plan" }>, 
   if (hit.kind === "annotation") {
     state.document = applyTracked({ document: state.document, action: { type: "selectItems", sheetId: hit.sheetId, items: [{ kind: "shape", id: hit.shapeId }] } });
   } else {
-    markFoundWords(hit.sheetId, hit.box);
+    markFoundWords(hit.sheetId, hit.box, hit.kind === "page");
   }
   render();
   window.setTimeout(() => {
@@ -10690,10 +10708,14 @@ async function runSelect(
   render();
 }
 
-/** A click with the eraser: the Block or mark under it goes, and Pen ink is cut there (Survey). */
+/** A click with the eraser, as in Survey: Full takes the Block or mark under it, Partial only cuts Pen ink. */
 async function eraseAt(xIn: number, yIn: number): Promise<void> {
   const sheet = selectedSheet();
   if (!state.document || !sheet) return;
+  if (!chromeState().eraseWhole) {
+    await partialErase([{ xIn, yIn }]);
+    return;
+  }
   const hit = hitAt({ sheet, devices: state.document.devices, xIn, yIn, kinds: ["shape", "device"] });
   const shape = hit?.item.kind === "shape" ? sheet.shapes.find((one) => one.id === hit.item.id) : undefined;
   if (!hit || shape?.geom.kind === "pen") {
@@ -10777,6 +10799,36 @@ function armDeskTool(tool: DeskTool): void {
   render();
 }
 
+/** Select, by box, lasso or the plan's words (select-mode.ts). */
+function takeSelectMode(mode: SelectMode): void {
+  setPickMode(mode);
+  // Asked now, so the plan's words are read by the time you drag.
+  const sheet = selectedSheet();
+  if (mode === "text" && sheet) planTextNow(sheet);
+  armDeskTool("select");
+}
+
+/** A mark on the words Text Select took: one Pen line for each piece of them, all one step to undo. */
+function markWords(mark: WordMark, pieces: readonly WordPiece[]): void {
+  const sheetId = state.selectedSheetId;
+  if (!state.document || !sheetId || blocksEdits()) return;
+  const { color, opacity } = WORD_MARK_PAINT[mark];
+  const label = { highlight: "Highlight text", underline: "Underline text", squiggly: "Squiggle text", strikeout: "Strike through text" }[mark];
+  try {
+    const actions = pieces.map((piece): PlotAction => {
+      const { points, weightIn } = wordMarkLine(mark, piece, MAX_WEIGHT_IN);
+      const stroke = { weightIn, dash: [], color, ...(opacity < 1 ? { opacity } : {}), ...(mark === "highlight" ? { blend: "multiply" as const } : {}) };
+      return { type: "drawPen", sheetId, points, stroke };
+    });
+    marksHidden.set(false);
+    state.document = applyBatchWithHistory({ history, document: state.document, actions, label });
+    saveSoon("Saved Annotation");
+  } catch (error) {
+    setStatus(error instanceof Error ? error.message : "Plot can't mark that text", "error");
+  }
+  render();
+}
+
 /** Arms a tool without painting, for a caller that paints next anyway. */
 /**
  * A Polyline, Wall, Pathway, Spline or Polygon that already stands goes into the
@@ -10809,6 +10861,8 @@ function takeDeskTool(tool: DeskTool): void {
   if (tool !== state.tool) keepStandingRun();
   // Survey: taking a drawing tool lets go of the pick, so the settings on show are the tool's own.
   if (tool !== state.tool && (isDrawTool(tool) || tool === "erase") && state.document && state.document.selection.kind !== "none") void selectItems([]);
+  // What he draws next must show.
+  if (isDrawTool(tool)) marksHidden.set(false);
   state.tool = tool;
   // Each drawing tool draws with the paint it used last (Survey's tools do).
   if (isPaintTool(tool)) {
@@ -10920,7 +10974,7 @@ async function drawCommit(commit: DrawCommit): Promise<void> {
     }
     // A divider that split a Zone leaves the new piece picked, its name ready to type.
     const splitZone = commit.type === "drawZoneDivider" && created?.geom.kind === "zone" ? created : null;
-    // Survey: ink and a Text box are not left picked while their tool stays on.
+    // Survey: ink is not left picked while its tool stays on.
     if (created && chromeState().drawRepeat === "loop" && !leavesPicked(state.tool)) {
       state.document = applyTracked({ document: state.document, action: { type: "selectItems", sheetId: state.selectedSheetId, items: [] } });
     }
@@ -10936,6 +10990,8 @@ async function drawCommit(commit: DrawCommit): Promise<void> {
     // next frame, after this paint), not once the save comes back: a slow save
     // would leave him typing at nothing.
     if (splitZone) focusZoneName();
+    // The draft goes in the same frame as the paint that brings the mark.
+    queueMicrotask(() => draftPaint.now?.());
     render();
     await persistOpen(pathwayId ? "Saved pathway" : "Saved Annotation");
     if (once && state.tool === "select") {
@@ -11038,15 +11094,18 @@ function drawAction(commit: ShapeCommit, sheetId: string): PlotAction {
   if (commit.type === "drawText") {
     const xIn = Math.min(commit.a.xIn, commit.b.xIn);
     const yIn = Math.min(commit.a.yIn, commit.b.yIn);
+    const widthIn = Math.abs(commit.b.xIn - commit.a.xIn);
     return {
       type: "drawText",
       sheetId,
       origin: { xIn, yIn },
-      widthIn: Math.abs(commit.b.xIn - commit.a.xIn),
-      heightIn: Math.abs(commit.b.yIn - commit.a.yIn),
+      widthIn,
+      // The box he drew sets the width; its height follows the words, as in Survey.
+      heightIn: shapeTextHeightIn(commit.text ?? "", widthIn, nextTextSize("text", sheetId), paintForTool(toolSettings(), "text").bold !== true),
       text: commit.text ?? "",
       stroke: commit.stroke,
       ...nextBackground("text"),
+      ...nextLook("text"),
       sizePt: nextTextSize("text", sheetId),
     };
   }
@@ -11057,12 +11116,14 @@ function drawAction(commit: ShapeCommit, sheetId: string): PlotAction {
       type: "drawCallout",
       sheetId,
       tip: commit.tip,
+      ...calloutKneeAt(commit.tip, { xIn, yIn }),
       origin: { xIn, yIn },
       widthIn: Math.abs(commit.b.xIn - commit.a.xIn),
       heightIn: Math.abs(commit.b.yIn - commit.a.yIn),
       text: commit.text ?? "",
       stroke: commit.stroke,
       ...nextBackground("callout"),
+      ...nextLook("callout"),
       sizePt: nextTextSize("callout", sheetId),
     };
   }
@@ -11096,6 +11157,12 @@ function nextFill(tool: "polygon" | "rectangle" | "circle" | "cloud"): { fillSty
 function nextTextSize(tool: "text" | "callout", sheetId?: string): number {
   const sheet = sheetId && state.document ? allSheets(state.document).find((item) => item.id === sheetId) : null;
   return paintForTool(toolSettings(), tool).sizePt ?? firstTextSizePt(sheet);
+}
+
+/** Bold, and the side the words keep to, when that tool was set to something other than the start. */
+function nextLook(tool: "text" | "callout"): { look?: TextLook } {
+  const { bold, align } = paintForTool(toolSettings(), tool);
+  return bold || align ? { look: { ...(bold ? { weight: "bold" as const } : {}), ...(align ? { align } : {}) } } : {};
 }
 
 /** The background a new Text box or Callout gets: the one that tool last used, when not the default. */
@@ -11530,6 +11597,11 @@ function finishLetter(event: KeyboardEvent): boolean {
  * with that letter in it. While a command waits for a number, a digit goes straight into its pill.
  */
 function typeAnywhere(event: KeyboardEvent): boolean {
+  if (matchesShortcut(event, "select-lasso") && state.document && !isDrafting()) {
+    event.preventDefault();
+    takeSelectMode("lasso");
+    return true;
+  }
   if (event.ctrlKey || event.metaKey || event.altKey || event.key.length !== 1 || !state.document) {
     return false;
   }
@@ -11547,6 +11619,11 @@ function typeAnywhere(event: KeyboardEvent): boolean {
   if (event.key === "." && pointPromptActive()) {
     event.preventDefault();
     openCommandLine(event.key);
+    return true;
+  }
+  if (matchesShortcut(event, "select-text") && !isDrafting()) {
+    event.preventDefault();
+    takeSelectMode("text");
     return true;
   }
   if (matchesShortcut(event, "erase-partial") && !isDrafting()) {
@@ -11582,6 +11659,8 @@ function typeAnywhere(event: KeyboardEvent): boolean {
   // A mark half drawn stays as it is until he runs something else or presses Esc.
   if (tool && !isDrafting()) {
     letter = { key, at: event.timeStamp, tool: state.tool, pick: selectionItems(state.document.selection) };
+    // V is the box, as in Survey, whatever Select did last.
+    if (tool === "select") setPickMode("box");
     armDeskTool(tool);
     return true;
   }
@@ -11664,7 +11743,11 @@ function bindToastGoSheet(): void {
   // Find's ring round plan words goes at the next press anywhere but Find itself.
   document.addEventListener("pointerdown", (event) => {
     if (event.target instanceof Element && event.target.closest("[data-find]")) return;
-    if (clearFoundWords()) render();
+    if (!clearFoundWords()) return;
+    // The ring goes at once, but the paint waits for the press to end: painting here took the pressed
+    // button off the page, and the click did nothing.
+    document.querySelectorAll("[data-find-mark]").forEach((ring) => ring.remove());
+    window.addEventListener("pointerup", () => window.setTimeout(render, 0), { once: true, capture: true });
   }, true);
   document.addEventListener("click", (event) => {
     if (event.target instanceof Element && event.target.closest("[data-toast-action]") && toastAction) {
@@ -12158,6 +12241,7 @@ async function createAndSave(): Promise<void> {
     });
     state.document = saved.document;
     if (hosted) state.jobFolder = saved.path.split("/")[0] ?? "";
+    startActivity();
     history.reset(saved.document);
     forgetJobViews();
     state.openPath = saved.path;
@@ -12349,6 +12433,7 @@ async function openJob(relativePath: string): Promise<void> {
     // in before the history starts, as the notes mark does, and are written with his next edit.
     const plansSettled = await settlePlansOnOpen(state.document);
     if (plansSettled) state.document = plansSettled;
+    startActivity();
     history.reset(state.document);
     // Another job, opened over this one: it starts on its own first plan. The Sheet in view was kept by its id,
     // so a second job opened from A03 landed on its own A03 (second-path walk, 2026-11-10).
@@ -12787,7 +12872,7 @@ function provideSlots(): void {
         return null;
       }
       const g = shape.geom;
-      return { box: { xIn: g.origin.xIn, yIn: g.origin.yIn, widthIn: g.widthIn, heightIn: g.heightIn, ...(g.sizePt ? { sizePt: g.sizePt } : {}), ...(g.weight === "regular" ? { regular: true } : {}), ...(g.kind === "text" ? { color: shape.stroke.color } : {}) }, text: g.text };
+      return { box: { xIn: g.origin.xIn, yIn: g.origin.yIn, widthIn: g.widthIn, heightIn: g.heightIn, ...(g.sizePt ? { sizePt: g.sizePt } : {}), ...(g.weight === "regular" ? { regular: true } : {}), side: textSideOf(g), ...(g.kind === "text" ? { color: shape.stroke.color } : {}) }, text: g.text };
     },
     commit: (shapeId, text) => {
       void editShapeText(shapeId, text);
@@ -12808,6 +12893,17 @@ function provideSlots(): void {
     return true;
   });
   currentDocument.provide(() => state.document);
+  installWordSelect({
+    on: () => state.tool === "select" && selectMode() === "text" && state.document !== null && !state.pendingBlockId && !state.pendingMarkerNoteId,
+    mark: markWords,
+    say: (text) => setStatus(text),
+  });
+  document.addEventListener("click", (event) => {
+    const mode = event.target instanceof Element ? event.target.closest<HTMLElement>("[data-select-mode]")?.dataset.selectMode : undefined;
+    if (mode) takeSelectMode(mode as SelectMode);
+  });
+  installViewLooks();
+  installViewCard();
   installWholeSet({
     document: () => state.document,
     jobPath: () => state.openPath,
@@ -13018,6 +13114,15 @@ function provideSlots(): void {
     if (!runSheetEdit(actions as PlotAction[], `Set ${many ? "clouds" : "a cloud"} to revision ${revision.trim()}`, `${actions.length} ${many ? "clouds now say" : "cloud now says"} revision ${revision.trim()}`)) return;
     if (state.printPrompt && state.document) state.printPrompt = { ...state.printPrompt, pastClouds: cloudsFromPastIssues(state.document) };
     render();
+  });
+  goToMarks.provide((sheetId, shapeIds) => {
+    if (!state.document) return;
+    marksHidden.set(false);
+    const moved = sheetId !== state.selectedSheetId;
+    if (moved) turnToSheet(sheetId);
+    state.document = applyTracked({ document: state.document, action: { type: "selectItems", sheetId, items: shapeIds.map((id) => ({ kind: "shape" as const, id })) } });
+    render();
+    if (shapeIds.length > 0) window.setTimeout(zoomToSelection, moved ? 260 : 32);
   });
   goToPlace.provide((sheetId, area) => {
     if (area) goToFoundWords({ kind: "plan", sheetId, box: { x0: area.xIn, y0: area.yIn, x1: area.xIn + area.widthIn, y1: area.yIn + area.heightIn } } as Extract<FindHit, { kind: "plan" }>, (side) => side * 0.05); // The area fills the desk, as Survey's.
@@ -13472,6 +13577,7 @@ provideKeyPlace({
 });
 bindHistoryPanel();
 bindMarkupsPanel();
+bindPagePictures(render);
 document.addEventListener("click", (event) => {
   if (!(event.target instanceof Element) || !event.target.closest("[data-export-markups]") || !state.document) return;
   exportMarkupsXlsx(state.document);
@@ -13514,9 +13620,11 @@ bindGlobalKeys();
 bindTopBar();
 installFind({
   document: () => state.document,
+  job: () => state.openPath,
   onGo: goToFindHit,
   rooms: async (document) => new Map((await roomsForBlankLocations(document).catch(() => [])).map((item) => [item.deviceId, item.room])),
   planWords: planWordsOf,
+  pageWords: async (document) => (await import("./document/page-words.ts")).pageWordsOf(document as never),
   say: (words, tone) => {
     setStatus(words, tone);
     render();

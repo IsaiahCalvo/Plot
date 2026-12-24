@@ -618,7 +618,17 @@ describe("annotation tools, in the browser", () => {
     await page.keyboard.press("Backspace");
     await page.waitForFunction(() => document.querySelector<HTMLTextAreaElement>("[data-text-editor] textarea")?.value === "");
     await page.mouse.click(empty.x + 40, empty.y + 200);
-    await page.waitForFunction((n) => document.querySelectorAll("[data-text-layer] [data-text-shape]").length === n, before);
+    await page.waitForFunction((n) => document.querySelectorAll("[data-text-layer] [data-text-shape]").length === n, before).catch(async (error: Error) => {
+      // It failed now and then on GitHub's machines and never here: say what stood on screen.
+      const screen = await page.evaluate(([x, y]) => ({
+        boxes: document.querySelectorAll("[data-text-layer] [data-text-shape]").length,
+        editing: document.querySelector<HTMLTextAreaElement>("[data-text-editor] textarea")?.value ?? null,
+        under: document.elementFromPoint(x!, y!)?.outerHTML.slice(0, 160),
+        says: [...document.querySelectorAll("[role=status]")].map((node) => node.textContent).join(" | "),
+        undo: document.querySelector("[data-history=undo]")?.getAttribute("aria-label"),
+      }), [empty.x + 40, empty.y + 200]);
+      throw new Error(`${error.message} ${JSON.stringify({ before, ...screen })}`);
+    });
     await page.waitForFunction(() => document.querySelector("[data-history=undo]")?.getAttribute("aria-label") === "Undo Delete the selection");
     expect((await seen(page)).undo).toBe("Undo Delete the selection");
     await page.keyboard.press("Control+z");

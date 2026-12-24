@@ -60,12 +60,16 @@
      and stays the suite's selection blue in both modes, so it stands off
      coloured marks and red clouds (suite rule: "What the theme never paints"). */
   --select: #4a90e2; /* the suite's selection blue */
+  --restored: #6fd3d8; /* the History dot for a mark he brought back, as Survey (KAL-1001) */
   /* Selection handles, Survey's look (handleStyle.js): a frame's grabbers are white with a soft
      grey edge and a shadow, a point's grip is white with a blue ring, and a pick takes a light wash. */
   --handle-fill: #ffffff;
   /* A Hyperlink's box on the desk, and the box it is dragged out with, in Survey's blue. */
   --link-fill: rgb(0 120 215 / 0.3);
   --link-wash: rgb(0 120 215 / 0.15);
+  /* The View card's Page grid on the paper, in Survey's blue, and the light glow a dark Page turns into its shadow (KAL-1001). */
+  --page-grid-line: rgb(37 99 235 / 0.16);
+  --shadow-dark-page: 0 2px 14px rgb(255 255 255 / 0.45);
   /* The round Custom color button, as Survey's: every hue, and a white plus over the color he made (KAL-1001). */
   --hue-ring: conic-gradient(#ff3b30, #ffcc00, #34c759, #00c7ff, #5856d6, #ff2d92, #ff3b30);
   --on-color: #ffffff;

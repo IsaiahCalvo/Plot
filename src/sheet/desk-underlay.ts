@@ -10,6 +10,7 @@ import { focusLength } from "./calibrate-focus.ts";
 import { calibrateFormHtml } from "./calibrate-form.ts";
 import { imageUnderlaySrc, rasterPdfUnderlay } from "./underlay-raster.ts";
 import { underlayPaintKey } from "./underlay-paint-key.ts";
+import { uniformLinesKey } from "../shell/view-store.ts";
 import { isLayerHidden } from "../document/layers.ts";
 import { underlayDisplayOf, underlayLevelsOf, underlayWeightOf } from "../document/underlay-display.ts";
 import { syncPictureTone } from "./picture-tone.ts";
@@ -322,7 +323,7 @@ export function applyUnderlayDisplay(el: HTMLElement, underlay: Underlay): void 
 
 /** The plan itself, whatever its size and place: its layer, file and page. */
 function underlaySourceKey(underlay: Underlay): string {
-  return underlay.source.kind === "pdf" ? `${underlay.layerId}|${underlay.source.page}|${underlay.source.bytesBase64.length}|${underlay.source.fileName}${planMarksKey(underlay)}${planLayersKey(underlay)}` : "";
+  return underlay.source.kind === "pdf" ? `${underlay.layerId}|${underlay.source.page}|${underlay.source.bytesBase64.length}|${underlay.source.fileName}${planMarksKey(underlay)}${planLayersKey(underlay)}${uniformLinesKey()}` : "";
 }
 
 export async function paintUnderlay(host: HTMLElement, underlay: Underlay | null): Promise<void> {
@@ -332,7 +333,7 @@ export async function paintUnderlay(host: HTMLElement, underlay: Underlay | null
     return;
   }
   if (isSnapKindOn(PLAN_SNAP_KIND)) warmPlanLines(underlay);
-  const key = underlayPaintKey(underlay);
+  const key = underlayPaintKey(underlay) + uniformLinesKey();
   const existing = host.querySelector<HTMLElement>("[data-underlay]");
   if (existing?.dataset.underlayKey === key) {
     applyUnderlayPlacement(existing, underlay);

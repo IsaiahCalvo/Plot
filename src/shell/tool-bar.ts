@@ -1,3 +1,4 @@
+import { SELECT_MODES, selectMode } from "../sheet/select-mode.ts";
 import { importMicrosoftLabel } from "./onedrive-modal.ts";
 import { FILE_ACCEPT } from "./file-import.ts";
 import type { DeskTool } from "../sheet/draw-ui.ts";
@@ -143,23 +144,35 @@ function toolSetsDockHtml(armed: DeskTool): string {
             <button type="button" class="dock-btn" data-flyout="g-sets" aria-expanded="${open}" aria-haspopup="dialog" ${tipAttrs("Tool sets")}>${icon("bookmarkPlus")}</button>
             <div class="popover flyout dock-menu dock-sets pp" role="dialog" aria-label="Tool sets" ${open ? "" : "hidden"}>${toolSetsSectionHtml(armed)}</div>
           </span>
-          <button type="button" class="dock-btn" data-open-command-line aria-pressed="${chromeState().commandLine.open}" ${tipAttrs("Search", keyText("command-line"))}>${icon("search")}</button>
+          <button type="button" class="dock-btn" data-open-command-line aria-pressed="${chromeState().commandLine.open}" ${tipAttrs("Find an action or Block", keyText("command-line"))}>${icon("command")}</button>
         </div>
       </div>`;
 }
+
+/** V is a tool letter; the other two are chords in the one key table. */
+const selectKey = (key: (typeof SELECT_MODES)[number]["key"]): string => (key === "V" ? toolKeyHint("select") ?? key : keyText(key));
 
 export function renderDockHtml(input: { tool: DeskTool }): string {
   const armed = input.tool;
   const select = TOOL_FACTS.select;
   const pan = TOOL_FACTS.pan;
+  const how = SELECT_MODES.find((one) => one.mode === selectMode())!;
+  const selectOpen = chromeState().flyout === "g-select";
   // Survey's navigation pair: Pan over Select. Holding Space pans with any tool.
   return `
     <div class="dock" role="toolbar" aria-label="Tools" data-dock>
-      <div class="dock-grp is-single">
+      <div class="dock-grp is-single" data-dock-group="g-select">
         <div class="dock-grid is-single">
           <button type="button" class="dock-btn" data-desk-tool="pan" aria-pressed="${armed === "pan"}" ${tipAttrs(pan.label, "Hold Space")}>${icon(pan.icon)}</button>
-          <button type="button" class="dock-btn" data-desk-tool="select" aria-pressed="${armed === "select"}" ${tipAttrs(select.label, toolKeyHint("select"))}>${icon("select")}</button>
+          <button type="button" class="dock-btn" data-desk-tool="select" aria-pressed="${armed === "select"}" ${tipAttrs(how.mode === "box" ? select.label : how.label, selectKey(how.key))}>${icon(how.mode === "box" ? "select" : how.icon)}</button>
         </div>
+        <span class="dock-menu-anchor">
+          <button type="button" class="dock-caret ${armed === "select" ? "is-on" : ""}" data-flyout="g-select" aria-expanded="${selectOpen}" aria-haspopup="menu" ${tipAttrs("Select tools")}>${icon("caret", 12)}</button>
+          <div class="popover flyout dock-menu" role="menu" aria-label="Select" ${selectOpen ? "" : "hidden"}>
+            <p class="menu-group">Select</p>
+            ${SELECT_MODES.map((one) => `<button type="button" class="menu-item" role="menuitem" data-select-mode="${one.mode}" data-face aria-current="${armed === "select" && one.mode === how.mode}">${icon(one.icon)}<span>${one.label}</span><kbd>${selectKey(one.key)}</kbd></button>`).join("")}
+          </div>
+        </span>
       </div>
       ${DOCK_GROUPS.map((group) => `<span class="dock-sep" aria-hidden="true"></span>${groupHtml(group, armed)}`).join("")}
       <span class="dock-sep" aria-hidden="true"></span>

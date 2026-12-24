@@ -70,14 +70,14 @@ export function createPanVelocityTracker(): {
 export function createPanGlide(view: {
   getScroll: () => { left: number; top: number };
   scrollBy: (dx: number, dy: number) => void;
-  onSettle?: () => void;
+  onSettle?: (reason: string) => void;
   /** False once the view is gone (a Sheet switch rebuilt the desk): the glide stops. */
   alive?: () => boolean;
 }): { start: (vx: number, vy: number) => boolean; cancel: () => boolean; running: () => boolean } {
   const runner = createPanMomentumRunner({
     getScroll: view.getScroll,
     scrollBy: view.scrollBy,
-    onSettle: () => view.onSettle?.(),
+    onSettle: (reason) => view.onSettle?.(reason),
     // Plot's own step: before each frame, a view that is gone ends the glide.
     requestFrame: (fn) =>
       requestAnimationFrame((frameTime) => {

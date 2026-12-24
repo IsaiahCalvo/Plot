@@ -1,5 +1,6 @@
 import type { DeskTool } from "../sheet/draw-ui.ts";
 import { armTool, cameraApi, setSnap, statusFacts } from "./contracts.ts";
+import { applyZoomChoice } from "./zoom-control.ts";
 import { chromeState, openLeftPanel, setChromeState, type LeftPane } from "./chrome-state.ts";
 import type { IconName } from "./icons.ts";
 import { MARKER_KEY, TOOL_FACTS, ZOOM_EXTENTS_ALIAS, ZOOM_PREVIOUS_ALIAS } from "./tool-labels.ts";
@@ -226,6 +227,7 @@ export function allCommands(): Command[] {
       run: () => document.querySelector<HTMLElement>("[data-open-shortcuts]")?.click(),
     },
     panel("sheets", "Pages", "pages", keyText("pane-1"), "sheets"),
+    panel("search", "Search text", "search", keyText("find"), "find words tag room keynote"),
     panel("layers", "Layers", "layers", keyText("pane-2")),
     panel("stencil", "Template", "block", keyText("pane-3"), "stencil"),
     panel("schedules", "Schedules", "table", keyText("pane-4")),
@@ -240,7 +242,7 @@ export function allCommands(): Command[] {
     { ...zoom("Fit page", () => cameraApi.peek()?.apply("fit-sheet"), keyText("fit-sheet")), id: "zoom:Fit sheet", words: "zoom view sheet" },
     zoom("Fit width", () => cameraApi.peek()?.apply("fit-width"), keyText("fit-width")),
     zoom("Fit height", () => cameraApi.peek()?.apply("fit-height"), keyText("fit-height")),
-    zoom("Zoom to 100%", () => cameraApi.peek()?.apply("actual")),
+    zoom("Zoom to 100%", () => applyZoomChoice("actual")),
     zoom("Zoom in", () => cameraApi.peek()?.step(1), keyText("zoom-in")),
     zoom("Zoom out", () => cameraApi.peek()?.step(-1), keyText("zoom-out")),
     // AutoCAD's ZOOM Extents (Z, E): "Zooms to display the maximum extents of all objects."

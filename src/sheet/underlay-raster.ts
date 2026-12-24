@@ -5,6 +5,8 @@ import { underlayPdfData } from "../document/plan-marks.ts";
 import { pdfjs } from "./pdfjs.ts";
 import type { UnderlayTone } from "../document/underlay-display.ts";
 import { keepRawRaster, paintTone } from "./underlay-tone.ts";
+import { uniformLines } from "../shell/view-store.ts";
+import { wrapUniformStroke } from "../vendor/survey-feel/uniformStroke.js";
 
 export { UNDERLAY_PDF_ANNOTATION_MODE };
 
@@ -48,6 +50,7 @@ export async function rasterPdfUnderlay(input: {
     if (!context) {
       throw new Error("Plot can't draw that PDF");
     }
+    if (uniformLines.get()) wrapUniformStroke(context);
     context.fillStyle = "#fff";
     context.fillRect(0, 0, target.width, target.height);
     await page.render({

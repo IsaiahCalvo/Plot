@@ -39,7 +39,8 @@ export type VertexSpec = {
 
 export type VertexOp =
   | { readonly op: "move"; readonly index: number; readonly point: Point }
-  | { readonly op: "insert"; readonly after: number; readonly point: Point }
+  /** `curve`: a straight Line or Arrow bends into a curve through the point, as Survey's middle dot does. */
+  | { readonly op: "insert"; readonly after: number; readonly point: Point; readonly curve?: true }
   | { readonly op: "remove"; readonly index: number }
   /** draw.io's Clear waypoints: an open run keeps only its two ends. */
   | { readonly op: "clear" }
@@ -66,7 +67,7 @@ export function vertexSpec(geom: ShapeGeom): VertexSpec | null {
     // The first one is its bend point (`mid`); a Line given a second becomes a
     // Polyline. An Arrow keeps one, because a Polyline has no heads.
     case "line":
-      return { points: geom.mid ? [geom.a, geom.mid, geom.b] : [geom.a, geom.b], closed: false, min: 2, canInsert: true };
+      return { points: geom.mid ? [geom.a, geom.mid, geom.b] : [geom.a, geom.b], closed: false, min: 2, canInsert: !(geom.mid && geom.curved) };
     case "arrow":
       return { points: geom.mid ? [geom.a, geom.mid, geom.b] : [geom.a, geom.b], closed: false, min: 2, canInsert: geom.mid === null };
     // An angle's grips: its corner, both sides and the arc (which carries the words);
@@ -133,10 +134,10 @@ function curveWithJoints(cubics: readonly Cubic[], next: readonly Point[]): Cubi
 
 /**
  * A Shape that shows its box first and its point grips on a double-click: a turned
- * Rectangle (Survey's), and a curve, whose box is how it has always been sized and turned.
+ * Rectangle and a Cloud (Survey's), and a curve, whose box is how it has always been sized and turned.
  */
 export function startsOnBox(shape: Shape): boolean {
-  return isTurnedRectangle(shape) || (shape.geom.kind === "curve" && shape.geom.spline === true);
+  return isTurnedRectangle(shape) || shape.geom.kind === "cloud" || (shape.geom.kind === "curve" && shape.geom.spline === true);
 }
 
 export function hasVertices(shape: Shape): boolean {
@@ -234,7 +235,11 @@ function withPoints(geom: ShapeGeom, points: readonly Point[]): ShapeGeom {
       if (points.length > 3 && geom.kind === "line") {
         return { kind: "polyline", points: [...points], closed: false };
       }
-      return { ...geom, a: points[0]!, b: points[points.length - 1]!, mid: points.length === 3 ? points[1]! : null };
+      if (points.length !== 3) {
+        const { curved: _bend, ...straight } = geom;
+        return { ...straight, a: points[0]!, b: points[points.length - 1]!, mid: null } as ShapeGeom;
+      }
+      return { ...geom, a: points[0]!, b: points[2]!, mid: points[1]! };
     case "wall":
     case "divider":
     case "matchline":
@@ -304,7 +309,8 @@ export function applyVertexOp(geom: ShapeGeom, op: VertexOp): ShapeGeom {
       throw new Error("That side is not on this Annotation");
     }
     points.splice(op.after + 1, 0, requirePoint(op.point));
-    return withPoints(geom, points);
+    const next = withPoints(geom, points);
+    return op.curve && (next.kind === "line" || next.kind === "arrow") && next.mid ? { ...next, curved: true } : next;
   }
   if (op.op === "clear") {
     if (!canClearVertices(spec)) {

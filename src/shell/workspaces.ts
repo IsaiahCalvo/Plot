@@ -15,7 +15,7 @@ export const WORKSPACES_MAX = 20;
 export type WorkspaceLayout = { readonly bars: BarsSize; readonly leftPanel: LeftPane | null; readonly props: boolean };
 export type Workspace = { readonly id: string; readonly name: string; readonly layout: WorkspaceLayout };
 
-const PANES: readonly LeftPane[] = ["sheets", "layers", "stencil", "schedules", "typicals", "closets", "links", "notes", "markups", "history"];
+const PANES: readonly LeftPane[] = ["sheets", "search", "layers", "stencil", "schedules", "typicals", "closets", "links", "notes", "markups", "history"];
 
 export function cleanWorkspaceName(name: string): string {
   return name.replace(/\s+/g, " ").trim().slice(0, WORKSPACE_NAME_MAX);

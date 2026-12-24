@@ -1,5 +1,5 @@
 {
-  "surveyCommit": "0af5e6133320fd841799c6b4c789b42c723960b9",
+  "surveyCommit": "1dcc670dc98d9e9a359c5fd5a81bc56aad5058fa",
   "files": {
     "src/utils/zoomGlide.js": "f0cea81f2c57585ef0925e5a695bfa9ab6048aceec2efea5a7a4c913cac9814a",
     "src/utils/elasticEdges.js": "0a6e1ba7d441cd1a767e2346ff0676abe0e0c90a319c709369bb6000757dc6f7",
@@ -11,6 +11,11 @@
     "src/utils/focusRingSource.js": "8effd89105fc27b2a8d2240ab393456fa2c0bd7c3956e9b7f2e05f3a6ee07a0f",
     "src/utils/eraserLook.js": "fb1e946ce3e5a8ee2179a2f4eb7962e71211d2ca25e5c5acae974a70a47169a5",
     "src/utils/inkSmoothing.js": "fa9e2f839b867cdc66d96dcc186a4a13576ff59e5edd14a2cbf8a126c29bea97",
+    "src/utils/paperOverlays.js": "9f7903f0047c760850a2ab658ece2f54915bca947cec72f38438843f8a15e052",
+    "src/utils/thinLines.js": "2dc991b2625d073b7eed6bd4be3359b89774e010b202a80df70271d17bb30d2e",
+    "src/utils/pageGrid.js": "52b63fd1e2f01f8b623bc8edc8063483671d44d6775c9d7a8ddccc983c3da8d4",
+    "src/utils/darkPages.js": "8804519d95720188f578c71810bef582fbe39958c3e3c7f25b74ca4f8c8a89c9",
+    "src/utils/uniformStroke.js": "24260216c59194451cc69c876d4ec06224a672520632296d5c36aea0e811d3ae",
     "src/styles/suite-tokens.css": "d3a191d791934aaad4f522878d609dc89d197f02a194c051feded6eb101c1381",
     "src/utils/motion.js": "df468cff5e76991748b3fb691f5502477e3b2430a87cfdc405a31a3a79adf05f",
     "src/tabs/tabStripGlide.js": "e109ae6141cf5e07e9e030dc3c6d3d7f64a1429e1dd7bd96e24a8ccb5984651e",

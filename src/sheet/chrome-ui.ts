@@ -493,7 +493,7 @@ export const NO_EXTRAS: LedgerExtras = { columns: DEFAULT_COLUMNS, density: "med
 
 /** The columns that fit and the grid's template, for the rows, their head and their skeleton alike. */
 export function ledgerLayout(extras: LedgerExtras = NO_EXTRAS): { keys: HomeColumn[]; template: string } {
-  return homeLedgerColumns({ width: extras.listWidth, visible: extras.columns, thumb: densityRow(extras.density).thumb });
+  return homeLedgerColumns({ width: extras.listWidth, visible: extras.columns, thumb: densityRow(extras.density).thumb, project: Boolean(extras.project) });
 }
 
 /**

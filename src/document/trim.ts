@@ -16,6 +16,7 @@ import { fitCubics, flattenCubics } from "./ink.ts";
 import {
   defaultHeads,
   geomSegments,
+  lineRun,
   type ArcGeom,
   type CircleGeom,
   type Shape,
@@ -355,7 +356,7 @@ function splitCircleOrArc(geom: CircleGeom | ArcGeom, others: readonly Shape[], 
 function pathPoints(shape: Shape): { points: Point[]; closed: boolean } | null {
   const geom = shape.geom;
   if (geom.kind === "line" || geom.kind === "arrow") {
-    return { points: geom.mid ? [geom.a, geom.mid, geom.b] : [geom.a, geom.b], closed: false };
+    return { points: lineRun(geom), closed: false };
   }
   if (geom.kind === "polyline") {
     return { points: [...geom.points], closed: geom.closed };

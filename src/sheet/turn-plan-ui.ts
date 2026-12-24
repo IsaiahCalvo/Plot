@@ -55,7 +55,7 @@ export async function turnPlan(deg: PlanTurn): Promise<void> {
     // He may have changed Sheets or replaced the plan while the page turned: then nothing happens.
     const now = editDesk();
     if (!now || now.sheet.id !== sheetId || now.sheet.viewport.underlay?.source.bytesBase64 !== underlay.source.bytesBase64) return;
-    editHost.peek()?.run({ type: "turnPlan", sheetId, deg, bytesBase64 }, deg === 90 ? "Rotated the plan 90° right" : "Rotated the plan 90° left");
+    editHost.peek()?.run({ type: "turnPlan", sheetId, deg, bytesBase64, fit: true }, deg === 90 ? "Rotated the plan 90° right" : "Rotated the plan 90° left");
   } catch {
     editHost.peek()?.say(underlay.source.kind === "pdf" ? "Plot couldn't turn this PDF page. Turn it in the PDF and replace the plan." : "Plot couldn't turn this picture. Turn it in a picture app and replace the plan.", "error");
   } finally {

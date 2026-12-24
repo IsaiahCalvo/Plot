@@ -369,6 +369,32 @@
   stroke: var(--pick-crossing-line);
 }
 
+/* The color a mark on words draws in, under its icon, as Survey's bar shows it. */
+#app .word-bar .sel-bar-btn {
+  position: relative;
+}
+
+.word-ink {
+  position: absolute;
+  bottom: 3px;
+  left: 50%;
+  width: 14px;
+  height: 2px;
+  border-radius: 1px;
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+
+/* Text Select: the wash over the words he took, and the I-beam over the plan. */
+.word-pick rect {
+  fill: var(--pick-window-fill);
+}
+
+.is-text-select .desk[data-tool="select"] [data-viewport],
+.is-text-select .desk[data-tool="select"] [data-viewport] * {
+  cursor: text;
+}
+
 /* A fence picks what its line crosses, so it has no inside. */
 .pick-rect.is-fence {
   fill: none;
@@ -530,6 +556,11 @@
   pointer-events: none;
 }
 
+/* While you type, the box and its tick stand over the Device tags beside it (z-index 6 and 7). */
+.text-layer:has(> .is-editing) {
+  z-index: 8;
+}
+
 /* A Text box or Callout's words on their Background (text-background.ts):
    White and White with border are a solid white knockout, so the words read
    on a dark aerial exactly as the PDF prints them; None drops the box and
@@ -636,6 +667,7 @@
   background: transparent;
   color: inherit;
   font: inherit;
+  text-align: inherit;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
   width: 100%;
@@ -741,7 +773,7 @@
   pointer-events: none;
 }
 
-/* A Line's middle dot bends or moves it: no +. */
+/* A Line's middle dot bends it: no +. */
 [data-mid-moves] .ghost-plus {
   display: none;
 }
@@ -824,7 +856,7 @@
   cursor: crosshair;
 }
 
-/* A Line's or Arrow's middle grip moves the Line; only a Polyline's adds a corner. */
+/* A Line's or Arrow's middle dot bends it; only a Polyline's adds a corner. */
 [data-mid-moves] .handle-ghost,
 [data-mid-moves] .handle-pad[data-handle^="m"] {
   cursor: pointer;

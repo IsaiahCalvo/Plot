@@ -2,7 +2,9 @@ import { TEXT_BACKGROUNDS, type TextBackground } from "../document/text-backgrou
 import { textSizeChoices } from "../document/text-size.ts";
 import { icon } from "../shell/icons.ts";
 import { keyText } from "../shell/keymap.ts";
+import { sideButtonHtml } from "../shell/text-side.ts";
 import { tipAttrs } from "../shell/tooltip.ts";
+import type { TextSide } from "../document/shapes.ts";
 
 /**
  * Rayon's text bar (Fit and Finish, Oct '26): while you type into a Text box
@@ -18,6 +20,8 @@ export type TextBarFacts = {
   /** Canvas points (text-size.ts). */
   readonly sizePt: number;
   readonly bold: boolean;
+  /** The side the words keep to. Absent on a turned or lifted line, which has no box to keep to. */
+  readonly side?: TextSide;
   /** The words' color on a Text box; the outline and arrow's on a Callout. */
   readonly color: string;
   /** 0 to 1. */
@@ -28,7 +32,7 @@ export type TextBarFacts = {
   readonly off?: boolean;
 };
 
-export type TextBarControl = "size" | "bold" | "color" | "background" | "arrow";
+export type TextBarControl = "size" | "bold" | "align" | "color" | "background" | "arrow";
 
 function esc(value: string): string {
   return value.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;");
@@ -53,6 +57,7 @@ export function textBarHtml(facts: TextBarFacts): string {
   const parts = [
     select("size", "Text size", sizeOptions(facts.sizePt), off),
     `<button type="button" class="teb-btn${facts.bold ? " is-on" : ""}" data-teb="bold" aria-pressed="${facts.bold}" ${tipAttrs("Bold", keyText("text-bold"), "bottom")} ${off}>${icon("bold")}</button>`,
+    ...(facts.side ? [sideButtonHtml(facts.side, "teb-btn", `data-teb="align" ${off}`)] : []),
     `<button type="button" class="fs-swatch teb-swatch" data-teb="color" data-fs-ids="${esc(facts.shapeId)}" data-fs-color="${esc(facts.color)}" data-fs-opacity="${alpha}" style="--swatch:${esc(facts.color)}" ${tipAttrs(colorWord, null, "bottom")} ${off}></button>`,
   ];
   if (facts.background) {

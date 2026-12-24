@@ -2,7 +2,7 @@
 // crates/engine/src/cmd/curves.rs (Chain::of, Chain::len, Chain::at_length_in). See vendor/cadcraft/README.md.
 import { isEllipse } from "./ellipse.ts";
 import { distance, projectOnSegment, sweepCcw, type Point } from "./geom.ts";
-import { geomPoints, rectCorners, type PolylineGeom, type ShapeGeom } from "./shapes.ts";
+import { geomPoints, lineRun, rectCorners, type PolylineGeom, type ShapeGeom } from "./shapes.ts";
 import { bulgeArc, hasArcs, polySegments } from "./polyline-arcs.ts";
 
 /**
@@ -49,7 +49,7 @@ export function chainOfGeom(geom: ShapeGeom): Chain | null {
   switch (geom.kind) {
     case "line":
     case "arrow":
-      return lines(geom.mid ? [geom.a, geom.mid, geom.b] : [geom.a, geom.b], false);
+      return lines(lineRun(geom), false);
     case "polyline":
       return geom.points.length >= 2 ? bulgedChain(geom) : null;
     case "rectangle":

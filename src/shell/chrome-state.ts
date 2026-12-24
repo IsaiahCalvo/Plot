@@ -1,3 +1,4 @@
+import { onThisPaper } from "../document/line-weight.ts";
 /**
  * The chrome's own state: which left panel is open, which menu is showing,
  * which phone drawer is up, whether the command line is out and what he typed.
@@ -8,13 +9,14 @@
  */
 
 /** One left panel at a time, chosen from the icon rail. Rayon's LeftSider. */
-export type LeftPane = "sheets" | "layers" | "stencil" | "schedules" | "typicals" | "closets" | "links" | "notes" | "markups" | "history";
+export type LeftPane = "sheets" | "search" | "layers" | "stencil" | "schedules" | "typicals" | "closets" | "links" | "notes" | "markups" | "history";
 
 /** Kept for the phone drawer's tabs, which still say Layers / Notes / Schedules. */
 export type RailTab = "layers" | "notes" | "schedules";
 
 export type FlyoutName =
   | "file"
+  | "g-select"
   | "g-draw"
   | "g-shapes"
   | "g-text"
@@ -100,7 +102,7 @@ export function toggleDrawRepeat(): DrawRepeat {
 
 /** Half the eraser's width, in inches of the Page. */
 export function eraseRadiusIn(): number {
-  return state.erasePt / 2 / 72;
+  return onThisPaper(state.erasePt / 2 / 72);
 }
 
 /** Survey keeps the eraser between 1 and 100 points wide. Words that are no number change nothing. */

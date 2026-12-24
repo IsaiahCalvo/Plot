@@ -27,6 +27,10 @@ place under an open panel and back. `src/shell/rail-foot.ts` runs it.
 `focusRingSource.js` (Survey's `src/utils/`) decides when the keyboard focus
 ring shows. `src/shell/focus-ring-source.ts` starts it.
 
+`paperOverlays.js`, `thinLines.js`, `pageGrid.js`, `darkPages.js` and `uniformStroke.js` (Survey's
+`src/utils/`) are the View card's Paper, Lines, Grid and Dark. `src/shell/view-looks.ts`
+is the one place Plot reads them, and `src/styles/view-looks.css` draws them on a Page.
+
 `failureWords.js` (Survey's `src/utils/`) turns a raw error into plain words: what
 failed, whose fault it is and what to do. `src/shell/load-failure.ts` puts every
 error message through it.

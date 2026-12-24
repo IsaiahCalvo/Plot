@@ -147,6 +147,41 @@
   gap: var(--sp-15);
 }
 
+/* Two letters and their fields on one line, as Survey's Transform (KAL-1001). A lone R takes the left half. */
+.pp-letters {
+  display: grid;
+  grid-template-columns: 12px minmax(0, 1fr) 12px minmax(0, 1fr);
+  align-items: center;
+  column-gap: var(--sp-1);
+  min-height: var(--h-control);
+}
+
+.pp-letter {
+  color: var(--ink-muted);
+}
+
+.pp-letters > .pp-input + .pp-letter {
+  padding-left: 2px;
+}
+
+/* A picked mark's opacity, the bar of the color card in the panel (KAL-1001). */
+.pp-opacity {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+}
+
+.pp-opacity .cp-alpha {
+  flex: 1 1 auto;
+}
+
+.pp-opacity output {
+  min-width: 36px;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
 /* Inputs: fill, no border until hover (strong hairline) or focus (accent). */
 .pp-input,
 .pp-select,
