@@ -4962,11 +4962,11 @@ function render(): void {
   // A dropped riser closet's move is written before anything paints the job without it.
   flushClosetMove();
   leaveEmptyLocalProject();
-  if (!state.document) keepLastPage(landingView.destination);
   const app = document.querySelector("#app");
   if (!(app instanceof HTMLElement)) {
     return;
   }
+  if (!state.document) keepLastPage(landingView.destination);
   // A panel scrolled down stays where he left it, whatever kind of paint follows (keep-scroll.ts).
   // What was open stays open without its pop-in playing again (hold-still.ts).
   const restoreScroll = keepScroll(app);
