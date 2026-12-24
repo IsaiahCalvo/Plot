@@ -1,4 +1,4 @@
-import { dashKeyOf } from "../document/dash-presets.ts";
+import { bumpLevel, withCloudBump } from "../document/cloud-bump.ts";
 import { weightPt } from "../document/line-weight.ts";
 import { startingEnds } from "../document/line-ends.ts";
 import { layerColor, LAYER_SHAPES } from "../document/layers.ts";
@@ -8,8 +8,8 @@ import { editDesk } from "../sheet/edit-command.ts";
 import { toolSettings } from "../sheet/tool-settings-client.ts";
 import { installFillStyleListeners } from "./fill-style-bind.ts";
 import { icon } from "./icons.ts";
-import { endsPillHtml, linePillHtml, type LineFacts } from "./line-card.ts";
-import { lookAttr, lookOf, sampleKind } from "./style-swatch.ts";
+import { bumpFieldHtml, endsPillHtml, linePillHtml, type LineFacts } from "./line-card.ts";
+import { lookAttr, lookOf, sampleKind, toolStyleKey } from "./style-swatch.ts";
 import { installSwatchKeys, swatchGroupHtml } from "./swatch-picker.ts";
 import { installToolPaintListeners } from "./tool-paint-panel.ts";
 import { boldButtonHtml, nextSide, sideButtonHtml } from "./text-side.ts";
@@ -38,7 +38,7 @@ export function styleRowHtml(tool: string): string {
   const { stroke } = paint;
   const byColor = stroke.byLayer?.color === true;
   const color = byColor ? layerColor(LAYER_SHAPES, editDesk()?.document.layers) : stroke.color;
-  const style = paint.border === "cloud" && CLOUD_BORDER_TOOLS.includes(tool) ? "cloud" : dashKeyOf(stroke.dash);
+  const style = paint.border === "cloud" && CLOUD_BORDER_TOOLS.includes(tool) ? "cloud" : toolStyleKey(tool, stroke.dash);
   const fills = FILL_TOOLS.includes(tool) ? [paint.fill ?? { kind: "none" as const }] : null;
   const look = lookOf(sampleKind(tool), [{ ...stroke, color }], [style], fills);
   const ends = paint.ends ?? startingEnds(tool);
@@ -49,7 +49,8 @@ export function styleRowHtml(tool: string): string {
     style,
     color,
     byLayer: { weight: stroke.byLayer?.weight === true, dash: stroke.byLayer?.dash === true },
-    canCloud: CLOUD_BORDER_TOOLS.includes(tool),
+    canCloud: tool === "cloud" || CLOUD_BORDER_TOOLS.includes(tool),
+    onlyCloud: tool === "cloud",
     filled: fills !== null && fills[0]!.kind !== "none",
   };
   const target = `data-fs-tool="${tool}"`;
@@ -64,7 +65,10 @@ export function styleRowHtml(tool: string): string {
   const ring = quick ? dots : `<button type="button" class="style-ring${fills ? "" : " is-disc"}" data-fs-swatch="line" ${target} data-fs-color="${color}" data-fs-opacity="${facts.pct}"${byColor ? " data-fs-by-layer" : ""} ${lookAttr(look)} aria-haspopup="dialog" ${tipAttrs(tool === "text" ? "Text color" : "Color", null)} style="--swatch:${color}${fill}"></button>`;
   const words = tool === "text" || tool === "callout";
   const size = words ? sizePillHtml(tool, paint.sizePt ?? DEFAULT_TEXT_SIZE_PT) : "";
-  return `<div class="command-card style-row" data-style-row role="group" aria-label="Settings">${ring}${RULE}${tool === "text" ? "" : linePillHtml("weight", facts, target)}${linePillHtml("opacity", facts, target)}${NO_STYLE.includes(tool) ? "" : linePillHtml("style", facts, target)}${ends ? endsPillHtml(facts, target) : ""}${size}${words ? wordsHtml(tool, paint) : ""}</div>`;
+  const bump = tool === "cloud" || style === "cloud"
+    ? `<label class="set-bump" ${tipAttrs("Cloud bump size", null).replace(/ ?aria-label="[^"]*"/, "")}>Bump${bumpFieldHtml(bumpLevel(withCloudBump(stroke)), target)}</label>`
+    : "";
+  return `<div class="command-card style-row" data-style-row role="group" aria-label="Settings">${ring}${RULE}${tool === "text" ? "" : linePillHtml("weight", facts, target)}${linePillHtml("opacity", facts, target)}${NO_STYLE.includes(tool) ? "" : linePillHtml("style", facts, target)}${bump}${ends ? endsPillHtml(facts, target) : ""}${size}${words ? wordsHtml(tool, paint) : ""}</div>`;
 }
 
 /** Bold, the side the words keep to, and what sits behind them. */

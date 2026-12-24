@@ -1,5 +1,6 @@
 import { isShapeLocked } from "./mark-facts.ts";
-import { canCloud } from "./cloud-border.ts";
+import { canCloud, drawsCloud, takesCloudStyle } from "./cloud-border.ts";
+import { withCloudBump } from "./cloud-bump.ts";
 import { canFill, cleanFillStyle, fillDefaults, fillOf, requireHex, requireOpacity, type FillStyle, type FillStyleInput } from "./fill-style.ts";
 import { endsOf, withEnds, type LineEnds } from "./line-ends.ts";
 import { textGeomWithLook, type TextLook } from "./text-look.ts";
@@ -22,7 +23,7 @@ export type ShapeStyleEdit = {
   readonly ends?: Partial<LineEnds>;
   /** How a Text box or Callout sets its words. */
   readonly text?: Pick<TextLook, "weight" | "align">;
-  readonly stroke?: { readonly color?: string; readonly weightIn?: number; readonly dash?: readonly number[]; readonly opacity?: number; readonly letters?: string; readonly byLayer?: ByLayerEdit };
+  readonly stroke?: { readonly color?: string; readonly weightIn?: number; readonly dash?: readonly number[]; readonly opacity?: number; readonly letters?: string; readonly bumpIn?: number; readonly byLayer?: ByLayerEdit };
 };
 
 function withFill(shape: Shape, fill: FillStyle): Shape {
@@ -42,12 +43,12 @@ function withStroke(stroke: StrokeStyle, edit: NonNullable<ShapeStyleEdit["strok
   const opacity = edit.opacity !== undefined ? requireOpacity(edit.opacity) : stroke.opacity;
   const { opacity: _old, letters: oldLetters, ...rest } = stroke;
   const letters = edit.letters !== undefined ? edit.letters : oldLetters;
-  return defaultStroke({ ...rest, ...(edit.weightIn !== undefined ? { weightIn: edit.weightIn } : {}), ...(edit.dash ? { dash: [...edit.dash] } : {}), color, ...(opacity !== undefined ? { opacity } : {}), ...(letters ? { letters } : {}), byLayer: byLayerAfterEdit(stroke.byLayer, edit, edit.byLayer) });
+  return defaultStroke({ ...rest, ...(edit.weightIn !== undefined ? { weightIn: edit.weightIn } : {}), ...(edit.dash ? { dash: [...edit.dash] } : {}), ...(edit.bumpIn !== undefined ? { bumpIn: edit.bumpIn } : {}), color, ...(opacity !== undefined ? { opacity } : {}), ...(letters ? { letters } : {}), byLayer: byLayerAfterEdit(stroke.byLayer, edit, edit.byLayer) });
 }
 
 function withBorder(shape: Shape, border: "cloud" | "line"): Shape {
   const { border: _old, ...rest } = shape;
-  return border === "cloud" ? { ...rest, border } : rest;
+  return border === "cloud" ? { ...rest, border, ...(drawsCloud(shape) ? {} : { stroke: defaultStroke(withCloudBump(shape.stroke)) }) } : rest;
 }
 
 export function withShapeStyle(sheet: Sheet, shapeIds: readonly string[], edit: ShapeStyleEdit): Sheet {
@@ -59,7 +60,7 @@ export function withShapeStyle(sheet: Sheet, shapeIds: readonly string[], edit: 
   if (edit.fill && !targets.some(canFill)) {
     throw new Error("Only a closed annotation takes a fill: a wall, rectangle, circle, cloud or polygon.");
   }
-  if (edit.border === "cloud" && !targets.some(canCloud)) {
+  if (edit.border === "cloud" && !targets.some(takesCloudStyle)) {
     throw new Error("Only a rectangle, a closed shape or an ellipse takes a cloud border.");
   }
   if (edit.ends && !targets.some((shape) => endsOf(shape))) {
@@ -71,6 +72,8 @@ export function withShapeStyle(sheet: Sheet, shapeIds: readonly string[], edit: 
     if (edit.fill && canFill(shape)) next = withFill(next, cleanFillStyle(edit.fill, fillOf(shape), fillDefaults(shape)));
     if (edit.stroke) next = { ...next, stroke: withStroke(next.stroke, edit.stroke) };
     if (edit.border && canCloud(shape)) next = withBorder(next, edit.border);
+    // A Cloud is drawn with bumps anyway: picking Cloud takes its dashes off.
+    if (edit.border === "cloud" && shape.geom.kind === "cloud") next = { ...next, stroke: withStroke(next.stroke, { dash: [] }) };
     if (edit.ends) next = withEnds(next, edit.ends);
     if (edit.text && (next.geom.kind === "text" || next.geom.kind === "callout")) next = { ...next, geom: textGeomWithLook(next.geom, edit.text) };
     changed.set(shape.id, next);

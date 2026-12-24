@@ -25,6 +25,7 @@ import { ellipseInBox, squareBoxEnd } from "../document/ellipse.ts";
 import { arcFromConstruction, ellipseFromConstruction, type ArcConstruction, type CircleConstruction, type Shape, type ShapeGeom, type StrokeStyle } from "../document/shapes.ts";
 import { cloudOutline } from "../document/cloud.ts";
 import { cloudBorderD, drawsCloud } from "../document/cloud-border.ts";
+import { withCloudBump } from "../document/cloud-bump.ts";
 import { cloudDeltaSvg } from "../document/cloud-delta.ts";
 import { PLAN_CASING_IN, planNeedsCasing } from "../document/underlay-display.ts";
 import { axisFromEdge, lockToAxis, sheetAxisDeg } from "../document/trace.ts";
@@ -987,7 +988,7 @@ export function svgForShape(shape: Shape, px: number, selected: boolean, zoom = 
     visible = `${geom.ellipse ? shapeFillSvg(shape, px) : ""}<path ${attrs} d="${d}" />`;
     extras = `<path ${hit} d="${d}" />`;
   } else if (geom.kind === "cloud") {
-    const d = pathFromPoints(cloudOutline(geom.a, geom.b, geom.points), px, true);
+    const d = pathFromPoints(cloudOutline(geom.a, geom.b, geom.points, shape.stroke.bumpIn), px, true);
     visible = `${shapeFillSvg(shape, px)}<path ${attrs} d="${d}" />`;
     extras = `<path ${hit} d="${d}" />`;
   } else if (geom.kind === "text" || geom.kind === "callout") {
@@ -1495,7 +1496,7 @@ export function paintDrawOverlay(overlay: SVGSVGElement, sheet: Sheet, live: Dra
     const draft: Shape = {
       id: "draft",
       layerId: "layer-shapes",
-      stroke,
+      stroke: withCloudBump(stroke),
       ...draftLookOf(live.tool),
       geom:
         live.tool === "rectangle" || live.tool === "view" || live.tool === "cloud" || live.tool === "text"

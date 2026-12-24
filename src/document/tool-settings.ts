@@ -173,7 +173,8 @@ export function defaultPaint(): ToolPaint {
  */
 function withWeight(paint: ToolPaint, to: (inches: number) => number): ToolPaint {
   const weightIn = Math.min(MAX_WEIGHT_IN, Math.max(MIN_WEIGHT_IN, to(paint.stroke.weightIn)));
-  return { ...paint, stroke: { ...paint.stroke, weightIn } };
+  const bumpIn = paint.stroke.bumpIn;
+  return { ...paint, stroke: { ...paint.stroke, weightIn, ...(bumpIn === undefined ? {} : { bumpIn: to(bumpIn) }) } };
 }
 
 export function printedPaint(paint: ToolPaint): ToolPaint {

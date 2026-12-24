@@ -49,7 +49,7 @@ function edgesOf(shape: Shape): Point[][] {
       return [arcPoints(geom.cx, geom.cy, geom.r, geom.startRad, sweep)];
     }
     case "cloud": {
-      const ring = cloudOutline(geom.a, geom.b, geom.points);
+      const ring = cloudOutline(geom.a, geom.b, geom.points, shape.stroke.bumpIn);
       return ring.length >= 3 ? [[...ring, ring[0]!]] : [];
     }
     case "polyline":

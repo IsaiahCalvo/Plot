@@ -1,10 +1,10 @@
 import "../styles/tool-sets.css";
+import { bumpLevel, withCloudBump } from "../document/cloud-bump.ts";
 import { defaultStroke } from "../document/shapes.ts";
-import { dashKeyOf } from "../document/dash-presets.ts";
 import { TEXT_BACKGROUNDS, parseTextBackground } from "../document/text-background.ts";
 import { DEFAULT_TEXT_SIZE_PT, parseTextSize, textSizeChoices } from "../document/text-size.ts";
 import { FILL_TOOLS, isPaintTool, paintForTool, withToolPaint, type PaintTool, type ToolPaint } from "../document/tool-settings.ts";
-import { fillRowsFor, LAYER_CHOICE, outlineRowFor } from "./fill-style-panel.ts";
+import { bumpRowHtml, fillRowsFor, LAYER_CHOICE, outlineRowFor } from "./fill-style-panel.ts";
 import { layerLine, strokeFromLayer, withByLayerPart } from "../document/layer-style.ts";
 import { layerColor, LAYER_SHAPES } from "../document/layers.ts";
 import { editDesk } from "../sheet/edit-command.ts";
@@ -13,7 +13,7 @@ import { installFillStyleListeners } from "./fill-style-bind.ts";
 import { setToolSettings, toolSettings } from "../sheet/tool-settings-client.ts";
 import { dashPattern, ppKit } from "./selection-panel.ts";
 import { CLOUD_BORDER_TOOLS } from "./style-row.ts";
-import { lookOf, sampleKind } from "./style-swatch.ts";
+import { lookOf, sampleKind, toolStyleKey } from "./style-swatch.ts";
 
 /**
  * "Next shape" in the right panel while a drawing tool is armed: the color,
@@ -47,10 +47,10 @@ export function nextPaintRowsHtml(tool: string): string {
   const color = paint.stroke.byLayer?.color ? layerColor(LAYER_SHAPES, editDesk()?.document.layers) : paint.stroke.color;
   const stroke = { ...paint.stroke, color };
   const cloud = CLOUD_BORDER_TOOLS.includes(tool);
-  const styles = [cloud && paint.border === "cloud" ? "cloud" : dashKeyOf(stroke.dash)];
+  const styles = [cloud && paint.border === "cloud" ? "cloud" : toolStyleKey(tool, stroke.dash)];
   const fills = FILL_TOOLS.includes(tool) ? [paint.fill ?? { kind: "none" as const }] : null;
   const look = lookOf(sampleKind(tool), [stroke], styles, fills);
-  return `${fills ? fillRowsFor(fills, target, "", look) : ""}${outlineRowFor([stroke], target, "", { styles, canCloud: cloud, look })}${size}${background}`;
+  return `${fills ? fillRowsFor(fills, target, "", look) : ""}${outlineRowFor([stroke], target, "", { styles, canCloud: cloud || tool === "cloud", onlyCloud: tool === "cloud", look })}${tool === "cloud" || styles[0] === "cloud" ? bumpRowHtml(bumpLevel(withCloudBump(stroke)), target, "") : ""}${size}${background}`;
 }
 
 /** The new paint for `tool` after he changes one field. Null when the value makes no sense. */

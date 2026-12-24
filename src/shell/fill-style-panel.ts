@@ -7,9 +7,10 @@ import { hatchPreviewSvg } from "./fill-type-menu.ts";
 import { ppKit } from "./selection-panel.ts";
 import { installFillStyleListeners } from "./fill-style-bind.ts";
 import type { ByLayerPart } from "../document/layer-style.ts";
-import { canCloud } from "../document/cloud-border.ts";
+import { drawsCloud, takesCloudStyle } from "../document/cloud-border.ts";
+import { bumpLevel } from "../document/cloud-bump.ts";
 import { commonPt, weightInOf, WEIGHTS_PT } from "../document/line-weight.ts";
-import { lineButtonHtml } from "./line-card.ts";
+import { bumpFieldHtml, lineButtonHtml } from "./line-card.ts";
 import { alphaBarHtml } from "./color-popover-parts.ts";
 import { lookAttr, lookOfShapes, styleKeyOf, type StyleLook } from "./style-swatch.ts";
 
@@ -90,8 +91,13 @@ export function outlineRowHtml(shapes: readonly Shape[]): string {
   if (shapes.length === 0) return "";
   const target = `data-fs-ids="${ppKit.esc(shapes.map((shape) => shape.id).join(","))}"`;
   const off = ppKit.canEdit() ? "" : "disabled";
-  const outline = outlineRowFor(shapes.map((shape) => shape.stroke), target, off, { styles: shapes.map(styleKeyOf), canCloud: shapes.every(canCloud), look: lookOfShapes(shapes) });
+  const outline = outlineRowFor(shapes.map((shape) => shape.stroke), target, off, { styles: shapes.map(styleKeyOf), canCloud: shapes.every(takesCloudStyle), onlyCloud: shapes.every((shape) => shape.geom.kind === "cloud"), look: lookOfShapes(shapes) }) + (shapes.every(drawsCloud) ? bumpRowHtml(common(shapes.map((shape) => bumpLevel(shape.stroke))), target, off) : "");
   return shapes.every((shape) => letterPath(shape)) ? `${outline}${lettersRowHtml(shapes, target, off)}` : outline;
+}
+
+/** Survey's Bump: how big a cloud line's bumps are. */
+export function bumpRowHtml(level: number | null, target: string, off: string): string {
+  return ppKit.row("Bump", `<label class="pp-input">${bumpFieldHtml(level, target, off)}</label>`);
 }
 
 /** Letters set into a line, as —C— marks a cable run (letter-line.ts). Empty is a plain line. */
@@ -103,7 +109,7 @@ function lettersRowHtml(shapes: readonly Shape[], target: string, off: string): 
 }
 
 /** `look` gives the color pop-up its sample and `cloud` the Cloud line style; a list of bare strokes has neither. */
-export function outlineRowFor(strokes: readonly StrokeStyle[], target: string, off: string, more: { readonly styles?: readonly string[]; readonly canCloud?: boolean; readonly look?: StyleLook } = {}): string {
+export function outlineRowFor(strokes: readonly StrokeStyle[], target: string, off: string, more: { readonly styles?: readonly string[]; readonly canCloud?: boolean; readonly onlyCloud?: boolean; readonly look?: StyleLook } = {}): string {
   installFillStyleListeners();
   const color = common(strokes.map((stroke) => stroke.color.toLowerCase()));
   // By layer reads as its own choice only when every pick follows the Layer (layer-style.ts).
@@ -117,6 +123,7 @@ export function outlineRowFor(strokes: readonly StrokeStyle[], target: string, o
       color: color ?? "#888888",
       byLayer: { weight: by("weight"), dash: by("dash") },
       canCloud: more.canCloud === true,
+      onlyCloud: more.onlyCloud === true,
     },
     target,
     off,

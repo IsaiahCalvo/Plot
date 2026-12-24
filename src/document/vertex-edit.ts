@@ -134,10 +134,10 @@ function curveWithJoints(cubics: readonly Cubic[], next: readonly Point[]): Cubi
 
 /**
  * A Shape that shows its box first and its point grips on a double-click: a turned
- * Rectangle (Survey's), and a curve, whose box is how it has always been sized and turned.
+ * Rectangle and a Cloud (Survey's), and a curve, whose box is how it has always been sized and turned.
  */
 export function startsOnBox(shape: Shape): boolean {
-  return isTurnedRectangle(shape) || (shape.geom.kind === "curve" && shape.geom.spline === true);
+  return isTurnedRectangle(shape) || shape.geom.kind === "cloud" || (shape.geom.kind === "curve" && shape.geom.spline === true);
 }
 
 export function hasVertices(shape: Shape): boolean {

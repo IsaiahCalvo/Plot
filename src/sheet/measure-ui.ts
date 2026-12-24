@@ -34,7 +34,7 @@ export function closedOutline(shape: Shape): Point[] | null {
     return polylinePath(geom);
   }
   if (geom.kind === "cloud") {
-    return cloudOutline(geom.a, geom.b, geom.points);
+    return cloudOutline(geom.a, geom.b, geom.points, shape.stroke.bumpIn);
   }
   if (isEllipse(geom)) {
     return ellipseRing(geom);

@@ -1,6 +1,6 @@
 import "../styles/selection-bar-style.css";
 import { canFill, FILL_PRESETS, fillOf, type FillStyle } from "../document/fill-style.ts";
-import { canCloud } from "../document/cloud-border.ts";
+import { takesCloudStyle } from "../document/cloud-border.ts";
 import { DASH_PRESETS } from "../document/dash-presets.ts";
 import type { Shape, TextSide } from "../document/shapes.ts";
 import { quickColorsFor } from "../document/tool-settings.ts";
@@ -16,7 +16,7 @@ import { TEXT_SIZES_PT11, textRegular, textSideOf, textSizeLabel, textSizeOf } f
 import { applyStyleEdit, installFillStyleListeners } from "../shell/fill-style-bind.ts";
 import { floatBeside } from "../shell/float.ts";
 import { icon } from "../shell/icons.ts";
-import { LINE_STYLES, styleEdit } from "../shell/line-card.ts";
+import { lineStylesFor, styleEdit } from "../shell/line-card.ts";
 import { styleKeyOf } from "../shell/style-swatch.ts";
 import { tipAttrs } from "../shell/tooltip.ts";
 import type { MarkGroup } from "./mark-who.ts";
@@ -33,7 +33,7 @@ export type StyleFacts = {
   /** Null when the picks differ. */
   readonly color: string | null;
   readonly opacity: number | null;
-  readonly line?: { readonly weightIn: number | null; readonly dash: string | null; /** Every pick can be drawn as a cloud. */ readonly canCloud?: boolean };
+  readonly line?: { readonly weightIn: number | null; readonly dash: string | null; /** Every pick can be drawn as a cloud. */ readonly canCloud?: boolean; /** Every pick is a Cloud. */ readonly onlyCloud?: boolean };
   readonly fill?: { readonly ids: readonly string[]; readonly color: string | "none" | null };
   readonly text?: { readonly sizePt: number | null; readonly bold: boolean; /** Null when the picks differ; absent for a turned line, which has no box to keep to. */ readonly side?: TextSide | null; /** What sits behind the words: null when the picks differ, absent for a turned line. */ readonly background?: TextBackground | null };
   /** The tool whose three quick colors fit every pick: marks drawn in one color. */
@@ -71,7 +71,7 @@ export function styleFactsOf(shapes: readonly Shape[]): StyleFacts | null {
     color: common(strokes.map((stroke) => stroke.color.toLowerCase())),
     opacity: common(strokes.map((stroke) => stroke.opacity ?? 1)),
     // A Text box has no line of its own: its color is its words'.
-    ...(shapes.some((shape) => shape.geom.kind === "text") ? {} : { line: { weightIn: weight === null ? null : Number(weight), dash: common(shapes.map(styleKeyOf)), ...(shapes.every(canCloud) ? { canCloud: true } : {}) } }),
+    ...(shapes.some((shape) => shape.geom.kind === "text") ? {} : { line: { weightIn: weight === null ? null : Number(weight), dash: common(shapes.map(styleKeyOf)), ...(shapes.every(takesCloudStyle) ? { canCloud: true } : {}), ...(shapes.every((shape) => shape.geom.kind === "cloud") ? { onlyCloud: true } : {}) } }),
     ...(fills ? { fill: { ids: shapes.map((shape) => shape.id), color: common(fills.map((fill) => (fill.kind === "none" ? "none" : fill.color.toLowerCase()))) } } : {}),
     ...(words ? { text: { sizePt: common(words.map(textSizeOf)), bold: words.every((geom) => !textRegular(geom)), ...(words.some((geom) => geom.kind === "text" && geom.face) ? {} : { side: common(words.map(textSideOf)), background: common(words.map(textBackgroundOf)) }) } } : {}),
     ...(ends ? { ends: { start: common(ends.map((one) => one.start)), end: common(ends.map((one) => one.end)) } } : {}),
@@ -151,7 +151,7 @@ export function lineCardHtml(facts: StyleFacts): string {
     return `<button type="button" class="sel-width${on ? " is-on" : ""}" data-line-pt="${pt}" aria-pressed="${on}" aria-label="Width ${pt} pt"><span class="sel-width-line" style="height:${Math.min(6, pt)}px"></span><span>${pt}</span></button>`;
   }).join("");
   const opacities = OPACITIES.map((value) => `<button type="button" class="sel-width${value === pct ? " is-on" : ""}" data-line-opacity="${value}" aria-pressed="${value === pct}" aria-label="Opacity ${value}%"><span class="sel-opacity" style="opacity:${value / 100}"></span><span>${value}%</span></button>`).join("");
-  const styles = LINE_STYLES.filter((preset) => preset.key !== "cloud" || facts.line?.canCloud).map((preset) => `<button type="button" class="sel-dash${preset.key === dash ? " is-on" : ""}" data-line-dash="${preset.key}" aria-pressed="${preset.key === dash}">${lineSample(preset.key)}<span>${preset.label}</span></button>`).join("");
+  const styles = lineStylesFor(facts.line ?? {}).map((preset) => `<button type="button" class="sel-dash${preset.key === dash ? " is-on" : ""}" data-line-dash="${preset.key}" aria-pressed="${preset.key === dash}">${lineSample(preset.key)}<span>${preset.label}</span></button>`).join("");
   return `<div class="sel-widths" role="group" aria-label="Line width">${widths}</div><div class="sel-opacities" role="group" aria-label="Opacity">${opacities}</div><div class="sel-dashes" role="group" aria-label="Line style">${styles}</div>`;
 }
 

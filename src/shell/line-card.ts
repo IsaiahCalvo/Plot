@@ -35,6 +35,8 @@ export type LineFacts = {
   readonly byLayer: { readonly weight: boolean; readonly dash: boolean };
   /** The line can be drawn as a cloud. */
   readonly canCloud: boolean;
+  /** It is a Cloud, so its plain line is Cloud and not Solid. */
+  readonly onlyCloud?: boolean;
   /** What a Line or Arrow has at its two ends. */
   readonly ends?: LineEnds;
   /** The opacity sets the fill's too. */
@@ -45,6 +47,16 @@ export const LINE_STYLES: readonly { readonly key: string; readonly label: strin
   ...DASH_PRESETS.map(({ key, label }) => ({ key, label })),
   { key: "cloud", label: "Cloud" },
 ];
+
+/** What the style list offers: Cloud for a closed shape, and in place of Solid for a Cloud. */
+export const lineStylesFor = (facts: { readonly canCloud?: boolean; readonly onlyCloud?: boolean }): typeof LINE_STYLES =>
+  facts.onlyCloud ? [LINE_STYLES.at(-1)!, ...LINE_STYLES.filter((item) => item.key !== "cloud" && item.key !== "solid")] : LINE_STYLES.filter((item) => item.key !== "cloud" || facts.canCloud);
+
+/** Survey's Bump field: how big a cloud line's bumps are. Empty when the picks differ. */
+export function bumpFieldHtml(level: number | null, target: string, off = ""): string {
+  const value = level ?? "";
+  return `<input type="text" inputmode="numeric" spellcheck="false" autocomplete="off" maxlength="2" data-kind="number" data-fs-bump ${target} value="${value}" data-pp-was="${value}"${level === null ? ' placeholder="Mixed"' : ""} aria-label="Cloud bump size" ${off}/>`;
+}
 
 const esc = (value: string): string => value.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll('"', "&quot;");
 
@@ -61,7 +73,7 @@ export function lineSampleSvg(style: string, width = 28): string {
 
 function factAttrs(facts: LineFacts, parts: readonly LinePart[]): string {
   const by = [facts.byLayer.weight ? "weight" : "", facts.byLayer.dash ? "dash" : ""].filter(Boolean).join(" ");
-  return `data-line-open="${parts.join(" ")}" data-line-pt-now="${facts.pt ?? ""}" data-line-pct-now="${facts.pct ?? ""}" data-line-style-now="${facts.style ?? ""}"${facts.ends ? ` data-line-ends-now="${facts.ends.start} ${facts.ends.end}"` : ""} data-line-color="${esc(facts.color)}" data-line-by-layer="${by}"${facts.canCloud ? " data-line-cloud" : ""}${facts.filled ? " data-line-filled" : ""}`;
+  return `data-line-open="${parts.join(" ")}" data-line-pt-now="${facts.pt ?? ""}" data-line-pct-now="${facts.pct ?? ""}" data-line-style-now="${facts.style ?? ""}"${facts.ends ? ` data-line-ends-now="${facts.ends.start} ${facts.ends.end}"` : ""} data-line-color="${esc(facts.color)}" data-line-by-layer="${by}"${facts.canCloud ? ` data-line-cloud="${facts.onlyCloud ? "only" : ""}"` : ""}${facts.filled ? " data-line-filled" : ""}`;
 }
 
 function factsFrom(button: HTMLElement): LineFacts {
@@ -76,6 +88,7 @@ function factsFrom(button: HTMLElement): LineFacts {
     color: d.lineColor || "#000000",
     byLayer: { weight: by.includes("weight"), dash: by.includes("dash") },
     canCloud: d.lineCloud !== undefined,
+    onlyCloud: d.lineCloud === "only",
     filled: d.lineFilled !== undefined,
     ...(ends ? { ends } : {}),
   };
@@ -129,7 +142,7 @@ function opacityHtml(facts: LineFacts): string {
 }
 
 function styleHtml(facts: LineFacts): string {
-  const rows = LINE_STYLES.filter((item) => item.key !== "cloud" || facts.canCloud).map((item) => {
+  const rows = lineStylesFor(facts).map((item) => {
     const on = !facts.byLayer.dash && item.key === facts.style;
     return `<button type="button" class="line-row${on ? " is-on" : ""}" data-line-style="${item.key}" aria-pressed="${on}">${lineSampleSvg(item.key)}<span>${item.label}</span></button>`;
   });

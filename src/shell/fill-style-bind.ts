@@ -9,6 +9,7 @@ import { isPaintTool, paintForTool, withToolPaint, type PaintTool } from "../doc
 import { defaultStroke, type TextSide } from "../document/shapes.ts";
 import { byLayerAfterEdit, layerLine, strokeFromLayer } from "../document/layer-style.ts";
 import { END_TOOLS, HEAD_GRID, startingEnds } from "../document/line-ends.ts";
+import { bumpInOf, readBump } from "../document/cloud-bump.ts";
 import { cleanLetters } from "../document/letter-line.ts";
 import { setToolSettings, toolSettings } from "../sheet/tool-settings-client.ts";
 import { openColorPopover } from "./color-popover.ts";
@@ -68,6 +69,7 @@ function describeColorEdit(edit: ShapeStyleEdit, base?: FillStyle): string {
   if (edit.text?.align) return sideWord(edit.text.align);
   if (edit.stroke?.weightIn !== undefined) return `Line: ${weightLabel(edit.stroke.weightIn)}`;
   if (edit.stroke?.dash) return `Line: ${DASH_PRESETS.find((preset) => preset.key === dashKeyOf(edit.stroke!.dash!))?.label ?? "Dashed"}`;
+  if (edit.stroke?.bumpIn !== undefined) return "Cloud bump size changed";
   if (edit.stroke) return "Outline changed";
   const fill = edit.fill;
   if (!fill) return "Style changed";
@@ -136,8 +138,10 @@ function editTool(tool: PaintTool, edit: ShapeStyleEdit): string | void {
     const ends = edit.ends ? { ...(paint.ends ?? startingEnds(tool) ?? END_TOOLS.line), ...edit.ends } : paint.ends;
     const bold = edit.text?.weight ? edit.text.weight === "bold" : wasBold === true;
     const align = edit.text?.align ?? wasAlign;
+    // The Cloud tool's plain line is the cloud itself.
+    const plain = tool === "cloud" && edit.border === "cloud";
     const cloud = edit.border === undefined ? was === "cloud" : edit.border === "cloud";
-    setToolSettings(withToolPaint(settings, tool, { ...rest, stroke: strokeFromLayer(stroke, layerLine(editDesk()?.document.layers, LAYER_SHAPES)), ...(fill && fill.kind !== "none" ? { fill } : {}), ...(cloud ? { border: "cloud" as const } : {}), ...(ends ? { ends } : {}), ...(bold ? { bold: true as const } : {}), ...(align === "center" || align === "right" ? { align } : {}) }));
+    setToolSettings(withToolPaint(settings, tool, { ...rest, stroke: strokeFromLayer(plain ? { ...stroke, dash: [] } : stroke, layerLine(editDesk()?.document.layers, LAYER_SHAPES)), ...(fill && fill.kind !== "none" ? { fill } : {}), ...(cloud ? { border: "cloud" as const } : {}), ...(ends ? { ends } : {}), ...(bold ? { bold: true as const } : {}), ...(align === "center" || align === "right" ? { align } : {}) }));
   } catch (error) {
     return error instanceof Error ? error.message : String(error);
   }
@@ -315,6 +319,12 @@ function onChange(event: Event): void {
     const letters = cleanLetters(field.value);
     if (letters === (field.dataset.ppWas ?? "")) return;
     showRefusal(field, applyStyleEdit(field, { stroke: { letters } }));
+  } else if (field.matches("[data-fs-bump]")) {
+    const level = readBump(field.value);
+    // Survey's field: words or nothing in it change nothing.
+    field.value = level === null ? (field.dataset.ppWas ?? "") : String(level);
+    if (level === null || field.value === field.dataset.ppWas) return;
+    showRefusal(field, applyStyleEdit(field, { stroke: { bumpIn: bumpInOf(level) } }));
   } else if (field.matches("[data-fs-scale], [data-fs-angle]")) {
     const text = field.value.trim().replace(/[×x°]$/i, "").trim();
     if (text === "" || text === field.dataset.ppWas) return;
@@ -326,7 +336,7 @@ function onChange(event: Event): void {
 
 function onKey(event: KeyboardEvent): void {
   const field = event.target;
-  if (event.key === "Enter" && field instanceof HTMLInputElement && field.matches("[data-fs-scale], [data-fs-angle], [data-fs-letters]")) {
+  if (event.key === "Enter" && field instanceof HTMLInputElement && field.matches("[data-fs-scale], [data-fs-angle], [data-fs-letters], [data-fs-bump]")) {
     event.preventDefault();
     field.blur();
   }

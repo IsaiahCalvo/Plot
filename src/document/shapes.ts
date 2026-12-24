@@ -5,7 +5,7 @@ import { parsePlacedMark, type PlacedMark } from "./placed-marks.ts";
 import { parseMarkFacts, type MarkFacts } from "./mark-facts.ts";
 import { parseTextBackground, type TextBackground } from "./text-background.ts";
 import { parseFillStyle, type FillStyle } from "./fill-style.ts";
-import { cloudOutline } from "./cloud.ts";
+import { cleanBump, cloudOutline, cloudRing } from "./cloud.ts";
 import { cleanLetters } from "./letter-line.ts";
 import { cleanByLayer, type ByLayer } from "./layer-style.ts";
 import { parseTextSize, TEXT_SIZE_MAX_PT, TEXT_SIZE_MIN_PT } from "./text-size.ts";
@@ -59,6 +59,8 @@ export type StrokeStyle = {
   readonly letters?: string;
   /** "multiply": a Highlighter's ink, laid over the plan so its lines and words stay dark under it. Absent is plain paint. */
   readonly blend?: "multiply";
+  /** How wide a cloud line's bumps are, inches of the Page (cloud-bump.ts). Absent is 28/72. */
+  readonly bumpIn?: number;
   /** The parts that follow the Shape's Layer (layer-style.ts); their values stay baked in here. Absent: none do. */
   readonly byLayer?: ByLayer;
 };
@@ -398,7 +400,8 @@ export function defaultStroke(partial?: Partial<StrokeStyle>): StrokeStyle {
   }
   const letters = cleanLetters(partial?.letters);
   const byLayer = cleanByLayer(partial?.byLayer);
-  return { weightIn, dash, color, ...(opacity !== undefined && opacity < 1 ? { opacity: Math.round(opacity * 100) / 100 } : {}), ...(letters ? { letters } : {}), ...(partial?.blend === "multiply" ? { blend: "multiply" as const } : {}), ...(byLayer ? { byLayer } : {}) };
+  const bumpIn = cleanBump(partial?.bumpIn);
+  return { weightIn, dash, color, ...(opacity !== undefined && opacity < 1 ? { opacity: Math.round(opacity * 100) / 100 } : {}), ...(letters ? { letters } : {}), ...(partial?.blend === "multiply" ? { blend: "multiply" as const } : {}), ...(bumpIn !== undefined ? { bumpIn } : {}), ...(byLayer ? { byLayer } : {}) };
 }
 
 export function defaultHeads(partial?: Partial<Arrowheads>): Arrowheads {
@@ -1399,13 +1402,17 @@ function turnShapeGeom(shape: Shape, deg: number, about: Point, words = false): 
   if (shape.geom.kind === "rectangle") {
     return turnedBy({ ...shape, geom: { kind: "polyline", points: rectCorners(shape.geom.a, shape.geom.b).map(turn), closed: true } }, shape, deg);
   }
+  if (shape.geom.kind === "cloud") {
+    // A Cloud drawn from two corners turns by all four, so its bumps follow the turned sides.
+    return turnedBy({ ...shape, geom: cloudFromRing(cloudRing(shape.geom).map(turn)) }, shape, deg);
+  }
   return turnedBy({ ...shape, geom: mapGeom(shape.geom, turn, (length) => length) }, shape, deg);
 }
 
 /**
  * Kinds whose turn moves every point exactly, so the box round them can turn
- * with them. A Symbol carries its own axes (`u`), and an Arc or a Cloud drawn
- * from two corners does not turn its outline, so they keep no `turnDeg`.
+ * with them. A Symbol carries its own axes (`u`), and an Arc does not turn its
+ * outline, so they keep no `turnDeg`.
  */
 export function keepsTurn(geom: ShapeGeom): boolean {
   return (
@@ -1417,7 +1424,7 @@ export function keepsTurn(geom: ShapeGeom): boolean {
     geom.kind === "curve" ||
     geom.kind === "circle" ||
     geom.kind === "zone" ||
-    (geom.kind === "cloud" && Boolean(geom.points && geom.points.length >= 3))
+    geom.kind === "cloud"
   );
 }
 
@@ -1781,6 +1788,7 @@ function parseStroke(value: unknown): StrokeStyle {
     ...(typeof value.opacity === "number" && Number.isFinite(value.opacity) && value.opacity >= 0 && value.opacity < 1 ? { opacity: value.opacity } : {}),
     ...(typeof value.letters === "string" ? { letters: value.letters } : {}),
     ...(value.blend === "multiply" ? { blend: "multiply" as const } : {}),
+    ...(typeof value.bumpIn === "number" ? { bumpIn: value.bumpIn } : {}),
     byLayer: cleanByLayer(value.byLayer),
   });
 }
