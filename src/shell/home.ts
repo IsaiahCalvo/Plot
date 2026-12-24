@@ -70,7 +70,7 @@ function esc(value: string): string {
 }
 
 export { accountInitials, avatarFill };
-export type HomeProfile = { userId?: string | null; email: string | null; online: boolean; name?: string | null; tier?: string | null };
+export type HomeProfile = { userId?: string | null; email: string | null; online: boolean; problem?: string; name?: string | null; tier?: string | null };
 
 /**
  * The rail's Documents fold: which view is picked, each view's count, whether
@@ -230,10 +230,13 @@ export function homeNavHtml(selection: HomeDestination, profile?: HomeProfile, d
   const email = profile?.email;
   const name = accountName(profile);
   const fill = avatarFill(profile?.userId || email || name);
-  const meta = email ? `${profile?.online ? "Synced" : "Offline"} · ${tierLabel(profile?.tier)}` : "On this device";
+  // While the account is still being read there is no problem yet: that is not "Offline" (KAL-999).
+  const reading = Boolean(email) && !profile?.online && profile?.problem === "" && globalThis.navigator?.onLine !== false;
+  const meta = email ? `${profile?.online || reading ? "Synced" : "Offline"} · ${tierLabel(profile?.tier)}` : "On this device";
   const open = accountMenu.open;
   // Survey's account chip (HubShell.jsx): 24px picture, the name 12/600 on one line, the meta 11px under it; surface-3 while its menu is open.
-  return `<aside class="home-side">
+  // rail-paint.js keeps the last look, counts included, over the rail until the account's own files are counted.
+  return `<aside class="home-side"${reading ? " data-account-reading" : ""}>
     <div class="home-brand"><span class="home-brand-dot" aria-hidden="true"></span><span class="landing-product">Plot</span></div>
     <nav class="landing-nav home-nav" aria-label="Plot Home">${destinations.map(([id, label, glyph]) => id === "documents" ? documentsNavHtml(current, docsNav) : button(id, label, glyph)).join("")}</nav>
     <div class="home-side-foot">

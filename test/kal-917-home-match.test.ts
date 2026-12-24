@@ -15,6 +15,12 @@ describe("Plot Home matches Survey's", () => {
     expect(nav).not.toMatch(/>Survey<|>Walkthru<|aria-label="Switch app"/);
   });
 
+  it("says Offline only once it knows, not while the account is still being read (KAL-999)", () => {
+    const account = { email: "pat@example.com", online: false };
+    expect(homeNavHtml("documents", { ...account, problem: "" })).toContain("<small>Synced");
+    expect(homeNavHtml("documents", { ...account, problem: "Offline. Shared jobs send when Plot is back online." })).toContain("<small>Offline");
+  });
+
   it("opens Survey's account menu: picture, name and email on top, then one row per place with its icon", () => {
     // Round 5: Survey's ProfileMenu: the name is the email's part before the @ as typed, then its rows and footer.
     const menu = accountMenuHtml({ email: "pat.lee@example.com", online: true }, "abc1234");
