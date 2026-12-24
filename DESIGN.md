@@ -1,6 +1,6 @@
 ---
 name: Plot
-description: Rayon's measured chrome framing Plot's paper. A quiet grey frame in light or dark, one blue accent, 12px Geist, and floating cards; the paper stays white and keeps its Arial drawing contract.
+description: Rayon's measured chrome framing Plot's paper. A quiet grey frame in light or dark, one blue accent, 13px Geist, and floating cards; the paper stays white and keeps its Arial drawing contract.
 source: src/styles/tokens.css (single source of truth), docs/research/rayon-live-study.md (measured), docs/ui/build-plan-v3.md (frame)
 colors:
   paper: "#FFFFFF"
@@ -33,19 +33,19 @@ colors:
 typography:
   body:
     fontFamily: "Geist, system-ui, 'Segoe UI', Roboto, -apple-system, sans-serif"
-    fontSize: "12px"
+    fontSize: "13px"
     fontWeight: 400
     lineHeight: "16px"
     letterSpacing: "0.1px"
   section:
     fontFamily: "Geist, system-ui, sans-serif"
-    fontSize: "12px"
+    fontSize: "13px"
     fontWeight: 600
     lineHeight: "16px"
     letterSpacing: "0.1px"
   button:
     fontFamily: "Geist, system-ui, sans-serif"
-    fontSize: "12px"
+    fontSize: "13px"
     fontWeight: 500
     lineHeight: "16px"
     letterSpacing: "0.1px"
@@ -181,7 +181,7 @@ and the tokens disagree, the tokens win and this file is fixed.
 **Key characteristics**
 
 - No top title bar and no tool band. The canvas runs edge to edge between the rail and the panel.
-- Geist 12/16 for chrome text, 500 for buttons, 600 for section titles, 9px only in badges.
+- Geist 13/16 for chrome text, as Survey and Walkthru, 500 for buttons, 600 for section titles, 9px only in badges.
   Menu and popover rows are Survey's 13/16 with a 10px side inset and a 10px gap after the icon
   (`--menu-font`, `--menu-item-pad-x`, `--menu-item-gap`; owner 2026-11-25, SUITE-RULES "Menu text
   and save status"). Geist Mono 12/500 with 0.5px tracking for shortcut hints. Arial only on the paper.
@@ -234,7 +234,8 @@ Rayon has no phone layout; this one is Plot's own.
 | `--accent-hover` / `--accent-press` | `#A64525` / `#8F3A1E` | Primary button hover / press |
 | `--accent-wash` | `#F8EDEA` (the accent at 10% on the panel, solid) | Armed tool fill, active rail icon, highlighted command-line row, toast action hover |
 | `--fill-2` | `#EBEBEB` | Hover on a control that already rests on `--fill` (a grey button) |
-| `--pressed` | `#E0E0E0` | A grey control while the mouse is down |
+| `--pressed` | `#EBEBEB` | A grey control while the mouse is down |
+| `--pressed-2` | `#E0E0E0` | The same, on a control whose hover or chosen fill is already `--fill-2` (its rule names it as `--press-fill`) |
 | `--edge` | `#8A8A8F` | The only line that shows a control is there |
 | `--ok` / `--warn` / `--error` | `#1F7A4D` / `#9A5B00` / `#D92D20` | Saved dot / sticky warnings / errors on a field or in a toast |
 
@@ -280,7 +281,7 @@ Rayon has no phone layout; this one is Plot's own.
 
 ## Typography
 
-- **Chrome:** Geist (`--font-ui`), self-hosted in `src/assets/fonts/`. 12/16, letter-spacing 0.1px,
+- **Chrome:** Geist (`--font-ui`), self-hosted in `src/assets/fonts/`. 13/16, letter-spacing 0.1px,
   everywhere: body, labels, values, buttons, menus, tooltips, dialog titles. Weight does the
   hierarchy: 400 body, 500 buttons and tooltips, 600 section and dialog titles. `--text-lg` 14/20 is
   the only larger size and is rare.
@@ -324,11 +325,12 @@ canvas, filter chips. The paper has no radius. Inch-scale radii inside the paper
 
 ## Elevation
 
-One shadow for everything that floats: `--shadow-float`
-(`0 0 0 .5px #00000008, 0 1px 3px #0000000d, 0 2px 10px #0000001a`). The paper has its own
+One shadow for everything that floats: `--shadow-float`, a 1px line and Survey's drop
+(`0 0 0 1px #ececec, 0 12px 28px #0000001f`). A menu that draws its own 1px border takes
+`--shadow-menu`, the drop alone, so the line is never there twice. The paper has its own
 `--shadow-paper`. Docked panels and the rail use a 1px `--hairline` line, never a shadow. A dialog
-dims the page with `--overlay` (black at 10%). Tooltips have a 1px `--hairline-mid` border and no
-shadow.
+has a 1px `--hairline` border and `--shadow-dialog` (`0 24px 60px`, no ring), and dims the page with
+the plain `--overlay`. Tooltips have a 1px `--hairline-mid` border and no shadow.
 
 ## Motion
 
@@ -361,8 +363,8 @@ shadow.
 
 ## Components
 
-- **Buttons.** Primary: accent fill, white 12/500, radius 7, 28 tall, `0 12px`. Secondary: `--fill`.
-  Ghost icon: 28 x 28, `--ink-muted` glyph, `--fill` on hover. Pressed: `--pressed` (`#e0e0e0`); the
+- **Buttons.** Primary: accent fill, white 13/500, radius 7, 28 tall, `0 12px`. Secondary: `--fill`.
+  Ghost icon: 28 x 28, `--ink-muted` glyph, `--fill` on hover. Pressed: `--pressed` (`#ebebeb`); the
   primary presses to `--accent-press`. Disabled: dimmed ink (`--ink-off`) on the control's own fill, an accent
   or red button on `--fill`; no hover, cursor `not-allowed`.
 - **Inputs.** `--fill`, 1px transparent border, radius 7; hover border `--hairline-strong`; focus
@@ -374,7 +376,7 @@ shadow.
   Each caret menu names every tool with its key.
 - **Command bar and pills.** Distance and Angle pills are 28 tall on `--fill`; the active pill has a
   1px accent border. Typing a number goes straight into the active pill.
-- **Schedule card.** A 15-radius floating card between the rails with a 12px table, 32px rows and a
+- **Schedule card.** A 15-radius floating card between the rails with a 13px table, 32px rows and a
   sticky header. One blue `Export .xlsx`. Opening a schedule only shows it. The Patching Schedule's
   `Put on Sheets` is the one step that adds PS Sheets to the issued set; its toast says what it made
   and where, and offers `Go to PS1`. It never moves him off the Sheet he is on.

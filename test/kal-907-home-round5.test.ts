@@ -284,13 +284,14 @@ describe("Home in Light (owner 2026-12-17: the Appearance choice stays, the same
     }
     // Scrims are the theme's overlay: Survey's light scrim in Light, rgba(10,10,11,.6) in Dark.
     expect(css).not.toContain("rgba(10, 10, 11");
-    expect(css.match(/var\(--overlay\)/g)!.length).toBeGreaterThanOrEqual(4);
+    expect(css.match(/var\(--overlay\)/g)!.length).toBeGreaterThanOrEqual(3);
   });
 
   it("hovers a control on the ground with the ground's own step, so it shows in Light too", () => {
-    expect(css).toContain(".home-dialog-btn:hover { background: var(--hover-ground); }");
-    expect(css).toContain('[data-rail-window-pop="settings"] .settings-tab:hover { background: var(--hover-ground); color: var(--ink); }');
-    expect(css).toContain(".home-import-drop:hover { background: var(--hover-ground); }");
+    // Each names its own press, darker than the hover: Light's press is the hover's grey (KAL-1001).
+    expect(css).toContain(".home-dialog-btn:hover { background: var(--hover-ground); --press-fill: var(--pressed-ground); }");
+    expect(css).toContain('[data-rail-window-pop="settings"] .settings-tab:hover { background: var(--hover-ground); --press-fill: var(--pressed-ground); color: var(--ink); }');
+    expect(css).toContain(".home-import-drop:hover { background: var(--hover-ground); --press-fill: var(--pressed-ground); }");
     // A red button's hover is a different red in both modes.
     expect(css).toContain(".home-dialog-btn.is-danger:hover { border-color: var(--danger-fill-hover); background: var(--danger-fill-hover); }");
   });

@@ -364,9 +364,10 @@ html[data-theme="dark"] :is(.paper, .paper-draft, .theme-paper, [data-stencil] .
   --lh-toast: 1.45;
   --text-xs: 12px;
   --lh-xs: 16px;
-  --text-sm: 12px;
+  /* The chrome's own words: 13px, as Survey and Walkthru (KAL-1001). --text-xs is the 12px of a quiet note. */
+  --text-sm: 13px;
   --lh-sm: 16px;
-  --text-md: 12px;
+  --text-md: 13px;
   --lh-md: 16px;
   --text-lg: 14px;
   --lh-lg: 20px;
