@@ -61,6 +61,8 @@ export type ToolSettings = {
   readonly activeSetId: string;
   /** Takeoff's polar lock: a segment within a few degrees of a 45° step locks to it. Absent is off. */
   readonly polarLock?: boolean;
+  /** Snapping is off. It stays off after a reload, in every job. */
+  readonly snapOff?: boolean;
   /** Snap marks he turned off in the Snap menu (snap-curves.ts), such as "quadrant". Absent: all on. */
   readonly snapKindsOff?: readonly string[];
   /** F11, object snap tracking: resting on a snap point acquires it. Absent is on. */
@@ -224,6 +226,7 @@ export function parseToolSettings(raw: unknown): ToolSettings {
     toolSets,
     activeSetId,
     ...(raw.polarLock === true ? { polarLock: true } : {}),
+    ...(raw.snapOff === true ? { snapOff: true } : {}),
     ...(raw.objectTrack === false ? { objectTrack: false as const } : {}),
     ...(raw.polarTrack === false ? { polarTrack: false as const } : {}),
     ...(raw.ortho === true ? { ortho: true as const } : {}),

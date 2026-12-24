@@ -40,4 +40,10 @@ describe("Lock to 45° (Takeoff's polar lock)", () => {
     expect(parseToolSettings({ polarLock: true }).polarLock).toBe(true);
     expect(parseToolSettings({ polarLock: "yes" }).polarLock).toBeUndefined();
   });
+
+  it("keeps snapping off the same way (Survey 2557: it came back on after a reload)", () => {
+    expect(defaultToolSettings().snapOff).toBeUndefined();
+    expect(parseToolSettings({ snapOff: true }).snapOff).toBe(true);
+    expect(parseToolSettings({ snapOff: "yes" }).snapOff).toBeUndefined();
+  });
 });
