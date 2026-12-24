@@ -621,8 +621,9 @@ button:disabled,
 
 /* Owner 2026-12-08: no separate save chip. The save state is a dot on your
    picture, on its corner at 4:30 (Survey's avatar badge): an 8px dot with a
-   2px ring of the bar's own fill, on a 20px target. A click opens the same
-   Save status details. */
+   2px ring of the bar's own fill. Its target is Survey's 14px box, clear of
+   the picture's middle, so a click there opens the account menu (issue 1012).
+   A click on the dot opens the same Save status details. */
 .head-face {
   position: relative;
   display: inline-grid;
@@ -636,14 +637,14 @@ button:disabled,
 
 .head-face > .save-state {
   position: absolute;
-  left: 11px;
-  top: 11px;
+  left: 14px;
+  top: 14px;
 }
 
 #app .head-face .save-chip {
-  width: 20px;
-  height: 20px;
-  min-height: 20px;
+  width: 14px;
+  height: 14px;
+  min-height: 14px;
   border-radius: 50%;
 }
 
@@ -661,7 +662,7 @@ button:disabled,
 }
 
 .head-face .save-details {
-  right: -7px;
+  right: -10px;
 }
 
 /* Survey's one spinner: a faint track with a coloured top arc, 0.8 s a turn. */

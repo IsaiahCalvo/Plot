@@ -127,7 +127,7 @@ function profileValue(value: string): string {
 function profileHtml(view: AccountView): string {
   if (!view.email) {
     const signIn = view.available ? button("Sign in", 'data-settings-act="sign-in"') : "";
-    return group("Profile", row("Not signed in", signIn, view.available ? "Sign in with your Survey account to share Projects." : "", { action: true }));
+    return group("Profile", row("Not signed in", signIn, view.available ? "Sign in with your Kal Voe account to share Projects." : "", { action: true }));
   }
   const edit = view.available ? button("Edit profile", 'data-settings-act="edit-profile"') : "";
   const list = `<dl class="settings-profile-list">
