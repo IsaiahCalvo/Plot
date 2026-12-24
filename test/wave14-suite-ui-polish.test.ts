@@ -83,7 +83,7 @@ describe("Wave 14 suite UI polish — placeholders, focus rings, tokens, and sui
 
   it("uses suite words Project and Blocks consistently in Settings and Job templates UI", () => {
     const signedOut = generalHtml({ available: true, email: null });
-    expect(signedOut).toContain("Sign in with your Survey account to share Projects.");
+    expect(signedOut).toContain("Sign in with your Kal Voe account to share Projects.");
 
     const signedIn = generalHtml({ available: true, email: "isaiah@example.com" });
     expect(signedIn).toContain("Sign out of Plot on this device.");
