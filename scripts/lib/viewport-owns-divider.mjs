@@ -63,7 +63,8 @@ export async function checkDivider(ctx, page, file) {
   await page.keyboard.press("Escape");
   ctx.report("divider-across-zones", kinds(across, "zone").length === 6, { zones: zoneNames(across) });
   await ctx.shot(page, "divider-across");
-  const short = await divide(page, vp, file, [10.5, 1.05], [10.5, 3]);
+  // Right of the picked Zone's bar, which hangs over the plan up to about 11 in.
+  const short = await divide(page, vp, file, [11.5, 1.05], [11.5, 3]);
   await page.keyboard.press("Escape");
   ctx.report("divider-stops-short", kinds(short, "zone").length === 6 && kinds(short, "divider").length === 4, { zones: kinds(short, "zone").length });
   await page.keyboard.press("Control+z");
