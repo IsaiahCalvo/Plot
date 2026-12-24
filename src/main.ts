@@ -1402,7 +1402,8 @@ function landingScope() {
     filter, filterOpen: homeExtras.filterOpen && landingView.destination === "documents", filterProjects,
     labelsInUse: allLabels(labelsOf), labelRows: state.plotsListed || documents.length ? labelRows : null,
     crossAppAssets: selectedShared && projectAssets?.key === `${suiteState().email}:${selectedShared.id}` ? projectAssets.rows : [],
-    transferToReview: Boolean(state.plotsListed && pendingTransfer && selectedShared?.id === pendingTransfer.projectId && suiteState().online),
+    transferSignIn: Boolean(pendingTransfer?.projectId === null && suiteState().ready && !suiteState().userId),
+    transferToReview: Boolean(state.plotsListed && pendingTransfer && suiteState().online && (pendingTransfer.projectId === null || selectedShared?.id === pendingTransfer.projectId)),
     projectReadOnly: Boolean(selectedShared && !canEditSuiteProject(selectedShared)),
     walkToReview: Boolean(state.plotsListed && pendingWalk && selectedShared?.id === pendingWalk.projectId && canEditSuiteProject(selectedShared) && suiteState().online),
   };
@@ -2414,7 +2415,7 @@ function openHomeImport(storageOnly = false): void {
       }
       if (!transfer) return false;
       const url = new URL(window.location.href);
-      url.search = new URLSearchParams({ project: transfer.projectId, transfer: transfer.transferId }).toString();
+      url.search = new URLSearchParams({ ...(transfer.projectId ? { project: transfer.projectId } : {}), transfer: transfer.transferId }).toString();
       window.location.assign(url.toString());
       return true;
     },
@@ -2539,19 +2540,24 @@ async function saveHomeSurveyPdf(file: File, title: string, context: SurveyImpor
   if (state.openPath === saved.path) sayNow(shared ? `Imported ${name} into ${project.name}.` : `Imported ${name} to this device.`);
 }
 
-async function importHomePackage(file: File, surveyCopy?: { transfer: NonNullable<typeof pendingTransfer>; userId: string }): Promise<void> {
-  if (state.document || state.busy || (loadingWalk && !surveyCopy)) return;
+/** `sent`: a package from another app that comes in as a new document of its own, in no Project. */
+async function importHomePackage(file: File, sent?: { transfer: NonNullable<typeof pendingTransfer>; userId: string; app: TransferTarget }): Promise<void> {
+  if (state.document || state.busy || (loadingWalk && !sent)) return;
   const projectId = landingView.projectId;
-  const isCurrent = () => !state.document && landingView.projectId === projectId && (!surveyCopy || pendingTransfer === surveyCopy.transfer);
+  const isCurrent = () => !state.document && landingView.projectId === projectId && (!sent || pendingTransfer === sent.transfer);
   try {
     if (file.size > 150 * 1024 * 1024) throw new Error("Use a package under 150 MB.");
     const bytes = new Uint8Array(await file.arrayBuffer());
-    const walk = readWalkFile(bytes, surveyCopy ? "survey" : "any");
+    const walk = readWalkFile(bytes, sent ? sent.app : "any");
     if (!isCurrent()) return;
-    if (!surveyCopy && (await openPlotReturn(walk, bytes, isCurrent))) return;
+    // A Plot job sent back on its own still belongs on the job it came from.
+    if ((!sent || sent.transfer.projectId === null) && (await openPlotReturn(walk, bytes, isCurrent))) {
+      if (sent && pendingTransfer === sent.transfer) finishWalkTransfer();
+      return;
+    }
     const { title } = walkTransferNames(walk.pkg.job?.name, crypto.randomUUID());
     const made = newProjectDocument({ name: title, company: deskCompany() });
-    const project = surveyCopy ? undefined : suiteState().projects.find((entry) => entry.id === projectId);
+    const project = sent ? undefined : suiteState().projects.find((entry) => entry.id === projectId);
     const before = project && canEditSuiteProject(project)
       ? { ...made, project: { ...made.project, suite: { jobId: made.project.id, projectId: project.id, projectName: project.name } } }
       : made;
@@ -2560,7 +2566,7 @@ async function importHomePackage(file: File, surveyCopy?: { transfer: NonNullabl
       state.busy = true;
       try {
         const document = await settleWalkImport(before, plan, measureOfUnderlay);
-        if (surveyCopy && (await suiteSession())?.user.id !== surveyCopy.userId) {
+        if (sent && (await suiteSession())?.user.id !== sent.userId) {
           throw new Error("Sign in to the same Kal Voe account and try again.");
         }
         if (!isCurrent()) throw new Error("The project changed. Open the package again.");
@@ -2573,7 +2579,7 @@ async function importHomePackage(file: File, surveyCopy?: { transfer: NonNullabl
           body: JSON.stringify({ jobFolder: localGroupFolder(projectId) ?? made.project.id, document,
             fileName: `${made.project.id}.plt`, create: true, waitForCommit: true }),
         });
-        if (surveyCopy) finishWalkTransfer();
+        if (sent) finishWalkTransfer();
         state.busy = false;
         await openExisting(saved.path);
         await refreshAllPlots({ quiet: true });
@@ -3769,7 +3775,7 @@ function bindHome(): void {
         pendingWalk = null;
         url.searchParams.delete("walk");
       }
-      if (pendingTransfer?.projectId !== landingView.projectId) {
+      if ((pendingTransfer?.projectId ?? null) !== (landingView.projectId ?? null)) {
         pendingTransfer = null;
         url.searchParams.delete("transfer");
       }
@@ -8176,41 +8182,31 @@ async function sendToSuite(job: PlotDocument, target: TransferTarget): Promise<v
     openSignIn();
     return;
   }
-  const linked = suiteState().projects.find((project) => project.id === job.project.suite?.projectId);
-  const projects = suiteState().projects.filter(canEditSuiteProject);
-  if (!canEditSuiteProject(linked)) {
-    // The Send window says "Sending…" itself, and shows what went wrong. A save behind it may replace the
-    // document, so it sends the one that is open then, as long as it is still this job.
-    const path = state.openPath;
-    openSendDialog({
-      app: name,
-      file: job.project.name,
-      projects,
-      create: createSuiteProject,
-      send: async (projectId) => {
-        try {
-          const current = state.document;
-          if (!current || state.openPath !== path) throw new Error("This job is no longer open. Open it and send it again.");
-          if (state.busy) throw new Error("Plot is still busy. Try again in a moment.");
-          await sendJobTo(current, target, projectId);
-          return null;
-        } catch (error) {
-          return sendProblem(error, name);
-        }
-      },
-    });
-    return;
-  }
-  if (state.busy) return;
-  try {
-    await sendJobTo(job, target, linked!.id);
-  } catch (error) {
-    sayNow(failureWords("Couldn't send the job", error), "error");
-  }
+  // The Send window says "Sending…" itself, and shows what went wrong. A save behind it may replace the
+  // document, so it sends the one that is open then, as long as it is still this job.
+  const path = state.openPath;
+  openSendDialog({
+    app: name,
+    file: job.project.name,
+    projects: suiteState().projects.filter(canEditSuiteProject),
+    projectId: job.project.suite?.projectId,
+    create: createSuiteProject,
+    send: async (projectId) => {
+      try {
+        const current = state.document;
+        if (!current || state.openPath !== path) throw new Error("This job is no longer open. Open it and send it again.");
+        if (state.busy) throw new Error("Plot is still busy. Try again in a moment.");
+        await sendJobTo(current, target, projectId);
+        return null;
+      } catch (error) {
+        return sendProblem(error, name);
+      }
+    },
+  });
 }
 
-/** Pack the job, put it in the Project's transfer and open the other app on it. */
-async function sendJobTo(job: PlotDocument, target: TransferTarget, projectId: string): Promise<void> {
+/** Pack the job, put it in the Project's transfer (or its own, with no Project) and open the other app on it. */
+async function sendJobTo(job: PlotDocument, target: TransferTarget, projectId: string | null): Promise<void> {
   state.busy = true;
   render();
   try {
@@ -8395,8 +8391,28 @@ function finishWalkTransfer(): void {
   window.history.replaceState(window.history.state, "", url);
 }
 
+/** A file sent on its own, with no Project (KAL-1001): it opens as a new document. */
+async function reviewOwnTransfer(own: NonNullable<typeof pendingTransfer>): Promise<void> {
+  if (loadingWalk || state.busy || state.document) return;
+  loadingWalk = true;
+  render();
+  try {
+    const session = await suiteSession();
+    if (!session) throw new Error("Sign in to Plot again to open this file.");
+    const { bytes, sourceApp } = await downloadSuiteTransfer(own);
+    if (pendingTransfer !== own || state.document) return;
+    await importHomePackage(new File([Uint8Array.from(bytes)], "Sent.kvjob"), { transfer: own, userId: session.user.id, app: sourceApp });
+  } catch (error) {
+    sayNow(failureWords("Couldn't open the file you sent", error), "error");
+  } finally {
+    loadingWalk = false;
+    render();
+  }
+}
+
 async function reviewWalkTransfer(): Promise<void> {
   const direct = pendingTransfer;
+  if (direct?.projectId === null) return reviewOwnTransfer(direct);
   const transfer = direct ? { projectId: direct.projectId, walkId: direct.transferId } : pendingWalk;
   const staysPending = () => direct ? pendingTransfer === direct : pendingWalk === transfer;
   if (!transfer || loadingWalk || state.busy || state.document) return;
@@ -8411,7 +8427,7 @@ async function reviewWalkTransfer(): Promise<void> {
     if (direct && downloaded && !canEditSuiteProject(project)) {
       if (downloaded.sourceApp !== "survey") throw new Error("Ask a project editor to import this package.");
       if (!staysPending() || state.document) return;
-      await importHomePackage(new File([Uint8Array.from(downloaded.bytes)], "Survey.kvjob"), { transfer: direct, userId: session.user.id });
+      await importHomePackage(new File([Uint8Array.from(downloaded.bytes)], "Survey.kvjob"), { transfer: direct, userId: session.user.id, app: "survey" });
       return;
     }
     const fieldPackage = downloaded?.sourceApp === "survey" ? readFieldPackage(downloaded.bytes) : null;

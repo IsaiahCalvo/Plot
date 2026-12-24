@@ -3,8 +3,9 @@ import type { SuiteProject } from "./suite-jobs.ts";
 
 /**
  * "Send to Survey" and "Send to Walkthru" (KAL-1001 E54): the one Send window, with the same words in all
- * three apps (Survey's components/SuiteSendDialog.jsx). It asks one thing, which Project the job goes to,
- * and can make a new one on the way. The send itself is main.ts's; this is only its window.
+ * three apps (Survey's components/SuiteSendDialog.jsx). The job goes on its own ("No project") or into a
+ * Project, and a new one can be made on the way. A Plot document already holds every Page of its job, so
+ * there is no "What to send" here. The send itself is main.ts's; this is only its window.
  */
 export type SendInput = {
   readonly app: "Survey" | "Walkthru";
@@ -12,13 +13,16 @@ export type SendInput = {
   readonly file: string;
   /** The Projects you can edit. */
   readonly projects: readonly SuiteProject[];
+  /** The one the job is in, when you can edit it. */
+  readonly projectId?: string;
   /** Make a Project; what is wrong when it can't. */
   readonly create: (name: string) => Promise<{ project: SuiteProject } | { problem: string }>;
   /** Send the job: what went wrong, or null once it is on its way. */
-  readonly send: (projectId: string) => Promise<string | null>;
+  readonly send: (projectId: string | null) => Promise<string | null>;
 };
 
 export const NEW_PROJECT = "new";
+export const NO_PROJECT = "none";
 /** Survey's projectNameRules.js. */
 export const PROJECT_NAME_MAX = 255;
 export const PROJECT_NAME_TAKEN = "A project with this name already exists. Please choose a different name.";
@@ -41,14 +45,14 @@ export function sendProblem(error: unknown, app: string, online = globalThis.nav
   return !online || /failed to fetch|networkerror|load failed|timed? ?out/i.test(words) ? `You're offline. Sending to ${app} needs a connection.` : words;
 }
 
-export function sendOptionsHtml(projects: readonly SuiteProject[], picked = ""): string {
+export function sendOptionsHtml(projects: readonly SuiteProject[], picked = NO_PROJECT): string {
   const option = (value: string, name: string) => `<option value="${esc(value)}"${value === picked ? " selected" : ""}>${esc(name)}</option>`;
-  return `<option value="" disabled hidden${picked ? "" : " selected"}>Choose a project</option>${projects.map((project) => option(project.id, project.name)).join("")}${option(NEW_PROJECT, "New project…")}`;
+  return `${option(NO_PROJECT, "No project")}${projects.map((project) => option(project.id, project.name)).join("")}${option(NEW_PROJECT, "New project…")}`;
 }
 
-export function sendBodyHtml(projects: readonly SuiteProject[]): string {
+export function sendBodyHtml(projects: readonly SuiteProject[], picked?: string): string {
   return `<label class="home-dialog-label" for="send-project">Project</label>
-    <span class="pp-select"><select id="send-project" data-send-project>${sendOptionsHtml(projects)}</select>${CARET}</span>
+    <span class="pp-select"><select id="send-project" data-send-project>${sendOptionsHtml(projects, picked)}</select>${CARET}</span>
     <div data-send-new hidden><label class="home-dialog-label" for="send-name">Project name</label><input id="send-name" class="home-dialog-field" data-kind="name" data-send-name maxlength="${PROJECT_NAME_MAX}" autocomplete="off" spellcheck="false" /></div>
     <p class="send-problem" role="alert" data-send-problem hidden></p>`;
 }
@@ -64,8 +68,8 @@ export function openSendDialog(input: SendInput): void {
     message: input.file,
     form: true,
     className: "send-dialog",
-    bodyHtml: sendBodyHtml(projects),
-    footerHtml: '<button type="button" class="home-dialog-btn" data-home-dialog-cancel>Cancel</button><button type="submit" class="home-dialog-btn is-primary send-go" disabled>Send</button>',
+    bodyHtml: sendBodyHtml(projects, projects.some((project) => project.id === input.projectId) ? input.projectId : undefined),
+    footerHtml: '<button type="button" class="home-dialog-btn" data-home-dialog-cancel>Cancel</button><button type="submit" class="home-dialog-btn is-primary send-go">Send</button>',
     // A stray press on the cover never throws typing away.
     scrimCloses: () => !name?.value,
   });
@@ -79,7 +83,7 @@ export function openSendDialog(input: SendInput): void {
   name = field;
 
   const isNew = () => pick.value === NEW_PROJECT;
-  const ready = () => (isNew() ? cleanProjectName(field.value) !== "" : pick.value !== "");
+  const ready = () => !isNew() || cleanProjectName(field.value) !== "";
   const say = (problem: string) => {
     wrong.textContent = problem;
     wrong.hidden = !problem;
@@ -94,8 +98,8 @@ export function openSendDialog(input: SendInput): void {
     dialog.hold(sending);
   };
   /** The Project to send to, made first when it is a new one. */
-  const target = async (): Promise<{ id: string } | { problem: string }> => {
-    if (!isNew()) return { id: pick.value };
+  const target = async (): Promise<{ id: string | null } | { problem: string }> => {
+    if (!isNew()) return { id: pick.value === NO_PROJECT ? null : pick.value };
     const typed = cleanProjectName(field.value);
     if (projectNameTaken(typed, projects)) return { problem: PROJECT_NAME_TAKEN };
     const made = await input.create(typed);

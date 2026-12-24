@@ -143,6 +143,28 @@ describe("suite packages", () => {
     expect(JSON.parse(fetchMock.mock.calls[0]![1]!.body as string)).toEqual({ op: "download", transferId });
   });
 
+  it("sends and takes in a file on its own, with no project (KAL-1001)", async () => {
+    const own = { projectId: null, transferId };
+    const bytes = Uint8Array.from(zipSync({ "package.json": strToU8(JSON.stringify({ format: "kalvoe.job", sourceApp: "walkthru" })) }));
+    const fetchMock = vi.fn<typeof fetch>()
+      .mockResolvedValueOnce(Response.json({ transferId, uploadUrl: "https://bucket.r2.cloudflarestorage.com/upload" }))
+      .mockResolvedValueOnce(new Response(null, { status: 200 }))
+      .mockResolvedValueOnce(Response.json({ ok: true, transferId }))
+      .mockResolvedValueOnce(Response.json({ transferId, projectId: null, sourceApp: "walkthru", targetApp: "plot", kind: "kvjob", downloadUrl: "https://survey.kalvoe.com/download", bytes: bytes.length }))
+      .mockResolvedValueOnce(new Response(bytes))
+      .mockResolvedValueOnce(Response.json({ ...ids, sourceApp: "walkthru", targetApp: "plot", kind: "kvjob", downloadUrl: "https://survey.kalvoe.com/download", bytes: bytes.length }));
+    vi.stubGlobal("fetch", fetchMock);
+    expect(await uploadSuiteTransfer(null, "survey", "Collier", new Uint8Array([1]))).toEqual(own);
+    expect(JSON.parse(fetchMock.mock.calls[0]![1]!.body as string)).not.toHaveProperty("projectId");
+    expect(transferUrl("survey", own).href).toBe(`https://survey.kalvoe.com/?transfer=${transferId}`);
+    expect(readSuiteTransfer(`?transfer=${transferId}`)).toEqual(own);
+    expect(readSuiteTransfer(`?project=nope&transfer=${transferId}`)).toBeNull();
+    expect(readSuiteTransfer("")).toBeNull();
+    expect((await downloadSuiteTransfer(own)).sourceApp).toBe("walkthru");
+    // A link with no project never opens a file that belongs to one.
+    await expect(downloadSuiteTransfer(own)).rejects.toThrow("Plot couldn't find a job package");
+  });
+
   it.each(["https://evil.example/file", "https://survey.kalvoe.com.evil.example/file", "http://survey.kalvoe.com/file"])(
     "rejects untrusted upload and download URLs before fetching %s",
     async (url) => {
