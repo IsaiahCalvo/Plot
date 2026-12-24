@@ -24,9 +24,6 @@ const EXPLAIN: Record<MoveCopyMode, string> = {
   copy: "Copies the documents into the chosen project; originals stay where they are.",
 };
 
-/** Past this many projects the list has a search over it. */
-export const SEARCH_PAST = 8;
-
 /** The list of projects for a mode and a pick, for the dialog and its tests. */
 export function moveCopyRowsHtml(projects: MoveCopyInput["projects"], mode: MoveCopyMode, picked: string | null, query = ""): string {
   if (!projects.length) return `<p class="home-pick-none">No projects to ${mode} into.</p>`;
@@ -51,7 +48,7 @@ export function openMoveCopyDialog(input: MoveCopyInput): void {
     width: 420,
     bodyHtml: `<div class="home-seg" role="radiogroup" aria-label="Move or copy">${seg("move", "Move")}${seg("copy", "Copy")}</div>
       <p class="home-pick-explain" data-pick-explain>${EXPLAIN[mode]}</p>
-      ${input.projects.length > SEARCH_PAST ? '<input type="text" role="searchbox" enterkeyhint="search" class="home-dialog-field" data-kind="search" data-pick-search aria-label="Search projects" placeholder="Search projects" autocomplete="off" spellcheck="false">' : ""}
+      ${input.projects.length ? '<input type="text" role="searchbox" enterkeyhint="search" class="home-dialog-field" data-kind="search" data-pick-search aria-label="Search projects" placeholder="Search projects" autocomplete="off" spellcheck="false">' : ""}
       <p class="home-pick-error" role="alert" data-pick-error hidden></p>
       <div><div class="home-pick-label">Destination project</div><div class="home-pick-list" data-pick-list>${moveCopyRowsHtml(input.projects, mode, picked)}</div></div>`,
     footerHtml: `<button type="button" class="home-dialog-btn" data-home-dialog-cancel>Cancel</button><button type="button" class="home-dialog-btn is-primary" data-pick-go disabled></button>`,

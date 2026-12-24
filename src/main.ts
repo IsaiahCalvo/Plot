@@ -45,7 +45,7 @@ import { bindJobTemplates, jobFromPickedTemplate, jobTemplateDocument, jobTempla
 import { projectDropListHtml, readProjectOrder, writeProjectOrder } from "./shell/home.ts";
 import { countHtml, homeCount, accountInitials, accountMenuHtml, accountMenuState, accountName, avatarFill, sectionMenuState, setAccountMenu, setSectionMenu, bindHomeLibrary, homeProjects, toggleHomeLabels, LOCAL_DRAWINGS, localGroupFolder, orderedHomeProjects, sortedHomeProjects, homeProjectId, homeProjectMessage, homeLibraryCountText, homeTypicalsHtml, projectsHtml, type HomeDestination } from "./shell/home.ts";
 import { listProjectMembers } from "./suite/suite-account.ts";
-import { archiveDir, archiveMatches, bulkMenuHtml, clip, docName, editedDate, FILE_PENDING, formatSize, NOT_YOURS_TO_DELETE, homeLoadErrorHtml, phoneMetaText, projectTeam, setProjectTeam, teamHtml } from "./shell/home-docs.ts";
+import { archiveDir, archiveMatches, bulkMenuHtml, clip, docName, editedDate, FILE_PENDING, formatSize, NOT_YOURS_TO_DELETE, lockedReason, homeLoadErrorHtml, phoneMetaText, projectTeam, setProjectTeam, teamHtml } from "./shell/home-docs.ts";
 import { jobBack } from "./shell/job-back.ts";
 import { bindSwipeRows, isPhone as isPhoneHome, openDetailsSheet, pushBackLayer, showMenuHtml, type SwipeAction } from "./shell/home-phone.ts";
 import { previewSlotHtml } from "./shell/home-preview.ts";
@@ -1582,9 +1582,10 @@ function takesDocuments(id: string): boolean {
 
 /** False, once it has said why, when one of these can't leave its project: it is locked, or he can only view it. */
 function canMove(plots: readonly LandingPlot[]): boolean {
-  const held = plots.find((plot) => plot.facts?.lock || plot.facts?.edit === false);
-  if (held) showHomeToast({ text: held.facts?.lock ? `Unlock ${docName(held)} first` : `You can view ${docName(held)}, not move it`, kind: "error" });
-  return !held;
+  const locked = lockedReason(plots, "move");
+  const held = plots.find((plot) => plot.facts?.edit === false);
+  if (locked || held) showHomeToast({ text: locked ?? `You can view ${docName(held!)}, not move it`, kind: "error" });
+  return !locked && !held;
 }
 
 /** Move to project… and Copy to project… (Survey's MoveCopyModal, KAL-988): every project he can put a file in. */
@@ -1753,6 +1754,11 @@ function deleteForever(paths: readonly string[]): void {
  * bottom says so with Undo, which puts them back.
  */
 function archiveWithUndo(asked: readonly string[]): void {
+  const locked = lockedReason(asked.flatMap((path) => homePlot(path) ?? []), "delete");
+  if (locked) {
+    showHomeToast({ text: locked, kind: "error" });
+    return;
+  }
   const paths = asked.filter((path) => homePlot(path)?.facts?.remove !== false);
   if (!paths.length) {
     if (asked.length) showHomeToast({ text: NOT_YOURS_TO_DELETE, kind: "error" });
@@ -2017,7 +2023,7 @@ function openRowContextMenu(row: HTMLElement, at: { x: number; y: number }, from
   const documents = landingView.destination === "documents";
   if (documents && homeExtras.selected.size >= 2 && homeExtras.selected.has(docKey(plot))) {
     row.querySelector(":scope > .home-bulk-menu")?.remove();
-    row.insertAdjacentHTML("beforeend", bulkMenuHtml(homeExtras.selected.size, { canDelete: state.canDeletePlots, canShare: Boolean(suiteState().email) }));
+    row.insertAdjacentHTML("beforeend", bulkMenuHtml([...homeExtras.selected].flatMap((path) => homePlot(path) ?? []), { canDelete: state.canDeletePlots, canShare: Boolean(suiteState().email) }));
     const menu = row.querySelector<HTMLElement>(":scope > .home-bulk-menu")!;
     bindHomeMenu(menu);
     openHomeMenu(menu, at, fromKeys);
@@ -3520,7 +3526,7 @@ function fillHomeTeams(): void {
     setProjectTeam(id, "loading");
     const me = suiteState().userId;
     void listProjectMembers(id).then((members) => {
-      setProjectTeam(id, members.map((person) => ({ name: person.name, role: person.role, you: Boolean(me && person.userId === me), fill: avatarFill(person.userId || person.name), initials: accountInitials(person.name) })));
+      setProjectTeam(id, members.map((person) => ({ name: accountName({ email: "", name: person.name, online: true }), role: person.role, you: Boolean(me && person.userId === me), fill: avatarFill(person.userId || person.name), initials: accountInitials(person.name) })));
     }).catch(() => setProjectTeam(id, "failed")).finally(() => {
       document.querySelectorAll<HTMLElement>(`[data-home-team="${CSS.escape(id)}"]`).forEach((node) => { node.outerHTML = teamHtml(id); });
     });

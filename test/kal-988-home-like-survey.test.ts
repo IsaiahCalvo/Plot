@@ -37,10 +37,10 @@ describe("picking rows", () => {
 
 describe("the right-click menu", () => {
   it("acts on the whole selection when the row is one of several picked", () => {
-    const html = bulkMenuHtml(3, { canDelete: true, canShare: true });
+    const html = bulkMenuHtml([plot, plot, plot], { canDelete: true, canShare: true });
     const words = [...html.matchAll(/<span>([^<]+)<\/span><\/button>/g)].map((each) => each[1]);
-    expect(words).toEqual(["Download", "Move to project…", "Copy to project…", "Duplicate", "Add labels…", "Share", "Delete 3 documents"]);
-    expect(bulkMenuHtml(2, { canDelete: false, canShare: false })).not.toContain("Delete");
+    expect(words).toEqual(["Duplicate", "Add labels…", "Download", "Share", "Move to project…", "Copy to project…", "Delete 3 documents"]);
+    expect(bulkMenuHtml([plot, plot], { canDelete: false, canShare: false })).not.toContain("Delete");
   });
   it("keeps Details for a phone, which has no Preview pane", () => {
     expect(docMenuHtml(plot, { canDelete: true })).toContain("home-phone-only");

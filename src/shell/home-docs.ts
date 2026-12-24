@@ -182,11 +182,11 @@ export function docMenuHtml(plot: LandingPlot, input: Pick<DocRowInput, "suite" 
   const path = esc(plot.path);
   const row = (glyph: Parameters<typeof icon>[0], label: string, attr: string, off = "", danger = false) =>
     `<button type="button" role="menuitem" class="home-menu-item${danger ? " is-danger" : ""}" ${off ? `aria-disabled="true" data-tip="${esc(off)}"` : attr}>${icon(glyph, 14)}<span>${label}</span></button>`;
-  const locked = facts.lock ? "Unlock this document first" : "";
+  const locked = (verb: LockedVerb) => lockedReason([plot], verb) ?? "";
   const items = [
     row("sDoc", "Open", `data-open-path="${path}"`, plot.remote && !plot.remote.available ? FILE_PENDING : ""),
     row("sInfo", "Details", `data-home-details="${path}"`).replace('class="home-menu-item"', 'class="home-menu-item home-phone-only"'),
-    readable && facts.edit ? row("sEdit", "Rename", `data-home-rename="${path}"`, locked) : "",
+    readable && facts.edit ? row("sEdit", "Rename", `data-home-rename="${path}"`, locked("rename")) : "",
     readable ? row("sDuplicate", "Duplicate", `data-home-duplicate="${path}"`) : "",
     readable ? row("sCopy", "Copy", `data-home-clip-copy="${path}"`) : "",
     row("sPaste", "Paste", `data-home-clip-paste="${path}"`, clip.held() ? "" : "Copy a document first"),
@@ -194,12 +194,12 @@ export function docMenuHtml(plot: LandingPlot, input: Pick<DocRowInput, "suite" 
     readable ? row("sDownload", "Download", `data-home-download="${path}"`) : "",
     readable ? (["survey", "walkthru"] as const).map((target) => row(target === "survey" ? "sendSurvey" : "sendWalkthru", `Send to ${target === "survey" ? "Survey" : "Walkthru"}`, `data-home-send="${target}" data-path="${path}"`)).join("") : "",
     input.suite && readable ? row("sShare", "Share", `data-suite-share="${path}"`) : "",
-    readable && facts.edit ? row("sMoveTo", "Move to project…", `data-home-move="${path}"`, locked) : "",
+    readable && facts.edit ? row("sMoveTo", "Move to project…", `data-home-move="${path}"`, locked("move")) : "",
     readable ? row("sMoveTo", "Copy to project…", `data-home-copy="${path}"`) : "",
     readable && facts.locking ? row(facts.lock ? "sLockOpen" : "sLock", facts.lock ? "Unlock document" : "Lock document", `data-home-lock="${path}"`, facts.locking === "own" ? "" : NOT_YOURS_TO_LOCK) : "",
     readable && facts.offline ? row("sOffline", OFFLINE_LABEL[facts.offline], `data-home-offline="${path}"`, facts.offline === "making" ? "It is being kept on this device now" : "") : "",
     // A server from before Archive says neither yes nor no (locking is null): no Delete to offer on an online file.
-    input.canDelete && (facts.remove || facts.locking) ? `<div class="home-menu-sep" role="separator"></div>${row("sTrash", "Delete", `data-delete-plot="${path}" data-delete-plot-name="${esc(name)}"`, facts.remove ? "" : NOT_YOURS_TO_DELETE, true)}` : "",
+    input.canDelete && (facts.remove || facts.locking) ? `<div class="home-menu-sep" role="separator"></div>${row("sTrash", "Delete", `data-delete-plot="${path}" data-delete-plot-name="${esc(name)}"`, facts.remove ? locked("delete") : NOT_YOURS_TO_DELETE, true)}` : "",
   ].join("");
   return `<div class="home-menu" role="menu" aria-label="${esc(name)}" hidden><span class="home-menu-glide" aria-hidden="true"><span class="home-menu-glide-bar"></span></span>${items}</div>`;
 }
@@ -207,6 +207,15 @@ export function docMenuHtml(plot: LandingPlot, input: Pick<DocRowInput, "suite" 
 /** A file kept only on this device, by its own person: everything is his to do. */
 const OWN_FILE: DocFacts = { lock: null, locking: "own", edit: true, remove: true, offline: null };
 export const FILE_PENDING = "The computer that shared this hasn't put its file online yet";
+type LockedVerb = "rename" | "move" | "delete";
+/**
+ * Why these can't be renamed, moved or deleted: one is locked. The same rule and words in all three apps
+ * (KAL-1001). A locked document still opens, copies, downloads and shares.
+ */
+export function lockedReason(plots: readonly Pick<LandingPlot, "facts">[], verb: LockedVerb): string | null {
+  if (!plots.some((plot) => plot.facts?.lock)) return null;
+  return plots.length > 1 ? `Some of these are locked. Unlock them to ${verb} them.` : `This document is locked. Unlock it to ${verb} it.`;
+}
 export const NOT_YOURS_TO_DELETE = "Only the project's owner or the person who shared it can delete it";
 const OFFLINE_LABEL = { off: "Make available offline", making: "Making available offline…", on: "Remove offline copy" } as const;
 
@@ -294,8 +303,8 @@ export function docTileHtml(plot: LandingPlot, input: DocRowInput & { meta: stri
  * The Preview pane for a picked Document, Survey's (DocumentsLedger.jsx,
  * KAL-907 rounds 3 and 4): the label and its 24px close, the name (15/700,
  * one line), a line of Project · size · pages, the page on white paper, then
- * the facts in Survey's order (Last edited, Created, Last opened, Labels)
- * and where it is shared, and at the foot Open file filling the width, then
+ * a shared file's Team and the facts, in Survey's order (Last edited, Created,
+ * Last opened, Labels), and at the foot Open file filling the width, then
  * the 28px Share (signed in) and the 28px Download (the drawing PDF), then
  * "Double-click a row or press Enter to open it".
  */
@@ -305,7 +314,7 @@ export function docPreviewHtml(plot: LandingPlot, input: Pick<DocRowInput, "suit
   const shared = input.suite && !plot.damage ? input.suite.sharedIn(plot) : "";
   const pages = plot.share?.sheets;
   const size = formatSize(plot.bytes);
-  const meta = [project, size, pages ? `${pages} ${pages === 1 ? "page" : "pages"}` : ""].filter(Boolean).join(" · ");
+  const meta = [project, size, pagesText(pages)].filter(Boolean).join(" · ");
   const picture = plot.damage
     ? `<div class="home-preview-page is-note"><span class="home-preview-note">${esc(String(plot.damage))}</span></div>`
     : plot.remote && !plot.remote.available
@@ -335,8 +344,8 @@ export function docPreviewHtml(plot: LandingPlot, input: Pick<DocRowInput, "suit
           <h2 class="home-preview-title">${esc(name)}</h2>
           ${meta ? `<p class="home-preview-meta">${esc(meta)}</p>` : ""}
           ${picture}
-          <dl class="home-facts">${facts}</dl>
           ${team}
+          <dl class="home-facts">${facts}</dl>
           <div class="home-preview-actions">
             <button type="button" class="p-btn is-primary home-preview-open" data-home-open-picked="${esc(plot.path)}"${readable || plot.damage ? "" : " disabled"}>Open file</button>
             ${share}
@@ -345,6 +354,8 @@ export function docPreviewHtml(plot: LandingPlot, input: Pick<DocRowInput, "suit
           <p class="home-preview-hint">Double-click a row or press Enter to open it</p>
         </aside>`;
 }
+
+const pagesText = (pages: number | undefined): string => (pages ? `${pages} ${pages === 1 ? "page" : "pages"}` : "");
 
 /** A Kal Voe project's people, read once per visit (Survey's documentTeamRows): owner first, then the rest. */
 export type TeamRow = { readonly name: string; readonly role: string; readonly you: boolean; readonly fill: string; readonly initials: string };
@@ -430,28 +441,29 @@ export function bulkPaneHtml(plots: readonly LandingPlot[], input: { canDelete: 
           <div class="home-bulk-fill"></div>
           <div class="home-bulk-actions">
             ${row("data-home-bulk-download", "sDownload", "Download")}
-            ${row("data-home-bulk-move", "sMoveTo", "Move to project…")}
+            ${row("data-home-bulk-move", "sMoveTo", "Move to project…", false, lockedReason(plots, "move") ?? "")}
             ${row("data-home-bulk-copy", "sMoveTo", "Copy to project…")}
             ${row("data-home-bulk-duplicate", "sDuplicate", "Duplicate")}
             ${row("data-home-bulk-labels", "sTag", "Add labels…")}
             ${input.canShare ? row("data-home-bulk-share", "sShare", "Share", false, "Plot shares one document at a time") : ""}
-            ${input.canDelete ? row("data-home-bulk-archive", "sTrash", "Delete", true) : ""}
+            ${input.canDelete ? row("data-home-bulk-archive", "sTrash", "Delete", true, lockedReason(plots, "delete") ?? "") : ""}
           </div>
         </aside>`;
 }
 
-/** Right-click inside a selection of two or more: the pane's actions as a menu, Delete saying how many (Survey's). */
-export function bulkMenuHtml(count: number, input: { canDelete: boolean; canShare: boolean }): string {
-  const row = (attr: string, glyph: Parameters<typeof icon>[0], label: string, danger = false) =>
-    `<button type="button" role="menuitem" class="home-menu-item${danger ? " is-danger" : ""}" ${attr}>${icon(glyph, 14)}<span>${label}</span></button>`;
+/** Right-click inside a selection of two or more: the row menu's order, less what takes one document (Survey's). */
+export function bulkMenuHtml(plots: readonly LandingPlot[], input: { canDelete: boolean; canShare: boolean }): string {
+  const count = plots.length;
+  const row = (attr: string, glyph: Parameters<typeof icon>[0], label: string, danger = false, off = "") =>
+    `<button type="button" role="menuitem" class="home-menu-item${danger ? " is-danger" : ""}" ${off ? `aria-disabled="true" data-tip="${esc(off)}"` : attr}>${icon(glyph, 14)}<span>${label}</span></button>`;
   return `<div class="home-menu home-bulk-menu" role="menu" aria-label="${count} documents selected" hidden><span class="home-menu-glide" aria-hidden="true"><span class="home-menu-glide-bar"></span></span>${[
-    row("data-home-bulk-download", "sDownload", "Download"),
-    row("data-home-bulk-move", "sMoveTo", "Move to project…"),
-    row("data-home-bulk-copy", "sMoveTo", "Copy to project…"),
     row("data-home-bulk-duplicate", "sDuplicate", "Duplicate"),
     row("data-home-bulk-labels", "sTag", "Add labels…"),
+    row("data-home-bulk-download", "sDownload", "Download"),
     input.canShare ? `<button type="button" role="menuitem" class="home-menu-item" aria-disabled="true" data-tip="Plot shares one document at a time">${icon("sShare", 14)}<span>Share</span></button>` : "",
-    input.canDelete ? `<div class="home-menu-sep" role="separator"></div>${row("data-home-bulk-archive", "sTrash", `Delete ${count} documents`, true)}` : "",
+    row("data-home-bulk-move", "sMoveTo", "Move to project…", false, lockedReason(plots, "move") ?? ""),
+    row("data-home-bulk-copy", "sMoveTo", "Copy to project…"),
+    input.canDelete ? `<div class="home-menu-sep" role="separator"></div>${row("data-home-bulk-archive", "sTrash", `Delete ${count} documents`, true, lockedReason(plots, "delete") ?? "")}` : "",
   ].join("")}</div>`;
 }
 
@@ -536,9 +548,9 @@ export function archivePageHtml(plots: readonly LandingPlot[], view: ArchiveView
         <aside class="home-preview" data-home-preview aria-label="${esc(docName(picked))}"${shut ? " inert" : ""}>
           <div class="home-preview-head"><span class="home-section-label">Preview</span><button type="button" class="home-icon-btn" data-home-archive-preview-close aria-label="Close preview" data-tip="Close preview">${icon("sClose", 14)}</button></div>
           <h2 class="home-preview-title">${esc(docName(picked))}</h2>
-          <p class="home-preview-meta">${esc([picked.projectLabel ?? "", formatSize(picked.bytes)].filter(Boolean).join(" · "))}</p>
+          <p class="home-preview-meta">${esc(["Document", formatSize(picked.bytes), pagesText(picked.share?.sheets)].filter(Boolean).join(" · "))}</p>
           ${picked.damage || (picked.remote && !picked.remote.available) ? `<div class="home-preview-page is-note"><span class="home-preview-note">${esc(picked.damage ? String(picked.damage) : `${FILE_PENDING}.`)}</span></div>` : picked.remote ? '<div class="home-preview-page is-note"><span class="home-preview-note">Restore it to see its Pages.</span></div>' : previewSlotHtml({ kind: "plot", path: picked.path, savedAt: picked.modifiedAt }, `${docName(picked)}, first floor plan`)}
-          <dl class="home-facts"><div><dt>Archived</dt><dd class="num">${esc(editedDate(view.archivedAt[picked.path]) || "—")}</dd></div><div><dt>Days remaining</dt><dd>${KEPT}</dd></div><div><dt>Last edited</dt><dd class="num">${esc(editedDate(picked.modifiedAt) || "—")}</dd></div></dl>
+          <dl class="home-facts"><div><dt>Archived</dt><dd class="num">${esc(editedDate(view.archivedAt[picked.path]) || "—")}</dd></div><div><dt>Last edited</dt><dd class="num">${esc(editedDate(picked.modifiedAt) || "—")}</dd></div><div><dt>Time remaining</dt><dd>${KEPT}</dd></div></dl>
           <div class="home-preview-actions"><button type="button" class="p-btn is-primary home-preview-open" data-home-restore="${esc(picked.path)}">Restore</button><button type="button" class="home-icon-btn home-preview-share home-archive-forever" data-delete-plot="${esc(picked.path)}" data-delete-plot-name="${esc(docName(picked))}" aria-label="Delete forever" data-tip="Delete forever">${icon("sTrash", 16)}</button></div>
         </aside>` : "";
   return `<section class="home-card home-ledger home-archive${pane ? " has-preview" : ""}${pane && shut ? " is-shut" : ""}"><div class="home-ledger-list">${list}</div>${pane}</section>`;

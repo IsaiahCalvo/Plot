@@ -1,7 +1,7 @@
 // KAL-1001: Home's rows, menus and dialogs, as Survey's and Walkthru's.
 import { readFileSync } from "node:fs";
 import { describe, expect, it, vi } from "vitest";
-import { docMenuHtml, docRowHtml } from "../src/shell/home-docs.ts";
+import { docMenuHtml, lockedReason, docRowHtml } from "../src/shell/home-docs.ts";
 import { manyWords, nameForFile } from "../src/shell/home-import-many.ts";
 import { dropLock, lockId, lockOf, mirrorServerLocks, putLock, readLocks } from "../src/shell/home-locks.ts";
 import { moveCopyRowsHtml } from "../src/shell/home-move-copy.ts";
@@ -70,8 +70,11 @@ describe("Lock", () => {
   it("dims what a locked document can't take and says what to do", () => {
     const row = online();
     const html = docMenuHtml({ ...row, facts: { ...row.facts!, lock: { at: "2026-12-24T10:00:00Z" } } } as LandingPlot, { canDelete: true });
-    expect(html).toMatch(/aria-disabled="true" data-tip="Unlock this document first">[^]*?Rename/);
+    expect(html).toMatch(/aria-disabled="true" data-tip="This document is locked\. Unlock it to rename it\.">[^]*?Rename/);
+    expect(html).toMatch(/data-tip="This document is locked\. Unlock it to move it\.">[^]*?Move to project/);
+    expect(html).toMatch(/data-tip="This document is locked\. Unlock it to delete it\.">[^]*?Delete/);
     expect(words(html)).toContain("Unlock document");
+    expect(lockedReason([row, { facts: { ...row.facts!, lock: { at: "2026-12-24T10:00:00Z" } } }], "delete")).toBe("Some of these are locked. Unlock them to delete them.");
   });
 
   it("keeps this device's own locks, and takes the server's word for shared ones", () => {
