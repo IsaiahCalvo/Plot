@@ -191,6 +191,7 @@ button:disabled,
 
 #app .icon-btn[data-page-pictures][aria-pressed="true"] {
   background: var(--fill-2);
+  --press-fill: var(--pressed-2);
   color: var(--accent);
 }
 

@@ -239,6 +239,7 @@
 @media (hover: hover) {
   #app .set-bump input:hover {
     background: var(--fill-2);
+    --press-fill: var(--pressed-2);
   }
 }
 
