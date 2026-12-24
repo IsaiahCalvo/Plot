@@ -112,7 +112,7 @@ export function resentChanges(input: {
       add("tag", suiteId, device, suggestion, `Rename ${device.name} to ${suggestion.newTag}`, state(known && device.name === (was.tagHere ?? was.tag)));
     } else if (suggestion.kind === "location") {
       if (known && clean(item.location) === (was.location ?? "")) continue;
-      add("location", suiteId, device, suggestion, `${device.name} Location: "${clean(deviceField(device, "location")) || "blank"}" to "${suggestion.newLocation}"`, state(known && clean(deviceField(device, "location")) === (was.location ?? "")));
+      add("location", suiteId, device, suggestion, `${device.name} Location: ${said(clean(deviceField(device, "location")))} to "${suggestion.newLocation}"`, state(known && clean(deviceField(device, "location")) === (was.location ?? "")));
     } else if (suggestion.kind === "description") {
       const note = itemNote(item);
       if (note === clean(device.description) || (known && note === (was.note ?? ""))) continue;
@@ -160,7 +160,9 @@ export function resentChanges(input: {
   };
 }
 
-const noteWords = (device: Device, to: string): string => `${device.name} note: "${clip(clean(device.description)) || "blank"}" to "${clip(to) || "blank"}"`;
+const noteWords = (device: Device, to: string): string => `${device.name} note: ${said(clip(clean(device.description)))} to ${said(clip(to))}`;
+/** A value in quotes, or the plain word blank. */
+const said = (value: string): string => (value ? `"${value}"` : "blank");
 
 /** The Description the last walk wrote, read back from what it left on the Device. */
 const lastNote = (device: Device): string => (device.fieldEvidence ? surveyEvidence(device.fieldEvidence as Item).newDescription : "");

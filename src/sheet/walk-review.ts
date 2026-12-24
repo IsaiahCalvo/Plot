@@ -105,17 +105,17 @@ export function renderWalkReviewHtml(input: { plan: WalkPlan; source: string; su
   const taken = changes.filter((one) => one.ticked).length;
   const leftOut = leftOutWords(plan);
   const summaryParts: string[] = [];
-  if (fresh.length > 0 || added.length === 0) summaryParts.push(plural(fresh.length, "plan Sheet", "plan Sheets"));
+  if (fresh.length > 0 || (added.length === 0 && plan.devices.length === 0)) summaryParts.push(plural(fresh.length, "plan Sheet", "plan Sheets"));
   if (added.length > 0) summaryParts.push(`${plural(added.length, "other Sheet", "other Sheets")} (${added.map((one) => one.sheet).join(", ")})`);
   summaryParts.push(plural(plan.devices.length, "device", "devices"));
   const onlyChanges = taken > 0 && fresh.length === 0 && added.length === 0 && plan.devices.length === 0;
-  const joined = summaryParts.length === 2
+  const joined = summaryParts.length === 1 ? summaryParts[0] : summaryParts.length === 2
     ? `${summaryParts[0]} and ${summaryParts[1]}`
     : `${summaryParts.slice(0, -1).join(", ")}, and ${summaryParts.at(-1)}`;
   const sub = can
     ? input.newDocumentIn
       ? `Creates a document in ${input.newDocumentIn} with ${joined}.`
-      : `${onlyChanges ? `Makes ${plural(taken, "change", "changes")}` : `Adds ${joined}${taken ? `, and makes ${plural(taken, "change", "changes")}` : ""}`}. Nothing changes until you import. Ctrl+Z takes it all back.`
+      : `${onlyChanges ? `Makes ${plural(taken, "change", "changes")}` : `Adds ${joined}${taken ? `${summaryParts.length > 1 ? "," : ""} and makes ${plural(taken, "change", "changes")}` : ""}`}. Nothing changes until you import. Ctrl+Z takes it all back.`
     : waiting ? "Tick what you want from the walk. Nothing is ticked now, so nothing changes."
     : input.newDocumentIn ? "Plot couldn't find any pages or devices it could bring in." : input.survey ? "This document already has this Survey package." : "Nothing to add: this job already has this walk.";
   return `
@@ -126,7 +126,7 @@ export function renderWalkReviewHtml(input: { plan: WalkPlan; source: string; su
           <button type="button" class="p-btn is-icon dialog-x" data-wr-close aria-label="Close">${CLOSE_SVG}</button>
         </div>
         <p class="dialog-sub">${escapeHtml(sub)}</p>
-        <div class="ir-list">${group("Pages", plan.pages.length, pages)}${group("Other Sheets added", added.length, extraSheets)}${group("Devices", plan.devices.length, blocks)}${pickGroup(plan)}${tickGroup("Changed in the walk", "Ticked changes are made here when you import.", changes)}${tickGroup("You deleted these here", "Tick one to bring it back.", deleted)}${goneGroup(gone)}${group("Already here", plan.alreadyHere.count, here)}${group("Notes", plan.notes.length, plan.notes)}</div>
+        <div class="ir-list">${group("Pages", plan.pages.length, pages)}${pickGroup(plan)}${tickGroup("Changed in the walk", "Ticked changes are made here when you import.", changes)}${tickGroup("You deleted these here", "Tick one to bring it back.", deleted)}${goneGroup(gone)}${group("Devices", plan.devices.length, blocks)}${group("Other Sheets added", added.length, extraSheets)}${group("Already here", plan.alreadyHere.count, here)}${group("Notes", plan.notes.length, plan.notes)}</div>
         <div class="dialog-actions">
           ${leftOut ? `<p class="wr-left">Left out: ${escapeHtml(leftOut)}</p>` : ""}
           <button type="button" class="secondary" data-wr-close>${can || waiting ? "Not now" : "Close"}</button>

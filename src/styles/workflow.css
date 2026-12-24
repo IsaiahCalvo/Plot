@@ -516,7 +516,7 @@ body.is-renumbering .kit-rotate {
 
 /* "Picked for you": Plot filled this Block in, the designer has not touched it. */
 .wr-auto {
-  margin-left: var(--sp-2);
+  display: block;
   color: var(--ink-muted);
 }
 
