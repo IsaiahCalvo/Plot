@@ -7,7 +7,7 @@ import { canCloud, drawsCloud } from "./cloud-border.ts";
 import { cleanRevision } from "./cloud-delta.ts";
 import { fitTextGeom } from "./print-text.ts";
 import { parseTextSize, TEXT_SIZE_MAX_PT, TEXT_SIZE_MIN_PT, textSizeLabel } from "./text-size.ts";
-import { carvePolyline, ERASE_RADIUS_IN, fitCubics, requireInkPoints } from "./ink.ts";
+import { carvePolyline, ERASE_RADIUS_IN, fitCubics, requireInkPoints, PEN_KEEP_IN } from "./ink.ts";
 import { splineCubics, splinePoints, type SplineKnots, type SplineMethod } from "./spline.ts";
 import { isLayerHidden, isLayerLocked, LAYER_CLOUDS, LAYER_PICTURES, LAYER_SHAPES } from "./layers.ts";
 import {
@@ -25,7 +25,7 @@ import {
 import {
   arcFromConstruction,
   bendLineGeom,
-  circleFromConstruction,
+  ellipseFromConstruction,
   defaultHeads,
   defaultStroke,
   deleteShapeOn,
@@ -273,8 +273,8 @@ export function drawCircleOn(
   input: { construction: CircleConstruction; points: readonly Point[]; stroke?: DrawStrokeInput },
 ): Sheet {
   refuseLocked(sheet, "draw");
-  const points = requirePointsInViewport(sheet, input.points, "Circle");
-  const geom = circleFromConstruction(input.construction, points);
+  const points = requirePointsInViewport(sheet, input.points, input.construction === "box" ? "Ellipse" : "Circle");
+  const geom = ellipseFromConstruction(input.construction, points);
   const shape: Shape = {
     id: crypto.randomUUID(),
     layerId: LAYER_SHAPES,
@@ -333,7 +333,7 @@ export function setShapeStrokeOn(
     geom = { ...geom, heads: defaultHeads({ ...geom.heads, ...input.heads }) };
   }
   if (input.border === "cloud" && !canCloud(current)) {
-    throw new Error("Only a rectangle, a closed shape or a circle takes a cloud border.");
+    throw new Error("Only a rectangle, a closed shape or an ellipse takes a cloud border.");
   }
   const { border: _old, ...rest } = current;
   const border = input.border === undefined ? current.border : input.border === "cloud" ? "cloud" : undefined;
@@ -378,7 +378,7 @@ function clampTextBox(
 
 export function drawPenOn(sheet: Sheet, input: { points: readonly Point[]; stroke?: DrawStrokeInput }): Sheet {
   refuseLocked(sheet, "draw");
-  const points = requirePointsInViewport(sheet, requireInkPoints(input.points, "Pen"), "Pen");
+  const points = requirePointsInViewport(sheet, requireInkPoints(input.points, "Pen", PEN_KEEP_IN), "Pen");
   const shape: Shape = {
     id: crypto.randomUUID(),
     layerId: LAYER_SHAPES,

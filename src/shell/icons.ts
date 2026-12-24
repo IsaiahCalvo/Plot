@@ -171,7 +171,8 @@ const SYMBOLS: Readonly<Record<IconName, string>> = {
   notes: `<path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v5h5"/><path d="M16 13H8"/><path d="M16 17H8"/>`,
   marker: `<path d="M20 10c0 5-5.5 10.2-7.4 11.8a1 1 0 0 1-1.2 0C9.5 20.2 4 15 4 10a8 8 0 0 1 16 0"/><circle cx="12" cy="10" r="3"/>`,
   view: `<rect x="3" y="4" width="18" height="16" rx="1"/><rect x="6" y="7" width="9" height="7"/>`,
-  eraser: `<path d="m7 21-4.3-4.3c-1-1-1-2.5 0-3.4l9.6-9.6c1-1 2.5-1 3.4 0l5.6 5.6c1 1 1 2.5 0 3.4L13 21"/><path d="M22 21H7"/><path d="m5 11 9 9"/>`,
+  // Survey's eraser (src/Icons.jsx): a block on its corner with the sleeve line across it.
+  eraser: `<g transform="rotate(225 12 12)"><rect x="7" y="4" width="10" height="16" rx="1.11"/><path d="M7 10h10"/></g>`,
   trim: `<path d="M20 4 8.1 15.9"/><path d="M14.5 14.5 20 20"/><path d="M8.1 8.1 12 12"/><circle cx="6" cy="6" r="3"/><circle cx="6" cy="18" r="3"/>`,
   group: `<rect x="3" y="3" width="12" height="12" rx="1"/><path d="M9 21h12V9"/>`,
   ungroup: `<rect x="3" y="3" width="8" height="8" rx="1"/><rect x="13" y="13" width="8" height="8" rx="1"/>`,

@@ -1,3 +1,4 @@
+import { ellipseRing, isEllipse } from "./ellipse.ts";
 import {
   angleContains,
   circleLineIntersections,
@@ -366,6 +367,9 @@ function pathPoints(shape: Shape): { points: Point[]; closed: boolean } | null {
   }
   if (geom.kind === "pen") {
     return { points: [...geom.points], closed: false };
+  }
+  if (isEllipse(geom)) {
+    return { points: ellipseRing(geom), closed: true };
   }
   if (geom.kind === "curve") {
     return { points: flattenCubics(geom.cubics), closed: false };

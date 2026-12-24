@@ -10,6 +10,7 @@
     "src/utils/kalvoeSharedAuthStorage.js": "d6a1d7c776ce458da2c5d18cbddd53175d59c27e45f4fe4f979efd0d01e30c85",
     "src/utils/focusRingSource.js": "8effd89105fc27b2a8d2240ab393456fa2c0bd7c3956e9b7f2e05f3a6ee07a0f",
     "src/utils/eraserLook.js": "fb1e946ce3e5a8ee2179a2f4eb7962e71211d2ca25e5c5acae974a70a47169a5",
+    "src/utils/inkSmoothing.js": "fa9e2f839b867cdc66d96dcc186a4a13576ff59e5edd14a2cbf8a126c29bea97",
     "src/styles/suite-tokens.css": "d3a191d791934aaad4f522878d609dc89d197f02a194c051feded6eb101c1381",
     "src/utils/motion.js": "df468cff5e76991748b3fb691f5502477e3b2430a87cfdc405a31a3a79adf05f",
     "src/tabs/tabStripGlide.js": "e109ae6141cf5e07e9e030dc3c6d3d7f64a1429e1dd7bd96e24a8ccb5984651e",

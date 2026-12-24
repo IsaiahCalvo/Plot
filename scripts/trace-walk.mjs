@@ -139,9 +139,9 @@ await shot(page, "06-issue-preview");
 // 7. Map background on the test site: no local app, so it says so plainly.
 if (await onScreen(page, "[data-demo-close]")) await page.click("[data-demo-close]");
 await page.keyboard.press("Escape");
-await page.click('[data-flyout="g-place"]');
+await page.click('[data-flyout="g-insert"]');
 await page.waitForTimeout(200);
-await page.click('[data-dock-group="g-place"] .dock-menu [data-map-open]');
+await page.click('[data-dock-group="g-insert"] .dock-menu [data-map-open]');
 await page.fill("[data-map-place]", "40.8856, -74.0526");
 await page.click("[data-map-go]");
 await page.waitForFunction(() => !document.querySelector("[data-map-error]")?.hidden, null, { timeout: 30000 }).catch(() => {});

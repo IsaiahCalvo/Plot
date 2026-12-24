@@ -92,7 +92,7 @@ describe("a Wipeout over a picture plan (S20)", () => {
     await act({ type: "drawLine", a: { xIn: box.x + 3, yIn: box.y + 3 }, b: { xIn: box.x + 4, yIn: box.y + 3 } });
     const [poly, line] = b01().shapes;
     const bad = await fails("shape", "wipeout", JOB, "B01", "--ids", line!.id);
-    expect(bad.error).toMatch(/Rectangle, a closed Polyline or a Circle/);
+    expect(bad.error).toMatch(/Rectangle, a closed Polyline or an Ellipse/);
     await ok("shape", "wipeout", JOB, "B01", "--ids", poly!.id, "--color", "5a5f63");
     const again = b01().shapes.find((s) => s.id === poly!.id)!;
     expect(again.wipeout).toBe(true);

@@ -1,3 +1,4 @@
+import { ellipseInBox, ellipseRing, isEllipse, type EllipseGeom } from "./ellipse.ts";
 import { annotationTools } from "./annotationTools.ts";
 import { parseMarkFacts, type MarkFacts } from "./mark-facts.ts";
 import { parseTextBackground, type TextBackground } from "./text-background.ts";
@@ -41,7 +42,8 @@ export const MIN_SHAPE_IN = 0.08;
 export const MAX_SHAPE_IN = 48;
 export const DEFAULT_WEIGHT_IN = 0.015;
 export const MIN_WEIGHT_IN = 0.004;
-export const MAX_WEIGHT_IN = 0.25;
+/** Survey's thickest line, 50 pt. */
+export const MAX_WEIGHT_IN = 50 / 72;
 export const DEFAULT_ARROW_IN = 0.18;
 export const DEFAULT_DASH = [0.08, 0.05] as const;
 
@@ -62,8 +64,7 @@ export type StrokeStyle = {
 /** The Highlighter's ink (Okular, Xournal++ and PDF.js all have one): wide, yellow, see-through, multiplied over the plan. */
 const highlight = annotationTools.highlighter;
 export const HIGHLIGHTER_STROKE: StrokeStyle = {
-  // Older Plot readers reject files with strokes wider than a quarter inch.
-  weightIn: Math.min(MAX_WEIGHT_IN, highlight.strokeWidth / 72),
+  weightIn: highlight.strokeWidth / 72,
   dash: [],
   color: highlight.strokeColor,
   opacity: highlight.strokeOpacity / 100,
@@ -71,7 +72,11 @@ export const HIGHLIGHTER_STROKE: StrokeStyle = {
 };
 
 /** How a head that is on is drawn. Missing means solid, as version 2 drew them. */
-export type HeadStyle = "solid" | "openTriangle" | "openCircle";
+/** `vShape` is Survey's open arrow of two strokes, the one a drawn Arrow starts with. */
+export type HeadStyle = "solid" | "vShape" | "openTriangle" | "openCircle";
+
+/** The heads of an Arrow drawn with the tool: Survey's open arrow at its end. */
+export const DRAWN_HEADS = { start: false, end: true, endStyle: "vShape" } as const;
 
 export type Arrowheads = {
   readonly start: boolean;
@@ -82,10 +87,11 @@ export type Arrowheads = {
 };
 
 export function isHeadStyle(value: unknown): value is HeadStyle {
-  return value === "solid" || value === "openTriangle" || value === "openCircle";
+  return value === "solid" || value === "vShape" || value === "openTriangle" || value === "openCircle";
 }
 
-export type CircleConstruction = "radius" | "diameter" | "2point" | "3point";
+/** `box` fills the box between two corners, as Survey's Ellipse does (ellipse.ts); the rest draw a true circle. */
+export type CircleConstruction = "box" | "radius" | "diameter" | "2point" | "3point";
 export type ArcConstruction = "3point" | "cse";
 
 /**
@@ -187,6 +193,8 @@ export type CurveGeom = {
   readonly cubics: readonly Cubic[];
   /** Drawn with the Spline tool: it shows AutoCAD's fit point grips (vertex-edit.ts). A Freehand stroke has none. */
   readonly spline?: true;
+  /** Survey's Ellipse: four arcs that close (ellipse.ts). It has an inside, so it takes a Fill and a cloud border. */
+  readonly ellipse?: true;
 };
 
 export type CloudGeom = {
@@ -689,7 +697,7 @@ export function isClosedGeom(geom: ShapeGeom): boolean {
   if (geom.kind === "polyline") {
     return geom.closed;
   }
-  return geom.kind === "rectangle" || geom.kind === "image" || geom.kind === "circle" || geom.kind === "cloud" || geom.kind === "text" || geom.kind === "callout" || geom.kind === "zone" || geom.kind === "symbol";
+  return geom.kind === "rectangle" || geom.kind === "image" || geom.kind === "circle" || geom.kind === "cloud" || geom.kind === "text" || geom.kind === "callout" || geom.kind === "zone" || geom.kind === "symbol" || isEllipse(geom);
 }
 
 /**
@@ -699,6 +707,9 @@ export function isClosedGeom(geom: ShapeGeom): boolean {
 export function geomContainsPoint(geom: ShapeGeom, point: Point): boolean {
   if (geom.kind === "circle") {
     return distance(point, { xIn: geom.cx, yIn: geom.cy }) <= geom.r;
+  }
+  if (isEllipse(geom)) {
+    return pointInsidePolygon(point, ellipseRing(geom));
   }
   if (geom.kind === "polyline") {
     return geom.closed && pointInsidePolygon(point, polylinePath(geom)) && !(geom.holes ?? []).some((ring) => pointInsidePolygon(point, ring));
@@ -1526,7 +1537,16 @@ export function bendLineGeom(geom: LineGeom | ArrowGeom, mid: Point | null): Lin
   return { ...geom, mid };
 }
 
-export function circleFromConstruction(construction: CircleConstruction, points: readonly Point[]): CircleGeom {
+/** What the Ellipse tool draws: an ellipse in a dragged box, or a true circle by any other way. */
+export function ellipseFromConstruction(construction: CircleConstruction, points: readonly Point[]): CircleGeom | EllipseGeom {
+  if (construction !== "box") return circleFromConstruction(construction, points);
+  const [a, b] = points;
+  if (!a || !b) throw new Error("Ellipse needs two corners");
+  requireSize(Math.abs(b.xIn - a.xIn), Math.abs(b.yIn - a.yIn), "Ellipse");
+  return ellipseInBox(a, b);
+}
+
+export function circleFromConstruction(construction: Exclude<CircleConstruction, "box">, points: readonly Point[]): CircleGeom {
   if (construction === "radius") {
     const center = points[0];
     const rim = points[1];
@@ -1788,7 +1808,7 @@ function parseGeom(value: unknown): ShapeGeom {
     return { kind: "pen", points: value.points.map((point, index) => requirePoint(point, `Pen point ${index + 1}`)) };
   }
   if (value.kind === "curve") {
-    return { kind: "curve", cubics: parseCubics(value.cubics), ...(value.spline === true ? { spline: true as const } : {}) };
+    return { kind: "curve", cubics: parseCubics(value.cubics), ...(value.spline === true ? { spline: true as const } : {}), ...(value.ellipse === true ? { ellipse: true as const } : {}) };
   }
   if (value.kind === "cloud") {
     const a = requirePoint(value.a, "Cloud corner");

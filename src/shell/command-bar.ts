@@ -1,3 +1,4 @@
+import { styleRowHtml } from "./style-row.ts";
 import { commandPrompt, currentDrawSession, isDrawTool, type DeskTool } from "../sheet/draw-ui.ts";
 import { fromBase, trackingActive } from "../sheet/snap-override.ts";
 import { chromeState } from "./chrome-state.ts";
@@ -108,8 +109,8 @@ function toggle(attr: string, value: string, label: string, on: boolean, key = "
 
 function constructionSegHtml(tool: DeskTool, circle: CircleConstruction, arc: ArcConstruction): string {
   if (tool === "circle") {
-    const items: readonly [CircleConstruction, string][] = [["radius", "Radius"], ["diameter", "Diameter"], ["2point", "2-point"], ["3point", "3-point"]];
-    return `<div class="seg" role="group" aria-label="Circle by">${items.map(([value, label]) => toggle("data-circle-construction", value, label, circle === value)).join("")}</div>`;
+    const items: readonly [CircleConstruction, string][] = [["box", "Box"], ["radius", "Radius"], ["diameter", "Diameter"], ["2point", "2-point"], ["3point", "3-point"]];
+    return `<div class="seg" role="group" aria-label="Ellipse by">${items.map(([value, label]) => toggle("data-circle-construction", value, label, circle === value)).join("")}</div>`;
   }
   if (tool === "arc") {
     const items: readonly [ArcConstruction, string][] = [["3point", "3-point"], ["cse", "Center"]];
@@ -160,10 +161,11 @@ export function renderCommandStackHtml(input: { tool: DeskTool; circle?: CircleC
   }
   const facts = TOOL_FACTS[input.tool];
   const args = argsCardHtml(input.tool, pending, input.scaled ?? false);
+  const look = styleRowHtml(input.tool);
   const modes = modesCardHtml(input.tool, input.circle ?? "radius", input.arc ?? "3point");
   return `
     <div class="command-stack" data-command-stack>
-      ${args || modes ? `<div class="command-cards">${args}<span class="grow"></span>${modes}</div>` : ""}
+      ${args || modes || look ? `<div class="command-cards">${args}<span class="grow"></span>${look}${modes}</div>` : ""}
       <div class="command-bar" data-command-bar role="status" aria-live="polite">
         <span class="command-mark" aria-hidden="true">${icon(facts.icon)}</span>
         <span class="command-prompt" data-command-prompt>${promptHtml(prompt)}</span>

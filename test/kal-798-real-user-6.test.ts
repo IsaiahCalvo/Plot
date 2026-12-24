@@ -73,9 +73,11 @@ describe("Add revision is the next one to go out (A#15)", () => {
 });
 
 describe("words and sizes (D#4, B#23)", () => {
-  it("types a Text box at the size it prints unless it is too small to read", () => {
+  it("types a Text box at the size it prints, at every zoom (KAL-1001)", () => {
     const src = readFileSync("src/sheet/text-edit.ts", "utf8");
-    expect(src).toContain("const READABLE_PX = 6;");
+    // Only the tick and cross under the box keep a size of their own; the box and its words are never scaled.
+    expect(src).not.toMatch(/style\.transform|is-magnified|READABLE_PX/);
+    expect(readFileSync("src/styles/draw.css", "utf8")).not.toContain("is-magnified");
   });
 
   it("wraps a long Typical name to two lines, with Plot's tip, not a native one", () => {

@@ -18,7 +18,7 @@ describe("the Highlighter", () => {
   it("keeps its ink in the job, through a save and an open", () => {
     const doc = withHighlight();
     const shape = allSheets(doc).find((sheet) => sheet.id === "B1")!.shapes.at(-1)!;
-    expect(shape.stroke).toMatchObject({ color: "#ffff00", weightIn: 0.25, opacity: 0.5, blend: "multiply" });
+    expect(shape.stroke).toMatchObject({ color: "#ffff00", weightIn: 20 / 72, opacity: 0.5, blend: "multiply" });
     const reopened = parsePlot(JSON.stringify(doc));
     expect(allSheets(reopened).find((sheet) => sheet.id === "B1")!.shapes.at(-1)!.stroke.blend).toBe("multiply");
   });

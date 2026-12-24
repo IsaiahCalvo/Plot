@@ -20,7 +20,7 @@ export const TOOL_SETTINGS_FILE = "plot-tool-settings.json";
 /** The drawing tools that remember their own paint. */
 export const PAINT_TOOLS = [
   "line", "arrow", "polyline", "polygon", "rectangle", "circle", "arc",
-  "pen", "freehand", "cloud", "text", "callout", "hatch",
+  "pen", "highlighter", "freehand", "cloud", "text", "callout", "hatch",
 ] as const;
 export type PaintTool = (typeof PAINT_TOOLS)[number];
 
@@ -34,6 +34,8 @@ export type ToolPaint = {
   readonly background?: TextBackground;
   /** A closed shape's Fill (polygon, rectangle, circle, cloud). Absent is None. */
   readonly fill?: FillStyle;
+  /** The line style is Cloud (rectangle, circle, polygon). */
+  readonly border?: "cloud";
   /** A Text box or Callout's size, canvas points (text-size.ts). Absent is 6.29 pt on 11x17. */
   readonly sizePt?: number;
 };
@@ -137,6 +139,16 @@ export const QUICK_COLORS: readonly { readonly value: string; readonly label: st
   { value: "#1e6fd9", label: "Blue" },
 ];
 
+/**
+ * The colors one click away for a tool that draws in one color, as Survey's
+ * (quickStylePresets.js): three, and highlighter colors for the Highlighter.
+ */
+export function quickColorsFor(tool: string): readonly { readonly value: string; readonly label: string }[] | null {
+  if (tool === "highlighter") return [{ value: "#ffff00", label: "Yellow" }, { value: "#22c55e", label: "Green" }, { value: "#f472b6", label: "Pink" }];
+  if (["pen", "freehand", "line", "arrow"].includes(tool)) return [{ value: "#ff0000", label: "Red" }, { value: "#0000ff", label: "Blue" }, { value: "#000000", label: "Black" }];
+  return null;
+}
+
 const DEFAULT_SET_ID = "tool-set-default";
 
 export function defaultToolSettings(): ToolSettings {
@@ -152,6 +164,8 @@ export function paintForTool(settings: ToolSettings, tool: string): ToolPaint {
   if (!isPaintTool(tool)) return defaultPaint();
   const saved = settings.paint[tool];
   if (saved) return saved;
+  // Survey's text box: black words in a thin black frame.
+  if (tool === "text") return { stroke: defaultStroke({ color: "#000000", weightIn: 1 / 72 }) };
   const key = tool === "rectangle" ? "rect" : tool === "circle" ? "ellipse" : tool;
   if (!Object.hasOwn(annotationTools, key)) return defaultPaint();
   const style = annotationTools[key as keyof typeof annotationTools];
@@ -174,14 +188,14 @@ function cleanPaint(paint: ToolPaint): ToolPaint {
   const background = parseTextBackground(paint.background);
   const fill = parseFillStyle(paint.fill);
   const sizePt = parseTextSize(paint.sizePt);
-  return { stroke: { ...stroke, color }, ...(background ? { background } : {}), ...(fill && fill.kind !== "none" ? { fill } : {}), ...(sizePt !== null ? { sizePt } : {}) };
+  return { stroke: { ...stroke, color }, ...(background ? { background } : {}), ...(fill && fill.kind !== "none" ? { fill } : {}), ...(paint.border === "cloud" ? { border: "cloud" as const } : {}), ...(sizePt !== null ? { sizePt } : {}) };
 }
 
 /** A bad paint record is dropped, never thrown on: old or hand-edited files still load. */
 export function parsePaint(raw: unknown): ToolPaint | null {
   if (!isRecord(raw) || !isRecord(raw.stroke)) return null;
   try {
-    return cleanPaint({ stroke: raw.stroke as StrokeStyle, background: raw.background as TextBackground, fill: raw.fill as FillStyle, sizePt: raw.sizePt as number });
+    return cleanPaint({ stroke: raw.stroke as StrokeStyle, background: raw.background as TextBackground, fill: raw.fill as FillStyle, border: raw.border as "cloud", sizePt: raw.sizePt as number });
   } catch {
     return null;
   }

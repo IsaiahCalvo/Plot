@@ -1,19 +1,19 @@
 import "../styles/fill-style.css";
 import "../styles/color-picker.css";
-import { FILL_PRESETS, normalizeHex, parseHexAlpha } from "../document/fill-style.ts";
-import { alphaBarHtml, bindAlphaDrag, bottomRowHtml, gridColors, paintAlphaBar, parsePercent, pickFromScreen, viewSwitchHtml, type ColorView } from "./color-popover-parts.ts";
+import { normalizeHex, parseHexAlpha } from "../document/fill-style.ts";
+import { alphaBarHtml, bindAlphaDrag, bottomRowHtml, gridColors, paintAlphaBar, parsePercent, pickFromScreen, type ColorView } from "./color-popover-parts.ts";
 import { floatBeside } from "./float.ts";
-import { installSwatchKeys, markSwatch, swatchGroupHtml, type Swatch } from "./swatch-picker.ts";
+import { icon } from "./icons.ts";
+import { installSwatchKeys, isLightColor, markSwatch, swatchGroupHtml, type Swatch } from "./swatch-picker.ts";
 
 /**
- * The color popover behind every Fill and Outline swatch (and the Next shape
- * "More colors"): the drafting colors and the last colors you used as
- * swatches (swatch-picker.ts); then, as in Survey's picker (KAL-792), either
- * its 8 by 6 color grid or the saturation square and hue bar of
- * vanilla-colorful (MIT, vendor/vanilla-colorful), switched in the head; an
- * opacity bar, and a row
- * with the eyedropper, the hex field and the opacity field, after Kibo UI's
- * color picker (UI audit 20). Every control shows the others' changes. A
+ * The color popover behind every color in Plot, Survey's picker
+ * (CompactColorPicker.jsx) size for size: a sample of the annotation in a card
+ * of its own; Fill and Border tabs when it has both; eight round colors; the
+ * last colors you used; then either the 8 by 6 color grid or the saturation
+ * square and hue bar of vanilla-colorful (MIT, vendor/vanilla-colorful); an
+ * opacity bar; and one row with the switch between the two, the eyedropper,
+ * the hex field and the opacity field. Every control shows the others' changes. A
  * swatch, a typed hex or opacity, an eyedropper pick or one arrow key commits
  * at once; a drag in the square or on a bar commits when you let go, so each
  * change is one undo step. Esc or a click outside closes.
@@ -33,10 +33,32 @@ export type ColorPick = {
   readonly findAnchor?: () => HTMLElement | null;
   /** AutoCAD's ByLayer as the first choice: the outline takes its Layer's color (layer-style.ts). */
   readonly byLayer?: { readonly on: boolean; readonly color: string; readonly pick: () => string | void };
+  /** Both sides of the annotation: `pick` opens the other one in this one's place. */
+  readonly tabs?: { readonly on: "fill" | "border"; readonly pick: (side: "fill" | "border") => void };
+  /** The grid's first square on the Fill side: no fill at all. */
+  readonly none?: { readonly on: boolean; readonly pick: () => string | void };
+  /** The grid's first square on the Border side: the fill's own color. */
+  readonly match?: string;
+  /** The sample's drawing (style-swatch.ts), and the `--cp-*` colors it starts with. */
+  readonly sample?: { readonly svg: string; readonly style: string };
+  /** Shows a color on the button before it is picked; the button's own `--swatch` when absent. */
+  readonly paintAnchor?: (anchor: HTMLElement, hex: string) => void;
 };
 
+/** Survey's preset row (CompactColorPicker.jsx PRESET_COLORS). */
+export const PRESET_COLORS: readonly Swatch[] = [
+  { value: "#ff0000", label: "Red" },
+  { value: "#0000ff", label: "Blue" },
+  { value: "#000000", label: "Black" },
+  { value: "#ffffff", label: "White" },
+  { value: "#f97316", label: "Orange" },
+  { value: "#22c55e", label: "Green" },
+  { value: "#0ea5e9", label: "Sky blue" },
+  { value: "#a855f7", label: "Purple" },
+];
+
 const RECENT_KEY = "plot.recentColors";
-const RECENT_MAX = 6;
+const RECENT_MAX = 8;
 
 function recentColors(): string[] {
   try {
@@ -66,7 +88,7 @@ export function isColorPopoverOpen(): boolean {
 }
 
 function groupHtml(label: string, swatches: readonly Swatch[], current: string | null): string {
-  return swatchGroupHtml({ label, swatches, current, attrsOf: (s) => `data-pick="${s.value}"`, cls: "fs-chip" });
+  return swatchGroupHtml({ label, swatches, current, attrsOf: (s) => `data-pick="${s.value}"`, cls: "fs-chip", groupCls: "cp-dots" });
 }
 
 /** The picker element defines itself on import; loaded on the first open, so Node tests never touch HTMLElement. */
@@ -77,23 +99,47 @@ function byLayerHtml(by: ColorPick["byLayer"]): string {
   return `<button type="button" class="cp-bylayer" data-cp-bylayer aria-pressed="${by.on}"><i class="cp-bylayer-chip" style="--swatch:${by.color}" aria-hidden="true"></i><span>By layer</span></button>`;
 }
 
-export function popoverHtml(pick: Pick<ColorPick, "label" | "value" | "opacity" | "byLayer">, recent: readonly string[]): string {
+function tabsHtml(on: "fill" | "border"): string {
+  const tab = (side: "fill" | "border", label: string): string => `<button type="button" role="tab" class="cp-tab" data-cp-side="${side}" aria-selected="${side === on}">${label}</button>`;
+  return `<div class="cp-tabs" role="tablist" aria-label="Color of">${tab("fill", "Fill")}${tab("border", "Border")}</div>`;
+}
+
+/** The grid. Its first square is No fill on the Fill side and Match fill on the Border side. */
+function gridHtml(pick: Pick<ColorPick, "none" | "match">, current: string | null): string {
+  const colors = gridColors().map((value) => ({ value, label: value }));
+  const first = pick.none
+    ? `<button type="button" class="sw fs-chip cp-none" data-cp-none aria-pressed="${pick.none.on}" aria-label="No fill" title="No fill"></button>`
+    : pick.match
+      ? `<button type="button" class="sw fs-chip cp-match${isLightColor(pick.match) ? " is-light" : ""}" data-pick="${pick.match}" aria-label="Match fill" title="Match fill" style="--swatch:${pick.match}">${icon("link", 12)}</button>`
+      : "";
+  return swatchGroupHtml({ label: "Preset colors", swatches: first ? colors.slice(1) : colors, current, attrsOf: (s) => `data-pick="${s.value}"`, cls: "fs-chip", groupCls: "cp-grid", lead: first });
+}
+
+export function popoverHtml(pick: Pick<ColorPick, "label" | "value" | "opacity" | "byLayer" | "tabs" | "none" | "match" | "sample">, recent: readonly string[]): string {
   const current = normalizeHex(pick.value);
   const color = current ?? "#000000";
   const alpha = pick.opacity === undefined ? null : (pick.opacity ?? 1);
   const view: ColorView = "grid";
   return `
-    <div class="cp-head"><div class="fs-pop-head">${pick.label}</div>${viewSwitchHtml(view)}</div>
+    ${pick.sample ? `<div class="cp-sample">${pick.sample.svg}</div>` : ""}
+    <div class="cp-card">
+    ${pick.tabs ? tabsHtml(pick.tabs.on) : ""}
     ${byLayerHtml(pick.byLayer)}
-    ${groupHtml("Drafting colors", FILL_PRESETS, current)}
+    ${groupHtml("Colors", PRESET_COLORS, current)}
     ${recent.length ? `<div class="fs-pop-sub">Recent</div>${groupHtml("Recent colors", recent.map((value) => ({ value, label: value })), current)}` : ""}
     <div class="cp-view" data-view="${view}">
-      ${swatchGroupHtml({ label: "Preset colors", swatches: gridColors().map((value) => ({ value, label: value })), current, attrsOf: (s) => `data-pick="${s.value}"`, cls: "fs-chip", groupCls: "cp-grid" })}
+      ${gridHtml(pick, current)}
       <hex-color-picker class="fs-picker"></hex-color-picker>
     </div>
     ${alpha === null ? "" : `<div class="fs-pop-sub">Opacity</div>${alphaBarHtml(color, alpha)}`}
-    ${bottomRowHtml(current ?? "", alpha)}
-    <p class="fs-pop-error" role="alert" hidden></p>`;
+    ${bottomRowHtml(current ?? (pick.none?.on ? "#ffffff" : ""), alpha, view)}
+    <p class="fs-pop-error" role="alert" hidden></p>
+    </div>`;
+}
+
+/** Above a button on the tools' card or the selection bar, beside one in a panel. */
+function hangOf(anchor: HTMLElement) {
+  return { placement: anchor.closest("[data-command-stack], [data-selection-bar]") ? "top-start" : "left-start", gap: 8, fitHeight: true, minHeight: 200 } as const;
 }
 
 export function openColorPopover(pick: ColorPick): void {
@@ -109,6 +155,8 @@ export function openColorPopover(pick: ColorPick): void {
   root.setAttribute("role", "dialog");
   root.setAttribute("aria-label", pick.label);
   root.innerHTML = popoverHtml(pick, recentColors());
+  if (pick.sample) root.style.cssText = pick.sample.style;
+  root.classList.toggle("is-none", pick.none?.on === true);
   document.body.append(root);
   const picker = root.querySelector("hex-color-picker") as (HTMLElement & { color: string }) | null;
   const hexField = root.querySelector<HTMLInputElement>(".cp-hex input")!;
@@ -125,7 +173,11 @@ export function openColorPopover(pick: ColorPick): void {
     if (from !== hexField) hexField.value = color.replace("#", "");
     if (pctField && from !== pctField) pctField.value = String(Math.round(alpha * 100));
     if (bar) paintAlphaBar(bar, color, alpha);
-    anchor.style.setProperty("--swatch", color);
+    if (pick.paintAnchor) pick.paintAnchor(anchor, color);
+    else anchor.style.setProperty("--swatch", color);
+    const side = pick.tabs?.on === "fill" ? "fill" : "line";
+    root.style.setProperty(`--cp-${side}`, color);
+    root.style.setProperty(`--cp-${side}-a`, String(alpha));
   };
   const say = (words: string, field?: HTMLElement): void => {
     error.hidden = false;
@@ -136,7 +188,7 @@ export function openColorPopover(pick: ColorPick): void {
     error.hidden = true;
     root.querySelectorAll("[aria-invalid]").forEach((field) => field.removeAttribute("aria-invalid"));
   };
-  let stop = floatBeside(root, anchor, { placement: "left-start", gap: 8, fitHeight: true, minHeight: 200 });
+  let stop = floatBeside(root, anchor, hangOf(anchor));
   /** The panel draws itself anew after a change: stay beside the new swatch. */
   const reanchor = (): void => {
     if (anchor.isConnected) return;
@@ -144,7 +196,7 @@ export function openColorPopover(pick: ColorPick): void {
     if (!next) return;
     anchor = next;
     stop();
-    stop = floatBeside(root, anchor, { placement: "left-start", gap: 8, fitHeight: true, minHeight: 200 });
+    stop = floatBeside(root, anchor, hangOf(anchor));
   };
 
   const commit = (hex: string, opacity: number, from?: Element): boolean => {
@@ -157,6 +209,8 @@ export function openColorPopover(pick: ColorPick): void {
     alpha = opacity;
     clear();
     remember(hex);
+    root.classList.remove("is-none");
+    root.querySelector("[data-cp-none]")?.setAttribute("aria-pressed", "false");
     show(from);
     root.querySelectorAll(".sw-group").forEach((group) => markSwatch(group, hex));
     reanchor();
@@ -188,6 +242,22 @@ export function openColorPopover(pick: ColorPick): void {
       const view = tab.dataset.cpView as ColorView;
       root.querySelector<HTMLElement>(".cp-view")!.dataset.view = view;
       root.querySelectorAll("[data-cp-view]").forEach((t) => t.setAttribute("aria-selected", String(t === tab)));
+    }
+    const side = target.closest<HTMLElement>("[data-cp-side]")?.dataset.cpSide;
+    if (side && pick.tabs && side !== pick.tabs.on) {
+      pick.tabs.pick(side as "fill" | "border");
+      return;
+    }
+    if (target.closest("[data-cp-none]") && pick.none) {
+      const refused = pick.none.pick();
+      if (typeof refused === "string") return say(refused);
+      clear();
+      root.classList.add("is-none");
+      root.style.setProperty("--cp-fill-a", "0");
+      root.querySelector("[data-cp-none]")?.setAttribute("aria-pressed", "true");
+      root.querySelectorAll(".sw-group").forEach((group) => markSwatch(group, null));
+      reanchor();
+      return;
     }
     if (target.closest("[data-cp-bylayer]") && pick.byLayer) {
       const refused = pick.byLayer.pick();
@@ -234,6 +304,7 @@ export function openColorPopover(pick: ColorPick): void {
     preview: (next) => {
       pick.onPreviewOpacity?.(next);
       paintAlphaBar(bar, color, next ?? alpha);
+      root.style.setProperty(`--cp-${pick.tabs?.on === "fill" ? "fill" : "line"}-a`, String(next ?? alpha));
       if (pctField) pctField.value = String(Math.round((next ?? alpha) * 100));
     },
     commit: commitOpacity,
@@ -278,5 +349,5 @@ export function openColorPopover(pick: ColorPick): void {
     open = null;
   }
   open = { root, close };
-  (root.querySelector<HTMLElement>('.sw[aria-checked="true"]') ?? root.querySelector<HTMLElement>(".sw"))?.focus();
+  (root.querySelector<HTMLElement>('.sw[aria-checked="true"], .cp-none[aria-pressed="true"]') ?? root.querySelector<HTMLElement>(".sw"))?.focus();
 }

@@ -1,3 +1,4 @@
+import { ellipseRing, isEllipse } from "./ellipse.ts";
 import { cloudRing } from "./cloud.ts";
 import { polylinePath } from "./polyline-arcs.ts";
 import type { Point } from "./geom.ts";
@@ -36,6 +37,17 @@ export function cloudFrame(shape: Shape): { kind: CloudKind; points: Point[] } |
   if (geom.kind === "circle") {
     const { cx, cy, r } = geom;
     return { kind: "ellipse", points: [{ xIn: cx - r, yIn: cy - r }, { xIn: cx + r, yIn: cy - r }, { xIn: cx + r, yIn: cy + r }, { xIn: cx - r, yIn: cy + r }] };
+  }
+  if (isEllipse(geom)) {
+    // An upright one runs Survey's ellipse border; a turned one follows its outline.
+    const [right, , left] = geom.cubics.map((c) => c.p0);
+    const upright = Math.abs(right!.yIn - left!.yIn) < 1e-6 || Math.abs(right!.xIn - left!.xIn) < 1e-6;
+    if (!upright) return { kind: "polygon", points: ellipseRing(geom) };
+    const ring = geom.cubics.map((c) => c.p0);
+    const xs = ring.map((p) => p.xIn);
+    const ys = ring.map((p) => p.yIn);
+    const x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys);
+    return { kind: "ellipse", points: [{ xIn: x0, yIn: y0 }, { xIn: x1, yIn: y0 }, { xIn: x1, yIn: y1 }, { xIn: x0, yIn: y1 }] };
   }
   return null;
 }

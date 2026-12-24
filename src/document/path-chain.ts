@@ -1,5 +1,6 @@
 // Ported from CADCraft (storytold/cadcraft), © the ArtCraft Team and the CADCraft contributors, MIT OR Apache-2.0
 // crates/engine/src/cmd/curves.rs (Chain::of, Chain::len, Chain::at_length_in). See vendor/cadcraft/README.md.
+import { isEllipse } from "./ellipse.ts";
 import { distance, projectOnSegment, sweepCcw, type Point } from "./geom.ts";
 import { geomPoints, rectCorners, type PolylineGeom, type ShapeGeom } from "./shapes.ts";
 import { bulgeArc, hasArcs, polySegments } from "./polyline-arcs.ts";
@@ -59,6 +60,7 @@ export function chainOfGeom(geom: ShapeGeom): Chain | null {
       return { segs: [{ kind: "arc", cx: geom.cx, cy: geom.cy, r: geom.r, start: 0, sweep: Math.PI * 2 }], closed: true };
     case "curve": {
       const pts = geomPoints(geom);
+      if (isEllipse(geom)) return lines(pts.slice(0, -1), true);
       return pts.length >= 2 ? lines(pts, false) : null;
     }
     default:
