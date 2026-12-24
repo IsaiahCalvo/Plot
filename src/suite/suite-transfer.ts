@@ -130,39 +130,40 @@ export async function downloadSuiteTransfer(transfer: SuiteTransfer): Promise<{ 
 }
 
 export async function listProjectCrossAppAssets(projectId: string): Promise<CrossAppAsset[]> {
-  try {
-    const [assets, listing, archived] = await Promise.all([
-      suiteRpc("suite_list_project_assets", { p_project_id: projectId }) as Promise<{
-        data?: { documents?: unknown[]; walkthroughs?: unknown[] }; error?: unknown;
-      }>,
-      call({ op: "list", projectId }).catch(() => null),
-      archivedSurveyDocuments(projectId),
-    ]);
-    if (assets.error || !assets.data) return [];
-    const ready: { id?: unknown; created_at?: unknown; source_app?: unknown; target_app?: unknown; metadata?: { sourceId?: unknown; mode?: unknown } }[] =
-      Array.isArray(listing?.transfers) ? listing.transfers : [];
-    const plotTransfers = ready.filter((entry) =>
-      entry?.target_app === "plot" && isUuid(entry.id),
-    );
-    const documents = assets.data.documents;
-    const unattributedImports = plotTransfers.filter((entry) =>
-      entry.source_app === "survey" && entry.metadata?.mode === "import" && entry.metadata.sourceId === undefined,
-    );
-    const surveyFallback = Array.isArray(documents) && documents.length === 1 && unattributedImports.length === 1
-      ? unattributedImports[0] : undefined;
+  return readProjectCrossAppAssets(projectId).catch(() => []);
+}
 
-    const collect = (app: TransferTarget, rows: unknown[] | undefined): CrossAppAsset[] =>
-      (Array.isArray(rows) ? rows : []).flatMap((value) => {
-        if (!value || typeof value !== "object") return [];
-        const row = value as Record<string, unknown>;
-        if (!isUuid(row.id) || typeof row.name !== "string") return [];
-        const transfer = plotTransfers.find((entry) =>
-          entry.source_app === app && entry.metadata?.sourceId === row.id,
-        ) ?? (app === "survey" ? surveyFallback : undefined);
-        return [{ id: row.id, app, name: row.name, transferId: transfer?.id as string | undefined, sentAt: typeof transfer?.created_at === "string" ? transfer.created_at : undefined }];
-      });
-    return [...collect("survey", documents).filter((row) => !archived.has(row.id)), ...collect("walkthru", assets.data.walkthroughs)];
-  } catch {
-    return [];
-  }
+/** The same list for a page that says when it couldn't be read (KAL-1001). */
+export async function readProjectCrossAppAssets(projectId: string): Promise<CrossAppAsset[]> {
+  const [assets, listing, archived] = await Promise.all([
+    suiteRpc("suite_list_project_assets", { p_project_id: projectId }) as Promise<{
+      data?: { documents?: unknown[]; walkthroughs?: unknown[] }; error?: unknown;
+    }>,
+    call({ op: "list", projectId }).catch(() => null),
+    archivedSurveyDocuments(projectId),
+  ]);
+  if (assets.error || !assets.data) throw assets.error ?? new Error("No answer");
+  const ready: { id?: unknown; created_at?: unknown; source_app?: unknown; target_app?: unknown; metadata?: { sourceId?: unknown; mode?: unknown } }[] =
+    Array.isArray(listing?.transfers) ? listing.transfers : [];
+  const plotTransfers = ready.filter((entry) =>
+    entry?.target_app === "plot" && isUuid(entry.id),
+  );
+  const documents = assets.data.documents;
+  const unattributedImports = plotTransfers.filter((entry) =>
+    entry.source_app === "survey" && entry.metadata?.mode === "import" && entry.metadata.sourceId === undefined,
+  );
+  const surveyFallback = Array.isArray(documents) && documents.length === 1 && unattributedImports.length === 1
+    ? unattributedImports[0] : undefined;
+
+  const collect = (app: TransferTarget, rows: unknown[] | undefined): CrossAppAsset[] =>
+    (Array.isArray(rows) ? rows : []).flatMap((value) => {
+      if (!value || typeof value !== "object") return [];
+      const row = value as Record<string, unknown>;
+      if (!isUuid(row.id) || typeof row.name !== "string") return [];
+      const transfer = plotTransfers.find((entry) =>
+        entry.source_app === app && entry.metadata?.sourceId === row.id,
+      ) ?? (app === "survey" ? surveyFallback : undefined);
+      return [{ id: row.id, app, name: row.name, transferId: transfer?.id as string | undefined, sentAt: typeof transfer?.created_at === "string" ? transfer.created_at : undefined }];
+    });
+  return [...collect("survey", documents).filter((row) => !archived.has(row.id)), ...collect("walkthru", assets.data.walkthroughs)];
 }

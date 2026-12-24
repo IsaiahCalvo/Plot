@@ -124,6 +124,8 @@ const ALL = [
   "setCellNote",
   // AutoCAD's WIPEOUT over a picture plan: plot shape wipeout.
   "makeWipeout", "drawWipeout", "drawPicture",
+  // Survey's Stamp, Note and Hyperlink (KAL-1001). plot act only.
+  "drawStamp", "drawNote", "setNote", "drawLink", "setLink",
   // A mark's Subject, Note and lock, as Survey's marks have (KAL-1001). plot act only.
   "setMarkFacts",
   // A Drawing Scale typed for a Sheet with no floor plan (Camden gap 12): plot sheet scale --scale.

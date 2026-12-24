@@ -83,7 +83,7 @@ export function readProjectInvite(
 }
 
 /** The row Plot writes for a new invite; the token is a fresh 128-bit secret. */
-export function newInviteRow(input: { projectId: string; email: string; role: ProjectInviteRole; userId: string; token: string; now?: number }) {
+export function newInviteRow(input: { projectId: string; email: string; role: ProjectInviteRole | "owner"; userId: string; token: string; now?: number }) {
   return {
     project_id: input.projectId,
     token: input.token,

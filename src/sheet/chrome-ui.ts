@@ -10,11 +10,13 @@ import { keyText } from "../shell/keymap.ts";
 import { nightlyRowHtml } from "../shell/nightly.ts";
 import { placeWords } from "../shell/desktop-words.ts";
 import { homeLedgerSkeletonHtml, homeListSkeletonHtml, homePreviewSkeletonHtml, landingSkeletonHtml } from "../shell/skeleton.ts";
-import type { CrossAppAsset } from "../suite/suite-transfer.ts";
+import type { SuiteProject } from "../suite/suite-jobs.ts";
+import { countedProjects, projectActivityHtml, projectAppFilesHtml, projectEmptyHtml, projectFilesHeadHtml, projectHeadHtml, projectListHeadHtml, projectRole, projectTab, projectTabsHtml, projectTeamHtml, projectView, projectsHtml, shownProjects } from "../shell/home-project-page.ts";
+import { homeLibraryCountHtml, homeLibraryPageHtml, homeLibraryTabsHtml, homeLibraryTitle } from "../shell/home-library-page.ts";
 import { DOCS_VIEWS, docsNavHasActive, docsNavOpenNow, docsViewEmpty, type DocsCounts, type DocsView } from "../shell/home-docs-nav.ts";
-import { ON_THIS_DEVICE, countHtml, sectionSwitchHtml, homeCount, homeCrossAppAssetsHtml, homeBlocksHtml, homeLibraryCountText, homeListHeadHtml, homeNavHtml, homeTitle, homeTypicalsHtml, templateTabsHtml, projectsHtml, type HomeProfile, type HomeProject, type HomeDestination } from "../shell/home.ts";
+import { ON_THIS_DEVICE, countHtml, sectionSwitchHtml, homeCount, homeBlocksHtml, homeLibraryCountText, homeListHeadHtml, homeNavHtml, homeTitle, homeTypicalsHtml, templateTabsHtml, type HomeProfile, type HomeProject, type HomeDestination } from "../shell/home.ts";
 import { homeTemplatesCountText, homeTemplatesHtml } from "../shell/job-templates.ts";
-import { searchedFor, archiveMatches, archivePageHtml as archiveLedgerHtml, archiveSortHtml, archiveToolsHtml, type ArchiveView, bulkPaneHtml, docPreviewHtml, docRowHtml, docTileHtml, homeEmptyStateHtml, phoneMetaText, type RowLook } from "../shell/home-docs.ts";
+import { searchedFor, archiveMatches, archivePageHtml as archiveLedgerHtml, archiveSortHtml, archiveToolsHtml, type ArchiveView, bulkPaneHtml, docPreviewHtml, docRowHtml, docTileHtml, homeEmptyStateHtml, phoneMetaText, shortWhen, type RowLook } from "../shell/home-docs.ts";
 import { phoneShowLabel, showButtonHtml } from "../shell/home-phone.ts";
 import { bulkBarHtml, checkBoxHtml, COLUMN_LABEL, EDITED_CHOICES, LIST_DENSITIES, DEFAULT_COLUMNS, densityRow, filterButtonHtml, filterPopoverHtml, headCheckState, homeLedgerColumns, matchesHomeSearch, relativeTime, selectButtonHtml, viewButtonHtml, type HomeColumn, type HomeDensity, type HomeFilter } from "../shell/home-ledger.ts";
 import { docKey } from "../shell/home-marks.ts";
@@ -305,6 +307,10 @@ export type LandingPlot = {
   labels?: readonly string[];
   /** What its row can do: rename, lock, archive, keep offline (home-online.ts). */
   facts?: DocFacts;
+  /** Whose it is, for a project's Owner column (KAL-1001). */
+  owner?: { readonly name: string; readonly id: string } | null;
+  /** In Archive only: this row is a whole project, by its id (KAL-1001 E80). */
+  archivedProject?: string;
 };
 
 /** "Sep 29, 4:03 AM", or the time alone for today. */
@@ -386,7 +392,7 @@ export function landingSortKey(value: string | undefined): LandingSort {
 
 /** A column's sort key: Last edited sorts by the saved time, Labels do not sort. */
 function columnSort(key: HomeColumn): LandingSort | null {
-  return key === "edited" ? "saved" : key === "labels" ? null : key;
+  return key === "edited" ? "saved" : key === "labels" || key === "owner" ? null : key;
 }
 
 function sortedPlots(plots: readonly LandingPlot[], sort: LandingSort = "saved", dir: LandingSortDir = firstSortDir(sort)): LandingPlot[] {
@@ -479,6 +485,8 @@ export type LedgerExtras = {
   readonly density: HomeDensity;
   readonly selectMode: boolean;
   readonly selected: ReadonlySet<string>;
+  /** A project's own files (KAL-1001): Name, Owner and Edited; the page's heading holds the view switch. */
+  readonly project?: { readonly viewer: boolean };
 };
 
 export const NO_EXTRAS: LedgerExtras = { columns: DEFAULT_COLUMNS, density: "medium", selectMode: false, selected: new Set() };
@@ -494,20 +502,21 @@ export function ledgerLayout(extras: LedgerExtras = NO_EXTRAS): { keys: HomeColu
  * File, then each column that is shown and fits, each sorting on a click (a
  * second click turns it round; Labels does not sort), and in the ⋯ column
  * the view switcher. The sorted one is brighter and shows ↓ or ↑ after it.
+ * A project's own files are in name order under plain heads, as Survey's.
  */
 export function ledgerHeadHtml(view: { sort: LandingSort; dir?: LandingSortDir }, extras: LedgerExtras = NO_EXTRAS, order: readonly string[] = []): string {
   const dir = view.dir ?? firstSortDir(view.sort);
   const head = (key: LandingSort, label: string) =>
-    `<button type="button" class="home-col-sort" data-landing-sort-key="${key}" aria-pressed="${view.sort === key}">${label}${view.sort === key ? `<span class="home-col-arrow" aria-hidden="true">${dir === "asc" ? "↑" : "↓"}</span>` : ""}</button>`;
+    extras.project ? `<span class="home-col-label">${label}</span>` : `<button type="button" class="home-col-sort" data-landing-sort-key="${key}" aria-pressed="${view.sort === key}">${label}${view.sort === key ? `<span class="home-col-arrow" aria-hidden="true">${dir === "asc" ? "↑" : "↓"}</span>` : ""}</button>`;
   const { keys } = ledgerLayout(extras);
   const check = extras.selectMode && order.length
     ? checkBoxHtml({ state: headCheckState(order, extras.selected), label: headCheckState(order, extras.selected) === "true" ? "Select none" : "Select all documents", attr: "data-home-check-all" })
     : "";
   const cols = keys.map((key) => {
     const sort = columnSort(key);
-    return `<span class="home-c-${key}">${sort ? head(sort, COLUMN_LABEL[key]) : `<span class="home-col-label">${COLUMN_LABEL[key]}</span>`}</span>`;
+    return `<span class="home-c-${key}">${sort ? head(sort, extras.project && key === "edited" ? "Edited" : COLUMN_LABEL[key]) : `<span class="home-col-label">${COLUMN_LABEL[key]}</span>`}</span>`;
   }).join("");
-  return `<div class="home-cols home-doc-grid" role="presentation"><span class="home-c-check">${check}</span><span class="home-c-thumb"></span><span class="home-c-file">${head("name", "File")}</span>${cols}<span class="home-c-more">${viewButtonHtml(extras.density)}</span></div>`;
+  return `<div class="home-cols home-doc-grid" role="presentation"><span class="home-c-check">${check}</span><span class="home-c-thumb"></span><span class="home-c-file">${head("name", extras.project ? "Name" : "File")}</span>${cols}<span class="home-c-more">${extras.project ? "" : viewButtonHtml(extras.density)}</span></div>`;
 }
 
 /** Tiles have no columns to head: the head is a row of sorts, then the view switcher (Survey's). */
@@ -528,22 +537,22 @@ function tileMeta(plot: LandingPlot, sort: LandingSort): string {
 /** The ledger's rows, or why none show. Search and sort redraw only this, so the field keeps the cursor. */
 export function renderLandingResultsHtml(
   plots: readonly LandingPlot[],
-  view: { sort: LandingSort; dir?: LandingSortDir; query: string; listTitle?: "Projects" | "Documents"; picked?: string | null; openPath?: string | null; projectId?: string; crossAppAssets?: readonly CrossAppAsset[]; projectReadOnly?: boolean; extras?: LedgerExtras },
+  view: { sort: LandingSort; dir?: LandingSortDir; query: string; listTitle?: "Projects" | "Documents"; picked?: string | null; openPath?: string | null; extras?: LedgerExtras },
   suite?: LandingSuite,
   canDelete = false,
 ): string {
   const title = view.listTitle ?? "Documents";
   const extras = view.extras ?? NO_EXTRAS;
-  const shown = sortedPlots(matchingPlots(plots, view.query), view.sort, view.dir);
-  const linked = view.projectId ? homeCrossAppAssetsHtml(view.projectId, view.crossAppAssets ?? [], Boolean(view.projectReadOnly), view.query) : "";
+  const shown = extras.project ? sortedPlots(matchingPlots(plots, view.query), "name") : sortedPlots(matchingPlots(plots, view.query), view.sort, view.dir);
+  const heads = extras.density === "tiles" && extras.project ? "" : null;
   if (shown.length === 0) {
-    if (linked) return linked;
+    if (extras.project && !plots.length) return projectEmptyHtml(extras.project.viewer);
     if (!view.query.trim()) return homeEmptyStateHtml({ glyph: "sDoc", line: `No ${title.toLowerCase()} yet`, pad: 48 });
     // Survey's words and way back (DocumentsLedger.jsx emptyNotice): no capital mid-sentence, a quiet Clear search.
     // The heads stay over it, so the card does not change shape as you type (Survey's).
-    const none = homeEmptyStateHtml({ glyph: "sSearch", line: `No ${title.toLowerCase()} match your search`, description: searchedFor(view.query), secondary: { label: "Clear search", attr: "data-home-clear-search" }, pad: 48 });
+    const none = homeEmptyStateHtml({ glyph: "sSearch", line: `No ${extras.project ? "files" : title.toLowerCase()} match your search`, description: searchedFor(view.query), secondary: { label: "Clear search", attr: "data-home-clear-search" }, pad: 48 });
     return extras.density === "tiles"
-      ? `<div class="home-ledger-grid is-tiles">${tilesHeadHtml(view, extras)}</div>${none}`
+      ? `<div class="home-ledger-grid is-tiles">${heads ?? tilesHeadHtml(view, extras)}</div>${none}`
       : `<div class="home-ledger-grid is-${extras.density}" style="--home-doc-cols: ${ledgerLayout(extras).template}">${ledgerHeadHtml(view, extras)}</div>${none}`;
   }
   const order = shown.map((plot) => docKey(plot));
@@ -552,21 +561,20 @@ export function renderLandingResultsHtml(
     density: extras.density === "tiles" ? "medium" : extras.density,
     selectMode: extras.selectMode,
     checked: extras.selected.has(docKey(plot)),
-    phoneMeta: phoneMetaText(plot, view.sort),
+    phoneMeta: phoneMetaText(plot, extras.project ? "name" : view.sort),
+    project: Boolean(extras.project),
   });
   if (extras.density === "tiles") {
-    const tiles = shown.map((plot) => docTileHtml(plot, { picked: !extras.selectMode && (extras.selected.size >= 2 ? extras.selected.has(docKey(plot)) : plot.path === view.picked), current: plot.path === view.openPath, suite, canDelete, look: lookOf(plot, []), meta: tileMeta(plot, view.sort) })).join("");
+    const tiles = shown.map((plot) => docTileHtml(plot, { picked: !extras.selectMode && (extras.selected.size >= 2 ? extras.selected.has(docKey(plot)) : plot.path === view.picked), current: plot.path === view.openPath, suite, canDelete, look: lookOf(plot, []), meta: extras.project ? [plot.owner?.name.split(" ")[0], shortWhen(plot.modifiedAt)].filter(Boolean).join(" · ") : tileMeta(plot, view.sort) })).join("");
     return `
-        <div class="home-ledger-grid is-tiles">${tilesHeadHtml(view, extras)}
-        <ul class="home-tiles" aria-label="${title}">${tiles}</ul></div>
-        ${linked}`;
+        <div class="home-ledger-grid is-tiles">${heads ?? tilesHeadHtml(view, extras)}
+        <ul class="home-tiles" aria-label="${title}">${tiles}</ul></div>`;
   }
   const { keys, template } = ledgerLayout(extras);
   const rows = shown.map((plot) => docRowHtml(plot, { picked: !extras.selectMode && (extras.selected.size >= 2 ? extras.selected.has(docKey(plot)) : plot.path === view.picked), current: plot.path === view.openPath, suite, canDelete, look: lookOf(plot, keys) })).join("");
   return `
         <div class="home-ledger-grid is-${extras.density}${extras.selectMode ? " is-selecting" : ""}" style="--home-doc-cols: ${template}" data-cols="${keys.join(" ")}">${ledgerHeadHtml(view, extras, order)}
-        <ul class="home-rows" aria-label="${title}">${rows}</ul></div>
-        ${linked}`;
+        <ul class="home-rows" aria-label="${title}">${rows}</ul></div>`;
 }
 
 /** Survey's first-document empty state: the document tile, the line and sentence, one New / Import button, 96px down. */
@@ -589,7 +597,6 @@ function landingEmptyHtml(listTitle: string, readOnly = false): string {
 function headSearchHtml(label: string, value: string, attr: string, disabled = false): string {
   return `<label class="p-search home-search home-head-search">${icon("sSearch", 13)}<span class="sr-only">Search ${escapeAttr(label)}</span>
                   <input type="search" ${attr} placeholder="${escapeAttr(label === "documents" || label === "Documents" ? "Search documents" : `Search ${label.toLowerCase()}`)}" value="${escapeAttr(value)}" autocomplete="off" spellcheck="false"${disabled ? " disabled" : ""} />
-                  <button type="button" class="home-icon-btn home-search-clear" data-home-search-clear aria-label="Clear search" data-tip="Clear search"${value ? "" : " hidden"}>${icon("sClose", 12)}</button>
                   ${disabled ? "" : `<kbd class="home-search-key" aria-hidden="true">${keyText("command-line").replace("⌘ ", "⌘")}</kbd>`}
                 </label>`;
 }
@@ -612,7 +619,10 @@ type LandingInput = {
   projectReadOnly?: boolean;
   walkToReview?: boolean;
   transferToReview?: boolean;
-  crossAppAssets?: readonly CrossAppAsset[];
+  /** The Kal Voe projects he can see, with his role in each. */
+  sharedProjects?: readonly SuiteProject[];
+  /** Whose activity reads "You". */
+  me?: string | null;
   loadingWalk?: boolean;
   canDelete?: boolean;
   /** The Document, Template, Block or Typical picked on this page; null picks the first. */
@@ -713,53 +723,55 @@ function documentsPageHtml(input: LandingInput, plots: readonly LandingPlot[]): 
 
 /**
  * Projects: Survey's two panes (ProjectsFolderTree.jsx). The left card is the
- * project list under its head row (New project); the right card's own head
- * holds the picked project's name and its buttons, so the page head stays
- * "Projects" with its count and nothing above the cards moves on a pick.
+ * project list under its head row (New project, Select); the right card is the
+ * picked project's page (home-project-page.ts): its heading, tabs, files, the
+ * other apps' files and its Team.
  */
 function projectsPageHtml(input: LandingInput, plots: readonly LandingPlot[]): string {
   const projects = input.projects ?? [];
-  const selected = input.selectedProject;
-  const view = {
-    sort: input.sort ?? "saved", dir: input.dir, query: input.query ?? "", listTitle: "Documents" as const,
-    projectId: selected?.id, crossAppAssets: input.crossAppAssets, projectReadOnly: input.projectReadOnly,
-    // A project's files in the same columns and view as Documents; Select mode is Documents' own.
-    extras: { ...(input.extras ?? NO_EXTRAS), selectMode: false },
-  };
-  // A visible way to make a project, in the list card's head row, as Survey's (KAL-917, KAL-907).
-  const create = homeListHeadHtml(`<button type="button" class="p-btn is-primary" data-home-new-project>${icon("plus", 16)}New project</button>`);
-  const list = create + `<div class="home-list-body" data-home-project-list>${input.loading && projects.length === 0
+  const shared = input.sharedProjects ?? [];
+  const selected = input.selectedProject ? projects.find((project) => project.id === input.selectedProject?.id) ?? { ...input.selectedProject, count: 0 } : undefined;
+  const waiting = Boolean(input.loading && projects.length === 0);
+  const head = projectListHeadHtml({ shown: shownProjects(projects, input.projectQuery ?? ""), loading: waiting, shared });
+  const list = head + `<div class="home-list-body" data-home-project-list>${waiting
     ? homeListSkeletonHtml(4, "Loading Projects…")
     : projects.length === 0
       ? homeEmptyStateHtml({ glyph: "sFolder", line: "No projects yet", description: "New project groups the documents of one job.", pad: 48 })
-      : projectsHtml(projects, selected?.id ?? null, input.projectQuery ?? "")}</div>`;
-  // The detail card's head: Survey's 64px row, the name 22/700 on the left and its 28px buttons on the right.
-  // The picked project's own document search stays, in the card's head as Walkthru's (it narrows this project's files).
-  const actions = [
-    selected && !input.projectMessage ? headSearchHtml("Documents", input.query ?? "", "data-landing-search").replace("home-head-search", "home-head-search home-detail-search") : "",
-    !input.projectMessage && !input.projectReadOnly ? `<button type="button" class="p-btn is-primary" data-empty-create aria-haspopup="dialog">${icon("plus", 16)}New / Import</button>` : "",
-    `<button type="button" class="p-btn" data-empty-open>${icon("folder", 16)}Open…</button>`,
-    selected ? `<button type="button" class="p-btn" data-home-access="${escapeAttr(selected.id)}">${icon("users", 16)}Share / Members</button>` : "",
-  ].join("");
-  const back = selected ? `<button type="button" class="p-btn home-phone-only home-project-back" data-home-project-back aria-label="Back to projects">${icon("sChevRight", 12)}<span>Projects</span></button>` : "";
-  const head = `<div class="home-detail-head">${back}${selected ? `<h2 class="home-detail-title">${escapeAttr(selected.name)}</h2>` : `<span class="home-detail-title"></span>`}<div class="home-detail-actions">${actions}</div></div>`;
-  const body = input.projectMessage
-    ? `<p class="landing-empty-note home-pad" role="status">${escapeAttr(input.projectMessage)}</p>`
-    : !selected
-      ? homeEmptyStateHtml({ glyph: "sFolder", line: "Pick a project to see its documents", pad: 96 })
-      : `
-              ${input.projectReadOnly ? '<p class="landing-empty-note home-pad">You can view this project. Ask an editor to add documents.</p>' : ""}
-              ${input.walkToReview ? `<p class="landing-note home-pad"><button type="button" class="p-btn is-primary" data-review-walk ${input.loadingWalk ? "disabled" : ""}>${input.loadingWalk ? "Loading walkthrough…" : "Review walkthrough from Walkthru"}</button></p>` : ""}
-              ${input.transferToReview ? `<p class="landing-note home-pad"><button type="button" class="p-btn is-primary" data-review-suite-transfer ${input.loadingWalk ? "disabled" : ""}>${input.loadingWalk ? "Loading package…" : "Review transfer"}</button></p>` : ""}
-              <div class="landing-results home-project-files" data-landing-results>${input.loading && plots.length === 0 ? homeLedgerSkeletonHtml(4, "Loading Documents…", { ...ledgerLayout(input.extras ?? NO_EXTRAS), density: (input.extras ?? NO_EXTRAS).density }) : renderLandingResultsHtml(plots, { ...view, picked: input.picked ?? null, openPath: input.openPath }, input.account?.rows, input.canDelete)}</div>
-              ${input.account?.afterHtml ?? ""}`;
+      : projectsHtml(projects, selected?.id ?? null, input.projectQuery ?? "", shared)}</div>`;
+  const page = input.projectMessage || !selected
+    ? `<div class="home-detail-head">${input.projectMessage ? `<button type="button" class="p-btn home-phone-only home-project-back" data-home-project-back aria-label="Back to projects">${icon("sChevRight", 12)}<span>Projects</span></button>` : ""}<span class="home-detail-title"></span></div><div class="home-detail-body">${input.projectMessage
+      ? `<p class="landing-empty-note home-pad" role="status">${escapeAttr(input.projectMessage)}</p>`
+      : waiting ? "" : homeEmptyStateHtml({ glyph: "sFolder", line: "Pick a project to see its documents", pad: 96 })}</div>`
+    : projectPageHtml(input, selected, plots);
   return `
-          <div class="home-panes${selected ? " is-drilled" : ""}">
+          <div class="home-panes${selected || input.projectMessage ? " is-drilled" : ""}">
             <section class="home-card home-list-card" aria-label="Projects">${list}</section>
-            <section class="home-card home-detail home-project-detail" aria-label="${escapeAttr(selected?.name ?? "Project")}">${head}<div class="home-detail-body">${body}</div></section>
+            <section class="home-card home-detail home-project-detail" aria-label="${escapeAttr(selected?.name ?? "Project")}">${page}</section>
           </div>`;
 }
 
+function projectPageHtml(input: LandingInput, project: HomeProject, plots: readonly LandingPlot[]): string {
+  const extras = input.extras ?? NO_EXTRAS;
+  const query = input.query ?? "";
+  const viewer = Boolean(input.projectReadOnly);
+  const head = projectHeadHtml({ project, role: projectRole(project.id, input.sharedProjects ?? []), searchHtml: headSearchHtml("Documents", query, "data-landing-search").replace("home-head-search", "home-head-search home-detail-search") }) + projectTabsHtml(project.id);
+  if (projectTab(project.id) === "activity") return `${head}<div class="home-detail-body" data-project-activity>${projectActivityHtml(project.id, input.me ?? null, new Set(plots.flatMap((plot) => plot.remote?.id ?? plot.share?.suite?.jobId ?? [])))}</div>`;
+  const waiting = Boolean(input.loading && plots.length === 0);
+  const review = (attr: string, label: string, busy: string) => `<p class="landing-note"><button type="button" class="p-btn is-primary" ${attr} ${input.loadingWalk ? "disabled" : ""}>${input.loadingWalk ? busy : label}</button></p>`;
+  const files = waiting
+    ? homeLedgerSkeletonHtml(4, "Loading Documents…", { ...ledgerLayout({ ...extras, density: "medium" }), density: "medium" })
+    : renderLandingResultsHtml(plots, { sort: input.sort ?? "saved", dir: input.dir, query, listTitle: "Documents", picked: input.picked ?? null, openPath: input.openPath, extras }, input.account?.rows, input.canDelete);
+  return `${head}<div class="home-project-body${projectTeamHtml(project.id) ? "" : " is-alone"}">
+      <div class="home-detail-body home-project-pane">
+        ${input.walkToReview ? review("data-review-walk", "Review walkthrough from Walkthru", "Loading walkthrough…") : ""}
+        ${input.transferToReview ? review("data-review-suite-transfer", "Review transfer", "Loading package…") : ""}
+        ${projectFilesHeadHtml({ shown: matchingPlots(plots, query).length, selecting: extras.selectMode, selected: extras.selected.size, canArchive: Boolean(input.canDelete), canShare: Boolean(input.account?.rows), loading: waiting })}
+        <div class="landing-results home-project-files" data-landing-results>${files}</div>
+        <div data-project-apps>${projectAppFilesHtml(project.id, query, viewer)}</div>
+      </div>
+      ${projectTeamHtml(project.id)}
+    </div>`;
+}
 
 /**
  * The count row's tools (KAL-907 round 4): Filter then Select, on the count's
@@ -797,7 +809,7 @@ export function renderLandingDeskHtml(input: LandingInput = {}): string {
     : destination === "archive" && archive.selectMode ? `${archive.selected.size} selected`
     : destination === "documents" ? (input.loading && plots.length === 0 ? "" : countWords(matchingPlots(plots, input.query ?? "").length, "file"))
     : destination === "archive" ? (input.loading && plots.length === 0 ? "" : countWords(archiveMatches(plots, archive).length, "item"))
-    : destination === "projects" ? (input.loading && !input.projects?.length ? "" : countWords(input.projects?.length ?? 0, "project"))
+    : destination === "projects" ? (input.loading && !input.projects?.length ? "" : projectView.selecting ? `${projectView.selected.size} selected` : countWords(countedProjects(input.projects ?? []), "project"))
       : destination === "templates" ? homeTemplatesCountText()
         : destination === "blocks" || destination === "typicals" ? homeLibraryCountText(destination) : "";
   // One search box in the head, as Survey's: Documents searches documents, Projects
@@ -824,6 +836,7 @@ export function renderLandingDeskHtml(input: LandingInput = {}): string {
     : destination === "projects" ? projectsPageHtml(input, plots)
       : destination === "archive" ? archiveLedgerHtml(plots, input.archive ?? NO_ARCHIVE)
         : destination === "templates" ? homeTemplatesHtml(input.picked ?? null)
+          : destination === "library" ? homeLibraryPageHtml()
           : destination === "blocks" ? homeBlocksHtml({ picked: input.picked ?? null, category: input.category ?? "" })
             : `<div data-home-typicals>${homeTypicalsHtml({ picked: input.picked ?? null, category: input.category ?? "" })}</div>`;
   return `
@@ -837,11 +850,11 @@ export function renderLandingDeskHtml(input: LandingInput = {}): string {
             <header class="home-head">
               <div class="home-head-title">
                 ${sectionSwitchHtml(destination)}
-                <h1 class="landing-title" tabindex="-1">${escapeAttr(homeTitle(destination))}</h1>
-                <div class="home-count-band"><p class="home-count landing-count num">${countHtml(count)}</p>${destination === "documents" ? countToolsHtml(input, plots, docsView) : destination === "archive" ? archiveToolsHtml(archive, plots.length) : ""}</div>
+                <h1 class="landing-title" tabindex="-1">${escapeAttr(destination === "library" ? homeLibraryTitle() : homeTitle(destination))}</h1>
+                <div class="home-count-band"><p class="home-count landing-count num">${destination === "library" ? homeLibraryCountHtml() : countHtml(count)}</p>${destination === "documents" ? countToolsHtml(input, plots, docsView) : destination === "archive" ? archiveToolsHtml(archive, plots.length) : ""}</div>
               </div>
               <div class="home-head-actions">
-                ${library ? templateTabsHtml(destination) : ""}
+                ${library ? templateTabsHtml(destination) : destination === "library" ? `<span data-library-tabs>${homeLibraryTabsHtml()}</span>` : ""}
                 ${destination === "archive" && plots.length ? archiveSortHtml(archive) : ""}
                 ${search}
                 ${phoneNewButtonHtml(destination)}

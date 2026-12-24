@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { crossAppImportUrl, readProjectAssets, sentWords } from "../src/shell/home-import.ts";
-import { homeCrossAppAssetsHtml } from "../src/shell/home.ts";
+import { projectAppFilesHtml, projectStore } from "../src/shell/home-project-page.ts";
 import { renderLandingDeskHtml } from "../src/sheet/chrome-ui.ts";
 import { downloadSurveyAsset, usesSurveyPdf, type CrossAppAsset } from "../src/suite/suite-transfer.ts";
 
@@ -59,7 +59,9 @@ it("says when the copy it imports was sent, and nothing for a file it reads as i
   expect(spaces(sentWords({ ...walk, sentAt: new Date(2026, 11, 24, 9, 5).toISOString() }, now))).toBe("Imports the copy sent today at 9:05 AM");
   expect(sentWords({ ...walk, transferId: undefined }, now)).toBe("");
   expect(sentWords({ ...walk, sentAt: undefined }, now)).toBe("");
-  expect(homeCrossAppAssetsHtml(project, [walk], false)).toContain('data-tip="Imports the copy sent Dec 22');
+  projectStore.assets.set(project, { value: [walk], loading: false });
+  expect(projectAppFilesHtml(project)).toContain('data-tip="Imports the copy sent Dec 22');
+  projectStore.assets.delete(project);
 });
 
 it("does not request Storage for a missing, denied or archived document", async () => {
@@ -75,30 +77,40 @@ it("reports a retryable error when the private PDF cannot be downloaded", async 
   await expect(downloadSurveyAsset(project, survey)).rejects.toThrow("couldn't download");
 });
 
-it("offers direct import from project detail even when it is a view-only project", () => {
-  const html = homeCrossAppAssetsHtml(project, [survey], true);
-  expect(html).toContain(`data-home-survey-import="${survey.id}">Import into Plot`);
+it("offers direct import from the project page even when it is a view-only project", () => {
+  const walk: CrossAppAsset = { id: transferId, app: "walkthru", name: "East Wing Walk" };
+  projectStore.assets.set(project, { value: [survey, walk], loading: false });
+  const html = projectAppFilesHtml(project, "", true);
+  expect(html).toMatch(new RegExp(`home-app-file-import" data-project-import="${survey.id}">Import<`));
   expect(html).toContain("Main &amp; Annex");
+  // A walk goes into the project itself, so a viewer's button is off and says why.
+  expect(html).toMatch(new RegExp(`data-project-import="${walk.id}" aria-disabled="true" data-project-off data-tip="Viewers can look`));
 });
 
 it("groups and searches Survey and Walkthru files outside the Plot document list", () => {
   const walk: CrossAppAsset = { id: transferId, app: "walkthru", name: "East Wing Walk" };
-  const input = { selectedProject: { id: project, name: "School" }, crossAppAssets: [survey, walk] };
+  projectStore.assets.set(project, { value: [survey, walk], loading: false });
+  const input = { selectedProject: { id: project, name: "School" }, sharedProjects: [{ id: project, name: "School", role: "owner" as const }] };
   const html = renderLandingDeskHtml(input);
   // KAL-907: Projects' head searches projects, as Survey's; the picked project's card head keeps its document search.
   expect(html).toContain("data-home-project-search");
   expect(html).toContain("data-landing-search");
-  expect(html).toMatch(/<h2 id="home-linked-heading">From your Kal Voe account<\/h2>\s*<section[^]*?<h3[^>]*>Survey<\/h3>[^]*?<h3[^>]*>Walkthru<\/h3>/);
-  expect(html).toContain(`data-home-survey-import="${survey.id}"`);
-  expect(html).toContain(`?project=${project}&amp;walk=${walk.id}`);
+  expect(html).toMatch(/Survey documents<span class="num">1<\/span>[^]*?Walkthru walks<span class="num">1<\/span>/);
+  expect(html).toContain(`data-project-import="${survey.id}"`);
+  expect(html).toContain(`data-project-import="${walk.id}"`);
   expect(html).toContain(">Open in Survey</a>");
   expect(html).toContain(">Open in Walkthru</a>");
   const withDrawing = renderLandingDeskHtml({ ...input, plots: [{ path: "school/first.plt", name: "first.plt" }] });
-  expect(withDrawing).toMatch(/<ul class="home-rows" aria-label="Documents">[^]*?first\.plt[^]*?<\/ul><\/div>\s*<section class="home-linked-assets"/);
+  expect(withDrawing).toMatch(/<ul class="home-rows" aria-label="Documents">[^]*?first\.plt[^]*?<\/ul>[^]*?<section class="home-app-files"/);
   const matching = renderLandingDeskHtml({ ...input, query: "east walk" });
   expect(matching).toContain("East Wing Walk");
   expect(matching).not.toContain("Main &amp; Annex");
-  expect(matching).not.toContain('id="home-linked-survey"');
+  expect(matching).toContain("No Survey documents match your search.");
+  projectStore.assets.set(project, { value: [], loading: false });
+  const none = renderLandingDeskHtml(input);
+  expect(none).toContain("No Survey documents in this project yet.");
+  expect(none).toContain("No Walkthru walks in this project yet.");
+  projectStore.assets.delete(project);
 });
 
 it("offers Google Drive once you are signed in to Kal Voe, whatever the Picker key (KAL-916)", async () => {

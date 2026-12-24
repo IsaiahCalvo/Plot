@@ -76,7 +76,10 @@ function changesOf(document: PlotDocument, sheet: Sheet): string[] {
   // A Text box with no weight prints bold (shapes.ts); MTEXT goes out plain.
   const bold = words.filter((shape) => shape.geom.kind === "text" && (shape.geom.face ? shape.geom.face === "bold" : shape.geom.weight !== "regular")).length;
   if (bold) out.push(`${plural(bold, "text box", "text boxes")} ${bold === 1 ? "is" : "are"} bold here and regular in CAD.`);
-  const knockouts = words.filter((shape) => textBackgroundOf(shape.geom as Extract<Shape["geom"], { kind: "text" | "callout" }>) !== "none").length;
+  const knockouts = words.filter((shape) => {
+    const background = textBackgroundOf(shape.geom as Extract<Shape["geom"], { kind: "text" | "callout" }>);
+    return background === "white" || background === "border";
+  }).length;
   if (knockouts) out.push(`The white box behind ${plural(knockouts, "text box", "text boxes")} is left out, so lines under the words show.`);
   const curves = shapes.filter((shape) => shape.geom.kind === "curve" || shape.geom.kind === "pen" || shape.geom.kind === "cloud" || shape.border === "cloud").length;
   if (curves) out.push(`${plural(curves, "curve or cloud", "curves and clouds")} become${curves === 1 ? "s" : ""} short straight lines.`);

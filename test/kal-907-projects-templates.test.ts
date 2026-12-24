@@ -1,7 +1,8 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { renderLandingDeskHtml, type LandingPlot } from "../src/sheet/chrome-ui.ts";
-import { homeBlocksHtml, matchingHomeProjects, projectsHtml, templateTabsHtml } from "../src/shell/home.ts";
+import { homeBlocksHtml, matchingHomeProjects, templateTabsHtml } from "../src/shell/home.ts";
+import { projectsHtml } from "../src/shell/home-project-page.ts";
 import { homeTemplatesHtml } from "../src/shell/job-templates.ts";
 import { homeListSkeletonHtml } from "../src/shell/skeleton.ts";
 
@@ -37,8 +38,8 @@ const prop = (selector: string, name: string): string | undefined =>
 const headOf = (html: string): string => html.slice(html.indexOf('<header class="home-head">'), html.indexOf("</header>"));
 const detailOf = (html: string): string => html.slice(html.indexOf("home-project-detail"));
 const detailHeadOf = (html: string): string => {
-  const at = html.indexOf('<div class="home-detail-head">');
-  return html.slice(at, html.indexOf('<div class="home-detail-body">', at));
+  const at = html.indexOf('<div class="home-detail-head');
+  return html.slice(at, html.indexOf('home-detail-body', at));
 };
 
 describe("Projects: the page head is Survey's and never changes on a pick", () => {
@@ -70,7 +71,7 @@ describe("Projects: the page head is Survey's and never changes on a pick", () =
 
   it("keeps the title Projects and the project count; no crumb", () => {
     expect(headOf(one)).toContain(">Projects</h1>");
-    expect(headOf(one)).toContain("<b>2</b> projects<");
+    expect(headOf(one)).toContain("<b>1</b> project<");
     expect(one).not.toContain("Breadcrumb");
   });
 
@@ -93,27 +94,31 @@ describe("Projects: the page head is Survey's and never changes on a pick", () =
 });
 
 describe("Projects: the detail card's own head", () => {
-  it("shows the picked project's name with New / Import, Open… and Share / Members on the right", () => {
+  it("shows the picked project's name, then Survey's buttons in their one order (KAL-1001)", () => {
     const html = renderLandingDeskHtml({ destination: "projects", projects, selectedProject: picked, plots });
     const head = detailHeadOf(detailOf(html));
     expect(head).toContain('<h2 class="home-detail-title">Local drawings</h2>');
-    expect(head).toMatch(/<div class="home-detail-actions">[^]*data-empty-create[^]*data-empty-open[^]*data-home-access="local-drawings"/);
-    expect(html.match(/data-empty-create/g)).toHaveLength(1);
+    expect(head).toMatch(/<div class="home-detail-actions">[^]*data-project-new[^]*Send to Survey[^]*Send to Walkthru[^]*data-landing-search[^]*data-project-view="list"[^]*data-project-view="grid"/);
+    // Files in no project have no team; a project has.
+    expect(head).not.toContain("Manage team");
+    expect(detailHeadOf(detailOf(renderLandingDeskHtml({ destination: "projects", projects, selectedProject: { id: "p2", name: long } })))).toContain("Manage team");
   });
 
-  it("keeps the same head, empty title, when none is picked, with Pick a project under it", () => {
+  it("keeps the head's height, empty, when none is picked, with Pick a project under it", () => {
     const html = renderLandingDeskHtml({ destination: "projects", projects });
     const detail = detailOf(html);
     expect(detailHeadOf(detail)).toContain('<span class="home-detail-title"></span>');
-    expect(detailHeadOf(detail)).toContain("data-empty-create");
-    expect(detailHeadOf(detail)).not.toContain("data-home-access");
-    expect(detail.indexOf("Pick a project to see its documents")).toBeGreaterThan(detail.indexOf('<div class="home-detail-body">'));
+    // KAL-1001: with none picked there is nothing to do to it, so no buttons.
+    expect(detailHeadOf(detail)).not.toContain("<button");
+    expect(detail.indexOf("Pick a project to see its documents")).toBeGreaterThan(detail.indexOf("home-detail-body"));
   });
 
   it("drops New / Import for a project you can only view, as before", () => {
-    const html = renderLandingDeskHtml({ destination: "projects", projects, selectedProject: picked, projectReadOnly: true });
-    expect(detailHeadOf(detailOf(html))).not.toContain("data-empty-create");
-    expect(detailHeadOf(detailOf(html))).toContain("data-empty-open");
+    const shared = { id: "10000000-0000-4000-8000-000000000001", name: "School" };
+    const headFor = (role: "viewer" | "editor") => detailHeadOf(detailOf(renderLandingDeskHtml({ destination: "projects", selectedProject: shared, sharedProjects: [{ ...shared, role }], projectReadOnly: role === "viewer" })));
+    expect(headFor("viewer")).not.toContain("data-project-new");
+    expect(headFor("viewer")).not.toContain("Send to");
+    expect(headFor("editor")).toContain("data-project-new");
   });
 
   it("sizes it as Survey's .projects-open-head: 64px, 14/18 in, a hairline under, the name 22/700, buttons 8px apart", () => {
@@ -134,8 +139,8 @@ describe("Projects: the detail card's own head", () => {
 describe("list cards: Survey's head row and 50px edge-to-edge rows", () => {
   it("puts New project, New template and a library's Groups in the same head row", () => {
     const projectsPage = renderLandingDeskHtml({ destination: "projects", projects });
-    expect(projectsPage).toMatch(/home-list-card[^>]*><div class="home-list-head"><button type="button" class="p-btn is-primary" data-home-new-project>/);
-    expect(homeTemplatesHtml()).toMatch(/home-list-card[^>]*><div class="home-list-head"><button type="button" class="p-btn is-primary" data-home-new-template>/);
+    expect(projectsPage).toMatch(/home-list-card[^>]*><div class="home-list-head" data-projects-head><button type="button" class="p-btn is-primary home-project-new" data-home-new-project/);
+    expect(homeTemplatesHtml()).toMatch(/home-list-card[^>]*><div class="home-list-head"><button type="button" class="p-btn is-primary" data-home-new-template/);
     expect(homeBlocksHtml({ picked: null, category: "" })).toContain('<div class="home-list-head"><span class="home-section-label">Groups</span></div>');
     expect(css).not.toContain("home-list-new");
   });
@@ -204,7 +209,7 @@ describe("loading holds the loaded geometry", () => {
 
   it("keeps the list head and the detail head while Projects loads", () => {
     const html = renderLandingDeskHtml({ destination: "projects", loading: true });
-    expect(html).toContain('<div class="home-list-head">');
+    expect(html).toContain('<div class="home-list-head" data-projects-head>');
     expect(html).toContain("home-list-ghost");
     expect(html).toContain('<div class="home-detail-head">');
     expect(headOf(html)).toContain("data-home-project-search");

@@ -49,10 +49,7 @@ jobs:
           ref: main
           path: .survey
           sparse-checkout: |
-            src/utils
-            src/styles
-            src/home
-            src/tabs
+            src
           persist-credentials: false
 
       - name: Copy the zoom feel

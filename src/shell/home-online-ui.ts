@@ -137,7 +137,7 @@ export async function toggleLock(path: string): Promise<void> {
       followLock();
     }
     hooks.render();
-    showHomeToast({ text: unlock ? `Unlocked "${name}"` : `Locked "${name}"` });
+    showHomeToast({ text: unlock ? `Unlocked “${name}”` : `Locked “${name}”` });
   } catch (error) {
     showHomeToast({ text: failureWords(`Plot couldn't ${unlock ? "unlock" : "lock"} this document`, error), kind: "error" });
   }

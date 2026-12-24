@@ -1,3 +1,5 @@
+import { editLink, editNote, followLink, linkGoToLabel } from "./place-marks.ts";
+import { placedWord } from "../document/placed-marks.ts";
 import { NO_HOME_CLOSET } from "../document/device.ts";
 import { closetLabel, closetLabelIn, closetPlanOf } from "../document/closets.ts";
 import type { PickItem, PlotAction } from "../document/model.ts";
@@ -48,6 +50,8 @@ let pressing = false;
 
 /** The bar names a Shape as the right panel does (bughunt 10): a closed polyline is a Polygon, a smooth curve is Pen. */
 function shapeWord(shape: Shape | undefined): string {
+  const placed = shape ? placedWord(shape) : null;
+  if (placed) return placed;
   if (shape?.wipeout) return "Wipeout";
   const geom = shape?.geom as { readonly kind: string; readonly closed?: boolean; readonly region?: string; readonly spline?: true; readonly ellipse?: true } | undefined;
   // A turned Rectangle is kept as its four turned corners, and is still a Rectangle to him.
@@ -79,6 +83,7 @@ function factsOf(want: Want, style: StyleFacts | null): SelectionBarFacts {
   // On a riser page, a group on two floors says how many of its Devices the pick left out.
   const elsewhere = want.mode === "page" && d.desk.querySelector(".riser-sheet") ? riserLeftOut(d.document, deviceIdsOf(pick), alsoPickedGroups(selection.get() ?? d.document.selection)) : null;
   const one = pick.length === 1 ? pick[0]! : null;
+  const placed = one?.kind === "shape" ? d.sheet.shapes.find((shape) => shape.id === one.id) : undefined;
   const door = focusedOpening();
   const opening = one?.kind === "shape" && door?.wallId === one.id ? openingOf(d.sheet, door.wallId, door.openingId)?.opening : undefined;
   const oneName = opening ? OPENING_WORD[opening.kind] : one?.kind === "device"
@@ -99,6 +104,8 @@ function factsOf(want: Want, style: StyleFacts | null): SelectionBarFacts {
     ...(opening ? { opening: true as const } : {}),
     ...(!propsFold.get().open ? { expand: true } : {}),
     ...(style ? { style: styleButtonsHtml(style) } : {}),
+    ...(placed?.sticky ? { note: true as const } : {}),
+    ...(placed?.link ? { goTo: linkGoToLabel(placed.link) } : {}),
   };
 }
 
@@ -445,6 +452,13 @@ function act(id: SelectionBarAction, button: HTMLElement): void {
     else document.querySelector<HTMLElement>("[data-delete-selected]")?.click();
   }
   else if (id === "move-sheet") menu(moveToSheetRows(pick, want.fromSheetId));
+  else if (id === "note" || id === "link" || id === "go-to") {
+    const shape = d.sheet.shapes.find((one) => one.id === pick[0]!.id);
+    if (!shape) return;
+    if (id === "note") editNote(d.sheet, shape, saveState.get() === "readonly");
+    else if (id === "link") editLink(d.sheet, shape);
+    else if (shape.link) followLink(shape.link);
+  }
   else if (id === "closet") menu(closetRows(d, deviceIdsOf(pick)));
   // Typical names run long ("A5 Door, Card Reader, Electric Strike"): a wider list shows them whole.
   else if (id === "typical") menu(typicalRows(d, deviceIdsOf(pick)), true);

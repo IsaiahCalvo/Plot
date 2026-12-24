@@ -78,6 +78,8 @@ export function openHomeDialog(input: HomeDialogInput): HomeDialog {
   let closed = false;
   let busy = false;
   const onKey = (event: KeyboardEvent) => {
+    // With a second window over this one, the keys are that one's.
+    if ([...document.querySelectorAll(".home-dialog-scrim:not(.is-leaving)")].at(-1) !== scrim) return;
     if (event.key === "Escape") {
       event.preventDefault();
       event.stopPropagation();
@@ -199,13 +201,13 @@ export function homeConfirm(input: { title: string; message: string; confirm: st
  * resolves the trimmed words, or null. The action stays off while the field is
  * empty or still holds the name it opened with, so a press always does something.
  */
-export function homePrompt(input: { title: string; label: string; value: string; confirm: string; maxLength?: number }): Promise<string | null> {
+export function homePrompt(input: { title: string; label: string; value: string; confirm: string; maxLength?: number; placeholder?: string }): Promise<string | null> {
   return new Promise((resolve) => {
     let answer: string | null = null;
     const dialog = openHomeDialog({
       title: input.title,
       form: true,
-      bodyHtml: `<label class="home-dialog-label" for="home-prompt-field">${esc(input.label)}</label><input id="home-prompt-field" class="home-dialog-field" data-kind="name" name="value" value="${esc(input.value)}" maxlength="${input.maxLength ?? 120}" autocomplete="off" spellcheck="false" autofocus />`,
+      bodyHtml: `<label class="home-dialog-label" for="home-prompt-field">${esc(input.label)}</label><input id="home-prompt-field" class="home-dialog-field" data-kind="name" name="value" value="${esc(input.value)}"${input.placeholder ? ` placeholder="${esc(input.placeholder)}"` : ""} maxlength="${input.maxLength ?? 120}" autocomplete="off" spellcheck="false" autofocus />`,
       footerHtml: `<button type="button" class="home-dialog-btn" data-home-dialog-cancel>Cancel</button><button type="submit" class="home-dialog-btn is-primary" disabled>${esc(input.confirm)}</button>`,
       onClose: () => resolve(answer),
     });
