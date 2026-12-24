@@ -704,6 +704,39 @@ export async function renderPreviewPdf(document: PrintDocument, sheetId: string)
   return renderSheetsPdf(document, [sheet], false);
 }
 
+/**
+ * One Page for the whole set view's picture (src/sheet/set-pictures.ts). `mark` changes when what the
+ * Page draws changes, so an edit elsewhere in the job never draws this Page's picture again; `write`
+ * makes its PDF, the dear half, only when the picture is wanted.
+ */
+export async function pagePicture(document: PrintDocument, sheetId: string): Promise<{ mark: string; write(): Promise<Uint8Array> }> {
+  const sheet = allSheets(document).find((item) => item.id === sheetId);
+  if (!sheet) throw new IssueError("That Page is not in this job");
+  const drawn = await drawSheets(document, [sheet], false, undefined, true);
+  const underlay = drawn.sheets[0] ? shownUnderlay(drawn.sheets[0]) : null;
+  const bytes = underlay?.source.bytesBase64 ?? "";
+  const plan = underlay ? `${underlay.source.fileName}|${underlay.source.page}|${bytes.length}|${bytes.slice(-64)}${planMarksKey(underlay)}${planLayersKey(underlay)}|${JSON.stringify(underlay.placement)}|${JSON.stringify(underlayDisplayOf(underlay))}` : "";
+  const page = drawn.built[0]!.page;
+  const images = page.images.map((image) => `${image.name}:${image.width}x${image.height}:${image.bytes.length}`).join(",");
+  const alphas = [...(page.alphas ?? [])].join(",");
+  return {
+    mark: `${textMark(page.operators)}-${textMark(`${plan}|${images}|${alphas}`)}`,
+    write: () => writeSheets(document, drawn.sheets, drawn.built, false, true),
+  };
+}
+
+/** A short mark for a long text (cyrb53): two texts that differ get different marks for our purposes. */
+function textMark(text: string): string {
+  let a = 0xdeadbeef;
+  let b = 0x41c6ce57;
+  for (let i = 0; i < text.length; i += 1) {
+    const code = text.charCodeAt(i);
+    a = Math.imul(a ^ code, 2654435761);
+    b = Math.imul(b ^ code, 1597334677);
+  }
+  return `${(a >>> 0).toString(36)}${(b >>> 0).toString(36)}`;
+}
+
 /** The PDF file name a draft print gets: "Lincoln MS C02 Draft.pdf". */
 export function draftPdfName(base: string, sheetId: string): string {
   const stem = validatePlotName(base.replace(/\.(plt|pdf)$/i, ""), "File name");
@@ -711,20 +744,29 @@ export function draftPdfName(base: string, sheetId: string): string {
 }
 
 async function renderSheetsPdf(document: PrintDocument, given: readonly Sheet[], draft: boolean, onProgress?: IssueProgress): Promise<Uint8Array> {
+  const { sheets, built } = await drawSheets(document, given, draft, onProgress);
+  // Done with the drawing: what is left is putting the plans under the pages (done === total).
+  if (onProgress) await onProgress(sheets.length, sheets.length);
+  return writeSheets(document, sheets, built, draft);
+}
+
+async function drawSheets(document: PrintDocument, given: readonly Sheet[], draft: boolean, onProgress?: IssueProgress, asOnDesk = false): Promise<{ sheets: readonly Sheet[]; built: BuiltSheetPage[] }> {
   // A Don't print Layer is on the desk only: every page goes out with it hidden (layer-print.ts).
-  const sheets = given.map((sheet) => sheetAsPrinted(sheet, document.layers));
+  const sheets = asOnDesk ? given : given.map((sheet) => sheetAsPrinted(sheet, document.layers));
   const sources = await loadPdfUnderlays(sheets);
   // The plan's words, read as the desk reads them, so each Zone tag steps off the architect's label in the same spot.
   const words = await Promise.all(sheets.map((sheet) => (isPatchingSheet(sheet) || isDetailSheet(sheet) || isRiserSheet(sheet) || isSystemDiagramSheet(sheet) || isPhotoSheet(sheet) ? Promise.resolve([]) : loadPlanText(sheet).catch(() => []))));
   // One Sheet at a time, with a breath between: 45 Sheets drew in one frozen block of 40 seconds
   // with nothing on screen but "Issuing…" (Nov 9 walk).
-  const built: ReturnType<typeof renderSheetPage>[] = [];
+  const built: BuiltSheetPage[] = [];
   for (const [index, sheet] of sheets.entries()) {
     if (onProgress) await onProgress(index, sheets.length);
     built.push(renderSheetPage(document, sheet, sources.get(sheet.id) ?? null, words[index] ?? [], draft));
   }
-  // Done with the drawing: what is left is putting the plans under the pages (done === total).
-  if (onProgress) await onProgress(sheets.length, sheets.length);
+  return { sheets, built };
+}
+
+async function writeSheets(document: PrintDocument, sheets: readonly Sheet[], built: readonly BuiltSheetPage[], draft: boolean, asOnDesk = false): Promise<Uint8Array> {
   const pages = sheets.map((sheet) => {
     const label = drawingNumber(sheet.id);
     return { label, title: sheetBookmarkTitle(label, sheet.titleBlock.drawingTitle || sheet.name) };
@@ -742,8 +784,9 @@ async function renderSheetsPdf(document: PrintDocument, given: readonly Sheet[],
     if (sheetNumber && !cableCodes.has(code)) codes.set(code, sheetNumber);
   }
   const bytes = await writeArchDPdf(built.map((item) => item.page), { pages, layers: document.layers ?? defaultLayers(), title, author: EDC_COMPANY.name, codes });
-  // Half size (11x17) is one transform per page at write time (riser decision 11).
-  return onPaper(await attachPdfUnderlays(bytes, built.map((item) => item.use)), setPaper(document));
+  const planned = await attachPdfUnderlays(bytes, built.map((item) => item.use));
+  // The desk shows the drawing canvas edge to edge. Half size (11x17) is one transform per page at write time (riser decision 11).
+  return asOnDesk ? planned : onPaper(planned, setPaper(document));
 }
 
 export function validateIssueSet(document: PrintDocument, scope?: PrintScope): PrintScope {

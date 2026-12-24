@@ -304,6 +304,8 @@ export type DeskPin = {
   place(): { zoom: number; left: number; top: number } | null;
   /** Fit sheet while pinned: the board fits the page. */
   fit(): void;
+  /** The zoom button, its menu and the keys while pinned: the board zooms. False leaves it to the desk. */
+  zoom(to: { step: 1 | -1 } | { zoom: number }): boolean;
 };
 let deskPin: DeskPin | null = null;
 
@@ -2142,6 +2144,7 @@ export function bindDesk(input: {
         zoomPlanAbout(zoom * viewportZoomBase(), about);
         return;
       }
+      if (!about && deskPin?.zoom({ zoom })) return;
       zoomAbout(zoom, about);
     },
     zoomToClientBox(box, how) {
@@ -2161,6 +2164,7 @@ export function bindDesk(input: {
         glideTo(stepZoom(glideTarget(), direction), undefined, "tween");
         return;
       }
+      if (deskPin?.zoom({ step: direction })) return;
       glideTo(floored(stepZoom(glideTarget(), direction)), undefined, "tween");
     },
     apply(choice: ZoomChoice) {
@@ -2189,6 +2193,7 @@ export function bindDesk(input: {
         zoomPlanAbout(chosen * viewportZoomBase(), pointerOnDesk ?? undefined);
         return;
       }
+      if (deskPin?.zoom({ zoom: chosen })) return;
       zoomAbout(chosen, pointerOnDesk ?? undefined);
     },
     pageBy: (direction) => pageBy(direction),

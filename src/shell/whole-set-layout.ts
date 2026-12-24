@@ -1,5 +1,12 @@
 import { PX_PER_IN, clampZoom } from "../sheet/camera.ts";
 
+/** The board zooms out further than the desk's 4%, so "show every page" fits a set of 100 Sheets in the window. */
+export const BOARD_MIN_ZOOM = 0.01;
+
+function clampBoard(zoom: number): number {
+  return zoom < clampZoom(0) ? Math.max(BOARD_MIN_ZOOM, zoom) : clampZoom(zoom);
+}
+
 /**
  * The whole set view's pure model (docs/ui/whole-set/DESIGN.md): where each
  * page sits on the board, which pages are near the view, which page is the
@@ -208,7 +215,7 @@ export function currentPage(rects: readonly PageRect[], cam: BoardCam, view: Vie
 
 /** Keep the point under the cursor still while the zoom changes. */
 export function zoomAbout(cam: BoardCam, nextZoom: number, px: number, py: number): BoardCam {
-  const zoom = clampZoom(nextZoom);
+  const zoom = clampBoard(nextZoom);
   const f = zoom / cam.zoom;
   return { zoom, x: px - (px - cam.x) * f, y: py - (py - cam.y) * f };
 }
@@ -233,7 +240,7 @@ export function camToFitAll(rects: readonly PageRect[], view: View, pad = 48, co
   if (b.w <= 0 || b.h <= 0) return { zoom: 1, x: 0, y: 0 };
   const top0 = Math.max(pad, cover.top + pad / 2);
   const tall = view.height - top0 - Math.max(pad, cover.bottom + pad / 2);
-  const zoom = clampZoom(Math.min((view.width - pad * 2) / b.w, tall / b.h));
+  const zoom = clampBoard(Math.min((view.width - pad * 2) / b.w, tall / b.h));
   // A set too big to fit even at the smallest zoom starts at its first page.
   const top = b.h * zoom > tall ? top0 : top0 + (tall - b.h * zoom) / 2;
   const left = b.w * zoom > view.width - pad * 2 ? pad : (view.width - b.w * zoom) / 2;

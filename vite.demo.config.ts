@@ -6,6 +6,8 @@ import { buildIdDefine } from "./build-id.config.ts";
 // answers the app's `/api/*` calls inside the browser.
 export default defineConfig({
   define: buildIdDefine,
+  // The whole set's picture worker loads its fonts and art as it needs them.
+  worker: { format: "es" },
   plugins: [browserActionCatalog()],
   base: "./",
   build: {
