@@ -32,6 +32,8 @@ export type SuiteState = {
   readonly name?: string | null;
   readonly projects: readonly SuiteProject[];
   readonly jobs: readonly SuiteJob[];
+  /** KAL-1001: shared jobs in Archive; undefined while the server can't lock or archive a job yet. */
+  readonly archivedJobs?: readonly SuiteJob[];
   /** True once the lists came back this session; false offline or before. */
   readonly online: boolean;
   /** Why the lists could not be read, in words; empty when they were. */
@@ -371,6 +373,17 @@ export async function downloadAccountData(onProgress?: (progress: ExportProgress
   });
 }
 
+/** True once the server said it has no lock and Archive list yet (KAL-1001's migration): the older list answers. */
+let noJobStates = false;
+async function listJobs() {
+  if (!noJobStates) {
+    const reply = await suite().rpc("plot_list_jobs_with_state");
+    if (!reply.error || !/PGRST202|42883|could not find the function|does not exist/i.test(`${reply.error.code ?? ""} ${reply.error.message}`)) return reply;
+    noJobStates = true;
+  }
+  return suite().rpc("plot_list_jobs");
+}
+
 export async function refreshSuite(): Promise<void> {
   if (!state.email) return;
   const revision = accountRevision;
@@ -387,15 +400,17 @@ export async function refreshSuite(): Promise<void> {
     } catch {
       // No plan to show: the chip says Synced alone.
     }
-    const [projects, jobs] = await Promise.all([suite().rpc("plot_my_projects"), suite().rpc("plot_list_jobs")]);
+    const [projects, jobs] = await Promise.all([suite().rpc("plot_my_projects"), listJobs()]);
     if (!current()) return;
     if (projects.error) throw projects.error;
     if (jobs.error) throw jobs.error;
     const fresh = (projects.data as Record<string, unknown>[]).flatMap((row) => readSuiteProject(row) ?? []);
     keepProjects(state.userId, fresh);
+    const listed = (jobs.data as Record<string, unknown>[]).flatMap((row) => readSuiteJob(row) ?? []);
     set({
       projects: fresh,
-      jobs: (jobs.data as Record<string, unknown>[]).flatMap((row) => readSuiteJob(row) ?? []),
+      jobs: listed.filter((job) => !job.archivedAt),
+      archivedJobs: noJobStates ? undefined : listed.filter((job) => job.archivedAt),
       online: true,
       problem: "",
     });
@@ -419,6 +434,24 @@ export async function sendJobs(jobs: readonly JobToSend[]): Promise<{ path: stri
 }
 
 /** Take a job out of its Project in Survey's list. The file stays on the computer. */
+/** Lock, unlock, archive, restore or forget one shared job (KAL-1001). Throws the reason in words. */
+export async function changeJobState(change: "lock" | "unlock" | "archive" | "restore" | "forget", jobId: string, label = ""): Promise<void> {
+  const calls = {
+    lock: ["plot_lock_job", { p_id: jobId, p_label: label || null }],
+    unlock: ["plot_unlock_job", { p_id: jobId }],
+    archive: ["plot_archive_job", { p_id: jobId, p_archived: true }],
+    restore: ["plot_archive_job", { p_id: jobId, p_archived: false }],
+    forget: ["plot_forget_archived_job", { p_id: jobId }],
+  } as const;
+  const [name, args] = calls[change];
+  const { error } = await suite().rpc(name, args);
+  if (error) {
+    if (error.code === "42501") throw new Error("Only the person who shared it or the project's owner can do that.");
+    throw new Error(error.message);
+  }
+  await refreshSuite();
+}
+
 export async function removeJob(jobId: string): Promise<string | null> {
   const { error } = await suite().rpc("plot_remove_job", { p_id: jobId });
   if (error) return "Plot couldn’t remove the shared job. Try again.";

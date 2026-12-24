@@ -165,7 +165,7 @@ it("allows Microsoft calls under the host CSP and offers Microsoft from Home, Ac
     expect(connect).toContain(`https://${host}`);
   }
   // KAL-907 round 5: New / Import is Survey's DialogCard; its body names OneDrive / SharePoint under From Cloud Storage.
-  const body = homeImportBodyHtml({ storageOnly: false, email: null, newProject: false, open: false, google: false, googleConnected: false, microsoftConnected: false });
+  const body = homeImportBodyHtml({ storageOnly: false, email: null, open: false, google: false, googleConnected: false, microsoftConnected: false });
   expect(body).toMatch(/data-home-microsoft>[^<]* OneDrive \/ SharePoint/);
   expect(body).toContain("From Cloud Storage");
   expect(showHomeImport).toBeTypeOf("function");

@@ -201,7 +201,7 @@ describe("3. Created, Last edited and Last opened: columns, sorts and Preview fa
     expect(inspectPlot(file).createdAt).toBe(job.project.createdAt);
     expect(readFileSync("src/demo/demo-api.ts", "utf8")).toContain("createdAt: document.project.createdAt,");
     // Keyed by the job's own id since the account keeps it (KAL-907 follow-up); the path only for a job with none.
-    expect(main).toMatch(/const key = isJobKey\(jobId\) \? jobId : relativePath;\s*markOpened\(markOwner\(suiteState\(\)\), key\);\s*void sendOpened\(suiteState\(\)\.userId, key\);/);
+    expect(main).toMatch(/const key = isJobKey\(jobId\) \? jobId : path;\s*markOpened\(markOwner\(suiteState\(\)\), key\);\s*void sendOpened\(suiteState\(\)\.userId, key\);/);
     const store = memoryStore();
     markOpened("u1", "A/A.plt", "2026-12-16T10:00:00.000Z", store);
     markOpened("u2", "A/A.plt", "2026-12-01T10:00:00.000Z", store);
@@ -347,7 +347,7 @@ describe("6. Download: the drawing PDF, from the row menu, the Preview and the b
     const fn = main.slice(main.indexOf("async function downloadHomeDocuments"), main.indexOf("/** The label popover"));
     expect(fn).toContain("await renderIssuePdf(printed, { kind: \"all\" })");
     expect(fn).toContain("await packPdf(");
-    expect(fn).toContain('"/api/plots/open"');
+    expect(fn).toContain("await openStored(");
     expect(fn).toContain("downloadBytes(bytes, `${");
     expect(fn).toContain('"application/pdf"');
   });

@@ -394,8 +394,8 @@
   gap: 0.6rem;
 }
 
-.desk:not([data-tool="select"], [data-tool="pan"], [data-tool="erase"], [data-tool="text"]) {
-  /* Survey's drawing cursor: the system's own crosshair. */
+.desk:not(.landing, [data-tool="select"], [data-tool="pan"], [data-tool="erase"], [data-tool="text"]) {
+  /* Survey's drawing cursor: the system's own crosshair. Home is a desk too, and has no tool. */
   cursor: crosshair;
 }
 
@@ -405,12 +405,12 @@
   cursor: crosshair !important;
 }
 
-.desk[data-tool="text"] {
+.desk[data-tool="text"]:not(.landing) {
   cursor: text;
 }
 
 /* Survey's eraser cursor: a cross with a small eraser at its corner (erase-look.ts). */
-.desk[data-tool="erase"] {
+.desk[data-tool="erase"]:not(.landing) {
   cursor: var(--erase-cursor, crosshair);
 }
 

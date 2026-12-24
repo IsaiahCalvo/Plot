@@ -3,6 +3,7 @@ import { icon } from "./icons.ts";
 import { previewSlotHtml, rowIconThumbHtml, rowThumbHtml } from "./home-preview.ts";
 import { checkBoxHtml, DEFAULT_COLUMNS, headCheckState, homeLedgerColumns, labelCellHtml, relativeTime, type HomeColumn, type HomeDensity } from "./home-ledger.ts";
 import { docKey, markKey } from "./home-marks.ts";
+import { NOT_YOURS_TO_LOCK, type DocFacts } from "./home-online.ts";
 
 /**
  * Home's Documents ledger, built as Survey's (src/home/DocumentsLedger.jsx,
@@ -168,37 +169,63 @@ export type DocRowInput = {
 };
 
 /**
- * The row's ⋯ menu (KAL-907 round 5, P11/P41, decision 5): Survey's items,
- * order, words, glyphs and separator. Open only for a file kept on this
- * device (Survey's rule; a double-click opens any row); Rename, Duplicate,
- * Add label… or Edit labels…, Download, Send to Survey and Send to Walkthru
- * (Survey shows no glyph on a Send row, an empty slot keeps the words in
- * line), Share, Move to project… and Copy to project…, then a line and
- * Delete in red (it goes to Archive, with Undo). Kept in the row so the
- * keyboard reaches it; hidden until its button opens it.
+ * The row's ⋯ menu and its right-click: the one list and order all three apps
+ * share (KAL-1001 A37). What a file can't take is left out; what this person
+ * may not do shows dimmed and says why. Delete goes to Archive, with Undo.
+ * Kept in the row so the keyboard reaches it; hidden until its button opens it.
  */
-export function docMenuHtml(plot: LandingPlot, input: Pick<DocRowInput, "suite" | "canDelete">, withOpen = true): string {
+export function docMenuHtml(plot: LandingPlot, input: Pick<DocRowInput, "suite" | "canDelete">): string {
   const name = docName(plot);
-  const damaged = Boolean(plot.damage);
+  const facts = plot.facts ?? OWN_FILE;
+  // A file that won't open, or one whose computer has not put it online yet: only what needs no file.
+  const readable = !plot.damage && (!plot.remote || plot.remote.available);
   const path = esc(plot.path);
-  const row = (glyph: Parameters<typeof icon>[0], label: string, attr: string, danger = false) =>
-    `<button type="button" role="menuitem" class="home-menu-item${danger ? " is-danger" : ""}" ${attr}>${icon(glyph, 14)}<span>${label}</span></button>`;
-  const onDevice = !plot.share?.suite?.projectId;
+  const row = (glyph: Parameters<typeof icon>[0], label: string, attr: string, off = "", danger = false) =>
+    `<button type="button" role="menuitem" class="home-menu-item${danger ? " is-danger" : ""}" ${off ? `aria-disabled="true" data-tip="${esc(off)}"` : attr}>${icon(glyph, 14)}<span>${label}</span></button>`;
+  const locked = (verb: LockedVerb) => lockedReason([plot], verb) ?? "";
   const items = [
-    row("sDoc", "Details", `data-home-details="${path}"`).replace('class="home-menu-item"', 'class="home-menu-item home-phone-only"'),
-    withOpen && onDevice ? row("sDoc", "Open", `data-open-path="${path}"`) : "",
-    damaged ? "" : row("sEdit", "Rename", `data-home-rename="${path}"`),
-    damaged ? "" : row("sDuplicate", "Duplicate", `data-home-duplicate="${path}"`),
+    row("sDoc", "Open", `data-open-path="${path}"`, plot.remote && !plot.remote.available ? FILE_PENDING : ""),
+    row("sInfo", "Details", `data-home-details="${path}"`).replace('class="home-menu-item"', 'class="home-menu-item home-phone-only"'),
+    readable && facts.edit ? row("sEdit", "Rename", `data-home-rename="${path}"`, locked("rename")) : "",
+    readable ? row("sDuplicate", "Duplicate", `data-home-duplicate="${path}"`) : "",
+    readable ? row("sCopy", "Copy", `data-home-clip-copy="${path}"`) : "",
+    row("sPaste", "Paste", `data-home-clip-paste="${path}"`, clip.held() ? "" : "Copy a document first"),
     row("sTag", (plot.labels ?? []).length ? "Edit labels…" : "Add label…", `data-home-labels="${esc(markKey(plot))}"`),
-    damaged ? "" : row("sDownload", "Download", `data-home-download="${path}"`),
-    damaged ? "" : (["survey", "walkthru"] as const).map((target) => row(target === "survey" ? "sendSurvey" : "sendWalkthru", `Send to ${target === "survey" ? "Survey" : "Walkthru"}`, `data-home-send="${target}" data-path="${path}"`)).join(""),
-    input.suite && !damaged ? row("sShare", "Share", `data-suite-share="${path}"`) : "",
-    damaged ? "" : row("sMoveTo", "Move to project…", `data-home-move="${path}"`),
-    damaged ? "" : row("sCopy", "Copy to project…", `data-home-copy="${path}"`),
-    input.canDelete ? `<div class="home-menu-sep" role="separator"></div>${row("sTrash", "Delete", `data-delete-plot="${path}" data-delete-plot-name="${esc(name)}"`, true)}` : "",
+    readable ? row("sDownload", "Download", `data-home-download="${path}"`) : "",
+    readable ? (["survey", "walkthru"] as const).map((target) => row(target === "survey" ? "sendSurvey" : "sendWalkthru", `Send to ${target === "survey" ? "Survey" : "Walkthru"}`, `data-home-send="${target}" data-path="${path}"`)).join("") : "",
+    input.suite && readable ? row("sShare", "Share", `data-suite-share="${path}"`) : "",
+    readable && facts.edit ? row("sMoveTo", "Move to project…", `data-home-move="${path}"`, locked("move")) : "",
+    readable ? row("sMoveTo", "Copy to project…", `data-home-copy="${path}"`) : "",
+    readable && facts.locking ? row(facts.lock ? "sLockOpen" : "sLock", facts.lock ? "Unlock document" : "Lock document", `data-home-lock="${path}"`, facts.locking === "own" ? "" : NOT_YOURS_TO_LOCK) : "",
+    readable && facts.offline ? row("sOffline", OFFLINE_LABEL[facts.offline], `data-home-offline="${path}"`, facts.offline === "making" ? "It is being kept on this device now" : "") : "",
+    // A server from before Archive says neither yes nor no (locking is null): no Delete to offer on an online file.
+    input.canDelete && (facts.remove || facts.locking) ? `<div class="home-menu-sep" role="separator"></div>${row("sTrash", "Delete", `data-delete-plot="${path}" data-delete-plot-name="${esc(name)}"`, facts.remove ? locked("delete") : NOT_YOURS_TO_DELETE, true)}` : "",
   ].join("");
   return `<div class="home-menu" role="menu" aria-label="${esc(name)}" hidden><span class="home-menu-glide" aria-hidden="true"><span class="home-menu-glide-bar"></span></span>${items}</div>`;
 }
+
+/** A file kept only on this device, by its own person: everything is his to do. */
+const OWN_FILE: DocFacts = { lock: null, locking: "own", edit: true, remove: true, offline: null };
+export const FILE_PENDING = "The computer that shared this hasn't put its file online yet";
+type LockedVerb = "rename" | "move" | "delete";
+/**
+ * Why these can't be renamed, moved or deleted: one is locked. The same rule and words in all three apps
+ * (KAL-1001). A locked document still opens, copies, downloads and shares.
+ */
+export function lockedReason(plots: readonly Pick<LandingPlot, "facts">[], verb: LockedVerb): string | null {
+  if (!plots.some((plot) => plot.facts?.lock)) return null;
+  return plots.length > 1 ? `Some of these are locked. Unlock them to ${verb} them.` : `This document is locked. Unlock it to ${verb} it.`;
+}
+export const NOT_YOURS_TO_DELETE = "Only the project's owner or the person who shared it can delete it";
+const OFFLINE_LABEL = { off: "Make available offline", making: "Making available offline…", on: "Remove offline copy" } as const;
+
+/** Copy and Paste in the row menus (Survey's clipboardDoc): what Copy took, for the visit. */
+let clipped: readonly string[] = [];
+export const clip = {
+  held: () => clipped.length > 0,
+  take: (paths: readonly string[]) => { clipped = [...paths]; },
+  paths: () => clipped,
+};
 
 /** The ⋯ button: 24px in a row, 28px beside the Preview's Open; a 14px glyph in both, as Survey's. */
 export function moreButtonHtml(name: string): string {
@@ -217,42 +244,37 @@ export function docRowHtml(plot: LandingPlot, input: DocRowInput): string {
   const look = input.look ?? DEFAULT_LOOK;
   const name = docName(plot);
   const damaged = Boolean(plot.damage);
-  const label = damaged ? `${name}. ${String(plot.damage)}` : name;
+  const pending = plot.remote !== undefined && !plot.remote.available;
+  const label = damaged ? `${name}. ${String(plot.damage)}` : pending ? `${name}. ${FILE_PENDING}` : name;
   const on = look.selectMode ? look.checked : input.picked;
+  const note = damaged ? `<span class="ip-badge is-error">Damaged</span>` : pending ? `<span class="home-row-note">File pending</span>` : offlineBadgeHtml(plot);
   return `
           <li class="home-row is-grid is-${look.density}${on ? " is-picked" : ""}" data-home-doc="${esc(plot.path)}">
             <button type="button" class="home-row-main home-doc-grid${damaged ? " is-damaged" : ""}" data-home-pick="${esc(plot.path)}" aria-pressed="${on}" aria-label="${esc(label)}">
               <span class="home-c-check"></span>
-              <span class="home-c-thumb">${damaged || !plot.path ? rowIconThumbHtml(damaged ? "warn" : "file") : rowThumbHtml({ kind: "plot", path: plot.path, savedAt: plot.modifiedAt })}</span>
-              <span class="home-c-file landing-row-name"><span class="landing-row-title">${middleNameHtml(name)}</span>${damaged ? `<span class="ip-badge is-error">Damaged</span>` : ""}</span>
+              <span class="home-c-thumb">${rowPictureHtml(plot)}</span>
+              <span class="home-c-file landing-row-name"><span class="landing-row-title">${middleNameHtml(name)}</span>${note}${blocksLineHtml(plot, look)}</span>
               ${look.keys.map((key) => columnCellHtml(key, plot, look)).join("")}
               <span class="home-c-more"></span>${phoneLineHtml(plot, look)}
             </button>${rowOverlaysHtml(plot, look)}${moreButtonHtml(name)}${docMenuHtml(plot, input)}
           </li>`;
 }
 
-/**
- * A job saved on another computer, in the same columns: its icon, name,
- * Project and when it was saved; no size until it is here. The row is not a
- * button; the ⋯ column holds Copy to this device, and a double-click copies it
- * here, then opens it.
- */
-export function docRemoteRowHtml(plot: LandingPlot, look: RowLook = DEFAULT_LOOK): string {
-  const name = docName(plot);
-  const id = plot.remote?.id ?? "";
-  const copy = plot.remote?.available
-    ? `<button type="button" class="home-icon-btn home-row-more landing-copy" data-suite-copy="${esc(id)}" aria-label="Copy ${esc(name)} to this device" data-tip="Copy to this device">${icon("sDownload", 14)}</button>`
-    : "";
-  return `
-          <li class="home-row is-grid is-${look.density} is-remote" data-elsewhere-job="${esc(id)}">
-            <div class="home-row-main home-doc-grid">
-              <span class="home-c-check"></span>
-              <span class="home-c-thumb">${rowIconThumbHtml("file")}</span>
-              <span class="home-c-file landing-row-name"><span class="landing-row-title">${esc(name)}</span>${plot.remote?.available ? "" : `<span class="home-row-note">File pending</span>`}</span>
-              ${look.keys.map((key) => columnCellHtml(key, plot, look)).join("")}
-              <span class="home-c-more"></span>${phoneLineHtml(plot, look)}
-            </div>${look.keys.includes("labels") ? `<span class="home-row-labels">${labelCellHtml(markKey(plot), plot.labels ?? [], look.density === "compact", name)}</span>` : ""}${copy}
-          </li>`;
+/** The first page small, or an icon where there is none to draw (a damaged file, one not online yet). */
+function rowPictureHtml(plot: LandingPlot): string {
+  if (plot.damage || !plot.path || (plot.remote && !plot.remote.available)) return rowIconThumbHtml(plot.damage ? "warn" : "file");
+  return rowThumbHtml({ kind: "plot", path: plot.path, savedAt: plot.modifiedAt });
+}
+
+/** Survey's badge beside a shared file's name: it is kept on this device too. */
+function offlineBadgeHtml(plot: LandingPlot): string {
+  return plot.facts?.offline === "on" ? `<span class="home-offline-badge" role="img" aria-label="Available offline on this device" data-tip="Available offline on this device">${icon("sOffline", 12)}</span>` : "";
+}
+
+/** "24 blocks" under the name (Survey's "24 marks"); nothing at 0 or in Compact, which has one line. */
+function blocksLineHtml(plot: LandingPlot, look: RowLook): string {
+  const count = plot.share?.devices ?? 0;
+  return count > 0 && look.density !== "compact" ? `<span class="home-file-count num">${count} ${count === 1 ? "block" : "blocks"}</span>` : "";
 }
 
 /**
@@ -267,16 +289,10 @@ export function docTileHtml(plot: LandingPlot, input: DocRowInput & { meta: stri
   const damaged = Boolean(plot.damage);
   const on = look.selectMode ? look.checked : input.picked;
   const labels = plot.labels ?? [];
-  const thumb = damaged || !plot.path || plot.remote ? rowIconThumbHtml(damaged ? "warn" : "file") : rowThumbHtml({ kind: "plot", path: plot.path, savedAt: plot.modifiedAt });
-  const check = look.selectMode && !plot.remote ? `<span class="home-tile-check">${checkBoxHtml({ state: look.checked ? "true" : "false", label: `Select ${name}`, attr: `data-home-check="${esc(docKey(plot))}"` })}</span>` : "";
+  const thumb = rowPictureHtml(plot);
+  const check = look.selectMode ? `<span class="home-tile-check">${checkBoxHtml({ state: look.checked ? "true" : "false", label: `Select ${name}`, attr: `data-home-check="${esc(docKey(plot))}"` })}</span>` : "";
   const body = `<span class="home-tile-thumb">${thumb}</span>
               <span class="home-tile-foot"><span class="home-tile-name">${middleNameHtml(name)}</span><span class="home-tile-meta">${esc(input.meta)}</span>${labels.length ? `<span class="home-tile-labels">${labels.slice(0, 3).map((label) => `<span class="home-label-chip">${esc(label)}</span>`).join("")}</span>` : ""}</span>`;
-  if (plot.remote) {
-    return `
-          <li class="home-tile is-remote" data-elsewhere-job="${esc(plot.remote.id)}">
-            <div class="home-tile-main">${body}</div>
-          </li>`;
-  }
   return `
           <li class="home-tile${on ? " is-picked" : ""}" data-home-doc="${esc(plot.path)}">
             <button type="button" class="home-tile-main${damaged ? " is-damaged" : ""}" data-home-pick="${esc(plot.path)}" aria-pressed="${on}" aria-label="${esc(damaged ? `${name}. ${String(plot.damage)}` : name)}">${body}</button>${check}${moreButtonHtml(name).replace("home-row-more", "home-row-more home-tile-more")}${docMenuHtml(plot, input)}
@@ -287,8 +303,8 @@ export function docTileHtml(plot: LandingPlot, input: DocRowInput & { meta: stri
  * The Preview pane for a picked Document, Survey's (DocumentsLedger.jsx,
  * KAL-907 rounds 3 and 4): the label and its 24px close, the name (15/700,
  * one line), a line of Project · size · pages, the page on white paper, then
- * the facts in Survey's order (Last edited, Created, Last opened, Labels)
- * and where it is shared, and at the foot Open file filling the width, then
+ * a shared file's Team and the facts, in Survey's order (Last edited, Created,
+ * Last opened, Labels), and at the foot Open file filling the width, then
  * the 28px Share (signed in) and the 28px Download (the drawing PDF), then
  * "Double-click a row or press Enter to open it".
  */
@@ -298,11 +314,11 @@ export function docPreviewHtml(plot: LandingPlot, input: Pick<DocRowInput, "suit
   const shared = input.suite && !plot.damage ? input.suite.sharedIn(plot) : "";
   const pages = plot.share?.sheets;
   const size = formatSize(plot.bytes);
-  const meta = [project, size, pages ? `${pages} ${pages === 1 ? "page" : "pages"}` : ""].filter(Boolean).join(" · ");
+  const meta = [project, size, pagesText(pages)].filter(Boolean).join(" · ");
   const picture = plot.damage
     ? `<div class="home-preview-page is-note"><span class="home-preview-note">${esc(String(plot.damage))}</span></div>`
-    : plot.remote
-      ? `<div class="home-preview-page is-note"><span class="home-preview-note">Copy it to this device to see its pages.</span></div>`
+    : plot.remote && !plot.remote.available
+      ? `<div class="home-preview-page is-note"><span class="home-preview-note">${FILE_PENDING}.</span></div>`
       : previewSlotHtml({ kind: "plot", path: plot.path, savedAt: plot.modifiedAt }, `${name}, first floor plan`);
   const fact = (term: string, value: string) => `<div><dt>${esc(term)}</dt><dd class="num">${esc(value)}</dd></div>`;
   const facts = [
@@ -311,12 +327,13 @@ export function docPreviewHtml(plot: LandingPlot, input: Pick<DocRowInput, "suit
     fact("Last opened", relativeTime(plot.openedAt) || "Not opened yet"),
     `<div><dt>Labels</dt><dd class="home-preview-labels">${labelCellHtml(markKey(plot), plot.labels ?? [], false, name)}</dd></div>`,
   ].join("");
-  const team = shared && plot.share?.suite?.projectId ? teamHtml(plot.share.suite.projectId) : "";
-  const share = input.suite && !plot.damage && !plot.remote
+  const readable = !plot.damage && (!plot.remote || plot.remote.available);
+  const team = plot.share?.suite?.projectId && !plot.damage && input.suite ? teamHtml(plot.share.suite.projectId) : "";
+  const share = input.suite && readable
     ? `<button type="button" class="home-icon-btn home-preview-share" data-suite-share="${esc(plot.path)}" aria-label="${shared ? `Shared in ${esc(shared)}. Change sharing` : "Share"}" data-tip="Share" data-tip-side="top">${icon("sShare", 16)}</button>`
     : "";
-  const download = !plot.damage && !plot.remote
-    ? `<button type="button" class="home-icon-btn home-preview-share home-preview-download" data-home-download="${esc(plot.path)}" aria-label="Download" data-tip="Download PDF" data-tip-side="top">${icon("sDownload", 16)}</button>`
+  const download = readable
+    ? `<button type="button" class="home-icon-btn home-preview-share home-preview-download" data-home-download="${esc(plot.path)}" aria-label="Download" data-tip="Download" data-tip-side="top">${icon("sDownload", 16)}</button>`
     : "";
   return `
         <aside class="home-preview" data-home-preview aria-label="${esc(name)}">
@@ -327,16 +344,18 @@ export function docPreviewHtml(plot: LandingPlot, input: Pick<DocRowInput, "suit
           <h2 class="home-preview-title">${esc(name)}</h2>
           ${meta ? `<p class="home-preview-meta">${esc(meta)}</p>` : ""}
           ${picture}
-          <dl class="home-facts">${facts}</dl>
           ${team}
+          <dl class="home-facts">${facts}</dl>
           <div class="home-preview-actions">
-            ${plot.remote ? "" : `<button type="button" class="p-btn is-primary home-preview-open" data-home-open-picked="${esc(plot.path)}">Open file</button>`}
+            <button type="button" class="p-btn is-primary home-preview-open" data-home-open-picked="${esc(plot.path)}"${readable || plot.damage ? "" : " disabled"}>Open file</button>
             ${share}
             ${download}
           </div>
           <p class="home-preview-hint">Double-click a row or press Enter to open it</p>
         </aside>`;
 }
+
+const pagesText = (pages: number | undefined): string => (pages ? `${pages} ${pages === 1 ? "page" : "pages"}` : "");
 
 /** A Kal Voe project's people, read once per visit (Survey's documentTeamRows): owner first, then the rest. */
 export type TeamRow = { readonly name: string; readonly role: string; readonly you: boolean; readonly fill: string; readonly initials: string };
@@ -410,7 +429,7 @@ export function homeLoadErrorHtml(name: string): string {
 export function bulkPaneHtml(plots: readonly LandingPlot[], input: { canDelete: boolean; canShare: boolean }): string {
   const sheets = plots.slice(0, 3).reverse().map((plot, index, shown) => {
     const shift = (shown.length - 1 - index) * 10;
-    return `<div class="home-bulk-sheet" style="transform:translate(${shift}px, ${-shift}px)">${plot.remote || plot.damage ? rowIconThumbHtml("file") : rowThumbHtml({ kind: "plot", path: plot.path, savedAt: plot.modifiedAt })}</div>`;
+    return `<div class="home-bulk-sheet" style="transform:translate(${shift}px, ${-shift}px)">${rowPictureHtml(plot)}</div>`;
   }).join("");
   const names = plots.slice(0, 4).map((plot) => `<li>${esc(docName(plot))}</li>`).join("") + (plots.length > 4 ? `<li class="is-meta">and ${plots.length - 4} more</li>` : "");
   const row = (attr: string, glyph: Parameters<typeof icon>[0], label: string, danger = false, off = "") =>
@@ -422,28 +441,29 @@ export function bulkPaneHtml(plots: readonly LandingPlot[], input: { canDelete: 
           <div class="home-bulk-fill"></div>
           <div class="home-bulk-actions">
             ${row("data-home-bulk-download", "sDownload", "Download")}
-            ${row("data-home-bulk-move", "sMoveTo", "Move to project…")}
-            ${row("data-home-bulk-copy", "sCopy", "Copy to project…")}
+            ${row("data-home-bulk-move", "sMoveTo", "Move to project…", false, lockedReason(plots, "move") ?? "")}
+            ${row("data-home-bulk-copy", "sMoveTo", "Copy to project…")}
             ${row("data-home-bulk-duplicate", "sDuplicate", "Duplicate")}
             ${row("data-home-bulk-labels", "sTag", "Add labels…")}
             ${input.canShare ? row("data-home-bulk-share", "sShare", "Share", false, "Plot shares one document at a time") : ""}
-            ${input.canDelete ? row("data-home-bulk-archive", "sTrash", "Delete", true) : ""}
+            ${input.canDelete ? row("data-home-bulk-archive", "sTrash", "Delete", true, lockedReason(plots, "delete") ?? "") : ""}
           </div>
         </aside>`;
 }
 
-/** Right-click inside a selection of two or more: the pane's actions as a menu, Delete saying how many (Survey's). */
-export function bulkMenuHtml(count: number, input: { canDelete: boolean; canShare: boolean }): string {
-  const row = (attr: string, glyph: Parameters<typeof icon>[0], label: string, danger = false) =>
-    `<button type="button" role="menuitem" class="home-menu-item${danger ? " is-danger" : ""}" ${attr}>${icon(glyph, 14)}<span>${label}</span></button>`;
+/** Right-click inside a selection of two or more: the row menu's order, less what takes one document (Survey's). */
+export function bulkMenuHtml(plots: readonly LandingPlot[], input: { canDelete: boolean; canShare: boolean }): string {
+  const count = plots.length;
+  const row = (attr: string, glyph: Parameters<typeof icon>[0], label: string, danger = false, off = "") =>
+    `<button type="button" role="menuitem" class="home-menu-item${danger ? " is-danger" : ""}" ${off ? `aria-disabled="true" data-tip="${esc(off)}"` : attr}>${icon(glyph, 14)}<span>${label}</span></button>`;
   return `<div class="home-menu home-bulk-menu" role="menu" aria-label="${count} documents selected" hidden><span class="home-menu-glide" aria-hidden="true"><span class="home-menu-glide-bar"></span></span>${[
-    row("data-home-bulk-download", "sDownload", "Download"),
-    row("data-home-bulk-move", "sMoveTo", "Move to project…"),
-    row("data-home-bulk-copy", "sCopy", "Copy to project…"),
     row("data-home-bulk-duplicate", "sDuplicate", "Duplicate"),
     row("data-home-bulk-labels", "sTag", "Add labels…"),
+    row("data-home-bulk-download", "sDownload", "Download"),
     input.canShare ? `<button type="button" role="menuitem" class="home-menu-item" aria-disabled="true" data-tip="Plot shares one document at a time">${icon("sShare", 14)}<span>Share</span></button>` : "",
-    input.canDelete ? `<div class="home-menu-sep" role="separator"></div>${row("data-home-bulk-archive", "sTrash", `Delete ${count} documents`, true)}` : "",
+    row("data-home-bulk-move", "sMoveTo", "Move to project…", false, lockedReason(plots, "move") ?? ""),
+    row("data-home-bulk-copy", "sMoveTo", "Copy to project…"),
+    input.canDelete ? `<div class="home-menu-sep" role="separator"></div>${row("data-home-bulk-archive", "sTrash", `Delete ${count} documents`, true, lockedReason(plots, "delete") ?? "")}` : "",
   ].join("")}</div>`;
 }
 
@@ -462,6 +482,8 @@ export type ArchiveView = {
   readonly selected: ReadonlySet<string>;
   readonly picked: string | null;
   readonly previewClosed?: boolean;
+  /** Which kind shows (Survey's "All types"). Plot archives documents. */
+  readonly type?: "all" | "documents";
   readonly archivedAt: Readonly<Record<string, string>>;
 };
 
@@ -480,34 +502,45 @@ export function archiveDir(view: Pick<ArchiveView, "sort" | "dir">): "asc" | "de
   return view.dir ?? (view.sort === "name" ? "asc" : "desc");
 }
 
+/** Plot deletes nothing by a clock, so Archive's Days remaining says so. */
+const KEPT = "Kept until you delete it";
+
+/** An archived row's ⋯ menu and right-click: Restore, then Delete forever. */
+function archiveMenuHtml(plot: LandingPlot): string {
+  const path = esc(plot.path);
+  return `<div class="home-menu" role="menu" aria-label="${esc(docName(plot))}" hidden><span class="home-menu-glide" aria-hidden="true"><span class="home-menu-glide-bar"></span></span><button type="button" role="menuitem" class="home-menu-item" data-home-restore="${path}">${icon("sRestore", 14)}<span>Restore</span></button><div class="home-menu-sep" role="separator"></div><button type="button" role="menuitem" class="home-menu-item is-danger" data-delete-plot="${path}">${icon("sTrash", 14)}<span>Delete forever</span></button></div>`;
+}
+
 function archiveRowHtml(plot: LandingPlot, view: ArchiveView): string {
   const name = docName(plot);
   const checked = view.selected.has(plot.path);
   const on = view.selectMode ? checked : plot.path === view.picked;
   const check = view.selectMode ? `<span class="home-row-check">${checkBoxHtml({ state: checked ? "true" : "false", label: `Select ${name}`, attr: `data-home-archive-check="${esc(plot.path)}"` })}</span>` : "";
+  const at = view.archivedAt[plot.path];
   return `
           <li class="home-row is-grid is-medium${on ? " is-picked" : ""}" data-home-archived="${esc(plot.path)}">
             <button type="button" class="home-row-main home-archive-grid" data-home-archive-pick="${esc(plot.path)}" aria-pressed="${on}" aria-label="${esc(name)}">
               <span class="home-c-check"></span>
-              <span class="home-c-thumb">${plot.damage ? rowIconThumbHtml("warn") : rowThumbHtml({ kind: "plot", path: plot.path, savedAt: plot.modifiedAt })}</span>
+              <span class="home-c-thumb">${plot.remote ? rowIconThumbHtml("file") : rowPictureHtml(plot)}</span>
               <span class="home-c-file landing-row-name"><span class="landing-row-title">${middleNameHtml(name)}</span></span>
-              <span class="home-c-type">Drawing</span>
-              <span class="home-c-archived home-rel-time num">${esc(relativeTime(view.archivedAt[plot.path]) || "—")}</span>
+              <span class="home-c-type">Document</span>
+              <span class="home-c-archived num">${esc(editedDate(at) || "—")}</span>
+              <span class="home-c-days">${KEPT}</span>
               <span class="home-c-more"></span>
-              <span class="home-phone-line" aria-hidden="true"><span class="home-phone-meta">${esc(["Drawing", view.archivedAt[plot.path] ? `Archived ${relativeTime(view.archivedAt[plot.path]).toLowerCase()}` : ""].filter(Boolean).join(" · "))}</span></span>
-            </button>${check}
+              <span class="home-phone-line" aria-hidden="true"><span class="home-phone-meta">${esc(["Document", editedDate(at), KEPT].filter(Boolean).join(" · "))}</span></span>
+            </button>${check}${moreButtonHtml(name)}${archiveMenuHtml(plot)}
           </li>`;
 }
 
 export function archivePageHtml(plots: readonly LandingPlot[], view: ArchiveView): string {
-  if (!plots.length) return `<section class="home-card home-ledger home-archive"><div class="home-ledger-list">${homeEmptyStateHtml({ glyph: "sClock", line: "Nothing in Archive", description: "Documents you delete wait here, so you can restore them.", action: { label: "Go to documents", attr: 'data-home-view="documents"', glyph: "sDoc" }, pad: 96 })}</div></section>`;
+  if (!plots.length) return `<section class="home-card home-ledger home-archive"><div class="home-ledger-list">${homeEmptyStateHtml({ glyph: "sClock", line: "Nothing in Archive", description: "Documents you delete wait here until you restore them or delete them forever.", action: { label: "Go to documents", attr: 'data-home-view="documents"', glyph: "sDoc" }, pad: 96 })}</div></section>`;
   const shown = archiveMatches(plots, view);
   // Shut, or while selecting, the pane stays drawn at no width, so it glides both ways (Survey's useStaysForExit).
   const shut = view.selectMode || Boolean(view.previewClosed);
   const picked = shown.find((plot) => plot.path === view.picked) ?? shown[0];
   const order = shown.map((plot) => plot.path);
   const sorter = (key: ArchiveView["sort"], label: string) => `<button type="button" class="home-col-sort" data-home-archive-col="${key}" aria-pressed="${view.sort === key}">${label}${view.sort === key ? `<span class="home-col-arrow" aria-hidden="true">${archiveDir(view) === "asc" ? "↑" : "↓"}</span>` : ""}</button>`;
-  const head = `<div class="home-cols home-archive-grid" role="presentation"><span class="home-c-check">${view.selectMode ? checkBoxHtml({ state: headCheckState(order, view.selected), label: headCheckState(order, view.selected) === "true" ? "Select none" : "Select all items", attr: "data-home-archive-check-all" }) : ""}</span><span class="home-c-thumb"></span><span class="home-c-file">${sorter("name", "Name")}</span><span class="home-c-type"><span class="home-col-label">Type</span></span><span class="home-c-archived">${sorter("archived", "Archived")}</span><span class="home-c-more"></span></div>`;
+  const head = `<div class="home-cols home-archive-grid" role="presentation"><span class="home-c-check">${view.selectMode ? checkBoxHtml({ state: headCheckState(order, view.selected), label: headCheckState(order, view.selected) === "true" ? "Select none" : "Select all items", attr: "data-home-archive-check-all" }) : ""}</span><span class="home-c-thumb"></span><span class="home-c-file">${sorter("name", "Name")}</span><span class="home-c-type"><span class="home-col-label">Type</span></span><span class="home-c-archived">${sorter("archived", "Archived")}</span><span class="home-c-days"><span class="home-col-label">Days remaining</span></span><span class="home-c-more"></span></div>`;
   const list = shown.length
     ? `<div class="home-ledger-grid is-medium${view.selectMode ? " is-selecting" : ""}">${head}<ul class="home-rows" aria-label="Archived documents">${shown.map((plot) => archiveRowHtml(plot, view)).join("")}</ul></div>`
     : homeEmptyStateHtml({ glyph: "sSearch", line: "No archived items match your search", description: searchedFor(view.query), secondary: { label: "Clear search", attr: "data-home-archive-clear-search" }, pad: 48 });
@@ -515,9 +548,9 @@ export function archivePageHtml(plots: readonly LandingPlot[], view: ArchiveView
         <aside class="home-preview" data-home-preview aria-label="${esc(docName(picked))}"${shut ? " inert" : ""}>
           <div class="home-preview-head"><span class="home-section-label">Preview</span><button type="button" class="home-icon-btn" data-home-archive-preview-close aria-label="Close preview" data-tip="Close preview">${icon("sClose", 14)}</button></div>
           <h2 class="home-preview-title">${esc(docName(picked))}</h2>
-          <p class="home-preview-meta">${esc([picked.projectLabel ?? "", formatSize(picked.bytes)].filter(Boolean).join(" · "))}</p>
-          ${picked.damage ? `<div class="home-preview-page is-note"><span class="home-preview-note">${esc(String(picked.damage))}</span></div>` : previewSlotHtml({ kind: "plot", path: picked.path, savedAt: picked.modifiedAt }, `${docName(picked)}, first floor plan`)}
-          <dl class="home-facts"><div><dt>Archived</dt><dd class="num">${esc(relativeTime(view.archivedAt[picked.path]) || "—")}</dd></div><div><dt>Last edited</dt><dd class="num">${esc(editedDate(picked.modifiedAt) || "—")}</dd></div></dl>
+          <p class="home-preview-meta">${esc(["Document", formatSize(picked.bytes), pagesText(picked.share?.sheets)].filter(Boolean).join(" · "))}</p>
+          ${picked.damage || (picked.remote && !picked.remote.available) ? `<div class="home-preview-page is-note"><span class="home-preview-note">${esc(picked.damage ? String(picked.damage) : `${FILE_PENDING}.`)}</span></div>` : picked.remote ? '<div class="home-preview-page is-note"><span class="home-preview-note">Restore it to see its Pages.</span></div>' : previewSlotHtml({ kind: "plot", path: picked.path, savedAt: picked.modifiedAt }, `${docName(picked)}, first floor plan`)}
+          <dl class="home-facts"><div><dt>Archived</dt><dd class="num">${esc(editedDate(view.archivedAt[picked.path]) || "—")}</dd></div><div><dt>Last edited</dt><dd class="num">${esc(editedDate(picked.modifiedAt) || "—")}</dd></div><div><dt>Time remaining</dt><dd>${KEPT}</dd></div></dl>
           <div class="home-preview-actions"><button type="button" class="p-btn is-primary home-preview-open" data-home-restore="${esc(picked.path)}">Restore</button><button type="button" class="home-icon-btn home-preview-share home-archive-forever" data-delete-plot="${esc(picked.path)}" data-delete-plot-name="${esc(docName(picked))}" aria-label="Delete forever" data-tip="Delete forever">${icon("sTrash", 16)}</button></div>
         </aside>` : "";
   return `<section class="home-card home-ledger home-archive${pane ? " has-preview" : ""}${pane && shut ? " is-shut" : ""}"><div class="home-ledger-list">${list}</div>${pane}</section>`;
@@ -530,14 +563,18 @@ export function archiveToolsHtml(view: ArchiveView, total: number): string {
   const select = `<button type="button" class="home-icon-btn home-count-btn home-select-btn${view.selectMode ? " is-active" : ""}" data-home-archive-select aria-pressed="${view.selectMode}" aria-label="${view.selectMode ? "Done" : "Select"}" data-tip="${view.selectMode ? "Done" : "Select"}"${total ? "" : " disabled"}>${icon(view.selectMode ? "sListDone" : "sListChecks", 16)}</button>`;
   const bar = view.selectMode ? `<span class="home-bulk-bar" role="toolbar" aria-label="Selected items">
     <button type="button" class="home-icon-btn home-count-btn is-word" data-home-archive-all aria-label="${all ? "Select none" : "Select all"}">${all ? "None" : "All"}</button>
-    <button type="button" class="p-btn home-archive-act" data-home-archive-restore-selected${off ? " disabled" : ""}>Restore</button>
-    <button type="button" class="p-btn home-archive-act is-forever" data-home-archive-forever-selected${off ? " disabled" : ""}>Delete forever</button>
+    <button type="button" class="home-icon-btn home-count-btn" data-home-archive-restore-selected aria-label="Restore" data-tip="Restore"${off ? " disabled" : ""}>${icon("sRestore", 16)}</button>
+    <button type="button" class="home-icon-btn home-count-btn is-danger" data-home-archive-forever-selected aria-label="Delete forever" data-tip="Delete forever"${off ? " disabled" : ""}>${icon("sTrash", 16)}</button>
   </span>` : "";
   return `<span class="home-count-tools">${select}${bar}</span>`;
 }
 
-/** Archive's Sort menu (Survey's one Show and Sort by menu): Show All items, then Sort by Archived or Name. */
-export function archiveSortHtml(sort: ArchiveView["sort"]): string {
-  const item = (key: ArchiveView["sort"], label: string) => `<button type="button" role="menuitemradio" aria-checked="${sort === key}" class="home-menu-item home-view-item" data-home-archive-sort="${key}"><span class="home-view-check">${sort === key ? icon("sCheck", 12) : ""}</span><span>${label}</span></button>`;
-  return `<span class="home-menu-anchor home-archive-sort"><button type="button" class="p-btn" data-home-menu aria-haspopup="menu" aria-expanded="false">${icon("sFilter", 11)}<span>Sort by</span></button><div class="home-menu" role="menu" aria-label="Show and sort" hidden><span class="home-menu-glide" aria-hidden="true"><span class="home-menu-glide-bar"></span></span><div class="home-menu-heading">Show</div><button type="button" role="menuitemradio" aria-checked="true" class="home-menu-item home-view-item"><span class="home-view-check">${icon("sCheck", 12)}</span><span>All items</span></button><div class="home-menu-sep" role="separator"></div><div class="home-menu-heading">Sort by</div>${item("archived", "Archived")}${item("name", "Name")}</div></span>`;
+/**
+ * Archive's menu, before the search: which types show (Survey's "All types"),
+ * and on a phone, which has no column heads, Sort by too.
+ */
+export function archiveSortHtml(view: Pick<ArchiveView, "sort" | "type">): string {
+  const row = (on: boolean, attr: string, label: string, phone = false) => `<button type="button" role="menuitemradio" aria-checked="${on}" class="home-menu-item home-view-item${phone ? " home-phone-only" : ""}" ${attr}><span class="home-view-check">${on ? icon("sCheck", 12) : ""}</span><span>${label}</span></button>`;
+  const type = view.type ?? "all";
+  return `<span class="home-menu-anchor home-archive-sort"><button type="button" class="p-btn" data-home-menu aria-haspopup="menu" aria-expanded="false">${icon("sFilter", 11)}<span>${type === "all" ? "All types" : "Documents"}</span></button><div class="home-menu" role="menu" aria-label="Show" hidden><span class="home-menu-glide" aria-hidden="true"><span class="home-menu-glide-bar"></span></span><div class="home-menu-heading">Show</div>${row(type === "all", 'data-home-archive-type="all"', "All types")}${row(type === "documents", 'data-home-archive-type="documents"', "Documents")}<div class="home-menu-heading home-phone-only">Sort by</div>${row(view.sort === "archived", 'data-home-archive-sort="archived"', "Archived", true)}${row(view.sort === "name", 'data-home-archive-sort="name"', "Name", true)}</div></span>`;
 }
