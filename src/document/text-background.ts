@@ -31,10 +31,20 @@ export function textBackgroundOf(geom: TextLike): TextBackground {
   return parseTextBackground(geom.background) ?? "border";
 }
 
+/** Whether this Background has a line round it. Unset is White with border. */
+export function hasBorder(background: TextBackground | undefined): boolean {
+  return background === undefined || background === "border" || background === "outline";
+}
+
 /** The box's own line is drawn. */
 export function textBordered(geom: TextLike): boolean {
-  const background = textBackgroundOf(geom);
-  return background === "border" || background === "outline";
+  return hasBorder(textBackgroundOf(geom));
+}
+
+/** Words asked for a cloud border get a border to draw it with: None turns to Border only, White to White with border. */
+export function borderedGeom<G extends Shape["geom"]>(geom: G): G {
+  if ((geom.kind !== "text" && geom.kind !== "callout") || textBordered(geom)) return geom;
+  return { ...geom, background: textBackgroundOf(geom) === "white" ? "border" : "outline" };
 }
 
 function isTextShape(shape: Shape): boolean {

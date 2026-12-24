@@ -1,4 +1,4 @@
-import { cloudFrame, drawsCloud } from "./cloud-border.ts";
+import { cloudFrame, marksRevision } from "./cloud-border.ts";
 import { cleanRevision } from "./cloud-delta.ts";
 import type { Device } from "./device.ts";
 import type { Point } from "./geom.ts";
@@ -130,7 +130,7 @@ export function uncloudedNewDevices(host: Host): NewDeviceClouds[] {
   const issued = new Set((host.issues ?? []).map((issue) => cleanRevision(issue.number)));
   return setSheets(host).flatMap((sheet) => {
     if (went.length > 0 && !went.includes(sheet.id)) return [];
-    const frames = sheet.shapes.filter((shape) => drawsCloud(shape) && !(shape.revision && issued.has(cleanRevision(shape.revision)))).map((shape) => cloudFrame(shape)?.points ?? []).filter((frame) => frame.length > 0);
+    const frames = sheet.shapes.filter((shape) => marksRevision(shape) && !(shape.revision && issued.has(cleanRevision(shape.revision)))).map((shape) => cloudFrame(shape)?.points ?? []).filter((frame) => frame.length > 0);
     const all: { point: Point; kind: ChangeKind }[] = [
       ...fresh.flatMap((device) => (device.placement.kind === "placed" && device.placement.sheetId === sheet.id ? [{ point: { xIn: device.placement.xIn, yIn: device.placement.yIn }, kind: "new" as const }] : [])),
       ...edited.filter((item) => item.sheetId === sheet.id),

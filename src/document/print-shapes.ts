@@ -3,6 +3,7 @@ import { MATCH_LINE_WEIGHT_IN } from "./match-lines.ts";
 import type { PlanTextBox } from "./plan-text.ts";
 import { isLayerHidden, isShapeHidden } from "./layers.ts";
 import { markPoint } from "./pdf-mark-annots.ts";
+import { cloudFillPath, drawsCloud, isWords } from "./cloud-border.ts";
 import { textBackgroundOf, textBordered } from "./text-background.ts";
 import { lineStartIn, textCentered, textRegular, textSideOf, textSizeOf } from "./text-size.ts";
 import { HALO_COLOR } from "./halo.ts";
@@ -10,7 +11,7 @@ import { PLAN_CASING_IN, planNeedsCasing } from "./underlay-display.ts";
 import { viewportBoxInches, type Sheet } from "./sheet.ts";
 import { n, pageToPdf, pdfEscape, type PathPointIn, type PathSegmentIn, type PdfPageBuilder } from "./pdf-write.ts";
 import { paintLiftedImage, paintLiftedText } from "./print-lifted-text.ts";
-import { arcSegments, shapePrintPaths, type PrintPath } from "./print-shape-geometry.ts";
+import { arcSegments, cloudPrintPaths, shapePrintPaths, type PrintPath } from "./print-shape-geometry.ts";
 import { drawDimensions } from "./print-dimensions.ts";
 import { paintOsmCredit, paintShapeFill } from "./print-fill.ts";
 import { shapesUnderWalls } from "./fill-paint.ts";
@@ -121,14 +122,15 @@ function paintCloudDelta(page: PdfPageBuilder, shape: Shape, o: Offset): void {
 
 /**
  * A Shape's printed paths. A Text box or Callout outlines its box only for the
- * bordered backgrounds; the box outline is the last path.
+ * bordered backgrounds; the box outline is the last path. A clouded one is
+ * drawn with its words (paintWordsCloud).
  */
 function inkPaths(shape: Shape): PrintPath[] {
   const lettered = letterLayoutOf(shape);
   if (lettered) return lettered.runs.map((run) => ({ start: run[0]!, segments: run.slice(1).map((to) => ({ kind: "L" as const, to })), closed: false, paint: "stroke" as const }));
   const paths = shapePrintPaths(shape);
   const geom = shape.geom;
-  if ((geom.kind === "text" || geom.kind === "callout") && !textBordered(geom)) {
+  if ((geom.kind === "text" || geom.kind === "callout") && (!textBordered(geom) || drawsCloud(shape))) {
     return paths.slice(0, -1);
   }
   return paths;
@@ -157,6 +159,11 @@ function paintCasings(page: PdfPageBuilder, shapes: readonly Shape[], o: Offset)
         const segments = path.segments.map((seg) => shiftSegment(seg, o));
         page.pathIn(shift(path.start, o), segments, path.paint === "fill" ? "b" : path.closed ? "s" : "S");
       }
+      if (isWords(shape) && drawsCloud(shape)) {
+        turnTextBox(page.save(), shape, o);
+        for (const path of cloudPrintPaths(shape)) page.pathIn(shift(path.start, o), path.segments.map((seg) => shiftSegment(seg, o)), "S");
+        page.restore();
+      }
     });
   }
   page.restore();
@@ -180,6 +187,22 @@ function turnTextBox(page: PdfPageBuilder, shape: Shape, o: Offset): void {
   page.raw(`${[cos, sin, -sin, cos, at.x - at.x * cos + at.y * sin, at.y - at.x * sin - at.y * cos].map((v) => v.toFixed(6)).join(" ")} cm`);
 }
 
+/**
+ * The cloud round a Text box or a Callout's words, as in Survey: white inside the bumps unless the
+ * plan shows through, then the line. It goes with the words, over the Devices, so the white never
+ * covers the bumps.
+ */
+function paintWordsCloud(page: PdfPageBuilder, shape: Shape, o: Offset, white: boolean): void {
+  const run = white ? cloudFillPath(shape) : null;
+  if (run) page.fillRgb(SHAPE_TEXT_FILL).pathIn(shift(run.start, o), run.segments.map((seg) => shiftSegment(seg, o)), "f");
+  const alpha = shape.stroke.opacity !== undefined && shape.stroke.opacity < 1 ? shape.stroke.opacity : null;
+  page.save();
+  if (alpha !== null) page.strokeAlpha(alpha);
+  page.roundStroke().strokeRgb(shape.stroke.color).lineWidthIn(shape.stroke.weightIn);
+  for (const path of cloudPrintPaths(shape)) paintPath(page, path, shape, o);
+  page.dashIn([]).restore();
+}
+
 function paintTextBox(page: PdfPageBuilder, shape: Shape, o: Offset): void {
   const geom = shape.geom;
   if (geom.kind !== "text" && geom.kind !== "callout") {
@@ -194,7 +217,9 @@ function paintTextBox(page: PdfPageBuilder, shape: Shape, o: Offset): void {
   const background = textBackgroundOf(geom);
   page.save();
   turnTextBox(page, shape, o);
-  if (background === "white" || background === "border") {
+  if (drawsCloud(shape)) {
+    paintWordsCloud(page, shape, o, background === "border");
+  } else if (background === "white" || background === "border") {
     // A bordered box's fill stops at the middle of its line: painted to the box's edge it covered the inner half of
     // the 0.5 pt border, and a viewer at 150 dpi then dropped the top and left sides (South Amboy's "MDF (3)").
     const half = background === "border" ? Math.min(shape.stroke.weightIn / 2, geom.widthIn / 2, geom.heightIn / 2) : 0;

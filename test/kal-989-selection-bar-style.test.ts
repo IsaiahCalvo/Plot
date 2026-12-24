@@ -21,9 +21,11 @@ describe("the selection bar holds what Survey's does (KAL-989)", () => {
     expect(styleFactsOf([])).toBeNull();
   });
 
-  it("gives words their size and bold, and no line of their own", () => {
+  it("gives words their size and bold, and a line only while their box has a border", () => {
     const text = styleFactsOf([words("t")])!;
-    expect(text.line).toBeUndefined();
+    expect(text.line).toMatchObject({ canCloud: true });
+    const bare = words("t");
+    expect(styleFactsOf([{ ...bare, geom: { ...bare.geom, background: "none" } } as Shape])!.line).toBeUndefined();
     expect(text.text?.bold).toBe(false);
   });
 

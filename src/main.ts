@@ -406,7 +406,7 @@ import {
 import { isPaintTool, paintForTool, trackingSettings, withToolPaint } from "./document/tool-settings.ts";
 import { setTracking } from "./sheet/tracking-ui.ts";
 import type { FillStyle } from "./document/fill-style.ts";
-import type { TextBackground } from "./document/text-background.ts";
+import { hasBorder, type TextBackground } from "./document/text-background.ts";
 import { DEFAULT_TEXT_SIZE_PT, firstTextSizePt, textSideOf } from "./document/text-size.ts";
 import type { TextLook } from "./document/text-look.ts";
 import { shapeTextHeightIn } from "./document/print-text.ts";
@@ -11035,6 +11035,7 @@ function drawAction(commit: ShapeCommit, sheetId: string): PlotAction {
       text: commit.text ?? "",
       stroke: commit.stroke,
       ...nextBackground("text"),
+      ...nextCloud("text"),
       ...nextLook("text"),
       sizePt: nextTextSize("text", sheetId),
     };
@@ -11053,6 +11054,7 @@ function drawAction(commit: ShapeCommit, sheetId: string): PlotAction {
       text: commit.text ?? "",
       stroke: commit.stroke,
       ...nextBackground("callout"),
+      ...nextCloud("callout"),
       ...nextLook("callout"),
       sizePt: nextTextSize("callout", sheetId),
     };
@@ -11093,6 +11095,12 @@ function nextTextSize(tool: "text" | "callout", sheetId?: string): number {
 function nextLook(tool: "text" | "callout"): { look?: TextLook } {
   const { bold, align } = paintForTool(toolSettings(), tool);
   return bold || align ? { look: { ...(bold ? { weight: "bold" as const } : {}), ...(align ? { align } : {}) } } : {};
+}
+
+/** The cloud border a new Text box or Callout gets, when that tool has one and a border to draw it with. */
+function nextCloud(tool: "text" | "callout"): { border?: "cloud" } {
+  const { border, background } = paintForTool(toolSettings(), tool);
+  return border === "cloud" && hasBorder(background) ? { border } : {};
 }
 
 /** The background a new Text box or Callout gets: the one that tool last used, when not the default. */

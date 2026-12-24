@@ -275,6 +275,8 @@ export function openTextEditor(input: {
   node.addEventListener("pointerdown", (event) => event.stopPropagation());
   live = { node, field, shapeId: input.shapeId ?? null, seed: input.seed, onCommit: input.onCommit, onCancel: input.onCancel ?? (() => {}), onEmpty: input.onEmpty ?? null, singleLine: input.singleLine === true };
   hideOriginal(live.shapeId);
+  // A cloud stays round the words while they change, as a plain border does.
+  if (live.shapeId && document.querySelector(`[data-text-shape="${CSS.escape(live.shapeId)}"][data-cloud]`)) node.dataset.cloud = "";
   fit(field);
   if (!screen && !input.singleLine) addTicks(node);
   field.focus({ preventScroll: true });

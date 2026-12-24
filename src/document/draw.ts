@@ -1,9 +1,9 @@
 import { isShapeLocked } from "./mark-facts.ts";
 import { textGeomWithLook, type TextLook } from "./text-look.ts";
 import { parseBulges } from "./polyline-arcs.ts";
-import { parseTextBackground, type TextBackground } from "./text-background.ts";
+import { borderedGeom, parseTextBackground, type TextBackground } from "./text-background.ts";
 import { requireCloudSize } from "./cloud.ts";
-import { canCloud, drawsCloud } from "./cloud-border.ts";
+import { canCloud, CLOUD_REFUSAL, marksRevision } from "./cloud-border.ts";
 import { withCloudBump } from "./cloud-bump.ts";
 import { cleanRevision } from "./cloud-delta.ts";
 import { fitTextGeom } from "./print-text.ts";
@@ -334,10 +334,11 @@ export function setShapeStrokeOn(
     geom = { ...geom, heads: defaultHeads({ ...geom.heads, ...input.heads }) };
   }
   if (input.border === "cloud" && !canCloud(current)) {
-    throw new Error("Only a rectangle, a closed shape or an ellipse takes a cloud border.");
+    throw new Error(CLOUD_REFUSAL);
   }
   const { border: _old, ...rest } = current;
   const border = input.border === undefined ? current.border : input.border === "cloud" ? "cloud" : undefined;
+  if (input.border === "cloud") geom = borderedGeom(geom);
   return {
     ...sheet,
     shapes: sheet.shapes.map((shape) => (shape.id === current.id ? { ...rest, stroke, geom, ...(border ? { border } : {}) } : shape)),
@@ -436,7 +437,7 @@ export function setCloudRevisionOn(sheet: Sheet, input: { shapeId: string; revis
   refuseLocked(sheet, "restyle");
   const current = sheet.shapes.find((shape) => shape.id === input.shapeId);
   if (!current) throw new Error("That Annotation is not on this Page");
-  if (!drawsCloud(current)) throw new Error("Only a cloud shows a revision number.");
+  if (!marksRevision(current)) throw new Error("Only a cloud shows a revision number.");
   if (typeof input.revision === "string" && input.revision.trim().length > 4) {
     throw new Error("Type a revision number of 4 characters or fewer, like 2.");
   }

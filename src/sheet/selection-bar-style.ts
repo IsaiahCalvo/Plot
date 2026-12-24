@@ -5,7 +5,7 @@ import { DASH_PRESETS } from "../document/dash-presets.ts";
 import type { Shape, TextSide } from "../document/shapes.ts";
 import { quickColorsFor } from "../document/tool-settings.ts";
 import { installSwatchKeys, swatchGroupHtml } from "../shell/swatch-picker.ts";
-import { TEXT_BACKGROUNDS, textBackgroundOf, type TextBackground } from "../document/text-background.ts";
+import { TEXT_BACKGROUNDS, textBackgroundOf, textBordered, type TextBackground } from "../document/text-background.ts";
 import { weightInOf } from "../document/line-weight.ts";
 import { endsOf, type HeadChoice } from "../document/line-ends.ts";
 import { boldButtonHtml, sideButtonHtml } from "../shell/text-side.ts";
@@ -47,6 +47,7 @@ function common<T>(values: readonly T[]): T | null {
 }
 
 const isHatch = (shape: Shape): boolean => shape.geom.kind === "polyline" && shape.geom.region === "hatch";
+const noLine = (shape: Shape): boolean => shape.geom.kind === "text" && (!textBordered(shape.geom) || shape.geom.face !== undefined || placedWord(shape) === "Stamp");
 const holdsWords = (shape: Shape): boolean => shape.geom.kind === "text" || shape.geom.kind === "callout";
 
 /** What the bar's cards show: the pick, its look when it can be restyled, and who drew it. */
@@ -70,8 +71,8 @@ export function styleFactsOf(shapes: readonly Shape[]): StyleFacts | null {
     ids: shapes.map((shape) => shape.id),
     color: common(strokes.map((stroke) => stroke.color.toLowerCase())),
     opacity: common(strokes.map((stroke) => stroke.opacity ?? 1)),
-    // A Text box has no line of its own: its color is its words'.
-    ...(shapes.some((shape) => shape.geom.kind === "text") ? {} : { line: { weightIn: weight === null ? null : Number(weight), dash: common(shapes.map(styleKeyOf)), ...(shapes.every(takesCloudStyle) ? { canCloud: true } : {}), ...(shapes.every((shape) => shape.geom.kind === "cloud") ? { onlyCloud: true } : {}) } }),
+    // A Text box with no border has no line of its own: its color is its words'.
+    ...(shapes.some(noLine) ? {} : { line: { weightIn: weight === null ? null : Number(weight), dash: common(shapes.map(styleKeyOf)), ...(shapes.every(takesCloudStyle) ? { canCloud: true } : {}), ...(shapes.every((shape) => shape.geom.kind === "cloud") ? { onlyCloud: true } : {}) } }),
     ...(fills ? { fill: { ids: shapes.map((shape) => shape.id), color: common(fills.map((fill) => (fill.kind === "none" ? "none" : fill.color.toLowerCase()))) } } : {}),
     ...(words ? { text: { sizePt: common(words.map(textSizeOf)), bold: words.every((geom) => !textRegular(geom)), ...(words.some((geom) => geom.kind === "text" && geom.face) ? {} : { side: common(words.map(textSideOf)), background: common(words.map(textBackgroundOf)) }) } } : {}),
     ...(ends ? { ends: { start: common(ends.map((one) => one.start)), end: common(ends.map((one) => one.end)) } } : {}),

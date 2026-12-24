@@ -13,7 +13,7 @@ import { lookAttr, lookOf, sampleKind, toolStyleKey } from "./style-swatch.ts";
 import { installSwatchKeys, swatchGroupHtml } from "./swatch-picker.ts";
 import { installToolPaintListeners } from "./tool-paint-panel.ts";
 import { boldButtonHtml, nextSide, sideButtonHtml } from "./text-side.ts";
-import { TEXT_BACKGROUNDS } from "../document/text-background.ts";
+import { hasBorder, TEXT_BACKGROUNDS } from "../document/text-background.ts";
 import { tipAttrs } from "./tooltip.ts";
 
 /**
@@ -23,9 +23,11 @@ import { tipAttrs } from "./tooltip.ts";
  */
 
 /** The tools whose next annotation can have a cloud for a border. */
-export const CLOUD_BORDER_TOOLS: readonly PaintTool[] = ["rectangle", "circle", "polygon"];
-/** Ink has no line style, and words have no line at all. */
-const NO_STYLE: readonly PaintTool[] = ["pen", "highlighter", "freehand", "text"];
+export const CLOUD_BORDER_TOOLS: readonly PaintTool[] = ["rectangle", "circle", "polygon", "text", "callout"];
+/** Ink has no line style. */
+const NO_STYLE: readonly PaintTool[] = ["pen", "highlighter", "freehand"];
+/** A Text box with no border has no line to weigh or style. A Callout always has its leader. */
+const noLine = (tool: PaintTool, paint: ToolPaint): boolean => tool === "text" && !hasBorder(paint.background);
 
 const RULE = `<span class="seg-rule" aria-hidden="true"></span>`;
 
@@ -68,7 +70,7 @@ export function styleRowHtml(tool: string): string {
   const bump = tool === "cloud" || style === "cloud"
     ? `<label class="set-bump" ${tipAttrs("Cloud bump size", null).replace(/ ?aria-label="[^"]*"/, "")}>Bump${bumpFieldHtml(bumpLevel(withCloudBump(stroke)), target)}</label>`
     : "";
-  return `<div class="command-card style-row" data-style-row role="group" aria-label="Settings">${ring}${RULE}${tool === "text" ? "" : linePillHtml("weight", facts, target)}${linePillHtml("opacity", facts, target)}${NO_STYLE.includes(tool) ? "" : linePillHtml("style", facts, target)}${bump}${ends ? endsPillHtml(facts, target) : ""}${size}${words ? wordsHtml(tool, paint) : ""}</div>`;
+  return `<div class="command-card style-row" data-style-row role="group" aria-label="Settings">${ring}${RULE}${noLine(tool, paint) ? "" : linePillHtml("weight", facts, target)}${linePillHtml("opacity", facts, target)}${NO_STYLE.includes(tool) || noLine(tool, paint) ? "" : linePillHtml("style", facts, target)}${bump}${ends ? endsPillHtml(facts, target) : ""}${size}${words ? wordsHtml(tool, paint) : ""}</div>`;
 }
 
 /** Bold, the side the words keep to, and what sits behind them. */
