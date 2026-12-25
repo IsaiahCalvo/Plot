@@ -64,7 +64,12 @@ optional `media/*` and `library.json`. Plot reads `package.json` and the page PD
   - `wing`: kept on the Device when it is not its page's Wing. `location`: the Device's Location.
   - `building`, `floor`: the Device takes its page's. One that differs is listed in the notes.
   - `notes`, `mediaIds`: the notes become the Device's Description; its photos, audio and video stay with it.
-- `annotations[]`: Walkthru marks, drawn on the Field marks Layer. One Plot can't draw is counted in the notes.
+- `annotations[]`: Walkthru marks, drawn on the Field marks Layer. One Plot can't draw (a counter pin, a link,
+  a picture) is counted in the notes, one note a page. `style` is the mark's look in points (KAL-1000,
+  `src/document/walk-mark-look.ts`): width, opacity, dash, Fill, Hatch, arrowheads. Marks on words come with `boxes`, one a
+  line of words. A mark with no `style` is a plain red line. Plot writes `style` too when it sends a mark on.
+  Points count from the page before its `/Rotate` turn, as an item's do: Walkthru keeps a drawn mark on the page as it
+  shows, and turns it when it writes the file.
 - `job.note`: what the person wrote about the whole walk ("Work over spring break"). Plot has no place for job notes, so
   the review shows it, the job keeps it on the walk's record (`WalkRecord.note`), and Plot's own `.kvjob` carries it on to
   Survey as `job.note`. Sent again unchanged, it is not shown again.

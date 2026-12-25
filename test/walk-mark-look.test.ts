@@ -1,0 +1,100 @@
+import { describe, expect, it } from "vitest";
+import { kvjobPackage } from "../src/document/kvjob.ts";
+import { createProject } from "../src/document/model.ts";
+import { allSheets, drawingNumber } from "../src/document/sheet.ts";
+import type { Shape } from "../src/document/shapes.ts";
+import { landed, walkOf } from "./walk-kit.ts";
+
+/** KAL-1000: a walk's marks land in Plot with the look they had, and one note says what Plot can't draw. */
+const box = [{ x: 0.1, y: 0.1 }, { x: 0.3, y: 0.1 }, { x: 0.3, y: 0.2 }, { x: 0.1, y: 0.2 }];
+const words = { x: 0.1, y: 0.5, width: 0.2, height: 0.02 };
+const mark = (id: string, shape: string, extra: object = {}) => ({ kind: "markup", id, pageId: "P1", shape, points: box, color: "#e03131", ...extra });
+
+async function land(marks: readonly object[], turn = 0) {
+  const { document, plan } = await landed(createProject({ name: "Marks" }), await walkOf({ nodes: [], pages: [{ id: "a", turn }], marks }));
+  const sheet = allSheets(document).find((one) => one.suitePage)!;
+  return { document, plan, sheet, shape: (id: string) => sheet.shapes.find((one) => one.id === `field-mark-${id}`) as Shape };
+}
+
+const sentOn = (document: Parameters<typeof kvjobPackage>[0], sheet: { readonly id: string; readonly name: string }) =>
+  kvjobPackage(document, [{ title: `${drawingNumber(sheet.id)} ${sheet.name}`, widthPt: 2592, heightPt: 1728 }], "2026-12-24T12:00:00Z").annotations as unknown as { id?: string }[];
+
+describe("a walk's marks in Plot", () => {
+  it("keep their width, dashes, Fill, Hatch and arrowheads", async () => {
+    const { shape, sheet } = await land([
+      mark("thin", "rectangle", { style: { width: 1, opacity: 1, dash: "dashed" } }),
+      mark("wide", "rectangle", { style: { width: 4, opacity: 0.5, fill: "#ffd43b", fillOpacity: 0.4 } }),
+      mark("hatched", "rectangle", { style: { width: 1, hatch: "crosshatch" } }),
+      mark("arrow", "line", { points: box.slice(0, 2), style: { width: 1, startHead: "openCircle", endHead: "vShape" } }),
+      mark("old", "rectangle"),
+    ]);
+    const inPerPt = sheet.viewport.underlay!.placement.widthIn / 1224;
+    expect(shape("wide").stroke.weightIn).toBeCloseTo(4 * inPerPt, 5);
+    expect(shape("wide").stroke.opacity).toBe(0.5);
+    expect(shape("wide").fill).toEqual({ kind: "solid", color: "#ffd43b", opacity: 0.4 });
+    expect(shape("thin").stroke.dash).toEqual([expect.closeTo(6 * inPerPt, 5), expect.closeTo(4 * inPerPt, 5)]);
+    expect(shape("hatched").fill).toMatchObject({ kind: "hatch", pattern: "ANSI37", color: "#e03131" });
+    expect(shape("arrow").geom).toMatchObject({ kind: "arrow", heads: { start: true, end: true, startStyle: "openCircle", endStyle: "vShape" } });
+    // A file from before marks carried a look keeps the plain red line.
+    expect(shape("old").stroke).toEqual({ weightIn: 0.02, dash: [], color: "#e03131" });
+  });
+
+  it("draws the same width on a sheet saved sideways", async () => {
+    const { shape, sheet } = await land([mark("one", "rectangle", { style: { width: 4 } })], 90);
+    // Shown on its side, the page's 1224 points run down the plan.
+    expect(shape("one").stroke.weightIn).toBeCloseTo((4 * sheet.viewport.underlay!.placement.heightIn) / 1224, 5);
+  });
+
+  it("lays a highlight over its words, never as a pen line", async () => {
+    const { shape, document, sheet } = await land([
+      mark("hi", "highlight", { boxes: [words, { ...words, y: 0.54 }], color: "#ffd43b", style: { opacity: 1 } }),
+      mark("strike", "strikeout", { boxes: [words], style: { opacity: 1 } }),
+      mark("ink", "pen", { style: { width: 18, opacity: 0.4, highlighter: true } }),
+    ]);
+    for (const id of ["hi", "hi:line:1"]) {
+      expect(shape(id).geom).toMatchObject({ kind: "polyline", closed: true });
+      expect(shape(id).fill).toEqual({ kind: "solid", color: "#ffd43b", opacity: 0.5 });
+      expect(shape(id).stroke.opacity).toBe(0);
+    }
+    expect(shape("strike").geom.kind).toBe("line");
+    expect(shape("ink").stroke).toMatchObject({ opacity: 0.4, blend: "multiply" });
+
+    const sent = sentOn(document, sheet);
+    const byId = (id: string) => sent.find((one) => one.id === `field-mark-${id}`)!;
+    expect(byId("hi")).toMatchObject({ shape: "polygon", style: { opacity: 0, fill: "#ffd43b", fillOpacity: 0.5 } });
+    expect(byId("ink")).toMatchObject({ shape: "pen", style: { opacity: 0.4, highlighter: true } });
+  });
+
+  it("keeps words at their size, with a border only where they had one", async () => {
+    const { shape, sheet } = await land([
+      mark("note", "text", { points: [box[0]], box, text: "Pull box here", style: { fontSize: 14, bold: true } }),
+      mark("stamp", "text", { points: [box[0]], box, text: "REVISE", style: { fontSize: 14, align: "center", border: "#ff4f68", borderWidth: 2, dash: "dashed" } }),
+      mark("call", "callout", { points: [{ x: 0.5, y: 0.5 }, { x: 0.4, y: 0.3 }, { x: 0.3, y: 0.15 }], box, text: "Door 12", style: { fontSize: 14, border: "#e03131", borderWidth: 1, fill: "#ffffff" } }),
+    ]);
+    const plan = sheet.viewport.underlay!.placement;
+    const size = { sizePt: expect.closeTo((14 * plan.widthIn * 72) / 1224, 1), widthIn: expect.closeTo(0.2 * plan.widthIn, 3) };
+    expect(shape("note").geom).toMatchObject({ ...size, background: "none", align: "left" });
+    expect(shape("stamp").geom).toMatchObject({ ...size, background: "outline", align: "center", weight: "regular" });
+    expect(shape("call").geom).toMatchObject({ ...size, kind: "callout", background: "border" });
+  });
+
+  it("keeps a turned box, a turned round and a cloud drawn corner by corner", async () => {
+    const slant = [{ x: 0.2, y: 0.1 }, { x: 0.3, y: 0.2 }, { x: 0.2, y: 0.3 }, { x: 0.1, y: 0.2 }];
+    const round = Array.from({ length: 33 }, (_, i) => ({ x: 0.5 + 0.1 * Math.cos(i / 5), y: 0.5 + 0.05 * Math.sin(i / 5 + 0.5) }));
+    const { shape, document, sheet } = await land([
+      mark("box", "rectangle", { points: slant, rotationDeg: 45, style: { width: 1 } }),
+      mark("round", "ellipse", { points: round, style: { width: 1 } }),
+      mark("cloud", "cloud", { points: slant, outline: "polygon", style: { width: 1, cloud: 2 } }),
+    ]);
+    expect(shape("box").geom).toMatchObject({ kind: "polyline", closed: true });
+    expect((shape("round").geom as unknown as { points: unknown[] }).points).toHaveLength(33);
+    expect(shape("cloud")).toMatchObject({ border: "cloud", geom: { kind: "polyline", closed: true } });
+    expect(sentOn(document, sheet).find((one) => one.id === "field-mark-cloud")).toMatchObject({ shape: "polygon", style: { cloud: 2 } });
+  });
+
+  it("says in one note a page what it can't draw", async () => {
+    const { plan, shape } = await land([mark("a", "counter"), mark("b", "counter"), mark("c", "link"), mark("d", "rectangle")]);
+    expect(plan.notes.filter((note) => /mark|draw/.test(note))).toEqual(["Plot can't draw 2 counter pins and 1 link on B01, so they stay in Walkthru."]);
+    expect(shape("d")).toBeDefined();
+  });
+});

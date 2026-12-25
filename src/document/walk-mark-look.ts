@@ -1,0 +1,182 @@
+import { DEFAULT_HATCH } from "./hatch.ts";
+import { normalizeHex, SHAPE_HATCH_SCALE, type FillStyle } from "./fill-style.ts";
+import type { KvjobMarkup } from "./field-changes.ts";
+import { SHAPE_TEXT_PAD_X_IN, shapeTextHeightIn, widestWordBoxIn } from "./print-text.ts";
+import { type Arrowheads, defaultHeads, MAX_WEIGHT_IN, MIN_WEIGHT_IN, type HeadStyle, type Point, type Shape, type StrokeStyle } from "./shapes.ts";
+import { TEXT_KNOCKOUT_FILL, textBackgroundOf, textBordered } from "./text-background.ts";
+import { TEXT_SIZE_MAX_PT, TEXT_SIZE_MIN_PT } from "./text-size.ts";
+
+/**
+ * How a mark drawn in Walkthru looks: its width, dashes, Fill, ink and arrowheads, which the
+ * job file carries in `style` (KAL-1000). A file from before has no `style` and keeps the plain red line.
+ */
+
+type Fraction = { readonly x: number; readonly y: number };
+type Look = {
+  readonly width?: number; readonly opacity?: number; readonly dash?: string; readonly fill?: string; readonly fillOpacity?: number;
+  readonly hatch?: string; readonly highlighter?: boolean; readonly ink?: boolean; readonly startHead?: string; readonly endHead?: string;
+  readonly midpoint?: Fraction; readonly cloud?: number;
+  readonly fontSize?: number; readonly bold?: boolean; readonly align?: string; readonly border?: string; readonly borderWidth?: number;
+  readonly lineStep?: number; readonly padding?: number;
+};
+export type LookedMarkup = Omit<KvjobMarkup, "shape"> & {
+  readonly shape: KvjobMarkup["shape"] | "highlight" | "underline" | "strikeout" | "squiggly";
+  readonly style?: Look; readonly rotationDeg?: number; readonly outline?: string; readonly box?: readonly Fraction[]; readonly rings?: readonly (readonly Fraction[])[];
+  readonly boxes?: readonly { readonly x: number; readonly y: number; readonly width: number; readonly height: number }[];
+};
+
+/** Survey's dashes in points, on and off (src/utils/lineStyleOptions.js); a line over 2 pt stretches them. */
+const DASHES: Readonly<Record<string, readonly number[]>> = { dashed: [6, 4], dotted: [2, 4], longDash: [13, 6], dashDot: [11, 4, 2, 4] };
+/** The plain red line's width (markupShape in field-changes.ts). */
+const FIELD_MARK_WEIGHT_IN = 0.02;
+const HATCH_TURN: Readonly<Record<string, number>> = { "back-diagonal": 90 };
+const HEADS: Readonly<Record<string, HeadStyle>> = { solidTriangle: "solid", vShape: "vShape", openTriangle: "openTriangle", openCircle: "openCircle" };
+
+const share = (value: unknown, or: number) => (typeof value === "number" && Number.isFinite(value) ? Math.min(1, Math.max(0, value)) : or);
+const seeThrough = (opacity: number) => (opacity < 1 ? { opacity: Math.round(opacity * 100) / 100 } : {});
+
+/**
+ * The kind of Shape that holds the mark's own corners. A turned rectangle, a turned ellipse and a cloud
+ * drawn corner by corner would each come in as the upright box around them.
+ */
+export function markKind(mark: LookedMarkup): KvjobMarkup["shape"] {
+  const turned = Boolean(mark.rotationDeg) || mark.outline === "polygon";
+  const kind = mark.shape as KvjobMarkup["shape"];
+  return (turned && (kind === "rectangle" || kind === "cloud") && mark.points.length >= 4) || (kind === "ellipse" && mark.points.length > 8) ? "polygon" : kind;
+}
+
+/** A Text box or a Callout at its own size: the type, the box round it, and a border only where it had one. */
+function wordsLook(shape: Shape, mark: LookedMarkup, inPerPt: number, toPlan: (point: Fraction) => Point): Shape {
+  const { geom } = shape;
+  const { style: look, box } = mark;
+  if ((geom.kind !== "text" && geom.kind !== "callout") || !look?.fontSize) return shape;
+  const sizePt = Math.min(TEXT_SIZE_MAX_PT, Math.max(TEXT_SIZE_MIN_PT, look.fontSize * inPerPt * 72));
+  const corners = (box ?? []).map(toPlan);
+  if (corners.length < 4) return shape;
+  const [xs, ys] = [corners.map((point) => point.xIn), corners.map((point) => point.yIn)];
+  const origin = { xIn: Math.min(...xs), yIn: Math.min(...ys) };
+  const regular = !look.bold;
+  const widthIn = Math.max(Math.max(...xs) - origin.xIn, widestWordBoxIn(geom.text, sizePt, regular));
+  const heightIn = Math.max(Math.max(...ys) - origin.yIn, shapeTextHeightIn(geom.text, widthIn, sizePt, regular));
+  const { weight: _bold, ...rest } = geom;
+  const sized = {
+    ...rest, origin, widthIn, heightIn, sizePt, ...(regular ? { weight: "regular" as const } : {}),
+    background: look.border ? (look.fill ? "border" as const : "outline" as const) : look.fill ? "white" as const : "none" as const,
+    ...(geom.kind === "text" ? { align: look.align === "center" ? "center" as const : "left" as const } : {}),
+  };
+  return { ...shape, geom: sized as Shape["geom"] };
+}
+
+/** `inPerPt`: how many inches of the plan one point of the mark's own page covers. */
+export function markLook(shape: Shape, mark: LookedMarkup, inPerPt: number, toPlan: (point: Fraction) => Point): Shape {
+  const look = mark.style;
+  if (!look || typeof look !== "object") return shape;
+  const drawn = look.width ?? look.borderWidth;
+  const width = typeof drawn === "number" && drawn > 0 ? drawn : null;
+  const stroke: StrokeStyle = {
+    ...shape.stroke,
+    ...(width ? { weightIn: Math.min(MAX_WEIGHT_IN, Math.max(MIN_WEIGHT_IN, width * inPerPt)) } : {}),
+    ...(look.dash && DASHES[look.dash] ? { dash: DASHES[look.dash]!.map((run) => run * Math.max(1, (width ?? 1) / 2) * inPerPt) } : {}),
+    ...seeThrough(share(look.opacity, 1)),
+    ...(look.highlighter ? { blend: "multiply" as const } : {}),
+  };
+  if (shape.geom.kind === "text" || shape.geom.kind === "callout") return wordsLook({ ...shape, stroke }, mark, inPerPt, toPlan);
+  let { geom } = shape;
+  let fill: FillStyle | undefined;
+  const closed = geom.kind === "rectangle" || geom.kind === "cloud" || (geom.kind === "polyline" && geom.closed);
+  const fillColor = normalizeHex(look.fill);
+  if (closed && look.hatch) {
+    fill = { kind: "hatch", pattern: look.hatch === "crosshatch" ? "ANSI37" : DEFAULT_HATCH, color: stroke.color, scale: SHAPE_HATCH_SCALE, angleDeg: HATCH_TURN[look.hatch] ?? 0 };
+  } else if (closed && fillColor) fill = { kind: "solid", color: fillColor, ...seeThrough(share(look.fillOpacity, 1)) };
+  // Ink the eraser cut is an outline with its holes, already as wide as the ink was.
+  if (geom.kind === "polyline" && geom.closed && look.ink) {
+    const holes = (mark.rings ?? []).slice(1).map((ring) => ring.map(toPlan));
+    if (holes.length) geom = { ...geom, holes };
+    return { ...shape, geom, stroke: { ...stroke, weightIn: MIN_WEIGHT_IN, dash: [] }, ...(fill ? { fill } : {}) };
+  }
+  if (geom.kind === "line" || geom.kind === "arrow") {
+    const mid = look.midpoint && Number.isFinite(look.midpoint.x) && Number.isFinite(look.midpoint.y) ? toPlan(look.midpoint) : geom.mid;
+    const [start, end] = [HEADS[look.startHead ?? ""], HEADS[look.endHead ?? ""]];
+    geom = start || end
+      ? { ...geom, kind: "arrow", mid, heads: { ...defaultHeads({ start: Boolean(start), end: Boolean(end) }), ...(start ? { startStyle: start } : {}), ...(end ? { endStyle: end } : {}) } }
+      : { ...geom, mid };
+  }
+  const cloud = mark.shape === "cloud" && geom.kind === "polyline" ? { border: "cloud" as const } : {};
+  return { ...shape, geom, stroke, ...(fill ? { fill } : {}), ...cloud };
+}
+
+function headsOf(heads: Arrowheads): Pick<Look, "startHead" | "endHead"> {
+  const name = (style: HeadStyle = "solid") => Object.keys(HEADS).find((one) => HEADS[one] === style)!;
+  return { ...(heads.start ? { startHead: name(heads.startStyle) } : {}), ...(heads.end ? { endHead: name(heads.endStyle) } : {}) };
+}
+
+const round = (value: number) => Math.round(value * 100) / 100;
+function dashName(dash: readonly number[]): string {
+  const [on = 0, off = 1] = dash;
+  return dash.length > 2 ? "dashDot" : on < off ? "dotted" : on > off * 2 ? "longDash" : "dashed";
+}
+
+/** A field mark's look on its way out to Survey, so what came in from a walk reads the same there. Undefined for the plain red line. */
+export function lookOf(shape: Shape, ptPerIn: number): Look | undefined {
+  const { stroke, fill, geom } = shape;
+  if (geom.kind === "text" || geom.kind === "callout") {
+    // Words with no size of their own, or a leader with no bend, go out as they always have.
+    if (geom.sizePt === undefined || (geom.kind === "callout" && !geom.knee)) return undefined;
+    const back = textBackgroundOf(geom);
+    return {
+      opacity: stroke.opacity ?? 1, fontSize: round((geom.sizePt / 72) * ptPerIn), lineStep: 1.25, padding: round(SHAPE_TEXT_PAD_X_IN * ptPerIn),
+      ...(geom.weight === "regular" ? {} : { bold: true }), ...(geom.kind === "text" && geom.align === "center" ? { align: "center" } : {}),
+      ...(textBordered(geom) ? { border: stroke.color, borderWidth: round(stroke.weightIn * ptPerIn), ...(stroke.dash.length ? { dash: dashName(stroke.dash) } : {}) } : {}),
+      ...(back === "white" || back === "border" ? { fill: TEXT_KNOCKOUT_FILL, fillOpacity: 1 } : {}),
+    };
+  }
+  if (stroke.weightIn === FIELD_MARK_WEIGHT_IN && !stroke.dash.length && stroke.opacity === undefined && !stroke.blend && (!fill || fill.kind === "none")) return undefined;
+  return {
+    width: round(stroke.weightIn * ptPerIn),
+    opacity: stroke.opacity ?? 1,
+    ...(stroke.dash.length ? { dash: dashName(stroke.dash) } : {}),
+    ...(geom.kind === "polyline" && geom.holes?.length ? { ink: true } : {}),
+    ...(shape.border === "cloud" || geom.kind === "cloud" ? { cloud: 2 } : {}),
+    ...(geom.kind === "arrow" ? headsOf(geom.heads) : {}),
+    ...(stroke.blend === "multiply" && geom.kind === "pen" ? { highlighter: true } : {}),
+    ...(fill?.kind === "solid" ? { fill: fill.color, fillOpacity: fill.opacity ?? 1 } : {}),
+    ...(fill?.kind === "hatch" ? { hatch: fill.pattern === "ANSI37" ? "crosshatch" : fill.angleDeg === 90 ? "back-diagonal" : "diagonal" } : {}),
+  };
+}
+
+/** A mark on words, a line of words at a time: a highlight lies over them see-through, the others are lines. Null for any other mark. */
+export function wordMarkShapes(base: Shape, mark: LookedMarkup, inPerPt: number, toPlan: (point: Fraction) => Point): Shape[] | null {
+  const { shape: kind, boxes } = mark;
+  if (kind !== "highlight" && kind !== "underline" && kind !== "strikeout" && kind !== "squiggly") return null;
+  return (boxes ?? []).flatMap((box, index): Shape[] => {
+    if (![box.x, box.y, box.width, box.height].every(Number.isFinite)) return [];
+    const at = (across: number, down: number) => toPlan({ x: box.x + box.width * across, y: box.y + box.height * down });
+    const id = index ? `${base.id}:line:${index}` : base.id;
+    const see = seeThrough(share(mark.style?.opacity, 1));
+    if (kind === "highlight") {
+      const geom = { kind: "polyline" as const, points: [at(0, 0), at(1, 0), at(1, 1), at(0, 1)], closed: true };
+      // The Fill has no blend of its own, so it is never solid over the words.
+      const opacity = Math.min(share(mark.style?.opacity, 0.5), 0.5);
+      return [{ ...base, id, geom, stroke: { ...base.stroke, weightIn: MIN_WEIGHT_IN, opacity: 0 }, fill: { kind: "solid" as const, color: base.stroke.color, opacity } }];
+    }
+    const down = kind === "strikeout" ? 0.55 : 0.95;
+    const stroke = { ...base.stroke, weightIn: Math.max(MIN_WEIGHT_IN, 1.2 * inPerPt), ...see };
+    if (kind !== "squiggly") return [{ ...base, id, stroke, geom: { kind: "line" as const, a: at(0, down), b: at(1, down), mid: null } }];
+    const steps = 24;
+    const points = Array.from({ length: steps + 1 }, (_, step) => at(step / steps, step % 2 ? 1 : 0.88));
+    return [{ ...base, id, stroke, geom: { kind: "polyline" as const, points, closed: false } }];
+  });
+}
+
+const NAMES: Readonly<Record<string, readonly [string, string]>> = { counter: ["counter pin", "counter pins"], link: ["link", "links"], image: ["picture", "pictures"] };
+
+/** What Plot can't draw of a page's marks, in one note a page. */
+export function marksLeftOutWords(kinds: readonly string[], page: string, app: string): string {
+  const words = Object.entries(NAMES).flatMap(([kind, [one, many]]) => {
+    const count = kinds.filter((entry) => entry === kind).length;
+    return count ? [`${count} ${count === 1 ? one : many}`] : [];
+  });
+  const list = words.length > 1 ? `${words.slice(0, -1).join(", ")} and ${words.at(-1)}` : words[0];
+  return `Plot can't draw ${list} on ${page}, so ${kinds.length === 1 ? "it stays" : "they stay"} in ${app}.`;
+}
+export const isKnownLeftOut = (kind: unknown): kind is string => typeof kind === "string" && kind in NAMES;
