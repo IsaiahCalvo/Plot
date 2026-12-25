@@ -159,7 +159,7 @@ export function annotatePrompt(tool: AnnotateTool): string {
     if (annotate.done.kind === "area") {
       return annotate.pieces.length > 1 ? "Area totaled. Keep as text, or measure the next area" : "Area measured. Keep as text, or measure the next area";
     }
-    return `${annotate.done.kind === "perimeter" ? "Perimeter" : "Distance"} measured. Keep as text or click to start again`;
+    return `${annotate.done.kind === "perimeter" ? "Perimeter" : "Length"} measured. Keep as text or click to start again`;
   }
   if (mode === "perimeter") {
     return annotate.points.length === 0 ? "Click inside a closed shape, or set the first point" : annotate.points.length < 3 ? "Set the next point" : "Set the next point, or the first point to close";

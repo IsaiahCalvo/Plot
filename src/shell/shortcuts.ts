@@ -2,6 +2,7 @@ import { closePhoneDrawer } from "./bind-chrome.ts";
 import { icon } from "./icons.ts";
 import { MARKER_KEY, TOOL_FACTS, TOOL_LETTERS, ZOOM_EXTENTS_ALIAS, ZOOM_PREVIOUS_ALIAS } from "./tool-labels.ts";
 import type { DeskTool } from "../sheet/draw-ui.ts";
+import { SELECT_MODES } from "../sheet/select-mode.ts";
 import { KEYMAP, keyCaps, matchesShortcut, MOD_TEXT, SAME_PRESS, SHIFT_TEXT, type ShortcutId } from "./keymap.ts";
 import { assignKey, canChange, chordOf, eventChord, isChanged, listenForKey, resetKey, type KeyInUse } from "./key-custom.ts";
 import { repaintApp } from "./contracts.ts";
@@ -39,7 +40,7 @@ function keys(id: ShortcutId, label: string = KEYMAP[id].label): Row {
 /** Survey's letters, Pan first as there: one press takes the tool. */
 function letterTools(): Row[] {
   const letters = Object.entries(TOOL_LETTERS).sort(([, a], [, b]) => Number(b === "pan") - Number(a === "pan"));
-  return letters.flatMap(([letter, tool]) => [[TOOL_FACTS[tool].label, [letter]] as const, ...(tool === "select" ? [keys("select-lasso"), keys("select-text")] : tool === "erase" ? [keys("erase-partial")] : [])]);
+  return letters.flatMap(([letter, tool]) => [[tool === "select" ? SELECT_MODES[0].label : TOOL_FACTS[tool].label, [letter]] as const, ...(tool === "select" ? [keys("select-lasso"), keys("select-text")] : tool === "erase" ? [keys("erase-partial")] : [])]);
 }
 
 const typed = (name: string): Way => ({ fixed: `${name}, then Enter` });

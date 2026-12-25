@@ -26,7 +26,7 @@ export type IconName =
   | "crosshair" | "draftingCompass" | "sort" | "crop" | "sparkle" | "users" | "user" | "bold" | "annotations"
   | "clipboard" | "clock" | "share" | "person" | "settings" | "logIn" | "logOut" | "link" | "stamp" | "stickyNote" | "rotateCcw" | "rotateCw" | "expandMenu" | "panelRight" | "toolbars" | "pin"
   // Survey's own glyphs for the tools and settings the two apps share (KAL-1001).
-  | "textBox" | "calloutBox" | "hyperlink" | "pageScale" | "tapeMeasure" | "curveSwitch" | "italic" | "underline" | "strike" | "eraserFull" | "eraserPartial"
+  | "textBox" | "calloutBox" | "hyperlink" | "pageScale" | "tapeMeasure" | "measureLength" | "measureArea" | "measurePerimeter" | "measureAngle" | "curveSwitch" | "italic" | "underline" | "strike" | "eraserFull" | "eraserPartial"
   // One icon for one thing (SUITE-RULES): each File and Share row has its own glyph (#755, #832).
   | "projectSettings" | "folderPlus" | "cloudDownload" | "cloudUpload" | "driveUpload" | "fieldChanges" | "importIn" | "sendSurvey" | "sendWalkthru" | "cable"
   | "filePdf" | "presentation" | "fileSpreadsheet" | "workflow" | "refresh" | "package" | "backup" | "fileCad"
@@ -171,6 +171,10 @@ const SYMBOLS: Readonly<Record<IconName, string>> = {
   hyperlink: `<path d="M8 12H16"/><path d="M9 8H6C3.79 8 2 9.79 2 12C2 14.21 3.79 16 6 16H9"/><path d="M15 8H18C20.21 8 22 9.79 22 12C22 14.21 20.21 16 18 16H15"/>`,
   pageScale: `<path d="m12.99 6.74 1.93 3.44"/><path d="M19.136 12a10 10 0 0 1-14.271 0"/><path d="m21 21-2.16-3.84"/><path d="m3 21 8.02-14.26"/><path d="M12 7a2 2 0 1 0 0-4 2 2 0 0 0 0 4Z"/>`,
   tapeMeasure: `<path d="M5 9.97873C5 11.095 6.79086 12 9 12V9.97873C9 8.98454 9 8.48745 8.60252 8.18419C8.20504 7.88092 7.811 7.99435 7.02292 8.22121C5.81469 8.56902 5 9.2258 5 9.97873Z"/><path d="M16 8.5C16 10.433 12.866 12 9 12C5.13401 12 2 10.433 2 8.5C2 6.567 5.13401 5 9 5C12.866 5 16 6.567 16 8.5Z"/><path d="M2 9V15.6667C2 17.5076 5.13401 19 9 19H20C20.9428 19 21.4142 19 21.7071 18.7071C22 18.4142 22 17.9428 22 17V14C22 13.0572 22 12.5858 21.7071 12.2929C21.4142 12 20.9428 12 20 12H9"/><path d="M18 19V17M14 19V17M10 19V17M6 18.5V16.5"/>`,
+  measureLength: `<path d="M2 8V4"/><path d="M22 6H2"/><path d="M22 8V4"/><path d="M6 15v-3"/><path d="M10 15v-3"/><path d="M14 15v-3"/><path d="M18 15v-3"/><path d="M4 12h16a2 2 0 0 1 2 2v4a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2v-4a2 2 0 0 1 2-2Z"/>`,
+  measureArea: `<path d="M4 4H20V20H4Z"/><path d="M8 16L16 8M8 12L12 8M12 16L16 12"/>`,
+  measurePerimeter: `<path d="M12 3.5L20 9V18.5H4V9Z"/><g fill="currentColor" stroke="none"><circle cx="12" cy="3.5" r="1.5"/><circle cx="20" cy="18.5" r="1.5"/><circle cx="4" cy="18.5" r="1.5"/></g>`,
+  measureAngle: `<path d="M3 3v16a2 2 0 0 0 2 2h16"/><path d="M3 11a10 10 0 0 1 10 10"/>`,
   curveSwitch: `<path d="M6.2 15.4C9 6.5 15 17.5 17.8 8.6"/><circle cx="5" cy="17.5" r="2"/><circle cx="19" cy="6.5" r="2"/>`,
   italic: `<path d="M19 4h-9"/><path d="M14 20H5"/><path d="M15 4 9 20"/>`,
   underline: `<path d="M6 4v6a6 6 0 0 0 12 0V4"/><path d="M4 20h16"/>`,

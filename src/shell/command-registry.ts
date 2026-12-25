@@ -131,9 +131,9 @@ export function allCommands(): Command[] {
     { id: "tool:dimension-radius", label: "Radius dimension", icon: "dimension", key: "DRA", alias: "DIMRADIUS", words: "radius circle arc dimension", run: () => startDimensionKind("radius"), enabled: () => armTool.peek() !== null },
     { id: "tool:dimension-diameter", label: "Diameter dimension", icon: "dimension", key: "DDI", alias: "DIMDIAMETER", words: "diameter circle arc dimension", run: () => startDimensionKind("diameter"), enabled: () => armTool.peek() !== null },
     { id: "tool:dimension-baseline", label: "Baseline dimension", icon: "dimension", key: "DBA", alias: "DIMBASELINE", words: "baseline stacked dimension from first point", run: () => startDimensionRun("baseline"), enabled: () => armTool.peek() !== null },
-    { id: "measure:length", label: "Measure a length", icon: "tapeMeasure", key: keyText("measure-length"), words: "distance", run: () => startMeasure("distance"), enabled: () => armTool.peek() !== null },
-    { id: "measure:perimeter", label: "Measure a perimeter", icon: "tapeMeasure", key: keyText("measure-perimeter"), words: "way round outline", run: () => startMeasure("perimeter"), enabled: () => armTool.peek() !== null },
-    { id: "measure:area", label: "Measure an area", icon: "tapeMeasure", key: keyText("measure-area"), words: "square feet", run: () => startMeasure("area"), enabled: () => armTool.peek() !== null },
+    { id: "measure:length", label: "Measure a length", icon: "measureLength", key: keyText("measure-length"), words: "distance", run: () => startMeasure("distance"), enabled: () => armTool.peek() !== null },
+    { id: "measure:perimeter", label: "Measure a perimeter", icon: "measurePerimeter", key: keyText("measure-perimeter"), words: "way round outline", run: () => startMeasure("perimeter"), enabled: () => armTool.peek() !== null },
+    { id: "measure:area", label: "Measure an area", icon: "measureArea", key: keyText("measure-area"), words: "square feet", run: () => startMeasure("area"), enabled: () => armTool.peek() !== null },
     // AutoCAD's single object snaps, typed at a point prompt: END, MID, INT ... for the next point only.
     ...SNAP_OVERRIDES.map((o): Command => ({
       id: `snap-override:${o.kind}`,

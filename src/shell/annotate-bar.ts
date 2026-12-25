@@ -1,6 +1,6 @@
 import { annotate, annotateModes, annotatePrompt, type AnnotateTool } from "../sheet/annotate-state.ts";
 import { chromeState } from "./chrome-state.ts";
-import { icon } from "./icons.ts";
+import { icon, type IconName } from "./icons.ts";
 import { TOOL_FACTS } from "./tool-labels.ts";
 import { keyText } from "./keymap.ts";
 
@@ -8,8 +8,8 @@ import { keyText } from "./keymap.ts";
  * The command bar for Dimension and Measure, on the same cards as every other
  * command (Rayon §4): one argument pill above-left, the mode toggles above-right,
  * the prompt bar with Done below. Dimension adds Rayon's Single / Chained,
- * AutoCAD's Baseline, and Plot's Linear / Aligned; Measure has Distance /
- * Area / Angle / Quick (AutoCAD MEASUREGEOM), Add / Subtract for an Area
+ * AutoCAD's Baseline, and Plot's Linear / Aligned; Measure has Survey's
+ * Length / Perimeter / Area / Angle, with its icons, and Quick (AutoCAD MEASUREGEOM), Add / Subtract for an Area
  * total, and a Keep as text.
  *
  * `dimension-ui.ts` binds everything here by its `data-annot-*` names and
@@ -56,6 +56,9 @@ const MEASURE_TIPS: Readonly<Record<string, string>> = {
   subtract: "Take the next area off the total",
 };
 
+/** Survey's icon beside the word, as in its Measure menu. Quick is Plot's own and has none. */
+const MEASURE_ICONS: Readonly<Record<string, IconName>> = { distance: "measureLength", area: "measureArea", perimeter: "measurePerimeter", angle: "measureAngle" };
+
 /** The three other kinds of Dimension, each AutoCAD's own command. */
 const KIND_TIPS: Readonly<Record<string, string>> = {
   angle: "Angle: click two lines, or set a corner and two points",
@@ -67,8 +70,10 @@ function seg(attr: string, label: string, items: readonly [string, string, boole
   const buttons = items
     .map(([value, text, on, key]) => {
       const tipKey = key ? ` data-tip-key="${esc(key)}"` : "";
-      const face = GLYPHS[value] ? glyph(value) : esc(text);
-      const cls = GLYPHS[value] ? "seg-item is-glyph" : "seg-item";
+      const measure = attr === "data-annot-measure";
+      const drawn = !measure && GLYPHS[value] !== undefined;
+      const face = drawn ? glyph(value) : `${measure && MEASURE_ICONS[value] ? icon(MEASURE_ICONS[value]!) : ""}${esc(text)}`;
+      const cls = drawn ? "seg-item is-glyph" : "seg-item";
       const tip = attr === "data-annot-kind" ? (KIND_TIPS[value] ?? text) : attr === "data-annot-measure" || attr === "data-annot-sign" ? (MEASURE_TIPS[value] ?? text) : text;
       return `<button type="button" class="${cls}" ${attr}="${value}" aria-pressed="${on}" aria-label="${esc(text)}" data-tip="${esc(tip)}"${tipKey}>${face}</button>`;
     })
@@ -83,7 +88,7 @@ function modesHtml(tool: AnnotateTool): string {
     const m = annotateModes.measure;
     const s = annotateModes.areaSign;
     const modes = seg("data-annot-measure", "Measure", [
-      ["distance", "Distance", m === "distance", keyText("measure-length")],
+      ["distance", "Length", m === "distance", keyText("measure-length")],
       ["perimeter", "Perimeter", m === "perimeter", keyText("measure-perimeter")],
       ["area", "Area", m === "area", keyText("measure-area")],
       ["angle", "Angle", m === "angle"],
