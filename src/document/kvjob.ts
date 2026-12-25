@@ -234,6 +234,8 @@ export function markupGeometry(geom: Shape["geom"]): { shape: KvjobMarkup["shape
     case "rectangle":
     case "cloud":
       return { shape: geom.kind, points: [geom.a, geom.b] };
+    case "dimension":
+      return geom.measure ? undefined : { shape: "line", points: [geom.a, geom.b], ...(geom.words ? { text: geom.words } : {}) };
     case "polyline":
       return { shape: geom.closed ? "polygon" : "polyline", points: geom.points };
     case "pen":

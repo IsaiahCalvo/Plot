@@ -69,7 +69,10 @@ optional `media/*` and `library.json`. Plot reads `package.json` and the page PD
   `src/document/walk-mark-look.ts`): width, opacity, dash, Fill, Hatch, arrowheads. Marks on words come with `boxes`, one a
   line of words. A mark with no `style` is a plain red line. Plot writes `style` too when it sends a mark on.
   Points count from the page before its `/Rotate` turn, as an item's do: Walkthru keeps a drawn mark on the page as it
-  shows, and turns it when it writes the file.
+  shows, and turns it when it writes the file. `boxes` are upright on that page; the way the words run is the way
+  `points` go, from their top left along their top.
+  A measurement has `measure` and `reading`, the words it shows in Walkthru. Plot draws a length as a Dimension and puts
+  any other reading in the middle of the mark. The words are the walk's own: Plot never works them out again.
 - `job.note`: what the person wrote about the whole walk ("Work over spring break"). Plot has no place for job notes, so
   the review shows it, the job keeps it on the walk's record (`WalkRecord.note`), and Plot's own `.kvjob` carries it on to
   Survey as `job.note`. Sent again unchanged, it is not shown again.

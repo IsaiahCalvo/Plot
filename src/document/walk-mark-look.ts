@@ -2,6 +2,7 @@ import { DEFAULT_HATCH } from "./hatch.ts";
 import { normalizeHex, SHAPE_HATCH_SCALE, type FillStyle } from "./fill-style.ts";
 import type { KvjobMarkup } from "./field-changes.ts";
 import { SHAPE_TEXT_PAD_X_IN, shapeTextHeightIn, widestWordBoxIn } from "./print-text.ts";
+import { cleanDimensionWords, DEFAULT_DIMENSION_STYLE, DIMENSION_WEIGHT_IN } from "./dimension.ts";
 import { type Arrowheads, defaultHeads, MAX_WEIGHT_IN, MIN_WEIGHT_IN, type HeadStyle, type Point, type Shape, type StrokeStyle } from "./shapes.ts";
 import { TEXT_KNOCKOUT_FILL, textBackgroundOf, textBordered } from "./text-background.ts";
 import { TEXT_SIZE_MAX_PT, TEXT_SIZE_MIN_PT } from "./text-size.ts";
@@ -23,6 +24,9 @@ export type LookedMarkup = Omit<KvjobMarkup, "shape"> & {
   readonly shape: KvjobMarkup["shape"] | "highlight" | "underline" | "strikeout" | "squiggly";
   readonly style?: Look; readonly rotationDeg?: number; readonly outline?: string; readonly box?: readonly Fraction[]; readonly rings?: readonly (readonly Fraction[])[];
   readonly boxes?: readonly { readonly x: number; readonly y: number; readonly width: number; readonly height: number }[];
+  /** A measurement, and what it says in Walkthru, at the scale it was drawn at ("12'-6\""). */
+  readonly measure?: { readonly kind?: string; readonly dim?: { readonly leader?: number; readonly size?: number } };
+  readonly reading?: string;
 };
 
 /** Survey's dashes in points, on and off (src/utils/lineStyleOptions.js); a line over 2 pt stretches them. */
@@ -144,13 +148,28 @@ export function lookOf(shape: Shape, ptPerIn: number): Look | undefined {
   };
 }
 
+/**
+ * Quarter turns the words run clockwise from left to right. The boxes are upright on the page before its /Rotate, where a
+ * sideways page's words run up or down. The mark's points still start at the words' own top left and run along their top.
+ */
+function wordTurns(points: readonly Fraction[] | undefined): number {
+  const [from, to] = points ?? [];
+  if (!from || !to || points!.length < 4) return 0;
+  const [across, down] = [to.x - from.x, to.y - from.y];
+  return Math.abs(across) >= Math.abs(down) ? (across < 0 ? 2 : 0) : down > 0 ? 1 : 3;
+}
+
 /** A mark on words, a line of words at a time: a highlight lies over them see-through, the others are lines. Null for any other mark. */
 export function wordMarkShapes(base: Shape, mark: LookedMarkup, inPerPt: number, toPlan: (point: Fraction) => Point): Shape[] | null {
   const { shape: kind, boxes } = mark;
   if (kind !== "highlight" && kind !== "underline" && kind !== "strikeout" && kind !== "squiggly") return null;
+  const turns = wordTurns(mark.points);
   return (boxes ?? []).flatMap((box, index): Shape[] => {
     if (![box.x, box.y, box.width, box.height].every(Number.isFinite)) return [];
-    const at = (across: number, down: number) => toPlan({ x: box.x + box.width * across, y: box.y + box.height * down });
+    const at = (across: number, down: number) => {
+      const [x, y] = ([[across, down], [1 - down, across], [1 - across, 1 - down], [down, 1 - across]] as const)[turns]!;
+      return toPlan({ x: box.x + box.width * x, y: box.y + box.height * y });
+    };
     const id = index ? `${base.id}:line:${index}` : base.id;
     const see = seeThrough(share(mark.style?.opacity, 1));
     if (kind === "highlight") {
@@ -166,6 +185,36 @@ export function wordMarkShapes(base: Shape, mark: LookedMarkup, inPerPt: number,
     const points = Array.from({ length: steps + 1 }, (_, step) => at(step / steps, step % 2 ? 1 : 0.88));
     return [{ ...base, id, stroke, geom: { kind: "polyline" as const, points, closed: false } }];
   });
+}
+
+/** Survey's own dimension line (src/utils/measure/dimensionLine.js), in points. */
+const DIMENSION_LEADER_PT = 15.31;
+const DIMENSION_CAPTION_PT = 9;
+
+/**
+ * A measurement with what it says: a length is a Dimension, any other the mark and its words in the middle.
+ * The words are the walk's own, so a Sheet at another scale never changes a number read on site.
+ */
+export function measureShapes(shape: Shape, mark: LookedMarkup, inPerPt: number): Shape[] {
+  const words = cleanDimensionWords(mark.reading)?.replaceAll("<>", "");
+  if (!mark.measure || !words) return [shape];
+  const { geom } = shape;
+  const { leader, size } = mark.measure.dim ?? {};
+  const textPt = Math.min(TEXT_SIZE_MAX_PT, Math.max(TEXT_SIZE_MIN_PT, (typeof size === "number" && size > 0 ? size : DIMENSION_CAPTION_PT) * inPerPt * 72));
+  if (mark.measure.kind === "length" && (geom.kind === "line" || geom.kind === "arrow")) {
+    const offsetIn = (typeof leader === "number" && Number.isFinite(leader) ? leader : DIMENSION_LEADER_PT) * inPerPt;
+    // A Dimension keeps its own thin line: the arrowheads and the gap under the words are cut for it.
+    return [{ ...shape, stroke: { ...shape.stroke, dash: [], weightIn: DIMENSION_WEIGHT_IN }, geom: { kind: "dimension", a: geom.a, b: geom.b, angleRad: null, offsetIn, textPt, ends: "arrow", roundIn: DEFAULT_DIMENSION_STYLE.roundIn, aLink: null, bLink: null, words } }];
+  }
+  if (geom.kind !== "polyline" || !geom.points.length) return [shape];
+  // An angle reads at its corner; the rest read in the middle.
+  const at = mark.measure.kind === "angle" ? [geom.points[1] ?? geom.points[0]!] : geom.points;
+  const middle = (axis: "xIn" | "yIn") => at.reduce((sum, point) => sum + point[axis], 0) / at.length;
+  const widthIn = widestWordBoxIn(words.replaceAll(" ", "0"), textPt, true);
+  const heightIn = shapeTextHeightIn(words, widthIn, textPt, true);
+  const origin = { xIn: middle("xIn") - widthIn / 2, yIn: middle("yIn") - heightIn / 2 };
+  const { fill: _fill, border: _border, ...plain } = shape;
+  return [shape, { ...plain, id: `${shape.id}:reading`, stroke: { ...shape.stroke, dash: [], weightIn: MIN_WEIGHT_IN }, geom: { kind: "text", origin, widthIn, heightIn, text: words, sizePt: textPt, weight: "regular", align: "center", background: "white" } }];
 }
 
 const NAMES: Readonly<Record<string, readonly [string, string]>> = { counter: ["counter pin", "counter pins"], link: ["link", "links"], image: ["picture", "pictures"] };
