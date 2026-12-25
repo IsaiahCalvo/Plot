@@ -331,7 +331,10 @@ export function drawShapes(page: PdfPageBuilder, sheet: Sheet, part: "all" | "st
           return;
         }
         if (shape.geom.kind === "image") {
+          const see = shape.stroke.opacity ?? 1;
+          if (see < 1) page.save().fillAlpha(see);
           paintLiftedImage(page, shape.geom, o.dx, o.dy, shape.turnDeg ?? 0);
+          if (see < 1) page.restore().roundStroke();
           return;
         }
         // A match line saved at the old 0.03 in weight prints at today's 1 pt, as Schneider's do.

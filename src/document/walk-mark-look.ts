@@ -25,14 +25,24 @@ type Look = {
   readonly italic?: boolean; readonly underline?: boolean; readonly strike?: boolean;
   /** Pro or Calligraphy, and the share of the width at each point. */
   readonly penType?: string; readonly penWidths?: readonly number[];
+  /** A Hyperlink's line: box, dashed, underline or none. */
+  readonly link?: string;
 };
 export type LookedMarkup = Omit<KvjobMarkup, "shape"> & {
-  readonly shape: KvjobMarkup["shape"] | "highlight" | "underline" | "strikeout" | "squiggly";
+  readonly shape: KvjobMarkup["shape"] | "highlight" | "underline" | "strikeout" | "squiggly" | "link" | "image";
   readonly style?: Look; readonly rotationDeg?: number; readonly outline?: string; readonly box?: readonly Fraction[]; readonly rings?: readonly (readonly Fraction[])[];
   readonly boxes?: readonly { readonly x: number; readonly y: number; readonly width: number; readonly height: number }[];
   /** A measurement, and what it says in Walkthru, at the scale it was drawn at ("12'-6\""). */
   readonly measure?: { readonly kind?: string; readonly dim?: { readonly leader?: number; readonly size?: number } };
   readonly reading?: string;
+  /** A Hyperlink's target. An area is a share of its page before that page's /Rotate, as points are. */
+  readonly link?: { readonly kind: "url"; readonly href: string } | { readonly kind: "page"; readonly pageId: string }
+    | { readonly kind: "area"; readonly pageId: string; readonly rect: { readonly x: number; readonly y: number; readonly width: number; readonly height: number } };
+  /** A picture: its bytes in a data URL, and its size in pixels. */
+  readonly image?: { readonly src?: string; readonly width?: number; readonly height?: number };
+  /** The recording an audio note plays. Its picture is the microphone. */
+  readonly audio?: object;
+  readonly note?: string; readonly subject?: string;
 };
 
 /** Survey's dashes in points, on and off (src/utils/lineStyleOptions.js); a line over 2 pt stretches them. */
@@ -162,7 +172,7 @@ export function lookOf(shape: Shape, ptPerIn: number): Look | undefined {
       ...(back === "white" || back === "border" ? { fill: TEXT_KNOCKOUT_FILL, fillOpacity: 1 } : {}),
     };
   }
-  if (stroke.weightIn === FIELD_MARK_WEIGHT_IN && !stroke.dash.length && stroke.opacity === undefined && !stroke.blend && (!fill || fill.kind === "none") && !(geom.kind === "pen" && geom.pen)) return undefined;
+  if (!shape.link && stroke.weightIn === FIELD_MARK_WEIGHT_IN && !stroke.dash.length && stroke.opacity === undefined && !stroke.blend && (!fill || fill.kind === "none") && !(geom.kind === "pen" && geom.pen)) return undefined;
   return {
     width: round(stroke.weightIn * ptPerIn),
     opacity: stroke.opacity ?? 1,

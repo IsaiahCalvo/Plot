@@ -974,7 +974,8 @@ export function svgForShape(shape: Shape, px: number, selected: boolean, zoom = 
     const h = Math.abs(geom.b.yIn - geom.a.yIn) * px;
     const deg = shapeTurnDeg(shape);
     const tf = deg ? ` transform="rotate(${deg} ${x + w / 2} ${y + h / 2})"` : "";
-    visible = `<image class="shape-image" href="${liftedImageUrl(geom)}" x="${x}" y="${y}" width="${w}" height="${h}" preserveAspectRatio="none"${tf} />`;
+    const see = shape.stroke.opacity !== undefined && shape.stroke.opacity < 1 ? ` opacity="${shape.stroke.opacity}"` : "";
+    visible = `<image class="shape-image"${see} href="${liftedImageUrl(geom)}" x="${x}" y="${y}" width="${w}" height="${h}" preserveAspectRatio="none"${tf} />`;
     extras = `<rect ${hit} x="${x}" y="${y}" width="${w}" height="${h}"${tf} />`;
   } else if (geom.kind === "circle") {
     visible = `${shapeFillSvg(shape, px)}<circle ${attrs} cx="${geom.cx * px}" cy="${geom.cy * px}" r="${geom.r * px}" />`;

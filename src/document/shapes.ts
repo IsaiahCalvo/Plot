@@ -1435,7 +1435,7 @@ export function keepsTurn(geom: ShapeGeom): boolean {
 }
 
 /** Degrees in (-180, 180], or 0 when it is all but upright. */
-function normalTurn(deg: number): number {
+export function normalTurn(deg: number): number {
   let d = ((deg % 360) + 360) % 360;
   if (d > 180) d -= 360;
   return Math.abs(d) < 1e-6 ? 0 : Math.round(d * 1e6) / 1e6;
