@@ -552,7 +552,10 @@ export function fieldSuggestions(
       const normalized = (point: Fraction) => ({ xIn: point.x, yIn: point.y });
       const before = markupShape(sheet, page!, { ...mark, ...geometry, points: geometry.points.map(where!.toPage), color: existing.stroke.color }, id, normalized);
       const after = markupShape(sheet, page!, mark, id, normalized);
-      if (before && after && before.stroke.color.toLowerCase() === after.stroke.color.toLowerCase() && sameMarkup(before.geom, after.geom)) continue;
+      // A Text box can hold two colors, its words' and its border's, and Survey sends back one of them.
+      const ink = existing.geom.kind === "text" || existing.geom.kind === "callout" ? existing.geom.ink : undefined;
+      const recolored = ![existing.stroke.color, ink].some((color) => color?.toLowerCase() === shape.stroke.color.toLowerCase());
+      if (before && after && !recolored && sameMarkup(before.geom, after.geom)) continue;
       let geom = shape.geom;
       if (geom.kind === "text" && existing.geom.kind === "text") {
         geom = { ...existing.geom, origin: geom.origin, text: geom.text, widthIn: geom.widthIn, heightIn: geom.heightIn };
@@ -560,7 +563,8 @@ export function fieldSuggestions(
         const { knee: _previousKnee, ...previous } = existing.geom;
         geom = { ...previous, ...geom };
       }
-      const updated = { ...existing, geom, stroke: { ...existing.stroke, color: shape.stroke.color } };
+      if (recolored && ink && geom.kind === "text") geom = { ...geom, ink: shape.stroke.color };
+      const updated = { ...existing, geom, stroke: { ...existing.stroke, color: recolored && !(ink && geom.kind === "text") ? shape.stroke.color : existing.stroke.color } };
       push({ kind: "redline-update", sheetId: sheet.id, shape: updated, sheet: drawingNumber(sheet.id), words: `Edit red line on ${drawingNumber(sheet.id)}: ${mark.shape}` });
       continue;
     }

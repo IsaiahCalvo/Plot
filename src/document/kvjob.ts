@@ -163,7 +163,7 @@ export function kvjobPackage(document: PlotDocument, printed: readonly { readonl
       annotations.push({
         kind: "markup", id: shape.id, pageId: page.pageId, shape: geometry.shape,
         points: onPaper(geometry.points),
-        text: geometry.text, color: shape.stroke.color, ...(look ? { style: { ...look, ...(bend ? { midpoint: onPaper([bend])[0]! } : {}) } } : {}),
+        text: geometry.text, color: words?.ink ?? shape.stroke.color, ...(look ? { style: { ...look, ...(bend ? { midpoint: onPaper([bend])[0]! } : {}) } } : {}),
         ...(holes.length ? { rings: [geometry.points, ...holes].map(onPaper) } : {}),
         ...(look?.fontSize && words ? { box: onPaper([words.origin, { xIn: words.origin.xIn + words.widthIn, yIn: words.origin.yIn }, { xIn: words.origin.xIn + words.widthIn, yIn: words.origin.yIn + words.heightIn }, { xIn: words.origin.xIn, yIn: words.origin.yIn + words.heightIn }]) } : {}),
       });

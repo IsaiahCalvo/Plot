@@ -3,9 +3,12 @@ import { normalizeHex, SHAPE_HATCH_SCALE, type FillStyle } from "./fill-style.ts
 import type { KvjobMarkup } from "./field-changes.ts";
 import { SHAPE_TEXT_PAD_X_IN, shapeTextHeightIn, widestWordBoxIn } from "./print-text.ts";
 import { cleanDimensionWords, DEFAULT_DIMENSION_STYLE, DIMENSION_WEIGHT_IN } from "./dimension.ts";
-import { type Arrowheads, defaultHeads, MAX_WEIGHT_IN, MIN_WEIGHT_IN, type HeadStyle, type Point, type Shape, type StrokeStyle } from "./shapes.ts";
+import type { CalloutHead } from "./callout-head.ts";
+import { parseInk } from "./pen-type.ts";
+import { type Arrowheads, defaultHeads, isTextSide, MAX_WEIGHT_IN, MIN_WEIGHT_IN, type HeadStyle, type Point, type Shape, type StrokeStyle } from "./shapes.ts";
 import { TEXT_KNOCKOUT_FILL, textBackgroundOf, textBordered } from "./text-background.ts";
-import { TEXT_SIZE_MAX_PT, TEXT_SIZE_MIN_PT } from "./text-size.ts";
+import { TEXT_SIZE_MAX_PT, TEXT_SIZE_MIN_PT, textSideOf } from "./text-size.ts";
+import { parseWordMarks } from "./word-marks.ts";
 
 /**
  * How a mark drawn in Walkthru looks: its width, dashes, Fill, ink and arrowheads, which the
@@ -19,6 +22,9 @@ type Look = {
   readonly midpoint?: Fraction; readonly cloud?: number;
   readonly fontSize?: number; readonly bold?: boolean; readonly align?: string; readonly border?: string; readonly borderWidth?: number;
   readonly lineStep?: number; readonly padding?: number;
+  readonly italic?: boolean; readonly underline?: boolean; readonly strike?: boolean;
+  /** Pro or Calligraphy, and the share of the width at each point. */
+  readonly penType?: string; readonly penWidths?: readonly number[];
 };
 export type LookedMarkup = Omit<KvjobMarkup, "shape"> & {
   readonly shape: KvjobMarkup["shape"] | "highlight" | "underline" | "strikeout" | "squiggly";
@@ -34,7 +40,16 @@ const DASHES: Readonly<Record<string, readonly number[]>> = { dashed: [6, 4], do
 /** The plain red line's width (markupShape in field-changes.ts). */
 const FIELD_MARK_WEIGHT_IN = 0.02;
 const HATCH_TURN: Readonly<Record<string, number>> = { "back-diagonal": 90 };
-const HEADS: Readonly<Record<string, HeadStyle>> = { solidTriangle: "solid", vShape: "vShape", openTriangle: "openTriangle", openCircle: "openCircle" };
+/** Survey's names for its Endings (LineEndingsPicker.jsx), with Plot's head for each. */
+const HEADS: Readonly<Record<string, HeadStyle>> = {
+  solidTriangle: "closedArrow", vShape: "vShape", openTriangle: "openTriangle", openCircle: "circle", rOpenArrow: "rOpenArrow",
+  rClosedArrow: "rClosedArrow", horizontalLine: "butt", diamond: "diamond", square: "square", slash: "slash",
+};
+/** A Callout's six. One Plot's Callouts don't have (a diamond off another maker's PDF) comes in Filled. */
+const CALLOUT_HEADS_IN: Readonly<Record<string, CalloutHead>> = { none: "none", vShape: "vShape", openCircle: "circle", square: "square", horizontalLine: "butt" };
+/** Every head on its way out. `solid` and `openCircle` are Plot's own older ones. */
+const headName = (style: string = "solid"): string =>
+  style === "solid" ? "solidTriangle" : style === "openCircle" ? "openCircle" : Object.keys(HEADS).find((name) => HEADS[name] === style) ?? "none";
 
 const share = (value: unknown, or: number) => (typeof value === "number" && Number.isFinite(value) ? Math.min(1, Math.max(0, value)) : or);
 const seeThrough = (opacity: number) => (opacity < 1 ? { opacity: Math.round(opacity * 100) / 100 } : {});
@@ -49,7 +64,7 @@ export function markKind(mark: LookedMarkup): KvjobMarkup["shape"] {
   return (turned && (kind === "rectangle" || kind === "cloud") && mark.points.length >= 4) || (kind === "ellipse" && mark.points.length > 8) ? "polygon" : kind;
 }
 
-/** A Text box or a Callout at its own size: the type, the box round it, and a border only where it had one. */
+/** A Text box or a Callout at its own size: the type, how its words are marked, the box round it, and a border only where it had one. */
 function wordsLook(shape: Shape, mark: LookedMarkup, inPerPt: number, toPlan: (point: Fraction) => Point): Shape {
   const { geom } = shape;
   const { style: look, box } = mark;
@@ -63,12 +78,19 @@ function wordsLook(shape: Shape, mark: LookedMarkup, inPerPt: number, toPlan: (p
   const widthIn = Math.max(Math.max(...xs) - origin.xIn, widestWordBoxIn(geom.text, sizePt, regular));
   const heightIn = Math.max(Math.max(...ys) - origin.yIn, shapeTextHeightIn(geom.text, widthIn, sizePt, regular));
   const { weight: _bold, ...rest } = geom;
+  // The mark's color is its words'. The Shape's own line is the border and the arrow.
+  const words = shape.stroke.color;
+  const line = normalizeHex(look.border) ?? words;
+  const align = isTextSide(look.align) ? look.align : "left";
+  const head = CALLOUT_HEADS_IN[look.endHead ?? ""];
   const sized = {
     ...rest, origin, widthIn, heightIn, sizePt, ...(regular ? { weight: "regular" as const } : {}),
     background: look.border ? (look.fill ? "border" as const : "outline" as const) : look.fill ? "white" as const : "none" as const,
-    ...(geom.kind === "text" ? { align: look.align === "center" ? "center" as const : "left" as const } : {}),
+    ...(geom.kind === "text" || align !== "left" ? { align } : {}),
+    ...(geom.kind === "callout" && head ? { head } : {}),
+    ...parseWordMarks({ ...look, ink: geom.kind === "callout" || line.toLowerCase() !== words.toLowerCase() ? words : undefined }),
   };
-  return { ...shape, geom: sized as Shape["geom"] };
+  return { ...shape, stroke: { ...shape.stroke, color: line }, geom: sized as Shape["geom"] };
 }
 
 /** `inPerPt`: how many inches of the plan one point of the mark's own page covers. */
@@ -100,18 +122,22 @@ export function markLook(shape: Shape, mark: LookedMarkup, inPerPt: number, toPl
   }
   if (geom.kind === "line" || geom.kind === "arrow") {
     const mid = look.midpoint && Number.isFinite(look.midpoint.x) && Number.isFinite(look.midpoint.y) ? toPlan(look.midpoint) : geom.mid;
+    // Survey's bend runs smoothly through its middle point.
+    const bend = { mid, ...(mid ? { curved: true as const } : {}) };
     const [start, end] = [HEADS[look.startHead ?? ""], HEADS[look.endHead ?? ""]];
-    geom = start || end
-      ? { ...geom, kind: "arrow", mid, heads: { ...defaultHeads({ start: Boolean(start), end: Boolean(end) }), ...(start ? { startStyle: start } : {}), ...(end ? { endStyle: end } : {}) } }
-      : { ...geom, mid };
+    if (start || end) geom = { ...geom, kind: "arrow", ...bend, heads: { ...defaultHeads({ start: Boolean(start), end: Boolean(end) }), ...(start ? { startStyle: start } : {}), ...(end ? { endStyle: end } : {}) } };
+    else if (look.endHead === "none") geom = { kind: "line", a: geom.a, b: geom.b, ...bend };
+    else geom = { ...geom, ...bend };
+  }
+  if (geom.kind === "pen" && !look.highlighter && Array.isArray(look.penWidths)) {
+    geom = { ...geom, ...parseInk({ pen: look.penType, widths: look.penWidths.map((share) => Math.min(4, share)) }, geom.points.length) };
   }
   const cloud = mark.shape === "cloud" && geom.kind === "polyline" ? { border: "cloud" as const } : {};
   return { ...shape, geom, stroke, ...(fill ? { fill } : {}), ...cloud };
 }
 
 function headsOf(heads: Arrowheads): Pick<Look, "startHead" | "endHead"> {
-  const name = (style: HeadStyle = "solid") => Object.keys(HEADS).find((one) => HEADS[one] === style)!;
-  return { ...(heads.start ? { startHead: name(heads.startStyle) } : {}), ...(heads.end ? { endHead: name(heads.endStyle) } : {}) };
+  return { ...(heads.start ? { startHead: headName(heads.startStyle) } : {}), ...(heads.end ? { endHead: headName(heads.endStyle) } : {}) };
 }
 
 const round = (value: number) => Math.round(value * 100) / 100;
@@ -129,12 +155,14 @@ export function lookOf(shape: Shape, ptPerIn: number): Look | undefined {
     const back = textBackgroundOf(geom);
     return {
       opacity: stroke.opacity ?? 1, fontSize: round((geom.sizePt / 72) * ptPerIn), lineStep: 1.25, padding: round(SHAPE_TEXT_PAD_X_IN * ptPerIn),
-      ...(geom.weight === "regular" ? {} : { bold: true }), ...(geom.kind === "text" && geom.align === "center" ? { align: "center" } : {}),
+      ...(geom.weight === "regular" ? {} : { bold: true }), ...(textSideOf(geom) === "left" ? {} : { align: textSideOf(geom) }),
+      ...(geom.italic ? { italic: true } : {}), ...(geom.underline ? { underline: true } : {}), ...(geom.strike ? { strike: true } : {}),
+      ...(geom.kind === "callout" && geom.head ? { endHead: headName(geom.head) } : {}),
       ...(textBordered(geom) ? { border: stroke.color, borderWidth: round(stroke.weightIn * ptPerIn), ...(stroke.dash.length ? { dash: dashName(stroke.dash) } : {}) } : {}),
       ...(back === "white" || back === "border" ? { fill: TEXT_KNOCKOUT_FILL, fillOpacity: 1 } : {}),
     };
   }
-  if (stroke.weightIn === FIELD_MARK_WEIGHT_IN && !stroke.dash.length && stroke.opacity === undefined && !stroke.blend && (!fill || fill.kind === "none")) return undefined;
+  if (stroke.weightIn === FIELD_MARK_WEIGHT_IN && !stroke.dash.length && stroke.opacity === undefined && !stroke.blend && (!fill || fill.kind === "none") && !(geom.kind === "pen" && geom.pen)) return undefined;
   return {
     width: round(stroke.weightIn * ptPerIn),
     opacity: stroke.opacity ?? 1,
@@ -143,6 +171,7 @@ export function lookOf(shape: Shape, ptPerIn: number): Look | undefined {
     ...(shape.border === "cloud" || geom.kind === "cloud" ? { cloud: 2 } : {}),
     ...(geom.kind === "arrow" ? headsOf(geom.heads) : {}),
     ...(stroke.blend === "multiply" && geom.kind === "pen" ? { highlighter: true } : {}),
+    ...(geom.kind === "pen" && geom.pen && geom.widths ? { penType: geom.pen, penWidths: geom.widths } : {}),
     ...(fill?.kind === "solid" ? { fill: fill.color, fillOpacity: fill.opacity ?? 1 } : {}),
     ...(fill?.kind === "hatch" ? { hatch: fill.pattern === "ANSI37" ? "crosshatch" : fill.angleDeg === 90 ? "back-diagonal" : "diagonal" } : {}),
   };
