@@ -2,8 +2,11 @@ import { styleRowHtml } from "./style-row.ts";
 import { commandPrompt, currentDrawSession, isDrawTool, type DeskTool } from "../sheet/draw-ui.ts";
 import { fromBase, trackingActive } from "../sheet/snap-override.ts";
 import { chromeState } from "./chrome-state.ts";
+import { installFillStyleListeners } from "./fill-style-bind.ts";
+import { eraseSizePillHtml } from "./line-card.ts";
 import type { ArcConstruction, CircleConstruction } from "../document/shapes.ts";
-import { icon } from "./icons.ts";
+import { icon, type IconName } from "./icons.ts";
+import { tipAttrs } from "./tooltip.ts";
 import { TOOL_FACTS } from "./tool-labels.ts";
 import { editArgsCardHtml, editModesCardHtml } from "../sheet/edit-bar.ts";
 import { isEditTool } from "../sheet/edit-spec.ts";
@@ -127,10 +130,11 @@ function repeatSegHtml(): string {
 
 /** Survey's two erasers and the eraser's width. */
 function eraserCardHtml(): string {
+  installFillStyleListeners();
   const { eraseWhole, erasePt } = chromeState();
-  const kind = (value: string, label: string, on: boolean): string =>
-    toggle("data-erase-kind", value, label, on).replaceAll(`"${label}"`, `"${label} Eraser"`);
-  return `<div class="command-card command-modes"><div class="seg" role="group" aria-label="Eraser type">${kind("full", "Full", eraseWhole)}${kind("partial", "Partial", !eraseWhole)}</div><span class="seg-rule" aria-hidden="true"></span><label class="arg-pill"><span class="arg-label">Size</span><input data-erase-size data-kind="whole" inputmode="numeric" autocomplete="off" spellcheck="false" value="${erasePt}" /><span class="arg-unit">pt</span></label></div>`;
+  const kind = (value: string, label: string, name: IconName, on: boolean): string =>
+    `<button type="button" class="seg-item seg-icon" data-erase-kind="${value}" aria-pressed="${on}" ${tipAttrs(label, null)}>${icon(name, 18)}</button>`;
+  return `<div class="command-card command-modes"><div class="seg" role="group" aria-label="Eraser type">${kind("full", "Full Eraser", "eraserFull", eraseWhole)}${kind("partial", "Partial Eraser", "eraserPartial", !eraseWhole)}</div><span class="seg-rule" aria-hidden="true"></span>${eraseSizePillHtml(erasePt)}</div>`;
 }
 
 function modesCardHtml(tool: DeskTool, circle: CircleConstruction, arc: ArcConstruction): string {

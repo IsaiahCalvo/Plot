@@ -8,7 +8,7 @@ import { fadeOf, type LayerFades } from "./layer-fade.ts";
 import { writeSheetLinks } from "./pdf-links.ts";
 import { writeMarkAnnots, type PdfMark } from "./pdf-mark-annots.ts";
 import { layerResourceName, writeOptionalContent, writeSheetNavigation, type IssueLayerName, type IssuePageMeta } from "./pdf-layers.ts";
-import { OHM_CODE, paperFontResource, type PaperFont } from "./paper-fonts/index.ts";
+import { OHM_CODE, paperFontResource, paperHaloResource, type PaperFont } from "./paper-fonts/index.ts";
 import { STRIP_HEIGHT_IN, STRIP_INSET_Y_IN, STRIP_RIGHT_IN } from "../sheet/title-block-layout.ts";
 
 export const PT_PER_IN = 72;
@@ -371,7 +371,7 @@ export class PdfPageBuilder {
    * inside it fills by the even-odd rule (`f*` fill, `b*` fill and stroke) and
    * the room stays open to the Underlay. Each subpath is closed with `h`.
    */
-  ringsIn(rings: readonly (readonly PathPointIn[])[], mode: "f" | "f*" | "b*" | "s" | "W* n"): this {
+  ringsIn(rings: readonly (readonly PathPointIn[])[], mode: "f" | "f*" | "b" | "b*" | "s" | "W* n"): this {
     const p = (pt: PathPointIn): string => {
       const out = pageToPdf(pt.xIn, pt.yIn);
       return `${n(out.x)} ${n(out.y)}`;
@@ -407,6 +407,8 @@ export class PdfPageBuilder {
     text: string;
     sizePt: number;
     font?: PdfFont;
+    /** An embedded face instead: Italic, which the page's own faces lack. */
+    paper?: PaperFont;
     color?: string;
     widthScale?: number;
     /** A medium weight: the glyphs also stroked this many points wide in their own color (render mode 2). */
@@ -415,7 +417,7 @@ export class PdfPageBuilder {
     angleDeg?: number;
   }): this {
     const pt = pageToPdf(input.xIn, input.yIn);
-    const font = input.font ?? "F1";
+    const font = input.paper ? this.usePaperFont(input.paper) : (input.font ?? "F1");
     if (input.color) {
       this.fillRgb(input.color);
     }
@@ -452,6 +454,7 @@ export class PdfPageBuilder {
     color: string;
     halo: string;
     font?: "F1" | "F2";
+    paper?: PaperFont;
     /** Extra space after every letter, in points (`Tc`), reset after the run. */
     charSpacingPt?: number;
   }): this {
@@ -465,7 +468,7 @@ export class PdfPageBuilder {
       showText(input.text, font, input.sizePt),
       "0 Tc",
     ];
-    const body = run(input.font ?? "F1");
+    const body = run(input.paper ? this.usePaperFont(input.paper) : (input.font ?? "F1"));
     this.chunks.push(
       // The halo is decoration: an Artifact in a face whose text reads as
       // nothing, so the words are found once, in the ink run.
@@ -478,7 +481,7 @@ export class PdfPageBuilder {
       "1 j",
       "BT",
       "1 Tr",
-      ...run(haloFontOf(input.font ?? "F1")),
+      ...run(input.paper ? paperHaloResource(input.paper) : haloFontOf(input.font ?? "F1")),
       "ET",
       "Q",
       "EMC",

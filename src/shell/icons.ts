@@ -25,6 +25,8 @@ export type IconName =
   | "splitColumns" | "splitRows" | "splitQuad" | "wholeSet" | "layoutGrid" | "expand" | "collapse" | "pipette"
   | "crosshair" | "draftingCompass" | "sort" | "crop" | "sparkle" | "users" | "user" | "bold" | "annotations"
   | "clipboard" | "clock" | "share" | "person" | "settings" | "logIn" | "logOut" | "link" | "stamp" | "stickyNote" | "rotateCcw" | "rotateCw" | "expandMenu" | "panelRight" | "toolbars" | "pin"
+  // Survey's own glyphs for the tools and settings the two apps share (KAL-1001).
+  | "textBox" | "calloutBox" | "hyperlink" | "pageScale" | "tapeMeasure" | "curveSwitch" | "italic" | "underline" | "strike" | "eraserFull" | "eraserPartial"
   // One icon for one thing (SUITE-RULES): each File and Share row has its own glyph (#755, #832).
   | "projectSettings" | "folderPlus" | "cloudDownload" | "cloudUpload" | "driveUpload" | "fieldChanges" | "importIn" | "sendSurvey" | "sendWalkthru" | "cable"
   | "filePdf" | "presentation" | "fileSpreadsheet" | "workflow" | "refresh" | "package" | "backup" | "fileCad"
@@ -164,6 +166,15 @@ const SYMBOLS: Readonly<Record<IconName, string>> = {
   highlighter: `<g transform="scale(.1875)" stroke-width="8"><path d="M93 16.8Q94.8 16.8 96.6 18.6L112.5 34.5Q116.2 38.2 112.8 42.3L63.3 102.1Q60.3 105.7 55.9 103L52 100.6Q46 96.9 37 103L31 110Q30 110 29.2 109.7L15.5 102.8L27 92Q34 85 29.2 77.2L27.1 73.9Q24.5 69.2 29 65.4L90.1 17.7Q91.6 16.7 93 16.8Z"/><path d="M40.7 55.5 70.4 90.1"/><path d="M27 92 37 103"/></g>`,
   // Lucide hand, Survey's Pan tool.
   hand: `<path d="M18 11V6a2 2 0 0 0-2-2a2 2 0 0 0-2 2"/><path d="M14 10V4a2 2 0 0 0-2-2a2 2 0 0 0-2 2v2"/><path d="M10 10.5V6a2 2 0 0 0-2-2a2 2 0 0 0-2 2v8"/><path d="M18 8a2 2 0 1 1 4 0v6a8 8 0 0 1-8 8h-2c-2.8 0-4.5-.86-5.99-2.34l-3.6-3.6a2 2 0 0 1 2.83-2.82L7 15"/>`,
+  textBox: `<path d="M9 9H15"/><path d="M12 15V9"/><circle cx="4" cy="4" r="2"/><circle cx="4" cy="20" r="2"/><circle cx="20" cy="4" r="2"/><circle cx="20" cy="20" r="2"/><path d="M6 20H18"/><path d="M18 4H6"/><path d="M20 18V6"/><path d="M4 6V18"/>`,
+  calloutBox: `<rect x="6.75" y="2.95" width="14.5" height="11" rx="1.22"/><path d="M11.9375 6.3875H16.0625"/><path d="M14 6.3875V10.5125"/><path d="M9.6 13.95 2.95 21.05"/><path d="M7.95 20.89 2.95 21.05 2.79 16.05"/>`,
+  hyperlink: `<path d="M8 12H16"/><path d="M9 8H6C3.79 8 2 9.79 2 12C2 14.21 3.79 16 6 16H9"/><path d="M15 8H18C20.21 8 22 9.79 22 12C22 14.21 20.21 16 18 16H15"/>`,
+  pageScale: `<path d="m12.99 6.74 1.93 3.44"/><path d="M19.136 12a10 10 0 0 1-14.271 0"/><path d="m21 21-2.16-3.84"/><path d="m3 21 8.02-14.26"/><path d="M12 7a2 2 0 1 0 0-4 2 2 0 0 0 0 4Z"/>`,
+  tapeMeasure: `<path d="M5 9.97873C5 11.095 6.79086 12 9 12V9.97873C9 8.98454 9 8.48745 8.60252 8.18419C8.20504 7.88092 7.811 7.99435 7.02292 8.22121C5.81469 8.56902 5 9.2258 5 9.97873Z"/><path d="M16 8.5C16 10.433 12.866 12 9 12C5.13401 12 2 10.433 2 8.5C2 6.567 5.13401 5 9 5C12.866 5 16 6.567 16 8.5Z"/><path d="M2 9V15.6667C2 17.5076 5.13401 19 9 19H20C20.9428 19 21.4142 19 21.7071 18.7071C22 18.4142 22 17.9428 22 17V14C22 13.0572 22 12.5858 21.7071 12.2929C21.4142 12 20.9428 12 20 12H9"/><path d="M18 19V17M14 19V17M10 19V17M6 18.5V16.5"/>`,
+  curveSwitch: `<path d="M6.2 15.4C9 6.5 15 17.5 17.8 8.6"/><circle cx="5" cy="17.5" r="2"/><circle cx="19" cy="6.5" r="2"/>`,
+  italic: `<path d="M19 4h-9"/><path d="M14 20H5"/><path d="M15 4 9 20"/>`,
+  underline: `<path d="M6 4v6a6 6 0 0 0 12 0V4"/><path d="M4 20h16"/>`,
+  strike: `<path d="M16 4H9a3 3 0 0 0-2.83 4"/><path d="M14 12a4 4 0 0 1 0 8H6"/><path d="M4 12h16"/>`,
   text: `<path d="M4 7V4h16v3"/><path d="M9 20h6"/><path d="M12 4v16"/>`,
   callout: `<path d="M4 4h16v11H11l-5 5v-5H4z"/>`,
   dimension: `<path d="M4 4v6"/><path d="M20 4v6"/><path d="M4 7h16"/><path d="m7 5-3 2 3 2"/><path d="m17 5 3 2-3 2"/><rect x="4" y="14" width="16" height="6" rx="1"/>`,
@@ -175,6 +186,9 @@ const SYMBOLS: Readonly<Record<IconName, string>> = {
   view: `<rect x="3" y="4" width="18" height="16" rx="1"/><rect x="6" y="7" width="9" height="7"/>`,
   // Survey's eraser (src/Icons.jsx): a block on its corner with the sleeve line across it.
   eraser: `<g transform="rotate(225 12 12)"><rect x="7" y="4" width="10" height="16" rx="1.11"/><path d="M7 10h10"/></g>`,
+  // Survey's two erasers: the whole stroke, and the same stroke broken up.
+  eraserFull: `<path d="M3 15C6 8 9 7 12 12C15 17 18 16 21 9"/>`,
+  eraserPartial: `<path d="M3 15C6 8 9 7 12 12C15 17 18 16 21 9" stroke-dasharray="2 3"/>`,
   trim: `<path d="M20 4 8.1 15.9"/><path d="M14.5 14.5 20 20"/><path d="M8.1 8.1 12 12"/><circle cx="6" cy="6" r="3"/><circle cx="6" cy="18" r="3"/>`,
   group: `<rect x="3" y="3" width="12" height="12" rx="1"/><path d="M9 21h12V9"/>`,
   ungroup: `<rect x="3" y="3" width="8" height="8" rx="1"/><rect x="13" y="13" width="8" height="8" rx="1"/>`,

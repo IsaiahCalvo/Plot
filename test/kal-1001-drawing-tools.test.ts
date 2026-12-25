@@ -8,7 +8,7 @@ import { shapePrintPaths } from "../src/document/print-shape-geometry.ts";
 import { defaultStroke, type Shape } from "../src/document/shapes.ts";
 import { defaultToolSettings, parseToolSettings, paintForTool, quickColorsFor, withToolPaint } from "../src/document/tool-settings.ts";
 import { LINE_STYLES, lineCardBodyHtml, type LineFacts } from "../src/shell/line-card.ts";
-import { styleRowHtml } from "../src/shell/style-row.ts";
+import { showWordsRow, styleRowHtml } from "../src/shell/style-row.ts";
 import { DOCK_GROUPS } from "../src/shell/tool-bar.ts";
 
 vi.mock("../src/sheet/pdfjs.ts", () => ({}));
@@ -102,20 +102,24 @@ describe("the settings row over the tools (KAL-1001)", () => {
     expect(openers("rectangle")).toEqual(["weight", "opacity", "style"]);
     expect(openers("arrow")).toEqual(["weight", "opacity", "style", "ends"]);
     expect(openers("line")).toEqual(["weight", "opacity", "style", "ends"]);
-    expect(openers("pen")).toEqual(["weight", "opacity"]);
+    expect(openers("pen")).toEqual(["pen", "weight", "opacity"]);
+    expect(openers("callout")).toEqual(["weight", "opacity", "style", "head"]);
     expect(openers("text")).toEqual(["weight", "opacity", "style"]);
+    showWordsRow(true);
     expect(styleRowHtml("text")).toContain('aria-label="Text size"');
+    showWordsRow(false);
+    expect(styleRowHtml("text")).not.toContain('aria-label="Text size"');
     for (const tool of ["select", "move", "hatch", "wall"]) expect(styleRowHtml(tool), tool).toBe("");
   });
 
   it("gives a one-color tool three discs and Custom color, and the others one ring", () => {
-    for (const tool of ["pen", "highlighter", "line", "arrow"]) {
+    for (const tool of ["pen", "highlighter", "line", "arrow", "polyline"]) {
       const html = styleRowHtml(tool);
       expect([...html.matchAll(/role="radio"[^>]*data-value="([^"]+)"/g)].map((m) => m[1])).toEqual(quickColorsFor(tool)!.map((c) => c.value));
       expect(html).toContain('aria-label="Custom color"');
       expect(html).not.toContain("style-ring");
     }
-    for (const tool of ["rectangle", "circle", "polygon", "polyline", "text", "callout"]) {
+    for (const tool of ["rectangle", "circle", "polygon", "text", "callout"]) {
       expect(quickColorsFor(tool)).toBeNull();
       expect(styleRowHtml(tool).match(/class="style-ring/g)).toHaveLength(1);
     }

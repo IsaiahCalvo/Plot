@@ -12,6 +12,7 @@ import { letterLayoutOf } from "./letter-line.ts";
 import { cloudPrintPaths, shapePrintPaths, type PrintPath } from "./print-shape-geometry.ts";
 import { SHAPE_TEXT_PAD_X_IN, SHAPE_TEXT_PAD_Y_IN } from "./print-text.ts";
 import { boxTurnCorners, shapeTurnDeg, turnPoint, turnsAsBox, type PolylineGeom, type Shape } from "./shapes.ts";
+import { wordsInk, type WordMarks } from "./word-marks.ts";
 import { parseSymbolPath, symbolMapper } from "./symbols.ts";
 import { textBordered } from "./text-background.ts";
 import { textSideOf, textSizeOf } from "./text-size.ts";
@@ -85,16 +86,17 @@ function filled(points: readonly DxfPoint[], look: DxfLook): DxfEntity {
 }
 
 function pathEntities(paths: readonly PrintPath[], shape: Shape, ctx: DxfShapeCtx): DxfEntity[] {
-  return paths.map((path) => {
+  return paths.flatMap((path): DxfEntity[] => {
     const allLines = path.segments.every((seg) => seg.kind === "L");
     const pts = pathPoints(path).map(ctx.to);
-    if (path.paint === "fill") return filled(pts, ctx.look(shape, true));
+    // A pen of changing width: each ring its own hatch, since a DXF hatch leaves holes where its rings cross.
+    if (path.paint === "fill") return [pts, ...(path.rings ?? []).map((ring) => ring.map(ctx.to))].map((ring) => filled(ring, ctx.look(shape, true)));
     if (path.closed && pts.length > 2 && !allLines) {
       const first = pts[0]!;
       const last = pts[pts.length - 1]!;
       if (Math.hypot(first.x - last.x, first.y - last.y) < 1e-9) pts.pop();
     }
-    return { ...ctx.look(shape, path.undashed), kind: "polyline", points: pts, closed: path.closed };
+    return [{ ...ctx.look(shape, path.undashed), kind: "polyline", points: pts, closed: path.closed }];
   });
 }
 
@@ -120,6 +122,9 @@ function fillEntities(shape: Shape, ctx: DxfShapeCtx): DxfEntity[] {
   return [{ ...look, kind: "hatch", rings, pattern: { name: pattern.name, lines: pattern.lines, scale: ctx.len(fill.scale), angleDeg: fill.angleDeg } }];
 }
 
+/** Italic, underline and strikethrough, for the MTEXT's own codes. */
+const marksOf = (geom: WordMarks): Pick<WordMarks, "italic" | "underline" | "strike"> => ({ ...(geom.italic ? { italic: true } : {}), ...(geom.underline ? { underline: true } : {}), ...(geom.strike ? { strike: true } : {}) });
+
 /** A Text box's or Callout's words as MTEXT in its box, from the top left (or top center for a closet tag). */
 function wordsEntities(shape: Shape, ctx: DxfShapeCtx): DxfEntity[] {
   const geom = shape.geom;
@@ -143,9 +148,9 @@ function wordsEntities(shape: Shape, ctx: DxfShapeCtx): DxfEntity[] {
   const rotDeg = turn ? -turn : geom.kind === "text" && geom.rotDeg ? -geom.rotDeg : 0;
   const level = { xIn: geom.origin.xIn + (side === "center" ? geom.widthIn / 2 : side === "right" ? geom.widthIn - SHAPE_TEXT_PAD_X_IN : SHAPE_TEXT_PAD_X_IN), yIn: geom.origin.yIn + SHAPE_TEXT_PAD_Y_IN };
   const at = turn ? turnPoint(level, turn, { xIn: geom.origin.xIn + geom.widthIn / 2, yIn: geom.origin.yIn + geom.heightIn / 2 }) : level;
-  // A Callout's words print navy whatever its leader's color (print-shapes.ts); a Text box's in its own color.
-  const color = geom.kind === "text" ? shape.stroke.color : "#16324f";
-  out.push({ layer, color, kind: "mtext", at: ctx.to(at), height: ctx.len(sizeIn * CAP_SHARE), width: ctx.len(Math.max(0.1, geom.widthIn - SHAPE_TEXT_PAD_X_IN * 2)), text: geom.text, attach: side === "center" ? 2 : side === "right" ? 3 : 1, rotDeg });
+  // The words' own color, else a Text box's outline color and a Callout's navy (word-marks.ts).
+  const color = wordsInk(shape as Shape & { geom: typeof geom });
+  out.push({ layer, color, kind: "mtext", at: ctx.to(at), height: ctx.len(sizeIn * CAP_SHARE), width: ctx.len(Math.max(0.1, geom.widthIn - SHAPE_TEXT_PAD_X_IN * 2)), text: geom.text, ...marksOf(geom), attach: side === "center" ? 2 : side === "right" ? 3 : 1, rotDeg });
   return out;
 }
 

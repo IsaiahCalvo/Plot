@@ -9,7 +9,7 @@ import { lineStartIn, textCentered, textRegular, textSideOf, textSizeOf } from "
 import { HALO_COLOR } from "./halo.ts";
 import { PLAN_CASING_IN, planNeedsCasing } from "./underlay-display.ts";
 import { viewportBoxInches, type Sheet } from "./sheet.ts";
-import { n, pageToPdf, pdfEscape, type PathPointIn, type PathSegmentIn, type PdfPageBuilder } from "./pdf-write.ts";
+import { n, pageToPdf, pdfEscape, pdfUnprintable, type PathPointIn, type PathSegmentIn, type PdfPageBuilder } from "./pdf-write.ts";
 import { paintLiftedImage, paintLiftedText } from "./print-lifted-text.ts";
 import { arcSegments, cloudPrintPaths, shapePrintPaths, type PrintPath } from "./print-shape-geometry.ts";
 import { drawDimensions } from "./print-dimensions.ts";
@@ -18,7 +18,6 @@ import { shapesUnderWalls } from "./fill-paint.ts";
 import {
   boldWidthIn,
   regularWidthIn,
-  SHAPE_TEXT_COLOR,
   SHAPE_TEXT_FILL,
   SHAPE_TEXT_LINE_IN,
   SHAPE_TEXT_PAD_X_IN,
@@ -27,6 +26,8 @@ import {
   wrapShapeText,
 } from "./print-text.ts";
 import { shapeTurnDeg, type Shape } from "./shapes.ts";
+import { paperFontFor } from "./paper-fonts/index.ts";
+import { wordRules, wordsInk } from "./word-marks.ts";
 import { letterLayoutOf } from "./letter-line.ts";
 import { CLOUD_DELTA_FILL, CLOUD_DELTA_STROKE_IN, cloudDelta } from "./cloud-delta.ts";
 import { drawWallScene } from "./print-walls.ts";
@@ -85,11 +86,18 @@ export function drawViewportEdge(page: PdfPageBuilder, sheet: Sheet): void {
   page.restore();
 }
 
+/** Every ring of a filled path: the first and those that go with it. */
+function ringsOf(path: PrintPath, o: Offset): PathPointIn[][] {
+  return [[path.start, ...path.segments.map((seg) => seg.to)], ...(path.rings ?? [])].map((ring) => ring.map((pt) => shift(pt, o)));
+}
+
 function paintPath(page: PdfPageBuilder, path: PrintPath, shape: Shape, o: Offset): void {
   const segments = path.segments.map((seg) => shiftSegment(seg, o));
   const start = shift(path.start, o);
   if (path.paint === "fill") {
-    page.fillRgb(shape.stroke.color).pathIn(start, segments, "f");
+    page.fillRgb(shape.stroke.color);
+    if (path.rings) page.ringsIn(ringsOf(path, o), "f");
+    else page.pathIn(start, segments, "f");
     return;
   }
   page.dashIn(path.undashed ? [] : drawnDash(shape.stroke));
@@ -157,7 +165,8 @@ function paintCasings(page: PdfPageBuilder, shapes: readonly Shape[], o: Offset)
       }
       for (const path of inkPaths(shape)) {
         const segments = path.segments.map((seg) => shiftSegment(seg, o));
-        page.pathIn(shift(path.start, o), segments, path.paint === "fill" ? "b" : path.closed ? "s" : "S");
+        if (path.rings) page.lineWidthIn(2 * PLAN_CASING_IN).ringsIn(ringsOf(path, o), "b");
+        else page.pathIn(shift(path.start, o), segments, path.paint === "fill" ? "b" : path.closed ? "s" : "S");
       }
       if (isWords(shape) && drawsCloud(shape)) {
         turnTextBox(page.save(), shape, o);
@@ -245,16 +254,18 @@ function paintTextBox(page: PdfPageBuilder, shape: Shape, o: Offset): void {
   const sizeIn = sizePt / 72;
   const baseline = (lineIn - sizeIn) / 2 + sizeIn * 0.8;
   const firstTop = tag ? y + Math.max(SHAPE_TEXT_PAD_Y_IN, (geom.heightIn - lines.length * lineIn) / 2) : y + SHAPE_TEXT_PAD_Y_IN;
-  // A Text box's words print in the colour set on it, as the desk shows them (hub, 2026-11-10: a set colour
-  // was stored and the words still printed navy). A Callout's colour is its leader's; its words stay navy.
-  const ink = geom.kind === "text" ? shape.stroke.color : SHAPE_TEXT_COLOR;
+  // The words' own color, else the color set on a Text box, as the desk shows them (hub, 2026-11-10: a set
+  // colour was stored and the words still printed navy). A Callout's outline colour is its leader's.
+  const ink = wordsInk({ geom, stroke: shape.stroke });
+  const rules = wordRules(geom, sizePt);
   lines.forEach((line, index) => {
     const top = firstTop + index * lineIn;
     if (!line || top > y + geom.heightIn) {
       return;
     }
-    const left = x + lineStartIn(side, geom.widthIn, (regular ? regularWidthIn : boldWidthIn)(line, sizePt), SHAPE_TEXT_PAD_X_IN);
-    const words = { xIn: left, yIn: top + baseline, text: line, sizePt, font: regular ? ("F1" as const) : ("F2" as const), color: ink };
+    const wide = (regular ? regularWidthIn : boldWidthIn)(line, sizePt);
+    const left = x + lineStartIn(side, geom.widthIn, wide, SHAPE_TEXT_PAD_X_IN);
+    const words = { xIn: left, yIn: top + baseline, text: line, sizePt, font: regular ? ("F1" as const) : ("F2" as const), color: ink, ...(geom.italic && pdfUnprintable(line).length === 0 ? { paper: paperFontFor("arial", !regular, true) } : {}) };
     // The words take the outline's opacity, as the desk paints them (UI audit 21).
     if (see) page.save().fillAlpha(see).strokeAlpha(see);
     if (background === "none") {
@@ -262,6 +273,7 @@ function paintTextBox(page: PdfPageBuilder, shape: Shape, o: Offset): void {
     } else {
       page.textIn(words);
     }
+    for (const rule of rules) page.fillRgb(ink).rectIn(left, top + baseline + rule.atIn, wide, rule.thickIn, "f");
     if (see) page.restore();
   });
   page.restore();

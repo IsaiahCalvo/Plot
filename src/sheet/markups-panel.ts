@@ -41,8 +41,8 @@ const KINDS: Readonly<Record<string, Kind>> = {
   rectangle: { word: "Rectangle", glyph: "square", group: "shapes" },
   circle: { word: "Ellipse", glyph: "circle", group: "shapes" },
   cloud: { word: "Cloud", glyph: "cloud", group: "shapes" },
-  text: { word: "Text", glyph: "text", group: "text" },
-  callout: { word: "Callout", glyph: "callout", group: "text" },
+  text: { word: "Text", glyph: "textBox", group: "text" },
+  callout: { word: "Callout", glyph: "calloutBox", group: "text" },
   dimension: { word: "Dimension", glyph: "dimension", group: "dimensions" },
   matchline: { word: "Match line", glyph: "matchline", group: "text" },
   symbol: { word: "Symbol", glyph: "block", group: "symbols" },
@@ -86,7 +86,7 @@ function esc(value: string): string {
 function kindOf(shape: Shape): Kind {
   const geom = shape.geom as { kind: string; closed?: boolean; region?: string; spline?: true };
   const placed = placedWord(shape);
-  if (placed) return { word: placed, glyph: placed === "Stamp" ? "stamp" : placed === "Note" ? "stickyNote" : "link", group: placed === "Hyperlink" ? "shapes" : "text" };
+  if (placed) return { word: placed, glyph: placed === "Stamp" ? "stamp" : placed === "Note" ? "stickyNote" : "hyperlink", group: placed === "Hyperlink" ? "shapes" : "text" };
   if (geom.kind === "image") return { word: "Image", glyph: "image", group: "shapes" };
   if (isEllipse(geom)) return { word: "Ellipse", glyph: "circle", group: "shapes" };
   if (geom.kind === "curve" && geom.spline) return { word: "Spline", glyph: "spline", group: "lines" };

@@ -18,7 +18,7 @@ import { paintedScale } from "./viewport-camera.ts";
  */
 
 /** `sizePt`: the words' own size in canvas points (text-size.ts); absent is 9.75. */
-export type TextBox = { readonly xIn: number; readonly yIn: number; readonly widthIn: number; readonly heightIn: number; readonly sizePt?: number; readonly regular?: boolean; readonly color?: string; readonly side?: "left" | "center" | "right" };
+export type TextBox = { readonly xIn: number; readonly yIn: number; readonly widthIn: number; readonly heightIn: number; readonly sizePt?: number; readonly regular?: boolean; readonly color?: string; readonly side?: "left" | "center" | "right"; readonly italic?: boolean; readonly underline?: boolean; readonly strike?: boolean };
 
 type Session = {
   node: HTMLElement;
@@ -211,9 +211,18 @@ export function restyleTextEditor(): void {
   changed();
 }
 
+/** Italic, underline and strikethrough show while you type (draw.css has the looks). */
+function markWords(node: HTMLElement, box: TextBox): void {
+  for (const mark of ["italic", "underline", "strike"] as const) {
+    if (box[mark]) node.dataset[mark] = "";
+    else delete node.dataset[mark];
+  }
+}
+
 function styleBox(node: HTMLElement, box: TextBox): void {
   if (box.regular) node.dataset.weight = "regular";
   else delete node.dataset.weight;
+  markWords(node, box);
   node.style.fontSize = box.sizePt ? `${(box.sizePt / 9.75) * 13}px` : "";
   node.style.color = box.color ?? "";
   node.style.textAlign = box.side ?? "";
@@ -245,6 +254,7 @@ export function openTextEditor(input: {
   node.className = `shape-text is-editing${screen ? " is-on-screen" : ""}`;
   node.dataset.textEditor = "";
   if (input.box.regular || screen) node.dataset.weight = "regular";
+  markWords(node, input.box);
   const w = Math.max(input.box.widthIn, 0.6);
   const h = Math.max(input.box.heightIn, 0.25);
   if (screen) {

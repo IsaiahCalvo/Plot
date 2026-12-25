@@ -41,6 +41,37 @@
   stroke-linecap: round;
 }
 
+/* The words' color: an A over a bar of it, as Survey's. */
+.sel-ink {
+  display: grid;
+  gap: 2px;
+  width: 16px;
+  font: 600 13px / 1 var(--font-ui);
+  text-align: center;
+}
+
+.sel-ink::after {
+  content: "";
+  height: 3px;
+  border-radius: 1px;
+  background: var(--swatch, var(--hairline-strong));
+}
+
+.pp-marks {
+  display: flex;
+  gap: 2px;
+}
+
+#app .pp-marks .sel-bar-btn {
+  width: 26px;
+  height: 26px;
+}
+
+#app .pp-marks .sel-bar-btn .ic {
+  width: 16px;
+  height: 16px;
+}
+
 .sel-size {
   min-width: 40px;
   text-align: center;
@@ -67,6 +98,11 @@
   font-family: var(--font-ui);
   --sel-card-from: -8px;
   animation: sel-card-in var(--motion-menu) var(--ease-out) both;
+}
+
+.sel-style-card[data-sel-style-card="pen"] {
+  width: 280px;
+  padding: 5px;
 }
 
 .sel-style-card[data-side="top"] {

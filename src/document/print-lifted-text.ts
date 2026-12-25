@@ -1,6 +1,7 @@
 import { isOhm, ohmFallback, paperFontFor, paperString, type PaperFont } from "./paper-fonts/index.ts";
 import { imageFromBytes, n, pageToPdf, pdfEscape, type PdfPageBuilder } from "./pdf-write.ts";
-import { SHAPE_TEXT_LINE_IN, SHAPE_TEXT_PAD_X_IN, SHAPE_TEXT_PAD_Y_IN, SHAPE_TEXT_PT } from "./print-text.ts";
+import { boldWidthIn, regularWidthIn, SHAPE_TEXT_LINE_IN, SHAPE_TEXT_PAD_X_IN, SHAPE_TEXT_PAD_Y_IN, SHAPE_TEXT_PT } from "./print-text.ts";
+import { wordRules, wordsInk } from "./word-marks.ts";
 import type { ImageGeom, Shape, TextGeom } from "./shapes.ts";
 import { decodeUnderlayBytes } from "./underlay.ts";
 
@@ -55,8 +56,11 @@ export function paintLiftedText(page: PdfPageBuilder, shape: Shape, geom: TextGe
     const font = geom.face === "bold" ? "F2" : geom.face === "narrow" ? "ArialNarrow" : "F1";
     show = [`/${font} ${n(sizePt)} Tf`, "100 Tz", `(${pdfEscape(geom.text)}) Tj`];
   }
-  page.save().fillRgb(shape.stroke.color);
+  // The underline and the strikethrough lie along the turned words, in points from the first letter's baseline.
+  const wide = (geom.face === "bold" ? boldWidthIn : regularWidthIn)(geom.text, sizePt) * 72;
+  const rules = wordRules(geom, sizePt).map((rule) => `0 ${n(-(rule.atIn + rule.thickIn) * 72)} ${n(wide)} ${n(rule.thickIn * 72)} re f`);
+  page.save().fillRgb(wordsInk({ geom, stroke: shape.stroke }));
   if (shape.stroke.opacity !== undefined && shape.stroke.opacity < 1) page.fillAlpha(shape.stroke.opacity);
-  page.raw([turn, "BT", "0 0 Td", ...show, "ET"].join("\n"));
+  page.raw([turn, "BT", "0 0 Td", ...show, "ET", ...rules].join("\n"));
   page.restore();
 }

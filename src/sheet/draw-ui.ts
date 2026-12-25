@@ -42,7 +42,6 @@ import { textCentered, textRegular, textSideOf } from "../document/text-size.ts"
 import { SHAPE_TEXT_COLOR, SHAPE_TEXT_LINE_IN, SHAPE_TEXT_PAD_X_IN, SHAPE_TEXT_PAD_Y_IN, SHAPE_TEXT_PT } from "../document/print-text.ts";
 import {
   bodyInsetIn,
-  CALLOUT_HEAD_WEIGHT_IN,
   dragOutPassesGate,
   gridHeadInk,
   headSizeIn,
@@ -98,6 +97,10 @@ import { ensurePaperFontsOnScreen } from "./paper-fonts-screen.ts";
 import { decodeUnderlayBytes } from "../document/underlay.ts";
 import { splineCubics, type SplineKnots, type SplineMethod } from "../document/spline.ts";
 import { splineDraft } from "./spline-command.ts";
+import { calloutArrow, type CalloutHead } from "../document/callout-head.ts";
+import { inkOutline } from "../document/ink-outline.ts";
+import { inkFor, type InkSample } from "../document/pen-type.ts";
+import { wordsInk, type WordMarks } from "../document/word-marks.ts";
 import { draftLook } from "./draft-look.ts";
 import { polygonDraft, polygonIsRegular, rectangleByThree } from "./shape-command.ts";
 import { heightPoint, regularPolygonPoints, signedHeight, threePointRectangle } from "../document/regular-shapes.ts";
@@ -184,12 +187,12 @@ export type DrawCommit =
   | { readonly type: "drawRectangle"; readonly a: Point; readonly b: Point; readonly stroke: StrokeStyle; readonly turnDeg?: number }
   | { readonly type: "drawCircle"; readonly construction: CircleConstruction; readonly points: readonly Point[]; readonly stroke: StrokeStyle }
   | { readonly type: "drawArc"; readonly construction: ArcConstruction; readonly points: readonly Point[]; readonly stroke: StrokeStyle }
-  | { readonly type: "drawPen"; readonly points: readonly Point[]; readonly stroke: StrokeStyle }
+  | { readonly type: "drawPen"; readonly points: readonly Point[]; readonly stroke: StrokeStyle; readonly pen?: "pro" | "calligraphy"; readonly widths?: readonly number[] }
   | { readonly type: "drawFreehand"; readonly points: readonly Point[]; readonly stroke: StrokeStyle }
   | { readonly type: "drawSpline"; readonly points: readonly Point[]; readonly method: SplineMethod; readonly knots: SplineKnots; readonly closed: boolean; readonly stroke: StrokeStyle }
   | { readonly type: "drawCloud"; readonly a: Point; readonly b: Point; readonly stroke: StrokeStyle }
   | { readonly type: "drawText"; readonly a: Point; readonly b: Point; readonly stroke: StrokeStyle; readonly text?: string }
-  | { readonly type: "drawCallout"; readonly tip: Point; readonly a: Point; readonly b: Point; readonly stroke: StrokeStyle; readonly text?: string }
+  | { readonly type: "drawCallout"; readonly tip: Point; readonly a: Point; readonly b: Point; readonly stroke: StrokeStyle; readonly head?: CalloutHead; readonly text?: string }
   | { readonly type: "drawView"; readonly a: Point; readonly b: Point }
   | { readonly type: "drawPathway"; readonly points: readonly Point[] }
   /** Line up (two-point match): the pick's two points and where each lands. */
@@ -882,6 +885,14 @@ function arrowHead(from: Point, to: Point, weightIn: number, px: number, color: 
   return `<polygon class="shape-head" points="${points}" fill="${escapeAttr(color)}" />`;
 }
 
+/** Pro or Calligraphy ink: the outline of its changing width, filled as one path (ink-outline.ts). */
+function inkSvg(points: readonly Point[], widths: readonly number[], stroke: StrokeStyle, px: number): string {
+  const weightIn = Math.max(stroke.weightIn, screenFloor(INK_ZOOM, 1) / px);
+  const d = inkOutline(points, widths, weightIn).map((ring) => pathFromPoints(ring, px, true)).join(" ");
+  const alpha = stroke.opacity !== undefined && stroke.opacity < 1 ? ` fill-opacity="${stroke.opacity}"` : "";
+  return `<path class="shape-ink" fill="${escapeAttr(stroke.color)}"${alpha} d="${d}" />`;
+}
+
 function pathFromPoints(points: readonly Point[], px: number, closed: boolean): string {
   if (points.length === 0) {
     return "";
@@ -981,7 +992,7 @@ export function svgForShape(shape: Shape, px: number, selected: boolean, zoom = 
     extras = `<path ${hit} d="${d}" />`;
   } else if (geom.kind === "pen") {
     const d = pathFromPoints(geom.points, px, false);
-    visible = `<path ${attrs} d="${d}" />`;
+    visible = geom.widths ? inkSvg(geom.points, geom.widths, shape.stroke, px) : `<path ${attrs} d="${d}" />`;
     extras = `<path ${hit} d="${d}" />`;
   } else if (geom.kind === "curve") {
     const d = geom.ellipse ? `${cubicPath(geom.cubics, px)} Z` : cubicPath(geom.cubics, px);
@@ -1010,8 +1021,9 @@ export function svgForShape(shape: Shape, px: number, selected: boolean, zoom = 
       for (const run of calloutLeaderRuns(geom)) {
         const leader = pathFromPoints(run, px, false);
         extras += `<path ${hit} d="${leader}" />`;
-        extras += `<path ${attrs} d="${leader}" />`;
-        extras += arrowHead(run[1]!, run[0]!, CALLOUT_HEAD_WEIGHT_IN, px, shape.stroke.color, INK_ZOOM);
+        const { line, head } = calloutArrow(geom, run, shape.stroke.weightIn);
+        extras += `<path ${attrs} d="${pathFromPoints(line, px, false)}" />`;
+        if (head) extras += arrowHead(run[1]!, run[0]!, head.weightIn, px, shape.stroke.color, INK_ZOOM, head.style);
       }
     }
   }
@@ -1183,7 +1195,7 @@ function shapeCasingsSvg(sheet: Sheet, px: number, zoom: number, skip: ReadonlyS
       const turn = deg && box ? ` transform="rotate(${deg} ${(box.origin.xIn + box.widthIn / 2) * px} ${(box.origin.yIn + box.heightIn / 2) * px})"` : "";
       const words = isWords(shape) && drawsCloud(shape) ? `<path class="shape-stroke" fill="none" d="${cloudBorderD(shape, px)}"${turn} />` : "";
       const mark = words + svgForShape(shape, px, false, zoom, false).replace(/^<g class="shape-mark\s*" data-shape-id="[^"]*"( data-wipeout)?>/, "<g>");
-      return fadedSvg(`<g class="plan-casing" style="--cw:${width}px">${mark}</g>`, deskFade(shape.layerId));
+      return fadedSvg(`<g class="plan-casing" style="--cw:${width}px;--cwi:${2 * PLAN_CASING_IN * px}px">${mark}</g>`, deskFade(shape.layerId));
     })
     .join("");
 }
@@ -1293,6 +1305,11 @@ function wordsCloudSvg(shape: Shape, px: number): string {
   return `<svg class="words-cloud" viewBox="${geom.origin.xIn * px} ${geom.origin.yIn * px} ${geom.widthIn * px} ${geom.heightIn * px}" aria-hidden="true">${fill}<path ${strokeAttrs(shape.stroke, px, INK_ZOOM, true)} class="shape-stroke" d="${cloudBorderD(shape, px)}" /></svg>`;
 }
 
+/** Italic, underline and strikethrough (draw.css). A lifted line's lean goes with its face (liftedFamily). */
+export function wordMarkAttrs(geom: WordMarks & { readonly face?: string }): string {
+  return `${geom.italic && !geom.face ? " data-italic" : ""}${geom.underline ? " data-underline" : ""}${geom.strike ? " data-strike" : ""}`;
+}
+
 export function renderTextLayerHtml(input: {
   sheet: Sheet;
   selection: PlotSelection;
@@ -1312,11 +1329,12 @@ export function renderTextLayerHtml(input: {
       const geom = shape.geom;
       // Words lifted off a page Plot drew (Detach) set as the page set them: its face and ink, from the left, no halo.
       const face = geom.kind === "text" && geom.face ? ` data-face="${geom.face}"${liftedFamily(geom)}` : "";
-      const lifted = geom.kind === "text" && geom.face ? `;font-size:${((geom.sizePt ?? 9.75) / 9.75) * 13}px;color:${escapeAttr(shape.stroke.color)};display:flex;align-items:center${liftedTurn(geom, input.pxPerIn)}` : "";
+      const lifted = geom.kind === "text" && geom.face ? `;font-size:${((geom.sizePt ?? 9.75) / 9.75) * 13}px;color:${escapeAttr(wordsInk({ geom, stroke: shape.stroke }))};display:flex;align-items:center${liftedTurn(geom, input.pxPerIn)}` : "";
       // Its own size (text-size.ts); a closet's tag also sits in the middle of its box.
       const sized = !lifted && geom.sizePt ? `;font-size:${(geom.sizePt / 9.75) * 13}px` : "";
       // A Text box's words in the colour set on it, as the PDF prints them. Navy is the Sheet's own text ink.
-      const inked = !lifted && geom.kind === "text" && shape.stroke.color.toLowerCase() !== SHAPE_TEXT_COLOR ? `;color:${escapeAttr(shape.stroke.color)}` : "";
+      const ink = wordsInk({ geom, stroke: shape.stroke });
+      const inked = !lifted && ink.toLowerCase() !== SHAPE_TEXT_COLOR ? `;color:${escapeAttr(ink)}` : "";
       const side = textSideOf(geom);
       const tag = lifted || side === "left" ? "" : textCentered(geom) ? ";text-align:center;display:flex;align-items:center;justify-content:center" : `;text-align:${side}`;
       // A Text box turned by its handle turns about its middle, box and words as one (Survey).
@@ -1325,7 +1343,7 @@ export function renderTextLayerHtml(input: {
       const see = shape.stroke.opacity !== undefined && shape.stroke.opacity < 1 ? ` data-see style="--text-opacity:${shape.stroke.opacity}"` : "";
       // A plan note set regular, as the PDF sets it (UI audit 22).
       const weight = textRegular(geom) ? ` data-weight="regular"` : "";
-      return `<div class="shape-text ${selected.has(shape.id) ? "is-selected" : ""}"${geom.kind === "text" ? " data-plan-words" : ""} data-bg="${textBackgroundOf(geom)}"${drawsCloud(shape) ? " data-cloud" : ""}${face}${weight} data-text-shape="${escapeAttr(shape.id)}" style="left:${geom.origin.xIn * input.pxPerIn}px;top:${geom.origin.yIn * input.pxPerIn}px;width:${geom.widthIn * input.pxPerIn}px;height:${geom.heightIn * input.pxPerIn}px${lifted}${sized}${inked}${tag}${turned}${fadeCss(deskFade(shape.layerId))}">${wordsCloudSvg(shape, input.pxPerIn)}<div class="shape-text-body"${see}>${escapeHtml(geom.text)}</div></div>`;
+      return `<div class="shape-text ${selected.has(shape.id) ? "is-selected" : ""}"${geom.kind === "text" ? " data-plan-words" : ""} data-bg="${textBackgroundOf(geom)}"${drawsCloud(shape) ? " data-cloud" : ""}${face}${weight}${wordMarkAttrs(geom)} data-text-shape="${escapeAttr(shape.id)}" style="left:${geom.origin.xIn * input.pxPerIn}px;top:${geom.origin.yIn * input.pxPerIn}px;width:${geom.widthIn * input.pxPerIn}px;height:${geom.heightIn * input.pxPerIn}px${lifted}${sized}${inked}${tag}${turned}${fadeCss(deskFade(shape.layerId))}">${wordsCloudSvg(shape, input.pxPerIn)}<div class="shape-text-body"${see}>${escapeHtml(geom.text)}</div></div>`;
     })
     .join("");
   return `<div class="text-layer" data-text-layer>${boxes}</div>`;
@@ -1460,8 +1478,28 @@ export function setTypedCallout(next: { tip: Point; origin: Point } | null): voi
 function typedLeaderSvg(typed: { tip: Point; origin: Point }, stroke: StrokeStyle, zoom: number): string {
   const bend = calloutKneeAt(typed.tip, typed.origin);
   const from = calloutAnchor({ kind: "callout", tip: typed.tip, ...bend, origin: typed.origin, ...CALLOUT_BOX_IN, text: "" });
-  const geom = { kind: "arrow" as const, a: from, b: typed.tip, mid: bend.knee ?? null, heads: { start: false, end: true, sizeIn: DEFAULT_ARROW_IN } };
-  return svgForShape({ id: "draft", layerId: "layer-shapes", stroke, geom }, PX_PER_IN, false, zoom);
+  const run = [typed.tip, ...(bend.knee ? [bend.knee] : []), from];
+  const { line, head } = calloutArrow(calloutHeadNow(), run, stroke.weightIn);
+  const leader = svgForShape({ id: "draft", layerId: "layer-shapes", stroke, geom: { kind: "polyline", points: line, closed: false } }, PX_PER_IN, false, zoom);
+  return `${leader}${head ? arrowHead(run[1]!, typed.tip, head.weightIn, PX_PER_IN, stroke.color, INK_ZOOM, head.style) : ""}`;
+}
+
+/** What the Callout tool puts at the tip of the next one. */
+function calloutHeadNow(): { head?: CalloutHead } {
+  const { head } = paintForTool(toolSettings(), "callout");
+  return head ? { head } : {};
+}
+
+/** A stroke's line with the shake out, and its changing width when the Pen is Pro or Calligraphy. A Highlighter keeps one width. */
+function inkedStroke(tool: DrawTool, drawn: readonly InkSample[], stroke: StrokeStyle, zoom: number) {
+  const points = smoothInk(drawn, 96 * Math.max(zoom, 0.04)).map(({ xIn, yIn }) => ({ xIn, yIn }));
+  const type = tool === "pen" ? paintForTool(toolSettings(), "pen").pen : undefined;
+  return { points, ...(type ? inkFor(type, drawn, points, stroke.weightIn) : {}) };
+}
+
+/** The next Polyline bends through its corners (Survey's Curve). Tracing and Line up keep straight sides. */
+function polylineBends(tool: DrawTool): boolean {
+  return tool === "polyline" && !matchPick && paintForTool(toolSettings(), "polyline").curve === true;
 }
 
 /** The fill and the cloud border the annotation being drawn will have, so it looks as it will. */
@@ -1521,13 +1559,13 @@ export function paintDrawOverlay(overlay: SVGSVGElement, sheet: Sheet, live: Dra
                 ? { kind: "polyline", points: turnedRectangleCorners(pts[0]!, pts[1]!, rectangleTurnNow(live)), closed: true }
                 : { kind: "rectangle", a: pts[0]!, b: pts[1]! }
           : live.tool === "callout" && pts.length >= 2
-            ? { kind: "callout", tip: pts[0]!, ...calloutKneeAt(pts[0]!, calloutBoxAt(pts[0]!, pts[1]!).a), origin: calloutBoxAt(pts[0]!, pts[1]!).a, ...CALLOUT_BOX_IN, text: "" }
+            ? { kind: "callout", tip: pts[0]!, ...calloutKneeAt(pts[0]!, calloutBoxAt(pts[0]!, pts[1]!).a), origin: calloutBoxAt(pts[0]!, pts[1]!).a, ...CALLOUT_BOX_IN, ...calloutHeadNow(), text: "" }
           : live.tool === "spline"
             ? splinePreview(pts)
           : live.tool === "pen" || live.tool === "highlighter"
             ? live.inkShape
               ? inkShapeGeom(live.inkShape)
-              : { kind: "pen", points: smoothInk(pts, 96 * Math.max(zoom, 0.04)) }
+              : { kind: "pen", ...inkedStroke(live.tool, pts, stroke, zoom) }
             : live.tool === "freehand"
               ? { kind: "polyline", points: pts, closed: false }
           : live.tool === "circle" && pts.length >= neededPoints(live)
@@ -1538,7 +1576,9 @@ export function paintDrawOverlay(overlay: SVGSVGElement, sheet: Sheet, live: Dra
                 ? { kind: "polyline", points: pts, closed: pts.length >= 3 }
                 : live.tool === "arrow"
                   ? { kind: "arrow", a: pts[0]!, b: pts[pts.length - 1]!, mid: null, heads: headsFor("arrow") }
-                  : { kind: "polyline", points: pts, closed: false, ...draftBulges(live, pts) },
+                  : polylineBends(live.tool)
+                    ? splinePreview(pts, { method: "fit", knots: "chord" })
+                    : { kind: "polyline", points: pts, closed: false, ...draftBulges(live, pts) },
     };
     overlay.insertAdjacentHTML("beforeend", svgForShape(draft, PX_PER_IN, false, zoom));
     // CV: the control frame the spline is pulled toward, thin and dashed, as AutoCAD shows it.
@@ -1625,9 +1665,9 @@ function constructionPreviewSvg(live: DrawSession, pts: readonly Point[], stroke
   return guide + svgForShape({ id: "draft", layerId: "layer-shapes", stroke, geom }, PX_PER_IN, false, zoom);
 }
 
-function splinePreview(pts: Point[]): Shape["geom"] {
+function splinePreview(pts: Point[], how: { readonly method: SplineMethod; readonly knots: SplineKnots } = splineDraft): Shape["geom"] {
   try {
-    return { kind: "curve", cubics: splineCubics(pts, { method: splineDraft.method, knots: splineDraft.knots, closed: false }) };
+    return { kind: "curve", cubics: splineCubics(pts, { method: how.method, knots: how.knots, closed: false }) };
   } catch {
     return { kind: "polyline", points: pts, closed: false };
   }
@@ -2136,6 +2176,11 @@ export function finishDraw(closeSpline = false): DrawCommit | null {
     resetDrawSession();
     return pts.length >= 4 ? { type: "matchPoints" as const, items, from: [pts[0]!, pts[2]!], to: [pts[1]!, pts[3]!] } : null;
   }
+  if (polylineBends(tool) && pts.length >= 3) {
+    const commit = { type: "drawSpline" as const, points: pts, method: "fit" as const, knots: "chord" as const, closed: false, stroke };
+    resetDrawSession();
+    return commit;
+  }
   if (tool === "polyline" && pts.length >= 2) {
     const bulges = placedBulges(session);
     const commit = { type: "drawPolyline" as const, points: pts, stroke, ...(bulges.some((b) => b !== 0) ? { bulges } : {}) };
@@ -2200,7 +2245,7 @@ export function finishDraw(closeSpline = false): DrawCommit | null {
       ? inkShapeCommit(shape, stroke)
       : band
         ? { type: "drawPen" as const, points: [band.a, band.b], stroke: { ...stroke, weightIn: band.weightIn } }
-        : { type: "drawPen" as const, points: smoothInk(pts, 96 * Math.max(lastZoom, 0.04)), stroke };
+        : { type: "drawPen" as const, ...inkedStroke(tool, pts, stroke, lastZoom), stroke };
     resetDrawSession();
     return commit;
   }
@@ -2225,7 +2270,7 @@ export function finishDraw(closeSpline = false): DrawCommit | null {
     return commit;
   }
   if (tool === "callout" && pts[0] && pts[1]) {
-    const commit = { type: "drawCallout" as const, tip: pts[0], ...calloutBoxAt(pts[0], pts[1]), stroke };
+    const commit = { type: "drawCallout" as const, tip: pts[0], ...calloutBoxAt(pts[0], pts[1]), stroke, ...calloutHeadNow() };
     resetDrawSession();
     return commit;
   }
@@ -2397,7 +2442,7 @@ export function lineEndpoints(shape: Shape): { a: Point; b: Point } | null {
   return { a: shape.geom.a, b: shape.geom.b };
 }
 
-export function appendStreamPoint(point: Point): void {
+export function appendStreamPoint(point: InkSample): void {
   if (!session || (session.tool !== "pen" && session.tool !== "highlighter" && session.tool !== "freehand" && !(session.tool === "pathway" && pathwayDraft.shape === "freehand"))) {
     return;
   }

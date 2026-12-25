@@ -1030,6 +1030,10 @@ function watchStripWidth(frame: HTMLElement): void {
       frame.style.setProperty("--dock-shift", `${shift}px`);
     }
   };
+  // A paint can bring the dock back unfolded, and it is as wide as all its tools until the next frame: the bar
+  // was placed for that width and stood 91px to the left until something else moved it (KAL-1001).
+  const dock = strip && barsSize.get() !== "large" ? frame.querySelector("[data-dock]") : null;
+  if (dock && !dock.classList.contains("is-fold") && !frame.matches(".is-props-gliding, .is-left-sliding")) fitDockNow();
   writeBars = write;
   placeBars.provide(() => writeBars?.());
   // A full paint brings new elements: watch those (a strip already watched carries the mark).

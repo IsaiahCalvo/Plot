@@ -45,7 +45,7 @@ import { isAmplifier, isIpSpeaker, isPagingSpeaker, isCommandSpeaker, isStationS
 function scaleRow(document: PlotDocument, sheet: Sheet): string {
   const { row, stat, canEdit } = ppKit;
   const calibrate = sheet.viewport.underlay
-    ? `<button type="button" class="pp-join" data-forward="[data-calibrate-start]" title="Calibrate the Drawing Scale off two points" aria-label="Calibrate Drawing Scale" ${canEdit() ? "" : "disabled"}>${icon("ruler", 16)}</button>`
+    ? `<button type="button" class="pp-join" data-forward="[data-calibrate-start]" title="Calibrate the Drawing Scale off two points" aria-label="Calibrate Drawing Scale" ${canEdit() ? "" : "disabled"}>${icon("pageScale", 16)}</button>`
     : "";
   // With nothing to calibrate, Scale reads as plain words, not a half-box field (UI audit 3).
   // `data-scale-live`: a wheel zoom in Viewport mode writes the scale it will print at here as it

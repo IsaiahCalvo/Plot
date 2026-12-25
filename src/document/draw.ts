@@ -8,6 +8,8 @@ import { withCloudBump } from "./cloud-bump.ts";
 import { cleanRevision } from "./cloud-delta.ts";
 import { fitTextGeom } from "./print-text.ts";
 import { parseTextSize, TEXT_SIZE_MAX_PT, TEXT_SIZE_MIN_PT, textSizeLabel } from "./text-size.ts";
+import { widthsOn } from "./pen-type.ts";
+import type { CalloutHead } from "./callout-head.ts";
 import { carvePolyline, ERASE_RADIUS_IN, fitCubics, requireInkPoints, PEN_KEEP_IN } from "./ink.ts";
 import { splineCubics, splinePoints, type SplineKnots, type SplineMethod } from "./spline.ts";
 import { isLayerHidden, isLayerLocked, LAYER_CLOUDS, LAYER_PICTURES, LAYER_SHAPES } from "./layers.ts";
@@ -378,14 +380,14 @@ function clampTextBox(
   return { origin: { xIn, yIn }, widthIn: width, heightIn: height };
 }
 
-export function drawPenOn(sheet: Sheet, input: { points: readonly Point[]; stroke?: DrawStrokeInput }): Sheet {
+export function drawPenOn(sheet: Sheet, input: { points: readonly Point[]; stroke?: DrawStrokeInput; pen?: "pro" | "calligraphy"; widths?: readonly number[] }): Sheet {
   refuseLocked(sheet, "draw");
   const points = requirePointsInViewport(sheet, requireInkPoints(input.points, "Pen", PEN_KEEP_IN), "Pen");
   const shape: Shape = {
     id: crypto.randomUUID(),
     layerId: LAYER_SHAPES,
     stroke: strokeOf(input.stroke),
-    geom: { kind: "pen", points },
+    geom: { kind: "pen", points, ...(input.pen && input.widths?.length === input.points.length ? { pen: input.pen, widths: widthsOn(input.points, input.widths, points) } : {}) },
   };
   return { ...sheet, shapes: [...sheet.shapes, shape] };
 }
@@ -482,13 +484,13 @@ export function drawTextOn(
 
 export function drawCalloutOn(
   sheet: Sheet,
-  input: { tip: Point; knee?: Point; origin: Point; widthIn?: number; heightIn?: number; text: string; stroke?: DrawStrokeInput; background?: TextBackground; sizePt?: number; look?: TextLook },
+  input: { tip: Point; knee?: Point; origin: Point; widthIn?: number; heightIn?: number; text: string; stroke?: DrawStrokeInput; background?: TextBackground; sizePt?: number; look?: TextLook; head?: CalloutHead },
 ): Sheet {
   refuseLocked(sheet, "draw");
   const tip = requireViewportPoint(sheet, input.tip, "Callout");
   const origin = requireViewportDrop(sheet, input.origin.xIn, input.origin.yIn, "Callout");
   const box = clampTextBox(sheet, origin, input.widthIn ?? DEFAULT_TEXT_WIDTH_IN, input.heightIn ?? DEFAULT_TEXT_HEIGHT_IN);
-  const plain = fitTextGeom({ kind: "callout" as const, tip, ...(input.knee ? { knee: requireViewportPoint(sheet, input.knee, "Callout bend") } : {}), ...box, text: requireShapeText(input.text), ...backgroundOf(input.background), ...textSizeInput(input.sizePt) });
+  const plain = fitTextGeom({ kind: "callout" as const, tip, ...(input.knee ? { knee: requireViewportPoint(sheet, input.knee, "Callout bend") } : {}), ...box, text: requireShapeText(input.text), ...backgroundOf(input.background), ...textSizeInput(input.sizePt), ...(input.head && input.head !== "solid" ? { head: input.head } : {}) });
   const shape: Shape = {
     id: crypto.randomUUID(),
     layerId: LAYER_SHAPES,
@@ -554,7 +556,7 @@ export function partialEraseOn(sheet: Sheet, input: { path: readonly Point[]; wh
       next.push(shape);
       continue;
     }
-    const ink = shape.geom.points;
+    const { points: ink, pen, widths } = shape.geom;
     const pieces = carvePolyline(ink, path, radiusIn);
     const same = pieces.length === 1 && pieces[0]!.length === ink.length && pieces[0]!.every((point, index) => samePoint(point, ink[index]!));
     if (same) {
@@ -563,7 +565,7 @@ export function partialEraseOn(sheet: Sheet, input: { path: readonly Point[]; wh
     }
     carved = true;
     for (const [index, points] of pieces.entries()) {
-      next.push({ ...shape, id: index === 0 ? shape.id : crypto.randomUUID(), geom: { kind: "pen", points } });
+      next.push({ ...shape, id: index === 0 ? shape.id : crypto.randomUUID(), geom: { kind: "pen", points, ...(pen && widths ? { pen, widths: widthsOn(ink, widths, points) } : {}) } });
     }
   }
   return carved ? { ...base, shapes: next } : base;

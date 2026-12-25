@@ -53,6 +53,7 @@ import { movePlanContents, planCanMove, scalePlanContents } from "./move-plan.ts
 import { turnPlanContents, turnRefit } from "./turn-plan.ts";
 import { levelPlanContents, type BakedPlan } from "./level-plan.ts";
 import { withTextLook, type TextLook } from "./text-look.ts";
+import type { CalloutHead } from "./callout-head.ts";
 import { autoRoomsFor, type AutoRooms } from "./auto-location.ts";
 import {
   drawingScaleLabel,
@@ -983,7 +984,7 @@ export type PlotAction =
   | { readonly type: "setShapeEnd"; readonly sheetId: string; readonly shapeId: string; readonly end: ShapeEnd; readonly point: DrawPoint }
   | { readonly type: "editShapeVertex"; readonly sheetId: string; readonly shapeId: string; readonly op: VertexOp }
   | { readonly type: "setShapeStroke"; readonly sheetId: string; readonly shapeId: string; readonly stroke?: Partial<StrokeStyle>; readonly heads?: Partial<Arrowheads>; readonly border?: "cloud" | "line" }
-  | { readonly type: "drawPen"; readonly sheetId: string; readonly points: readonly DrawPoint[]; readonly stroke?: Partial<StrokeStyle> }
+  | { readonly type: "drawPen"; readonly sheetId: string; readonly points: readonly DrawPoint[]; readonly stroke?: Partial<StrokeStyle>; readonly pen?: "pro" | "calligraphy"; readonly widths?: readonly number[] }
   | { readonly type: "drawFreehand"; readonly sheetId: string; readonly points: readonly DrawPoint[]; readonly stroke?: Partial<StrokeStyle> }
   | { readonly type: "drawSpline"; readonly sheetId: string; readonly points: readonly DrawPoint[]; readonly method: "fit" | "cv"; readonly knots: "chord" | "sqrt" | "uniform"; readonly closed: boolean; readonly stroke?: Partial<StrokeStyle> }
   | { readonly type: "drawCloud"; readonly sheetId: string; readonly a: DrawPoint; readonly b: DrawPoint; readonly stroke?: Partial<StrokeStyle>; readonly revision?: string; readonly fillStyle?: FillStyle }
@@ -995,7 +996,7 @@ export type PlotAction =
   /** Deleted marks put back from History, each at its own place. */
   | { readonly type: "restoreMarks"; readonly sheetId: string; readonly shapes: readonly Shape[] }
   | { readonly type: "drawText"; readonly sheetId: string; readonly origin: DrawPoint; readonly widthIn?: number; readonly heightIn?: number; readonly text: string; readonly stroke?: Partial<StrokeStyle>; readonly background?: TextBackground; readonly border?: "cloud"; readonly sizePt?: number; readonly align?: "left" | "center"; readonly look?: TextLook }
-  | { readonly type: "drawCallout"; readonly sheetId: string; readonly tip: DrawPoint; readonly knee?: DrawPoint; readonly origin: DrawPoint; readonly widthIn?: number; readonly heightIn?: number; readonly text: string; readonly stroke?: Partial<StrokeStyle>; readonly background?: TextBackground; readonly border?: "cloud"; readonly sizePt?: number; readonly look?: TextLook }
+  | { readonly type: "drawCallout"; readonly sheetId: string; readonly tip: DrawPoint; readonly knee?: DrawPoint; readonly origin: DrawPoint; readonly widthIn?: number; readonly heightIn?: number; readonly text: string; readonly stroke?: Partial<StrokeStyle>; readonly background?: TextBackground; readonly border?: "cloud"; readonly sizePt?: number; readonly look?: TextLook; readonly head?: CalloutHead }
   | { readonly type: "editShapeText"; readonly sheetId: string; readonly shapeId: string; readonly text: string }
   /**
    * Find and replace words across the job in one step (AutoCAD's FIND with Replace, text-replace.ts):

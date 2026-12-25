@@ -36,7 +36,7 @@ export type DxfEntity = DxfLook &
     | { readonly kind: "circle"; readonly center: DxfPoint; readonly r: number }
     | { readonly kind: "arc"; readonly center: DxfPoint; readonly r: number; readonly startDeg: number; readonly endDeg: number }
     | { readonly kind: "text"; readonly at: DxfPoint; readonly height: number; readonly text: string; readonly rotDeg?: number; readonly align?: "left" | "center" | "middle" }
-    | { readonly kind: "mtext"; readonly at: DxfPoint; readonly height: number; readonly width: number; readonly text: string; readonly attach: 1 | 2 | 3 | 5; readonly rotDeg?: number }
+    | { readonly kind: "mtext"; readonly at: DxfPoint; readonly height: number; readonly width: number; readonly text: string; readonly attach: 1 | 2 | 3 | 5; readonly rotDeg?: number; readonly italic?: true; readonly underline?: true; readonly strike?: true }
     | { readonly kind: "solid"; readonly points: readonly DxfPoint[] }
     | { readonly kind: "hatch"; readonly rings: readonly (readonly DxfPoint[])[]; readonly pattern?: DxfPattern }
     | { readonly kind: "insert"; readonly block: string; readonly at: DxfPoint; readonly scale: number; readonly rotDeg: number; readonly attribs: readonly DxfAttrib[] }
@@ -305,7 +305,9 @@ function writeEntity(o: Out, e: DxfEntity, owner: string): void {
       o.f(41, e.width);
       o.i(71, e.attach);
       o.i(72, 1);
-      const chars = [...mtextContents(e.text)];
+      // MTEXT's own codes: \f a face with its lean, \L underline, \K strikethrough.
+      const codes = `${e.italic ? "\\fArial|b0|i1|c0|p34;" : ""}${e.underline ? "\\L" : ""}${e.strike ? "\\K" : ""}`;
+      const chars = [...(codes ? `{${codes}${mtextContents(e.text)}}` : mtextContents(e.text))];
       for (let i = 0; i < chars.length || i === 0; i += 250) o.s(i + 250 >= chars.length ? 1 : 3, chars.slice(i, i + 250).join(""));
       o.s(7, "Standard");
       // The turn as the x-axis direction (11): group 50's unit is read differently by different readers.
