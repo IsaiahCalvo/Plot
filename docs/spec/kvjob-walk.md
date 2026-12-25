@@ -64,8 +64,11 @@ optional `media/*` and `library.json`. Plot reads `package.json` and the page PD
   - `wing`: kept on the Device when it is not its page's Wing. `location`: the Device's Location.
   - `building`, `floor`: the Device takes its page's. One that differs is listed in the notes.
   - `notes`, `mediaIds`: the notes become the Device's Description; its photos, audio and video stay with it.
-- `annotations[]`: Walkthru marks, drawn on the Field marks Layer. One Plot can't draw (a counter pin, a link,
-  a picture) is counted in the notes, one note a page. `style` is the mark's look in points (KAL-1000,
+- `annotations[]`: Walkthru marks, drawn on the Field marks Layer. One Plot can't draw (a counter pin) is
+  counted in the notes, one note a page. A `link` comes in as Plot's Hyperlink (`link`: a web address, a page by its
+  `pageId`, or an area of one as a share of that page before its turn) and an `image` as a picture on the Pictures Layer
+  (`src/document/walk-placed-marks.ts`). A link to a page that isn't in the job waits for the user to pick a Page, and the
+  notes say so. A mark's `note`, `subject`, `author` and `createdAt` come along. `style` is the mark's look in points (KAL-1000,
   `src/document/walk-mark-look.ts`): width, opacity, dash, Fill, Hatch, all ten line endings, a line's bend, the pen type with
   its widths, and for words their size, bold, italic, underline, strikethrough, side and color, apart from the box's border.
   Marks on words come with `boxes`, one a line of words. A mark with no `style` is a plain red line. Plot writes `style` too when it sends a mark on.

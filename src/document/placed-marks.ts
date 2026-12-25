@@ -267,7 +267,7 @@ export function setNoteOn(sheet: Sheet, input: { readonly shapeId: string; reado
 
 type LinkLook = { readonly style?: LinkStyle; readonly color?: string };
 
-function withLinkLook(shape: Shape, look: LinkLook): Shape {
+export function withLinkLook(shape: Shape, look: LinkLook): Shape {
   const { linkStyle: _was, ...rest } = shape;
   const style = look.style ?? linkStyleOf(shape);
   const weight = shape.stroke.weightIn;

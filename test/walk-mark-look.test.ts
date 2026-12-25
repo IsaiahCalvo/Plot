@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { type FieldPackage, fieldSuggestions } from "../src/document/field-changes.ts";
 import { kvjobPackage } from "../src/document/kvjob.ts";
 import { createProject } from "../src/document/model.ts";
-import { allSheets, drawingNumber } from "../src/document/sheet.ts";
+import { allSheets, drawingNumber, type Sheet } from "../src/document/sheet.ts";
 import type { Shape } from "../src/document/shapes.ts";
 import { landed, walkOf } from "./walk-kit.ts";
 
@@ -193,9 +193,75 @@ describe("a walk's marks in Plot", () => {
     expect(sentOn(document, sheet).find((one) => one.id === "field-mark-cloud")).toMatchObject({ shape: "polygon", style: { cloud: 2 } });
   });
 
+  it("brings a link in as a Hyperlink, and sends it on as one", async () => {
+    const pages = [{ id: "a", turn: 0 }, { id: "b", turn: 90 }];
+    const rect = { x: 0.2, y: 0.3, width: 0.1, height: 0.2 };
+    const marks = [
+      mark("web", "link", { link: { kind: "url", href: "https://example.com/spec" }, style: { width: 3, opacity: 0.5, link: "underline" }, note: "Door schedule", subject: "Spec" }),
+      mark("dash", "link", { link: { kind: "page", pageId: "P2" }, style: { width: 2, link: "dashed", dash: "dashed" } }),
+      mark("spot", "link", { link: { kind: "area", pageId: "P2", rect }, style: { width: 2, link: "none" } }),
+      mark("turned", "link", { points: [{ x: 0.2, y: 0.1 }, { x: 0.3, y: 0.2 }, { x: 0.2, y: 0.35 }, { x: 0.1, y: 0.25 }], link: { kind: "url", href: "https://example.com" }, style: { width: 2, link: "box" } }),
+      mark("lost", "link", { link: { kind: "page", pageId: "P9" }, style: { width: 2, link: "box" } }),
+    ];
+    const { document, plan } = await landed(createProject({ name: "Marks" }), await walkOf({ nodes: [], pages, marks }));
+    const [first, second] = allSheets(document).filter((one) => one.suitePage) as [Sheet, Sheet];
+    const shape = (id: string) => first.shapes.find((one) => one.id === `field-mark-${id}`)!;
+    expect(shape("web")).toMatchObject({ link: { kind: "url", href: "https://example.com/spec" }, linkStyle: "underline", geom: { kind: "rectangle" }, stroke: { color: "#e03131", opacity: 0.5, dash: [] }, note: "Door schedule", subject: "Spec" });
+    expect(shape("dash").link).toEqual({ kind: "page", sheetId: second.id });
+    expect(shape("dash").stroke.dash).toEqual([expect.closeTo(shape("dash").stroke.weightIn * 4, 5), expect.closeTo(shape("dash").stroke.weightIn * 2, 5)]);
+    // The area is on the page as it shows: a quarter turn takes x, y to 1 - y, x.
+    const at = second.viewport.underlay!.placement;
+    expect(shape("spot").linkStyle).toBe("none");
+    expect(shape("spot").link).toEqual({ kind: "area", sheetId: second.id, rect: {
+      xIn: expect.closeTo(at.xIn + at.widthIn * 0.5, 4), yIn: expect.closeTo(at.yIn + at.heightIn * 0.2, 4),
+      widthIn: expect.closeTo(at.widthIn * 0.2, 4), heightIn: expect.closeTo(at.heightIn * 0.1, 4),
+    } });
+    expect(shape("turned").geom).toMatchObject({ kind: "polyline", closed: true });
+    expect(shape("turned").turnDeg).toBeGreaterThan(0);
+    expect(shape("lost").link).toEqual({ kind: "page", sheetId: "" });
+    expect(plan.notes.filter((note) => /link|draw/.test(note))).toEqual([`1 link on ${drawingNumber(first.id)} goes to a page that isn't in this job. Pick the Page it opens.`]);
+
+    const printed = [first, second].map((one) => ({ title: `${drawingNumber(one.id)} ${one.name}`, widthPt: 2592, heightPt: 1728 }));
+    const pkg = kvjobPackage(document, printed, "2026-12-24T12:00:00Z");
+    const sent = (id: string) => (pkg.annotations as unknown as { id?: string; points: { x: number }[] }[]).find((one) => one.id === `field-mark-${id}`)!;
+    expect(sent("web")).toMatchObject({ shape: "link", link: { kind: "url", href: "https://example.com/spec" }, style: { link: "underline", opacity: 0.5 }, note: "Door schedule", subject: "Spec" });
+    expect(sent("web").points).toHaveLength(4);
+    expect(sent("dash")).toMatchObject({ shape: "link", link: { kind: "page", pageId: drawingNumber(second.id) }, style: { link: "dashed" } });
+    expect(sent("spot")).toMatchObject({ shape: "link", link: { kind: "area", pageId: drawingNumber(second.id) } });
+    expect(sent("turned").points).toHaveLength(4);
+    // With nowhere to go it is a plain box, which every reader can draw.
+    expect(sent("lost")).toMatchObject({ shape: "rectangle" });
+
+    // Survey keeps a link to itself, so one missing from its file was not deleted there.
+    const back = { ...pkg, sourceApp: "survey", annotations: [], inspectedMarkups: ["web", "lost"].map((id) => ({ pageId: drawingNumber(first.id), id: `field-mark-${id}` })) };
+    expect(fieldSuggestions(document, back as unknown as FieldPackage).suggestions).toEqual([]);
+    expect(fieldSuggestions(document, { ...back, annotations: [sent("web")] } as unknown as FieldPackage)).toMatchObject({ suggestions: [], notes: [] });
+  });
+
+  it("brings a picture in as a picture, upright on a page saved sideways", async () => {
+    const image = { src: "data:image/png;base64,iVBORw0KGgo=", width: 400, height: 200 };
+    const { shape, sheet, plan } = await land([mark("photo", "image", { image, style: { opacity: 0.6 } }), mark("full", "image", { image, audio: { src: "data:audio/webm;base64,AAAA" }, style: { opacity: 1 } })]);
+    expect(plan.notes.filter((note) => /audio|draw/.test(note))).toEqual(["1 audio note on B01 comes in as a picture. Its recording stays in Walkthru."]);
+    const at = sheet.viewport.underlay!.placement;
+    expect(shape("photo")).toMatchObject({ layerId: "layer-pictures", stroke: { opacity: 0.6 }, geom: { kind: "image", mimeType: "image/png", bytesBase64: "iVBORw0KGgo=", widthPx: 400, heightPx: 200 } });
+    expect(shape("photo").geom).toMatchObject({ a: { xIn: expect.closeTo(at.xIn + at.widthIn * 0.1, 4) }, b: { yIn: expect.closeTo(at.yIn + at.heightIn * 0.2, 4) } });
+    expect(shape("photo").turnDeg).toBeUndefined();
+    expect(shape("full").stroke.opacity).toBeUndefined();
+
+    // As it shows, the picture's top left is at 0.1, 0.1: the page before its turn keeps x, y at y, 1 - x.
+    const unturned = box.map(({ x, y }) => ({ x: y, y: 1 - x }));
+    const side = await land([mark("photo", "image", { points: unturned, image, style: { opacity: 1 } })], 90);
+    const where = side.sheet.viewport.underlay!.placement;
+    expect(side.shape("photo").turnDeg).toBeUndefined();
+    expect(side.shape("photo").geom).toMatchObject({
+      a: { xIn: expect.closeTo(where.xIn + where.widthIn * 0.1, 4), yIn: expect.closeTo(where.yIn + where.heightIn * 0.1, 4) },
+      b: { xIn: expect.closeTo(where.xIn + where.widthIn * 0.3, 4), yIn: expect.closeTo(where.yIn + where.heightIn * 0.2, 4) },
+    });
+  });
+
   it("says in one note a page what it can't draw", async () => {
-    const { plan, shape } = await land([mark("a", "counter"), mark("b", "counter"), mark("c", "link"), mark("d", "rectangle")]);
-    expect(plan.notes.filter((note) => /mark|draw/.test(note))).toEqual(["Plot can't draw 2 counter pins and 1 link on B01, so they stay in Walkthru."]);
+    const { plan, shape } = await land([mark("a", "counter"), mark("b", "counter"), mark("c", "image"), mark("d", "rectangle")]);
+    expect(plan.notes.filter((note) => /mark|draw/.test(note))).toEqual(["Plot can't draw 2 counter pins and 1 picture on B01, so they stay in Walkthru."]);
     expect(shape("d")).toBeDefined();
   });
 });

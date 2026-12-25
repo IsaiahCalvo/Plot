@@ -15,6 +15,7 @@ import { locationOf } from "./set-schedules/table.ts";
 import { allSheets, drawingNumber } from "./sheet.ts";
 import type { Sheet } from "./sheet.ts";
 import { planToPaper, sheetViewports } from "./viewports.ts";
+import { boxCorners, linkStyleOf } from "./placed-marks.ts";
 import { lookOf, type LookedMarkup } from "./walk-mark-look.ts";
 import { walkNotes } from "./walk-record.ts";
 
@@ -50,7 +51,7 @@ export type KvjobItem = FieldEvidence & {
   readonly mediaIds: readonly string[];
   readonly source: { readonly app: "plot"; readonly nativeId: string; readonly version: 1 };
 };
-export type KvjobAnnotation = (KvjobMarkup & Pick<LookedMarkup, "style" | "rings" | "box">) | { readonly tag: string; readonly typeName: string; readonly pageId: string; readonly position: { readonly x: number; readonly y: number }; readonly source: { readonly app: "plot"; readonly nativeId: string } };
+export type KvjobAnnotation = (Omit<KvjobMarkup, "shape"> & Pick<LookedMarkup, "shape" | "style" | "rings" | "box" | "link" | "note" | "subject">) | { readonly tag: string; readonly typeName: string; readonly pageId: string; readonly position: { readonly x: number; readonly y: number }; readonly source: { readonly app: "plot"; readonly nativeId: string } };
 export type KvjobLibraryEntry = { readonly entryId: string; readonly kind: "category" | "categoryType"; readonly name: string; readonly parentEntryId?: string; readonly scope: "mine" };
 type KvjobMedia = Omit<JobAttachment, "bytesBase64"> & { readonly suiteId: string };
 export type KvjobPackage = {
@@ -159,11 +160,19 @@ export function kvjobPackage(document: PlotDocument, printed: readonly { readonl
       const bend = shape.geom.kind === "line" || shape.geom.kind === "arrow" ? shape.geom.mid : null;
       const words = shape.geom.kind === "text" || shape.geom.kind === "callout" ? shape.geom : undefined;
       const onPaper = (points: readonly { readonly xIn: number; readonly yIn: number }[]) => points.map((point) => pageFraction(planToPaper(view, point), page.widthPt, page.heightPt));
+      const linked = linkOut(shape, (sheetId) => {
+        const at = onPage.get(sheetId);
+        const target = sheetById.get(sheetId);
+        if (at === undefined || !target) return undefined;
+        const goes = pages[at]!;
+        return { pageId: goes.pageId, spot: (point) => pageFraction(planToPaper(sheetViewports(target)[0]!, point), goes.widthPt, goes.heightPt) };
+      });
       const holes = shape.geom.kind === "polyline" ? shape.geom.holes ?? [] : [];
       annotations.push({
-        kind: "markup", id: shape.id, pageId: page.pageId, shape: geometry.shape,
-        points: onPaper(geometry.points),
-        text: geometry.text, color: words?.ink ?? shape.stroke.color, ...(look ? { style: { ...look, ...(bend ? { midpoint: onPaper([bend])[0]! } : {}) } } : {}),
+        kind: "markup", id: shape.id, pageId: page.pageId, shape: linked ? "link" : geometry.shape,
+        points: onPaper(linked ? boxCorners(shape)! : geometry.points),
+        ...(linked ? { link: linked } : {}), ...(shape.note ? { note: shape.note } : {}), ...(shape.subject ? { subject: shape.subject } : {}),
+        text: geometry.text, color: words?.ink ?? shape.stroke.color, ...(look ? { style: { ...look, ...(linked ? { link: linkStyleOf(shape) } : {}), ...(bend ? { midpoint: onPaper([bend])[0]! } : {}) } } : {}),
         ...(holes.length ? { rings: [geometry.points, ...holes].map(onPaper) } : {}),
         ...(look?.fontSize && words ? { box: onPaper([words.origin, { xIn: words.origin.xIn + words.widthIn, yIn: words.origin.yIn }, { xIn: words.origin.xIn + words.widthIn, yIn: words.origin.yIn + words.heightIn }, { xIn: words.origin.xIn, yIn: words.origin.yIn + words.heightIn }]) } : {}),
       });
@@ -225,6 +234,19 @@ function mediaExportPath(id: string, file: string | undefined): string {
   const encoded = Array.from(strToU8(id), (byte) => byte.toString(16).padStart(2, "0")).join("");
   const ext = isJobMediaPath(file) ? file.match(/\.[a-z0-9]+$/i)?.[0] ?? "" : "";
   return `media/item-${encoded}${ext}`;
+}
+
+/** Where a Hyperlink off a walk goes, in the file's own words: a page by its `pageId`. Undefined when it goes nowhere the file has. */
+function linkOut(shape: Shape, pageOf: (sheetId: string) => { readonly pageId: string; readonly spot: (point: { readonly xIn: number; readonly yIn: number }) => { x: number; y: number } } | undefined): LookedMarkup["link"] {
+  const { link } = shape;
+  if (!link || !boxCorners(shape)) return undefined;
+  if (link.kind === "url") return link;
+  const page = pageOf(link.sheetId);
+  if (!page) return undefined;
+  if (link.kind === "page") return { kind: "page", pageId: page.pageId };
+  const { xIn, yIn, widthIn, heightIn } = link.rect;
+  const [from, to] = [page.spot({ xIn, yIn }), page.spot({ xIn: xIn + widthIn, yIn: yIn + heightIn })];
+  return { kind: "area", pageId: page.pageId, rect: { x: from.x, y: from.y, width: to.x - from.x, height: to.y - from.y } };
 }
 
 export function markupGeometry(geom: Shape["geom"]): { shape: KvjobMarkup["shape"]; points: readonly { xIn: number; yIn: number }[]; text?: string } | undefined {

@@ -542,6 +542,8 @@ export function fieldSuggestions(
     const shape = where && page ? markupShape(where.sheet, page, mark, id, where.toPlan) : null;
     const presentKey = JSON.stringify([clean(mark.pageId), clean(mark.id)]);
     presentMarks.add(presentKey);
+    // A Hyperlink never comes back from Survey as a red line, so a file says nothing new about one.
+    if (existing?.link && (mark.shape as string) === "link") continue;
     if (!sheet || !shape) { notes.push(`A ${mark.shape ?? "mark"} on ${clean(mark.pageId) || "no page"} can't be drawn in Plot, so it is left out.`); continue; }
     if (seenMarks.has(key)) continue;
     seenMarks.add(key);
@@ -578,7 +580,7 @@ export function fieldSuggestions(
       if (!pageId || !id || presentMarks.has(JSON.stringify([pageId, id]))) continue;
       const page = pages.get(pageId);
       const sheet = page ? sheetOfPage(sheets, page, pkg.sourceApp) : undefined;
-      if (!sheet?.shapes.some((shape) => shape.id === id && shape.layerId === LAYER_FIELD_MARKS)) continue;
+      if (!sheet?.shapes.some((shape) => shape.id === id && shape.layerId === LAYER_FIELD_MARKS && !shape.link)) continue;
       const key = JSON.stringify([sheet.id, id]);
       if (seenMarks.has(key)) continue;
       seenMarks.add(key);
