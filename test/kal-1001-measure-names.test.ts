@@ -10,13 +10,13 @@ afterEach(() => {
 });
 
 describe("Measure", () => {
-  it("names its kinds as Survey's Measure menu does, in its order, each with its icon", () => {
+  it("names its kinds as Survey's Measure tools do, in its order, each with its icon", () => {
     const html = renderAnnotateStackHtml({ tool: "measure", scaled: true });
     const kinds = [...html.matchAll(/data-annot-measure="(\w+)"[^>]*aria-label="([^"]+)"[^>]*>(?:<svg[^>]*><use href="#ic-(\w+)"\/><\/svg>)?([^<]*)</g)].map((m) => [m[2], m[3] ?? null, m[4]]);
     expect(kinds).toEqual([
       ["Length", "measureLength", "Length"],
-      ["Area", "measureArea", "Area"],
       ["Perimeter", "measurePerimeter", "Perimeter"],
+      ["Area", "measureArea", "Area"],
       ["Angle", "measureAngle", "Angle"],
       ["Quick", null, "Quick"],
     ]);

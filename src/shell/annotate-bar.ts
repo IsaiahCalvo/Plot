@@ -9,7 +9,7 @@ import { keyText } from "./keymap.ts";
  * command (Rayon §4): one argument pill above-left, the mode toggles above-right,
  * the prompt bar with Done below. Dimension adds Rayon's Single / Chained,
  * AutoCAD's Baseline, and Plot's Linear / Aligned; Measure has Survey's
- * Length / Area / Perimeter / Angle, with its icons, and Quick (AutoCAD MEASUREGEOM), Add / Subtract for an Area
+ * Length / Perimeter / Area / Angle, with its icons, and Quick (AutoCAD MEASUREGEOM), Add / Subtract for an Area
  * total, and a Keep as text.
  *
  * `dimension-ui.ts` binds everything here by its `data-annot-*` names and
@@ -89,8 +89,8 @@ function modesHtml(tool: AnnotateTool): string {
     const s = annotateModes.areaSign;
     const modes = seg("data-annot-measure", "Measure", [
       ["distance", "Length", m === "distance", keyText("measure-length")],
-      ["area", "Area", m === "area", keyText("measure-area")],
       ["perimeter", "Perimeter", m === "perimeter", keyText("measure-perimeter")],
+      ["area", "Area", m === "area", keyText("measure-area")],
       ["angle", "Angle", m === "angle"],
       ["quick", "Quick", m === "quick"],
     ]);
