@@ -65,6 +65,37 @@ describe("a walk's marks in Plot", () => {
     expect(byId("ink")).toMatchObject({ shape: "pen", style: { opacity: 0.4, highlighter: true } });
   });
 
+  it("puts an underline under its words on a page saved sideways", async () => {
+    // The same words, read from left to right on the page as it shows, on a page with each turn.
+    const box = { x: 0.4, y: 0.4, width: 0.1, height: 0.2 };
+    const [tl, tr, br, bl] = [{ x: 0.4, y: 0.4 }, { x: 0.5, y: 0.4 }, { x: 0.5, y: 0.6 }, { x: 0.4, y: 0.6 }];
+    for (const [turn, points] of [[0, [tl, tr, br, bl]], [90, [bl, tl, tr, br]], [180, [br, bl, tl, tr]], [270, [tr, br, bl, tl]]] as const) {
+      const { shape } = await land([mark("u", "underline", { points, boxes: [box] }), mark("frame", "rectangle", { points })], turn);
+      const [line, frame] = [shape("u").geom, shape("frame").geom];
+      if (line.kind !== "line" || frame.kind !== "rectangle") throw new Error("wrong kinds");
+      const [width, height] = [frame.b.xIn - frame.a.xIn, frame.b.yIn - frame.a.yIn];
+      expect(line.a.yIn, `turn ${turn}`).toBeCloseTo(frame.a.yIn + height * 0.95, 4);
+      expect(line.b.yIn).toBeCloseTo(line.a.yIn, 4);
+      expect(line.a.xIn).toBeCloseTo(frame.a.xIn, 4);
+      expect(line.b.xIn).toBeCloseTo(frame.a.xIn + width, 4);
+    }
+  });
+
+  it("shows what a measurement reads", async () => {
+    const { shape, document, sheet } = await land([
+      mark("len", "line", { points: box.slice(0, 2), measure: { kind: "length", dim: { leader: 20 } }, reading: "12'-6\"", style: { width: 2 } }),
+      mark("area", "polygon", { measure: { kind: "area" }, reading: "128 sq ft", style: { width: 1, fill: "#ffd43b", fillOpacity: 0.2 } }),
+      mark("old", "line", { points: box.slice(0, 2), measure: { kind: "length" }, style: { width: 2 } }),
+    ]);
+    const inPerPt = sheet.viewport.underlay!.placement.widthIn / 1224;
+    expect(shape("len").geom).toMatchObject({ kind: "dimension", ends: "arrow", words: "12'-6\"", offsetIn: expect.closeTo(20 * inPerPt, 5) });
+    expect(shape("area").geom.kind).toBe("polyline");
+    expect(shape("area:reading").geom).toMatchObject({ kind: "text", text: "128 sq ft", background: "white" });
+    // A file from before readings were sent keeps the line.
+    expect(shape("old").geom.kind).toBe("line");
+    expect(sentOn(document, sheet).find((one) => one.id === "field-mark-len")).toMatchObject({ shape: "line", text: "12'-6\"" });
+  });
+
   it("keeps words at their size, with a border only where they had one", async () => {
     const { shape, sheet } = await land([
       mark("note", "text", { points: [box[0]], box, text: "Pull box here", style: { fontSize: 14, bold: true } }),

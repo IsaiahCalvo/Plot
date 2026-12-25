@@ -4,7 +4,7 @@ import { PDFDocument, type PDFPage } from "pdf-lib";
 import { deviceSuiteId, type Block, type Category, type Device, type FieldEvidence, type JobAttachment } from "./device.ts";
 import { blockForItem, categoryMatch, fieldMarkId, plainBlockOf, markupShape, surveyEvidence, type IncomingFieldEvidence, type KvjobMarkup } from "./field-changes.ts";
 import { distinctWalkSuiteId, pageTurn, placedTurn, quarterTurn, shownSpot, walkPageKey } from "./walk-page.ts";
-import { isKnownLeftOut, markKind, marksLeftOutWords, markLook, wordMarkShapes, type LookedMarkup } from "./walk-mark-look.ts";
+import { isKnownLeftOut, markKind, marksLeftOutWords, markLook, measureShapes, wordMarkShapes, type LookedMarkup } from "./walk-mark-look.ts";
 import { floorLabel, floorPlanTitle, isPlainFloor, LOWEST_FLOOR, parseFloor } from "./floor-label.ts";
 import { blockWord } from "./block-words.ts";
 import { applyActionsInOneSync, previewAction, type PlotAction, type PlotDocument } from "./model.ts";
@@ -625,7 +625,7 @@ function drawnMark(sheet: Sheet, mark: KvjobMarkup, id: string, toPlan: (point: 
   const words = line && wordMarkShapes(line, looked, inPerPt, toPlan);
   if (words) return words;
   const shape = markupShape(sheet, {}, { ...mark, shape: markKind(looked) }, id, toPlan);
-  return shape ? [markLook(shape, looked, inPerPt, toPlan)] : [];
+  return shape ? measureShapes(markLook(shape, looked, inPerPt, toPlan), looked, inPerPt) : [];
 }
 
 function walkMarkup(raw: unknown): KvjobMarkup | undefined {
