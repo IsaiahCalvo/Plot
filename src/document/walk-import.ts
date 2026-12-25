@@ -4,6 +4,7 @@ import { PDFDocument, type PDFPage } from "pdf-lib";
 import { deviceSuiteId, type Block, type Category, type Device, type FieldEvidence, type JobAttachment } from "./device.ts";
 import { blockForItem, categoryMatch, fieldMarkId, plainBlockOf, markupShape, surveyEvidence, type IncomingFieldEvidence, type KvjobMarkup } from "./field-changes.ts";
 import { distinctWalkSuiteId, pageTurn, placedTurn, quarterTurn, shownSpot, walkPageKey } from "./walk-page.ts";
+import { isKnownLeftOut, markKind, marksLeftOutWords, markLook, wordMarkShapes, type LookedMarkup } from "./walk-mark-look.ts";
 import { floorLabel, floorPlanTitle, isPlainFloor, LOWEST_FLOOR, parseFloor } from "./floor-label.ts";
 import { blockWord } from "./block-words.ts";
 import { applyActionsInOneSync, previewAction, type PlotAction, type PlotDocument } from "./model.ts";
@@ -426,6 +427,8 @@ export async function planWalkImport(document: PlotDocument, walk: WalkFile, pic
   }
   const marks = new Map<string, NonNullable<ReturnType<typeof markupShape>>[]>();
   const marksLeftOut = new Set<string>();
+  const cannotDraw = new Map<string, string[]>();
+  const pageOf = new Map(bring.map((page) => [clean(page.pageId), page]));
   const survey = walk.pkg.sourceApp === "survey";
   const surveyPins = survey ? (walk.pkg.items ?? []).flatMap((item) => {
     const id = clean(item.suiteId);
@@ -444,19 +447,23 @@ export async function planWalkImport(document: PlotDocument, walk: WalkFile, pic
     if (mark && deleted.left.has(mark.pageId)) continue;
     const sheet = mark && sheetOfPage.get(mark.pageId);
     const plan = sheet && sheet.viewport.underlay;
-    const shape = mark && sheet && plan && markupShape(sheet, {}, mark, fieldMarkId(mark), (point) => {
-      const spot = spotInBox(shownSpot(point, turns.get(mark.pageId) ?? 0), boxes.get(mark.pageId));
-      return underlayToViewport({ u: spot.x, v: spot.y }, plan.placement);
-    });
-    if (!sheet || !shape) {
+    const toPlan = (point: { readonly x: number; readonly y: number }) => {
+      const spot = spotInBox(shownSpot(point, turns.get(mark!.pageId) ?? 0), boxes.get(mark!.pageId));
+      return underlayToViewport({ u: spot.x, v: spot.y }, plan!.placement);
+    };
+    const id = mark && fieldMarkId(mark);
+    const shapes = mark && sheet && plan ? drawnMark(sheet, mark, id!, toPlan, pageOf.get(mark.pageId)?.widthPt) : [];
+    if (!sheet || !shapes.length) {
       if (mark) marksLeftOut.add(mark.pageId);
-      notes.push(`A ${survey ? "Survey" : walk.pkg.sourceApp === "plot" ? "Plot" : "Walkthru"} mark has no supported shape or page, so Plot left it out.`);
+      if (sheet && isKnownLeftOut(mark?.shape)) cannotDraw.set(drawingNumber(sheet.id), [...cannotDraw.get(drawingNumber(sheet.id)) ?? [], mark.shape]);
+      else notes.push(`A ${survey ? "Survey" : walk.pkg.sourceApp === "plot" ? "Plot" : "Walkthru"} mark has no supported shape or page, so Plot left it out.`);
       continue;
     }
     const existing = marks.get(sheet.id) ?? [];
-    if (sheet.shapes.some((entry) => entry.id === shape.id) || existing.some((entry) => entry.id === shape.id)) continue;
-    marks.set(sheet.id, [...existing, shape]);
+    const fresh = shapes.filter((shape) => ![...sheet.shapes, ...existing].some((entry) => entry.id === shape.id));
+    if (fresh.length) marks.set(sheet.id, [...existing, ...fresh]);
   }
+  for (const [page, kinds] of cannotDraw) notes.push(marksLeftOutWords(kinds, page, survey ? "Survey" : "Walkthru"));
   for (const [sheetId, shapes] of marks) actions.push({ type: "addFieldMarks", sheetId, shapes });
   const attachments = collectMedia({ items: walk.pkg.items ?? [], media: walk.pkg.media ?? [], files: walk.files }, notes);
   const mediaHere: NewMedia[] = [];
@@ -608,6 +615,19 @@ export async function settleWalkOnLatest(input: {
 /**
  * Turn Walkthru marks into the same page geometry as Survey marks.
  */
+/** A mark as the Shapes that stand for it, with its own look: a mark on three lines of words is three. */
+function drawnMark(sheet: Sheet, mark: KvjobMarkup, id: string, toPlan: (point: { readonly x: number; readonly y: number }) => { xIn: number; yIn: number }, widthPt = 0) {
+  const looked = mark as LookedMarkup;
+  // How far one point of the page reaches on the plan, whichever way the page is turned.
+  const [a, b] = [toPlan({ x: 0, y: 0 }), toPlan({ x: 0.1, y: 0 })];
+  const inPerPt = widthPt > 0 ? Math.hypot(b.xIn - a.xIn, b.yIn - a.yIn) / (widthPt * 0.1) : 1 / 72;
+  const line = markupShape(sheet, {}, { ...mark, shape: "line", points: mark.points.length > 1 ? mark.points : [] }, id, toPlan);
+  const words = line && wordMarkShapes(line, looked, inPerPt, toPlan);
+  if (words) return words;
+  const shape = markupShape(sheet, {}, { ...mark, shape: markKind(looked) }, id, toPlan);
+  return shape ? [markLook(shape, looked, inPerPt, toPlan)] : [];
+}
+
 function walkMarkup(raw: unknown): KvjobMarkup | undefined {
   if (!raw || typeof raw !== "object") return;
   const mark = raw as Partial<KvjobMarkup> & { position?: Fraction; source?: Source; label?: string; type?: string };
@@ -616,7 +636,7 @@ function walkMarkup(raw: unknown): KvjobMarkup | undefined {
   const id = clean(mark.id) || clean(mark.source?.nativeId) || undefined;
   const pageId = clean(mark.pageId);
   if (kind === "callout" && (mark.points?.length ?? 0) >= 2) {
-    return { kind: "markup", shape: "callout", id, pageId, points: mark.points!, text: clean(mark.text) || clean(mark.label), color: mark.color };
+    return { ...mark, kind: "markup", shape: "callout", id, pageId, points: mark.points!, text: clean(mark.text) || clean(mark.label), color: mark.color };
   }
   if (kind === "pin" || kind === "note" || kind === "callout") {
     return { kind: "markup", shape: "text", id, pageId, points: point ? [point] : [], text: clean(mark.text) || clean(mark.label) || (kind === "pin" ? "Pin" : ""), color: mark.color };
