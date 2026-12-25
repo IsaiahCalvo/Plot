@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { type FieldPackage, fieldSuggestions } from "../src/document/field-changes.ts";
 import { kvjobPackage } from "../src/document/kvjob.ts";
 import { createProject } from "../src/document/model.ts";
 import { allSheets, drawingNumber } from "../src/document/sheet.ts";
@@ -34,7 +35,7 @@ describe("a walk's marks in Plot", () => {
     expect(shape("wide").fill).toEqual({ kind: "solid", color: "#ffd43b", opacity: 0.4 });
     expect(shape("thin").stroke.dash).toEqual([expect.closeTo(6 * inPerPt, 5), expect.closeTo(4 * inPerPt, 5)]);
     expect(shape("hatched").fill).toMatchObject({ kind: "hatch", pattern: "ANSI37", color: "#e03131" });
-    expect(shape("arrow").geom).toMatchObject({ kind: "arrow", heads: { start: true, end: true, startStyle: "openCircle", endStyle: "vShape" } });
+    expect(shape("arrow").geom).toMatchObject({ kind: "arrow", heads: { start: true, end: true, startStyle: "circle", endStyle: "vShape" } });
     // A file from before marks carried a look keeps the plain red line.
     expect(shape("old").stroke).toEqual({ weightIn: 0.02, dash: [], color: "#e03131" });
   });
@@ -107,6 +108,75 @@ describe("a walk's marks in Plot", () => {
     expect(shape("note").geom).toMatchObject({ ...size, background: "none", align: "left" });
     expect(shape("stamp").geom).toMatchObject({ ...size, background: "outline", align: "center", weight: "regular" });
     expect(shape("call").geom).toMatchObject({ ...size, kind: "callout", background: "border" });
+  });
+
+  it("keeps how words are marked, their own color and a Callout's arrowhead, there and on to Survey", async () => {
+    const leader = [{ x: 0.5, y: 0.5 }, { x: 0.4, y: 0.3 }, { x: 0.3, y: 0.15 }];
+    const { shape, document, sheet } = await land([
+      mark("note", "text", { points: [box[0]], box, text: "Pull box", style: { fontSize: 14, italic: true, underline: true, strike: true, align: "right" } }),
+      mark("framed", "text", { points: [box[0]], box, text: "Pull box", color: "#1971c2", style: { fontSize: 14, border: "#e03131", borderWidth: 1 } }),
+      mark("call", "callout", { points: leader, box, text: "Door 12", color: "#1971c2", style: { fontSize: 14, italic: true, align: "center", border: "#e03131", borderWidth: 1, fill: "#ffffff", endHead: "openCircle" } }),
+      mark("filled", "callout", { points: leader, box, text: "Door 13", style: { fontSize: 14, border: "#e03131", endHead: "solidTriangle" } }),
+    ]);
+    expect(shape("note").geom).toMatchObject({ italic: true, underline: true, strike: true, align: "right" });
+    expect(shape("note").geom).not.toHaveProperty("ink");
+    expect(shape("framed")).toMatchObject({ stroke: { color: "#e03131" }, geom: { ink: "#1971c2" } });
+    expect(shape("call")).toMatchObject({ stroke: { color: "#e03131" }, geom: { ink: "#1971c2", italic: true, align: "center", head: "circle" } });
+    // Filled is the head a Callout has with none named; its words are the mark's red, not the Sheet's navy.
+    expect(shape("filled").geom).toMatchObject({ ink: "#e03131" });
+    expect(shape("filled").geom).not.toHaveProperty("head");
+
+    const sent = sentOn(document, sheet);
+    const byId = (id: string) => sent.find((one) => one.id === `field-mark-${id}`)!;
+    expect(byId("note")).toMatchObject({ color: "#e03131", style: { italic: true, underline: true, strike: true, align: "right" } });
+    expect(byId("framed")).toMatchObject({ color: "#1971c2", style: { border: "#e03131" } });
+    expect(byId("call")).toMatchObject({ color: "#1971c2", style: { border: "#e03131", italic: true, align: "center", endHead: "openCircle" } });
+  });
+
+  it("reads a color changed in Survey as the words' in a Text box and the line's in a Callout", async () => {
+    const leader = [{ x: 0.5, y: 0.5 }, { x: 0.4, y: 0.3 }, { x: 0.3, y: 0.15 }];
+    const look = { fontSize: 14, border: "#e03131", borderWidth: 1 };
+    const { document, sheet } = await land([
+      mark("note", "text", { points: [box[0]], box, text: "Pull box", color: "#1971c2", style: look }),
+      mark("call", "callout", { points: leader, box, text: "Door 12", color: "#1971c2", style: look }),
+    ]);
+    const page = { title: `${drawingNumber(sheet.id)} ${sheet.name}`, widthPt: 2592, heightPt: 1728 };
+    const pkg = kvjobPackage(document, [page], "2026-12-24T12:00:00Z") as unknown as FieldPackage;
+    // Survey sends a Text box's words' color and a Callout's line color, with no style.
+    const back = (note: string, call: string) => {
+      const annotations = (pkg.annotations as unknown as { id: string }[]).filter((one) => /-(note|call)$/.test(one.id))
+        .map((one) => ({ ...one, style: undefined, color: one.id.endsWith("note") ? note : call }));
+      return fieldSuggestions(document, { ...pkg, sourceApp: "survey", annotations } as unknown as FieldPackage).suggestions;
+    };
+    expect(back("#1971c2", "#e03131")).toEqual([]);
+    expect(back("#2f9e44", "#2f9e44")).toMatchObject([
+      { kind: "redline-update", shape: { stroke: { color: "#e03131" }, geom: { ink: "#2f9e44" } } },
+      { kind: "redline-update", shape: { stroke: { color: "#2f9e44" }, geom: { ink: "#1971c2" } } },
+    ]);
+  });
+
+  it("keeps the pen type, every line ending and a smooth bend, there and on to Survey", async () => {
+    const line = { points: box.slice(0, 2) };
+    const ends = ["solidTriangle", "openTriangle", "openCircle", "vShape", "rOpenArrow", "rClosedArrow", "horizontalLine", "diamond", "square", "slash"];
+    const { shape, document, sheet } = await land([
+      mark("pro", "pen", { style: { width: 3, penType: "pro", penWidths: [0.5, 0.8, 1, 1] } }),
+      mark("nib", "pen", { style: { width: 3, penType: "calligraphy", penWidths: [0.5, 1.75, 4.6, 1] } }),
+      mark("odd", "pen", { style: { width: 3, penType: "pro", penWidths: [1] } }),
+      ...ends.map((endHead) => mark(endHead, "line", { ...line, style: { width: 1, endHead } })),
+      mark("bare", "arrow", { ...line, style: { width: 1, endHead: "none" } }),
+      mark("bent", "arrow", { ...line, style: { width: 1, endHead: "vShape", midpoint: { x: 0.2, y: 0.2 } } }),
+    ]);
+    expect(shape("pro").geom).toMatchObject({ kind: "pen", pen: "pro", widths: [0.5, 0.8, 1, 1] });
+    expect(shape("nib").geom).toMatchObject({ pen: "calligraphy", widths: [0.5, 1.75, 4, 1] });
+    expect(shape("odd").geom).not.toHaveProperty("pen");
+    expect(ends.map((name) => (shape(name).geom as unknown as { heads: { endStyle: string } }).heads.endStyle)).toEqual(["closedArrow", "openTriangle", "circle", "vShape", "rOpenArrow", "rClosedArrow", "butt", "diamond", "square", "slash"]);
+    expect(shape("bare").geom.kind).toBe("line");
+    expect(shape("bent").geom).toMatchObject({ kind: "arrow", curved: true });
+
+    const sent = sentOn(document, sheet);
+    const style = (id: string) => (sent.find((one) => one.id === `field-mark-${id}`) as unknown as { style: object }).style;
+    expect(style("pro")).toMatchObject({ penType: "pro", penWidths: [0.5, 0.8, 1, 1] });
+    for (const name of ends) expect(style(name)).toMatchObject({ endHead: name });
   });
 
   it("keeps a turned box, a turned round and a cloud drawn corner by corner", async () => {

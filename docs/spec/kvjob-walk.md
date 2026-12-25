@@ -66,8 +66,9 @@ optional `media/*` and `library.json`. Plot reads `package.json` and the page PD
   - `notes`, `mediaIds`: the notes become the Device's Description; its photos, audio and video stay with it.
 - `annotations[]`: Walkthru marks, drawn on the Field marks Layer. One Plot can't draw (a counter pin, a link,
   a picture) is counted in the notes, one note a page. `style` is the mark's look in points (KAL-1000,
-  `src/document/walk-mark-look.ts`): width, opacity, dash, Fill, Hatch, arrowheads. Marks on words come with `boxes`, one a
-  line of words. A mark with no `style` is a plain red line. Plot writes `style` too when it sends a mark on.
+  `src/document/walk-mark-look.ts`): width, opacity, dash, Fill, Hatch, all ten line endings, a line's bend, the pen type with
+  its widths, and for words their size, bold, italic, underline, strikethrough, side and color, apart from the box's border.
+  Marks on words come with `boxes`, one a line of words. A mark with no `style` is a plain red line. Plot writes `style` too when it sends a mark on.
   Points count from the page before its `/Rotate` turn, as an item's do: Walkthru keeps a drawn mark on the page as it
   shows, and turns it when it writes the file. `boxes` are upright on that page; the way the words run is the way
   `points` go, from their top left along their top.
