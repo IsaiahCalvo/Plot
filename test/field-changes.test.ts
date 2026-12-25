@@ -7,7 +7,7 @@ import { runCommand } from "../src/agent/commands.ts";
 import { readPlot } from "../src/document/plot-store.ts";
 import { LAYER_FIELD_MARKS } from "../src/document/layers.ts";
 import { renderFieldReviewHtml } from "../src/sheet/field-review.ts";
-import { blockForItem, markupShape } from "../src/document/field-changes.ts";
+import { blockForItem, markupShape, sameSuggestions, type FieldSuggestion } from "../src/document/field-changes.ts";
 import { shapeTextHeightIn } from "../src/document/print-text.ts";
 import { deviceSuiteId } from "../src/document/device.ts";
 import { allSheets, drawingNumber } from "../src/document/sheet.ts";
@@ -19,6 +19,13 @@ const ok = async (...argv: string[]): Promise<any> => { const r = await runComma
 const doc = (): any => readPlot(path.join(root, "F", "F.plt")).document;
 
 describe("field changes from Survey", () => {
+  it("takes picked changes as the job reads now, and none of them when one is gone or different (KAL-1005)", () => {
+    const tag = (n: number, deviceId: string, newTag: string): FieldSuggestion => ({ kind: "tag", n, deviceId, newTag, words: newTag });
+    const now = [tag(1, "d2", "C-2"), tag(2, "d3", "C-3")];
+    expect(sameSuggestions([tag(4, "d3", "C-3")], now)).toEqual([now[1]]);
+    expect(sameSuggestions([tag(1, "d1", "C-1"), tag(2, "d2", "C-2")], now)).toBeNull();
+  });
+
   it("lists a move, a retag, a new Location, a found Device and a red line, then accepts them in one step", async () => {
     await ok("job", "new", "F", "--name", "F");
     await ok("device", "add", "F", "--block", "block-c", "--sheet", "B01", "--at", "5,5", "--at", "9,5");

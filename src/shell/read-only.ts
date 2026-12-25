@@ -8,8 +8,9 @@
  * folding stay live: fold a section, jump to a layer, pick a Sheet, zoom.
  *
  * Paints replace these nodes all the time, so while the tab is read-only a
- * watcher marks each new one as it lands. When editing comes back the job is
- * reopened, which repaints everything unmarked.
+ * watcher marks each new one as it lands. When editing comes back each mark is
+ * taken off by hand: a repaint replaces only what draws differently
+ * (`paint-slots.ts`), so the dock's tools stayed gray until a reload (KAL-1005).
  */
 import { repaintApp, saveState } from "./contracts.ts";
 import { bannerKind } from "./save-banner.ts";
@@ -34,9 +35,18 @@ const DRAW_TOOLS = [
 ].join(", ");
 
 let watcher: MutationObserver | null = null;
+/** How to put each marked control back as the app drew it. */
+const undo = new WeakMap<Element, () => void>();
+
+/** Remember these attributes, so the mark can be taken off. */
+function remember(control: HTMLElement, names: readonly string[]): void {
+  const was = names.map((name) => [name, control.getAttribute(name)] as const);
+  undo.set(control, () => was.forEach(([name, value]) => (value === null ? control.removeAttribute(name) : control.setAttribute(name, value))));
+}
 
 function markText(field: HTMLInputElement | HTMLTextAreaElement): void {
   if (field.dataset.ro !== undefined) return;
+  remember(field, ["readonly", "tabindex", "aria-readonly", "title"]);
   field.dataset.ro = "";
   field.readOnly = true;
   field.tabIndex = -1;
@@ -46,6 +56,7 @@ function markText(field: HTMLInputElement | HTMLTextAreaElement): void {
 
 function markSwitch(control: HTMLElement): void {
   if (control.dataset.ro !== undefined || control.matches(LOOK_ONLY)) return;
+  remember(control, ["disabled", "title"]);
   control.dataset.ro = "";
   (control as HTMLButtonElement).disabled = true;
   if (!control.title) control.title = why();
@@ -65,6 +76,14 @@ export function markReadOnly(root: ParentNode = document): void {
   }
   const tools = [...(root instanceof HTMLElement && root.matches(DRAW_TOOLS) ? [root] : []), ...root.querySelectorAll<HTMLElement>(DRAW_TOOLS)];
   tools.forEach((node) => markSwitch(node));
+}
+
+/** Put every marked control under `root` back as the app drew it. */
+export function unmarkReadOnly(root: ParentNode = document): void {
+  root.querySelectorAll<HTMLElement>("[data-ro]").forEach((control) => {
+    undo.get(control)?.();
+    delete control.dataset.ro;
+  });
 }
 
 /** True while this tab only reads the job. */
@@ -95,6 +114,7 @@ function stop(): void {
   delete document.documentElement.dataset.readonly;
   watcher?.disconnect();
   watcher = null;
+  unmarkReadOnly();
 }
 
 /** Follow the tab's mode: mark on the way in; repaint clean on the way out. */

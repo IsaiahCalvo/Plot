@@ -335,6 +335,7 @@ import { applyMountingHeightAction, isMountingHeightAction, parseMountingHeights
 import { MountingHeightError, type JobHeights } from "./mounting-heights.ts";
 import { withWallFieldSheets } from "./wall-fields/sheets.ts";
 import { setSuiteFieldsOn, type SuiteFieldsAction } from "./suite-fields.ts";
+import { parseWalks, withWalk, type WalkRecord } from "./walk-record.ts";
 import { applyClosetAction, ClosetError, isClosetAction, prepareClosetLinkAction, riserInStep, type ClosetAction } from "./closet-actions.ts";
 import { withOwnerFurnishedDrops } from "./owner-furnish.ts";
 import { applyOverrideAction, isOverrideAction, OverrideError, parseOverrides, sameButPlaces, type OverrideAction, type Overrides } from "./overrides.ts";
@@ -647,6 +648,8 @@ export type PlotDocument = {
   readonly overrides?: Overrides;
   /** Slice 13: the job as it stood when pages were locked, by lock id (recipes/page-state.ts). Absent: no page is locked. */
   readonly lockedSources?: LockedSources;
+  /** What each walk from Walkthru last sent this job (walk-record.ts). Absent: no walk has come in. */
+  readonly walks?: readonly WalkRecord[];
   /** Fields a newer Plot wrote, set aside until this job is saved (kept-fields.ts). */
   readonly keptFields?: KeptFields;
   /**
@@ -829,6 +832,8 @@ export type PlotAction =
       readonly suiteId?: string;
       readonly location?: string;
       readonly wing?: string;
+      /** What the walk calls the Device's Category (`Device.walkCategory`). */
+      readonly walkCategory?: string;
       readonly more?: readonly {
         readonly sheetId: string;
         readonly blockId: string;
@@ -840,6 +845,7 @@ export type PlotAction =
         readonly suiteId?: string;
         readonly location?: string;
         readonly wing?: string;
+        readonly walkCategory?: string;
       }[];
     }
   | { readonly type: "createUnplacedDevice"; readonly blockId: string; readonly buildingFloor?: number; readonly ownTypical?: boolean }
@@ -1069,6 +1075,8 @@ export type PlotAction =
   | ManageAction
   | ClosetAction
   | SuiteFieldsAction
+  /** Remember what a walk sent, so the next send can tell what changed (walk-record.ts). */
+  | { readonly type: "keepWalk"; readonly walk: WalkRecord }
   | OverrideAction
   | PageStateAction
   | DetachAction
@@ -3639,6 +3647,7 @@ function applyActionCore(input: {
           suiteId: item.suiteId,
           wing: item.wing,
           location: item.location,
+          walkCategory: item.walkCategory,
         };
       });
       const devices = wrapDeviceError(() =>
@@ -3689,6 +3698,8 @@ function applyActionCore(input: {
       return updateSheet(document, action.sheetId, withGeneralNotes(document, requireSheet(document, action.sheetId)), input.now);
     case "setSuiteFields":
       return setSuiteFieldsOn(document, action, (doc, deviceId, value) => applyActionCore({ document: doc, action: { type: "editScheduleField", deviceId, field: "location", value }, now: input.now }), input.now);
+    case "keepWalk":
+      return { ...document, walks: withWalk(document.walks, action.walk) };
     case "setSheetOwnSite":
       return setSheetOwnSiteOn(document, action.sheetId, action.own, input.now);
     case "setSheetNotToScale": {
@@ -5560,8 +5571,9 @@ export function parsePlotValue(input: unknown, asLockCopy = false): PlotDocument
   const onLayout = raw.layout === "11x17" || (raw.printPaper === "ansiB" && raw.tagSizePt === DEFAULT_TAG_PT);
   const laidOut = withLockedSources(onLayout ? { ...parsed, layout: "11x17" as const } : onto11x17Layout(parsed), raw.lockedSources);
   const viewed = laidOut.viewportViews ? setViewportViewsOn(laidOut, laidOut.viewportViews) : laidOut;
+  const walks = parseWalks(raw.walks, allSheets(parsed), parsed.devices);
   const keptFields = watched.kept();
-  return pruneDocument({ ...viewed, lastOpenSheetId, selection: pruneSelection(incoming, selectedSheet), ...(keptFields ? { keptFields } : {}) });
+  return pruneDocument({ ...viewed, lastOpenSheetId, selection: pruneSelection(incoming, selectedSheet), ...(walks ? { walks } : {}), ...(keptFields ? { keptFields } : {}) });
 }
 
 /**

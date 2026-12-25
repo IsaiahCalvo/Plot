@@ -7,7 +7,8 @@ const MAX_BYTES = 150 * 1024 * 1024;
 export type TransferTarget = "survey" | "walkthru";
 /** projectId null: a file sent on its own, to the person who sent it (KAL-1001). */
 export type SuiteTransfer = { projectId: string | null; transferId: string };
-export type CrossAppAsset = { id: string; name: string; app: TransferTarget; transferId?: string };
+/** `transferId`: Plot imports the copy last sent, not the file as it is now; `sentAt` is when that copy was sent. */
+export type CrossAppAsset = { id: string; name: string; app: TransferTarget; transferId?: string; sentAt?: string };
 
 export function usesSurveyPdf(asset: CrossAppAsset): boolean {
   return asset.app === "survey" && !asset.transferId;
@@ -143,7 +144,7 @@ export async function readProjectCrossAppAssets(projectId: string): Promise<Cros
     archivedSurveyDocuments(projectId),
   ]);
   if (assets.error || !assets.data) throw assets.error ?? new Error("No answer");
-  const ready: { id?: unknown; source_app?: unknown; target_app?: unknown; metadata?: { sourceId?: unknown; mode?: unknown } }[] =
+  const ready: { id?: unknown; created_at?: unknown; source_app?: unknown; target_app?: unknown; metadata?: { sourceId?: unknown; mode?: unknown } }[] =
     Array.isArray(listing?.transfers) ? listing.transfers : [];
   const plotTransfers = ready.filter((entry) =>
     entry?.target_app === "plot" && isUuid(entry.id),
@@ -163,7 +164,7 @@ export async function readProjectCrossAppAssets(projectId: string): Promise<Cros
       const transfer = plotTransfers.find((entry) =>
         entry.source_app === app && entry.metadata?.sourceId === row.id,
       ) ?? (app === "survey" ? surveyFallback : undefined);
-      return [{ id: row.id, app, name: row.name, transferId: transfer?.id as string | undefined }];
+      return [{ id: row.id, app, name: row.name, transferId: transfer?.id as string | undefined, sentAt: typeof transfer?.created_at === "string" ? transfer.created_at : undefined }];
     });
   return [...collect("survey", documents).filter((row) => !archived.has(row.id)), ...collect("walkthru", assets.data.walkthroughs)];
 }

@@ -15,13 +15,15 @@ import type { CompanyChrome } from "./template.ts";
  * The Systems Description goes on every Sheet's title block; the job number
  * prints only when typed (decision 7).
  */
-export function newProjectDocument(input: { name: string; now?: Date; systemsDescription?: string; jobNumber?: string; site?: string; company?: CompanyChrome }): PlotDocument {
+export function newProjectDocument(input: { name: string; now?: Date; systemsDescription?: string; jobNumber?: string; site?: string; company?: CompanyChrome;
+  /** False for a job made from a walk or another job file: its plans are the file's own, from B01. */
+  firstPlan?: boolean }): PlotDocument {
   const blank = createProject(input);
   const seeded: PlotDocument = { ...blank, stencil: withEdcBlockDefaults(blank.stencil) };
   const front = applyAction({ document: seeded, action: { type: "createFrontSheets" }, now: input.now });
-  let doc = applyAction({ document: front, action: { type: "createSheet", section: "B", name: "First Floor Plan", buildingFloor: 1 }, now: input.now });
+  let doc = input.firstPlan === false ? front : applyAction({ document: front, action: { type: "createSheet", section: "B", name: "First Floor Plan", buildingFloor: 1 }, now: input.now });
   const systems = input.systemsDescription?.trim() ?? "";
-  if (systems) doc = applyAction({ document: doc, action: { type: "editTitleBlockField", sheetId: "B1", edit: { field: "systemsDescription", value: systems } }, now: input.now });
+  if (systems && input.firstPlan !== false) doc = applyAction({ document: doc, action: { type: "editTitleBlockField", sheetId: "B1", edit: { field: "systemsDescription", value: systems } }, now: input.now });
   const jobNumber = input.jobNumber?.trim() ?? "";
   if (jobNumber) doc = { ...doc, front: { ...frontOf(doc), jobNumber } };
   if (input.company) doc = withCompany(doc, input.company);

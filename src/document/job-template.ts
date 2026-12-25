@@ -58,7 +58,7 @@ export function jobTemplateFrom(document: PlotDocument, input: { name: string; n
   const shapeIds = new Set(sections.flatMap((section) => section.sheets.flatMap((sheet) => sheet.shapes.map((shape) => shape.id))));
   const {
     viewportViews: _vv, tagCounters: _tc, closets: _cl, equipment: _eq, cableRuns: _cr, closetFloorRules: _fr, photos: _ph, wallPhotos: _wp,
-    issues: _is, riser: _ri, bomItems: _bi, cellNotes: _cn, overrides: _ov, lockedSources: _ls, fireAlarmTieIn: _fa, licenseEdits: _le, activity: _ac,
+    issues: _is, riser: _ri, bomItems: _bi, cellNotes: _cn, overrides: _ov, lockedSources: _ls, fireAlarmTieIn: _fa, licenseEdits: _le, walks: _wk, activity: _ac,
     ...kept
   } = named;
   return {

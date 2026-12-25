@@ -204,9 +204,9 @@ describe("suite packages", () => {
     mocks.rpc.mockResolvedValueOnce({ data: { documents: [{ id: projectId, name: "First floor" }], walkthroughs: [] } })
       .mockResolvedValueOnce({ error: { code: "PGRST202" } });
     vi.stubGlobal("fetch", vi.fn()
-      .mockResolvedValueOnce(Response.json({ transfers: [{ id: transferId, source_app: "survey", target_app: "plot", metadata: { sourceId: projectId } }] }))
+      .mockResolvedValueOnce(Response.json({ transfers: [{ id: transferId, source_app: "survey", target_app: "plot", metadata: { sourceId: projectId }, created_at: "2026-12-22T14:05:00+00:00" }] }))
       .mockResolvedValueOnce(new Response(null, { status: 404 })));
-    expect(await listProjectCrossAppAssets(projectId)).toEqual([{ id: projectId, name: "First floor", app: "survey", transferId }]);
+    expect(await listProjectCrossAppAssets(projectId)).toEqual([{ id: projectId, name: "First floor", app: "survey", transferId, sentAt: "2026-12-22T14:05:00+00:00" }]);
     expect(mocks.rpc).toHaveBeenCalledWith("suite_list_project_assets", { p_project_id: projectId });
     expect(await listProjectCrossAppAssets(projectId)).toEqual([]);
   });

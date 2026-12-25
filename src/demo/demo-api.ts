@@ -11,6 +11,7 @@ import { notesLibraryRoute, type NotesLibraryStore } from "../document/notes-lib
 import { jobTemplatesRoute, JobTemplateError, type JobTemplateStore } from "../document/job-template-api.ts";
 import { emptyNotesLibrary, NotesLibraryError, parseNotesLibrary } from "../document/notes-library.ts";
 import { parseSuiteLink } from "../document/suite-link.ts";
+import { walkIdsOf } from "../document/walk-record.ts";
 import { parsePlotValue, serializePlot, type PlotDocument } from "../document/model.ts";
 import { collectReferencedBlobIds, extractBlobsFromJson, packDeduplicatedJson, unpackDeduplicatedJson } from "../document/blob-dedupe.ts";
 import { renderDraftPdf, renderIssuePdf, type PrintScope } from "../document/print.ts";
@@ -602,6 +603,7 @@ async function handle(url: string, init?: RequestInit): Promise<Response> {
           sheets: document.sections.reduce((count, section) => count + section.sheets.length, 0),
           devices: document.devices.length,
           revision: revs[path] ?? "seed",
+          ...walkIdsOf(document),
         },
       };
     });

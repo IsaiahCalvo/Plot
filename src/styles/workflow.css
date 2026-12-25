@@ -516,6 +516,38 @@ body.is-renumbering .kit-rotate {
   width: 180px;
 }
 
+/* "Picked for you": Plot filled this Block in, the designer has not touched it. */
+.wr-auto {
+  display: block;
+  color: var(--ink-muted);
+}
+
+/* What the import leaves out, beside the button that leaves it out. The words wrap; the buttons keep their line. */
+.dialog-actions:has(> .wr-left) {
+  flex-wrap: nowrap;
+}
+
+.dialog-actions:has(> .wr-left) > button {
+  flex: none;
+}
+
+.dialog-actions .wr-left {
+  flex: 1 1 0;
+  overflow-wrap: anywhere;
+  align-self: center;
+  min-width: 0;
+  margin: 0;
+  color: var(--ink);
+  font: var(--weight-medium) var(--text-sm) / var(--lh-sm) var(--font-ui);
+}
+
+/* A note as it was typed, with its own lines. */
+.ir-why.wr-note {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  white-space: pre-line;
+}
+
 .ir-group .wr-hint {
   margin: 0 0 var(--sp-1);
   color: var(--ink-muted);
@@ -529,7 +561,8 @@ body.is-renumbering .kit-rotate {
   gap: 8px;
 }
 
-[data-wr-import][aria-busy="true"] {
+[data-wr-import][aria-busy="true"],
+[data-fr-accept][aria-busy="true"] {
   cursor: progress;
 }
 

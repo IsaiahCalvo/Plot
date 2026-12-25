@@ -13,6 +13,7 @@ import { typicalWiring } from "../document/typical-gen-input.ts";
 import { isTypicalKind, TYPICAL_KIND_INFO, typicalCode } from "../document/typicals.ts";
 import { libraryIdOf, type TypicalsLibrary } from "../document/typicals-library.ts";
 import { readWalkFile, planWalkImport, walkCategoryWords } from "../document/walk-import.ts";
+import { allSheets } from "../document/sheet.ts";
 import { walkPageTurns } from "../document/walk-page.ts";
 import { blockList, deviceList, jobSummary, sheetList, typicalList, typicalView } from "./describe.ts";
 import { record, requireNoStdin } from "./mcp-tools.ts";
@@ -260,20 +261,20 @@ export function browserToolExecutor(host: BrowserHost) {
         const picks = Object.fromEntries(Object.entries(record(args.blocks) ? args.blocks : {}).map(([category, ref]) => {
           if (typeof ref !== "string") throw new Error("Each Category needs a Block name.");
           if (!categories.has(category)) throw new Error(`The walk has no Category "${category}".`);
-          return [category, findBlockRef(doc, ref).id];
+          return [category, ref.trim() ? findBlockRef(doc, ref).id : ""];
         }));
         const plan = await planWalkImport(doc, walk, picks);
         const wrong = plan.notInJob.find((item) => picks[item.category] && item.blockId !== picks[item.category]);
         if (wrong) throw new Error(`Pick one of ${wrong.category}'s Blocks: ${wrong.choices.map((item) => item.name).join(", ")}.`);
         const after = plan.after ?? applyActionsInOneSync(doc, plan.actions);
         const next = after !== doc && !args.dryRun ? applyActionsInOneSync(after, await host.measureWalk(after)) : after;
-        return { ...(await finish(next, "Import walk")), pages: plan.pages, devices: plan.devices.length, notInJob: plan.notInJob, alreadyHere: plan.alreadyHere, notes: plan.notes };
+        return { ...(await finish(next, "Import walk")), pages: plan.pages, devices: plan.devices.length, notInJob: plan.notInJob, alreadyHere: plan.alreadyHere, ...(plan.changes ? { changes: plan.changes } : {}), ...(plan.deletedHere ? { deletedHere: plan.deletedHere } : {}), ...(plan.gone ? { goneFromWalk: plan.gone } : {}), ...(plan.newMedia ? { newMedia: plan.newMedia } : {}), ...(plan.walkNote ? { walkNote: plan.walkNote } : {}), notes: plan.notes };
       }
       case "plot_apply_field_changes": {
         const bytes = await packageBytes(host, args);
         const pkg = readFieldPackage(bytes);
         const picks = record(args.picks) ? args.picks as Record<string, string> : {};
-        const { suggestions, notes } = fieldSuggestions(await host.withRooms(doc), pkg, await walkPageTurns(bytes), picks);
+        const { suggestions, notes } = fieldSuggestions(await host.withRooms(doc), pkg, await walkPageTurns(bytes, allSheets(doc)), picks);
         const summarize = (items: typeof suggestions) => items.map((item) => ({
           n: item.n, kind: item.kind, words: item.words,
           ...(item.kind === "ambiguous" ? { suiteId: item.suiteId, candidates: item.candidates } : {}),

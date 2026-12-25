@@ -74,7 +74,9 @@ describe("Walkthru Category names", () => {
     expect(blockForItem(both, { library: { categoryName: "Cameras" } })?.id).toBe("b-many");
     expect(blockForItem(both, { library: { categoryName: "Camera", categoryEntryId: "library-cameras" } })?.id).toBe("b-many");
     expect(blockForItem(both, { library: { categoryName: "CAMERA" } })).toBeUndefined();
-    expect(blockForItem(library, { library: { categoryName: "Door Detail" } })).toBeUndefined();
+    // The same name with a plural s aside is the same Category (KAL-1005), and a longer name is still not Doors.
+    expect(blockForItem(library, { library: { categoryName: "Door Detail" } })?.id).toBe("b-dd");
+    expect(blockForItem(library, { library: { categoryName: "Door Sensor" } })).toBeUndefined();
   });
 
   it("imports Walkthru's Camera/Door/Intercom against a library of Cameras/Doors/Intercoms", async () => {
@@ -120,7 +122,7 @@ describe("Walkthru Category names", () => {
     expect(blockOf("s-dd")).toBe("DD Sheet");
   });
 
-  it("on the default library, Intercom places and Camera and Door wait for a Block pick", async () => {
+  it("on the default library, Intercom places and Camera and Door start on their plain Blocks, to change", async () => {
     await ok("job", "new", "U", "--name", "U");
     const pkg = {
       format: "kalvoe.job", version: 1, sourceApp: "walkthru",
@@ -136,12 +138,20 @@ describe("Walkthru Category names", () => {
     const file = path.join(root, "default-singular.kvjob");
     writeFileSync(file, zipSync({ "package.json": strToU8(JSON.stringify(pkg)), "pages/P1.pdf": await pdf(1) }));
     const dry = await ok("job", "import-kvjob", "U", file, "--dry-run");
-    expect(dry.byBlock).toEqual({ IC: 1 });
+    // A bare "Door" is the door on the door schedule, not a card reader with its full Typical.
+    expect(dry.byBlock).toEqual({ C: 1, D: 1, IC: 1 });
+    expect(dry.notInJob.map((one: any) => [one.category, one.block, one.auto, one.count])).toEqual([["Camera", "C", true, 0], ["Door", "D", true, 0]]);
     const cameras = dry.notInJob.find((one: any) => one.category === "Camera");
     expect(cameras.blocks).toEqual(expect.arrayContaining(["C", "Verkada CD43"]));
     expect(cameras.blocks).not.toContain("WAP");
     const doors = dry.notInJob.find((one: any) => one.category === "Door");
     expect(doors.blocks).toContain("CR");
     expect(doors.blocks).not.toContain("WAP");
+  });
+
+  it("--block \"Camera=\" leaves a Category out", async () => {
+    const left = await ok("job", "import-kvjob", "U", path.join(root, "default-singular.kvjob"), "--dry-run", "--block", "Camera=");
+    expect(left.byBlock).toEqual({ D: 1, IC: 1 });
+    expect(left.notInJob[0]).toMatchObject({ category: "Camera", count: 1, tags: ["C-1-01"] });
   });
 });

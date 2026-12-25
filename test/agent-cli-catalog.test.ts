@@ -175,6 +175,8 @@ const ALL = [
   "purgeUnused",
   // A walk's Wing, Location and source page, set on its Sheets and Devices (KAL-616): plot job import-kvjob.
   "setSuiteFields",
+  // What the walk sent, kept so the next send can tell what changed (KAL-1005): plot job import-kvjob.
+  "keepWalk",
   // An SVG drawing placed as grouped Annotations in one step (Rayon's Import SVG): plot shape svg.
   "placeImportedShapes",
   // Plot Nightly: the job's labor calculators and rates (KAL-612): plot labor calculators, plot labor set.

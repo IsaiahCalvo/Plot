@@ -1,0 +1,97 @@
+import { deviceSuiteId, type Device } from "./device.ts";
+import type { PlotDocument } from "./model.ts";
+import type { Sheet } from "./sheet.ts";
+
+/**
+ * What each walk last sent this job (KAL-1005), kept on the job (`PlotDocument.walks`). When the walk comes again it
+ * tells a change made in Walkthru from one the designer made here, and a new device from one the designer deleted.
+ * An import only ever adds to it: a device or page stays listed after it is deleted here.
+ */
+
+/** One device as the walk last sent it. All blank on a job from before Plot kept this: the device came from a walk, and no more is known. */
+export type WalkSent = {
+  /** The Tag the walk gave it, and the Tag it took here when that one was blank or taken. */
+  readonly tag?: string;
+  readonly tagHere?: string;
+  /** Its page (`Sheet.suitePage`) and its spot there, 0 to 1 on the page upright. */
+  readonly page?: string;
+  readonly x?: number;
+  readonly y?: number;
+  readonly location?: string;
+  /** Its notes as the Device's Description had them. */
+  readonly note?: string;
+};
+export type WalkRecord = {
+  /** The walk's id (`job.suiteJobId`); blank on a job from before Plot kept this. */
+  readonly id: string;
+  readonly sentAt?: string;
+  /** What the person wrote about the whole walk (`job.note`). It goes on to Survey with the job. */
+  readonly note?: string;
+  /** The title of each page it brought, by `Sheet.suitePage`. */
+  readonly pages: Readonly<Record<string, string>>;
+  readonly devices: Readonly<Record<string, WalkSent>>;
+  /** The Categories the designer left out the last time. */
+  readonly leftOut?: readonly string[];
+};
+
+const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null && !Array.isArray(value);
+const text = <K extends string>(value: Record<string, unknown>, key: K): { [P in K]?: string } => (typeof value[key] === "string" && value[key] ? { [key]: value[key] } as { [P in K]?: string } : {});
+
+/** The job file's walks. A job from before Plot kept them starts with the devices and pages its Sheets say a walk brought. */
+export function parseWalks(raw: unknown, sheets: readonly Sheet[], devices: readonly Device[]): readonly WalkRecord[] | undefined {
+  if (!Array.isArray(raw)) return walksSoFar(sheets, devices);
+  const out = raw.filter(isRecord).map((one): WalkRecord => ({
+    id: typeof one.id === "string" ? one.id : "",
+    ...text(one, "sentAt"),
+    ...text(one, "note"),
+    pages: isRecord(one.pages) ? Object.fromEntries(Object.entries(one.pages).filter((entry): entry is [string, string] => typeof entry[1] === "string")) : {},
+    devices: isRecord(one.devices) ? Object.fromEntries(Object.entries(one.devices).filter((entry): entry is [string, Record<string, unknown>] => isRecord(entry[1])).map(([id, sent]) => [id, {
+      ...text(sent, "tag"), ...text(sent, "tagHere"), ...text(sent, "page"), ...text(sent, "location"), ...text(sent, "note"),
+      ...(Number.isFinite(sent.x) && Number.isFinite(sent.y) ? { x: sent.x as number, y: sent.y as number } : {}),
+    }])) : {},
+    ...(Array.isArray(one.leftOut) ? { leftOut: one.leftOut.filter((name): name is string => typeof name === "string") } : {}),
+  }));
+  return out.length > 0 ? out : undefined;
+}
+
+function walksSoFar(sheets: readonly Sheet[], devices: readonly Device[]): readonly WalkRecord[] | undefined {
+  const pages = new Map(sheets.filter((sheet) => sheet.suitePage?.startsWith("walkthru:")).map((sheet) => [sheet.id, sheet]));
+  if (pages.size === 0) return undefined;
+  const came = devices.filter((device) => device.suiteId && device.placement.kind === "placed" && pages.has(device.placement.sheetId));
+  return [{
+    id: "",
+    pages: Object.fromEntries([...pages.values()].map((sheet) => [sheet.suitePage!, sheet.name])),
+    devices: Object.fromEntries(came.map((device) => [deviceSuiteId(device), {}])),
+  }];
+}
+
+/** What a job's listing says of its walks: their ids, or nothing. */
+export function walkIdsOf(document: PlotDocument): { readonly walkIds?: readonly string[] } {
+  const ids = (document.walks ?? []).map((one) => one.id).filter(Boolean);
+  return ids.length > 0 ? { walkIds: ids } : {};
+}
+
+/** Keep what a walk sent: over its last record, taking nothing off it. */
+export function withWalk(walks: readonly WalkRecord[] | undefined, next: WalkRecord): readonly WalkRecord[] {
+  const list = walks ?? [];
+  const before = list.find((one) => one.id === next.id);
+  const merged = { ...next, pages: { ...before?.pages, ...next.pages }, devices: { ...before?.devices, ...next.devices } };
+  return before ? list.map((one) => (one === before ? merged : one)) : [...list, merged];
+}
+
+/** The notes of the job's walks, for the job file Survey reads: one as it is, several under each other. */
+export function walkNotes(document: PlotDocument): string {
+  return [...new Set((document.walks ?? []).map((one) => one.note?.trim() ?? "").filter(Boolean))].join("\n\n");
+}
+
+/** What this job knows of a walk. Ids are the suite's own, so what another record says of one holds for this walk too. */
+export function walkMemory(document: PlotDocument, id: string): { readonly record: WalkRecord | undefined; readonly pages: ReadonlyMap<string, string>; readonly devices: ReadonlyMap<string, WalkSent> } {
+  const walks = document.walks ?? [];
+  const record = id ? walks.find((one) => one.id === id) : undefined;
+  const ordered = [...walks.filter((one) => one !== record), ...(record ? [record] : [])];
+  return {
+    record,
+    pages: new Map(ordered.flatMap((one) => Object.entries(one.pages))),
+    devices: new Map(ordered.flatMap((one) => Object.entries(one.devices))),
+  };
+}

@@ -67,7 +67,7 @@ import { readLocks } from "./shell/home-locks.ts";
 import { archiveSends, docFacts, inArchive, knownArchived, onlineRow, queueArchiveSend, remoteId } from "./shell/home-online.ts";
 import { bringHere, followOnlineLists, forgetOnline, installHomeOnline, makingOffline, readOnline, sendArchive, toggleLock, toggleOffline } from "./shell/home-online-ui.ts";
 import { forgetAccountMarks, onAccountMarks, sendLabelChanges, sendOpened, syncAccountMarks } from "./shell/home-marks-account.ts";
-import { showHomeImport } from "./shell/home-import.ts";
+import { askSameWalk, showHomeImport } from "./shell/home-import.ts";
 import { bindHomeProjects, drawProjectApps, leaveSelecting, leavingProjects, loadArchivedProjects, moveArchivedProjects, openNewProject } from "./shell/home-projects.ts";
 import { deleteProjectForever } from "./suite/suite-projects.ts";
 import { archivedProjects, fileOwner, projectFilesHeadHtml, projectListHeadHtml, projectsHtml, projectView, shownProjects } from "./shell/home-project-page.ts";
@@ -102,7 +102,7 @@ import { selectionSheetId } from "./document/select.ts";
 import { takeDragHeld, takeFrameHold } from "./document/frame-keep.ts";
 import { reachOf, holdDelta, placedDeviceBox, shapePaintBox } from "./document/frame-hold.ts";
 import { jsonBody } from "./document/save-body.ts";
-import { openedRevision, blocksEdits, closed as guardClosed, configureSaveGuard, guardedRename, guardedSave, holdSaving, opened as guardOpened, reportOpenError, typingNotSaved } from "./shell/save-guard.ts";
+import { openedRevision, blocksEdits, closed as guardClosed, configureSaveGuard, guardedRename, guardedSave, holdSaving, opened as guardOpened, reportOpenError, takeOverToEdit, typingNotSaved } from "./shell/save-guard.ts";
 import {
   applyBatchWithHistory,
   createHistory,
@@ -172,12 +172,12 @@ import { installWebMcp } from "./agent/webmcp.ts";
 import { browserToolExecutor } from "./agent/browser-tools.ts";
 import { currentLibrary, loadLibrary } from "./sheet/typicals-library-client.ts";
 import { kvjobZip } from "./document/kvjob.ts";
-import { acceptActions, fieldSuggestions, plotReturnJobId, readFieldPackage, type FieldSuggestion } from "./document/field-changes.ts";
+import { acceptActions, fieldSuggestions, plotReturnJobId, readFieldPackage, sameSuggestions, type FieldSuggestion } from "./document/field-changes.ts";
 import { walkPageTurns } from "./document/walk-page.ts";
 import { openFieldReview } from "./sheet/field-review.ts";
 import { packPdf } from "./document/pdf-pack.ts";
 import { openWalkReview } from "./sheet/walk-review.ts";
-import { planWalkImport, readWalkFile, settleWalkImport, settleWalkOnLatest, type WalkFile, type WalkPlan } from "./document/walk-import.ts";
+import { addedSentence, changedSentence, leftOutSentence, planWalkImport, readWalkFile, settleWalkImport, settleWalkOnLatest, type WalkFile, type WalkPlan } from "./document/walk-import.ts";
 import { draftPdfName, inspectIssuePdf, issuedPdfName, renderDraftPdf, renderIssuePdf, renderPreviewPdf, sheetsForIssue as issuedSheetsInScope, warmIssueReads } from "./document/print.ts";
 import { powerPointFromPdf } from "./document/pptx-export.ts";
 import { dxfOffered, exportPageDxf } from "./sheet/dxf-export.ts";
@@ -192,7 +192,7 @@ import { artReady, loadArt } from "./document/typical-gen/art.ts";
 import { issueRecordOf, type RecordFields } from "./sheet/print-issue-record.ts";
 import { isCustomTableKind, isReadOnlyScheduleKind, isScheduleKind, parseScheduleTsv, parseScheduleXlsx, serializeScheduleTsv, serializeScheduleXlsx } from "./document/schedule.ts";
 import { SET_SCHEDULE_INFO, warmNextSetSchedule } from "./document/set-schedules/index.ts";
-import { setScheduleSheetsOf } from "./document/set-schedules/sheets.ts";
+import { isSetScheduleSheet, setScheduleSheetsOf } from "./document/set-schedules/sheets.ts";
 import { panelTableSheet } from "./document/panel-sheets.ts";
 import { printedSheetIds } from "./sheet/schedule-print.ts";
 import { printedTitle } from "./document/schedule-actions.ts";
@@ -2741,6 +2741,13 @@ async function saveHomeSurveyPdf(file: File, title: string, context: SurveyImpor
   if (state.openPath === saved.path) sayNow(shared ? `Imported ${name} into ${project.name}.` : `Imported ${name} to this device.`);
 }
 
+/** A new document from a walk opens on the walk's first plan, now and the next time, not on its cover. */
+function openOnFirstPlan(document: PlotDocument, plan: WalkPlan): PlotDocument {
+  const first = plan.pages.find((page) => page.isNew)?.sheet;
+  const sheet = first ? allSheets(document).find((page) => drawingNumber(page.id) === first) : undefined;
+  return sheet ? { ...document, lastOpenSheetId: sheet.id } : document;
+}
+
 /** `sent`: a package from another app that comes in as a new document of its own, in no Project. */
 async function importHomePackage(file: File, sent?: { transfer: NonNullable<typeof pendingTransfer>; userId: string; app: TransferTarget }): Promise<void> {
   if (state.document || state.busy || (loadingWalk && !sent)) return;
@@ -2751,13 +2758,19 @@ async function importHomePackage(file: File, sent?: { transfer: NonNullable<type
     const bytes = new Uint8Array(await file.arrayBuffer());
     const walk = readWalkFile(bytes, sent ? sent.app : "any");
     if (!isCurrent()) return;
-    // A Plot job sent back on its own still belongs on the job it came from.
-    if ((!sent || sent.transfer.projectId === null) && (await openPlotReturn(walk, bytes, isCurrent))) {
-      if (sent && pendingTransfer === sent.transfer) finishWalkTransfer();
-      return;
+    // A Plot job sent back on its own still belongs on the job it came from,
+    // and a walk sent again on the document it made.
+    if (!sent || sent.transfer.projectId === null) {
+      const finish = () => { if (sent && pendingTransfer === sent.transfer) finishWalkTransfer(); };
+      if (await openPlotReturn(walk, bytes, isCurrent)) {
+        finish();
+        return;
+      }
+      // Done with only once its changes are saved: canceled, or not saved, a reload offers the walk again.
+      if (await openSameWalk(walk, isCurrent, finish)) return;
     }
     const { title } = walkTransferNames(walk.pkg.job?.name, crypto.randomUUID());
-    const made = newProjectDocument({ name: title, company: deskCompany() });
+    const made = newProjectDocument({ name: title, company: deskCompany(), firstPlan: false });
     const project = sent ? undefined : suiteState().projects.find((entry) => entry.id === projectId);
     const before = project && canEditSuiteProject(project)
       ? { ...made, project: { ...made.project, suite: { jobId: made.project.id, projectId: project.id, projectName: project.name } } }
@@ -2766,7 +2779,7 @@ async function importHomePackage(file: File, sent?: { transfer: NonNullable<type
       if (!isCurrent() || state.busy) return;
       state.busy = true;
       try {
-        const document = await settleWalkImport(before, plan, measureOfUnderlay);
+        const document = openOnFirstPlan(await settleWalkImport(before, plan, measureOfUnderlay), plan);
         if (sent && (await suiteSession())?.user.id !== sent.userId) {
           throw new Error("Sign in to the same Kal Voe account and try again.");
         }
@@ -2784,7 +2797,7 @@ async function importHomePackage(file: File, sent?: { transfer: NonNullable<type
         state.busy = false;
         await openExisting(saved.path);
         await refreshAllPlots({ quiet: true });
-        sayNow(`Imported ${title}.`);
+        sayNow(`Imported ${title}.${addedSentence(plan)}`);
       } finally {
         state.busy = false;
         render();
@@ -2812,6 +2825,30 @@ async function openPlotReturn(walk: WalkFile, bytes: Uint8Array, isCurrent: () =
   if (!match) throw new Error("This file holds Survey's changes to a Plot document that is not on this device. Copy that document here, then import the file again.");
   await openExisting(match.path);
   if (state.openPath === match.path) await reviewFieldPackage(bytes, "Survey");
+  return true;
+}
+
+/**
+ * A walk this device has a document of already (KAL-1005): ask whether to update that one, which opens it and lists what
+ * changed, or to make a second. The one saved last when there are several. Answers true when there is nothing left to do.
+ */
+async function openSameWalk(walk: WalkFile, isCurrent: () => boolean, finish: () => void): Promise<boolean> {
+  const walkId = walk.pkg.sourceApp === "walkthru" ? walk.pkg.job?.suiteJobId?.trim() : undefined;
+  if (!walkId) return false;
+  const listed = await api<PlotsResponse>("/api/plots");
+  if (!isCurrent()) return true;
+  const match = listed.plots.filter((plot) => plot.share?.walkIds?.includes(walkId)).sort((a, b) => (b.modifiedAt ?? "").localeCompare(a.modifiedAt ?? ""))[0];
+  if (!match) return false;
+  const answer = await askSameWalk({ walk: walk.pkg.job?.name?.trim() || "Walkthrough", document: docName(match) });
+  if (answer === null || !isCurrent()) return true;
+  if (answer === "new") return false;
+  await openExisting(match.path);
+  const before = state.document as PlotDocument | null;
+  if (!before || state.openPath !== match.path) return true;
+  await reviewWalk(before, walk, () => state.openPath === match.path,
+    async (plan, source, replan) => {
+      if (await landWalk(plan, source, before, match.path, replan)) finish();
+    }, { onNoChanges: finish });
   return true;
 }
 
@@ -7783,9 +7820,12 @@ let derivedFor: { devices: unknown; sections: unknown } | null = null;
  * (critique 6) and a Patching Sheet on the desk (review 8: it printed the room
  * and showed "B01").
  */
+/** A Page whose table has a Location column that takes the room off the plan. */
+const printsRooms = (sheet: NonNullable<ReturnType<typeof findSheet>>): boolean => isPatchingSheet(sheet) || isSetScheduleSheet(sheet);
+
 function wantsDerivedRooms(document: PlotDocument | null): boolean {
   const sheet = document && state.selectedSheetId ? findSheet(document, state.selectedSheetId) : undefined;
-  return Boolean(document?.scheduleView) || Boolean(globalThis.document?.querySelector("[data-device-card]")) || Boolean(sheet && isPatchingSheet(sheet));
+  return Boolean(document?.scheduleView) || Boolean(globalThis.document?.querySelector("[data-device-card]")) || Boolean(sheet && printsRooms(sheet));
 }
 
 async function readDerivedRooms(): Promise<void> {
@@ -7796,7 +7836,7 @@ async function readDerivedRooms(): Promise<void> {
   if (setDerivedRooms(new Map(found.map((item) => [item.deviceId, item.room]))) && state.document) {
     refreshScheduleGrid(state.document);
     const sheet = state.selectedSheetId ? findSheet(state.document, state.selectedSheetId) : undefined;
-    if (sheet && isPatchingSheet(sheet)) render();
+    if (sheet && printsRooms(sheet)) render();
   }
   // The card is already up: its blank Location takes the room as its hint.
   const card = globalThis.document?.querySelector<HTMLElement>("[data-device-card]");
@@ -8515,18 +8555,24 @@ async function reviewFieldPackage(bytes: Uint8Array, fileName: string, transfer?
   beforeSave: () => Promise<void>; onSaved: () => void;
 }): Promise<void> {
   const pkg = readFieldPackage(bytes);
-  const current = state.document;
   const path = state.openPath;
-  if (!current || blocksEdits()) return;
-  const [turns, rooms] = await Promise.all([walkPageTurns(bytes), roomsForBlankLocations(current).catch(() => [])]);
-  // Still the same job. Plot writes to it by itself too (Tags settling just after it opens, a save): asking for the
-  // very same document here closed the review, or let Accept do nothing, without a word.
-  if (!state.document || state.openPath !== path) return;
-  const base = withRoomsFilled(current, rooms);
   const source = pkg.sourceApp === "survey" ? "Survey" : pkg.sourceApp === "walkthru" ? "Walkthru" : pkg.sourceApp === "plot" ? "Plot" : fileName;
   const picks: Record<string, string> = {};
+  /** The job as it is now, read for the changes. Null once another job is open. */
+  const read = async () => {
+    const current = state.document;
+    if (!current || state.openPath !== path) return null;
+    const [turns, rooms] = await Promise.all([walkPageTurns(bytes, allSheets(current)), roomsForBlankLocations(current).catch(() => [])]);
+    // Still the same job. Plot writes to it by itself too (Tags settling just after it opens, a save): asking for the
+    // very same document here closed the review, or let Accept do nothing, without a word.
+    if (!state.document || state.openPath !== path) return null;
+    const base = withRoomsFilled(current, rooms);
+    return { document: current, list: () => fieldSuggestions(base, pkg, turns, picks) };
+  };
+  let now = await read();
+  if (!now) return;
   const show = (): void => {
-    const { suggestions, notes, choices } = fieldSuggestions(base, pkg, turns, picks);
+    const { suggestions, notes, choices } = now!.list();
     openFieldReview({
       suggestions,
       notes,
@@ -8535,8 +8581,21 @@ async function reviewFieldPackage(bytes: Uint8Array, fileName: string, transfer?
       onAccept: async (picked) => {
         try {
           await transfer?.beforeSave();
-          if (!state.document || state.openPath !== path) return;
-          if (await acceptFieldChanges(picked, Boolean(transfer))) transfer?.onSaved();
+          await takeOverToEdit();
+          let taking = picked;
+          if (now!.document !== state.document) {
+            // The other tab, or Plot itself, wrote to the job since the box came up: take each change as it reads now.
+            now = await read();
+            if (!now) throw new Error("Another document is open now. Import the changes again.");
+            const same = sameSuggestions(picked, now.list().suggestions);
+            if (!same) {
+              show();
+              sayNow("This job changed while the box was open. Check the list, then accept again.", "error");
+              return;
+            }
+            taking = same;
+          }
+          if (await acceptFieldChanges(taking, Boolean(transfer))) transfer?.onSaved();
         } catch (error) {
           sayNow(failureWords("Couldn't save the field changes", error), "error");
         }
@@ -8548,7 +8607,7 @@ async function reviewFieldPackage(bytes: Uint8Array, fileName: string, transfer?
       },
     });
   };
-  if (transfer && fieldSuggestions(base, pkg, turns, picks).suggestions.length === 0) {
+  if (transfer && now.list().suggestions.length === 0) {
     transfer.onSaved();
     sayNow("This Plot document already has the Survey changes.");
     return;
@@ -8599,7 +8658,7 @@ async function importWalk(): Promise<void> {
     const path = state.openPath;
     const walk = readWalkFile(new Uint8Array(await file.arrayBuffer()));
     await reviewWalk(before, walk, () => path === state.openPath,
-      (plan, source, replan) => landWalk(plan, source, before, path, replan));
+      async (plan, source, replan) => void await landWalk(plan, source, before, path, replan));
   } catch (error) {
     sayNow(failureWords("Couldn't open that walk", error), "error");
   }
@@ -8612,10 +8671,14 @@ async function reviewWalk(
 ): Promise<void> {
   const survey = walk.pkg.sourceApp === "survey";
   const source = walk.pkg.job?.name?.trim() || (survey ? "Survey" : walk.pkg.sourceApp === "plot" ? "Plot" : "Walkthru");
-  const picks = readWalkPicks();
+  // The Blocks picked for each Category on this computer before, and what is picked in this review ("" leaves one out).
+  const remembered = readWalkPicks();
+  const picks: Record<string, string> = {};
+  const ticks: Record<string, boolean> = {};
+  const planFor = (document: PlotDocument) => planWalkImport(document, walk, picks, { remembered, ticks });
   let canceled = false;
   const show = async (): Promise<void> => {
-    const plan = await planWalkImport(before, walk, picks);
+    const plan = await planFor(before);
     if (canceled || !isCurrent()) return;
     const warnings = transferOptions.warnings ?? [];
     openWalkReview({
@@ -8623,15 +8686,21 @@ async function reviewWalk(
       source,
       survey,
       newDocumentIn: transferOptions.newDocumentIn,
-      onImport: () => accept(plan, source, (document) => planWalkImport(document, walk, picks)),
+      onImport: () => accept(plan, source, planFor),
       onClose: () => {
         canceled = true;
-        if (!plan.actions.length) transferOptions.onNoChanges?.();
+        // Changes left unticked are still waiting: only a walk with nothing in it for this job is done with.
+        if (!plan.actions.length && !plan.changes?.length && !plan.deletedHere?.length) transferOptions.onNoChanges?.();
       },
       onPick: async (category, blockId) => {
-        if (blockId) picks[category] = blockId;
-        else delete picks[category];
-        saveWalkPicks(picks);
+        picks[category] = blockId;
+        if (blockId) remembered[category] = blockId;
+        else delete remembered[category];
+        saveWalkPicks(remembered);
+        await show();
+      },
+      onTick: async (id, on) => {
+        ticks[id] = on;
         await show();
       },
       onError: (error) => sayNow(failureWords("Couldn't show the walk", error), "error"),
@@ -8722,27 +8791,26 @@ async function reviewWalkTransfer(): Promise<void> {
     if (match) {
       await openExisting(match.path);
       const before = state.document as PlotDocument | null;
-      if (!before || state.openPath !== match.path || blocksEdits()) return;
+      if (!before || state.openPath !== match.path) return;
       if (before.project.suite?.jobId !== jobId || before.project.suite.projectId !== transfer.projectId) {
         throw new Error("This document moved to a different project. Open the project again.");
       }
       const isCurrent = () => state.document !== null && state.openPath === match.path;
       await reviewWalk(before, walk, isCurrent, async (plan, source, replan) => {
         await checkSuiteProjectEditor(transfer.projectId, session.user.id);
-        await landWalk(plan, source, before, match.path, replan);
-        if (saveState.get() === "saved") finishWalkTransfer();
+        if (await landWalk(plan, source, before, match.path, replan)) finishWalkTransfer();
       }, { warnings, onNoChanges: finishWalkTransfer });
       return;
     }
 
     const { title, folder } = walkTransferNames(walk.pkg.job?.name, jobId);
-    const made = newProjectDocument({ name: title, company: deskCompany() });
+    const made = newProjectDocument({ name: title, company: deskCompany(), firstPlan: false });
     const before = { ...made, project: { ...made.project, suite: { jobId, projectId: project.id, projectName: project.name } } };
     const isCurrent = () => staysPending() && !state.document;
     await reviewWalk(before, walk, isCurrent, async (plan) => {
       state.busy = true;
       try {
-        const document = await settleWalkImport(before, plan, measureOfUnderlay);
+        const document = openOnFirstPlan(await settleWalkImport(before, plan, measureOfUnderlay), plan);
         await checkSuiteProjectEditor(transfer.projectId, session.user.id);
         const existing = await findWalkTransferJob(transfer, jobId);
         if (existing.match || existing.remote) {
@@ -8758,11 +8826,8 @@ async function reviewWalkTransfer(): Promise<void> {
         finishWalkTransfer();
         state.busy = false;
         await openExisting(saved.path);
-        const firstImported = plan.pages.find((page) => page.isNew)?.sheet;
-        const sheet = firstImported && state.document ? allSheets(state.document).find((page) => drawingNumber(page.id) === firstImported) : null;
-        if (sheet) turnToSheet(sheet.id);
         await refreshAllPlots({ quiet: true });
-        sayNow(`Imported ${title} into ${project.name}.`);
+        sayNow(`Imported ${title} into ${project.name}.${addedSentence(plan)}`);
       } finally {
         state.busy = false;
         render();
@@ -8818,11 +8883,16 @@ function saveWalkPicks(picks: Record<string, string>): void {
   }
 }
 
+/** Put a reviewed walk in the job. True once it is in and saved; when it isn't, the toast or the banner says why. */
 async function landWalk(
   reviewed: WalkPlan, source: string, beforeReview: PlotDocument, path: string | null,
   replan: (document: PlotDocument) => Promise<WalkPlan>,
-): Promise<void> {
-  if (state.busy || blocksEdits()) return;
+): Promise<boolean> {
+  await takeOverToEdit();
+  if (state.busy) {
+    sayNow("Plot is still busy with something else, so it didn't import the walk. Try again in a moment.", "error");
+    return false;
+  }
   const latest = (): PlotDocument => {
     if (!state.document || state.openPath !== path || blocksEdits()) {
       throw new Error("The Project changed while the walk was open. Review the walk again to import it.");
@@ -8847,7 +8917,7 @@ async function landWalk(
     const first = allSheets(after).find((sheet) => drawingNumber(sheet.id) === newSheet);
     if (first && first.id !== state.selectedSheetId) turnToSheet(first.id);
     render();
-    if (!await persistOpen("Saved the walk")) return;
+    if (!await persistOpen("Saved the walk")) return false;
     // A walk of plans alone brings no devices.
     const sheets = plan.pages.filter((page) => page.isNew).length;
     const extra = plan.addedSheets?.length ?? 0;
@@ -8856,9 +8926,12 @@ async function landWalk(
       extra ? `${extra} other ${extra === 1 ? "Sheet" : "Sheets"}` : "",
       plan.devices.length ? `${plan.devices.length} ${plan.devices.length === 1 ? "device" : "devices"}` : "",
     ].filter(Boolean);
-    setStatus(`Imported ${parts.join(" and ") || "nothing new"} from ${source}. Ctrl+Z takes it back.`, "ok");
+    const changed = changedSentence(plan);
+    setStatus(`Imported ${parts.join(" and ") || (changed ? "the walk" : "nothing new")} from ${source}.${changed}${leftOutSentence(plan)} Ctrl+Z takes it back.`, "ok");
+    return true;
   } catch (error) {
     setStatus(failureWords("Couldn't import that walk", error), "error");
+    return false;
   } finally {
     state.busy = false;
     render();

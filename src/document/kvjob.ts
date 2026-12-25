@@ -15,6 +15,7 @@ import { locationOf } from "./set-schedules/table.ts";
 import { allSheets, drawingNumber } from "./sheet.ts";
 import type { Sheet } from "./sheet.ts";
 import { planToPaper, sheetViewports } from "./viewports.ts";
+import { walkNotes } from "./walk-record.ts";
 
 /**
  * The suite's job package (KAL-558 v1, KAL-617): a Plot job as a `.kvjob` zip a Survey Project opens. Each page of the
@@ -31,7 +32,9 @@ export type KvjobPage = { readonly pageId: string; readonly file: string; readon
  * Keynotes box: the new Page writes the usual ones itself, so the picture's go off when they say the same.
  */
 export type KvjobPagePlan = { readonly box: { readonly x: number; readonly y: number; readonly width: number; readonly height: number }; readonly itemLayers?: readonly string[]; readonly markLayers?: readonly string[]; readonly notes?: { readonly layer: string; readonly texts: readonly string[] } };
-export type KvjobLibrary = { readonly categoryEntryId?: string; readonly typeEntryId?: string; readonly categoryName: string; readonly typeName?: string };
+export type KvjobLibrary = { readonly categoryEntryId?: string; readonly typeEntryId?: string; readonly categoryName: string; readonly typeName?: string;
+  /** What the walk called this Category, when Plot calls it something else: Survey matches its Template by either. */
+  readonly aliases?: readonly string[] };
 export type KvjobItem = FieldEvidence & {
   readonly suiteId: string;
   readonly tag: string;
@@ -54,7 +57,9 @@ export type KvjobPackage = {
   readonly version: 1;
   readonly sourceApp: "plot";
   readonly exportedAt: string;
-  readonly job: { readonly suiteJobId: string; readonly name: string; readonly address?: string; readonly source: { readonly app: "plot"; readonly nativeId: string } };
+  readonly job: { readonly suiteJobId: string; readonly name: string; readonly address?: string;
+    /** The note of the walk the job came from, as Walkthru wrote it. */
+    readonly note?: string; readonly source: { readonly app: "plot"; readonly nativeId: string } };
   readonly pages: readonly KvjobPage[];
   readonly items: readonly KvjobItem[];
   readonly annotations: readonly KvjobAnnotation[];
@@ -120,6 +125,7 @@ export function kvjobPackage(document: PlotDocument, printed: readonly { readonl
       source: { app: "plot", nativeId: sheet?.id ?? `page-${index + 1}` },
     };
   });
+  const aliases = categoryAliases(document);
   const items: KvjobItem[] = [];
   const annotations: KvjobAnnotation[] = [];
   for (const device of document.devices) {
@@ -136,7 +142,7 @@ export function kvjobPackage(document: PlotDocument, printed: readonly { readonl
       annotations.push({ tag: device.name, typeName: block?.name ?? "", pageId: page.pageId, position, source: { app: "plot", nativeId: device.id } });
       continue;
     }
-    items.push(itemOf(document, device, sheet, page.pageId, position, category.name, block!.name, category.libraryEntryId, block!.libraryEntryId));
+    items.push(itemOf(document, device, sheet, page.pageId, position, category.name, block!.name, category.libraryEntryId, block!.libraryEntryId, aliases(device, category)));
   }
   for (const sheet of sheets) {
     const index = onPage.get(sheet.id);
@@ -165,10 +171,11 @@ export function kvjobPackage(document: PlotDocument, printed: readonly { readonl
       });
     }
   }
+  const note = walkNotes(document);
   const address = sheets.map((sheet) => text(sheet.titleBlock.address)).find(Boolean);
   return {
     format: "kalvoe.job", version: 1, sourceApp: "plot", exportedAt,
-    job: { suiteJobId: document.project.id, name: document.project.name, ...(address ? { address } : {}), source: { app: "plot", nativeId: document.project.id } },
+    job: { suiteJobId: document.project.id, name: document.project.name, ...(address ? { address } : {}), ...(note ? { note } : {}), source: { app: "plot", nativeId: document.project.id } },
     pages: pages.map((page, index) => {
       const sheet = sheetOfPage.get(index);
       return sheet && page.floor !== undefined ? { ...page, plan: pagePlan(document, sheet, page, exportedDevices, annotations) } : page;
@@ -262,7 +269,27 @@ export function itemText(device: Pick<Device, "description" | "fieldEvidence">):
   return { ...rest, ...(notes ? { notes } : {}) };
 }
 
-function itemOf(document: PlotDocument, device: Device, sheet: Sheet, pageId: string, position: { x: number; y: number }, categoryName: string, typeName: string, categoryEntryId?: string, typeEntryId?: string): KvjobItem {
+/**
+ * The walk's own name for a Device's Category, when it isn't Plot's: "Network drop" for a Data outlet the walk brought.
+ * A Device added in Plot takes the name its Category's walk Devices share. One moved to another Category loses it.
+ */
+function categoryAliases(document: PlotDocument): (device: Device, category: { readonly id: string; readonly name: string }) => string | undefined {
+  const own = (device: Device, categoryId: string): string | undefined => (device.walkCategory?.categoryId === categoryId ? device.walkCategory.name : undefined);
+  const shared = new Map<string, Set<string>>();
+  for (const category of document.stencil.categories) shared.set(category.id, new Set());
+  for (const device of document.devices) {
+    const categoryId = findBlock(document.stencil, device.blockId)?.categoryId;
+    const name = categoryId ? own(device, categoryId) : undefined;
+    if (name && name !== document.stencil.categories.find((one) => one.id === categoryId)?.name) shared.get(categoryId!)?.add(name);
+  }
+  return (device, category) => {
+    const names = shared.get(category.id);
+    const name = own(device, category.id) ?? (names?.size === 1 ? [...names][0] : undefined);
+    return name && name !== category.name ? name : undefined;
+  };
+}
+
+function itemOf(document: PlotDocument, device: Device, sheet: Sheet, pageId: string, position: { x: number; y: number }, categoryName: string, typeName: string, categoryEntryId?: string, typeEntryId?: string, alias?: string): KvjobItem {
   const at = device.placement.kind === "placed" ? device.placement : null;
   const area = at ? floorAreaAt(sheet, at) : undefined;
   const building = text(area?.building) ?? text(sheet.building);
@@ -271,7 +298,7 @@ function itemOf(document: PlotDocument, device: Device, sheet: Sheet, pageId: st
   return {
     suiteId: deviceSuiteId(device),
     tag: device.name,
-    library: { ...(categoryEntryId ? { categoryEntryId } : {}), ...(typeEntryId ? { typeEntryId } : {}), categoryName, typeName },
+    library: { ...(categoryEntryId ? { categoryEntryId } : {}), ...(typeEntryId ? { typeEntryId } : {}), categoryName, typeName, ...(alias ? { aliases: [alias] } : {}) },
     pageId,
     position,
     ...(device.rotationDeg ? { rotationDeg: device.rotationDeg } : {}),

@@ -1,17 +1,20 @@
 import { strFromU8 } from "fflate";
 import { ArchiveLimitError, safeUnzip } from "./safe-unzip.ts";
 import { PDFDocument, type PDFPage } from "pdf-lib";
-import { deviceSuiteId, isJobMediaPath, type FieldEvidence, type JobAttachment } from "./device.ts";
-import { blockForItem, categoryForLibrary, fieldMarkId, markupShape, surveyEvidence, type IncomingFieldEvidence, type KvjobMarkup } from "./field-changes.ts";
-import { distinctWalkSuiteId, pageTurn, quarterTurn, shownSpot, walkPageKey } from "./walk-page.ts";
+import { deviceSuiteId, type Block, type Category, type Device, type FieldEvidence, type JobAttachment } from "./device.ts";
+import { blockForItem, categoryMatch, fieldMarkId, plainBlockOf, markupShape, surveyEvidence, type IncomingFieldEvidence, type KvjobMarkup } from "./field-changes.ts";
+import { distinctWalkSuiteId, pageTurn, placedTurn, quarterTurn, shownSpot, walkPageKey } from "./walk-page.ts";
 import { floorLabel, floorPlanTitle, isPlainFloor, LOWEST_FLOOR, parseFloor } from "./floor-label.ts";
+import { blockWord } from "./block-words.ts";
 import { applyActionsInOneSync, previewAction, type PlotAction, type PlotDocument } from "./model.ts";
 import { underlayToViewport } from "./scale.ts";
 import { pageFraction } from "./kvjob.ts";
 import { ARCH_D_HEIGHT_IN, ARCH_D_WIDTH_IN } from "./pdf-write.ts";
 import { allSheets, drawingNumber, offCanvas, TITLE_STRIP_DEPTH_IN, VIEWPORT_LEFT_IN, VIEWPORT_MARGIN_IN, type Sheet } from "./sheet.ts";
-import { decodeUnderlayBytes, encodeUnderlayBytes, type Underlay } from "./underlay.ts";
-import { imageMime, imageSize } from "./image-size.ts";
+import { encodeUnderlayBytes, type Underlay } from "./underlay.ts";
+import { walkMemory, type WalkRecord } from "./walk-record.ts";
+import { collectMedia, mediaWords, newMedia, walkPhoto, type WalkMedia } from "./walk-media.ts";
+import { resentChanges, sentOf, type ResentItem, type WalkChange } from "./walk-resend.ts";
 import { unmeasuredPlanSteps } from "./underlay-settle.ts";
 import type { PlanMeasure } from "./underlay-display.ts";
 import { copyPageKeepingLayers } from "./pdf-plan-layers.ts";
@@ -22,9 +25,11 @@ import { copyPageKeepingLayers } from "./pdf-plan-layers.ts";
  * plan Sheet with that PDF under it; each item becomes a Device at its spot, keeping its shared id, Tag, Wing and
  * Location.
  *
- * Plot looks up the Block by library id, then by name (`blockForItem`). It knows the suite's names for Cameras,
- * Doors and Intercoms. Unmatched items are listed under "Not in this job". Plot uses the shared id to skip Devices
- * it already has, and `Sheet.suitePage` to reuse Sheets from an earlier import.
+ * Plot looks up the Category by library id, by name, then by an everyday word for it ("Network drop" is Data
+ * outlets), and the Block by Type (`blockForItem`). When neither names one Block, the Category starts on the Block
+ * picked for it last time, else on its plain one (`plainBlocks`), and the review shows that pick to change. What is
+ * left has no Block and is left out. Plot uses the shared id to skip Devices it already has, and `Sheet.suitePage`
+ * to reuse Sheets from an earlier import.
  */
 
 type Fraction = { readonly x: number; readonly y: number };
@@ -34,18 +39,8 @@ export type WalkPage = { readonly pageId?: string; readonly file?: string; reado
   readonly job?: { readonly suiteJobId?: string; readonly name?: string };
   /** A Plot page's drawing on its printed page (kvjob.ts `KvjobPagePlan`): brought in without the title block round it. */
   readonly plan?: { readonly box?: { readonly x?: number; readonly y?: number; readonly width?: number; readonly height?: number }; readonly itemLayers?: readonly unknown[]; readonly markLayers?: readonly unknown[]; readonly notes?: { readonly layer?: unknown; readonly texts?: readonly unknown[] } } };
-export type WalkItem = IncomingFieldEvidence & { readonly suiteId?: string; readonly tag?: string; readonly library?: { readonly categoryEntryId?: string; readonly typeEntryId?: string; readonly categoryName?: string; readonly typeName?: string }; readonly pageId?: string; readonly position?: Fraction; readonly building?: string; readonly wing?: string; readonly floor?: string | number; readonly location?: string; readonly mediaIds?: readonly string[]; readonly source?: Source };
-export type WalkMedia = {
-  readonly mediaId?: string;
-  readonly id?: string;
-  readonly kind?: string;
-  readonly file?: string;
-  readonly capturedAt?: string;
-  readonly caption?: string;
-  readonly suiteId?: string;
-  readonly source?: Source;
-};
-export type WalkPackage = { readonly format?: string; readonly version?: number; readonly sourceApp?: string; readonly job?: { readonly name?: string; readonly suiteJobId?: string }; readonly pages?: readonly WalkPage[]; readonly items?: readonly WalkItem[]; readonly annotations?: readonly unknown[]; readonly media?: readonly WalkMedia[]; readonly notes?: readonly unknown[] };
+export type WalkItem = IncomingFieldEvidence & { readonly suiteId?: string; readonly tag?: string; readonly library?: { readonly categoryEntryId?: string; readonly typeEntryId?: string; readonly categoryName?: string; readonly typeName?: string; readonly aliases?: readonly unknown[] }; readonly pageId?: string; readonly position?: Fraction; readonly building?: string; readonly wing?: string; readonly floor?: string | number; readonly location?: string; readonly mediaIds?: readonly string[]; readonly source?: Source };
+export type WalkPackage = { readonly format?: string; readonly version?: number; readonly sourceApp?: string; readonly exportedAt?: string; readonly job?: { readonly name?: string; readonly suiteJobId?: string; readonly note?: string }; readonly pages?: readonly WalkPage[]; readonly items?: readonly WalkItem[]; readonly annotations?: readonly unknown[]; readonly media?: readonly WalkMedia[]; readonly notes?: readonly unknown[] };
 export type WalkFile = { readonly pkg: WalkPackage; readonly files: Readonly<Record<string, Uint8Array>> };
 
 export type WalkPlan = {
@@ -55,13 +50,25 @@ export type WalkPlan = {
   readonly addedSheets?: readonly { readonly sheet: string; readonly title: string }[];
   readonly devices: readonly { readonly tag: string; readonly block: string; readonly sheet: string; readonly suiteId: string }[];
   readonly byBlock: readonly { readonly block: string; readonly count: number }[];
+  /** Each of those Blocks as the Blocks panel names it. */
+  readonly labels?: Readonly<Record<string, string>>;
   /**
-   * Each Category Plot can't match by itself (Walkthru has no Category Types, so a Category with several Blocks
-   * needs one picked), with the Blocks the user may pick for it. Left out unless `blockId` names the one picked.
+   * Each Category with a Block to pick (Walkthru has no Category Types, so a Category may have several Blocks), with
+   * the Blocks the user may pick for it. `blockId` is the one it comes in as; a Category without it is left out.
    */
   readonly notInJob: readonly WalkUnmatched[];
   /** Items whose shared id a Device in the job already has: skipped. */
   readonly alreadyHere: { readonly count: number; readonly tags: readonly string[] };
+  /** What a walk sent again changed on devices it brought before, each with a tick. The ticked ones are in `actions`. */
+  readonly changes?: readonly WalkChange[];
+  /** What the designer deleted here and the walk still has. Ticked, it comes back. */
+  readonly deletedHere?: readonly { readonly id: string; readonly words: string; readonly ticked: boolean }[];
+  /** What the walk no longer has and this job does, in words. It stays. */
+  readonly gone?: readonly string[];
+  /** The person's own note on the whole walk, when this job does not have it yet. */
+  readonly walkNote?: string;
+  /** The photos, videos and voice notes the walk now has for devices this job had already. */
+  readonly newMedia?: readonly NewMedia[];
   readonly notes: readonly string[];
   /** The steps, as one undo step. */
   readonly actions: readonly PlotAction[];
@@ -69,9 +76,28 @@ export type WalkPlan = {
   readonly after?: PlotDocument;
 };
 
-export type WalkUnmatched = { readonly category: string; readonly count: number; readonly tags: readonly string[]; readonly choices: readonly { readonly blockId: string; readonly name: string }[]; readonly blockId?: string; readonly block?: string };
-/** The Block the user picked for each unmatched Category, by its `category` words. */
+export type NewMedia = { readonly tag: string; readonly media: readonly Pick<JobAttachment, "kind" | "file">[] };
+
+export type WalkChoice = { readonly blockId: string; readonly name: string;
+  /** Its name as the Blocks panel says it, "Card reader (CR)". */
+  readonly label?: string;
+  /** Its Category's name, when the choices span more than one. */
+  readonly group?: string };
+export type WalkUnmatched = { readonly category: string;
+  /** How many are left out, and their Tags. */
+  readonly count: number; readonly tags: readonly string[]; readonly choices: readonly WalkChoice[]; readonly blockId?: string; readonly block?: string;
+  /** How many of the walk's new items are in this Category. */
+  readonly total?: number;
+  /** Plot filled the Block in: the user has not picked it in this review. */
+  readonly auto?: boolean };
+/** The Block the user picked for each Category, by its `category` words. An empty one leaves the Category out. */
 export type WalkPicks = Readonly<Record<string, string>>;
+export type WalkOptions = {
+  /** The Blocks picked in earlier imports, where this review has no pick. */
+  readonly remembered?: WalkPicks;
+  /** The rows ticked or unticked in this review, by the id of a `changes` or `deletedHere` row. */
+  readonly ticks?: Readonly<Record<string, boolean>>;
+};
 
 const clean = (value: unknown): string => (typeof value === "string" ? value.trim() : typeof value === "number" && Number.isFinite(value) ? String(value) : "");
 const isFraction = (p: unknown): p is Fraction => !!p && Number.isFinite((p as Fraction).x) && Number.isFinite((p as Fraction).y);
@@ -250,7 +276,7 @@ const fileName = (page: WalkPage, label: string): string => {
  * What importing this walk would do to the job, and the steps that do it. Nothing is written: the steps go to the
  * job as one undo step (applySteps on the command line, applyBatchWithHistory on the desk).
  */
-export async function planWalkImport(document: PlotDocument, walk: WalkFile, picks: WalkPicks = {}): Promise<WalkPlan> {
+export async function planWalkImport(document: PlotDocument, walk: WalkFile, picks: WalkPicks = {}, options: WalkOptions = {}): Promise<WalkPlan> {
   const actions: PlotAction[] = [];
   // What Walkthru itself says about the file (a picture page, a drawing it couldn't read) comes first.
   const notes: string[] = (walk.pkg.notes ?? []).map(clean).filter(Boolean);
@@ -269,6 +295,15 @@ export async function planWalkImport(document: PlotDocument, walk: WalkFile, pic
   const buildings = new Map<string, string>();
   const boxes = new Map<string, Box>();
   const bring = pagesToBring(walk, notes);
+  // What this walk sent before, when it is Walkthru's and this job has had it.
+  const fromWalkthru = walk.pkg.sourceApp === "walkthru";
+  const walkId = clean(walk.pkg.job?.suiteJobId);
+  const memory: Memory = fromWalkthru ? walkMemory(document, walkId) : { record: undefined, pages: new Map(), devices: new Map() };
+  const ticks = options.ticks ?? {};
+  const keyOfPage = new Map<string, string>();
+  const deletedPages = new Map<string, { readonly id: string; readonly words: string }>();
+  const broughtBack = new Set<string>();
+  const here = new Set(document.devices.map(deviceSuiteId));
   if (bring.some((page) => oldPlotPlan(page, walk.pkg.sourceApp))) {
     notes.push("An older Plot made this file, so its plans may show each symbol twice, once in gray. To fix that, export the job from Plot again and import the new file.");
   }
@@ -284,13 +319,22 @@ export async function planWalkImport(document: PlotDocument, walk: WalkFile, pic
     const app = walk.pkg.sourceApp === "plot" ? `plot:${clean(walk.pkg.job?.suiteJobId)}` : walk.pkg.sourceApp;
     const key = walkPageKey(page, app);
     const had = key ? allSheets(draft).find((sheet) => sheet.suitePage === key) : undefined;
+    if (key && fromWalkthru) keyOfPage.set(clean(page.pageId), key);
+    if (key && !had && memory.pages.has(key)) {
+      // Its Sheet was deleted here: it comes back only when the designer ticks it, and its devices with it.
+      const id = `page:${key}`;
+      const count = (walk.pkg.items ?? []).filter((item) => clean(item.pageId) === clean(page.pageId) && !here.has(clean(item.suiteId))).length;
+      deletedPages.set(clean(page.pageId), { id, words: `${memory.pages.get(key) || title || label}${count ? `, with ${count} ${count === 1 ? "device" : "devices"}` : ""}` });
+      if (!ticks[id]) continue;
+      broughtBack.add(clean(page.pageId));
+    }
     const pageIndex = Number.isInteger(page.pageIndex) ? page.pageIndex! : 0;
     if (had) {
       sheetOfPage.set(clean(page.pageId), had);
       // A Page made before Plot cut the drawing out holds the whole printed page: its spots stay as they are.
       const held = had.viewport.underlay?.source;
       if (box && held && Math.abs(held.width - box.width * (page.widthPt ?? 0)) < 1 && Math.abs(held.height - box.height * (page.heightPt ?? 0)) < 1) boxes.set(clean(page.pageId), box);
-      turns.set(clean(page.pageId), await pageTurn(walk.files[clean(page.file)], pageIndex));
+      turns.set(clean(page.pageId), await placedTurn(had) ?? await pageTurn(walk.files[clean(page.file)], pageIndex));
       pages.push({ page: label, sheet: drawingNumber(had.id), title: had.name, isNew: false });
       continue;
     }
@@ -366,7 +410,15 @@ export async function planWalkImport(document: PlotDocument, walk: WalkFile, pic
     sheetOfPage.set(clean(page.pageId), sheet);
     pages.push({ page: label, sheet: drawingNumber(sheet.id), title: sheet.name, isNew: true });
   }
-  const placed = placeItems(document, walk, sheetOfPage, { turns, boxes }, picks, notes);
+  // The devices this job has already: what the walk changed on them since it last came.
+  const used = new Set<string>();
+  const sentNow: ResentItem[] = fromWalkthru ? (walk.pkg.items ?? []).map((item) => ({ suiteId: distinctWalkSuiteId(clean(item.suiteId), item, used), item, page: keyOfPage.get(clean(item.pageId)) })).filter((one) => one.suiteId) : [];
+  const older = Boolean(memory.record?.sentAt && clean(walk.pkg.exportedAt) && clean(walk.pkg.exportedAt) < memory.record.sentAt);
+  if (older) notes.push("This file is older than the last one this job took from the walk.");
+  const resent = resentChanges({ document: draft, pkg: walk.pkg as Parameters<typeof resentChanges>[0]["pkg"], items: sentNow, turns, sent: memory.devices, ticks, older });
+  actions.push(...resent.actions);
+  const deleted: Deleted = { memory, ticks, left: new Set([...deletedPages.keys()].filter((id) => !broughtBack.has(id))), back: broughtBack, rows: [] };
+  const placed = placeItems(resent.document, walk, sheetOfPage, { turns, boxes }, picks, notes, options, deleted);
   if (placed.drops.length > 0) {
     // Batch all device drops into one dropDevice action so syncStep runs once instead of once per device (#672).
     const [first, ...more] = placed.drops;
@@ -389,6 +441,7 @@ export async function planWalkImport(document: PlotDocument, walk: WalkFile, pic
       continue;
     }
     const mark = walkMarkup(raw);
+    if (mark && deleted.left.has(mark.pageId)) continue;
     const sheet = mark && sheetOfPage.get(mark.pageId);
     const plan = sheet && sheet.viewport.underlay;
     const shape = mark && sheet && plan && markupShape(sheet, {}, mark, fieldMarkId(mark), (point) => {
@@ -405,9 +458,12 @@ export async function planWalkImport(document: PlotDocument, walk: WalkFile, pic
     marks.set(sheet.id, [...existing, shape]);
   }
   for (const [sheetId, shapes] of marks) actions.push({ type: "addFieldMarks", sheetId, shapes });
-  const attachments = collectMedia(walk, notes);
-  for (const { suiteId, attachments: entries, evidence, description } of placed.itemData) {
-    const found = entries.flatMap((id) => attachments.get(id) ?? []);
+  const attachments = collectMedia({ items: walk.pkg.items ?? [], media: walk.pkg.media ?? [], files: walk.files }, notes);
+  const mediaHere: NewMedia[] = [];
+  for (const { suiteId, attachments: entries, evidence, description, had } of placed.itemData) {
+    const all = entries.flatMap((id) => attachments.get(id) ?? []);
+    const found = had ? newMedia(had.jobAttachments, all) : all;
+    if (had && found.length) mediaHere.push({ tag: had.name, media: found.map(({ kind, file }) => ({ kind, file })) });
     const photo = walkPhoto(found);
     if (found.length || evidence) actions.push({ type: "keepJobItemData", key: suiteId, bySuite: true, ...(found.length ? { attachments: found } : {}), ...(photo ? { photo } : {}), evidence, description });
   }
@@ -435,7 +491,7 @@ export async function planWalkImport(document: PlotDocument, walk: WalkFile, pic
     const device = deviceBySuite.get(one.suiteId);
     const tag = device?.name ?? one.asked;
     if (!one.asked) notes.push(`A ${one.block} on ${one.sheet} had no Tag, so it is ${tag}.`);
-    else if (tag !== one.asked) notes.push(`${one.asked} is taken in this job, so that ${one.block} is ${tag}.`);
+    else if (tag !== one.asked) notes.push(takenTagNote(one.asked, tag, one.category));
     return { tag, block: one.block, sheet: one.sheet, suiteId: one.suiteId };
   });
   // Discipline, detail, and diagram Sheets Plot creates as side effects of dropping those devices (e.g. C01, D01, G01, L01, O01).
@@ -445,6 +501,30 @@ export async function planWalkImport(document: PlotDocument, walk: WalkFile, pic
       sheet: drawingNumber(sheet.id),
       title: sheet.titleBlock.drawingTitle || sheet.name || "",
     }));
+  const gone = fromWalkthru ? goneFromWalk(document, memory.record, new Set(sentNow.map((one) => one.suiteId)), new Set(keyOfPage.values())) : [];
+  const notInJob = [...placed.notInJob.values()].map((one) => ({ ...one, count: one.tags.length, tags: one.tags.filter(Boolean) }));
+  // An older file's note is not news, and a blank one takes none away.
+  const walkNote = fromWalkthru && walkId && !older ? clean(walk.pkg.job?.note) : "";
+  const newNote = walkNote && walkNote !== memory.record?.note ? walkNote : "";
+  if (fromWalkthru && walkId && (actions.length > 0 || newNote)) {
+    const landedNow = new Map(devices.map((one) => [one.suiteId, one.tag]));
+    const tagHere = ({ suiteId, item }: ResentItem): string | undefined => {
+      const was = memory.devices.get(suiteId);
+      return landedNow.get(suiteId) ?? (was && clean(item.tag) === (was.tag ?? "") ? was.tagHere : undefined);
+    };
+    const titles = new Map(allSheets(work).flatMap((sheet) => (sheet.suitePage ? [[sheet.suitePage, sheet.name] as const] : [])));
+    const record: WalkRecord = {
+      id: walkId,
+      ...(older ? { sentAt: memory.record!.sentAt } : clean(walk.pkg.exportedAt) ? { sentAt: clean(walk.pkg.exportedAt) } : {}),
+      ...(walkNote || memory.record?.note ? { note: walkNote || memory.record?.note } : {}),
+      pages: Object.fromEntries([...keyOfPage.values()].flatMap((key) => (titles.has(key) ? [[key, titles.get(key)!]] : []))),
+      devices: Object.fromEntries(sentNow.filter((one) => deviceBySuite.has(one.suiteId)).map((one) => [one.suiteId, sentOf(one, tagHere(one))])),
+      leftOut: [...new Set([...notInJob.filter((one) => !one.blockId && one.count > 0).map((one) => one.category), ...(memory.record?.leftOut ?? []).filter((name) => !notInJob.some((one) => one.category === name))])],
+    };
+    const action: PlotAction = { type: "keepWalk", walk: record };
+    actions.push(action);
+    work = previewAction({ document: work, action });
+  }
   const counts = new Map<string, number>();
   for (const one of devices) counts.set(one.block, (counts.get(one.block) ?? 0) + 1);
   return {
@@ -452,12 +532,29 @@ export async function planWalkImport(document: PlotDocument, walk: WalkFile, pic
     addedSheets,
     devices,
     byBlock: [...counts].map(([block, count]) => ({ block, count })),
-    notInJob: [...placed.notInJob.values()].map((one) => ({ ...one, count: one.tags.length, tags: one.tags.filter(Boolean) })),
+    notInJob,
+    labels: Object.fromEntries(document.stencil.blocks.filter((block) => counts.has(block.name)).map((block) => [block.name, labelOf(document, block)])),
     alreadyHere: { count: placed.alreadyHere.length, tags: placed.alreadyHere.filter(Boolean) },
+    ...(resent.changes.length ? { changes: resent.changes } : {}),
+    ...(deletedPages.size || deleted.rows.length ? { deletedHere: [...[...deletedPages.values()].map((one) => ({ ...one, ticked: ticks[one.id] === true })), ...deleted.rows] } : {}),
+    ...(gone.length ? { gone } : {}),
+    ...(newNote ? { walkNote: newNote } : {}),
+    ...(mediaHere.length ? { newMedia: mediaHere } : {}),
     notes: [...notes, ...placed.notes],
     actions,
     after: work,
   };
+}
+
+/** The pages and devices a walk brought here before and no longer has. They stay: the designer decides. */
+function goneFromWalk(document: PlotDocument, record: WalkRecord | undefined, items: ReadonlySet<string>, pages: ReadonlySet<string>): string[] {
+  if (!record) return [];
+  const sheets = allSheets(document).filter((sheet) => sheet.suitePage && Object.hasOwn(record.pages, sheet.suitePage) && !pages.has(sheet.suitePage));
+  const devices = document.devices.filter((device) => Object.hasOwn(record.devices, deviceSuiteId(device)) && !items.has(deviceSuiteId(device)));
+  return [
+    ...sheets.map((sheet) => `${drawingNumber(sheet.id)}${sheet.name ? `, ${sheet.name}` : ""}`),
+    ...devices.map((device) => `${device.name}${device.placement.kind === "placed" ? ` on ${drawingNumber(device.placement.sheetId)}` : ""}`),
+  ];
 }
 
 /**
@@ -527,103 +624,6 @@ function walkMarkup(raw: unknown): KvjobMarkup | undefined {
   return { ...mark, kind: "markup", shape: kind as KvjobMarkup["shape"], id, pageId, points: mark.points ?? (point ? [point] : []) };
 }
 
-/**
- * The first JPEG or PNG among a Node's media, for the Device's Photo field. It came in kept on the
- * Device and went back out to Survey, but the Photo field said "Add photo" (#810). Its caption is the
- * photo's note.
- */
-function walkPhoto(found: readonly JobAttachment[]): { mimeType: string; bytesBase64: string; widthPx: number; heightPx: number; source: string; note: string } | null {
-  for (const entry of found) {
-    if (!entry.bytesBase64 || /^(video|audio)/i.test(entry.kind ?? "")) continue;
-    // The header is near the front: a JPEG's size sits after its EXIF block, which is under 64 KB.
-    // 96,000 is a multiple of 4, so the cut lands on a whole base64 group.
-    let head: Uint8Array;
-    try { head = decodeUnderlayBytes(entry.bytesBase64.slice(0, 96_000)); } catch { continue; }
-    const mimeType = imageMime(head);
-    let size = mimeType ? imageSize(head) : null;
-    // A JPEG with a big ICC profile or XMP block puts its size past the cut: read the whole file then.
-    if (mimeType && !size && entry.bytesBase64.length > 96_000) {
-      try { size = imageSize(decodeUnderlayBytes(entry.bytesBase64)); } catch { size = null; }
-    }
-    if (!mimeType || !size || size.width <= 0 || size.height <= 0) continue;
-    return { mimeType, bytesBase64: entry.bytesBase64, widthPx: size.width, heightPx: size.height, source: entry.file ?? "", note: (entry.caption ?? "").trim() };
-  }
-  return null;
-}
-
-function collectMedia(walk: WalkFile, notes: string[]): Map<string, JobAttachment> {
-  const attachments = new Map<string, JobAttachment>();
-  const records = (walk.pkg.media ?? []).filter((rec): rec is WalkMedia => Boolean(rec && typeof rec === "object"));
-  const recordById = new Map<string, WalkMedia>();
-  for (const rec of records) {
-    const id = clean(rec.mediaId) || clean(rec.id);
-    if (id && !recordById.has(id)) recordById.set(id, rec);
-  }
-  const referencedBy = new Map<string, string[]>();
-  for (const item of walk.pkg.items ?? []) {
-    const who = clean(item.tag) || clean(item.suiteId) || "a device";
-    for (const rawId of item.mediaIds ?? []) {
-      const id = clean(rawId);
-      if (!id) continue;
-      const list = referencedBy.get(id);
-      if (list) list.push(who);
-      else referencedBy.set(id, [who]);
-    }
-  }
-  const hasFile = (filePath: string): boolean => Object.prototype.hasOwnProperty.call(walk.files, filePath);
-
-  const missingFiles: string[] = [];
-  const missingRecords: string[] = [];
-  const orphanRecords: string[] = [];
-  for (const [id, owners] of referencedBy) {
-    const rec = recordById.get(id);
-    if (!rec) {
-      missingRecords.push(`${id} (${owners[0]})`);
-      continue;
-    }
-    const filePath = rec.file;
-    if (filePath !== undefined && !isJobMediaPath(filePath)) {
-      notes.push(`Media ${id} has an unsafe file path, so Plot left it out.`);
-      continue;
-    }
-    if (filePath && !hasFile(filePath)) {
-      missingFiles.push(`${filePath} (${owners[0]})`);
-      continue;
-    }
-    const bytes = filePath ? walk.files[filePath] : undefined;
-    if (bytes?.length === 0) {
-      notes.push(`${filePath} is empty, so Plot left it out.`);
-      continue;
-    }
-    attachments.set(id, {
-      mediaId: id, kind: rec.kind, capturedAt: rec.capturedAt, caption: rec.caption, source: rec.source,
-      ...(filePath && bytes ? { file: filePath, bytesBase64: encodeUnderlayBytes(bytes) } : {}),
-    });
-  }
-  for (const rec of records) {
-    const id = clean(rec.mediaId) || clean(rec.id);
-    if (id && referencedBy.has(id)) continue;
-    const filePath = clean(rec.file);
-    const label = id && filePath ? `${id} (${filePath})` : id || filePath || "unnamed media";
-    orphanRecords.push(label);
-    if (rec.file !== undefined && !isJobMediaPath(rec.file)) {
-      notes.push(`Media ${id || "record"} has an unsafe file path, so Plot left it out.`);
-    } else if (filePath && !hasFile(filePath)) {
-      missingFiles.push(`${filePath} (${id || "orphan"})`);
-    }
-  }
-  if (missingFiles.length > 0) {
-    notes.push(`${missingFiles.length} ${missingFiles.length === 1 ? "media file is" : "media files are"} missing from this archive: ${missingFiles.join(", ")}.`);
-  }
-  if (missingRecords.length > 0) {
-    notes.push(`${missingRecords.length} ${missingRecords.length === 1 ? "media reference has" : "media references have"} no media record in this archive: ${missingRecords.join(", ")}.`);
-  }
-  if (orphanRecords.length > 0) {
-    notes.push(`${orphanRecords.length} orphan ${orphanRecords.length === 1 ? "media record is" : "media records are"} not linked to any item: ${orphanRecords.join(", ")}.`);
-  }
-  return attachments;
-}
-
 type WalkDrop = {
   readonly sheetId: string;
   readonly blockId: string;
@@ -633,22 +633,93 @@ type WalkDrop = {
   readonly suiteId: string;
   readonly wing?: string;
   readonly location?: string;
+  readonly walkCategory?: string;
 };
-type Unmatched = { category: string; tags: string[]; choices: { blockId: string; name: string }[]; blockId?: string; block?: string };
-type Placed = { itemData: { suiteId: string; attachments: readonly string[]; evidence?: FieldEvidence; description?: string }[]; list: { suiteId: string; asked: string; block: string; sheet: string }[]; drops: WalkDrop[]; notInJob: Map<string, Unmatched>; alreadyHere: string[]; notes: string[] };
+/** A Tag the job had already, said with the walk's own name for the device: "The new camera is C-1-07." */
+function takenTagNote(asked: string, tag: string, category: string): string {
+  const what = category === NO_CATEGORY ? "The new device" : /s$/i.test(category) ? `The new device in ${category}` : `The new ${/^[A-Z][a-z]/.test(category) ? category[0]!.toLowerCase() + category.slice(1) : category}`;
+  return `${asked} is already used in this job. ${what} is ${tag}.`;
+}
+
+type Memory = ReturnType<typeof walkMemory>;
+/** What the designer deleted here: pages left out whole (`left`) or ticked back in (`back`), and the row for each device. */
+type Deleted = { readonly memory: Memory; readonly ticks: Readonly<Record<string, boolean>>; readonly left: ReadonlySet<string>; readonly back: ReadonlySet<string>; readonly rows: { id: string; words: string; ticked: boolean }[] };
+type Unmatched = { category: string; tags: string[]; choices: WalkChoice[]; blockId?: string; block?: string; total: number; auto?: boolean };
+type Placed = { itemData: { suiteId: string; attachments: readonly string[]; evidence?: FieldEvidence; description?: string; had?: Device }[]; list: { suiteId: string; asked: string; block: string; sheet: string; category: string }[]; drops: WalkDrop[]; notInJob: Map<string, Unmatched>; alreadyHere: string[]; notes: string[] };
+
+const devicesWord = (n: number): string => (n === 1 ? "device" : "devices");
+
+/** What a walk's import leaves out, in words: "5 × Network drop", "2 × Gas and 1 device with no Category". Empty when nothing is. */
+export function leftOutWords(plan: Pick<WalkPlan, "notInJob">): string {
+  const parts = plan.notInJob.filter((one) => !one.blockId && one.count > 0).map((one) => {
+    // The walk's own word for it, untouched: a cut or added s turned "Gas" into "1 Ga".
+    return one.category === NO_CATEGORY ? `${one.count} ${devicesWord(one.count)} with no Category` : `${one.count} × ${one.category}`;
+  });
+  return parts.length > 1 ? `${parts.slice(0, -1).join(", ")} and ${parts.at(-1)}` : parts[0] ?? "";
+}
+
+/** The sentence on what was left out, for the message after an import. */
+export function leftOutSentence(plan: Pick<WalkPlan, "notInJob">): string {
+  const words = leftOutWords(plan);
+  const count = plan.notInJob.reduce((sum, one) => sum + (one.blockId ? 0 : one.count), 0);
+  return words ? ` ${words} ${count === 1 ? "was" : "were"} left out.` : "";
+}
+
+/** The new photos, videos and voice notes for devices the job had, in words: "2 photos". Empty when there are none. */
+export const newMediaWords = (plan: Pick<WalkPlan, "newMedia">): string => mediaWords((plan.newMedia ?? []).flatMap((one) => one.media));
+
+/** What an import changed on devices the job had, for the message after: " 3 changes from the walk made. 2 photos added." */
+export function changedSentence(plan: Pick<WalkPlan, "changes" | "newMedia" | "walkNote">): string {
+  const n = (plan.changes ?? []).filter((one) => one.ticked).length;
+  const media = newMediaWords(plan);
+  return `${n ? ` ${n} ${n === 1 ? "change" : "changes"} from the walk made.` : ""}${media ? ` ${media} added.` : ""}${plan.walkNote ? " The walk's note is kept with this job." : ""}`;
+}
+
+/** The same for a new job: how many devices came in, then what was left out. */
+export function addedSentence(plan: Pick<WalkPlan, "notInJob" | "devices">): string {
+  const n = plan.devices.length;
+  return `${n ? ` ${n} ${devicesWord(n)} added.` : ""}${leftOutSentence(plan)}`;
+}
+
+const NO_CATEGORY = "No Category";
 
 /** The words an item's Category goes by in the review: "Cameras", or "Cameras, PTZ" with a Type. */
-export const walkCategoryWords = (item: WalkItem): string => [clean(item.library?.categoryName), clean(item.library?.typeName)].filter(Boolean).join(", ") || "No Category";
+export const walkCategoryWords = (item: WalkItem): string => [clean(item.library?.categoryName), clean(item.library?.typeName)].filter(Boolean).join(", ") || NO_CATEGORY;
 
-/** The Blocks a user may pick for an item: its Category's, when Plot has that Category, else every Block in a Category. */
-function choicesFor(document: PlotDocument, item: WalkItem): { blockId: string; name: string }[] {
-  const category = categoryForLibrary(document, item.library ?? {});
-  const blocks = document.stencil.blocks.filter((block) => (category ? block.categoryId === category.id : !!block.categoryId));
-  return blocks.map((block) => ({ blockId: block.id, name: block.name })).sort((a, b) => a.name.localeCompare(b.name));
+/** A Block as the Blocks panel names it: "Card reader (CR)", or "Verkada CD43" when the words are the code. */
+function labelOf(document: PlotDocument, block: Block): string {
+  const word = blockWord(block, document.stencil.series.find((one) => one.id === block.seriesId)?.name ?? "");
+  return word === block.name ? word : `${word} (${block.name})`;
+}
+
+/**
+ * The Blocks a user may pick for an item: its Category's when Plot has that Category, else every Block in a Category.
+ * An everyday word is a looser match, so it offers every Block too, its own Category's first.
+ */
+function choicesFor(document: PlotDocument, match: ReturnType<typeof categoryMatch>): WalkChoice[] {
+  const own = match?.category;
+  const byName = (list: WalkChoice[]) => list.sort((a, b) => a.name.localeCompare(b.name));
+  const of = (category: Category, group?: string) => byName(document.stencil.blocks
+    .filter((block) => block.categoryId === category.id)
+    .map((block) => ({ blockId: block.id, name: block.name, label: labelOf(document, block), ...(group ? { group } : {}) })));
+  if (own && match.by !== "word") return of(own);
+  const rest = document.stencil.categories.filter((one) => one !== own).sort((a, b) => a.name.localeCompare(b.name));
+  return [...(own ? [own] : []), ...rest].flatMap((one) => of(one, one.name));
+}
+
+/** The Block a Category starts on when the walk names none, and whether the user picked it in this review. Null leaves it out. */
+function startBlock(document: PlotDocument, item: WalkItem, row: Unmatched, match: ReturnType<typeof categoryMatch>, picks: WalkPicks, options: WalkOptions, leftOut: readonly string[] | undefined): { block: Block | null; auto: boolean } {
+  const offered = (id: string | undefined) => (id && row.choices.some((one) => one.blockId === id) ? document.stencil.blocks.find((one) => one.id === id) : undefined);
+  const picked = picks[row.category];
+  if (picked !== undefined) return { block: offered(picked) ?? null, auto: false };
+  // Left out of this job the last time: it stays out until the designer picks a Block for it.
+  if (leftOut?.includes(row.category)) return { block: null, auto: false };
+  const block = offered(options.remembered?.[row.category]) ?? blockForItem(document, item) ?? (match ? plainBlockOf(document, match.category, clean(item.library?.categoryName)) : undefined);
+  return { block: block ?? null, auto: Boolean(block) };
 }
 
 /** Collect each item as a batched dropDevice entry with its Wing and Location. */
-function placeItems(document: PlotDocument, walk: WalkFile, sheetOfPage: ReadonlyMap<string, Sheet>, frames: { readonly turns: ReadonlyMap<string, number>; readonly boxes: ReadonlyMap<string, Box> }, picks: WalkPicks, notes: string[]): Placed {
+function placeItems(document: PlotDocument, walk: WalkFile, sheetOfPage: ReadonlyMap<string, Sheet>, frames: { readonly turns: ReadonlyMap<string, number>; readonly boxes: ReadonlyMap<string, Box> }, picks: WalkPicks, notes: string[], options: WalkOptions, deleted: Deleted): Placed {
   const out: Placed = { itemData: [], list: [], drops: [], notInJob: new Map(), alreadyHere: [], notes: [] };
   // The shared ids ALREADY in the job before this import, with the Tag each goes by here.
   const existing = new Map(document.devices.map((device) => [deviceSuiteId(device), device.name]));
@@ -663,23 +734,32 @@ function placeItems(document: PlotDocument, walk: WalkFile, sheetOfPage: Readonl
       out.alreadyHere.push(existing.get(suiteId) ?? tag);
       if (item.mediaIds?.length) {
         const device = document.devices.find((one) => deviceSuiteId(one) === suiteId);
-        const kept = new Set(device?.jobAttachments?.map((entry) => entry.mediaId));
-        const missing = item.mediaIds.map(clean).filter((id) => !kept.has(id));
-        if (missing.length) out.itemData.push({ suiteId, attachments: missing });
+        if (device) out.itemData.push({ suiteId, attachments: item.mediaIds.map(clean), had: device });
       }
       continue;
     }
-    let block = blockForItem(document, item);
+    if (deleted.left.has(clean(item.pageId))) continue;
+    if (suiteId && deleted.memory.devices.has(suiteId) && !deleted.back.has(clean(item.pageId))) {
+      const id = `back:${suiteId}`;
+      const ticked = deleted.ticks[id] === true;
+      const on = sheetOfPage.get(clean(item.pageId));
+      deleted.rows.push({ id, ticked, words: `${name}${on ? ` on ${drawingNumber(on.id)}` : ""}` });
+      if (!ticked) continue;
+    }
+    const match = categoryMatch(document, item.library ?? {});
+    let block = match?.by === "word" ? undefined : blockForItem(document, item);
     if (!block) {
-      // No plain match: the Block the user picked for this Category, else it is left out and listed.
+      // The walk doesn't settle the Block by itself: the review shows the Category with the Block it starts on.
       const category = walkCategoryWords(item);
-      const row = out.notInJob.get(category) ?? { category, tags: [], choices: choicesFor(document, item) };
+      const row: Unmatched = out.notInJob.get(category) ?? { category, tags: [], choices: choicesFor(document, match), total: 0 };
       out.notInJob.set(category, row);
-      const picked = picks[category] ? row.choices.find((one) => one.blockId === picks[category]) : undefined;
-      block = picked ? document.stencil.blocks.find((one) => one.id === picked.blockId) : undefined;
-      if (!block) { row.tags.push(tag); continue; }
+      row.total += 1;
+      const start = startBlock(document, item, row, match, picks, options, deleted.memory.record?.leftOut);
+      if (!start.block) { row.tags.push(tag); continue; }
+      block = start.block;
       row.blockId = block.id;
       row.block = block.name;
+      if (start.auto) row.auto = true;
     }
     if (!suiteId) { notes.push(`${name} has no shared id, so it is left out. Send the walk again from Walkthru.`); continue; }
     const sheet = sheetOfPage.get(clean(item.pageId));
@@ -697,6 +777,8 @@ function placeItems(document: PlotDocument, walk: WalkFile, sheetOfPage: Readonl
     const location = clean(item.location);
     // A Device follows its Sheet's Wing; it keeps its own only when the walk says another.
     const ownWing = wing && wing !== clean(sheet.wing) ? wing : "";
+    // The walk's own name for the Category goes back out as an alias. A Plot file hands on the one it holds.
+    const walkName = walk.pkg.sourceApp === "walkthru" ? clean(item.library?.categoryName) : walk.pkg.sourceApp === "plot" ? clean(item.library?.aliases?.[0]) : "";
     out.drops.push({
       sheetId: sheet.id,
       blockId: block.id,
@@ -706,6 +788,7 @@ function placeItems(document: PlotDocument, walk: WalkFile, sheetOfPage: Readonl
       suiteId,
       ...(ownWing ? { wing: ownWing } : {}),
       ...(location ? { location } : {}),
+      ...(walkName ? { walkCategory: walkName } : {}),
     });
     const page = pageOf.get(clean(item.pageId));
     const where = (key: "building" | "floor") => clean(item[key]) && clean(page?.[key]) && clean(item[key]) !== clean(page?.[key]) ? clean(item[key]) : "";
@@ -721,7 +804,7 @@ function placeItems(document: PlotDocument, walk: WalkFile, sheetOfPage: Readonl
         ...(hasEvidence ? { evidence: structured, description: newDescription } : {}),
       });
     }
-    out.list.push({ suiteId, asked: tag, block: block.name, sheet: drawingNumber(sheet.id) });
+    out.list.push({ suiteId, asked: tag, block: block.name, sheet: drawingNumber(sheet.id), category: clean(item.library?.categoryName) || NO_CATEGORY });
   }
   return out;
 }

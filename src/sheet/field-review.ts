@@ -1,4 +1,6 @@
 import { fieldSummaryLine, type FieldChoice, type FieldSuggestion } from "../document/field-changes.ts";
+import { mediaSort } from "../document/walk-media.ts";
+import { followReviewLock } from "./review-lock.ts";
 
 /**
  * Field changes from Survey (KAL-619): each suggestion the job file brings back, ticked, for the designer to accept
@@ -17,6 +19,7 @@ const GROUPS: readonly { readonly kind: Exclude<FieldSuggestion["kind"], "ambigu
   { kind: "tag", title: "Retagged" },
   { kind: "location", title: "New Location" },
   { kind: "description", title: "Field notes and descriptions" },
+  { kind: "photos", title: "New photos" },
   { kind: "new", title: "Found in the field" },
   { kind: "redline", title: "Red lines" },
   { kind: "redline-update", title: "Red line edits" },
@@ -68,9 +71,10 @@ export function renderFieldReviewHtml(input: { suggestions: readonly FieldSugges
   const groups = GROUPS.map((group) => {
     const rows = input.suggestions.filter((s) => s.kind === group.kind);
     if (rows.length === 0) return "";
+    const title = rows.every((s) => s.kind !== "photos" || s.attachments.every((entry) => mediaSort(entry) === "photo")) ? group.title : "New Media";
     return `
     <section class="ir-group">
-      <h3>${group.title} <span class="num">${rows.length}</span></h3>
+      <h3>${title} <span class="num">${rows.length}</span></h3>
       <ul class="ir-rows">${rows.map((s) => `
         <li class="fr-li"><label class="p-check fr-row"><input type="checkbox" data-fr-pick="${s.n}" ${canAccept(s) ? "checked" : "disabled"} /><span>${escapeHtml(s.words)}</span></label></li>`).join("")}</ul>
     </section>`;
@@ -108,13 +112,13 @@ export function closeFieldReview(): void {
   mounted = null;
 }
 
-/** Show the review. `onAccept` gets the ticked suggestions; `onPick` resolves an ambiguous shared id. */
+/** Show the review. `onAccept` gets the ticked suggestions, and the box stays up until it is done; `onPick` resolves an ambiguous shared id. */
 export function openFieldReview(input: {
   suggestions: readonly FieldSuggestion[];
   notes: readonly string[];
   choices?: readonly FieldChoice[];
   source: string;
-  onAccept: (picked: FieldSuggestion[]) => void;
+  onAccept: (picked: FieldSuggestion[]) => Promise<void>;
   onPick?: (pickKey: string, deviceId: string) => void;
 }): void {
   const scroll = mounted?.querySelector(".ir-list")?.scrollTop ?? 0;
@@ -134,26 +138,34 @@ export function openFieldReview(input: {
     return input.suggestions.filter((s) => on.has(s.n));
   };
   const accept = root.querySelector<HTMLButtonElement>("[data-fr-accept]");
+  const paintAccept = followReviewLock(root, accept, "accept", () => `Accept ${picked().length}`);
+  const busy = (): boolean => accept?.getAttribute("aria-busy") === "true";
+  const dismiss = (): void => {
+    if (!busy()) closeFieldReview();
+  };
   root.addEventListener("change", (event) => {
     if ((event.target as HTMLElement | null)?.matches("[data-fr-pick-device]")) return;
     if (!accept) return;
-    const n = picked().length;
-    accept.disabled = n === 0;
-    accept.textContent = `Accept ${n}`;
+    accept.disabled = picked().length === 0;
+    paintAccept();
   });
   accept?.addEventListener("click", () => {
     const list = picked();
-    closeFieldReview();
-    if (list.length) input.onAccept(list);
+    if (busy() || !list.length) return;
+    accept.setAttribute("aria-busy", "true");
+    root.querySelectorAll<HTMLButtonElement | HTMLSelectElement | HTMLInputElement>("button, select, input").forEach((field) => { field.disabled = true; });
+    void input.onAccept(list).finally(() => {
+      if (mounted === root) closeFieldReview();
+    });
   });
-  root.querySelectorAll("[data-fr-close]").forEach((button) => button.addEventListener("click", closeFieldReview));
+  root.querySelectorAll("[data-fr-close]").forEach((button) => button.addEventListener("click", dismiss));
   root.addEventListener("click", (event) => {
-    if (event.target === root) closeFieldReview();
+    if (event.target === root) dismiss();
   });
   root.addEventListener("keydown", (event) => {
     if (event.key === "Escape") {
       event.stopPropagation();
-      closeFieldReview();
+      dismiss();
     }
   });
   (accept ?? root.querySelector<HTMLElement>("[data-fr-close]"))?.focus();

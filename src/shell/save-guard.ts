@@ -341,6 +341,15 @@ async function takeOver(): Promise<void> {
   await deps?.reopen(path);
 }
 
+/**
+ * An import's button took the job over (KAL-1005): the other tab saves and lets go, and this one opens the file as it
+ * left it. Nothing to do in the tab that already edits. The caller lands its change on the job as it is after this.
+ */
+export async function takeOverToEdit(): Promise<void> {
+  await claiming;
+  if (mode === "readonly") await takeOver();
+}
+
 /** A job was opened, created or renamed: this tab now reads that file at that revision. */
 export function opened(path: string, rev: string | null, document: PlotDocument | null = null): void {
   openPath = path;
@@ -388,7 +397,8 @@ function claimFor(path: string): void {
   claiming = jobLock.claim(path).then((result) => {
     if (token !== claimToken || openPath !== path || result !== "readonly") return;
     mode = "readonly";
-    showReadOnly(`${fileNameOf(path).replace(/\.plt$/i, "")} is open in another tab. This tab is read-only, so the two can't write over each other.`);
+    // The job's own name: a job made from a walk keeps its file under an id.
+    showReadOnly(`${base?.project.name || fileNameOf(path).replace(/\.plt$/i, "")} is open in another tab. This tab is read-only, so the two can't write over each other.`);
   });
 }
 

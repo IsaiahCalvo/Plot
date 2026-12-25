@@ -7,4 +7,6 @@ export type PlotShareFacts = {
   sheets: number;
   devices: number;
   revision: string;
+  /** The walks this job came from or took in (KAL-1005), so Home can find the job a walk already has. */
+  walkIds?: readonly string[];
 };

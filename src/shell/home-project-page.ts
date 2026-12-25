@@ -6,7 +6,7 @@ import { failureWords } from "../vendor/survey-feel/failureWords.js";
 import { bucketLabel, describeProjectEvent, eventDocumentId, groupActivity, type ProjectEvent } from "../vendor/survey-feel/projectItems/projectActivity.js";
 import { timeAgo } from "../vendor/survey-feel/projectItems/projectItems.js";
 import { searchKey } from "../vendor/survey-feel/utils/searchText.js";
-import { crossAppDocumentUrl, crossAppImportUrl } from "./home-import.ts";
+import { crossAppDocumentUrl, crossAppImportUrl, sentWords } from "./home-import.ts";
 import { homeDialogEsc as esc } from "./home-dialog.ts";
 import { homeEmptyStateHtml, searchedFor } from "./home-docs.ts";
 import { checkBoxHtml, selectButtonHtml, bulkBarHtml } from "./home-ledger.ts";
@@ -211,9 +211,10 @@ export function projectAppFilesHtml(projectId: string, query = "", viewer = fals
     const failed = Boolean(loaded.failed) && !loaded.loading;
     const rows = shown.map((asset) => {
       const block = importBlock(projectId, asset, viewer);
+      const sent = block ? "" : sentWords(asset);
       const busy = projectStore.importing === asset.id;
       const wrong = projectStore.importFailed?.id === asset.id ? projectStore.importFailed.words : "";
-      return `<li data-app-file="${esc(asset.id)}"><div class="home-app-file"><span class="home-app-file-ic" aria-hidden="true">${icon(glyph, 16)}</span><span class="home-app-file-name">${esc(asset.name || "Untitled")}</span><span class="home-app-file-actions"><a class="p-btn" href="${esc(crossAppDocumentUrl(projectId, asset).href)}" target="_blank" rel="noopener">Open in ${name}</a><button type="button" class="p-btn home-app-file-import" data-project-import="${esc(asset.id)}"${block ? offAttr(block) : projectStore.importing ? " disabled" : ""}${busy ? ' aria-busy="true"' : ""}>${busy ? "Importing…" : "Import"}</button></span></div>${wrong ? `<p class="home-app-file-error" role="alert">${esc(wrong)}</p>` : ""}</li>`;
+      return `<li data-app-file="${esc(asset.id)}"><div class="home-app-file"><span class="home-app-file-ic" aria-hidden="true">${icon(glyph, 16)}</span><span class="home-app-file-name">${esc(asset.name || "Untitled")}</span><span class="home-app-file-actions"><a class="p-btn" href="${esc(crossAppDocumentUrl(projectId, asset).href)}" target="_blank" rel="noopener">Open in ${name}</a><button type="button" class="p-btn home-app-file-import" data-project-import="${esc(asset.id)}"${block ? offAttr(block) : projectStore.importing ? " disabled" : ""}${sent ? ` data-tip="${esc(sent)}"` : ""}${busy ? ' aria-busy="true"' : ""}>${busy ? "Importing…" : "Import"}</button></span></div>${wrong ? `<p class="home-app-file-error" role="alert">${esc(wrong)}</p>` : ""}</li>`;
     }).join("");
     const ghost = skeletonHtml({ label: `Loading ${title}…`, inner: `<div class="home-app-file" aria-hidden="true"><span class="home-app-file-ic">${skeletonBlockHtml({ w: 16, h: 20 })}</span>${skeletonBlockHtml({ w: "38%", h: 11 })}</div>` });
     const words = failed
