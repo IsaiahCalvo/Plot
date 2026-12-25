@@ -147,6 +147,16 @@
   padding: 0;
 }
 
+/* Measure's kinds wear Survey's icons beside their words. */
+[data-annot-measure] {
+  gap: var(--sp-15);
+}
+
+[data-annot-measure] .ic {
+  width: 14px;
+  height: 14px;
+}
+
 /* Measure over a view or the bare paper (measure-frame-ui.ts): the run paints inside that drawing. */
 .measure-frame-overlay {
   position: absolute;
