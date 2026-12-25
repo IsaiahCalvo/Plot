@@ -1,0 +1,541 @@
+/* The armed tool's settings row (style-row.ts) and the card its pills open
+   (line-card.ts): Survey's second tool row, size for size. */
+
+.style-row {
+  gap: 6px;
+  padding: 5px 9px;
+}
+
+/* A Text box's or a Callout's settings need more than the bar's 578: the last pill hung off the row's end
+   (KAL-1001). The row is as wide as they are, up to the canvas's edge, and takes a second line past that. */
+.desk-stack:not(.is-phone) .command-stack .style-row {
+  flex: none;
+  flex-wrap: wrap;
+  max-width: max(100%, var(--row-room, 100%));
+  height: auto;
+  min-height: var(--h-bar);
+}
+
+.style-row .seg-rule {
+  margin: 0 3px;
+}
+
+#app .style-ring {
+  position: relative;
+  flex: 0 0 auto;
+  width: 22px;
+  height: 22px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  cursor: pointer;
+}
+
+/* The border as a ring and the fill inside it; no fill leaves the middle open. */
+#app .style-ring::before {
+  content: "";
+  position: absolute;
+  inset: 3px;
+  border-radius: 50%;
+  background: var(--ring-fill, transparent);
+  box-shadow:
+    inset 0 0 0 2px var(--swatch, var(--ink)),
+    0 0 0 1px var(--hairline-strong);
+}
+
+/* One color, as for a Line: a full disc. */
+#app .style-ring.is-disc::before {
+  background: var(--swatch);
+}
+
+#app .style-ring:hover::before {
+  box-shadow:
+    inset 0 0 0 2px var(--swatch, var(--ink)),
+    0 0 0 1px var(--ink-faint);
+}
+
+#app .style-ring:active::before {
+  transition: none;
+  box-shadow:
+    inset 0 0 0 2px var(--swatch, var(--ink)),
+    0 0 0 2px var(--ink-body);
+}
+
+#app .style-ring:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+}
+
+/* A tool that draws in one color: three discs, and a rainbow one for the rest. */
+.sw-group.quick-dots {
+  --sw-size: 18px;
+  grid-template-columns: repeat(3, var(--sw-size));
+  gap: 10px;
+  padding: 0 4px;
+}
+
+.quick-dots .sw {
+  border-radius: 50%;
+}
+
+#app .quick-custom {
+  position: relative;
+  display: grid;
+  place-items: center;
+  flex: 0 0 auto;
+  width: 18px;
+  height: 18px;
+  margin: 0 4px 0 6px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: var(--hue-ring);
+  color: var(--ink);
+  cursor: pointer;
+}
+
+#app .quick-custom::before {
+  content: "";
+  position: absolute;
+  inset: 3px;
+  border-radius: 50%;
+  background: var(--chrome);
+}
+
+#app .quick-custom > .ic {
+  position: relative;
+}
+
+#app .quick-custom.is-on::before {
+  background: var(--swatch);
+  box-shadow: 0 0 0 1px var(--chrome);
+}
+
+#app .quick-custom.is-on > .ic {
+  color: var(--on-color);
+  filter: drop-shadow(0 0 1px var(--on-color-edge));
+}
+
+#app .quick-custom:hover {
+  transform: scale(1.1);
+}
+
+#app .quick-custom:active {
+  transform: scale(0.94);
+}
+
+#app .quick-custom:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+}
+
+#app .set-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex: 0 0 auto;
+  min-width: 64px;
+  height: 20px;
+  margin: 0;
+  padding: 0 6px 0 8px;
+  border: 0;
+  border-radius: 10px;
+  background: var(--fill);
+  color: var(--ink-body);
+  font: 600 11px / 1 var(--font-ui);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.01em;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color var(--motion-state) var(--ease-out), color var(--motion-state) var(--ease-out);
+}
+
+#app .set-pill.is-style {
+  min-width: 96px;
+}
+
+#app .set-pill .set-pill-word {
+  flex: 1 1 auto;
+  text-align: left;
+}
+
+#app .set-pill > .ic {
+  color: var(--ink-muted);
+}
+
+@media (hover: hover) {
+  #app .set-pill:hover {
+    background: var(--fill-2); --press-fill: var(--pressed-2);
+    color: var(--ink);
+  }
+}
+
+#app .set-pill[aria-expanded="true"] {
+  background: var(--fill-2); --press-fill: var(--pressed-2);
+  color: var(--ink);
+}
+
+#app .set-pill:active {
+  background: var(--press-fill, var(--pressed));
+  transition: none;
+}
+
+#app .set-pill:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+}
+
+/* The text size: the browser's own list under a pill's face. */
+#app .set-pill.is-size {
+  position: relative;
+  padding: 0;
+}
+
+#app .set-pill.is-size select {
+  width: 100%;
+  height: 20px;
+  margin: 0;
+  padding: 0 20px 0 8px;
+  border: 0;
+  border-radius: 10px;
+  outline: none;
+  appearance: none;
+  background: transparent;
+  box-shadow: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+#app .set-pill.is-size > .ic {
+  position: absolute;
+  right: 6px;
+  pointer-events: none;
+}
+
+#app .set-pill.is-size:focus-within {
+  box-shadow: var(--focus-ring);
+}
+
+/* Survey's Bump: the word and a small number field, while the line is a cloud. */
+#app .set-bump {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex: 0 0 auto;
+  margin: 0 6px 0 0;
+  color: var(--ink-muted);
+  font: 11px / 1 var(--font-ui);
+}
+
+#app .set-bump input {
+  width: 36px;
+  height: 20px;
+  margin: 0;
+  padding: 0 4px;
+  border: 0;
+  border-radius: 5px;
+  outline: none;
+  background: var(--fill);
+  box-shadow: none;
+  color: var(--ink-body);
+  font: 12px / 1 var(--font-ui);
+  text-align: center;
+  cursor: text;
+}
+
+@media (hover: hover) {
+  #app .set-bump input:hover {
+    background: var(--fill-2);
+    --press-fill: var(--pressed-2);
+  }
+}
+
+#app .set-bump input:focus {
+  box-shadow: var(--focus-ring);
+}
+
+.set-pill-box {
+  width: 9px;
+  height: 9px;
+  border: 1px solid currentColor;
+  border-radius: 2px;
+}
+
+.line-sample {
+  flex: 0 0 auto;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.75;
+}
+
+.line-sample.is-dots {
+  stroke-linecap: round;
+}
+
+/* --- the card ------------------------------------------------------------ */
+
+.fs-pop.line-card {
+  gap: var(--sp-15);
+  width: 232px;
+  padding: 8px;
+  color: var(--ink-body);
+  font-family: var(--font-ui);
+}
+
+.fs-pop.line-card.is-opacity {
+  width: 192px;
+  padding: 12px;
+}
+
+.fs-pop.line-card.is-style,
+.fs-pop.line-card.is-head {
+  width: 168px;
+  padding: 5px;
+}
+
+/* The words' settings: Survey's label at the head of the row and the Aa that opens and shuts it. */
+.style-row .row-word {
+  padding: 0 4px 0 2px;
+  color: var(--ink-muted);
+  font: 500 11px / 1 var(--font-ui);
+}
+
+#app .row-aa {
+  flex: 0 0 auto;
+  height: 24px;
+  margin: 0;
+  padding: 0 8px;
+  border: 0;
+  border-radius: var(--r-control);
+  background: transparent;
+  color: var(--ink-body);
+  font: 600 13px / 1 var(--font-ui);
+  cursor: pointer;
+  transition: background-color var(--motion-state) var(--ease-out), color var(--motion-state) var(--ease-out);
+}
+
+@media (hover: hover) {
+  #app .row-aa:hover {
+    background: var(--fill);
+  }
+}
+
+#app .row-aa:active {
+  background: var(--pressed);
+  transition: none;
+}
+
+#app .row-aa:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+}
+
+#app .row-aa.is-on {
+  color: var(--accent);
+}
+
+#app .set-pill.is-pen {
+  min-width: 112px;
+}
+
+#app .set-pill.is-curve.is-on {
+  background: var(--accent-wash);
+  color: var(--accent);
+}
+
+#app .set-pill.is-curve.is-on > .ic {
+  color: var(--accent);
+}
+
+.line-body,
+.line-part {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.line-card.is-all .line-part + .line-part {
+  padding-top: 8px;
+  border-top: 1px solid var(--hairline-mid);
+}
+
+.line-field {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  height: 24px;
+  margin: 0;
+  padding: 0 8px;
+  border: 1px solid transparent;
+  border-radius: 5px;
+  background: var(--fill);
+  color: var(--ink-muted);
+  font: 500 11px / 1 var(--font-ui);
+  cursor: text;
+}
+
+.line-field:focus-within {
+  border-color: var(--ink-muted);
+}
+
+.line-card .line-field input {
+  flex: 1 1 auto;
+  width: 0;
+  min-width: 0;
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  box-shadow: none;
+  color: var(--ink);
+  font: 600 12px / 1 var(--font-ui);
+  font-variant-numeric: tabular-nums;
+}
+
+.line-slider {
+  position: relative;
+  height: 28px;
+  outline: none;
+  cursor: ew-resize;
+  touch-action: none;
+}
+
+.line-wedge {
+  position: absolute;
+  top: 8px;
+  left: 0;
+  width: 100%;
+  height: 12px;
+  fill: var(--fill-2);
+}
+
+.line-wedge.is-full {
+  fill: var(--edge);
+  clip-path: inset(0 calc(100% - var(--at)) 0 0);
+}
+
+.line-thumb {
+  position: absolute;
+  top: 6px;
+  left: var(--at);
+  width: 16px;
+  height: 16px;
+  margin-left: -8px;
+  border-radius: 50%;
+  background: var(--paper);
+  box-shadow: 0 0 0 1px var(--hairline-strong), var(--shadow-popover);
+}
+
+.line-slider:focus-visible .line-thumb {
+  box-shadow: 0 0 0 2px var(--panel), 0 0 0 4px var(--focus);
+}
+
+.line-chips {
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+  gap: 2px;
+}
+
+.line-card .line-chip,
+.line-card .line-row {
+  margin: 0;
+  border: 0;
+  background: transparent;
+  color: var(--ink-body);
+  cursor: pointer;
+  transition: background-color var(--motion-state) var(--ease-out), color var(--motion-state) var(--ease-out);
+}
+
+.line-card .line-chip {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  height: 40px;
+  padding: 8px 0 5px;
+  border-radius: 6px;
+  font: 500 10.5px / 1 var(--font-ui);
+  font-variant-numeric: tabular-nums;
+}
+
+.line-chip-ink {
+  width: 22px;
+  border-radius: 999px;
+  background: currentColor;
+}
+
+/* A size with a round end, the eraser's: a dot that grows by rank. */
+.line-chip-ink.is-dot {
+  width: var(--dot);
+  height: var(--dot);
+}
+
+.line-card.is-size .line-chip {
+  padding: 3px 0 4px;
+}
+
+.line-styles {
+  gap: 1px;
+}
+
+.line-card .line-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 26px;
+  padding: 0 8px;
+  border-radius: 6px;
+  font: 500 11.5px / 1 var(--font-ui);
+  text-align: left;
+}
+
+@media (hover: hover) {
+  .line-card :is(.line-chip, .line-row):hover {
+    background: var(--fill);
+    color: var(--ink);
+  }
+}
+
+.line-card :is(.line-chip, .line-row).is-on {
+  background: var(--fill-2); --press-fill: var(--pressed-2);
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.line-card :is(.line-chip, .line-row):active {
+  background: var(--press-fill, var(--pressed));
+  transition: none;
+}
+
+.line-card :is(.line-chip, .line-row):focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+}
+
+.line-part.line-opacity {
+  flex-direction: row;
+  align-items: center;
+  gap: 12px;
+}
+
+.line-opacity .cp-alpha {
+  flex: 1 1 auto;
+}
+
+.line-opacity output {
+  min-width: 38px;
+  color: var(--ink);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+/* The properties panel's one button for the three. */
+.line-btn .line-sample {
+  color: var(--ink-body);
+}

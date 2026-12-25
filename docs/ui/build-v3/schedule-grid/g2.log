@@ -1,0 +1,16 @@
+click D1: {"sel":"3,0","focus":"TEXTAREA.sc-grid-sink"}
+type Lobby + Enter: {"sel":"3,1","desc":["Lobby",""],"undo":null}
+ArrowUp, ArrowLeft: 2,0
+Tab: 3,0
+Shift+Tab x2: 1,0
+Down Down Shift+Enter: 1,1
+F2 append: ["Lobby east"]
+type then Esc: {"d":["Lobby east"],"card":true,"sel":"3,0"}
+Ctrl+D fill: {"d":["Lobby east","Lobby east","Lobby east","Lobby east",""],"undo":null}
+Delete range: {"d":["","","","",""],"undo":null}
+Ctrl+Z: {"d":["Lobby east","Lobby east","Lobby east","Lobby east",""],"st":{"undo":null,"toast":"Undo Edit 4 schedule cells","card":true},"focus":"TEXTAREA.sc-grid-sink"}
+Ctrl+Shift+Z: {"d":["","","","",""]}
+Ctrl+C clipboard: "C-1-01\tC\tB1\tLobby east\r\nC-1-02\tC\tB1\tLobby east\r\n"
+sort Description: ["C-1-05","C-1-06","C-1-07","C-1-08","C-1-09"]
+sort Tag desc: ["C-1-12","C-1-11","C-1-10","C-1-09"]
+errors: ["console: Failed to load resource: the server responded with a status of 404 (Not Found)"]

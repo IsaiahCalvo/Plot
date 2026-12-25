@@ -1,0 +1,194 @@
+import { readFileSync } from "node:fs";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { exportMenuHtml, shareExportItems } from "../src/shell/head-menus.ts";
+import { homeImportBodyHtml, showHomeImport } from "../src/shell/home-import.ts";
+import { accountMenuHtml } from "../src/shell/home.ts";
+import { opensHere } from "../src/shell/onedrive-modal.ts";
+import { connectMicrosoft, disconnectMicrosoft, finishMicrosoftSignIn, MicrosoftDrive, microsoftAuthUrl, microsoftConnected, microsoftHosts, microsoftFileUrl } from "../src/suite/microsoft-drive.ts";
+
+const json = (data: unknown, status = 200) => new Response(JSON.stringify(data), { status });
+const fake = (handler: (url: URL, init: RequestInit) => Response) => {
+  const transport = vi.fn(async (url: URL, init: RequestInit) => handler(url, init));
+  return { transport, drive: new MicrosoftDrive(async () => "graph-token", transport as unknown as typeof fetch) };
+};
+
+afterEach(() => { vi.unstubAllGlobals(); });
+
+describe("Microsoft connection", () => {
+  function browser() {
+    const storage = new Map<string, string>();
+    const assign = vi.fn<(url: URL) => void>();
+    const replaceState = vi.fn();
+    const location = {
+      origin: "https://plot.kalvoe.com", hostname: "plot.kalvoe.com",
+      href: "https://plot.kalvoe.com/?project=123", search: "?project=123", assign,
+    };
+    vi.stubGlobal("location", location);
+    vi.stubGlobal("sessionStorage", {
+      getItem: (key: string) => storage.get(key) ?? null,
+      setItem: (key: string, value: string) => storage.set(key, value),
+      removeItem: (key: string) => storage.delete(key),
+    });
+    vi.stubGlobal("history", { state: null, replaceState });
+    return { assign, location, replaceState };
+  }
+
+  it("validates the callback state, restores the project, and disconnects the session", async () => {
+    const { assign, location, replaceState } = browser();
+    const tokenFetch = vi.fn(async () => json({ access_token: "access", expires_in: 3600, refresh_token: "refresh" }));
+    vi.stubGlobal("fetch", tokenFetch);
+    await connectMicrosoft("save", "Test/Plan.plt");
+    const authorize = assign.mock.calls[0]?.[0] as URL;
+    location.search = `?code=authorization&state=${authorize.searchParams.get("state")}`;
+    expect(await finishMicrosoftSignIn()).toEqual({ mode: "save" });
+    expect(replaceState).toHaveBeenCalledWith(null, "", "https://plot.kalvoe.com/?project=123&plot=Test%2FPlan.plt");
+    expect(tokenFetch).toHaveBeenCalledTimes(1);
+    expect(microsoftConnected()).toBe(true);
+    disconnectMicrosoft();
+    expect(microsoftConnected()).toBe(false);
+  });
+
+  it("does not exchange an authorization code from a mismatched state", async () => {
+    const { location } = browser();
+    const tokenFetch = vi.fn();
+    vi.stubGlobal("fetch", tokenFetch);
+    await connectMicrosoft("import");
+    location.search = "?code=authorization&state=plot-ms-wrong";
+    expect(await finishMicrosoftSignIn()).toMatchObject({ mode: "import", error: expect.stringContaining("expired") });
+    expect(tokenFetch).not.toHaveBeenCalled();
+    expect(microsoftConnected()).toBe(false);
+  });
+});
+
+describe("Microsoft drive", () => {
+  it("builds the Entra authorization URL with the S256 PKCE challenge", async () => {
+    const redirect = "https://plot.kalvoe.com/";
+    const url = await microsoftAuthUrl("client", redirect, "plot-ms-123", "dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk");
+    expect(url.origin).toBe("https://login.microsoftonline.com");
+    expect(url.pathname).toBe("/common/oauth2/v2.0/authorize");
+    expect(Object.fromEntries(url.searchParams)).toMatchObject({
+      client_id: "client", redirect_uri: redirect, state: "plot-ms-123", response_type: "code",
+      response_mode: "query", code_challenge_method: "S256",
+      code_challenge: "E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM",
+    });
+    expect(url.searchParams.get("scope")).toContain("offline_access");
+  });
+
+  it("searches sites, follows Graph pagination, and lists libraries and folders", async () => {
+    const { drive, transport } = fake((url, init) => {
+      expect(new Headers(init.headers).get("authorization")).toBe("Bearer graph-token");
+      if (url.searchParams.has("$skiptoken")) return json({ value: [{ id: "b", name: "Second" }] });
+      if (url.pathname.endsWith("/sites")) return json({
+        value: [{ id: "a,b,c", name: "First" }],
+        "@odata.nextLink": "https://graph.microsoft.com/v1.0/sites?$skiptoken=another",
+      });
+      if (url.pathname.endsWith("/drives")) return json({ value: [{ id: "drive", name: "Documents" }] });
+      return json({ value: [{ id: "f", name: "Plan.pdf" }] });
+    });
+    expect(await drive.listSharePointSites("North & South")).toHaveLength(2);
+    expect(transport.mock.calls[0]?.[0].searchParams.get("search")).toBe("North & South");
+    expect(await drive.listSiteDrives("a,b,c")).toEqual([{ id: "drive", name: "Documents" }]);
+    expect(await drive.listDriveChildren("drive", "A/B")).toEqual([{ id: "f", name: "Plan.pdf" }]);
+    expect(transport.mock.calls.map(([url]) => url.pathname)).toEqual([
+      "/v1.0/sites", "/v1.0/sites", "/v1.0/sites/a%2Cb%2Cc/drives", "/v1.0/drives/drive/items/A%2FB/children",
+    ]);
+  });
+
+  it("blocks pagination from sending a Graph token to another host", async () => {
+    const { drive, transport } = fake(() => json({ value: [], "@odata.nextLink": "https://other.example/v1.0/sites" }));
+    await expect(drive.listSharePointSites()).rejects.toThrow("invalid Graph link");
+    expect(transport).toHaveBeenCalledTimes(1);
+  });
+
+  it("lists shared shortcuts and resolves links with the Graph shares API", async () => {
+    const shortcut = { id: "shortcut", name: "Shared", remoteItem: { id: "remote", name: "Shared" } };
+    const { drive, transport } = fake((url) => url.pathname.endsWith("/children")
+      ? json({ value: [shortcut, { id: "my-file", name: "Mine" }] })
+      : json(shortcut.remoteItem));
+    expect(await drive.listSharedWithMe()).toEqual([shortcut]);
+    expect(await drive.resolveShareLink("https://contoso.sharepoint.com/:f:/s/Team/test")).toEqual(shortcut.remoteItem);
+    expect(transport.mock.calls[1]?.[0].pathname).toMatch(/^\/v1\.0\/shares\/u![\w-]+\/driveItem$/);
+  });
+
+  it("fetches the approved download URL without authorization or referrer", async () => {
+    const { drive, transport } = fake((url) => url.hostname === "graph.microsoft.com"
+      ? json({ "@microsoft.graph.downloadUrl": "https://contoso.sharepoint.com/file?sig=abc" })
+      : new Response("file"));
+    expect(await (await drive.downloadDriveFile("drive", "item")).text()).toBe("file");
+    expect(transport.mock.calls[1]?.[1]).toEqual({ credentials: "omit", redirect: "error", referrerPolicy: "no-referrer" });
+    expect(() => microsoftFileUrl("https://contoso.sharepoint.com.other.example/file")).toThrow();
+    expect(() => microsoftFileUrl("http://contoso.sharepoint.com/file")).toThrow();
+    expect(() => microsoftFileUrl("https://a:b@contoso.sharepoint.com/file")).toThrow();
+  });
+
+  it("puts exactly 4 MiB directly and sends the requested conflict choice", async () => {
+    const { drive, transport } = fake((url) => {
+      const choice = url.searchParams.get("@microsoft.graph.conflictBehavior");
+      if (choice === "fail") return json({ error: { message: "Already exists" } }, 409);
+      return json({ id: "file", name: choice === "rename" ? "Plan 1.pdf" : "Plan.pdf" });
+    });
+    const bytes = new Blob([new Uint8Array(4 * 1024 * 1024)]);
+    const save = (choice: "fail" | "replace" | "rename") => drive.uploadDriveFile("drive", "folder", "Plan #1.pdf", bytes, "application/pdf", choice);
+    await expect(save("fail")).rejects.toMatchObject({ status: 409 });
+    await expect(save("replace")).resolves.toMatchObject({ name: "Plan.pdf" });
+    await expect(save("rename")).resolves.toMatchObject({ name: "Plan 1.pdf" });
+    for (const [url, request] of transport.mock.calls) {
+      expect(url.pathname).toBe("/v1.0/drives/drive/items/folder:/Plan%20%231.pdf:/content");
+      expect(request).toMatchObject({ method: "PUT", body: bytes });
+    }
+  });
+
+  it("uses an upload session just above 4 MiB and sends aligned ranges without a token", async () => {
+    const total = 4 * 1024 * 1024 + 1;
+    const first = 10 * 320 * 1024;
+    const progress = vi.fn();
+    const { drive, transport } = fake((url, init) => {
+      if (url.hostname === "graph.microsoft.com") return json({ uploadUrl: "https://upload.up.1drv.com/session" });
+      const range = new Headers(init.headers);
+      expect(range.has("Authorization")).toBe(false);
+      return range.get("Content-Range")?.startsWith("bytes 0-") ? json({ nextExpectedRanges: [`${first}-`] }, 202) : json({ id: "large", name: "Set.pptx" }, 201);
+    });
+    const bytes = new Blob([new Uint8Array(total)]);
+    expect(await drive.uploadDriveFile("drive", undefined, "Set.pptx", bytes, "application/octet-stream", "rename", progress)).toMatchObject({ id: "large" });
+    expect(transport.mock.calls[0]?.[0].pathname).toBe("/v1.0/drives/drive/root:/Set.pptx:/createUploadSession");
+    expect(JSON.parse(transport.mock.calls[0]?.[1].body as string)).toEqual({ item: { name: "Set.pptx", "@microsoft.graph.conflictBehavior": "rename" } });
+    const ranges = transport.mock.calls.slice(1).map(([, init]) => new Headers(init.headers).get("Content-Range"));
+    expect(ranges).toEqual([`bytes 0-${first - 1}/${total}`, `bytes ${first}-${total - 1}/${total}`]);
+    expect(progress).toHaveBeenLastCalledWith(1);
+  });
+});
+
+it("allows Microsoft calls under the host CSP and offers Microsoft from Home, Account, and both export menus", () => {
+  const headers = readFileSync(new URL("../public/_headers", import.meta.url), "utf8");
+  const connect = headers.match(/connect-src ([^;]+)/)?.[1]?.split(" ");
+  for (const host of ["graph.microsoft.com", "login.microsoftonline.com", ...microsoftHosts]) {
+    expect(connect).toContain(`https://${host}`);
+  }
+  // KAL-907 round 5: New / Import is Survey's DialogCard; its body names OneDrive / SharePoint under From Cloud Storage.
+  const body = homeImportBodyHtml({ storageOnly: false, email: null, open: false, google: false, googleConnected: false, microsoftConnected: false });
+  expect(body).toMatch(/data-home-microsoft>[^<]* OneDrive \/ SharePoint/);
+  expect(body).toContain("From Cloud Storage");
+  expect(showHomeImport).toBeTypeOf("function");
+  expect(exportMenuHtml(true)).toContain('data-export-format="microsoft"');
+  expect(shareExportItems({ email: null, available: false })).toContainEqual(expect.objectContaining({ id: "export-microsoft" }));
+  expect(accountMenuHtml(undefined, "test")).toContain("Connected Storage");
+});
+
+// KAL-977
+it("says Microsoft's refusals in Plot's words, never Graph's", async () => {
+  const words = (status: number, code = "x") => fake(() => json({ error: { code, message: "raw graph words" } }, status)).drive.myDrive().then(() => "", (error: Error) => error.message);
+  expect(await words(403)).toBe("Your Microsoft account does not have access to that file or folder.");
+  expect(await words(404)).toBe("That file or folder was moved or deleted.");
+  expect(await words(429)).toBe("Microsoft is busy. Try again in a moment.");
+  expect(await words(507)).toBe("There is no room left in OneDrive for this file.");
+  expect(await words(500)).toBe("Microsoft could not finish. Try again in a moment.");
+  await expect(fake(() => { throw new TypeError("Failed to fetch"); }).drive.myDrive()).rejects.toThrow("Could not reach Microsoft. Check your connection.");
+});
+
+it("offers a Kal Voe job only where Plot can open one: Home, not a page of an open job (#893)", () => {
+  expect(opensHere("home", "Survey.kvjob")).toBe(true);
+  expect(opensHere("import", "Survey.kvjob")).toBe(false);
+  expect(opensHere("home", "Cameras.xlsx")).toBe(true);
+  expect(opensHere("excel-link", "Plan.pdf")).toBe(false);
+  expect(opensHere("save", "Plan.pdf")).toBe(false);
+});

@@ -1,0 +1,574 @@
+{
+ "code": "M1",
+ "leadPart": "AMP",
+ "title": "Miscellaneous Type M1 Layout and Wiring",
+ "font": "arial",
+ "context": {
+  "kind": "elev",
+  "ceilingIn": 108,
+  "views": [
+   {
+    "caption": "Building Section - ERCES Head End",
+    "mount": "section",
+    "widthIn": 220,
+    "ceilingIn": 108,
+    "roofIn": 132,
+    "scale": 0.020833333333333332,
+    "parts": [
+     "MST",
+     "DON",
+     "SP",
+     "BB",
+     "AMP",
+     "BBU",
+     "RA",
+     "TGB"
+    ],
+    "at": {
+     "MST": 30,
+     "DON": 20,
+     "SP": 66,
+     "BB": 130,
+     "AMP": 118,
+     "BBU": 150,
+     "RA": 196,
+     "TGB": 96
+    },
+    "runs": [
+     {
+      "from": "DON",
+      "to": "SP",
+      "words": [
+       "J3"
+      ]
+     },
+     {
+      "from": "SP",
+      "to": "AMP",
+      "words": [
+       "J3"
+      ]
+     },
+     {
+      "from": "AMP",
+      "to": "RA",
+      "words": [
+       "A1"
+      ]
+     },
+     {
+      "from": "SP",
+      "to": "TGB",
+      "words": [
+       "#6 AWG Ground"
+      ],
+      "dash": true,
+      "across": true
+     },
+     {
+      "from": "MST",
+      "to": "TGB",
+      "dash": true,
+      "across": true
+     }
+    ],
+    "dims": [
+     "AMP"
+    ]
+   }
+  ]
+ },
+ "deviceOrder": [
+  "DON",
+  "SP",
+  "AMP",
+  "BBU",
+  "RA"
+ ],
+ "parts": [
+  {
+   "id": "DON",
+   "kind": "donorAntenna",
+   "label": "Donor Antenna",
+   "keyText": "Wilson Connectivity, Wideband Directional Donor Antenna, 600-4000 MHz, 311245",
+   "productId": "Wilson 311245",
+   "stencil": {
+    "model": "wilson/311233",
+    "view": "side"
+   },
+   "size": {
+    "w": 3.7,
+    "h": 12.1,
+    "d": 8.2
+   },
+   "mount": {
+    "heightIn": 196,
+    "ref": "floor"
+   },
+   "slot": "wall",
+   "face": "both",
+   "terminals": [
+    {
+     "jack": "n",
+     "name": "N",
+     "text": "N-FEMALE",
+     "role": "data"
+    }
+   ],
+   "byOthers": false
+  },
+  {
+   "id": "MST",
+   "kind": "mountKit",
+   "art": "mast",
+   "label": "Antenna Mast",
+   "keyText": "Wilson Connectivity, Non-Penetrating Roof Mount, 5 ft x 2-3/8 in Mast Sled, W606-0001",
+   "productId": "Wilson W606-0001",
+   "byOthers": false,
+   "size": {
+    "w": 2,
+    "h": 72,
+    "d": 2
+   },
+   "mount": {
+    "heightIn": 168,
+    "ref": "floor"
+   },
+   "slot": "overDoor",
+   "face": "both",
+   "terminals": []
+  },
+  {
+   "id": "SP",
+   "kind": "surgeProtector",
+   "label": "Lightning Arrestor",
+   "keyText": "Wilson Connectivity, Lightning Arrestor, DC-6000 MHz, 50 Ohm, N-Female, 850050",
+   "productId": "Wilson 850050",
+   "stencil": {
+    "model": "wilson/859902",
+    "view": "front"
+   },
+   "size": {
+    "w": 5,
+    "h": 1.75,
+    "d": 1.25
+   },
+   "mount": {
+    "heightIn": 140,
+    "ref": "floor"
+   },
+   "slot": "frameHead",
+   "face": "both",
+   "terminals": [
+    {
+     "jack": "n",
+     "name": "ANT",
+     "text": "ANTENNA",
+     "role": "data"
+    },
+    {
+     "jack": "n",
+     "name": "AMP",
+     "text": "AMPLIFIER",
+     "role": "data"
+    },
+    {
+     "name": "GND",
+     "text": "GROUND SCREW",
+     "role": "ground"
+    }
+   ],
+   "byOthers": false
+  },
+  {
+   "id": "AMP",
+   "kind": "amplifier",
+   "label": "Public Safety BDA",
+   "keyText": "Wilson Connectivity, Public Safety BDA, 700/800 MHz, Class B 1 W Base, UL 2524, 770001",
+   "productId": "Wilson 770001",
+   "size": {
+    "w": 19.0,
+    "h": 19.48,
+    "d": 7.0
+   },
+   "mount": {
+    "heightIn": 60,
+    "ref": "floor"
+   },
+   "slot": "backboard",
+   "face": "both",
+   "terminals": [
+    {
+     "name": "DONOR",
+     "text": "DONOR",
+     "jack": "n",
+     "role": "data"
+    },
+    {
+     "name": "SERVICE",
+     "text": "SERVICE",
+     "jack": "n",
+     "role": "data"
+    },
+    {
+     "name": "ALM",
+     "text": "ALARM RELAY",
+     "role": "signal"
+    },
+    {
+     "name": "AC",
+     "text": "110-240VAC",
+     "jack": "cord",
+     "role": "mains"
+    },
+    {
+     "name": "GUI",
+     "text": "GUI",
+     "jack": "rj45",
+     "role": "data"
+    },
+    {
+     "name": "BAT",
+     "text": "BATTERY",
+     "jack": "cord",
+     "role": "data"
+    },
+    {
+     "name": "ANN",
+     "text": "ANNUNCIATOR / ACCESSORY",
+     "role": "data"
+    }
+   ]
+  },
+  {
+   "id": "LIC",
+   "kind": "other",
+   "label": "BDA License",
+   "keyText": "Wilson Connectivity, Class A 1 W Software License for the 770001, 770052",
+   "productId": "Wilson 770052",
+   "size": {
+    "w": 1,
+    "h": 1,
+    "d": 0
+   },
+   "mount": {
+    "heightIn": 60,
+    "ref": "floor"
+   },
+   "slot": "backboard",
+   "face": "both",
+   "role": "remote",
+   "terminals": []
+  },
+  {
+   "id": "BBU",
+   "kind": "other",
+   "label": "Battery Backup, 24 Hour",
+   "qty": 1,
+   "keyText": "Wilson Connectivity, 24-Hour BDA Battery Backup Kit, Two UL 2524 Enclosures, 4 x 100 Ah, 772002",
+   "productId": "Wilson 772002",
+   "size": {
+    "w": 28.7,
+    "h": 16.7,
+    "d": 10.8
+   },
+   "mount": {
+    "heightIn": 12,
+    "ref": "floor"
+   },
+   "slot": "backboard",
+   "face": "both",
+   "terminals": [
+    {
+     "name": "BAT",
+     "text": "BDA ACCESS PORT",
+     "jack": "cord",
+     "role": "data"
+    }
+   ]
+  },
+  {
+   "id": "RA",
+   "kind": "other",
+   "label": "Remote Annunciator",
+   "keyText": "Wilson Connectivity, Public Safety Remote Annunciator, RS-485, 780001",
+   "productId": "Wilson 780001",
+   "size": {
+    "w": 6.1,
+    "h": 5.12,
+    "d": 1.18
+   },
+   "mount": {
+    "heightIn": 60,
+    "ref": "floor"
+   },
+   "slot": "wall",
+   "face": "both",
+   "drawMa": 150,
+   "terminals": [
+    {
+     "name": "RS485",
+     "text": "RS485",
+     "role": "data"
+    }
+   ]
+  },
+  {
+   "id": "BB",
+   "kind": "other",
+   "art": "backboard",
+   "label": "Plywood Backboard",
+   "keyText": "3/4\" Fire-Rated Plywood Backboard, 4'-0\" x 8'-0\"",
+   "productId": "Plywood backboard",
+   "byOthers": true,
+   "size": {
+    "w": 48,
+    "h": 96,
+    "d": 0.75
+   },
+   "mount": {
+    "heightIn": 54,
+    "ref": "floor"
+   },
+   "slot": "backboard",
+   "face": "both",
+   "role": "enclosure",
+   "terminals": []
+  },
+  {
+   "id": "TGB",
+   "kind": "other",
+   "label": "Ground Bar",
+   "keyText": "Telecommunications Ground Bar, Bonded to the Building Grounding Electrode",
+   "productId": "Telecom ground bar",
+   "byOthers": true,
+   "size": {
+    "w": 12,
+    "h": 2,
+    "d": 1
+   },
+   "mount": {
+    "heightIn": 90,
+    "ref": "floor"
+   },
+   "slot": "wallHinge",
+   "face": "both",
+   "terminals": []
+  }
+ ],
+ "cables": [
+  {
+   "id": "DN1",
+   "code": "J3",
+   "label": "DN-yy-zz",
+   "from": "DON",
+   "plugTo": "SP:ANT",
+   "connector": "none",
+   "conductors": []
+  },
+  {
+   "id": "DN1A",
+   "code": "J3",
+   "from": "SP",
+   "plugTo": "AMP:DONOR",
+   "connector": "none",
+   "conductors": []
+  },
+  {
+   "id": "IN1",
+   "code": "J2",
+   "label": "IN-yy-zz",
+   "from": "AMP",
+   "home": "To Splitter S1 and the DAS Trunk (see plan)",
+   "connector": "none",
+   "conductors": []
+  },
+  {
+   "id": "BAT",
+   "code": "",
+   "from": "AMP",
+   "plugTo": "BBU",
+   "inRack": true,
+   "connector": "none",
+   "conductors": []
+  },
+  {
+   "id": "ANN",
+   "code": "A1",
+   "label": "RA-yy-zz",
+   "from": "AMP",
+   "plugTo": "RA",
+   "connector": "none",
+   "conductors": []
+  },
+  {
+   "id": "ALM",
+   "code": "E2",
+   "byOthers": true,
+   "home": "To Fire Alarm Control Panel, Supervisory (By Others)",
+   "plugTo": "AMP:ALM",
+   "connector": "none",
+   "conductors": []
+  },
+  {
+   "id": "GND",
+   "code": "",
+   "tickText": "#6 AWG Cu",
+   "home": "To Telecom Ground Bar (By Others)",
+   "homeRoles": {
+    "Green": "ground"
+   },
+   "conductors": [
+    {
+     "color": "Green",
+     "to": [
+      {
+       "part": "SP",
+       "terminal": "GND"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "PWR",
+   "code": "",
+   "home": "To Dedicated 120 VAC Circuit (By Others)",
+   "plugTo": "AMP:AC",
+   "conductors": []
+  }
+ ],
+ "avLines": [
+  {
+   "cable": "DN1",
+   "from": {
+    "part": "DON",
+    "lands": [
+     "N"
+    ]
+   },
+   "drops": [
+    {
+     "part": "SP",
+     "lands": [
+      "ANT"
+     ]
+    }
+   ]
+  },
+  {
+   "cable": "DN1A",
+   "from": {
+    "part": "SP",
+    "lands": [
+     "AMP"
+    ]
+   },
+   "drops": [
+    {
+     "part": "AMP",
+     "lands": [
+      "DONOR"
+     ]
+    }
+   ]
+  },
+  {
+   "cable": "IN1",
+   "from": {
+    "part": "AMP",
+    "lands": [
+     "SERVICE"
+    ]
+   },
+   "drops": []
+  },
+  {
+   "cable": "BAT",
+   "from": {
+    "part": "AMP",
+    "lands": [
+     "BAT"
+    ]
+   },
+   "drops": [
+    {
+     "part": "BBU",
+     "lands": [
+      "BAT"
+     ]
+    }
+   ]
+  },
+  {
+   "cable": "ANN",
+   "from": {
+    "part": "AMP",
+    "lands": [
+     "ANN"
+    ]
+   },
+   "drops": [
+    {
+     "part": "RA",
+     "lands": [
+      "RS485"
+     ]
+    }
+   ]
+  },
+  {
+   "cable": "ALM",
+   "drops": [
+    {
+     "part": "AMP",
+     "lands": [
+      "ALM"
+     ]
+    }
+   ]
+  },
+  {
+   "cable": "GND",
+   "drops": [
+    {
+     "part": "SP",
+     "lands": [
+      "GND"
+     ]
+    }
+   ]
+  },
+  {
+   "cable": "PWR",
+   "drops": [
+    {
+     "part": "AMP",
+     "lands": [
+      "AC"
+     ]
+    }
+   ]
+  }
+ ],
+ "labelLegend": [
+  "Cable Label:",
+  "yy-Floor Number",
+  "zz-Device Number"
+ ],
+ "subtitle": "ERCES Head End, Wilson Public Safety BDA 770001, Class A 1 W",
+ "notes": {
+  "heading": "Notes:",
+  "paragraphs": [
+   "1. Lightning arrestor 850050 where the donor coax enters the building (a new sidewall entry), its ground on #6 AWG copper to the telecom ground bar. Bond the mast to the same ground (NEC 810.15, 810.21).",
+   "2. Donor antenna on the ballasted roof sled with two anti-skid mats (W606-0002), aimed at the county P25 site. Set the aim and level by a rooftop sweep. Keep the donor at least 20 dB of isolation above the BDA gain (IFC 510.4.2.4).",
+   "3. Donor run J3: 1/2 in outdoor coax 952006 to the BDA DONOR port. Indoor DAS J2: 1/2 in plenum coax 952003 from the SERVICE port to splitter S1. The RF ports are 4.3-10 female: use a 4.3-10 male to N female transition at each.",
+   "4. All BDA connections exit the bottom panel. Leave 4 in below the BDA for connectors and drip loops. The BDA weighs 66 lb and the battery kit 171 lb loaded: check the wall backing.",
+   "5. Battery kit 772002 under the BDA, cabled to the BDA BATTERY port: 24 hours of standby for the BDA only. Dedicated AC circuit by the electrical contractor.",
+   "6. Remote annunciator 780001 at the fire command point, on CAT 6 (RS-485, 9,600 bps), up to 1,000 ft from the BDA. The BDA ALARM RELAY dry contacts go to the fire alarm panel as supervisory signals, wired by the fire alarm contractor (IFC 510.5.2.5).",
+   "7. Class A 1 W by license 770052. 3 W or 5 W by license key if the final link budget needs it (770053, 770054)."
+  ]
+ },
+ "cableLabelRule": "IN-yy-zz",
+ "defaultCable": "J2"
+}

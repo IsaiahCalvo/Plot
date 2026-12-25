@@ -1,0 +1,14 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "framework": null,
+  "installCommand": "npm ci",
+  "buildCommand": "npm run site:build",
+  "outputDirectory": "dist-site",
+  "git": {
+    "deploymentEnabled": false
+  },
+  "redirects": [
+    { "source": "/delete-account", "destination": "https://survey.kalvoe.com/delete-account/", "permanent": false },
+    { "source": "/delete-account/", "destination": "https://survey.kalvoe.com/delete-account/", "permanent": false }
+  ]
+}

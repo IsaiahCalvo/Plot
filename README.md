@@ -1,5 +1,22 @@
 # Plot
 
+Plot is the shop drawing app of the [Kal Voe Suite](https://kalvoe.com), with
+[Walkthru](https://github.com/IsaiahCalvo/Walkthu) and
+[Survey](https://github.com/IsaiahCalvo/Survey): devices and tags on the floor
+plan, cable runs, riser diagrams, schedules, a bill of materials and issued PDF
+sets. It runs on the web at [plot.kalvoe.com](https://plot.kalvoe.com).
+
+| | |
+|---|---|
+| User guide and CLI reference | [kalvoe.com/docs/plot](https://kalvoe.com/docs/plot) |
+| Developer guide (architecture, `.plt`, `.kvjob`, APIs) | [kalvoe.com/docs/developers](https://kalvoe.com/docs/developers) |
+| AI agents and MCP | [kalvoe.com/docs/agents](https://kalvoe.com/docs/agents) |
+| Changelog | [kalvoe.com/changelog](https://kalvoe.com/changelog) |
+| Security | [kalvoe.com/security](https://kalvoe.com/security) |
+| Support | [kalvoe.com/support](https://kalvoe.com/support) |
+
+The rest of this README covers running Plot from source.
+
 Local shop-drawing app for Eastern DataComm. Isaiah is the day-one user. A **Project** is one job. It is stored as a self-contained **PLT** (`.plt`) in the job folder, in the same slot a Visio drawing would occupy. One job folder can hold more than one PLT.
 
 This slice opens Plot on localhost, saves a PLT, puts an Arch D Sheet with the Eastern DataComm title block on an infinite desk, places a PDF or still-image Underlay in the Viewport, calibrates Drawing Scale, drops Devices from the Stencil, keeps a movable Notes frame with Viewport Markers, keeps Camera, Door, and Patching Schedules in lockstep with those Devices, including Excel paste and `.xlsx`, and Issues one Arch D PDF of the issued set. Placeholder Figures are fine.
@@ -9,7 +26,7 @@ This slice opens Plot on localhost, saves a PLT, puts an Arch D Sheet with the E
 - Node.js 22 or later
 - A browser on the same machine
 
-No login. No Electron. The dev server binds `127.0.0.1` only.
+No login is needed to run locally (the hosted site offers optional Kal Voe sign-in for sharing). No Electron. The dev server binds `127.0.0.1` only.
 
 ## Install, test, run
 
@@ -44,3 +61,24 @@ UI clicks and tests call the same document functions:
 - `issuePlot` / `renderIssuePdf`
 
 A PLT is versioned JSON (`kind: "plot.plt"`, `version: 1`) with a Project and lettered Sections A–Z. Unused letters are empty slots. A Sheet stores its Template (Arch D paper), title-block fields, and building floor. `Sheet in Set` counts Eastern DataComm-authored Sheets only. Drawing Scale is `None` until two points on the Underlay are calibrated to a typed length. The title-block field then shows a human-readable scale such as `1/8" = 1'-0"` or `1" = 10'-0"`. A Device is a numbered drop of a Block. The plan label is only that name. Cable and Typical stay reserved and are not drawn. Notes live in page space as `Note:` plus a numbered list. Markers live in the Viewport and show the list number. The puff on a Marker is not the Cloud tool.
+
+### Hosted sign-in
+
+Set `VITE_TURNSTILE_SITE_KEY` in the Plot Pages build to enable the
+challenge in the password sign-in dialog. The site key must allow
+`plot.kalvoe.com`, and Survey Auth must validate it with its matching secret.
+
+### Plot cloud jobs from MCP
+
+Set `KALVOE_AGENT_TOKEN` in the MCP server environment, or start
+`plot mcp --token <token>`. Use `plot_cloud_list_jobs` to get a job ID,
+`plot_cloud_pull_job` to write a new local `.plt`, and the usual CAD
+tools with that local file path. Cloud file paths must stay inside the Plot
+jobs root. Relative paths start in that folder. `plot_cloud_push_job` replaces
+the selected cloud job's file. Coordinate edits before pushing. Survey's file commit uses
+the latest completed upload and does not change the job metadata revision.
+
+A Supabase user access JWT works with Survey's existing Plot API. A scoped
+`sat_` token needs Survey to accept it in `plot-job-file` for list, download,
+upload and commit, with scope and project role checks. Survey's current
+endpoint uses Supabase JWTs. MCP never uses the browser sign-in challenge.

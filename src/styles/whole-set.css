@@ -1,0 +1,173 @@
+/* The whole set view (docs/ui/whole-set/DESIGN.md). The board sits under the
+   desk region over the whole work area; the desk region shrinks to the part of
+   the current page on screen with four insets that `whole-set.ts` writes on
+   the root. Tokens only, 12 px type, Rayon's grammar. */
+
+@media (min-width: 768px) and (min-device-width: 600px) and (min-device-height: 600px) {
+  html.has-whole-set .region-desk {
+    margin: var(--ws-t, 0px) var(--ws-r, 0px) var(--ws-b, 0px) var(--ws-l, 0px);
+    z-index: 2;
+  }
+
+  html.has-whole-set .app.has-schedule .region-desk {
+    margin-bottom: calc(var(--ws-b, 0px) + var(--sc-dock-h, min(420px, 55dvh)));
+  }
+
+  /* While the board moves, or when the current page is off screen, its live view shows instead. */
+  html.has-whole-set.ws-moving .region-desk,
+  html.has-whole-set.ws-off-page .region-desk {
+    visibility: hidden;
+  }
+
+  /* The Sheet's picture stands in until the desk has drawn its floor plan. The desk still takes the press. */
+  html.has-whole-set.ws-desk-wait:not(.ws-desk-over) .region-desk {
+    opacity: 0;
+  }
+
+  /* He is working on it already: what he picks and draws shows over the picture. */
+
+  html.has-whole-set.ws-desk-over .region-desk .paper-slot::before {
+    background: transparent;
+    box-shadow: none;
+  }
+
+  /* The desk only ever shows paper here: no map of the Sheet (its bars are hidden in scroll.css). */
+  html.has-whole-set .minimap {
+    display: none;
+  }
+
+  html.has-whole-set .region-desk .desk {
+    overflow: hidden;
+    background: var(--paper);
+  }
+
+  html.has-whole-set.ws-desk-over .region-desk :is(.desk, .paper) {
+    background: transparent;
+  }
+
+  html.has-whole-set.ws-desk-over .region-desk .paper-svg > rect[fill="#fff"] {
+    fill: none;
+  }
+}
+
+.ws-host {
+  position: fixed;
+  z-index: 1;
+  overflow: hidden;
+  background: var(--desk);
+  touch-action: none;
+  contain: strict;
+  cursor: default;
+  font: var(--weight-regular) var(--text-md) / var(--lh-md) var(--font-ui);
+  letter-spacing: var(--tracking-ui);
+}
+
+.ws-host[hidden] {
+  display: none;
+}
+
+.ws-host.is-panning {
+  cursor: grabbing;
+}
+
+.ws-world {
+  position: absolute;
+  left: 0;
+  top: 0;
+  transform-origin: 0 0;
+  will-change: transform;
+}
+
+/* Every Sheet's paper and picture (whole-set-paint.ts). Presses go through it to the pages. */
+.ws-board {
+  position: absolute;
+  left: 0;
+  top: 0;
+  pointer-events: none;
+}
+
+/* A page's place on the board: it takes presses, and draws itself only while it is live. */
+.ws-page {
+  position: absolute;
+}
+
+.ws-paper {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  opacity: 0;
+}
+
+.ws-page.is-live .ws-paper {
+  opacity: 1;
+}
+
+/* Figma's frame names: a layer of their own over the board, unscaled. */
+.ws-labels {
+  position: fixed;
+  z-index: 3;
+  overflow: hidden;
+  pointer-events: none;
+  contain: strict;
+  font: var(--weight-regular) var(--text-md) / var(--lh-md) var(--font-ui);
+  letter-spacing: var(--tracking-ui);
+}
+
+.ws-labels[hidden] {
+  display: none;
+}
+
+/* Figma's frame name: above the page, the same 12 px at every zoom. */
+.ws-label {
+  position: absolute;
+  left: 0;
+  top: 0;
+  pointer-events: auto;
+  padding: 0 0 3px;
+  border: 0;
+  background: none;
+  color: var(--ink-muted);
+  font: inherit;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  cursor: pointer;
+}
+
+/* The grid's Section name, on a line over its first page's own name: brighter than the page names, so the Sections read first. */
+.ws-section {
+  position: absolute;
+  left: 0;
+  top: 0;
+  pointer-events: none;
+  padding: 0 0 3px;
+  box-sizing: border-box;
+  color: var(--ink);
+  font-weight: var(--weight-medium);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.ws-label:hover {
+  color: var(--ink);
+}
+
+.ws-label.is-current {
+  color: var(--accent);
+}
+
+/* A draft, out of the set (slice 19): the board fades it and gives it a dashed
+   edge, so the whole set shows at a glance which pages Issue leaves out. */
+.ws-page.is-live.is-draft .ws-paper {
+  opacity: 0.6;
+}
+
+.ws-label.is-draft {
+  font-style: italic;
+}
+
+/* The view button turns blue while the whole set is on, as for a split. */
+html.has-whole-set .strip-split.icon-btn {
+  color: var(--accent);
+}

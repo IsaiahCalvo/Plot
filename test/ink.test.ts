@@ -14,6 +14,7 @@ import {
   savePlot,
 } from "../src/document/index.ts";
 import { makePng } from "./underlay-fixtures.ts";
+import { withoutDefaultNotes } from "./bare-sheet.ts";
 
 const temps: string[] = [];
 
@@ -99,18 +100,12 @@ describe("Pen and partial erase", () => {
     expect(pens.length).toBeLessThanOrEqual(2);
     expect(sheet.shapes.some((shape) => shape.id === lineId && shape.geom.kind === "line")).toBe(true);
     expect(document.devices.some((device) => device.id === deviceId)).toBe(true);
-    document = applyAction({
-      document,
-      action: {
-        type: "partialErase",
-        sheetId: "B1",
-        path: [
-          { xIn: 6, yIn: 7.6 },
-          { xIn: 6, yIn: 8.4 },
-        ],
-      },
-    });
+    const across = { type: "partialErase" as const, sheetId: "B1", path: [{ xIn: 6, yIn: 7.6 }, { xIn: 6, yIn: 8.4 }] };
+    // Survey's Partial eraser only cuts ink; its Full eraser takes any mark it crosses whole.
+    document = applyAction({ document, action: across });
     expect(findSheet(document, "B1")?.shapes.some((shape) => shape.id === lineId)).toBe(true);
+    document = applyAction({ document, action: { ...across, whole: true } });
+    expect(findSheet(document, "B1")?.shapes.some((shape) => shape.id === lineId)).toBe(false);
     expect(document.devices.some((device) => device.id === deviceId)).toBe(true);
   });
 
@@ -191,7 +186,7 @@ describe("Freehand curve", () => {
 describe("Cloud", () => {
   it("is a scalloped revision-cloud Shape, not a Marker or Note", () => {
     let document = applyAction({
-      document: withSheet(),
+      document: withoutDefaultNotes(withSheet()),
       action: { type: "addNotes", sheetId: "B1" },
     });
     const notesBefore = findSheet(document, "B1")!.notes!.notes.length;
@@ -218,7 +213,7 @@ describe("Cloud", () => {
 describe("Text box and Callout", () => {
   it("are Viewport Shapes and never become Notes", () => {
     let document = applyAction({
-      document: withSheet(),
+      document: withoutDefaultNotes(withSheet()),
       action: { type: "addNotes", sheetId: "B1" },
     });
     document = applyAction({
@@ -350,7 +345,7 @@ describe("Trim", () => {
 
   it("refuses a Device, a lone Shape, and does not touch title block, Notes, or Underlay", () => {
     let document = drop(placeUnderlay(withSheet()), "block-c", 10, 8);
-    document = applyAction({ document, action: { type: "addNotes", sheetId: "B1" } });
+    document = applyAction({ document: withoutDefaultNotes(document), action: { type: "addNotes", sheetId: "B1" } });
     document = applyAction({
       document,
       action: { type: "drawLine", sheetId: "B1", a: { xIn: 2, yIn: 4 }, b: { xIn: 8, yIn: 4 } },
@@ -363,7 +358,7 @@ describe("Trim", () => {
         document,
         action: { type: "trimAt", sheetId: "B1", xIn: 10, yIn: 8 },
       }),
-    ).toThrow(/Device/);
+    ).toThrow(/Block/);
     const onlyLine = applyAction({
       document: withSheet(),
       action: { type: "drawLine", sheetId: "B1", a: { xIn: 2, yIn: 4 }, b: { xIn: 8, yIn: 4 } },
@@ -373,7 +368,7 @@ describe("Trim", () => {
         document: onlyLine,
         action: { type: "trimAt", sheetId: "B1", xIn: 4, yIn: 4 },
       }),
-    ).toThrow(/cutting edge/);
+    ).toThrow(/to cut against/);
     document = applyAction({
       document,
       action: { type: "drawPolyline", sheetId: "B1", points: [{ xIn: 3, yIn: 2 }, { xIn: 3, yIn: 7 }] },

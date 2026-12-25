@@ -1,0 +1,711 @@
+# Kal Voe suite rules
+
+Walkthru, Plot and Survey are one suite. Many Claude sessions build in these
+three repos at once, from different projects, and they can't see each other.
+This file is how they stay in step. The same text sits at
+`docs/suite/SUITE-RULES.md` in all three repos. Change it in all three in the
+same round, or not at all.
+
+Last checked against the code: 2026-11-25.
+
+## Before you build anything
+
+Do these in order, every time.
+
+1. **Find the ticket.** All work is a Linear ticket on team Kal Voe (`KAL`),
+   in the app's own project (Survey, Walkthru or Plot). Work that touches two
+   or more apps goes in project Kal Voe Suite. No ticket? Make one first.
+2. **Check nobody has it.** Look at the ticket's status and assignee. Then look
+   for open PRs and branches that name the ticket id (for example `KAL-587`).
+   If it is In Progress or In Review, or a PR already exists, stop. Don't
+   build it a second time. Say so in your thread instead.
+3. **Claim it.** Set it to In Progress and put the ticket id in your branch
+   name or PR title. Now it is yours. One ticket has one owner.
+4. **Start from the newest code.** Fetch the default branch (table below) and
+   branch from it. Read what merged since the ticket was written
+   (`git log`), so you don't redo or undo it.
+5. **Stay in your lane.** Don't change files another open ticket is changing.
+   If you must, say so on that ticket first.
+6. **Before you merge,** rebase on the newest default branch again and re-run
+   the checks.
+7. **When done,** comment on the ticket with the PR link and move it on.
+   Code written is not Done: tests and checks must pass first.
+8. **Then archive it.** Once a ticket is Done and its work is merged, archive
+   it in Linear (archive, never delete). Linear's free plan caps open tickets.
+
+| Repo | Default branch | Checks |
+| --- | --- | --- |
+| Survey | `main` | GitHub checks run. Merging to `main` also pushes new database migrations to the live database on the next production deploy. |
+| Walkthru | `master` | GitHub's own checks do not start in this repo. Run `npm run verify` yourself before merging. |
+| Plot | `claude/gallant-brahmagupta-12ilw6` | `main` is stale (since 2026-09-30). PRs target the live branch. |
+
+## Where the plan lives
+
+- Spec: Linear KAL-584 ("one suite from Walkthru to Plot to Survey").
+- Map and decisions: KAL-549, with decisions on KAL-550 to KAL-575.
+- Build tickets: KAL-585 to KAL-597.
+- First hand-off to build and prove: Walkthru to Survey, on the Collier NYC
+  walk (KAL-594 to KAL-597).
+
+## Signing in as an agent
+
+Agents test the live apps as their own account,
+`kalvoe-claude@agentmail.to`, never as the owner. Don't ask the owner to sign
+you in. The account has no password, and no password or token for it is kept
+anywhere. You sign in with a one-time link mailed to the agents' AgentMail
+inbox (KAL-928):
+
+1. Open `https://cvamwtpsuvxvjdnotbeg.supabase.co/functions/v1/agent-sign-in-link?app=walkthru`
+   in your browser (GET), or POST to it. It answers
+   `{"sent":true,...}` and never shows the link. It sends at most one link a
+   minute across all agents; a 429 means wait a minute.
+2. Read the newest mail in the `kalvoe-claude@agentmail.to` inbox with the
+   AgentMail tools. Its subject is "Walkthru sign-in link for the agent test
+   account".
+3. Open the link in your browser. It goes to the app's
+   `/auth/callback?token_hash=…&type=magiclink` and you land signed in.
+   A link works once, stops working after an hour, and stops working when
+   a newer link is sent, so always use the newest mail.
+
+One link signs you in to all three apps. Walkthru (walkthru.kalvoe.com),
+Survey (survey.kalvoe.com) and Plot (plot.kalvoe.com) share one sign-in on
+kalvoe.com, so after Walkthru's link opens, the other two open signed in as
+the same account (checked 2026-12-12). Ask with `app=walkthru` whichever app
+you are testing. Sign out when you are done.
+
+Never write the link, a token or a password into a repo, a PR, Linear, Slack
+or a chat. The Walkthru and Plot repos are public.
+
+## Standing rules
+
+- Each app can be bought and used alone. Every app works offline and syncs
+  later.
+- Suite parts in Survey and Walkthru are on for everyone (owner 2026-12-22,
+  KAL-978). The `suite` flag can still turn them off. Plot needs no flag.
+- Database changes that add things are fine. Never lose customer data.
+- **A migration goes live by merge.** All three apps share Survey's
+  database, so a new migration reaches it only as a file merged into
+  Survey's `supabase/migrations` (Deploy production applies it). If you
+  apply one by hand (MCP `apply_migration`, the SQL editor), commit its
+  file to Survey's repo the same day under the version the database
+  recorded (`supabase_migrations.schema_migrations`), not the one you
+  wrote: the two differ. On 2026-12-16 two hand-applied ones stopped every
+  Survey deploy for hours. Survey's deploy now steps round such a file, and
+  its hourly monitor keeps an `alert` issue open until the repo has it
+  (KAL-947).
+- Use each app's real words (below). Matching is plain rules, never a best
+  guess: library id first, else an exact name the user confirms.
+
+## One look for every control
+
+Owner, 2026-11-16: hover, press, drag and drop must look and act the same in
+all three apps (KAL-657). The colours come from the colour set below: shared
+greys, and each app's own accent. The steps, the timing and the cursors
+below are the same everywhere. A control that skips a step is a bug.
+
+### The states
+
+| State | When | Look | Cursor |
+| --- | --- | --- | --- |
+| Rest | Nothing is happening. | The control's own fill. | `default` |
+| Hover | A mouse is over it. Never on touch. | One step lighter than rest on a dark app, one step darker on a light app. Always the app's one hover colour. | `pointer` on anything you can click, `text` in a field, `grab` on anything you can drag |
+| Pressed | Mouse down, or a finger down. | Dark app: darker than rest. Light app: darker than hover. It must never look the same as hover. | same as hover |
+| Released | Mouse up. | Back to hover if the mouse is still over it, else to rest. The click runs on mouse up, not on mouse down. Letting go off the control cancels the click. | same as hover |
+| Selected | It is the chosen tab, row or tool. | The app's one selected fill. Hover does not repaint it. A press still shows. | `default` |
+| Keyboard focus | Reached with Tab. | A 2px ring, on `:focus-visible` only. Never on a mouse click. | no change |
+| Disabled | It can't be used now. | Dimmed ink. No hover, no press. | `not-allowed` |
+| Busy | The app is working on it. | A spinner in or beside the control. The control keeps its size. | `progress` |
+
+- A coloured button (the app's accent one, a red delete) has its own
+  three steps: rest, hover, pressed. It never falls back to the grey ones.
+- A colour swatch never gets a hover or pressed fill over it. Its colour is
+  the user's choice. Give it a ring instead.
+- One hover colour and one pressed colour per app. No one-off hex colours in
+  a component.
+
+### Timing
+
+| What | Time | Curve |
+| --- | --- | --- |
+| Hover in, hover out, pressed back to hover, selected | 150ms | ease out |
+| Pressed, on mouse down | at once | none |
+| A dragged item's neighbours opening a gap, and the dropped item settling | 200ms | ease out |
+| Tooltip | waits once, then the next ones show at once | none |
+
+Ease out is `cubic-bezier(0.33, 1, 0.68, 1)`. "Reduce motion" in the system
+settings sets every one of these to 0.
+
+### Motion
+
+Owner, 2026-11-17: every app must feel right, motion included (KAL-819).
+Everything that moves takes one of these times, by its shared name. A new
+kind of motion is added here first, in all three repos.
+
+| Name | What | Time | Curve |
+| --- | --- | --- | --- |
+| `--motion-state` | Hover, press back to hover, selected (the table above) | 150ms | ease out |
+| `--motion-menu`, `--motion-menu-exit` | A menu or popover opens, closes. It slides 8px from the side it opens on. | 100ms, 80ms | ease out, ease in |
+| `--motion-dialog`, `--motion-dialog-exit` | A dialog and its scrim open, close. Fade and grow from 0.98. | 150ms, 120ms | ease out, ease in |
+| `--motion-toast`, `--motion-toast-exit` | A toast comes in, goes. It slides 8px. | 150ms, 120ms | ease out, ease in |
+| `--motion-panel` | A side panel or a second toolbar row opens or closes | 200ms | ease out |
+| `--motion-collapse` | A section folds open or shut | 300ms | ease out |
+| `--motion-drag` | Drag and drop (above) | 200ms | ease out |
+| `--motion-screen`, `--motion-screen-exit` | On a phone, a screen opens over the one before it (Home to a document or a walk) and goes back. It slides in from the right while the one under it drifts left and dims; back slides it out to the right (KAL-963, as Drawboard). Back takes longer than open here, as on an iPhone: timed from films of Drawboard on a phone | 280ms, 380ms | ease out |
+| set in code (Survey: `src/utils/zoomGlide.js`, `src/utils/pageScrollGlide.js`) | The view glides to a page, a mark or a zoom step | 220ms to 250ms | ease out |
+| set in code (Survey: `KEYBOARD_MOTION_MS` in `src/mobile/keyboardViewport.js`; Walkthru: `apps/web/src/lib/keyboard-reveal.ts`) | What makes room for the phone keyboard moves with it, up and back down (see "The phone keyboard" below) | 500ms | `cubic-bezier(0.38, 0.7, 0.125, 1)` |
+
+Ease in is `cubic-bezier(0.32, 0, 0.67, 0)`. Leaving is a little faster than
+coming in, so a closed thing gets out of the way. The phone screen
+slide is the one exception: it copies the iPhone, where back is slower.
+
+- **One motion, never hold then snap.** When a panel opens or closes, the
+  page beside it moves to its new place at the same time, in one glide. It
+  never waits for the panel and then jumps.
+- **Nothing jumps.** A hover, a press or a load never changes a thing's
+  width, height or place. Animate colour, opacity and transform only, never
+  `all`, `width`, `height`, `top` or `left`.
+- **Show the frame at once.** The window's frame (the top bar, the rails)
+  shows on the first paint, before the app's code runs. A list that is
+  still loading shows grey placeholder rows of the real rows' size, never a
+  blank space that the rows pop into.
+- **The rails never load.** (Owner 2026-12-24, KAL-999: "built into the app".)
+  The rails, the tab strip and the tool bar stand in the first frame of a start
+  and of a document that opens, as they last looked on this device, until the
+  real ones are up. `public/rail-paint.js` draws them; the page's tag names the
+  parts. Survey holds the source, Walkthru and Plot carry it byte for byte. A
+  part that moves or takes a new selector is changed in the tag too. Signing out
+  empties what is kept. Home's list stands there too, as grey bars in its real
+  columns, with none of its words kept (`bars`), and the drawing stays over a
+  part until the app has filled it (`busy`).
+- **Keyboard focus always shows.** Every control reached with Tab shows the
+  2px ring. A field whose input draws no outline puts the ring on the box
+  around it.
+- "Reduce motion" sets every time here to 0.
+
+### The phone keyboard
+
+Owner, 2026-12-21 (KAL-970): the keyboard must never cover what you type,
+on the page or anywhere else. What you type moves out of its way, the way
+Apple's guide says (Human Interface Guidelines: Virtual keyboards, Scroll
+views; WWDC23 "Keep up with the keyboard"):
+
+1. **The field stays in view, and so does its button.** The field you type
+   in sits fully above the keyboard, with the button that finishes it (Sign
+   in, Save, the tick) when they fit together. A field in a form keeps the
+   form's button in view.
+2. **The keyboard slides over the app.** The app never shrinks to the strip
+   above the keys: bars and rails stay put, and the plan keeps its zoom.
+3. **Only what holds the field moves, and only as much as it must.** A list
+   scrolls, a sheet stands on the keyboard, the page pans. A text box low on
+   a page pans the page up until the box sits 12 to 16px above the keys.
+4. **It moves with the keyboard.** 500ms on `cubic-bezier(0.38, 0.7, 0.125,
+   1)`, the real speed of the iPhone keyboard, starting when the field takes
+   focus. When typing ends, the page pans back down by what it took.
+5. **Nothing jumps or flickers.** On an iPhone a field takes focus without
+   the browser's own scroll (`preventScroll`), or WebKit pans the whole app,
+   header and all, then snaps back.
+6. **A hardware keyboard moves nothing** (an iPad with its keyboard).
+7. **Check every new field** at phone size with the keyboard up: low on the
+   screen, low on a page, and on a small phone (375 by 667).
+
+Survey: `src/mobile/keyboardViewport.js` does all of it. Walkthru:
+`apps/web/src/lib/keyboard-reveal.ts`, `components/app-viewport.tsx` and
+`components/viewer/use-keyboard-pan.ts`; it does not yet take over iPhone
+taps on fields for step 5 the way Survey does. Plot has no phone typing.
+
+### No phone browser version
+
+Owner, 2026-12-23 (KAL-991): there is no phone web version. A phone installs
+the app; a computer uses the web or the desktop app. A tablet keeps the web.
+
+- `phone-gate.js`, the first script in each app's page, sends a phone's
+  browser (the phone rule: the screen's short side under 600px) to
+  `get-app.html`, which goes straight on to the App Store or Google Play.
+  Nobody is told to copy a link or find a computer (owner 2026-12-23). The
+  page shows itself only if the store doesn't open or the browser holds work
+  that isn't saved online yet. Plot has no phone app, so its page says to use
+  a computer. Survey holds the source of `phone-gate.js` and `get-app.js`;
+  Walkthru and Plot carry them byte for byte.
+- **The installed app opens by itself** when a link is tapped in a mail, a
+  message or on kalvoe.com. The pages it opens for are listed three times and
+  must match: `.well-known/apple-app-site-association` (iPhone), the Android
+  manifest (Walkthru: `intentFilters` in `apps/mobile/app.json`), and the app's
+  own link code. Android also needs `.well-known/assetlinks.json` with the
+  store's signing key. Survey's holds the upload key; Walkthru has none yet.
+- **It is off** until the owner says so. The switch is `data-on` on the tag:
+  Survey `index.html`, Walkthru `apps/web/index.html`, Plot `site.html`. The
+  store pages go in `phone-gate.js` (`appStore`, `googlePlay`). While one is
+  empty, that phone keeps the web even with the switch on. Open any page with
+  `?phoneGate=1` on a phone to see it while it is off.
+- The Survey and Walkthru phone apps show the web screens, so the phone
+  layouts stay and are still checked. Test them as the app: add
+  `?nativeShell=expo` to the address.
+- Still open in a phone's browser: sign-in returns, password reset, email
+  confirmation, `/sign/`, the agent pages, Teams, and the legal and account
+  deletion pages. A new page that must open there goes in the list in
+  `phone-gate.js`.
+- A new store in the browser that holds work before it syncs goes in the list
+  in `get-app.js`, so nobody loses work on a phone.
+
+### The desktop app
+
+Owner, 2026-12-23 (KAL-993): a computer uses each app on the web or installs
+it. The installed app opens, works and keeps its work with no internet, and
+sends the work when the internet is back.
+
+- **Where a person gets it:** "Get the desktop app" in the account menu opens
+  `/desktop-app.html`. The row shows in a Mac or Windows browser only, never
+  in the desktop app or on a phone or tablet. Survey holds the source of
+  `desktop-app.js`; Walkthru and Plot carry it byte for byte.
+- **The files:** `<App>-mac-arm64.dmg`, `<App>-mac-x64.dmg` and
+  `<App>-windows.exe` on the repo's latest GitHub release. The names never
+  change, so the page's links always give the newest one.
+- **Walkthru and Plot** (`desktop/`, the same text in both but for
+  `app.config.cjs`, `package.json`, the icons and Walkthru's
+  `worker-data.js`): a window on the live site, plus a worker that keeps the
+  site's files on the computer. A site deploy updates the app. A change in
+  `desktop/` needs a higher version in `desktop/package.json`, then the tag
+  `vX.Y.Z` (`.github/workflows/desktop.yml`).
+- **Survey** carries its own files (`src/electron-main.js`): each new version
+  is a release (Survey `docs/RELEASE_PROCESS.md`).
+- **The Mac apps have no Apple signature** (no paid Apple account). The first
+  open needs System Settings, Privacy & Security, Open Anyway. They can't
+  update themselves: they offer the download.
+- A new feature that saves to the server must also work, or say in words that
+  it needs a connection, with the network off in the desktop app.
+
+### Drag and drop
+
+1. **Can be dragged:** the cursor is `grab` on the item or on its handle.
+2. **Picked up:** the cursor is `grabbing` for the whole drag, over anything.
+   The item lifts: one solid fill edge to edge (the app's selected fill), a
+   soft shadow, 6px corners. No see-through copy, no dashed outline, no ring,
+   no scale. Its text stays where it was.
+3. **Moving in a list, a tab row or a grid:** the items it passes slide apart
+   to open the gap it will land in. No drop line.
+4. **Over something that takes it** (a folder, a file drop area): that target
+   shows the selected fill and a 2px accent outline, and nothing else changes.
+5. **Over something that can't take it:** no change on that thing, and the
+   cursor is `not-allowed`.
+6. **Dropped:** the item glides into its gap. It never jumps.
+7. **Cancelled** (Escape, or dropped where it can't go): the item glides back
+   to where it started.
+8. Dragging near an edge of a list that scrolls, scrolls it.
+
+Things on the plan itself (a Node, a Block, a Survey Marker, a drawn mark)
+follow steps 1 and 2 for the cursor, then move with the pointer with no lift.
+
+### Menu text and save status
+
+Owner, 2026-11-25: where the apps differ on the same thing, copy Survey,
+unless another app's way is clearly better. Plot moves away from copying
+Rayon exactly over time.
+
+- **Menu rows:** 13px words, 16px line, 10px side inset, 10px gap between
+  icon and words, in every action menu and popover list (Survey's
+  `--menu-font`, `--menu-item-pad-x`, `--menu-item-gap`). Every other chrome word is
+  13px too, Plot's as well (KAL-1001).
+- **Save status:** owner 2026-12-08: no separate sync chip or "Saved" word
+  in any app, on a desk or a phone. The dot on your own picture is the save
+  status, on its edge at 4:30, with a ring of the bar's own fill. A click
+  on the dot opens the details (the words, the sentence, Retry now); its
+  tooltip is the word. On a phone the dot is not a button of its own: the
+  picture opens Active users, which shows the words and Retry now. Its
+  words where the meaning is the same: "Up to date", "Saving...",
+  "Offline", "Not saved". Each app keeps its own `ok`, `warn` and `danger`
+  colours. Survey: `src/components/SyncStatusChip.jsx` (`badge`), on the
+  face from `src/components/PresenceAvatars.jsx` (`ownBadge`).
+
+### Five versions of every screen
+
+Owner, 2026-12-24 (KAL-1003, from the video "The UI Screens You Forgot to
+Design"): a screen that loads anything has five versions, and each one is
+built and looked at before it ships: loading, empty, failed, too much, and
+the normal one.
+
+1. **Loading.** Keep the page and swap only the box that waits. Show grey
+   placeholder rows of the real size (see Motion). A spinner waits 500ms
+   before it shows, then stays at least 200ms, so it never flashes. A long
+   wait says what is happening and how far it has got. On a refresh the old
+   rows stay on screen.
+2. **Empty.** Three reasons, three sets of words. Nothing made yet: a short
+   headline, one sentence, one button. Nothing matches: "You searched for
+   “…”." and a Clear search button. All done: say so. A list that has not
+   loaded, or failed to load, is not an empty list and never says "yet".
+3. **Failed.** Say what failed in plain words, and whose fault it is when we
+   know (their connection, or us), then give a Try again button. Never show
+   a raw error, a code name or a status number. Break only the box that
+   broke. If some items worked and some didn't, say how many failed.
+   A crash screen gives a code to copy.
+4. **Saving.** The button keeps its width, shows a spinner and ignores more
+   clicks. If it fails, everything typed stays. A small switch may change at
+   once and go back with a message if the save fails; a payment or a delete
+   never does.
+5. **Too much.** Long names wrap or end in "…" and never push the layout. A
+   long word with no spaces breaks. "1 file", "2 files", never "1 files".
+   Never print "undefined", "null" or "NaN". A missing picture falls back to
+   an icon.
+
+The words for a failure come from one file, `failureWords.js`: Survey holds
+the source (`src/utils/failureWords.js`), Walkthru
+(`apps/web/src/vendor/survey-home/`) and Plot (`src/vendor/survey-feel/`)
+carry it byte for byte. Clear search: Survey
+`src/components/ClearSearch.jsx`, Walkthru
+`apps/web/src/components/clear-search.tsx`, Plot `searchedFor` in
+`src/shell/home-docs.ts`.
+
+### Test reports on looks
+
+Owner, 2026-11-25: a tester (person or bot) may report two apps, or two
+screens, doing the same thing differently only with proof the fix is right:
+Survey, Rayon or another real app does it that way, or two things collide
+or overlap when they shouldn't. Nobody invents new UI from a report. A
+report with no proof is closed.
+
+### Where each app keeps it
+
+| | Survey | Walkthru | Plot |
+| --- | --- | --- | --- |
+| Hover | `--hover` | `--state-hover` (a light tint, so it works over any fill) | `--fill` |
+| Pressed | `--pressed` | `--state-pressed` (a dark tint, for the same reason) | `--pressed` |
+| Selected | `--surface-3` | `--bg-elev-3` (raised-2, as Survey, since KAL-797); a chosen tool icon is coral with no fill | `--accent-wash` |
+| Coloured button: hover, pressed | `--accent-light`, `--accent-press` | `--accent-hover`, `--accent-pressed` (coral); `--ink-hover`, `--ink-pressed` (light); `--danger-hover`, `--danger-pressed` (red) | `--accent-hover`, `--accent-press` (blue); `--error-hover`, `--error-press` (red) |
+| Focus ring | `--focus`, 2px | `--focus`, 2px; `src/lib/focus-ring-source.ts` | `--focus-ring`, 2px |
+| State time | `--motion-state` | `--motion-state`, `--ease-state` | `--motion-state` |
+| Motion times (the Motion table) | all, in `src/styles/tokens.css`; JS copy `src/utils/motion.js`; `--state-time`, `--state-ease`, `--state-all` under the suite look | all, in `apps/web/src/app/globals.css` (`--motion-menu-open` is the old name for the menu time) | all, in `src/styles/tokens.css`; Plot's older steps point at them: `--dur-fade` (menus), `--dur-window` (windows over the desk), `--dur-grow` (strips and the Schedule dock) |
+| Drag | `--drag-lift-*`, `--motion-drag`, `src/reorder/dragMotion.js` | `--drag-lift-*`, `--motion-drag`, `[data-drag-lifted]`; `src/lib/drag-motion.ts` | `--drag-lift-*`, `--drop-outline`, `--motion-drag` |
+| Files | `src/styles/tokens.css`, `src/styles/states.css` | `apps/web/src/app/globals.css` | `src/styles/tokens.css`, `src/styles/states.css`, `DESIGN.md` |
+
+Survey has the full set today and is the one to copy the behaviour from.
+"To add" means the app has no shared colour or rule for it yet: add one
+token, then use it everywhere. When an app adds one, fill it in here.
+
+## One colour set: shared greys, one accent per app
+
+Owner, 2026-11-23: all three apps use the same greys. Only the accent
+differs, one per app. Owner, 2026-12-17: all three have a light mode and a
+dark mode, picked in Appearance (see "Light and dark").
+
+- **Plot: blue**, close to Rayon's.
+- **Walkthru: coral**, as it has always been.
+- **Survey: gold**, its own gold from before 2026-11-16 (owner 2026-11-24:
+  not green, not blue). Survey shows it in Nightly only (the `one-look`
+  flag) until the look leaves Nightly.
+
+This replaces the 2026-11-16 rule that put coral on all three (KAL-663). Each
+app's logo, app icon, tab icon, loading mark and emails wear its own accent.
+Green is never an accent: in every app it only says "done" or "synced".
+Gold is Survey's accent alone.
+
+The light greys are Plot's own. The dark greys are Walkthru's own. Each
+accent has a bright tone with dark words for dark mode and a deeper tone with
+white words for light mode, because a bright accent is too pale to read on
+white. Light mode, public web pages and emails use the light rows.
+
+### The colours
+
+| Name | Job | Dark | Light |
+| --- | --- | --- | --- |
+| ground | Behind everything, and round the page | `#131315` | `#f4f4f6` |
+| panel | Bars, rails, sheets, cards, dialogs | `#1c1c1e` | `#ffffff` |
+| raised | A field, a well, a menu, a raised card | `#242426` | `#f5f5f5` |
+| raised-2 | One step past raised | `#2c2c2f` | `#ebebeb` |
+| pressed-2 | Press on a control that rests on raised, such as a grey button | `#131315` | `#e0e0e0` |
+| ground-hover | Hover on a control that rests on ground, such as an idle tab | `#242426` | `#ebebeb` |
+| ground-pressed | Press on a control that rests on ground | `#0b0b0c` | `#e0e0e0` |
+| line | A thin line between things | `#2c2c2f` | `#ececec` |
+| line-strong | A frame, a firmer divider | `#3f3f43` | `#d4d4d4` |
+| edge | The only thing that shows a control is there (an empty field, a ghost button, a checkbox) | `#737378` | `#8a8a8f` |
+| text | Headings, the row you are reading | `#e8e7e2` | `#131313` |
+| text-2 | Body | `#d2d1cc` | `#4b4b4b` |
+| text-3 | Captions, quiet icons | `#9a9a97` | `#666666` |
+| text-off | Disabled. Too faint to read, on purpose | `#5c5c5a` | `#a3a3a3` |
+| danger | A delete icon, a red fill | `#ef4444` | `#d92d20` |
+| danger-text | The word "Delete" | `#f87171` | `#b42318` |
+| ok | Done, synced. A dot or a tick, never a button | `#8baa6e` | `#1f7a4d` |
+| warn | A caution | `#d4a54a` | `#9a5b00` |
+
+### The accents
+
+| App | Mode | accent | accent-hover | accent-pressed | on-accent | accent-wash |
+| --- | --- | --- | --- | --- | --- | --- |
+| Plot (blue) | Dark | `#5b9cff` | `#7aafff` | `#3f86f0` | `#131315` | `#5b9cff26` |
+| Plot (blue) | Light | `#0062e6` | `#0054c7` | `#0046a6` | `#ffffff` | `#0062e61a` |
+| Walkthru (coral) | Dark | `#e07a5e` | `#e89179` | `#c7634a` | `#131315` | `#e07a5e26` |
+| Walkthru (coral) | Light | `#ba4f2c` | `#a64525` | `#8f3a1e` | `#ffffff` | `#ba4f2c1a` |
+| Survey (gold) | Dark | `#d8a84e` | `#edc26d` | `#b6904a` | `#131315` | `#d8a84e26` |
+| Survey (gold) | Light | `#8b6500` | `#775600` | `#634800` | `#ffffff` | `#8b65001a` |
+
+accent is the main button, an ON switch, a chosen icon and a link.
+accent-hover and accent-pressed are that button's hover and press.
+on-accent is words and icons on an accent fill. accent-wash is a soft tint
+of the accent: 15% in dark, 10% in light.
+
+Hover and pressed fills come from the states table above: hover is `raised`
+on a panel; pressed is `ground` in dark and `raised-2` in light. A control
+that already rests on `raised` (a grey button) hovers to `raised-2` and
+presses to `pressed-2`, so a press never matches its hover. A control that
+rests on `ground` (an idle tab in the top bar) hovers to `ground-hover` and
+presses to `ground-pressed`: in dark, ground is already the pressed grey, and
+in light, raised is one level off ground, too close to see.
+
+Checked for contrast (WCAG 2.1). Text, text-2 and text-3 pass 4.5:1 on
+ground, panel, raised and raised-2 in both modes. Every accent passes 4.5:1
+as words on ground, panel and raised, in both modes. On-accent passes 4.5:1
+on accent, accent-hover and accent-pressed. Edge passes 3:1 on ground, panel
+and raised. Line and line-strong are below 3:1 on purpose: they never stand
+alone.
+
+- In dark mode an accent button has dark words, never white: white on the
+  bright tones measures under 3:1. In light mode the accent is deeper and
+  the words are white.
+- In light mode, coral words on raised-2 measure 4.2:1 and gold 4.4:1. Put
+  an accent link or a chosen icon on ground, panel or raised, not on
+  raised-2.
+- Walkthru's coral sits close to danger red. Never put a coral button beside
+  a red one without a word on each.
+- Survey's gold sits close to warn. In Survey, show a caution with an icon
+  and a word, never by colour alone.
+- Plot's blue sits close to the selection blue. Selection keeps its handles
+  and marquee, so it reads by shape, not by colour.
+- No app adds a grey or an accent of its own. Need a new step? Add it here
+  first, in all three repos.
+
+### What the theme never paints
+
+- The paper a page, a thumbnail or a print preview is drawn on.
+- Ink the user picked: mark colours, swatches, Category colours, Node and
+  Block colours.
+- Selection handles and the marquee on the plan. They stay the one
+  selection blue (`#4a90e2`) in every app, so they stand off coloured marks
+  and red clouds.
+- Other makers' logos (Microsoft, Google, Apple).
+- A person's own colour (live cursors, avatars).
+
+### Light and dark
+
+- Owner, 2026-12-17 (KAL-907): the theme choices match across all three
+  apps. Each has one setting, **Appearance**, in Settings > General: Light,
+  Dark, or Match system, as a segmented control.
+- It is saved on the device, not on the account, under the one localStorage
+  key `kalvoe.appearance` (`"light"`, `"dark"` or `"system"`). Until the user
+  picks, every app opens dark. Plot reads its older `plot.appearance` once
+  and moves it to the shared key.
+- The choice sits on `<html>` as `data-theme="light"` or
+  `data-theme="dark"`, with `color-scheme` set to match. Colour names take
+  their values from that one attribute. A component never asks which mode
+  it is in.
+- The mode is set before the first paint, so the app never flashes the
+  wrong one. Match system follows `prefers-color-scheme` while the app is
+  open, not only at launch.
+- Light uses the Light column above and each app's light accent row, so the
+  three apps look the same in Light, each with its own accent.
+- Shadows are lighter in light mode. A floating thing in light mode also
+  takes a `line` hairline, since a shadow alone is weak on white.
+- A control that rests on ground hovers to `ground-hover` and presses to
+  `ground-pressed`: in light, `raised` is too close to ground to see.
+- Every screen is checked on screen in both modes before it ships.
+
+### One font
+
+Geist for every word in the chrome, Geist Mono for numbers that line up.
+Walkthru and Plot have it. Survey has it under the Nightly flag `one-look`
+(KAL-663, PR 1512).
+Words drawn on a page keep the font their mark picked.
+
+### Where each app keeps the colours
+
+| Name | Survey | Walkthru | Plot |
+| --- | --- | --- | --- |
+| ground | `--surface-0`, `--surface-1` | `--bg-canvas-deep`, `--paper-deep` | `--desk` |
+| panel | `--surface-2`, `--panel-bg` | `--bg-canvas`, `--bg-elev-1`, `--paper` | `--chrome`, `--panel` |
+| raised | `--hover` (raised-2 is `--surface-3`) | `--bg-elev-2` (raised-2 is `--bg-elev-3`) | `--fill` |
+| line, line-strong | `--border` | `--border-1`, `--border-2`, `--rule`, `--rule-strong` | `--hairline-mid`, `--hairline-strong` |
+| edge | `--border-strong` | `--edge` | `--edge` |
+| text, text-2, text-3 | `--text-1`, `--text-2`, `--text-3` | `--text-primary`, `--text-secondary`, `--text-muted`, `--ink`, `--ink-soft`, `--ink-muted` | `--ink`, `--ink-body`, `--ink-muted` |
+| text-off | `--text-disabled` | `--text-off` | `--ink-off` |
+| ground-hover, ground-pressed | `--hover-ground`, `--pressed-ground` | `--hover-ground`, `--pressed-ground` (the side menu, Settings tabs, an idle tab); `--state-hover` and `--state-pressed` are tints, so they show over ground too | `--hover-ground`, `--pressed-ground` |
+| accent | `--accent` (hover `--accent-light`, pressed `--accent-press`) | `--accent` (`--accent-hover`, `--accent-pressed`) | `--accent` (`--accent-hover`, `--accent-press`) |
+| on-accent | `--accent-text` | `--on-accent` | `--ink-inverse` |
+| accent-wash | `--accent-soft` | `--accent-bg` | `--accent-wash` |
+| danger | `--danger`, `--danger-text` | `--destructive`, `--danger-text`; words on a red fill `--on-destructive` | `--error`, `--error-text` |
+| ok, warn | `--success`, `--warning` | `--ok`, `--warn` | `--ok`, `--warn` |
+| scrim, floating shadow | to add | `--scrim`; `--shadow-float` with `--float-hairline` | to add |
+| Files | `src/styles/tokens.css`, `src/suiteLook.js` | `apps/web/src/app/globals.css` | `src/styles/tokens.css` |
+
+Survey and Walkthru show the new colours in Nightly first. When an app
+fills a "to add" cell, or its theme ships, write it here.
+
+Survey: built (KAL-663, PR 1505). The look sits behind the Nightly flag
+`one-look`, and wears gold there (green from 2026-11-23, gold again from
+2026-11-24). The tab icon, public pages
+and emails still wear coral for everyone (PR 1510); they turn gold in one
+step when the look leaves Nightly (`docs/suite/survey-gold-flip.md`).
+Light mode and the Appearance setting came back on 2026-12-17 (KAL-907):
+`src/appearance.js`, the light values in `src/styles/tokens.css` under
+`html[data-theme="light"]`, dark until the user picks.
+
+Walkthru: built (KAL-663, PR 218). Light mode came back on 2026-12-17
+(KAL-907), on the web and the phone, with no flag: Appearance in Settings >
+General, key `kalvoe.appearance`, values in `apps/web/src/app/globals.css`
+under `html[data-theme="light"]` and `apps/mobile/src/theme.ts`.
+
+Plot: built and shipped, no flag (KAL-663, PR 420). It opens dark until the
+user picks (light until 2026-12-16). Its accent went back to blue on
+2026-11-23, tab icon too.
+
+## Where things sit
+
+Owner, 2026-11-23: when two apps have the same control, it sits in the same
+spot in both. Survey is the one to copy. A new shared control is added here
+first, in all three repos.
+
+| Thing | Where | Survey | Walkthru | Plot |
+| --- | --- | --- | --- | --- |
+| Share, with Export inside it | Top bar, right side, one button. On a phone, at the foot of the left tool rail, above More (owner 2026-12-08) | Built. Phone: the rail foot, where the hand button was; the hand's choices (Annotate with, Hold to shape) are in More | Built | Built. At the right end of the tab strip across the top, left of Issue (KAL-908). File's Export… keeps the format picker. |
+| Pinned tools: show or hide the pinned bar | Top bar, right side, left of Share. The pin icon below. | Built | Built | No pinned tools |
+| Pin a tool | A + at the end of the pinned bar | Built: "Pin a tool" opens a picker of every tool | Built: Survey's own bar and picker (KAL-990), with Walkthru's Node tool in the list | No pinned tools |
+| Your picture and account menu | Only at the bottom left: the foot of Home's rail and the foot of an open document's left rail. Never at the top right, in any app (owner 2026-12-24, KAL-999). | Built | Built | Built |
+| Toolbars: show or hide the tool bar, make it compact, Workspaces | Left rail, at the foot, over Keyboard shortcuts (owner 2026-12-24, KAL-999) | Built (`ToolbarsMenu.jsx`) | Built: Survey's own card | Built (`src/shell/rail-foot.ts`) |
+| Keyboard shortcuts | Left rail, at the foot, under Toolbars | Built | Built | Built |
+| Home: the rail | Left: Documents, Projects, Templates; Archive and your picture at the foot. Your picture opens Survey's account menu: picture, name and email on top, then one row per place with its icon (Settings / Account, Connected Storage, Sign out). | Built | Built (KAL-917) | Built (KAL-917). Plot's Blocks and Typicals are tabs on its Templates page, beside Job templates. |
+| Get the desktop app (KAL-993) | The account menu, after Connected Storage, in a computer's browser only. It opens `/desktop-app.html`. | Built | Built | Built |
+| Home: make one | A "New" button at the top of each list card (New project, New template) | Built | New project (KAL-917) | New project, New template (KAL-917). A Block or Typical is still made inside a job. |
+| App switch (Survey / Walkthru / Plot tabs) | None, in any app (owner 2026-12-08, KAL-917). An app's own links to another app stay where the work goes there (Send to Survey). | None | None | None |
+| Properties panel: opens on a pick, Collapse menu, Pin to side panel | Floats on the right of the viewer; a pick opens it, Collapse menu shuts it until Expand menu, the pin docks it | Nightly flag `properties-panel` | Node side panel | Docked beside a strip of icons at the right edge, as Survey's and Walkthru's right rails (KAL-908, `src/shell/props-fold.ts`). The strip's Properties button opens and shuts it, and is the only Collapse button (owner 2026-12-24: never two); the selection bar's Expand menu opens it; a pick never does. Shut, only the strip shows and the plan takes the room. |
+| Sync status | The dot on your picture (see "Save status" above). No chip of its own. | On the face at the left rail foot; phone: the face at the rail foot | On the face at the left rail foot; phone: the face at the rail foot | On the face at the left rail foot |
+| History | Left rail, at the foot, over your picture. With a panel open, one band across the rail and the panel holds the picture at its left and History at its right. | Built | Built (KAL-999): database triggers write `drawing_history_events` | Built: the steps of this visit, each one a press to go back to |
+| View tools (Page fit, Paper, Grid, Dark pages, Full screen) | The Page fit button on the right rail opens one View card: fit, page layout, then the view buttons | Built: Page fit opens the View card (Fit, Pages, Scroll, then Paper, Thin PDF lines, Page grid, Snapping, Dark pages, Hide marks). Full screen stays on the rail. | Built: Page fit opens the same View card as Survey (Fit, Pages, Scroll, then Paper, Thin PDF lines, Page grid, Dark pages, Hide marks). Snapping shows in it on a phone only. Full screen stays on the rail. | Built (KAL-1001, `src/shell/view-card.ts`): the right strip's View button opens the same card (Fit, Pages, Columns, Scroll, then Paper, Thin PDF lines, Page grid, Dark pages, Hide marks). Full screen stays on the strip. |
+| Page comment (KAL-1001) | Insert tools, before Image, and the Comments panel's +. Shift+N in both apps that have it. | Built. N works too. | Built. N places a Node. | No comments: a mark's Note does that job, listed under Annotations. |
+| Library of saved marks (KAL-1001) | Left rail, after Layers | Built | Built, with no Project tab. Text highlights and links can't be saved. | Blocks and Typicals do that job |
+| Fill in a PDF's form fields (KAL-1001) | On the page itself | Built | Built. Page thumbnails, share links and the phone app don't show what was typed yet. | None: a Plot page is not a PDF form |
+| Template page: lined, grid, dots (KAL-1001) | A page's menu in the Pages panel: "Template page below" | Built | Built. The phone app shows the page without its lines. | None: a new Plot page is a sheet with its title block |
+
+### The Share menu
+
+One order in all three apps (KAL-1001), a thin line between the groups. An app
+leaves out a row it has no use for, never moves one:
+
+1. Share…
+2. Send to Survey, Send to Walkthru, Send to Plot (never the app you are in)
+3. Export PDF…, Print…, then the app's other files (PowerPoint, Excel, Visio…)
+4. Save to OneDrive…, Save to Google Drive…
+5. Download job file (.kvjob)
+
+The word is "Export", never "Download", but for the job file.
+
+- **Share…** opens Document access: people by email with a role, then guest
+  links with an end date and an optional password. In Plot a job is shared
+  through its Project; New project… in that window shares one job on its own.
+- **Send** opens one window: the file, what to send (this document or the whole
+  project; Plot leaves it out, a job is always one document), its Project
+  ("No project" first, then yours, then New project…), Cancel and Send. It says
+  "Sending…" in the button and shows a failure in the window. A file sent with
+  no project is its sender's alone.
+- **Someone who can only view** (an invite as Viewer, or a public link) gets
+  Export PDF… and Print…, and with an invite the other files too. Share, Send
+  and the job file stay with the people who can edit.
+- **Export PDF…** opens one window: which pages, and Annotated, Flattened or
+  Original where the app has them. It ends with the toast "Exported <file>". A copy
+  with marks on a PDF the person brought is `X-annotated.pdf` (Survey,
+  Walkthru); one with no marks, and every Plot file, is `X.pdf`.
+
+### Dialogs
+
+The cover behind a dialog is plain dark with no blur. The card has one line
+round it, never a line and a ring.
+
+### Settings
+
+Settings has the same sections, in the same order, in every app: General
+first (Profile, Appearance, then the account itself), the app's own tool
+settings next, then Connected services, Subscription, Company, Crash reports
+and Privacy. A section an app does not need is left out, not left empty. The
+words for Your data and Delete account, and the seven More help rows, are the
+same in all three. With no account the same menu and Settings open from the
+Guest face, with what this device keeps.
+
+| Survey | Walkthru | Plot |
+| --- | --- | --- |
+| General, Annotations, Connected services, Subscription, Company, Crash reports, Privacy | General, Annotations, Nodes, Capture & Audio, Connected services, Subscription, Company, Crash reports, Privacy | General, Annotations, Connected services, Company, Crash reports, Privacy. Opens from your picture or the File menu's Settings…. No Subscription: Plot has no plans. |
+
+Settings opens as a dialog over Home in every app, 900px wide with one
+fixed height, so it never jumps between sections (KAL-917). Connected
+services lists the Kal Voe account, Microsoft and Google, one row each,
+each with one state and one button: a company's sign-in and its file link
+(OneDrive, Google Drive) are one row, never a "Link" and an "Unlink" for
+the same company at once. Unlink is held back, with the reason in words,
+when that account is the only way to sign in.
+
+## One icon for one thing
+
+Owner, 2026-11-23: one thing has one icon in all three apps, and two things
+never share an icon. Change an icon in one app, change it in all three in the
+same round. Survey's icon wins unless another app's is clearly better.
+
+| Thing | Icon | Survey | Walkthru | Plot |
+| --- | --- | --- | --- | --- |
+| Annotations | A list led by a circle, a square and a triangle | `annotations` in `src/Icons.jsx` | `markups` in `floor-rail-icons.tsx` | `annotations` in `src/shell/icons.ts` |
+| Summary | Three lines and a spark | none | `actions` in `global-workspace-rail.tsx` | none |
+| Pinned tools | Lucide `pin` | Built | `PinIcon` in `pinned-tools-toggle.tsx` | none |
+| Line, Arrow, Polyline, Polygon, Rectangle, Circle, Cloud | Survey's own tool glyphs | Survey's own | `public/survey-icons/tools/` | `src/shell/icons.ts` |
+| Share (with Export) | Lucide `share-2`: three dots joined by two lines | Nightly | Built | `share` in `src/shell/icons.ts` |
+| Expand menu: open the picked thing's full panel on the right | A box with a column of three short lines on its right. The word is "Expand menu" | `expandMenu` in `src/Icons.jsx`, on the selection quick bar and the marker tap card | `ExpandMenuIcon` in `popup-header.tsx`, on the Node pop-up (opens the Node's side panel) | `expandMenu` in `src/shell/icons.ts`, at the end of the selection bar while the panel is shut. The strip's Properties button is `panelRight` |
+| Toolbars | A window with its bar at the top | `ToolbarsGlyph` in `src/components/ToolbarsMenu.jsx` | Survey's own | `toolbars` in `src/shell/icons.ts` |
+| Pages | An open book | `pages` in `src/Icons.jsx` | Survey's own | `pages` in `src/shell/icons.ts` |
+| Get the desktop app | Lucide `monitor-down`: a screen with an arrow down | `monitorDown` in `src/Icons.jsx` | `monitorDown` in `home-icons.tsx` | `sMonitorDown` in `src/shell/icons.ts` |
+| Send to Survey, Send to Walkthru, Send to Plot | The app it goes to: Lucide `clipboard-check` (Survey), `footprints` (Walkthru), `drafting-compass` (Plot) | Words only where its menus show no icons | `walkthrough-card-menu.tsx` (Home card menu), `share-menu-icons.tsx` (Share menu) | To change: Send to Survey and Send to Walkthru in `src/shell/head-menus.ts` still use `share` |
+
+## Shared words
+
+| Walkthru | Plot | Survey | Meaning |
+| --- | --- | --- | --- |
+| Company, My library, Company library | same | same | The account a team shares, and its shared list of Categories. |
+| Template | Template | Template, Module | A reusable set of Categories. Module is Survey only. |
+| Category, Category Type | same | same | A kind of thing (Camera), and an optional kind under it (PTZ). Walkthru's old "Node type" is Category. |
+| Node | Block | Survey Marker | Anything dropped on the plan. Never "Pin" in Walkthru. |
+| Default node | Block with no Category | none | Stays in its own app. Doesn't travel. |
+| Tag | Tag | Tag | The device's name, such as C-1-01. |
+| Annotation | Annotation | Annotation | Drawn marks that aren't devices. |
+| Page | Page | Page | One page of a drawing. |
+| Building, Wing, Floor, Location | same | same | Where a device is. |
+| Media | Media | Media | Photo, Video, Audio recording, Transcript, Note. |
+| | Schedule, Riser | Schedule, Riser (read only) | Made in Plot, read elsewhere. |
+
+App-only words: Keynote, Typical, Layout (Plot). Module, Checklist Item,
+Entity, Counter Pin, Labels, Paper (Survey). Each app's `CONTEXT.md` has its
+full list and the old code names.
+
+## One device, one shared id
+
+A Node, Block or Survey Marker **with a Category** is a tracked device. It
+carries a shared id, its Tag, and Building, Wing, Floor and Location from app
+to app.
+
+The shared id:
+- is the item's own id the first time an app makes it a tracked device;
+- never changes;
+- is kept by every copy, duplicate and import, so one real camera never
+  splits into two;
+- is never written by an Excel import.
+
+| | Shared id | Building, Wing, Floor, Location | Library link | State |
+| --- | --- | --- | --- | --- |
+| Walkthru | `nodes.suite_device_id`, set by a database trigger the first time a node has a Category | Building, Wing and Floor are set per page in `page_locations` and copied onto `nodes.building`, `nodes.wing`, `nodes.floor_label`. Location is per node: `nodes.location`. Apps can't write the copied ones. | Not yet (KAL-593) | Merged (PR 166, KAL-587). The Walkthru tables are also copied into Survey's database under the `walkthru` schema (KAL-579). Check which project the app points at before a database change. |
+| Survey | `suiteId` on the marker record (live-editing doc and `annotation_data`). Old markers fall back to their own id. Code: `src/survey/suiteMarkerFields.js` | `building`, `wing`, `floor`, `location` on the marker | `libraryEntryId`, `libraryTypeEntryId`. Library table: `library_entries` | Merged (PR 1463, KAL-585, KAL-588). The library table goes live with Survey's next production deploy. |
+| Plot | `Device.suiteId` in the `.plt` file | `Sheet.building`, `Sheet.buildingFloor` (already there), plus new `Sheet.wing` and `Device.wing` | `Category.libraryEntryId`, `Block.libraryEntryId` | Being built (KAL-589). Plot's parser drops fields it doesn't know, so it must learn these before any import writes them. |
+
+## Hand-offs
+
+- One shared database: Survey's Supabase Pro project. Survey is the sign-in
+  server for the suite.
+- Inside the shared database, a hand-off writes straight into the Project.
+  The `.kvjob` file (`package.json`, `pages/*.pdf`, `media/*`,
+  `library.json`) is for offline moves and for Plot until it joins.
+- **Walkthru to Survey:** the user picks the Template and Module once. A
+  linked Category in that Module gets the device as a Survey Marker (a dot
+  where sales dropped it) with its checklist. A Category missing from the
+  Module is listed under "Not in this Module" and counted, never dropped.
+  Default nodes stay in the Walkthru tab of the Project.
+- **Plot owns** each device's Tag and spot. Field changes come back to Plot as
+  suggestions the designer accepts or rejects.

@@ -1,0 +1,13 @@
+letters mid-draw: {"tool":"rectangle","cl":{"q":"MDFROOM"}}
+Esc closes the line, draw still there: {"tool":"rectangle","cl":null,"prompt":"Set the other corner"}
+second corner: {"undo":"Undo Draw Rectangle","tool":"select"}
+ro + Space: {"line":{"q":"ro","top":"Rotate"},"tool":"rotate"}
+co + Enter: {"line":{"q":"co","top":"Copy"},"tool":"copy"}
+mi + Space: {"line":{"q":"mi","top":"Mirror"},"tool":"mirror"}
+sc + Space: {"line":{"q":"sc","top":"Scale"},"tool":"scale"}
+dim + Space: {"line":{"q":"dim","top":"Dimension"},"tool":"dimension"}
+pl + Enter: {"line":{"q":"pl","top":"Polyline"},"tool":"polyline"}
+m + Space: {"line":{"q":"m","top":"Move"},"tool":"move"}
+l + Space: {"line":{"q":"l","top":"Line"},"tool":"line"}
+tooltips: ["V","W","H","Z","W","L","PL","A","L","R","C","POL"]
+errors: ["console: Failed to load resource: the server responded with a status of 404 (Not Found)"]

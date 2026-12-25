@@ -1,0 +1,59 @@
+# Survey's zoom and pan feel and suite colours, copied into Plot
+
+`zoomGlide.js`, `elasticEdges.js` and `panMomentum.js` are Survey's own
+files (`src/utils/` in the Survey repo), copied byte for byte (KAL-966).
+Survey holds the one copy of how zoom glides, how it stretches past its
+limits and how a pan flick coasts to rest, so a change made there reaches
+Plot, Walkthru and Survey alike.
+
+`eraserLook.js` (Survey's `src/utils/`) holds the eraser's cursor and the
+band its drag leaves. `src/sheet/erase-look.ts` draws them in Plot.
+
+`inkSmoothing.js` (Survey's `src/utils/`) turns a Pen stroke's samples into a
+smooth curve. `src/document/ink-steady.ts` calls it.
+
+`userColors.js` (Survey's `src/utils/`) and `accountName.js` (Survey's
+`src/home/`) are Home's shared rules: the colour of a person's chip and the
+name the account menu shows. `src/shell/home.ts` reads them.
+
+`kalvoeSharedAuthStorage.js` (Survey's `src/utils/`) writes and reads the
+sign-in Survey, Walkthru and Plot share on kalvoe.com (the chunked
+`kv_sb_auth` cookies). `src/suite/kalvoe-shared-auth-storage.ts` reads it
+with Plot's own old key, `plot.suite.auth`.
+
+`railFootFlip.js` (Survey's `src/sidebar/`) moves the left rail's foot to its
+place under an open panel and back. `src/shell/rail-foot.ts` runs it.
+
+`focusRingSource.js` (Survey's `src/utils/`) decides when the keyboard focus
+ring shows. `src/shell/focus-ring-source.ts` starts it.
+
+`paperOverlays.js`, `thinLines.js`, `pageGrid.js`, `darkPages.js` and `uniformStroke.js` (Survey's
+`src/utils/`) are the View card's Paper, Lines, Grid and Dark. `src/shell/view-looks.ts`
+is the one place Plot reads them, and `src/styles/view-looks.css` draws them on a Page.
+
+`failureWords.js` (Survey's `src/utils/`) turns a raw error into plain words: what
+failed, whose fault it is and what to do. `src/shell/load-failure.ts` puts every
+error message through it.
+
+Home's projects and Library follow Survey's own rules, in the folders they have
+there (KAL-1001): `home/projectNameRules.js` (what a project may be called),
+`home/inviteSendSummary.js` (the words after an invite), `projectAccess/` (who may
+do what), `projectItems/` (the other apps' files and Activity's sentences),
+`teamPlus/teamCsv.js` (the team as a CSV file), `library/` (the shared Categories
+and their offline store) and `utils/searchText.js` (how a search compares words).
+`src/shell/home-project*.ts`, `home-team.ts` and `home-library-page.ts` read them.
+
+`suite-tokens.css` is Survey's `src/styles/suite-tokens.css`: the suite's
+greys, each app's accent and the motion times, made from the tables in
+SUITE-RULES. `src/styles/tokens.css` loads it first and points Plot's own
+names (`--desk`, `--accent`, `--motion-menu`, …) at its `--kv-*` values.
+
+- Never edit the `.js` or `.css` files here. Change them in Survey, then copy them in:
+  `node scripts/sync-survey-feel.mjs ../Survey`.
+- `manifest.json` records Survey's commit and each file's SHA-256. The test
+  `test/survey-feel-mirror.test.ts` fails when a file here differs from it.
+- A nightly GitHub job (`.github/workflows/survey-feel-sync.yml`) copies
+  Survey's newest files, runs Plot's checks and opens a pull request.
+- The `.d.ts` files are Plot's: types for the parts Plot uses.
+- `src/sheet/zoom-glide.ts` is the one place Plot reads the zoom files, and
+  `src/sheet/pan-momentum.ts` the one place it reads `panMomentum.js`.

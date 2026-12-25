@@ -1,0 +1,25 @@
+# Job 131: Lavallette Elementary School, Verkada access control (2026) + LENS 2 and Nyquist paging (2024 design) (ClickUp 86aj0cgzp)
+
+- Job: jobs/Lavallette Elementary School/. Built Nov 14 on lead build 3f8ff280 (gaps checked there). Sources: EDC's AC Visio PDF (8-24-2026), the 2024 ES Visio PDF (LENS + paging + Nyquist list), the Verkada AC calculator, the Nyquist PA calculator and the LENS Quote Tool 7.3. Verkada option only (i-PRO option, scopes and the LENS paging tool not pulled). 24 Pages, job check passes.
+- Built: one aerial-style plan picture holding both floors (stored upside down: flipped with PIL) cut into B01 First Floor and B02 Second Floor (work/plan-f1.pdf, plan-f2.pdf); scale 280 ft across the building (guess). Spots from each page's tag words (AC and ES pages share the picture, ES offset 104 pt). Closets IDF 1 (lactation rm, AC-1..4 + LENS 2), IDF 2 (cafeteria, AC-5..9), Main Office (Nyquist). 7 AD34 doors (A1: existing lock/REX/cabling, new DPI 4460A), 2 TD53 doors as their own controllers (A2), 3 AC42, iPad desk station. LENS 2 + 2 wired lockdown stations + button box + 10 RECT37B (2 exterior). Nyquist head end (V4) + A4060 amp, 7 ceiling, 2 wall baffle, 4 horns, zones Interior / Exterior. Existing door cable types set existing; lock supply by others. Cards, LENS UPS/ACI/paging/phone integrations, C4000-B1 license, PBXI, T1100 by bom add. 5-year licenses.
+- Calculator compare: AC42 3, ACC-BAT-4AH 3, AD34 7, TD53 2, iPad + stand, LIC-AC 7, LIC-TD 2, LIC-TX 1, DPI 4460A 9 match; ACC-AD-BP Plot 7 vs EDC 5. LENSBASE2 1, LENSRECT37B 10, LENSLD1 2, BE1 1 match; NQ-SYSCTRL, E7010, P0100, A4060, HT813 match.
+
+1. FIXED (Nov 14: a LENS-2 base gets no expansion below 100%; past 80% it warns) GAP Plot adds EXP-1-01 beside the LENS-2 for "1 strobe" (head end at 80%): EDC's LENS 2 base runs all 10 strobes with no expansion. Still on 3f8ff280 (the job-127 fix covers an EXP that is placed, not this case).
+2. GAP No library parts for LENS integrations (LENSACI, LENSINTPAG1, LENSINTTEL2) or the LENS UPS + shelf; bom add (same as job 127, still open).
+3. GAP Nyquist C4000 license bundle, PBX integration service and the T1100 admin phone are not bought; V4 names the bundle inside the SYSCTRL row words only. EDC's calc lists NQ-C4000-B1 (and SW updates) as their own lines.
+4. FIXED (Nov 14: the library Nyquist head end UPS row is EDC LENSUPS1500; this job's V4 is its own copy) GAP V4's UPS row prints maker/part "TBD TBD" (patched to LENSUPS1500a).
+5. GAP A TD53 door that is its own controller and reuses the strike pulls new lock power (AL600ULACM + 2 batteries) and new E1/E2/L2/L3/L4 runs; with "reuse lock hardware and cabling" EDC buys none. Had to set the cable types existing and the supply by others by hand.
+6. GAP Setting door cable L existing makes the door-contact legs print no length ("B01 shows no home run") until re-landing; confusing warning for reused cabling.
+7. GAP One picture holding two floors side by side: no "crop this part of the page" on sheet plan, so two cropped PDFs had to be made outside Plot (and the stored-upside-down image flipped).
+8. NOTE ACC-AD-BP: EDC buys 5 backplates for 7 readers (some mullion mounts); Plot buys one per AD34.
+9. NOTE The Nyquist list on the 2024 drawing (A4120, T1000, SPA122, ADT1531, MA SBX7) differs from the 2026 calculator (A4060, T1100, HT813); Plot follows the calculator for the amp and adds the drawing's switch and cabinet.
+
+## Lead thread, Nov 15
+- 6 NOT REPRODUCED: on a copy of the job, `cable edit L --existing no` and then `--existing yes` gives no length warning in `job check`. If it comes back, note the steps that came before it (it may have needed the door landed while L was new).
+- 5 FIXED IN PART (abf68504): a door whose lock rows are all existing keeps its own lock power, so it pulls no lock supply and no lock power runs. On this job, mark the TD53 door's strike row existing (`typical edit <job> A2 --patch '{"parts":[{"key":N,"existing":true}]}'`) and the AL600 and its batteries drop. The E1/E2/L runs still follow their Cable Types, so keep those set existing.
+
+## Confirmed Nov 15 on lead 3da5e1b7 (rebuild thread)
+- A2 strike and REX rows are marked existing: no AL600 and no lock power runs. 23 Pages, check passes. Plot now also buys 2 ACC-IOX-RELAY and 2 ACC-INT-HOOD-1 for the two TD53 doors; the calculator lists neither (design finding: EDC may have left them off).
+
+- 3 FIXED IN PART (6e35c3cb, lead thread Nov 15): a Nyquist controller that is the head end's own lead row (V4 here) now buys the C4000 bundle by zone count (B1 for this job's 2 zones), so the typed NQ-C4000-B1 line can go. A bundle typed under Other Items still stands instead. PBXI and T1100 stay bom adds (job choices, not something Plot can tell from the drawing).
+- 2 FIXED (3b9f57e6, lead thread Nov 15): a new LENS IP or LENS-2 head end now buys LENSUPS1500a + LENSUPSshelf and LENSINTTEL2, LENSINTPAG1 when the job pages, and LENSACI when it has doors, one each per head end. The typed lines on this job still stand (a typed line of the same part wins), so they can go.

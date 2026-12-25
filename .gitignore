@@ -1,4 +1,4 @@
-node_modules/
+node_modules
 dist/
 build/
 .env
@@ -15,3 +15,32 @@ prototype/ref/
 .cursor/skills/impeccable/scripts/bin/
 .cursor/hooks/state/
 .impeccable/
+
+# Hosted demo build (npm run demo:build)
+dist-demo/
+__pycache__/
+*.pyc
+.claude/worktrees/
+
+# Live test site build (npm run site:build)
+dist-site/
+.sweep-site/
+.sweep-site-2/
+.sweep-site-3/
+.sweep-site-4/
+.sweep-site-5/
+.r8/
+.sweep-*.log
+.sweep-jobs/
+docs/ui/control-sweep/last-run.json
+
+# The agent rebuild proof (scripts/agent-rebuild-proof.mjs) keeps its throwaway jobs here with --keep
+.scratch-agent-rebuild/
+.sweep-shard-*
+.sweep-merge.log
+docs/ui/control-sweep/shard-*.json
+.prof-site/
+
+# The plot command bundled into one file (bin/cli-bundle.mjs)
+src/.plot-cli/
+check-walls-shots/

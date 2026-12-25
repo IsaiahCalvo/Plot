@@ -1,0 +1,446 @@
+/* The left rail and its foot, as Survey's (PDFSidebar.jsx, presence.css) and
+   Walkthru's (rail-foot.css): 48px wide, 18px glyphs in 40px rows 4px apart,
+   and at the foot Toolbars, Keyboard shortcuts, then under a line History and
+   your picture (src/shell/rail-foot.ts, KAL-999). */
+
+.icon-rail {
+  /* The band under an open panel: a 24px picture, 8px over and under, a line. */
+  --rail-band: 41px;
+}
+
+/* The panels' buttons. In a short window they close up, then scroll; the foot
+   never moves. */
+.rail-list {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: 4px;
+  min-height: 0;
+  padding: 8px 0;
+  overflow: hidden auto;
+}
+
+.rail-list > :is(.rail-btn, .rail-menu) {
+  flex: 0 1 40px;
+  min-height: 28px;
+}
+
+.rail-list > .rail-menu > .rail-btn {
+  height: 100%;
+}
+
+.icon-rail-foot {
+  flex: none;
+  padding-bottom: 8px;
+}
+
+.rail-toolbars {
+  position: relative;
+}
+
+/* Under the line: History over your picture. */
+.rail-account {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 0;
+  border-top: var(--bd-hairline);
+}
+
+.rail-history-holder {
+  display: inline-flex;
+}
+
+#app .rail-btn.rail-history {
+  width: 28px;
+  height: 28px;
+}
+
+#app .rail-history .ic {
+  width: 16px;
+  height: 16px;
+}
+
+.rail-history-plate {
+  display: inline-grid;
+  place-items: center;
+  box-sizing: border-box;
+  border-radius: 50%;
+}
+
+/* Your picture covers its whole button and its colour is your own, so hover and
+   press are a ring round it (SUITE-RULES). */
+#app .rail-picture {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  color: var(--ink-on-person);
+  font: 600 10px/1 var(--font-ui);
+  cursor: pointer;
+  transition: box-shadow var(--motion-state) var(--ease-out);
+}
+
+@media (hover: hover) {
+  #app .rail-picture:hover {
+    box-shadow: 0 0 0 2px var(--fill-2);
+  }
+}
+
+#app .rail-picture:active {
+  box-shadow: 0 0 0 2px var(--edge);
+  transition-duration: 0s;
+}
+
+#app .rail-picture:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.icon-rail .head-face {
+  --badge-ring: var(--chrome);
+}
+
+/* The account menu and the save card open beside the rail, bottoms level with
+   the picture. */
+.icon-rail .home-profile-menu {
+  top: auto;
+  right: auto;
+  bottom: -2px;
+  left: calc(100% + 18px);
+}
+
+.icon-rail .head-face .save-details {
+  top: auto;
+  right: auto;
+  bottom: -2px;
+  left: calc(100% + 16px);
+  animation-name: home-pop-in-up;
+}
+
+/* --- a panel open: one band across the rail and the panel ------------------ */
+
+@media (min-width: 1280px) {
+  .desk-stack:not(.is-phone) .icon-rail:has(+ .left-panel:not([hidden])) {
+    padding-bottom: var(--rail-band);
+  }
+
+  .desk-stack:not(.is-phone) .icon-rail + .left-panel {
+    box-sizing: border-box;
+    padding-bottom: 41px;
+  }
+
+  /* The band's plate under the panel slides with it. */
+  .desk-stack:not(.is-phone) .icon-rail + .left-panel::after {
+    content: "";
+    position: absolute;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    height: 40px;
+    border-top: var(--bd-hairline);
+    pointer-events: none;
+  }
+
+  .desk-stack:not(.is-phone) .icon-rail:has(+ .left-panel:not([hidden])) .rail-account {
+    position: absolute;
+    bottom: 0;
+    left: 0;
+    flex-direction: row-reverse;
+    justify-content: space-between;
+    box-sizing: border-box;
+    width: calc(var(--w-rail-strip) + var(--w-left-rail));
+    height: var(--rail-band);
+    padding: 0 12px;
+    pointer-events: none;
+  }
+
+  .icon-rail:has(+ .left-panel:not([hidden])) .rail-account > * {
+    pointer-events: auto;
+  }
+
+  #app .icon-rail:has(+ .left-panel:not([hidden])) .rail-btn.rail-history {
+    width: 24px;
+    height: 24px;
+  }
+
+  .icon-rail:has(+ .left-panel:not([hidden])) .rail-history-plate {
+    width: 24px;
+    height: 24px;
+    border: 1px solid var(--hairline-mid);
+    background: var(--panel);
+    transition: background-color var(--motion-state) var(--ease-out);
+  }
+
+  #app .icon-rail:has(+ .left-panel:not([hidden])) .rail-history .ic {
+    width: 14px;
+    height: 14px;
+  }
+
+  @media (hover: hover) {
+    .icon-rail:has(+ .left-panel:not([hidden])) .rail-history:hover > .rail-history-plate {
+      background: var(--fill);
+    }
+  }
+
+  .icon-rail:has(+ .left-panel:not([hidden])) .rail-history:active > .rail-history-plate {
+    background: var(--pressed);
+    transition-duration: 0s;
+  }
+
+  /* Over the panel, the menus open upward from the picture. */
+  .icon-rail:has(+ .left-panel:not([hidden])) .home-profile-menu {
+    bottom: calc(100% + 12px);
+    left: 0;
+  }
+
+  .icon-rail:has(+ .left-panel:not([hidden])) .head-face .save-details {
+    bottom: calc(100% + 18px);
+    left: -14px;
+  }
+}
+
+/* --- the Toolbars card (Survey's ToolbarsMenu.jsx, RailFlyout.css) --------- */
+
+.popover.toolbars-card {
+  box-sizing: border-box;
+  width: 260px;
+  padding: 7px;
+  border: 0;
+  border-radius: 8px;
+  background: var(--panel);
+  box-shadow: var(--shadow-popover);
+  color: var(--ink);
+  cursor: default;
+}
+
+.toolbars-title {
+  display: flex;
+  align-items: center;
+  min-height: 32px;
+  margin-bottom: 2px;
+  padding: 0 10px;
+  font: 600 13px/18px var(--font-ui);
+}
+
+.toolbars-switches {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 4px 10px 10px;
+}
+
+#app .toolbars-switch {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--ink);
+  text-align: left;
+  cursor: pointer;
+}
+
+#app .toolbars-switch[hidden] {
+  display: none;
+}
+
+.toolbars-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  font: 400 13px/18px var(--font-ui);
+}
+
+.toolbars-sub,
+.toolbars-hint {
+  color: var(--ink-muted);
+  font: 400 12px/16px var(--font-ui);
+}
+
+.toolbars-hint {
+  margin: 4px 0 0;
+}
+
+.toolbars-knob {
+  position: relative;
+  box-sizing: border-box;
+  flex: none;
+  width: 28px;
+  height: 16px;
+  border-radius: 999px;
+  background: var(--fill-2);
+  box-shadow: inset 0 0 0 1px var(--edge);
+  transition: background-color var(--motion-state) var(--ease-out), box-shadow var(--motion-state) var(--ease-out);
+}
+
+.toolbars-knob::after {
+  content: "";
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: var(--ink);
+  transition: transform var(--motion-state) var(--ease-out);
+}
+
+.toolbars-switch[aria-checked="true"] .toolbars-knob {
+  background: var(--accent);
+  box-shadow: none;
+}
+
+.toolbars-switch[aria-checked="true"] .toolbars-knob::after {
+  background: var(--ink-inverse);
+  transform: translateX(12px);
+}
+
+@media (hover: hover) {
+  .toolbars-switch:hover .toolbars-knob {
+    box-shadow: inset 0 0 0 1px var(--ink-muted);
+  }
+
+  .toolbars-switch[aria-checked="true"]:hover .toolbars-knob {
+    background: var(--accent-hover);
+    box-shadow: none;
+  }
+}
+
+.toolbars-switch:active .toolbars-knob {
+  background: var(--pressed);
+  transition: none;
+}
+
+.toolbars-switch[aria-checked="true"]:active .toolbars-knob {
+  background: var(--accent-press);
+}
+
+.toolbars-workspaces {
+  padding-top: 6px;
+  border-top: 1px solid var(--hairline-mid);
+}
+
+.toolbars-section {
+  padding: 2px 10px 4px;
+  color: var(--ink-muted);
+  font: 600 11px/16px var(--font-ui);
+}
+
+.toolbars-workspaces > .toolbars-hint {
+  margin: 0;
+  padding: 0 10px;
+}
+
+.toolbars-workspace {
+  display: flex;
+  align-items: center;
+}
+
+#app .toolbars-workspace-row {
+  display: flex;
+  flex: 1 1 auto;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-width: 0;
+  min-height: 32px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--ink-body);
+  font: 400 13px/16px var(--font-ui);
+  text-align: left;
+  cursor: pointer;
+}
+
+.toolbars-workspace-row > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.toolbars-workspace-row > .ic {
+  color: var(--accent);
+}
+
+#app .toolbars-workspace-delete {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 22px;
+  height: 22px;
+  margin-right: 4px;
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--ink-body);
+  cursor: pointer;
+}
+
+@media (hover: hover) {
+  #app :is(.toolbars-workspace-row, .toolbars-workspace-delete):hover {
+    background: var(--fill);
+    color: var(--ink);
+  }
+}
+
+.toolbars-save {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  padding: 6px 10px 4px;
+}
+
+#app .toolbars-save > input {
+  box-sizing: border-box;
+  margin: 0;
+  flex: 1 1 auto;
+  min-width: 0;
+  height: 26px;
+  padding: 0 8px;
+  border: 1px solid var(--edge);
+  border-radius: 6px;
+  background: transparent;
+  color: var(--ink);
+  font: 400 12px/16px var(--font-ui);
+}
+
+#app .toolbars-save > button {
+  flex: none;
+  min-height: 0;
+  margin: 0;
+  height: 26px;
+  padding: 0 10px;
+  border: 1px solid var(--edge);
+  border-radius: 6px;
+  background: var(--panel);
+  color: var(--ink);
+  font: 400 12px/16px var(--font-ui);
+  cursor: pointer;
+}
+
+#app .toolbars-save > button:disabled {
+  color: var(--ink-off);
+  cursor: not-allowed;
+}
+
+@media (hover: hover) {
+  #app .toolbars-save > button:not(:disabled):hover {
+    background: var(--fill);
+  }
+}

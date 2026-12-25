@@ -1,11 +1,13 @@
+import { launchChromium } from "./launch-chromium.ts";
 import { spawn, type ChildProcess } from "node:child_process";
 import { mkdtempSync } from "node:fs";
 import { createServer } from "node:net";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { chromium, type Browser, type Page } from "playwright";
-import { STRIP_FIELD_ORDER } from "../src/sheet/title-block-layout.ts";
+import { type Browser, type Page } from "playwright";
+import { JOB_NUMBER_FIELD, STRIP_FIELD_ORDER } from "../src/sheet/title-block-layout.ts";
+import { openApp, warmApp } from "./walk-page.ts";
 
 /**
  * §6.6's acceptance recipe, run in a real browser at both widths.
@@ -77,7 +79,7 @@ async function startServer(): Promise<Server> {
     child = null;
   };
   try {
-    await waitForApi(baseUrl, 60_000);
+    await waitForApi(baseUrl, 180_000);
   } catch (error) {
     await stop();
     throw error;
@@ -85,23 +87,23 @@ async function startServer(): Promise<Server> {
   return { baseUrl, stop };
 }
 
-/** A Sheet with every field filled, including §6.6's 65-character description. */
+/**
+ * A Sheet with every field filled, including §6.6's 65-character description.
+ *
+ * The page is a new tab, so its sessionStorage is already empty: one load, to
+ * the app's own booted mark and with no clock of its own. Two loads under
+ * `goto(networkidle)`'s 30 s clock is what failed the desktop half on a
+ * loaded machine, since it paid for Vite's first build of every module.
+ */
 async function openFilledSheet(page: Page, baseUrl: string): Promise<void> {
-  await page.goto(baseUrl, { waitUntil: "networkidle" });
-  await page.evaluate(() => sessionStorage.clear());
-  await page.reload({ waitUntil: "networkidle" });
+  await openApp(page, baseUrl);
   await page.waitForSelector("[data-desk='empty']");
   await page.click("[data-empty-create]");
+  await page.click("[data-home-blank]");
   await page.fill("#job-folder", `w4-pixels-${Date.now()}`);
   await page.fill("#project-name", "Woodland Park Public Library");
   await page.click("#create");
-  await page.waitForTimeout(500);
-  const addSheet = '[data-add-sheet="B"] >> visible=true';
-  if ((await page.locator(addSheet).count()) === 0) {
-    await page.locator('[data-toggle-chrome="sheets"] >> visible=true').first().click();
-    await page.waitForTimeout(200);
-  }
-  await page.locator(addSheet).first().click();
+  // A new Project opens on its first Sheet (workflow audit 14).
   await page.waitForSelector("[data-desk='sheet']");
   await page.waitForTimeout(400);
 
@@ -122,8 +124,7 @@ async function openFilledSheet(page: Page, baseUrl: string): Promise<void> {
   await page.fill('.title-edit [data-tb-rev-row="0"][data-tb-rev-col="description"]', "Issued for permit");
   await page.fill('.title-edit [data-tb-rev-row="0"][data-tb-rev-col="by"]', "IC");
   await page.keyboard.press("Escape");
-  await page.waitForTimeout(400);
-  expect(await page.locator(".title-strip.is-editing").count()).toBe(0);
+  await page.waitForSelector(".title-strip.is-editing", { state: "detached" });
 }
 
 let browser: Browser;
@@ -131,8 +132,9 @@ let server: Server;
 
 beforeAll(async () => {
   server = await startServer();
-  browser = await chromium.launch();
-}, 120_000);
+  browser = await launchChromium();
+  await warmApp(browser, server.baseUrl);
+}, 240_000);
 
 afterAll(async () => {
   await browser?.close();
@@ -227,6 +229,10 @@ async function shotStrip(page: Page, clip: Box): Promise<string> {
   });
   const buffer = await page.screenshot({
     clip: { x: clip.x, y: clip.y, width: clip.width, height: clip.height },
+  });
+  // Leaving the mode no longer repaints the desk, so the marks would outlive the shot.
+  await page.evaluate(() => {
+    for (const el of document.querySelectorAll("[data-w4-shot-hidden]")) el.removeAttribute("data-w4-shot-hidden");
   });
   return buffer.toString("base64");
 }
@@ -324,13 +330,18 @@ describe.each(VIEWPORTS)("title block editing at $name", ({ width, height }) => 
 
   beforeAll(async () => {
     page = await browser.newPage({ viewport: { width, height } });
+    // Plot's slides and fades stop for reduced motion (tokens.css, dialog-fade.ts), and CSS
+    // transitions are cut too: a shot taken while one is still running read as the words moving.
+    await page.emulateMedia({ reducedMotion: "reduce" });
     await openFilledSheet(page, server.baseUrl);
     await page.addStyleTag({
       content:
-        "*, *::before, *::after { caret-color: transparent !important; } [data-w4-shot-hidden] { visibility: hidden !important; }",
+        "*, *::before, *::after { caret-color: transparent !important; transition: none !important; animation: none !important; } [data-w4-shot-hidden] { visibility: hidden !important; }" +
+        // The mode's blue edge is meant to change (title-block-expand.css); this diff guards the words.
+        " .title-strip .tb-main, .title-strip .tb-brand { outline: none !important; } .title-strip .tb-ring { stroke: currentColor !important; }",
     });
     await revealStrip(page);
-  }, 180_000);
+  }, 240_000);
 
   afterAll(async () => {
     await page?.close();
@@ -354,7 +365,13 @@ describe.each(VIEWPORTS)("title block editing at $name", ({ width, height }) => 
     await toView();
     const view = await measure(page);
     await enterEdit();
-    const edit = await measure(page);
+    const measured = await measure(page);
+    // The mode adds one field the view does not have: the place to type a first job number,
+    // which takes no room and paints nothing until he is in it (title-block-job-line.ts).
+    const hadJob = view.fields.some((field) => field.name === JOB_NUMBER_FIELD.name);
+    const added = measured.fields.filter((field) => field.name === JOB_NUMBER_FIELD.name);
+    expect(added).toHaveLength(1);
+    const edit = { ...measured, fields: measured.fields.filter((field) => hadJob || field.name !== JOB_NUMBER_FIELD.name) };
 
     expect(edit.fields.map((field) => field.name)).toEqual(view.fields.map((field) => field.name));
     for (const [index, before] of view.fields.entries()) {
@@ -435,7 +452,8 @@ describe.each(VIEWPORTS)("title block editing at $name", ({ width, height }) => 
     // strip. The rule underneath the number is what this asserts: the whole diff
     // is one underline on the field he is typing in, thickness and antialiasing
     // included, and nothing else in the strip moved.
-    const underline = 4 * Math.ceil(Math.max(active?.width ?? 0, active?.height ?? 0));
+    // Plus the antialiased pixels at its two ends when the strip lands on a fractional px (it sits 0.05 in from the paper's edge since the 11x17 sizes, 2026-10-04).
+    const underline = 4 * Math.ceil(Math.max(active?.width ?? 0, active?.height ?? 0)) + 4;
     expect(entering.differing, `${entering.differing} pixels changed, an underline is ${underline}`).toBeLessThanOrEqual(
       underline,
     );
@@ -456,6 +474,10 @@ describe.each(VIEWPORTS)("title block editing at $name", ({ width, height }) => 
       }
       const view = desk.getBoundingClientRect();
       const away = strip.getBoundingClientRect();
+      // The empty-Viewport card sits over the Viewport without being inside it,
+      // and a double-click there enters the Viewport by its box: stay off the box.
+      const frame = document.querySelector("[data-viewport]")?.getBoundingClientRect();
+      const onFrame = (x: number, y: number): boolean => Boolean(frame && x >= frame.left && x <= frame.right && y >= frame.top && y <= frame.bottom);
       for (let down = 0.1; down < 0.95; down += 0.1) {
         for (let across = 0.5; across > 0.05; across -= 0.05) {
           const x = Math.round(view.left + view.width * across);
@@ -467,6 +489,7 @@ describe.each(VIEWPORTS)("title block editing at $name", ({ width, height }) => 
             hit?.closest(".desk") &&
             !hit.closest("[data-title-block]") &&
             !hit.closest("[data-viewport]") &&
+            !onFrame(x, y) &&
             x < away.left - 8
           ) {
             return { x, y };
@@ -479,7 +502,7 @@ describe.each(VIEWPORTS)("title block editing at $name", ({ width, height }) => 
     for (const exit of ["dblclick-outside", "click-outside", "escape", "enter"] as const) {
       await toView();
       await enterEdit();
-      expect((await measure(page)).focus, exit).toBe("titleBlock");
+      await expect.poll(async () => (await measure(page)).focus, { timeout: 5000, interval: 100, message: exit }).toBe("titleBlock");
       if (exit === "dblclick-outside") {
         await page.mouse.dblclick(outside.x, outside.y);
       } else if (exit === "click-outside") {
@@ -489,8 +512,9 @@ describe.each(VIEWPORTS)("title block editing at $name", ({ width, height }) => 
       } else {
         await page.keyboard.press("Enter");
       }
-      await page.waitForTimeout(350);
-      expect((await measure(page)).focus, exit).toBe("sheet");
+      // Asked until the desk says so, not once after a fixed wait: with every test file running at once the
+      // repaint that leaves the mode can land later than 350 ms, and this failed only in the full suite.
+      await expect.poll(async () => (await measure(page)).focus, { timeout: 5000, interval: 100, message: exit }).toBe("sheet");
     }
 
     // §6.3's one-gesture row: the Viewport is the one place outside the strip
@@ -541,13 +565,15 @@ describe.each(VIEWPORTS)("title block editing at $name", ({ width, height }) => 
     await page.waitForTimeout(300);
   }, 90_000);
 
-  it("item 36 — Tab walks the printed reading order and wraps", async () => {
+  it("item 36 — Tab walks the printed reading order, skips computed fields, and wraps", async () => {
     await toView();
     await enterEdit();
-    const order = STRIP_FIELD_ORDER.map((spec) => spec.name);
+    // Workflow audit 11: Tab stops only where he types.
+    // The job number sits under the address, and Tab reaches it there.
+    const order = STRIP_FIELD_ORDER.filter((spec) => spec.kind === "text").flatMap((spec) => (spec.name === "address" ? [spec.name, JOB_NUMBER_FIELD.name] : [spec.name]));
     const visited: string[] = [];
     await page.evaluate(() => {
-      const first = document.querySelector<HTMLElement>('.title-strip.is-editing [data-field]');
+      const first = document.querySelector<HTMLElement>('.title-strip.is-editing [data-field][contenteditable]');
       first?.focus({ preventScroll: true });
     });
     for (let step = 0; step <= order.length; step += 1) {

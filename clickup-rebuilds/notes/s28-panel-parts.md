@@ -1,0 +1,6 @@
+# S28 South Amboy 4: part facts gathered (thread "Fix existing panels and Verkada alarm", Nov 3)
+Waiting on PR #145 (MP1502, Trove1 kit) to merge before building these into panel-layout/catalog.ts.
+
+- MR16IN (Mercury SIO, 16 inputs): 6 x 8 x 1 in; 12-24 VDC, 350 mA max (about 300 mA at 12 V, 220 mA at 24 V); 16 supervised/unsupervised inputs + tamper + power; 2 Form C relays 5 A at 28 VDC; RS-485 2-wire to the controller, 4000 ft Belden 9841. Source: knowledge.blub0x.com Mercury_MR16IN_Serial_IO_Controller.
+- LP1501 (Mercury, 1 door): 5.5 x 2.75 x 0.96 in bare (5.5 x 3.63 x 1.33 with bracket); PoE 802.3af 12.95 W or 12 VDC 900 mA; 12 VDC 650 mA out shared by reader and AUX; reader 180 mA max; 2 TTL readers or 1 RS-485 (2 readers); 2 supervised inputs + tamper; 2 Form C relays 2 A at 30 VDC; up to 8 SIOs downstream. Source: knowledge.blub0x.com Mercury_EP1501_Intelligent_Controller.
+- Altronix T2MK7F8 (Trove2 kit): Trove2 27.25 x 21.75 x 6.5 in, 40.1 lb; TM2 backplane; eFlow104NB 24 VDC 10 A (+1 A aux); VR6 24->12 VDC 6 A; ACM8 eight fused 24 VDC Form C outputs 2.5 A; PDS8 eight fused outputs 12/24 VDC 3 A; Mercury boards for up to 8 doors; two 12 V 12 Ah fit; 120 VAC 4.5 A max, 6.3 A fuse. Source: altronix.com/products/T2MK7F8. i-PRO kit = T2MK7F8MC (MonitorCast).

@@ -1,0 +1,5 @@
+typed: {"fieldName":"drawingTitle","before":"Sheet B1","after":"Sheet B1ABCDE","undo":"Undo Edit the title block"}
+Ctrl+Z presses to take back ABCDE: 1
+title after undo: {"now":"Sheet B1","redo":"Redo Edit the title block"}
+two fields edited, undo steps: 1
+errors: ["console: Failed to load resource: the server responded with a status of 404 (Not Found)"]

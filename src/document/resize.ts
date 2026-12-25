@@ -1,5 +1,5 @@
 import type { Device } from "./device.ts";
-import { isLayerLocked } from "./layers.ts";
+import { isLayerLocked, isDeviceLocked } from "./layers.ts";
 import { requireSize, scaleShape, type Shape } from "./shapes.ts";
 import type { Sheet } from "./sheet.ts";
 
@@ -8,10 +8,10 @@ export const MAX_RESIZE_RATIO = 40;
 
 function requireRatio(ratio: number): number {
   if (typeof ratio !== "number" || !Number.isFinite(ratio)) {
-    throw new Error("Resize ratio is invalid");
+    throw new Error("Type a resize ratio");
   }
   if (ratio <= 0) {
-    throw new Error("Resize ratio must be greater than zero");
+    throw new Error("Type a resize ratio above 0");
   }
   if (ratio < MIN_RESIZE_RATIO) {
     throw new Error("Resize ratio is too small");
@@ -28,23 +28,26 @@ export function resizeDeviceOn(input: {
   deviceId: string;
   widthIn: number;
   heightIn: number;
+  /** Where its center goes: a corner drag holds the far corner still (Survey), so the center moves. */
+  center?: { xIn: number; yIn: number };
 }): Device[] {
   const current = input.devices.find((device) => device.id === input.deviceId);
   if (!current) {
-    throw new Error("That Device is not in this Project");
+    throw new Error("That Block is not in this Project");
   }
   if (current.placement.kind !== "placed" || current.placement.sheetId !== input.sheet.id) {
-    throw new Error("Resize a Device that is on this Sheet");
+    throw new Error("Resize a Block that is on this Page");
   }
   if (isLayerLocked(input.sheet.layerStates, current.layerId)) {
-    throw new Error("That Layer is locked on this Sheet");
+    throw new Error("That Layer is locked on this Page");
   }
-  const size = requireSize(input.widthIn, input.heightIn, "Device");
+  const size = requireSize(input.widthIn, input.heightIn, "Block");
   return input.devices.map((device) => {
     if (device.id !== current.id || device.placement.kind !== "placed") {
       return device;
     }
-    return { ...device, placement: { ...device.placement, widthIn: size.widthIn, heightIn: size.heightIn } };
+    const at = input.center ? { xIn: input.center.xIn, yIn: input.center.yIn } : {};
+    return { ...device, sizeOverride: true as const, placement: { ...device.placement, ...at, widthIn: size.widthIn, heightIn: size.heightIn } };
   });
 }
 
@@ -62,13 +65,13 @@ export function resizeBlockOnSheetOn(input: {
       return device;
     }
     found = true;
-    if (isLayerLocked(input.sheet.layerStates, device.layerId)) {
-      throw new Error("That Layer is locked on this Sheet");
+    if (isDeviceLocked(input.sheet.layerStates, device)) {
+      throw new Error("That Layer is locked on this Page");
     }
-    return { ...device, placement: { ...device.placement, widthIn: size.widthIn, heightIn: size.heightIn } };
+    return { ...device, sizeOverride: true as const, placement: { ...device.placement, widthIn: size.widthIn, heightIn: size.heightIn } };
   });
   if (!found) {
-    throw new Error("That Block has no drop on this Sheet");
+    throw new Error("That Block has no drop on this Page");
   }
   return next;
 }
@@ -83,17 +86,17 @@ export function resizeSheetByRatioOn(input: {
     if (device.placement.kind !== "placed" || device.placement.sheetId !== input.sheet.id) {
       return device;
     }
-    if (isLayerLocked(input.sheet.layerStates, device.layerId)) {
-      throw new Error("That Layer is locked on this Sheet");
+    if (isDeviceLocked(input.sheet.layerStates, device)) {
+      throw new Error("That Layer is locked on this Page");
     }
     const widthIn = device.placement.widthIn * ratio;
     const heightIn = device.placement.heightIn * ratio;
-    const size = requireSize(widthIn, heightIn, "Device");
-    return { ...device, placement: { ...device.placement, widthIn: size.widthIn, heightIn: size.heightIn } };
+    const size = requireSize(widthIn, heightIn, "Block");
+    return { ...device, sizeOverride: true as const, placement: { ...device.placement, widthIn: size.widthIn, heightIn: size.heightIn } };
   });
   const shapes: Shape[] = input.sheet.shapes.map((shape) => {
     if (isLayerLocked(input.sheet.layerStates, shape.layerId)) {
-      throw new Error("That Layer is locked on this Sheet");
+      throw new Error("That Layer is locked on this Page");
     }
     return scaleShape(shape, ratio);
   });

@@ -24,3 +24,7 @@ Walls are not a downloaded picture. A wall is two parallel lines with a thicknes
 ## How it lands in the app
 
 One stencil rail. Categories: Devices (Visio), Network (draw.io), Furniture (draw.io floorplan), Openings (doors and windows). Drop on the sheet like a Block. Walls are a tool in the bottom dock, not a stencil.
+
+## Shipped
+
+The Stencil's Libraries tab ships the draw.io Floorplan and draw.io Rack sets. Source, licence, author and what was skipped: `docs/research/symbol-library-sources.md`.

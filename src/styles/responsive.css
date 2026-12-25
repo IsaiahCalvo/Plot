@@ -11,7 +11,16 @@
  * overrides were off.
  */
 
-@media (max-width: 767px) {
+/* A finger needs 44px: every dialog's buttons, the Export rows, and the DXF preview's Fit and tick box (issue 738). */
+@media (pointer: coarse) {
+  .dialog-backdrop .dialog :is(.dialog-actions button, .export-menu-list .menu-item, .dxp-fit, .dxp-check) {
+    min-height: 44px;
+  }
+
+  .dialog-backdrop .dxp-fit { min-width: 44px; }
+}
+
+@media (max-width: 767px), (max-device-width: 599px), (max-device-height: 599px) {
   /* A tag column that stays put while the rest of a wide Schedule scrolls. */
   .schedule-table {
     min-width: 22rem;
@@ -60,13 +69,6 @@
   .dialog .floor-field,
   .dialog .floor-field input {
     width: 100%;
-  }
-
-  /* A context menu spans the phone rather than hanging off the side of it. */
-  .context-menu {
-    left: var(--sp-2) !important;
-    right: var(--sp-2);
-    max-width: none;
   }
 
   .calibrate-range input[data-calibrate-from],

@@ -1,7 +1,7 @@
 import { existsSync } from "node:fs";
 import { homedir } from "node:os";
 import path from "node:path";
-import { validatePlotName } from "./names.ts";
+import { PLOT_FILE_NAME_MAX, validateJobFolderName, validatePlotName } from "./names.ts";
 
 export const INTENDED_JOBS_ROOT =
   "C:\\Users\\icalvo\\OneDrive - Eastern DataComm, LLC\\Documents\\Projects";
@@ -28,14 +28,17 @@ export function sanitizeFileName(name: string): string {
 }
 
 export function assertSafeRelativeName(name: string, label: string): string {
-  return validatePlotName(name, label);
+  if (label === "Job folder") return validateJobFolderName(name);
+  // A file is the job's name and Plot's own ending. Held to the job's 80 letters, a long-named job never saved
+  // again, and its issued PDF never reached the job folder.
+  return validatePlotName(name, label, PLOT_FILE_NAME_MAX);
 }
 
 export function resolveUnderRoot(root: string, relativePath: string): string {
   const rootResolved = path.resolve(root);
   const resolved = path.resolve(rootResolved, relativePath);
   if (resolved !== rootResolved && !resolved.startsWith(`${rootResolved}${path.sep}`)) {
-    throw new Error("Path is outside the jobs root");
+    throw new Error(`That path is outside the jobs folder. Copy or save the file inside "${rootResolved}" and try again.`);
   }
   return resolved;
 }

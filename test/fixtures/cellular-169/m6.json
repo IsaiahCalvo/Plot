@@ -1,0 +1,112 @@
+{
+ "code": "M6",
+ "title": "Miscellaneous Type M6 Layout and Wiring",
+ "subtitle": "Wall Panel Antenna, End of Run",
+ "font": "arial",
+ "leadPart": "DM1",
+ "context": {
+  "kind": "elev",
+  "ceilingIn": 240,
+  "views": [
+   {
+    "caption": "Wall Section - Wall Panel Antenna, End of Run",
+    "mount": "section",
+    "widthIn": 96,
+    "ceilingIn": 240,
+    "roofIn": 264,
+    "scale": 0.020833333333333332,
+    "parts": [
+     "DM1"
+    ],
+    "at": {
+     "DM1": 48
+    },
+    "runs": []
+   }
+  ]
+ },
+ "labelLegend": [
+  "Cable Label:",
+  "yy-Floor Number",
+  "zz-Device Number"
+ ],
+ "parts": [
+  {
+   "id": "DM1",
+   "kind": "serverAntenna",
+   "label": "Wall Panel Antenna",
+   "keyText": "WilsonPro, Wall Mount Panel Antenna, 700-2700 MHz, 50 Ohm, N-Female, 311135",
+   "productId": "WilsonPro 311135",
+   "stencil": {
+    "model": "wilson/304412",
+    "view": "side"
+   },
+   "size": {
+    "w": 7.6,
+    "h": 7.6,
+    "d": 2
+   },
+   "mount": {
+    "heightIn": 180,
+    "ref": "floor"
+   },
+   "slot": "wall",
+   "face": "entry",
+   "terminals": [
+    {
+     "jack": "n",
+     "name": "N",
+     "text": "N-FEMALE",
+     "role": "data"
+    }
+   ],
+   "byOthers": false
+  }
+ ],
+ "cables": [
+  {
+   "id": "IN",
+   "code": "J2",
+   "connector": "none",
+   "conductors": [],
+   "from": "DM1",
+   "label": "IN-yy-zz",
+   "home": "From the Run's Last Tap THRU"
+  }
+ ],
+ "avLines": [
+  {
+   "cable": "IN",
+   "drops": [
+    {
+     "part": "DM1",
+     "lands": [
+      "N"
+     ]
+    }
+   ]
+  }
+ ],
+ "deviceOrder": [
+  "DM1"
+ ],
+ "notes": {
+  "heading": "Notes:",
+  "paragraphs": [
+   "1. Coax J2: 1/2 in heliax, N connectors.",
+   "2. Last antenna on its run: no tap.",
+   "3. Panel high on the wall (about 15 ft in a gym or the atrium), aimed across the room."
+  ]
+ },
+ "cableLabelRule": "IN-yy-zz",
+ "defaultCable": "J2",
+ "rows": [
+  {
+   "key": 1,
+   "words": "WilsonPro, Wall Mount Panel Antenna, 700-2700 MHz, 50 Ohm, N-Female, 311135",
+   "maker": "WilsonPro",
+   "partNumber": "311135",
+   "description": "Wall Mount Panel Antenna, 700-2700 MHz, 50 Ohm, N-Female"
+  }
+ ]
+}

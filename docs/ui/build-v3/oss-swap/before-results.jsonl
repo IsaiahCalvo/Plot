@@ -1,0 +1,31 @@
+{"label":"before","check":"tooltip-top-1440","ok":false,"tip":{"left":534,"top":4,"right":679,"bottom":32,"inside":true},"covers":true}
+{"label":"before","check":"tooltip-right-1440","ok":false,"tip":{"left":1284,"top":360,"right":1436,"bottom":388,"inside":true},"covers":true}
+{"label":"before","check":"corner-menu-1440","ok":true,"at":{"x":1044,"y":747},"menu":{"left":1046,"top":572,"right":1226,"bottom":892,"inside":true}}
+{"label":"before","check":"modal-trap-1440","ok":false,"escapedCount":8,"escapedTo":["body","button.rail-btn","body"],"closed":true}
+{"label":"before","check":"excel-paste-1440","ok":false,"first3":["\"Lobby dome","north wall\"","Mount at 8\" AFF"]}
+{"label":"before","check":"excel-paste-undo-1440","ok":true,"first3":["","",""]}
+{"label":"before","check":"excel-paste-redo-1440","ok":true,"first3":["\"Lobby dome","north wall\"","Mount at 8\" AFF"]}
+{"label":"before","check":"excel-paste-empty-1440","ok":true,"errors":[]}
+{"label":"before","check":"import-xlsx","ok":false,"toast":"Excel needs a Tag column","dialog":"","first4":["\"Lobby dome","north wall\"","Mount at 8\" AFF",""],"errors":[]}
+{"label":"before","check":"import-xls","ok":false,"toast":"invalid zip data","dialog":"","first4":["\"Lobby dome","north wall\"","Mount at 8\" AFF",""],"errors":[]}
+{"label":"before","check":"import-csv","ok":false,"toast":"invalid zip data","dialog":"","first4":["\"Lobby dome","north wall\"","Mount at 8\" AFF",""],"errors":[]}
+{"label":"before","check":"reload-mid-edit","ok":true,"before":["\"Lobby dome","north wall\""],"after":["\"Lobby dome","north wall\""]}
+{"label":"before","check":"tooltip-top-1024","ok":false,"tip":{"left":368,"top":4,"right":513,"bottom":32,"inside":true},"covers":true}
+{"label":"before","check":"tooltip-right-1024","ok":false,"tip":{"left":868,"top":307,"right":1020,"bottom":335,"inside":true},"covers":true}
+{"label":"before","check":"corner-menu-1024","ok":true,"at":{"x":905,"y":631},"menu":{"left":727,"top":440,"right":907,"bottom":760,"inside":true}}
+{"label":"before","check":"modal-trap-1024","ok":false,"escapedCount":8,"escapedTo":["body","button.rail-btn","body"],"closed":true}
+{"label":"before","check":"excel-paste-1024","ok":false,"first3":["\"Lobby dome","north wall\"","Mount at 8\" AFF"]}
+{"label":"before","check":"excel-paste-undo-1024","ok":true,"first3":["","",""]}
+{"label":"before","check":"excel-paste-redo-1024","ok":true,"first3":["\"Lobby dome","north wall\"","Mount at 8\" AFF"]}
+{"label":"before","check":"excel-paste-empty-1024","ok":true,"errors":[]}
+{"label":"before","check":"tooltip-top-390","ok":false,"tip":{"left":114,"top":4,"right":259,"bottom":32,"inside":true},"covers":true}
+{"label":"before","check":"tooltip-right-390","ok":false,"tip":{"left":234,"top":338,"right":386,"bottom":366,"inside":true},"covers":true}
+{"label":"before","check":"corner-menu-390","ok":true,"at":{"x":370,"y":516},"menu":{"left":192,"top":460,"right":372,"bottom":780,"inside":true}}
+{"label":"before","check":"modal-trap-390","ok":false,"escapedCount":8,"escapedTo":["body","button.phone-chip","body"],"closed":true}
+{"label":"before","check":"excel-paste-390","ok":false,"first3":["","",""]}
+{"label":"before","check":"excel-paste-undo-390","ok":true,"first3":["","",""]}
+{"label":"before","check":"excel-paste-redo-390","ok":true,"first3":["","",""]}
+{"label":"before","check":"excel-paste-empty-390","ok":false,"errors":["Cannot read properties of undefined (reading 'length')"]}
+{"label":"before","check":"card-paste-390","ok":false,"pasteLetThrough":false}
+{"label":"before","check":"modal-trap-keys","ok":false,"escapedCount":8,"escapedTo":["body","button.rail-btn","body"],"closed":true}
+{"label":"before","checks":30,"failed":["tooltip-top-1440","tooltip-right-1440","modal-trap-1440","excel-paste-1440","import-xlsx","import-xls","import-csv","tooltip-top-1024","tooltip-right-1024","modal-trap-1024","excel-paste-1024","tooltip-top-390","tooltip-right-390","modal-trap-390","excel-paste-390","excel-paste-empty-390","card-paste-390","modal-trap-keys"]}

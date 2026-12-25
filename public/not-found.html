@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Page not found | Plot</title>
+<meta name="robots" content="noindex" />
+<link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+<script src="/appearance-boot.js"></script>
+<style>
+/* Where a wrong address goes (site-load-boot.js). The suite's greys and Plot's blue (docs/suite/SUITE-RULES.md). */
+:root{--ground:#131315;--text:#e8e7e2;--text-2:#d2d1cc;--accent:#5b9cff;--hover:#7aafff;--press:#3f86f0;--on:#131315;color-scheme:dark}
+html[data-theme="light"]{--ground:#f4f4f6;--text:#131313;--text-2:#4b4b4b;--accent:#0062e6;--hover:#0054c7;--press:#0046a6;--on:#fff;color-scheme:light}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;display:grid;place-items:center;padding:40px 24px;background:var(--ground);color:var(--text);font:400 14px/1.5 "Geist",system-ui,-apple-system,"Segoe UI",sans-serif}
+main{max-width:360px;text-align:center}
+h1{margin:0;font-size:20px;font-weight:600}
+p{margin:8px 0 24px;color:var(--text-2)}
+a{display:inline-flex;align-items:center;min-height:36px;padding:0 16px;border-radius:4px;background:var(--accent);color:var(--on);font-size:13px;font-weight:600;text-decoration:none;transition:background-color 150ms cubic-bezier(.33,1,.68,1)}
+a:hover{background:var(--hover)}a:active{background:var(--press);transition:none}
+a:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){a{transition:none}}
+</style>
+</head>
+<body>
+<main>
+  <h1>This page isn’t here</h1>
+  <p>The link may be old or mistyped.</p>
+  <a href="/">Go home</a>
+</main>
+</body>
+</html>

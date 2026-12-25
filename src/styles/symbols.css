@@ -1,0 +1,10 @@
+/* Library symbols on the sheet (src/sheet/symbol-svg.ts). The ink is paper
+   drawing and keeps its own color hovered and picked, as a Shape does (mark-halo.ts). */
+
+.symbol-ink {
+  pointer-events: none;
+}
+
+.symbol-hit {
+  pointer-events: all;
+}

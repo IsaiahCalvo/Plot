@@ -1,0 +1,128 @@
+/* Export as DXF's preview (src/sheet/dxf-preview.ts): the Page and the file
+   side by side, one zoom, the facts under them. The card is wide; the
+   shared dialog look (panels.css) gives its fill, shadow and motion. */
+
+.dialog-backdrop .dialog.dxf-preview {
+  width: min(1180px, calc(100vw - var(--sp-8)));
+  gap: var(--sp-25);
+}
+
+.dxp-tools {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--sp-3);
+}
+
+.dxp-hint {
+  margin-left: auto;
+  color: var(--ink-muted);
+  font-size: var(--text-xs);
+}
+
+.dxp-panes {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--sp-3);
+}
+
+.dxp-pane {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-1);
+  min-width: 0;
+  margin: 0;
+}
+
+.dxp-pane figcaption {
+  color: var(--ink-body);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-strong);
+}
+
+.dxp-stage {
+  position: relative;
+  height: min(46vh, 440px);
+  min-height: 200px;
+  overflow: hidden;
+  border: 1px solid var(--hairline-strong);
+  border-radius: var(--r-control);
+  background: var(--desk);
+  cursor: grab;
+  touch-action: none;
+}
+
+.dxp-stage.is-dragging {
+  cursor: grabbing;
+}
+
+.dxp-stage[aria-busy] {
+  cursor: progress;
+}
+
+.dxp-stage canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.dxp-wait {
+  position: absolute;
+  inset: auto var(--sp-3) var(--sp-3);
+  margin: 0;
+  padding: var(--sp-1) var(--sp-2);
+  border-radius: var(--r-control);
+  background: var(--chrome);
+  box-shadow: 0 0 0 1px var(--hairline-mid);
+  color: var(--ink-body);
+  font-size: var(--text-sm);
+  pointer-events: none;
+}
+
+.dxp-wait[hidden] {
+  display: none;
+}
+
+.dialog-backdrop .dialog .dxp-note,
+.dxp-dwg {
+  margin: 0;
+  color: var(--ink-muted);
+  font-size: var(--text-xs);
+}
+
+.dxp-facts {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--sp-4);
+  padding-top: var(--sp-2);
+  border-top: 1px solid var(--hairline-mid);
+}
+
+.dxp-facts h3 {
+  margin: 0 0 var(--sp-1);
+  color: var(--ink);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-strong);
+}
+
+.dxp-facts ul {
+  margin: 0 0 var(--sp-1);
+  padding-left: var(--sp-4);
+  color: var(--ink-body);
+  font-size: var(--text-sm);
+}
+
+.dxp-facts li + li {
+  margin-top: var(--sp-05);
+}
+
+@media (max-width: 760px) {
+  .dxp-panes,
+  .dxp-facts {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .dxp-stage {
+    height: 32vh;
+  }
+}

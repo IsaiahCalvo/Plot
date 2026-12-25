@@ -5,6 +5,7 @@ export {
   emptySections,
   nextSheetId,
   parsePlot,
+  parsePlotValue,
   PLOT_EXTENSION,
   PLOT_KIND,
   PLOT_VERSION,
@@ -64,6 +65,8 @@ export {
   type PatchingTableStyle,
   type PrintScope,
   IssueError,
+  projectSymbolSizeIn,
+  projectTagPt,
 } from "./model.ts";
 
 export {
@@ -77,6 +80,10 @@ export {
   placedDevicesOnSheet,
   unplacedDevices,
   UNSCALED_DROP_IN,
+  DEFAULT_SYMBOL_SIZE_IN,
+  DEFAULT_TAG_PT,
+  MIN_TAG_PT,
+  isAnnotativeBlock,
 } from "./device.ts";
 
 export {
@@ -120,13 +127,17 @@ export {
 } from "./shapes.ts";
 
 export { fitCubics, flattenCubics, ERASE_RADIUS_IN, MIN_INK_IN } from "./ink.ts";
+export { erasedWhole } from "./draw.ts";
 export { cloudOutline, MIN_CLOUD_IN } from "./cloud.ts";
 export { DEFAULT_TEXT_WIDTH_IN, DEFAULT_TEXT_HEIGHT_IN } from "./draw.ts";
 
 export {
   constrainSegmentTo15,
   snapStraight,
+  setShiftStepDeg,
+  SHIFT_STEP_CHOICES,
   SHIFT_STEP_DEG,
+  shiftStepDeg,
   STRAIGHT_SNAP_PX,
   SNAP_APERTURE_PX,
 } from "./geom.ts";
@@ -138,11 +149,15 @@ export {
   authoredSheets,
   AUTHORED_SHEET_KINDS,
   drawingScaleLabel,
+  titleBlockScaleLabel,
   drawingSizeLabel,
   EXCLUDED_SHEET_KINDS,
   findSheet,
   formatSheetInSet,
   sheetInSet,
+  setSheets,
+  isInSet,
+  DRAFT_SHEET_IN_SET,
   TITLE_BLOCK_TEXT_FIELDS,
   TITLE_STRIP_DEPTH_IN,
   viewportBoxInches,

@@ -17,6 +17,7 @@ import {
   STRAIGHT_SNAP_PX,
 } from "../src/document/index.ts";
 import { makePng } from "./underlay-fixtures.ts";
+import { withoutDefaultNotes } from "./bare-sheet.ts";
 
 const temps: string[] = [];
 
@@ -33,8 +34,9 @@ afterEach(() => {
 });
 
 function withSheet() {
+  // These tests read snap and pick geometry off a 1.1 in symbol.
   return applyAction({
-    document: createProject({ name: "Adelphi Site" }),
+    document: applyAction({ document: createProject({ name: "Adelphi Site" }), action: { type: "setSymbolStyle", symbolSizeIn: 1.1 } }),
     action: { type: "createSheet", section: "B", buildingFloor: 1 },
   });
 }
@@ -111,20 +113,23 @@ describe("Line, Arrow, Polyline, and Polygon", () => {
     expect(shapes[3]?.geom.kind === "polyline" && shapes[3].geom.points).toHaveLength(3);
   });
 
-  it("refuses a zero-length Line and a click off the Viewport", () => {
+  it("refuses a zero-length Line and a point far off the canvas, and takes one past the Viewport's own box", () => {
     const document = withSheet();
     expect(() =>
       applyAction({
         document,
         action: { type: "drawLine", sheetId: "B1", a: { xIn: 3, yIn: 3 }, b: { xIn: 3, yIn: 3 } },
       }),
-    ).toThrow(/distinct points/);
+    ).toThrow(/different points/);
     expect(() =>
       applyAction({
         document,
-        action: { type: "drawLine", sheetId: "B1", a: { xIn: 3, yIn: 3 }, b: { xIn: 40, yIn: 3 } },
+        action: { type: "drawLine", sheetId: "B1", a: { xIn: 3, yIn: 3 }, b: { xIn: 999, yIn: 3 } },
       }),
     ).toThrow(/Viewport/);
+    // Past the Viewport's own box is still the canvas: the frame crops it, nothing refuses it.
+    const past = applyAction({ document, action: { type: "drawLine", sheetId: "B1", a: { xIn: 3, yIn: 3 }, b: { xIn: 40, yIn: -2 } } });
+    expect(JSON.stringify(past)).toContain('"xIn":40');
   });
 
   it("treats Polygon as a closed polyline, not an n-gon", () => {
@@ -322,6 +327,26 @@ describe("Snap", () => {
       snapPoint({ cursor: { xIn: 2, yIn: 2 }, sheet, devices: document.devices, includeUnderlay: true }),
     ).toThrow(/Underlay/);
   });
+
+  it("keeps a Wall off Devices and on its square axis", () => {
+    let document = drop(withSheet(), "block-c", 8, 6);
+    document = applyAction({
+      document,
+      action: { type: "drawLine", sheetId: "B1", a: { xIn: 2, yIn: 2 }, b: { xIn: 2, yIn: 9 } },
+    });
+    const sheet = findSheet(document, "B1")!;
+    const nearDevice = { xIn: 8.03, yIn: 6.02 };
+    expect(snapPoint({ cursor: nearDevice, sheet, devices: document.devices, zoom: 1, deviceSnap: "none" })).toBeNull();
+    expect(snapPoint({ cursor: nearDevice, sheet, devices: document.devices, zoom: 1, deviceSnap: "last" })?.kind).toBe("center");
+    // Drawing west along y = 6 from x = 12: where the axis crosses the Line
+    // counts; the Line's end at (2, 9) is off the axis and does not.
+    const axis = { from: { xIn: 12, yIn: 6 }, angleRad: Math.PI };
+    const onLine = snapPoint({ cursor: { xIn: 2.03, yIn: 6.02 }, sheet, devices: document.devices, zoom: 1, axis, deviceSnap: "none" });
+    expect(onLine?.kind).toBe("intersection");
+    expect(onLine?.point.yIn).toBeCloseTo(6, 9);
+    const offAxis = snapPoint({ cursor: { xIn: 2.02, yIn: 8.98 }, sheet, devices: document.devices, zoom: 1, axis, deviceSnap: "none" });
+    expect(offAxis).toBeNull();
+  });
 });
 
 describe("Midpoint bend", () => {
@@ -423,7 +448,7 @@ describe("Pick and erase Shapes", () => {
 
   it("does not turn title block, Notes, or Underlay into Shapes", () => {
     let document = placeUnderlay(withSheet());
-    document = applyAction({ document, action: { type: "addNotes", sheetId: "B1" } });
+    document = applyAction({ document: withoutDefaultNotes(document), action: { type: "addNotes", sheetId: "B1" } });
     document = applyAction({
       document,
       action: { type: "drawRectangle", sheetId: "B1", a: { xIn: 2, yIn: 2 }, b: { xIn: 4, yIn: 3 } },
@@ -439,18 +464,16 @@ describe("Pick and erase Shapes", () => {
 });
 
 describe("Wall and Offset", () => {
-  it("draws a wall as two parallel lines one eighth of an inch apart", () => {
+  it("draws a wall as one Wall element one eighth of an inch thick on the Walls layer", () => {
     let document = withSheet();
     document = applyAction({
       document,
       action: { type: "drawWall", sheetId: "B1", a: { xIn: 2, yIn: 2 }, b: { xIn: 6, yIn: 2 } },
     });
-    const lines = findSheet(document, "B1")?.shapes ?? [];
-    expect(lines).toHaveLength(2);
-    expect(lines.every((shape) => shape.geom.kind === "line")).toBe(true);
-    const ys = lines.map((shape) => (shape.geom.kind === "line" ? shape.geom.a.yIn : 0)).sort((a, b) => a - b);
-    expect(ys[0]).toBeCloseTo(2 - 0.0625, 5);
-    expect(ys[1]).toBeCloseTo(2 + 0.0625, 5);
+    const shapes = findSheet(document, "B1")?.shapes ?? [];
+    expect(shapes).toHaveLength(1);
+    expect(shapes[0]!.layerId).toBe("layer-walls");
+    expect(shapes[0]!.geom).toMatchObject({ kind: "wall", a: { xIn: 2, yIn: 2 }, b: { xIn: 6, yIn: 2 }, thicknessIn: 0.125 });
   });
 
   it("copies a line to the side of the click", () => {
@@ -466,5 +489,17 @@ describe("Wall and Offset", () => {
     });
     const copy = findSheet(document, "B1")!.shapes[1]!;
     expect(copy.geom).toMatchObject({ kind: "line", a: { xIn: 2, yIn: 3 }, b: { xIn: 6, yIn: 3 } });
+  });
+
+  it("offsets a Wall to a parallel Wall of the same build, a typed distance from it", () => {
+    let document = withSheet();
+    document = applyAction({ document, action: { type: "drawWalls", sheetId: "B1", points: [{ xIn: 2, yIn: 2 }, { xIn: 6, yIn: 2 }], closed: false, thicknessIn: 0.2 } });
+    const wall = findSheet(document, "B1")!.shapes[0]!;
+    // It did nothing and said nothing: Offset took Lines, Polylines, Rectangles, Circles and Arcs only.
+    document = applyAction({ document, action: { type: "offsetLine", sheetId: "B1", shapeId: wall.id, through: { xIn: 4, yIn: 5 }, distanceIn: 1.5 } });
+    const shapes = findSheet(document, "B1")!.shapes;
+    expect(shapes).toHaveLength(2);
+    expect(shapes[1]!.geom).toMatchObject({ kind: "wall", a: { xIn: 2, yIn: 3.5 }, b: { xIn: 6, yIn: 3.5 }, thicknessIn: 0.2, openings: [] });
+    expect(shapes[1]!.layerId).toBe(wall.layerId);
   });
 });
