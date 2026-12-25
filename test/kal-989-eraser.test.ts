@@ -11,7 +11,9 @@ describe("the eraser's settings", () => {
     const html = renderCommandStackHtml({ tool: "erase" });
     expect(html).toMatch(/data-erase-kind="full" aria-pressed="false"/);
     expect(html).toMatch(/data-erase-kind="partial" aria-pressed="true"/);
-    expect(html).toMatch(/data-erase-size[^>]*value="20"/);
+    // Two icon buttons with Survey's names, Full first.
+    expect([...html.matchAll(/data-erase-kind="[a-z]+"[^>]*aria-label="([^"]+)"/g)].map((m) => m[1])).toEqual(["Full Eraser", "Partial Eraser"]);
+    expect(html).toMatch(/data-line-open="size"[^>]*>(?:(?!<\/button>).)*20 pt/);
     expect(eraseRadiusIn()).toBeCloseTo(10 / 72);
   });
 

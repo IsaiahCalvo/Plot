@@ -489,7 +489,7 @@ function restyle(button: HTMLElement): void {
   const want = wanted();
   const style = want ? styleOf(want) : null;
   const card = button.dataset.selStyle;
-  if (want && (card === "people" || (style && (card === "line" || card === "ends" || card === "fill")))) return toggleStyleCard(card, cardFactsOf(want, style), (why) => say(why, "error"));
+  if (want && (card === "people" || (style && (card === "line" || card === "ends" || card === "fill" || card === "head" || card === "pen")))) return toggleStyleCard(card, cardFactsOf(want, style), (why) => say(why, "error"));
   const color = button.dataset.selColor;
   if (style && color) {
     const why = applyStyleEdit(button, { stroke: { color } }, true);

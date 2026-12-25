@@ -1,12 +1,17 @@
 import "../styles/line-card.css";
 import { DASH_PRESETS } from "../document/dash-presets.ts";
-import { readWeightPt, sliderAtPt, sliderPtAt, stepPt, weightInOf, WEIGHTS_PT } from "../document/line-weight.ts";
+import { CALLOUT_HEADS, calloutHeadWord, isCalloutHead, type CalloutHead } from "../document/callout-head.ts";
+import { ERASE_SIZES_PT, readWeightPt, sliderAtPt, sliderPtAt, stepPt, weightInOf, WEIGHTS_PT } from "../document/line-weight.ts";
+import { isPenType, penTypeWord, type PenType } from "../document/pen-type.ts";
 import type { ShapeStyleEdit } from "../document/fill-style-actions.ts";
 import { parseLineEnds, type LineEnds } from "../document/line-ends.ts";
 import { alphaBarHtml, bindAlphaDrag, paintAlphaBar } from "./color-popover-parts.ts";
+import { chromeState, setErasePt } from "./chrome-state.ts";
+import { repaintApp } from "./contracts.ts";
 import { floatBeside } from "./float.ts";
 import { icon } from "./icons.ts";
 import { endsBodyHtml, endsPress, endsSampleSvg, resetEndsView } from "./line-ends-card.ts";
+import { penBodyHtml, penSampleSvg } from "./pen-type-card.ts";
 import { tipAttrs } from "./tooltip.ts";
 
 /**
@@ -21,7 +26,8 @@ import { tipAttrs } from "./tooltip.ts";
  * its button again and shows the new values.
  */
 
-export type LinePart = "weight" | "opacity" | "style" | "ends";
+/** "size" is the eraser's: the width card with round picks. */
+export type LinePart = "weight" | "opacity" | "style" | "ends" | "head" | "pen" | "size";
 
 export type LineFacts = {
   /** Points; null when the picks differ. */
@@ -39,6 +45,10 @@ export type LineFacts = {
   readonly onlyCloud?: boolean;
   /** What a Line or Arrow has at its two ends. */
   readonly ends?: LineEnds;
+  /** A Callout's arrowhead; null when the picks differ. */
+  readonly head?: CalloutHead | null;
+  /** A Pen stroke's type; null when the picks differ. */
+  readonly pen?: PenType | null;
   /** The opacity sets the fill's too. */
   readonly filled?: boolean;
 };
@@ -73,7 +83,7 @@ export function lineSampleSvg(style: string, width = 28): string {
 
 function factAttrs(facts: LineFacts, parts: readonly LinePart[]): string {
   const by = [facts.byLayer.weight ? "weight" : "", facts.byLayer.dash ? "dash" : ""].filter(Boolean).join(" ");
-  return `data-line-open="${parts.join(" ")}" data-line-pt-now="${facts.pt ?? ""}" data-line-pct-now="${facts.pct ?? ""}" data-line-style-now="${facts.style ?? ""}"${facts.ends ? ` data-line-ends-now="${facts.ends.start} ${facts.ends.end}"` : ""} data-line-color="${esc(facts.color)}" data-line-by-layer="${by}"${facts.canCloud ? ` data-line-cloud="${facts.onlyCloud ? "only" : ""}"` : ""}${facts.filled ? " data-line-filled" : ""}`;
+  return `data-line-open="${parts.join(" ")}" data-line-pt-now="${facts.pt ?? ""}" data-line-pct-now="${facts.pct ?? ""}" data-line-style-now="${facts.style ?? ""}"${facts.ends ? ` data-line-ends-now="${facts.ends.start} ${facts.ends.end}"` : ""}${facts.head === undefined ? "" : ` data-line-head-now="${facts.head ?? ""}"`}${facts.pen === undefined ? "" : ` data-line-pen-now="${facts.pen ?? ""}"`} data-line-color="${esc(facts.color)}" data-line-by-layer="${by}"${facts.canCloud ? ` data-line-cloud="${facts.onlyCloud ? "only" : ""}"` : ""}${facts.filled ? " data-line-filled" : ""}`;
 }
 
 function factsFrom(button: HTMLElement): LineFacts {
@@ -91,6 +101,8 @@ function factsFrom(button: HTMLElement): LineFacts {
     onlyCloud: d.lineCloud === "only",
     filled: d.lineFilled !== undefined,
     ...(ends ? { ends } : {}),
+    ...(d.lineHeadNow === undefined ? {} : { head: isCalloutHead(d.lineHeadNow) ? d.lineHeadNow : null }),
+    ...(d.linePenNow === undefined ? {} : { pen: isPenType(d.linePenNow) ? d.linePenNow : null }),
   };
 }
 
@@ -110,6 +122,24 @@ export function endsPillHtml(facts: LineFacts, target: string): string {
   return `<button type="button" class="set-pill is-ends" ${factAttrs(facts, ["ends"])} ${target} aria-haspopup="dialog" aria-expanded="false" ${tipAttrs("Endings")}>${endsSampleSvg(facts.ends ?? {}, { width: 22, height: 14, w: 1 })}<span class="set-pill-word">Ends</span>${icon("caret", 10)}</button>`;
 }
 
+/** Survey's Arrowhead pill, for a Callout's tip. */
+export function headPillHtml(facts: LineFacts, target: string): string {
+  const word = facts.head ? calloutHeadWord(facts.head) : "Mixed";
+  return `<button type="button" class="set-pill is-head" ${factAttrs(facts, ["head"])} ${target} aria-haspopup="dialog" aria-expanded="false" ${tipAttrs("Arrowhead").replace('aria-label="Arrowhead"', `aria-label="Arrowhead: ${word}"`)}>${endsSampleSvg({ end: facts.head ?? "none" }, { width: 22, height: 14, w: 1 })}<span class="set-pill-word">${word}</span>${icon("caret", 10)}</button>`;
+}
+
+/** Survey's Pen type pill. */
+export function penPillHtml(facts: LineFacts, target: string): string {
+  const word = facts.pen ? penTypeWord(facts.pen) : "Mixed";
+  return `<button type="button" class="set-pill is-pen" ${factAttrs(facts, ["pen"])} ${target} aria-haspopup="dialog" aria-expanded="false" ${tipAttrs("Pen type").replace('aria-label="Pen type"', `aria-label="Pen type: ${word}"`)}>${penSampleSvg(facts.pen ?? "basic", 22, 16)}<span class="set-pill-word">${word}</span>${icon("caret", 10)}</button>`;
+}
+
+/** Survey's eraser size pill. */
+export function eraseSizePillHtml(pt: number): string {
+  const facts: LineFacts = { pt, pct: null, style: null, color: "", byLayer: { weight: false, dash: false }, canCloud: false };
+  return `<button type="button" class="set-pill is-weight" ${factAttrs(facts, ["size"])} aria-haspopup="dialog" aria-expanded="false" ${tipAttrs("Eraser size").replace('aria-label="Eraser size"', `aria-label="Eraser size: ${pt} pt"`)}><span class="set-pill-word">${pt} pt</span>${icon("caret", 10)}</button>`;
+}
+
 /** The properties panel's one button: the line as it is drawn, and its thickness. */
 export function lineButtonHtml(facts: LineFacts, target: string, off: string): string {
   const word = `${facts.byLayer.weight ? "By layer" : ptWord(facts)}, ${styleWord(facts)}`;
@@ -120,20 +150,24 @@ function byLayerRow(part: "weight" | "dash", on: boolean, label: string): string
   return `<button type="button" class="line-row${on ? " is-on" : ""}" data-line-layer="${part}" aria-pressed="${on}">${label}</button>`;
 }
 
-function weightHtml(facts: LineFacts): string {
-  const at = facts.pt === null ? null : sliderAtPt(facts.pt);
+function weightHtml(facts: LineFacts, erase = false): string {
+  const picks = erase ? ERASE_SIZES_PT : WEIGHTS_PT;
+  const name = erase ? "Eraser size" : "Width";
+  const at = facts.pt === null ? null : sliderAtPt(facts.pt, picks);
   const place = `calc(9px + (100% - 18px) * ${at ?? 0})`;
   const wedge = `<path d="M0 5.3 L100 0 L100 12 L0 6.7 Z"/>`;
-  const chips = WEIGHTS_PT.map((pt, index) => {
+  const chips = picks.map((pt, index) => {
     const on = facts.pt === pt && !facts.byLayer.weight;
-    const height = Math.round((1 + (index / (WEIGHTS_PT.length - 1)) * 7) * 2) / 2;
-    return `<button type="button" class="line-chip${on ? " is-on" : ""}" data-line-weight="${pt}" aria-pressed="${on}" aria-label="${pt} pt"><span class="line-chip-ink" style="height:${height}px"></span><span>${pt}</span></button>`;
+    const rank = index / (picks.length - 1);
+    // A width shows a short line of its weight, the eraser a dot (Survey).
+    const ink = erase ? `is-dot" style="--dot:${Math.round(2 + rank * 18)}px"` : `" style="height:${Math.round((1 + rank * 7) * 2) / 2}px"`;
+    return `<button type="button" class="line-chip${on ? " is-on" : ""}" data-line-weight="${pt}" aria-pressed="${on}" aria-label="${pt} pt"><span class="line-chip-ink ${ink}></span><span>${pt}</span></button>`;
   }).join("");
   return `<div class="line-part" data-line-part="weight">
-    <label class="line-field"><input type="text" inputmode="decimal" spellcheck="false" autocomplete="off" maxlength="5" data-kind="number" data-line-typed aria-label="Width in points" value="${facts.pt ?? ""}" placeholder="Mixed" /><span aria-hidden="true">pt</span></label>
-    <div class="line-slider" role="slider" tabindex="0" aria-label="Width" aria-valuemin="${WEIGHTS_PT[0]}" aria-valuemax="${WEIGHTS_PT.at(-1)}"${facts.pt === null ? "" : ` aria-valuenow="${facts.pt}"`} aria-valuetext="${ptWord(facts)}" style="--at:${place}"><svg class="line-wedge" viewBox="0 0 100 12" preserveAspectRatio="none" aria-hidden="true">${wedge}</svg><svg class="line-wedge is-full" viewBox="0 0 100 12" preserveAspectRatio="none" aria-hidden="true">${wedge}</svg><span class="line-thumb"${at === null ? " hidden" : ""}></span></div>
-    <div class="line-chips" role="group" aria-label="Widths">${chips}</div>
-    ${byLayerRow("weight", facts.byLayer.weight, "By layer")}
+    <label class="line-field"><input type="text" inputmode="${erase ? "numeric" : "decimal"}" spellcheck="false" autocomplete="off" maxlength="${erase ? 3 : 5}" data-kind="number" data-line-typed aria-label="${name} in points" value="${facts.pt ?? ""}" placeholder="Mixed" /><span aria-hidden="true">pt</span></label>
+    <div class="line-slider" role="slider" tabindex="0" aria-label="${name}" aria-valuemin="${picks[0]}" aria-valuemax="${picks.at(-1)}"${facts.pt === null ? "" : ` aria-valuenow="${facts.pt}"`} aria-valuetext="${ptWord(facts)}" style="--at:${place}"><svg class="line-wedge" viewBox="0 0 100 12" preserveAspectRatio="none" aria-hidden="true">${wedge}</svg><svg class="line-wedge is-full" viewBox="0 0 100 12" preserveAspectRatio="none" aria-hidden="true">${wedge}</svg><span class="line-thumb"${at === null ? " hidden" : ""}></span></div>
+    <div class="line-chips" role="group" aria-label="${erase ? "Eraser sizes" : "Widths"}">${chips}</div>
+    ${erase ? "" : byLayerRow("weight", facts.byLayer.weight, "By layer")}
   </div>`;
 }
 
@@ -149,8 +183,25 @@ function styleHtml(facts: LineFacts): string {
   return `<div class="line-part line-styles" data-line-part="style" role="group" aria-label="Line style">${rows.join("")}${byLayerRow("dash", facts.byLayer.dash, "By layer")}</div>`;
 }
 
+/** Survey's six arrowheads, each on a short line. */
+export function headHtml(now: CalloutHead | null): string {
+  const rows = CALLOUT_HEADS.map(({ value, label }) => `<button type="button" class="line-row${value === now ? " is-on" : ""}" data-line-head="${value}" aria-pressed="${value === now}">${endsSampleSvg({ end: value }, { width: 28, height: 16, w: 1.4 })}<span>${label}</span></button>`);
+  return `<div class="line-part line-styles" data-line-part="head" role="group" aria-label="Arrowhead">${rows.join("")}</div>`;
+}
+
+const bodyOf = (part: LinePart, facts: LineFacts): string =>
+  part === "weight" ? weightHtml(facts)
+    : part === "size" ? weightHtml(facts, true)
+      : part === "opacity" ? opacityHtml(facts)
+        : part === "ends" ? endsBodyHtml(facts.ends ?? { start: null, end: null })
+          : part === "head" ? headHtml(facts.head ?? null)
+            : part === "pen" ? penBodyHtml(facts.pen ?? null)
+              : styleHtml(facts);
+
+const PART_NAMES: Readonly<Record<LinePart, string>> = { weight: "Width", opacity: "Opacity", style: "Line style", ends: "Endings", head: "Arrowhead", pen: "Pen type", size: "Eraser size" };
+
 export function lineCardBodyHtml(facts: LineFacts, parts: readonly LinePart[]): string {
-  return parts.map((part) => (part === "weight" ? weightHtml(facts) : part === "opacity" ? opacityHtml(facts) : part === "ends" ? endsBodyHtml(facts.ends ?? { start: null, end: null }) : styleHtml(facts))).join("");
+  return parts.map((part) => bodyOf(part, facts)).join("");
 }
 
 /** What fill-style-bind.ts does for a card: it owns the writes and the opacity preview. */
@@ -240,7 +291,20 @@ function send(edit: ShapeStyleEdit): boolean {
   return typeof refused !== "string";
 }
 
-const sendPt = (pt: number): boolean => send({ stroke: { weightIn: weightInOf(pt) } });
+const erasing = (): boolean => open?.anchor.dataset.lineOpen === "size";
+
+function sendPt(pt: number): boolean {
+  if (!erasing()) return send({ stroke: { weightIn: weightInOf(pt) } });
+  setErasePt(String(pt));
+  open!.root.querySelector<HTMLElement>(".fs-pop-error")!.hidden = true;
+  repaintApp.peek()?.();
+  refreshLineCard();
+  requestAnimationFrame(refreshLineCard);
+  return true;
+}
+
+/** An arrow key's next: the eraser goes by whole points. */
+const nextPt = (pt: number, by: 1 | -1): number => (erasing() ? chromeState().erasePt + by : stepPt(pt, by));
 
 function bindBody(body: HTMLElement): () => void {
   const cancels = [bindSlider(body.querySelector<HTMLElement>(".line-slider")), bindOpacity(body.querySelector<HTMLElement>(".line-opacity"))];
@@ -250,16 +314,18 @@ function bindBody(body: HTMLElement): () => void {
 function bindSlider(slider: HTMLElement | null): () => void {
   if (!slider) return () => {};
   const field = slider.parentElement!.querySelector<HTMLInputElement>("[data-line-typed]")!;
+  const erase = erasing();
+  const picks = erase ? ERASE_SIZES_PT : WEIGHTS_PT;
   let pointer: number | null = null;
   let last: number | null = null;
   const show = (pt: number): void => {
-    slider.style.setProperty("--at", `calc(9px + (100% - 18px) * ${sliderAtPt(pt)})`);
+    slider.style.setProperty("--at", `calc(9px + (100% - 18px) * ${sliderAtPt(pt, picks)})`);
     slider.querySelector<HTMLElement>(".line-thumb")!.hidden = false;
     field.value = String(pt);
   };
   const at = (event: PointerEvent): number => {
     const box = slider.getBoundingClientRect();
-    return sliderPtAt((event.clientX - box.left - 9) / Math.max(1, box.width - 18));
+    return sliderPtAt((event.clientX - box.left - 9) / Math.max(1, box.width - 18), picks, erase);
   };
   slider.addEventListener("pointerdown", (event) => {
     if (event.button !== 0) return;
@@ -284,7 +350,7 @@ function bindSlider(slider: HTMLElement | null): () => void {
   slider.addEventListener("keydown", (event) => {
     const now = readWeightPt(field.value) ?? 1;
     const by = event.key === "ArrowRight" || event.key === "ArrowUp" ? 1 : event.key === "ArrowLeft" || event.key === "ArrowDown" ? -1 : 0;
-    const next = by !== 0 ? stepPt(now, by) : event.key === "Home" ? WEIGHTS_PT[0]! : event.key === "End" ? WEIGHTS_PT.at(-1)! : null;
+    const next = by !== 0 ? nextPt(now, by) : event.key === "Home" ? picks[0]! : event.key === "End" ? picks.at(-1)! : null;
     if (next === null) return;
     event.preventDefault();
     event.stopPropagation();
@@ -323,6 +389,11 @@ function bindOpacity(part: HTMLElement | null): () => void {
 }
 
 function typed(field: HTMLInputElement): boolean {
+  if (erasing()) {
+    const whole = /^\d+$/.test(field.value.trim().replace(/\s*pt$/i, ""));
+    if (!whole) field.value = String(chromeState().erasePt);
+    return whole && sendPt(Number.parseInt(field.value, 10));
+  }
   const pt = readWeightPt(field.value);
   if (pt === null) {
     if (!open || field.value.trim() === "") return false;
@@ -344,7 +415,7 @@ export function toggleLineCard(anchor: HTMLElement, cardHost: LineCardHost): voi
   const root = document.createElement("div");
   root.className = `fs-pop line-card is-${parts.length > 1 ? "all" : parts[0]}`;
   root.setAttribute("role", "dialog");
-  root.setAttribute("aria-label", parts.length > 1 ? "Line" : parts[0] === "weight" ? "Width" : parts[0] === "opacity" ? "Opacity" : parts[0] === "ends" ? "Endings" : "Line style");
+  root.setAttribute("aria-label", parts.length > 1 ? "Line" : PART_NAMES[parts[0] as LinePart]);
   root.innerHTML = `<div class="line-body"></div><p class="fs-pop-error" role="alert" hidden></p>`;
   document.body.append(root);
   open = { root, key: keyOf(anchor), anchor, stop: () => {}, shown: "", cancel: () => {} };
@@ -357,10 +428,12 @@ export function toggleLineCard(anchor: HTMLElement, cardHost: LineCardHost): voi
     if (ends === "view") return paintBody();
     // Survey keeps this card open, so both ends can be set in one go.
     if (ends) return void send({ ends });
-    const { lineWeight, lineStyle, lineLayer } = button.dataset;
+    const { lineWeight, lineStyle, lineLayer, lineHead, linePen } = button.dataset;
     const ok = lineWeight ? sendPt(Number(lineWeight))
       : lineLayer ? send({ stroke: { byLayer: { [lineLayer]: true } } })
-        : lineStyle ? send(styleEdit(lineStyle)) : false;
+        : lineHead ? send({ head: lineHead as CalloutHead })
+          : linePen ? send({ pen: linePen as PenType })
+            : lineStyle ? send(styleEdit(lineStyle)) : false;
     // A pick in a card of one thing is the end of it, as in Survey.
     if (ok && parts.length === 1) closeLineCard(true);
   });
@@ -372,7 +445,7 @@ export function toggleLineCard(anchor: HTMLElement, cardHost: LineCardHost): voi
       if (typed(field)) closeLineCard(true);
     } else if (event.key === "ArrowUp" || event.key === "ArrowDown") {
       event.preventDefault();
-      sendPt(stepPt(readWeightPt(field.value) ?? 1, event.key === "ArrowUp" ? 1 : -1));
+      sendPt(nextPt(readWeightPt(field.value) ?? 1, event.key === "ArrowUp" ? 1 : -1));
     }
   });
   root.addEventListener("change", (event) => {

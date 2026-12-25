@@ -3,9 +3,12 @@ import { canCloud, CLOUD_REFUSAL, drawsCloud, isWords, takesCloudStyle } from ".
 import { withCloudBump } from "./cloud-bump.ts";
 import { canFill, cleanFillStyle, fillDefaults, fillOf, requireHex, requireOpacity, type FillStyle, type FillStyleInput } from "./fill-style.ts";
 import { endsOf, withEnds, type LineEnds } from "./line-ends.ts";
-import { borderedGeom } from "./text-background.ts";
+import { withCalloutHead, type CalloutHead } from "./callout-head.ts";
+import { takesPenType, withPenType, type PenType } from "./pen-type.ts";
+import { borderedGeom, textBordered } from "./text-background.ts";
 import { textGeomWithLook, type TextLook } from "./text-look.ts";
 import { isLayerLocked } from "./layers.ts";
+import { polylineCurved, withPolylineCurve } from "./polyline-curve.ts";
 import { byLayerAfterEdit, type ByLayerEdit } from "./layer-style.ts";
 import { defaultStroke, type Shape, type StrokeStyle } from "./shapes.ts";
 import type { Sheet } from "./sheet.ts";
@@ -23,7 +26,13 @@ export type ShapeStyleEdit = {
   /** What a Line or Arrow has at its ends (line-ends.ts). */
   readonly ends?: Partial<LineEnds>;
   /** How a Text box or Callout sets its words. */
-  readonly text?: Pick<TextLook, "weight" | "align">;
+  readonly text?: Pick<TextLook, "weight" | "align" | "italic" | "underline" | "strike" | "ink">;
+  /** What a Callout's arrows have at the tip (callout-head.ts). */
+  readonly head?: CalloutHead;
+  /** How a Pen stroke's width runs (pen-type.ts). */
+  readonly pen?: PenType;
+  /** A Polyline bends through its corners, or runs straight between them (polyline-curve.ts). */
+  readonly curve?: boolean;
   readonly stroke?: { readonly color?: string; readonly weightIn?: number; readonly dash?: readonly number[]; readonly opacity?: number; readonly letters?: string; readonly bumpIn?: number; readonly byLayer?: ByLayerEdit };
 };
 
@@ -56,7 +65,7 @@ export function withShapeStyle(sheet: Sheet, shapeIds: readonly string[], edit: 
   const ids = new Set(shapeIds);
   const targets = sheet.shapes.filter((shape) => ids.has(shape.id));
   if (targets.length === 0) throw new Error("Pick an annotation to style.");
-  if (!edit.fill && !edit.stroke && !edit.border && !edit.ends && !edit.text) throw new Error("Say what to change: the fill or the outline.");
+  if (!edit.fill && !edit.stroke && !edit.border && !edit.ends && !edit.text && !edit.head && !edit.pen && edit.curve === undefined) throw new Error("Say what to change: the fill or the outline.");
   if (targets.some((shape) => isShapeLocked(sheet, shape))) throw new Error("That annotation is on a locked Layer. Unlock it first.");
   if (edit.fill && !targets.some(canFill)) {
     throw new Error("Only a closed annotation takes a fill: a wall, rectangle, circle, cloud or polygon.");
@@ -66,6 +75,15 @@ export function withShapeStyle(sheet: Sheet, shapeIds: readonly string[], edit: 
   }
   if (edit.ends && !targets.some((shape) => endsOf(shape))) {
     throw new Error("Only a line or an arrow takes line ends.");
+  }
+  if (edit.head && !targets.some((shape) => shape.geom.kind === "callout")) {
+    throw new Error("Only a Callout takes an arrowhead here.");
+  }
+  if (edit.pen && !targets.some(takesPenType)) {
+    throw new Error("Only a Pen stroke takes a pen type.");
+  }
+  if (edit.curve !== undefined && !targets.some((shape) => polylineCurved(shape) !== null)) {
+    throw new Error("Only an open Polyline with three or more points can bend.");
   }
   const changed = new Map<string, Shape>();
   for (const shape of targets) {
@@ -77,6 +95,11 @@ export function withShapeStyle(sheet: Sheet, shapeIds: readonly string[], edit: 
     if (edit.border === "cloud" && shape.geom.kind === "cloud") next = { ...next, stroke: withStroke(next.stroke, { dash: [] }) };
     if (edit.ends) next = withEnds(next, edit.ends);
     if (edit.text && (next.geom.kind === "text" || next.geom.kind === "callout")) next = { ...next, geom: textGeomWithLook(next.geom, edit.text) };
+    // With no border the outline's color is the words': a new one takes the place of a color set on the words alone.
+    if (edit.stroke?.color !== undefined && next.geom.kind === "text" && next.geom.ink && !textBordered(next.geom)) next = { ...next, geom: textGeomWithLook(next.geom, { ink: null }) };
+    if (edit.head && next.geom.kind === "callout") next = { ...next, geom: withCalloutHead(next.geom, edit.head) };
+    if (edit.pen && takesPenType(next)) next = withPenType(next, edit.pen);
+    if (edit.curve !== undefined) next = withPolylineCurve(next, edit.curve);
     changed.set(shape.id, next);
   }
   return { ...sheet, shapes: sheet.shapes.map((shape) => changed.get(shape.id) ?? shape) };

@@ -2,10 +2,12 @@ import { cloudBorderPaths, drawsCloud, isWords } from "./cloud-border.ts";
 import { bulgeArc, hasArcs, polySegments, type BulgedPolyline } from "./polyline-arcs.ts";
 import { calloutLeaderRuns, headFrom, lineRun, runShortOfEnd, type HeadStyle, type Shape } from "./shapes.ts";
 import { cloudOutline } from "./cloud.ts";
-import { bodyInsetIn, CALLOUT_HEAD_WEIGHT_IN, gridHeadInk, headSizeIn, isGridHead, openHeadPoints, solidHeadPoints } from "./drawing-geometry.ts";
+import { bodyInsetIn, gridHeadInk, headSizeIn, isGridHead, openHeadPoints, solidHeadPoints } from "./drawing-geometry.ts";
 import type { PathPointIn, PathSegmentIn } from "./pdf-write.ts";
 import { linkLines, stickyFigure } from "./placed-marks.ts";
 import { distance, type Point } from "./geom.ts";
+import { calloutArrow } from "./callout-head.ts";
+import { inkOutline } from "./ink-outline.ts";
 
 /**
  * The printed outline of each Shape, in viewport inches, built from the same
@@ -22,6 +24,8 @@ export type PrintPath = {
   readonly paint: "stroke" | "fill";
   /** Heads are their own marks on screen and never take the dash. */
   readonly undashed?: true;
+  /** More closed rings filled with this one as one path, so a see-through stroke never darkens where they meet. */
+  readonly rings?: readonly (readonly Point[])[];
 };
 
 function polyPath(points: readonly Point[], closed: boolean, paint: "stroke" | "fill" = "stroke"): PrintPath | null {
@@ -134,7 +138,13 @@ export function shapePrintPaths(shape: Shape): PrintPath[] {
     // A hatch region prints its Fill only; the lines it filled print their own edges.
     if (geom.region !== "hatch") out.push(hasArcs(geom) ? bulgedPath(geom) : polyPath(geom.points, geom.closed));
   } else if (geom.kind === "pen") {
-    out.push(polyPath(geom.points, false));
+    if (geom.widths) {
+      const [first, ...rings] = inkOutline(geom.points, geom.widths, weight);
+      const path = first && polyPath(first, true, "fill");
+      if (path) out.push({ ...path, undashed: true, rings });
+    } else {
+      out.push(polyPath(geom.points, false));
+    }
   } else if (geom.kind === "rectangle") {
     const x0 = Math.min(geom.a.xIn, geom.b.xIn);
     const y0 = Math.min(geom.a.yIn, geom.b.yIn);
@@ -167,9 +177,9 @@ export function shapePrintPaths(shape: Shape): PrintPath[] {
     const { origin: o, widthIn: w, heightIn: h } = geom;
     if (geom.kind === "callout") {
       for (const run of calloutLeaderRuns(geom)) {
-        out.push(polyPath(run, false));
-        // The screen sizes the callout head off the default arrow size, not the stroke.
-        out.push(headPath(run[1]!, run[0]!, CALLOUT_HEAD_WEIGHT_IN));
+        const { line, head } = calloutArrow(geom, run, weight);
+        out.push(polyPath(line, false));
+        if (head) out.push(headPath(run[1]!, run[0]!, head.weightIn, head.style));
       }
     }
     out.push(polyPath([o, { xIn: o.xIn + w, yIn: o.yIn }, { xIn: o.xIn + w, yIn: o.yIn + h }, { xIn: o.xIn, yIn: o.yIn + h }], true));

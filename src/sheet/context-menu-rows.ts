@@ -55,7 +55,7 @@ const ROW_ICONS: Readonly<Record<string, IconName>> = {
   "show-all": "eye", "unlock-all": "unlock", unisolate: "layerOne",
   "object-only": "showOnly", "object-hide": "eyeoff", "object-show-all": "eye",
   "zoom-selection": "zoomSelection", "copy-picture": "copyPicture", "resize-ratio": "scale", "resize-block": "scale",
-  "set-scale": "ruler", "page-duplicate": "duplicatePage", "page-rename": "renamePage", "unlock-marks": "unlock",
+  "set-scale": "pageScale", "page-duplicate": "duplicatePage", "page-rename": "renamePage", "unlock-marks": "unlock",
   "move-plan": "movePlan", "plan-lock": "lock", "turn-plan-right": "rotate", "turn-plan-left": "turnLeft", "crop-plan": "crop", "remove-crop": "uncrop",
   "trim-margins": "trimMargins", "text-count": "renumber", overkill: "removeCopies", wipeout: "wipeout",
   "place-another": "placeMore", "change-block": "block", renumber: "renumber", "tag-back": "undo",

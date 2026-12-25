@@ -7,6 +7,9 @@ import { parseTextBackground, type TextBackground } from "./text-background.ts";
 import { parseFillStyle, type FillStyle } from "./fill-style.ts";
 import { cleanBump, cloudOutline, cloudRing } from "./cloud.ts";
 import { cleanLetters } from "./letter-line.ts";
+import { parseWordMarks, type WordMarks } from "./word-marks.ts";
+import { parseInk } from "./pen-type.ts";
+import { isCalloutHead, type CalloutHead } from "./callout-head.ts";
 import { cleanByLayer, type ByLayer } from "./layer-style.ts";
 import { parseTextSize, TEXT_SIZE_MAX_PT, TEXT_SIZE_MIN_PT } from "./text-size.ts";
 import { fitTextGeom, shapeTextHeightIn, textHugsWords, SHAPE_TEXT_LINE_IN, SHAPE_TEXT_PAD_X_IN, SHAPE_TEXT_PAD_Y_IN, SHAPE_TEXT_PT } from "./print-text.ts";
@@ -191,6 +194,9 @@ export type ArcGeom = {
 export type PenGeom = {
   readonly kind: "pen";
   readonly points: readonly Point[];
+  /** Pro or Calligraphy, with the share of the width at each point (pen-type.ts). Absent is Basic. */
+  readonly pen?: "pro" | "calligraphy";
+  readonly widths?: readonly number[];
 };
 
 export type CurveGeom = {
@@ -233,9 +239,7 @@ export type TextGeom = {
   readonly rotDeg?: number;
   /** With `face`: the page's own typeface (a detail page's Calibri). Absent: the app's print face (Arial's twin). */
   readonly family?: TextFamily;
-  /** With `face`: the words lean, as the page set them. */
-  readonly italic?: true;
-};
+} & WordMarks;
 
 export type TextSide = "left" | "center" | "right";
 
@@ -278,7 +282,9 @@ export type CalloutGeom = {
   readonly weight?: "regular";
   /** Which side of the box the words keep to. Absent: left. */
   readonly align?: TextSide;
-};
+  /** What its arrows have at the tip (callout-head.ts). Absent: the filled arrowhead. */
+  readonly head?: CalloutHead;
+} & WordMarks;
 
 export type ShapeGeom =
   | LineGeom
@@ -1903,7 +1909,7 @@ function parseGeom(value: unknown): ShapeGeom {
     if (!Array.isArray(value.points) || value.points.length < 2) {
       throw new Error("A Pen stroke is damaged.");
     }
-    return { kind: "pen", points: value.points.map((point, index) => requirePoint(point, `Pen point ${index + 1}`)) };
+    return { kind: "pen", points: value.points.map((point, index) => requirePoint(point, `Pen point ${index + 1}`)), ...parseInk(value, value.points.length) };
   }
   if (value.kind === "curve") {
     return { kind: "curve", cubics: parseCubics(value.cubics), ...(value.spline === true ? { spline: true as const } : {}), ...(value.ellipse === true ? { ellipse: true as const } : {}) };
@@ -1954,6 +1960,8 @@ function parseGeom(value: unknown): ShapeGeom {
         ...(parseTextSize(value.sizePt) !== null ? { sizePt: parseTextSize(value.sizePt) as number } : {}),
         ...(value.weight === "regular" ? { weight: "regular" as const } : {}),
         ...(value.align === "center" || value.align === "right" ? { align: value.align } : {}),
+        ...(isCalloutHead(value.head) && value.head !== "solid" ? { head: value.head } : {}),
+        ...parseWordMarks(value),
       });
     }
     // Words lifted off a page (Detach) keep the page's own small sizes, down to 3 pt.
@@ -1963,10 +1971,9 @@ function parseGeom(value: unknown): ShapeGeom {
     const face = TEXT_FACES.includes(value.face as TextFace) ? { face: value.face as TextFace } : {};
     const rot = face.face && typeof value.rotDeg === "number" && Number.isFinite(value.rotDeg) && value.rotDeg !== 0 ? { rotDeg: value.rotDeg } : {};
     const family = face.face && TEXT_FAMILIES.includes(value.family as TextFamily) ? { family: value.family as TextFamily } : {};
-    const italic = face.face && value.italic === true ? { italic: true as const } : {};
     const align = !face.face && isTextSide(value.align) ? { align: value.align } : {};
     const weight = !face.face && value.weight === "regular" ? { weight: "regular" as const } : {};
-    return fitTextGeom<TextGeom>({ kind: "text", origin, widthIn, heightIn, text, ...keep, ...sizePt, ...align, ...weight, ...face, ...rot, ...family, ...italic });
+    return fitTextGeom<TextGeom>({ kind: "text", origin, widthIn, heightIn, text, ...keep, ...sizePt, ...align, ...weight, ...face, ...rot, ...family, ...parseWordMarks(value) });
   }
   if (value.kind === "dimension") {
     return parseDimensionGeom(value);

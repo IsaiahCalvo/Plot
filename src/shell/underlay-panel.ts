@@ -21,6 +21,8 @@ import { cleansTones, DEFAULT_ERASE_TOLERANCE, type ScanClean } from "../documen
 import { clampTurn, MAX_TURN_DEG } from "../document/scan-tilt.ts";
 import type { DeskCleanAsk } from "../sheet/clean-scan-desk.ts";
 import { eraseFromWords } from "../sheet/clean-scan-erase.ts";
+import { installFillStyleListeners } from "./fill-style-bind.ts";
+import { markButtonsHtml } from "./text-side.ts";
 
 /**
  * The right panel's Underlay section (nothing picked) and the Background row on
@@ -274,9 +276,14 @@ export function textBackgroundRowHtml(shapes: readonly Shape[]): string {
     { value: "bold", label: "Bold", on: weightNow === true },
   ];
   const weightRow = ppKit.row("Weight", ppKit.selectBox(`data-text-weight="${ids}" ${off}`, weightOptions, "Text weight"));
+  // Italic, underline and strikethrough, and the words' own color, as Survey's text settings.
+  const looks = texts.map((shape) => shape.geom).filter((geom) => geom.kind === "text" || geom.kind === "callout");
+  const marks = { ...(looks.every((geom) => geom.italic) ? { italic: true as const } : {}), ...(looks.every((geom) => geom.underline) ? { underline: true as const } : {}), ...(looks.every((geom) => geom.strike) ? { strike: true as const } : {}) };
+  installFillStyleListeners();
+  const marksRow = ppKit.row("Style", `<span class="pp-marks" role="group" aria-label="Text style">${markButtonsHtml(marks, "dock-btn sel-bar-btn", (mark) => `data-fs-ids="${ids}" data-fs-mark="${mark}" ${off}`)}</span>`);
   // One line lifted or turned (`face`) has no box behind it to set.
   const boxed = texts.some((shape) => !(shape.geom.kind === "text" && shape.geom.face));
-  return sizeRow + weightRow + (boxed ? ppKit.row("Background", ppKit.selectBox(`data-text-bg="${ids}" ${off}`, options, "Text background")) : "");
+  return sizeRow + weightRow + marksRow + (boxed ? ppKit.row("Background", ppKit.selectBox(`data-text-bg="${ids}" ${off}`, options, "Text background")) : "");
 }
 
 let sliderHeld = false;

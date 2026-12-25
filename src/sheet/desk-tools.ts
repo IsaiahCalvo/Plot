@@ -1,3 +1,5 @@
+import type { InkSample } from "../document/pen-type.ts";
+import { parseWordMarks, wordsInk } from "../document/word-marks.ts";
 import { isShapeLocked } from "../document/mark-facts.ts";
 import { isPhone } from "./device-card.ts";
 import { offCanvas } from "../document/sheet.ts";
@@ -289,6 +291,9 @@ export function bindUnderlay(input: {
 
   const pointFromEvent = (event: PointerEvent): ScalePoint =>
     viewportInchesFromClient(viewport, input.zoom(), event.clientX, event.clientY);
+
+  /** A Pen's point with when, how hard and with what it was drawn (pen-type.ts). */
+  const inkPointFromEvent = (event: PointerEvent): InkSample => ({ ...pointFromEvent(event), t: event.timeStamp, p: event.pressure, k: event.pointerType, tiltX: event.tiltX, tiltY: event.tiltY });
 
   const refreshCalibrate = (): void => {
     input.onCalibrateChange?.();
@@ -737,7 +742,7 @@ export function bindUnderlay(input: {
       return;
     }
     if (streamsNow(tool) && !calibrate.session && !input.pendingBlockId && !input.pendingMarkerNoteId) {
-      const raw = pointFromEvent(event);
+      const raw = inkPointFromEvent(event);
       const view = viewportBoxInches(input.sheet);
       if (offCanvas(input.sheet, raw.xIn, raw.yIn)) {
         event.preventDefault();
@@ -1055,7 +1060,7 @@ export function bindUnderlay(input: {
       return;
     }
     if (streaming && streamsNow(tool) && !calibrate.session) {
-      appendStreamPoint(pointFromEvent(event));
+      appendStreamPoint(inkPointFromEvent(event));
       refreshDraw();
       waitForPenHold();
       return;
@@ -1404,7 +1409,10 @@ function askShapeTextIn(commit: DrawCommit, sheet: Sheet, onDone: (text: string)
     return;
   }
   const paint = paintForTool(toolSettings(), commit.type === "drawCallout" ? "callout" : "text");
+  const kind = commit.type === "drawCallout" ? "callout" : "text";
   const box = {
+    ...parseWordMarks(paint),
+    color: wordsInk({ geom: { ...parseWordMarks(paint), kind }, stroke: commit.stroke }),
     xIn: Math.min(commit.a.xIn, commit.b.xIn),
     yIn: Math.min(commit.a.yIn, commit.b.yIn),
     widthIn: Math.abs(commit.b.xIn - commit.a.xIn),

@@ -94,6 +94,14 @@
   stroke-linejoin: round;
 }
 
+.plan-casing .shape-ink {
+  fill: var(--paper);
+  fill-opacity: 1;
+  stroke: var(--paper);
+  stroke-width: var(--cwi);
+  stroke-linejoin: round;
+}
+
 .plan-casing .shape-head:not([fill="none"]) {
   fill: var(--paper);
 }
@@ -652,6 +660,18 @@
 
 .shape-text[data-italic] {
   font-style: italic;
+}
+
+.shape-text[data-underline] :is(.shape-text-body, .shape-text-edit) {
+  text-decoration: underline;
+}
+
+.shape-text[data-strike] :is(.shape-text-body, .shape-text-edit) {
+  text-decoration: line-through;
+}
+
+.shape-text[data-underline][data-strike] :is(.shape-text-body, .shape-text-edit) {
+  text-decoration: underline line-through;
 }
 
 .shape-text[data-face="narrow"] .shape-text-body {

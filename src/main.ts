@@ -262,7 +262,7 @@ import { setFocusedOpening } from "./sheet/wall-focus.ts";
 import { isWall } from "./document/wall-actions.ts";
 import { applyChromeState, bindAppFrame, closeOverlaidLeftPanel, closePhoneDrawer } from "./shell/bind-chrome.ts";
 import { setRealSize } from "./shell/real-size.ts";
-import { chromeState, eraseRadiusIn, openLeftPanel, setChromeState, setErasePt, toggleDrawRepeat, type DrawRepeat } from "./shell/chrome-state.ts";
+import { chromeState, eraseRadiusIn, openLeftPanel, setChromeState, toggleDrawRepeat, type DrawRepeat } from "./shell/chrome-state.ts";
 import { openCommandLine } from "./shell/command-line.ts";
 import { allCommands, commandById, exactShortName, registerCommand, registerFinder, runCommand } from "./shell/command-registry.ts";
 import { findItemCommands, hiddenDeviceWords } from "./shell/find-commands.ts";
@@ -413,6 +413,7 @@ import {
 import { isPaintTool, paintForTool, trackingSettings, withToolPaint } from "./document/tool-settings.ts";
 import { setTracking } from "./sheet/tracking-ui.ts";
 import type { FillStyle } from "./document/fill-style.ts";
+import { parseWordMarks, wordsInk } from "./document/word-marks.ts";
 import { hasBorder, type TextBackground } from "./document/text-background.ts";
 import { DEFAULT_TEXT_SIZE_PT, firstTextSizePt, textSideOf } from "./document/text-size.ts";
 import type { TextLook } from "./document/text-look.ts";
@@ -11163,7 +11164,7 @@ function drawAction(commit: ShapeCommit, sheetId: string): PlotAction {
     return { type: "drawCircle", sheetId, construction: commit.construction, points: commit.points, stroke: commit.stroke, ...nextFill("circle") };
   }
   if (commit.type === "drawPen") {
-    return { type: "drawPen", sheetId, points: commit.points, stroke: commit.stroke };
+    return { type: "drawPen", sheetId, points: commit.points, stroke: commit.stroke, ...(commit.pen && commit.widths ? { pen: commit.pen, widths: commit.widths } : {}) };
   }
   if (commit.type === "drawFreehand") {
     return { type: "drawFreehand", sheetId, points: commit.points, stroke: commit.stroke };
@@ -11206,6 +11207,7 @@ function drawAction(commit: ShapeCommit, sheetId: string): PlotAction {
       ...nextBackground("callout"),
       ...nextCloud("callout"),
       ...nextLook("callout"),
+      ...(commit.head ? { head: commit.head } : {}),
       sizePt: nextTextSize("callout", sheetId),
     };
   }
@@ -11241,10 +11243,12 @@ function nextTextSize(tool: "text" | "callout", sheetId?: string): number {
   return paintForTool(toolSettings(), tool).sizePt ?? firstTextSizePt(sheet);
 }
 
-/** Bold, and the side the words keep to, when that tool was set to something other than the start. */
+/** Bold, the marks and color on the words, and the side they keep to, when that tool was set to something other than the start. */
 function nextLook(tool: "text" | "callout"): { look?: TextLook } {
-  const { bold, align } = paintForTool(toolSettings(), tool);
-  return bold || align ? { look: { ...(bold ? { weight: "bold" as const } : {}), ...(align ? { align } : {}) } } : {};
+  const paint = paintForTool(toolSettings(), tool);
+  const { bold, align } = paint;
+  const look = { ...(bold ? { weight: "bold" as const } : {}), ...(align ? { align } : {}), ...parseWordMarks(paint) };
+  return Object.keys(look).length > 0 ? { look } : {};
 }
 
 /** The cloud border a new Text box or Callout gets, when that tool has one and a border to draw it with. */
@@ -11854,7 +11858,7 @@ function bindToastGoSheet(): void {
   });
 }
 
-/** Survey's eraser settings: Full or Partial, and its width. */
+/** Survey's two erasers: Full or Partial. Its size is a card (shell/line-card.ts). */
 function setEraseWhole(whole: boolean): void {
   setChromeState({ eraseWhole: whole });
   document.querySelectorAll<HTMLButtonElement>("[data-erase-kind]").forEach((button) => {
@@ -11866,14 +11870,6 @@ function bindEraserSettings(): void {
   document.addEventListener("click", (event) => {
     const button = event.target instanceof Element ? event.target.closest<HTMLElement>("[data-erase-kind]") : null;
     if (button) setEraseWhole(button.dataset.eraseKind === "full");
-  });
-  const sizeField = (event: Event): HTMLInputElement | null => (event.target instanceof HTMLInputElement && event.target.matches("[data-erase-size]") ? event.target : null);
-  document.addEventListener("change", (event) => {
-    const field = sizeField(event);
-    if (field) field.value = String(setErasePt(field.value));
-  });
-  document.addEventListener("keydown", (event) => {
-    if (event.key === "Enter") sizeField(event)?.blur();
   });
 }
 
@@ -12961,7 +12957,7 @@ function provideSlots(): void {
         return null;
       }
       const g = shape.geom;
-      return { box: { xIn: g.origin.xIn, yIn: g.origin.yIn, widthIn: g.widthIn, heightIn: g.heightIn, ...(g.sizePt ? { sizePt: g.sizePt } : {}), ...(g.weight === "regular" ? { regular: true } : {}), side: textSideOf(g), ...(g.kind === "text" ? { color: shape.stroke.color } : {}) }, text: g.text };
+      return { box: { xIn: g.origin.xIn, yIn: g.origin.yIn, widthIn: g.widthIn, heightIn: g.heightIn, ...(g.sizePt ? { sizePt: g.sizePt } : {}), ...(g.weight === "regular" ? { regular: true } : {}), side: textSideOf(g), ...parseWordMarks(g), color: wordsInk({ geom: g, stroke: shape.stroke }) }, text: g.text };
     },
     commit: (shapeId, text) => {
       void editShapeText(shapeId, text);

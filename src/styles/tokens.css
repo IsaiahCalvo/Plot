@@ -72,6 +72,10 @@
   --shadow-dark-page: 0 2px 14px rgb(255 255 255 / 0.45);
   /* The round Custom color button, as Survey's: every hue, and a white plus over the color he made (KAL-1001). */
   --hue-ring: conic-gradient(#ff3b30, #ffcc00, #34c759, #00c7ff, #5856d6, #ff2d92, #ff3b30);
+  /* The pen picker's round samples: the same in light and dark, as Survey's. */
+  --pen-disc: #23272e;
+  --pen-disc-ink: #ff5a5f;
+  --pen-disc-ring: #ffffff;
   --on-color: #ffffff;
   --on-color-edge: rgb(0 0 0 / 0.7);
   --handle-ring: var(--select);

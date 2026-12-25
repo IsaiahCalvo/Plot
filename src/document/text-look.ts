@@ -1,12 +1,15 @@
 import { boldWidthIn, fitTextGeom, regularWidthIn, shapeLineIn, SHAPE_TEXT_PAD_X_IN, SHAPE_TEXT_PAD_Y_IN } from "./print-text.ts";
 import { isTextSide, type CalloutGeom, type Shape, type TextFamily, type TextGeom, type TextSide } from "./shapes.ts";
 import type { Sheet } from "./sheet.ts";
+import { requireHex } from "./fill-style.ts";
+import { parseWordMarks, withWordMarks, type WordMarksEdit } from "./word-marks.ts";
 import { textCentered, textRegular, textSizeOf } from "./text-size.ts";
 
 /**
  * A Text box's weight, turn, typeface and lean (hub, 2026-11-10: retyping the room names three scans lost,
  * Avon's lean 5 degrees and some run up the Sheet, and the Text tool could set none of these).
  *
+ * A box takes italic, underline, strikethrough and a color of its own as it is (word-marks.ts).
  * A box of wrapped words stays level, as it always has. One line can turn, as AutoCAD's single-line TEXT
  * turns about its insertion point: it becomes the same one-line Text that Detach lifts off a page (`face`),
  * which the desk, the pick and the PDF already turn about the first letter's baseline. Its colour is the
@@ -20,8 +23,7 @@ export type TextLook = {
   readonly rotDeg?: number;
   /** null: the app's own print face. */
   readonly family?: TextFamily | null;
-  readonly italic?: boolean;
-};
+} & WordMarksEdit;
 
 export const TEXT_LOOK_FAMILIES: readonly TextFamily[] = ["arial", "calibri", "verdana"];
 
@@ -36,6 +38,7 @@ function cleanLook(look: TextLook): TextLook {
   if (look.weight !== undefined && look.weight !== "bold" && look.weight !== "regular") throw new Error("Text is bold or regular");
   if (look.align !== undefined && !isTextSide(look.align)) throw new Error("Text goes left, center or right");
   if (look.family !== undefined && look.family !== null && !TEXT_LOOK_FAMILIES.includes(look.family)) throw new Error(`Pick a typeface: ${TEXT_LOOK_FAMILIES.join(", ")}`);
+  if (look.ink) requireHex(look.ink, "text color");
   return { ...look, ...(look.rotDeg !== undefined ? { rotDeg: textTurnOf(look.rotDeg) } : {}) };
 }
 
@@ -52,28 +55,27 @@ function oneLine(geom: TextGeom, look: TextLook): TextGeom {
   const origin = centered
     ? { xIn: geom.origin.xIn + Math.max(0, (geom.widthIn - widthIn) / 2), yIn: geom.origin.yIn + Math.max(0, (geom.heightIn - heightIn) / 2) }
     : geom.origin;
-  return { kind: "text", origin, widthIn: widthIn + 0.01, heightIn, text, sizePt, background: "none", face: regular ? "regular" : "bold" };
+  return { kind: "text", origin, widthIn: widthIn + 0.01, heightIn, text, sizePt, background: "none", face: regular ? "regular" : "bold", ...parseWordMarks(geom) };
 }
 
 function lookOn<G extends TextGeom | CalloutGeom>(geom: G, look: TextLook): G {
-  if (geom.kind === "callout" || (geom.kind === "text" && !geom.face && !(look.rotDeg || look.family || look.italic))) {
+  if (geom.kind === "callout" || (geom.kind === "text" && !geom.face && !(look.rotDeg || look.family))) {
     if (geom.kind === "text" && geom.face) return geom;
-    const { weight: was, align: side, ...rest } = geom;
+    const { weight: was, align: side, italic: _i, underline: _u, strike: _s, ink: _k, ...rest } = geom;
     const weight = look.weight === undefined ? was : look.weight === "regular" ? ("regular" as const) : undefined;
     const align = look.align ?? side;
-    return fitTextGeom({ ...rest, ...(weight ? { weight } : {}), ...(align ? { align } : {}) }) as G;
+    return fitTextGeom({ ...rest, ...(weight ? { weight } : {}), ...(align ? { align } : {}), ...withWordMarks(geom, look) }) as G;
   }
   const text = geom as TextGeom;
   const line = text.face ? text : oneLine(text, look);
-  const { rotDeg: wasTurn, family: wasFamily, italic: wasItalic, ...rest } = line;
+  const { rotDeg: wasTurn, family: wasFamily, italic: _i, underline: _u, strike: _s, ink: _k, ...rest } = line;
   const face = look.weight ? (look.weight === "regular" ? ("regular" as const) : ("bold" as const)) : line.face;
   const rotDeg = look.rotDeg !== undefined ? look.rotDeg : wasTurn;
   const family = look.family !== undefined ? look.family : wasFamily;
-  const italic = look.italic !== undefined ? look.italic : wasItalic;
-  return { ...rest, ...(face ? { face } : {}), ...(rotDeg ? { rotDeg } : {}), ...(family ? { family } : {}), ...(italic ? { italic: true as const } : {}) } as unknown as G;
+  return { ...rest, ...(face ? { face } : {}), ...(rotDeg ? { rotDeg } : {}), ...(family ? { family } : {}), ...withWordMarks(line, look) } as unknown as G;
 }
 
-/** One Text geometry with the look set; a Callout takes the weight alone. */
+/** One Text geometry with the look set; a Callout takes no turn and no typeface. */
 export function textGeomWithLook<G extends TextGeom | CalloutGeom>(geom: G, look: TextLook): G {
   return lookOn(geom, cleanLook(look));
 }

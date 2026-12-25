@@ -95,12 +95,14 @@ function trap(modal: HTMLElement): void {
   // Reached from the keyboard or a menu: the paint that shuts the dialog hands the keys to the desk, but he goes back where he was.
   const byKeys = carried ? carried.byKeys : fromMenu !== null || was.keys;
   homes.set(modal, { home, byKeys });
+  // The copy opens on the field the old one had, not on its first: a job still loading paints again a moment after it opens.
+  const heldSpot = (twin ? held.get(twin) : undefined) ?? (gone ? lastReleased?.held : undefined);
   // A dialog whose answer opens another Sheet (Duplicate Sheet opens the copy) hands the keys to that page:
   // going back to the old Sheet's tab put Delete on the Sheet he had left (broken-feel round four, fault 79).
   const sheetAt = document.querySelector<HTMLElement>("[data-desk]:not(.sp-desk)")?.dataset.sheetId;
   const focusTrap = createFocusTrap(modal, {
     // The dialog decides its first field; take focus only when nothing inside has it.
-    initialFocus: () => (modal.contains(document.activeElement) ? false : (initialFocusOf(modal) ?? undefined)),
+    initialFocus: () => (modal.contains(document.activeElement) ? false : (heldAgain(modal, heldSpot) ?? initialFocusOf(modal) ?? undefined)),
     fallbackFocus: modal,
     // Focus lands on the first field without scrolling the dialog to it: the
     // Abbreviations window opened scrolled to its Add field at the foot, so its
@@ -132,7 +134,7 @@ function sweep(): void {
   for (const [modal, focusTrap] of traps) {
     if (!isShown(modal) || modal.getAttribute("aria-modal") !== "true") {
       const homing = homes.get(modal);
-      if (homing) lastReleased = { name: modal.className, homing, at: performance.now() };
+      if (homing) lastReleased = { name: modal.className, homing, held: held.get(modal), at: performance.now() };
       traps.delete(modal);
       focusTrap.deactivate();
     }
@@ -172,7 +174,26 @@ export function stepInsideModal(event: KeyboardEvent): void {
 const homes = new WeakMap<HTMLElement, { home: ReturnType<typeof returnSpot>; byKeys: boolean }>();
 
 /** The dialog let go of last, for its copy when the repaint puts the copy up just after. */
-let lastReleased: { name: string; homing: { home: ReturnType<typeof returnSpot>; byKeys: boolean }; at: number } | null = null;
+let lastReleased: { name: string; homing: { home: ReturnType<typeof returnSpot>; byKeys: boolean }; held: Held | undefined; at: number } | null = null;
+
+/** The control each dialog had the focus on: found again in a copy by its tag, name and data hooks, and its place among the matches. */
+type Held = { readonly label: string | null; readonly selector: string; readonly index: number };
+const held = new WeakMap<HTMLElement, Held>();
+
+const labelOf = (modal: HTMLElement): string | null => modal.getAttribute("aria-labelledby") ?? modal.getAttribute("aria-label");
+
+function noteHeld(modal: HTMLElement, el: HTMLElement): void {
+  if (el === modal) return;
+  const hooks = [...el.attributes].filter((attr) => attr.name === "id" || attr.name === "name" || attr.name === "type" || (attr.name.startsWith("data-") && attr.name !== "data-tip"));
+  const selector = el.localName + hooks.map((attr) => `[${attr.name}="${CSS.escape(attr.value)}"]`).join("");
+  held.set(modal, { label: labelOf(modal), selector, index: [...modal.querySelectorAll(selector)].indexOf(el) });
+}
+
+function heldAgain(modal: HTMLElement, spot: Held | undefined): HTMLElement | null {
+  if (!spot || spot.label !== labelOf(modal)) return null;
+  const again = modal.querySelectorAll(spot.selector)[spot.index] ?? null;
+  return usable(again) ? again : null;
+}
 
 /** Whether the last thing he did was press a key, not point: a dialog opened by a key goes back where it came from. */
 let lastInputWasKey = false;
@@ -188,7 +209,10 @@ export function bindModalTraps(): void {
     "focusin",
     (event) => {
       const el = event.target;
-      if (el instanceof HTMLElement && !el.closest(MODAL)) lastOutside = { el };
+      if (!(el instanceof HTMLElement)) return;
+      const modal = el.closest<HTMLElement>(MODAL);
+      if (modal) noteHeld(modal, el);
+      else lastOutside = { el };
     },
     true,
   );

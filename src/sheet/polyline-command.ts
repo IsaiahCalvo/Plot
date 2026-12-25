@@ -1,5 +1,7 @@
+import { paintForTool } from "../document/tool-settings.ts";
 import { repaintApp } from "../shell/contracts.ts";
 import type { DeskTool } from "./draw-ui.ts";
+import { toolSettings } from "./tool-settings-client.ts";
 
 /**
  * AutoCAD's PLINE Arc and Line options as Rayon's in-command toggles: Line
@@ -19,7 +21,8 @@ const ITEMS: readonly (readonly [boolean, string, string, string])[] = [
 
 /** Line / Arc for the Polyline command. */
 export function polylineModesHtml(tool: DeskTool): string {
-  if (tool !== "polyline") return "";
+  // A bent line has no arcs to pick: it curves through every corner.
+  if (tool !== "polyline" || paintForTool(toolSettings(), "polyline").curve) return "";
   const items = ITEMS.map(
     ([arc, word, tip, key]) =>
       `<button type="button" class="seg-item" data-polyline-segment="${arc ? "arc" : "line"}" aria-pressed="${polylineDraft.arc === arc}" data-tip="${esc(tip)}" data-tip-key="${key}" aria-label="${esc(`${word}: ${tip}`)}">${word}</button>`,

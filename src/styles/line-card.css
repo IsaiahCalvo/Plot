@@ -290,9 +290,64 @@
   padding: 12px;
 }
 
-.fs-pop.line-card.is-style {
+.fs-pop.line-card.is-style,
+.fs-pop.line-card.is-head {
   width: 168px;
   padding: 5px;
+}
+
+/* The words' settings: Survey's label at the head of the row and the Aa that opens and shuts it. */
+.style-row .row-word {
+  padding: 0 4px 0 2px;
+  color: var(--ink-muted);
+  font: 500 11px / 1 var(--font-ui);
+}
+
+#app .row-aa {
+  flex: 0 0 auto;
+  height: 24px;
+  margin: 0;
+  padding: 0 8px;
+  border: 0;
+  border-radius: var(--r-control);
+  background: transparent;
+  color: var(--ink-body);
+  font: 600 13px / 1 var(--font-ui);
+  cursor: pointer;
+  transition: background-color var(--motion-state) var(--ease-out), color var(--motion-state) var(--ease-out);
+}
+
+@media (hover: hover) {
+  #app .row-aa:hover {
+    background: var(--fill);
+  }
+}
+
+#app .row-aa:active {
+  background: var(--pressed);
+  transition: none;
+}
+
+#app .row-aa:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+}
+
+#app .row-aa.is-on {
+  color: var(--accent);
+}
+
+#app .set-pill.is-pen {
+  min-width: 112px;
+}
+
+#app .set-pill.is-curve.is-on {
+  background: var(--accent-wash);
+  color: var(--accent);
+}
+
+#app .set-pill.is-curve.is-on > .ic {
+  color: var(--accent);
 }
 
 .line-body,
@@ -412,6 +467,16 @@
   width: 22px;
   border-radius: 999px;
   background: currentColor;
+}
+
+/* A size with a round end, the eraser's: a dot that grows by rank. */
+.line-chip-ink.is-dot {
+  width: var(--dot);
+  height: var(--dot);
+}
+
+.line-card.is-size .line-chip {
+  padding: 3px 0 4px;
 }
 
 .line-styles {

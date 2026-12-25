@@ -43,7 +43,7 @@ const picture: Entry = { kind: "verb", label: "Image", icon: "image", attrs: "da
 const block: Entry = { kind: "verb", label: "Block", icon: "block", get key() { return keyText("panel-stencil"); }, attrs: "data-focus-stencil" };
 const notesFrame: Entry = { kind: "verb", label: "Keynotes frame", icon: "notes", key: "N", attrs: `data-forward="[data-add-notes]"` };
 const marker: Entry = { kind: "verb", label: "Keynote", icon: "marker", key: MARKER_KEY, attrs: `data-forward="[data-place-marker]"` };
-const calibrate: Entry = { kind: "verb", label: "Calibrate Drawing Scale", icon: "ruler", attrs: `data-forward="[data-calibrate-start]"` };
+const calibrate: Entry = { kind: "verb", label: "Calibrate Drawing Scale", icon: "pageScale", attrs: `data-forward="[data-calibrate-start]"` };
 const mapBackground: Entry = { kind: "verb", label: "Map background…", icon: "map", attrs: "data-map-open" };
 const importSvg: Entry = { kind: "verb", label: "Import SVG…", icon: "file", attrs: "data-import-svg" };
 const group: Entry = { kind: "verb", label: "Group", icon: "group", get key() { return keyText("group"); }, attrs: `data-forward="[data-group-pick]"` };

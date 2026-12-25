@@ -2,6 +2,7 @@ import { isShapeLocked } from "../document/mark-facts.ts";
 import "../styles/text-edit-bar.css";
 import { isLayerLocked } from "../document/layers.ts";
 import type { PlotAction } from "../document/model.ts";
+import type { ShapeStyleEdit } from "../document/fill-style-actions.ts";
 import type { Shape } from "../document/shapes.ts";
 import { parseTextBackground, textBackgroundOf } from "../document/text-background.ts";
 import { parseTextSize, textRegular, textSideOf, textSizeLabel, textSizeOf } from "../document/text-size.ts";
@@ -13,7 +14,8 @@ import { panelAction } from "../shell/selection-panel.ts";
 import { startAddArrow } from "./callout-arrow-ui.ts";
 import { editDesk, say } from "./edit-command.ts";
 import { FLOATING_CHROME } from "./selection-bar-pick.ts";
-import { nextSide, sideWord } from "../shell/text-side.ts";
+import { isWordMark, markWord, nextSide, sideWord } from "../shell/text-side.ts";
+import { parseWordMarks, wordsInk } from "../document/word-marks.ts";
 import { textBarHtml, textBarSpot, type TextBarControl, type TextBarFacts } from "./text-edit-bar-html.ts";
 import { commitTextEditor, focusTextEditor, onTextEditChange, restyleTextEditor, textEditTarget } from "./text-edit.ts";
 
@@ -49,6 +51,8 @@ export function textBarFacts(shape: Shape, off: boolean): TextBarFacts | null {
     sizePt: textSizeOf(geom),
     bold: lifted ? lifted === "bold" : !textRegular(geom),
     ...(lifted ? {} : { side: textSideOf(geom) }),
+    marks: parseWordMarks(geom),
+    ink: wordsInk({ geom, stroke: shape.stroke }),
     color: shape.stroke.color,
     opacity: shape.stroke.opacity ?? 1,
     background: lifted ? null : textBackgroundOf(geom),
@@ -152,12 +156,23 @@ export function toggleTextBold(): void {
   send({ type: "setTextLook", sheetId: now.sheetId, shapeIds: [now.shape.id], look: { weight } }, weight === "bold" ? "Text bold" : "Text regular");
 }
 
+function recolor(control: HTMLElement, edit: ShapeStyleEdit): string | void {
+  const refused = applyStyleEdit(control, edit, true);
+  restyleTextEditor();
+  paintTextBar();
+  return refused;
+}
+
 function act(id: TextBarControl, control: HTMLElement): void {
   const now = shapeNow();
   if (!now) return;
   const { shape, sheetId } = now;
   const ids = [shape.id];
   if (id === "bold") toggleTextBold();
+  else if (isWordMark(id)) {
+    const on = control.getAttribute("aria-pressed") !== "true";
+    send({ type: "setTextLook", sheetId, shapeIds: ids, look: { [id]: on } }, markWord(id, on));
+  }
   else if (id === "align" && (shape.geom.kind === "text" || shape.geom.kind === "callout")) {
     const align = nextSide(textSideOf(shape.geom));
     send({ type: "setTextLook", sheetId, shapeIds: ids, look: { align } }, sideWord(align));
@@ -168,21 +183,27 @@ function act(id: TextBarControl, control: HTMLElement): void {
   } else if (id === "background" && control instanceof HTMLSelectElement) {
     const background = parseTextBackground(control.value);
     if (background) send({ type: "setTextBackground", sheetId, shapeIds: ids, background }, "Background changed");
-  } else if (id === "color") {
+  } else if (id === "ink" && bar?.querySelector('[data-teb="color"]')) {
+    // A box with a border keeps two colors; without one the words' color is the box's own, below.
+    openColorPopover({
+      anchor: control,
+      label: "Text color",
+      value: control.dataset.fsColor || null,
+      findAnchor: () => bar?.querySelector<HTMLElement>('[data-teb="ink"]') ?? null,
+      onPick: (hex) => recolor(control, { text: { ink: hex } }),
+    });
+  } else if (id === "color" || id === "ink") {
     const pct = Number(control.dataset.fsOpacity ?? 100);
     openColorPopover({
       anchor: control,
-      label: shape.geom.kind === "text" ? "Text color" : "Outline color",
+      label: id === "ink" ? "Text color" : "Outline color",
       value: control.dataset.fsColor || null,
       opacity: pct / 100,
-      findAnchor: () => bar?.querySelector<HTMLElement>('[data-teb="color"]') ?? null,
+      findAnchor: () => bar?.querySelector<HTMLElement>(`[data-teb="${id}"]`) ?? null,
       onPick: (hex, opacity) => {
         // The right panel's swatch sends the same step (fill-style-bind.ts).
         const alpha = opacity !== undefined && Math.round(opacity * 100) !== pct ? { opacity } : {};
-        const refused = applyStyleEdit(control, { stroke: { color: hex, ...alpha } }, true);
-        restyleTextEditor();
-        paintTextBar();
-        return refused;
+        return recolor(control, { stroke: { color: hex, ...alpha } });
       },
     });
   } else if (id === "arrow" && shape.geom.kind === "callout") {
@@ -204,7 +225,7 @@ function bindBar(node: HTMLElement): void {
   });
   // The color popover hands the keys back to its swatch when it closes: a mouse user goes back to typing.
   node.addEventListener("focusin", (event) => {
-    if (byPointer && event.target instanceof Element && event.target.matches('[data-teb="color"]') && !isColorPopoverOpen()) focusTextEditor();
+    if (byPointer && event.target instanceof Element && event.target.matches('[data-teb="color"], [data-teb="ink"]') && !isColorPopoverOpen()) focusTextEditor();
   });
   node.addEventListener("click", (event) => {
     const control = controlOf(event);

@@ -47,19 +47,23 @@ export function readWeightPt(text: string): number | null {
   return Math.min(MAX_WEIGHT_PT, Math.max(MIN_WEIGHT_PT, Math.round(Number(raw) * 10) / 10));
 }
 
-const LO = WEIGHTS_PT[0]!;
-const HI = WEIGHTS_PT[WEIGHTS_PT.length - 1]!;
+/** The eraser's picks, Survey's; only whole points. */
+export const ERASE_SIZES_PT: readonly number[] = [1, 4, 8, 12, 16, 24, 32, 48, 64, 80, 100];
 
-/** Survey's `sizeSliderValueAt`: half points under 10, whole points above. */
-export function sliderPtAt(at: number): number {
-  const raw = LO * (HI / LO) ** Math.min(1, Math.max(0, at));
-  const step = raw < 10 ? 0.5 : 1;
-  return Math.min(HI, Math.max(LO, Math.round(raw / step) * step));
+/** Survey's `sizeSliderValueAt`: half points under 10, whole points above. The eraser's are all whole. */
+export function sliderPtAt(at: number, picks: readonly number[] = WEIGHTS_PT, whole = false): number {
+  const lo = picks[0]!;
+  const hi = picks.at(-1)!;
+  const raw = lo * (hi / lo) ** Math.min(1, Math.max(0, at));
+  const step = raw < 10 && !whole ? 0.5 : 1;
+  return Math.min(hi, Math.max(lo, Math.round(raw / step) * step));
 }
 
 /** Where a thickness sits on the slider, 0 to 1. */
-export function sliderAtPt(pt: number): number {
-  return Math.log(Math.min(HI, Math.max(LO, pt)) / LO) / Math.log(HI / LO);
+export function sliderAtPt(pt: number, picks: readonly number[] = WEIGHTS_PT): number {
+  const lo = picks[0]!;
+  const hi = picks.at(-1)!;
+  return Math.log(Math.min(hi, Math.max(lo, pt)) / lo) / Math.log(hi / lo);
 }
 
 /** The next thickness an arrow key gives. */

@@ -4,6 +4,9 @@ import { defaultStroke, MAX_WEIGHT_IN, MIN_WEIGHT_IN, type StrokeStyle } from ".
 import { parseTextBackground, type TextBackground } from "./text-background.ts";
 import { parseFillStyle, type FillStyle } from "./fill-style.ts";
 import { parseLineEnds, type LineEnds } from "./line-ends.ts";
+import { isCalloutHead, type CalloutHead } from "./callout-head.ts";
+import { isPenType, type PenType } from "./pen-type.ts";
+import { parseWordMarks, type WordMarks } from "./word-marks.ts";
 import { parseTextSize } from "./text-size.ts";
 import { SHIFT_STEP_CHOICES, SHIFT_STEP_DEG } from "./geom.ts";
 
@@ -32,7 +35,7 @@ export function isPaintTool(tool: string): tool is PaintTool {
 }
 
 /** Text box and Callout also carry what sits behind their words. */
-export type ToolPaint = {
+export type ToolPaint = WordMarks & {
   readonly stroke: StrokeStyle;
   readonly background?: TextBackground;
   /** A closed shape's Fill (polygon, rectangle, circle, cloud). Absent is None. */
@@ -47,6 +50,12 @@ export type ToolPaint = {
   readonly bold?: true;
   /** Which side its words keep to. Absent is left. */
   readonly align?: "center" | "right";
+  /** What the next Callout's arrow has at its tip. Absent is Filled. */
+  readonly head?: Exclude<CalloutHead, "solid">;
+  /** The Pen tool's type. Absent is Basic. */
+  readonly pen?: Exclude<PenType, "basic">;
+  /** The next Polyline bends through its corners. */
+  readonly curve?: true;
 };
 
 /** The tools whose shapes have an inside, so their next shape takes a Fill. */
@@ -158,7 +167,7 @@ export const QUICK_COLORS: readonly { readonly value: string; readonly label: st
  */
 export function quickColorsFor(tool: string): readonly { readonly value: string; readonly label: string }[] | null {
   if (tool === "highlighter") return [{ value: "#ffff00", label: "Yellow" }, { value: "#22c55e", label: "Green" }, { value: "#f472b6", label: "Pink" }];
-  if (["pen", "freehand", "line", "arrow"].includes(tool)) return [{ value: "#ff0000", label: "Red" }, { value: "#0000ff", label: "Blue" }, { value: "#000000", label: "Black" }];
+  if (["pen", "freehand", "line", "arrow", "polyline"].includes(tool)) return [{ value: "#ff0000", label: "Red" }, { value: "#0000ff", label: "Blue" }, { value: "#000000", label: "Black" }];
   return null;
 }
 
@@ -213,6 +222,10 @@ export function activeToolSet(settings: ToolSettings): ToolSet {
 
 const HEX = /^#[0-9a-f]{6}$/i;
 
+/** The tool's arrowhead or pen type, when it is not the one it starts with. */
+const ownHead = (head: unknown): Pick<ToolPaint, "head"> => (isCalloutHead(head) && head !== "solid" ? { head } : {});
+const ownPen = (pen: unknown): Pick<ToolPaint, "pen"> => (isPenType(pen) && pen !== "basic" ? { pen } : {});
+
 function cleanPaint(paint: ToolPaint): ToolPaint {
   const stroke = defaultStroke(paint.stroke);
   const color = HEX.test(stroke.color) ? stroke.color.toLowerCase() : defaultStroke().color;
@@ -220,14 +233,14 @@ function cleanPaint(paint: ToolPaint): ToolPaint {
   const fill = parseFillStyle(paint.fill);
   const sizePt = parseTextSize(paint.sizePt);
   const ends = parseLineEnds(paint.ends);
-  return { stroke: { ...stroke, color }, ...(background ? { background } : {}), ...(fill && fill.kind !== "none" ? { fill } : {}), ...(paint.border === "cloud" ? { border: "cloud" as const } : {}), ...(sizePt !== null ? { sizePt } : {}), ...(ends ? { ends } : {}), ...(paint.bold === true ? { bold: true as const } : {}), ...(paint.align === "center" || paint.align === "right" ? { align: paint.align } : {}) };
+  return { stroke: { ...stroke, color }, ...(background ? { background } : {}), ...(fill && fill.kind !== "none" ? { fill } : {}), ...(paint.border === "cloud" ? { border: "cloud" as const } : {}), ...(sizePt !== null ? { sizePt } : {}), ...(ends ? { ends } : {}), ...(paint.bold === true ? { bold: true as const } : {}), ...(paint.align === "center" || paint.align === "right" ? { align: paint.align } : {}), ...parseWordMarks(paint), ...ownHead(paint.head), ...ownPen(paint.pen), ...(paint.curve === true ? { curve: true as const } : {}) };
 }
 
 /** A bad paint record is dropped, never thrown on: old or hand-edited files still load. */
 export function parsePaint(raw: unknown): ToolPaint | null {
   if (!isRecord(raw) || !isRecord(raw.stroke)) return null;
   try {
-    return cleanPaint({ stroke: raw.stroke as StrokeStyle, background: raw.background as TextBackground, fill: raw.fill as FillStyle, border: raw.border as "cloud", sizePt: raw.sizePt as number, ends: raw.ends as LineEnds, bold: raw.bold as true, align: raw.align as "center" });
+    return cleanPaint({ stroke: raw.stroke as StrokeStyle, background: raw.background as TextBackground, fill: raw.fill as FillStyle, border: raw.border as "cloud", sizePt: raw.sizePt as number, ends: raw.ends as LineEnds, bold: raw.bold as true, align: raw.align as "center", italic: raw.italic as true, underline: raw.underline as true, strike: raw.strike as true, ink: raw.ink as string, head: raw.head as "none", pen: raw.pen as "pro", curve: raw.curve as true });
   } catch {
     return null;
   }

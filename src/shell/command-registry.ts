@@ -131,9 +131,9 @@ export function allCommands(): Command[] {
     { id: "tool:dimension-radius", label: "Radius dimension", icon: "dimension", key: "DRA", alias: "DIMRADIUS", words: "radius circle arc dimension", run: () => startDimensionKind("radius"), enabled: () => armTool.peek() !== null },
     { id: "tool:dimension-diameter", label: "Diameter dimension", icon: "dimension", key: "DDI", alias: "DIMDIAMETER", words: "diameter circle arc dimension", run: () => startDimensionKind("diameter"), enabled: () => armTool.peek() !== null },
     { id: "tool:dimension-baseline", label: "Baseline dimension", icon: "dimension", key: "DBA", alias: "DIMBASELINE", words: "baseline stacked dimension from first point", run: () => startDimensionRun("baseline"), enabled: () => armTool.peek() !== null },
-    { id: "measure:length", label: "Measure a length", icon: "measure", key: keyText("measure-length"), words: "distance", run: () => startMeasure("distance"), enabled: () => armTool.peek() !== null },
-    { id: "measure:perimeter", label: "Measure a perimeter", icon: "measure", key: keyText("measure-perimeter"), words: "way round outline", run: () => startMeasure("perimeter"), enabled: () => armTool.peek() !== null },
-    { id: "measure:area", label: "Measure an area", icon: "measure", key: keyText("measure-area"), words: "square feet", run: () => startMeasure("area"), enabled: () => armTool.peek() !== null },
+    { id: "measure:length", label: "Measure a length", icon: "tapeMeasure", key: keyText("measure-length"), words: "distance", run: () => startMeasure("distance"), enabled: () => armTool.peek() !== null },
+    { id: "measure:perimeter", label: "Measure a perimeter", icon: "tapeMeasure", key: keyText("measure-perimeter"), words: "way round outline", run: () => startMeasure("perimeter"), enabled: () => armTool.peek() !== null },
+    { id: "measure:area", label: "Measure an area", icon: "tapeMeasure", key: keyText("measure-area"), words: "square feet", run: () => startMeasure("area"), enabled: () => armTool.peek() !== null },
     // AutoCAD's single object snaps, typed at a point prompt: END, MID, INT ... for the next point only.
     ...SNAP_OVERRIDES.map((o): Command => ({
       id: `snap-override:${o.kind}`,
@@ -189,7 +189,7 @@ export function allCommands(): Command[] {
     // With the keys alone the card was some forty Tabs from the plan (keys-only walk, fault 43).
     ...nextStepCommand(),
     forward("place-floor-plan", "Place floor plan", "image", "[data-underlay-proxy]", { words: "underlay pdf dxf cad image import" }),
-    forward("calibrate", "Calibrate Drawing Scale", "ruler", "[data-calibrate-start]", { words: "scale measure" }),
+    forward("calibrate", "Calibrate Drawing Scale", "pageScale", "[data-calibrate-start]", { words: "scale measure" }),
     forward("notes-frame", "Keynotes frame", "notes", "[data-add-notes]", { key: "N", words: "notes frame" }),
     forward("marker", "Keynote", "marker", "[data-place-marker]", { key: MARKER_KEY, words: "mk marker balloon bubble" }),
     forward("group", "Group", "group", "[data-group-pick]", { key: keyText("group") }),

@@ -35,10 +35,10 @@ export const TOOL_FACTS: Readonly<Record<DeskTool, ToolFacts>> = {
   freehand: { label: "Pen", icon: "freehand", key: null },
   // AutoCAD's SPLINE (SPL): fit points or control vertices.
   spline: { label: "Spline", icon: "spline", key: null, alias: "SPL" },
-  text: { label: "Text", icon: "text", key: "T", alias: "MT" },
-  callout: { label: "Callout", icon: "callout", key: "K" },
+  text: { label: "Text", icon: "textBox", key: "T", alias: "MT" },
+  callout: { label: "Callout", icon: "calloutBox", key: "K" },
   dimension: { label: "Dimension", icon: "dimension", key: "D", alias: "DIM" },
-  measure: { label: "Measure", icon: "measure", key: null, alias: "DI" },
+  measure: { label: "Measure", icon: "tapeMeasure", key: null, alias: "DI" },
   erase: { label: "Eraser", icon: "eraser", key: "E" },
   trim: { label: "Trim", icon: "trim", key: "X", alias: "TR" },
   offset: { label: "Offset", icon: "offset", key: "O" },
@@ -81,7 +81,7 @@ export const TOOL_FACTS: Readonly<Record<DeskTool, ToolFacts>> = {
   // Survey's Insert tools (place-marks.ts). Shift+H is Survey's and Drawboard's key for a link (keymap.ts).
   stamp: { label: "Stamp", icon: "stamp", key: null, alias: "STAMP" },
   sticky: { label: "Note", icon: "stickyNote", key: null, alias: "NOTE" },
-  hyperlink: { label: "Hyperlink", icon: "link", get key() { return keyText("hyperlink"); } },
+  hyperlink: { label: "Hyperlink", icon: "hyperlink", get key() { return keyText("hyperlink"); } },
   zone: { label: "Location", icon: "zone", key: "Z" },
   // Rayon's Zone divider is DV in both its shortcut sets; typed, then Enter.
   divider: { label: "Location divider", icon: "divider", key: "DV" },
