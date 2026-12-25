@@ -162,6 +162,20 @@ describe("a double-click on a title block cell that cannot be typed", () => {
     await page.context().close();
   }, 120_000);
 
+  it("keeps the Paper field when the window is drawn again a moment after it opens", async () => {
+    const { page, errors } = await open();
+    await page.locator(cell("drawingSize")).first().dblclick({ force: true });
+    await expect.poll(async () => (await places(page)).active, SETTLE).toBe("paper");
+    // A full paint, as when the job finishes loading: the window is a copy, and the old field is gone.
+    await page.evaluate(() => {
+      const pop = document.querySelector('[data-rail-window-pop="project"]')!;
+      pop.replaceWith(pop.cloneNode(true));
+    });
+    await expect.poll(async () => (await places(page)).active, SETTLE).toBe("paper");
+    expect(errors).toEqual([]);
+    await page.context().close();
+  }, 120_000);
+
   it("already in the mode, a double-click on a computed cell does the same", async () => {
     const { page, errors } = await open();
     await page.locator(cell("drawingTitle")).first().dblclick({ force: true });
