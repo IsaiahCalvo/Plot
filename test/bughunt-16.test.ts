@@ -81,8 +81,15 @@ describe("bughunt 16: left from bughunt 15", { timeout: 180000 }, () => {
   it("says what to do for a door in a building with no panel, and names the panel when there is one", async () => {
     const none = panelJob(docOf(JOB) as unknown as PanelHost).findings.map((f) => f.text).join("\n");
     // Tags restart in each building (KAL-632): the Annex door is the Annex's own CR-1-01.
-    expect(none).toContain("Other building: CR-1-01 is in Annex, but it lands on ACP-1-01 in Main.");
-    expect(none).toContain("Annex has no panel. Drop an ACP on one of its plans, and its doors land on it.");
+    // Main's panel keeps to its own closet, so the Annex door lands on none, and Issue asks for one there (KAL-1008).
+    expect(none).toContain("No panel: 1 door (200) runs to IDF 1, Annex, which has no access panel.");
+    expect(none).toContain('plot panel place <job> "IDF 1, Annex"');
+    // A panel that takes every closet's doors still does, and Issue says its cables cross the site.
+    await ok("panel", "set", JOB, "ACP-1-01", "--doors", "any");
+    const shared = panelJob(docOf(JOB) as unknown as PanelHost).findings.map((f) => f.text).join("\n");
+    expect(shared).toContain("Other building: CR-1-01 is in Annex, but it lands on ACP-1-01 in Main.");
+    expect(shared).toContain("Annex has no panel. Drop an ACP on one of its plans, and its doors land on it.");
+    await ok("undo", JOB);
     // He pins the door to Main's panel while the Annex has its own: the words name the Annex panel.
     await ok("device", "add", JOB, "--block", "ACP", "--sheet", "B02", "--at", "17.4,6.8");
     expect(await fails("panel", "assign", JOB, "CR-1-01", "--panel", "Main/ACP-1-01")).toMatch(/more than one building.*Annex\/CR-1-01/);
@@ -175,6 +182,8 @@ describe("bughunt 16: a retail store and its warehouse", { timeout: 180000 }, ()
     await ok("closet", "spot", JOB, "IDF 1", "--sheet", "B02", "--at", "21.7,10.8");
     await ok("device", "add", JOB, "--block", "CR", "--sheet", "B01", "--at", "16.2,15.9", "--door", "100", "--location", "Main Entry");
     await ok("device", "add", JOB, "--block", "ACP", "--sheet", "B01", "--at", "17.9,7.6", "--location", "MDF");
+    // The store's one panel serves the warehouse's closet too.
+    await ok("panel", "set", JOB, "ACP-1-01", "--doors", "any");
     await ok("device", "add", JOB, "--block", "C", "--sheet", "B01", "--at", "16.2,9.8", "--location", "Sales Floor");
     const preset = path.join(root, "d2.json");
     await ok("spec", "preset", "Door D2", "--out", preset);

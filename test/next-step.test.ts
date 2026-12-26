@@ -107,6 +107,16 @@ describe("the Next card leads a door job to its Typical and its panel", () => {
     expect(nextStep({ ...done, doorsWithNoPanel: 1 })?.label).toBe("Add an access panel for 1 door");
     expect(nextStep({ ...done, doorsWithNoPanel: 0 })?.kind).toBe("address");
   });
+
+  it("offers to place the panels itself once the job has closets (KAL-1008)", () => {
+    const place = (doors: number, closets: string[], full: string[] = []) => nextStep({ ...done, doorsWithNoPanel: doors, panelsToPlace: { doors, closets, full } });
+    expect(place(12, ["MDF", "IDF 1"])).toEqual({ kind: "panel", label: "Place panels for 12 doors", why: "Plot puts one each in MDF and IDF 1, by each closet's tag. Each door lands in its own closet." });
+    expect(place(1, ["MDF"])).toEqual({ kind: "panel", label: "Place a panel for 1 door", why: "Plot puts one in MDF, by the closet's tag. The doors land on its ports." });
+    expect(place(8, ["MDF"], ["ACP-1-01"])).toEqual({ kind: "panel", label: "Add a panel for 8 doors", why: "ACP-1-01 is full. Plot adds one in MDF." });
+    // Before the cables: each new panel brings one, so one landing covers them all.
+    expect(nextStep({ ...done, cablesToLand: 2, panelsToPlace: { doors: 3, closets: ["IDF 1"], full: [] } })?.kind).toBe("panel");
+    expect(place(40, ["A", "B", "C", "D"])?.why).toContain("one in each of 4 closets");
+  });
 });
 
 describe("the Next card leads a paging job to its zones and its amplifier", () => {

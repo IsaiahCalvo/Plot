@@ -12,6 +12,8 @@ export function onePanel(document: PlotDocument): PlotDocument {
     { type: "deleteDevice", deviceId: id("ACP-1-02") },
     // Back to the floor's own pick (the MDF): the west exit's reader and the kitchen door.
     { type: "setHomeCloset", deviceIds: [id("CR-1-02"), id("CR-1-05"), id("DC-1-05")], closetId: null },
+    // This one panel serves every closet, as an ACP did before KAL-1008.
+    { type: "setPanelDoors", deviceId: id("ACP-1-01"), from: "any" },
   ] as PlotAction[];
   const doc = actions.reduce((one, action) => applyAction({ document: one, action }), document);
   // Its revision 0 went out with one panel, so no door is held on the two-panel ports the Sample School issued (bughunt 38).

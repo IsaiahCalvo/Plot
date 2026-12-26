@@ -55,6 +55,7 @@ export function panelSection(document: PlotDocument, device: Device): string {
       ${row("Model", input({ edit: "device-model", value: deviceField(device, "model"), label: "Model", placeholder: `Blank: Plot picks. ${MODEL_HINT}`, data: who }))}
       ${hint ? row("", `<span class="pp-hint" data-panel-model-hint>${esc(hint)}</span>`, "data-override-note") : ""}
       ${kept ? "" : row("Controller", input({ edit: "device-panel", value: deviceField(device, "panel"), label: "Controller", placeholder: "Blank: its own. An ACP's tag: subpanels on its RS-485", data: `${who} data-acp-controller` }))}
+      ${kept ? "" : row("Doors from", ppKit.selectBox(`data-panel-hand="doors" data-panel-id="${esc(device.id)}" title="Which doors Plot lands here: the ones whose cables run to this panel's closet, or the nearest ones from any closet" ${ppKit.canEdit() ? "" : "disabled"}`, [{ value: "closet", label: "Its closet", on: Boolean(device.closetDoors) }, { value: "any", label: "Every closet", on: !device.closetDoors }], "Doors from"))}
       ${build?.controller ? row("", `<span class="pp-hint">Subpanels only, on ${esc(build.controller.tag)}'s RS-485 from ${esc(build.controller.room || "its closet")}</span>`, "data-override-note") : ""}
       ${build?.subpanels?.length ? row("Subpanels", stat(build.subpanels.map((one) => (one.room ? `${one.tag} (${one.room})` : one.tag)).join(", "), "Enclosures in other closets whose MR52s run on this panel's controller over RS-485")) : ""}
       ${what ? row("Builds", stat(what, `What Plot puts in this panel: ${what}`)) : ""}
@@ -75,7 +76,7 @@ export function panelSection(document: PlotDocument, device: Device): string {
   const idle = !lands && !isWork(device) ? `None: you marked it ${STATUS_WORDS[statusOf(device)]}` : null;
   const short = lands ? lands.split(", ").filter((_, i, all) => all.length < 3 || i !== 1).join(", ") : idle ?? (named ? `No ACP is named ${named}` : "No ACP on this job yet");
   const rows = `
-    ${row("Panel", input({ edit: "device-panel", value: deviceField(device, "panel"), label: "Panel", placeholder: "Blank: the nearest ACP", data: who }))}
+    ${row("Panel", input({ edit: "device-panel", value: deviceField(device, "panel"), label: "Panel", placeholder: "Blank: Plot picks the ACP", data: who }))}
     ${row("Lands on", stat(short, lands ?? "The board and port Plot gave this door"))}
     ${landed ? doorPortRows(landed.build, landed.landing, panelHandOf(document, landed.build.panel.device.id).ports.get(landed.landing.door.id)) : ""}`;
   return section("panel", "Panel", rows);

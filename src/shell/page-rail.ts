@@ -19,6 +19,8 @@ import { deviceMarksOf } from "../document/new-device-clouds.ts";
 import { setMark } from "../document/set-mark.ts";
 import { panelJob } from "../document/panel-layout/index.ts";
 import { landAllPlans } from "../document/land-all.ts";
+import { closetNameIn } from "../document/closets.ts";
+import { panelNeeds } from "../document/panel-layout/place-panels.ts";
 import { noLengths } from "../document/issue-checks.ts";
 import { deviceTypical } from "../document/view-cone-resolve.ts";
 import { isPanelDevice } from "../document/panel-layout/doors.ts";
@@ -287,12 +289,14 @@ export function nextStepHtml(document: PlotDocument, sheet: Sheet): string {
   // The builds are the ones the H Sheets already draw from (cached); the slow circuit checks are not read here.
   const full = panelJob(document).builds.map((build) => ({ tag: build.panel.tag, lost: build.landings.filter((landing) => !landing.board).length })).filter((item) => item.lost > 0);
   const doorsWithNoPort = full.reduce((sum, item) => sum + item.lost, 0);
+  const needs = (document.closets ?? []).length > 0 && document.stencil.blocks.some((block) => block.figure === "acp") ? panelNeeds(document) : [];
+  const panelsToPlace = needs.length > 0 ? { doors: needs.reduce((sum, need) => sum + need.doors.length, 0), closets: needs.map((need) => closetNameIn(need.closet, document.closets ?? [])), full: [...new Set(needs.flatMap((need) => (need.full ? [need.full.tag] : [])))] } : undefined;
   const noTypical = devicesWithNoTypical(document, sheet.id);
   const doorsWithNoPanel = document.devices.some((device) => isPanelDevice(document.stencil, device)) ? 0 : panelJob(document).doors.filter((door) => door.members.some((member) => isWork(member))).length;
   // A Sheet that already holds drawing (a Duplicate or a Detach of a page Plot drew) is not a floor waiting for its plan.
   const barePlanHere = sheet.kind === "plan" && !sheet.viewport.underlay && sheet.shapes.length === 0 && !document.devices.some((device) => device.placement.kind === "placed" && device.placement.sheetId === sheet.id);
   const paging = pagingSteps(document, sheet.id);
-  const step = nextStep({ sheets, ...(barePlanHere ? { barePlanHere: sheet.id } : {}), openSheetId: sheet.id, deviceCount: document.devices.length, closetCount: (document.closets ?? []).length, hasAddress, ...lastIssueOf(document), doorsWithNoPort, doorsWithNoPanel, ...(noTypical ? { noTypical } : {}), ...(full.length === 1 ? { fullPanel: full[0]!.tag } : {}), ...closetSteps(document, sheets), ...paging });
+  const step = nextStep({ sheets, ...(barePlanHere ? { barePlanHere: sheet.id } : {}), openSheetId: sheet.id, deviceCount: document.devices.length, closetCount: (document.closets ?? []).length, hasAddress, ...lastIssueOf(document), doorsWithNoPort, doorsWithNoPanel, ...(panelsToPlace ? { panelsToPlace } : {}), ...(noTypical ? { noTypical } : {}), ...(full.length === 1 ? { fullPanel: full[0]!.tag } : {}), ...closetSteps(document, sheets), ...paging });
   // Issue is the header's own blue button, and it names the revision that goes out next: a card saying
   // "Revision 0 is out" or "Issue the set" repeated it (Plot audit, Dec 7).
   if (!step || step.kind === "issue") return "";
@@ -301,6 +305,9 @@ export function nextStepHtml(document: PlotDocument, sheet: Sheet): string {
   const off = ppKit.canEdit() && !where ? "" : "disabled";
   if (step.kind === "typical" && noTypical) {
     return `<div class="pp-next" data-next-step="typical"><span class="pp-next-word">Next</span><button type="button" class="pp-next-btn" data-next-pick="${ppKit.esc(noTypical.deviceIds.join(","))}" data-sheet-id="${ppKit.esc(noTypical.sheetId)}" ${ppKit.canEdit() ? "" : "disabled"}>${ppKit.esc(step.label)}${on}</button><p class="pp-next-why">${ppKit.esc(step.why)}</p></div>`;
+  }
+  if (step.kind === "panel" && panelsToPlace) {
+    return `<div class="pp-next" data-next-step="panel"><span class="pp-next-word">Next</span><button type="button" class="pp-next-btn" data-next-place-panels ${ppKit.canEdit() ? "" : "disabled"}>${ppKit.esc(step.label)}</button><p class="pp-next-why">${ppKit.esc(step.why)}</p></div>`;
   }
   if (step.kind === "zone" && paging.speakersWithNoZone) {
     const group = paging.speakersWithNoZone;

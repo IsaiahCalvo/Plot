@@ -44,3 +44,15 @@ export function homeClosetOf(doc: HomeClosetDoc, device: Pick<Device, "buildingF
   if (!home || !closet) return null;
   return { closet, why: home.reason === "floor" ? "rule" : "nearest" };
 }
+
+/**
+ * The closet a door belongs to before any panel is asked: the one he sent it to, its floor's rule, or the nearest one
+ * its plan shows. Null when only the job's main closet is left to name (its Building has none), or the job has one closet.
+ */
+export function ownClosetOf(doc: HomeClosetDoc, device: Device): string | null {
+  const closets = closetsOf(doc);
+  if (closets.length < 2 || device.homeClosetId === NO_HOME_CLOSET) return null;
+  if (device.homeClosetId && closets.some((closet) => closet.id === device.homeClosetId)) return device.homeClosetId;
+  const home = placedFloorHome({ closets, sections: doc.sections ?? [], devices: (doc as { readonly devices?: readonly Device[] }).devices }, closetPlanOf(doc), device);
+  return home && home.reason !== "main" ? home.closet.id : null;
+}

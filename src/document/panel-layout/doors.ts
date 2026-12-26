@@ -407,7 +407,7 @@ export interface BoardRoom {
   readonly doorsOn?: (panel: JobPanel) => number;
 }
 
-export function assignDoors(doors: readonly JobDoor[], panels: readonly JobPanel[], buildingOf: (device: Device) => string = () => "", splits: SplitManTrap[] = [], closetOf: (device: Device) => string | null = () => null, locksOf: (gateway: JobDoor) => number = () => 0, boardRoom: BoardRoom | null = null): Map<string, JobPanel> {
+export function assignDoors(doors: readonly JobDoor[], panels: readonly JobPanel[], buildingOf: (device: Device) => string = () => "", splits: SplitManTrap[] = [], closetOf: (device: Device) => string | null = () => null, locksOf: (gateway: JobDoor) => number = () => 0, boardRoom: BoardRoom | null = null, ownClosetOf: (door: JobDoor) => string | null = () => null): Map<string, JobPanel> {
   const out = new Map<string, JobPanel>();
   const access = panels.filter((panel) => panel.family !== "lens");
   const used = new Map<JobPanel, number>();
@@ -497,11 +497,34 @@ export function assignDoors(doors: readonly JobDoor[], panels: readonly JobPanel
     owners.set(panel, owner);
     return owner;
   };
-  const mayTake = (door: JobDoor, panel: JobPanel): boolean => door.gateway || !panelAtDoor(panel.device) || ownerOf(panel) === null || ownerOf(panel) === (door.exitOf ?? door.id);
+  /**
+   * A closet's own panel (device.ts closetDoors) takes the doors of its closet and no other: one ACP dropped in the MDF
+   * pulled the second floor's doors down to it, and IDF 1 lost the panel Plot had drawn there (KAL-1008). A door whose
+   * closet has no panel then lands on none, and the closet's wall keeps the panel Plot draws for it (closet-access.ts).
+   * A lock gateway joins a chain that runs from closet to closet (RS-485), so it reaches any panel.
+   */
+  const closetPanels = access.some((panel) => panel.device.closetDoors);
+  const ownClosets = new Map<string, string | null>();
+  const ownOf = (door: JobDoor): string | null => {
+    if (!ownClosets.has(door.id)) ownClosets.set(door.id, ownClosetOf(door));
+    return ownClosets.get(door.id)!;
+  };
+  const inReach = (door: JobDoor, panel: JobPanel): boolean => !panel.device.closetDoors || Boolean(door.gateway) || ownOf(door) === null || ownOf(door) === closetOf(panel.device);
+  const mayTake = (door: JobDoor, panel: JobPanel): boolean =>
+    panelAtDoor(panel.device)
+      ? door.gateway || ownerOf(panel) === null || ownerOf(panel) === (door.exitOf ?? door.id)
+      : inReach(door, panel);
   const natural = (door: JobDoor): JobPanel | undefined => {
     const open = access.filter((item) => mayTake(door, item));
     const there = sentTo(door).filter((item) => open.includes(item));
     if (there.length > 0) return nearOf(door).find((item) => there.includes(item) && Number.isFinite(distance(door.lead, item.device))) ?? nearestFloorPanel(there, door.floor) ?? there[0];
+    // A door goes to a panel in its own closet first, on a job with a closet's own panels (KAL-1008).
+    const own = closetPanels && !door.gateway ? ownOf(door) : null;
+    const inCloset = own ? open.filter((item) => closetOf(item.device) === own) : [];
+    // A controller he typed there fills its own ports before a blank panel beside it takes any (an AC43 sat idle).
+    const typed = inCloset.filter((item) => Number.isFinite(roomFor(item)) && free(item));
+    const mine = typed.length > 0 ? typed : inCloset;
+    if (mine.length > 0) return nearOf(door).find((item) => mine.includes(item) && Number.isFinite(distance(door.lead, item.device))) ?? nearestFloorPanel(mine, door.floor);
     const onPlan = nearOf(door).find((item) => open.includes(item) && Number.isFinite(distance(door.lead, item.device)));
     // A door's cables stay in its building: a panel in the same building first (bughunt 15).
     const home = buildingOf(door.lead).toLowerCase();
@@ -523,7 +546,7 @@ export function assignDoors(doors: readonly JobDoor[], panels: readonly JobPanel
     free(panel, n) ? panel
       : sentTo(door).find((item) => free(item, n))
         ?? nearOf(door).filter((item) => mayTake(door, item) && Number.isFinite(distance(door.lead, item.device))).find((item) => free(item, n))
-        ?? access.find((item) => item !== panel && item.room && item.room === panel.room && free(item, n));
+        ?? access.find((item) => item !== panel && item.room && item.room === panel.room && inReach(door, item) && free(item, n));
   // Man-trap pairs first, so the two halves find two ports side by side.
   const auto = doors.filter((door) => !door.panelText && !door.landedOnId);
   const traps = new Map<JobPanel, JobDoor[]>();
