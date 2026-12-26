@@ -22,7 +22,7 @@ import { reducedMotion } from "./dialog-fade.ts";
 import { easeOut } from "./edge-ease.ts";
 import { motionMs } from "./motion-time.ts";
 import { handOffPress, pressRoute } from "./press-handoff.ts";
-import { keyText, matchesShortcut } from "./keymap.ts";
+import { keyText, matchesShortcut, viewKey } from "./keymap.ts";
 import { WHOLE_SET_CHOICES, beforeWholeSetShows, endWholeSet, setWholeSet, wholeSetOnFor, wholeSetState } from "./whole-set.ts";
 import {
   RATIO_STEP,
@@ -952,8 +952,10 @@ function bindRoot(el: HTMLElement): void {
       "-": () => view.sheet?.step(-1),
       "0": () => view.sheet?.fitSheet(),
     };
-    const run = keys[event.key];
-    if (run && !event.ctrlKey && !event.metaKey && !event.altKey) {
+    // Ctrl+0 and Ctrl +/- are for the pane that holds the keys, not the one he works in.
+    const chord = viewKey(event);
+    const run = chord === "fit-sheet" ? keys["0"] : chord === "in" ? keys["+"] : chord === "out" ? keys["-"] : event.ctrlKey || event.metaKey || event.altKey ? undefined : keys[event.key];
+    if (run) {
       event.preventDefault();
       event.stopPropagation();
       run();

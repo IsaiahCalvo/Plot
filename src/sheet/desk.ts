@@ -43,6 +43,7 @@ import {
 } from "./camera.ts";
 import { bindScrollbars, type ScrollbarHandle } from "./scrollbars.ts";
 import { WHEEL_SETTLE_MS, createMouseWheelLock, createWheelRegimeLock, wheelIntent, wheelZoomFactor, type WheelIntent } from "./wheel.ts";
+import { planInkShare, shownShare } from "./plan-ink-box.ts";
 import { liveCardCamera } from "./title-block-expand-gestures.ts";
 import { createZoomGlide, prefersReducedMotion, retargetZoomGlide, rubberZoom, stepZoomGlide, unrubberZoom, type GlideMode, type ZoomGlide } from "./zoom-glide.ts";
 import { easeOutCubic } from "../vendor/survey-feel/zoomGlide.js";
@@ -1973,7 +1974,78 @@ export function bindDesk(input: {
     flash();
   };
 
-  const fitPlan = (axis?: "width" | "height"): boolean => {
+  /** The view this page prints: an added view's own, or the main view as it stood when he went in. */
+  const printedCam = (): ViewportCam => {
+    const view = liveExtraViewport(sheet);
+    return view ? viewportCamOf(view) : IDENTITY_VIEWPORT_CAM;
+  };
+
+  /** Put the plan back in its frame as it prints. False when it stands there already. */
+  const planToPrint = (): boolean => {
+    const want = printedCam();
+    const near = (a: number, b: number): boolean => Math.abs(a - b) < 1e-6;
+    if (!visualFits.has(sheet.id) && near(want.zoom, vpCam.zoom) && near(want.xIn, vpCam.xIn) && near(want.yIn, vpCam.yIn)) return false;
+    stopGlide();
+    panGlide.cancel();
+    stopViewportTransition();
+    visualFits.delete(sheet.id);
+    paintFitFurniture();
+    vpCam = want;
+    applyViewportWorld();
+    // Nothing is left to print differently, so leaving writes no view into the job.
+    if (want === IDENTITY_VIEWPORT_CAM) viewportCams.delete(sheet.id);
+    publish();
+    return true;
+  };
+
+  /** Everything on the plan, in client px: the underlay by its ink, not by its page's edges. */
+  const planBounds = (): ReturnType<typeof unionClientBounds> => {
+    if (!worldEl) return null;
+    const selector = ".device-mark, .device-label, .device-leader, [data-shape-id], [data-text-shape], [data-pathway], [data-wall-id], [data-zone-id], [data-floor-area], [data-opening-id], [data-marker-id]";
+    const marks = unionClientBounds([...worldEl.querySelectorAll(selector), ...paper.querySelectorAll(furnitureSelector)]);
+    const plan = worldEl.querySelector("[data-underlay]");
+    const edges = plan ? unionClientBounds([plan]) : null;
+    if (!plan || !edges) return marks;
+    // A turned view's box is not the page's own, so its ink can't be placed in it.
+    const underlay = shownUnderlay(sheet);
+    const shown = underlay ? shownShare(underlay) : { left: 0, top: 0, right: 1, bottom: 1 };
+    const ink = vpCam.rotationDeg ? { left: 0, top: 0, right: 1, bottom: 1 } : (planInkShare(plan, shown) ?? shown);
+    const w = edges.right - edges.left;
+    const h = edges.bottom - edges.top;
+    const box = { left: edges.left + ink.left * w, top: edges.top + ink.top * h, right: edges.left + ink.right * w, bottom: edges.top + ink.bottom * h };
+    return marks ? { left: Math.min(box.left, marks.left), top: Math.min(box.top, marks.top), right: Math.max(box.right, marks.right), bottom: Math.max(box.bottom, marks.bottom) } : box;
+  };
+
+  /** Part of the plan stands outside its frame. */
+  const planIsCut = (): boolean => {
+    // A plan still being drawn has no ink to measure yet, only its page's edges.
+    const plan = worldEl?.querySelector<HTMLElement>("[data-underlay]");
+    if (plan instanceof HTMLCanvasElement && plan.dataset.painted !== "1") return false;
+    const box = planBounds();
+    const frame = viewportEl?.getBoundingClientRect();
+    if (!box || !frame) return false;
+    const slack = Math.max(2, frame.width * 0.01);
+    return box.left < frame.left - slack || box.top < frame.top - slack || box.right > frame.right + slack || box.bottom > frame.bottom + slack;
+  };
+
+  /**
+   * A fit pressed while he works inside a Viewport (KAL-1007). It moved the plan alone: a page zoomed in stayed
+   * zoomed in, a plan that filled its frame shrank into the middle of it, and Done threw the page back to the
+   * close-up. Now the page fits as it does from the paper, with the plan as it prints. A plan cut by its frame
+   * shows whole on the next press, to look at only, and the press after that puts it back.
+   */
+  const fitInViewport = (fitPage: () => void): boolean => {
+    if (!planMoves()) return false;
+    const was = paperSlot.getBoundingClientRect();
+    const moved = planToPrint();
+    fitPage();
+    const now = paperSlot.getBoundingClientRect();
+    const still = Math.abs(was.left - now.left) < 1 && Math.abs(was.top - now.top) < 1 && Math.abs(was.width - now.width) < 1;
+    if (!moved && still && planIsCut()) fitPlan();
+    return true;
+  };
+
+  const fitPlan = (): boolean => {
     if (!viewportEl || !worldEl) return false;
     stopGlide();
     panGlide.cancel();
@@ -1981,13 +2053,10 @@ export function bindDesk(input: {
     const frame = viewportEl.getBoundingClientRect();
     if (!frame.width || !frame.height) return false;
     if (!visualFits.has(sheet.id)) paintLivePaperTags();
-    const selector = "[data-underlay], .device-mark, .device-label, .device-leader, [data-shape-id], [data-text-shape], [data-pathway], [data-wall-id], [data-zone-id], [data-floor-area], [data-opening-id], [data-marker-id]";
-    const marks = [...worldEl.querySelectorAll(selector), ...paper.querySelectorAll(furnitureSelector)];
-    const box = unionClientBounds(marks);
+    const box = planBounds();
     if (!box) {
       const base = visualFits.get(sheet.id)?.base ?? vpCam;
-      const view = liveExtraViewport(sheet);
-      vpCam = view ? viewportCamOf(view) : IDENTITY_VIEWPORT_CAM;
+      vpCam = printedCam();
       visualFits.set(sheet.id, { base, cam: vpCam });
       applyViewportWorld();
       publish();
@@ -1995,7 +2064,7 @@ export function bindDesk(input: {
     }
     const widthRatio = (frame.width * 0.94) / Math.max(1, box.right - box.left);
     const heightRatio = (frame.height * 0.94) / Math.max(1, box.bottom - box.top);
-    const zoom = clampViewportZoom(vpCam.zoom * (axis === "width" ? widthRatio : axis === "height" ? heightRatio : Math.min(widthRatio, heightRatio)));
+    const zoom = clampViewportZoom(vpCam.zoom * Math.min(widthRatio, heightRatio));
     const per = camera.zoom * PX_PER_IN;
     const center = clientToViewportWorldInches({ frame, sheetZoom: camera.zoom, cam: vpCam, clientX: (box.left + box.right) / 2, clientY: (box.top + box.bottom) / 2 });
     const cam = viewportCamCentered(vpCam, center, { xIn: frame.width / (2 * per), yIn: frame.height / (2 * per) }, zoom);
@@ -2186,19 +2255,18 @@ export function bindDesk(input: {
         return;
       }
       if (choice === "fit-sheet") {
-        if (input.focus === "viewport" && fitPlan()) return;
         noteFit(choice);
-        if (deskPin) {
-          deskPin.fit();
-          return;
-        }
-        fitSheet();
+        const fitPage = (): void => {
+          if (deskPin) deskPin.fit();
+          else fitSheet();
+        };
+        if (!fitInViewport(fitPage)) fitPage();
         return;
       }
       if (choice === "fit-width" || choice === "fit-height") {
         const axis = choice === "fit-width" ? "width" : "height";
-        if (input.focus === "viewport" && fitPlan(axis)) return;
         noteFit(choice);
+        if (planMoves()) planToPrint();
         if (deskPin) deskPin.fit(axis);
         else fitPaperAxis(axis);
         return;

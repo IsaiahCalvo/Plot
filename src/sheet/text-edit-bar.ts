@@ -8,7 +8,7 @@ import { parseTextBackground, textBackgroundOf } from "../document/text-backgrou
 import { parseTextSize, textRegular, textSideOf, textSizeLabel, textSizeOf } from "../document/text-size.ts";
 import { isColorPopoverOpen, openColorPopover } from "../shell/color-popover.ts";
 import { saveState } from "../shell/contracts.ts";
-import { matchesShortcut } from "../shell/keymap.ts";
+import { matchesShortcut, viewKey } from "../shell/keymap.ts";
 import { applyStyleEdit } from "../shell/fill-style-bind.ts";
 import { panelAction } from "../shell/selection-panel.ts";
 import { startAddArrow } from "./callout-arrow-ui.ts";
@@ -237,6 +237,8 @@ function bindBar(node: HTMLElement): void {
     if (control) act(control.dataset.teb as TextBarControl, control);
   });
   node.addEventListener("keydown", (event) => {
+    // Ctrl+0 and Ctrl +/- are the view's, from here too.
+    if (viewKey(event)) return;
     // Keys in the bar are the bar's: no tool letter, Space-pan or desk Delete.
     event.stopPropagation();
     byPointer = false;

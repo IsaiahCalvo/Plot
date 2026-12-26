@@ -45,7 +45,8 @@ export function choiceLabel(choice: ZoomChoice): string {
 /** The truth about zoom is W2's; until it is published, read what the desk painted. */
 export function currentZoom(): number {
   const reading = camera.get();
-  if (reading.fitted || reading.zoom !== 1) {
+  // Inside a Viewport 1 is the view as it prints, whatever the page's own zoom is.
+  if (reading.fitted || reading.zoom !== 1 || inViewport()) {
     return reading.zoom;
   }
   if (typeof document === "undefined") {
@@ -229,7 +230,7 @@ export function renderZoomControlHtml(input: { scaleLabel?: string; hasUnderlay?
   const rows = (choices: readonly ZoomChoice[]) => choices.map((choice) => {
     const key = typeof choice === "string" ? CHOICE_KEY[choice] : undefined;
     const value = typeof choice === "number" ? String(choice) : choice;
-    return `<button type="button" class="menu-item" role="menuitem" data-zoom-choice="${value}"><span${choice === "fit-sheet" ? " data-fit-label" : ""}>${choice === "actual" ? "Zoom to 100%" : typeof choice === "number" ? `Zoom to ${choiceLabel(choice)}` : choice === "fit-sheet" && inViewport() ? "Fit plan" : choiceLabel(choice)}</span>${key ? `<kbd>${key}</kbd>` : ""}</button>`;
+    return `<button type="button" class="menu-item" role="menuitem" data-zoom-choice="${value}"><span>${choice === "actual" ? "Zoom to 100%" : typeof choice === "number" ? `Zoom to ${choiceLabel(choice)}` : choiceLabel(choice)}</span>${key ? `<kbd>${key}</kbd>` : ""}</button>`;
   }).join("");
   const scale = input.scaleLabel && input.scaleLabel !== "None" ? input.scaleLabel : "No scale";
   return `${viewLockHtml(viewLockNow())}
@@ -289,9 +290,6 @@ export function refreshZoomReadout(root: ParentNode = document): void {
   const inView = inViewport();
   root.querySelectorAll<HTMLElement>("[data-zoom-in]").forEach((word) => {
     if (word.hidden === inView) word.hidden = !inView;
-  });
-  root.querySelectorAll<HTMLElement>("[data-fit-label]").forEach((label) => {
-    label.textContent = inView ? "Fit plan" : "Fit page";
   });
   root.querySelectorAll<HTMLElement>("[data-zoom-value]").forEach((value) => {
     value.textContent = zoomPercent();
