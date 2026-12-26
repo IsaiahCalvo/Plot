@@ -70,6 +70,8 @@ Nothing to migrate. A PLT with no `enlargedPlans` has one view, the main one, ex
 - Wheel and pinch inside a live view zoom only that view's plan about the cursor; the Sheet camera is frozen (two cameras). The zoom limits are taken relative to the view's own `k`, so a 4x enlarged view can still zoom in and out by the same steps as the main view.
 - A view whose `rotationDeg` is not 0 opens Viewport mode turned, as it prints, and stays turned while you work in it (see "Working inside a turned view" below).
 
+- **Ctrl+0 (Cmd+0) inside a Viewport shows the whole page** (KAL-1007, 2026-12-26): the plan goes back to how it prints and the page fits the window. If nothing had moved and the frame cuts the plan off, the next press shows the whole plan inside the frame, by its ink and not its blank margins, to look at only; the press after puts it back. A locked view just fits the page.
+
 ## Polish (2026-10-06)
 
 - **The main view keeps its full tags.** While you work inside an added view, the main view is a picture, and it now draws each Device exactly as the plan does: the symbol and its full tag bubble, laid out by the same tag code (`stillDeviceLayerHtml`: the live device layer with every desk hook taken off). It used to show a symbol and a small name.

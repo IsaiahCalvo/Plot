@@ -12140,6 +12140,19 @@ function bindGlobalKeys(): void {
       void exportProject("print");
       return;
     }
+    // The view keys work wherever the keys are, as in Survey: after a press on the tool bar, a tab or the
+    // panel, Ctrl+0 used to fall through to the browser's own page zoom and the plan never moved (Isaiah,
+    // Dec 7). The desk runs them itself while it holds the keys and stops them there.
+    // A field with the cursor in it counts too: a panel's field, slider or tick box took the press and
+    // nothing moved until he clicked the plan (KAL-1007). None of these keys types anything.
+    const view = viewKey(event);
+    const camera = view ? cameraApi.peek() : null;
+    if (view && camera && state.document) {
+      event.preventDefault();
+      if (view === "in" || view === "out") camera.step(view === "in" ? 1 : -1);
+      else camera.apply(view);
+      return;
+    }
     // In Home, the same shortcut targets the list instead of the drawing's command line.
     if (!state.document && !event.defaultPrevented && matchesShortcut(event, "command-line")) {
       if (modalShown() || document.querySelector("dialog[open]")) return;
@@ -12155,17 +12168,6 @@ function bindGlobalKeys(): void {
       return;
     }
     if (isTextEntryTarget(event.target)) {
-      return;
-    }
-    // The view keys work wherever the keys are, as in Survey: after a press on the tool bar, a tab or the
-    // panel, Ctrl+0 used to fall through to the browser's own page zoom and the plan never moved (Isaiah,
-    // Dec 7). The desk runs them itself while it holds the keys and stops them there.
-    const view = viewKey(event);
-    const camera = view ? cameraApi.peek() : null;
-    if (view && camera && state.document) {
-      event.preventDefault();
-      if (view === "in" || view === "out") camera.step(view === "in" ? 1 : -1);
-      else camera.apply(view);
       return;
     }
     if (matchesShortcut(event, "command-line")) {

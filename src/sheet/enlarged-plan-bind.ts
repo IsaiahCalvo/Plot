@@ -1,6 +1,7 @@
 import type { EnlargedPlanOp } from "../document/enlarged-plan-actions.ts";
 import { clampFrame, ENLARGED_MIN_IN, enlargedBounds } from "../document/enlarged-plans.ts";
 import type { PlotDocument } from "../document/model.ts";
+import { viewKey } from "../shell/keymap.ts";
 import { previewViewDevices } from "./view-tags.ts";
 import type { Sheet } from "../document/sheet.ts";
 import { closetLabelIn, riserCloset } from "../document/closets.ts";
@@ -231,7 +232,7 @@ function bindCard(frame: HTMLElement, id: string, closets: readonly Closet[], sh
   const card = frame.querySelector<HTMLElement>("[data-enlarged-card]");
   if (!card) return;
   card.addEventListener("pointerdown", (event) => event.stopPropagation());
-  card.addEventListener("keydown", (event) => event.stopPropagation());
+  card.addEventListener("keydown", (event) => viewKey(event) || event.stopPropagation());
   card.addEventListener("dblclick", (event) => event.stopPropagation(), true);
   const name = card.querySelector<HTMLInputElement>("[data-enlarged-name]");
   name?.addEventListener("change", () => apply({ op: "rename", id, title: name.value }, "Renamed the view"));
