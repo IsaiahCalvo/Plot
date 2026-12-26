@@ -341,6 +341,9 @@ import { applyClosetAction, ClosetError, isClosetAction, prepareClosetLinkAction
 import { withOwnerFurnishedDrops } from "./owner-furnish.ts";
 import { applyOverrideAction, isOverrideAction, OverrideError, parseOverrides, sameButPlaces, type OverrideAction, type Overrides } from "./overrides.ts";
 import { applyPanelHandAction, isPanelHandAction, PanelHandError, type PanelHandAction } from "./panel-layout/hand-actions.ts";
+import { closetNameIn } from "./closets.ts";
+import { panelBlock, panelNeeds, placePanelsOn } from "./panel-layout/place-panels.ts";
+import { isPanelDevice } from "./panel-layout/doors.ts";
 import { withoutDanglingPanelNames } from "./panel-layout/dangling.ts";
 import { withTagRefsFollowing } from "./tag-refs.ts";
 import type { RiserData } from "./closets.ts";
@@ -736,6 +739,10 @@ export type PlotAction =
   | { readonly type: "setSheetOwnSite"; readonly sheetId: string; readonly own: boolean }
   /** A plan not drawn to scale: it keeps its working scale and prints "NTS" (`Sheet.notToScale`). */
   | { readonly type: "setSheetNotToScale"; readonly sheetId: string; readonly on: boolean }
+  /** An ACP dropped in each closet whose doors have no port, beside the closet's tag (panel-layout/place-panels.ts); one closet's when `closetId` names it. */
+  | { readonly type: "placePanels"; readonly closetId?: string }
+  /** Which doors an ACP takes: its own closet's, or any door in the job (`Device.closetDoors`). */
+  | { readonly type: "setPanelDoors"; readonly deviceId: string; readonly from: "closet" | "any" }
   /** The scale the plan's PDF says it is (physical inches a real inch), as `sheet plan --printed` set it; null drops the claim. */
   | { readonly type: "setUnderlayPrinted"; readonly sheetId: string; readonly printed: number | null }
   /** Pin how a plan lines up with another plan of its building (`Sheet.lineUp`); null takes the pin off. */
@@ -3703,6 +3710,23 @@ function applyActionCore(input: {
       return { ...document, walks: withWalk(document.walks, action.walk) };
     case "setSheetOwnSite":
       return setSheetOwnSiteOn(document, action.sheetId, action.own, input.now);
+    case "placePanels": {
+      if (closetsOf(document).length === 0) throw new PlotDocumentError("Add a closet first. Plot hangs each panel in one.");
+      if (!panelBlock(document)) throw new PlotDocumentError("This job has no access panel Block. Add one from the Stencil first.");
+      const next = placePanelsOn(document, (doc, step) => applyActionCore({ document: doc, action: step as PlotAction, now: input.now }), action.closetId);
+      if (next !== document) return next;
+      const closet = closetsOf(document).find((one) => one.id === action.closetId);
+      const left = panelNeeds(document).filter((need) => !action.closetId || need.closet.id === action.closetId);
+      if (left.length === 0) throw new PlotDocumentError(closet ? `No door in ${closet.name} is waiting for a panel. Nothing changed.` : "No door is waiting for a panel. A door with a Panel typed in keeps that one. Nothing changed.");
+      throw new PlotDocumentError(`Another panel in ${left.map((need) => closetNameIn(need.closet, closetsOf(document))).join(" or ")} would not give its doors a port. Open Issue to see why. Nothing changed.`);
+    }
+    case "setPanelDoors": {
+      const device = document.devices.find((one) => one.id === action.deviceId);
+      if (!device || !isPanelDevice(document.stencil, device)) throw new PlotDocumentError("Pick an access panel first.");
+      if (Boolean(device.closetDoors) === (action.from === "closet")) return document;
+      const { closetDoors: _was, ...rest } = device;
+      return withDevices(document, document.devices.map((one) => (one === device ? (action.from === "closet" ? { ...rest, closetDoors: true as const } : rest) : one)), input.now);
+    }
     case "setSheetNotToScale": {
       const current = requireSheet(document, action.sheetId);
       if (current.kind !== "plan") throw new PlotDocumentError("Only a plan Page can be marked not to scale.");

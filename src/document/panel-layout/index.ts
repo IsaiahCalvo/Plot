@@ -5,7 +5,7 @@ import { planScaleOf } from "../pathways.ts";
 import { estimateFeet } from "../set-schedules/route-estimate.ts";
 import { deviceField } from "../device.ts";
 import { placeFreeOverrides } from "../overrides.ts";
-import { homeClosetOf } from "../links/closets.ts";
+import { homeClosetOf, ownClosetOf } from "../links/closets.ts";
 import { setDoorLandingCloset } from "../closet-homes.ts";
 import { tiesFireAlarm } from "../fire-alarm-tie.ts";
 import { manTrapPartners } from "../set-schedules/man-trap.ts";
@@ -20,7 +20,10 @@ import { assignDoors, type BoardRoom, jobDoors, jobPanels, pickedFamily, withIst
 import { gatewayForLine, gatewayModel, gatewayProductOf, hasGateway, isStandaloneLock, isWirelessDoor, jobGateways, lockLineOf, MERCURY_GATEWAYS, pairLocks, VERKADA_GATEWAYS } from "./wireless.ts";
 import { boardByModel, handFor, panelAddedKey, panelHands } from "./hand.ts";
 import type { Board } from "./catalog.ts";
-import { isExisting, isOffJob } from "../device-status.ts";
+import { isExisting, isOffJob, isWork } from "../device-status.ts";
+import { closetNameIn } from "../closets.ts";
+import { cliWord } from "../cli-word.ts";
+import { noPanelDoor } from "../gear-model/closet-access.ts";
 import { doorRoleOf } from "../door-schedule.ts";
 import { deviceTypical } from "../view-cone-resolve.ts";
 import { issuedPorts } from "../issued-ports.ts";
@@ -201,7 +204,7 @@ export function panelJob(watched: PanelHost): PanelJob {
     doors: MERCURY_ENCLOSURE_BOARDS * 2,
     doorsOn: (panel) => (panel.family === "istar" ? ISTAR_READERS : MERCURY_ENCLOSURE_BOARDS * 2),
   };
-  const landed = assignDoors(ported, panels, buildingOf, splits, (device) => homeClosetOf(host as never, device)?.closet.id ?? null, (gateway) => served.get(gateway.id) ?? 0, boardRoom);
+  const landed = assignDoors(ported, panels, buildingOf, splits, (device) => homeClosetOf(host as never, device)?.closet.id ?? null, (gateway) => served.get(gateway.id) ?? 0, boardRoom, (door) => ownClosetOf(host as never, door.lead));
   // His hand changes to each panel (slice 11): ports, supply models, boards hidden or added.
   const hands = panelHands(host);
   // The ports the set last went out with: each door keeps its own while it can (bughunt 38).
@@ -301,6 +304,23 @@ export function panelJob(watched: PanelHost): PanelJob {
   const lost: PanelFinding[] = ported
     .filter((door) => door.panelText && !landed.has(door.id))
     .map((door) => ({ panel: door.panelText, door: door.name, kind: "port", text: `No panel: ${door.lead.name}'s Panel field says ${door.panelText}, and no ACP has that tag. Fix the tag, or clear the field to use the nearest ACP.` }));
+  // Doors whose own closet has no panel, on a job whose panels each keep to their closet (KAL-1008): one line per closet.
+  const unserved = new Map<string, JobDoor[]>();
+  if (panels.length > 0) {
+    for (const door of ported) {
+      if (landed.has(door.id) || door.panelText || door.landedOnId || !isWork(door.lead) || noPanelDoor(door)) continue;
+      const closet = ownClosetOf(host as never, door.lead);
+      if (closet) unserved.set(closet, [...(unserved.get(closet) ?? []), door]);
+    }
+  }
+  const noPanel: PanelFinding[] = [...unserved].map(([closetId, list]) => {
+    const at = (host.closets ?? []).find((one) => one.id === closetId);
+    const closet = at ? closetNameIn(at, host.closets ?? []) : "their closet";
+    const names = list.length <= 6 ? list.map((door) => door.name).join(", ") : `${list.slice(0, 5).map((door) => door.name).join(", ")} and ${list.length - 5} more`;
+    const one = list.length === 1;
+    const near = panels.find((item) => isWork(item.device) && item.device.closetDoors);
+    return { panel: "", door: list[0]!.name, deviceId: list[0]!.lead.id, kind: "port", text: `No panel: ${list.length} door${one ? "" : "s"} (${names}) run${one ? "s" : ""} to ${closet}, which has no access panel. Drop an ACP there (plot panel place <job> ${cliWord(closet)})${near ? `, or let ${near.tag} take every closet's doors (plot panel set <job> ${near.tag} --doors any)` : ""}.` };
+  });
   // A door in one building on a panel in another: its lock and reader cables would cross the site (bughunt 15).
   const away: PanelFinding[] = ported.flatMap((door) => {
     const panel = landed.get(door.id);
@@ -397,7 +417,7 @@ export function panelJob(watched: PanelHost): PanelJob {
       return gateway && ownControllers.includes(gateway) ? [{ door, gateway }] : [];
     }),
     get findings() {
-      findings ??= [...lost, ...alone, ...split, ...lonely, ...unknownModels, ...idle, ...torn, ...away, ...mixed, ...twice, ...builds.flatMap((build) => checkPanel(build, builds).map((finding) => ({ ...finding, panelId: build.panel.device.id })))];
+      findings ??= [...lost, ...noPanel, ...alone, ...split, ...lonely, ...unknownModels, ...idle, ...torn, ...away, ...mixed, ...twice, ...builds.flatMap((build) => checkPanel(build, builds).map((finding) => ({ ...finding, panelId: build.panel.device.id })))];
       return findings;
     },
   };

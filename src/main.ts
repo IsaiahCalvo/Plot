@@ -346,7 +346,7 @@ import { cloudsFromPastIssues, pastCloudActions, pastCloudRemovals } from "./doc
 import { newDeviceCloudActions } from "./document/new-device-clouds.ts";
 import { landAllPlans } from "./document/land-all.ts";
 import { modelProblems } from "./document/links/document.ts";
-import { checkPrintedNow, type PrintedCheck, cloudNewDevicesNow, landAllNow, landOffersOf, newCloudsOf, pickDevicesNow, putInRevisionNow, removePastCloudsNow, renumberTypicalsNow, setPastCloudsNow, showIssueSheet, showPatchingRow, showTbdDevice, showTitleField } from "./sheet/print-ui.ts";
+import { checkPrintedNow, type PrintedCheck, cloudNewDevicesNow, landAllNow, landOffersOf, newCloudsOf, pickDevicesNow, placePanelsNow, putInRevisionNow, removePastCloudsNow, renumberTypicalsNow, setPastCloudsNow, showIssueSheet, showPatchingRow, showTbdDevice, showTitleField } from "./sheet/print-ui.ts";
 import { renumberTypicalActions, typicalGaps } from "./document/typical-numbers.ts";
 import { typicalOfDevice } from "./document/systems/host.ts";
 import { typicalCode } from "./document/typicals.ts";
@@ -13265,6 +13265,16 @@ function provideSlots(): void {
     const what = `${plan.count} cable${plan.count === 1 ? "" : "s"}`;
     if (!runSheetEdit([plan.action as PlotAction], `Land ${what} on ${plan.switchName}`, `${what} landed on ${plan.switchName}`)) return;
     if (state.printPrompt && state.document) state.printPrompt = { ...state.printPrompt, links: modelProblems(state.document), landOffers: landOffersOf(state.document), sets: setWarnings(state.document) };
+    render();
+  });
+  placePanelsNow.provide(() => {
+    const had = new Set((state.document?.devices ?? []).map((device) => device.id));
+    if (!state.document || !runSheetEdit([{ type: "placePanels" }], "Place panels", "Panels placed")) return;
+    const made = state.document.devices.filter((device) => !had.has(device.id));
+    if (made.length === 0) return;
+    const off = made.filter((device) => device.placement.kind !== "placed").length;
+    const tags = made.length > 4 ? `${made.length} panels` : made.length === 1 ? made[0]!.name : `${made.slice(0, -1).map((device) => device.name).join(", ")} and ${made.at(-1)!.name}`;
+    setStatus(`${tags} placed${off > 0 ? `. ${off === made.length ? (off === 1 ? "It waits" : "They wait") : `${off} wait${off === 1 ? "s" : ""}`} in Unplaced: ${off === 1 ? "its closet is" : "their closets are"} on no plan` : ""}`);
     render();
   });
   cloudNewDevicesNow.provide((revision) => {

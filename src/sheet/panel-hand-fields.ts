@@ -80,6 +80,7 @@ export function panelHandSelectAction(field: HTMLSelectElement): Edit | null {
     const [board, port] = value.split("|");
     return { action: { type: "setPanelPort", doorId, board: board ?? "", port: Number(port) }, done: `Door moved to ${field.selectedOptions[0]?.textContent?.replace(/ \(has .*\)$/, "") ?? "that port"}` };
   }
+  if (kind === "doors") return { action: { type: "setPanelDoors", deviceId: panelId, from: value === "any" ? "any" : "closet" }, done: value === "any" ? "Takes doors from every closet" : "Takes its own closet's doors" };
   if (kind === "supply") return { action: { type: "setPanelSupply", panelId, supply: field.dataset.supply ?? "", model: value || null }, done: value ? `Supply set to ${value}` : "The supply is back on Plot's pick" };
   if (kind === "board") return { action: { type: "setPanelBoard", panelId, position: field.dataset.position ?? "", hidden: value === "hidden" }, done: value === "hidden" ? "Board hidden" : "Board shown" };
   if (kind === "add" && value) return { action: { type: "addPanelBoard", panelId, model: value }, done: `${value} added` };

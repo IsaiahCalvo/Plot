@@ -34,6 +34,11 @@ export type NextStepHost = {
   readonly noTypical?: { readonly sheetId: string; readonly deviceIds: readonly string[]; readonly kindWord: string };
   /** Doors that land on an access panel, on a job with no access panel. Left out or 0, the step is skipped. */
   readonly doorsWithNoPanel?: number;
+  /**
+   * Doors Plot can give a port by placing panels itself (panel-layout/place-panels.ts): how many, the closets, and the
+   * full panels' tags when that is why. Left out, the two hand steps above stand (a job with no closet).
+   */
+  readonly panelsToPlace?: { readonly doors: number; readonly closets: readonly string[]; readonly full: readonly string[] };
   /** Paging speakers with no Zone typed, on one Sheet. Left out or empty, the step is skipped. */
   readonly speakersWithNoZone?: { readonly sheetId: string; readonly deviceIds: readonly string[] };
   /** Speakers on a 70 V or 25 V line, on a job with no amplifier. Left out or 0, the step is skipped. */
@@ -61,6 +66,11 @@ export type NextStepHost = {
    */
   readonly lastIssue?: { readonly number: string; readonly changed?: boolean };
 };
+
+/** "MDF", "MDF and IDF 1", "MDF, IDF 1 and IDF 2". */
+function wordsAnd(list: readonly string[]): string {
+  return list.length < 2 ? list.join("") : `${list.slice(0, -1).join(", ")} and ${list[list.length - 1]}`;
+}
 
 export function nextStep(host: NextStepHost): NextStep | null {
   const plans = host.sheets.filter((sheet) => sheet.kind === "plan");
@@ -103,6 +113,17 @@ export function nextStep(host: NextStepHost): NextStep | null {
   if (host.closetOffSheet) {
     const { closet, number, sheetId } = host.closetOffSheet;
     return { kind: "spot", label: `Show ${closet} on ${number}`, why: `Cables on ${number} have nothing to measure to. Click where they leave for it, or draw a home run.`, sheetId };
+  }
+  if (host.panelsToPlace && host.panelsToPlace.doors > 0) {
+    // One press places them (KAL-1008): he used to drop each one by hand, and the first took every closet's doors.
+    // Before the cables: a new panel brings one of its own, so one landing covers them all.
+    const { doors, closets, full } = host.panelsToPlace;
+    const where = closets.length > 3 ? `one in each of ${closets.length} closets` : `one ${closets.length > 1 ? "each " : ""}in ${wordsAnd(closets)}`;
+    const many = closets.length > 1;
+    const why = full.length > 0
+      ? `${full.length > 3 ? `${full.length} panels are` : `${wordsAnd(full)} ${full.length === 1 ? "is" : "are"}`} full. Plot adds ${where}.`
+      : `Plot puts ${where}, by ${many ? "each" : "the"} closet's tag. ${many ? "Each door lands in its own closet." : "The doors land on its ports."}`;
+    return { kind: "panel", label: `${full.length > 0 ? "Add" : "Place"} ${many ? "panels" : "a panel"} for ${doors} ${doors === 1 ? "door" : "doors"}`, why };
   }
   if ((host.cablesToLand ?? 0) > 0) {
     const n = host.cablesToLand!;
