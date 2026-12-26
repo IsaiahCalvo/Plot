@@ -7,7 +7,8 @@ import { panelTypeSheet } from "../document/panel-sheets.ts";
 import { KNOWN_PANEL_MODELS, knownPanelModel } from "../document/panel-layout/model-hint.ts";
 import { typicalSheetOf } from "../document/detail-sheets.ts";
 import { ArgsError, arg, flag, need, type Args } from "./args.ts";
-import { AgentRefError, deviceRefWords, findDeviceRef } from "./refs.ts";
+import { AgentRefError, deviceRefWords, findClosetRef, findDeviceRef } from "./refs.ts";
+import { drawingNumber } from "../document/sheet.ts";
 import { read, write, type Command } from "./command-types.ts";
 import { homeClosetOf } from "../document/links/index.ts";
 import { deviceField, NO_HOME_CLOSET } from "../document/device.ts";
@@ -97,7 +98,7 @@ function modelHint(document: PlotDocument, builds: readonly PanelBuild[], build:
 }
 
 /** A panel finding's `plot panel assign <job>`, `panel set <job>`, `panel board <job>` and `override clear <job>` lines, ready to paste for this job. */
-const forJob = (text: string, job?: string): string => (job ? text.replace(/plot (panel (?:assign|set|board)|override clear) <job> /g, (_whole, verb: string) => `plot ${verb} "${job}" `) : text);
+const forJob = (text: string, job?: string): string => (job ? text.replace(/plot (panel (?:assign|set|board|place)|override clear) <job> /g, (_whole, verb: string) => `plot ${verb} "${job}" `) : text);
 
 export function panelList(document: PlotDocument, jobName?: string) {
   const job = panelJob(document);
@@ -138,6 +139,7 @@ export function panelShow(document: PlotDocument, build: PanelBuild, jobName?: s
     ...modelHint(document, panelJob(document).builds, build),
     ...typeOf(document, build),
     room: build.panel.room,
+    doorsFrom: build.panel.device.closetDoors ? "its closet" : "every closet",
     ...(build.controller ? { controller: build.controller.tag } : {}),
     ...(build.subpanels?.length ? { subpanels: build.subpanels.map((one) => one.tag) } : {}),
     enclosure: build.enclosure?.model ?? null,
@@ -198,7 +200,7 @@ function panelActions(document: PlotDocument, args: Args): PlotAction[] {
   const power = flag(args, "power");
   // A job-wide pick: every panel without its own takes it.
   if (/^all$/i.test(arg(args, 1, "the ACP, like ACP-1-01"))) {
-    if (power === undefined || ["model", "enclosure", "battery", "batteries", "room", "controller", "elevator-room"].some((name) => flag(args, name) !== undefined)) throw new ArgsError("With all, Plot changes only --power: plot panel set <job> all --power lifesafety");
+    if (power === undefined || ["model", "enclosure", "battery", "batteries", "room", "controller", "elevator-room", "doors"].some((name) => flag(args, name) !== undefined)) throw new ArgsError("With all, Plot changes only --power: plot panel set <job> all --power lifesafety");
     return [powerAction(document, ALL_PANELS, power)];
   }
   const kept = existingPanelRef(document, arg(args, 1, "the ACP, like ACP-1-01"));
@@ -248,11 +250,19 @@ function panelActions(document: PlotDocument, args: Args): PlotAction[] {
       out.push({ type: "setOverride", key, value: words, by: "cli" } as PlotAction);
     }
   }
+  // Which doors it takes (KAL-1008): a new ACP keeps to its own closet's; "any" lets it serve every closet.
+  const doors = flag(args, "doors");
+  if (doors !== undefined) {
+    const pick = /^(closet|own)$/i.test(doors) ? "closet" : /^(any|every|all)$/i.test(doors) ? "any" : null;
+    if (!pick) throw new ArgsError("Give --doors closet (only its own closet's doors) or --doors any (doors from every closet).");
+    if (Boolean(document.devices.find((one) => one.id === id)?.closetDoors) === (pick === "closet") && !out.length) throw new ArgsError(pick === "closet" ? "It already takes only its own closet's doors. Nothing changed." : "It already takes doors from every closet. Nothing changed.");
+    out.push({ type: "setPanelDoors", deviceId: id, from: pick });
+  }
   if (power !== undefined) {
     if (kept) throw new ArgsError(`${kept.panel.tag} is an Existing panel: Plot buys no power supply for it.`);
     out.push(powerAction(document, id, power));
   }
-  if (!out.length) throw new ArgsError('Say what to change: --model AC42 (blank lets Plot pick), --room "1-03", --controller ACP-1-01, --enclosure MC-T1MK1F4SMC, --battery "12V 5Ah", --batteries 3 --elevator-room "EMR 5-08" or --power lifesafety');
+  if (!out.length) throw new ArgsError('Say what to change: --model AC42 (blank lets Plot pick), --room "1-03", --controller ACP-1-01, --enclosure MC-T1MK1F4SMC, --battery "12V 5Ah", --batteries 3, --doors any, --elevator-room "EMR 5-08" or --power lifesafety');
   return out;
 }
 
@@ -279,7 +289,7 @@ export const PANEL_COMMANDS: Command[] = [
   },
   {
     name: "panel set",
-    usage: 'plot panel set <job> <ACP> [--model AC42|AC41|AC12|LP1502|MP1502|MonitorCast|LNL-X3300|LNL-X4420|AMAG|"iSTAR Ultra SE"|LENS|"Brivo ACS6100"|V1000|V100|""] [--room 1-03] [--controller ACP-1-01|none] [--enclosure Trove1|MC-T1MK1F4SMC|...|""] [--battery "<maker> <part> 12V 5Ah"|""] [--batteries N|""] [--elevator-room "EMR 5-08"|""] [--power lifesafety|altronix|""]  |  plot panel set <job> all --power lifesafety|altronix|""',
+    usage: 'plot panel set <job> <ACP> [--model AC42|AC41|AC12|LP1502|MP1502|MonitorCast|LNL-X3300|LNL-X4420|AMAG|"iSTAR Ultra SE"|LENS|"Brivo ACS6100"|V1000|V100|""] [--room 1-03] [--controller ACP-1-01|none] [--enclosure Trove1|MC-T1MK1F4SMC|...|""] [--battery "<maker> <part> 12V 5Ah"|""] [--batteries N|""] [--elevator-room "EMR 5-08"|""] [--power lifesafety|altronix|""] [--doors closet|any]  |  plot panel set <job> all --power lifesafety|altronix|""',
     summary: "Set what an ACP is (its Model field) or its room. A blank model lets Plot pick from the doors' Typicals. --controller makes it a subpanel enclosure: it holds MR52s (Mercury or i-PRO) that run on that ACP's controller (a new one or an Existing one) over RS-485, and take no network cable. Between two closets the riser draws the RS-485 run; anywhere else the subpanel gets its own G1 run to its controller on the Cable Schedule (its Panel field names the controller; none makes it a full panel again). A model Plot doesn't know is refused, with the ones it knows. Lenel (LNL-X3300, LNL-X4420, LNL-X2220, or Lenel alone) draws Mercury's boards under LenelS2 part numbers: an LNL-X3300 with LNL-1320s (an LNL-1300 for an odd last door, an LNL-1100 for monitor points); a blank Model on a job whose Systems line or notes name Lenel or OnGuard does the same. AMAG draws M2150 boards in an MN-CAB enclosure; the plain door Typicals land on them, and a contact-only door lands on an AC8/4 or AC24/4 input. Software House iSTAR (iSTAR Ultra SE, iSTAR Ultra G2 or iSTAR Ultra) draws a GCM and one ACM a group of eight readers in the maker's kit (USTAR008-SE or USTAR016-SE, 16 readers at most); the BOM buys the kit, not its boards, and the locks take an Altronix lock supply. A subpanel enclosure takes its controller's make (LNL-1320s under a Lenel controller). A Mercury enclosure holds eight reader boards (16 doors): past that, doors fill another ACP in the same closet (its Model blank or a maker alone), which runs on this one's controller. --enclosure picks the box: Mercury takes Trove2M2, T1MK1F4 (Trove1 kit) or E8M2; i-PRO takes MC-T2MK7F8MC, MC-T1MK1F4SMC, MC-T1MK1F4SQMC or E8M2; AMAG takes MN-CAB3A, MN-CAB4A or MN-CAB5; iSTAR takes its 8 or 16 reader kit; Brivo its regular or large chassis (blank is Plot's pick). --battery and --batteries change the panel's own batteries, the ones in its box: the part (volts and amp hours, with maker and part if known) and how many. The BOM and the H Sheet follow; blank puts Plot's back. --elevator-room names the room an AMAG panel's elevator controllers (M2150-ELEV, one for up to four G1 cabs) hang in: a closet's name or room hangs them on that closet's wall; other words (the elevator machine room) give each its own Enclosure Schedule row in that room. Blank hangs them beside the panel again. --power picks whose power supplies a Mercury, Lenel, i-PRO or AMAG panel takes: lifesafety puts the boards and LifeSafety FPO supplies in an E8M2 (an AMAG panel keeps its cabinet and takes an FPO lock supply); altronix keeps Altronix, Plot\'s default. With all in place of the ACP it sets every panel that has no pick of its own. A picked enclosure wins over it; blank goes back to Plot\'s pick.",
     run: (ctx, args) => {
       let dropped: string | null = null;
@@ -294,6 +304,41 @@ export const PANEL_COMMANDS: Command[] = [
       const own = dropped ? `${tag} now has its own controller: ${flag(args, "model")} boards cannot run on ${dropped}'s RS-485, so Plot cleared its Panel field.` : null;
       const hints = [own, hint].filter((one): one is string => !!one);
       return hints.length ? { ...result, hints } : result;
+    },
+  },
+  {
+    name: "panel place",
+    usage: "plot panel place <job> [<closet>]",
+    summary: "Place the access panels the job's doors still need, in one undo step: one ACP in each closet whose doors have no port, beside the closet's tag on its plan, with a blank Model so Plot picks the controller from the doors. A closet whose panel is full gets the next one, the same maker's. Name a closet to place only its own. Until you place one, panel list shows none; job check says which closets have doors and no panel.",
+    run: (ctx, args) => {
+      let start: PlotDocument | undefined;
+      let end: PlotDocument | undefined;
+      const result = write(ctx, args, (doc) => {
+        start = doc;
+        const name = args.positional[1];
+        const closet = name === undefined ? undefined : findClosetRef(doc, name);
+        const action: PlotAction = { type: "placePanels", ...(closet ? { closetId: closet.id } : {}) };
+        end = applyAction({ document: doc, action });
+        return [action];
+      });
+      if (!start || !end) return result;
+      const had = new Set(start.devices.map((device) => device.id));
+      const doc = end;
+      const sheets = doc.sections.flatMap((section) => section.sheets);
+      const panels = panelJob(doc).builds.filter((build) => !had.has(build.panel.device.id)).map((build) => {
+        const at = build.panel.device.placement;
+        const sheet = at.kind === "placed" ? sheets.find((one) => one.id === at.sheetId) : undefined;
+        return {
+          panel: build.panel.tag,
+          closet: homeClosetOf(doc as never, build.panel.device)?.closet.name ?? build.panel.room,
+          sheet: sheet ? drawingNumber(sheet.id) : null,
+          ...(sheet ? {} : { note: "Its closet has no tag on a plan, so this panel waits in Unplaced." }),
+          boards: build.boards.map((board) => board.product.model),
+          ...(build.controller ? { controller: build.controller.tag } : {}),
+          doors: build.landings.map((landing) => landing.door.name),
+        };
+      });
+      return { ...result, panels };
     },
   },
   {

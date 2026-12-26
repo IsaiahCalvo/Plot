@@ -58,6 +58,8 @@ export type PrintedCheck =
       /** Placed Devices a search of the PDF finds on their plan only. */
       readonly noSchedule: { readonly tags: readonly string[]; readonly deviceId: string } | null;
     };
+/** The Next card's "Place panels for 12 doors": an ACP in each closet whose doors have no port (KAL-1008). */
+export const placePanelsNow = createSlot<() => void>("placePanelsNow");
 export const landAllNow = createSlot<(closetId: string) => void>("landAllNow");
 /** One closet's waiting cables: what the Issue box needs to offer Land all. */
 export type LandOffer = { readonly closetId: string; readonly words: string };

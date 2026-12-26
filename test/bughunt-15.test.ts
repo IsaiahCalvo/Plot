@@ -84,9 +84,9 @@ describe("bughunt 15: campus", { timeout: 120000 }, () => {
     };
     expect(on("Building A")).toBe("Building A/ACP-1-01");
     expect(on("Building B")).toBe("Building B/ACP-1-01");
-    // Building C has no panel: the door still lands, and Issue says its cables would leave the building.
+    // Building C has no panel: its door lands on no other building's, and Issue asks for one there (KAL-1008).
     const findings = job.findings.map((finding) => finding.text).join("\n");
-    expect(findings).toContain("Other building: CR-1-01 is in Building C");
+    expect(findings).toContain("No panel: 1 door (100) runs to IDF 1, Building C, which has no access panel.");
   });
 
   it("makes no Main Building riser for a site plan with no building", async () => {

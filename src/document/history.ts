@@ -308,6 +308,8 @@ const LABELS: Record<string, string | null> = {
   setSheetOwnSite: "Change site and address",
   setSuiteFields: "Set Wing and Location",
   keepWalk: "Remember what the walk sent",
+  placePanels: "Place panels",
+  setPanelDoors: "Change which doors a panel takes",
   setSheetNotToScale: "Mark plan not to scale",
   setUnderlayPrinted: "Change the scale the plan says",
   setOwnKeyPlan: "Key plan",

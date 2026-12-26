@@ -36,7 +36,7 @@ import { fitDockNow } from "./dock-fit.ts";
 import { animateCommandLine, bindCommandLine, focusCommandLine, setCommandLineRepaint } from "./command-line.ts";
 import { animateModeStrip } from "./mode-strip-motion.ts";
 import { syncTitleBlockExpand } from "../sheet/title-block-expand.ts";
-import { pickDevicesNow, showTitleField } from "../sheet/print-ui.ts";
+import { pickDevicesNow, placePanelsNow, showTitleField } from "../sheet/print-ui.ts";
 import { CARRY_MARKS } from "./drag-cursor.ts";
 import { setToolSettings, toolSettings } from "../sheet/tool-settings-client.ts";
 import { setPolarSnapStep, setPolarStep, toggleObjectTrack, togglePolarSnap, togglePolarTrack, toggleOrtho, toggleRelativePolar } from "./tracking-toggles.ts";
@@ -137,6 +137,13 @@ function onChromeClick(event: MouseEvent): void {
   if (nextPick && !(nextPick as HTMLButtonElement).disabled) {
     event.preventDefault();
     pickDevicesNow.peek()?.(nextPick.dataset.sheetId ?? "", (nextPick.dataset.nextPick ?? "").split(",").filter(Boolean), nextPick.dataset.nextRow === "zone" ? "zone" : undefined);
+    return;
+  }
+
+  const placePanels = hit("[data-next-place-panels]");
+  if (placePanels && !(placePanels as HTMLButtonElement).disabled) {
+    event.preventDefault();
+    placePanelsNow.peek()?.();
     return;
   }
 

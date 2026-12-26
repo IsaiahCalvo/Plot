@@ -58,6 +58,8 @@ describe("bughunt 17: left from bughunt 16", { timeout: 180000 }, () => {
     await ok("closet", "spot", JOB, "IDF 1", "--sheet", "B02", "--at", "21.7,10.8");
     await ok("device", "add", JOB, "--block", "CR", "--sheet", "B01", "--at", "16.2,15.9", "--door", "100", "--location", "Main Entry");
     await ok("device", "add", JOB, "--block", "ACP", "--sheet", "B01", "--at", "17.9,7.6", "--location", "MDF");
+    // The store's one panel serves the warehouse's closet too.
+    await ok("panel", "set", JOB, "ACP-1-01", "--doors", "any");
     await ok("device", "add", JOB, "--block", "C", "--sheet", "B01", "--at", "16.2,9.8", "--location", "Sales Floor");
     await ok("device", "add", JOB, "--block", "CR", "--sheet", "B02", "--at", "10.7,12.8", "--at", "10.7,15.5", "--typical", "D1", "--location", "Dock Door");
     await ok("device", "add", JOB, "--block", "IC", "--sheet", "B02", "--at", "22.8,8.2", "--door", "160", "--location", "Back Door");

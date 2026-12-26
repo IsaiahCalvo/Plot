@@ -63,7 +63,12 @@ describe("bughunt 37's left item 1: doors keep the ports that went out", { timeo
   });
 
   it("names each door that still has to move, as when its panel is removed", () => {
-    const gone = mark(sample(), "remove", "ACP-1-01");
+    const out = mark(sample(), "remove", "ACP-1-01");
+    // ACP-1-02 keeps to IDF 1's doors, so the MDF's three have no panel, and Issue asks for one there (KAL-1008).
+    expect(warnings(out, "portMoved")).toEqual([]);
+    expect(panelJob(out as never).findings.map((one) => one.text).join("\n")).toMatch(/No panel: 3 doors \(.*\) run to MDF, which has no access panel/);
+    // Let it take every closet's doors, and each one's move is named.
+    const gone = applyAction({ document: out, action: { type: "setPanelDoors", deviceId: out.devices.find((device) => device.name === "ACP-1-02")!.id, from: "any" } });
     const lines = warnings(gone, "portMoved");
     expect(lines.length).toBe(3);
     expect(lines.find((line) => line.startsWith("Main Entry (CR-1-01)"))).toBe("Main Entry (CR-1-01) moves to ACP-1-02, MR52 Position C, Reader 2, lock on LPS1-1-02 output 6. Revision 0 put it on ACP-1-01, MR52 Position B, Reader 1, lock on LPS1-1-01 output 3, so rewire it.");

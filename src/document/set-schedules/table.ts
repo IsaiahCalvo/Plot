@@ -20,6 +20,7 @@ import { deviceTypical } from "../view-cone-resolve.ts";
 import type { RiserData } from "../closets.ts";
 import { zoneRoomsOf } from "../auto-location.ts";
 import { closetText, homeClosetOf, panelsInCloset } from "./where.ts";
+import { ownClosetOf } from "../links/closets.ts";
 import { rs485OnRiser, subpanelController } from "../riser/riser-rs485.ts";
 import { sirenOutputModule } from "../systems/intrusion-points.ts";
 
@@ -366,7 +367,9 @@ export function panelFor(host: SetScheduleHost, device: Device): Device | null {
   const inCloset = closet ? panelsInCloset(host, closet, (item) => categoryIdOf(host, item) === "acp") : [];
   const onFloor = inCloset.filter((item) => item.buildingFloor === device.buildingFloor);
   if (inCloset.length > 0) return onFloor[0] ?? inCloset[0]!;
-  const panels = host.devices.filter((item) => categoryIdOf(host, item) === "acp" && item.buildingFloor === device.buildingFloor);
+  // A panel that takes only its own closet's doors is no guess for a door in another closet: Issue asks for a panel there (KAL-1008).
+  const own = ownClosetOf(host, device);
+  const panels = host.devices.filter((item) => categoryIdOf(host, item) === "acp" && item.buildingFloor === device.buildingFloor && (own === null || !item.closetDoors));
   if (panels.length <= 1) return panels[0] ?? null;
   const here = device.placement;
   if (here.kind !== "placed") return panels[0]!;

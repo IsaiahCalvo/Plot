@@ -193,6 +193,9 @@ const ALL = [
   "setUnderlayPrinted",
   // Old closet gear with no Block on the Demolition List (KAL-612 fixes 145): plot demo add, plot demo remove.
   "addDemoItems",
+  // An ACP in each closet whose doors have no port, and which doors an ACP takes (KAL-1008): plot panel place, plot panel set --doors.
+  "placePanels",
+  "setPanelDoors",
   "deleteDemoItems",
   // A Device priced as an add alternate (KAL-612 fixes 145): plot device set --alternate.
   "setDeviceAlternate",

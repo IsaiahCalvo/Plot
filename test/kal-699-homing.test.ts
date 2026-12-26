@@ -38,6 +38,8 @@ function crowded(): PlotDocument {
   doc = act(doc, { type: "dropDevice", sheetId, blockId: "block-acp", xIn: 30, yIn: 7 } as PlotAction);
   const acps = doc.devices.filter((d) => d.blockId === "block-acp");
   doc = act(doc, { type: "setDevicesField", deviceIds: acps.map((d) => d.id), field: "model", value: "AC42" } as PlotAction);
+  // Both take doors from any closet, as every ACP did before KAL-1008: a full one spills to the next closet's.
+  for (const acp of acps) doc = act(doc, { type: "setPanelDoors", deviceId: acp.id, from: "any" });
   doc = act(doc, { type: "setHomeCloset", deviceIds: [acps[0]!.id], closetId: "loc-1" } as PlotAction);
   return act(doc, { type: "setHomeCloset", deviceIds: [acps[1]!.id], closetId: "loc-2" } as PlotAction);
 }

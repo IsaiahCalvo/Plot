@@ -1394,7 +1394,7 @@ function actionFor(field: PanelField): Edit | string | null {
       const key = edit === "device-model" ? "model" : "panel";
       // On an ACP the Panel field names its controller: a subpanel enclosure in another closet (Mountain Lakes HS gap 2).
       const controller = "acpController" in field.dataset;
-      const done = key === "model" ? "Model saved" : controller ? (field.value.trim() ? `Subpanels on ${field.value.trim()}'s RS-485` : "Runs its own controller") : field.value.trim() ? "Panel set" : "Panel follows the nearest ACP";
+      const done = key === "model" ? "Model saved" : controller ? (field.value.trim() ? `Subpanels on ${field.value.trim()}'s RS-485` : "Runs its own controller") : field.value.trim() ? "Panel set" : "Plot picks the panel";
       return { action: { type: "editScheduleField", deviceId, field: key, value: field.value.trim() }, done };
     }
     case "pathway-to":

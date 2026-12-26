@@ -275,6 +275,12 @@ export type Device = {
    */
   readonly homeClosetId?: string;
   /**
+   * An access panel that takes only the doors of the closet it hangs in (KAL-1008): every new ACP starts so, and
+   * `setPanelDoors` turns it off for a small job whose doors all run to one panel. Absent: it takes any door in the
+   * job, as every ACP did before, so a job made then keeps each door where it landed.
+   */
+  readonly closetDoors?: true;
+  /**
    * Where he dragged this Device's tag: its center, in paper inches from the
    * Device's center. Absent means Plot places it (bubble-place.ts).
    */
@@ -1503,6 +1509,7 @@ function namedDevice(input: {
     typical: null,
     // A camera by others is on the wall already: it starts Existing, off cable, the BOM and patching (job 151 gap 3).
     ...(input.block.id === BY_OTHERS_CAMERA_BLOCK_ID ? { status: "existing" as const } : {}),
+    ...(input.block.figure === "acp" ? { closetDoors: true as const } : {}),
   };
 }
 
@@ -1943,6 +1950,7 @@ function parseDevice(value: unknown): Device {
     ...withParsedView(value.view),
     ...withParsedRange(value.range),
     ...(typeof value.homeClosetId === "string" && value.homeClosetId ? { homeClosetId: value.homeClosetId } : {}),
+    ...(value.closetDoors === true ? { closetDoors: true as const } : {}),
     ...withParsedTagAt(value.tagAt),
     ...withParsedTagKept(value.tagKept),
     ...withParsedPin(value.pin),
