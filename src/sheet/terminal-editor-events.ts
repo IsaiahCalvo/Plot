@@ -15,6 +15,7 @@ import {
   sendWiring,
 } from "./terminal-editor.ts";
 import { bindTerminalDrags, cancelTerminalDrag } from "./terminal-editor-drag.ts";
+import { bindSpecs, closeSpecsAi, commitSpec } from "./terminal-editor-specs-events.ts";
 import { bindStageGestures, stageKey } from "./terminal-editor-gestures.ts";
 import { currentLibrary, savePartToLibraryFile } from "./typicals-library-client.ts";
 
@@ -47,6 +48,8 @@ function commit(field: HTMLInputElement | HTMLSelectElement): boolean {
   const was = field.dataset.was;
   if (field instanceof HTMLInputElement && field.value === was) return false;
   if (field instanceof HTMLInputElement) field.dataset.was = field.value;
+  const spec = commitSpec(field);
+  if (spec !== null) return spec;
   const part = target.part.id;
   const name = termOf(field);
   const kind = col(field);
@@ -123,6 +126,7 @@ function onKey(event: KeyboardEvent): void {
     // A drag under way is called off first (draw.io: Esc resets the handler), and the editor stays.
     if (cancelTerminalDrag()) return;
     if (text && text.value !== (text.dataset.was ?? "")) text.value = text.dataset.was ?? "";
+    else if (state.specsAi) closeSpecsAi();
     else if (state.confirmDelete || state.savingAs) {
       state.confirmDelete = null;
       state.savingAs = false;
@@ -134,6 +138,8 @@ function onKey(event: KeyboardEvent): void {
     } else closeTerminalEditor();
     return;
   }
+  // The pasted answer's own box keeps its undo, its arrows and its Enter.
+  if (el instanceof HTMLTextAreaElement && event.key !== "Tab") return;
   if (stageKey(event)) return;
   if (isUndoKeyEvent(event) || isRedoKeyEvent(event)) {
     if (text && text.value !== (text.dataset.was ?? "")) return; // the field's own text undo first
@@ -188,7 +194,7 @@ function onKey(event: KeyboardEvent): void {
 
 /** The editor is modal: Tab off the last control comes back to the first, and Shift+Tab the other way. */
 function focusables(root: HTMLElement): HTMLElement[] {
-  return [...root.querySelectorAll<HTMLElement>("input, select, button, [tabindex]:not([tabindex='-1'])")].filter(
+  return [...root.querySelectorAll<HTMLElement>("input, select, textarea, button, [tabindex]:not([tabindex='-1'])")].filter(
     (el) => !(el as HTMLButtonElement).disabled && el.getClientRects().length > 0,
   );
 }
@@ -261,5 +267,6 @@ export { addConductor, onKey, saveAs };
 
 export function bindTerminalEditor(): void {
   bindTerminalDrags();
+  bindSpecs();
   bindStageGestures();
 }

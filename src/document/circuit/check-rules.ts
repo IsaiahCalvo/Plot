@@ -2,6 +2,7 @@ import { defaultCableTypes } from "../cable-types.ts";
 import type { CableSpec, PartSpec } from "../typical-gen/types.ts";
 import type { CircuitProblem } from "./check.ts";
 import type { Netlist } from "./netlist.ts";
+import { drawOf } from "../part-ratings.ts";
 import { cap, homePhrase, partName } from "./plain.ts";
 import { homeName } from "./words.ts";
 import { spread, type Moved } from "./walk.ts";
@@ -53,14 +54,14 @@ export interface PortFeed {
 
 /** Each rated home port and the parts it powers, in any switch state. */
 function portFeeds(net: Netlist, states: Moved[]): PortFeed[] {
-  const ports = new Map<string, { port: string; mA: number; homes: string[]; words: string }>();
+  const ports = new Map<string, { port: string; mA: number; volts?: string; homes: string[]; words: string }>();
   for (const n of net.nodes.values()) {
     if (n.kind !== "home" || n.role !== "source+") continue;
     const c = net.spec.cables.find((x) => x.id === n.cable);
     const rating = c?.homeRatings?.[c.conductors[n.conductor ?? 0]?.color ?? ""];
     if (!c || !rating) continue;
     const key = `${homeName(c.home ?? "")}|${rating.port}`;
-    const p = ports.get(key) ?? { port: rating.port, mA: rating.mA, homes: [], words: `${homePhrase(net.spec, n)}'s ${rating.port}` };
+    const p = ports.get(key) ?? { port: rating.port, mA: rating.mA, volts: rating.volts, homes: [], words: `${homePhrase(net.spec, n)}'s ${rating.port}` };
     p.mA = Math.min(p.mA, rating.mA);
     p.homes.push(n.id);
     ports.set(key, p);
@@ -72,7 +73,10 @@ function portFeeds(net: Netlist, states: Moved[]): PortFeed[] {
         for (const id of spread(net, h, moved, "power").keys()) {
           const t = net.nodes.get(id)!;
           const part = net.spec.parts.find((q) => q.id === t.part);
-          if (t.kind === "terminal" && t.role === "power+" && part?.drawMa) fed.set(part.id, part);
+          if (t.kind !== "terminal" || t.role !== "power+" || !part) continue;
+          // A part whose sheet gives watts draws them over the port's volts (part-ratings.ts).
+          const drawMa = drawOf(part, p.volts);
+          if (drawMa) fed.set(part.id, part.drawMa ? part : { ...part, drawMa });
         }
       }
     }
@@ -80,14 +84,25 @@ function portFeeds(net: Netlist, states: Moved[]): PortFeed[] {
   });
 }
 
+/**
+ * "Overload: the panel's reader port feeds the card reader (250 mA) and the motion sensor (65 mA), 315 mA in all. It gives
+ * 250 mA at most. ..." The advice is to move one, or to give a part its own supply when that part alone is too much.
+ */
+function overloadText(net: Netlist, words: string, fed: readonly PartSpec[], mA: number, plural = false): string {
+  const total = fed.reduce((s, q) => s + q.drawMa!, 0);
+  const list = fed.map((q) => `the ${partName(net.spec, q.id)} (${q.drawMa} mA)`);
+  const who = list.length > 1 ? `${list.slice(0, -1).join(", ")} and ${list[list.length - 1]}` : list[0];
+  const big = fed.filter((q) => q.drawMa! > mA);
+  const fix = big.length ? `Give the ${big.map((q) => partName(net.spec, q.id)).join(" and the ")} ${big.length > 1 ? "their" : "its"} own power supply.` : "Power one of them from another output.";
+  return `Overload: ${words} ${plural ? "feed" : "feeds"} ${who}${list.length > 1 ? `, ${total} mA in all` : ""}. ${plural ? "They give" : "It gives"} ${mA} mA at most. ${fix}`;
+}
+
 function overload(net: Netlist, states: Moved[], out: Out): void {
   for (const p of portFeeds(net, states)) {
     const total = p.fed.reduce((s, q) => s + q.drawMa!, 0);
     if (total <= p.mA) continue;
-    const list = p.fed.map((q) => `the ${partName(net.spec, q.id)} (${q.drawMa} mA)`);
-    const who = list.length > 1 ? `${list.slice(0, -1).join(", ")} and ${list[list.length - 1]}` : list[0];
-    out.push(problem("overload", `overload:${p.key}`, `Overload: ${p.words} feeds ${who}, ${total} mA in all. It gives ${p.mA} mA at most. Power one of them from another output.`));
+    out.push({ ...problem("overload", `overload:${p.key}`, overloadText(net, p.words, p.fed, p.mA)), parts: p.fed.map((q) => q.id) });
   }
 }
 
-export { DISCRETE, noConductors, overload, portFeeds, endWords };
+export { DISCRETE, overloadText, noConductors, overload, portFeeds, endWords };

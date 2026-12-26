@@ -371,7 +371,7 @@
   pointer-events: none;
 }
 
-/* Wiring: each wired part with its terminal count and "Edit terminals". */
+/* Wiring: each wired part with its terminal count, its specs and "Edit part". */
 .ty-wiring {
   display: flex;
   flex-direction: column;

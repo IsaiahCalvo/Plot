@@ -127,7 +127,8 @@ export const DOOR_BUTTERFLYMX: TypicalSpec = {
       "homeRatings": {
         "Red": {
           "port": "ButterflyMX 24 VDC, 2.08 A adapter",
-          "mA": 2080
+          "mA": 2080,
+          "volts": "24"
         }
       },
       "conductors": [

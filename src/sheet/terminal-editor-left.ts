@@ -5,6 +5,7 @@ import { icon } from "../shell/icons.ts";
 import { intercomDepths, WALL_MOUNTS, WALL_MOUNT_WORDS, wallMountOf, wallMountWords } from "../document/typical-gen/intercom-mount.ts";
 import { keyText } from "../shell/keymap.ts";
 import { previewPaneHtml } from "./terminal-editor-panes.ts";
+import { specsSectionHtml } from "./terminal-editor-specs.ts";
 import { esc, input, landingSelect, select, swatch, terminalRow, type EditorView } from "./terminal-editor-view.ts";
 import { cablesFor } from "./terminal-preview.ts";
 import { circuitSectionHtml, conductorNode, headlineHtml } from "./terminal-trace.ts";
@@ -78,6 +79,7 @@ export function editorBodyHtml(v: EditorView): string {
   const addTerminal = `<button type="button" class="p-btn is-ghost te-head-btn" data-te-add data-te-key="add" ${v.edit ? "" : "disabled"} data-tip="Add terminal" data-tip-key="${keyText("row-add")}">${icon("plus", 14)}Add terminal</button>`;
   const empty = v.part.terminals.length === 0 ? `<tr><td colspan="7" class="te-empty">No terminals yet. Add the first one.</td></tr>` : "";
   return `<div class="te-left" data-te-left>
+      ${specsSectionHtml(v)}
       <section class="te-section" aria-label="Terminals">
         ${wallMountHtml(v)}
         ${sectionHead("Terminals", v.part.terminals.length, addTerminal)}

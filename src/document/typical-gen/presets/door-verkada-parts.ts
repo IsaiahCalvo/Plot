@@ -75,7 +75,7 @@ export function verkadaDs160(id = "REX"): PartSpec {
 }
 
 /** Reader port: 12 VDC at 250 mA (AC12 guide p.4; AC42 guide p.7, "< 250mA per reader"). */
-const READER_PORT = { port: "reader port", mA: 250 };
+const READER_PORT = { port: "reader port", mA: 250, volts: "12" };
 
 /** Reader cable L1 (RS-485, four conductors) to the door's RS-485 block: + - A B (AC12 guide pages 7 and 20). */
 export const VK_L1: CableSpec = {
@@ -135,7 +135,7 @@ export const REX_HOME = {
 } as const;
 
 /** The AC12's 12V Out, the smallest of the three controllers' 12 V outputs (guide p.4). */
-const AUX_OUT = { port: "12V output (AUX on the AC42 and AC62, 12V Out on the AC12)", mA: 100 };
+const AUX_OUT = { port: "12V output (AUX on the AC42 and AC62, 12V Out on the AC12)", mA: 100, volts: "12" };
 
 /**
  * Where the motion sensor's Red and Black land on each controller, and when

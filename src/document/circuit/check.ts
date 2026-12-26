@@ -4,6 +4,7 @@ import { deriveHomeRoles } from "./homes.ts";
 import { buildNetlist, type NetEdge, type Netlist, type NodeRole } from "./netlist.ts";
 import { conductorChecks } from "./check-conductors.ts";
 import { noConductors, overload } from "./check-rules.ts";
+import { powerChecks } from "./check-power.ts";
 import { promiseChecks } from "./check-promises.ts";
 import { supervisionChecks } from "./check-supervision.ts";
 import { surgeChecks } from "./check-surge.ts";
@@ -26,6 +27,8 @@ import { pathTo, spread, switchStates, type Moved } from "./walk.ts";
  * - polarity: a supply's + reaching a device's − (or − reaching +);
  * - wires: a discrete-wire cable drawn with no conductors (check-rules.ts);
  * - overload: devices on one supply port draw more than it gives;
+ * - volts: a part on an output that gives other volts than it takes, by both
+ *   parts' own sheets (check-power.ts);
  * - unwired: the door operation promises a function nothing is wired to do
  *   (check-promises.ts);
  * - exposed: a release relay on the unsecured side, wired to open the door;
@@ -45,7 +48,7 @@ import { pathTo, spread, switchStates, type Moved } from "./walk.ts";
  * A part's factoryWiring joins its terminals inside the box like a conductor.
  */
 
-export type ProblemKind = "short" | "unpowered" | "floating" | "open" | "polarity" | "wires" | "overload" | "unwired" | "exposed" | "supervision" | "unprotected" | "battery" | "audio" | "lockType";
+export type ProblemKind = "short" | "unpowered" | "floating" | "open" | "polarity" | "wires" | "overload" | "volts" | "unwired" | "exposed" | "supervision" | "unprotected" | "battery" | "audio" | "lockType";
 
 export interface CircuitProblem {
   readonly kind: ProblemKind;
@@ -58,6 +61,8 @@ export interface CircuitProblem {
   /** Where the path starts and the edges it follows, for the trace view. */
   readonly start?: string;
   readonly edges: readonly NetEdge[];
+  /** Power findings (volts, overload): the parts they are about, so each part's specs can say it. */
+  readonly parts?: readonly string[];
   /** Kept on purpose: the typical's own reason. */
   readonly excepted?: string;
 }
@@ -193,6 +198,7 @@ export function checkCircuit(spec: TypicalSpec): CircuitReport {
   const rules: CircuitProblem[] = [];
   noConductors(net, rules);
   overload(net, states, rules);
+  rules.push(...powerChecks(net, states));
   rules.push(...promiseChecks(net, states));
   rules.push(...supervisionChecks(net, states));
   rules.push(...surgeChecks(net));

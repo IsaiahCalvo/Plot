@@ -8,6 +8,7 @@ import { morphInner } from "../shell/paint-slots.ts";
 import { panelAction } from "../shell/selection-panel.ts";
 import { applyCameras } from "./terminal-editor-camera.ts";
 import { editorFootHtml } from "./terminal-editor-panes.ts";
+import type { SpecsAi } from "./terminal-editor-specs.ts";
 import type { TraceTarget } from "./terminal-trace.ts";
 import { editorBodyHtml, esc } from "./terminal-editor-view.ts";
 import { currentLibrary } from "./typicals-library-client.ts";
@@ -15,7 +16,7 @@ import "../styles/terminal-editor.css";
 
 /**
  * The terminal editor: one part of one Typical, opened from the Typicals
- * panel ("Edit terminals"). A modal on `document.body`, so the app's repaints
+ * panel ("Edit part"). A modal on `document.body`, so the app's repaints
  * leave it be; it repaints itself from the job after every edit, undo or
  * redo, and puts the caret back on the same row and column. Every edit is one
  * `editTypicalWiring` action, so one undo step.
@@ -33,6 +34,8 @@ export type EditorState = {
   wholeOpen: boolean;
   /** The lit circuit on the whole wiring diagram: a clicked wire or a finding. */
   trace: TraceTarget;
+  /** The "Fill with your AI" card, when it is open. */
+  specsAi: SpecsAi | null;
   /** Where the caret goes after the next repaint: a row and column, or a key. */
   focus: { row: number; col: string } | { key: string } | null;
 };
@@ -87,7 +90,7 @@ export function setNote(note: string | null): void {
 }
 
 export function openTerminalEditor(typicalId: string, partId: string): void {
-  state = { typicalId, partId, confirmDelete: null, savingAs: false, note: null, status: null, wholeOpen: false, trace: null, focus: { row: 0, col: "name" } };
+  state = { typicalId, partId, confirmDelete: null, savingAs: false, note: null, status: null, wholeOpen: false, trace: null, specsAi: null, focus: { row: 0, col: "name" } };
   opening = true;
   unwatch?.();
   unwatch = historyFacts.peek()?.onChange(() => scheduleRender()) ?? null;
@@ -158,9 +161,9 @@ export function renderNow(): void {
   }
   const scroll = root.querySelector(".te-left")?.scrollTop ?? 0;
   const edit = canEditWiring();
-  const view = { code: typicalCode(target.typical), spec: target.spec, part: target.part, edit, confirmDelete: state.confirmDelete, savingAs: state.savingAs, libraryParts: currentLibrary().parts ?? [], note: state.status, wholeOpen: state.wholeOpen, trace: state.trace };
+  const view = { code: typicalCode(target.typical), spec: target.spec, part: target.part, edit, confirmDelete: state.confirmDelete, savingAs: state.savingAs, libraryParts: currentLibrary().parts ?? [], note: state.status, wholeOpen: state.wholeOpen, trace: state.trace, specsAi: state.specsAi };
   const html = `<section class="dialog te-dialog" role="dialog" aria-modal="true" aria-labelledby="te-title">
-      <div class="dialog-head te-head"><h2 id="te-title">${esc(`Terminals: ${target.part.label}`)} <span class="te-code num">${esc(view.code)}</span></h2>
+      <div class="dialog-head te-head"><h2 id="te-title">${esc(`Terminals and specs: ${target.part.label}`)} <span class="te-code num">${esc(view.code)}</span></h2>
         <button type="button" class="p-btn is-icon dialog-x" data-te-close data-te-key="close" aria-label="Close the terminal editor" data-tip="Close">${icon("x", 16)}</button></div>
       ${state.note ? `<p class="pp-error te-note" role="alert">${icon("warn", 14)}<span>${esc(state.note)}</span></p>` : ""}
       <div class="te-body">${editorBodyHtml(view)}</div>

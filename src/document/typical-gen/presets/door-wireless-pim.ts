@@ -84,7 +84,7 @@ export const PIM400: PartSpec = {
 };
 
 /** The AC12 reader port (AC12 guide p.4) or AC42 door 1 port: 12 VDC, 250 mA. */
-const READER_PORT = { port: "reader port", mA: 250 };
+const READER_PORT = { port: "reader port", mA: 250, volts: "12" };
 
 /**
  * L6 to the controller's Reader 1 (AC12) or Door 1 (AC42) RS-485 block, as

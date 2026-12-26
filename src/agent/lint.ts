@@ -1,5 +1,6 @@
 import { JACK_KINDS, TERMINAL_ROLES, type CableSpec, type PartSpec, type TypicalSpec } from "../document/typical-gen/types.ts";
 import { SCENES } from "../document/typical-gen/scenes/index.ts";
+import { POE_PSE_W, ratingsErrors } from "../document/part-ratings-edit.ts";
 import { keyNumbers } from "../document/typical-gen/parts.ts";
 
 /**
@@ -19,8 +20,7 @@ const SIZE_KEYS = ["w", "h", "d"] as const;
 /** The most watts a powered device may draw in each 802.3 PoE class (at the device, 802.3af/at/bt). */
 export const POE_CLASS_W = [13, 3.84, 6.49, 13, 25.5, 40, 51, 62, 71.3] as const;
 
-/** What the switch sets aside for each class (802.3af/at/bt at the PSE): the figure a PoE budget counts. */
-export const POE_PSE_W = [15.4, 4, 7, 15.4, 30, 45, 60, 75, 90] as const;
+export { POE_PSE_W };
 
 /** Parts that pass a cord on and take no power: outlets, boxes, patch panels, switches. */
 const PASSIVE = new Set(["telecomOutlet", "junctionBox", "patchPanel", "networkSwitch", "surgeProtector", "fiberEnclosure", "cableManager"]);
@@ -70,6 +70,7 @@ export function lintPart(part: PartSpec, where = part.id): Lint {
   for (const t of part.terminals ?? []) if (t.contact && t.role) contacts.set(t.contact, (contacts.get(t.contact) ?? new Set()).add(t.role));
   for (const [set, roles] of contacts) if (!roles.has("relayC")) at(`contact set ${set} has no common (relayC) terminal`);
   lintPoe(part, at, advice, where);
+  for (const problem of ratingsErrors(part)) at(problem);
   const jacks = (part.terminals ?? []).filter((t) => t.jack && t.jack !== "cord");
   if (jacks.length === 1 && part.terminals.length > 1 && part.internals?.some((i) => i.kind === "jack") && !part.terminalBlocks && !part.showAllTerminals) {
     advice.push(`${where}: the wiring box shows only its one jack; set terminalBlocks: true (a printed screw block) or showAllTerminals: true to print every terminal`);

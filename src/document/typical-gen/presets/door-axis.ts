@@ -42,7 +42,7 @@ const STRIKE: PartSpec = { ...ELECTRIC_STRIKE, keyText: "Electric Strike, fail-s
 /** L1: OSDP reader to the A1210's READER block, shielded (NCC spec p.6: ALPHA 1295C, 22 AWG, overall shield). */
 export const AXIS_L1: CableSpec = {
   id: "L1", code: "L1", label: "CR-D-xx-yy", home: AXIS_PANEL, homeRoles: SUPPLY_PAIR, homeTerminals: { ...AXIS_READER_HOME },
-  homeRatings: { Red: { port: "reader output (A1210: 12 V DC, max 500 mA)", mA: 500 } },
+  homeRatings: { Red: { port: "reader output (A1210: 12 V DC, max 500 mA)", mA: 500, volts: "12" } },
   conductors: [
     { color: "White", to: [{ part: "CR", terminal: "RS-485:A" }] },
     { color: "Green", to: [{ part: "CR", terminal: "RS-485:B" }] },
@@ -63,7 +63,7 @@ export const AXIS_L3: CableSpec = {
 /** L4: the strike on the relay, fail secure on NO and COM, powered by the A1210 (lock 12 V jumper; 900 mA at 12 V on PoE). */
 export const AXIS_L4: CableSpec = {
   id: "L4", code: "L4", label: "LU-D-xx-yy", home: AXIS_PANEL, homeRoles: SUPPLY_PAIR, homeTerminals: { Red: "Relay NO", Black: "Relay COM" },
-  homeRatings: { Red: { port: "lock output (A1210: 12 V DC, max 900 mA on PoE)", mA: 900 } },
+  homeRatings: { Red: { port: "lock output (A1210: 12 V DC, max 900 mA on PoE)", mA: 900, volts: "12" } },
   conductors: [
     { color: "Red", to: [{ part: "ES", terminal: "+" }] },
     { color: "Black", to: [{ part: "ES", terminal: "-" }] },

@@ -5,6 +5,7 @@ import { terminalText, wiresOn } from "../document/typical-wiring.ts";
 import type { LibraryPart } from "../document/typicals-library-parts.ts";
 import { icon } from "../shell/icons.ts";
 import { keyText } from "../shell/keymap.ts";
+import type { SpecsAi } from "./terminal-editor-specs.ts";
 import type { TraceTarget } from "./terminal-trace.ts";
 
 /**
@@ -28,6 +29,8 @@ export type EditorView = {
   readonly wholeOpen: boolean;
   /** The lit circuit on the whole wiring diagram. */
   readonly trace?: TraceTarget;
+  /** The open "Fill with your AI" card of the Specs section. */
+  readonly specsAi?: SpecsAi | null;
 };
 
 export const esc = (s: string): string => s.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;");

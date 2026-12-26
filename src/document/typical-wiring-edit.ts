@@ -1,4 +1,5 @@
 import type { Conductor, PartSpec, Terminal, TypicalSpec } from "./typical-gen/types.ts";
+import { applyRatings, RatingsError } from "./part-ratings-edit.ts";
 import { LOCK_HOMES, isLockCable, isLockHome } from "./typical-gen/lock-home.ts";
 import { WALL_MOUNTS, withWallMount } from "./typical-gen/intercom-mount.ts";
 import { labelChanges, relabelWords } from "./part-label-words.ts";
@@ -79,6 +80,16 @@ export function applyWiringEdit(spec: TypicalSpec, edit: WiringEdit): TypicalSpe
       if (to === from) return spec;
       const rest = part.terminals.filter((_t, i) => i !== from);
       return withPart(spec, { ...part, terminals: [...rest.slice(0, to), part.terminals[from]!, ...rest.slice(to)] });
+    }
+    case "setRatings": {
+      const part = findPart(spec, edit.part);
+      if (!edit.values || typeof edit.values !== "object") throw new WiringError('Give the values to set, like {"inputVolts":"12","drawMa":250}');
+      try {
+        const next = applyRatings(part, edit.values);
+        return next === part ? spec : withPart(spec, next);
+      } catch (error) {
+        throw error instanceof RatingsError ? new WiringError(error.message) : error;
+      }
     }
     default:
       return applyCableEdit(spec, edit);

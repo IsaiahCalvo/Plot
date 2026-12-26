@@ -10,6 +10,14 @@
   "face": "exit",
   "role": "remote",
   "drawMa": 0,
+  "ratings": {
+    "class": "powerSupply",
+    "inputVolts": "",
+    "inputKind": "",
+    "outputs": [],
+    "sheet": "",
+    "pages": {}
+  },
   "terminals": [
     { "name": "DC +", "role": "source+" },
     { "name": "DC -", "role": "source-" },

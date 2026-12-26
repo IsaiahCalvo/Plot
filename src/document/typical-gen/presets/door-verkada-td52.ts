@@ -62,7 +62,7 @@ const READER: PartSpec = { ...VERKADA_READER, priority: 9, mount: { heightIn: 34
 const TD52_L1: CableSpec = {
   id: "L1", code: "L1", label: "CR-D-xx-yy", home: TO_INTERCOM, homePart: "IC", homeRoles: SUPPLY_PAIR,
   homeTerminals: { White: "A", Green: "B", Red: "12V", Black: "GND (RS-485)" },
-  homeRatings: { Red: { port: "RS-485 port", mA: 250 } },
+  homeRatings: { Red: { port: "RS-485 port", mA: 250, volts: "12" } },
   conductors: [
     { color: "White", to: [{ part: "CR", terminal: "RS485-A" }] },
     { color: "Green", to: [{ part: "CR", terminal: "RS485-B" }] },
