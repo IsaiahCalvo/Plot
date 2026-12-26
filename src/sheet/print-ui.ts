@@ -266,11 +266,14 @@ function linksHtml(prompt: PrintPrompt): string {
   return `<div class="print-warn" role="alert" data-print-links><p class="p-group">${list.length} link problem${list.length === 1 ? "" : "s"}</p><ul>${rows}${tail}</ul>${land ? `<div class="print-fix">${land}</div>` : ""}</div>`;
 }
 
+/** A finding with its typed commands left out: "Drop an ACP there (plot panel place <job> MDF)." is for the command line. */
+export const withoutCommands = (text: string): string => text.replace(/ \(plot (?:"[^"]*"|[^)"])*\)/g, "");
+
 /** Panel-side circuit findings, so a panel that cannot power its doors never goes out unseen. */
 function panelsHtml(prompt: PrintPrompt): string {
   const list = prompt.panels ?? [];
   if (list.length === 0) return "";
-  const rows = list.map((item) => `<li data-print-panel="${escapeAttr(item.panel)}"><span>${escapeAttr(item.panel)}: ${escapeAttr(item.text)}</span>${item.deviceId ? ` <button type="button" class="p-link" data-print-device="${escapeAttr(item.deviceId)}">Show me</button>` : ""}</li>`).join("");
+  const rows = list.map((item) => `<li data-print-panel="${escapeAttr(item.panel)}"><span>${escapeAttr(`${item.panel ? `${item.panel}: ` : ""}${withoutCommands(item.text)}`)}</span>${item.deviceId ? ` <button type="button" class="p-link" data-print-device="${escapeAttr(item.deviceId)}">Show me</button>` : ""}</li>`).join("");
   return `<div class="print-warn is-tbd" role="alert" data-print-panels><p class="p-group">Panel layouts: ${list.length} to fix</p><ul class="print-tbd-list">${rows}</ul></div>`;
 }
 

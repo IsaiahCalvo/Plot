@@ -116,6 +116,12 @@ function onChromeClick(event: MouseEvent): void {
   }
   const hit = <T extends HTMLElement>(selector: string): T | null => from.closest<T>(selector);
 
+  // The card names its next step the moment this one is done, so the second click of a double click would do that one too.
+  if (hit(".pp-next-btn") && event.detail > 1) {
+    event.preventDefault();
+    return;
+  }
+
   // The Next card's "Type the site address": opens the title block with that field ready to type in.
   const titleField = hit("[data-next-title-field]");
   if (titleField && !(titleField as HTMLButtonElement).disabled) {

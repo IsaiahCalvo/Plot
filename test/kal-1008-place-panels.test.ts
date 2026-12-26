@@ -8,6 +8,8 @@ import { panelJob } from "../src/document/panel-layout/index.ts";
 import { panelNeeds } from "../src/document/panel-layout/place-panels.ts";
 import { deviceBox } from "../src/document/shapes.ts";
 import { panelSection } from "../src/sheet/panel-fields.ts";
+import { withoutCommands } from "../src/sheet/print-ui.ts";
+import { devicesLandedOn, landedOnWords } from "../src/document/landed-on.ts";
 import { act, schoolJob, withClosets } from "./riser-helpers.ts";
 
 const step = (doc: PlotDocument, action: unknown): PlotDocument => act(doc, action as PlotAction);
@@ -132,5 +134,19 @@ describe("one press places the panels", () => {
     const door = doc.devices.find((one) => one.blockId === "block-d" && one.buildingFloor === 2)!;
     doc = step(doc, { type: "editScheduleField", deviceId: door.id, field: "panel", value: "ACP-1-01" });
     expect(lands(step(doc, { type: "placePanels" })).sort()).toEqual(["ACP-1-01 in MDF: 10", "ACP-2-01 in IDF 1: 2"]);
+  });
+
+  it("says in the delete box which doors move and which wait, as the delete does it", () => {
+    const words = (doc: PlotDocument, tag: string) => landedOnWords(devicesLandedOn(doc as never, [acps(doc).find((one) => one.name === tag)!.id]), false);
+    const own = step(building(9, 3), { type: "placePanels" });
+    expect(words(own, "ACP-2-01")).toMatch(/Their cables wait to land again\.$/);
+    const open = step(own, { type: "setPanelDoors", deviceId: acps(own).find((one) => one.name === "ACP-1-01")!.id, from: "any" });
+    expect(words(open, "ACP-2-01")).toMatch(/Plot moves them to another panel\.$/);
+  });
+
+  it("leaves the typed commands out of the Issue window", () => {
+    const text = withoutCommands(findings(drop(building(9, 3), "B1", 13, 13)));
+    expect(text).toMatch(/Drop an ACP there, or let ACP-1-01 take every closet's doors\.$/);
+    expect(withoutCommands('Drop it (plot panel place <job> "IDF (north)").')).toBe("Drop it.");
   });
 });
