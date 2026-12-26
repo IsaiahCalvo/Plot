@@ -20,6 +20,7 @@ import { resentChanges, sentOf, type ResentItem, type WalkChange } from "./walk-
 import { unmeasuredPlanSteps } from "./underlay-settle.ts";
 import type { PlanMeasure } from "./underlay-display.ts";
 import { copyPageKeepingLayers } from "./pdf-plan-layers.ts";
+import { closetsWords, isClosetItem, placeWalkClosets, type WalkClosetIn, type WalkClosetNode } from "./walk-closets.ts";
 
 /**
  * A walk from Walkthru brought into a Plot job (KAL-616). Walkthru writes the suite's `.kvjob` (docs/spec/kvjob-walk.md)
@@ -42,7 +43,7 @@ export type WalkPage = { readonly pageId?: string; readonly file?: string; reado
   /** A Plot page's drawing on its printed page (kvjob.ts `KvjobPagePlan`): brought in without the title block round it. */
   readonly plan?: { readonly box?: { readonly x?: number; readonly y?: number; readonly width?: number; readonly height?: number }; readonly itemLayers?: readonly unknown[]; readonly markLayers?: readonly unknown[]; readonly notes?: { readonly layer?: unknown; readonly texts?: readonly unknown[] } } };
 export type WalkItem = IncomingFieldEvidence & { readonly suiteId?: string; readonly tag?: string; readonly library?: { readonly categoryEntryId?: string; readonly typeEntryId?: string; readonly categoryName?: string; readonly typeName?: string; readonly aliases?: readonly unknown[] }; readonly pageId?: string; readonly position?: Fraction; readonly building?: string; readonly wing?: string; readonly floor?: string | number; readonly location?: string; readonly mediaIds?: readonly string[]; readonly source?: Source };
-export type WalkPackage = { readonly format?: string; readonly version?: number; readonly sourceApp?: string; readonly exportedAt?: string; readonly job?: { readonly name?: string; readonly suiteJobId?: string; readonly note?: string }; readonly pages?: readonly WalkPage[]; readonly items?: readonly WalkItem[]; readonly annotations?: readonly unknown[]; readonly media?: readonly WalkMedia[]; readonly notes?: readonly unknown[] };
+export type WalkPackage = { readonly format?: string; readonly version?: number; readonly sourceApp?: string; readonly exportedAt?: string; readonly job?: { readonly name?: string; readonly suiteJobId?: string; readonly note?: string }; readonly pages?: readonly WalkPage[]; readonly items?: readonly WalkItem[]; readonly closets?: readonly WalkClosetNode[]; readonly annotations?: readonly unknown[]; readonly media?: readonly WalkMedia[]; readonly notes?: readonly unknown[] };
 export type WalkFile = { readonly pkg: WalkPackage; readonly files: Readonly<Record<string, Uint8Array>> };
 
 export type WalkPlan = {
@@ -52,6 +53,8 @@ export type WalkPlan = {
   readonly addedSheets?: readonly { readonly sheet: string; readonly title: string }[];
   readonly devices: readonly { readonly tag: string; readonly block: string; readonly sheet: string; readonly suiteId: string }[];
   readonly byBlock: readonly { readonly block: string; readonly count: number }[];
+  /** The walk's IT closets that come in (KAL-1010); `had` is one the job has already and only gets its tag on the plan. */
+  readonly closets?: readonly { readonly name: string; readonly sheet: string; readonly had?: true }[];
   /** Each of those Blocks as the Blocks panel names it. */
   readonly labels?: Readonly<Record<string, string>>;
   /**
@@ -134,7 +137,7 @@ export function readWalkFile(bytes: Uint8Array, sourceApp?: "walkthru" | "survey
   }
   // An empty entry in a damaged list says nothing: skip it, rather than stop the whole import on it.
   const real = <T>(list: readonly T[] | undefined): readonly T[] => (Array.isArray(list) ? list.filter((one) => one !== null && typeof one === "object") : []);
-  return { pkg: { ...pkg, pages: real(pkg.pages), items: real(pkg.items) }, files };
+  return { pkg: { ...pkg, pages: real(pkg.pages), items: real(pkg.items), ...(pkg.closets ? { closets: real(pkg.closets) } : {}) }, files };
 }
 
 /** The longest building name a Page keeps; Walkthru takes up to 120 letters. */
@@ -300,7 +303,7 @@ export async function planWalkImport(document: PlotDocument, walk: WalkFile, pic
   // What this walk sent before, when it is Walkthru's and this job has had it.
   const fromWalkthru = walk.pkg.sourceApp === "walkthru";
   const walkId = clean(walk.pkg.job?.suiteJobId);
-  const memory: Memory = fromWalkthru ? walkMemory(document, walkId) : { record: undefined, pages: new Map(), devices: new Map() };
+  const memory: Memory = fromWalkthru ? walkMemory(document, walkId) : { record: undefined, pages: new Map(), devices: new Map(), closets: new Map() };
   const ticks = options.ticks ?? {};
   const keyOfPage = new Map<string, string>();
   const deletedPages = new Map<string, { readonly id: string; readonly words: string }>();
@@ -420,7 +423,11 @@ export async function planWalkImport(document: PlotDocument, walk: WalkFile, pic
   const resent = resentChanges({ document: draft, pkg: walk.pkg as Parameters<typeof resentChanges>[0]["pkg"], items: sentNow, turns, sent: memory.devices, ticks, older });
   actions.push(...resent.actions);
   const deleted: Deleted = { memory, ticks, left: new Set([...deletedPages.keys()].filter((id) => !broughtBack.has(id))), back: broughtBack, rows: [] };
-  const placed = placeItems(resent.document, walk, sheetOfPage, { turns, boxes }, picks, notes, options, deleted);
+  const found = fromWalkthru ? closetsOfWalk(resent.document, walk, sheetOfPage, { turns, boxes }, deleted, notes) : { items: new Set<WalkItem>(), list: [] };
+  const closets = placeWalkClosets(resent.document, found.list, new Set((walk.pkg.pages ?? []).map((page) => clean(page.building).toLowerCase()).filter(Boolean)).size > 1, notes);
+  // Before the devices, so each one runs to its closet from the start.
+  actions.push(...closets.actions);
+  const placed = placeItems(resent.document, walk, sheetOfPage, { turns, boxes }, picks, notes, options, deleted, found.items);
   if (placed.drops.length > 0) {
     // Batch all device drops into one dropDevice action so syncStep runs once instead of once per device (#672).
     const [first, ...more] = placed.drops;
@@ -539,6 +546,7 @@ export async function planWalkImport(document: PlotDocument, walk: WalkFile, pic
       pages: Object.fromEntries([...keyOfPage.values()].flatMap((key) => (titles.has(key) ? [[key, titles.get(key)!]] : []))),
       devices: Object.fromEntries(sentNow.filter((one) => deviceBySuite.has(one.suiteId)).map((one) => [one.suiteId, sentOf(one, tagHere(one))])),
       leftOut: [...new Set([...notInJob.filter((one) => !one.blockId && one.count > 0).map((one) => one.category), ...(memory.record?.leftOut ?? []).filter((name) => !notInJob.some((one) => one.category === name))])],
+      ...(Object.keys(closets.ids).length ? { closets: closets.ids } : {}),
     };
     const action: PlotAction = { type: "keepWalk", walk: record };
     actions.push(action);
@@ -551,6 +559,7 @@ export async function planWalkImport(document: PlotDocument, walk: WalkFile, pic
     addedSheets,
     devices,
     byBlock: [...counts].map(([block, count]) => ({ block, count })),
+    ...(closets.closets.length ? { closets: closets.closets.map(({ sheetId, ...one }) => ({ ...one, sheet: drawingNumber(sheetId) })) } : {}),
     notInJob,
     labels: Object.fromEntries(document.stencil.blocks.filter((block) => counts.has(block.name)).map((block) => [block.name, labelOf(document, block)])),
     alreadyHere: { count: placed.alreadyHere.length, tags: placed.alreadyHere.filter(Boolean) },
@@ -711,9 +720,10 @@ export function changedSentence(plan: Pick<WalkPlan, "changes" | "newMedia" | "w
 }
 
 /** The same for a new job: how many devices came in, then what was left out. */
-export function addedSentence(plan: Pick<WalkPlan, "notInJob" | "devices">): string {
+export function addedSentence(plan: Pick<WalkPlan, "notInJob" | "devices" | "closets">): string {
   const n = plan.devices.length;
-  return `${n ? ` ${n} ${devicesWord(n)} added.` : ""}${leftOutSentence(plan)}`;
+  const added = [plan.closets?.length ? closetsWords(plan.closets.length) : "", n ? `${n} ${devicesWord(n)}` : ""].filter(Boolean).join(" and ");
+  return `${added ? ` ${added} added.` : ""}${leftOutSentence(plan)}`;
 }
 
 const NO_CATEGORY = "No Category";
@@ -753,8 +763,41 @@ function startBlock(document: PlotDocument, item: WalkItem, row: Unmatched, matc
   return { block: block ?? null, auto: Boolean(block) };
 }
 
+/**
+ * The walk's IT closets with a spot in this job, and the items they came as. One this job had from the walk already is
+ * not brought again, and one the designer deleted here comes back only when ticked.
+ */
+function closetsOfWalk(document: PlotDocument, walk: WalkFile, sheetOfPage: ReadonlyMap<string, Sheet>, frames: { readonly turns: ReadonlyMap<string, number>; readonly boxes: ReadonlyMap<string, Box> }, deleted: Deleted, notes: string[]): { items: ReadonlySet<WalkItem>; list: WalkClosetIn[] } {
+  const items = new Set((walk.pkg.items ?? []).filter((item) => isClosetItem(document, item)));
+  const here = new Set((document.closets ?? []).map((closet) => closet.id));
+  const list: WalkClosetIn[] = [];
+  const nodes = [
+    ...[...items].map((item) => ({ nodeId: clean(item.source?.nativeId) || clean(item.suiteId), name: clean(item.tag), category: clean(item.library?.categoryName), location: clean(item.location), pageId: clean(item.pageId), position: item.position, media: item.mediaIds?.length ?? 0 })),
+    ...(walk.pkg.closets ?? []).map((one) => ({ nodeId: clean(one.closetId), name: clean(one.name), category: "", location: clean(one.location), pageId: clean(one.pageId), position: one.position, media: 0 })),
+  ];
+  for (const { pageId, position, media, ...node } of nodes) {
+    const sheet = sheetOfPage.get(pageId);
+    const plan = sheet?.viewport.underlay;
+    if (deleted.left.has(pageId) || !node.nodeId) continue;
+    const name = node.name || "A closet";
+    const was = deleted.memory.closets.get(node.nodeId);
+    if (was && here.has(was)) continue;
+    if (was && !deleted.back.has(pageId)) {
+      const id = `closet:${node.nodeId}`;
+      const ticked = deleted.ticks[id] === true;
+      deleted.rows.push({ id, ticked, words: `${name}${sheet ? ` on ${drawingNumber(sheet.id)}` : ""}` });
+      if (!ticked) continue;
+    }
+    if (!sheet || !plan || !isFraction(position)) { notes.push(`${name} has no spot on a plan in this import, so it is left out.`); continue; }
+    if (media > 0) notes.push(`${name} comes in as a closet. Its photos and recordings stay in Walkthru.`);
+    const spot = spotInBox(shownSpot(position, frames.turns.get(pageId) ?? 0), frames.boxes.get(pageId));
+    list.push({ ...node, sheet, at: underlayToViewport({ u: spot.x, v: spot.y }, plan.placement) });
+  }
+  return { items, list };
+}
+
 /** Collect each item as a batched dropDevice entry with its Wing and Location. */
-function placeItems(document: PlotDocument, walk: WalkFile, sheetOfPage: ReadonlyMap<string, Sheet>, frames: { readonly turns: ReadonlyMap<string, number>; readonly boxes: ReadonlyMap<string, Box> }, picks: WalkPicks, notes: string[], options: WalkOptions, deleted: Deleted): Placed {
+function placeItems(document: PlotDocument, walk: WalkFile, sheetOfPage: ReadonlyMap<string, Sheet>, frames: { readonly turns: ReadonlyMap<string, number>; readonly boxes: ReadonlyMap<string, Box> }, picks: WalkPicks, notes: string[], options: WalkOptions, deleted: Deleted, closets: ReadonlySet<WalkItem>): Placed {
   const out: Placed = { itemData: [], list: [], drops: [], notInJob: new Map(), alreadyHere: [], notes: [] };
   // The shared ids ALREADY in the job before this import, with the Tag each goes by here.
   const existing = new Map(document.devices.map((device) => [deviceSuiteId(device), device.name]));
@@ -762,6 +805,7 @@ function placeItems(document: PlotDocument, walk: WalkFile, sheetOfPage: Readonl
   const taken = new Set(document.devices.map((device) => device.name.trim().toLowerCase()));
   const pageOf = new Map((walk.pkg.pages ?? []).map((page) => [clean(page.pageId), page]));
   for (const item of walk.pkg.items ?? []) {
+    if (closets.has(item)) continue;
     const tag = clean(item.tag);
     const suiteId = distinctWalkSuiteId(clean(item.suiteId), item, usedInFile);
     const name = tag || "A device";
