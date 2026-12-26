@@ -2,6 +2,7 @@ import { powerNotes } from "../document/circuit/check-power.ts";
 import { switchStates } from "../document/circuit/walk.ts";
 import { ratingsRequest, readRatingsAnswer, type RatingsAnswer } from "../document/part-ratings-ai.ts";
 import { classOf, fieldsFor, givesPower, notKnown, NUMBER_FIELDS, PART_CLASSES, PART_CLASS_WORDS, POWER_KINDS, type NumberKey, type PartOutput, type PartRatings } from "../document/part-ratings.ts";
+import { knownSheet, withKnown } from "../document/part-ratings-known.ts";
 import type { PartSpec } from "../document/typical-gen/types.ts";
 import { terminalText } from "../document/typical-wiring.ts";
 import { icon } from "../shell/icons.ts";
@@ -134,24 +135,30 @@ function aiHtml(v: EditorView, ai: SpecsAi): string {
 }
 
 function notesHtml(v: EditorView): string {
+  const raw = v.part;
   const { net, problems } = reportFor(v.spec);
   // The Circuit section lists these too, but it is a scroll away from the number just typed.
-  const mine = problems.filter((p) => !p.excepted && p.parts?.includes(v.part.id)).map((p) => `<li class="te-warning">${icon("warn", 14)}<span>${headlineHtml(p.text)}</span></li>`);
+  const mine = problems.filter((p) => !p.excepted && p.parts?.includes(raw.id)).map((p) => `<li class="te-warning">${icon("warn", 14)}<span>${headlineHtml(p.text)}</span></li>`);
   const warnings = mine.length ? `<ul class="te-warnings">${mine.join("")}</ul>` : "";
-  const lines = powerNotes(net, switchStates(net), v.part.id);
-  const blanks = notKnown(v.part);
-  const sheet = v.part.ratings?.sheet;
-  const words = [...lines, ...(blanks.length ? [`Not known yet: ${blanks.join(", ")}.`] : []), ...(sheet ? [`From the maker's sheet: ${sheet}.`] : [])];
+  const lines = powerNotes(net, switchStates(net), raw.id);
+  const blanks = notKnown(raw);
+  const sheet = raw.ratings?.sheet;
+  // Said once for the section: which numbers are Plot's own, and that a typed one wins.
+  const filled = knownSheet(raw);
+  const own = filled ? [`Plot filled in the numbers it knows for ${raw.productId} (${filled}). Type over one to use your own.`] : [];
+  const words = [...lines, ...(blanks.length ? [`Not known yet: ${blanks.join(", ")}.`] : []), ...(sheet ? [`From the maker's sheet: ${sheet}.`] : []), ...own];
   return warnings + (words.length ? `<div class="te-spec-notes">${words.map((w) => `<p class="ty-hint">${esc(w)}</p>`).join("")}</div>` : "");
 }
 
 export function specsSectionHtml(v: EditorView): string {
+  // The fields show what Plot knows of the product where the part has nothing of its own.
+  const shown: EditorView = { ...v, part: withKnown(v.part) };
   const button = `<button type="button" class="p-btn is-ghost te-head-btn" data-te-ai-open data-te-key="ai-open" aria-expanded="${!!v.specsAi}" ${v.edit ? "" : "disabled"}>${icon("sparkle", 14)}Fill with your AI</button>`;
   return `<section class="te-section te-specs" aria-label="Specs">
       <div class="te-section-head"><p class="p-group">Specs</p>${button}</div>
       ${v.specsAi && v.edit ? aiHtml(v, v.specsAi) : ""}
-      ${fieldsHtml(v)}
-      ${outputsHtml(v)}
+      ${fieldsHtml(shown)}
+      ${outputsHtml(shown)}
       ${notesHtml(v)}
     </section>`;
 }

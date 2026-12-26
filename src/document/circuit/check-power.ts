@@ -1,5 +1,6 @@
 import { classOf, currentWords, drawOf, kindsClash, outputAt, voltsFit, voltWords, type PowerKind } from "../part-ratings.ts";
-import type { PartSpec } from "../typical-gen/types.ts";
+import { withKnown } from "../part-ratings-known.ts";
+import type { PartSpec, Terminal } from "../typical-gen/types.ts";
 import { overloadText } from "./check-rules.ts";
 import type { CircuitProblem } from "./check.ts";
 import type { Netlist, NetNode } from "./netlist.ts";
@@ -16,24 +17,45 @@ import { spread, type Moved } from "./walk.ts";
  *   or more than all its outputs give together. (A home run's rated port is
  *   checked in check-rules.ts.)
  *
- * Only values somebody gave are compared. A blank is never a finding here;
+ * Only values somebody gave, or Plot knows for the product, are compared. A blank is never a finding here;
  * `powerNotes` says it is not known.
  */
 
 const TAKES = new Set(["power+", "power~"]);
 const byId = (net: Netlist, id: string | undefined): PartSpec | undefined => net.spec.parts.find((p) => p.id === id);
 
-/** Every part a supply node powers in any switch state. */
-function fedBy(net: Netlist, id: string, states: readonly Moved[]): PartSpec[] {
+const INPUTS = new Set(["power+", "power~", "mains"]);
+/** Which of a part's inputs a screw is: its battery leads, its AC (a transformer or the mains), or its DC. */
+const inputOf = (t: Terminal): "battery" | "AC" | "DC" => (/^bat/i.test(t.name) ? "battery" : t.role !== "power+" || /^AC\d*\b/.test(t.name) ? "AC" : "DC");
+
+/**
+ * An alarm panel takes 16.5 V AC on two screws and a 12 V battery on two more. Its sheet's volts in are for one of
+ * them, so a screw of another kind is not compared with them.
+ */
+function otherInput(part: PartSpec, terminal: string | undefined): boolean {
+  const inputs = part.terminals.filter((t) => t.role && INPUTS.has(t.role));
+  const at = inputs.find((t) => t.name === terminal);
+  if (!at || new Set(inputs.map(inputOf)).size < 2) return false;
+  const kind = withKnown(part).ratings?.inputKind;
+  return kind === "AC" || kind === "DC" ? inputOf(at) !== kind : inputOf(at) === "battery";
+}
+
+/** Every part a supply node powers in any switch state. `other` collects the ones fed only on another input than the one their volts are for. */
+function fedBy(net: Netlist, id: string, states: readonly Moved[], other?: Set<string>): PartSpec[] {
   const own = net.nodes.get(id)?.part;
   const out = new Map<string, PartSpec>();
+  const main = new Set<string>();
   for (const moved of states) {
     for (const at of spread(net, id, moved, "power").keys()) {
       const n = net.nodes.get(at)!;
       const part = byId(net, n.part);
-      if (part && part.id !== own && n.kind === "terminal" && n.role && TAKES.has(n.role)) out.set(part.id, part);
+      if (part && part.id !== own && n.kind === "terminal" && n.role && TAKES.has(n.role)) {
+        out.set(part.id, part);
+        if (!otherInput(part, n.terminal)) main.add(part.id);
+      }
     }
   }
+  if (other) for (const at of out.keys()) if (!main.has(at)) other.add(at);
   return [...out.values()];
 }
 
@@ -49,23 +71,27 @@ export interface Source {
   readonly key: string;
   readonly part?: PartSpec;
   readonly fed: readonly PartSpec[];
+  /** Fed parts whose rated volts are for another input (a battery on an alarm panel): their volts are not compared here. */
+  readonly other: ReadonlySet<string>;
 }
 
 export function powerSources(net: Netlist, states: readonly Moved[]): Source[] {
   const out: Source[] = [];
   for (const node of net.nodes.values()) {
     if (node.role !== "source+") continue;
+    const other = new Set<string>();
+    const fed = fedBy(net, node.id, states, other);
     if (node.kind === "home") {
       const c = net.spec.cables.find((x) => x.id === node.cable);
       const rating = c?.homeRatings?.[c.conductors[node.conductor ?? 0]?.color ?? ""];
-      out.push({ node, words: `${homePhrase(net.spec, node)}${rating ? `'s ${rating.port}` : ""}`, key: `${homeName(c?.home ?? "")}|${rating?.port ?? node.id}`, fed: fedBy(net, node.id, states), ...(rating ? { mA: rating.mA, kind: "DC" as const, ...(rating.volts ? { volts: rating.volts } : {}) } : {}) });
+      out.push({ node, words: `${homePhrase(net.spec, node)}${rating ? `'s ${rating.port}` : ""}`, key: `${homeName(c?.home ?? "")}|${rating?.port ?? node.id}`, fed, other, ...(rating ? { mA: rating.mA, kind: "DC" as const, ...(rating.volts ? { volts: rating.volts } : {}) } : {}) });
     } else if (node.kind === "terminal") {
       const part = byId(net, node.part);
       const row = part ? outputAt(part, node.terminal ?? "") : undefined;
       // "4 outputs, 1 A each" with no terminal named: each supply terminal is one of them. One output with several screws shares its rating.
       const each = row && !row.terminal && (row.count ?? 1) > 1;
       const name = `the ${partName(net.spec, node.part)}`;
-      out.push({ node, part, words: row ? `${name}'s ${each ? node.terminal : row.name}` : name, key: `part:${node.part}|${row && !each ? row.name : node.terminal}`, volts: row?.volts, kind: row?.kind, mA: row?.mA, fed: fedBy(net, node.id, states) });
+      out.push({ node, part, words: row ? `${name}'s ${each ? node.terminal : row.name}` : name, key: `part:${node.part}|${row && !each ? row.name : node.terminal}`, volts: row?.volts, kind: row?.kind, mA: row?.mA, fed, other });
     }
   }
   return out;
@@ -91,7 +117,8 @@ export function powerChecks(net: Netlist, states: readonly Moved[]): CircuitProb
   const sources = powerSources(net, states);
   for (const s of sources) {
     for (const part of s.fed) {
-      const takes = part.ratings;
+      if (s.other.has(part.id)) continue;
+      const takes = withKnown(part).ratings;
       const wrong = s.volts && takes?.inputVolts ? !voltsFit(s.volts, takes.inputVolts) : false;
       if (!wrong && !kindsClash(s.kind, takes?.inputKind)) continue;
       const key = `volts:${s.key}|${part.id}`;
@@ -110,7 +137,7 @@ export function powerChecks(net: Netlist, states: readonly Moved[]): CircuitProb
     if (sum(fed) > mA!) out.set(`overload:${key}`, found("overload", `overload:${key}`, overloadText(net, words, fed, mA!), [group[0]!.part?.id, ...fed.map((p) => p.id)], node.id));
   }
   for (const part of net.spec.parts) {
-    const most = part.ratings?.outputMa;
+    const most = withKnown(part).ratings?.outputMa;
     if (!most) continue;
     const fed = loads(sources.filter((s) => s.part?.id === part.id));
     const key = `overload:part:${part.id}`;
@@ -123,8 +150,9 @@ export function powerChecks(net: Netlist, states: readonly Moved[]): CircuitProb
 
 /** The editor's lines under a part's specs: where its power comes from, or what is on its outputs. */
 export function powerNotes(net: Netlist, states: readonly Moved[], partId: string): string[] {
-  const part = byId(net, partId);
-  if (!part) return [];
+  const raw = byId(net, partId);
+  if (!raw) return [];
+  const part = withKnown(raw);
   const sources = powerSources(net, states);
   const out: string[] = [];
   for (const s of new Map(sources.filter((x) => x.fed.some((p) => p.id === partId)).map((x) => [x.key, x])).values()) {
