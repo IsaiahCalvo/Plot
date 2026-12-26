@@ -13,6 +13,13 @@ const send = (values: RatingsPatch, done = "Specs saved"): boolean => {
 
 /** A field of the section into its edit. Null: not one of its fields. */
 export function commitSpec(field: HTMLInputElement | HTMLSelectElement): boolean | null {
+  const sent = sendField(field);
+  const state = editorState();
+  if (sent && state && field instanceof HTMLInputElement) state.sent = field;
+  return sent;
+}
+
+function sendField(field: HTMLInputElement | HTMLSelectElement): boolean | null {
   const key = field.dataset.teSpec;
   if (key) return send({ [key]: field.value } as RatingsPatch);
   const at = field.dataset.teOut;

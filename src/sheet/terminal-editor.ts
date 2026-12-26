@@ -36,6 +36,8 @@ export type EditorState = {
   trace: TraceTarget;
   /** The "Fill with your AI" card, when it is open. */
   specsAi: SpecsAi | null;
+  /** The Specs field whose value was just saved. The next repaint shows it as saved. */
+  sent?: HTMLInputElement | null;
   /** Where the caret goes after the next repaint: a row and column, or a key. */
   focus: { row: number; col: string } | { key: string } | null;
 };
@@ -140,6 +142,16 @@ function restore(root: HTMLElement, focus: EditorState["focus"]): void {
   if (el instanceof HTMLInputElement && !opening) el.select();
 }
 
+/**
+ * The field he is still in reads as it was saved: "0.4 A" reads 400. The repaint leaves a focused field alone, and
+ * the browser then saw words he had not saved as he left it: "12 VDC" saved twice, and Tab stayed on the field.
+ */
+function showSaved(field: HTMLInputElement | null): void {
+  if (!field?.isConnected || field.value === field.defaultValue) return;
+  field.value = field.defaultValue;
+  field.dataset.was = field.defaultValue;
+}
+
 export function renderNow(): void {
   window.clearTimeout(timer);
   const target = editorTarget();
@@ -176,6 +188,8 @@ export function renderNow(): void {
   const left = root.querySelector(".te-left");
   if (left) left.scrollTop = scroll;
   applyCameras(root, `${state.typicalId}/${state.partId}`);
+  showSaved(state.sent ?? null);
+  state.sent = null;
   restore(root, focus ?? { key: "close" });
   opening = false;
 }

@@ -118,7 +118,7 @@ function aiHtml(v: EditorView, ai: SpecsAi): string {
   const { answer, error } = readAi(v.part, ai);
   const copied = ai.copied === "yes";
   const byHand = ai.copied === "failed"
-    ? `<p class="ty-hint" role="status">Plot can't copy it here. Select the words below and copy them.</p><label class="pp-input pp-text"><textarea rows="4" readonly data-te-key="ai-request" aria-label="The request to copy">${esc(ratingsRequest(v.part))}</textarea></label>`
+    ? `<p class="ty-hint" role="status">Plot can't copy it here. Select the words below and copy them.</p><label class="pp-input pp-text"><textarea rows="4" readonly data-kind="text" data-te-key="ai-request" aria-label="The request to copy">${esc(ratingsRequest(v.part))}</textarea></label>`
     : "";
   const use = answer ? `<button type="button" class="p-btn is-primary" data-te-ai-use data-te-key="ai-use">Use ${answer.found.length === 1 ? "this value" : `these ${answer.found.length} values`}</button>` : "";
   return `<div class="te-ai" role="group" aria-label="Fill with your AI">
@@ -126,7 +126,7 @@ function aiHtml(v: EditorView, ai: SpecsAi): string {
         <button type="button" class="p-btn te-ai-copy" data-te-ai-copy data-te-key="ai-copy">${icon(copied ? "check" : "copy", 14)}<span role="status">${copied ? "Copied" : "Copy request"}</span></button></div>
       ${byHand}
       <div class="te-ai-step"><span class="te-ai-n num" aria-hidden="true">2</span><p>Paste its answer here. Plot shows you each value before it saves any.</p></div>
-      <label class="pp-input pp-text"><textarea rows="3" data-te-ai-text data-te-key="ai-text" aria-label="Your AI's answer" placeholder="Paste the answer" spellcheck="false">${esc(ai.text)}</textarea></label>
+      <label class="pp-input pp-text"><textarea rows="3" data-kind="text" data-te-ai-text data-te-key="ai-text" aria-label="Your AI's answer" placeholder="Paste the answer" spellcheck="false">${esc(ai.text)}</textarea></label>
       ${error ? `<ul class="te-warnings"><li class="te-warning" role="alert">${icon("warn", 14)}<span>${esc(error)}</span></li></ul>` : ""}
       ${answer ? answerHtml(answer) : ""}
       <div class="te-ai-foot"><button type="button" class="p-btn is-ghost" data-te-ai-close data-te-key="ai-close">Cancel</button>${use}</div>
