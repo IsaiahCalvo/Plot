@@ -1,5 +1,5 @@
 import * as PANELS from "./panel-layout/catalog.ts";
-import type { Board, Supply } from "./panel-layout/catalog.ts";
+import { supplyVolts, type Board, type Supply } from "./panel-layout/catalog.ts";
 import type { PartOutput, PartRatings } from "./part-ratings.ts";
 import { CAMERAS } from "./typical-gen/camera-catalog.ts";
 import type { PartSpec } from "./typical-gen/types.ts";
@@ -50,7 +50,7 @@ const BY_HAND: Readonly<Record<string, KnownSpecs>> = {
   "HID Signo 40": load("HID Signo installation guide", "12", DC, 250),
   "HID Signo 40 (40KTKS-00-000000)": load("HID Signo installation guide", "12", DC, 250),
   "Lenel LNL-CK": load("Lenel LNL-CK data sheet", "12", DC, 175),
-  "Bosch DS160": load("Bosch DS160 data sheet", "12 to 30", EITHER, 39),
+  "Bosch DS160": load("Bosch DS160 guide F01U252567, p. 8", "12 to 30", EITHER, 65),
   "Bosch DS161": load("Bosch DS161 data sheet", "12 to 30", EITHER, 39),
   "ADI 0E-RXD": { ...load("ADI 0E-RXD manual", "12 or 24", EITHER, 20), drawAt: { 12: 16, 24: 20 } },
   "Schlage SCAN 2B": load("Schlage SCAN II data sheet 003908", "12 or 24", EITHER, 35),
@@ -176,7 +176,7 @@ function boardSpecs(board: Board): KnownSpecs {
 
 function supplySpecs(supply: Supply, others: readonly Supply[]): KnownSpecs {
   // One model can be listed once for each voltage its switch sets.
-  const volts = [...new Set(others.flatMap((s) => /(\d+)\s*VDC/.exec(s.voltageSetting ?? "")?.[1] ?? []))].sort((a, b) => Number(a) - Number(b)).join(" or ");
+  const volts = [...new Set(others.flatMap((s) => supplyVolts(s)?.split(" or ") ?? []))].sort((a, b) => Number(a) - Number(b)).join(" or ");
   return {
     ...(supply.inputAmps ? { drawMa: Math.round(supply.inputAmps * 1000) } : {}),
     ratings: {

@@ -196,7 +196,7 @@ function openPortsFlag(args: Args, row: BoxRow): number | null | undefined {
 }
 
 /** --maker, --description, --size WxH and --units with a typed --model: a part number Plot does not know. */
-function typedFlags(args: Args, model: string | undefined, typedNow?: TypedModel, own?: { readonly partNumber: string; readonly maker: string }, byOthers = false): TypedModel | null {
+function typedFlags(args: Args, model: string | undefined, typedNow?: TypedModel, own?: { readonly partNumber: string; readonly maker: string; readonly description?: string; readonly amps?: number }, byOthers = false): TypedModel | null {
   const maker = flag(args, "maker");
   const description = flag(args, "description");
   const size = flag(args, "size");
@@ -205,7 +205,9 @@ function typedFlags(args: Args, model: string | undefined, typedNow?: TypedModel
   const rear = flag(args, "rear");
   const units = num(args, "units");
   const amps = num(args, "amps");
-  if (maker === undefined && description === undefined && size === undefined && units === undefined && amps === undefined && depthIn === undefined && front === undefined && rear === undefined) return null;
+  const poeW = num(args, "poe");
+  const storageTb = num(args, "storage");
+  if (maker === undefined && description === undefined && size === undefined && units === undefined && amps === undefined && depthIn === undefined && front === undefined && rear === undefined && poeW === undefined && storageTb === undefined) return null;
   // A box already typed keeps its part number: --description or --amps alone changes only that.
   if (model === undefined && typedNow) {
     const change = typedFlags(args, typedNow.partNumber);
@@ -216,7 +218,9 @@ function typedFlags(args: Args, model: string | undefined, typedNow?: TypedModel
   const wordsOnly = maker === undefined && size === undefined && units === undefined;
   if (model === undefined && wordsOnly && own?.partNumber.trim()) {
     const words = typedFlags(args, own.partNumber.trim());
-    return words && { ...(own.maker ? { maker: own.maker } : {}), ...words };
+    // Its PoE or storage alone changes no words and no draw.
+    const kept = poeW === undefined && storageTb === undefined ? {} : { ...(own.description && own.description.length <= TYPED_LIMITS.description ? { description: own.description } : {}), ...(own.amps !== undefined ? { amps: own.amps } : {}) };
+    return words && { ...(own.maker ? { maker: own.maker } : {}), ...kept, ...words };
   }
   // A box another party furnishes needs no part number to be named: "Existing Avigilon NVR at the high school" (blind
   // test set 8 job 02, gap 10: gear set refused --by others with words alone, so the NVR could only be hidden).
@@ -225,11 +229,11 @@ function typedFlags(args: Args, model: string | undefined, typedNow?: TypedModel
     return words && { ...(own?.maker ? { maker: own.maker } : {}), ...words };
   }
   if (model === undefined && wordsOnly) throw new ArgsError('This box has no part number yet, so give --model with its part number too, like --model NETWAY5BTQ --description "Hardened 802.3bt PoE Switch". Run plot gear catalog for the parts Plot knows. For a box someone else furnishes, give --by others with --description alone.');
-  if (model === undefined || /^plot$/i.test(model)) throw new ArgsError("--maker, --description, --size, --units and --amps describe a part you type. This box is a catalog part, so give --model with the part number too (its own, to keep it).");
+  if (model === undefined || /^plot$/i.test(model)) throw new ArgsError("--maker, --description, --size, --units, --amps, --poe and --storage describe a part you type. This box is a catalog part, so give --model with the part number too (its own, to keep it).");
   const wh = size === undefined ? null : /^\s*([\d.]+)\s*x\s*([\d.]+)\s*$/i.exec(size);
   if (size !== undefined && !wh) throw new ArgsError(`--size is width x height in inches, like 12x16, not "${size}"`);
   if (amps !== undefined && (!(amps >= 0) || amps > TYPED_LIMITS.maxAmps)) throw new ArgsError(`--amps is the box's draw at 120 VAC, 0 to ${TYPED_LIMITS.maxAmps}, not "${amps}"`);
-  return { partNumber: model, ...(depthIn !== undefined ? { depthIn } : {}), ...(front !== undefined ? { front } : {}), ...(rear !== undefined ? { rear } : {}), ...(maker !== undefined ? { maker } : {}), ...(description !== undefined ? { description } : {}), ...(wh ? { widthIn: Number(wh[1]), heightIn: Number(wh[2]) } : {}), ...(units !== undefined ? { units } : {}), ...(amps !== undefined ? { amps } : {}) };
+  return { partNumber: model, ...(depthIn !== undefined ? { depthIn } : {}), ...(front !== undefined ? { front } : {}), ...(rear !== undefined ? { rear } : {}), ...(maker !== undefined ? { maker } : {}), ...(description !== undefined ? { description } : {}), ...(wh ? { widthIn: Number(wh[1]), heightIn: Number(wh[2]) } : {}), ...(units !== undefined ? { units } : {}), ...(amps !== undefined ? { amps } : {}), ...(poeW !== undefined ? { poeW } : {}), ...(storageTb !== undefined ? { storageTb } : {}) };
 }
 
 /**
@@ -268,8 +272,8 @@ export const GEAR_COMMANDS: Command[] = [
   },
   {
     name: "gear set",
-    usage: 'plot gear set <job> <closet>|all <box> [--model UPS3000|SMT3000RM2U|"typed part"|plot] [--maker Eaton] [--description "UPS 1500VA"] [--size 12x16 | --units 2] [--amps 4.2] [--by others|owner|contractor|plot] [--offset 6,-2|plot] [--open-ports 9|plot] [--stand floor|wall]',
-    summary: "Change one box: swap its model (a catalog id or part number, or a part number Plot does not know, drawn as a plain labeled box: --maker and --description name it, --size is width x height in inches on the wall, --units its rack units, --amps its draw at 120 VAC; unset, the size of Plot's pick; on a box already typed these change it without --model again), who furnishes it (owner: the owner furnishes it and you install it, so the BOM lists it unbought; contractor: you furnish it), or move it on the plywood (inches right, down). --open-ports on a switch gives the ports the site walk found open on it; job check then warns when more cables land there. --stand floor sets a wall rack on the floor, where the scope says so; --stand wall hangs it again. all in place of the closet changes that box in every closet that has it, in one step. On a rack, --model with a rack part number (EWR-10-17SD) picks that rack size. plot puts Plot's value back.",
+    usage: 'plot gear set <job> <closet>|all <box> [--model UPS3000|SMT3000RM2U|"typed part"|plot] [--maker Eaton] [--description "UPS 1500VA"] [--size 12x16 | --units 2] [--amps 4.2] [--poe 370] [--storage 20] [--by others|owner|contractor|plot] [--offset 6,-2|plot] [--open-ports 9|plot] [--stand floor|wall]',
+    summary: "Change one box: swap its model (a catalog id or part number, or a part number Plot does not know, drawn as a plain labeled box: --maker and --description name it, --size is width x height in inches on the wall, --units its rack units, --amps its draw at 120 VAC, --poe a switch's PoE budget in watts and --storage a recorder's usable TB, which job check counts against; unset, the size of Plot's pick; on a box already typed these change it without --model again), who furnishes it (owner: the owner furnishes it and you install it, so the BOM lists it unbought; contractor: you furnish it), or move it on the plywood (inches right, down). --open-ports on a switch gives the ports the site walk found open on it; job check then warns when more cables land there. --stand floor sets a wall rack on the floor, where the scope says so; --stand wall hangs it again. all in place of the closet changes that box in every closet that has it, in one step. On a rack, --model with a rack part number (EWR-10-17SD) picks that rack size. plot puts Plot's value back.",
     run: (ctx, args) => {
       let note: string | undefined;
       const setBox = (document: PlotDocument, picked?: { gear: ClosetGear; row: BoxRow }): PlotAction[] => {
@@ -281,7 +285,7 @@ export const GEAR_COMMANDS: Command[] = [
         const typed = typedFlags(args, model, typedNow, row.item, by === true || by === "owner" || (by === undefined && row.item.byOthers === true));
         const open = openPortsFlag(args, row);
         const stand = standFlag(args);
-        if (model === undefined && typed === null && by === undefined && offset === undefined && open === undefined && stand === undefined) throw new ArgsError("Say what to change: --model, --by, --offset, --open-ports, --stand, or a typed part's --maker, --description, --size, --units or --amps");
+        if (model === undefined && typed === null && by === undefined && offset === undefined && open === undefined && stand === undefined) throw new ArgsError("Say what to change: --model, --by, --offset, --open-ports, --stand, or a typed part's --maker, --description, --size, --units, --amps, --poe or --storage");
         const shelf = model !== undefined && typed === null ? shelfRecorder(row, model) : null;
         if (shelf) {
           if (by !== undefined || offset !== undefined) throw new ArgsError(`Swap ${row.item.tag} to the ${shelf.id} first, then give --by or --offset on the new box.`);
@@ -294,7 +298,7 @@ export const GEAR_COMMANDS: Command[] = [
         const alarmBox = row.item.kind === "alarmPanel" && row.item.deviceId ? document.devices.find((device) => device.id === row.item.deviceId) : undefined;
         if (alarmBox && (typed !== null || model !== undefined)) {
           // Its size and draw come from its Typical, so only the maker and part number apply; a description is kept off.
-          const sized = flag(args, "size") !== undefined || flag(args, "units") !== undefined || flag(args, "amps") !== undefined;
+          const sized = flag(args, "size") !== undefined || ["units", "amps", "poe", "storage"].some((name) => flag(args, name) !== undefined);
           if (by !== undefined || offset !== undefined || open !== undefined || stand !== undefined || sized) throw new ArgsError(`${row.item.tag} is a Block on the plan. Give --model (and --maker) alone; move it on the plan.`);
           const text = typed !== null ? [typed.maker && !typed.partNumber.toLowerCase().startsWith(typed.maker.toLowerCase()) ? typed.maker : "", typed.partNumber].filter(Boolean).join(" ") : /^plot$/i.test(model!) ? "" : model!.trim();
           if (deviceField(alarmBox, "model").trim() === text) throw new AgentError(`${row.item.tag} already reads that way. Nothing changed.`);
@@ -347,7 +351,7 @@ export const GEAR_COMMANDS: Command[] = [
       }
       // A furnisher asked again succeeds with nothing changed, so a command list from before Plot's default moved still
       // runs (Amity round 5: four `gear set ... --by others` stopped the list once the closet's default became by others).
-      const byAlone = byFlag(args) !== undefined && ["model", "maker", "description", "size", "units", "amps", "offset", "open-ports", "stand"].every((name) => flag(args, name) === undefined);
+      const byAlone = byFlag(args) !== undefined && ["model", "maker", "description", "size", "units", "amps", "poe", "storage", "offset", "open-ports", "stand"].every((name) => flag(args, name) === undefined);
       let result: ReturnType<typeof write>;
       try {
         result = write(ctx, args, (document) => setBox(document), "Change a box");
@@ -363,7 +367,7 @@ export const GEAR_COMMANDS: Command[] = [
   },
   {
     name: "gear add",
-    usage: 'plot gear add <job> <closet>|all <catalog id or part number> [--tag FE-2] [--rack 12|18|42] [--model "typed part" --maker --description --units|--size --amps --depth --front --rear]',
+    usage: 'plot gear add <job> <closet>|all <catalog id or part number> [--tag FE-2] [--rack 12|18|42] [--model "typed part" --maker --description --units|--size --amps --poe --storage --depth --front --rear]',
     summary: "Add a box from the catalog (plot gear catalog), or a switch part the catalog doesn't know (GSM4212UX goes in as SW24 typed GSM4212UX): rack gear goes in the closet's rack, the rest on the wall. It takes the next free tag unless you give one. With --model (and --maker, --description, --units or --size, --amps) the new box is that typed part in one step: a second JL684B goes in as SW24 --model JL684B. all in place of the closet adds the box to every closet's wall layout (not an outdoor box) in one step.",
     run: (ctx, args) => {
       let note: string | undefined;

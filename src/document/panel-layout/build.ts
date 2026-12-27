@@ -1,8 +1,11 @@
 import { lockPowerAtDoor } from "../device.ts";
+import { withKnown } from "../part-ratings-known.ts";
+import { voltsFit } from "../part-ratings.ts";
+import type { PartSpec } from "../typical-gen/types.ts";
 import { isLockCable } from "../typical-gen/lock-home.ts";
 import { partsWithRowWords } from "../typical-gen-input.ts";
 import {
-  ALTRONIX_BOARD, ALTRONIX_BOARD_10A, ALTRONIX_MAXIMAL33D, LENEL_1100, LENEL_1300, LENEL_1320, LENEL_X2220, LENEL_X3300, LENEL_X4420, ALTRONIX_LOCK, ALTRONIX_LOCK_24, ALTRONIX_TROVE, ALTRONIX_TROVE1_KIT, BATTERY_12AH, BATTERY_14AH, BRIVO_CHASSIS, BRIVO_CHASSIS_LARGE, BRIVO_DOOR_BOARD, BRIVO_MAIN, BRIVO_PSB, VERTX_V100, VERTX_V1000, ALTRONIX_TROVE_VERTX, BATTERY_18AH, BATTERY_4AH, BATTERY_6AH, BATTERY_7AH, IPRO_LP1501, IPRO_LP1502, IPRO_MP1501, IPRO_MP1502, IPRO_MR16IN, IPRO_MR52, IPRO_TROVE1_KIT, IPRO_TROVE1_KIT_4, IPRO_TROVE2_KIT, LENS_CABINET, LENS_PARTS,
+  ALTRONIX_AL175, ALTRONIX_BOARD, ALTRONIX_BOARD_10A, ALTRONIX_MAXIMAL33D, LENEL_1100, LENEL_1300, LENEL_1320, LENEL_X2220, LENEL_X3300, LENEL_X4420, ALTRONIX_LOCK, ALTRONIX_LOCK_24, ALTRONIX_TROVE, ALTRONIX_TROVE1_KIT, BATTERY_12AH, BATTERY_14AH, BRIVO_CHASSIS, BRIVO_CHASSIS_LARGE, BRIVO_DOOR_BOARD, BRIVO_MAIN, BRIVO_PSB, VERTX_V100, VERTX_V1000, ALTRONIX_TROVE_VERTX, BATTERY_18AH, BATTERY_4AH, BATTERY_6AH, BATTERY_7AH, IPRO_LP1501, IPRO_LP1502, IPRO_MP1501, IPRO_MP1502, IPRO_MR16IN, IPRO_MR52, IPRO_TROVE1_KIT, IPRO_TROVE1_KIT_4, IPRO_TROVE2_KIT, LENS_CABINET, LENS_PARTS,
   AXIS_A1210, AXIS_A1210_GENETEC, LSP_E8M, LSP_FPO150, LSP_FPO250, MERCURY_CONTROLLER, MERCURY_LP1501, MERCURY_LP1502, MERCURY_MP1501, MERCURY_MP1502, MERCURY_MR16IN, MERCURY_MR52, TROVE1_LOCK_SUPPLY, TROVE1_SUPPLY, TROVE2_BOARD_SUPPLY, TROVE2_LOCK_SUPPLY, VERKADA_AC12, VERKADA_AC41, VERKADA_AC42, VERKADA_AC43, VERKADA_AC62,
   type Battery, type Board, type Enclosure, type PanelFamily, type Product, type Supply,
 } from "./catalog.ts";
@@ -256,9 +259,20 @@ export function keepsOwnLockPower(door: JobDoor): boolean {
 
 const LOCK_KINDS = new Set(["lock", "strike", "maglock", "exitDevice"]);
 
-/** A lock part set for 24 VDC: its words say "24 VDC" on their own, not "12/24 VDC" (HES 9500 at 24 V in A44 and A45). */
-export const isLock24 = (part: { readonly kind: string; readonly keyText?: string; readonly label: string }): boolean =>
-  LOCK_KINDS.has(part.kind) && /(?<![/\d])24 ?VDC\b/.test(`${part.keyText ?? ""} ${part.label}`);
+/**
+ * A lock part set for 24 VDC: its words say "24 VDC" on their own, not "12/24 VDC" (HES 9500 at 24 V in A44 and A45), or
+ * the volts in its Specs are 24 and never 12.
+ */
+export const isLock24 = (part: PartSpec): boolean => {
+  if (!LOCK_KINDS.has(part.kind)) return false;
+  if (/(?<![/\d])24 ?VDC\b/.test(`${part.keyText ?? ""} ${part.label}`)) return true;
+  const takes = withKnown(part).ratings?.inputVolts;
+  return !!takes && voltsFit("24", takes) && !voltsFit("12", takes);
+};
+
+/** A supply the installer sets to 12 or 24 VDC, at 24 (the ACM Series guide p. 2: SW1 OFF; altronix.com AL175ULX: 12 or 24 VDC). */
+const setTo24 = (product: Supply): Supply =>
+  product === ALTRONIX_LOCK ? { ...product, voltageSetting: "SW1 OFF (24 VDC)" } : product === ALTRONIX_AL175 ? { ...product, voltageSetting: "24 VDC" } : product;
 
 /** Doors with locks, every one of them at 24 VDC. */
 function locksAt24(doors: readonly JobDoor[]): boolean {
@@ -849,7 +863,8 @@ export function buildPanel(panel: JobPanel, given: readonly JobDoor[], wireless:
   const planned = (spareKit ? [] : supplies(family, panel.tag, dry.length + intercomDry.length, cabinet, lsp, kit, panel.model)).filter((s) => !handNone(s)).map((s): PlacedSupply => {
     if (at24 && s.product === ALTRONIX_LOCK) s = { ...s, product: ALTRONIX_LOCK_24 };
     const model = hand?.supplies.get(supplyStem(s.tag, sfx));
-    const product = model ? supplyByModel(model) : null;
+    const named = model ? supplyByModel(model) : null;
+    const product = named && at24 && s.role === "lock" ? setTo24(named) : named;
     if (model && !product) notes.push({ text: `Supply unknown: you picked ${model} for ${s.tag}, and Plot doesn't know it. Plot draws ${s.product.model}.` });
     if (!product || product.model === s.product.model) return s;
     // A supply that hangs in its own box keeps the box Plot drew when the one he picked is smaller (an FPO board in it).

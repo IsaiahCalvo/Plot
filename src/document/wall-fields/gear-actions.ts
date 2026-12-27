@@ -72,7 +72,11 @@ export function checkTyped(item: GearItem, typed: TypedModel): TypedModel {
   const description = typed.description?.trim() ?? "";
   if (description.length > TYPED_LIMITS.description) throw new GearError(`Keep the description to ${TYPED_LIMITS.description} characters or fewer.`);
   if (typed.amps !== undefined && (!Number.isFinite(typed.amps) || typed.amps < 0 || typed.amps > TYPED_LIMITS.maxAmps)) throw new GearError(`Give its draw from 0 to ${TYPED_LIMITS.maxAmps} A.`);
-  const out: { -readonly [K in keyof TypedModel]: TypedModel[K] } = { partNumber: part, ...(maker ? { maker } : {}), ...(description ? { description } : {}), ...(typed.amps !== undefined ? { amps: typed.amps } : {}) };
+  if (typed.poeW !== undefined && item.kind !== "networkSwitch") throw new GearError(`${boxName(item)} is not a switch, so it has no PoE to give.`);
+  if (typed.poeW !== undefined && (!Number.isFinite(typed.poeW) || typed.poeW <= 0 || typed.poeW > TYPED_LIMITS.maxPoeW)) throw new GearError(`Give the PoE it can give in all, more than 0 W and up to ${TYPED_LIMITS.maxPoeW} W.`);
+  if (typed.storageTb !== undefined && item.kind !== "nvr") throw new GearError(`${boxName(item)} is not a recorder, so it has no storage.`);
+  if (typed.storageTb !== undefined && (!Number.isFinite(typed.storageTb) || typed.storageTb <= 0 || typed.storageTb > TYPED_LIMITS.maxTb)) throw new GearError(`Give its storage, more than 0 TB and up to ${TYPED_LIMITS.maxTb} TB.`);
+  const out: { -readonly [K in keyof TypedModel]: TypedModel[K] } = { partNumber: part, ...(maker ? { maker } : {}), ...(description ? { description } : {}), ...(typed.amps !== undefined ? { amps: typed.amps } : {}), ...(typed.poeW !== undefined ? { poeW: typed.poeW } : {}), ...(typed.storageTb !== undefined ? { storageTb: typed.storageTb } : {}) };
   for (const side of ["front", "rear"] as const) {
     const words = typed[side]?.trim();
     if (!words) continue;
@@ -133,7 +137,7 @@ export function modelActions(gear: ClosetGear, row: BoxRow, text: string | Typed
     if ((gear.closet.setting.rack === "none" || gear.shelf) && row.where === "wall") delete (base as { units?: number }).units;
     const pick = checkTyped(base, text);
     const known = findGear(pick.partNumber);
-    if (known && fitsAs(known, item) && !pick.maker && !pick.description && pick.amps === undefined && pick.units === undefined && pick.widthIn === undefined && pick.heightIn === undefined && pick.depthIn === undefined && !pick.front && !pick.rear) return modelActions(gear, row, pick.partNumber, by);
+    if (known && fitsAs(known, item) && !pick.maker && !pick.description && pick.amps === undefined && pick.units === undefined && pick.widthIn === undefined && pick.heightIn === undefined && pick.depthIn === undefined && !pick.front && !pick.rear && pick.poeW === undefined && pick.storageTb === undefined) return modelActions(gear, row, pick.partNumber, by);
     const now = item.hand?.includes("model") ? item.typed : undefined;
     if (now && JSON.stringify(now) === JSON.stringify(pick)) return [];
     return [set(gear.closet.key, item.key, "model", pick, by)];

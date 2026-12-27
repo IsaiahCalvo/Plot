@@ -14,7 +14,8 @@ import { esc } from "./sheet-manage.ts";
  * the override dot. Every change goes to the one overrides store
  * (gear-actions.ts), so the page card lists it with Reset too. The model
  * picker also takes a part number Plot does not know ("Type a part number"):
- * maker, part, a few words and its size, drawn as a plain labeled box.
+ * maker, part, a few words, its size, and a switch's PoE or a recorder's
+ * storage for job check, drawn as a plain labeled box.
  */
 
 const TYPED = "__typed";
@@ -42,6 +43,8 @@ function typedFormHtml(row: BoxRow): string {
   const size = g.plot?.size ?? g.size;
   const field = (name: string, label: string, value: string, more = "") => `<label class="ce-tf"><span>${esc(label)}</span><input type="text" data-kind="name" data-ce-tf="${name}" value="${esc(value)}" ${more}></label>`;
   const number = (name: string, label: string, value: number, min: number, max: number, step: string) => `<label class="ce-tf ce-tf-n"><span>${esc(label)}</span><input type="text" inputmode="decimal" data-kind="${step === "1" ? "whole" : "number"}" data-ce-tf="${name}" value="${value}" data-min="${min}" data-max="${max}" data-step="${step}"></label>`;
+  // Blank: nobody said, so the check falls back on the words or stays quiet.
+  const optional = (name: string, label: string, value: number | undefined, max: number, step: string) => `<label class="ce-tf ce-tf-n"><span>${esc(label)}</span><input type="text" inputmode="decimal" data-kind="number" data-ce-tf="${name}" value="${value ?? ""}" data-min="0" data-max="${max}" data-step="${step}" placeholder="Not known"></label>`;
   const units = inRackUnits(g);
   const sizeFields = units
     ? number("units", "Rack units", t?.units ?? g.plot?.units ?? g.units ?? 1, 1, TYPED_LIMITS.maxUnits, "1")
@@ -55,6 +58,7 @@ function typedFormHtml(row: BoxRow): string {
       ${field("description", "What it is", t?.description ?? "", `maxlength="${TYPED_LIMITS.description}" placeholder="${esc(g.label)}"`)}
       ${sizeFields}
       <label class="ce-tf ce-tf-n"><span>Amps at 120 VAC</span><input type="text" inputmode="decimal" data-kind="number" data-ce-tf="amps" value="${t?.amps ?? ""}" data-min="0" data-max="${TYPED_LIMITS.maxAmps}" data-step="0.1" placeholder="${g.amps ?? ""}"></label>
+      ${g.kind === "networkSwitch" ? optional("poeW", "PoE it can give in all (W)", t?.poeW, TYPED_LIMITS.maxPoeW, "1") : ""}${g.kind === "nvr" ? optional("storageTb", "Usable storage (TB)", t?.storageTb, TYPED_LIMITS.maxTb, "0.1") : ""}
     </div>
     <p class="ce-tf-say" role="alert" data-ce-tf-say></p>
     <div class="ce-tf-actions"><button type="button" class="pp-btn" data-ce-tf-cancel>Cancel</button><button type="button" class="p-btn is-primary" data-ce-tf-save>Use this part</button></div>
@@ -146,7 +150,7 @@ export function bindEquipment(card: HTMLElement, doc: () => PlotDocument | null,
     const value = (name: string): string => form.querySelector<HTMLInputElement>(`[data-ce-tf="${name}"]`)?.value ?? "";
     const n = (name: string): number | undefined => (form.querySelector(`[data-ce-tf="${name}"]`) ? Number(value(name).trim() === "" ? NaN : value(name)) : undefined);
     const save = (): void => {
-      const typed: TypedModel = { partNumber: value("partNumber"), maker: value("maker"), description: value("description"), ...(n("units") !== undefined ? { units: n("units") } : {}), ...(n("widthIn") !== undefined ? { widthIn: n("widthIn"), heightIn: n("heightIn") } : {}), ...(value("amps").trim() !== "" ? { amps: Number(value("amps")) } : {}) };
+      const typed: TypedModel = { partNumber: value("partNumber"), maker: value("maker"), description: value("description"), ...(n("units") !== undefined ? { units: n("units") } : {}), ...(n("widthIn") !== undefined ? { widthIn: n("widthIn"), heightIn: n("heightIn") } : {}), ...(value("amps").trim() !== "" ? { amps: Number(value("amps")) } : {}), ...(value("poeW").trim() !== "" ? { poeW: Number(value("poeW")) } : {}), ...(value("storageTb").trim() !== "" ? { storageTb: Number(value("storageTb")) } : {}) };
       const name = select.getAttribute("aria-label")?.replace(/^Model of /, "") ?? "the box";
       const gear = gearOf();
       if (!gear) return;

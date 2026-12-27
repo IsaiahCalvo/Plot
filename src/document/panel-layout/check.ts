@@ -6,11 +6,12 @@ import { deriveHomeRoles } from "../circuit/homes.ts";
 import { buildNetlist } from "../circuit/netlist.ts";
 import { switchStates } from "../circuit/walk.ts";
 import { isLockCable } from "../typical-gen/lock-home.ts";
+import { drawOf } from "../part-ratings.ts";
 import type { CableSpec, PartSpec, TypicalSpec } from "../typical-gen/types.ts";
 import { ESTIMATE_MA, mAText, powerBudget, supplyLimitMa } from "./budget.ts";
 import type { Landing, PanelBuild } from "./build.ts";
 import { isIntercomDoor } from "./doors.ts";
-import { MERCURY_1501_ADDRESSES, MERCURY_CONTROLLER, MERCURY_ENCLOSURE_BOARDS } from "./catalog.ts";
+import { MERCURY_1501_ADDRESSES, MERCURY_CONTROLLER, MERCURY_ENCLOSURE_BOARDS, supplyVolts } from "./catalog.ts";
 import { namesListed } from "./hub-groups.ts";
 import { gatewayModel, gatewayProductOf, hasPim, MERCURY_ADDRESSES, MERCURY_GATEWAYS, VERKADA_GATEWAYS, VERKADA_NO_WIRELESS } from "./wireless.ts";
 
@@ -30,7 +31,7 @@ export interface PanelFinding {
   readonly door?: string;
   /** The Device Issue's Show me picks on the plan. */
   readonly deviceId?: string;
-  readonly kind: "port" | "landing" | "overload" | "budget" | "boards";
+  readonly kind: "port" | "landing" | "overload" | "volts" | "budget" | "boards";
   readonly text: string;
 }
 
@@ -44,13 +45,14 @@ const SHARED_AUX = /^12V AUX2? output$/;
 export function landedSpec(spec: TypicalSpec, landing: Landing, tag: string): TypicalSpec {
   const board = landing.board?.product;
   const port = landing.aux ? "AUX" : `${board?.portWord ?? "Door"} ${landing.port}`;
-  const parts: PartSpec[] = spec.parts.map((p) => (LOCKS.has(p.kind) && p.drawMa === undefined && ESTIMATE_MA[p.kind] ? { ...p, drawMa: ESTIMATE_MA[p.kind] } : p));
+  const parts: PartSpec[] = spec.parts.map((p) => (LOCKS.has(p.kind) && p.drawMa === undefined && !drawOf(p) && ESTIMATE_MA[p.kind] ? { ...p, drawMa: ESTIMATE_MA[p.kind] } : p));
   const cables = spec.cables.map((c): CableSpec => {
     if (!c.home || c.plugTo) return c;
     const lock = isLockCable(spec, c);
     if (lock && landing.lockOutput) {
       const { supply, output } = landing.lockOutput;
-      const rating = { port: `${supply.product.outputWord} ${output}`, mA: supply.product.outputAmps * 1000 };
+      const volts = supplyVolts(supply.product);
+      const rating = { port: `${supply.product.outputWord} ${output}`, mA: supply.product.outputAmps * 1000, ...(volts ? { volts } : {}) };
       return { ...c, home: `To ${supply.tag}`, homeRatings: Object.fromEntries(c.conductors.filter((k) => /red/i.test(k.color)).map((k) => [k.color, rating])) };
     }
     if (!board || /lock power/i.test(c.home)) return c;
@@ -93,6 +95,24 @@ function landingFindings(landing: Landing, tag: string): PanelFinding[] {
   return [];
 }
 
+/** A lock on a supply output that gives other volts than it takes: a 24 V strike on a supply set to 12 V. */
+function lockVoltFindings(build: PanelBuild): PanelFinding[] {
+  const tag = build.panel.tag;
+  const strikes = (build.intercomLocks ?? []).map((item): Landing => ({ door: item.door, board: null, port: 0, lockOutput: { supply: item.supply, output: item.output }, dryLock: true }));
+  return [...build.landings, ...strikes].flatMap((landing) => {
+    const spec = landing.door.wiring;
+    if (!spec || !landing.lockOutput) return [];
+    const supply = landing.lockOutput.supply.tag;
+    return checkCircuit(landedSpec(withCatalogRoles(spec), landing, tag)).problems
+      .filter((p) => p.kind === "volts" && p.text.toLowerCase().includes(supply.toLowerCase()))
+      .map((p): PanelFinding => ({
+        panel: tag, door: landing.door.name, kind: "volts",
+        // Every output of a lock supply gives the volts the supply is set to, so another output is no way out.
+        text: fixCase(p.text, supply).replace(/^Wrong volts: the /, `Wrong volts at ${landing.door.name}: `).replace("Use an output that gives", "Put it on a supply set to"),
+      }));
+  });
+}
+
 /** "motion sensor", "reader": the plain name of a part in a finding. */
 function shortName(part: PartSpec): string {
   if (part.kind === "rex") return /motion/i.test(part.label) ? "motion sensor" : "REX";
@@ -100,6 +120,11 @@ function shortName(part: PartSpec): string {
   return part.label.toLowerCase();
 }
 
+/** A home run's words are lower case ("the acp-1-01's Door 1"): the panel's tag, and its lock supply's, go back as printed. */
+const tagged = (text: string, landing: Landing, tag: string): string => {
+  const supply = landing.lockOutput?.supply.tag;
+  return supply ? fixCase(fixCase(text, tag), supply).replace(`the ${supply}'s`, `${supply}'s`) : fixCase(text, tag);
+};
 const fixCase = (text: string, tag: string): string => text.replaceAll(tag.toLowerCase(), tag);
 
 const ORDINALS = ["second", "third", "fourth", "fifth", "sixth", "seventh", "eighth"];
@@ -315,7 +340,7 @@ export function checkPanel(build: PanelBuild, others: readonly PanelBuild[] = []
     for (const p of checkCircuit(landed).problems) {
       const port = portOf(p.key);
       if (p.kind !== "overload" || before.has(port) || SHARED_AUX.test(port)) continue;
-      out.push({ panel: tag, door: landing.door.name, kind: "overload", text: fixCase(p.text.replace(/^Overload: /, `Overload at ${landing.door.name}: `), tag) });
+      out.push({ panel: tag, door: landing.door.name, kind: "overload", text: tagged(p.text.replace(/^Overload: /, `Overload at ${landing.door.name}: `), landing, tag) });
     }
     const net = buildNetlist(landed);
     deriveHomeRoles(net);
@@ -329,6 +354,7 @@ export function checkPanel(build: PanelBuild, others: readonly PanelBuild[] = []
       shared.set(key, entry);
     }
   }
+  out.push(...lockVoltFindings(build));
   const caught = new Set<string>();
   for (const [key, entry] of shared) {
     const total = entry.fed.reduce((s, f) => s + (f.part.drawMa ?? 0), 0);
