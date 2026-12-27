@@ -11,13 +11,16 @@ import type { PlotDocument } from "./model.ts";
 import { copyPageKeepingLayers } from "./pdf-plan-layers.ts";
 import { ARCH_D_HEIGHT_IN, ARCH_D_WIDTH_IN, PT_PER_IN } from "./pdf-write.ts";
 import { bookmarkTitles } from "./set-check.ts";
-import { locationOf } from "./set-schedules/table.ts";
+import { locationOf, typicalOf } from "./set-schedules/table.ts";
 import { allSheets, drawingNumber } from "./sheet.ts";
 import type { Sheet } from "./sheet.ts";
 import { planToPaper, sheetViewports } from "./viewports.ts";
 import { boxCorners, linkStyleOf } from "./placed-marks.ts";
 import { lookOf, type LookedMarkup } from "./walk-mark-look.ts";
 import { walkNotes } from "./walk-record.ts";
+import { landingsOf, type KvjobLanding } from "./kvjob-landing.ts";
+import { typicalChecklist, typicalName, type TypicalChecklist } from "./typical-checklist.ts";
+import { typicalCode, type Typical } from "./typicals.ts";
 
 /**
  * The suite's job package (KAL-558 v1, KAL-617): a Plot job as a `.kvjob` zip a Survey Project opens. Each page of the
@@ -48,6 +51,10 @@ export type KvjobItem = FieldEvidence & {
   readonly wing?: string;
   readonly floor?: string;
   readonly location?: string;
+  /** The closet, panel or switch, and port its cable ends on (kvjob-landing.ts). Plot's own: Survey shows it and never edits it. */
+  readonly landing?: KvjobLanding;
+  /** Its Typical's code: the package's `typicals` has the rest. */
+  readonly typicalCode?: string;
   readonly mediaIds: readonly string[];
   readonly source: { readonly app: "plot"; readonly nativeId: string; readonly version: 1 };
 };
@@ -64,6 +71,8 @@ export type KvjobPackage = {
     readonly note?: string; readonly source: { readonly app: "plot"; readonly nativeId: string } };
   readonly pages: readonly KvjobPage[];
   readonly items: readonly KvjobItem[];
+  /** The Typicals the items use, each with the checklist Survey gives its Category (KAL-1012). */
+  readonly typicals?: readonly TypicalChecklist[];
   readonly annotations: readonly KvjobAnnotation[];
   readonly media: readonly KvjobMedia[];
 };
@@ -128,6 +137,8 @@ export function kvjobPackage(document: PlotDocument, printed: readonly { readonl
     };
   });
   const aliases = categoryAliases(document);
+  const landingOf = landingsOf(document);
+  const typicals = new Map<string, Typical>();
   const items: KvjobItem[] = [];
   const annotations: KvjobAnnotation[] = [];
   for (const device of document.devices) {
@@ -144,7 +155,14 @@ export function kvjobPackage(document: PlotDocument, printed: readonly { readonl
       annotations.push({ tag: device.name, typeName: block?.name ?? "", pageId: page.pageId, position, source: { app: "plot", nativeId: device.id } });
       continue;
     }
-    items.push(itemOf(document, device, sheet, page.pageId, position, category.name, block!.name, category.libraryEntryId, block!.libraryEntryId, aliases(device, category)));
+    const typical = typicalOf(document as never, device);
+    if (typical) typicals.set(typicalCode(typical), typical);
+    const landing = landingOf(device);
+    items.push({
+      ...itemOf(document, device, sheet, page.pageId, position, category.name, block!.name, category.libraryEntryId, block!.libraryEntryId, aliases(device, category)),
+      ...(landing ? { landing } : {}),
+      ...(typical ? { typicalCode: typicalCode(typical) } : {}),
+    });
   }
   for (const sheet of sheets) {
     const index = onPage.get(sheet.id);
@@ -198,7 +216,9 @@ export function kvjobPackage(document: PlotDocument, printed: readonly { readonl
       const sheet = sheetOfPage.get(index);
       return sheet && page.floor !== undefined ? { ...page, plan: pagePlan(document, sheet, page, exportedDevices, annotations) } : page;
     }),
-    items, annotations, media: [...media.values()],
+    items,
+    ...(typicals.size ? { typicals: [...typicals].map(([code, typical]) => ({ code, name: typicalName(typical), ...(typical.kind === "door" ? { door: true as const } : {}), checklist: typicalChecklist(typical) })) } : {}),
+    annotations, media: [...media.values()],
   };
 }
 
