@@ -6,7 +6,7 @@ import { homeClosetOf } from "../document/links/index.ts";
 import { deviceBuilding } from "../document/closet-homes.ts";
 import { isWork } from "../document/device-status.ts";
 import { cleanPlan, groupNamesZone, pagingPlanOf, setPagingPlanAction, zoneNameKey, type PagingGroup, type PagingPlan } from "../document/paging-plan.ts";
-import { ampProduct, ampZones, isAmplifier, pagingZones } from "../document/systems/paging-zones.ts";
+import { ampProduct, ampZones, headEndAmpUnused, isAmplifier, pagingZones } from "../document/systems/paging-zones.ts";
 import { typicalOfDevice } from "../document/systems/host.ts";
 import { ArgsError, bool, flag, flags, need } from "./args.ts";
 import { read, write, type Command } from "./command-types.ts";
@@ -92,7 +92,8 @@ export const PAGING_COMMANDS: Command[] = [
       const gear = doc.devices.filter((device) => !had.has(device.id) || fed.has(device.id)).map((device) => ({
         tag: device.name,
         ...(had.has(device.id) ? {} : { new: true }),
-        model: ampProduct(device, doc as never)?.model ?? null,
+        // A head end that feeds no zone buys no amplifier of its own.
+        model: headEndAmpUnused(doc as never, device) ? null : ampProduct(device, doc as never)?.model ?? null,
         closet: homeClosetOf(doc as never, device)?.closet.name ?? null,
         zones: ampZones(device),
         ...(device.placement.kind === "placed" ? {} : { note: "Its closet has no tag on a plan, so it waits in Unplaced." }),
