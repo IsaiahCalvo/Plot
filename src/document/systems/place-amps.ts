@@ -9,7 +9,7 @@ import { closetsOf, type Closet } from "../links/types.ts";
 import type { PlotDocument } from "../model.ts";
 import { dropInCloset, type PanelPlaceAction } from "../panel-layout/place-panels.ts";
 import { ampLineSteps, outputsNeeded } from "../paging-amp-lines.ts";
-import { newSpeakerTap } from "../paging-speaker-default.ts";
+import { newSpeakerTap, outsideRoom } from "../paging-speaker-default.ts";
 import { isHornDevice } from "../plan-symbols.ts";
 import { roomOf } from "../set-schedules/table.ts";
 import { typicalOfDevice, type SystemHost } from "./host.ts";
@@ -42,9 +42,8 @@ import { ampChannels, ampProduct, ampZoneLineVs, ampZones, isAmplifier, isComman
 type Job = PlotDocument;
 type Area = "Outdoor" | "Gym" | "Cafeteria" | "Auditorium" | "Halls" | "Horns" | "Rooms";
 
-const OUTSIDE = /\b(exterior|outside|outdoors?|ext\.?|roof|canopy|courtyard|playground|parking|ball ?field|field)\b/i;
 const OFFICE = /\b(office|offices|reception|conference|principal|guidance|nurse|admin(istration)?)\b/i;
-const SMALL_ROOM = /\b(storage|store ?room|closet|toilet|restroom|bathroom|mechanical|janitor)\b/i;
+const SMALL_ROOM = /\b(storage|store ?room|closet|toilets?|rest ?rooms?|bathrooms?|wash ?rooms?|locker rooms?|w\.?c|mechanical|electrical|janitor|custodian|mdf|idf)\b/i;
 const GYM = /\b(gym|gyms|gymnasium|field ?house)\b/i;
 const CAFETERIA = /\b(cafeteria|cafetorium|cafe|lunch ?room|dining)\b/i;
 const AUDITORIUM = /\b(auditorium|theat(er|re)|lecture hall)\b/i;
@@ -55,9 +54,11 @@ const CLASS = /\b(class|classrooms?|labs?|laboratory)\b/i;
 export function areaOf(location: string, horn = false): Area {
   const words = location.trim();
   if (!words) return horn ? "Horns" : "Rooms";
-  if (OUTSIDE.test(words)) return "Outdoor";
-  // "Gym Office" and "Hall Closet" are small rooms by the big one.
-  if (OFFICE.test(words) || SMALL_ROOM.test(words)) return "Rooms";
+  if (outsideRoom(words)) return "Outdoor";
+  // "Gym Office" is a small room by the big one.
+  if (OFFICE.test(words)) return "Rooms";
+  // Restrooms, closets and storage page with the halls: nobody teaches in them (EDC's OWNCS design, zones 5 and 8).
+  if (SMALL_ROOM.test(words)) return "Halls";
   if (GYM.test(words)) return "Gym";
   if (CAFETERIA.test(words)) return "Cafeteria";
   if (AUDITORIUM.test(words)) return "Auditorium";

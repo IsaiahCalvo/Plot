@@ -332,7 +332,7 @@ import { createWidthSteps } from "./sheet/column-width-steps.ts";
 import { commitGridEdits, keepScheduleOpen, pasteGridActions, pastedWords } from "./sheet/schedule-grid-commit.ts";
 import { importTableRows, tableFileRows } from "./sheet/table-import.ts";
 import type { TableClashResolution } from "./document/tables/excel.ts";
-import { lastPickedPageTitle, prepareUnderlay } from "./sheet/page-picker.ts";
+import { lastPickedPageTitle, pageScaleNotes, prepareUnderlay } from "./sheet/page-picker.ts";
 import { openDxfPlan } from "./sheet/dxf-plan.ts";
 import { isDwgFile, isDxfFile } from "./document/dxf-tags.ts";
 import { measureOfPlaceInput, measureOfUnderlay } from "./sheet/underlay-measure.ts";
@@ -8687,7 +8687,14 @@ async function reviewWalk(
   const touched = new Set<string>();
   await loadLibrary();
   const ticks: Record<string, boolean> = {};
-  const planFor = (document: PlotDocument) => planWalkImport(document, walk, picks, { remembered, ticks, typicals, rememberedTypicals, library: currentLibrary() });
+  // Each pick plans the import again, so a page's words are read once.
+  const scales = new Map<string, Promise<readonly number[]>>();
+  const scaleNotes = (pdf: Uint8Array, pageId: string): Promise<readonly number[]> => {
+    const read = scales.get(pageId) ?? pageScaleNotes(pdf);
+    scales.set(pageId, read);
+    return read;
+  };
+  const planFor = (document: PlotDocument) => planWalkImport(document, walk, picks, { remembered, ticks, typicals, rememberedTypicals, library: currentLibrary(), scaleNotes });
   let canceled = false;
   const show = async (): Promise<void> => {
     const plan = await planFor(before);
@@ -13850,6 +13857,7 @@ const removeWebMcp = installWebMcp(browserToolExecutor({
   withRooms: async (document) => withRoomsFilled(document, await roomsForBlankLocations(document).catch(() => [])),
   exportJob: (document) => exportKvjob(document, true),
   measureWalk: (document) => unmeasuredPlanSteps(document, measureOfUnderlay).catch(() => []),
+  scaleNotes: pageScaleNotes,
   nightly: isNightly,
 }));
 import.meta.hot?.dispose(removeWebMcp);

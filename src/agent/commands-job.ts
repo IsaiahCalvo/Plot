@@ -71,6 +71,7 @@ import { jobDoors, type PanelHost } from "../document/panel-layout/doors.ts";
 /** Every door's lead Device on the job. */
 const jobDoorDevices = (doc: PlotDocument) => jobDoors(doc as unknown as PanelHost).map((door) => door.lead);
 import { typicalByCode } from "./commands-block.ts";
+import { pageScaleNotes } from "./commands-plan.ts";
 import type { PlotDocument } from "../document/model.ts";
 import { closetPlanOf } from "../document/closets.ts";
 import { backboneRuleWords } from "../document/backbone-rule.ts";
@@ -294,7 +295,7 @@ export const JOB_COMMANDS: Command[] = [
         if (code && !found) throw new ArgsError(`There is no Typical ${pair.slice(at + 1).trim()} in this job or the library.`);
         typicals[pair.slice(0, at).trim()] = found ? libraryIdOf(found) : "";
       }
-      const plan = await planWalkImport(document, walk, picks, { typicals });
+      const plan = await planWalkImport(document, walk, picks, { typicals, scaleNotes: pageScaleNotes });
       const inWalk = new Set((walk.pkg.items ?? []).map(walkCategoryWords));
       const unknown = [...Object.keys(picks), ...Object.keys(typicals)].filter((category) => !inWalk.has(category));
       if (unknown.length) throw new ArgsError(`This walk has no Category ${unknown.map((one) => `"${one}"`).join(", ")}. Pick for one listed under notInJob.`);
