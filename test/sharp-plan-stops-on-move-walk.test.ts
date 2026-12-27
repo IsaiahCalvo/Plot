@@ -80,7 +80,7 @@ describe("the sharp plan drawn after a zoom rests, in the browser", () => {
       await page.keyboard.up("Control");
     };
     // Well past the plan's own pixels, so each rest draws a sharper part.
-    await notches(10);
+    await notches(12);
     await page.waitForFunction(() => document.querySelector(".underlay-detail") !== null, undefined, { timeout: 30_000 });
     // The room names' read of the plan (room-labels.ts) fills a big canvas too: let it finish first.
     await page.waitForTimeout(2500);

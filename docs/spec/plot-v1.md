@@ -87,7 +87,7 @@ Plot is a Project of Sheets in lettered Sections. Version 1 authors Section B (f
 69. As Isaiah, I want research on `.vsdx` / `.vssx` during version 1 without blocking the first ship on a full Visio parser, so that we can start drawing now.
 70. As Isaiah, I want the Cloud build session to clone IsaiahCalvo/agent-skills and read this spec, so that implementation does not start from chat memory.
 71. As Isaiah, I want holding Space to pan, like Photoshop, so that I can move the desk without changing tools.
-72. As Isaiah, I want Ctrl+0 (Cmd+0 on a Mac) to show the whole page as it prints wherever I am, a focused Viewport, a panel field and a Text box I am typing in included, so that one press always brings the page back. (Changed 2026-12-26, KAL-1007: it used to fit only the plan in a focused Viewport.)
+72. As Isaiah, I want Ctrl+0 (Cmd+0 on a Mac) to show the whole page as it prints wherever I am, a focused Viewport, a panel field and a Text box I am typing in included, so that one press always brings the page back, with a glide, and a trackpad swipe still running does not drag it away. (Changed 2026-12-26, KAL-1007: it used to fit only the plan in a focused Viewport. Glide and swipe added 2026-12-27, KAL-1020.)
 73. As Isaiah, I want Fit Viewport and Fit Sheet, Zoom Window, and Zoom Previous, so that I can frame the plan or the paper the way AutoCAD frames what I am in.
 74. As Isaiah, I want tools on a top bar and Blocks on a left rail, so that drawing tools sit like Visio and AutoCAD and the stencil sits like Visio's Shapes window.
 75. As Isaiah, I want no command line in version 1, so that we do not build a CAD prompt we may never need.
