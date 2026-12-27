@@ -10,9 +10,10 @@ import { floorLabel, floorPlanTitle, isPlainFloor, LOWEST_FLOOR, parseFloor } fr
 import { blockWord } from "./block-words.ts";
 import { applyActionsInOneSync, previewAction, type PlotAction, type PlotDocument } from "./model.ts";
 import { underlayToViewport } from "./scale.ts";
+import { largestFittingScale, printedScaleLabel } from "./printed-scale.ts";
 import { pageFraction } from "./kvjob.ts";
 import { ARCH_D_HEIGHT_IN, ARCH_D_WIDTH_IN } from "./pdf-write.ts";
-import { allSheets, drawingNumber, offCanvas, TITLE_STRIP_DEPTH_IN, VIEWPORT_LEFT_IN, VIEWPORT_MARGIN_IN, type Sheet } from "./sheet.ts";
+import { allSheets, drawingNumber, offCanvas, TITLE_STRIP_DEPTH_IN, VIEWPORT_LEFT_IN, VIEWPORT_MARGIN_IN, viewportBoxInches, type Sheet } from "./sheet.ts";
 import { encodeUnderlayBytes, type Underlay } from "./underlay.ts";
 import { walkMemory, type WalkRecord } from "./walk-record.ts";
 import { collectMedia, mediaWords, newMedia, walkPhoto, type WalkMedia } from "./walk-media.ts";
@@ -20,7 +21,7 @@ import { resentChanges, sentOf, type ResentItem, type WalkChange } from "./walk-
 import { unmeasuredPlanSteps } from "./underlay-settle.ts";
 import type { PlanMeasure } from "./underlay-display.ts";
 import { copyPageKeepingLayers } from "./pdf-plan-layers.ts";
-import { closetsWords, isClosetItem, placeWalkClosets, type WalkClosetIn, type WalkClosetNode } from "./walk-closets.ts";
+import { closetNamesClear, closetsWords, isClosetItem, placeWalkClosets, type WalkClosetIn, type WalkClosetNode } from "./walk-closets.ts";
 import { walkTypicals, type WalkTypicalRow, type WalkTypicals } from "./walk-typicals.ts";
 import type { TypicalsLibrary } from "./typicals-library.ts";
 
@@ -110,6 +111,8 @@ export type WalkOptions = {
   readonly rememberedTypicals?: WalkPicks;
   /** The Typicals on offer besides the job's own: Plot's when not given. */
   readonly library?: TypicalsLibrary;
+  /** The scale notes printed on a page's PDF, most common first (pdf.js reads them, so the caller brings it). */
+  readonly scaleNotes?: (pdf: Uint8Array, pageId: string) => Promise<readonly number[]>;
   /** The rows ticked or unticked in this review, by the id of a `changes` or `deletedHere` row. */
   readonly ticks?: Readonly<Record<string, boolean>>;
 };
@@ -287,6 +290,23 @@ const fileName = (page: WalkPage, label: string): string => {
   return /\.pdf$/i.test(base) ? base : `${label}.pdf`;
 };
 
+/** Architects draw floor plans on 18x24 paper or bigger. A smaller page is likely a shrunk copy, and its scale note is then wrong. */
+const FULL_SHEET_IN = 17.5;
+
+/**
+ * The scale to place a walk's plan at, when the page prints one, so cable lengths and the bar scale work with nobody
+ * setting it (KAL-1014, on the OWNCS school's plans). Null when the page prints none, prints several, or is small
+ * enough to be a shrunk copy: Plot then fits the page and asks for the scale, as before.
+ */
+async function printedPlaceAt(document: PlotDocument, sheet: Sheet, read: { readonly width: number; readonly height: number }, notesOn: () => Promise<readonly number[]>): Promise<{ native: number; target: number; label: string } | null> {
+  if (Math.max(read.width, read.height) < FULL_SHEET_IN * 72) return null;
+  const found = await notesOn().catch(() => []);
+  const native = found[0];
+  if (native === undefined || found.length > 1) return null;
+  const fit = largestFittingScale({ pageWidthIn: read.width / 72, pageHeightIn: read.height / 72, native, view: viewportBoxInches(sheet), paper: document.printPaper === "ansiB" ? "half" : "arch-d" });
+  return fit ? { native, target: fit.paperInPerWorldIn, label: fit.label } : null;
+}
+
 /**
  * What importing this walk would do to the job, and the steps that do it. Nothing is written: the steps go to the
  * job as one undo step (applySteps on the command line, applyBatchWithHistory on the desk).
@@ -309,6 +329,7 @@ export async function planWalkImport(document: PlotDocument, walk: WalkFile, pic
   const belowGradeByBuilding = new Map<string, Map<number, string>>();
   const buildings = new Map<string, string>();
   const boxes = new Map<string, Box>();
+  const scaled: string[] = [];
   const bring = pagesToBring(walk, notes);
   // What this walk sent before, when it is Walkthru's and this job has had it.
   const fromWalkthru = walk.pkg.sourceApp === "walkthru";
@@ -410,7 +431,9 @@ export async function planWalkImport(document: PlotDocument, walk: WalkFile, pic
       if (short !== building && !known) notes.push(`"${building}" is over ${BUILDING_MAX} letters, so Plot calls that building "${short}".`);
       pageStep({ type: "setSheetBuilding", sheetId: made.id, building: short });
     }
-    pageStep({ type: "placeUnderlay", sheetId: made.id, fileName: fileName(page, clean(page.pageId) || `Page ${index + 1}`), mimeType: "application/pdf", bytesBase64: encodeUnderlayBytes(read.bytes), page: 1, pageCount: 1, sourceWidth: read.width, sourceHeight: read.height, measured: false });
+    const atScale = walk.pkg.sourceApp === "plot" || !options.scaleNotes ? null : await printedPlaceAt(document, made, read, () => options.scaleNotes!(read.bytes, clean(page.pageId) || String(index)));
+    if (atScale) scaled.push(`${drawingNumber(made.id)} at ${printedScaleLabel(atScale.native)}`);
+    pageStep({ type: "placeUnderlay", sheetId: made.id, fileName: fileName(page, clean(page.pageId) || `Page ${index + 1}`), mimeType: "application/pdf", bytesBase64: encodeUnderlayBytes(read.bytes), page: 1, pageCount: 1, sourceWidth: read.width, sourceHeight: read.height, measured: false, ...(atScale ? { printed: atScale.native, placeAt: atScale } : {}) });
     const importedFloorLabel = typeof page.floor === "string" && floorWords
       && (floor === null || (/[a-z]/i.test(floorWords) && floorWords.toLowerCase() !== floorCode.toLowerCase()))
       ? floorWords : undefined;
@@ -429,16 +452,17 @@ export async function planWalkImport(document: PlotDocument, walk: WalkFile, pic
   const used = new Set<string>();
   const sentNow: ResentItem[] = fromWalkthru ? (walk.pkg.items ?? []).map((item) => ({ suiteId: distinctWalkSuiteId(clean(item.suiteId), item, used), item, page: keyOfPage.get(clean(item.pageId)) })).filter((one) => one.suiteId) : [];
   const older = Boolean(memory.record?.sentAt && clean(walk.pkg.exportedAt) && clean(walk.pkg.exportedAt) < memory.record.sentAt);
+  if (scaled.length) notes.push(`Plot read the scale printed on ${scaled.length === 1 ? "a plan" : "each of these plans"}: ${scaled.join(", ")}. Measure one known length to check it.`);
   if (older) notes.push("This file is older than the last one this job took from the walk.");
   const resent = resentChanges({ document: draft, pkg: walk.pkg as Parameters<typeof resentChanges>[0]["pkg"], items: sentNow, turns, sent: memory.devices, ticks, older });
   actions.push(...resent.actions);
   const deleted: Deleted = { memory, ticks, left: new Set([...deletedPages.keys()].filter((id) => !broughtBack.has(id))), back: broughtBack, rows: [] };
   const found = fromWalkthru ? closetsOfWalk(resent.document, walk, sheetOfPage, { turns, boxes }, deleted, notes) : { items: new Set<WalkItem>(), list: [] };
   const closets = placeWalkClosets(resent.document, found.list, new Set((walk.pkg.pages ?? []).map((page) => clean(page.building).toLowerCase()).filter(Boolean)).size > 1, notes);
-  // Before the devices, so each one runs to its closet from the start.
-  actions.push(...closets.actions);
   const typicals = fromWalkthru ? walkTypicals(resent.document, { picks: options.typicals ?? {}, remembered: options.rememberedTypicals ?? {}, ...(options.library ? { library: options.library } : {}) }) : undefined;
   const placed = placeItems(resent.document, walk, sheetOfPage, { turns, boxes }, picks, notes, options, deleted, found.items, typicals);
+  // Before the devices, so each one runs to its closet from the start.
+  actions.push(...closetNamesClear(resent.document, closets.actions, sheetOfPage, placed.drops));
   actions.push(...(typicals?.actions() ?? []));
   if (placed.drops.length > 0) {
     // Batch all device drops into one dropDevice action so syncStep runs once instead of once per device (#672).

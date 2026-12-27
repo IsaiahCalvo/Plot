@@ -96,7 +96,7 @@ export function hornRoomCode(block: { readonly id: string; readonly defaultTypic
   if (block.id !== HORN_BLOCK) return null;
   const id = block.defaultTypicalId;
   const own = id === HORN_TYPICAL || typicals.some((t) => t.id === id && t.library?.id === HORN_TYPICAL);
-  return own && OPEN_FLOOR.test(location) && !OUTSIDE.test(location) ? "V19" : null;
+  return own && OPEN_FLOOR.test(location) && !outsideRoom(location) ? "V19" : null;
 }
 const HORN_BLOCK = "block-hrn";
 const HORN_TYPICAL = "lib-av-v3";
@@ -104,7 +104,11 @@ const OPEN_FLOOR = /\b(warehouse|distribution|loading dock|plant|factory|manufac
 
 /** EDC's library speakers with 25 V and 70 V taps: V11 (Bogen S86T725), V20 (CSD2X2VRU) and V22 (MB8TSLVR). */
 const DUAL_VOLT_SPEAKERS = new Set([SPEAKER_TYPICAL, "lib-av-v20", "lib-av-v22"]);
-const OUTSIDE = /\b(exterior|outside|outdoor|roof|canopy|field)\b/i;
+const OUTSIDE = /\b(exterior|outside|outdoors?|ext\.?)\b/i;
+const OPEN_AIR = /\b(roof|canopy|courtyard|playground|parking|ball ?field|field)\b/i;
+const INDOORS = /\b(indoors?|inside|halls?|hallways?|corridors?|stairs?|stairwell|penthouse|offices?|field ?house)\b/i;
+/** Does a Location sit outside? "Roof" does. "Roof Corridor" and "West roof stair" don't: they hold indoor speakers (OWNCS). */
+export const outsideRoom = (words: string): boolean => OUTSIDE.test(words) || (OPEN_AIR.test(words) && !INDOORS.test(words));
 const CAFETERIA = /\b(cafeteria|cafe|lunch ?room|dining)\b/i;
 
 /**
@@ -127,7 +131,7 @@ export function newSpeakerTap(doc: { readonly devices: readonly Device[]; readon
   const zone = zoneWordsKey(deviceField(device, "zone"));
   const where = `${deviceField(device, "location")} ${device.description}`;
   // EDC picks the tap by room (2 W, 4 W in the cafeteria): with no Location typed there is no room to pick by.
-  if (!zone || !deviceField(device, "location").trim() || OUTSIDE.test(where)) return null;
+  if (!zone || !deviceField(device, "location").trim() || outsideRoom(where)) return null;
   for (const other of doc.devices) {
     if (other.id === device.id) continue;
     const names = deviceField(other, "zone").split(",").map(zoneWordsKey);

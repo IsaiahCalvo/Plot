@@ -33,6 +33,8 @@ type BrowserHost = {
   withRooms: (document: PlotDocument) => Promise<PlotDocument>;
   exportJob: (document: PlotDocument) => Promise<unknown>;
   measureWalk: (document: PlotDocument) => Promise<readonly PlotAction[]>;
+  /** The scale notes printed on a walk's plan. */
+  scaleNotes?: (pdf: Uint8Array) => Promise<readonly number[]>;
   nightly: () => boolean;
 };
 
@@ -263,7 +265,7 @@ export function browserToolExecutor(host: BrowserHost) {
           if (!categories.has(category)) throw new Error(`The walk has no Category "${category}".`);
           return [category, ref.trim() ? findBlockRef(doc, ref).id : ""];
         }));
-        const plan = await planWalkImport(doc, walk, picks);
+        const plan = await planWalkImport(doc, walk, picks, { scaleNotes: host.scaleNotes });
         const wrong = plan.notInJob.find((item) => picks[item.category] && item.blockId !== picks[item.category]);
         if (wrong) throw new Error(`Pick one of ${wrong.category}'s Blocks: ${wrong.choices.map((item) => item.name).join(", ")}.`);
         const after = plan.after ?? applyActionsInOneSync(doc, plan.actions);

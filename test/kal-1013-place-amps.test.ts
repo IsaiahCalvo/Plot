@@ -136,7 +136,7 @@ describe("the speakers get zones and power in one press", () => {
   });
 
   it("reads the room from the Location", () => {
-    const rows: [string, string][] = [["Gym", "Gym"], ["Gym Office", "Rooms"], ["Main Gymnasium", "Gym"], ["Cafeteria", "Cafeteria"], ["2nd Floor Corridor", "Halls"], ["Stair 3", "Halls"], ["Hall Storage", "Rooms"], ["Exterior by gym", "Outdoor"], ["Lecture Hall", "Auditorium"], ["Room 12", "Rooms"], ["", "Rooms"]];
+    const rows: [string, string][] = [["Gym", "Gym"], ["Gym Office", "Rooms"], ["Main Gymnasium", "Gym"], ["Cafeteria", "Cafeteria"], ["2nd Floor Corridor", "Halls"], ["Stair 3", "Halls"], ["Hall Storage", "Halls"], ["Boys WC 104", "Halls"], ["Girls Toilet", "Halls"], ["Roof Corridor", "Halls"], ["Roof stair, indoor", "Halls"], ["Roof", "Outdoor"], ["Field House", "Gym"], ["Exterior stair", "Outdoor"], ["Exterior by gym", "Outdoor"], ["Lecture Hall", "Auditorium"], ["Room 12", "Rooms"], ["", "Rooms"]];
     for (const [words, area] of rows) expect([words, areaOf(words)]).toEqual([words, area]);
     expect(areaOf("", true)).toBe("Horns");
   });
