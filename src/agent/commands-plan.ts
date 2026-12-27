@@ -53,14 +53,15 @@ type Inspected = { input: PlaceUnderlayInput; printed: number | null; dpi?: numb
 
 /**
  * The one page a Sheet shows, as its own PDF (Kent Place: a 44-page set stored
- * whole for each Sheet). Null when pdf-lib can't copy it (an encrypted set):
+ * whole for each Sheet). Null when pdf-lib can't copy it:
  * the whole file goes in then, as before.
  */
 async function onlyPage(bytes: Uint8Array, page: number): Promise<Uint8Array | null> {
   try {
     const { PDFDocument } = await import("pdf-lib");
+    const { loadBroughtPdf } = await import("../document/pdf-unlock.ts");
     const { copyPageKeepingLayers } = await import("../document/pdf-plan-layers.ts");
-    const from = await PDFDocument.load(bytes, { updateMetadata: false });
+    const from = await loadBroughtPdf(bytes);
     const to = await PDFDocument.create({ updateMetadata: false });
     to.addPage(copyPageKeepingLayers(from, to, page - 1));
     const out = await to.save();
@@ -124,8 +125,8 @@ async function shxWordsOf(page: unknown, view: { transform?: number[] }): Promis
 async function placedPdfLook(bytes: Uint8Array, page: number, asked: number): Promise<{ markCount: number; marks?: string; photos?: string }> {
   let markCount = 0;
   try {
-    const { PDFDocument } = await import("pdf-lib");
-    markCount = countPdfMarks(await PDFDocument.load(bytes, { updateMetadata: false, ignoreEncryption: true }), page - 1);
+    const { loadBroughtPdf } = await import("../document/pdf-unlock.ts");
+    markCount = countPdfMarks(await loadBroughtPdf(bytes), page - 1);
   } catch {
     markCount = 0;
   }

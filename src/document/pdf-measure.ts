@@ -98,8 +98,8 @@ const MEASURE_MAX_BYTES = 80 * 1024 * 1024;
 export async function pdfBytesMeasure(bytes: Uint8Array, pageIndex: number): Promise<PdfMeasure | null> {
   if (bytes.length > MEASURE_MAX_BYTES) return null;
   try {
-    const { PDFDocument } = await import("pdf-lib");
-    return pageMeasure(await PDFDocument.load(bytes, { updateMetadata: false, ignoreEncryption: true }), pageIndex);
+    const { loadBroughtPdf } = await import("./pdf-unlock.ts");
+    return pageMeasure(await loadBroughtPdf(bytes), pageIndex);
   } catch {
     return null;
   }

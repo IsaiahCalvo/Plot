@@ -1,3 +1,4 @@
+import { openBroughtPdf } from "./pdf-unlock.ts";
 import { strFromU8 } from "fflate";
 import { ArchiveLimitError, safeUnzip } from "./safe-unzip.ts";
 import { PDFDocument, type PDFPage } from "pdf-lib";
@@ -207,7 +208,7 @@ const spotInBox = (p: Fraction, box: Box | undefined): Fraction => (box ? { x: (
 async function onePagePdf(bytes: Uint8Array, index: number, cut?: Box): Promise<{ bytes: Uint8Array; width: number; height: number; turn: number } | string> {
   let pdf: PDFDocument;
   try {
-    pdf = await PDFDocument.load(bytes, { updateMetadata: false, ignoreEncryption: true });
+    ({ doc: pdf, bytes } = await openBroughtPdf(bytes));
   } catch {
     return "Plot can't read it as a PDF";
   }

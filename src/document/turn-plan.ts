@@ -1,4 +1,5 @@
-import { degrees, PDFDocument } from "pdf-lib";
+import { loadBroughtPdf } from "./pdf-unlock.ts";
+import { degrees } from "pdf-lib";
 import { turnedTagAt, type Device } from "./device.ts";
 import { isLayerLocked } from "./layers.ts";
 import { largestFittingScale } from "./printed-scale.ts";
@@ -41,7 +42,7 @@ export function planTurnRefusal(sheet: Sheet, pictures = false): string | null {
 
 /** The page's bytes with its /Rotate turned a quarter (clockwise for 90). */
 export async function turnedPdfBytes(underlay: Underlay, deg: PlanTurn): Promise<string> {
-  const doc = await PDFDocument.load(decodeUnderlayBytes(underlay.source.bytesBase64), { updateMetadata: false });
+  const doc = await loadBroughtPdf(decodeUnderlayBytes(underlay.source.bytesBase64));
   const index = Math.min(Math.max(1, Math.round(underlay.source.page || 1)), doc.getPageCount()) - 1;
   const page = doc.getPage(index);
   const now = page.getRotation().angle;

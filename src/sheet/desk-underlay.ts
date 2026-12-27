@@ -188,13 +188,16 @@ export function bindUnderlayFiles(root: ParentNode, onPlaceUnderlay: ((file: Fil
   });
 }
 
+/** Where on the screen a file was let go. */
+export type DropSpot = { readonly clientX: number; readonly clientY: number };
+
 /** Paint the Underlay for this Sheet, then take a file from the picker or a drop. */
 export function bindUnderlayPlacement(input: {
   root: HTMLElement;
   viewport: HTMLElement;
   host: HTMLElement;
   sheet: Sheet;
-  onPlaceUnderlay?: (file: File) => void;
+  onPlaceUnderlay?: (file: File, dropped?: DropSpot) => void;
 }): void {
   const underlay = shownUnderlay(input.sheet);
   if (!underlay || isLayerHidden(input.sheet.layerStates, underlay.layerId)) {
@@ -202,12 +205,6 @@ export function bindUnderlayPlacement(input: {
   } else {
     void paintUnderlay(input.host, underlay);
   }
-
-  const takeFile = (file: File | undefined): void => {
-    if (file && input.onPlaceUnderlay) {
-      input.onPlaceUnderlay(file);
-    }
-  };
 
   bindUnderlayFiles(input.root, input.onPlaceUnderlay);
 
@@ -221,7 +218,8 @@ export function bindUnderlayPlacement(input: {
   input.viewport.addEventListener("drop", (event) => {
     event.preventDefault();
     input.viewport.classList.remove("is-drop");
-    takeFile(event.dataTransfer?.files[0]);
+    const file = event.dataTransfer?.files[0];
+    if (file) input.onPlaceUnderlay?.(file, { clientX: event.clientX, clientY: event.clientY });
   });
 }
 

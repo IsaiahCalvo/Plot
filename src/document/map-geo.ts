@@ -52,6 +52,16 @@ export type TilePlan = {
   readonly tiles: readonly { readonly x: number; readonly y: number; readonly dx: number; readonly dy: number }[];
 };
 
+/** The ground a `widthPx` by `heightPx` picture centered on `at` covers at zoom `z`, in Web Mercator meters: west, south, east, north. */
+export function mercatorBox(at: LatLon, z: number, widthPx: number, heightPx: number): [number, number, number, number] {
+  const half = Math.PI * EARTH_M;
+  const step = M_PER_PX_Z0 / 2 ** z;
+  const middle = worldPx(at, z);
+  const x = middle.x * step - half;
+  const y = half - middle.y * step;
+  return [x - (widthPx / 2) * step, y - (heightPx / 2) * step, x + (widthPx / 2) * step, y + (heightPx / 2) * step];
+}
+
 /** Most pixels across the finished picture: sharp on an Arch D sheet, still a quick download. */
 export const MAX_PICTURE_PX = 3000;
 

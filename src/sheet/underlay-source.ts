@@ -1,4 +1,5 @@
 import { classifyUnderlay, encodeUnderlayBytes, type PlaceUnderlayInput } from "../document/underlay.ts";
+import { unlockedPdfBytes } from "../document/pdf-unlock.ts";
 import { pdfjs } from "./pdfjs.ts";
 import { suggestUnderlayTone } from "../document/underlay-display.ts";
 
@@ -25,13 +26,14 @@ export async function inspectPdfBytes(input: {
 }): Promise<PlaceUnderlayInput> {
   try {
     const data = input.bytes.slice();
-    const bytesBase64 = encodeUnderlayBytes(input.bytes);
     const task = pdfjs.getDocument({ data, disableAutoFetch: true, disableStream: true });
     try {
       const pdf = await task.promise;
       const pageNumber = Math.min(input.page, Math.max(1, pdf.numPages));
       const page = await pdf.getPage(pageNumber);
       const viewport = page.getViewport({ scale: 1 });
+      // Locked against changes: keep an unlocked copy, so every export can read the plan too.
+      const bytesBase64 = encodeUnderlayBytes((await isLocked(pdf)) ? await unlockedPdfBytes(input.bytes) : input.bytes);
       return {
         fileName: input.fileName,
         mimeType: input.mimeType,
@@ -50,6 +52,11 @@ export async function inspectPdfBytes(input: {
     }
     throw new Error(error instanceof Error && error.message.startsWith("That ") ? error.message : "Plot can't read that PDF. It may be damaged. Open it in a PDF viewer, save it again, and try that copy.");
   }
+}
+
+async function isLocked(pdf: { getMetadata(): Promise<{ info: object }> }): Promise<boolean> {
+  const { info } = await pdf.getMetadata();
+  return Boolean((info as { EncryptFilterName?: string | null }).EncryptFilterName);
 }
 
 export async function inspectImageBytes(input: {

@@ -44,8 +44,8 @@ const filtered = new Map<string, Promise<Uint8Array>>();
 const KEEP = 4;
 
 async function withoutMarks(bytes: Uint8Array, page: number): Promise<Uint8Array> {
-  const [{ PDFDocument }, { hideDrawnMarks }, { wipeBakedMarks }] = await Promise.all([import("pdf-lib"), import("./pdf-drawn-marks.ts"), import("./pdf-baked-marks.ts")]);
-  const doc = await PDFDocument.load(bytes, { updateMetadata: false });
+  const [{ loadBroughtPdf }, { hideDrawnMarks }, { wipeBakedMarks }] = await Promise.all([import("./pdf-unlock.ts"), import("./pdf-drawn-marks.ts"), import("./pdf-baked-marks.ts")]);
+  const doc = await loadBroughtPdf(bytes);
   const index = Math.min(Math.max(1, Math.round(page || 1)), doc.getPageCount()) - 1;
   // The marks drawn over the picture, then the ones baked into its pixels (pdf-baked-marks.ts).
   if (hideDrawnMarks(doc, index).picture) await wipeBakedMarks(doc, index);

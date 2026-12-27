@@ -1,15 +1,15 @@
 import { planTiles, type LatLon, type TilePlan } from "../document/map-geo.ts";
 import type { Footprint, MapSource } from "../document/map-sources.ts";
-import { inDesktopApp } from "./desktop-words.ts";
+import { fetchOutlineOnWeb, fetchPhoto, findPlaceOnWeb, mapsOnWeb } from "./map-web.ts";
 
 /**
  * The desk's side of map backgrounds: it asks the local app (src/node/map-api.ts)
  * for the place, the tiles and the outline, and stitches the tiles into one
- * picture. On the in-browser test site there is no local app, so every call
- * fails with NO_LOCAL_APP.
+ * picture. On the web and in the desktop app there is no local app, so the
+ * page asks the map services itself (map-web.ts).
  */
 
-export const NO_LOCAL_APP = inDesktopApp() ? "Plot can't load maps here yet. Place a picture of the map instead." : "Maps need the Plot app on your computer.";
+export const NO_LOCAL_APP = "Maps need the Plot app on your computer.";
 const OFFLINE = "Plot can't reach the map service. Check your internet connection, then try again.";
 
 /** Fetches JSON from the local map door, turning every failure into one plain sentence. */
@@ -32,10 +32,12 @@ async function askLocal<T>(url: string, init?: RequestInit): Promise<T> {
 }
 
 export function findPlace(text: string): Promise<LatLon & { label: string }> {
+  if (mapsOnWeb.on) return findPlaceOnWeb(text);
   return askLocal(`/api/map/find?q=${encodeURIComponent(text)}`);
 }
 
 export async function fetchOutline(at: LatLon): Promise<Footprint[]> {
+  if (mapsOnWeb.on) return fetchOutlineOnWeb(at);
   return (await askLocal<{ footprints: Footprint[] }>(`/api/map/outline?lat=${at.lat}&lon=${at.lon}`)).footprints;
 }
 
@@ -70,9 +72,17 @@ async function tileBitmap(source: MapSource, z: number, x: number, y: number): P
   return createImageBitmap(await reply.blob());
 }
 
+async function base64Of(blob: Blob): Promise<string> {
+  const bytes = new Uint8Array(await blob.arrayBuffer());
+  let binary = "";
+  for (let i = 0; i < bytes.length; i += 0x8000) binary += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+  return btoa(binary);
+}
+
 /** The map picture around `at`: `widthM` by `heightM` ground meters, as one JPEG. */
 export async function fetchMapPicture(source: MapSource, at: LatLon, widthM: number, heightM: number): Promise<MapPicture> {
   const plan = planTiles(at, widthM, heightM, source.maxZoom);
+  if (mapsOnWeb.on) return { plan, bytesBase64: await base64Of(await fetchPhoto(source, at, plan)), mimeType: "image/jpeg" };
   const canvas = document.createElement("canvas");
   canvas.width = plan.widthPx;
   canvas.height = plan.heightPx;
@@ -97,8 +107,5 @@ export async function fetchMapPicture(source: MapSource, at: LatLon, widthM: num
   }
   const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/jpeg", 0.88));
   if (!blob) throw new Error("Plot can't save the map picture.");
-  const bytes = new Uint8Array(await blob.arrayBuffer());
-  let binary = "";
-  for (let i = 0; i < bytes.length; i += 0x8000) binary += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
-  return { plan, bytesBase64: btoa(binary), mimeType: "image/jpeg" };
+  return { plan, bytesBase64: await base64Of(blob), mimeType: "image/jpeg" };
 }

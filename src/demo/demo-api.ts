@@ -27,6 +27,7 @@ import { askToKeep, openBigKeeps, type BigKeeps } from "./demo-idb.ts";
 import { saveState } from "../shell/contracts.ts";
 import { inDesktopApp, placeWords } from "../shell/desktop-words.ts";
 import { NO_LOCAL_APP } from "../shell/map-fetch.ts";
+import { mapsOnWeb } from "../shell/map-web.ts";
 import { valueOfBody } from "../document/save-body.ts";
 
 /** What a build seeds: each sample job by its `<job folder>/<file>.plt` path, and where the first visit opens. */
@@ -740,7 +741,7 @@ async function handle(url: string, init?: RequestInit): Promise<Response> {
     void showIssuedPdf(bytes, name);
     return json(200, { path: `${name} (shown on screen)`, pageCount: inspection.pageCount, mediaBoxes: inspection.mediaBoxes });
   }
-  if (url.startsWith("/api/plots/patching-xlsx")) return json(404, { error: inDesktopApp() ? "Plot keeps no job Excel file here. Use Import Excel instead." : "The job Excel file needs the Plot app on your computer. Use Import Excel instead." });
+  if (url.startsWith("/api/plots/patching-xlsx")) return json(404, { error: "Plot keeps no job Excel file here. Use Import Excel instead." });
   // The makers' art is licensed for EDC's drawings only, so the browser build carries none: racks show plain faces.
   if (method === "GET" && url === "/api/vendor-art") return json(200, { dir: null, bundles: [], errors: [] });
   if (method === "GET" && url.startsWith("/api/agent/revision")) return json(200, { revision: null, label: null });
@@ -886,6 +887,7 @@ export async function installDemoApi(next: DemoOptions): Promise<void> {
   });
   if (!options.startAtHome) seedSession();
   catchPdfDownloads();
+  mapsOnWeb.on = true;
   const real = window.fetch.bind(window);
   window.fetch = async (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
     const url = new URL(typeof input === "string" || input instanceof URL ? input : input.url, window.location.href);

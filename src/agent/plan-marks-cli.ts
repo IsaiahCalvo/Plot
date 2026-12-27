@@ -1,4 +1,5 @@
-import { PDFDocument } from "pdf-lib";
+import { loadBroughtPdf } from "../document/pdf-unlock.ts";
+import type { PDFDocument } from "pdf-lib";
 import { hideDrawnMarks } from "../document/pdf-drawn-marks.ts";
 import { countPdfMarks } from "../document/pdf-marks.ts";
 import { isLayerHidden, LAYER_CUSTOMER_MARKS } from "../document/layers.ts";
@@ -34,7 +35,7 @@ export async function planMarksRows(sheets: readonly Sheet[], job = "<job>"): Pr
     }
     const b64 = underlay.source.bytesBase64;
     const key = `${b64.length}|${b64.slice(-64)}`;
-    if (!loaded.has(key)) loaded.set(key, await PDFDocument.load(decodeUnderlayBytes(b64), { updateMetadata: false }).catch(() => null));
+    if (!loaded.has(key)) loaded.set(key, await loadBroughtPdf(decodeUnderlayBytes(b64)).catch(() => null));
     const doc = loaded.get(key);
     if (!doc) {
       rows.push({ sheet: drawingNumber(sheet.id), marks: 0, note: "Plot can't read its PDF, so the plan prints as it is." });

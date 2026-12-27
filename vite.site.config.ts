@@ -67,6 +67,8 @@ function vendorChunk(id: string): string | undefined {
   if (id.includes("/pdfjs-dist/")) return "vendor-pdfjs";
   // @pdf-lib/fontkit stays in its own lazy chunk: only the paper fonts need it.
   if (id.includes("/@pdf-lib/fontkit/")) return undefined;
+  // So does @cantoo/pdf-lib, with what it brings: only a locked PDF needs it (pdf-unlock.ts).
+  if (id.includes("/@cantoo/")) return undefined;
   if (id.includes("/pdf-lib/") || id.includes("/@pdf-lib/")) return "vendor-pdflib";
   if (id.includes("/@supabase/")) return "vendor-supabase";
   // The grid's styles come with the desk; in the engine's chunk they would bring the engine along (#775).

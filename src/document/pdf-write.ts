@@ -2,6 +2,7 @@ import { unpackedObjectText } from "./pdf-pack.ts";
 import { unzlibSync, zlibSync } from "fflate";
 import { PDFDocument, PDFHexString, PDFName, type PDFPage } from "pdf-lib";
 import { haloWidthPt } from "./halo.ts";
+import { jpegTurn, uprightPoint } from "./image-size.ts";
 import { embedPaperFonts } from "./pdf-paper-fonts.ts";
 import { missingPdfGlyphs, unicodeTextOperator, writeUnicodeText } from "./pdf-unicode.ts";
 import { fadeOf, type LayerFades } from "./layer-fade.ts";
@@ -624,6 +625,17 @@ export class PdfPageBuilder {
     } else {
       // The image's unit square onto the box, its top edge turned to the box's right (90), bottom (180) or left (270).
       m = input.turn === 90 ? [0, -h, w, 0, origin.x, origin.y + h] : input.turn === 180 ? [-w, 0, 0, -h, origin.x + w, origin.y + h] : input.turn === 270 ? [0, h, -w, 0, origin.x + w, origin.y] : [w, 0, 0, h, origin.x, origin.y];
+    }
+    const turn = input.filter === "DCTDecode" ? jpegTurn(input.bytes) : 1;
+    if (turn !== 1) {
+      // A phone photo stored sideways: stand it up inside the box, as the screen shows it.
+      const [a, b, c, d, e, f] = m as [number, number, number, number, number, number];
+      const at = (u: number, v: number): [number, number] => {
+        const p = uprightPoint(turn, u, v);
+        return [a * p.x + c * p.y + e, b * p.x + d * p.y + f];
+      };
+      const [o, x, y] = [at(0, 0), at(1, 0), at(0, 1)];
+      m = [x[0] - o[0], x[1] - o[1], y[0] - o[0], y[1] - o[1], o[0], o[1]];
     }
     this.chunks.push(
       "q",

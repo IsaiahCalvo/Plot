@@ -1,4 +1,5 @@
-import { decodePDFRawStream, PDFArray, PDFDict, PDFDocument, PDFName, PDFNumber, PDFRawStream, PDFRef, type PDFObject } from "pdf-lib";
+import { decodePDFRawStream, PDFArray, PDFDict, type PDFDocument, PDFName, PDFNumber, PDFRawStream, PDFRef, type PDFObject } from "pdf-lib";
+import { loadBroughtPdf } from "../document/pdf-unlock.ts";
 import { picturePixels } from "./picture-pixels.ts";
 
 /**
@@ -130,7 +131,7 @@ function turned(scan: PdfScan, degrees: number): PdfScan {
 export async function pdfPageScan(bytes: Uint8Array, page: number): Promise<PdfScanRead> {
   let doc: PDFDocument;
   try {
-    doc = await PDFDocument.load(bytes, { ignoreEncryption: true, updateMetadata: false });
+    doc = await loadBroughtPdf(bytes);
   } catch {
     return { reason: "Plot could not read the PDF" };
   }

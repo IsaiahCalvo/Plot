@@ -2,7 +2,7 @@ import { existsSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import path from "node:path";
 import { parseLatLon } from "../document/map-geo.ts";
-import { footprintsFrom, mapSource, overpassQuery, tileUrl } from "../document/map-sources.ts";
+import { footprintsFrom, MAP_SOURCES, overpassQuery, tileUrl } from "../document/map-sources.ts";
 
 /**
  * The local app's door to map services (map-sources.ts). The desk asks here,
@@ -83,7 +83,7 @@ export async function handleMapApi(input: { req: IncomingMessage; res: ServerRes
       return true;
     }
     if (url.pathname === "/api/map/tile") {
-      const source = mapSource(url.searchParams.get("source") ?? "");
+      const source = MAP_SOURCES.find((one) => one.id === url.searchParams.get("source"));
       const [z, x, y] = ["z", "x", "y"].map((name) => Number(url.searchParams.get(name)));
       if (!source || ![z, x, y].every((n) => Number.isInteger(n) && n! >= 0) || z! > source.maxZoom) {
         send(res, 400, { error: "That map tile is not one Plot asks for." });

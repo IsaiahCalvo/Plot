@@ -1,3 +1,4 @@
+import { loadBroughtPdf } from "./pdf-unlock.ts";
 import { decodePDFRawStream, PDFArray, PDFDict, PDFDocument, PDFEmbeddedPage, PDFHexString, PDFName, PDFObjectCopier, PDFPageEmbedder, PDFPageLeaf, PDFRawStream, PDFRef, PDFStream, PDFString } from "pdf-lib";
 import { countPdfMarks, embedPdfMarks } from "./pdf-marks.ts";
 import { dropTextOutside, type KeepBox } from "./pdf-text-crop.ts";
@@ -124,7 +125,7 @@ function boxOf(array: { asArray(): unknown[] } | undefined, doc: PDFDocument): n
 
 /**
  * Loads the Underlay's source PDF and finds the placed page. Returns null for
- * an encrypted, broken or empty file so Issue falls back to the labeled box.
+ * a broken or empty file, or one that needs a password, so Issue falls back to the labeled box.
  */
 export async function loadPdfUnderlay(underlay: Underlay): Promise<PdfUnderlaySource | null> {
   if (underlay.source.kind !== "pdf") {
@@ -132,7 +133,7 @@ export async function loadPdfUnderlay(underlay: Underlay): Promise<PdfUnderlaySo
   }
   try {
     const bytes = decodeUnderlayBytes(underlay.source.bytesBase64);
-    const doc = await PDFDocument.load(bytes, { updateMetadata: false });
+    const doc = await loadBroughtPdf(bytes);
     const pageIndex = Math.min(Math.max(1, Math.round(underlay.source.page || 1)), doc.getPageCount()) - 1;
     if (pageIndex < 0) {
       return null;

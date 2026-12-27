@@ -1,5 +1,7 @@
 import { encodeUnderlayBytes } from "../document/underlay.ts";
 import { viewportBoxInches } from "../document/sheet.ts";
+import { cameraFor, viewportInchesFromClient } from "./desk.ts";
+import type { DropSpot } from "./desk-underlay.ts";
 import { registerCommand } from "../shell/command-registry.ts";
 import { editDesk, say, send, setPicks } from "./edit-command.ts";
 
@@ -35,9 +37,12 @@ async function pixelSize(file: File): Promise<{ width: number; height: number } 
   }
 }
 
-/** Place a picked photo on the Sheet. */
-export async function placePicture(file?: File | null): Promise<void> {
+/** Place a picked photo on the Sheet: in its middle, or where he dropped it. */
+export async function placePicture(file?: File | null, dropped?: DropSpot): Promise<void> {
   const d = editDesk();
+  // Read before the file is: the desk may be painted again meanwhile.
+  const frame = dropped ? document.querySelector<HTMLElement>("[data-desk] [data-viewport]") : null;
+  const spot = d && dropped && frame ? viewportInchesFromClient(frame, cameraFor(d.sheet.id).zoom, dropped.clientX, dropped.clientY) : null;
   if (!d) return;
   const picked = file ?? (await pickFile());
   if (!picked) return;
@@ -55,7 +60,8 @@ export async function placePicture(file?: File | null): Promise<void> {
   const w = view.w * PICTURE_SHARE;
   const h = Math.min(view.h * 0.8, (w * size.height) / size.width);
   const width = (h * size.width) / size.height;
-  const a = { xIn: (view.w - width) / 2, yIn: (view.h - h) / 2 };
+  const within = (middle: number, size: number, room: number): number => Math.max(0, Math.min(room - size, middle - size / 2));
+  const a = { xIn: within(spot?.xIn ?? view.w / 2, width, view.w), yIn: within(spot?.yIn ?? view.h / 2, h, view.h) };
   const bytesBase64 = encodeUnderlayBytes(new Uint8Array(await picked.arrayBuffer()));
   const id = crypto.randomUUID();
   const placed = send({ type: "drawPicture", sheetId: d.sheet.id, a, b: { xIn: a.xIn + width, yIn: a.yIn + h }, mimeType, bytesBase64, widthPx: size.width, heightPx: size.height, id }, "Picture", true);

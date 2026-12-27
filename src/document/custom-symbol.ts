@@ -1,3 +1,4 @@
+import { imageSize } from "./image-size.ts";
 import type { Block } from "./device.ts";
 import { arcSegments, shapePrintPaths } from "./print-shape-geometry.ts";
 import type { PathSegmentIn, PdfPageBuilder } from "./pdf-write.ts";
@@ -99,7 +100,9 @@ export function parseCustomArt(value: unknown): CustomArt {
       header.getUint32(4) !== 0x0d0a1a0a || header.getUint32(12) !== 0x49484452 ||
       header.getUint32(16) !== width || header.getUint32(20) !== height)) return bad();
   const decoded = imageFromBytes(input);
-  if (!decoded || decoded.width !== width || decoded.height !== height) return bad();
+  // A sideways phone photo is as wide, upright, as it is stored tall.
+  const shown = input.mimeType === "image/jpeg" ? imageSize(input.bytes) : decoded;
+  if (!decoded || !shown || shown.width !== width || shown.height !== height) return bad();
   const image: ImageArt = { kind: "image", dataUri, width, height };
   printImages.set(image, decoded);
   return image;
@@ -187,8 +190,8 @@ export function drawCustomSymbol(page: PdfPageBuilder, art: CustomArt, cx: numbe
   if (art.kind === "image") {
     const image = printImages.get(art) ?? imageFromBytes(imageBytes(art.dataUri));
     if (!image) return;
-    const scale = size / Math.max(image.width, image.height);
-    const wIn = image.width * scale, hIn = image.height * scale;
+    const scale = size / Math.max(art.width, art.height);
+    const wIn = art.width * scale, hIn = art.height * scale;
     page.imageIn({ ...image, widthPx: image.width, heightPx: image.height, xIn: cx - wIn / 2, yIn: cy - hIn / 2, wIn, hIn, turnDeg: turn, smooth: true });
     return;
   }
