@@ -204,7 +204,7 @@ export function bindUnderlay(input: {
   sheet: Sheet;
   focus: DeskFocus;
   zoom: () => number;
-  onPlaceUnderlay?: (file: File) => void;
+  onPlaceUnderlay?: (file: File, dropped?: import("./desk-underlay.ts").DropSpot) => void;
   onNudgeUnderlay?: (xIn: number, yIn: number) => void;
   onCalibrate?: (input: CalibrateDrawingScaleInput) => void;
   onCalibrateChange?: () => void;

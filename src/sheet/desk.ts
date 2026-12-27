@@ -1097,7 +1097,7 @@ export function bindDesk(input: {
   onField: (field: string, value: string) => void;
   onRevision: (row: number, column: string, value: string) => void;
   onForRecord: (value: boolean) => void;
-  onPlaceUnderlay?: (file: File) => void;
+  onPlaceUnderlay?: (file: File, dropped?: import("./desk-underlay.ts").DropSpot) => void;
   onNudgeUnderlay?: (xIn: number, yIn: number) => void;
   onCalibrate?: (input: CalibrateDrawingScaleInput) => void;
   onBuildingFloor?: (buildingFloor: number) => void;

@@ -1,4 +1,7 @@
 // First: its key listener stands ahead of every other one.
+import type { DropSpot } from "./sheet/desk-underlay.ts";
+import { isGeneratedPage } from "./document/page-sources.ts";
+import { placePicture } from "./sheet/picture-ui.ts";
 import "./shell/key-custom.ts";
 import { installViewCard } from "./shell/view-card.ts";
 import { installViewLooks } from "./shell/view-looks.ts";
@@ -6268,8 +6271,8 @@ function bind(): void {
       onForRecord: (value) => {
         void editForRecord(value);
       },
-      onPlaceUnderlay: (file) => {
-        void placeUnderlay(file);
+      onPlaceUnderlay: (file, dropped) => {
+        void placeUnderlay(file, dropped);
       },
       onNudgeUnderlay: (xIn, yIn) => {
         void nudgeUnderlay(xIn, yIn);
@@ -7222,7 +7225,7 @@ let fileImportActive = false;
 /** From this size a PDF takes long enough to read that the desk says so (about a second on a laptop). */
 const BIG_PLAN_BYTES = 2 * 1024 * 1024;
 
-async function placeUnderlay(file: File): Promise<void> {
+async function placeUnderlay(file: File, dropped?: DropSpot): Promise<void> {
   if (!state.document || !state.selectedSheetId || fileImportActive || blocksEdits()) return;
   const sheetIdAtStart = state.selectedSheetId;
   const documentAtStart = state.document;
@@ -7253,6 +7256,11 @@ async function placeUnderlay(file: File): Promise<void> {
     if (!file.size) throw new Error("That file is empty.");
     const route = await fileRoute(file);
     checkTarget();
+    const onto = findSheet(documentAtStart, sheetIdAtStart);
+    const madeByPlot = onto !== undefined && onto.kind !== "cover" && isGeneratedPage(documentAtStart, onto);
+    if (dropped && madeByPlot && (route === "plan" || route === "visio-plan")) {
+      throw new Error("Plot draws this Page from your job. Open a plan Page, or add one, and drop the floor plan there.");
+    }
     if (route === "table") {
       const { sheets, pick } = await readTabularSheets(file.name, new Uint8Array(await file.arrayBuffer()));
       checkTarget();
@@ -7303,6 +7311,12 @@ async function placeUnderlay(file: File): Promise<void> {
     }
     if (route === "image") file = await normalizePlanImage(file);
     checkTarget();
+    // Visio, AutoCAD: a picture let go over a drawing is a picture on it. Only an empty Page takes it as its floor plan;
+    // it covered a riser or a schedule, and on a plan it asked about the scale of "the new page".
+    if (dropped && route === "image" && file.type !== "image/svg+xml" && onto && onto.kind !== "cover" && (onto.viewport.underlay || madeByPlot)) {
+      await placePicture(file, dropped);
+      return;
+    }
     if (route === "image" && file.type === "image/svg+xml") {
       const said = await importSvg(file);
       if (said) setStatus(said.words, said.tone ?? "ok");
