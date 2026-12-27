@@ -43,10 +43,10 @@ import {
 } from "./camera.ts";
 import { bindScrollbars, type ScrollbarHandle } from "./scrollbars.ts";
 import { WHEEL_SETTLE_MS, createMouseWheelLock, createWheelRegimeLock, wheelIntent, wheelZoomFactor, type WheelIntent } from "./wheel.ts";
-import { planInkShare, shownShare } from "./plan-ink-box.ts";
 import { liveCardCamera } from "./title-block-expand-gestures.ts";
-import { createZoomGlide, prefersReducedMotion, retargetZoomGlide, rubberZoom, stepZoomGlide, unrubberZoom, type GlideMode, type ZoomGlide } from "./zoom-glide.ts";
+import { ZOOM_GLIDE_MS, createZoomGlide, prefersReducedMotion, retargetZoomGlide, rubberZoom, stepZoomGlide, unrubberZoom, type GlideMode, type ZoomGlide } from "./zoom-glide.ts";
 import { easeOutCubic } from "../vendor/survey-feel/zoomGlide.js";
+import { dropSwipe } from "./wheel-tail.ts";
 import { kitFactor, padFactor } from "./handle-kit.ts";
 import { cullKitBoxes } from "./kit-html.ts";
 import type { DevicePin } from "../document/device.ts";
@@ -225,8 +225,6 @@ export type DeskCamera = {
 };
 
 const cameras = new Map<string, DeskCamera>();
-const fitFurnitureUndo = new WeakMap<Element, () => void>();
-const visualFits = new Map<string, { base: ViewportCam; cam: ViewportCam }>();
 const viewportCams = new Map<string, ViewportCam>();
 /** The main view's camera, kept while an added view is live. */
 const mainCams = new Map<string, ViewportCam>();
@@ -402,9 +400,20 @@ let lastDeskSize: { readonly width: number; readonly height: number } | null = n
  * Editing bar's height free above and below it (BUGHUNT-1, finding 13).
  */
 function sheetFitZoom(contentWidth: number, contentHeight: number, viewWidth: number, viewHeight: number, padding: number): number {
-  const fit = (w: number, h: number, by: number): number => fitZoom({ contentWidth, contentHeight, viewWidth: w, viewHeight: h, padding: by });
-  return Math.min(fit(viewWidth, Infinity, padding), fit(Infinity, viewHeight, Math.max(padding, 2 * EDIT_BAR_PX)));
+  const fit = (w: number, h: number, by: number): number => fitZoom({ contentWidth: contentWidth * WHOLE_SHEET, contentHeight, viewWidth: w, viewHeight: h, padding: by });
+  return Math.min(fit(viewWidth, Infinity, 2 * FIT_SIDE_PX), fit(Infinity, viewHeight, Math.max(padding, 2 * EDIT_BAR_PX)));
 }
+
+/** The room a fit leaves at each side of the page: Survey's (PdfjsViewerContainer.jsx `PAD`). */
+export const FIT_SIDE_PX = 20;
+/**
+ * The 17 in sheet round the 16.5 in drawing canvas (desk.css `.paper-slot::before`). A fit of the canvas alone
+ * left the sheet 8 px from a panel (KAL-1020).
+ */
+export const WHOLE_SHEET = 17 / 16.5;
+
+/** The most one late frame moves a fit's glide on. */
+const FIT_FRAME_MS = 48;
 
 /** The gap between the top of a phone's desk and the paper a fit places there. */
 const PHONE_PAPER_TOP = 12;
@@ -448,7 +457,6 @@ export function forgetDeskViews(): void {
   fitHolds.clear();
   cameras.clear();
   viewportCams.clear();
-  visualFits.clear();
   mainCams.clear();
   workCams.clear();
   viewCenters.clear();
@@ -543,7 +551,7 @@ const ZOOM_SETTLE_MS = 140;
 const SHARPEN_MS = 180;
 
 export function layerZoomFor(sheetId: string): number {
-  return cameraFor(sheetId).zoom * (visualFits.get(sheetId)?.cam ?? viewportCamFor(sheetId)).zoom;
+  return cameraFor(sheetId).zoom * viewportCamFor(sheetId).zoom;
 }
 
 /**
@@ -658,7 +666,6 @@ export function renderDeskRegionHtml(input: DeskRenderInput): string {
     viewportCams.delete(id);
     commitPlanView(id, cam);
   }
-  for (const id of visualFits.keys()) if (id !== input.sheet.id || input.focus !== "viewport") visualFits.delete(id);
   if (input.focus !== "viewport") {
     // Calibrate works in the Viewport: Done, or a click off it, ends a half-done one.
     clearCalibrate();
@@ -746,7 +753,7 @@ export function renderPaperHtml(input: DeskRenderInput, sheet: Sheet, opts: { li
   // Every painter below reads the Layers' opacity from here (layer-fade.ts).
   setDeskLayerFades(input.document.layers);
   const liveVp = opts.liveVp ?? null;
-  const cam = opts.cam ?? visualFits.get(sheet.id)?.cam ?? viewportCamFor(sheet.id);
+  const cam = opts.cam ?? viewportCamFor(sheet.id);
   const zoom = opts.zoom ?? layerZoomFor(sheet.id);
   const paper = sheet.template.paper;
   const paperW = paper.widthIn * PX_PER_IN;
@@ -775,7 +782,7 @@ export function renderPaperHtml(input: DeskRenderInput, sheet: Sheet, opts: { li
             ${sheet.inSet === false ? `<div class="paper-draft" data-paper-draft role="note">Draft — not in the set</div>` : ""}
             <div class="viewport-hit ${input.focus === "viewport" ? "is-live" : ""} ${isCalibrating(sheet.id) ? "is-calibrating" : ""} ${isPatchingSheet(sheet) ? "is-patching" : ""} ${isRiserSheet(sheet) ? "is-riser" : ""}${underlayOff ? " is-underlay-off" : ""}" data-viewport="true"${liveVp ? ` data-live-viewport="${escapeAttr(liveVp.id)}"` : ""} style="left:${hitBox.x * PX_PER_IN}px;top:${hitBox.y * PX_PER_IN}px;width:${hitBox.w * PX_PER_IN}px;height:${hitBox.h * PX_PER_IN}px${liveVp ? `;--vp-k:${liveVp.k}` : ""}${liveVp?.clip.kind === "polygon" ? `;clip-path:${shapeClipCss(liveVp)}` : ""}">
               ${viewportEmptyHtml(input)}
-              <div class="viewport-world" data-viewport-world${cam.rotationDeg ? " data-turned" : ""} style="transform:${viewportWorldTransform(cam)};--plan-zoom:${cam.zoom};--paper-mark-scale:${viewCommits(sheet) || liveVp ? 1 / (visualFits.get(sheet.id)?.base.zoom ?? cam.zoom) : 1}${cam.rotationDeg ? `;--vp-turn:${cam.rotationDeg}deg` : ""}${liveVp ? `;right:auto;bottom:auto;width:${view.w * PX_PER_IN}px;height:${view.h * PX_PER_IN}px` : ""}">
+              <div class="viewport-world" data-viewport-world${cam.rotationDeg ? " data-turned" : ""} style="transform:${viewportWorldTransform(cam)};--plan-zoom:${cam.zoom};--paper-mark-scale:${viewCommits(sheet) || liveVp ? 1 / cam.zoom : 1}${cam.rotationDeg ? `;--vp-turn:${cam.rotationDeg}deg` : ""}${liveVp ? `;right:auto;bottom:auto;width:${view.w * PX_PER_IN}px;height:${view.h * PX_PER_IN}px` : ""}">
               ${slot("made", madeSheetSvg(input.document, sheet))}
               <div class="underlay-host" data-underlay-host="true"${sheet.viewport.underlay?.source.kind === "image" ? ` data-underlay-picture="${escapeAttr(`${sheet.viewport.underlay.source.mimeType}:${sheet.viewport.underlay.source.bytesBase64.length}`)}"` : ""}${underlayHostStyle(sheet)}></div>
               ${slot("pdf-marks", pdfMarksLayerHtml(sheet, seen.layerStates))}
@@ -1184,7 +1191,7 @@ export function bindDesk(input: {
   // Viewport mode freezes the sheet camera: the graphite stops scrolling
   // natively under a finger, and every pan moves the plan instead.
   desk.classList.toggle("is-plan-camera", input.focus === "viewport");
-  let vpCam = visualFits.get(sheet.id)?.cam ?? viewportCamFor(sheet.id);
+  let vpCam = viewportCamFor(sheet.id);
   /**
    * Whether a zoom or pan moves the plan inside the frame. Viewport mode does,
    * unless the floor plan's view is locked (AutoCAD's Display Locked): then the
@@ -1201,50 +1208,21 @@ export function bindDesk(input: {
   const deskSpace = desk.querySelector<HTMLElement>(".desk-space");
   const viewportEl = desk.querySelector<HTMLElement>("[data-viewport]");
   const worldEl = desk.querySelector<HTMLElement>("[data-viewport-world]");
-  const furnitureSelector = "[data-plan-furniture] > *, [data-plan-legend] > *, [data-plan-boxes] > *, .key-plan-picture";
-  const paintFitFurniture = (): void => {
-    const nodes = paper.querySelectorAll(furnitureSelector);
-    for (const node of nodes) {
-      fitFurnitureUndo.get(node)?.();
-      fitFurnitureUndo.delete(node);
-    }
-    const fit = visualFits.get(sheet.id);
-    if (!fit || !viewportEl) return;
-    const frame = viewportEl.getBoundingClientRect();
-    const scale = fit.cam.zoom / fit.base.zoom;
-    for (const el of nodes) {
-      const parent = el.parentElement;
-      const rect = (parent instanceof SVGSVGElement ? parent : el).getBoundingClientRect();
-      const per = camera.zoom * PX_PER_IN;
-      const dx = (frame.left - rect.left) / per;
-      const dy = (frame.top - rect.top) / per;
-      const transform = el.getAttribute("transform");
-      const x = fit.cam.xIn - fit.base.xIn * scale + dx * (1 - scale);
-      const y = fit.cam.yIn - fit.base.yIn * scale + dy * (1 - scale);
-      if (el instanceof HTMLElement) {
-        fitFurnitureUndo.set(el, () => {
-          el.style.removeProperty("transform");
-          el.style.removeProperty("transform-origin");
-        });
-        el.style.transformOrigin = "0 0";
-        el.style.transform = `translate(${x * PX_PER_IN}px, ${y * PX_PER_IN}px) scale(${scale})`;
-      } else {
-        fitFurnitureUndo.set(el, () => {
-          if (transform === null) el.removeAttribute("transform");
-          else el.setAttribute("transform", transform);
-        });
-        el.setAttribute("transform", `translate(${x} ${y}) scale(${scale}) ${transform ?? ""}`);
-      }
-    }
-  };
   let transitionTimer = 0;
   const stopViewportTransition = (): void => {
     window.clearTimeout(transitionTimer);
     if (worldEl) worldEl.style.transition = "";
   };
+  /** The plan's next move inside its frame glides. */
+  const easePlan = (): void => {
+    if (!worldEl) return;
+    worldEl.style.transition = "transform var(--motion-panel) var(--ease-out)";
+    window.clearTimeout(transitionTimer);
+    transitionTimer = window.setTimeout(stopViewportTransition, 260);
+  };
   const paintLivePaperTags = (): void => {
     if (!worldEl || !live.document || !viewCommits(live.sheet) || liveExtraViewport(live.sheet)) return;
-    const cam = visualFits.get(sheet.id)?.base ?? vpCam;
+    const cam = vpCam;
     const projected = projectPlanView(live.document, live.sheet, cam);
     const shifts = fanShifts(projected.devices, sheet.id);
     const marks = new Map([...worldEl.querySelectorAll<HTMLElement>(".device-mark")].map((mark) => [mark.dataset.deviceId, mark]));
@@ -1461,20 +1439,13 @@ export function bindDesk(input: {
 
   const applyViewportWorld = (): void => {
     const moved = viewportCamFor(sheet.id) !== vpCam;
-    const fit = visualFits.get(sheet.id);
-    if (fit) {
-      fit.cam = vpCam;
-      noteLiveViewportCam(vpCam);
-      paintFitFurniture();
-    } else {
-      rememberViewportCam(sheet.id, vpCam);
-      if (moved) viewMoved?.();
-    }
+    rememberViewportCam(sheet.id, vpCam);
+    if (moved) viewMoved?.();
     if (worldEl) {
       worldEl.style.transform = viewportWorldTransform(vpCam);
-      worldEl.style.setProperty("--paper-mark-scale", String(viewCommits(live.sheet) || liveExtraViewport(live.sheet) ? 1 / (fit?.base.zoom ?? vpCam.zoom) : 1));
+      worldEl.style.setProperty("--paper-mark-scale", String(viewCommits(live.sheet) || liveExtraViewport(live.sheet) ? 1 / vpCam.zoom : 1));
     }
-    if (input.focus === "viewport" && !fit) refreshZoomLayers();
+    if (input.focus === "viewport") refreshZoomLayers();
     zoomVars({ plan: vpCam.zoom });
     sharpenSoon();
   };
@@ -1543,17 +1514,17 @@ export function bindDesk(input: {
   const viewKey = (): string => `${sheet.id}|${planMoves() ? "viewport" : "paper"}`;
   const publish = (): void => {
     noteCenter();
-    if (started && desk.isConnected && input.focus !== "titleBlock" && !visualFits.has(sheet.id)) {
+    if (started && desk.isConnected && input.focus !== "titleBlock") {
       noteView(viewKey(), planMoves() ? { vp: vpCam } : { sheet: { zoom: camera.zoom, scrollLeft: desk.scrollLeft, scrollTop: desk.scrollTop }, fitted: camera.fitted === true });
     }
     // Zooming in a floor plan's Viewport sets the scale it prints at, so the scale button reads it live.
-    if (planMoves() && viewCommits(sheet) && !liveExtraViewport(sheet) && !visualFits.has(sheet.id)) {
+    if (planMoves() && viewCommits(sheet) && !liveExtraViewport(sheet)) {
       const scaleLabel = liveViewScaleLabel(sheet, input.document?.printPaper, vpCam.zoom);
       if (statusFacts.get().scaleLabel !== scaleLabel) statusFacts.set({ ...statusFacts.get(), scaleLabel });
     }
     cameraStore.set({
       // An added view reads 100% at its printed framing, not its k (docs/ui/viewports/DESIGN.md, Polish).
-      zoom: planMoves() || visualFits.has(sheet.id) ? vpCam.zoom / viewportZoomBase() : camera.zoom,
+      zoom: planMoves() ? vpCam.zoom / viewportZoomBase() : camera.zoom,
       scrollLeft: desk.scrollLeft,
       scrollTop: desk.scrollTop,
       fitted: camera.fitted === true,
@@ -1786,6 +1757,7 @@ export function bindDesk(input: {
       originY: after.y,
       zoom,
     });
+    dropFitGlide();
     // An explicit zoom is a choice. `fitted` stays false so a drawer or a resize
     // never drags him back to Fit sheet. AUDIT SC-8, spec §2.8.
     camera = { zoom, scrollLeft: next.scrollLeft, scrollTop: next.scrollTop, fitted: false };
@@ -1804,7 +1776,8 @@ export function bindDesk(input: {
     if (!(viewW > 0) || !(viewH > 0)) return 0;
     const fit = (w: number, h: number, by: number): number =>
       fitZoom({ contentWidth: sheet.template.paper.widthIn * PX_PER_IN, contentHeight: sheet.template.paper.heightIn * PX_PER_IN, viewWidth: w, viewHeight: h, padding: by });
-    const sheetFit = Math.min(fit(viewW, Infinity, 48), fit(Infinity, viewH, Math.max(48, 2 * EDIT_BAR_PX)), fit(viewW, viewH, 24));
+    const size = sheet.template.paper;
+    const sheetFit = Math.min(sheetFitZoom(size.widthIn * PX_PER_IN, size.heightIn * PX_PER_IN, viewW, viewH, 48), fit(viewW, viewH, 24));
     return Math.min(from, sheetFit);
   };
   const floored = (zoom: number): number => Math.max(zoom, sheetFloor());
@@ -1819,7 +1792,14 @@ export function bindDesk(input: {
   let glideAbout: { clientX: number; clientY: number } | undefined;
   let glidePlan = false;
   let glideFrame = 0;
+  type FitGlide = { readonly to: typeof camera; zoom: number; spent: number; last: number; frame: number };
+  let fitGlide: FitGlide | null = null;
+  const dropFitGlide = (): void => {
+    if (fitGlide) cancelAnimationFrame(fitGlide.frame);
+    fitGlide = null;
+  };
   const stopGlide = (): void => {
+    dropFitGlide();
     if (glideFrame) cancelAnimationFrame(glideFrame);
     glideFrame = 0;
     glide = null;
@@ -1850,6 +1830,7 @@ export function bindDesk(input: {
   const glideTo = (target: number, about: { clientX: number; clientY: number } | undefined, mode: GlideMode): void => {
     const plan = planMoves();
     const shown = plan ? vpCam.zoom : camera.zoom;
+    dropFitGlide();
     if (prefersReducedMotion() || typeof requestAnimationFrame !== "function") {
       stopGlide();
       if (plan) zoomPlanAbout(target, about);
@@ -1984,12 +1965,10 @@ export function bindDesk(input: {
   const planToPrint = (): boolean => {
     const want = printedCam();
     const near = (a: number, b: number): boolean => Math.abs(a - b) < 1e-6;
-    if (!visualFits.has(sheet.id) && near(want.zoom, vpCam.zoom) && near(want.xIn, vpCam.xIn) && near(want.yIn, vpCam.yIn)) return false;
+    if (near(want.zoom, vpCam.zoom) && near(want.xIn, vpCam.xIn) && near(want.yIn, vpCam.yIn)) return false;
     stopGlide();
     panGlide.cancel();
-    stopViewportTransition();
-    visualFits.delete(sheet.id);
-    paintFitFurniture();
+    easePlan();
     vpCam = want;
     applyViewportWorld();
     // Nothing is left to print differently, so leaving writes no view into the job.
@@ -1998,81 +1977,75 @@ export function bindDesk(input: {
     return true;
   };
 
-  /** Everything on the plan, in client px: the underlay by its ink, not by its page's edges. */
-  const planBounds = (): ReturnType<typeof unionClientBounds> => {
-    if (!worldEl) return null;
-    const selector = ".device-mark, .device-label, .device-leader, [data-shape-id], [data-text-shape], [data-pathway], [data-wall-id], [data-zone-id], [data-floor-area], [data-opening-id], [data-marker-id]";
-    const marks = unionClientBounds([...worldEl.querySelectorAll(selector), ...paper.querySelectorAll(furnitureSelector)]);
-    const plan = worldEl.querySelector("[data-underlay]");
-    const edges = plan ? unionClientBounds([plan]) : null;
-    if (!plan || !edges) return marks;
-    // A turned view's box is not the page's own, so its ink can't be placed in it.
-    const underlay = shownUnderlay(sheet);
-    const shown = underlay ? shownShare(underlay) : { left: 0, top: 0, right: 1, bottom: 1 };
-    const ink = vpCam.rotationDeg ? { left: 0, top: 0, right: 1, bottom: 1 } : (planInkShare(plan, shown) ?? shown);
-    const w = edges.right - edges.left;
-    const h = edges.bottom - edges.top;
-    const box = { left: edges.left + ink.left * w, top: edges.top + ink.top * h, right: edges.left + ink.right * w, bottom: edges.top + ink.bottom * h };
-    return marks ? { left: Math.min(box.left, marks.left), top: Math.min(box.top, marks.top), right: Math.max(box.right, marks.right), bottom: Math.max(box.bottom, marks.bottom) } : box;
-  };
-
-  /** Part of the plan stands outside its frame. */
-  const planIsCut = (): boolean => {
-    // A plan still being drawn has no ink to measure yet, only its page's edges.
-    const plan = worldEl?.querySelector<HTMLElement>("[data-underlay]");
-    if (plan instanceof HTMLCanvasElement && plan.dataset.painted !== "1") return false;
-    const box = planBounds();
-    const frame = viewportEl?.getBoundingClientRect();
-    if (!box || !frame) return false;
-    const slack = Math.max(2, frame.width * 0.01);
-    return box.left < frame.left - slack || box.top < frame.top - slack || box.right > frame.right + slack || box.bottom > frame.bottom + slack;
+  /** The page's top left inside the desk's window. */
+  const slotAt = (): { left: number; top: number } => {
+    const at = origin();
+    return { left: at.x - desk.scrollLeft, top: at.y - desk.scrollTop };
   };
 
   /**
-   * A fit pressed while he works inside a Viewport (KAL-1007). It moved the plan alone: a page zoomed in stayed
-   * zoomed in, a plan that filled its frame shrank into the middle of it, and Done threw the page back to the
-   * close-up. Now the page fits as it does from the paper, with the plan as it prints. A plan cut by its frame
-   * shows whole on the next press, to look at only, and the press after that puts it back.
+   * A fit he asks for (Ctrl 0, the View card, a menu) glides, as a zoom step does; it landed in one jump (KAL-1020).
+   * The fit is worked out at once and the camera goes there a step a frame, so all that follows the camera follows
+   * the glide. A new desk, a panel or a paint in the middle of it lands on the fit.
    */
-  const fitInViewport = (fitPage: () => void): boolean => {
-    if (!planMoves()) return false;
-    const was = paperSlot.getBoundingClientRect();
-    const moved = planToPrint();
-    fitPage();
-    const now = paperSlot.getBoundingClientRect();
-    const still = Math.abs(was.left - now.left) < 1 && Math.abs(was.top - now.top) < 1 && Math.abs(was.width - now.width) < 1;
-    if (!moved && still && planIsCut()) fitPlan();
-    return true;
-  };
-
-  const fitPlan = (): boolean => {
-    if (!viewportEl || !worldEl) return false;
-    stopGlide();
-    panGlide.cancel();
-    stopViewportTransition();
-    const frame = viewportEl.getBoundingClientRect();
-    if (!frame.width || !frame.height) return false;
-    if (!visualFits.has(sheet.id)) paintLivePaperTags();
-    const box = planBounds();
-    if (!box) {
-      const base = visualFits.get(sheet.id)?.base ?? vpCam;
-      vpCam = printedCam();
-      visualFits.set(sheet.id, { base, cam: vpCam });
-      applyViewportWorld();
-      publish();
-      return true;
+  const glideToFit = (choice: "fit-sheet" | "fit-width" | "fit-height", fit: () => void, waited = 0): void => {
+    if (prefersReducedMotion() || typeof requestAnimationFrame !== "function" || isPhoneViewport() || pinned() || !started) {
+      fit();
+      return;
     }
-    const widthRatio = (frame.width * 0.94) / Math.max(1, box.right - box.left);
-    const heightRatio = (frame.height * 0.94) / Math.max(1, box.bottom - box.top);
-    const zoom = clampViewportZoom(vpCam.zoom * Math.min(widthRatio, heightRatio));
-    const per = camera.zoom * PX_PER_IN;
-    const center = clientToViewportWorldInches({ frame, sheetZoom: camera.zoom, cam: vpCam, clientX: (box.left + box.right) / 2, clientY: (box.top + box.bottom) / 2 });
-    const cam = viewportCamCentered(vpCam, center, { xIn: frame.width / (2 * per), yIn: frame.height / (2 * per) }, zoom);
-    visualFits.set(sheet.id, { base: visualFits.get(sheet.id)?.base ?? vpCam, cam });
-    vpCam = cam;
-    applyViewportWorld();
-    publish();
-    return true;
+    // A panel is gliding and the page with it: one motion, then the other.
+    if (fitsHeld && waited < 30) {
+      requestAnimationFrame(() => {
+        if (desk.isConnected) glideToFit(choice, fit, waited + 1);
+      });
+      return;
+    }
+    const heading = fitGlide?.to;
+    const from = { ...slotAt(), zoom: camera.zoom };
+    fit();
+    const to = camera;
+    const end = slotAt();
+    if (Math.abs(end.left - from.left) < 1 && Math.abs(end.top - from.top) < 1 && Math.abs(to.zoom / from.zoom - 1) < 1e-3) return;
+    // A second press on the way there does not start the glide over.
+    const again = heading && Math.abs(heading.zoom - to.zoom) < 1e-9 && Math.abs(heading.scrollLeft - to.scrollLeft) < 1 && Math.abs(heading.scrollTop - to.scrollTop) < 1;
+    const time = again ? ZOOM_GLIDE_MS / 2 : ZOOM_GLIDE_MS;
+    const run: FitGlide = { to, zoom: from.zoom, spent: 0, last: 0, frame: 0 };
+    const place = (u: number): void => {
+      const eased = easeOutCubic(u);
+      const zoom = from.zoom * Math.exp(Math.log(to.zoom / from.zoom) * eased);
+      // The page's corner goes with its size, so the page grows or shrinks about one still point.
+      const gone = Math.abs(to.zoom - from.zoom) < 1e-6 ? eased : (zoom - from.zoom) / (to.zoom - from.zoom);
+      run.zoom = zoom;
+      asGesture(() => {
+        sizePaper(zoom);
+        const at = origin();
+        camera = { zoom, scrollLeft: at.x - (from.left + (end.left - from.left) * gone), scrollTop: at.y - (from.top + (end.top - from.top) * gone), fitted: to.fitted };
+        applyCamera();
+      });
+    };
+    const tick = (now: number): void => {
+      if (fitGlide !== run) return;
+      if (!desk.isConnected || fitsHeld || Math.abs(camera.zoom - run.zoom) > 1e-9) {
+        fitGlide = null;
+        return;
+      }
+      // A frame that comes late does not skip the glide ahead.
+      run.spent += run.last ? Math.min(FIT_FRAME_MS, now - run.last) : 16;
+      run.last = now;
+      if (run.spent < time) {
+        place(run.spent / time);
+        run.frame = requestAnimationFrame(tick);
+        return;
+      }
+      fitGlide = null;
+      noteFit(choice);
+      camera = to;
+      applyCamera();
+      flash();
+    };
+    fitGlide = run;
+    place(0);
+    run.frame = requestAnimationFrame(tick);
   };
 
   /**
@@ -2239,6 +2212,7 @@ export function bindDesk(input: {
         card.step(direction);
         return;
       }
+      dropSwipe();
       // Survey's buttons and Ctrl +/- glide to the next rung; a quick second
       // press carries on from where the glide is headed.
       if (planMoves()) {
@@ -2256,19 +2230,20 @@ export function bindDesk(input: {
       }
       if (choice === "fit-sheet") {
         noteFit(choice);
-        const fitPage = (): void => {
-          if (deskPin) deskPin.fit();
-          else fitSheet();
-        };
-        if (!fitInViewport(fitPage)) fitPage();
+        dropSwipe();
+        // Inside a Viewport too: the whole page, with the plan as it prints, on every press (KAL-1007, KAL-1020).
+        if (planMoves()) planToPrint();
+        if (deskPin) deskPin.fit();
+        else glideToFit(choice, fitSheet);
         return;
       }
       if (choice === "fit-width" || choice === "fit-height") {
         const axis = choice === "fit-width" ? "width" : "height";
         noteFit(choice);
+        dropSwipe();
         if (planMoves()) planToPrint();
         if (deskPin) deskPin.fit(axis);
-        else fitPaperAxis(axis);
+        else glideToFit(choice, () => fitPaperAxis(axis));
         return;
       }
       const chosen = choice === "actual" ? 1 : choice;
@@ -2525,7 +2500,6 @@ export function bindDesk(input: {
   // waiting a frame here shows the paper in the corner for that frame and, worse,
   // hands the second half of a double-click a desk that has moved under it.
   startCamera();
-  paintFitFurniture();
   // Tag widths are measured in Geist; measure again once the font has landed.
   // Reading `fonts.ready` lays out the page's styles (7 ms on a plan Sheet), so
   // once the fonts have landed it is read only while a face is loading again.
@@ -2579,11 +2553,7 @@ export function bindDesk(input: {
     // The paper shows what prints; the working zoom and pan wait in workCams and
     // come back with the Viewport (see workCams). The plan glides between the two.
     const swapTo = (cam: ViewportCam): void => {
-      if (worldEl) {
-        worldEl.style.transition = "transform var(--motion-panel) var(--ease-out)";
-        window.clearTimeout(transitionTimer);
-        transitionTimer = window.setTimeout(stopViewportTransition, 260);
-      }
+      easePlan();
       vpCam = cam;
       applyViewportWorld();
     };
@@ -2595,8 +2565,6 @@ export function bindDesk(input: {
       stopGlide();
       panGlide.cancel();
       stopViewportTransition();
-      visualFits.delete(sheet.id);
-      paintFitFurniture();
       const working = viewportCams.get(sheet.id);
       if (working) {
         viewportCams.delete(sheet.id);
@@ -2640,6 +2608,9 @@ export function bindDesk(input: {
     resizeObserver?.disconnect();
     cullObserver?.disconnect();
     if (cullFrame) cancelAnimationFrame(cullFrame);
+    // The next desk opens where a fit still under way was going.
+    if (fitGlide) rememberCamera(sheet.id, fitGlide.to);
+    dropFitGlide();
   };
   const frame = input.root.closest<HTMLElement>("[data-app-frame]") ?? input.root;
   frame.addEventListener("plot:desk-inset", (event) => {
@@ -2977,6 +2948,15 @@ export function bindDesk(input: {
     run.frame = requestAnimationFrame(tick);
     return true;
   };
+  // A wheel or a press on the page takes it from a fit still gliding, there and then.
+  const leaveFitGlide = (): void => {
+    if (!fitGlide) return;
+    dropFitGlide();
+    camera = { ...camera, fitted: false };
+    applyCamera();
+  };
+  desk.addEventListener("wheel", leaveFitGlide, { capture: true, passive: true });
+  desk.addEventListener("pointerdown", leaveFitGlide, { capture: true, passive: true });
   desk.addEventListener("wheel", stopPageGlide, { capture: true, passive: true });
   desk.addEventListener("pointerdown", stopPageGlide, { capture: true, passive: true });
   // A wheel or a new press takes the view from a glide.
