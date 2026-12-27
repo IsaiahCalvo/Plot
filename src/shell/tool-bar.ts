@@ -154,17 +154,16 @@ const selectKey = (key: (typeof SELECT_MODES)[number]["key"]): string => (key ==
 
 export function renderDockHtml(input: { tool: DeskTool }): string {
   const armed = input.tool;
-  const select = TOOL_FACTS.select;
   const pan = TOOL_FACTS.pan;
   const how = SELECT_MODES.find((one) => one.mode === selectMode())!;
   const selectOpen = chromeState().flyout === "g-select";
-  // Survey's navigation pair: Pan over Select. Holding Space pans with any tool.
+  // Survey's navigation pair, its icons, names and keys: Pan over Rectangle Select. Holding Space pans with any tool.
   return `
     <div class="dock" role="toolbar" aria-label="Tools" data-dock>
       <div class="dock-grp is-single" data-dock-group="g-select">
         <div class="dock-grid is-single">
-          <button type="button" class="dock-btn" data-desk-tool="pan" aria-pressed="${armed === "pan"}" ${tipAttrs(pan.label, "Hold Space")}>${icon(pan.icon)}</button>
-          <button type="button" class="dock-btn" data-desk-tool="select" aria-pressed="${armed === "select"}" ${tipAttrs(how.mode === "box" ? select.label : how.label, selectKey(how.key))}>${icon(how.mode === "box" ? "select" : how.icon)}</button>
+          <button type="button" class="dock-btn" data-desk-tool="pan" aria-pressed="${armed === "pan"}" ${tipAttrs(pan.label, toolKeyHint("pan"))}>${icon(pan.icon)}</button>
+          <button type="button" class="dock-btn" data-desk-tool="select" aria-pressed="${armed === "select"}" ${tipAttrs(how.label, selectKey(how.key))}>${icon(how.mode === "box" ? "select" : how.icon)}</button>
         </div>
         <span class="dock-menu-anchor">
           <button type="button" class="dock-caret ${armed === "select" ? "is-on" : ""}" data-flyout="g-select" aria-expanded="${selectOpen}" aria-haspopup="menu" ${tipAttrs("Select tools")}>${icon("caret", 12)}</button>

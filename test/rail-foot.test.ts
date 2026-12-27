@@ -51,7 +51,10 @@ describe("the foot of the left rail", () => {
   });
 
   it("keeps Survey's 48px rail and 40px buttons, and scrolls the list, never the foot", () => {
-    expect(readStyle("tokens")).toContain("--w-rail-strip: 48px");
+    expect(readStyle("tokens")).toContain("--w-rail-strip: var(--kv-size-rail)");
+    const sizes = readFileSync(new URL("../src/vendor/survey-feel/suite-tokens.css", import.meta.url), "utf8");
+    expect(sizes).toContain("--kv-size-rail: 48px");
+    expect(sizes).toContain("--kv-size-rail-item: 40px");
     expect(readFileSync(new URL("../src/styles/rail-foot.css", import.meta.url), "utf8")).toMatch(/\.rail-list \{[^}]*overflow/);
   });
 });

@@ -6,12 +6,28 @@
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 2px;
-  margin-top: auto;
+  gap: 4px;
+  /* Centered on the whole strip, line included, as Survey's. */
+  margin: auto 0 0 -1px;
 }
 
-.right-strip .view-btn {
-  position: relative;
+.right-strip-foot .rail-btn > span {
+  display: flex;
+}
+
+/* The two small ones at the strip's foot, Survey's and Walkthru's: View with its chevron beside it, then Full screen. */
+#app .right-strip-foot .rail-btn {
+  width: var(--kv-size-rail-small);
+  height: var(--kv-size-rail-small);
+}
+
+#app .right-strip-foot .view-btn {
+  width: calc(var(--kv-size-rail-small) + 12px);
+}
+
+.right-strip-foot svg {
+  width: var(--kv-size-rail-small-icon);
+  height: var(--kv-size-rail-small-icon);
 }
 
 #app .right-strip .view-btn[aria-expanded="true"] {
@@ -20,13 +36,17 @@
   color: var(--ink);
 }
 
+/* The chevron points toward the card. */
 .view-btn-caret {
   position: absolute;
-  top: 50%;
-  left: 5px;
+  inset: 0 auto 0 2px;
   display: flex;
-  color: var(--ink-faint);
-  transform: translateY(-50%) rotate(-90deg) scale(0.7);
+  align-items: center;
+}
+
+.right-strip-foot .view-btn-caret svg {
+  width: 10px;
+  height: 10px;
 }
 
 .view-card,

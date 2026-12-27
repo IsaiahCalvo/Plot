@@ -40,8 +40,8 @@ export function historyHeadHtml(): string {
   const undoWhy = undo ? `Undo ${facts?.undoLabel() ?? ""}` : "Nothing to undo";
   const redoWhy = redo ? `Redo ${facts?.redoLabel() ?? ""}` : "Nothing to redo";
   const search = view.tab === "changes" ? `<button type="button" class="icon-btn" data-dh-search-open aria-pressed="${view.searching}" ${tipAttrs(view.searching ? "Close search" : "Search history")}>${icon("search")}</button>` : "";
-  return `${search}<button type="button" class="icon-btn" data-history="undo" ${undo ? "" : "disabled"} ${tipAttrs(undoWhy, keyText("undo"))}>${icon("undo")}</button>
-    <button type="button" class="icon-btn" data-history="redo" ${redo ? "" : "disabled"} ${tipAttrs(redoWhy, keyText("redo"))}>${icon("redo")}</button>`;
+  return `${search}<button type="button" class="icon-btn" data-history="undo" ${undo ? "" : "disabled"} ${tipAttrs(undoWhy, keyText("undo"))}>${icon("undo", 14)}</button>
+    <button type="button" class="icon-btn" data-history="redo" ${redo ? "" : "disabled"} ${tipAttrs(redoWhy, keyText("redo"))}>${icon("redo", 14)}</button>`;
 }
 
 /** The panel: Survey's feed of who changed what, and the steps he can undo as a tab beside it. */

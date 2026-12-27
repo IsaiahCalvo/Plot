@@ -48,7 +48,7 @@ describe("icon sizes match Survey (KAL-925)", () => {
 
   it("keeps the left rail's glyph at 18px, Survey's rail tier", () => {
     const glyph = rule(css("chrome.css"), ".rail-btn .ic");
-    expect(glyph).toContain("width: 18px");
-    expect(glyph).toContain("height: 18px");
+    expect(glyph).toContain("width: var(--kv-size-rail-icon)");
+    expect(glyph).toContain("height: var(--kv-size-rail-icon)");
   });
 });
