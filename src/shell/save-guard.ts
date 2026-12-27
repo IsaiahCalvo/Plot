@@ -509,13 +509,18 @@ export function typingNotSaved(active: Element | null = document.activeElement):
   return was !== undefined && typedText(active) !== was;
 }
 
-async function followOutsideEdits(): Promise<void> {
+/** The open job's file now holds a save from another computer (suite-main.ts): show it as one undo step. */
+export async function followTheirs(path: string, rev: string): Promise<void> {
+  if (path === openPath) await followOutsideEdits({ revision: rev, label: "Save from another computer" }, "Updated with the save from another computer");
+}
+
+async function followOutsideEdits(known: { revision: string; label: string } | null = null, words = ""): Promise<void> {
   if (following || !deps?.follow || !openPath || mode !== "editor" || document.hidden) return;
   if (saveState.get() !== "saved" || pendingWrites > 0 || typingNotSaved()) return;
   following = true;
   try {
     const path = openPath;
-    const head = await fetch(`/api/agent/revision?path=${encodeURIComponent(path)}`).then((r) => (r.ok ? (r.json() as Promise<{ revision: string | null; label: string | null }>) : null));
+    const head = known ?? await fetch(`/api/agent/revision?path=${encodeURIComponent(path)}`).then((r) => (r.ok ? (r.json() as Promise<{ revision: string | null; label: string | null }>) : null));
     if (!head?.revision || head.revision === revision) return;
     const opened = await post("/api/plots/open", { path });
     if (opened.status !== 200 || typeof opened.body.revision !== "string") return;
@@ -531,7 +536,7 @@ async function followOutsideEdits(): Promise<void> {
     base = theirs;
     deps.follow(kept ?? theirs, label);
     // "Updated …" would be a quiet routine toast; an edit he did not make here must show.
-    deps.toast(`Outside edit: ${label}`);
+    deps.toast(words || `Outside edit: ${label}`);
   } catch {
     // The server is away; the next save says so.
   } finally {

@@ -83,11 +83,11 @@ function behindHtml(dialog: Extract<SuiteDialog, { kind: "behind" }>): string {
     <div class="dialog-backdrop" data-suite-dialog>
       <div class="dialog suite-dialog" role="dialog" aria-modal="true" aria-labelledby="suite-behind-title">
         <h2 id="suite-behind-title">${esc(dialog.name)} changed on another computer</h2>
-        <p class="dialog-sub">Someone sent a newer save${when} since this computer last had it, and you changed it here too. Plot didn't send your save over theirs. Your changes stay in your file on this computer.</p>
+        <p class="dialog-sub">Someone sent a newer save${when} since this computer last had it, and you changed it here too. Plot didn't send your save over theirs. Keep both to put theirs here and save yours as a copy.</p>
         <div class="dialog-actions">
           <button type="button" class="p-btn" data-suite-cancel ${off}>Not now</button>
           <button type="button" class="p-btn" data-suite-send-mine ${off}>Send mine over theirs</button>
-          <button type="button" class="p-btn is-primary" data-suite-copy-theirs ${off}>Copy theirs here</button>
+          <button type="button" class="p-btn is-primary" data-suite-copy-theirs ${off}>Keep both</button>
         </div>
       </div>
     </div>`;

@@ -673,7 +673,7 @@ async function handle(url: string, init?: RequestInit): Promise<Response> {
     if (store[path] && isLocked(store[path]!)) return lockedReply();
     if (store[path]) keepBackup(path, store[path]!);
     // A shared document coming down is the online save itself, not a new one: it keeps that save's revision, so nothing goes back up.
-    const revision = b.create === true && typeof b.revision === "string" ? b.revision : nextRev();
+    const revision = (b.create === true || b.fromShared === true) && typeof b.revision === "string" ? b.revision : nextRev();
     putJobs({ [path]: { document, revision } });
     noteLastOpen(path);
     if (leaving) writeStore();

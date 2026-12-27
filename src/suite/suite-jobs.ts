@@ -142,8 +142,12 @@ function movedOn(there: SuiteJob, job: LocalJob, known: KnownSaves): boolean {
   return !!there.savedAt && !!job.modifiedAt && there.savedAt > job.modifiedAt;
 }
 
-/** A shared job this computer holds a different save of than the one another computer sent since. */
-export type BehindJob = { readonly path: string; readonly jobId: string; readonly name: string; readonly theirs: SuiteJob };
+/**
+ * A shared job this computer holds a different save of than the one another computer sent since. `clean`: the copy
+ * here is the very save this computer last sent or took, so nothing of this designer's is lost when theirs takes its
+ * place. `revision` is the save the copy here holds.
+ */
+export type BehindJob = { readonly path: string; readonly jobId: string; readonly name: string; readonly theirs: SuiteJob; readonly clean: boolean; readonly revision: string };
 
 export function jobsBehind(local: readonly LocalJob[], remote: readonly SuiteJob[], projects: readonly SuiteProject[], known: KnownSaves): BehindJob[] {
   const byId = new Map(remote.map((job) => [job.id, job]));
@@ -151,8 +155,12 @@ export function jobsBehind(local: readonly LocalJob[], remote: readonly SuiteJob
   const out: BehindJob[] = [];
   for (const [jobId, job] of newestShared(local)) {
     const there = byId.get(jobId);
-    if (!there || !editable.has(job.share!.suite!.projectId) || !movedOn(there, job, known)) continue;
-    out.push({ path: job.path, jobId, name: (job.projectName ?? job.name.replace(/\.plt$/i, "")).trim() || job.name, theirs: there });
+    if (!there || !movedOn(there, job, known)) continue;
+    const revision = job.share!.revision;
+    const clean = known.get(jobId) === revision;
+    // Someone who can only view sends nothing, so there is nothing to ask them; an untouched copy still follows.
+    if (!clean && !editable.has(job.share!.suite!.projectId)) continue;
+    out.push({ path: job.path, jobId, name: (job.projectName ?? job.name.replace(/\.plt$/i, "")).trim() || job.name, theirs: there, clean, revision });
   }
   return out;
 }

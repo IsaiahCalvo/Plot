@@ -14,10 +14,11 @@ import { bindTurnstile, siteKey, turnstileBroken, turnstileResponse } from "./tu
 import { EMPTY_AUTH_FIELDS, passwordRulesHtml, resendWords, type AuthDialog, type AuthFields, type AuthMode } from "./auth-form.ts";
 import { COMPANY_DOMAIN_MISSING, companyDomainFrom, companyFailureIn, companyOfferWords, companyRequiredWords, passwordMeetsRules, resendWaitSeconds } from "./auth-flow.ts";
 import type { LandingPlot, LandingSuite } from "../sheet/chrome-ui.ts";
+import { PLOT_NAME_MAX } from "../document/names.ts";
 import { jobIdFor, type SuiteLink } from "../document/suite-link.ts";
 import { getLinkedIdentities, linkOAuthProvider, unlinkIdentityAccount, downloadJobFile, onSuiteChange, refreshSuite, removeJob, sendJobs, resendConfirmation, sendResetLink, signIn, signInWithCompany, signInWithProvider, signUp, type OAuthProvider, signOut, startSuite, syncSuiteSession, suiteState, uploadJobFile } from "./suite-account.ts";
 import { isEmail } from "./suite-invites.ts";
-import { canEdit, filesToUpload, folderFor, jobsBehind, jobsElsewhere, jobsToSend, jobsToTakeOut, plotFileKey, sharedInName, type LocalJob } from "./suite-jobs.ts";
+import { canEdit, filesToUpload, folderFor, jobsBehind, jobsElsewhere, jobsToSend, jobsToTakeOut, plotFileKey, sharedInName, type BehindJob, type LocalJob } from "./suite-jobs.ts";
 import { elsewhereHtml, suiteBarHtml, suiteDialogHtml, suiteNoteHtml, type SuiteDialog } from "./suite-landing.ts";
 import { showShareDialog } from "./share-dialog.ts";
 import { homeSelectHtml } from "../shell/home-select.ts";
@@ -32,6 +33,8 @@ type Hooks = {
   /** True while a job is open: the landing isn't on screen, so it needn't paint. */
   jobOpen: () => boolean;
   openPath?: () => string | null;
+  /** The file of the job on screen now holds a save from another computer: show it. */
+  follow?: (path: string, revision: string) => Promise<void>;
 };
 
 let hooks: Hooks | null = null;
@@ -230,7 +233,10 @@ export async function sendShared(listAgain = false): Promise<void> {
     }
     const failed = await sendJobs(sends);
     for (const send of sends) if (!failed.some((each) => each.path === send.path)) knowSave(send.row.p_id, send.row.p_revision);
-    const behind = jobsBehind(local, suiteState().jobs, suiteState().projects, knownSaves()).find((each) => !askedBehind.has(`${each.jobId}\n${each.theirs.revision}`));
+    const moved = jobsBehind(local, suiteState().jobs, suiteState().projects, knownSaves());
+    // Nothing changed here since: the newer save just takes the old one's place, with nothing to ask.
+    for (const each of moved) if (each.clean) await takeTheirs(each);
+    const behind = moved.find((each) => !each.clean && !askedBehind.has(`${each.jobId}\n${each.theirs.revision}`));
     if (behind && !dialog) {
       askedBehind.add(`${behind.jobId}\n${behind.theirs.revision}`);
       setDialog({ kind: "behind", jobId: behind.jobId, name: behind.name, savedAt: behind.theirs.savedAt, busy: false });
@@ -405,6 +411,75 @@ export async function copyHere(jobId: string, thenOpen = false, quiet = false): 
   }
 }
 
+/**
+ * Another computer's newer save takes the place of the copy here, in the same file: one job stays one row. The copy it
+ * replaces goes to the job's backups, as with any save. Answers with why not, or null when it is in place.
+ */
+async function takeTheirs(job: BehindJob): Promise<string | null> {
+  const revision = job.theirs.revision!;
+  const key = plotFileKey(job.jobId, revision);
+  const notYet = `The newer save of ${job.name} isn't online yet. Try again in a minute.`;
+  // The computer that made it sends its file a little after the list names it: the next round has it.
+  if (job.theirs.fileKey !== key || copying.has(job.jobId)) return notYet;
+  copying.add(job.jobId);
+  try {
+    const got = await downloadJobFile(job.jobId);
+    if ("problem" in got) return got.problem;
+    if (got.key && got.key !== key) return notYet;
+    const cut = job.path.lastIndexOf("/");
+    const reply = await fetch("/api/plots/save", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      // An edit made here while it came down makes the save stale: it is refused, and the next round asks.
+      body: JSON.stringify({ jobFolder: job.path.slice(0, cut), fileName: job.path.slice(cut + 1), document: JSON.parse(got.text) as unknown, baseRevision: job.revision, revision, fromShared: true, lean: true }),
+    });
+    const saved = (await reply.json().catch(() => ({}))) as { error?: string; revision?: string };
+    if (!reply.ok) return saved.error ?? `Plot couldn't save ${job.name} on this computer.`;
+    knowSave(job.jobId, revision);
+    await hooks?.refreshPlots();
+    if (hooks?.openPath?.() === job.path) await hooks.follow?.(job.path, saved.revision ?? revision);
+    return null;
+  } catch {
+    return `${job.name} didn't come down. Try again in a minute.`;
+  } finally {
+    copying.delete(job.jobId);
+  }
+}
+
+/** Both computers changed it and he keeps both: his changes go in a copy of their own, not shared, and theirs takes the shared job's place. */
+async function keepBoth(jobId: string): Promise<void> {
+  const local = (await listQuietly()) as readonly LocalJob[];
+  const job = jobsBehind(local, suiteState().jobs, suiteState().projects, knownSaves()).find((each) => each.jobId === jobId);
+  if (!job || !hooks) return;
+  // Asked again next round when this can't finish: his answer isn't carried out yet.
+  const refuse = (words: string): void => {
+    askedBehind.delete(`${job.jobId}\n${job.theirs.revision}`);
+    hooks?.status(words, "error");
+  };
+  if (job.theirs.fileKey !== plotFileKey(jobId, job.theirs.revision)) return refuse(`The newer save of ${job.name} isn't online yet. Try again in a minute.`);
+  const text = await readRaw(job.path);
+  if (text === null) return refuse(`Plot couldn't read ${job.name} on this computer.`);
+  const mine = JSON.parse(text) as { project: Record<string, unknown> };
+  const { suite: _link, ...project } = mine.project;
+  let name = "";
+  for (let n = 1; n < 100; n++) {
+    const ending = ` (my copy${n === 1 ? "" : ` ${n}`})`;
+    name = `${job.name.slice(0, PLOT_NAME_MAX - ending.length).trimEnd()}${ending}`;
+    const reply = await fetch("/api/plots/save", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ jobFolder: job.path.slice(0, job.path.lastIndexOf("/")), document: { ...mine, project: { ...project, id: crypto.randomUUID(), name } }, create: true, lean: true }),
+    }).catch(() => null);
+    if (reply?.ok) break;
+    const body = (await reply?.json().catch(() => ({}))) as { error?: string; code?: string } | undefined;
+    if (body?.code !== "exists") return refuse(body?.error ?? "Plot couldn't save your copy.");
+  }
+  const problem = await takeTheirs(job);
+  await hooks.refreshPlots();
+  if (problem) return refuse(problem);
+  hooks.status(`${job.name} has their save now. Your changes are in ${name}, only on this computer.`, "ok");
+}
+
 async function listQuietly(): Promise<readonly LandingPlot[]> {
   try {
     const reply = await fetch("/api/plots");
@@ -558,7 +633,7 @@ export function bindSuiteLanding(root: ParentNode): void {
     if (dialog?.kind !== "behind") return;
     const { jobId } = dialog;
     setDialog(null);
-    void copyHere(jobId);
+    void keepBoth(jobId);
   });
   root.querySelector("[data-suite-send-mine]")?.addEventListener("click", () => {
     if (dialog?.kind !== "behind") return;

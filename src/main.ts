@@ -102,7 +102,7 @@ import { selectionSheetId } from "./document/select.ts";
 import { takeDragHeld, takeFrameHold } from "./document/frame-keep.ts";
 import { reachOf, holdDelta, placedDeviceBox, shapePaintBox } from "./document/frame-hold.ts";
 import { jsonBody } from "./document/save-body.ts";
-import { openedRevision, blocksEdits, closed as guardClosed, configureSaveGuard, guardedRename, guardedSave, holdSaving, opened as guardOpened, reportOpenError, takeOverToEdit, typingNotSaved } from "./shell/save-guard.ts";
+import { openedRevision, blocksEdits, closed as guardClosed, configureSaveGuard, followTheirs, guardedRename, guardedSave, holdSaving, opened as guardOpened, reportOpenError, takeOverToEdit, typingNotSaved } from "./shell/save-guard.ts";
 import {
   applyBatchWithHistory,
   createHistory,
@@ -12962,6 +12962,7 @@ async function bootSteps(): Promise<void> {
     status: (words, kind) => sayNow(words, kind),
     jobOpen: () => state.document !== null,
     openPath: () => state.openPath,
+    follow: (path, revision) => followTheirs(path, revision),
   });
   if (callback.hash.includes("access_token=") || oauthError || callback.searchParams.has("code")) await suiteReady;
   if (suiteState().email || oauthError) {
