@@ -147,6 +147,7 @@
   border-radius: var(--r-dialog);
   background: var(--chrome);
   box-shadow: var(--shadow-dialog);
+  animation: plot-dialog-in var(--dur-window) var(--ease);
 }
 
 .rw-window.is-wide {
