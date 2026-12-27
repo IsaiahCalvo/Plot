@@ -1,6 +1,5 @@
 import { armFields } from "./title-block-fields.ts";
-import { dropEmptyJobLine } from "./title-block-job-line.ts";
-import { expandScale, insetFor, poseOfBox, turnOf, type Inset, type Pose } from "./title-block-expand-motion.ts";
+import { expandScale, poseOfBox, turnOf, type Pose } from "./title-block-expand-motion.ts";
 import { FIT_CAM, cardSize, clampCardCam, copySize, type CardCam, type CardFrame } from "./title-block-expand-zoom.ts";
 
 /**
@@ -23,26 +22,24 @@ export function innerOf(strip: Element | null | undefined): HTMLElement | null {
   return strip?.querySelector<HTMLElement>(":scope > .tb-inner") ?? null;
 }
 
-/** A copy of the painted title block. `live` arms its fields to type in; otherwise it is a picture. */
-export function copyOf(inner: HTMLElement, live: boolean): HTMLElement {
-  const strip = document.createElement("div");
-  strip.className = `title-strip tb-float-strip${live ? " is-editing" : " tb-flyer"}`;
-  strip.style.setProperty("--tb-w", `${inner.offsetWidth}px`);
-  strip.style.setProperty("--tb-h", `${inner.offsetHeight}px`);
+/** The painted title block again, with nothing armed in it yet. */
+export function copyInner(inner: HTMLElement): HTMLElement {
   const copy = inner.cloneNode(true) as HTMLElement;
   for (const el of copy.querySelectorAll<HTMLElement>("[contenteditable], [tabindex]")) {
     el.removeAttribute("contenteditable");
     el.removeAttribute("tabindex");
   }
-  // The flight carries what prints: the empty job number line is only a place to type.
-  if (!live) dropEmptyJobLine(copy);
-  strip.append(copy);
-  if (live) {
-    armFields(strip);
-  } else {
-    strip.setAttribute("aria-hidden", "true");
-    strip.setAttribute("inert", "");
-  }
+  return copy;
+}
+
+/** The copy in the card, its fields armed to type in. */
+function copyOf(inner: HTMLElement): HTMLElement {
+  const strip = document.createElement("div");
+  strip.className = "title-strip tb-float-strip is-editing";
+  strip.style.setProperty("--tb-w", `${inner.offsetWidth}px`);
+  strip.style.setProperty("--tb-h", `${inner.offsetHeight}px`);
+  strip.append(copyInner(inner));
+  armFields(strip);
   return strip;
 }
 
@@ -52,7 +49,7 @@ export function buildHost(inner: HTMLElement): HTMLElement {
   host.dataset.tbExpandHost = "";
   host.innerHTML = `<div class="tb-expand-scrim" data-tb-expand-scrim></div>
     <div class="tb-expand-band"><div class="tb-expand-card" role="dialog" aria-label="Title block, big" data-tb-expand-card><div class="tb-expand-sizer"></div></div></div>`;
-  host.querySelector(".tb-expand-sizer")!.append(copyOf(inner, true));
+  host.querySelector(".tb-expand-sizer")!.append(copyOf(inner));
   return host;
 }
 
@@ -155,14 +152,15 @@ export function sheetPose(inner: HTMLElement, host: HTMLElement): Pose {
   return poseOfBox(inner.getBoundingClientRect(), turnOf(getComputedStyle(inner).transform), inner.offsetWidth, origin);
 }
 
-/** The copy's pose in the card, and what the canvas hides of it when it is zoomed past the canvas. */
-export function cardPose(host: HTMLElement): { pose: Pose; inset: Inset } {
+/** The card's own pose, where its camera has it: the flight's other end. Read from its place, not the screen, so a flight under way doesn't count. */
+export function cardPose(host: HTMLElement): Pose {
   const origin = host.getBoundingClientRect();
-  const sizer = innerOf(floatStrip(host))!.getBoundingClientRect();
-  const clip = { left: origin.left, top: origin.top, width: origin.width, height: origin.height };
-  const scale = floatScale(host);
+  const frame = frames.get(host);
+  const cam = cardCamOf(host);
   return {
-    pose: { cx: sizer.left + sizer.width / 2 - origin.left, cy: sizer.top + sizer.height / 2 - origin.top, rot: 0, scale },
-    inset: insetFor(sizer, clip, scale),
+    cx: (frame ? frame.roomLeft + frame.roomW / 2 - origin.left : origin.width / 2) + cam.x,
+    cy: (frame ? frame.roomTop + frame.roomH / 2 - origin.top : origin.height / 2) + cam.y,
+    rot: 0,
+    scale: floatScale(host),
   };
 }

@@ -1,5 +1,5 @@
 import { armFields } from "./title-block-fields.ts";
-import { copyOf, floatStrip, innerOf } from "./title-block-expand-view.ts";
+import { copyInner, floatStrip, innerOf } from "./title-block-expand-view.ts";
 import { JOB_NUMBER, ensureJobLine, markJobLine } from "./title-block-job-line.ts";
 
 /**
@@ -23,9 +23,7 @@ export function mirrorFromSheet(strip: HTMLElement, host: HTMLElement): void {
   const to = [...floatInner.querySelectorAll<HTMLElement>("[data-field]")];
   const same = from.length === to.length && from.every((el, i) => el.dataset.field === to[i]?.dataset.field);
   if (!same) {
-    const fresh = innerOf(copyOf(sheetInner, false));
-    if (!fresh) return;
-    floatInner.replaceWith(fresh);
+    floatInner.replaceWith(copyInner(sheetInner));
     armFields(float);
     return;
   }

@@ -109,19 +109,17 @@ function upper(pen) {
   for (const [x, y, name] of rooms) text(x, y, 15, name, true);
 }
 
-function frame(pen, title, widthFt, dimY) {
+/**
+ * The building's length, as an architect dimensions it. No title, scale note or
+ * scale bar: Plot's title block and bar scale say those, and the sample showed
+ * them twice (Isaiah, 2026-12-27).
+ */
+function frame(pen, widthFt, dimY) {
   const { line, width, text } = pen;
   width(0.8);
   line(pen.p(0, dimY), pen.p(widthFt, dimY));
   for (const x of [0, widthFt]) line(pen.p(x, dimY - 2), pen.p(x, dimY + 2));
   text(widthFt / 2, dimY + 3, 18, `${widthFt}'-0"`);
-  width(1.2);
-  line(pen.p(0, -14), pen.p(64, -14));
-  for (let x = 0; x <= 64; x += 16) line(pen.p(x, -15.5), pen.p(x, -12.5));
-  for (const x of [0, 16, 32, 64]) text(x, -19, 12, `${x}'`);
-  text(32, -25, 15, "SCALE: 1/8\" = 1'-0\"", true);
-  text(170, -18, 26, title, true);
-  text(170, -25, 13, "Sample drawing for trying Plot. Not a real building.");
 }
 
 const isMain = process.argv[1]?.endsWith("make-school-plan.mjs");
@@ -131,10 +129,10 @@ if (isMain) {
   const pen = planPen(SCHOOL);
   if (variant === "upper") {
     upper(pen);
-    frame(pen, "SAMPLE SCHOOL  -  SECOND FLOOR PLAN", 150, 82);
+    frame(pen, 150, 82);
   } else {
     ground(pen);
-    frame(pen, "SAMPLE SCHOOL  -  FIRST FLOOR PLAN", 240, 118);
+    frame(pen, 240, 118);
   }
   const pdf = onePagePdf(pen.ops, SCHOOL.widthPt, SCHOOL.heightPt);
   writeFileSync(out, pdf);
