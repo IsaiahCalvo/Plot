@@ -1,4 +1,6 @@
-import { isWordMark, markWord, sideWord, WORD_MARKS } from "./text-side.ts";
+import { toggleTextAlignCard } from "./text-align-card.ts";
+import { isWordMark, markWord, WORD_MARKS } from "./text-side.ts";
+import { textAlignLabel } from "../vendor/survey-feel/textAlignGrid.js";
 import { calloutHeadWord } from "../document/callout-head.ts";
 import { penTypeWord } from "../document/pen-type.ts";
 import { withWordMarks } from "../document/word-marks.ts";
@@ -9,7 +11,7 @@ import { keepWallFill, wallDraft } from "../sheet/wall-focus.ts";
 import { paintAnnotationStyles, repaintApp } from "./contracts.ts";
 import { withShapeStyle, type ShapeStyleEdit } from "../document/fill-style-actions.ts";
 import { isPaintTool, paintForTool, withToolPaint, type PaintTool } from "../document/tool-settings.ts";
-import { defaultStroke, type TextSide } from "../document/shapes.ts";
+import { defaultStroke } from "../document/shapes.ts";
 import { byLayerAfterEdit, layerLine, strokeFromLayer } from "../document/layer-style.ts";
 import { END_TOOLS, HEAD_GRID, startingEnds } from "../document/line-ends.ts";
 import { bumpInOf, readBump } from "../document/cloud-bump.ts";
@@ -22,7 +24,7 @@ import { toggleLineCard } from "./line-card.ts";
 import { bindAlphaDrag, paintAlphaBar } from "./color-popover-parts.ts";
 import { readLook, sampleSvg } from "./style-swatch.ts";
 import { layerColor, LAYER_SHAPES } from "../document/layers.ts";
-import { editDesk } from "../sheet/edit-command.ts";
+import { editDesk, say } from "../sheet/edit-command.ts";
 import { openFillTypeMenu } from "./fill-type-menu.ts";
 import { panelAction } from "./selection-panel.ts";
 import { DEFAULT_REGION_FILL } from "../document/hatch-fill.ts";
@@ -69,7 +71,7 @@ function describeColorEdit(edit: ShapeStyleEdit, base?: FillStyle): string {
   if (edit.border === "cloud") return "Line: Cloud";
   if (edit.ends) return edit.ends.start ? `Start: ${headWord(edit.ends.start)}` : `End: ${headWord(edit.ends.end ?? "none")}`;
   if (edit.text?.weight) return edit.text.weight === "bold" ? "Text bold" : "Text regular";
-  if (edit.text?.align) return sideWord(edit.text.align);
+  if (edit.text?.align && edit.text.valign) return `Text ${textAlignLabel(edit.text.align, edit.text.valign).toLowerCase()}`;
   if (edit.text?.ink) return `Text color: ${colorWords(edit.text.ink)}`;
   const mark = WORD_MARKS.find((item) => edit.text?.[item.mark] !== undefined)?.mark;
   if (mark) return markWord(mark, edit.text![mark]!);
@@ -143,17 +145,18 @@ function editTool(tool: PaintTool, edit: ShapeStyleEdit): string | void {
     const base = paint.fill ?? (tool === "hatch" ? DEFAULT_REGION_FILL : { kind: "none" as const });
     const fill = edit.fill ? cleanFillStyle(edit.fill, base, { scale: 0.5, solid: FILL_GRAY, hatch: HATCH_COLOR }) : paint.fill;
     const stroke = edit.stroke ? defaultStroke({ ...paint.stroke, ...edit.stroke, ...(edit.stroke.dash ? { dash: [...edit.stroke.dash] } : {}), byLayer: byLayerAfterEdit(paint.stroke.byLayer, edit.stroke, edit.stroke.byLayer) }) : paint.stroke;
-    const { fill: _old, border: was, bold: wasBold, align: wasAlign, italic, underline, strike, ink, head: wasHead, pen: wasPen, curve: wasCurve, ...rest } = paint;
+    const { fill: _old, border: was, bold: wasBold, align: wasAlign, valign: wasValign, italic, underline, strike, ink, head: wasHead, pen: wasPen, curve: wasCurve, ...rest } = paint;
     const marks = withWordMarks({ italic, underline, strike, ink }, edit.text ?? {});
     const head = edit.head ?? wasHead;
     const pen = edit.pen ?? wasPen;
     const ends = edit.ends ? { ...(paint.ends ?? startingEnds(tool) ?? END_TOOLS.line), ...edit.ends } : paint.ends;
     const bold = edit.text?.weight ? edit.text.weight === "bold" : wasBold === true;
     const align = edit.text?.align ?? wasAlign;
+    const valign = edit.text?.valign ?? wasValign;
     // The Cloud tool's plain line is the cloud itself.
     const plain = tool === "cloud" && edit.border === "cloud";
     const cloud = edit.border === undefined ? was === "cloud" : edit.border === "cloud";
-    setToolSettings(withToolPaint(settings, tool, { ...rest, stroke: strokeFromLayer(plain ? { ...stroke, dash: [] } : stroke, layerLine(editDesk()?.document.layers, LAYER_SHAPES)), ...(fill && fill.kind !== "none" ? { fill } : {}), ...(cloud ? { border: "cloud" as const } : {}), ...(ends ? { ends } : {}), ...(bold ? { bold: true as const } : {}), ...(align === "center" || align === "right" ? { align } : {}), ...marks, ...(head && head !== "solid" ? { head } : {}), ...(pen && pen !== "basic" ? { pen } : {}), ...(edit.curve ?? wasCurve ? { curve: true as const } : {}) }));
+    setToolSettings(withToolPaint(settings, tool, { ...rest, stroke: strokeFromLayer(plain ? { ...stroke, dash: [] } : stroke, layerLine(editDesk()?.document.layers, LAYER_SHAPES)), ...(fill && fill.kind !== "none" ? { fill } : {}), ...(cloud ? { border: "cloud" as const } : {}), ...(ends ? { ends } : {}), ...(bold ? { bold: true as const } : {}), ...(align === "center" || align === "right" ? { align } : {}), ...(valign ? { valign } : {}), ...marks, ...(head && head !== "solid" ? { head } : {}), ...(pen && pen !== "basic" ? { pen } : {}), ...(edit.curve ?? wasCurve ? { curve: true as const } : {}) }));
   } catch (error) {
     return error instanceof Error ? error.message : String(error);
   }
@@ -314,14 +317,17 @@ function onClick(event: MouseEvent): void {
     });
     return;
   }
-  const words = from?.closest<HTMLButtonElement>("[data-fs-weight], [data-fs-align], [data-fs-mark], [data-fs-ink], [data-fs-curve]");
+  // The one beside the words he types is the typing bar's (text-edit-bar.ts): the keys go back to the words.
+  const align = from?.closest<HTMLButtonElement>('[data-text-align]:not([data-text-align="typing"], :disabled)');
+  if (align) return toggleTextAlignCard(align, { pick: (at, edit) => applyStyleEdit(at, edit, true), refuse: (why) => say(why, "error") });
+  const words = from?.closest<HTMLButtonElement>("[data-fs-weight], [data-fs-mark], [data-fs-ink], [data-fs-curve]");
   if (words) {
-    const { fsWeight, fsAlign, fsMark, fsInk, fsCurve } = words.dataset;
+    const { fsWeight, fsMark, fsInk, fsCurve } = words.dataset;
     const off = words.getAttribute("aria-pressed") !== "true";
     if (fsCurve !== undefined) return void applyStyleEdit(words, { curve: words.getAttribute("aria-checked") !== "true" }, true);
     if (isWordMark(fsMark)) return void applyStyleEdit(words, { text: { [fsMark]: off } }, true);
     if (fsInk) return void applyStyleEdit(words, { text: { ink: fsInk } }, true);
-    applyStyleEdit(words, { text: fsWeight ? { weight: fsWeight === "bold" ? "bold" : "regular" } : { align: fsAlign as TextSide } }, true);
+    applyStyleEdit(words, { text: { weight: fsWeight === "bold" ? "bold" : "regular" } }, true);
     return;
   }
   const swatch = from?.closest<HTMLButtonElement>("[data-fs-swatch]:not(:disabled)");

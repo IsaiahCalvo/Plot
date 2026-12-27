@@ -490,7 +490,7 @@ body:has(> .dialog-backdrop, .dialog-host > .dialog-backdrop) .selection-bar {
   background: var(--hairline-mid);
 }
 
-/* Survey's selection bar (KAL-792): 32 px buttons with 20 px icons, and
+/* Survey's selection bar (KAL-792): 32 px buttons with 16 px icons (KAL-1024), and
    Delete wears the danger red at rest, not only on hover. */
 #app .sel-bar-btn {
   width: 32px;
@@ -515,8 +515,8 @@ body:has(> .dialog-backdrop, .dialog-host > .dialog-backdrop) .selection-bar {
 }
 
 #app .sel-bar-btn .ic {
-  width: 20px;
-  height: 20px;
+  width: 16px;
+  height: 16px;
 }
 
 #app .sel-bar-btn[data-sel-bar="delete"] {

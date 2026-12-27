@@ -43,7 +43,7 @@ describe("the text bar beside a box you type in", () => {
       stroke: { ...defaultStroke(), color: "#cc0000", opacity: 0.5 },
       geom: { kind: "text", origin: { xIn: 1, yIn: 1 }, widthIn: 2, heightIn: 0.3, text: "Hi", sizePt: 12, weight: "regular", background: "white" },
     } as unknown as Shape;
-    expect(textBarFacts(shape, false)).toEqual({ kind: "text", shapeId: "t1", sizePt: 12, bold: false, marks: {}, ink: "#cc0000", color: "#cc0000", opacity: 0.5, background: "white", side: "center" });
+    expect(textBarFacts(shape, false)).toEqual({ kind: "text", shapeId: "t1", sizePt: 12, bold: false, marks: {}, ink: "#cc0000", color: "#cc0000", opacity: 0.5, background: "white", align: { side: "center", row: "middle", room: false } });
   });
 });
 

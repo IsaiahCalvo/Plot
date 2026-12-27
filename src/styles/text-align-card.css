@@ -1,0 +1,20 @@
+/* The nine-spot text alignment card (text-align-card.ts): the selection bar's
+   card, with Survey's TextAlignGrid.css in Plot's colors. */
+.text-align-glyph,
+.text-align-card {
+  --text-align-accent: var(--accent);
+}
+
+.text-align-card {
+  --text-align-dot: var(--ink-muted);
+  --text-align-dot-strong: var(--ink);
+  --text-align-dot-off: var(--ink-off);
+  --text-align-selected: var(--accent-wash);
+  --text-align-hover: var(--fill);
+  --text-align-pressed: var(--pressed);
+  --text-align-focus: var(--focus);
+}
+
+.sel-style-card.text-align-card {
+  min-width: 0;
+}

@@ -38,7 +38,7 @@ import { haloPicked } from "./mark-halo.ts";
 import { placeTurnHandle } from "./turn-side.ts";
 import { markGroups, markGroupsText, type MarkGroup } from "./mark-who.ts";
 import { applyStyleEdit } from "../shell/fill-style-bind.ts";
-import { nextSide, sideWord } from "../shell/text-side.ts";
+import { refreshTextAlignCard } from "../shell/text-align-card.ts";
 import { type CardFacts, closeStyleCard, refreshStyleCard, stepTextSize, styleButtonsHtml, styleFactsOf, toggleStyleCard, type StyleFacts } from "./selection-bar-style.ts";
 
 /**
@@ -279,7 +279,10 @@ export function paintSelectionBar(): void {
   }
   const want = wanted();
   const where = want ? whereOf(want) : null;
-  if (!want || !where) return remove();
+  if (!want || !where) {
+    remove();
+    return refreshTextAlignCard();
+  }
   const { host } = where;
   let bar = host.querySelector<HTMLElement>(":scope > [data-selection-bar]");
   const style = styleOf(want);
@@ -305,6 +308,7 @@ export function paintSelectionBar(): void {
   }
   placeBar(bar, where);
   refreshStyleCard(bar.hidden ? null : cardFactsOf(want, style));
+  refreshTextAlignCard();
   if (was && was.width > 0 && !bar.hidden) glideFrom(bar, was);
 }
 
@@ -498,10 +502,6 @@ function restyle(button: HTMLElement): void {
   }
   if (!want || !style?.text) return;
   const target = { sheetId: want.d.sheet.id, shapeIds: style.ids };
-  if (button.dataset.selText === "align") {
-    const align = nextSide(style.text.side ?? "right");
-    return run({ type: "setTextLook", ...target, look: { align } }, sideWord(align));
-  }
   if (button.dataset.selText === "bold") {
     const weight = style.text.bold ? "regular" : "bold";
     return run({ type: "setTextLook", ...target, look: { weight } }, weight === "bold" ? "Text bold" : "Text regular");

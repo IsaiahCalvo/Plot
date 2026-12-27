@@ -133,7 +133,7 @@ describe("the words of a Text box and a Callout", () => {
     expect(styleRowHtml("callout")).toMatch(/data-words-row aria-pressed="false"/);
     showWordsRow(true);
     const html = styleRowHtml("callout");
-    const at = ["data-fs-ink", 'aria-label="Text size"', "data-fs-weight", 'data-fs-mark="italic"', 'data-fs-mark="underline"', 'data-fs-mark="strike"', 'data-fs-align="left"', 'data-fs-align="center"', 'data-fs-align="right"', "data-words-row"].map((part) => html.indexOf(part));
+    const at = ["data-fs-ink", 'aria-label="Text size"', "data-fs-weight", 'data-fs-mark="italic"', 'data-fs-mark="underline"', 'data-fs-mark="strike"', 'data-text-align="row"', "data-words-row"].map((part) => html.indexOf(part));
     expect(at.every((n) => n > 0)).toBe(true);
     expect([...at].sort((a, b) => a - b)).toEqual(at);
     expect(styleRowHtml("rectangle")).not.toContain("data-words-row");

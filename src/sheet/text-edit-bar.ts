@@ -5,7 +5,7 @@ import type { PlotAction } from "../document/model.ts";
 import type { ShapeStyleEdit } from "../document/fill-style-actions.ts";
 import type { Shape } from "../document/shapes.ts";
 import { parseTextBackground, textBackgroundOf } from "../document/text-background.ts";
-import { parseTextSize, textRegular, textSideOf, textSizeLabel, textSizeOf } from "../document/text-size.ts";
+import { parseTextSize, textRegular, textSizeLabel, textSizeOf } from "../document/text-size.ts";
 import { isColorPopoverOpen, openColorPopover } from "../shell/color-popover.ts";
 import { saveState } from "../shell/contracts.ts";
 import { matchesShortcut, viewKey } from "../shell/keymap.ts";
@@ -14,7 +14,8 @@ import { panelAction } from "../shell/selection-panel.ts";
 import { startAddArrow } from "./callout-arrow-ui.ts";
 import { editDesk, say } from "./edit-command.ts";
 import { FLOATING_CHROME } from "./selection-bar-pick.ts";
-import { isWordMark, markWord, nextSide, sideWord } from "../shell/text-side.ts";
+import { closeTextAlignCard, refreshTextAlignCard, textAlignFacts, toggleTextAlignCard } from "../shell/text-align-card.ts";
+import { isWordMark, markWord } from "../shell/text-side.ts";
 import { parseWordMarks, wordsInk } from "../document/word-marks.ts";
 import { textBarHtml, textBarSpot, type TextBarControl, type TextBarFacts } from "./text-edit-bar-html.ts";
 import { commitTextEditor, focusTextEditor, onTextEditChange, restyleTextEditor, textEditTarget } from "./text-edit.ts";
@@ -45,12 +46,13 @@ export function textBarFacts(shape: Shape, off: boolean): TextBarFacts | null {
   const geom = shape.geom;
   if (geom.kind !== "text" && geom.kind !== "callout") return null;
   const lifted = geom.kind === "text" && geom.face ? geom.face : null;
+  const align = textAlignFacts([geom]);
   return {
     kind: geom.kind,
     shapeId: shape.id,
     sizePt: textSizeOf(geom),
     bold: lifted ? lifted === "bold" : !textRegular(geom),
-    ...(lifted ? {} : { side: textSideOf(geom) }),
+    ...(align ? { align } : {}),
     marks: parseWordMarks(geom),
     ink: wordsInk({ geom, stroke: shape.stroke }),
     color: shape.stroke.color,
@@ -72,6 +74,7 @@ function hide(): void {
   bar = null;
   lastSpot = "";
   if (!leaving) return;
+  closeTextAlignCard();
   leaving.classList.add("is-leaving");
   const ms = Number.parseFloat(getComputedStyle(leaving).getPropertyValue("--teb-out")) || 0;
   window.setTimeout(() => leaving.remove(), ms);
@@ -102,6 +105,7 @@ export function paintTextBar(): void {
   }
   bar.dataset.tebShape = facts.shapeId;
   place();
+  refreshTextAlignCard();
   if (!frame) follow();
 }
 
@@ -173,10 +177,7 @@ function act(id: TextBarControl, control: HTMLElement): void {
     const on = control.getAttribute("aria-pressed") !== "true";
     send({ type: "setTextLook", sheetId, shapeIds: ids, look: { [id]: on } }, markWord(id, on));
   }
-  else if (id === "align" && (shape.geom.kind === "text" || shape.geom.kind === "callout")) {
-    const align = nextSide(textSideOf(shape.geom));
-    send({ type: "setTextLook", sheetId, shapeIds: ids, look: { align } }, sideWord(align));
-  }
+  else if (id === "align") toggleTextAlignCard(control, { pick: recolor, refuse: (why) => say(why, "error") });
   else if (id === "size" && control instanceof HTMLSelectElement) {
     const sizePt = parseTextSize(Number(control.value));
     if (sizePt !== null) send({ type: "setTextSize", sheetId, shapeIds: ids, sizePt }, `Text at ${textSizeLabel(sizePt)}`);

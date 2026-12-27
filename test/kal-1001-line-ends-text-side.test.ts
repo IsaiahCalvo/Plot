@@ -9,7 +9,6 @@ import { findSheet } from "../src/document/sheet.ts";
 import { lineStartIn, textSideOf } from "../src/document/text-size.ts";
 import { defaultToolSettings, paintForTool, parseToolSettings, withToolPaint } from "../src/document/tool-settings.ts";
 import { endsBodyHtml, endsPress, endsSampleSvg, resetEndsView } from "../src/shell/line-ends-card.ts";
-import { nextSide } from "../src/shell/text-side.ts";
 import { lineCardHtml, styleButtonsHtml, styleFactsOf } from "../src/sheet/selection-bar-style.ts";
 import { textBarHtml } from "../src/sheet/text-edit-bar-html.ts";
 
@@ -115,10 +114,6 @@ describe("the bar over a picked mark (KAL-1001)", () => {
 describe("Bold and the side the words keep to (KAL-1001)", () => {
   const words = (look?: unknown): PlotDocument => act(job(), { type: "drawText", sheetId: "B1", origin: P(4, 4), widthIn: 3, heightIn: 1, text: "Check", ...(look ? { look } : {}) });
 
-  it("goes left, center, right, left", () => {
-    expect([nextSide("left"), nextSide("center"), nextSide("right")]).toEqual(["center", "right", "left"]);
-  });
-
   it("starts a line of words where its side puts it", () => {
     expect(lineStartIn("left", 4, 1, 0.1)).toBeCloseTo(0.1, 9);
     expect(lineStartIn("center", 4, 1, 0.1)).toBeCloseTo(1.5, 9);
@@ -140,8 +135,8 @@ describe("Bold and the side the words keep to (KAL-1001)", () => {
     const doc = words();
     const html = styleButtonsHtml(styleFactsOf([only(doc)])!);
     expect(html).toContain('data-sel-text="bold"');
-    expect(html).toMatch(/data-sel-text="align" data-side="left"/);
-    const typing = textBarHtml({ kind: "text", shapeId: "a", sizePt: 9, bold: false, side: "center", color: "#000000", opacity: 1, background: null });
+    expect(html).toMatch(/data-text-align="bar"[^>]*data-side="left"/);
+    const typing = textBarHtml({ kind: "text", shapeId: "a", sizePt: 9, bold: false, align: { side: "center", row: "middle", room: true }, color: "#000000", opacity: 1, background: null });
     expect(typing).toMatch(/data-teb="align"[^>]*data-side="center"/);
   });
 });

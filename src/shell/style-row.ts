@@ -2,7 +2,7 @@ import { bumpLevel, withCloudBump } from "../document/cloud-bump.ts";
 import { weightPt } from "../document/line-weight.ts";
 import { startingEnds } from "../document/line-ends.ts";
 import { layerColor, LAYER_SHAPES } from "../document/layers.ts";
-import { DEFAULT_TEXT_SIZE_PT, textSizeChoices } from "../document/text-size.ts";
+import { DEFAULT_TEXT_SIZE_PT, textRowOf, textSizeChoices } from "../document/text-size.ts";
 import { FILL_TOOLS, isPaintTool, paintForTool, quickColorsFor, type PaintTool, type ToolPaint } from "../document/tool-settings.ts";
 import { editDesk } from "../sheet/edit-command.ts";
 import { toolSettings } from "../sheet/tool-settings-client.ts";
@@ -14,7 +14,8 @@ import { CALLOUT_WORDS_INK } from "../document/word-marks.ts";
 import { lookAttr, lookOf, sampleKind, toolStyleKey } from "./style-swatch.ts";
 import { installSwatchKeys, swatchGroupHtml } from "./swatch-picker.ts";
 import { installToolPaintListeners } from "./tool-paint-panel.ts";
-import { boldButtonHtml, markButtonsHtml, sideButtonsHtml } from "./text-side.ts";
+import { textAlignButtonHtml, type TextAlignFacts } from "./text-align-card.ts";
+import { boldButtonHtml, markButtonsHtml } from "./text-side.ts";
 import { hasBorder, TEXT_BACKGROUNDS } from "../document/text-background.ts";
 import { tipAttrs } from "./tooltip.ts";
 
@@ -116,14 +117,17 @@ function backgroundPillHtml(tool: PaintTool, paint: ToolPaint): string {
   return `<label class="set-pill is-size" ${tipAttrs("Background", null)}><select data-next-paint="background" data-tool="${tool}" aria-label="Background">${options}</select>${icon("caret", 10)}</label>`;
 }
 
-/** The words' own settings, in Survey's order: color, size, how they are marked, the side they keep to. */
-function wordsHtml(tool: PaintTool, paint: ToolPaint, line: string): string {
+/** The words' own settings, in Survey's order: color, size, how they are marked, where they sit in the box. */
+function wordsHtml(tool: "text" | "callout", paint: ToolPaint, line: string): string {
   const target = `data-fs-tool="${tool}"`;
   const color = paint.ink ?? (tool === "text" ? line : CALLOUT_WORDS_INK);
   const quick = quickColorsFor("pen")!;
   const own = quick.some((c) => c.value === color.toLowerCase());
   const btn = "dock-btn sel-bar-btn row-btn";
-  return `<span class="row-word">Text</span>${swatchGroupHtml({ label: "Text color", swatches: quick, current: color, attrsOf: (c) => `data-fs-ink="${c.value}" ${target}`, groupCls: "quick-dots" })}<button type="button" class="quick-custom${own ? "" : " is-on"}" data-fs-swatch="words" ${target} data-fs-color="${color}" aria-haspopup="dialog" ${tipAttrs("Custom color", null)} style="--swatch:${color}">${icon(own ? "plus" : "check", 10)}</button>${RULE}${sizePillHtml(tool, paint.sizePt ?? DEFAULT_TEXT_SIZE_PT)}${RULE}${boldButtonHtml(paint.bold === true, btn, `${target} data-fs-weight="${paint.bold ? "regular" : "bold"}"`)}${markButtonsHtml(paint, btn, (mark) => `${target} data-fs-mark="${mark}"`)}${RULE}${sideButtonsHtml(paint.align ?? "left", btn, (side) => `${target} data-fs-align="${side}"`)}${RULE}${aaButtonHtml(true)}`;
+  const align = paint.align ?? "left";
+  // The next box has no height yet, so every spot can be picked.
+  const spot: TextAlignFacts = { side: align, row: textRowOf({ kind: tool, align, ...(paint.valign ? { valign: paint.valign } : {}) }), room: true };
+  return `<span class="row-word">Text</span>${swatchGroupHtml({ label: "Text color", swatches: quick, current: color, attrsOf: (c) => `data-fs-ink="${c.value}" ${target}`, groupCls: "quick-dots" })}<button type="button" class="quick-custom${own ? "" : " is-on"}" data-fs-swatch="words" ${target} data-fs-color="${color}" aria-haspopup="dialog" ${tipAttrs("Custom color", null)} style="--swatch:${color}">${icon(own ? "plus" : "check", 10)}</button>${RULE}${sizePillHtml(tool, paint.sizePt ?? DEFAULT_TEXT_SIZE_PT)}${RULE}${boldButtonHtml(paint.bold === true, btn, `${target} data-fs-weight="${paint.bold ? "regular" : "bold"}"`)}${markButtonsHtml(paint, btn, (mark) => `${target} data-fs-mark="${mark}"`)}${RULE}${textAlignButtonHtml(spot, "row", btn, target)}${RULE}${aaButtonHtml(true)}`;
 }
 
 function sizePillHtml(tool: PaintTool, sizePt: number): string {

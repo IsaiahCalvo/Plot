@@ -1,24 +1,6 @@
-import type { TextSide } from "../document/shapes.ts";
 import type { WordMarks } from "../document/word-marks.ts";
 import { icon } from "./icons.ts";
 import { tipAttrs } from "./tooltip.ts";
-
-/** Survey's one align button (SelectionQuickBar.jsx): it shows the side the words keep to, and a press takes the next. */
-const SIDES: readonly TextSide[] = ["left", "center", "right"];
-const ICONS = { left: "textLeft", center: "textCenter", right: "textRight" } as const;
-
-export const nextSide = (side: TextSide): TextSide => SIDES[(SIDES.indexOf(side) + 1) % SIDES.length]!;
-
-export const sideWord = (side: TextSide): string => (side === "center" ? "Text centered" : `Text ${side}`);
-
-export function sideButtonHtml(side: TextSide, cls: string, attrs: string): string {
-  return `<button type="button" class="${cls}" ${attrs} data-side="${side}" ${tipAttrs(`Align ${side}`, null)}>${icon(ICONS[side])}</button>`;
-}
-
-/** Survey's three align buttons, the words' own side lit. `attrsOf` says what a press writes. */
-export function sideButtonsHtml(now: TextSide | null, cls: string, attrsOf: (side: TextSide) => string): string {
-  return SIDES.map((side) => `<button type="button" class="${cls}${side === now ? " is-on" : ""}" ${attrsOf(side)} aria-pressed="${side === now}" ${tipAttrs(`Align ${side}`, null)}>${icon(ICONS[side])}</button>`).join("");
-}
 
 export type WordMark = "italic" | "underline" | "strike";
 export const WORD_MARKS: readonly { readonly mark: WordMark; readonly label: string }[] = [

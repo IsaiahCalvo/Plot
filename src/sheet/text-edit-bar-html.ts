@@ -2,9 +2,9 @@ import { hasBorder, TEXT_BACKGROUNDS, type TextBackground } from "../document/te
 import { textSizeChoices } from "../document/text-size.ts";
 import { icon } from "../shell/icons.ts";
 import { keyText } from "../shell/keymap.ts";
-import { markButtonsHtml, sideButtonHtml, type WordMark } from "../shell/text-side.ts";
+import { textAlignButtonHtml, type TextAlignFacts } from "../shell/text-align-card.ts";
+import { markButtonsHtml, type WordMark } from "../shell/text-side.ts";
 import { tipAttrs } from "../shell/tooltip.ts";
-import type { TextSide } from "../document/shapes.ts";
 import type { WordMarks } from "../document/word-marks.ts";
 
 /**
@@ -21,8 +21,8 @@ export type TextBarFacts = {
   /** Canvas points (text-size.ts). */
   readonly sizePt: number;
   readonly bold: boolean;
-  /** The side the words keep to. Absent on a turned or lifted line, which has no box to keep to. */
-  readonly side?: TextSide;
+  /** Where the words sit in their box. Absent on a turned or lifted line, which has no box to sit in. */
+  readonly align?: TextAlignFacts;
   readonly marks?: WordMarks;
   /** The words' color, when it is not the outline's. */
   readonly ink?: string;
@@ -62,7 +62,7 @@ export function textBarHtml(facts: TextBarFacts): string {
     select("size", "Text size", sizeOptions(facts.sizePt), off),
     `<button type="button" class="teb-btn${facts.bold ? " is-on" : ""}" data-teb="bold" aria-pressed="${facts.bold}" ${tipAttrs("Bold", keyText("text-bold"), "bottom")} ${off}>${icon("bold")}</button>`,
     markButtonsHtml(facts.marks ?? {}, "teb-btn", (mark) => `data-teb="${mark}" ${off}`),
-    ...(facts.side ? [sideButtonHtml(facts.side, "teb-btn", `data-teb="align" ${off}`)] : []),
+    ...(facts.align ? [textAlignButtonHtml(facts.align, "typing", "teb-btn", `data-teb="align" data-fs-ids="${esc(facts.shapeId)}" ${off}`)] : []),
     `<button type="button" class="fs-swatch teb-swatch" data-teb="ink" data-fs-ids="${esc(facts.shapeId)}" data-fs-color="${esc(ink)}" data-fs-opacity="${alpha}" style="--swatch:${esc(ink)}" ${tipAttrs("Text color", null, "bottom")} ${off}></button>`,
     // With no border the words' color is the only one.
     ...(!facts.background || facts.kind === "text" && !hasBorder(facts.background) ? [] : [`<button type="button" class="fs-swatch teb-swatch" data-teb="color" data-fs-ids="${esc(facts.shapeId)}" data-fs-color="${esc(facts.color)}" data-fs-opacity="${alpha}" style="--swatch:${esc(facts.color)}" ${tipAttrs("Outline color", null, "bottom")} ${off}></button>`]),

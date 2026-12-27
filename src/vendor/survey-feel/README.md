@@ -35,6 +35,10 @@ is the one place Plot reads them, and `src/styles/view-looks.css` draws them on 
 failed, whose fault it is and what to do. `src/shell/load-failure.ts` puts every
 error message through it.
 
+`textAlignGrid.js` (Survey's `src/utils/`) and `TextAlignGrid.css` (its
+`src/components/`) are the nine-spot text alignment card: its words, which rows can
+do something, the arrow keys and the look. `src/shell/text-align-card.ts` draws it.
+
 Home's projects and Library follow Survey's own rules, in the folders they have
 there (KAL-1001): `home/projectNameRules.js` (what a project may be called),
 `home/inviteSendSummary.js` (the words after an invite), `projectAccess/` (who may
