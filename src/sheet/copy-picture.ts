@@ -53,6 +53,7 @@ export async function pdfPagePicture(
   page: Awaited<ReturnType<Awaited<ReturnType<typeof openPicturePdf>>["getPage"]>>,
   part: PagePart = { x0: 0, y0: 0, x1: 1, y1: 1 },
   maxPixels = PICTURE_MAX_PX,
+  type: "image/png" | "image/jpeg" = "image/png",
 ): Promise<{ blob: Blob; width: number; height: number }> {
   const { pdfRenderOptions } = await import("./underlay-raster.ts");
   const base = page.getViewport({ scale: 1 });
@@ -67,7 +68,7 @@ export async function pdfPagePicture(
     context.fillStyle = "#fff";
     context.fillRect(0, 0, size.width, size.height);
     await page.render({ canvasContext: context, canvas, viewport, ...pdfRenderOptions() }).promise;
-    const blob = await new Promise<Blob>((resolve, reject) => canvas.toBlob((result) => result ? resolve(result) : reject(new Error("Plot can't make the picture")), "image/png"));
+    const blob = await new Promise<Blob>((resolve, reject) => canvas.toBlob((result) => result ? resolve(result) : reject(new Error("Plot can't make the picture")), type, 0.9));
     return { blob, width: size.width, height: size.height };
   } finally {
     canvas.width = 0;

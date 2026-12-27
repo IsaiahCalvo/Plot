@@ -58,7 +58,12 @@ export type PdfPageContent = {
    * (an optional content group) for each (pdf-layers.ts).
    */
   readonly layers?: readonly string[];
+  /** What the page marked for the Visio file (`part`): entry i is the `/PP{i}` its `/PlotPart /PP{i} BDC` names. */
+  readonly parts?: readonly PagePartMark[];
 };
+
+/** A Device or a cable pathway whose marks belong together, so Visio gets it as one thing with its own data. */
+export type PagePartMark = { readonly kind: "device" | "pathway"; readonly id: string; /** The added view it is drawn again in, or "" for the page itself. */ readonly view: string };
 
 
 /** The graphics-state name for one fill alpha, so equal alphas share a state. */
@@ -236,6 +241,35 @@ export class PdfPageBuilder {
     if (fade < 1) this.chunks.push("Q");
     this.chunks.push("EMC");
     return this;
+  }
+
+  /** Set for the Visio file only: the page then also marks each Device, pathway and floor plan. The PDF carries none of it. */
+  marksParts = false;
+  /** The added view being drawn, so a Device shown twice on a page stays two things. */
+  partView = "";
+  private readonly partMarks: PagePartMark[] = [];
+
+  /** Draws `paint` as one part of a Device or pathway, which may be drawn in several goes. */
+  part(kind: PagePartMark["kind"], id: string, paint: () => void): this {
+    if (!this.marksParts) {
+      paint();
+      return this;
+    }
+    const known = this.partMarks.findIndex((one) => one.kind === kind && one.id === id && one.view === this.partView);
+    const index = known >= 0 ? known : this.partMarks.push({ kind, id, view: this.partView }) - 1;
+    this.chunks.push(`/PlotPart /PP${index} BDC`);
+    paint();
+    this.chunks.push("EMC");
+    return this;
+  }
+
+  /** Draws the floor plan's own picture: Visio gets it as one picture under the work (visio-ops.ts). */
+  planPicture<T>(paint: () => T): T {
+    if (!this.marksParts) return paint();
+    this.chunks.push("/PlotPlan BMC");
+    const out = paint();
+    this.chunks.push("EMC");
+    return out;
   }
 
   /**
@@ -607,6 +641,7 @@ export class PdfPageBuilder {
       ...(this.alphas.size > 0 ? { alphas: new Map(this.alphas) } : {}),
       ...(this.paperFonts.size > 0 ? { paperFonts: new Set(this.paperFonts) } : {}),
       ...(this.layerIds.length > 0 ? { layers: [...this.layerIds] } : {}),
+      ...(this.partMarks.length > 0 ? { parts: [...this.partMarks] } : {}),
     };
   }
 }

@@ -774,12 +774,12 @@ export function printedTagOverlaps(document: TagDocument, sheet: Sheet, planText
 
 /** A Device's marks on its PDF layer, faded by its Category's and status Layers' opacity (layer-fade.ts). */
 export function inDeviceLayer(page: PdfPageBuilder, device: Device, paint: () => void): void {
-  page.inLayer(deviceInkLayer(device), paint, { fade: deviceFade(page.layerFades, device) });
+  page.part("device", device.id, () => page.inLayer(deviceInkLayer(device), paint, { fade: deviceFade(page.layerFades, device) }));
 }
 
 /** A Device's tag, bubble or leader: the Device's fade times the Tags Layer's. */
 function inTagLayer(page: PdfPageBuilder, device: Device, paint: () => void): void {
-  page.inLayer(deviceInkLayer(device), paint, { fade: tagFade(page.layerFades, device) });
+  page.part("device", device.id, () => page.inLayer(deviceInkLayer(device), paint, { fade: tagFade(page.layerFades, device) }));
 }
 
 /** Every placed Device on a visible layer: its Block figure, then its tag. */

@@ -89,6 +89,19 @@ function paths(section: XmlNode, width: number, height: number): Point[][] {
       }
       append(end);
     } else if (kind === "RelLineTo") append({ x: end.x * width, y: end.y * height });
+    // Visio 2013 and later save curves as shares of the shape's box.
+    else if ((kind === "RelCubBezTo" || kind === "RelQuadBezTo") && start) {
+      const share = (x: string, y: string): Point => ({ x: inches(row, x) * width, y: inches(row, y) * height });
+      const to = share("X", "Y"), a = share("A", "B"), b = share("C", "D");
+      const quad = kind === "RelQuadBezTo";
+      append(...Array.from({ length: 12 }, (_, i) => {
+        const t = (i + 1) / 12, u = 1 - t;
+        const mix = (p: number, q: number, r: number, s: number) => (quad ? u * u * p + 2 * u * t * q + t * t * s : u * u * u * p + 3 * u * u * t * q + 3 * u * t * t * r + t * t * t * s);
+        return { x: mix(start.x, a.x, b.x, to.x), y: mix(start.y, a.y, b.y, to.y) };
+      }));
+    } else if (kind === "RelEllipticalArcTo" && start) {
+      append(...arc(start, { x: end.x * width, y: end.y * height }, { x: inches(row, "A") * width, y: inches(row, "B") * height }, inches(row, "C"), inches(row, "D", 1)));
+    }
   }
   flush();
   return result;
