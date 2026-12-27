@@ -1,9 +1,9 @@
-import { boldWidthIn, fitTextGeom, regularWidthIn, shapeLineIn, SHAPE_TEXT_PAD_X_IN, SHAPE_TEXT_PAD_Y_IN } from "./print-text.ts";
-import { isTextSide, type CalloutGeom, type Shape, type TextFamily, type TextGeom, type TextSide } from "./shapes.ts";
+import { boldWidthIn, fitTextGeom, regularWidthIn, shapeLineIn, shapeTextHeightIn, SHAPE_TEXT_PAD_X_IN, SHAPE_TEXT_PAD_Y_IN, textHugsWords } from "./print-text.ts";
+import { isTextRow, isTextSide, type CalloutGeom, type Shape, type TextFamily, type TextGeom, type TextRow, type TextSide } from "./shapes.ts";
 import type { Sheet } from "./sheet.ts";
 import { requireHex } from "./fill-style.ts";
 import { parseWordMarks, withWordMarks, type WordMarksEdit } from "./word-marks.ts";
-import { textCentered, textRegular, textSizeOf } from "./text-size.ts";
+import { linesTopIn, textCentered, textRegular, textRowOf, textSizeOf } from "./text-size.ts";
 
 /**
  * A Text box's weight, turn, typeface and lean (hub, 2026-11-10: retyping the room names three scans lost,
@@ -19,6 +19,8 @@ export type TextLook = {
   readonly weight?: "bold" | "regular";
   /** Which side of the box the words keep to. One turned line has no box, so it takes none. */
   readonly align?: TextSide;
+  /** Where they sit up and down in it. */
+  readonly valign?: TextRow;
   /** Degrees clockwise. 0 sets a turned line level again. */
   readonly rotDeg?: number;
   /** null: the app's own print face. */
@@ -37,6 +39,7 @@ export function textTurnOf(deg: number): number {
 function cleanLook(look: TextLook): TextLook {
   if (look.weight !== undefined && look.weight !== "bold" && look.weight !== "regular") throw new Error("Text is bold or regular");
   if (look.align !== undefined && !isTextSide(look.align)) throw new Error("Text goes left, center or right");
+  if (look.valign !== undefined && !isTextRow(look.valign)) throw new Error("Text goes top, middle or bottom");
   if (look.family !== undefined && look.family !== null && !TEXT_LOOK_FAMILIES.includes(look.family)) throw new Error(`Pick a typeface: ${TEXT_LOOK_FAMILIES.join(", ")}`);
   if (look.ink) requireHex(look.ink, "text color");
   return { ...look, ...(look.rotDeg !== undefined ? { rotDeg: textTurnOf(look.rotDeg) } : {}) };
@@ -50,21 +53,24 @@ function oneLine(geom: TextGeom, look: TextLook): TextGeom {
   const wordsIn = (regular ? regularWidthIn : boldWidthIn)(text, sizePt);
   const widthIn = wordsIn + SHAPE_TEXT_PAD_X_IN * 2;
   const heightIn = shapeLineIn(sizePt) + SHAPE_TEXT_PAD_Y_IN * 2;
-  // The words stay where they were: a centered box's words start in from its left and down from its top.
-  const centered = textCentered(geom);
-  const origin = centered
-    ? { xIn: geom.origin.xIn + Math.max(0, (geom.widthIn - widthIn) / 2), yIn: geom.origin.yIn + Math.max(0, (geom.heightIn - heightIn) / 2) }
-    : geom.origin;
+  // The words stay where they were: a centered box's words start in from its left, and middle ones down from its top.
+  const origin = {
+    xIn: geom.origin.xIn + (textCentered(geom) ? Math.max(0, (geom.widthIn - widthIn) / 2) : 0),
+    yIn: geom.origin.yIn + linesTopIn(textRowOf(geom), geom.heightIn, shapeLineIn(sizePt)) - SHAPE_TEXT_PAD_Y_IN,
+  };
   return { kind: "text", origin, widthIn: widthIn + 0.01, heightIn, text, sizePt, background: "none", face: regular ? "regular" : "bold", ...parseWordMarks(geom) };
 }
 
 function lookOn<G extends TextGeom | CalloutGeom>(geom: G, look: TextLook): G {
   if (geom.kind === "callout" || (geom.kind === "text" && !geom.face && !(look.rotDeg || look.family))) {
     if (geom.kind === "text" && geom.face) return geom;
-    const { weight: was, align: side, italic: _i, underline: _u, strike: _s, ink: _k, ...rest } = geom;
+    const { weight: was, align: side, valign: row, italic: _i, underline: _u, strike: _s, ink: _k, ...rest } = geom;
     const weight = look.weight === undefined ? was : look.weight === "regular" ? ("regular" as const) : undefined;
     const align = look.align ?? side;
-    return fitTextGeom({ ...rest, ...(weight ? { weight } : {}), ...(align ? { align } : {}), ...withWordMarks(geom, look) }) as G;
+    const valign = look.valign ?? row;
+    // A snug box stays snug when bold or regular breaks its lines elsewhere.
+    const snug = weight !== was && textHugsWords(geom) ? { heightIn: shapeTextHeightIn(geom.text, geom.widthIn, geom.sizePt, weight === "regular") } : {};
+    return fitTextGeom({ ...rest, ...snug, ...(weight ? { weight } : {}), ...(align ? { align } : {}), ...(valign ? { valign } : {}), ...withWordMarks(geom, look) }) as G;
   }
   const text = geom as TextGeom;
   const line = text.face ? text : oneLine(text, look);

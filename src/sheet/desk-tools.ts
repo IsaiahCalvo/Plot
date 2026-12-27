@@ -1421,6 +1421,8 @@ function askShapeTextIn(commit: DrawCommit, sheet: Sheet, onDone: (text: string)
     sizePt: paint.sizePt ?? firstTextSizePt(sheet),
     regular: paint.bold !== true,
     side: paint.align ?? ("left" as const),
+    // A new Text box closes up to its words, so only a Callout has room to move them.
+    ...(kind === "callout" && paint.valign ? { row: paint.valign } : {}),
   };
   setTypedCallout(commit.type === "drawCallout" ? { tip: commit.tip, origin: { xIn: box.xIn, yIn: box.yIn } } : null);
   openTextEditor({ box, seed: "", label: commit.type === "drawCallout" ? "Callout text" : "Text box text", onCommit: onDone });

@@ -5,9 +5,9 @@ import { SHAPE_TEXT_PAD_X_IN, shapeTextHeightIn, widestWordBoxIn } from "./print
 import { cleanDimensionWords, DEFAULT_DIMENSION_STYLE, DIMENSION_WEIGHT_IN } from "./dimension.ts";
 import type { CalloutHead } from "./callout-head.ts";
 import { parseInk } from "./pen-type.ts";
-import { type Arrowheads, defaultHeads, isTextSide, MAX_WEIGHT_IN, MIN_WEIGHT_IN, type HeadStyle, type Point, type Shape, type StrokeStyle } from "./shapes.ts";
+import { type Arrowheads, defaultHeads, isTextRow, isTextSide, MAX_WEIGHT_IN, MIN_WEIGHT_IN, type HeadStyle, type Point, type Shape, type StrokeStyle } from "./shapes.ts";
 import { TEXT_KNOCKOUT_FILL, textBackgroundOf, textBordered } from "./text-background.ts";
-import { TEXT_SIZE_MAX_PT, TEXT_SIZE_MIN_PT, textSideOf } from "./text-size.ts";
+import { TEXT_SIZE_MAX_PT, TEXT_SIZE_MIN_PT, textRowOf, textSideOf } from "./text-size.ts";
 import { parseWordMarks } from "./word-marks.ts";
 
 /**
@@ -20,7 +20,7 @@ type Look = {
   readonly width?: number; readonly opacity?: number; readonly dash?: string; readonly fill?: string; readonly fillOpacity?: number;
   readonly hatch?: string; readonly highlighter?: boolean; readonly ink?: boolean; readonly startHead?: string; readonly endHead?: string;
   readonly midpoint?: Fraction; readonly cloud?: number;
-  readonly fontSize?: number; readonly bold?: boolean; readonly align?: string; readonly border?: string; readonly borderWidth?: number;
+  readonly fontSize?: number; readonly bold?: boolean; readonly align?: string; readonly valign?: string; readonly border?: string; readonly borderWidth?: number;
   readonly lineStep?: number; readonly padding?: number;
   readonly italic?: boolean; readonly underline?: boolean; readonly strike?: boolean;
   /** Pro or Calligraphy, and the share of the width at each point. */
@@ -92,11 +92,13 @@ function wordsLook(shape: Shape, mark: LookedMarkup, inPerPt: number, toPlan: (p
   const words = shape.stroke.color;
   const line = normalizeHex(look.border) ?? words;
   const align = isTextSide(look.align) ? look.align : "left";
+  // Words with no place up and down sit at the top of their box in a walk, centered ones too.
+  const valign = isTextRow(look.valign) ? look.valign : geom.kind === "text" && align === "center" ? "top" as const : undefined;
   const head = CALLOUT_HEADS_IN[look.endHead ?? ""];
   const sized = {
     ...rest, origin, widthIn, heightIn, sizePt, ...(regular ? { weight: "regular" as const } : {}),
     background: look.border ? (look.fill ? "border" as const : "outline" as const) : look.fill ? "white" as const : "none" as const,
-    ...(geom.kind === "text" || align !== "left" ? { align } : {}),
+    ...(geom.kind === "text" || align !== "left" ? { align } : {}), ...(valign ? { valign } : {}),
     ...(geom.kind === "callout" && head ? { head } : {}),
     ...parseWordMarks({ ...look, ink: geom.kind === "callout" || line.toLowerCase() !== words.toLowerCase() ? words : undefined }),
   };
@@ -166,6 +168,8 @@ export function lookOf(shape: Shape, ptPerIn: number): Look | undefined {
     return {
       opacity: stroke.opacity ?? 1, fontSize: round((geom.sizePt / 72) * ptPerIn), lineStep: 1.25, padding: round(SHAPE_TEXT_PAD_X_IN * ptPerIn),
       ...(geom.weight === "regular" ? {} : { bold: true }), ...(textSideOf(geom) === "left" ? {} : { align: textSideOf(geom) }),
+      // Said for every Callout: Survey puts one that says nothing in the middle.
+      ...(geom.kind === "callout" || textRowOf(geom) !== "top" ? { valign: textRowOf(geom) } : {}),
       ...(geom.italic ? { italic: true } : {}), ...(geom.underline ? { underline: true } : {}), ...(geom.strike ? { strike: true } : {}),
       ...(geom.kind === "callout" && geom.head ? { endHead: headName(geom.head) } : {}),
       ...(textBordered(geom) ? { border: stroke.color, borderWidth: round(stroke.weightIn * ptPerIn), ...(stroke.dash.length ? { dash: dashName(stroke.dash) } : {}) } : {}),

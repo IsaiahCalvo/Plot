@@ -1,7 +1,7 @@
 import { haloWidthPt } from "./halo.ts";
-import { boldWidthIn, regularWidthIn, SHAPE_TEXT_LINE_IN, SHAPE_TEXT_PAD_X_IN, SHAPE_TEXT_PAD_Y_IN, SHAPE_TEXT_PT, wrapShapeText } from "./print-text.ts";
+import { boldWidthIn, regularWidthIn, SHAPE_TEXT_LINE_IN, SHAPE_TEXT_PAD_X_IN, SHAPE_TEXT_PT, wrapShapeText } from "./print-text.ts";
 import type { TextGeom } from "./shapes.ts";
-import { lineStartIn, textCentered, textRegular, textSideOf, textSizeOf } from "./text-size.ts";
+import { lineStartIn, linesTopIn, textRegular, textRowOf, textSideOf, textSizeOf } from "./text-size.ts";
 
 export type InkBox = { readonly x0: number; readonly y0: number; readonly x1: number; readonly y1: number };
 
@@ -19,8 +19,7 @@ export function textInkBoxes(geom: TextGeom, haloed = false): InkBox[] {
   const lineIn = (SHAPE_TEXT_LINE_IN * sizePt) / SHAPE_TEXT_PT;
   const sizeIn = sizePt / 72;
   const lines = wrapShapeText(geom.text, Math.max(0, geom.widthIn - SHAPE_TEXT_PAD_X_IN * 2), sizePt, regular);
-  const centered = textCentered(geom);
-  const firstTop = geom.origin.yIn + (centered ? Math.max(SHAPE_TEXT_PAD_Y_IN, (geom.heightIn - lines.length * lineIn) / 2) : SHAPE_TEXT_PAD_Y_IN);
+  const firstTop = geom.origin.yIn + linesTopIn(textRowOf(geom), geom.heightIn, lines.length * lineIn);
   const grow = haloed ? haloWidthPt(sizePt) / 2 / 72 : 0;
   const out: InkBox[] = [];
   lines.forEach((line, index) => {

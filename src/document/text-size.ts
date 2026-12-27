@@ -1,7 +1,7 @@
 import type { Sheet } from "./sheet.ts";
-import type { CalloutGeom, Shape, TextGeom, TextSide } from "./shapes.ts";
+import type { CalloutGeom, Shape, TextGeom, TextRow, TextSide } from "./shapes.ts";
 import { canvasPt, pt11Of, TYPE } from "./paper-tokens.ts";
-import { SHAPE_TEXT_PT, shapeTextHeightIn, textHugsWords, widestWordBoxIn } from "./print-text.ts";
+import { SHAPE_TEXT_PAD_Y_IN, SHAPE_TEXT_PT, shapeTextHeightIn, textHugsWords, widestWordBoxIn } from "./print-text.ts";
 
 /**
  * A Text box or Callout's type size (UI audit 21). A new one from the Text or
@@ -37,7 +37,7 @@ export const TEXT_SIZES_PT11: readonly number[] = [4.5, 5.04, 6.29, 8, 9.96, 12,
 export const TEXT_SIZE_MIN_PT = 3;
 export const TEXT_SIZE_MAX_PT = 72;
 
-type SizedText = Pick<TextGeom, "kind" | "sizePt" | "align" | "face" | "weight"> | Pick<CalloutGeom, "kind" | "sizePt" | "weight" | "align">;
+type SizedText = Pick<TextGeom, "kind" | "sizePt" | "align" | "valign" | "face" | "weight"> | Pick<CalloutGeom, "kind" | "sizePt" | "weight" | "align" | "valign">;
 
 /** The words' size in canvas points. */
 export function textSizeOf(geom: SizedText): number {
@@ -55,7 +55,18 @@ export function lineStartIn(side: TextSide, boxIn: number, lineIn: number, padIn
   return side === "left" ? padIn : Math.max(padIn, side === "center" ? (boxIn - lineIn) / 2 : boxIn - padIn - lineIn);
 }
 
-/** Whether a Text box's words sit in the middle of their box, up and down too. */
+/** Where the words sit up and down. A centered Text box from before `valign` (a closet's tag) keeps the middle. */
+export function textRowOf(geom: SizedText): TextRow {
+  if (geom.kind === "text" && geom.face) return "top";
+  return geom.valign ?? (textCentered(geom) ? "middle" : "top");
+}
+
+/** Where the first of `linesIn` of words starts, from the top of a box `boxIn` tall. Words taller than their box start at its top. */
+export function linesTopIn(row: TextRow, boxIn: number, linesIn: number, padIn: number = SHAPE_TEXT_PAD_Y_IN): number {
+  return row === "top" ? padIn : Math.max(padIn, row === "middle" ? (boxIn - linesIn) / 2 : boxIn - padIn - linesIn);
+}
+
+/** Whether a Text box's words are centered from side to side. */
 export function textCentered(geom: SizedText): boolean {
   if (geom.kind !== "text" || geom.face) return false;
   if (geom.align) return geom.align === "center";
@@ -96,20 +107,17 @@ export function textSizeChoices(current: number | null): { readonly value: strin
   }));
 }
 
-/** One Text box or Callout at a new size: it keeps its side (left or centered), and its height scales with the words. */
+/** One Text box or Callout at a new size: it keeps its side (left or centered), and its box follows the words: a snug one stays snug, one he drew taller is never made shorter. */
 export function sizedTextGeom<G extends TextGeom | CalloutGeom>(geom: G, sizePt: number): G {
   const keepSide = geom.kind === "text" && !geom.face && !geom.align ? { align: textCentered(geom) ? ("center" as const) : ("left" as const) } : {};
   const next = { ...geom, ...keepSide, sizePt };
-  // The box grows and shrinks with its words, and never cuts them.
-  const scaled = (geom.heightIn * sizePt) / textSizeOf(geom);
   // A bigger size never breaks a word in two: the box widens to its longest word (hub, 2026-11-10: BOIL/ER).
   // A centered box (a closet's tag) keeps its middle.
   const wide = geom.kind === "text" && !geom.face ? Math.max(geom.widthIn, widestWordBoxIn(geom.text, sizePt, textRegular(geom))) : geom.widthIn;
   const grew = wide - geom.widthIn;
   const moved = grew > 0 && geom.kind === "text" && textCentered(geom) ? { origin: { xIn: geom.origin.xIn - grew / 2, yIn: geom.origin.yIn } } : {};
   const need = shapeTextHeightIn(geom.text, wide, sizePt, textRegular(geom));
-  // A box Plot sized to its words follows them; one he drew taller keeps its share.
-  const heightIn = geom.kind === "text" && textHugsWords(geom) ? need : Math.max(need, Math.round(scaled * 10000) / 10000);
+  const heightIn = textHugsWords(geom) ? need : Math.max(need, geom.heightIn);
   return { ...next, ...moved, widthIn: wide, heightIn };
 }
 

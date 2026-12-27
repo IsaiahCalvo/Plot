@@ -15,7 +15,7 @@ import { boxTurnCorners, shapeTurnDeg, turnPoint, turnsAsBox, type PolylineGeom,
 import { wordsInk, type WordMarks } from "./word-marks.ts";
 import { parseSymbolPath, symbolMapper } from "./symbols.ts";
 import { textBordered } from "./text-background.ts";
-import { textSideOf, textSizeOf } from "./text-size.ts";
+import { textRowOf, textSideOf, textSizeOf } from "./text-size.ts";
 import { openingMarks } from "./openings.ts";
 import { wallOutline } from "./wall-geometry.ts";
 import type { WallGeom } from "./walls.ts";
@@ -125,7 +125,7 @@ function fillEntities(shape: Shape, ctx: DxfShapeCtx): DxfEntity[] {
 /** Italic, underline and strikethrough, for the MTEXT's own codes. */
 const marksOf = (geom: WordMarks): Pick<WordMarks, "italic" | "underline" | "strike"> => ({ ...(geom.italic ? { italic: true } : {}), ...(geom.underline ? { underline: true } : {}), ...(geom.strike ? { strike: true } : {}) });
 
-/** A Text box's or Callout's words as MTEXT in its box, from the top left (or top center for a closet tag). */
+/** A Text box's or Callout's words as MTEXT, hung from the spot in the box they keep to: its corner, side or middle. */
 function wordsEntities(shape: Shape, ctx: DxfShapeCtx): DxfEntity[] {
   const geom = shape.geom;
   if (geom.kind !== "text" && geom.kind !== "callout") return [];
@@ -144,13 +144,14 @@ function wordsEntities(shape: Shape, ctx: DxfShapeCtx): DxfEntity[] {
   if (!geom.text.trim()) return out;
   const sizeIn = textSizeOf(geom) / 72;
   const side = textSideOf(geom);
+  const row = textRowOf(geom);
   const turn = shapeTurnDeg(shape);
   const rotDeg = turn ? -turn : geom.kind === "text" && geom.rotDeg ? -geom.rotDeg : 0;
-  const level = { xIn: geom.origin.xIn + (side === "center" ? geom.widthIn / 2 : side === "right" ? geom.widthIn - SHAPE_TEXT_PAD_X_IN : SHAPE_TEXT_PAD_X_IN), yIn: geom.origin.yIn + SHAPE_TEXT_PAD_Y_IN };
+  const level = { xIn: geom.origin.xIn + (side === "center" ? geom.widthIn / 2 : side === "right" ? geom.widthIn - SHAPE_TEXT_PAD_X_IN : SHAPE_TEXT_PAD_X_IN), yIn: geom.origin.yIn + (row === "middle" ? geom.heightIn / 2 : row === "bottom" ? geom.heightIn - SHAPE_TEXT_PAD_Y_IN : SHAPE_TEXT_PAD_Y_IN) };
   const at = turn ? turnPoint(level, turn, { xIn: geom.origin.xIn + geom.widthIn / 2, yIn: geom.origin.yIn + geom.heightIn / 2 }) : level;
   // The words' own color, else a Text box's outline color and a Callout's navy (word-marks.ts).
   const color = wordsInk(shape as Shape & { geom: typeof geom });
-  out.push({ layer, color, kind: "mtext", at: ctx.to(at), height: ctx.len(sizeIn * CAP_SHARE), width: ctx.len(Math.max(0.1, geom.widthIn - SHAPE_TEXT_PAD_X_IN * 2)), text: geom.text, ...marksOf(geom), attach: side === "center" ? 2 : side === "right" ? 3 : 1, rotDeg });
+  out.push({ layer, color, kind: "mtext", at: ctx.to(at), height: ctx.len(sizeIn * CAP_SHARE), width: ctx.len(Math.max(0.1, geom.widthIn - SHAPE_TEXT_PAD_X_IN * 2)), text: geom.text, ...marksOf(geom), attach: (row === "middle" ? 3 : row === "bottom" ? 6 : 0) + (side === "center" ? 2 : side === "right" ? 3 : 1), rotDeg });
   return out;
 }
 

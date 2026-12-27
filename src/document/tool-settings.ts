@@ -1,6 +1,6 @@
 import { annotationTools } from "./annotationTools.ts";
 import { asPrinted, onThisPaper } from "./line-weight.ts";
-import { defaultStroke, MAX_WEIGHT_IN, MIN_WEIGHT_IN, type StrokeStyle } from "./shapes.ts";
+import { defaultStroke, isTextRow, MAX_WEIGHT_IN, MIN_WEIGHT_IN, type StrokeStyle, type TextRow } from "./shapes.ts";
 import { parseTextBackground, type TextBackground } from "./text-background.ts";
 import { parseFillStyle, type FillStyle } from "./fill-style.ts";
 import { parseLineEnds, type LineEnds } from "./line-ends.ts";
@@ -50,6 +50,8 @@ export type ToolPaint = WordMarks & {
   readonly bold?: true;
   /** Which side its words keep to. Absent is left. */
   readonly align?: "center" | "right";
+  /** Where they sit up and down. Absent: as `textRowOf` draws a new one. */
+  readonly valign?: TextRow;
   /** What the next Callout's arrow has at its tip. Absent is Filled. */
   readonly head?: Exclude<CalloutHead, "solid">;
   /** The Pen tool's type. Absent is Basic. */
@@ -233,14 +235,14 @@ function cleanPaint(paint: ToolPaint): ToolPaint {
   const fill = parseFillStyle(paint.fill);
   const sizePt = parseTextSize(paint.sizePt);
   const ends = parseLineEnds(paint.ends);
-  return { stroke: { ...stroke, color }, ...(background ? { background } : {}), ...(fill && fill.kind !== "none" ? { fill } : {}), ...(paint.border === "cloud" ? { border: "cloud" as const } : {}), ...(sizePt !== null ? { sizePt } : {}), ...(ends ? { ends } : {}), ...(paint.bold === true ? { bold: true as const } : {}), ...(paint.align === "center" || paint.align === "right" ? { align: paint.align } : {}), ...parseWordMarks(paint), ...ownHead(paint.head), ...ownPen(paint.pen), ...(paint.curve === true ? { curve: true as const } : {}) };
+  return { stroke: { ...stroke, color }, ...(background ? { background } : {}), ...(fill && fill.kind !== "none" ? { fill } : {}), ...(paint.border === "cloud" ? { border: "cloud" as const } : {}), ...(sizePt !== null ? { sizePt } : {}), ...(ends ? { ends } : {}), ...(paint.bold === true ? { bold: true as const } : {}), ...(paint.align === "center" || paint.align === "right" ? { align: paint.align } : {}), ...(isTextRow(paint.valign) ? { valign: paint.valign } : {}), ...parseWordMarks(paint), ...ownHead(paint.head), ...ownPen(paint.pen), ...(paint.curve === true ? { curve: true as const } : {}) };
 }
 
 /** A bad paint record is dropped, never thrown on: old or hand-edited files still load. */
 export function parsePaint(raw: unknown): ToolPaint | null {
   if (!isRecord(raw) || !isRecord(raw.stroke)) return null;
   try {
-    return cleanPaint({ stroke: raw.stroke as StrokeStyle, background: raw.background as TextBackground, fill: raw.fill as FillStyle, border: raw.border as "cloud", sizePt: raw.sizePt as number, ends: raw.ends as LineEnds, bold: raw.bold as true, align: raw.align as "center", italic: raw.italic as true, underline: raw.underline as true, strike: raw.strike as true, ink: raw.ink as string, head: raw.head as "none", pen: raw.pen as "pro", curve: raw.curve as true });
+    return cleanPaint({ stroke: raw.stroke as StrokeStyle, background: raw.background as TextBackground, fill: raw.fill as FillStyle, border: raw.border as "cloud", sizePt: raw.sizePt as number, ends: raw.ends as LineEnds, bold: raw.bold as true, align: raw.align as "center", valign: raw.valign as "top", italic: raw.italic as true, underline: raw.underline as true, strike: raw.strike as true, ink: raw.ink as string, head: raw.head as "none", pen: raw.pen as "pro", curve: raw.curve as true });
   } catch {
     return null;
   }

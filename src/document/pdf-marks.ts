@@ -245,6 +245,8 @@ function parseFreeTextStyle(da: string, ds: string, fallbackSize: number): {
   readonly strokeColor: string;
   readonly underline: boolean;
   readonly strike: boolean;
+  /** Where the words sit up and down in the box: 0 the top, 0.5 the middle, 1 the bottom. */
+  readonly drop: number;
 } {
   const tfMatch = da.match(/\/([^\s/]+)\s+([\d.]+)\s+Tf/);
   const alias = tfMatch?.[1] ?? "";
@@ -293,6 +295,7 @@ function parseFreeTextStyle(da: string, ds: string, fallbackSize: number): {
     strokeColor,
     underline: /text-decoration\s*:[^;]*underline/i.test(ds),
     strike: /text-decoration\s*:[^;]*line-through/i.test(ds),
+    drop: /(?:vertical-align|text-valign)\s*:\s*middle/i.test(ds) ? 0.5 : /(?:vertical-align|text-valign)\s*:\s*bottom/i.test(ds) ? 1 : 0,
   };
 }
 
@@ -379,9 +382,12 @@ function buildFreeTextForm(out: PDFDocument, spec: FreeTextSpec, fontCache: Map<
       firstY !== undefined && lastY !== undefined && lastY < by + pad
         ? Math.max(0, Math.min(by + bh - pad - ascent - firstY, by + pad - lastY))
         : 0;
+    // The bottom keeps the gap under its last line that the top has over its first.
+    const descent = font.heightAtSize(style.fontSize) - ascent;
+    const spare = firstY === undefined || lastY === undefined ? 0 : Math.max(0, lastY - descent - (by + pad) - (by + bh - pad - ascent - firstY));
     commands.push(style.textColor);
     for (const line of layout.lines) {
-      const y = line.y + lift;
+      const y = line.y + lift - spare * style.drop;
       commands.push(`BT /F0 ${fine(style.fontSize)} Tf 1 0 0 1 ${fine(line.x)} ${fine(y)} Tm ${line.encoded.toString()} Tj ET`);
       if (style.underline || style.strike) {
         commands.push(`${fine(style.fontSize / 16)} w ${style.textColor.replace(/\s([rgk]+)$/, (_, op: string) => ` ${op.toUpperCase()}`)}`);

@@ -36,7 +36,7 @@ export type DxfEntity = DxfLook &
     | { readonly kind: "circle"; readonly center: DxfPoint; readonly r: number }
     | { readonly kind: "arc"; readonly center: DxfPoint; readonly r: number; readonly startDeg: number; readonly endDeg: number }
     | { readonly kind: "text"; readonly at: DxfPoint; readonly height: number; readonly text: string; readonly rotDeg?: number; readonly align?: "left" | "center" | "middle" }
-    | { readonly kind: "mtext"; readonly at: DxfPoint; readonly height: number; readonly width: number; readonly text: string; readonly attach: 1 | 2 | 3 | 5; readonly rotDeg?: number; readonly italic?: true; readonly underline?: true; readonly strike?: true }
+    | { readonly kind: "mtext"; readonly at: DxfPoint; readonly height: number; readonly width: number; readonly text: string; /** 1 to 9, from the top left to the bottom right. */ readonly attach: number; readonly rotDeg?: number; readonly italic?: true; readonly underline?: true; readonly strike?: true }
     | { readonly kind: "solid"; readonly points: readonly DxfPoint[] }
     | { readonly kind: "hatch"; readonly rings: readonly (readonly DxfPoint[])[]; readonly pattern?: DxfPattern }
     | { readonly kind: "insert"; readonly block: string; readonly at: DxfPoint; readonly scale: number; readonly rotDeg: number; readonly attribs: readonly DxfAttrib[] }

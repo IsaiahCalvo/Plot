@@ -227,6 +227,8 @@ export type TextGeom = {
   readonly sizePt?: number;
   /** Where the words sit. Absent: centered when it has a size (a closet's tag, "MDF (120)"), else left (text-size.ts `textCentered`). */
   readonly align?: TextSide;
+  /** Up and down in the box. Absent: the middle when centered, else the top (text-size.ts `textRowOf`). */
+  readonly valign?: TextRow;
   /** "regular": a plan note's plain face, as Schneider sets it (UI audit 22). Absent: bold, as every box saved before and a closet's tag. */
   readonly weight?: "regular";
   /**
@@ -245,6 +247,13 @@ export type TextSide = "left" | "center" | "right";
 
 export function isTextSide(value: unknown): value is TextSide {
   return value === "left" || value === "center" || value === "right";
+}
+
+/** Up and down in the box. A job file's `style.valign` has the same three words. */
+export type TextRow = "top" | "middle" | "bottom";
+
+export function isTextRow(value: unknown): value is TextRow {
+  return value === "top" || value === "middle" || value === "bottom";
 }
 
 export type TextFace = "regular" | "bold" | "narrow";
@@ -282,6 +291,8 @@ export type CalloutGeom = {
   readonly weight?: "regular";
   /** Which side of the box the words keep to. Absent: left. */
   readonly align?: TextSide;
+  /** Up and down in the box. Absent: the top. */
+  readonly valign?: TextRow;
   /** What its arrows have at the tip (callout-head.ts). Absent: the filled arrowhead. */
   readonly head?: CalloutHead;
 } & WordMarks;
@@ -1960,6 +1971,7 @@ function parseGeom(value: unknown): ShapeGeom {
         ...(parseTextSize(value.sizePt) !== null ? { sizePt: parseTextSize(value.sizePt) as number } : {}),
         ...(value.weight === "regular" ? { weight: "regular" as const } : {}),
         ...(value.align === "center" || value.align === "right" ? { align: value.align } : {}),
+        ...(isTextRow(value.valign) ? { valign: value.valign } : {}),
         ...(isCalloutHead(value.head) && value.head !== "solid" ? { head: value.head } : {}),
         ...parseWordMarks(value),
       });
@@ -1972,8 +1984,9 @@ function parseGeom(value: unknown): ShapeGeom {
     const rot = face.face && typeof value.rotDeg === "number" && Number.isFinite(value.rotDeg) && value.rotDeg !== 0 ? { rotDeg: value.rotDeg } : {};
     const family = face.face && TEXT_FAMILIES.includes(value.family as TextFamily) ? { family: value.family as TextFamily } : {};
     const align = !face.face && isTextSide(value.align) ? { align: value.align } : {};
+    const valign = !face.face && isTextRow(value.valign) ? { valign: value.valign } : {};
     const weight = !face.face && value.weight === "regular" ? { weight: "regular" as const } : {};
-    return fitTextGeom<TextGeom>({ kind: "text", origin, widthIn, heightIn, text, ...keep, ...sizePt, ...align, ...weight, ...face, ...rot, ...family, ...parseWordMarks(value) });
+    return fitTextGeom<TextGeom>({ kind: "text", origin, widthIn, heightIn, text, ...keep, ...sizePt, ...align, ...valign, ...weight, ...face, ...rot, ...family, ...parseWordMarks(value) });
   }
   if (value.kind === "dimension") {
     return parseDimensionGeom(value);

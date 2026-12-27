@@ -38,7 +38,7 @@ import { boxCorners, linkLines, stickyFigure } from "../document/placed-marks.ts
 import { hasBorder, textBackgroundOf, textBordered } from "../document/text-background.ts";
 import { osmCreditSvg, shapeFillSvg } from "../document/print-fill.ts";
 import { shapesUnderWalls } from "../document/fill-paint.ts";
-import { textCentered, textRegular, textSideOf } from "../document/text-size.ts";
+import { textRegular, textRowOf, textSideOf } from "../document/text-size.ts";
 import { SHAPE_TEXT_COLOR, SHAPE_TEXT_LINE_IN, SHAPE_TEXT_PAD_X_IN, SHAPE_TEXT_PAD_Y_IN, SHAPE_TEXT_PT } from "../document/print-text.ts";
 import {
   bodyInsetIn,
@@ -1331,20 +1331,21 @@ export function renderTextLayerHtml(input: {
       // Words lifted off a page Plot drew (Detach) set as the page set them: its face and ink, from the left, no halo.
       const face = geom.kind === "text" && geom.face ? ` data-face="${geom.face}"${liftedFamily(geom)}` : "";
       const lifted = geom.kind === "text" && geom.face ? `;font-size:${((geom.sizePt ?? 9.75) / 9.75) * 13}px;color:${escapeAttr(wordsInk({ geom, stroke: shape.stroke }))};display:flex;align-items:center${liftedTurn(geom, input.pxPerIn)}` : "";
-      // Its own size (text-size.ts); a closet's tag also sits in the middle of its box.
+      // Its own size (text-size.ts).
       const sized = !lifted && geom.sizePt ? `;font-size:${(geom.sizePt / 9.75) * 13}px` : "";
       // A Text box's words in the colour set on it, as the PDF prints them. Navy is the Sheet's own text ink.
       const ink = wordsInk({ geom, stroke: shape.stroke });
       const inked = !lifted && ink.toLowerCase() !== SHAPE_TEXT_COLOR ? `;color:${escapeAttr(ink)}` : "";
       const side = textSideOf(geom);
-      const tag = lifted || side === "left" ? "" : textCentered(geom) ? ";text-align:center;display:flex;align-items:center;justify-content:center" : `;text-align:${side}`;
+      const sided = lifted || side === "left" ? "" : `;text-align:${side}`;
+      const row = lifted ? "" : ` data-row="${textRowOf(geom)}"`;
       // A Text box turned by its handle turns about its middle, box and words as one (Survey).
       const turned = !lifted && shapeTurnDeg(shape) ? `;transform:rotate(${shapeTurnDeg(shape)}deg)` : "";
       // The words take the outline's opacity, as the PDF prints them (UI audit 21).
       const see = shape.stroke.opacity !== undefined && shape.stroke.opacity < 1 ? ` data-see style="--text-opacity:${shape.stroke.opacity}"` : "";
       // A plan note set regular, as the PDF sets it (UI audit 22).
       const weight = textRegular(geom) ? ` data-weight="regular"` : "";
-      return `<div class="shape-text ${selected.has(shape.id) ? "is-selected" : ""}"${geom.kind === "text" ? " data-plan-words" : ""} data-bg="${textBackgroundOf(geom)}"${drawsCloud(shape) ? " data-cloud" : ""}${face}${weight}${wordMarkAttrs(geom)} data-text-shape="${escapeAttr(shape.id)}" style="left:${geom.origin.xIn * input.pxPerIn}px;top:${geom.origin.yIn * input.pxPerIn}px;width:${geom.widthIn * input.pxPerIn}px;height:${geom.heightIn * input.pxPerIn}px${lifted}${sized}${inked}${tag}${turned}${fadeCss(deskFade(shape.layerId))}">${wordsCloudSvg(shape, input.pxPerIn)}<div class="shape-text-body"${see}>${escapeHtml(geom.text)}</div></div>`;
+      return `<div class="shape-text ${selected.has(shape.id) ? "is-selected" : ""}"${geom.kind === "text" ? " data-plan-words" : ""} data-bg="${textBackgroundOf(geom)}"${drawsCloud(shape) ? " data-cloud" : ""}${face}${row}${weight}${wordMarkAttrs(geom)} data-text-shape="${escapeAttr(shape.id)}" style="left:${geom.origin.xIn * input.pxPerIn}px;top:${geom.origin.yIn * input.pxPerIn}px;width:${geom.widthIn * input.pxPerIn}px;height:${geom.heightIn * input.pxPerIn}px${lifted}${sized}${inked}${sided}${turned}${fadeCss(deskFade(shape.layerId))}">${wordsCloudSvg(shape, input.pxPerIn)}<div class="shape-text-body"${see}>${escapeHtml(geom.text)}</div></div>`;
     })
     .join("");
   return `<div class="text-layer" data-text-layer>${boxes}</div>`;
