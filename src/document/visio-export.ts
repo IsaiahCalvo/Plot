@@ -116,7 +116,7 @@ function textBox(item: TextItem, at: Place): { x: number; y: number; w: number; 
 function textShape(id: number, item: TextItem, at: Place, origin: Pt, member: string): string {
   const box = textBox(item, at);
   // A Tag sits in the middle of its bubble, so it stays there in whatever letters the computer has.
-  const half = item.face === "Arial Narrow" ? box.tight / 2 : 0;
+  const half = item.part !== null && item.face === "Arial Narrow" ? box.tight / 2 : 0;
   return `<Shape ID="${id}" Type="Shape">${cells({
     PinX: box.x + half * Math.cos(item.angle) - origin[0], PinY: box.y + half * Math.sin(item.angle) - origin[1],
     Width: box.w, Height: box.h, LocPinX: half ? box.w / 2 : 0, LocPinY: box.down, Angle: item.angle,
