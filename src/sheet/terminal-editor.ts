@@ -80,6 +80,7 @@ export function sendWiring(edit: WiringEdit, done: string, now = false): boolean
   if (!state || !target || !sender || !canEditWiring()) return false;
   const refused = sender({ type: "editTypicalWiring", typicalId: target.typical.id, edit }, done, true);
   state.note = typeof refused === "string" ? refused : null;
+  state.status = null;
   if (now) renderNow();
   else scheduleRender();
   return typeof refused !== "string";
@@ -173,11 +174,10 @@ export function renderNow(): void {
   }
   const scroll = root.querySelector(".te-left")?.scrollTop ?? 0;
   const edit = canEditWiring();
-  const view = { code: typicalCode(target.typical), spec: target.spec, part: target.part, edit, confirmDelete: state.confirmDelete, savingAs: state.savingAs, libraryParts: currentLibrary().parts ?? [], note: state.status, wholeOpen: state.wholeOpen, trace: state.trace, specsAi: state.specsAi };
+  const view = { code: typicalCode(target.typical), spec: target.spec, part: target.part, edit, confirmDelete: state.confirmDelete, savingAs: state.savingAs, libraryParts: currentLibrary().parts ?? [], note: state.status, refused: state.note, wholeOpen: state.wholeOpen, trace: state.trace, specsAi: state.specsAi };
   const html = `<section class="dialog te-dialog" role="dialog" aria-modal="true" aria-labelledby="te-title">
       <div class="dialog-head te-head"><h2 id="te-title">${esc(`Terminals and specs: ${target.part.label}`)} <span class="te-code num">${esc(view.code)}</span></h2>
         <button type="button" class="p-btn is-icon dialog-x" data-te-close data-te-key="close" aria-label="Close the terminal editor" data-tip="Close">${icon("x", 16)}</button></div>
-      ${state.note ? `<p class="pp-error te-note" role="alert">${icon("warn", 14)}<span>${esc(state.note)}</span></p>` : ""}
       <div class="te-body">${editorBodyHtml(view)}</div>
       ${editorFootHtml(view)}
     </section>`;

@@ -25,6 +25,8 @@ export type EditorView = {
   readonly savingAs: boolean;
   readonly libraryParts: readonly LibraryPart[];
   readonly note: string | null;
+  /** Why the last edit was refused, in words. */
+  readonly refused?: string | null;
   /** The right pane shows the whole wiring diagram instead of this part. */
   readonly wholeOpen: boolean;
   /** The lit circuit on the whole wiring diagram. */

@@ -9,7 +9,7 @@ import { isLockCable } from "../typical-gen/lock-home.ts";
 import { drawOf } from "../part-ratings.ts";
 import type { CableSpec, PartSpec, TypicalSpec } from "../typical-gen/types.ts";
 import { ESTIMATE_MA, mAText, powerBudget, supplyLimitMa } from "./budget.ts";
-import type { Landing, PanelBuild } from "./build.ts";
+import { wetLockVolts, type Landing, type PanelBuild } from "./build.ts";
 import { isIntercomDoor } from "./doors.ts";
 import { MERCURY_1501_ADDRESSES, MERCURY_CONTROLLER, MERCURY_ENCLOSURE_BOARDS, supplyVolts } from "./catalog.ts";
 import { namesListed } from "./hub-groups.ts";
@@ -64,7 +64,10 @@ export function landedSpec(spec: TypicalSpec, landing: Landing, tag: string): Ty
       else if (moved === "aux2") ratings[k.color] = { port: "12V AUX2 output", mA: board.auxMa ?? 0 };
       else if (at && READER_POWER.has(at)) ratings[k.color] = { port: `${port} reader port`, mA: board.readerMa };
       else if (at && AUX.test(at) && /\+/.test(at) && board.auxMa) ratings[k.color] = { port: "12V AUX output", mA: board.auxMa };
-      else if (lock && board.wetLockMa && /red/i.test(k.color)) ratings[k.color] = { port: `${port} lock relay`, mA: board.wetLockMa };
+      else if (lock && board.wetLockMa && /red/i.test(k.color)) {
+        const at24 = board.wetLockMa24 !== undefined && wetLockVolts(landing.door) === 24;
+        ratings[k.color] = { port: `${port} lock relay${at24 ? " at 24 VDC" : ""}`, mA: at24 ? board.wetLockMa24! : board.wetLockMa };
+      }
     }
     return { ...c, home: `To ${tag}`, homeRatings: { ...c.homeRatings, ...ratings } };
   });

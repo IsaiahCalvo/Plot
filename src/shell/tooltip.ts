@@ -51,8 +51,15 @@ const SIDES = new Set(["top", "right", "bottom", "left"]);
 function place(tip: HTMLElement, anchor: HTMLElement): void {
   const asked = anchor.dataset.tipSide ?? (anchor.closest(TIP_BELOW) ? "bottom" : "top");
   const side = (SIDES.has(asked) ? asked : "top") as "top" | "right" | "bottom" | "left";
-  void placeFloating(tip, anchor, { placement: side, gap: GAP_PX[side], margin: 4 });
+  void placeFloating(tip, anchor, { placement: side, gap: GAP_PX[side], margin: 4 }).then(() => {
+    // The bar over a picked mark sits where the mark's own tip would: the tip goes under the mark, never over the bar.
+    const bar = side === "top" ? document.querySelector<HTMLElement>("[data-selection-bar]") : null;
+    if (!bar || bar.contains(anchor) || !overlaps(tip.getBoundingClientRect(), bar.getBoundingClientRect())) return;
+    void placeFloating(tip, anchor, { placement: "bottom", gap: GAP_PX.bottom, margin: 4 });
+  });
 }
+
+const overlaps = (a: DOMRect, b: DOMRect): boolean => a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
 
 /**
  * True when the file banner on screen already says the tip's words. A damaged
@@ -250,6 +257,10 @@ export function bindTooltips(): void {
     pressAt = { x: event.clientX, y: event.clientY };
     // The pressed control keeps the pointer: a move inside it (icon to padding) does not arm its tip again.
     target = event.target instanceof Element ? event.target.closest<HTMLElement>("[data-tip]") : null;
+  }, true);
+  // A drag ends away from its press: what is drawn under the pointer there is no hover either.
+  document.addEventListener("pointerup", (event) => {
+    if (pressAt) pressAt = { x: event.clientX, y: event.clientY };
   }, true);
   document.addEventListener("keydown", (event) => {
     hideTooltip();

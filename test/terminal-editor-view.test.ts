@@ -79,6 +79,13 @@ describe("terminal editor polish", () => {
     expect(editorFootHtml({ ...view(), savingAs: true }).match(/is-primary/g)).toHaveLength(1);
   });
 
+  it("says why an edit was refused in the foot, in the room the saved note uses, so nothing moves", () => {
+    const foot = editorFootHtml({ ...view(), note: "Saved to the library as Strike.", refused: 'Volts in: "abc" is not volts Plot can use.' });
+    expect(foot).toMatch(/<p class="te-status is-refused" role="alert">[\s\S]*is not volts Plot can use\./);
+    expect(foot).not.toContain("Saved to the library");
+    expect(editorBodyHtml({ ...view(), refused: "No." })).not.toContain("No.<");
+  });
+
   it("draws a swatch for a wire color, both halves for a striped one, an outline when unknown", () => {
     expect(swatch("Red")).toContain("background:red");
     expect(swatch("White/Orange")).toContain("linear-gradient(135deg, white 50%, darkorange 50%)");

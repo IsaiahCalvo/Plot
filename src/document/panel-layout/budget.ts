@@ -4,7 +4,7 @@ import { drawOf } from "../part-ratings.ts";
 import type { PartKind, PartSpec, TypicalSpec } from "../typical-gen/types.ts";
 import { deviceField, lockPowerValue } from "../device.ts";
 import type { JobDoor } from "./doors.ts";
-import type { Landing, PanelBuild, PlacedBoard, PlacedSupply } from "./build.ts";
+import { wetLockVolts, type Landing, type PanelBuild, type PlacedBoard, type PlacedSupply } from "./build.ts";
 import { supplyVolts, wetFamily } from "./catalog.ts";
 import { gatewayPartOf, gatewayProductOf, hasGateway, hubChainsPower, isGatewaySpec } from "./wireless.ts";
 import { ESTIMATE_MA } from "./estimates.ts";
@@ -159,9 +159,11 @@ export const onLockSupply = (load: Load): boolean => load.kind === "lock" || loa
 const sum = (loads: readonly Load[]): number => loads.reduce((s, l) => s + l.mA, 0);
 
 function boardRow(board: PlacedBoard, landings: readonly Landing[]): BudgetRow {
-  const mine = landings.filter((l) => l.board === board);
-  const loads = mine.flatMap((l) => doorLoads(l).filter((load) => !load.lockSupply && (load.kind !== "lock" || !l.dryLock)));
   const p = board.product;
+  const mine = landings.filter((l) => l.board === board);
+  // The column reads "Load at 12 VDC", so a lock the relay gives 24 VDC counts for the same power: twice its current.
+  const at12 = (l: Landing, load: Load): Load => (load.kind === "lock" && p.maker === "Verkada" && wetLockVolts(l.door) === 24 ? { ...load, mA: load.mA * 2 } : load);
+  const loads = mine.flatMap((l) => doorLoads(l).filter((load) => !load.lockSupply && (load.kind !== "lock" || !l.dryLock)).map((load) => at12(l, load)));
   // Verkada prints the box's AC input (60 W, 350 W), not a DC total; each door relay is rated on its own (check.ts).
   const capacityMa = null;
   const unratedHubs = mine.filter((l) => l.door.wiring && isGatewaySpec(l.door.wiring) && !gatewayPartOf(l.door.wiring)?.drawMa && ((l.pimBus ?? 1) === 1 || hubChainsPower(l.door.wiring))).length;

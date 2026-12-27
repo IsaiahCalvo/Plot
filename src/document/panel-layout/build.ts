@@ -270,6 +270,12 @@ export const isLock24 = (part: PartSpec): boolean => {
   return !!takes && voltsFit("24", takes) && !voltsFit("12", takes);
 };
 
+/**
+ * The volts a Verkada door's own relay gives its lock: 24 where the lock takes only 24, else 12. The door's voltage
+ * switch picks it (AC62 install guide: "12V locks up to 1A and 24V locks up to 500mA"). H02 said 12VDC to a 24 V strike.
+ */
+export const wetLockVolts = (door: Pick<JobDoor, "wiring">): 12 | 24 => ((door.wiring?.parts ?? []).some((part) => !part.existing && isLock24(part)) ? 24 : 12);
+
 /** A supply the installer sets to 12 or 24 VDC, at 24 (the ACM Series guide p. 2: SW1 OFF; altronix.com AL175ULX: 12 or 24 VDC). */
 const setTo24 = (product: Supply): Supply =>
   product === ALTRONIX_LOCK ? { ...product, voltageSetting: "SW1 OFF (24 VDC)" } : product === ALTRONIX_AL175 ? { ...product, voltageSetting: "24 VDC" } : product;

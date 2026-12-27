@@ -1,4 +1,4 @@
-import type { PanelBuild } from "./build.ts";
+import { wetLockVolts, type PanelBuild } from "./build.ts";
 import { ownLockSupply } from "./budget.ts";
 import { lockText } from "./draw-tables.ts";
 import { batteriesText } from "./standby.ts";
@@ -19,7 +19,13 @@ export function panelNotes(build: PanelBuild, builds: readonly PanelBuild[] = [b
     // A lock on its own supply takes a dry contact (KAL-699 gap 4: Mt Holly's exit devices on their own supplies).
     const locked = builds.flatMap((one) => one.landings).filter((l) => / relay \((wet|dry)\)/.test(lockText(l)));
     const dry = locked.filter((l) => ownLockSupply(l.door));
-    if (locked.length > 0 && dry.length < locked.length) notes.push("Locks are wet: each door port's relay powers its lock at 12 VDC. Set the door's voltage switch to 12VDC.");
+    if (locked.length > 0 && dry.length < locked.length) {
+      const wet = locked.filter((l) => !ownLockSupply(l.door));
+      const at24 = wet.filter((l) => wetLockVolts(l.door) === 24).length;
+      notes.push(at24 === 0 || at24 === wet.length
+        ? `Locks are wet: each door port's relay powers its lock at ${at24 ? 24 : 12} VDC. Set the door's voltage switch to ${at24 ? 24 : 12}VDC.`
+        : "Locks are wet: each door port's relay powers its lock. Set the door's voltage switch to 24VDC where Lock Power says 24 VDC, and to 12VDC at the others.");
+    }
     if (dry.length > 0 && dry.length === locked.length) notes.push("Each lock runs on its own supply at the door, such as an exit device's power supply. Set each door's voltage switch to None: its relay is a dry contact that triggers that supply.");
     else if (dry.length > 0) notes.push("Where Lock Power says dry, the lock runs on its own supply at the door, such as an exit device's power supply. Set that door's voltage switch to None: its relay is a dry contact that triggers that supply.");
     if (build.supplies.length > 0) notes.push(`Maglocks and other locks marked for a lock power supply land on the Altronix lock power supply beside the controller.${fire ? " Its fire alarm input releases them." : ""}`);
