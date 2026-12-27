@@ -1,10 +1,11 @@
 import { readerSwapOnly } from "../door-takeover.ts";
 import { withCatalogRoles } from "../circuit/catalog.ts";
+import { drawOf } from "../part-ratings.ts";
 import type { PartKind, PartSpec, TypicalSpec } from "../typical-gen/types.ts";
 import { deviceField, lockPowerValue } from "../device.ts";
 import type { JobDoor } from "./doors.ts";
 import type { Landing, PanelBuild, PlacedBoard, PlacedSupply } from "./build.ts";
-import { wetFamily } from "./catalog.ts";
+import { supplyVolts, wetFamily } from "./catalog.ts";
 import { gatewayPartOf, gatewayProductOf, hasGateway, hubChainsPower, isGatewaySpec } from "./wireless.ts";
 import { ESTIMATE_MA } from "./estimates.ts";
 import { HUB_CLOSET_PART, hubClosetSupplyName } from "./gateway-supply.ts";
@@ -69,8 +70,9 @@ function powered(part: PartSpec): boolean {
   return part.terminals.some((t) => t.role === "power+" || t.role === "power~") || LOCKS.has(part.kind);
 }
 
-function loadOf(door: string, part: PartSpec): Load | null {
-  const known = part.drawMa;
+function loadOf(door: string, part: PartSpec, volts?: string): Load | null {
+  // What the user entered or the maker prints (part-ratings.ts), at the supply's volts where the maker gives both.
+  const known = part.drawMa ?? drawOf(part, volts);
   const guess = ESTIMATE_MA[part.kind];
   const mA = known ?? guess;
   if (mA === undefined || mA === 0) return null;
@@ -142,8 +144,9 @@ export function doorLoads(landing: Landing): Load[] {
   // A takeover door's REX is the old one, on its own existing power (hub job 161 gap 2; Mt Holly, KAL-699 gap 9: "7 REX").
   const takeover = landing.door.members.some(readerSwapOnly);
   const hubPart = gatewayPartOf(spec);
+  const lockVolts = landing.lockOutput ? supplyVolts(landing.lockOutput.supply.product) : undefined;
   return spec.parts.filter((p) => !(battery && LOCKS.has(p.kind))).filter((p) => !(takeover && p.kind === "rex")).filter((p) => !p.byOthers || LOCKS.has(p.kind)).filter((p) => !(local && p.kind === "exitDevice")).filter(powered)
-    .map((p) => { const load = loadOf(name, p); return load && onSupply.has(p.id) ? { ...load, lockSupply: true as const } : load; })
+    .map((p) => { const load = loadOf(name, p, LOCKS.has(p.kind) || onSupply.has(p.id) ? lockVolts : undefined); return load && onSupply.has(p.id) ? { ...load, lockSupply: true as const } : load; })
     // A gateway the kit feeds 24 VDC draws its 24 VDC figure (build.ts Landing.gatewayVolts).
     .map((load) => (load && gate24 !== undefined && load.what === gatePart?.label ? { ...load, mA: gate24 } : load))
     .map((load) => (load && hubPart && load.what === hubPart.label ? { ...load, hub: true as const } : load))

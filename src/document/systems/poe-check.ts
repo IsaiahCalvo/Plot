@@ -9,14 +9,17 @@ import { homeClosetOf } from "../links/closets.ts";
 import { closetNameIn, type NamedCloset } from "../closets.ts";
 import { jobOwnerFurnishes } from "../owner-furnish.ts";
 import { frontOf, rfisOf, type FrontMatter } from "../front-matter.ts";
+import { boxPoeW, partsRating } from "../gear-ratings.ts";
 
 /**
  * PoE budget per switch (paging-design.md 5f rule 10, lens-design.md 8 rule
  * 13, clock-design.md 4e): the class figure of every PoE Device whose
  * Patching names that switch, against the switch's budget. Plot counts a
  * part's own `poe` figure, the Nyquist IP speaker at 13 W (Class 3) and the
- * Sapling IP clocks by class. The budget is 110 W (TP-Link TL-SG1016PE, an
- * estimate) unless the switch Device's Model says "<n> W".
+ * Sapling IP clocks by class. The budget is the one the user
+ * entered for the switch (its Specs, or the part typed in its closet), else
+ * the known one of its model, else the "<n> W" its Model says. With none of
+ * them it is 110 W (TP-Link TL-SG1016PE, an estimate).
  */
 
 export const DEFAULT_POE_BUDGET_W = 110;
@@ -173,16 +176,16 @@ export function poeChecks(host: SystemHost): SystemFinding[] {
       out.push(owedFinding(system, rule, `Switch ${said} is the owner's, and Plot does not know its PoE budget. It feeds ${fmt(watts)} W of PoE to ${tagList(list)}. The Pending RFI Log asks the owner's IT for it. To check it here, give its model: plot gear set <job> "${unknown}" ${sw} --model <part number>.`, list));
       continue;
     }
-    const budget = Number(wattsIn(named ? deviceField(named, "model") : rack?.words ?? "") ?? DEFAULT_POE_BUDGET_W);
+    const budget = (named ? deviceBudget(host, named) : rack?.watts) ?? DEFAULT_POE_BUDGET_W;
     const pct = (watts / budget) * 100;
-    const words = `Switch ${said} feeds ${fmt(watts)} W of PoE to ${tagList(list)}; its budget is ${fmt(budget, 0)} W${named ? "" : rack && wattsIn(rack.words) ? ` (${rack.model})` : " (Plot's default for a TL-SG1016PE, an estimate)"}.`;
+    const words = `Switch ${said} feeds ${fmt(watts)} W of PoE to ${tagList(list)}; its budget is ${fmt(budget, 0)} W${named ? "" : rack?.watts ? ` (${rack.model})` : " (Plot's default for a TL-SG1016PE, an estimate)"}.`;
     // A drawn rack switch can take a bigger catalog one in its slot: Newmark (hub job 142 gap 3) fixed 428 W with the
     // 600 W JL809A, which the warning never named.
     const bigger = rack?.closet && watts <= BIG_POE_W * 0.8 && rack.model.toUpperCase() !== BIG_POE_MODEL ? ` Or set the 600 W switch in its slot: plot gear set <job> "${rack.closet}" ${sw} --model ${BIG_POE_MODEL}.` : "";
     // A budget Plot only guessed, on a switch the Pending RFI Log already asks about: the answer is owed, so it is a note
     // that passes job check, as the owner's switch above is (blind test set 5 job 02 round 2: an RFI naming PoE and the
     // MDF left "SW-MDF feeds 90 W ... 110 W" failing job check and Issue).
-    const guessed = !named && !(rack && wattsIn(rack.words));
+    const guessed = !named && !rack?.watts;
     if (guessed && (pct > 80) && rfiAsks(host, sw, load.item)) out.push(owedFinding(system, rule, `${words} The Pending RFI Log asks for its real budget.`, list));
     else if (pct > 100) out.push(finding(system, "fail", rule, `${words} Move Blocks to another switch.${bigger}`, list));
     else if (pct > 80) out.push(finding(system, "warn", rule, `${words} Keep it at 80% or less.`, list));
@@ -207,12 +210,12 @@ function rfiAsks(host: SystemHost, name: string, item: Equipment | undefined): b
  */
 function ownersUnknownOf(host: SystemHost, load: SwitchLoad): string | null {
   const rack = rackSwitchWords(host, load.item);
-  if (!(rack && (wattsIn(rack.words) || rack.model.trim()))) return ownersUnknown(host, load.item);
+  if (!(rack && (rack.watts || rack.model.trim()))) return ownersUnknown(host, load.item);
   const doc = host as EquipmentHost;
   const item = load.item;
   if (!item || !rack.assumed || !item.closetId || !jobOwnerFurnishes(doc as never) || !closetSwitchByOthers(doc as never, item.closetId)) return null;
   // Only where Plot's pick would warn: a load it carries passes as before.
-  const budget = Number(wattsIn(rack.words) ?? DEFAULT_POE_BUDGET_W);
+  const budget = rack.watts ?? DEFAULT_POE_BUDGET_W;
   if (load.devices.reduce((sum, d) => sum + poeLoadOf(host, d), 0) <= budget * 0.8) return null;
   return rack.closet ?? (doc.closets ?? []).find((one) => one.id === item.closetId)?.name ?? null;
 }
@@ -232,21 +235,31 @@ function existingClosetSwitch(doc: SystemHost, item: Equipment): boolean {
   return !!item.closetId && !item.deviceId && closetSettingOf(doc as never, item.closetId)?.wall === "existing" && ownerGivesPort(doc as never, item);
 }
 
-const wattsIn = (words: string): string | undefined => /(\d+(?:\.\d+)?)\s*W\b/i.exec(words)?.[1];
+function wattsIn(words: string): number | undefined {
+  const hit = /(\d+(?:\.\d+)?)\s*W\b/i.exec(words);
+  return hit ? Number(hit[1]) : undefined;
+}
+
+/** A switch Block's own budget: its Typical's Specs, else its Model. */
+function deviceBudget(host: SystemHost, device: Device): number | undefined {
+  const model = deviceField(device, "model");
+  return partsRating(typicalOfDevice(host, device)?.wiring?.parts ?? [], "poeBudgetW") ?? wattsIn(model) ?? boxPoeW({ partNumber: model });
+}
 
 /**
  * A closet switch no Device stands for (SW-MDF, SW-2 on the wall): its own typed Model when it has one, else the
  * switch the closet's rack draws for it (JL675A, 370 W PoE; Kent, shared.md S24-4), as G02 and the parts list name it.
  * assumed: the rack's model is Plot's own pick, not one he typed or changed with gear set.
  */
-function rackSwitchWords(host: SystemHost, item: Equipment | undefined): { words: string; model: string; closet?: string; assumed?: boolean } | null {
+function rackSwitchWords(host: SystemHost, item: Equipment | undefined): { watts?: number; model: string; closet?: string; assumed?: boolean } | null {
   const doc = host as SystemHost & { readonly equipment?: readonly Equipment[]; readonly overrides?: unknown };
   if (!item) return null;
   const own = item.model ?? "";
-  if (wattsIn(own)) return { words: own, model: own };
+  const watts = wattsIn(own) ?? boxPoeW({ partNumber: own });
+  if (watts) return { watts, model: own };
   if (item.model || !item.closetId || !("cableTypes" in doc)) return null;
   // Only a switch the closet's rack draws under that tag: a name typed in Patching alone is no rack switch.
   const gear = wallFieldPlan(doc as never).gear.find((one) => one.closet.key === item.closetId);
   const drawn = gear?.rack?.items.find((one) => one.kind === "networkSwitch" && one.tag.toUpperCase() === item.name.toUpperCase());
-  return drawn ? { words: drawn.description, model: drawn.partNumber, closet: gear!.closet.name, assumed: !drawn.hand?.includes("model") && !drawn.typed } : null;
+  return drawn ? { watts: boxPoeW(drawn) ?? wattsIn(drawn.description), model: drawn.partNumber, closet: gear!.closet.name, assumed: !drawn.hand?.includes("model") && !drawn.typed } : null;
 }

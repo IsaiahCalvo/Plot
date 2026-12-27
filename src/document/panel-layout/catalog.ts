@@ -115,6 +115,12 @@ export interface Supply extends Product {
   readonly boardsToo?: boolean;
 }
 
+/** The volts a supply is set to give, from its setting as printed: "12", "12 or 24", or undefined when it isn't known. */
+export function supplyVolts(supply: Pick<Supply, "voltageSetting">): string | undefined {
+  const volts = [...new Set([...(supply.voltageSetting ?? "").matchAll(/(\d+)\s*VDC/g)].map((hit) => Number(hit[1])))].sort((a, b) => a - b);
+  return volts.length ? volts.join(" or ") : undefined;
+}
+
 export interface Enclosure extends Product {
   /** The part number ordered, when it is not the model (LifeSafety Power's built-up numbers). */
   readonly partNumber?: string;

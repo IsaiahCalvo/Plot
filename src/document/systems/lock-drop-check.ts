@@ -2,8 +2,10 @@ import { findCableType } from "../cable-types.ts";
 import { withCatalogRoles } from "../circuit/catalog.ts";
 import { deviceField, lockPowerAtDoor } from "../device.ts";
 import { hasLatchRetraction } from "../panel-layout/budget.ts";
+import { isLock24 } from "../panel-layout/build.ts";
 import { cableRunsOf } from "../set-schedules/cable.ts";
 import type { SetScheduleHost } from "../set-schedules/table.ts";
+import { drawOf } from "../part-ratings.ts";
 import type { PartSpec } from "../typical-gen/types.ts";
 import { voltageDrop } from "./lens-power.ts";
 import { finding, typicalOfDevice, type SystemFinding, type SystemHost } from "./host.ts";
@@ -19,8 +21,9 @@ const LOCK_KINDS = new Set(["lock", "strike", "maglock", "exitDevice"]);
 /** Below this a lock's draw drops too little on any run EDC pulls to matter. */
 const HIGH_MA = 500;
 
-/** The lock's working voltage: 24 when its words say so, else 12 (EDC sets strikes and maglocks to 12 V). */
+/** The lock's working voltage: 24 when its words or its Specs say only that, else 12 (EDC sets strikes and maglocks to 12 V). */
 function lockVolts(part: PartSpec): 12 | 24 {
+  if (isLock24(part)) return 24;
   return /\b24\s?V(DC)?\b/i.test(`${part.keyText ?? ""} ${part.productId ?? ""} ${part.label}`) ? 24 : 12;
 }
 
@@ -61,14 +64,15 @@ export function lockDropChecks(host: SystemHost): SystemFinding[] {
         const role = part?.terminals.find((t) => t.name === to.terminal)?.role;
         return role ? (/^power/.test(role) ? part : undefined) : homeRole && /^source/.test(homeRole) ? part : undefined;
       })
-      .find((part) => part && LOCK_KINDS.has(part.kind) && (part.drawMa ?? 0) >= HIGH_MA);
+      .find((part) => part && LOCK_KINDS.has(part.kind) && (drawOf(part, `${lockVolts(part)}`) ?? 0) >= HIGH_MA);
     if (!lock) continue;
     const volts = lockVolts(lock);
+    const drawMa = drawOf(lock, `${volts}`)!;
     const gauge = gaugeOf(host, run.code);
-    const drop = voltageDrop(lock.drawMa! / 1000, run.feet, gauge);
+    const drop = voltageDrop(drawMa / 1000, run.feet, gauge);
     if (drop <= volts * 0.1) continue;
     const at = Math.round((volts - drop) * 10) / 10;
-    out.push(finding("access", "warn", "lockdrop", `${device.name}'s ${run.code} runs ${run.feet} ft of ${gauge} AWG to a ${lock.drawMa} mA ${lock.label.toLowerCase()}: it drops ${Math.round(drop * 10) / 10} V, so the lock sees ${at} V of its ${volts} V. Put a lock power supply at the door${/QEL/i.test(`${lock.productId} ${lock.keyText ?? ""}`) ? " (Von Duprin PS914 with 900-2RS for a QEL)" : ""}, or run a heavier pair.`, [device]));
+    out.push(finding("access", "warn", "lockdrop", `${device.name}'s ${run.code} runs ${run.feet} ft of ${gauge} AWG to a ${drawMa} mA ${lock.label.toLowerCase()}: it drops ${Math.round(drop * 10) / 10} V, so the lock sees ${at} V of its ${volts} V. Put a lock power supply at the door${/QEL/i.test(`${lock.productId} ${lock.keyText ?? ""}`) ? " (Von Duprin PS914 with 900-2RS for a QEL)" : ""}, or run a heavier pair.`, [device]));
   }
   return out;
 }

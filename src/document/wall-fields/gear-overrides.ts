@@ -37,11 +37,15 @@ export type TypedModel = {
   readonly units?: number;
   /** Its draw at 120 VAC from the maker's sheet, for the closet's power tables. */
   readonly amps?: number;
+  /** A switch's PoE budget in watts, from its maker's sheet: the PoE check counts against it. */
+  readonly poeW?: number;
+  /** What a recorder holds, usable TB: the recorder storage check counts against it. */
+  readonly storageTb?: number;
 };
 export type ModelPick = { readonly id: string } | TypedModel;
 
 /** Limits on a typed model, so a slip never draws a box off the sheet. */
-export const TYPED_LIMITS = { part: 80, maker: 40, description: 60, minIn: 1, maxIn: 96, maxUnits: 12, maxAmps: 80 } as const;
+export const TYPED_LIMITS = { part: 80, maker: 40, description: 60, minIn: 1, maxIn: 96, maxUnits: 12, maxAmps: 80, maxPoeW: 10000, maxTb: 10000 } as const;
 /** A box he added: its catalog id, and the tag he gave it (else Plot numbers it). */
 export type AddedBox = { readonly id: string; readonly tag?: string };
 export type WallOffset = { readonly dxIn: number; readonly dyIn: number };
@@ -75,9 +79,10 @@ export function isModelPick(value: unknown): value is ModelPick {
   if (typeof v.partNumber !== "string" || v.partNumber.trim() === "" || v.partNumber.length > TYPED_LIMITS.part) return false;
   const words = (one: unknown, most: number) => one === undefined || (typeof one === "string" && one.length <= most);
   const inches = (one: unknown) => one === undefined || (typeof one === "number" && Number.isFinite(one) && one >= TYPED_LIMITS.minIn && one <= TYPED_LIMITS.maxIn);
+  const over = (one: unknown, most: number) => one === undefined || (typeof one === "number" && Number.isFinite(one) && one > 0 && one <= most);
   const units = v.units === undefined || (typeof v.units === "number" && Number.isInteger(v.units) && v.units >= 1 && v.units <= TYPED_LIMITS.maxUnits);
   const amps = v.amps === undefined || (typeof v.amps === "number" && Number.isFinite(v.amps) && v.amps >= 0 && v.amps <= TYPED_LIMITS.maxAmps);
-  return words(v.maker, TYPED_LIMITS.maker) && words(v.description, TYPED_LIMITS.description) && inches(v.widthIn) && inches(v.heightIn) && inches(v.depthIn) && words(v.front, 120) && words(v.rear, 120) && units && amps;
+  return words(v.maker, TYPED_LIMITS.maker) && words(v.description, TYPED_LIMITS.description) && inches(v.widthIn) && inches(v.heightIn) && inches(v.depthIn) && words(v.front, 120) && words(v.rear, 120) && units && amps && over(v.poeW, TYPED_LIMITS.maxPoeW) && over(v.storageTb, TYPED_LIMITS.maxTb);
 }
 
 export function isWallOffset(value: unknown): value is WallOffset {
