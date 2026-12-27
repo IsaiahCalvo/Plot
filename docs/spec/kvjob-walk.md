@@ -38,18 +38,28 @@ optional `media/*` and `library.json`. Plot reads `package.json` and the page PD
       else the one name that differs only by case or a plural s; else the one Category an
       everyday word means (`suiteCategoryNames` in `field-changes.ts`): Network drop, Data drop,
       Drop, Data or Network outlet for Data outlets; CCTV, CCTV camera or Cam for Cameras; Card
-      reader or Access control door for Doors; Access point or Wireless access point for WAPs.
+      reader or Access control door for Doors; Access point or Wireless access point for WAPs;
+      Speaker, Horn or IP speaker for Paging.
       Two that fit are no match.
     - **Block**: the one whose library id is `typeEntryId`; else the one named `typeName` in the
       Category; else, with no `typeName`, the Category's only Block.
     - Walkthru has no Category Types, so its items carry `categoryName` only. When the walk
-      doesn't settle the Block, the Category starts on the Block picked for it last time on this
-      computer, else on its plain Block (`plainBlocks`: Cameras C, Doors the Access Control Door
-      (D), or the Card reader (CR) when the walk says Card reader, Data outlets the Data outlet). A bare "Door" is a D
+      doesn't settle the Block, the Category starts on the Block picked for it last time
+      (the company's pick, else this computer's), else on its plain Block (`plainBlocks`: Cameras C, Doors the Access Control Door
+      (D), or the Card reader (CR) when the walk says Card reader, Data outlets the Data outlet, Paging the
+      ceiling speaker (SPK), or HRN and IPS when the walk says Horn or IP speaker). A bare "Door" is a D
       because it is a door on the door schedule with no Typical: a CR brings the full card reader Typical. The review lists each such Category with a menu of Blocks, marked "Picked for you",
       and the designer may change it or pick Leave out. A Category with no such Block starts on
       Leave out. On the command line, `--block "Camera=Verkada CD43"` picks and `--block
       "Camera="` leaves out.
+    - **Typical** (KAL-1011, `src/document/walk-typicals.ts`): the review lists every Category that comes in once, also
+      one the walk settles by itself, with the Typicals of its kind: the Block's own first, then the job's, then the
+      library's. The one picked goes on every Device of the Category, and comes in from the library when the job lacks it.
+      On the command line, `--typical "Card reader=A7"`. Another Block picked takes the Typical pick away.
+    - **Kept picks** (`src/suite/company-picks.ts`): on Import, what the designer picked goes to the company
+      (`plot_category_picks` in the shared database: Category, Block id, Typical library id), and the company's picks
+      come before the computer's own. A Block or Typical only one job has isn't offered in the next. With no company, no
+      account or no internet, the picks stay on the computer.
     - The Device remembers the walk's Category name (`Device.walkCategory`, with the Category it
       landed in). Plot's own `.kvjob` writes it as `library.aliases: ["Network drop"]` when it is
       not the Category's name, so Survey can match its Template by either. A Device added in Plot

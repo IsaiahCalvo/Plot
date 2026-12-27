@@ -1,4 +1,5 @@
 import { leftOutWords, newMediaWords, type WalkChoice, type WalkPlan } from "../document/walk-import.ts";
+import type { WalkTypicalRow } from "../document/walk-typicals.ts";
 import { closetsWords } from "../document/walk-closets.ts";
 import { mediaSort, mediaWords } from "../document/walk-media.ts";
 import { followReviewLock } from "./review-lock.ts";
@@ -33,36 +34,59 @@ function optionsHtml(choices: readonly WalkChoice[], blockId: string | undefined
   }).join("");
 }
 
+/** A few Tags to know a Category by, not all sixteen of them. */
+const someTags = (tags: readonly string[]): string => (tags.length > 6 ? `${tags.slice(0, 5).join(", ")} and ${tags.length - 5} more` : tags.join(", "));
+
+const auto = (on: boolean | undefined): string => (on ? `<span class="wr-auto">Picked for you</span>` : "");
+
+/** The Typicals to pick from: the Block's own first, then the job's, then the library's. */
+function typicalSelect(row: WalkTypicalRow, id: string): string {
+  const option = (value: string, words: string, on: boolean) => `<option value="${escapeHtml(value)}"${on ? " selected" : ""}>${escapeHtml(words)}</option>`;
+  const inGroup = (label: string, list: readonly WalkTypicalRow["choices"][number][]) => (list.length ? `<optgroup label="${label}">${list.map((one) => option(one.id, one.label, one.id === row.typicalId)).join("")}</optgroup>` : "");
+  return `<select id="${id}" class="p-input ir-pick" data-wr-typical="${escapeHtml(row.category)}" aria-label="Typical for ${escapeHtml(row.category)}">${option("", row.own ? `${row.own} (Block's)` : "No Typical yet", !row.typicalId)}${inGroup("In this job", row.choices.filter((one) => one.inJob))}${inGroup("From the library", row.choices.filter((one) => !one.inJob))}</select>`;
+}
+
 /**
- * One row for each Category with a Block to pick: Walkthru has no Category Types, so a Category may have several
- * Blocks here. It starts on the Block Plot would use, marked as picked for the designer; one with none is left out.
+ * One row for each Category: the Block it comes in as, and the Typical all its devices take (KAL-1011). Walkthru has
+ * no Category Types, so a Category may have several Blocks here. It starts on the Block Plot would use, marked as
+ * picked for the designer; one with none is left out. A Category with one Block only shows its name.
  *
  * Rows always stay in their original order inside one list so picking a Block for one Category never shifts the
  * remaining pickers (#569). When any Category has a Block picked, the heading switches from "Not in this job" to
  * "Block for each Category" so it never reads "Not in this job 0" (#550).
  */
 function pickGroup(plan: WalkPlan): string {
-  if (plan.notInJob.length === 0) return "";
+  const typicals = new Map((plan.typicals ?? []).map((one) => [one.category, one]));
+  const settled = [...typicals.values()].filter((one) => !plan.notInJob.some((row) => row.category === one.category));
+  if (plan.notInJob.length + settled.length === 0) return "";
+  const line = (index: number, what: string, block: string, typical: WalkTypicalRow | undefined): string =>
+    `<li class="wr-li wr-pick"><span class="ir-why">${what}</span>${block}${typical ? typicalSelect(typical, `wr-typical-${index}`) : typicals.size ? `<span class="wr-none" aria-hidden="true"></span>` : ""}</li>`;
   const row = (one: WalkPlan["notInJob"][number], index: number): string => {
-    const tags = one.blockId || !one.tags.length ? "" : `: ${one.tags.join(", ")}`;
+    const typical = typicals.get(one.category);
+    const tags = one.blockId || !one.tags.length ? "" : `: ${someTags(one.tags)}`;
     const count = one.blockId ? one.total : one.count;
-    const what = `${count ? `${count} × ` : ""}${escapeHtml(one.category)}${escapeHtml(tags)}${one.blockId && one.auto ? `<span class="wr-auto">Picked for you</span>` : ""}`;
-    return `<li class="wr-li wr-pick"><label class="ir-why" for="wr-pick-${index}">${what}</label><select id="wr-pick-${index}" class="p-input ir-pick" data-wr-pick="${escapeHtml(one.category)}" aria-label="Block for ${escapeHtml(one.category)}"${one.choices.length ? "" : " disabled"}><option value="">Leave out</option>${optionsHtml(one.choices, one.blockId)}</select></li>`;
+    const what = `<label for="wr-pick-${index}">${count ? `${count} × ` : ""}${escapeHtml(one.category)}${escapeHtml(tags)}</label>${auto(Boolean(one.blockId) && (one.auto || typical?.auto))}`;
+    return line(index, what, `<select id="wr-pick-${index}" class="p-input ir-pick" data-wr-pick="${escapeHtml(one.category)}" aria-label="Block for ${escapeHtml(one.category)}"><option value="">Leave out</option>${optionsHtml(one.choices, one.blockId)}</select>`, typical);
   };
+  const settledRow = (one: WalkTypicalRow, index: number): string =>
+    line(plan.notInJob.length + index, `${one.total} × ${escapeHtml(one.category)}${auto(one.auto)}`, `<span class="wr-block">${escapeHtml(one.block)}</span>`, one);
   const left = plan.notInJob.filter((one) => !one.blockId);
-  const pickedCount = plan.notInJob.length - left.length;
+  const pickedCount = plan.notInJob.length - left.length + settled.length;
   const leftDevices = left.reduce((sum, one) => sum + one.count, 0);
-  const title = pickedCount === 0 ? "Not in this job" : "Block for each Category";
-  const count = pickedCount === 0 ? leftDevices : plan.notInJob.length;
+  const title = pickedCount === 0 ? "Not in this job" : typicals.size ? "Block and Typical for each Category" : "Block for each Category";
+  const count = pickedCount === 0 ? leftDevices : plan.notInJob.length + settled.length;
   const leftNote = pickedCount > 0 && leftDevices > 0
     ? ` ${leftDevices} ${leftDevices === 1 ? "device is" : "devices are"} still left out.`
     : "";
-  const hint = `<p class="wr-hint">Pick a Block to bring a Category in, or leave it out.${leftNote}</p>`;
+  const words = [
+    ...(plan.notInJob.length ? ["Pick a Block to bring a Category in, or leave it out."] : []),
+    ...(typicals.size ? ["Every device in the Category gets the Typical you pick."] : []),
+  ].join(" ");
   return `
     <section class="ir-group">
       <h3>${title} <span class="num">${count}</span></h3>
-      ${hint}
-      <ul class="ir-rows">${plan.notInJob.map((one, index) => row(one, index)).join("")}</ul>
+      <p class="wr-hint">${words}${leftNote}</p>
+      <ul class="ir-rows">${plan.notInJob.map(row).join("")}${settled.map(settledRow).join("")}</ul>
     </section>`;
 }
 
@@ -180,7 +204,7 @@ export function walkReviewStart(plan: WalkPlan): string {
   return tick ? fieldOf("tick", tick.id) : notNow;
 }
 
-const fieldOf = (kind: "pick" | "tick", value: string): string => `[data-wr-${kind}="${value.replaceAll("\\", "\\\\").replaceAll('"', '\\"')}"]`;
+const fieldOf = (kind: "pick" | "typical" | "tick", value: string): string => `[data-wr-${kind}="${value.replaceAll("\\", "\\\\").replaceAll('"', '\\"')}"]`;
 
 export function closeWalkReview(): void {
   mounted?.remove();
@@ -195,6 +219,7 @@ export function openWalkReview(input: {
   newDocumentIn?: string;
   onImport: () => Promise<void>;
   onPick?: (category: string, blockId: string) => Promise<void>;
+  onTypical?: (category: string, typicalId: string) => Promise<void>;
   onTick?: (id: string, on: boolean) => Promise<void>;
   onClose: () => void;
   onError: (error: unknown) => void;
@@ -210,6 +235,7 @@ export function openWalkReview(input: {
   if (list) list.scrollTop = scroll;
   const go = root.querySelector<HTMLButtonElement>("[data-wr-import]");
   const selects = root.querySelectorAll<HTMLSelectElement>("[data-wr-pick]");
+  const typicals = root.querySelectorAll<HTMLSelectElement>("[data-wr-typical]");
   const dismiss = (): void => {
     if (mounted !== root || go?.getAttribute("aria-busy") === "true") return;
     closeWalkReview();
@@ -223,7 +249,7 @@ export function openWalkReview(input: {
     if (!run) return;
     answered = field;
     if (go) go.disabled = true;
-    [...selects, ...ticks].forEach((field) => { field.disabled = true; });
+    [...selects, ...typicals, ...ticks].forEach((field) => { field.disabled = true; });
     void run.catch((error) => {
       if (mounted !== root) return;
       dismiss();
@@ -231,6 +257,7 @@ export function openWalkReview(input: {
     });
   };
   selects.forEach((select) => select.addEventListener("change", () => answer(fieldOf("pick", select.dataset.wrPick ?? ""), input.onPick?.(select.dataset.wrPick ?? "", select.value))));
+  typicals.forEach((select) => select.addEventListener("change", () => answer(fieldOf("typical", select.dataset.wrTypical ?? ""), input.onTypical?.(select.dataset.wrTypical ?? "", select.value))));
   ticks.forEach((tick) => tick.addEventListener("change", () => answer(fieldOf("tick", tick.dataset.wrTick ?? ""), input.onTick?.(tick.dataset.wrTick ?? "", tick.checked))));
   go?.addEventListener("click", () => {
     if (go?.getAttribute("aria-busy") === "true") return;

@@ -59,6 +59,9 @@ import { kvjobZip } from "../document/kvjob.ts";
 import { acceptActions, fieldSuggestions, fieldSummaryLine, readFieldPackage } from "../document/field-changes.ts";
 import { planWalkImport, readWalkFile, walkCategoryWords } from "../document/walk-import.ts";
 import { walkPageTurns } from "../document/walk-page.ts";
+import { builtinTypicalsLibrary } from "../document/typicals-builtin.ts";
+import { libraryIdOf } from "../document/typicals-library.ts";
+import { typicalCode } from "../document/typicals.ts";
 import { withPlanRoomsCli } from "./plan-rooms-cli.ts";
 import { read, write, type Command, type Ctx } from "./command-types.ts";
 import { libraryCopySteps } from "./library.ts";
@@ -261,8 +264,8 @@ export const JOB_COMMANDS: Command[] = [
   },
   {
     name: "job import-kvjob",
-    usage: "plot job import-kvjob <job> <file.kvjob> [--block <Category>=<Block>]... [--dry-run]",
-    summary: "Bring pages and Blocks from a Plot or Walkthru job file (.kvjob) into this job. Each walk page becomes a new plan Sheet in Section B with that page's PDF under it, and its Building, Wing and floor. Each Node with a Category becomes a Device at its spot, keeping its shared id, Tag (a blank or taken Tag gets Plot's next one, and the reply says so), Wing and Location. Its Category is found by library id, by name (case and a plural s aside), or by an everyday name for it (CCTV, Card reader, Access point, Network drop); its Block by library id or exact Category Type name. Walkthru has no Category Types, so a Category with no Type starts on its plain Block (Camera C, Door CR, Data outlet). A Node whose Category is a closet's (MDF, IDF, IT closet, Network room) or whose name is one (IDF 2) becomes a closet with its tag on the same spot, listed under closets. Each Category with a Block to pick is listed under notInJob with the Blocks you may pick for it (blocks), the Block Plot used (block, with auto when Plot picked it) and how many are left out (count): --block \"Camera=Verkada CD43\" places that Category's Nodes as that Block, and --block \"Camera=\" leaves them out (repeat it, one a Category). A Category with no Block here is left out until you pick one. A Node whose shared id is already on a Device is not added again (alreadyHere), and a page imported before keeps its Sheet, so a second import of the same file adds nothing. When the walk comes again with a Node moved, renamed, or with a new Location or note, that is listed under changes: taken when this job still says what the walk last sent, left alone when it was changed here since (plot job field-changes takes one of those). A Device or page deleted here stays out (deletedHere); one gone from the walk stays in the job (goneFromWalk). Walkthru marks stay in Walkthru. All in one undo step; --dry-run lists what would happen and writes nothing. Use a path inside the Plot jobs root or an absolute path the server can read. Format in docs/spec/kvjob-walk.md.",
+    usage: "plot job import-kvjob <job> <file.kvjob> [--block <Category>=<Block>]... [--typical <Category>=<Typical>]... [--dry-run]",
+    summary: "Bring pages and Blocks from a Plot or Walkthru job file (.kvjob) into this job. Each walk page becomes a new plan Sheet in Section B with that page's PDF under it, and its Building, Wing and floor. Each Node with a Category becomes a Device at its spot, keeping its shared id, Tag (a blank or taken Tag gets Plot's next one, and the reply says so), Wing and Location. Its Category is found by library id, by name (case and a plural s aside), or by an everyday name for it (CCTV, Card reader, Access point, Network drop, Speaker); its Block by library id or exact Category Type name. Walkthru has no Category Types, so a Category with no Type starts on its plain Block (Camera C, Door D, Card reader CR, Data outlet, Speaker SPK). A Node whose Category is a closet's (MDF, IDF, IT closet, Network room) or whose name is one (IDF 2) becomes a closet with its tag on the same spot, listed under closets. Each Category with a Block to pick is listed under notInJob with the Blocks you may pick for it (blocks), the Block Plot used (block, with auto when Plot picked it) and how many are left out (count): --block \"Camera=Verkada CD43\" places that Category's Nodes as that Block, and --block \"Camera=\" leaves them out (repeat it, one a Category). A Category with no Block here is left out until you pick one. Each Category that comes in is listed once under typicals with the Typical its Devices take, the Block's own to start: --typical \"Card reader=A7\" gives every one of them that Typical, copied from the library when the job lacks it. A Node whose shared id is already on a Device is not added again (alreadyHere), and a page imported before keeps its Sheet, so a second import of the same file adds nothing. When the walk comes again with a Node moved, renamed, or with a new Location or note, that is listed under changes: taken when this job still says what the walk last sent, left alone when it was changed here since (plot job field-changes takes one of those). A Device or page deleted here stays out (deletedHere); one gone from the walk stays in the job (goneFromWalk). Walkthru marks stay in Walkthru. All in one undo step; --dry-run lists what would happen and writes nothing. Use a path inside the Plot jobs root or an absolute path the server can read. Format in docs/spec/kvjob-walk.md.",
     run: async (ctx, args) => {
       const ref = arg(args, 1, "the job file Plot or Walkthru wrote (.kvjob)");
       const file = path.isAbsolute(ref) ? ref : resolveUnderRoot(ctx.root, ref);
@@ -281,12 +284,25 @@ export const JOB_COMMANDS: Command[] = [
         const ref = pair.slice(at + 1).trim();
         picks[pair.slice(0, at).trim()] = ref ? findBlockRef(document, ref).id : "";
       }
-      const plan = await planWalkImport(document, walk, picks);
+      const typicals: Record<string, string> = {};
+      const library = builtinTypicalsLibrary();
+      for (const pair of flags(args, "typical")) {
+        const at = pair.lastIndexOf("=");
+        if (at <= 0) throw new ArgsError(`--typical wants a Category and a Typical, as "Card reader=A7", not "${pair}".`);
+        const code = pair.slice(at + 1).trim().toUpperCase();
+        const found = document.typicals.find((one) => typicalCode(one).toUpperCase() === code) ?? library.typicals.find((one) => typicalCode(one).toUpperCase() === code);
+        if (code && !found) throw new ArgsError(`There is no Typical ${pair.slice(at + 1).trim()} in this job or the library.`);
+        typicals[pair.slice(0, at).trim()] = found ? libraryIdOf(found) : "";
+      }
+      const plan = await planWalkImport(document, walk, picks, { typicals });
       const inWalk = new Set((walk.pkg.items ?? []).map(walkCategoryWords));
-      const unknown = Object.keys(picks).filter((category) => !inWalk.has(category));
+      const unknown = [...Object.keys(picks), ...Object.keys(typicals)].filter((category) => !inWalk.has(category));
       if (unknown.length) throw new ArgsError(`This walk has no Category ${unknown.map((one) => `"${one}"`).join(", ")}. Pick for one listed under notInJob.`);
       const wrong = plan.notInJob.find((one) => picks[one.category] && one.blockId !== picks[one.category]);
       if (wrong) throw new ArgsError(`Pick one of ${wrong.category}'s Blocks for it: ${wrong.choices.map((one) => one.name).join(", ")}.`);
+      const row = (category: string) => plan.typicals?.find((one) => one.category === category);
+      const unfit = Object.keys(typicals).find((category) => typicals[category] && typicals[category] !== row(category)?.ownId && row(category)?.typicalId !== typicals[category]);
+      if (unfit) throw new ArgsError(row(unfit) ? `That Typical doesn't fit ${unfit}, which comes in as ${row(unfit)!.block}. Pick one of its kind, such as ${row(unfit)!.choices.slice(0, 3).map((one) => one.label.split(",")[0]).join(", ")}.` : `No ${unfit} comes in, so there is nothing to give a Typical.`);
       const byBlock = Object.fromEntries(plan.byBlock.map((one) => [one.block, one.count]));
       const summary = {
         from: walk.pkg.sourceApp,
@@ -297,6 +313,7 @@ export const JOB_COMMANDS: Command[] = [
         devices: plan.devices.length,
         byBlock,
         notInJob: plan.notInJob.map(({ choices, blockId: _id, total: _total, ...one }) => ({ ...one, blocks: choices.map((choice) => choice.name) })),
+        ...(plan.typicals ? { typicals: plan.typicals.map((one) => ({ category: one.category, devices: one.total, block: one.block, typical: one.typical ?? one.own ?? "" })) } : {}),
         alreadyHere: plan.alreadyHere,
         ...(plan.changes ? { changes: plan.changes.map(({ words, ticked, why }) => ({ words, taken: ticked, ...(why ? { why } : {}) })) } : {}),
         ...(plan.deletedHere ? { deletedHere: plan.deletedHere.map((one) => one.words) } : {}),
