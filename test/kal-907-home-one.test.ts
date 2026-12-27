@@ -158,7 +158,7 @@ describe("Shared by me and Shared with me, from the Kal Voe projects' roles", ()
 describe("the tab strip, the head and the search are Survey's", () => {
   it("draws the tab strip 32px tall, on Home and in a job alike", () => {
     // Round 5 (P3): Survey's 32px tab and its 1px line.
-    expect(tokens).toContain("--h-top-bar: 33px;");
+    expect(tokens).toContain("--h-top-bar: calc(var(--kv-size-tab-strip) + 1px);");
     expect(tokens).not.toContain("--h-top-bar: 36px;");
   });
 

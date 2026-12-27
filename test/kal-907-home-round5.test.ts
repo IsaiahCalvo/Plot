@@ -7,7 +7,7 @@ import { accountInitials, accountMenuHtml, accountName, homeNavHtml, orderedHome
 import { setProjectTeam, teamHtml } from "../src/shell/home-docs.ts";
 import { bulkBarHtml } from "../src/shell/home-ledger.ts";
 import { fullSwipeThreshold, phoneShowLabel, settleSwipe, showMenuHtml, springAt, swipeOffset, SWIPE_ACTION_WIDTH } from "../src/shell/home-phone.ts";
-import { SURVEY_SYMBOLS as SYMBOLS } from "../src/shell/icons.ts";
+import { SUITE_ICONS } from "../src/shell/suite-icons.ts";
 
 /**
  * KAL-907 round 5: Plot's Home made the same as Survey's, the standard
@@ -34,11 +34,11 @@ const plot = (over: Partial<LandingPlot> = {}): LandingPlot => ({
 
 describe("Survey's icon set and values (decisions 4, 6, 7, 8)", () => {
   it("draws Survey's glyphs at a 1.5 stroke, the vertical ⋮, a list glyph of its own and the neutral cloud", () => {
-    expect(SYMBOLS.sMore).toContain("circle");
-    expect(SYMBOLS.sListView).toContain("M4 6H4.01M4 12H4.01M4 18H4.01M9 6H20M9 12H20M9 18H20");
-    expect(SYMBOLS.sListView).not.toEqual(SYMBOLS.sListChecks);
-    expect(SYMBOLS.sCloud).toContain("M7 18.5H17.5C19.9853 18.5 22 16.4853 22 14");
-    expect(SYMBOLS.sSearch).toContain('stroke-width="1.5"');
+    expect(SUITE_ICONS.sMore.body).toContain("circle");
+    expect(SUITE_ICONS.sListView.body).toContain("M4 6H4.01M4 12H4.01M4 18H4.01M9 6H20M9 12H20M9 18H20");
+    expect(SUITE_ICONS.sListView.body).not.toEqual(SUITE_ICONS.sListChecks.body);
+    expect(SUITE_ICONS.sCloud.body).toContain("M7 18.5H17.5C19.9853 18.5 22 16.4853 22 14");
+    expect(SUITE_ICONS.sSearch.body).toContain('stroke-width="1.5"');
   });
 
   it("keeps Survey's round-5 numbers: tick corner token, 32.4px column head, Geist Mono key hint", () => {

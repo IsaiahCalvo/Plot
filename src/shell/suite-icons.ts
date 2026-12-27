@@ -1,0 +1,72 @@
+/**
+ * Every icon Plot shares with Survey and Walkthru (KAL-1023). Each one comes from Survey's own file,
+ * copied by scripts/sync-survey-feel.mjs, so the three apps can't drift. Never type a path for one of
+ * these here: change it in Survey's src/Icons.jsx, run Survey's scripts/build-suite-icons.mjs, copy.
+ * Plot's own icons (walls, trims, title blocks and the like) stay in icons.ts, menu-icons.ts and icons-edit.ts.
+ */
+import {
+  iconAlignCenter, iconAlignLeft, iconAlignRight, iconAnnotations, iconArrow, iconAvailableOffline,
+  iconBrush, iconCallout, iconCheck, iconChevronDown, iconChevronLeft, iconChevronRight,
+  iconChevronUp, iconClock, iconClose, iconCloud, iconCloudUpload, iconCopy,
+  iconDocument, iconDownload, iconDriveUpload, iconDuplicate, iconEdit, iconEditListDone,
+  iconEllipse, iconEraser, iconEraserModeFull, iconEraserModePartial, iconExpandMenu, iconFileDown,
+  iconFilePdf, iconFileSpreadsheet, iconFilter, iconFlipHorizontal, iconFlipVertical, iconFolder,
+  iconFormatBold, iconFormatItalic, iconFormatStrikethrough, iconFormatUnderline, iconGrip, iconGroup,
+  iconHighlighter, iconHistory, iconHome, iconHomeTab, iconHyperlink, iconImage,
+  iconInfoCircle, iconKeyboard, iconLassoSelect, iconLayers, iconLibrary, iconLine,
+  iconListChecks, iconListRows, iconLock, iconLockOpen, iconLogin, iconMeasureAngle,
+  iconMeasureArea, iconMeasureLength, iconMeasurePerimeter, iconMeasureScale, iconMenu, iconMinus,
+  iconMonitorDown, iconMore, iconMoreHorizontal, iconMoveTo, iconPackage, iconPages,
+  iconPaintBucket, iconPan, iconPanelRight, iconPaste, iconPen, iconPlus,
+  iconPolygon, iconPolyline, iconPolylineCurve, iconPresentation, iconPrinter, iconPushPin,
+  iconRect, iconRedo, iconRotateCcw, iconRotateCw, iconScissors, iconSearch,
+  iconSelectCursor, iconSelectGroup, iconSendToWalkthru, iconSettings, iconShapeCloud, iconShare,
+  iconSignout, iconStamp, iconStickyNote, iconTag, iconTapeMeasure, iconTemplate,
+  iconText, iconTextBox, iconTextHighlightTool, iconTextSelect, iconTextSquiggleTool, iconTextStrikeTool,
+  iconTextUnderlineTool, iconTrash, iconUndo, iconUngroup, iconUpload, iconUsers,
+  iconWarningTriangle,
+  type SuiteIcon,
+} from "../vendor/survey-feel/suiteIcons.js";
+
+/** Plot's name for an icon, and Survey's drawing of it. The `s…` names are Home's. */
+export const SUITE_ICONS = {
+  undo: iconUndo, redo: iconRedo, select: iconSelectGroup, hand: iconPan,
+  line: iconLine, arrow: iconArrow, polyline: iconPolyline, square: iconRect,
+  circle: iconEllipse, polygon: iconPolygon, cloud: iconShapeCloud, pen: iconPen,
+  highlighter: iconHighlighter, image: iconImage, eraser: iconEraser, eraserFull: iconEraserModeFull,
+  eraserPartial: iconEraserModePartial, text: iconText, textBox: iconTextBox, calloutBox: iconCallout,
+  hyperlink: iconHyperlink, stamp: iconStamp, stickyNote: iconStickyNote, curveSwitch: iconPolylineCurve,
+  pageScale: iconMeasureScale, tapeMeasure: iconTapeMeasure, measureLength: iconMeasureLength, measureArea: iconMeasureArea,
+  measurePerimeter: iconMeasurePerimeter, measureAngle: iconMeasureAngle, textLeft: iconAlignLeft, textCenter: iconAlignCenter,
+  textRight: iconAlignRight, bold: iconFormatBold, italic: iconFormatItalic, underline: iconFormatUnderline,
+  strike: iconFormatStrikethrough, layers: iconLayers, search: iconSearch, lock: iconLock,
+  unlock: iconLockOpen, print: iconPrinter, trash: iconTrash, folder: iconFolder,
+  home: iconHome, menu: iconMenu, x: iconClose, check: iconCheck,
+  keyboard: iconKeyboard, info: iconInfoCircle, history: iconHistory, annotations: iconAnnotations,
+  share: iconShare, settings: iconSettings, users: iconUsers, warn: iconWarningTriangle,
+  pin: iconPushPin, list: iconListRows, plus: iconPlus, minus: iconMinus,
+  chev: iconChevronDown, chevRight: iconChevronRight, chevLeft: iconChevronLeft, caret: iconChevronUp,
+  grip: iconGrip, more: iconMoreHorizontal, copy: iconCopy, duplicate: iconDuplicate,
+  group: iconGroup, ungroup: iconUngroup, rotateCcw: iconRotateCcw, rotateCw: iconRotateCw,
+  expandMenu: iconExpandMenu, panelRight: iconPanelRight, clipboard: iconTemplate, clock: iconClock,
+  file: iconDocument, logIn: iconLogin, logOut: iconSignout, tag: iconTag,
+  download: iconDownload, pages: iconPages, filter: iconFilter, listChecks: iconListChecks,
+  listChecksDone: iconEditListDone, cloudUpload: iconCloudUpload, driveUpload: iconDriveUpload, sendWalkthru: iconSendToWalkthru,
+  filePdf: iconFilePdf, presentation: iconPresentation, fileSpreadsheet: iconFileSpreadsheet, fileDown: iconFileDown,
+  package: iconPackage, paste: iconPaste, cut: iconScissors, flipH: iconFlipHorizontal,
+  flipV: iconFlipVertical, copyFormat: iconBrush, pasteFormat: iconPaintBucket, editSubject: iconEdit,
+  boxSelect: iconSelectCursor, lassoSelect: iconLassoSelect, textSelect: iconTextSelect, textHighlight: iconTextHighlightTool,
+  textUnderline: iconTextUnderlineTool, textSquiggle: iconTextSquiggleTool, textStrike: iconTextStrikeTool, sDoc: iconDocument,
+  sFolder: iconFolder, sTemplate: iconTemplate, sClock: iconClock, sChevRight: iconChevronRight,
+  sChevDown: iconChevronDown, sTag: iconTag, sSearch: iconSearch, sDownload: iconDownload,
+  sUpload: iconUpload, sPlus: iconPlus, sFilter: iconFilter, sListChecks: iconListChecks,
+  sListDone: iconEditListDone, sListView: iconListRows, sPages: iconPages, sCheck: iconCheck,
+  sMore: iconMore, sClose: iconClose, sSettings: iconSettings, sCloud: iconCloud,
+  sMonitorDown: iconMonitorDown, sKeyboard: iconKeyboard, sInfo: iconInfoCircle, sSignout: iconSignout,
+  sEdit: iconEdit, sTrash: iconTrash, sShare: iconShare, sDuplicate: iconDuplicate,
+  sMoveTo: iconMoveTo, sCopy: iconCopy, sMenu: iconMenu, sGrip: iconGrip,
+  sUsers: iconUsers, sHomeTab: iconHomeTab, sPaste: iconPaste, sLock: iconLock,
+  sLockOpen: iconLockOpen, sOffline: iconAvailableOffline, sLibrary: iconLibrary, sImage: iconImage,
+} as const satisfies Readonly<Record<string, SuiteIcon>>;
+
+export type SuiteIconName = keyof typeof SUITE_ICONS;
