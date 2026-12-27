@@ -146,6 +146,9 @@ describe("what Plot knows of a product", () => {
     const two = spec([m62(), supply({ productId: "Acme PS-1", ratings: { outputs: [{ name: "Output", volts: "24", kind: "DC", mA: 200 }] } })]);
     expect(problems(two)).toEqual([]);
   });
+  it("leaves a draw not known where the maker gives only a range (Verkada WH32, 5 to 750 mA)", () => {
+    expect(notKnown(m62({ productId: "Verkada WH32", label: "Wireless Lock Hub" }))).toEqual(["current or watts it draws"]);
+  });
   it("reads a camera's PoE words", () => {
     expect(poeIn("802.3af Class 0, 11.5 W")).toEqual({ class: 0, watts: 11.5 });
     expect(poeIn("PoE Class 3")).toEqual({ class: 3, watts: 15.4 });

@@ -77,7 +77,8 @@ const BY_HAND: Readonly<Record<string, KnownSpecs>> = {
   "Schlage GWE": dual("Schlage GWE data sheet 110842", 330, 100),
   "Verkada ACCX-HUB-GWE": dual("Schlage GWE data sheet 110842", 330, 100),
   "Assa Abloy AH30": load("ASSA ABLOY AH30 data sheet", "8 to 24", DC),
-  "Verkada WH32": load("Verkada WH32 data sheet", "10 to 36", DC, 750),
+  // Its sheet gives "5 to 750 mA" over 10 to 36 V and nothing for a hub fed by a reader port, so the draw stays not known (panel-layout/budget.ts).
+  "Verkada WH32": load("Verkada WH32 data sheet", "10 to 36", DC),
   // Intercoms and controllers on network power
   "Verkada AC12": { poe: { class: 4, watts: 30 } },
   "Verkada TD52": { ratings: { sheet: "Verkada TD52 data sheet", outputs: [{ name: "Reader port", volts: "12", kind: DC, mA: 250 }] } },
