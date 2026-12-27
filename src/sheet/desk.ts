@@ -4012,7 +4012,7 @@ function planBoxesHtml(document: PlotDocument, sheet: Sheet): string {
   return `<svg class="front-sheet plan-legend" data-plan-boxes aria-hidden="true" style="position:absolute;inset:auto;left:${view.x * k}px;top:${view.y * k}px;pointer-events:none;overflow:visible" width="${view.w * k}" height="${view.h * k}" viewBox="0 0 ${view.w} ${view.h}">${body}</svg>`;
 }
 
-/** The north arrow and key plan over the plan, as the Issue prints them (plan-furniture.ts). */
+/** The bar scale and key plan over the plan, as the Issue prints them (plan-furniture.ts). */
 function planFurnitureHtml(document: PlotDocument, sheet: Sheet): string {
   const furniture = planFurniture(document, sheet);
   if (!furniture) return "";

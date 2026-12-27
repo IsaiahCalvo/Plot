@@ -2,7 +2,7 @@ import type { Device } from "./device.ts";
 import { ENLARGED_CAPTION_IN, enlargedBounds } from "./enlarged-plans.ts";
 import { placedDeviceBox } from "./frame-hold.ts";
 import { chooseClearSpot, clearSpotOnly, emptyOccupancy, markBusy, markHard, type Box, type Occupancy } from "./notes-spot.ts";
-import { planFurniture } from "./plan-furniture.ts";
+import { barScaleRoom, planFurniture } from "./plan-furniture.ts";
 import { viewportBoxInches, type PlotLike, type Sheet } from "./sheet.ts";
 
 /**
@@ -46,6 +46,8 @@ export function viewObstacles(document: PlotLike & { readonly devices: readonly 
     const b = furniture.column.box;
     out.push({ box: { xIn: view.x + b.x, yIn: view.y + b.y, widthIn: b.w, heightIn: b.h }, amount: 1, hard: true });
   }
+  const bar = barScaleRoom(sheet);
+  if (bar) out.push({ box: { ...bar, xIn: view.x + bar.xIn, yIn: view.y + bar.yIn }, amount: 1, hard: true });
   return out;
 }
 
