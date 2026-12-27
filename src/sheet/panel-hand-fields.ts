@@ -27,7 +27,7 @@ export function doorPortRows(build: PanelBuild, landing: Landing, pick?: PortPin
   const holder = new Map(build.landings.filter((one) => one.board).map((one) => [`${one.board!.position}|${one.port}`, one] as const));
   const reserved = new Set(build.landings.filter((one) => one.pimBus !== undefined && !one.aux && one.board).map((one) => one.board!));
   const here = landing.board ? portOnBoard(landing.board, landing.port) : "no port left";
-  const options = [{ value: "", label: landing.pinned ? "Plot's pick" : `Plot's pick: ${here}`, on: !landing.pinned }];
+  const options = [{ value: "", label: landing.pinned ? "Plot's pick" : `${here} (Plot's pick)`, on: !landing.pinned }];
   for (const board of build.boards) {
     for (let port = reserved.has(board) ? 2 : 1; port <= board.product.doors; port += 1) {
       const other = holder.get(`${board.position}|${port}`);

@@ -2120,7 +2120,8 @@ function onExcelKey(event: KeyboardEvent): void {
     return;
   }
   if (selectionKey(state, event, at, box)) return;
-  const typed = plain && (event.key.length === 1 || event.key === "Process");
+  // Shift+Space picks the row (schedule-grid-keys.ts): it types nothing, so a locked cell has nothing to refuse.
+  const typed = plain && (event.key.length === 1 || event.key === "Process") && !(event.key === " " && event.shiftKey);
   if ((typed || (plain && (event.key === "F2" || (event.key === "Backspace" && !event.shiftKey)))) && !canEdit(state, at.x, at.y)) {
     // Excel answers typing on a locked cell instead of doing nothing ("The cell or chart you're
     // trying to change is on a protected sheet"); Plot says why the cell takes no typing.

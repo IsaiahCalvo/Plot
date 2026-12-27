@@ -134,9 +134,17 @@ describe("plan images", () => {
     expect(decode).not.toHaveBeenCalled();
   });
 
+  it("takes the biggest phone photos: 48 and 50 megapixel cameras go a little over their name", async () => {
+    const decode = vi.fn().mockRejectedValue(new Error("stop at the decoder"));
+    for (const [w, h] of [[8064, 6048], [8160, 6144]] as const) {
+      await normalizePlanImage(new File([webpHeader("VP8X", w, h)], "photo.webp"), decode).catch((error: Error) => expect(error.message).not.toMatch(/megapixels/));
+    }
+    expect(decode).toHaveBeenCalledTimes(2);
+  });
+
   it.each(["VP8 ", "VP8L", "VP8X"] as const)("rejects oversized %s WebP headers before decoding", async (kind) => {
     const decode = vi.fn();
-    await expect(normalizePlanImage(new File([webpHeader(kind, 10_000, 10_000)], "plan.webp"), decode)).rejects.toThrow(/48 megapixels/);
+    await expect(normalizePlanImage(new File([webpHeader(kind, 10_000, 10_000)], "plan.webp"), decode)).rejects.toThrow(/50 megapixels/);
     expect(decode).not.toHaveBeenCalled();
   });
 

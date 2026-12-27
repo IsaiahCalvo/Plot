@@ -49,7 +49,8 @@ export function editorFootHtml(v: EditorView): string {
       ? `<div class="te-save-as">${input("save-name", "", "Name for the library part", "", `placeholder="${esc(`${v.part.label}, ${v.part.terminals.length} terminals`)}"`)}
           <button type="button" class="p-btn" data-te-save-confirm data-te-key="save-confirm">Save to library</button><button type="button" class="p-btn is-ghost" data-te-save-cancel data-te-key="save-cancel">Cancel</button></div>`
       : `<div class="te-tools">${select("use-part", "Use a library part for this one", options, "data-te-use-part")}<button type="button" class="p-btn is-ghost" data-te-save-as data-te-key="save-as">Save part to library…</button></div>`;
-  const status = v.note ? `<p class="te-status" role="status">${icon("check", 14)}<span>${esc(v.note)}</span></p>` : "";
+  // A refusal reads here, where the room is already kept: a bar over the fields pushed the field he was typing in down.
+  const status = v.refused ? `<p class="te-status is-refused" role="alert">${icon("warn", 14)}<span>${esc(v.refused)}</span></p>` : v.note ? `<p class="te-status" role="status">${icon("check", 14)}<span>${esc(v.note)}</span></p>` : "";
   return `<div class="te-foot">${tools}${status}<span class="te-foot-gap"></span>
       <button type="button" class="p-btn is-primary te-done" data-te-close data-te-key="done">Done</button></div>`;
 }

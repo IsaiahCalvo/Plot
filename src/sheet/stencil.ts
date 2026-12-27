@@ -26,6 +26,7 @@ import { renderEquipmentStencilHtml } from "./hand-gear-stencil.ts";
 import { bindEquipmentStencil } from "./hand-gear-stencil-bind.ts";
 import { handSheetOf } from "./hand-gear-pick.ts";
 import { sheetHost } from "./sheet-manage.ts";
+import { searchNoneHtml } from "./search-none.ts";
 import { nextTagPreview } from "../shell/place-bar.ts";
 import { bindNewBlock, deleteBlockNow, newBlockButtonHtml, openEditBlock, rememberNewBlockDocument } from "./block-new.ts";
 
@@ -85,7 +86,7 @@ export function renderStencilHtml(input: {
       : `<div class="cat" ${soloHits ? "" : "hidden"}><h3 class="cat-head"><span class="cat-fold">Solo Blocks</span></h3>
         <div class="tiles">${solo.map((block) => blockHtml(input.document, block, input.pendingBlockId, !matches(input.document, block, null))).join("")}</div></div>`;
   const anyHit = input.document.stencil.blocks.some((block) => matches(input.document, block, categoryOfBlock(input.document.stencil, block) ?? null));
-  const nothing = `<p class="stencil-none" data-stencil-none ${anyHit ? "hidden" : ""}>No Blocks match “${escapeAttr(stencilQuery.trim())}”.</p>`;
+  const nothing = `<p class="stencil-none" data-stencil-none ${anyHit ? "hidden" : ""}>${searchNoneHtml(NO_BLOCKS, stencilQuery)}</p>`;
   const unplaced = unplacedDevices(input.document.devices);
   const unplacedItems = unplaced
     .map((device) => {
@@ -125,6 +126,7 @@ const foldedCategories = new Set<string>();
 /** Long groups he opened with "More cameras". */
 const expandedCategories = new Set<string>();
 let stencilQuery = "";
+const NO_BLOCKS = "No Blocks match your search";
 
 /**
  * One name per tile. A Block named by its tag prefix ("C") reads as its
@@ -581,7 +583,7 @@ function filterStencil(stencil: Element): void {
   }
   const libraryShown = paintLibraryHits(stencil, stencilQuery);
   none.hidden = shown > 0 || libraryShown > 0;
-  none.textContent = `Nothing matches “${stencilQuery.trim()}”.`;
+  none.innerHTML = searchNoneHtml(NO_BLOCKS, stencilQuery);
   // The tile Enter would arm carries a ring.
   stencil.querySelectorAll(".tile.is-top").forEach((tile) => tile.classList.remove("is-top"));
   if (query) stencil.querySelector<HTMLElement>(`.tile[data-block-id="${CSS.escape(topBlockId(stencil))}"]`)?.classList.add("is-top");

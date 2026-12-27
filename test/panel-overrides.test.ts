@@ -88,7 +88,7 @@ describe("a door's board and port", { timeout: 60000 }, () => {
     expect(card).toContain('value="B|1" selected');
     expect(card).toContain("ov-dot");
     expect(card).toContain(`data-pc-reset="${panelPortKey(id(doc, "ACP-1-01"), id(doc, "CR-1-02"))}"`);
-    expect(panelSection(before, before.devices.find((device) => device.name === "CR-1-02")!)).toContain("Plot's pick: Reader 2 on board A");
+    expect(panelSection(before, before.devices.find((device) => device.name === "CR-1-02")!)).toContain("Reader 2 on board A (Plot's pick)");
   });
 
   it("says when his pick clashes: Reader 1 on board B already has CR-1-03", () => {

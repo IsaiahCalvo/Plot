@@ -47,9 +47,10 @@ export function floorsHtml(document: PlotDocument, model: RiserModel, edit: bool
       const onFloor = plan.closets.filter((closet) => sameBuilding(closet.building, building.name) && closet.buildingFloor === floor).length;
       const first = onFloor > 1 ? "Each Block to its nearest closet" : auto ? `Nearest closet: ${closetLabelIn(auto.closet, plan.closets)}` : "Nearest closet";
       const key = `${building.name}|${floor}`;
+      const name = floorName(floor, campus ? buildingName(building.name) : "");
       return `<div class="clo-floor-row">
-          <span class="clo-floor-name">${esc(floorName(floor, campus ? buildingName(building.name) : ""))}</span>
-          <span class="pp-select"><select data-cl-floor="${esc(key)}" data-cl-key="floor-${esc(key)}" aria-label="${esc(`${floorName(floor)} runs to`)}" ${edit ? "" : "disabled"}>${closetOptions(plan.closets, rule?.closetId ?? null, first)}</select>${CARET}</span>
+          <span class="clo-floor-name">${esc(name)}</span>
+          <span class="pp-select"><select data-cl-floor="${esc(key)}" data-cl-key="floor-${esc(key)}" aria-label="${esc(`${name} runs to`)}" ${edit ? "" : "disabled"}>${closetOptions(plan.closets, rule?.closetId ?? null, first)}</select>${CARET}</span>
         </div>`;
     }),
   );
@@ -75,6 +76,9 @@ export function systemsHtml(document: PlotDocument, edit: boolean): string {
     </div>`;
 }
 
+/** Each building typed draws the panel again, so the fold keeps the way he left it (typicals-pane.ts does the same). */
+export const campusFold = { open: false };
+
 /** Which building each plan Sheet is in. Blank on a one-building job. */
 export function sheetsHtml(document: PlotDocument, edit: boolean): string {
   const plans = document.sections.flatMap((section) => section.sheets).filter((sheet) => sheet.kind === "plan" && document.devices.some((device) => device.placement.kind === "placed" && device.placement.sheetId === sheet.id));
@@ -83,7 +87,7 @@ export function sheetsHtml(document: PlotDocument, edit: boolean): string {
       <span class="clo-floor-name">${esc(drawingNumber(sheet.id))} · ${esc(floorName(sheet.buildingFloor))}</span>
       ${input(`sheet-${sheet.id}`, sheet.building ?? "", `Building for ${drawingNumber(sheet.id)}`, `data-cl-sheet="${esc(sheet.id)}" placeholder="Main"`, edit)}
     </div>`);
-  return `<details class="ty-section p-disclosure clo-section">
+  return `<details class="ty-section p-disclosure clo-section" data-cl-campus ${campusFold.open ? "open" : ""}>
       <summary>Buildings on a campus</summary>
       <p class="ty-hint">Name the building each plan is in. Plot then draws one riser per building and a backbone page between them.</p>
       ${rows.join("")}

@@ -212,7 +212,7 @@ function closetCard(document: PlotDocument, closet: Closet, edit: boolean, count
       </div>
       <div class="clo-row clo-grid">
         <span class="clo-cap">Room</span><span class="clo-cap">Floor</span><span class="clo-cap">Building</span>
-        ${input(`${closet.id}-room`, closet.room, "Room number off the plan, like 120", `${who} data-cl-field="room" placeholder="Room no., like 120"`, edit)}
+        ${input(`${closet.id}-room`, closet.room, "Room number off the plan, like 120", `${who} data-cl-field="room" placeholder="Like 120"`, edit)}
         ${input(`${closet.id}-floor`, floorLabel(closet.buildingFloor), "Floor", `${who} data-cl-field="floor"`, edit)}
         ${input(`${closet.id}-building`, closet.building, "Building", `${who} data-cl-field="building" placeholder="Main"`, edit)}
       </div>

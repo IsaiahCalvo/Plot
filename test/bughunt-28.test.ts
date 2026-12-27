@@ -71,7 +71,12 @@ describe("bughunt 28: bughunt 27's left list", () => {
   it("keeps the head-end swap's words where the job has its head end (Left 2)", async () => {
     const doc = await paging("School", true);
     expect(words(printed(doc, "lib-av-v18"))).toContain("(Type V17)");
-    expect(words(printed(doc, "lib-av-v11"))).toContain("Head-end swap on existing wire");
+    // A head end alone does not say the wire is old: Plot places one on a new building too (KAL-1016).
+    const either = words(printed(doc, "lib-av-v11"));
+    expect(either).not.toMatch(/Existing Zone|existing, toned|Head-end swap/);
+    expect(either).toContain("Where a zone's wire is existing, tone and label its pair, and check its watts before you land it.");
+    await ok("device", "status", "School", "SPK-1-01", "existing");
+    expect(words(printed(docOf("School"), "lib-av-v11"))).toContain("Head-end swap on existing wire");
     expect(warnings(doc).filter((w) => w.includes("system controller"))).toEqual([]);
   });
 

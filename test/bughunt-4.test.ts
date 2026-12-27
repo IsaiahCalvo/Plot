@@ -51,6 +51,8 @@ describe("bughunt 4: the Links pane's count", () => {
     const { linksSummary } = await import("../src/sheet/links-panel.ts");
     const document = demo();
     expect(linksSummary(document)).toContain("0 switches");
+    // A door's cables land on its panel, so the line counts data cables alone (KAL-1016).
+    expect(linksSummary(document)).toMatch(/\d+ data cables? \(\d+ landed\)/);
     const sw = { ...camera(document), id: "dev-sw-test", name: "SW-1-01", blockId: "block-sw" };
     expect(linksSummary({ ...document, devices: [...document.devices, sw] })).toContain("1 switch.");
   });

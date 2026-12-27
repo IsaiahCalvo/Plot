@@ -86,7 +86,7 @@ const SCREEN_GS = "ULscr";
 const BURN_GS = "ULburn";
 const MUTE_GS = "ULmute";
 const DARK_GS = "ULdark";
-const RESET_GS = "ULreset";
+export const RESET_GS = "ULreset";
 
 /**
  * Screen blend with color S maps a channel c to `1 - (1 - S)(1 - c)`. With

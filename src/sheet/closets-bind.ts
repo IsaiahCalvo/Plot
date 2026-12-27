@@ -11,6 +11,7 @@ import { saveState } from "../shell/contracts.ts";
 import { panelAction } from "../shell/selection-panel.ts";
 import { closetSpotPt, closetSpotSize, riserSpotText } from "../document/closet-spot.ts";
 import { closetSpotsOf, closetTagPoint } from "../document/links/types.ts";
+import { campusFold } from "./closets-pane-parts.ts";
 import { setDeskFocus } from "./move-plan.ts";
 import { focusDeskForKeys } from "../shell/tab-start.ts";
 
@@ -339,6 +340,10 @@ function onClick(event: MouseEvent): void {
 export function bindClosetsPanel(): void {
   document.addEventListener("change", onChange);
   document.addEventListener("click", onClick);
+  document.addEventListener("toggle", (event) => {
+    const fold = event.target instanceof HTMLDetailsElement && "clCampus" in event.target.dataset ? event.target : null;
+    if (fold) campusFold.open = fold.open;
+  }, true);
   document.addEventListener("keydown", (event) => {
     const field = event.target;
     // Tab and Shift+Tab move field to field, as the right panel and Excel do. The

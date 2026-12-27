@@ -3,6 +3,8 @@ import { describe, expect, it } from "vitest";
 import { readPlot } from "../src/document/plot-store.ts";
 import { panelJob } from "../src/document/panel-layout/index.ts";
 import { lockText } from "../src/document/panel-layout/draw-tables.ts";
+import { voltageSwitches } from "../src/document/panel-layout/schedules.ts";
+import { checkPanel } from "../src/document/panel-layout/check.ts";
 import { panelNotes } from "../src/document/panel-layout/notes.ts";
 import { panelPageDrawing, panelPages } from "../src/document/panel-layout/pages.ts";
 import { FILE, JOB, useJob } from "./agent-cli-kit.ts";
@@ -43,7 +45,8 @@ describe("an exit device on its own supply (gap 4)", () => {
   it("is wet again when its Exit Device Supply says Off (the panel powers the latch)", async () => {
     await acp(20);
     await door("102", "A28", "--exitSupply", "Off");
-    expect(lockText(landingOf("102"))).toMatch(/relay \(wet\)$/);
+    // A QEL takes 24 VDC only, so the relay's switch is not at 12 (KAL-1016).
+    expect(lockText(landingOf("102"))).toMatch(/relay \(wet\): 24 VDC$/);
     expect(panelNotes(panelJob(doc()).builds[0]!).join("\n")).not.toContain("dry contact");
   });
 
@@ -55,6 +58,27 @@ describe("an exit device on its own supply (gap 4)", () => {
     const notes = panelNotes(panelJob(doc()).builds[0]!).join("\n");
     expect(notes).not.toContain("Locks are wet");
     expect(notes).toContain("Each lock runs on its own supply at the door");
+  });
+});
+
+describe("a lock that takes only 24 VDC on the controller's own relay (KAL-1016)", () => {
+  const strike24 = (typical: string, inputMa: number) =>
+    ok("typical", "terminal", JOB, typical, "--edit", JSON.stringify({ op: "setRatings", part: "ES", values: { inputVolts: "24", inputKind: "DC", drawMa: inputMa } }));
+
+  it("sets the voltage switch to 24VDC and holds the lock to the relay's 24 VDC rating", async () => {
+    await ok("device", "add", JOB, "--block", "ACP", "--sheet", "B01", "--at", "20,9", "--model", "AC43");
+    await door("101", "A6");
+    const before = panelJob(doc()).builds[0]!;
+    expect(panelNotes(before).join("\n")).toContain("Set the door's voltage switch to 12VDC.");
+    await strike24("A6", 450);
+    const build = panelJob(doc()).builds[0]!;
+    expect(lockText(build.landings[0]!)).toBe("Door 1 relay (wet): 24 VDC");
+    expect(panelNotes(build).join("\n")).toContain("powers its lock at 24 VDC. Set the door's voltage switch to 24VDC.");
+    expect(voltageSwitches(build.landings)).toBe("Door voltage switches: 24VDC");
+    // The AC43 gives 700 mA at 12 VDC but 350 mA at 24 VDC.
+    expect(checkPanel(build).map((f) => f.text).join("\n")).toMatch(/Overload at .*lock relay at 24 VDC.*350 mA/i);
+    await strike24("A6", 250);
+    expect(checkPanel(panelJob(doc()).builds[0]!).filter((f) => f.kind === "overload")).toEqual([]);
   });
 });
 

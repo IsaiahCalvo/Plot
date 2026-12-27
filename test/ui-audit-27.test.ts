@@ -45,7 +45,9 @@ describe("the EDC library's Search field (UI audit 27)", () => {
     typicalsPaneState.libraryQuery = "zzz";
     const html = renderTypicalsPaneHtml(school, true);
     expect(shownCodes(html)).toEqual([]);
-    expect(html).toContain("Nothing in the library matches “zzz”.");
+    expect(html).toContain("No Typicals match your search");
+    expect(html).toContain("You searched for “zzz”.");
+    expect(html).toContain("Clear search</button>");
   });
 });
 

@@ -3,6 +3,7 @@ import { filterLibrary, LIBRARY_CATEGORIES, LIBRARY_SETS, LIBRARY_SYMBOLS, type 
 import { icon } from "../shell/icons.ts";
 import { symbolPreviewSvg } from "./symbol-svg.ts";
 import { isWallSymbol, openingFactFor } from "./library-opening.ts";
+import { searchNoneHtml } from "./search-none.ts";
 import { OPENING_WORD } from "../document/walls.ts";
 
 /**
@@ -139,6 +140,6 @@ export function applyLibraryFilter(root: ParentNode = libraryCardsNode()): void 
   const none = root.querySelector<HTMLElement>("[data-library-none]");
   if (none) {
     none.hidden = shown.size > 0;
-    none.textContent = libraryView.query.trim() ? `Nothing in the libraries matches “${libraryView.query.trim()}”.` : "Nothing in the libraries matches those filters.";
+    none.innerHTML = searchNoneHtml(libraryView.query.trim() ? "Nothing in the libraries matches your search" : "Nothing in the libraries matches those filters.", libraryView.query);
   }
 }

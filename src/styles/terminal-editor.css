@@ -38,17 +38,6 @@
   font-weight: var(--weight-regular);
 }
 
-.te-note {
-  display: flex;
-  flex: none;
-  align-items: center;
-  gap: var(--sp-15);
-  margin: 0;
-  padding: var(--sp-2) var(--sp-4);
-  border-bottom: var(--bd-hairline);
-  background: var(--error-wash);
-}
-
 .te-body {
   display: grid;
   flex: 1 1 auto;
@@ -152,6 +141,22 @@
   color: var(--ink-muted);
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.te-status.is-refused {
+  flex: 1 1 0;
+  color: var(--error);
+}
+
+.te-status.is-refused span {
+  color: var(--ink-strong);
+  line-height: var(--lh-sm);
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.te-status.is-refused + .te-foot-gap {
+  display: none;
 }
 
 .te-foot-note {
@@ -583,7 +588,7 @@
   align-items: center;
   gap: var(--sp-15);
   min-height: var(--h-control);
-  padding: var(--sp-05) var(--sp-05) var(--sp-05) var(--sp-2);
+  padding: var(--sp-05) var(--sp-2);
   border-radius: var(--r-control);
 }
 

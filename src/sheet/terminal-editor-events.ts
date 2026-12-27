@@ -13,6 +13,7 @@ import {
   rootEl,
   scheduleRender,
   sendWiring,
+  setNote,
 } from "./terminal-editor.ts";
 import { bindTerminalDrags, cancelTerminalDrag } from "./terminal-editor-drag.ts";
 import { bindSpecs, closeSpecsAi, commitSpec } from "./terminal-editor-specs-events.ts";
@@ -46,7 +47,11 @@ function commit(field: HTMLInputElement | HTMLSelectElement): boolean {
   const key = field.dataset.teKey ?? "";
   if (!target || !canEditWiring()) return false;
   const was = field.dataset.was;
-  if (field instanceof HTMLInputElement && field.value === was) return false;
+  if (field instanceof HTMLInputElement && field.value === was) {
+    // The saved value typed back leaves nothing to save, so the last refusal has nothing left to say.
+    if (editorState()?.note) setNote(null);
+    return false;
+  }
   if (field instanceof HTMLInputElement) field.dataset.was = field.value;
   const spec = commitSpec(field);
   if (spec !== null) return spec;

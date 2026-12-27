@@ -1,17 +1,22 @@
 import type { PlotDocument } from "../document/model.ts";
 import { applyLibraryFilter, libraryCardsNode, libraryView, type StencilTab } from "./library-panel.ts";
+import { setLibraryTab, syncLibraryRoom } from "../shell/panel-resize.ts";
 import { armSymbol, setPlaceCtx, startCardDrag } from "./library-place.ts";
 
 /**
  * Wires the Stencil's tabs and the Libraries pane after each paint. The tab
- * swap is instant and only flips attributes, so the Blocks list, its search
+ * swap only flips attributes and glides the panel to its width, so the Blocks list, its search
  * and its folds are untouched underneath.
  */
 
 function showTab(stencil: HTMLElement, tab: StencilTab): void {
   libraryView.tab = tab;
   stencil.dataset.stencilView = tab;
-  stencil.closest(".left-panel")?.classList.toggle("is-library", tab === "libraries");
+  const panel = stencil.closest<HTMLElement>(".left-panel");
+  panel?.classList.toggle("is-library", tab === "libraries");
+  setLibraryTab(tab === "libraries");
+  const pane = stencil.closest<HTMLElement>("[data-left-pane]");
+  if (panel && !panel.hidden && !pane?.hidden && !panel.closest(".is-phone")) syncLibraryRoom(true);
   stencil.querySelectorAll<HTMLButtonElement>("[data-stencil-tab]").forEach((button) => {
     button.setAttribute("aria-selected", String(button.dataset.stencilTab === tab));
   });

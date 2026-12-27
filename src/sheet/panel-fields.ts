@@ -76,7 +76,7 @@ export function panelSection(document: PlotDocument, device: Device): string {
   const idle = !lands && !isWork(device) ? `None: you marked it ${STATUS_WORDS[statusOf(device)]}` : null;
   const short = lands ? lands.split(", ").filter((_, i, all) => all.length < 3 || i !== 1).join(", ") : idle ?? (named ? `No ACP is named ${named}` : "No ACP on this job yet");
   const rows = `
-    ${row("Panel", input({ edit: "device-panel", value: deviceField(device, "panel"), label: "Panel", placeholder: "Blank: Plot picks the ACP", data: who }))}
+    ${row("Panel", input({ edit: "device-panel", value: deviceField(device, "panel"), label: "Panel", placeholder: "Plot picks one", data: who }))}
     ${row("Lands on", stat(short, lands ?? "The board and port Plot gave this door"))}
     ${landed ? doorPortRows(landed.build, landed.landing, panelHandOf(document, landed.build.panel.device.id).ports.get(landed.landing.door.id)) : ""}`;
   return section("panel", "Panel", rows);

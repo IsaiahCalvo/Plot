@@ -25,4 +25,8 @@ describe("the keys keep the picked schedule cell on screen", () => {
   it("is asked on every move by key", () => {
     expect(read("src/sheet/schedule-grid.ts")).toContain("if (state && movingByKey && !state.syncing) showCell(state, x2, y2);");
   });
+
+  it("Shift+Space picks the row on a locked cell too: it is not typing", () => {
+    expect(read("src/sheet/schedule-grid.ts")).toContain('!(event.key === " " && event.shiftKey)');
+  });
 });

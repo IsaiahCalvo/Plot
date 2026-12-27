@@ -58,6 +58,8 @@ export interface Board extends Product {
   readonly auxOutputs?: number;
   /** Wet lock relay: mA at 12 VDC per door. Absent: the relay is dry, locks need a lock power supply. */
   readonly wetLockMa?: number;
+  /** The same relay at 24 VDC, where the door's voltage switch gives it (Verkada data sheets: half the 12 VDC figure). */
+  readonly wetLockMa24?: number;
   /** What the board itself draws, mA at 12 VDC (not readers or locks). */
   readonly selfMa?: number;
   /** What it draws at 24 VDC, where the maker gives it: a 24 VDC lock and board supply carries this, not selfMa. */
@@ -176,7 +178,7 @@ export const AXIS_A1210: Board = {
 export const AXIS_A1210_GENETEC: Board = { ...AXIS_A1210, maker: "Genetec", description: "AXIS A1210 Network Door Controller, Powered by Genetec (Synergis), 1 Door, PoE+", model: "Sy-A1210G" };
 export const VERKADA_AC42: Board = {
   maker: "Verkada", description: "4-Door Access Controller", model: "AC42", h: 16.4, w: 12.6, d: 4.6, inputAmps: 1.5,
-  doors: 4, portWord: "Door", port: VERKADA_PORT, shared: [...VERKADA_12V, ...VERKADA_AUX, ...AC42_FAI], readerMa: 250, auxMa: 250, wetLockMa: 700, builtInWatts: 60, sealed: true, fai: true,
+  doors: 4, portWord: "Door", port: VERKADA_PORT, shared: [...VERKADA_12V, ...VERKADA_AUX, ...AC42_FAI], readerMa: 250, auxMa: 250, wetLockMa: 700, wetLockMa24: 350, builtInWatts: 60, sealed: true, fai: true,
 };
 /**
  * AC41, the four-door controller the AC42 replaced (Verkada end of sale 2024-07-31, support to 2034-07-31), still
@@ -204,7 +206,7 @@ const AC41_PORT = ["A", "B", "+", "-", "D0", "D1", "RLED", "GLED", "NC", "COM", 
 const AC41_SHARED = [...VERKADA_12V, "+ (AUX)", "- (AUX)", "A (AUX)", "B (AUX)", ...VERKADA_AUX];
 export const VERKADA_AC41: Board = {
   maker: "Verkada", description: "4-Door Access Controller", model: "AC41", h: 16.36, w: 12.58, d: 4.4, inputAmps: 1.33,
-  doors: 4, portWord: "Door", port: AC41_PORT, shared: AC41_SHARED, readerMa: 250, auxMa: 1000, wetLockMa: 700, builtInWatts: 100, sealed: true, check: true,
+  doors: 4, portWord: "Door", port: AC41_PORT, shared: AC41_SHARED, readerMa: 250, auxMa: 1000, wetLockMa: 700, wetLockMa24: 350, builtInWatts: 100, sealed: true, check: true,
 };
 /**
  * AC43, the AC42's successor (AC42 end of sale 2026-07-16; EDC's calculator uses the AC43 from September 2026).
@@ -217,7 +219,7 @@ export const VERKADA_AC43: Board = { ...VERKADA_AC42, model: "AC43", readerMa: 6
 /** 30.45 in tall, as Verkada's AC62 A&E drawings give it (the panel-layout catalog said 31, wall fields 30); 19.65 x 7.32 in from the datasheet's 499 x 186 mm. */
 export const VERKADA_AC62: Board = {
   maker: "Verkada", description: "16-Door Access Controller", model: "AC62", h: 30.45, w: 19.65, d: 7.32, inputAmps: 2.92,
-  doors: 16, portWord: "Door", port: VERKADA_PORT, shared: [...VERKADA_12V, ...AC62_AUX, ...AC62_FAI], readerMa: 250, auxMa: 1000, auxOutputs: 2, wetLockMa: 1000, builtInWatts: 350, sealed: true, fai: true,
+  doors: 16, portWord: "Door", port: VERKADA_PORT, shared: [...VERKADA_12V, ...AC62_AUX, ...AC62_FAI], readerMa: 250, auxMa: 1000, auxOutputs: 2, wetLockMa: 1000, wetLockMa24: 500, builtInWatts: 350, sealed: true, fai: true,
 };
 
 /**

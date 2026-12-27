@@ -4,6 +4,7 @@ import { applyAction, createProject, renderIssuePdf } from "../src/document/inde
 import { encodeUnderlayBytes } from "../src/document/underlay.ts";
 import { LAYER_CUSTOMER_MARKS } from "../src/document/layers.ts";
 import { countPdfMarks, pdfMarksOnly } from "../src/document/pdf-marks.ts";
+import { exportVisio } from "../src/document/visio-export.ts";
 import { BLUE, MARKS_PAGE, markedPlanPdf } from "./pdf-marks-fixture.ts";
 
 /**
@@ -61,6 +62,28 @@ describe("the issued set prints the customer's marks", () => {
     const underlayId = document.sections.find((s) => s.letter === "B")!.sheets[0]!.viewport.underlay!.layerId;
     const planOff = await issued(applyAction({ document, action: { type: "setSheetLayerHidden", sheetId: "B1", layerId: underlayId, hidden: true } }));
     expect(planOff.page).not.toContain("/ULM1 Do");
+  });
+});
+
+describe("the Visio file", () => {
+  it("has the customer's marks in the plan's own picture, not lost (KAL-1016)", async () => {
+    let pictures: Uint8Array | null = null;
+    let asked = 0;
+    await exportVisio(await planned(), {
+      pictures: async (pdf, asks) => {
+        pictures = pdf;
+        asked = asks.length;
+        return asks.map(() => ({ bytes: new Uint8Array([1]), type: "png" as const }));
+      },
+    });
+    const doc = await PDFDocument.load(pictures!);
+    const drawn = Array.from({ length: asked }, (_, index) => text(doc, doc.getPage(index).node.get(PDFName.of("Contents"))));
+    const plan = drawn.filter((page) => page.includes("/UL1 Do"));
+    expect(plan).toHaveLength(1);
+    expect(plan[0]!.indexOf("/ULM1 Do")).toBeGreaterThan(plan[0]!.indexOf("/UL1 Do"));
+    const at = drawn.indexOf(plan[0]!);
+    const forms = doc.getPage(at).node.Resources()!.lookup(PDFName.of("XObject"), PDFDict);
+    expect(text(doc, forms.get(PDFName.of("ULM1"))).match(/\/M\d+ Do/g)).toHaveLength(6);
   });
 });
 

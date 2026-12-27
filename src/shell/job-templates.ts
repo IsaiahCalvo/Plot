@@ -199,7 +199,7 @@ function templatePreviewHtml(row: JobTemplateRow | undefined): string {
     ${previewSlotHtml({ kind: "template", name: row.name, savedAt: row.savedAt }, `${row.name}, first floor plan`)}
     <dl class="home-facts">${facts.filter(([, value]) => value).map(([term, value]) => `<div><dt>${escapeHtml(term)}</dt><dd>${escapeHtml(value)}</dd></div>`).join("")}</dl>
     <div class="home-preview-actions"><button type="button" class="p-btn is-primary" data-home-template="${escapeHtml(row.name)}" aria-label="Use template ${escapeHtml(row.name)}">Use template</button></div>
-    <p class="home-preview-hint">To make a template, press New template, or open a project and choose Save as job template in its File menu.</p>
+    <p class="home-preview-hint">To make a template, press New template, or open a document and pick Save as job template… from its Menu button.</p>
   </aside>`;
 }
 

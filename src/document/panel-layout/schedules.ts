@@ -1,7 +1,7 @@
 import { floorText } from "../floor-label.ts";
 import { deviceField } from "../device.ts";
 import { fireAlarmWords, releasesOnFire } from "../typical-gen/lock-fail.ts";
-import type { Landing, PanelBuild, PlacedSupply } from "./build.ts";
+import { wetLockVolts, type Landing, type PanelBuild, type PlacedSupply } from "./build.ts";
 import { wetFamily } from "./catalog.ts";
 import type { Table } from "./draw-kit.ts";
 import { rowKeys } from "../tables/spec.ts";
@@ -116,10 +116,21 @@ export function supplyCheckNote(p: { readonly maker: string; readonly check?: bo
 export function voltageSwitches(landings: readonly Landing[]): string {
   // A door whose relay triggers a lock supply output beside the controller is dry too (A44: Verkada's AC42 guide sets
   // None for a dry contact; EDC's Norwood modular building, "AC43/TD53 dry relays trigger one Altronix lock output").
-  const dry = landings.filter((l) => /\(dry\)/.test(lockText(l)) || (!!l.lockOutput && l.board?.product.maker === "Verkada")).map((l) => l.port).sort((a, z) => a - z);
-  if (dry.length === 0) return "Door voltage switches: 12VDC";
-  const doors = dry.length === 1 ? `Door ${dry[0]}` : `Doors ${dry.join(", ")}`;
-  return `Door voltage switches: 12VDC; ${doors}: None (dry)`;
+  const ports = (some: readonly Landing[]): string => {
+    const list = some.map((l) => l.port).sort((a, z) => a - z);
+    return `${list.length === 1 ? "Door" : "Doors"} ${list.join(", ")}`;
+  };
+  const isDry = (l: Landing): boolean => /\(dry\)/.test(lockText(l)) || (!!l.lockOutput && l.board?.product.maker === "Verkada");
+  const dry = landings.filter(isDry);
+  // A lock that takes only 24 VDC has its switch at 24VDC (build.ts wetLockVolts).
+  const locked = landings.filter((l) => !isDry(l) && /\(wet\)/.test(lockText(l)));
+  const at24 = locked.filter((l) => wetLockVolts(l.door) === 24);
+  const all24 = at24.length > 0 && at24.length === locked.length;
+  return [
+    `Door voltage switches: ${all24 ? 24 : 12}VDC`,
+    ...(at24.length > 0 && !all24 ? [`${ports(at24)}: 24VDC`] : []),
+    ...(dry.length > 0 ? [`${ports(dry)}: None (dry)`] : []),
+  ].join("; ");
 }
 
 export const SUPPLY_HEAD = ["Location", "Enclosure Name", "Power Supply Board Name", "Part Number", "Typical Wiring Detail", "Output Voltage", "Fire Alarm Tie-In", "Dip Switch & Jumper Settings", "Notes"] as const;

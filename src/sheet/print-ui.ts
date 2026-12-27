@@ -561,8 +561,10 @@ function checksHtml(prompt: PrintPrompt, disabled: string): string {
  * 1279x712). One line at the top says how many things to check and takes him there.
  */
 export function checksJumpHtml(checks: string): string {
-  if (!/class="print-warn"/.test(checks)) return "";
-  const things = Math.max(1, (checks.match(/<li\b/g) ?? []).length);
+  // Only the alerts count: numbers a Typical may skip, and drafts left out, are facts and not things to check.
+  const alerts = checks.split(/(?=<(?:div|details) class="print-warn)/).filter((part) => /^<\w+ class="print-warn[^>]*role="alert"/.test(part));
+  if (alerts.length === 0) return "";
+  const things = Math.max(1, (alerts.join("").match(/<li\b/g) ?? []).length);
   return `<p class="print-checks-jump"><button type="button" class="p-link" data-print-jump-to-checks>${things === 1 ? "1 thing" : `${things} things`} to check before you issue</button></p>`;
 }
 

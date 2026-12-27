@@ -2,6 +2,8 @@ import type { Device, Stencil } from "./device.ts";
 import { statusOf } from "./device-status.ts";
 import type { TypicalSpec } from "./typical-gen/types.ts";
 import type { Typical } from "./typicals.ts";
+import { cableTypeByCode, isExistingCable, type CableType } from "./cable-types.ts";
+import { cableCodesOf } from "./systems/host.ts";
 import { deviceTypical } from "./view-cone-resolve.ts";
 import { libraryCodeOf } from "./typical-numbers.ts";
 import { RADIO_NOTE } from "./typical-gen/presets/radio-note.ts";
@@ -14,15 +16,16 @@ import { headSwitchSkipped } from "./systems/paging-owner-gear.ts";
  * library's speaker (V11) and amplifier (V18) details speak of existing wire and of V17's cabinet.
  * On a job with neither, a new store with an amplifier on its own, those words are wrong:
  *
- * - The existing-wire words print only when the wire is existing: the job has a V17 head end, or a
- *   paging Device marked Existing, Relocate or Remove. Else V11 reads as new speaker cable.
+ * - The existing-wire words print only when the job says the wire is existing: a paging Device marked Existing,
+ *   Relocate, Replace or Remove, or one on a reused cable. Else V11 reads as speaker cable you run. A V17 head end
+ *   alone does not say which (Plot places one on a new building too, KAL-1016), so its note 1 covers both.
  * - V18 names V17 and its switch (TL-SG1016PE, or the one its row buys) only when the job has a V17. Else its CAT6 goes to
  *   the closet's network switch, as Land all lands it.
  *
  * Only the library's own words change; words he typed print as he typed them.
  */
 
-type Host = { readonly typicals?: readonly Typical[]; readonly devices: readonly Device[]; readonly stencil?: Stencil; readonly closets?: readonly { readonly name: string }[] };
+type Host = { readonly cableTypes?: readonly CableType[]; readonly typicals?: readonly Typical[]; readonly devices: readonly Device[]; readonly stencil?: Stencil; readonly closets?: readonly { readonly name: string }[] };
 
 const V11 = "lib-av-v11";
 const V17 = "lib-av-v17";
@@ -50,15 +53,18 @@ function facts(host: Host): Facts {
       ownersNetwork = headSwitchSkipped(host as never, device);
     }
     if (statusOf(device) !== "new" && statusOf(device) !== "future" && statusOf(device) !== "owner") existing = true;
+    else if (!existing && cableCodesOf(host as never, device).some((code) => isExistingCable(cableTypeByCode(host.cableTypes ?? [], code)))) existing = true;
   }
-  return { head, existing: existing || head, switchModel, ownersNetwork };
+  return { head, existing, switchModel, ownersNetwork };
 }
 
 const NEW_WIRE_NOTE = "Loop the speaker line in and out on each speaker's terminals.";
+/** With a head end and no word on the wire: a swap on old wire and a new building both read right. */
+const EITHER_WIRE_NOTE = `${NEW_WIRE_NOTE} Where a zone's wire is existing, tone and label its pair, and check its watts before you land it.`;
 
 function noteWords(note: string, library: string, job: Facts): string {
   let out = note;
-  if (!job.existing && library === V11) out = out.replace(/^(\d+\.\s*)Head-end swap on existing wire: .*$/, `$1${NEW_WIRE_NOTE}`);
+  if (!job.existing && library === V11) out = out.replace(/^(\d+\.\s*)Head-end swap on existing wire: .*$/, `$1${job.head ? EITHER_WIRE_NOTE : NEW_WIRE_NOTE}`);
   if (!job.existing && library === V18) out = out.replace("one channel per existing 70 V zone", "one channel per 70 V zone");
   if (!job.head && library === V18) {
     out = out

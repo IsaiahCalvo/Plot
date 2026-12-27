@@ -219,13 +219,19 @@ describe("Ctrl+0 and Cmd+0 zoom to fit, wherever the keys are", () => {
     const page = await open("no-preference");
     await page.locator("[data-split-menu]").click();
     await page.locator('[data-canvas-item="whole-set-column"]').click();
-    await page.waitForTimeout(2_000);
+    // The pictures of the pages come first: a busy check machine took longer than two seconds over them.
+    const pictures = () => page.waitForFunction(() => {
+      const [fresh, pages] = (document.querySelector<HTMLElement>("canvas[data-fresh]")?.dataset.fresh ?? "").split("/");
+      return Boolean(pages) && fresh === pages;
+    }, null, { timeout: 30_000 });
+    await pictures();
     await page.keyboard.press("Control+0");
     await page.waitForTimeout(900);
     const fit = await seen(page);
     for (let round = 0; round < 2; round += 1) {
       await zoomIn(page, 20);
       await page.waitForTimeout(700);
+      await pictures();
       expect((await seen(page)).paper[2]!).toBeGreaterThan(fit.paper[2]! * 4);
       const film = page.evaluate(
         () =>

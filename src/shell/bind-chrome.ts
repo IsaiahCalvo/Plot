@@ -28,7 +28,7 @@ import { armed } from "./armed.ts";
 import { matchesShortcut, type ShortcutId } from "./keymap.ts";
 import { bindTooltips, hideTooltip } from "./tooltip.ts";
 import { bindFieldGuard } from "./field-guard.ts";
-import { bindLeftPanelResize, HOLD_FITS_EVENT } from "./panel-resize.ts";
+import { bindLeftPanelResize, HOLD_FITS_EVENT, syncLibraryRoom } from "./panel-resize.ts";
 import { ghostOf, reducedMotion } from "./dialog-fade.ts";
 import { motionMs } from "./motion-time.ts";
 import { glideFrom } from "./flip-glide.ts";
@@ -765,6 +765,8 @@ export function applyChromeState(root: ParentNode = document): void {
   if (host) {
     host.hidden = !leftShown;
   }
+  // Before the foot glides to its new place: the Libraries tab is wider than the other panels.
+  if (leftShown && !phone) syncLibraryRoom(state.leftPanel === "stencil", turning);
   footGlide?.();
   frame.querySelectorAll<HTMLElement>("[data-left-pane]").forEach((pane) => {
     pane.hidden = pane.dataset.leftPane !== state.leftPanel;

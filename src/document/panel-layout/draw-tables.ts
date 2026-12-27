@@ -1,6 +1,6 @@
 import { gatewaySupplyRows, hubSupplyRows, mAText, ownLockSupply, powerBudget, type BudgetRow, type Load } from "./budget.ts";
 import { HUB_CLOSET_AMPS, HUB_CLOSET_PART, hubClosetSupplies } from "./gateway-supply.ts";
-import { portText, type Landing, type PanelBuild } from "./build.ts";
+import { portText, wetLockVolts, type Landing, type PanelBuild } from "./build.ts";
 import type { Table } from "./draw-kit.ts";
 import { outputWords } from "./names.ts";
 import { hasGateway } from "./wireless.ts";
@@ -38,7 +38,7 @@ export function lockText(landing: Landing): string {
   // A lock on its own supply takes a dry contact that triggers that supply (KAL-699 gap 4, budget.ts ownLockSupply).
   const own = ownLockSupply(landing.door);
   const relay = `${landing.board.product.portWord} ${landing.port} relay`;
-  return own === "exit" ? `${relay} (dry): exit device supply` : own === "door" ? `${relay} (dry): lock supply at door` : `${relay} (wet)`;
+  return own === "exit" ? `${relay} (dry): exit device supply` : own === "door" ? `${relay} (dry): lock supply at door` : `${relay} (wet)${wetLockVolts(landing.door) === 24 ? ": 24 VDC" : ""}`;
 }
 
 function cablesText(landing: Landing): string {

@@ -2,7 +2,8 @@
  * Several files brought into Home at once (KAL-1001, A79): each plan, CAD
  * drawing or picture becomes a document of its own, named after its file, with
  * its first page on the floor plan. One file alone still opens New document,
- * where he picks the page and the template. A spreadsheet, a Visio stencil or
+ * where he picks the page and the template. A backup (.plt) comes in as the
+ * job it was, so a folder of them moves to a new computer in one go. A spreadsheet, a Visio stencil or
  * a Kal Voe job asks its own questions, so those are left out and named.
  */
 import { normalizePlanImage } from "../document/image-normalize.ts";
@@ -39,7 +40,7 @@ export function manyWords(result: ManyResult): string {
 async function planOf(file: File): Promise<PlaceUnderlayInput> {
   if (!file.size) throw new Error("It is empty");
   const alone = new Error("Import it on its own");
-  if (/\.(plt|kvjob|json)$/i.test(file.name)) throw alone;
+  if (/\.(kvjob|json)$/i.test(file.name)) throw alone;
   const route = await fileRoute(file);
   if (route !== "plan" && route !== "image") throw alone;
   let plan = file;
@@ -50,14 +51,15 @@ async function planOf(file: File): Promise<PlaceUnderlayInput> {
   return inspectUnderlayFile(plan);
 }
 
-/** Each file, one after another. `make` writes the document; it throws when it can't. */
-export async function importManyFiles(files: readonly File[], make: (name: string, plan: PlaceUnderlayInput) => Promise<void>): Promise<ManyResult> {
+/** Each file, one after another. `make` writes the document and `keep` a backup's job; each throws when it can't. */
+export async function importManyFiles(files: readonly File[], make: (name: string, plan: PlaceUnderlayInput) => Promise<void>, keep: (backup: File) => Promise<unknown>): Promise<ManyResult> {
   const left: { name: string; why: string }[] = [];
   let made = 0;
   for (const [index, file] of files.entries()) {
     showHomeToast({ text: `Importing ${file.name} (${index + 1} of ${files.length})…`, ms: 600_000 }, "import-many");
     try {
-      await make(nameForFile(file.name), await planOf(file));
+      if (/\.plt$/i.test(file.name)) await keep(file);
+      else await make(nameForFile(file.name), await planOf(file));
       made += 1;
     } catch (error) {
       left.push({ name: file.name, why: failureReason(error) || "Plot can't read it" });

@@ -53,4 +53,13 @@ describe("Issue box at a short window (#721)", () => {
     expect(dateWords("02/30/26")).toBe("");
     expect(dateWords("1/5/2027")).toBe("Jan 5, 2027");
   });
+
+  it("counts the alerts and leaves out the facts, like Typical numbers that skip", async () => {
+    const { checksJumpHtml, typicalGapsHtml } = await import("../src/sheet/print-ui.ts");
+    const alert = `<div class="print-warn is-tbd" role="alert" data-print-tbd-list><p class="p-group">1 thing to check</p><ul class="print-tbd-list"><li>A</li></ul></div>`;
+    const fact = typicalGapsHtml({ typicalGaps: [{ family: "A", codes: ["A6"], renumbered: ["A1"] }] as never });
+    expect(fact).toContain("<li>");
+    expect(checksJumpHtml(alert + fact)).toContain("1 thing to check before you issue");
+    expect(checksJumpHtml(fact)).toBe("");
+  });
 });

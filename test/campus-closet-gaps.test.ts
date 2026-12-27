@@ -10,6 +10,8 @@ import { closetPointOn } from "../src/document/set-schedules/route-estimate.ts";
 import { pendingTypicalCode } from "../src/document/block-defaults.ts";
 import { typicalCode } from "../src/document/typicals.ts";
 import { backboneText } from "../src/document/riser/riser-draw-backbones.ts";
+import { campusFold, floorsHtml, sheetsHtml } from "../src/sheet/closets-pane-parts.ts";
+import { buildRiserModel, type RiserHost } from "../src/document/riser/riser-model.ts";
 
 /** Campus and closet gaps from the ClickUp rebuilds (shared.md S17-3, S17-4, S21-2, S21-6, S21-7). */
 
@@ -354,5 +356,44 @@ describe("Mt Vernon gap 7: an analog phone link lands on the 66 block, not a swi
     const opened = parsePlot(serializePlot(doc));
     expect(end(opened, phone!)).toBe("open");
     expect(end(opened, data!)).toBe("port");
+  });
+});
+
+describe("the Closets panel on a campus (KAL-1016)", () => {
+  const campus = (): PlotDocument => {
+    let doc = act(newProjectDocument({ name: "Camp" }), drop("block-vk-cd43", 3), closet("MDF"), closet("IDF 1", "Gym Building"));
+    doc = act(doc, { type: "createSheet", section: "B", buildingFloor: 1 } as PlotAction);
+    const second = allSheets(doc).filter((sheet) => sheet.kind === "plan")[1]!;
+    return act(doc, { type: "setSheetBuilding", sheetId: second.id, building: "Gym Building" } as PlotAction, drop("block-vk-cd43", 3, second.id));
+  };
+
+  it("keeps the buildings list open while he names each plan's building", () => {
+    expect(sheetsHtml(campus(), true)).not.toMatch(/<details[^>]* open/);
+    campusFold.open = true;
+    expect(sheetsHtml(campus(), true)).toMatch(/<details[^>]* open/);
+    campusFold.open = false;
+  });
+
+  it("a building typed again takes its closet and floor rule along, and a second building's closet stays", () => {
+    let doc = campus();
+    const second = allSheets(doc).filter((sheet) => sheet.kind === "plan")[1]!;
+    const idf = closetsOf(doc).find((item) => item.name === "IDF 1")!;
+    doc = act(doc, { type: "placeClosetSpot", closetId: idf.id, sheetId: second.id } as PlotAction, { type: "setFloorRule", building: "Gym Building", buildingFloor: 1, closetId: idf.id } as PlotAction);
+    doc = act(doc, { type: "setSheetBuilding", sheetId: second.id, building: "Dining Hall" } as PlotAction);
+    const home = (name: string) => closetsOf(doc).find((item) => item.name === name)!.building ?? "";
+    expect(home("IDF 1")).toBe("Dining Hall");
+    expect(home("MDF")).toBe("");
+    expect(closetPlanOf(doc).floorRules).toEqual([{ building: "Dining Hall", buildingFloor: 1, closetId: idf.id }]);
+    expect(buildRiserModel(doc as unknown as RiserHost).buildings.map((item) => item.name).sort()).toEqual(["", "Dining Hall"]);
+    // Cleared, it is the main building's again.
+    doc = act(doc, { type: "setSheetBuilding", sheetId: second.id, building: "" } as PlotAction);
+    expect(home("IDF 1")).toBe("");
+  });
+
+  it("says which building each floor is in, on the row and to a screen reader", () => {
+    const doc = campus();
+    const rows = floorsHtml(doc, buildRiserModel(doc as unknown as RiserHost), true);
+    expect(rows).toContain('aria-label="Gym Building, 1st Floor runs to"');
+    expect(rows).toContain(">Gym Building, 1st Floor</span>");
   });
 });

@@ -99,11 +99,13 @@ function onClick(event: MouseEvent): void {
   }
   if (hit("[data-te-save-as]")) {
     state.savingAs = true;
+    state.note = null;
     state.focus = { key: "save-name" };
     return renderNow();
   }
   if (hit("[data-te-save-cancel]")) {
     state.savingAs = false;
+    state.note = null;
     state.focus = { key: "save-as" };
     return renderNow();
   }

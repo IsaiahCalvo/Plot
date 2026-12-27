@@ -4,6 +4,8 @@ import { encodeScanPng } from "./scan-clean.ts";
 export const IMAGE_EXTENSIONS = ["png", "jpg", "jpeg", "webp", "svg", "gif", "bmp", "tif", "tiff", "heic", "heif", "avif"] as const;
 export type ImageFormat = "png" | "jpeg" | "webp" | "svg" | "gif" | "bmp" | "tiff" | "heic" | "avif";
 export const PLAN_IMAGE_MAX_BYTES = 40 * 1024 * 1024;
+/** The biggest phone photos (an iPhone's "48 MP" is 48.8, a Pixel's "50 MP" is 50.2) still go in. */
+export const MOST_PLAN_PIXELS = 51_000_000;
 
 const ascii = (bytes: Uint8Array, start: number, end: number) => String.fromCharCode(...bytes.subarray(start, end));
 
@@ -28,8 +30,8 @@ export function detectImageFormat(bytes: Uint8Array): ImageFormat | null {
 }
 
 function checkSize(width: number, height: number): void {
-  if (width <= 0 || height <= 0 || width > 16384 || height > 16384 || width * height > 48_000_000) {
-    throw new Error("Use a plan image under 16,384 pixels on each side and 48 megapixels total.");
+  if (width <= 0 || height <= 0 || width > 16384 || height > 16384 || width * height > MOST_PLAN_PIXELS) {
+    throw new Error("Use a plan image under 16,384 pixels on each side and 50 megapixels total.");
   }
 }
 

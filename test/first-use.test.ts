@@ -61,7 +61,7 @@ describe("first use: land every camera on the closet's switch at once", () => {
     const html = renderClosetsPaneHtml(doc, allSheets(doc).find((sheet) => sheet.id === "B1")!, true);
     expect(html).toContain("data-link-land-all");
     expect(html).toContain("Show on plan");
-    expect(html).toContain('placeholder="Room no., like 120"');
+    expect(html).toContain('placeholder="Like 120"');
   });
 });
 

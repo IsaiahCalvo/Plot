@@ -223,6 +223,17 @@ function pastEdge(field: HTMLElement, other: Element | null, placement: "bottom-
 }
 
 /**
+ * A window grows as it opens (--motion-dialog): measured on the way, its edge is a few px short of where it
+ * ends, and the tip put beside it was covered at the end (KAL-1016). Half a second at most.
+ */
+async function settled(opened: Element | null): Promise<void> {
+  const moving = opened?.getAnimations?.() ?? [];
+  if (!moving.length) return;
+  const limit = new Promise<void>((resolve) => window.setTimeout(resolve, 500));
+  await Promise.race([Promise.allSettled(moving.map((animation) => animation.finished)), limit]);
+}
+
+/**
  * A tip that comes with something it opened (a menu, a window, a panel) must
  * not cover it. Under the field is tried first, as every tip sits; then
  * above, left and right of it. With no clear side the tip goes: what opened
@@ -237,6 +248,7 @@ async function keepClear(field: HTMLElement, clearOf: () => Element | null): Pro
     const b = other.getBoundingClientRect();
     return b.width > 0 && b.height > 0 && a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top;
   };
+  await settled(clearOf());
   for (const placement of ["bottom-start", "top-start", "left-start", "right-start"] as const) {
     if (tipFor !== field || node.hidden) return;
     await placeFloating(node, field, { placement, gap: 4, margin: 4 });

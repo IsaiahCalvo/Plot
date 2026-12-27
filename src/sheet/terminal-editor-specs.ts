@@ -124,7 +124,7 @@ function aiHtml(v: EditorView, ai: SpecsAi): string {
   const use = answer ? `<button type="button" class="p-btn is-primary" data-te-ai-use data-te-key="ai-use">Use ${answer.found.length === 1 ? "this value" : `these ${answer.found.length} values`}</button>` : "";
   return `<div class="te-ai" role="group" aria-label="Fill with your AI">
       <div class="te-ai-step"><span class="te-ai-n num" aria-hidden="true">1</span><p>Copy this request. Paste it into your own AI (Claude, ChatGPT, Copilot or any other) and attach the maker's PDF.</p>
-        <button type="button" class="p-btn te-ai-copy" data-te-ai-copy data-te-key="ai-copy">${icon(copied ? "check" : "copy", 14)}<span role="status">${copied ? "Copied" : "Copy request"}</span></button></div>
+        <button type="button" class="p-btn te-ai-copy" data-te-ai-copy data-te-key="ai-copy" aria-label="${copied ? "Copied" : "Copy request"}">${icon(copied ? "check" : "copy", 14)}<span role="status">${copied ? "Copied" : "Copy request"}</span></button></div>
       ${byHand}
       <div class="te-ai-step"><span class="te-ai-n num" aria-hidden="true">2</span><p>Paste its answer here. Plot shows you each value before it saves any.</p></div>
       <label class="pp-input pp-text"><textarea rows="3" data-kind="text" data-te-ai-text data-te-key="ai-text" aria-label="Your AI's answer" placeholder="Paste the answer" spellcheck="false">${esc(ai.text)}</textarea></label>

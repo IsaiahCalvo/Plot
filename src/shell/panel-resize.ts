@@ -40,8 +40,18 @@ export function fitLeftPanelWidth(width: number, viewport: number): number {
   return Math.max(LEFT_PANEL_MIN, Math.min(clampLeftPanelWidth(width), Math.floor(room)));
 }
 
+/** The Libraries tab's own width: its filters and two cards side by side (Rayon's Blocks panel). */
+const LIBRARY_WIDTH = 523;
+
 /** The width he asked for; the window may show less. */
 let wanted = LEFT_PANEL_START;
+/** The Template panel's tab is Libraries, whether or not that panel shows. It outlives the paints, which redraw the panel. */
+let libraryTab = false;
+export function setLibraryTab(on: boolean): void {
+  libraryTab = on;
+}
+/** The Libraries tab shows: the panel has this width of its own, and `wanted` waits for the other panels. */
+let library: number | null = null;
 
 function readSaved(): number | null {
   try {
@@ -53,6 +63,7 @@ function readSaved(): number | null {
 }
 
 function save(width: number): void {
+  if (library !== null) return;
   try {
     if (width === LEFT_PANEL_START) window.localStorage.removeItem(KEY);
     else window.localStorage.setItem(KEY, String(width));
@@ -62,8 +73,14 @@ function save(width: number): void {
 }
 
 function apply(asked: number): void {
-  wanted = clampLeftPanelWidth(asked);
-  const width = fitLeftPanelWidth(wanted, window.innerWidth);
+  const clamped = clampLeftPanelWidth(asked);
+  if (library === null) wanted = clamped;
+  else library = clamped;
+  show(clamped);
+}
+
+function show(asked: number): void {
+  const width = fitLeftPanelWidth(asked, window.innerWidth);
   const root = document.documentElement;
   if (width === LEFT_PANEL_START) root.style.removeProperty("--w-left-rail");
   else root.style.setProperty("--w-left-rail", `${width}px`);
@@ -99,13 +116,34 @@ function glideTo(width: number): void {
   save(width);
 }
 
+/**
+ * The Libraries tab came up or went away: the panel's edge glides to that tab's width and back, and the canvas,
+ * the Sheet tabs and History at its foot go with it. It jumped 203 px in one frame and left History in the middle.
+ * `still` sets it at once, for a panel that is opening: its own slide is the motion.
+ */
+export function syncLibraryRoom(templateShown: boolean, still = false): void {
+  const on = templateShown && libraryTab;
+  if (on === (library !== null)) return;
+  const from = current();
+  gliding?.ease.cancel();
+  gliding = null;
+  library = on ? Math.max(LIBRARY_WIDTH, wanted) : null;
+  const to = library ?? wanted;
+  if (still) return show(to);
+  const run: { ease: EdgeEase; to: number } = { ease: { cancel: () => undefined }, to };
+  gliding = run;
+  run.ease = easeEdge(from, fitLeftPanelWidth(to, window.innerWidth), (value) => show(Math.round(value)), () => {
+    if (gliding === run) gliding = null;
+  });
+}
+
 export function bindLeftPanelResize(): void {
   const marks = window as unknown as Record<string, boolean>;
   if (marks.__plotLeftResize) return;
   marks.__plotLeftResize = true;
   const saved = readSaved();
   apply(saved ?? LEFT_PANEL_START);
-  window.addEventListener("resize", () => apply(wanted));
+  window.addEventListener("resize", () => show(library ?? wanted));
 
   document.addEventListener("pointerdown", (event) => {
     const handle = (event.target as Element | null)?.closest?.<HTMLElement>("[data-left-resize]");
@@ -141,7 +179,7 @@ export function bindLeftPanelResize(): void {
 
   document.addEventListener("dblclick", (event) => {
     if (!(event.target as Element | null)?.closest?.("[data-left-resize]")) return;
-    glideTo(fitLeftPanelWidth(LEFT_PANEL_START, window.innerWidth));
+    glideTo(fitLeftPanelWidth(library === null ? LEFT_PANEL_START : LIBRARY_WIDTH, window.innerWidth));
   });
 
   // Capture on window, so the arrows reach the handle before the desk's nudge keys.
