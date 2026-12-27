@@ -521,6 +521,19 @@ async function listJobs() {
   return suite().rpc("plot_list_jobs");
 }
 
+/**
+ * Read only the shared jobs again, in one small call: while a shared job is on screen, for a save another computer
+ * sent (KAL-1016). A read that fails changes nothing; the next one or the next send says so.
+ */
+export async function refreshJobs(): Promise<void> {
+  if (!state.email || !state.online) return;
+  const revision = accountRevision;
+  const { data, error } = await listJobs();
+  if (error || revision !== accountRevision || !Array.isArray(data)) return;
+  const listed = (data as Record<string, unknown>[]).flatMap((row) => readSuiteJob(row) ?? []);
+  set({ jobs: listed.filter((job) => !job.archivedAt), archivedJobs: noJobStates ? undefined : listed.filter((job) => job.archivedAt) });
+}
+
 export async function refreshSuite(): Promise<void> {
   if (!state.email) return;
   const revision = accountRevision;

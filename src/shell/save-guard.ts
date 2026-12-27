@@ -129,6 +129,8 @@ function saved(reply: Record<string, unknown>): void {
   revision = typeof reply.revision === "string" ? reply.revision : revision;
   failures = 0;
   lastFailed = null;
+  // This tab's own save followed theirs, with both in it.
+  theirSave = null;
   stopRetrying();
   settled();
   hideBanner("failed");
@@ -509,19 +511,29 @@ export function typingNotSaved(active: Element | null = document.activeElement):
   return was !== undefined && typedText(active) !== was;
 }
 
+/** The save from another computer the open job's file now holds, until this tab shows it: while he types, it waits. */
+let theirSave: { path: string; revision: string } | null = null;
+
 /** The open job's file now holds a save from another computer (suite-main.ts): show it as one undo step. */
 export async function followTheirs(path: string, rev: string): Promise<void> {
-  if (path === openPath) await followOutsideEdits({ revision: rev, label: "Save from another computer" }, "Updated with the save from another computer");
+  if (path !== openPath) return;
+  theirSave = { path, revision: rev };
+  await followOutsideEdits();
 }
 
-async function followOutsideEdits(known: { revision: string; label: string } | null = null, words = ""): Promise<void> {
+async function followOutsideEdits(): Promise<void> {
+  if (theirSave && theirSave.path !== openPath) theirSave = null;
   if (following || !deps?.follow || !openPath || mode !== "editor" || document.hidden) return;
   if (saveState.get() !== "saved" || pendingWrites > 0 || typingNotSaved()) return;
   following = true;
   try {
     const path = openPath;
+    const known = theirSave && { revision: theirSave.revision as string | null, label: "Save from another computer" as string | null };
     const head = known ?? await fetch(`/api/agent/revision?path=${encodeURIComponent(path)}`).then((r) => (r.ok ? (r.json() as Promise<{ revision: string | null; label: string | null }>) : null));
-    if (!head?.revision || head.revision === revision) return;
+    if (!head?.revision || head.revision === revision) {
+      if (known) theirSave = null;
+      return;
+    }
     const opened = await post("/api/plots/open", { path });
     if (opened.status !== 200 || typeof opened.body.revision !== "string") return;
     // He may have started an edit while the file was read: his edit wins, the save check asks.
@@ -536,7 +548,8 @@ async function followOutsideEdits(known: { revision: string; label: string } | n
     base = theirs;
     deps.follow(kept ?? theirs, label);
     // "Updated …" would be a quiet routine toast; an edit he did not make here must show.
-    deps.toast(words || `Outside edit: ${label}`);
+    deps.toast(known ? "This document changed on another computer. You see its newest save now." : `Outside edit: ${label}`);
+    if (known) theirSave = null;
   } catch {
     // The server is away; the next save says so.
   } finally {

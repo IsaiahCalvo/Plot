@@ -16,7 +16,7 @@ import { COMPANY_DOMAIN_MISSING, companyDomainFrom, companyFailureIn, companyOff
 import type { LandingPlot, LandingSuite } from "../sheet/chrome-ui.ts";
 import { PLOT_NAME_MAX } from "../document/names.ts";
 import { jobIdFor, type SuiteLink } from "../document/suite-link.ts";
-import { getLinkedIdentities, linkOAuthProvider, unlinkIdentityAccount, downloadJobFile, onSuiteChange, refreshSuite, removeJob, sendJobs, resendConfirmation, sendResetLink, signIn, signInWithCompany, signInWithProvider, signUp, type OAuthProvider, signOut, startSuite, syncSuiteSession, suiteState, uploadJobFile } from "./suite-account.ts";
+import { getLinkedIdentities, linkOAuthProvider, unlinkIdentityAccount, downloadJobFile, onSuiteChange, refreshJobs, refreshSuite, removeJob, sendJobs, resendConfirmation, sendResetLink, signIn, signInWithCompany, signInWithProvider, signUp, type OAuthProvider, signOut, startSuite, syncSuiteSession, suiteState, uploadJobFile } from "./suite-account.ts";
 import { isEmail } from "./suite-invites.ts";
 import { canEdit, filesToUpload, folderFor, jobsBehind, jobsElsewhere, jobsToSend, jobsToTakeOut, plotFileKey, sharedInName, type BehindJob, type LocalJob } from "./suite-jobs.ts";
 import { elsewhereHtml, suiteBarHtml, suiteDialogHtml, suiteNoteHtml, type SuiteDialog } from "./suite-landing.ts";
@@ -101,7 +101,8 @@ export async function startSuiteLanding(input: Hooks): Promise<void> {
     if (pageHidden() && !fileWaiting) return;
     lastPeriodicSyncAt = Date.now();
     // A Wi-Fi that gets its internet back tells nobody: ask, and the send follows once Survey answers.
-    void (suiteState().online ? sendShared(true) : refreshSuite());
+    // With a shared job on screen, the list is read first: another computer may have sent a newer save of it.
+    void (!suiteState().online ? refreshSuite() : (sharedOnScreen() ? refreshJobs().catch(() => undefined) : Promise.resolve()).then(() => sendShared(true)));
   };
   window.setInterval(runPeriodicSync, 60_000);
   const syncOnReturn = async () => {
@@ -176,6 +177,11 @@ function knowSave(jobId: string, revision: string | null): void {
 }
 /** Each newer save asked about once a session, not again every minute. */
 const askedBehind = new Set<string>();
+
+function sharedOnScreen(): boolean {
+  const path = hooks?.openPath?.();
+  return !!path && ((hooks?.plots() ?? []) as readonly LocalJob[]).some((job) => job.path === path && !!job.share?.suite);
+}
 
 function pageHidden(): boolean {
   return typeof document !== "undefined" && document.hidden;
