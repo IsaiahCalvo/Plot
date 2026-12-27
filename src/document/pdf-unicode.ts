@@ -5,19 +5,22 @@ import { Arabic, CJK, Devanagari, Emoji, Hebrew, JP, Latin, Math as Maths, Symbo
 type Face = "UJ" | "UL" | "US" | "UR" | "UM" | "UH" | "UT" | "UA" | "UD" | "UC" | "UE";
 type TextRun = { face: Face | "latin" | "missing"; text: string };
 
-/** The faces in the order a letter looks for one. Each file is read only when a PDF needs it. */
+/**
+ * The faces in the order a letter looks for one. Each file is read only when a PDF needs it.
+ * "../document/" and not "./": the bundled `plot` command sits in src/.plot-cli/ (bin/cli-bundle.mjs).
+ */
 const FACES: Record<Face, { coverage: string; url: () => URL; shaped?: true }> = {
-  UJ: { coverage: JP, url: () => new URL("./paper-fonts/unicode/JP.ttf.deflate", import.meta.url) },
-  UL: { coverage: Latin, url: () => new URL("./paper-fonts/unicode/Latin.ttf.deflate", import.meta.url) },
-  US: { coverage: Symbols2, url: () => new URL("./paper-fonts/unicode/Symbols2.ttf.deflate", import.meta.url) },
-  UR: { coverage: Symbols, url: () => new URL("./paper-fonts/unicode/Symbols.ttf.deflate", import.meta.url) },
-  UM: { coverage: Maths, url: () => new URL("./paper-fonts/unicode/Math.ttf.deflate", import.meta.url) },
-  UH: { coverage: Hebrew, url: () => new URL("./paper-fonts/unicode/Hebrew.ttf.deflate", import.meta.url), shaped: true },
-  UT: { coverage: Thai, url: () => new URL("./paper-fonts/unicode/Thai.ttf.deflate", import.meta.url), shaped: true },
-  UA: { coverage: Arabic, url: () => new URL("./paper-fonts/unicode/Arabic.ttf.deflate", import.meta.url), shaped: true },
-  UD: { coverage: Devanagari, url: () => new URL("./paper-fonts/unicode/Devanagari.ttf.deflate", import.meta.url), shaped: true },
-  UC: { coverage: CJK, url: () => new URL("./paper-fonts/unicode/CJK.ttf.deflate", import.meta.url) },
-  UE: { coverage: Emoji, url: () => new URL("./paper-fonts/unicode/Emoji.ttf.deflate", import.meta.url) },
+  UJ: { coverage: JP, url: () => new URL("../document/paper-fonts/unicode/JP.ttf.deflate", import.meta.url) },
+  UL: { coverage: Latin, url: () => new URL("../document/paper-fonts/unicode/Latin.ttf.deflate", import.meta.url) },
+  US: { coverage: Symbols2, url: () => new URL("../document/paper-fonts/unicode/Symbols2.ttf.deflate", import.meta.url) },
+  UR: { coverage: Symbols, url: () => new URL("../document/paper-fonts/unicode/Symbols.ttf.deflate", import.meta.url) },
+  UM: { coverage: Maths, url: () => new URL("../document/paper-fonts/unicode/Math.ttf.deflate", import.meta.url) },
+  UH: { coverage: Hebrew, url: () => new URL("../document/paper-fonts/unicode/Hebrew.ttf.deflate", import.meta.url), shaped: true },
+  UT: { coverage: Thai, url: () => new URL("../document/paper-fonts/unicode/Thai.ttf.deflate", import.meta.url), shaped: true },
+  UA: { coverage: Arabic, url: () => new URL("../document/paper-fonts/unicode/Arabic.ttf.deflate", import.meta.url), shaped: true },
+  UD: { coverage: Devanagari, url: () => new URL("../document/paper-fonts/unicode/Devanagari.ttf.deflate", import.meta.url), shaped: true },
+  UC: { coverage: CJK, url: () => new URL("../document/paper-fonts/unicode/CJK.ttf.deflate", import.meta.url) },
+  UE: { coverage: Emoji, url: () => new URL("../document/paper-fonts/unicode/Emoji.ttf.deflate", import.meta.url) },
 };
 const FACE_ORDER = Object.keys(FACES) as Face[];
 /** A script read from the right: its own face sets it right to left. */

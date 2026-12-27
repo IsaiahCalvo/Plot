@@ -1,5 +1,5 @@
 import { spawnSync } from "node:child_process";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 
@@ -24,5 +24,13 @@ describe("the bundled plot command", () => {
     expect(manifest.node).toBe(process.version);
     expect(manifest.files).toContain(path.join("src", "cli", "plot.ts"));
     expect(manifest.files).toContain(path.join("src", "agent", "journal.ts"));
+  }, 120_000);
+
+  it("finds the print faces from where the bundle sits, so a page with foreign words draws", () => {
+    plot({}, "actions");
+    const bundle = path.join(import.meta.dirname, "..", "src", ".plot-cli", "plot.mjs");
+    const faces = [...readFileSync(bundle, "utf8").matchAll(/new URL\("([^"]+\.deflate)", import\.meta\.url\)/g)].map((match) => match[1]!);
+    expect(faces.length).toBeGreaterThan(5);
+    expect(faces.filter((face) => !existsSync(path.resolve(path.dirname(bundle), face)))).toEqual([]);
   }, 120_000);
 });
