@@ -37,8 +37,15 @@ function textSvg(item: Extract<RiserItem, { kind: "text" }>, attrs: string): str
   const cls = `rs-text${item.bold ? " is-bold" : ""}${item.italic ? " is-italic" : ""}`;
   const label = item.label ? ` data-riser-label="${esc(item.label)}"` : "";
   const floor = item.floor ? ` data-riser-floor="${esc(item.floor)}"` : "";
+  // Chrome skips a dy on a tspan with no words, so the drop back to the line rides on the words that follow.
+  let raised = 0;
   const body = textRuns(item)
-    .map((run) => (run.rise > 0 ? `<tspan font-size="${r(run.sizePt / 72)}" dy="${r(-run.rise / 72)}">${esc(run.text)}</tspan><tspan dy="${r(run.rise / 72)}"></tspan>` : esc(run.text)))
+    .map((run) => {
+      const back = raised;
+      raised = run.rise;
+      if (run.rise > 0) return `<tspan font-size="${r(run.sizePt / 72)}" dy="${r((back - run.rise) / 72)}">${esc(run.text)}</tspan>`;
+      return back > 0 && run.text ? `<tspan dy="${r(back / 72)}">${esc(run.text)}</tspan>` : esc(run.text);
+    })
     .join("");
   return `<text class="${cls}"${attrs}${label}${floor} x="${r(item.x)}" y="${r(item.y)}" font-size="${size}" text-anchor="${item.anchor}">${body}</text>`;
 }

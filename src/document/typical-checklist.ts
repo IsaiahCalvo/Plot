@@ -13,9 +13,13 @@ export type TypicalChecklist = {
   readonly checklist: readonly string[];
 };
 
-/** "Electrified Mortise Lock with REX Switch" in a sentence: "electrified mortise lock with REX switch". A word with a second capital or a digit stays. */
+/** Makers and product lines that part names use: they keep their capital. */
+const NAMES = new Set(("Aiphone Algo Altronix American Avigilon Axis Bogen Bosch Brivo Camden Chatsworth Cisco Gemini Genetec Honeywell Interlogix Lenel Leviton "
+  + "Mercury Milestone Nyquist Panduit Pelco Primex Sapling Schlage Signo Stouchi Streamvault Symmetry Synergis Tomar Ubiquiti Verkada Viking").split(" "));
+
+/** "Electrified Mortise Lock with REX Switch" in a sentence: "electrified mortise lock with REX switch". A word with a second capital or a digit stays, and so does a name. */
 export function partWords(description: string): string {
-  return description.trim().replace(/[A-Za-z][\w'’-]*/g, (word) => (/^[A-Z][a-z'’]+(-[A-Z]?[a-z'’]+)*$/.test(word) ? word.toLowerCase() : word));
+  return description.trim().replace(/[A-Za-z][\w'’-]*/g, (word) => (!NAMES.has(word) && /^[A-Z][a-z'’]+(-[A-Z]?[a-z'’]+)*$/.test(word) ? word.toLowerCase() : word));
 }
 
 function partStep(part: TypicalPart): string | null {
@@ -36,7 +40,7 @@ function proofSteps(typical: Typical): string[] {
       return [
         ...(/reader|keypad|credential/i.test(parts) ? [lock ? "Does a good card unlock the door?" : "Does the reader read a card?"] : []),
         ...(/contact|position switch/i.test(parts) ? ["Does the system show the door open and closed?"] : []),
-        ...(/\brex\b|request to exit/i.test(parts) ? ["Can you walk out with no alarm?"] : []),
+        ...(/\brex\b|request[- ]to[- ]exit/i.test(parts) ? ["Can you walk out with no alarm?"] : []),
       ];
     }
     case "camera": return ["Is the camera online?", "Is the camera aimed and in focus?"];
