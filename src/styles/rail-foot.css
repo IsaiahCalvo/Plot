@@ -164,7 +164,8 @@
     box-sizing: border-box;
     width: calc(var(--w-rail-strip) + var(--w-left-rail));
     height: var(--rail-band);
-    padding: 0 12px;
+    /* The picture's own spot in the rail, less its 1px line: a round 12 moved it half a pixel (KAL-1016). */
+    padding: 0 12px 0 calc((var(--w-rail-strip) - 1px - var(--kv-size-rail-picture)) / 2);
     pointer-events: none;
   }
 

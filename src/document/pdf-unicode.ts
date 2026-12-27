@@ -1,14 +1,31 @@
 import { unzlibSync } from "fflate";
 import { PDFHexString, PDFName, PDFDict, type PDFDocument, type PDFFont } from "pdf-lib";
-import { Emoji, JP } from "./paper-fonts/unicode/coverage.ts";
+import { Arabic, CJK, Devanagari, Emoji, Hebrew, JP, Latin, Math as Maths, Symbols, Symbols2, Thai } from "./paper-fonts/unicode/coverage.ts";
 
-type Face = "UJ" | "UE";
+type Face = "UJ" | "UL" | "US" | "UR" | "UM" | "UH" | "UT" | "UA" | "UD" | "UC" | "UE";
 type TextRun = { face: Face | "latin" | "missing"; text: string };
 
-const sources: Record<Face, () => URL> = {
-  UJ: () => new URL("./paper-fonts/unicode/JP.ttf.deflate", import.meta.url),
-  UE: () => new URL("./paper-fonts/unicode/Emoji.ttf.deflate", import.meta.url),
+/** The faces in the order a letter looks for one. Each file is read only when a PDF needs it. */
+const FACES: Record<Face, { coverage: string; url: () => URL; shaped?: true }> = {
+  UJ: { coverage: JP, url: () => new URL("./paper-fonts/unicode/JP.ttf.deflate", import.meta.url) },
+  UL: { coverage: Latin, url: () => new URL("./paper-fonts/unicode/Latin.ttf.deflate", import.meta.url) },
+  US: { coverage: Symbols2, url: () => new URL("./paper-fonts/unicode/Symbols2.ttf.deflate", import.meta.url) },
+  UR: { coverage: Symbols, url: () => new URL("./paper-fonts/unicode/Symbols.ttf.deflate", import.meta.url) },
+  UM: { coverage: Maths, url: () => new URL("./paper-fonts/unicode/Math.ttf.deflate", import.meta.url) },
+  UH: { coverage: Hebrew, url: () => new URL("./paper-fonts/unicode/Hebrew.ttf.deflate", import.meta.url), shaped: true },
+  UT: { coverage: Thai, url: () => new URL("./paper-fonts/unicode/Thai.ttf.deflate", import.meta.url), shaped: true },
+  UA: { coverage: Arabic, url: () => new URL("./paper-fonts/unicode/Arabic.ttf.deflate", import.meta.url), shaped: true },
+  UD: { coverage: Devanagari, url: () => new URL("./paper-fonts/unicode/Devanagari.ttf.deflate", import.meta.url), shaped: true },
+  UC: { coverage: CJK, url: () => new URL("./paper-fonts/unicode/CJK.ttf.deflate", import.meta.url) },
+  UE: { coverage: Emoji, url: () => new URL("./paper-fonts/unicode/Emoji.ttf.deflate", import.meta.url) },
 };
+const FACE_ORDER = Object.keys(FACES) as Face[];
+/** A script read from the right: its own face sets it right to left. */
+const RIGHT_TO_LEFT = /[\u0590-\u08ff\ufb1d-\ufdff\ufe70-\ufefc]/;
+/** Han, kana and Hangul, which one line takes from one face. */
+const EAST_ASIAN = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}]/u;
+/** Marks that say which way words run or where a line may break: they draw nothing. */
+const UNSEEN = /^[\u00ad\u061c\u200b-\u200f\u202a-\u202e\u2060-\u2069\ufeff]+$/;
 const ranges = new Map<Face, DataView>();
 const bytes = new Map<Face, Promise<Uint8Array>>();
 const segmenter = new Intl.Segmenter(undefined, { granularity: "grapheme" });
@@ -16,7 +33,7 @@ const segmenter = new Intl.Segmenter(undefined, { granularity: "grapheme" });
 function hasCodePoint(face: Face, code: number): boolean {
   let table = ranges.get(face);
   if (!table) {
-    const raw = unzlibSync(Uint8Array.from(atob(face === "UJ" ? JP : Emoji), (ch) => ch.charCodeAt(0)));
+    const raw = unzlibSync(Uint8Array.from(atob(FACES[face].coverage), (ch) => ch.charCodeAt(0)));
     table = new DataView(raw.buffer, raw.byteOffset, raw.byteLength);
     ranges.set(face, table);
   }
@@ -31,23 +48,75 @@ function hasCodePoint(face: Face, code: number): boolean {
   return false;
 }
 
-function fallbackFace(text: string): Face | "missing" {
+function fallbackFace(text: string, order: readonly Face[]): Face | "missing" {
   const codes = Array.from(text.replace(/[\ufe0e\ufe0f]/gu, ""), (ch) => ch.codePointAt(0)!);
   const has = (face: Face): boolean => codes.length > 0 && codes.every((code) => hasCodePoint(face, code));
   if (/[\ufe0f\p{Emoji_Presentation}\u20e3]/u.test(text) && has("UE")) return "UE";
-  if (has("UJ")) return "UJ";
-  return has("UE") ? "UE" : "missing";
+  return order.find(has) ?? "missing";
+}
+
+const segments = (text: string): string[] => Array.from(segmenter.segment(text.normalize("NFC")), ({ segment }) => segment);
+
+/** Noto Sans JP lacks many Chinese and all Korean letters: a line with one of those takes them all from Droid Sans Fallback. */
+function faceOrder(parts: readonly string[]): readonly Face[] {
+  const short = parts.some((part) => EAST_ASIAN.test(part) && !hasCodePoint("UJ", part.codePointAt(0)!));
+  return short ? ["UC", ...FACE_ORDER.filter((face) => face !== "UC")] : FACE_ORDER;
 }
 
 export function unicodeRuns(text: string, needsFallback: (text: string) => boolean): TextRun[] {
+  const parts = segments(text);
+  return runsOf(parts, faceOrder(parts), needsFallback);
+}
+
+function runsOf(parts: readonly string[], order: readonly Face[], needsFallback: (text: string) => boolean): TextRun[] {
   const runs: TextRun[] = [];
-  for (const { segment } of segmenter.segment(text.normalize("NFC"))) {
-    const face = needsFallback(segment) ? fallbackFace(segment) : "latin";
+  for (const segment of parts) {
+    if (UNSEEN.test(segment)) continue;
+    const face = needsFallback(segment) ? fallbackFace(segment, order) : "latin";
     const prev = runs.at(-1);
     if (face !== "missing" && prev?.face === face) prev.text += segment;
     else runs.push({ face, text: segment });
   }
   return runs;
+}
+
+type Bidi = ReturnType<typeof import("bidi-js").default>;
+
+/**
+ * The runs in the order the page draws them, left to right. Arabic and Hebrew read from the right, so their words swap
+ * places while a number or a Latin name among them does not (the Unicode rule, by bidi-js, MIT). A line starts from the
+ * left, as the desk's does.
+ */
+export function drawnRuns(text: string, needsFallback: (text: string) => boolean, bidi: Bidi): TextRun[] {
+  const whole = text.normalize("NFC");
+  const { levels } = bidi.getEmbeddingLevels(whole, "ltr");
+  const parts = segments(whole);
+  const order = faceOrder(parts);
+  const stretches: { level: number; parts: string[] }[] = [];
+  let at = 0;
+  for (const part of parts) {
+    const level = levels[at]!;
+    const last = stretches.at(-1);
+    if (last?.level === level) last.parts.push(part);
+    else stretches.push({ level, parts: [part] });
+    at += part.length;
+  }
+  for (let level = Math.max(0, ...stretches.map((stretch) => stretch.level)); level > 0; level--) {
+    for (let start = 0; start < stretches.length; start++) {
+      let end = start;
+      while (end < stretches.length && stretches[end]!.level >= level) end++;
+      if (end > start) stretches.splice(start, end - start, ...stretches.slice(start, end).reverse());
+      start = end;
+    }
+  }
+  return stretches.flatMap((stretch) => {
+    const runs = runsOf(stretch.parts, order, needsFallback);
+    if (stretch.level % 2 === 0) return runs;
+    // The Arabic and Hebrew faces turn their own letters round; any other sign among them is turned here, and "(" faces the other way.
+    return runs.reverse().map((run) => run.face === "UA" || run.face === "UH"
+      ? run
+      : { face: run.face, text: segments(run.text).reverse().map((part) => bidi.getMirroredCharacter(part) ?? part).join("") });
+  });
 }
 
 export function missingPdfGlyphs(text: string, needsFallback: (text: string) => boolean): string[] {
@@ -56,7 +125,7 @@ export function missingPdfGlyphs(text: string, needsFallback: (text: string) => 
 }
 
 async function fontBytes(face: Face): Promise<Uint8Array> {
-  const url = sources[face]();
+  const url = FACES[face].url();
   if (url.protocol === "file:") {
     const fsModule = "node:fs/promises";
     const { readFile } = await import(/* @vite-ignore */ fsModule) as typeof import("node:fs/promises");
@@ -84,6 +153,48 @@ export function unicodeTextOperator(font: string, size: string, text: string): s
   return `%PlotUnicode /${font} ${size} ${PDFHexString.fromText(text)}`;
 }
 
+type Shaper = {
+  readonly unitsPerEm: number;
+  layout(text: string): { glyphs: readonly { advanceWidth: number }[]; positions: readonly { xAdvance: number; xOffset: number; yOffset: number }[] };
+};
+
+/**
+ * A shaped run with every mark where its face puts it: the dots of an Arabic letter, a vowel point or a tone mark is a
+ * glyph of its own, moved over the letter. pdf-lib writes the glyphs one after another, which left the dots beside it.
+ */
+function placedGlyphs(font: PDFFont, text: string, encoded: PDFHexString, size: number): string {
+  const shaper = (font as unknown as { embedder: { font: Shaper } }).embedder.font;
+  const { glyphs, positions } = shaper.layout(text);
+  const codes = encoded.asString().match(/.{4}/g) ?? [];
+  if (codes.length !== glyphs.length) return `${encoded} Tj\n`;
+  const em = (units: number): number => Math.round((units / shaper.unitsPerEm) * 1000);
+  const out: string[] = [];
+  let line = "";
+  let rise = 0;
+  let owed = 0;
+  const flush = (): void => {
+    if (line) out.push(`[${line}] TJ\n`);
+    line = "";
+  };
+  codes.forEach((code, index) => {
+    const at = positions[index]!;
+    const up = em(at.yOffset);
+    if (up !== rise) {
+      flush();
+      out.push(`${+((up / 1000) * size).toFixed(3)} Ts\n`);
+      rise = up;
+    }
+    const back = owed - em(at.xOffset);
+    line += `${back ? `${back} ` : ""}<${code}>`;
+    // What the glyph's own width moved the pen past where the next one starts.
+    owed = em(at.xOffset) + em(glyphs[index]!.advanceWidth) - em(at.xAdvance);
+  });
+  if (owed) line += ` ${owed}`;
+  flush();
+  if (rise) out.push("0 Ts\n");
+  return out.join("");
+}
+
 const MARKER = /^%PlotUnicode \/(\w+) ([\d.]+) <([\dA-F]+)>$/gm;
 
 /** Write font switches inside the original text matrix, so rotation, scale, fill and clipping stay intact. */
@@ -99,9 +210,14 @@ export async function writeUnicodeText(
   const haloGlyphs = new Map<Face, Set<string>>();
   const { default: fontkit } = await import("@pdf-lib/fontkit");
   doc.registerFontkit(fontkit);
+  const bidi = operators.some((page) => Array.from(page.matchAll(MARKER)).some((match) => RIGHT_TO_LEFT.test(PDFHexString.of(match[3]!).decodeText())))
+    ? (await import("bidi-js")).default()
+    : null;
   const getFont = async (face: Face): Promise<PDFFont> => {
     let font = embedded.get(face);
     if (!font) {
+      // fontkit's Indic shaper is built on a runtime it does not carry: without it the first Hindi word stops the PDF.
+      if (FACES[face].shaped) await import("regenerator-runtime/runtime.js");
       font = await doc.embedFont(await loadFace(face), { subset: true });
       embedded.set(face, font);
       resources.set(PDFName.of(face), font.ref);
@@ -123,7 +239,7 @@ export async function writeUnicodeText(
         const actual = runs.map(({ face, text: part }) => face === "missing" ? "?" : part).join("").replace(/[\t\n\v\f\r\u2028\u2029]+/g, " ");
         chunks.push(`/Span << /ActualText ${PDFHexString.fromText(actual)} >> BDC\n`);
       }
-      for (const { face, text: part } of runs) {
+      for (const { face, text: part } of bidi && RIGHT_TO_LEFT.test(text) ? drawnRuns(text, needsFallback, bidi) : runs) {
         if (face === "latin" || face === "missing") {
           chunks.push(`/${base} ${size} Tf\n(${face === "missing" ? "?" : escapeLatin(part, base)}) Tj\n`);
         } else {
@@ -134,7 +250,7 @@ export async function writeUnicodeText(
             for (const glyph of encoded.asString().match(/.{4}/g) ?? []) glyphs.add(glyph);
             haloGlyphs.set(face, glyphs);
           }
-          chunks.push(`/${face}${halo ? "H" : ""} ${size} Tf\n${encoded} Tj\n`);
+          chunks.push(`/${face}${halo ? "H" : ""} ${size} Tf\n${FACES[face].shaped ? placedGlyphs(font, part, encoded, Number(size)) : `${encoded} Tj\n`}`);
         }
       }
       if (!halo) chunks.push("EMC\n");

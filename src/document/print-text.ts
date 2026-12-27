@@ -40,7 +40,8 @@ const PAGE_FONT_SIGNS = new Set([0x03a9, 0x2126, 0x03bc, 0x2264, 0x2265, 0x2026,
 /**
  * How wide a letter the page fonts lack prints, per 1000 em, as the Unicode faces draw it (pdf-unicode.ts), or null
  * for a letter the page fonts print. Measured on the bundled faces: Noto Sans JP sets kanji, kana and full-width forms
- * 1000 wide and half-width kana 500; Noto Emoji sets an emoji 1270 wide. Joiners, variation selectors, skin tones and
+ * 1000 wide and half-width kana 500; Noto Emoji sets an emoji 1270 wide. Droid Sans
+ * Fallback sets Chinese and Korean 1000 wide too. Joiners, variation selectors, skin tones and
  * accents that sit on the letter before take no room. Counted as a Latin letter (556), a Japanese Location ran past
  * its column into the next in the Issue PDF's Camera Schedule (Plot #733).
  */
@@ -48,6 +49,11 @@ export function unicodeFaceUnits(code: number): number | null {
   if (code < 0x100 || PAGE_FONT_SIGNS.has(code)) return null;
   if (code === 0x200d || (code >= 0xfe00 && code <= 0xfe0f) || (code >= 0x1f3fb && code <= 0x1f3ff) || code === 0x20e3 || (code >= 0xe0020 && code <= 0xe007f)) return 0;
   if ((code >= 0x0300 && code <= 0x036f) || (code >= 0x3099 && code <= 0x309a)) return 0;
+  // Vowel points and tone marks of Hebrew, Arabic, Hindi and Thai, and the marks that only say which way words run.
+  if (/[\p{Mn}\p{Default_Ignorable_Code_Point}]/u.test(String.fromCodePoint(code))) return 0;
+  // A mean over room and device words, joined as they print.
+  if ((code >= 0x0600 && code <= 0x08ff) || (code >= 0xfb50 && code <= 0xfdff) || (code >= 0xfe70 && code <= 0xfefc)) return 460;
+  if (code >= 0x0900 && code <= 0x097f) return 520;
   if (code >= 0xff61 && code <= 0xffdc) return 500;
   if (EMOJI.test(String.fromCodePoint(code))) return 1270;
   if (
