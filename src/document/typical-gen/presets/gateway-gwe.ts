@@ -47,7 +47,7 @@ export const GWE: PartSpec = {
 export const GWE_L6: CableSpec = {
   id: "L6", code: "L6", label: "GW-xx-yy", home: PANEL, homeRoles: SUPPLY_PAIR,
   homeTerminals: { White: "A", Green: "B", Red: "+", Black: "-" },
-  homeRatings: { Red: { port: "reader port", mA: 330 } },
+  homeRatings: { Red: { port: "reader port", mA: 330, volts: "12" } },
   conductors: [
     { color: "White", to: [{ part: "GW", terminal: "TX-" }] },
     { color: "Green", to: [{ part: "GW", terminal: "TX+" }] },
@@ -114,7 +114,7 @@ export const GATEWAY_M17: TypicalSpec = {
     views: GATEWAY_M10.context.kind === "elev" ? GATEWAY_M10.context.views.map((view) => ({ ...view, caption: "Wireless Lock Hub - Wall Elevation" })) : [],
   } as TypicalSpec["context"],
   parts: [VERKADA_HUB_GWE],
-  cables: [{ ...GWE_L6, homeRatings: { Red: { port: "reader port", mA: 330 } } }],
+  cables: [{ ...GWE_L6, homeRatings: { Red: { port: "reader port", mA: 330, volts: "12" } } }],
   labelLegend: ["Cable Label:", "xx-Floor Number", "yy-Hub Number"],
   notes: {
     heading: "Notes:",

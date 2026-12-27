@@ -5,6 +5,7 @@ import path from "node:path";
 import { builtinWirings } from "../document/circuit/index.ts";
 import { SENSOR_PRESETS } from "../document/typical-gen/presets/sensor-vape.ts";
 import { parseWiring } from "../document/typical-wiring-parse.ts";
+import { notKnown } from "../document/part-ratings.ts";
 import { savePartToLibrary } from "../document/typicals-library.ts";
 import { partQty, typicalCode, typicalHeading, type Typical } from "../document/typicals.ts";
 import { typicalWiring } from "../document/typical-gen-input.ts";
@@ -225,13 +226,14 @@ export const LIBRARY_COMMANDS: Command[] = [
   {
     name: "part check",
     usage: "plot part check <part.json>",
-    summary: "Check one part against the fidelity rules: real size, terminals with roles, contact sets, current draw.",
+    summary: "Check one part against the fidelity rules: real size, terminals with roles, contact sets, current draw, ratings. notKnown lists the volts, watts, ports and storage still blank.",
     run: (_ctx, args) => {
       const part = partFile(args);
       const lint = lintPart(part);
       // The links the maker wires inside the part, as the checker will trace them.
       const factory = (part.factoryWiring ?? []).map((f) => `${f.from} to ${f.to}${f.note ? ` (${f.note})` : ""}`);
-      return { pass: lint.errors.length === 0, problems: lint.errors, advice: lint.advice, ...(factory.length ? { factoryWiring: factory } : {}) };
+      const blanks = lint.errors.length ? [] : notKnown(part);
+      return { pass: lint.errors.length === 0, problems: lint.errors, advice: lint.advice, ...(blanks.length ? { notKnown: blanks } : {}), ...(factory.length ? { factoryWiring: factory } : {}) };
     },
   },
   {

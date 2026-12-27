@@ -1,4 +1,5 @@
 import type { CableSpec, Conductor, PartSpec, TermRef, Terminal, TerminalKind, TypicalSpec } from "./typical-gen/types.ts";
+import type { RatingsPatch } from "./part-ratings-edit.ts";
 import { uniqueName } from "./typical-wiring-parse.ts";
 
 /**
@@ -29,7 +30,9 @@ export type WiringEdit =
   /** Where a lock cable's home run goes: one of LOCK_HOMES (typical-gen/lock-home.ts). */
   | { readonly op: "setHome"; readonly cable: string; readonly home: string }
   /** A video intercom semi-flush or on its surface box (typical-gen/intercom-mount.ts). */
-  | { readonly op: "setWallMount"; readonly part: string; readonly mount: "semiFlush" | "surface" };
+  | { readonly op: "setWallMount"; readonly part: string; readonly mount: "semiFlush" | "surface" }
+  /** What a part needs and gives: volts, current, watts, ports, storage (part-ratings.ts). Null clears a value. */
+  | { readonly op: "setRatings"; readonly part: string; readonly values: RatingsPatch };
 
 /** The words a terminal shows: its printed text, else its name. */
 export function terminalText(terminal: Terminal): string {
@@ -102,7 +105,8 @@ function rewriteRefs(spec: TypicalSpec, partId: string, from: string, to: string
   const jumpers = spec.jumpers
     ?.filter((j) => to !== null || !(same(j.a, partId, from) || same(j.b, partId, from)))
     .map((j) => ({ ...j, a: end(j.a), b: end(j.b) }));
-  const parts = spec.parts.map((part) => {
+  const parts = spec.parts.map((was) => {
+    const part = was.id === partId ? withOutputTerminal(was, from, to) : was;
     if (part.id !== partId || !part.internals) return part;
     const internals = part.internals
       .map((inner) => ({ ...inner, terminals: inner.terminals.flatMap((t) => (t === from ? (to === null ? [] : [to]) : [t])) }))
@@ -112,6 +116,17 @@ function rewriteRefs(spec: TypicalSpec, partId: string, from: string, to: string
   // A paging line names its drops' terminals by name too: a rename left V+ in the line and the drawing failed (KAL-612 fixes 146).
   const avLines = spec.avLines ? avLinesRenamed(spec.avLines, partId, new Map([[from, to]])) : undefined;
   return { ...spec, cables, parts, ...(jumpers ? { jumpers } : {}), ...(avLines ? { avLines } : {}) };
+}
+
+/** An output row on a terminal follows its rename; a deleted terminal leaves the row with none. */
+function withOutputTerminal(part: PartSpec, from: string, to: string | null): PartSpec {
+  if (!part.ratings?.outputs?.some((o) => o.terminal === from)) return part;
+  const outputs = part.ratings.outputs.map((o) => {
+    if (o.terminal !== from) return o;
+    const { terminal: _gone, ...rest } = o;
+    return to === null ? rest : { ...rest, terminal: to };
+  });
+  return { ...part, ratings: { ...part.ratings, outputs } };
 }
 
 /** Each av line end on `partId` with its terminal names moved by `moved` (null drops the landing). */
@@ -148,6 +163,7 @@ export function wiringStepName(spec: TypicalSpec, edit: WiringEdit): string {
     case "deleteConductor": return `Delete ${wire(edit.cable, edit.conductor)}`;
     case "replacePart": return replaceWords(edit.with, part);
     case "setWallMount": return `Mount ${part?.label ?? "the intercom"} ${edit.mount === "surface" ? "on its surface box" : "semi-flush"}`;
+    case "setRatings": return `Edit the specs of ${part?.label ?? "a part"}`;
     case "setHome": return `Run ${spec.cables.find((c) => c.id === edit.cable)?.code ?? "the cable"} ${edit.home.replace(/^To /, "to ")}`;
   }
 }

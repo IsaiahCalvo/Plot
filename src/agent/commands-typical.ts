@@ -274,8 +274,8 @@ export const TYPICAL_COMMANDS: Command[] = [
   },
   {
     name: "typical terminal",
-    usage: "plot typical terminal <job> <code> --edit '<json>'  (op: land, addTerminal, renameTerminal, setTerminal, deleteTerminal, moveTerminal, addConductor, deleteConductor, replacePart, setHome, setWallMount)",
-    summary: "One terminal editor edit, or a JSON list of them, as one undo step.",
+    usage: "plot typical terminal <job> <code> --edit '<json>'  (op: land, addTerminal, renameTerminal, setTerminal, deleteTerminal, moveTerminal, addConductor, deleteConductor, replacePart, setHome, setWallMount, setRatings)",
+    summary: "One terminal editor edit, or a JSON list of them, as one undo step. setRatings fills a part's specs from the maker's sheet: {\"op\":\"setRatings\",\"part\":\"PS\",\"values\":{\"inputVolts\":\"120\",\"inputKind\":\"AC\",\"outputs\":[{\"name\":\"DC\",\"volts\":\"12\",\"kind\":\"DC\",\"mA\":4000}],\"pages\":{\"inputVolts\":\"2\"}}}; null clears a value.",
     run: (ctx, args) => {
       const raw = readJson(need(args, "edit", "a terminal editor edit as JSON"), "The edit");
       const edits = Array.isArray(raw) ? raw : [raw];

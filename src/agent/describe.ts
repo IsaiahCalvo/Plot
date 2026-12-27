@@ -190,6 +190,7 @@ export function wiringView(spec: TypicalSpec) {
       byOthers: part.byOthers ?? false,
       ...(part.drawMa ? { drawMa: part.drawMa } : {}),
       ...(part.poe ? { poe: part.poe } : {}),
+      ...(part.ratings ? { ratings: part.ratings } : {}),
       terminals: part.terminals.map((t) => `${t.name}${t.role ? ` [${t.role}${t.contact ? ` ${t.contact}` : ""}]` : " [no role]"}${t.lead ? ` (${t.lead} lead)` : ""}`),
     })),
     cables: spec.cables.map((cable) => ({

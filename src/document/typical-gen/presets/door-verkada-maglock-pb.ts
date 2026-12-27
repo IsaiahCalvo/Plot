@@ -228,7 +228,8 @@ export const DOOR_VERKADA_MAGLOCK_PB: TypicalSpec = {
       "homeRatings": {
         "Red": {
           "port": "reader port",
-          "mA": 250
+          "mA": 250,
+          "volts": "12"
         }
       },
       "conductors": [

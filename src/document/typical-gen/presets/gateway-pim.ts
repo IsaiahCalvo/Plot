@@ -76,7 +76,7 @@ export const HUB_DATA_L7: CableSpec = {
 export const HUB_POWER_E2: CableSpec = {
   id: "E2", code: "E2", label: "PIM-P-xx-yy", home: PANEL, homeRoles: SUPPLY_PAIR,
   homeTerminals: { Red: "+", Black: "-" },
-  homeRatings: { Red: { port: "reader port", mA: 250 } },
+  homeRatings: { Red: { port: "reader port", mA: 250, volts: "12" } },
   conductors: [
     { color: "Red", to: [{ part: "PIM", terminal: "+" }] },
     { color: "Black", to: [{ part: "PIM", terminal: "-" }] },

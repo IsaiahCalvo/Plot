@@ -67,6 +67,7 @@ const wiring: Schema = {
       slot: text("Elevation slot, such as wallLatch, frameHead, ceiling, or wall."),
       face: { ...text("Door face."), enum: ["entry", "exit", "both"] },
       terminals: array(terminal),
+      ratings: { type: "object", description: "What the maker's sheet says it needs and gives: class, inputVolts, inputKind, inputW, outputs, ports, poeBudgetW, storageTb, sheet, pages. Leave out what the sheet does not print." },
     }, ["id", "kind", "label", "terminals"])),
     cables: array(wiringObject({
       id: text("Cable id, unique within the wiring spec."),

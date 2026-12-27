@@ -9,6 +9,7 @@ import {
   sendWiring,
 } from "./terminal-editor.ts";
 import { addConductor, addTerminal, bindTerminalEditor, commit, deleteTerminal, onKey, saveAs, splitWire } from "./terminal-editor-events.ts";
+import { clickSpecs } from "./terminal-editor-specs-events.ts";
 
 /**
  * Clicks and changes in the terminal editor, delegated once on the document.
@@ -69,6 +70,7 @@ function onClick(event: MouseEvent): void {
     return renderNow();
   }
   if (!canEditWiring() || !editorTarget()) return;
+  if (clickSpecs(target)) return;
   const del = hit("[data-te-delete]");
   if (del) return deleteTerminal(del.dataset.teDelete ?? "");
   const unland = hit("[data-te-unland-delete]");

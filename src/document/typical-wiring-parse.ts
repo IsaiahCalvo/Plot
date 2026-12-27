@@ -1,3 +1,4 @@
+import { parseRatings } from "./part-ratings-edit.ts";
 import { JACK_KINDS, TERMINAL_KINDS, TERMINAL_ROLES, type CableSpec, type Conductor, type PartSpec, type TermRef, type Terminal, type TypicalSpec } from "./typical-gen/types.ts";
 
 /**
@@ -68,7 +69,9 @@ function parsePart(value: unknown): PartSpec | null {
     const terminal = parseTerminal(item, terminals.map((t) => t.name));
     if (terminal) terminals.push(terminal);
   }
-  return { ...(value as unknown as PartSpec), label: str(value.label) ?? String(value.id), terminals };
+  const { ratings: raw, ...rest } = value;
+  const ratings = parseRatings(raw);
+  return { ...(rest as unknown as PartSpec), label: str(value.label) ?? String(value.id), terminals, ...(ratings ? { ratings } : {}) };
 }
 
 function parseRef(value: unknown): TermRef | null {

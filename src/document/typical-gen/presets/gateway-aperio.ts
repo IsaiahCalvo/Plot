@@ -38,7 +38,7 @@ export const AH30: PartSpec = {
 export const AH30_L6: CableSpec = {
   id: "L6", code: "L6", label: "HUB-xx-yy", home: PANEL, homeRoles: SUPPLY_PAIR,
   homeTerminals: { White: "A", Green: "B", Red: "+", Black: "-" },
-  homeRatings: { Red: { port: "reader port", mA: 70 } },
+  homeRatings: { Red: { port: "reader port", mA: 70, volts: "12" } },
   conductors: [
     { color: "White", to: [{ part: "HUB", terminal: "A" }] },
     { color: "Green", to: [{ part: "HUB", terminal: "B" }] },

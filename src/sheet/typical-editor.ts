@@ -2,6 +2,7 @@ import type { PlotDocument } from "../document/model.ts";
 import { cableSpecText } from "../document/device-links.ts";
 import { typicalCode, typicalHeading, TYPICAL_KIND_INFO, type Typical } from "../document/typicals.ts";
 import { icon } from "../shell/icons.ts";
+import { ratingsSummary } from "../document/part-ratings.ts";
 import { landingParts, wiringWarnings } from "../document/typical-wiring-check.ts";
 import { cableDatalistHtml, CABLE_HELP, CABLE_HINT } from "./typical-fields.ts";
 import { blockLabel, tileWords } from "./stencil.ts";
@@ -89,17 +90,18 @@ function partsHtml(typical: Typical, edit: boolean): string {
   return `<div class="ty-parts">${rows.join("")}<div class="pp-actions"><button type="button" class="p-btn" data-ty-part-add ${edit ? "" : "disabled"}>${icon("plus", 14)}Add part</button></div></div>`;
 }
 
-/** The Typical's wired parts, each with its terminal count and an "Edit terminals" button. */
+/** The Typical's wired parts, each with its terminal count, its specs and an "Edit part" button. */
 function wiringHtml(typical: Typical, edit: boolean): string {
   const spec = typical.wiring;
   if (!spec) return "";
   const warnings = wiringWarnings(spec);
   const rows = landingParts(spec).map((part) => {
     const mine = wiringWarnings(spec, part.id).length;
-    const facts = `${part.terminals.length} terminal${part.terminals.length === 1 ? "" : "s"}${mine ? ` · ${mine} to fix` : ""}`;
+    const specs = ratingsSummary(part);
+    const facts = `${part.terminals.length} terminal${part.terminals.length === 1 ? "" : "s"}${mine ? ` · ${mine} to fix` : ""}${specs ? ` · ${specs}` : ""}`;
     return `<div class="ty-wire-row">
         <span class="ty-name">${esc(part.label)}<span class="ty-facts">${esc(facts)}</span></span>
-        <button type="button" class="p-btn" data-ty-terminals="${esc(part.id)}" ${edit ? "" : "disabled"} aria-label="${esc(`Edit terminals of the ${part.label}`)}">Edit terminals</button>
+        <button type="button" class="p-btn" data-ty-terminals="${esc(part.id)}" ${edit ? "" : "disabled"} aria-label="${esc(`Edit terminals and specs of the ${part.label}`)}">Edit part</button>
       </div>`;
   });
   const summary = warnings.length ? `<p class="ty-hint ty-wire-warn">${icon("warn", 12)}${esc(`${warnings.length} wiring ${warnings.length === 1 ? "problem" : "problems"}. ${warnings[0]!.text}`)}</p>` : "";

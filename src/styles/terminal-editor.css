@@ -436,6 +436,136 @@
   min-width: 0;
 }
 
+/* --- specs: what the part needs and gives (terminal-editor-specs.ts) ------ */
+
+.te-specs {
+  gap: var(--sp-3);
+}
+
+.te-spec-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--sp-3);
+}
+
+.te-spec {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-05);
+  min-width: 0;
+}
+
+.te-spec-label {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--sp-1);
+  color: var(--ink-muted);
+  white-space: nowrap;
+}
+
+.te-spec-page {
+  flex: none;
+  color: var(--ink-faint);
+  font-variant-numeric: tabular-nums;
+}
+
+.te-spec .pp-select,
+.te-spec .pp-input {
+  width: 100%;
+}
+
+/* A dialog lays its labels out as columns; a field with a unit is a row. */
+.dialog-backdrop .te-dialog label.te-unit {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+}
+
+.te-dialog .te-unit input[type="text"] {
+  padding-right: 30px;
+}
+
+.te-spec-notes {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-05);
+}
+
+.te-spec-notes .ty-hint {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.te-c-many { width: 52px; }
+.te-c-volts { width: 84px; }
+.te-c-power { width: 92px; }
+.te-c-ma { width: 72px; }
+.te-c-term { width: 96px; }
+.te-c-found { width: 176px; }
+.te-c-page { width: 56px; }
+
+.te-outputs .te-spec-page {
+  float: right;
+  padding: var(--sp-15) var(--sp-2);
+}
+
+.te-found td {
+  padding: var(--sp-1) var(--sp-2);
+  overflow-wrap: anywhere;
+}
+
+.te-was {
+  margin-left: var(--sp-15);
+  color: var(--ink-faint);
+}
+
+.te-ai {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+  padding: var(--sp-3);
+  border: var(--bd-frame);
+  border-radius: var(--r-control);
+}
+
+.te-ai-step {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--sp-2);
+}
+
+.te-ai-step p {
+  flex: 1 1 auto;
+  min-width: 0;
+  margin: 0;
+  color: var(--ink-body);
+}
+
+.te-ai-step .p-btn {
+  flex: none;
+}
+
+.te-ai-n {
+  flex: none;
+  color: var(--ink-muted);
+}
+
+/* The button keeps its width when its words change to "Copied". */
+.te-ai-copy {
+  min-width: 118px;
+}
+
+.te-ai .ty-hint {
+  margin: 0;
+}
+
+.te-ai-foot {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--sp-2);
+}
+
 /* --- warnings ------------------------------------------------------------ */
 
 .te-warnings {
@@ -720,6 +850,24 @@
 }
 
 /* --- phone: one column, the picture on top at a fixed height -------------- */
+
+@media (max-width: 480px) {
+  .te-spec-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .te-outputs-scroll {
+    overflow-x: auto;
+  }
+
+  .te-outputs {
+    min-width: 480px;
+  }
+
+  .te-ai-step {
+    flex-wrap: wrap;
+  }
+}
 
 @media (max-width: 860px) {
   .dialog-backdrop.te-backdrop {

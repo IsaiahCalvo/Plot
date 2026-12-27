@@ -7,6 +7,8 @@
  * that can later drop onto a detail sheet.
  */
 
+import type { PartRatings } from "../part-ratings.ts";
+
 /** What a mounting height is measured from. */
 export type HeightRef = "floor" | "frameTop" | "ceiling";
 
@@ -251,6 +253,8 @@ export interface PartSpec {
    * when the home run names one, the switch port (CableSpec.homePoeW).
    */
   poe?: { class: number; watts: number };
+  /** The rest of what it needs and gives, from its sheet: volts in and out, ports, storage (part-ratings.ts). Blank: not known. */
+  ratings?: PartRatings;
   /** Real size in inches: width, height, depth (depth is the protrusion). */
   size: { w: number; h: number; d: number };
   /** A video intercom's wall mount, which sets its depth (intercom-mount.ts). Absent: semi-flush. */
@@ -484,7 +488,7 @@ export interface CableSpec {
    * gives, in mA (Verkada AC12 guide p.4: reader port 250 mA, 12V Out 100 mA).
    * Two home ends that name the same port share its rating.
    */
-  homeRatings?: Record<string, { port: string; mA: number }>;
+  homeRatings?: Record<string, { port: string; mA: number; /** Volts the output gives, as "12" or "12 or 24" (part-ratings.ts), when the maker states them. */ volts?: string }>;
   /**
    * How a fire alarm cuts this lock cable's power at its home end, in words,
    * when nothing on the sheet does it (Verkada AC42 or AC62: the controller's
