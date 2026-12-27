@@ -21,7 +21,7 @@ import { resentChanges, sentOf, type ResentItem, type WalkChange } from "./walk-
 import { unmeasuredPlanSteps } from "./underlay-settle.ts";
 import type { PlanMeasure } from "./underlay-display.ts";
 import { copyPageKeepingLayers } from "./pdf-plan-layers.ts";
-import { closetsWords, isClosetItem, placeWalkClosets, type WalkClosetIn, type WalkClosetNode } from "./walk-closets.ts";
+import { closetNamesClear, closetsWords, isClosetItem, placeWalkClosets, type WalkClosetIn, type WalkClosetNode } from "./walk-closets.ts";
 import { walkTypicals, type WalkTypicalRow, type WalkTypicals } from "./walk-typicals.ts";
 import type { TypicalsLibrary } from "./typicals-library.ts";
 
@@ -459,10 +459,10 @@ export async function planWalkImport(document: PlotDocument, walk: WalkFile, pic
   const deleted: Deleted = { memory, ticks, left: new Set([...deletedPages.keys()].filter((id) => !broughtBack.has(id))), back: broughtBack, rows: [] };
   const found = fromWalkthru ? closetsOfWalk(resent.document, walk, sheetOfPage, { turns, boxes }, deleted, notes) : { items: new Set<WalkItem>(), list: [] };
   const closets = placeWalkClosets(resent.document, found.list, new Set((walk.pkg.pages ?? []).map((page) => clean(page.building).toLowerCase()).filter(Boolean)).size > 1, notes);
-  // Before the devices, so each one runs to its closet from the start.
-  actions.push(...closets.actions);
   const typicals = fromWalkthru ? walkTypicals(resent.document, { picks: options.typicals ?? {}, remembered: options.rememberedTypicals ?? {}, ...(options.library ? { library: options.library } : {}) }) : undefined;
   const placed = placeItems(resent.document, walk, sheetOfPage, { turns, boxes }, picks, notes, options, deleted, found.items, typicals);
+  // Before the devices, so each one runs to its closet from the start.
+  actions.push(...closetNamesClear(resent.document, closets.actions, sheetOfPage, placed.drops));
   actions.push(...(typicals?.actions() ?? []));
   if (placed.drops.length > 0) {
     // Batch all device drops into one dropDevice action so syncStep runs once instead of once per device (#672).

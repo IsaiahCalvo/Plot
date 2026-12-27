@@ -1,4 +1,5 @@
-import { closetSpotPt, closetSpotSize } from "./closet-spot.ts";
+import { clearClosetLabel, closetSpotPt, closetSpotSize } from "./closet-spot.ts";
+import { DEFAULT_SYMBOL_SIZE_IN } from "./device.ts";
 import { categoryMatch, plainName } from "./field-changes.ts";
 import { closetSpotsOf, sameBuildingName, type Closet } from "./links/types.ts";
 import type { PlotAction, PlotDocument } from "./model.ts";
@@ -100,6 +101,25 @@ export function placeWalkClosets(document: PlotDocument, list: readonly WalkClos
     closets.push({ name, sheetId: sheet.id, ...(same ? { had: true as const } : {}) });
   }
   return { closets, actions, ids };
+}
+
+/** The closets' steps, with a name that would print over one of the walk's devices stood beside its spot on a leader. */
+export function closetNamesClear(document: PlotDocument, actions: readonly PlotAction[], sheets: ReadonlyMap<string, Sheet>, drops: readonly { readonly sheetId: string; readonly xIn: number; readonly yIn: number }[]): PlotAction[] {
+  const byId = new Map([...sheets.values()].map((sheet) => [sheet.id, sheet]));
+  const side = document.symbolSizeIn ?? DEFAULT_SYMBOL_SIZE_IN;
+  const symbols = [
+    ...document.devices,
+    ...drops.map((drop) => ({ placement: { kind: "placed", sheetId: drop.sheetId, xIn: drop.xIn, yIn: drop.yIn, widthIn: side, heightIn: side } })),
+  ];
+  const names = new Map([...(document.closets ?? []), ...actions.flatMap((action) => (action.type === "addCloset" ? [action.closet as Closet] : []))].map((closet) => [closet.id, closet]));
+  return actions.map((action) => {
+    const sheet = action.type === "placeClosetSpot" ? byId.get(action.sheetId) : undefined;
+    const closet = action.type === "placeClosetSpot" ? names.get(action.closetId) : undefined;
+    if (action.type !== "placeClosetSpot" || !action.at || !sheet || !closet) return action;
+    const size = closetSpotSize(closet, closetSpotPt(document));
+    const clear = clearClosetLabel(symbols, sheet, { x: action.at.xIn + size.widthIn / 2, y: action.at.yIn + size.heightIn / 2 }, size);
+    return clear ? { ...action, label: { xIn: clear.x - size.widthIn / 2, yIn: clear.y - size.heightIn / 2 } } : action;
+  });
 }
 
 /** "2 closets" for the review's line and the message after an import. */

@@ -7,6 +7,7 @@ import { newProjectDocument } from "../src/document/new-project.ts";
 import { newSpeakerTap } from "../src/document/paging-speaker-default.ts";
 import { planWalkImport, readWalkFile } from "../src/document/walk-import.ts";
 import { allSheets } from "../src/document/sheet.ts";
+import { closetNamesClear } from "../src/document/walk-closets.ts";
 import { withEdcBlockDefaults } from "../src/document/block-defaults.ts";
 
 /** KAL-1015: a walk's plan that prints its scale goes on at that scale, so cables get lengths. */
@@ -58,4 +59,18 @@ it("a roof stair's speaker takes the indoor tap, and one on the roof does not", 
   const withTypical = { ...host, typicals: [{ id: library, library: { id: library } }] } as never;
   expect(newSpeakerTap(withTypical, speaker("West roof stair"), () => true)).toBe("2 W @ 25 V");
   expect(newSpeakerTap(withTypical, speaker("Roof"), () => true)).toBeNull();
+});
+
+it("stands a closet's name beside its spot when a walk's device sits on it", () => {
+  const doc = job();
+  const sheet = { ...allSheets(applyActionsInOneSync(doc, [{ type: "createSheet", section: "B", name: "First floor", buildingFloor: 1 }])).find((one) => one.id === "B1")! };
+  const steps = [
+    { type: "addCloset", closet: { id: "c", name: "MDF 106", buildingFloor: 1, room: "" } },
+    { type: "placeClosetSpot", closetId: "c", sheetId: "B1", at: { xIn: 10, yIn: 10 } },
+  ] as const;
+  const place = (drops: { sheetId: string; xIn: number; yIn: number }[]) => closetNamesClear(doc, steps as never, new Map([["P1", sheet]]), drops)[1] as { at: unknown; label?: { yIn: number } };
+  expect(place([{ sheetId: "B1", xIn: 20, yIn: 20 }]).label).toBeUndefined();
+  const moved = place([{ sheetId: "B1", xIn: 10.3, yIn: 10.1 }]);
+  expect(moved.at).toEqual({ xIn: 10, yIn: 10 });
+  expect(moved.label).toBeDefined();
 });
