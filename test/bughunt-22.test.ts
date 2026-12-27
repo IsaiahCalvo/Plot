@@ -5,11 +5,11 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { runCommand } from "../src/agent/commands.ts";
-import { parsePlot, type PlotDocument } from "../src/document/model.ts";
+import { applyAction, parsePlot, type PlotDocument } from "../src/document/model.ts";
 import { deviceHome, type HomeHost } from "../src/document/closet-homes.ts";
 import { riserItemsForSheet } from "../src/document/riser/riser-sheets.ts";
 import type { RiserHost } from "../src/document/riser/riser-model.ts";
-import { allSheets } from "../src/document/sheet.ts";
+import { allSheets, viewportBoxInches } from "../src/document/sheet.ts";
 import { mountHeightProblem } from "../src/document/systems/clock-heights.ts";
 import { headlessNotesSpot } from "../src/agent/notes-settle-cli.ts";
 import { readPdfDrawing } from "../src/agent/plan-text.ts";
@@ -98,7 +98,9 @@ describe("bughunt 22: left from bughunt 20", { timeout: 240000 }, () => {
   });
 
   it("puts untouched notes in the same blank corner the desk picks, for a set issued from plot (Left 4)", async () => {
-    const doc = docOf(JOB);
+    // A Device low on the right, where the north arrow stood before it went to the title block (KAL-1019).
+    const view = viewportBoxInches(sheetOf(docOf(JOB), "B1"));
+    const doc = applyAction({ document: docOf(JOB), action: { type: "dropDevice", sheetId: "B1", blockId: "block-c", xIn: view.w - 1, yIn: view.h - 1 } });
     // The desk moved these notes to 1.34, 21.45 (bottom left) on this layout; plot left them top right.
     const spot = await headlessNotesSpot(doc, sheetOf(doc, "B1"));
     expect(spot!.xIn).toBeCloseTo(1.34, 1);
