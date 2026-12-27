@@ -64,7 +64,7 @@ describe("finding 6: a long Sheet title keeps its box", () => {
     expect(drawingTitleClipIn(LONG)).toBeCloseTo(PROJECT_TITLE_HEIGHT_IN - kept, 6);
     const css = readStyle("title-block");
     const ruleOf = (selector: string) => css.slice(css.indexOf(`${selector} {`), css.indexOf("}", css.indexOf(`${selector} {`)));
-    expect(ruleOf(".proj-title")).toContain("height: 0.7in");
+    expect(ruleOf(".proj-title")).toContain("height: var(--tb-title-h)");
     expect(ruleOf(".proj-title")).not.toContain("overflow");
     expect(ruleOf(".proj-title.is-cut")).toContain("overflow: hidden");
     expect(ruleOf(".proj-title.is-cut")).toContain("clip-path: inset(0 0 var(--tb-title-clip, 0) 0)");

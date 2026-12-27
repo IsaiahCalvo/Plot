@@ -489,6 +489,7 @@ html[data-theme="dark"] :is(.paper, .paper-draft, .theme-paper, [data-stencil] .
   --motion-toast-exit: var(--kv-motion-toast-exit);
   --motion-panel: var(--kv-motion-panel);
   --motion-collapse: var(--kv-motion-collapse);
+  --motion-screen-exit: var(--kv-motion-screen-exit);
   --motion-drag: var(--kv-motion-drag);
   --drag-lift-radius: 6px;
   --ease-out: cubic-bezier(0.33, 1, 0.68, 1);
@@ -512,9 +513,10 @@ html[data-theme="dark"] :is(.paper, .paper-draft, .theme-paper, [data-stencil] .
   --ease: var(--ease-out);
   --dur-grow: var(--motion-panel);
   --ease-grow: var(--ease-out);
-  /* Title block Expand (title-block-expand.css): the copy's flight, and the
-     dim and blur over the Sheet behind it. */
-  --dur-expand: 280ms;
+  /* Title block Expand (title-block-expand.css): the card's flight, and the
+     dim and blur over the Sheet behind it. It turns a whole strip across the
+     canvas, so it takes the time of a whole screen moving. */
+  --dur-expand: var(--motion-screen-exit);
   --blur-canvas: 3px;
 }
 
@@ -537,6 +539,7 @@ html[data-theme="dark"] :is(.paper, .paper-draft, .theme-paper, [data-stencil] .
     --motion-toast-exit: 0ms;
     --motion-panel: 0ms;
     --motion-collapse: 0ms;
+    --motion-screen-exit: 0ms;
     --motion-drag: 0ms;
     --motion-glide: 0ms;
     --slide: 0px;

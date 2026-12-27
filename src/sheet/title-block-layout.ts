@@ -10,9 +10,15 @@ export const PROJECT_WIDTH_IN = 4.35;
 export const REVISION_WIDTH_IN = 5.7;
 export const MAIN_WIDTH_IN = STRIP_WIDTH_IN - STRIP_GAP_IN - BRAND_WIDTH_IN;
 export const BLANK_WIDTH_IN = MAIN_WIDTH_IN - META_WIDTH_IN - PROJECT_WIDTH_IN - REVISION_WIDTH_IN;
+/**
+ * Two lines run straight across the strip (Isaiah, 2026-12-27: "It should be one line across"). The first is under
+ * Systems Description and the REVISION head. The second halves the rest: over Drawing Number, Drawing Scale and
+ * Drawing Title, and between two revision rows.
+ */
 export const SYSTEMS_HEIGHT_IN = 0.72;
-export const PROJECT_TITLE_HEIGHT_IN = 0.7;
-export const REVISION_HEAD_HEIGHT_IN = 0.52;
+export const REVISION_HEAD_HEIGHT_IN = SYSTEMS_HEIGHT_IN;
+/** The strip less its two 1 px borders and the first band, halved. title-block.css writes the same sum. */
+export const PROJECT_TITLE_HEIGHT_IN = (STRIP_HEIGHT_IN - 2 / 96 - SYSTEMS_HEIGHT_IN) / 2;
 
 export type Box = {
   readonly x: number;

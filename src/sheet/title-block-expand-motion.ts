@@ -1,13 +1,11 @@
 /**
- * The flight of Title block Expand (title-block-expand.ts): a picture of the
- * title block lifts off the Sheet, turns level and grows into the card, and
- * flies back the same way on the way out. It is a copy with no hooks (the
- * "flyer"); the real fields wait, hidden, in the card until it lands, so the
- * last frame of the flight is the card's first, pixel for pixel.
- *
- * Every pose is one transform list of the same shape, so the browser blends
- * each part on its own: the turn stays a turn about the middle, and the size
- * and place move straight.
+ * The flight of Title block Expand (title-block-expand.ts): the card lifts off
+ * the Sheet where the title block stands, turns level and grows into the
+ * middle of the canvas, and goes back the same way. One thing moves: the card
+ * itself, fields and all, so nothing is swapped when it lands. Its white
+ * backing fades in as it turns (it was a level white box, up before the title
+ * block had turned: Isaiah, 2026-12-27), and the Sheet's own strip is out of
+ * sight while the card is up (title-block-expand.css).
  */
 
 /** Where a title block sits on screen, relative to the Expand host's corner. */
@@ -21,16 +19,6 @@ export interface Pose {
   readonly scale: number;
 }
 
-/** How much of the flyer the card's scroll window hides, in the flyer's own px. */
-export interface Inset {
-  readonly top: number;
-  readonly right: number;
-  readonly bottom: number;
-  readonly left: number;
-}
-
-export const NO_INSET: Inset = { top: 0, right: 0, bottom: 0, left: 0 };
-
 export interface BoxLike {
   readonly left: number;
   readonly top: number;
@@ -40,13 +28,25 @@ export interface BoxLike {
 
 const r = (value: number): number => Math.round(value * 1000) / 1000;
 
-/** The transform that puts a `w` by `h` box, origin at its corner, at `pose`. */
-export function poseTransform(pose: Pose, w: number, h: number): string {
-  return `translate(${r(pose.cx)}px, ${r(pose.cy)}px) rotate(${r(pose.rot)}deg) scale(${r(pose.scale)}) translate(${r(-w / 2)}px, ${r(-h / 2)}px)`;
+/**
+ * The card's transform `at` of the way (0 to 1) from the Sheet's strip to its
+ * own place, about its middle. The turn and the size go evenly. The way across
+ * follows the turn, so the end by the paper's edge slides along that edge: a
+ * straight way across swung it under the right panel.
+ */
+export function flightTransform(sheet: Pose, card: Pose, at: number): string {
+  const left = 1 - at;
+  const turn = (sheet.rot - card.rot) * left;
+  const across = Math.abs(sheet.rot - card.rot) > 1 ? 1 - Math.sin((at * Math.PI) / 2) : left;
+  const size = card.scale > 0 ? sheet.scale / card.scale : 1;
+  return `translate(${r((sheet.cx - card.cx) * across)}px, ${r((sheet.cy - card.cy) * left)}px) rotate(${r(turn)}deg) scale(${r(size + (1 - size) * at)})`;
 }
 
-export function insetCss(inset: Inset): string {
-  return `inset(${r(inset.top)}px ${r(inset.right)}px ${r(inset.bottom)}px ${r(inset.left)}px)`;
+const STEPS = 24;
+
+/** The whole way as keyframes: the browser blends evenly between them, so the curve holds. */
+export function flightFrames(sheet: Pose, card: Pose): { transform: string }[] {
+  return Array.from({ length: STEPS + 1 }, (_, i) => ({ transform: flightTransform(sheet, card, i / STEPS) }));
 }
 
 /** The turn in a computed `transform` ("none" or a 2D matrix), to the nearest degree. */
@@ -72,20 +72,6 @@ export function poseOfBox(box: BoxLike, rot: number, layoutWidth: number, origin
 }
 
 /**
- * What a scroll window (`clip`) hides of a level box drawn at `box` with
- * `scale`, in the box's own px, so a clip-path on the flyer matches the card.
- */
-export function insetFor(box: BoxLike, clip: BoxLike, scale: number): Inset {
-  const s = scale > 0 ? scale : 1;
-  return {
-    top: Math.max(0, (clip.top - box.top) / s),
-    left: Math.max(0, (clip.left - box.left) / s),
-    bottom: Math.max(0, (box.top + box.height - (clip.top + clip.height)) / s),
-    right: Math.max(0, (box.left + box.width - (clip.left + clip.width)) / s),
-  };
-}
-
-/**
  * The scale the card shows the title block at: the whole strip across the
  * canvas between the rails, never above `max` (Isaiah, 2026-10-07: "I just
  * said have it fit between the rails"). It is one strip, the Sheet's shape,
@@ -104,20 +90,34 @@ export function expandDuration(root: Element = document.documentElement): number
   return calm || !Number.isFinite(ms) ? 0 : ms;
 }
 
-export const EXPAND_EASE = "cubic-bezier(0.2, 0, 0, 1)";
+/** Starts and lands gently, and reads the same backwards, so a flight turned round midway keeps its speed. */
+export const EXPAND_EASE = "cubic-bezier(0.4, 0, 0.6, 1)";
 
-/** Fly `flyer` between two poses and windows; resolves when it lands (or at once with no time). */
-export function fly(flyer: HTMLElement, from: { pose: Pose; inset: Inset }, to: { pose: Pose; inset: Inset }, ms: number): Promise<void> {
-  const w = flyer.offsetWidth;
-  const h = flyer.offsetHeight;
-  const frames = [
-    { transform: poseTransform(from.pose, w, h), clipPath: insetCss(from.inset) },
-    { transform: poseTransform(to.pose, w, h), clipPath: insetCss(to.inset) },
-  ];
-  if (!(ms > 0) || typeof flyer.animate !== "function") return Promise.resolve();
-  const run = flyer.animate(frames, { duration: ms, easing: EXPAND_EASE, fill: "forwards" });
-  return run.finished.then(
-    () => undefined,
-    () => undefined,
-  );
+/** One flight: the card, its white backing and the dim behind it, on one clock. */
+export interface Flight {
+  /** Resolves when it is over, landed or put away. */
+  readonly over: Promise<void>;
+  /** Milliseconds into the flight. */
+  now(): number;
+  cancel(): void;
+}
+
+/** Fly the card up from the Sheet, or home. `since` starts it part way, where a flight the other way left off. */
+export function fly(card: HTMLElement, scrim: HTMLElement | null, poses: { sheet: Pose; card: Pose }, way: "up" | "home", ms: number, since = 0): Flight | null {
+  if (!(ms > 0) || typeof card.animate !== "function") return null;
+  const timing = { duration: ms, easing: EXPAND_EASE, fill: "both", direction: way === "up" ? "normal" : "reverse" } as const;
+  const fade = [{ opacity: 0 }, { opacity: 1 }];
+  const runs = [card.animate(flightFrames(poses.sheet, poses.card), timing), card.animate(fade, { ...timing, pseudoElement: "::before" })];
+  if (scrim) runs.push(scrim.animate(fade, timing));
+  for (const run of runs) run.currentTime = since;
+  return {
+    over: Promise.all(runs.map((run) => run.finished)).then(
+      () => undefined,
+      () => undefined,
+    ),
+    now: () => Math.min(ms, Number(runs[0]!.currentTime ?? ms)),
+    cancel: () => {
+      for (const run of runs) run.cancel();
+    },
+  };
 }
