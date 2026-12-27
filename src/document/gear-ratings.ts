@@ -1,4 +1,4 @@
-import { knownSpecs, withKnown } from "./part-ratings-known.ts";
+import { knownSpecs, poeSaid, supplyPoeOf, suppliesSaid, withKnown, type SupplyPoe } from "./part-ratings-known.ts";
 import type { PartRatings } from "./part-ratings.ts";
 import type { PartSpec } from "./typical-gen/types.ts";
 import { findGear } from "./wall-fields/catalog.ts";
@@ -22,6 +22,21 @@ function knownRatings(box: GearBox): PartRatings | undefined {
 }
 
 export const boxPoeW = (box: GearBox): number | undefined => box.typed?.poeW ?? knownRatings(box)?.poeBudgetW;
+
+/**
+ * A switch's PoE budget from its model and its description: the number typed for it, then what its power supplies give
+ * where the maker's figure depends on them, then what Plot knows of the model or its words say. `depends`: the budget
+ * turns on the supplies fitted, and nobody said which.
+ */
+export function switchPoe(box: GearBox & { readonly description?: string }): { watts?: number; on?: string; depends?: SupplyPoe } {
+  if (box.typed?.poeW) return { watts: box.typed.poeW };
+  const words = `${box.partNumber} ${box.description ?? ""}`;
+  const row = supplyPoeOf(words);
+  const fitted = row && suppliesSaid(row, words);
+  if (row && fitted) return { watts: fitted === 2 ? row.two : row.one, on: `${fitted === 2 ? "two" : "one"} ${row.supplyW} W ${fitted === 2 ? "supplies" : "supply"}` };
+  const watts = poeSaid(box.partNumber) ?? boxPoeW(box) ?? poeSaid(box.description ?? "");
+  return watts ? { watts } : row ? { depends: row } : {};
+}
 export const boxStorageTb = (box: GearBox): number | undefined => box.typed?.storageTb ?? knownRatings(box)?.storageTb;
 
 /** The same number summed over a Typical's own parts: a switch or recorder Block whose Specs hold it. */

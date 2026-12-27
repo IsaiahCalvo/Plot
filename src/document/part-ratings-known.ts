@@ -209,6 +209,35 @@ function supplySpecs(supply: Supply, others: readonly Supply[]): KnownSpecs {
   };
 }
 
+/**
+ * Switches whose PoE budget depends on the power supplies fitted, so a bare part number has none (KAL-1014). Cisco
+ * Catalyst 9300 data sheet, "Available PoE" (nb-06-cat9300-ser-data-sheet, read 2026-12-27): C9300-48P 437 W on the one
+ * 715 W supply it ships with, 1152 W on two; C9300-24P 445 W and 720 W. Cisco IE 4010 data sheet (datasheet-c78-737279,
+ * read 2026-12-27): IE-4010-4S24P 180 W on one 250 W supply, 385 W on two.
+ */
+export type SupplyPoe = { readonly part: string; readonly supplyW: number; readonly one: number; readonly two: number };
+const SUPPLY_POE: readonly SupplyPoe[] = [
+  { part: "C9300-48P", supplyW: 715, one: 437, two: 1152 },
+  { part: "C9300-24P", supplyW: 715, one: 445, two: 720 },
+  { part: "IE-4010-4S24P", supplyW: 250, one: 180, two: 385 },
+];
+
+/** The row of a switch named in the words. An order suffix ("C9300-48P-E") is the same switch. */
+export const supplyPoeOf = (words: string): SupplyPoe | undefined =>
+  SUPPLY_POE.find((row) => new RegExp(`(?:^|[^A-Z0-9-])${row.part}(?:-[AEM])?(?![A-Z0-9-])`, "i").test(words));
+
+/** How many of the row's own supplies the words name: "Dual 715 W AC Supplies", "one 715W". Undefined: they don't say. */
+export function suppliesSaid(row: SupplyPoe, words: string): 1 | 2 | undefined {
+  const said = (count: string): boolean => new RegExp(`\\b(?:${count})\\s*${row.supplyW}\\s*W`, "i").test(words);
+  return said("dual|two|2\\s?x") ? 2 : said("single|one|1\\s?x") ? 1 : undefined;
+}
+
+/** The PoE watts in a switch's words ("370W Switch"), never its power supplies' ("Dual 715 W AC Supplies"). */
+export function poeSaid(words: string): number | undefined {
+  const hit = /(?<![\d.])(?<!\b(?:dual|two|2\s?x)\s*)(\d+(?:\.\d+)?)\s*W\b(?!\s*(?:AC\b|DC\b|(?:power\s+)?suppl|PSU))/i.exec(words);
+  return hit ? Number(hit[1]) : undefined;
+}
+
 function gearSpecs(gear: (typeof GEAR)[string]): KnownSpecs | undefined {
   const words = gear.description;
   const sum = (hit: RegExpExecArray | null): number | undefined => (hit ? Number(hit[1]) : undefined);
@@ -218,7 +247,7 @@ function gearSpecs(gear: (typeof GEAR)[string]): KnownSpecs | undefined {
   if (gear.kind === "networkSwitch") {
     // "PoE Switch, 48P" counts its PoE ports, so it is the port count only where the maker's words give the same number.
     const ports = sum(/(\d+)P$/.exec(gear.label));
-    const budget = sum(/(?<!Dual )\b(\d+)\s?W\b(?! AC)/.exec(words));
+    const budget = supplyPoeOf(gear.partNumber) ? undefined : poeSaid(words);
     return { ...base, ratings: { class: "networkSwitch", ...input, ...units, ...(ports && new RegExp(`\\b${ports}(?:G\\b|[- ]Port)`, "i").test(words) ? { ports } : {}), ...(budget ? { poeBudgetW: budget } : {}), sheet: PLOTS } };
   }
   if (gear.kind === "nvr") {
