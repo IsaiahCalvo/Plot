@@ -1,9 +1,12 @@
 import { parseFireAlarmInterface } from "../document/systems/paging-backup.ts";
-import type { PlotDocument } from "../document/model.ts";
+import { applyAction, type PlotDocument } from "../document/model.ts";
+import { pagingPlaces } from "../document/systems/place-amps.ts";
+
+import { homeClosetOf } from "../document/links/index.ts";
 import { deviceBuilding } from "../document/closet-homes.ts";
 import { isWork } from "../document/device-status.ts";
 import { cleanPlan, groupNamesZone, pagingPlanOf, setPagingPlanAction, zoneNameKey, type PagingGroup, type PagingPlan } from "../document/paging-plan.ts";
-import { ampZones, isAmplifier, pagingZones } from "../document/systems/paging-zones.ts";
+import { ampProduct, ampZones, headEndAmpUnused, isAmplifier, pagingZones } from "../document/systems/paging-zones.ts";
 import { typicalOfDevice } from "../document/systems/host.ts";
 import { ArgsError, bool, flag, flags, need } from "./args.ts";
 import { read, write, type Command } from "./command-types.ts";
@@ -68,6 +71,42 @@ function newHeadWithPreamp(doc: PlotDocument): boolean {
 }
 
 export const PAGING_COMMANDS: Command[] = [
+  {
+    name: "paging place",
+    usage: "plot paging place <job>",
+    summary: "Give the job's paging speakers their zones and those zones their amplifiers, in one undo step. A speaker with no Zone joins the others of its closet and kind of room (Rooms, Halls, Gym, Cafeteria, Auditorium, Outdoor); a zone never crosses closets. Each zone goes on a free channel of an amplifier in its closet, else on a new Bogen NQ-A G2 sized as closet amps does, and a job with no paging head end gets one PA in its main closet. A Zone, Model or amplifier someone set stays as it is. Speakers with no tap watts get a zone and no amplifier (the reply's noTap). A job on another maker's amplifiers, a Purvis head end or the owner's old head end gets zones only.",
+    run: (ctx, args) => {
+      let start: PlotDocument | undefined;
+      let end: PlotDocument | undefined;
+      const result = write(ctx, args, (doc) => {
+        start = doc;
+        end = applyAction({ document: doc, action: { type: "placeAmps" } });
+        return [{ type: "placeAmps" }];
+      });
+      if (!start || !end) return result;
+      const doc = end;
+      const places = pagingPlaces(start);
+      const tagOf = new Map(doc.devices.map((device) => [device.id, device.name]));
+      const had = new Set(start.devices.map((device) => device.id));
+      const fed = new Set(places.feeds.map((feed) => feed.device.id));
+      const gear = doc.devices.filter((device) => !had.has(device.id) || fed.has(device.id)).map((device) => ({
+        tag: device.name,
+        ...(had.has(device.id) ? {} : { new: true }),
+        // A head end that feeds no zone buys no amplifier of its own.
+        model: headEndAmpUnused(doc as never, device) ? null : ampProduct(device, doc as never)?.model ?? null,
+        closet: homeClosetOf(doc as never, device)?.closet.name ?? null,
+        zones: ampZones(device),
+        ...(device.placement.kind === "placed" ? {} : { note: "Its closet has no tag on a plan, so it waits in Unplaced." }),
+      }));
+      return {
+        ...result,
+        zones: places.zones.map((zone) => ({ zone: zone.zone, closet: zone.closet.name, speakers: zone.deviceIds.map((id) => tagOf.get(id)), ...(zone.joins ? { joins: true } : {}) })),
+        amplifiers: gear,
+        ...(places.noTap.length > 0 ? { noTap: places.noTap.map((device) => tagOf.get(device.id)) } : {}),
+        ...(places.tooBig.length > 0 ? { tooBig: places.tooBig } : {}),
+      };
+    },
+  },
   {
     name: "paging fire-alarm",
     usage: "plot paging fire-alarm <job> [--relay ID --contact NO|NC --supervision TEXT --priority TEXT --cause TEXT --effect TEXT --sheet PAGE | --clear]",

@@ -195,6 +195,8 @@ const ALL = [
   "addDemoItems",
   // An ACP in each closet whose doors have no port, and which doors an ACP takes (KAL-1008): plot panel place, plot panel set --doors.
   "placePanels",
+  // The speakers' zones and the amplifiers those take (KAL-1013): plot paging place.
+  "placeAmps",
   "setPanelDoors",
   "deleteDemoItems",
   // A Device priced as an add alternate (KAL-612 fixes 145): plot device set --alternate.

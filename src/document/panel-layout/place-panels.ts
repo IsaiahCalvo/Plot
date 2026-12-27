@@ -128,14 +128,22 @@ export function panelBlock(host: PanelHost): Block | undefined {
   return host.stencil.blocks.find((block) => block.figure === "acp" && block.id === used) ?? host.stencil.blocks.find((block) => block.figure === "acp");
 }
 
-function placeOne<D extends PanelHost>(document: D, block: Block, need: PanelNeed, apply: (current: D, action: PanelPlaceAction) => D): D {
+/** One Device of this Block in a closet: beside the closet's tag on its plan, or in Unplaced when the closet is on none. */
+export function dropInCloset<D extends PanelHost>(document: D, block: Block, closet: Closet, apply: (current: D, action: PanelPlaceAction) => D): { doc: D; made: Device | undefined } {
   const had = new Set(document.devices.map((device) => device.id));
-  const spot = spotFor(document, block, need.closet);
-  let doc = apply(document, spot ? { type: "dropDevice", blockId: block.id, ...spot } : { type: "createUnplacedDevice", blockId: block.id, buildingFloor: need.closet.buildingFloor });
+  const spot = spotFor(document, block, closet);
+  let doc = apply(document, spot ? { type: "dropDevice", blockId: block.id, ...spot } : { type: "createUnplacedDevice", blockId: block.id, buildingFloor: closet.buildingFloor });
   const made = doc.devices.find((device) => !had.has(device.id));
-  if (!made) return document;
+  if (!made) return { doc: document, made };
   // Two closets close together, or one on no plan: it hangs in the closet it was placed for.
-  if (homeClosetOf(doc as never, made)?.closet.id !== need.closet.id) doc = apply(doc, { type: "setHomeCloset", deviceIds: [made.id], closetId: need.closet.id });
+  if (homeClosetOf(doc as never, made)?.closet.id !== closet.id) doc = apply(doc, { type: "setHomeCloset", deviceIds: [made.id], closetId: closet.id });
+  return { doc, made };
+}
+
+function placeOne<D extends PanelHost>(document: D, block: Block, need: PanelNeed, apply: (current: D, action: PanelPlaceAction) => D): D {
+  const { doc: dropped, made } = dropInCloset(document, block, need.closet, apply);
+  if (!made) return document;
+  let doc = dropped;
   // The next panel is the same maker's. Verkada's and iSTAR's blank Model picks its own controller for the doors left.
   const family = need.full ? familyOfModel(need.full.model) : null;
   if (need.full && family && family !== "verkada" && family !== "istar") doc = apply(doc, { type: "editScheduleField", deviceId: made.id, field: "model", value: need.full.model });

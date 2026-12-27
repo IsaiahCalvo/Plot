@@ -174,8 +174,8 @@ ticked; `plot job field-changes` takes one of the others. A second import of the
 
 Plot's own job file says where each device lands and how to check it. Survey reads these; Plot skips them on an import.
 
-- `items[].landing`: `closet`, `panel` (the access panel, or the switch) and `port`, in the words Plot's Schedules print
-  (`src/document/kvjob-landing.ts`). A part Plot doesn't know yet is left out.
+- `items[].landing`: `closet`, `panel` (the access panel, the switch, or a speaker's amplifier) and `port`, in the words
+  Plot's Schedules print (`src/document/kvjob-landing.ts`). A part Plot doesn't know yet is left out.
 - `items[].typicalCode`: the device's Typical. Left out when it has none.
 - `typicals[]`: each Typical the items use, once: `code`, `name`, `door` (true for a door type) and `checklist`, a list of
   questions. Plain rules write them from the Typical's parts and kind (`src/document/typical-checklist.ts`).

@@ -28,8 +28,9 @@ import { isWork } from "../document/device-status.ts";
 import { closetSpotsOf } from "../document/links/types.ts";
 import { blockLabel } from "../sheet/stencil.ts";
 import type { Block } from "../document/model.ts";
-import { NEXT_STEP_TARGET, nextStep } from "../document/next-step.ts";
+import { NEXT_STEP_TARGET, nextStep, type NextStepHost } from "../document/next-step.ts";
 import { deviceField } from "../document/device.ts";
+import { pagingPlaces, placesSomething } from "../document/systems/place-amps.ts";
 import { clockDevices, isWireless } from "../document/systems/clock-roles.ts";
 import { joinsOwnersClocks } from "../document/systems/clock-check.ts";
 import { isButton, isHead, isStrobe, lensDevices } from "../document/systems/lens-roles.ts";
@@ -144,6 +145,20 @@ export function devicesWithNoTypical(document: PlotDocument, sheetId: string): {
   }
   const all = [...groups.values()].sort((a, b) => Number(b.sheetId === sheetId) - Number(a.sheetId === sheetId) || b.deviceIds.length - a.deviceIds.length);
   return all[0] ?? null;
+}
+
+/** What one press can set up for the speakers, in the card's words; else the speakers whose tap Plot needs first. */
+function pagingToPlace(document: PlotDocument, sheetId: string): Pick<NextStepHost, "pagingToPlace" | "speakersWithNoTap"> {
+  const places = pagingPlaces(document);
+  if (placesSomething(places)) {
+    const gear = [...(places.head ? [places.head.closet] : []), ...places.amps.map((amp) => amp.closet)];
+    const closets = [...new Set(gear.map((closet) => closetNameIn(closet, document.closets ?? [])))];
+    return { pagingToPlace: { speakers: places.zones.reduce((sum, zone) => sum + zone.deviceIds.length, 0), zones: places.zones.length, amps: places.amps.length, head: !!places.head, feeds: places.feeds.length, closets } };
+  }
+  const bySheet = new Map<string, string[]>();
+  for (const device of places.noTap) if (device.placement.kind === "placed") bySheet.set(device.placement.sheetId, [...(bySheet.get(device.placement.sheetId) ?? []), device.id]);
+  const first = [...bySheet].sort((a, b) => Number(b[0] === sheetId) - Number(a[0] === sheetId) || b[1].length - a[1].length)[0];
+  return first ? { speakersWithNoTap: { sheetId: first[0], deviceIds: first[1] } } : {};
 }
 
 const pagingStepCache = new WeakMap<PlotDocument, { noZone: Map<string, string[]>; noAmp: number; noMaster: number; noHead: number; headBlock: string }>();
@@ -296,7 +311,8 @@ export function nextStepHtml(document: PlotDocument, sheet: Sheet): string {
   // A Sheet that already holds drawing (a Duplicate or a Detach of a page Plot drew) is not a floor waiting for its plan.
   const barePlanHere = sheet.kind === "plan" && !sheet.viewport.underlay && sheet.shapes.length === 0 && !document.devices.some((device) => device.placement.kind === "placed" && device.placement.sheetId === sheet.id);
   const paging = pagingSteps(document, sheet.id);
-  const step = nextStep({ sheets, ...(barePlanHere ? { barePlanHere: sheet.id } : {}), openSheetId: sheet.id, deviceCount: document.devices.length, closetCount: (document.closets ?? []).length, hasAddress, ...lastIssueOf(document), doorsWithNoPort, doorsWithNoPanel, ...(panelsToPlace ? { panelsToPlace } : {}), ...(noTypical ? { noTypical } : {}), ...(full.length === 1 ? { fullPanel: full[0]!.tag } : {}), ...closetSteps(document, sheets), ...paging });
+  const power = pagingToPlace(document, sheet.id);
+  const step = nextStep({ ...power, sheets, ...(barePlanHere ? { barePlanHere: sheet.id } : {}), openSheetId: sheet.id, deviceCount: document.devices.length, closetCount: (document.closets ?? []).length, hasAddress, ...lastIssueOf(document), doorsWithNoPort, doorsWithNoPanel, ...(panelsToPlace ? { panelsToPlace } : {}), ...(noTypical ? { noTypical } : {}), ...(full.length === 1 ? { fullPanel: full[0]!.tag } : {}), ...closetSteps(document, sheets), ...paging });
   // Issue is the header's own blue button, and it names the revision that goes out next: a card saying
   // "Revision 0 is out" or "Issue the set" repeated it (Plot audit, Dec 7).
   if (!step || step.kind === "issue") return "";
@@ -308,6 +324,13 @@ export function nextStepHtml(document: PlotDocument, sheet: Sheet): string {
   }
   if (step.kind === "panel" && panelsToPlace) {
     return `<div class="pp-next" data-next-step="panel"><span class="pp-next-word">Next</span><button type="button" class="pp-next-btn" data-next-place-panels ${ppKit.canEdit() ? "" : "disabled"}>${ppKit.esc(step.label)}</button><p class="pp-next-why">${ppKit.esc(step.why)}</p></div>`;
+  }
+  if (power.pagingToPlace && (step.kind === "zone" || step.kind === "amp")) {
+    return `<div class="pp-next" data-next-step="${step.kind}"><span class="pp-next-word">Next</span><button type="button" class="pp-next-btn" data-next-place-amps ${ppKit.canEdit() ? "" : "disabled"}>${ppKit.esc(step.label)}</button><p class="pp-next-why">${ppKit.esc(step.why)}</p></div>`;
+  }
+  if (step.kind === "zone" && power.speakersWithNoTap) {
+    const group = power.speakersWithNoTap;
+    return `<div class="pp-next" data-next-step="zone"><span class="pp-next-word">Next</span><button type="button" class="pp-next-btn" data-next-row="tap" data-next-pick="${ppKit.esc(group.deviceIds.join(","))}" data-sheet-id="${ppKit.esc(group.sheetId)}" ${ppKit.canEdit() ? "" : "disabled"}>${ppKit.esc(step.label)}${on}</button><p class="pp-next-why">${ppKit.esc(step.why)}</p></div>`;
   }
   if (step.kind === "zone" && paging.speakersWithNoZone) {
     const group = paging.speakersWithNoZone;

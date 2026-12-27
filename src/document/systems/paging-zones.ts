@@ -644,6 +644,19 @@ export function ampOutputPlan(host: Pick<SystemHost, "stencil" | "typicals" | "d
 }
 
 /**
+ * The zones an amplifier lists by name that no speaker drawn is on, each with its channel: the school's existing wiring.
+ * By name, not place in the list: with a 70 V zone and two 25 V ones the channels run 1, 3, 4, and the riser then
+ * printed a zone with new speakers a second time as existing wiring (KAL-1013).
+ */
+export function zonesOnExistingWiring(host: SystemHost, amp: Device, zones: readonly Zone[] = pagingZones(host)): { readonly name: string; readonly channel: number }[] {
+  const drawn = new Set(zones.filter((zone) => zone.amp?.device.id === amp.id).map((zone) => zoneKey(zone.number || zone.name)));
+  const plan = ampOutputPlan(host, amp);
+  return ampZones(amp).flatMap((name, at) =>
+    /^\d+$/.test(name.trim()) || drawn.has(zoneKey(name)) ? [] : [{ name, channel: plan?.find((one) => one.zoneAt === at)?.channel ?? at + 1 }],
+  );
+}
+
+/**
  * An amplifier runs one 70 V line per zone its Zone field lists (bughunt 7): "1, 2" is two U1 runs, so the
  * cable schedule, the labels and the parts list count both. Never more lines than its Typical has channels
  * (V18: two), never fewer than one. A cable he set by hand stays his. It is part of the cable that follows

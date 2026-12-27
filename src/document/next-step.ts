@@ -41,6 +41,13 @@ export type NextStepHost = {
   readonly panelsToPlace?: { readonly doors: number; readonly closets: readonly string[]; readonly full: readonly string[] };
   /** Paging speakers with no Zone typed, on one Sheet. Left out or empty, the step is skipped. */
   readonly speakersWithNoZone?: { readonly sheetId: string; readonly deviceIds: readonly string[] };
+  /**
+   * What Plot can set up itself (systems/place-amps.ts): speakers it gives a zone, amplifiers and a PA head end it adds,
+   * and the closets they go in. Left out, the two hand steps stand.
+   */
+  readonly pagingToPlace?: { readonly speakers: number; readonly zones: number; readonly amps: number; readonly head: boolean; readonly feeds: number; readonly closets: readonly string[] };
+  /** Speakers whose Tap has no watts Plot can read, on one Sheet: no amplifier can be sized for their zones. */
+  readonly speakersWithNoTap?: { readonly sheetId: string; readonly deviceIds: readonly string[] };
   /** Speakers on a 70 V or 25 V line, on a job with no amplifier. Left out or 0, the step is skipped. */
   readonly speakersWithNoAmp?: number;
   /** Wireless and wired clocks, on a job with no master clock. Left out or 0, the step is skipped. */
@@ -140,6 +147,22 @@ export function nextStep(host: NextStepHost): NextStep | null {
   }
   // A paging job (2026-11-10): three speakers dropped on a plan, and the card went to Issue, which then said
   // "a speaker in no zone hears no page". With zones typed and no amplifier, Issue said to feed each zone.
+  if (host.pagingToPlace) {
+    // One press does both (KAL-1013): he used to type a zone on each speaker and drop each amplifier by hand.
+    const { speakers, zones, amps, head, feeds, closets } = host.pagingToPlace;
+    const gear = [...(head ? ["a PA head end"] : []), ...(amps > 0 ? [amps === 1 ? "an amplifier" : `${amps} amplifiers`] : [])];
+    const where = closets.length > 3 ? `${closets.length} closets` : wordsAnd(closets);
+    const zoned = speakers > 0 ? `Plot puts ${speakers === 1 ? "it" : "them"} in ${zones === 1 ? "one zone" : `${zones} zones`} by closet and room.` : "";
+    const added = gear.length > 0 ? `${zoned ? "It adds" : "Plot adds"} ${wordsAnd(gear)} in ${where}.` : feeds > 0 ? `${zoned ? "The zones go" : "Plot puts the zones"} on the free amplifier channels you have.` : "";
+    const label = speakers > 0
+      ? `Give ${speakers === 1 ? "the speaker" : `${speakers} speakers`} ${speakers === 1 ? "a zone" : "zones"}${gear.length > 0 ? " and power" : ""}`
+      : gear.length > 0 ? `Add ${amps > 0 ? (amps === 1 ? "an amplifier" : `${amps} amplifiers`) : "a PA head end"} for the speakers` : "Put the zones on your amplifiers";
+    return { kind: amps > 0 && speakers === 0 ? "amp" : "zone", label, why: [zoned, added].filter(Boolean).join(" ") };
+  }
+  if (host.speakersWithNoTap && host.speakersWithNoTap.deviceIds.length > 0) {
+    const n = host.speakersWithNoTap.deviceIds.length;
+    return { kind: "zone", label: `Type the tap for ${n === 1 ? "the speaker" : `${n} speakers`}`, why: `Plot needs the watts to pick an amplifier. Press here, then type it in the Tap row, like "2 W @ 25 V".`, sheetId: host.speakersWithNoTap.sheetId };
+  }
   if (host.speakersWithNoZone && host.speakersWithNoZone.deviceIds.length > 0) {
     const n = host.speakersWithNoZone.deviceIds.length;
     return { kind: "zone", label: `Give ${n === 1 ? "the speaker" : `${n} speakers`} a Zone`, why: `A speaker in no zone hears no page. Press here, then type the zone in the panel, like "1 Halls".`, sheetId: host.speakersWithNoZone.sheetId };
