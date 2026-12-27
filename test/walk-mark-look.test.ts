@@ -46,6 +46,18 @@ describe("a walk's marks in Plot", () => {
     expect(shape("one").stroke.weightIn).toBeCloseTo((4 * sheet.viewport.underlay!.placement.heightIn) / 1224, 5);
   });
 
+  it("keeps words at the top, middle or bottom of their box, there and back (KAL-1024)", async () => {
+    const { shape, document, sheet } = await land([
+      mark("low", "text", { points: [box[0]], box, text: "Low", style: { fontSize: 12, align: "right", valign: "bottom" } }),
+      mark("plain", "text", { points: [box[0]], box, text: "Plain", style: { fontSize: 12, align: "center" } }),
+    ]);
+    expect(shape("low").geom).toMatchObject({ align: "right", valign: "bottom" });
+    // Walkthru draws words with no row of their own at the top, centered or not.
+    expect(shape("plain").geom).toMatchObject({ align: "center", valign: "top" });
+    const sent = sentOn(document, sheet) as { id?: string; style?: { valign?: string } }[];
+    expect(sent.find((one) => one.id === "field-mark-low")?.style?.valign).toBe("bottom");
+  });
+
   it("lays a highlight over its words, never as a pen line", async () => {
     const { shape, document, sheet } = await land([
       mark("hi", "highlight", { boxes: [words, { ...words, y: 0.54 }], color: "#ffd43b", style: { opacity: 1 } }),
