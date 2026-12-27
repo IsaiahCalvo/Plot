@@ -100,7 +100,8 @@ export function nextStep(host: NextStepHost): NextStep | null {
   }
   if (host.deviceCount === 0) {
     // Named and opened on its plan: on the Cover the card said "click the plan" with no plan to click (KAL-798).
-    const plan = plans.find((sheet) => sheet.viewport.underlay) ?? plans[0]!;
+    // The plan he is on goes first: B02 with its scale just set said "Place Blocks on B01".
+    const plan = plans.find((sheet) => sheet.id === host.openSheetId && sheet.viewport.underlay) ?? plans.find((sheet) => sheet.viewport.underlay) ?? plans[0]!;
     return { kind: "devices", label: "Place Blocks", why: "Pick one in Blocks on the left, then click the plan.", sheetId: plan.id };
   }
   // A door job from blank (2026-11-09): ten "Door" Blocks bring no Typical, so no parts, cable or detail, and the

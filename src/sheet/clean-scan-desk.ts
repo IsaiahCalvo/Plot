@@ -1,9 +1,10 @@
+import { MOST_PLAN_PIXELS } from "../document/image-normalize.ts";
 import { cleanScan, cleansTones, DEFAULT_SPECK_IN, encodeScanPng, measureGround, turnOnly, type ScanClean } from "../document/scan-clean.ts";
 import { clampTurn, findTilt } from "../document/scan-tilt.ts";
 import { decodeUnderlayBytes, encodeUnderlayBytes, type Underlay } from "../document/underlay.ts";
 
 /** A scan larger than this is cleaned from the command line, where memory is not the browser tab's. */
-const MOST_PIXELS = 48_000_000;
+const MOST_PIXELS = MOST_PLAN_PIXELS;
 
 export type DeskCleaned = { readonly bytesBase64: string; readonly clean: ScanClean; readonly specks: number; readonly erased?: number };
 

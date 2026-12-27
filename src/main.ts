@@ -75,6 +75,7 @@ import { bindHomeProjects, drawProjectApps, leaveSelecting, leavingProjects, loa
 import { deleteProjectForever } from "./suite/suite-projects.ts";
 import { archivedProjects, fileOwner, projectFilesHeadHtml, projectListHeadHtml, projectsHtml, projectView, shownProjects } from "./shell/home-project-page.ts";
 import { keepLastPage, readLastPage } from "./shell/home-last-page.ts";
+import { keepJobPage, lastJobPage } from "./shell/last-job-page.ts";
 import { bindHomeLibraryPage } from "./shell/home-library-page.ts";
 import { inspectUnderlayFile } from "./sheet/underlay-source.ts";
 import { readImportFile } from "./sheet/read-import-file.ts";
@@ -4445,6 +4446,7 @@ function writeSession(): void {
       selectedSheetId: state.selectedSheetId,
     }),
   );
+  if (state.document && state.openPath && state.selectedSheetId) keepJobPage(state.openPath, state.selectedSheetId);
   if (!isPhoneHome()) {
     browserBack ??= jobBack({
       openPath: () => (state.document ? state.openPath : null),
@@ -12640,7 +12642,8 @@ async function openJob(relativePath: string): Promise<void> {
     state.projectName = opened.document.project.name;
     state.renameName = opened.document.project.name;
     const restored = state.selectedSheetId && !otherJob ? findSheet(opened.document, state.selectedSheetId) : undefined;
-    state.selectedSheetId = restored?.id ?? sheetToOpen(opened.document);
+    const left = lastJobPage(opened.path);
+    state.selectedSheetId = restored?.id ?? (left && findSheet(opened.document, left) ? left : sheetToOpen(opened.document));
     state.selectedDeviceId = null;
     state.pendingBlockId = null;
     state.pendingMarkerNoteId = null;

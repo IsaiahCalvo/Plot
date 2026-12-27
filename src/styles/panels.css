@@ -3083,6 +3083,12 @@ button.sc-sync:hover > span {
   border: 0;
 }
 
+/* "Apply to" lines up with Length and Scale over it, at their size. */
+.calibrate-form .p-row > .p-label {
+  padding: 0;
+  font-size: var(--text-md);
+}
+
 .calibrate-form .calibrate-apply[hidden],
 .calibrate-form .calibrate-range[hidden],
 .calibrate-form:not(:has([data-calibrate-apply][value="range"]:checked)) .calibrate-range {

@@ -2,7 +2,7 @@ import "../styles/links.css";
 import type { PlotDocument } from "../document/model.ts";
 import { modelFindings } from "../document/links/document.ts";
 import { unusedOverrides } from "../document/overrides-list.ts";
-import { equipmentOf, runsOf, type ModelFinding } from "../document/links/index.ts";
+import { equipmentOf, isDataCode, runsOf, type ModelFinding } from "../document/links/index.ts";
 import { findBlock } from "../document/device.ts";
 import { landAllPlans, type LandAllPlan } from "../document/land-all.ts";
 import { panelAction } from "../shell/selection-panel.ts";
@@ -65,9 +65,14 @@ function plural(count: number, one: string, many = `${one}s`): string {
   return `${count} ${count === 1 ? one : many}`;
 }
 
-/** What the job holds, in one line: "12 Devices, 18 cables (14 landed), 2 switches." */
+/**
+ * What the job holds, in one line: "12 Blocks, 18 data cables (14 landed), 2 switches." Only a data cable lands on
+ * a port here: a door's cables and a speaker line land on their panel and amplifier, so counting those made a
+ * finished job read "61 cables (11 landed)" beside the Cable Schedule's 152 (KAL-1016).
+ */
 export function linksSummary(doc: PlotDocument): string {
-  const cables = runsOf(doc).filter((run) => !run.cord);
+  const codes = new Map(doc.cableTypes.map((type) => [type.id, type.code]));
+  const cables = runsOf(doc).filter((run) => !run.cord && (run.b.kind !== "open" || isDataCode(run.cableTypeId ? codes.get(run.cableTypeId) : undefined)));
   const landed = cables.filter((run) => run.b.kind !== "open").length;
   // A switch is closet equipment or a Switch Device on the plan not tied to one.
   const equipment = equipmentOf(doc);
@@ -75,7 +80,7 @@ export function linksSummary(doc: PlotDocument): string {
   const switchDevices = doc.devices.filter((device) => !tied.has(device.id) && findBlock(doc.stencil, device.blockId)?.figure === "switch").length;
   const switches = equipment.filter((item) => item.kind === "switch").length + switchDevices;
   const closets = doc.closets?.length ?? 0;
-  const parts = [plural(doc.devices.length, "Block"), `${plural(cables.length, "cable")} (${landed} landed)`, plural(switches, "switch", "switches")];
+  const parts = [plural(doc.devices.length, "Block"), `${plural(cables.length, "data cable")} (${landed} landed)`, plural(switches, "switch", "switches")];
   if (closets > 0) parts.push(plural(closets, "closet"));
   return `${parts.join(", ")}.`;
 }

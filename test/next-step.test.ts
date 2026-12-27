@@ -22,6 +22,11 @@ describe("the next step of a new job", () => {
     expect(nextStep({ sheets, deviceCount: 0, closetCount: 0 })).toMatchObject({ kind: "scale", sheetId: "B3" });
   });
 
+  it("asks for Blocks on the plan that is open, not always on the first (KAL-1016)", () => {
+    const sheets = [plan("B1", true, null), plan("B2", true, '3/32" = 1\'-0"')];
+    expect(nextStep({ sheets, deviceCount: 0, closetCount: 0, openSheetId: "B2" })).toMatchObject({ kind: "devices", sheetId: "B2" });
+  });
+
   it("asks for the scale of a second floor once its plan is placed, not for its plan", () => {
     const sheets = [plan("B1", true, '1/8" = 1\'-0"'), plan("B2", false, null)];
     expect(nextStep({ sheets, deviceCount: 0, closetCount: 0 })?.kind).toBe("devices");

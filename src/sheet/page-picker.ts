@@ -118,6 +118,8 @@ export async function pickPdfPage(input: { bytes: Uint8Array; fileName: string; 
   document.body.append(host);
   const filter = host.querySelector<HTMLInputElement>("[data-page-filter]")!;
   const shown = (): HTMLElement[] => [...host.querySelectorAll<HTMLElement>(".page-card:not([hidden])")];
+  // Sheet numbers are read a page at a time: until the last one is in, no hit is not yet "no page".
+  let reading = names.some((_, index) => unnamed(index));
   const applyFilter = (): void => {
     const query = filter.value;
     let any = false;
@@ -127,7 +129,9 @@ export async function pickPdfPage(input: { bytes: Uint8Array; fileName: string; 
       card.hidden = !keep;
       any ||= keep;
     }
-    host.querySelector<HTMLElement>("[data-page-none]")!.hidden = any;
+    const none = host.querySelector<HTMLElement>("[data-page-none]")!;
+    none.hidden = any;
+    none.textContent = reading ? "Still reading the sheet numbers…" : "No page matches. Try the sheet number, like E-101.";
   };
   filter.addEventListener("input", applyFilter);
   filter.focus();
@@ -147,6 +151,8 @@ export async function pickPdfPage(input: { bytes: Uint8Array; fileName: string; 
       card.dataset.tip = number;
       if (filter.value) applyFilter();
     }
+    reading = false;
+    if (open && filter.value) applyFilter();
   })();
   return new Promise((resolve) => {
     const finish = (page: number | null): void => {

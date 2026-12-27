@@ -1,6 +1,6 @@
 import type { PlotDocument } from "../document/model.ts";
 import { projectSymbolSizeIn, projectTagPt } from "../document/model.ts";
-import { printedTagPt, tagPaperName } from "../document/tag-print.ts";
+import { printedTagPt, tagPaperName, tagPrintFactor } from "../document/tag-print.ts";
 import { allSheets } from "../document/sheet.ts";
 import { ppKit } from "./selection-panel.ts";
 import { addFrontHtml } from "./front-panel.ts";
@@ -59,9 +59,9 @@ function symbolRows(document: PlotDocument): string {
   const { row, input, selectBox, canEdit } = ppKit;
   const off = canEdit() ? "" : "disabled";
   return `
-    ${row("Symbols", input({ edit: "project-symbol", value: symbolSizeText(projectSymbolSizeIn(document)), label: "Block symbol size on paper, every Page", unit: "in", numeric: true }))}
+    ${row("Symbols", input({ edit: "project-symbol", value: symbolSizeText(projectSymbolSizeIn(document)), label: "Block symbol size, every Page", unit: "in", numeric: true }))}
     ${row("Tags", input({ edit: "project-tag", value: tagSizeText(printedTagPt(document, projectTagPt(document))), label: `How tall Block tags print on ${tagPaperName(document)}, in points`, unit: "pt", numeric: true, data: `data-pp-tag-paper="${document.printPaper === "ansiB" ? "ansiB" : "archD"}" title="How tall Block tags print on ${tagPaperName(document)}"` }))}
-    <p class="pp-note">Tags shows the printed size on ${tagPaperName(document)}${document.printPaper === "ansiB" ? "" : " (2× 11x17)"}.</p>
+    <p class="pp-note">Tags shows the printed size on ${tagPaperName(document)}${document.printPaper === "ansiB" ? "" : " (2× 11x17)"}. Symbols print ${Math.round(projectSymbolSizeIn(document) * tagPrintFactor(document) * 100) / 100} in there.</p>
     ${row("Symbol set", selectBox(`data-pp-symbol-set ${off}`, [
       { value: "edc", label: "EDC color", on: !document.lineSymbols },
       { value: "line", label: "Line", on: Boolean(document.lineSymbols) },
