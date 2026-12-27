@@ -301,6 +301,8 @@
 /* --- selection bar: Survey's 36px bar, 32px buttons, 16px icons ---------- */
 
 .selection-bar {
+  /* Its whole width wherever it last stood: near the right edge it measured 8px short, then grew onto the panel. */
+  width: max-content;
   position: absolute;
   z-index: 290;
   display: flex;

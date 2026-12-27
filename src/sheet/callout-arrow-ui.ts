@@ -1,3 +1,4 @@
+import { swallowRestOfPress } from "./swallow-press.ts";
 import type { Point } from "../document/geom.ts";
 import { isLayerLocked } from "../document/layers.ts";
 import { calloutLeaderRuns, type CalloutGeom } from "../document/shapes.ts";
@@ -86,8 +87,7 @@ export function startAddArrow(shapeId: string): void {
       return;
     }
     swallow(event);
-    window.addEventListener("pointerup", swallow, { capture: true, once: true });
-    window.addEventListener("click", swallow, { capture: true, once: true });
+    swallowRestOfPress();
     const at = target(event);
     end();
     if (!d || !at) return;

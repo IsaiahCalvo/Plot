@@ -1,3 +1,4 @@
+import { swallowRestOfPress } from "./swallow-press.ts";
 import { closetSpotSize, closetSpotText } from "../document/closet-spot.ts";
 import type { Closet } from "../document/links/types.ts";
 import type { Sheet } from "../document/model.ts";
@@ -103,8 +104,7 @@ export function armClosetInsert(insert: Insert): boolean {
     if (!live) return;
     swallow(event);
     // The press is the insertion point: its release and click must not pick what lies under it.
-    window.addEventListener("pointerup", swallow, { capture: true, once: true });
-    window.addEventListener("click", swallow, { capture: true, once: true });
+    swallowRestOfPress();
     const center = viewportInchesFromClient(live.el, live.zoom, event.clientX, event.clientY, box);
     insert.place({ xIn: center.xIn - size.widthIn / 2, yIn: center.yIn - size.heightIn / 2 });
   };
