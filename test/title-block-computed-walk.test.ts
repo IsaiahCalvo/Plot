@@ -74,23 +74,37 @@ describe("a double-click on a title block cell that cannot be typed", () => {
 
   const STRIP = ".title-strip:not(.tb-float-strip)";
   const cell = (name: string): string => `${STRIP} [data-field="${name}"]`;
-  /** The tip that is showing, and how far its top left corner is from the cell's box, in px. */
-  const tip = (page: Page, selector: string) =>
-    page.evaluate((selector) => {
-      const node = [...document.querySelectorAll<HTMLElement>(".field-tip")].find((item) => !item.hidden);
-      const at = document.querySelector(selector)?.getBoundingClientRect();
-      if (!node || !at) return null;
-      const box = node.getBoundingClientRect();
-      const dx = Math.max(at.left - box.right, box.left - at.right, 0);
-      const dy = Math.max(at.top - box.bottom, box.top - at.bottom, 0);
-      // What the double-click opened: the tip must not lie over any of it.
-      const opened = [".zoom-menu:not([hidden])", '[data-rail-window-pop="project"]:not([hidden]) .rw-window', "[data-sheets-list]"].map((item) => document.querySelector(item)).filter((item): item is Element => item !== null);
-      const covers = opened.some((item) => {
-        const other = item.getBoundingClientRect();
-        return other.width > 0 && other.height > 0 && box.left < other.right && box.right > other.left && box.top < other.bottom && box.bottom > other.top;
-      });
-      return { words: node.textContent ?? "", covers, gap: Math.hypot(dx, dy), inWindow: box.left >= 0 && box.top >= 0 && box.right <= window.innerWidth && box.bottom <= window.innerHeight };
-    }, selector);
+  /**
+   * The tip that is showing, and how far its top left corner is from the cell's box, in px.
+   * A tip goes after 5 seconds, which a loaded machine can spend before the test asks. With `keep`, asked once
+   * before the double-click, the page itself looks every 50 ms and answers with the last tip it saw.
+   */
+  type Tip = { words: string; covers: boolean; gap: number; inWindow: boolean };
+  const tip = (page: Page, selector: string, keep = false): Promise<Tip | null> =>
+    page.evaluate(({ selector, keep }) => {
+      const store = window as unknown as { lastTip?: Tip | null };
+      const look = (): Tip | null => {
+        const node = [...document.querySelectorAll<HTMLElement>(".field-tip")].find((item) => !item.hidden);
+        const at = document.querySelector(selector)?.getBoundingClientRect();
+        if (!node || !at) return null;
+        const box = node.getBoundingClientRect();
+        const dx = Math.max(at.left - box.right, box.left - at.right, 0);
+        const dy = Math.max(at.top - box.bottom, box.top - at.bottom, 0);
+        // What the double-click opened: the tip must not lie over any of it.
+        const opened = [".zoom-menu:not([hidden])", '[data-rail-window-pop="project"]:not([hidden]) .rw-window', "[data-sheets-list]"].map((item) => document.querySelector(item)).filter((item): item is Element => item !== null);
+        const covers = opened.some((item) => {
+          const other = item.getBoundingClientRect();
+          return other.width > 0 && other.height > 0 && box.left < other.right && box.right > other.left && box.top < other.bottom && box.bottom > other.top;
+        });
+        return { words: node.textContent ?? "", covers, gap: Math.hypot(dx, dy), inWindow: box.left >= 0 && box.top >= 0 && box.right <= window.innerWidth && box.bottom <= window.innerHeight };
+      };
+      if (!keep) return look();
+      if (store.lastTip === undefined) {
+        store.lastTip = null;
+        window.setInterval(() => (store.lastTip = look() ?? store.lastTip), 50);
+      }
+      return look() ?? store.lastTip ?? null;
+    }, { selector, keep });
   const places = (page: Page) =>
     page.evaluate(() => ({
       sheets: document.querySelector("[data-sheets-list]") !== null,
@@ -114,6 +128,7 @@ describe("a double-click on a title block cell that cannot be typed", () => {
     it(`${item.name}: enters the mode, says where the value comes from and opens the place that sets it`, async () => {
       const { page, errors } = await open();
       const before = await page.locator(cell(item.name)).first().textContent();
+      expect(await tip(page, cell(item.name), true)).toBeNull();
       await page.locator(cell(item.name)).first().dblclick({ force: true });
       await expect.poll(() => focusOf(page), SETTLE).toBe("titleBlock");
       // The place that sets it opens.
@@ -124,10 +139,10 @@ describe("a double-click on a title block cell that cannot be typed", () => {
       const near = item.place === "window" ? 24 : 8;
       // The tip says why, and points at the cell where it ended up, after the panel moved the Sheet over.
       await expect.poll(async () => {
-        const one = await tip(page, cell(item.name));
+        const one = await tip(page, cell(item.name), true);
         return Boolean(one && item.words.test(one.words) && one.gap < near && one.inWindow && !one.covers);
       }, SETTLE).toBe(true);
-      const said = await tip(page, cell(item.name));
+      const said = await tip(page, cell(item.name), true);
       expect(said?.words).toMatch(item.words);
       expect(said!.gap).toBeLessThan(near);
       expect(said!.inWindow).toBe(true);
