@@ -1,3 +1,4 @@
+import { loadBroughtPdf } from "./pdf-unlock.ts";
 import {
   decodePDFRawStream,
   layoutMultilineText,
@@ -462,7 +463,7 @@ export function embedPdfMarks(out: PDFDocument, source: PDFDocument, pageIndex: 
  */
 export async function pdfMarksOnly(bytes: Uint8Array, pageNumber: number): Promise<Uint8Array | null> {
   try {
-    const source = await PDFDocument.load(bytes, { updateMetadata: false });
+    const source = await loadBroughtPdf(bytes);
     const pageIndex = Math.min(Math.max(1, Math.round(pageNumber || 1)), source.getPageCount()) - 1;
     const from = source.getPage(pageIndex);
     const crop = from.getCropBox();

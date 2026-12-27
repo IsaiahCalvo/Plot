@@ -1,5 +1,7 @@
+import { loadBroughtPdf } from "./pdf-unlock.ts";
 import { concatTransformationMatrix, drawObject, PDFDocument, PDFName, PDFOperator, PDFOperatorNames, popGraphicsState, pushGraphicsState } from "pdf-lib";
 import { turnedTagAt, type Device } from "./device.ts";
+import { jpegTurn, uprightPoint } from "./image-size.ts";
 import { isLayerLocked } from "./layers.ts";
 import { pagePictureShapes } from "./move-plan.ts";
 import type { Sheet } from "./sheet.ts";
@@ -102,7 +104,7 @@ export async function leveledPlanBytes(underlay: Underlay, deg: number): Promise
   let name: PDFName;
   let clipBox: { x: number; y: number; w: number; h: number };
   if (underlay.source.kind === "pdf") {
-    const src = await PDFDocument.load(bytes, { updateMetadata: false });
+    const src = await loadBroughtPdf(bytes);
     const index = Math.min(Math.max(1, Math.round(underlay.source.page || 1)), src.getPageCount()) - 1;
     const from = src.getPage(index);
     const crop = from.getCropBox();
@@ -123,8 +125,20 @@ export async function leveledPlanBytes(underlay: Underlay, deg: number): Promise
     name = page.node.newXObject("Plan", image.ref);
     const { width: w0, height: h0 } = underlay.source;
     // An image fills the unit square, y up.
-    view = (x, y) => ({ x: x * w0, y: (1 - y) * h0 });
-    clipBox = { x: part.x0 / w0, y: 1 - (part.y0 + part.h) / h0, w: part.w / w0, h: part.h / h0 };
+    const turn = jpegTurn(bytes);
+    view = (x, y) => {
+      const p = uprightPoint(turn, x, y);
+      return { x: p.x * w0, y: (1 - p.y) * h0 };
+    };
+    // The shown part carried back into the stored picture: its two far corners.
+    const back = (vx: number, vy: number): { x: number; y: number } => {
+      const [o, u, v] = [view(0, 0), view(1, 0), view(0, 1)];
+      const along = (p: { x: number; y: number }): number => ((vx - o.x) * (p.x - o.x) + (vy - o.y) * (p.y - o.y)) / ((p.x - o.x) ** 2 + (p.y - o.y) ** 2);
+      return { x: along(u), y: along(v) };
+    };
+    const p = back(part.x0, part.y0);
+    const q = back(part.x0 + part.w, part.y0 + part.h);
+    clipBox = { x: Math.min(p.x, q.x), y: Math.min(p.y, q.y), w: Math.abs(q.x - p.x), h: Math.abs(q.y - p.y) };
   }
   const m = matrixOf((x, y) => {
     const v = view(x, y);

@@ -1,6 +1,6 @@
+import { loadBroughtPdf } from "./pdf-unlock.ts";
 import { strFromU8 } from "fflate";
 import { ArchiveLimitError, safeUnzip } from "./safe-unzip.ts";
-import { PDFDocument } from "pdf-lib";
 import type { Sheet } from "./sheet.ts";
 import { decodeUnderlayBytes } from "./underlay.ts";
 
@@ -39,7 +39,7 @@ export const quarterTurn = (angle: number): number => ((Math.round(angle / 90) *
 export async function pageTurn(bytes: Uint8Array | undefined, index: number): Promise<number> {
   if (!bytes) return 0;
   try {
-    const pdf = await PDFDocument.load(bytes, { updateMetadata: false, ignoreEncryption: true });
+    const pdf = await loadBroughtPdf(bytes);
     return index >= 0 && index < pdf.getPageCount() ? quarterTurn(pdf.getPage(index).getRotation().angle) : 0;
   } catch {
     return 0;

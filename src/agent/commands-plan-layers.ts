@@ -1,4 +1,4 @@
-import { PDFDocument } from "pdf-lib";
+import { loadBroughtPdf } from "../document/pdf-unlock.ts";
 import { cleanLayersOff, nextLayersOff, planLayersOff, type PlanLayer } from "../document/plan-layers.ts";
 import { pdfPlanLayers } from "../document/pdf-plan-layers.ts";
 import { decodeUnderlayBytes, type Underlay } from "../document/underlay.ts";
@@ -18,7 +18,7 @@ const USAGE = "plot sheet plan-layers <job> <sheet> [--list] [--hide A-FURN,A-AN
 
 /** The plan's layers as its PDF names them, read off the placed page. */
 async function layersOf(underlay: Underlay): Promise<PlanLayer[]> {
-  const doc = await PDFDocument.load(decodeUnderlayBytes(underlay.source.bytesBase64), { updateMetadata: false, ignoreEncryption: true });
+  const doc = await loadBroughtPdf(decodeUnderlayBytes(underlay.source.bytesBase64));
   const index = Math.min(Math.max(1, Math.round(underlay.source.page || 1)), doc.getPageCount()) - 1;
   return pdfPlanLayers(doc, index);
 }

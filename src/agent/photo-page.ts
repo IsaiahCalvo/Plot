@@ -1,4 +1,5 @@
-import { PDFDict, PDFDocument, PDFName, PDFStream } from "pdf-lib";
+import { PDFDict, PDFName, PDFStream } from "pdf-lib";
+import { loadBroughtPdf } from "../document/pdf-unlock.ts";
 import { readPdfDrawing, readPdfText, type PlanImage } from "./plan-text.ts";
 
 /**
@@ -44,7 +45,7 @@ function picturesNamed(resources: PDFDict | undefined, depth = 0): number {
 /** The photo count when this PDF page (1-based) reads as a page of photos, else null. Never throws. */
 export async function photoPage(bytes: Uint8Array, pageNumber: number): Promise<number | null> {
   try {
-    const doc = await PDFDocument.load(bytes, { updateMetadata: false, ignoreEncryption: true });
+    const doc = await loadBroughtPdf(bytes);
     const page = doc.getPage(pageNumber - 1);
     // One picture can be drawn many times, so any picture at all sends the page to the full read.
     if (picturesNamed(page.node.Resources()) === 0) return null;

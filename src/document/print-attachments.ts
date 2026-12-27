@@ -1,3 +1,4 @@
+import { loadBroughtPdf } from "./pdf-unlock.ts";
 import { PDFDocument } from "pdf-lib";
 import { appendBookmarks, readPageLabels, writePageLabels } from "./pdf-layers.ts";
 import type { Attachment, AttachmentFile } from "./front-matter.ts";
@@ -22,12 +23,12 @@ export async function readAttachmentFile(name: string, bytes: Uint8Array): Promi
   const head = String.fromCharCode(...bytes.subarray(0, 1024));
   if (!head.includes("%PDF-")) return "That file is not a PDF. Attach a PDF";
   try {
-    const doc = await PDFDocument.load(bytes, { updateMetadata: false, ignoreEncryption: true });
+    const doc = await loadBroughtPdf(bytes);
     const pages = doc.getPageCount();
     if (pages < 1) return "That PDF has no pages";
     return { name: name.trim() || "attachment.pdf", bytesBase64: encodeUnderlayBytes(bytes), pages };
   } catch {
-    return "Plot can't read that PDF. Save it again as a PDF and attach that copy";
+    return "Plot can't read that PDF. It may be damaged or need a password. Save an unlocked copy and attach that";
   }
 }
 
@@ -66,7 +67,7 @@ export async function appendAttachments(bytes: Uint8Array, attachments: readonly
     const first = before;
     before += file.pages;
     try {
-      const source = await PDFDocument.load(decodeUnderlayBytes(file.bytesBase64), { updateMetadata: false, ignoreEncryption: true });
+      const source = await loadBroughtPdf(decodeUnderlayBytes(file.bytesBase64));
       const pages = await out.copyPages(source, source.getPageIndices().filter((index) => keep(first + index)));
       if (pages.length === 0) continue;
       const start = out.getPageCount();
