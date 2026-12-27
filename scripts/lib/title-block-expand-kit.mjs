@@ -50,7 +50,7 @@ export function expandFacts(page) {
     return {
       open: Boolean(host?.classList.contains("is-open")),
       hostCount: document.querySelectorAll(".tb-expand").length,
-      flying: document.querySelectorAll(".tb-flyer").length,
+      flying: document.querySelectorAll(".tb-expand.is-flying").length,
       button: button?.textContent?.trim() ?? null,
       pressed: button?.getAttribute("aria-pressed") ?? null,
       line: document.querySelector('[data-edit-crumbs="titleBlock"] .mode-line')?.textContent ?? null,

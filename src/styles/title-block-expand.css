@@ -54,13 +54,6 @@
   inset: 0;
   background: var(--scrim-canvas);
   backdrop-filter: blur(var(--blur-canvas));
-  opacity: 0;
-  transition: opacity var(--dur-expand) var(--ease-grow);
-}
-
-.tb-expand.is-open .tb-expand-scrim,
-.tb-expand.is-open .tb-expand-card {
-  opacity: 1;
 }
 
 .tb-expand.is-closing {
@@ -86,12 +79,20 @@
   left: 0;
   padding: var(--sp-3);
   overflow: clip;
+  overflow-clip-margin: 40px;
   border-radius: var(--r-panel);
+  pointer-events: auto;
+}
+
+/* The white paper round the copy, on its own so it can fade in while the card
+   turns (title-block-expand-motion.ts). It turns with the card. */
+.tb-expand-card::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
   background: var(--paper);
   box-shadow: var(--shadow-float);
-  opacity: 0;
-  pointer-events: auto;
-  transition: opacity var(--dur-expand) var(--ease-grow);
 }
 
 .tb-expand-sizer {
@@ -119,16 +120,16 @@
   transform: none;
 }
 
-/* While the picture flies, the real fields wait unseen in the card. Opacity,
-   not visibility: a hidden field cannot take the caret. */
-.tb-expand.is-flying .tb-expand-card .tb-float-strip {
-  opacity: 0;
+.tb-expand.is-flying .tb-expand-card {
+  will-change: transform;
 }
 
-.title-strip.tb-flyer {
-  z-index: 1;
-  pointer-events: none;
-  will-change: transform, clip-path;
+/* There is one title block: while the card is up, or on its way, the Sheet's
+   own strip is out of sight. Opacity, not visibility: the caret goes back to
+   its field before the card is home. */
+body:has(> .tb-expand) .title-strip.is-editing:not(.tb-float-strip) > .tb-inner,
+.title-strip.is-away > .tb-inner {
+  opacity: 0;
 }
 
 /* The desk's scroll bars belong to the Sheet: they step out with it. */

@@ -179,7 +179,7 @@
 
 .meta-cell {
   height: 50%;
-  padding: 0.07in 0.08in;
+  padding: 0.14in 0.08in;
   text-align: center;
 }
 
@@ -267,14 +267,18 @@
   pointer-events: none;
 }
 
-/* The title keeps its 0.7in box whatever its length (BUGHUNT-3, finding 6). */
+/* The title keeps its box whatever its length (BUGHUNT-3, finding 6). The box is
+   half of what is under the first line across, so its top line runs on from
+   Drawing Number's and Drawing Scale's (title-block-layout.ts). */
 .proj-title {
-  flex: 0 0 0.7in;
+  --tb-title-h: calc((2.32in - 2px - 0.72in) / 2);
+  flex: 0 0 var(--tb-title-h);
   min-height: 0;
   box-sizing: border-box;
-  height: 0.7in;
+  height: var(--tb-title-h);
   border-top: 1px solid var(--paper-ink);
-  padding: 0.13in 0.18in;
+  padding: 0.165in 0.22in;
+  align-content: center;
   font: 400 21.6pt/1.05 var(--font-paper);
 }
 
@@ -312,8 +316,8 @@
   display: flex;
   align-items: baseline;
   gap: 0.28in;
-  padding: 0.1in 0.12in 0.07in;
-  min-height: 0.52in;
+  padding: 0.22in 0.12in 0;
+  min-height: 0.72in;
   border-bottom: 1px solid var(--paper-ink);
 }
 
@@ -332,7 +336,7 @@
   min-height: 0;
   display: grid;
   grid-template-columns: 8% 20% 60% 12%;
-  grid-template-rows: auto repeat(5, 1fr);
+  grid-template-rows: repeat(6, minmax(0, 1fr));
   font: 12.9pt/1.08 var(--font-paper);
 }
 
@@ -345,8 +349,7 @@
 .tb-rev th,
 .tb-rev td {
   border-right: 1px solid var(--paper-ink);
-  border-bottom: 1px solid var(--paper-ink);
-  padding: 0.03in 0.05in;
+  padding: 0.029in 0.05in;
   text-align: center;
   vertical-align: middle;
 }
@@ -367,8 +370,9 @@
   border-right: 0;
 }
 
-.tb-rev tbody tr:last-child td {
-  border-bottom: 0;
+/* A row's line is its top, so the third revision's meets the line over Drawing Title. */
+.tb-rev td {
+  border-top: 1px solid var(--paper-ink);
 }
 
 .tb-rev th {
