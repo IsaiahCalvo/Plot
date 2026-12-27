@@ -1785,6 +1785,8 @@ async function restoreProjectsWithUndo(projects: readonly string[], paths: reado
 function deleteForever(paths: readonly string[]): void {
   const plots = paths.map((path) => homePlot(path)).filter((plot): plot is LandingPlot => Boolean(plot));
   if (!plots.length) return;
+  // Asked from a row's menu: the menu stayed open under the question.
+  closeHomeMenus();
   const many = plots.length > 1;
   const whole = plots.filter((plot) => plot.archivedProject).length;
   void homeConfirm({
