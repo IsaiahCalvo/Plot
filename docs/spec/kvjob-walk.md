@@ -169,3 +169,13 @@ desk, which shows the same counts with Import and Not now.
 It all lands in one undo step. `--dry-run` lists the pages, the Devices by Block, the items not
 matched, those already here and what changed on them, and writes nothing. It takes the changes that start
 ticked; `plot job field-changes` takes one of the others. A second import of the same file adds nothing.
+
+## What Plot adds for Survey (KAL-1012)
+
+Plot's own job file says where each device lands and how to check it. Survey reads these; Plot skips them on an import.
+
+- `items[].landing`: `closet`, `panel` (the access panel, or the switch) and `port`, in the words Plot's Schedules print
+  (`src/document/kvjob-landing.ts`). A part Plot doesn't know yet is left out.
+- `items[].typicalCode`: the device's Typical. Left out when it has none.
+- `typicals[]`: each Typical the items use, once: `code`, `name`, `door` (true for a door type) and `checklist`, a list of
+  questions. Plain rules write them from the Typical's parts and kind (`src/document/typical-checklist.ts`).
