@@ -64,6 +64,16 @@ optional `media/*` and `library.json`. Plot reads `package.json` and the page PD
   - `wing`: kept on the Device when it is not its page's Wing. `location`: the Device's Location.
   - `building`, `floor`: the Device takes its page's. One that differs is listed in the notes.
   - `notes`, `mediaIds`: the notes become the Device's Description; its photos, audio and video stay with it.
+- **IT closets** (KAL-1010, `src/document/walk-closets.ts`): an item whose Category is a closet's word this job has no
+  Category for (MDF, IDF, IT closet, Network room), or whose name is a closet's ("MDF", "IDF 2") and whose Category this job
+  doesn't know, comes in as a Closet, not a Device. It takes the item's name, its page's floor (and building, when the walk
+  has more than one), its Location as the room, and its tag goes on the same spot. An MDF comes in first, so it is the main
+  closet. A closet the job has by that name on that floor is the same one: it only gets its tag on the plan.
+  Its photos stay in Walkthru, and the notes say so.
+- `closets[]`: a Node with no Category whose name is a closet's: `closetId` (the Node's id), `name`, `pageId`, `position`,
+  `location`. The same rules. Survey, and a Plot from before this, skip the list.
+  The job keeps which Closet each Node is (`WalkRecord.closets`), so the walk sent again makes no second one, and one deleted
+  here comes back only when ticked. A closet moved or renamed in the walk later doesn't move here.
 - `annotations[]`: Walkthru marks, drawn on the Field marks Layer. One Plot can't draw (a counter pin) is
   counted in the notes, one note a page. A `link` comes in as Plot's Hyperlink (`link`: a web address, a page by its
   `pageId`, or an area of one as a share of that page before its turn) and an `image` as a picture on the Pictures Layer

@@ -1,4 +1,5 @@
 import { leftOutWords, newMediaWords, type WalkChoice, type WalkPlan } from "../document/walk-import.ts";
+import { closetsWords } from "../document/walk-closets.ts";
 import { mediaSort, mediaWords } from "../document/walk-media.ts";
 import { followReviewLock } from "./review-lock.ts";
 
@@ -107,6 +108,8 @@ export function renderWalkReviewHtml(input: { plan: WalkPlan; source: string; su
   // A Survey page already reads as its document's name (#885): the Sheet's same name is not said twice.
   const pages = plan.pages.map((page) => `${page.page} ${page.isNew ? "becomes" : "is already"} ${page.sheet}${page.title && !page.page.startsWith(`${page.title}, page `) ? `, ${page.title}` : ""}`);
   const extraSheets = added.map((one) => `${one.sheet}${one.title ? `, ${one.title}` : ""}`);
+  const closets = plan.closets ?? [];
+  const closetRows = closets.map((one) => (one.had ? `${one.name} is already in this job. Its tag goes on ${one.sheet}.` : `${one.name} on ${one.sheet}`));
   const blocks = plan.byBlock.map((one) => `${one.count} × ${plan.labels?.[one.block] ?? one.block}`);
   const here = plan.alreadyHere.count ? [`${plural(plan.alreadyHere.count, "device is", "devices are")} in this job already, so ${plan.alreadyHere.count === 1 ? "it is" : "they are"} not added again.`] : [];
   const can = plan.actions.length > 0;
@@ -119,12 +122,13 @@ export function renderWalkReviewHtml(input: { plan: WalkPlan; source: string; su
   const leftOut = leftOutWords(plan);
   const media = plan.newMedia ?? [];
   const mediaTitle = media.every((one) => one.media.every((entry) => mediaSort(entry) === "photo")) ? "New photos" : "New Media";
-  const nothingNew = fresh.length === 0 && added.length === 0 && plan.devices.length === 0;
+  const nothingNew = fresh.length === 0 && added.length === 0 && plan.devices.length === 0 && closets.length === 0;
   /** Only photos or the note come in: the line says those, not "0 plan Sheets". */
   const small = nothingNew && (media.length > 0 || Boolean(plan.walkNote));
   const summaryParts: string[] = [];
   if (fresh.length > 0 || (!small && added.length === 0 && plan.devices.length === 0)) summaryParts.push(plural(fresh.length, "plan Sheet", "plan Sheets"));
   if (added.length > 0) summaryParts.push(`${plural(added.length, "other Sheet", "other Sheets")} (${added.map((one) => one.sheet).join(", ")})`);
+  if (closets.length > 0) summaryParts.push(closetsWords(closets.length));
   if (!small) summaryParts.push(plural(plan.devices.length, "device", "devices"));
   if (media.length > 0) summaryParts.push(`${newMediaWords(plan)} for devices already here`);
   if (small && plan.walkNote) summaryParts.push("the walk's note");
@@ -146,7 +150,7 @@ export function renderWalkReviewHtml(input: { plan: WalkPlan; source: string; su
           <button type="button" class="p-btn is-icon dialog-x" data-wr-close aria-label="Close">${CLOSE_SVG}</button>
         </div>
         <p class="dialog-sub">${escapeHtml(sub)}</p>
-        <div class="ir-list">${group("Pages", plan.pages.length, pages)}${pickGroup(plan)}${tickGroup("Changed in the walk", "Ticked changes are made here when you import.", changes)}${tickGroup("You deleted these here", "Tick one to bring it back.", deleted)}${group(mediaTitle, media.length, media.map((one) => `${mediaWords(one.media)} on ${one.tag}`))}${noteGroup(plan.walkNote)}${goneGroup(gone)}${group("Devices", plan.devices.length, blocks)}${group("Other Sheets added", added.length, extraSheets)}${group("Already here", plan.alreadyHere.count, here)}${group("Notes", plan.notes.length, plan.notes)}</div>
+        <div class="ir-list">${group("Pages", plan.pages.length, pages)}${group("Closets", closets.length, closetRows)}${pickGroup(plan)}${tickGroup("Changed in the walk", "Ticked changes are made here when you import.", changes)}${tickGroup("You deleted these here", "Tick one to bring it back.", deleted)}${group(mediaTitle, media.length, media.map((one) => `${mediaWords(one.media)} on ${one.tag}`))}${noteGroup(plan.walkNote)}${goneGroup(gone)}${group("Devices", plan.devices.length, blocks)}${group("Other Sheets added", added.length, extraSheets)}${group("Already here", plan.alreadyHere.count, here)}${group("Notes", plan.notes.length, plan.notes)}</div>
         <div class="dialog-actions">
           ${leftOut ? `<p class="wr-left">Left out: ${escapeHtml(leftOut)}</p>` : ""}
           <button type="button" class="secondary" data-wr-close>${can || waiting ? "Not now" : "Close"}</button>

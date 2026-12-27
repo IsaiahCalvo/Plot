@@ -177,6 +177,7 @@ import { walkPageTurns } from "./document/walk-page.ts";
 import { openFieldReview } from "./sheet/field-review.ts";
 import { packPdf } from "./document/pdf-pack.ts";
 import { openWalkReview } from "./sheet/walk-review.ts";
+import { closetsWords } from "./document/walk-closets.ts";
 import { addedSentence, changedSentence, leftOutSentence, planWalkImport, readWalkFile, settleWalkImport, settleWalkOnLatest, type WalkFile, type WalkPlan } from "./document/walk-import.ts";
 import { draftPdfName, inspectIssuePdf, issuedPdfName, renderDraftPdf, renderIssuePdf, renderPreviewPdf, sheetsForIssue as issuedSheetsInScope, warmIssueReads } from "./document/print.ts";
 import { powerPointFromPdf } from "./document/pptx-export.ts";
@@ -8925,10 +8926,12 @@ async function landWalk(
     const parts = [
       sheets ? `${sheets} plan ${sheets === 1 ? "Sheet" : "Sheets"}` : "",
       extra ? `${extra} other ${extra === 1 ? "Sheet" : "Sheets"}` : "",
+      plan.closets?.length ? closetsWords(plan.closets.length) : "",
       plan.devices.length ? `${plan.devices.length} ${plan.devices.length === 1 ? "device" : "devices"}` : "",
     ].filter(Boolean);
     const changed = changedSentence(plan);
-    setStatus(`Imported ${parts.join(" and ") || (changed ? "the walk" : "nothing new")} from ${source}.${changed}${leftOutSentence(plan)} Ctrl+Z takes it back.`, "ok");
+    const all = parts.length > 2 ? `${parts.slice(0, -1).join(", ")} and ${parts.at(-1)}` : parts.join(" and ");
+    setStatus(`Imported ${all || (changed ? "the walk" : "nothing new")} from ${source}.${changed}${leftOutSentence(plan)} Ctrl+Z takes it back.`, "ok");
     return true;
   } catch (error) {
     setStatus(failureWords("Couldn't import that walk", error), "error");
