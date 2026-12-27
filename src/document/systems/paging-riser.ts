@@ -9,7 +9,7 @@ import { closetSwitchWords } from "./closet-switch-name.ts";
 import { HEAD_SWITCH_MODEL, headSwitchOf } from "./paging-head-switch.ts";
 import { headSwitchSkipped, inOwnersRack, nyquistOnOwnersNetwork } from "./paging-owner-gear.ts";
 import { isHead, lensDevices } from "./lens-roles.ts";
-import { ampChannelPlan, ampOutputPlan, ampZones, ampProduct, isAmplifier, isPagingSpeaker, pagingZones } from "./paging-zones.ts";
+import { ampChannelPlan, ampOutputPlan, zonesOnExistingWiring, ampProduct, isAmplifier, isPagingSpeaker, pagingZones } from "./paging-zones.ts";
 import type { RiserBox, RiserLink, SystemRiser } from "./riser-seed.ts";
 import { isSchoolJob } from "../paging-speaker-default.ts";
 
@@ -72,9 +72,7 @@ export function pagingRiser(host: SystemHost): SystemRiser {
   // A zone an amplifier lists by name that has no new speaker on the plan runs on the school's existing 70 V wiring:
   // its bubble still says which channel feeds it (Linwood and New Hanover, hub jobs 112 gap 3 and 107 gap 2).
   for (const amp of amps) {
-    ampZones(amp).forEach((name, at) => {
-      const channel = at + 1;
-      if (/^\d+$/.test(name.trim()) || zones.some((z) => z.amp?.device.id === amp.id && z.amp.channel === channel)) return;
+    zonesOnExistingWiring(host, amp, zones).forEach(({ name, channel }) => {
       const id = `z-existing-${amp.id}-${channel}`;
       boxes.push({ id, col: 0, text: `Zone ${name}: existing wiring, ${amp.name} Ch ${channel}` });
       links.push({ from: id, to: headIds.has(amp.id) ? "head" : `amp-${amp.id}`, label: "Existing 70 V" });

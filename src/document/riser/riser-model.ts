@@ -16,7 +16,7 @@ import { homeBound, homeRunItems } from "../door-ends.ts";
 import { deviceTypical } from "../links/resolve.ts";
 import type { CableType } from "../cable-types.ts";
 import { deviceBuilding, deviceHome, deviceSystem, isHeadEnd, isWallAlarmPanel, systemHead, type DeviceHomeInfo, type HomeHost, type SystemHead } from "../closet-homes.ts";
-import { ampZones, isAmplifier, isStationSpeaker, pagingZones, zoneFeeds, zoneLine, type Zone } from "../systems/paging-zones.ts";
+import { zonesOnExistingWiring, isAmplifier, isStationSpeaker, pagingZones, zoneFeeds, zoneLine, type Zone } from "../systems/paging-zones.ts";
 import { fmt } from "../systems/host.ts";
 import { closetPlanOf, DEFAULT_CLOSET_CONTENTS, riserStatusesOf, sameBuilding, type Backbone, type Closet, type ClosetPlan, type RiserSystem } from "../closets.ts";
 import { cellularKind } from "../systems/cellular.ts";
@@ -643,9 +643,7 @@ function buildRiserModelNow(host: RiserHost): RiserModel {
       if (!isWork(amp) || !isAmplifier(host as never, amp)) continue;
       const home = deviceHome(host, amp);
       if (!home) continue;
-      ampZones(amp).forEach((name, at) => {
-        const channel = at + 1;
-        if (/^\d+$/.test(name.trim()) || fed.some((z) => z.amp?.device.id === amp.id && z.amp.channel === channel)) return;
+      zonesOnExistingWiring(host as never, amp, fed).forEach(({ name, channel }) => {
         addFloor(home.closet.building, home.closet.buildingFloor);
         const head = `To Zone ${name}, ${amp.name} Ch ${channel}:`;
         // Listed by amp and channel, not zone name A to Z (Rumson, hub job 145 gap 2).

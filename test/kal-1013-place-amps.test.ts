@@ -5,9 +5,10 @@ import { withEdcBlockDefaults } from "../src/document/block-defaults.ts";
 import { deviceField } from "../src/document/device.ts";
 import { homeClosetOf } from "../src/document/links/closets.ts";
 import { areaOf, pagingPlaces, placesSomething } from "../src/document/systems/place-amps.ts";
-import { pagingZones } from "../src/document/systems/paging-zones.ts";
+import { pagingZones, zonesOnExistingWiring } from "../src/document/systems/paging-zones.ts";
 import { pagingChecks } from "../src/document/systems/paging-check.ts";
 import { nextStepHtml } from "../src/shell/page-rail.ts";
+import { landingsOf } from "../src/document/kvjob-landing.ts";
 import { act, schoolJob, withClosets } from "./riser-helpers.ts";
 
 const step = (doc: PlotDocument, action: unknown): PlotDocument => act(doc, action as PlotAction);
@@ -63,6 +64,22 @@ describe("the speakers get zones and power in one press", () => {
     expect(pagingChecks(doc as never).filter((one) => /zone|amplif|channel|head end/i.test(JSON.stringify(one)))).toEqual([]);
     expect(placesSomething(pagingPlaces(doc))).toBe(false);
     expect(() => place(doc)).toThrow(/Every speaker has its zone/);
+  });
+
+  it("tells Survey which amplifier channel each speaker lands on", () => {
+    const doc = place(whole());
+    const landing = landingsOf(doc);
+    expect(landing(tagged(doc, "SPK-1-01"))).toEqual({ closet: "MDF", panel: "AMP-1-01", port: "Ch 3, Zone 1 Classrooms Floor 1" });
+    expect(landing(tagged(doc, "HRN-1-01"))).toEqual({ closet: "MDF", panel: "AMP-1-01", port: "Ch 1, Zone 3 Gym Floor 1" });
+  });
+
+  it("draws each zone once on the riser, none as existing wiring", () => {
+    const doc = place(whole());
+    const amp = tagged(doc, "AMP-1-01");
+    expect(zonesOnExistingWiring(doc as never, amp)).toEqual([]);
+    const listed = set(doc, "AMP-1-01", "zone", `${deviceField(amp, "zone")}, 9 Old Wing @ 25 V`);
+    // Gym takes the bridged pair, so a fourth 25 V zone has no output left and keeps its place in the list.
+    expect(zonesOnExistingWiring(listed as never, tagged(listed, "AMP-1-01")).map((one) => one.name.replace(/ @.*/, ""))).toEqual(["9 Old Wing"]);
   });
 
   it("feeds one or two zones from the head end's own amplifier", () => {
