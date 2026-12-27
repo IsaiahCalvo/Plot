@@ -271,6 +271,7 @@ const suiteCategoryNames: readonly (readonly string[])[] = [
   ["data outlet", "data", "drop", "data drop", "network drop", "network outlet"],
   ["wap", "access point", "wireless access point"],
   ["intercom"],
+  ["paging", "speaker", "paging speaker", "ceiling speaker", "pa speaker", "horn", "horn speaker", "paging horn", "ip speaker"],
 ];
 
 /** The Category a suite item belongs to, and how it was found: by library id, by the same name, or by an everyday word for it. */
@@ -305,10 +306,15 @@ export const plainBlocks: Readonly<Record<string, string>> = {
   cameras: "block-c",
   doors: "block-d",
   data: "block-do",
+  paging: "block-spk",
 };
 
 /** A walk's Category that names one of those Blocks itself. */
-const namedBlocks: Readonly<Record<string, string>> = { "card reader": "block-cr" };
+const namedBlocks: Readonly<Record<string, string>> = {
+  "card reader": "block-cr",
+  horn: "block-hrn", "horn speaker": "block-hrn", "paging horn": "block-hrn",
+  "ip speaker": "block-ips",
+};
 
 /** A Category's plain Block: the one the walk's own word for it names, else the one in the table, else its only Block. None when the job no longer has it there. */
 export function plainBlockOf(document: PlotDocument, category: Category, word = ""): Block | undefined {

@@ -511,9 +511,36 @@ body.is-renumbering .kit-rotate {
   min-width: 0;
 }
 
-.ir-rows li.wr-pick select {
+.ir-rows li.wr-pick select,
+.ir-rows li.wr-pick .wr-block,
+.ir-rows li.wr-pick .wr-none {
   flex: 0 0 auto;
   width: 180px;
+}
+
+/* The Category is the row's words, not a small field label. */
+.ir-rows li.wr-pick label {
+  color: inherit;
+  font-size: inherit;
+  overflow-wrap: anywhere;
+}
+
+/* Two menus on a row need a wider window, and a Typical's name runs longer than a Block's. */
+.import-review:has([data-wr-pick], [data-wr-typical]) {
+  width: min(760px, calc(100vw - 48px));
+}
+
+.ir-rows li.wr-pick select[data-wr-typical],
+.ir-rows li.wr-pick .wr-none {
+  width: 280px;
+}
+
+/* A Category's only Block: its name stands where the menu would, on the menu's own inset. */
+.ir-rows li.wr-pick .wr-block {
+  overflow: hidden;
+  padding-left: var(--sp-2);
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 /* "Picked for you": Plot filled this Block in, the designer has not touched it. */

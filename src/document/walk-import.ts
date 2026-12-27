@@ -21,6 +21,8 @@ import { unmeasuredPlanSteps } from "./underlay-settle.ts";
 import type { PlanMeasure } from "./underlay-display.ts";
 import { copyPageKeepingLayers } from "./pdf-plan-layers.ts";
 import { closetsWords, isClosetItem, placeWalkClosets, type WalkClosetIn, type WalkClosetNode } from "./walk-closets.ts";
+import { walkTypicals, type WalkTypicalRow, type WalkTypicals } from "./walk-typicals.ts";
+import type { TypicalsLibrary } from "./typicals-library.ts";
 
 /**
  * A walk from Walkthru brought into a Plot job (KAL-616). Walkthru writes the suite's `.kvjob` (docs/spec/kvjob-walk.md)
@@ -62,6 +64,8 @@ export type WalkPlan = {
    * the Blocks the user may pick for it. `blockId` is the one it comes in as; a Category without it is left out.
    */
   readonly notInJob: readonly WalkUnmatched[];
+  /** Each of the walk's Categories that comes in, once, with the Typicals the designer may give all its devices (KAL-1011). */
+  readonly typicals?: readonly WalkTypicalRow[];
   /** Items whose shared id a Device in the job already has: skipped. */
   readonly alreadyHere: { readonly count: number; readonly tags: readonly string[] };
   /** What a walk sent again changed on devices it brought before, each with a tick. The ticked ones are in `actions`. */
@@ -100,6 +104,12 @@ export type WalkPicks = Readonly<Record<string, string>>;
 export type WalkOptions = {
   /** The Blocks picked in earlier imports, where this review has no pick. */
   readonly remembered?: WalkPicks;
+  /** The Typical picked for each Category in this review, by its library id. An empty one follows the Block. */
+  readonly typicals?: WalkPicks;
+  /** The Typicals picked in earlier imports, where this review has no pick. */
+  readonly rememberedTypicals?: WalkPicks;
+  /** The Typicals on offer besides the job's own: Plot's when not given. */
+  readonly library?: TypicalsLibrary;
   /** The rows ticked or unticked in this review, by the id of a `changes` or `deletedHere` row. */
   readonly ticks?: Readonly<Record<string, boolean>>;
 };
@@ -427,7 +437,9 @@ export async function planWalkImport(document: PlotDocument, walk: WalkFile, pic
   const closets = placeWalkClosets(resent.document, found.list, new Set((walk.pkg.pages ?? []).map((page) => clean(page.building).toLowerCase()).filter(Boolean)).size > 1, notes);
   // Before the devices, so each one runs to its closet from the start.
   actions.push(...closets.actions);
-  const placed = placeItems(resent.document, walk, sheetOfPage, { turns, boxes }, picks, notes, options, deleted, found.items);
+  const typicals = fromWalkthru ? walkTypicals(resent.document, { picks: options.typicals ?? {}, remembered: options.rememberedTypicals ?? {}, ...(options.library ? { library: options.library } : {}) }) : undefined;
+  const placed = placeItems(resent.document, walk, sheetOfPage, { turns, boxes }, picks, notes, options, deleted, found.items, typicals);
+  actions.push(...(typicals?.actions() ?? []));
   if (placed.drops.length > 0) {
     // Batch all device drops into one dropDevice action so syncStep runs once instead of once per device (#672).
     const [first, ...more] = placed.drops;
@@ -561,6 +573,7 @@ export async function planWalkImport(document: PlotDocument, walk: WalkFile, pic
     byBlock: [...counts].map(([block, count]) => ({ block, count })),
     ...(closets.closets.length ? { closets: closets.closets.map(({ sheetId, ...one }) => ({ ...one, sheet: drawingNumber(sheetId) })) } : {}),
     notInJob,
+    ...(typicals?.rows().length ? { typicals: typicals.rows() } : {}),
     labels: Object.fromEntries(document.stencil.blocks.filter((block) => counts.has(block.name)).map((block) => [block.name, labelOf(document, block)])),
     alreadyHere: { count: placed.alreadyHere.length, tags: placed.alreadyHere.filter(Boolean) },
     ...(resent.changes.length ? { changes: resent.changes } : {}),
@@ -678,6 +691,7 @@ type WalkDrop = {
   readonly wing?: string;
   readonly location?: string;
   readonly walkCategory?: string;
+  readonly typicalId?: string;
 };
 /** A Tag the job had already, said with the walk's own name for the device: "The new camera is C-1-07." */
 function takenTagNote(asked: string, tag: string, category: string): string {
@@ -797,7 +811,7 @@ function closetsOfWalk(document: PlotDocument, walk: WalkFile, sheetOfPage: Read
 }
 
 /** Collect each item as a batched dropDevice entry with its Wing and Location. */
-function placeItems(document: PlotDocument, walk: WalkFile, sheetOfPage: ReadonlyMap<string, Sheet>, frames: { readonly turns: ReadonlyMap<string, number>; readonly boxes: ReadonlyMap<string, Box> }, picks: WalkPicks, notes: string[], options: WalkOptions, deleted: Deleted, closets: ReadonlySet<WalkItem>): Placed {
+function placeItems(document: PlotDocument, walk: WalkFile, sheetOfPage: ReadonlyMap<string, Sheet>, frames: { readonly turns: ReadonlyMap<string, number>; readonly boxes: ReadonlyMap<string, Box> }, picks: WalkPicks, notes: string[], options: WalkOptions, deleted: Deleted, closets: ReadonlySet<WalkItem>, typicals?: WalkTypicals): Placed {
   const out: Placed = { itemData: [], list: [], drops: [], notInJob: new Map(), alreadyHere: [], notes: [] };
   // The shared ids ALREADY in the job before this import, with the Tag each goes by here.
   const existing = new Map(document.devices.map((device) => [deviceSuiteId(device), device.name]));
@@ -858,9 +872,11 @@ function placeItems(document: PlotDocument, walk: WalkFile, sheetOfPage: Readonl
     const ownWing = wing && wing !== clean(sheet.wing) ? wing : "";
     // The walk's own name for the Category goes back out as an alias. A Plot file hands on the one it holds.
     const walkName = walk.pkg.sourceApp === "walkthru" ? clean(item.library?.categoryName) : walk.pkg.sourceApp === "plot" ? clean(item.library?.aliases?.[0]) : "";
+    const typicalId = typicals?.take(walkCategoryWords(item), block, labelOf(document, block));
     out.drops.push({
       sheetId: sheet.id,
       blockId: block.id,
+      ...(typicalId ? { typicalId } : {}),
       xIn: at.xIn,
       yIn: at.yIn,
       ...(free ? { tag } : {}),

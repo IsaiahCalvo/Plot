@@ -1,5 +1,6 @@
 import type { PlotDocument } from "../document/model.ts";
 import type { Device } from "../document/device.ts";
+import { CATEGORY_KINDS } from "../document/typical-kinds.ts";
 import { compareTypicals, typicalCode, TYPICAL_KIND_INFO, type Typical, type TypicalKind } from "../document/typicals.ts";
 import { libraryIdOf } from "../document/typicals-library.ts";
 import { currentLibrary, loadLibrary } from "./typicals-library-client.ts";
@@ -16,25 +17,6 @@ import { typicalWiring } from "../document/typical-gen-input.ts";
 
 /** The value a library choice carries: "lib:" plus its library id. */
 export const LIBRARY_VALUE = "lib:";
-
-/** Which Typicals fit a Device Category, when nothing on the job says yet. */
-const CATEGORY_KINDS: Readonly<Record<string, readonly TypicalKind[]>> = {
-  doors: ["door"],
-  cameras: ["camera"],
-  intercoms: ["intercom"],
-  paging: ["av"],
-  data: ["network"],
-  waps: ["network"],
-  switches: ["network"],
-  lens: ["lens"],
-  "lens-ip": ["lens"],
-  clocks: ["clock"],
-  "clocks-ip": ["clock"],
-  intrusion: ["alarm"],
-  "intrusion-ip": ["alarm"],
-  buttons: ["misc"],
-  motions: ["misc"],
-};
 
 function typicalOf(document: PlotDocument, id: string | null | undefined): Typical | undefined {
   if (!id) return undefined;

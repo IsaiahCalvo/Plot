@@ -177,6 +177,7 @@ import { walkPageTurns } from "./document/walk-page.ts";
 import { openFieldReview } from "./sheet/field-review.ts";
 import { packPdf } from "./document/pdf-pack.ts";
 import { openWalkReview } from "./sheet/walk-review.ts";
+import { readCompanyPicks, rowsToKeep, saveCompanyPicks, withCompanyPicks } from "./suite/company-picks.ts";
 import { closetsWords } from "./document/walk-closets.ts";
 import { addedSentence, changedSentence, leftOutSentence, planWalkImport, readWalkFile, settleWalkImport, settleWalkOnLatest, type WalkFile, type WalkPlan } from "./document/walk-import.ts";
 import { draftPdfName, inspectIssuePdf, issuedPdfName, renderDraftPdf, renderIssuePdf, renderPreviewPdf, sheetsForIssue as issuedSheetsInScope, warmIssueReads } from "./document/print.ts";
@@ -8674,10 +8675,18 @@ async function reviewWalk(
   const survey = walk.pkg.sourceApp === "survey";
   const source = walk.pkg.job?.name?.trim() || (survey ? "Survey" : walk.pkg.sourceApp === "plot" ? "Plot" : "Walkthru");
   // The Blocks picked for each Category on this computer before, and what is picked in this review ("" leaves one out).
-  const remembered = readWalkPicks();
+  // The company's picks stand before this computer's own, so everyone starts on the same Blocks and Typicals.
+  const own = { blocks: readWalkPicks(WALK_PICKS_KEY), typicals: readWalkPicks(WALK_TYPICALS_KEY) };
+  const kept = withCompanyPicks(own, await readCompanyPicks());
+  if (!isCurrent()) return;
+  const remembered: Record<string, string> = { ...kept.blocks };
+  const rememberedTypicals: Record<string, string> = { ...kept.typicals };
   const picks: Record<string, string> = {};
+  const typicals: Record<string, string> = {};
+  const touched = new Set<string>();
+  await loadLibrary();
   const ticks: Record<string, boolean> = {};
-  const planFor = (document: PlotDocument) => planWalkImport(document, walk, picks, { remembered, ticks });
+  const planFor = (document: PlotDocument) => planWalkImport(document, walk, picks, { remembered, ticks, typicals, rememberedTypicals, library: currentLibrary() });
   let canceled = false;
   const show = async (): Promise<void> => {
     const plan = await planFor(before);
@@ -8688,7 +8697,14 @@ async function reviewWalk(
       source,
       survey,
       newDocumentIn: transferOptions.newDocumentIn,
-      onImport: () => accept(plan, source, planFor),
+      onImport: async () => {
+        await accept(plan, source, planFor);
+        const rows = plan.typicals ?? [];
+        void saveCompanyPicks(rowsToKeep(touched, {
+          blocks: Object.fromEntries([...plan.notInJob, ...rows].flatMap((one) => (one.blockId ? [[one.category, one.blockId]] : []))),
+          typicals: Object.fromEntries(rows.flatMap((one) => (one.typicalId ? [[one.category, one.typicalId]] : []))),
+        }));
+      },
       onClose: () => {
         canceled = true;
         // Changes left unticked are still waiting: only a walk with nothing in it for this job is done with.
@@ -8698,7 +8714,20 @@ async function reviewWalk(
         picks[category] = blockId;
         if (blockId) remembered[category] = blockId;
         else delete remembered[category];
-        saveWalkPicks(remembered);
+        // Another Block brings its own Typical: a door type picked for the last one goes.
+        delete typicals[category];
+        delete rememberedTypicals[category];
+        touched.add(category);
+        saveWalkPicks(WALK_PICKS_KEY, remembered);
+        saveWalkPicks(WALK_TYPICALS_KEY, rememberedTypicals);
+        await show();
+      },
+      onTypical: async (category, typicalId) => {
+        typicals[category] = typicalId;
+        if (typicalId) rememberedTypicals[category] = typicalId;
+        else delete rememberedTypicals[category];
+        touched.add(category);
+        saveWalkPicks(WALK_TYPICALS_KEY, rememberedTypicals);
         await show();
       },
       onTick: async (id, on) => {
@@ -8866,10 +8895,11 @@ async function checkSuiteProjectEditor(projectId: string, userId: string): Promi
 }
 
 const WALK_PICKS_KEY = "plot.walkPicks.v1";
+const WALK_TYPICALS_KEY = "plot.walkTypicals.v1";
 
-function readWalkPicks(): Record<string, string> {
+function readWalkPicks(key: string): Record<string, string> {
   try {
-    const saved = JSON.parse(localStorage.getItem(WALK_PICKS_KEY) ?? "{}") as unknown;
+    const saved = JSON.parse(localStorage.getItem(key) ?? "{}") as unknown;
     if (!saved || typeof saved !== "object" || Array.isArray(saved)) return {};
     return Object.fromEntries(Object.entries(saved).filter((entry): entry is [string, string] => typeof entry[1] === "string"));
   } catch {
@@ -8877,9 +8907,9 @@ function readWalkPicks(): Record<string, string> {
   }
 }
 
-function saveWalkPicks(picks: Record<string, string>): void {
+function saveWalkPicks(key: string, picks: Record<string, string>): void {
   try {
-    localStorage.setItem(WALK_PICKS_KEY, JSON.stringify(picks));
+    localStorage.setItem(key, JSON.stringify(picks));
   } catch {
     // Storage blocked: the picks last for this import only.
   }
