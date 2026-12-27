@@ -42,6 +42,8 @@ import type { TypicalsLibrary } from "./typicals-library.ts";
 type Fraction = { readonly x: number; readonly y: number };
 type Source = { readonly app?: string; readonly nativeId?: string; readonly version?: number };
 export type WalkPage = { readonly pageId?: string; readonly file?: string; readonly pageIndex?: number; readonly widthPt?: number; readonly heightPt?: number; readonly title?: string; readonly name?: string; readonly building?: string; readonly wing?: string; readonly floor?: string | number; readonly source?: Source;
+  /** A Walkthru page's scale, when it has one: inches on the page's PDF for each real inch, as `plan.inPerRealIn` (KAL-1016). */
+  readonly inPerRealIn?: unknown;
   /** The document this page came from, when a whole Project was sent as one file (KAL-1001). */
   readonly job?: { readonly suiteJobId?: string; readonly name?: string };
   /** A Plot page's drawing on its printed page (kvjob.ts `KvjobPagePlan`): brought in without the title block round it. */
@@ -308,6 +310,18 @@ async function printedPlaceAt(document: PlotDocument, sheet: Sheet, read: { read
   return fit ? { native, target: fit.paperInPerWorldIn, label: fit.label } : null;
 }
 
+/** The scale the walk's own page is set to, on the largest standard scale that fits, else as a fit makes it. Null when it has none. */
+function walkPlaceAt(document: PlotDocument, sheet: Sheet, read: { readonly width: number; readonly height: number }, page: WalkPage): { native: number; target: number; label: string } | null {
+  const native = page.inPerRealIn;
+  if (typeof native !== "number" || !(native > 0) || !Number.isFinite(native)) return null;
+  const view = viewportBoxInches(sheet);
+  const paper = document.printPaper === "ansiB" ? "half" : "arch-d";
+  const fit = largestFittingScale({ pageWidthIn: read.width / 72, pageHeightIn: read.height / 72, native, view, paper });
+  if (fit) return { native, target: fit.paperInPerWorldIn, label: fit.label };
+  const target = native * Math.min((view.w * 72) / read.width, (view.h * 72) / read.height);
+  return { native, target, label: scaleLabelOnPaper(target, paper) };
+}
+
 /** The Drawing Scale a Plot page had, with the drawing as big in the Viewport as a fit makes it: the size it had there. */
 function plotPlaceAt(document: PlotDocument, sheet: Sheet, read: { readonly width: number; readonly height: number }, page: WalkPage): { native: number; target: number; label: string } | null {
   const native = page.plan?.inPerRealIn;
@@ -442,8 +456,10 @@ export async function planWalkImport(document: PlotDocument, walk: WalkFile, pic
       if (short !== building && !known) notes.push(`"${building}" is over ${BUILDING_MAX} letters, so Plot calls that building "${short}".`);
       pageStep({ type: "setSheetBuilding", sheetId: made.id, building: short });
     }
-    const atScale = walk.pkg.sourceApp === "plot" ? plotPlaceAt(document, made, read, page) : !options.scaleNotes ? null : await printedPlaceAt(document, made, read, () => options.scaleNotes!(read.bytes, clean(page.pageId) || String(index)));
-    if (atScale && walk.pkg.sourceApp !== "plot") scaled.push(`${drawingNumber(made.id)} at ${printedScaleLabel(atScale.native)}`);
+    // The scale set in Walkthru, by a measured length or by hand, beats the words printed on the page.
+    const given = fromWalkthru ? walkPlaceAt(document, made, read, page) : null;
+    const atScale = walk.pkg.sourceApp === "plot" ? plotPlaceAt(document, made, read, page) : given ?? (!options.scaleNotes ? null : await printedPlaceAt(document, made, read, () => options.scaleNotes!(read.bytes, clean(page.pageId) || String(index))));
+    if (atScale && !given && walk.pkg.sourceApp !== "plot") scaled.push(`${drawingNumber(made.id)} at ${printedScaleLabel(atScale.native)}`);
     pageStep({ type: "placeUnderlay", sheetId: made.id, fileName: fileName(page, clean(page.pageId) || `Page ${index + 1}`), mimeType: "application/pdf", bytesBase64: encodeUnderlayBytes(read.bytes), page: 1, pageCount: 1, sourceWidth: read.width, sourceHeight: read.height, measured: false, ...(atScale ? { printed: atScale.native, placeAt: atScale } : {}) });
     if (walk.pkg.sourceApp === "plot" && typeof page.plan?.viewCones === "boolean") pageStep({ type: "setSheetLayerHidden", sheetId: made.id, layerId: LAYER_VIEW_CONES, hidden: !page.plan.viewCones });
     const importedFloorLabel = typeof page.floor === "string" && floorWords

@@ -59,6 +59,8 @@ function words(error: unknown, fallback: string): string {
   return error instanceof Error && error.message ? error.message : fallback;
 }
 
+const SKELETON = '<li class="home-drive-skeleton" aria-hidden="true"></li><li class="home-drive-skeleton is-short" aria-hidden="true"></li>';
+
 /** Survey's "Open from OneDrive" frame (components/DriveFilePicker.jsx): the title, a sentence under it, the x, then the list. */
 function googleDialog(title: string, message: string): { dialog: HomeDialog; status: HTMLParagraphElement; body: HTMLDivElement } {
   const dialog = openHomeDialog({
@@ -66,7 +68,7 @@ function googleDialog(title: string, message: string): { dialog: HomeDialog; sta
     message,
     width: 420,
     className: "home-drive",
-    bodyHtml: '<p class="home-drive-status" role="status"></p><div class="home-drive-stack" data-google-body></div>',
+    bodyHtml: '<div class="home-drive-stack" data-google-body></div><div class="home-drive-say"><p class="home-drive-status" role="status"></p></div>',
   });
   return { dialog, status: dialog.card.querySelector<HTMLParagraphElement>("[role=status]")!, body: dialog.card.querySelector<HTMLDivElement>("[data-google-body]")! };
 }
@@ -100,7 +102,7 @@ export function openGoogleDrive(onFile: (file: File) => void): void {
   if (!googleDriveAvailable()) return;
   const { dialog, status, body } = googleDialog("Open from Google Drive", "Pick a file to bring into Plot. This list shows the files your Kal Voe apps already share with Google Drive.");
   const list = document.createElement("ul");
-  list.className = "home-drive-list";
+  list.className = "home-drive-list is-steady";
   list.setAttribute("aria-label", "Google Drive files");
   const more = document.createElement("button");
   more.type = "button";
@@ -115,13 +117,15 @@ export function openGoogleDrive(onFile: (file: File) => void): void {
   again.className = "home-dialog-btn is-primary";
   again.dataset.googleAgain = "";
   again.hidden = true;
-  body.append(list, again, more, note);
+  body.append(note, list);
+  status.after(again, more);
   let cursor: string | undefined;
   let busy = false;
 
   const fail = (error: unknown, fallback: string) => {
     if (needsConnect(error)) learn(false);
     status.textContent = words(error, fallback);
+    list.querySelectorAll(".home-drive-skeleton").forEach((each) => each.remove());
     // Nothing listed yet: the way on is a button here, not closing and opening the window.
     again.hidden = list.childElementCount > 0 && linked() === true;
     again.textContent = linked() === false ? "Connect Google Drive" : "Try again";
@@ -142,10 +146,12 @@ export function openGoogleDrive(onFile: (file: File) => void): void {
   };
   const load = async () => {
     status.textContent = "Loading Google Drive…";
+    if (!list.childElementCount) list.innerHTML = SKELETON;
     // A page can hold only files Plot does not open; look a few pages on before saying there are none.
     for (let page = 0; page < 5; page += 1) {
       const next = await listGoogleFiles(cursor);
       if (!dialog.isOpen()) return;
+      list.querySelectorAll(".home-drive-skeleton").forEach((each) => each.remove());
       add(next.files);
       cursor = next.cursor;
       if (next.files.length || !cursor) break;
@@ -207,7 +213,7 @@ export function openGoogleSave(
       button.dataset.googleSignIn = "";
       button.textContent = "Sign in";
       button.onclick = () => { dialog.close(); signIn(); };
-      body.append(button);
+      status.after(button);
       button.focus({ preventScroll: true });
     }
     return;

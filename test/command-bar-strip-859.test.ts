@@ -22,6 +22,10 @@ describe("#859: the command bar never runs under the strip", () => {
 
   it("lets the words, not Done, give way", () => {
     const prompt = css.slice(css.indexOf(".command-prompt {"));
-    expect(prompt.slice(0, prompt.indexOf("}"))).toContain("text-overflow: ellipsis;");
+    const rule = prompt.slice(0, prompt.indexOf("}"));
+    expect(rule).toContain("min-width: 0;");
+    // Two lines, then "…" (KAL-1016: one line cut the prompt off).
+    expect(rule).toContain("-webkit-line-clamp: 2;");
+    expect(rule).toContain("overflow: hidden;");
   });
 });

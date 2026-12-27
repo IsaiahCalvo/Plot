@@ -14,6 +14,8 @@ optional `media/*` and `library.json`. Plot reads `package.json` and the page PD
 - `job.name`: shown in the review and in the undo step's name.
 - `pages[]`: one per walk drawing page.
   - `pageId`: the items name their page by it.
+  - `inPerRealIn`: the scale the page is set to in Walkthru, as inches on its PDF for each real inch. Left out
+    when none is set. It beats a scale printed on the page (KAL-1016).
   - `file`, `pageIndex`: the PDF in the zip and the page in it, from 0. A PDF of several pages
     goes on the Sheet as that one page alone. Walkthru turns a PNG or JPEG plan into a one-page
     PDF; a HEIC or WebP picture comes as it is, and Plot leaves that page out and says so.

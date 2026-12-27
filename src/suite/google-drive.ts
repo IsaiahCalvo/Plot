@@ -10,6 +10,7 @@
  * comes back to /google-connected.html, which leaves a code in localStorage
  * that this tab sends back ("claim"), the same keys as Survey and Walkthru.
  */
+import { DRIVE_JOB_FILES, DRIVE_PLAN_FILES } from "./drive-files.ts";
 import { suiteFunction } from "./suite-account.ts";
 
 const DRIVE_FUNCTION = "sheet-sync";
@@ -180,8 +181,7 @@ export async function listGoogleFiles(cursor?: string, { call = defaultCall, fet
   }).toString();
   const answer = await google(fetchImpl, url, { headers: { Authorization: `Bearer ${access}` } }, "Could not list your Google Drive files.");
   const page = await answer.json() as { files?: GoogleFile[]; nextPageToken?: string };
-  const opens = /\.(pdf|vsdx|xlsx|xls|csv|kvjob)$/i;
-  return { files: (page.files ?? []).filter((file) => file.mimeType === SHEET_TYPE || opens.test(file.name)), cursor: page.nextPageToken };
+  return { files: (page.files ?? []).filter((file) => file.mimeType === SHEET_TYPE || DRIVE_PLAN_FILES.test(file.name) || DRIVE_JOB_FILES.test(file.name)), cursor: page.nextPageToken };
 }
 
 /** One listed file as a File. A Google Sheet comes as an Excel workbook. */

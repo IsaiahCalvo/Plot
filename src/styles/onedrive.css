@@ -98,4 +98,19 @@ form > .home-drive-label { margin-bottom: 6px; }
 .home-drive-status,
 .home-drive-note { margin: 0; color: var(--ink-body); font-size: 12px; overflow-wrap: anywhere; }
 .home-drive-note { color: var(--ink-muted); }
-.home-drive-status:empty { display: none; }
+
+/* What the window says, and the buttons that answer it. Two lines are kept from the start, so no message moves the card. */
+.home-drive-say { display: flex; align-items: center; gap: 8px; min-height: 40px; }
+.home-drive-say > .home-drive-status { flex: 1; min-width: 0; }
+.home-drive-say > :not(.home-drive-status) { flex: none; }
+.home-drive-say > .home-drive-formats { flex-wrap: nowrap; }
+.home-drive a { border-radius: 4px; color: var(--accent); font-size: 12px; }
+.home-drive a:hover { color: var(--accent-hover); }
+.home-drive a:active { color: var(--accent-press); }
+.home-drive a:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+
+/* Sync Excel workbook: every step keeps one size, and a long list of changes scrolls. */
+.excel-sync-book { display: flex; align-items: center; gap: 8px; }
+.excel-sync-book > a { flex: 1; min-width: 0; overflow: hidden; font-size: 13px; text-overflow: ellipsis; white-space: nowrap; }
+.excel-sync-book > .home-dialog-btn { flex: none; }
+.excel-sync-modal .home-drive-status { height: 72px; overflow-y: auto; }
