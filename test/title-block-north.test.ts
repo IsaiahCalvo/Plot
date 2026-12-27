@@ -1,10 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { planFurniture, stripNorthSvg, titleBlockNorth, viewNorthPrims } from "../src/document/plan-furniture.ts";
+import { barScaleRoom, planFurniture, stripNorthSvg, titleBlockNorth, viewNorthPrims } from "../src/document/plan-furniture.ts";
 import { LAYER_PLAN_FURNITURE } from "../src/document/layers.ts";
 import { pagePrintsOps } from "../src/document/print.ts";
 import { viewportBoxInches, type Sheet } from "../src/document/sheet.ts";
 import { newProjectDocument } from "../src/document/new-project.ts";
 import { planToPaper, sheetViewports } from "../src/document/viewports.ts";
+import { viewObstacles } from "../src/document/view-spot.ts";
 import { NORTH_SPOT, STRIP_HEIGHT_IN, STRIP_INSET_Y_IN, STRIP_RIGHT_IN, TITLE_STRIP_BOXES } from "../src/sheet/title-block-layout.ts";
 import { titleStripHtml } from "../src/sheet/title-block.ts";
 import { act } from "./wall-fields-job.ts";
@@ -91,5 +92,20 @@ describe("the north arrow in the title block", () => {
     expect(bearing(viewNorthPrims(plan(doc), view(), 0))).toBeCloseTo(want, 6);
     doc = act(doc, { type: "setNorthArrow", sheetId: id, hidden: true });
     expect(viewNorthPrims(plan(doc), view(), 0)).toEqual([]);
+  });
+});
+
+describe("the corner the north arrow left", () => {
+  it("is kept for the bar scale before a scale is set, so the notes don't take it and then jump", () => {
+    const base = act(newProjectDocument({ name: "Room" }), { type: "createSheet", section: "B" });
+    const sheet = { ...base.sections.find((s) => s.letter === "B")!.sheets[0]!, notes: null } as Sheet;
+    const room = barScaleRoom(sheet)!;
+    const view = viewportBoxInches(sheet);
+    expect(room.xIn + room.widthIn).toBeCloseTo(view.w - 0.3, 6);
+    expect(viewObstacles(base, sheet)).toContainEqual({ box: { ...room, xIn: view.x + room.xIn, yIn: view.y + room.yIn }, amount: 1, hard: true });
+    // No bar scale will print there: marked not to scale, moved to another corner, or its Layer off.
+    expect(barScaleRoom({ ...sheet, notToScale: true })).toBeNull();
+    expect(barScaleRoom({ ...sheet, north: { deg: 0, corner: "upper-left" } })).toBeNull();
+    expect(barScaleRoom({ ...sheet, layerStates: [{ layerId: LAYER_PLAN_FURNITURE, hidden: true, locked: false }] })).toBeNull();
   });
 });

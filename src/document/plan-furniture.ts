@@ -253,6 +253,19 @@ function keyViewPrims(sheet: Sheet, view: KeyPlanView): Prim[] {
   return out;
 }
 
+/**
+ * Where the bar scale will stand on a plan with no scale set yet, Viewport inches, or null. Notes and new views keep
+ * off it, so the notes don't take the corner and then jump away the moment he sets the scale (KAL-1019).
+ */
+export function barScaleRoom(sheet: Sheet): { xIn: number; yIn: number; widthIn: number; heightIn: number } | null {
+  if (!isFloorPlanSheet(sheet) || sheet.elevation || sheet.notToScale || sheet.north?.corner || planScaleOf(sheet) !== null) return null;
+  if (isLayerHidden(sheet.layerStates, LAYER_PLAN_FURNITURE)) return null;
+  const view = viewportBoxInches(sheet);
+  const widthIn = 2 * BAR_TARGET_IN + 0.5;
+  const heightIn = 0.4;
+  return { xIn: view.w - EDGE_IN - widthIn, yIn: view.h - EDGE_IN - heightIn, widthIn, heightIn };
+}
+
 /** The furniture's drawing, placed in the Sheet's Viewport, or null when the Sheet has none. `keyView` is the key plan's view of the floor, when it has one, for the desk and the PDF to paint the plan under it. */
 export function planFurniture(document: PlotLike, sheet: Sheet): { x: number; y: number; column: GeneratedColumn; keyView?: KeyPlanView } | null {
   // The plan furniture Layer off: no bar scale or key plan, on the desk or on paper.
