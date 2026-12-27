@@ -46,9 +46,9 @@ function slash(u: Units, x: number, y: number, trace?: RiserTrace): RiserItem {
 }
 
 /** A continuation note over (or under) a trunk's end: three lines, centered on it. */
-export function continuation(u: Units, x: number, top: boolean, y: number, lines: readonly string[]): RiserItem[] {
+export function continuation(u: Units, x: number, top: boolean, y: number, lines: readonly string[], lastU = TOP_EDGE_U - 3.7): RiserItem[] {
   // Under the last floor line the words start clear of the slash: 8.5 u down, as Columbia's C02 sets its note.
-  const first = top ? Math.max(U.noteTop + 1.5, TOP_EDGE_U - 3.7 - (lines.length - 1) * U.linePitch) : y + 8.5;
+  const first = top ? Math.max(U.noteTop + 1.5, lastU - (lines.length - 1) * U.linePitch) : y + 8.5;
   const out: RiserItem[] = lines.map((value, index) => {
     const sup = index === 0 ? /^To (\d+)(st|nd|rd|th) Floor/.exec(value) : null;
     return text(u.x(x), u.x(first + index * U.linePitch), value, { size: u.pt(U.textPt), anchor: "middle", ...(sup ? { sup: [3 + sup[1]!.length, 5 + sup[1]!.length] as const } : {}) });
@@ -372,6 +372,13 @@ export function drawLinks(input: DrawInput, page: BuildingPage, where: Placed): 
   return out;
 }
 
+/** The top of a closet's box (u) that the words over a trunk's top end would run through, or null. */
+function boxUnder(where: Placed, x: number, lines: readonly string[]): number | null {
+  const half = Math.max(...lines.map((one) => widthU(one))) / 2 + 1;
+  const hit = [...where.boxes.values()].filter((box) => box.y < TOP_EDGE_U - 1.7 && box.x < x + half && box.x + box.w > x - half).map((box) => box.y);
+  return hit.length ? Math.min(...hit) : null;
+}
+
 /** One note per run of nearby lines at an edge: the same words say it once. */
 function edgeNotes(u: Units, notes: readonly EdgeNote[], where: Placed): RiserItem[] {
   const out: RiserItem[] = [];
@@ -384,7 +391,10 @@ function edgeNotes(u: Units, notes: readonly EdgeNote[], where: Placed): RiserIt
   for (const note of kept) {
     // Two different notes on one line each, so both fit above the slash and none runs into it (audit 2, 2026-10-02).
     const lines = note.notes.length === 1 ? note.notes[0]! : [...new Set(note.notes.map(oneLine))];
-    out.push(...continuation(u, note.x, note.top, note.top ? TOP_EDGE_U : bottomEdgeU(where), lines));
+    const under = note.top ? boxUnder(where, note.x, lines) : null;
+    // A tall closet's box can reach up beside the line: the note goes on one line above it, not through it (OWNCS C01).
+    if (under !== null) out.push(...continuation(u, note.x, true, TOP_EDGE_U, [...new Set(note.notes.map(oneLine))], under - 3));
+    else out.push(...continuation(u, note.x, note.top, note.top ? TOP_EDGE_U : bottomEdgeU(where), lines));
   }
   return out;
 }

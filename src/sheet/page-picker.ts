@@ -258,6 +258,13 @@ async function readPrintedScales(bytes: Uint8Array, pageNumber: number): Promise
   }
 }
 
+/** The scales a one-page PDF states: its notes, else the scale it stores for measuring. A walk's plans go on by it. */
+export async function pageScaleNotes(pdf: Uint8Array): Promise<readonly number[]> {
+  const notes = await readPrintedScales(pdf, 1);
+  const stored = notes.length ? undefined : (await pdfBytesMeasure(pdf, 0))?.paperInPerWorldIn;
+  return stored ? [stored] : notes;
+}
+
 /** Why this scale, on the "Place at …" card. A CAD plan is drawn full size: it has no scale of its own to name. */
 export function placeAtScaleWords(input: { printed: string; target: string; cad?: boolean }): string {
   if (!input.cad && input.printed === input.target) return `This plan says it is drawn at ${input.printed}, and it fits the Viewport at that scale. The title block prints it.`;

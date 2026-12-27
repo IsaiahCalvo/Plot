@@ -253,7 +253,7 @@ const madeName = (floor: number, n: number): string => `D-${floorLabel(floor)}-$
  */
 export function doorNameBook(stencil: Stencil, leads: readonly Device[], held: HeldNumbers = new Map(), typicals: readonly Typical[] = [], buildingOf: (device: Device) => string = () => ""): Map<string, string> {
   const keeps = (device: Device): boolean => relaysIntoExistingDoor(stencil, typicals, device);
-  const base = bookOf(stencil, leads, new Map(), keeps, buildingOf);
+  const base = bookOf(stencil, leads, new Map(), keeps, buildingOf, held);
   if (held.size === 0) return base;
   // A door that still can't have its own number keeps the one it went out with (issued-numbers.ts),
   // so a door added after an issue takes the next free number instead of pushing it up.
@@ -263,7 +263,7 @@ export function doorNameBook(stencil: Stencil, leads: readonly Device[], held: H
     if (n === undefined || n === ownNumber(device) || doorRoleOf(stencil, device) === "door") continue;
     if (base.get(device.id) !== madeName(device.buildingFloor, ownNumber(device))) pins.set(device.id, n);
   }
-  return pins.size > 0 ? bookOf(stencil, leads, pins, keeps, buildingOf) : base;
+  return pins.size > 0 ? bookOf(stencil, leads, pins, keeps, buildingOf, held) : base;
 }
 
 /**
@@ -309,7 +309,7 @@ function takenNames(buildingOf: (device: Device) => string) {
   };
 }
 
-function bookOf(stencil: Stencil, leads: readonly Device[], pins: ReadonlyMap<string, number>, keeps: (device: Device) => boolean = () => false, buildingOf: (device: Device) => string = () => ""): Map<string, string> {
+function bookOf(stencil: Stencil, leads: readonly Device[], pins: ReadonlyMap<string, number>, keeps: (device: Device) => boolean = () => false, buildingOf: (device: Device) => string = () => "", issued: HeldNumbers = new Map()): Map<string, string> {
   const taken = takenNames(buildingOf);
   for (const device of leads) if (doorRoleOf(stencil, device) === "door") taken.add(doorBlockName(device), device);
   const out = new Map<string, string>();
@@ -317,6 +317,15 @@ function bookOf(stencil: Stencil, leads: readonly Device[], pins: ReadonlyMap<st
   // A lock that is the door's own Device on the plan (a wireless lock, WL-1-03) keeps its tag as the point
   // name, so the tag on the plan is found in the schedule (look pass six, Nov 10: Avon's 26 were in none).
   for (const device of leads) if (findBlock(stencil, device.blockId)?.figure === "lock" || keeps(device)) out.set(device.id, device.name);
+  // So does a reader called by a name, not a numbered tag: a walk's "Card reader 5" printed so on the plan, the riser and
+  // in Survey, and D-3-01 in the Door Schedule and on the panel pages (KAL-1015). A code (CR-5-EL) and a door already issued
+  // by its number stay as they were.
+  for (const device of leads) {
+    const tag = device.name.trim();
+    if (out.has(device.id) || !tag || /^\S+-\S+$/.test(tag) || /^\d+$/.test(tag) || issued.has(device.id) || taken.has(tag, device)) continue;
+    taken.add(tag, device);
+    out.set(device.id, tag);
+  }
   const rest = leads
     .filter((device) => doorRoleOf(stencil, device) !== "door" && !out.has(device.id))
     .slice()

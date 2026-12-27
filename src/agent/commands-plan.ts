@@ -99,6 +99,14 @@ async function inspectPdf(file: string, bytes: Uint8Array, page: number, whole =
   }
 }
 
+/** The scales a one-page PDF states, as `sheet plan` reads them: its notes, else the scale it stores for measuring. */
+export async function pageScaleNotes(pdf: Uint8Array): Promise<readonly number[]> {
+  const words = (await readPdfText(pdf, [1]))[0]?.lines.map((line) => line.text).join(" ") ?? "";
+  const notes = printedScalesIn(words);
+  const stored = notes.length ? undefined : (await pdfBytesMeasure(pdf, 0))?.paperInPerWorldIn;
+  return stored ? [stored] : notes;
+}
+
 /** A page's AutoCAD SHX word runs, none when pdf.js can't read its comments. */
 async function shxWordsOf(page: unknown, view: { transform?: number[] }): Promise<ReturnType<typeof shxLinesOf>> {
   try {
