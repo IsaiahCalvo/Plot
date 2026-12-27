@@ -44,7 +44,7 @@ describe("a walk's plan and its printed scale", () => {
     for (const size of [[3024, 2160], [1224, 792]] as [number, number][]) {
       const { notes, sheet } = await plan(size, [EIGHTH], undefined, 1 / 192);
       const underlay = sheet.viewport.underlay!;
-      expect(underlay.printed).toBeCloseTo(1 / 192, 6);
+      expect(underlay.source.printed).toBeCloseTo(1 / 192, 6);
       expect(underlay.pageScales[0]!.paperInPerWorldIn).toBeGreaterThan(0);
       expect(notes).toEqual([]);
     }
