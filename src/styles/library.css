@@ -1,6 +1,6 @@
 /* The Stencil's Blocks / Libraries tabs and the Libraries pane
    (src/sheet/library-panel.ts), on Rayon's measured Blocks panel:
-   28px tabs, the panel widening to about 523px with a 139px filter
+   28px tabs, the panel widening to 523px (panel-resize.ts `syncLibraryRoom`) with a 139px filter
    column, and 2-up cards whose preview sits on the soft fill. */
 
 .stencil-head {
@@ -18,10 +18,6 @@
 [data-stencil][data-stencil-view="libraries"] > .rail-foot,
 [data-stencil]:not([data-stencil-view="libraries"]) > .lib {
   display: none;
-}
-
-.left-panel.is-library:has([data-left-pane="stencil"]:not([hidden])) {
-  width: 523px;
 }
 
 .lib {
@@ -268,8 +264,7 @@
 }
 
 /* Phone: the drawer is full width, so the filter column becomes a chip row. */
-.is-phone .left-panel.is-library,
-.is-phone .left-panel.is-library:has([data-left-pane="stencil"]:not([hidden])) {
+.is-phone .left-panel.is-library {
   width: auto;
 }
 
