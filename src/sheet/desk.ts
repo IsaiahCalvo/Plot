@@ -1,3 +1,4 @@
+import { samePress } from "./press-count.ts";
 import { drawnAt, fanShifts } from "../document/device-fan.ts";
 import { createWheelPage, wheelPage } from "./wheel-page.ts";
 import { sheetThatWay, stepSheet } from "../shell/sheet-strip.ts";
@@ -3366,6 +3367,15 @@ export function bindDesk(input: {
       if (!target || event.button !== 0 || spacePanHeld() || input.focus !== "sheet" || pinch.size > 0) return;
       if (target.closest(`[data-viewport], [data-title-block], [data-notes-frame], [data-sheet-table], [data-sheet-view], [data-scroll-rails], .scroll-thumb, .calibrate-form, .canvas-menu, .schedule-dock, ${CHROME_SURFACES}`)) return;
       clearPress = { id: event.pointerId, x: event.clientX, y: event.clientY };
+      // Survey: a box select may start in the page's margin or on the gray desk too. The plan owns the box
+      // (desk-tools.ts), so it gets the same press. A finger pans.
+      const plan = event.pointerType !== "touch" && (input.tool ?? "select") === "select" && !input.pendingBlockId && !input.pendingMarkerNoteId ? viewport : null;
+      if (!plan?.isConnected) return;
+      const press = clearPress;
+      plan.dispatchEvent(
+        samePress(event, new PointerEvent("pointerdown", { bubbles: true, cancelable: true, composed: true, pointerId: event.pointerId, pointerType: event.pointerType, isPrimary: event.isPrimary, clientX: event.clientX, clientY: event.clientY, shiftKey: event.shiftKey, altKey: event.altKey, ctrlKey: event.ctrlKey, metaKey: event.metaKey, button: 0, buttons: 1 })),
+      );
+      clearPress = press;
     },
     true,
   );

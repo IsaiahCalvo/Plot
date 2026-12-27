@@ -1774,12 +1774,12 @@ export function bindShapeEditing(input: {
    */
   const feelZoom = (): number => (screenScale() * PX_PER_IN) / 96;
 
-  const paintMarquee = (start: ScalePoint, current: ScalePoint | null, flip = false): void => {
+  const paintMarquee = (start: ScalePoint, current: ScalePoint | null, flip = false, unseen = false): void => {
     if (input.overlay) {
       paintPickOverlay(
         input.overlay,
         input.sheet,
-        current ? { x0: start.xIn, y0: start.yIn, x1: current.xIn, y1: current.yIn, flip } : null,
+        current && !unseen ? { x0: start.xIn, y0: start.yIn, x1: current.xIn, y1: current.yIn, flip } : null,
         screenScale(),
         liveViewportTurn(),
       );
@@ -1960,7 +1960,10 @@ export function bindShapeEditing(input: {
         paintLasso(drag.trail, drag.flip);
         return;
       }
-      paintMarquee(drag.start, point, drag.flip);
+      // A detail page draws its own box for the same drag (detail-column-pick.ts): one box shows, and marks go by its colour.
+      const pageBox = document.querySelector(".wall-area-pick");
+      if (pageBox) drag.flip = pageBox.classList.contains("is-crossing") !== point.xIn < drag.start.xIn;
+      paintMarquee(drag.start, point, drag.flip, pageBox !== null);
       return;
     }
     if (drag.kind === "groupScale" || drag.kind === "groupRotate") {

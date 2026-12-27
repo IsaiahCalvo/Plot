@@ -47,3 +47,9 @@ if (typeof window !== "undefined") {
     window.addEventListener("pointerdown", (event) => void record(event), true);
   }
 }
+
+/** A press handed on to another part of the page is still the same press, not the next one. */
+export function samePress(event: PointerEvent, again: PointerEvent): PointerEvent {
+  counted.set(again, record(event));
+  return again;
+}
