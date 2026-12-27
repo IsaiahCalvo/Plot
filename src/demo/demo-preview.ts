@@ -18,7 +18,7 @@ export async function showIssuedPdf(bytes: Uint8Array, name: string): Promise<vo
   host.innerHTML = `
     <div class="demo-preview-bar">
       <span class="demo-preview-title">${/ Draft\.pdf$/.test(name) ? "Draft" : "Issued"} · ${name.replace(/[<>&]/g, "")}</span>
-      <span class="demo-preview-note">${inDesktopApp() ? "This is a preview. The PDF itself is the file you saved." : "Preview only. The installed app saves this PDF to the job folder."}</span>
+      <span class="demo-preview-note">${inDesktopApp() ? "This is a preview. The PDF itself is the file you saved." : "This is a preview. The PDF itself is in your downloads."}</span>
       <button type="button" class="p-btn is-primary" data-demo-close>Close</button>
     </div>
     <div class="demo-preview-pages" data-demo-pages><p class="demo-preview-wait">Drawing the PDF…</p></div>`;

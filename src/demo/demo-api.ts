@@ -741,7 +741,7 @@ async function handle(url: string, init?: RequestInit): Promise<Response> {
     void showIssuedPdf(bytes, name);
     return json(200, { path: `${name} (shown on screen)`, pageCount: inspection.pageCount, mediaBoxes: inspection.mediaBoxes });
   }
-  if (url.startsWith("/api/plots/patching-xlsx")) return json(404, { error: inDesktopApp() ? "Plot keeps no job Excel file here. Use Import Excel instead." : "The job Excel file needs the Plot app on your computer. Use Import Excel instead." });
+  if (url.startsWith("/api/plots/patching-xlsx")) return json(404, { error: "Plot keeps no job Excel file here. Use Import Excel instead." });
   // The makers' art is licensed for EDC's drawings only, so the browser build carries none: racks show plain faces.
   if (method === "GET" && url === "/api/vendor-art") return json(200, { dir: null, bundles: [], errors: [] });
   if (method === "GET" && url.startsWith("/api/agent/revision")) return json(200, { revision: null, label: null });
