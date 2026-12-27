@@ -214,6 +214,9 @@ export const historyStep: Slot<(direction: "undo" | "redo") => void> = createSlo
 /** Work out again where the tool dock stands beside the bottom strip: a split's active pane can change with no size changing. */
 export const placeBars: Slot<() => void> = createSlot("placeBars");
 
+/** Line a split's panes up with the desk now, not on the next frame: a side panel's glide reads the chrome in between. */
+export const placePanes: Slot<() => void> = createSlot("placePanes");
+
 /** Copy or Delete on the pick, as the keys do: a row picked on a schedule page copies its Device or asks to delete it. True when it acted. */
 export const pickVerb: Slot<(verb: "copy" | "delete") => boolean> = createSlot("pickVerb");
 

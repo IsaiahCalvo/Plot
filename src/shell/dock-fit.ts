@@ -36,6 +36,7 @@ function fitDock(now = false): void {
   // The left panel's slide too (#854): the dock folds for its end once, as the slide starts.
   if (!now && dock.closest(".is-left-sliding")) return;
   dock.classList.remove("is-fold", "is-snug", "is-wrap");
+  loosenStrip(dock);
   // A short canvas (a schedule's table docked under it at 800 px) folds the dock to its one row too: two rows
   // of tools stood on a fifth of the Sheet that was left (second-path walk, 2026-11-10).
   const room = document.querySelector<HTMLElement>(".region-desk");
@@ -49,11 +50,52 @@ function fitDock(now = false): void {
     // A few pixels short (both side panels open at 1440 wide): the gaps between the groups close up first.
     // The last button alone went onto a second row (KAL-972).
     if (dock.scrollWidth > dock.clientWidth + 1) dock.classList.add("is-snug");
+    // Both side panels open on a laptop: the strip beside it gives up the scale's words, and the tools keep one row.
+    if (dock.scrollWidth > dock.clientWidth + 1) tightenStrip(dock);
     // Narrower still (a split pane): the folded groups go onto a second row, never cut off.
-    if (dock.scrollWidth > dock.clientWidth + 1) dock.classList.add("is-wrap");
+    if (dock.scrollWidth > dock.clientWidth + 1) {
+      dock.classList.add("is-wrap");
+      // The words come back where giving them up saves no row.
+      const height = dock.offsetHeight;
+      if (loosenStrip(dock) && dock.offsetHeight > height) tightenStrip(dock);
+    }
   }
   // Folding moves the carets, so an open group menu is placed again after it.
   placeFlyouts(dock);
+}
+
+/** The strip beside the dock, where its words may give way: not in a split, whose panes it does not follow. */
+function stripBeside(dock: HTMLElement): { bar: HTMLElement; strip: HTMLElement } | null {
+  const frame = dock.closest<HTMLElement>("[data-app-frame]:not(.is-phone)");
+  const strip = frame?.querySelector<HTMLElement>("[data-bottom-strip]");
+  const bar = dock.closest<HTMLElement>(".region-tool-bar");
+  if (!bar || !strip || barsSize.get() !== "small" || document.documentElement.classList.contains("has-split")) return null;
+  return { bar, strip };
+}
+
+/**
+ * The dock's room is what the strip leaves (chrome.css `--strip-w`). Written on the bar alone for the fit, not on
+ * the frame, which restyles every Device under it; bind-chrome.ts `watchStripWidth` writes the frame's after.
+ */
+function giveStripRoom({ bar, strip }: { bar: HTMLElement; strip: HTMLElement }): void {
+  bar.style.setProperty("--strip-w", `${Math.ceil(strip.getBoundingClientRect().width)}px`);
+}
+
+function loosenStrip(dock: HTMLElement): boolean {
+  const strip = dock.closest("[data-app-frame]")?.querySelector<HTMLElement>("[data-bottom-strip].is-tight");
+  if (!strip) return false;
+  strip.classList.remove("is-tight");
+  const beside = stripBeside(dock);
+  if (beside) giveStripRoom(beside);
+  return true;
+}
+
+/** The scale's words go; the zoom beside them stays, and its button and tip still give the scale. */
+function tightenStrip(dock: HTMLElement): void {
+  const beside = stripBeside(dock);
+  if (!beside) return;
+  beside.strip.classList.add("is-tight");
+  giveStripRoom(beside);
 }
 
 function queueFit(): void {

@@ -1,7 +1,7 @@
 import { highlightedNoteId, type PlotDocument } from "../document/model.ts";
 import type { Sheet } from "../document/sheet.ts";
 import { layersAddButtonHtml, layerSetsButtonHtml, renderLayersPanelHtml } from "../sheet/layers-panel.ts";
-import { chromeState, type LeftPane } from "./chrome-state.ts";
+import { chromeState, leavingLeftPane, type LeftPane } from "./chrome-state.ts";
 import { icon, type IconName } from "./icons.ts";
 import { tipAttrs } from "./tooltip.ts";
 import { slot } from "./paint-slots.ts";
@@ -185,11 +185,12 @@ export function renderLeftSideHtml(input: LeftPanelInput): string {
   const addSheet = firstTitled
     ? `<button type="button" class="icon-btn" data-add-sheet-menu ${input.busy ? "disabled" : ""} ${tipAttrs("Add a Page")}>${icon("plus")}</button>`
     : "";
-  // Only the open pane's list is filled.
+  // Only the open pane's list is filled, and the one still sliding out.
+  const going = open === null ? leavingLeftPane() : null;
   const lists = paneLists(input);
   const fill = (pane: LeftPane): string => {
     const [name, build] = lists[pane]!;
-    return slot(name, pane === open ? build() : UNBUILT_PANE);
+    return slot(name, pane === open || pane === going ? build() : UNBUILT_PANE);
   };
   // The rail's panes remember their job even shut: their clicks read it.
   rememberTypicalsDocument(input.document);

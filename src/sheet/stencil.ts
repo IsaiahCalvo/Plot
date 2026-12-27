@@ -14,7 +14,7 @@ import { applyLibraryFilter, libraryView, renderLibraryPaneHtml, stencilTabsHtml
 import { bindLibrary } from "./library-bind.ts";
 import { leaveSearch } from "./library-place.ts";
 import { blockHaystack, hayMatches, queryWords, searchHost } from "./block-search.ts";
-import { chromeState } from "../shell/chrome-state.ts";
+import { chromeState, leavingLeftPane } from "../shell/chrome-state.ts";
 import { currentDocument } from "../shell/contracts.ts";
 import { paneCloseHtml } from "../shell/pane-close.ts";
 import { slot } from "../shell/paint-slots.ts";
@@ -52,7 +52,7 @@ export function renderStencilHtml(input: {
   // A layout he draws himself takes the Equipment Stencil, not Blocks (slice 18).
   const hand = handSheetOf(input.document, sheetHost.peek()?.current());
   if (hand) return renderEquipmentStencilHtml(input.document, hand.handLayout);
-  const shown = chromeState().leftPanel === "stencil" || chromeState().phoneStop === "stencil";
+  const shown = chromeState().leftPanel === "stencil" || chromeState().phoneStop === "stencil" || leavingLeftPane() === "stencil";
   if (!shown && stencilQuery) {
     stencilQuery = "";
     libraryView.query = "";

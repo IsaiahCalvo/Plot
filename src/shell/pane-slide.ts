@@ -1,5 +1,7 @@
 import { reducedMotion } from "./dialog-fade.ts";
 import { holdBarsForPanelSlide } from "./bind-chrome.ts";
+import { leftPaneGone } from "./chrome-state.ts";
+import { placePanes } from "./contracts.ts";
 
 /**
  * The left panel slides in and out from behind the rail instead of popping:
@@ -45,6 +47,8 @@ function endSlide(): void {
   riders.forEach((rider) => rider.cancel());
   host.style.removeProperty("display");
   pane?.style.removeProperty("display");
+  // Not when he shuts it part way in: that one is only now leaving.
+  if (pane) leftPaneGone();
   release();
   window.dispatchEvent(new CustomEvent(HOLD_FITS_EVENT, { detail: false }));
 }
@@ -79,11 +83,16 @@ function slideRiders(host: HTMLElement, opening: boolean, width: number, timing:
 
 function slide(host: HTMLElement, opening: boolean, pane: HTMLElement | null): void {
   endSlide();
-  if (reducedMotion() || host.closest(".is-phone")) return;
+  if (reducedMotion() || host.closest(".is-phone")) {
+    leftPaneGone();
+    return;
+  }
   const timing = { duration: duration(), easing: easing() };
   // The chrome stands where the slide ends: the dock's shift is set for there now, before the slide puts the panel back (#854).
   const frame = host.closest<HTMLElement>("[data-app-frame]");
   const release = frame ? holdBarsForPanelSlide(frame, opening, timing) : () => undefined;
+  // Shut, the desk stands at its end width until the panel is put back.
+  const endWidth = frame?.querySelector<HTMLElement>("[data-desk='sheet']")?.clientWidth ?? 0;
   if (!opening) {
     // Back on screen for the slide out; the paint has hidden it already, and
     // base.css hides [hidden] with !important.
@@ -97,10 +106,21 @@ function slide(host: HTMLElement, opening: boolean, pane: HTMLElement | null): v
     release();
     return;
   }
+  const desk = frame?.querySelector<HTMLElement>("[data-desk='sheet']") ?? null;
   const shut = { marginLeft: `${-width}px`, clipPath: `inset(0 0 0 ${width}px)` };
   const open = { marginLeft: "0px", clipPath: "inset(0 0 0 0)" };
-  window.dispatchEvent(new CustomEvent(HOLD_FITS_EVENT, { detail: true }));
+  // The desk's width at both ends, so the page's size and place go straight from one fit to the other
+  // (desk.ts `holdDeskFits`). Fitted to each frame's room alone, a page held by its height was first
+  // shoved the panel's width aside at full size, then shrunk (owner 2026-12-27).
+  const settled = desk?.clientWidth ?? 0;
   const animation = host.animate(opening ? [shut, open] : [open, shut], { ...timing, fill: opening ? "none" : "forwards" });
+  const from = desk?.clientWidth ?? 0;
+  // Shutting, the panel stands at its open spot here: the room to come is wider by the panel.
+  const to = opening ? settled : endWidth;
+  const known = from > 0 && to > 0 && !document.documentElement.classList.contains("has-split");
+  window.dispatchEvent(new CustomEvent(HOLD_FITS_EVENT, { detail: known ? { from, to } : true }));
+  // The chrome was read where the slide ends; a split's panes go back to where it starts.
+  placePanes.peek()?.();
   current = { host, pane: opening ? null : pane, animation, riders: slideRiders(host, opening, width, timing), release };
   animation.finished.then(
     () => {
@@ -108,6 +128,10 @@ function slide(host: HTMLElement, opening: boolean, pane: HTMLElement | null): v
     },
     () => undefined,
   );
+  // A backstop: a slide whose panel left the page never ends by itself, and held the page's fits.
+  window.setTimeout(() => {
+    if (current?.animation === animation) endSlide();
+  }, timing.duration + 1000);
 }
 
 /** The drawer each phone stop shows (chrome.css `.is-phone[data-phone-open]`). */

@@ -555,12 +555,19 @@ function seatFind(): void {
     // It stays while the panel slides shut, then goes.
     if (docked() && !leaving) {
       if (pop!.parentElement !== seat) seat?.append(pop!);
-      leaving = window.setTimeout(() => {
+      const drop = (): void => {
+        // A busy page slides for longer than the slide's own time: emptied then, the panel stood there with a
+        // title and nothing under it (owner 2026-12-27). The slide keeps `display` on the panel until it ends.
+        if (seat?.closest<HTMLElement>("[data-left-panel-host]")?.style.display) {
+          leaving = window.setTimeout(drop, 60);
+          return;
+        }
         leaving = 0;
         pop?.remove();
         pop = null;
         keysIn = null;
-      }, 250);
+      };
+      leaving = window.setTimeout(drop, 250);
     }
     return;
   }

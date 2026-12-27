@@ -86,13 +86,36 @@ export function chromeState(): Readonly<ChromeState> {
   return state;
 }
 
+/** The left panel just shut, while it is still sliding out (pane-slide.ts). */
+let leaving: { readonly pane: LeftPane; readonly since: number } | null = null;
+/** Longer than any slide: nothing is kept built for a panel that shut with no slide to end it. */
+const LEAVING_MS = 1500;
+
 export function setChromeState(patch: Partial<ChromeState>): void {
+  if (patch.leftPanel) leaving = null;
+  else if (patch.leftPanel === null && state.leftPanel) leaving = { pane: state.leftPanel, since: Date.now() };
   Object.assign(state, patch);
+}
+
+/**
+ * The panel he still sees going out. A paint in those 200 ms (a save, a tool, a click on the plan) built only the open
+ * panel's list, so the one leaving went blank and stood there empty until the slide was over: the longer the
+ * paint, the longer it stood (owner 2026-12-27). It stays filled until it is gone.
+ */
+export function leavingLeftPane(): LeftPane | null {
+  if (leaving && Date.now() - leaving.since > LEAVING_MS) leaving = null;
+  return leaving?.pane ?? null;
+}
+
+/** The slide is over: the next paint empties the list, as for any shut panel. */
+export function leftPaneGone(): void {
+  leaving = null;
 }
 
 /** For tests, and for the one place a fresh Project should start clean. */
 export function resetChromeState(): void {
   setChromeState(initial());
+  leftPaneGone();
 }
 export function toggleDrawRepeat(): DrawRepeat {
   const next: DrawRepeat = state.drawRepeat === "once" ? "loop" : "once";

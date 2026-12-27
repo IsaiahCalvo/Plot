@@ -15,11 +15,12 @@ import { customIdOf, customTableOf } from "../document/tables/custom.ts";
 import { openMenuAt } from "../sheet/context-menu-bind.ts";
 import type { Row } from "../sheet/context-menu.ts";
 import { icon, type IconName } from "./icons.ts";
-import { camera, cameraApi, placeBars, showStatus } from "./contracts.ts";
+import { camera, cameraApi, placeBars, placePanes, showStatus } from "./contracts.ts";
 import { registerCommand } from "./command-registry.ts";
 import { focusDeskForKeys } from "./tab-start.ts";
 import { reducedMotion } from "./dialog-fade.ts";
 import { easeOut } from "./edge-ease.ts";
+import { HOLD_FITS_EVENT } from "./panel-resize.ts";
 import { motionMs } from "./motion-time.ts";
 import { handOffPress, pressRoute } from "./press-handoff.ts";
 import { keyText, matchesShortcut, viewKey } from "./keymap.ts";
@@ -399,6 +400,27 @@ function place(): void {
   root.style.height = `${area.height}px`;
   writeTemplate();
   placeDesk(area);
+}
+
+/**
+ * A side panel's edge is moving: the panes keep to the work area on every frame. One frame behind it (the
+ * region's observer, then the next frame), the desk's pane dipped and swelled on the way, and the dock was
+ * sent to a spot 160px from its pane (2026-12-27).
+ */
+let edgeFrame = 0;
+function followEdge(on: boolean): void {
+  cancelAnimationFrame(edgeFrame);
+  edgeFrame = 0;
+  if (!on) return;
+  const step = (): void => {
+    placeNow();
+    edgeFrame = requestAnimationFrame(step);
+  };
+  edgeFrame = requestAnimationFrame(step);
+}
+
+function placeNow(): void {
+  if (root && !root.hidden && !leaving && !dragging && !insetGlide) place();
 }
 
 function placeDesk(area: DOMRect | null = workArea()): void {
@@ -982,6 +1004,8 @@ export function installSplitView(input: SplitHost): void {
   installed = true;
   beforeWholeSetShows(() => doSync(true));
   window.addEventListener("resize", () => syncSplitView());
+  placePanes.provide(placeNow);
+  window.addEventListener(HOLD_FITS_EVENT, (event) => followEdge(Boolean((event as CustomEvent<unknown>).detail)));
   camera.onChange(deskMoved);
   window.addEventListener("pointerdown", (event) => {
     deskHeld = !(event.target instanceof Node && root?.contains(event.target));
