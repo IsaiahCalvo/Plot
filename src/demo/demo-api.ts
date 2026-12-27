@@ -27,6 +27,7 @@ import { askToKeep, openBigKeeps, type BigKeeps } from "./demo-idb.ts";
 import { saveState } from "../shell/contracts.ts";
 import { inDesktopApp, placeWords } from "../shell/desktop-words.ts";
 import { NO_LOCAL_APP } from "../shell/map-fetch.ts";
+import { mapsOnWeb } from "../shell/map-web.ts";
 import { valueOfBody } from "../document/save-body.ts";
 
 /** What a build seeds: each sample job by its `<job folder>/<file>.plt` path, and where the first visit opens. */
@@ -886,6 +887,7 @@ export async function installDemoApi(next: DemoOptions): Promise<void> {
   });
   if (!options.startAtHome) seedSession();
   catchPdfDownloads();
+  mapsOnWeb.on = true;
   const real = window.fetch.bind(window);
   window.fetch = async (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
     const url = new URL(typeof input === "string" || input instanceof URL ? input : input.url, window.location.href);

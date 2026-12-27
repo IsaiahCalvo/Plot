@@ -41,7 +41,7 @@ function act(action: PlotAction, done: string): void {
 async function placeMap(sheetId: string, background: MapSourceId, at: LatLon, widthM: number, view: { w: number; h: number }, step: (text: string) => void): Promise<GroundFrame> {
   const source = mapSource(background);
   if (!source) throw new Error("Pick a background from the list.");
-  step(`Getting the ${source.label.toLowerCase()}…`);
+  step(`Getting the ${source.label.charAt(0).toLowerCase()}${source.label.slice(1)}. This can take a minute.`);
   const picture = await fetchMapPicture(source, at, widthM, (widthM * view.h) / view.w);
   const { plan } = picture;
   act(

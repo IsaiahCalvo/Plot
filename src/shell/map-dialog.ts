@@ -1,6 +1,7 @@
-import { DEFAULT_MAP_SOURCE, MAP_SOURCES, type MapSourceId } from "../document/map-sources.ts";
+import { DEFAULT_MAP_SOURCE, MAP_SOURCES, WEB_MAP_SOURCES, type MapSourceId } from "../document/map-sources.ts";
 import { DEFAULT_MAP_WIDTH_FT, requireMapWidthFt } from "../document/map-place.ts";
 import { mapKeySaved, saveMapKey } from "./map-fetch.ts";
+import { mapsOnWeb } from "./map-web.ts";
 import { runMapRequest } from "./map-run.ts";
 import { showStatus } from "./contracts.ts";
 import { failureWords } from "../vendor/survey-feel/failureWords.js";
@@ -22,8 +23,18 @@ let lastBackground: MapSourceId | "none" = DEFAULT_MAP_SOURCE;
 let lastWidth = String(DEFAULT_MAP_WIDTH_FT);
 let lastOutline = true;
 
+/** Only the local app can keep a key, and only Esri's services would ask for one. */
+const KEY_HTML = `<details class="map-key p-disclosure">
+            <summary>ArcGIS key</summary>
+            <p class="pp-note" data-map-key-state>None of these backgrounds needs a key.</p>
+            <label class="p-row"><span class="p-label">Key</span><input class="p-input" data-map-key type="password" autocomplete="off" placeholder="Paste your ArcGIS key" /></label>
+            <div class="map-key-save"><button type="button" class="p-btn" data-map-key-save>Save key</button></div>
+          </details>`;
+
 function dialogHtml(hasUnderlay: boolean): string {
-  const options = [...MAP_SOURCES.map((source) => [source.id, source.label] as const), ["none", "None: keep what is on the Page"] as const]
+  const sources = mapsOnWeb.on ? WEB_MAP_SOURCES : MAP_SOURCES;
+  if (lastBackground !== "none" && !sources.some((source) => source.id === lastBackground)) lastBackground = sources[0]!.id;
+  const options = [...sources.map((source) => [source.id, source.label] as const), ["none", "None: keep what is on the Page"] as const]
     .map(([value, label]) => `<option value="${value}" ${value === lastBackground ? "selected" : ""}>${esc(label)}</option>`)
     .join("");
   return `
@@ -46,12 +57,7 @@ function dialogHtml(hasUnderlay: boolean): string {
             <span class="p-field has-unit"><input class="p-input" data-map-width data-kind="feet" type="text" inputmode="decimal" value="${esc(lastWidth)}" aria-label="Map width in feet" /><span class="pp-unit">ft</span></span>
           </label>
           <label class="p-check"><input type="checkbox" data-map-outline ${lastOutline ? "checked" : ""} /><span>Add the building outline from OpenStreetMap</span></label>
-          <details class="map-key p-disclosure">
-            <summary>ArcGIS key</summary>
-            <p class="pp-note" data-map-key-state>None of these backgrounds needs a key.</p>
-            <label class="p-row"><span class="p-label">Key</span><input class="p-input" data-map-key type="password" autocomplete="off" placeholder="Paste your ArcGIS key" /></label>
-            <div class="map-key-save"><button type="button" class="p-btn" data-map-key-save>Save key</button></div>
-          </details>
+          ${mapsOnWeb.on ? "" : KEY_HTML}
           <p class="pp-note" data-map-status role="status" aria-live="polite"></p>
           <p class="field-error" data-map-error hidden></p>
           <div class="dialog-actions">
@@ -92,12 +98,12 @@ export function openMapDialog(hasUnderlay = Boolean(document.querySelector("[dat
   root.addEventListener("keydown", (event) => {
     if (event.key === "Escape") close();
   });
-  q<HTMLDetailsElement>("details.map-key").addEventListener("toggle", () => {
+  root.querySelector("details.map-key")?.addEventListener("toggle", () => {
     void mapKeySaved()
       .then((saved) => (q<HTMLElement>("[data-map-key-state]").textContent = saved ? "A key is saved on this computer. None of these backgrounds needs it." : "No key saved. None of these backgrounds needs one."))
       .catch((why: Error) => (q<HTMLElement>("[data-map-key-state]").textContent = why.message));
   });
-  q<HTMLButtonElement>("[data-map-key-save]").addEventListener("click", () => {
+  root.querySelector("[data-map-key-save]")?.addEventListener("click", () => {
     const field = q<HTMLInputElement>("[data-map-key]");
     void saveMapKey(field.value)
       .then((saved) => {

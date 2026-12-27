@@ -37,7 +37,7 @@ An outline from OpenStreetMap prints **"Outline from OpenStreetMap"** just under
 
 ### Where requests go
 
-The desk never calls a map service itself. The local app (`src/node/map-api.ts`) does, with the User-Agent `Plot/0.1 (Eastern DataComm shop drawings; local desktop app)`, as the OpenStreetMap usage policies ask:
+With the local app, the desk never calls a map service itself. The local app (`src/node/map-api.ts`) does, with the User-Agent `Plot/0.1 (Eastern DataComm shop drawings; local desktop app)`, as the OpenStreetMap usage policies ask:
 
 | Route | Service |
 | --- | --- |
@@ -46,7 +46,13 @@ The desk never calls a map service itself. The local app (`src/node/map-api.ts`)
 | `/api/map/tile` | services.arcgisonline.com (World_Imagery, World_Light_Gray_Base, World_Street_Map) or basemap.nationalmap.gov (USGSImageryOnly) |
 | `/api/map/key` | the ArcGIS key file in the jobs root |
 
-The in-browser test site has no local app. There the dialog says: "Maps need the Plot app on your computer. This test site can't reach map services."
+### On the web and in the desktop app (2026-12-27, KAL-1016)
+
+There is no local app there, so the page asks the services itself (`src/shell/map-web.ts`), and `public/_headers` lists each one in `connect-src`. Until this date the command was in the menu there but could only say that it needs the Plot app.
+
+- **Place** and **outline**: the same OpenStreetMap services as above.
+- **Background**: one choice, Aerial photo (USGS), from the USGS NAIP photos (`USGSNAIPImagery`, public domain, about 1 to 2 feet a pixel, the lower 48 states). It comes as one picture. The service can take 20 to 60 seconds the first time a spot is asked for, or answer 504, so Plot asks up to three times.
+- Esri's backgrounds and the ArcGIS key stay in the local app only. The ruling on Esri's terms was for EDC's own prints, not for a site anyone can use.
 
 ### Sources checked
 
