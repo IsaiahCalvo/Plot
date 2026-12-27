@@ -1,6 +1,7 @@
 import { contentOps } from "./pdf-content-ops.ts";
 import { OHM_CODE, PAPER_FONTS } from "./paper-fonts/index.ts";
 import type { PdfPageContent } from "./pdf-write.ts";
+import { MARKS_FORM_NAME, RESET_GS } from "./print-underlay-pdf.ts";
 import { boldWidthIn, regularWidthIn } from "./print-text.ts";
 
 /**
@@ -358,6 +359,16 @@ export function visioItems(content: PdfPageContent): VisioItem[] {
       case "b": case "b*": paint({ stroke: true, fill: true, close: true }); break;
       case "Do": {
         if (plan) break;
+        // The marks a customer drew on the plan's PDF lie over the plan: they go in the plan's own picture,
+        // since a picture of their own would be white paper over it (KAL-1016).
+        if (names[0] === MARKS_FORM_NAME) {
+          const under = out.findLastIndex((item) => item.kind === "picture" && item.plan);
+          const item = out[under];
+          if (item?.kind !== "picture") break;
+          const { x0, y0, x1, y1 } = state.box;
+          out[under] = { ...item, operators: `${item.operators}q ${[x0, y0, x1 - x0, y1 - y0].map((v) => v.toFixed(3)).join(" ")} re W n\n/${RESET_GS} gs\n${state.cm.map((v) => v.toFixed(5)).join(" ")} cm /${MARKS_FORM_NAME} Do\nQ\n` };
+          break;
+        }
         const corners = [[0, 0], [1, 0], [1, 1], [0, 1]].map(([x, y]) => at(state.cm, x!, y!));
         picture(overlap(boundsOf(corners), state.box), `${state.cm.map((v) => v.toFixed(5)).join(" ")} cm /${names[0]} Do`, false);
         break;
