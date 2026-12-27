@@ -91,7 +91,8 @@
    paper inches so they follow the zoom as the print does (title-block-lines.ts).
    The cell borders below keep their 1 px in the layout, so no word moves, and
    paint nothing: the SVG paints every line where the PDF does. */
-.tb-lines {
+.tb-lines,
+.tb-north {
   position: absolute;
   left: 0;
   top: 0;

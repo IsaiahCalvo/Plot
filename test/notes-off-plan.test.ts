@@ -82,13 +82,15 @@ describe("the print's notes measure on a cropped picture plan", () => {
     let doc = apply(createProject({ name: "Scan Job" }), { type: "createSheet", section: "B", buildingFloor: 1 }, placePng);
     if (!sheetOf(doc).notes) doc = apply(doc, { type: "addGeneralNotes", sheetId: "B1" });
     const view = viewportBoxInches(sheetOf(doc));
+    // A Device halfway down the right side breaks up its blank paper. The north arrow did, before the title block took it (KAL-1019).
+    doc = apply(doc, { type: "dropDevice", sheetId: "B1", blockId: "block-c", xIn: view.w - 1, yIn: view.h / 2 });
     const corner = { type: "moveNotes" as const, sheetId: "B1", xIn: view.x + view.w - sheetOf(doc).notes!.widthIn, yIn: view.y, auto: true as const };
     // Whole: the line work fills the left side, so the notes keep to the right.
     const whole = apply(doc, corner);
     const wholeSpot = await headlessNotesSpot(whole, sheetOf(whole));
     expect(wholeSpot === undefined || wholeSpot.xIn > view.x + view.w / 3).toBe(true);
-    // Cropped to the white part: the left side is bare paper now, and it is the blanker corner (the north arrow
-    // and bar scale hold the lower right). Read without the crop, the hidden line work still held the left.
+    // Cropped to the white part: the left side is bare paper now, and it is the blanker corner (the Device
+    // breaks up the right). Read without the crop, the hidden line work still held the left.
     const cropped = apply(whole, { type: "setUnderlayClip", sheetId: "B1", clip: { x0: W / 3 + 4, y0: 0, x1: W, y1: H } });
     const croppedSpot = await headlessNotesSpot(cropped, sheetOf(cropped));
     expect(croppedSpot?.xIn).toBeLessThan(view.x + 1);
