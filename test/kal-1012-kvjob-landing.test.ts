@@ -48,6 +48,11 @@ describe("the checklist a Typical gives Survey (KAL-1012)", () => {
   it("keeps names and letters as they are", () => {
     expect(partWords("REX Motion Sensor")).toBe("REX motion sensor");
     expect(partWords("2N IP Verso Door Station")).toBe("2N IP verso door station");
+    expect(partWords("Nyquist Matrix Mixer")).toBe("Nyquist matrix mixer");
+  });
+
+  it("asks about the way out when the exit sensor's name has hyphens", () => {
+    expect(typicalChecklist(typical({ parts: [part("Request-to-Exit Motion Sensor")] }))).toContain("Can you walk out with no alarm?");
   });
 });
 
