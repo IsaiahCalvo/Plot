@@ -61,6 +61,8 @@ export class SetPage {
   readonly sheetId: string;
   private box = { x: 0, y: 0, w: 0, h: 0, room: 0 };
   private labelAt = "";
+  /** The floor plan's paint still under way, or null: the page shows without its plan until then. */
+  planPaint: Promise<void> | null = null;
 
   constructor(sheetId: string, label: string) {
     this.sheetId = sheetId;
@@ -150,6 +152,7 @@ export class SetPage {
     if (!this.painted) return;
     this.world.replaceChildren();
     this.painted = null;
+    this.planPaint = null;
   }
 
   /** Draw the page if its paper, the pick or the zoom changed since the last paint. True when it drew. */
@@ -163,6 +166,7 @@ export class SetPage {
   }
 
   private paint(document: PlotDocument, sheet: Sheet, selected: string | null, zoom: number): void {
+    this.planPaint = null;
     const keep = this.world.querySelector<HTMLElement>("[data-underlay]");
     keep?.remove();
     const paperW = sheet.template.paper.widthIn * PX_PER_IN;
@@ -175,7 +179,11 @@ export class SetPage {
     const underlay = shownUnderlay(sheet);
     if (host && underlay && !isLayerHidden(sheet.layerStates, underlay.layerId)) {
       if (keep && keep.dataset.underlayKey) host.append(keep);
-      void paintUnderlay(host, underlay).then(() => this.thumbUnderlay(zoom));
+      const done = paintUnderlay(host, underlay).then(() => {
+        if (this.planPaint === done) this.planPaint = null;
+        void this.thumbUnderlay(zoom);
+      });
+      this.planPaint = done;
     }
     layoutDeviceTags(this.view, paperTagsFor(document, sheet, planTextNow(sheet)));
     this.painted = { document, selected, zoom };

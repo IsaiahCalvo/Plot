@@ -1,5 +1,5 @@
 // Trace the paper's on-screen width every frame through: a mouse notch (glide),
-// Ctrl + twice (tween), and a pinch out past Fit sheet (stretch, then ease back).
+// Ctrl + twice (tween), and a pinch out past Fit sheet (it stays small).
 import { chromium } from "playwright";
 const [base = "http://localhost:8811/"] = process.argv.slice(2);
 const browser = await chromium.launch({ executablePath: process.env.PLOT_CHROMIUM ?? "/opt/pw-browsers/chromium" });
