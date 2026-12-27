@@ -16,3 +16,10 @@
   line-height: 1.4;
   text-align: center;
 }
+
+/* A search that finds nothing: what did not match, the words typed, then the one button that ends it. */
+.search-none-words {
+  display: block;
+  margin: 4px 0 12px;
+  overflow-wrap: anywhere;
+}

@@ -208,8 +208,12 @@
 
 .lib-none {
   grid-column: 1 / -1;
-  margin: var(--sp-2) 0;
+  margin: 0;
+  padding: 32px 20px;
   color: var(--ink-muted);
+  font-size: 13px;
+  line-height: 1.4;
+  text-align: center;
 }
 
 .lib-none[hidden] {

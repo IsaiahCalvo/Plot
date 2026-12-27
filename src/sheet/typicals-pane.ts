@@ -9,6 +9,7 @@ import { bubblesOn } from "../document/tag-bubble.ts";
 import { tagFitOf } from "../document/print-devices.ts";
 import { icon } from "../shell/icons.ts";
 import { currentLibrary } from "./typicals-library-client.ts";
+import { searchNoneHtml } from "./search-none.ts";
 import { hayMatches, queryWords } from "./block-search.ts";
 import { typicalEditorHtml } from "./typical-editor.ts";
 import { mountingHeightsHtml } from "./mounting-heights-pane.ts";
@@ -71,7 +72,7 @@ export function libraryWords(query: string): string[] {
 
 /** The words under the library's Search field when nothing matches. */
 export function libraryNoneWords(query: string): string {
-  return `Nothing in the library matches “${query.trim()}”.`;
+  return searchNoneHtml("No Typicals match your search", query);
 }
 
 function libraryHtml(document: PlotDocument, edit: boolean): string {
@@ -99,7 +100,7 @@ function libraryHtml(document: PlotDocument, edit: boolean): string {
           <input type="search" data-ty-lib-search placeholder="Search by code or name" value="${esc(query)}" autocomplete="off" spellcheck="false" />
         </label>
         ${rows.join("")}
-        <p class="empty-line ty-lib-none" data-ty-lib-none role="status" ${shown > 0 ? "hidden" : ""}>${shown > 0 ? "" : esc(libraryNoneWords(query))}</p>
+        <p class="empty-line ty-lib-none" data-ty-lib-none role="status" ${shown > 0 ? "hidden" : ""}>${shown > 0 ? "" : libraryNoneWords(query)}</p>
       </div>
     </details>`;
 }
@@ -117,7 +118,7 @@ export function filterLibraryRows(pane: ParentNode, query: string): void {
   const none = pane.querySelector<HTMLElement>("[data-ty-lib-none]");
   if (none) {
     none.hidden = shown > 0;
-    none.textContent = shown > 0 ? "" : libraryNoneWords(query);
+    none.innerHTML = shown > 0 ? "" : libraryNoneWords(query);
   }
 }
 
