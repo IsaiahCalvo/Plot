@@ -2661,7 +2661,7 @@ function importHomeFiles(files: readonly File[], projectId = landingView.project
       const id = made.project.id;
       await saveCopy({ ...drawing, lastOpenSheetId: sheet.id }, localGroupFolder(projectId) ?? id, name, id, shared);
       taken.add(name.toLowerCase());
-    });
+    }, async (file) => taken.add((await keepBackup(file, taken, shared, projectId)).name.toLowerCase()));
     return null;
   });
 }
@@ -2669,17 +2669,22 @@ function importHomeFiles(files: readonly File[], projectId = landingView.project
 /** Which Home file pick is newest (importHomeFile). */
 const homePick = newestPick();
 
+/** Writes a backup's job beside the ones here, under a name none of them has. */
+async function keepBackup(file: File, taken: ReadonlySet<string>, shared: Parameters<typeof saveCopy>[4], projectId: string | null): Promise<{ name: string; path: string }> {
+  if (!file.size) throw new Error("The file is empty.");
+  const document = parsePlot(await file.text());
+  const name = taken.has(document.project.name.toLowerCase()) ? copyName(document.project.name, taken) : document.project.name;
+  const id = crypto.randomUUID();
+  return { name, path: await saveCopy(document, localGroupFolder(projectId) ?? id, name, id, shared) };
+}
+
 /** A backup (Save backup's .plt) comes in as a job of its own, beside any job it was made from, and opens. */
 async function importHomeBackup(file: File, projectId: string | null): Promise<void> {
   let made = "";
   await homeFileJob("open that backup", async () => {
-    if (!file.size) throw new Error("The file is empty.");
-    const document = parsePlot(await file.text());
     const taken = new Set(landingScope().plots.map((plot) => docName(plot).toLowerCase()));
-    const name = taken.has(document.project.name.toLowerCase()) ? copyName(document.project.name, taken) : document.project.name;
     const shared = suiteState().projects.find((project) => project.id === projectId && canEditSuiteProject(project)) ?? null;
-    const id = crypto.randomUUID();
-    made = await saveCopy(document, localGroupFolder(projectId) ?? id, name, id, shared);
+    made = (await keepBackup(file, taken, shared, projectId)).path;
     return null;
   });
   if (made && !state.document) await openExisting(made);
