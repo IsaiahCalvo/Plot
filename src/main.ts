@@ -8744,6 +8744,7 @@ async function reviewWalk(
       plan: warnings.length ? { ...plan, notes: [...warnings, ...plan.notes] } : plan,
       source,
       survey,
+      plot: walk.pkg.sourceApp === "plot",
       newDocumentIn: transferOptions.newDocumentIn,
       onImport: async () => {
         await accept(plan, source, planFor);

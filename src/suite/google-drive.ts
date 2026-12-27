@@ -163,6 +163,8 @@ async function google(fetchImpl: typeof fetch, url: string | URL, init: RequestI
   if (response.status === 429 || /rateLimitExceeded/i.test(reason)) throw new GoogleDriveError("Google Drive is busy. Try again in a moment.");
   if (response.status === 404) throw new GoogleDriveError("That file was moved or deleted.");
   if (reason === "exportSizeLimitExceeded") throw new GoogleDriveError("That Google Sheet is too large to bring in. Download it from Google Drive and choose it from this device.");
+  // Trying again never helps here: the folder or file belongs to someone who has not let this account change it.
+  if (response.status === 403) throw new GoogleDriveError("Google Drive doesn't let you do that. Ask the file's owner for access, or connect another Google account.");
   throw new GoogleDriveError(`${failed} Try again in a moment.`);
 }
 

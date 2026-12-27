@@ -255,8 +255,11 @@ export function openGoogleSave(
           status.append(link);
         } else status.append(saved.name);
       }).catch((error) => {
-        if (needsConnect(error)) learn(false);
-        status.textContent = words(error, "Could not save to Google Drive. Try again.");
+        const connect = needsConnect(error);
+        if (connect) learn(false);
+        // The next pick opens Google's sign-in, so say that.
+        status.textContent = connect ? "Google Drive is not connected. Pick a format again to connect it."
+          : words(error, "Could not save to Google Drive. Try again.");
       }).finally(() => {
         busy = false;
         body.inert = false;

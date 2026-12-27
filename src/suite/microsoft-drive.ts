@@ -356,7 +356,9 @@ export class MicrosoftDrive {
   }
 
   async resolveShareLink(value: string): Promise<DriveItem> {
-    const url = microsoftFileUrl(value.trim(), true);
+    // The person pasted this one, so a wrong link is not Microsoft's doing.
+    let url: URL;
+    try { url = microsoftFileUrl(value.trim(), true); } catch { throw new Error("That isn't a OneDrive or SharePoint link. Copy the link from the file's Share menu."); }
     const share = btoa(String.fromCharCode(...new TextEncoder().encode(url.href)))
       .replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
     return (await this.graph(`/shares/u!${share}/driveItem`, {
