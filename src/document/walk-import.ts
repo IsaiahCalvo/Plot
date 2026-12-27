@@ -9,7 +9,8 @@ import { linksNowhereWords, type PageLanding, placedShape, recordingWords, withW
 import { floorLabel, floorPlanTitle, isPlainFloor, LOWEST_FLOOR, parseFloor } from "./floor-label.ts";
 import { blockWord } from "./block-words.ts";
 import { applyActionsInOneSync, previewAction, type PlotAction, type PlotDocument } from "./model.ts";
-import { underlayToViewport } from "./scale.ts";
+import { scaleLabelOnPaper, underlayToViewport } from "./scale.ts";
+import { LAYER_VIEW_CONES } from "./layers.ts";
 import { largestFittingScale, printedScaleLabel } from "./printed-scale.ts";
 import { pageFraction } from "./kvjob.ts";
 import { ARCH_D_HEIGHT_IN, ARCH_D_WIDTH_IN } from "./pdf-write.ts";
@@ -44,7 +45,7 @@ export type WalkPage = { readonly pageId?: string; readonly file?: string; reado
   /** The document this page came from, when a whole Project was sent as one file (KAL-1001). */
   readonly job?: { readonly suiteJobId?: string; readonly name?: string };
   /** A Plot page's drawing on its printed page (kvjob.ts `KvjobPagePlan`): brought in without the title block round it. */
-  readonly plan?: { readonly box?: { readonly x?: number; readonly y?: number; readonly width?: number; readonly height?: number }; readonly itemLayers?: readonly unknown[]; readonly markLayers?: readonly unknown[]; readonly notes?: { readonly layer?: unknown; readonly texts?: readonly unknown[] } } };
+  readonly plan?: { readonly box?: { readonly x?: number; readonly y?: number; readonly width?: number; readonly height?: number }; readonly inPerRealIn?: unknown; readonly viewCones?: unknown; readonly itemLayers?: readonly unknown[]; readonly markLayers?: readonly unknown[]; readonly notes?: { readonly layer?: unknown; readonly texts?: readonly unknown[] } } };
 export type WalkItem = IncomingFieldEvidence & { readonly suiteId?: string; readonly tag?: string; readonly library?: { readonly categoryEntryId?: string; readonly typeEntryId?: string; readonly categoryName?: string; readonly typeName?: string; readonly aliases?: readonly unknown[] }; readonly pageId?: string; readonly position?: Fraction; readonly building?: string; readonly wing?: string; readonly floor?: string | number; readonly location?: string; readonly mediaIds?: readonly string[]; readonly source?: Source };
 export type WalkPackage = { readonly format?: string; readonly version?: number; readonly sourceApp?: string; readonly exportedAt?: string; readonly job?: { readonly name?: string; readonly suiteJobId?: string; readonly note?: string }; readonly pages?: readonly WalkPage[]; readonly items?: readonly WalkItem[]; readonly closets?: readonly WalkClosetNode[]; readonly annotations?: readonly unknown[]; readonly media?: readonly WalkMedia[]; readonly notes?: readonly unknown[] };
 export type WalkFile = { readonly pkg: WalkPackage; readonly files: Readonly<Record<string, Uint8Array>> };
@@ -307,6 +308,16 @@ async function printedPlaceAt(document: PlotDocument, sheet: Sheet, read: { read
   return fit ? { native, target: fit.paperInPerWorldIn, label: fit.label } : null;
 }
 
+/** The Drawing Scale a Plot page had, with the drawing as big in the Viewport as a fit makes it: the size it had there. */
+function plotPlaceAt(document: PlotDocument, sheet: Sheet, read: { readonly width: number; readonly height: number }, page: WalkPage): { native: number; target: number; label: string } | null {
+  const native = page.plan?.inPerRealIn;
+  // A page cut from the whole sheet only: the title block round an older page's plan would throw the size off.
+  if (typeof native !== "number" || !(native > 0) || !Number.isFinite(native) || !planBox(page, "plot")) return null;
+  const view = viewportBoxInches(sheet);
+  const target = native * Math.min((view.w * 72) / read.width, (view.h * 72) / read.height);
+  return { native, target, label: scaleLabelOnPaper(target, document.printPaper === "ansiB" ? "half" : "arch-d") };
+}
+
 /**
  * What importing this walk would do to the job, and the steps that do it. Nothing is written: the steps go to the
  * job as one undo step (applySteps on the command line, applyBatchWithHistory on the desk).
@@ -431,9 +442,10 @@ export async function planWalkImport(document: PlotDocument, walk: WalkFile, pic
       if (short !== building && !known) notes.push(`"${building}" is over ${BUILDING_MAX} letters, so Plot calls that building "${short}".`);
       pageStep({ type: "setSheetBuilding", sheetId: made.id, building: short });
     }
-    const atScale = walk.pkg.sourceApp === "plot" || !options.scaleNotes ? null : await printedPlaceAt(document, made, read, () => options.scaleNotes!(read.bytes, clean(page.pageId) || String(index)));
-    if (atScale) scaled.push(`${drawingNumber(made.id)} at ${printedScaleLabel(atScale.native)}`);
+    const atScale = walk.pkg.sourceApp === "plot" ? plotPlaceAt(document, made, read, page) : !options.scaleNotes ? null : await printedPlaceAt(document, made, read, () => options.scaleNotes!(read.bytes, clean(page.pageId) || String(index)));
+    if (atScale && walk.pkg.sourceApp !== "plot") scaled.push(`${drawingNumber(made.id)} at ${printedScaleLabel(atScale.native)}`);
     pageStep({ type: "placeUnderlay", sheetId: made.id, fileName: fileName(page, clean(page.pageId) || `Page ${index + 1}`), mimeType: "application/pdf", bytesBase64: encodeUnderlayBytes(read.bytes), page: 1, pageCount: 1, sourceWidth: read.width, sourceHeight: read.height, measured: false, ...(atScale ? { printed: atScale.native, placeAt: atScale } : {}) });
+    if (walk.pkg.sourceApp === "plot" && typeof page.plan?.viewCones === "boolean") pageStep({ type: "setSheetLayerHidden", sheetId: made.id, layerId: LAYER_VIEW_CONES, hidden: !page.plan.viewCones });
     const importedFloorLabel = typeof page.floor === "string" && floorWords
       && (floor === null || (/[a-z]/i.test(floorWords) && floorWords.toLowerCase() !== floorCode.toLowerCase()))
       ? floorWords : undefined;

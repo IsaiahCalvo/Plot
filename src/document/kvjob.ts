@@ -2,7 +2,7 @@ import { strToU8, zipSync } from "fflate";
 import { PDFDocument } from "pdf-lib";
 import { deviceSuiteId, isJobMediaPath, findBlock, findCategory, type Device, type FieldEvidence, type JobAttachment } from "./device.ts";
 import type { KvjobMarkup } from "./field-changes.ts";
-import { deviceInkLayer, LAYER_FIELD_MARKS } from "./layers.ts";
+import { deviceInkLayer, isLayerHidden, LAYER_FIELD_MARKS, LAYER_VIEW_CONES } from "./layers.ts";
 import type { Shape } from "./shapes.ts";
 import { decodeUnderlayBytes } from "./underlay.ts";
 import { floorAreaAt } from "./floor-areas.ts";
@@ -36,7 +36,12 @@ export type KvjobPage = { readonly pageId: string; readonly file: string; readon
  * page PDF's layers whose ink the package's items and marks draw again, all of it. `notes` is the
  * Keynotes box: the new Page writes the usual ones itself, so the picture's go off when they say the same.
  */
-export type KvjobPagePlan = { readonly box: { readonly x: number; readonly y: number; readonly width: number; readonly height: number }; readonly itemLayers?: readonly string[]; readonly markLayers?: readonly string[]; readonly notes?: { readonly layer: string; readonly texts: readonly string[] } };
+export type KvjobPagePlan = { readonly box: { readonly x: number; readonly y: number; readonly width: number; readonly height: number }; 
+  /** The Drawing Scale as this page prints it: inches on the page's own PDF for each real inch. None when the plan has no scale. */
+  readonly inPerRealIn?: number;
+  /** Whether the plan shows its cameras' view cones, which start hidden and turn on with the first camera. */
+  readonly viewCones?: boolean;
+  readonly itemLayers?: readonly string[]; readonly markLayers?: readonly string[]; readonly notes?: { readonly layer: string; readonly texts: readonly string[] } };
 export type KvjobLibrary = { readonly categoryEntryId?: string; readonly typeEntryId?: string; readonly categoryName: string; readonly typeName?: string;
   /** What the walk called this Category, when Plot calls it something else: Survey matches its Template by either. */
   readonly aliases?: readonly string[] };
@@ -76,6 +81,9 @@ export type KvjobPackage = {
   readonly annotations: readonly KvjobAnnotation[];
   readonly media: readonly KvjobMedia[];
 };
+
+/** How big an inch of the layout prints on a page of this size: an 11x17 set shrinks it. */
+const printedPerPaper = (widthPt: number, heightPt: number): number => Math.min(widthPt / (ARCH_D_WIDTH_IN * PT_PER_IN), heightPt / (ARCH_D_HEIGHT_IN * PT_PER_IN));
 
 /** Where a paper point on the layout (Arch D inches) lands on a page of this size, 0 to 1 from the top left. */
 export function pageFraction(paper: { readonly xIn: number; readonly yIn: number }, widthPt: number, heightPt: number): { x: number; y: number } {
@@ -224,7 +232,7 @@ export function kvjobPackage(document: PlotDocument, printed: readonly { readonl
 
 /** The plan's frame on its printed page, and the layers whose every symbol or mark goes out as an item or a mark. */
 function pagePlan(document: PlotDocument, sheet: Sheet, page: KvjobPage, exported: ReadonlySet<string>, annotations: readonly KvjobAnnotation[]): KvjobPagePlan {
-  const { frame } = sheetViewports(sheet)[0]!;
+  const { frame, paperInPerWorldIn: scale } = sheetViewports(sheet)[0]!;
   const from = pageFraction(frame, page.widthPt, page.heightPt);
   const to = pageFraction({ xIn: frame.xIn + frame.widthIn, yIn: frame.yIn + frame.heightIn }, page.widthPt, page.heightPt);
   const nameOf = (id: string) => document.layers.find((layer) => layer.id === id)?.name;
@@ -244,6 +252,8 @@ function pagePlan(document: PlotDocument, sheet: Sheet, page: KvjobPage, exporte
   const notesLayer = notes && !sheet.shapes.some((shape) => shape.layerId === notes.layerId) ? nameOf(notes.layerId) : undefined;
   return {
     box: { x: from.x, y: from.y, width: to.x - from.x, height: to.y - from.y },
+    ...(scale ? { inPerRealIn: scale * printedPerPaper(page.widthPt, page.heightPt) } : {}),
+    viewCones: !isLayerHidden(sheet.layerStates, LAYER_VIEW_CONES),
     ...(itemLayers.length ? { itemLayers } : {}),
     ...(markLayer ? { markLayers: [markLayer] } : {}),
     ...(notes && notesLayer ? { notes: { layer: notesLayer, texts: notes.notes.map((note) => note.text) } } : {}),
