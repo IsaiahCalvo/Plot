@@ -8082,11 +8082,23 @@ function downloadBytes(bytes: Uint8Array, fileName: string, type: string): void 
   window.setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
+/** The job with each blank Location filled from the plan's own room names, as every printed page reads it. */
+async function withPrintedRooms(current: PlotDocument): Promise<PlotDocument> {
+  const rooms = await roomsForBlankLocations(current).catch(() => []);
+  return withLockedCopies(withRoomsFilled(current, rooms), (copy) => withRoomsFilled(copy, rooms));
+}
+
+/** The whole set as a Visio drawing, page for page as the PDF prints it. */
+async function visioExportBytes(current: PlotDocument): Promise<Uint8Array> {
+  const filled = await withPrintedRooms(current);
+  await Promise.all([vendorArtReady(), loadArt()]);
+  return exportVisio(filled, { onProgress: (done, total) => sayIssueStep(done < total ? `Page ${done + 1} of ${total}…` : "Putting the plans in…") });
+}
+
 /** Use the issued set for both local and Microsoft PDF and PowerPoint exports. */
 async function makePrintExport(current: PlotDocument, format: "pdf" | "pptx", choice: ExportChoice = { mode: "flattened", scope: { kind: "all" } }, say: (words: string) => Promise<void> = sayIssueStep): Promise<Uint8Array> {
   await say("Reading the plans…");
-  const rooms = await roomsForBlankLocations(current).catch(() => []);
-  const filled = withLockedCopies(withRoomsFilled(current, rooms), (copy) => withRoomsFilled(copy, rooms));
+  const filled = await withPrintedRooms(current);
   const printed = choice.mode === "plain" ? withoutMarks(filled) : filled;
   await Promise.all([vendorArtReady(), loadArt()]);
   const { scope } = choice;
@@ -8121,7 +8133,7 @@ function saveToMicrosoft(error?: string): void {
         if (!sheet) throw new Error("Open a drawing to export CAD.");
         bytes = new TextEncoder().encode(pageDxf(current, sheet).text);
       } else if (format === "vsdx") {
-        bytes = exportVisio(current);
+        bytes = await visioExportBytes(current);
       } else if (format === "xlsx") {
         bytes = await scheduleExportBytes(current);
       } else {
@@ -8153,7 +8165,7 @@ function saveToGoogle(): void {
       if (!sheet) throw new Error("Open a drawing to export CAD.");
       bytes = new TextEncoder().encode(pageDxf(current, sheet).text);
     } else if (format === "vsdx") {
-      bytes = exportVisio(current);
+      bytes = await visioExportBytes(current);
     } else if (format === "xlsx") {
       bytes = await scheduleExportBytes(current);
     } else {
@@ -8435,7 +8447,7 @@ async function exportProject(format: ExportFormat): Promise<void> {
       setStatus("Saved a backup.");
       return;
     }
-    downloadBytes(exportVisio(current), file, cloudFormats[format][1]);
+    downloadBytes(await visioExportBytes(current), file, cloudFormats[format][1]);
     setStatus(`Exported ${file}`);
   } catch (error) {
     setStatus(error instanceof Error ? error.message : "Plot couldn’t export the project.", "error");
