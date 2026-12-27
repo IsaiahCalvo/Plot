@@ -188,6 +188,7 @@ export function drawEnlargedPlans(page: PdfPageBuilder, document: DeviceDocument
     // This view's own Layer opacities (Rayon's view overrides) for its plan and Devices, then the page's back.
     const pageFades = page.layerFades;
     page.layerFades = viewFades(pageFades, vp.layerOpacity);
+    page.partView = vp.id;
     page.save();
     framePath(page, vp, "W n");
     const words = wordsAtPaperSize(seen, vp.k);
@@ -209,6 +210,7 @@ export function drawEnlargedPlans(page: PdfPageBuilder, document: DeviceDocument
     // No Shapes: the frame's tags step off nothing but each other.
     if (devices.length > 0) drawDevices(page, { ...document, devices }, { ...seen, shapes: [], pathways: [] });
     page.restore();
+    page.partView = "";
     page.layerFades = pageFades;
     page.save();
     page.strokeRgb("#111111").lineWidthIn(EDGE_IN).dashIn([]);

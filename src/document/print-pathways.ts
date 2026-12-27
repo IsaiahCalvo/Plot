@@ -64,7 +64,7 @@ export function drawPathways(page: PdfPageBuilder, document: { readonly layers?:
   // Each route is drawn on its own Layer, so a reader can switch Pathways off (pdf-layers.ts).
   const layerOf = new Map((sheet.pathways ?? []).map((pathway) => [pathway.id, pathway.layerId]));
   const onLayer = (drawing: { readonly id: string }, paint: () => void): void => {
-    page.inLayer(layerOf.get(drawing.id), paint);
+    page.part("pathway", drawing.id, () => page.inLayer(layerOf.get(drawing.id), paint));
   };
   page.save().strokeRgb(color).fillRgb(color);
   page.raw("0 J 1 j");

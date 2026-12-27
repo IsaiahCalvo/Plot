@@ -60,6 +60,9 @@ export async function sweepBrowser({ url, recycleEvery = 40, viewport = { width:
         await page.waitForTimeout(1000).catch(() => {});
       }
     }
+    // Since the suite Home (KAL-917) the site opens on Documents, not on the sample: open it as he would.
+    await page.waitForSelector("html[data-booted]", { state: "attached", timeout: 60000 });
+    if (!(await page.locator(".app.has-project").count())) await page.getByText("Sample School", { exact: true }).first().dblclick();
     await page.waitForSelector(".app.has-project", { timeout: 60000 });
     await page.waitForTimeout(1200);
     return page;

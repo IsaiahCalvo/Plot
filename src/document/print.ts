@@ -53,6 +53,7 @@ import {
   PdfPageBuilder,
   writeArchDPdf,
   n,
+  type PdfPageContent,
 } from "./pdf-write.ts";
 import { validatePlotName } from "./names.ts";
 import { pdfMarksOf } from "./pdf-mark-annots.ts";
@@ -516,8 +517,9 @@ export function madeContentOps(document: PrintDocument, sheet: Sheet): string | 
   return drawMadeContent(page, document, sheet) ? page.build().operators : null;
 }
 
-function renderSheetPage(document: PrintDocument, sheet: Sheet, pdfSource: PdfUnderlaySource | null, planText: readonly PlanTextBox[], draft = false): BuiltSheetPage {
+function renderSheetPage(document: PrintDocument, sheet: Sheet, pdfSource: PdfUnderlaySource | null, planText: readonly PlanTextBox[], draft = false, marksParts = false): BuiltSheetPage {
   const page = new PdfPageBuilder();
+  page.marksParts = marksParts;
   page.layerFades = layerFades(document.layers);
   let use: PdfUnderlayUse | null = null;
   drawTitleBlock(page, document, sheet, draft);
@@ -567,7 +569,7 @@ function renderSheetPage(document: PrintDocument, sheet: Sheet, pdfSource: PdfUn
     clipToViewport(page, sheet);
     // The plan's Layer opacity goes into its white wash (washUnderlay), not round it.
     page.inLayer(sheet.viewport.underlay?.layerId, () => {
-      use = drawUnderlay(page, sheet, pdfSource);
+      use = page.planPicture(() => drawUnderlay(page, sheet, pdfSource));
     }, { fade: 1 });
     if (use && drawCustomerMarks(page, sheet, pdfSource)) use = { ...(use as PdfUnderlayUse), marks: true };
     // Wipeouts hide the picture, and only the picture (wipeout.ts).
@@ -593,7 +595,7 @@ function renderSheetPage(document: PrintDocument, sheet: Sheet, pdfSource: PdfUn
     // Enlarged closet plans (G14): zoomed frames of the same plan, over it.
     // Each added view draws the plan with the same code, through its own transform (docs/ui/viewports/DESIGN.md).
     const planIn = (marks: boolean): DrawPlanContent => (inner, seen) => {
-      inner.inLayer(seen.viewport.underlay?.layerId, () => drawUnderlay(inner, seen, use ? pdfSource : null), { fade: 1 });
+      inner.inLayer(seen.viewport.underlay?.layerId, () => inner.planPicture(() => drawUnderlay(inner, seen, use ? pdfSource : null)), { fade: 1 });
       if (use && marks) drawCustomerMarks(inner, seen, pdfSource);
       drawShapes(inner, seen, "strokes", planText, document.devices);
       drawPathways(inner, document, seen, runsLeavingFloor(document, seen));
@@ -755,6 +757,20 @@ export async function renderPreviewPdf(document: PrintDocument, sheetId: string)
   return renderSheetsPdf(document, [sheet], false);
 }
 
+/** Every page of the set as it prints, with its Devices, pathways and floor plans marked: what the Visio file is made from (visio-export.ts). */
+export type MarkedPage = { readonly sheet: Sheet; readonly page: PdfPageContent; readonly use: PdfUnderlayUse | null };
+
+export async function markedPages(document: PrintDocument, onProgress?: IssueProgress): Promise<MarkedPage[]> {
+  const { sheets, built } = await drawSheets(document, sheetsForIssue(document), false, onProgress, false, true);
+  return built.map((item, index) => ({ sheet: sheets[index]!, ...item }));
+}
+
+/** Pages with nothing but the given pictures, on the drawing canvas, one page each: Visio's pictures are made from it. */
+export async function picturePagesPdf(pages: readonly { readonly page: PdfPageContent; readonly use: PdfUnderlayUse | null }[]): Promise<Uint8Array> {
+  const bytes = await writeArchDPdf(pages.map((item) => item.page), { pages: pages.map((_, index) => ({ label: String(index + 1), title: "Picture" })), title: "Pictures" });
+  return attachPdfUnderlays(bytes, pages.map((item) => item.use));
+}
+
 /**
  * One Page for the whole set view's picture (src/sheet/set-pictures.ts). `mark` changes when what the
  * Page draws changes, so an edit elsewhere in the job never draws this Page's picture again; `write`
@@ -801,7 +817,7 @@ async function renderSheetsPdf(document: PrintDocument, given: readonly Sheet[],
   return writeSheets(document, sheets, built, draft);
 }
 
-async function drawSheets(document: PrintDocument, given: readonly Sheet[], draft: boolean, onProgress?: IssueProgress, asOnDesk = false): Promise<{ sheets: readonly Sheet[]; built: BuiltSheetPage[] }> {
+async function drawSheets(document: PrintDocument, given: readonly Sheet[], draft: boolean, onProgress?: IssueProgress, asOnDesk = false, marksParts = false): Promise<{ sheets: readonly Sheet[]; built: BuiltSheetPage[] }> {
   // A Don't print Layer is on the desk only: every page goes out with it hidden (layer-print.ts).
   const sheets = asOnDesk ? given : given.map((sheet) => sheetAsPrinted(sheet, document.layers));
   const sources = await loadPdfUnderlays(sheets);
@@ -812,7 +828,7 @@ async function drawSheets(document: PrintDocument, given: readonly Sheet[], draf
   const built: BuiltSheetPage[] = [];
   for (const [index, sheet] of sheets.entries()) {
     if (onProgress) await onProgress(index, sheets.length);
-    built.push(renderSheetPage(document, sheet, sources.get(sheet.id) ?? null, words[index] ?? [], draft));
+    built.push(renderSheetPage(document, sheet, sources.get(sheet.id) ?? null, words[index] ?? [], draft, marksParts));
   }
   return { sheets, built };
 }
