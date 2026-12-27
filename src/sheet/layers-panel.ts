@@ -1,3 +1,4 @@
+import { windowKey } from "../shell/keymap.ts";
 import { keepKeysOn } from "../shell/keep-keys.ts";
 import "../styles/workflow.css";
 import { isBuiltinLayer, isLayerHidden, isLayerLocked, isLayerNoPrint, layerColor, layerHint, layerStateOf, LAYER_ACP, LAYER_BUTTONS, LAYER_CAMERAS, LAYER_CLOCKS, LAYER_DATA, LAYER_DOORS, LAYER_INTERCOMS, LAYER_INTRUSION, LAYER_LENS, LAYER_MOTIONS, LAYER_PAGING, LAYER_RADIOS, LAYER_SENSORS, LAYER_SOLAR, LAYER_SWITCHES, LAYER_WAPS } from "../document/layers.ts";
@@ -203,7 +204,7 @@ export function startRename(row: HTMLElement, onRename: (layerId: string, name: 
       key.stopPropagation();
       finish(false);
     }
-    key.stopPropagation();
+    if (!windowKey(key)) key.stopPropagation();
   });
   field.addEventListener("blur", () => finish(true));
 }

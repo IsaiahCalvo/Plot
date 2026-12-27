@@ -6,6 +6,8 @@ import { STRIP_FIELD_ORDER, fieldSpec, parseRevisionFieldName } from "./title-bl
 import { liveCardCamera } from "./title-block-expand-gestures.ts";
 import { JOB_NUMBER, dropEmptyJobLine, ensureJobLine, markJobLine } from "./title-block-job-line.ts";
 import { jobNumberProblem } from "../document/title-block-fit.ts";
+import { matchesShortcut, windowKey } from "../shell/keymap.ts";
+import { untilHeActs } from "../shell/keep-keys.ts";
 import { guardedPaste, sayAtField } from "../shell/field-guard.ts";
 import { explainComputedCell, forRecordWords } from "./title-block-computed.ts";
 
@@ -330,8 +332,36 @@ function onKeyDown(event: KeyboardEvent): void {
     leaveTitleBlockMode();
     return;
   }
+  // The zoom keys, Save, Print and Search are the window's, from here too.
+  if (windowKey(event)) {
+    if (matchesShortcut(event, "save")) keepCaretThroughSave(el);
+    return;
+  }
   // Tool letters, Space-pan and the desk's own Ctrl+Z are not for a field.
   event.stopPropagation();
+}
+
+/** Ctrl+S repaints the strip he types in: the caret goes back where it was, so his next letter lands there. */
+function keepCaretThroughSave(el: HTMLElement): void {
+  const root = el.closest<HTMLElement>(STRIP_SELECTOR);
+  const selection = window.getSelection();
+  if (!root || !selection?.rangeCount) return;
+  const before = selection.getRangeAt(0).cloneRange();
+  before.setStart(el, 0);
+  const caret = before.toString().length;
+  const where = `${root.closest(".tb-expand") ? ".tb-expand " : ""}[data-field="${CSS.escape(el.dataset.field ?? "")}"]`;
+  const token = untilHeActs();
+  const watch = (frames: number): void => {
+    if (!token.on || frames === 0) return;
+    const active = document.activeElement;
+    if (!active || active === document.body || active.matches("[data-desk]")) {
+      const field = [...document.querySelectorAll<HTMLElement>(where)].find((each) => each.isContentEditable);
+      field?.focus({ preventScroll: true });
+      if (field) placeCaret(field, caret);
+    }
+    requestAnimationFrame(() => watch(frames - 1));
+  };
+  requestAnimationFrame(() => watch(90));
 }
 
 function stepField(from: HTMLElement, direction: 1 | -1): void {

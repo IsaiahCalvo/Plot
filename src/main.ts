@@ -11831,10 +11831,6 @@ function typeAnywhere(event: KeyboardEvent): boolean {
 
 /** Survey's keys for full screen, the tab beside this one and Measure. True when the press was one of them. */
 function suiteKey(event: KeyboardEvent): boolean {
-  if (matchesShortcut(event, "full-screen")) {
-    void toggleFullScreen();
-    return true;
-  }
   const step = matchesShortcut(event, "next-tab") ? 1 : matchesShortcut(event, "prev-tab") ? -1 : 0;
   if (step !== 0) {
     if (modalShown()) return false;
@@ -12232,15 +12228,21 @@ function bindGlobalKeys(): void {
         return;
       }
     }
+    // Search and Full screen work from a field too: let through, Ctrl+K is the browser's own search (KAL-1016).
+    if (matchesShortcut(event, "command-line") && !event.defaultPrevented) {
+      event.preventDefault();
+      if (!modalShown() && !chromeState().commandLine.open) openCommandLine();
+      return;
+    }
+    if (matchesShortcut(event, "full-screen")) {
+      event.preventDefault();
+      void toggleFullScreen();
+      return;
+    }
     if (event.target instanceof HTMLInputElement || event.target instanceof HTMLTextAreaElement || event.target instanceof HTMLSelectElement) {
       return;
     }
     if (isTextEntryTarget(event.target)) {
-      return;
-    }
-    if (matchesShortcut(event, "command-line")) {
-      event.preventDefault();
-      openCommandLine();
       return;
     }
     if (suiteKey(event)) {

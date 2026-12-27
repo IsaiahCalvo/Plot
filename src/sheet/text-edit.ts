@@ -1,5 +1,5 @@
 import { icon } from "../shell/icons.ts";
-import { viewKey } from "../shell/keymap.ts";
+import { matchesShortcut, windowKey } from "../shell/keymap.ts";
 import { PX_PER_IN } from "./camera.ts";
 import { paintedScale } from "./viewport-camera.ts";
 
@@ -171,7 +171,11 @@ function onOutside(event: PointerEvent): void {
 
 function onKey(event: KeyboardEvent): void {
   // Ctrl+0, 1, 2 and Ctrl +/- type nothing: they go on to the view, and the open box follows it (KAL-1007).
-  if (viewKey(event)) return;
+  // Save and Print take the words he just typed with them.
+  if (windowKey(event)) {
+    if (matchesShortcut(event, "save") || matchesShortcut(event, "print")) close(true);
+    return;
+  }
   // Every key belongs to the text: no tool letter, Space-pan or desk Ctrl+Z.
   event.stopPropagation();
   // With the text bar beside the box, Tab walks into it, so its controls are reachable by keys.
