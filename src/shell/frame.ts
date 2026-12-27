@@ -38,7 +38,9 @@ import { opensStencil } from "./stencil-open.ts";
 
 /**
  * The left panel starts closed, as Rayon's does, except that a new, empty
- * plan Sheet opens the Stencil once: that Sheet's first job is Devices.
+ * plan Sheet opens the Stencil once: that Sheet's first job is Devices. Once
+ * he has opened or shut a panel himself, his choice stands: shut, it came back
+ * on every empty Sheet he turned to (owner 2026-12-27).
  */
 function autoOpenStencil(document: PlotDocument, sheet: Sheet | null): void {
   const state = chromeState();
@@ -46,7 +48,7 @@ function autoOpenStencil(document: PlotDocument, sheet: Sheet | null): void {
     return;
   }
   setChromeState({ autoOpenedFor: sheet.id });
-  if (opensStencil(document, sheet) && state.leftPanel === null) {
+  if (opensStencil(document, sheet) && state.leftPanel === null && !state.leftPanelChosen) {
     setChromeState({ leftPanel: "stencil", lastLeftPanel: "stencil" });
   }
 }

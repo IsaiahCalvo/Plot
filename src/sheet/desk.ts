@@ -1487,7 +1487,9 @@ export function bindDesk(input: {
   const visibleSize = () => `${desk.clientWidth - deskInset.left - deskInset.right}x${desk.clientHeight - deskInset.bottom}`;
   /** Remember which paper point sits in the middle of the view, for `recenter`. */
   const noteCenter = (): void => {
-    if (!started || !desk.isConnected || input.focus === "viewport" || desk.clientWidth <= 0) {
+    // Held (a panel's glide), the spot he was looking at is the one from before it: read part way, off a desk
+    // already narrower than the paper was placed for, a zoomed-in page swung back and forth (2026-12-27).
+    if (!started || !desk.isConnected || input.focus === "viewport" || desk.clientWidth <= 0 || fitsHeld) {
       return;
     }
     const d = desk.getBoundingClientRect();
@@ -1656,6 +1658,27 @@ export function bindDesk(input: {
       // No hold or glide from the old fit: the desk is a new size, and the paper is fitted to it.
       fitHolds.delete(sheet.id);
       api.refit();
+    };
+    return true;
+  };
+
+  /** One frame of a hold at a zoom he chose: the spot in the middle of his view stays there, by a transform. */
+  const heldPanFrame = (): boolean => {
+    const saved = viewCenters.get(sheet.id);
+    if (!paperSlot || !desk.isConnected || desk.clientWidth <= 0 || !saved || Math.abs(saved.zoom - camera.zoom) > 1e-9) return false;
+    // Only the sides moved: a dock at the bottom has its own rule (recenter).
+    if (!saved.rect || saved.rect.height !== desk.clientHeight) return false;
+    const box = desk.getBoundingClientRect();
+    const at = paperSlot.getBoundingClientRect();
+    if (!endHeldFit) heldShift = { x: 0, y: 0 };
+    heldShift = { x: box.left + visibleCenter().x - saved.xIn * camera.zoom * PX_PER_IN - (at.left - heldShift.x), y: 0 };
+    paperSlot.style.transition = "none";
+    paperSlot.style.transform = `translate(${heldShift.x}px, 0px)`;
+    endHeldFit = () => {
+      paperSlot.style.transform = "";
+      paperSlot.style.transition = "";
+      heldShift = { x: 0, y: 0 };
+      if (desk.isConnected) api.refit();
     };
     return true;
   };
@@ -2293,6 +2316,11 @@ export function bindDesk(input: {
       if (!started) {
         return;
       }
+      // The whole set moves its pages by picture while a panel's edge moves, and this desk is out of sight:
+      // laying its Sheet out on every frame would only slow the glide.
+      if (fitsHeld && deskPin) {
+        return;
+      }
       if (pinned()) {
         return;
       }
@@ -2303,6 +2331,7 @@ export function bindDesk(input: {
       // The canvas changed size under him; the fit that follows is Plot's, so no bar blinks up,
       // not even on the scroll event it fires a moment later (Schedule dock open, 2026-10-21).
       if (fitsHeld && camera.fitted && !layoutMoved(sheet.id) && input.focus !== "titleBlock" && heldFitFrame()) return;
+      if (fitsHeld && !camera.fitted && !layoutMoved(sheet.id) && !isPhoneViewport() && heldPanFrame()) return;
       quietBars = true;
       bars?.hush();
       try {
@@ -2387,7 +2416,7 @@ export function bindDesk(input: {
       // browser pulled the scroll in to fit the old margin. That is not his
       // scroll: Fit stays Fit, and the refit puts the paper back. Reading it as
       // his left the sheet tiny at the top after a table closed (2026-10-21).
-      if (desk.clientWidth !== sizedFor.width || desk.clientHeight !== sizedFor.height) {
+      if (desk.clientWidth !== sizedFor.width || desk.clientHeight !== sizedFor.height || fitsHeld) {
         return;
       }
       // A scroll he made (not the camera putting itself back) leaves Fit.
@@ -2662,6 +2691,15 @@ export function bindDesk(input: {
     // kept the whole desk's fit and the tool bar stood on its bottom edge (walk at 1280x800, 2026-11-10).
     if (was.bottom !== deskInset.bottom || was.down !== deskInset.down) fitHolds.delete(sheet.id);
     api.refit();
+  }, { signal: lifetime.signal });
+
+  // The chrome is read once at a glide's end width before the glide starts (pane-slide.ts), and the browser
+  // pulls the scroll in to that wider desk: at 1280 the page leapt 44px, then lost its fit and stayed small
+  // on the empty canvas after the panel shut (2026-12-27). The scroll goes back as the hold starts.
+  window.addEventListener("plot:hold-desk-fits", (event) => {
+    if (!started || !desk.isConnected || !(event as CustomEvent<unknown>).detail || pinned()) return;
+    if (Math.abs(desk.scrollLeft - camera.scrollLeft) >= 1) desk.scrollLeft = camera.scrollLeft;
+    if (Math.abs(desk.scrollTop - camera.scrollTop) >= 1) desk.scrollTop = camera.scrollTop;
   }, { signal: lifetime.signal });
 
   const onDeviceCardClosed = (): void => {

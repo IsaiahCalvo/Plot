@@ -6,6 +6,8 @@
 .icon-rail {
   /* The band under an open panel: a 24px picture, 8px over and under, a line. */
   --rail-band: 41px;
+  /* What History and your picture take at the foot with no panel open: a line, 10px, 28, 10, 24, 8. */
+  --rail-account: 81px;
 }
 
 /* The panels' buttons. In a short window they close up, then scroll; the foot
@@ -45,7 +47,8 @@
   flex-direction: column;
   align-items: center;
   gap: 10px;
-  padding: 10px 0;
+  /* 8 under the picture, as in the band: it holds its spot as a panel opens. */
+  padding: 10px 0 8px;
   border-top: var(--bd-hairline);
 }
 
@@ -127,8 +130,11 @@
 /* --- a panel open: one band across the rail and the panel ------------------ */
 
 @media (min-width: 1280px) {
+  /* The band is shorter than the stack it takes the place of. The rail keeps the stack's room, so
+     no icon over it moves: given the room, the list spread out in a short window and every icon
+     jumped, and Toolbars and Keyboard shortcuts dropped 42px (owner 2026-12-27). */
   .desk-stack:not(.is-phone) .icon-rail:has(+ .left-panel:not([hidden])) {
-    padding-bottom: var(--rail-band);
+    padding-bottom: var(--rail-account);
   }
 
   .desk-stack:not(.is-phone) .icon-rail + .left-panel {

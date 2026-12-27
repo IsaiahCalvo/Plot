@@ -20,10 +20,13 @@ import { boardLooks } from "./board-looks.ts";
 import { gridShowing, looksChanged } from "./view-looks.ts";
 import { gridStepPt, printedPointPx } from "../sheet/page-look.ts";
 import { stepZoom } from "../sheet/camera.ts";
+import { HOLD_FITS_EVENT } from "./panel-resize.ts";
 import {
   BOARD_MIN_ZOOM,
   WHOLE_SET_OFF,
+  camBetween,
   camForPagePlace,
+  camForWidth,
   camToFitAll,
   camToFitAxis,
   camToFitPage,
@@ -45,6 +48,7 @@ import {
   type Cover,
   type PageRect,
   type SectionSpot,
+  type View,
   type WholeSetState,
 } from "./whole-set-layout.ts";
 
@@ -128,6 +132,16 @@ let moveFrame = 0;
 let lastPaint = 0;
 let trailing = 0;
 let deskHeld = false;
+/** The camera a fit made, and how to fit the same thing in another window. A camera he moved is no longer it. */
+let fit: { cam: BoardCam; again: (view: View) => BoardCam | null } | null = null;
+/** The camera from before a side panel took room, to go back to when the panel shuts and he has not moved. */
+let before: { cam: BoardCam; width: number; now: BoardCam } | null = null;
+/** A side panel's edge is moving (panel-resize.ts `HOLD_FITS_EVENT`): the board follows it frame by frame. */
+type Edge = { cam: BoardCam; width: number; to: { cam: BoardCam; width: number } | null; set: BoardCam; frame: number };
+let edge: Edge | null = null;
+/** The desk region the board watches for a change of size. */
+let watched: Element | null = null;
+let regionSizes: ResizeObserver | null = null;
 let insets = { top: -1, right: -1, bottom: -1, left: -1 };
 
 function isPhone(): boolean {
@@ -232,8 +246,14 @@ function gridAspect(): number {
   return Math.max(1, boardBox.width - 96) / Math.max(1, boardBox.height - c.top - c.bottom - 48);
 }
 
+function fitted(again: (view: View) => BoardCam | null): BoardCam | null {
+  const made = again(view());
+  if (made) fit = { cam: made, again };
+  return made;
+}
+
 function fitAllCam(): BoardCam {
-  return camToFitAll(rects, view(), 48, cover());
+  return fitted((size) => camToFitAll(rects, size, 48, cover()))!;
 }
 
 /** What a fit fits: the page he is on, or the pair it stands in. */
@@ -244,11 +264,34 @@ function spreadRect(): PageRect | undefined {
   return rectAround(rects.filter((each) => ids.includes(each.sheetId))) ?? rect;
 }
 
+function fitSpread(size: View): BoardCam | null {
+  const rect = spreadRect();
+  return rect ? camToFitPage(rect, size) : null;
+}
+
+/** The board's camera in a window of another width: the same fit, the one from before the panel, or his own view kept in the middle. */
+function camIn(size: View, from: { cam: BoardCam; width: number }): BoardCam {
+  if (before && before.now === from.cam && Math.abs(before.width - size.width) < 1) return before.cam;
+  if (fit?.cam === from.cam) return fit.again(size) ?? from.cam;
+  const all = rectAround(rects);
+  const old = { width: from.width, height: size.height };
+  const seen = all ? screenRect(all, from.cam) : null;
+  const whole = seen !== null && seen.left >= 0 && seen.left + seen.width <= old.width;
+  return camForWidth((whole ? all : spreadRect()) ?? null, from.cam, old, size);
+}
+
+/** The window is another width now: `next` is the camera there. */
+function takeWidth(from: { cam: BoardCam; width: number }, next: BoardCam): void {
+  const refit = fit?.cam === from.cam ? fit.again : null;
+  before = before?.cam === next ? null : { cam: from.cam, width: from.width, now: next };
+  if (refit) fit = { cam: next, again: refit };
+  cam = next;
+}
+
 /** The camera a layout opens on. A single row or column keeps the page where the desk had it. */
 function openingCam(): BoardCam | null {
   if (state.arrange === "grid" && rects.length > 0) return fitAllCam();
-  const rect = spreadRect();
-  return rect && state.arrange !== "column" ? camToFitPage(rect, view()) : entryCam();
+  return spreadRect() && state.arrange !== "column" ? fitted(fitSpread) : entryCam();
 }
 
 function sheetWords(document: PlotDocument, sheetId: string): string {
@@ -635,9 +678,11 @@ function pinPlace(): { zoom: number; left: number; top: number } | null {
 }
 
 function fitCurrentPage(axis?: "width" | "height"): void {
-  const rect = spreadRect();
-  if (!rect) return;
-  cam = axis ? camToFitAxis(rect, view(), axis, cover()) : camToFitPage(rect, view());
+  if (!spreadRect()) return;
+  cam = fitted((size) => {
+    const rect = spreadRect();
+    return rect && axis ? camToFitAxis(rect, size, axis, cover()) : fitSpread(size);
+  });
   settle();
 }
 
@@ -685,7 +730,8 @@ function settle(): void {
 function rest(): void {
   restTimer = 0;
   const doc = host?.document();
-  if (!doc || !shown || !cam) return;
+  // The edge's own end settles the board.
+  if (!doc || !shown || !cam || edge) return;
   if (deskHeld) {
     restTimer = window.setTimeout(rest, REST_MS);
     return;
@@ -704,6 +750,77 @@ function rest(): void {
     if (!moving && shown && now) wakePages(now);
   }, WAKE_MS);
   for (const sheetId of liveNow) pages.get(sheetId)?.sharpen(doc);
+}
+
+/** The board over the work area, where that is now. */
+function placeBoard(area: DOMRect): void {
+  for (const el of [root!, labels!]) {
+    el.hidden = false;
+    el.style.left = `${area.left}px`;
+    el.style.top = `${area.top}px`;
+    el.style.width = `${area.width}px`;
+    el.style.height = `${area.height}px`;
+  }
+  boardBox = { left: area.left, top: area.top, width: Math.max(1, area.width), height: Math.max(1, area.height) };
+}
+
+/** Where an edge that says how far the desk moves will leave the board. */
+function edgeEnd(from: { cam: BoardCam; width: number }, span: { from: number; to: number }): Edge["to"] {
+  const width = from.width + span.to - span.from;
+  if (!(span.from > 0 && span.to > 0 && width > 1) || Math.abs(width - from.width) < 1) return null;
+  return { cam: camIn({ width, height: boardBox.height }, from), width };
+}
+
+/**
+ * A side panel opens or shuts over 200 ms. The board stood still under it while the desk's page went along
+ * with the desk, so the open page left its place in the set and stood over its neighbor (2026-12-27). Now
+ * every page moves as one, by its picture, and the desk lands on its page when the edge rests.
+ */
+function edgeMoves(span: { from: number; to: number } | null): void {
+  if (!shown || !cam) return;
+  if (edge) {
+    // The Properties panel says first that it moves, then how far.
+    if (span && cam === edge.set) edge.to = edgeEnd(edge, span);
+    return;
+  }
+  window.cancelAnimationFrame(glideFrame);
+  startMove();
+  const start = { cam, width: boardBox.width };
+  // The four insets are of the old window; the desk is out of sight now, so it can have all of it.
+  applyInsets({ top: 0, right: 0, bottom: 0, left: 0 });
+  const mine: Edge = { ...start, to: span ? edgeEnd(start, span) : null, set: cam, frame: 0 };
+  edge = mine;
+  const step = (): void => {
+    if (edge !== mine || !shown) return;
+    const area = workArea();
+    if (area && area.width > 0) {
+      placeBoard(area);
+      // A wheel or a drag on the way takes the camera over; only the window goes on moving.
+      if (cam === mine.set) {
+        const to = mine.to;
+        mine.set = to
+          ? camBetween(start.cam, to.cam, Math.min(1, Math.max(0, (area.width - start.width) / (to.width - start.width))))
+          : camIn(view(), start);
+        cam = mine.set;
+      }
+      placeWorld();
+    }
+    mine.frame = requestAnimationFrame(step);
+  };
+  step();
+}
+
+function edgeRests(): void {
+  const was = edge;
+  edge = null;
+  if (!was) return;
+  cancelAnimationFrame(was.frame);
+  const area = workArea();
+  if (!shown || !area) return;
+  placeBoard(area);
+  if (cam === was.set) takeWidth(was, was.to && Math.abs(was.to.width - boardBox.width) < 1 ? was.to.cam : camIn(view(), was));
+  settle();
+  syncWholeSet();
 }
 
 function shownOnScreen(rect: PageRect): boolean {
@@ -800,6 +917,12 @@ function teardown(): void {
   knownSheet = null;
   askedSheet = null;
   moving = false;
+  if (edge) cancelAnimationFrame(edge.frame);
+  edge = null;
+  fit = null;
+  before = null;
+  regionSizes?.disconnect();
+  watched = null;
   queue = [];
   window.clearTimeout(restTimer);
   window.clearTimeout(followTimer);
@@ -867,6 +990,8 @@ function doSync(force: boolean): void {
     return;
   }
   usePictures(path, doc).setShown(true);
+  // The end of the edge's move draws it (edgeRests).
+  if (edge) return;
   const entering = !shown;
   ensureRoot();
   if (entering) {
@@ -875,14 +1000,16 @@ function doSync(force: boolean): void {
   }
   const area = workArea();
   if (!area) return;
-  for (const el of [root!, labels!]) {
-    el.hidden = false;
-    el.style.left = `${area.left}px`;
-    el.style.top = `${area.top}px`;
-    el.style.width = `${area.width}px`;
-    el.style.height = `${area.height}px`;
+  if (region !== watched && typeof ResizeObserver !== "undefined") {
+    regionSizes ??= new ResizeObserver(() => syncWholeSet());
+    regionSizes.disconnect();
+    regionSizes.observe(region);
+    watched = region;
   }
-  boardBox = { left: area.left, top: area.top, width: Math.max(1, area.width), height: Math.max(1, area.height) };
+  const was = cam && !entering && Math.abs(area.width - boardBox.width) >= 1 ? { cam, width: boardBox.width } : null;
+  placeBoard(area);
+  // A panel that came or went without a glide (Reduce motion), or the window itself.
+  if (was) takeWidth(was, camIn(view(), was));
   const open = host.openSheetId();
   let jumped = false;
   if (open !== knownSheet) {
@@ -1054,6 +1181,11 @@ export function installWholeSet(input: WholeSetHost): void {
   if (installed || typeof window === "undefined") return;
   installed = true;
   window.addEventListener("resize", () => syncWholeSet());
+  window.addEventListener(HOLD_FITS_EVENT, (event) => {
+    const detail = (event as CustomEvent<boolean | { from: number; to: number }>).detail;
+    if (detail) edgeMoves(typeof detail === "object" ? detail : null);
+    else edgeRests();
+  });
   // The wheel and a middle-button or Space drag over the desk move the board,
   // except in Viewport mode, where only the plan moves (AGENTS.md: two cameras).
   window.addEventListener("wheel", (event) => {

@@ -25,6 +25,6 @@ describe("the command bar's right end holds still while the left panel slides", 
   });
 
   it("lets go of the pin when the slide ends", () => {
-    expect(chrome).toContain('if (pinned) for (const name of ["justify-self", "left", "margin-right"]) bar?.style.removeProperty(name);');
+    expect(chrome).toContain('if (pinned) for (const name of ["justify-self", "left", "margin-right", "width", "min-width", "max-width"]) bar?.style.removeProperty(name);');
   });
 });

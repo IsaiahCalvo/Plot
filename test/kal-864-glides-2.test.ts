@@ -50,7 +50,7 @@ describe("panel edges that jump to a new place", () => {
 describe("the left panel's slide", () => {
   it("holds the desk's fits for the slide and moves the tabs and the toast with it by a transform", () => {
     const slide = read("src/shell/pane-slide.ts");
-    expect(slide).toContain("window.dispatchEvent(new CustomEvent(HOLD_FITS_EVENT, { detail: true }));");
+    expect(slide).toContain("window.dispatchEvent(new CustomEvent(HOLD_FITS_EVENT, { detail: known ? { from, to } : true }));");
     expect(slide).toContain("window.dispatchEvent(new CustomEvent(HOLD_FITS_EVENT, { detail: false }));");
     expect(slide).toContain('[".sheet-tabs", width + px("--sp-2")]');
     expect(slide).toContain('[".toast-stack", (width + px("--sp-4")) / 2]');

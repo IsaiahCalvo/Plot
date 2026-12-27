@@ -417,6 +417,29 @@ export function camToShowPage(rect: PageRect, cam: BoardCam, view: View, pad = 2
   return camForPagePlace(rect, cam.zoom, left, pad + LABEL_ROOM * cam.zoom);
 }
 
+/**
+ * The window got wider or narrower (a side panel): the middle of his view stays in the middle. What stood
+ * whole across the old window still stands whole in a narrower one, so the board shrinks about that middle
+ * by just as much as it takes. A page he has zoomed into past the window's sides keeps its zoom.
+ */
+export function camForWidth(kept: PageRect | null, cam: BoardCam, from: View, to: View): BoardCam {
+  let zoom = cam.zoom;
+  if (kept && to.width < from.width) {
+    const s = screenRect(kept, cam);
+    const reach = Math.max(from.width / 2 - s.left, s.left + s.width - from.width / 2);
+    const spare = from.width / 2 - reach;
+    if (reach > 0 && spare >= 0) zoom = clampBoard(cam.zoom * Math.min(1, Math.max(1, to.width / 2 - Math.min(spare, 24)) / reach));
+  }
+  const f = zoom / cam.zoom;
+  return { zoom, x: to.width / 2 - (from.width / 2 - cam.x) * f, y: to.height / 2 - (to.height / 2 - cam.y) * f };
+}
+
+/** Part of the way from one camera to another, for a glide. */
+export function camBetween(from: BoardCam, to: BoardCam, t: number): BoardCam {
+  const mix = (a: number, b: number): number => a + (b - a) * t;
+  return { zoom: mix(from.zoom, to.zoom), x: mix(from.x, to.x), y: mix(from.y, to.y) };
+}
+
 /** The page after or before one, in set order; null past the ends. */
 export function stepPage(rects: readonly PageRect[], from: string | null, direction: 1 | -1): string | null {
   const at = rects.findIndex((rect) => rect.sheetId === from);

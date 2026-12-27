@@ -3621,6 +3621,22 @@ label.dock-btn {
   overflow: visible;
 }
 
+/* The tools beside it have no room for one row (dock-fit.ts): the scale's words go, the zoom stays. */
+#app .desk-stack:not(.is-phone) .bottom-strip.is-tight:not(.is-easing) :is(.scale-word, .scale-zoom-in) {
+  display: none;
+}
+
+/* While its width eases with a panel's slide, the words are cut to the room there is and the zoom holds its spot. */
+#app .desk-stack:not(.is-phone) .bottom-strip.is-easing :is(.strip-scale, .scale-btn, .scale-word) {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+}
+
+#app .desk-stack:not(.is-phone) .bottom-strip.is-easing .scale-word {
+  text-overflow: clip;
+}
+
 #app .desk-stack.bars-large:not(.is-phone) .bottom-strip {
   flex-direction: column;
   align-items: stretch;
@@ -3763,8 +3779,12 @@ label.dock-btn {
 }
 
 .dock.is-fold.is-snug:not(.is-wrap) .dock-sep {
-  flex-basis: 4px;
-  min-width: 4px;
+  flex-basis: 2px;
+  min-width: 2px;
+}
+
+.dock.is-fold.is-snug:not(.is-wrap) {
+  padding-inline: 3px;
 }
 
 .is-narrow #app .dock-caret,

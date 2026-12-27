@@ -1,6 +1,6 @@
 import { DEFAULT_SNAP_KINDS_OFF } from "../document/snap-curves.ts";
 import { isHeadChoice } from "../document/line-ends.ts";
-import { camera, cameraApi, fillSlot, historyFacts, placeBars, repaintApp, repaintDock, selection, setArrowheads, setPlainScale, setSnap, statusFacts, type HeadChoice } from "./contracts.ts";
+import { camera, cameraApi, fillSlot, historyFacts, placeBars, placePanes, repaintApp, repaintDock, selection, setArrowheads, setPlainScale, setSnap, statusFacts, type HeadChoice } from "./contracts.ts";
 import { applyBreakpointClasses, isPhoneWindow, windowBreakpoint, type BreakpointName } from "./layout.ts";
 import { fitRail } from "./rail-fit.ts";
 import { propsBodyShown, propsFold, toggleProps } from "./props-fold.ts";
@@ -948,13 +948,17 @@ function dockRows(dock: Element): string {
 
 /** The tool bar's box on screen at the same moment: its right end is where the slide starts it (#868). */
 let barShown: DOMRect | null = null;
+/** And how wide the strip beside it stands: its scale's words may go as the room narrows (dock-fit.ts). */
+let stripShown = 0;
 
 function noteDockShown(frame: HTMLElement): void {
   const bar = frame.querySelector<HTMLElement>(".region-tool-bar");
   if (bar && typeof requestAnimationFrame === "function") {
     barShown = bar.getBoundingClientRect();
+    stripShown = frame.querySelector<HTMLElement>("[data-bottom-strip]")?.getBoundingClientRect().width ?? 0;
     requestAnimationFrame(() => {
       barShown = null;
+      stripShown = 0;
     });
   }
   const dock = frame.querySelector<HTMLElement>("[data-dock]");
@@ -981,6 +985,13 @@ function crossFadeDock(frame: HTMLElement, dock: HTMLElement, was: DOMRect, ghos
   out.finished.then(done, done);
   window.setTimeout(done, Number(timing.duration ?? 200) + 200);
   dock.animate([{ opacity: 0 }, { opacity: 1 }], timing);
+}
+
+/** The dock and the strip change width for the end: each eases there with the room, and what is in it goes along. */
+function easeWidth(el: HTMLElement | null, was: number, timing: KeyframeAnimationOptions): Animation | null {
+  const now = el?.getBoundingClientRect().width ?? 0;
+  if (!el || typeof el.animate !== "function" || was <= 0 || now <= 0 || Math.abs(was - now) < 1) return null;
+  return el.animate([{ width: `${was}px`, maxWidth: "none" }, { width: `${now}px`, maxWidth: "none" }], timing);
 }
 
 function noteShiftShown(frame: HTMLElement): void {
@@ -1044,6 +1055,8 @@ function watchStripWidth(frame: HTMLElement): void {
       if (frame.style.getPropertyValue("--row-room") !== rowRoom) frame.style.setProperty("--row-room", rowRoom);
     }
     if (frame.style.getPropertyValue("--strip-w") !== `${clear}px`) frame.style.setProperty("--strip-w", `${clear}px`);
+    // The dock's fit wrote the room it tried on the bar (dock-fit.ts): the frame's is the one in use.
+    if (bar?.style.getPropertyValue("--strip-w")) bar.style.removeProperty("--strip-w");
     if (frame.style.getPropertyValue("--dock-lift") !== `${lift}px`) frame.style.setProperty("--dock-lift", `${lift}px`);
     if (frame.style.getPropertyValue("--dock-shift") !== `${shift}px`) {
       noteShiftShown(frame);
@@ -1090,8 +1103,9 @@ if (typeof document !== "undefined") {
     const toolsWas = tools?.getBoundingClientRect();
     const column = frame ? getComputedStyle(frame).getPropertyValue("--w-right-col").trim() : "";
     const desk = frame?.querySelector<HTMLElement>("[data-desk='sheet']");
-    const deskFrom = desk?.clientWidth ?? 0;
     const gliding = glidePropsColumn(frame, fold.open);
+    // Read once the hold is said: the whole set gives the desk its full room there (whole-set.ts `edgeMoves`).
+    const deskFrom = desk?.clientWidth ?? 0;
     if (gliding && frame && column) {
       // The dock's shift off the strip is set for where the glide ends, read there: the chrome is laid
       // out at the end once with no transition. Then the column goes back to where it was and glides
@@ -1100,6 +1114,7 @@ if (typeof document !== "undefined") {
       // than the room (Cad Office at 1280) and took a second leg after the glide.
       frame.style.transition = "none";
       applyChromeState();
+      placePanes.peek()?.();
       // The dock folds or unfolds for the end now, once, not on whichever frame the room passes its width.
       fitDockNow();
       writeBars?.(true);
@@ -1113,6 +1128,7 @@ if (typeof document !== "undefined") {
       if (deskFrom > 0 && deskTo > 0) window.dispatchEvent(new CustomEvent(HOLD_FITS_EVENT, { detail: { from: deskFrom, to: deskTo } }));
       frame.style.setProperty("--w-right-col", column);
       void frame.offsetWidth;
+      placePanes.peek()?.();
       frame.style.removeProperty("transition");
       if (bar && tools && toolsWas && barWas && barWas.width > 0) {
         const barNow = bar.getBoundingClientRect();
@@ -1138,6 +1154,7 @@ if (typeof document !== "undefined") {
 }
 
 let propsGlideTimer: number | undefined;
+let endPropsGlide: ((event: TransitionEvent) => void) | null = null;
 
 /**
  * The left panel slides in or out (pane-slide.ts), and the room the dock is centred in grows or
@@ -1155,7 +1172,9 @@ export function holdBarsForPanelSlide(frame: HTMLElement, opening: boolean, timi
   const was = shiftShown ?? shiftNow();
   const dockWas = dockShown;
   const barWas = barShown;
+  const stripWas = stripShown;
   frame.classList.add("is-left-sliding");
+  placePanes.peek()?.();
   // The dock folds or unfolds for the end now, once, not on whichever frame the room passes its width.
   fitDockNow();
   const dock = frame.querySelector<HTMLElement>("[data-dock]");
@@ -1178,16 +1197,30 @@ export function holdBarsForPanelSlide(frame: HTMLElement, opening: boolean, timi
     bar.style.marginRight = `${bar.getBoundingClientRect().right - endBox.right}px`;
     // From its right end on screen, when it was read before anything moved.
     if (barWas && barWas.width > 0) by = barWas.right - endBox.right;
+    // The tools stand in the middle of the bar, which is wider than they are where there is room: their own
+    // middle is what must start where it stood, or they leapt 38px as a panel shut (2026-12-27).
+    const tools = dock?.getBoundingClientRect();
+    if (dock && tools && tools.width > 0 && dockWas && dockWas.rect.width > 0 && dockRows(dock) === dockWas.rows) {
+      by = dockWas.rect.left + dockWas.rect.width / 2 - (tools.left + tools.width / 2);
+      // And the bar keeps its end width all the way, or that middle moves again as the room lets it out.
+      Object.assign(bar.style, { width: `${endBox.width}px`, minWidth: "0px", maxWidth: "none" });
+    }
   }
   const ride = bar && Math.abs(by) >= 1 && typeof bar.animate === "function" ? bar.animate([{ transform: `translateX(${by}px)` }, { transform: "translateX(0)" }], timing) : null;
+  const strip = frame.querySelector<HTMLElement>("[data-bottom-strip]");
+  const eased = [easeWidth(strip, stripWas, timing), dock && dockWas && dockRows(dock) === dockWas.rows ? easeWidth(dock, dockWas.rect.width, timing) : null];
+  // Part way, the scale's words are cut to the room there is, both ways (chrome.css `.is-easing`).
+  if (eased[0]) strip?.classList.add("is-easing");
   let held = true;
   return () => {
     if (!held) return;
     held = false;
     ride?.cancel();
+    eased.forEach((each) => each?.cancel());
+    strip?.classList.remove("is-easing");
     frame.classList.remove("is-left-sliding");
     if (endWidth > 0) bar?.style.removeProperty("width");
-    if (pinned) for (const name of ["justify-self", "left", "margin-right"]) bar?.style.removeProperty(name);
+    if (pinned) for (const name of ["justify-self", "left", "margin-right", "width", "min-width", "max-width"]) bar?.style.removeProperty(name);
     if (!frame.isConnected) return;
     const at = bar?.getBoundingClientRect();
     fitDockNow();
@@ -1213,7 +1246,10 @@ function glidePropsColumn(frame: HTMLElement | null, open: boolean): boolean {
   frame.classList.add("is-props-gliding");
   frame.classList.toggle("is-props-closing", !open);
   window.dispatchEvent(new CustomEvent(HOLD_FITS_EVENT, { detail: true }));
-  propsGlideTimer = window.setTimeout(() => {
+  const end = (): void => {
+    window.clearTimeout(propsGlideTimer);
+    if (endPropsGlide) frame.removeEventListener("transitionend", endPropsGlide);
+    endPropsGlide = null;
     frame.classList.remove("is-props-gliding", "is-props-closing");
     window.dispatchEvent(new CustomEvent(HOLD_FITS_EVENT, { detail: false }));
     // The shift held through the glide: worked out now, the dock glides to it if it moves.
@@ -1223,7 +1259,15 @@ function glidePropsColumn(frame: HTMLElement | null, open: boolean): boolean {
     fitDockNow();
     writeBars?.();
     if (bar && was && was.width > 0) glideFrom(bar, was);
-  }, ms + 40);
+  };
+  // The column says when it is there. On a slow frame it starts late, and a timer alone let go part way:
+  // the page landed 39px short and jumped the rest (2026-12-27). The timer is for a column that never moves.
+  if (endPropsGlide) frame.removeEventListener("transitionend", endPropsGlide);
+  endPropsGlide = (event) => {
+    if (event.target === frame && event.propertyName === "grid-template-columns") end();
+  };
+  frame.addEventListener("transitionend", endPropsGlide);
+  propsGlideTimer = window.setTimeout(end, ms + 300);
   return true;
 }
 
