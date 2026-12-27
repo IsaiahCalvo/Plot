@@ -80,8 +80,8 @@ export function historyHtml(): string {
   const undoWhy = canUndo ? `Undo ${facts?.undoLabel() ?? ""}`.trim() : "Nothing to undo yet";
   const redoWhy = canRedo ? `Redo ${facts?.redoLabel() ?? ""}`.trim() : "Nothing to redo";
   return `
-    <button type="button" class="strip-btn" data-history="undo" ${canUndo ? "" : "disabled"} ${tipAttrs(undoWhy, keyText("undo"))}>${icon("undo")}</button>
-    <button type="button" class="strip-btn" data-history="redo" ${canRedo ? "" : "disabled"} ${tipAttrs(redoWhy, keyText("redo"))}>${icon("redo")}</button>`;
+    <button type="button" class="strip-btn" data-history="undo" ${canUndo ? "" : "disabled"} ${tipAttrs(undoWhy, keyText("undo"))}>${icon("undo", 14)}</button>
+    <button type="button" class="strip-btn" data-history="redo" ${canRedo ? "" : "disabled"} ${tipAttrs(redoWhy, keyText("redo"))}>${icon("redo", 14)}</button>`;
 }
 
 /** The canvas's own snap glyphs, drawn at 16 px, so the menu explains them. */

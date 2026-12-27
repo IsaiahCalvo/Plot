@@ -38,6 +38,9 @@ export function canvasRoom(popover: HTMLElement, anchor: Element): { x: number; 
   return beside && inBand ? { ...whole, width: Math.min(window.innerWidth, panel.left) } : whole;
 }
 
+/** A rail button's own 8px margin, then 8px clear of the rail. */
+const RAIL_GAP = 16;
+
 function spec(popover: HTMLElement): Spec | null {
   const button = (selector: string): Element | null => popover.parentElement?.querySelector(`:scope > ${selector}`) ?? null;
   const base = (placement: Placement, gap: number, anchor: Element | null): Spec | null =>
@@ -50,7 +53,7 @@ function spec(popover: HTMLElement): Spec | null {
   }
   if (popover.matches(".toolbars-card")) {
     // Beside the rail's Toolbars button, their bottoms level (Survey's toolBarVisibility.css).
-    return base("right-end", 8, button("[data-flyout]"));
+    return base("right-end", RAIL_GAP, button("[data-flyout]"));
   }
   if (popover.matches(".strip-menu")) {
     // Above the strip control, right-aligned to its group.
@@ -58,7 +61,7 @@ function spec(popover: HTMLElement): Spec | null {
   }
   if (popover.matches(".file-popover")) {
     // Beside the rail's Menu button, its top 2px under the button's.
-    const spot = base("right-start", 4, popover.closest(".rail-menu")?.querySelector("[data-rail-file]") ?? popover.parentElement);
+    const spot = base("right-start", RAIL_GAP, popover.closest(".rail-menu")?.querySelector("[data-rail-file]") ?? popover.parentElement);
     return spot ? { anchor: spot.anchor, options: { ...spot.options, slide: 2 } } : null;
   }
   if (popover.matches(".tab-menu")) {

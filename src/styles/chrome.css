@@ -210,15 +210,14 @@ button:disabled,
   font-variant-numeric: tabular-nums;
 }
 
-/* One icon set: Lucide, drawn from the sprite. Rayon draws at a lighter 1.5
-   stroke; the few 20px glyphs in the rail and dock do too. */
+/* One icon set, drawn from the sprite at Survey's 1.5 line (KAL-1023). */
 .ic {
   width: 16px;
   height: 16px;
   flex: 0 0 auto;
   fill: none;
   stroke: currentColor;
-  stroke-width: 2;
+  stroke-width: 1.5;
   stroke-linecap: round;
   stroke-linejoin: round;
 }
@@ -275,13 +274,13 @@ button:disabled,
   background: var(--chrome);
 }
 
-/* The rail's full width by 40, Survey's rail row; the glyph alone changes. */
+/* Survey's rail row; the glyph alone changes. */
 .rail-btn {
   position: relative;
   display: grid;
   place-items: center;
   width: 100%;
-  height: 40px;
+  height: var(--kv-size-rail-item);
   color: var(--ink-muted);
 }
 
@@ -305,18 +304,8 @@ button:disabled,
 
 .rail-btn .ic {
   position: relative;
-  width: 18px;
-  height: 18px;
-  stroke-width: 1.5;
-}
-
-.rail-sep {
-  flex: 0 0 auto;
-  width: 20px;
-  height: 2px;
-  margin: 3px 14px;
-  border-radius: 2px;
-  background: var(--hairline);
+  width: var(--kv-size-rail-icon);
+  height: var(--kv-size-rail-icon);
 }
 
 /* The Menu. `chrome-ui.ts` renders File with its own text trigger; the rail's
@@ -328,7 +317,7 @@ button:disabled,
 .rail-menu .file-menu {
   position: absolute;
   top: 0;
-  left: 100%;
+  left: calc(100% + var(--kv-size-rail-pad));
   width: 0;
   height: 0;
 }
@@ -636,8 +625,9 @@ button:disabled,
 
 .head-face > .save-state {
   position: absolute;
-  left: 14px;
-  top: 14px;
+  /* Centered on the picture's edge at 4:30, as Survey's (OWN_BADGE_AT). */
+  left: 13.49px;
+  top: 13.49px;
 }
 
 #app .head-face .save-chip {
@@ -3423,6 +3413,11 @@ label.dock-btn {
 /* Issue names the next revision; a long one ends in an ellipsis, never pushing your picture out. */
 #app .props-issue {
   min-width: 0;
+  /* The bar's one main button, as Walkthru's Start (KAL-1023). */
+  padding: 0 12px;
+  border-radius: var(--kv-size-corner);
+  font-size: var(--kv-size-tab-text);
+  font-weight: 500;
   flex: 0 1 auto;
 }
 
@@ -3523,7 +3518,7 @@ label.dock-btn {
   box-sizing: border-box;
   flex: 0 0 var(--w-rail-strip);
   width: var(--w-rail-strip);
-  padding: 5px 0;
+  padding: var(--kv-size-rail-pad);
   border-left: var(--bd-hairline);
   background: var(--chrome);
 }

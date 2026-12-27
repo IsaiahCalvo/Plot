@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
-import { expandScale, insetCss, insetFor, poseOfBox, poseTransform, turnOf } from "../src/sheet/title-block-expand-motion.ts";
+import { expandScale, flightFrames, flightTransform, poseOfBox, turnOf } from "../src/sheet/title-block-expand-motion.ts";
 import { isTitleBlockExpanded, titleBlockExpandToolHtml, titleBlockLine } from "../src/sheet/title-block-expand.ts";
 import { editBarHtml } from "../src/sheet/edit-mode.ts";
 import { titleBlockLinesSvg } from "../src/sheet/title-block-lines.ts";
@@ -85,18 +85,34 @@ describe("the flight's geometry", () => {
     expect(level.rot).toBe(0);
   });
 
-  it("writes every pose as the same list, so the turn blends about the middle", () => {
-    const a = poseTransform({ cx: 1, cy: 2, rot: -90, scale: 0.3 }, 100, 10);
-    const b = poseTransform({ cx: 5, cy: 6, rot: 0, scale: 0.75 }, 100, 10);
-    const shape = (t: string): string => t.replace(/-?[\d.]+/g, "n");
-    expect(shape(a)).toBe(shape(b));
-    expect(b).toBe("translate(5px, 6px) rotate(0deg) scale(0.75) translate(-50px, -5px)");
+  const sheet = { cx: 950, cy: 400, rot: -90, scale: 0.3 };
+  const card = { cx: 500, cy: 420, rot: 0, scale: 0.4 };
+
+  it("starts on the Sheet's strip and ends in the card's own place", () => {
+    expect(flightTransform(sheet, card, 0)).toBe("translate(450px, -20px) rotate(-90deg) scale(0.75)");
+    expect(flightTransform(sheet, card, 1)).toBe("translate(0px, 0px) rotate(0deg) scale(1)");
   });
 
-  it("clips the flyer to the card's window, in its own px", () => {
-    const inset = insetFor({ left: 0, top: 0, width: 300, height: 30 }, { left: 30, top: 0, width: 150, height: 30 }, 0.5);
-    expect(inset).toEqual({ top: 0, left: 60, bottom: 0, right: 240 });
-    expect(insetCss(inset)).toBe("inset(0px 240px 0px 60px)");
+  it("writes every step as the same list, so the browser blends each part", () => {
+    const shape = (t: string): string => t.replace(/-?[\d.]+/g, "n");
+    expect(new Set(flightFrames(sheet, card).map((frame) => shape(frame.transform))).size).toBe(1);
+  });
+
+  it("keeps the end by the paper's edge inside that edge all the way", () => {
+    // A strip as wide as the canvas (1000 px), standing at its right edge.
+    const length = 960;
+    const right = flightFrames({ ...sheet, cx: 980 }, card).map(({ transform }) => {
+      const [x, , turn, size] = transform.match(/-?[\d.]+/g)!.map(Number) as [number, number, number, number];
+      return card.cx + x + (Math.cos((turn * Math.PI) / 180) * length * size) / 2;
+    });
+    expect(Math.max(...right)).toBeLessThanOrEqual(980.5);
+  });
+
+  it("fades the white paper in on the card itself, so no level box stands there before the turn", () => {
+    const css = src("src/styles/title-block-expand.css");
+    expect(css).toMatch(/\.tb-expand-card::before \{[^}]*background: var\(--paper\);/);
+    expect(css).not.toMatch(/\.tb-expand-card \{[^}]*background:/);
+    expect(src("src/sheet/title-block-expand-motion.ts")).toContain('pseudoElement: "::before"');
   });
 
   it("scales the whole strip to fit across, never above full size (UI audit 21)", () => {
@@ -108,7 +124,7 @@ describe("the flight's geometry", () => {
 
   it("follows reduced motion through the duration token", () => {
     const tokens = src("src/styles/tokens.css");
-    expect(tokens).toContain("--dur-expand: 280ms;");
+    expect(tokens).toContain("--dur-expand: var(--motion-screen-exit);");
     expect(tokens).toMatch(/prefers-reduced-motion: reduce\)[\s\S]*--dur-expand: 0ms;/);
   });
 });

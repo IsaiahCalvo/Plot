@@ -1,13 +1,14 @@
 /* The left rail and its foot, as Survey's (PDFSidebar.jsx, presence.css) and
-   Walkthru's (rail-foot.css): 48px wide, 18px glyphs in 40px rows 4px apart,
-   and at the foot Toolbars, Keyboard shortcuts, then under a line History and
-   your picture (src/shell/rail-foot.ts, KAL-999). */
+   Walkthru's (rail-foot.css), and at the foot Toolbars, Keyboard shortcuts,
+   then under a line History and your picture (src/shell/rail-foot.ts, KAL-999).
+   Every size is the suite's (`--kv-size-*`, SUITE-RULES "The sizes of the bars
+   and rails", KAL-1023), so the three apps' rails are one size. */
 
 .icon-rail {
   /* The band under an open panel: a 24px picture, 8px over and under, a line. */
   --rail-band: 41px;
   /* What History and your picture take at the foot with no panel open: a line, 10px, 28, 10, 24, 8. */
-  --rail-account: 81px;
+  --rail-account: calc(1px + 2 * var(--kv-size-rail-foot-gap) + var(--kv-size-rail-foot-button) + var(--kv-size-rail-picture) + var(--kv-size-rail-foot-pad));
 }
 
 /* The panels' buttons. In a short window they close up, then scroll; the foot
@@ -16,14 +17,14 @@
   display: flex;
   flex: 1 1 auto;
   flex-direction: column;
-  gap: 4px;
+  gap: var(--kv-size-rail-gap);
   min-height: 0;
-  padding: 8px 0;
+  padding: var(--kv-size-rail-pad);
   overflow: hidden auto;
 }
 
 .rail-list > :is(.rail-btn, .rail-menu) {
-  flex: 0 1 40px;
+  flex: 0 1 var(--kv-size-rail-item);
   min-height: 28px;
 }
 
@@ -33,7 +34,7 @@
 
 .icon-rail-foot {
   flex: none;
-  padding-bottom: 8px;
+  padding: 0 var(--kv-size-rail-pad) var(--kv-size-rail-pad);
 }
 
 .rail-toolbars {
@@ -46,9 +47,9 @@
   flex: none;
   flex-direction: column;
   align-items: center;
-  gap: 10px;
+  gap: var(--kv-size-rail-foot-gap);
   /* 8 under the picture, as in the band: it holds its spot as a panel opens. */
-  padding: 10px 0 8px;
+  padding: var(--kv-size-rail-foot-gap) 0 var(--kv-size-rail-foot-pad);
   border-top: var(--bd-hairline);
 }
 
@@ -57,13 +58,13 @@
 }
 
 #app .rail-btn.rail-history {
-  width: 28px;
-  height: 28px;
+  width: var(--kv-size-rail-foot-button);
+  height: var(--kv-size-rail-foot-button);
 }
 
 #app .rail-history .ic {
-  width: 16px;
-  height: 16px;
+  width: var(--kv-size-tool-icon);
+  height: var(--kv-size-tool-icon);
 }
 
 .rail-history-plate {
@@ -78,8 +79,8 @@
 #app .rail-picture {
   display: grid;
   place-items: center;
-  width: 24px;
-  height: 24px;
+  width: var(--kv-size-rail-picture);
+  height: var(--kv-size-rail-picture);
   min-height: 0;
   padding: 0;
   border: 0;

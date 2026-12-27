@@ -135,6 +135,31 @@ describe("Title block Expand, in the browser", () => {
     await page.context().close();
   }, 120_000);
 
+  it("shows one title block at a time while it flies, on the way out by Done too", async () => {
+    const page = await open(1440, 900);
+    /** Press it, and read the Sheet's own strip in every frame the copy is in the air. */
+    const strips = (press: string): Promise<{ frames: number; shown: number; after: string }> =>
+      page.evaluate(async (selector) => {
+        const own = (): string => getComputedStyle(document.querySelector(".desk .title-strip:not(.tb-float-strip) > .tb-inner")!).opacity;
+        document.querySelector<HTMLElement>(selector)!.click();
+        let frames = 0;
+        let shown = 0;
+        while (document.querySelector(".tb-expand.is-flying")) {
+          frames += 1;
+          if (own() !== "0") shown += 1;
+          await new Promise((resolve) => requestAnimationFrame(resolve));
+        }
+        return { frames, shown, after: own() };
+      }, press);
+    const up = await strips("[data-tb-expand]");
+    expect(up).toMatchObject({ shown: 0, after: "0" });
+    const home = await strips("[data-edit-done]");
+    expect(up.frames).toBeGreaterThan(0);
+    expect(home.frames).toBeGreaterThan(0);
+    expect(home).toMatchObject({ shown: 0, after: "1" });
+    await page.context().close();
+  }, 120_000);
+
   it("with reduced motion, the copy is simply there, with no flight", async () => {
     const page = await open(1440, 900, "reduce");
     await page.click("[data-tb-expand]");

@@ -433,6 +433,11 @@
   cursor: crosshair;
 }
 
+/* Rectangle Select shows the plain arrow over the page, words and all, as Survey's and Walkthru's does. */
+.desk[data-tool="select"] {
+  cursor: default;
+}
+
 /* Add arrow on a Callout (callout-arrow-ui.ts): the drawing crosshair over everything until the click. */
 .desk[data-add-arrow] .viewport-hit,
 .desk[data-add-arrow] .viewport-hit * {
