@@ -45,7 +45,7 @@ import { NO_COMPANY, type CompanyChrome } from "./document/template.ts";
 import { importSvg } from "./sheet/svg-import-ui.ts";
 import { checkImportFile, FILE_KINDS, fileRoute, newestPick } from "./shell/file-import.ts";
 import { normalizePlanImage } from "./document/image-normalize.ts";
-import { applyTabularSteps, inspectTabular, planTabularImport, readTabularRows, type ImportStep } from "./document/csv-import.ts";
+import { applyTabularSteps, planTabularImport, readTabularSheets, type ImportStep } from "./document/csv-import.ts";
 import { showTabularImport } from "./shell/tabular-import-modal.ts";
 import { openSaveJobTemplate } from "./shell/job-template-save.ts";
 import { bindJobTemplates, jobFromPickedTemplate, jobTemplateDocument, jobTemplateStartHtml, pickedJobTemplate, pickHomeTemplate, homePickedTemplate, refreshJobTemplates, resetJobTemplateStart } from "./shell/job-templates.ts";
@@ -183,7 +183,7 @@ import { addedSentence, changedSentence, leftOutSentence, planWalkImport, readWa
 import { draftPdfName, inspectIssuePdf, issuedPdfName, renderDraftPdf, renderIssuePdf, renderPreviewPdf, sheetsForIssue as issuedSheetsInScope, warmIssueReads } from "./document/print.ts";
 import { powerPointFromPdf } from "./document/pptx-export.ts";
 import { dxfOffered, exportPageDxf } from "./sheet/dxf-export.ts";
-import { serializePlot } from "./document/model.ts";
+import { parsePlot, serializePlot } from "./document/model.ts";
 import { attachedPageCount } from "./document/print-attachments.ts";
 import { plotBusy, printDraftNow } from "./shell/print-draft-slot.ts";
 import { canLock, isLocked, withLockedCopies } from "./document/recipes/page-state.ts";
@@ -2663,6 +2663,22 @@ function importHomeFiles(files: readonly File[], projectId = landingView.project
 /** Which Home file pick is newest (importHomeFile). */
 const homePick = newestPick();
 
+/** A backup (Save backup's .plt) comes in as a job of its own, beside any job it was made from, and opens. */
+async function importHomeBackup(file: File, projectId: string | null): Promise<void> {
+  let made = "";
+  await homeFileJob("open that backup", async () => {
+    if (!file.size) throw new Error("The file is empty.");
+    const document = parsePlot(await file.text());
+    const taken = new Set(landingScope().plots.map((plot) => docName(plot).toLowerCase()));
+    const name = taken.has(document.project.name.toLowerCase()) ? copyName(document.project.name, taken) : document.project.name;
+    const shared = suiteState().projects.find((project) => project.id === projectId && canEditSuiteProject(project)) ?? null;
+    const id = crypto.randomUUID();
+    made = await saveCopy(document, localGroupFolder(projectId) ?? id, name, id, shared);
+    return null;
+  });
+  if (made && !state.document) await openExisting(made);
+}
+
 type SurveyImportContext = { projectId: string; userId: string; startingProject: string | null };
 
 function importHomeFile(file: File, survey?: SurveyImportContext, projectId = landingView.projectId): void | Promise<void> {
@@ -2674,6 +2690,7 @@ function importHomeFile(file: File, survey?: SurveyImportContext, projectId = la
     void importHomePackage(file);
     return;
   }
+  if (/\.plt$/i.test(file.name)) return importHomeBackup(file, projectId);
   const bringJobs = deviceJobsImporter();
   if (bringJobs && /\.json$/i.test(file.name)) return bringInJobs(file, bringJobs);
   // A file Plot can't read is refused here, before the New Document dialog, so no blank document is left (#896).
@@ -7235,17 +7252,18 @@ async function placeUnderlay(file: File): Promise<void> {
     const route = await fileRoute(file);
     checkTarget();
     if (route === "table") {
-      if (file.size > 20 * 1024 * 1024) throw new Error("Use a spreadsheet under 20 MB.");
-      const data = inspectTabular(await readTabularRows(file.name, new Uint8Array(await file.arrayBuffer())));
+      const { sheets, pick } = await readTabularSheets(file.name, new Uint8Array(await file.arrayBuffer()));
       checkTarget();
-      const title = file.name.replace(/\.[^.]+$/, "");
+      let title = file.name.replace(/\.[^.]+$/, "");
       const section = documentAtStart.sections.find((item) => item.letter === "G")
         ?? documentAtStart.sections.find((item) => item.sheets.some((sheet) => sheet.id === sheetIdAtStart));
       if (!section) throw new Error("Add a section before importing data.");
       // Worked out again on Import, from the job as it stands then.
       let steps = (_document: PlotDocument): ImportStep[] => [];
-      await showTabularImport(file.name, data, (options) => {
-        const planOf = (document: PlotDocument) => planTabularImport({ document, title, section: section.letter, data, ...options });
+      await showTabularImport(file.name, sheets, pick, ({ sheet, ...options }) => {
+        // A schedule takes its sheet's name when the workbook has several.
+        if (sheets.length > 1) title = sheet;
+        const planOf = (document: PlotDocument) => planTabularImport({ document, title, section: section.letter, ...options });
         steps = (document) => planOf(document).actions;
         return planOf(state.document ?? documentAtStart);
       }, async () => {
@@ -7271,18 +7289,15 @@ async function placeUnderlay(file: File): Promise<void> {
     }
     if (route === "visio-plan") {
       const { readVisio } = await import("./document/visio-read.ts");
-      const { visioPagePdf } = await import("./document/visio-page-import.ts");
+      const { visioPagesPdf } = await import("./document/visio-page-import.ts");
+      busy("Reading");
+      // Let the words show before the drawing takes the page for a second or two.
+      await new Promise((done) => setTimeout(done, 30));
       const { pages, masters } = readVisio(new Uint8Array(await file.arrayBuffer()), file.name);
       if (!pages.length) throw new Error("The Visio drawing has no pages.");
-      const { PDFDocument } = await import("pdf-lib");
-      const pdf = await PDFDocument.create();
-      for (const page of pages) {
-        const converted = await visioPagePdf(page, masters);
-        const source = await PDFDocument.load(converted.bytes);
-        const [copy] = await pdf.copyPages(source, [0]);
-        pdf.addPage(copy!);
-      }
-      file = new File([new Uint8Array(await pdf.save())], `${file.name}.pdf`, { type: "application/pdf" });
+      const pdf = await visioPagesPdf(pages, masters);
+      busy(null);
+      file = new File([new Uint8Array(pdf)], file.name.replace(/\.vsdx$/i, ".pdf"), { type: "application/pdf" });
     }
     if (route === "image") file = await normalizePlanImage(file);
     checkTarget();
