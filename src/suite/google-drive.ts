@@ -10,6 +10,7 @@
  * comes back to /google-connected.html, which leaves a code in localStorage
  * that this tab sends back ("claim"), the same keys as Survey and Walkthru.
  */
+import { DRIVE_JOB_FILES, DRIVE_PLAN_FILES } from "./drive-files.ts";
 import { suiteFunction } from "./suite-account.ts";
 
 const DRIVE_FUNCTION = "sheet-sync";
@@ -162,6 +163,8 @@ async function google(fetchImpl: typeof fetch, url: string | URL, init: RequestI
   if (response.status === 429 || /rateLimitExceeded/i.test(reason)) throw new GoogleDriveError("Google Drive is busy. Try again in a moment.");
   if (response.status === 404) throw new GoogleDriveError("That file was moved or deleted.");
   if (reason === "exportSizeLimitExceeded") throw new GoogleDriveError("That Google Sheet is too large to bring in. Download it from Google Drive and choose it from this device.");
+  // Trying again never helps here: the folder or file belongs to someone who has not let this account change it.
+  if (response.status === 403) throw new GoogleDriveError("Google Drive doesn't let you do that. Ask the file's owner for access, or connect another Google account.");
   throw new GoogleDriveError(`${failed} Try again in a moment.`);
 }
 
@@ -180,8 +183,7 @@ export async function listGoogleFiles(cursor?: string, { call = defaultCall, fet
   }).toString();
   const answer = await google(fetchImpl, url, { headers: { Authorization: `Bearer ${access}` } }, "Could not list your Google Drive files.");
   const page = await answer.json() as { files?: GoogleFile[]; nextPageToken?: string };
-  const opens = /\.(pdf|vsdx|xlsx|xls|csv|kvjob)$/i;
-  return { files: (page.files ?? []).filter((file) => file.mimeType === SHEET_TYPE || opens.test(file.name)), cursor: page.nextPageToken };
+  return { files: (page.files ?? []).filter((file) => file.mimeType === SHEET_TYPE || DRIVE_PLAN_FILES.test(file.name) || DRIVE_JOB_FILES.test(file.name)), cursor: page.nextPageToken };
 }
 
 /** One listed file as a File. A Google Sheet comes as an Excel workbook. */

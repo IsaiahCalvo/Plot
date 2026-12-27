@@ -125,7 +125,7 @@ function noteGroup(note: string | undefined): string {
     </section>`;
 }
 
-export function renderWalkReviewHtml(input: { plan: WalkPlan; source: string; survey?: boolean; newDocumentIn?: string }): string {
+export function renderWalkReviewHtml(input: { plan: WalkPlan; source: string; survey?: boolean; plot?: boolean; newDocumentIn?: string }): string {
   const { plan } = input;
   const fresh = plan.pages.filter((page) => page.isNew);
   const added = plan.addedSheets ?? [];
@@ -165,12 +165,12 @@ export function renderWalkReviewHtml(input: { plan: WalkPlan; source: string; su
       ? `Creates a document in ${input.newDocumentIn} with ${joined}.`
       : `${onlyChanges ? `Makes ${plural(taken, "change", "changes")}` : `Adds ${joined}${taken ? `${summaryParts.length > 1 ? "," : ""} and makes ${plural(taken, "change", "changes")}` : ""}`}. Nothing changes until you import. Ctrl+Z takes it all back.`
     : waiting ? "Tick what you want from the walk. Nothing is ticked now, so nothing changes."
-    : input.newDocumentIn ? "Plot couldn't find any pages or devices it could bring in." : input.survey ? "This document already has this Survey package." : "Nothing to add: this job already has this walk.";
+    : input.newDocumentIn ? "Plot couldn't find any pages or devices it could bring in." : input.survey ? "This document already has this Survey package." : input.plot ? "Nothing to add: this document already has this Plot job." : "Nothing to add: this job already has this walk.";
   return `
     <div class="dialog-backdrop" data-walk-review>
       <div class="dialog import-review" role="dialog" aria-modal="true" aria-labelledby="walk-review-title">
         <div class="dialog-head">
-          <h2 id="walk-review-title">${input.survey ? "Import Survey package" : "Import a walk"} from ${escapeHtml(input.source)}</h2>
+          <h2 id="walk-review-title">${input.plot ? "Import Plot job" : `${input.survey ? "Import Survey package" : "Import a walk"} from`} ${escapeHtml(input.source)}</h2>
           <button type="button" class="p-btn is-icon dialog-x" data-wr-close aria-label="Close">${CLOSE_SVG}</button>
         </div>
         <p class="dialog-sub">${escapeHtml(sub)}</p>
@@ -216,6 +216,8 @@ export function openWalkReview(input: {
   plan: WalkPlan;
   source: string;
   survey?: boolean;
+  /** The file is another Plot job, not a walk. */
+  plot?: boolean;
   newDocumentIn?: string;
   onImport: () => Promise<void>;
   onPick?: (category: string, blockId: string) => Promise<void>;

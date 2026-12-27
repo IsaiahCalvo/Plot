@@ -55,7 +55,22 @@ describe("tester #681: a shared job sync never writes over another computer's ne
     expect(jobsToSend([mine("rB")], [moved], projects, known)).toHaveLength(1);
   });
 
-  it("asks with the stale-save choices: copy theirs here, or send mine over theirs", () => {
+  it("a copy nobody changed here since is clean: the newer save takes its place with nothing to ask (KAL-1016)", () => {
+    const known = new Map([[J1, "r0"]]);
+    expect(jobsBehind([mine("r0")], [listed("rA")], projects, known)[0]).toMatchObject({ clean: true, revision: "r0" });
+    expect(jobsBehind([mine("rB")], [listed("rA")], projects, known)[0]).toMatchObject({ clean: false, revision: "rB" });
+    // With no save known here Plot can't tell, so it asks.
+    expect(jobsBehind([mine("rB", "2026-12-02T08:00:00Z")], [listed("rA")], projects, new Map())[0]).toMatchObject({ clean: false });
+  });
+
+  it("someone who can only view gets the newer save too, and is never asked to send theirs", () => {
+    const viewer: SuiteProject[] = [{ ...projects[0]!, role: "viewer" }];
+    const known = new Map([[J1, "r0"]]);
+    expect(jobsBehind([mine("r0")], [listed("rA")], viewer, known)).toHaveLength(1);
+    expect(jobsBehind([mine("rB")], [listed("rA")], viewer, known)).toEqual([]);
+  });
+
+  it("asks with the stale-save choices: keep both, or send mine over theirs", () => {
     const html = suiteDialogHtml({ kind: "behind", jobId: J1, name: "Collier", savedAt: null, busy: false });
     expect(html).toContain("Collier changed on another computer");
     expect(html).toContain("Plot didn't send your save over theirs");

@@ -1,3 +1,4 @@
+import { glideDialog } from "./dialog-glide.ts";
 import { focusByKey, focusKeyOf } from "./home-focus.ts";
 import { icon } from "./icons.ts";
 
@@ -75,6 +76,7 @@ export function openHomeDialog(input: HomeDialogInput): HomeDialog {
   const scrim = holder.firstElementChild as HTMLElement;
   const card = scrim.querySelector<HTMLElement>("[data-home-dialog]")!;
   document.body.append(scrim);
+  const unglide = glideDialog(scrim, card);
   const app = document.querySelector<HTMLElement>("#app");
   const wasInert = app?.inert ?? false;
   if (app) app.inert = true;
@@ -104,6 +106,7 @@ export function openHomeDialog(input: HomeDialogInput): HomeDialog {
   function close(): void {
     if (closed) return;
     closed = true;
+    unglide();
     document.removeEventListener("keydown", onKey, true);
     stack.splice(stack.indexOf(scrim), 1);
     if (app) app.inert = wasInert;

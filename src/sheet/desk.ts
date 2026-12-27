@@ -21,6 +21,7 @@ import { clearTouchMove, isDeviceDragOwning, isTouchMoveArmed } from "./device-d
 import { isTextEntryTarget } from "../document/history.ts";
 import { matchesShortcut } from "../shell/keymap.ts";
 import { noteFit } from "../shell/fit-now.ts";
+import { planExtentsView, planInkShare, shownShare, type PlanItem } from "./plan-extents.ts";
 import { isDeviceLocked, isLayerHidden, isLayerLocked, LAYER_PLAN_LEGEND, LAYER_SCHEDULE_TABLE, LAYER_TAGS } from "../document/layers.ts";
 import type { CalibrateDrawingScaleInput, PickItem, PlotDocument, PlotSelection, ScalePoint, Sheet, ViewportView } from "../document/model.ts";
 import type { ArcConstruction, Box, CircleConstruction, ShapeEnd, StrokeStyle } from "../document/shapes.ts";
@@ -96,7 +97,10 @@ import {
   viewportCamCentered,
   panViewport,
   viewportWorldTransform,
+  turnVector,
   unionClientBounds,
+  VP_MAX_ZOOM,
+  VP_MIN_ZOOM,
   zoomViewportAbout,
   type ViewportCam,
 } from "./viewport-camera.ts";
@@ -508,6 +512,14 @@ export function onPlanViewLeft(run: ((sheetId: string, cam: ViewportCam) => void
   planViewLeft = run;
 }
 
+/** Where a fit still under way inside a Viewport is going: a paint or a leave in the middle of it takes that view. */
+let planLanding: { readonly sheetId: string; readonly cam: ViewportCam } | null = null;
+function landPlan(sheetId: string): void {
+  if (planLanding?.sheetId !== sheetId) return;
+  if (planLanding.cam === IDENTITY_VIEWPORT_CAM) viewportCams.delete(sheetId);
+  else viewportCams.set(sheetId, planLanding.cam);
+}
+
 function commitPlanView(sheetId: string, cam: ViewportCam): void {
   if ((cam.rotationDeg ?? 0) !== 0) return;
   if (Math.abs(cam.zoom - 1) < 1e-9 && Math.abs(cam.xIn) < 1e-9 && Math.abs(cam.yIn) < 1e-9) return;
@@ -658,6 +670,11 @@ export function renderDeskRegionHtml(input: DeskRenderInput): string {
   objectViewOn(input.sheet.id);
   // The Viewport frame's pick (frame-pick.ts) lives only in Sheet mode with nothing else picked.
   if (input.focus !== "sheet" || (input.tool ?? "select") !== "select" || (input.document?.selection.kind ?? "none") !== "none") clearFramePick();
+  if (planLanding) {
+    landPlan(planLanding.sheetId);
+    // Another Sheet opens: that view is landed for good, and is taken as what prints just below.
+    if (planLanding.sheetId !== input.sheet.id) planLanding = null;
+  }
   // A floor plan left in its Viewport by a jump to another Sheet still takes the view he left as what prints.
   for (const [id, cam] of [...viewportCams]) {
     if (id === input.sheet.id || id === extraLiveOn) continue;
@@ -1208,6 +1225,12 @@ export function bindDesk(input: {
   const deskSpace = desk.querySelector<HTMLElement>(".desk-space");
   const viewportEl = desk.querySelector<HTMLElement>("[data-viewport]");
   const worldEl = desk.querySelector<HTMLElement>("[data-viewport-world]");
+  // A paint in the middle of a fit's glide keeps the plan's element where the glide had it: it stands on the fit now.
+  if (worldEl && planLanding?.sheetId === sheet.id) {
+    worldEl.style.transform = viewportWorldTransform(vpCam);
+    worldEl.style.setProperty("--plan-zoom", String(vpCam.zoom));
+    planLanding = null;
+  }
   let transitionTimer = 0;
   const stopViewportTransition = (): void => {
     window.clearTimeout(transitionTimer);
@@ -1789,23 +1812,6 @@ export function bindDesk(input: {
   };
 
   /**
-   * Survey's floor (pdfZoomMath.js `getDocumentMinimumScale`): a wheel, a
-   * pinch or Ctrl - never takes the paper smaller than Fit sheet. A camera
-   * already below it (an old saved one) is not pulled in.
-   */
-  const sheetFloor = (from = camera.zoom): number => {
-    const viewW = desk.clientWidth - deskInset.left - deskInset.right;
-    const viewH = desk.clientHeight - deskInset.bottom;
-    if (!(viewW > 0) || !(viewH > 0)) return 0;
-    const fit = (w: number, h: number, by: number): number =>
-      fitZoom({ contentWidth: sheet.template.paper.widthIn * PX_PER_IN, contentHeight: sheet.template.paper.heightIn * PX_PER_IN, viewWidth: w, viewHeight: h, padding: by });
-    const size = sheet.template.paper;
-    const sheetFit = Math.min(sheetFitZoom(size.widthIn * PX_PER_IN, size.heightIn * PX_PER_IN, viewW, viewH, 48), fit(viewW, viewH, 24));
-    return Math.min(from, sheetFit);
-  };
-  const floored = (zoom: number): number => Math.max(zoom, sheetFloor());
-
-  /**
    * Survey's zoom glide (zoom-glide.ts): a mouse-wheel notch or Ctrl +/- moves
    * a target and the camera eases to it once a frame, anchored where it
    * started, so the sheet grows into the zoom instead of jumping to it. In
@@ -1821,11 +1827,15 @@ export function bindDesk(input: {
     if (fitGlide) cancelAnimationFrame(fitGlide.frame);
     fitGlide = null;
   };
-  const stopGlide = (): void => {
+  const stopCameraGlide = (): void => {
     dropFitGlide();
     if (glideFrame) cancelAnimationFrame(glideFrame);
     glideFrame = 0;
     glide = null;
+  };
+  const stopGlide = (): void => {
+    dropPlanGlide();
+    stopCameraGlide();
   };
   const runGlide = (now: number): void => {
     glideFrame = 0;
@@ -1841,14 +1851,6 @@ export function bindDesk(input: {
       return;
     }
     glide = null;
-    // Back from a stretch: the same camera as before it, so Fit sheet is still Fit.
-    const back = returnTo;
-    returning = null;
-    returnTo = null;
-    if (back && !glidePlan && Math.abs(back.zoom - camera.zoom) < 1e-9 && Math.abs(back.scrollLeft - camera.scrollLeft) < 3 && Math.abs(back.scrollTop - camera.scrollTop) < 3) {
-      camera = back;
-      applyCamera();
-    }
   };
   const glideTo = (target: number, about: { clientX: number; clientY: number } | undefined, mode: GlideMode): void => {
     const plan = planMoves();
@@ -1870,49 +1872,30 @@ export function bindDesk(input: {
   const glideTarget = (): number => (glide && glidePlan === planMoves() ? glide.target : planMoves() ? vpCam.zoom : camera.zoom);
 
   /**
-   * Survey's stretch past the limit (elasticEdges.js `rubberScale`): a trackpad
-   * pinch out past Fit sheet keeps giving, with resistance, and eases back to
-   * Fit 250 ms after the fingers stop. A hard stop read as a pinch that did
-   * nothing. The request is kept unclamped, so pinching back in first unwinds
-   * the stretch, as on a phone.
+   * Survey's stretch past the limit (elasticEdges.js `rubberScale`) at the top end: a pinch in past it keeps giving,
+   * with resistance, and eases back 250 ms after the fingers stop. Out, the page just gets smaller, as in AutoCAD. It
+   * sprang back to Fit sheet there: "it zooms me back in automatically" (Isaiah, 2026-12-27, KAL-1020).
    */
-  let stretch: { raw: number; floor: number; about: { clientX: number; clientY: number }; timer: number; start: typeof camera } | null = null;
-  /** The floor a return is easing back to: a pinch that catches it mid-way keeps that floor. */
-  let returning: number | null = null;
-  /** The camera the stretch began from: a return that lands on its zoom is that camera again, Fit included. */
-  let returnTo: typeof camera | null = null;
+  let stretch: { raw: number; about: { clientX: number; clientY: number }; timer: number } | null = null;
   const endStretch = (): void => {
     const s = stretch;
     stretch = null;
     if (!s || !desk.isConnected) return;
     window.clearTimeout(s.timer);
-    if (camera.zoom < s.floor - 1e-9) {
-      returning = s.floor;
-      returnTo = Math.abs(s.start.zoom - s.floor) < 1e-9 ? s.start : null;
-      glideTo(s.floor, s.about, "return");
-    } else if (camera.zoom > MAX_ZOOM) {
-      returning = null;
-      glideTo(MAX_ZOOM, s.about, "return");
-    }
+    if (camera.zoom > MAX_ZOOM) glideTo(MAX_ZOOM, s.about, "return");
   };
   const pinchSheet = (factor: number, about: { clientX: number; clientY: number }): void => {
-    if (!stretch) {
-      const caught = returning !== null && camera.zoom < returning;
-      const found = sheetFloor();
-      const floor = caught ? returning! : found > 0 ? found : MIN_ZOOM;
-      stretch = { raw: unrubberZoom(camera.zoom, floor, MAX_ZOOM), floor, about, timer: 0, start: caught && returnTo ? returnTo : camera };
-      returning = null;
-      returnTo = null;
-    }
-    stretch.raw *= factor;
+    if (!stretch) stretch = { raw: unrubberZoom(camera.zoom, MIN_ZOOM, MAX_ZOOM), about, timer: 0 };
+    stretch.raw = Math.max(MIN_ZOOM, stretch.raw * factor);
     stretch.about = about;
     window.clearTimeout(stretch.timer);
     stretch.timer = window.setTimeout(endStretch, WHEEL_SETTLE_MS);
-    zoomAbout(rubberZoom(stretch.raw, stretch.floor, MAX_ZOOM), about, true);
+    zoomAbout(rubberZoom(stretch.raw, MIN_ZOOM, MAX_ZOOM), about, true);
   };
 
   const fitBox = (box: { x: number; y: number; w: number; h: number } | null, padding?: number, fitted = box === null): void => {
-    stopGlide();
+    // A plan on its way to its own fit inside the Viewport goes on: the page moves under it.
+    stopCameraGlide();
     // §2.8 — an open drawer stands on the desk without shrinking it, so the fit
     // works against the part of the desk he can still see. W1 publishes how much.
     const phone = isPhoneViewport();
@@ -1958,7 +1941,7 @@ export function bindDesk(input: {
   };
 
   const fitPaperAxis = (axis: "width" | "height"): void => {
-    stopGlide();
+    stopCameraGlide();
     panGlide.cancel();
     const width = desk.clientWidth - deskInset.left - deskInset.right;
     const height = desk.clientHeight - deskInset.bottom;
@@ -1984,20 +1967,144 @@ export function bindDesk(input: {
     return view ? viewportCamOf(view) : IDENTITY_VIEWPORT_CAM;
   };
 
-  /** Put the plan back in its frame as it prints. False when it stands there already. */
-  const planToPrint = (): boolean => {
-    const want = printedCam();
-    const near = (a: number, b: number): boolean => Math.abs(a - b) < 1e-6;
-    if (near(want.zoom, vpCam.zoom) && near(want.xIn, vpCam.xIn) && near(want.yIn, vpCam.yIn)) return false;
+  /** Everything drawn on the plan, for a fit: the floor plan by its lines, not by its page's blank margins. */
+  const planItems = (frame: DOMRect): PlanItem[] => {
+    const items: PlanItem[] = [];
+    if (!worldEl) return items;
+    const per = camera.zoom * PX_PER_IN;
+    /** A client box in the frame's inches at zoom 1, before the plan is moved. */
+    const flat = (box: { left: number; top: number; right: number; bottom: number }): PlanItem => ({
+      left: ((box.left - frame.left) / per - vpCam.xIn) / vpCam.zoom,
+      top: ((box.top - frame.top) / per - vpCam.yIn) / vpCam.zoom,
+      right: ((box.right - frame.left) / per - vpCam.xIn) / vpCam.zoom,
+      bottom: ((box.bottom - frame.top) / per - vpCam.yIn) / vpCam.zoom,
+    });
+    const underlay = shownUnderlay(sheet);
+    const plan = worldEl.querySelector("[data-underlay]");
+    if (underlay && plan && unionClientBounds([plan])) {
+      const shown = shownShare(underlay);
+      const ink = planInkShare(plan, shown) ?? shown;
+      const page = underlay.placement;
+      const corners = [[ink.left, ink.top], [ink.right, ink.top], [ink.left, ink.bottom], [ink.right, ink.bottom]].map(([x, y]) =>
+        turnVector(page.xIn + x! * page.widthIn, page.yIn + y! * page.heightIn, vpCam.rotationDeg ?? 0));
+      items.push({ left: Math.min(...corners.map((c) => c.x)), top: Math.min(...corners.map((c) => c.y)), right: Math.max(...corners.map((c) => c.x)), bottom: Math.max(...corners.map((c) => c.y)) });
+    }
+    for (const mark of worldEl.querySelectorAll("[data-shape-id], [data-wall-id], [data-zone-id], [data-floor-area], [data-opening-id], [data-pathway], [data-pathway-id], [data-marker-id], [data-text-shape]")) {
+      const box = unionClientBounds([mark]);
+      if (box) items.push(flat(box));
+    }
+    // A Device keeps its paper size at any zoom here: only its spot moves with the plan. The spot is read from the job,
+    // for a crowd drawn small is fanned apart on the desk, far off the plan. Its tag may stand on any side of it.
+    const keepsSize = viewCommits(sheet) || liveExtraViewport(sheet) !== null;
+    const spots = new Map(live.document?.devices.map((device) => [device.id, device.placement]));
+    for (const mark of worldEl.querySelectorAll<HTMLElement>(".device-mark")) {
+      const symbol = unionClientBounds([mark]);
+      const spot = spots.get(mark.dataset.deviceId ?? "");
+      if (!symbol || spot?.kind !== "placed") continue;
+      const at = turnVector(spot.xIn, spot.yIn, vpCam.rotationDeg ?? 0);
+      const tag = mark.querySelector(".device-label")?.getBoundingClientRect();
+      const across = ((symbol.right - symbol.left) / 2 + (tag?.width ?? 0)) / per;
+      const down = ((symbol.bottom - symbol.top) / 2 + (tag?.height ?? 0)) / per;
+      const k = keepsSize ? 1 : 1 / vpCam.zoom;
+      const room = { left: across * k, top: down * k, right: across * k, bottom: down * k };
+      items.push(keepsSize ? { left: at.x, top: at.y, right: at.x, bottom: at.y, fixed: room } : { left: at.x - room.left, top: at.y - room.top, right: at.x + room.right, bottom: at.y + room.bottom });
+    }
+    return items;
+  };
+
+  /** Ctrl 0 inside a Viewport: the whole drawing, in the middle of its frame. A page Plot lays out goes back to how it prints. */
+  const planExtents = (axis?: "width" | "height"): ViewportCam => {
+    const printed = printedCam();
+    const frame = viewportEl?.getBoundingClientRect();
+    if (!frame || !(viewCommits(sheet) || liveExtraViewport(sheet))) return printed;
+    const per = camera.zoom * PX_PER_IN;
+    const size = { w: frame.width / per, h: frame.height / per };
+    const base = viewportZoomBase();
+    const found = planExtentsView(planItems(frame), size, { min: VP_MIN_ZOOM * base, max: VP_MAX_ZOOM * base }, axis, printed.zoom);
+    if (!found) return printed;
+    const view: ViewportCam = { ...vpCam, ...found };
+    // It stands there already: the view it prints with stays, so nothing in the job changes.
+    if (view.zoom === printed.zoom && Math.hypot(view.xIn - printed.xIn, view.yIn - printed.yIn) < size.w * 0.005) return printed;
+    return view;
+  };
+
+  type PlanGlide = { readonly to: ViewportCam; set: ViewportCam; spent: number; last: number; frame: number };
+  let planGlide: PlanGlide | null = null;
+  const dropPlanGlide = (): void => {
+    if (planGlide) cancelAnimationFrame(planGlide.frame);
+    planGlide = null;
+    planLanding = null;
+  };
+  /** The plan goes to a view inside its frame in one glide, a step a frame, so its tags and lines go with it. */
+  const glidePlanTo = (to: ViewportCam): void => {
+    const near = (a: ViewportCam, b: ViewportCam): boolean => Math.abs(a.zoom / b.zoom - 1) < 1e-3 && Math.hypot(a.xIn - b.xIn, a.yIn - b.yIn) * camera.zoom * PX_PER_IN < 1;
+    // A second press on the way there does not start the glide over.
+    if (planGlide && planGlide.set === vpCam && near(planGlide.to, to)) return;
     stopGlide();
     panGlide.cancel();
-    easePlan();
-    vpCam = want;
-    applyViewportWorld();
-    // Nothing is left to print differently, so leaving writes no view into the job.
-    if (want === IDENTITY_VIEWPORT_CAM) viewportCams.delete(sheet.id);
-    publish();
-    return true;
+    const from = vpCam;
+    const show = (cam: ViewportCam): void => {
+      vpCam = cam;
+      asGesture(applyViewportWorld);
+    };
+    const land = (): void => {
+      planGlide = null;
+      planLanding = null;
+      show(to);
+      // Nothing is left to print differently, so leaving writes no view into the job.
+      if (to === IDENTITY_VIEWPORT_CAM) viewportCams.delete(sheet.id);
+      publish();
+    };
+    if (near(from, to) || prefersReducedMotion() || typeof requestAnimationFrame !== "function") {
+      land();
+      return;
+    }
+    const run: PlanGlide = { to, set: from, spent: 0, last: 0, frame: 0 };
+    const tick = (now: number): void => {
+      if (planGlide !== run) return;
+      // A wheel or a drag on the way took the plan over, or he left the Viewport.
+      if (lifetime.signal.aborted || !desk.isConnected || vpCam !== run.set) {
+        dropPlanGlide();
+        return;
+      }
+      run.spent += run.last ? Math.min(FIT_FRAME_MS, now - run.last) : 16;
+      run.last = now;
+      if (run.spent >= ZOOM_GLIDE_MS) {
+        land();
+        return;
+      }
+      const eased = easeOutCubic(run.spent / ZOOM_GLIDE_MS);
+      const zoom = from.zoom * Math.exp(Math.log(to.zoom / from.zoom) * eased);
+      // The plan's corner goes with its size, so the plan grows or shrinks about one still point.
+      const gone = Math.abs(to.zoom / from.zoom - 1) < 1e-3 ? eased : (zoom - from.zoom) / (to.zoom - from.zoom);
+      run.set = { ...to, zoom, xIn: from.xIn + (to.xIn - from.xIn) * gone, yIn: from.yIn + (to.yIn - from.yIn) * gone };
+      show(run.set);
+      publish();
+      run.frame = requestAnimationFrame(tick);
+    };
+    planGlide = run;
+    planLanding = { sheetId: sheet.id, cam: to };
+    run.frame = requestAnimationFrame(tick);
+  };
+
+  /** The whole Viewport frame stands in the part of the desk he can see. */
+  const frameInSight = (): boolean => {
+    const frame = viewportEl?.getBoundingClientRect();
+    const view = desk.getBoundingClientRect();
+    return !frame || (frame.left >= view.left + deskInset.left - 1 && frame.right <= view.left + desk.clientWidth - deskInset.right + 1 && frame.top >= view.top - 1 && frame.bottom <= view.top + desk.clientHeight - deskInset.bottom + 1);
+  };
+
+  /**
+   * A fit pressed inside a Viewport, as AutoCAD's ZOOM Extents in the current viewport (Isaiah, 2026-12-27): the plan
+   * alone moves. The page fits too only when part of the frame is out of sight, or the middle of the plan would be.
+   */
+  const fitInViewport = (axis?: "width" | "height"): void => {
+    const inSight = frameInSight();
+    glidePlanTo(planExtents(axis));
+    if (inSight) return;
+    noteFit("fit-sheet");
+    if (deskPin) deskPin.fit();
+    else glideToFit("fit-sheet", fitSheet);
   };
 
   /** The page's top left inside the desk's window. */
@@ -2243,7 +2350,7 @@ export function bindDesk(input: {
         return;
       }
       if (deskPin?.zoom({ step: direction })) return;
-      glideTo(floored(stepZoom(glideTarget(), direction)), undefined, "tween");
+      glideTo(stepZoom(glideTarget(), direction), undefined, "tween");
     },
     apply(choice: ZoomChoice) {
       const card = liveCardCamera();
@@ -2252,19 +2359,24 @@ export function bindDesk(input: {
         return;
       }
       if (choice === "fit-sheet") {
-        noteFit(choice);
         dropSwipe();
-        // Inside a Viewport too: the whole page, with the plan as it prints, on every press (KAL-1007, KAL-1020).
-        if (planMoves()) planToPrint();
+        if (planMoves()) {
+          fitInViewport();
+          return;
+        }
+        noteFit(choice);
         if (deskPin) deskPin.fit();
         else glideToFit(choice, fitSheet);
         return;
       }
       if (choice === "fit-width" || choice === "fit-height") {
         const axis = choice === "fit-width" ? "width" : "height";
-        noteFit(choice);
         dropSwipe();
-        if (planMoves()) planToPrint();
+        if (planMoves()) {
+          fitInViewport(axis);
+          return;
+        }
+        noteFit(choice);
         if (deskPin) deskPin.fit(axis);
         else glideToFit(choice, () => fitPaperAxis(axis));
         return;
@@ -2336,17 +2448,7 @@ export function bindDesk(input: {
         api.apply("fit-sheet");
         return true;
       }
-      const marks = viewportEl.querySelectorAll("[data-underlay], [data-shape-layer] [data-shape-id], [data-wipeout-layer] [data-shape-id], [data-text-layer] [data-text-shape], [data-device-layer] .device-mark, [data-pathway-id]");
-      let box: { left: number; top: number; right: number; bottom: number } | null = null;
-      for (const mark of marks) {
-        const r = mark.getBoundingClientRect();
-        if (r.width === 0 && r.height === 0) continue;
-        box = box
-          ? { left: Math.min(box.left, r.left), top: Math.min(box.top, r.top), right: Math.max(box.right, r.right), bottom: Math.max(box.bottom, r.bottom) }
-          : { left: r.left, top: r.top, right: r.right, bottom: r.bottom };
-      }
-      if (!box) return false;
-      zoomToClientBox(box, { fill: 1, window: true });
+      fitInViewport();
       return true;
     },
     previous() {
@@ -2591,6 +2693,7 @@ export function bindDesk(input: {
     // two maps already (renderDeskHtml), so settle the maps, then go where they say.
     if (from === "viewport" && focus !== "viewport") {
       clearTouchMove();
+      if (viewportCams.has(sheet.id)) landPlan(sheet.id);
       stopGlide();
       panGlide.cancel();
       stopViewportTransition();
@@ -2640,6 +2743,9 @@ export function bindDesk(input: {
     // The next desk opens where a fit still under way was going.
     if (fitGlide) rememberCamera(sheet.id, fitGlide.to);
     dropFitGlide();
+    if (viewportCams.has(sheet.id)) landPlan(sheet.id);
+    if (planGlide) cancelAnimationFrame(planGlide.frame);
+    planGlide = null;
   };
   const frame = input.root.closest<HTMLElement>("[data-app-frame]") ?? input.root;
   frame.addEventListener("plot:desk-inset", (event) => {
@@ -2736,7 +2842,7 @@ export function bindDesk(input: {
       event.preventDefault();
       const at = { clientX: event.clientX, clientY: event.clientY };
       const target = glideTarget() * intent.factor;
-      glideTo(planMoves() ? target : floored(target), at, "chase");
+      glideTo(planMoves() ? target : clampZoom(target), at, "chase");
       return;
     }
     if (intent.kind === "zoom") stopGlide();
@@ -2761,7 +2867,7 @@ export function bindDesk(input: {
     }
     event.preventDefault();
     const at = { clientX: event.clientX, clientY: event.clientY };
-    asGesture(() => (prefersReducedMotion() ? zoomAbout(floored(camera.zoom * intent.factor), at) : pinchSheet(intent.factor, at)));
+    asGesture(() => (prefersReducedMotion() ? zoomAbout(camera.zoom * intent.factor, at) : pinchSheet(intent.factor, at)));
   };
   /** Past the end of the Page a wheel turns to the next one (wheel-page.ts). Not with a line half drawn or a button down. */
   const turnsPage = (event: WheelEvent, dx: number, dy: number): boolean => {
@@ -2791,7 +2897,7 @@ export function bindDesk(input: {
     zoom(factor, at) {
       stopGlide();
       if (planMoves()) asGesture(() => zoomPlanAbout(vpCam.zoom * factor, at));
-      else asGesture(() => (prefersReducedMotion() ? zoomAbout(floored(camera.zoom * factor), at) : pinchSheet(factor, at)));
+      else asGesture(() => (prefersReducedMotion() ? zoomAbout(camera.zoom * factor, at) : pinchSheet(factor, at)));
     },
   });
 
@@ -2821,7 +2927,7 @@ export function bindDesk(input: {
     event.preventDefault();
     const center = pinchCenter(pinch);
     const pinchZoom = (pinchGap(pinch) / pinchStart.gap) * pinchStart.zoom;
-    asGesture(() => zoomAbout(planMoves() ? pinchZoom : floored(pinchZoom), { clientX: center.x, clientY: center.y }));
+    asGesture(() => zoomAbout(pinchZoom, { clientX: center.x, clientY: center.y }));
     // Two fingers that travel together pan with the zoom.
     const dx = center.x - pinchStart.center.x;
     const dy = center.y - pinchStart.center.y;

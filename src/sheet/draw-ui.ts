@@ -8,6 +8,7 @@ import { smoothInk } from "../document/ink-steady.ts";
 import { letterLayoutOf, type LetterLayout } from "../document/letter-line.ts";
 import { editPromptText, isEditTool, type EditTool, type NewEditTool } from "./edit-spec.ts";
 import { editSession, promptNow } from "./edit-state.ts";
+import { chromeState } from "../shell/chrome-state.ts";
 import type { Device } from "../document/device.ts";
 import { constrainSegmentTo15, distance, samePoint, MIN_SEGMENT_IN, type Point } from "../document/geom.ts";
 import { isLayerHidden, isLayerLocked, isDeviceHidden, isShapeHidden } from "../document/layers.ts";
@@ -436,7 +437,8 @@ export function commandPrompt(tool: DeskTool, pending: number, circle: CircleCon
     return editSession()?.tool === tool ? promptNow(0) : editPromptText(tool as EditTool, { picking: false, step: 0, picked: 0 });
   }
   if (tool === "erase") {
-    return "Click or drag over what to erase";
+    // Partial leaves every mark but ink alone, as in Survey: say so, or a drag over a Rectangle looks broken.
+    return chromeState().eraseWhole ? "Click or drag over what to erase" : "Drag over Pen ink to cut it. Full Eraser takes whole marks";
   }
   if (tool === "opening") {
     return openingPrompt();

@@ -16,7 +16,8 @@ import { resetViewportJob } from "../scripts/lib/viewport-owns-kit.mjs";
  * properly." Two causes (KAL-1007): inside a Viewport it fitted the plan alone, by its blank margins, and left the page
  * zoomed in; and with the cursor in a panel's field or a Text box it did nothing.
  * 2026-12-27: "Command 0 still sucks in plot" (KAL-1020): the end of a trackpad swipe dragged the page off its fit, the
- * page jumped there in one step, and a second press inside a Viewport shrank the plan.
+ * page jumped there in one step, and a second press inside a Viewport shrank the plan. He then said what he meant:
+ * inside a Viewport it must fit and center the plan "how AutoCAD does it", and a page scrolled out must stay out.
  */
 
 function freePort(): Promise<number> {
@@ -31,7 +32,7 @@ function freePort(): Promise<number> {
   });
 }
 
-describe("Ctrl+0 and Cmd+0 show the whole page, wherever the keys are", () => {
+describe("Ctrl+0 and Cmd+0 zoom to fit, wherever the keys are", () => {
   let child: ChildProcess | null = null;
   let browser: Browser;
   let baseUrl = "";
@@ -79,48 +80,173 @@ describe("Ctrl+0 and Cmd+0 show the whole page, wherever the keys are", () => {
     });
   const near = (now: number[], was: number[]): void => now.forEach((n, i) => expect(Math.abs(n - was[i]!)).toBeLessThanOrEqual(2));
 
-  /** Ctrl + wheel notches in, over the middle of the frame. */
+  /** Ctrl + wheel notches in, or out when below 0, over the middle of the frame. */
   async function zoomIn(page: Page, notches: number): Promise<void> {
     const frame = (await page.locator("[data-desk] [data-viewport]").first().boundingBox())!;
     await page.mouse.move(Math.min(frame.x + frame.width / 2, 700), Math.min(frame.y + frame.height / 2, 450));
     await page.keyboard.down("Control");
-    for (let i = 0; i < notches; i += 1) {
-      await page.mouse.wheel(0, -100);
+    for (let i = 0; i < Math.abs(notches); i += 1) {
+      await page.mouse.wheel(0, -100 * Math.sign(notches));
       await page.waitForTimeout(40);
     }
     await page.keyboard.up("Control");
     await page.waitForTimeout(400);
   }
 
-  it("inside a Viewport, with the page and the plan both zoomed in", async () => {
+  /** Where the plan's own lines stand in the Viewport frame, from what the desk shows: the frame, and the room left on each side. */
+  const inFrame = (page: Page) =>
+    page.evaluate(() => {
+      const frame = document.querySelector("[data-desk] [data-viewport]")!.getBoundingClientRect();
+      const plan = document.querySelector<HTMLCanvasElement | HTMLImageElement>("[data-desk] [data-underlay]")!;
+      const at = plan.getBoundingClientRect();
+      const [w, h] = [600, Math.round((600 * at.height) / at.width)];
+      const canvas = Object.assign(document.createElement("canvas"), { width: w, height: h });
+      const pen = canvas.getContext("2d")!;
+      pen.fillStyle = "#fff";
+      pen.fillRect(0, 0, w, h);
+      pen.drawImage(plan, 0, 0, w, h);
+      const rgba = pen.getImageData(0, 0, w, h).data;
+      const box = { left: w, top: h, right: 0, bottom: 0 };
+      for (let y = 0; y < h; y += 1) {
+        for (let x = 0; x < w; x += 1) {
+          if (rgba[(y * w + x) * 4]! > 245 && rgba[(y * w + x) * 4 + 1]! > 245 && rgba[(y * w + x) * 4 + 2]! > 245) continue;
+          box.left = Math.min(box.left, x);
+          box.right = Math.max(box.right, x + 1);
+          box.top = Math.min(box.top, y);
+          box.bottom = Math.max(box.bottom, y + 1);
+        }
+      }
+      return {
+        left: at.left + (box.left / w) * at.width - frame.left,
+        right: frame.right - (at.left + (box.right / w) * at.width),
+        top: at.top + (box.top / h) * at.height - frame.top,
+        bottom: frame.bottom - (at.top + (box.bottom / h) * at.height),
+        frame: frame.width,
+      };
+    });
+
+  /**
+   * Isaiah, 2026-12-27: "It doesn't actually zoom to fit, centered, or whatever, how it's supposed to look, how AutoCAD
+   * does it." The plan itself is fitted and centered in its frame, from any zoom, and that is what prints on leaving.
+   */
+  it("inside a Viewport it fits the plan's drawing and centers it, as AutoCAD does", async () => {
     const page = await open();
-    const fit = await seen(page);
-    for (const key of ["Control+0", "Meta+0"]) {
-      await zoomIn(page, 4);
+    const start = await seen(page);
+    const spots: number[][] = [];
+    for (const [key, notches] of [["Control+0", 5], ["Meta+0", -14]] as const) {
       await page.mouse.dblclick(700, 450);
       await page.waitForTimeout(500);
       expect((await seen(page)).focus).toBe("viewport");
-      await zoomIn(page, 3);
-      const zoomed = await seen(page);
-      expect(zoomed.paper[2]!).toBeGreaterThan(fit.paper[2]! * 1.3);
-      expect(zoomed.plan[2]! / zoomed.paper[2]!).toBeGreaterThan((fit.plan[2]! / fit.paper[2]!) * 1.2);
+      await zoomIn(page, notches);
+      expect(Math.abs((await seen(page)).plan[2]! / start.plan[2]! - 1)).toBeGreaterThan(0.2);
       await page.keyboard.press(key);
       await page.waitForTimeout(500);
       const after = await seen(page);
-      near(after.paper, fit.paper);
-      near(after.plan, fit.plan);
-      expect(after.focus).toBe("viewport");
+      // The page was all in sight, so it stays put.
+      near(after.paper, start.paper);
+      const room = await inFrame(page);
+      expect(Math.abs(room.left - room.right)).toBeLessThan(room.frame * 0.03);
+      expect(Math.abs(room.top - room.bottom)).toBeLessThan(room.frame * 0.03);
+      expect(Math.min(room.left, room.top)).toBeGreaterThan(-1);
+      expect(Math.min(room.left, room.top)).toBeLessThan(room.frame * 0.12);
       // Every press does the same: a second one changes nothing.
       await page.keyboard.press(key);
       await page.waitForTimeout(400);
-      near((await seen(page)).plan, fit.plan);
-      // Leaving the Viewport must not throw the page back to the close-up.
+      near((await seen(page)).plan, after.plan);
       await page.keyboard.press("Escape");
-      await page.waitForTimeout(500);
+      await page.waitForTimeout(700);
       const out = await seen(page);
       expect(out.focus).toBe("sheet");
-      near(out.paper, fit.paper);
-      near(out.plan, fit.plan);
+      near(out.paper, start.paper);
+      const kept = await inFrame(page);
+      expect(Math.abs(kept.left - room.left)).toBeLessThan(3);
+      expect(Math.abs(kept.top - room.top)).toBeLessThan(3);
+      spots.push([kept.left, kept.top].map(Math.round));
+    }
+    // From close up and from far out it is the same fit.
+    near(spots[1]!, spots[0]!);
+    await page.context().close();
+  }, 90_000);
+
+  it("with the page zoomed in past its Viewport, one press brings back the page and fits the plan", async () => {
+    const page = await open("no-preference");
+    await page.waitForTimeout(500);
+    const fit = await seen(page);
+    await zoomIn(page, 4);
+    await page.mouse.dblclick(700, 450);
+    await page.waitForTimeout(500);
+    await zoomIn(page, 3);
+    expect((await seen(page)).paper[2]!).toBeGreaterThan(fit.paper[2]! * 1.3);
+    await page.keyboard.press("Meta+0");
+    await page.waitForTimeout(900);
+    near((await seen(page)).paper, fit.paper);
+    const room = await inFrame(page);
+    expect(Math.abs(room.left - room.right)).toBeLessThan(room.frame * 0.03);
+    // Left halfway through its glide, the plan still lands on the fit, not on a scale in between.
+    await zoomIn(page, 5);
+    await page.keyboard.press("Meta+0");
+    await page.waitForTimeout(40);
+    await page.keyboard.press("Escape");
+    await page.waitForTimeout(900);
+    const left = await inFrame(page);
+    expect(Math.abs(left.left - room.left)).toBeLessThan(3);
+    expect(Math.abs(left.top - room.top)).toBeLessThan(3);
+    await page.context().close();
+  }, 90_000);
+
+  /** "when I scroll out past a certain amount, it zooms me back in automatically. It doesn't just let me scroll out." */
+  it("a page zoomed out past its fit stays there", async () => {
+    const page = await open("no-preference");
+    await page.waitForTimeout(500);
+    const fit = await seen(page);
+    const wheel = await page.context().newCDPSession(page);
+    // A trackpad pinch: many small steps with Ctrl on them.
+    for (let i = 0; i < 25; i += 1) {
+      await wheel.send("Input.dispatchMouseEvent", { type: "mouseWheel", x: 700, y: 450, deltaX: 0, deltaY: 8, modifiers: 2 });
+      await page.waitForTimeout(16);
+    }
+    const small = await seen(page);
+    expect(small.paper[2]!).toBeLessThan(fit.paper[2]! * 0.6);
+    await page.waitForTimeout(1200);
+    near((await seen(page)).paper, small.paper);
+    await page.keyboard.press("Meta+0");
+    await page.waitForTimeout(700);
+    near((await seen(page)).paper, fit.paper);
+    await page.context().close();
+  }, 60_000);
+
+  it("the whole set glides to its fit, and the plan never goes white on the way", async () => {
+    const page = await open("no-preference");
+    await page.locator("[data-split-menu]").click();
+    await page.locator('[data-canvas-item="whole-set-column"]').click();
+    await page.waitForTimeout(2_000);
+    await page.keyboard.press("Control+0");
+    await page.waitForTimeout(900);
+    const fit = await seen(page);
+    for (let round = 0; round < 2; round += 1) {
+      await zoomIn(page, 20);
+      await page.waitForTimeout(700);
+      expect((await seen(page)).paper[2]!).toBeGreaterThan(fit.paper[2]! * 4);
+      const film = page.evaluate(
+        () =>
+          new Promise<number>((resolve) => {
+            const until = performance.now() + 900;
+            let blank = 0;
+            const look = (): void => {
+              // A page that draws itself has its plan on it.
+              for (const live of document.querySelectorAll(".ws-moving .ws-page.is-live .ws-paper")) {
+                const host = live.shadowRoot?.querySelector("[data-underlay-host]");
+                if (host && !host.querySelector("img[data-underlay], canvas[data-underlay][data-painted='1']")) blank += 1;
+              }
+              if (performance.now() < until) requestAnimationFrame(look);
+              else resolve(blank);
+            };
+            look();
+          }),
+      );
+      await page.keyboard.press("Meta+0");
+      expect(await film).toBe(0);
+      near((await seen(page)).paper, fit.paper);
     }
     await page.context().close();
   }, 90_000);
@@ -179,9 +305,10 @@ describe("Ctrl+0 and Cmd+0 show the whole page, wherever the keys are", () => {
     expect(widths.filter((w) => w < zoomed.paper[2]! - 4 && w > fit.paper[2]! + 4).length).toBeGreaterThanOrEqual(2);
 
     // A swipe that runs out over the press, with Cmd still down: each event then reads as a zoom too.
-    for (const meta of [false, true]) {
+    // And on a page too busy to answer for a while, just before the press and again later on.
+    for (const [meta, busy] of [[false, false], [true, false], [false, true], [true, true]] as const) {
       await zoomIn(page, 6);
-      await page.evaluate(async (metaKey) => {
+      await page.evaluate(async ([metaKey, stalls]) => {
         const desk = document.querySelector<HTMLElement>("[data-desk]")!;
         const at = desk.getBoundingClientRect();
         const wheel = (size: number, held: boolean): void => {
@@ -189,17 +316,47 @@ describe("Ctrl+0 and Cmd+0 show the whole page, wherever the keys are", () => {
           (document.elementFromPoint(event.clientX, event.clientY) ?? desk).dispatchEvent(event);
         };
         for (let i = 0, size = 60; i < 60; i += 1, size *= 0.94) {
+          if (stalls && (i === 8 || i === 40)) for (const until = performance.now() + 300; performance.now() < until; );
           if (i === 8) window.dispatchEvent(new KeyboardEvent("keydown", { key: "0", code: "Digit0", metaKey: true, bubbles: true, cancelable: true }));
           wheel(size, metaKey && i >= 8);
           await new Promise((resolve) => setTimeout(resolve, 12));
         }
-      }, meta);
+      }, [meta, busy] as const);
       await page.waitForTimeout(700);
       near((await seen(page)).paper, fit.paper);
     }
     // The next swipe works at once.
     await zoomIn(page, 2);
     expect((await seen(page)).paper[2]!).toBeGreaterThan(fit.paper[2]! * 1.1);
+    await page.context().close();
+  }, 90_000);
+
+  it("in the title block's words, with Save and Search too, and the caret stays (KAL-1016)", async () => {
+    const page = await open();
+    const fit = await seen(page);
+    const strip = await page.locator(".title-strip").first().boundingBox();
+    await page.mouse.dblclick(strip!.x + strip!.width / 2, strip!.y + strip!.height / 2);
+    await page.waitForSelector('.title-strip [contenteditable="plaintext-only"]', { timeout: 5_000 });
+    const field = page.locator('.title-strip [data-field="systemsDescription"]');
+    await field.focus();
+    await page.keyboard.press("End");
+
+    await page.keyboard.press("Control+Equal");
+    await page.keyboard.press("Control+Equal");
+    await page.waitForTimeout(400);
+    expect((await seen(page)).paper).not.toEqual(fit.paper);
+    await page.keyboard.press("Control+0");
+    await page.waitForTimeout(400);
+    near((await seen(page)).paper, fit.paper);
+
+    await page.keyboard.type("Alpha");
+    await page.keyboard.press("Control+s");
+    await page.waitForTimeout(900);
+    await page.keyboard.type("Beta");
+    expect(await field.textContent()).toContain("AlphaBeta");
+
+    await page.keyboard.press("Control+k");
+    await page.waitForFunction(() => /^Search actions/.test(document.activeElement?.getAttribute("aria-label") ?? ""), null, { timeout: 5_000 });
     await page.context().close();
   }, 90_000);
 });

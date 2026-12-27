@@ -143,6 +143,8 @@ it("a full or busy drive, a lost connection and an ended Plot sign-in each say s
   const words = (fetchImpl: typeof fetch) => listGoogleFiles(undefined, { call, fetchImpl }).then(() => "", (error: Error) => error.message);
   expect(await words(refuse(403, "storageQuotaExceeded"))).toBe("Your Google Drive is full. Free some space and try again.");
   expect(await words(refuse(403, "userRateLimitExceeded"))).toBe("Google Drive is busy. Try again in a moment.");
+  expect(await words(refuse(403, "insufficientFilePermissions"))).toMatch(/^Google Drive doesn't let you do that\./);
+  expect(await words(refuse(403, "exportSizeLimitExceeded"))).toMatch(/too large to bring in/);
   expect(await words(refuse(500, "backendError"))).toBe("Could not list your Google Drive files. Try again in a moment.");
   expect(await words((async () => { throw new TypeError("Failed to fetch"); }) as unknown as typeof fetch)).toBe("Could not reach Google Drive. Check your connection.");
   // supabase-js hands both of these back as an answer, not a throw.

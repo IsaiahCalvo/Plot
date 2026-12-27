@@ -7,7 +7,7 @@ import "./shell/list-card.ts";
 import { isShapeLocked, stampNewMarks } from "./document/mark-facts.ts";
 import { startTeamsTab } from "./suite/teams.ts";
 import { exportVisio } from "./document/visio-export.ts";
-import { copyLinkedExcel, excelLink, exportLinkedExcel, previewLinkedExcel, pullLinkedExcel, pushLinkedExcel, type ExcelLink } from "./suite/microsoft-excel-sync.ts";
+import { bomBase, changedDevices, copyLinkedExcel, excelLink, exportLinkedExcel, previewLinkedExcel, pullLinkedExcel, pushLinkedExcel, type ExcelLink } from "./suite/microsoft-excel-sync.ts";
 import { swapSelectButtons } from "./shell/home-select-motion.ts";
 import { watchHomeTyping } from "./shell/home-typing.ts";
 import { cloudFormats, openOneDriveModal, type CloudFormat } from "./shell/onedrive-modal.ts";
@@ -102,7 +102,7 @@ import { selectionSheetId } from "./document/select.ts";
 import { takeDragHeld, takeFrameHold } from "./document/frame-keep.ts";
 import { reachOf, holdDelta, placedDeviceBox, shapePaintBox } from "./document/frame-hold.ts";
 import { jsonBody } from "./document/save-body.ts";
-import { openedRevision, blocksEdits, closed as guardClosed, configureSaveGuard, guardedRename, guardedSave, holdSaving, opened as guardOpened, reportOpenError, takeOverToEdit, typingNotSaved } from "./shell/save-guard.ts";
+import { openedRevision, blocksEdits, closed as guardClosed, configureSaveGuard, followTheirs, guardedRename, guardedSave, holdSaving, opened as guardOpened, reportOpenError, takeOverToEdit, typingNotSaved } from "./shell/save-guard.ts";
 import {
   applyBatchWithHistory,
   createHistory,
@@ -8215,7 +8215,7 @@ function importFromMicrosoft(mode: "home" | "import", error?: string, connectOnO
 }
 
 function openExcelSync(connectionError?: string): void {
-  if (!state.document || !state.openPath || state.busy || blocksEdits() || document.querySelector(".excel-sync-modal")) return;
+  if (!state.document || !state.openPath || state.busy || blocksEdits() || document.querySelector(".home-dialog-scrim:not(.is-leaving) .excel-sync-modal")) return;
   closeChromeMenus();
   closePhoneDrawer();
   const path = state.openPath;
@@ -8240,19 +8240,24 @@ function openExcelSync(connectionError?: string): void {
   const link = linked();
   if (!link || connectionError) return pick();
 
-  const modal = document.createElement("dialog");
-  modal.className = "dialog onedrive-modal excel-sync-modal";
-  modal.setAttribute("aria-labelledby", "excel-sync-title");
-  modal.innerHTML = `
-    <header><h2 id="excel-sync-title">Sync Excel workbook</h2><form method="dialog"><button class="p-btn">Close</button></form></header>
-    <p><a target="_blank" rel="noopener noreferrer"></a></p>
-    <p role="status"></p>
-    <div data-excel-actions></div>`;
+  const dialog = openHomeDialog({
+    title: "Sync Excel workbook",
+    message: "Pull brings the changes made in Excel into Plot. Push replaces the workbook with Plot’s schedules.",
+    width: 510,
+    className: "home-drive onedrive-modal excel-sync-modal",
+    bodyHtml: `
+      <div class="excel-sync-book"><a target="_blank" rel="noopener noreferrer"></a><button type="button" class="home-dialog-btn" data-excel-other>Choose another workbook</button><button type="button" class="home-dialog-btn" data-excel-unlink>Unlink workbook</button></div>
+      <p class="home-drive-status" role="status"></p>`,
+    footerHtml: " ",
+  });
+  const modal = dialog.card;
   const workbook = modal.querySelector("a")!;
+  const other = modal.querySelector<HTMLButtonElement>("[data-excel-other]")!;
+  const unlink = modal.querySelector<HTMLButtonElement>("[data-excel-unlink]")!;
   workbook.href = link.webUrl;
   workbook.textContent = link.name;
   const status = modal.querySelector<HTMLElement>("[role=status]")!;
-  const actions = modal.querySelector<HTMLElement>("[data-excel-actions]")!;
+  const actions = modal.querySelector<HTMLElement>(".home-dialog-foot")!;
   let busy = false;
   let recovery = false;
   let confirmPush = false;
@@ -8262,19 +8267,23 @@ function openExcelSync(connectionError?: string): void {
     if (path !== state.openPath || !state.document || state.busy || blocksEdits()) throw new Error("Reopen Excel sync in the project you want to edit.");
     return state.document;
   };
-  const button = (label: string, run: () => unknown) => {
+  /** `doing` is what the window says while the button works. */
+  const button = (label: string, run: () => unknown, doing = "", primary = false) => {
     const item = document.createElement("button");
     item.type = "button";
-    item.className = "p-btn";
+    item.className = `home-dialog-btn${primary ? " is-primary" : ""}`;
     item.textContent = label;
     item.addEventListener("click", async () => {
       if (busy) return;
       busy = true;
-      draw();
+      dialog.hold(true);
+      // The pressed row stays as it is, only off, until the work ends.
+      for (const each of [other, unlink, ...actions.querySelectorAll("button")]) each.disabled = true;
+      if (doing) status.textContent = doing;
       try { await run(); }
       catch (error) {
         if (error instanceof DriveError && error.status === 401) {
-          modal.close();
+          dialog.close();
           pick();
           return;
         }
@@ -8282,15 +8291,22 @@ function openExcelSync(connectionError?: string): void {
         status.textContent = error instanceof Error ? error.message : "Plot could not sync the workbook.";
       } finally {
         busy = false;
-        if (modal.open) draw();
+        dialog.hold(false);
+        if (dialog.isOpen()) draw();
       }
     });
-    item.disabled = busy;
     actions.append(item);
   };
   const draw = () => {
     actions.replaceChildren();
+    steps();
+    other.disabled = unlink.disabled = Boolean(preview || clashReview || confirmPush);
+    // The pressed button is gone: the step's first one, always the safe way back, takes the focus.
+    if (!modal.contains(document.activeElement)) actions.querySelector("button")?.focus({ preventScroll: true });
+  };
+  const steps = () => {
     if (preview) {
+      button("Cancel", () => { preview = undefined; status.textContent = ""; });
       button("Apply workbook changes", async () => {
         const staged = preview!;
         if (active() !== staged.before) {
@@ -8313,26 +8329,26 @@ function openExcelSync(connectionError?: string): void {
           }
         }
         saveLink(staged.link);
-        modal.close();
+        dialog.close();
         sayNow("Pulled the latest Excel workbook.", "ok");
-      });
-      button("Cancel preview", () => { preview = undefined; status.textContent = ""; });
+      }, "Applying the changes…", true);
       return;
     }
     if (clashReview) {
+      button("Cancel", () => { clashReview = undefined; status.textContent = ""; });
       button("Keep Plot values in conflicts", () => clashReview!("keep-mine"));
       button("Use Excel values in conflicts", () => clashReview!("take-excel"));
-      button("Cancel pull", () => { clashReview = undefined; status.textContent = ""; });
       return;
     }
     if (confirmPush) {
+      button("Cancel", () => { confirmPush = false; status.textContent = ""; });
       button("Replace workbook", async () => {
         confirmPush = false;
         const current = active();
         const rooms = await planRoomsOf(current);
         const bytes = exportLinkedExcel(current, rooms);
         if (active() !== current) throw new Error("The project changed. Try pushing again.");
-        saveLink(await pushLinkedExcel(drive, link, bytes));
+        saveLink({ ...await pushLinkedExcel(drive, link, bytes), bom: bomBase(current) });
         if (state.document === current && path === state.openPath && !blocksEdits()) {
           const baseline = (["camera", "door", "patching"] as const).reduce((document, kind) =>
             applyAction({ document, action: { type: "exportSchedule", kind, rooms } }), current);
@@ -8341,46 +8357,11 @@ function openExcelSync(connectionError?: string): void {
           render();
           await persistOpen("Saved", true);
         }
-        modal.close();
+        dialog.close();
         sayNow("Saved the Excel workbook.", "ok");
-      });
-      button("Cancel push", () => { confirmPush = false; status.textContent = ""; });
+      }, "Saving the workbook…", true);
       return;
     }
-    button("Pull latest first", async () => {
-      active();
-      const pulled = await pullLinkedExcel(drive, link);
-      settleLatePages();
-      await persistChain;
-      let before = active();
-      let rooms = await planRoomsOf(before);
-      const stage = async (choice?: "keep-mine" | "take-excel") => {
-        let result = await previewLinkedExcel(before, pulled.bytes, rooms, choice);
-        if (!choice && active() !== before) {
-          // A pending save can replace the in-memory document while Excel loads.
-          before = active();
-          rooms = await planRoomsOf(before);
-          result = await previewLinkedExcel(before, pulled.bytes, rooms);
-        }
-        if (active() !== before) throw new Error("The project changed. Pull latest again.");
-        clashReview = undefined;
-        preview = { before, after: result.after, link: pulled.link };
-        const old = new Map(before.devices.map((device) => [device.id, device]));
-        const changed = result.after.devices.filter((device) => JSON.stringify(old.get(device.id)) !== JSON.stringify(device));
-        const bomChanged = JSON.stringify(before.bomItems) !== JSON.stringify(result.after.bomItems);
-        status.textContent = `Reviewed ${result.tabs.join(", ")}. ${changed.length ? `Device changes for ${changed.map(({ name }) => name).join(", ")}. ` : ""}${bomChanged ? "BOM Other Items will change." : ""}${!changed.length && !bomChanged ? "No device or BOM item changes." : ""}`;
-      };
-      try { await stage(); }
-      catch (error) {
-        if (!(error instanceof ScheduleClashError || error instanceof PatchingClashError)) throw error;
-        clashReview = stage;
-        status.textContent = `Plot and Excel changed the same cells. First conflicts: ${error.clashes.slice(0, 5).map(({ tag, field, mine, excel }) => `${tag} ${field} (Plot: ${mine}, Excel: ${excel})`).join(". ")}.`;
-      }
-    });
-    button("Push to Excel", () => {
-      confirmPush = true;
-      status.textContent = "Replace the whole workbook with Plot’s current schedules? Other tabs and formulas will be removed.";
-    });
     if (recovery) button("Save as copy", async () => {
       const current = active();
       const bytes = exportLinkedExcel(current, await planRoomsOf(current));
@@ -8390,16 +8371,48 @@ function openExcelSync(connectionError?: string): void {
       workbook.textContent = copy.name;
       status.textContent = "Saved a copy. The sync link still points to the original workbook.";
       recovery = false;
+    }, "Saving a copy…");
+    button("Push to Excel", () => {
+      confirmPush = true;
+      status.textContent = "Replace the whole workbook with Plot’s current schedules? Other tabs and formulas will be removed.";
     });
-    button("Choose another workbook", () => { modal.close(); pick(); });
-    button("Unlink workbook", () => { localStorage.removeItem(key); modal.close(); });
+    button("Pull latest", async () => {
+      active();
+      const pulled = await pullLinkedExcel(drive, link);
+      settleLatePages();
+      await persistChain;
+      let before = active();
+      let rooms = await planRoomsOf(before);
+      const stage = async (choice?: "keep-mine" | "take-excel") => {
+        let result = await previewLinkedExcel(before, pulled.bytes, rooms, choice, link.bom);
+        if (!choice && active() !== before) {
+          // A pending save can replace the in-memory document while Excel loads.
+          before = active();
+          rooms = await planRoomsOf(before);
+          result = await previewLinkedExcel(before, pulled.bytes, rooms, undefined, link.bom);
+        }
+        if (active() !== before) throw new Error("The project changed. Pull latest again.");
+        clashReview = undefined;
+        preview = { before, after: result.after, link: { ...pulled.link, bom: result.bom } };
+        const changed = changedDevices(before, result.after, rooms);
+        const bomChanged = JSON.stringify(before.bomItems) !== JSON.stringify(result.after.bomItems);
+        status.textContent = `Reviewed ${result.tabs.join(", ")}. ${changed.length ? `Device changes for ${changed.join(", ")}. ` : ""}${bomChanged ? "BOM Other Items will change." : ""}${!changed.length && !bomChanged ? "No device or BOM item changes." : ""}`;
+      };
+      try { await stage(); }
+      catch (error) {
+        if (!(error instanceof ScheduleClashError || error instanceof PatchingClashError)) throw error;
+        clashReview = stage;
+        status.textContent = `Plot and Excel changed the same cells. First conflicts: ${error.clashes.slice(0, 5).map(({ tag, field, mine, excel }) => `${tag} ${field} (Plot: ${mine}, Excel: ${excel})`).join(". ")}.`;
+      }
+    }, "Reading the workbook…", true);
   };
-  modal.addEventListener("cancel", (event) => { if (busy) event.preventDefault(); });
-  modal.querySelector("form")!.addEventListener("submit", (event) => { if (busy) event.preventDefault(); });
-  modal.addEventListener("close", () => modal.remove(), { once: true });
+  other.addEventListener("click", () => { dialog.close(); pick(); });
+  unlink.addEventListener("click", () => {
+    localStorage.removeItem(key);
+    dialog.close();
+    sayNow(`Unlinked ${link.name}.`, "ok");
+  });
   draw();
-  document.body.append(modal);
-  modal.showModal();
 }
 
 /** Export PDF…, Export PowerPoint and Print…: Survey's dialog asks for the marks and the pages first (KAL-1001 E51, E55). */
@@ -8731,6 +8744,7 @@ async function reviewWalk(
       plan: warnings.length ? { ...plan, notes: [...warnings, ...plan.notes] } : plan,
       source,
       survey,
+      plot: walk.pkg.sourceApp === "plot",
       newDocumentIn: transferOptions.newDocumentIn,
       onImport: async () => {
         await accept(plan, source, planFor);
@@ -11832,10 +11846,6 @@ function typeAnywhere(event: KeyboardEvent): boolean {
 
 /** Survey's keys for full screen, the tab beside this one and Measure. True when the press was one of them. */
 function suiteKey(event: KeyboardEvent): boolean {
-  if (matchesShortcut(event, "full-screen")) {
-    void toggleFullScreen();
-    return true;
-  }
   const step = matchesShortcut(event, "next-tab") ? 1 : matchesShortcut(event, "prev-tab") ? -1 : 0;
   if (step !== 0) {
     if (modalShown()) return false;
@@ -12233,15 +12243,21 @@ function bindGlobalKeys(): void {
         return;
       }
     }
+    // Search and Full screen work from a field too: let through, Ctrl+K is the browser's own search (KAL-1016).
+    if (matchesShortcut(event, "command-line") && !event.defaultPrevented) {
+      event.preventDefault();
+      if (!modalShown() && !chromeState().commandLine.open) openCommandLine();
+      return;
+    }
+    if (matchesShortcut(event, "full-screen")) {
+      event.preventDefault();
+      void toggleFullScreen();
+      return;
+    }
     if (event.target instanceof HTMLInputElement || event.target instanceof HTMLTextAreaElement || event.target instanceof HTMLSelectElement) {
       return;
     }
     if (isTextEntryTarget(event.target)) {
-      return;
-    }
-    if (matchesShortcut(event, "command-line")) {
-      event.preventDefault();
-      openCommandLine();
       return;
     }
     if (suiteKey(event)) {
@@ -12947,6 +12963,7 @@ async function bootSteps(): Promise<void> {
     status: (words, kind) => sayNow(words, kind),
     jobOpen: () => state.document !== null,
     openPath: () => state.openPath,
+    follow: (path, revision) => followTheirs(path, revision),
   });
   if (callback.hash.includes("access_token=") || oauthError || callback.searchParams.has("code")) await suiteReady;
   if (suiteState().email || oauthError) {

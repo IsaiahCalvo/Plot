@@ -1,7 +1,7 @@
 import { viewportBoxInches } from "../document/sheet.ts";
 import { handScaleWords, nextTag, scaleOf, type HandScale } from "../document/hand-gear.ts";
 import { freeSpot, type Landing } from "../document/hand-gear-snap.ts";
-import { viewKey } from "../shell/keymap.ts";
+import { windowKey } from "../shell/keymap.ts";
 import { cleanTyped, partOf, typedProblem, type HandPart, type HandTyped, type PartRef } from "../document/hand-parts.ts";
 import { sheetHost } from "./sheet-manage.ts";
 import { handSheetOf, runHand, setHandPick } from "./hand-gear-pick.ts";
@@ -117,7 +117,7 @@ export function bindEquipmentStencil(root: HTMLElement): void {
     });
     rail.querySelector<HTMLElement>("[data-gear-none]")!.hidden = any;
   });
-  search?.addEventListener("keydown", (event) => viewKey(event) || event.stopPropagation());
+  search?.addEventListener("keydown", (event) => windowKey(event) || event.stopPropagation());
   rail.querySelectorAll<HTMLButtonElement>(".gear-tile").forEach((tile) => {
     tile.addEventListener("pointerdown", (event) => {
       if (event.button !== 0) return;
@@ -132,7 +132,7 @@ export function bindEquipmentStencil(root: HTMLElement): void {
     });
   });
   const form = rail.querySelector<HTMLFormElement>("[data-gear-type-form]");
-  form?.addEventListener("keydown", (event) => viewKey(event) || event.stopPropagation());
+  form?.addEventListener("keydown", (event) => windowKey(event) || event.stopPropagation());
   form?.addEventListener("submit", (event) => {
     event.preventDefault();
     const typed = readTyped(form);

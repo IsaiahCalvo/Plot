@@ -108,6 +108,8 @@ let pictures: SetPictures | null = null;
 let paintFrame = 0;
 let lastAsk = 0;
 let glideFrame = 0;
+/** Where a fit's glide is going, while it is on its way. */
+let landing: BoardCam | null = null;
 /** Pages that draw themselves (live) at this moment, under a clear place on the canvas. */
 const liveNow = new Set<string>();
 const drafts = new Set<string>();
@@ -679,11 +681,51 @@ function pinPlace(): { zoom: number; left: number; top: number } | null {
 
 function fitCurrentPage(axis?: "width" | "height"): void {
   if (!spreadRect()) return;
-  cam = fitted((size) => {
+  glideCam(fitted((size) => {
     const rect = spreadRect();
     return rect && axis ? camToFitAxis(rect, size, axis, cover()) : fitSpread(size);
-  });
-  settle();
+  }));
+}
+
+/** The board goes to a fit in one glide, as a single page does (desk.ts `glideToFit`, KAL-1020). */
+function glideCam(to: BoardCam | null): void {
+  cancelAnimationFrame(glideFrame);
+  landing = null;
+  const from = cam;
+  if (!to || !from) return;
+  const there = Math.abs(to.zoom / from.zoom - 1) < 1e-3 && Math.abs(to.x - from.x) < 1 && Math.abs(to.y - from.y) < 1;
+  if (there || window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    cam = to;
+    settle();
+    return;
+  }
+  landing = to;
+  let set = from;
+  let last = performance.now();
+  let spent = 0;
+  const tick = (): void => {
+    // A wheel, a drag or another page on the way took the camera over.
+    if (cam !== set || !shown) {
+      landing = null;
+      return;
+    }
+    // A frame that comes late (pages coming into sight are drawn) does not skip the glide ahead.
+    const now = performance.now();
+    spent += Math.min(48, now - last);
+    last = now;
+    const t = Math.min(1, spent / 220);
+    if (t >= 1) {
+      landing = null;
+      cam = to;
+      settle();
+      return;
+    }
+    set = camBetween(from, to, 1 - (1 - t) ** 3);
+    cam = set;
+    moved();
+    glideFrame = requestAnimationFrame(tick);
+  };
+  tick();
 }
 
 // --- moving, resting, following -----------------------------------------------
@@ -702,7 +744,17 @@ function startMove(): void {
   if (!doc || !page || !knownSheet) return;
   const live = needsLive(knownSheet);
   if (live) page.show(documentWithoutMarks(doc), host?.selectedDeviceId() ?? null, zoomFor(page));
-  setLive(knownSheet, live);
+  // Its plan is drawn a moment after the rest. Until then its picture stays, softer but whole: the plan went white
+  // for the first part of every zoom from close up (KAL-1020).
+  const plan = live && pictures?.isFresh(knownSheet) && pictures.best(knownSheet, 1) ? page.planPaint : null;
+  setLive(knownSheet, live && !plan);
+  if (!plan) return;
+  const sheetId = knownSheet;
+  void plan.then(() => {
+    if (!moving || knownSheet !== sheetId || page.planPaint || !page.isLive) return;
+    setLive(sheetId, true);
+    repaintBoard();
+  });
 }
 
 /** The camera changed under a gesture: draw on the next frame, rest a little later. */
@@ -784,6 +836,9 @@ function edgeMoves(span: { from: number; to: number } | null): void {
     return;
   }
   window.cancelAnimationFrame(glideFrame);
+  // A panel moves while a fit is on its way: the board follows the panel from the fit.
+  if (landing) cam = landing;
+  landing = null;
   startMove();
   const start = { cam, width: boardBox.width };
   // The four insets are of the old window; the desk is out of sight now, so it can have all of it.
@@ -850,6 +905,7 @@ function zoomBoard(to: { step: 1 | -1 } | { zoom: number }): boolean {
   const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   const start = performance.now();
   cancelAnimationFrame(glideFrame);
+  landing = null;
   const tick = (): void => {
     const t = still ? 1 : Math.min(1, (performance.now() - start) / 220);
     const eased = 1 - (1 - t) ** 3;
@@ -904,6 +960,7 @@ function teardown(): void {
   shown = false;
   setDeskPin(null);
   cancelAnimationFrame(glideFrame);
+  landing = null;
   liveNow.clear();
   pictures?.setShown(false);
   for (const page of pages.values()) page.destroy();
@@ -1041,6 +1098,7 @@ const regime = createWheelRegimeLock();
 function onWheel(event: WheelEvent): void {
   if (!cam || !root) return;
   cancelAnimationFrame(glideFrame);
+  landing = null;
   event.preventDefault();
   event.stopPropagation();
   const r = boardBox;
@@ -1161,8 +1219,7 @@ export function stepWholeSetPage(direction: 1 | -1): void {
 
 function fitAll(): void {
   if (!shown) return;
-  cam = fitAllCam();
-  settle();
+  glideCam(fitAllCam());
 }
 
 export const WHOLE_SET_CHOICES: readonly { arrange: Arrange; label: string; words: string }[] = [

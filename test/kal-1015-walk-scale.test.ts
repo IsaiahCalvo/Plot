@@ -11,22 +11,22 @@ import { closetNamesClear } from "../src/document/walk-closets.ts";
 import { withEdcBlockDefaults } from "../src/document/block-defaults.ts";
 
 /** KAL-1015: a walk's plan that prints its scale goes on at that scale, so cables get lengths. */
-async function walk(size: [number, number], notes: readonly string[]) {
+async function walk(size: [number, number], notes: readonly string[], inPerRealIn?: unknown) {
   const made = await PDFDocument.create();
   const page = made.addPage(size);
   notes.forEach((note, i) => page.drawText(note, { x: 72, y: 72 + 40 * i, size: 14 }));
   const pkg = {
     format: "kalvoe.job", version: 1, sourceApp: "walkthru", exportedAt: "2026-12-27T12:00:00Z",
     job: { suiteJobId: "walk-1", name: "School", source: { app: "walkthru", nativeId: "walk-1" } },
-    pages: [{ pageId: "P1", file: "pages/a.pdf", pageIndex: 0, widthPt: size[0], heightPt: size[1], floor: "1", source: { app: "walkthru", nativeId: "a" } }],
+    pages: [{ pageId: "P1", file: "pages/a.pdf", pageIndex: 0, widthPt: size[0], heightPt: size[1], floor: "1", ...(inPerRealIn === undefined ? {} : { inPerRealIn }), source: { app: "walkthru", nativeId: "a" } }],
     items: [], annotations: [],
   };
   return readWalkFile(zipSync({ "package.json": strToU8(JSON.stringify(pkg)), "pages/a.pdf": await made.save() }));
 }
 const job = () => newProjectDocument({ name: "School", firstPlan: false });
-async function plan(size: [number, number], notes: readonly string[], scaleNotes: typeof pageScaleNotes | undefined = pageScaleNotes) {
+async function plan(size: [number, number], notes: readonly string[], scaleNotes: typeof pageScaleNotes | undefined = pageScaleNotes, inPerRealIn?: unknown) {
   const before = job();
-  const made = await planWalkImport(before, await walk(size, notes), {}, { scaleNotes });
+  const made = await planWalkImport(before, await walk(size, notes, inPerRealIn), {}, { scaleNotes });
   const after = made.after ?? applyActionsInOneSync(before, made.actions);
   const sheet = allSheets(after).find((one) => one.suitePage)!;
   return { notes: made.notes.filter((note) => /scale/.test(note)), sheet };
@@ -39,6 +39,16 @@ describe("a walk's plan and its printed scale", () => {
     expect(sheet.viewport.underlay?.source).toBeTruthy();
     expect(sheet.viewport.underlay?.pageScales[0]?.paperInPerWorldIn).toBeGreaterThan(0);
     expect(notes).toEqual([expect.stringMatching(/^Plot read the scale printed on a plan: B\d+ at 1\/8" = 1'-0"\. Measure one known length to check it\.$/)]);
+  });
+  it("takes the scale set in Walkthru before the one printed, on a small page too, and says nothing (KAL-1016)", async () => {
+    for (const size of [[3024, 2160], [1224, 792]] as [number, number][]) {
+      const { notes, sheet } = await plan(size, [EIGHTH], undefined, 1 / 192);
+      const underlay = sheet.viewport.underlay!;
+      expect(underlay.source.printed).toBeCloseTo(1 / 192, 6);
+      expect(underlay.pageScales[0]!.paperInPerWorldIn).toBeGreaterThan(0);
+      expect(notes).toEqual([]);
+    }
+    expect((await plan([3024, 2160], [EIGHTH], pageScaleNotes, 0)).notes).toHaveLength(1);
   });
   it.each([
     ["two scales", [3024, 2160], [EIGHTH, "SCALE: 1/4\" = 1'-0\""]],

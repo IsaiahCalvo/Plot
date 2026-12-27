@@ -288,3 +288,12 @@ export function viewKey(event: KeyLike): "fit-sheet" | "fit-width" | "fit-height
   if (matchesShortcut(event, "zoom-out")) return "out";
   return null;
 }
+
+/**
+ * A press the window answers wherever the cursor is: the view keys, Save, Print, Search actions and Full
+ * screen. A field or card that keeps its keys to itself lets these go on. Stopped there, Ctrl+S, Ctrl+P
+ * and Ctrl+K opened the browser's own windows instead of Plot's (KAL-1016). None of them types anything.
+ */
+export function windowKey(event: KeyLike): boolean {
+  return viewKey(event) !== null || (["save", "print", "command-line", "full-screen"] as const).some((id) => matchesShortcut(event, id));
+}

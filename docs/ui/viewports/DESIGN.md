@@ -70,7 +70,8 @@ Nothing to migrate. A PLT with no `enlargedPlans` has one view, the main one, ex
 - Wheel and pinch inside a live view zoom only that view's plan about the cursor; the Sheet camera is frozen (two cameras). The zoom limits are taken relative to the view's own `k`, so a 4x enlarged view can still zoom in and out by the same steps as the main view.
 - A view whose `rotationDeg` is not 0 opens Viewport mode turned, as it prints, and stays turned while you work in it (see "Working inside a turned view" below).
 
-- **Ctrl+0 (Cmd+0) inside a Viewport shows the whole page** (KAL-1007, KAL-1020, 2026-12-27): the plan goes back to how it prints and the page fits the window. Every press does the same; a second press changes nothing. The page glides there in 220 ms, as a zoom step does, and what is left of a trackpad swipe that was still running does not move it (`src/sheet/wheel-tail.ts`). A locked view just fits the page.
+- **Ctrl+0 (Cmd+0) inside a Viewport fits the plan, as AutoCAD's ZOOM Extents does** (Isaiah, 2026-12-27, KAL-1020): all that is drawn on the plan, without the page's blank margins, stands in the middle of the frame with a thin even edge (`src/sheet/plan-extents.ts`). It glides there in 220 ms and every press does the same. Where the scale it prints at is as good a fit it stays, and the plan is only centered. As with any zoom in here, leaving takes the view as what prints, and leaving halfway takes the fit. The page moves only when part of the frame is out of sight: then it fits too. Fit width and Fit height fit the plan that one way. A locked view fits the page. A page Plot lays out itself (schedules, the riser) goes back to how it prints. What is left of a trackpad swipe does not move a fit (`src/sheet/wheel-tail.ts`).
+- **A page can be zoomed out past Fit page and stays there** (Isaiah, 2026-12-27: "It doesn't just let me scroll out"). It used to spring back to the fit.
 
 ## Polish (2026-10-06)
 

@@ -154,6 +154,11 @@ describe("annotation tools, in the browser", () => {
         await page.mouse.move(b.x + 10, b.y + 10);
         // The desk draws the last move on its next frame: a slow machine counted the marks of the move before it.
         await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
+        // Two frames were not always enough there: count once the marks have stopped changing.
+        for (let was = -1, now = (await seen(page)).preview; was !== now; now = (await seen(page)).preview) {
+          was = now;
+          await page.waitForTimeout(150);
+        }
       };
       await points();
       expect((await seen(page)).preview).toBeGreaterThan(0);

@@ -450,7 +450,8 @@ export function setLayerStateOn(
     locked: patch.locked ?? current.locked,
   };
   const others = (states ?? []).filter((state) => state.layerId !== layerId);
-  if (next.hidden === HIDDEN_BY_DEFAULT.has(layerId) && !next.locked) {
+  // View cones turn on with a plan's first camera unless he set the Layer himself, so hiding them is kept too.
+  if (next.hidden === HIDDEN_BY_DEFAULT.has(layerId) && !next.locked && layerId !== LAYER_VIEW_CONES) {
     return others;
   }
   return [...others, next];

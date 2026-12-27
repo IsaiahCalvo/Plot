@@ -110,6 +110,14 @@ describe("Microsoft drive", () => {
     expect(transport.mock.calls[1]?.[0].pathname).toMatch(/^\/v1\.0\/shares\/u![\w-]+\/driveItem$/);
   });
 
+  it("blames a wrong pasted link on the link, not on Microsoft", async () => {
+    const { drive, transport } = fake(() => json({}));
+    for (const link of ["https://example.com/x", "not a link", ""]) {
+      await expect(drive.resolveShareLink(link)).rejects.toThrow("That isn't a OneDrive or SharePoint link.");
+    }
+    expect(transport).not.toHaveBeenCalled();
+  });
+
   it("fetches the approved download URL without authorization or referrer", async () => {
     const { drive, transport } = fake((url) => url.hostname === "graph.microsoft.com"
       ? json({ "@microsoft.graph.downloadUrl": "https://contoso.sharepoint.com/file?sig=abc" })

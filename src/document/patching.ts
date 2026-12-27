@@ -508,7 +508,7 @@ function preampPatchingRows(document: PatchingRowsHost): { ampId: string; row: (
 /** The pre-amp's words on the Patching Schedule, as the Bill of Materials names the NQ-P0100. */
 export const PREAMP_WORDS = "Nyquist Matrix Mixer Preamp (NQ-P0100)";
 
-export function snapshotPatching(document: PatchingRowsHost, rooms?: AutoRooms): PatchingCopyRow[] {
+export function snapshotPatching(document: PatchingRowsHost, rooms?: AutoRooms, held?: ReadonlyMap<string, Partial<PatchingCopyRow>>): PatchingCopyRow[] {
   const byId = new Map(document.devices.map((device) => [device.id, device]));
   return patchingRowsOf(document).map((row) => ({
     ...autoLocationOf(byId.get(row.deviceId)!, rooms),
@@ -523,6 +523,8 @@ export function snapshotPatching(document: PatchingRowsHost, rooms?: AutoRooms):
     gateway: row.gateway,
     mac: row.mac,
     ...(row.room ? { location: row.room } : {}),
+    // Where Plot kept its own value, the copy is the file's cell: the same file read again still loses to Plot.
+    ...held?.get(row.deviceId),
   }));
 }
 
@@ -1078,6 +1080,8 @@ export function applyPatchingExcelOn(input: {
   const updates = new Map<string, Device>();
   /** Devices whose change shows: the ones the report names. */
   const seen = new Set<string>();
+  /** By Device, the cells left in the file because Plot's value stayed. */
+  const held = new Map<string, Partial<PatchingCopyRow>>();
   const created: Device[] = [];
   const added: { tag: string; block: string }[] = [];
 
@@ -1119,9 +1123,9 @@ export function applyPatchingExcelOn(input: {
     let room = deviceField(existing, "location");
     const pick = (field: PatchingField | "location", baseValue: string, mineValue: string, excelValue: string): string | null => {
       const choice = resolutionFor(resolutions, row.tag, field);
-      if (choice === "keep-mine") return null;
       if (choice === "take-excel") return excelValue;
-      const decision = decideField(baseValue, mineValue, excelValue);
+      const decision = choice === "keep-mine" ? "mine" : decideField(baseValue, mineValue, excelValue);
+      if (decision === "mine") held.set(existing.id, { ...held.get(existing.id), [field]: excelValue, ...(field === "location" && !excelValue && row.location ? { autoLocation: row.location } : {}) });
       if (decision === "excel") return excelValue;
       if (decision === "clash") clashes.push({ tag: row.tag, field, mine: mineValue, excel: excelValue });
       return null;
@@ -1158,7 +1162,7 @@ export function applyPatchingExcelOn(input: {
   const devices = [...input.document.devices.map((device) => updates.get(device.id) ?? device), ...created];
   return {
     devices,
-    copies: snapshotPatching({ ...input.document, devices }, input.rooms),
+    copies: snapshotPatching({ ...input.document, devices }, input.rooms, held),
     report: {
       updated: input.document.devices.filter((device) => seen.has(device.id)).map((device) => device.name),
       added,

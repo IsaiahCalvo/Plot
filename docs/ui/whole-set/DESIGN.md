@@ -54,7 +54,7 @@ The split view already answers how to show many Sheets with one working desk (`.
 
 ## What moves the desk's camera
 
-Anything that used to move the desk's camera (a zoom step, Zoom to selection, a reveal after a pick from a table, Ctrl+1) still runs on the desk; the board then follows, so the page stays under the desk. Fit sheet (Ctrl+0) in the whole set fits the current page in the window and moves the board to it.
+Anything that used to move the desk's camera (a zoom step, Zoom to selection, a reveal after a pick from a table, Ctrl+1) still runs on the desk; the board then follows, so the page stays under the desk. Fit sheet (Ctrl+0) in the whole set fits the current page in the window and moves the board to it. It glides there in 220 ms, as a single page does (KAL-1020). Closer than the sharpest picture the current page draws itself; its picture stays until its plan is drawn, so a zoom never starts on a white page.
 
 ## Turning it on and off
 

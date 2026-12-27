@@ -11,8 +11,6 @@ export type WheelTick = { readonly dx: number; readonly dy: number; readonly at:
 
 /** A swipe's events come every 8 to 17 ms. This long without one, and it is over. */
 export const TAIL_QUIET_MS = 150;
-/** A busy page hands its waiting events over late: right after the press a gap is not the end. */
-const BUSY_MS = 400;
 /** No swipe runs on longer than this. */
 const TAIL_MAX_MS = 3000;
 /** Events in a row that each move more than the last: fingers pushing. A swipe that is running out only gets slower. */
@@ -39,7 +37,7 @@ export function createWheelTail(): WheelTail {
   const sizeOf = (tick: WheelTick): number => Math.hypot(tick.dx, tick.dy);
   const over = (tick: WheelTick, was: WheelTick): boolean => {
     if (pressed === null || tick.at - pressed > TAIL_MAX_MS) return true;
-    if (tick.at - was.at > TAIL_QUIET_MS && tick.at - pressed > BUSY_MS) return true;
+    if (tick.at - was.at > TAIL_QUIET_MS) return true;
     const now = sizeOf(tick);
     if (now >= 4 && tick.dx * was.dx + tick.dy * was.dy < 0) return true;
     evens = now === size && now >= EVEN_SIZE ? evens + 1 : 0;
@@ -74,36 +72,60 @@ export function createWheelTail(): WheelTail {
 }
 
 const tail = createWheelTail();
-let held: { readonly desk: HTMLElement; timer: number } | null = null;
+let held: HTMLElement | null = null;
+
+/*
+ * The clock a swipe is timed by. It stops while the page is busy: a redraw of
+ * a large plan holds up the wheel events, and that gap is not a rest.
+ */
+const BEAT_MS = 25;
+const LONGEST_BEAT_MS = 40;
+let counted = 0;
+let beatAt = 0;
+let beat = 0;
+let wheelAt = 0;
+
+function swipeTime(): number {
+  const now = performance.now();
+  counted += beat ? Math.min(now - beatAt, LONGEST_BEAT_MS) : now - beatAt;
+  beatAt = now;
+  return counted;
+}
+
+/** Counts from a wheel event until the wheel has rested. */
+function countOn(): void {
+  wheelAt = swipeTime();
+  beat ||= window.setInterval(() => {
+    if (swipeTime() - wheelAt <= TAIL_QUIET_MS + 50) return;
+    window.clearInterval(beat);
+    beat = 0;
+    letGo();
+  }, BEAT_MS);
+}
 
 function letGo(): void {
-  if (!held) return;
-  window.clearTimeout(held.timer);
-  held.desk.style.overflow = "";
+  if (held) held.style.overflow = "";
   held = null;
 }
 
 /** The desk scrolls by itself, and a browser won't stop a scroll it has begun: the desk takes none until the swipe is over. */
 function holdScroll(): void {
-  const desk = held?.desk ?? document.querySelector<HTMLElement>("[data-desk]");
-  if (!desk) return;
-  if (held) window.clearTimeout(held.timer);
-  desk.style.overflow = "hidden";
-  held = { desk, timer: window.setTimeout(letGo, TAIL_QUIET_MS + 50) };
+  held ??= document.querySelector<HTMLElement>("[data-desk]");
+  if (held) held.style.overflow = "hidden";
 }
 
 /** A view command (a fit, a zoom step) ran: drop the rest of a swipe that is still running. */
 export function dropSwipe(): void {
   if (typeof window === "undefined") return;
-  tail.press(performance.now());
+  tail.press(swipeTime());
   if (tail.dropping) holdScroll();
 }
 
 if (typeof window !== "undefined" && typeof window.addEventListener === "function") {
   // First of all wheel handlers: this file loads before the whole set and the desk add theirs.
   window.addEventListener("wheel", (event) => {
-    const dropped = tail.drops({ dx: event.deltaX, dy: event.deltaY, at: event.timeStamp || performance.now() });
-    if (!dropped) {
+    countOn();
+    if (!tail.drops({ dx: event.deltaX, dy: event.deltaY, at: wheelAt })) {
       letGo();
       return;
     }
