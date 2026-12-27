@@ -305,9 +305,10 @@ describe("Ctrl+0 and Cmd+0 zoom to fit, wherever the keys are", () => {
     expect(widths.filter((w) => w < zoomed.paper[2]! - 4 && w > fit.paper[2]! + 4).length).toBeGreaterThanOrEqual(2);
 
     // A swipe that runs out over the press, with Cmd still down: each event then reads as a zoom too.
-    for (const meta of [false, true]) {
+    // And on a page too busy to answer for a while, just before the press and again later on.
+    for (const [meta, busy] of [[false, false], [true, false], [false, true], [true, true]] as const) {
       await zoomIn(page, 6);
-      await page.evaluate(async (metaKey) => {
+      await page.evaluate(async ([metaKey, stalls]) => {
         const desk = document.querySelector<HTMLElement>("[data-desk]")!;
         const at = desk.getBoundingClientRect();
         const wheel = (size: number, held: boolean): void => {
@@ -315,11 +316,12 @@ describe("Ctrl+0 and Cmd+0 zoom to fit, wherever the keys are", () => {
           (document.elementFromPoint(event.clientX, event.clientY) ?? desk).dispatchEvent(event);
         };
         for (let i = 0, size = 60; i < 60; i += 1, size *= 0.94) {
+          if (stalls && (i === 8 || i === 40)) for (const until = performance.now() + 300; performance.now() < until; );
           if (i === 8) window.dispatchEvent(new KeyboardEvent("keydown", { key: "0", code: "Digit0", metaKey: true, bubbles: true, cancelable: true }));
           wheel(size, metaKey && i >= 8);
           await new Promise((resolve) => setTimeout(resolve, 12));
         }
-      }, meta);
+      }, [meta, busy] as const);
       await page.waitForTimeout(700);
       near((await seen(page)).paper, fit.paper);
     }
