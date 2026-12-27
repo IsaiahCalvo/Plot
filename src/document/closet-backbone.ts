@@ -72,10 +72,21 @@ export function applyBackboneAction<H extends ClosetHost>(host: H, action: Backb
       // Its first tag only: a second tag on another building's plan marks where cables leave for it (two building walk,
       // 2026-11-09: naming the Annex plan moved the main MDF into the Annex, and the second floor lost its lengths).
       const sheet = sections.flatMap((section) => section.sheets).find((item) => item.id === action.sheetId)!;
-      const closets = building && !isSitePlanSheet(sheet) && host.closets
-        ? host.closets.map((closet) => (!closet.building?.trim() && closet.spot?.sheetId === action.sheetId ? { ...closet, building } : closet))
-        : host.closets;
-      return { ...host, sections, ...(closets !== host.closets ? { closets } : {}) };
+      if (isSitePlanSheet(sheet)) return { ...host, sections };
+      // And one that was in this plan's building goes with it, or a building typed again ("Gym", then "Gymnasium") left
+      // its closet alone in the old one, and its Blocks ran to the main closet. With no other plan in the old
+      // building the whole building has the new name, its closets with no tag and its floors' rules too (KAL-1016).
+      const was = (host.sections.flatMap((section) => section.sheets).find((item) => item.id === action.sheetId)?.building ?? "").trim();
+      const renamed = was !== "" && !others.has(was.toLowerCase());
+      const inOld = (name: string | undefined): boolean => was !== "" && (name ?? "").trim().toLowerCase() === was.toLowerCase();
+      const closets = host.closets?.map((closet) => {
+        const here = closet.spot?.sheetId === action.sheetId;
+        if (!(here && !closet.building?.trim() && building) && !(inOld(closet.building) && (here || renamed))) return closet;
+        const { building: _old, ...rest } = closet;
+        return building ? { ...rest, building } : rest;
+      });
+      const floorRules = renamed ? host.closetFloorRules?.map((rule) => (inOld(rule.building) ? { ...rule, building } : rule)) : undefined;
+      return { ...host, sections, ...(closets ? { closets } : {}), ...(floorRules ? { closetFloorRules: floorRules } : {}) };
     }
   }
 }

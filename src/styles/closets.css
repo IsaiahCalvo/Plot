@@ -115,9 +115,8 @@
 
 .clo-floor-name {
   font-size: var(--text-sm);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  /* "Gym Building, 2nd Floor" wraps: cut short it lost the floor, the one part that tells two rows apart. */
+  overflow-wrap: anywhere;
 }
 
 .clo-checks {
