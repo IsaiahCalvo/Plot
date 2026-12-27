@@ -1,0 +1,47 @@
+name: Control sweep
+
+# Presses every control in the built app, each on a fresh sample job, and says
+# which did nothing or could not finish (scripts/control-sweep.mjs). About 5,000
+# tries, 9 seconds each, so it runs in ten parts and only when a pull request
+# gets the label "control sweep" or someone starts it by hand. It fails nothing:
+# read the report in the run's files.
+on:
+  pull_request:
+    types: [labeled]
+    branches:
+      - claude/gallant-brahmagupta-12ilw6
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  sweep:
+    name: Part ${{ matrix.part }} of 30
+    if: github.event_name == 'workflow_dispatch' || github.event.label.name == 'control sweep'
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      max-parallel: 10
+      matrix:
+        part: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - run: npx playwright install --with-deps chromium
+      - run: npm run site:build
+      # Two goes at it: a browser that dies is picked up where it stopped.
+      - run: |
+          node scripts/control-sweep.mjs --shard ${{ matrix.part }}/30 --out sweep-out --resume ||
+          node scripts/control-sweep.mjs --shard ${{ matrix.part }}/30 --out sweep-out --resume
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: sweep-${{ matrix.part }}
+          path: sweep-out
+          retention-days: 14
