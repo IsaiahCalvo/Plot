@@ -217,7 +217,7 @@ export function kvjobPackage(document: PlotDocument, printed: readonly { readonl
       return sheet && page.floor !== undefined ? { ...page, plan: pagePlan(document, sheet, page, exportedDevices, annotations) } : page;
     }),
     items,
-    ...(typicals.size ? { typicals: [...typicals].map(([code, typical]) => ({ code, name: typicalName(typical), ...(typical.kind === "door" ? { door: true as const } : {}), checklist: typicalChecklist(typical) })) } : {}),
+    typicals: [...typicals].map(([code, typical]) => ({ code, name: typicalName(typical), ...(typical.kind === "door" ? { door: true as const } : {}), checklist: typicalChecklist(typical) })),
     annotations, media: [...media.values()],
   };
 }
