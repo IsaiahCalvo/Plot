@@ -138,7 +138,7 @@ export function layerHint(layerId: string): string | null {
   return LAYER_HINTS[layerId] ?? null;
 }
 /**
- * Plan furniture: the north arrow, bar scale and key plan (his own key plan picture too) in the plan's corner.
+ * Plan furniture: the north arrow in the title block, and the bar scale and key plan (his own key plan picture too) in the plan's corner.
  * Display only, shown by default (layers-gap.md). Off, none of it shows or prints; job check then asks for them.
  */
 export const LAYER_PLAN_FURNITURE = "layer-plan-furniture";

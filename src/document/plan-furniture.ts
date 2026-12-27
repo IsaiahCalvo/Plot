@@ -5,13 +5,20 @@ import { allSheets, drawingNumber, viewportBoxInches, type PlotLike, type Sheet 
 import { pageScaleOf, scaleOfLabel } from "./scale.ts";
 import { keyAreaOnPaper, keyPlanView, type KeyPlanView } from "./key-plan-view.ts";
 import { floorAreasOf } from "./floor-areas.ts";
+import { primsColumn } from "./view-callout.ts";
+import { generatedColumnSvg } from "./typical-drawing-svg.ts";
+import { viewportTitle, VIEW_TITLE_PT, type PlotViewport } from "./viewports.ts";
+import { widthIn } from "./print-title-block-css.ts";
+import { NORTH_SPOT, STRIP_HEIGHT_IN, STRIP_INSET_Y_IN, STRIP_RIGHT_IN, STRIP_WIDTH_IN } from "../sheet/title-block-layout.ts";
 
 /**
- * A floor plan Sheet's furniture, drawn by Plot in the lower right corner of
- * the drawing area, as a drafter sets it: a north arrow that turns with the
- * plan (Sheet.north), and, when one floor takes more than one Sheet, a key
- * plan of that floor's Sheets with this one hatched. Viewport inches, so the
- * desk and the Issue draw the same column (print-typical-gen, typical-drawing-svg).
+ * A floor plan Sheet's furniture, drawn by Plot. In the lower right corner of
+ * the drawing area, as a drafter sets it: the bar scale and, when one floor
+ * takes more than one Sheet, a key plan of that floor's Sheets with this one
+ * hatched. Viewport inches, so the desk and the Issue draw the same column
+ * (print-typical-gen, typical-drawing-svg). In the title block on the right
+ * (Isaiah, 2026-12-27, KAL-1019): the north arrow, which turns with the plan
+ * (Sheet.north).
  */
 
 export const NORTH_RADIUS_IN = 0.42;
@@ -82,22 +89,63 @@ export function keyPlanSheets(document: PlotLike, sheet: Sheet): Sheet[] {
   return same.length > 1 ? same : [];
 }
 
-function northArrow(cx: number, cy: number, deg: number): Prim[] {
-  const r = NORTH_RADIUS_IN;
+function northArrow(cx: number, cy: number, deg: number, r = NORTH_RADIUS_IN, size = 12): Prim[] {
   const rad = (deg * Math.PI) / 180;
   const at = (along: number, across: number): [number, number] => [cx + along * Math.sin(rad) + across * Math.cos(rad), cy - along * Math.cos(rad) + across * Math.sin(rad)];
   const tip = at(r * 0.92, 0);
   const tail = at(-r * 0.7, 0);
   const left = at(-r * 0.92, -r * 0.42);
   const right = at(-r * 0.92, r * 0.42);
-  const letter = at(r + 0.16, 0);
+  const letter = at(r + size / 75, 0);
   return [
     { t: "circle", cx, cy, r, sw: 0.75, tag: "northRing" },
     // Schneider's half-filled dart: the east half solid, the west half outlined.
     { t: "poly", pts: [tip, tail, right], w: 0.75, closed: true, fill: "#000000", tag: "northArrow" },
     { t: "poly", pts: [tip, left, tail], w: 0.75, closed: true, tag: "northArrow" },
-    { t: "text", x: letter[0], y: letter[1] + 0.06, s: "N", size: 12, bold: true, anchor: "middle", font: "arial", tag: "northLetter" },
+    { t: "text", x: letter[0], y: letter[1] + size / 200, s: "N", size, bold: true, anchor: "middle", font: "arial", tag: "northLetter" },
   ];
+}
+
+/** The arrow's turn when the Sheet prints one: north known, and the "Arrow and scale" Layer on. */
+function printedNorthDeg(sheet: Sheet): number | null {
+  return isLayerHidden(sheet.layerStates, LAYER_PLAN_FURNITURE) ? null : northDegOf(sheet);
+}
+
+/**
+ * The north arrow in the title block, where the strip is always blank: above the project, under the revisions, as
+ * the Yonkers, Tarrytown and Bedford school sets print theirs. `prims` are paper inches and stand as the page does,
+ * so the arrow points where north is on the plan though the strip's own words read up the page. `x`, `y`: its middle.
+ */
+export function titleBlockNorth(sheet: Sheet): { x: number; y: number; prims: Prim[] } | null {
+  const deg = printedNorthDeg(sheet);
+  if (deg === null) return null;
+  const paper = sheet.template.paper;
+  const x = paper.widthIn - STRIP_RIGHT_IN - STRIP_HEIGHT_IN + NORTH_SPOT.y;
+  const y = paper.heightIn - STRIP_INSET_Y_IN - NORTH_SPOT.x;
+  return { x, y, prims: northArrow(x, y, deg) };
+}
+
+/** The same arrow for the desk's title block, in strip inches. The strip is turned a quarter left on the page, so this is turned a quarter right. */
+export function stripNorthSvg(sheet: Sheet): string {
+  const deg = printedNorthDeg(sheet);
+  if (deg === null) return "";
+  const { x, y } = NORTH_SPOT;
+  const item = generatedColumnSvg({ ...primsColumn(northArrow(x, y, deg), STRIP_WIDTH_IN, STRIP_HEIGHT_IN), typicalId: "north-arrow" });
+  return `<svg class="tb-north" data-tb-north aria-hidden="true" viewBox="0 0 ${STRIP_WIDTH_IN} ${STRIP_HEIGHT_IN}" preserveAspectRatio="none"><g transform="rotate(90 ${x} ${y})">${item}</g></svg>`;
+}
+
+const VIEW_NORTH = { r: 0.14, sizePt: 10, inIn: 0.32, downIn: 0.31 };
+
+/**
+ * A small arrow at the right end of an added view's title, only when that view is turned: the title block's arrow
+ * speaks for the plan, and would be wrong for a view that stands another way. Paper inches.
+ */
+export function viewNorthPrims(sheet: Sheet, vp: PlotViewport, titleX: number): Prim[] {
+  const deg = printedNorthDeg(sheet);
+  if (deg === null || vp.kind === "main" || vp.rotationDeg % 360 === 0) return [];
+  const titleEnd = titleX + widthIn(viewportTitle(vp), { sizePt: VIEW_TITLE_PT, line: 1, bold: true });
+  const cx = Math.max(vp.frame.xIn + vp.frame.widthIn - VIEW_NORTH.inIn, titleEnd + VIEW_NORTH.inIn);
+  return northArrow(cx, vp.frame.yIn + vp.frame.heightIn + VIEW_NORTH.downIn, deg + vp.rotationDeg, VIEW_NORTH.r, VIEW_NORTH.sizePt);
 }
 
 /** Canvas inches per real inch on a plan Sheet, or null when it has no scale set. */
@@ -207,24 +255,19 @@ function keyViewPrims(sheet: Sheet, view: KeyPlanView): Prim[] {
 
 /** The furniture's drawing, placed in the Sheet's Viewport, or null when the Sheet has none. `keyView` is the key plan's view of the floor, when it has one, for the desk and the PDF to paint the plan under it. */
 export function planFurniture(document: PlotLike, sheet: Sheet): { x: number; y: number; column: GeneratedColumn; keyView?: KeyPlanView } | null {
-  // The plan furniture Layer off: no arrow, bar scale or key plan, on the desk or on paper.
+  // The plan furniture Layer off: no bar scale or key plan, on the desk or on paper.
   if (isLayerHidden(sheet.layerStates, LAYER_PLAN_FURNITURE)) return null;
-  const deg = northDegOf(sheet);
   const keys = keyPlanSheets(document, sheet);
   // A plan marked not to scale prints no bar: a bar says the drawing can be measured (`Sheet.notToScale`).
   const scale = isFloorPlanSheet(sheet) && !sheet.notToScale && !sheet.elevation ? planScaleOf(sheet) : null;
   const own = isFloorPlanSheet(sheet) ? ownKeyPlanOf(sheet) : undefined;
-  if (deg === null && keys.length === 0 && scale === null && !own) return null;
+  if (keys.length === 0 && scale === null && !own) return null;
   const view = viewportBoxInches(sheet);
   // Laid out in the lower right corner; for another corner, laid out again moved over so its ink meets that corner's edges.
   const layout = (dx: number, dy: number): { prims: Prim[]; keyView: KeyPlanView | null } => {
     const prims: Prim[] = [];
-    const edgeR = view.w - EDGE_IN + dx;
+    const right = view.w - EDGE_IN + dx;
     const edgeB = view.h - EDGE_IN + dy;
-    const cx = edgeR - NORTH_RADIUS_IN - 0.1;
-    const cy = edgeB - NORTH_RADIUS_IN - 0.05;
-    if (deg !== null) prims.push(...northArrow(cx, cy, deg));
-    const right = deg !== null ? cx - NORTH_RADIUS_IN - 0.5 : edgeR;
     const keyView = keys.length ? keyPlanView(sheet, keys, { right, bottom: edgeB - 0.22 }) : null;
     if (keyView) prims.push(...keyViewPrims(sheet, keyView));
     else if (keys.length) prims.push(...keyPlan(right, edgeB, keys, sheet.id));
@@ -235,8 +278,8 @@ export function planFurniture(document: PlotLike, sheet: Sheet): { x: number; y:
       prims.push({ t: "rect", x, y, w: own.widthIn, h: own.heightIn, sw: 0.6, tag: OWN_KEY_TAG });
       prims.push({ t: "text", x, y: edgeB, s: "KEY PLAN", size: 10, bold: true, font: "arial", tag: "keyTitle" });
     }
-    // The bar scale stands left of the arrow and the key plan, on the same foot line.
-    if (scale !== null) prims.push(...barScale(prims.length > 0 ? inkBox(prims, "arial").x - 0.45 : edgeR - 0.2, edgeB, scale));
+    // The bar scale stands left of the key plan, on the same foot line.
+    if (scale !== null) prims.push(...barScale(prims.length > 0 ? inkBox(prims, "arial").x - 0.45 : right - 0.2, edgeB, scale));
     return { prims, keyView };
   };
   let laid = layout(0, 0);

@@ -35,6 +35,12 @@ export const TITLE_STRIP_BOXES = {
   main: { x: 0, y: 0, w: MAIN_WIDTH_IN, h: STRIP_HEIGHT_IN },
 } as const;
 
+/**
+ * The north arrow's middle in the blank box, strip inches (plan-furniture.ts titleBlockNorth): next to the project,
+ * so the rest of the box stays free for an engineer's stamp.
+ */
+export const NORTH_SPOT = { x: blankX + 0.95, y: STRIP_HEIGHT_IN / 2 } as const;
+
 export const METADATA_FIELDS = [
   { key: "systemsDescription", label: "Systems Description", editable: true },
   { key: "sheetInSet", label: "Page in Set", editable: false },

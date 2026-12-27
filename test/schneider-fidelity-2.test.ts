@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { TEXT } from "../src/document/typical-gen/geometry.ts";
 import { BUBBLE_WORD_STROKE_PT, bubbleDiameterIn, bubbleWordsOf, tagsOnPlan } from "../src/document/tag-bubble.ts";
-import { northDegOf, planFurniture } from "../src/document/plan-furniture.ts";
+import { northDegOf, planFurniture, titleBlockNorth } from "../src/document/plan-furniture.ts";
 import { viewportBoxInches } from "../src/document/sheet.ts";
 import { buildRiserModel } from "../src/document/riser/riser-model.ts";
 import { codeLabel } from "../src/document/riser/riser-box.ts";
@@ -114,19 +114,22 @@ describe("plan sheet furniture", () => {
     // Two Sheets of floor 1: each gets a key plan with itself hatched.
     const first = planFurniture(doc, b1!)!;
     const tags = first.column.drawing.prims.map((p) => p.tag);
-    expect(tags).toContain("northArrow");
+    // The arrow stands in the title block (KAL-1019), not over the drawing.
+    expect(tags).not.toContain("northArrow");
+    expect(titleBlockNorth(b1!)!.prims.map((p) => p.tag)).toContain("northArrow");
     expect(tags).toContain("keyHatch");
     expect(first.column.drawing.prims.flatMap((p) => (p.t === "text" && p.tag === "keyNumber" ? [p.s] : []))).toEqual(["B01", "B02"]);
     doc = act(doc, { type: "setSheetBuildingFloor", sheetId: b2!.id, buildingFloor: 2 });
-    expect(planFurniture(doc, bSheets(doc)[0]!)!.column.drawing.prims.some((p) => p.tag === "keyHatch")).toBe(false);
+    expect(planFurniture(doc, bSheets(doc)[0]!)).toBeNull();
     // Turned 90 degrees, the tip points right of the ring's center.
     doc = act(doc, { type: "setNorthArrow", sheetId: b1!.id, deg: 90 });
-    const prims = planFurniture(doc, bSheets(doc)[0]!)!.column.drawing.prims;
+    const prims = titleBlockNorth(bSheets(doc)[0]!)!.prims;
     const ring = prims.find((p) => p.tag === "northRing")!;
     const dart = prims.find((p) => p.tag === "northArrow")!;
     if (ring.t !== "circle" || dart.t !== "poly") throw new Error("no arrow");
     expect(dart.pts[0]![0]).toBeGreaterThan(ring.cx + 0.3);
     doc = act(doc, { type: "setNorthArrow", sheetId: b1!.id, hidden: true });
+    expect(titleBlockNorth(bSheets(doc)[0]!)).toBeNull();
     expect(planFurniture(doc, bSheets(doc)[0]!)).toBeNull();
     expect(northDegOf(bSheets(doc)[0]!)).toBeNull();
   });

@@ -13,6 +13,7 @@ import { drawnSymbol, type SymbolHost } from "../document/plan-symbols.ts";
 import { viewportCardHtml } from "./viewport-card.ts";
 import { viewportBoxInches } from "../document/sheet.ts";
 import { generatedColumnSvg } from "../document/typical-drawing-svg.ts";
+import { viewNorthPrims } from "../document/plan-furniture.ts";
 import { CALLOUT_BUBBLE_R_IN, primsColumn, sheetCalloutPrims, titleBubblePrims, titleBubbleSpot } from "../document/view-callout.ts";
 
 /**
@@ -173,10 +174,20 @@ function titleBubbleHtml(sheet: Sheet, vp: PlotViewport, px: number): string {
   return `<svg class="view-title-bubble" aria-hidden="true" style="left:${(x - vp.frame.xIn) * px}px;top:${(y - vp.frame.yIn) * px}px" width="${size * px}" height="${size * px}" viewBox="${x} ${y} ${size} ${size}">${item}</svg>`;
 }
 
+/** A turned view's own north arrow at the end of its title (plan-furniture.ts viewNorthPrims), over the frame's box in paper inches. */
+function viewNorthHtml(sheet: Sheet, vp: PlotViewport, px: number): string {
+  const { widthIn: w, heightIn: h, xIn, yIn } = vp.frame;
+  const prims = viewNorthPrims(sheet, vp, xIn + (vp.callout ? titleBubbleSpot(vp).shiftIn : 0));
+  if (prims.length === 0) return "";
+  const { widthIn, heightIn } = sheet.template.paper;
+  const item = generatedColumnSvg({ ...primsColumn(prims, widthIn, heightIn), typicalId: "view-north" });
+  return `<svg class="view-title-bubble view-north" aria-hidden="true" style="left:0;top:0" width="${w * px}" height="${h * px}" viewBox="${xIn} ${yIn} ${w} ${h}">${item}</svg>`;
+}
+
 /** The title and scale under the frame, Schneider style: bold title, the scale on the line under it. */
 function titleHtml(vp: PlotViewport, sheet?: Sheet, px = 0): string {
   const bubble = sheet && vp.callout ? titleBubbleHtml(sheet, vp, px) : "";
-  return `${bubble}<p class="enlarged-plan-caption"${bubble ? ` style="padding-left:${titleBubbleSpot(vp).shiftIn * px}px"` : ""}><span class="enlarged-plan-title">${esc(viewportTitle(vp))}</span><span class="enlarged-plan-scale">${esc(viewportScaleLabel(vp))}</span></p>`;
+  return `${bubble}${sheet ? viewNorthHtml(sheet, vp, px) : ""}<p class="enlarged-plan-caption"${bubble ? ` style="padding-left:${titleBubbleSpot(vp).shiftIn * px}px"` : ""}><span class="enlarged-plan-title">${esc(viewportTitle(vp))}</span><span class="enlarged-plan-scale">${esc(viewportScaleLabel(vp))}</span></p>`;
 }
 
 export function renderEnlargedPlansHtml(input: {
