@@ -210,7 +210,7 @@ export function sayAtField(field: HTMLElement, words: string, clearOf?: () => El
 }
 
 /** The widest gap at which a tip still points at its field. */
-const NEAR_PX = 12;
+const NEAR_PX = 24;
 
 /** How far the field sits inside the edge of `other` that faces the tip. */
 function pastEdge(field: HTMLElement, other: Element | null, placement: "bottom-start" | "top-start" | "left-start" | "right-start"): number {

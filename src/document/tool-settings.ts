@@ -263,6 +263,11 @@ function parseSet(raw: unknown): ToolSet | null {
   return { id: raw.id, name: cleanName(raw.name) ?? "Tool set", presets };
 }
 
+/** The row a new box's words start in. A new Callout starts in the middle, as Survey's; one saved with no row stays at the top. */
+export function newTextRow(tool: "text" | "callout", paint: Pick<ToolPaint, "valign">): TextRow | undefined {
+  return paint.valign ?? (tool === "callout" ? "middle" : undefined);
+}
+
 export function parseToolSettings(raw: unknown): ToolSettings {
   const base = defaultToolSettings();
   if (!isRecord(raw)) return base;

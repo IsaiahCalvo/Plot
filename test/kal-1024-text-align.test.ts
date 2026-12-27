@@ -6,7 +6,7 @@ import { findSheet } from "../src/document/sheet.ts";
 import { textInkBoxes } from "../src/document/text-ink.ts";
 import { linesTopIn, sizedTextGeom, textRowOf, textSideOf } from "../src/document/text-size.ts";
 import { textHugsWords } from "../src/document/print-text.ts";
-import { defaultToolSettings, paintForTool, parseToolSettings, withToolPaint } from "../src/document/tool-settings.ts";
+import { defaultToolSettings, newTextRow, paintForTool, parseToolSettings, withToolPaint } from "../src/document/tool-settings.ts";
 import { textAlignButtonHtml, textAlignFacts, textAlignGridHtml } from "../src/shell/text-align-card.ts";
 import { describeStyleEdit } from "../src/shell/fill-style-bind.ts";
 import { styleButtonsHtml, styleFactsOf } from "../src/sheet/selection-bar-style.ts";
@@ -88,6 +88,10 @@ describe("where the words sit up and down (KAL-1024)", () => {
   it("remembers the tool's own spot", () => {
     const now = withToolPaint(defaultToolSettings(), "callout", { ...paintForTool(defaultToolSettings(), "callout"), align: "right", valign: "middle" });
     expect(paintForTool(parseToolSettings(JSON.parse(JSON.stringify(now))), "callout")).toMatchObject({ align: "right", valign: "middle" });
+    // A new Callout starts in the middle, as Survey's; a choice he made wins.
+    expect(newTextRow("callout", {})).toBe("middle");
+    expect(newTextRow("callout", { valign: "top" })).toBe("top");
+    expect(newTextRow("text", {})).toBeUndefined();
   });
 });
 

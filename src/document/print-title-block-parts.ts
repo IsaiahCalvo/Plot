@@ -22,9 +22,11 @@ const KEYS = ["number", "date", "description", "by"] as const;
 
 /**
  * `.tb-rev`: the REVISION head with the For Record stamp beside it on a shared
- * baseline, then a grid of a header row and five equal rows. Columns are the
- * CSS grid's 8/20/60/12 percent; text sits at the top of each cell, centered
- * except the description, which reads from the left.
+ * baseline, then a grid of six equal rows, the first the column heads, so the
+ * line over the third revision is the strip's second line across
+ * (title-block-layout.ts). Each row's line is its top. Columns are the CSS
+ * grid's 8/20/60/12 percent; text is centered except the description, which
+ * reads from the left.
  */
 export function layoutRevision(
   values: Values,
@@ -64,16 +66,14 @@ export function layoutRevision(
 
   const top = PX + at.headH;
   const pad = TB_CSS.tablePad;
-  const headerH = 2 * pad.y + lineIn(TB_CSS.table) + PX;
-  const rowH = (H - PX - top - headerH) / 5;
+  const rowH = (H - PX - top) / 6;
   const widths = TB_CSS.tableCols.map((pct) => pct * w);
   const lefts = widths.map((_, i) => x0 + PX + widths.slice(0, i).reduce((sum, v) => sum + v, 0));
   for (let i = 0; i < 3; i += 1) {
     rules.push({ x: lefts[i]! + widths[i]! - PX, y: top, w: PX, h: H - PX - top });
   }
-  rules.push({ x: x0 + PX, y: top + headerH - PX, w, h: PX });
-  for (let row = 0; row < 4; row += 1) {
-    rules.push({ x: x0 + PX, y: top + headerH + (row + 1) * rowH - PX, w, h: PX });
+  for (let row = 1; row < 6; row += 1) {
+    rules.push({ x: x0 + PX, y: top + row * rowH, w, h: PX });
   }
   const rows = values.revisions.slice(0, 5);
   const cell = (text: string, col: number, cellTop: number): void => {
@@ -86,7 +86,7 @@ export function layoutRevision(
       // One line a row: long words shrink, then are cut, so they never print over the row below.
       const fit = revisionCellFit(row[key], col);
       const box = { x: lefts[col]! + pad.x, w: widths[col]! - 2 * pad.x - (col < 3 ? PX : 0) };
-      block(texts, fit.text, fit.style, box, top + headerH + index * rowH + pad.y, col === 2 ? "left" : "center");
+      block(texts, fit.text, fit.style, box, top + (index + 1) * rowH + PX + pad.y, col === 2 ? "left" : "center");
     });
   });
 }

@@ -3,7 +3,7 @@ import { weightPt } from "../document/line-weight.ts";
 import { startingEnds } from "../document/line-ends.ts";
 import { layerColor, LAYER_SHAPES } from "../document/layers.ts";
 import { DEFAULT_TEXT_SIZE_PT, textRowOf, textSizeChoices } from "../document/text-size.ts";
-import { FILL_TOOLS, isPaintTool, paintForTool, quickColorsFor, type PaintTool, type ToolPaint } from "../document/tool-settings.ts";
+import { FILL_TOOLS, isPaintTool, newTextRow, paintForTool, quickColorsFor, type PaintTool, type ToolPaint } from "../document/tool-settings.ts";
 import { editDesk } from "../sheet/edit-command.ts";
 import { toolSettings } from "../sheet/tool-settings-client.ts";
 import { installFillStyleListeners } from "./fill-style-bind.ts";
@@ -125,8 +125,9 @@ function wordsHtml(tool: "text" | "callout", paint: ToolPaint, line: string): st
   const own = quick.some((c) => c.value === color.toLowerCase());
   const btn = "dock-btn sel-bar-btn row-btn";
   const align = paint.align ?? "left";
+  const valign = newTextRow(tool, paint);
   // The next box has no height yet, so every spot can be picked.
-  const spot: TextAlignFacts = { side: align, row: textRowOf({ kind: tool, align, ...(paint.valign ? { valign: paint.valign } : {}) }), room: true };
+  const spot: TextAlignFacts = { side: align, row: textRowOf({ kind: tool, align, ...(valign ? { valign } : {}) }), room: true };
   return `<span class="row-word">Text</span>${swatchGroupHtml({ label: "Text color", swatches: quick, current: color, attrsOf: (c) => `data-fs-ink="${c.value}" ${target}`, groupCls: "quick-dots" })}<button type="button" class="quick-custom${own ? "" : " is-on"}" data-fs-swatch="words" ${target} data-fs-color="${color}" aria-haspopup="dialog" ${tipAttrs("Custom color", null)} style="--swatch:${color}">${icon(own ? "plus" : "check", 10)}</button>${RULE}${sizePillHtml(tool, paint.sizePt ?? DEFAULT_TEXT_SIZE_PT)}${RULE}${boldButtonHtml(paint.bold === true, btn, `${target} data-fs-weight="${paint.bold ? "regular" : "bold"}"`)}${markButtonsHtml(paint, btn, (mark) => `${target} data-fs-mark="${mark}"`)}${RULE}${textAlignButtonHtml(spot, "row", btn, target)}${RULE}${aaButtonHtml(true)}`;
 }
 

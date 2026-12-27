@@ -413,7 +413,7 @@ import {
   documentListCsv, documentListName,
   sortLabels,
 } from "./sheet/chrome-ui.ts";
-import { isPaintTool, paintForTool, trackingSettings, withToolPaint } from "./document/tool-settings.ts";
+import { isPaintTool, newTextRow, paintForTool, trackingSettings, withToolPaint } from "./document/tool-settings.ts";
 import { setTracking } from "./sheet/tracking-ui.ts";
 import type { FillStyle } from "./document/fill-style.ts";
 import { parseWordMarks, wordsInk } from "./document/word-marks.ts";
@@ -11314,7 +11314,8 @@ function nextTextSize(tool: "text" | "callout", sheetId?: string): number {
 /** Bold, the marks and color on the words, and where they sit in their box, when that tool was set to something other than the start. */
 function nextLook(tool: "text" | "callout"): { look?: TextLook } {
   const paint = paintForTool(toolSettings(), tool);
-  const { bold, align, valign } = paint;
+  const { bold, align } = paint;
+  const valign = newTextRow(tool, paint);
   const look = { ...(bold ? { weight: "bold" as const } : {}), ...(align ? { align } : {}), ...(valign ? { valign } : {}), ...parseWordMarks(paint) };
   return Object.keys(look).length > 0 ? { look } : {};
 }

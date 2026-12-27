@@ -64,7 +64,7 @@ function railHtml(fileHtml: string, menuOpen: boolean): string {
           `<button type="button" class="rail-btn" data-left-panel="${item.pane}" aria-pressed="${open === item.pane}" ${tipAttrs(item.label, item.key, "right")}>${icon(item.glyph, 18)}</button>`,
       )
       .join(""),
-  ).join(`<span class="rail-sep" aria-hidden="true"></span>`);
+  ).join("");
   return `
     <nav class="icon-rail" aria-label="Panels">
       <div class="rail-list">
@@ -73,7 +73,6 @@ function railHtml(fileHtml: string, menuOpen: boolean): string {
         ${fileHtml}
       </div>
       <button type="button" class="rail-btn" data-return-home aria-label="Home" ${tipAttrs("Home", null, "right")}>${icon("home", 18)}</button>
-      <span class="rail-sep" aria-hidden="true"></span>
       ${groups}
       </div>
       ${railFootHtml()}

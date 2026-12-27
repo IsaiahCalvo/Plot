@@ -1,8 +1,8 @@
 import { deskFocus } from "../shell/contracts.ts";
 import { icon } from "../shell/icons.ts";
 import { placeCaret } from "./title-block-fields.ts";
-import { NO_INSET, expandDuration, fly } from "./title-block-expand-motion.ts";
-import { buildHost, cardPose, copyOf, floatScale, floatStrip, innerOf, placeHost, sheetPose, sheetStrip } from "./title-block-expand-view.ts";
+import { expandDuration, fly, type Flight } from "./title-block-expand-motion.ts";
+import { buildHost, cardOf, cardPose, floatStrip, innerOf, placeHost, sheetPose, sheetStrip } from "./title-block-expand-view.ts";
 import { mirrorFromSheet } from "./title-block-expand-sync.ts";
 import { bindCardCamera, type CardCamera } from "./title-block-expand-gestures.ts";
 
@@ -24,8 +24,42 @@ let expanded = false;
 let host: HTMLElement | null = null;
 /** The big copy's zoom and pan (title-block-expand-gestures.ts), while it is up. */
 let lens: CardCamera | null = null;
-/** The flight under way; a newer one makes an older one's landing a no-op. */
-let flight = 0;
+/** The flight under way, whose card it is, and the Sheet's strip it hides. */
+let flight: { run: Flight; ms: number; host: HTMLElement; strip: HTMLElement } | null = null;
+
+/** The open Sheet's strip, in any mode (main.ts reads it the same way). */
+const SHEET_STRIP = ".desk .title-strip[data-title-block]:not(.tb-float-strip)";
+
+const scrimOf = (mine: HTMLElement): HTMLElement | null => mine.querySelector<HTMLElement>("[data-tb-expand-scrim]");
+
+/** Stop the flight under way; returns how far the other way it already is, so the next one starts there. */
+function endFlight(): number {
+  if (!flight) return 0;
+  const { run, ms, host: flown, strip } = flight;
+  const since = Math.max(0, ms - run.now());
+  flight = null;
+  run.cancel();
+  flown.classList.remove("is-flying");
+  strip.classList.remove("is-away");
+  return since;
+}
+
+function startFlight(mine: HTMLElement, strip: HTMLElement, inner: HTMLElement, way: "up" | "home", since: number): boolean {
+  const ms = expandDuration();
+  const run = fly(cardOf(mine), scrimOf(mine), { sheet: sheetPose(inner, mine), card: cardPose(mine) }, way, ms, since);
+  if (!run) return false;
+  const own = { run, ms, host: mine, strip };
+  flight = own;
+  mine.classList.add("is-flying");
+  // The Sheet's own strip is out of sight until the card is home, also when Done has taken the mode off it.
+  strip.classList.add("is-away");
+  void run.over.then(() => {
+    if (flight !== own) return;
+    endFlight();
+    if (host !== mine) mine.remove();
+  });
+  return true;
+}
 
 export function isTitleBlockExpanded(): boolean {
   return expanded;
@@ -96,6 +130,10 @@ export function expandTitleBlock(): void {
   const at = caretIn(strip);
   expanded = true;
   lastInCopy = null;
+  // Still on its way home? The new one starts from where it is.
+  const old = flight?.host;
+  const since = endFlight();
+  old?.remove();
   host?.remove();
   host = buildHost(inner);
   const mine = host;
@@ -104,20 +142,8 @@ export function expandTitleBlock(): void {
   lens = bindCardCamera(mine);
   refreshStrip();
   focusIn(floatStrip(mine), at, true);
-  const from = { pose: sheetPose(inner, mine), inset: NO_INSET };
-  const to = cardPose(mine);
-  const ms = expandDuration();
-  const flyer = copyOf(inner, false);
-  flyer.style.setProperty("--desk-zoom", String(floatScale(mine)));
-  mine.classList.add("is-flying");
-  mine.append(flyer);
-  void mine.offsetWidth;
   mine.classList.add("is-open");
-  const id = ++flight;
-  void fly(flyer, from, to, ms).then(() => {
-    flyer.remove();
-    if (id === flight) mine.classList.remove("is-flying");
-  });
+  startFlight(mine, strip, inner, "up", since);
 }
 
 /** Put it back. `toSheet` carries the caret back to the same field on the Sheet. */
@@ -135,23 +161,12 @@ export function collapseTitleBlock(toSheet = false): void {
   const at = caretIn(mine);
   const strip = sheetStrip();
   const inner = innerOf(strip);
-  const float = floatStrip(mine);
-  const ms = expandDuration();
   if (toSheet) focusIn(strip, at, false);
   else if (mine.contains(document.activeElement) && document.activeElement instanceof HTMLElement) document.activeElement.blur();
-  if (!inner || !float || !(ms > 0) || inner.getClientRects().length === 0) {
-    mine.remove();
-    return;
-  }
-  const from = cardPose(mine);
-  const to = { pose: sheetPose(inner, mine), inset: NO_INSET };
-  const flyer = copyOf(innerOf(float) ?? inner, false);
-  flyer.style.setProperty("--desk-zoom", String(floatScale(mine)));
-  mine.classList.add("is-flying", "is-closing");
+  const since = endFlight();
+  mine.classList.add("is-closing");
   mine.classList.remove("is-open");
-  mine.append(flyer);
-  ++flight;
-  void fly(flyer, from, to, ms).then(() => mine.remove());
+  if (!strip || !inner || inner.getClientRects().length === 0 || !startFlight(mine, strip, inner, "home", since)) mine.remove();
 }
 
 export function toggleTitleBlockExpand(): void {
@@ -165,6 +180,11 @@ export function toggleTitleBlockExpand(): void {
  * the Sheet (an undo, the right panel, another Sheet's words).
  */
 export function syncTitleBlockExpand(): void {
+  // Done paints the Sheet as the card flies home: the strip may be a new one, and it stays out of sight too.
+  if (flight) {
+    if (!flight.strip.isConnected) flight.strip = document.querySelector<HTMLElement>(SHEET_STRIP) ?? flight.strip;
+    flight.strip.classList.add("is-away");
+  }
   if (!expanded) return;
   const strip = sheetStrip();
   if (deskFocus.get() !== "titleBlock" || !strip || !host) {

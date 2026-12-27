@@ -50,10 +50,8 @@ export const FIT_SPECS: Readonly<Record<FitField, FitSpec>> = {
   drawingScale: { style: TB_CSS.val, widthIn: (META_WIDTH_IN - PX) / 2 - 2 * TB_CSS.cellPad.x, fixed: true },
 };
 
-/** Room under the last title line for its descenders; the bottom pad gives the rest. */
-const TITLE_DESCENDER_IN = 0.05;
-/** The Drawing Title box's height for its lines: the box less its rule, top pad and descenders. */
-const TITLE_ROOM_IN = PROJECT_TITLE_HEIGHT_IN - PX - TB_CSS.titlePad.top - TITLE_DESCENDER_IN;
+/** The Drawing Title box's height for its lines: the box less its rule and its pads. */
+const TITLE_ROOM_IN = PROJECT_TITLE_HEIGHT_IN - PX - 2 * TB_CSS.titlePad.top;
 
 export type Fit = { readonly scale: number; readonly overflows: boolean; readonly lines?: 2 };
 

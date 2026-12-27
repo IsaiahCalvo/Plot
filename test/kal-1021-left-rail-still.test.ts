@@ -69,9 +69,9 @@ describe("the rail and what stands beside it", () => {
   it("keeps the room of its foot while a panel is open, so no icon over it moves", () => {
     const css = source("styles/rail-foot.css");
     expect(css).toMatch(/\.icon-rail:has\(\+ \.left-panel:not\(\[hidden\]\)\) \{\s*padding-bottom: var\(--rail-account\);/);
-    // A line, 10, History's 28, 10, the picture's 24, 8.
-    expect(css).toContain(`--rail-account: ${1 + 10 + 28 + 10 + 24 + 8}px`);
-    expect(css).toMatch(/\.rail-account \{[^}]*gap: 10px;[^}]*padding: 10px 0 8px;/);
+    // A line, 10, History's 28, 10, the picture's 24, 8, all from the suite's shared sizes.
+    expect(css).toContain("--rail-account: calc(1px + 2 * var(--kv-size-rail-foot-gap) + var(--kv-size-rail-foot-button) + var(--kv-size-rail-picture) + var(--kv-size-rail-foot-pad));");
+    expect(css).toMatch(/\.rail-account \{[^}]*gap: var\(--kv-size-rail-foot-gap\);[^}]*padding: var\(--kv-size-rail-foot-gap\) 0 var\(--kv-size-rail-foot-pad\);/);
   });
 
   it("leaves a panel he shut shut: an empty Sheet opens the Template panel only for someone who never chose", () => {

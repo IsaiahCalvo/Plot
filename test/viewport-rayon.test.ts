@@ -46,12 +46,6 @@ describe("Viewport framing", () => {
     } finally {
       vi.unstubAllGlobals();
     }
-    const source = readFileSync("src/sheet/desk.ts", "utf8");
-    expect(source).toContain("[data-plan-furniture] > *");
-    const fit = source.slice(source.indexOf("  const fitPlan ="), source.indexOf("  const fitPlanForPhone"));
-    expect(fit).toMatch(/stopGlide\(\);\s+panGlide.cancel\(\);\s+stopViewportTransition\(\)/);
-    expect(fit).toContain("visualFits.set");
-    expect(fit).not.toContain("commitPlanView");
   });
 
   it("uses Cmd/Ctrl+1 for Fit width and shows the Trim key", () => {

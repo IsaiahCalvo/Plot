@@ -33,9 +33,10 @@ function firstVisit(): boolean {
  * Which build of the samples this site carries. Bump the id when the samples
  * change in a way he must see: a browser holding the old ones takes the new
  * ones and keeps each old copy beside it (demo-api.ts). 11x17: the samples
- * print on 11x17 at Schneider's sizes (2026-10-04).
+ * print on 11x17 at Schneider's sizes (2026-10-04). plain-plans: the plan
+ * drawings carry no title or scale of their own (2026-12-27).
  */
-const SEED_EDITION = { id: "line-symbols-2026-11-09", keepOldAs: "before black line symbols" } as const;
+const SEED_EDITION = { id: "plain-plans-2026-12-27", keepOldAs: "title on the plan" } as const;
 
 async function loadSamples(): Promise<Record<string, unknown>> {
   if (!firstVisit() && storedSeedEdition(PREFIX) === SEED_EDITION.id) return {};

@@ -50,7 +50,7 @@ export function stripFootHtml(): string {
   const fit = FITS.find(([id]) => id === fitNow()) ?? FITS[0]!;
   const full = typeof document !== "undefined" && Boolean(document.fullscreenElement);
   return `<div class="right-strip-foot">
-        <button type="button" class="rail-btn view-btn" data-view-open aria-haspopup="dialog" aria-expanded="${open}" ${tipAttrs("View", null, "left")}><span class="view-btn-caret">${icon("caret", 10)}</span><span data-view-fit="${fit[0]}">${viewGlyph(fit[2])}</span></button>
+        <button type="button" class="rail-btn view-btn" data-view-open aria-haspopup="dialog" aria-expanded="${open}" ${tipAttrs("View", null, "left")}><span class="view-btn-caret">${icon("chevLeft", 10)}</span><span data-view-fit="${fit[0]}">${viewGlyph(fit[2])}</span></button>
         <button type="button" class="rail-btn" data-full-screen aria-pressed="${full}" ${tipAttrs(fullWords(), null, "left")}><span data-full-glyph>${viewGlyph(full ? "exitFullScreen" : "fullScreen")}</span></button>
       </div>`;
 }

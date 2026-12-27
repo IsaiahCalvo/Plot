@@ -72,7 +72,8 @@ import type { Layer } from "./layers.ts";
 import { drawDetailSheet } from "./print-details.ts";
 import { drawHandLayoutSheet } from "./print-hand-gear.ts";
 import { isHandLayoutSheet } from "./hand-gear.ts";
-import { planFurniture } from "./plan-furniture.ts";
+import { planFurniture, titleBlockNorth } from "./plan-furniture.ts";
+import { primsColumn } from "./view-callout.ts";
 import { planLegend } from "./plan-legend.ts";
 import { planBoxes } from "./plan-boxes.ts";
 import { planMarksKey, shownUnderlay } from "./plan-marks.ts";
@@ -245,6 +246,8 @@ function drawTitleBlock(page: PdfPageBuilder, document: PrintDocument, sheet: Sh
     legalLine: tb.legalLine,
     jobNumber: jobNumberLine(document),
   });
+  const north = titleBlockNorth(sheet);
+  if (north) drawGeneratedColumn(page, primsColumn(north.prims, sheet.template.paper.widthIn, sheet.template.paper.heightIn), { x: 0, y: 0 });
 }
 
 /**
@@ -601,7 +604,7 @@ function renderSheetPage(document: PrintDocument, sheet: Sheet, pdfSource: PdfUn
     // An enlarged view shows the customer's marks too; the small key plan leaves them out.
     drawEnlargedPlans(page, document, sheet, planIn(true));
     drawNotesFrame(page, sheet, notesNeedBacking(sheet, viewportBoxInches(sheet), underlayPrints(sheet)), notesWords(document, sheet));
-    // The north arrow and key plan, in the frame's lower right corner (plan-furniture.ts).
+    // The bar scale and key plan, in the frame's lower right corner (plan-furniture.ts).
     const furniture = planFurniture(document, sheet);
     // The key plan's view of the whole floor, under its lines (key-plan-view.ts).
     if (furniture?.keyView) drawKeyView(page, sheet, furniture.keyView.vp, planIn(false));
