@@ -114,7 +114,12 @@ function layoutProject(values: TitleBlockPrintValues, rules: TbRect[], texts: Tb
   if (job) block(texts, job, TB_CSS.projJob, box, y, "left");
 
   const tp = TB_CSS.titlePad;
-  block(texts, clampedDrawingTitle(values.drawingTitle), fittedStyle("drawingTitle", values.drawingTitle), { x: x0 + tp.x, w: innerW - 2 * tp.x }, titleTop + PX + tp.top, "left");
+  const title = clampedDrawingTitle(values.drawingTitle);
+  const titleStyle = fittedStyle("drawingTitle", values.drawingTitle);
+  const titleBox = { x: x0 + tp.x, w: innerW - 2 * tp.x };
+  // `align-content: center`: one line or two, it stands in the middle of its box.
+  const spare = PROJECT_TITLE_HEIGHT_IN - PX - 2 * tp.top - blockHeight(title, titleStyle, titleBox.w);
+  block(texts, title, titleStyle, titleBox, titleTop + PX + tp.top + Math.max(0, spare) / 2, "left");
 }
 
 export function titleBlockPrintLayout(values: TitleBlockPrintValues): TitleBlockPrintLayout {

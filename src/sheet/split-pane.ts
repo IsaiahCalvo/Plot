@@ -2,7 +2,10 @@ import { pageLookStyle } from "./page-look.ts";
 import type { PlotDocument, Sheet } from "../document/model.ts";
 import { findSheet } from "../document/sheet.ts";
 import { PX_PER_IN, ZOOM_STEP, clampZoom } from "./camera.ts";
-import { renderPaperHtml } from "./desk.ts";
+import { FIT_SIDE_PX, WHOLE_SHEET, renderPaperHtml } from "./desk.ts";
+import { dropSwipe } from "./wheel-tail.ts";
+import { ZOOM_GLIDE_MS, prefersReducedMotion } from "./zoom-glide.ts";
+import { easeOutCubic } from "../vendor/survey-feel/zoomGlide.js";
 import { paintUnderlay } from "./desk-underlay.ts";
 import { IDENTITY_VIEWPORT_CAM } from "./viewport-camera.ts";
 import { createWheelRegimeLock, wheelIntent } from "./wheel.ts";
@@ -30,11 +33,10 @@ export type PaneCam = { zoom: number; x: number; y: number; fitted: boolean };
 export type PaperBox = { xIn: number; yIn: number; wIn: number; hIn: number };
 
 /**
- * Fit sheet as the desk does it (desk.ts `fitBox`): 48 px of margin across, and the
+ * Fit sheet as the desk does it (desk.ts `sheetFitZoom`): the same room at the sides, and the
  * blue Editing bar's height (46 px) free above and below. The pane's header floats
  * like the desk's page card, so side-by-side papers fit the same box and line up (UI audit 8).
  */
-const FIT_PAD_X = 48;
 const FIT_PAD_Y = 2 * 46;
 /** Layers that keep a screen size (glyph floors, tags) are drawn again once the zoom rests. */
 const SETTLE_MS = 140;
@@ -50,6 +52,8 @@ export class SheetPane {
   private readonly world: HTMLElement;
   private sheetId: string | null = null;
   private cam: PaneCam | null = null;
+  /** The camera a fit's glide last set: while it is still `cam`, the pane is on its way to the fit. */
+  private gliding: PaneCam | null = null;
   private painted: { document: PlotDocument; sheetId: string; selected: string | null; zoom: number } | null = null;
   private settle = 0;
   private readonly regime = createWheelRegimeLock();
@@ -139,16 +143,47 @@ export class SheetPane {
     const dock = Number.parseFloat(frame?.style.getPropertyValue("--desk-inset-bottom") ?? "") || 0;
     const vh = Math.max(1, (this.view.clientHeight || 1) - dock);
     if (!w || !h) return;
-    const zoom = clampZoom(Math.min(Math.max(80, vw - FIT_PAD_X) / w, Math.max(80, vh - FIT_PAD_Y) / h));
+    const zoom = clampZoom(Math.min(Math.max(80, vw - 2 * FIT_SIDE_PX) / (w * WHOLE_SHEET), Math.max(80, vh - FIT_PAD_Y) / h));
     this.cam = { zoom, x: (vw - w * zoom) / 2, y: (vh - h * zoom) / 2, fitted: true };
     this.place();
   }
 
-  /** Back to Fit sheet. */
+  /** Back to Fit sheet, gliding as the desk's own fit does. */
   fitSheet(): void {
+    const from = this.cam;
+    dropSwipe();
     this.fit();
-    this.zoomRests();
-    if (this.cam) this.onCamera?.(this.cam);
+    const to = this.cam;
+    if (!to) return;
+    const land = (cam: PaneCam): void => {
+      this.cam = cam;
+      this.place();
+      this.onCamera?.(cam);
+    };
+    const still = !from || (Math.abs(from.zoom / to.zoom - 1) < 1e-3 && Math.abs(from.x - to.x) < 1 && Math.abs(from.y - to.y) < 1);
+    if (still || prefersReducedMotion() || typeof requestAnimationFrame !== "function") {
+      land(to);
+      this.zoomRests();
+      return;
+    }
+    const start = performance.now();
+    let mine = from;
+    land(from);
+    this.gliding = from;
+    const tick = (): void => {
+      // A pan, a zoom, a resize or another Page took the pane's camera.
+      if (this.cam !== mine || !this.host.isConnected) return;
+      const u = Math.min(1, (performance.now() - start) / ZOOM_GLIDE_MS);
+      const eased = easeOutCubic(u);
+      const zoom = from.zoom * Math.exp(Math.log(to.zoom / from.zoom) * eased);
+      const gone = Math.abs(to.zoom - from.zoom) < 1e-6 ? eased : (zoom - from.zoom) / (to.zoom - from.zoom);
+      mine = u >= 1 ? to : { zoom, x: from.x + (to.x - from.x) * gone, y: from.y + (to.y - from.y) * gone, fitted: false };
+      this.gliding = mine;
+      land(mine);
+      if (u < 1) requestAnimationFrame(tick);
+      else this.zoomRests();
+    };
+    requestAnimationFrame(tick);
   }
 
   get isFitted(): boolean {
@@ -157,7 +192,7 @@ export class SheetPane {
 
   private resized(): void {
     if (!this.cam || !this.sheetId) return;
-    if (this.cam.fitted) {
+    if (this.cam.fitted || this.cam === this.gliding) {
       this.fit();
       this.zoomRests();
     }

@@ -15,6 +15,8 @@ import { resetViewportJob } from "../scripts/lib/viewport-owns-kit.mjs";
  * Isaiah, 2026-12-26: "Command 0 or Control 0 in Plot should be Zoom to Fit, and it's just not doing Zoom to Fit
  * properly." Two causes (KAL-1007): inside a Viewport it fitted the plan alone, by its blank margins, and left the page
  * zoomed in; and with the cursor in a panel's field or a Text box it did nothing.
+ * 2026-12-27: "Command 0 still sucks in plot" (KAL-1020): the end of a trackpad swipe dragged the page off its fit, the
+ * page jumped there in one step, and a second press inside a Viewport shrank the plan.
  */
 
 function freePort(): Promise<number> {
@@ -58,9 +60,9 @@ describe("Ctrl+0 and Cmd+0 show the whole page, wherever the keys are", () => {
     rmSync(root, { recursive: true, force: true });
   }, 60_000);
 
-  async function open(): Promise<Page> {
+  async function open(reducedMotion: "reduce" | "no-preference" = "reduce"): Promise<Page> {
     await resetViewportJob(baseUrl);
-    const page = await (await browser.newContext({ viewport: { width: 1440, height: 900 }, reducedMotion: "reduce" })).newPage();
+    const page = await (await browser.newContext({ viewport: { width: 1440, height: 900 }, reducedMotion })).newPage();
     await openJob(page, baseUrl);
     await page.keyboard.press("Control+0");
     await page.waitForTimeout(400);
@@ -108,6 +110,10 @@ describe("Ctrl+0 and Cmd+0 show the whole page, wherever the keys are", () => {
       near(after.paper, fit.paper);
       near(after.plan, fit.plan);
       expect(after.focus).toBe("viewport");
+      // Every press does the same: a second one changes nothing.
+      await page.keyboard.press(key);
+      await page.waitForTimeout(400);
+      near((await seen(page)).plan, fit.plan);
       // Leaving the Viewport must not throw the page back to the close-up.
       await page.keyboard.press("Escape");
       await page.waitForTimeout(500);
@@ -147,6 +153,53 @@ describe("Ctrl+0 and Cmd+0 show the whole page, wherever the keys are", () => {
     near((await seen(page)).paper, fit.paper);
     await page.keyboard.type(" two");
     expect(await page.locator("textarea.shape-text-edit").inputValue()).toBe("one two");
+    await page.context().close();
+  }, 90_000);
+
+  it("glides to the fit, and the end of a trackpad swipe does not move it", async () => {
+    const page = await open("no-preference");
+    await page.waitForTimeout(600);
+    const fit = await seen(page);
+    await zoomIn(page, 6);
+    const zoomed = await seen(page);
+    // Every width the page is drawn at on the way. A busy test machine draws few frames, never one alone.
+    await page.evaluate(() => {
+      const widths = new Set<number>();
+      const look = (): void => {
+        widths.add(Math.round(document.querySelector("[data-desk] .paper-slot")!.getBoundingClientRect().width));
+        requestAnimationFrame(look);
+      };
+      look();
+      (window as unknown as { widths: Set<number> }).widths = widths;
+    });
+    await page.keyboard.press("Meta+0");
+    await page.waitForTimeout(900);
+    const widths = await page.evaluate(() => [...(window as unknown as { widths: Set<number> }).widths]);
+    near((await seen(page)).paper, fit.paper);
+    expect(widths.filter((w) => w < zoomed.paper[2]! - 4 && w > fit.paper[2]! + 4).length).toBeGreaterThanOrEqual(2);
+
+    // A swipe that runs out over the press, with Cmd still down: each event then reads as a zoom too.
+    for (const meta of [false, true]) {
+      await zoomIn(page, 6);
+      await page.evaluate(async (metaKey) => {
+        const desk = document.querySelector<HTMLElement>("[data-desk]")!;
+        const at = desk.getBoundingClientRect();
+        const wheel = (size: number, held: boolean): void => {
+          const event = new WheelEvent("wheel", { deltaX: size / 3, deltaY: size, metaKey: held, clientX: at.left + at.width / 2, clientY: at.top + at.height / 2, bubbles: true, cancelable: true });
+          (document.elementFromPoint(event.clientX, event.clientY) ?? desk).dispatchEvent(event);
+        };
+        for (let i = 0, size = 60; i < 60; i += 1, size *= 0.94) {
+          if (i === 8) window.dispatchEvent(new KeyboardEvent("keydown", { key: "0", code: "Digit0", metaKey: true, bubbles: true, cancelable: true }));
+          wheel(size, metaKey && i >= 8);
+          await new Promise((resolve) => setTimeout(resolve, 12));
+        }
+      }, meta);
+      await page.waitForTimeout(700);
+      near((await seen(page)).paper, fit.paper);
+    }
+    // The next swipe works at once.
+    await zoomIn(page, 2);
+    expect((await seen(page)).paper[2]!).toBeGreaterThan(fit.paper[2]! * 1.1);
     await page.context().close();
   }, 90_000);
 });

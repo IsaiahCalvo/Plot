@@ -120,14 +120,16 @@ describe("a double-click on a title block cell that cannot be typed", () => {
       const opened = (now: Awaited<ReturnType<typeof places>>): boolean =>
         item.place === "sheets" ? now.sheets : item.place === "window" ? now.window === "project" && now.active === "paper" : now.zoomMenu;
       await expect.poll(async () => opened(await places(page)), SETTLE).toBe(true);
+      // Project settings covers the cell by a few px at this size: the tip stands beside the window there.
+      const near = item.place === "window" ? 24 : 8;
       // The tip says why, and points at the cell where it ended up, after the panel moved the Sheet over.
       await expect.poll(async () => {
         const one = await tip(page, cell(item.name));
-        return Boolean(one && item.words.test(one.words) && one.gap < 8 && one.inWindow && !one.covers);
+        return Boolean(one && item.words.test(one.words) && one.gap < near && one.inWindow && !one.covers);
       }, SETTLE).toBe(true);
       const said = await tip(page, cell(item.name));
       expect(said?.words).toMatch(item.words);
-      expect(said!.gap).toBeLessThan(8);
+      expect(said!.gap).toBeLessThan(near);
       expect(said!.inWindow).toBe(true);
       expect(said!.covers).toBe(false);
       const now = await places(page);

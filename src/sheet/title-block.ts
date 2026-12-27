@@ -16,6 +16,7 @@ import { JOB_LINE_LEAD } from "./title-block-job-line.ts";
 import { VIEWPORT_RADIUS_IN } from "../document/viewport-frame.ts";
 import { sheetRevisionRows } from "../document/revisions.ts";
 import { titleBlockDrawingTitleText, titleBlockSiteText } from "../document/title-block-place.ts";
+import { stripNorthSvg } from "../document/plan-furniture.ts";
 import { titleBlockLinesSvg } from "./title-block-lines.ts";
 
 const EDC_LOGO_SRC = new URL("../assets/edc-logo.svg", import.meta.url).href;
@@ -148,6 +149,7 @@ export function titleStripHtml(input: { sheet: Sheet; document: PlotDocument }):
         <div class="legal"${field("legalLine")}>${esc(tb.legalLine)}</div>
       </div>
       ${titleBlockLinesSvg()}
+      ${stripNorthSvg(sheet)}
     </div>`;
 }
 

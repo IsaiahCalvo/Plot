@@ -3,6 +3,7 @@ import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { PX, TB_CSS } from "../src/document/print-title-block-css.ts";
 import { titleBlockPrintLayout, type TitleBlockPrintValues } from "../src/document/print-title-block-layout.ts";
+import { MAIN_WIDTH_IN, META_WIDTH_IN, PROJECT_TITLE_HEIGHT_IN, REVISION_WIDTH_IN, STRIP_HEIGHT_IN, SYSTEMS_HEIGHT_IN } from "../src/sheet/title-block-layout.ts";
 
 const root = path.resolve(import.meta.dirname, "..");
 const css = readFileSync(path.join(root, "src/styles/title-block.css"), "utf8");
@@ -91,20 +92,58 @@ describe("the print's title block box model is the stylesheet's", () => {
 const CHROME_LINES = [
   { text: "Systems Description", x: 0.7793, y: 0.0898, px: 17.2 },
   { text: "Security Cameras", x: 0.5207, y: 0.3133, px: 26 },
-  { text: "1 of 1", x: 0.5007, y: 1.0334, px: 22.9333 },
-  { text: "Drawing Scale", x: 1.8185, y: 1.5898, px: 17.2 },
-  { text: "Woodland Park Public Library", x: 3.4302, y: 0.3991, px: 26 },
-  { text: "Main Branch", x: 3.4302, y: 0.7314, px: 17.2 },
-  { text: "Sheet B1", x: 3.3901, y: 1.7396, px: 28.8 },
-  { text: "REVISION", x: 13.13, y: 0.1208, px: 22.9333 },
-  { text: "For Record", x: 14.5594, y: 0.0895, px: 26 },
-  { text: "DESCRIPTION", x: 14.653, y: 0.5498, px: 17.2 },
-  { text: "09/28/2026", x: 13.5755, y: 0.8138, px: 17.2 },
-  { text: "Added cameras C-107 to C-109", x: 14.653, y: 1.1169, px: 17.2 },
-  { text: "JD", x: 18.2474, y: 1.1169, px: 17.2 },
+  { text: "1 of 1", x: 0.5007, y: 1.1034, px: 22.9333 },
+  { text: "Drawing Scale", x: 1.8185, y: 1.6598, px: 17.2 },
+  { text: "Woodland Park Public Library", x: 3.4302, y: 0.3543, px: 26 },
+  { text: "Main Branch", x: 3.4302, y: 0.6867, px: 17.2 },
+  { text: "Sheet B1", x: 3.4302, y: 1.7521, px: 28.8 },
+  { text: "REVISION", x: 13.13, y: 0.2407, px: 22.9333 },
+  { text: "For Record", x: 14.5594, y: 0.2095, px: 26 },
+  { text: "DESCRIPTION", x: 14.653, y: 0.7489, px: 17.2 },
+  { text: "09/28/2026", x: 13.5755, y: 1.0225, px: 17.2 },
+  { text: "Added cameras C-107 to C-109", x: 14.653, y: 1.2856, px: 17.2 },
+  { text: "JD", x: 18.2474, y: 1.2856, px: 17.2 },
   { text: "EASTERN DATACOMM, LLC", x: 19.9839, y: 1.0736, px: 12.6667 },
   { text: "project for which it was prepared.", x: 19.9818, y: 1.8623, px: 11.4667 },
 ];
+
+/** Isaiah, 2026-12-27: the line over the drawing title "should be one line across" with the drawing number's and scale's. */
+describe("the lines across the strip", () => {
+  const layout = titleBlockPrintLayout(VALUES_B);
+  const across = layout.rules.filter((item) => item.w > item.h);
+  const at = (y: number) => across.filter((item) => Math.abs(item.y - y) < 1e-9);
+
+  it("run straight over Drawing Number, Drawing Scale, Drawing Title and a revision row", () => {
+    const middle = STRIP_HEIGHT_IN - PX - PROJECT_TITLE_HEIGHT_IN;
+    const starts = [PX, META_WIDTH_IN + PX, MAIN_WIDTH_IN - REVISION_WIDTH_IN];
+    expect(at(middle)).toHaveLength(starts.length);
+    at(middle).forEach((item, i) => expect(item.x).toBeCloseTo(starts[i]!, 9));
+  });
+
+  it("run straight under Systems Description and the REVISION head", () => {
+    expect(at(SYSTEMS_HEIGHT_IN)).toHaveLength(2);
+  });
+
+  it("leave six equal rows in the revision table", () => {
+    const rows = across.filter((item) => item.x > MAIN_WIDTH_IN - REVISION_WIDTH_IN - PX).map((item) => item.y);
+    const gaps = rows.slice(2).map((y, i) => y - rows[i + 1]!);
+    for (const gap of gaps) expect(gap).toBeCloseTo((STRIP_HEIGHT_IN - 2 * PX - SYSTEMS_HEIGHT_IN) / 6, 9);
+  });
+
+  it("the drawing title starts where the project lines start", () => {
+    const x = (text: string) => layout.texts.find((item) => item.text === text)!.x;
+    expect(x(VALUES_B.drawingTitle)).toBe(x(VALUES_B.projectName));
+  });
+
+  it("the stylesheet writes the same sums", () => {
+    expect(STRIP_HEIGHT_IN).toBe(2.32);
+    expect(SYSTEMS_HEIGHT_IN).toBe(0.72);
+    expect(rule(".proj-title")).toContain("--tb-title-h: calc((2.32in - 2px - 0.72in) / 2)");
+    expect(rule(".tb-meta")).toContain("grid-template-rows: 0.72in 1fr");
+    expect(rule(".rev-head")).toContain("min-height: 0.72in");
+    expect(rule(".tb-rev table")).toContain("grid-template-rows: repeat(6, minmax(0, 1fr))");
+  });
+});
 
 describe("the printed title block lands where Chrome lays out the screen's", () => {
   const layout = titleBlockPrintLayout(VALUES_B);
