@@ -56,7 +56,7 @@ import { deviceChains } from "./set-schedules/device-chain.ts";
 import { doorHardware, doorOfHardware, doorRoleOf, isDoorScheduleRow, type DoorHardware } from "./door-schedule.ts";
 import { decideField, firstRowPerTag, matchTagCase, sharedTagSkip, sharedTags, type BlockChoices, type ImportReport, type SkippedRow } from "./excel-import.ts";
 import { emptyPatchingCopies, parsePatchingCopies, type PatchingCopyRow } from "./patching.ts";
-import { autoLocationOf, excelLocation, type AutoRooms } from "./auto-location.ts";
+import { autoLocationOf, excelLocation, withAutoLocations, type AutoRooms } from "./auto-location.ts";
 import { cableLengthText, deviceRuns, roundingOf, type DeviceRun } from "./pathways.ts";
 import type { CableRun as CableRunRecord } from "./links/types.ts";
 
@@ -391,8 +391,11 @@ function withChainedLeg(document: ScheduleHost, device: Device, row: ScheduleRow
   }
 }
 
+/** By Device, the cells an import left in the file because Plot's value stayed. */
+type HeldCells = ReadonlyMap<string, Partial<ScheduleCopyRow>>;
+
 /** Every Device in the Schedule's Category, for the three-way Excel rule: hardware on a door included. */
-export function snapshotSchedule(document: ScheduleHost, kind: ScheduleKind, rooms?: AutoRooms): ScheduleCopyRow[] {
+export function snapshotSchedule(document: ScheduleHost, kind: ScheduleKind, rooms?: AutoRooms, held?: HeldCells): ScheduleCopyRow[] {
   const shared = sharedTags(document.devices);
   return devicesOnSchedule(document, kind).map((device) => {
     const row = rowOf(document, device);
@@ -403,7 +406,8 @@ export function snapshotSchedule(document: ScheduleHost, kind: ScheduleKind, roo
         copy[key] = row[key];
       }
     }
-    return copy as ScheduleCopyRow;
+    // Where Plot kept its own value, the copy is the file's cell: the same file read again still loses to Plot.
+    return { ...copy, ...held?.get(device.id) } as ScheduleCopyRow;
   });
 }
 
@@ -663,6 +667,13 @@ export function applyScheduleExcelOn(input: {
     }
     return printedWords.get(device.id)?.[field] ?? null;
   };
+  // A door with no name typed exports the name Plot gives it from its room ("Corridor door"); read once, lazily.
+  let doorNames: Map<string, string> | null = null;
+  const shownDoor = (device: Device): string => {
+    doorNames ??= new Map(scheduleRowsOf(withAutoLocations(input.document, input.rooms ?? {}), "door").map((row) => [row.deviceId, row.door]));
+    return doorNames.get(device.id) ?? "";
+  };
+  const held = new Map<string, Partial<ScheduleCopyRow>>();
 
   const shared = sharedTags(input.document.devices);
   // A tag two Buildings share names the Device in the row's Building (the Camera Schedule's export writes a
@@ -731,8 +742,13 @@ export function applyScheduleExcelOn(input: {
       // the mount. Those words coming back are no edit: an untouched export and import typed "Ceiling" and
       // "Acoustical" into every camera, and they stuck when its Typical changed (campus bughunt, Nov 17).
       if (input.kind === "camera" && !mine && raw === shownMounting(input.document, existing, field)) continue;
+      if (input.kind === "door" && field === "door" && !mine && raw !== "" && raw === shownDoor(existing)) continue;
       const excel = field === "type" ? (raw.length > 0 ? block.name : mine) : field === "location" ? excelLocation(raw, existing.id, input.rooms, base.autoLocation) : raw;
       const decision = decideField(baseValueOf(base, field), mine, excel);
+      const hold = (): void => {
+        held.set(existing.id, { ...held.get(existing.id), [field]: excel, ...(field === "location" && !excel && raw ? { autoLocation: raw } : {}) });
+      };
+      if (decision === "mine") hold();
       if (decision === "same" || decision === "mine") {
         continue;
       }
@@ -743,6 +759,7 @@ export function applyScheduleExcelOn(input: {
           continue;
         }
         if (choice === "keep-mine") {
+          hold();
           continue;
         }
       }
@@ -763,7 +780,7 @@ export function applyScheduleExcelOn(input: {
   const nextDocument = { ...input.document, devices };
   return {
     devices,
-    copies: { ...input.document.scheduleCopies, [input.kind]: snapshotSchedule(nextDocument, input.kind, input.rooms) },
+    copies: { ...input.document.scheduleCopies, [input.kind]: snapshotSchedule(nextDocument, input.kind, input.rooms, held) },
     report: {
       updated: input.document.devices.filter((device) => updates.has(device.id) && !unseen.has(device.id)).map((device) => updates.get(device.id)!.name),
       added,

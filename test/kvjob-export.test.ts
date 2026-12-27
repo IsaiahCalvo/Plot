@@ -1,7 +1,7 @@
-import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { strFromU8, unzipSync } from "fflate";
+import { strFromU8, strToU8, unzipSync, zipSync } from "fflate";
 import { PDFDocument } from "pdf-lib";
 import { afterAll, describe, expect, it } from "vitest";
 import { runCommand } from "../src/agent/commands.ts";
@@ -89,6 +89,38 @@ describe("plot job export-kvjob", () => {
     const drawn = pdfPlanLayers(await PDFDocument.load(decodeUnderlayBytes(plan.source.bytesBase64)), 0).map((layer) => layer.name);
     expect(drawn).toEqual(expect.arrayContaining(["Cameras", "Doors", "Keynotes"]));
     expect(plan.layersOff).toEqual(["Cameras", "Doors", "Keynotes"]);
+  }, 240_000);
+
+  it("keeps a plan's Drawing Scale, and its view cones hidden or shown (KAL-1016)", async () => {
+    const { readPlot } = await import("../src/document/plot-store.ts");
+    const { allSheets } = await import("../src/document/sheet.ts");
+    const { planScaleOf } = await import("../src/document/enlarged-plans.ts");
+    const { isLayerHidden, LAYER_VIEW_CONES } = await import("../src/document/layers.ts");
+    const paper = await PDFDocument.create();
+    paper.addPage([2592, 1728]);
+    writeFileSync(path.join(root, "plan.pdf"), await paper.save());
+    await ok("job", "new", "Scaled", "--name", "Scaled");
+    await ok("sheet", "plan", "Scaled", "B01", "--file", path.join(root, "plan.pdf"), "--printed", `1/8" = 1'-0"`, "--scale", `3/64" = 1'-0"`);
+    await ok("device", "add", "Scaled", "--block", "C", "--sheet", "B01", "--at", "5,5");
+    const exported = await ok("job", "export-kvjob", "Scaled");
+    const zip = unzipSync(readFileSync(path.join(root, exported.kvjob)));
+    const pkg = JSON.parse(strFromU8(zip["package.json"]!));
+    const page = pkg.pages.find((one: any) => one.pageId === "B01");
+    // As the 11x17 page prints it: 3/64 of an inch for each real foot.
+    expect(page.plan.inPerRealIn).toBeCloseTo(3 / 64 / 12, 8);
+    expect(page.plan.viewCones).toBe(true);
+    page.plan.viewCones = false;
+    writeFileSync(path.join(root, "hidden.kvjob"), zipSync({ ...zip, "package.json": strToU8(JSON.stringify(pkg)) }));
+
+    const from = allSheets(readPlot(path.join(root, "Scaled", "Scaled.plt")).document).find((sheet) => sheet.id === page.source.nativeId)!;
+    for (const [name, file, hidden] of [["Shown", exported.kvjob, false], ["Hidden", path.join(root, "hidden.kvjob"), true]] as const) {
+      await ok("job", "new", name, "--name", name);
+      await ok("job", "import-kvjob", name, file);
+      const back = allSheets(readPlot(path.join(root, name, `${name}.plt`)).document).find((sheet) => sheet.suitePage?.startsWith("plot:"))!;
+      expect(planScaleOf(back)! / planScaleOf(from)!).toBeCloseTo(1, 3);
+      expect(back.viewport.underlay!.pageScales[0]!.label).toBe(`3/64" = 1'-0"`);
+      expect(isLayerHidden(back.layerStates, LAYER_VIEW_CONES)).toBe(hidden);
+    }
   }, 240_000);
 
   it("keeps a symbol in the plan's picture when no Device takes its place (#882)", async () => {

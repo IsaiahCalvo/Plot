@@ -2632,6 +2632,10 @@ html[data-home-undo-open] .home-toast-stack:not(.is-undo) { bottom: calc(84px + 
   overflow: hidden;
   animation: home-dialog-in var(--motion-dialog) var(--ease-out);
 }
+/* While its size changes (dialog-glide.ts) the scrim's one row eases and the card fills it. */
+.home-dialog-scrim.is-gliding { display: grid; align-content: center; align-items: stretch; }
+.home-dialog-scrim.is-gliding > .home-dialog { min-height: 0; }
+.home-dialog-scrim.is-gliding .home-dialog-body { overflow: hidden; }
 .home-dialog-scrim.is-leaving { animation: home-fade-out var(--motion-dialog-exit) var(--ease-in) forwards; pointer-events: none; }
 .home-dialog-scrim.is-leaving > .home-dialog { animation: home-dialog-out var(--motion-dialog-exit) var(--ease-in) forwards; }
 @keyframes home-scrim-in { from { opacity: 0; } }

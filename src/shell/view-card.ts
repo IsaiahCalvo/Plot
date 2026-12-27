@@ -2,7 +2,7 @@ import { icon } from "./icons.ts";
 import { bottomBarsInset } from "./bottom-bars.ts";
 import { camera, cameraApi } from "./contracts.ts";
 import { fitNow, type Fit } from "./fit-now.ts";
-import { viewKey } from "./keymap.ts";
+import { windowKey } from "./keymap.ts";
 import { FITS, fullWords, PAGES, SCROLLS, setViewCardOpen, viewRows } from "./view-rows.ts";
 import { toggleFullScreen } from "./full-screen.ts";
 import { tipAttrs } from "./tooltip.ts";
@@ -169,7 +169,7 @@ export function openViewCard(): void {
   card.style.bottom = `${bottomBarsInset()}px`;
   document.body.append(card);
   // The card's own keys never reach the drawing's, but for Ctrl+0 and the other view keys.
-  card.addEventListener("keydown", (event) => viewKey(event) || event.stopPropagation());
+  card.addEventListener("keydown", (event) => windowKey(event) || event.stopPropagation());
   bindViewSettings(card, () => syncViewCard());
   syncViewCard();
 }

@@ -1111,12 +1111,15 @@ button:disabled,
   color: var(--accent);
 }
 
+/* A long prompt takes a second line: the bar has room for two, so nothing moves. */
 .command-prompt {
+  display: -webkit-box;
   flex: 1 1 auto;
   min-width: 0;
   overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-height: 14px;
   color: var(--ink-body);
 }
 

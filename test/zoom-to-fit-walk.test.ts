@@ -202,4 +202,33 @@ describe("Ctrl+0 and Cmd+0 show the whole page, wherever the keys are", () => {
     expect((await seen(page)).paper[2]!).toBeGreaterThan(fit.paper[2]! * 1.1);
     await page.context().close();
   }, 90_000);
+
+  it("in the title block's words, with Save and Search too, and the caret stays (KAL-1016)", async () => {
+    const page = await open();
+    const fit = await seen(page);
+    const strip = await page.locator(".title-strip").first().boundingBox();
+    await page.mouse.dblclick(strip!.x + strip!.width / 2, strip!.y + strip!.height / 2);
+    await page.waitForSelector('.title-strip [contenteditable="plaintext-only"]', { timeout: 5_000 });
+    const field = page.locator('.title-strip [data-field="systemsDescription"]');
+    await field.focus();
+    await page.keyboard.press("End");
+
+    await page.keyboard.press("Control+Equal");
+    await page.keyboard.press("Control+Equal");
+    await page.waitForTimeout(400);
+    expect((await seen(page)).paper).not.toEqual(fit.paper);
+    await page.keyboard.press("Control+0");
+    await page.waitForTimeout(400);
+    near((await seen(page)).paper, fit.paper);
+
+    await page.keyboard.type("Alpha");
+    await page.keyboard.press("Control+s");
+    await page.waitForTimeout(900);
+    await page.keyboard.type("Beta");
+    expect(await field.textContent()).toContain("AlphaBeta");
+
+    await page.keyboard.press("Control+k");
+    await page.waitForFunction(() => /^Search actions/.test(document.activeElement?.getAttribute("aria-label") ?? ""), null, { timeout: 5_000 });
+    await page.context().close();
+  }, 90_000);
 });

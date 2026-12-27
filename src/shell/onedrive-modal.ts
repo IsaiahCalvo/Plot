@@ -1,4 +1,5 @@
 import { connectMicrosoft, disconnectMicrosoft, DriveError, MicrosoftDrive, microsoftConnected, microsoftFileUrl, type DriveItem } from "../suite/microsoft-drive.ts";
+import { DRIVE_JOB_FILES, DRIVE_PLAN_FILES } from "../suite/drive-files.ts";
 import { openHomeDialog } from "./home-dialog.ts";
 import { icon } from "./icons.ts";
 import "../styles/onedrive.css";
@@ -21,12 +22,11 @@ type Options = { plotPath?: string | null; error?: string; connectOnOpen?: boole
 
 type Place = { name: string; drive?: string; folder?: string; load: (query: string) => Promise<Row[]> };
 type Row = { name: string; file?: true; open: () => void | Promise<void> };
-const supported = /\.(pdf|dxf|dwg|svg|png|jpe?g|xlsx|xls|csv|vsdx)$/i;
 /** What each window lists. A Kal Voe job makes a new document, so only Home opens one (#893). */
 export function opensHere(mode: Options["mode"], name: string): boolean {
   if (mode === "save") return false;
   if (mode === "excel-link") return /\.xlsx$/i.test(name);
-  return supported.test(name) || (mode === "home" && /\.kvjob$/i.test(name));
+  return DRIVE_PLAN_FILES.test(name) || (mode === "home" && DRIVE_JOB_FILES.test(name));
 }
 
 export function microsoftAccountRow(message = ""): HTMLElement {
@@ -82,12 +82,11 @@ export function openOneDriveModal(options: Options): void {
         <label class="home-drive-label" for="onedrive-link">Shared file or folder link</label>
         <div class="home-drive-line"><input id="onedrive-link" class="home-dialog-field" type="url" data-kind="text" autocomplete="off" spellcheck="false" required /><button class="home-dialog-btn" disabled>Open link</button></div>
       </form>
-      <form class="home-drive-line" data-save hidden><label class="home-drive-label">Format <select class="home-dialog-field"></select></label><label class="home-drive-label">File name <input class="home-dialog-field" data-kind="file-name" required /></label>
-        <button class="home-dialog-btn is-primary" type="submit">Save here</button></form>
-      <div class="home-drive-line" data-conflict hidden><button type="button" class="home-dialog-btn" data-replace>Overwrite</button>
-        <button type="button" class="home-dialog-btn" data-copy>Save a copy</button></div>
+      <form class="home-drive-line" data-save${save ? "" : " hidden"}><label class="home-drive-label">Format <select class="home-dialog-field"></select></label><label class="home-drive-label">File name <input class="home-dialog-field" data-kind="file-name" required /></label>
+        <button class="home-dialog-btn is-primary" type="submit" disabled>Save here</button></form>
     </section>
-    <p class="home-drive-status" role="status"></p><a target="_blank" rel="noopener noreferrer" hidden>Open in OneDrive</a>`,
+    <div class="home-drive-say"><p class="home-drive-status" role="status"></p><a target="_blank" rel="noopener noreferrer" hidden>Open in OneDrive</a>
+      <span class="home-drive-formats" data-conflict hidden><button type="button" class="home-dialog-btn" data-replace>Overwrite</button><button type="button" class="home-dialog-btn" data-copy>Save a copy</button></span></div>`,
   });
   const modal = dialog.card;
   const get = <T extends Element>(selector: string) => modal.querySelector<T>(selector)!;
@@ -99,6 +98,7 @@ export function openOneDriveModal(options: Options): void {
   const sharedLink = get<HTMLFormElement>("[data-shared-link]");
   const linkField = sharedLink.querySelector("input")!;
   const saveForm = get<HTMLFormElement>("[data-save]");
+  const saveButton = saveForm.querySelector("button")!;
   const filename = saveForm.querySelector("input")!;
   const formats = saveForm.querySelector("select")!;
   const conflict = get<HTMLElement>("[data-conflict]");
@@ -114,6 +114,7 @@ export function openOneDriveModal(options: Options): void {
   function locked(value: boolean): void {
     busy = value;
     section.inert = value;
+    conflict.inert = value;
     dialog.hold(value);
   }
   function button(label: string, run: () => void | Promise<void>): HTMLButtonElement {
@@ -156,7 +157,8 @@ export function openOneDriveModal(options: Options): void {
     conflict.hidden = true;
     get<HTMLAnchorElement>("a").hidden = true;
     paintCrumbs();
-    saveForm.hidden = !save || !place.drive;
+    // The row stays where it is: in a list of sites or shared folders only its button waits.
+    saveButton.disabled = !place.drive;
     try {
       const rows = await place.load(search.value.trim());
       if (turn !== revision || !dialog.isOpen()) return;
