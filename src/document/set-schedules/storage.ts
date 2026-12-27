@@ -187,7 +187,7 @@ export function storageSchedule(host: SetScheduleHost): SetTable {
         setting.model,
         setting.resolution,
         setting.compression,
-        setting.kbps === null ? "Type it" : String(Math.round(setting.kbps)),
+        setting.kbps === null ? "TBD" : String(Math.round(setting.kbps)),
         setting.onCamera ? "" : String(setting.fps),
         setting.onCamera ? "" : String(setting.motion),
         setting.onCamera ? "" : String(setting.days),
