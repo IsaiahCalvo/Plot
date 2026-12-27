@@ -343,6 +343,7 @@ import { applyOverrideAction, isOverrideAction, OverrideError, parseOverrides, s
 import { applyPanelHandAction, isPanelHandAction, PanelHandError, type PanelHandAction } from "./panel-layout/hand-actions.ts";
 import { closetNameIn } from "./closets.ts";
 import { panelBlock, panelNeeds, placePanelsOn } from "./panel-layout/place-panels.ts";
+import { placeAmpsOn } from "./systems/place-amps.ts";
 import { isPanelDevice } from "./panel-layout/doors.ts";
 import { withoutDanglingPanelNames } from "./panel-layout/dangling.ts";
 import { withTagRefsFollowing } from "./tag-refs.ts";
@@ -741,6 +742,8 @@ export type PlotAction =
   | { readonly type: "setSheetNotToScale"; readonly sheetId: string; readonly on: boolean }
   /** An ACP dropped in each closet whose doors have no port, beside the closet's tag (panel-layout/place-panels.ts); one closet's when `closetId` names it. */
   | { readonly type: "placePanels"; readonly closetId?: string }
+  /** The speakers' zones, and the amplifiers and PA head end those zones take, in one step (systems/place-amps.ts). */
+  | { readonly type: "placeAmps" }
   /** Which doors an ACP takes: its own closet's, or any door in the job (`Device.closetDoors`). */
   | { readonly type: "setPanelDoors"; readonly deviceId: string; readonly from: "closet" | "any" }
   /** The scale the plan's PDF says it is (physical inches a real inch), as `sheet plan --printed` set it; null drops the claim. */
@@ -3710,6 +3713,12 @@ function applyActionCore(input: {
       return { ...document, walks: withWalk(document.walks, action.walk) };
     case "setSheetOwnSite":
       return setSheetOwnSiteOn(document, action.sheetId, action.own, input.now);
+    case "placeAmps": {
+      if (closetsOf(document).length === 0) throw new PlotDocumentError("Add a closet first. Plot runs each speaker to one.");
+      const next = placeAmpsOn(document, (doc, step) => applyActionCore({ document: doc, action: step as PlotAction, now: input.now }));
+      if (next === document) throw new PlotDocumentError("Every speaker has its zone, and every zone Plot can size has its amplifier.");
+      return next;
+    }
     case "placePanels": {
       if (closetsOf(document).length === 0) throw new PlotDocumentError("Add a closet first. Plot hangs each panel in one.");
       if (!panelBlock(document)) throw new PlotDocumentError("This job has no access panel Block. Add one from the Stencil first.");

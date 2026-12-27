@@ -348,9 +348,10 @@ import { cloudsFromPastIssues, pastCloudActions, pastCloudRemovals } from "./doc
 import { newDeviceCloudActions } from "./document/new-device-clouds.ts";
 import { landAllPlans } from "./document/land-all.ts";
 import { modelProblems } from "./document/links/document.ts";
-import { checkPrintedNow, type PrintedCheck, cloudNewDevicesNow, landAllNow, landOffersOf, newCloudsOf, pickDevicesNow, placePanelsNow, putInRevisionNow, removePastCloudsNow, renumberTypicalsNow, setPastCloudsNow, showIssueSheet, showPatchingRow, showTbdDevice, showTitleField } from "./sheet/print-ui.ts";
+import { checkPrintedNow, type PrintedCheck, cloudNewDevicesNow, landAllNow, landOffersOf, newCloudsOf, pickDevicesNow, placeAmpsNow, placePanelsNow, putInRevisionNow, removePastCloudsNow, renumberTypicalsNow, setPastCloudsNow, showIssueSheet, showPatchingRow, showTbdDevice, showTitleField } from "./sheet/print-ui.ts";
 import { renumberTypicalActions, typicalGaps } from "./document/typical-numbers.ts";
 import { typicalOfDevice } from "./document/systems/host.ts";
+import { pagingPlaces } from "./document/systems/place-amps.ts";
 import { typicalCode } from "./document/typicals.ts";
 import { toastWithAddedSheets } from "./sheet/typical-fields.ts";
 import { bindTypicalsPanel } from "./sheet/typicals-bind.ts";
@@ -13253,7 +13254,7 @@ function provideSlots(): void {
     if (sheetId !== state.selectedSheetId) openSheet(sheetId);
     state.document = applyTracked({ document: state.document, action: { type: "selectItems", sheetId, items: deviceIds.map((id) => ({ kind: "device" as const, id })) } });
     syncSelectedDevice();
-    setStatus(`${deviceIds.length} ${deviceIds.length === 1 ? "Block" : "Blocks"} picked. ${row === "zone" ? "Type the zone in the Zone row" : "Choose in the Typical row"}.`);
+    setStatus(`${deviceIds.length} ${deviceIds.length === 1 ? "Block" : "Blocks"} picked. ${row === "zone" ? "Type the zone in the Zone row" : row === "tap" ? "Type the watts in the Tap row" : "Choose in the Typical row"}.`);
     render();
   });
   checkPrintedNow.provide(() => {
@@ -13298,6 +13299,21 @@ function provideSlots(): void {
     const what = `${plan.count} cable${plan.count === 1 ? "" : "s"}`;
     if (!runSheetEdit([plan.action as PlotAction], `Land ${what} on ${plan.switchName}`, `${what} landed on ${plan.switchName}`)) return;
     if (state.printPrompt && state.document) state.printPrompt = { ...state.printPrompt, links: modelProblems(state.document), landOffers: landOffersOf(state.document), sets: setWarnings(state.document) };
+    render();
+  });
+  placeAmpsNow.provide(() => {
+    const doc = state.document;
+    if (!doc) return;
+    const places = pagingPlaces(doc);
+    const had = new Set(doc.devices.map((device) => device.id));
+    if (!runSheetEdit([{ type: "placeAmps" }], "Set up paging", "Speakers set up") || !state.document) return;
+    const made = state.document.devices.filter((device) => !had.has(device.id));
+    const speakers = places.zones.reduce((sum, zone) => sum + zone.deviceIds.length, 0);
+    const zoned = speakers > 0 ? `${speakers} ${speakers === 1 ? "speaker" : "speakers"} in ${places.zones.length} ${places.zones.length === 1 ? "zone" : "zones"}` : "";
+    const tags = made.length > 4 ? `${made.length} Blocks` : made.length < 2 ? made.map((device) => device.name).join("") : `${made.slice(0, -1).map((device) => device.name).join(", ")} and ${made.at(-1)!.name}`;
+    const off = made.filter((device) => device.placement.kind !== "placed").length;
+    const words = [zoned, made.length > 0 ? `${tags} placed` : "", off > 0 ? `${off === made.length ? (off === 1 ? "It waits" : "They wait") : `${off} wait${off === 1 ? "s" : ""}`} in Unplaced: ${off === 1 ? "its closet is" : "their closets are"} on no plan` : ""].filter(Boolean);
+    setStatus(words.join(". ") || "The zones are on your amplifiers");
     render();
   });
   placePanelsNow.provide(() => {
