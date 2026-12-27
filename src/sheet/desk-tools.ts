@@ -165,7 +165,7 @@ import { bindTrimHover } from "./trim-hover.ts";
 import { bindEditCommand } from "./edit-pointer.ts";
 import { editShapeTextInPlace, isEditingText, onTextEditChange, openTextEditor } from "./text-edit.ts";
 import { DEFAULT_TEXT_SIZE_PT, firstTextSizePt } from "../document/text-size.ts";
-import { paintForTool } from "../document/tool-settings.ts";
+import { newTextRow, paintForTool } from "../document/tool-settings.ts";
 import { toolSettings } from "./tool-settings-client.ts";
 import { textTypeStart } from "./text-type-start.ts";
 import { bindViewConeDrag } from "./view-cone-drag.ts";
@@ -1421,6 +1421,8 @@ function askShapeTextIn(commit: DrawCommit, sheet: Sheet, onDone: (text: string)
     sizePt: paint.sizePt ?? firstTextSizePt(sheet),
     regular: paint.bold !== true,
     side: paint.align ?? ("left" as const),
+    // A new Text box closes up to its words, so only a Callout has room to move them.
+    ...(kind === "callout" ? { row: newTextRow(kind, paint) } : {}),
   };
   setTypedCallout(commit.type === "drawCallout" ? { tip: commit.tip, origin: { xIn: box.xIn, yIn: box.yIn } } : null);
   openTextEditor({ box, seed: "", label: commit.type === "drawCallout" ? "Callout text" : "Text box text", onCommit: onDone });

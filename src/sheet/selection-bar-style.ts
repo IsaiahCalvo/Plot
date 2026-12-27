@@ -2,13 +2,14 @@ import "../styles/selection-bar-style.css";
 import { canFill, FILL_PRESETS, fillOf, type FillStyle } from "../document/fill-style.ts";
 import { takesCloudStyle } from "../document/cloud-border.ts";
 import { DASH_PRESETS } from "../document/dash-presets.ts";
-import type { Shape, TextSide } from "../document/shapes.ts";
+import type { Shape } from "../document/shapes.ts";
 import { quickColorsFor } from "../document/tool-settings.ts";
 import { installSwatchKeys, swatchGroupHtml } from "../shell/swatch-picker.ts";
 import { TEXT_BACKGROUNDS, textBackgroundOf, textBordered, type TextBackground } from "../document/text-background.ts";
 import { weightInOf } from "../document/line-weight.ts";
 import { endsOf, type HeadChoice } from "../document/line-ends.ts";
-import { boldButtonHtml, sideButtonHtml } from "../shell/text-side.ts";
+import { textAlignButtonHtml, textAlignFacts, type TextAlignFacts } from "../shell/text-align-card.ts";
+import { boldButtonHtml } from "../shell/text-side.ts";
 import { endsBodyHtml, endsPress, endsSampleSvg, resetEndsView } from "../shell/line-ends-card.ts";
 import { calloutHeadOf, type CalloutHead } from "../document/callout-head.ts";
 import { penTypeOf, takesPenType, type PenType } from "../document/pen-type.ts";
@@ -18,7 +19,7 @@ import { headHtml } from "../shell/line-card.ts";
 import { penBodyHtml, penSampleSvg } from "../shell/pen-type-card.ts";
 import { placedWord } from "../document/placed-marks.ts";
 import { canvasPt, pt11Of } from "../document/paper-tokens.ts";
-import { TEXT_SIZES_PT11, textRegular, textSideOf, textSizeLabel, textSizeOf } from "../document/text-size.ts";
+import { TEXT_SIZES_PT11, textRegular, textSizeLabel, textSizeOf } from "../document/text-size.ts";
 import { applyStyleEdit, installFillStyleListeners } from "../shell/fill-style-bind.ts";
 import { floatBeside } from "../shell/float.ts";
 import { icon } from "../shell/icons.ts";
@@ -41,7 +42,7 @@ export type StyleFacts = {
   readonly opacity: number | null;
   readonly line?: { readonly weightIn: number | null; readonly dash: string | null; /** Every pick can be drawn as a cloud. */ readonly canCloud?: boolean; /** Every pick is a Cloud. */ readonly onlyCloud?: boolean };
   readonly fill?: { readonly ids: readonly string[]; readonly color: string | "none" | null };
-  readonly text?: { readonly sizePt: number | null; readonly bold: boolean; /** Null when the picks differ; absent for a turned line, which has no box to keep to. */ readonly side?: TextSide | null; /** What sits behind the words: null when the picks differ, absent for a turned line. */ readonly background?: TextBackground | null };
+  readonly text?: { readonly sizePt: number | null; readonly bold: boolean; /** Absent for a turned line, which has no box to sit in. */ readonly align?: TextAlignFacts; /** What sits behind the words: null when the picks differ, absent for a turned line. */ readonly background?: TextBackground | null };
   /** The words' color; null when the picks differ. Absent with no words, or when it is the box's own (a Text box with no border). */
   readonly ink?: string | null;
   /** A Callout's arrowhead; null when the picks differ. */
@@ -79,6 +80,7 @@ export function styleFactsOf(shapes: readonly Shape[]): StyleFacts | null {
   const two = shapes.map(endsOf).filter((one) => one !== null);
   const ends = two.length === shapes.length ? two : null;
   const words = shapes.every(holdsWords) && !shapes.some((shape) => placedWord(shape) === "Stamp") ? shapes.map((shape) => shape.geom).filter((geom) => geom.kind === "text" || geom.kind === "callout") : null;
+  const align = textAlignFacts(words ?? []);
   const quick = common(shapes.map(quickToolOf));
   const bends = shapes.map(polylineCurved);
   return {
@@ -93,7 +95,7 @@ export function styleFactsOf(shapes: readonly Shape[]): StyleFacts | null {
     // A Text box with no border has no line of its own: its color is its words'.
     ...(shapes.some(noLine) ? {} : { line: { weightIn: weight === null ? null : Number(weight), dash: common(shapes.map(styleKeyOf)), ...(shapes.every(takesCloudStyle) ? { canCloud: true } : {}), ...(shapes.every((shape) => shape.geom.kind === "cloud") ? { onlyCloud: true } : {}) } }),
     ...(fills ? { fill: { ids: shapes.map((shape) => shape.id), color: common(fills.map((fill) => (fill.kind === "none" ? "none" : fill.color.toLowerCase()))) } } : {}),
-    ...(words ? { text: { sizePt: common(words.map(textSizeOf)), bold: words.every((geom) => !textRegular(geom)), ...(words.some((geom) => geom.kind === "text" && geom.face) ? {} : { side: common(words.map(textSideOf)), background: common(words.map(textBackgroundOf)) }) } } : {}),
+    ...(words ? { text: { sizePt: common(words.map(textSizeOf)), bold: words.every((geom) => !textRegular(geom)), ...(align ? { align, background: common(words.map(textBackgroundOf)) } : {}) } } : {}),
     ...(ends ? { ends: { start: common(ends.map((one) => one.start)), end: common(ends.map((one) => one.end)) } } : {}),
   };
 }
@@ -145,7 +147,7 @@ export function styleButtonsHtml(facts: StyleFacts): string {
     const size = facts.text.sizePt === null ? "Mixed" : textSizeLabel(facts.text.sizePt);
     // Survey's letter over a bar of the words' color.
     const ink = facts.ink === undefined ? "" : `<button type="button" class="dock-btn sel-bar-btn" data-fs-swatch="words" data-fs-ids="${facts.ids.join(",")}" data-fs-color="${facts.ink ?? ""}" aria-haspopup="dialog" ${tipAttrs("Text color", null)}><span class="sel-ink"${facts.ink ? ` style="--swatch:${facts.ink}"` : ""} aria-hidden="true">A</span></button>`;
-    groups.push(`${ink}<button type="button" class="dock-btn sel-bar-btn" data-sel-text="smaller" ${tipAttrs("Smaller text", null)}>${icon("minus")}</button><span class="sel-size" aria-label="Text size ${size}">${size}</span><button type="button" class="dock-btn sel-bar-btn" data-sel-text="larger" ${tipAttrs("Larger text", null)}>${icon("plus")}</button>${boldButtonHtml(facts.text.bold, "dock-btn sel-bar-btn", `data-sel-text="bold"`)}${facts.text.side === undefined ? "" : sideButtonHtml(facts.text.side ?? "left", "dock-btn sel-bar-btn", `data-sel-text="align"`)}`);
+    groups.push(`${ink}<button type="button" class="dock-btn sel-bar-btn" data-sel-text="smaller" ${tipAttrs("Smaller text", null)}>${icon("minus")}</button><span class="sel-size" aria-label="Text size ${size}">${size}</span><button type="button" class="dock-btn sel-bar-btn" data-sel-text="larger" ${tipAttrs("Larger text", null)}>${icon("plus")}</button>${boldButtonHtml(facts.text.bold, "dock-btn sel-bar-btn", `data-sel-text="bold"`)}${facts.text.align ? textAlignButtonHtml(facts.text.align, "bar", "dock-btn sel-bar-btn", `data-fs-ids="${facts.ids.join(",")}"`) : ""}`);
     if (facts.text.background !== undefined) groups.push(backgroundHtml(facts.text.background));
   }
   return groups.join(RULE);

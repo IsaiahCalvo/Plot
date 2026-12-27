@@ -413,12 +413,12 @@ import {
   documentListCsv, documentListName,
   sortLabels,
 } from "./sheet/chrome-ui.ts";
-import { isPaintTool, paintForTool, trackingSettings, withToolPaint } from "./document/tool-settings.ts";
+import { isPaintTool, newTextRow, paintForTool, trackingSettings, withToolPaint } from "./document/tool-settings.ts";
 import { setTracking } from "./sheet/tracking-ui.ts";
 import type { FillStyle } from "./document/fill-style.ts";
 import { parseWordMarks, wordsInk } from "./document/word-marks.ts";
 import { hasBorder, type TextBackground } from "./document/text-background.ts";
-import { DEFAULT_TEXT_SIZE_PT, firstTextSizePt, textSideOf } from "./document/text-size.ts";
+import { DEFAULT_TEXT_SIZE_PT, firstTextSizePt, textRowOf, textSideOf } from "./document/text-size.ts";
 import type { TextLook } from "./document/text-look.ts";
 import { shapeTextHeightIn } from "./document/print-text.ts";
 import { heldForPan } from "./sheet/pan-hold.ts";
@@ -11325,11 +11325,12 @@ function nextTextSize(tool: "text" | "callout", sheetId?: string): number {
   return paintForTool(toolSettings(), tool).sizePt ?? firstTextSizePt(sheet);
 }
 
-/** Bold, the marks and color on the words, and the side they keep to, when that tool was set to something other than the start. */
+/** Bold, the marks and color on the words, and where they sit in their box, when that tool was set to something other than the start. */
 function nextLook(tool: "text" | "callout"): { look?: TextLook } {
   const paint = paintForTool(toolSettings(), tool);
   const { bold, align } = paint;
-  const look = { ...(bold ? { weight: "bold" as const } : {}), ...(align ? { align } : {}), ...parseWordMarks(paint) };
+  const valign = newTextRow(tool, paint);
+  const look = { ...(bold ? { weight: "bold" as const } : {}), ...(align ? { align } : {}), ...(valign ? { valign } : {}), ...parseWordMarks(paint) };
   return Object.keys(look).length > 0 ? { look } : {};
 }
 
@@ -13044,7 +13045,7 @@ function provideSlots(): void {
         return null;
       }
       const g = shape.geom;
-      return { box: { xIn: g.origin.xIn, yIn: g.origin.yIn, widthIn: g.widthIn, heightIn: g.heightIn, ...(g.sizePt ? { sizePt: g.sizePt } : {}), ...(g.weight === "regular" ? { regular: true } : {}), side: textSideOf(g), ...parseWordMarks(g), color: wordsInk({ geom: g, stroke: shape.stroke }) }, text: g.text };
+      return { box: { xIn: g.origin.xIn, yIn: g.origin.yIn, widthIn: g.widthIn, heightIn: g.heightIn, ...(g.sizePt ? { sizePt: g.sizePt } : {}), ...(g.weight === "regular" ? { regular: true } : {}), side: textSideOf(g), row: textRowOf(g), ...parseWordMarks(g), color: wordsInk({ geom: g, stroke: shape.stroke }) }, text: g.text };
     },
     commit: (shapeId, text) => {
       void editShapeText(shapeId, text);

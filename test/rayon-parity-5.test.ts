@@ -44,9 +44,9 @@ describe("Rayon parity 5: the selection bar", () => {
     expect(selectionBarHtml({ ...devices, readOnly: true })).not.toContain("sel-bar-rule");
   });
 
-  it("is Rayon's 38 px card: radius 12, 12 px type, tokens only, gone on a phone", () => {
+  it("is Survey's 36 px bar (KAL-1024, owner 2026-12-27) as a card: radius 12, 12 px type, tokens only, gone on a phone", () => {
     const bar = rule(".selection-bar");
-    expect(bar).toContain("height: var(--h-bar)");
+    expect(bar).toContain("height: 36px");
     expect(bar).toContain("border-radius: var(--r-dock)");
     expect(bar).toContain("font-size: var(--text-xs)");
     expect(bar).toContain("box-shadow: var(--shadow-float)");

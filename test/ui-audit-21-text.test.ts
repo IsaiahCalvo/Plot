@@ -57,7 +57,7 @@ describe("text size", () => {
     expect(textCentered(left.geom as never)).toBe(false);
   });
 
-  it("changes a picked box's size in one step, keeps its side, and fits the box to the words", () => {
+  it("changes a picked box's size in one step, keeps its side, and keeps a box that is tall enough", () => {
     let doc = job();
     doc = apply(doc, { type: "drawText", sheetId: S, origin: P(2, 2), widthIn: 4, text: "Old note" });
     doc = apply(doc, { type: "drawCallout", sheetId: S, tip: P(1, 1), origin: P(2, 4), widthIn: 4, text: "Callout" });
@@ -66,7 +66,8 @@ describe("text size", () => {
     doc = apply(doc, { type: "setTextSize", sheetId: S, shapeIds: ids, sizePt: DEFAULT_TEXT_SIZE_PT });
     const [text, callout] = shapes(doc);
     expect(text!.geom).toMatchObject({ sizePt: DEFAULT_TEXT_SIZE_PT, align: "left" });
-    expect((text!.geom as { heightIn: number }).heightIn).toBeGreaterThan(before.heightIn);
+    // Drawn taller than its words, so it keeps the height he drew (KAL-1024).
+    expect((text!.geom as { heightIn: number }).heightIn).toBe(before.heightIn);
     expect(callout!.geom).toMatchObject({ sizePt: DEFAULT_TEXT_SIZE_PT });
     expect(parseShape(JSON.parse(JSON.stringify(callout))).geom).toMatchObject({ sizePt: DEFAULT_TEXT_SIZE_PT });
     expect(printedSizes(doc).every((s) => Math.abs(pt11Of(s) - 6.29) < 0.01)).toBe(true);

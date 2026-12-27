@@ -26,7 +26,7 @@ export type ShapeStyleEdit = {
   /** What a Line or Arrow has at its ends (line-ends.ts). */
   readonly ends?: Partial<LineEnds>;
   /** How a Text box or Callout sets its words. */
-  readonly text?: Pick<TextLook, "weight" | "align" | "italic" | "underline" | "strike" | "ink">;
+  readonly text?: Pick<TextLook, "weight" | "align" | "valign" | "italic" | "underline" | "strike" | "ink">;
   /** What a Callout's arrows have at the tip (callout-head.ts). */
   readonly head?: CalloutHead;
   /** How a Pen stroke's width runs (pen-type.ts). */

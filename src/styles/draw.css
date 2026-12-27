@@ -596,6 +596,17 @@
 }
 
 /* The words at the outline's opacity (UI audit 21), as the PDF prints them. */
+/* Words in the middle or at the bottom of their box, on the desk and while they are typed. */
+.shape-text:is([data-row="middle"], [data-row="bottom"]) {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+}
+
+.shape-text[data-row="bottom"] {
+  justify-content: flex-end;
+}
+
 .shape-text-body[data-see] {
   opacity: var(--text-opacity, 1);
 }

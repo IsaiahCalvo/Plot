@@ -25,6 +25,7 @@ describe("a Text box and its words", () => {
 
   it("leaves a box he drew taller than its words that tall", () => {
     const tall = { ...box("NOTE", 2, 13.7), heightIn: 1.5 } as TextGeom;
-    expect(sizedTextGeom(tall, 13.7 * 2).heightIn).toBeCloseTo(3, 3);
+    expect(sizedTextGeom(tall, 13.7 * 2).heightIn).toBe(1.5);
+    expect(sizedTextGeom(tall, 13.7 / 2).heightIn).toBe(1.5);
   });
 });

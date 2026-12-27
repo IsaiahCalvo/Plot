@@ -5,7 +5,7 @@ import { isLayerHidden, isShapeHidden } from "./layers.ts";
 import { markPoint } from "./pdf-mark-annots.ts";
 import { cloudFillPath, drawsCloud, isWords } from "./cloud-border.ts";
 import { textBackgroundOf, textBordered } from "./text-background.ts";
-import { lineStartIn, textCentered, textRegular, textSideOf, textSizeOf } from "./text-size.ts";
+import { lineStartIn, linesTopIn, textRegular, textRowOf, textSideOf, textSizeOf } from "./text-size.ts";
 import { HALO_COLOR } from "./halo.ts";
 import { PLAN_CASING_IN, planNeedsCasing } from "./underlay-display.ts";
 import { viewportBoxInches, type Sheet } from "./sheet.ts";
@@ -21,7 +21,6 @@ import {
   SHAPE_TEXT_FILL,
   SHAPE_TEXT_LINE_IN,
   SHAPE_TEXT_PAD_X_IN,
-  SHAPE_TEXT_PAD_Y_IN,
   SHAPE_TEXT_PT,
   wrapShapeText,
 } from "./print-text.ts";
@@ -243,8 +242,7 @@ function paintTextBox(page: PdfPageBuilder, shape: Shape, o: Offset): void {
     ],
     "W n",
   );
-  // Its own size (text-size.ts); a closet's tag ("MDF (120)") also prints centered in its box.
-  const tag = textCentered(geom);
+  // Its own size, side and place up and down (text-size.ts).
   const side = textSideOf(geom);
   const sizePt = textSizeOf(geom);
   const lineIn = (SHAPE_TEXT_LINE_IN * sizePt) / SHAPE_TEXT_PT;
@@ -253,7 +251,7 @@ function paintTextBox(page: PdfPageBuilder, shape: Shape, o: Offset): void {
   const see = shape.stroke.opacity !== undefined && shape.stroke.opacity < 1 ? shape.stroke.opacity : 0;
   const sizeIn = sizePt / 72;
   const baseline = (lineIn - sizeIn) / 2 + sizeIn * 0.8;
-  const firstTop = tag ? y + Math.max(SHAPE_TEXT_PAD_Y_IN, (geom.heightIn - lines.length * lineIn) / 2) : y + SHAPE_TEXT_PAD_Y_IN;
+  const firstTop = y + linesTopIn(textRowOf(geom), geom.heightIn, lines.length * lineIn);
   // The words' own color, else the color set on a Text box, as the desk shows them (hub, 2026-11-10: a set
   // colour was stored and the words still printed navy). A Callout's outline colour is its leader's.
   const ink = wordsInk({ geom, stroke: shape.stroke });

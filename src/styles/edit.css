@@ -298,7 +298,7 @@
   display: none;
 }
 
-/* --- selection bar: Rayon's 38px card, radius 12, padding 5 5 5 6, gap 4 -- */
+/* --- selection bar: Survey's 36px bar, 32px buttons, 16px icons ---------- */
 
 .selection-bar {
   position: absolute;
@@ -306,8 +306,8 @@
   display: flex;
   align-items: center;
   gap: var(--sp-1);
-  height: var(--h-bar);
-  padding: 3px 3px 3px 8px;
+  height: 36px;
+  padding: 2px 2px 2px 8px;
   border-radius: var(--r-dock);
   background: var(--chrome);
   box-shadow: var(--shadow-float);
@@ -490,7 +490,7 @@ body:has(> .dialog-backdrop, .dialog-host > .dialog-backdrop) .selection-bar {
   background: var(--hairline-mid);
 }
 
-/* Survey's selection bar (KAL-792): 32 px buttons with 20 px icons, and
+/* Survey's selection bar (KAL-792): 32 px buttons with 16 px icons (KAL-1024), and
    Delete wears the danger red at rest, not only on hover. */
 #app .sel-bar-btn {
   width: 32px;
@@ -515,8 +515,8 @@ body:has(> .dialog-backdrop, .dialog-host > .dialog-backdrop) .selection-bar {
 }
 
 #app .sel-bar-btn .ic {
-  width: 20px;
-  height: 20px;
+  width: 16px;
+  height: 16px;
 }
 
 #app .sel-bar-btn[data-sel-bar="delete"] {

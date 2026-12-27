@@ -1,5 +1,6 @@
 import { icon } from "../shell/icons.ts";
 import { matchesShortcut, windowKey } from "../shell/keymap.ts";
+import type { TextRow } from "../document/shapes.ts";
 import { PX_PER_IN } from "./camera.ts";
 import { paintedScale } from "./viewport-camera.ts";
 
@@ -19,7 +20,7 @@ import { paintedScale } from "./viewport-camera.ts";
  */
 
 /** `sizePt`: the words' own size in canvas points (text-size.ts); absent is 9.75. */
-export type TextBox = { readonly xIn: number; readonly yIn: number; readonly widthIn: number; readonly heightIn: number; readonly sizePt?: number; readonly regular?: boolean; readonly color?: string; readonly side?: "left" | "center" | "right"; readonly italic?: boolean; readonly underline?: boolean; readonly strike?: boolean };
+export type TextBox = { readonly xIn: number; readonly yIn: number; readonly widthIn: number; readonly heightIn: number; readonly sizePt?: number; readonly regular?: boolean; readonly color?: string; readonly side?: "left" | "center" | "right"; readonly row?: TextRow; readonly italic?: boolean; readonly underline?: boolean; readonly strike?: boolean };
 
 type Session = {
   node: HTMLElement;
@@ -218,8 +219,10 @@ export function restyleTextEditor(): void {
   changed();
 }
 
-/** Italic, underline and strikethrough show while you type (draw.css has the looks). */
+/** Italic, underline, strikethrough and the middle or bottom of the box show while you type (draw.css has the looks). */
 function markWords(node: HTMLElement, box: TextBox): void {
+  if (box.row) node.dataset.row = box.row;
+  else delete node.dataset.row;
   for (const mark of ["italic", "underline", "strike"] as const) {
     if (box[mark]) node.dataset[mark] = "";
     else delete node.dataset[mark];
@@ -236,6 +239,7 @@ function styleBox(node: HTMLElement, box: TextBox): void {
   node.style.left = `${box.xIn * PX_PER_IN}px`;
   node.style.top = `${box.yIn * PX_PER_IN}px`;
   node.style.width = `${Math.max(box.widthIn, 0.6) * PX_PER_IN}px`;
+  node.style.minHeight = `${Math.max(box.heightIn, 0.25) * PX_PER_IN}px`;
 }
 
 /** A label on a page Plot draws (a riser label): its spot on screen, in CSS px. */
