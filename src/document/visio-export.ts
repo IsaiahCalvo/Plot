@@ -267,13 +267,16 @@ function pageNames(sheets: readonly Sheet[]): string[] {
   });
 }
 
+/** The long side of a picture, in pixels: Plot takes a Visio picture of 16 million pixels, so its own file opens again. */
+const PICTURE_SIDE = 3900;
+
 const makePictures: MakePictures = async (pdf, asks) => {
   const { openPicturePdf, pdfPagePicture } = await import("../sheet/copy-picture.ts");
   const source = await openPicturePdf(pdf);
   try {
     const out: VisioPicture[] = [];
     for (const ask of asks) {
-      const { blob } = await pdfPagePicture(await source.getPage(ask.page), ask.part, 5000, ask.photo ? "image/jpeg" : "image/png");
+      const { blob } = await pdfPagePicture(await source.getPage(ask.page), ask.part, PICTURE_SIDE, ask.photo ? "image/jpeg" : "image/png");
       out.push({ bytes: new Uint8Array(await blob.arrayBuffer()), type: ask.photo ? "jpeg" : "png" });
     }
     return out;

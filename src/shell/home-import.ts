@@ -35,7 +35,7 @@ export function crossAppImportUrl(projectId: string, asset: CrossAppAsset): stri
  * Storage, and From this device: a dashed drop zone, "Choose a file or drop
  * it here", with the kinds Plot takes under it.
  */
-export const HOME_IMPORT_ACCEPT = `${FILE_ACCEPT},.kvjob`;
+export const HOME_IMPORT_ACCEPT = `${FILE_ACCEPT},.plt,.kvjob`;
 
 function esc(value: string): string {
   return value.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;");

@@ -360,6 +360,26 @@ export function readXlsxSheetWith(sheetjs: SheetJs, bytes: Uint8Array, checkRang
   return rows;
 }
 
+export type XlsxSheetRows = { readonly name: string; readonly rows: string[][] };
+
+/** Every visible sheet of a workbook that holds something, each from its header row, and which one readXlsxSheet takes. */
+export async function readXlsxSheets(bytes: Uint8Array, checkRange?: WorkbookRangeCheck): Promise<{ sheets: XlsxSheetRows[]; pick: number }> {
+  if (!isWorkbookBytes(bytes)) throw new Error("Plot could not read this workbook. Save it as XLSX, CSV or TSV and try again.");
+  const sheetjs = await import("xlsx");
+  let book: WorkBook;
+  try {
+    book = sheetjs.read(bytes, { type: "array", cellNF: true, cellText: true, cellDates: false, dense: false });
+  } catch {
+    throw new Error("That file is not a workbook Plot can read. Save it from Excel as .xlsx and try again.");
+  }
+  const hidden = new Set((book.Workbook?.Sheets ?? []).filter((sheet) => sheet.Hidden).map((sheet) => sheet.name));
+  const sheets = book.SheetNames.filter((name) => !hidden.has(name))
+    .map((name) => ({ name, rows: rowsOf(sheetjs.utils, book.Sheets[name]!, checkRange) }))
+    .filter(({ rows }) => rows.some((row) => row.some((cell) => cell.trim())));
+  const withTag = sheets.findIndex(({ rows }) => rows.slice(0, HEADER_SEARCH_ROWS).some(isTagHeader));
+  return { sheets: sheets.map(({ name, rows }) => ({ name, rows: fromHeader(rows) })), pick: Math.max(0, withTag) };
+}
+
 /** The merged blocks of the rows a workbook read gave, by row (0 is the header) and column; none for a CSV. */
 const fileMerges = new WeakMap<readonly (readonly string[])[], readonly XlsxMerge[]>();
 

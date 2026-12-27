@@ -72,7 +72,7 @@ describe("tester #896: a file Plot can't read makes no document", () => {
     await expect(checkImportFile(dwg, async (file, route) => { if (route !== "plan") throw new Error(route); await openDxfPlan(file); })).resolves.toBeUndefined();
     // One picked file is converted once: Home reads it, then the new document places it.
     expect(openDxfPlan(dwg)).toBe(openDxfPlan(dwg));
-    await expect(checkImportFile(new File(["x"], "notes.txt"), pdfReader())).rejects.toThrow(/Choose a plan image/);
+    await expect(checkImportFile(new File(["x"], "notes.txt"), pdfReader())).rejects.toThrow(/Choose a PDF, DWG, DXF, picture/);
   });
 
   it("refuses a damaged CAD file, picture, Visio or Excel file too, not only a damaged PDF", async () => {
@@ -84,8 +84,8 @@ describe("tester #896: a file Plot can't read makes no document", () => {
   });
 
   it("lets a user pick every kind that a drop takes, and says so", () => {
-    for (const ext of [".pdf", ".dwg", ".dxf", ".png", ".jpg", ".vsdx", ".xlsx", ".csv", ".kvjob"]) expect(HOME_IMPORT_ACCEPT.split(",")).toContain(ext);
-    expect(FILE_KINDS).toBe("PDF, DWG, DXF, picture, Visio, Excel, Kal Voe job (.kvjob)");
+    for (const ext of [".pdf", ".dwg", ".dxf", ".png", ".jpg", ".vsdx", ".xlsx", ".csv", ".plt", ".kvjob"]) expect(HOME_IMPORT_ACCEPT.split(",")).toContain(ext);
+    expect(FILE_KINDS).toBe("PDF, DWG, DXF, picture, Visio, Excel, Plot backup (.plt), Kal Voe job (.kvjob)");
   });
 
   it("checks the file on Home before the New Document dialog opens", () => {

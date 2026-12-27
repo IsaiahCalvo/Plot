@@ -127,7 +127,7 @@ it("uses the mirrored shape transform for a bitmap and caps JPEG pixels", async 
   expect(commandsY).toMatch(/1 0 0 -1 216 396 cm[\s\S]*216 0 0 144 0 0 cm[\s\S]* Do/);
   // A JPEG frame header that declares 5,000 × 5,000 pixels.
   const jpeg = Uint8Array.of(0xff, 0xd8, 0xff, 0xc0, 0, 17, 8, 0x13, 0x88, 0x13, 0x88, 3);
-  await expect(visioPagePdf(inlinePage(shape(1, 0), jpeg))).rejects.toThrow(/16 million pixels/);
+  await expect(visioPagePdf(inlinePage(shape(1, 0), jpeg))).rejects.toThrow(/too big for Plot/);
 });
 
 it("imports a stencil block through the CLI and keeps its art in the issue and job package", async () => {
@@ -177,4 +177,44 @@ it("imports duplicate master names and selects a master by ID", () => {
     { name: "Master 1 (2)" }, { name: "Master 1 (3)" },
   ]);
   expect(visioStencilBlocks(bytes, file, ["2"])).toMatchObject([{ name: "Master 1" }]);
+});
+
+it("brings a scaled Visio plan in at its paper size, with its background, styles, holes and words as drawn", async () => {
+  const text = (name: string, value: string | number) => `<Cell N="${name}" V="${value}"/>`;
+  const box = (x: number, y: number, w: number, h: number) => `<Section N="Geometry">${row("MoveTo", x, y)}${row("LineTo", x + w, y)}${row("LineTo", x + w, y + h)}${row("LineTo", x, y + h)}${row("LineTo", x, y)}</Section>`;
+  const page = (shapes: string, more = "") => ({
+    ...inlinePage(shapes),
+    // 12 x 8 inches of paper at 1/8" = 1'-0": the page is saved 96 times as big.
+    settings: readVisioXml(strToU8(`<PageSheet>${text("PageWidth", 1152)}${text("PageHeight", 768)}${text("PageScale", 0.125)}${text("DrawingScale", 12)}${more}</PageSheet>`)),
+    styles: new Map([["3", readVisioXml(strToU8(`<StyleSheet ID="3">${text("LineColor", "#ff0000")}${text("LineWeight", 0.02)}<Section N="Character"><Row IX="0">${text("Size", 0.25)}</Row></Section></StyleSheet>`))]]),
+  });
+  const back = page(`<Shape LineStyle="3" TextStyle="3">${text("Width", 96)}${text("Height", 96)}${text("PinX", 96)}${text("PinY", 96)}<Section N="Geometry">${cell("NoFill", 1)}${row("MoveTo", 0, 0)}${row("LineTo", 96, 0)}</Section><Text>Background</Text></Shape>`);
+  const front = { ...page(`<Shape LayerMember="0">${text("LayerMember", "0")}${text("Width", 960)}${text("Height", 480)}${text("PinX", 576)}${text("PinY", 384)}${text("LinePattern", 0)}${text("FillForegnd", "#00ff00")}${box(0, 0, 960, 480)}${box(96, 96, 96, 96)}</Shape>
+    <Shape>${text("LayerMember", "1")}<Text>Hidden</Text></Shape>`, `<Section N="Layer"><Row IX="0">${text("Visible", 1)}</Row><Row IX="1">${text("Visible", 0)}</Row></Section>`), back };
+  const pdf = await visioPagePdf(front);
+  expect([pdf.width, pdf.height]).toEqual([864, 576]);
+  const commands = await pageOperators(pdf.bytes);
+  // The style sheet's red 0.02 inch line, on paper, under the page itself.
+  expect(commands).toMatch(/1 0 0 RG\s+1\.44 w[\s\S]*36 36 m\s+108 36 l[\s\S]*0 1 0 rg/);
+  // Both boxes in one fill, so the inner one is a hole.
+  expect(commands).toMatch(/0 1 0 rg\s+72 108 m[\s\S]*144 180 m[\s\S]*h\s+f\*/);
+  expect(commands).toMatch(/ 18 Tf/);
+  expect(commands).not.toContain(Buffer.from("Hidden").toString("hex").toUpperCase());
+});
+
+it("reads curves as Visio draws them, and a stencil shape's own changes over its master", async () => {
+  const value = (name: string, of: string | number) => `<Cell N="${name}" V="${of}"/>`;
+  const master = {
+    ...inlinePage(`<Shape ID="5">${value("Width", 2)}${value("Height", 1)}<Section N="Geometry" IX="0">${value("NoFill", 1)}<Row T="MoveTo" IX="1">${value("X", 0)}${value("Y", 0)}</Row><Row T="LineTo" IX="2">${value("X", 2)}${value("Y", 0)}</Row><Row T="LineTo" IX="3">${value("X", 2)}${value("Y", 1)}</Row></Section></Shape>`),
+    id: "7",
+  };
+  // Visio saves only the row that moved and the one that went.
+  const moved = `<Shape Master="7">${value("Width", 2)}${value("Height", 1)}${value("PinX", 1)}${value("PinY", 0.5)}<Section N="Geometry" IX="0"><Row T="LineTo" IX="2">${value("X", 1)}</Row><Row T="LineTo" IX="3" Del="1"/></Section></Shape>`;
+  expect(await pageOperators((await visioPagePdf(inlinePage(moved), [master])).bytes)).toMatch(/0 0 m\s+72 0 l\s+S/);
+  // A quarter circle as one rational curve: every point is 2 inches from the corner.
+  const quarter = `<Shape>${value("Width", 2)}${value("Height", 2)}${value("PinX", 1)}${value("PinY", 1)}<Section N="Geometry" IX="0">${value("NoFill", 1)}<Row T="MoveTo" IX="1">${value("X", 2)}${value("Y", 0)}</Row><Row T="NURBSTo" IX="2">${value("X", 0)}${value("Y", 2)}${value("A", 0)}${value("B", 1)}${value("C", 0)}${value("D", 1)}${value("E", "NURBS(1,2,1,1,2,2,0,0.70710678)")}</Row></Section></Shape>`;
+  const drawn = await pageOperators((await visioPagePdf(inlinePage(quarter))).bytes);
+  const points = [...drawn.matchAll(/([\d.]+) ([\d.]+) l\b/g)].map((found) => Math.hypot(Number(found[1]), Number(found[2])));
+  expect(points.length).toBeGreaterThan(10);
+  for (const far of points) expect(far).toBeCloseTo(144, 2);
 });

@@ -13,14 +13,15 @@ const formats: readonly { route: FileRoute; extensions: readonly string[] }[] = 
 export const FILE_ACCEPT = formats.flatMap(({ extensions }) => extensions.map((ext) => `.${ext}`)).join(",");
 
 /** The same kinds in words, for Home's drop zones. */
-export const FILE_KINDS = "PDF, DWG, DXF, picture, Visio, Excel, Kal Voe job (.kvjob)";
+export const FILE_KINDS = "PDF, DWG, DXF, picture, Visio, Excel, Plot backup (.plt), Kal Voe job (.kvjob)";
 
 export async function fileRoute(file: File): Promise<FileRoute> {
   const ext = file.name.split(".").at(-1)?.toLowerCase() ?? "";
   const route = formats.find(({ extensions }) => extensions.includes(ext))?.route;
   if (file.size <= PLAN_IMAGE_MAX_BYTES && detectImageFormat(new Uint8Array(await file.slice(0, 65536).arrayBuffer()))) return "image";
   if (route) return route;
-  throw new Error("Choose a plan image, PDF, CAD, Visio, Excel, CSV, or TSV file.");
+  if (ext === "plt" || ext === "kvjob") throw new Error("That file is a whole job. Go to Home and bring it in with New / Import.");
+  throw new Error("Plot can't open that kind of file. Choose a PDF, DWG, DXF, picture, Visio, Excel, CSV or TSV file.");
 }
 
 /**

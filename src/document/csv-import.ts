@@ -4,7 +4,7 @@ import { applyActionHoldingPages, applyActionsHoldingAll, type PlotAction, type 
 import { tableText } from "./delimited.ts";
 import { ipBlockForTag } from "./patching.ts";
 import Papa from "papaparse";
-import { readXlsxSheet } from "./xlsx.ts";
+import { readXlsxSheet, readXlsxSheets } from "./xlsx.ts";
 
 export const TABULAR_EXTENSIONS = ["xlsx", "xls", "csv", "tsv"] as const;
 const WORKBOOK = /\.(xlsx|xls|ods)$/i;
@@ -45,7 +45,7 @@ export async function readTabularRows(name: string, bytes: Uint8Array): Promise<
 }
 
 export const COLUMN_ALIASES = {
-  Tag: ["device id", "device tag", "item"],
+  Tag: ["device id", "device tag", "device name", "block name", "item"],
   Type: ["category", "block", "device type", "system"],
   Model: ["part", "part number", "sku"],
   Manufacturer: ["maker", "brand", "mfr", "vendor"],
@@ -86,6 +86,15 @@ export function inspectTabular(rows: string[][]) {
 }
 
 export type TabularData = ReturnType<typeof inspectTabular>;
+
+/** The sheets he can bring in from a file (a CSV is one, with no name) and the one Plot picks first. */
+export async function readTabularSheets(name: string, bytes: Uint8Array): Promise<{ sheets: { name: string; data: TabularData }[]; pick: number }> {
+  if (bytes.length > 20 * 1024 * 1024) throw new Error("Use a spreadsheet under 20 MB.");
+  if (!WORKBOOK.test(name)) return { sheets: [{ name: "", data: inspectTabular(await readTabularRows(name, bytes)) }], pick: 0 };
+  const { sheets, pick } = await readXlsxSheets(bytes, checkTabularSize);
+  if (!sheets.length) throw new Error("The file has no column headers.");
+  return { sheets: sheets.map(({ name: sheet, rows }) => ({ name: sheet, data: inspectTabular(rows) })), pick };
+}
 
 export type ImportDestination = "devices" | "table" | "bom";
 
@@ -141,16 +150,16 @@ export function planTabularImport(input: {
     const tag = value("Tag");
     try {
       if (destination === "bom") {
-        if (!tag && !value("Model") && !value("Description")) throw new Error("Map an Item, Model, or Description.");
+        if (!tag && !value("Model") && !value("Description")) throw new Error("It has no Tag, Model or Description.");
         parseQty(value("Qty"));
         for (const [column, field] of Object.entries(BOM_COLUMNS)) {
           const text = value(column as ImportColumn);
           if (text) edits.push({ id: `import-row-${row}`, field, value: text });
         }
         const unused = IMPORT_COLUMNS.filter((column) => !BOM_COLUMNS[column] && value(column));
-        if (unused.length) warnings.push({ row, why: `BOM items do not store ${unused.join(", ")}.` });
+        if (unused.length) warnings.push({ row, why: `The bill of materials doesn't keep ${unused.join(", ")}, so Plot leaves that out.` });
       } else {
-        if (!tag) throw new Error("Map a Tag and fill it in.");
+        if (!tag) throw new Error("It has no Tag.");
         if (tags.has(fold(tag))) throw new Error(`Tag ${tag} appears twice.`);
         const matches = current.devices.filter((device) => fold(device.name) === fold(tag));
         if (matches.length > 1) throw new Error(`More than one device uses tag ${tag}.`);
@@ -187,7 +196,7 @@ export function planTabularImport(input: {
           if (text) apply({ type: "editScheduleField", deviceId: device.id, field, value: text });
         }
         const unused = (["Manufacturer", "Closet", "Cable", "Notes", "Qty", "Unit Cost"] as const).filter((column) => value(column));
-        if (unused.length) warnings.push({ row, why: `These device fields were left out: ${unused.join(", ")}.` });
+        if (unused.length) warnings.push({ row, why: `A device doesn't keep ${unused.join(", ")}, so Plot leaves that out.` });
         if (matches.length && value("Floor")) warnings.push({ row, why: "The existing device stays on its current floor." });
         if (matches.length && type && !block) warnings.push({ row, why: `Could not match Type ${type}. The existing Block stays in use.` });
         current = next;

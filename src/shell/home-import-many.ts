@@ -39,7 +39,7 @@ export function manyWords(result: ManyResult): string {
 async function planOf(file: File): Promise<PlaceUnderlayInput> {
   if (!file.size) throw new Error("It is empty");
   const alone = new Error("Import it on its own");
-  if (/\.(kvjob|json)$/i.test(file.name)) throw alone;
+  if (/\.(plt|kvjob|json)$/i.test(file.name)) throw alone;
   const route = await fileRoute(file);
   if (route !== "plan" && route !== "image") throw alone;
   let plan = file;
