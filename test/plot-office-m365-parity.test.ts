@@ -3,6 +3,7 @@ import { strFromU8, unzipSync } from "fflate";
 import { SaxesParser } from "saxes";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { applyAction, parsePlot } from "../src/document/model.ts";
+import { issuedSheets } from "../src/document/print.ts";
 import { exportVisio } from "../src/document/visio-export.ts";
 import { readVisio } from "../src/document/visio-read.ts";
 import { readXlsxTabs, writeXlsxBook } from "../src/document/xlsx.ts";
@@ -34,15 +35,17 @@ afterEach(() => {
 });
 
 describe("Visio", () => {
-  it("writes parseable Visio parts, page sizes, editable device labels and one-dimensional pathways", () => {
-    const doc = applyAction({ document: demo(), action: {
-      type: "drawPathway", sheetId: "B1", id: "route", kind: "tray",
-      points: [{ xIn: 4, yIn: 4 }, { xIn: 4, yIn: 8 }, { xIn: 9, yIn: 8 }],
-    } });
+  it("writes parseable Visio parts, page sizes, editable device labels and one-dimensional pathways", async () => {
+    // A tray prints as two rails, one outline. A conduit prints as one line, so Visio gets a real line.
+    const doc = (["tray", "conduit"] as const).reduce((document, kind, i) => applyAction({ document, action: {
+      type: "drawPathway", sheetId: "B1", id: `route-${kind}`, kind,
+      points: [{ xIn: 4 + i, yIn: 4 }, { xIn: 4 + i, yIn: 8 }, { xIn: 9, yIn: 8 + i }],
+    } }), demo());
     const devices = doc.devices.map((device, i) => i === 0 ? { ...device, name: 'A & <B> "C" \u0000 🧰' } : device);
-    const bytes = exportVisio({ ...doc, devices });
+    const asked: number[] = [];
+    const bytes = await exportVisio({ ...doc, devices }, { pictures: async (_pdf, asks) => asks.map((ask) => (asked.push(ask.page), { bytes: new Uint8Array([1]), type: ask.photo ? "jpeg" as const : "png" as const })) });
     const zip = unzipSync(bytes);
-    for (const part of Object.values(zip)) new SaxesParser({ xmlns: true }).write(strFromU8(part)).close();
+    for (const [name, part] of Object.entries(zip)) if (!name.startsWith("visio/media/")) new SaxesParser({ xmlns: true }).write(strFromU8(part)).close();
     expect(Object.keys(zip)).toEqual(expect.arrayContaining([
       "[Content_Types].xml", "_rels/.rels", "visio/document.xml", "visio/_rels/document.xml.rels",
       "visio/pages/pages.xml", "visio/pages/_rels/pages.xml.rels", "visio/pages/page1.xml",
@@ -55,12 +58,19 @@ describe("Visio", () => {
       expect(strFromU8(part)).not.toContain("2011/1/core");
     }
     const pages = readVisio(bytes, "job.vsdx").pages;
-    expect(pages.length).toBeGreaterThan(0);
+    // Every page that prints, as the PDF has it, not the floor plans alone (KAL-1016).
+    expect(pages.length).toBe(issuedSheets(doc).length);
     const xml = Object.entries(zip).filter(([name]) => /page\d+\.xml$/.test(name)).map(([, data]) => strFromU8(data)).join("");
     expect(xml).toContain("A &amp; &lt;B&gt; &quot;C&quot;  🧰");
     expect(xml).not.toContain("\u0000");
     expect(xml).toContain('N="BeginX"');
     expect(xml).toContain('N="Property"');
+    // Real symbols on Plot's own Layers, each Device one group with its Tag, and the floor plan under them.
+    expect(xml.match(/Type="Group"/g)!.length).toBeGreaterThan(20);
+    expect(xml).toContain('T="RelCubBezTo"');
+    expect(asked.length).toBeGreaterThan(0);
+    expect(xml).toContain('Type="Foreign"');
+    expect(strFromU8(zip["visio/pages/pages.xml"]!)).toContain('V="Floor plan"');
     expect(exportMenuHtml(true)).toContain('data-export-format="vsdx"');
   });
 });

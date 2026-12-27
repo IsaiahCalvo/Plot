@@ -2,7 +2,7 @@ name: Control sweep
 
 # Presses every control in the built app, each on a fresh sample job, and says
 # which did nothing or could not finish (scripts/control-sweep.mjs). About 5,000
-# tries, 9 seconds each, so it runs in ten parts and only when a pull request
+# tries, 9 seconds each, so it runs in 30 parts and only when a pull request
 # gets the label "control sweep" or someone starts it by hand. It fails nothing:
 # read the report in the run's files.
 on:
