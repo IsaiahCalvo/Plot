@@ -5,6 +5,7 @@ import { powerNotes } from "../src/document/circuit/check-power.ts";
 import { switchStates } from "../src/document/circuit/walk.ts";
 import { ratingsRequest, readRatingsAnswer } from "../src/document/part-ratings-ai.ts";
 import { applyRatings, parseRatings } from "../src/document/part-ratings-edit.ts";
+import { knownDraw, knownSheet, knownSpecs, poeIn, withKnown } from "../src/document/part-ratings-known.ts";
 import { drawOf, notKnown, ratingsSummary, voltsFit, voltsText } from "../src/document/part-ratings.ts";
 import type { CableSpec, PartSpec, TypicalSpec } from "../src/document/typical-gen/types.ts";
 import { applyWiringEdit } from "../src/document/typical-wiring-edit.ts";
@@ -15,7 +16,7 @@ import type { EditorView } from "../src/sheet/terminal-editor-view.ts";
 /** What a part needs and gives (KAL-1009): reading values, checking them against each other, and the user's own AI. */
 
 const part = (over: Partial<PartSpec>): PartSpec => ({
-  id: "ML", kind: "maglock", label: "Maglock", productId: "Securitron M62", size: { w: 10, h: 3, d: 2 }, mount: { heightIn: 80, ref: "floor" }, slot: "overDoor", face: "exit",
+  id: "ML", kind: "maglock", label: "Maglock", productId: "Acme ML-62", size: { w: 10, h: 3, d: 2 }, mount: { heightIn: 80, ref: "floor" }, slot: "overDoor", face: "exit",
   terminals: [{ name: "+", role: "power+" }, { name: "-", role: "power-" }], ...over,
 } as PartSpec);
 const supply = (over: Partial<PartSpec> = {}): PartSpec => part({ id: "PS", kind: "powerSupply", label: "Power Supply", productId: "Altronix AL175ULX", terminals: [{ name: "OUT +", role: "source+" }, { name: "OUT -", role: "source-" }], ...over });
@@ -75,7 +76,10 @@ describe("reading values", () => {
     expect(notKnown(part({}))).toEqual(["volts in", "current or watts it draws"]);
     expect(notKnown(part({ kind: "camera", terminals: [{ name: "RJ45", jack: "rj45" }], poe: { class: 3, watts: 11 } }))).toEqual([]);
     expect(notKnown(part({ kind: "other", terminals: [], ratings: { class: "nvr", inputVolts: "120", inputW: 90, ports: 2 } }))).toEqual(["storage"]);
-    expect(notKnown(supply())).toEqual(["volts in", "current or watts it draws", "what it gives"]);
+    const mains = supply({ productId: "Acme PS-1" });
+    expect(notKnown({ ...mains, terminals: [{ name: "L", role: "mains" }, ...mains.terminals] })).toEqual(["volts in", "current or watts it draws", "what it gives"]);
+    // A battery or a plug-in supply is drawn with its outputs only.
+    expect(notKnown(mains)).toEqual(["what it gives"]);
     expect(notKnown(part({ kind: "doorContact", terminals: [{ name: "C", role: "relayC" }] }))).toEqual([]);
     expect(ratingsSummary(part({ drawMa: 500, ratings: { inputVolts: "12", inputKind: "DC" } }))).toBe("12 V DC, 500 mA");
   });
@@ -114,8 +118,69 @@ describe("checking the power", () => {
     const { net } = checkCircuit(s);
     expect(powerNotes(net, switchStates(net), "PS")).toEqual(["The power supply's Output feeds the maglock. Not counted: the maglock, current not known."]);
     expect(powerNotes(net, switchStates(net), "ML")).toEqual(["Power comes from the power supply's Output: 24 V DC, 1 A at most."]);
-    const bare = checkCircuit(spec([part({}), supply()]));
+    const bare = checkCircuit(spec([part({}), supply({ productId: "Acme PS-1" })]));
     expect(powerNotes(bare.net, switchStates(bare.net), "ML")).toEqual(["Power comes from the power supply. What it gives is not known."]);
+  });
+});
+
+describe("what Plot knows of a product", () => {
+  const m62 = (over: Partial<PartSpec> = {}): PartSpec => part({ productId: "Securitron M62", ...over });
+  it("fills the blanks, and a value the user typed wins", () => {
+    expect(ratingsSummary(m62())).toBe("12 or 24 V DC, 250 mA");
+    expect(notKnown(m62())).toEqual([]);
+    expect(knownSheet(m62())).toContain("Securitron M62");
+    expect(withKnown(m62({ drawMa: 300 })).drawMa).toBe(300);
+    expect(withKnown(m62({ ratings: { inputVolts: "24" } })).ratings).toEqual({ inputVolts: "24" });
+    const own = part({});
+    expect(withKnown(own)).toBe(own);
+    expect(knownSheet(own)).toBe("");
+  });
+  it("never writes them into the part, so clearing a typed value brings Plot's back", () => {
+    const typed = applyRatings(m62(), { drawMa: 300 });
+    expect(typed.ratings).toBeUndefined();
+    expect(applyRatings(typed, { drawMa: "" })).toEqual(m62());
+  });
+  it("uses the draw at the volts it is fed", () => {
+    expect([12, 24, undefined].map((v) => knownDraw(m62(), v))).toEqual([250, 150, undefined]);
+    expect([drawOf(m62(), "24"), drawOf(m62(), "12 or 24"), drawOf(m62({ drawMa: 300 }), "24")]).toEqual([150, 250, 300]);
+    const two = spec([m62(), supply({ productId: "Acme PS-1", ratings: { outputs: [{ name: "Output", volts: "24", kind: "DC", mA: 200 }] } })]);
+    expect(problems(two)).toEqual([]);
+  });
+  it("leaves a draw not known where the maker gives only a range (Verkada WH32, 5 to 750 mA)", () => {
+    expect(notKnown(m62({ productId: "Verkada WH32", label: "Wireless Lock Hub" }))).toEqual(["current or watts it draws"]);
+  });
+  it("reads a camera's PoE words", () => {
+    expect(poeIn("802.3af Class 0, 11.5 W")).toEqual({ class: 0, watts: 11.5 });
+    expect(poeIn("PoE Class 3")).toEqual({ class: 3, watts: 15.4 });
+    expect(poeIn("802.3bt Type 3 (51 W)")).toEqual({ class: 6, watts: 51 });
+    expect(poeIn("12 VDC")).toBeUndefined();
+  });
+  it("knows a switch's ports and PoE budget, a recorder's storage and a door controller's outputs", () => {
+    expect(knownSpecs({ productId: "HPE Aruba, JL675A" })?.ratings).toMatchObject({ class: "networkSwitch", ports: 48, poeBudgetW: 370 });
+    expect(knownSpecs({ productId: "i-PRO NVR-RL-1-48TB-V8" })?.ratings).toMatchObject({ class: "nvr", storageTb: 32 });
+    expect(knownSpecs({ productId: "Verkada AC42" })?.ratings).toMatchObject({ class: "accessPanel", doors: 4, outputs: [{ name: "Reader port", count: 4, volts: "12", mA: 250 }, { name: "AUX output" }, { name: "Lock output" }] });
+    // A supply's one output never gives more than the whole supply does.
+    expect(knownSpecs({ productId: "Altronix AL175ULX" })?.ratings).toMatchObject({ outputMa: 1750, outputs: [{ count: 2, mA: 1750 }] });
+  });
+  it("keeps the known class when only the watts are typed, and the known rows gone when all are removed", () => {
+    const camera = part({ kind: "camera", productId: "Axis P3265-LV", terminals: [{ name: "RJ45", jack: "rj45" }] });
+    expect(applyRatings(camera, { poeWatts: 12 }).poe).toEqual({ class: 3, watts: 12 });
+    const none = applyRatings(supply(), { outputs: [] });
+    expect(withKnown(none).ratings?.outputs).toEqual([]);
+    expect(parseRatings(none.ratings)?.outputs).toEqual([]);
+  });
+  it("does not hold a panel's battery to its transformer's volts", () => {
+    const panel = part({ id: "ACP", kind: "alarmPanel" as PartSpec["kind"], label: "Alarm Panel", productId: "Honeywell VISTA-21iP", terminals: [{ name: "1", role: "power~" }, { name: "2", role: "power~" }, { name: "+", role: "power+" }, { name: "-", role: "power-" }].map((t) => (t.name === "+" ? { ...t, name: "BAT+" } : t.name === "-" ? { ...t, name: "BAT-" } : t)) as PartSpec["terminals"] });
+    const battery = supply({ productId: "Honeywell 467", label: "Battery" });
+    const lead = { id: "L1", code: "L1", label: "L1", conductors: [{ color: "Red", to: [{ part: "PS", terminal: "OUT +" }, { part: "ACP", terminal: "BAT+" }] }, { color: "Black", to: [{ part: "PS", terminal: "OUT -" }, { part: "ACP", terminal: "BAT-" }] }] } as CableSpec;
+    expect(problems(spec([panel, battery], [lead]))).toEqual([]);
+  });
+  it("shows them in the Specs section and says where they came from", () => {
+    const s = spec([m62(), supply()]);
+    const view = { spec: s, part: s.parts[0]!, edit: true } as unknown as EditorView;
+    const html = specsSectionHtml(view);
+    expect(html).toContain('value="12 or 24"');
+    expect(html).toContain("Plot filled in the numbers it knows for Securitron M62");
   });
 });
 
@@ -159,7 +224,7 @@ describe("the user's own AI", () => {
   });
   it("warns when the answer is for another model, and shows what it would change", () => {
     const read = readRatingsAnswer(part({ drawMa: 250 }), JSON.stringify({ product: "Securitron M32", values: { drawMa: 300 } }));
-    expect(read.other).toBe("This answer is for Securitron M32, but the part is Securitron M62.");
+    expect(read.other).toBe("This answer is for Securitron M32, but the part is Acme ML-62.");
     expect(read.found).toEqual([{ key: "drawMa", label: "Most current it draws", words: "300 mA", was: "250 mA" }]);
   });
   it("refuses an answer it can't read", () => {

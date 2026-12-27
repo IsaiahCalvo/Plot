@@ -1,5 +1,6 @@
 import { ratingsRequest } from "../document/part-ratings-ai.ts";
 import type { RatingsPatch } from "../document/part-ratings-edit.ts";
+import { withKnown } from "../document/part-ratings-known.ts";
 import type { PartOutput } from "../document/part-ratings.ts";
 import { canEditWiring, editorState, editorTarget, renderNow, rootEl, scheduleRender, sendWiring } from "./terminal-editor.ts";
 import { newSpecsAi, readAi } from "./terminal-editor-specs.ts";
@@ -31,7 +32,11 @@ function sendField(field: HTMLInputElement | HTMLSelectElement): boolean | null 
   return send({ outputs: rows.map((row) => (row === now ? { ...row, [name]: field.value } : row)) });
 }
 
-const outputs = (): readonly PartOutput[] => editorTarget()?.part.ratings?.outputs ?? [];
+/** The rows on screen, Plot's own included, so a change to one keeps the rest. */
+function outputs(): readonly PartOutput[] {
+  const part = editorTarget()?.part;
+  return part ? (withKnown(part).ratings?.outputs ?? []) : [];
+}
 
 function addOutput(): void {
   const state = editorState();

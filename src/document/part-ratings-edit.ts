@@ -1,4 +1,5 @@
 import type { PartSpec } from "./typical-gen/types.ts";
+import { knownSpecs } from "./part-ratings-known.ts";
 import { NUMBER_FIELDS, PART_CLASSES, PART_CLASS_WORDS, POWER_KINDS, voltsText, type NumberField, type NumberKey, type PartClass, type PartOutput, type PartRatings, type PowerKind } from "./part-ratings.ts";
 
 /**
@@ -118,10 +119,11 @@ export function applyRatings(part: PartSpec, patch: RatingsPatch): PartSpec {
     else if (value === undefined) delete next[field.key];
     else next[field.key] = value;
   }
-  if (given("poeClass") || given("poeWatts")) poe = poeIn(part, patch);
+  if (given("poeClass") || given("poeWatts")) poe = poeIn(part.poe ?? knownSpecs(part)?.poe, patch);
   if (given("outputs")) {
     const rows = (patch.outputs ?? []).map((row, i) => outputIn(row, i + 1, part));
-    if (rows.length) next.outputs = rows;
+    // An empty list stays on a product whose outputs Plot knows: the user took them all out, so Plot's don't come back.
+    if (rows.length || (patch.outputs && knownSpecs(part)?.ratings?.outputs)) next.outputs = rows;
     else delete next.outputs;
   }
   if (given("sheet")) blank(patch.sheet) ? delete next.sheet : (next.sheet = String(patch.sheet).trim());
@@ -137,18 +139,19 @@ export function applyRatings(part: PartSpec, patch: RatingsPatch): PartSpec {
 /** What the switch sets aside for each class (802.3af/at/bt at the PSE), class 0 to 8: the figure a PoE budget counts. */
 export const POE_PSE_W = [15.4, 4, 7, 15.4, 30, 45, 60, 75, 90];
 
-function poeIn(part: PartSpec, patch: RatingsPatch): PartSpec["poe"] {
-  const cls = patch.poeClass !== undefined ? patch.poeClass : part.poe?.class;
-  const watts = patch.poeWatts !== undefined ? patch.poeWatts : part.poe?.watts;
+/** `now` is the class and watts on screen, Plot's own included. */
+function poeIn(now: PartSpec["poe"], patch: RatingsPatch): PartSpec["poe"] {
+  const cls = patch.poeClass !== undefined ? patch.poeClass : now?.class;
+  const watts = patch.poeWatts !== undefined ? patch.poeWatts : now?.watts;
   if (blank(cls) && blank(watts)) return undefined;
   if (blank(cls)) {
-    if (part.poe && patch.poeClass !== undefined) return undefined;
+    if (now && patch.poeClass !== undefined) return undefined;
     throw new RatingsError("PoE: pick the class first, then type the watts.");
   }
   const c = Number(cls);
   if (!Number.isInteger(c) || c < 0 || c > 8) throw new RatingsError(`PoE class: "${String(cls).trim()}" is not a class. It is a whole number from 0 to 8.`);
   // A class with no watts counts as the most its class can draw, which is what the switch sets aside.
-  const stale = patch.poeWatts === undefined && part.poe !== undefined && (part.poe.watts === POE_PSE_W[part.poe.class] || part.poe.watts > POE_PSE_W[c]!);
+  const stale = patch.poeWatts === undefined && now !== undefined && (now.watts === POE_PSE_W[now.class] || now.watts > POE_PSE_W[c]!);
   const w = blank(watts) || stale ? POE_PSE_W[c]! : numberIn(watts, { label: "PoE watts", unit: "W" });
   if (w > POE_PSE_W[c]!) throw new RatingsError(`PoE watts: ${w} W is more than class ${c} allows (${POE_PSE_W[c]} W). Check the class on the sheet.`);
   return { class: c, watts: w };
@@ -191,7 +194,7 @@ export function parseRatings(value: unknown): PartRatings | undefined {
           return [];
         }
       });
-      if (rows.length) part = { ...part, ratings: { ...part.ratings, outputs: rows } };
+      if (rows.length || (Array.isArray(raw.outputs) && !raw.outputs.length)) part = { ...part, ratings: { ...part.ratings, outputs: rows } };
       continue;
     }
     try {

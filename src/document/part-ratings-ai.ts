@@ -1,5 +1,6 @@
 import type { PartSpec } from "./typical-gen/types.ts";
 import { applyRatings, outputIn, RatingsError, RATING_KEYS, type RatingsPatch } from "./part-ratings-edit.ts";
+import { withKnown } from "./part-ratings-known.ts";
 import { classOf, currentWords, NUMBER_FIELDS, PART_CLASSES, PART_CLASS_WORDS, voltWords, type PartOutput } from "./part-ratings.ts";
 
 /**
@@ -116,6 +117,8 @@ const models = (text: string): string[] => text.toLowerCase().split(/[\s,;()/]+/
 /** An answer read against the part: what would change, what was left out and why. Nothing is saved. */
 export function readRatingsAnswer(part: PartSpec, text: string): RatingsAnswer {
   const raw = jsonIn(text);
+  /** The values on screen now, Plot's own included. */
+  const now = withKnown(part);
   const values: Record<string, unknown> = isRecord(raw.values) ? { ...raw.values } : Object.fromEntries(Object.entries(raw).filter(([k]) => RATING_KEYS.includes(k) && k !== "outputs" && k !== "sheet" && k !== "pages"));
   const skipped: string[] = [];
   const pages: Record<string, string> = {};
@@ -143,7 +146,7 @@ export function readRatingsAnswer(part: PartSpec, text: string): RatingsAnswer {
   for (const [key, value] of Object.entries(flat)) {
     // The class and the watts only make sense together.
     if (key === "poeWatts") {
-      if (flat.poeClass === undefined && !part.poe) skipped.push("PoE watts: the answer gives no PoE class, so Plot can't use them.");
+      if (flat.poeClass === undefined && !now.poe) skipped.push("PoE watts: the answer gives no PoE class, so Plot can't use them.");
       continue;
     }
     if (key === "poeClass") {
@@ -153,7 +156,7 @@ export function readRatingsAnswer(part: PartSpec, text: string): RatingsAnswer {
     }
     if (tried({ [key]: value })) patch[key] = value;
   }
-  if (flat.poeWatts !== undefined && flat.poeClass === undefined && part.poe && tried({ poeWatts: flat.poeWatts })) patch.poeWatts = flat.poeWatts;
+  if (flat.poeWatts !== undefined && flat.poeClass === undefined && now.poe && tried({ poeWatts: flat.poeWatts })) patch.poeWatts = flat.poeWatts;
 
   const rows: PartOutput[] = [];
   const rowPages: string[] = [];
@@ -175,7 +178,7 @@ export function readRatingsAnswer(part: PartSpec, text: string): RatingsAnswer {
   const full = { ...patch, ...(sheet ? { sheet } : {}), pages: kept } as RatingsPatch;
   const after = applyRatings(part, full);
   const found = Object.keys(LABELS).filter((key) => key in patch).map((key): FoundValue => {
-    const was = valueWords(part, key);
+    const was = valueWords(now, key);
     const words = valueWords(after, key);
     return { key, label: LABELS[key]!, words, ...(kept[key] ? { page: kept[key] } : {}), ...(was && was !== words ? { was } : {}) };
   });

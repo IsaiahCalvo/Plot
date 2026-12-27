@@ -1,3 +1,4 @@
+import { knownDraw, withKnown } from "./part-ratings-known.ts";
 import type { PartKind, PartSpec } from "./typical-gen/types.ts";
 
 /**
@@ -7,8 +8,8 @@ import type { PartKind, PartSpec } from "./typical-gen/types.ts";
  * same names. The current it draws stays in `drawMa` and its PoE in `poe`,
  * where the circuit checker already reads them.
  *
- * A value nobody gave is left out, and Plot says "not known". It never fills
- * a blank with a guess.
+ * A value nobody gave is left out. Plot fills it from what it knows of the
+ * product (part-ratings-known.ts), or says "not known". It never guesses.
  */
 
 export const PART_CLASSES = ["networkSwitch", "camera", "nvr", "accessPanel", "powerSupply", "devicePower", "amplifier", "other"] as const;
@@ -101,9 +102,9 @@ const CLASS_OF_KIND: Partial<Record<PartKind, PartClass>> = {
   amplifier: "amplifier",
 };
 
-export const classOf = (part: Pick<PartSpec, "kind" | "ratings">): PartClass => part.ratings?.class ?? CLASS_OF_KIND[part.kind] ?? "other";
+export const classOf = (part: PartSpec): PartClass => withKnown(part).ratings?.class ?? CLASS_OF_KIND[part.kind] ?? "other";
 export const givesPower = (part: PartSpec): boolean =>
-  GIVES.includes(classOf(part)) || (part.ratings?.outputs?.length ?? 0) > 0 || part.terminals.some((t) => t.role === "source+");
+  GIVES.includes(classOf(part)) || (withKnown(part).ratings?.outputs?.length ?? 0) > 0 || part.terminals.some((t) => t.role === "source+");
 export const fieldsFor = (cls: PartClass): readonly NumberField[] => NUMBER_FIELDS.filter((f) => !f.on || f.on.includes(cls));
 
 // --- volts ------------------------------------------------------------------
@@ -157,7 +158,10 @@ function oneVolt(volts: string | undefined): number | undefined {
 }
 
 /** The most it draws in mA: as given, or its watts over the one voltage it runs at. Undefined: not known. */
-export function drawOf(part: PartSpec, fedAt?: string): number | undefined {
+export function drawOf(raw: PartSpec, fedAt?: string): number | undefined {
+  const part = withKnown(raw);
+  const atVolts = raw.drawMa === undefined ? knownDraw(raw, oneVolt(fedAt)) : undefined;
+  if (atVolts && part.drawMa) return atVolts;
   if (part.drawMa) return part.drawMa;
   const watts = part.ratings?.inputW;
   const volts = oneVolt(fedAt) ?? oneVolt(part.ratings?.inputVolts);
@@ -168,7 +172,7 @@ export function drawOf(part: PartSpec, fedAt?: string): number | undefined {
 
 /** The output a supply terminal belongs to: the row that names it, or the part's only row. */
 export function outputAt(part: PartSpec, terminal: string): PartOutput | undefined {
-  const rows = part.ratings?.outputs ?? [];
+  const rows = withKnown(part).ratings?.outputs ?? [];
   return rows.find((o) => o.terminal === terminal) ?? (rows.length === 1 && !rows[0]!.terminal ? rows[0] : undefined);
 }
 
@@ -177,7 +181,8 @@ export function outputAt(part: PartSpec, terminal: string): PartOutput | undefin
 export const currentWords = (mA: number): string => (mA >= 1000 ? `${Number((mA / 1000).toFixed(2))} A` : `${mA} mA`);
 
 /** A short line for a list: "12 V DC, 250 mA". Empty when nothing is known. */
-export function ratingsSummary(part: PartSpec): string {
+export function ratingsSummary(raw: PartSpec): string {
+  const part = withKnown(raw);
   const r = part.ratings ?? {};
   const out: string[] = [];
   if (part.poe) out.push(`PoE class ${part.poe.class}, ${part.poe.watts} W`);
@@ -194,11 +199,15 @@ export function ratingsSummary(part: PartSpec): string {
 }
 
 /** What Plot still does not know about the part, in the words the editor uses. Its type decides what is asked for. */
-export function notKnown(part: PartSpec): string[] {
+export function notKnown(raw: PartSpec): string[] {
+  const part = withKnown(raw);
   const r = part.ratings ?? {};
   const cls = classOf(part);
   const out: string[] = [];
-  const takesPower = part.terminals.some((t) => t.role === "power+" || t.role === "power~" || t.role === "mains") || (cls !== "other" && !part.poe);
+  const input = part.terminals.some((t) => t.role === "power+" || t.role === "power~" || t.role === "mains");
+  // A battery or a plug-in supply drawn with its outputs only has no power to ask about.
+  const outOnly = (cls === "powerSupply" || cls === "devicePower") && part.terminals.length > 0;
+  const takesPower = input || (cls !== "other" && !outOnly);
   if (takesPower && !part.poe) {
     if (!r.inputVolts) out.push("volts in");
     if (!part.drawMa && !r.inputW) out.push("current or watts it draws");
