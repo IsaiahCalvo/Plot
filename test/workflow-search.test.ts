@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { createProject } from "../src/document/index.ts";
 import { searchAll } from "../src/sheet/block-search.ts";
+import { tileWords } from "../src/sheet/stencil.ts";
 
 const FIGURE_NAME: Record<string, string> = { camera: "Camera", cardReader: "Card reader", button: "Push button", wap: "Wireless AP" };
 
@@ -17,6 +18,14 @@ describe("one search across the Stencil and the Libraries (audit 12)", () => {
       const document = createProject({ name: "x" });
       expect(document.stencil.blocks.find((block) => block.id === top!.id)?.figure, query).toBe(figure);
     }
+  });
+
+  it("finds a name typed with its dashes, as the tile prints it", () => {
+    const document = createProject({ name: "Dashes" });
+    const list = (query: string) => searchAll({ document, query, shownName: (block) => tileWords(document, block).name }).map((hit) => hit.name);
+    expect(list("point-to")[0]).toMatch(/^Point-to-point radio/);
+    expect(list("Point-to-point radio")[0]).toMatch(/^Point-to-point radio/);
+    expect(list("cb53-e")[0]).toMatch(/CB53-E/);
   });
 
   it("puts a tag prefix typed whole first, and Blocks before library symbols", () => {
