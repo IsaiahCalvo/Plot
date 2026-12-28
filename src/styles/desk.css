@@ -276,6 +276,7 @@ html[data-focus-ring="keyboard"] .desk[data-tab-focus]:focus-visible {
   box-shadow: var(--shadow-paper);
   transform-origin: 0 0;
   overflow: hidden;
+  overflow: clip;
   touch-action: none;
 }
 
@@ -304,7 +305,10 @@ html[data-focus-ring="keyboard"] .desk[data-tab-focus]:focus-visible {
 .viewport-hit {
   position: absolute;
   z-index: 2;
+  /* clip, not hidden: a hidden box still scrolls when the browser brings a focused mark into view, and the plan
+     slid out from under its frame with every click off by that much (one Tab on a zoomed plan, KAL-1016). */
   overflow: hidden;
+  overflow: clip;
   border-radius: 0.2727in;
   clip-path: inset(calc(var(--vp-edge) / 2) round calc(0.2727in - var(--vp-edge) / 2));
 }
