@@ -59,6 +59,16 @@ describe("matching a press", () => {
     expect(isRedoKeyEvent(key({ key: "z", ctrlKey: true }))).toBe(false);
   });
 
+  it("leaves Ctrl with a letter to a Mac's text field, and nowhere else", () => {
+    const field = { tagName: "INPUT", type: "text" };
+    const press = (extra: Partial<KeyLike>) => key({ key: "k", ctrlKey: true, target: field, ...extra });
+    expect(pressMatches(press({}), "$mod+k", true)).toBe(false);
+    expect(pressMatches(press({}), "$mod+k", false)).toBe(true);
+    expect(pressMatches(press({ ctrlKey: false, metaKey: true }), "$mod+k", true)).toBe(true);
+    expect(pressMatches(press({ target: { tagName: "DIV" } }), "$mod+k", true)).toBe(true);
+    expect(pressMatches(press({ key: "0" }), "$mod+0", true)).toBe(true);
+  });
+
   it("parses tinykeys' grammar, a + key included", () => {
     expect(pressMatches(key({ key: "+", ctrlKey: true }), "$mod++")).toBe(true);
   });

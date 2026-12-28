@@ -22,6 +22,7 @@ import { currentPasswordProblem, onlyNameSavedWords, savedWords } from "./passwo
 import { requestAccountDeletion } from "./account-deletion.ts";
 import { downloadMyData, saveZipFile, type ExportProgress } from "./account-export.ts";
 import { deviceJobsReader } from "./device-jobs.ts";
+import { leavingInit } from "./undo-window.ts";
 
 export type SuiteState = {
   /** False until the saved session has been read. */
@@ -59,7 +60,7 @@ const CALL_MS = 30_000;
 const fetchInTime: typeof fetch = (input, init) => {
   const url = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
   const small = /\/(rest|auth)\/v1\/|\/plot-job-file$/.test(url) && !init?.signal;
-  return fetch(input, small ? { ...init, signal: AbortSignal.timeout(CALL_MS) } : init);
+  return fetch(input, leavingInit(small ? { ...init, signal: AbortSignal.timeout(CALL_MS) } : init));
 };
 
 const NO_SIGNAL = /fetch|network|timed? ?out|abort/i;
@@ -523,12 +524,14 @@ async function listJobs() {
 
 /**
  * Read only the shared jobs again, in one small call: while a shared job is on screen, for a save another computer
- * sent (KAL-1016). A read that fails changes nothing; the next one or the next send says so.
+ * sent (KAL-1016). A read that finds no signal asks once more for everything, so the save dot stops saying "Synced"
+ * when the server is gone though the computer counts as online (Survey 2809).
  */
 export async function refreshJobs(): Promise<void> {
   if (!state.email || !state.online) return;
   const revision = accountRevision;
   const { data, error } = await listJobs();
+  if (error && NO_SIGNAL.test(error.message) && revision === accountRevision) return refreshSuite();
   if (error || revision !== accountRevision || !Array.isArray(data)) return;
   const listed = (data as Record<string, unknown>[]).flatMap((row) => readSuiteJob(row) ?? []);
   set({ jobs: listed.filter((job) => !job.archivedAt), archivedJobs: noJobStates ? undefined : listed.filter((job) => job.archivedAt) });

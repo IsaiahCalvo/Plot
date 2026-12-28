@@ -20,6 +20,8 @@ export type HomeToast = {
   readonly ms?: number;
   /** The Undo of an Archive: "one" for one file, "many" for more. It takes its own place at the foot. */
   readonly undo?: "one" | "many";
+  /** Its clock runs on under the mouse: what its button undoes goes out when the time is up. */
+  readonly steady?: true;
 };
 
 type Shown = {
@@ -180,8 +182,8 @@ export function showHomeToast(toast: HomeToast, key = `${toast.kind ?? "ok"}:${t
     leave(shown);
     if (acted) go?.();
   });
-  // The Undo toast keeps its own clock, as Survey's; the rest wait while he reads them.
-  if (!undo) {
+  // The Undo toast keeps its own clock, as Survey's; the rest wait while they are read.
+  if (!undo && !toast.steady) {
     el.addEventListener("pointerenter", () => hold(shown));
     el.addEventListener("pointerleave", () => { if (live.includes(shown)) run(shown); });
     el.addEventListener("focusin", () => hold(shown));
