@@ -240,9 +240,12 @@ function bindCard(frame: HTMLElement, id: string, closets: readonly Closet[], sh
     if (event.key === "Enter") name.blur();
   });
   const closet = card.querySelector<HTMLSelectElement>("[data-enlarged-closet]");
+  const before = closets.find((item) => item.id === closet?.value);
   closet?.addEventListener("change", () => {
     const picked = closets.find((item) => item.id === closet.value);
-    apply({ op: "rename", id, title: picked ? closetLabelIn(riserCloset(picked), closets) : name?.value ?? "", closetId: picked?.id ?? null }, "Set the closet");
+    // Back to None: the closet's own name goes with it, a name he typed stays.
+    const kept = before && name?.value.trim() === closetLabelIn(riserCloset(before), closets) ? "" : name?.value ?? "";
+    apply({ op: "rename", id, title: picked ? closetLabelIn(riserCloset(picked), closets) : kept, closetId: picked?.id ?? null }, "Set the closet");
   });
   const scale = card.querySelector<HTMLSelectElement>("[data-enlarged-scale]");
   scale?.addEventListener("change", () => apply({ op: "scale", id, paperInPerWorldIn: Number(scale.value) }, "Changed the scale"));

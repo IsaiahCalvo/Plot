@@ -1,5 +1,5 @@
-import { closetLabelIn, riserCloset, sameBuilding } from "../document/closets.ts";
-import type { Closet } from "../document/links/types.ts";
+import { closetLabelIn, riserCloset } from "../document/closets.ts";
+import { closetForView } from "../document/view-closet.ts";
 import { viewportBoxInches, type Sheet } from "../document/sheet.ts";
 import { registerCommand } from "../shell/command-registry.ts";
 import { currentDocument } from "../shell/contracts.ts";
@@ -27,11 +27,6 @@ function openSheet(): { sheet: Sheet; paper: HTMLElement; viewport: HTMLElement 
   const sheet = doc?.sections.flatMap((section) => section.sheets).find((item) => item.id === sheetId);
   if (!paper || !viewport || !sheet || sheet.kind !== "plan") return null;
   return { sheet, paper, viewport };
-}
-
-/** The closet a new enlarged plan is named for: the first one on this Sheet's floor and building. */
-export function closetForSheet(closets: readonly Closet[], sheet: Sheet): Closet | undefined {
-  return closets.find((closet) => closet.buildingFloor === sheet.buildingFloor && sameBuilding(closet.building ?? "", sheet.building ?? ""));
 }
 
 /** A paper point to the floor plan's own inches, through the desk's Viewport camera. */
@@ -114,20 +109,20 @@ export function startEnlargedPlanBox(): void {
  */
 export function addPlanView(sheet: Sheet, a: { xIn: number; yIn: number }, b: { xIn: number; yIn: number }): void {
   const crop = { xIn: Math.min(a.xIn, b.xIn), yIn: Math.min(a.yIn, b.yIn), widthIn: Math.abs(b.xIn - a.xIn), heightIn: Math.abs(b.yIn - a.yIn) };
-  const closets = currentDocument.peek()?.()?.closets ?? [];
-  const closet = closetForSheet(closets, sheet);
+  const doc = currentDocument.peek()?.();
+  const closets = doc?.closets ?? [];
+  const closet = doc ? closetForView(doc, sheet, crop) : undefined;
   const id = crypto.randomUUID();
   pickEnlargedPlan(id);
   // Clear paper for the new view, read off the plan as it shows (2026-10-04); it used to land over the plan notes.
   // When its scale finds none, the next smaller standard scale tries, so the view
   // lands beside the plan, not over its Devices (full job walk, 2026-10-21).
-  const doc = currentDocument.peek()?.();
   const usable = doc && crop.widthIn > 0.05 && crop.heightIn > 0.05;
   const sizes = usable ? viewScalesToTry(sheet, crop).map((scale) => newViewSize(sheet, crop, scale)) : [];
   const clear = usable ? findClearViewSpot(sheet, doc.devices, doc, sizes) : undefined;
   const at = clear ? clear.at : usable ? findViewSpot(sheet, doc.devices, doc, sizes[0]!) : undefined;
   const scale = clear ? { paperInPerWorldIn: clear.size.paperInPerWorldIn } : {};
-  enlargedPlanApply.peek()?.({ op: "add", id, title: closet ? closetLabelIn(riserCloset(closet), closets) : "Closet", ...(closet ? { closetId: closet.id } : {}), crop, ...(at ? { at } : {}), ...scale }, "Added a view");
+  enlargedPlanApply.peek()?.({ op: "add", id, title: closet ? closetLabelIn(riserCloset(closet), closets) : "", ...(closet ? { closetId: closet.id } : {}), crop, ...(at ? { at } : {}), ...scale }, "Added a view");
 }
 
 export function installEnlargedPlanCommand(): void {
