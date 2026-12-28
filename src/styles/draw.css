@@ -655,6 +655,12 @@
   white-space: pre;
 }
 
+/* Words the page set on a white edge, so they break the wire behind them (print-lifted-text.ts). */
+.shape-text[data-face][data-halo] .shape-text-body {
+  -webkit-text-stroke: 0.24em var(--paper);
+  paint-order: stroke fill;
+}
+
 .shape-text[data-weight="regular"],
 .shape-text[data-face="regular"],
 .shape-text[data-face="narrow"] {

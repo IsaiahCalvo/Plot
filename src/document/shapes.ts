@@ -234,13 +234,15 @@ export type TextGeom = {
   /**
    * Words lifted off a page Plot drew (Detach, recipes/detach.ts): set as the page
    * set them, in this face and the stroke's color, from the box's left, with no
-   * halo. Absent: bold, centered when it has a size, as every Text box.
+   * halo but their own (`halo`). Absent: bold, centered when it has a size, as every Text box.
    */
   readonly face?: TextFace;
   /** With `face`: the words turned this many degrees clockwise about their first letter's baseline (a label up a wire). */
   readonly rotDeg?: number;
   /** With `face`: the page's own typeface (a detail page's Calibri). Absent: the app's print face (Arial's twin). */
   readonly family?: TextFamily;
+  /** With `face`: a white edge breaks the line behind the words, as the page set them (a wire's color up its wire). */
+  readonly halo?: true;
 } & WordMarks;
 
 export type TextSide = "left" | "center" | "right";
@@ -1986,7 +1988,7 @@ function parseGeom(value: unknown): ShapeGeom {
     const align = !face.face && isTextSide(value.align) ? { align: value.align } : {};
     const valign = !face.face && isTextRow(value.valign) ? { valign: value.valign } : {};
     const weight = !face.face && value.weight === "regular" ? { weight: "regular" as const } : {};
-    return fitTextGeom<TextGeom>({ kind: "text", origin, widthIn, heightIn, text, ...keep, ...sizePt, ...align, ...valign, ...weight, ...face, ...rot, ...family, ...parseWordMarks(value) });
+    return fitTextGeom<TextGeom>({ kind: "text", origin, widthIn, heightIn, text, ...keep, ...sizePt, ...align, ...valign, ...weight, ...face, ...rot, ...family, ...(face.face && value.halo === true ? { halo: true as const } : {}), ...parseWordMarks(value) });
   }
   if (value.kind === "dimension") {
     return parseDimensionGeom(value);

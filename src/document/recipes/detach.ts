@@ -70,7 +70,7 @@ export function shapeOfMark(mark: PageMark, id: string): Shape {
     const top = mark.y - ((lineIn - sizeIn) / 2 + sizeIn * 0.8) - SHAPE_TEXT_PAD_Y_IN;
     // The page's own typeface and lean go with the words (a detail page's Calibri, an italic note).
     const family = mark.family && mark.family !== "arial" ? { family: mark.family } : {};
-    const lean = mark.italic ? { italic: true as const } : {};
+    const lean = { ...(mark.italic ? { italic: true as const } : {}), ...(mark.halo ? { halo: true as const } : {}) };
     const geom = { kind: "text" as const, origin: { xIn: mark.x - SHAPE_TEXT_PAD_X_IN, yIn: top }, widthIn: width + SHAPE_TEXT_PAD_X_IN * 2 + 0.01, heightIn: lineIn + SHAPE_TEXT_PAD_Y_IN * 2, text: mark.text, sizePt: mark.sizePt, background: "none" as const, face: mark.face, ...(mark.rot ? { rotDeg: mark.rot } : {}), ...family, ...lean };
     return { ...base, stroke: stroke(0.5, mark.color), geom };
   }

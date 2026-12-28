@@ -39,7 +39,7 @@ export type PageMark = (
   | ({ readonly k: "curve"; readonly cubics: readonly Cubic[]; readonly closed: boolean } & Paint)
   | ({ readonly k: "ellipse"; readonly cx: number; readonly cy: number; readonly rx: number; readonly ry: number } & Paint)
   /** Words: `x` is their left edge, `y` their baseline; `rot` turns them clockwise about that point, degrees. */
-  | { readonly k: "text"; readonly x: number; readonly y: number; readonly text: string; readonly sizePt: number; readonly face: TextFace; readonly rot?: number; readonly family?: TextFamily; readonly italic?: true }
+  | { readonly k: "text"; readonly x: number; readonly y: number; readonly text: string; readonly sizePt: number; readonly face: TextFace; readonly rot?: number; readonly family?: TextFamily; readonly italic?: true; /** A white edge breaks the line behind them (a wire's color up its wire). */ readonly halo?: true }
   /** A picture (a detail page's photo of a typical): its box and its own bytes. */
   | { readonly k: "image"; readonly x: number; readonly y: number; readonly w: number; readonly h: number; readonly mimeType: "image/jpeg" | "image/png"; readonly bytesBase64: string; readonly widthPx: number; readonly heightPx: number }
 ) & { readonly color: string; readonly item: string };
@@ -201,7 +201,7 @@ function primMarks(p: Prim, X: (x: number) => number, Y: (y: number) => number, 
       const at = (along: number) => ({ x: X(p.x + along * Math.cos(rad)), y: Y(p.y + along * Math.sin(rad)) });
       // The words keep the page's typeface, weight and lean (Calibri on most typicals).
       const face: TextFace = p.bold ? "bold" : "regular";
-      const lean = p.italic ? { italic: true as const } : {};
+      const lean = { ...(p.italic ? { italic: true as const } : {}), ...(p.halo ? { halo: true as const } : {}) };
       const words: PageMark[] = [{ ...base, k: "text", ...at(start), text: p.s, sizePt: p.size * s, face, family: font, ...lean, ...rot }];
       // A tail in another face (an ohm sign after a Calibri name) is its own word, right after.
       if (p.tail) words.push({ ...base, k: "text", ...at(start + head), text: p.tail.s, sizePt: p.size * s, face, family: p.tail.font ?? font, ...rot });
