@@ -2,6 +2,7 @@ import {
   activeToolSet,
   cleanName,
   MAX_PRESETS,
+  MAX_SET_NAME,
   MAX_TOOL_SETS,
   newId,
   QUICK_COLORS,
@@ -86,12 +87,23 @@ export function createToolSet(settings: ToolSettings, name?: string): ToolSettin
   return { ...settings, toolSets: [...settings.toolSets, set], activeSetId: set.id };
 }
 
+/** Named as every copy in the suite: "Name (copy)", then "Name (copy 2)". The base is cut so the whole fits. */
+function freeSetCopyName(name: string, taken: readonly string[]): string {
+  const base = name.replace(/(?: \(copy(?: \d+)?\))+$/i, "") || name;
+  const used = new Set(taken.map((each) => each.toLowerCase()));
+  for (let n = 1; ; n++) {
+    const end = n === 1 ? " (copy)" : ` (copy ${n})`;
+    const each = `${base.slice(0, MAX_SET_NAME - end.length).trimEnd()}${end}`;
+    if (!used.has(each.toLowerCase())) return each;
+  }
+}
+
 export function duplicateToolSet(settings: ToolSettings, id: string): ToolSettings {
   roomForSet(settings);
   const source = findSet(settings, id);
   const copy: ToolSet = {
     id: newId("tool-set"),
-    name: cleanName(`${source.name} copy`) ?? "Tool set copy",
+    name: freeSetCopyName(source.name, settings.toolSets.map((s) => s.name)),
     presets: source.presets.map((p) => ({ ...p, id: newId("preset") })),
   };
   const at = settings.toolSets.indexOf(source) + 1;

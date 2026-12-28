@@ -459,6 +459,7 @@ import { fadeHomeFills, homeFills } from "./shell/home-fade.ts";
 import { focusByKey, focusKeyOf } from "./shell/home-focus.ts";
 import { openMoveCopyDialog } from "./shell/home-move-copy.ts";
 import { failureWords } from "./vendor/survey-feel/failureWords.js";
+import { freeCopyName } from "./vendor/survey-feel/home/projectNameRules.js";
 
 type JobsRootResponse = { jobsRoot: string };
 type JobsResponse = { jobFolders: string[] };
@@ -1507,15 +1508,6 @@ function jobFolderOf(path: string): string {
   return path.includes("/") ? path.slice(0, path.lastIndexOf("/")) : "";
 }
 
-/** Survey's duplicate name (projectNameRules.js): "Name (copy)", then "Name (copy 2)" when that is taken. */
-function copyName(base: string, taken: ReadonlySet<string>): string {
-  for (let n = 1; n < 100; n++) {
-    const name = `${base}${n === 1 ? " (copy)" : ` (copy ${n})`}`;
-    if (!taken.has(name.toLowerCase())) return name;
-  }
-  return `${base} (copy ${Date.now()})`;
-}
-
 async function openStored(path: string): Promise<PlotDocument> {
   const online = remoteId(path);
   if (online) return readOnline(online);
@@ -1592,7 +1584,7 @@ async function duplicateHomeDocuments(paths: readonly string[]): Promise<void> {
     const taken = new Set(landingScope().plots.map((each) => docName(each).toLowerCase()));
     for (const path of paths) {
       const document = await openStored(path);
-      const name = copyName(document.project.name, taken);
+      const name = freeCopyName(document.project.name, taken);
       taken.add(name.toLowerCase());
       const shared = sharedHome(path);
       const id = crypto.randomUUID();
@@ -1666,7 +1658,7 @@ async function moveCopyFiles(paths: readonly string[], kind: "move" | "copy", pr
     if (kind === "copy") {
       const document = await openStored(row);
       const id = crypto.randomUUID();
-      const name = taken.has(document.project.name.toLowerCase()) ? copyName(document.project.name, taken) : document.project.name;
+      const name = taken.has(document.project.name.toLowerCase()) ? freeCopyName(document.project.name, taken) : document.project.name;
       taken.add(name.toLowerCase());
       await saveCopy(document, folder ?? id, name, id, folder ? null : project);
       continue;
@@ -1683,7 +1675,7 @@ async function moveCopyFiles(paths: readonly string[], kind: "move" | "copy", pr
     if (wasShared) await putInProject(path, null);
     const document = await openStored(path);
     const own = document.project.name;
-    const name = taken.has(own.toLowerCase()) ? copyName(own, taken) : own;
+    const name = taken.has(own.toLowerCase()) ? freeCopyName(own, taken) : own;
     taken.add(name.toLowerCase());
     // A move keeps the job's own id, so its labels and Last opened (keyed by it) stay with it; one that was
     // shared takes a new id, so its shared row is left alone, and its marks move to the new id (KAL-907).
@@ -2654,7 +2646,7 @@ function importHomeFiles(files: readonly File[], projectId = landingView.project
     const taken = new Set(landingScope().plots.map((plot) => docName(plot).toLowerCase()));
     const shared = suiteState().projects.find((project) => project.id === projectId && canEditSuiteProject(project)) ?? null;
     await importManyFiles(files, async (fileName, plan) => {
-      const name = taken.has(fileName.toLowerCase()) ? copyName(fileName, taken) : fileName;
+      const name = taken.has(fileName.toLowerCase()) ? freeCopyName(fileName, taken) : fileName;
       const made = newProjectDocument({ name, company: deskCompany() });
       const sheet = allSheets(made).find((page) => page.kind === "plan");
       if (!sheet) throw new Error("Plot couldn't make a floor plan for it");
@@ -2674,7 +2666,7 @@ const homePick = newestPick();
 async function keepBackup(file: File, taken: ReadonlySet<string>, shared: Parameters<typeof saveCopy>[4], projectId: string | null): Promise<{ name: string; path: string }> {
   if (!file.size) throw new Error("The file is empty.");
   const document = parsePlot(await file.text());
-  const name = taken.has(document.project.name.toLowerCase()) ? copyName(document.project.name, taken) : document.project.name;
+  const name = taken.has(document.project.name.toLowerCase()) ? freeCopyName(document.project.name, taken) : document.project.name;
   const id = crypto.randomUUID();
   return { name, path: await saveCopy(document, localGroupFolder(projectId) ?? id, name, id, shared) };
 }

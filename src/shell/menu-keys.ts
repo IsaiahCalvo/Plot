@@ -19,6 +19,7 @@
  * with the focus trap (modal-trap.ts) one listener covers them all.
  */
 import { isTextEntryTarget } from "../document/history.ts";
+import { matchesShortcut, viewKey } from "./keymap.ts";
 
 const MENU = '[role="menu"]';
 const ITEM = '[role="menuitem"], [role="menuitemcheckbox"], [role="menuitemradio"]';
@@ -137,7 +138,29 @@ function move(menu: HTMLElement, event: KeyboardEvent): boolean {
   return true;
 }
 
+/** The menus of the bars and rails: Share, the Menu, your picture's, a tab's. A right-click menu and a tool's list show the page's own keys, so those still work. */
+const BAR_MENU = '.head-pop[role="menu"], .file-popover, .home-profile-menu, .tab-menu';
+
+/** The browser's own keys for these must not answer in the page's place (its Find, Select all, bookmark bar). */
+const BROWSER_TOO = new Set(["a", "b", "d", "f", "g", "h", "j", "k", "o"]);
+
+/**
+ * With one of those menus open the page behind it is off, for keys as for the pointer: a letter picked
+ * a tool there, Alt+2 swapped the left panel and Page Down turned the page (KAL-1016, as Survey).
+ * A letter jumps to the row that starts with it. The menu's own shortcuts (Save now, Keyboard
+ * shortcuts), Print and the view keys pass. True when the press was held.
+ */
+export function heldByMenu(event: KeyboardEvent, menu: HTMLElement | null): boolean {
+  if (!menu || event.isComposing || ["Escape", "Tab", "Enter", " ", "ArrowUp", "ArrowDown", "Shift", "Control", "Alt", "Meta"].includes(event.key)) return false;
+  if (viewKey(event) || matchesShortcut(event, "save") || matchesShortcut(event, "print") || matchesShortcut(event, "shortcuts")) return false;
+  const mod = event.ctrlKey || event.metaKey;
+  if ((!mod && !event.altKey && move(menu, event)) || (mod && BROWSER_TOO.has(event.key.toLowerCase()))) event.preventDefault();
+  event.stopImmediatePropagation();
+  return true;
+}
+
 function onKey(event: KeyboardEvent): void {
+  if (!event.defaultPrevented && !isTextEntryTarget(event.target) && heldByMenu(event, [...document.querySelectorAll<HTMLElement>(BAR_MENU)].find(shown) ?? null)) return;
   if (event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey) return;
   const target = event.target instanceof HTMLElement ? event.target : null;
   const inMenu = target?.closest<HTMLElement>(MENU) ?? null;

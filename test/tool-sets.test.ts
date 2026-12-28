@@ -55,11 +55,13 @@ describe("Tool sets (Walkthu's favorite tools)", () => {
     expect(activeToolSet(s).name).toBe("Site walk");
     s = savePreset(s, "pen", red, "Pen · Red");
     s = duplicateToolSet(s, s.activeSetId);
-    expect(activeToolSet(s).name).toBe("Site walk copy");
+    expect(activeToolSet(s).name).toBe("Site walk (copy)");
     expect(activeToolSet(s).presets).toHaveLength(1);
     s = moveToolSet(s, s.activeSetId, -1);
-    expect(s.toolSets.map((t) => t.name)).toEqual(["My tools", "Site walk copy", "Site walk"]);
+    expect(s.toolSets.map((t) => t.name)).toEqual(["My tools", "Site walk (copy)", "Site walk"]);
     expect(moveToolSet(s, s.toolSets[0]!.id, -1)).toBe(s);
+    // A copy of the copy counts on, and no two sets share a name.
+    expect(activeToolSet(duplicateToolSet(s, s.activeSetId)).name).toBe("Site walk (copy 2)");
     s = switchToolSet(s, s.toolSets[0]!.id);
     expect(activeToolSet(s).name).toBe("My tools");
   });
