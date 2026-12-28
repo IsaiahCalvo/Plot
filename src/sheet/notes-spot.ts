@@ -73,6 +73,12 @@ function readUnderlayInk(grid: Occupancy, frame: Frame, viewport: DOMRect, under
   } catch {
     return;
   }
+  countInk(grid, pen);
+}
+
+/** What `pen` holds (SUB samples a cell side, over white paper) marked into the grid as each cell's share of ink. */
+function countInk(grid: Occupancy, pen: CanvasRenderingContext2D): void {
+  const canvas = pen.canvas;
   let pixels: Uint8ClampedArray;
   try {
     pixels = pen.getImageData(0, 0, canvas.width, canvas.height).data;
@@ -97,6 +103,37 @@ function readUnderlayInk(grid: Occupancy, frame: Frame, viewport: DOMRect, under
       grid.busy[cell] = Math.max(grid.busy[cell]!, inked / per);
     }
   }
+}
+
+/**
+ * The ink of a floor plan the desk is not showing, off a picture of it (notes-settle-set.ts): the same sums as
+ * readUnderlayInk, from the model's inches in place of what is on screen.
+ */
+export function markPlanPicture(grid: Occupancy, sheet: Sheet, underlay: Underlay, picture: CanvasImageSource, opacity: number): void {
+  const canvas = document.createElement("canvas");
+  canvas.width = grid.cols * SUB;
+  canvas.height = grid.rows * SUB;
+  const pen = canvas.getContext("2d", { willReadFrequently: true });
+  if (!pen) return;
+  const perIn = SUB / grid.cellIn;
+  const view = viewportBoxInches(sheet);
+  const place = underlay.placement;
+  const x = (view.x + place.xIn - grid.area.xIn) * perIn;
+  const y = (view.y + place.yIn - grid.area.yIn) * perIn;
+  const w = place.widthIn * perIn;
+  const h = place.heightIn * perIn;
+  pen.beginPath();
+  pen.rect((view.x - grid.area.xIn) * perIn, (view.y - grid.area.yIn) * perIn, view.w * perIn, view.h * perIn);
+  pen.clip();
+  if (underlay.clip) {
+    const r = clipUv(underlay);
+    pen.beginPath();
+    pen.rect(x + r.u0 * w, y + r.v0 * h, (r.u1 - r.u0) * w, (r.v1 - r.v0) * h);
+    pen.clip();
+  }
+  pen.globalAlpha = opacity;
+  pen.drawImage(picture, x, y, w, h);
+  countInk(grid, pen);
 }
 
 /** Room a new list is given when Plot picks its corner: the heading and a few notes. */

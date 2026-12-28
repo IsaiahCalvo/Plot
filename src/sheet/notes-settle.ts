@@ -63,11 +63,21 @@ export function settleNotesSpot(document: PlotLike & { readonly devices: readonl
   if (!planPainted()) return "wait";
   const grid = obstacleGrid(document, sheet);
   if (!grid) return "wait";
+  measured.set(sheet.id, key);
+  measuredPlan.set(sheet.id, planKey(sheet));
+  return notesSpotOn(grid, sheet, frame);
+}
+
+/** Has the desk already measured these notes, with the page as it is now? */
+export function notesMeasured(sheet: Sheet): boolean {
+  return measured.get(sheet.id) === notesSettleKey(sheet);
+}
+
+/** Where an untouched list goes on paper marked in `grid`; undefined to leave it where it is. */
+export function notesSpotOn(grid: Occupancy, sheet: Sheet, frame: NonNullable<Sheet["notes"]>): SettledNotesSpot | undefined {
   const area = viewportBoxInches(sheet);
   const triedHeightIn = Math.max(frame.heightIn, NOTES_ROOM_IN);
   const pick = chooseNotesCorner(grid, { widthIn: frame.widthIn, heightIn: triedHeightIn });
-  measured.set(sheet.id, key);
-  measuredPlan.set(sheet.id, planKey(sheet));
   // Already on clear paper (the Issue set it there, or the desk did last time): it stays, so a look changes nothing.
   if (boxIsClear(grid, { xIn: frame.xIn, yIn: frame.yIn, widthIn: frame.widthIn, heightIn: frame.heightIn })) return undefined;
   if (pick.crowded) {

@@ -350,6 +350,7 @@ function renderPatchingScheduleHtml(input: {
   document: PlotDocument;
   selectedDeviceId: string | null;
   jobExcelEdits?: boolean;
+  hosted?: boolean;
 }): string {
   const rows = patchingRowsOf(input.document);
   const empty = `<p class="empty-note" data-schedule-empty>No IP Blocks yet. Cameras, intercoms, switches, WAPs and the ACP get a row here.</p>`;
@@ -360,7 +361,8 @@ function renderPatchingScheduleHtml(input: {
         title: "Patching Schedule",
         count: rows.length,
         ...(input.jobExcelEdits ? {} : { sync: syncViewOf(input.document, "patching") }),
-        extra: input.jobExcelEdits ? [] : [{ attr: "data-apply-job-patching", label: "Apply the job's Excel" }],
+        // The site keeps no job folder, so there is no job Excel to apply: the row only ever answered no (KAL-1016).
+        extra: input.jobExcelEdits || input.hosted ? [] : [{ attr: "data-apply-job-patching", label: "Apply the job's Excel" }],
         // Bughunt 8, left item 2: with edits waiting in the job's Excel, Apply sits in the toolbar and a line says why.
         ...(input.jobExcelEdits ? { lead: { attr: "data-apply-job-patching", label: "Apply Excel edits", title: "Bring in the edits you typed into the job's Excel, matched by Tag" } } : {}),
         print: schedulePrintHtml(input.document, "patching"),
@@ -421,6 +423,7 @@ export function renderScheduleHtml(input: {
   selectedDeviceId: string | null;
   /** The job's Excel holds edits the job lacks (the save's keep rule). */
   jobExcelEdits?: boolean;
+  hosted?: boolean;
 }): string {
   if (input.kind === "patching") {
     return renderPatchingScheduleHtml(input);

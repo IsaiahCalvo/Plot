@@ -70,6 +70,8 @@ export type SplitHost = {
   showDevice(deviceId: string): void;
   /** A draw tool is armed or a Device is being placed: a press in a pane draws there. */
   armed?(): boolean;
+  /** The panes just came up: Pages he hasn't opened are on screen now. */
+  onShown?(): void;
   /** Pick Devices on a Sheet the desk may not have open; the desk stays where it is. */
   pickOnSheet(sheetId: string, items: readonly PickItem[]): void;
   /** Grid handlers for a table pane: no "is this the strip's table" check. */
@@ -642,6 +644,7 @@ function doSync(force: boolean): void {
   if (entering && !insetGlide && insets.top + insets.right + insets.bottom + insets.left === 0 && glideInsets(NO_INSETS)) fadeHost(root!, true);
   place();
   paintPanes(document, force || rebuilt);
+  if (entering) host.onShown?.();
 }
 
 // --- moving the desk between panes ------------------------------------------
