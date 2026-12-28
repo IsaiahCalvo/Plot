@@ -1411,15 +1411,16 @@
 
 /* While a Schedule cell has the keyboard, the Device it found on the plan is a
    gray "found here" mark with no handles, so it is plain which one his keys
-   reach (critique 3, finding 10). A press on the plan or Esc gives them back. */
-:root.is-grid-keys .resize-layer .handle {
+   reach (critique 3, finding 10). A press on the plan or Esc gives them back.
+   The frame keeps its own dashes: they are cut to the zoom, and a fixed "3 2"
+   read as a solid black box. */
+:root.is-grid-keys .resize-layer :is(.handle, .kit-rotate-icon-at) {
   display: none;
 }
 
 :root.is-grid-keys .resize-layer .select-frame,
 :root.is-grid-keys .resize-layer .select-ticks {
   stroke: var(--ink-faint);
-  stroke-dasharray: 3 2;
 }
 
 :root.is-grid-keys .device-mark.is-selected .device-label {
