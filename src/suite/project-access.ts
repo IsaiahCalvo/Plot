@@ -162,11 +162,6 @@ export function sendWords(sent: readonly SentInvite[], role: ProjectInviteRole):
   return { good: false, words: `${sent.length - wrong.length} of ${sent.length} invite emails sent.`, lines: wrong.map((each) => `${each.email}: ${each.words}`) };
 }
 
-/** Every address in what was typed, split by commas, spaces or lines (Survey's parseEmails). */
-export function typedEmails(raw: string): string[] {
-  return [...new Set(raw.split(/[\s,;]+/).map((each) => each.trim().toLowerCase()).filter((each) => /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(each)))];
-}
-
 const PAID = new Set(["pro", "enterprise", "developer"]);
 
 /** Why this account can't invite, or nothing. An unknown plan is let through: Survey checks it again when it sends. */

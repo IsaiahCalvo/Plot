@@ -4,7 +4,7 @@ import { cancelProjectInvite, inviteToProject, resendProjectInvite, suiteState }
 import { canInvitePlan, changePersonRole, createInviteLink, hasPendingInvite, inviteLink, projectWords, ProjectProblem, readProjectEvents, readProjectTeam, removePerson, type ProjectTeam, type TeamInvite, type TeamPerson, type TeamRole } from "../suite/suite-projects.ts";
 import { describeProjectEvent } from "../vendor/survey-feel/projectItems/projectActivity.js";
 import { timeAgo } from "../vendor/survey-feel/projectItems/projectItems.js";
-import { mergeRetryResult, summarizeInviteSend, type InviteSendEntry } from "../vendor/survey-feel/home/inviteSendSummary.js";
+import { badInviteEmailsText, mergeRetryResult, ownInviteEmailText, splitInviteEmails, summarizeInviteSend, type InviteSendEntry } from "../vendor/survey-feel/home/inviteSendSummary.js";
 import { csvRoleSummary, INVITE_CSV_EXAMPLE, INVITE_NOTE_MAX, parseInviteCsv, teamCsv, teamCsvFileName, type InviteCsvRow } from "../vendor/survey-feel/teamPlus/teamCsv.js";
 import { homeDialogEsc as esc, openHomeDialog } from "./home-dialog.ts";
 import { checkBoxHtml } from "./home-ledger.ts";
@@ -33,11 +33,6 @@ export function teamGuard(person: Pick<TeamPerson, "role" | "creator">, role: Te
       : "You cannot demote the last owner. Promote another collaborator first.";
   }
   return "";
-}
-
-/** Every address in what was typed or pasted (Survey's parseEmails). */
-export function readEmails(raw: string): string[] {
-  return [...new Set(raw.split(/[\s,;]+/).map((word) => word.trim().toLowerCase()).filter((word) => /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(word)))];
 }
 
 const dateOf = (at: string | null): string => (at ? new Date(at).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" }) : "");
@@ -420,14 +415,15 @@ export function openInviteDialog(project: TeamProject, changed: () => void): voi
     el("mail-note").textContent = `Separate addresses with commas. Each invitee gets an email with a link to join as ${mailRole.value}.`;
     copy.disabled = busy || Boolean(blocked);
     send.disabled = busy || Boolean(blocked) || (!emails.value.trim() && !csv?.rows.length);
-    const count = csv?.rows.length ?? 0;
+    // With a file, the button counts everyone the press invites.
+    const count = csv?.rows.length ? new Set([...csv.rows.map((row) => row.email), ...splitInviteEmails(emails.value).emails]).size : 0;
     send.innerHTML = busy && send.dataset.sending ? `<span class="home-spinner" aria-hidden="true"></span><span>Sending invite…</span>` : count ? `Send ${count} ${count === 1 ? "invite" : "invites"}` : `Send ${mailRole.value} invite`;
     const people = el("invite-people");
     people.hidden = !csv;
     people.innerHTML = csv ? `<span>${csv.rows.length} ${csv.rows.length === 1 ? "person" : "people"} from ${esc(csv.name)}: ${esc(csvRoleSummary(csv.rows))}. </span><button type="button" class="home-dialog-link" data-invite-clear>Clear</button>${csv.problems.slice(0, 3).map((each) => `<small>${esc(each)}</small>`).join("")}${csv.problems.length > 3 ? `<small>And ${csv.problems.length - 3} more.</small>` : ""}` : "";
   };
   const outcome = (): void => {
-    const sum = summarizeInviteSend(entries, { roleLabel: mailRole.value });
+    const sum = summarizeInviteSend(entries, { roleLabel: csv?.rows.length ? "" : mailRole.value });
     if (sum.tone === "success") {
       emails.value = "";
       csv = null;
@@ -456,9 +452,13 @@ export function openInviteDialog(project: TeamProject, changed: () => void): voi
     changed();
   };
   const sendAll = (): Promise<void> => run(true, async () => {
-    const people = csv?.rows.length ? csv.rows : readEmails(emails.value).map((email) => ({ email, role: mailRole.value }));
-    if (!people.length) {
-      say("Enter at least one valid email.");
+    const typed = splitInviteEmails(emails.value);
+    // The file's people and the typed ones go out together, as in Survey.
+    const fromFile = csv?.rows ?? [];
+    const people = [...fromFile, ...typed.emails.filter((email) => !fromFile.some((row) => row.email === email)).map((email) => ({ email, role: mailRole.value }))];
+    const wrong = badInviteEmailsText(typed.bad) || (people.length ? ownInviteEmailText(people.map((row) => row.email), suiteState().email) : "Enter at least one valid email.");
+    if (wrong) {
+      say(wrong);
       return;
     }
     entries = await Promise.all(people.map(async ({ email, role }): Promise<InviteSendEntry<{ id: string }>> => {

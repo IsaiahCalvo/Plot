@@ -57,7 +57,7 @@ export function renderSaveStateHtml(): string {
   // A Wi-Fi with no internet still counts as online to the computer; a shared job's word knows better.
   const online = word === "Offline" ? false : globalThis.navigator?.onLine;
   const why = value === "saved" && online === false
-    ? "You are offline. Changes still save to the job file on this computer."
+    ? `${globalThis.navigator?.onLine === false ? "You are offline." : "Plot can't reach the server."} Changes still save to the job file on this computer.`
     : SAVE_WHY[value];
   const busy = value === "saving" || value === "unsaved";
   const shape = busy

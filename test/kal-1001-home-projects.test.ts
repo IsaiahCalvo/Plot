@@ -4,7 +4,8 @@ import { EMPTY_LIBRARY, homeLibraryListHtml } from "../src/shell/home-library-pa
 import { shortWhen } from "../src/shell/home-docs.ts";
 import { NO_EXTRAS, renderLandingResultsHtml } from "../src/sheet/chrome-ui.ts";
 import { countedProjects, projectActivityHtml, projectAppFilesHtml, projectHeadHtml, projectListHeadHtml, projectMenuRows, projectStore, projectTeamHtml, projectView, projectsHtml, shownProjects } from "../src/shell/home-project-page.ts";
-import { readEmails, sortedTeam, teamGuard, teamRowsHtml } from "../src/shell/home-team.ts";
+import { badInviteEmailsText, ownInviteEmailText, splitInviteEmails } from "../src/vendor/survey-feel/home/inviteSendSummary.js";
+import { sortedTeam, teamGuard, teamRowsHtml } from "../src/shell/home-team.ts";
 import type { LandingPlot } from "../src/sheet/chrome-ui.ts";
 import type { TeamPerson } from "../src/suite/suite-projects.ts";
 
@@ -110,7 +111,10 @@ describe("Manage team", () => {
   });
 
   it("reads every address in what was pasted, once", () => {
-    expect(readEmails("Ann@Example.com, bo@example.com;\nann@example.com not-an-address")).toEqual(["ann@example.com", "bo@example.com"]);
+    const typed = splitInviteEmails("Ann@Example.com, bo@example.com;\nann@example.com not-an-address");
+    expect(typed).toEqual({ emails: ["ann@example.com", "bo@example.com"], bad: ["not-an-address"] });
+    expect(badInviteEmailsText(typed.bad)).toBe('"not-an-address" is not an email address. Fix or remove it.');
+    expect(ownInviteEmailText(typed.emails, "Bo@Example.com")).toBe("bo@example.com is your own address. Take it out.");
   });
 
   it("lists owners first and sorts by name both ways", () => {

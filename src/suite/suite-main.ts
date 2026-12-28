@@ -94,6 +94,8 @@ export async function startSuiteLanding(input: Hooks): Promise<void> {
     was = now;
   });
   window.addEventListener("online", () => void refreshSuite());
+  // No signal: the read fails at once, so Home says Offline too, not only an open job.
+  window.addEventListener("offline", () => void refreshSuite());
   // A job saved in the desk sends its new details within a minute, page or not — skip while hidden to avoid background disk/network churn.
   let lastPeriodicSyncAt = Date.now();
   let lastReturnReadAt = Date.now();

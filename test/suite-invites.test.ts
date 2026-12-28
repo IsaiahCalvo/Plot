@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import * as account from "../src/suite/suite-account.ts";
-import { accessCountWords, accessRowsHtml, inviteBlocked, openedLabel, readOpenInvites, readPeople, sendWords, sortPeople, typedEmails, withLastOpened, type ProjectAccess } from "../src/suite/project-access.ts";
+import { splitInviteEmails } from "../src/vendor/survey-feel/home/inviteSendSummary.js";
+import { accessCountWords, accessRowsHtml, inviteBlocked, openedLabel, readOpenInvites, readPeople, sendWords, sortPeople, withLastOpened, type ProjectAccess } from "../src/suite/project-access.ts";
 import { inviteBodyHtml, projectHint, shareBodyHtml } from "../src/suite/share-dialog.ts";
 import { NEW_PROJECT } from "../src/suite/send-dialog.ts";
 import { inviteMailWords, isEmail, newInviteRow, newInviteToken } from "../src/suite/suite-invites.ts";
@@ -216,7 +217,7 @@ describe("the Document access dialog", () => {
   });
 
   it("reads many addresses at once and sums the send up in one line", () => {
-    expect(typedEmails("A@x.co, b@x.co\nnope a@x.co")).toEqual(["a@x.co", "b@x.co"]);
+    expect(splitInviteEmails("A@x.co, b@x.co\nnope a@x.co")).toEqual({ emails: ["a@x.co", "b@x.co"], bad: ["nope"] });
     expect(sendWords([{ email: "a@x.co", sent: true, words: "" }], "viewer")).toMatchObject({ good: true, words: "Sent viewer invite to a@x.co." });
     expect(sendWords([{ email: "a@x.co", sent: true, words: "" }, { email: "b@x.co", sent: false, words: "Too many." }], "editor")).toEqual({ good: false, words: "1 of 2 invite emails sent.", lines: ["b@x.co: Too many."] });
   });

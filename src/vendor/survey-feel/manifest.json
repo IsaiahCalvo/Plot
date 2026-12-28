@@ -1,5 +1,5 @@
 {
-  "surveyCommit": "3af31532244cd3b610851c0c04fc30ce289b6660",
+  "surveyCommit": "88fc594d1b37ad3fd0b23d2886cc258f04416413",
   "files": {
     "src/utils/zoomGlide.js": "f0cea81f2c57585ef0925e5a695bfa9ab6048aceec2efea5a7a4c913cac9814a",
     "src/utils/elasticEdges.js": "0a6e1ba7d441cd1a767e2346ff0676abe0e0c90a319c709369bb6000757dc6f7",
@@ -19,18 +19,18 @@
     "src/utils/textAlignGrid.js": "9b2b69eeab6b87507bab74cce0ee74fb1b96f83047702c9ffde72c48c3db4374",
     "src/components/TextAlignGrid.css": "7ddc0c4e660875eb94223ff7a5e07c9650f61448f0a4d41fcab6bfa74a246a4f",
     "src/styles/suite-tokens.css": "b1bff44e65b68b91f9f4699aba28879368e33e5a02b8f3c14c0df4f70e1efa63",
-    "src/utils/suiteIcons.js": "d2a24a402a7ad78dbf64736e464dfe50257b1b36f2f6b3774f02708869560797",
+    "src/utils/suiteIcons.js": "85b5ceccd61629fda106d9e7d46a2fae3212e854f2a592fc59b05d54bf6f9774",
     "src/utils/motion.js": "df468cff5e76991748b3fb691f5502477e3b2430a87cfdc405a31a3a79adf05f",
     "src/tabs/tabStripGlide.js": "e109ae6141cf5e07e9e030dc3c6d3d7f64a1429e1dd7bd96e24a8ccb5984651e",
     "src/sidebar/railFootFlip.js": "eee887a082444ad24063fbc7bbac68b6f16bf9da9fbeb3dd54aae8595f371ebf",
     "src/home/projectNameRules.js": "d1109c670cf2210fd4e3f208d1643db940e7c0e1747ce6ff1ddb034315356351",
-    "src/projectAccess/projectAccess.js": "d7711ce469811ec08386f0b6f4e50bb7a1205992e46750d9145f4aeeefe5a70a",
+    "src/projectAccess/projectAccess.js": "735f25deca71eb31400fa578705c089959ee34aeb630c0d9606476972126a608",
     "src/utils/searchText.js": "35fb3bcd002427a4649ecfdf0272afa8049a2e525662c9352f6e95cbe04a9ee3",
     "src/projectItems/projectItems.js": "8a912af96bc5ea955387f0287edd6218642c70c94c6308d7be7d9dbbcf45c673",
-    "src/projectItems/projectActivity.js": "27ed6e6aba39277fd69dfcd5820e94ece42272ce1b83c91eedd54241c35ae0b4",
-    "src/library/libraryModel.js": "64322e441af51546f55ce5f06e9a5d142b9c952dc97f1e50360ad50ed6d6813d",
-    "src/library/libraryStore.js": "9ec568a64e21c82ad386acecb303f97a9b6f6efd553cd6e1483fc4c59dfc1dee",
-    "src/teamPlus/teamCsv.js": "283c08a668491cedada102955d85fd41b43f50e697406a9836aa72f544a2ef35",
-    "src/home/inviteSendSummary.js": "36cb127c3855ae29b0acb4f12d218db634ad9f1218653d7501c3bb5bb90b5e23"
+    "src/projectItems/projectActivity.js": "76d3892ceb82063d403ad65d6d960bf3749d72d34a83cd8a7e31fb3c7724e290",
+    "src/library/libraryModel.js": "30e2db2283d302805e731f89c4e6f6c8dfff42d0d7933a1870e32ccf41385b61",
+    "src/library/libraryStore.js": "9ac69cdaad455ddf47cda7d9271393f18235ae303d4cc96f1c6c600d6778717d",
+    "src/teamPlus/teamCsv.js": "371a6a742e3277de994e32ad37884facfb79b7965abed112f26e4af258f1de3e",
+    "src/home/inviteSendSummary.js": "3ea8240366395e3c928dc0f2742d6b68e81b38aec859421e2a4477958dea0e36"
   }
 }
