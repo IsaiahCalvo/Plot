@@ -4040,6 +4040,30 @@ button.sc-sync:hover > span {
   background: var(--chrome);
 }
 
+/* While there is more under the footer, the last line fades out into it: cut flat, half a line of a warning read as
+   broken (#1043). Gone at the end of the scroll, and when nothing scrolls. */
+.print-dialog .print-footer::before {
+  content: "";
+  position: absolute;
+  inset: auto 0 100%;
+  height: 28px;
+  background: linear-gradient(to top, var(--chrome), transparent);
+  opacity: 0;
+  pointer-events: none;
+  animation: print-more linear;
+  animation-timeline: scroll(nearest);
+}
+
+@keyframes print-more {
+  from,
+  90% {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+  }
+}
+
 /* Keep the range row in place as the page choice changes. */
 .print-dialog .print-range .p-input:disabled {
   border-color: transparent;

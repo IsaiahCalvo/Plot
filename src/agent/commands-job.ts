@@ -55,7 +55,7 @@ import { unmeasuredPlanSteps } from "../document/underlay-settle.ts";
 import { journalTimeline } from "./journal.ts";
 import { issueFindings, issueWarnings } from "./issue-warnings.ts";
 import { settleNotesForIssue } from "./notes-settle-cli.ts";
-import { kvjobZip } from "../document/kvjob.ts";
+import { kvjobZip, withoutSentMarks } from "../document/kvjob.ts";
 import { acceptActions, fieldSuggestions, fieldSummaryLine, readFieldPackage } from "../document/field-changes.ts";
 import { planWalkImport, readWalkFile, walkCategoryWords } from "../document/walk-import.ts";
 import { walkPageTurns } from "../document/walk-page.ts";
@@ -209,7 +209,7 @@ export const JOB_COMMANDS: Command[] = [
       if (full) mkdirSync(path.dirname(fileName), { recursive: true });
       const file = full ? path.resolve(fileName) : resolveUnderRoot(ctx.root, path.join(path.dirname(job.relative), fileName));
       const settled = await withPlanRoomsCli(await settleNotesForIssue(job.document));
-      const { bytes, package: pkg } = await kvjobZip(settled, await renderIssuePdf(settled, { kind: "all" }));
+      const { bytes, package: pkg } = await kvjobZip(settled, await renderIssuePdf(withoutSentMarks(settled), { kind: "all" }));
       writeFileSync(file, bytes);
       return { kvjob: full ? file : path.relative(ctx.root, file), pages: pkg.pages.length, items: pkg.items.length, annotations: pkg.annotations.length };
     },

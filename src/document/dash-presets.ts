@@ -34,6 +34,12 @@ export function drawnDash(stroke: { readonly dash: readonly number[]; readonly w
   return grow > 1.001 && stroke.dash.length > 0 ? stroke.dash.map((part) => part * grow) : stroke.dash;
 }
 
+/** The pattern to keep so a line this wide draws `dash`: a walk's dashes come already grown for their line. */
+export function storedDash(dash: readonly number[], weightIn: number): readonly number[] {
+  const grow = weightIn / DASH_BASE_IN;
+  return grow > 1.001 ? dash.map((part) => part / grow) : dash;
+}
+
 /** The pattern a choice names, or null for a key Plot doesn't know. */
 export function dashOfKey(key: string): readonly number[] | null {
   return DASH_PRESETS.find((preset) => preset.key === key.toLowerCase())?.dash ?? null;

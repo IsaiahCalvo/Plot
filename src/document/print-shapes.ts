@@ -4,7 +4,8 @@ import type { PlanTextBox } from "./plan-text.ts";
 import { isLayerHidden, isShapeHidden } from "./layers.ts";
 import { markPoint } from "./pdf-mark-annots.ts";
 import { cloudFillPath, drawsCloud, isWords } from "./cloud-border.ts";
-import { textBackgroundOf, textBordered } from "./text-background.ts";
+import { cardFill, textBackgroundOf, textBordered } from "./text-background.ts";
+import type { SolidFill } from "./fill-style.ts";
 import { lineStartIn, linesTopIn, textRegular, textRowOf, textSideOf, textSizeOf } from "./text-size.ts";
 import { HALO_COLOR } from "./halo.ts";
 import { PLAN_CASING_IN, planNeedsCasing } from "./underlay-display.ts";
@@ -18,7 +19,6 @@ import { shapesUnderWalls } from "./fill-paint.ts";
 import {
   boldWidthIn,
   regularWidthIn,
-  SHAPE_TEXT_FILL,
   SHAPE_TEXT_LINE_IN,
   SHAPE_TEXT_PAD_X_IN,
   SHAPE_TEXT_PT,
@@ -196,19 +196,29 @@ function turnTextBox(page: PdfPageBuilder, shape: Shape, o: Offset): void {
 }
 
 /**
- * The cloud round a Text box or a Callout's words, as in Survey: white inside the bumps unless the
+ * The cloud round a Text box or a Callout's words, as in Survey: white, or the box's own color, inside the bumps unless the
  * plan shows through, then the line. It goes with the words, over the Devices, so the white never
  * covers the bumps.
  */
-function paintWordsCloud(page: PdfPageBuilder, shape: Shape, o: Offset, white: boolean): void {
-  const run = white ? cloudFillPath(shape) : null;
-  if (run) page.fillRgb(SHAPE_TEXT_FILL).pathIn(shift(run.start, o), run.segments.map((seg) => shiftSegment(seg, o)), "f");
+function paintWordsCloud(page: PdfPageBuilder, shape: Shape, o: Offset): void {
+  const card = cardFill(shape);
+  const run = card ? cloudFillPath(shape) : null;
+  if (card && run) paintCard(page, card, () => page.pathIn(shift(run.start, o), run.segments.map((seg) => shiftSegment(seg, o)), "f"));
   const alpha = shape.stroke.opacity !== undefined && shape.stroke.opacity < 1 ? shape.stroke.opacity : null;
   page.save();
   if (alpha !== null) page.strokeAlpha(alpha);
   page.roundStroke().strokeRgb(shape.stroke.color).lineWidthIn(shape.stroke.weightIn);
   for (const path of cloudPrintPaths(shape)) paintPath(page, path, shape, o);
   page.dashIn([]).restore();
+}
+
+/** What the words sit on, in its color, see-through where the walk's was. */
+function paintCard(page: PdfPageBuilder, card: SolidFill, draw: () => void): void {
+  const see = card.opacity !== undefined && card.opacity < 1 ? card.opacity : null;
+  if (see !== null) page.save().fillAlpha(see);
+  page.fillRgb(card.color);
+  draw();
+  if (see !== null) page.restore();
 }
 
 function paintTextBox(page: PdfPageBuilder, shape: Shape, o: Offset): void {
@@ -223,15 +233,16 @@ function paintTextBox(page: PdfPageBuilder, shape: Shape, o: Offset): void {
     return;
   }
   const background = textBackgroundOf(geom);
+  const card = cardFill(shape);
   page.save();
   turnTextBox(page, shape, o);
   if (drawsCloud(shape)) {
-    paintWordsCloud(page, shape, o, background === "border");
-  } else if (background === "white" || background === "border") {
+    paintWordsCloud(page, shape, o);
+  } else if (card) {
     // A bordered box's fill stops at the middle of its line: painted to the box's edge it covered the inner half of
     // the 0.5 pt border, and a viewer at 150 dpi then dropped the top and left sides (South Amboy's "MDF (3)").
     const half = background === "border" ? Math.min(shape.stroke.weightIn / 2, geom.widthIn / 2, geom.heightIn / 2) : 0;
-    page.fillRgb(SHAPE_TEXT_FILL).rectIn(x + half, y + half, geom.widthIn - half * 2, geom.heightIn - half * 2, "f");
+    paintCard(page, card, () => page.rectIn(x + half, y + half, geom.widthIn - half * 2, geom.heightIn - half * 2, "f"));
   }
   page.pathIn(
     { xIn: x, yIn: y },

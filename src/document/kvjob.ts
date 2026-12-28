@@ -3,7 +3,9 @@ import { PDFDocument } from "pdf-lib";
 import { deviceSuiteId, isJobMediaPath, findBlock, findCategory, type Device, type FieldEvidence, type JobAttachment } from "./device.ts";
 import type { KvjobMarkup } from "./field-changes.ts";
 import { deviceInkLayer, isLayerHidden, LAYER_FIELD_MARKS, LAYER_VIEW_CONES } from "./layers.ts";
-import type { Shape } from "./shapes.ts";
+import { shapeTurnDeg, type Shape } from "./shapes.ts";
+import { isWords } from "./cloud-border.ts";
+import { withLockedCopies, withSheets } from "./recipes/page-state.ts";
 import { decodeUnderlayBytes } from "./underlay.ts";
 import { floorAreaAt } from "./floor-areas.ts";
 import { floorLabel, sheetFloorLabel } from "./floor-label.ts";
@@ -32,8 +34,9 @@ import { typicalCode, type Typical } from "./typicals.ts";
 export type KvjobPage = { readonly pageId: string; readonly file: string; readonly pageIndex: number; readonly widthPt: number; readonly heightPt: number; readonly building?: string; readonly wing?: string; readonly floor?: string; readonly title: string; readonly plan?: KvjobPagePlan; readonly source: { readonly app: "plot"; readonly nativeId: string } };
 /**
  * Where a plan page's drawing sits on its printed page, 0 to 1 from the top left. Plot reads it when the file is imported
- * again: it brings in the drawing without the title block printed round it (#882). `itemLayers` and `markLayers` are the
- * page PDF's layers whose ink the package's items and marks draw again, all of it. `notes` is the
+ * again: it brings in the drawing without the title block printed round it (#882). `itemLayers` are the page PDF's layers
+ * whose ink the package's items draw again, all of it. A mark sent as itself is not on the PDF (`withoutSentMarks`), so a
+ * file has no `markLayers` any more: one from before does, and Plot still reads it. `notes` is the
  * Keynotes box: the new Page writes the usual ones itself, so the picture's go off when they say the same.
  */
 export type KvjobPagePlan = { readonly box: { readonly x: number; readonly y: number; readonly width: number; readonly height: number }; 
@@ -41,7 +44,7 @@ export type KvjobPagePlan = { readonly box: { readonly x: number; readonly y: nu
   readonly inPerRealIn?: number;
   /** Whether the plan shows its cameras' view cones, which start hidden and turn on with the first camera. */
   readonly viewCones?: boolean;
-  readonly itemLayers?: readonly string[]; readonly markLayers?: readonly string[]; readonly notes?: { readonly layer: string; readonly texts: readonly string[] } };
+  readonly itemLayers?: readonly string[]; readonly notes?: { readonly layer: string; readonly texts: readonly string[] } };
 export type KvjobLibrary = { readonly categoryEntryId?: string; readonly typeEntryId?: string; readonly categoryName: string; readonly typeName?: string;
   /** What the walk called this Category, when Plot calls it something else: Survey matches its Template by either. */
   readonly aliases?: readonly string[] };
@@ -178,8 +181,7 @@ export function kvjobPackage(document: PlotDocument, printed: readonly { readonl
     const page = pages[index]!;
     const view = sheetViewports(sheet)[0]!;
     for (const shape of sheet.shapes) {
-      if (shape.layerId !== LAYER_FIELD_MARKS) continue;
-      const geometry = markupGeometry(shape.geom);
+      const geometry = goesOutAsMark(shape) ? markupGeometry(shape.geom) : undefined;
       if (!geometry) continue;
       const [from, to] = [{ xIn: 0, yIn: 0 }, { xIn: 1, yIn: 0 }].map((point) => planToPaper(view, point));
       const look = lookOf(shape, Math.hypot(to!.xIn - from!.xIn, to!.yIn - from!.yIn) * page.widthPt / ARCH_D_WIDTH_IN);
@@ -222,7 +224,7 @@ export function kvjobPackage(document: PlotDocument, printed: readonly { readonl
     job: { suiteJobId: document.project.id, name: document.project.name, ...(address ? { address } : {}), ...(note ? { note } : {}), source: { app: "plot", nativeId: document.project.id } },
     pages: pages.map((page, index) => {
       const sheet = sheetOfPage.get(index);
-      return sheet && page.floor !== undefined ? { ...page, plan: pagePlan(document, sheet, page, exportedDevices, annotations) } : page;
+      return sheet && page.floor !== undefined ? { ...page, plan: pagePlan(document, sheet, page, exportedDevices) } : page;
     }),
     items,
     typicals: [...typicals].map(([code, typical]) => ({ code, name: typicalName(typical), ...(typical.kind === "door" ? { door: true as const } : {}), checklist: typicalChecklist(typical) })),
@@ -230,8 +232,8 @@ export function kvjobPackage(document: PlotDocument, printed: readonly { readonl
   };
 }
 
-/** The plan's frame on its printed page, and the layers whose every symbol or mark goes out as an item or a mark. */
-function pagePlan(document: PlotDocument, sheet: Sheet, page: KvjobPage, exported: ReadonlySet<string>, annotations: readonly KvjobAnnotation[]): KvjobPagePlan {
+/** The plan's frame on its printed page, and the layers whose every symbol goes out as an item. */
+function pagePlan(document: PlotDocument, sheet: Sheet, page: KvjobPage, exported: ReadonlySet<string>): KvjobPagePlan {
   const { frame, paperInPerWorldIn: scale } = sheetViewports(sheet)[0]!;
   const from = pageFraction(frame, page.widthPt, page.heightPt);
   const to = pageFraction({ xIn: frame.xIn + frame.widthIn, yIn: frame.yIn + frame.heightIn }, page.widthPt, page.heightPt);
@@ -245,9 +247,6 @@ function pagePlan(document: PlotDocument, sheet: Sheet, page: KvjobPage, exporte
   // A layer that also holds a drawn shape keeps its ink: no item draws that shape again.
   for (const shape of sheet.shapes) if (whole.has(shape.layerId)) whole.set(shape.layerId, false);
   const itemLayers = [...whole].filter(([, all]) => all).map(([id]) => nameOf(id)).filter((name): name is string => Boolean(name));
-  const marks = sheet.shapes.filter((shape) => shape.layerId === LAYER_FIELD_MARKS);
-  const sent = new Set(annotations.flatMap((mark) => ("id" in mark && mark.pageId === page.pageId ? [mark.id] : [])));
-  const markLayer = marks.length > 0 && marks.every((shape) => sent.has(shape.id)) ? nameOf(LAYER_FIELD_MARKS) : undefined;
   const notes = sheet.notes && sheet.markers.length === 0 ? sheet.notes : null;
   const notesLayer = notes && !sheet.shapes.some((shape) => shape.layerId === notes.layerId) ? nameOf(notes.layerId) : undefined;
   return {
@@ -255,7 +254,6 @@ function pagePlan(document: PlotDocument, sheet: Sheet, page: KvjobPage, exporte
     ...(scale ? { inPerRealIn: scale * printedPerPaper(page.widthPt, page.heightPt) } : {}),
     viewCones: !isLayerHidden(sheet.layerStates, LAYER_VIEW_CONES),
     ...(itemLayers.length ? { itemLayers } : {}),
-    ...(markLayer ? { markLayers: [markLayer] } : {}),
     ...(notes && notesLayer ? { notes: { layer: notesLayer, texts: notes.notes.map((note) => note.text) } } : {}),
   };
 }
@@ -277,6 +275,24 @@ function linkOut(shape: Shape, pageOf: (sheetId: string) => { readonly pageId: s
   const { xIn, yIn, widthIn, heightIn } = link.rect;
   const [from, to] = [page.spot({ xIn, yIn }), page.spot({ xIn: xIn + widthIn, yIn: yIn + heightIn })];
   return { kind: "area", pageId: page.pageId, rect: { x: from.x, y: from.y, width: to.x - from.x, height: to.y - from.y } };
+}
+
+/**
+ * Whether a Field mark goes out as a mark of its own. A Dimension's number, a Note's picture and words turned in Plot
+ * are drawn whole only by Plot, so they stay on the page's picture.
+ */
+function goesOutAsMark(shape: Shape): boolean {
+  if (shape.layerId !== LAYER_FIELD_MARKS || shape.sticky || shape.geom.kind === "dimension") return false;
+  return markupGeometry(shape.geom) !== undefined && !(isWords(shape) && shapeTurnDeg(shape) !== 0);
+}
+
+/** The job to print a job file's pages from: Survey draws the marks the file sends, so on the page too each showed twice (#1048). */
+export function withoutSentMarks(document: PlotDocument): PlotDocument {
+  const strip = (one: PlotDocument): PlotDocument => withSheets(one, (sheet) => {
+    const shapes = sheet.shapes.filter((shape) => !goesOutAsMark(shape));
+    return shapes.length === sheet.shapes.length ? sheet : { ...sheet, shapes };
+  });
+  return withLockedCopies(strip(document), strip);
 }
 
 export function markupGeometry(geom: Shape["geom"]): { shape: KvjobMarkup["shape"]; points: readonly { xIn: number; yIn: number }[]; text?: string } | undefined {

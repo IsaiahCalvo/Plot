@@ -94,9 +94,11 @@ optional `media/*` and `library.json`. Plot reads `package.json` and the page PD
   `src/document/walk-mark-look.ts`): width, opacity, dash, Fill, Hatch, all ten line endings, a line's bend, the pen type with
   its widths, and for words their size, bold, italic, underline, strikethrough, side and color, apart from the box's border.
   Marks on words come with `boxes`, one a line of words. A mark with no `style` is a plain red line. Plot writes `style` too when it sends a mark on.
+  A box's color and cloud border stay on its words, and go on to Survey with them (KAL-1030).
   Points count from the page before its `/Rotate` turn, as an item's do: Walkthru keeps a drawn mark on the page as it
   shows, and turns it when it writes the file. `boxes` are upright on that page; the way the words run is the way
-  `points` go, from their top left along their top.
+  `points` go, from their top left along their top. `quads`, when a mark has them, are the same lines as four corners each,
+  from the words' own top left round: Survey sends them for words that don't run level, and Walkthru from KAL-1030 on.
   A measurement has `measure` and `reading`, the words it shows in Walkthru. Plot draws a length as a Dimension and puts
   any other reading in the middle of the mark. The words are the walk's own: Plot never works them out again.
 - `job.note`: what the person wrote about the whole walk ("Work over spring break"). Plot has no place for job notes, so
@@ -147,8 +149,10 @@ holds the front pages and the walk's plans only, from B01, and opens on the firs
   page, 0 to 1 from the top left. Plot brings in that part alone, so no title block sits inside a title
   block, and moves the items and marks to match. For a file from before `plan`, Plot takes the usual
   frame, which every plan had, and says that its symbols may show twice.
-- `plan.itemLayers` and `plan.markLayers`: the page PDF's layers that the items and marks draw again.
-  Plot switches them off in the picture once every item on that page is placed. `plan.notes { layer, texts }`
+- `plan.itemLayers`: the page PDF's layers that the items draw again. Plot switches them off in the picture once every
+  item on that page is placed. A Field mark is in one place only (KAL-1030): one the file sends in `annotations` is not on
+  the page PDF, and one only Plot draws whole (a Dimension, a Note, words turned in Plot) is on the PDF and not sent.
+  A file from before has every mark in both, and `plan.markLayers` names the layer to switch off. `plan.notes { layer, texts }`
   is the Keynotes box, switched off when the new Page writes the same Keynotes.
 - The Sheet's title drops its old drawing number: "B01 First Floor Plan" is "First Floor Plan".
 

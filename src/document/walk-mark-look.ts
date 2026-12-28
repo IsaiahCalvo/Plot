@@ -6,7 +6,10 @@ import { cleanDimensionWords, DEFAULT_DIMENSION_STYLE, DIMENSION_WEIGHT_IN } fro
 import type { CalloutHead } from "./callout-head.ts";
 import { parseInk } from "./pen-type.ts";
 import { type Arrowheads, defaultHeads, isTextRow, isTextSide, MAX_WEIGHT_IN, MIN_WEIGHT_IN, type HeadStyle, type Point, type Shape, type StrokeStyle } from "./shapes.ts";
-import { TEXT_KNOCKOUT_FILL, textBackgroundOf, textBordered } from "./text-background.ts";
+import { cleanBump, CLOUD_SCALLOP_IN } from "./cloud.ts";
+import { drawsCloud } from "./cloud-border.ts";
+import { storedDash } from "./dash-presets.ts";
+import { cardFill, TEXT_KNOCKOUT_FILL, textBordered } from "./text-background.ts";
 import { TEXT_SIZE_MAX_PT, TEXT_SIZE_MIN_PT, textRowOf, textSideOf } from "./text-size.ts";
 import { parseWordMarks } from "./word-marks.ts";
 
@@ -32,6 +35,8 @@ export type LookedMarkup = Omit<KvjobMarkup, "shape"> & {
   readonly shape: KvjobMarkup["shape"] | "highlight" | "underline" | "strikeout" | "squiggly" | "link" | "image";
   readonly style?: Look; readonly rotationDeg?: number; readonly outline?: string; readonly box?: readonly Fraction[]; readonly rings?: readonly (readonly Fraction[])[];
   readonly boxes?: readonly { readonly x: number; readonly y: number; readonly width: number; readonly height: number }[];
+  /** The same lines of words as four corners each, from the words' own top left round, when they don't run level. */
+  readonly quads?: readonly (readonly Fraction[])[];
   /** A measurement, and what it says in Walkthru, at the scale it was drawn at ("12'-6\""). */
   readonly measure?: { readonly kind?: string; readonly dim?: { readonly leader?: number; readonly size?: number } };
   readonly reading?: string;
@@ -60,6 +65,15 @@ const CALLOUT_HEADS_IN: Readonly<Record<string, CalloutHead>> = { none: "none", 
 /** Every head on its way out. `solid` and `openCircle` are Plot's own older ones. */
 const headName = (style: string = "solid"): string =>
   style === "solid" ? "solidTriangle" : style === "openCircle" ? "openCircle" : Object.keys(HEADS).find((name) => HEADS[name] === style) ?? "none";
+
+/** Survey's cloud, a number from 1: each step is a bump 14 pt wider, up to 80 (cloudBorderGeometry.js). */
+const [BUMP_PT, WIDEST_BUMP_PT] = [14, 80];
+function cloudBump(level: number | undefined, inPerPt: number): { bumpIn?: number } | null {
+  if (!level || !Number.isFinite(level)) return null;
+  const bumpIn = cleanBump(Math.min(WIDEST_BUMP_PT, BUMP_PT * Math.max(1, level)) * inPerPt);
+  return bumpIn === undefined ? {} : { bumpIn };
+}
+const cloudLevel = (stroke: StrokeStyle, ptPerIn: number): number => Math.min(6, Math.max(1, Math.round(((stroke.bumpIn ?? CLOUD_SCALLOP_IN) * ptPerIn) / BUMP_PT)));
 
 const share = (value: unknown, or: number) => (typeof value === "number" && Number.isFinite(value) ? Math.min(1, Math.max(0, value)) : or);
 const seeThrough = (opacity: number) => (opacity < 1 ? { opacity: Math.round(opacity * 100) / 100 } : {});
@@ -102,7 +116,15 @@ function wordsLook(shape: Shape, mark: LookedMarkup, inPerPt: number, toPlan: (p
     ...(geom.kind === "callout" && head ? { head } : {}),
     ...parseWordMarks({ ...look, ink: geom.kind === "callout" || line.toLowerCase() !== words.toLowerCase() ? words : undefined }),
   };
-  return { ...shape, stroke: { ...shape.stroke, color: line }, geom: sized as Shape["geom"] };
+  // White is the box's own (text-background.ts); any other color, or a see-through one, stays on it.
+  const fill = normalizeHex(look.fill);
+  const see = seeThrough(share(look.fillOpacity, 1));
+  const colored = fill && (fill !== TEXT_KNOCKOUT_FILL || see.opacity !== undefined) ? { fill: { kind: "solid" as const, color: fill, ...see } } : {};
+  const clouded = look.border ? cloudBump(look.cloud, inPerPt) : null;
+  return {
+    ...shape, stroke: { ...shape.stroke, color: line, ...clouded }, geom: sized as Shape["geom"], ...colored,
+    ...(clouded ? { border: "cloud" as const } : {}),
+  };
 }
 
 /** `inPerPt`: how many inches of the plan one point of the mark's own page covers. */
@@ -111,12 +133,14 @@ export function markLook(shape: Shape, mark: LookedMarkup, inPerPt: number, toPl
   if (!look || typeof look !== "object") return shape;
   const drawn = look.width ?? look.borderWidth;
   const width = typeof drawn === "number" && drawn > 0 ? drawn : null;
+  const weightIn = width ? Math.min(MAX_WEIGHT_IN, Math.max(MIN_WEIGHT_IN, width * inPerPt)) : shape.stroke.weightIn;
   const stroke: StrokeStyle = {
     ...shape.stroke,
-    ...(width ? { weightIn: Math.min(MAX_WEIGHT_IN, Math.max(MIN_WEIGHT_IN, width * inPerPt)) } : {}),
-    ...(look.dash && DASHES[look.dash] ? { dash: DASHES[look.dash]!.map((run) => run * Math.max(1, (width ?? 1) / 2) * inPerPt) } : {}),
+    weightIn,
+    ...(look.dash && DASHES[look.dash] ? { dash: storedDash(DASHES[look.dash]!.map((run) => run * Math.max(1, (width ?? 1) / 2) * inPerPt), weightIn) } : {}),
     ...seeThrough(share(look.opacity, 1)),
     ...(look.highlighter ? { blend: "multiply" as const } : {}),
+    ...(mark.shape === "cloud" ? cloudBump(look.cloud, inPerPt) : {}),
   };
   if (shape.geom.kind === "text" || shape.geom.kind === "callout") return wordsLook({ ...shape, stroke }, mark, inPerPt, toPlan);
   let { geom } = shape;
@@ -164,7 +188,7 @@ export function lookOf(shape: Shape, ptPerIn: number): Look | undefined {
   if (geom.kind === "text" || geom.kind === "callout") {
     // Words with no size of their own, or a leader with no bend, go out as they always have.
     if (geom.sizePt === undefined || (geom.kind === "callout" && !geom.knee)) return undefined;
-    const back = textBackgroundOf(geom);
+    const card = cardFill(shape);
     return {
       opacity: stroke.opacity ?? 1, fontSize: round((geom.sizePt / 72) * ptPerIn), lineStep: 1.25, padding: round(SHAPE_TEXT_PAD_X_IN * ptPerIn),
       ...(geom.weight === "regular" ? {} : { bold: true }), ...(textSideOf(geom) === "left" ? {} : { align: textSideOf(geom) }),
@@ -173,7 +197,8 @@ export function lookOf(shape: Shape, ptPerIn: number): Look | undefined {
       ...(geom.italic ? { italic: true } : {}), ...(geom.underline ? { underline: true } : {}), ...(geom.strike ? { strike: true } : {}),
       ...(geom.kind === "callout" && geom.head ? { endHead: headName(geom.head) } : {}),
       ...(textBordered(geom) ? { border: stroke.color, borderWidth: round(stroke.weightIn * ptPerIn), ...(stroke.dash.length ? { dash: dashName(stroke.dash) } : {}) } : {}),
-      ...(back === "white" || back === "border" ? { fill: TEXT_KNOCKOUT_FILL, fillOpacity: 1 } : {}),
+      ...(drawsCloud(shape) ? { cloud: cloudLevel(stroke, ptPerIn) } : {}),
+      ...(card ? { fill: card.color, fillOpacity: card.opacity ?? 1 } : {}),
     };
   }
   if (!shape.link && stroke.weightIn === FIELD_MARK_WEIGHT_IN && !stroke.dash.length && stroke.opacity === undefined && !stroke.blend && (!fill || fill.kind === "none") && !(geom.kind === "pen" && geom.pen)) return undefined;
@@ -182,7 +207,7 @@ export function lookOf(shape: Shape, ptPerIn: number): Look | undefined {
     opacity: stroke.opacity ?? 1,
     ...(stroke.dash.length ? { dash: dashName(stroke.dash) } : {}),
     ...(geom.kind === "polyline" && geom.holes?.length ? { ink: true } : {}),
-    ...(shape.border === "cloud" || geom.kind === "cloud" ? { cloud: 2 } : {}),
+    ...(shape.border === "cloud" || geom.kind === "cloud" ? { cloud: cloudLevel(stroke, ptPerIn) } : {}),
     ...(geom.kind === "arrow" ? headsOf(geom.heads) : {}),
     ...(stroke.blend === "multiply" && geom.kind === "pen" ? { highlighter: true } : {}),
     ...(geom.kind === "pen" && geom.pen && geom.widths ? { penType: geom.pen, penWidths: geom.widths } : {}),
@@ -209,7 +234,13 @@ export function wordMarkShapes(base: Shape, mark: LookedMarkup, inPerPt: number,
   const turns = wordTurns(mark.points);
   return (boxes ?? []).flatMap((box, index): Shape[] => {
     if (![box.x, box.y, box.width, box.height].every(Number.isFinite)) return [];
+    const corners = mark.quads?.[index];
+    const quad = corners?.length === 4 && corners.every((one) => Number.isFinite(one?.x) && Number.isFinite(one?.y)) ? corners : null;
     const at = (across: number, down: number) => {
+      if (quad) {
+        const [tl, tr, , bl] = quad as [Fraction, Fraction, Fraction, Fraction];
+        return toPlan({ x: tl.x + (tr.x - tl.x) * across + (bl.x - tl.x) * down, y: tl.y + (tr.y - tl.y) * across + (bl.y - tl.y) * down });
+      }
       const [x, y] = ([[across, down], [1 - down, across], [1 - across, 1 - down], [down, 1 - across]] as const)[turns]!;
       return toPlan({ x: box.x + box.width * x, y: box.y + box.height * y });
     };

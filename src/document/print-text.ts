@@ -28,8 +28,6 @@ export const SHAPE_TEXT_LINE_IN = (SHAPE_TEXT_PT * 1.25) / 72;
 export const SHAPE_TEXT_PAD_X_IN = 5 / 96;
 export const SHAPE_TEXT_PAD_Y_IN = 4 / 96;
 export const SHAPE_TEXT_COLOR = "#16324f";
-/** The knockout behind a Text box's words: white, on screen and on paper. */
-export const SHAPE_TEXT_FILL = "#ffffff";
 
 /**
  * Letters the page fonts print as themselves: ASCII, Latin-1 and the few signs pdf-write.ts maps (Ω, ≤, curly quotes,
