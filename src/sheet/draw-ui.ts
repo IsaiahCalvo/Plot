@@ -1346,7 +1346,9 @@ export function renderTextLayerHtml(input: {
       const ink = wordsInk({ geom, stroke: shape.stroke });
       const inked = !lifted && ink.toLowerCase() !== SHAPE_TEXT_COLOR ? `;color:${escapeAttr(ink)}` : "";
       const card = !lifted && shape.fill && !drawsCloud(shape) ? cardFill(shape) : null;
-      const filled = card ? `;background:${cardCss(card)}` : "";
+      // The border is on the layer under this one, half inside the box: the color stops half a pixel under it, or it would look half as wide as it prints.
+      const inside = card && textBordered(geom) ? `calc(100% - ${Math.max(0, shape.stroke.weightIn * input.pxPerIn - 1)}px)` : "";
+      const filled = !card ? "" : inside ? `;background:linear-gradient(${cardCss(card)},${cardCss(card)}) center/${inside} ${inside} no-repeat` : `;background:${cardCss(card)}`;
       const side = textSideOf(geom);
       const sided = lifted || side === "left" ? "" : `;text-align:${side}`;
       const row = lifted ? "" : ` data-row="${textRowOf(geom)}"`;

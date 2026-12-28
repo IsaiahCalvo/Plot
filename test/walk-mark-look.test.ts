@@ -176,7 +176,8 @@ describe("a walk's marks in Plot", () => {
     expect(shape("plain")).not.toHaveProperty("fill");
 
     const html = renderTextLayerHtml({ sheet, selection: { kind: "none" }, pxPerIn: 96 });
-    expect(html).toContain("background:color-mix(in srgb, #ffd43b 40%, transparent)");
+    // Inside the border, which would look half as wide under it.
+    expect(html).toMatch(/background:linear-gradient\(color-mix\(in srgb, #ffd43b 40%, transparent\),.*?\) center\/calc\(100% - [\d.]+px\) calc\(100% - [\d.]+px\) no-repeat/);
     expect(html).toContain(`class="words-cloud-fill" style="fill:#d3f9d8"`);
     const page = new PdfPageBuilder();
     drawShapes(page, sheet);
