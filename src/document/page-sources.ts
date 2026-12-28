@@ -8,7 +8,7 @@ import { closetLabel, closetPlanOf } from "./closets.ts";
 import { isFrontSheet } from "./front-sheets.ts";
 import { legendRows, legendSymbolRows } from "./front-data.ts";
 import { isRiserSheet, riserItemsForSheet } from "./riser/riser-sheets.ts";
-import { diagramModel, isSystemDiagramSheet } from "./system-page/diagram-sheets.ts";
+import { diagramOnSheet, isSystemDiagramSheet } from "./system-page/diagram-sheets.ts";
 import { isPhotoSheet, photoCardsOnSheet } from "./photo-page/photo-sheets.ts";
 import type { DiagramHost, DiagramNode } from "./system-page/diagram-model.ts";
 import { buildRiserModel } from "./riser/riser-model.ts";
@@ -18,7 +18,7 @@ import { isDetailSheet, typicalSheetOf, typicalsOnDetailSheet } from "./detail-s
 import { isEnclosureScheduleSheet, isWallFieldSheet, wallClosetKeysOnSheet } from "./wall-fields/sheets.ts";
 import { closetsOf } from "./wall-fields/closets.ts";
 import { boardRideOf, PANEL_SECTION, panelLayoutPages } from "./panel-sheets.ts";
-import { SET_SCHEDULE_INFO, setScheduleOf, type SetScheduleKind } from "./set-schedules/index.ts";
+import { SET_SCHEDULE_INFO, rowCount, setScheduleOf, type SetScheduleKind } from "./set-schedules/index.ts";
 import { carriesPatching, printedTableOf, setScheduleBlocks, setScheduleKindOfSheet, setScheduleLayout, setSchedulePageOf, setScheduleRiders } from "./set-schedules/sheets.ts";
 import { PAGE_PAD_IN } from "./set-schedules/layout.ts";
 import { isPatchingSheet, patchingPageIndex, patchingPagesOf, patchingRowsOf, rowsOnPatchingSheet } from "./patching.ts";
@@ -180,8 +180,8 @@ function riserSources(doc: PlotDocument, sheet: Sheet): PageSources {
   ], "Double-click a closet to change it, or a cable run to select its Blocks.");
 }
 
-function diagramSources(doc: PlotDocument): PageSources {
-  const model = diagramModel(doc as unknown as DiagramHost);
+function diagramSources(doc: PlotDocument, sheet: Sheet): PageSources {
+  const model = diagramOnSheet(doc as unknown as DiagramHost, sheet);
   const ids = (nodes: readonly DiagramNode[]): string[] => nodes.flatMap((node) => [...node.deviceIds, ...ids(node.children)]);
   const all = [...model.above, ...model.below, ...model.apart];
   const devices = placedCount(doc, new Set(ids(all)));
@@ -250,11 +250,11 @@ function scheduleSources(doc: PlotDocument, sheet: Sheet, recipe: "schedule" | "
   const schedule: OpenScheduleKind = kind ?? "patching";
   const title = kind ? SET_SCHEDULE_INFO[kind].title : "Patching Schedule";
   // Short words that fit the panel at 1440 (UI audit 12, Left 6): a count, and the table's name to open.
-  const rows = kind ? setScheduleOf(doc, kind).groups.reduce((sum, group) => sum + group.rows.length, 0) : patchingRowsOf(doc).length;
+  const rows = kind ? rowCount(setScheduleOf(doc, kind)) : patchingRowsOf(doc).length;
   // A schedule on two or more pages says this page's rows and the total ("25 of 41 Devices", UI audit 15).
   const pages = kind ? setScheduleLayout(doc, kind).pages.length : patchingPagesOf(doc).length;
   const here = pages < 2 ? rows : kind
-    ? (setScheduleLayout(doc, kind).pages[Math.max(0, setSchedulePageOf(doc.sections, sheet))]?.lines ?? []).filter((line) => line.kind === "row").length
+    ? (setScheduleLayout(doc, kind).pages[Math.max(0, setSchedulePageOf(doc.sections, sheet))]?.lines ?? []).filter((line) => line.kind === "row" && (kind !== "clocks" || line.raw[0])).length
     : rowsOnPatchingSheet(doc, patchingPageIndex(sheet)).length;
   const total = plural(rows, kind ? SET_SCHEDULE_INFO[kind].unit : "Block");
   const words = pages < 2 ? total : `${here} of ${total}`;
@@ -317,7 +317,7 @@ export function pageSources(doc: PlotDocument, sheet: Sheet): PageSources {
     case "riser":
       return riserSources(doc, sheet);
     case "systemDiagram":
-      return diagramSources(doc);
+      return diagramSources(doc, sheet);
     case "photos":
       return made("photos", "Plot lays out this page from the photos on the Blocks.", [
         { label: "Photos", words: plural(photoCardsOnSheet(doc, sheet).length, "Block photo") },

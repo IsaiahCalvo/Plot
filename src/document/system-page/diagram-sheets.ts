@@ -4,11 +4,12 @@ import { reconcilePages } from "../recipes/reconcile.ts";
 import { emptyTitleBlock, emptyViewport, sheetTemplateOf, titleSourceSheet, viewportBoxInches, withSetWideTitle, type Sheet, type TitleBlock } from "../sheet.ts";
 import { EDC_ARCH_D_TEMPLATE } from "../template.ts";
 import { diagramItems, type DiagramItem } from "./diagram-layout.ts";
+import { diagramPages } from "./diagram-pages.ts";
 import { buildDiagramModel, type DiagramHost, type DiagramModel } from "./diagram-model.ts";
 
 /**
  * The System Diagram Sheet (Schneider's SE-011 SEC-D01) draws itself from the
- * job, as the riser does: one page, after the risers in Section C, where
+ * job, as the riser does: one page (more when the bar can't hold every system), after the risers in Section C, where
  * SE-011 has it in the set (risers, system diagram, schedules). Plot owns the
  * drawing; the Sheet is his: its title block edits and the Shapes he adds stay
  * while the drawing follows the job. Detach turns the drawing into Shapes he
@@ -17,7 +18,7 @@ import { buildDiagramModel, type DiagramHost, type DiagramModel } from "./diagra
 
 export const DIAGRAM_SECTION = "C";
 export const DIAGRAM_RECIPE = "systemDiagram";
-const KEY = "systemDiagram:1";
+const keyOf = (page: number): string => `systemDiagram:${page}`;
 
 type SectionLike = { readonly letter: string; readonly title: string; readonly sheets: readonly Sheet[] };
 export type DiagramSheetHost = DiagramHost & { readonly project: { readonly name: string } };
@@ -42,12 +43,23 @@ export function diagramModel(host: DiagramHost): DiagramModel {
   return model;
 }
 
+const split = new WeakMap<DiagramModel, DiagramModel[]>();
+const pageBox = viewportBoxInches({ template: sheetTemplateOf(EDC_ARCH_D_TEMPLATE) } as Sheet);
+
+/** The diagram's pages, split once per model (diagram-pages.ts). */
+function pagesOf(model: DiagramModel): DiagramModel[] {
+  let pages = split.get(model);
+  if (!pages) split.set(model, (pages = diagramPages(model, pageBox.w, pageBox.h)));
+  return pages;
+}
+
 export function diagramWants(host: DiagramHost): PageWant[] {
   if (hasOwnDiagram(host.sections)) return [];
   const model = diagramModel(host);
   // It follows the riser, as SEC-D01 follows SE-011's C sheets. A job with no riser (a few cameras on the owner's switch, a solar camera) still carries the page when its gear reports to a cloud service: the cameras, the LAN, the firewall and the cloud are then worth a page.
   if (model.cloud.length === 0 && !host.sections.some((section) => section.sheets.some((sheet) => sheet.kind === "riser"))) return [];
-  return model.above.length + model.below.length + model.apart.length > 0 ? [{ recipe: DIAGRAM_RECIPE, key: KEY, title: model.title }] : [];
+  if (model.above.length + model.below.length + model.apart.length === 0) return [];
+  return pagesOf(model).map((_, index, all) => ({ recipe: DIAGRAM_RECIPE, key: keyOf(index + 1), title: all.length > 1 ? `${model.title} ${index + 1} of ${all.length}` : model.title }));
 }
 
 function makeDiagramSheet(id: string, title: string, projectName: string, titleFrom?: TitleBlock): Sheet {
@@ -93,10 +105,16 @@ export function withoutDiagramPage<D extends { readonly sections: readonly { rea
 
 const cache = new WeakMap<Sheet, { key: readonly unknown[]; items: DiagramItem[] }>();
 
+/** The part of the diagram this Sheet carries. */
+export function diagramOnSheet(host: DiagramHost, sheet: Sheet): DiagramModel {
+  const pages = pagesOf(diagramModel(host));
+  return pages[Math.max(0, pages.findIndex((_, index) => keyOf(index + 1) === sheet.generated?.key))]!;
+}
+
 /** The items a System Diagram Sheet draws, for the desk and the Issue alike. */
 export function diagramItemsForSheet(host: DiagramHost, sheet: Sheet): DiagramItem[] {
   if (!isSystemDiagramSheet(sheet)) return [];
-  const model = diagramModel(host);
+  const model = diagramOnSheet(host, sheet);
   const box = viewportBoxInches(sheet);
   const key = [model, box.w, box.h];
   const hit = cache.get(sheet);

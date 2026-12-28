@@ -1,4 +1,5 @@
 import { DEFAULT_SNAP_KINDS_OFF } from "../document/snap-curves.ts";
+import { modalShown } from "./modal-trap.ts";
 import { isHeadChoice } from "../document/line-ends.ts";
 import { camera, cameraApi, fillSlot, historyFacts, placeBars, placePanes, repaintApp, repaintDock, selection, setArrowheads, setPlainScale, setSnap, statusFacts, type HeadChoice } from "./contracts.ts";
 import { applyBreakpointClasses, isPhoneWindow, windowBreakpoint, type BreakpointName } from "./layout.ts";
@@ -566,6 +567,8 @@ function bindKeys(): void {
     (event) => {
       const inField = event.target instanceof HTMLElement && event.target.closest("input, textarea, select, [contenteditable]") !== null;
       if (walkPanelRows(event)) return;
+      // With a window open, no panel or snap key reaches the page behind it. Esc still steps back.
+      if (event.key !== "Escape" && modalShown()) return;
       if (matchesShortcut(event, "left-panel")) {
         event.preventDefault();
         const state = chromeState();

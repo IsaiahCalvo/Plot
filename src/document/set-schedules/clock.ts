@@ -4,7 +4,7 @@ import { formatHeight } from "../typical-gen/parts.ts";
 import { CLOCK_HEIGHTS } from "../systems/clock-products.ts";
 import { clockDevices, clockProduct, CLOCK_ROLE_WORDS, faces, hasWireGuard, isIpClock, type ClockRole } from "../systems/clock-roles.ts";
 import { poeWattsOf } from "../systems/poe-check.ts";
-import { bubbleCableText, byFloorThenTag, locationOf, sheetOf, typicalText, type SetColumn, type SetScheduleHost, type SetTable } from "./table.ts";
+import { TOTALS_HEADING, bubbleCableText, byFloorThenTag, locationOf, sheetOf, typicalText, type SetColumn, type SetScheduleHost, type SetTable } from "./table.ts";
 
 /**
  * The Clock Schedule (docs/reference/clock-design.md 4c): one row per clock,
@@ -72,5 +72,5 @@ export function clockSchedule(host: SetScheduleHost): SetTable {
     ["Repeaters", String(count((r) => r === "rpt"))], ["Converter boxes", String(count((r) => r === "cb"))], ["CAT6 drops", String(drops)], ["PoE watts", String(Math.round(poe * 10) / 10)],
   ];
   const blank = (label: string, value: string) => ({ deviceIds: [], cells: ["", label, value, "", "", "", "", "", "", "", "", "", "", ""] });
-  return { title: "Clock Schedule", columns: COLUMNS, groups: [{ heading: "", rows }, ...(rows.length ? [{ heading: "Totals", rows: totals.filter(([, v]) => v !== "0").map(([l, v]) => blank(l, v)) }] : [])] };
+  return { title: "Clock Schedule", columns: COLUMNS, groups: [{ heading: "", rows }, ...(rows.length ? [{ heading: TOTALS_HEADING, rows: totals.filter(([, v]) => v !== "0").map(([l, v]) => blank(l, v)) }] : [])] };
 }

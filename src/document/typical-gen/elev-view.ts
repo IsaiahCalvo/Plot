@@ -1,4 +1,4 @@
-import { TEXT, WEIGHT, pt, type Prim } from "./geometry.ts";
+import { TEXT, WEIGHT, pt, textWidth, type Prim } from "./geometry.ts";
 import { floorDim, inkBounds, keyAt, type ViewOut } from "./av-view-parts.ts";
 import { productModel, placeStencilView } from "./symbols/products/index.ts";
 import type { ElevView, PartSpec } from "./types.ts";
@@ -117,16 +117,50 @@ export function elevView(view: ElevView, all: PartSpec[], aff: Record<string, nu
   // On a pole, gear in front hides the mounts behind it: their key bubbles draw last so none is covered.
   const marks: Prim[] = [];
   const over = pole ? marks : out;
+  const taken: [number, number][] = [];
   for (const p of order) {
     const [cx, cy] = at(p);
     out.push(...art(p, cx, cy, s, roofY, pole));
     const [w, h] = artSize(p, s);
     const k = keys.get(p.id);
-    if (k && p.art !== "mast") over.push(...keyAt(cx + w / 2, cy - h / 2, k, pt(8), -pt(6)));
+    if (k && p.art !== "mast") {
+      // Top right of the part; a part in front of another (a plug-in transformer on its receptacle) takes the first corner left free.
+      const corners = [[1, -1], [1, 1], [-1, -1], [-1, 1]] as const;
+      const spot = ([sx, sy]: readonly [number, number]): [number, number] => [cx + sx * (w / 2 + pt(8)), cy + sy * (h / 2 + pt(6))];
+      const free = corners.find((c) => taken.every(([tx, ty]) => Math.hypot(spot(c)[0] - tx, spot(c)[1] - ty) > pt(9))) ?? corners[0];
+      taken.push(spot(free));
+      over.push(...keyAt(cx + (free[0] * w) / 2, cy + (free[1] * h) / 2, k, free[0] * pt(8), free[1] * pt(6)));
+    }
     if (k && p.art === "mast") over.push(...keyAt(cx + w / 2, pole ? floorY - pt(14) : (cy + roofY) / 2, k, pt(8), 0));
     if (view.dims?.includes(p.id)) over.push(...floorDim(cx - w / 2 - pt(12), cx - w / 2, cy, floorY, aff[p.id] ?? 0));
   }
   out.push(...marks);
+  clearWords(out);
   const ink = inkBounds(out);
   return { prims: out, w: ink.x + ink.w - x0 + pt(4), h: ink.y + ink.h - top + pt(4) };
+}
+
+/** The up-and-down legs of the view's runs and dimensions. */
+const legsOf = (prims: Prim[]): [x: number, y0: number, y1: number][] =>
+  prims.flatMap((p) => {
+    if (p.t === "line" && p.tag === "dimLine" && Math.abs(p.x1 - p.x2) < 1e-6) return [[p.x1, Math.min(p.y1, p.y2), Math.max(p.y1, p.y2)]] as [number, number, number][];
+    if (p.t !== "poly" || !p.tag?.startsWith("run:")) return [];
+    return p.pts.slice(1).flatMap(([x, y], i): [number, number, number][] => (Math.abs(x - p.pts[i]![0]) < 1e-6 ? [[x, Math.min(y, p.pts[i]![1]), Math.max(y, p.pts[i]![1])]] : []));
+  });
+
+/** Words never sit on a leg: a run's words go to its other side, a ceiling, roof or floor label slides along past it. */
+function clearWords(prims: Prim[]): void {
+  const legs = legsOf(prims);
+  for (const p of prims) {
+    if (p.t !== "text" || (p.tag !== "runWords" && !p.tag?.endsWith("Label"))) continue;
+    const w = textWidth(p.s, p.size, { bold: p.bold, italic: p.italic });
+    const on = (x: number) => legs.filter(([lx, y0, y1]) => lx > x - pt(1) && lx < x + w + pt(1) && y1 > p.y - pt(5) && y0 < p.y + pt(1));
+    if (p.anchor === "middle" || !on(p.x).length) continue;
+    if (p.tag === "runWords") {
+      const left = p.x - pt(5) - w;
+      if (!on(left).length) p.x = left;
+      continue;
+    }
+    for (let i = 0; i < 6 && on(p.x).length; i++) p.x = Math.max(...on(p.x).map(([lx]) => lx)) + pt(3);
+  }
 }

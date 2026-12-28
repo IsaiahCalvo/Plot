@@ -102,22 +102,30 @@ function drawInternal(slot: DeviceSlot, kind: string, terms: string[], caption: 
   const xs = terms.map((t) => slot.pins.get(t));
   if (kind === "jack" || kind === "pushButtonZ" || !xs.length || xs.some((x) => x === undefined)) return [];
   const pins = xs as number[];
-  const legTop = top + SE.pitch + (SE.pitch * 2) / 6; // bottom of the terminal circle (r 2.25 pt)
+  // A lead's leg starts at the bottom of its circle (r 2.25 pt); a screw's under its printed name, never through it.
+  const legOf = (name: string): number => {
+    const t = slot.terminals.find((q) => q.name === name);
+    if (!t || t.lead) return top + SE.pitch + (SE.pitch * 2) / 6;
+    const blocks = !!slot.part.terminalBlocks;
+    return top + (blocks ? SE.blockTextTop : SE.termTextTop) + textWidth(terminalLabel(t.text ?? t.name, t.pin), TEXT.body, { font: blocks ? "calibri" : "arial" }) + pt(1.5);
+  };
+  const legs = terms.map(legOf);
+  const lowest = Math.max(...legs);
   const out: Prim[] = [];
   const line = (x1: number, y1: number, x2: number, y2: number): Prim => ({ t: "line", x1, y1, x2, y2, w: WEIGHT.thin });
   if (kind === "coil") {
     const [xa, xb] = [Math.min(...pins), Math.max(...pins)];
-    const y = top + SE.coilY;
-    out.push(line(xa, legTop, xa, y), line(xb, legTop, xb, y), ...coil(xa, xb, y));
+    const y = Math.max(top + SE.coilY, lowest + pt(2));
+    out.push(line(xa, legs[pins.indexOf(xa)]!, xa, y), line(xb, legs[pins.indexOf(xb)]!, xb, y), ...coil(xa, xb, y));
     if (caption) out.push(...captionLines(caption, (xa + xb) / 2, xb - xa, top));
     return out;
   }
   // Contact: plates under the first terminal, a bus along the bottom to the common.
-  const plateY = top + (compact ? SE.plateYCompact : SE.plateY);
-  const busY = top + (compact ? SE.busYCompact : SE.busY);
+  const plateY = Math.max(top + (compact ? SE.plateYCompact : SE.plateY), legs[0]! + pt(2.5));
+  const busY = Math.max(top + (compact ? SE.busYCompact : SE.busY), plateY + SE.plateGap + pt(4), lowest + pt(2));
   const [x0, ...rest] = pins;
-  out.push(line(x0!, legTop, x0!, plateY), ...contact(x0!, plateY, kind === "contactNC"), line(x0!, plateY + SE.plateGap, x0!, busY));
-  for (const x of rest) out.push(line(x, legTop, x, busY), line(Math.min(x, x0!), busY, Math.max(x, x0!), busY));
+  out.push(line(x0!, legs[0]!, x0!, plateY), ...contact(x0!, plateY, kind === "contactNC"), line(x0!, plateY + SE.plateGap, x0!, busY));
+  rest.forEach((x, i) => out.push(line(x, legs[i + 1]!, x, busY), line(Math.min(x, x0!), busY, Math.max(x, x0!), busY)));
   if (caption) {
     const group = slot.part.internals!.filter((i) => i.kind !== "coil" && i.terminals.some((t) => terms.includes(t))).flatMap((i) => i.terminals);
     const gx = group.map((t) => slot.pins.get(t)!).filter((x) => x !== undefined);

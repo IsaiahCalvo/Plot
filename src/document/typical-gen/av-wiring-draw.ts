@@ -1,4 +1,4 @@
-import { TEXT, WEIGHT, pt, type Box, type Prim } from "./geometry.ts";
+import { TEXT, WEIGHT, pt, textWidth, type Box, type Prim } from "./geometry.ts";
 import { SE } from "./se011.ts";
 import { PLUG, TERMINAL_R, dashedBox, dot, plug, resistor } from "./symbols.ts";
 import { connector, drawBox } from "./camera-boxes.ts";
@@ -107,7 +107,16 @@ export function drawFan(pen: Pen, f: Fan, landed: Set<string>, key: (i: number) 
       seg(net, f.x, f.cab, sx, f.fanEnd);
       seg(net, sx, f.fanEnd, sx, f.devTop - pt(3));
       seg(net, sx, f.devTop - pt(3), px + pt(0.6), f.devTop);
-      pen.prims.push({ t: "text", x: sx + SE.colorDx, y: f.fanEnd + (f.devTop - f.fanEnd) * 0.25, s: k.color, size: TEXT.body, rot: -90, anchor: "middle", halo: true, tag: "color" });
+      const cy = f.fanEnd + (f.devTop - f.fanEnd) * 0.25;
+      // The first wire's color word moves down its wire when the two words would run into each other.
+      if (n === 1) {
+        for (const q of pen.prims) {
+          if (q.t !== "text" || q.tag !== "color" || Math.abs(q.x - (px + SE.colorDx)) > 1e-6 || q.y < f.fanEnd || q.y > f.devTop) continue;
+          const both = (textWidth(q.s, TEXT.body) + textWidth(k.color, TEXT.body)) / 2 + pt(1);
+          if (q.y - cy < both) q.y = Math.min(cy + both, f.devTop - pt(3) - textWidth(q.s, TEXT.body) / 2);
+        }
+      }
+      pen.prims.push({ t: "text", x: sx + SE.colorDx, y: cy, s: k.color, size: TEXT.body, rot: -90, anchor: "middle", halo: true, tag: "color" });
       return;
     }
     landed.add(id);
@@ -118,7 +127,11 @@ export function drawFan(pen: Pen, f: Fan, landed: Set<string>, key: (i: number) 
       const r0 = f.fanEnd + (f.devTop - f.fanEnd) * 0.62;
       const r1 = Math.min(f.devTop - pt(2), r0 + pt(11));
       seg(net, px, f.fanEnd, px, r0);
-      pen.prims.push(...resistor(px, r0, px, r1, eol.ohms, "resistor"));
+      const art = resistor(px, r0, px, r1, eol.ohms, "resistor");
+      // The value stands left of the zigzag, or right of it when another of the cable's wires runs there.
+      const near = (side: number) => f.pins.some((q) => q !== undefined && (q - px) * side > 0.001 && (q - px) * side < pt(8));
+      if (near(-1) && !near(1)) for (const q of art) if (q.t === "text") q.x = px + (px - q.x) + pt(3);
+      pen.prims.push(...art);
       pen.resistors.push({ part: f.part!, x: px, y: (r0 + r1) / 2 });
       seg(net, px, r1, px, f.devTop);
       pen.prims.push({ t: "text", x: px + SE.colorDx, y: f.fanEnd + (r0 - f.fanEnd) / 2, s: k.color, size: TEXT.body, rot: -90, anchor: "middle", halo: true, tag: "color" });
@@ -131,7 +144,13 @@ export function drawFan(pen: Pen, f: Fan, landed: Set<string>, key: (i: number) 
     if (ax !== undefined) {
       // Across two screws, low over the box: down from the wire to the far screw, the zigzag between.
       const ry = f.devTop - pt(5);
-      pen.prims.push(dot(px, ry), ...resistor(px, ry, ax, ry, eol!.ohms, "resistor"), { t: "line", x1: ax, y1: ry, x2: ax, y2: f.devTop, w: WEIGHT.wire, tag: "resistor" });
+      const art = resistor(px, ry, ax, ry, eol!.ohms, "resistor");
+      const beside = art.find((q) => q.t === "text" && q.anchor !== "middle");
+      // Its value stands right of the pair, or left of it when another wire of the cable drops there.
+      const [lo, hi] = [Math.min(px, ax), Math.max(px, ax)];
+      const wireAt = (a: number, b: number) => f.pins.some((q) => q !== undefined && q > a + 0.001 && q < b - 0.001);
+      if (beside?.t === "text" && wireAt(hi, hi + pt(16)) && !wireAt(lo - pt(16), lo)) Object.assign(beside, { x: lo - pt(2), anchor: "end" });
+      pen.prims.push(dot(px, ry), ...art, { t: "line", x1: ax, y1: ry, x2: ax, y2: f.devTop, w: WEIGHT.wire, tag: "resistor" });
       pen.resistors.push({ part: f.part!, x: (px + ax) / 2, y: ry });
     }
   });

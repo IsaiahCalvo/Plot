@@ -81,6 +81,13 @@ export function resistor(x1: number, y1: number, x2: number, y2: number, ohms: n
   const label = ohms >= 1000 ? `${ohms / 1000}kΩ` : `${ohms}Ω`;
   const mx = (x1 + x2) / 2;
   const my = (y1 + y2) / 2;
+  // Between two screws closer than its own words, the value goes beside the far one, not over both wires.
+  if (!vertical && textWidth(label, TEXT.body) + pt(1) > len) {
+    return [
+      { t: "poly", pts, w: WEIGHT.thin, tag },
+      { t: "text", x: Math.max(x1, x2) + pt(3.5), y: my + pt(1.6), s: label, size: TEXT.body, tag: "resistorLabel" },
+    ];
+  }
   return [
     { t: "poly", pts, w: WEIGHT.thin, tag },
     vertical

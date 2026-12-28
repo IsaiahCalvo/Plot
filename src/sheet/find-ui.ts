@@ -1,4 +1,5 @@
 import type { PlotAction, PlotDocument } from "../document/model.ts";
+import { modalShown } from "../shell/modal-trap.ts";
 import type { PlanTextBox } from "../document/plan-text.ts";
 import { findReplaceHits, hitsToReplace, replaceCount, type ReplaceHit, type ReplaceQuery } from "../document/text-replace.ts";
 import { findInProject, type FindHit } from "./find-search.ts";
@@ -626,6 +627,8 @@ export function installFind(input: Wiring): void {
   if (!first) return;
   onLeftPanel(seatFind);
   document.addEventListener("keydown", (event) => {
+    // A window open over the page keeps the keys: Find would open behind it.
+    if (modalShown()) return;
     // Ctrl+H is Excel's Find and Replace: a schedule cell takes it first (schedule-grid.ts), the desk gets this one.
     const replace = matchesShortcut(event, "grid-replace");
     if ((replace || matchesShortcut(event, "find")) && wiring?.document()) {
@@ -636,7 +639,7 @@ export function installFind(input: Wiring): void {
   }, true);
   // Bubbling, after a schedule's own find again: Shift+F4 in a schedule finds the next cell there.
   document.addEventListener("keydown", (event) => {
-    if (event.defaultPrevented || !wiring?.document()) return;
+    if (event.defaultPrevented || !wiring?.document() || modalShown()) return;
     const next = matchesShortcut(event, "find-next");
     if (!next && !matchesShortcut(event, "find-prev")) return;
     // Typing, or in a schedule, the keys are not the plan's: a schedule's find again is its own.

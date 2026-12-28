@@ -23,19 +23,43 @@ const WORDS: { readonly [S in RiserSystem]: string } = {
   cellular: "Cellular Signal Booster",
 };
 
+/** The same systems in fewer words, for a job with so many that the full names run out of the box. */
+const SHORT: { readonly [S in RiserSystem]?: string } = { video: "Video", lens: "Lockdown", intrusion: "Intrusion", cellular: "Cellular" };
+
+/** The box holds two small lines of about 32 letters (title-block-fit.ts): longer words print over Sheet in Set (KAL-1016). */
+const BOX_LETTERS = 64;
+
 type Host = Pick<PlotDocument, "devices" | "stencil" | "typicals">;
 
-/** "Paging and Clocks", "Access Control, Video Surveillance and Intercom"; blank with no Devices. The network is named only when it is the whole job. */
-export function systemsWords(host: Host): string {
+const listed = (words: readonly string[]): string => (words.length < 2 ? words[0] ?? "" : `${words.slice(0, -1).join(", ")} and ${words.at(-1)}`);
+
+/** The network is named only when it is the whole job. */
+function systemsOn(host: Host): RiserSystem[] {
   const found = new Set<RiserSystem>();
   for (const device of host.devices) {
     const system = deviceSystem(host, device);
     if (system) found.add(system);
   }
   const all = RISER_SYSTEMS.filter((system) => found.has(system));
-  const named = all.length > 1 ? all.filter((system) => system !== "network") : all;
-  const words = named.map((system) => WORDS[system]);
-  return words.length < 2 ? words[0] ?? "" : `${words.slice(0, -1).join(", ")} and ${words.at(-1)}`;
+  return all.length > 1 ? all.filter((system) => system !== "network") : all;
+}
+
+const fullWords = (systems: readonly RiserSystem[]): string => listed(systems.map((system) => WORDS[system]));
+
+/** Full names when they fit the box, else short ones, else as many short ones as fit "and Other Systems". */
+export function wordsForSystems(systems: readonly RiserSystem[]): string {
+  const full = fullWords(systems);
+  if (full.length <= BOX_LETTERS) return full;
+  const names = systems.map((system) => SHORT[system] ?? WORDS[system]);
+  if (listed(names).length <= BOX_LETTERS) return listed(names);
+  let keep = names.length - 1;
+  while (keep > 1 && listed([...names.slice(0, keep), "Other Systems"]).length > BOX_LETTERS) keep -= 1;
+  return listed([...names.slice(0, keep), "Other Systems"]);
+}
+
+/** "Paging and Clocks", "Access Control, Video Surveillance and Intercom"; blank with no Devices. */
+export function systemsWords(host: Host): string {
+  return wordsForSystems(systemsOn(host));
 }
 
 const same = (a: string, b: string): boolean => a.trim().toLowerCase() === b.trim().toLowerCase();
@@ -44,14 +68,16 @@ const same = (a: string, b: string): boolean => a.trim().toLowerCase() === b.tri
 export function titlesFollowSystems<D extends PlotDocument>(before: PlotDocument, after: D): D {
   if (after.devices === before.devices && after.typicals === before.typicals) return after;
   const was = systemsWords(before);
+  // A job from before the words were kept to the box still says every system in full.
+  const wasFull = fullWords(systemsOn(before));
   const now = systemsWords(after);
-  if (was === now || !now) return after;
+  if ((was === now && (!wasFull || wasFull === now)) || !now) return after;
   let changed = false;
   const follow = (sheet: Sheet): Sheet => {
     const block = sheet.titleBlock;
-    const systemsDescription = same(block.systemsDescription, was) ? now : block.systemsDescription;
+    const systemsDescription = same(block.systemsDescription, was) || (wasFull && same(block.systemsDescription, wasFull)) ? now : block.systemsDescription;
     // "Beers Street School - Paging Plan": a plan titled for the old systems.
-    const tail = was ? `${was} Plan` : "";
+    const tail = was && was !== now ? `${was} Plan` : "";
     const retitle = (text: string): string => (tail && sheet.kind === "plan" && text.trim().toLowerCase().endsWith(tail.toLowerCase()) ? `${text.trim().slice(0, -tail.length)}${now} Plan` : text);
     const drawingTitle = retitle(block.drawingTitle);
     const name = retitle(sheet.name);
