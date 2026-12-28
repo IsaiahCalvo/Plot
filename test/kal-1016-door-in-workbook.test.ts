@@ -5,7 +5,7 @@ import { scheduleTableOf } from "../src/document/schedule.ts";
 import { customTablesOf } from "../src/document/tables/custom.ts";
 import { serializeAllSchedulesBook } from "../src/document/tables/index.ts";
 
-/** Export Excel (.xlsx) left out the Door Schedule and his own tables, with both in the printed set (KAL-1016). */
+/** Export Excel (.xlsx) left out the Door Schedule and his own tables, though Schedules lists both with their rows (KAL-1016). */
 const demo = (): PlotDocument => parsePlot(readFileSync("src/demo/demo-job.json", "utf8"));
 
 async function tabs(document: PlotDocument): Promise<Map<string, string[][]>> {

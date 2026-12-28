@@ -108,7 +108,7 @@ const PANEL_SCHEDULE_KINDS = ["enclosure", "board", "termination"] as const;
 export function serializeAllSchedulesBook(document: PlotDocument): Uint8Array {
   // The Patching Schedule takes its tab once it has a row, the same rows its own export writes (#667).
   const patching = patchingTableOf(document, "grid");
-  // So does the Door Schedule: the workbook left it out, with doors on the plan and its page in the set (KAL-1016).
+  // So does the Door Schedule: the workbook left it out, with doors on the plan (KAL-1016).
   const doors = scheduleTableOf(document, "door");
   const extra = [
     ...(doors.length > 1 ? [{ sheetName: scheduleTitle("door"), rows: doors, textColumns: [0] }] : []),
