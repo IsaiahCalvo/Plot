@@ -1032,17 +1032,18 @@ export function parseScheduleTsv(text: string): ScheduleExcelRow[] {
 export function serializeScheduleTsv(document: ScheduleHost, kind: ScheduleKind): string {
   // The Camera Schedule writes the grid's columns (N01's), so a bare block pastes back in place.
   if (kind === "camera") return serializeCameraScheduleTsv(document as PlotDocument);
-  return toTsv(tableOf(document, kind));
+  return toTsv(scheduleTableOf(document, kind));
 }
 
-function tableOf(document: ScheduleHost, kind: ScheduleKind): string[][] {
+/** A schedule's header and rows, as its own Excel file has them. */
+export function scheduleTableOf(document: ScheduleHost, kind: ScheduleKind): string[][] {
   const columns = SCHEDULE_COLUMNS[kind];
   return [scheduleHeaders(kind), ...scheduleRowsOf(document, kind).map((row) => columns.map((column) => row[column.key]))];
 }
 
 export function serializeScheduleXlsx(document: ScheduleHost, kind: ScheduleKind): Uint8Array {
   if (kind === "camera") return serializeCameraScheduleXlsx(document as PlotDocument);
-  return writeXlsxSheet({ sheetName: scheduleTitle(kind), rows: tableOf(document, kind) });
+  return writeXlsxSheet({ sheetName: scheduleTitle(kind), rows: scheduleTableOf(document, kind) });
 }
 
 export async function parseScheduleXlsx(bytes: Uint8Array): Promise<ScheduleExcelRow[]> {
