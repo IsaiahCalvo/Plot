@@ -93,7 +93,7 @@ describe("D#9: Offset says what it can't copy and previews the copy", () => {
   const line: PlotAction = { type: "drawLine", sheetId: "B1", a: { xIn: 2, yIn: 2 }, b: { xIn: 6, yIn: 2 } };
 
   it("names a refused pick in a note the toast shows (not a Click line)", () => {
-    expect(offsetRefusal("arrow")).toBe("Offset can't copy an Arrow. Pick a Line, Wall, Polyline, Rectangle, Circle or Arc");
+    expect(offsetRefusal("arrow")).toBe("Offset can't copy an Arrow. Pick a Line, Wall, Polyline, Rectangle, Circle, Ellipse or Arc");
     expect(offsetRefusal("mystery")).toContain("that Annotation");
     expect(offsetRefusal("arrow")).not.toMatch(/^Click /);
   });

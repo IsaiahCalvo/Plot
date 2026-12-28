@@ -2,7 +2,7 @@ import { distance, normalizeAngle, projectOnSegment, sweepCcw, type Point } from
 import type { Shape, ShapeGeom } from "./shapes.ts";
 import type { Sheet } from "./sheet.ts";
 import { circleHitAngles, newShapeId, rayHits, requireShape } from "./edit-shared.ts";
-import { pathLength, pathOf, replaceWith, shapeFromPiece, walk, type Path } from "./edit-path.ts";
+import { cutPathOf, pathLength, replaceWith, shapeFromPiece, walk, type Path } from "./edit-path.ts";
 
 /**
  * Break (`BR`) and Divide (`DD`). Break cuts one Shape at a picked point, or
@@ -154,8 +154,8 @@ function gapPieces(shape: Shape, first: Point, second: Point): Shape[] {
     const make = (a: number, b: number): Shape => ({ ...shape, id: newShapeId(), geom: { ...geom, startRad: normalizeAngle(geom.startRad + a), endRad: normalizeAngle(geom.startRad + b), construction: "cse" } });
     return [...(lo > 1e-6 ? [make(0, lo)] : []), ...(sweep - hi > 1e-6 ? [make(hi, sweep)] : [])];
   }
-  const path = pathOf(geom);
-  if (!path) throw new Error("Break works on a Line, a Polyline, a Rectangle, a Circle, or an Arc");
+  const path = cutPathOf(geom);
+  if (!path) throw new Error("Break works on a Line, a Polyline, a Rectangle, a Circle, an Arc, or a curve");
   const length = pathLength(path);
   const s1 = stationOf(path, first);
   const s2 = stationOf(path, second);
@@ -197,7 +197,7 @@ export function gapCut(shape: Shape, first: Point, second: Point): Shape | null 
     if (Math.abs(d1 - d2) < 1e-6) return null;
     return { ...shape, geom: { ...geom, startRad: normalizeAngle(geom.startRad + Math.min(d1, d2)), endRad: normalizeAngle(geom.startRad + Math.max(d1, d2)) } };
   }
-  const path = pathOf(geom);
+  const path = cutPathOf(geom);
   if (!path) return null;
   const length = pathLength(path);
   const s1 = stationOf(path, first);
@@ -224,7 +224,7 @@ export function breakShapeOn(sheet: Sheet, input: { shapeId: string; point: Poin
     return { sheet: replaceWith(sheet, [shape.id], made), made };
   }
   // AutoCAD's Break at Point: "Closed objects such as circles cannot be broken at a single point."
-  if (input.mode === "point" && (shape.geom.kind === "circle" || pathOf(shape.geom)?.closed)) throw new Error(CLOSED_AT_POINT);
+  if (input.mode === "point" && (shape.geom.kind === "circle" || cutPathOf(shape.geom)?.closed)) throw new Error(CLOSED_AT_POINT);
   const others = sheet.shapes.filter((item) => item.id !== shape.id).map((item) => item.geom);
   const geom = shape.geom;
   let made: Shape[];
@@ -232,12 +232,12 @@ export function breakShapeOn(sheet: Sheet, input: { shapeId: string; point: Poin
     const angle = Math.atan2(input.point.yIn - geom.cy, input.point.xIn - geom.cx);
     made = arcsAt(shape, geom, input.mode === "point" ? [angle] : others.flatMap((o) => circleHitAngles(geom.cx, geom.cy, geom.r, o)));
   } else {
-    const path = pathOf(geom);
-    if (!path) throw new Error("Break works on a Line, a Polyline, a Rectangle, a Circle, or an Arc");
+    const path = cutPathOf(geom);
+    if (!path) throw new Error("Break works on a Line, a Polyline, a Rectangle, a Circle, an Arc, or a curve");
     const stations = input.mode === "point" ? [stationOf(path, input.point)] : crossingStations(path, others);
     made = piecesOf(shape, cutPath(path, stations), path.closed);
   }
-  if (made.length < 1 || (made.length < 2 && !pathOf(geom)?.closed)) {
+  if (made.length < 1 || (made.length < 2 && !cutPathOf(geom)?.closed)) {
     throw new Error(input.mode === "point" ? "Pick a point inside the Annotation, not at its end" : "No other Annotation crosses it");
   }
   return { sheet: replaceWith(sheet, [shape.id], made), made };
@@ -259,8 +259,8 @@ export function divideShapeOn(sheet: Sheet, input: { shapeId: string; count?: nu
     if (geom.kind === "circle") angles.push(start);
     made = arcsAt(shape, geom, angles);
   } else {
-    const path = pathOf(geom);
-    if (!path) throw new Error("Divide works on a Line, a Polyline, a Rectangle, a Circle, or an Arc");
+    const path = cutPathOf(geom);
+    if (!path) throw new Error("Divide works on a Line, a Polyline, a Rectangle, a Circle, an Arc, or a curve");
     const length = pathLength(path);
     const step = count !== null ? length / count : input.distanceIn!;
     const stations: number[] = path.closed ? [0] : [];
