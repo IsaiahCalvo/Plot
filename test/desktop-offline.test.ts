@@ -96,7 +96,7 @@ describe("the save dot on a Wi-Fi with no internet", () => {
     setHostedSaveWord(() => sharedSaveWord(false, false));
     const html = renderSaveStateHtml();
     setHostedSaveWord(() => undefined);
-    expect(html).toContain('aria-label="Offline. You are offline. Changes still save to the job file on this computer."');
+    expect(html).toContain(`aria-label="Offline. Plot can't reach the server. Changes still save to the job file on this computer."`);
     expect(html).toContain('class="save-dot is-unsaved"');
   });
 });

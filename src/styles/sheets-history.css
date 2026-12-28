@@ -452,6 +452,8 @@ body.is-sheet-dragging :is([data-sheets-list], [data-sheet-tabs]) {
   padding: 0 var(--sp-25) 10px;
   border-bottom: var(--bd-hairline);
   background: var(--chrome);
+  /* The pane's 8px top space, where rows showed as they scrolled past. */
+  box-shadow: 0 calc(-1 * var(--sp-2)) 0 var(--chrome);
 }
 
 .dh-legend {
@@ -694,6 +696,7 @@ body.is-sheet-dragging :is([data-sheets-list], [data-sheet-tabs]) {
   gap: 6px;
   padding: 0 0 var(--sp-05);
   background: var(--chrome);
+  box-shadow: 0 calc(-1 * var(--sp-2)) 0 var(--chrome);
 }
 
 /* Survey's search is a well with an edge, so it reads as a field. */
