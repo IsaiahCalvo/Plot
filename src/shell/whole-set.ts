@@ -1,4 +1,5 @@
 import { documentWithoutMarks } from "../sheet/marks-hidden.ts";
+import { modalShown } from "./modal-trap.ts";
 import { isPhoneWindow } from "./layout.ts";
 import "../styles/whole-set.css";
 import type { PlotDocument } from "../document/model.ts";
@@ -1270,7 +1271,7 @@ export function installWholeSet(input: WholeSetHost): void {
   window.addEventListener("pointercancel", release, true);
   window.addEventListener("keydown", (event) => {
     if (!shown || (event.key !== "PageDown" && event.key !== "PageUp")) return;
-    if (event.ctrlKey || event.metaKey || event.altKey || isTextEntryTarget(event.target)) return;
+    if (event.ctrlKey || event.metaKey || event.altKey || isTextEntryTarget(event.target) || modalShown()) return;
     event.preventDefault();
     event.stopPropagation();
     stepWholeSetPage(event.key === "PageDown" ? 1 : -1);

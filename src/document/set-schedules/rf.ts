@@ -15,7 +15,7 @@ export function rfSchedule(host: SetScheduleHost): SetTable {
   const equipment = equipmentOf(host);
   const name = (id: string) => equipment.find((item) => item.id === id)?.name || id;
   const rows = rfDevices(host).sort(byFloorThenTag).map((device) => ({
-    deviceIds: [device.id], cells: [device.name, deviceField(device, "model") || device.description, locationOf(device, host), ""],
+    deviceIds: [device.id], cells: [device.name, deviceField(device, "model") || device.description || typicalOf(host, device)?.title || "", locationOf(device, host), ""],
   }));
   const inventory = rfInventory(runsOf(host));
   const used = new Set(inventory.runs.flatMap(({ a, b }) => [a, b].flatMap((end) => end.kind === "port" ? [end.equipmentId] : [])));

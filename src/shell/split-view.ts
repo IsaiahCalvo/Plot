@@ -1,4 +1,5 @@
 import { documentWithoutMarks } from "../sheet/marks-hidden.ts";
+import { modalShown } from "./modal-trap.ts";
 import { isPhoneWindow } from "./layout.ts";
 import "../styles/split-view.css";
 import Split, { type SplitInstance } from "../../vendor/split-grid/split-grid.js";
@@ -1019,7 +1020,7 @@ export function installSplitView(input: SplitHost): void {
   window.addEventListener("pointercancel", release, true);
   window.addEventListener("keydown", (event) => {
     const back = matchesShortcut(event, "prev-pane");
-    if ((!back && !matchesShortcut(event, "next-pane")) || layout.mode === "single") return;
+    if ((!back && !matchesShortcut(event, "next-pane")) || layout.mode === "single" || modalShown()) return;
     event.preventDefault();
     event.stopPropagation();
     focusPane(back ? -1 : 1);

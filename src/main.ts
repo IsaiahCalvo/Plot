@@ -217,6 +217,7 @@ import {
   serializePatchingXlsx,
 } from "./document/patching.ts";
 import { defaultStroke, type ArcConstruction, type CircleConstruction, type StrokeStyle } from "./document/shapes.ts";
+import { watchStrayDrops } from "./shell/stray-drop.ts";
 import { startSheetRename } from "./shell/sheet-rename.ts";
 import { installManage } from "./sheet/manage-ui.ts";
 import { currentLayout, installSplitView, routeDevicePick, syncSplitView } from "./shell/split-view.ts";
@@ -1850,8 +1851,8 @@ function archiveWithUndo(asked: readonly string[]): void {
   try {
     for (const path of paths) setArchived(path, true);
   } catch {
-    // Retry asks for the same files again, as Survey's.
-    showHomeToast({ text: paths.length === 1 ? "Plot couldn't move this document to Archive." : "Plot couldn't move these documents to Archive.", kind: "error", action: { label: "Retry", run: () => archiveWithUndo(paths) } });
+    // Try again asks for the same files, as Survey's.
+    showHomeToast({ text: paths.length === 1 ? "Plot couldn't move this document to Archive." : "Plot couldn't move these documents to Archive.", kind: "error", action: { label: "Try again", run: () => archiveWithUndo(paths) } });
     return;
   }
   for (const path of paths) homeExtras.selected.delete(path);
@@ -11795,7 +11796,7 @@ function finishLetter(event: KeyboardEvent): boolean {
  * with that letter in it. While a command waits for a number, a digit goes straight into its pill.
  */
 function typeAnywhere(event: KeyboardEvent): boolean {
-  if (matchesShortcut(event, "select-lasso") && state.document && !isDrafting()) {
+  if (matchesShortcut(event, "select-lasso") && state.document && !isDrafting() && !modalShown()) {
     event.preventDefault();
     takeSelectMode("lasso");
     return true;
@@ -11803,7 +11804,8 @@ function typeAnywhere(event: KeyboardEvent): boolean {
   if (event.ctrlKey || event.metaKey || event.altKey || event.key.length !== 1 || !state.document) {
     return false;
   }
-  if (state.fileDialog || state.printPrompt || state.duplicatePrompt || state.clashPrompt || state.pastePrompt) {
+  // With a window open the page behind it keeps still: a letter there picked a tool or opened the command line.
+  if (state.fileDialog || state.printPrompt || state.duplicatePrompt || state.clashPrompt || state.pastePrompt || modalShown()) {
     return false;
   }
   const pill = document.querySelector<HTMLInputElement>("[data-command-fields]:not([hidden]) input");
@@ -13840,6 +13842,7 @@ configureSaveGuard({
   },
 });
 bindGlobalKeys();
+watchStrayDrops();
 bindTopBar();
 installFind({
   document: () => state.document,

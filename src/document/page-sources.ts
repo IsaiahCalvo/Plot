@@ -18,7 +18,7 @@ import { isDetailSheet, typicalSheetOf, typicalsOnDetailSheet } from "./detail-s
 import { isEnclosureScheduleSheet, isWallFieldSheet, wallClosetKeysOnSheet } from "./wall-fields/sheets.ts";
 import { closetsOf } from "./wall-fields/closets.ts";
 import { boardRideOf, PANEL_SECTION, panelLayoutPages } from "./panel-sheets.ts";
-import { SET_SCHEDULE_INFO, setScheduleOf, type SetScheduleKind } from "./set-schedules/index.ts";
+import { SET_SCHEDULE_INFO, rowCount, setScheduleOf, type SetScheduleKind } from "./set-schedules/index.ts";
 import { carriesPatching, printedTableOf, setScheduleBlocks, setScheduleKindOfSheet, setScheduleLayout, setSchedulePageOf, setScheduleRiders } from "./set-schedules/sheets.ts";
 import { PAGE_PAD_IN } from "./set-schedules/layout.ts";
 import { isPatchingSheet, patchingPageIndex, patchingPagesOf, patchingRowsOf, rowsOnPatchingSheet } from "./patching.ts";
@@ -250,11 +250,11 @@ function scheduleSources(doc: PlotDocument, sheet: Sheet, recipe: "schedule" | "
   const schedule: OpenScheduleKind = kind ?? "patching";
   const title = kind ? SET_SCHEDULE_INFO[kind].title : "Patching Schedule";
   // Short words that fit the panel at 1440 (UI audit 12, Left 6): a count, and the table's name to open.
-  const rows = kind ? setScheduleOf(doc, kind).groups.reduce((sum, group) => sum + group.rows.length, 0) : patchingRowsOf(doc).length;
+  const rows = kind ? rowCount(setScheduleOf(doc, kind)) : patchingRowsOf(doc).length;
   // A schedule on two or more pages says this page's rows and the total ("25 of 41 Devices", UI audit 15).
   const pages = kind ? setScheduleLayout(doc, kind).pages.length : patchingPagesOf(doc).length;
   const here = pages < 2 ? rows : kind
-    ? (setScheduleLayout(doc, kind).pages[Math.max(0, setSchedulePageOf(doc.sections, sheet))]?.lines ?? []).filter((line) => line.kind === "row").length
+    ? (setScheduleLayout(doc, kind).pages[Math.max(0, setSchedulePageOf(doc.sections, sheet))]?.lines ?? []).filter((line) => line.kind === "row" && (kind !== "clocks" || line.raw[0])).length
     : rowsOnPatchingSheet(doc, patchingPageIndex(sheet)).length;
   const total = plural(rows, kind ? SET_SCHEDULE_INFO[kind].unit : "Block");
   const words = pages < 2 ? total : `${here} of ${total}`;

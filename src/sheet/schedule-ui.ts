@@ -12,6 +12,7 @@ import { platformKeys } from "../shell/keymap.ts";
 import { isOpenScheduleKind, isReadOnlyScheduleKind, scheduleRowsOf, scheduleTitle, type ReadOnlyScheduleKind } from "../document/schedule.ts";
 import { TABLE_SPECS, tableData, tableSpec, tableSpecsOf } from "../document/tables/index.ts";
 import { plural } from "../document/tables/spec.ts";
+import { TOTALS_HEADING } from "../document/set-schedules/table.ts";
 import { isCustomTableKind } from "../document/schedule.ts";
 import { bindCustomColumns, customColumnsHtml, type CustomEdit } from "./custom-table-ui.ts";
 import { tableTakesImport } from "../document/tables/excel.ts";
@@ -378,13 +379,15 @@ function renderPatchingScheduleHtml(input: {
  */
 function renderReadOnlyScheduleHtml(input: { document: PlotDocument; kind: ReadOnlyScheduleKind }): string {
   const spec = tableSpec(input.kind);
-  const count = tableData(input.document, input.kind).rows.length;
+  const rows = tableData(input.document, input.kind).rows;
+  // The number by the title is the one the Schedules list shows: a table's own sums are no clocks.
+  const count = rows.filter(({ group }) => group !== TOTALS_HEADING).length;
   const importBy = tableTakesImport(input.document, input.kind) ? spec.matchBy : undefined;
   const empty = `<p class="empty-note" data-schedule-empty>${escapeAttr(spec.empty)}</p>`;
   return `
     <section class="schedule schedule-card is-read-only" data-schedule="${input.kind}" aria-labelledby="schedule-card-title">
       ${scheduleHeadHtml({ kind: input.kind, title: spec.title, count, unit: spec.unit, extra: [], readOnly: true, ...(importBy ? { importBy } : {}), print: schedulePrintHtml(input.document, input.kind), sync: syncViewOf(input.document, input.kind) })}
-      ${gridSlotHtml({ kind: input.kind, empty, rows: count })}
+      ${gridSlotHtml({ kind: input.kind, empty, rows: rows.length })}
     </section>`;
 }
 

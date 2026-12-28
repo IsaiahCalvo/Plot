@@ -112,8 +112,11 @@ export type SetTable = {
   readonly merges?: readonly CellMerge[];
 };
 
+/** The heading over a table's own sums (the Clock Schedule's faces, mounts and drops). Those lines are no Blocks. */
+export const TOTALS_HEADING = "Totals";
+
 export function rowCount(table: SetTable): number {
-  return table.groups.reduce((sum, group) => sum + group.rows.length, 0);
+  return table.groups.reduce((sum, group) => sum + (group.heading === TOTALS_HEADING ? 0 : group.rows.length), 0);
 }
 
 /** Header row first, then each group's heading (when it has one) and rows, then the total. */

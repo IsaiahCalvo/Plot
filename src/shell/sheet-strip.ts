@@ -1,4 +1,5 @@
 import { openMenuAt } from "../sheet/context-menu-bind.ts";
+import { modalShown } from "./modal-trap.ts";
 import type { Row } from "../sheet/context-menu.ts";
 import { isTextEntryTarget } from "../document/history.ts";
 import { cameraApi } from "./contracts.ts";
@@ -186,7 +187,7 @@ function onViewKey(event: KeyboardEvent): void {
 function onKey(event: KeyboardEvent): void {
   const next = matchesShortcut(event, "next-sheet");
   if (!next && !matchesShortcut(event, "prev-sheet")) return;
-  if (tabs().length === 0) return;
+  if (tabs().length === 0 || modalShown()) return;
   event.preventDefault();
   event.stopImmediatePropagation();
   stepSheet(next ? 1 : -1);
