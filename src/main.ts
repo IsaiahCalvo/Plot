@@ -175,7 +175,7 @@ import {
 import { installWebMcp } from "./agent/webmcp.ts";
 import { browserToolExecutor } from "./agent/browser-tools.ts";
 import { currentLibrary, loadLibrary } from "./sheet/typicals-library-client.ts";
-import { kvjobZip } from "./document/kvjob.ts";
+import { kvjobZip, withoutSentMarks } from "./document/kvjob.ts";
 import { acceptActions, fieldSuggestions, plotReturnJobId, readFieldPackage, sameSuggestions, type FieldSuggestion } from "./document/field-changes.ts";
 import { walkPageTurns } from "./document/walk-page.ts";
 import { openFieldReview } from "./sheet/field-review.ts";
@@ -8515,7 +8515,7 @@ async function packKvjob(document: PlotDocument) {
   const rooms = await roomsForBlankLocations(document).catch(() => []);
   const printed = withLockedCopies(withRoomsFilled(document, rooms), (copy) => withRoomsFilled(copy, rooms));
   await Promise.all([vendorArtReady(), loadArt()]);
-  const pdf = await renderIssuePdf(printed, { kind: "all" }, (done, total) => sayIssueStep(done < total ? `Page ${done + 1} of ${total}…` : "Packing the job file…"));
+  const pdf = await renderIssuePdf(withoutSentMarks(printed), { kind: "all" }, (done, total) => sayIssueStep(done < total ? `Page ${done + 1} of ${total}…` : "Packing the job file…"));
   const { bytes, package: pkg } = await kvjobZip(printed, pdf);
   const file = `${base}.kvjob`;
   return { bytes, file, items: pkg.items.length, pages: pkg.pages.length, annotations: pkg.annotations.length };

@@ -1,9 +1,16 @@
 import { describe, expect, it } from "vitest";
 import { type FieldPackage, fieldSuggestions } from "../src/document/field-changes.ts";
-import { kvjobPackage } from "../src/document/kvjob.ts";
+import { kvjobPackage, withoutSentMarks } from "../src/document/kvjob.ts";
 import { createProject } from "../src/document/model.ts";
 import { allSheets, drawingNumber, type Sheet } from "../src/document/sheet.ts";
 import type { Shape } from "../src/document/shapes.ts";
+import { LAYER_SHAPES } from "../src/document/layers.ts";
+import { withSheets } from "../src/document/recipes/page-state.ts";
+import { drawnDash } from "../src/document/dash-presets.ts";
+import { PdfPageBuilder } from "../src/document/pdf-write.ts";
+import { drawShapes } from "../src/document/print-shapes.ts";
+import { withTextBackground } from "../src/document/text-background.ts";
+import { renderTextLayerHtml } from "../src/sheet/draw-ui.ts";
 import { landed, walkOf } from "./walk-kit.ts";
 
 /** KAL-1000: a walk's marks land in Plot with the look they had, and one note says what Plot can't draw. */
@@ -38,6 +45,14 @@ describe("a walk's marks in Plot", () => {
     expect(shape("arrow").geom).toMatchObject({ kind: "arrow", heads: { start: true, end: true, startStyle: "circle", endStyle: "vShape" } });
     // A file from before marks carried a look keeps the plain red line.
     expect(shape("old").stroke).toEqual({ weightIn: 0.02, dash: [], color: "#e03131" });
+  });
+
+  it("draws a thick line's dashes at the walk's size, not grown twice (#1049)", async () => {
+    const { shape, sheet } = await land([mark("thick", "line", { points: box.slice(0, 2), style: { width: 8, dash: "dashed" } }), mark("hair", "line", { points: box.slice(0, 2), style: { width: 1, dash: "dashDot" } })]);
+    const inPerPt = sheet.viewport.underlay!.placement.widthIn / 1224;
+    // Survey's 6 on, 4 off are for a 2 pt line: four times that on one of 8.
+    expect(drawnDash(shape("thick").stroke)).toEqual([expect.closeTo(24 * inPerPt, 5), expect.closeTo(16 * inPerPt, 5)]);
+    expect(drawnDash(shape("hair").stroke)).toEqual([11, 4, 2, 4].map((run) => expect.closeTo(run * inPerPt, 5)));
   });
 
   it("draws the same width on a sheet saved sideways", async () => {
@@ -94,6 +109,27 @@ describe("a walk's marks in Plot", () => {
     }
   });
 
+  it("puts an underline under words that run sideways on their page (#1053)", async () => {
+    const [tl, tr, br, bl] = [{ x: 0.4, y: 0.4 }, { x: 0.45, y: 0.4 }, { x: 0.45, y: 0.7 }, { x: 0.4, y: 0.7 }];
+    const boxes = [{ x: 0.4, y: 0.4, width: 0.05, height: 0.3 }];
+    const { shape } = await land([
+      // Read from the bottom up, their own top left is the box's bottom left, and under them is its right side.
+      mark("up", "underline", { points: [bl, tl, tr, br], boxes }),
+      // Survey keeps `points` upright and says the way the words run in `quads`.
+      mark("survey", "underline", { points: [tl, tr, br, bl], boxes, quads: [[bl, tl, tr, br]] }),
+      mark("frame", "rectangle", { points: [tl, tr, br, bl] }),
+    ]);
+    const frame = shape("frame").geom;
+    if (frame.kind !== "rectangle") throw new Error("wrong kind");
+    for (const id of ["up", "survey"]) {
+      const line = shape(id).geom;
+      if (line.kind !== "line") throw new Error("wrong kind");
+      expect(line.a.xIn).toBeCloseTo(frame.a.xIn + (frame.b.xIn - frame.a.xIn) * 0.95, 4);
+      expect(line.b.xIn).toBeCloseTo(line.a.xIn, 4);
+      expect([line.a.yIn, line.b.yIn]).toEqual([expect.closeTo(frame.b.yIn, 4), expect.closeTo(frame.a.yIn, 4)]);
+    }
+  });
+
   it("shows what a measurement reads", async () => {
     const { shape, document, sheet } = await land([
       mark("len", "line", { points: box.slice(0, 2), measure: { kind: "length", dim: { leader: 20 } }, reading: "12'-6\"", style: { width: 2 } }),
@@ -106,7 +142,9 @@ describe("a walk's marks in Plot", () => {
     expect(shape("area:reading").geom).toMatchObject({ kind: "text", text: "128 sq ft", background: "white" });
     // A file from before readings were sent keeps the line.
     expect(shape("old").geom.kind).toBe("line");
-    expect(sentOn(document, sheet).find((one) => one.id === "field-mark-len")).toMatchObject({ shape: "line", text: "12'-6\"" });
+    // Survey draws a bare line for a Dimension, so it goes on the page's picture with its number, and not as a mark (#1048).
+    expect(sentOn(document, sheet).find((one) => one.id === "field-mark-len")).toBeUndefined();
+    expect(allSheets(withoutSentMarks(document)).flatMap((one) => one.shapes).map((one) => one.id)).toEqual(["field-mark-len"]);
   });
 
   it("keeps words at their size, with a border only where they had one", async () => {
@@ -120,6 +158,56 @@ describe("a walk's marks in Plot", () => {
     expect(shape("note").geom).toMatchObject({ ...size, background: "none", align: "left" });
     expect(shape("stamp").geom).toMatchObject({ ...size, background: "outline", align: "center", weight: "regular" });
     expect(shape("call").geom).toMatchObject({ ...size, kind: "callout", background: "border" });
+  });
+
+  it("keeps a box's color and its cloud, there and on to Survey (#1047, #1054)", async () => {
+    const leader = [{ x: 0.5, y: 0.5 }, { x: 0.4, y: 0.3 }, { x: 0.3, y: 0.15 }];
+    const { shape, document, sheet } = await land([
+      mark("call", "callout", { points: leader, box, text: "Door 12", color: "#1971c2", style: { fontSize: 14, border: "#f08c00", borderWidth: 2, fill: "#ffd43b", fillOpacity: 0.4 } }),
+      mark("cloud", "text", { points: [box[0]], box, text: "Verify", style: { fontSize: 14, border: "#e03131", borderWidth: 1, fill: "#d3f9d8", fillOpacity: 1, cloud: 2 } }),
+      mark("open", "callout", { points: leader, box, text: "Door 13", style: { fontSize: 14, border: "#e03131", cloud: 1 } }),
+      mark("plain", "text", { points: [box[0]], box, text: "White", style: { fontSize: 14, border: "#e03131", fill: "#ffffff" } }),
+    ]);
+    const inPerPt = sheet.viewport.underlay!.placement.widthIn / 1224;
+    expect(shape("call")).toMatchObject({ stroke: { color: "#f08c00" }, geom: { background: "border", ink: "#1971c2" }, fill: { kind: "solid", color: "#ffd43b", opacity: 0.4 } });
+    expect(shape("call")).not.toHaveProperty("border");
+    expect(shape("cloud")).toMatchObject({ border: "cloud", stroke: { bumpIn: expect.closeTo(28 * inPerPt, 5) }, fill: { kind: "solid", color: "#d3f9d8" } });
+    expect(shape("open")).toMatchObject({ border: "cloud", geom: { background: "outline" } });
+    expect(shape("plain")).not.toHaveProperty("fill");
+
+    const html = renderTextLayerHtml({ sheet, selection: { kind: "none" }, pxPerIn: 96 });
+    expect(html).toContain("background:color-mix(in srgb, #ffd43b 40%, transparent)");
+    expect(html).toContain(`class="words-cloud-fill" style="fill:#d3f9d8"`);
+    const page = new PdfPageBuilder();
+    drawShapes(page, sheet);
+    expect(page.build().operators).toMatch(/\/GA400 gs\s+1 0\.83\d* 0\.23\d* rg/);
+
+    const style = (id: string) => (sentOn(document, sheet).find((one) => one.id === `field-mark-${id}`) as unknown as { style: object }).style;
+    expect(style("call")).toMatchObject({ border: "#f08c00", fill: "#ffd43b", fillOpacity: 0.4 });
+    expect(style("call")).not.toHaveProperty("cloud");
+    expect(style("cloud")).toMatchObject({ cloud: 4, fill: "#d3f9d8", fillOpacity: 1 });
+    expect(style("open")).toMatchObject({ cloud: 2 });
+    expect(style("plain")).toMatchObject({ fill: "#ffffff", fillOpacity: 1 });
+
+    // A Background picked in Plot is what sits behind the words from then on.
+    const picked = withTextBackground(sheet, [shape("call").id], "white").shapes.find((one) => one.id === shape("call").id)!;
+    expect(picked).not.toHaveProperty("fill");
+  });
+
+  it("keeps the marks it sends off the page's picture, so Survey shows each once (#1048)", async () => {
+    const { document, sheet } = await land([
+      mark("box", "rectangle", { style: { width: 2 } }), mark("old", "line", { points: box.slice(0, 2) }), mark("hi", "highlight", { boxes: [words] }),
+      mark("len", "line", { points: box.slice(0, 2), measure: { kind: "length" }, reading: "10'", style: { width: 1 } }),
+    ]);
+    const own = { ...sheet.shapes[0]!, id: "own-line", layerId: LAYER_SHAPES } as Shape;
+    const withOwn = withSheets(document, (one) => (one.id === sheet.id ? { ...one, shapes: [...one.shapes, own] } : one));
+    const printed = allSheets(withoutSentMarks(withOwn)).find((one) => one.id === sheet.id)!.shapes.map((one) => one.id);
+    const sent = sentOn(withOwn, sheet).map((one) => one.id);
+    // Every mark is in one place and no mark is in both.
+    expect(printed).toEqual(["field-mark-len", "own-line"]);
+    expect(sent).toEqual(["field-mark-box", "field-mark-old", "field-mark-hi"]);
+    // The job itself is left as it was.
+    expect(allSheets(withOwn).find((one) => one.id === sheet.id)!.shapes).toHaveLength(5);
   });
 
   it("keeps how words are marked, their own color and a Callout's arrowhead, there and on to Survey", async () => {
@@ -202,7 +290,10 @@ describe("a walk's marks in Plot", () => {
     expect(shape("box").geom).toMatchObject({ kind: "polyline", closed: true });
     expect((shape("round").geom as unknown as { points: unknown[] }).points).toHaveLength(33);
     expect(shape("cloud")).toMatchObject({ border: "cloud", geom: { kind: "polyline", closed: true } });
-    expect(sentOn(document, sheet).find((one) => one.id === "field-mark-cloud")).toMatchObject({ shape: "polygon", style: { cloud: 2 } });
+    expect(sentOn(document, sheet).find((one) => one.id === "field-mark-cloud")).toMatchObject({ shape: "polygon", style: { cloud: 4 } });
+    // Two steps of 14 pt on the walk's page, and the page Survey gets is nearly twice as wide.
+    const inPerPt = sheet.viewport.underlay!.placement.widthIn / 1224;
+    expect(shape("cloud").stroke.bumpIn).toBeCloseTo(28 * inPerPt, 5);
   });
 
   it("brings a link in as a Hyperlink, and sends it on as one", async () => {

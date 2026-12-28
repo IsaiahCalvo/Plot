@@ -86,7 +86,8 @@ function sourceId(document: PlotDocument, at: string): string {
   return id;
 }
 
-function mapSheets(document: PlotDocument, change: (sheet: Sheet) => Sheet): PlotDocument {
+/** The job with each Sheet through one change; the same job when none changed. */
+export function withSheets(document: PlotDocument, change: (sheet: Sheet) => Sheet): PlotDocument {
   let touched = false;
   const sections = document.sections.map((section) => {
     let mine = false;
@@ -150,7 +151,7 @@ export function applyPageStateAction(document: PlotDocument, action: PageStateAc
   if (plain) throw new PageStateError(`${plain.id} is your own Page. Only pages Plot draws lock.`);
   const ids = new Set(picked.map((sheet) => sheet.id));
   if (action.type === "updatePages") {
-    const changed = mapSheets(document, (sheet) => {
+    const changed = withSheets(document, (sheet) => {
       if (!ids.has(sheet.id) || !isLocked(sheet)) return sheet;
       const { state: _state, lock: _lock, ...mark } = sheet.generated!;
       return { ...sheet, generated: mark };
@@ -160,7 +161,7 @@ export function applyPageStateAction(document: PlotDocument, action: PageStateAc
   const at = now.toISOString();
   const source = sourceId(document, at);
   const revision = action.revision?.trim() ? { revision: action.revision.trim().slice(0, 40) } : {};
-  const changed = mapSheets(document, (sheet) => {
+  const changed = withSheets(document, (sheet) => {
     if (!ids.has(sheet.id) || isLocked(sheet)) return sheet;
     return { ...sheet, generated: { ...sheet.generated!, state: "locked" as const, lock: { source, at, ...revision } } };
   });

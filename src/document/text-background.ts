@@ -1,5 +1,6 @@
 import type { Sheet } from "./sheet.ts";
 import type { Shape } from "./shapes.ts";
+import type { SolidFill } from "./fill-style.ts";
 
 /**
  * What sits behind a Text box or a Callout's words. Every one of them used to
@@ -31,6 +32,15 @@ export function textBackgroundOf(geom: TextLike): TextBackground {
   return parseTextBackground(geom.background) ?? "border";
 }
 
+/** What the words sit on: white, or the color a walk's box was filled with. Null when the plan shows through. */
+export function cardFill(shape: Pick<Shape, "geom" | "fill">): SolidFill | null {
+  const { geom, fill } = shape;
+  if (geom.kind !== "text" && geom.kind !== "callout") return null;
+  const background = textBackgroundOf(geom);
+  if (background !== "white" && background !== "border") return null;
+  return fill?.kind === "solid" ? fill : { kind: "solid", color: TEXT_KNOCKOUT_FILL };
+}
+
 /** Whether this Background has a line round it. Unset is White with border. */
 export function hasBorder(background: TextBackground | undefined): boolean {
   return background === undefined || background === "border" || background === "outline";
@@ -51,6 +61,12 @@ function isTextShape(shape: Shape): boolean {
   return shape.geom.kind === "text" || shape.geom.kind === "callout";
 }
 
+/** A Background picked here says what is behind the words, so a color that came with a walk goes. */
+function onBackground(shape: Shape, background: TextBackground): Shape {
+  const { fill: _fill, ...rest } = shape;
+  return { ...rest, geom: { ...shape.geom, background } } as Shape;
+}
+
 /** Sets the background on each picked Text box and Callout; other Shapes are left alone. */
 export function withTextBackground(sheet: Sheet, shapeIds: readonly string[], background: TextBackground): Sheet {
   if (!parseTextBackground(background)) {
@@ -58,7 +74,7 @@ export function withTextBackground(sheet: Sheet, shapeIds: readonly string[], ba
   }
   const ids = new Set(shapeIds);
   const shapes = sheet.shapes.map((shape) =>
-    ids.has(shape.id) && isTextShape(shape) ? ({ ...shape, geom: { ...shape.geom, background } } as Shape) : shape,
+    ids.has(shape.id) && isTextShape(shape) ? onBackground(shape, background) : shape,
   );
   return { ...sheet, shapes };
 }
