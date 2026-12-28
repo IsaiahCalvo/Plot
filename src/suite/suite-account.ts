@@ -807,17 +807,29 @@ export async function uploadJobFile(jobId: string, revision: string, text: strin
   }
 }
 
+/** Plain words for a job file that didn't come down: nothing tries again by itself, so they say what to do. */
+export function openFileWords(reason: string, online = globalThis.navigator?.onLine !== false): string {
+  if (reason === "no_file") return "The computer that shared this job hasn't put its file online yet.";
+  if (reason === "not_signed_in") return "Sign in again.";
+  if (reason === "not_allowed") return "You can't open jobs in that Project. Ask its owner for access.";
+  if (reason === "full") return "Plot's online file space for this month is used up, so this file can't open on this computer yet.";
+  if (reason === "off") return "Plot's online file store isn't set up yet, so this file opens only on the computer that made it.";
+  return online
+    ? "Plot couldn't reach its online file store. Try again in a minute."
+    : "You're offline, and this computer has no copy of that file. Open it when you're back online.";
+}
+
 /** Fetch a shared job's file from Plot's file store. `key` names the save it holds (plotFileKey). */
 export async function downloadJobFile(jobId: string): Promise<{ text: string; key?: string } | { problem: string }> {
   try {
     const link = await fileCall({ op: "download", jobId });
     if (link.stored !== true || typeof link.url !== "string") {
-      return { problem: link.error === "no_file" ? "The computer that shared this job hasn't put its file online yet." : fileWords(String(link.reason ?? "unavailable")).problem };
+      return { problem: openFileWords(link.error === "no_file" ? "no_file" : String(link.reason ?? "unavailable")) };
     }
     const reply = await fetch(link.url);
-    if (!reply.ok) return { problem: fileWords("unavailable").problem };
+    if (!reply.ok) return { problem: openFileWords("unavailable") };
     return { text: await reply.text(), ...(typeof link.key === "string" ? { key: link.key } : {}) };
   } catch {
-    return { problem: fileWords("unavailable").problem };
+    return { problem: openFileWords("unavailable") };
   }
 }

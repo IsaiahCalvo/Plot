@@ -1,5 +1,5 @@
 import { afterEach, expect, it, vi } from "vitest";
-import { uploadJobFile, fileWords } from "../src/suite/suite-account.ts";
+import { uploadJobFile, fileWords, openFileWords } from "../src/suite/suite-account.ts";
 
 const invoke = vi.hoisted(() => vi.fn());
 vi.mock("@supabase/supabase-js", () => ({ createClient: () => ({ functions: { invoke } }) }));
@@ -33,4 +33,10 @@ it("reads neither list again after an upload, so each one costs the database les
   // The client here has no `rpc`: a list read would throw, and the answer would be "not stored".
   expect(await uploadJobFile("job", "rev", "{}")).toMatchObject({ stored: true });
   expect(invoke).toHaveBeenCalledTimes(2);
+});
+
+it("a file that doesn't open says what to do, not that Plot tries again", () => {
+  expect(openFileWords("unavailable", false)).toBe("You're offline, and this computer has no copy of that file. Open it when you're back online.");
+  expect(openFileWords("unavailable", true)).toBe("Plot couldn't reach its online file store. Try again in a minute.");
+  for (const reason of ["no_file", "full", "off", "not_allowed", "unavailable"]) expect(openFileWords(reason, true)).not.toMatch(/tries again later|stays on this computer/);
 });
