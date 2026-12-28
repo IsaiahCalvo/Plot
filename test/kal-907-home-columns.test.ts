@@ -88,9 +88,9 @@ describe("a row is Survey's row", () => {
     expect(row).toContain('<span class="home-c-size num">1.20 MB</span>');
     // The open job and a shared one carry no badge in the list any more.
     expect(row).not.toContain("ip-badge");
-    // A file that will not open still says so beside its name.
+    // A file that will not open still says so, under its name so the name keeps its room.
     const damaged = docRowHtml({ ...plots[0]!, damage: "Not a Plot file" }, { picked: false, canDelete: false });
-    expect(damaged).toContain('<span class="ip-badge is-error">Damaged</span>');
+    expect(damaged).toContain('<span class="home-file-count is-error">Damaged</span>');
   });
 
   it("shows Last edited as Survey does: the time over the date", () => {

@@ -34,6 +34,8 @@ type Deps = {
   flush(): Promise<unknown>;
   /** Open the job from disk again, replacing what is on screen. */
   reopen(path: string): Promise<void>;
+  /** Reads Home's list again: a backup took a damaged job's place. */
+  refreshPlots?(): Promise<void>;
   /** This tab now edits a different file (a copy he saved, a rename). */
   adopt(path: string): void;
   current(): { document: PlotDocument; path: string; jobFolder: string } | null;
@@ -454,7 +456,9 @@ async function restore(path: string, backup: string): Promise<void> {
   }
   hideBanner("damaged");
   await deps?.reopen(path);
-  deps?.toast(`Opened the backup. Plot keeps the damaged file in the job's .plot-backups folder.`);
+  void deps?.refreshPlots?.();
+  const keptAs = typeof reply.body.keptAs === "string" ? reply.body.keptAs : "";
+  deps?.toast(keptAs ? `Opened the backup. The file that won't open stays on Home as ${keptAs}.` : `Opened the backup. Plot keeps the damaged file in the job's .plot-backups folder.`);
 }
 
 /**

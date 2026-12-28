@@ -13811,6 +13811,7 @@ configureSaveGuard({
   retry: () => void persistOpen("Saved"),
   flush: () => persistChain,
   reopen: (path) => openExisting(path),
+  refreshPlots: () => refreshAllPlots({ quiet: true }),
   adopt: (path) => {
     state.openPath = path;
     writeSession();

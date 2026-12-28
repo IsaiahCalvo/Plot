@@ -46,7 +46,7 @@ export const BACKUP_ADVICE = "Open it, then choose Open the latest backup.";
 export const NO_BACKUP_ADVICE = "There is no backup of it yet. Open an older copy of the file if you have one.";
 
 /** What you can do when a newer Plot saved it. */
-export const UPDATE_ADVICE = "Update Plot, then open it again.";
+export const UPDATE_ADVICE = "Update Plot or refresh the page, then open it again.";
 
 /**
  * Why a file will not open: the answer first, then which part.
