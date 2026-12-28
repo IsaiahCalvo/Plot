@@ -11,11 +11,13 @@
  * with our own dozen lines rather than ship the library: Plot binds single
  * presses only (typed tool letters go through the command line), and ours
  * reads the event's modifier flags, so a plain object works in the tests.
- * Where Plot always took Ctrl or ⌘ for `$mod`, it still does on every system.
+ * Where Plot always took Ctrl or ⌘ for `$mod`, it still does on every system,
+ * but for Ctrl with a letter in a Mac's text field, which edits the text there.
  *
  * Tool letters ("W ↵") are typed commands, not chords: `tool-labels.ts`.
  */
 
+import { isTextEntryTarget } from "../document/history.ts";
 import { boundBinding } from "./key-custom.ts";
 
 type Spec = {
@@ -156,6 +158,8 @@ export type KeyLike = {
   readonly metaKey: boolean;
   readonly shiftKey: boolean;
   readonly altKey: boolean;
+  /** Where the press landed, for a key a text field keeps on a Mac. */
+  readonly target?: unknown;
 };
 
 type Press = { readonly mods: ReadonlySet<string>; readonly key: string };
@@ -201,12 +205,14 @@ function pressOf(binding: string): Press {
 }
 
 /** One press against one event: the key by name or code, and exactly its modifiers. */
-export function pressMatches(event: KeyLike, binding: string): boolean {
+export function pressMatches(event: KeyLike, binding: string, apple: boolean = APPLE): boolean {
   const { mods, key } = pressOf(binding);
   const named = key.toUpperCase() === (event.key ?? "").toUpperCase() || key === event.code;
   if (!named) return false;
   const mod = mods.has("$mod");
   const control = mods.has("Control");
+  // In a Mac's text field Ctrl with a letter moves the cursor or cuts to the end of the line (Ctrl+K): macOS keeps it.
+  if (apple && mod && !event.metaKey && /^[a-z]$/i.test(key) && isTextEntryTarget(event.target)) return false;
   // `$mod` takes Ctrl or ⌘, as Plot always has; `Control` takes Ctrl alone.
   if (mod ? !(event.ctrlKey || event.metaKey) : control ? !event.ctrlKey || event.metaKey : event.ctrlKey || event.metaKey) return false;
   return mods.has("Shift") === event.shiftKey && mods.has("Alt") === event.altKey;

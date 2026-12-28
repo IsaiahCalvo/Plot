@@ -148,10 +148,10 @@ export function setHostedSaveWord(source: () => string | undefined): void {
   hostedSaveWord = source;
 }
 
-/** A shared job's word once it is saved here. With no signal nothing is on its way, so it says Offline. */
+/** A shared job's word once it is saved here. With no signal nothing goes up or comes in, so it says Offline, as Survey does. */
 export function sharedSaveWord(synced: boolean, online = globalThis.navigator?.onLine): string | undefined {
-  if (synced) return "Synced";
-  return online === false ? "Offline" : "Syncing";
+  if (online === false) return "Offline";
+  return synced ? "Synced" : "Syncing";
 }
 
 export function saveWord(value: SaveState, online = globalThis.navigator?.onLine): string {

@@ -66,7 +66,7 @@ export function showBanner(input: { kind: BannerKind; tone: "error" | "info"; te
     for (const action of input.actions) {
       const button = document.createElement("button");
       button.type = "button";
-      button.className = action.primary ? "btn-primary" : "btn-secondary";
+      button.className = action.primary ? "p-btn is-primary" : "p-btn";
       button.textContent = action.label;
       button.addEventListener("click", () => action.run());
       row.append(button);

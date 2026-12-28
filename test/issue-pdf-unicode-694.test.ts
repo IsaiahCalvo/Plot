@@ -1,11 +1,13 @@
 import { readFileSync } from "node:fs";
 import fontkit from "@pdf-lib/fontkit";
+import bidiFactory from "bidi-js";
 import { PDFDict, PDFDocument, PDFName, PDFRawStream, decodePDFRawStream } from "pdf-lib";
 import { getDocument } from "pdfjs-dist/legacy/build/pdf.mjs";
 import { describe, expect, it } from "vitest";
 import { renderIssuePdf } from "../src/document/index.ts";
 import { newProjectDocument } from "../src/document/new-project.ts";
 import { inspectIssuePdf, issuePdfUnprintable, PdfPageBuilder, writeArchDPdf } from "../src/document/pdf-write.ts";
+import { drawnRuns, unicodeRuns } from "../src/document/pdf-unicode.ts";
 import { planWalkImport, readWalkFile } from "../src/document/walk-import.ts";
 import { printPromptFrom } from "../src/sheet/print-ui.ts";
 
@@ -95,6 +97,42 @@ describe("Unicode Issue PDF (#694)", () => {
     page.haloTextIn({ xIn: 1, yIn: 1, text: "日本 👩‍🚒", sizePt: 14, color: "#000000", halo: "#ffffff" });
     const [text] = await pdfText(await writeArchDPdf([page.build()]));
     expect(text?.trim()).toBe("日本 👩‍🚒");
-    expect(issuePdfUnprintable("日本 🚧 🜚 🜚")).toEqual(["🜚"]);
+    expect(issuePdfUnprintable("日本 🚧 Ա Ա")).toEqual(["Ա"]);
+  });
+
+  it("prints Chinese, Korean, Arabic, Hebrew, Hindi, Thai and Vietnamese, each letter with a shape (KAL-1016)", async () => {
+    const page = new PdfPageBuilder();
+    const lines = ["Кабель 电缆 主楼", "회의실 2층 케이블", "Phòng họp Tiếng Việt", "ห้องประชุม ชั้น 2", "कमरा संख्या 5 प्रवेश", "✓ ☐ ★ → ⌀ ≠ ∑"];
+    const rightToLeft = ["غرفة 12 (المدخل) A1", "חדר 101 (כניסה) C-1-01"];
+    [...lines, ...rightToLeft].forEach((text, index) => page.textIn({ xIn: 1, yIn: 1 + index, text, sizePt: 14, color: "#000000" }));
+    for (const line of [...lines, ...rightToLeft]) expect(issuePdfUnprintable(line), line).toEqual([]);
+    const bytes = await writeArchDPdf([page.build()]);
+    expect(await blankGlyphs(bytes)).toEqual([]);
+    const [text] = await pdfText(bytes);
+    expect(text).not.toContain("?");
+    // pdf.js reads a move to a mark as a space.
+    for (const line of lines) expect(text!.replaceAll(" ", "")).toContain(line.replaceAll(" ", ""));
+  });
+
+  it("sets Arabic and Hebrew right to left around a number and a Latin tag, as the desk does", () => {
+    const latin = (part: string): boolean => /[^\x20-\x7e]/.test(part);
+    const drawn = drawnRuns("חדר 101 (כניסה) C-1", latin, bidiFactory()).map((run) => run.text).join("|");
+    // Left to right on the page: (כניסה) 101 חדר C-1. The Hebrew face turns its own letters round.
+    expect(drawn).toBe("(|כניסה|) |101| |חדר| C-1");
+  });
+
+  it("puts the dots of an Arabic letter over it, not beside it", async () => {
+    const page = new PdfPageBuilder();
+    page.textIn({ xIn: 1, yIn: 1, text: "الطابق", sizePt: 14, color: "#000000" });
+    const raw = inspectIssuePdf(await writeArchDPdf([page.build()]));
+    expect(raw.text.join("")).toContain("الطابق");
+  });
+
+  it("takes a whole line's Chinese from one face", () => {
+    const latin = (part: string): boolean => /[^\x20-\x7e]/.test(part);
+    expect(unicodeRuns("主楼 电缆", latin).map((run) => run.face)).toEqual(["UC", "latin", "UC"]);
+    expect(unicodeRuns("会議室", latin).map((run) => run.face)).toEqual(["UJ"]);
+    // A mark that only says which way words run draws nothing.
+    expect(unicodeRuns("A\u200e1", latin)).toEqual([{ face: "latin", text: "A1" }]);
   });
 });

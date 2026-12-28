@@ -13,3 +13,22 @@ Both files are saved with every glyph padded to 4 bytes (FontTools
 which only hold even lengths, so an odd-length glyph cut the next one short and
 it drew blank (#694, Dec 6). `test/issue-pdf-unicode-694.test.ts` checks every
 embedded fallback glyph has a shape.
+
+## Every other script
+
+`Latin`, `Symbols2`, `Symbols`, `Math`, `Hebrew`, `Thai`, `Arabic`,
+`Devanagari` (all Noto Sans, OFL) and `CJK` (Droid Sans Fallback, Apache 2.0)
+are Survey's own export fonts (`src/assets/fonts` in the Survey repo, where
+`scripts/build-export-unicode-fonts.mjs` makes them and its README says why
+each one), compressed with zlib and given a coverage table here. A change goes
+into Survey first, then here.
+
+- A line with a Chinese or Korean letter that Noto Sans JP lacks takes all its
+  Chinese, Japanese and Korean letters from Droid Sans Fallback, so one word
+  never mixes two faces.
+- Hebrew, Thai, Arabic and Devanagari are shaped: their marks and dots are
+  glyphs of their own, put over the letter by `placedGlyphs` in
+  `pdf-unicode.ts`. Devanagari needs `regenerator-runtime`.
+- Arabic and Hebrew are ordered by bidi-js, from the left, as the desk's text is.
+- Still not covered: Armenian, Georgian, Khmer, Myanmar and other scripts. They
+  print "?" and the Issue window names them.

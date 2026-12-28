@@ -216,3 +216,46 @@ export const Emoji =
   "ETKLtWGHkFlsLzpBLrFu6ZF+q5LalWuMiTNrfC44O/FlaJU2K5GQRqs2JWkrz9nIh43jFcqI9f0wjqADSZyV87iCj/hjnB8OClAiNVKLerRim3E4wk4mijJc" +
   "xGWkkEYXrsFDBj5yxvk5C3r4jWhGC6jnH8AhMKN/FO04KadxBuekE/Tyb+AmbksvHuCRDGAQoxjDG7zFexmXSfkmGQmMk92KExjCMzzHS7wC9bITmJLP+AJP" +
   "qJH9bZzcO/Au51kz80GOMw3YhCaQScDuwXHQLzgFdg360A/6B8N4DeoFzBtQK5g2Ie6vEPdXyOxGO5L/hD9M4KsJT66Uaqz9C/6TNX8=";
+
+export const Latin =
+  "eNo90E8rhFEUx/HfJKyUlJKM5z7KjuEl2CgbZSdJZjHZWCmlFKaQP0legELKk2ymSRZWFoySRBMlCa/AJCkNz+Nb5+bWZ3M7955zftL/afAc5rEr1cxgFg" +
+  "tYwjo2vE3sYR9vqEi1PVJj1bQWcIYL7xI3Ulseq1KaFulvUBs0owVcBvQP+jGAQQxhGCPeqDfmjWMO/Bsc4wTnKKGMBzzhGe/4wCe+ENu6LocJTGEa7Oa2" +
+  "sA1ycOzhKiakPqRnuAgyCddMR5PpvDZdWZBb96uUYc6DPuxIEe+jK9ziDmXvHo9gviiRDjPmqBeTEjGpWicxsmHwmLzjxCQ/+FWqPo9lrKCAIk6VehHa/w" +
+  "CZIGBo";
+
+export const Symbols2 =
+  "eNo9039oTXEYx/HnIL/WRmMaVvbLvZur7C8SMcpkDDWt/OdPKVFYY834h7/8vtqUmCTShlHKz43WEm1jE/GPn61sLXedu3PPPdfMu+4nt17d+n7P+T7P83" +
+  "2eY/b/lyn5UiRLpAwr0SgtafmF8h0/zAruyiBicNMKczEfl6QL3YSYJ7myAAtRjBJEpF4aQPyiqPSiD78whBH8xqhZcQjlqDRbTK6hGchCNuaC+kLUFVqB" +
+  "1bIDu0GM0BlcwTXcRiueoQfEDH0zC3MN4SmYCs4PZyAP3EmYzXApNqNKtqEaNTiEqDSDewu347kZpVvJhFnpcemQ4TSuxCL0K0ItkWXg7MgB1OIimjCOib" +
+  "SqTvA/kUTKHKccp3EWl9EibzFuzqSv4LmsXThqTn8nBsB6v2vOgKEG7A/UmUOrnVgEZbgAzordQTs68AJ9eIcxc0YzMQt7sQ9taS7rLutujuRJAZZiudRJ" +
+  "gxDTvYqb0griuy+lS7rlNXrxHtTkjsgoqM8lRzdhTny65MgiCclaWYf1qMAmbMFWVMseaZDrck8eyCN5Ih3yCm/wWb7ITwxiCOQfT0gS9C9OL+N/zRmbLN" +
+  "MwE5mSjTlYgw2olO04jHpE0QTyHbuBwByPfa8RJ+WUnJOoNEub3Bdq9B7jqdATj/q8HjAnHrPmfQS98ajNi4G+eNTm/TEncRC1IL/EJ/BcYtgcnzn0MzAb" +
+  "G0Ge/k4wpz55+sy7Tx4+d+4zm3wOTpLnk6ukIi1gPaBvAe8FzGiwH8QMmLngCI7hBDgvuAXOCx6C7yRg3gK+o+CDOSnOSZ0Hd5Fi5lLUkUr+A9bDj4Y=";
+
+export const Symbols =
+  "eNo9zzErhVEYB/DnriJXkoXc671eXSkWRTJYlMlgMzEqg1IGSUpKLLdIISWbIl9APgGyS0kGq4E78qv35KlfPcP5n/M/Ef/TllSSUSaYZoElNrgoVF5545" +
+  "2PiOoiO+yyxz4HNDiJyMSydjroojvpoY9+HMrqDDHMGJvJNkccc8ptcs8jz7ygT/YZUdOn9hsx8FDIW/C/vDOpMcI4k0wxzzJb6J2fc8kVN9zxlHgnd/9g" +
+  "L1XWOYyo2+v9UfoKWimzwioNzriO0vcMs8wVfsqFplxz7Q8UrUKq";
+
+export const Math =
+  "eNpjYFCcwMCg9J+BQf0AEANpzdlQvACKF0PxDij+CsFa96D4MRA/BeJ3EKz9D4QBYJ8VPg==";
+
+export const Hebrew =
+  "eNpjYIADXihWgGJdKF4Awcz+EMw6EYiPA/EFIH4FxO+B+AtQCw8QCwDxKghWPQPBv2WB2AyILYDYBojtoNgBiB2B2BmIXYDYDYj9AebHGiI=";
+
+export const Thai =
+  "eNpjYIADXihWgGJdKF4AwUx7oPg6BDMzQ7EhBPMxArEVENsDcTTQCG4gBpqnIADBqmdAGACnXgk+";
+
+export const Arabic =
+  "eNo9zbEKgnAUxeErgRpRODdZ0BbW3NYT6KM0RKtvUOnU2N4juLm0BA2+iLvpvx/dSxe+4XDgXJH/TU2MBdZIsMUOd/MwlRqlyif6TiTIkIuEB5xxRYEb6O" +
+  "OxmSDCxqRqOVerl0r2qmO3q9GI9BeUeOJtWrA/8Hc44oQP3I836+G+s3sulw==";
+
+export const Devanagari =
+  "eNotzTEOgkAQQNHRbmNMDFBoXBMCWWhtqTyIBQcxwatY2nAAEo5gQWfLEahEK/nJTPGKX30R2YpKkSOYEhdcUeOGBg/TmreZ1bpXjnR3ET/ggy9+bDbgl+" +
+  "5MjAR7HOBxQmE6M6ksUuGlnmdUGPGX1VHgFm3sHQU=";
+
+export const CJK =
+  "eNo90s8rBGEcx/FnW1KKrFYhsSg/k9l5aksOuBBZIrVJxEXK2UnhQDkpcnGxJOXg6h9wkISLWELksImSJIWa9a75ZOrVzDw988zz/XwfY/6viC+/zRfiNV" +
+  "SIMIpQKmUoB3ND1aiVemlEM1yJSbt0Sa8kMIwRjGICM1jEEpZlFWtYl03Zlj0c4gjHOJVzuZCU3Mgd7vEgT5LGM17wijd5xwc+5VsyvkgDmoxxyM8JIhs5" +
+  "yEUJyM+pQCXIy+kA9TgboB5nC1/4hWdMlO+jzItGsWIMkRqXNVzydxl3GXcZdFtkHLOYlx2QjQ1KnoSlWKpAP20N6KdtlJi0Sjd6EJcBSQj/tnNYAD209M" +
+  "6e4Azkby9xhWu5BfmzlO/A18dzcteYfe4paiBi80OuXgHI0SNgj9o9i06wL28QQ2AfHmfKm8QUpo3JBDAGzlcmiUekTSDLSJ3E0f8HLPN/Vg==";

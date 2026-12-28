@@ -19,7 +19,7 @@ const FIELDS: readonly { field: TitleBlockTextField; label: string }[] = [
   { field: "site", label: "Site" },
   { field: "address", label: "Address" },
   { field: "drawingTitle", label: "Title" },
-  { field: "companyName", label: "Our company" },
+  { field: "companyName", label: "Company" },
   { field: "companyAddress", label: "Our address" },
   { field: "companyPhone", label: "Phone" },
   { field: "companySite", label: "Website" },

@@ -265,7 +265,9 @@ export function docRowHtml(plot: LandingPlot, input: DocRowInput): string {
   const pending = plot.remote !== undefined && !plot.remote.available;
   const label = damaged ? `${name}. ${String(plot.damage)}` : pending ? `${name}. ${FILE_PENDING}` : name;
   const on = look.selectMode ? look.checked : input.picked;
-  const note = damaged ? `<span class="ip-badge is-error">Damaged</span>` : pending ? `<span class="home-row-note">File pending</span>` : offlineBadgeHtml(plot);
+  // Under the name, where the count of Blocks goes: beside it, the badge left too little of the name to tell two apart.
+  const below = look.density !== "compact" && !look.project;
+  const note = damaged ? `<span class="${below ? "home-file-count" : "ip-badge"} is-error">Damaged</span>` : pending ? `<span class="home-row-note">File pending</span>` : offlineBadgeHtml(plot);
   return `
           <li class="home-row is-grid is-${look.density}${on ? " is-picked" : ""}" data-home-doc="${esc(plot.path)}">
             <button type="button" class="home-row-main home-doc-grid${damaged ? " is-damaged" : ""}" data-home-pick="${esc(plot.path)}" aria-pressed="${on}" aria-label="${esc(label)}">

@@ -69,6 +69,7 @@ export const FIGURE_WORDS: Readonly<Record<FigureId, string>> = {
 const EQUIPMENT_WORDS: Readonly<Record<string, string>> = {
   AMP: "equipment amplifier amp paging head end rack",
   PA: "equipment paging adapter pa interface head end",
+  PH: "equipment paging microphone mic station pa",
   PTP: "equipment radio bridge ptp point to point wireless link",
   WR: "equipment lens receiver rf wireless radio",
   SPC: "equipment lens solar panel charger power",
@@ -82,13 +83,16 @@ export type SearchHit =
   | { readonly kind: "block"; readonly id: string; readonly name: string; readonly detail: string; readonly score: number }
   | { readonly kind: "symbol"; readonly id: string; readonly name: string; readonly detail: string; readonly score: number };
 
+const BREAKS = /[\s,()./-]+/;
+
+/** Broken where the haystack is broken: "point-to-point" and "CB53-E", typed as they are printed, found nothing. */
 export function queryWords(query: string): string[] {
-  return query.toLowerCase().split(/\s+/).filter(Boolean);
+  return query.toLowerCase().split(BREAKS).filter(Boolean);
 }
 
 /** A typed word matches the start of a word in the haystack: "c" finds Camera, not Access panel. */
 export function hayHas(hay: string, word: string): boolean {
-  return hay.split(/[\s,()./-]+/).some((part) => part.startsWith(word));
+  return hay.split(BREAKS).some((part) => part.startsWith(word));
 }
 
 export function hayMatches(hay: string, words: readonly string[]): boolean {
@@ -117,11 +121,11 @@ export function matchScore(words: readonly string[], names: readonly string[], h
   if (words.length === 0) return 1;
   if (!hayMatches(hay, words)) return 0;
   const phrase = words.join(" ");
-  const lower = names.map((name) => name.toLowerCase());
+  const lower = names.map((name) => queryWords(name).join(" "));
   if (lower.some((name) => name === phrase)) return 100;
   if (lower.some((name) => name.startsWith(phrase))) return 60;
-  if (lower.some((name) => name.split(/[\s-]+/).some((part) => part.startsWith(words[0]!)))) return 40;
-  if (hay.split(/\s+/).some((part) => part === words[0])) return 25;
+  if (lower.some((name) => name.split(" ").some((part) => part.startsWith(words[0]!)))) return 40;
+  if (hay.split(BREAKS).some((part) => part === words[0])) return 25;
   return 10;
 }
 

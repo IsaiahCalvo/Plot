@@ -67,7 +67,7 @@ export function libraryHay(typical: Typical): string {
 
 /** The typed words, split where a model number breaks ("p3267-lve" is p3267 and lve), as the haystack splits. */
 export function libraryWords(query: string): string[] {
-  return queryWords(query).flatMap((word) => word.split(/[,()./-]+/)).filter(Boolean);
+  return queryWords(query);
 }
 
 /** The words under the library's Search field when nothing matches. */

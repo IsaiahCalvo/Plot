@@ -3,6 +3,7 @@ import { suiteState } from "../suite/suite-account.ts";
 import { archiveProject, createSharedProject, leaveSharedProject, listArchivedProjects, projectLimitWords, ProjectProblem, projectWords, readProjectEvents, readProjects, renameSharedProject, restoreProject } from "../suite/suite-projects.ts";
 import { readProjectCrossAppAssets, usesSurveyPdf, type CrossAppAsset, type TransferTarget } from "../suite/suite-transfer.ts";
 import { suiteAppOrigin } from "../suite/suite-config.ts";
+import { afterUndoWindow } from "../suite/undo-window.ts";
 import { isNightly } from "../document/nightly.ts";
 import { isUuid } from "../document/suite-link.ts";
 import { failureWords } from "../vendor/survey-feel/failureWords.js";
@@ -413,7 +414,7 @@ export async function moveArchivedProjects(ids: readonly string[], archive: bool
   return { done, note, failed };
 }
 
-/** Leave project: gone at once, and Undo until the 5 seconds are up; only then is he taken out. */
+/** Leave project: gone at once, and Undo until the 5 seconds are up or Plot closes; only then are they taken out. */
 function leave(project: HomeProject): void {
   if (!online()) {
     showHomeToast({ text: OFFLINE, kind: "error" });
@@ -422,16 +423,14 @@ function leave(project: HomeProject): void {
   leavingProjects.add(project.id);
   if (chosen()?.id === project.id) hooks.open(null);
   else hooks.paint();
-  let undone = false;
   const back = () => {
     leavingProjects.delete(project.id);
     hooks.paint();
   };
-  window.setTimeout(() => {
-    if (undone) return;
+  const stay = afterUndoWindow(() => {
     void leaveSharedProject(project.id).then(() => hooks.refresh(), (error: unknown) => trouble("Could not save that change", error)).finally(back);
   }, 5000);
-  showHomeToast({ text: `You left ${project.name}`, ms: 5000, action: { label: "Undo", run: () => { undone = true; back(); } } });
+  showHomeToast({ text: `You left ${project.name}`, ms: 5000, steady: true, action: { label: "Undo", run: () => { stay(); back(); } } });
 }
 
 function act(what: string, id: string): void {

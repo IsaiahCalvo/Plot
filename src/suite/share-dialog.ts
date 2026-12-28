@@ -1,7 +1,8 @@
+import { badInviteEmailsText, ownInviteEmailText, splitInviteEmails } from "../vendor/survey-feel/home/inviteSendSummary.js";
 import { homeDialogEsc as esc, openHomeDialog, type HomeDialog } from "../shell/home-dialog.ts";
 import { homeMenuPlace } from "../shell/home-menu-place.ts";
 import { homeSelectHtml, syncHomeSelects } from "../shell/home-select.ts";
-import { accessCountWords, accessRowsHtml, inviteBlocked, roleWord, sendWords, typedEmails, type AccessPerson, type AccessSort, type ProjectAccess, type SentInvite } from "./project-access.ts";
+import { accessCountWords, accessRowsHtml, inviteBlocked, roleWord, sendWords, type AccessPerson, type AccessSort, type ProjectAccess, type SentInvite } from "./project-access.ts";
 import { cleanProjectName, NEW_PROJECT, PROJECT_NAME_MAX, PROJECT_NAME_TAKEN, projectNameTaken } from "./send-dialog.ts";
 import { cancelProjectInvite, createSuiteProject, inviteToProject, inviteUrl, newProjectLink, readProjectAccess, removePerson, resendProjectInvite, setPersonRole, suiteState } from "./suite-account.ts";
 import type { ProjectInviteRole } from "./suite-invites.ts";
@@ -372,8 +373,9 @@ function showInviteDialog(project: SuiteProject, access: ProjectAccess | null, o
     }
   }));
   const submit = (): void => {
-    const list = typedEmails(emails.value);
-    if (!list.length) return say("Enter at least one valid email.", false);
+    const { emails: list, bad } = splitInviteEmails(emails.value);
+    const wrong = badInviteEmailsText(bad) || (list.length ? ownInviteEmailText(list, suiteState().email) : "Enter at least one valid email.");
+    if (wrong) return say(wrong, false);
     void work(async () => {
       const sent: SentInvite[] = [];
       for (const email of list) {

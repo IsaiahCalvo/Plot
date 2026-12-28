@@ -22,6 +22,7 @@ import { currentPasswordProblem, onlyNameSavedWords, savedWords } from "./passwo
 import { requestAccountDeletion } from "./account-deletion.ts";
 import { downloadMyData, saveZipFile, type ExportProgress } from "./account-export.ts";
 import { deviceJobsReader } from "./device-jobs.ts";
+import { leavingInit } from "./undo-window.ts";
 
 export type SuiteState = {
   /** False until the saved session has been read. */
@@ -59,7 +60,7 @@ const CALL_MS = 30_000;
 const fetchInTime: typeof fetch = (input, init) => {
   const url = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
   const small = /\/(rest|auth)\/v1\/|\/plot-job-file$/.test(url) && !init?.signal;
-  return fetch(input, small ? { ...init, signal: AbortSignal.timeout(CALL_MS) } : init);
+  return fetch(input, leavingInit(small ? { ...init, signal: AbortSignal.timeout(CALL_MS) } : init));
 };
 
 const NO_SIGNAL = /fetch|network|timed? ?out|abort/i;
@@ -523,12 +524,14 @@ async function listJobs() {
 
 /**
  * Read only the shared jobs again, in one small call: while a shared job is on screen, for a save another computer
- * sent (KAL-1016). A read that fails changes nothing; the next one or the next send says so.
+ * sent (KAL-1016). A read that finds no signal asks once more for everything, so the save dot stops saying "Synced"
+ * when the server is gone though the computer counts as online (Survey 2809).
  */
 export async function refreshJobs(): Promise<void> {
   if (!state.email || !state.online) return;
   const revision = accountRevision;
   const { data, error } = await listJobs();
+  if (error && NO_SIGNAL.test(error.message) && revision === accountRevision) return refreshSuite();
   if (error || revision !== accountRevision || !Array.isArray(data)) return;
   const listed = (data as Record<string, unknown>[]).flatMap((row) => readSuiteJob(row) ?? []);
   set({ jobs: listed.filter((job) => !job.archivedAt), archivedJobs: noJobStates ? undefined : listed.filter((job) => job.archivedAt) });
@@ -804,17 +807,29 @@ export async function uploadJobFile(jobId: string, revision: string, text: strin
   }
 }
 
+/** Plain words for a job file that didn't come down: nothing tries again by itself, so they say what to do. */
+export function openFileWords(reason: string, online = globalThis.navigator?.onLine !== false): string {
+  if (reason === "no_file") return "The computer that shared this job hasn't put its file online yet.";
+  if (reason === "not_signed_in") return "Sign in again.";
+  if (reason === "not_allowed") return "You can't open jobs in that Project. Ask its owner for access.";
+  if (reason === "full") return "Plot's online file space for this month is used up, so this file can't open on this computer yet.";
+  if (reason === "off") return "Plot's online file store isn't set up yet, so this file opens only on the computer that made it.";
+  return online
+    ? "Plot couldn't reach its online file store. Try again in a minute."
+    : "You're offline, and this computer has no copy of that file. Open it when you're back online.";
+}
+
 /** Fetch a shared job's file from Plot's file store. `key` names the save it holds (plotFileKey). */
 export async function downloadJobFile(jobId: string): Promise<{ text: string; key?: string } | { problem: string }> {
   try {
     const link = await fileCall({ op: "download", jobId });
     if (link.stored !== true || typeof link.url !== "string") {
-      return { problem: link.error === "no_file" ? "The computer that shared this job hasn't put its file online yet." : fileWords(String(link.reason ?? "unavailable")).problem };
+      return { problem: openFileWords(link.error === "no_file" ? "no_file" : String(link.reason ?? "unavailable")) };
     }
     const reply = await fetch(link.url);
-    if (!reply.ok) return { problem: fileWords("unavailable").problem };
+    if (!reply.ok) return { problem: openFileWords("unavailable") };
     return { text: await reply.text(), ...(typeof link.key === "string" ? { key: link.key } : {}) };
   } catch {
-    return { problem: fileWords("unavailable").problem };
+    return { problem: openFileWords("unavailable") };
   }
 }

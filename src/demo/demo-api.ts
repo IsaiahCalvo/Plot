@@ -12,6 +12,7 @@ import { jobTemplatesRoute, JobTemplateError, type JobTemplateStore } from "../d
 import { emptyNotesLibrary, NotesLibraryError, parseNotesLibrary } from "../document/notes-library.ts";
 import { parseSuiteLink } from "../document/suite-link.ts";
 import { walkIdsOf } from "../document/walk-record.ts";
+import { openFailure, openFailureTip } from "../document/file-errors.ts";
 import { parsePlotValue, serializePlot, type PlotDocument } from "../document/model.ts";
 import { collectReferencedBlobIds, extractBlobsFromJson, packDeduplicatedJson, unpackDeduplicatedJson } from "../document/blob-dedupe.ts";
 import { renderDraftPdf, renderIssuePdf, type PrintScope } from "../document/print.ts";
@@ -140,6 +141,34 @@ let storedRevs: string | null = null;
 let changed = new Set<string>();
 /** Jobs this tab can't read, such as one a newer Plot saved in another tab. They go back to storage as they are. */
 let unreadable: Store = {};
+/** Ones a backup took the place of, under their new names, until this tab has written them. */
+let setAside: Store = {};
+
+/** A job here that won't open: why, in words, and its newest backup that does open. Null when there is no such job. */
+function unopenable(path: string): { reason: string; backup: { file: string; savedAt: string } | null } | null {
+  if (!Object.hasOwn(unreadable, path)) return null;
+  let reason = "";
+  try {
+    parsePlotValue(unreadable[path]);
+    return null;
+  } catch (error) {
+    reason = openFailure(path.split("/")[1] ?? path, error);
+  }
+  const good = (readBackups()[path] ?? []).find((item) => {
+    try {
+      parsePlotValue(item.document);
+      return true;
+    } catch {
+      return false;
+    }
+  });
+  return { reason, backup: good ? { file: good.file, savedAt: good.savedAt } : null };
+}
+
+/** True when a job of this name is here, one that won't open too: a new job never takes its place. */
+function taken(store: Store, path: string): boolean {
+  return Boolean(store[path]) || Object.hasOwn(unreadable, path);
+}
 
 function readRevs(): Revs {
   // This tab saved last and has not written it yet: its memory is the newest copy.
@@ -277,6 +306,7 @@ async function takeOtherTabsSaves(): Promise<void> {
         delete store[path];
       }
     }
+    Object.assign(unreadable, setAside);
     for (const path of changed) {
       if (memory[path]) store[path] = memory[path]!;
       else delete store[path];
@@ -301,6 +331,7 @@ function putDown(): Promise<void> {
   try {
     for (const path of mine) delete unreadable[path];
     if (memory) writeDeduplicatedKeep(STORE_KEY, { ...unreadable, ...memory });
+    setAside = {};
   } catch {
     // Storage full or blocked: keep working from memory for this visit.
   }
@@ -467,7 +498,7 @@ function json(status: number, body: unknown): Response {
 }
 
 function folders(store: Store): string[] {
-  return [...new Set(Object.keys(store).map((p) => p.split("/")[0]!))].sort();
+  return [...new Set([...Object.keys(store), ...Object.keys(unreadable)].map((p) => p.split("/")[0]!))].sort();
 }
 
 /** The demo's job templates live in this browser, as its jobs do (job-template-api.ts). */
@@ -590,9 +621,20 @@ async function handle(url: string, init?: RequestInit): Promise<Response> {
       demoSizes.set(path, { key, bytes });
       return bytes;
     };
-    const plots = Object.keys(store).sort().map((path) => {
-      const document = store[path]!;
+    // One that won't open is listed with its reason, as the installed Plot lists it: it must never vanish without a word.
+    const plots = [...Object.keys(store), ...Object.keys(unreadable)].sort().map((path) => {
       const [jobFolder, name] = path.split("/");
+      const bad = store[path] ? null : unopenable(path);
+      if (bad) {
+        const text = JSON.stringify(unreadable[path]) ?? "";
+        const stamp = (unreadable[path] as { project?: { updatedAt?: unknown } } | null)?.project?.updatedAt;
+        return {
+          name, path, jobFolder, projectName: null, bytes: new TextEncoder().encode(text).length,
+          ...(typeof stamp === "string" ? { modifiedAt: stamp } : {}),
+          damage: openFailureTip(bad.reason, bad.backup !== null), backup: bad.backup,
+        };
+      }
+      const document = store[path]!;
       return {
         name, path, jobFolder, projectName: document.project.name, modifiedAt: document.project.updatedAt,
         // Home's Created column (KAL-907 round 4): when the job was made.
@@ -639,12 +681,14 @@ async function handle(url: string, init?: RequestInit): Promise<Response> {
   if (method === "POST" && url === "/api/plots/delete") {
     const b = await body(init);
     const target = String(b.path ?? "");
-    if (!target || !store[target]) {
+    if (!target || !taken(store, target)) {
       return json(404, { error: "That job is not saved in this browser." });
     }
     const { [target]: _goneBackups, ...nextBackups } = readBackups();
     failed.delete("jobs");
     failed.delete("backups");
+    delete unreadable[target];
+    delete setAside[target];
     putJobs({ [target]: null });
     try {
       writeDeduplicatedKeep(BACKUPS_KEY, nextBackups);
@@ -666,7 +710,7 @@ async function handle(url: string, init?: RequestInit): Promise<Response> {
     const fileName = named ? String(b.fileName).trim() : fileNameFor(document.project.name);
     const path = `${jobFolder}/${fileName}`;
     const revs = readRevs();
-    if ((!named || b.create === true) && store[path]) return json(409, { error: `${fileName} already exists in this job folder. Pick another name.`, code: "exists" });
+    if ((!named || b.create === true) && taken(store, path)) return json(409, { error: `${fileName} already exists in this job folder. Pick another name.`, code: "exists" });
     if (named && b.create !== true && typeof b.baseRevision === "string") {
       if (!store[path]) return json(409, { error: `${fileName} is no longer in the job folder. Someone moved, renamed or deleted it outside Plot.`, code: "missing" });
       if ((revs[path] ?? "seed") !== b.baseRevision) return json(409, { error: `${fileName} changed in another window since this one last saved.`, code: "stale" });
@@ -698,6 +742,8 @@ async function handle(url: string, init?: RequestInit): Promise<Response> {
     const b = await body(init);
     const document = store[String(b.path)];
     const revision = readRevs()[String(b.path)] ?? "seed";
+    const bad = document ? null : unopenable(String(b.path));
+    if (bad) return json(422, { error: bad.reason, code: "damaged", backup: bad.backup });
     if (document) noteLastOpen(b.path);
     return document ? json(200, { document, path: b.path, revision }) : json(404, { error: "That job is not saved in this browser. Open another, or make a New Document." });
   }
@@ -710,7 +756,7 @@ async function handle(url: string, init?: RequestInit): Promise<Response> {
     if (!store[from]) return json(409, { error: `${from.split("/")[1]} is not in this browser.`, code: "missing" });
     if (isLocked(store[from]!)) return lockedReply();
     if (typeof b.baseRevision === "string" && (revs[from] ?? "seed") !== b.baseRevision) return json(409, { error: "This job changed in another window since this one last saved.", code: "stale" });
-    if (to !== from && store[to]) return json(409, { error: `${to.split("/")[1]} already exists in this job folder. Pick another name.`, code: "exists" });
+    if (to !== from && taken(store, to)) return json(409, { error: `${to.split("/")[1]} already exists in this job folder. Pick another name.`, code: "exists" });
     const revision = nextRev();
     putJobs({ [from]: null, [to]: { document, revision } });
     return json(200, { document, path: to, revision });
@@ -725,8 +771,25 @@ async function handle(url: string, init?: RequestInit): Promise<Response> {
     if (!found) return json(404, { error: "That is not one of this job's backups" });
     if (isLocked(found.document)) return lockedReply();
     const revision = nextRev();
-    putJobs({ [String(b.path)]: { document: found.document, revision } });
-    return json(200, { document: found.document, path: b.path, revision });
+    const path = String(b.path);
+    let document: PlotDocument;
+    try {
+      document = parsePlotValue(found.document);
+    } catch (error) {
+      return json(422, { error: openFailure(path.split("/")[1] ?? path, error) });
+    }
+    // The job that wouldn't open is not thrown away: it stays in the list under a name of its own.
+    let keptAs: string | undefined;
+    if (Object.hasOwn(unreadable, path)) {
+      const base = path.replace(/\.plt$/i, "");
+      let kept = `${base} (won't open).plt`;
+      for (let n = 2; taken(store, kept); n += 1) kept = `${base} (won't open ${n}).plt`;
+      unreadable[kept] = setAside[kept] = unreadable[path]!;
+      keptAs = kept.split("/")[1]!.replace(/\.plt$/i, "");
+      delete unreadable[path];
+    }
+    putJobs({ [path]: { document, revision } });
+    return json(200, { document, path: b.path, revision, ...(keptAs ? { keptAs } : {}) });
   }
   if (method === "POST" && url === "/api/plots/issue") {
     const b = await body(init);

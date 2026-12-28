@@ -30,7 +30,9 @@ describe("offline save display", () => {
     expect(saveWord("saved", false)).toBe("Offline");
     online = true;
     expect(saveWord("saved", true)).toBe("Syncing");
-    expect(sharedSaveWord(true, false)).toBe("Synced");
+    expect(sharedSaveWord(true, true)).toBe("Synced");
+    // Synced or not, a server that can't be reached shows as Offline (Survey 2809).
+    expect(sharedSaveWord(true, false)).toBe("Offline");
     setHostedSaveWord(() => undefined);
   });
 

@@ -122,4 +122,43 @@ describe("two tabs, a job in each", () => {
     expect(shared.stores.keeps!.get(key)).toContain("From a newer Plot");
     expect(shared.stores.keeps!.get(key)).toContain("A again");
   });
+
+  it("a job that won't open is listed with its reason, opens from its backup, and is kept", async () => {
+    const shared = browser();
+    const tab = await openTab(shared, { "A/A.plt": newProjectDocument({ name: "A" }), "B/B.plt": newProjectDocument({ name: "B" }) });
+    const a = await tab("/api/plots/open", { path: "A/A.plt" });
+    const first = await save(tab, "A", named(a.document as PlotDocument, "A one"), a.revision);
+    await save(tab, "A", named(a.document as PlotDocument, "A two"), first.revision);
+    // Asking for the backups writes the ones still waiting.
+    expect((await tab("/api/plots/backups", { path: "A/A.plt" })).backups).toHaveLength(2);
+    await new Promise((done) => setTimeout(done, 20));
+    const key = "two-tabs.plots.v1";
+    const kept = JSON.parse(shared.stores.keeps!.get(key) as string) as Record<string, Record<string, unknown>>;
+    for (const path of ["A/A.plt", "B/B.plt"]) kept[path] = { ...kept[path], sections: 5 };
+    shared.stores.keeps!.set(key, JSON.stringify(kept));
+
+    const next = await openTab(shared, {});
+    type Row = { path: string; damage?: string; backup?: { file: string } | null };
+    const list = async (): Promise<Row[]> => ((await (await window.fetch("/api/plots")).json()) as { plots: Row[] }).plots;
+    const rows = await list();
+    expect(rows.map((row) => row.path)).toEqual(["A/A.plt", "B/B.plt"]);
+    expect(rows[0]!.damage).toMatch(/Plot can't open A\.plt.*Open the latest backup/);
+    expect(rows[1]!.damage).toMatch(/There is no backup/);
+
+    // Its name is taken, so a new job never lands on top of it.
+    expect((await next("/api/plots/save", { jobFolder: "B", fileName: "B.plt", document: a.document, create: true })).code).toBe("exists");
+
+    const refused = await next("/api/plots/open", { path: "A/A.plt" });
+    expect(refused.code).toBe("damaged");
+    const back = await next("/api/plots/restore-backup", { path: "A/A.plt", backup: (refused.backup as { file: string }).file });
+    expect((back.document as PlotDocument).project.name).toBe("A one");
+    expect(back.keptAs).toBe("A (won't open)");
+    expect((await list()).map((row) => row.path)).toEqual(["A/A (won't open).plt", "A/A.plt", "B/B.plt"]);
+
+    await next("/api/plots/delete", { path: "B/B.plt" });
+    await save(next, "A", back.document as PlotDocument, back.revision);
+    const third = await openTab(shared, {});
+    expect((await list()).map((row) => row.path)).toEqual(["A/A (won't open).plt", "A/A.plt"]);
+    expect(((await third("/api/plots/open", { path: "A/A.plt" })).document as PlotDocument).project.name).toBe("A one");
+  });
 });
