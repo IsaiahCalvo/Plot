@@ -8,7 +8,7 @@ import { closetLabel, closetPlanOf } from "./closets.ts";
 import { isFrontSheet } from "./front-sheets.ts";
 import { legendRows, legendSymbolRows } from "./front-data.ts";
 import { isRiserSheet, riserItemsForSheet } from "./riser/riser-sheets.ts";
-import { diagramModel, isSystemDiagramSheet } from "./system-page/diagram-sheets.ts";
+import { diagramOnSheet, isSystemDiagramSheet } from "./system-page/diagram-sheets.ts";
 import { isPhotoSheet, photoCardsOnSheet } from "./photo-page/photo-sheets.ts";
 import type { DiagramHost, DiagramNode } from "./system-page/diagram-model.ts";
 import { buildRiserModel } from "./riser/riser-model.ts";
@@ -180,8 +180,8 @@ function riserSources(doc: PlotDocument, sheet: Sheet): PageSources {
   ], "Double-click a closet to change it, or a cable run to select its Blocks.");
 }
 
-function diagramSources(doc: PlotDocument): PageSources {
-  const model = diagramModel(doc as unknown as DiagramHost);
+function diagramSources(doc: PlotDocument, sheet: Sheet): PageSources {
+  const model = diagramOnSheet(doc as unknown as DiagramHost, sheet);
   const ids = (nodes: readonly DiagramNode[]): string[] => nodes.flatMap((node) => [...node.deviceIds, ...ids(node.children)]);
   const all = [...model.above, ...model.below, ...model.apart];
   const devices = placedCount(doc, new Set(ids(all)));
@@ -317,7 +317,7 @@ export function pageSources(doc: PlotDocument, sheet: Sheet): PageSources {
     case "riser":
       return riserSources(doc, sheet);
     case "systemDiagram":
-      return diagramSources(doc);
+      return diagramSources(doc, sheet);
     case "photos":
       return made("photos", "Plot lays out this page from the photos on the Blocks.", [
         { label: "Photos", words: plural(photoCardsOnSheet(doc, sheet).length, "Block photo") },

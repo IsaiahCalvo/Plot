@@ -128,6 +128,36 @@ export function diagramItems(model: DiagramModel, style: SymbolStyle, viewW: num
   return stretch < 1.05 ? spread.items : layOut(model, style, viewW, viewH, size, true, stretch, legendSize(size), wordSize(size)).items;
 }
 
+const wanWidth = (model: DiagramModel): number => (model.cloud.length > 0 && model.cellular !== true ? D.wan : 0);
+
+/** The width the columns share, in u: the frame less its margins, the WAN, the bar's ends and the gap before what stands apart. */
+const roomAcross = (model: DiagramModel, frameW: number): number => frameW - D.margin * 2 - wanWidth(model) - 40 - (model.apart.length > 0 ? 40 : 0);
+
+/** What stands across the page, in columns. */
+export function acrossOf(model: DiagramModel) {
+  const tiedPair = (a: DiagramNode, b: DiagramNode): boolean => model.ties.some((tie) => (tie.from === a.key && tie.to === b.key) || (tie.from === b.key && tie.to === a.key));
+  // Two tied nodes with one column each stand a column apart, so the tie's words fit between them.
+  const gapBefore = (nodes: readonly DiagramNode[], index: number): number => (index > 0 && tiedPair(nodes[index - 1]!, nodes[index]!) && leavesOf(nodes[index - 1]!) + leavesOf(nodes[index]!) < 4 ? 1 : 0);
+  const slotsOf = (nodes: readonly DiagramNode[]): number => nodes.reduce((sum, node, index) => sum + gapBefore(nodes, index) + leavesOf(node), 0);
+  // Another trade's gear at the row's end stands past the bar: it is not on this network.
+  const lastOn = model.below.reduce((last, node, index) => (node.bar === false ? last : index), -1);
+  const onBar = model.below.slice(0, lastOn + 1);
+  const past = model.below.slice(lastOn + 1);
+  const under = slotsOf(onBar);
+  // Two or more outside ends of the last node on the bar stand one over the other past the bar's end, each on its own run.
+  const hub = onBar.at(-1);
+  const stacked = past.length > 1 && !!hub && past.every((node) => node.children.length === 0 && tiedPair(hub, node));
+  const pastSlots = stacked ? 2 : slotsOf(model.below) - under;
+  const slots = Math.max(under, model.above.length, 2);
+  const apartLeaves = slotsOf(model.apart);
+  return { gapBefore, onBar, past, lastOn, under, stacked, pastSlots, slots, apartLeaves, columns: slots + pastSlots + apartLeaves };
+}
+
+/** How many columns a page this size holds with its symbols at their closest. */
+export function columnsThatFit(model: DiagramModel, viewW: number, viewH: number): number {
+  return Math.floor(roomAcross(model, viewW / unitsFor(viewW, viewH).k) / D.minPitch);
+}
+
 function layOut(
   model: DiagramModel,
   style: SymbolStyle,
@@ -158,11 +188,15 @@ function layOut(
     const lines: string[] = [];
     let line = "";
     for (const word of value.split(/\s+/).filter(Boolean)) {
-      const next = line ? `${line} ${word}` : word;
-      if (line && widthU(next, bold) > maxU) {
-        lines.push(line);
-        line = word;
-      } else line = next;
+      // A word wider than its column breaks at its hyphens: "Point-to-Point Radio" ran into the group beside it.
+      const parts = widthU(word, bold) > maxU ? word.split(/(?<=-)/) : [word];
+      parts.forEach((part, index) => {
+        const next = line ? `${line}${index > 0 ? "" : " "}${part}` : part;
+        if (line && widthU(next, bold) > maxU) {
+          lines.push(line);
+          line = part;
+        } else line = next;
+      });
     }
     if (line) lines.push(line);
     return lines;
@@ -201,26 +235,13 @@ function layOut(
   // Across: the WAN, the bar over its nodes, then the systems that stand apart from the network.
   const frameW = viewW / k;
   const frameH = viewH / k;
-  const tiedPair = (a: DiagramNode, b: DiagramNode): boolean => model.ties.some((tie) => (tie.from === a.key && tie.to === b.key) || (tie.from === b.key && tie.to === a.key));
-  // Two tied nodes with one column each stand a column apart, so the tie's words fit between them.
-  const gapBefore = (nodes: readonly DiagramNode[], index: number): number => (index > 0 && tiedPair(nodes[index - 1]!, nodes[index]!) && leavesOf(nodes[index - 1]!) + leavesOf(nodes[index]!) < 4 ? 1 : 0);
-  const slotsOf = (nodes: readonly DiagramNode[]): number => nodes.reduce((sum, node, index) => sum + gapBefore(nodes, index) + leavesOf(node), 0);
-  // Another trade's gear at the row's end stands past the bar: it is not on this network.
-  const lastOn = model.below.reduce((last, node, index) => (node.bar === false ? last : index), -1);
-  const onBar = model.below.slice(0, lastOn + 1);
-  const past = model.below.slice(lastOn + 1);
-  const under = slotsOf(onBar);
-  // Two or more outside ends of the last node on the bar stand one over the other past the bar's end, each on its own run.
-  const hub = onBar.at(-1);
-  const stacked = past.length > 1 && !!hub && past.every((node) => node.children.length === 0 && tiedPair(hub, node));
-  const pastSlots = stacked ? 2 : slotsOf(model.below) - under;
-  const slots = Math.max(under, model.above.length, 2);
-  const apartLeaves = slotsOf(model.apart);
+  const { gapBefore, onBar, past, lastOn, under, stacked, pastSlots, slots, apartLeaves } = acrossOf(model);
   const cellular = model.cellular === true;
-  const wanW = model.cloud.length > 0 && !cellular ? D.wan : 0;
+  const wanW = wanWidth(model);
   const apartGap = apartLeaves > 0 ? 40 : 0;
-  const room = frameW - D.margin * 2 - wanW - 40 - apartGap;
-  const pitch = Math.max(D.minPitch, Math.min(spread ? MAX_PITCH : D.pitch, room / (slots + pastSlots + apartLeaves)));
+  const room = roomAcross(model, frameW);
+  // One panel with more kinds of gear than a page has columns (diagram-pages.ts splits only between groups) stands them closer.
+  const pitch = Math.max(Math.min(D.minPitch, room / (slots + pastSlots + apartLeaves)), Math.min(spread ? MAX_PITCH : D.pitch, room / (slots + pastSlots + apartLeaves)));
   // SEC-D01's bar runs most of the way across its sheet whatever stands on it.
   const barSlots = spread ? Math.max(slots, Math.min(room - pastSlots * pitch - apartLeaves * pitch, 0.74 * frameW) / pitch - 40 / pitch) : slots;
   const barW = barSlots * pitch + 40;

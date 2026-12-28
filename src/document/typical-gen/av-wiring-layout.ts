@@ -101,6 +101,7 @@ export function planAvWiring(spec: TypicalSpec, left: number): AvPlan {
   };
   const all = avDevices(spec);
   const outletJacks = new Set(lines.filter((l) => l.outlet).flatMap((l) => l.drops.map((d) => `${d.part}.${d.lands[0]}`)));
+  const placed = new Map<string, AvSlot>();
   const devices: AvSlot[] = all.map((part, i) => {
     if (i > 0) x += rackOf(spec, part) && rackOf(spec, part) === rackOf(spec, all[i - 1]!) ? RACK_GAP : GAP;
     const terminals = shown(spec, part);
@@ -141,6 +142,19 @@ export function planAvWiring(spec: TypicalSpec, left: number): AvPlan {
     const slot: AvSlot = { part, terminals, box: { x, y: 0, w, h: SE.deviceH }, pins, jacks };
     if (part.showAllTerminals) slot.wired = usedBy(spec, part.id);
     x += w;
+    // Two boxes whose printed names run past them side by side stand far enough apart for both.
+    const named = (q: PartSpec) => Math.max(0, ...(q.nameLines ?? []).map((s) => textWidth(s, TEXT.name)));
+    const before = all[i - 1];
+    const prev = before && placed.get(before.id);
+    if (prev) {
+      const clash = prev.box.x + prev.box.w / 2 + named(before) / 2 + pt(5) - (slot.box.x + w / 2 - named(part) / 2);
+      if (named(before) && named(part) && clash > 0) {
+        slot.box.x += clash;
+        for (const m of [pins, jacks]) for (const [t, at] of m) m.set(t, at + clash);
+        x += clash;
+      }
+    }
+    placed.set(part.id, slot);
     return slot;
   });
   return { devices, width: x + pt(60) };

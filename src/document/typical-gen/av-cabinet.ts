@@ -47,8 +47,10 @@ function board(b: Board, x: number, y: number, keys: Map<string, number>): Prim[
   const wide = textWidth(b.words, fs, { font: "arial", italic: !b.part });
   const turned = wide > room - pt(3) && wide <= h - pt(3) && !k;
   if (turned) out.push({ t: "text", x: x + w / 2 + pt(fs) * 0.35, y: y + h / 2, s: b.words, size: fs, rot: -90, anchor: "middle", font: "arial", italic: !b.part, tag: `board:${b.part?.id ?? b.words}` });
+  // Words wider than the room beside their number go under the board, not over its edge and the number.
+  else if (k && wide > room) out.push({ t: "text", x: x + w / 2, y: y + h + pt(fs) + pt(1), s: b.words, size: fs, anchor: "middle", italic: !b.part, tag: `board:${b.part?.id ?? b.words}` });
   else out.push({ t: "text", x: x + room / 2, y: y + h / 2 + pt(fs) * 0.35, s: b.words, size: fs, anchor: "middle", italic: !b.part, tag: `board:${b.part?.id ?? b.words}` });
-  if (k) out.push(...keyAt(x + w - r - pt(2), y + h / 2, k));
+  if (k) out.push(...keyAt(wide > room ? x + w / 2 : x + w - r - pt(2), y + h / 2, k));
   return out;
 }
 

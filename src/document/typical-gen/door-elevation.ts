@@ -1,4 +1,4 @@
-import { TEXT, WEIGHT, pt, type Box, type Prim } from "./geometry.ts";
+import { TEXT, WEIGHT, pt, textWidth, type Box, type Prim } from "./geometry.ts";
 import { placeSymbol } from "./symbols/index.ts";
 import { BUBBLE_R, JB_HALF, elevScale, bubble, doorView, drawCeiling, drawDoor, edges, hiddenBox, leafBox, leafOf, partX, px, py, type DoorView } from "./door-view.ts";
 import { fedThrough, isWired, keyNumbers } from "./parts.ts";
@@ -58,6 +58,7 @@ export function doorElevations(spec: TypicalSpec, ctx: DoorContext, aff: Record<
     prims.push(...drawViewParts(spec, v, aff, keys));
     prims.push(...viewCaption(v));
   }
+  for (const p of prims) if (p.t === "text" && p.tag === "conduitCallout") clearCallout(p, prims);
   const cy = py(views[0]!, ctx.ceilingIn);
   // SE-011: Calibri italic, ending 1.97 pt before the ceiling line, baseline 1.51 pt under it.
   if (!ctx.noCeiling) prims.push({ t: "text", x: views[0]!.x0 - pt(1.97), y: cy + pt(1.51), s: "Ceiling", size: TEXT.body, italic: true, anchor: "end", tag: "ceilingLabel" });
@@ -163,6 +164,29 @@ function drawViewParts(spec: TypicalSpec, v: DoorView, aff: Record<string, numbe
     if (p.dimension) out.push(...heightDimension(v, x, y, aff[p.id]!, p.elevation?.dim));
   }
   return out;
+}
+
+/**
+ * The words of a conduit callout stand right of their leader (SE-011). Where the
+ * next view's conduit runs through that spot, they sit over the leader's end
+ * instead, between the two views.
+ */
+function clearCallout(words: Extract<Prim, { t: "text" }>, prims: Prim[]): void {
+  if (words.anchor === "end") return;
+  const w = textWidth(words.s, words.size, { font: words.font });
+  const crossed = prims.some(
+    (p) =>
+      p.t === "poly" &&
+      p.tag === "conduit" &&
+      p.pts.some(([bx, by], i) => {
+        const [ax, ay] = p.pts[i - 1] ?? [bx, by];
+        return Math.max(ax, bx) > words.x - pt(1) && Math.min(ax, bx) < words.x + w + pt(1) && Math.max(ay, by) > words.y - pt(5) && Math.min(ay, by) < words.y + pt(1);
+      }),
+  );
+  if (!crossed) return;
+  words.x -= pt(2);
+  words.y -= pt(2.75);
+  words.anchor = "end";
 }
 
 /**

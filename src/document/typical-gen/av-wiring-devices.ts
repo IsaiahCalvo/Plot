@@ -49,13 +49,20 @@ const isSpeaker = (p: PartSpec) => p.kind === "speaker" || p.kind === "horn";
 function stripNames(slot: AvSlot, top: number): Prim[] {
   const ts = named(slot);
   const out: Prim[] = [];
+  let end = -Infinity;
   ts.forEach((t, k) => {
     if (!t.strip) return;
     let e = k;
     while (e + 1 < ts.length && !ts[e + 1]!.strip && !ts[e + 1]!.blockStart) e++;
-    const x = (slot.pins.get(t.name)! + slot.pins.get(ts[e]!.name)!) / 2;
-    // The AUX CONTACT name goes under the relay drawn below its screws, which are wired down to it.
+    // Centred under its screws, but never past the box's edge.
+    const half = textWidth(t.strip, TEXT.body, { font: "arial" }) / 2 + pt(2);
+    const mid = (slot.pins.get(t.name)! + slot.pins.get(ts[e]!.name)!) / 2;
+    const own = 2 * half > slot.box.w ? slot.box.x + slot.box.w / 2 : Math.min(Math.max(mid, slot.box.x + half), slot.box.x + slot.box.w - half);
+    // Two strip names on one line keep a gap between them.
     const under = t.name === "NC" && hasRelay(slot) ? ART_GAP + RELAY_H : 0;
+    const x = under ? own : Math.max(own, end + half);
+    if (!under) end = x + half;
+    // The AUX CONTACT name goes under the relay drawn below its screws, which are wired down to it.
     out.push({ t: "text", x, y: top + namesDepth(slot) + pt(6) + under, s: t.strip, size: TEXT.body, anchor: "middle", font: "arial", tag: "stripName" });
   });
   return out;

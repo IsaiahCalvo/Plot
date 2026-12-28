@@ -1,4 +1,4 @@
-import { TEXT, WEIGHT, pt, type Box, type Prim } from "./geometry.ts";
+import { TEXT, WEIGHT, pt, textWidth, type Box, type Prim } from "./geometry.ts";
 import { SE } from "./se011.ts";
 import { PLUG } from "./symbols.ts";
 import type { Pen, WiringOut } from "./wiring.ts";
@@ -142,8 +142,11 @@ export function finish(spec: TypicalSpec, plan: AvPlan, spans: Span[], ports: Ma
   if (spec.labelLegend && labelXs.length) {
     const first = Math.min(...labelXs);
     const n = spec.labelLegend.length;
+    // Words longer than a short label's box start lower, so they end under a cable running over the box.
+    const tall = Math.max(...spec.labelLegend.map((w) => textWidth(w, TEXT.body, { font: "arial", italic: true })));
+    const over = spans.some((q) => q.kind === "link" && !!q.cable.label) ? Math.max(0, tall + pt(1.5) - (labelBottom - b.labelTop + SE.labelGap)) : 0;
     spec.labelLegend.forEach((s, i) =>
-      pen.prims.push({ t: "text", x: first - SE.labelW / 2 - pt(3.72) - (n - 1 - i) * SE.legendLine, y: labelBottom, s, size: TEXT.body, rot: -90, italic: true, font: "arial", tag: "legend" }),
+      pen.prims.push({ t: "text", x: first - SE.labelW / 2 - pt(3.72) - (n - 1 - i) * SE.legendLine, y: labelBottom + over, s, size: TEXT.body, rot: -90, italic: true, font: "arial", tag: "legend" }),
     );
   }
   pen.prims.push(...labels);
