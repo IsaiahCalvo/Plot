@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { allCommands, exactShortName, registerCommand, searchCommands } from "../src/shell/command-registry.ts";
+import { allCommands, exactShortName, registerCommand, searchCommands, spaceRuns } from "../src/shell/command-registry.ts";
 import { armTool } from "../src/shell/contracts.ts";
 import { installMenuCommands } from "../src/sheet/menu-commands.ts";
 import { describeStyleEdit } from "../src/shell/fill-style-bind.ts";
@@ -16,6 +16,17 @@ describe("UI audit 10: search", () => {
     expect(exactShortName("cable")).toBeUndefined();
     expect(exactShortName("")).toBeUndefined();
     release();
+  });
+
+  it("lets Space type on when the short name starts a longer name (KAL-1016)", () => {
+    let canSwap = true;
+    registerCommand({ id: "test:swap", label: "Find and swap", icon: "search", alias: "SWAP", run: () => {} });
+    expect(spaceRuns("swap")?.id).toBe("test:swap");
+    registerCommand({ id: "test:swap-plan", label: "Swap floor plan", icon: "image", run: () => {}, enabled: () => canSwap });
+    expect(spaceRuns("Swap")).toBeUndefined();
+    canSwap = false;
+    expect(spaceRuns("swap")?.id).toBe("test:swap");
+    expect(exactShortName("swap")?.id).toBe("test:swap");
   });
 
   it("finds two-word actions word by word", () => {

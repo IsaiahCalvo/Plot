@@ -1,6 +1,6 @@
 import { chromeState, setChromeState, openLeftPanel } from "./chrome-state.ts";
 import { icon } from "./icons.ts";
-import { commandById, exactShortName, runCommand, searchCommands, type Command } from "./command-registry.ts";
+import { commandById, spaceRuns, runCommand, searchCommands, type Command } from "./command-registry.ts";
 import { activeTool, paintsSoFar, repaintApp } from "./contracts.ts";
 import { recentCommandIds, rememberCommand, RECENT_SHOWN, stepRecent } from "./command-history.ts";
 import { quickInsertHits, searchHost, type InsertHit } from "../sheet/block-search.ts";
@@ -296,11 +296,11 @@ function onKey(event: KeyboardEvent): void {
     event.preventDefault();
     event.stopPropagation();
     runActive();
-  } else if (event.key === " " && tab === "actions" && line.active === 0 && field.selectionStart === field.value.length && exactShortName(line.query)) {
+  } else if (event.key === " " && tab === "actions" && line.active === 0 && field.selectionStart === field.value.length && spaceRuns(line.query)) {
     // Space after a short name runs it ("L" then Space is Line); any other Space types.
     event.preventDefault();
     event.stopPropagation();
-    const command = exactShortName(line.query);
+    const command = spaceRuns(line.query);
     if (command) runPicked(command);
   } else if (event.key === "Tab") {
     event.preventDefault();
