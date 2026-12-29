@@ -224,4 +224,47 @@ describe("KAL-1016: views, the Highlighter and the first press", () => {
     await expect.poll(texts).toBe(before + 1);
     await page.context().close();
   }, 120_000);
+
+  it("a quick Pen, Highlighter or Eraser stroke ends where the pen lifts, past the last move told; a tap stays a tap", async () => {
+    const page = await open();
+    const cdp = await page.context().newCDPSession(page);
+    const pen = (type: "mouseMoved" | "mousePressed" | "mouseReleased", x: number, y: number, down = true) =>
+      cdp.send("Input.dispatchMouseEvent", { type, x, y, button: "left", buttons: down ? 1 : 0, clickCount: 1, pointerType: "pen" });
+    /** Two moves, then a lift further along that no move told of. */
+    const flick = async (from: [number, number], to: [number, number]) => {
+      const part = (share: number) => [from[0] + (to[0] - from[0]) * share, from[1] + (to[1] - from[1]) * share] as const;
+      await pen("mouseMoved", ...from, false);
+      await pen("mousePressed", ...from);
+      await pen("mouseMoved", ...part(0.25));
+      await pen("mouseMoved", ...part(0.5));
+      await pen("mouseReleased", ...to, false);
+      await page.waitForTimeout(500);
+    };
+    const marks = () => page.evaluate(() => [...document.querySelectorAll<SVGGElement>("[data-desk] .shape-layer:not([data-highlight-layer]) [data-shape-id]")].map((mark) => mark.querySelector("path")!.getBoundingClientRect().width));
+    await page.keyboard.press("p");
+    await flick([500, 400], [700, 402]);
+    const line = await marks();
+    expect(line).toHaveLength(1);
+    expect(line[0]).toBeGreaterThan(195);
+    await page.keyboard.press("Escape");
+    await page.keyboard.press("h");
+    await flick([500, 460], [700, 462]);
+    expect((await marks()).at(-1)).toBeGreaterThan(195);
+    await page.keyboard.press("Escape");
+    // The Eraser comes down on the Pen line only with the lift.
+    await page.keyboard.press("e");
+    const before = await page.evaluate(() => document.querySelector("[data-desk] .shape-layer")!.innerHTML);
+    await flick([600, 330], [600, 401]);
+    expect(await page.evaluate(() => document.querySelector("[data-desk] .shape-layer")!.innerHTML)).not.toBe(before);
+    // A tap whose lift slips without a move draws no line.
+    await page.keyboard.press("Escape");
+    await page.keyboard.press("p");
+    const had = (await marks()).length;
+    await pen("mouseMoved", 500, 520, false);
+    await pen("mousePressed", 500, 520);
+    await pen("mouseReleased", 508, 524, false);
+    await page.waitForTimeout(400);
+    expect(await marks()).toHaveLength(had);
+    await page.context().close();
+  }, 120_000);
 });
