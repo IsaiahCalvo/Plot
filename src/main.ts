@@ -180,7 +180,7 @@ import { installWebMcp } from "./agent/webmcp.ts";
 import { browserToolExecutor } from "./agent/browser-tools.ts";
 import { currentLibrary, loadLibrary } from "./sheet/typicals-library-client.ts";
 import { kvjobZip, withoutSentMarks } from "./document/kvjob.ts";
-import { acceptActions, fieldSuggestions, plotReturnJobId, readFieldPackage, sameSuggestions, type FieldSuggestion } from "./document/field-changes.ts";
+import { acceptActions, fieldChangesIn, fieldSuggestions, plotReturnJobId, readFieldPackage, sameSuggestions, type FieldSuggestion } from "./document/field-changes.ts";
 import { walkPageTurns } from "./document/walk-page.ts";
 import { openFieldReview } from "./sheet/field-review.ts";
 import { packPdf } from "./document/pdf-pack.ts";
@@ -2800,10 +2800,7 @@ async function importHomePackage(file: File, sent?: { transfer: NonNullable<type
     // and a walk sent again on the document it made.
     if (!sent || sent.transfer.projectId === null) {
       const finish = () => { if (sent && pendingTransfer === sent.transfer) finishWalkTransfer(); };
-      if (await openPlotReturn(walk, bytes, isCurrent)) {
-        finish();
-        return;
-      }
+      if (await openPlotReturn(walk, bytes, isCurrent, finish)) return;
       // Done with only once its changes are saved: canceled, or not saved, a reload offers the walk again.
       if (await openSameWalk(walk, isCurrent, finish)) return;
     }
@@ -2850,8 +2847,9 @@ async function importHomePackage(file: File, sent?: { transfer: NonNullable<type
  * A Plot job that Survey sent back, opened from Home: its changes belong on the job it came from, so Plot opens that
  * one and lists them there. As a new document its printed pages came in as plans, a title block inside each (#882).
  */
-async function openPlotReturn(walk: WalkFile, bytes: Uint8Array, isCurrent: () => boolean): Promise<boolean> {
-  const jobId = plotReturnJobId(readFieldPackage(bytes));
+async function openPlotReturn(walk: WalkFile, bytes: Uint8Array, isCurrent: () => boolean, finish: () => void): Promise<boolean> {
+  const changes = fieldChangesIn(bytes);
+  const jobId = plotReturnJobId(readFieldPackage(changes));
   if (!jobId) return false;
   const listed = await api<PlotsResponse>("/api/plots");
   if (!isCurrent()) return true;
@@ -2862,7 +2860,8 @@ async function openPlotReturn(walk: WalkFile, bytes: Uint8Array, isCurrent: () =
   if (!match && (walk.pkg.pages ?? []).some((page) => page.file && walk.files[page.file])) return false;
   if (!match) throw new Error("This file holds Survey's changes to a Plot document that is not on this device. Copy that document here, then import the file again.");
   await openExisting(match.path);
-  if (state.openPath === match.path) await reviewFieldPackage(bytes, "Survey");
+  // Done with only once its changes are saved: canceled, a reload offers them again.
+  if (state.openPath === match.path) await reviewFieldPackage(changes, "Survey", { beforeSave: async () => {}, onSaved: finish });
   return true;
 }
 
@@ -8723,7 +8722,7 @@ async function importFieldChanges(): Promise<void> {
   if (!file || !state.document) return;
   try {
     const bytes = new Uint8Array(await file.arrayBuffer());
-    await reviewFieldPackage(bytes, file.name);
+    await reviewFieldPackage(fieldChangesIn(bytes), file.name);
   } catch (error) {
     setStatus(failureWords("Couldn't open that file", error), "error");
   }
@@ -9002,6 +9001,9 @@ async function reviewWalkTransfer(): Promise<void> {
     const { bytes, warnings } = downloaded ? { bytes: downloaded.bytes, warnings: [] } : await fetchWalkTransfer(transfer, session.access_token);
     const walk = readWalkFile(bytes, downloaded?.sourceApp);
     if (!staysPending() || state.document) return;
+    // A drawing of a Plot job sent into another Project: what the field changed belongs on the job this device has.
+    if (!match && downloaded?.sourceApp === "survey"
+      && await openPlotReturn(walk, bytes, () => staysPending() && !state.document, finishWalkTransfer)) return;
     if (match) {
       await openExisting(match.path);
       const before = state.document as PlotDocument | null;

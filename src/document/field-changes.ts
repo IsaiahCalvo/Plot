@@ -108,6 +108,16 @@ export function readFieldPackage(bytes: Uint8Array): FieldPackage {
   return { ...pkg, files };
 }
 
+/** Where a Survey drawing sent on its own keeps what the field changed in the Plot job it came from (KAL-1055). */
+const FIELD_CHANGES_FILE = "field-changes.kvjob";
+
+/** The file that says what the field changed: the one inside a Survey drawing sent on its own, else the file itself. */
+export function fieldChangesIn(bytes: Uint8Array): Uint8Array {
+  const pkg = readFieldPackage(bytes);
+  const inside = pkg.sourceApp === "survey" ? pkg.files?.[FIELD_CHANGES_FILE] : undefined;
+  return inside ? Uint8Array.from(inside) : bytes;
+}
+
 /** The Plot job a package Survey wrote belongs to, or undefined for a job that did not start in Plot. */
 export function plotReturnJobId(pkg: FieldPackage | null | undefined): string | undefined {
   return pkg?.sourceApp === "survey" && pkg.job?.source?.app === "plot" ? clean(pkg.job.suiteJobId) || undefined : undefined;

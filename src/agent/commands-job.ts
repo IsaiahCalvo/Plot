@@ -56,7 +56,7 @@ import { journalTimeline } from "./journal.ts";
 import { issueFindings, issueWarnings } from "./issue-warnings.ts";
 import { settleNotesForIssue } from "./notes-settle-cli.ts";
 import { kvjobZip, withoutSentMarks } from "../document/kvjob.ts";
-import { acceptActions, fieldSuggestions, fieldSummaryLine, readFieldPackage } from "../document/field-changes.ts";
+import { acceptActions, fieldSuggestions, fieldSummaryLine, fieldChangesIn, readFieldPackage } from "../document/field-changes.ts";
 import { planWalkImport, readWalkFile, walkCategoryWords } from "../document/walk-import.ts";
 import { walkPageTurns } from "../document/walk-page.ts";
 import { builtinTypicalsLibrary } from "../document/typicals-builtin.ts";
@@ -222,7 +222,7 @@ export const JOB_COMMANDS: Command[] = [
       const ref = arg(args, 1, "the job file Survey sent back (.kvjob)");
       const file = path.isAbsolute(ref) ? ref : resolveUnderRoot(ctx.root, ref);
       const bytes = new Uint8Array(readFileSync(file));
-      const pkg = readFieldPackage(bytes);
+      const pkg = readFieldPackage(fieldChangesIn(bytes));
       const accept = flag(args, "accept");
       const picks: Record<string, string> = {};
       for (const pair of flags(args, "pick")) {
