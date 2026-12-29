@@ -7,6 +7,9 @@ import type { TypicalSpec } from "./typical-gen/types.ts";
 import { typicalWiring } from "./typical-gen-input.ts";
 import { keyNumbers } from "./typical-gen/parts.ts";
 import type { Typical } from "./typicals.ts";
+import { tapList, tapWords } from "./part-ratings.ts";
+import { withKnown } from "./part-ratings-known.ts";
+import { sameTap } from "./systems/speaker-taps.ts";
 import { wattsText } from "./systems/tap-text.ts";
 import { withAmpModelWords } from "./systems/amp-words.ts";
 import { isVolumeControl, pagingZones, tapLineV, zoneKey, zoneLineV } from "./systems/paging-zones.ts";
@@ -87,8 +90,9 @@ export function withPagingSpeakerJob(host: Host, typical: Typical): Typical {
   const wiring = typicalWiring(typical);
   const tieIn = wiring && devices.every((device) => tiesIntoExistingPaging(host as never, device)) ? tieInWiring(wiring) : null;
   const tap = wiring ? jobTap(host, wiring, devices) : null;
-  if (!swap && !tieIn && !tap) return typical;
-  const key = `${swap ? number : ""}|${tieIn ? "tie-in" : ""}|${tap ? `${tap.watts ?? "own"}@${tap.lineV}` : ""}`;
+  const selector = wiring && !tieIn ? selectorNote(host, wiring, devices) : null;
+  if (!swap && !tieIn && !tap && !selector) return typical;
+  const key = `${swap ? number : ""}|${tieIn ? "tie-in" : ""}|${tap ? `${tap.watts ?? "own"}@${tap.lineV}` : ""}|${selector ?? ""}`;
   const was = memo.get(typical);
   if (was?.key === key) return was.out;
   const parts = swap ? typical.parts.map((part) => (part === lead ? { ...part, partNumber: number!, description: withAmpModelWords(part.description, lead.partNumber.trim(), number!) } : part)) : typical.parts;
@@ -97,7 +101,10 @@ export function withPagingSpeakerJob(host: Host, typical: Typical): Typical {
   const tapped = tap && drawn ? withJobTap(drawn, tap) : drawn;
   const named = swap && tapped ? withLeadModel(tapped, lead!.partNumber.trim(), number!) : tapped;
   // The Typical's own notes print over its wiring's (typical-gen-input.ts), so the tie-in words go on both.
-  const notes = tap ? typical.notes.map((note) => withTapNote(note, tap.lineV)) : typical.notes;
+  const notes = typical.notes.map((note) => {
+    const said = tap ? withTapNote(note, tap.lineV) : note;
+    return selector ? said.replace(ON_THE_PLAN, selector) : said;
+  });
   const out: Typical = {
     ...typical,
     parts,
@@ -153,10 +160,55 @@ export function lineVOf(host: Host, device: Device): 70 | 25 | null {
   return zone && zone.lineVs.length === 1 ? zone.lineVs[0]! : null;
 }
 
+const ON_THE_PLAN = "Set the horn's selector to the position on the plan.";
+
+/**
+ * V3's note on the selector when its horns take different taps (a gym's at 15 W, the rest at 7.5 W): the drawn horn shows
+ * one position, so the note gives each tap's. Null when they all take one, or a tap has no position on the sheet.
+ */
+function selectorNote(host: Host, spec: TypicalSpec, devices: readonly Device[]): string | null {
+  const own = ownSpeaker(spec);
+  const words = own?.tapText ? POSITION_WORDS.exec(own.tapText) : null;
+  if (!own || !words) return null;
+  const taps = new Map<string, { watts: number; lineV: 70 | 25; at: number }>();
+  for (const device of devices) {
+    const watts = wattsText(deviceField(device, "tap")) ?? own.tapWatts ?? wattsText(words[1]!);
+    const lineV = lineVOf(host, device) ?? (Number(words[2]) as 70 | 25);
+    const at = watts === null ? -1 : settingsOf(own, lineV).findIndex((one) => sameTap(one, watts));
+    if (watts === null || at < 0) return null;
+    taps.set(`${lineV}|${at}`, { watts, lineV, at });
+  }
+  const rows = [...taps.values()].sort((a, b) => a.lineV - b.lineV || a.watts - b.watts);
+  if (rows.length < 2 || !POSITIONS[own.productId]) return null;
+  return `Set each horn's selector for its tap on the schedule: ${rows.map((row) => `${tapWords(row.watts)} W @ ${row.lineV} V is position ${POSITIONS[own.productId]![row.lineV][row.at]}`).join(", ")}.`;
+}
+
 /** "Tap: 1 W @ 70 V", with any words after it kept: V20's "Tap: 1 W @ 70 V (rotary switch)". */
 const TAP_WORDS = /^Tap:\s*([\d/.]+)\s*W\s*@\s*(70|25)\s*V(\s*\(.*\))?$/i;
-const fraction: Record<string, string> = { "0.5": "1/2", "0.25": "1/4", "0.125": "1/8" };
-const wattWords = (w: number): string => fraction[String(w)] ?? String(Math.round(w * 100) / 100);
+/** A horn set by a numbered selector: V3's "Tap: Position 4 (7.5 W @ 70 V)". */
+const POSITION_WORDS = /^Tap:\s*Position\s*\d\s*\(\s*([\d/.]+)\s*W\s*@\s*(70|25)\s*V\s*\)$/i;
+const tapIn = (text: string | undefined): RegExpExecArray | null => (text ? TAP_WORDS.exec(text) ?? POSITION_WORDS.exec(text) : null);
+
+/**
+ * The selector position for each of a horn's watt settings, biggest first, as part-ratings-known.ts lists them. Bogen's
+ * SPT15A tap sheet (component-primer.md, V3): positions 5 to 1 on a 70 V line, 7 to 3 on a 25 V line.
+ */
+const POSITIONS: Readonly<Record<string, { readonly 70: readonly number[]; readonly 25: readonly number[] }>> = {
+  "Bogen SPT15A": { 70: [5, 4, 3, 2, 1], 25: [7, 6, 5, 4, 3] },
+};
+
+type Part = TypicalSpec["parts"][number];
+const settingsOf = (part: Part, lineV: 70 | 25): number[] => tapList((lineV === 25 ? withKnown(part).ratings?.taps25 : withKnown(part).ratings?.taps70) ?? "") ?? [];
+
+/** The tap as a part with no tap terminal prints it: its selector's position, or its watts. Null when its sheet gives no such setting. */
+function settingWords(part: Part, watts: number, lineV: 70 | 25): string | null {
+  const at = settingsOf(part, lineV).findIndex((one) => sameTap(one, watts));
+  if (at < 0) return null;
+  const words = `${tapWords(watts)} W @ ${lineV} V`;
+  if (!POSITION_WORDS.test(part.tapText ?? "")) return `Tap: ${words}`;
+  const position = POSITIONS[part.productId]?.[lineV][at];
+  return position === undefined ? null : `Tap: Position ${position} (${words})`;
+}
 
 /**
  * The terminal the line lands on for this tap: the strip terminal that gives these watts ("1W", "1/2W"), or on a
@@ -175,11 +227,11 @@ const tapTerminalFor = (part: TypicalSpec["parts"][number], tap: { readonly watt
  * mixed loop, and an installer could set a 2 W tap from it. Null when the taps differ or the drawing already agrees.
  */
 function jobTap(host: Host, spec: TypicalSpec, devices: readonly Device[]): JobTap | null {
-  const own = spec.parts.find((part) => part.kind === "speaker" && part.role !== "remote" && !part.byOthers);
+  const own = ownSpeaker(spec);
   // A volume control's detail (V9) draws only the speakers after it, as far parts: they run on the control's zone line.
   const control = !own && devices.every((device) => isVolumeControl(host as never, device));
   const lead = own ?? (control ? spec.parts.find((part) => part.kind === "speaker" && !part.byOthers && !!part.tapText) : undefined);
-  const words = lead?.tapText ? TAP_WORDS.exec(lead.tapText) : null;
+  const words = tapIn(lead?.tapText);
   if (!lead || !words) return null;
   const leadWatts = lead.tapWatts ?? wattsText(words[1]!);
   const leadV = Number(words[2]) as 70 | 25;
@@ -193,14 +245,20 @@ function jobTap(host: Host, spec: TypicalSpec, devices: readonly Device[]): JobT
   return spec.parts.some((part) => retapped(part, tap)) ? tap : null;
 }
 
+const ownSpeaker = (spec: TypicalSpec): Part | undefined => spec.parts.find((part) => (part.kind === "speaker" || part.kind === "horn") && part.role !== "remote" && !part.byOthers);
+
 /** The part with the job's tap, or null when it already shows it or cannot (no such terminal, other tap words). */
 function retapped(part: TypicalSpec["parts"][number], tap: JobTap): TypicalSpec["parts"][number] | null {
-  const words = part.kind === "speaker" && part.tapTerminal && part.tapText ? TAP_WORDS.exec(part.tapText) : null;
+  const words = part.kind === "speaker" || part.kind === "horn" ? tapIn(part.tapText) : null;
   if (!words) return null;
   const watts = tap.watts ?? part.tapWatts ?? wattsText(words[1]!);
   if (watts === null) return null;
+  if (!part.tapTerminal) {
+    const set = settingWords(part, watts, tap.lineV);
+    return set === null || set === part.tapText ? null : { ...part, tapText: set, ...(part.tapWatts !== undefined ? { tapWatts: watts } : {}) };
+  }
   const terminal = tapTerminalFor(part, { watts, lineV: tap.lineV });
-  const text = `Tap: ${wattWords(watts)} W @ ${tap.lineV} V${words[3] ?? ""}`;
+  const text = `Tap: ${tapWords(watts)} W @ ${tap.lineV} V${words[3] ?? ""}`;
   if (!terminal || (terminal === part.tapTerminal && text === part.tapText)) return null;
   return { ...part, tapTerminal: terminal, tapText: text, ...(part.tapWatts !== undefined ? { tapWatts: watts } : {}) };
 }
@@ -208,13 +266,15 @@ function retapped(part: TypicalSpec["parts"][number], tap: JobTap): TypicalSpec[
 /** Every sample speaker set to the job's tap: its words, the screw the line lands on, and the line's landings. */
 function withJobTap(spec: TypicalSpec, tap: JobTap): TypicalSpec {
   const moved = new Map<string, { from: string; to: string }>();
+  let changed = false;
   const parts = spec.parts.map((part) => {
     const next = retapped(part, tap);
     if (!next) return part;
-    moved.set(part.id, { from: part.tapTerminal!, to: next.tapTerminal! });
+    if (part.tapTerminal) moved.set(part.id, { from: part.tapTerminal, to: next.tapTerminal! });
+    changed = true;
     return next;
   });
-  if (moved.size === 0) return spec;
+  if (!changed) return spec;
   const land = (partId: string, terminal: string | null) => (terminal && moved.get(partId)?.from === terminal ? moved.get(partId)!.to : terminal);
   const paragraphs = spec.notes?.paragraphs.map((note) => withTapNote(note, tap.lineV));
   return {

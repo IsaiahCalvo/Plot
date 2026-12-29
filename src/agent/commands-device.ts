@@ -20,6 +20,9 @@ import { isDataType } from "../document/links/slots.ts";
 import { isSwitchPort } from "../document/switch-port.ts";
 import { applyAction, type PlotAction, type PlotDocument } from "../document/model.ts";
 import { isPagingSpeaker, speakerTap } from "../document/systems/paging-zones.ts";
+import { gymHornTap } from "../document/systems/place-amps.ts";
+import { speakerTaps, tapsAt, tapUpTo } from "../document/systems/speaker-taps.ts";
+import { isHornDevice } from "../document/plan-symbols.ts";
 import { purvisMicTwinCode } from "../document/systems/paging-purvis-mic.ts";
 import { isExistingCable, type CableType } from "../document/cable-types.ts";
 import { addedSwitches } from "../document/land-all.ts";
@@ -679,7 +682,8 @@ export function addOneSteps(root: string, given: Args): Step[] {
       const code = made && flag(args, "cable") === undefined ? poeStationCable(next, made) ?? wallTwinSiteCable(next, made.id, false) : null;
       // A new indoor speaker on a zone takes EDC's 25 V tap (2 W, 4 W in a cafeteria) unless he typed one (OWNCS p.7).
       // Not one typed with a LENS stock number (LENSSPKR2): it keeps its Typical's 70 V tap (Amity, blind test 04).
-      const tap = made && flag(args, "tap") === undefined && !keepsTypicalTap(flag(args, "model")) ? newSpeakerTap(next, made, isWork) ?? lineTap(next, made) : null;
+      // A horn in a gym starts at 15 W when its own part has that setting (KAL-1035).
+      const tap = !made || flag(args, "tap") !== undefined ? null : gymHornTap(next, made) ?? (keepsTypicalTap(flag(args, "model")) ? null : newSpeakerTap(next, made, isWork) ?? lineTap(next, made));
       // A speaker dropped with --typical V11 buys EDC's speaker, as one on the Block's default does (set 11 job 03 bug 1).
       const model = made && flag(args, "typical") !== undefined && !typedModel(args) ? namedTypicalSpeakerModel(next, made) : null;
       return [
@@ -718,22 +722,28 @@ function withStrobeTypicals(root: string, steps: Step[]): Step[] {
 }
 
 /**
- * A speaker set to Existing keeps the old line's voltage, so the 25 V tap Plot gave it as a new speaker (2 W, or 4 W in
- * a cafeteria: newSpeakerTap) comes off. Ravenwood's 33 kept corridor speakers kept "2 W @ 25 V" and failed the tap
+ * A speaker set to Existing keeps the old line's voltage, so the tap Plot gave it as a new speaker (2 W, or 4 W in
+ * a cafeteria, at 25 V: newSpeakerTap; 15 W on a gym horn: gymHornTap) comes off. Ravenwood's 33 kept corridor
+ * speakers kept "2 W @ 25 V" and failed the tap
  * check on a bridged amplifier; the engineer's set gives them no voltage (blind test set 10 job 03, E102 note C; round 3
  * bug B1). The paging rule already holds that an existing speaker runs on the old line's voltage.
  */
 function oldLineTapSteps(doc: PlotDocument, ids: readonly string[], status: string, said: (names: string[]) => void): PlotAction[] {
   if (status !== "existing") return [];
-  const hit = ids.map((id) => doc.devices.find((one) => one.id === id)!).filter((device) => isPagingSpeaker(doc as never, device) && /^\s*[24] W @ 25 V\s*$/.test(deviceField(device, "tap")));
+  const hit = ids.map((id) => doc.devices.find((one) => one.id === id)!).filter((device) => isPagingSpeaker(doc as never, device) && (isHornDevice(doc, device) ? /^\s*15 W @ (70|25) V\s*$/ : /^\s*[24] W @ 25 V\s*$/).test(deviceField(device, "tap")));
   said(hit.map((device) => device.name));
   return hit.map((device) => ({ type: "editScheduleField", deviceId: device.id, field: "tap", value: "" }) as PlotAction);
 }
 
-/** A new speaker or horn on a zone already at 25 V takes its Typical's watts at 25 V (Hawthorne, blind test set 3 job 04 bug 5). */
+/**
+ * A new speaker or horn on a zone already at 25 V takes its Typical's watts at 25 V (Hawthorne, blind test set 3 job 04
+ * bug 5), or the next setting down when its own part has none that big there (a BDT30A's 30 W is for 70 V only).
+ */
 function lineTap(doc: PlotDocument, device: PlotDocument["devices"][number]): string | null {
   if (!isPagingSpeaker(doc as never, device)) return null;
-  return zoneVoltageTap(doc, device, isWork, speakerTap(doc as never, device).watts);
+  const { watts } = speakerTap(doc as never, device);
+  const settings = tapsAt(speakerTaps(doc as never, device), 25);
+  return zoneVoltageTap(doc, device, isWork, (settings && tapUpTo(settings, watts)) || watts);
 }
 
 /** A Model typed on the row, like LENSSPKR2: the speaker the sale named, which a room or ceiling rule does not change. */

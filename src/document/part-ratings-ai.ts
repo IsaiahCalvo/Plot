@@ -1,7 +1,7 @@
 import type { PartSpec } from "./typical-gen/types.ts";
 import { applyRatings, outputIn, RatingsError, RATING_KEYS, type RatingsPatch } from "./part-ratings-edit.ts";
 import { withKnown } from "./part-ratings-known.ts";
-import { classOf, currentWords, NUMBER_FIELDS, PART_CLASSES, PART_CLASS_WORDS, voltWords, type PartOutput } from "./part-ratings.ts";
+import { classOf, currentWords, NUMBER_FIELDS, PART_CLASSES, PART_CLASS_WORDS, TAP_FIELDS, voltWords, type PartOutput } from "./part-ratings.ts";
 
 /**
  * The user's own AI fills a part's specs (Isaiah, 2026-12-26: "Only the
@@ -39,6 +39,7 @@ The names you can use in "values":
 - inputKind: DC, AC, or AC or DC
 - poeClass (0 to 8) and poeWatts: when it takes power from the network cable
 ${NUMBER_FIELDS.map((f) => `- ${f.key}: ${f.label.charAt(0).toLowerCase()}${f.label.slice(1)}${f.unit ? `, in ${f.unit}` : ""}`).join("\n")}
+${TAP_FIELDS.map((f) => `- ${f.key}: a speaker's watt settings (taps) on a ${f.lineV} V line, as "15, 7.5, 3.8"`).join("\n")}
 
 "outputs" lists each power output that feeds other devices. "count" is how many are alike and "mA" is the most one gives.${ends.length ? `\nIf the sheet prints which terminal an output is on, add "terminal", one of: ${ends.map((t) => JSON.stringify(t)).join(", ")}.` : ""}
 
@@ -91,7 +92,7 @@ function jsonIn(text: string): Record<string, unknown> {
 
 const LABELS: Readonly<Record<string, string>> = {
   class: "Type", inputVolts: "Volts in", inputKind: "Kind of power in", poeClass: "PoE class", poeWatts: "PoE watts", outputs: "Outputs",
-  ...Object.fromEntries(NUMBER_FIELDS.map((f) => [f.key, f.label])),
+  ...Object.fromEntries([...NUMBER_FIELDS, ...TAP_FIELDS].map((f) => [f.key, f.label])),
 };
 
 export const outputWords = (o: PartOutput): string =>
@@ -107,7 +108,7 @@ export function valueWords(part: PartSpec, key: string): string {
   if (key === "outputs") return (r.outputs ?? []).map(outputWords).join("; ");
   const value = (r as Record<string, unknown>)[key];
   if (value === undefined) return "";
-  const unit = NUMBER_FIELDS.find((f) => f.key === key)?.unit;
+  const unit = TAP_FIELDS.some((f) => f.key === key) ? "W" : NUMBER_FIELDS.find((f) => f.key === key)?.unit;
   return key === "inputVolts" ? voltWords(String(value)) : `${value}${unit ? ` ${unit}` : ""}`;
 }
 

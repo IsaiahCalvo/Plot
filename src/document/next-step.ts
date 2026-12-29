@@ -162,7 +162,7 @@ export function nextStep(host: NextStepHost): NextStep | null {
   }
   if (host.speakersWithNoTap && host.speakersWithNoTap.deviceIds.length > 0) {
     const n = host.speakersWithNoTap.deviceIds.length;
-    return { kind: "zone", label: `Type the tap for ${n === 1 ? "the speaker" : `${n} speakers`}`, why: `Plot needs the watts to pick an amplifier. Press here, then type it in the Tap row, like "2 W @ 25 V".`, sheetId: host.speakersWithNoTap.sheetId };
+    return { kind: "zone", label: `Type the tap for ${n === 1 ? "the speaker" : `${n} speakers`}`, why: `Plot doesn't know ${n === 1 ? "this speaker's" : "these speakers'"} watts, and needs them to pick an amplifier. Press here, then type the setting from the maker's sheet in the Tap row, like "2 W @ 25 V".`, sheetId: host.speakersWithNoTap.sheetId };
   }
   if (host.speakersWithNoZone && host.speakersWithNoZone.deviceIds.length > 0) {
     const n = host.speakersWithNoZone.deviceIds.length;

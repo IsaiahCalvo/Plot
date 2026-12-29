@@ -1,6 +1,6 @@
 import type { PartSpec } from "./typical-gen/types.ts";
 import { knownSpecs } from "./part-ratings-known.ts";
-import { NUMBER_FIELDS, PART_CLASSES, PART_CLASS_WORDS, POWER_KINDS, voltsText, type NumberField, type NumberKey, type PartClass, type PartOutput, type PartRatings, type PowerKind } from "./part-ratings.ts";
+import { NUMBER_FIELDS, PART_CLASSES, PART_CLASS_WORDS, POWER_KINDS, TAP_FIELDS, tapsText, voltsText, type NumberField, type NumberKey, type PartClass, type PartOutput, type PartRatings, type PowerKind } from "./part-ratings.ts";
 
 /**
  * Reading and changing a part's ratings: one value typed in the editor, a
@@ -18,11 +18,13 @@ export type RatingsPatch = { readonly [K in Exclude<NumberKey, "drawMa"> | "draw
   readonly inputVolts?: string | number | null;
   readonly inputKind?: string | null;
   readonly outputs?: readonly unknown[] | null;
+  readonly taps70?: string | number | readonly unknown[] | null;
+  readonly taps25?: string | number | readonly unknown[] | null;
   readonly sheet?: string | null;
   readonly pages?: Readonly<Record<string, string>>;
 };
 
-export const RATING_KEYS: readonly string[] = ["class", "inputVolts", "inputKind", "poeClass", "poeWatts", "outputs", "sheet", "pages", ...NUMBER_FIELDS.map((f) => f.key)];
+export const RATING_KEYS: readonly string[] = ["class", "inputVolts", "inputKind", "poeClass", "poeWatts", "outputs", "sheet", "pages", ...NUMBER_FIELDS.map((f) => f.key), ...TAP_FIELDS.map((f) => f.key)];
 
 const blank = (value: unknown): boolean => value === null || value === undefined || (typeof value === "string" && !value.trim());
 
@@ -118,6 +120,18 @@ export function applyRatings(part: PartSpec, patch: RatingsPatch): PartSpec {
     if (field.key === "drawMa") drawMa = value;
     else if (value === undefined) delete next[field.key];
     else next[field.key] = value;
+  }
+  for (const field of TAP_FIELDS) {
+    if (!given(field.key)) continue;
+    const value = patch[field.key];
+    if (blank(value) || (Array.isArray(value) && !value.length)) {
+      delete next[field.key];
+      continue;
+    }
+    const words = Array.isArray(value) ? value.join(", ") : String(value);
+    const taps = tapsText(words);
+    if (!taps) throw new RatingsError(`${field.label}: "${words.trim()}" is not a list of watts. Type each one, like 15, 7.5, 3.8.`);
+    next[field.key] = taps;
   }
   if (given("poeClass") || given("poeWatts")) poe = poeIn(part.poe ?? knownSpecs(part)?.poe, patch);
   if (given("outputs")) {

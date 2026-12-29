@@ -59,7 +59,8 @@ export function systemProduct(id: string): SystemProduct {
 }
 
 /** "TPU600-G2" and "tpu600g2" are one model: case, spaces and hyphens aside. */
-const squashModel = (text: string): string => text.toUpperCase().replace(/[^A-Z0-9]/g, "");
+/** "CSD-2X2VR" and "csd2x2vr" are one model. */
+export const squashModel = (text: string): string => text.toUpperCase().replace(/[^A-Z0-9]/g, "");
 
 /**
  * The names a model goes by on a drawing or a quote: its own, without a trailing "-G2" (Bogen's second generation

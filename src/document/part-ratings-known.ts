@@ -36,9 +36,17 @@ const dual = (sheet: string, at12: number, at24: number): KnownSpecs => ({ ...lo
 const gives = (sheet: string, volts: string, kind: PartRatings["inputKind"], mA?: number, input: PartRatings = { inputVolts: "120", inputKind: AC }): KnownSpecs => ({ ratings: { ...input, sheet, outputs: [{ name: "Output", volts, kind, ...(mA ? { mA } : {}) }] } });
 const amp = (sheet: string, inputVolts: string, zones: number, outputW: number, drawMa?: number): KnownSpecs => load(sheet, inputVolts, AC, drawMa, { zones, outputW });
 
+/** A paging speaker: the watts its selector or tap terminals give on a 70 V line, and on a 25 V line where the sheet lists them. */
+const speaker = (sheet: string, taps70: string, taps25?: string): KnownSpecs => ({ ratings: { class: "speaker", taps70, ...(taps25 ? { taps25 } : {}), sheet } });
+
 const HES_1006 = dual("HES 1006 catalog page", 450, 250);
 const HES_9500 = dual("HES catalog AADSS1058482", 450, 250);
 const M62 = dual("Securitron M62 instructions 500-10420", 250, 150);
+const SIX_TAPS = "4, 2, 1, 1/2, 1/4, 1/8";
+const FIVE_TAPS = "4, 2, 1, 1/2, 1/4";
+const T725 = speaker("Bogen's T725 transformer tap table", SIX_TAPS, SIX_TAPS);
+const CSD2X2 = speaker("Bogen CSD2X2 spec sheet", FIVE_TAPS, FIVE_TAPS);
+const MB8TSL = speaker("Bogen MB8TSL/MB8TSLVR spec sheet", SIX_TAPS, SIX_TAPS);
 const SAP = "Sapling spec sheet";
 /** What a 40 VA transformer gives at 16.5 V, mA. */
 const VA40 = 2424;
@@ -126,6 +134,22 @@ const BY_HAND: Readonly<Record<string, KnownSpecs>> = {
   "Altronix AL400ULXB2": load("Altronix AL400ULXB2 guide", "115", AC, 3500, { class: "powerSupply", outputs: [{ name: "DC output", volts: "12 or 24", kind: DC, mA: 4000 }] }),
   "Altronix ACM8": load("Altronix ACM8 guide", "12 or 24", DC, undefined, { outputs: [{ name: "Output", count: 8, volts: "12 or 24", kind: DC, mA: 2500 }] }),
   "Altronix BT126": { ratings: { sheet: "Altronix BT126 data sheet", outputs: [{ name: "Battery", volts: "12", kind: DC }] } },
+  // Speakers and horns (KAL-1035). A 25 V list left out is one no sheet we have gives.
+  "Bogen SPT15A": speaker("Bogen SPT15A data sheet 54-7612-05D", "15, 7.5, 3.8, 1.8, 0.9", "15, 7.5, 1.8, 0.94, 0.48"),
+  "Bogen BDT30A": speaker("Bogen BDT30A spec sheet", "30, 15, 7.5, 3.7, 1.8", "15, 7.5, 3.7, 1.8"),
+  "Bogen S86T725PG8WBR": T725,
+  "Bogen S86T725PG8WVR": T725,
+  "Bogen WBS8T725BR": T725,
+  "Bogen CSD2X2": CSD2X2,
+  "Bogen CSD2X2VR": CSD2X2,
+  "Bogen CSD2X2VRU": CSD2X2,
+  "Bogen MB8TSL": MB8TSL,
+  "Bogen MB8TSLVR": MB8TSL,
+  "Bogen A6T": speaker("Bogen A2T/A4T/A6T spec sheet", "32, 16, 8"),
+  "Bogen A2T": speaker("Bogen A2T/A4T/A6T spec sheet", "16, 8, 4"),
+  "Bogen S5T": speaker("Bogen S5/S5T owner's guide", "32, 16, 8, 4, 2, 1"),
+  "JBL Control 126WT": speaker("JBL Control 126WT spec sheet", "30, 15, 7.5, 3.7"),
+  "AtlasIED SHS-3T2": speaker("AtlasIED SHS-3T2 spec sheet", "4, 2, 1, 1/2"),
   // Paging and sound
   "Bogen NQ-E7020": load("Bogen NQ-E7020 manual", "5", DC, 15),
   "Bogen NQ-A4060-G2": amp("Bogen NQ-A G2 spec sheet 740-00153C", "85 to 265", 4, 240, 4000),
