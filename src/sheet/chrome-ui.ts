@@ -674,7 +674,7 @@ const countWords = homeCount;
 function deviceNoticeHtml(plots: readonly LandingPlot[], signedIn: boolean): string {
   if (!plots.some((plot) => !plot.remote && plot.projectLabel === ON_THIS_DEVICE)) return "";
   return `<div class="home-device-note" role="note">${icon("sDownload", 14)}<span>${signedIn
-    ? placeWords('Files marked "On this device" are only in this browser. Share them to a Kal Voe project to keep them safe and use them anywhere.')
+    ? placeWords('Files marked "On this device" are only in this browser. Press Share on one to put it in a project, so you can use it anywhere.')
     : "These files are only on this device. Sign in to keep them safe and use them anywhere."}</span>${signedIn ? "" : '<button type="button" class="p-btn" data-suite-sign-in>Sign in</button>'}</div>`;
 }
 
