@@ -16,7 +16,7 @@ import { COMPANY_DOMAIN_MISSING, companyDomainFrom, companyFailureIn, companyOff
 import type { LandingPlot, LandingSuite } from "../sheet/chrome-ui.ts";
 import { PLOT_NAME_MAX } from "../document/names.ts";
 import { jobIdFor, type SuiteLink } from "../document/suite-link.ts";
-import { getLinkedIdentities, linkOAuthProvider, unlinkIdentityAccount, downloadJobFile, onSuiteChange, refreshJobs, refreshSuite, removeJob, sendJobs, resendConfirmation, sendResetLink, signIn, signInWithCompany, signInWithProvider, signUp, type OAuthProvider, signOut, startSuite, syncSuiteSession, suiteState, uploadJobFile } from "./suite-account.ts";
+import { forgetKeptProjects, getLinkedIdentities, linkOAuthProvider, unlinkIdentityAccount, downloadJobFile, onSuiteChange, refreshJobs, refreshSuite, removeJob, sendJobs, resendConfirmation, sendResetLink, signIn, signInWithCompany, signInWithProvider, signUp, type OAuthProvider, signOut, startSuite, syncSuiteSession, suiteState, uploadJobFile } from "./suite-account.ts";
 import { isEmail } from "./suite-invites.ts";
 import { canEdit, filesToUpload, folderFor, jobsBehind, jobsElsewhere, jobsToSend, jobsToTakeOut, plotFileKey, sharedInName, type BehindJob, type LocalJob } from "./suite-jobs.ts";
 import { elsewhereHtml, suiteBarHtml, suiteDialogHtml, suiteNoteHtml, type SuiteDialog } from "./suite-landing.ts";
@@ -600,6 +600,7 @@ export function fillConnectedServices(pane: HTMLElement): void {
 export function signOutNow(): void {
   // The rails kept for the next start hold this account's picture and name.
   (window as { railPaint?: { forget(): void } }).railPaint?.forget();
+  forgetKeptProjects(suiteState().userId);
   void signOut().then(() => hooks?.status("Signed out. Your job files stay on this computer.", "ok"));
 }
 
@@ -860,6 +861,7 @@ async function submitAuth(): Promise<void> {
   if (!waiting()) return;
   if (answer === null) signedInNow(email);
   else if (typeof answer === "string") stay(answer);
+  else if ("unconfirmed" in answer) openAuthForm("confirm", email, { fields, error: answer.unconfirmed });
   else openAuthForm("sso", email, { fields: { ...EMPTY_AUTH_FIELDS, domain: answer.domain }, error: answer.sso === "required" ? companyRequiredWords(answer.domain) : companyOfferWords(answer.domain) });
 }
 

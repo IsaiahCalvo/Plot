@@ -7,6 +7,9 @@
  */
 import type { SuiteLink } from "../document/suite-link.ts";
 
+/** Where Home keeps the account's archived Projects on this device; signing out forgets them. */
+export const ARCHIVED_PROJECTS_KEY = "plot.home.archivedProjects.v1";
+
 /** A Survey Project the signed-in person is in, with their role there. */
 export type SuiteProject = {
   readonly id: string;

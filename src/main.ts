@@ -4286,6 +4286,8 @@ function leaveEmptyLocalProject(): void {
  */
 async function deleteAccountAndLeave(): Promise<void> {
   const gone = await deleteSuiteAccount();
+  // The rails kept for the next start hold that account's picture and name.
+  (window as { railPaint?: { forget(): void } }).railPaint?.forget();
   forgetAccountMarks(gone);
   labelCache = null;
   closeRailLayers();
