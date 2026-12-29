@@ -203,4 +203,25 @@ describe("KAL-1016: views, the Highlighter and the first press", () => {
     expect(await page.locator(".sheet-tab-rename").count()).toBe(0);
     await page.context().close();
   }, 120_000);
+
+  it("a tool or Undo clicked with no press before it, as VoiceOver does, places the words still being typed", async () => {
+    const page = await open();
+    const click = (what: string) => page.evaluate((q) => document.querySelector<HTMLElement>(q)!.click(), what);
+    const texts = () => page.locator("[data-desk] [data-text-shape]").filter({ visible: true }).count();
+    const frame = (await page.locator("[data-desk]").first().boundingBox())!;
+    const at: [number, number] = [frame.x + frame.width * 0.35, frame.y + frame.height * 0.35];
+    const before = await texts();
+    await click('[data-desk-tool="text"]');
+    await drag(page, at, [at[0] + 160, at[1] + 60]);
+    await page.keyboard.type("Kept words");
+    await click('[data-desk-tool="rectangle"]');
+    await expect.poll(() => page.locator(".shape-text-edit").count()).toBe(0);
+    await expect.poll(texts).toBe(before + 1);
+    // One Undo takes the words back, one Redo brings them again: nothing is left open to write them twice.
+    await click('[data-history="undo"]');
+    await expect.poll(texts).toBe(before);
+    await click('[data-history="redo"]');
+    await expect.poll(texts).toBe(before + 1);
+    await page.context().close();
+  }, 120_000);
 });

@@ -64,6 +64,9 @@ describe("network audit", () => {
     const reply = (body: unknown) => (async () => new Response(JSON.stringify(body))) as unknown as typeof fetch;
     expect(await fetchVendorArt(reply({ dir: null, bundles: [], errors: [] }))).toBe(0);
     expect(vendorArtStatus().why).toMatch(/^Plot found no makers' art folder/);
+    // The website leaves the art out on purpose, so its customers read nothing about folders and servers (KAL-1016).
+    expect(await fetchVendorArt(reply({ dir: null, bundles: [], errors: [], leftOut: true }))).toBe(0);
+    expect(vendorArtStatus().why).toBe("");
     expect(await fetchVendorArt(reply({ dir: "/art", bundles: [bundle("apc", [look("apc/ar203a", "AR203A", 23.53, 83.89)])], errors: [] }))).toBe(1);
     expect(vendorArtStatus().why).toBe("");
   });
