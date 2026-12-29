@@ -1,0 +1,162 @@
+import { spawn, type ChildProcess } from "node:child_process";
+import { mkdtempSync, rmSync } from "node:fs";
+import { createServer } from "node:net";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { type Browser, type Page } from "playwright";
+import { launchChromium } from "./launch-chromium.ts";
+// @ts-expect-error: plain ES module walk helpers
+import { openJob } from "../scripts/lib/oss-walk-kit.mjs";
+// @ts-expect-error: plain ES module walk helpers
+import { readJob, resetViewportJob, sheetOf } from "../scripts/lib/viewport-owns-kit.mjs";
+
+/** KAL-1016, round 14: three faults that only a real page and a real mouse show. */
+
+function freePort(): Promise<number> {
+  return new Promise((resolve, reject) => {
+    const probe = createServer();
+    probe.unref();
+    probe.on("error", reject);
+    probe.listen(0, "127.0.0.1", () => {
+      const address = probe.address();
+      probe.close(() => resolve(typeof address === "object" && address ? address.port : 0));
+    });
+  });
+}
+
+describe("KAL-1016: views, the Highlighter and the first press", () => {
+  let child: ChildProcess | null = null;
+  let browser: Browser;
+  let baseUrl = "";
+  const root = mkdtempSync(path.join(tmpdir(), "plot-round14-walk-"));
+
+  beforeAll(async () => {
+    const repo = path.resolve(import.meta.dirname, "..");
+    const port = await freePort();
+    baseUrl = `http://127.0.0.1:${port}`;
+    child = spawn(process.execPath, [path.join(repo, "node_modules", "vite", "bin", "vite.js"), "--host", "127.0.0.1", "--port", String(port), "--strictPort"], {
+      cwd: repo,
+      env: { ...process.env, PLOT_JOBS_ROOT: root },
+      stdio: ["ignore", "ignore", "inherit"],
+    });
+    const until = Date.now() + 90_000;
+    while (Date.now() < until) {
+      if (await fetch(`${baseUrl}/api/jobs-root`).then((r) => r.ok, () => false)) break;
+      await new Promise((resolve) => setTimeout(resolve, 250));
+    }
+    browser = await launchChromium();
+  }, 120_000);
+
+  afterAll(async () => {
+    await browser?.close();
+    child?.kill();
+    rmSync(root, { recursive: true, force: true });
+  }, 60_000);
+
+  let file = "";
+  async function open(): Promise<Page> {
+    file = await resetViewportJob(baseUrl);
+    const page = await (await browser.newContext({ viewport: { width: 1440, height: 900 }, reducedMotion: "reduce" })).newPage();
+    await openJob(page, baseUrl);
+    await page.keyboard.press("Control+0");
+    await page.waitForTimeout(400);
+    return page;
+  }
+
+  async function drag(page: Page, from: [number, number], to: [number, number]): Promise<void> {
+    await page.mouse.move(...from);
+    await page.mouse.down();
+    await page.mouse.move(...to, { steps: 6 });
+    await page.mouse.up();
+    await page.waitForTimeout(600);
+  }
+
+  /** The floor plan's picture in the added view: how many are painted. */
+  const planInView = (page: Page) => page.evaluate(() => document.querySelector("[data-desk] .enlarged-plan-crop")?.childElementCount ?? -1);
+
+  it("an added view keeps its floor plan through a drawn line, Undo and a new Underlay look", async () => {
+    const page = await open();
+    await page.evaluate(() => document.querySelector<HTMLElement>('[data-desk-tool="view"]')!.click());
+    await drag(page, [420, 260], [600, 400]);
+    await page.keyboard.press("Escape");
+    await expect.poll(() => planInView(page), { timeout: 15_000 }).toBeGreaterThan(0);
+
+    await page.keyboard.press("Escape");
+    await page.keyboard.press("p");
+    await drag(page, [700, 600], [800, 620]);
+    await expect.poll(() => planInView(page), { timeout: 5_000 }).toBeGreaterThan(0);
+
+    await page.keyboard.press("Escape");
+    await page.keyboard.press("Escape");
+    await page.keyboard.press("Control+z");
+    await page.waitForTimeout(600);
+    await expect.poll(() => planInView(page), { timeout: 5_000 }).toBeGreaterThan(0);
+    await page.context().close();
+  }, 120_000);
+
+  it("the Highlighter lets the plan's words show: its ink multiplies over the whole desk", async () => {
+    const page = await open();
+    await page.keyboard.press("h");
+    await drag(page, [500, 400], [700, 402]);
+    await page.keyboard.press("Escape");
+    const look = await page.evaluate(() => {
+      const ink = document.querySelector<SVGElement>("[data-desk] [data-highlight-layer] [data-highlight-ink]")!;
+      const id = ink.dataset.highlightInk!;
+      const mark = document.querySelector(`[data-desk] .shape-layer:not([data-highlight-layer]) [data-shape-id="${id}"]`);
+      return { blend: getComputedStyle(ink.closest("svg")!).mixBlendMode, mark: mark !== null, solid: [...(mark?.querySelectorAll("[stroke='#ffff00']") ?? [])].filter((e) => getComputedStyle(e).strokeOpacity !== "0").length };
+    });
+    expect(look).toEqual({ blend: "multiply", mark: true, solid: 0 });
+    await page.context().close();
+  }, 120_000);
+
+  it("Undo works on the first press with a page name still being typed", async () => {
+    const page = await open();
+    // Something to undo, so the button is live before he types.
+    await page.keyboard.press("p");
+    await drag(page, [700, 600], [800, 620]);
+    await page.keyboard.press("Escape");
+    await page.keyboard.press("Escape");
+    const name = page.locator('.props-panel input[aria-label="Page name"], .props-panel [data-props-field="name"]').first();
+    const was = await name.inputValue();
+    await name.click();
+    await page.keyboard.press("Control+a");
+    await page.keyboard.type("Typed name");
+    const undo = (await page.locator('[data-history="undo"]:visible').first().boundingBox())!;
+    await page.mouse.move(undo.x + undo.width / 2, undo.y + undo.height / 2);
+    await page.mouse.down();
+    await page.waitForTimeout(80);
+    await page.mouse.up();
+    await expect.poll(() => name.inputValue(), { timeout: 5_000 }).toBe(was);
+    await page.context().close();
+  }, 120_000);
+
+  it("a nudge made just before the tab is hidden is saved, with no frame and no timer to come", async () => {
+    const page = await open();
+    const places = (): string => JSON.stringify(sheetOf(readJob(file)).shapes.at(-1)?.geom ?? null);
+    const before = places();
+    await page.keyboard.press("p");
+    await drag(page, [700, 600], [800, 620]);
+    await expect.poll(places, { timeout: 5_000 }).not.toBe(before);
+    await page.keyboard.press("Escape");
+    await page.keyboard.press("Escape");
+    await page.keyboard.press("Control+a");
+    await page.waitForTimeout(1_500);
+    const drawn = places();
+    await page.evaluate(() => {
+      window.addEventListener("keyup", () => {
+        // The tab is hidden and its clocks stop, as on a computer put to sleep.
+        window.requestAnimationFrame = () => 0;
+        window.setTimeout = (() => 0) as unknown as typeof window.setTimeout;
+        Object.defineProperty(document, "hidden", { configurable: true, get: () => true });
+        Object.defineProperty(document, "visibilityState", { configurable: true, get: () => "hidden" });
+        document.dispatchEvent(new Event("visibilitychange"));
+      }, { once: true });
+    });
+    await page.keyboard.press("ArrowRight");
+    // The clocks that were already set still run in this browser: well under the 280 ms a nudge waits.
+    await page.evaluate(() => { for (let id = 1; id < 100_000; id += 1) window.clearTimeout(id); });
+    await expect.poll(places, { timeout: 5_000 }).not.toBe(drawn);
+    await page.context().close();
+  }, 120_000);
+});

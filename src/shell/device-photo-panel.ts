@@ -5,6 +5,7 @@ import type { TypicalImage } from "../document/typicals.ts";
 import { mediaSort } from "../document/walk-media.ts";
 import { showStatus } from "./contracts.ts";
 import { coverPictureFromFile } from "./front-picture-panel.ts";
+import { PHOTO_ACCEPT } from "./photo-file.ts";
 import { icon } from "./icons.ts";
 import { panelAction, ppKit } from "./selection-panel.ts";
 
@@ -18,7 +19,7 @@ import { panelAction, ppKit } from "./selection-panel.ts";
 
 type Edit = { action: PlotAction; done: string };
 
-const ACCEPT = ".png,.jpg,.jpeg,image/png,image/jpeg";
+const ACCEPT = PHOTO_ACCEPT;
 /** Above this a photo is saved again as a JPEG: eight to a page need no more. */
 const KEEP_BYTES = 600_000;
 

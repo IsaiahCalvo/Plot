@@ -66,7 +66,7 @@ export type KvjobItem = FieldEvidence & {
   readonly mediaIds: readonly string[];
   readonly source: { readonly app: "plot"; readonly nativeId: string; readonly version: 1 };
 };
-export type KvjobAnnotation = (Omit<KvjobMarkup, "shape"> & Pick<LookedMarkup, "shape" | "style" | "rings" | "box" | "link" | "note" | "subject">) | { readonly tag: string; readonly typeName: string; readonly pageId: string; readonly position: { readonly x: number; readonly y: number }; readonly source: { readonly app: "plot"; readonly nativeId: string } };
+export type KvjobAnnotation = (Omit<KvjobMarkup, "shape"> & Pick<LookedMarkup, "shape" | "style" | "rings" | "box" | "link" | "note" | "subject" | "groupId" | "locked">) | { readonly tag: string; readonly typeName: string; readonly pageId: string; readonly position: { readonly x: number; readonly y: number }; readonly source: { readonly app: "plot"; readonly nativeId: string } };
 export type KvjobLibraryEntry = { readonly entryId: string; readonly kind: "category" | "categoryType"; readonly name: string; readonly parentEntryId?: string; readonly scope: "mine" };
 type KvjobMedia = Omit<JobAttachment, "bytesBase64"> & { readonly suiteId: string };
 export type KvjobPackage = {
@@ -175,6 +175,7 @@ export function kvjobPackage(document: PlotDocument, printed: readonly { readonl
       ...(typical ? { typicalCode: typicalCode(typical) } : {}),
     });
   }
+  const groupOf = new Map(document.groups.flatMap((group) => group.members.flatMap(({ kind, id }) => (kind === "shape" ? [[id, group.id] as const] : []))));
   for (const sheet of sheets) {
     const index = onPage.get(sheet.id);
     if (index === undefined) continue;
@@ -196,10 +197,13 @@ export function kvjobPackage(document: PlotDocument, printed: readonly { readonl
         return { pageId: goes.pageId, spot: (point) => pageFraction(planToPaper(sheetViewports(target)[0]!, point), goes.widthPt, goes.heightPt) };
       });
       const holes = shape.geom.kind === "polyline" ? shape.geom.holes ?? [] : [];
+      // A cloud goes out by its own name, with the outline it follows, as Survey and Walkthru send theirs: Walkthru draws bumps on nothing else.
+      const clouded = !linked && look?.cloud !== undefined && (geometry.shape === "polygon" || geometry.shape === "rectangle") ? geometry.shape : undefined;
       annotations.push({
-        kind: "markup", id: shape.id, pageId: page.pageId, shape: linked ? "link" : geometry.shape,
+        kind: "markup", id: shape.id, pageId: page.pageId, shape: linked ? "link" : clouded ? "cloud" : geometry.shape, ...(clouded ? { outline: clouded } : {}),
         points: onPaper(linked ? boxCorners(shape)! : geometry.points),
         ...(linked ? { link: linked } : {}), ...(shape.note ? { note: shape.note } : {}), ...(shape.subject ? { subject: shape.subject } : {}),
+        ...(groupOf.has(shape.id) ? { groupId: groupOf.get(shape.id)! } : {}), ...(shape.locked ? { locked: true } : {}),
         text: geometry.text, color: words?.ink ?? shape.stroke.color, ...(look ? { style: { ...look, ...(linked ? { link: linkStyleOf(shape) } : {}), ...(bend ? { midpoint: onPaper([bend])[0]! } : {}) } } : {}),
         ...(holes.length ? { rings: [geometry.points, ...holes].map(onPaper) } : {}),
         ...(look?.fontSize && words ? { box: onPaper([words.origin, { xIn: words.origin.xIn + words.widthIn, yIn: words.origin.yIn }, { xIn: words.origin.xIn + words.widthIn, yIn: words.origin.yIn + words.heightIn }, { xIn: words.origin.xIn, yIn: words.origin.yIn + words.heightIn }]) } : {}),

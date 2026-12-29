@@ -143,7 +143,7 @@ import { paperInchesFromClient } from "./notes.ts";
 import { bindEnlargedPlans } from "./enlarged-plan-bind.ts";
 import { paintEnlargedPlans } from "./enlarged-plan-paint.ts";
 import { pickHint, renderPickOverlayHtml, renderResizeHandlesHtml, renderShapeHandlesHtml, renderShapeLayerHtml } from "./select-ui.ts";
-import { renderWipeoutLayerHtml } from "./draw-ui.ts";
+import { renderHighlightLayerHtml, renderWipeoutLayerHtml } from "./draw-ui.ts";
 import { renderDeviceLayerHtml } from "./stencil.ts";
 import { renderViewConeLayerHtml, resizeConeHandle } from "./view-cone-layer.ts";
 import { renderPlanChangesChipHtml, renderPlanChangesLayerHtml } from "./plan-changes.ts";
@@ -592,6 +592,7 @@ function viewPlanHtml(document: PlotDocument, sheet: Sheet): string {
   return passivePlanHtml(
     renderWipeoutLayerHtml({ sheet, selection: none, pxPerIn: PX_PER_IN }) +
       renderShapeLayerHtml({ sheet, selection: none, devices: document.devices, pxPerIn: PX_PER_IN }) +
+      renderHighlightLayerHtml({ sheet, pxPerIn: PX_PER_IN }) +
       renderPathwayLayerHtml({ document: still, sheet, pxPerIn: PX_PER_IN }) +
       renderTextLayerHtml({ sheet, selection: none, pxPerIn: PX_PER_IN }),
   );
@@ -842,6 +843,7 @@ export function renderPaperHtml(input: DeskRenderInput, sheet: Sheet, opts: { li
                 pxPerIn: PX_PER_IN,
                 zoom,
               }))}
+              ${slot("highlights", renderHighlightLayerHtml({ sheet: seen, pxPerIn: PX_PER_IN }))}
               ${slot("text", renderTextLayerHtml({
                 sheet: seen,
                 selection: input.document.selection,
@@ -991,11 +993,13 @@ export function viewportInchesFromClient(
  */
 export function repaintShapeLayers(sheet: Sheet, selection: PlotSelection, root: ParentNode = document): void {
   const zoom = layerZoomFor(sheet.id);
-  markSlotDirty("shapes", "shape-handles", "text", "wipeouts");
+  markSlotDirty("shapes", "highlights", "shape-handles", "text", "wipeouts");
   const shapes = root.querySelector("[data-shape-layer]");
   if (shapes) {
     shapes.outerHTML = renderShapeLayerHtml({ sheet, selection, pxPerIn: PX_PER_IN, zoom });
   }
+  const highlights = root.querySelector("[data-highlight-layer]");
+  if (highlights) highlights.outerHTML = renderHighlightLayerHtml({ sheet, pxPerIn: PX_PER_IN });
   const handles = root.querySelector("[data-shape-handles]");
   if (handles) {
     handles.outerHTML = renderShapeHandlesHtml({ sheet, selection, pxPerIn: PX_PER_IN, zoom });
@@ -3759,6 +3763,20 @@ export function bindDesk(input: {
   bindEnlargedPlans({ root: input.root, paper, sheet, document: () => live.document, closets: input.document?.closets ?? [] });
   const keyView = input.document ? planFurniture(input.document, sheet)?.keyView : undefined;
   void paintEnlargedPlans(input.root, sheet, keyView ? [keyView.vp] : []);
+  // An edit that swaps a view's still picture leaves its floor plan out: it is painted, not in the markup. The view stood
+  // blank after Underlay went to Color, until the next full paint.
+  let repainting = false;
+  const repaintViews = (): void => {
+    if (repainting) return;
+    repainting = true;
+    queueMicrotask(() => {
+      repainting = false;
+      const now = currentLive?.sheet.id === sheet.id ? currentLive : null;
+      const key = now?.document ? planFurniture(now.document, now.sheet)?.keyView : undefined;
+      if (now && input.root.isConnected) void paintEnlargedPlans(input.root, now.sheet, key ? [key.vp] : []);
+    });
+  };
+  for (const name of ["view-still-main", ...(sheet.enlargedPlans ?? []).map((_, index) => `view-still-${index}`)]) onSlotPatched(name, repaintViews, { desk: true });
 
   const notesFrameInput = (root: HTMLElement, onSheet: Sheet) => ({
     root,

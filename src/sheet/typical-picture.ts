@@ -1,3 +1,4 @@
+import { photoFile } from "../shell/photo-file.ts";
 import type { TypicalImage } from "../document/typicals.ts";
 
 /** pdf.js loads only when he picks a PDF, so the panel costs nothing until then (and Node tests never load it). */
@@ -84,10 +85,9 @@ export async function readTypicalPicture(file: File): Promise<TypicalImage | nul
     const crop = await askCrop(canvas, `${name}, page ${pageNumber}`);
     return crop ? toImage(canvas, crop, `${name} p.${pageNumber}`) : null;
   }
-  if (!/\.(png|jpe?g)$/i.test(name) && !/^image\/(png|jpeg)$/.test(file.type)) {
-    throw new Error("Pick a PNG, a JPG or a PDF");
-  }
-  const canvas = await imageCanvas(file);
+  const photo = await photoFile(file);
+  if (!photo) throw new Error("Pick a PNG, a JPG or a PDF");
+  const canvas = await imageCanvas(photo);
   return toImage(canvas, { x: 0, y: 0, w: canvas.width, h: canvas.height }, name);
 }
 

@@ -2301,7 +2301,7 @@ export function bindShapeEditing(input: {
   let copying: { keys: CopyWatch; home: ReturnType<typeof homeClones> } | null = null;
   const startCopyWatch = (items: readonly PickItem[], event: PointerEvent): void => {
     endCopyWatch();
-    const nodes = items.flatMap(({ kind, id }) => [...input.viewport.querySelectorAll(kind === "device" ? `[data-device-layer] .device-mark[data-device-id="${CSS.escape(id)}"]` : `[data-shape-layer] [data-shape-id="${CSS.escape(id)}"]:not(.handle-layer), [data-wipeout-layer] [data-shape-id="${CSS.escape(id)}"], [data-text-layer] [data-text-shape="${CSS.escape(id)}"]`)]);
+    const nodes = items.flatMap(({ kind, id }) => [...input.viewport.querySelectorAll(kind === "device" ? `[data-device-layer] .device-mark[data-device-id="${CSS.escape(id)}"]` : `[data-shape-layer] [data-shape-id="${CSS.escape(id)}"]:not(.handle-layer), [data-wipeout-layer] [data-shape-id="${CSS.escape(id)}"], [data-highlight-layer] [data-highlight-ink="${CSS.escape(id)}"], [data-text-layer] [data-text-shape="${CSS.escape(id)}"]`)]);
     const home = homeClones(nodes);
     const keys = watchCopyKey(isCopyEvent(event), (copy) => home.show(copy));
     home.show(keys.copy());

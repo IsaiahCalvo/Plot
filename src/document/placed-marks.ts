@@ -229,6 +229,12 @@ const noteLook = (hex: string): Pick<Shape, "stroke" | "fill"> => ({
   fill: { kind: "solid", color: hex },
 });
 
+/** A Note in a box of its own size, as one off a walk or a Survey file. Its color may be any. */
+export function noteIn(base: Pick<Shape, "id" | "layerId">, box: { readonly a: Point; readonly b: Point }, color: string, text: string): Shape {
+  const shape: Shape = { id: base.id, layerId: base.layerId, ...noteLook(color.toLowerCase()), geom: { kind: "rectangle", a: box.a, b: box.b }, sticky: true };
+  return withMarkFacts(shape, { note: text }) as Shape;
+}
+
 function noteColor(color: string | undefined): string {
   const hex = (color ?? NOTE_COLORS[0]!.hex).toLowerCase();
   if (!NOTE_COLORS.some((one) => one.hex === hex)) throw new Error("Pick one of the Note colors.");

@@ -80,7 +80,12 @@ function suite(): SupabaseClient {
   // The guard: a read never goes out signed out while a sign-in is saved here, or Survey says "no permission".
   client = withQuickOfflineAuth(createClient(suiteUrl(), publicKey, {
     auth: { persistSession: true, autoRefreshToken: true, storageKey: AUTH_STORAGE_KEY, storage: kalvoeSharedAuthStorage },
-    global: { fetch: withSignedInGuard(serverWatch.wrap(fetchInTime), { publicKey, readItem: () => kalvoeSharedAuthStorage.getItem(AUTH_STORAGE_KEY) }) },
+    global: { fetch: withSignedInGuard(serverWatch.wrap(fetchInTime), {
+      publicKey,
+      readItem: () => kalvoeSharedAuthStorage.getItem(AUTH_STORAGE_KEY),
+      // A read held back never reaches the network, so it can't show that the server is back: ask it, as Survey does.
+      onHeldBack: () => { if (serverWatch.isGone()) void serverWatch.ask(); },
+    }) },
   }), { watch: serverWatch, readSaved: storedSession });
   return client;
 }

@@ -1,3 +1,4 @@
+import { PHOTO_ACCEPT, photoFile } from "./photo-file.ts";
 import type { PlotAction, PlotDocument } from "../document/model.ts";
 import { frontOf } from "../document/front-matter.ts";
 import type { TypicalImage } from "../document/typicals.ts";
@@ -20,7 +21,7 @@ const MAX_SIDE_PX = 2400;
 const KEEP_BYTES = 1_500_000;
 
 /** The files the chooser offers; the bytes are checked again once picked. */
-const ACCEPT = ".png,.jpg,.jpeg,.pdf,image/png,image/jpeg,application/pdf";
+const ACCEPT = ".pdf,application/pdf" + `,${PHOTO_ACCEPT}`;
 
 const edit = (picture: TypicalImage | null, done: string): Edit => ({ action: { type: "editFront", edit: { field: "coverPicture", picture } }, done });
 
@@ -48,11 +49,21 @@ const base64Of = (bytes: Uint8Array): string => {
 
 /** The picked file as a cover picture, or why not. A very large picture is drawn down and saved as a JPEG. */
 export async function coverPictureFromFile(file: File, limits: { readonly maxSidePx: number; readonly keepBytes: number } = { maxSidePx: MAX_SIDE_PX, keepBytes: KEEP_BYTES }): Promise<TypicalImage | string> {
-  const bytes = new Uint8Array(await file.arrayBuffer());
+  let bytes = new Uint8Array(await file.arrayBuffer());
   // A PDF (an aerial or site plan saved from the owner's set) gives its first page, as the plan's
   // own picker takes one (real-user audit, Nov 17: a PDF was refused here and placed fine on B01).
   if (bytes[0] === 0x25 && bytes[1] === 0x50 && bytes[2] === 0x44 && bytes[3] === 0x46) return pdfFirstPage(bytes, file.name.slice(0, 200), limits.maxSidePx);
-  const mimeType = bytes[0] === 0x89 && bytes[1] === 0x50 ? "image/png" : bytes[0] === 0xff && bytes[1] === 0xd8 ? "image/jpeg" : null;
+  const typeOf = (): "image/png" | "image/jpeg" | null => (bytes[0] === 0x89 && bytes[1] === 0x50 ? "image/png" : bytes[0] === 0xff && bytes[1] === 0xd8 ? "image/jpeg" : null);
+  if (!typeOf()) {
+    // An iPhone's HEIC, a WebP.
+    try {
+      const photo = await photoFile(file);
+      if (photo) bytes = new Uint8Array(await photo.arrayBuffer());
+    } catch (error) {
+      return error instanceof Error ? error.message : "Plot can't read that picture. Save it again as a PNG or JPEG";
+    }
+  }
+  const mimeType = typeOf();
   if (!mimeType) return "Pick a PNG, JPEG or PDF file";
   let bitmap: ImageBitmap;
   try {

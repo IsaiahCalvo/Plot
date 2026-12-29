@@ -153,7 +153,8 @@ function paintCasings(page: PdfPageBuilder, shapes: readonly Shape[], o: Offset)
   page.save().dashIn([]).strokeRgb("#ffffff").fillRgb("#ffffff");
   for (const shape of shapes) {
     const kind = shape.geom.kind;
-    if (kind === "wall" || kind === "zone" || kind === "dimension") {
+    // White under a Highlighter's ink would hide the words it marks.
+    if (kind === "wall" || kind === "zone" || kind === "dimension" || shape.stroke.blend === "multiply") {
       continue;
     }
     page.inLayer(shape.layerId, () => {

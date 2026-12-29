@@ -85,9 +85,6 @@ function bindFrame(input: { frame: HTMLElement; paper: HTMLElement; sheet: Sheet
   let drag: Drag | null = null;
   let box: PaperRect = { ...vp.frame };
   if (panningId === id) frame.classList.add("is-panning");
-  const picture = frame.querySelector<HTMLElement>(".enlarged-plan-view");
-  const world = picture?.querySelector<HTMLElement>(".enlarged-plan-world");
-  const cropLayer = picture?.querySelector<HTMLElement>("[data-enlarged-crop]");
   const tags = frame.querySelector<HTMLElement>(".enlarged-plan-devices");
   const originalCrop = viewportCrop(vp);
   let draftFrame = 0;
@@ -98,13 +95,16 @@ function bindFrame(input: { frame: HTMLElement; paper: HTMLElement; sheet: Sheet
     const crop = viewportCrop(draft);
     const width = crop.widthIn * draft.k * PX_PER_IN;
     const height = crop.heightIn * draft.k * PX_PER_IN;
+    // Looked up each time: an edit swaps the picture's nodes under this bind.
+    const picture = frame.querySelector<HTMLElement>(".enlarged-plan-view");
+    const cropLayer = picture?.querySelector<HTMLElement>("[data-enlarged-crop]");
     if (picture) {
       picture.style.left = `${(draft.frame.widthIn * PX_PER_IN - width) / 2}px`;
       picture.style.top = `${(draft.frame.heightIn * PX_PER_IN - height) / 2}px`;
       picture.style.width = `${width}px`;
       picture.style.height = `${height}px`;
     }
-    if (world) world.style.transform = `scale(${vp.k}) translate(${-crop.xIn * PX_PER_IN}px, ${-crop.yIn * PX_PER_IN}px)`;
+    for (const world of picture?.querySelectorAll<HTMLElement>(".enlarged-plan-world") ?? []) world.style.transform = `scale(${vp.k}) translate(${-crop.xIn * PX_PER_IN}px, ${-crop.yIn * PX_PER_IN}px)`;
     if (cropLayer) {
       // Keep the cached plan image at its own resolution while the crop changes.
       cropLayer.style.inset = "0 auto auto 0";

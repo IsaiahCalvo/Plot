@@ -89,6 +89,7 @@ import { holdOpenMenus, placeFlyouts } from "./shell/flyouts.ts";
 import { keyText, matchesShortcut, viewKey } from "./shell/keymap.ts";
 import { installReadOnlyFields } from "./shell/read-only.ts";
 import { focusDeskForKeys, installTabStart } from "./shell/tab-start.ts";
+import { installFirstPress } from "./shell/first-press.ts";
 import { fieldAtRest, installFieldRest, showSavedInFieldAtRest } from "./shell/field-rest.ts";
 import { installRevisionList } from "./shell/revisions-list.ts";
 import { NOTES_ROOM_IN } from "./sheet/notes-spot.ts";
@@ -935,6 +936,13 @@ window.addEventListener("beforeunload", (event) => {
   if (fieldSaveTimer !== undefined) {
     void flushPendingFieldSave();
   }
+  for (const go of [...waitingForPaint]) go();
+});
+// A hidden tab gets no next frame, its timers slow down and its computer may be shut: what he just drew is saved now,
+// not when he comes back to it.
+document.addEventListener("visibilitychange", () => {
+  if (!document.hidden) return;
+  if (fieldSaveTimer !== undefined) void flushPendingFieldSave();
   for (const go of [...waitingForPaint]) go();
 });
 
@@ -7371,12 +7379,13 @@ async function placeUnderlay(file: File, dropped?: DropSpot): Promise<void> {
       busy(null);
       file = new File([new Uint8Array(pdf)], file.name.replace(/\.vsdx$/i, ".pdf"), { type: "application/pdf" });
     }
+    const asPicked = file;
     if (route === "image") file = await normalizePlanImage(file);
     checkTarget();
     // Visio, AutoCAD: a picture let go over a drawing is a picture on it. Only an empty Page takes it as its floor plan;
     // it covered a riser or a schedule, and on a plan it asked about the scale of "the new page".
     if (dropped && route === "image" && file.type !== "image/svg+xml" && onto && onto.kind !== "cover" && (onto.viewport.underlay || madeByPlot)) {
-      await placePicture(file, dropped);
+      await placePicture(asPicked, dropped);
       return;
     }
     if (route === "image" && file.type === "image/svg+xml") {
@@ -13945,6 +13954,7 @@ bindRiserTrace();
 bindSystemDiagramOpen();
 installReadOnlyFields();
 installTabStart();
+installFirstPress();
 installFieldRest();
 installRevisionList();
 installManage();
