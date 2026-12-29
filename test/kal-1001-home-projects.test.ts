@@ -96,6 +96,19 @@ describe("the other apps' files, Activity and Team", () => {
     expect(projectTeamHtml(local)).toBe("");
   });
 
+  it("keeps the name of someone who left in Activity", () => {
+    const at = "2026-12-28T10:00:00Z";
+    const event = { from_value: null, to_value: null, created_at: at };
+    projectStore.activity.set(id, { loading: false, failed: null, value: { events: [
+      { ...event, id: "2", actor_id: "gone", action: "member_removed", subject_id: "gone", subject_name: "Ana Ruiz" },
+      { ...event, id: "1", actor_id: "gone", action: "document_added", subject_id: null, subject_name: "A1.pdf" },
+    ], more: false } } as never);
+    const html = projectActivityHtml(id, "me", new Set(), Date.parse(at));
+    projectStore.activity.delete(id);
+    expect(html.match(/<b>Ana Ruiz<\/b>/g)).toHaveLength(2);
+    expect(html).not.toContain("Teammate");
+  });
+
   it("draws rows while Activity loads", () => {
     expect(projectActivityHtml(id, null, new Set())).toContain('data-skeleton="true"');
   });

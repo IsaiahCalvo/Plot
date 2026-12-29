@@ -13,7 +13,7 @@ const auth = vi.hoisted(() => ({
   rpc: vi.fn(),
   invoke: vi.fn(),
 }));
-vi.mock("@supabase/supabase-js", () => ({ createClient: () => ({ auth, rpc: auth.rpc, functions: { invoke: auth.invoke } }) }));
+vi.mock("@supabase/supabase-js", () => ({ createClient: () => ({ auth: { ...auth }, rpc: auth.rpc, functions: { invoke: auth.invoke } }) }));
 
 afterEach(() => {
   vi.useRealTimers();

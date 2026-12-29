@@ -5,6 +5,7 @@ export declare const PROJECT_NAME_TAKEN: string;
 export declare function cleanProjectName(value: unknown): string;
 export declare function projectNameKey(value: unknown): string;
 export declare function projectNameProblem(value: unknown): string | null;
+export declare function projectNameTaken(value: unknown, rows: readonly { readonly id: string; readonly name: string }[], ownId?: string): boolean;
 export declare function freeProjectName(name: string, takenNames?: Iterable<string>): string;
 export declare function freeCopyName(base: string, takenNames?: Iterable<string>): string;
 export declare function renameRestoredProjectIfTaken(client: unknown, projectId: string): Promise<{ from: string; to: string } | null>;

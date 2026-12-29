@@ -6,7 +6,7 @@
  * error, and that must never read as done.
  */
 import { coverPath } from "../vendor/survey-feel/projectAccess/projectAccess.js";
-import { cleanProjectName, PROJECT_NAME_TAKEN, PROJECT_NAME_TOO_LONG, projectNameKey, projectNameProblem, renameRestoredProjectIfTaken, restoredRenameNote } from "../vendor/survey-feel/home/projectNameRules.js";
+import { cleanProjectName, PROJECT_NAME_TAKEN, PROJECT_NAME_TOO_LONG, projectNameProblem, projectNameTaken, renameRestoredProjectIfTaken, restoredRenameNote } from "../vendor/survey-feel/home/projectNameRules.js";
 import { ACTIVITY_PAGE, type ProjectEvent } from "../vendor/survey-feel/projectItems/projectActivity.js";
 import { failureWords } from "../vendor/survey-feel/failureWords.js";
 import { refreshSuite, suiteClient, suiteState } from "./suite-account.ts";
@@ -78,7 +78,7 @@ export async function createSharedProject(given: string): Promise<{ id: string; 
   const name = cleanProjectName(given);
   const problem = projectNameProblem(name);
   if (problem) throw new ProjectProblem(problem);
-  if (suiteState().projects.some((project) => projectNameKey(project.name) === projectNameKey(name))) throw new ProjectProblem(PROJECT_NAME_TAKEN);
+  if (projectNameTaken(name, suiteState().projects)) throw new ProjectProblem(PROJECT_NAME_TAKEN);
   const id = crypto.randomUUID();
   const { data, error } = await suiteClient().from("projects").insert({ id, user_id: me(), name }).select("id,name").single();
   if (error) throw error;
@@ -91,6 +91,7 @@ export async function renameSharedProject(id: string, from: string, given: strin
   const name = cleanProjectName(given);
   const problem = projectNameProblem(name);
   if (problem) throw new ProjectProblem(problem);
+  if (projectNameTaken(name, suiteState().projects, id)) throw new ProjectProblem(PROJECT_NAME_TAKEN);
   const { data, error } = await suiteClient().from("projects").update({ name, updated_at: new Date().toISOString() }).eq("id", id).eq("name", from).select("id").maybeSingle();
   if (error) throw error.code === "22001" ? new ProjectProblem(PROJECT_NAME_TOO_LONG) : error;
   if (!data) {
@@ -120,6 +121,7 @@ export async function saveProjectSettings(project: ProjectDetail, changes: { nam
   const db = suiteClient();
   const row: Record<string, unknown> = {};
   if (changes.name !== undefined) row.name = cleanProjectName(changes.name);
+  if (changes.name && projectNameTaken(changes.name, suiteState().projects, project.id)) throw new ProjectProblem(PROJECT_NAME_TAKEN);
   if (changes.description !== undefined) row.description = changes.description || null;
   let uploaded: string | null = null;
   if (changes.coverFile) {

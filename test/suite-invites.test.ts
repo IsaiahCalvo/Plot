@@ -26,7 +26,7 @@ const row = {
 const mail = vi.hoisted(() => ({ invoke: vi.fn() }));
 vi.mock("@supabase/supabase-js", () => ({
   createClient: () => ({
-    auth: { getUser: async () => ({ data: { user: { id: "owner", email: "owner@example.com" } } }) },
+    auth: { getSession: async () => ({ data: { session: null }, error: null }), getUser: async () => ({ data: { user: { id: "owner", email: "owner@example.com" } } }) },
     from: () => ({
       insert: () => ({
         select: () => ({ single: async () => ({ data: { ...row, token: "test-token" }, error: null }) }),
