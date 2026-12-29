@@ -4,7 +4,7 @@ import path from "node:path";
 import { strFromU8, strToU8, unzipSync, zipSync } from "fflate";
 import { afterAll, expect, it } from "vitest";
 import { runCommand } from "../src/agent/commands.ts";
-import { categoryForLibrary } from "../src/document/field-changes.ts";
+import { categoryForLibrary, fieldChangesIn, plotReturnJobId, readFieldPackage } from "../src/document/field-changes.ts";
 import { kvjobPackage } from "../src/document/kvjob.ts";
 import { readPlot } from "../src/document/plot-store.ts";
 import { locationOf, typicalOf } from "../src/document/set-schedules/table.ts";
@@ -102,3 +102,14 @@ it("knows a motion sensor and wifi by their everyday names, and never sends a bu
   expect(item.building).toBe("North School");
   expect(item.location).toBeUndefined();
 }, 120_000);
+
+it("reads the field's changes inside a drawing Survey sent on its own", () => {
+  const job = (more: object) => strToU8(JSON.stringify({ format: "kalvoe.job", version: 1, items: [], ...more }));
+  const changes = zipSync({ "package.json": job({ sourceApp: "survey", job: { suiteJobId: "job-1", source: { app: "plot" } } }) });
+  const alone = (sourceApp: string) => zipSync({ "package.json": job({ sourceApp, job: { suiteJobId: "doc-1", source: { app: "survey" } } }), "field-changes.kvjob": changes });
+  expect(plotReturnJobId(readFieldPackage(alone("survey")))).toBeUndefined();
+  expect(plotReturnJobId(readFieldPackage(fieldChangesIn(alone("survey"))))).toBe("job-1");
+  // A file with none, or from another app, is read as it is.
+  expect(fieldChangesIn(changes)).toBe(changes);
+  expect(plotReturnJobId(readFieldPackage(fieldChangesIn(alone("walkthru"))))).toBeUndefined();
+});

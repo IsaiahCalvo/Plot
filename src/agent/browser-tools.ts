@@ -5,7 +5,7 @@ import { readVisio } from "../document/visio-read.ts";
 import { customBlock, imageBlock, importBlockFile } from "../shell/custom-block-import.ts";
 import { onDemandMissing, withCablesNamed } from "../document/cable-types.ts";
 import { parseCableText } from "../document/device-links.ts";
-import { acceptActions, fieldSuggestions, readFieldPackage } from "../document/field-changes.ts";
+import { acceptActions, fieldSuggestions, fieldChangesIn, readFieldPackage } from "../document/field-changes.ts";
 import { applyAction, applyActionsInOneSync, type PlotAction, type PlotDocument } from "../document/model.ts";
 import type { TypicalPatch } from "../document/typical-actions.ts";
 import { jobCopyOfLibrary, libraryCopyDrifted, libraryCopyEdited, LIBRARY_CODE } from "../document/typical-numbers.ts";
@@ -274,7 +274,7 @@ export function browserToolExecutor(host: BrowserHost) {
       }
       case "plot_apply_field_changes": {
         const bytes = await packageBytes(host, args);
-        const pkg = readFieldPackage(bytes);
+        const pkg = readFieldPackage(fieldChangesIn(bytes));
         const picks = record(args.picks) ? args.picks as Record<string, string> : {};
         const { suggestions, notes } = fieldSuggestions(await host.withRooms(doc), pkg, await walkPageTurns(bytes, allSheets(doc)), picks);
         const summarize = (items: typeof suggestions) => items.map((item) => ({
