@@ -633,14 +633,18 @@ export async function refreshSuite(): Promise<void> {
 }
 
 /** Send jobs to Survey's list. Returns the ones that failed, with why. */
-export async function sendJobs(jobs: readonly JobToSend[]): Promise<{ path: string; problem: string }[]> {
-  const failed: { path: string; problem: string }[] = [];
+export type SendFailure = { readonly path: string; readonly problem: string; /** Another computer's save got there first: the designer picks. */ readonly moved?: true };
+
+export async function sendJobs(jobs: readonly JobToSend[]): Promise<SendFailure[]> {
+  const failed: SendFailure[] = [];
   for (const job of jobs) {
     const { error } = await suite().rpc("plot_save_job", job.row);
-    if (error) failed.push({ path: job.path, problem: /row-level security|permission/i.test(error.message) ? "You can't change jobs in that Project. Ask its owner to make you an editor." : "Plot tries again by itself." });
+    // Two computers sent in the same instant: only the database can see that, and it kept the first (#681).
+    if (error?.code === "PT409") failed.push({ path: job.path, problem: "", moved: true });
+    else if (error) failed.push({ path: job.path, problem: /row-level security|permission/i.test(error.message) ? "You can't change jobs in that Project. Ask its owner to make you an editor." : "Plot tries again by itself." });
   }
-  // Only a send that landed changes the list; read it again then, never after failures alone.
-  if (failed.length < jobs.length) await refreshSuite();
+  // Only a send that landed, here or on another computer, changes the list; read it again then, never after failures alone.
+  if (failed.length < jobs.length || failed.some((each) => each.moved)) await refreshSuite();
   return failed;
 }
 

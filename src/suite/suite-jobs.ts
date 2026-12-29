@@ -69,6 +69,8 @@ export type JobToSend = {
     readonly p_devices: number;
     readonly p_revision: string;
     readonly p_saved_at: string | null;
+    /** The save this copy grew from: the server refuses the send when the job holds another one by then (#681). */
+    readonly p_base_revision?: string;
   };
 };
 
@@ -132,6 +134,7 @@ export function jobsToSend(local: readonly LocalJob[], remote: readonly SuiteJob
         p_devices: share.devices,
         p_revision: share.revision,
         p_saved_at: job.modifiedAt ?? null,
+        ...(there?.revision ? { p_base_revision: there.revision } : {}),
       },
     });
   }

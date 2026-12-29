@@ -12,6 +12,8 @@ const account = vi.hoisted(() => ({
   state: { ready: true, email: "b@example.com", online: true, problem: "", projects: [] as unknown[], jobs: [] as unknown[] },
   fresh: [] as unknown[],
   sent: [] as unknown[],
+  /** The save another computer lands between B's last look at the list and B's send. */
+  landsFirst: null as unknown,
 }));
 
 vi.mock("../src/suite/suite-account.ts", () => ({
@@ -23,6 +25,10 @@ vi.mock("../src/suite/suite-account.ts", () => ({
   },
   sendJobs: async (jobs: readonly JobToSend[]) => {
     account.sent.push(...jobs);
+    if (account.landsFirst) {
+      account.state = { ...account.state, jobs: [account.landsFirst] };
+      return jobs.map((job) => ({ path: job.path, problem: "", moved: true as const }));
+    }
     return [];
   },
   removeJob: async () => null,
@@ -55,5 +61,25 @@ describe("tester #681: a send reads Survey's list again first", () => {
     await sendShared();
     expect(account.sent).toEqual([]);
     expect(suiteDialogNow()).toContain("Collier changed on another computer");
+  });
+
+  // KAL-1016: both desks looked at the list, both saw r0, both sent. The later one went over the earlier with no word.
+  it("A's save lands between B's look and B's send: the send names r0, the server refuses it, and B is asked", async () => {
+    vi.resetModules();
+    const { sendShared, suiteDialogNow, startSuiteLanding } = await import("../src/suite/suite-main.ts");
+    const J2 = "20000000-0000-4000-8000-000000000002";
+    const other = (revision: string) => ({ ...row(revision), id: J2, name: "Annex" });
+    store.set("plot.suite.knownSaves", JSON.stringify({ [J2]: "r0" }));
+    account.state = { ...account.state, jobs: [other("r0")] };
+    account.fresh = [other("r0")];
+    account.landsFirst = other("rA");
+    const said: string[] = [];
+    const plots = [{ path: "Annex/Annex.plt", name: "Annex.plt", projectName: "Annex", modifiedAt: "2026-12-02T10:00:00Z", share: { projectId: J2, suite: { jobId: J2, projectId: P1, projectName: "Collier NYC" }, sheets: 3, devices: 7, revision: "rB" } }];
+    startSuiteLanding({ paint: () => undefined, plots: () => plots as never, refreshPlots: async () => undefined, status: (words) => void said.push(words), jobOpen: () => false });
+    await sendShared();
+    expect(account.sent).toMatchObject([{ row: { p_revision: "rB", p_base_revision: "r0" } }]);
+    expect(JSON.parse(store.get("plot.suite.knownSaves")!)[J2]).toBe("r0");
+    expect(said).toEqual([]);
+    expect(suiteDialogNow()).toContain("Annex changed on another computer");
   });
 });

@@ -254,7 +254,11 @@ export async function sendShared(listAgain = false): Promise<void> {
       const fresh = suiteState();
       sends = fresh.online ? jobsToSend(local, listed(fresh), fresh.projects, knownSaves()) : [];
     }
-    const failed = await sendJobs(sends);
+    const refused = await sendJobs(sends);
+    // Behind another computer's save by now: asked just below, not a failure to report.
+    const movedOn = new Set(refused.filter((each) => each.moved).map((each) => each.path));
+    const failed = refused.filter((each) => !each.moved);
+    sends = sends.filter((send) => !movedOn.has(send.path));
     for (const send of sends) if (!failed.some((each) => each.path === send.path)) knowSave(send.row.p_id, send.row.p_revision);
     const moved = jobsBehind(local, suiteState().jobs, suiteState().projects, knownSaves());
     // Nothing changed here since: the newer save just takes the old one's place, with nothing to ask.
@@ -481,8 +485,19 @@ async function takeTheirs(job: BehindJob): Promise<string | null> {
 
 /** Both computers changed it and he keeps both: his changes go in a copy of their own, not shared, and theirs takes the shared job's place. */
 async function keepBoth(jobId: string): Promise<void> {
-  const local = (await listQuietly()) as readonly LocalJob[];
-  const job = jobsBehind(local, suiteState().jobs, suiteState().projects, knownSaves()).find((each) => each.jobId === jobId);
+  let job: BehindJob | undefined;
+  // Asked in the same moment they saved: the list names their save a few seconds before its file is online.
+  for (let look = 0; look < 6; look++) {
+    if (look > 0) {
+      if (look === 1) hooks?.status(`Getting their save of ${job!.name}...`);
+      await new Promise((done) => setTimeout(done, 3000));
+    }
+    await refreshJobs();
+    const local = (await listQuietly()) as readonly LocalJob[];
+    job = jobsBehind(local, suiteState().jobs, suiteState().projects, knownSaves()).find((each) => each.jobId === jobId);
+    if (!job || !hooks) return;
+    if (job.theirs.fileKey === plotFileKey(jobId, job.theirs.revision)) break;
+  }
   if (!job || !hooks) return;
   // Asked again next round when this can't finish: his answer isn't carried out yet.
   const refuse = (words: string): void => {
