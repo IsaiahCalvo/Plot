@@ -125,6 +125,12 @@ it("uses the mirrored shape transform for a bitmap and caps JPEG pixels", async 
   expect(commandsX).toMatch(/-1 0 0 1 360 324 cm[\s\S]*216 0 0 144 0 0 cm[\s\S]* Do/);
   const commandsY = await pageOperators((await visioPagePdf(inlinePage(shape(0, 1), png))).bytes);
   expect(commandsY).toMatch(/1 0 0 -1 216 396 cm[\s\S]*216 0 0 144 0 0 cm[\s\S]* Do/);
+  // An old Windows drawing (EMF) can't go in a PDF: a box with words sits where it was.
+  const emf = Uint8Array.of(1, 0, 0, 0, 108, 0, 0, 0);
+  const left = await pageOperators((await visioPagePdf(inlinePage(shape(0, 0), emf))).bytes);
+  expect(left).toMatch(/216 324 m\s+432 324 l\s+432 468 l\s+216 468 l\s+h\s+S/);
+  expect(left).toContain(Buffer.from("Picture not shown").toString("hex").toUpperCase());
+  expect(left).not.toMatch(/ Do/);
   // A JPEG frame header that declares 5,000 × 5,000 pixels.
   const jpeg = Uint8Array.of(0xff, 0xd8, 0xff, 0xc0, 0, 17, 8, 0x13, 0x88, 0x13, 0x88, 3);
   await expect(visioPagePdf(inlinePage(shape(1, 0), jpeg))).rejects.toThrow(/too big for Plot/);

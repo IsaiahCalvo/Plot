@@ -2,7 +2,7 @@ import { zlibSync } from "fflate";
 import { PDFArray, PDFDict, PDFDocument, PDFName, PDFNumber, PDFRawStream } from "pdf-lib";
 import { describe, expect, it } from "vitest";
 import { applyAction, createProject, inspectIssuePdf, renderIssuePdf } from "../src/document/index.ts";
-import { writeArchDPdf, type PdfPageContent } from "../src/document/pdf-write.ts";
+import { PdfPageBuilder, writeArchDPdf, type PdfPageContent } from "../src/document/pdf-write.ts";
 import { noAutoSchedules } from "./no-auto-schedules.ts";
 
 /**
@@ -89,4 +89,15 @@ describe("the Issue PDF's file, written by pdf-lib", () => {
     expect(await renderIssuePdf(document, { kind: "all" })).toEqual(bytes);
     expect((await PDFDocument.load(await writeArchDPdf(PAGES), { updateMetadata: false })).getTitle()).toBeUndefined();
   });
+});
+
+it("turns the upside-down ink of a CMYK JPEG, plain and faded", () => {
+  const decodeOf = (decode?: readonly number[]) => {
+    const page = new PdfPageBuilder();
+    page.imageIn({ xIn: 0, yIn: 0, wIn: 1, hIn: 1, widthPx: 1, heightPx: 1, bytes: new Uint8Array(), filter: "DCTDecode", colorSpace: "DeviceCMYK", ...(decode ? { decode } : {}) });
+    return page.build().images[0]!.decode!;
+  };
+  expect(decodeOf()).toEqual([1, 0, 1, 0, 1, 0, 1, 0]);
+  const faded = decodeOf([0.25, 1, 0.36, 1, 0.49, 1]);
+  expect(faded.map((value) => Math.round(value * 100) / 100)).toEqual([0.5, 0, 0.4, 0, 0.3, 0, 0.5, 0]);
 });
