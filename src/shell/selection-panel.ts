@@ -1,4 +1,5 @@
 import { placedWord } from "../document/placed-marks.ts";
+import { tabbablesIn } from "./strip-tab-order.ts";
 import { HEAD_GRID } from "../document/line-ends.ts";
 import { symbolTurnDeg } from "../document/plan-symbols.ts";
 import { weightInOf, weightLabel, WEIGHTS_PT } from "../document/line-weight.ts";
@@ -994,7 +995,25 @@ function commitByKey(field: PanelField, step: number | null): void {
     return;
   }
   const count = fields.length;
-  focusField(count ? (index + step + count) % count : 0);
+  const next = index + step;
+  if (count && (next < 0 || next >= count) && stepOut(index, step)) return;
+  focusField(count ? (next + count) % count : 0);
+}
+
+/**
+ * Tab past the last field, and Shift Tab before the first, go on to the next control of the page. They used
+ * to go round inside the card for good: with the keyboard alone, Tab from Page name never reached Prints
+ * below it or the tools (KAL-1016). An open window or menu keeps Tab inside, as before.
+ */
+function stepOut(index: number, step: number): boolean {
+  const from = panelFields()[index];
+  if (!from || from.closest('[role="dialog"], .popover, [data-project-window]')) return false;
+  const all = tabbablesIn(document);
+  const at = all.indexOf(from);
+  const to = at < 0 ? undefined : all[at + step];
+  if (!to) return false;
+  to.focus();
+  return true;
 }
 
 /**

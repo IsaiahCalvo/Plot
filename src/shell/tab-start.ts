@@ -25,6 +25,8 @@ let quiet = false;
 /** The desk wears its 2 px ring only while Tab is what brought him to it (desk.css). */
 const TAB = "tabFocus";
 let tabAt = 0;
+/** The key before this one was Tab too, with no press between. */
+let lastTab = false;
 let byTab = false;
 
 /** Focus the desk for its keys, without making it where Tab starts. */
@@ -68,12 +70,17 @@ function onKey(event: KeyboardEvent): void {
   // A key means the press is over, even where its pointerup never came (let go outside the window, or another
   // handler stopped it): a press held for good kept the desk from taking its keys back, so Esc did nothing.
   pressing = null;
+  const wasTab = lastTab;
+  lastTab = event.key === "Tab" && !event.ctrlKey && !event.metaKey && !event.altKey;
   tabAt = event.key === "Tab" ? event.timeStamp : 0;
   if (event.key !== "Tab" || event.ctrlKey || event.metaKey || event.altKey) return;
   // A drawing tool with several snaps in reach: Tab steps through them (tracking-ui.ts), as in AutoCAD.
   const tool = document.querySelector<HTMLElement>("[data-desk]")?.dataset.tool ?? "select";
   if (!event.shiftKey && tool !== "select" && tool !== "hand" && (window as unknown as Record<string, boolean>).__plotSnapTab) return;
   const target = event.target;
+  // Tab went off the window's end (the desktop app has no address bar to go to next): the browser starts again
+  // at the top. Started at the Page tabs, a second round never came to the tabs, Share or the rail (KAL-1016).
+  if (wasTab && target === document.body) return;
   const desk = document.querySelector<HTMLElement>('[data-desk="sheet"]:not(.sp-desk)');
   // A command is running: Tab goes to its own fields (Distance, Angle), as in AutoCAD, not to the Keynotes on the
   // paper, where the next number typed renumbered a note and Esc no longer reached the draw.
@@ -128,6 +135,7 @@ function clear(event: Event): void {
   if (event.type === "pointerdown") {
     chosen = desk !== null;
     byTab = false;
+    lastTab = false;
     tabAt = 0;
     if (desk) {
       delete desk.dataset[AUTO];

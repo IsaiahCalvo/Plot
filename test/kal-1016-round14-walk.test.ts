@@ -267,4 +267,41 @@ describe("KAL-1016: views, the Highlighter and the first press", () => {
     expect(await marks()).toHaveLength(had);
     await page.context().close();
   }, 120_000);
+
+  it("Tab goes on out of the Properties panel, and a second round reaches the top bar and the rail", async () => {
+    const page = await open();
+    const at = () => page.evaluate(() => document.activeElement?.getAttribute("aria-label") ?? "");
+    const inPanel = () => page.evaluate(() => Boolean(document.activeElement?.closest("[data-selection-section]")));
+    // Back out of the first field: it used to go round to the panel's last one, for good.
+    await page.locator('.props-panel input[aria-label="Page name"]').focus();
+    let out = false;
+    for (let step = 0; step < 15 && !out; step += 1) {
+      await page.keyboard.press("Shift+Tab");
+      out = !(await inPanel());
+    }
+    expect(out).toBe(true);
+    // Forward off the end of the window: the next round starts at the top, not at the Page tabs.
+    await page.locator('.props-panel input[aria-label="Page name"]').focus();
+    const seen = new Set<string>();
+    for (let step = 0; step < 70 && !seen.has("Layers"); step += 1) {
+      await page.keyboard.press("Tab");
+      seen.add(await at());
+    }
+    expect([...seen]).toContain("Full screen");
+    expect([...seen]).toContain("Layers");
+    await page.context().close();
+  }, 120_000);
+
+  it("Escape in Add Page hands the keys back to its button", async () => {
+    const page = await open();
+    const plus = page.locator('button[aria-label="Add Page"]').first();
+    await plus.focus();
+    await page.keyboard.press("Enter");
+    await page.locator("[data-add-sheet-card]").waitFor();
+    await page.keyboard.press("Escape");
+    await page.waitForTimeout(200);
+    expect(await page.locator("[data-add-sheet-card]").count()).toBe(0);
+    expect(await page.evaluate(() => document.activeElement?.getAttribute("aria-label"))).toBe("Add Page");
+    await page.context().close();
+  }, 120_000);
 });
