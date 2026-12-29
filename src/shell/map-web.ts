@@ -16,6 +16,9 @@ const NOMINATIM = "https://nominatim.openstreetmap.org/search";
 /** The main Overpass server, then one public mirror when it is down or busy. */
 const OVERPASS = ["https://overpass-api.de/api/interpreter", "https://overpass.private.coffee/api/interpreter"];
 const OFFLINE = "Plot can't reach the map service. Check your internet connection, then try again.";
+const PLACE_BUSY = "OpenStreetMap did not answer. Try again in a minute, or type a latitude and longitude.";
+/** OpenStreetMap asks for no more than one search a second. */
+const PLACE_REST_MS = 1_500;
 const PHOTO_BUSY = "The USGS photo service did not answer. Try again in a minute.";
 
 async function ask(url: string, init: RequestInit, ms: number, silent: string): Promise<Response> {
@@ -29,8 +32,17 @@ async function ask(url: string, init: RequestInit, ms: number, silent: string): 
 export async function findPlaceOnWeb(text: string): Promise<LatLon & { label: string }> {
   const typed = parseLatLon(text);
   if (typed) return { ...typed, label: text };
-  const reply = await ask(`${NOMINATIM}?format=jsonv2&limit=1&q=${encodeURIComponent(text)}`, {}, 30_000, OFFLINE);
-  if (!reply.ok) throw new Error("OpenStreetMap did not answer. Try again in a minute, or type a latitude and longitude.");
+  // One of its servers sometimes turns a search away that the next one answers, so ask twice (KAL-1016).
+  const search = (): Promise<Response> => ask(`${NOMINATIM}?format=jsonv2&limit=1&q=${encodeURIComponent(text)}`, {}, 30_000, PLACE_BUSY);
+  let reply = await search().catch((why: unknown) => {
+    if (navigator.onLine === false) throw why;
+    return null;
+  });
+  if (!reply?.ok) {
+    await new Promise((resolve) => setTimeout(resolve, PLACE_REST_MS));
+    reply = await search();
+  }
+  if (!reply.ok) throw new Error(PLACE_BUSY);
   const first = ((await reply.json()) as { lat?: string; lon?: string; display_name?: string }[])[0];
   if (!first?.lat || !first.lon) {
     throw new Error("Plot can't find that address. Add the town and state, or type a latitude and longitude.");
