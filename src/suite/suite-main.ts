@@ -16,7 +16,7 @@ import { COMPANY_DOMAIN_MISSING, companyDomainFrom, companyFailureIn, companyOff
 import type { LandingPlot, LandingSuite } from "../sheet/chrome-ui.ts";
 import { PLOT_NAME_MAX } from "../document/names.ts";
 import { jobIdFor, type SuiteLink } from "../document/suite-link.ts";
-import { forgetKeptProjects, getLinkedIdentities, linkOAuthProvider, unlinkIdentityAccount, downloadJobFile, onSuiteChange, refreshJobs, refreshSuite, removeJob, sendJobs, resendConfirmation, sendResetLink, signIn, signInWithCompany, signInWithProvider, signUp, type OAuthProvider, signOut, startSuite, syncSuiteSession, suiteState, uploadJobFile } from "./suite-account.ts";
+import { accountMoved, forgetKeptProjects, getLinkedIdentities, linkOAuthProvider, unlinkIdentityAccount, downloadJobFile, onSuiteChange, refreshJobs, refreshSuite, removeJob, sendJobs, resendConfirmation, sendResetLink, signIn, signInWithCompany, signInWithProvider, signUp, type OAuthProvider, signOut, startSuite, syncSuiteSession, suiteState, uploadJobFile } from "./suite-account.ts";
 import { isEmail } from "./suite-invites.ts";
 import { canEdit, filesToUpload, folderFor, jobsBehind, jobsElsewhere, jobsToSend, jobsToTakeOut, plotFileKey, sharedInName, type BehindJob, type LocalJob, type SuiteJob } from "./suite-jobs.ts";
 import { elsewhereHtml, suiteBarHtml, suiteDialogHtml, suiteNoteHtml, type SuiteDialog } from "./suite-landing.ts";
@@ -43,10 +43,18 @@ let sending = false;
 const told = new Set<string>();
 /** Jobs whose send to Survey failed and was said, by path, with the job's name and the reason, so the note when it goes up names it and another job's failure can be said again (#883). */
 const sendFailedFor = new Map<string, { name: string; problem: string }>();
-/** KAL-581: when each job can next upload, and why uploads stopped this session. */
+/** KAL-581: when each job can next upload. */
 const nextUploadAt = new Map<string, number>();
-const noUpload = new Set<string>();
-let uploadsOff = false;
+/** The save of each job the file store refused, and why. A later save is asked again: it can be smaller. */
+const noUpload = new Map<string, { readonly revision: string; readonly problem: string }>();
+/** Why uploads stopped for every job this session. */
+let uploadsOff = "";
+
+/** Why this shared job's file isn't going online, for the save dot; null while it is on its way or there. */
+export function notOnlineWhy(jobId: string): string | null {
+  return noUpload.get(jobId)?.problem ?? (uploadsOff || null);
+}
+
 /**
  * KAL-996: between two sends of the job on screen, so a run of edits is a few files and not one each. A bigger file
  * waits longer. A job nobody is editing here (closed, or its tab hidden) sends its last save at once.
@@ -85,7 +93,7 @@ export async function startSuiteLanding(input: Hooks): Promise<void> {
     // An open job paints too when who is signed in changes: its header's account button and Settings show it.
     // Signed in somewhere else (the emailed link, another tab): the card has done its job.
     if (next.email && dialog?.kind === "sign-in" && !dialog.busy) dialog = null;
-    const who = `${next.ready}|${next.email ?? ""}|${next.problem}|${next.jobs.map((job) => job.fileKey).join("|")}`;
+    const who = `${next.ready}|${next.email ?? ""}|${next.problem}|${next.online}|${next.projects.map((project) => `${project.id} ${project.role}`).join("|")}|${next.jobs.map((job) => job.fileKey).join("|")}`;
     if (!input.jobOpen() || who !== shown) input.paint();
     shown = who;
     // Send when Plot comes online or someone signs in, not on every fresh list.
@@ -102,6 +110,8 @@ export async function startSuiteLanding(input: Hooks): Promise<void> {
   const runPeriodicSync = () => {
     if (pageHidden() && !fileWaiting) return;
     lastPeriodicSyncAt = Date.now();
+    // Two windows side by side: this one never lost sight, so nothing told it that the sign-in changed.
+    if (accountMoved()) return void syncSuiteSession().catch(() => undefined);
     // A Wi-Fi that gets its internet back tells nobody: ask, and the send follows once Survey answers.
     // With a shared job on screen, the list is read first: another computer may have sent a newer save of it.
     void (!suiteState().online ? refreshSuite() : (sharedOnScreen() ? refreshJobs().catch(() => undefined) : Promise.resolve()).then(() => sendShared(true)));
@@ -301,7 +311,7 @@ async function uploadFiles(local: readonly LocalJob[], now: boolean): Promise<vo
   fileWaiting = false;
   let soonest = Infinity;
   for (const file of filesToUpload(local, suite.jobs, suite.projects)) {
-    if (uploadsOff || noUpload.has(file.jobId)) continue;
+    if (uploadsOff || noUpload.get(file.jobId)?.revision === file.revision) continue;
     if (Date.now() < (retryUploadAt.get(file.jobId) ?? 0)) {
       fileWaiting = true;
       continue;
@@ -319,6 +329,7 @@ async function uploadFiles(local: readonly LocalJob[], now: boolean): Promise<vo
     const answer = await uploadJobFile(file.jobId, file.revision, text).finally(() => { uploading = false; });
     if (answer.stored) {
       retryUploadAt.delete(file.jobId);
+      noUpload.delete(file.jobId);
       nextUploadAt.set(file.jobId, Date.now() + uploadWait(answer.bytes ?? text.length));
       continue;
     }
@@ -328,8 +339,11 @@ async function uploadFiles(local: readonly LocalJob[], now: boolean): Promise<vo
     }
     if (answer.stop) {
       // "Full" and "not set up" hold for every job; the rest for this one.
-      if (/used up|isn't set up/.test(answer.problem)) uploadsOff = true;
-      else noUpload.add(file.jobId);
+      if (/used up|isn't set up/.test(answer.problem)) uploadsOff = answer.problem;
+      else {
+        noUpload.set(file.jobId, { revision: file.revision, problem: answer.problem });
+        nextUploadAt.set(file.jobId, Date.now() + uploadWait(text.length));
+      }
       // Not set up is no news to the designer: the job works as it always did.
       if (/isn't set up/.test(answer.problem)) continue;
     } else {

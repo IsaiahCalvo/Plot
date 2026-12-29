@@ -8,7 +8,7 @@
 import { glideFrom } from "./flip-glide.ts";
 import { lockedWords, type DocLock } from "./home-locks.ts";
 
-export type BannerKind = "failed" | "conflict" | "readonly" | "locked" | "viewing" | "damaged";
+export type BannerKind = "failed" | "conflict" | "readonly" | "locked" | "viewing" | "unshared" | "damaged";
 export type BannerAction = { label: string; primary?: boolean; run: () => void };
 
 let host: HTMLElement | null = null;

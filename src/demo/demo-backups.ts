@@ -1,5 +1,5 @@
 import type { PlotDocument } from "../document/model.ts";
-import { extractBlobsFromJson, packDeduplicatedJson, unpackDeduplicatedJson } from "../document/blob-dedupe.ts";
+import { extractBlobsFromJson, leaveMissing, packDeduplicatedJson, unpackDeduplicatedJson } from "../document/blob-dedupe.ts";
 import type { BigKeeps } from "./demo-idb.ts";
 
 /**
@@ -54,7 +54,7 @@ export function createBackupWriter(input: { storageKey: () => string; kept: numb
       const store = storage();
       const raw = store.getItem(input.storageKey());
       if (!raw) return {};
-      return unpackDeduplicatedJson<Backups>(raw, store.getBlob ? (id) => store.getBlob!(id) : undefined);
+      return unpackDeduplicatedJson<Backups>(raw, store.getBlob ? (id) => store.getBlob!(id) : undefined, leaveMissing);
     } catch {
       return {};
     }
@@ -65,7 +65,7 @@ export function createBackupWriter(input: { storageKey: () => string; kept: numb
     const key = input.storageKey();
     if (store.hasBlobPool && store.putBlobs) {
       const { json, blobs } = extractBlobsFromJson(all, store.getBlob ? (id) => store.getBlob!(id) : undefined);
-      store.putBlobs(blobs, key);
+      store.putBlobs(blobs);
       store.setItem(key, json);
     } else {
       store.setItem(key, packDeduplicatedJson(all));

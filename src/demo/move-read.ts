@@ -9,6 +9,8 @@
  * nothing is created.
  */
 
+import { wholeValues } from "./idb-parts.ts";
+
 export const MOVE_KIND = "plot-jobs-move";
 export const MOVE_VERSION = 1;
 
@@ -99,15 +101,10 @@ function openForReading(factory?: IDBFactory): Promise<IDBDatabase | null> {
 }
 
 async function readStore(db: IDBDatabase, name: string): Promise<Record<string, string>> {
-  const out: Record<string, string> = {};
-  if (!db.objectStoreNames.contains(name)) return out;
+  if (!db.objectStoreNames.contains(name)) return {};
   const store = db.transaction(name, "readonly").objectStore(name);
   const [keys, values] = await Promise.all([request(store.getAllKeys()), request(store.getAll())]);
-  keys.forEach((key, index) => {
-    const value = values[index];
-    if (typeof key === "string" && typeof value === "string") out[key] = value;
-  });
-  return out;
+  return Object.fromEntries(wholeValues(keys, values).values);
 }
 
 /** Read this browser's saved site storage. */

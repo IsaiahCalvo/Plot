@@ -85,6 +85,18 @@ export function viewsOnly(suite: { readonly projects: readonly SuiteProject[] },
   return project !== undefined && !canEdit(project);
 }
 
+/** `gone`: archived, deleted, or he was taken out of it; the list says only that it is not there. */
+export type ProjectAccess = { readonly key: string; readonly state: "open" | "gone" | "signed-out" };
+
+/** What this account can do with the job's Project. Undefined while that can't be told: no Project, or the list was not read just now. */
+export function projectAccess(suite: { readonly ready: boolean; readonly projects: readonly SuiteProject[]; readonly userId: string | null; readonly online: boolean }, projectId: string | undefined): ProjectAccess | undefined {
+  if (!projectId || !suite.ready) return undefined;
+  const key = `${suite.userId ?? ""}/${projectId}`;
+  if (!suite.userId) return { key, state: "signed-out" };
+  if (!suite.online) return undefined;
+  return { key, state: suite.projects.some((entry) => entry.id === projectId) ? "open" : "gone" };
+}
+
 /**
  * The shared local jobs Survey doesn't have yet, or has an older save of.
  * Sending one again changes nothing, so a job made offline and sent when the

@@ -13,8 +13,8 @@ import { emptyNotesLibrary, NotesLibraryError, parseNotesLibrary } from "../docu
 import { parseSuiteLink } from "../document/suite-link.ts";
 import { walkIdsOf } from "../document/walk-record.ts";
 import { openFailure, openFailureTip } from "../document/file-errors.ts";
-import { parsePlotValue, serializePlot, type PlotDocument } from "../document/model.ts";
-import { collectReferencedBlobIds, extractBlobsFromJson, packDeduplicatedJson, unpackDeduplicatedJson } from "../document/blob-dedupe.ts";
+import { parsePlotValue, plotFileSize, serializePlot, type PlotDocument } from "../document/model.ts";
+import { collectReferencedBlobIds, extractBlobsFromJson, leaveMissing, missingBlob, packDeduplicatedJson, unpackDeduplicatedJson } from "../document/blob-dedupe.ts";
 import { renderDraftPdf, renderIssuePdf, type PrintScope } from "../document/print.ts";
 import { inspectIssuePdf } from "../document/pdf-write.ts";
 import { showIssuedPdf } from "./demo-preview.ts";
@@ -29,7 +29,7 @@ import { saveState } from "../shell/contracts.ts";
 import { inDesktopApp, placeWords } from "../shell/desktop-words.ts";
 import { NO_LOCAL_APP } from "../shell/map-fetch.ts";
 import { mapsOnWeb } from "../shell/map-web.ts";
-import { valueOfBody } from "../document/save-body.ts";
+import { copyJson, jsonBody, valueOfBody } from "../document/save-body.ts";
 
 /** What a build seeds: each sample job by its `<job folder>/<file>.plt` path, and where the first visit opens. */
 export type DemoOptions = {
@@ -144,19 +144,29 @@ let unreadable: Store = {};
 /** Ones a backup took the place of, under their new names, until this tab has written them. */
 let setAside: Store = {};
 
+/**
+ * A stored job, brought up to date. One with a plan or a photo this browser doesn't hold won't open, and only that one:
+ * a missing plan used to hide every job here (2026-12-29).
+ */
+function readJob(value: unknown): PlotDocument {
+  const id = missingBlob(value);
+  if (id) throw new Error(`Missing stored plan blob: ${id}`);
+  return parsePlotValue(value);
+}
+
 /** A job here that won't open: why, in words, and its newest backup that does open. Null when there is no such job. */
 function unopenable(path: string): { reason: string; backup: { file: string; savedAt: string } | null } | null {
   if (!Object.hasOwn(unreadable, path)) return null;
   let reason = "";
   try {
-    parsePlotValue(unreadable[path]);
+    readJob(unreadable[path]);
     return null;
   } catch (error) {
     reason = openFailure(path.split("/")[1] ?? path, error);
   }
   const good = (readBackups()[path] ?? []).find((item) => {
     try {
-      parsePlotValue(item.document);
+      readJob(item.document);
       return true;
     } catch {
       return false;
@@ -175,7 +185,8 @@ function readRevs(): Revs {
   if (unwritten || revsPending) return memoryRevs;
   try {
     const raw = localStorage.getItem(REVS_KEY) ?? "{}";
-    if (raw !== seenRevs) {
+    // An old one of ours that a full store would not take the new one over is not another tab's save.
+    if (raw !== seenRevs && raw !== refusedRevs) {
       // Another tab saved: read its store again before answering.
       seenRevs = raw;
       storedRevs = raw;
@@ -234,7 +245,7 @@ function putJobs(jobs: Record<string, { document: PlotDocument; revision: string
 function writeDeduplicatedKeep(storageKey: string, value: unknown): void {
   if (big.hasBlobPool && big.putBlobs) {
     const { json, blobs } = extractBlobsFromJson(value, big.getBlob ? (id) => big.getBlob!(id) : undefined);
-    big.putBlobs(blobs, storageKey);
+    big.putBlobs(blobs);
     big.setItem(storageKey, json);
   } else {
     big.setItem(storageKey, packDeduplicatedJson(value));
@@ -295,12 +306,12 @@ async function takeOtherTabsSaves(): Promise<void> {
     await big.refresh(STORE_KEY);
     const kept = big.getItem(STORE_KEY);
     if (!kept || !unwritten || !memory) return;
-    const store = unpackDeduplicatedJson<Store>(kept, big.getBlob ? (id) => big.getBlob!(id) : undefined);
+    const store = unpackDeduplicatedJson<Store>(kept, big.getBlob ? (id) => big.getBlob!(id) : undefined, leaveMissing);
     const revs = JSON.parse(raw) as Revs;
     unreadable = {};
     for (const [path, document] of Object.entries(store)) {
       try {
-        store[path] = parsePlotValue(document);
+        store[path] = readJob(document);
       } catch {
         unreadable[path] = document;
         delete store[path];
@@ -365,8 +376,10 @@ function putDown(): Promise<void> {
       try {
         localStorage.setItem(REVS_KEY, revs);
         storedRevs = revs;
+        refusedRevs = null;
       } catch {
         // Kept in memory.
+        refusedRevs = localStorageRevs();
       }
     }
     if (!unwritten && revsInFlight === 0) revsPending = false;
@@ -374,6 +387,16 @@ function putDown(): Promise<void> {
 }
 let revsGen = 0;
 let revsInFlight = 0;
+/** What the store still held when it would not take this tab's newest revisions. */
+let refusedRevs: string | null = null;
+
+function localStorageRevs(): string | null {
+  try {
+    return localStorage.getItem(REVS_KEY) ?? "{}";
+  } catch {
+    return null;
+  }
+}
 
 function nextRev(): string {
   return `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
@@ -405,7 +428,7 @@ function load(): Store {
   try {
     const raw = big.getItem(STORE_KEY);
     fresh = raw === null;
-    memory = raw ? unpackDeduplicatedJson<Store>(raw, big.getBlob ? (id) => big.getBlob!(id) : undefined) : {};
+    memory = raw ? unpackDeduplicatedJson<Store>(raw, big.getBlob ? (id) => big.getBlob!(id) : undefined, leaveMissing) : {};
   } catch {
     fresh = true;
     memory = {};
@@ -415,7 +438,7 @@ function load(): Store {
   // brings up an old .plt, so a new field (Typicals, Cable Types) is never missing.
   for (const [path, document] of Object.entries(memory)) {
     try {
-      memory[path] = parsePlotValue(document);
+      memory[path] = readJob(document);
     } catch {
       unreadable[path] = document;
       delete memory[path];
@@ -494,7 +517,12 @@ function fileNameFor(name: string): string {
 
 function json(status: number, body: unknown): Response {
   const error = (body as { error?: unknown } | null)?.error;
-  return new Response(JSON.stringify(typeof error === "string" ? { ...(body as object), error: placeWords(error) } : body), { status, headers: { "Content-Type": "application/json" } });
+  const value = typeof error === "string" ? { ...(body as object), error: placeWords(error) } : body;
+  const response = new Response(jsonBody(value), { status, headers: { "Content-Type": "application/json" } });
+  if (!(body as { document?: unknown } | null)?.document) return response;
+  // A whole job is handed over as it is: written out, a big one is past the longest text a browser can hold.
+  const copy = copyJson(value);
+  return Object.defineProperty(response, "json", { value: async () => copy });
 }
 
 function folders(store: Store): string[] {
@@ -548,9 +576,11 @@ function writeTemplates(all: Record<string, { document: unknown; savedAt: string
 }
 
 async function body(init?: RequestInit): Promise<Record<string, unknown>> {
-  if (leaving && init?.body instanceof Blob) {
+  // Taken from the value the body was made of: reading it back takes a moment a closing page does not have, and a job
+  // with more plan in it than one text can hold comes back empty.
+  if (init?.body instanceof Blob) {
     const value = valueOfBody(init.body);
-    if (value) return JSON.parse(JSON.stringify(value)) as Record<string, unknown>;
+    if (value) return copyJson(value) as Record<string, unknown>;
   }
   const raw = init?.body instanceof Blob ? await init.body.text() : init?.body;
   return raw ? (JSON.parse(String(raw)) as Record<string, unknown>) : {};
@@ -617,7 +647,7 @@ async function handle(url: string, init?: RequestInit): Promise<Response> {
       const key = `${revs[path] ?? "seed"}:${document.project.updatedAt}`;
       const known = demoSizes.get(path);
       if (known?.key === key) return known.bytes;
-      const bytes = new TextEncoder().encode(serializePlot(document)).length;
+      const bytes = plotFileSize(document);
       demoSizes.set(path, { key, bytes });
       return bytes;
     };
@@ -733,7 +763,7 @@ async function handle(url: string, init?: RequestInit): Promise<Response> {
         }
         appTold = true;
         showSaveTrouble();
-        return json(507, { error: `${NO_ROOM} Delete jobs you no longer need, or free up space on this computer` });
+        return json(507, { error: `${NO_ROOM} ${MAKE_ROOM}` });
       }
     }
     return json(200, b.lean === true ? { path, revision } : { document, path, revision });
@@ -876,7 +906,7 @@ function showSaveTrouble(): void {
     return;
   }
   const words = failed.has("jobs")
-    ? `${NO_ROOM} Your latest changes stay while this tab is open. Delete jobs you no longer need, or free up space on this computer, then make any change to save again.`
+    ? `${NO_ROOM} Your latest changes stay while this tab is open. ${MAKE_ROOM}, then make any change to save again.`
     : "This browser has no room left for backup copies of your jobs. Your jobs still save; only the backups stopped. Delete jobs you no longer need, or free up space on this computer.";
   if (!banner) {
     banner = window.document.createElement("div");
@@ -895,6 +925,8 @@ function showSaveTrouble(): void {
 }
 
 const NO_ROOM = "This browser has no room left to save your jobs.";
+/** In a new tab: a job that isn't saved keeps him off Home, where jobs are deleted. */
+const MAKE_ROOM = "Open Plot in a new tab and delete jobs you no longer need, or free up space on this computer";
 
 function keepFailed(which: string): void {
   const jobs = which !== BACKUPS_KEY;

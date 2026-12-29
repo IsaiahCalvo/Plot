@@ -57,6 +57,7 @@ import { countHtml, homeCount, accountInitials, accountMenuHtml, accountMenuStat
 import { listProjectMembers } from "./suite/suite-account.ts";
 import { type ArchiveType, archiveDir, archiveMatches, bulkMenuHtml, clip, docName, editedDate, FILE_PENDING, formatSize, NOT_YOURS_TO_DELETE, lockedReason, homeLoadErrorHtml, phoneMetaText, projectTeam, setProjectTeam, teamHtml } from "./shell/home-docs.ts";
 import { jobBack } from "./shell/job-back.ts";
+import { shutTop } from "./shell/shut-top.ts";
 import { bindSwipeRows, isPhone as isPhoneHome, openDetailsSheet, pushBackLayer, showMenuHtml, type SwipeAction } from "./shell/home-phone.ts";
 import { previewSlotHtml } from "./shell/home-preview.ts";
 import { DOCS_VIEWS, docsNavHasActive, docsNavOpenNow, docsViewCounts, inDocsView, PHONE_DEVICE_QUERY, previewPaneFits, readDocsView, toggleDocsNav, type DocsView } from "./shell/home-docs-nav.ts";
@@ -108,7 +109,7 @@ import { selectionSheetId } from "./document/select.ts";
 import { takeDragHeld, takeFrameHold } from "./document/frame-keep.ts";
 import { reachOf, holdDelta, placedDeviceBox, shapePaintBox } from "./document/frame-hold.ts";
 import { jsonBody } from "./document/save-body.ts";
-import { openedRevision, blocksEdits, closed as guardClosed, configureSaveGuard, followTheirs, guardedRename, guardedSave, followLock, holdSaving, opened as guardOpened, openViewOnly, reportOpenError, takeOverToEdit, typingNotSaved } from "./shell/save-guard.ts";
+import { openedRevision, blocksEdits, closed as guardClosed, configureSaveGuard, followTheirs, guardedRename, guardedSave, followLock, holdSaving, PROJECT_GONE, opened as guardOpened, openViewOnly, reportOpenError, takeOverToEdit, typingNotSaved } from "./shell/save-guard.ts";
 import {
   applyBatchWithHistory,
   createHistory,
@@ -136,6 +137,7 @@ import {
   setPlainScale,
   saveState,
   setHostedSaveWord,
+  SAVED_HERE,
   sharedSaveWord,
   selection,
   selectItems as selectItemsSlot,
@@ -435,10 +437,10 @@ import { loadToolSettings, onToolSettingsChange, setToolSettings, toolSettings }
 import { plainLoadWords } from "./shell/load-failure.ts";
 import { takeOAuthIntent } from "./suite/oauth-intent.ts";
 import { deviceJobsImporter } from "./suite/device-jobs.ts";
-import { showExpiredLink, showOAuthReturnError, bindShareButtons, bindCopyButtons, bindSuiteLanding, createShareHtml, createShareLink, landingAccount, openShareFor, openSignIn, openConnectedAccounts, fillConnectedServices, resetCreateShare, landingRows, copyHere, putInProject, lastEditOwed, sendLastEdits, sendShared, signOutNow, startSuiteLanding, suiteAvailable, suiteDialogNow } from "./suite/suite-main.ts";
+import { showExpiredLink, showOAuthReturnError, bindShareButtons, bindCopyButtons, bindSuiteLanding, createShareHtml, createShareLink, landingAccount, openShareFor, openSignIn, openConnectedAccounts, fillConnectedServices, resetCreateShare, landingRows, copyHere, putInProject, lastEditOwed, notOnlineWhy, sendLastEdits, sendShared, signOutNow, startSuiteLanding, suiteAvailable, suiteDialogNow } from "./suite/suite-main.ts";
 import { plansAddress } from "./suite/plans.ts";
 import { createSuiteProject, deleteAccount as deleteSuiteAccount, downloadAccountData, onSuiteChange, refreshSuite, savePasswordAndName, saveProfileName, sendResetLink, suiteRpc, suiteSession, suiteState } from "./suite/suite-account.ts";
-import { plotFileKey, canEdit as canEditSuiteProject, viewsOnly } from "./suite/suite-jobs.ts";
+import { plotFileKey, canEdit as canEditSuiteProject, projectAccess, viewsOnly } from "./suite/suite-jobs.ts";
 import { openSendDialog, sendProblem } from "./suite/send-dialog.ts";
 import { openTransferTab, type TransferTab } from "./suite/transfer-tab.ts";
 import { downloadSuiteTransfer, uploadSuiteTransfer, readSuiteTransfer, transferUrl, downloadSurveyAsset, type CrossAppAsset, type TransferTarget } from "./suite/suite-transfer.ts";
@@ -1533,7 +1535,7 @@ async function saveCopy(document: PlotDocument, jobFolder: string, name: string,
   const now = new Date().toISOString();
   const { suite: _link, ...project } = document.project;
   const copy: PlotDocument = { ...document, project: { ...project, id, name, createdAt: now, updatedAt: now, ...(shared ? { suite: { jobId: id.toLowerCase(), projectId: shared.id, projectName: shared.name } } : {}) } };
-  const reply = await api<{ path: string }>("/api/plots/save", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ jobFolder, document: copy, create: true }) });
+  const reply = await api<{ path: string }>("/api/plots/save", { method: "POST", headers: { "Content-Type": "application/json" }, body: jsonBody({ jobFolder, document: copy, create: true }) });
   return reply.path;
 }
 
@@ -1571,7 +1573,7 @@ async function renameHomeDocument(path: string): Promise<void> {
     const document = await openStored(path);
     // The same rename as File's: sheets and title blocks that printed the old name follow (KAL-960, #949).
     const renamed: PlotDocument = applyAction({ document, action: { type: "renameProject", name } });
-    const reply = await api<{ path: string }>("/api/plots/rename", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ path, name, document: renamed }) });
+    const reply = await api<{ path: string }>("/api/plots/rename", { method: "POST", headers: { "Content-Type": "application/json" }, body: jsonBody({ path, name, document: renamed }) });
     if (reply.path !== path) {
       moveMarks(path, reply.path);
       if (landingView.picked === path) landingView.picked = reply.path;
@@ -2769,7 +2771,7 @@ async function saveHomeSurveyPdf(file: File, title: string, context: SurveyImpor
   const saved = await api<PlotResponse>("/api/plots/save", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ jobFolder: jobId, document, fileName: `${jobId}.plt`, create: true, waitForCommit: true }),
+    body: jsonBody({ jobFolder: jobId, document, fileName: `${jobId}.plt`, create: true, waitForCommit: true }),
   });
   state.busy = false;
   await openExisting(saved.path);
@@ -2826,7 +2828,7 @@ async function importHomePackage(file: File, sent?: { transfer: NonNullable<type
         const saved = await api<PlotResponse>("/api/plots/save", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ jobFolder: localGroupFolder(projectId) ?? made.project.id, document,
+          body: jsonBody({ jobFolder: localGroupFolder(projectId) ?? made.project.id, document,
             fileName: `${made.project.id}.plt`, create: true, waitForCommit: true }),
         });
         if (sent) finishWalkTransfer();
@@ -4480,6 +4482,7 @@ function writeSession(): void {
         else url.searchParams.delete("project");
         return url.href;
       },
+      shutTop,
     });
     browserBack.sync(landingView.projectId ? state.openPath : undefined);
   } else if (landingView.projectId && window.history.state?.projectDocument !== state.openPath) {
@@ -9032,7 +9035,7 @@ async function reviewWalkTransfer(): Promise<void> {
         const saved = await api<PlotResponse>("/api/plots/save", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ jobFolder: folder, document, create: true, waitForCommit: true }),
+          body: jsonBody({ jobFolder: folder, document, create: true, waitForCommit: true }),
         });
         finishWalkTransfer();
         state.busy = false;
@@ -12536,7 +12539,7 @@ async function createAndSave(): Promise<void> {
     const saved = await api<PlotResponse>("/api/plots/save", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
+      body: jsonBody({
         jobFolder: (!state.document ? localGroupFolder(createIn) : null) ?? (hosted ? made.project.id : state.jobFolder),
         document,
         ...(hosted ? { fileName: `${made.project.id}.plt`, create: true, waitForCommit: true } : {}),
@@ -12990,11 +12993,16 @@ function installHeaderAccount(): void {
   setHostedSaveWord(() => {
     if (!hostedPlot() || !state.document) return undefined;
     const link = state.document.project.suite;
-    if (!link) return "Saved on this device";
+    if (!link || projectAccess(suiteState(), link.projectId)?.state === "gone") return SAVED_HERE;
     const revision = openedRevision();
     const synced = revision !== null && suiteState().jobs.some((job) => job.id === link.jobId && job.revision === revision && job.fileKey === plotFileKey(link.jobId, revision));
-    if (suiteState().ready && !suiteState().email) return "Saved on this device";
-    return sharedSaveWord(synced, navigator.onLine && !suiteState().problem.startsWith("Offline"));
+    if (suiteState().ready && !suiteState().email) return SAVED_HERE;
+    if (!synced && notOnlineWhy(link.jobId)) return SAVED_HERE;
+    return sharedSaveWord(synced, navigator.onLine && !suiteState().problem);
+  }, () => {
+    const link = state.document?.project.suite;
+    if (!link || !suiteState().email) return null;
+    return projectAccess(suiteState(), link.projectId)?.state === "gone" ? PROJECT_GONE : notOnlineWhy(link.jobId);
   });
   setAccountSource(() => ({ viewOnly: openViewOnly(), available: suiteAvailable(), email: suiteState().email, firstName: suiteState().firstName ?? "", lastName: suiteState().lastName ?? "", userId: suiteState().userId, name: suiteState().name }));
   document.addEventListener("click", (event) => {
@@ -13921,10 +13929,17 @@ document.addEventListener("click", (event) => {
 bindLinksPanel();
 
 provideSlots();
+// The job saved after all, so the note that kept him in it goes with the banner it names.
+saveState.onChange(() => {
+  if (saveState.get() === "saved" && state.statusKind === "error" && state.status.startsWith("Resolve the save notice")) clearStatus();
+});
+
 configureSaveGuard({
   retry: () => void persistOpen("Saved"),
   flush: () => persistChain,
   viewOnly: (document) => viewsOnly(suiteState(), document.project.suite?.projectId),
+  projectAccess: (document) => projectAccess(suiteState(), document.project.suite?.projectId),
+  signIn: openSignIn,
   freePlan: () => suiteState().tier?.toLowerCase() === "free" && !suiteState().walkthruPlan,
   seePlans: () => void window.open(plansAddress(), "_blank", "noopener"),
   reopen: (path) => openExisting(path),

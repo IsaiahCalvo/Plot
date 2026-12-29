@@ -142,10 +142,22 @@ export const SAVE_WORD: Record<SaveState, string> = {
   readonly: "Read-only",
 };
 
-let hostedSaveWord: () => string | undefined = () => undefined;
+/** A job that is on this computer alone: no Project, signed out, or its Project is gone for this person. */
+export const SAVED_HERE = "Saved on this device";
 
-export function setHostedSaveWord(source: () => string | undefined): void {
+let hostedSaveWord: () => string | undefined = () => undefined;
+let hostedSaveWhy: () => string | null = () => null;
+
+/** `why`: what keeps a shared job on this computer alone, when that is known. */
+export function setHostedSaveWord(source: () => string | undefined, why: () => string | null = () => null): void {
   hostedSaveWord = source;
+  hostedSaveWhy = why;
+}
+
+/** The save dot's sentence for `SAVED_HERE`. */
+export function savedHereWhy(): string {
+  const why = hostedSaveWhy();
+  return `Plot saves every change on this device only.${why ? ` ${why}` : ""}`;
 }
 
 /** A shared job's word once it is saved here. With no signal nothing goes up or comes in, so it says Offline, as Survey does. */

@@ -15,9 +15,11 @@ import { moveMarks } from "./home-marks.ts";
 import { parsePlotValue, type PlotDocument } from "../document/model.ts";
 import { jsonBody } from "../document/save-body.ts";
 import { saveState } from "./contracts.ts";
+import { placeWords } from "./desktop-words.ts";
 import { renderSaveStateHtml, saveDetailsShown, setSaveDetailsOpen } from "./title-bar.ts";
 import { jobLock } from "./job-lock.ts";
-import { hideBanner, pulseBanner, showBanner, showLockNote } from "./save-banner.ts";
+import type { ProjectAccess } from "../suite/suite-jobs.ts";
+import { bannerKind, hideBanner, pulseBanner, showBanner, showLockNote } from "./save-banner.ts";
 import { settledWords } from "../document/merge-names.ts";
 import { lastClashAt, lastSettledNames, mergeOutsideEdit } from "../document/merge-outside.ts";
 import { NO_BACKUP_ADVICE, UPDATE_ADVICE, newerVersionIn } from "../document/file-errors.ts";
@@ -43,8 +45,12 @@ type Deps = {
   toast(message: string, kind?: "ok" | "error"): void;
   /** This person may look at the shared job, not change it (their role in its Project). */
   viewOnly?(document: PlotDocument): boolean;
+  /** Whether this account still has the shared job's Project (suite-jobs.ts `projectAccess`). */
+  projectAccess?(document: PlotDocument): ProjectAccess | undefined;
   /** True on a Free account, where a Viewer may hold an Editor invite that only a plan turns on. */
   freePlan?(): boolean;
+  /** Open the sign-in window. */
+  signIn?(): void;
   /** Open the page where a plan is bought. */
   seePlans?(): void;
   /** Take an edit made outside the desk (the `plot` command line) as one undo step here. */
@@ -59,6 +65,10 @@ type Deps = {
 type Mode = "editor" | "readonly" | "conflict";
 
 let deps: Deps | null = null;
+/** The list says only that the Project isn't there, not why. */
+export const PROJECT_GONE = "This account can't open this job's project: it was archived or deleted, or you aren't in it.";
+export const UNSHARED_WORDS = `${PROJECT_GONE} Your changes now save on this device only, and the team doesn't get them.`;
+export const SIGNED_OUT_WORDS = "You are signed out. Your changes save on this device only. Sign in to send them to the team.";
 /** Why a Viewer's job takes no change, and what to do about it. */
 export const VIEW_ONLY_WORDS = "You can view this job, but not change it. To edit it, ask its owner to make you an Editor.";
 /** On Free, being made an Editor isn't enough: the role waits for a plan. */
@@ -163,7 +173,7 @@ function failed(why: string, document: PlotDocument): null {
     showBanner({
       kind: "failed",
       tone: "error",
-      text: `Not saved. ${why} Plot keeps your changes on this page and tries again${seconds > 0 ? ` in ${seconds} s` : " now"}. Keep this tab open.`,
+      text: placeWords(`Not saved. ${why} Plot keeps your changes on this page and tries again${seconds > 0 ? ` in ${seconds} s` : " now"}. Keep this tab open.`),
       actions: [{ label: "Retry now", primary: true, run: () => retryNow() }],
     });
   };
@@ -378,6 +388,8 @@ export function opened(path: string, rev: string | null, document: PlotDocument 
   mode = "editor";
   locked = null;
   viewing = false;
+  projectSeen = false;
+  accessTold = null;
   settled();
   claimFor(path);
   followLock();
@@ -390,6 +402,35 @@ let viewing = false;
 /** The view-only banner names a plan too (the account's plan can arrive after the job has opened). */
 let viewingFree = false;
 
+/** This tab has seen the open job in a Project he can open: without it now, it went away while he worked. */
+let projectSeen = false;
+/** What the banner said last: "out", or the account and Project that went. */
+let accessTold: string | null = null;
+
+/** The open job's Project went away under him, or his sign-in ended: say so once, since from now on nothing he does reaches the team. */
+function followProject(shown: PlotDocument | undefined): void {
+  const project = openPath && shown ? deps?.projectAccess?.(shown) : undefined;
+  if (!project) return;
+  const out = project.state === "signed-out";
+  if (project.state === "open") projectSeen = true;
+  // It is there, or this tab never had it: nothing went away.
+  if (project.state === "open" || !projectSeen) {
+    accessTold = null;
+    hideBanner("unshared");
+    return;
+  }
+  const what = out ? "out" : project.key;
+  if (accessTold === what) return;
+  // A banner that needs him now stays; this one comes at the next look at the list.
+  if (mode !== "editor" || (bannerKind() && bannerKind() !== "unshared")) return;
+  accessTold = what;
+  const ok = { label: "OK", run: () => hideBanner("unshared") };
+  showBanner({
+    kind: "unshared", tone: "info", text: out ? SIGNED_OUT_WORDS : UNSHARED_WORDS,
+    actions: out && deps?.signIn ? [{ label: "Sign in", primary: true, run: () => deps?.signIn?.() }, ok] : [ok],
+  });
+}
+
 export function openViewOnly(): boolean {
   return viewing;
 }
@@ -401,6 +442,7 @@ export function followLock(): void {
   const next = openPath && project ? lockOf(lockId(project)) : null;
   const view = Boolean(openPath && shown && deps?.viewOnly?.(shown));
   const free = view && Boolean(deps?.freePlan?.());
+  followProject(shown);
   if (JSON.stringify(next) === JSON.stringify(locked) && view === viewing && free === viewingFree) return;
   // What he had changed before the lock came is his: it goes to the file first.
   if ((next || view) && !locked && !viewing && saveState.get() !== "saved" && mode === "editor") {
@@ -412,15 +454,16 @@ export function followLock(): void {
   viewing = view;
   viewingFree = free;
   if (mode !== "editor") return;
+  // The banner first: the save dot reads its reason from it as it repaints.
   if (locked) {
-    saveState.set("readonly");
     showLockNote(locked);
-  } else if (viewing) {
     saveState.set("readonly");
+  } else if (viewing) {
     showBanner({
       kind: "viewing", tone: "info", text: free ? VIEW_ONLY_FREE_WORDS : VIEW_ONLY_WORDS,
       actions: free ? [{ label: "See plans", run: () => deps?.seePlans?.() }] : [],
     });
+    saveState.set("readonly");
   } else {
     hideBanner("locked");
     hideBanner("viewing");
@@ -450,6 +493,8 @@ export function closed(): void {
   mode = "editor";
   locked = null;
   viewing = false;
+  projectSeen = false;
+  accessTold = null;
   stopRetrying();
   hideBanner();
   saveState.set("saved");

@@ -298,6 +298,11 @@ export async function savePasswordAndName(input: { current: string; next: string
   return { message: savedWords(changed, await mailProfileChange(changed)) };
 }
 
+/** True when another tab or app signed someone else in, or out, and nobody told this tab. */
+export function accountMoved(): boolean {
+  return state.ready && storedSuiteUserId(kalvoeSharedAuthStorage.getItem(AUTH_STORAGE_KEY)) !== state.userId;
+}
+
 /** Read the auth store again when an existing tab returns to the foreground. */
 export async function syncSuiteSession(): Promise<void> {
   const stored = kalvoeSharedAuthStorage.getItem(AUTH_STORAGE_KEY);

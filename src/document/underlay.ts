@@ -250,9 +250,15 @@ export function decodeUnderlayBytes(bytesBase64: string): Uint8Array {
   }
 }
 
+/** What one job file holds (JOB_FILES_MAX_CHARS in model.ts). Past 402 MB a file has no base64 at all in Chrome, and it read as damaged. */
+export const PLAN_FILE_MAX_BYTES = 375_000_000;
+
 export function encodeUnderlayBytes(bytes: Uint8Array): string {
   if (bytes.length === 0) {
     throw new Error("That file is empty");
+  }
+  if (bytes.length > PLAN_FILE_MAX_BYTES) {
+    throw new Error("That file is too big for Plot. Save only the pages you need as a new file under 375 MB, then use that one.");
   }
   let base64: string;
   const native = bytes as NativeBase64Bytes;

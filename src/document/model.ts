@@ -2524,7 +2524,9 @@ export function applyAction(input: { document: PlotDocument; action: PlotAction;
   const core = edited === input.document ? edited : withTagScope(edited, () => settleFloorAreas(input.document, edited));
   const held = holdLockedMarks(input.document, holdTouchedForAction(input.document, core, input.action), input.action);
   // Outlines set By layer take their Layer's color, weight and dash after every step (layer-style.ts).
-  return syncStep(input.document, syncByLayer(notesOffPlanInStep(input.document, held, input.action)), input.action);
+  const done = syncStep(input.document, syncByLayer(notesOffPlanInStep(input.document, held, input.action)), input.action);
+  if (done !== input.document && bringsBigFile(input.action)) refuseTooBig(input.document, done);
+  return done;
 }
 
 /**
@@ -5714,7 +5716,8 @@ export const PLOT_SHARED_FILES_VERSION = 2 as const;
 const SHARED_FILE_REF = "plot-file:";
 const SHARED_FILE_MIN = 1024;
 
-export function serializePlot(document: PlotDocument): string {
+/** The job file's text up to its `files`, and each file once with its id. */
+function plotFileParts(document: PlotDocument): { text: string; ids: ReadonlyMap<string, string> } {
   const ids = new Map<string, string>();
   const text = JSON.stringify(
     withKeptFields(document),
@@ -5729,13 +5732,58 @@ export function serializePlot(document: PlotDocument): string {
     },
     2,
   );
+  if (ids.size === 0) return { text, ids };
+  // Top-level keys are the only ones indented by exactly two spaces.
+  const versioned = text.replace(/\n {2}"version": 1,\n/, `\n  "version": ${PLOT_SHARED_FILES_VERSION},\n`);
+  return { text: versioned.slice(0, versioned.lastIndexOf("}")).trimEnd(), ids };
+}
+
+const withFiles = (text: string, files: string): string => `${text},\n  "files": ${files}\n}\n`;
+
+export function serializePlot(document: PlotDocument): string {
+  const { text, ids } = plotFileParts(document);
   if (ids.size === 0) return `${text}\n`;
   const files: Record<string, string> = {};
   for (const [bytes, id] of ids) files[id] = bytes;
-  // Top-level keys are the only ones indented by exactly two spaces.
-  const versioned = text.replace(/\n {2}"version": 1,\n/, `\n  "version": ${PLOT_SHARED_FILES_VERSION},\n`);
-  return `${versioned.slice(0, versioned.lastIndexOf("}")).trimEnd()},\n  "files": ${JSON.stringify(files)}\n}\n`;
+  return withFiles(text, JSON.stringify(files));
 }
+
+/** How many bytes `serializePlot` writes, without writing the plans out: a job can hold more than one text can. */
+export function plotFileSize(document: PlotDocument): number {
+  const { text, ids } = plotFileParts(document);
+  const utf8 = (part: string): number => new TextEncoder().encode(part).length;
+  if (ids.size === 0) return utf8(text) + 1;
+  // {"f1":"...","f2":"..."}: base64 is one byte a letter, with nothing to escape.
+  let size = utf8(withFiles(text, "{}")) + ids.size - 1;
+  for (const [bytes, id] of ids) size += id.length + 5 + bytes.length;
+  return size;
+}
+
+/** The most plan and picture text one job file holds: 375 MB of files. One text ends at 512 MB, and the rest of the job is in it too. */
+export const JOB_FILES_MAX_CHARS = 500_000_000;
+
+/** A file that would make the job too big to write is refused as it comes in. Taken in, it could never be saved. */
+function refuseTooBig(before: PlotDocument, after: PlotDocument, limit = JOB_FILES_MAX_CHARS): void {
+  const total = (document: PlotDocument): number => {
+    let sum = 0;
+    for (const bytes of plotFileParts(document).ids.keys()) sum += bytes.length;
+    return sum;
+  };
+  const now = total(after);
+  if (now > limit && now > total(before)) {
+    throw new PlotDocumentError("With this file the job would be too big to save. Save only the pages you need as a smaller file, then use that one.");
+  }
+}
+
+/** Text in an action from this size on is a file worth weighing against the job's limit. */
+const WEIGHED_CHARS = 1_000_000;
+
+const bringsBigFile = (action: PlotAction): boolean => {
+  const seen = (item: unknown): boolean => typeof item === "string"
+    ? item.length >= WEIGHED_CHARS
+    : typeof item === "object" && item !== null && Object.values(item).some(seen);
+  return seen(action);
+};
 
 /** Put each `plot-file:<id>` name back as the bytes it names (one shared string per file), without mutating `raw`. */
 function withSharedFiles(raw: Record<string, unknown>): Record<string, unknown> {

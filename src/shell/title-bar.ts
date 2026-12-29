@@ -4,7 +4,7 @@ import { isPatchingSheet } from "../document/patching.ts";
 import { drawingNumber } from "../document/sheet.ts";
 import type { PlotDocument } from "../document/model.ts";
 import { slot } from "./paint-slots.ts";
-import { saveDotClass, saveState, saveWord, type SaveState } from "./contracts.ts";
+import { SAVED_HERE, savedHereWhy, saveDotClass, saveState, saveWord, type SaveState } from "./contracts.ts";
 import { chromeState } from "./chrome-state.ts";
 import { bannerWhy } from "./save-banner.ts";
 import { icon } from "./icons.ts";
@@ -59,6 +59,7 @@ export function renderSaveStateHtml(): string {
   const online = word === "Offline" ? false : globalThis.navigator?.onLine;
   const why = value === "saved" && online === false
     ? `${globalThis.navigator?.onLine === false ? "You are offline." : "Plot can't reach the server."} Changes still save to the job file on this computer.`
+    : value === "saved" && word === SAVED_HERE ? savedHereWhy()
     : value === "readonly" ? bannerWhy() ?? SAVE_WHY.readonly : SAVE_WHY[value];
   const busy = value === "saving" || value === "unsaved";
   const shape = busy

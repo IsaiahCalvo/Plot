@@ -186,7 +186,7 @@ describe("content-addressed blob deduplication & IndexedDB pool", () => {
     const plan = makeLargePayload(7, 24 * 1024);
     const doc1 = makeMultiSheetJob("Woodland", plan, 3);
     const first = extractBlobsFromJson({ "Woodland/Woodland.plt": doc1 }, (id) => keeps.getBlob?.(id));
-    keeps.putBlobs?.(first.blobs, "jobs");
+    keeps.putBlobs?.(first.blobs);
     keeps.setItem("jobs", first.json);
     await keeps.settled();
 
@@ -202,7 +202,7 @@ describe("content-addressed blob deduplication & IndexedDB pool", () => {
     // Editing project name (autosave) writes only metadata; 0 extra blob writes!
     const doc2 = applyAction({ document: doc1, action: { type: "renameProject", name: "Woodland Annex" } });
     const second = extractBlobsFromJson({ "Woodland/Woodland.plt": doc2 }, (id) => keeps.getBlob?.(id));
-    keeps.putBlobs?.(second.blobs, "jobs");
+    keeps.putBlobs?.(second.blobs);
     keeps.setItem("jobs", second.json);
     await keeps.settled();
 
