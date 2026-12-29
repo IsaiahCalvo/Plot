@@ -4,6 +4,7 @@ import { overrideRefuses, spendSnapOverride, takeFromBase, throughFrom, throughM
 import { tangentTarget } from "../document/curve-actions.ts";
 import type { Shape } from "../document/shapes.ts";
 import type { Point } from "../document/geom.ts";
+import { isEllipse } from "../document/ellipse.ts";
 import { canOffset, offsetRefusal } from "../document/edit-offset.ts";
 import { PX_PER_IN } from "./camera.ts";
 import { liveViewportTurn } from "./viewport-camera.ts";
@@ -39,7 +40,7 @@ import { screenMatrix } from "./screen-matrix.ts";
  */
 
 const DRAG_PX = 5;
-const OFFSET_ASK = "Click a Line, Wall, Polyline, Rectangle, Circle or Arc";
+const OFFSET_ASK = "Click a Line, Wall, Polyline, Rectangle, Circle, Ellipse or Arc";
 const TWO_POINT: readonly EditTool[] = ["move", "copy", "stretch", "rotate", "scale", "mirror", "array", "polar"];
 const WORD: Partial<Record<EditTool, string>> = {
   move: "Moved", copy: "Copied", stretch: "Stretched", rotate: "Rotated", scale: "Scaled", mirror: "Mirrored", array: "Array made", polar: "Polar array made",
@@ -233,7 +234,7 @@ function lengthenClick(d: EditDesk, shape: Shape, point: Point): void {
   const scale = scaleOf(d.sheet);
   const length = lengthOf(shape.geom);
   if (length === null) {
-    say(shape.geom.kind === "polyline" || shape.geom.kind === "rectangle" || shape.geom.kind === "circle" ? "Lengthen leaves closed Annotations alone" : "Click a Line, an open Polyline or an Arc", "error");
+    say(shape.geom.kind === "polyline" || shape.geom.kind === "rectangle" || shape.geom.kind === "circle" || isEllipse(shape.geom) ? "Lengthen leaves closed Annotations alone" : "Click a Line, an open Polyline or an Arc", "error");
     return;
   }
   const mode = modeOf("lengthen") === "percent" ? "percent" : modeOf("lengthen") === "total" ? "total" : "delta";
@@ -267,7 +268,7 @@ function breakClick(d: EditDesk, shape: Shape | null, point: Point): void {
   const picked = s.shapes[0] && d.sheet.shapes.some((one) => one.id === s.shapes[0]) ? s.shapes[0] : null;
   if (!picked) {
     if (!shape) {
-      say("Click a Line, Polyline, Rectangle, Circle or Arc");
+      say("Click a Line, Polyline, Rectangle, Circle, Arc or curve");
       return;
     }
     s.shapes = [shape.id];

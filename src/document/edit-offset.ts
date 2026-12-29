@@ -1,6 +1,7 @@
 import { isLayerLocked } from "./layers.ts";
 import { hasArcs, offsetBulged, signedSideOfBulged, withBulges } from "./polyline-arcs.ts";
 import { distance, MIN_SEGMENT_IN, offsetSegment, projectOnSegment, signedOffset, type Point } from "./geom.ts";
+import { ellipseCenter, isEllipse, type EllipseGeom } from "./ellipse.ts";
 import { newShapeId } from "./edit-shared.ts";
 import { requireViewportPoint, type Shape } from "./shapes.ts";
 import type { Sheet } from "./sheet.ts";
@@ -14,19 +15,21 @@ import type { Sheet } from "./sheet.ts";
 
 export const OFFSET_KINDS = ["line", "wall", "polyline", "rectangle", "circle", "arc"] as const;
 
+const OFFSET_NAMES = "a Line, a Wall, a Polyline, a Rectangle, a Circle, an Ellipse, or an Arc";
+
 /** What a refused Offset pick is called, so the note names it (D#9: an Arrow click did nothing, silently). */
 const OFFSET_REFUSED: Readonly<Record<string, string>> = {
   arrow: "an Arrow", text: "a Text box", callout: "a Callout", cloud: "a Cloud", dimension: "a Dimension", polygon: "a Polygon",
-  pen: "Pen ink", freehand: "Freehand ink", spline: "a Spline", zone: "a Location", divider: "a Location divider", pathway: "a Pathway",
+  curve: "a curve", pen: "Pen ink", freehand: "Freehand ink", spline: "a Spline", zone: "a Location", divider: "a Location divider", pathway: "a Pathway",
 };
 
 /** Not a "Click ..." line: those are the command bar's own, and stay off the toast. */
 export function offsetRefusal(kind: string): string {
-  return `Offset can't copy ${OFFSET_REFUSED[kind] ?? "that Annotation"}. Pick a Line, Wall, Polyline, Rectangle, Circle or Arc`;
+  return `Offset can't copy ${OFFSET_REFUSED[kind] ?? "that Annotation"}. Pick a Line, Wall, Polyline, Rectangle, Circle, Ellipse or Arc`;
 }
 
 export function canOffset(shape: Pick<Shape, "geom">): boolean {
-  return (OFFSET_KINDS as readonly string[]).includes(shape.geom.kind);
+  return (OFFSET_KINDS as readonly string[]).includes(shape.geom.kind) || isEllipse(shape.geom);
 }
 
 /** The miter point where two offset segments meet; their shared end when they run parallel. */
@@ -64,6 +67,49 @@ function offsetRun(points: readonly Point[], closed: boolean, d: number): Point[
   if (runs.length === 0) throw new Error("That Polyline has no length to offset");
   if (!closed) return [runs[0]!.a, ...runs.slice(1).map((run, i) => meet(runs[i]!, run)), runs.at(-1)!.b];
   return runs.map((run, i) => meet(runs[(i + runs.length - 1) % runs.length]!, run));
+}
+
+/**
+ * An Ellipse grown or shrunk by one distance all round (the Circle button draws one by default, and Offset refused
+ * it, KAL-1016). A turned Ellipse keeps its turn: its two axes come off its own ends.
+ */
+function offsetEllipse(g: EllipseGeom, through: Point, distanceIn: number | null): EllipseGeom {
+  const c = ellipseCenter(g);
+  const axis = (p: Point) => ({ x: p.xIn - c.xIn, y: p.yIn - c.yIn });
+  const u = axis(g.cubics[0]!.p0);
+  const v = axis(g.cubics[1]!.p0);
+  const rx = Math.hypot(u.x, u.y);
+  const ry = Math.hypot(v.x, v.y);
+  if (!(rx > MIN_SEGMENT_IN && ry > MIN_SEGMENT_IN)) throw new Error("That Ellipse is too small to offset");
+  const along = (p: Point) => {
+    const q = axis(p);
+    return { x: (q.x * u.x + q.y * u.y) / rx, y: (q.x * v.x + q.y * v.y) / ry };
+  };
+  const at = along(through);
+  // Above 1 the click is outside the Ellipse grown by `d`.
+  const past = (d: number) => Math.hypot(at.x / (rx + d), at.y / (ry + d)) > 1;
+  const least = -Math.min(rx, ry);
+  let d: number;
+  if (distanceIn !== null) d = past(0) ? distanceIn : -distanceIn;
+  else {
+    let lo = least;
+    let hi = Math.hypot(at.x, at.y);
+    for (let i = 0; i < 60; i += 1) {
+      const mid = (lo + hi) / 2;
+      if (past(mid)) lo = mid;
+      else hi = mid;
+    }
+    d = hi;
+  }
+  if (Math.abs(d) < MIN_SEGMENT_IN) throw new Error("Click off the Ellipse to set the offset");
+  if (d - least < MIN_SEGMENT_IN) throw new Error("That offset is bigger than the Ellipse");
+  const move = (p: Point): Point => {
+    const q = along(p);
+    const x = (q.x * (rx + d)) / rx;
+    const y = (q.y * (ry + d)) / ry;
+    return { xIn: c.xIn + (x * u.x) / rx + (y * v.x) / ry, yIn: c.yIn + (x * u.y) / rx + (y * v.y) / ry };
+  };
+  return { ...g, cubics: g.cubics.map((cubic) => ({ p0: move(cubic.p0), c1: move(cubic.c1), c2: move(cubic.c2), p1: move(cubic.p1) })) };
 }
 
 /** The copy's geometry: `distanceIn` when typed, else as far as the click. */
@@ -110,6 +156,7 @@ function offsetGeom(shape: Shape, through: Point, distanceIn: number | null): Sh
     if (x1 - x0 + 2 * out < MIN_SEGMENT_IN || y1 - y0 + 2 * out < MIN_SEGMENT_IN) throw new Error("That offset is bigger than the Rectangle");
     return { ...g, a: { xIn: x0 - out, yIn: y0 - out }, b: { xIn: x1 + out, yIn: y1 + out } };
   }
+  if (isEllipse(g)) return offsetEllipse(g, through, distanceIn);
   if (g.kind === "circle" || g.kind === "arc") {
     const reach = Math.hypot(through.xIn - g.cx, through.yIn - g.cy);
     const r = distanceIn === null ? reach : reach < g.r ? g.r - distanceIn : g.r + distanceIn;
@@ -117,7 +164,7 @@ function offsetGeom(shape: Shape, through: Point, distanceIn: number | null): Sh
     if (!(r > MIN_SEGMENT_IN)) throw new Error(`That offset is bigger than the ${g.kind === "arc" ? "Arc" : "Circle"}`);
     return { ...g, r };
   }
-  throw new Error("Offset works on a Line, a Wall, a Polyline, a Rectangle, a Circle, or an Arc");
+  throw new Error(`Offset works on ${OFFSET_NAMES}`);
 }
 
 /** The copy Offset would make through `through`, for the preview while he picks the side (D#9). Null where it can't. */
@@ -133,7 +180,7 @@ export function offsetPreview(shape: Shape, through: Point, distanceIn: number |
 export function offsetShapeOn(sheet: Sheet, input: { shapeId: string; through: Point; distanceIn?: number | null }): { sheet: Sheet; made: Shape } {
   const shape = sheet.shapes.find((item) => item.id === input.shapeId);
   if (!shape) throw new Error("That Annotation is not on this Page");
-  if (!canOffset(shape)) throw new Error("Offset works on a Line, a Wall, a Polyline, a Rectangle, a Circle, or an Arc");
+  if (!canOffset(shape)) throw new Error(`Offset works on ${OFFSET_NAMES}`);
   if (isLayerLocked(sheet.layerStates, shape.layerId)) throw new Error("That Annotation's Layer is locked on this Page. Unlock it in Layers to offset it.");
   const through = requireViewportPoint(sheet, input.through, "Offset");
   const typed = input.distanceIn ?? null;

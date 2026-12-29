@@ -9,6 +9,7 @@ import { doorSpec } from "./door.ts";
 import { enclosureSpec } from "./enclosure.ts";
 import { patchingSpec } from "./patching.ts";
 import { PATCHING_TITLE, patchingTableOf } from "../patching.ts";
+import { scheduleTableOf, scheduleTitle } from "../schedule.ts";
 import { terminationSpec } from "./termination.ts";
 import { MODEL_SET_KINDS, setTableSpec, type ModelSetKind } from "./set.ts";
 import { tableLines, type TableData, type TableId, type TableSpec } from "./spec.ts";
@@ -101,14 +102,19 @@ const PANEL_SCHEDULE_KINDS = ["enclosure", "board", "termination"] as const;
 /**
  * Every schedule the set prints, one tab each, in one Excel workbook: the set
  * schedules plus each populated panel schedule (Enclosure, Board and Power
- * Supply, Termination) that prints on G and H Sheets.
+ * Supply, Termination) that prints on G and H Sheets, and the tables he made or
+ * imported.
  */
 export function serializeAllSchedulesBook(document: PlotDocument): Uint8Array {
   // The Patching Schedule takes its tab once it has a row, the same rows its own export writes (#667).
   const patching = patchingTableOf(document, "grid");
+  // So does the Door Schedule: the workbook left it out, with doors on the plan (KAL-1016).
+  const doors = scheduleTableOf(document, "door");
   const extra = [
+    ...(doors.length > 1 ? [{ sheetName: scheduleTitle("door"), rows: doors, textColumns: [0] }] : []),
     ...(patching.length > 1 ? [{ sheetName: PATCHING_TITLE, rows: patching }] : []),
     ...PANEL_SCHEDULE_KINDS.filter((id) => tableData(document, id).rows.length > 0).map((id) => modelTableTab(document, id)),
+    ...customTablesOf(document).map((item) => modelTableTab(document, customKind(item.table.id))).filter((tab) => tab.rows.length > 1),
   ];
   return serializeSetSchedulesBook(document, extra);
 }

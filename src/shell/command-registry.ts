@@ -324,6 +324,17 @@ export function exactShortName(query: string): Command | undefined {
   return hits.find((command) => !command.enabled || command.enabled()) ?? hits[0];
 }
 
+/**
+ * What Space runs. A whole word that also starts a longer name types on: "Replace floor plan" ran Replace
+ * at its first space and put the rest in Search text (KAL-1016). Enter still runs it.
+ */
+export function spaceRuns(query: string): Command | undefined {
+  const hit = exactShortName(query);
+  const q = `${query.trim().toLowerCase()} `;
+  if (hit && q.length > 4 && allCommands().some((command) => command !== hit && command.label.toLowerCase().startsWith(q) && (!command.enabled || command.enabled()))) return undefined;
+  return hit;
+}
+
 export function commandById(id: string): Command | undefined {
   return allCommands().find((command) => command.id === id) ?? found.find((command) => command.id === id);
 }

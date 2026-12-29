@@ -122,7 +122,7 @@ export function marksFromOps(content: PdfPageContent, view: { readonly x: number
       const sizePt = st.size * Math.hypot(m[2], m[3]);
       const rot = (Math.atan2(-m[1], m[0]) * 180) / Math.PI;
       const words = decode([...text].map((ch) => ch.charCodeAt(0)), ohmFace(st.font));
-      out.push({ k: "text", x: p.xIn, y: p.yIn, text: words, sizePt, face: face.face, ...(face.family && face.family !== "arial" ? { family: face.family } : {}), ...(face.italic ? { italic: true as const } : {}), ...(Math.abs(rot) > 0.01 ? { rot } : {}), color: st.fill, item: itemNow() });
+      out.push({ k: "text", x: p.xIn, y: p.yIn, text: words, sizePt, face: face.face, ...(face.family ? { family: face.family } : {}), ...(Math.abs(st.tz - 100) > 0.05 ? { stretch: st.tz / 100 } : {}), ...(face.italic ? { italic: true as const } : {}), ...(Math.abs(rot) > 0.01 ? { rot } : {}), color: st.fill, item: itemNow() });
     }
     const advance = ((face?.width(decode([...text].map((ch) => ch.charCodeAt(0)), ohmFace(st.font)), st.size) ?? 0) * PT_PER_IN * st.tz) / 100;
     tm = mul([1, 0, 0, 1, advance, 0], tm);

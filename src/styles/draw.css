@@ -655,6 +655,12 @@
   white-space: pre;
 }
 
+/* Words the page set on a white edge, so they break the wire behind them (print-lifted-text.ts). */
+.shape-text[data-face][data-halo] .shape-text-body {
+  -webkit-text-stroke: 0.24em var(--paper);
+  paint-order: stroke fill;
+}
+
 .shape-text[data-weight="regular"],
 .shape-text[data-face="regular"],
 .shape-text[data-face="narrow"] {
@@ -692,7 +698,14 @@
 
 .shape-text[data-face="narrow"] .shape-text-body {
   display: inline-block;
-  transform: scaleX(0.82);
+  transform: scaleX(calc(0.82 * var(--stretch, 1)));
+  transform-origin: left center;
+}
+
+/* Words the page squeezed into their cell (a schedule's heading), as they print. */
+.shape-text[data-stretch]:not([data-face="narrow"]) .shape-text-body {
+  display: inline-block;
+  transform: scaleX(var(--stretch, 1));
   transform-origin: left center;
 }
 

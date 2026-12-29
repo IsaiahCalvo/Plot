@@ -12,7 +12,9 @@ import { withEdcBlockDefaults } from "../src/document/block-defaults.ts";
 
 /** KAL-1015: a walk's plan that prints its scale goes on at that scale, so cables get lengths. */
 async function walk(size: [number, number], notes: readonly string[], inPerRealIn?: unknown) {
-  const made = await PDFDocument.create();
+  const made = await PDFDocument.create({ updateMetadata: false });
+  // The same file each time: a PDF carries the second it was made, and a run that crossed one failed.
+  made.setCreationDate(new Date("2026-12-27T12:00:00Z"));
   const page = made.addPage(size);
   notes.forEach((note, i) => page.drawText(note, { x: 72, y: 72 + 40 * i, size: 14 }));
   const pkg = {

@@ -33,7 +33,13 @@ export type PanelSheetHost = Omit<PanelHost, "sections"> & { readonly sections: 
 /** Section H's pages. A Board Schedule that sits under the Enclosure Schedule on G's Sheet (`boardRide`) is no H page. */
 export function panelLayoutPages(host: PanelSheetHost, sheetOf: (typicalId: string) => string | null): PanelPage[] {
   const pages = panelPages(panelJob(host), sheetOf, PAGE_H, PAGE_W);
-  return boardRide(host, sheetOf, pages) ? pages.filter((page) => page.kind !== "schedule") : pages;
+  return boardRide(host, sheetOf, pages) || boardWentWithPage(host) ? pages.filter((page) => page.kind !== "schedule") : pages;
+}
+
+/** The Board Schedule sat on a page he detached: it stays there as his Shapes, so Section H does not print it again (as issue 843's riders). */
+function boardWentWithPage(host: PanelSheetHost): boolean {
+  if (isScheduleAlone(host as { readonly schedulesOff?: readonly string[] }, BOARD_SHARE)) return false;
+  return host.sections.some((section) => section.sheets.some((sheet) => (sheet.detachedFrom?.riders ?? []).includes(BOARD_SHARE)));
 }
 
 /** The own-Sheet mark's name for the Board Schedule (schedule-placement.ts, `isScheduleAlone`). */

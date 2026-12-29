@@ -58,7 +58,13 @@ function fallbackFace(text: string, order: readonly Face[]): Face | "missing" {
   return order.find(has) ?? "missing";
 }
 
-const segments = (text: string): string[] => Array.from(segmenter.segment(text.normalize("NFC")), ({ segment }) => segment);
+/**
+ * The text as the faces draw it. Thai SARA AM after a tone mark is a small circle over the letter, under the tone, then
+ * the vowel: browsers take it apart that way, the PDF's font reader does not, and it printed the circle over the tone.
+ */
+const spelled = (text: string): string => text.normalize("NFC").replace(/([\u0e48-\u0e4b])\u0e33/g, "\u0e4d$1\u0e32");
+
+const segments = (text: string): string[] => Array.from(segmenter.segment(spelled(text)), ({ segment }) => segment);
 
 /** Noto Sans JP lacks many Chinese and all Korean letters: a line with one of those takes them all from Droid Sans Fallback. */
 function faceOrder(parts: readonly string[]): readonly Face[] {
@@ -91,7 +97,7 @@ type Bidi = ReturnType<typeof import("bidi-js").default>;
  * left, as the desk's does.
  */
 export function drawnRuns(text: string, needsFallback: (text: string) => boolean, bidi: Bidi): TextRun[] {
-  const whole = text.normalize("NFC");
+  const whole = spelled(text);
   const { levels } = bidi.getEmbeddingLevels(whole, "ltr");
   const parts = segments(whole);
   const order = faceOrder(parts);

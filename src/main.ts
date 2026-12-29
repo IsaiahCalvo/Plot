@@ -459,6 +459,7 @@ import { fadeHomeFills, homeFills } from "./shell/home-fade.ts";
 import { focusByKey, focusKeyOf } from "./shell/home-focus.ts";
 import { openMoveCopyDialog } from "./shell/home-move-copy.ts";
 import { failureWords } from "./vendor/survey-feel/failureWords.js";
+import { freeCopyName } from "./vendor/survey-feel/home/projectNameRules.js";
 
 type JobsRootResponse = { jobsRoot: string };
 type JobsResponse = { jobFolders: string[] };
@@ -1507,15 +1508,6 @@ function jobFolderOf(path: string): string {
   return path.includes("/") ? path.slice(0, path.lastIndexOf("/")) : "";
 }
 
-/** Survey's duplicate name (projectNameRules.js): "Name (copy)", then "Name (copy 2)" when that is taken. */
-function copyName(base: string, taken: ReadonlySet<string>): string {
-  for (let n = 1; n < 100; n++) {
-    const name = `${base}${n === 1 ? " (copy)" : ` (copy ${n})`}`;
-    if (!taken.has(name.toLowerCase())) return name;
-  }
-  return `${base} (copy ${Date.now()})`;
-}
-
 async function openStored(path: string): Promise<PlotDocument> {
   const online = remoteId(path);
   if (online) return readOnline(online);
@@ -1592,7 +1584,7 @@ async function duplicateHomeDocuments(paths: readonly string[]): Promise<void> {
     const taken = new Set(landingScope().plots.map((each) => docName(each).toLowerCase()));
     for (const path of paths) {
       const document = await openStored(path);
-      const name = copyName(document.project.name, taken);
+      const name = freeCopyName(document.project.name, taken);
       taken.add(name.toLowerCase());
       const shared = sharedHome(path);
       const id = crypto.randomUUID();
@@ -1666,7 +1658,7 @@ async function moveCopyFiles(paths: readonly string[], kind: "move" | "copy", pr
     if (kind === "copy") {
       const document = await openStored(row);
       const id = crypto.randomUUID();
-      const name = taken.has(document.project.name.toLowerCase()) ? copyName(document.project.name, taken) : document.project.name;
+      const name = taken.has(document.project.name.toLowerCase()) ? freeCopyName(document.project.name, taken) : document.project.name;
       taken.add(name.toLowerCase());
       await saveCopy(document, folder ?? id, name, id, folder ? null : project);
       continue;
@@ -1683,7 +1675,7 @@ async function moveCopyFiles(paths: readonly string[], kind: "move" | "copy", pr
     if (wasShared) await putInProject(path, null);
     const document = await openStored(path);
     const own = document.project.name;
-    const name = taken.has(own.toLowerCase()) ? copyName(own, taken) : own;
+    const name = taken.has(own.toLowerCase()) ? freeCopyName(own, taken) : own;
     taken.add(name.toLowerCase());
     // A move keeps the job's own id, so its labels and Last opened (keyed by it) stay with it; one that was
     // shared takes a new id, so its shared row is left alone, and its marks move to the new id (KAL-907).
@@ -2654,7 +2646,7 @@ function importHomeFiles(files: readonly File[], projectId = landingView.project
     const taken = new Set(landingScope().plots.map((plot) => docName(plot).toLowerCase()));
     const shared = suiteState().projects.find((project) => project.id === projectId && canEditSuiteProject(project)) ?? null;
     await importManyFiles(files, async (fileName, plan) => {
-      const name = taken.has(fileName.toLowerCase()) ? copyName(fileName, taken) : fileName;
+      const name = taken.has(fileName.toLowerCase()) ? freeCopyName(fileName, taken) : fileName;
       const made = newProjectDocument({ name, company: deskCompany() });
       const sheet = allSheets(made).find((page) => page.kind === "plan");
       if (!sheet) throw new Error("Plot couldn't make a floor plan for it");
@@ -2674,7 +2666,7 @@ const homePick = newestPick();
 async function keepBackup(file: File, taken: ReadonlySet<string>, shared: Parameters<typeof saveCopy>[4], projectId: string | null): Promise<{ name: string; path: string }> {
   if (!file.size) throw new Error("The file is empty.");
   const document = parsePlot(await file.text());
-  const name = taken.has(document.project.name.toLowerCase()) ? copyName(document.project.name, taken) : document.project.name;
+  const name = taken.has(document.project.name.toLowerCase()) ? freeCopyName(document.project.name, taken) : document.project.name;
   const id = crypto.randomUUID();
   return { name, path: await saveCopy(document, localGroupFolder(projectId) ?? id, name, id, shared) };
 }
@@ -2974,7 +2966,7 @@ async function downloadHomeDocuments(paths: readonly string[]): Promise<void> {
       const plot = homePlot(path);
       const name = plot ? docName(plot) : fileNameFromRelativePath(path).replace(/\.plt$/i, "");
       sayNow(paths.length > 1 ? `Making ${name}'s PDF (${done + 1} of ${paths.length})…` : `Making ${name}'s PDF…`);
-      const stored = await openStored(path);
+      const stored = await withNotesSettled(await openStored(path));
       const rooms = await roomsForBlankLocations(stored).catch(() => []);
       const printed = withLockedCopies(withRoomsFilled(stored, rooms), (copy) => withRoomsFilled(copy, rooms));
       await Promise.all([vendorArtReady(), loadArt()]);
@@ -4970,6 +4962,13 @@ function scheduleNotesSettle(retry = false): void {
   }, soon ? 60 : 500);
 }
 
+/** The step that puts an untouched list in the corner Plot picked. */
+function notesMove(sheetId: string, spot: { xIn: number; yIn: number; widthIn?: number; heightIn?: number }): PlotAction {
+  return spot.widthIn !== undefined && spot.heightIn !== undefined
+    ? { type: "resizeNotes", sheetId, xIn: spot.xIn, yIn: spot.yIn, widthIn: spot.widthIn, heightIn: spot.heightIn, auto: true }
+    : { type: "moveNotes", sheetId, xIn: spot.xIn, yIn: spot.yIn, auto: true };
+}
+
 /**
  * The notes' move to their corner, with no undo step. The step he undoes to
  * keeps them there too: an Undo right after opening a job put them back in the
@@ -4980,9 +4979,7 @@ function settleNotesTo(
   sheetId: string,
   spot: { xIn: number; yIn: number; widthIn?: number; heightIn?: number },
 ): PlotDocument {
-  const move: PlotAction = spot.widthIn !== undefined && spot.heightIn !== undefined
-    ? { type: "resizeNotes", sheetId, xIn: spot.xIn, yIn: spot.yIn, widthIn: spot.widthIn, heightIn: spot.heightIn, auto: true }
-    : { type: "moveNotes", sheetId, xIn: spot.xIn, yIn: spot.yIn, auto: true };
+  const move = notesMove(sheetId, spot);
   const next = applyTracked({ document: doc, action: move, policy: "skip" });
   const current = history.current();
   if (next !== doc && current && findSheet(current, sheetId)) {
@@ -4993,6 +4990,57 @@ function settleNotesTo(
     }
   }
   return next;
+}
+
+/**
+ * The job with the notes of every Page nobody opened moved to their blank corner, as the desk moves them on the Page it
+ * shows (notes-settle-set.ts). A set printed or exported before every Page was looked at had them over the Blocks
+ * (KAL-1016). The open job keeps the new spots too, so the Page he opens later is the one that went out.
+ */
+async function withNotesSettled(doc: PlotDocument): Promise<PlotDocument> {
+  try {
+    const { notesSpotsForSet, rememberNotesSettled } = await import("./sheet/notes-settle-set.ts");
+    const path = state.openPath;
+    const spots = await notesSpotsForSet(doc);
+    const move = (job: PlotDocument, apply: typeof settleNotesTo): PlotDocument => {
+      let next = job;
+      for (const { sheetId, spot } of spots) {
+        const was = findSheet(doc, sheetId)?.notes;
+        const now = findSheet(next, sheetId)?.notes;
+        // He may have moved or removed a list while the plans were read.
+        if (was && now && now.placed === false && now.xIn === was.xIn && now.yIn === was.yIn) next = apply(next, sheetId, spot);
+      }
+      return next;
+    };
+    const live = state.openPath === path && state.document?.project.id === doc.project.id ? state.document : null;
+    if (!live) return spots.length === 0 ? doc : move(doc, (job, sheetId, spot) => applyAction({ document: job, action: notesMove(sheetId, spot) }));
+    if (spots.length === 0) {
+      rememberNotesSettled(doc);
+      return doc;
+    }
+    const settled = move(live, settleNotesTo);
+    rememberNotesSettled(settled);
+    if (settled !== live) {
+      state.document = settled;
+      void persistOpen("Saved");
+    }
+    return live === doc ? settled : move(doc, (job, sheetId, spot) => applyAction({ document: job, action: notesMove(sheetId, spot) }));
+  } catch {
+    // The set still goes out, with those notes where they stand.
+    return doc;
+  }
+}
+
+/** Whole set and a split show Pages he hasn't opened: their notes settle once per job, as the view comes up. */
+let setNotesFor: string | null = null;
+function settleShownSetNotes(): void {
+  const path = state.openPath;
+  if (!state.document || !path || setNotesFor === path || state.busy || gestureLive || fieldSession) return;
+  setNotesFor = path;
+  const before = state.document;
+  void withNotesSettled(before).then(() => {
+    if (state.document !== before && state.openPath === path) render();
+  });
 }
 
 /**
@@ -5855,6 +5903,7 @@ function appHtml(): string {
           kind: state.document.scheduleView,
           selectedDeviceId: state.selectedDeviceId,
           jobExcelEdits,
+          hosted: hostedPlot(),
         })}</aside>`
       : "";
 
@@ -7003,6 +7052,8 @@ async function confirmPrint(): Promise<void> {
   try {
     state.busy = true;
     render();
+    await sayIssueStep("Reading the plans…");
+    state.document = await withNotesSettled(state.document);
     state.document = applyTracked({
       document: state.document,
       action: { type: "setPatchingTableStyle", style: styleFromPrompt(prompt) },
@@ -7086,7 +7137,8 @@ async function confirmPrint(): Promise<void> {
 }
 
 /** One Sheet as its draft PDF prints it, rooms filled as Issue fills them. Nothing is recorded. */
-async function draftOf(doc: PlotDocument, sheetId: string): Promise<{ printed: PlotDocument; bytes: Uint8Array }> {
+async function draftOf(job: PlotDocument, sheetId: string): Promise<{ printed: PlotDocument; bytes: Uint8Array }> {
+  const doc = await withNotesSettled(job);
   const rooms = await roomsForBlankLocations(doc).catch(() => []);
   const printed = withLockedCopies(withRoomsFilled(doc, rooms), (copy) => withRoomsFilled(copy, rooms));
   await Promise.all([vendorArtReady(), loadArt()]);
@@ -8122,7 +8174,8 @@ function downloadBytes(bytes: Uint8Array, fileName: string, type: string): void 
 }
 
 /** The job with each blank Location filled from the plan's own room names, as every printed page reads it. */
-async function withPrintedRooms(current: PlotDocument): Promise<PlotDocument> {
+async function withPrintedRooms(job: PlotDocument): Promise<PlotDocument> {
+  const current = await withNotesSettled(job);
   const rooms = await roomsForBlankLocations(current).catch(() => []);
   return withLockedCopies(withRoomsFilled(current, rooms), (copy) => withRoomsFilled(copy, rooms));
 }
@@ -8509,10 +8562,11 @@ async function exportProject(format: ExportFormat): Promise<void> {
   }
 }
 
-async function packKvjob(document: PlotDocument) {
-  const base = (!hostedPlot() && state.openPath ? fileNameFromRelativePath(state.openPath) : document.project.name)
+async function packKvjob(job: PlotDocument) {
+  const base = (!hostedPlot() && state.openPath ? fileNameFromRelativePath(state.openPath) : job.project.name)
     .replace(/\.plt$/i, "").replace(/[\\/:*?"<>|]+/g, " ").trim() || "Plot";
   await sayIssueStep("Reading the plans…");
+  const document = await withNotesSettled(job);
   const rooms = await roomsForBlankLocations(document).catch(() => []);
   const printed = withLockedCopies(withRoomsFilled(document, rooms), (copy) => withRoomsFilled(copy, rooms));
   await Promise.all([vendorArtReady(), loadArt()]);
@@ -12707,6 +12761,7 @@ function forgetJobViews(): void {
   resetDrawSession();
   state.tool = "select";
   forgetNotesSettle();
+  setNotesFor = null;
 }
 
 let jobsAsked = 0;
@@ -13111,6 +13166,7 @@ function provideSlots(): void {
     openSheet: (sheetId) => openSheet(sheetId),
     showDevice: (deviceId) => showDevice(deviceId),
     armed: () => state.tool !== "select" || Boolean(state.pendingBlockId) || Boolean(state.pendingMarkerNoteId),
+    onShown: settleShownSetNotes,
   });
   // The pick's outline is worn by risers, detail pages and schedules: on a lone plan it can wait (show-on.ts).
   setOutlinePagesShown(() => selectedSheet()?.kind !== "plan" || currentLayout().mode !== "single" || wholeSetShown());
@@ -13122,6 +13178,7 @@ function provideSlots(): void {
     openSheet: (sheetId) => openSheet(sheetId),
     showDevice: (deviceId) => showDevice(deviceId),
     armed: () => state.tool !== "select" || Boolean(state.pendingBlockId) || Boolean(state.pendingMarkerNoteId),
+    onShown: settleShownSetNotes,
     pickOnSheet: (sheetId, items) => {
       if (!state.document) return;
       try {

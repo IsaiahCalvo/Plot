@@ -37,6 +37,37 @@ function inTagOrder(layer: Element): HTMLElement[] {
   return sorted;
 }
 
+/** Whether a mark shows in the plan's frame: zoomed in, most Devices are past its edge. */
+export function inFrame(mark: Pick<Element, "getBoundingClientRect">, frame: Pick<DOMRect, "left" | "right" | "top" | "bottom"> | undefined): boolean {
+  if (!frame) return true;
+  const box = mark.getBoundingClientRect();
+  const x = box.left + box.width / 2;
+  const y = box.top + box.height / 2;
+  return x >= frame.left && x <= frame.right && y >= frame.top && y <= frame.bottom;
+}
+
+function frameOf(layer: Element): DOMRect | undefined {
+  return layer.closest(".viewport-hit")?.getBoundingClientRect();
+}
+
+/**
+ * Just before Tab moves: the plan's one stop is a Device he can see, or none when none shows. The first by tag was
+ * often past the frame's edge on a zoomed plan, so Tab went to a Device out of sight (KAL-1016).
+ */
+function tabStopInSight(): void {
+  for (const layer of document.querySelectorAll("[data-device-layer]")) {
+    const list = inTagOrder(layer);
+    if (list.includes(document.activeElement as HTMLElement)) continue;
+    const frame = frameOf(layer);
+    const seen = list.filter((mark) => inFrame(mark, frame));
+    const stop = seen.find((mark) => mark.classList.contains("is-selected")) ?? seen[0];
+    for (const mark of list) {
+      const want = mark === stop ? "0" : "-1";
+      if (mark.getAttribute("tabindex") !== want) mark.setAttribute("tabindex", want);
+    }
+  }
+}
+
 /** After a paint: exactly one mark takes Tab. */
 export function syncDeviceTabStop(root: ParentNode = document): void {
   const layer = root.querySelector<HTMLElement>("[data-device-layer]");
@@ -85,19 +116,24 @@ function backFromPanel(event: KeyboardEvent): boolean {
   event.preventDefault();
   event.stopImmediatePropagation();
   mark.setAttribute("tabindex", "0");
-  mark.focus();
+  mark.focus({ preventScroll: true });
   return true;
 }
 
 function onKey(event: KeyboardEvent): void {
   if (backFromPanel(event)) return;
+  if (event.key === "Tab") {
+    tabStopInSight();
+    return;
+  }
   const mark = event.target instanceof HTMLElement ? event.target.closest<HTMLElement>(".device-mark[data-device-id]") : null;
   const layer = mark?.closest("[data-device-layer]");
   if (!mark || !layer || isTextEntryTarget(event.target) || event.ctrlKey || event.metaKey || event.altKey) return;
   const id = mark.dataset.deviceId!;
   const step = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[event.key];
   if (step && !mark.classList.contains("is-selected") && !event.shiftKey) {
-    const list = inTagOrder(layer);
+    const frame = frameOf(layer);
+    const list = inTagOrder(layer).filter((one) => one === mark || inFrame(one, frame));
     const next = list[list.indexOf(mark) + step];
     event.preventDefault();
     event.stopImmediatePropagation();

@@ -360,9 +360,8 @@ export function drawShapes(page: PdfPageBuilder, sheet: Sheet, part: "all" | "st
         if (multiply) page.save().blend("Multiply");
         if (alpha !== null) page.save().strokeAlpha(alpha).fillAlpha(alpha);
         page.strokeRgb(shape.stroke.color).lineWidthIn(weightIn);
-        for (const path of inkPaths(shape)) {
-          paintPath(page, path, shape, o);
-        }
+        // An outline at 0 percent prints nothing, so none is written.
+        if (alpha !== 0) for (const path of inkPaths(shape)) paintPath(page, path, shape, o);
         paintCloudDelta(page, shape, o);
         paintLetters(page, shape, o);
         if (alpha !== null) page.restore().roundStroke();

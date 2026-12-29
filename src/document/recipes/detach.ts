@@ -7,8 +7,8 @@ import { boldWidthIn, SHAPE_TEXT_LINE_IN, SHAPE_TEXT_PAD_X_IN, SHAPE_TEXT_PAD_Y_
 import { plainPage, type GeneratedMark } from "./generated.ts";
 import { PageStateError } from "./page-state.ts";
 import { nextFreeSheetId } from "../sheet-actions.ts";
-import { hasMarks, pageMarks, type PageMark } from "./page-marks.ts";
-import type { Cubic } from "../ink.ts";
+import { BOARD_SHARE, boardRideOf } from "../panel-sheets.ts";
+import { hasMarks, outlinePoints, pageMarks, type PageMark } from "./page-marks.ts";
 
 /**
  * Detach (slice 13, page-states.md): one way from a page Plot draws to a
@@ -43,15 +43,6 @@ function stroke(widthPt: number, color: string, dash?: readonly number[]): Strok
   return { weightIn: Math.min(MAX_WEIGHT_IN, Math.max(MIN_WEIGHT_IN, widthPt / 72)), dash: dash ? [...dash] : [], color };
 }
 
-function sampled(cubics: readonly Cubic[]) {
-  const at = (c: Cubic, t: number) => {
-    const u = 1 - t;
-    const k = [u * u * u, 3 * u * u * t, 3 * u * t * t, t * t * t] as const;
-    return { xIn: k[0] * c.p0.xIn + k[1] * c.c1.xIn + k[2] * c.c2.xIn + k[3] * c.p1.xIn, yIn: k[0] * c.p0.yIn + k[1] * c.c1.yIn + k[2] * c.c2.yIn + k[3] * c.p1.yIn };
-  };
-  return cubics.flatMap((c) => Array.from({ length: 6 }, (_, n) => at(c, n / 6)));
-}
-
 function ellipsePoints(cx: number, cy: number, rx: number, ry: number) {
   return Array.from({ length: 16 }, (_, index) => {
     const t = (index / 16) * Math.PI * 2;
@@ -59,18 +50,19 @@ function ellipsePoints(cx: number, cy: number, rx: number, ry: number) {
   });
 }
 
-/** One mark as one Shape, in the same Viewport inches. A filled mark keeps its fill; a fill with no line outlines in its own color. */
+/** One mark as one Shape, in the same Viewport inches. A filled mark keeps its fill; a fill with no line shows none. */
 export function shapeOfMark(mark: PageMark, id: string): Shape {
   const base = { id, layerId: LAYER_SHAPES };
   if (mark.k === "text") {
     // One line, set from the box's left padding at the page's own size (print-shapes.ts paintLiftedText).
-    const width = boldWidthIn(mark.text, mark.sizePt);
+    const width = boldWidthIn(mark.text, mark.sizePt) * (mark.stretch ?? 1);
     const sizeIn = mark.sizePt / 72;
     const lineIn = (SHAPE_TEXT_LINE_IN * mark.sizePt) / SHAPE_TEXT_PT;
     const top = mark.y - ((lineIn - sizeIn) / 2 + sizeIn * 0.8) - SHAPE_TEXT_PAD_Y_IN;
     // The page's own typeface and lean go with the words (a detail page's Calibri, an italic note).
-    const family = mark.family && mark.family !== "arial" ? { family: mark.family } : {};
-    const lean = mark.italic ? { italic: true as const } : {};
+    // Arial too: its embedded face prints the page's own curly quotes and minus signs.
+    const family = mark.family ? { family: mark.family } : {};
+    const lean = { ...(mark.italic ? { italic: true as const } : {}), ...(mark.halo ? { halo: true as const } : {}), ...(mark.stretch ? { stretch: Math.round(mark.stretch * 1000) / 1000 } : {}) };
     const geom = { kind: "text" as const, origin: { xIn: mark.x - SHAPE_TEXT_PAD_X_IN, yIn: top }, widthIn: width + SHAPE_TEXT_PAD_X_IN * 2 + 0.01, heightIn: lineIn + SHAPE_TEXT_PAD_Y_IN * 2, text: mark.text, sizePt: mark.sizePt, background: "none" as const, face: mark.face, ...(mark.rot ? { rotDeg: mark.rot } : {}), ...family, ...lean };
     return { ...base, stroke: stroke(0.5, mark.color), geom };
   }
@@ -78,7 +70,8 @@ export function shapeOfMark(mark: PageMark, id: string): Shape {
     const { mimeType, bytesBase64, widthPx, heightPx } = mark;
     return { ...base, stroke: stroke(0, mark.color), geom: { kind: "image", a: { xIn: mark.x, yIn: mark.y }, b: { xIn: mark.x + mark.w, yIn: mark.y + mark.h }, mimeType, bytesBase64, widthPx, heightPx } };
   }
-  const line = mark.wPt > 0 ? stroke(mark.wPt, mark.color, mark.dash) : stroke(0, mark.fill ?? mark.color);
+  // A fill with no line keeps none: the thinnest outline Plot has made a board's tiny letters fat.
+  const line = mark.wPt > 0 ? stroke(mark.wPt, mark.color, mark.dash) : { ...stroke(0, mark.fill ?? mark.color), ...(mark.fill ? { opacity: 0 } : {}) };
   const fill = mark.fill ? { fill: { kind: "solid" as const, color: mark.fill } } : {};
   switch (mark.k) {
     case "line":
@@ -89,7 +82,7 @@ export function shapeOfMark(mark: PageMark, id: string): Shape {
       return { ...base, stroke: line, ...(mark.closed && mark.pts.length >= 3 ? fill : {}), geom: { kind: "polyline", points: mark.pts, closed: mark.closed } };
     case "curve":
       // A filled curve (an arrowhead, a solid symbol) becomes a closed outline so it keeps its fill.
-      if (mark.fill && mark.closed) return { ...base, stroke: line, ...fill, geom: { kind: "polyline", points: sampled(mark.cubics), closed: true } };
+      if (mark.fill && mark.closed) return { ...base, stroke: line, ...fill, geom: { kind: "polyline", points: outlinePoints(mark.cubics), closed: true } };
       return { ...base, stroke: line, geom: { kind: "curve", cubics: mark.cubics } };
     case "ellipse":
       if (Math.abs(mark.rx - mark.ry) < 1e-6) return { ...base, stroke: line, ...fill, geom: { kind: "circle", cx: mark.cx, cy: mark.cy, r: mark.rx, construction: "radius" } };
@@ -109,7 +102,9 @@ export function detachPage(document: PlotDocument, sheet: Sheet, newId: () => st
   marks.forEach((mark, index) => items.set(mark.item, [...(items.get(mark.item) ?? []), drawn[index]!.id]));
   const groups: Group[] = [...items.values()].filter((ids) => ids.length > 1).map((ids) => ({ id: newId(), sheetId: sheet.id, members: ids.map((id) => ({ kind: "shape" as const, id })) }));
   // The short schedules that rode the page go with it, so Plot does not print them again elsewhere (issue 843).
-  const riders = sheet.alsoSchedules?.length ? { riders: [...sheet.alsoSchedules] } : {};
+  const board = sheet.generated.recipe === "enclosureSchedule" && boardRideOf(document) ? [BOARD_SHARE] : [];
+  const rode = [...(sheet.alsoSchedules ?? []), ...board];
+  const riders = rode.length ? { riders: rode } : {};
   const from: GeneratedMark = { recipe: sheet.generated.recipe, key: sheet.generated.key, title: sheet.generated.title, ...riders };
   const plain = plainPage(sheet);
   return { sheet: { ...plain, shapes: [...drawn, ...sheet.shapes.map(({ anchor: _anchor, ...shape }) => shape)], detachedFrom: from }, groups };

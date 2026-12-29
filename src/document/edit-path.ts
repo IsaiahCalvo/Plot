@@ -1,6 +1,8 @@
 import { distance, samePoint, type Point } from "./geom.ts";
 import { rectCorners, type Shape, type ShapeGeom } from "./shapes.ts";
 import { bulgeArc, hasArcs, polylinePath, polySegments } from "./polyline-arcs.ts";
+import { ellipseRing, isEllipse } from "./ellipse.ts";
+import { fitCubics, flattenCubics, polylineLength } from "./ink.ts";
 import type { Sheet } from "./sheet.ts";
 import { newShapeId, requireShape } from "./edit-shared.ts";
 
@@ -27,6 +29,13 @@ export function pathOf(geom: ShapeGeom): Path | null {
   return null;
 }
 
+/** The same for Break and Divide, which cut curves too: an Ellipse is a ring, a Spline or Pen ink an open run. */
+export function cutPathOf(geom: ShapeGeom): Path | null {
+  if (isEllipse(geom)) return { points: ellipseRing(geom), closed: true };
+  if (geom.kind === "curve") return { points: flattenCubics(geom.cubics, 24), closed: false };
+  return pathOf(geom);
+}
+
 /** The points walked in order, with the closing point repeated for a closed path. */
 export function walk(path: Path): Point[] {
   return path.closed && path.points.length > 0 ? [...path.points, path.points[0]!] : [...path.points];
@@ -49,6 +58,8 @@ export function shapeFromPiece(source: Shape, points: readonly Point[], closed =
     }
     return { ...source, id: newShapeId(), geom: { kind: "line", a: clean[0]!, b: clean[1]!, mid: null } };
   }
+  // A piece of a curve stays a curve, as Trim leaves it.
+  if (source.geom.kind === "curve" && clean.length > 2 && polylineLength(clean) > 0.05) return { ...source, id: newShapeId(), geom: { kind: "curve", cubics: fitCubics(clean) } };
   return { ...source, id: newShapeId(), geom: { kind: "polyline", points: clean, closed } };
 }
 

@@ -66,14 +66,14 @@ export function renderPatchingTableSvg(input: { document: PlotDocument; sheet: S
     const left = x + widths.slice(0, col).reduce((sum, item) => sum + item, 0);
     return `
       <rect x="${left}" y="${y}" width="${widths[col]}" height="${headerH}" fill="#e8eef4" stroke="#111" stroke-width="0.012"/>
-      <text x="${left + (widths[col] ?? 0) / 2}" y="${patchingBaselineIn(y, headerH, layout.typePt)}" text-anchor="middle" font-size="${fontIn}" font-family="Arial Narrow, Arial, sans-serif" font-weight="700" fill="#111">${esc(header)}</text>`;
+      <text x="0" y="0" transform="translate(${left + (widths[col] ?? 0) / 2} ${patchingBaselineIn(y, headerH, layout.typePt)}) scale(0.82 1)" text-anchor="middle" font-size="${fontIn}" font-family="Arial, Helvetica, sans-serif" font-weight="700" fill="#111">${esc(header)}</text>`;
   }).join("");
 
   const body =
     lines.length === 0
       ? `
       <rect x="${x}" y="${y + headerH}" width="${width}" height="${dataH}" fill="#fff" stroke="#111" stroke-width="0.012"/>
-      <text x="${x + layout.cellPaddingIn}" y="${patchingBaselineIn(y + headerH, dataH, layout.typePt)}" font-size="${fontIn}" font-family="Arial Narrow, Arial, sans-serif" fill="#444">No IP Blocks</text>`
+      <text x="0" y="0" transform="translate(${x + layout.cellPaddingIn} ${patchingBaselineIn(y + headerH, dataH, layout.typePt)}) scale(0.82 1)" font-size="${fontIn}" font-family="Arial, Helvetica, sans-serif" fill="#444">No IP Blocks</text>`
       : lines
           .map((line, lineIndex) => {
             const top = y + headerH + lineIndex * dataH;
@@ -81,7 +81,7 @@ export function renderPatchingTableSvg(input: { document: PlotDocument; sheet: S
               // A closet heading across the whole table, as the set schedules band a group.
               return `
       <rect x="${x}" y="${top}" width="${width}" height="${dataH}" fill="${BAND_FILL}" stroke="#111" stroke-width="0.01"/>
-      <text class="patching-band" x="${x + layout.cellPaddingIn}" y="${patchingBaselineIn(top, dataH, layout.typePt)}" font-size="${fontIn}" font-family="Arial Narrow, Arial, sans-serif" font-weight="700" fill="#111">${esc(line.heading)}</text>`;
+      <text class="patching-band" x="${x + layout.cellPaddingIn}" y="${patchingBaselineIn(top, dataH, layout.typePt)}" font-size="${fontIn}" font-family="Arial, Helvetica, sans-serif" font-weight="700" fill="#111">${esc(line.heading)}</text>`;
             }
             const row = line.row;
             const rowIndex = lines.slice(0, lineIndex).filter((item) => item.kind === "row").length;

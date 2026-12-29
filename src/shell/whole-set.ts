@@ -73,6 +73,8 @@ export type WholeSetHost = {
   showDevice(deviceId: string): void;
   /** A draw tool is armed or a Device is being placed: a press on a page draws there. */
   armed?(): boolean;
+  /** The set just came up: Pages he hasn't opened are on screen now. */
+  onShown?(): void;
 };
 
 /** The board rests this long after the last wheel tick or drag before the desk comes back. */
@@ -1055,6 +1057,7 @@ function doSync(force: boolean): void {
   if (entering) {
     shown = true;
     setDeskPin({ place: pinPlace, fit: fitCurrentPage, zoom: zoomBoard });
+    host.onShown?.();
   }
   const area = workArea();
   if (!area) return;

@@ -128,6 +128,13 @@ describe("Unicode Issue PDF (#694)", () => {
     expect(raw.text.join("")).toContain("الطابق");
   });
 
+  it("puts Thai's small circle under the tone mark, as the desk does (KAL-1016)", () => {
+    const latin = (part: string): boolean => /[^\x20-\x7e]/.test(part);
+    expect(unicodeRuns("น้ำ", latin)).toEqual([{ face: "UT", text: "น\u0e4d\u0e49\u0e32" }]);
+    // With no tone mark the letter stays whole.
+    expect(unicodeRuns("ทำ", latin)).toEqual([{ face: "UT", text: "ทำ" }]);
+  });
+
   it("takes a whole line's Chinese from one face", () => {
     const latin = (part: string): boolean => /[^\x20-\x7e]/.test(part);
     expect(unicodeRuns("主楼 电缆", latin).map((run) => run.face)).toEqual(["UC", "latin", "UC"]);
