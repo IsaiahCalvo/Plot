@@ -110,6 +110,7 @@ function close(keep: boolean): void {
   if (!s) return;
   live = null;
   document.removeEventListener("pointerdown", onOutside, true);
+  document.removeEventListener("click", onPressless, true);
   s.node.remove();
   showOriginal(s.shapeId);
   const text = s.field.value.replace(/\s+$/, "");
@@ -167,6 +168,17 @@ function onOutside(event: PointerEvent): void {
     event.preventDefault();
     event.stopPropagation();
   }
+  close(true);
+}
+
+/**
+ * VoiceOver, voice control and a plugged-in switch click a button with no press before it. The box used to stay
+ * open over the next tool and Undo, so the words and the undo steps got out of order (KAL-1016).
+ */
+function onPressless(event: MouseEvent): void {
+  if (event.detail !== 0) return;
+  const target = event.target;
+  if (!(target instanceof Element) || live?.node.contains(target) || target.closest(KEEPS_EDIT)) return;
   close(true);
 }
 
@@ -307,7 +319,9 @@ export function openTextEditor(input: {
   if (input.seed) field.select();
   // Registered after the press that opened it has finished.
   window.setTimeout(() => {
-    if (live?.node === node) document.addEventListener("pointerdown", onOutside, true);
+    if (live?.node !== node) return;
+    document.addEventListener("pointerdown", onOutside, true);
+    document.addEventListener("click", onPressless, true);
   }, 0);
   changed();
   return true;

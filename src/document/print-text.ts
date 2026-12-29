@@ -30,10 +30,10 @@ export const SHAPE_TEXT_PAD_Y_IN = 4 / 96;
 export const SHAPE_TEXT_COLOR = "#16324f";
 
 /**
- * Letters the page fonts print as themselves: ASCII, Latin-1 and the few signs pdf-write.ts maps (Ω, ≤, curly quotes,
+ * Letters the page fonts print as themselves: ASCII, Latin-1 and the few signs pdf-write.ts maps (Ω, curly quotes,
  * dashes). Every other letter prints in a Unicode face (pdf-unicode.ts).
  */
-const PAGE_FONT_SIGNS = new Set([0x03a9, 0x2126, 0x03bc, 0x2264, 0x2265, 0x2026, 0x2018, 0x2019, 0x2013, 0x2014, 0x2212, 0x201c, 0x201d, 0x201e, 0x2028, 0x2029]);
+const PAGE_FONT_SIGNS = new Set([0x03a9, 0x2126, 0x03bc, 0x2026, 0x2018, 0x2019, 0x2013, 0x2014, 0x2212, 0x201c, 0x201d, 0x201e, 0x2028, 0x2029]);
 
 /**
  * How wide a letter the page fonts lack prints, per 1000 em, as the Unicode faces draw it (pdf-unicode.ts), or null
@@ -53,6 +53,12 @@ export function unicodeFaceUnits(code: number): number | null {
   if ((code >= 0x0600 && code <= 0x08ff) || (code >= 0xfb50 && code <= 0xfdff) || (code >= 0xfe70 && code <= 0xfefc)) return 460;
   if (code >= 0x0900 && code <= 0x097f) return 520;
   if (code >= 0xff61 && code <= 0xffdc) return 500;
+  if (/\p{Emoji_Presentation}/u.test(String.fromCodePoint(code))) return 1270;
+  // ≤, ≥, ≠ and the other math signs, which Noto Sans Math sets as wide as a digit; √ and ∞ are wider.
+  if (code >= 0x2200 && code <= 0x22ff) return code === 0x221a ? 680 : code === 0x221e ? 930 : 573;
+  // Arrows, circled numbers, boxes and shapes take a full square, most dingbats a little less.
+  if ((code >= 0x2190 && code <= 0x21ff) || (code >= 0x2460 && code <= 0x26ff)) return 1000;
+  if ((code >= 0x2300 && code <= 0x23ff) || (code >= 0x2700 && code <= 0x27bf)) return 900;
   if (EMOJI.test(String.fromCodePoint(code))) return 1270;
   if (
     (code >= 0x1100 && code <= 0x115f) || (code >= 0x2e80 && code <= 0xa4cf) || (code >= 0xac00 && code <= 0xd7a3) ||

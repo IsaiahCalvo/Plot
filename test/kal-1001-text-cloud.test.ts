@@ -49,6 +49,17 @@ describe("a cloud round words", () => {
     expect(parseShape(JSON.parse(JSON.stringify(text))).border).toBe("cloud");
   });
 
+  it("keeps the white of a plain box inside its border, so the border is as wide on the desk as it prints (KAL-1016)", () => {
+    const doc = job(callout());
+    const html = textLayer(doc);
+    const kept = Number(/background:linear-gradient\(var\(--paper\),var\(--paper\)\) center\/calc\(100% - ([\d.]+)px\)/.exec(html)?.[1]);
+    const widthPx = shapes(doc)[0]!.stroke.weightIn * 96;
+    // Half the border is inside the box, on each side: the white covers no more than a sliver of it.
+    expect(kept).toBeGreaterThan(widthPx * 0.8);
+    expect(kept).toBeLessThan(widthPx);
+    expect(textLayer(job(callout({ border: "cloud" })))).not.toContain("linear-gradient");
+  });
+
   it("goes on and off a picked box, and the words stay where they were", () => {
     const before = job(words(), callout());
     const ids = shapes(before).map((shape) => shape.id);

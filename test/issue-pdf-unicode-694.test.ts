@@ -8,6 +8,7 @@ import { renderIssuePdf } from "../src/document/index.ts";
 import { newProjectDocument } from "../src/document/new-project.ts";
 import { inspectIssuePdf, issuePdfUnprintable, PdfPageBuilder, writeArchDPdf } from "../src/document/pdf-write.ts";
 import { drawnRuns, unicodeRuns } from "../src/document/pdf-unicode.ts";
+import { unicodeFaceUnits } from "../src/document/print-text.ts";
 import { planWalkImport, readWalkFile } from "../src/document/walk-import.ts";
 import { printPromptFrom } from "../src/sheet/print-ui.ts";
 
@@ -133,6 +134,16 @@ describe("Unicode Issue PDF (#694)", () => {
     expect(unicodeRuns("น้ำ", latin)).toEqual([{ face: "UT", text: "น\u0e4d\u0e49\u0e32" }]);
     // With no tone mark the letter stays whole.
     expect(unicodeRuns("ทำ", latin)).toEqual([{ face: "UT", text: "ทำ" }]);
+  });
+
+  it("prints ≤ and ≥ as typed, as wide as they are measured, so a box fits its words (KAL-1016)", async () => {
+    const page = new PdfPageBuilder();
+    page.textIn({ xIn: 1, yIn: 1, text: "0.5 × 3 ≤ 4, ≥ 6 ft, 2 ≠ 3 → up", sizePt: 14, color: "#000000" });
+    const bytes = await writeArchDPdf([page.build()]);
+    expect((await pdfText(bytes))[0]).toContain("0.5 × 3 ≤ 4, ≥ 6 ft, 2 ≠ 3 → up");
+    expect(await blankGlyphs(bytes)).toEqual([]);
+    expect(unicodeRuns("≤", () => true)[0]?.face, "the narrow sign, not the full-width one").toBe("UM");
+    expect([..."≤≥≠≈√∞→✅"].map((ch) => unicodeFaceUnits(ch.codePointAt(0)!))).toEqual([573, 573, 573, 573, 680, 930, 1000, 1270]);
   });
 
   it("takes a whole line's Chinese from one face", () => {

@@ -806,7 +806,7 @@ async function handle(url: string, init?: RequestInit): Promise<Response> {
   }
   if (url.startsWith("/api/plots/patching-xlsx")) return json(404, { error: "Plot keeps no job Excel file here. Use Import Excel instead." });
   // The makers' art is licensed for EDC's drawings only, so the browser build carries none: racks show plain faces.
-  if (method === "GET" && url === "/api/vendor-art") return json(200, { dir: null, bundles: [], errors: [] });
+  if (method === "GET" && url === "/api/vendor-art") return json(200, { dir: null, bundles: [], errors: [], leftOut: true });
   if (method === "GET" && url.startsWith("/api/agent/revision")) return json(200, { revision: null, label: null });
   // Maps go through the local app on his computer (src/node/map-api.ts); this site has none.
   if (url.startsWith("/api/map/")) return json(503, { error: NO_LOCAL_APP });
