@@ -14,7 +14,7 @@ import { parseSuiteLink } from "../document/suite-link.ts";
 import { walkIdsOf } from "../document/walk-record.ts";
 import { openFailure, openFailureTip } from "../document/file-errors.ts";
 import { parsePlotValue, serializePlot, type PlotDocument } from "../document/model.ts";
-import { collectReferencedBlobIds, extractBlobsFromJson, packDeduplicatedJson, unpackDeduplicatedJson } from "../document/blob-dedupe.ts";
+import { collectReferencedBlobIds, extractBlobsFromJson, leaveMissing, missingBlob, packDeduplicatedJson, unpackDeduplicatedJson } from "../document/blob-dedupe.ts";
 import { renderDraftPdf, renderIssuePdf, type PrintScope } from "../document/print.ts";
 import { inspectIssuePdf } from "../document/pdf-write.ts";
 import { showIssuedPdf } from "./demo-preview.ts";
@@ -144,19 +144,29 @@ let unreadable: Store = {};
 /** Ones a backup took the place of, under their new names, until this tab has written them. */
 let setAside: Store = {};
 
+/**
+ * A stored job, brought up to date. One with a plan or a photo this browser doesn't hold won't open, and only that one:
+ * a missing plan used to hide every job here (2026-12-29).
+ */
+function readJob(value: unknown): PlotDocument {
+  const id = missingBlob(value);
+  if (id) throw new Error(`Missing stored plan blob: ${id}`);
+  return parsePlotValue(value);
+}
+
 /** A job here that won't open: why, in words, and its newest backup that does open. Null when there is no such job. */
 function unopenable(path: string): { reason: string; backup: { file: string; savedAt: string } | null } | null {
   if (!Object.hasOwn(unreadable, path)) return null;
   let reason = "";
   try {
-    parsePlotValue(unreadable[path]);
+    readJob(unreadable[path]);
     return null;
   } catch (error) {
     reason = openFailure(path.split("/")[1] ?? path, error);
   }
   const good = (readBackups()[path] ?? []).find((item) => {
     try {
-      parsePlotValue(item.document);
+      readJob(item.document);
       return true;
     } catch {
       return false;
@@ -235,7 +245,7 @@ function putJobs(jobs: Record<string, { document: PlotDocument; revision: string
 function writeDeduplicatedKeep(storageKey: string, value: unknown): void {
   if (big.hasBlobPool && big.putBlobs) {
     const { json, blobs } = extractBlobsFromJson(value, big.getBlob ? (id) => big.getBlob!(id) : undefined);
-    big.putBlobs(blobs, storageKey);
+    big.putBlobs(blobs);
     big.setItem(storageKey, json);
   } else {
     big.setItem(storageKey, packDeduplicatedJson(value));
@@ -296,12 +306,12 @@ async function takeOtherTabsSaves(): Promise<void> {
     await big.refresh(STORE_KEY);
     const kept = big.getItem(STORE_KEY);
     if (!kept || !unwritten || !memory) return;
-    const store = unpackDeduplicatedJson<Store>(kept, big.getBlob ? (id) => big.getBlob!(id) : undefined);
+    const store = unpackDeduplicatedJson<Store>(kept, big.getBlob ? (id) => big.getBlob!(id) : undefined, leaveMissing);
     const revs = JSON.parse(raw) as Revs;
     unreadable = {};
     for (const [path, document] of Object.entries(store)) {
       try {
-        store[path] = parsePlotValue(document);
+        store[path] = readJob(document);
       } catch {
         unreadable[path] = document;
         delete store[path];
@@ -418,7 +428,7 @@ function load(): Store {
   try {
     const raw = big.getItem(STORE_KEY);
     fresh = raw === null;
-    memory = raw ? unpackDeduplicatedJson<Store>(raw, big.getBlob ? (id) => big.getBlob!(id) : undefined) : {};
+    memory = raw ? unpackDeduplicatedJson<Store>(raw, big.getBlob ? (id) => big.getBlob!(id) : undefined, leaveMissing) : {};
   } catch {
     fresh = true;
     memory = {};
@@ -428,7 +438,7 @@ function load(): Store {
   // brings up an old .plt, so a new field (Typicals, Cable Types) is never missing.
   for (const [path, document] of Object.entries(memory)) {
     try {
-      memory[path] = parsePlotValue(document);
+      memory[path] = readJob(document);
     } catch {
       unreadable[path] = document;
       delete memory[path];

@@ -20,6 +20,7 @@
  */
 
 import { collectReferencedBlobIds } from "../document/blob-dedupe.ts";
+import { dropWhole, getWhole, partsFor, putWhole, wholeValues } from "./idb-parts.ts";
 
 const DB = "plot-site";
 const DB_VERSION = 2;
@@ -32,7 +33,7 @@ export type BigKeeps = Pick<Storage, "getItem" | "setItem" | "removeItem"> & {
   /** Read a hydrated content-addressed blob by id. */
   getBlob?(id: string): string | undefined;
   /** Persist any new blobs (skips blobs already written to IndexedDB). */
-  putBlobs?(entries: ReadonlyMap<string, string>, ownerKey?: string): void;
+  putBlobs?(entries: ReadonlyMap<string, string>): void;
   /** Delete stored blobs no longer referenced by any live keep. */
   pruneBlobs?(liveIds: ReadonlySet<string>): void;
   /** Read `key` again from IndexedDB: another tab saved. */
@@ -79,9 +80,8 @@ function openDb(factory?: IDBFactory): Promise<IDBDatabase | null> {
   });
 }
 
-async function read(db: IDBDatabase, key: string): Promise<string | null> {
-  const value = await request(db.transaction(STORE, "readonly").objectStore(STORE).get(key));
-  return typeof value === "string" ? value : null;
+function read(db: IDBDatabase, key: string): Promise<string | null> {
+  return getWhole(db.transaction(STORE, "readonly").objectStore(STORE), key, request);
 }
 
 function write(db: IDBDatabase, key: string, value: string | null): Promise<void> {
@@ -89,7 +89,7 @@ function write(db: IDBDatabase, key: string, value: string | null): Promise<void
     const tx = db.transaction(STORE, "readwrite");
     const store = tx.objectStore(STORE);
     if (value === null) store.delete(key);
-    else store.put(value, key);
+    else putWhole(store, key, value);
     // Committed now, not when the page next has a turn: a closing page has none, and its last save was dropped (#942).
     tx.commit?.();
     tx.oncomplete = () => resolve();
@@ -99,17 +99,11 @@ function write(db: IDBDatabase, key: string, value: string | null): Promise<void
 }
 
 async function readAllBlobs(db: IDBDatabase): Promise<Map<string, string>> {
-  const out = new Map<string, string>();
-  if (!db.objectStoreNames.contains(BLOB_STORE)) return out;
+  if (!db.objectStoreNames.contains(BLOB_STORE)) return new Map();
   const tx = db.transaction(BLOB_STORE, "readonly");
   const store = tx.objectStore(BLOB_STORE);
   const [keys, values] = await Promise.all([request(store.getAllKeys()), request(store.getAll())]);
-  for (let i = 0; i < keys.length; i += 1) {
-    const k = keys[i];
-    const v = values[i];
-    if (typeof k === "string" && typeof v === "string") out.set(k, v);
-  }
-  return out;
+  return wholeValues(keys, values).values;
 }
 
 async function readMissingBlobs(db: IDBDatabase, ids: readonly string[]): Promise<Map<string, string>> {
@@ -117,7 +111,7 @@ async function readMissingBlobs(db: IDBDatabase, ids: readonly string[]): Promis
   if (ids.length === 0 || !db.objectStoreNames.contains(BLOB_STORE)) return out;
   const tx = db.transaction(BLOB_STORE, "readonly");
   const store = tx.objectStore(BLOB_STORE);
-  const results = await Promise.all(ids.map((id) => request(store.get(id)).catch(() => undefined)));
+  const results = await Promise.all(ids.map((id) => getWhole(store, id, request).catch(() => null)));
   for (let i = 0; i < ids.length; i += 1) {
     const v = results[i];
     if (typeof v === "string") out.set(ids[i]!, v);
@@ -129,7 +123,7 @@ function writeBlobsBatch(db: IDBDatabase, entries: readonly (readonly [string, s
   return new Promise((resolve, reject) => {
     const tx = db.transaction(BLOB_STORE, "readwrite");
     const store = tx.objectStore(BLOB_STORE);
-    for (const [id, value] of entries) store.put(value, id);
+    for (const [id, value] of entries) putWhole(store, id, value);
     tx.commit?.();
     tx.oncomplete = () => resolve();
     tx.onerror = () => reject(tx.error);
@@ -137,11 +131,11 @@ function writeBlobsBatch(db: IDBDatabase, entries: readonly (readonly [string, s
   });
 }
 
-function deleteBlobsBatch(db: IDBDatabase, ids: readonly string[]): Promise<void> {
+function deleteBlobsBatch(db: IDBDatabase, entries: readonly (readonly [string, string])[]): Promise<void> {
   return new Promise((resolve, reject) => {
     const tx = db.transaction(BLOB_STORE, "readwrite");
     const store = tx.objectStore(BLOB_STORE);
-    for (const id of ids) store.delete(id);
+    for (const [id, value] of entries) dropWhole(store, id, partsFor(value.length));
     tx.oncomplete = () => resolve();
     tx.onerror = () => reject(tx.error);
     tx.onabort = () => reject(tx.error);
@@ -185,7 +179,7 @@ export async function openBigKeeps(
   const queuedBlobs = new Map<string, string>();
   let blobFlushRunning: Promise<void> | null = null;
   const blobPruneRunning = new Set<Promise<void>>();
-  let blobOwnerKey = keys[0] ?? "blobs";
+  let blobTrouble: unknown = null;
 
   if (db) {
     const loadedBlobs = await readAllBlobs(db).catch(() => new Map<string, string>());
@@ -217,13 +211,13 @@ export async function openBigKeeps(
     if (!db || queuedBlobs.size === 0) return Promise.resolve();
     const batch = [...queuedBlobs.entries()];
     queuedBlobs.clear();
-    const owner = blobOwnerKey;
     const run = writeBlobsBatch(db, batch)
       .then(() => {
         for (const [id] of batch) persistedBlobs.add(id);
       })
       .catch((error: unknown) => {
-        on.fail(owner, error);
+        // The keep that needs them says so (`flush`), and its next save sends them again.
+        blobTrouble = error;
       })
       .finally(() => {
         blobFlushRunning = null;
@@ -243,6 +237,11 @@ export async function openBigKeeps(
     const waitBlobs = async (): Promise<void> => {
       while (blobFlushRunning || queuedBlobs.size > 0) {
         await flushBlobs();
+      }
+      // A plan that didn't go down keeps the jobs that use it from going down either: the last good save stays, and Plot
+      // says Not saved. It said Saved, and the jobs then pointed at a plan that was not there.
+      for (const id of collectReferencedBlobIds(value)) {
+        if (blobMemory.has(id) && !persistedBlobs.has(id)) throw blobTrouble ?? new Error("A plan was not written");
       }
     };
     const run = waitBlobs()
@@ -288,9 +287,8 @@ export async function openBigKeeps(
     setItem: (key, value) => put(key, value),
     removeItem: (key) => put(key, null),
     getBlob: (id) => blobMemory.get(id),
-    putBlobs: (entries, ownerKey) => {
+    putBlobs: (entries) => {
       if (!hasBlobPool || entries.size === 0) return;
-      if (ownerKey) blobOwnerKey = ownerKey;
       let added = false;
       for (const [id, value] of entries) {
         blobMemory.set(id, value);
@@ -303,14 +301,9 @@ export async function openBigKeeps(
     },
     pruneBlobs: (liveIds) => {
       if (!hasBlobPool || !db) return;
-      const stale: string[] = [];
-      for (const id of blobMemory.keys()) {
-        if (!liveIds.has(id) && !queuedBlobs.has(id)) {
-          stale.push(id);
-        }
-      }
+      const stale = [...blobMemory].filter(([id]) => !liveIds.has(id) && !queuedBlobs.has(id));
       if (stale.length === 0) return;
-      for (const id of stale) {
+      for (const [id] of stale) {
         blobMemory.delete(id);
         persistedBlobs.delete(id);
       }

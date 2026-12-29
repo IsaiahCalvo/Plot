@@ -109,8 +109,11 @@ export function packDeduplicatedJson(value: unknown): string {
   return `{"__plotDedupe":${DEDUPE_VERSION},"files":${JSON.stringify(files)},"data":${json}}`;
 }
 
-/** Restore every `plot-blob:<id>` token in `root` from `resolve`, sharing one string per blob. */
-export function hydrateBlobs(root: unknown, resolve: (id: string) => string | undefined): void {
+/** For `hydrateBlobs`: a file that isn't there leaves its token, so the one job that needs it is told apart (`missingBlob`). */
+export const leaveMissing = (): void => undefined;
+
+/** Restore every `plot-blob:<id>` token in `root` from `resolve`, sharing one string per blob. A missing one throws, or goes to `onMissing`. */
+export function hydrateBlobs(root: unknown, resolve: (id: string) => string | undefined, onMissing?: (id: string) => void): void {
   const walk = (value: unknown): void => {
     if (Array.isArray(value)) {
       for (let i = 0; i < value.length; i += 1) walk(value[i]);
@@ -123,6 +126,10 @@ export function hydrateBlobs(root: unknown, resolve: (id: string) => string | un
         const id = item.slice(BLOB_REF_PREFIX.length);
         const bytes = resolve(id);
         if (typeof bytes !== "string") {
+          if (onMissing) {
+            onMissing(id);
+            continue;
+          }
           throw new Error(`Missing stored plan blob: ${id}`);
         }
         value[key] = bytes;
@@ -134,6 +141,13 @@ export function hydrateBlobs(root: unknown, resolve: (id: string) => string | un
   walk(root);
 }
 
+/** The file a job names that this browser doesn't hold, or null. */
+export function missingBlob(document: unknown): string | null {
+  let missing: string | null = null;
+  hydrateBlobs(document, () => undefined, (id) => { missing ??= id; });
+  return missing;
+}
+
 /**
  * Unpack JSON written by `packDeduplicatedJson`, `extractBlobsFromJson`, or
  * legacy plain `JSON.stringify`.
@@ -141,6 +155,7 @@ export function hydrateBlobs(root: unknown, resolve: (id: string) => string | un
 export function unpackDeduplicatedJson<T = unknown>(
   raw: string,
   externalLookup?: (id: string) => string | undefined,
+  onMissing?: (id: string) => void,
 ): T {
   const parsed: unknown = JSON.parse(raw);
   if (isRecord(parsed) && parsed.__plotDedupe === DEDUPE_VERSION && isRecord(parsed.files) && "data" in parsed) {
@@ -149,11 +164,11 @@ export function unpackDeduplicatedJson<T = unknown>(
     hydrateBlobs(data, (id) => {
       const inline = files[id];
       return typeof inline === "string" ? inline : externalLookup?.(id);
-    });
+    }, onMissing);
     return data as T;
   }
   if (externalLookup && raw.includes(BLOB_REF_PREFIX)) {
-    hydrateBlobs(parsed, externalLookup);
+    hydrateBlobs(parsed, externalLookup, onMissing);
   }
   return parsed as T;
 }

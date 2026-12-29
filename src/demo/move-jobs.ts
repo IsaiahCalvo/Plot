@@ -15,8 +15,9 @@
  *    "<name> (from old address)", so nothing is overwritten.
  */
 
-import { BLOB_REF_PREFIX, extractBlobsFromJson, packDeduplicatedJson, unpackDeduplicatedJson } from "../document/blob-dedupe.ts";
+import { BLOB_REF_PREFIX, extractBlobsFromJson, leaveMissing, packDeduplicatedJson, unpackDeduplicatedJson } from "../document/blob-dedupe.ts";
 import { openSiteDb, SITE_STORES } from "./demo-idb.ts";
+import { putWhole } from "./idb-parts.ts";
 import { readSnapshot, type MoveStorage, type Snapshot } from "./move-read.ts";
 
 export { MOVE_KIND, MOVE_VERSION, isSnapshot, readSnapshot, type MoveStorage, type Snapshot } from "./move-read.ts";
@@ -64,7 +65,7 @@ function normalize(snapshot: Snapshot, prefix: string): Snapshot {
 function readKeep<T>(snapshot: Snapshot, key: string): Record<string, T> {
   const raw = snapshot.keeps[key];
   if (!raw) return {};
-  const value = unpackDeduplicatedJson<unknown>(raw, (id) => snapshot.blobs[id]);
+  const value = unpackDeduplicatedJson<unknown>(raw, (id) => snapshot.blobs[id], leaveMissing);
   return isRecord(value) ? (value as Record<string, T>) : {};
 }
 
@@ -214,7 +215,7 @@ function localOf(opts?: MoveStorage): Pick<Storage, "getItem" | "setItem" | "rem
 function inlineKeeps(snapshot: Snapshot): Record<string, string> {
   const out: Record<string, string> = {};
   for (const [key, raw] of Object.entries(snapshot.keeps)) {
-    out[key] = raw.includes(BLOB_REF_PREFIX) ? packDeduplicatedJson(unpackDeduplicatedJson(raw, (id) => snapshot.blobs[id])) : raw;
+    out[key] = raw.includes(BLOB_REF_PREFIX) ? packDeduplicatedJson(unpackDeduplicatedJson(raw, (id) => snapshot.blobs[id], leaveMissing)) : raw;
   }
   return out;
 }
@@ -232,9 +233,9 @@ export async function writeSnapshot(snapshot: Snapshot, prefix: string, opts?: M
       await new Promise<void>((resolve, reject) => {
         const tx = db.transaction([SITE_STORES.keeps, SITE_STORES.blobs], "readwrite");
         const blobs = tx.objectStore(SITE_STORES.blobs);
-        for (const [id, value] of Object.entries(s.blobs)) blobs.put(value, id);
+        for (const [id, value] of Object.entries(s.blobs)) putWhole(blobs, id, value);
         const keeps = tx.objectStore(SITE_STORES.keeps);
-        for (const [key, value] of Object.entries(s.keeps)) keeps.put(value, key);
+        for (const [key, value] of Object.entries(s.keeps)) putWhole(keeps, key, value);
         tx.oncomplete = () => resolve();
         tx.onerror = () => reject(tx.error);
         tx.onabort = () => reject(tx.error ?? new Error("The browser stopped the save."));
