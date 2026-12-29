@@ -55,6 +55,19 @@ async function at(page: Page, fx: number, fy: number): Promise<{ x: number; y: n
 }
 
 async function enterViewport(page: Page): Promise<void> {
+  // A panel that opens slides the page 30 px down in 200 ms, so a spot read on the way is off the plan by the time of the click.
+  await page.evaluate(async () => {
+    const where = (): string => {
+      const box = document.querySelector("[data-desk]:not(.sp-desk) [data-viewport]")!.getBoundingClientRect();
+      return [box.x, box.y, box.width, box.height].join();
+    };
+    for (let last = "", still = 0; still < 4; ) {
+      const now = where();
+      still = now === last ? still + 1 : 0;
+      last = now;
+      await new Promise((resolve) => setTimeout(resolve, 60));
+    }
+  });
   const p = await at(page, 0.5, 0.06);
   await page.mouse.dblclick(p.x, p.y);
   await page.waitForFunction(() => document.querySelector<HTMLElement>("[data-desk]")?.dataset.focus === "viewport");
