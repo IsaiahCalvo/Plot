@@ -55,6 +55,13 @@ describe("field changes from Survey", () => {
     expect(listed.suggestions.map((s: any) => s.kind)).toEqual(["move", "tag", "location", "new", "redline", "redline"]);
     expect(listed.suggestions[0].words).toMatch(/^Move C-1-01 /);
     expect(listed.suggestions[3].words).toMatch(/^Add C-1-10 /);
+    // A page of another drawing is named as a person knows it, never by its id.
+    const other = { ...back, pages: [{ ...page, pageId: "70c79cbb:1", title: "F - B02 Site plan.pdf", source: { app: "survey", nativeId: "70c79cbb:1" } }],
+      items: [{ ...one, pageId: "70c79cbb:1", position: { x: 0.9, y: 0.9 } }], annotations: [{ ...back.annotations[0], pageId: "70c79cbb:1" }] };
+    writeFileSync(path.join(root, "other.kvjob"), zipSync({ "package.json": strToU8(JSON.stringify(other)) }));
+    const left = (await ok("job", "field-changes", "F", path.join(root, "other.kvjob"))).notes;
+    expect(left.join(" ")).toContain("moved to F - B02 Site plan, which is not in this job");
+    expect(left.join(" ")).not.toContain("70c79cbb");
     const before = doc().devices.find((d: any) => d.name === "C-1-01").placement;
     await ok("job", "field-changes", "F", file, "--accept", "all");
     const after = doc();
@@ -291,6 +298,22 @@ it("round-trips accepted Survey evidence and editable redlines through a second 
   await send({ ...second, annotations: [straight, otherLine] });
   expect(readMark()).toMatchObject({ kind: "callout", text: longer.text, widthIn: 4, heightIn: shapeTextHeightIn(longer.text, 4) });
   expect(readMark()).not.toHaveProperty("knee");
+
+  // Survey says how each mark looks: a note keeps its size and gets no border, a box at an angle stays at its angle.
+  const corner = (x: number, y: number) => ({ x, y });
+  const note = { ...line, id: "field-mark-note", shape: "text", points: [corner(0.2, 0.2)], text: "Confirm height", style: { fontSize: 16, padding: 4 },
+    box: [corner(0.2, 0.2), corner(0.4, 0.2), corner(0.4, 0.23), corner(0.2, 0.23)] };
+  const tilted = { ...line, id: "field-mark-tilted", shape: "rectangle", rotationDeg: 30, style: { width: 3, fill: "#ffee00" },
+    points: [corner(0.5, 0.5), corner(0.55, 0.55), corner(0.53, 0.6), corner(0.48, 0.55)] };
+  const looked = { ...second, annotations: [edited, otherLine, note, tilted] };
+  await send(looked);
+  const shapes = allSheets(readPlot(path.join(root, "TwoHop", "TwoHop.plt")).document).find((sheet) => drawingNumber(sheet.id) === "B01")!.shapes;
+  const drawn = (id: string) => shapes.find((shape) => shape.id === id)!;
+  expect(drawn("field-mark-note").geom).toMatchObject({ kind: "text", background: "none", weight: "regular" });
+  expect((drawn("field-mark-note").geom as { sizePt: number }).sizePt).toBeGreaterThan(8);
+  expect(drawn("field-mark-tilted")).toMatchObject({ geom: { kind: "polyline", closed: true }, fill: { kind: "solid", color: "#ffee00" } });
+  expect((await send(looked, false)).suggestions).toEqual([]);
+  await send({ ...second, annotations: [edited, otherLine], inspectedMarkups: [{ pageId: "B01", id: "field-mark-note" }, { pageId: "B01", id: "field-mark-tilted" }] });
 
   const omitted = { ...second, annotations: [otherLine] };
   expect((await send(omitted, false)).suggestions).toEqual([]);
