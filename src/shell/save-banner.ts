@@ -8,7 +8,7 @@
 import { glideFrom } from "./flip-glide.ts";
 import { lockedWords, type DocLock } from "./home-locks.ts";
 
-export type BannerKind = "failed" | "conflict" | "readonly" | "locked" | "damaged";
+export type BannerKind = "failed" | "conflict" | "readonly" | "locked" | "viewing" | "damaged";
 export type BannerAction = { label: string; primary?: boolean; run: () => void };
 
 let host: HTMLElement | null = null;
@@ -102,4 +102,14 @@ export function pulseBanner(): void {
 
 export function bannerKind(): BannerKind | null {
   return showing;
+}
+
+const TAKES_NO_CHANGE: Partial<Record<BannerKind, string>> = {
+  locked: "This document is locked. Unlock it in Home to change it.",
+  viewing: "You can view this job, but not change it.",
+};
+
+/** Why the open job takes no change, when that is not another tab. */
+export function bannerWhy(): string | null {
+  return (showing && TAKES_NO_CHANGE[showing]) ?? null;
 }

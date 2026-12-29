@@ -326,7 +326,7 @@ function showInviteDialog(project: SuiteProject, access: ProjectAccess | null, o
     return picked === "owner" || picked === "editor" ? picked : "viewer";
   };
   const words = (): void => {
-    part("words").textContent = `Anyone with this invite link can join as ${role()}.`;
+    part("words").textContent = `The first person to open this link joins as ${role()}. Copy a new link for each person.`;
     part("hint").textContent = `Separate addresses with commas. They get an email with a link to join as ${role()}, and then see every job in the Project.`;
     send.innerHTML = busy ? '<span class="home-spinner" aria-hidden="true"></span>Sending invite…' : `Send ${role()} invite`;
     send.disabled = busy || Boolean(blocked) || !emails.value.trim();
@@ -367,7 +367,7 @@ function showInviteDialog(project: SuiteProject, access: ProjectAccess | null, o
       await navigator.clipboard.writeText(url);
       copy.textContent = "Copied";
       window.setTimeout(() => { copy.textContent = "Copy link"; }, 1800);
-      say(`Link copied. Anyone with this invite link can join as ${role()}.`, true);
+      say(`Link copied. The first person to open it joins as ${role()}.`, true);
     } catch {
       say("The link is made, but Plot couldn't copy it. Select the link and copy it yourself.", false);
     }

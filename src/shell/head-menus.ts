@@ -26,6 +26,8 @@ export type AccountView = {
   /** For your picture at the rail's foot, the same as Home's: its colour comes from the id. */
   readonly userId?: string | null;
   readonly name?: string | null;
+  /** The open job is shared with this person as a Viewer. */
+  readonly viewOnly?: boolean;
 };
 
 export type HeadItem = { readonly id: string; readonly label: string; readonly icon: IconName } | "rule";
@@ -60,7 +62,7 @@ export function openHeadMenu(): HeadMenu | null {
 
 /** Share the open job. Signed out it asks for a sign-in first, so the row keeps its name. */
 export function shareMenuItems(view: AccountView): HeadItem[] {
-  return view.available ? [{ id: "share", label: "Share…", icon: "share" }] : [];
+  return view.available && !view.viewOnly ? [{ id: "share", label: "Share…", icon: "share" }] : [];
 }
 
 function itemsHtml(items: readonly HeadItem[]): string {
@@ -77,7 +79,7 @@ function popHtml(key: HeadMenu, label: string, inner: string): string {
 
 /** Share's menu: the suite's one order, a rule between the groups. */
 export function shareExportItems(view: AccountView): HeadItem[] {
-  const groups: HeadItem[][] = [shareMenuItems(view), ...exportGroups.map((group) => group.map(([id, label, glyph]): HeadItem => ({ id: `export-${id}`, label, icon: glyph })))];
+  const groups: HeadItem[][] = [shareMenuItems(view), ...groupsFor(view.viewOnly).map((group) => group.map(([id, label, glyph]): HeadItem => ({ id: `export-${id}`, label, icon: glyph })))];
   return groups.filter((group) => group.length > 0).flatMap((group, index) => (index ? ["rule" as const, ...group] : group));
 }
 
@@ -198,6 +200,13 @@ const exportGroups = [
 
 export type ExportFormat = (typeof exportGroups)[number][number][0];
 
+/** Share, Send, Excel sync and the job file stay with the people who can edit (SUITE-RULES, "The Share menu"). */
+const EDITORS_ONLY: ReadonlySet<ExportFormat> = new Set(["survey", "walkthru", "excel-sync", "kvjob", "backup"]);
+
+function groupsFor(viewOnly = false): (readonly (readonly [ExportFormat, string, IconName])[])[] {
+  return viewOnly ? exportGroups.map((group) => group.filter(([id]) => !EDITORS_ONLY.has(id))).filter((group) => group.length > 0) : [...exportGroups];
+}
+
 const CAD_OFF = "Open a drawing to export CAD";
 
 /**
@@ -206,8 +215,8 @@ const CAD_OFF = "Open a drawing to export CAD";
  * menu rows, as in Share's menu: no row is a blue button, so a send never looks like the main action (#752).
  * It sits on <body>, as Plot's other dialogs do, because a full repaint replaces everything inside #app.
  */
-export function exportMenuHtml(canExportCad: boolean): string {
-  const rows = exportGroups.map((group) => group.map(([id, label, glyph]) => `
+export function exportMenuHtml(canExportCad: boolean, viewOnly = false): string {
+  const rows = groupsFor(viewOnly).map((group) => group.map(([id, label, glyph]) => `
       <button type="button" class="menu-item" data-export-format="${id}" ${id === "dxf" && !canExportCad ? `disabled data-tip="${CAD_OFF}"` : ""}>${icon(glyph, 16)}<span>${label}</span></button>`).join("")).join('<div class="menu-rule" role="separator"></div>');
   return `<div class="dialog-backdrop" data-export-backdrop>
     <div class="dialog export-menu" role="dialog" aria-modal="true" aria-labelledby="export-menu-title">
@@ -221,7 +230,7 @@ export function exportMenuHtml(canExportCad: boolean): string {
 function openExportMenu(actions: HeadActions, trigger: HTMLElement): void {
   if (document.querySelector("[data-export-backdrop]")) return;
   const template = document.createElement("template");
-  template.innerHTML = exportMenuHtml(actions.canExportCad()).trim();
+  template.innerHTML = exportMenuHtml(actions.canExportCad(), accountView().viewOnly).trim();
   const host = template.content.firstElementChild as HTMLElement;
   const onKey = (event: KeyboardEvent): void => {
     if (event.key !== "Escape") return;

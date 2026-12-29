@@ -13,7 +13,7 @@
  * (`paint-slots.ts`), so the dock's tools stayed gray until a reload (KAL-1005).
  */
 import { repaintApp, saveState } from "./contracts.ts";
-import { bannerKind } from "./save-banner.ts";
+import { bannerWhy } from "./save-banner.ts";
 
 /** The places that change the job. The desk's own gestures are refused by `blocksEdits`. */
 const SURFACES = ["[data-selection-section]", "[data-left-pane='notes']", ".device-card", "[data-notes-frame]", "[data-title-block]"];
@@ -21,14 +21,14 @@ const TEXT = "input:not([type]), input[type='text'], input[type='number'], input
 const SWITCHES = "input[type='checkbox'], input[type='radio'], input[type='range'], select, button";
 /** Buttons that only show or move the view, never the job. */
 const LOOK_ONLY = "[data-pp-fold], [data-layer-jump]";
-const why = () => (bannerKind() === "locked" ? "This document is locked. Unlock it in Home to change it." : "Read-only in this tab. Take over editing to change it.");
+const why = () => bannerWhy() ?? "Read-only in this tab. Take over editing to change it.";
 /**
  * Tools that only draw or place: armed in a read-only tab they said "Set the
- * first point" and then dropped the work (round 7 review). Select, Measure and
- * View only look, so they stay.
+ * first point" and then dropped the work (round 7 review). Select, Pan, Measure
+ * and View only look, so they stay.
  */
 const DRAW_TOOLS = [
-  ".dock [data-desk-tool]:not([data-desk-tool='select']):not([data-desk-tool='measure']):not([data-desk-tool='view'])",
+  ".dock [data-desk-tool]:not([data-desk-tool='select']):not([data-desk-tool='measure']):not([data-desk-tool='view']):not([data-desk-tool='pan'])",
   ".dock button[data-forward]",
   ".dock label.dock-btn input[type='file']",
   ".tile[data-block-id]",

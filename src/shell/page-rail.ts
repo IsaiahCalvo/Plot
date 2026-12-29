@@ -4,7 +4,7 @@ import type { Sheet } from "../document/sheet.ts";
 import { scaleHint, titleBlockScaleLabel } from "../document/sheet.ts";
 import { sheetFloorLabel } from "../document/floor-label.ts";
 import { isGeneratedPage } from "../document/page-sources.ts";
-import { deskFocus } from "./contracts.ts";
+import { deskFocus, saveState } from "./contracts.ts";
 import { icon } from "./icons.ts";
 import { ppKit } from "./selection-panel.ts";
 import { pageCardParts } from "./page-card.ts";
@@ -299,6 +299,8 @@ function lastIssueOf(document: PlotDocument): { lastIssue?: { number: string; ch
  * presses the control that does the step; on another Sheet it names the Sheet.
  */
 export function nextStepHtml(document: PlotDocument, sheet: Sheet): string {
+  // A job that takes no change has no next step here.
+  if (saveState.get() === "readonly") return "";
   const sheets = allSheets(document);
   const hasAddress = sheets.some((item) => Boolean(item.titleBlock.address?.trim() || item.titleBlock.site?.trim()));
   // The builds are the ones the H Sheets already draw from (cached); the slow circuit checks are not read here.

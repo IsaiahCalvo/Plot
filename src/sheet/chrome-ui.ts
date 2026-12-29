@@ -14,7 +14,7 @@ import type { SuiteProject } from "../suite/suite-jobs.ts";
 import { countedProjects, projectActivityHtml, projectAppFilesHtml, projectEmptyHtml, projectFilesHeadHtml, projectHeadHtml, projectListHeadHtml, projectRole, projectTab, projectTabsHtml, projectTeamHtml, projectView, projectsHtml, shownProjects } from "../shell/home-project-page.ts";
 import { homeLibraryCountHtml, homeLibraryPageHtml, homeLibraryTabsHtml, homeLibraryTitle } from "../shell/home-library-page.ts";
 import { DOCS_VIEWS, docsNavHasActive, docsNavOpenNow, docsViewEmpty, type DocsCounts, type DocsView } from "../shell/home-docs-nav.ts";
-import { ON_THIS_DEVICE, countHtml, sectionSwitchHtml, homeCount, homeBlocksHtml, homeLibraryCountText, homeListHeadHtml, homeNavHtml, homeTitle, homeTypicalsHtml, templateTabsHtml, type HomeProfile, type HomeProject, type HomeDestination } from "../shell/home.ts";
+import { ON_THIS_DEVICE, SIGN_IN_TO_OPEN, countHtml, sectionSwitchHtml, homeCount, homeBlocksHtml, homeLibraryCountText, homeListHeadHtml, homeNavHtml, homeTitle, homeTypicalsHtml, templateTabsHtml, type HomeProfile, type HomeProject, type HomeDestination } from "../shell/home.ts";
 import { homeTemplatesCountText, homeTemplatesHtml } from "../shell/job-templates.ts";
 import { searchedFor, archiveMatches, archivePageHtml as archiveLedgerHtml, archiveSortHtml, archiveToolsHtml, type ArchiveView, bulkPaneHtml, docPreviewHtml, docRowHtml, docTileHtml, homeEmptyStateHtml, phoneMetaText, shortWhen, type RowLook } from "../shell/home-docs.ts";
 import { phoneShowLabel, showButtonHtml } from "../shell/home-phone.ts";
@@ -750,7 +750,7 @@ function projectsPageHtml(input: LandingInput, plots: readonly LandingPlot[]): s
       : projectsHtml(projects, selected?.id ?? null, input.projectQuery ?? "", shared)}</div>`;
   const page = input.projectMessage || !selected
     ? `<div class="home-detail-head">${input.projectMessage ? `<button type="button" class="p-btn home-phone-only home-project-back" data-home-project-back aria-label="Back to projects">${icon("sChevRight", 12)}<span>Projects</span></button>` : ""}<span class="home-detail-title"></span></div><div class="home-detail-body">${input.projectMessage
-      ? `<p class="landing-empty-note home-pad" role="status">${escapeAttr(input.projectMessage)}</p>`
+      ? `<p class="landing-empty-note home-pad" role="status">${escapeAttr(input.projectMessage)}</p>${input.projectMessage === SIGN_IN_TO_OPEN ? '<p class="landing-empty-note home-pad"><button type="button" class="p-btn is-primary" data-suite-sign-in>Sign in</button></p>' : ""}`
       : waiting ? "" : homeEmptyStateHtml({ glyph: "sFolder", line: "Pick a project to see its documents", pad: 96 })}</div>`
     : projectPageHtml(input, selected, plots);
   return `
@@ -774,7 +774,7 @@ function projectPageHtml(input: LandingInput, project: HomeProject, plots: reado
   return `${head}<div class="home-project-body${projectTeamHtml(project.id) ? "" : " is-alone"}">
       <div class="home-detail-body home-project-pane">
         ${input.walkToReview ? review("data-review-walk", "Review walkthrough from Walkthru", "Loading walkthrough…") : ""}
-        ${input.transferToReview ? review("data-review-suite-transfer", "Review transfer", "Loading package…") : ""}
+        ${input.transferToReview ? review("data-review-suite-transfer", "Open the file sent to Plot", "Opening…") : ""}
         ${projectFilesHeadHtml({ shown: matchingPlots(plots, query).length, selecting: extras.selectMode, selected: extras.selected.size, canArchive: Boolean(input.canDelete), canShare: Boolean(input.account?.rows), loading: waiting })}
         <div class="landing-results home-project-files" data-landing-results>${files}</div>
         <div data-project-apps>${projectAppFilesHtml(project.id, query, viewer)}</div>

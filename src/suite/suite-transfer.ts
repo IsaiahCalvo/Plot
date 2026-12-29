@@ -87,9 +87,9 @@ export async function uploadSuiteTransfer(projectId: string | null, targetApp: T
   const uploaded = await fetch(link.uploadUrl, {
     method: "PUT", body: bytes, headers: { "Content-Type": "application/zip" }, redirect: "error",
   });
-  if (!uploaded.ok) throw new Error("Plot couldn't upload the job package.");
+  if (!uploaded.ok) throw new Error("The upload didn't finish. Try again.");
   const committed = await call({ op: "commit", transferId: link.transferId, bytes: bytes.length });
-  if (committed.ok !== true || committed.transferId !== link.transferId) throw new Error("Plot couldn't share the job package.");
+  if (committed.ok !== true || committed.transferId !== link.transferId) throw new Error("The file didn't reach the other app. Try again.");
   return { projectId, transferId: link.transferId };
 }
 
@@ -102,7 +102,7 @@ export async function downloadSuiteTransfer(transfer: SuiteTransfer): Promise<{ 
     throw new Error("Plot couldn't find a job package for this project.");
   }
   const reply = await fetch(link.downloadUrl, { redirect: "error", cache: "no-store" });
-  if (!reply.ok || !reply.body) throw new Error("Plot couldn't download the job package.");
+  if (!reply.ok || !reply.body) throw new Error("The download didn't finish. Try again.");
   const reader = reply.body.getReader();
   const chunks: Uint8Array[] = [];
   let length = 0;
@@ -113,7 +113,7 @@ export async function downloadSuiteTransfer(transfer: SuiteTransfer): Promise<{ 
       length += value.length;
       if (length > link.bytes) {
         await reader.cancel();
-        throw new Error("The job package size changed. Ask the sender to send it again.");
+        throw new Error("The file changed on the way. Ask the sender to send it again.");
       }
       chunks.push(value);
     }

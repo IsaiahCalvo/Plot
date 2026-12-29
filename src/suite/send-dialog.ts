@@ -18,6 +18,10 @@ export type SendInput = {
   readonly projectId?: string;
   /** Make a Project; what is wrong when it can't. */
   readonly create: (name: string) => Promise<{ project: SuiteProject } | { problem: string }>;
+  /** Send was pressed: open the other app's tab now, while the press still counts. */
+  readonly onSend?: () => void;
+  /** It didn't go. */
+  readonly onProblem?: () => void;
   /** Send the job: what went wrong, or null once it is on its way. */
   readonly send: (projectId: string | null) => Promise<string | null>;
 };
@@ -127,6 +131,7 @@ export function openSendDialog(input: SendInput): void {
     event.preventDefault();
     if (sending || !ready()) return;
     sending = true;
+    input.onSend?.();
     say("");
     paint();
     // Every control is off now: the focus waits on the card, not on the page behind it.
@@ -145,6 +150,7 @@ export function openSendDialog(input: SendInput): void {
       dialog.close();
       return;
     }
+    input.onProblem?.();
     if (madeId) {
       pick.innerHTML = sendOptionsHtml(projects, madeId);
       field.value = "";
