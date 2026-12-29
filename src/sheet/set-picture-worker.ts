@@ -1,6 +1,6 @@
 /// <reference lib="webworker" />
-import * as pdfjsLib from "pdfjs-dist";
-import * as pdfjsWorker from "pdfjs-dist/build/pdf.worker.min.mjs";
+import * as pdfjsLib from "pdfjs-dist/legacy/build/pdf.mjs";
+import * as pdfjsWorker from "pdfjs-dist/legacy/build/pdf.worker.min.mjs";
 import { pagePicture } from "../document/print.ts";
 import { usePdfjs, usePicturePixels, type PdfjsLike } from "../document/plan-text-read.ts";
 import type { PlotDocument } from "../document/model.ts";
