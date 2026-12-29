@@ -22,12 +22,21 @@ const PARTS: readonly (readonly [selector: string, key: string])[] = [
 
 type Fills = Map<string, string>;
 
+/**
+ * Only what he can see fades. A row's tick box is hidden until Select mode, and the browser works out a hidden
+ * element's fill from nothing on every ask: 1,000 documents made one click take 13 seconds.
+ */
+function onScreen(el: HTMLElement): boolean {
+  const box = el.getClientRects()[0];
+  return box !== undefined && box.bottom > 0 && box.top < window.innerHeight;
+}
+
 function read(root: ParentNode): Map<string, { el: HTMLElement; fill: string }> {
   const found = new Map<string, { el: HTMLElement; fill: string }>();
   for (const [selector, key] of PARTS) {
     for (const el of root.querySelectorAll<HTMLElement>(selector)) {
       const id = el.getAttribute(key) ?? el.closest(`[${key}]`)?.getAttribute(key);
-      if (id === null || id === undefined) continue;
+      if (id === null || id === undefined || !onScreen(el)) continue;
       found.set(`${selector}|${id}`, { el, fill: getComputedStyle(el).backgroundColor });
     }
   }

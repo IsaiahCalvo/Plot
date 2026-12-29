@@ -420,6 +420,11 @@
   color: var(--ink-off);
 }
 
+/* Under the words that say what didn't load. */
+[data-settings-window] .settings-again {
+  margin-top: 10px;
+}
+
 /* Survey's note at the top of the pane: a calm alert, or the saved words. */
 [data-settings-window] .settings-note {
   margin-bottom: 14px;

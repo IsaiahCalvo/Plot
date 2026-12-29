@@ -354,6 +354,8 @@ export function openTeamDialog(project: TeamProject, options: { owner: boolean; 
   void load();
 }
 
+const LOADING_ACTIVITY = '<p class="home-team-none" role="status">Loading activity…</p>';
+
 /** What one person did in the project (the row menu's View activity). */
 function openActivityDialog(project: TeamProject, person: TeamPerson): void {
   const dialog = openHomeDialog({
@@ -361,18 +363,24 @@ function openActivityDialog(project: TeamProject, person: TeamPerson): void {
     title: `${person.name} · activity`,
     width: 520,
     className: "home-team",
-    bodyHtml: `<div class="home-team-body" data-person-activity><p class="home-team-none" role="status">Loading activity…</p></div>`,
+    bodyHtml: `<div class="home-team-body" data-person-activity>${LOADING_ACTIVITY}</div>`,
     footerHtml: `<button type="button" class="home-dialog-btn is-primary" data-done autofocus>Done</button>`,
   });
   dialog.card.querySelector("[data-done]")?.addEventListener("click", dialog.close);
   const body = dialog.card.querySelector<HTMLElement>("[data-person-activity]")!;
-  void readProjectEvents(project.id, null, person.userId).then(({ events }) => {
+  const load = (): void => void readProjectEvents(project.id, null, person.userId).then(({ events }) => {
     body.innerHTML = events.length
       ? `<ul class="home-person-events">${events.map((event) => `<li><span>${esc(describeProjectEvent(event, { memberName: () => person.name }))}</span><small class="num">${esc(timeAgo(event.created_at, Date.now()))}</small></li>`).join("")}</ul>`
       : `<p class="home-team-none">No activity in this project yet.</p>`;
   }, (error: unknown) => {
-    body.innerHTML = `<p class="home-team-none" role="alert">${esc(projectWords("Could not load activity", error))}</p>`;
+    body.innerHTML = `<div class="home-app-files-note" role="alert"><span>${esc(projectWords("Could not load activity", error))}</span><button type="button" class="p-btn" data-activity-again>Try again</button></div>`;
+    body.querySelector("[data-activity-again]")!.addEventListener("click", () => {
+      body.innerHTML = LOADING_ACTIVITY;
+      dialog.card.querySelector<HTMLElement>("[data-done]")?.focus({ preventScroll: true });
+      load();
+    });
   });
+  load();
 }
 
 const FREE_PLAN = "Free plan accounts cannot create invite links. Upgrade to Pro or higher to share.";

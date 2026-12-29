@@ -1,3 +1,4 @@
+import { shownPageBox } from "./pdf-page-box.ts";
 import { loadBroughtPdf } from "./pdf-unlock.ts";
 import { concatTransformationMatrix, drawObject, PDFDocument, PDFName, PDFOperator, PDFOperatorNames, popGraphicsState, pushGraphicsState } from "pdf-lib";
 import { turnedTagAt, type Device } from "./device.ts";
@@ -107,9 +108,9 @@ export async function leveledPlanBytes(underlay: Underlay, deg: number): Promise
     const src = await loadBroughtPdf(bytes);
     const index = Math.min(Math.max(1, Math.round(underlay.source.page || 1)), src.getPageCount()) - 1;
     const from = src.getPage(index);
-    const crop = from.getCropBox();
+    const crop = shownPageBox(from);
     const r = ((from.getRotation().angle % 360) + 360) % 360;
-    const [form] = await out.embedPages([from], [{ left: crop.x, bottom: crop.y, right: crop.x + crop.width, top: crop.y + crop.height }]);
+    const [form] = await out.embedPages([from], [{ left: crop.left, bottom: crop.bottom, right: crop.right, top: crop.top }]);
     name = page.node.newXObject("Plan", form!.ref);
     const w0 = crop.width;
     const h0 = crop.height;

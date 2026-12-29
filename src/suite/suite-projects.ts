@@ -175,9 +175,16 @@ export async function readProjectTeam(id: string, ownerSeesInvites: boolean): Pr
   return projectTeamFrom(detail, rows.data ?? [], (names.data ?? []) as Record<string, unknown>[], (invites.data ?? []) as Record<string, unknown>[]);
 }
 
+const IDS_A_CALL = 100;
+
 /** Every project he can see at once, with who is in it: the list's faces, the Team column and the description. */
 export async function readProjects(ids: readonly string[]): Promise<Map<string, { detail: ProjectDetail; people: readonly TeamPerson[] }>> {
   if (!ids.length) return new Map();
+  // The ids travel in the web address, and a few hundred of them make one the server refuses.
+  if (ids.length > IDS_A_CALL) {
+    const parts = Array.from({ length: Math.ceil(ids.length / IDS_A_CALL) }, (_, at) => readProjects(ids.slice(at * IDS_A_CALL, (at + 1) * IDS_A_CALL)));
+    return new Map((await Promise.all(parts)).flatMap((part) => [...part]));
+  }
   const db = suiteClient();
   const [projects, rows, names] = await Promise.all([
     db.from("projects").select("*").in("id", [...ids]),

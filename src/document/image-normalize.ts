@@ -1,6 +1,7 @@
 import { isLoadFailure, plainLoadWords } from "../shell/load-failure.ts";
 import { unzlibSync } from "fflate";
 import { encodeScanPng } from "./scan-clean.ts";
+import { isCmykJpeg } from "./image-size.ts";
 
 export const IMAGE_EXTENSIONS = ["png", "jpg", "jpeg", "webp", "svg", "gif", "bmp", "tif", "tiff", "heic", "heif", "avif"] as const;
 export type ImageFormat = "png" | "jpeg" | "webp" | "svg" | "gif" | "bmp" | "tiff" | "heic" | "avif";
@@ -57,6 +58,28 @@ function checkNativeSize(bytes: Uint8Array, format: "png" | "jpeg"): void {
     }
   }
   throw new Error("Plot could not read the image dimensions. Export the plan as PNG and try again.");
+}
+
+const CUT_OFF = "Part of this image is missing. Download or copy the file again, or save it as a new PNG.";
+
+/** A picture cut off on its way here shows its top half on screen, and spoils the page it prints on. */
+function checkWhole(bytes: Uint8Array, format: "png" | "jpeg"): void {
+  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  if (format === "png") {
+    for (let at = 8; at + 12 <= bytes.length; at += 12 + view.getUint32(at)) {
+      if (ascii(bytes, at + 4, at + 8) === "IEND") return;
+    }
+    throw new Error(CUT_OFF);
+  }
+  // The small preview a camera keeps in the head has its own end mark, so look past the head.
+  let at = 2;
+  while (at + 4 < bytes.length && bytes[at] === 255 && bytes[at + 1] !== 0xda) {
+    at += bytes[at + 1] === 255 ? 1 : 2 + view.getUint16(at + 2);
+  }
+  for (let end = bytes.length - 2; end >= at; end--) {
+    if (bytes[end] === 255 && bytes[end + 1] === 0xd9) return;
+  }
+  throw new Error(CUT_OFF);
 }
 
 type Raster = Parameters<typeof encodeScanPng>[0];
@@ -345,7 +368,8 @@ function checkBeforeDecode(bytes: Uint8Array, format: ImageFormat): void {
 
 export type ImageDecoder = (blob: Blob, format: ImageFormat) => Promise<Blob>;
 
-async function browserPng(blob: Blob): Promise<Blob> {
+/** The bitmap as a file of `type`, drawn by the browser. */
+async function browserPicture(blob: Blob, type: "image/png" | "image/jpeg"): Promise<Blob> {
   const bitmap = await createImageBitmap(blob);
   try {
     checkSize(bitmap.width, bitmap.height);
@@ -355,7 +379,7 @@ async function browserPng(blob: Blob): Promise<Blob> {
     const context = canvas.getContext("2d");
     if (!context) throw new Error("Canvas is unavailable");
     context.drawImage(bitmap, 0, 0);
-    return await new Promise<Blob>((resolve, reject) => canvas.toBlob((png) => png ? resolve(png) : reject(new Error("PNG encoding failed")), "image/png"));
+    return await new Promise<Blob>((resolve, reject) => canvas.toBlob((made) => made ? resolve(made) : reject(new Error("The browser could not save the picture")), type, 0.95));
   } finally {
     bitmap.close();
   }
@@ -363,7 +387,7 @@ async function browserPng(blob: Blob): Promise<Blob> {
 
 async function defaultDecoder(blob: Blob, format: ImageFormat): Promise<Blob> {
   try {
-    return await browserPng(blob);
+    return await browserPicture(blob, "image/png");
   } catch (error) {
     if (format !== "bmp" && format !== "tiff" && format !== "heic") throw error;
     const bytes = new Uint8Array(await blob.arrayBuffer());
@@ -396,7 +420,10 @@ export async function normalizePlanImage(file: File, decode: ImageDecoder = defa
   if (format === "svg") return new File([bytes], file.name.replace(/(?:\.[^.]+)?$/, ".svg"), { type: "image/svg+xml" });
   if (format === "png" || format === "jpeg") {
     checkNativeSize(bytes, format);
-    return new File([bytes], file.name.replace(/(?:\.[^.]+)?$/, format === "jpeg" ? ".jpg" : ".png"), { type: `image/${format}` });
+    checkWhole(bytes, format);
+    // Four inks print in other colors than the screen shows, and Office may turn them over. Outside a browser it stays as it is.
+    const rgb = format === "jpeg" && isCmykJpeg(bytes) ? await browserPicture(new Blob([bytes], { type: "image/jpeg" }), "image/jpeg").catch(() => null) : null;
+    return new File([rgb ?? bytes], file.name.replace(/(?:\.[^.]+)?$/, format === "jpeg" ? ".jpg" : ".png"), { type: `image/${format}` });
   }
   checkBeforeDecode(bytes, format);
   let png: Blob;

@@ -46,7 +46,19 @@ export type PdfImage = {
 };
 
 export type ImageColorSpace = "DeviceRGB" | "DeviceGray" | "DeviceCMYK";
-const CHANNELS: Readonly<Record<ImageColorSpace, number>> = { DeviceRGB: 3, DeviceGray: 1, DeviceCMYK: 4 };
+
+/**
+ * The Decode array of a picture, two numbers per channel; `rgb` is the one an RGB picture takes. A gray one takes its
+ * first pair. A CMYK JPEG keeps its ink upside down (0 is full ink), as Photoshop writes it and every browser reads it,
+ * so without one it printed as its own negative. Ink and black multiply, so each takes the root of the lift.
+ */
+function decodeFor(space: ImageColorSpace, rgb?: readonly number[]): { decode?: readonly number[] } {
+  if (space === "DeviceCMYK") {
+    const ends = rgb ?? [0, 1, 0, 1, 0, 1];
+    return { decode: [...ends, ...ends.slice(0, 2)].map((light) => 1 - Math.sqrt(light)) };
+  }
+  return rgb ? { decode: space === "DeviceGray" ? rgb.slice(0, 2) : rgb } : {};
+}
 
 export type PdfPageContent = {
   readonly operators: string;
@@ -611,8 +623,7 @@ export class PdfPageBuilder {
       bytes: input.bytes,
       filter: input.filter,
       ...(input.colorSpace && input.colorSpace !== "DeviceRGB" ? { colorSpace: input.colorSpace } : {}),
-      // A Decode array has two numbers per channel: a gray picture takes the first pair of an RGB one.
-      ...(input.decode ? { decode: input.decode.slice(0, 2 * CHANNELS[input.colorSpace ?? "DeviceRGB"]) } : {}),
+      ...decodeFor(input.colorSpace ?? "DeviceRGB", input.decode),
       ...(input.smooth ? { smooth: true as const } : {}),
       ...(input.alpha ? { alpha: input.alpha } : {}),
     });

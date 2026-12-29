@@ -1,3 +1,4 @@
+import { shownPageBox } from "./pdf-page-box.ts";
 import { decodePDFRawStream, PDFArray, PDFDict, PDFName, PDFNumber, PDFRawStream, PDFRef, PDFStream, type PDFDocument } from "pdf-lib";
 import { contentOps, latin1Bytes, latin1Text, type ContentOp } from "./pdf-content-ops.ts";
 import { ContentState, IDENTITY, sameShape, times, type Box, type Matrix } from "./pdf-content-state.ts";
@@ -129,7 +130,7 @@ export function hideDrawnMarks(doc: PDFDocument, pageIndex: number, count = fals
   const images: { seq: number; area: number; box: Box }[] = [];
   const paints: { seq: number; box: Box | null; colored: boolean }[] = [];
   walk(doc, text, resources, IDENTITY, { seq: 0 }, { image: (seq, area, box) => images.push({ seq, area, box }), paint: (seq, box, colored) => paints.push({ seq, box, colored }) });
-  const { width, height } = page.getSize();
+  const { width, height } = shownPageBox(page);
   const plan = images.reduce<(typeof images)[number] | null>((best, image) => (!best || image.area > best.area ? image : best), null);
   if (!plan || plan.area < PICTURE_SHARE * width * height) return { hidden: 0, picture: false };
   // A small picture pasted over the plan is a mark too: Bellmawr's arrows and "IDF" words are pictures. Logos

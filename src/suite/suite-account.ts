@@ -563,13 +563,33 @@ export async function downloadAccountData(onProgress?: (progress: ExportProgress
 
 /** True once the server said it has no lock and Archive list yet (KAL-1001's migration): the older list answers. */
 let noJobStates = false;
+/** The server hands out at most this many rows a call, with no word that there are more. */
+const ROWS_A_CALL = 1000;
+
+/**
+ * Every row of a list the server sends newest first, past its cap. A job someone saves between two calls moves to the
+ * front, so a row can come twice but is never missed. The short list, everyone's today, costs one call as before.
+ */
+async function wholeList(list: "plot_list_jobs_with_state" | "plot_list_jobs") {
+  const first = await suite().rpc(list);
+  if (first.error || !Array.isArray(first.data) || first.data.length < ROWS_A_CALL) return first;
+  const rows = new Map<unknown, Record<string, unknown>>();
+  // Begun again from the top: the id settles jobs saved in the same moment, so no page repeats one job and leaves out another.
+  for (let from = 0; ; from += ROWS_A_CALL) {
+    const reply = await suite().rpc(list).order("updated_at", { ascending: false }).order("id").range(from, from + ROWS_A_CALL - 1);
+    if (reply.error || !Array.isArray(reply.data)) return reply;
+    for (const row of reply.data as Record<string, unknown>[]) if (!rows.has(row.id)) rows.set(row.id, row);
+    if (reply.data.length < ROWS_A_CALL) return { ...reply, data: [...rows.values()] };
+  }
+}
+
 async function listJobs() {
   if (!noJobStates) {
-    const reply = await suite().rpc("plot_list_jobs_with_state");
+    const reply = await wholeList("plot_list_jobs_with_state");
     if (!reply.error || !/PGRST202|42883|could not find the function|does not exist/i.test(`${reply.error.code ?? ""} ${reply.error.message}`)) return reply;
     noJobStates = true;
   }
-  return suite().rpc("plot_list_jobs");
+  return wholeList("plot_list_jobs");
 }
 
 /**

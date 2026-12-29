@@ -41,6 +41,15 @@ export function uprightPoint(turn: number, u: number, v: number): { x: number; y
   return { x: u, y: v };
 }
 
+/** A JPEG made for a print shop: four inks (CMYK) in place of three colors. */
+export function isCmykJpeg(bytes: Uint8Array): boolean {
+  for (let at = 2; at + 9 < bytes.length && bytes[at] === 0xff; at += 2 + (bytes[at + 2]! << 8) + bytes[at + 3]!) {
+    const marker = bytes[at + 1]!;
+    if (marker >= 0xc0 && marker <= 0xc2) return bytes[at + 9] === 4;
+  }
+  return false;
+}
+
 /** Width and height in pixels from a PNG or JPEG header, as the picture shows (a sideways phone photo upright). */
 export function imageSize(bytes: Uint8Array): { width: number; height: number } | null {
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);

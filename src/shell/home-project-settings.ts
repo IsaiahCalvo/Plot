@@ -70,6 +70,16 @@ export function openProjectSettings(project: { id: string; name: string }, role:
       detail = await readProjectDetail(project.id);
     } catch (error) {
       wrong(projectWords("Could not load the project settings", error));
+      const again = document.createElement("button");
+      again.type = "button";
+      again.className = "home-dialog-link";
+      again.textContent = "Try again";
+      again.addEventListener("click", () => {
+        wrong("");
+        card.querySelector<HTMLElement>("[data-settings-cancel]")?.focus({ preventScroll: true });
+        void load();
+      });
+      el("error").append(" ", again);
       return;
     }
     const start = accessOf(row());

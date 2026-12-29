@@ -631,8 +631,9 @@ export function fillConnectedServices(pane: HTMLElement): void {
   host.innerHTML = accountRowsLoadingHtml();
   // The server keeps the Google Drive link, so ask it: this tab may never have opened Google Drive.
   void Promise.all([getLinkedIdentities(), googleDriveAvailable() ? readGoogleLink() : undefined]).then(([identities, google]) => paint(identities, google), () => {
-    host.innerHTML = "";
-    status.textContent = "Plot couldn't load your sign-in methods. Close Settings and try again.";
+    host.innerHTML = '<button type="button" class="settings-btn settings-again" data-connected-again>Try again</button>';
+    status.textContent = "Plot couldn't load your sign-in methods.";
+    host.querySelector("[data-connected-again]")!.addEventListener("click", () => fillConnectedServices(pane));
   });
 }
 

@@ -143,6 +143,17 @@ export function openOneDriveModal(options: Options): void {
     }));
     for (const source of sources.querySelectorAll("button")) source.setAttribute("aria-pressed", String(source.textContent === stack[0]?.name));
   }
+  /** The list didn't load: why, and a button that asks again. Once the sign-in has ended, Connect Microsoft is the way on. */
+  function failed(error: unknown, again: () => void): void {
+    list.replaceChildren();
+    list.removeAttribute("aria-busy");
+    report(error);
+    if (!connect.hidden) return;
+    const row = document.createElement("li");
+    row.className = "home-drive-empty";
+    row.append(button("Try again", again));
+    list.append(row);
+  }
   /** Grey rows while it loads, in a list of one height: nothing moves under the pointer. */
   function loading(): void {
     list.innerHTML = '<li class="home-drive-skeleton" aria-hidden="true"></li><li class="home-drive-skeleton is-short" aria-hidden="true"></li>';
@@ -180,10 +191,7 @@ export function openOneDriveModal(options: Options): void {
         list.append(none);
       }
     } catch (error) {
-      if (turn === revision && dialog.isOpen()) {
-        list.replaceChildren();
-        report(error);
-      }
+      if (turn === revision && dialog.isOpen()) failed(error, () => void show());
     } finally {
       if (turn === revision) list.removeAttribute("aria-busy");
     }
@@ -228,9 +236,7 @@ export function openOneDriveModal(options: Options): void {
         const mine = await drive.myDrive();
         if (turn === revision && dialog.isOpen()) enter(folder("My OneDrive", mine.id), true);
       } catch (error) {
-        list.replaceChildren();
-        list.removeAttribute("aria-busy");
-        report(error);
+        if (turn === revision && dialog.isOpen()) failed(error, () => sources.querySelector("button")?.click());
       }
       finally { locked(false); }
     }),

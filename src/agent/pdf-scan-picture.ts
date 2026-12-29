@@ -1,3 +1,4 @@
+import { shownPageBox } from "../document/pdf-page-box.ts";
 import { decodePDFRawStream, PDFArray, PDFDict, type PDFDocument, PDFName, PDFNumber, PDFRawStream, PDFRef, type PDFObject } from "pdf-lib";
 import { loadBroughtPdf } from "../document/pdf-unlock.ts";
 import { picturePixels } from "./picture-pixels.ts";
@@ -170,11 +171,11 @@ export async function pdfPageScan(bytes: Uint8Array, page: number): Promise<PdfS
   const image = target instanceof PDFRef ? doc.context.lookup(target) : target;
   if (!(image instanceof PDFRawStream) || nameOf(image.dict.get(PDFName.of("Subtype"))) !== "Image") return { reason: "the page draws a form, not a scanned picture" };
   // The picture must fill the page (the box a reader shows), upright: then its pixels are the page.
-  const box = pdfPage.getCropBox();
+  const box = shownPageBox(pdfPage);
   const [a, b, c, d, e, f] = shown.at;
   const slack = 0.01 * Math.max(box.width, box.height);
   if (Math.abs(b) > 1e-6 || Math.abs(c) > 1e-6 || a <= 0 || d <= 0) return { reason: "its picture sits turned or flipped on the page" };
-  if (Math.abs(e - box.x) > slack || Math.abs(f - box.y) > slack || Math.abs(a - box.width) > slack || Math.abs(d - box.height) > slack) return { reason: "its picture does not fill the page" };
+  if (Math.abs(e - box.left) > slack || Math.abs(f - box.bottom) > slack || Math.abs(a - box.width) > slack || Math.abs(d - box.height) > slack) return { reason: "its picture does not fill the page" };
   const dict = image.dict;
   if (dict.get(PDFName.of("ImageMask"))?.toString() === "true") return { reason: "its picture is a one-color mask" };
   const width = num(dict.get(PDFName.of("Width"))) ?? 0;

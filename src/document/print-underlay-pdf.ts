@@ -1,3 +1,4 @@
+import { shownPageBox } from "./pdf-page-box.ts";
 import { loadBroughtPdf } from "./pdf-unlock.ts";
 import { decodePDFRawStream, PDFArray, PDFDict, PDFDocument, PDFEmbeddedPage, PDFHexString, PDFName, PDFObjectCopier, PDFPageEmbedder, PDFPageLeaf, PDFRawStream, PDFRef, PDFStream, PDFString } from "pdf-lib";
 import { countPdfMarks, embedPdfMarks } from "./pdf-marks.ts";
@@ -109,22 +110,6 @@ export function underlayBurnGray(display: UnderlayDisplay): number | null {
   return levels > 0 ? 1 - levels : null;
 }
 
-function numberAt(values: readonly number[] | undefined, index: number, fallback: number): number {
-  const value = values?.[index];
-  return typeof value === "number" && Number.isFinite(value) ? value : fallback;
-}
-
-function boxOf(array: { asArray(): unknown[] } | undefined, doc: PDFDocument): number[] | undefined {
-  if (!array) {
-    return undefined;
-  }
-  return array.asArray().map((item) => {
-    const looked = item instanceof PDFRef ? doc.context.lookup(item) : item;
-    const value = (looked as { asNumber?: () => number } | undefined)?.asNumber?.();
-    return typeof value === "number" ? value : Number.NaN;
-  });
-}
-
 /**
  * Loads the Underlay's source PDF and finds the placed page. Returns null for
  * a broken or empty file, or one that needs a password, so Issue falls back to the labeled box.
@@ -147,23 +132,9 @@ export async function loadPdfUnderlay(underlay: Underlay): Promise<PdfUnderlaySo
     turnPdfLayersOff(doc, planLayersOff(underlay));
     const page = doc.getPage(pageIndex);
     keepOwnPictures(doc, page);
-    const media = boxOf(page.node.MediaBox(), doc);
-    const crop = boxOf(page.node.CropBox(), doc) ?? media;
-    const mx0 = Math.min(numberAt(media, 0, 0), numberAt(media, 2, 612));
-    const my0 = Math.min(numberAt(media, 1, 0), numberAt(media, 3, 792));
-    const mx1 = Math.max(numberAt(media, 0, 0), numberAt(media, 2, 612));
-    const my1 = Math.max(numberAt(media, 1, 0), numberAt(media, 3, 792));
-    const cx0 = Math.min(numberAt(crop, 0, mx0), numberAt(crop, 2, mx1));
-    const cy0 = Math.min(numberAt(crop, 1, my0), numberAt(crop, 3, my1));
-    const cx1 = Math.max(numberAt(crop, 0, mx0), numberAt(crop, 2, mx1));
-    const cy1 = Math.max(numberAt(crop, 1, my0), numberAt(crop, 3, my1));
-    const box = {
-      left: Math.max(mx0, cx0),
-      bottom: Math.max(my0, cy0),
-      right: Math.min(mx1, cx1),
-      top: Math.min(my1, cy1),
-    };
-    if (!(box.right > box.left && box.top > box.bottom)) {
+    const { left, bottom, right, top } = shownPageBox(page);
+    const box = { left, bottom, right, top };
+    if (!(right > left && top > bottom)) {
       return null;
     }
     // Copy the page into a scratch file now, so a page pdf-lib cannot embed

@@ -1,3 +1,4 @@
+import { shownPageBox } from "./pdf-page-box.ts";
 import { openBroughtPdf } from "./pdf-unlock.ts";
 import { strFromU8 } from "fflate";
 import { ArchiveLimitError, safeUnzip } from "./safe-unzip.ts";
@@ -227,7 +228,7 @@ async function onePagePdf(bytes: Uint8Array, index: number, cut?: Box): Promise<
     cutPage(page, cutting);
     out = await pdf.save();
   }
-  const box = page.getCropBox();
+  const box = shownPageBox(page);
   const turn = quarterTurn(page.getRotation().angle);
   const turned = turn % 180 === 90;
   return { bytes: out, width: turned ? box.height : box.width, height: turned ? box.width : box.height, turn };
@@ -235,8 +236,8 @@ async function onePagePdf(bytes: Uint8Array, index: number, cut?: Box): Promise<
 
 /** Show only this part of the page: a reader, the desk and the issued set all keep to a page's crop box. */
 function cutPage(page: PDFPage, cut: Box): void {
-  const whole = page.getCropBox();
-  page.setCropBox(whole.x + cut.x * whole.width, whole.y + (1 - cut.y - cut.height) * whole.height, cut.width * whole.width, cut.height * whole.height);
+  const whole = shownPageBox(page);
+  page.setCropBox(whole.left + cut.x * whole.width, whole.bottom + (1 - cut.y - cut.height) * whole.height, cut.width * whole.width, cut.height * whole.height);
 }
 
 /**

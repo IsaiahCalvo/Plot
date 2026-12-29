@@ -159,7 +159,10 @@ export function commitTextEditor(): void {
   close(true);
 }
 
+let openedAt = 0;
+
 function onOutside(event: PointerEvent): void {
+  if (event.timeStamp <= openedAt) return;
   const target = event.target;
   if (live && target instanceof Node && live.node.contains(target)) return;
   if (target instanceof Element && target.closest(KEEPS_EDIT)) return;
@@ -176,7 +179,7 @@ function onOutside(event: PointerEvent): void {
  * open over the next tool and Undo, so the words and the undo steps got out of order (KAL-1016).
  */
 function onPressless(event: MouseEvent): void {
-  if (event.detail !== 0) return;
+  if (event.detail !== 0 || event.timeStamp <= openedAt) return;
   const target = event.target;
   if (!(target instanceof Element) || live?.node.contains(target) || target.closest(KEEPS_EDIT)) return;
   close(true);
@@ -317,12 +320,11 @@ export function openTextEditor(input: {
   field.focus({ preventScroll: true });
   field.setSelectionRange(field.value.length, field.value.length);
   if (input.seed) field.select();
-  // Registered after the press that opened it has finished.
-  window.setTimeout(() => {
-    if (live?.node !== node) return;
-    document.addEventListener("pointerdown", onOutside, true);
-    document.addEventListener("click", onPressless, true);
-  }, 0);
+  // Listening at once: a busy browser runs a press before a timer that was due first, and the box then missed the press
+  // that should have shut it. The press that opened it is older than this and is let by.
+  openedAt = performance.now();
+  document.addEventListener("pointerdown", onOutside, true);
+  document.addEventListener("click", onPressless, true);
   changed();
   return true;
 }

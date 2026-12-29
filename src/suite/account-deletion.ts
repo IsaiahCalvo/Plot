@@ -58,6 +58,7 @@ export const ACCOUNT_DELETION_ERROR_TEXT: Readonly<Record<number, string>> = {
   400: "Account deletion wasn't confirmed, so nothing was deleted. Try again.",
   401: "You were signed out. Sign in again, then delete your account.",
   403: "Your account can't be deleted from a connected agent. Sign in yourself to delete it.",
+  409: "You're the only owner of a company. Make someone else an owner, or cancel its plan and delete it, then delete your account. Nothing was deleted.",
   503: "We couldn't cancel your subscription safely, so nothing was deleted. Try again or contact support.",
   500: "Your account couldn't be fully deleted. Try again or contact support.",
 };

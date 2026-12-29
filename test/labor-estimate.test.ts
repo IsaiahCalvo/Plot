@@ -97,7 +97,8 @@ describe("plot labor export and rates", () => {
     const reply = await ok("labor", "export", JOB, "--out", csv);
     expect(reply).toMatchObject({ file: csv, noRate: 1 });
     const text = readFileSync(csv, "utf8");
-    expect(text.split("\n")[0]).toBe("System,Task,Qty,Per,Hours Each,Hours,Rate ($/hr),Dollars Each,Dollars,Devices,Source");
+    // The mark tells Excel the letters are UTF-8.
+    expect(text.split("\n")[0]).toBe("\uFEFFSystem,Task,Qty,Per,Hours Each,Hours,Rate ($/hr),Dollars Each,Dollars,Devices,Source");
     expect(text).toMatch(/VS,1,each,No rate,No rate/);
     expect(text).toMatch(/Job total/);
     const xlsx = path.join(root(), "labor.xlsx");

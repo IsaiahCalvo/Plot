@@ -234,3 +234,13 @@ it("lists supported TIFF compressions when JPEG compression cannot be decoded", 
   await expect(normalizePlanImage(new File([tiff(7)], "plan.tiff")))
     .rejects.toThrow(/uncompressed, PackBits, and Deflate\/Zip/);
 });
+
+it("says so when part of a picture is missing, and leaves a whole one alone", async () => {
+  const png = pixel();
+  await expect(normalizePlanImage(new File([new Uint8Array(png.slice(0, -12))], "plan.png"))).rejects.toThrow(/Part of this image is missing/);
+  // A head with a 1 by 1 frame and a small preview that has its own end mark, then the picture's own lines.
+  const head = [0xff, 0xd8, 0xff, 0xe1, 0, 6, 0xff, 0xd8, 0xff, 0xd9, 0xff, 0xc0, 0, 11, 8, 0, 1, 0, 1, 1, 1, 0x11, 0];
+  const lines = [0xff, 0xda, 0, 8, 1, 1, 0, 0, 63, 0, 1, 2, 3];
+  await expect(normalizePlanImage(new File([Uint8Array.from([...head, ...lines])], "plan.jpg"))).rejects.toThrow(/Part of this image is missing/);
+  await expect(normalizePlanImage(new File([Uint8Array.from([...head, ...lines, 0xff, 0xd9, 0, 0])], "plan.jpg"))).resolves.toMatchObject({ name: "plan.jpg" });
+});
