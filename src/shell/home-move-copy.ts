@@ -26,7 +26,7 @@ const EXPLAIN: Record<MoveCopyMode, string> = {
 
 /** The list of projects for a mode and a pick, for the dialog and its tests. */
 export function moveCopyRowsHtml(projects: MoveCopyInput["projects"], mode: MoveCopyMode, picked: string | null, query = ""): string {
-  if (!projects.length) return `<p class="home-pick-none">No projects to ${mode} into.</p>`;
+  if (!projects.length) return `<p class="home-pick-none">No projects to ${mode} into. Make one on the Projects page first.</p>`;
   const shown = projects.filter((project) => matchesHomeSearch(project.name, [], query));
   if (!shown.length) return `<p class="home-pick-none" role="status">No projects match. <button type="button" class="home-pick-clear" data-pick-clear>Clear search</button></p>`;
   return shown.map((project) => {
