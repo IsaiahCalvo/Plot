@@ -21,6 +21,12 @@ export function isLoadFailure(message: string): boolean {
   return LOAD_ERROR.test(message);
 }
 
+/** For a step that can do without its plan reading, but not without the part that reads: a file must not go out half right. */
+export function stopIfUnloaded(error: unknown): never[] {
+  if (isLoadFailure(error instanceof Error ? error.message : String(error))) throw error;
+  return [];
+}
+
 export function isOffline(): boolean {
   return typeof navigator !== "undefined" && navigator.onLine === false;
 }

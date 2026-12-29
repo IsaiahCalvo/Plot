@@ -434,7 +434,7 @@ import { heldForPan } from "./sheet/pan-hold.ts";
 import { draftPaint } from "./sheet/draft-paint.ts";
 import { historyHtml, syncSnapMenu } from "./shell/zoom-control.ts";
 import { loadToolSettings, onToolSettingsChange, setToolSettings, toolSettings } from "./sheet/tool-settings-client.ts";
-import { plainLoadWords } from "./shell/load-failure.ts";
+import { plainLoadWords, stopIfUnloaded } from "./shell/load-failure.ts";
 import { takeOAuthIntent } from "./suite/oauth-intent.ts";
 import { deviceJobsImporter } from "./suite/device-jobs.ts";
 import { showExpiredLink, showOAuthReturnError, bindShareButtons, bindCopyButtons, bindSuiteLanding, createShareHtml, createShareLink, landingAccount, openShareFor, openSignIn, openConnectedAccounts, fillConnectedServices, resetCreateShare, landingRows, copyHere, putInProject, lastEditOwed, notOnlineWhy, sendLastEdits, sendShared, signOutNow, startSuiteLanding, suiteAvailable, suiteDialogNow } from "./suite/suite-main.ts";
@@ -2984,7 +2984,7 @@ async function downloadHomeDocuments(paths: readonly string[]): Promise<void> {
       const name = plot ? docName(plot) : fileNameFromRelativePath(path).replace(/\.plt$/i, "");
       sayNow(paths.length > 1 ? `Making ${name}'s PDF (${done + 1} of ${paths.length})…` : `Making ${name}'s PDF…`);
       const stored = await withNotesSettled(await openStored(path));
-      const rooms = await roomsForBlankLocations(stored).catch(() => []);
+      const rooms = await roomsForBlankLocations(stored).catch(stopIfUnloaded);
       const printed = withLockedCopies(withRoomsFilled(stored, rooms), (copy) => withRoomsFilled(copy, rooms));
       await Promise.all([vendorArtReady(), loadArt()]);
       const bytes = await packPdf(await renderIssuePdf(printed, { kind: "all" }));
@@ -5056,8 +5056,9 @@ async function withNotesSettled(doc: PlotDocument): Promise<PlotDocument> {
       void persistOpen("Saved");
     }
     return live === doc ? settled : move(doc, (job, sheetId, spot) => applyAction({ document: job, action: notesMove(sheetId, spot) }));
-  } catch {
-    // The set still goes out, with those notes where they stand.
+  } catch (error) {
+    // The set still goes out, with those notes where they stand. Not when the part that moves them didn't load.
+    stopIfUnloaded(error);
     return doc;
   }
 }
@@ -5071,6 +5072,9 @@ function settleShownSetNotes(): void {
   const before = state.document;
   void withNotesSettled(before).then(() => {
     if (state.document !== before && state.openPath === path) render();
+  }, () => {
+    // The part didn't load: the next look at the set tries again.
+    if (setNotesFor === path) setNotesFor = null;
   });
 }
 
@@ -7148,7 +7152,7 @@ async function confirmPrint(): Promise<void> {
     // The paper says what the Schedule shows: a blank Location prints the room
     // the plan names, not the Sheet number (round 7 review).
     await sayIssueStep("Reading the plans…");
-    const rooms = await roomsForBlankLocations(state.document).catch(() => []);
+    const rooms = await roomsForBlankLocations(state.document).catch(stopIfUnloaded);
     // A locked page's copy of the job fills its blank Locations the same way (slice 13).
     const printed = withLockedCopies(withRoomsFilled(state.document, rooms), (copy) => withRoomsFilled(copy, rooms));
     await Promise.all([vendorArtReady(), loadArt()]);
@@ -7209,7 +7213,7 @@ async function confirmPrint(): Promise<void> {
 /** One Sheet as its draft PDF prints it, rooms filled as Issue fills them. Nothing is recorded. */
 async function draftOf(job: PlotDocument, sheetId: string): Promise<{ printed: PlotDocument; bytes: Uint8Array }> {
   const doc = await withNotesSettled(job);
-  const rooms = await roomsForBlankLocations(doc).catch(() => []);
+  const rooms = await roomsForBlankLocations(doc).catch(stopIfUnloaded);
   const printed = withLockedCopies(withRoomsFilled(doc, rooms), (copy) => withRoomsFilled(copy, rooms));
   await Promise.all([vendorArtReady(), loadArt()]);
   return { printed, bytes: await renderDraftPdf(printed, sheetId) };
@@ -8249,7 +8253,7 @@ function downloadBytes(bytes: Uint8Array, fileName: string, type: string): void 
 /** The job with each blank Location filled from the plan's own room names, as every printed page reads it. */
 async function withPrintedRooms(job: PlotDocument): Promise<PlotDocument> {
   const current = await withNotesSettled(job);
-  const rooms = await roomsForBlankLocations(current).catch(() => []);
+  const rooms = await roomsForBlankLocations(current).catch(stopIfUnloaded);
   return withLockedCopies(withRoomsFilled(current, rooms), (copy) => withRoomsFilled(copy, rooms));
 }
 
@@ -8640,7 +8644,7 @@ async function packKvjob(job: PlotDocument) {
     .replace(/\.plt$/i, "").replace(/[\\/:*?"<>|]+/g, " ").trim() || "Plot";
   await sayIssueStep("Reading the plans…");
   const document = await withNotesSettled(job);
-  const rooms = await roomsForBlankLocations(document).catch(() => []);
+  const rooms = await roomsForBlankLocations(document).catch(stopIfUnloaded);
   const printed = withLockedCopies(withRoomsFilled(document, rooms), (copy) => withRoomsFilled(copy, rooms));
   await Promise.all([vendorArtReady(), loadArt()]);
   const pdf = await renderIssuePdf(withoutSentMarks(printed), { kind: "all" }, (done, total) => sayIssueStep(done < total ? `Page ${done + 1} of ${total}…` : "Packing the job file…"));

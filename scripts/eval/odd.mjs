@@ -1,0 +1,185 @@
+// Plot used the way people really use it: Back, a press in the middle of typing, no room left, a part that won't load,
+// Undo in a hurry, the same job opened again and again. Each line is a fault found once by hand (KAL-1016).
+import { share, sleep } from "./kit.mjs";
+
+/** An 8 by 6 photo with a GPS place in it, turned, as a phone makes them. */
+const placed = async () => {
+  const { default: sharp } = await import("sharp");
+  const plain = sharp({ create: { width: 640, height: 480, channels: 3, background: "#ddd" } });
+  return plain.withExif({ IFD0: { Make: "TestCam" }, IFD3: { GPSLatitudeRef: "N", GPSLatitude: "37/1 46/1 2949/100", GPSLongitudeRef: "W", GPSLongitude: "122/1 25/1 98/10" } }).jpeg().toBuffer();
+};
+
+export async function odd(bench, check) {
+  const w = await bench.window();
+  const { page } = w;
+  await w.open();
+  const arm = (tool) => page.evaluate((name) => document.querySelector(`[data-desk-tool="${name}"]`)?.click(), tool);
+  const words = async () => JSON.stringify(await w.job());
+  const until = async (is, tries = 40) => { for (let i = 0; i < tries; i += 1) { if (await is()) return true; await sleep(100); } return false; };
+  const drawn = async () => (await w.job()).sections.flatMap((section) => section.sheets.flatMap((sheet) => sheet.shapes ?? []));
+  const shapes = async () => (await drawn()).length;
+  const box = async (x, y, fast = false) => {
+    await arm("rectangle");
+    await page.mouse.move(x, y); await page.mouse.down(); await page.mouse.move(x + 60, y + 40, { steps: fast ? 1 : 4 }); await page.mouse.up();
+  };
+  const reopen = async () => { await page.reload(); await page.waitForSelector(".app.has-project", { timeout: 30_000 }); await sleep(1500); };
+
+  await check("Odd use", "The browser's Back shuts the open window and keeps the job", async () => {
+    await page.keyboard.press("Control+/");
+    if (!(await until(() => page.locator("[role=dialog]:visible").count()))) return { score: 0, note: "the window did not open" };
+    await page.goBack().catch(() => {});
+    await sleep(600);
+    return share(2, [...((await page.locator("[role=dialog]:visible").count()) ? ["still open"] : []), ...((await page.locator(".app.has-project").count()) ? [] : ["left the job"])]);
+  });
+
+  await check("Odd use", "A press on the plan keeps what a side field holds", async () => {
+    await arm("select");
+    const spot = await page.evaluate(() => {
+      const all = [...document.querySelectorAll("[data-desk] .device-mark[data-device-id]")].map((e) => e.getBoundingClientRect());
+      const one = all.find((r) => r.width && r.x > 80 && r.right < 1050 && r.y > 100 && r.bottom < 780);
+      return one ? [one.x + one.width / 2, one.y + one.height / 2] : null;
+    });
+    if (!spot) return { score: 0, note: "no device in view" };
+    await page.mouse.click(...spot);
+    await sleep(400);
+    const field = page.locator('[data-props] input[type="text"]:visible, .props-panel input[type="text"]:visible, .selection-panel input:not([type]):visible, .selection-panel input[type="text"]:visible');
+    if (!(await field.count())) return { score: 0, note: "no field in the side panel" };
+    const at = field.nth(Math.min(1, (await field.count()) - 1));
+    await at.click();
+    await at.fill("Kept 42");
+    await page.mouse.click(300, 760);
+    const kept = await until(async () => (await words()).includes("Kept 42"));
+    const free = await page.evaluate(() => !document.activeElement?.matches("input"));
+    await page.keyboard.press("Control+z");
+    return share(2, [...(kept ? [] : ["words lost"]), ...(free ? [] : ["still typing"])]);
+  });
+  await w.calm();
+
+  await check("Odd use", "A press beside a fresh Text box keeps its words", async () => {
+    await arm("text");
+    await page.mouse.move(320, 700); await page.mouse.down(); await page.mouse.move(460, 740, { steps: 4 }); await page.mouse.up();
+    await sleep(200);
+    await page.keyboard.type("Beside me");
+    await page.mouse.click(620, 770);
+    return until(async () => (await words()).includes("Beside me"));
+  });
+  await w.calm();
+
+  await check("Odd use", "A quick stroke ends where the hand lifts", async () => {
+    await arm("line");
+    const before = new Set((await drawn()).map((s) => s.id));
+    const cdp = await w.context.newCDPSession(page);
+    const mouse = (type, x, y) => cdp.send("Input.dispatchMouseEvent", { type, x, y, button: "left", buttons: type === "mouseReleased" ? 0 : 1, clickCount: 1 });
+    await page.mouse.move(700, 640);
+    await mouse("mousePressed", 700, 640); await mouse("mouseMoved", 740, 640); await mouse("mouseReleased", 860, 640);
+    await sleep(500);
+    const drew = await page.evaluate((had) => [...document.querySelectorAll("[data-desk] [data-shape-id]")].filter((e) => !had.includes(e.getAttribute("data-shape-id"))).map((e) => e.getBoundingClientRect()).map((r) => [r.x, r.right]), [...before]);
+    const end = Math.max(...drew.flat());
+    return { score: drew.length && Math.abs(end - 860) < 14 ? 1 : 0, note: drew.length ? `ends at ${Math.round(end)}, lifted at 860` : "nothing drawn" };
+  });
+  await w.calm();
+
+  await check("Odd use", "Undo right after a stroke is still undone after a reload", async () => {
+    const wrong = [];
+    for (let i = 0; i < 3; i += 1) {
+      const had = await shapes();
+      await box(300 + i * 90, 560, true);
+      if (!(await until(async () => (await shapes()) === had + 1, 10)) && i) wrong.push("nothing drawn");
+      await sleep(i * 250);
+      await page.keyboard.press("Control+z");
+      await sleep(400);
+      await reopen();
+      const now = await shapes();
+      if (now !== had) wrong.push(`after ${i * 250} ms: ${now} marks, not ${had}`);
+    }
+    return share(3, wrong);
+  });
+
+  await check("Odd use", "With no room on the computer it says so, and saves once there is room", async () => {
+    await page.evaluate(() => {
+      const put = IDBObjectStore.prototype.put;
+      globalThis.__roomBack = () => { IDBObjectStore.prototype.put = put; };
+      IDBObjectStore.prototype.put = function (...given) {
+        const asked = put.apply(this, given), on = this.transaction;
+        Object.defineProperty(on, "error", { configurable: true, get: () => new DOMException("Encountered full disk", "QuotaExceededError") });
+        try { on.abort(); } catch { /* it ended already */ }
+        return asked;
+      };
+    });
+    const had = await shapes();
+    await box(320, 600);
+    const said = await until(() => page.evaluate(() => /room|space|full/i.test([...globalThis.__evalToasts, ...[...document.querySelectorAll("[role=alert],[role=status],[role=dialog],[class*=banner]")].map((e) => e.innerText)].join(" "))), 80);
+    await page.evaluate(() => globalThis.__roomBack());
+    await box(420, 600);
+    await sleep(6000);
+    await reopen();
+    const now = await shapes();
+    return share(2, [...(said ? [] : ["no word about room"]), ...(now === had + 2 ? [] : [`${now - had} of 2 marks kept`])]);
+  });
+
+  await check("Odd use", "A part that won't load is named in plain words, and works the next time", async () => {
+    const wrong = [], kinds = ["Export PDF", "PowerPoint", "Visio"];
+    await Promise.all(kinds.map(async (kind) => {
+      const fresh = await bench.window();
+      let cut = false;
+      await fresh.context.route(/\/assets\/.*\.js/i, (route) => (cut ? route.abort() : route.continue()));
+      await fresh.open();
+      cut = true;
+      const word = async () => { for (let i = 0; i < 150; i += 1) { const all = await fresh.page.evaluate(() => [...globalThis.__evalToasts, ...[...document.querySelectorAll("[role=alert],[role=status],[role=dialog],[class*=toast]")].filter((e) => e.getClientRects().length).map((e) => e.innerText)].join(" ")); if (/didn't load|offline/i.test(all)) return all; await sleep(100); } return ""; };
+      const first = await Promise.race([fresh.save(kind).then(() => "a file went out without it", () => ""), word()]);
+      if (!/didn't load|offline/i.test(first)) wrong.push(`${kind}: ${first || "no word"}`);
+      cut = false;
+      await fresh.calm();
+      if (!(await Promise.race([fresh.save(kind).then(() => true, () => false), sleep(30_000).then(() => false)]))) wrong.push(`${kind}: no file the second time`);
+      await fresh.shut();
+    }));
+    return share(kinds.length * 2, wrong);
+  });
+
+  await check("Odd use", "A photo leaves its place behind", async () => {
+    const { mkdtempSync, writeFileSync } = await import("node:fs");
+    const { tmpdir } = await import("node:os");
+    const { join } = await import("node:path");
+    const file = join(mkdtempSync(join(tmpdir(), "plot-eval-")), "photo.jpg");
+    writeFileSync(file, await placed());
+    const other = await bench.window();
+    const got = await other.bring(file);
+    const left = await other.page.evaluate(() => {
+      const text = JSON.stringify(globalThis.__plotSiteJobs());
+      const pictures = (text.match(/\/9j\/[A-Za-z0-9+/=]{200,}/g) ?? []).map(atob);
+      // The camera's name shows this is the photo itself; 2949/100 is the last number of its place.
+      return { n: pictures.filter((raw) => raw.includes("TestCam")).length, gps: pictures.filter((raw) => raw.includes("\x85\x0b\0\0d\0\0\0")).length };
+    });
+    await other.shut();
+    return { score: got.opened && left.n && !left.gps ? 1 : 0, note: `${left.n} pictures, ${left.gps} with a place` };
+  });
+
+  await check("Odd use", "Opening and closing a job leaves nothing behind", async () => {
+    const cdp = await w.context.newCDPSession(page);
+    await cdp.send("Performance.enable");
+    const nodes = async () => {
+      for (let i = 0; i < 3; i += 1) { await cdp.send("HeapProfiler.collectGarbage"); await sleep(150); }
+      const { metrics } = await cdp.send("Performance.getMetrics");
+      return metrics.find((m) => m.name === "Nodes").value;
+    };
+    // Everything is asked by plain script: a test tool that holds an element holds its whole closed page.
+    const is = (test) => until(() => page.evaluate(test), 200);
+    const turn = async () => {
+      await page.evaluate(() => { [...document.querySelectorAll('button[aria-label="Home"]')].find((e) => e.getClientRects().length).click(); });
+      await is(() => [...document.querySelectorAll(".landing-row-title")].some((e) => e.textContent.includes("Sample School") && e.getClientRects().length));
+      await sleep(300);
+      await page.evaluate(() => { [...document.querySelectorAll(".landing-row-title")].find((e) => e.textContent.includes("Sample School")).dispatchEvent(new MouseEvent("dblclick", { bubbles: true })); });
+      await is(() => Boolean(document.querySelector(".app.has-project") && document.querySelector("[data-desk] [data-device-id]")));
+      await sleep(800);
+    };
+    await reopen();
+    for (let i = 0; i < 3; i += 1) await turn();
+    const first = await nodes();
+    for (let i = 0; i < 4; i += 1) await turn();
+    const grew = (await nodes()) - first;
+    return { score: grew < first * 0.1 ? 1 : Math.max(0, 1 - grew / first), note: `${first} parts, ${grew > 0 ? "+" : ""}${grew} after four more` };
+  });
+
+  await check("Odd use", "No error in the console", () => share(1, w.errors.filter((e) => !/QuotaExceeded|full disk/.test(e))));
+  await w.shut();
+}

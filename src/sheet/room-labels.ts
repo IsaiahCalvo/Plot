@@ -1,6 +1,7 @@
 import type { PlotDocument } from "../document/model.ts";
 import type { Underlay } from "../document/underlay.ts";
 import { deviceField } from "../document/device.ts";
+import { isLoadFailure } from "../shell/load-failure.ts";
 import { inkMaskOf, type InkMask } from "./room-sight.ts";
 import { looksLikeRoom, roomsFromPlans, type PlanRead, type SeenLabel } from "./room-match.ts";
 
@@ -67,7 +68,14 @@ function labelsOf(underlay: Underlay): Promise<PlanRead> {
   const key = `${underlay.source.fileName}:${underlay.source.page}:${underlay.source.bytesBase64.length}:${p.xIn},${p.yIn},${p.widthIn},${p.heightIn}`;
   let found = cache.get(key);
   if (!found) {
-    found = readLabels(underlay).catch(() => ({ labels: [], mask: null, pxPerIn: 1, x0: 0, y0: 0 }));
+    found = readLabels(underlay).catch((error: unknown) => {
+      // A plan with nothing to read is remembered as one. The reader itself not loading is not: the next step asks again.
+      if (isLoadFailure(error instanceof Error ? error.message : String(error))) {
+        cache.delete(key);
+        throw error;
+      }
+      return { labels: [], mask: null, pxPerIn: 1, x0: 0, y0: 0 };
+    });
     cache.set(key, found);
   }
   return found;

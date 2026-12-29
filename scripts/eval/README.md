@@ -5,7 +5,7 @@ lowest line, run it again.
 
 ```
 npm run site:build
-CHROME=<chromium> SITE=dist-site node scripts/eval/run.mjs            # every area, about 4 minutes
+CHROME=<chromium> SITE=dist-site node scripts/eval/run.mjs            # every area, about 5 minutes
 CHROME=<chromium> SITE=dist-site node scripts/eval/run.mjs look speed # some of them
 ```
 
@@ -18,6 +18,7 @@ CHROME=<chromium> SITE=dist-site node scripts/eval/run.mjs look speed # some of 
 | `drawing` | Each tool draws, undoes, redoes, and is there after a reload; two windows; no internet |
 | `keys` | Everything can be reached with keys alone, and shows its ring |
 | `windows` | Every button's window fits the screen and shuts |
+| `odd` | Faults found by hand once: Back, half-typed words, a quick stroke, Undo in a hurry, a full disk, a part that won't load, photos, memory |
 | `look` | Contrast, cut words, hover, press, cursor, sizes, places and motion, in light and dark |
 | `speed` | Waits in milliseconds and frames that came late. Runs alone, after the rest |
 
