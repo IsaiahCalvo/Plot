@@ -389,7 +389,7 @@ export function opened(path: string, rev: string | null, document: PlotDocument 
   locked = null;
   viewing = false;
   projectSeen = null;
-  signedOutTold = false;
+  accessTold = null;
   settled();
   claimFor(path);
   followLock();
@@ -404,29 +404,27 @@ let viewingFree = false;
 
 /** The account and Project this tab has seen the open job in: without them now, they went away while he worked. */
 let projectSeen: string | null = null;
-let signedOutTold = false;
+/** What the banner said last: "out", or the account and Project that went. */
+let accessTold: string | null = null;
 
 /** The open job's Project went away under him, or his sign-in ended: say so once, since from now on nothing he does reaches the team. */
 function followProject(shown: PlotDocument | undefined): void {
   const project = openPath && shown ? deps?.projectAccess?.(shown) : undefined;
   if (!project) return;
-  if (project.state === "open") {
-    projectSeen = project.key;
-    signedOutTold = false;
+  const out = project.state === "signed-out";
+  if (project.state === "open") projectSeen = project.key;
+  // It is there, or it was never this account's: nothing went away.
+  if (project.state === "open" || projectSeen === null || (!out && projectSeen !== project.key)) {
+    accessTold = null;
     hideBanner("unshared");
     return;
   }
-  const out = project.state === "signed-out";
-  if (projectSeen === null || (!out && projectSeen !== project.key)) {
-    if (!out) hideBanner("unshared");
-    return;
-  }
+  const what = out ? "out" : project.key;
+  if (accessTold === what) return;
   // A banner that needs him now stays; this one comes at the next look at the list.
   if (mode !== "editor" || (bannerKind() && bannerKind() !== "unshared")) return;
-  if (!out) projectSeen = null;
+  accessTold = what;
   const ok = { label: "OK", run: () => hideBanner("unshared") };
-  if (out && signedOutTold) return;
-  signedOutTold = out;
   showBanner({
     kind: "unshared", tone: "info", text: out ? SIGNED_OUT_WORDS : UNSHARED_WORDS,
     actions: out && deps?.signIn ? [{ label: "Sign in", primary: true, run: () => deps?.signIn?.() }, ok] : [ok],
@@ -496,7 +494,7 @@ export function closed(): void {
   locked = null;
   viewing = false;
   projectSeen = null;
-  signedOutTold = false;
+  accessTold = null;
   stopRetrying();
   hideBanner();
   saveState.set("saved");

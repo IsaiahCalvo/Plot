@@ -55,6 +55,7 @@ describe("the open job", () => {
     expect(shown.mock.lastCall?.[0]).toMatchObject({ kind: "unshared", text: guard.UNSHARED_WORDS });
     set({ key: "u1/p1", state: "gone" });
     expect(shown).toHaveBeenCalledTimes(1);
+    expect(kind()).toBe("unshared");
     set({ key: "u1/p1", state: "open" });
     expect(kind()).toBeNull();
     guard.closed();
@@ -71,6 +72,7 @@ describe("the open job", () => {
     said?.actions[1]?.run();
     set({ key: "/p1", state: "signed-out" });
     expect(shown).toHaveBeenCalledTimes(1);
+    expect(kind()).toBeNull();
     set({ key: "u1/p1", state: "open" });
     expect(kind()).toBeNull();
     guard.closed();
