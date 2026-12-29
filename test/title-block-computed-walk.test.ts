@@ -183,7 +183,10 @@ describe("a double-click on a title block cell that cannot be typed", () => {
     const { page, errors } = await open();
     await page.locator(cell("drawingSize")).first().dblclick({ force: true });
     await expect.poll(async () => (await places(page)).active, SETTLE).toBe("paper");
-    // A full paint, as when the job finishes loading: the window is a copy, and the old field is gone.
+    // A full paint, as when the job finishes loading: the window is a copy, and the old field is gone. On a slow
+    // computer, where laying the copy out alone takes longer than the 250 ms it had, the caret went to the first field.
+    const slow = await page.context().newCDPSession(page);
+    await slow.send("Emulation.setCPUThrottlingRate", { rate: 12 });
     await page.evaluate(() => {
       const pop = document.querySelector('[data-rail-window-pop="project"]')!;
       pop.replaceWith(pop.cloneNode(true));
