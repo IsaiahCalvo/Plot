@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { activitySentence, activityToCsv, formatBytesShort, inviteEmailSummary, parseEmails, type CompanyActivity } from "../src/suite/company.ts";
+import { activitySentence, activityToCsv, companyFileSlug, formatBytesShort, inviteEmailSummary, parseEmails, type CompanyActivity } from "../src/suite/company.ts";
 import { clearCrashReports, CRASH_LOG_MAX, isCrash, readCrashReports, recordCrash } from "../src/suite/crash-log.ts";
 import { currentPasswordProblem, passwordChangeProblem, savedWords } from "../src/suite/password-change.ts";
 import { setUsageStatsOn, usageStatsOn } from "../src/suite/usage-stats.ts";
@@ -142,6 +142,10 @@ describe("Company", () => {
     expect(formatBytesShort(1536)).toBe("1.5 KB");
     expect(parseEmails("A@x.com, b@x.com;a@x.com")).toEqual(["a@x.com", "b@x.com"]);
     expect(inviteEmailSummary([{ address: "a@x.com", mail: "sent" }])).toBe("Invited a@x.com. We emailed them; they join from Settings, Company.");
+    expect(inviteEmailSummary([{ address: "a@x.com", mail: "recent" }])).toMatch(/^We emailed a@x\.com a few minutes ago, so no second email went out/);
+    expect(companyFileSlug("Bright & Söhne <Schools>")).toBe("bright-sohne-schools");
+    expect(companyFileSlug("東京 Tech")).toBe("東京-tech");
+    expect(companyFileSlug("!!!")).toBe("company");
   });
 });
 

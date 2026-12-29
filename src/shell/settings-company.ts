@@ -7,6 +7,7 @@ import {
   cancelCompanyInvite,
   declineCompanyInvite,
   deleteCompany,
+  companyFileSlug,
   emailCompanyInvite,
   formatBytesShort,
   getMyCompany,
@@ -56,7 +57,7 @@ type View = {
   inviteRole: string;
   removing: string | null;
   handoff: string | null;
-  log: { rows: CompanyActivity[]; kind: ActivityKind; actor: string; loading: boolean; more: boolean; said: string };
+  log: { rows: CompanyActivity[]; kind: ActivityKind; actor: string; loading: boolean; more: boolean; failed: boolean; said: string };
 };
 
 const fresh = (user: string | null): View => ({
@@ -73,7 +74,7 @@ const fresh = (user: string | null): View => ({
   inviteRole: "member",
   removing: null,
   handoff: null,
-  log: { rows: [], kind: "all", actor: "", loading: false, more: false, said: "" },
+  log: { rows: [], kind: "all", actor: "", loading: false, more: false, failed: false, said: "" },
 });
 
 let view = fresh(null);
@@ -130,6 +131,7 @@ async function loadLog(older: boolean): Promise<void> {
   const { company, log } = view;
   if (!company) return;
   log.loading = true;
+  log.failed = false;
   if (older) repaint();
   try {
     const page = await listCompanyActivity(company.id, { beforeId: older ? (log.rows.at(-1)?.id ?? null) : null, actorId: log.actor, kind: log.kind });
@@ -139,6 +141,7 @@ async function loadLog(older: boolean): Promise<void> {
     log.more = page.length === ACTIVITY_PAGE_SIZE;
   } catch (error) {
     if (view.log !== log) return;
+    log.failed = true;
     view.note = { kind: "error", words: words(error) };
   }
   log.loading = false;
@@ -202,12 +205,12 @@ async function downloadLog(): Promise<void> {
       all.push(...page);
       if (page.length < 1000) break;
     }
-    const slug = company.name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "company";
+    const slug = companyFileSlug(company.name);
     const url = URL.createObjectURL(new Blob([activityToCsv(all)], { type: "text/csv" }));
     const link = Object.assign(document.createElement("a"), { href: url, download: `${slug}-activity-${new Date().toISOString().slice(0, 10)}.csv` });
     link.click();
     setTimeout(() => URL.revokeObjectURL(url), 60_000);
-    log.said = `Downloaded ${all.length} rows.`;
+    log.said = `Downloaded ${all.length} ${all.length === 1 ? "row" : "rows"}.`;
   } catch (error) {
     log.said = "";
     view.note = { kind: "error", words: words(error) };
@@ -225,8 +228,8 @@ function pick(id: string, label: string, options: readonly (readonly [string, st
 
 const small = (name: string, act: string, kind = "", off = view.busy): string => button(name, `data-company-act="${esc(act)}"${off ? " disabled" : ""}`, kind);
 
-function day(iso: string | null): string {
-  return iso ? new Date(iso).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" }) : "Never";
+function day(iso: string): string {
+  return new Date(iso).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" });
 }
 
 function when(iso: string): string {
@@ -267,7 +270,7 @@ function memberHtml(member: CompanyMember): string {
   const roles = isOwner() ? ROLES : ROLES.slice(0, 2);
   const role = editable ? pick(`role:${member.user_id}`, `Role for ${member.email}`, roles, member.role) : `<span class="company-role">${roleLabel(member.role)}</span>`;
   const remove = editable && view.removing !== member.user_id ? small("Remove", `remove:${member.user_id}`) : "";
-  return `<li class="company-row"><span class="company-face" aria-hidden="true">${esc((name || "?").slice(0, 1).toUpperCase())}</span><div class="company-row-main"><div class="company-row-title">${esc(name)}${self ? '<span class="company-tag">You</span>' : ""}</div><div class="company-row-sub">${member.full_name ? `${esc(member.email)} · ` : ""}Last signed in ${day(member.last_sign_in_at)} · ${formatBytesShort(member.storage_bytes)}</div>${view.removing === member.user_id ? removeHtml(member) : ""}</div><div class="company-row-actions">${role}${remove}</div></li>`;
+  return `<li class="company-row"><span class="company-face" aria-hidden="true">${esc((name || "?").slice(0, 1).toUpperCase())}</span><div class="company-row-main"><div class="company-row-title">${esc(name)}${self ? '<span class="company-tag">You</span>' : ""}</div><div class="company-row-sub">${member.full_name ? `${esc(member.email)} · ` : ""}${member.last_sign_in_at ? `Last signed in ${day(member.last_sign_in_at)}` : "Never signed in"} · ${formatBytesShort(member.storage_bytes)}</div>${view.removing === member.user_id ? removeHtml(member) : ""}</div><div class="company-row-actions">${role}${remove}</div></li>`;
 }
 
 function removeHtml(member: CompanyMember): string {
@@ -297,7 +300,13 @@ function logHtml(): string {
   const people = [["", "Everyone"] as const, ...members.map((one) => [one.user_id, one.full_name || one.email] as const)];
   const list = log.rows.length
     ? `<ul class="company-log" aria-label="Activity">${log.rows.map((one) => `<li><span>${esc(activitySentence(one))}</span><time datetime="${esc(one.created_at)}">${esc(when(one.created_at))}</time></li>`).join("")}</ul>`
-    : `<p class="company-note">${log.loading ? "Loading…" : "Nothing here yet."}</p>`;
+    : log.loading
+      ? '<p class="company-note">Loading…</p>'
+      : log.failed
+        ? `<div class="company-line is-middle"><span class="company-note">The activity log didn't load.</span>${small("Try again", "log-again")}</div>`
+        : log.kind !== "all" || log.actor
+          ? `<div class="company-line is-middle"><span class="company-note">Nothing matches what you picked.</span>${small("Show everything", "log-all")}</div>`
+          : '<p class="company-note">Nothing here yet.</p>';
   const more = log.more ? `<div class="company-more">${small(log.loading ? "Loading…" : "Show older", "older", "", log.loading)}</div>` : "";
   return section(
     "Activity log",
@@ -311,7 +320,7 @@ function endHtml(company: Company): string {
   const paid = company.billing_status === "active" || company.billing_status === "trialing";
   return section(
     "Leave or delete",
-    `<div class="company-row-actions">${lastOwner ? "" : small("Leave company", "leave", "is-danger")}${isOwner() ? small("Delete company", "delete", "is-danger", view.busy || paid) : ""}</div>`,
+    `<div class="company-row-actions">${lastOwner ? "" : small("Leave company", "leave", "is-danger")}${isOwner() ? small("Delete company", "delete", "is-danger", view.busy || paid) : ""}</div>${isOwner() && paid ? '<p class="company-note company-held">Cancel the company plan in Survey before you delete the company.</p>' : ""}`,
     "Projects and documents belong to the people who made them, so they stay when someone leaves or the company is deleted.",
     " settings-danger-zone",
   );
@@ -372,7 +381,7 @@ async function press(what: string): Promise<void> {
     await act(async () => {
       const how = await emailCompanyInvite(id, inviterName());
       if (how === "sent") return `Emailed ${invite.email} again.`;
-      throw new Error(how === "needs-plan" ? "Invite emails need Pro or a paid company plan." : `Could not email ${invite.email} right now. An invite can be emailed again 10 minutes after the last one.`);
+      throw new Error(how === "needs-plan" ? "Invite emails need Pro or a paid company plan." : how === "recent" ? `We emailed ${invite.email} a few minutes ago. You can email them again 10 minutes after the last one.` : `Could not email ${invite.email} right now. Try again in a minute.`);
     });
   } else if (verb === "cancel" && invite) {
     await act(async () => {
@@ -382,6 +391,12 @@ async function press(what: string): Promise<void> {
   } else if (verb === "kind") {
     view.log = { ...view.log, kind: id as ActivityKind, rows: [], more: false, loading: true };
     repaint();
+    await loadLog(false);
+  } else if (verb === "log-all" || verb === "log-again") {
+    view.log = { ...view.log, ...(verb === "log-all" ? { kind: "all" as const, actor: "" } : {}), rows: [], more: false, loading: true };
+    if (verb === "log-again") view.note = null;
+    repaint();
+    document.querySelector<HTMLElement>('[data-company-act^="kind:"][aria-pressed="true"]')?.focus();
     await loadLog(false);
   } else if (verb === "older") {
     await loadLog(true);

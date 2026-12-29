@@ -8588,7 +8588,7 @@ async function exportProject(format: ExportFormat): Promise<void> {
   if (format === "xlsx") return exportAllSchedulesXlsx();
   if (format === "dxf") {
     render();
-    if (state.selectedSheetId) exportPageDxf(state.selectedSheetId);
+    if (state.selectedSheetId) void exportPageDxf(state.selectedSheetId);
     return;
   }
   const stem = current.project.name.replace(/[\\/:*?"<>|]+/g, " ").trim() || "Plot";

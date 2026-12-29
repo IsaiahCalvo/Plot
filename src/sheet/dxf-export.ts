@@ -1,6 +1,7 @@
 import { canExportDxf, pageDxf, type PageDxf } from "../document/dxf-page.ts";
 import { dxfPreviewFacts, dxfToPage } from "../document/dxf-preview-facts.ts";
 import { readDxf } from "../document/dxf-read.ts";
+import { loadPlanText } from "../document/plan-text-read.ts";
 import { drawingNumber, findSheet } from "../document/sheet.ts";
 import { pagePdfForPicture } from "./copy-picture.ts";
 import { openDxfPreview } from "./dxf-preview.ts";
@@ -42,13 +43,15 @@ function writeDxf(sheetId: string, { text, report }: PageDxf, underlay: boolean)
   host?.say(`Exported ${drawingNumber(sheetId)} as ${report.fileName}, ${units}.${plan}`);
 }
 
-export function exportPageDxf(sheetId: string): void {
+export async function exportPageDxf(sheetId: string): Promise<void> {
   const host = sheetHost.peek();
   const doc = host?.document();
   const sheet = doc ? findSheet(doc, sheetId) : undefined;
   if (!host || !doc || !sheet) return;
   try {
-    const dxf = pageDxf(doc, sheetId);
+    // The plan's words, as the PDF takes them: a tag keeps off them, so it sits where the Page shows it.
+    const words = await loadPlanText(sheet).catch(() => undefined);
+    const dxf = pageDxf(doc, sheetId, words);
     let plan: ReturnType<typeof readDxf> | string;
     try {
       plan = readDxf(new TextEncoder().encode(dxf.text));

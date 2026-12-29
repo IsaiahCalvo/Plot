@@ -47,12 +47,14 @@ const sendFailedFor = new Map<string, { name: string; problem: string }>();
 const nextUploadAt = new Map<string, number>();
 /** The save of each job the file store refused, and why. A later save is asked again: it can be smaller. */
 const noUpload = new Map<string, { readonly revision: string; readonly problem: string }>();
+/** Why each job's last send failed, while Plot tries it again. */
+const retryWhy = new Map<string, string>();
 /** Why uploads stopped for every job this session. */
 let uploadsOff = "";
 
 /** Why this shared job's file isn't going online, for the save dot; null while it is on its way or there. */
 export function notOnlineWhy(jobId: string): string | null {
-  return noUpload.get(jobId)?.problem ?? (uploadsOff || null);
+  return noUpload.get(jobId)?.problem ?? retryWhy.get(jobId) ?? (uploadsOff || null);
 }
 
 /**
@@ -329,6 +331,7 @@ async function uploadFiles(local: readonly LocalJob[], now: boolean): Promise<vo
     const answer = await uploadJobFile(file.jobId, file.revision, text).finally(() => { uploading = false; });
     if (answer.stored) {
       retryUploadAt.delete(file.jobId);
+      retryWhy.delete(file.jobId);
       noUpload.delete(file.jobId);
       nextUploadAt.set(file.jobId, Date.now() + uploadWait(answer.bytes ?? text.length));
       continue;
@@ -338,6 +341,7 @@ async function uploadFiles(local: readonly LocalJob[], now: boolean): Promise<vo
       return;
     }
     if (answer.stop) {
+      retryWhy.delete(file.jobId);
       // "Full" and "not set up" hold for every job; the rest for this one.
       if (/used up|isn't set up/.test(answer.problem)) uploadsOff = answer.problem;
       else {
@@ -348,6 +352,7 @@ async function uploadFiles(local: readonly LocalJob[], now: boolean): Promise<vo
       if (/isn't set up/.test(answer.problem)) continue;
     } else {
       retryUploadAt.set(file.jobId, Date.now() + UPLOAD_RETRY_MS);
+      retryWhy.set(file.jobId, answer.problem);
       fileWaiting = true;
     }
     const said = `${file.path}\n${answer.problem}`;

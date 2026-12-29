@@ -5,10 +5,12 @@ import type { Point } from "./geom.ts";
 import { defaultLayers, isLayerHidden, isLayerLocked, isLayerNoPrint, layerColor } from "./layers.ts";
 import { layerLine } from "./layer-style.ts";
 import type { PlotDocument } from "./model.ts";
+import type { PlanTextBox } from "./plan-text.ts";
 import { drawingScaleForSheet } from "./scale.ts";
 import { drawingNumber, findSheet, viewportBoxInches, type Sheet } from "./sheet.ts";
 import type { Shape } from "./shapes.ts";
 import { sheetPlanScale } from "./view-cone-resolve.ts";
+import { wallScene, wordsAndGlyphs } from "./wall-scene.ts";
 
 /**
  * One Page as a DXF an architect or engineer opens in AutoCAD (KAL-749).
@@ -68,8 +70,12 @@ function frameOf(sheet: Sheet): { to: (p: Point) => DxfPoint; len: (v: number) =
   return { to: (p) => ({ x: view.x + p.xIn, y: paperH - (view.y + p.yIn) }), len: (v) => v, real: false };
 }
 
-/** Write one Page as R2000 DXF text, with a report of what went in and what was left out. */
-export function pageDxf(document: PlotDocument, sheetId: string): PageDxf {
+/**
+ * Write one Page as R2000 DXF text, with a report of what went in and what was left out.
+ * `planText` is the floor plan's own words (plan-text-read.ts): the tags keep off them on the desk and
+ * in the PDF, so without them a tag lands in another spot here.
+ */
+export function pageDxf(document: PlotDocument, sheetId: string, planText?: readonly PlanTextBox[]): PageDxf {
   const sheet = findSheet(document, sheetId);
   if (!sheet) throw new Error("That Page is not in this job.");
   const frame = frameOf(sheet);
@@ -134,7 +140,11 @@ export function pageDxf(document: PlotDocument, sheetId: string): PageDxf {
       ...(type ? { linetype: type } : {}),
     };
   };
-  const ctx: DxfShapeCtx = { to: frame.to, len: frame.len, look, layer, scale: sheetPlanScale(sheet) };
+  // A room's name sits where the Page prints it: clear of the plan's words. A name the plan already says is left off the
+  // print; the plan is not in this file, so it stays at the room's middle.
+  const spots = new Map(wallScene(sheet, wordsAndGlyphs(sheet, planText, document.devices)).zones.filter((zone) => !zone.hidden).map((zone) => [zone.shapeId, zone.at]));
+  const zoneAt = (shape: Shape): Point | undefined => spots.get(shape.id);
+  const ctx: DxfShapeCtx = { to: frame.to, len: frame.len, look, layer, scale: sheetPlanScale(sheet), zoneAt };
 
   const entities: DxfEntity[] = [];
   const skipped = new Map<string, number>();
@@ -160,7 +170,7 @@ export function pageDxf(document: PlotDocument, sheetId: string): PageDxf {
   for (const run of sheet.pathways ?? []) {
     if (run.points.length >= 2) entities.push({ layer: layer(run.layerId), color: layerColor(run.layerId, document.layers), kind: "polyline", points: run.points.map(frame.to), closed: false });
   }
-  const devices = deviceEntities(document, sheet, { to: frame.to, len: frame.len, layer, weightMm });
+  const devices = deviceEntities(document, sheet, { to: frame.to, len: frame.len, layer, weightMm }, planText);
   entities.push(...devices.entities);
   for (let i = 0; i < devices.noSymbol; i += 1) skip("Block with no symbol");
   return finish(document, sheet, { frame, layers, linetypes, entities, blocks: devices.blocks, shapes, devices: devices.placed - devices.noSymbol, skipped });
