@@ -216,9 +216,10 @@ export function projectTeamFrom(detail: Pick<ProjectDetail, "ownerId" | "created
 
 export const canInvitePlan = (): boolean => Boolean(suiteState().walkthruPlan) || ["pro", "enterprise", "developer"].includes(String(suiteState().tier ?? "").toLowerCase());
 
-/** Where an invite opens: Survey's page, the one place that takes an invite. */
+/** Where an invite opens: Survey's page, the one place that takes an invite.
+ * `app=plot` has that page send the person on to Plot, as the emailed link does. */
 export function inviteLink(token: string, nightly = false): string {
-  return `${suiteAppOrigin("survey", nightly)}/invite/${token}`;
+  return `${suiteAppOrigin("survey", nightly)}/invite/${token}?app=plot`;
 }
 
 /** A link that lets whoever has it join (Survey's Share link): no email on it, seven days. */

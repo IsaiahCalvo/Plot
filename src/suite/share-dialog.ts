@@ -5,7 +5,8 @@ import { homeSelectHtml, syncHomeSelects } from "../shell/home-select.ts";
 import { seePlansHtml } from "./plans.ts";
 import { accessCountWords, accessRowsHtml, inviteBlocked, roleWord, sendWords, type AccessPerson, type AccessSort, type ProjectAccess, type SentInvite } from "./project-access.ts";
 import { cleanProjectName, NEW_PROJECT, PROJECT_NAME_MAX, PROJECT_NAME_TAKEN, projectNameTaken } from "./send-dialog.ts";
-import { cancelProjectInvite, createSuiteProject, inviteToProject, inviteUrl, newProjectLink, readProjectAccess, removePerson, resendProjectInvite, setPersonRole, suiteState } from "./suite-account.ts";
+import { cancelProjectInvite, createSuiteProject, inviteToProject, newProjectLink, readProjectAccess, removePerson, resendProjectInvite, setPersonRole, suiteState } from "./suite-account.ts";
+import { inviteLink } from "./suite-projects.ts";
 import type { ProjectInviteRole } from "./suite-invites.ts";
 import type { SuiteProject } from "./suite-jobs.ts";
 
@@ -108,7 +109,7 @@ export function showShareDialog(input: ShareInput): void {
     const shown = saved ? access : alone();
     const held = document.activeElement instanceof HTMLElement && list.contains(document.activeElement) ? document.activeElement.closest<HTMLElement>("[data-access-row]")?.dataset.accessRow : undefined;
     list.innerHTML = shown
-      ? accessRowsHtml(shown, { me: suiteState().userId ?? "", sort, linksOpen, linkUrl: inviteUrl, local: !saved })
+      ? accessRowsHtml(shown, { me: suiteState().userId ?? "", sort, linksOpen, linkUrl: (token) => inviteLink(token), local: !saved })
       : [0, 1].map(() => '<li class="access-row access-grid is-loading" aria-hidden="true"><span></span><span></span><span></span></li>').join("");
     if (held) list.querySelector<HTMLElement>(`[data-access-menu="${CSS.escape(held)}"]`)?.focus({ preventScroll: true });
     part("people").textContent = shown ? `People (${shown.people.length})` : "People";
@@ -177,7 +178,7 @@ export function showShareDialog(input: ShareInput): void {
     if (!row) return [];
     if (kind === "link") {
       return [
-        { label: "Copy link", run: () => copy(inviteUrl(row.token), "Link copied.") },
+        { label: "Copy link", run: () => copy(inviteLink(row.token), "Link copied.") },
         { label: "Revoke link", danger: true, run: () => void change(() => cancelProjectInvite(row.id), "Link revoked.") },
       ];
     }
@@ -360,7 +361,7 @@ function showInviteDialog(project: SuiteProject, access: ProjectAccess | null, o
   copy.addEventListener("click", () => void work(async () => {
     const answer = await newProjectLink(project.id, role());
     if ("problem" in answer) return say(answer.problem, false);
-    const url = inviteUrl(answer.token);
+    const url = inviteLink(answer.token);
     const box = part("link");
     box.textContent = url;
     box.classList.add("is-made");
