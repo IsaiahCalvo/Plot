@@ -660,7 +660,8 @@ export function nameTheStep(label: string, action: PlotAction, before: PlotDocum
     if (action.type === "dropDevice" && added.length === 1) return `${label} ${added[0]!.name}`;
     const shapesBefore = allSheets(before).reduce((sum, sheet) => sum + sheet.shapes.length, 0);
     const shapesAfter = allSheets(next).reduce((sum, sheet) => sum + sheet.shapes.length, 0);
-    if (action.type === "deleteSelection" && gone.length === 1 && added.length === 0 && shapesBefore === shapesAfter) return `Delete ${gone[0]!.name}`;
+    if (action.type === "deleteSelection" && gone.length === 1 && added.length === 0 && shapesBefore === shapesAfter) return `${action.cut ? "Cut" : "Delete"} ${gone[0]!.name}`;
+    if (action.type === "deleteSelection" && action.cut) return "Cut the selection";
     return label;
   }
   // Round 7 review: a Description typed in the right panel read "Edit a

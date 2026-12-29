@@ -108,7 +108,7 @@ export function reflection(a: Point, b: Point): Placement {
   return { shape: (shape) => mirrorShapeAbout(shape, a, b), point: flip };
 }
 
-function clampToViewport(sheet: Sheet, point: Point): Point {
+export function clampToViewport(sheet: Sheet, point: Point): Point {
   // The canvas is endless (sheet.ts CANVAS_REACH_IN): only a point past its reach is pulled back.
   const box = viewportBoxInches(sheet);
   const far = CANVAS_REACH_IN;
@@ -207,6 +207,8 @@ export function copyPicks(input: {
   stencil: Stencil;
   picks: EditPicks;
   placements: readonly Placement[];
+  /** Devices that are themselves on the Sheet already (a cut put back), for the routes that serve them. */
+  same?: ReadonlySet<string>;
 }): EditResult {
   const made: Shape[] = [];
   let devices = [...input.devices];
@@ -214,7 +216,7 @@ export function copyPicks(input: {
   let sheet = input.sheet;
   const madePathways: string[] = [];
   for (const placement of input.placements) {
-    const copyOf = new Map<string, string>();
+    const copyOf = new Map<string, string>([...(input.same ?? [])].map((id) => [id, id]));
     for (const shape of input.picks.shapes) {
       made.push(placement.shape({ ...shape, id: newShapeId() }));
     }

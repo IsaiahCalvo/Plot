@@ -13,6 +13,8 @@ import { applyLinkAction, isLinkAction, LinkError, linksStep, parseLinkLists, ty
 import { moveDevicesToSheetOn } from "./move-to-sheet.ts";
 import { floorAreasField, hasFloorAreas, settleFloorAreas, sheetAtSpot, type FloorArea } from "./floor-areas.ts";
 import { applyEditVerb, type EditVerb } from "./edit-verbs.ts";
+import { devicesPutBack } from "./edit-arrange.ts";
+import { withLinksBack } from "./cut-links.ts";
 import { parseUnderlayDisplay, withUnderlayDisplay, type UnderlayDisplay } from "./underlay-display.ts";
 import { parseUnderlayClip, shownPlacement, withUnderlayClip, type UnderlayClip } from "./underlay-clip.ts";
 import { sameUnderlaySize } from "./underlay-carry.ts";
@@ -893,7 +895,8 @@ export type PlotAction =
   | { readonly type: "groupSelection" }
   | { readonly type: "ungroupSelection" }
   | { readonly type: "eraseAt"; readonly sheetId: string; readonly xIn: number; readonly yIn: number }
-  | { readonly type: "deleteSelection"; readonly mode?: DeviceDeleteMode }
+  /** `cut`: the pick is on its way to another spot, so every tag stays as it is and the Renumber choice is left alone. */
+  | { readonly type: "deleteSelection"; readonly mode?: DeviceDeleteMode; readonly cut?: true }
   | { readonly type: "resizeDevice"; readonly deviceId: string; readonly widthIn: number; readonly heightIn: number; /** The new center, when a corner drag holds the far corner. */ readonly xIn?: number; readonly yIn?: number }
   /** A camera's view cone: heading, zoom, purpose (view-cone.ts). A null clears that setting. */
   | { readonly type: "setDeviceView"; readonly deviceId: string; readonly view: DeviceViewPatch }
@@ -4204,7 +4207,9 @@ function applyActionCore(input: {
     case "eraseAt":
       return eraseAtOn({ document, sheetId: action.sheetId, xIn: action.xIn, yIn: action.yIn, now: input.now });
     case "deleteSelection":
-      return deleteSelectionOn({ document, mode: action.mode, now: input.now });
+      return action.cut
+        ? { ...deleteSelectionOn({ document, mode: "gap", now: input.now }), deviceDeleteMode: document.deviceDeleteMode }
+        : deleteSelectionOn({ document, mode: action.mode, now: input.now });
     case "offsetDeviceSymbol": {
       const sheet = requireSheet(document, action.sheetId);
       const ids = new Set(action.deviceIds);
@@ -4627,7 +4632,10 @@ function applyActionCore(input: {
       const done = wrapDrawError(() =>
         applyEditVerb({ sheet, devices: document.devices, stencil: document.stencil, layers: document.layers }, action.edit),
       );
-      const shifted = done.devices === document.devices ? document : withDevices(document, done.devices, input.now);
+      const cut = action.edit.verb === "paste" ? action.edit.clip : null;
+      const back = cut?.held ? devicesPutBack(cut, document.devices).map((device) => device.id).filter((id) => done.devices.some((device) => device.id === id)) : [];
+      const linked = cut?.held && back.length > 0 ? withLinksBack(document, cut.held, back) : document;
+      const shifted = done.devices === document.devices ? document : withDevices(linked, done.devices, input.now);
       // Speakers a path array drops from the SPK Block buy EDC's speaker, as a single drop does (paging-speaker-default.ts;
       // blind test set 11 job 03 bug 1: `device along --block SPK` left them with no Model, so the BOM split one Typical in two).
       const moved = action.edit.verb === "pathArray" && action.edit.blockId ? withDroppedSpeakerModel(document, shifted) : shifted;

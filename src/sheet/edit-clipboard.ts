@@ -1,21 +1,25 @@
-import { clipOf, pasteShift, type Clip } from "../document/edit-arrange.ts";
+import { clipOf, devicesPutBack, pasteShift, type Clip } from "../document/edit-arrange.ts";
 import { picksOn } from "../document/edit-shared.ts";
 import { middleOf } from "./edit-commit.ts";
 import type { Point } from "../document/geom.ts";
+import { heldLinks } from "../document/cut-links.ts";
 import type { Device, PickItem, Sheet } from "../document/model.ts";
 import { cameraApi } from "../shell/contracts.ts";
 import { panelAction } from "../shell/selection-panel.ts";
-import { currentItems, editDesk, say, sendVerb } from "./edit-command.ts";
+import { currentItems, editDesk, say, send, sendVerb } from "./edit-command.ts";
+import { movedToSheetToast } from "./move-to-sheet-ui.ts";
 
 /**
  * Copy, Cut and Paste of Shapes and Devices, Rayon's way: Paste lands the
  * copy under the pointer, Paste in place lands it where it was. A pasted
  * Device is a new Device with the next tag, never a second copy of the same
- * one. Also Zoom to selection, which the menu and the scale-bar menu share.
+ * one. After Cut it is the same Device again, on its new spot. Also Zoom to selection, which the menu and the scale-bar menu share.
  */
 
 let clip: Clip | null = null;
 let pointer: Point | null = null;
+/** The job a cut was made in: pasted in another job, its Devices are new ones there. */
+let cutFrom: string | null = null;
 
 /** A copied Marker: the note it points at and where it stood. It is not a Shape, so it rides beside the Clip. */
 let markerClip: { noteId: string; puff: boolean; xIn: number; yIn: number; pastes: number; spot: string } | null = null;
@@ -113,9 +117,19 @@ export function clipMiddle(from: Clip): Point {
 }
 
 export function cutSelection(): void {
-  if (copySelection()) {
+  if (!copySelection() || !clip) return;
+  const cut = clip;
+  if (cut.devices.length === 0) {
     document.querySelector<HTMLButtonElement>("[data-delete-selected]")?.click();
+    return;
   }
+  // No Renumber question: the Devices are on their way to another spot, and keep their tags there.
+  const job = editDesk()?.document;
+  clip = { ...cut, cut: true, ...(job ? { held: heldLinks(job, cut.devices) } : {}) };
+  cutFrom = job?.project.id ?? null;
+  const [only] = cut.devices;
+  const one = cut.devices.length === 1 && cut.shapes.length === 0;
+  send({ type: "deleteSelection", cut: true }, `Cut ${one ? only!.name : "the pick"}. Paste it here or on another floor plan.`, false);
 }
 
 /** draw.io's step for a repeated paste or a duplicate: 10 screen px. */
@@ -137,6 +151,10 @@ export function pasteClip(inPlace: boolean, at: Point | null = pointer): void {
     say("Nothing to paste. Copy something first.");
     return;
   }
+  if (clip.cut && cutFrom !== d.document.project.id) {
+    const { cut: _cut, ...copied } = clip;
+    clip = copied;
+  }
   let dxIn = 0;
   let dyIn = 0;
   if (!inPlace) {
@@ -154,7 +172,10 @@ export function pasteClip(inPlace: boolean, at: Point | null = pointer): void {
   lastPaste = { clip, at, inPlace, count };
   dxIn += count * stepIn(d);
   dyIn += count * stepIn(d);
-  sendVerb({ verb: "paste", clip, dxIn, dyIn }, "Pasted", false);
+  // Cut from another Page: the same Devices, moved, so say so as Move to Page does, with its Renumber.
+  const moved = devicesPutBack(clip, d.document.devices).filter((device) => device.placement.kind === "placed" && device.placement.sheetId !== d.sheet.id);
+  const toast = moved.length > 0 && moved.length === clip.devices.length ? movedToSheetToast(d.document, moved, d.sheet.id) : { text: "Pasted" };
+  send({ type: "editVerb", sheetId: d.sheet.id, edit: { verb: "paste", clip, dxIn, dyIn } }, toast.text, false, "step" in toast ? toast.step : undefined);
 }
 
 function samePoint(a: Point | null, b: Point | null): boolean {

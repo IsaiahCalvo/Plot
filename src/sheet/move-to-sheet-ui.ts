@@ -1,6 +1,6 @@
 import { floorLabel, floorText, isBuildingFloor } from "../document/floor-label.ts";
 import { allSheets, drawingNumber, holdsDevices } from "../document/sheet.ts";
-import type { PickItem } from "../document/model.ts";
+import type { Device, PickItem, PlotDocument } from "../document/model.ts";
 import { currentItems, editDesk, send } from "./edit-command.ts";
 import { editHost } from "./edit-spec.ts";
 import type { Row } from "./context-menu.ts";
@@ -60,13 +60,18 @@ export function moveToSheetWords(names: readonly string[], floors: readonly numb
   return { text, renumber: true };
 }
 
+/** What the desk says once these Devices are on a Sheet they were not on, and its Renumber button. */
+export function movedToSheetToast(document: PlotDocument, moving: readonly Device[], sheetId: string): { readonly text: string; readonly step?: { label: string; run: () => void } } {
+  const sheet = allSheets(document).find((one) => one.id === sheetId);
+  const words = moveToSheetWords(moving.map((device) => device.name), moving.map((device) => device.buildingFloor), drawingNumber(sheetId), sheet?.buildingFloor ?? null, Boolean(sheet?.floorAreas?.length));
+  const ids = moving.map((device) => device.id);
+  const run = () => void editHost.peek()?.run({ type: "renumberDevices", deviceIds: ids }, ids.length === 1 ? "Renumbered 1 Block" : `Renumbered ${ids.length} Blocks`);
+  return { text: words.text, ...(words.renumber ? { step: { label: "Renumber now", run } } : {}) };
+}
+
 export function moveDevicesToSheet(deviceIds: readonly string[], sheetId: string): boolean {
   const d = editDesk();
   if (!d) return false;
-  const moving = d.document.devices.filter((device) => deviceIds.includes(device.id));
-  const sheet = allSheets(d.document).find((one) => one.id === sheetId);
-  const words = moveToSheetWords(moving.map((device) => device.name), moving.map((device) => device.buildingFloor), drawingNumber(sheetId), sheet?.buildingFloor ?? null, Boolean(sheet?.floorAreas?.length));
-  const ids = moving.map((device) => device.id);
-  const renumber = { label: "Renumber now", run: () => void editHost.peek()?.run({ type: "renumberDevices", deviceIds: ids }, ids.length === 1 ? "Renumbered 1 Block" : `Renumbered ${ids.length} Blocks`) };
-  return send({ type: "moveDevicesToSheet", sheetId, deviceIds }, words.text, false, words.renumber ? renumber : undefined);
+  const { text, step } = movedToSheetToast(d.document, d.document.devices.filter((device) => deviceIds.includes(device.id)), sheetId);
+  return send({ type: "moveDevicesToSheet", sheetId, deviceIds }, text, false, step);
 }
