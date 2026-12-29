@@ -57,6 +57,7 @@ import { countHtml, homeCount, accountInitials, accountMenuHtml, accountMenuStat
 import { listProjectMembers } from "./suite/suite-account.ts";
 import { type ArchiveType, archiveDir, archiveMatches, bulkMenuHtml, clip, docName, editedDate, FILE_PENDING, formatSize, NOT_YOURS_TO_DELETE, lockedReason, homeLoadErrorHtml, phoneMetaText, projectTeam, setProjectTeam, teamHtml } from "./shell/home-docs.ts";
 import { jobBack } from "./shell/job-back.ts";
+import { shutTop } from "./shell/shut-top.ts";
 import { bindSwipeRows, isPhone as isPhoneHome, openDetailsSheet, pushBackLayer, showMenuHtml, type SwipeAction } from "./shell/home-phone.ts";
 import { previewSlotHtml } from "./shell/home-preview.ts";
 import { DOCS_VIEWS, docsNavHasActive, docsNavOpenNow, docsViewCounts, inDocsView, PHONE_DEVICE_QUERY, previewPaneFits, readDocsView, toggleDocsNav, type DocsView } from "./shell/home-docs-nav.ts";
@@ -4480,6 +4481,7 @@ function writeSession(): void {
         else url.searchParams.delete("project");
         return url.href;
       },
+      shutTop,
     });
     browserBack.sync(landingView.projectId ? state.openPath : undefined);
   } else if (landingView.projectId && window.history.state?.projectDocument !== state.openPath) {

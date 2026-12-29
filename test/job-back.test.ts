@@ -30,8 +30,9 @@ const popped = () => new Promise<void>((done) => window.addEventListener("popsta
 it("Back closes the job and stays in Plot, Forward opens it, and Home's own way leaves no spare step (#930)", async () => {
   let open: string | null = null;
   let stuck = false;
+  const top: ("shut" | "stays")[] = [];
   const goHome = vi.fn(async () => { if (!stuck) open = null; });
-  const back = jobBack({ openPath: () => open, goHome, open: async (path) => { open = path; }, homeUrl: () => window.location.href });
+  const back = jobBack({ openPath: () => open, goHome, open: async (path) => { open = path; }, homeUrl: () => window.location.href, shutTop: async () => top.shift() ?? "none" });
   const steps = window.history.length;
 
   back.sync(undefined);
@@ -57,8 +58,22 @@ it("Back closes the job and stays in Plot, Forward opens it, and Home's own way 
   stuck = true;
   window.history.back();
   await popped();
+  await popped();
   expect(open).toBe("A/two.plt");
   expect(window.history.state.plotJob).toBe("A/two.plt");
+  expect(window.history.length).toBe(steps + 1);
+  stuck = false;
+
+  // A window is open: Back shuts it, or leaves a busy one, and the job stays on its own entry.
+  top.push("shut", "stays");
+  for (let n = 0; n < 2; n += 1) {
+    window.history.back();
+    await popped();
+    await popped();
+    expect(open).toBe("A/two.plt");
+    expect(window.history.state.plotJob).toBe("A/two.plt");
+    expect(window.history.length).toBe(steps + 1);
+  }
 
   // Closed by its X: Plot steps off the job's entry itself.
   open = null;
