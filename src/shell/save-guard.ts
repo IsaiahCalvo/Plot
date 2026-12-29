@@ -65,8 +65,8 @@ type Deps = {
 type Mode = "editor" | "readonly" | "conflict";
 
 let deps: Deps | null = null;
-/** The list says only that the Project is gone, not which of the three happened. */
-export const PROJECT_GONE = "This job's project was archived or deleted, or you were taken out of it.";
+/** The list says only that the Project isn't there, not why. */
+export const PROJECT_GONE = "This account can't open this job's project: it was archived or deleted, or you aren't in it.";
 export const UNSHARED_WORDS = `${PROJECT_GONE} Your changes now save on this device only, and the team doesn't get them.`;
 export const SIGNED_OUT_WORDS = "You are signed out. Your changes save on this device only. Sign in to send them to the team.";
 /** Why a Viewer's job takes no change, and what to do about it. */
@@ -388,7 +388,7 @@ export function opened(path: string, rev: string | null, document: PlotDocument 
   mode = "editor";
   locked = null;
   viewing = false;
-  projectSeen = null;
+  projectSeen = false;
   accessTold = null;
   settled();
   claimFor(path);
@@ -402,8 +402,8 @@ let viewing = false;
 /** The view-only banner names a plan too (the account's plan can arrive after the job has opened). */
 let viewingFree = false;
 
-/** The account and Project this tab has seen the open job in: without them now, they went away while he worked. */
-let projectSeen: string | null = null;
+/** This tab has seen the open job in a Project he can open: without it now, it went away while he worked. */
+let projectSeen = false;
 /** What the banner said last: "out", or the account and Project that went. */
 let accessTold: string | null = null;
 
@@ -412,9 +412,9 @@ function followProject(shown: PlotDocument | undefined): void {
   const project = openPath && shown ? deps?.projectAccess?.(shown) : undefined;
   if (!project) return;
   const out = project.state === "signed-out";
-  if (project.state === "open") projectSeen = project.key;
-  // It is there, or it was never this account's: nothing went away.
-  if (project.state === "open" || projectSeen === null || (!out && projectSeen !== project.key)) {
+  if (project.state === "open") projectSeen = true;
+  // It is there, or this tab never had it: nothing went away.
+  if (project.state === "open" || !projectSeen) {
     accessTold = null;
     hideBanner("unshared");
     return;
@@ -493,7 +493,7 @@ export function closed(): void {
   mode = "editor";
   locked = null;
   viewing = false;
-  projectSeen = null;
+  projectSeen = false;
   accessTold = null;
   stopRetrying();
   hideBanner();

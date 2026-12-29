@@ -16,7 +16,7 @@ import { COMPANY_DOMAIN_MISSING, companyDomainFrom, companyFailureIn, companyOff
 import type { LandingPlot, LandingSuite } from "../sheet/chrome-ui.ts";
 import { PLOT_NAME_MAX } from "../document/names.ts";
 import { jobIdFor, type SuiteLink } from "../document/suite-link.ts";
-import { forgetKeptProjects, getLinkedIdentities, linkOAuthProvider, unlinkIdentityAccount, downloadJobFile, onSuiteChange, refreshJobs, refreshSuite, removeJob, sendJobs, resendConfirmation, sendResetLink, signIn, signInWithCompany, signInWithProvider, signUp, type OAuthProvider, signOut, startSuite, syncSuiteSession, suiteState, uploadJobFile } from "./suite-account.ts";
+import { accountMoved, forgetKeptProjects, getLinkedIdentities, linkOAuthProvider, unlinkIdentityAccount, downloadJobFile, onSuiteChange, refreshJobs, refreshSuite, removeJob, sendJobs, resendConfirmation, sendResetLink, signIn, signInWithCompany, signInWithProvider, signUp, type OAuthProvider, signOut, startSuite, syncSuiteSession, suiteState, uploadJobFile } from "./suite-account.ts";
 import { isEmail } from "./suite-invites.ts";
 import { canEdit, filesToUpload, folderFor, jobsBehind, jobsElsewhere, jobsToSend, jobsToTakeOut, plotFileKey, sharedInName, type BehindJob, type LocalJob, type SuiteJob } from "./suite-jobs.ts";
 import { elsewhereHtml, suiteBarHtml, suiteDialogHtml, suiteNoteHtml, type SuiteDialog } from "./suite-landing.ts";
@@ -93,7 +93,7 @@ export async function startSuiteLanding(input: Hooks): Promise<void> {
     // An open job paints too when who is signed in changes: its header's account button and Settings show it.
     // Signed in somewhere else (the emailed link, another tab): the card has done its job.
     if (next.email && dialog?.kind === "sign-in" && !dialog.busy) dialog = null;
-    const who = `${next.ready}|${next.email ?? ""}|${next.problem}|${next.jobs.map((job) => job.fileKey).join("|")}`;
+    const who = `${next.ready}|${next.email ?? ""}|${next.problem}|${next.online}|${next.projects.map((project) => `${project.id} ${project.role}`).join("|")}|${next.jobs.map((job) => job.fileKey).join("|")}`;
     if (!input.jobOpen() || who !== shown) input.paint();
     shown = who;
     // Send when Plot comes online or someone signs in, not on every fresh list.
@@ -110,6 +110,8 @@ export async function startSuiteLanding(input: Hooks): Promise<void> {
   const runPeriodicSync = () => {
     if (pageHidden() && !fileWaiting) return;
     lastPeriodicSyncAt = Date.now();
+    // Two windows side by side: this one never lost sight, so nothing told it that the sign-in changed.
+    if (accountMoved()) return void syncSuiteSession().catch(() => undefined);
     // A Wi-Fi that gets its internet back tells nobody: ask, and the send follows once Survey answers.
     // With a shared job on screen, the list is read first: another computer may have sent a newer save of it.
     void (!suiteState().online ? refreshSuite() : (sharedOnScreen() ? refreshJobs().catch(() => undefined) : Promise.resolve()).then(() => sendShared(true)));

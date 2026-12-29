@@ -27,7 +27,7 @@ describe("the open job", () => {
     saveState.set("saved");
   });
 
-  async function openJob() {
+  async function openJob(access: ProjectAccess = { key: "u1/p1", state: "open" }) {
     const guard = await import("../src/shell/save-guard.ts");
     const banner = await import("../src/shell/save-banner.ts");
     let kind: ReturnType<typeof banner.bannerKind> = null;
@@ -36,7 +36,7 @@ describe("the open job", () => {
     const shown = vi.spyOn(banner, "showBanner").mockImplementation((input) => { kind = input.kind; });
     vi.stubGlobal("window", Object.assign(new EventTarget(), { setInterval: vi.fn(), clearInterval, clearTimeout, setTimeout }));
     vi.stubGlobal("document", Object.assign(new EventTarget(), { querySelectorAll: () => [], querySelector: () => null }));
-    const now: { access: ProjectAccess | undefined; view: boolean } = { access: { key: "u1/p1", state: "open" }, view: false };
+    const now: { access: ProjectAccess | undefined; view: boolean } = { access, view: false };
     const signIn = vi.fn();
     const job = createProject({ name: "School" });
     guard.configureSaveGuard({
@@ -78,12 +78,20 @@ describe("the open job", () => {
     guard.closed();
   });
 
-  it("says nothing about a Project this account never had, or while the list can't be read", async () => {
-    const { guard, shown, set } = await openJob();
+  it("says it too when another account signs in that isn't in the Project", async () => {
+    const { guard, shown, set, kind } = await openJob();
     set({ key: "/p1", state: "signed-out" });
-    shown.mockClear();
     set({ key: "u2/p1", state: "gone" });
+    expect(shown.mock.lastCall?.[0].text).toBe(guard.UNSHARED_WORDS);
+    set({ key: "u2/p1", state: "open" });
+    expect(kind()).toBeNull();
+    guard.closed();
+  });
+
+  it("says nothing on opening a job of a Project this account never had, or while the list can't be read", async () => {
+    const { guard, shown, set } = await openJob({ key: "u2/p1", state: "gone" });
     set(undefined);
+    set({ key: "u2/p1", state: "gone" });
     expect(shown).not.toHaveBeenCalled();
     guard.closed();
   });
