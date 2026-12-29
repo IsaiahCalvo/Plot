@@ -33,7 +33,14 @@ const loaded = new Map<PaperFont, Promise<PaperFontData>>();
 export function loadPaperFont(font: PaperFont): Promise<PaperFontData> {
   let hit = loaded.get(font);
   if (!hit) {
-    hit = LOADERS[font]().then((module) => module.default);
+    hit = LOADERS[font]().then(
+      (module) => module.default,
+      (error: unknown) => {
+        // A failure is not kept: the next print asks again.
+        loaded.delete(font);
+        throw error;
+      },
+    );
     loaded.set(font, hit);
   }
   return hit;

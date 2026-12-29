@@ -4,6 +4,7 @@ import { keepOwnPictures } from "./pdf-page-own.ts";
 import { appendBookmarks, readPageLabels, writePageLabels } from "./pdf-layers.ts";
 import type { Attachment, AttachmentFile } from "./front-matter.ts";
 import { decodeUnderlayBytes, encodeUnderlayBytes } from "./underlay.ts";
+import { isLoadFailure, plainLoadWords } from "../shell/load-failure.ts";
 
 /**
  * The PDFs he attached to the Drawing List's Attached rows (slice 19). A whole
@@ -28,7 +29,8 @@ export async function readAttachmentFile(name: string, bytes: Uint8Array): Promi
     const pages = doc.getPageCount();
     if (pages < 1) return "That PDF has no pages";
     return { name: name.trim() || "attachment.pdf", bytesBase64: encodeUnderlayBytes(bytes), pages };
-  } catch {
+  } catch (error) {
+    if (error instanceof Error && isLoadFailure(error.message)) return plainLoadWords(error.message);
     return "Plot can't read that PDF. It may be damaged or need a password. Save an unlocked copy and attach that";
   }
 }

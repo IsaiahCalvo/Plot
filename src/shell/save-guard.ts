@@ -18,7 +18,8 @@ import { saveState } from "./contracts.ts";
 import { renderSaveStateHtml, saveDetailsShown, setSaveDetailsOpen } from "./title-bar.ts";
 import { jobLock } from "./job-lock.ts";
 import { hideBanner, pulseBanner, showBanner, showLockNote } from "./save-banner.ts";
-import { lastClashAt, mergeOutsideEdit } from "../document/merge-outside.ts";
+import { settledWords } from "../document/merge-names.ts";
+import { lastClashAt, lastSettledNames, mergeOutsideEdit } from "../document/merge-outside.ts";
 import { NO_BACKUP_ADVICE, UPDATE_ADVICE, newerVersionIn } from "../document/file-errors.ts";
 import { PLOT_NAME_MAX } from "../document/names.ts";
 import { lockId, lockOf, LOCKS_KEY, type DocLock } from "./home-locks.ts";
@@ -622,8 +623,9 @@ async function rebaseOnOutside(mine: PlotDocument): Promise<PlotDocument | null>
     revision = opened.body.revision;
     base = theirs;
     const label = head?.label ?? "Changed outside this tab";
+    const renamed = settledWords(lastSettledNames());
     const next = deps.rebase(merged, label);
-    deps.toast(`Outside edit: ${label}`);
+    deps.toast(renamed || `Outside edit: ${label}`);
     return next;
   } catch {
     return null;

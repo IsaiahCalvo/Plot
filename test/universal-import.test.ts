@@ -90,6 +90,12 @@ function isoImage(brand: string, width: number, primaryProperty: number) {
 }
 
 describe("plan images", () => {
+  it("does not blame an iPhone photo for a reader that did not load (KAL-1016)", async () => {
+    const photo = new File([isoImage("heic", 1, 1)], "door.heic");
+    await expect(normalizePlanImage(photo, () => Promise.reject(new Error("Failed to fetch dynamically imported module: x.js")))).rejects.toThrow("Part of Plot didn't load");
+    await expect(normalizePlanImage(photo, () => Promise.reject(new Error("bad data")))).rejects.toThrow("could not open the HEIC image");
+  });
+
   it("detects byte signatures and preserves native image types", async () => {
     const jpeg = Uint8Array.of(255, 216, 255, 192, 0, 8, 8, 0, 1, 0, 1, 1, 255, 217);
     for (const [bytes, type] of [[pixel(), "image/png"], [jpeg, "image/jpeg"], [utf8('<!-- Plan --><svg xmlns="http://www.w3.org/2000/svg"/>'), "image/svg+xml"]] as const) {

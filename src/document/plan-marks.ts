@@ -1,3 +1,4 @@
+import { isLoadFailure } from "../shell/load-failure.ts";
 import { isLayerHidden, LAYER_CUSTOMER_MARKS, LAYER_PLAN_MARKS, type SheetLayerState } from "./layers.ts";
 import { decodeUnderlayBytes, type Underlay } from "./underlay.ts";
 
@@ -64,7 +65,11 @@ export async function underlayPdfData(underlay: Underlay): Promise<Uint8Array> {
   const key = `${underlay.source.page}|${b64.length}|${b64.slice(0, 48)}|${b64.slice(-48)}`;
   let got = filtered.get(key);
   if (!got) {
-    got = withoutMarks(bytes, underlay.source.page).catch(() => bytes);
+    got = withoutMarks(bytes, underlay.source.page).catch((error: unknown) => {
+      // A part of Plot that did not load is asked for again next time.
+      if (error instanceof Error && isLoadFailure(error.message)) filtered.delete(key);
+      return bytes;
+    });
     filtered.set(key, got);
     while (filtered.size > KEEP) filtered.delete(filtered.keys().next().value!);
   }

@@ -1,3 +1,4 @@
+import { isLoadFailure, plainLoadWords } from "../shell/load-failure.ts";
 import { unzlibSync } from "fflate";
 import { encodeScanPng } from "./scan-clean.ts";
 
@@ -403,6 +404,8 @@ export async function normalizePlanImage(file: File, decode: ImageDecoder = defa
     png = await decode(new Blob([bytes], { type: `image/${format}` }), format);
   } catch (error) {
     if (error instanceof UnsupportedTiffCompression) throw error;
+    // Plot's own HEIC reader did not load. The photo is fine.
+    if (error instanceof Error && isLoadFailure(error.message)) throw new Error(plainLoadWords(error.message));
     throw new Error(`This device could not open the ${format.toUpperCase()} image. Open it in Preview or another image app and export it as PNG or PDF.`);
   }
   if (png.size > PLAN_IMAGE_MAX_BYTES) throw new Error("The converted image exceeds 40 MB. Resize it and try again.");

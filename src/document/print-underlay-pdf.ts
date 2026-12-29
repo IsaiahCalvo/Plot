@@ -5,6 +5,7 @@ import { dropTextOutside, type KeepBox } from "./pdf-text-crop.ts";
 import { hideDrawnMarks } from "./pdf-drawn-marks.ts";
 import { keepOwnPictures } from "./pdf-page-own.ts";
 import { planMarksOff } from "./plan-marks.ts";
+import { isLoadFailure } from "../shell/load-failure.ts";
 import { planLayersOff } from "./plan-layers.ts";
 import { turnPdfLayersOff } from "./pdf-plan-layers.ts";
 import { wipeBakedMarks } from "./pdf-baked-marks.ts";
@@ -172,7 +173,9 @@ export async function loadPdfUnderlay(underlay: Underlay): Promise<PdfUnderlaySo
     const angle = ((Math.round(page.getRotation().angle / 90) * 90) % 360 + 360) % 360;
     const marks = countPdfMarks(doc, pageIndex);
     return { doc, pageIndex, box, rotation: angle as PdfUnderlaySource["rotation"], ...(marks > 0 ? { marks } : {}) };
-  } catch {
+  } catch (error) {
+    // The part that opens a locked plan did not load: the export stops and says so, never a set with an empty box.
+    if (error instanceof Error && isLoadFailure(error.message)) throw error;
     return null;
   }
 }

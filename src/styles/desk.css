@@ -576,6 +576,24 @@ body.is-door-dragging * {
   z-index: 1;
 }
 
+/* The plan could not be drawn: why, at the top of the Page where few marks sit over it, big enough to read with the whole Page on screen. */
+.underlay-error {
+  position: absolute;
+  top: 56px;
+  left: 50%;
+  width: 760px;
+  max-width: 80%;
+  margin: 0;
+  padding: 20px 28px;
+  transform: translateX(-50%);
+  border-radius: 8px;
+  background: #ffffff;
+  box-shadow: 0 0 0 1px #d4d4d4;
+  color: #131313;
+  font: 400 22px/1.4 var(--font-ui, "Geist", system-ui, sans-serif);
+  text-align: center;
+}
+
 /* DESIGN.md: a line-drawing Underlay draws in Underlay Gray at 55% so the
    Devices and Shapes read in front of it (Faded). A photo shows in Color.
    The filter lives in desk.ts; the tone and opacity in desk-underlay.ts. */

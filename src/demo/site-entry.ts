@@ -7,6 +7,7 @@ import "./demo.css";
 import { installDemoApi, storedSeedEdition, writeStore, settleDemoWrites } from "./demo-api.ts";
 import { loadArt } from "../document/typical-gen/art.ts";
 import { noteUntilArt } from "./art-gate.ts";
+import { keepLaterFiles } from "./later-files.ts";
 import { downloadJobs, readJobsFile } from "./jobs-download.ts";
 import { importJobsFile } from "./jobs-import.ts";
 import { placeWords } from "../shell/desktop-words.ts";
@@ -97,4 +98,5 @@ async function startApp(): Promise<void> {
   art.catch((error: unknown) => {
     throw error;
   });
+  void art.then(keepLaterFiles, keepLaterFiles);
 }

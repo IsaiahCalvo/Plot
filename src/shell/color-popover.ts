@@ -144,7 +144,10 @@ function hangOf(anchor: HTMLElement) {
 
 export function openColorPopover(pick: ColorPick): void {
   closeColorPopover();
-  pickerLoaded ??= import("../../vendor/vanilla-colorful/hex-color-picker.js");
+  pickerLoaded ??= import("../../vendor/vanilla-colorful/hex-color-picker.js").catch((error: unknown) => {
+    pickerLoaded = null;
+    throw error;
+  });
   installSwatchKeys();
   const withAlpha = pick.opacity !== undefined;
   let color = normalizeHex(pick.value) ?? "#000000";
