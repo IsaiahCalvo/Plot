@@ -3,7 +3,7 @@ import { usesSurveyPdf, type CrossAppAsset } from "../suite/suite-transfer.ts";
 import type { ArchivedProject, ProjectDetail, TeamPerson } from "../suite/suite-projects.ts";
 import { ARCHIVED_PROJECTS_KEY, type SuiteProject } from "../suite/suite-jobs.ts";
 import { failureWords } from "../vendor/survey-feel/failureWords.js";
-import { bucketLabel, describeProjectEvent, eventDocumentId, groupActivity, type ProjectEvent } from "../vendor/survey-feel/projectItems/projectActivity.js";
+import { bucketLabel, describeProjectEvent, eventDocumentId, groupActivity, namesInEvents, type ProjectEvent } from "../vendor/survey-feel/projectItems/projectActivity.js";
 import { timeAgo } from "../vendor/survey-feel/projectItems/projectItems.js";
 import { searchKey } from "../vendor/survey-feel/utils/searchText.js";
 import { crossAppDocumentUrl, crossAppImportUrl, sentWords } from "./home-import.ts";
@@ -247,8 +247,9 @@ export function projectTeamHtml(projectId: string): string {
 export function projectActivityHtml(projectId: string, me: string | null, opens: ReadonlySet<string>, now = Date.now()): string {
   const loaded = projectStore.activity.get(projectId) ?? (WAITING as Loaded<ProjectActivity>);
   const people = projectPeople(projectId)?.people ?? [];
-  const nameOf = (id: string | null): string => (id && id === me ? "You" : people.find((person) => person.userId === id)?.name ?? (id ? "Teammate" : "Someone"));
   const events = loaded.value?.events ?? [];
+  const left = namesInEvents(events);
+  const nameOf = (id: string | null): string => (id && id === me ? "You" : people.find((person) => person.userId === id)?.name ?? (id ? left.get(id) ?? "Teammate" : "Someone"));
   if (!events.length) {
     if (loaded.failed && !loaded.loading) return `<div class="home-project-activity"><div class="home-app-files-note" role="alert"><span>${esc(failureWords("Could not load activity", loaded.failed))}</span><button type="button" class="p-btn" data-project-activity-again>Try again</button></div></div>`;
     if (!loaded.value) {

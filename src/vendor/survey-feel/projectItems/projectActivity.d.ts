@@ -14,3 +14,4 @@ export declare function describeProjectEvent(event: ProjectEvent, options?: { me
 export declare function groupActivity(events: readonly ProjectEvent[]): { at: number; events: ProjectEvent[] }[];
 export declare function bucketLabel(at: number, now?: number, locale?: string): string;
 export declare function eventDocumentId(event: ProjectEvent): string | null;
+export declare function namesInEvents(events: readonly ProjectEvent[]): Map<string, string>;
