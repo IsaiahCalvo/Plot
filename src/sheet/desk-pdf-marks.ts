@@ -1,3 +1,4 @@
+import { isLoadFailure } from "../shell/load-failure.ts";
 import type { Sheet, Underlay } from "../document/model.ts";
 import { isLayerHidden, LAYER_CUSTOMER_MARKS } from "../document/layers.ts";
 import { deskFade, fadeCss } from "../document/layer-fade.ts";
@@ -73,7 +74,10 @@ export async function pdfMarksPdf(underlay: Underlay): Promise<Uint8Array | null
   const key = keyOf(underlay);
   let got = marksPdf.get(key);
   if (!got) {
-    got = import("../document/pdf-marks.ts").then(({ pdfMarksOnly }) => pdfMarksOnly(decodeUnderlayBytes(underlay.source.bytesBase64), underlay.source.page)).catch(() => null);
+    got = import("../document/pdf-marks.ts").then(({ pdfMarksOnly }) => pdfMarksOnly(decodeUnderlayBytes(underlay.source.bytesBase64), underlay.source.page)).catch((error: unknown) => {
+      if (error instanceof Error && isLoadFailure(error.message)) marksPdf.delete(key);
+      return null;
+    });
     marksPdf.set(key, got);
     while (marksPdf.size > 8) marksPdf.delete(marksPdf.keys().next().value!);
   }

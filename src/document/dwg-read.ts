@@ -5,6 +5,8 @@
  * made for that one file, so a file that crashes the reader can't break the next one.
  */
 
+import { isLoadFailure } from "../shell/load-failure.ts";
+import { READER_NOT_LOADED } from "./dwg-words.ts";
 import { looksLikeDwg } from "./dxf-tags.ts";
 
 /** The DWG versions the reader reads, with the AutoCAD release that saves each one. */
@@ -49,7 +51,9 @@ export async function dwgToDxf(bytes: Uint8Array): Promise<DwgDxf> {
   let made: Converted;
   try {
     made = typeof window !== "undefined" && typeof Worker !== "undefined" ? await inWorker(bytes) : await inNode(bytes);
-  } catch {
+  } catch (error) {
+    // Plot's own reader did not load. His DWG may be fine.
+    if (error instanceof Error && isLoadFailure(error.message)) throw error;
     throw new Error(refusal(version));
   }
   return { ...made, version };
@@ -71,7 +75,8 @@ function inWorker(bytes: Uint8Array): Promise<Converted> {
     };
     worker.onerror = (event) => {
       worker.terminate();
-      reject(new Error(event.message || "The DWG reader stopped."));
+      // An event with no message: the worker's own script did not load.
+      reject(new Error(event.message || READER_NOT_LOADED));
     };
     worker.postMessage(bytes.slice());
   });

@@ -63,7 +63,7 @@ export type LayerHost = {
 };
 
 /** "Layer 1", "Layer 2"… the first name not taken, as Rayon names a new layer. */
-export function nextLayerName(layers: readonly Layer[]): string {
+export function nextLayerName(layers: readonly Pick<Layer, "name">[]): string {
   const taken = new Set(layers.map((layer) => layer.name.toLowerCase()));
   for (let n = 1; ; n += 1) {
     if (!taken.has(`layer ${n}`)) return `Layer ${n}`;

@@ -9,13 +9,14 @@ import { calibrate, clearCalibrate, lengthTyped, printedNote, readApplyScope, sc
 import { focusLength } from "./calibrate-focus.ts";
 import { calibrateFormHtml } from "./calibrate-form.ts";
 import { imageUnderlaySrc, rasterPdfUnderlay } from "./underlay-raster.ts";
+import { forgetPdfReaderFailure } from "./pdfjs.ts";
 import { underlayPaintKey } from "./underlay-paint-key.ts";
 import { uniformLinesKey } from "../shell/view-store.ts";
 import { isLayerHidden } from "../document/layers.ts";
 import { underlayDisplayOf, underlayLevelsOf, underlayWeightOf } from "../document/underlay-display.ts";
 import { syncPictureTone } from "./picture-tone.ts";
 import { levelsMark, paintTone, syncToneFilter } from "./underlay-tone.ts";
-import { plainLoadWords } from "../shell/load-failure.ts";
+import { isLoadFailure, isOffline, plainLoadWords, whenPartsMayLoad } from "../shell/load-failure.ts";
 import { underlayHostClip } from "./underlay-host-clip.ts";
 import { planMarksKey, shownUnderlay } from "../document/plan-marks.ts";
 
@@ -324,6 +325,8 @@ function underlaySourceKey(underlay: Underlay): string {
   return underlay.source.kind === "pdf" ? `${underlay.layerId}|${underlay.source.page}|${underlay.source.bytesBase64.length}|${underlay.source.fileName}${planMarksKey(underlay)}${planLayersKey(underlay)}${uniformLinesKey()}` : "";
 }
 
+const PLAN_OFFLINE = "You're offline, and the part of Plot that draws floor plans isn't here yet. The plan shows by itself when you're back online.";
+
 export async function paintUnderlay(host: HTMLElement, underlay: Underlay | null): Promise<void> {
   applyHostClip(host, underlay);
   if (!underlay) {
@@ -423,9 +426,19 @@ export async function paintUnderlay(host: HTMLElement, underlay: Underlay | null
     // The desk it sits on draws the part on screen at the pixels it shows (underlay-detail.ts): at fit zoom too.
     canvas.dispatchEvent(new Event("plot-underlay-drawn", { bubbles: true }));
   } catch (error) {
-    (held?.parentElement === host ? held : canvas).replaceWith(Object.assign(document.createElement("p"), {
+    const late = error instanceof Error && isLoadFailure(error.message);
+    const note = Object.assign(document.createElement("p"), {
       className: "underlay-error",
-      textContent: error instanceof Error ? plainLoadWords(error.message) : "Plot can't draw that PDF",
-    }));
+      textContent: late && isOffline() ? PLAN_OFFLINE : error instanceof Error ? plainLoadWords(error.message) : "Plot can't draw that PDF",
+    });
+    (held?.parentElement === host ? held : canvas).replaceWith(note);
+    // The part that draws plans was not here: the plan comes by itself once it can load.
+    if (late) {
+      whenPartsMayLoad(() => {
+        if (note.parentElement !== host) return;
+        forgetPdfReaderFailure();
+        void paintUnderlay(host, underlay);
+      });
+    }
   }
 }

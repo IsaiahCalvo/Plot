@@ -74,7 +74,17 @@
       var banner = line("div", "load-banner", "");
       banner.setAttribute("role", "alert");
       banner.setAttribute("data-load-failure", "banner");
-      banner.append(line("span", "", "Part of Plot didn't load, so that step stopped. Reload the page to try again." + STAY), reloadButton());
+      if (window.navigator && window.navigator.onLine === false) {
+        // No Reload with no internet: it would lose the page. The step works again once the internet is back.
+        var gone = function () { banner.remove(); shown = false; };
+        var close = line("button", "", "Close");
+        close.type = "button";
+        close.onclick = gone;
+        banner.append(line("span", "", "You're offline, and that step needs a part of Plot that isn't here yet. Try it again when you're back online."), close);
+        window.addEventListener("online", gone);
+      } else {
+        banner.append(line("span", "", "Part of Plot didn't load, so that step stopped. Reload the page to try again." + STAY), reloadButton());
+      }
       document.body.append(banner);
       return;
     }

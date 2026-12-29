@@ -1,6 +1,7 @@
 import { classifyUnderlay, encodeUnderlayBytes, type PlaceUnderlayInput } from "../document/underlay.ts";
 import { unlockedPdfBytes } from "../document/pdf-unlock.ts";
-import { pdfjs } from "./pdfjs.ts";
+import { isLoadFailure, plainLoadWords } from "../shell/load-failure.ts";
+import { forgetPdfReaderFailure, pdfjs } from "./pdfjs.ts";
 import { suggestUnderlayTone } from "../document/underlay-display.ts";
 
 export async function inspectUnderlayFile(file: File): Promise<PlaceUnderlayInput> {
@@ -49,6 +50,11 @@ export async function inspectPdfBytes(input: {
   } catch (error) {
     if (error instanceof Error && error.name === "PasswordException") {
       throw new Error("This PDF is password-protected. Save an unlocked copy and place it again.");
+    }
+    if (error instanceof Error && isLoadFailure(error.message)) {
+      // Plot's own reader did not load. His PDF is fine.
+      forgetPdfReaderFailure();
+      throw new Error(plainLoadWords(error.message));
     }
     throw new Error(error instanceof Error && error.message.startsWith("That ") ? error.message : "Plot can't read that PDF. It may be damaged. Open it in a PDF viewer, save it again, and try that copy.");
   }

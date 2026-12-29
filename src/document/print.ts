@@ -682,7 +682,10 @@ async function loadPdfUnderlays(sheets: readonly Sheet[]): Promise<Map<string, P
     const key = `${underlay.source.page}${planMarksKey(underlay)}${planLayersKey(underlay)}:${underlay.source.bytesBase64}`;
     live.add(key);
     if (!byBytes.has(key)) {
-      byBytes.set(key, loadPdfUnderlay(underlay));
+      byBytes.set(key, loadPdfUnderlay(underlay).catch((error: unknown) => {
+        byBytes.delete(key);
+        throw error;
+      }));
     }
     out.set(sheet.id, await byBytes.get(key)!);
   }

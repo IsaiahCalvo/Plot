@@ -2,6 +2,7 @@ import { EXPORT_MARK_MODES, parsePageList, type ExportMarkMode, type ExportPageC
 import type { PrintScope } from "../document/print.ts";
 import { homeDialogEsc as esc, openHomeDialog } from "./home-dialog.ts";
 import { icon } from "./icons.ts";
+import { plainLoadWords } from "./load-failure.ts";
 
 /**
  * Survey's Export PDF dialog (components/ExportPdfDialog.jsx, KAL-1001 E51,
@@ -166,7 +167,7 @@ export function openExportPdfDialog(input: {
       dialog.close();
     } catch (error) {
       setBusy(false);
-      complain(error instanceof Error && error.message ? error.message : "Export failed.");
+      complain(error instanceof Error && error.message ? plainLoadWords(error.message) : "Export failed.");
       (pages === "custom" ? field : go).focus({ preventScroll: true });
     }
   };

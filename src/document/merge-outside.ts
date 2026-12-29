@@ -7,6 +7,7 @@
  * thing. Where both sides changed the same field to different values there is no safe answer, and
  * the merge gives null: the desk then asks him, as it always has.
  */
+import { higherCounters, sameNewTag, sameValue as same, settleNewNames, type SettledNames } from "./merge-names.ts";
 import type { PlotDocument } from "./model.ts";
 
 type Json = unknown;
@@ -17,10 +18,12 @@ class Clash extends Error {}
 let clashAt: string[] = [];
 export const lastClashAt = (): string => clashAt.join("/");
 
+/** The new things the last merge gave another name, because the other side had added one of that name. */
+let settled: SettledNames["changed"] = [];
+export const lastSettledNames = (): SettledNames["changed"] => settled;
+
 /** What the tab shows, not what the job is: the desk's own always wins, and never clashes. */
 const VIEW_KEYS = new Set(["selection", "lastOpenSheetId", "viewportViews", "scheduleView"]);
-
-const same = (a: Json, b: Json): boolean => a === b || JSON.stringify(a) === JSON.stringify(b);
 
 const isRecord = (value: Json): value is Record<string, Json> => typeof value === "object" && value !== null && !Array.isArray(value);
 
@@ -131,9 +134,11 @@ function mergeAt(base: Json, mine: Json, theirs: Json): Json {
  * The job with both the desk's edits and the outside edit in it, or null when the two changed the
  * same thing. `base` is the job as the desk last read or wrote it.
  */
-export function mergeOutsideEdit(base: PlotDocument, mine: PlotDocument, theirs: PlotDocument): PlotDocument | null {
+export function mergeOutsideEdit(base: PlotDocument, own: PlotDocument, theirs: PlotDocument): PlotDocument | null {
   clashAt = [];
+  settled = [];
   try {
+    const { document: mine, changed } = settleNewNames(base, own, theirs);
     const b = base as unknown as Record<string, Json>;
     const m = mine as unknown as Record<string, Json>;
     const t = theirs as unknown as Record<string, Json>;
@@ -151,9 +156,19 @@ export function mergeOutsideEdit(base: PlotDocument, mine: PlotDocument, theirs:
         out.project = { ...merged, updatedAt: stamp ?? merged.updatedAt };
         continue;
       }
+      if (key === "tagCounters" && !same(m[key], b[key]) && !same(t[key], b[key])) {
+        out[key] = higherCounters(m[key] as PlotDocument["tagCounters"], t[key] as PlotDocument["tagCounters"]);
+        continue;
+      }
       const value = merge(b[key], m[key], t[key], key);
       if (value !== undefined) out[key] = value;
     }
+    const twin = sameNewTag(base, mine, theirs, out as unknown as PlotDocument);
+    if (twin !== null) {
+      clashAt = ["devices", twin];
+      return null;
+    }
+    settled = changed;
     return out as unknown as PlotDocument;
   } catch (error) {
     if (error instanceof Clash) return null;

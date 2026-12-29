@@ -31,6 +31,8 @@ const opened = new WeakMap<File, Promise<{ file: File; note: string }>>();
 export function openDxfPlan(file: File): Promise<{ file: File; note: string }> {
   const made = opened.get(file) ?? convert(file);
   opened.set(file, made);
+  // A failure is not kept: the same file can work on the next try.
+  made.catch(() => opened.delete(file));
   return made;
 }
 

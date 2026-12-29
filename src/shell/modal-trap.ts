@@ -89,7 +89,7 @@ function trap(modal: HTMLElement): void {
   // the copy goes back where the dialog it replaces would have, not to
   // whatever had the focus when the copy came.
   const twin = [...traps.keys()].find((other) => other !== modal && other.className === modal.className);
-  const gone = lastReleased && lastReleased.name === modal.className && performance.now() - lastReleased.at < 250 ? lastReleased.homing : undefined;
+  const gone = lastReleased && lastReleased.name === modal.className && sweptAt - lastReleased.at < 250 ? lastReleased.homing : undefined;
   const carried = (twin ? homes.get(twin) : undefined) ?? gone;
   const home = carried ? carried.home : fromMenu ?? returnSpot(was.el);
   // Reached from the keyboard or a menu: the paint that shuts the dialog hands the keys to the desk, but he goes back where he was.
@@ -130,7 +130,14 @@ function trap(modal: HTMLElement): void {
   }
 }
 
+/**
+ * When this look over the page began. The 250 ms a copy has to follow its dialog count up to here: measuring the copy
+ * itself can take a slow computer longer than that, and the caret then went from Paper to the window's first field.
+ */
+let sweptAt = 0;
+
 function sweep(): void {
+  sweptAt = performance.now();
   for (const [modal, focusTrap] of traps) {
     if (!isShown(modal) || modal.getAttribute("aria-modal") !== "true") {
       const homing = homes.get(modal);
