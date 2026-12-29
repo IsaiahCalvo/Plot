@@ -109,7 +109,7 @@ import { selectionSheetId } from "./document/select.ts";
 import { takeDragHeld, takeFrameHold } from "./document/frame-keep.ts";
 import { reachOf, holdDelta, placedDeviceBox, shapePaintBox } from "./document/frame-hold.ts";
 import { jsonBody } from "./document/save-body.ts";
-import { openedRevision, blocksEdits, closed as guardClosed, configureSaveGuard, followTheirs, guardedRename, guardedSave, followLock, holdSaving, opened as guardOpened, openViewOnly, reportOpenError, takeOverToEdit, typingNotSaved } from "./shell/save-guard.ts";
+import { openedRevision, blocksEdits, closed as guardClosed, configureSaveGuard, followTheirs, guardedRename, guardedSave, followLock, holdSaving, PROJECT_GONE, opened as guardOpened, openViewOnly, reportOpenError, takeOverToEdit, typingNotSaved } from "./shell/save-guard.ts";
 import {
   applyBatchWithHistory,
   createHistory,
@@ -137,6 +137,7 @@ import {
   setPlainScale,
   saveState,
   setHostedSaveWord,
+  SAVED_HERE,
   sharedSaveWord,
   selection,
   selectItems as selectItemsSlot,
@@ -436,10 +437,10 @@ import { loadToolSettings, onToolSettingsChange, setToolSettings, toolSettings }
 import { plainLoadWords } from "./shell/load-failure.ts";
 import { takeOAuthIntent } from "./suite/oauth-intent.ts";
 import { deviceJobsImporter } from "./suite/device-jobs.ts";
-import { showExpiredLink, showOAuthReturnError, bindShareButtons, bindCopyButtons, bindSuiteLanding, createShareHtml, createShareLink, landingAccount, openShareFor, openSignIn, openConnectedAccounts, fillConnectedServices, resetCreateShare, landingRows, copyHere, putInProject, lastEditOwed, sendLastEdits, sendShared, signOutNow, startSuiteLanding, suiteAvailable, suiteDialogNow } from "./suite/suite-main.ts";
+import { showExpiredLink, showOAuthReturnError, bindShareButtons, bindCopyButtons, bindSuiteLanding, createShareHtml, createShareLink, landingAccount, openShareFor, openSignIn, openConnectedAccounts, fillConnectedServices, resetCreateShare, landingRows, copyHere, putInProject, lastEditOwed, notOnlineWhy, sendLastEdits, sendShared, signOutNow, startSuiteLanding, suiteAvailable, suiteDialogNow } from "./suite/suite-main.ts";
 import { plansAddress } from "./suite/plans.ts";
 import { createSuiteProject, deleteAccount as deleteSuiteAccount, downloadAccountData, onSuiteChange, refreshSuite, savePasswordAndName, saveProfileName, sendResetLink, suiteRpc, suiteSession, suiteState } from "./suite/suite-account.ts";
-import { plotFileKey, canEdit as canEditSuiteProject, viewsOnly } from "./suite/suite-jobs.ts";
+import { plotFileKey, canEdit as canEditSuiteProject, projectAccess, viewsOnly } from "./suite/suite-jobs.ts";
 import { openSendDialog, sendProblem } from "./suite/send-dialog.ts";
 import { openTransferTab, type TransferTab } from "./suite/transfer-tab.ts";
 import { downloadSuiteTransfer, uploadSuiteTransfer, readSuiteTransfer, transferUrl, downloadSurveyAsset, type CrossAppAsset, type TransferTarget } from "./suite/suite-transfer.ts";
@@ -12992,11 +12993,16 @@ function installHeaderAccount(): void {
   setHostedSaveWord(() => {
     if (!hostedPlot() || !state.document) return undefined;
     const link = state.document.project.suite;
-    if (!link) return "Saved on this device";
+    if (!link || projectAccess(suiteState(), link.projectId)?.state === "gone") return SAVED_HERE;
     const revision = openedRevision();
     const synced = revision !== null && suiteState().jobs.some((job) => job.id === link.jobId && job.revision === revision && job.fileKey === plotFileKey(link.jobId, revision));
-    if (suiteState().ready && !suiteState().email) return "Saved on this device";
-    return sharedSaveWord(synced, navigator.onLine && !suiteState().problem.startsWith("Offline"));
+    if (suiteState().ready && !suiteState().email) return SAVED_HERE;
+    if (!synced && notOnlineWhy(link.jobId)) return SAVED_HERE;
+    return sharedSaveWord(synced, navigator.onLine && !suiteState().problem);
+  }, () => {
+    const link = state.document?.project.suite;
+    if (!link || !suiteState().email) return null;
+    return projectAccess(suiteState(), link.projectId)?.state === "gone" ? PROJECT_GONE : notOnlineWhy(link.jobId);
   });
   setAccountSource(() => ({ viewOnly: openViewOnly(), available: suiteAvailable(), email: suiteState().email, firstName: suiteState().firstName ?? "", lastName: suiteState().lastName ?? "", userId: suiteState().userId, name: suiteState().name }));
   document.addEventListener("click", (event) => {
@@ -13932,6 +13938,8 @@ configureSaveGuard({
   retry: () => void persistOpen("Saved"),
   flush: () => persistChain,
   viewOnly: (document) => viewsOnly(suiteState(), document.project.suite?.projectId),
+  projectAccess: (document) => projectAccess(suiteState(), document.project.suite?.projectId),
+  signIn: openSignIn,
   freePlan: () => suiteState().tier?.toLowerCase() === "free" && !suiteState().walkthruPlan,
   seePlans: () => void window.open(plansAddress(), "_blank", "noopener"),
   reopen: (path) => openExisting(path),

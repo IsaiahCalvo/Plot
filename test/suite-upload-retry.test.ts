@@ -127,6 +127,19 @@ describe("shared job file upload timing", () => {
     await sendShared();
     expect(account.uploadJobFile).toHaveBeenCalledExactlyOnceWith(jobId, "r1", raw);
   });
+
+  // KAL-1016: he takes the big plan out again, and the smaller save never went up until a reload.
+  it("asks again for a later save of a job that was too big, and says why until then", async () => {
+    const problem = "The job file is over 200 MB, too big to keep online.";
+    account.uploadJobFile.mockResolvedValueOnce({ stored: false, stop: true, problem });
+    await sendShared();
+    expect(suiteMain.notOnlineWhy(jobId)).toBe(problem);
+    listSave("r2", "r1");
+    vi.setSystemTime(Date.now() + 6 * 60_000);
+    await sendShared();
+    expect(account.uploadJobFile).toHaveBeenLastCalledWith(jobId, "r2", raw);
+    expect(suiteMain.notOnlineWhy(jobId)).toBeNull();
+  });
 });
 
 // KAL-996: a designer who edited a shared job and closed Plot inside the wait left everyone else the older file until

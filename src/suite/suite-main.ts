@@ -43,10 +43,18 @@ let sending = false;
 const told = new Set<string>();
 /** Jobs whose send to Survey failed and was said, by path, with the job's name and the reason, so the note when it goes up names it and another job's failure can be said again (#883). */
 const sendFailedFor = new Map<string, { name: string; problem: string }>();
-/** KAL-581: when each job can next upload, and why uploads stopped this session. */
+/** KAL-581: when each job can next upload. */
 const nextUploadAt = new Map<string, number>();
-const noUpload = new Set<string>();
-let uploadsOff = false;
+/** The save of each job the file store refused, and why. A later save is asked again: it can be smaller. */
+const noUpload = new Map<string, { readonly revision: string; readonly problem: string }>();
+/** Why uploads stopped for every job this session. */
+let uploadsOff = "";
+
+/** Why this shared job's file isn't going online, for the save dot; null while it is on its way or there. */
+export function notOnlineWhy(jobId: string): string | null {
+  return noUpload.get(jobId)?.problem ?? (uploadsOff || null);
+}
+
 /**
  * KAL-996: between two sends of the job on screen, so a run of edits is a few files and not one each. A bigger file
  * waits longer. A job nobody is editing here (closed, or its tab hidden) sends its last save at once.
@@ -301,7 +309,7 @@ async function uploadFiles(local: readonly LocalJob[], now: boolean): Promise<vo
   fileWaiting = false;
   let soonest = Infinity;
   for (const file of filesToUpload(local, suite.jobs, suite.projects)) {
-    if (uploadsOff || noUpload.has(file.jobId)) continue;
+    if (uploadsOff || noUpload.get(file.jobId)?.revision === file.revision) continue;
     if (Date.now() < (retryUploadAt.get(file.jobId) ?? 0)) {
       fileWaiting = true;
       continue;
@@ -319,6 +327,7 @@ async function uploadFiles(local: readonly LocalJob[], now: boolean): Promise<vo
     const answer = await uploadJobFile(file.jobId, file.revision, text).finally(() => { uploading = false; });
     if (answer.stored) {
       retryUploadAt.delete(file.jobId);
+      noUpload.delete(file.jobId);
       nextUploadAt.set(file.jobId, Date.now() + uploadWait(answer.bytes ?? text.length));
       continue;
     }
@@ -328,8 +337,11 @@ async function uploadFiles(local: readonly LocalJob[], now: boolean): Promise<vo
     }
     if (answer.stop) {
       // "Full" and "not set up" hold for every job; the rest for this one.
-      if (/used up|isn't set up/.test(answer.problem)) uploadsOff = true;
-      else noUpload.add(file.jobId);
+      if (/used up|isn't set up/.test(answer.problem)) uploadsOff = answer.problem;
+      else {
+        noUpload.set(file.jobId, { revision: file.revision, problem: answer.problem });
+        nextUploadAt.set(file.jobId, Date.now() + uploadWait(text.length));
+      }
       // Not set up is no news to the designer: the job works as it always did.
       if (/isn't set up/.test(answer.problem)) continue;
     } else {
