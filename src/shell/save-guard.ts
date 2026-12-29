@@ -15,6 +15,7 @@ import { moveMarks } from "./home-marks.ts";
 import { parsePlotValue, type PlotDocument } from "../document/model.ts";
 import { jsonBody } from "../document/save-body.ts";
 import { saveState } from "./contracts.ts";
+import { placeWords } from "./desktop-words.ts";
 import { renderSaveStateHtml, saveDetailsShown, setSaveDetailsOpen } from "./title-bar.ts";
 import { jobLock } from "./job-lock.ts";
 import { hideBanner, pulseBanner, showBanner, showLockNote } from "./save-banner.ts";
@@ -163,7 +164,7 @@ function failed(why: string, document: PlotDocument): null {
     showBanner({
       kind: "failed",
       tone: "error",
-      text: `Not saved. ${why} Plot keeps your changes on this page and tries again${seconds > 0 ? ` in ${seconds} s` : " now"}. Keep this tab open.`,
+      text: placeWords(`Not saved. ${why} Plot keeps your changes on this page and tries again${seconds > 0 ? ` in ${seconds} s` : " now"}. Keep this tab open.`),
       actions: [{ label: "Retry now", primary: true, run: () => retryNow() }],
     });
   };

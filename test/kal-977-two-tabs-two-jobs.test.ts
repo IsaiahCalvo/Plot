@@ -107,6 +107,26 @@ describe("two tabs, a job in each", () => {
     expect([await nameOf("A/A.plt"), await nameOf("B/B.plt")]).toEqual(["A edit 3", "B edit 3"]);
   });
 
+  it("the small store full: this tab's own save is not taken for another tab's (KAL-1016)", async () => {
+    const shared = browser();
+    const tab = await openTab(shared, { "A/A.plt": newProjectDocument({ name: "A" }) });
+    const a = await tab("/api/plots/open", { path: "A/A.plt" });
+    const saved = await save(tab, "A", a.document as PlotDocument, a.revision);
+    const put = shared.localStorage.setItem;
+    shared.localStorage.setItem = () => {
+      throw new DOMException("full", "QuotaExceededError");
+    };
+    const next = await save(tab, "A", named(a.document as PlotDocument, "A two"), saved.revision);
+    await new Promise((done) => setTimeout(done, 40));
+    const third = await save(tab, "A", named(a.document as PlotDocument, "A three"), next.revision);
+    expect([third.code, third.error]).toEqual([undefined, undefined]);
+    await new Promise((done) => setTimeout(done, 40));
+    shared.localStorage.setItem = put;
+    const other = await openTab(shared, {});
+    const theirs = await other("/api/plots/open", { path: "A/A.plt" });
+    expect((theirs.document as PlotDocument).project.name).toBe("A three");
+  });
+
   it("a job this tab can't read, saved by a newer Plot, is still there after this tab saves", async () => {
     const shared = browser();
     const tab = await openTab(shared, { "A/A.plt": newProjectDocument({ name: "A" }), "B/B.plt": newProjectDocument({ name: "B" }) });

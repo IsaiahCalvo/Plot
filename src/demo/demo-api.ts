@@ -175,7 +175,8 @@ function readRevs(): Revs {
   if (unwritten || revsPending) return memoryRevs;
   try {
     const raw = localStorage.getItem(REVS_KEY) ?? "{}";
-    if (raw !== seenRevs) {
+    // An old one of ours that a full store would not take the new one over is not another tab's save.
+    if (raw !== seenRevs && raw !== refusedRevs) {
       // Another tab saved: read its store again before answering.
       seenRevs = raw;
       storedRevs = raw;
@@ -365,8 +366,10 @@ function putDown(): Promise<void> {
       try {
         localStorage.setItem(REVS_KEY, revs);
         storedRevs = revs;
+        refusedRevs = null;
       } catch {
         // Kept in memory.
+        refusedRevs = localStorageRevs();
       }
     }
     if (!unwritten && revsInFlight === 0) revsPending = false;
@@ -374,6 +377,16 @@ function putDown(): Promise<void> {
 }
 let revsGen = 0;
 let revsInFlight = 0;
+/** What the store still held when it would not take this tab's newest revisions. */
+let refusedRevs: string | null = null;
+
+function localStorageRevs(): string | null {
+  try {
+    return localStorage.getItem(REVS_KEY) ?? "{}";
+  } catch {
+    return null;
+  }
+}
 
 function nextRev(): string {
   return `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
@@ -733,7 +746,7 @@ async function handle(url: string, init?: RequestInit): Promise<Response> {
         }
         appTold = true;
         showSaveTrouble();
-        return json(507, { error: `${NO_ROOM} Delete jobs you no longer need, or free up space on this computer` });
+        return json(507, { error: `${NO_ROOM} ${MAKE_ROOM}` });
       }
     }
     return json(200, b.lean === true ? { path, revision } : { document, path, revision });
@@ -876,7 +889,7 @@ function showSaveTrouble(): void {
     return;
   }
   const words = failed.has("jobs")
-    ? `${NO_ROOM} Your latest changes stay while this tab is open. Delete jobs you no longer need, or free up space on this computer, then make any change to save again.`
+    ? `${NO_ROOM} Your latest changes stay while this tab is open. ${MAKE_ROOM}, then make any change to save again.`
     : "This browser has no room left for backup copies of your jobs. Your jobs still save; only the backups stopped. Delete jobs you no longer need, or free up space on this computer.";
   if (!banner) {
     banner = window.document.createElement("div");
@@ -895,6 +908,8 @@ function showSaveTrouble(): void {
 }
 
 const NO_ROOM = "This browser has no room left to save your jobs.";
+/** In a new tab: a job that isn't saved keeps him off Home, where jobs are deleted. */
+const MAKE_ROOM = "Open Plot in a new tab and delete jobs you no longer need, or free up space on this computer";
 
 function keepFailed(which: string): void {
   const jobs = which !== BACKUPS_KEY;

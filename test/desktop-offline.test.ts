@@ -27,6 +27,7 @@ describe("words in the desktop app", () => {
     expect(placeWords(words)).toBe(words);
     vi.stubGlobal("window", { kalvoeDesktop: { platform: "win32" } });
     expect(placeWords(words)).toBe("This computer has no room left to save your jobs. That job is not saved on this computer. Your latest changes stay while Plot is open.");
+    expect(placeWords("Open Plot in a new tab and delete jobs you no longer need, or free up space on this computer. Keep this tab open.")).toBe("Free up space on this computer. Keep Plot open.");
   });
 });
 

@@ -13923,6 +13923,11 @@ document.addEventListener("click", (event) => {
 bindLinksPanel();
 
 provideSlots();
+// The job saved after all, so the note that kept him in it goes with the banner it names.
+saveState.onChange(() => {
+  if (saveState.get() === "saved" && state.statusKind === "error" && state.status.startsWith("Resolve the save notice")) clearStatus();
+});
+
 configureSaveGuard({
   retry: () => void persistOpen("Saved"),
   flush: () => persistChain,

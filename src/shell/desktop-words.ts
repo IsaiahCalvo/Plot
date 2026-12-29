@@ -9,5 +9,8 @@ export function placeWords(words: string): string {
   return words
     .replaceAll("in this browser", "on this computer")
     .replaceAll("his browser", "his computer")
-    .replaceAll("while this tab is open", "while Plot is open");
+    .replaceAll("while this tab is open", "while Plot is open")
+    .replaceAll("Keep this tab open", "Keep Plot open")
+    // The desktop app has one window.
+    .replaceAll("Open Plot in a new tab and delete jobs you no longer need, or free up space", "Free up space");
 }
