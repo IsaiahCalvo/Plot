@@ -47,6 +47,11 @@ export type SuiteState = {
   readonly problem: string;
   /** The account's plan as Survey reads it (my_effective_tier: free, pro, enterprise…); null until read. */
   readonly tier?: string | null;
+  /**
+   * On Free here, but paying for Walkthru. Projects are shared by the three apps and Survey's row rules let
+   * this account make any number and invite people, so Plot must not ask it to upgrade first (KAL-1046).
+   */
+  readonly walkthruPlan?: boolean;
 };
 
 let client: SupabaseClient | null = null;
@@ -203,7 +208,7 @@ function showAccount(user: { id: string; email?: string; user_metadata?: Record<
   const named = { firstName: parts.first, lastName: parts.last, name: [parts.first, parts.last].filter(Boolean).join(" ") || null };
   if (id !== state.userId) {
     accountRevision++;
-    set({ ready: true, userId: id, email, projects: keptProjects(id), jobs: [], online: false, problem: "", tier: null, ...named });
+    set({ ready: true, userId: id, email, projects: keptProjects(id), jobs: [], online: false, problem: "", tier: null, walkthruPlan: false, ...named });
   } else if (!state.ready || email !== state.email || named.firstName !== (state.firstName ?? "") || named.lastName !== (state.lastName ?? "")) {
     set({ ready: true, email, ...named });
   }
@@ -591,8 +596,13 @@ export async function refreshSuite(): Promise<void> {
     // The plan for the account chip's "Up to date · Free" (Survey's my_effective_tier); a failed read keeps the last one.
     try {
       void Promise.resolve(suite().rpc("my_effective_tier")).then((tier) => {
-        if (current() && !tier?.error && typeof tier?.data === "string") set({ tier: tier.data });
-      }, () => undefined);
+        if (!current() || tier?.error || typeof tier?.data !== "string") return undefined;
+        set({ tier: tier.data });
+        if (tier.data !== "free") return undefined;
+        return Promise.resolve(suite().rpc("has_walkthru_paid_plan", { p_user_id: state.userId })).then((plan) => {
+          if (current() && !plan?.error && typeof plan?.data === "boolean") set({ walkthruPlan: plan.data });
+        });
+      }).catch(() => undefined);
     } catch {
       // No plan to show: the chip says Synced alone.
     }

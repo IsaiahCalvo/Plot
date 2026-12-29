@@ -13924,7 +13924,7 @@ configureSaveGuard({
   retry: () => void persistOpen("Saved"),
   flush: () => persistChain,
   viewOnly: (document) => viewsOnly(suiteState(), document.project.suite?.projectId),
-  freePlan: () => suiteState().tier?.toLowerCase() === "free",
+  freePlan: () => suiteState().tier?.toLowerCase() === "free" && !suiteState().walkthruPlan,
   seePlans: () => void window.open(plansAddress(), "_blank", "noopener"),
   reopen: (path) => openExisting(path),
   refreshPlots: () => refreshAllPlots({ quiet: true }),

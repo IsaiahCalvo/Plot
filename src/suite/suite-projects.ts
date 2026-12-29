@@ -66,7 +66,7 @@ const FREE_PROJECTS = 1;
 /** Survey's words when the plan has no room for one more project, or null. Archived ones count, as there. */
 export async function projectLimitWords(): Promise<string | null> {
   const tier = String(suiteState().tier || "free").toLowerCase();
-  if (tier !== "free") return null;
+  if (tier !== "free" || suiteState().walkthruPlan) return null;
   const { count, error } = await suiteClient().from("projects").select("id", { count: "exact", head: true }).eq("user_id", me());
   if (error) throw error;
   if ((count ?? 0) < FREE_PROJECTS) return null;
@@ -214,7 +214,7 @@ export function projectTeamFrom(detail: Pick<ProjectDetail, "ownerId" | "created
   };
 }
 
-export const canInvitePlan = (): boolean => ["pro", "enterprise", "developer"].includes(String(suiteState().tier ?? "").toLowerCase());
+export const canInvitePlan = (): boolean => Boolean(suiteState().walkthruPlan) || ["pro", "enterprise", "developer"].includes(String(suiteState().tier ?? "").toLowerCase());
 
 /** Where an invite opens: Survey's page, the one place that takes an invite. */
 export function inviteLink(token: string, nightly = false): string {

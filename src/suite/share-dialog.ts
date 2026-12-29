@@ -303,7 +303,7 @@ export function inviteBodyHtml(blocked: string): string {
 function showInviteDialog(project: SuiteProject, access: ProjectAccess | null, onClose: () => void): void {
   const inside = new Set((access?.people ?? []).map((person) => person.email.toLowerCase()));
   const invited = new Set((access?.invites ?? []).map((each) => each.email).filter(Boolean));
-  const blocked = inviteBlocked(suiteState().tier);
+  const blocked = suiteState().walkthruPlan ? "" : inviteBlocked(suiteState().tier);
   const dialog = openHomeDialog({
     eyebrow: "Share project",
     title: project.name,
