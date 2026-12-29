@@ -508,3 +508,31 @@ body > .sheet-drag-ghost .sl-row {
 :is(#app, body) .te-row.is-lifted td:last-child {
   border-radius: 0 var(--drag-lift-radius) var(--drag-lift-radius) 0;
 }
+
+/* Windows contrast themes paint every background and every word in the system's own colors. The paper is what
+   prints, so it keeps its own (it came out half black: the title block, the notes, a Device's tag bubble), and
+   a chosen tab, row or tool, known by its fill alone, takes the system's chosen color as an outline (KAL-1016). */
+@media (forced-colors: active) {
+  :is(.paper, .ws-paper, .home-preview-page, .sl-pic, .tile-fig, [style*="--swatch"], [style*="--cp-color"], [style*="background:"]) {
+    forced-color-adjust: none;
+  }
+
+  :is(#app, body) :is([aria-pressed="true"], [aria-selected="true"], [aria-checked="true"], [aria-current]:not([aria-current="false"])):not(.paper *) {
+    outline: 2px solid Highlight;
+    outline-offset: -2px;
+  }
+
+  /* A menu, a card or a window stood out by its shadow, which these themes drop. */
+  :is(#app, body) :is(.popover, .dialog, [role="menu"], [role="dialog"], .cl-list, .view-card, .toast):not(.left-panel, .props-panel, .dock-slot *) {
+    outline: 1px solid CanvasText;
+  }
+
+  /* The slider's track is a background too. */
+  input[type="range"] {
+    forced-color-adjust: none;
+  }
+
+  :is(#app, body) :focus-visible {
+    outline: 3px solid Highlight;
+  }
+}
