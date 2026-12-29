@@ -154,6 +154,33 @@ function readJob(value: unknown): PlotDocument {
   return parsePlotValue(value);
 }
 
+/**
+ * Jobs read and checked, their pages not laid out by today's rules yet. Home needs only their names, and the pages of
+ * every job here were worked out before it showed: 200 to 500 ms for each 24-page job (KAL-1016).
+ */
+const unlaid = new WeakSet<PlotDocument>();
+
+function readForHome(value: unknown): PlotDocument {
+  const id = missingBlob(value);
+  if (id) throw new Error(`Missing stored plan blob: ${id}`);
+  const document = parsePlotValue(value, false, "not-yet");
+  unlaid.add(document);
+  return document;
+}
+
+/** The job to open, download or share, its pages laid out. One that can't be goes to the jobs that won't open. */
+function jobToOpen(store: Store, path: string): PlotDocument | undefined {
+  const document = store[path];
+  if (!document || !unlaid.has(document)) return document;
+  try {
+    return (store[path] = parsePlotValue(document));
+  } catch {
+    unreadable[path] = document;
+    delete store[path];
+    return undefined;
+  }
+}
+
 /** A job here that won't open: why, in words, and its newest backup that does open. Null when there is no such job. */
 function unopenable(path: string): { reason: string; backup: { file: string; savedAt: string } | null } | null {
   if (!Object.hasOwn(unreadable, path)) return null;
@@ -311,7 +338,7 @@ async function takeOtherTabsSaves(): Promise<void> {
     unreadable = {};
     for (const [path, document] of Object.entries(store)) {
       try {
-        store[path] = readJob(document);
+        store[path] = readForHome(document);
       } catch {
         unreadable[path] = document;
         delete store[path];
@@ -438,7 +465,7 @@ function load(): Store {
   // brings up an old .plt, so a new field (Typicals, Cable Types) is never missing.
   for (const [path, document] of Object.entries(memory)) {
     try {
-      memory[path] = readJob(document);
+      memory[path] = readForHome(document);
     } catch {
       unreadable[path] = document;
       delete memory[path];
@@ -446,7 +473,7 @@ function load(): Store {
   }
   // The samples go in on the first visit only, so a renamed or changed sample stays as he left it.
   if (fresh) {
-    for (const [path, seed] of Object.entries(options.seeds)) memory[path] ??= parsePlotValue(seed);
+    for (const [path, seed] of Object.entries(options.seeds)) memory[path] ??= readForHome(seed);
   } else {
     takeNewSeeds(memory);
   }
@@ -464,10 +491,12 @@ function takeNewSeeds(store: Store): void {
       const folder = path.split("/")[0]!;
       let name = `${folder} (${edition.keepOldAs})`;
       for (let n = 2; Object.keys(store).some((p) => p.split("/")[0] === name); n += 1) name = `${folder} (${edition.keepOldAs} ${n})`;
-      store[`${name}/${name}.plt`] = { ...old, project: { ...old.project, name } };
+      const kept = { ...old, project: { ...old.project, name } };
+      if (unlaid.has(old)) unlaid.add(kept);
+      store[`${name}/${name}.plt`] = kept;
       changed.add(`${name}/${name}.plt`);
     }
-    store[path] = parsePlotValue(seed);
+    store[path] = readForHome(seed);
     changed.add(path);
   }
   persist(store);
@@ -686,7 +715,7 @@ async function handle(url: string, init?: RequestInit): Promise<Response> {
     const input = await body(init);
     if (typeof input.path !== "string" || !/\.plt$/i.test(input.path)) return json(400, { error: "Plot needs a PLT file." });
     const path = input.path;
-    const document = load()[path];
+    const document = jobToOpen(load(), path);
     if (!document) return json(404, { error: "That job is not saved in this browser." });
     if (url.endsWith("/raw")) {
       return new Response(serializePlot(document), { headers: { "Content-Type": "application/octet-stream" } });
@@ -734,7 +763,8 @@ async function handle(url: string, init?: RequestInit): Promise<Response> {
   }
   if (method === "POST" && url === "/api/plots/save") {
     const b = await body(init);
-    const document = parsePlotValue(b.document);
+    // A lean save is the desk's own job, laid out: the desk keeps what it has and only asks for the save.
+    const document = parsePlotValue(b.document, false, b.lean === true && b.fromShared !== true ? "as-they-are" : "work-out");
     const jobFolder = String(b.jobFolder ?? JOB()).trim() || JOB();
     const named = typeof b.fileName === "string" && b.fileName.trim() !== "";
     const fileName = named ? String(b.fileName).trim() : fileNameFor(document.project.name);
@@ -770,7 +800,7 @@ async function handle(url: string, init?: RequestInit): Promise<Response> {
   }
   if (method === "POST" && url === "/api/plots/open") {
     const b = await body(init);
-    const document = store[String(b.path)];
+    const document = jobToOpen(store, String(b.path));
     const revision = readRevs()[String(b.path)] ?? "seed";
     const bad = document ? null : unopenable(String(b.path));
     if (bad) return json(422, { error: bad.reason, code: "damaged", backup: bad.backup });

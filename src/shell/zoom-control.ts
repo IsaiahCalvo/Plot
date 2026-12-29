@@ -291,8 +291,13 @@ export function refreshZoomReadout(root: ParentNode = document): void {
   root.querySelectorAll<HTMLElement>("[data-zoom-in]").forEach((word) => {
     if (word.hidden === inView) word.hidden = !inView;
   });
+  const percent = zoomPercent();
   root.querySelectorAll<HTMLElement>("[data-zoom-value]").forEach((value) => {
-    value.textContent = zoomPercent();
+    if (value.textContent === percent) return;
+    // Into the words that stand there: a new text node in the bars makes the browser look at every :has() rule
+    // again, 9 ms on each frame of a pan (KAL-1016).
+    if (value.childNodes.length === 1 && value.firstChild instanceof Text) value.firstChild.data = percent;
+    else value.textContent = percent;
   });
 }
 

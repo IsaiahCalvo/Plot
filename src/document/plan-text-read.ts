@@ -1,6 +1,7 @@
 import { isLayerHidden } from "./layers.ts";
 import { planTextBoxes, type PlanPageView, type PlanTextBox, type PlanTextItem } from "./plan-text.ts";
 import { inkWordBoxes, type InkBox, type InkPicture } from "./plan-ink-words.ts";
+import { isLoadFailure, whenPartsMayLoad } from "../shell/load-failure.ts";
 import type { Sheet } from "./sheet.ts";
 import { decodeUnderlayBytes, type Underlay } from "./underlay.ts";
 
@@ -86,7 +87,11 @@ function pageOf(underlay: Underlay): Promise<PageText | null> {
   const key = sourceKey(underlay);
   let found = pages.get(key);
   if (!found) {
-    found = readPage(underlay).catch(() => null);
+    found = readPage(underlay).catch((error: unknown) => {
+      // The reader itself didn't load: these words are asked for again later, not taken as none for good.
+      if (isLoadFailure(error instanceof Error ? error.message : String(error))) whenPartsMayLoad(() => { pages.delete(key); settled.delete(key); });
+      return null;
+    });
     pages.set(key, found);
     void found.then((page) => {
       settled.set(key, page);
