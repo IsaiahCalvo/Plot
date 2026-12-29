@@ -1,5 +1,5 @@
 import { knownDraw, withKnown } from "./part-ratings-known.ts";
-import { wattsText } from "./systems/tap-text.ts";
+import { tapWords, wattsText } from "./systems/tap-text.ts";
 import type { PartKind, PartSpec } from "./typical-gen/types.ts";
 
 /**
@@ -191,11 +191,6 @@ export function tapList(text: string): number[] | null {
   if (watts.length === 0 || watts.some((w) => w === null || w > 1000)) return null;
   return [...new Set(watts as number[])].sort((a, b) => b - a);
 }
-
-const FRACTIONS: Readonly<Record<string, string>> = { "0.5": "1/2", "0.25": "1/4", "0.125": "1/8" };
-
-/** 0.5 -> "1/2", 0.25 -> "1/4", 0.125 -> "1/8", as Bogen's taps read; others plain. */
-export const tapWords = (w: number): string => FRACTIONS[String(w)] ?? String(Math.round(w * 100) / 100);
 
 /** The one written form: "15, 7.5, 3.8". Null when it is not a list of watts. */
 export function tapsText(text: string): string | null {

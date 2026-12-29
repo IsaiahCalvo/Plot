@@ -1,9 +1,7 @@
 import { plainZone } from "../zone-words.ts";
 import { isDcSignalTypical } from "../dc-signal.ts";
 import { deviceField, NO_HOME_CLOSET, type Device } from "../device.ts";
-import { wattsText } from "./tap-text.ts";
-
-import { tapWords } from "../part-ratings.ts";
+import { tapWords, wattsText } from "./tap-text.ts";
 
 export { tapWords, wattsText };
 import { isOffJob, isWork } from "../device-status.ts";

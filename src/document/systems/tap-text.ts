@@ -12,6 +12,11 @@ export function wattsText(text: string): number | null {
   return Number.isFinite(w) && w > 0 ? w : null;
 }
 
+const FRACTIONS: Readonly<Record<string, string>> = { "0.5": "1/2", "0.25": "1/4", "0.125": "1/8" };
+
+/** 0.5 -> "1/2", 0.25 -> "1/4", 0.125 -> "1/8", as Bogen's taps read; others plain. */
+export const tapWords = (w: number): string => FRACTIONS[String(w)] ?? String(Math.round(w * 100) / 100);
+
 /** Why a typed Tap can't be used, or null. Blank follows the speaker's Typical. */
 export function tapProblem(value: string): string | null {
   if (value.trim() === "" || wattsText(value) !== null) return null;

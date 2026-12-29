@@ -7,10 +7,10 @@ import type { TypicalSpec } from "./typical-gen/types.ts";
 import { typicalWiring } from "./typical-gen-input.ts";
 import { keyNumbers } from "./typical-gen/parts.ts";
 import type { Typical } from "./typicals.ts";
-import { tapList, tapWords } from "./part-ratings.ts";
+import { tapList } from "./part-ratings.ts";
 import { withKnown } from "./part-ratings-known.ts";
 import { sameTap } from "./systems/speaker-taps.ts";
-import { wattsText } from "./systems/tap-text.ts";
+import { tapWords, wattsText } from "./systems/tap-text.ts";
 import { withAmpModelWords } from "./systems/amp-words.ts";
 import { isVolumeControl, pagingZones, tapLineV, zoneKey, zoneLineV } from "./systems/paging-zones.ts";
 
