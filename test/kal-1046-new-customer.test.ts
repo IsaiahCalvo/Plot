@@ -67,3 +67,34 @@ describe("Send opens the other app in a new tab", () => {
     expect(open).toHaveBeenCalledWith("https://walkthru.example/x", "_blank", "noopener");
   });
 });
+
+describe("the view-only banner", () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  // An Editor invite accepted on Free is a Viewer until they have Pro: "ask its owner" would send them the wrong way.
+  it("names the plan and shows the way to it on a Free account, also when the plan is read after the job opens", async () => {
+    const guard = await import("../src/shell/save-guard.ts");
+    const banner = await import("../src/shell/save-banner.ts");
+    const shown = vi.spyOn(banner, "showBanner").mockImplementation(() => undefined);
+    vi.stubGlobal("window", Object.assign(new EventTarget(), { setInterval: vi.fn(), clearInterval, clearTimeout, setTimeout }));
+    vi.stubGlobal("document", Object.assign(new EventTarget(), { querySelectorAll: () => [], querySelector: () => null }));
+    let free = false;
+    const seePlans = vi.fn();
+    const job = createProject({ name: "School" });
+    guard.configureSaveGuard({
+      retry: vi.fn(), flush: async () => {}, reopen: async () => {}, adopt: vi.fn(), toast: vi.fn(),
+      current: () => ({ document: job, path: "school.plt" }) as never,
+      viewOnly: () => true, freePlan: () => free, seePlans,
+    });
+    guard.opened("school.plt", "1", job);
+    expect(shown.mock.lastCall?.[0]).toMatchObject({ kind: "viewing", text: guard.VIEW_ONLY_WORDS, actions: [] });
+    free = true;
+    guard.followLock();
+    const last = shown.mock.lastCall?.[0];
+    expect(last?.text).toBe("You can view this job, but not change it. To edit it, you need an Editor role and a Pro plan.");
+    expect(last?.actions.map((action) => action.label)).toEqual(["See plans"]);
+    last?.actions[0]?.run();
+    expect(seePlans).toHaveBeenCalledOnce();
+    guard.closed();
+  });
+});

@@ -42,6 +42,10 @@ type Deps = {
   toast(message: string, kind?: "ok" | "error"): void;
   /** This person may look at the shared job, not change it (their role in its Project). */
   viewOnly?(document: PlotDocument): boolean;
+  /** True on a Free account, where a Viewer may hold an Editor invite that only a plan turns on. */
+  freePlan?(): boolean;
+  /** Open the page where a plan is bought. */
+  seePlans?(): void;
   /** Take an edit made outside the desk (the `plot` command line) as one undo step here. */
   follow?(document: PlotDocument, label: string): void;
   /**
@@ -56,6 +60,8 @@ type Mode = "editor" | "readonly" | "conflict";
 let deps: Deps | null = null;
 /** Why a Viewer's job takes no change, and what to do about it. */
 export const VIEW_ONLY_WORDS = "You can view this job, but not change it. To edit it, ask its owner to make you an Editor.";
+/** On Free, being made an Editor isn't enough: the role waits for a plan. */
+export const VIEW_ONLY_FREE_WORDS = "You can view this job, but not change it. To edit it, you need an Editor role and a Pro plan.";
 
 let excelKeptTold = false;
 let mode: Mode = "editor";
@@ -380,6 +386,8 @@ export function opened(path: string, rev: string | null, document: PlotDocument 
 let locked: DocLock | null = null;
 /** The open job is shared with this person as a Viewer: a change here would never reach the team, so it takes none. */
 let viewing = false;
+/** The view-only banner names a plan too (the account's plan can arrive after the job has opened). */
+let viewingFree = false;
 
 export function openViewOnly(): boolean {
   return viewing;
@@ -391,7 +399,8 @@ export function followLock(): void {
   const project = shown?.project;
   const next = openPath && project ? lockOf(lockId(project)) : null;
   const view = Boolean(openPath && shown && deps?.viewOnly?.(shown));
-  if (JSON.stringify(next) === JSON.stringify(locked) && view === viewing) return;
+  const free = view && Boolean(deps?.freePlan?.());
+  if (JSON.stringify(next) === JSON.stringify(locked) && view === viewing && free === viewingFree) return;
   // What he had changed before the lock came is his: it goes to the file first.
   if ((next || view) && !locked && !viewing && saveState.get() !== "saved" && mode === "editor") {
     const path = openPath;
@@ -400,13 +409,17 @@ export function followLock(): void {
   }
   locked = next;
   viewing = view;
+  viewingFree = free;
   if (mode !== "editor") return;
   if (locked) {
     saveState.set("readonly");
     showLockNote(locked);
   } else if (viewing) {
     saveState.set("readonly");
-    showBanner({ kind: "viewing", tone: "info", text: VIEW_ONLY_WORDS, actions: [] });
+    showBanner({
+      kind: "viewing", tone: "info", text: free ? VIEW_ONLY_FREE_WORDS : VIEW_ONLY_WORDS,
+      actions: free ? [{ label: "See plans", run: () => deps?.seePlans?.() }] : [],
+    });
   } else {
     hideBanner("locked");
     hideBanner("viewing");
