@@ -324,13 +324,13 @@ export function askPlaceAtScale(input: { printed: string; target: string; cad?: 
  * The file he picked, ready to place: the page he chose, and whether the old
  * scale stays. Null when he canceled one of the questions.
  */
-export async function prepareUnderlay(file: File, current: Underlay | null, view?: { w: number; h: number }, paper: "half" | "arch-d" = "half", cad = false, busy: (words: "Reading" | "Placing" | null) => void = () => undefined): Promise<PlaceUnderlayInput | null> {
+export async function prepareUnderlay(file: File, current: Underlay | null, view?: { w: number; h: number }, paper: "half" | "arch-d" = "half", cad = false, busy: (words: "Reading" | "Placing" | null) => void = () => undefined, pickedName = ""): Promise<PlaceUnderlayInput | null> {
   let source = await inspectUnderlayFile(file);
   pickedTitle = null;
   if ((source.pageCount ?? 1) > 1) {
     const bytes = new Uint8Array(await file.arrayBuffer());
     busy(null);
-    const page = await pickPdfPage({ bytes, fileName: source.fileName, pageCount: source.pageCount ?? 1 });
+    const page = await pickPdfPage({ bytes, fileName: pickedName || source.fileName, pageCount: source.pageCount ?? 1 });
     if (page === null) return null;
     busy("Reading");
     if (page !== source.page) {

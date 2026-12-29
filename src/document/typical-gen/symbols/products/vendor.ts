@@ -141,7 +141,7 @@ export async function fetchVendorArt(fetcher: typeof fetch = fetch): Promise<num
     status = { looks: 0, why: "Plot's local server did not send the makers' art." };
     return 0;
   }
-  const body = (await res.json()) as { dir?: string | null; bundles?: unknown[]; errors?: string[] };
+  const body = (await res.json()) as { dir?: string | null; bundles?: unknown[]; errors?: string[]; leftOut?: boolean };
   let n = 0;
   const bad: string[] = [...(body.errors ?? [])];
   for (const b of body.bundles ?? []) {
@@ -153,7 +153,9 @@ export async function fetchVendorArt(fetcher: typeof fetch = fetch): Promise<num
   }
   status = {
     looks: n,
-    why: n > 0 ? ""
+    // plot.kalvoe.com leaves the makers' art out on purpose. Its Network Details page told every customer to set a
+    // folder on a server they don't have (KAL-1016): there is nothing for them to do, so nothing is said.
+    why: n > 0 || body.leftOut ? ""
       : !body.dir ? "Plot found no makers' art folder, so racks and devices show plain faces. Put the art in Plot's vendor-art folder, or set PLOT_VENDOR_ART to the art folder, and restart Plot."
       : bad.length ? `The makers' art in ${body.dir} did not load (${bad[0]}), so racks and devices show plain faces.`
       : `The makers' art folder ${body.dir} holds no art, so racks and devices show plain faces.`,

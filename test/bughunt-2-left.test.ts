@@ -1,5 +1,6 @@
 import { PAGING_CABINET } from "../src/document/gear-model/school-heads.ts";
 import { describe, expect, it } from "vitest";
+import { cableRunsOf } from "../src/document/set-schedules/cable.ts";
 import { applyAction, type PlotAction, type PlotDocument } from "../src/document/model.ts";
 import { newProjectDocument } from "../src/document/new-project.ts";
 import { buildRiserModel } from "../src/document/riser/riser-model.ts";
@@ -82,7 +83,9 @@ describe("speaker lines run to the AMP that feeds their zone (finding 13)", () =
     // The two IDF 2 speakers come to the MDF. The head end's own 70 V lines are its speakers' lines, never counted twice (bughunt 19).
     // They loop on their zone's line, so one line comes into the MDF for the zone (look pass 11, Fort Lee G01:
     // the wall counted one U1 per speaker where the riser and the Bill of Materials count one per zone).
-    expect(u1(doc)).toEqual({ MDF: 1, "IDF 2": 0 });
+    // The zone is on two floors, so it brings a line into each: the riser and the Cable Schedule say two (KAL-1016).
+    expect(u1(doc)).toEqual({ MDF: 2, "IDF 2": 0 });
+    expect(cableRunsOf(doc as never).filter((r) => r.code === "U1" && r.to.startsWith("AMP-1-01"))).toHaveLength(2);
     const head = wallFieldPlan(doc).gear[0]!.wall.find((i) => i.id === PAGING_CABINET.id)!;
     expect(head.description).toContain("with amplifier AMP-1-01 (NQ-A4060-G2) in its spare space");
     const fed = new Set(doc.devices.filter((d) => d.fields?.zone && d.name.startsWith("SPK")).map((d) => d.name));

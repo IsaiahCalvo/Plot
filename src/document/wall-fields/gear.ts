@@ -9,6 +9,7 @@ import { devicesNamedLoosely } from "../device-index.ts";
 import { floorLabel } from "../floor-label.ts";
 import { findBlock, deviceField, type Device } from "../device.ts";
 import { isAmplifier, pagingZones, zoneLine } from "../systems/paging-zones.ts";
+import { lineParts } from "../set-schedules/paging-loop.ts";
 import type { Typical } from "../typicals.ts";
 import { findGear, GEAR, type Equipment } from "./catalog.ts";
 import { closetsOf, homeRunsOf, isSwitchDevice, modelClosetText, type Closet, type WallFieldHost } from "./closets.ts";
@@ -58,21 +59,22 @@ export type Landing = {
   readonly looped?: true;
 };
 
-const loopedKept = new WeakMap<object, { typicals: unknown; ids: ReadonlySet<string> }>();
+const loopedKept = new WeakMap<object, { typicals: unknown; sections: unknown; ids: ReadonlySet<string> }>();
 
 /**
  * The speakers a 70 V line reaches after its first one (systems/paging-zones.ts, `zoneLine`). The Cable Schedule,
  * the riser and the Bill of Materials run one cable home per zone; the wall counted one per speaker (Fort Lee
- * G01, look pass 11: "(6) U1" and "Runs 6" for two looped lines).
+ * G01, look pass 11: "(6) U1" and "Runs 6" for two looped lines). A zone on two floors brings one line into each,
+ * as those three count it (lineParts): the wall said one run where they said two (KAL-1016).
  */
 function loopedSpeakers(host: WallFieldHost): ReadonlySet<string> {
   const known = loopedKept.get(host.devices);
-  if (known && known.typicals === host.typicals) return known.ids;
+  if (known && known.typicals === host.typicals && known.sections === host.sections) return known.ids;
   const ids = new Set<string>();
   for (const zone of pagingZones(host as unknown as Parameters<typeof pagingZones>[0])) {
-    if (zone.amp) for (const device of zoneLine(zone).slice(1)) ids.add(device.id);
+    if (zone.amp) for (const part of lineParts(host as never, zoneLine(zone))) for (const device of part.slice(1)) ids.add(device.id);
   }
-  loopedKept.set(host.devices, { typicals: host.typicals, ids });
+  loopedKept.set(host.devices, { typicals: host.typicals, sections: host.sections, ids });
   return ids;
 }
 
@@ -371,6 +373,8 @@ export function closetGear(host: WallFieldHost, closet: Closet, _closetCount: nu
   const runs = new Map<string, number>();
   const doors: Device[] = [], cat6: Device[] = [], reusedData: Device[] = [], coaxData: Device[] = [], cat6a: Device[] = [], paging: Device[] = [], alarm: Device[] = [];
   let fiber = false, nvr = false, nvrNew = false;
+  /** Head ends whose Typical sends their uplink to the owner's switch (V17). */
+  const uplinks: { device: Device; code: string; count: number }[] = [];
   // Where each alarm Device's own run starts: a zone on an expander out in the building, or an expander
   // chained off the one before it, never reaches this closet (Mountainside gap 16).
   const alarmFrom = new Map(closet.field.some((device) => typicalOf(host, device)?.kind === "alarm") ? intrusionPoints(host as never).map((p) => [p.device.id, p.from] as const) : []);
@@ -420,6 +424,7 @@ export function closetGear(host: WallFieldHost, closet: Closet, _closetCount: nu
       } else if (isCat6 && othersNetwork(host, device, run.code)) {
         // A head end's uplink the Typical sends to the owner's switch (V17: "To Network Switch (By Others)")
         // lands on no EDC port: a paging-only closet gets no rack, switch, patch panel or UPS for it (Fort Lee gap 5).
+        uplinks.push({ device, code: run.code, count: run.count });
         continue;
       } else if (isCat6) {
         // An amplifier's CAT6 lands on the paging head end's own TL-SG1016PE, not a rack switch port (CLI-E2E-2).
@@ -601,6 +606,14 @@ export function closetGear(host: WallFieldHost, closet: Closet, _closetCount: nu
   // gap 12: Yonkers Community School 35, new construction, spec 1.01 b has the owner furnish the devices).
   const ownersNew = (panelWordsTheirs || (closet.setting.network === "others" && jobOwnerFurnishes(host as never))) && closet.setting.wall !== "existing" && closet.setting.rack !== "existing";
   const ownerRecords = ownerRecordsCameras(host);
+  // The closet draws a switch for its other drops, and the Patching Schedule lands the head end on it: it takes a port
+  // there as an access panel does, from the wall beside the rack, so it is no incoming cable. The wall counted 10 on
+  // the switch where the Patching Schedule and the network diagram said 11 (KAL-1016).
+  if (cat6.length + cat6a.length + reusedData.length > 0) for (const uplink of uplinks) {
+    if (![...switchNames, ...(firstSwitchName ? [firstSwitchName] : [])].some((name) => name.toUpperCase() === uplink.device.patch.switch.trim().toUpperCase())) continue;
+    own.push({ tag: uplink.device.name, deviceId: uplink.device.id });
+    if (wall.some((g) => g.deviceId === uplink.device.id)) runs.set(uplink.code, (runs.get(uplink.code) ?? 0) - uplink.count);
+  }
   const net = rackFor({ closet, ...(ownersNew ? { ownersNew: true } : {}), cat6, ...(camerasOnly ? { camerasOnly: true } : {}), reused: reusedData, cat6a, own, switches, switchNames, ...(firstSwitchName ? { firstSwitchName } : {}), nvr: rackNvr, ...(ownerRecords ? { nvrTheirs: true } : nvrNew ? { nvrOurs: true } : {}), fiber: fiber || newFiberBackbone(host, closet.key), byOthers: closet.setting.network === "others", ...(ownersPanels ? { ownersPanels: true } : {}), ...(panelWordsTheirs ? { ownersRack: true } : {}), ...(cablingByOthers(host, [...cat6, ...cat6a]) ? { cablingByOthers: true } : {}), ...(ownInjector.length ? { poePlusPlus: ownInjector.length } : {}), choice: closet.setting.rack ?? "auto", switchMaker: closet.setting.switchMaker ?? "aruba", ...(nvrTag ? { nvrTag } : {}), ...(nvrMakers.length ? { nvrMakers } : {}), ...(nvrTag && host.devices.some((d) => eagleEyeCamera(host, d)) ? { eagleEye: true } : {}), edits, hidden, taken: new Set(wall.map((g) => g.tag)), rackNumber: Math.max(1, all.filter((c) => c.floor === closet.floor).findIndex((c) => c.key === closet.key) + 1) });
   // No rack (job 63 gap 3: a small shelter closet with one switch on the wall): the rack's gear hangs on the
   // plywood instead, and the rack frame, its cable managers and its PDU are not drawn or bought.

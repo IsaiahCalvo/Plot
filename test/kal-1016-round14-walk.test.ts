@@ -159,4 +159,69 @@ describe("KAL-1016: views, the Highlighter and the first press", () => {
     await expect.poll(places, { timeout: 5_000 }).not.toBe(drawn);
     await page.context().close();
   }, 120_000);
+
+  it("keeps the words of a field that a new tool takes off the panel, with no error", async () => {
+    const page = await open();
+    const errors: string[] = [];
+    page.on("pageerror", (error) => errors.push(error.message));
+    const arm = (tool: string) => page.evaluate((id) => document.querySelector<HTMLElement>(`[data-desk-tool="${id}"]`)!.click(), tool);
+    const frame = (await page.locator("[data-desk]").first().boundingBox())!;
+    const at: [number, number] = [frame.x + frame.width * 0.35, frame.y + frame.height * 0.35];
+    for (const field of ["Subject", "Note"]) {
+      await arm("rectangle");
+      await drag(page, at, [at[0] + 90, at[1] + 50]);
+      // The field goes while he is still in it: the browser closes it in the middle of the paint, and it saves there.
+      await page.getByLabel(field, { exact: true }).filter({ visible: true }).first().fill(`Kept ${field}`);
+      await arm("pen");
+      await page.waitForTimeout(500);
+      expect(errors, field).toEqual([]);
+      expect(await page.getByLabel(field, { exact: true }).filter({ visible: true }).count(), `${field} left the panel`).toBe(0);
+      expect(await page.evaluate(() => document.activeElement?.getAttribute("type")), "no slider took the keys").not.toBe("range");
+    }
+    await page.waitForTimeout(1500);
+    const saved = JSON.stringify(readJob(file));
+    expect(saved).toContain("Kept Subject");
+    expect(saved).toContain("Kept Note");
+    await page.context().close();
+  }, 120_000);
+
+  it("keeps a page name still being typed when a paint takes its box away, with no error", async () => {
+    const page = await open();
+    const errors: string[] = [];
+    page.on("pageerror", (error) => errors.push(error.message));
+    await page.locator("[data-sheet-tab]:visible").first().click();
+    await page.keyboard.press("F2");
+    await page.locator(".sheet-tab-rename").fill("First page name");
+    await page.keyboard.press("Enter");
+    await expect.poll(() => JSON.stringify(readJob(file)), { timeout: 6_000 }).toContain("First page name");
+    await page.keyboard.press("F2");
+    await page.locator(".sheet-tab-rename").fill("Kept page name");
+    // Pressed by script, so nothing closes the box before the paint does: a coworker's change does the same.
+    await page.evaluate(() => document.querySelector<HTMLElement>('[data-history="undo"]')!.click());
+    await expect.poll(() => JSON.stringify(readJob(file)), { timeout: 6_000 }).toContain("Kept page name");
+    expect(errors).toEqual([]);
+    expect(await page.locator(".sheet-tab-rename").count()).toBe(0);
+    await page.context().close();
+  }, 120_000);
+
+  it("a tool or Undo clicked with no press before it, as VoiceOver does, places the words still being typed", async () => {
+    const page = await open();
+    const click = (what: string) => page.evaluate((q) => document.querySelector<HTMLElement>(q)!.click(), what);
+    const texts = () => page.locator("[data-desk] [data-text-shape]").filter({ visible: true }).count();
+    const frame = (await page.locator("[data-desk]").first().boundingBox())!;
+    const at: [number, number] = [frame.x + frame.width * 0.35, frame.y + frame.height * 0.35];
+    const before = await texts();
+    await click('[data-desk-tool="text"]');
+    await drag(page, at, [at[0] + 160, at[1] + 60]);
+    await page.keyboard.type("Kept words");
+    await click('[data-desk-tool="rectangle"]');
+    await expect.poll(() => page.locator(".shape-text-edit").count()).toBe(0);
+    await expect.poll(texts).toBe(before + 1);
+    // One Undo takes the words back, one Redo brings them again: nothing is left open to write them twice.
+    await click('[data-history="undo"]');
+    await expect.poll(texts).toBe(before);
+    await click('[data-history="redo"]');
+    await expect.poll(texts).toBe(before + 1);
+    await page.context().close();
+  }, 120_000);
 });

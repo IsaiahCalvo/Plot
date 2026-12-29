@@ -29,7 +29,7 @@ export type LoopLink = {
  * One zone's line, cut where it enters another floor or building: each part is one home run and the Devices looped
  * off it. An Unplaced Device stays on the part before it.
  */
-function lineParts(host: SetScheduleHost, line: readonly Device[]): Device[][] {
+export function lineParts(host: SetScheduleHost, line: readonly Device[]): Device[][] {
   const parts = new Map<string, Device[]>();
   let last = "";
   for (const device of line) {

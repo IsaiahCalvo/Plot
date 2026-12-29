@@ -5085,7 +5085,19 @@ function markNotesSettling(): void {
 
 let quickInsertTypical: { blockId: string; typicalId: string } | null = null;
 
+/**
+ * A paint that takes away the field he is typing in makes the browser close that field in the middle of the paint:
+ * its words are saved, and the save asks for a paint of its own. Run there, that second paint pulled the panel out from
+ * under the first, which then stopped on an error or put the older words back (KAL-1016). It waits for the first to end.
+ */
+let painting = false;
+let paintOwed = false;
+
 function render(): void {
+  if (painting) {
+    paintOwed = true;
+    return;
+  }
   if (heldForPan(render)) return;
   if (quickInsertTypical?.blockId !== state.pendingBlockId) quickInsertTypical = null;
   paintSerial += 1;
@@ -5117,13 +5129,20 @@ function render(): void {
   const focused = state.document ? null : focusKeyOf(document.activeElement);
   measureSettleAhead(app);
   const settleTabs = aroundTabPaint();
+  painting = true;
   try {
     paintInto(app);
   } finally {
+    painting = false;
     settleTabs();
     dropSettleAhead();
     restoreStill();
     restoreScroll();
+  }
+  if (paintOwed) {
+    paintOwed = false;
+    render();
+    return;
   }
   // A paint that kept the desk bound nothing again: the bar shows the pick's new color, line or fill here.
   if (document.querySelector("[data-selection-bar]")) paintSelectionBar();
@@ -7333,6 +7352,8 @@ async function placeUnderlay(file: File, dropped?: DropSpot): Promise<void> {
     busySays = state.status;
     render();
   };
+  // A Visio drawing goes on as a PDF: the page question still names the file he picked.
+  const pickedName = file.name;
   fileImportActive = true;
   try {
     if (!file.size) throw new Error("That file is empty.");
@@ -7420,7 +7441,7 @@ async function placeUnderlay(file: File, dropped?: DropSpot): Promise<void> {
     checkTarget();
     const before = findSheet(state.document, state.selectedSheetId);
     // A many-page PDF asks which page; a page of another size asks about the scale (audit 6).
-    const source = await prepareUnderlay(file, before?.viewport.underlay ?? null, before ? viewportBoxInches(before) : undefined, state.document?.printPaper === "ansiB" ? "half" : "arch-d", cad, slow ? busy : undefined);
+    const source = await prepareUnderlay(file, before?.viewport.underlay ?? null, before ? viewportBoxInches(before) : undefined, state.document?.printPaper === "ansiB" ? "half" : "arch-d", cad, slow ? busy : undefined, pickedName);
     if (!source || !state.document || !state.selectedSheetId) {
       setStatus(before?.viewport.underlay ? "Kept the floor plan as it was" : "No floor plan placed");
       render();
