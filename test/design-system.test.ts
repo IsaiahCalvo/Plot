@@ -99,7 +99,7 @@ describe("design system guard", () => {
       ["--scroll-hit", "22px"],
       ["--scroll-thumb", "#d4d4d4"],
       ["--scroll-track-hover", "rgba(0, 0, 0, 0.1)"],
-      ["--dur-scroll-track", "160ms"],
+      ["--dur-scroll-track", "var(--motion-state)"],
     ] as const) {
       expect(tokens, token).toContain(`${token}: ${value};`);
     }

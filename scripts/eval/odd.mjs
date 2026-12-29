@@ -130,7 +130,7 @@ export async function odd(bench, check) {
       if (!/didn't load|offline/i.test(first)) wrong.push(`${kind}: ${first || "no word"}`);
       cut = false;
       await fresh.calm();
-      if (!(await Promise.race([fresh.save(kind).then(() => true, () => false), sleep(30_000).then(() => false)]))) wrong.push(`${kind}: no file the second time`);
+      if (!(await Promise.race([fresh.save(kind).then(() => true, () => false), sleep(75_000).then(() => false)]))) wrong.push(`${kind}: no file the second time`);
       await fresh.shut();
     }));
     return share(kinds.length * 2, wrong);

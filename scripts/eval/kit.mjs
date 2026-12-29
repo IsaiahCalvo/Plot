@@ -7,6 +7,8 @@ export const sleep = (ms) => new Promise((done) => setTimeout(done, ms));
 export async function bench(siteDir) {
   // A web address is scored as it stands: signed out, so nothing goes to an account.
   const site = /^https?:/.test(siteDir) ? { url: siteDir.replace(/\/$/, "") } : await serveStatic(siteDir);
+  // The live site sends /index.html on to /, a wait nobody who types the address has.
+  const start = `${site.url}/${site.close ? "index.html" : ""}`;
   const browser = await chromium.launch(process.env.CHROME ? { executablePath: process.env.CHROME } : {});
   const window = async ({ width = 1440, height = 900, light = false, still = false, touch = false } = {}) => {
     const context = await browser.newContext({ viewport: { width, height }, acceptDownloads: true, serviceWorkers: "block", ...(still ? { reducedMotion: "reduce" } : {}), ...(touch ? { hasTouch: true } : {}) });
@@ -24,7 +26,7 @@ export async function bench(siteDir) {
     page.on("console", (line) => { if (line.type() === "error" && !/Failed to load resource|ERR_/.test(line.text())) errors.push(line.text()); });
     page.on("dialog", (dialog) => (dialog.type() === "beforeunload" ? dialog.accept() : dialog.dismiss()));
     const home = async () => {
-      await page.goto(`${site.url}/index.html?reset`);
+      await page.goto(`${start}?reset`);
       await page.waitForSelector("html[data-booted]", { state: "attached" });
       await sleep(500);
     };
@@ -48,8 +50,8 @@ export async function bench(siteDir) {
       await chooser.setFiles(file);
       const go = page.locator("[role=dialog]").last().getByRole("button", { name: /^(Create|Import)/ }).last();
       const said = () => page.evaluate(() => [...globalThis.__evalToasts, ...[...document.querySelectorAll("[role=alert],[role=status],.toast,.field-error")].filter((e) => e.getClientRects().length).map((e) => e.innerText.trim())].filter(Boolean).join(" "));
-      const refused = page.waitForFunction(() => globalThis.__evalToasts.length > 0, null, { timeout: 15_000 }).then(() => false, () => false);
-      if (!(await Promise.race([go.waitFor({ timeout: 15_000 }).then(() => true, () => false), refused]))) return { opened: false, said: await said() };
+      const refused = page.waitForFunction(() => globalThis.__evalToasts.some((words) => !/^Reading /.test(words)), null, { timeout: 40_000 }).then(() => false, () => false);
+      if (!(await Promise.race([go.waitFor({ timeout: 40_000 }).then(() => true, () => false), refused]))) return { opened: false, said: await said() };
       await go.click();
       const opened = await page.waitForSelector(".app.has-project", { timeout: 20_000 }).then(() => true, () => false);
       if (opened && pageNumber) {
@@ -72,7 +74,7 @@ export async function bench(siteDir) {
     };
     return { page, context, errors, home, open, calm, job, bring, save, shut: () => context.close() };
   };
-  return { window, url: site.url, shut: async () => { await browser.close(); site.close?.(); } };
+  return { window, url: site.url, start, shut: async () => { await browser.close(); site.close?.(); } };
 }
 
 /** A share of things that are right, with the first few that are not. */

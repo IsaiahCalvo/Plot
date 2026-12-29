@@ -6,7 +6,7 @@
    - a scroll paints an 8px track, flush to the scroller's edge, with 2px
      padding round a 4px #d4d4d4 pill (radius 8, so fully round);
    - the thumb is never shorter than 18px and its hit area is at least 22px;
-   - hovering or dragging tints the whole track rgba(0,0,0,.1) over 160ms
+   - hovering or dragging tints the whole track rgba(0,0,0,.1) over 150ms
      ease-out; the thumb itself does not grow or darken;
    - the bar leaves with no fade about 700ms after the scroll stops.
 

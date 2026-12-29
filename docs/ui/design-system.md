@@ -43,7 +43,7 @@ All in `src/styles/tokens.css`. Names are kept from version 2; values are Rayon'
 | Size | `--h-control` 28, `--h-icon-button` 24, `--h-bar` 38 | study §3 |
 | Radius | `--r-small` 4, `--r-menu-row` 5, `--r-thumb-seg` 6, `--r-control` 6, `--r-tooltip`/`--r-card`/`--r-edit-bar`/`--r-menu`/`--r-panel`/`--r-dock` 8, `--r-dialog` 10, `--r-side` 15, `--r-chip` 20 (matched to Survey, KAL-792) | study §3 radius table |
 | Elevation | `--shadow-float` (every floating surface), `--shadow-paper`, `--overlay`; paper extras `--shadow-text-lift`, `--shadow-drag-ghost` | `0 0 0 .5px #00000008, 0 1px 3px #0000000d, 0 2px 10px #0000001a` |
-| Motion | `--dur-fast`/`--dur-fade` 75ms, `--dur-slow` 300ms, `--slide` 3px, `--tooltip-delay` 700ms, `--dur-scroll-track` 160ms | study §5 |
+| Motion | `--dur-fast`/`--dur-fade` 75ms, `--dur-slow` 300ms, `--slide` 3px, `--tooltip-delay` 700ms, `--dur-scroll-track` the shared 150ms (`--motion-state`) | study §5 |
 | Scroll | `--scroll-rail` 8px, `--scroll-thumb-rest` 4px, `--scroll-thumb-min` 18px, `--scroll-inset` 2px, `--scroll-hit` 22px, `--scroll-hold` 700ms, `--scroll-thumb` #d4d4d4, `--scroll-track-hover` rgba(0,0,0,.1) | study §11 |
 | Legacy | `--legacy-ink`, `--legacy-accent`, `--legacy-accent-hover`, `--legacy-focus`, `--named`, `--legacy-desk` | version 1 forms only; nothing new uses them |
 
