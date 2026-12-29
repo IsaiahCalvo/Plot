@@ -96,3 +96,6 @@
 .send-dialog .home-dialog-field:disabled { border-color: var(--hairline-mid); color: var(--ink-off); }
 .send-go { min-width: 104px; }
 .send-problem { margin: 12px 0 0; color: var(--error-text); }
+/* The way to a plan, after words that say to upgrade. */
+.see-plans-link { border-radius: 4px; color: inherit; text-decoration: underline; text-underline-offset: 2px; }
+.see-plans-link:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }

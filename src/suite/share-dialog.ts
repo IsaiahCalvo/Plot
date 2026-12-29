@@ -2,6 +2,7 @@ import { badInviteEmailsText, ownInviteEmailText, splitInviteEmails } from "../v
 import { homeDialogEsc as esc, openHomeDialog, type HomeDialog } from "../shell/home-dialog.ts";
 import { homeMenuPlace } from "../shell/home-menu-place.ts";
 import { homeSelectHtml, syncHomeSelects } from "../shell/home-select.ts";
+import { seePlansHtml } from "./plans.ts";
 import { accessCountWords, accessRowsHtml, inviteBlocked, roleWord, sendWords, type AccessPerson, type AccessSort, type ProjectAccess, type SentInvite } from "./project-access.ts";
 import { cleanProjectName, NEW_PROJECT, PROJECT_NAME_MAX, PROJECT_NAME_TAKEN, projectNameTaken } from "./send-dialog.ts";
 import { cancelProjectInvite, createSuiteProject, inviteToProject, inviteUrl, newProjectLink, readProjectAccess, removePerson, resendProjectInvite, setPersonRole, suiteState } from "./suite-account.ts";
@@ -296,7 +297,7 @@ export function inviteBodyHtml(blocked: string): string {
     <section><div class="access-label-line"><label class="home-dialog-label" for="access-message">Message (optional)</label><span data-invite-count>0/${INVITE_MESSAGE_MAX}</span></div>
       <textarea id="access-message" class="access-text" data-kind="text" data-invite-message rows="2" maxlength="${INVITE_MESSAGE_MAX}" placeholder="Add a note to the invite email"></textarea>
       <p class="access-hint">Shows in the email as a note from you. Shift+Enter sends.</p></section>
-    <div class="access-notice is-wrong" role="alert" data-invite-notice${blocked ? "" : " hidden"}>${esc(blocked)}</div>`;
+    <div class="access-notice is-wrong" role="alert" data-invite-notice${blocked ? "" : " hidden"}>${esc(blocked)}${blocked ? seePlansHtml() : ""}</div>`;
 }
 
 function showInviteDialog(project: SuiteProject, access: ProjectAccess | null, onClose: () => void): void {

@@ -2,10 +2,9 @@ import type { LandingPlot } from "../sheet/chrome-ui.ts";
 import { suiteState } from "../suite/suite-account.ts";
 import { archiveProject, createSharedProject, leaveSharedProject, listArchivedProjects, projectLimitWords, ProjectProblem, projectWords, readProjectEvents, readProjects, renameSharedProject, restoreProject } from "../suite/suite-projects.ts";
 import { readProjectCrossAppAssets, usesSurveyPdf, type CrossAppAsset, type TransferTarget } from "../suite/suite-transfer.ts";
-import { suiteAppOrigin } from "../suite/suite-config.ts";
+import { plansAddress } from "../suite/plans.ts";
 import { onServerBack } from "../suite/server-watch.ts";
 import { afterUndoWindow } from "../suite/undo-window.ts";
-import { isNightly } from "../document/nightly.ts";
 import { isUuid } from "../document/suite-link.ts";
 import { failureWords } from "../vendor/survey-feel/failureWords.js";
 import { freeCopyName, PROJECT_NAME_MAX } from "../vendor/survey-feel/home/projectNameRules.js";
@@ -273,7 +272,7 @@ export async function openNewProject(): Promise<void> {
 function limitToast(text: string): void {
   showHomeToast({
     text, kind: "warn", ms: 10_000,
-    action: { label: "See plans", run: () => { window.open(`${suiteAppOrigin("survey", isNightly())}/?settings=subscription`, "_blank", "noopener"); } },
+    action: { label: "See plans", run: () => { window.open(plansAddress(), "_blank", "noopener"); } },
   });
 }
 

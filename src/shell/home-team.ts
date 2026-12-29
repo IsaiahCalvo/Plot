@@ -1,3 +1,4 @@
+import { seePlansHtml } from "../suite/plans.ts";
 import "../styles/home-team.css";
 import { isNightly } from "../document/nightly.ts";
 import { cancelProjectInvite, inviteToProject, resendProjectInvite, suiteState } from "../suite/suite-account.ts";
@@ -523,5 +524,8 @@ export function openInviteDialog(project: TeamProject, changed: () => void): voi
     }, () => say("That file could not be read."));
   });
   paint();
-  if (blocked) say(blocked);
+  if (blocked) {
+    say(blocked);
+    el("invite-said").firstElementChild!.insertAdjacentHTML("beforeend", seePlansHtml());
+  }
 }
