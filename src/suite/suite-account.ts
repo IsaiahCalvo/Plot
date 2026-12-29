@@ -14,7 +14,10 @@ import { inviteMailWords, newInviteRow, newInviteToken, type ProjectInviteRole }
 import { readOpenInvites, readPeople, withLastOpened, type ProjectAccess } from "./project-access.ts";
 
 import { AUTH_STORAGE_KEY, kalvoeSharedAuthStorage, storedSuiteUserId } from "./kalvoe-shared-auth-storage.ts";
-import { SURVEY_ORIGIN, SURVEY_URL, SURVEY_KEY } from "./suite-config.ts";
+import { SURVEY_ORIGIN, SURVEY_KEY } from "./suite-config.ts";
+import { serverWatch, suiteUrl } from "./server-watch.ts";
+import { withSignedInGuard } from "../vendor/survey-feel/signedInRequestGuard.js";
+import { withQuickOfflineAuth } from "../vendor/survey-feel/quickOfflineAuth.js";
 import { authWords, companyDomainFrom, companySignInWords, isNoAnswer, isUnconfirmed, noAnswerWords, noteCompanyAttempt, termsAccepted, type AuthAct } from "./auth-flow.ts";
 import { microsoftGraphScopes } from "./microsoft-scopes.ts";
 import { profileNameMetadata, profileNameParts, profileNameProblem } from "./profile-name.ts";
@@ -57,19 +60,28 @@ function env(name: string): string | undefined {
 
 /** A Wi-Fi with no internet can leave a call hanging for minutes: small calls give up, so the next try can run. */
 const CALL_MS = 30_000;
+/** While the server is known to be gone nothing is worth 30 seconds. */
+const GONE_CALL_MS = 8_000;
 const fetchInTime: typeof fetch = (input, init) => {
   const url = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
   const small = /\/(rest|auth)\/v1\/|\/plot-job-file$/.test(url) && !init?.signal;
-  return fetch(input, leavingInit(small ? { ...init, signal: AbortSignal.timeout(CALL_MS) } : init));
+  if (!small) return fetch(input, leavingInit(init));
+  // The browser says "TimeoutError: signal timed out"; everyone up the line knows a lost connection by "Failed to fetch".
+  return fetch(input, leavingInit({ ...init, signal: AbortSignal.timeout(serverWatch.isGone() ? GONE_CALL_MS : CALL_MS) }))
+    .catch((error: unknown) => { throw (error as Error)?.name === "TimeoutError" ? new TypeError("Failed to fetch") : error; });
 };
 
+const OFFLINE = "Offline. Shared jobs send when Plot is back online.";
 const NO_SIGNAL = /fetch|network|timed? ?out|abort/i;
 
 function suite(): SupabaseClient {
-  client ??= createClient(env("VITE_SUITE_SUPABASE_URL") ?? SURVEY_URL, env("VITE_SUITE_SUPABASE_KEY") ?? SURVEY_KEY, {
+  if (client) return client;
+  const publicKey = env("VITE_SUITE_SUPABASE_KEY") ?? SURVEY_KEY;
+  // The guard: a read never goes out signed out while a sign-in is saved here, or Survey says "no permission".
+  client = withQuickOfflineAuth(createClient(suiteUrl(), publicKey, {
     auth: { persistSession: true, autoRefreshToken: true, storageKey: AUTH_STORAGE_KEY, storage: kalvoeSharedAuthStorage },
-    global: { fetch: fetchInTime },
-  });
+    global: { fetch: withSignedInGuard(serverWatch.wrap(fetchInTime), { publicKey, readItem: () => kalvoeSharedAuthStorage.getItem(AUTH_STORAGE_KEY) }) },
+  }), { watch: serverWatch, readSaved: storedSession });
   return client;
 }
 
@@ -201,6 +213,13 @@ function storedUser(): Parameters<typeof showAccount>[0] {
   return storedSuiteUserId(stored) ? (JSON.parse(stored!) as { user: { id: string } }).user : undefined;
 }
 
+/** The saved sign-in, run out or not, for the client to answer with while the server is gone. */
+function storedSession(): Session | null {
+  const stored = kalvoeSharedAuthStorage.getItem(AUTH_STORAGE_KEY);
+  const session = storedSuiteUserId(stored) ? (JSON.parse(stored!) as Session) : null;
+  return session?.access_token && session.refresh_token ? session : null;
+}
+
 function saveNameWords(message: string): string {
   return /fetch|network/i.test(message) ? "Plot can't reach Survey. Check the internet connection and try again." : "Plot couldn’t save your name. Try again.";
 }
@@ -289,6 +308,11 @@ export function startSuite(): Promise<void> {
       const kept = storedUser();
       if (kept) showAccount(kept);
       suite().auth.onAuthStateChange((_event, session) => showAccount(session?.user ?? storedUser()));
+      // Say so once the server is gone, not when the read under way gives up; read the lists again when it answers.
+      serverWatch.subscribe(() => {
+        if (!serverWatch.isGone()) void refreshSuite();
+        else if (state.email) set({ online: false, problem: OFFLINE });
+      });
       await syncSuiteSession();
     } catch {
       set({ ready: true });
@@ -515,7 +539,7 @@ export function forgetKeptProjects(userId: string | null): void {
 export async function downloadAccountData(onProgress?: (progress: ExportProgress) => void): Promise<{ parts: number; failures: string[] }> {
   return downloadMyData({
     functionsClient: suite().functions,
-    storageBase: env("VITE_SUITE_SUPABASE_URL") ?? SURVEY_URL,
+    storageBase: suiteUrl(),
     deviceJobs: deviceJobsReader(),
     onProgress,
     save: saveZipFile,
@@ -553,6 +577,9 @@ export async function refreshSuite(): Promise<void> {
   const revision = accountRevision;
   const current = () => revision === accountRevision && storedSuiteUserId(kalvoeSharedAuthStorage.getItem(AUTH_STORAGE_KEY)) === state.userId;
   try {
+    // Known to be gone: one quick question, not a list that waits its 30 seconds.
+    if (serverWatch.isGone()) await serverWatch.ask();
+    if (serverWatch.isGone()) throw new Error("network: the server doesn't answer");
     // Asked without a session, Survey answers with empty lists, not an error.
     if (!(await suiteSession())) throw new Error("network: the session can't be renewed");
     if (!current()) return;
@@ -581,7 +608,7 @@ export async function refreshSuite(): Promise<void> {
   } catch (error) {
     if (!current()) return;
     const message = error instanceof Error ? error.message : String((error as { message?: unknown })?.message ?? error);
-    set({ online: false, problem: NO_SIGNAL.test(message) ? "Offline. Shared jobs send when Plot is back online." : "Your shared jobs didn't load." });
+    set({ online: false, problem: NO_SIGNAL.test(message) ? OFFLINE : "Your shared jobs didn't load." });
   }
 }
 

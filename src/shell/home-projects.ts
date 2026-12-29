@@ -3,6 +3,7 @@ import { suiteState } from "../suite/suite-account.ts";
 import { archiveProject, createSharedProject, leaveSharedProject, listArchivedProjects, projectLimitWords, ProjectProblem, projectWords, readProjectEvents, readProjects, renameSharedProject, restoreProject } from "../suite/suite-projects.ts";
 import { readProjectCrossAppAssets, usesSurveyPdf, type CrossAppAsset, type TransferTarget } from "../suite/suite-transfer.ts";
 import { suiteAppOrigin } from "../suite/suite-config.ts";
+import { onServerBack } from "../suite/server-watch.ts";
 import { afterUndoWindow } from "../suite/undo-window.ts";
 import { isNightly } from "../document/nightly.ts";
 import { isUuid } from "../document/suite-link.ts";
@@ -185,7 +186,8 @@ function syncHomeProjects(): void {
   }
   if (!hooks.active()) return;
   bindTitle();
-  if (!owner || !account.online) return;
+  // Offline it asks too, and hears "no" at once: the lists say so with Try again, and don't wait for ever.
+  if (!owner || (!account.online && !account.problem)) return;
   const key = account.projects.map((project) => `${project.id} ${project.role} ${project.name}`).sort().join("\n");
   if (key !== peopleKey) {
     peopleKey = key;
@@ -591,10 +593,12 @@ export function bindHomeProjects(given: HomeProjectHooks): void {
     const all = [...group.querySelectorAll<HTMLElement>("button")];
     all[(all.indexOf(event.target as HTMLElement) + 1) % all.length]?.click();
   });
-  window.addEventListener("online", () => {
+  const readAgain = () => {
     peopleKey = "";
     for (const [id, each] of projectStore.assets) if (each.failed) projectStore.assets.delete(id);
     for (const [id, each] of projectStore.activity) if (each.failed) projectStore.activity.delete(id);
     if (hooks.active()) hooks.paint();
-  });
+  };
+  window.addEventListener("online", readAgain);
+  onServerBack(readAgain);
 }

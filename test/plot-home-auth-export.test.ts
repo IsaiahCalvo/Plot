@@ -10,8 +10,8 @@ import { saveOAuthIntent, takeOAuthIntent } from "../src/suite/oauth-intent.ts";
 import { suiteDialogHtml } from "../src/suite/suite-landing.ts";
 import { signInWithProvider } from "../src/suite/suite-account.ts";
 
-const auth = vi.hoisted(() => ({ signInWithOAuth: vi.fn() }));
-vi.mock("@supabase/supabase-js", () => ({ createClient: () => ({ auth }) }));
+const auth = vi.hoisted(() => ({ getSession: vi.fn(), signInWithOAuth: vi.fn() }));
+vi.mock("@supabase/supabase-js", () => ({ createClient: () => ({ auth: { ...auth } }) }));
 afterEach(() => vi.unstubAllGlobals());
 
 it("offers both OAuth buttons and asks Google and Azure to return to Plot's root", async () => {

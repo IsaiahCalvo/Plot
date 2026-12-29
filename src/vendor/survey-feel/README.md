@@ -31,6 +31,11 @@ ring shows. `src/shell/focus-ring-source.ts` starts it.
 `src/utils/`) are the View card's Paper, Lines, Grid and Dark. `src/shell/view-looks.ts`
 is the one place Plot reads them, and `src/styles/view-looks.css` draws them on a Page.
 
+`serverReachable.js` and `quickOfflineAuth.js` (Survey's `src/utils/`) know when the
+Kal Voe server can't be reached, tell when it answers again, and keep an old sign-in
+from holding every request for 30 seconds. `signedInRequestGuard.js` stops a read from
+going out signed out while a sign-in is saved here. `src/suite/server-watch.ts` holds Plot's one watch.
+
 `failureWords.js` (Survey's `src/utils/`) turns a raw error into plain words: what
 failed, whose fault it is and what to do. `src/shell/load-failure.ts` puts every
 error message through it.

@@ -19,7 +19,7 @@ vi.mock("@microsoft/teams-js", () => ({
 }));
 
 const auth = vi.hoisted(() => ({ getSession: vi.fn(), signInWithOAuth: vi.fn() }));
-vi.mock("@supabase/supabase-js", () => ({ createClient: () => ({ auth }) }));
+vi.mock("@supabase/supabase-js", () => ({ createClient: () => ({ auth: { ...auth } }) }));
 const demo = () => parsePlot(readFileSync("src/demo/demo-job.json", "utf8"));
 const item = {
   id: "workbook/1", name: "Schedules.xlsx", eTag: '"old"', file: {},
