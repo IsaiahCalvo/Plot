@@ -1,6 +1,6 @@
 import { vectorArt } from "./custom-symbol.ts";
 import type { PlotAction } from "./model.ts";
-import { visioGeometry, type Point } from "./visio-geometry.ts";
+import { visioGeometry, type Ink, type Point } from "./visio-geometry.ts";
 import { readVisio, type VisioPart } from "./visio-read.ts";
 
 export type VisioStencilArt = {
@@ -14,6 +14,35 @@ export type VisioStencilArt = {
 };
 
 export type VisioMasterArt = { readonly id: string; readonly name: string; readonly art: VisioStencilArt | null };
+
+/** A symbol has no see-through paint, so a colour is mixed with the white paper it would let through. */
+function onWhite(color: string | null, share = 1): string | null {
+  if (!color || share >= 1) return color;
+  return `#${[1, 3, 5].map((at) => Math.round(255 + (parseInt(color.slice(at, at + 2), 16) - 255) * share).toString(16).padStart(2, "0")).join("")}`;
+}
+
+/** The lines of a hatched fill inside one outline, each as its two ends. */
+function hatchInside(path: Ink): Point[][] {
+  if (!path.hatch || path.points.length < 3) return [];
+  return path.hatch.angles.flatMap((angle) => {
+    const c = Math.cos(angle * Math.PI / 180), s = Math.sin(angle * Math.PI / 180);
+    // Turned so the hatch runs level: each line is one height, and it is inside between each pair of crossings.
+    const turned = path.points.map(({ x, y }) => ({ x: x * c + y * s, y: y * c - x * s }));
+    const ys = turned.map((point) => point.y), low = Math.min(...ys), high = Math.max(...ys);
+    const gap = Math.max(path.hatch!.gap, (high - low) / 60);
+    const lines: Point[][] = [];
+    for (let y = low + gap / 2; gap > 0 && y < high; y += gap) {
+      const crossings = turned.flatMap((a, i) => {
+        const b = turned[(i + 1) % turned.length]!;
+        return a.y <= y !== b.y <= y ? [a.x + (b.x - a.x) * (y - a.y) / (b.y - a.y)] : [];
+      }).sort((a, b) => a - b);
+      for (let i = 0; i + 1 < crossings.length; i += 2) {
+        lines.push([crossings[i]!, crossings[i + 1]!].map((x) => ({ x: x * c - y * s, y: x * s + y * c })));
+      }
+    }
+    return lines;
+  });
+}
 
 /** Load stencil masters in source order. Empty masters have null art. */
 export function readVisioStencil(bytes: Uint8Array, fileName: string): readonly VisioMasterArt[] {
@@ -42,7 +71,14 @@ export function visioStencilArt(part: VisioPart): VisioStencilArt | null {
     boundsIn: { left, right, bottom, top },
     width: (right - left) / scale,
     height: (top - bottom) / scale,
-    paths: ink.map((path) => ({ ...path, points: path.points.map(normalize), weight: path.weight / scale })),
+    paths: ink.flatMap((path) => {
+      const as = (points: readonly Point[], stroke: string | null, fill: string | null, weight: number) => ({ points: points.map(normalize), stroke, fill, weight: weight / scale });
+      const stroke = onWhite(path.stroke, path.strokeAlpha), fill = onWhite(path.fill, path.fillAlpha);
+      const hatch = hatchInside(path);
+      if (!hatch.length) return [as(path.points, stroke, fill, path.weight)];
+      // The fill, its hatch, then the outline over both.
+      return [as(path.points, null, fill, 0), ...hatch.map((line) => as(line, path.hatch!.color, null, 0.007)), ...(stroke ? [as(path.points, stroke, null, path.weight)] : [])];
+    }),
     labels: labels.map((label) => ({ ...label, at: normalize(label.at), angle: -label.angle })),
     ports: ports.map(normalize),
   };

@@ -18,7 +18,13 @@ export function inches(node: XmlNode | undefined, name: string, fallback = 0): n
   return bounded(number) ? number : fallback;
 }
 /** `shape` counts the shapes: Visio fills all the paths of one shape together, so a path inside another is a hole. */
-type Ink = { points: Point[]; stroke: string | null; fill: string | null; weight: number; dash: readonly number[]; shape: number };
+export type Ink = {
+  points: Point[]; stroke: string | null; fill: string | null; weight: number; dash: readonly number[]; shape: number;
+  /** How solid the line and the fill are, 0 to 1; solid when left out. */
+  strokeAlpha?: number; fillAlpha?: number;
+  /** Lines drawn over the fill, for Visio's hatched fills: their slopes in degrees, how far apart in inches, and their colour. */
+  hatch?: { angles: readonly number[]; gap: number; color: string };
+};
 /** `at` and `angle` place the words' own pin; `middle`, `width` and `height` are the box they sit in, in inches. */
 export type Label = {
   at: Point; text: string; angle: number; middle: Point; width: number; height: number; size: number; color: string;
@@ -187,8 +193,89 @@ function paths(section: XmlNode, width: number, height: number): Point[][] {
 const textOf = (node: XmlNode): string => node.text + node.children.map(textOf).join("");
 /** Visio's line patterns, in widths of the line. */
 const DASHES: Readonly<Record<number, readonly number[]>> = {
-  2: [6, 3], 3: [1, 3], 4: [6, 3, 1, 3], 5: [6, 3, 1, 3, 1, 3], 6: [6, 3, 6, 3, 1, 3], 7: [14, 3], 9: [3, 2], 10: [1, 2], 11: [3, 2, 1, 2], 16: [12, 6], 17: [2, 6], 18: [12, 6, 2, 6], 23: [2, 2],
+  2: [6, 3], 3: [1, 3], 4: [6, 3, 1, 3], 5: [6, 3, 1, 3, 1, 3], 6: [6, 3, 6, 3, 1, 3], 7: [14, 2, 6, 2], 8: [14, 2, 6, 2, 6, 2],
+  9: [3, 2], 10: [1, 2], 11: [3, 2, 1, 2], 12: [3, 2, 1, 2, 1, 2], 13: [3, 2, 3, 2, 1, 2], 14: [7, 2, 3, 2], 15: [7, 2, 3, 2, 3, 2],
+  16: [11, 5], 17: [1, 5], 18: [11, 5, 1, 5], 19: [11, 5, 1, 5, 1, 5], 20: [11, 5, 11, 5, 1, 5], 21: [27, 5, 11, 5], 22: [27, 5, 11, 5, 11, 5], 23: [2, 2],
 };
+/** How long an arrow at a line's end is for each of Visio's seven sizes, in inches, before the line's own width is added. */
+const END_LENGTHS = [0.03, 0.045, 0.06, 0.09, 0.11, 0.17, 0.23];
+type EndFill = "line" | "hollow" | null;
+/** One outline of a line's end: pairs of how far back from the tip and how far to the side, in arrow lengths. */
+type EndPath = readonly [fill: EndFill, points: ReadonlyArray<readonly [back: number, side: number]>];
+
+const ring = (fill: EndFill, back: number, radius: number): EndPath => [
+  fill, Array.from({ length: 25 }, (_, i) => [back + radius * Math.cos(i * Math.PI / 12), radius * Math.sin(i * Math.PI / 12)] as const),
+];
+const arrow = (fill: EndFill, length = 1, half = 0.4, back = 0): EndPath => [fill, [[back, 0], [back + length, -half], [back + length, half], [back, 0]]];
+const square = (fill: EndFill, half: number): EndPath => [fill, [[-half, -half], [half, -half], [half, half], [-half, half], [-half, -half]]];
+const bar = (back: number): EndPath => [null, [[back, -0.5], [back, 0.5]]];
+const OPEN: EndPath = [null, [[1, -0.4], [0, 0], [1, 0.4]]];
+const BARBED: EndPath = ["line", [[0, 0], [1, -0.4], [0.65, 0], [1, 0.4], [0, 0]]];
+const CROWS_FOOT: EndPath = [null, [[0, -0.5], [1, 0], [0, 0.5]]];
+/** Visio's numbered line ends that are not the plain filled arrow. */
+const LINE_ENDS: Readonly<Record<number, readonly EndPath[]>> = {
+  1: [OPEN], 3: [OPEN], 12: [OPEN], 43: [OPEN], 44: [OPEN], 45: [OPEN],
+  2: [arrow("line", 0.5, 0.5)], 13: [arrow("line", 1.4)],
+  7: [BARBED], 8: [BARBED], 19: [BARBED],
+  9: [[null, [[-0.5, -0.5], [0.5, 0.5]]]], 23: [[null, [[0.9, 0.5], [1.7, -0.5]]]],
+  10: [ring("line", 0, 0.35)], 11: [square("line", 0.33)], 20: [ring("hollow", 0, 0.45)], 21: [square("hollow", 0.45)],
+  14: [arrow("hollow", 1.6, 0.5)], 15: [arrow("hollow", 0.5, 0.5)], 16: [arrow("hollow")], 17: [arrow("hollow")], 18: [arrow("hollow")],
+  22: [["hollow", [[0, 0], [1.1, -0.5], [2.2, 0], [1.1, 0.5], [0, 0]]]],
+  24: [bar(1)], 25: [bar(0.7), bar(1)], 26: [bar(0.6), bar(1.1)],
+  27: [CROWS_FOOT], 28: [CROWS_FOOT, bar(1.2)], 29: [CROWS_FOOT, ring("hollow", 1.45, 0.45)], 30: [bar(0.4), ring("hollow", 1.4, 0.45)],
+  ...Object.fromEntries([31, 32, 33, 34, 41].map((kind) => [kind, [ring("hollow", 0.45, 0.45)]])),
+  ...Object.fromEntries([35, 36, 37, 38, 42].map((kind) => [kind, [ring("line", 0.45, 0.45)]])),
+  39: [arrow("line"), arrow("line", 1, 0.4, 0.8)], 40: [arrow("line"), arrow("line", 1, 0.4, 0.8)],
+};
+
+/** The outlines Visio draws at the start of `path` for its line end `kind`. */
+function lineEnd(kind: number, size: number, path: readonly Point[], weight: number): { points: Point[]; fill: EndFill }[] {
+  const tip = path[0], length = (END_LENGTHS[Math.round(size)] ?? 0.06) + weight * 2;
+  // Look back along the line as far as the end reaches, so an end on a curve points along the curve.
+  const behind = tip && (path.find((point) => Math.hypot(point.x - tip.x, point.y - tip.y) >= length) ?? path.at(-1));
+  const far = tip && behind ? Math.hypot(behind.x - tip.x, behind.y - tip.y) : 0;
+  if (!tip || !behind || far < 1e-6) return [];
+  const x = (behind.x - tip.x) / far * length, y = (behind.y - tip.y) / far * length;
+  return (LINE_ENDS[kind] ?? [arrow("line")]).map(([fill, points]) => ({
+    fill, points: points.map(([back, side]) => ({ x: tip.x + x * back - y * side, y: tip.y + y * back + x * side })),
+  }));
+}
+
+/** Visio's hatched fills: the slopes of their lines, and how far apart they lie. */
+const HATCHES: Readonly<Record<number, readonly [angles: readonly number[], gap: number]>> = {
+  2: [[45], 0.1], 3: [[0, 90], 0.1], 4: [[45, 135], 0.1], 5: [[135], 0.1], 6: [[0], 0.1], 7: [[90], 0.1], 8: [[0, 90], 0.06], 9: [[45, 135], 0.06],
+  10: [[0, 90], 0.05], 11: [[45], 0.05], 12: [[45, 135], 0.05], 13: [[0], 0.05], 14: [[90], 0.05], 15: [[135], 0.05], 16: [[45], 0.05],
+  17: [[0, 90], 0.03], 18: [[45, 135], 0.03], 19: [[0], 0.03], 20: [[90], 0.03], 21: [[135], 0.03], 22: [[45], 0.03], 23: [[45, 135], 0.03], 24: [[0, 90], 0.03],
+};
+/** Halfway between two colours: what a fill that runs from one to the other is painted in. */
+const between = (a: string, b: string) => `#${[1, 3, 5].map((at) => Math.round((parseInt(a.slice(at, at + 2), 16) + parseInt(b.slice(at, at + 2), 16)) / 2).toString(16).padStart(2, "0")).join("")}`;
+
+/** `points` with each corner between two straight runs rounded, as Visio's Rounding cell asks. */
+function rounded(points: Point[], radius: number): Point[] {
+  const first = points[0], last = points.at(-1);
+  if (!(radius > 0) || !first || !last || points.length < 3) return points;
+  const closed = Math.hypot(first.x - last.x, first.y - last.y) < 1e-6;
+  const ring = closed ? points.slice(0, -1) : points;
+  const out: Point[] = [];
+  ring.forEach((corner, i) => {
+    const before = ring[i - 1] ?? (closed ? ring.at(-1) : undefined), after = ring[i + 1] ?? (closed ? ring[0] : undefined);
+    const a = before && Math.hypot(before.x - corner.x, before.y - corner.y), b = after && Math.hypot(after.x - corner.x, after.y - corner.y);
+    if (!before || !after || !a || !b) { out.push(corner); return; }
+    const inX = (before.x - corner.x) / a, inY = (before.y - corner.y) / a, outX = (after.x - corner.x) / b, outY = (after.y - corner.y) / b;
+    const half = Math.acos(Math.max(-1, Math.min(1, inX * outX + inY * outY))) / 2;
+    // A bend this slight is a curve's own step, not a corner.
+    if (half > Math.PI / 2 - 0.09 || half < 0.02) { out.push(corner); return; }
+    const reach = Math.min(radius / Math.tan(half), a / 2, b / 2), k = 4 / 3 * Math.tan((Math.PI - 2 * half) / 4) * Math.tan(half);
+    const from = { x: corner.x + inX * reach, y: corner.y + inY * reach }, to = { x: corner.x + outX * reach, y: corner.y + outY * reach };
+    const c1 = { x: from.x - inX * reach * k, y: from.y - inY * reach * k }, c2 = { x: to.x - outX * reach * k, y: to.y - outY * reach * k };
+    for (let step = 0; step <= 8; step++) {
+      const t = step / 8, u = 1 - t;
+      const mix = (p: number, q: number, r: number, z: number) => u * u * u * p + 3 * u * u * t * q + 3 * u * t * t * r + t * t * t * z;
+      out.push({ x: mix(from.x, c1.x, c2.x, to.x), y: mix(from.y, c1.y, c2.y, to.y) });
+    }
+  });
+  return closed && out[0] ? [...out, out[0]] : out;
+}
 type StyleKind = "LineStyle" | "FillStyle" | "TextStyle";
 
 /** Real inches a drawing at 1/8" = 1'-0" covers with each inch of its paper: 96. One when it has no scale. */
@@ -258,19 +345,48 @@ export function visioGeometry(part: VisioPart, masters: readonly VisioPart[] = [
     };
     const linePattern = numberOf(lines, "LinePattern", 1);
     const stroke = linePattern === 0 || numberOf(lines, "LineColorTrans", 0) >= 1 ? null : color(first(lines, "LineColor", isColor), "#000000");
-    const fill = numberOf(fills, "FillPattern", 1) === 0 || numberOf(fills, "FillForegndTrans", 0) >= 1 ? null : color(first(fills, "FillForegnd", isColor), "#ffffff");
+    const share = (nodes: readonly XmlNode[], name: string) => 1 - Math.min(1, Math.max(0, numberOf(nodes, name, 0)));
+    const fillPattern = numberOf(fills, "FillPattern", 1), hatched = HATCHES[fillPattern];
+    const front = color(first(fills, "FillForegnd", isColor), "#ffffff"), under = color(first(fills, "FillBkgnd", isColor), "#ffffff");
+    const fillAlpha = share(fills, hatched ? "FillBkgndTrans" : "FillForegndTrans"), strokeAlpha = share(lines, "LineColorTrans");
+    const fill = fillPattern === 0 || fillAlpha <= 0 && !hatched ? null : hatched ? under : fillPattern > 24 ? between(front, under) : front;
+    const hatch = hatched && fill ? { angles: hatched[0], gap: hatched[1], color: front } : undefined;
+    const rounding = numberOf(lines, "Rounding", 0) * paper;
     const weight = Math.max(0, numberOf(lines, "LineWeight", 0.01));
-    for (const section of geometrySections(shape, base)) {
+    const begin = numberOf(lines, "BeginArrow", 0), finish = numberOf(lines, "EndArrow", 0);
+    const ends: Ink[] = [];
+    const drawInk = (points: Point[], stroke: string | null, fill: string | null) => {
+      ink.push({
+        points: rounded(points, rounding), stroke, fill, weight, dash: DASHES[linePattern] ?? [], shape: number, strokeAlpha, fillAlpha,
+        ...(fill && hatch ? { hatch } : {}),
+      });
+      const [first, last] = [points[0], points.at(-1)];
+      // Only a line has ends; Visio draws none on a closed outline.
+      if (!stroke || !first || !last || Math.hypot(last.x - first.x, last.y - first.y) < 1e-6) return;
+      for (const [kind, size, path] of [[begin, "BeginArrowSize", points], [finish, "EndArrowSize", [...points].reverse()]] as const) {
+        if (!(kind > 0)) continue;
+        for (const end of lineEnd(kind, numberOf(lines, size, 2), path, weight)) {
+          // An end counts as a shape of its own, just after the line it sits on: painted over it, never a hole in it.
+          ends.push({
+            points: end.points, stroke, fill: end.fill === "line" ? stroke : end.fill && "#ffffff",
+            weight: Math.min(weight, 0.015), dash: [], strokeAlpha, fillAlpha: strokeAlpha, shape: number + (ends.length + 1) / 100_000,
+          });
+        }
+      }
+    };
+    const geometry = geometrySections(shape, base);
+    for (const section of geometry) {
       if (inches(section, "NoShow")) continue;
       for (const points of paths(section, width, height)) {
-        ink.push({
-          points: points.map(({ x, y }) => map(x, y)),
-          stroke: inches(section, "NoLine") ? null : stroke,
-          fill: inches(section, "NoFill") ? null : fill,
-          weight, dash: DASHES[linePattern] ?? [], shape: number,
-        });
+        drawInk(points.map(({ x, y }) => map(x, y)), inches(section, "NoLine") ? null : stroke, inches(section, "NoFill") ? null : fill);
       }
     }
+    // A connector saved with no path of its own runs straight between its ends, which are in its parent's space.
+    const endpoints = child(shape, "XForm1D") ?? shape;
+    if (!geometry.length && ["BeginX", "BeginY", "EndX", "EndY"].every((name) => cell(endpoints, name) !== undefined)) {
+      drawInk([parent(inches(endpoints, "BeginX"), inches(endpoints, "BeginY")), parent(inches(endpoints, "EndX"), inches(endpoints, "EndY"))], stroke, null);
+    }
+    ink.push(...ends);
     for (const section of (base ? [...base.children, ...shape.children] : shape.children)) {
       if (section.name === "Connection") ports.push(map(inches(section, "X"), inches(section, "Y")));
       if (section.attrs.N === "Connection") {

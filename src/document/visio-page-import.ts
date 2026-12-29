@@ -1,9 +1,10 @@
 import {
-  PDFDocument, PDFName, PDFNumber, PDFOperator, PDFOperatorNames, PDFString, StandardFonts, closePath, concatTransformationMatrix, degrees, endPath, lineTo, moveTo,
-  popGraphicsState, pushGraphicsState, rgb, setDashPattern, setFillingColor, setLineWidth, setStrokingColor, stroke, type PDFFont, type PDFPage,
+  PDFDocument, PDFName, PDFNumber, PDFOperator, PDFOperatorNames, PDFString, StandardFonts, closePath, concatTransformationMatrix, endPath, lineTo, moveTo,
+  popGraphicsState, pushGraphicsState, rgb, setGraphicsState, setDashPattern, setFillingColor, setLineWidth, setStrokingColor, stroke, type PDFFont, type PDFPage,
 } from "pdf-lib";
-import { inches, visioGeometry, visioScale, type Label } from "./visio-geometry.ts";
+import { inches, visioGeometry, visioScale, type Ink, type Label } from "./visio-geometry.ts";
 import type { VisioPart } from "./visio-read.ts";
+import { type AnyScriptWords, anyScriptWords } from "./pdf-lib-words.ts";
 
 /** The paper, in inches. A drawing with a scale keeps its page in real sizes (an 11x17 plan at 1/8" is 136 ft wide). */
 export function visioPageSize(part: VisioPart) {
@@ -18,7 +19,25 @@ export function visioPageSize(part: VisioPart) {
 
 const color = (value: string) => rgb(...([1, 3, 5].map((offset) => parseInt(value.slice(offset, offset + 2), 16) / 255) as [number, number, number]));
 
-type Fonts = (label: Label) => { font: PDFFont; has: ReadonlySet<number> };
+/** The lines of a hatched fill over the box round `paths`; the caller clips them to the shape. */
+function hatchLines(paths: readonly Ink[], hatch: NonNullable<Ink["hatch"]>): [number, number, number, number][] {
+  const xs = paths.flatMap((path) => path.points.map((point) => point.x * 72)), ys = paths.flatMap((path) => path.points.map((point) => point.y * 72));
+  const span = (list: readonly number[]) => list.reduce(([low, high], value) => [Math.min(low, value), Math.max(high, value)] as const, [Infinity, -Infinity] as const);
+  const [left, right] = span(xs), [bottom, top] = span(ys);
+  const middle = { x: (left + right) / 2, y: (bottom + top) / 2 }, reach = Math.hypot(right - left, top - bottom) / 2;
+  // A huge shape gets lines further apart, so a site plan's fill can't run to a million of them.
+  const gap = Math.max(hatch.gap * 72, reach / 1000);
+  return hatch.angles.flatMap((angle) => {
+    const c = Math.cos(angle * Math.PI / 180), s = Math.sin(angle * Math.PI / 180), out: [number, number, number, number][] = [];
+    for (let at = -Math.floor(reach / gap) * gap; at <= reach; at += gap) {
+      const x = middle.x - s * at, y = middle.y + c * at;
+      out.push([x - c * reach, y - s * reach, x + c * reach, y + s * reach]);
+    }
+    return out;
+  });
+}
+
+type Fonts = { of: (label: Label) => PDFFont; words: AnyScriptWords };
 
 /** A label's lines, broken at spaces where they are wider than its box. */
 function linesOf(text: string, room: number, widthOf: (line: string) => number): string[] {
@@ -39,12 +58,11 @@ function linesOf(text: string, room: number, widthOf: (line: string) => number):
 }
 
 function drawLabel(page: PDFPage, label: Label, fonts: Fonts): void {
-  const { font, has } = fonts(label);
+  const font = fonts.of(label);
   const size = label.size * 72;
-  const clean = (line: string) => [...line.replace(/\t/g, "  ")].map((character) => has.has(character.codePointAt(0)!) ? character : "?").join("");
-  const widthOf = (line: string) => font.widthOfTextAtSize(clean(line), size);
+  const widthOf = (line: string) => fonts.words.widthOf(line, font, size);
   const room = label.width * 72, tall = label.height * 72, step = size * 1.2;
-  const lines = linesOf(label.text, room, widthOf);
+  const lines = linesOf(label.text.replace(/\t/g, "  "), room, widthOf);
   const block = lines.length * step;
   const top = label.down === "top" ? tall / 2 : label.down === "bottom" ? block - tall / 2 : block / 2;
   const cos = Math.cos(label.angle), sin = Math.sin(label.angle);
@@ -53,20 +71,27 @@ function drawLabel(page: PDFPage, label: Label, fonts: Fonts): void {
     const u = label.across === "left" ? -room / 2 : label.across === "right" ? room / 2 - wide : -wide / 2;
     const v = top - step * i - step / 2 - size * 0.35;
     const x = label.middle.x * 72 + u * cos - v * sin, y = label.middle.y * 72 + u * sin + v * cos;
-    const rotation = label.angle * 180 / Math.PI;
-    if (!line.trim() || ![x, y, rotation].every(Number.isFinite)) return;
-    page.drawText(clean(line), { x, y, font, size, rotate: degrees(rotation), color: color(label.color) });
+    if (!line.trim() || ![x, y, label.angle].every(Number.isFinite)) return;
+    fonts.words.draw(page, line, { x, y, font, size, color: color(label.color), turn: label.angle });
   });
 }
 
-async function drawPart(pdf: PDFDocument, page: PDFPage, part: VisioPart, masters: readonly VisioPart[], fonts: Fonts): Promise<void> {
-  const { ink, labels, pictures } = visioGeometry(part, masters);
+async function drawPart(pdf: PDFDocument, page: PDFPage, { ink, labels, pictures }: ReturnType<typeof visioGeometry>, fonts: Fonts): Promise<void> {
   const fits = ({ x, y }: { x: number; y: number }) => Number.isFinite(x) && Number.isFinite(y);
+  const states = new Map<string, PDFName>();
+  const seeThrough = (strokeAlpha: number, fillAlpha: number): PDFName => {
+    const key = `${strokeAlpha} ${fillAlpha}`;
+    const name = states.get(key) ?? page.node.newExtGState("GS", pdf.context.obj({ Type: "ExtGState", CA: strokeAlpha, ca: fillAlpha }));
+    states.set(key, name);
+    return name;
+  };
   const drawInk = (paths: typeof ink) => {
     const drawn = paths.filter((path) => (path.fill || path.stroke) && path.points.length && Number.isFinite(path.weight) && path.points.every(fits));
     if (!drawn.length) return;
     const trace = (path: (typeof drawn)[number]) => path.points.forEach(({ x, y }, at) => page.pushOperators(at ? lineTo(x * 72, y * 72) : moveTo(x * 72, y * 72)));
     page.pushOperators(pushGraphicsState());
+    const [strokeAlpha, fillAlpha] = [drawn[0]!.strokeAlpha ?? 1, drawn[0]!.fillAlpha ?? 1];
+    if (strokeAlpha < 1 || fillAlpha < 1) page.pushOperators(setGraphicsState(seeThrough(strokeAlpha, fillAlpha)));
     const filled = drawn.filter((path) => path.fill);
     if (filled.length) {
       page.pushOperators(setFillingColor(color(filled[0]!.fill!)));
@@ -75,6 +100,17 @@ async function drawPart(pdf: PDFDocument, page: PDFPage, part: VisioPart, master
         page.pushOperators(closePath());
       }
       page.pushOperators(PDFOperator.of(PDFOperatorNames.FillEvenOdd));
+      const hatch = filled[0]!.hatch;
+      if (hatch) {
+        page.pushOperators(pushGraphicsState());
+        for (const path of filled) {
+          trace(path);
+          page.pushOperators(closePath());
+        }
+        page.pushOperators(PDFOperator.of(PDFOperatorNames.ClipEvenOdd), endPath(), setStrokingColor(color(hatch.color)), setLineWidth(0.5));
+        for (const [x1, y1, x2, y2] of hatchLines(filled, hatch)) page.pushOperators(moveTo(x1, y1), lineTo(x2, y2));
+        page.pushOperators(stroke(), popGraphicsState());
+      }
     }
     for (const path of drawn) {
       if (!path.stroke) continue;
@@ -122,18 +158,28 @@ async function drawPart(pdf: PDFDocument, page: PDFPage, part: VisioPart, master
 export async function visioPagesPdf(parts: readonly VisioPart[], masters: readonly VisioPart[] = []): Promise<Uint8Array> {
   const pdf = await PDFDocument.create();
   const kinds = [StandardFonts.Helvetica, StandardFonts.HelveticaBold, StandardFonts.HelveticaOblique, StandardFonts.HelveticaBoldOblique];
-  const embedded = await Promise.all(kinds.map(async (kind) => {
-    const font = await pdf.embedFont(kind);
-    return { font, has: new Set(font.getCharacterSet()) };
-  }));
-  const fonts: Fonts = (label) => embedded[(label.bold ? 1 : 0) + (label.italic ? 2 : 0)]!;
+  const embedded = await Promise.all(kinds.map((kind) => pdf.embedFont(kind)));
+  const drawn = new Map<VisioPart, ReturnType<typeof visioGeometry>>();
+  const geometryOf = (part: VisioPart) => {
+    const known = drawn.get(part) ?? visioGeometry(part, masters);
+    drawn.set(part, known);
+    return known;
+  };
+  // A background can have a background of its own; it is drawn first.
+  const layersOf = (part: VisioPart): VisioPart[] => {
+    const under: VisioPart[] = [];
+    for (let back = part.back; back && !under.includes(back) && back !== part && under.length < 16; back = back.back) under.unshift(back);
+    return [...under, part];
+  };
+  const texts = parts.flatMap(layersOf).flatMap((part) => geometryOf(part).labels.map((label) => label.text));
+  const fonts: Fonts = {
+    of: (label) => embedded[(label.bold ? 1 : 0) + (label.italic ? 2 : 0)]!,
+    words: await anyScriptWords(pdf, texts, embedded[0]!),
+  };
   for (const part of parts) {
     const { width, height } = visioPageSize(part);
     const page = pdf.addPage([width * 72, height * 72]);
-    // A background can have a background of its own; it is drawn first.
-    const under: VisioPart[] = [];
-    for (let back = part.back; back && !under.includes(back) && back !== part && under.length < 16; back = back.back) under.unshift(back);
-    for (const each of [...under, part]) await drawPart(pdf, page, each, masters, fonts);
+    for (const each of layersOf(part)) await drawPart(pdf, page, geometryOf(each), fonts);
   }
   const { context } = pdf;
   pdf.catalog.set(PDFName.of("PageLabels"), context.obj({

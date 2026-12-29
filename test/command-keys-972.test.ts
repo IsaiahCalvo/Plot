@@ -82,7 +82,7 @@ describe("what shows while drawing (KAL-972)", () => {
   function overlayFor(tool: "pen" | "polyline"): string {
     const doc = applyAction({ document: createProject({ name: "Ink" }), action: { type: "createSheet", section: "B", buildingFloor: 1 } });
     let html = "";
-    const overlay = { setAttribute: () => undefined, replaceChildren: () => undefined, insertAdjacentHTML: (_: string, more: string) => (html += more) };
+    const overlay = { style: {}, setAttribute: () => undefined, replaceChildren: () => undefined, insertAdjacentHTML: (_: string, more: string) => (html += more) };
     paintDrawOverlay(overlay as unknown as SVGSVGElement, findSheet(doc, "B1")!, {
       sheetId: "B1", tool, circle: "radius", arc: "3point", stroke: { color: "#ff0000", weightIn: 0.04, dash: [] },
       points: [{ xIn: 1, yIn: 1 }, { xIn: 1.1, yIn: 1.2 }, { xIn: 1.2, yIn: 1.1 }], cursor: { xIn: 1.3, yIn: 1.3 }, snap: null, drag: null, shift: false,
