@@ -1204,6 +1204,9 @@ button:disabled,
   isolation: isolate;
   display: flex;
   flex-direction: column;
+  /* The dock's own limit: without it the host grew to one long row on a narrow canvas, and the tools and
+     the search box ran under the left panel and off the window (KAL-1016). */
+  max-width: 100%;
 }
 
 /* One shape for the search row and the dock: the host paints the white, the
@@ -1471,6 +1474,11 @@ button:disabled,
   font: var(--weight-regular) var(--text-sm) / var(--lh-sm) var(--font-ui);
   outline: none;
   box-shadow: none;
+}
+
+/* On a narrow canvas the hint ends in "…", not mid-word. */
+#app .cl-input::placeholder {
+  text-overflow: ellipsis;
 }
 
 #app .cl-clear {
