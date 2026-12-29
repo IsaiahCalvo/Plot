@@ -18,7 +18,7 @@ import { PLOT_NAME_MAX } from "../document/names.ts";
 import { jobIdFor, type SuiteLink } from "../document/suite-link.ts";
 import { forgetKeptProjects, getLinkedIdentities, linkOAuthProvider, unlinkIdentityAccount, downloadJobFile, onSuiteChange, refreshJobs, refreshSuite, removeJob, sendJobs, resendConfirmation, sendResetLink, signIn, signInWithCompany, signInWithProvider, signUp, type OAuthProvider, signOut, startSuite, syncSuiteSession, suiteState, uploadJobFile } from "./suite-account.ts";
 import { isEmail } from "./suite-invites.ts";
-import { canEdit, filesToUpload, folderFor, jobsBehind, jobsElsewhere, jobsToSend, jobsToTakeOut, plotFileKey, sharedInName, type BehindJob, type LocalJob } from "./suite-jobs.ts";
+import { canEdit, filesToUpload, folderFor, jobsBehind, jobsElsewhere, jobsToSend, jobsToTakeOut, plotFileKey, sharedInName, type BehindJob, type LocalJob, type SuiteJob } from "./suite-jobs.ts";
 import { elsewhereHtml, suiteBarHtml, suiteDialogHtml, suiteNoteHtml, type SuiteDialog } from "./suite-landing.ts";
 import { showShareDialog } from "./share-dialog.ts";
 import { homeSelectHtml } from "../shell/home-select.ts";
@@ -210,6 +210,9 @@ export function lastEditOwed(open: { readonly jobId: string; readonly revision: 
   return there.fileKey !== plotFileKey(there.id, there.revision);
 }
 
+/** Every shared job Survey listed, the ones in Archive too. */
+const listed = (suite: ReturnType<typeof suiteState>): readonly SuiteJob[] => [...suite.jobs, ...(suite.archivedJobs ?? [])];
+
 /** Send the shared jobs Survey's list is missing or holds an older save of. */
 export async function sendShared(listAgain = false): Promise<void> {
   const suite = suiteState();
@@ -228,16 +231,16 @@ export async function sendShared(listAgain = false): Promise<void> {
     for (const jobId of jobsToTakeOut(local, suite.jobs, suite.projects)) await removeJob(jobId);
     // A save Survey already holds is one this copy grew from.
     for (const job of local) {
-      const there = job.share?.suite ? suite.jobs.find((each) => each.id === job.share!.suite!.jobId) : undefined;
+      const there = job.share?.suite ? listed(suite).find((each) => each.id === job.share!.suite!.jobId) : undefined;
       if (there?.revision && there.revision === job.share!.revision) knowSave(there.id, there.revision);
     }
     // The list read up to a minute ago can miss a save another computer sent since: read it again before any send,
     // so a copy is never sent over a save the old list didn't show (tester report #681, Codex's stale-list case).
-    let sends = jobsToSend(local, suite.jobs, suite.projects, knownSaves());
+    let sends = jobsToSend(local, listed(suite), suite.projects, knownSaves());
     if (sends.length > 0) {
       await refreshSuite();
       const fresh = suiteState();
-      sends = fresh.online ? jobsToSend(local, fresh.jobs, fresh.projects, knownSaves()) : [];
+      sends = fresh.online ? jobsToSend(local, listed(fresh), fresh.projects, knownSaves()) : [];
     }
     const failed = await sendJobs(sends);
     for (const send of sends) if (!failed.some((each) => each.path === send.path)) knowSave(send.row.p_id, send.row.p_revision);
@@ -265,7 +268,7 @@ export async function sendShared(listAgain = false): Promise<void> {
     }
     // A failed job Plot no longer sends (unshared, or behind another computer's save) is no failure now: forget it,
     // so it isn't shown again and a later failure of the same kind is said (PR #913 review).
-    const stillToSend = new Set(jobsToSend(local, suiteState().jobs, suiteState().projects, knownSaves()).map((send) => send.path));
+    const stillToSend = new Set(jobsToSend(local, listed(suiteState()), suiteState().projects, knownSaves()).map((send) => send.path));
     for (const [path] of [...sendFailedFor]) {
       if (failed.some((each) => each.path === path) || stillToSend.has(path)) continue;
       sendFailedFor.delete(path);
