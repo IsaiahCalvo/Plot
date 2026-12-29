@@ -862,17 +862,19 @@ export function openFileWords(reason: string, online = globalThis.navigator?.onL
     : "You're offline, and this computer has no copy of that file. Open it when you're back online.";
 }
 
-/** Fetch a shared job's file from Plot's file store. `key` names the save it holds (plotFileKey). */
-export async function downloadJobFile(jobId: string): Promise<{ text: string; key?: string } | { problem: string }> {
+/** Fetch a shared job's file from Plot's file store. `key` names the save it holds (plotFileKey); `again` says a second try can work. */
+export async function downloadJobFile(jobId: string): Promise<{ text: string; key?: string } | { problem: string; again?: true }> {
+  const away = (): { problem: string; again: true } => ({ problem: openFileWords("unavailable"), again: true });
   try {
     const link = await fileCall({ op: "download", jobId });
     if (link.stored !== true || typeof link.url !== "string") {
-      return { problem: openFileWords(link.error === "no_file" ? "no_file" : String(link.reason ?? "unavailable")) };
+      const reason = link.error === "no_file" ? "no_file" : String(link.reason ?? "unavailable");
+      return reason === "unavailable" ? away() : { problem: openFileWords(reason) };
     }
     const reply = await fetch(link.url);
-    if (!reply.ok) return { problem: openFileWords("unavailable") };
+    if (!reply.ok) return away();
     return { text: await reply.text(), ...(typeof link.key === "string" ? { key: link.key } : {}) };
   } catch {
-    return { problem: openFileWords("unavailable") };
+    return away();
   }
 }

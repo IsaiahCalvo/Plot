@@ -18,8 +18,9 @@ const start = async () => {
   const suite = await import("../src/suite/suite-main.ts");
   const opened: string[] = [];
   const said: string[] = [];
-  void suite.startSuiteLanding({ paint: () => undefined, plots: () => [], refreshPlots: async () => undefined, open: async (path) => void opened.push(path), status: (words) => void said.push(words), jobOpen: () => false });
-  return { copyHere: suite.copyHere, opened, said };
+  const again: ({ label: string; run: () => void } | null | undefined)[] = [];
+  void suite.startSuiteLanding({ paint: () => undefined, plots: () => [], refreshPlots: async () => undefined, open: async (path) => void opened.push(path), status: (words, _kind, action) => { said.push(words); again.push(action); }, jobOpen: () => false });
+  return { copyHere: suite.copyHere, opened, said, again };
 };
 
 beforeEach(() => {
@@ -38,9 +39,20 @@ it("answers with the copy's path and leaves the opening to the caller", async ()
 
 it("says why there is no copy, and answers null so the review stops there", async () => {
   download.mockResolvedValue({ problem: "The computer that shared this job hasn't put its file online yet." });
-  const { copyHere, said } = await start();
+  const { copyHere, said, again } = await start();
   expect(await copyHere(J1)).toBeNull();
-  expect(said.at(-1)).toBe("The computer that shared this job hasn't put its file online yet.");
+  expect(said.at(-1)).toBe("Collier wasn't copied. The computer that shared this job hasn't put its file online yet.");
+  expect(again.at(-1)).toBeNull();
+});
+
+it("a store that did not answer names the job and offers Try again, which opens it (KAL-1016)", async () => {
+  download.mockResolvedValueOnce({ problem: "Plot couldn't reach its online file store. Try again in a minute.", again: true }).mockResolvedValue({ text: "{}" });
+  const { copyHere, said, again, opened } = await start();
+  expect(await copyHere(J1, true)).toBeNull();
+  expect(said.at(-1)).toBe("Collier didn't open. Plot couldn't reach its online file store. Try again in a minute.");
+  expect(again.at(-1)?.label).toBe("Try again");
+  again.at(-1)!.run();
+  await vi.waitFor(() => expect(opened).toEqual(["Collier/Collier.plt"]));
 });
 
 it("a damaged file is not saved", async () => {

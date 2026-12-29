@@ -5796,8 +5796,8 @@ function closeDeletePrompt(): void {
  * when it cannot (no paint to patch, a whole paint owed, a mode the patch does not cover).
  */
 /** Shows a status word at once: the toast alone when the desk can patch it, else a whole paint. */
-function sayNow(words: string, kind: "ok" | "error" = "ok"): void {
-  setStatus(words, kind);
+function sayNow(words: string, kind: "ok" | "error" = "ok", action: { label: string; run: () => void } | null = null): void {
+  setStatus(words, kind, null, action);
   if (!paintSlotOnly("toast", renderToastHtml(noteFromToastHtml(toastHtmlNow())))) render();
 }
 
@@ -13052,7 +13052,7 @@ async function bootSteps(): Promise<void> {
     open: (path) => openExisting(path),
     // Paint the words now (#690): on the Projects page nothing else repaints, so a failed
     // Copy to this computer said nothing and Sign out left the old error up.
-    status: (words, kind) => sayNow(words, kind),
+    status: (words, kind, action) => sayNow(words, kind, action),
     jobOpen: () => state.document !== null,
     openPath: () => state.openPath,
     follow: (path, revision) => followTheirs(path, revision),
