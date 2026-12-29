@@ -208,6 +208,18 @@ let lastInputWasKey = false;
 /** What had the focus last outside any dialog. */
 let lastOutside: { el: Element | null } = { el: null };
 
+/**
+ * A press on the dark cover beside a window, or on the page behind it, holds nothing that can take the keys: the browser
+ * then gave them to the page's body, and Escape no longer shut the window (KAL-1016). The window keeps them; its own
+ * click on the cover still comes.
+ */
+export function keepModalFocus(event: MouseEvent): void {
+  const target = event.target;
+  if (!(target instanceof Element) || target.closest(MODAL) || !document.activeElement?.closest(MODAL)) return;
+  if (target.closest("button, a[href], input, select, textarea, label, summary, [contenteditable='true'], [tabindex]")) return;
+  event.preventDefault();
+}
+
 /** Called once from `main.ts`. */
 export function bindModalTraps(): void {
   if (bound || typeof MutationObserver === "undefined") return;
@@ -224,6 +236,7 @@ export function bindModalTraps(): void {
     true,
   );
   document.addEventListener("pointerdown", () => (lastInputWasKey = false), true);
+  document.addEventListener("mousedown", keepModalFocus, true);
   document.addEventListener(
     "keydown",
     (event) => {
