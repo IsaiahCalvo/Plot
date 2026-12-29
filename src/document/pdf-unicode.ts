@@ -55,6 +55,8 @@ function fallbackFace(text: string, order: readonly Face[]): Face | "missing" {
   const codes = Array.from(text.replace(/[\ufe0e\ufe0f]/gu, ""), (ch) => ch.codePointAt(0)!);
   const has = (face: Face): boolean => codes.length > 0 && codes.every((code) => hasCodePoint(face, code));
   if (/[\ufe0f\p{Emoji_Presentation}\u20e3]/u.test(text) && has("UE")) return "UE";
+  // Noto Sans JP sets ≤ in a full square, twice as wide as on screen, and its file is a hundred times the size.
+  if (/^[\u2200-\u22ff]$/u.test(text) && has("UM")) return "UM";
   return order.find(has) ?? "missing";
 }
 

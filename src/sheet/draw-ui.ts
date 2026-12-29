@@ -1370,9 +1370,10 @@ export function renderTextLayerHtml(input: {
       const ink = wordsInk({ geom, stroke: shape.stroke });
       const inked = !lifted && ink.toLowerCase() !== SHAPE_TEXT_COLOR ? `;color:${escapeAttr(ink)}` : "";
       const card = !lifted && shape.fill && !drawsCloud(shape) ? cardFill(shape) : null;
-      // The border is on the layer under this one, half inside the box: the color stops half a pixel under it, or it would look half as wide as it prints.
-      const inside = card && textBordered(geom) ? `calc(100% - ${Math.max(0, shape.stroke.weightIn * input.pxPerIn - 1)}px)` : "";
-      const filled = !card ? "" : inside ? `;background:linear-gradient(${cardCss(card)},${cardCss(card)}) center/${inside} ${inside} no-repeat` : `;background:${cardCss(card)}`;
+      // The border is on the layer under this one, half inside the box: the white or the color stops just under its inner edge, or it would look half as wide as it prints.
+      const paint = card ? cardCss(card) : !lifted && !drawsCloud(shape) && textBackgroundOf(geom) === "border" ? "var(--paper)" : "";
+      const inside = paint && textBordered(geom) ? `calc(100% - ${(shape.stroke.weightIn * input.pxPerIn * 0.85).toFixed(3)}px)` : "";
+      const filled = inside ? `;background:linear-gradient(${paint},${paint}) center/${inside} ${inside} no-repeat` : card ? `;background:${paint}` : "";
       const side = textSideOf(geom);
       const sided = lifted || side === "left" ? "" : `;text-align:${side}`;
       const row = lifted ? "" : ` data-row="${textRowOf(geom)}"`;
@@ -1382,7 +1383,7 @@ export function renderTextLayerHtml(input: {
       const see = shape.stroke.opacity !== undefined && shape.stroke.opacity < 1 ? ` data-see style="--text-opacity:${shape.stroke.opacity}"` : "";
       // A plan note set regular, as the PDF sets it (UI audit 22).
       const weight = textRegular(geom) ? ` data-weight="regular"` : "";
-      return `<div class="shape-text ${selected.has(shape.id) ? "is-selected" : ""}"${geom.kind === "text" ? " data-plan-words" : ""} data-bg="${textBackgroundOf(geom)}"${drawsCloud(shape) ? " data-cloud" : ""}${face}${row}${weight}${wordMarkAttrs(geom)} data-text-shape="${escapeAttr(shape.id)}" style="left:${geom.origin.xIn * input.pxPerIn}px;top:${geom.origin.yIn * input.pxPerIn}px;width:${geom.widthIn * input.pxPerIn}px;height:${geom.heightIn * input.pxPerIn}px${lifted}${sized}${inked}${filled}${sided}${turned}${fadeCss(deskFade(shape.layerId))}">${wordsCloudSvg(shape, input.pxPerIn)}<div class="shape-text-body"${see}>${escapeHtml(geom.text)}</div></div>`;
+      return `<div class="shape-text ${selected.has(shape.id) ? "is-selected" : ""}"${geom.kind === "text" ? " data-plan-words" : ""} data-bg="${textBackgroundOf(geom)}"${drawsCloud(shape) ? " data-cloud" : ""}${face}${row}${weight}${wordMarkAttrs(geom)} data-text-shape="${escapeAttr(shape.id)}" style="left:${geom.origin.xIn * input.pxPerIn}px;top:${geom.origin.yIn * input.pxPerIn}px;width:${geom.widthIn * input.pxPerIn}px;height:${geom.heightIn * input.pxPerIn}px${filled}${lifted}${sized}${inked}${sided}${turned}${fadeCss(deskFade(shape.layerId))}">${wordsCloudSvg(shape, input.pxPerIn)}<div class="shape-text-body"${see}>${escapeHtml(geom.text)}</div></div>`;
     })
     .join("");
   return `<div class="text-layer" data-text-layer>${boxes}</div>`;

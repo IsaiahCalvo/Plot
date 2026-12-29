@@ -115,7 +115,7 @@ export function pdfEscape(text: string, font: string = "F1"): string {
     // The minus sign the panel terminals print (12V− (AUX)) is not in WinAnsi.
     .replaceAll("−", "-")
     .replace(/[“”„]/g, '"')
-    // Not in WinAnsi or the cut: ≤ and ≥ print as <= and >=, Greek mu as the micro sign (Latin-1 µ) it looks like.
+    // Not in WinAnsi or the cut: `showText` prints ≤ and ≥ in a face that has them. Here they stay readable as <= and >=, Greek mu as the micro sign (Latin-1 µ) it looks like.
     .replaceAll("≤", "<=")
     .replaceAll("≥", ">=")
     .replaceAll("μ", "µ")
@@ -130,7 +130,7 @@ export function pdfEscape(text: string, font: string = "F1"): string {
     .replace(/[^\x20-\x7E]/g, "?");
 }
 
-const PAGE_FONT_TEXT = /[^\x20-\x7E\u00A0-\u00FF\u03A9\u2126\u03BC\u2264\u2265\u2026\u2018\u2019\u2013\u2014\u2212\u201C\u201D\u201E\t\n\v\f\r\u2028\u2029]/u;
+const PAGE_FONT_TEXT = /[^\x20-\x7E\u00A0-\u00FF\u03A9\u2126\u03BC\u2026\u2018\u2019\u2013\u2014\u2212\u201C\u201D\u201E\t\n\v\f\r\u2028\u2029]/u;
 
 function needsUnicodeFont(text: string): boolean {
   return PAGE_FONT_TEXT.test(text);
