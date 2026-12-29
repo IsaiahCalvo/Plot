@@ -147,17 +147,21 @@ export function openAddSheet(anchor: HTMLElement): void {
     closeOpen = null;
     window.removeEventListener("pointerdown", away, true);
   };
-  closeOpen = close;
+  // Esc and Cancel hand the keys back to the + they came from; a press elsewhere keeps them where he pressed.
+  const back = (): void => {
+    close();
+    if (anchor.isConnected) anchor.focus({ preventScroll: true });
+  };
+  closeOpen = back;
   window.addEventListener("pointerdown", away, true);
   card.addEventListener("keydown", (event) => {
     event.stopPropagation();
     if (event.key === "Escape") {
       event.preventDefault();
-      close();
-      anchor.focus({ preventScroll: true });
+      back();
     }
   });
-  card.querySelector("[data-add-cancel]")?.addEventListener("click", close);
+  card.querySelector("[data-add-cancel]")?.addEventListener("click", back);
   card.addEventListener("submit", (event) => {
     event.preventDefault();
     const handKind = hand();
