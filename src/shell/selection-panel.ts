@@ -28,7 +28,8 @@ import { isRiserSheet, pickedRiserGroups } from "../document/riser/riser-sheets.
 import { alsoPickedGroups } from "../sheet/riser-also-pick.ts";
 import { selectionItems } from "../document/select.ts";
 import { cableLengthTbd, deviceField, isIpDevice, type Block, type Device } from "../document/device.ts";
-import { ampZones, isAmplifier, isPagingSpeaker, speakerTap, tapWords, zoneKey } from "../document/systems/paging-zones.ts";
+import { ampZones, isAmplifier, isCommandSpeaker, isIpSpeaker, isPagingSpeaker, isStationSpeaker, speakerTap, tapWords, zoneKey } from "../document/systems/paging-zones.ts";
+import { speakerTaps, tapsAt } from "../document/systems/speaker-taps.ts";
 import { tapProblem } from "../document/systems/tap-text.ts";
 import { defaultStroke, geomBox, isTurnedRectangle, type Arrowheads, type Shape, type StrokeStyle } from "../document/shapes.ts";
 import { canCloud, marksRevision } from "../document/cloud-border.ts";
@@ -493,8 +494,29 @@ function pagingRows(document: PlotDocument, devices: readonly Device[]): string 
   const typed = new Set(devices.map((device) => tapWords(speakerTap(document, { ...device, fields: { ...device.fields, tap: "" } }).watts)));
   const follows = typed.size === 1 && [...typed][0] !== "0" ? `${[...typed][0]} W, as the Typical` : "As the Typical";
   return `${row("Zone", input({ edit: "devices-zone", value: zone ?? "", label: "Zone", placeholder: zone === null ? "Mixed" : "Type the zone", data: `${who} list="pp-zone-names" data-fed-zones="${esc(fed.join("|"))}"` }) + list)}
-    ${row("Tap", input({ edit: "devices-tap", value: tap ?? "", label: "Tap", placeholder: tap === null ? "Mixed" : follows, unit: "W", kind: "tap", data: who }))}`;
+    ${row("Tap", input({ edit: "devices-tap", value: tap ?? "", label: "Tap", placeholder: tap === null ? "Mixed" : follows, unit: "W", kind: "tap", data: who }))}
+    ${tapNote(document, devices)}`;
 }
+
+/**
+ * The watts the picked speakers can be set to, from their own part's sheet (speaker-taps.ts, KAL-1035), or that Plot does
+ * not know them. Quiet for speakers with no tap to set (on the network, a station) and for a mix of products.
+ */
+function tapNote(document: PlotDocument, devices: readonly Device[]): string {
+  if (devices.some((device) => isIpSpeaker(document, device) || isStationSpeaker(document, device) || isCommandSpeaker(document, device))) return "";
+  const said = new Map(devices.map((device) => {
+    const taps = speakerTaps(document, device);
+    const lineV = speakerTap(document, device).lineV ?? 70;
+    return [`${taps?.product}|${lineV}`, { taps, lineV }] as const;
+  }));
+  const [one] = [...said.values()];
+  if (said.size !== 1 || !one?.taps) return "";
+  const settings = tapsAt(one.taps, one.lineV);
+  const words = settings ? `The ${one.taps.product} has ${wordsOr(settings.map(tapWords))} W on a ${one.lineV} V line.` : `Plot doesn't know the watt settings of the ${one.taps.product} on a ${one.lineV} V line. Check the maker's sheet.`;
+  return `<p class="pp-note" data-tap-note>${esc(words)}</p>`;
+}
+
+const wordsOr = (list: readonly string[]): string => (list.length < 2 ? list.join("") : `${list.slice(0, -1).join(", ")} or ${list.at(-1)}`);
 
 /**
  * The lock this one door takes when it differs from its Typical's (St Leos,

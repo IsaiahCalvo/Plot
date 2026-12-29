@@ -52,7 +52,7 @@ describe("the speakers get zones and power in one press", () => {
     expect(zonesOf(doc)).toEqual([
       "1 Classrooms Floor 1: 10 at 20 W on AMP-1-01",
       "2 Halls Floor 1: 4 at 8 W on AMP-1-01",
-      "3 Gym Floor 1: 6 at 45 W on AMP-1-01",
+      "3 Gym Floor 1: 6 at 90 W on AMP-1-01",
       "4 Rooms Floor 2: 8 at 16 W on AMP-2-01",
       "5 Outdoor Floor 2: 2 at 2 W on AMP-2-01",
     ]);

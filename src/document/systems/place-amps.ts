@@ -9,14 +9,15 @@ import { closetsOf, type Closet } from "../links/types.ts";
 import type { PlotDocument } from "../model.ts";
 import { dropInCloset, type PanelPlaceAction } from "../panel-layout/place-panels.ts";
 import { ampLineSteps, outputsNeeded } from "../paging-amp-lines.ts";
-import { newSpeakerTap, outsideRoom } from "../paging-speaker-default.ts";
+import { newSpeakerTap, outsideRoom, zoneVoltageTap } from "../paging-speaker-default.ts";
 import { isHornDevice } from "../plan-symbols.ts";
 import { roomOf } from "../set-schedules/table.ts";
 import { typicalOfDevice, type SystemHost } from "./host.ts";
+import { hasTap, speakerTaps, tapsAt } from "./speaker-taps.ts";
 import { ownersNyquistHead } from "./paging-addon.ts";
 import { channelWatts, packZones } from "./paging-amp-sizing.ts";
 import { purvisHeads } from "./paging-purvis.ts";
-import { ampChannels, ampProduct, ampZoneLineVs, ampZones, isAmplifier, isCommandSpeaker, isIpSpeaker, isPagingSpeaker, isStationSpeaker, isVolumeControl, pagingZones, speakerTap, type Zone } from "./paging-zones.ts";
+import { ampChannels, ampProduct, ampZoneLineVs, ampZones, isAmplifier, isCommandSpeaker, isIpSpeaker, isPagingSpeaker, isStationSpeaker, isVolumeControl, pagingZones, speakerTap, type Zone, zoneKey, zoneLineV } from "./paging-zones.ts";
 
 /**
  * One press gives the speakers their zones and the amplifiers those zones take (KAL-1013), as `placePanels` does for
@@ -30,6 +31,7 @@ import { ampChannels, ampProduct, ampZoneLineVs, ampZones, isAmplifier, isComman
  *   Interior", blind test set 3 job 04). A new speaker joins that closet's zone of the same kind when it still fits.
  * - An indoor speaker with no Tap takes the 25 V tap EDC sets by room, as `device add --zone` gives it (newSpeakerTap).
  *   In a zone that runs at 70 V it keeps its Typical's own tap.
+ * - A gym horn starts at 15 W when its own part has that setting (gymHornTap).
  * - Amplifiers are `closet amps`' own pick for those zones (Bogen's NQ-A G2 rules). An amplifier with a free channel
  *   that carries the zone takes it before Plot adds one.
  * - Nyquist amplifiers page only through a Nyquist controller, so a job with none gets one PA head end in its main
@@ -66,6 +68,25 @@ export function areaOf(location: string, horn = false): Area {
   return "Rooms";
 }
 
+/** What EDC sets a gym's horns to (OWNCS Nyquist PA Rev G, p.7), where a horn's Typical draws 7.5 W. */
+const GYM_HORN_W = 15;
+
+/**
+ * The tap a new horn in a gym starts at: 15 W, only when its own part has a 15 W setting on its zone's line voltage
+ * (speaker-taps.ts). Null for any other room, a horn with a Tap typed, one whose settings Plot does not know, or one on
+ * the owner's old line; its Typical's tap stands. He can type another.
+ */
+export function gymHornTap(job: Job, device: Device): string | null {
+  const host = job as unknown as SystemHost;
+  if (!isWork(device) || deviceField(device, "tap").trim() || !isPagingSpeaker(host, device) || !isHornDevice(job, device)) return null;
+  if (isIpSpeaker(host, device) || areaOf(roomOf(device, job as never), true) !== "Gym") return null;
+  const zone = zoneKey(deviceField(device, "zone"));
+  if (zone && job.devices.some((other) => !isWork(other) && deviceField(other, "zone").split(",").some((one) => zoneKey(one) === zone))) return null;
+  const lineV = zoneLineV(host as never, device) ?? (zoneVoltageTap(job, device, isWork, GYM_HORN_W) ? 25 : 70);
+  const settings = tapsAt(speakerTaps(host, device), lineV);
+  return settings && hasTap(settings, GYM_HORN_W) ? `${GYM_HORN_W} W @ ${lineV} V` : null;
+}
+
 export type NewZone = { readonly zone: string; readonly closet: Closet; readonly deviceIds: readonly string[]; readonly taps: readonly { readonly tap: string; readonly deviceIds: readonly string[] }[]; readonly joins?: true };
 export type NewAmp = { readonly closet: Closet; readonly model: string; readonly zones: readonly string[] };
 export type PagingPlaces = {
@@ -81,6 +102,8 @@ export type PagingPlaces = {
   /** Zones past the biggest amplifier's channel. */
   readonly tooBig: readonly string[];
 };
+
+const tapV = (tap: string): 70 | 25 => (/@ 25 V/.test(tap) ? 25 : 70);
 
 const EMPTY: PagingPlaces = { zones: [], feeds: [], amps: [], noTap: [], tooBig: [] };
 const BIGGEST = "NQ-A4300-G2";
@@ -152,6 +175,8 @@ function pagingPlacesNow(job: Job): PagingPlaces {
   const roomTap = (device: Device): string | null => (bogen ? newSpeakerTap(job, withDeviceField(device, "zone", "a new zone"), isWork) : null);
   type Pick = { readonly lineV: Open["lineV"]; readonly watts: number | null; readonly tap?: string };
   const picksOf = (device: Device): Pick[] => {
+    const gym = bogen ? gymHornTap(job, device) : null;
+    if (gym) return [{ lineV: tapV(gym), watts: GYM_HORN_W, tap: gym }];
     const own: Pick = { lineV: lineOf(device), watts: wattsOf(device) };
     const tap = roomTap(device);
     return tap ? [{ lineV: 25, watts: Number.parseFloat(tap), tap }, own] : [own];

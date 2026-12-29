@@ -1,7 +1,7 @@
 import { powerNotes } from "../document/circuit/check-power.ts";
 import { switchStates } from "../document/circuit/walk.ts";
 import { ratingsRequest, readRatingsAnswer, type RatingsAnswer } from "../document/part-ratings-ai.ts";
-import { classOf, fieldsFor, givesPower, notKnown, NUMBER_FIELDS, PART_CLASSES, PART_CLASS_WORDS, POWER_KINDS, type NumberKey, type PartOutput, type PartRatings } from "../document/part-ratings.ts";
+import { classOf, fieldsFor, givesPower, notKnown, NUMBER_FIELDS, PART_CLASSES, PART_CLASS_WORDS, POWER_KINDS, TAP_FIELDS, type NumberKey, type PartOutput, type PartRatings } from "../document/part-ratings.ts";
 import { knownSheet, withKnown } from "../document/part-ratings-known.ts";
 import type { PartSpec } from "../document/typical-gen/types.ts";
 import { terminalText } from "../document/typical-wiring.ts";
@@ -73,6 +73,10 @@ function fieldsHtml(v: EditorView): string {
     // A value the part has shows whatever its type, so nothing saved is ever out of sight.
     if (!asked.has(f.key) && !value) continue;
     out.push(field(part, f.key, f.label, unitInput(`spec:${f.key}`, value, f.label, f.unit, ro, `data-te-spec="${f.key}" inputmode="decimal" ${BLANK}`)));
+  }
+  for (const f of TAP_FIELDS) {
+    if (cls !== "speaker" && !r[f.key]) continue;
+    out.push(field(part, f.key, f.label, unitInput(`spec:${f.key}`, r[f.key] ?? "", f.label, "W", ro, `data-te-spec="${f.key}" ${BLANK}`)));
   }
   if (part.poe || !["networkSwitch", "nvr", "powerSupply", "devicePower"].includes(cls)) {
     const classes = [["", "None"] as const, ...Array.from({ length: 9 }, (_x, i) => [String(i), `Class ${i}`] as const)];

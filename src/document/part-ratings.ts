@@ -1,4 +1,5 @@
 import { knownDraw, withKnown } from "./part-ratings-known.ts";
+import { tapWords, wattsText } from "./systems/tap-text.ts";
 import type { PartKind, PartSpec } from "./typical-gen/types.ts";
 
 /**
@@ -12,7 +13,7 @@ import type { PartKind, PartSpec } from "./typical-gen/types.ts";
  * product (part-ratings-known.ts), or says "not known". It never guesses.
  */
 
-export const PART_CLASSES = ["networkSwitch", "camera", "nvr", "accessPanel", "powerSupply", "devicePower", "amplifier", "other"] as const;
+export const PART_CLASSES = ["networkSwitch", "camera", "nvr", "accessPanel", "powerSupply", "devicePower", "amplifier", "speaker", "other"] as const;
 export type PartClass = (typeof PART_CLASSES)[number];
 
 export const PART_CLASS_WORDS: Readonly<Record<PartClass, string>> = {
@@ -23,6 +24,7 @@ export const PART_CLASS_WORDS: Readonly<Record<PartClass, string>> = {
   powerSupply: "Power supply",
   devicePower: "Device power supply",
   amplifier: "Amplifier",
+  speaker: "Speaker or horn",
   other: "Other device",
 };
 
@@ -58,6 +60,10 @@ export interface PartRatings {
   zones?: number;
   /** An amplifier's rated watts to the speakers. */
   outputW?: number;
+  /** A speaker's watt settings on a 70 V line, in one written form: "15, 7.5, 3.8, 1.8, 0.9" (KAL-1035). */
+  taps70?: string;
+  /** The same on a 25 V line. */
+  taps25?: string;
   storageTb?: number;
   bays?: number;
   rackUnits?: number;
@@ -92,6 +98,12 @@ export const NUMBER_FIELDS: readonly NumberField[] = [
   { key: "rackUnits", label: "Rack units", unit: "U", whole: true, on: ["networkSwitch", "nvr", "powerSupply", "amplifier"] },
 ];
 
+/** A speaker's watt settings, one row for each line voltage its sheet lists. */
+export const TAP_FIELDS = [
+  { key: "taps70", label: "Watt settings at 70 V", lineV: 70 },
+  { key: "taps25", label: "Watt settings at 25 V", lineV: 25 },
+] as const;
+
 /** Classes whose job is to feed other parts. */
 const GIVES: readonly PartClass[] = ["powerSupply", "devicePower", "accessPanel"];
 
@@ -100,6 +112,8 @@ const CLASS_OF_KIND: Partial<Record<PartKind, PartClass>> = {
   camera: "camera",
   powerSupply: "powerSupply",
   amplifier: "amplifier",
+  speaker: "speaker",
+  horn: "speaker",
 };
 
 export const classOf = (part: PartSpec): PartClass => withKnown(part).ratings?.class ?? CLASS_OF_KIND[part.kind] ?? "other";
@@ -168,6 +182,21 @@ export function drawOf(raw: PartSpec, fedAt?: string): number | undefined {
   return watts && volts ? Math.ceil((watts / volts) * 1000) : undefined;
 }
 
+// --- watt settings ----------------------------------------------------------
+
+/** "15 W, 7.5W and 3.8", "4, 2, 1, 1/2": the watts it names, biggest first. Null when it is not a list of watts. */
+export function tapList(text: string): number[] | null {
+  const pieces = text.trim().split(/\s*(?:[,;]|\bor\b|\band\b)\s*/i).filter(Boolean);
+  const watts = pieces.map((piece) => (piece.includes("@") ? null : wattsText(piece)));
+  if (watts.length === 0 || watts.some((w) => w === null || w > 1000)) return null;
+  return [...new Set(watts as number[])].sort((a, b) => b - a);
+}
+
+/** The one written form: "15, 7.5, 3.8". Null when it is not a list of watts. */
+export function tapsText(text: string): string | null {
+  return tapList(text)?.map(tapWords).join(", ") ?? null;
+}
+
 // --- outputs ----------------------------------------------------------------
 
 /** The output a supply terminal belongs to: the row that names it, or the part's only row. */
@@ -195,6 +224,7 @@ export function ratingsSummary(raw: PartSpec): string {
   }
   if (r.poeBudgetW) out.push(`${r.poeBudgetW} W of PoE`);
   if (r.storageTb) out.push(`${r.storageTb} TB`);
+  for (const f of TAP_FIELDS) if (r[f.key]) out.push(`${r[f.key]} W at ${f.lineV} V`);
   return out.join(", ");
 }
 
@@ -207,7 +237,7 @@ export function notKnown(raw: PartSpec): string[] {
   const input = part.terminals.some((t) => t.role === "power+" || t.role === "power~" || t.role === "mains");
   // A battery or a plug-in supply drawn with its outputs only has no power to ask about.
   const outOnly = (cls === "powerSupply" || cls === "devicePower") && part.terminals.length > 0;
-  const takesPower = input || (cls !== "other" && !outOnly);
+  const takesPower = input || (cls !== "other" && cls !== "speaker" && !outOnly);
   if (takesPower && !part.poe) {
     if (!r.inputVolts) out.push("volts in");
     if (!part.drawMa && !r.inputW) out.push("current or watts it draws");
@@ -218,6 +248,8 @@ export function notKnown(raw: PartSpec): string[] {
     else if (rows.some((o) => !o.volts)) out.push("volts out");
     if (rows.some((o) => !o.mA)) out.push("current out");
   }
+  // Only a speaker with a tap: an 8 ohm one, or one on the network, has no watts to set.
+  if (cls === "speaker" && (part.tapWatts !== undefined || part.tapText || part.tapTerminal) && !r.taps70 && !r.taps25) out.push("watt settings");
   const asked: Partial<Record<PartClass, readonly NumberKey[]>> = {
     networkSwitch: ["ports", "poeBudgetW"], nvr: ["ports", "storageTb"], accessPanel: ["doors"], amplifier: ["zones", "outputW"],
   };

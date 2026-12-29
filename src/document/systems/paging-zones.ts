@@ -1,9 +1,9 @@
 import { plainZone } from "../zone-words.ts";
 import { isDcSignalTypical } from "../dc-signal.ts";
 import { deviceField, NO_HOME_CLOSET, type Device } from "../device.ts";
-import { wattsText } from "./tap-text.ts";
+import { tapWords, wattsText } from "./tap-text.ts";
 
-export { wattsText };
+export { tapWords, wattsText };
 import { isOffJob, isWork } from "../device-status.ts";
 import type { PartSpec } from "../typical-gen/types.ts";
 import { cableTypeByCode } from "../cable-types.ts";
@@ -107,24 +107,13 @@ export function isCommandSpeaker(host: SystemHost, device: Device): boolean {
   return /^Verkada\b/i.test(mainPart(host, device)?.productId ?? "");
 }
 
-/** 0.5 -> "1/2", 0.25 -> "1/4", 0.125 -> "1/8", as Bogen's taps read; others plain. */
-export function tapWords(w: number): string {
-  const frac: Record<string, string> = { "0.5": "1/2", "0.25": "1/4", "0.125": "1/8" };
-  return frac[String(w)] ?? String(Math.round(w * 100) / 100);
-}
-
 /** The tap typed on one speaker (its Tap field, Saddle River 6), in watts; null when blank or not a number. */
 export function deviceTapWatts(device: Device): number | null {
   return wattsText(deviceField(device, "tap"));
 }
 
-/** The taps a speaker's own terminals offer ("4W", "1/2W"), in watts; empty for a selector or a lead set. */
-export function offeredTaps(host: SystemHost, device: Device): number[] {
-  return (mainPart(host, device)?.terminals ?? []).flatMap((t) => {
-    const w = /W$/i.test(t.name) ? wattsText(t.name) : null;
-    return w === null ? [] : [w];
-  });
-}
+/** The speaker or horn a Device is, as its Typical draws it. Undefined for anything else. */
+export const speakerPart = mainPart;
 
 /** "Tap: 1 W @ 70 V" -> 1 W at 70 V; the part's tapWatts when it gives them; the Device's own Tap over both. */
 export function speakerTap(host: SystemHost, device: Device): { watts: number; lineV: 70 | 25 | null } {

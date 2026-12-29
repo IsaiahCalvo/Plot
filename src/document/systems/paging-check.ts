@@ -4,6 +4,7 @@ import { isExisting, isWork } from "../device-status.ts";
 import { isHead, lensDevices } from "./lens-roles.ts";
 import { maxRunFt } from "./paging-products.ts";
 import { productNamedIn } from "./products.ts";
+import { hasTap, speakerTaps, tapsAt } from "./speaker-taps.ts";
 import { homeClosetOf } from "../links/index.ts";
 import { knownFeetOf, loadedFeetOf, longestOf } from "../set-schedules/paging.ts";
 import type { SetScheduleHost } from "../set-schedules/table.ts";
@@ -15,7 +16,7 @@ import { amplifierClosets } from "./paging-owner-gear.ts";
 import { nyquistAddOn, ownersNyquistHead } from "./paging-addon.ts";
 import { purvisAmps, purvisHeads, purvisVoltageWarning } from "./paging-purvis.ts";
 import { nyquistMicsOnPurvis, purvisOnlyHeads } from "./paging-purvis-mic.ts";
-import { ampChannels, ampProduct, ampZones, drawnChannels, deviceTapWatts, isAmplifier, isCommandSpeaker, isPagingSpeaker, isStationSpeaker, jobZoneCount, offeredTaps, pagingZones, speakerTap, tapWords, type Zone, zoneTapVoltageWarnings } from "./paging-zones.ts";
+import { ampChannels, ampProduct, ampZones, drawnChannels, deviceTapWatts, isAmplifier, isCommandSpeaker, isIpSpeaker, isPagingSpeaker, isStationSpeaker, jobZoneCount, pagingZones, speakerTap, tapWords, type Zone, zoneTapVoltageWarnings } from "./paging-zones.ts";
 
 /**
  * The paging checks (docs/reference/paging-design.md 5f): amplifier load,
@@ -73,14 +74,35 @@ export function pagingChecks(host: SystemHost): SystemFinding[] {
   if (loose.length) out.push(finding(P, "warn", "zone", `Give ${tagList(loose)} a Zone: a speaker in no zone hears no page and no All Call.`, loose));
   stations(out, host, speakers.filter((d) => isStation(host, d)));
   lensTieIn(out, host, speakers, amps);
-  // A tap typed on one speaker must be one its transformer has (Saddle River 6); a selector or lead set is not checked.
+  tapChecks(out, host, speakers);
+  return out;
+}
+
+/**
+ * A tap typed on one speaker must be one its own part has (Saddle River 6), by the maker's sheet (speaker-taps.ts). When
+ * Plot has no sheet for that speaker it says so, once for each product: nobody else would know the tap was not checked.
+ */
+function tapChecks(out: SystemFinding[], host: SystemHost, speakers: readonly Device[]): void {
+  const unknown = new Map<string, { product: string; lineV: 70 | 25; devices: Device[] }>();
   for (const d of speakers) {
     const own = deviceTapWatts(d);
-    const offered = offeredTaps(host, d);
-    if (own === null || !offered.length || offered.some((w) => Math.abs(w - own) < 1e-6)) continue;
-    out.push(finding(P, "warn", "tap", `${d.name}'s tap ${tapWords(own)} W is not one its speaker has (${offered.map((w) => `${tapWords(w)} W`).join(", ")}).`, [d]));
+    if (own === null || !isWork(d) || isIpSpeaker(host, d) || isStation(host, d) || isCommandSpeaker(host, d)) continue;
+    const taps = speakerTaps(host, d);
+    if (!taps) continue;
+    const lineV = speakerTap(host, d).lineV ?? 70;
+    const offered = tapsAt(taps, lineV);
+    if (!offered) {
+      const key = `${taps.product}|${lineV}`;
+      const row = unknown.get(key) ?? { product: taps.product, lineV, devices: [] };
+      row.devices.push(d);
+      unknown.set(key, row);
+    } else if (!hasTap(offered, own)) {
+      out.push(finding(P, "warn", "tap", `${d.name}'s tap ${tapWords(own)} W is not one its speaker has (${offered.map((w) => `${tapWords(w)} W`).join(", ")}).`, [d]));
+    }
   }
-  return out;
+  for (const { product, lineV, devices } of unknown.values()) {
+    out.push(finding(P, "info", "tap-unknown", `Plot doesn't know the watt settings of the ${product} on a ${lineV} V line. Check the tap on ${tagList(devices)} against the maker's sheet.`, devices));
+  }
 }
 
 /** Typicals that land LENS on an emergency input: Algo 8301 on OVERRIDE, NQ-E7010, PCM2000 OVERRIDE, the DNA-510, the Nyquist head end's E7010. */
