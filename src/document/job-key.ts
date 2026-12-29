@@ -5,7 +5,8 @@ import { placeFreeOverrides, type Overrides } from "./overrides.ts";
  * printed words, the Cable Schedule's runs, the set schedules): every field
  * of the job, less the ones that only say what is on screen. The pick, the
  * Sheet last open, the main Viewports' views, the Schedule open in the dock
- * and the Project's saved-at stamp change nothing these read, nor does where
+ * and the Project's saved-at stamp change nothing these read, nor does the
+ * list of who did what (each edit adds a line to it), nor where
  * he dragged a riser label or a wall box, and a key that
  * held them made each pick, Sheet switch or Schedule open work the whole job
  * out again (2026-10-21). The model is never changed in place, so the same
@@ -14,7 +15,7 @@ import { placeFreeOverrides, type Overrides } from "./overrides.ts";
 export function jobKey(host: object): unknown[] {
   const out: unknown[] = [];
   for (const [name, value] of Object.entries(host)) {
-    if (name === "selection" || name === "lastOpenSheetId" || name === "viewportViews" || name === "scheduleView") continue;
+    if (name === "selection" || name === "lastOpenSheetId" || name === "viewportViews" || name === "scheduleView" || name === "activity") continue;
     if (name === "project" && value && typeof value === "object") {
       for (const [field, part] of Object.entries(value)) if (field !== "updatedAt") out.push(field, part);
       continue;
@@ -42,6 +43,24 @@ export function keptList<T>(before: readonly T[], after: readonly T[]): T[] {
 /** Two job keys with the same parts. */
 export function sameJob(a: readonly unknown[], b: readonly unknown[]): boolean {
   return a.length === b.length && a.every((value, i) => value === b[i]);
+}
+
+/**
+ * The kinds of mark no schedule, cable run or closet reads: ink on the plan, and nothing more. A line drawn on a
+ * Sheet worked every schedule and cable of the job out again, 150 ms after each stroke on the 24-page sample.
+ * A kind left out of this list counts, so a new one is safe until someone looks (test/drawn-marks-keep-schedules.test.ts).
+ */
+const INK_ONLY: ReadonlySet<string> = new Set(["line", "arrow", "polyline", "rectangle", "circle", "arc", "pen", "curve", "cloud", "image"]);
+const counted = new WeakMap<readonly unknown[], readonly unknown[]>();
+
+/** A Sheet's marks less those that are ink only: what the answers worked out from the whole job read of them. */
+export function countedShapes(shapes: readonly unknown[]): readonly unknown[] {
+  let out = counted.get(shapes);
+  if (!out) {
+    out = shapes.filter((shape) => !INK_ONLY.has((shape as { readonly geom?: { readonly kind?: string } } | null)?.geom?.kind ?? ""));
+    counted.set(shapes, out);
+  }
+  return out;
 }
 
 const drawnSheets = new WeakMap<object, readonly unknown[]>();
@@ -78,7 +97,11 @@ function partsLessNotes(sheet: unknown): readonly unknown[] {
   const known = sheetParts.get(sheet);
   if (known) return known;
   const out: unknown[] = ["sheet"];
-  for (const [name, value] of Object.entries(sheet)) if (name !== "notes") out.push(name, value);
+  for (const [name, value] of Object.entries(sheet)) {
+    if (name === "notes") continue;
+    if (name === "shapes" && Array.isArray(value)) out.push(name, ...countedShapes(value));
+    else out.push(name, value);
+  }
   sheetParts.set(sheet, out);
   return out;
 }

@@ -875,14 +875,17 @@ function transformPick(edit: PickTransform, policy: CheckpointPolicy): void {
 /** One write a moment after the last small edit, so a burst of edits is one save. */
 function saveSoon(okPrefix: string): void {
   if (saveState.get() === "saved") saveState.set("unsaved");
-  const asked = performance.now();
+  // Counted from the first edit that waits, so strokes that follow each other closely are still written.
+  if (fieldSaveTimer === undefined) saveAskedAt = performance.now();
+  const asked = saveAskedAt;
   const arm = (afterMs: number): void => {
     window.clearTimeout(fieldSaveTimer);
     fieldSaveTimer = window.setTimeout(() => {
       // Pages a quick edit owes are laid out with this write, one task of 100 to 170 ms on a job of
       // 143 Devices. A hand still moving is about to press: the write waits for it to rest, a
-      // second at most, so that task does not land under the next press (2026-11-10).
-      if (pagesLate && performance.now() - handAt < HAND_REST_MS && performance.now() - asked < SAVE_WAIT_MAX_MS) {
+      // few seconds at most, so that task does not land under the next press (2026-11-10). The write itself
+      // reads the whole job again on the web, which is as long: it waits too.
+      if (performance.now() - handAt < HAND_REST_MS && performance.now() - asked < SAVE_WAIT_MAX_MS) {
         arm(HAND_REST_MS);
         return;
       }
@@ -899,12 +902,13 @@ function saveSoon(okPrefix: string): void {
   };
   arm(280);
 }
+let saveAskedAt = 0;
 /** When the pointer last moved or a key or button last went down. */
 let handAt = 0;
 /** When a button or key last went down or the wheel last turned. */
 let pressAt = 0;
 const HAND_REST_MS = 150;
-const SAVE_WAIT_MAX_MS = 1200;
+const SAVE_WAIT_MAX_MS = 3000;
 if (typeof window !== "undefined") {
   const seen = (): void => {
     handAt = performance.now();
@@ -6835,7 +6839,7 @@ function readField(id: string): string {
 let leavingPage = false;
 /** Saves waiting for their frame; a page being left has no next frame, so they go at once. */
 const waitingForPaint = new Set<() => void>();
-function afterPaint(frame = true): Promise<void> {
+function afterPaint(frame = true, ms = 0): Promise<void> {
   return new Promise((resolve) => {
     if (leavingPage || typeof requestAnimationFrame !== "function" || document.hidden) {
       resolve();
@@ -6847,7 +6851,7 @@ function afterPaint(frame = true): Promise<void> {
     };
     waitingForPaint.add(go);
     if (frame) requestAnimationFrame(() => window.setTimeout(go, 0));
-    else window.setTimeout(go, 0);
+    else window.setTimeout(go, ms);
   });
 }
 
@@ -6899,8 +6903,24 @@ async function persistStep(before: PlotDocument | null, okPrefix: string): Promi
   return run;
 }
 
+/** The job as the last undo or redo wrote it. */
+let stepWritten: PlotDocument | null = null;
+
+/**
+ * Holds a write until the hand rests, a few seconds at most. An undo's write reads the whole job, 130 ms on the
+ * 24-page sample, and a second Ctrl+Z a moment later waited for it. A page being left does not wait.
+ */
+const STEP_REST_MS = 500;
+async function handAtRest(): Promise<void> {
+  const asked = performance.now();
+  while (!leavingPage && !document.hidden && performance.now() - handAt < STEP_REST_MS && performance.now() - asked < SAVE_WAIT_MAX_MS) await afterPaint(false, 40);
+}
+
 async function writeStep(before: PlotDocument | null, okPrefix: string): Promise<void> {
   // What the paint put off, a turn at a time, so the next Ctrl+Z waits for one part and not for all of them.
+  await handAtRest();
+  // Presses that follow each other wait here together: the first write holds them all.
+  if (before && state.document && state.document === stepWritten && before.project.name === state.document.project.name) return;
   const stepped = state.document;
   while (stepPaint && !leavingPage && !pagesLate && stepped && state.document === stepped && warmNextSetSchedule(stepped)) await afterPaint(false);
   stepPaint = false;
@@ -6909,7 +6929,7 @@ async function writeStep(before: PlotDocument | null, okPrefix: string): Promise
   const path = state.openPath;
   const followed = before && path ? fileNameFromRelativePath(path).toLowerCase() === `${before.project.name.trim()}.plt`.toLowerCase() : false;
   if (!now || !path || !before || !followed || before.project.name === now.project.name) {
-    await writeOpen(okPrefix);
+    stepWritten = (await writeOpen(okPrefix)) ? state.document : null;
     return;
   }
   try {
@@ -11289,11 +11309,6 @@ async function drawCommit(commit: DrawCommit): Promise<void> {
     if (splitZone) focusZoneName();
     // The draft goes in the same frame as the paint that brings the mark.
     queueMicrotask(() => draftPaint.now?.());
-    render();
-    await persistOpen(pathwayId ? "Saved pathway" : "Saved Annotation");
-    if (once && state.tool === "select") {
-      resetDrawSession();
-    }
     setStatus(
       pathwayId
         ? pathwayDrawnStatus(state.document, state.selectedSheetId, pathwayId)
@@ -11302,6 +11317,9 @@ async function drawCommit(commit: DrawCommit): Promise<void> {
           : savedShapeStatus(commit as ShapeCommit),
     );
     render();
+    // With the next strokes in one write, once the hand rests: written on each lift, the save's 130 ms on the
+    // 24-page sample landed under the stroke that followed.
+    saveSoon("Saved");
     return;
   } catch (error) {
     setStatus(error instanceof Error ? error.message : "Plot can't draw that Annotation", "error");

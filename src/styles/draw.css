@@ -269,7 +269,7 @@
    instead of showing once and hopping half a second later. */
 .device-label,
 .device-leader {
-  transition: opacity 140ms ease-out;
+  transition: opacity var(--motion-state) var(--ease-out);
 }
 
 /* The Tags Layer's opacity (device-layer.ts sets --tag-fade on the mark), over the mark's own. */

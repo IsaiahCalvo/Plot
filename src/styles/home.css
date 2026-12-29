@@ -1535,9 +1535,9 @@
   opacity: 0;
   visibility: hidden;
   transform: translateY(-4px);
-  transition: opacity 140ms ease-out, transform 140ms ease-out, visibility 0s linear 140ms;
+  transition: opacity var(--motion-menu) var(--ease-out), transform var(--motion-menu) var(--ease-out), visibility 0s linear var(--motion-menu);
 }
-.home-section.is-open .home-section-menu { opacity: 1; visibility: visible; transform: translateY(0); transition: opacity 140ms ease-out, transform 140ms ease-out, visibility 0s; }
+.home-section.is-open .home-section-menu { opacity: 1; visibility: visible; transform: translateY(0); transition: opacity var(--motion-menu) var(--ease-out), transform var(--motion-menu) var(--ease-out), visibility 0s; }
 #app .home-section-menu > button {
   display: flex;
   align-items: center;

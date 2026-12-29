@@ -211,6 +211,9 @@ export function aroundWholePaint(app: ParentNode): () => void {
   };
 }
 
+/** What dock-fit.ts puts on the dock to fit its room. */
+const FOLDS = ["is-fold", "is-snug", "is-wrap"] as const;
+
 let bound = false;
 
 /** Called once from `main.ts`. */
@@ -218,8 +221,13 @@ export function bindDockSwap(): void {
   if (bound) return;
   bound = true;
   beforeSlotPatch("dock", (parent) => {
+    const had = (parent as Element).querySelector(":scope > [data-dock]");
+    const fold = FOLDS.filter((name) => had?.classList.contains(name));
     const watched = swapWatched(parent as Element);
-    if (!watched) return null;
-    return () => swapSeen(parent as HTMLElement, watched.old, watched.from, watched.shown);
+    return () => {
+      // The new dock starts as folded as the one it takes the place of, so fitting it changes nothing.
+      (parent as Element).querySelector(":scope > [data-dock]")?.classList.add(...fold);
+      if (watched) swapSeen(parent as HTMLElement, watched.old, watched.from, watched.shown);
+    };
   });
 }
