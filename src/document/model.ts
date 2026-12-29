@@ -5421,8 +5421,15 @@ export function parsePlot(text: string, asLockCopy = false): PlotDocument {
   return parsePlotValue(raw, asLockCopy);
 }
 
-/** Validate and normalize an already-parsed Plot object without a redundant JSON stringify/parse round-trip. */
-export function parsePlotValue(input: unknown, asLockCopy = false): PlotDocument {
+/**
+ * Validate and normalize an already-parsed Plot object without a redundant JSON stringify/parse round-trip.
+ * `pages` says what to do with the schedule, detail and riser pages. Every field is read and checked all the same.
+ * - `work-out`: lay them out by today's rules, as opening a job does.
+ * - `as-they-are`: a job straight off a desk, which laid them out itself. It was most of a save's 117 ms, on the
+ *   page's own thread (KAL-1016).
+ * - `not-yet`: a job Home lists. It passes through here again, in full, before anyone sees its pages.
+ */
+export function parsePlotValue(input: unknown, asLockCopy = false, pages: "work-out" | "as-they-are" | "not-yet" = "work-out"): PlotDocument {
   if (!isRecord(input)) {
     throw new PlotDocumentError("The file is damaged: it holds no job.");
   }
@@ -5568,7 +5575,7 @@ export function parsePlotValue(input: unknown, asLockCopy = false): PlotDocument
   const unvoiced = voiceLinksOffSwitches(parsed);
   if (unvoiced) Object.assign(parsed, { cableRuns: unvoiced });
   // A door's Panel field naming no panel prints an empty panel and loses the door's board: clear it (control sweep 3).
-  const named = withoutDanglingPanelNames(parsed as never);
+  const named = pages === "not-yet" ? parsed.devices : withoutDanglingPanelNames(parsed as never);
   if (named !== parsed.devices) (parsed as { devices: readonly Device[] }).devices = named;
   // A PLT from before pages carried their key: each page is marked with what its place shows (recipes/stamp.ts).
   Object.assign(parsed, { sections: stampPageKeys(parsed) });
@@ -5579,22 +5586,25 @@ export function parsePlotValue(input: unknown, asLockCopy = false): PlotDocument
   // Short schedules of one Section share a Sheet by today's rule (set-schedules/sheets.ts), as the detail and riser
   // pages below lay out by today's. A lock's copy stays as it was kept, so its locked page still finds its own Sheet.
   const unpacked: PlotDocument = { ...parsed };
-  if (!asLockCopy) {
+  if (!asLockCopy && pages === "work-out") {
     Object.assign(parsed, { sections: withSetScheduleSheets(parsed) });
     // G's Enclosure Schedule leads them, so its Sheet takes its new title and the schedules under it.
     Object.assign(parsed, { sections: withWallFieldSheets(parsed) });
     // A short Patching Schedule rides one of those Sheets and gives up D01 (`patchingRide`).
     Object.assign(parsed, { sections: patchingRideSettled({ ...parsed }).sections });
   }
-  // A saved job lays its detail Sheets out by today's rules, so a wide Typical (V17) still gets its own Sheet.
-  Object.assign(parsed, { sections: withDetailSheets(parsed) });
-  // And its riser pages: a page whose place shifted under it (the campus page gone) shows its own building again (S36).
-  const unrisen = parsed.sections;
-  Object.assign(parsed, { sections: withRiserSheets(parsed) });
-  // And its System Diagram (SE-011 SEC-D01): a job saved before Plot drew one gets it on opening, after the risers.
-  Object.assign(parsed, { sections: withDiagramSheets(parsed) });
-  // And its photo pages, from the photos saved on the job.
-  if (parsed.photos?.length) Object.assign(parsed, { sections: withPhotoSheets(parsed) });
+  let unrisen = parsed.sections;
+  if (pages === "work-out") {
+    // A saved job lays its detail Sheets out by today's rules, so a wide Typical (V17) still gets its own Sheet.
+    Object.assign(parsed, { sections: withDetailSheets(parsed) });
+    // And its riser pages: a page whose place shifted under it (the campus page gone) shows its own building again (S36).
+    unrisen = parsed.sections;
+    Object.assign(parsed, { sections: withRiserSheets(parsed) });
+    // And its System Diagram (SE-011 SEC-D01): a job saved before Plot drew one gets it on opening, after the risers.
+    Object.assign(parsed, { sections: withDiagramSheets(parsed) });
+    // And its photo pages, from the photos saved on the job.
+    if (parsed.photos?.length) Object.assign(parsed, { sections: withPhotoSheets(parsed) });
+  }
   // A page today's rules drop (an existing wall's page with nothing to list) leaves no gap in its Section's numbers.
   if (!asLockCopy && parsed.sections !== unpacked.sections) Object.assign(parsed, { sections: numberSections(parsed.sections) });
   // A revision already recorded follows each schedule to the Sheet it shares now, and each page to its new number.
