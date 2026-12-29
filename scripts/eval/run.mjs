@@ -1,0 +1,34 @@
+// Scores Plot area by area, on a built site: does it work, is it quick, does it look right.
+//   npm run site:build && node scripts/eval/run.mjs [area ...]     SITE=<folder>  OUT=<file.json>  CHROME=<path>
+import { writeFileSync } from "node:fs";
+import { bench } from "./kit.mjs";
+import { keys, windows } from "./keys.mjs";
+import { look } from "./look.mjs";
+import { speed } from "./speed.mjs";
+import { drawing, filesIn, filesOut } from "./works.mjs";
+
+const AREAS = { "files-in": filesIn, "files-out": filesOut, drawing, keys, windows, look, speed };
+const wanted = process.argv.slice(2);
+const b = await bench(process.env.SITE ?? "dist-site");
+const rows = [];
+const check = async (area, name, run) => {
+  const started = Date.now();
+  let got;
+  try { got = await run(); } catch (error) { got = { score: 0, note: `broke: ${error.message.split("\n")[0]}` }; }
+  const { score, note = "" } = typeof got === "object" ? got : { score: Number(got) };
+  rows.push({ area, name, score: Math.round(score * 1000) / 10, note, ms: Date.now() - started });
+};
+const area = async (name) => {
+  if (wanted.length && !wanted.includes(name)) return;
+  try { await AREAS[name](b, check); } catch (error) { rows.push({ area: name, name: "The area ran to its end", score: 0, note: error.message.split("\n")[0], ms: 0 }); }
+};
+// Speed runs alone, after the rest: other windows at work would slow it down.
+await Promise.all(Object.keys(AREAS).filter((name) => name !== "speed").map(area));
+await area("speed");
+await b.shut();
+for (const area of new Set(rows.map((row) => row.area))) {
+  const mine = rows.filter((row) => row.area === area);
+  console.log(`\n${area}: ${(mine.reduce((sum, row) => sum + row.score, 0) / mine.length).toFixed(1)}`);
+  for (const row of mine.sort((x, y) => x.score - y.score)) console.log(`  ${String(row.score).padStart(5)}  ${row.name}${row.note ? `  (${row.note})` : ""}`);
+}
+if (process.env.OUT) writeFileSync(process.env.OUT, JSON.stringify(rows, null, 1));

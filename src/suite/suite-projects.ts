@@ -5,6 +5,7 @@
  * for the rows back: the row rules turn a refused change into no rows and no
  * error, and that must never read as done.
  */
+import { photoWithoutLocation } from "../document/photo-location.ts";
 import { coverPath } from "../vendor/survey-feel/projectAccess/projectAccess.js";
 import { cleanProjectName, PROJECT_NAME_TAKEN, PROJECT_NAME_TOO_LONG, projectNameProblem, projectNameTaken, renameRestoredProjectIfTaken, restoredRenameNote } from "../vendor/survey-feel/home/projectNameRules.js";
 import { ACTIVITY_PAGE, type ProjectEvent } from "../vendor/survey-feel/projectItems/projectActivity.js";
@@ -127,7 +128,8 @@ export async function saveProjectSettings(project: ProjectDetail, changes: { nam
   if (changes.coverFile) {
     uploaded = coverPath(project.id, project.coverPath, changes.coverFile.type);
     if (!uploaded) throw new ProjectProblem("Use a JPEG, PNG or WebP picture.");
-    const { error } = await db.storage.from(COVERS).upload(uploaded, changes.coverFile, { contentType: changes.coverFile.type, upsert: true });
+    // Where the photo was taken stays with him.
+    const { error } = await db.storage.from(COVERS).upload(uploaded, await photoWithoutLocation(changes.coverFile), { contentType: changes.coverFile.type, upsert: true });
     if (error) throw error;
     row.cover_path = uploaded;
   } else if (changes.removeCover) row.cover_path = null;

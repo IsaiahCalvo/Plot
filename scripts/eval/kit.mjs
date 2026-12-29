@@ -1,0 +1,82 @@
+// The bench the scores run on: one built site, one browser, a fresh private window for every group of checks.
+import { chromium } from "playwright";
+import { serveStatic } from "../lib/control-sweep-serve.mjs";
+
+export const sleep = (ms) => new Promise((done) => setTimeout(done, ms));
+
+export async function bench(siteDir) {
+  // A web address is scored as it stands: signed out, so nothing goes to an account.
+  const site = /^https?:/.test(siteDir) ? { url: siteDir.replace(/\/$/, "") } : await serveStatic(siteDir);
+  const browser = await chromium.launch(process.env.CHROME ? { executablePath: process.env.CHROME } : {});
+  const window = async ({ width = 1440, height = 900, light = false, still = false, touch = false } = {}) => {
+    const context = await browser.newContext({ viewport: { width, height }, acceptDownloads: true, serviceWorkers: "block", ...(still ? { reducedMotion: "reduce" } : {}), ...(touch ? { hasTouch: true } : {}) });
+    await context.addInitScript((mode) => {
+      try { localStorage.setItem("kalvoe.appearance", mode); } catch { /* about:blank */ }
+      // A toast can be gone before a script looks, so each one's words are kept.
+      globalThis.__evalToasts = [];
+      new MutationObserver((changes) => {
+        for (const change of changes) for (const node of change.addedNodes) if (node.nodeType === 1 && node.matches("[class*=toast]:not([class*=stack])")) globalThis.__evalToasts.push(node.innerText.trim());
+      }).observe(document, { childList: true, subtree: true });
+    }, light ? "light" : "dark");
+    const page = await context.newPage();
+    const errors = [];
+    page.on("pageerror", (error) => errors.push(error.message));
+    page.on("console", (line) => { if (line.type() === "error" && !/Failed to load resource|ERR_/.test(line.text())) errors.push(line.text()); });
+    page.on("dialog", (dialog) => (dialog.type() === "beforeunload" ? dialog.accept() : dialog.dismiss()));
+    const home = async () => {
+      await page.goto(`${site.url}/index.html?reset`);
+      await page.waitForSelector("html[data-booted]", { state: "attached" });
+      await sleep(500);
+    };
+    const open = async (name = "Sample School") => {
+      await home();
+      await page.locator(`.landing-row-title:has-text("${name}")`).first().dblclick();
+      await page.waitForSelector(".app.has-project", { timeout: 60_000 });
+      await sleep(1500);
+    };
+    const calm = async () => { for (let i = 0; i < 4; i += 1) { await page.keyboard.press("Escape"); await sleep(50); } };
+    const job = () => page.evaluate(() => {
+      const all = globalThis.__plotSiteJobs();
+      const one = all[Object.keys(all).find((key) => key.includes("Sample School")) ?? Object.keys(all)[0]];
+      return JSON.parse(JSON.stringify(one.document ?? one));
+    });
+    /** Opens a file through Home's New / Import, and says whether a document came of it, or the words Plot refused it with. */
+    const bring = async (file, pageNumber) => {
+      await home();
+      await page.getByRole("button", { name: "New / Import" }).first().click();
+      const [chooser] = await Promise.all([page.waitForEvent("filechooser"), page.getByText("Choose a file").click()]);
+      await chooser.setFiles(file);
+      const go = page.locator("[role=dialog]").last().getByRole("button", { name: /^(Create|Import)/ }).last();
+      const said = () => page.evaluate(() => [...globalThis.__evalToasts, ...[...document.querySelectorAll("[role=alert],[role=status],.toast,.field-error")].filter((e) => e.getClientRects().length).map((e) => e.innerText.trim())].filter(Boolean).join(" "));
+      const refused = page.waitForFunction(() => globalThis.__evalToasts.length > 0, null, { timeout: 15_000 }).then(() => false, () => false);
+      if (!(await Promise.race([go.waitFor({ timeout: 15_000 }).then(() => true, () => false), refused]))) return { opened: false, said: await said() };
+      await go.click();
+      const opened = await page.waitForSelector(".app.has-project", { timeout: 20_000 }).then(() => true, () => false);
+      if (opened && pageNumber) {
+        await page.locator(`.page-card[data-page="${pageNumber}"]`).click({ timeout: 20_000 });
+        await sleep(400);
+        const place = page.locator("[role=dialog]").last().getByRole("button", { name: /^(Place|Import|OK|Use)/ });
+        if (await place.count()) await place.last().click();
+      }
+      await sleep(2500);
+      return { opened, said: await said() };
+    };
+    const save = async (label) => {
+      await page.locator('[data-head-menu="share"]').click();
+      const got = page.waitForEvent("download", { timeout: 90_000 });
+      got.catch(() => {});
+      await page.locator("#head-menu-share .menu-item", { hasText: label }).first().click();
+      const go = page.locator("[role=dialog]:visible button", { hasText: /^(Export|Download)/ });
+      if (await go.last().waitFor({ timeout: 1500 }).then(() => true, () => false)) await go.last().click();
+      return got;
+    };
+    return { page, context, errors, home, open, calm, job, bring, save, shut: () => context.close() };
+  };
+  return { window, url: site.url, shut: async () => { await browser.close(); site.close?.(); } };
+}
+
+/** A share of things that are right, with the first few that are not. */
+export const share = (all, wrong) => ({ score: all ? Math.max(0, 1 - wrong.length / all) : 0, note: `${all - wrong.length} of ${all}${wrong.length ? `; ${wrong.slice(0, Number(process.env.SHOW ?? 6)).join(" | ")}` : ""}` });
+
+/** Full marks at the target or under, none at four times the target. */
+export const within = (ms, target) => ({ score: Math.max(0, Math.min(1, 1 - (ms - target) / (3 * target))), note: `${Math.round(ms)} ms, target ${target} ms` });

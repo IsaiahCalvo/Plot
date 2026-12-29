@@ -35,8 +35,6 @@ function fitDock(now = false): void {
   if (!now && dock.closest(".is-props-gliding")) return;
   // The left panel's slide too (#854): the dock folds for its end once, as the slide starts.
   if (!now && dock.closest(".is-left-sliding")) return;
-  dock.classList.remove("is-fold", "is-snug", "is-wrap");
-  loosenStrip(dock);
   // A short canvas (a schedule's table docked under it at 800 px) folds the dock to its one row too: two rows
   // of tools stood on a fifth of the Sheet that was left (second-path walk, 2026-11-10).
   const room = document.querySelector<HTMLElement>(".region-desk");
@@ -45,7 +43,12 @@ function fitDock(now = false): void {
   // (bottom-bars.ts), unless the canvas is too short or too narrow for them.
   const desktop = dock.closest("[data-app-frame]:not(.is-phone)") !== null;
   const small = barsSize.get() !== "large";
-  if ((desktop && small) || short || dock.scrollWidth > dock.clientWidth + 1) {
+  const folded = (desktop && small) || short;
+  // A dock that folds for sure is not unfolded to be measured: that styled and laid out every tool twice more.
+  if (!folded) dock.classList.remove("is-fold");
+  dock.classList.remove("is-snug", "is-wrap");
+  loosenStrip(dock);
+  if (folded || dock.scrollWidth > dock.clientWidth + 1) {
     dock.classList.add("is-fold");
     // A few pixels short (both side panels open at 1440 wide): the gaps between the groups close up first.
     // The last button alone went onto a second row (KAL-972).

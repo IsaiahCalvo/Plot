@@ -18,7 +18,7 @@ import type { SetScheduleHost, SetTable } from "./table.ts";
 import { demoDevices, demoSchedule, withStatusRows } from "./demo.ts";
 import { isRemoved } from "../device-status.ts";
 import { deviceHome, type HomeHost } from "../closet-homes.ts";
-import { jobKey, sameJob } from "../job-key.ts";
+import { countedShapes, jobKey, sameJob } from "../job-key.ts";
 import { movedTagNumbers } from "../links/tag-number.ts";
 import { askReadsLater, noteReads, sameReads, watchDeviceReads, type DeviceReads } from "./device-reads.ts";
 
@@ -111,7 +111,8 @@ function offRiser(overrides: unknown): unknown {
  * first look at a Sheet (sheet/notes-settle.ts), a moment after the Sheet shows, and no schedule reads that
  * place. It made every schedule of the job work itself out again after the first edit or pick that opened a
  * Sheet: 100 ms and more on a job of 537 Devices, in the Schedules list's counts and the open grid (2026-11-10).
- * Each Sheet stands as the first one seen with its parts; a Sheet that differs only in its notes' place is that one.
+ * Each Sheet stands as the first one seen with its parts; a Sheet that differs only in its notes' place, or in
+ * marks that are ink only (countedShapes), is that one.
  */
 const sheetStands = new Map<string, { sheet: object; stand: object }>();
 const NOTES_PLACE = new Set(["xIn", "yIn", "placed"]);
@@ -121,6 +122,11 @@ function sameButNotesPlace(a: Record<string, unknown>, b: Record<string, unknown
   if (names.length !== Object.keys(b).length) return false;
   for (const name of names) {
     if (a[name] === b[name]) continue;
+    if (name === "shapes" && Array.isArray(a[name]) && Array.isArray(b[name])) {
+      // A line or a pen stroke is no part of any schedule.
+      if (sameJob(countedShapes(a[name]), countedShapes(b[name]))) continue;
+      return false;
+    }
     if (name !== "notes") return false;
     const was = a[name] as Record<string, unknown> | null;
     const now = b[name] as Record<string, unknown> | null;

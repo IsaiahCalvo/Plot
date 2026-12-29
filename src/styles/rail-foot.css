@@ -169,7 +169,8 @@
     pointer-events: none;
   }
 
-  .icon-rail:has(+ .left-panel:not([hidden])) .rail-account > * {
+  /* By name, never `> *`: a `*` after :has() made each change anywhere in the page restyle the whole page. */
+  .icon-rail:has(+ .left-panel:not([hidden])) .rail-account > :is(.rail-history-holder, .head-face) {
     pointer-events: auto;
   }
 

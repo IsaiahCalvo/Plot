@@ -1,3 +1,4 @@
+import { stripPhotoLocation } from "./photo-location.ts";
 import { isLoadFailure, plainLoadWords } from "../shell/load-failure.ts";
 import { unzlibSync } from "fflate";
 import { encodeScanPng } from "./scan-clean.ts";
@@ -423,7 +424,7 @@ export async function normalizePlanImage(file: File, decode: ImageDecoder = defa
     checkWhole(bytes, format);
     // Four inks print in other colors than the screen shows, and Office may turn them over. Outside a browser it stays as it is.
     const rgb = format === "jpeg" && isCmykJpeg(bytes) ? await browserPicture(new Blob([bytes], { type: "image/jpeg" }), "image/jpeg").catch(() => null) : null;
-    return new File([rgb ?? bytes], file.name.replace(/(?:\.[^.]+)?$/, format === "jpeg" ? ".jpg" : ".png"), { type: `image/${format}` });
+    return new File([rgb ?? ((stripPhotoLocation(bytes) ?? bytes) as Uint8Array<ArrayBuffer>)], file.name.replace(/(?:\.[^.]+)?$/, format === "jpeg" ? ".jpg" : ".png"), { type: `image/${format}` });
   }
   checkBeforeDecode(bytes, format);
   let png: Blob;

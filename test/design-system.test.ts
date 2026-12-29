@@ -104,4 +104,22 @@ describe("design system guard", () => {
       expect(tokens, token).toContain(`${token}: ${value};`);
     }
   });
+
+  // A selector with :has() that ends in a bare * makes the browser work the look of the whole page out again on
+  // every change to it: 18 ms a time, four times for each tool picked (rail-foot.css, 2026-12-29). Name what it styles.
+  it("ends no :has() rule in a bare *", () => {
+    const found: string[] = [];
+    for (const { name, text } of sheets) {
+      const plain = text.replace(/\/\*[\s\S]*?\*\//g, "");
+      for (const [, head] of plain.matchAll(/([^{};]+)\{/g)) {
+        if (head!.trim().startsWith("@")) continue;
+        // Commas and spaces inside brackets belong to one step of the selector.
+        let flat = head!;
+        const had = flat.includes(":has(");
+        while (/\([^()]*\)/.test(flat)) flat = flat.replace(/\([^()]*\)/g, "");
+        if (had && flat.split(",").some((one) => /[\s>+~]\*(?::[\w-]+)*$/.test(one.trim()))) found.push(`${name}: ${head!.trim()}`);
+      }
+    }
+    expect(found).toEqual([]);
+  });
 });
