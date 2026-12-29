@@ -1,0 +1,42 @@
+/* Finger room on a tablet or a touch laptop, as Survey's touchTargets.css. The bars are drawn for a mouse:
+   28px buttons, 16px carets, a 17px tab close. Nothing here draws or moves anything for a mouse alone.
+   1. Any screen with touch: a clear zone round a control takes the press, out to half the gap beside it and
+      never into its neighbour.
+   2. A screen that is touch first: menu rows are 44px. */
+@media (any-pointer: coarse) {
+  #app .desk-stack:not(.is-phone) :is(.dock-btn, .dock-caret, .strip-btn, .strip-caret, .sheet-tab, .tab-add, .tab-all, .tab-views, .rail-btn, .pp-title),
+  #app .app-tab-close {
+    position: relative;
+  }
+
+  #app .desk-stack:not(.is-phone) :is(.dock-btn, .dock-caret, .strip-btn, .strip-caret, .sheet-tab, .tab-add, .tab-all, .tab-views, .rail-btn, .pp-title)::after,
+  #app .app-tab-close::after {
+    content: "";
+    position: absolute;
+    inset: -4px 0;
+  }
+
+  /* A caret ends its group: the gap after it is its own. */
+  #app .desk-stack:not(.is-phone) .dock-caret::after {
+    right: -4px;
+  }
+
+  #app .desk-stack:not(.is-phone) .rail-btn::after {
+    inset: -2px -8px;
+  }
+
+  #app .desk-stack:not(.is-phone) .pp-title::after {
+    inset: -10px 0;
+  }
+
+  #app .app-tab-close::after {
+    inset: -7px -10px -8px -7px;
+  }
+}
+
+@media screen and (min-device-width: 600px) and (min-device-height: 600px) and (pointer: coarse) {
+  #app .menu-item,
+  .popover .menu-item {
+    min-height: 44px;
+  }
+}

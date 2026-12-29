@@ -517,6 +517,11 @@ body > .sheet-drag-ghost .sl-row {
     forced-color-adjust: none;
   }
 
+  /* On a white theme the paper has no other edge. */
+  .paper {
+    outline: 1px solid CanvasText;
+  }
+
   :is(#app, body) :is([aria-pressed="true"], [aria-selected="true"], [aria-checked="true"], [aria-current]:not([aria-current="false"])):not(.paper *) {
     outline: 2px solid Highlight;
     outline-offset: -2px;
