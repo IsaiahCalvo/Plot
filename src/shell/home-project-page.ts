@@ -1,7 +1,7 @@
 import { isUuid } from "../document/suite-link.ts";
 import { usesSurveyPdf, type CrossAppAsset } from "../suite/suite-transfer.ts";
 import type { ArchivedProject, ProjectDetail, TeamPerson } from "../suite/suite-projects.ts";
-import type { SuiteProject } from "../suite/suite-jobs.ts";
+import { ARCHIVED_PROJECTS_KEY, type SuiteProject } from "../suite/suite-jobs.ts";
 import { failureWords } from "../vendor/survey-feel/failureWords.js";
 import { bucketLabel, describeProjectEvent, eventDocumentId, groupActivity, type ProjectEvent } from "../vendor/survey-feel/projectItems/projectActivity.js";
 import { timeAgo } from "../vendor/survey-feel/projectItems/projectItems.js";
@@ -41,12 +41,11 @@ export const projectStore = {
   importFailed: null as { id: string; words: string } | null,
 };
 
-const ARCHIVED_KEY = "plot.home.archivedProjects.v1";
 /** This person's archived projects, as last read; kept on this device so their copies here never flash up as loose files. */
 export function archivedProjects(owner: string | null): readonly ArchivedProject[] {
   if (!owner) return [];
   try {
-    const kept = JSON.parse(globalThis.localStorage?.getItem(ARCHIVED_KEY) ?? "null") as { owner?: unknown; rows?: unknown } | null;
+    const kept = JSON.parse(globalThis.localStorage?.getItem(ARCHIVED_PROJECTS_KEY) ?? "null") as { owner?: unknown; rows?: unknown } | null;
     return kept?.owner === owner && Array.isArray(kept.rows) ? (kept.rows as ArchivedProject[]).filter((row) => row && isUuid(row.id) && typeof row.name === "string") : [];
   } catch {
     return [];
@@ -54,7 +53,7 @@ export function archivedProjects(owner: string | null): readonly ArchivedProject
 }
 export function keepArchivedProjects(owner: string, rows: readonly ArchivedProject[]): void {
   try {
-    globalThis.localStorage?.setItem(ARCHIVED_KEY, JSON.stringify({ owner, rows }));
+    globalThis.localStorage?.setItem(ARCHIVED_PROJECTS_KEY, JSON.stringify({ owner, rows }));
   } catch {
     /* Private mode: Archive shows documents only. */
   }

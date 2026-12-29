@@ -59,11 +59,12 @@
   opacity: 0.85;
 }
 
-/* --- right-click menu: 200 wide, Survey's corners and 13 px rows (KAL-792) -- */
+/* --- right-click menu: at least 220 wide, Survey's corners and 13 px rows (KAL-792) -- */
 
 /* The selection bar's Typical list: long Typical names show whole. */
 .canvas-menu.is-wide {
   width: 300px;
+  max-width: calc(100vw - 8px);
 }
 
 /* The tab strip's list of every Page: "G05 · Cable Schedule 2 of 2, Intercom Schedule" shows whole. */
@@ -77,8 +78,10 @@
   display: flex;
   flex-direction: column;
   gap: 0;
-  /* 220: each row's 14 px glyph and its 10 px gap (KAL-792) left room for "Paste in place" and its keys. */
-  width: 220px;
+  /* As wide as its longest row: at a fixed 220 "Zoom to selection" and "Paste in place" lost their ends to the keys beside them. */
+  width: max-content;
+  min-width: 220px;
+  max-width: min(320px, calc(100vw - 8px));
   padding: 4px;
   border-radius: var(--r-menu);
   background: var(--chrome);

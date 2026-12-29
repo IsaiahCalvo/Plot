@@ -9,13 +9,13 @@
 import { forgetPictures } from "../sheet/set-picture-store.ts";
 import { signInCredentials } from "./turnstile.ts";
 import { createClient, type SupabaseClient, type UserIdentity, type Session } from "@supabase/supabase-js";
-import { readSuiteJob, readSuiteProject, type JobToSend, type SuiteJob, type SuiteProject } from "./suite-jobs.ts";
+import { ARCHIVED_PROJECTS_KEY, readSuiteJob, readSuiteProject, type JobToSend, type SuiteJob, type SuiteProject } from "./suite-jobs.ts";
 import { inviteMailWords, newInviteRow, newInviteToken, type ProjectInviteRole } from "./suite-invites.ts";
 import { readOpenInvites, readPeople, withLastOpened, type ProjectAccess } from "./project-access.ts";
 
 import { AUTH_STORAGE_KEY, kalvoeSharedAuthStorage, storedSuiteUserId } from "./kalvoe-shared-auth-storage.ts";
 import { SURVEY_ORIGIN, SURVEY_URL, SURVEY_KEY } from "./suite-config.ts";
-import { authWords, companyDomainFrom, companySignInWords, isNoAnswer, noAnswerWords, noteCompanyAttempt, termsAccepted, type AuthAct } from "./auth-flow.ts";
+import { authWords, companyDomainFrom, companySignInWords, isNoAnswer, isUnconfirmed, noAnswerWords, noteCompanyAttempt, termsAccepted, type AuthAct } from "./auth-flow.ts";
 import { microsoftGraphScopes } from "./microsoft-scopes.ts";
 import { profileNameMetadata, profileNameParts, profileNameProblem } from "./profile-name.ts";
 import { currentPasswordProblem, onlyNameSavedWords, savedWords } from "./password-change.ts";
@@ -338,7 +338,7 @@ async function companyAnswer(rpc: "sso_required_for_email" | "company_sign_in_fo
   }
 }
 
-export type SignInAnswer = null | string | { readonly sso: "required" | "offered"; readonly domain: string };
+export type SignInAnswer = null | string | { readonly unconfirmed: string } | { readonly sso: "required" | "offered"; readonly domain: string };
 
 /** Sign in with email and password: null when in, the words when not, or the company whose own sign-in it needs (Survey's AuthModal). */
 export async function signIn(email: string, password: string, captchaToken?: string): Promise<SignInAnswer> {
@@ -350,6 +350,8 @@ export async function signIn(email: string, password: string, captchaToken?: str
     if (error) {
       // A work email whose company signs in with its own account usually has no password here.
       if (!isNoAnswer(error) && (await companyAnswer("company_sign_in_for_email", email))) return { sso: "offered", domain: companyDomainFrom(email) };
+      // The person's own link may be lost or too old: the form offers another (Walkthru's).
+      if (isUnconfirmed(error)) return { unconfirmed: authWords(error, "sign in") };
       return authWords(error, "sign in");
     }
     showAccount(data.user ?? undefined);
@@ -485,14 +487,23 @@ export async function deleteAccount(): Promise<string | null> {
   } catch {
     // signOut always shows the account as gone; the local state is what counts.
   }
-  if (userId) {
-    try {
-      globalThis.localStorage?.removeItem(KEPT_PROJECTS + userId);
-    } catch {
-      // A blocked store kept nothing to forget.
-    }
-  }
+  forgetKeptProjects(userId);
   return userId;
+}
+
+/**
+ * Forget the names of an account's Projects on this device. A sign out the
+ * person asked for and a deleted account both do it; a session that ends by
+ * itself doesn't, so the list is there again when they sign back in.
+ */
+export function forgetKeptProjects(userId: string | null): void {
+  if (!userId) return;
+  try {
+    globalThis.localStorage?.removeItem(KEPT_PROJECTS + userId);
+    globalThis.localStorage?.removeItem(ARCHIVED_PROJECTS_KEY);
+  } catch {
+    // A blocked store kept nothing to forget.
+  }
 }
 
 /** Read the Projects and the shared jobs again. Offline, the last good lists stay. */

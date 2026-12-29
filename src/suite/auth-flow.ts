@@ -74,6 +74,12 @@ export function isNoAnswer(error: unknown): boolean {
   return info.name === "AuthRetryableFetchError" || info.name === "TimeoutError" || info.name === "AbortError" || NO_ANSWER.test(String(info.message ?? ""));
 }
 
+/** True when the password is right but the link in the confirmation email was never opened. */
+export function isUnconfirmed(error: unknown): boolean {
+  const info = (error ?? {}) as AuthErrorLike;
+  return info.code === "email_not_confirmed" || /^email not confirmed$/i.test(String(info.message ?? ""));
+}
+
 export function noAnswerWords(act: AuthAct): string {
   return `Could not ${act} right now. Check your connection and try again.`;
 }
@@ -86,7 +92,7 @@ export function authWords(error: unknown, act: AuthAct): string {
   const code = String(info.code ?? "");
   if (code === "invalid_credentials" || /^invalid login credentials$/i.test(text)) return "That email and password don't match. Try again, or use Forgot password.";
   if (code === "user_already_exists" || /^user already registered$/i.test(text)) return "There is already an account for this email. Sign in instead, or use Forgot password.";
-  if (code === "email_not_confirmed" || /^email not confirmed$/i.test(text)) return "Confirm your email first: open the link we sent you, then sign in.";
+  if (isUnconfirmed(error)) return "Confirm your email first: open the link we sent you, then sign in.";
   if (/captcha|verification|human/i.test(text)) return "Verification failed — please redo the \"I'm human\" check and try again.";
   return text || `Could not ${act} right now. Try again.`;
 }
