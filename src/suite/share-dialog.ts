@@ -2,9 +2,11 @@ import { badInviteEmailsText, ownInviteEmailText, splitInviteEmails } from "../v
 import { homeDialogEsc as esc, openHomeDialog, type HomeDialog } from "../shell/home-dialog.ts";
 import { homeMenuPlace } from "../shell/home-menu-place.ts";
 import { homeSelectHtml, syncHomeSelects } from "../shell/home-select.ts";
+import { seePlansHtml } from "./plans.ts";
 import { accessCountWords, accessRowsHtml, inviteBlocked, roleWord, sendWords, type AccessPerson, type AccessSort, type ProjectAccess, type SentInvite } from "./project-access.ts";
 import { cleanProjectName, NEW_PROJECT, PROJECT_NAME_MAX, PROJECT_NAME_TAKEN, projectNameTaken } from "./send-dialog.ts";
-import { cancelProjectInvite, createSuiteProject, inviteToProject, inviteUrl, newProjectLink, readProjectAccess, removePerson, resendProjectInvite, setPersonRole, suiteState } from "./suite-account.ts";
+import { cancelProjectInvite, createSuiteProject, inviteToProject, newProjectLink, readProjectAccess, removePerson, resendProjectInvite, setPersonRole, suiteState } from "./suite-account.ts";
+import { inviteLink } from "./suite-projects.ts";
 import type { ProjectInviteRole } from "./suite-invites.ts";
 import type { SuiteProject } from "./suite-jobs.ts";
 
@@ -107,7 +109,7 @@ export function showShareDialog(input: ShareInput): void {
     const shown = saved ? access : alone();
     const held = document.activeElement instanceof HTMLElement && list.contains(document.activeElement) ? document.activeElement.closest<HTMLElement>("[data-access-row]")?.dataset.accessRow : undefined;
     list.innerHTML = shown
-      ? accessRowsHtml(shown, { me: suiteState().userId ?? "", sort, linksOpen, linkUrl: inviteUrl, local: !saved })
+      ? accessRowsHtml(shown, { me: suiteState().userId ?? "", sort, linksOpen, linkUrl: (token) => inviteLink(token), local: !saved })
       : [0, 1].map(() => '<li class="access-row access-grid is-loading" aria-hidden="true"><span></span><span></span><span></span></li>').join("");
     if (held) list.querySelector<HTMLElement>(`[data-access-menu="${CSS.escape(held)}"]`)?.focus({ preventScroll: true });
     part("people").textContent = shown ? `People (${shown.people.length})` : "People";
@@ -176,7 +178,7 @@ export function showShareDialog(input: ShareInput): void {
     if (!row) return [];
     if (kind === "link") {
       return [
-        { label: "Copy link", run: () => copy(inviteUrl(row.token), "Link copied.") },
+        { label: "Copy link", run: () => copy(inviteLink(row.token), "Link copied.") },
         { label: "Revoke link", danger: true, run: () => void change(() => cancelProjectInvite(row.id), "Link revoked.") },
       ];
     }
@@ -296,13 +298,13 @@ export function inviteBodyHtml(blocked: string): string {
     <section><div class="access-label-line"><label class="home-dialog-label" for="access-message">Message (optional)</label><span data-invite-count>0/${INVITE_MESSAGE_MAX}</span></div>
       <textarea id="access-message" class="access-text" data-kind="text" data-invite-message rows="2" maxlength="${INVITE_MESSAGE_MAX}" placeholder="Add a note to the invite email"></textarea>
       <p class="access-hint">Shows in the email as a note from you. Shift+Enter sends.</p></section>
-    <div class="access-notice is-wrong" role="alert" data-invite-notice${blocked ? "" : " hidden"}>${esc(blocked)}</div>`;
+    <div class="access-notice is-wrong" role="alert" data-invite-notice${blocked ? "" : " hidden"}>${esc(blocked)}${blocked ? seePlansHtml() : ""}</div>`;
 }
 
 function showInviteDialog(project: SuiteProject, access: ProjectAccess | null, onClose: () => void): void {
   const inside = new Set((access?.people ?? []).map((person) => person.email.toLowerCase()));
   const invited = new Set((access?.invites ?? []).map((each) => each.email).filter(Boolean));
-  const blocked = inviteBlocked(suiteState().tier);
+  const blocked = suiteState().walkthruPlan ? "" : inviteBlocked(suiteState().tier);
   const dialog = openHomeDialog({
     eyebrow: "Share project",
     title: project.name,
@@ -359,7 +361,7 @@ function showInviteDialog(project: SuiteProject, access: ProjectAccess | null, o
   copy.addEventListener("click", () => void work(async () => {
     const answer = await newProjectLink(project.id, role());
     if ("problem" in answer) return say(answer.problem, false);
-    const url = inviteUrl(answer.token);
+    const url = inviteLink(answer.token);
     const box = part("link");
     box.textContent = url;
     box.classList.add("is-made");

@@ -214,6 +214,9 @@ describe("the Document access dialog", () => {
     expect(inviteBlocked("pro")).toBe("");
     expect(inviteBlocked(null)).toBe("");
     expect(inviteBodyHtml(inviteBlocked("free"))).toMatch(/data-invite-copy disabled/);
+    // The words come with the way to do it, in a new tab (KAL-1046).
+    expect(inviteBodyHtml(inviteBlocked("free"))).toMatch(/Upgrade to Pro or higher to share\. <a [^>]*\?settings=subscription" target="_blank"[^>]*>See plans<\/a>/);
+    expect(inviteBodyHtml("")).not.toContain("See plans");
   });
 
   it("reads many addresses at once and sums the send up in one line", () => {

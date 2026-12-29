@@ -436,6 +436,7 @@ import { plainLoadWords } from "./shell/load-failure.ts";
 import { takeOAuthIntent } from "./suite/oauth-intent.ts";
 import { deviceJobsImporter } from "./suite/device-jobs.ts";
 import { showExpiredLink, showOAuthReturnError, bindShareButtons, bindCopyButtons, bindSuiteLanding, createShareHtml, createShareLink, landingAccount, openShareFor, openSignIn, openConnectedAccounts, fillConnectedServices, resetCreateShare, landingRows, copyHere, putInProject, lastEditOwed, sendLastEdits, sendShared, signOutNow, startSuiteLanding, suiteAvailable, suiteDialogNow } from "./suite/suite-main.ts";
+import { plansAddress } from "./suite/plans.ts";
 import { createSuiteProject, deleteAccount as deleteSuiteAccount, downloadAccountData, onSuiteChange, refreshSuite, savePasswordAndName, saveProfileName, sendResetLink, suiteRpc, suiteSession, suiteState } from "./suite/suite-account.ts";
 import { plotFileKey, canEdit as canEditSuiteProject, viewsOnly } from "./suite/suite-jobs.ts";
 import { openSendDialog, sendProblem } from "./suite/send-dialog.ts";
@@ -13924,6 +13925,8 @@ configureSaveGuard({
   retry: () => void persistOpen("Saved"),
   flush: () => persistChain,
   viewOnly: (document) => viewsOnly(suiteState(), document.project.suite?.projectId),
+  freePlan: () => suiteState().tier?.toLowerCase() === "free" && !suiteState().walkthruPlan,
+  seePlans: () => void window.open(plansAddress(), "_blank", "noopener"),
   reopen: (path) => openExisting(path),
   refreshPlots: () => refreshAllPlots({ quiet: true }),
   adopt: (path) => {
