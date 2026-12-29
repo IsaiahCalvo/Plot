@@ -2,7 +2,7 @@ import type { DimensionGeom } from "./dimension.ts";
 import { arcPoints, dimensionFigure, dimensionLabel } from "./dimension-figure.ts";
 import type { Point } from "./geom.ts";
 import { isLayerHidden } from "./layers.ts";
-import { haloFontOf, n, pageToPdf, pdfEscape, rgb, type PdfPageBuilder } from "./pdf-write.ts";
+import { haloFontOf, n, pageToPdf, rgb, showText, type PdfPageBuilder } from "./pdf-write.ts";
 import { HALO_COLOR, haloWidthPt } from "./halo.ts";
 import { regularWidthIn } from "./print-text.ts";
 import { pageScaleOf } from "./scale.ts";
@@ -29,7 +29,7 @@ function rotatedText(page: PdfPageBuilder, input: { at: Point; deg: number; text
   const sin = Math.sin(rad);
   const start = { xIn: input.at.xIn - cos * (width / 2), yIn: input.at.yIn - sin * (width / 2) };
   const pt = pageToPdf(start.xIn, start.yIn);
-  const run = (font: string): string[] => [`/${font} ${n(input.sizePt)} Tf`, "100 Tz", "0 0 Td", `(${pdfEscape(input.text)}) Tj`];
+  const run = (font: string): string[] => [`/${font} ${n(input.sizePt)} Tf`, "100 Tz", "0 0 Td", showText(input.text, font, input.sizePt)];
   const white = rgb(HALO_COLOR);
   page.fillRgb(input.color);
   page.raw(

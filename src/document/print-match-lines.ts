@@ -4,7 +4,7 @@ import { HALO_COLOR, haloWidthPt } from "./halo.ts";
 import { isLayerHidden } from "./layers.ts";
 import { matchLineText, uprightAngleDeg } from "./match-lines.ts";
 import { distance, MIN_SEGMENT_IN, type Point } from "./geom.ts";
-import { haloFontOf, n, pageToPdf, pdfEscape, rgb, type PdfPageBuilder } from "./pdf-write.ts";
+import { haloFontOf, n, pageToPdf, rgb, showText, type PdfPageBuilder } from "./pdf-write.ts";
 import { regularWidthIn } from "./print-text.ts";
 import { textInkBoxes } from "./text-ink.ts";
 import { allSheets, viewportBoxInches, type PlotLike, type Sheet } from "./sheet.ts";
@@ -23,11 +23,6 @@ export const MATCH_LINE_PRINT_PT = 10;
 export const MATCH_LINE_PRINT_CLEAR_PT = 4;
 /** Helvetica's descender per em as PDF readers box the words (pdf.js, PyMuPDF): the label's lowest edge under the baseline. */
 const DESCENT = 0.299;
-
-/** The words as a PDF string. The em dash is WinAnsi 0227, so it prints as itself, not a hyphen. */
-function pdfText(text: string): string {
-  return text.split("—").map((part) => pdfEscape(part)).join("\\227");
-}
 
 export type PrintedMatchLabel = { readonly at: Point; readonly angleDeg: number; readonly text: string };
 
@@ -97,7 +92,7 @@ function paintLabel(page: PdfPageBuilder, label: PrintedMatchLabel, color: strin
   const cos = Math.cos(rad);
   const sin = Math.sin(rad);
   const start = pageToPdf(label.at.xIn - cos * (width / 2), label.at.yIn - sin * (width / 2));
-  const run = (font: string): string[] => [`/${font} ${n(size)} Tf`, "100 Tz", "0 0 Td", `(${pdfText(label.text)}) Tj`];
+  const run = (font: string): string[] => [`/${font} ${n(size)} Tf`, "100 Tz", "0 0 Td", showText(label.text, font, size)];
   const white = rgb(HALO_COLOR);
   page.fillRgb(color);
   // Screen turns are clockwise with y down; the PDF's y runs up, so the turn flips.

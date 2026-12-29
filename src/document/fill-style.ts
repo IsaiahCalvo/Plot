@@ -19,7 +19,12 @@ import { stickyFigure } from "./placed-marks.ts";
  */
 /** `opacity` 0 to 1; absent is fully opaque (UI audit 20: the color popover's opacity). */
 export type SolidFill = { readonly kind: "solid"; readonly color: string; readonly opacity?: number };
-export type HatchFill = { readonly kind: "hatch"; readonly pattern: string; readonly color: string; readonly scale: number; readonly angleDeg: number; readonly opacity?: number };
+export type HatchFill = {
+  readonly kind: "hatch"; readonly pattern: string; readonly color: string; readonly scale: number; readonly angleDeg: number; readonly opacity?: number;
+  /** The color the lines lie on, as a walk's mark can have both. None is the bare page. */
+  readonly under?: HatchUnder;
+};
+export type HatchUnder = { readonly color: string; readonly opacity?: number };
 export type FillStyle = { readonly kind: "none" } | SolidFill | HatchFill;
 export type PaintFill = SolidFill | HatchFill;
 
@@ -122,6 +127,7 @@ export type FillStyleInput = {
   readonly scale?: number;
   readonly angleDeg?: number;
   readonly opacity?: number;
+  readonly under?: HatchUnder;
 };
 
 /** A checked Fill from a request, keeping what it leaves out from `base`. Throws plain words. */
@@ -136,6 +142,9 @@ export function cleanFillStyle(input: FillStyleInput, base: FillStyle = { kind: 
   // Switching Solid to Hatch keeps your color, but a stock poche gray becomes the stock hatch ink (and back).
   const stock = kind === "solid" ? defaults.solid : defaults.hatch;
   const swapped = base.kind !== "none" && base.kind !== kind && (base.kind === "solid" ? STOCK_SOLIDS.has(base.color) : base.color === defaults.hatch || base.color === HATCH_COLOR);
+  const under = base.kind === "hatch" ? input.under ?? base.under : input.under;
+  // A hatch over a color goes back to that color when it turns Solid.
+  if (kind === "solid" && base.kind === "hatch" && base.under && input.color === undefined && input.opacity === undefined) return { kind: "solid", ...base.under };
   const baseColor = base.kind === "none" || swapped ? stock : base.color;
   const color = input.color !== undefined ? requireHex(input.color, "fill color") : baseColor;
   const alpha = opacityPart(input.opacity !== undefined ? requireOpacity(input.opacity) : base.kind === "none" ? undefined : base.opacity);
@@ -152,6 +161,7 @@ export function cleanFillStyle(input: FillStyleInput, base: FillStyle = { kind: 
     scale: input.scale !== undefined ? requireHatchScale(input.scale) : (keep ?? Math.round(defaults.scale * paperFactor(pattern) * 1000) / 1000),
     angleDeg: input.angleDeg !== undefined ? requireHatchAngle(input.angleDeg) : (old?.angleDeg ?? 0),
     ...alpha,
+    ...(under ? { under: { color: requireHex(under.color, "fill color"), ...opacityPart(under.opacity) } } : {}),
   };
 }
 
@@ -168,7 +178,10 @@ export function parseFillStyle(raw: unknown): FillStyle | undefined {
   const pattern = typeof value.pattern === "string" ? hatchPattern(value.pattern)?.name ?? DEFAULT_HATCH : DEFAULT_HATCH;
   const scale = typeof value.scale === "number" && Number.isFinite(value.scale) ? Math.min(MAX_HATCH_SCALE, Math.max(MIN_HATCH_SCALE, value.scale)) : 1;
   const angleDeg = typeof value.angleDeg === "number" && Number.isFinite(value.angleDeg) ? ((value.angleDeg % 360) + 360) % 360 : 0;
-  return { kind: "hatch", pattern, color, scale, angleDeg, ...alpha };
+  const below = typeof value.under === "object" && value.under !== null ? (value.under as Record<string, unknown>) : {};
+  const underColor = normalizeHex(below.color);
+  const under = underColor ? { under: { color: underColor, ...opacityPart(parseOpacity(below.opacity)) } } : {};
+  return { kind: "hatch", pattern, color, scale, angleDeg, ...alpha, ...under };
 }
 
 /** Same look: two Fills that paint alike. */
@@ -176,7 +189,7 @@ export function fillKey(style: FillStyle): string {
   if (style.kind === "none") return "none";
   const alpha = style.opacity !== undefined && style.opacity < 1 ? `@${style.opacity}` : "";
   if (style.kind === "solid") return `solid:${style.color}${alpha}`;
-  return `hatch:${style.pattern}:${style.color}:${style.scale}:${style.angleDeg}${alpha}`;
+  return `hatch:${style.pattern}:${style.color}:${style.scale}:${style.angleDeg}${alpha}${style.under ? `/${style.under.color}@${style.under.opacity ?? 1}` : ""}`;
 }
 
 export function sameFill(a: FillStyle, b: FillStyle): boolean {

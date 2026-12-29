@@ -58,7 +58,8 @@ export function fillSvg(style: FillStyle, rings: Rings, px: number, cls: string,
   const lines = fillSegments(style, rings)
     .map(([a, b]) => `M${n(a.xIn * px)} ${n(a.yIn * px)}L${n(b.xIn * px)} ${n(b.yIn * px)}`)
     .join("");
-  const under = options.under ? `<path d="${d}" fill="${esc(options.under)}" fill-rule="evenodd" stroke="none" />` : "";
+  const below = style.under ?? (options.under ? { color: options.under } : null);
+  const under = below ? `<path class="hatch-under" d="${d}" fill="${esc(below.color)}"${below.opacity !== undefined && below.opacity < 1 ? ` fill-opacity="${n(below.opacity)}"` : ""} fill-rule="evenodd" stroke="none" />` : "";
   const width = n((options.lineIn ?? HATCH_LINE_IN) * px);
   return `<g ${tag} data-fill-pattern="${esc(style.pattern)}" data-fill-color="${esc(style.color)}" pointer-events="none"><clipPath id="${id}"><path d="${d}" clip-rule="evenodd" /></clipPath>${under}<path class="hatch-lines" d="${lines}" clip-path="url(#${id})" fill="none" stroke="${esc(style.color)}" stroke-width="${width}" stroke-linecap="round" /></g>`;
 }
@@ -74,7 +75,11 @@ export function paintFill(page: PdfPageBuilder, style: FillStyle, rings: Rings, 
     page.restore();
     return;
   }
-  if (options.under) page.fillRgb(options.under).ringsIn(moved, "f*");
+  const below = style.under ?? (options.under ? { color: options.under } : null);
+  if (below) {
+    if (below.opacity !== undefined && below.opacity < 1) page.fillAlpha(below.opacity * (style.opacity ?? 1));
+    page.fillRgb(below.color).ringsIn(moved, "f*");
+  }
   page.ringsIn(moved, "W* n");
   page.dashIn([]).roundStroke().strokeRgb(style.color).lineWidthIn(options.lineIn ?? HATCH_LINE_IN);
   for (const [a, b] of fillSegments(style, rings)) {
@@ -108,6 +113,8 @@ export function paintShapeFill(page: PdfPageBuilder, shape: Shape, dx: number, d
   if (rings) paintFill(page, fillOf(shape), rings, dx, dy);
 }
 
+const coversPlan = (fill: FillStyle): boolean => fill.kind === "solid" || (fill.kind === "hatch" && fill.under !== undefined);
+
 /**
  * The Shapes whose solid Fill lies over a Wall: they paint under the walls, so a traced building's
  * gray does not hide the walls drawn inside it (broken-feel audit, 2026-11-12: Walls printed hollow
@@ -118,7 +125,7 @@ export function shapesUnderWalls(shapes: readonly Shape[]): ReadonlySet<string> 
   const under = new Set<string>();
   if (walls.length === 0) return under;
   for (const shape of shapes) {
-    if (shape.geom.kind === "wall" || shape.wipeout || shape.sticky || fillOf(shape).kind !== "solid") continue;
+    if (shape.geom.kind === "wall" || shape.wipeout || shape.sticky || !coversPlan(fillOf(shape))) continue;
     const rings = shapeRings(shape);
     const ring = rings?.[0];
     if (!ring || ring.length < 3) continue;

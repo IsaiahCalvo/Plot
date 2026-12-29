@@ -41,6 +41,8 @@ export type PdfImage = {
   readonly colorSpace?: ImageColorSpace;
   /** `/Interpolate`: a viewer smooths the picture when it sets it larger than its pixels, instead of drawing each pixel as a square. */
   readonly smooth?: true;
+  /** How solid each pixel is, one byte each, deflated. None for a picture with nothing see-through. */
+  readonly alpha?: Uint8Array;
 };
 
 export type ImageColorSpace = "DeviceRGB" | "DeviceGray" | "DeviceCMYK";
@@ -139,7 +141,8 @@ export function issuePdfUnprintable(text: string): string[] {
   return missingPdfGlyphs(text, needsUnicodeFont);
 }
 
-function showText(text: string, font: string, size: number): string {
+/** The operator that shows the words, on a line of its own: anything the page fonts lack prints in a face that has it, not as "?". */
+export function showText(text: string, font: string, size: number): string {
   return needsUnicodeFont(text)
     ? unicodeTextOperator(font, n(size), text)
     : `(${pdfEscape(text, font)}) Tj`;
@@ -593,6 +596,7 @@ export class PdfPageBuilder {
     decode?: readonly number[];
     colorSpace?: ImageColorSpace;
     smooth?: boolean;
+    alpha?: Uint8Array;
     /** Degrees clockwise the picture turns inside its box. */
     turn?: 90 | 180 | 270;
     /** Arbitrary degrees clockwise the picture turns about its box center (rotated Picture Shapes). */
@@ -610,6 +614,7 @@ export class PdfPageBuilder {
       // A Decode array has two numbers per channel: a gray picture takes the first pair of an RGB one.
       ...(input.decode ? { decode: input.decode.slice(0, 2 * CHANNELS[input.colorSpace ?? "DeviceRGB"]) } : {}),
       ...(input.smooth ? { smooth: true as const } : {}),
+      ...(input.alpha ? { alpha: input.alpha } : {}),
     });
     const origin = pageToPdf(input.xIn, input.yIn + input.hIn);
     const w = input.wIn * PT_PER_IN;
@@ -703,7 +708,8 @@ function readPngChunks(bytes: Uint8Array): { type: string; data: Uint8Array }[] 
   return chunks;
 }
 
-export function decodePngRgb(bytes: Uint8Array, bounded = false): { width: number; height: number; rgb: Uint8Array } | null {
+/** `alpha` is each pixel's own, when any pixel lets the page show through. A pixel nobody sees is white, not the black most programs store. */
+export function decodePngRgb(bytes: Uint8Array, bounded = false): { width: number; height: number; rgb: Uint8Array; alpha?: Uint8Array } | null {
   if (!pngSignature(bytes)) {
     return null;
   }
@@ -773,6 +779,10 @@ export function decodePngRgb(bytes: Uint8Array, bounded = false): { width: numbe
     src += stride;
   }
   const rgb = new Uint8Array(width * height * 3);
+  // A PNG says what is see-through in a channel of its own, or in tRNS: one byte per palette color, or the one gray or RGB color that is.
+  const clear = chunks.find((chunk) => chunk.type === "tRNS")?.data;
+  const alpha = new Uint8Array(width * height).fill(255);
+  let seeThrough = false;
   for (let y = 0; y < height; y += 1) {
     for (let x = 0; x < width; x += 1) {
       const i = y * width + x;
@@ -783,19 +793,26 @@ export function decodePngRgb(bytes: Uint8Array, bounded = false): { width: numbe
         rgb[i * 3] = plte![index * 3] ?? 0;
         rgb[i * 3 + 1] = plte![index * 3 + 1] ?? 0;
         rgb[i * 3 + 2] = plte![index * 3 + 2] ?? 0;
+        alpha[i] = clear?.[index] ?? 255;
       } else if (channels <= 2) {
         const gray = recon[i * channels]!;
         rgb[i * 3] = gray;
         rgb[i * 3 + 1] = gray;
         rgb[i * 3 + 2] = gray;
+        if (channels === 2) alpha[i] = recon[i * 2 + 1]!;
+        else if (clear && clear[1] === gray) alpha[i] = 0;
       } else {
         rgb[i * 3] = recon[i * channels]!;
         rgb[i * 3 + 1] = recon[i * channels + 1]!;
         rgb[i * 3 + 2] = recon[i * channels + 2]!;
+        if (channels === 4) alpha[i] = recon[i * 4 + 3]!;
+        else if (clear && clear[1] === rgb[i * 3] && clear[3] === rgb[i * 3 + 1] && clear[5] === rgb[i * 3 + 2]) alpha[i] = 0;
       }
+      if (alpha[i] !== 255) seeThrough = true;
+      if (alpha[i] === 0) rgb.fill(255, i * 3, i * 3 + 3);
     }
   }
-  return { width, height, rgb };
+  return { width, height, rgb, ...(seeThrough ? { alpha } : {}) };
 }
 
 export function imageFromBytes(input: { mimeType: string; bytes: Uint8Array; boundedPng?: true }): {
@@ -804,6 +821,7 @@ export function imageFromBytes(input: { mimeType: string; bytes: Uint8Array; bou
   bytes: Uint8Array;
   filter: "DCTDecode" | "FlateDecode";
   colorSpace: ImageColorSpace;
+  alpha?: Uint8Array;
 } | null {
   const mime = input.mimeType.toLowerCase();
   if (mime.includes("jpeg") || mime.includes("jpg")) {
@@ -845,6 +863,7 @@ export function imageFromBytes(input: { mimeType: string; bytes: Uint8Array; bou
     bytes: zlibSync(png.rgb),
     filter: "FlateDecode",
     colorSpace: "DeviceRGB",
+    ...(png.alpha ? { alpha: zlibSync(png.alpha) } : {}),
   };
 }
 
@@ -954,16 +973,14 @@ export async function writeArchDPdf(pages: readonly PdfPageContent[], meta: Issu
     if (content.images.length > 0) {
       const xobjects = context.obj({});
       for (const image of content.images) {
+        const size = { Type: "XObject", Subtype: "Image", Width: image.width, Height: image.height, BitsPerComponent: 8, ...(image.smooth ? { Interpolate: true } : {}) };
+        const mask = image.alpha ? context.register(context.stream(image.alpha, { ...size, ColorSpace: "DeviceGray", Filter: "FlateDecode" })) : null;
         const dict = {
-          Type: "XObject",
-          Subtype: "Image",
-          Width: image.width,
-          Height: image.height,
+          ...size,
           ColorSpace: image.colorSpace ?? "DeviceRGB",
-          BitsPerComponent: 8,
           ...(image.decode ? { Decode: image.decode.map((value) => Number(n(value))) } : {}),
-          ...(image.smooth ? { Interpolate: true } : {}),
           Filter: image.filter,
+          ...(mask ? { SMask: mask } : {}),
         };
         xobjects.set(PDFName.of(image.name), context.register(context.stream(image.bytes, dict)));
       }

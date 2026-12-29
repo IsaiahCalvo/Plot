@@ -119,7 +119,8 @@ function fillEntities(shape: Shape, ctx: DxfShapeCtx): DxfEntity[] {
   if (fill.kind === "solid") return [{ ...look, kind: "hatch", rings }];
   const pattern = hatchPattern(fill.pattern);
   if (!pattern) return [{ ...look, kind: "hatch", rings }];
-  return [{ ...look, kind: "hatch", rings, pattern: { name: pattern.name, lines: pattern.lines, scale: ctx.len(fill.scale), angleDeg: fill.angleDeg } }];
+  const under: DxfEntity[] = fill.under ? [{ ...look, color: fill.under.color, kind: "hatch", rings }] : [];
+  return [...under, { ...look, kind: "hatch", rings, pattern: { name: pattern.name, lines: pattern.lines, scale: ctx.len(fill.scale), angleDeg: fill.angleDeg } }];
 }
 
 /** Italic, underline and strikethrough, for the MTEXT's own codes. */

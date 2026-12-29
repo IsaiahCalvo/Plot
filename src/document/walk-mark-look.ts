@@ -1,5 +1,5 @@
-import { DEFAULT_HATCH } from "./hatch.ts";
-import { normalizeHex, SHAPE_HATCH_SCALE, type FillStyle } from "./fill-style.ts";
+import { DEFAULT_HATCH, MAX_HATCH_SCALE, MIN_HATCH_SCALE } from "./hatch.ts";
+import { normalizeHex, type FillStyle } from "./fill-style.ts";
 import type { KvjobMarkup } from "./field-changes.ts";
 import { SHAPE_TEXT_PAD_X_IN, shapeTextHeightIn, widestWordBoxIn } from "./print-text.ts";
 import { cleanDimensionWords, DEFAULT_DIMENSION_STYLE, DIMENSION_WEIGHT_IN } from "./dimension.ts";
@@ -54,7 +54,20 @@ export type LookedMarkup = Omit<KvjobMarkup, "shape"> & {
 const DASHES: Readonly<Record<string, readonly number[]>> = { dashed: [6, 4], dotted: [2, 4], longDash: [13, 6], dashDot: [11, 4, 2, 4] };
 /** The plain red line's width (markupShape in field-changes.ts). */
 const FIELD_MARK_WEIGHT_IN = 0.02;
-const HATCH_TURN: Readonly<Record<string, number>> = { "back-diagonal": 90 };
+/** Survey's six patterns (hatchFill.js) as ANSI31's lines or ANSI37's cross, turned. */
+const HATCHES: Readonly<Record<string, { readonly pattern: string; readonly angleDeg: number }>> = {
+  diagonal: { pattern: DEFAULT_HATCH, angleDeg: 0 }, "back-diagonal": { pattern: DEFAULT_HATCH, angleDeg: 90 },
+  vertical: { pattern: DEFAULT_HATCH, angleDeg: 45 }, horizontal: { pattern: DEFAULT_HATCH, angleDeg: 135 },
+  crosshatch: { pattern: "ANSI37", angleDeg: 0 }, grid: { pattern: "ANSI37", angleDeg: 45 },
+};
+/** Points between their lines there, and inches between ANSI31's at scale 1. */
+const [HATCH_STEP_PT, ANSI_STEP_IN] = [6, 0.125];
+/** Survey's name for a hatch on its way out: the nearest eighth of a turn. */
+function hatchName(pattern: string, angleDeg: number): string {
+  const cross = pattern === "ANSI37";
+  const turn = (Math.round(angleDeg / 45) * 45) % (cross ? 90 : 180);
+  return Object.keys(HATCHES).find((name) => (HATCHES[name]!.pattern === "ANSI37") === cross && HATCHES[name]!.angleDeg === turn) ?? "diagonal";
+}
 /** Survey's names for its Endings (LineEndingsPicker.jsx), with Plot's head for each. */
 const HEADS: Readonly<Record<string, HeadStyle>> = {
   solidTriangle: "closedArrow", vShape: "vShape", openTriangle: "openTriangle", openCircle: "circle", rOpenArrow: "rOpenArrow",
@@ -148,7 +161,9 @@ export function markLook(shape: Shape, mark: LookedMarkup, inPerPt: number, toPl
   const closed = geom.kind === "rectangle" || geom.kind === "cloud" || (geom.kind === "polyline" && geom.closed);
   const fillColor = normalizeHex(look.fill);
   if (closed && look.hatch) {
-    fill = { kind: "hatch", pattern: look.hatch === "crosshatch" ? "ANSI37" : DEFAULT_HATCH, color: stroke.color, scale: SHAPE_HATCH_SCALE, angleDeg: HATCH_TURN[look.hatch] ?? 0 };
+    const under = fillColor ? { under: { color: fillColor, ...seeThrough(share(look.fillOpacity, 1)) } } : {};
+    const scale = Math.min(MAX_HATCH_SCALE, Math.max(MIN_HATCH_SCALE, (HATCH_STEP_PT * inPerPt) / ANSI_STEP_IN));
+    fill = { kind: "hatch", ...(HATCHES[look.hatch] ?? HATCHES.diagonal!), color: stroke.color, scale, ...under };
   } else if (closed && fillColor) fill = { kind: "solid", color: fillColor, ...seeThrough(share(look.fillOpacity, 1)) };
   // Ink the eraser cut is an outline with its holes, already as wide as the ink was.
   if (geom.kind === "polyline" && geom.closed && look.ink) {
@@ -212,7 +227,7 @@ export function lookOf(shape: Shape, ptPerIn: number): Look | undefined {
     ...(stroke.blend === "multiply" && geom.kind === "pen" ? { highlighter: true } : {}),
     ...(geom.kind === "pen" && geom.pen && geom.widths ? { penType: geom.pen, penWidths: geom.widths } : {}),
     ...(fill?.kind === "solid" ? { fill: fill.color, fillOpacity: fill.opacity ?? 1 } : {}),
-    ...(fill?.kind === "hatch" ? { hatch: fill.pattern === "ANSI37" ? "crosshatch" : fill.angleDeg === 90 ? "back-diagonal" : "diagonal" } : {}),
+    ...(fill?.kind === "hatch" ? { hatch: hatchName(fill.pattern, fill.angleDeg), ...(fill.under ? { fill: fill.under.color, fillOpacity: fill.under.opacity ?? 1 } : {}) } : {}),
   };
 }
 

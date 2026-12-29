@@ -63,7 +63,7 @@ function changesOf(document: PlotDocument, sheet: Sheet): string[] {
   const out: string[] = [];
   const seeThrough = shapes.filter((shape) => {
     const fill = fillOf(shape);
-    return (shape.stroke.opacity ?? 1) < 1 || (fill.kind !== "none" && (fill.opacity ?? 1) < 1);
+    return (shape.stroke.opacity ?? 1) < 1 || (fill.kind !== "none" && ((fill.opacity ?? 1) < 1 || (fill.kind === "hatch" && (fill.under?.opacity ?? 1) < 1)));
   }).length;
   if (seeThrough) out.push(`${plural(seeThrough, "see-through fill or line", "see-through fills or lines")} come${seeThrough === 1 ? "s" : ""} out solid.`);
   const known = [...document.layers, ...defaultLayers().filter((one) => !document.layers.some((own) => own.id === one.id))];

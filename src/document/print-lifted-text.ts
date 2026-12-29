@@ -1,5 +1,5 @@
 import { isOhm, ohmFallback, paperFontFor, paperHaloResource, paperString, type PaperFont } from "./paper-fonts/index.ts";
-import { haloFontOf, imageFromBytes, n, pageToPdf, pdfEscape, type PdfPageBuilder } from "./pdf-write.ts";
+import { haloFontOf, imageFromBytes, n, pageToPdf, showText, type PdfPageBuilder } from "./pdf-write.ts";
 import { boldWidthIn, regularWidthIn, SHAPE_TEXT_LINE_IN, SHAPE_TEXT_PAD_X_IN, SHAPE_TEXT_PAD_Y_IN, SHAPE_TEXT_PT } from "./print-text.ts";
 import { wordRules, wordsInk } from "./word-marks.ts";
 import type { ImageGeom, Shape, TextGeom } from "./shapes.ts";
@@ -40,7 +40,7 @@ export function paintLiftedImage(page: PdfPageBuilder, geom: ImageGeom, dx: numb
   if (!image) return;
   const x = Math.min(geom.a.xIn, geom.b.xIn) + dx;
   const y = Math.min(geom.a.yIn, geom.b.yIn) + dy;
-  page.imageIn({ xIn: x, yIn: y, wIn: Math.abs(geom.b.xIn - geom.a.xIn), hIn: Math.abs(geom.b.yIn - geom.a.yIn), widthPx: image.width, heightPx: image.height, bytes: image.bytes, filter: image.filter, colorSpace: image.colorSpace, ...(turnDeg ? { turnDeg } : {}) });
+  page.imageIn({ xIn: x, yIn: y, wIn: Math.abs(geom.b.xIn - geom.a.xIn), hIn: Math.abs(geom.b.yIn - geom.a.yIn), widthPx: image.width, heightPx: image.height, bytes: image.bytes, filter: image.filter, colorSpace: image.colorSpace, ...(image.alpha ? { alpha: image.alpha } : {}), ...(turnDeg ? { turnDeg } : {}) });
 }
 
 export function paintLiftedText(page: PdfPageBuilder, shape: Shape, geom: TextGeom, x: number, y: number): void {
@@ -51,7 +51,8 @@ export function paintLiftedText(page: PdfPageBuilder, shape: Shape, geom: TextGe
   // Turned about its first letter's baseline: clockwise on the page is clockwise on paper, so the PDF (y up) turns the other way.
   const r = ((geom.rotDeg ?? 0) * Math.PI) / 180;
   const turn = `${n(Math.cos(r))} ${n(-Math.sin(r))} ${n(Math.sin(r))} ${n(Math.cos(r))} ${n(at.x)} ${n(at.y)} cm`;
-  const paper = liftedPaperFont(geom);
+  // A letter the page's own typeface lacks takes the whole line to the print face, which borrows it from one that has it.
+  const paper = [...geom.text].some((ch) => ch !== "?" && !isOhm(ch) && paperString(ch) === "?") ? null : liftedPaperFont(geom);
   const showIn = (halo: boolean): string[] => {
     if (paper) {
       return [`${n((geom.stretch ?? 1) * 100)} Tz`, ...runs(geom.text, paper).map((run) => {
@@ -60,7 +61,8 @@ export function paintLiftedText(page: PdfPageBuilder, shape: Shape, geom: TextGe
       })];
     }
     const font = geom.face === "bold" ? "F2" : geom.face === "narrow" ? "ArialNarrow" : "F1";
-    return [`/${halo && font !== "ArialNarrow" ? haloFontOf(font) : font} ${n(sizePt)} Tf`, `${n((geom.stretch ?? 1) * 100)} Tz`, `(${pdfEscape(geom.text)}) Tj`];
+    const face = halo && font !== "ArialNarrow" ? haloFontOf(font) : font;
+    return [`/${face} ${n(sizePt)} Tf`, `${n((geom.stretch ?? 1) * 100)} Tz`, showText(geom.text, face, sizePt)];
   };
   // The white edge goes under the ink, in the silent twin face, marked an Artifact, so the words read once.
   const edge = geom.halo ? [`/Artifact BMC q 1 1 1 RG ${n(sizePt * LIFTED_HALO_RATIO)} w 1 j`, "BT", "1 Tr", "0 0 Td", ...showIn(true), "ET", "Q EMC"] : [];
