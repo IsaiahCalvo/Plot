@@ -29,7 +29,7 @@ type Hooks = {
   refreshPlots: () => Promise<void>;
   /** Opens a saved job by its path. */
   open?: (path: string) => Promise<void>;
-  status: (words: string, kind?: "ok" | "error") => void;
+  status: (words: string, kind?: "ok" | "error", action?: { label: string; run: () => void } | null) => void;
   /** True while a job is open: the landing isn't on screen, so it needn't paint. */
   jobOpen: () => boolean;
   openPath?: () => string | null;
@@ -377,7 +377,10 @@ export async function copyHere(jobId: string, thenOpen = false, quiet = false): 
   try {
     const got = await downloadJobFile(jobId);
     if ("problem" in got) {
-      return refuse(got.problem);
+      if (quiet) return refuse(got.problem);
+      // Which one, why, and a way to go again: a double-click that ends in nothing reads as a dead row.
+      hooks?.status(`${job.name} ${thenOpen ? "didn't open" : "wasn't copied"}. ${got.problem}`, "error", got.again ? { label: "Try again", run: () => void copyHere(jobId, thenOpen) } : null);
+      return null;
     }
     // The list read a while ago can name an older save than the file that came: read it again before comparing.
     if (got.key && got.key !== plotFileKey(jobId, job.revision)) {
