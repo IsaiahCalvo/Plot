@@ -188,7 +188,7 @@ export function openSheetMenu(input: { sheetId: string; x: number; y: number; an
     if (what === "down") moveSheetTo(sheet.id, where.letter, where.index + 1);
     if (what === "delete") openDeleteSheet(sheet.id);
     if (what === "print-draft") printDraftNow.peek()?.(sheet.id);
-    if (what === "export-dxf") exportPageDxf(sheet.id);
+    if (what === "export-dxf") void exportPageDxf(sheet.id);
     if (what === "in-set") {
       const on = !isInSet(sheet);
       const number = drawingNumber(sheet.id);

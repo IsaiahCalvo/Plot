@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { SAVE_WORD, saveDotClass, saveState, saveWord, setHostedSaveWord, sharedSaveWord, type SaveState } from "../src/shell/contracts.ts";
+import { SAVED_HERE, SAVE_WORD, saveDotClass, saveState, saveWord, setHostedSaveWord, sharedSaveWord, type SaveState } from "../src/shell/contracts.ts";
 import { renderPhoneChipHtml } from "../src/shell/phone-bar.ts";
 import { configureSaveGuard } from "../src/shell/save-guard.ts";
 import { renderSaveStateHtml, setSaveDetailsOpen } from "../src/shell/title-bar.ts";
@@ -81,5 +81,26 @@ describe("offline save display", () => {
     saveState.set("failed");
     win.dispatchEvent(new Event("online"));
     expect(retry).toHaveBeenCalledTimes(1);
+  });
+});
+
+// KAL-1016: green says the newest save got there, so it waits for that.
+describe("the dot of a shared job", () => {
+  const dot = (word: string, why: string | null = null) => {
+    saveState.set("saved");
+    setHostedSaveWord(() => word, () => why);
+    const shown = /save-dot (is-[a-z]+)/.exec(renderSaveStateHtml())?.[1];
+    setHostedSaveWord(() => undefined);
+    return shown;
+  };
+
+  it("is green once the file is online, amber on its way or held up", () => {
+    expect(dot("Synced")).toBe("is-saved");
+    expect(dot("Syncing")).toBe("is-unsaved");
+    expect(dot(SAVED_HERE, "Plot couldn't reach its online file store.")).toBe("is-unsaved");
+  });
+
+  it("stays green for a job that is only ever on this computer", () => {
+    expect(dot(SAVED_HERE)).toBe("is-saved");
   });
 });

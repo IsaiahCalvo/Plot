@@ -17,6 +17,7 @@ import { ArgsError, arg, bool, flag, num, type Args } from "./args.ts";
 import { AgentError, openJob } from "./session.ts";
 import { resolveUnderRoot } from "../document/jobs-root.ts";
 import { canExportDxf, pageDxf } from "../document/dxf-page.ts";
+import { loadPlanText } from "../document/plan-text-read.ts";
 import { findSheetRef } from "./refs.ts";
 import { read, write, type Command, type Ctx } from "./command-types.ts";
 import { canLock, isLocked } from "../document/recipes/page-state.ts";
@@ -224,14 +225,16 @@ function outPath(args: Args, name: string, number: string, ext: string): string 
 const DPI = { min: 36, max: 300, standard: 100 };
 
 /** Write one page as a DXF beside the PLT, named after the job and page unless --out names it. */
-function pageDxfCommand(ctx: Ctx, args: Args) {
+async function pageDxfCommand(ctx: Ctx, args: Args) {
   const job = openJob(ctx.root, arg(args, 0, "the job: a job folder or Folder/File.plt"));
   const sheet = findSheetRef(job.document, arg(args, 1, "the Sheet, like B01"));
   const number = drawingNumber(sheet.id);
   if (!canExportDxf(sheet)) throw new AgentError(`${number} has no drawing to export. Pick a plan or a page with marks on it from plot page list.`);
   const asked = flag(args, "out");
   if (asked !== undefined && (path.posix.isAbsolute(asked) || path.win32.isAbsolute(asked) || /[\\/]/.test(asked))) throw new ArgsError("Give --out a file name, like B01.dxf, not a path. The DXF goes in the job folder.");
-  const { text, report } = pageDxf(job.document, sheet.id);
+  // The same Page a render prints: notes in their corner, tags clear of them and of the plan's words.
+  const printed = await withPlanRoomsCli(await settleNotesForIssue(job.document));
+  const { text, report } = pageDxf(printed, sheet.id, await loadPlanText(sheet).catch(() => undefined));
   const name = asked ?? report.fileName;
   const file = resolveUnderRoot(ctx.root, path.join(path.dirname(job.relative), name.toLowerCase().endsWith(".dxf") ? name : `${name}.dxf`));
   writeFileSync(file, text);

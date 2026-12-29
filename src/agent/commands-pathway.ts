@@ -10,11 +10,14 @@ import { closetFloorLineUpWords, homeRunParts } from "../document/set-schedules/
 import { ArgsError, arg, bool, flag, flags, need, num, parsePairArg, type Args } from "./args.ts";
 import { deviceRefWords, findDeviceOnSheet, findDeviceRef, findPathwayRef, findPlanSheetRef, findSheetRef } from "./refs.ts";
 import { read, write, type Command } from "./command-types.ts";
+import { settleNotesForIssue } from "./notes-settle-cli.ts";
 import { applySteps, openJob, type Step } from "./session.ts";
 import { readFileSync } from "node:fs";
 import { runOverText, runsOverOn } from "../document/max-run.ts";
 import { closetsOn } from "../document/gateway-plan.ts";
 import { paperTagsFor, sheetBubbleIn, tagDropFor } from "../document/print-devices.ts";
+import { loadPlanText } from "../document/plan-text-read.ts";
+import type { PlanTextBox } from "../document/plan-text.ts";
 import { tagPaperName, tagPrintFactor } from "../document/tag-print.ts";
 import { deviceHome } from "../document/closet-homes.ts";
 import type { Sheet } from "../document/sheet.ts";
@@ -534,7 +537,7 @@ export const PATHWAY_COMMANDS: Command[] = [
     name: "device tag",
     usage: "plot device tag <job> <device...> (--at dx,dy [--knee kx,ky] | --back)",
     summary: "Pin a Device's tag bubble at an offset from it: Viewport inches (the units device --at and shape points use, not paper inches) from the symbol's middle to the bubble's middle, as device --at counts them (within 6 in), or --back to let Plot place it again. --knee kx,ky bends the leader there on its way to the bubble (counted from the symbol's middle too), to take it round a room name or a wall; with none the leader runs straight. The reply gives landed, where the bubble's middle sits once the Sheet is laid out (a spot on another bubble, on another Device's symbol or past the frame is not kept, and the note says so), how far that is on the set's paper, and whether the bubble stands off with a leader or sits against its symbol (only a spot that would lap the symbol does: an offset that clears it is drawn as typed).",
-    run: (ctx, args) => {
+    run: async (ctx, args) => {
       let said: TagSaid[] = [];
       const result = write(ctx, args, (doc) => {
         const refs = args.positional.slice(1);
@@ -553,17 +556,26 @@ export const PATHWAY_COMMANDS: Command[] = [
       // Where each bubble sits once the whole Sheet is laid out. A spot on another bubble, on another
       // Device's symbol or past the frame is not kept: Plot finds the bubble a clear spot, and the reply says so
       // (St Leos round 2: 0.95,0 printed 0.52 in away and nothing said why).
-      const tags = read(ctx, args, (doc) =>
-        said.map((one) => {
-          const device = doc.devices.find((item) => item.name === one.device);
-          const sheet = device?.placement.kind === "placed" ? allSheets(doc).find((item) => item.id === (device.placement as { sheetId: string }).sheetId) : undefined;
-          const box = device && sheet ? paperTagsFor(doc, sheet).get(device.id)?.box : undefined;
-          if (!box) return one;
-          const landed: [number, number] = [round((box.left + box.right) / 2), round((box.top + box.bottom) / 2)];
-          const off = Math.hypot(landed[0] - one.prints[0], landed[1] - one.prints[1]) > 0.01;
-          return { ...one, landed, ...(off ? { note: `That spot is taken (another bubble, another Device's symbol, or the frame), so Plot put the bubble at ${landed[0]},${landed[1]} instead. Pick a clear spot to have it kept.` } : {}) };
-        }),
-      );
+      // The floor plan's own words and the notes push a bubble as they do on the print, so both are read first.
+      const doc = await settleNotesForIssue(read(ctx, args, (now) => now));
+      const words = new Map<string, readonly PlanTextBox[]>();
+      const sheetOf = (name: string): Sheet | undefined => {
+        const device = doc.devices.find((item) => item.name === name);
+        return device?.placement.kind === "placed" ? allSheets(doc).find((item) => item.id === (device.placement as { sheetId: string }).sheetId) : undefined;
+      };
+      for (const one of said) {
+        const sheet = sheetOf(one.device);
+        if (sheet && !words.has(sheet.id)) words.set(sheet.id, await loadPlanText(sheet).catch(() => []));
+      }
+      const tags = said.map((one) => {
+        const device = doc.devices.find((item) => item.name === one.device);
+        const sheet = sheetOf(one.device);
+        const box = device && sheet ? paperTagsFor(doc, sheet, words.get(sheet.id)).get(device.id)?.box : undefined;
+        if (!box) return one;
+        const landed: [number, number] = [round((box.left + box.right) / 2), round((box.top + box.bottom) / 2)];
+        const off = Math.hypot(landed[0] - one.prints[0], landed[1] - one.prints[1]) > 0.01;
+        return { ...one, landed, ...(off ? { note: `That spot is taken (another bubble, another Device's symbol, or the frame), so Plot put the bubble at ${landed[0]},${landed[1]} instead. Pick a clear spot to have it kept.` } : {}) };
+      });
       return { ...result, tags };
     },
   },

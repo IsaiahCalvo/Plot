@@ -40,6 +40,8 @@ export type DxfShapeCtx = {
   readonly layer: (layerId: string) => string;
   /** Canvas inches per real inch, for a Dimension's words; null with no scale. */
   readonly scale: number | null;
+  /** Where the Page prints a Zone's name. */
+  readonly zoneAt?: (shape: Shape) => Point | undefined;
 };
 
 /** Cap height of Arial against its type size: DXF text height is the height of a capital. */
@@ -234,7 +236,7 @@ function zoneEntities(shape: Shape, ctx: DxfShapeCtx): DxfEntity[] {
   const look = ctx.look(shape);
   const out: DxfEntity[] = [{ ...look, kind: "polyline", points: geom.points.map(ctx.to), closed: true }];
   const label = zoneRoomLabel(geom);
-  if (label.trim()) out.push({ layer: look.layer, color: shape.stroke.color, kind: "mtext", at: ctx.to(zoneLabelPoint(geom.points)), height: ctx.len((8 / 72) * CAP_SHARE), width: ctx.len(2), text: label, attach: 5 });
+  if (label.trim()) out.push({ layer: look.layer, color: shape.stroke.color, kind: "mtext", at: ctx.to(ctx.zoneAt?.(shape) ?? zoneLabelPoint(geom.points)), height: ctx.len((8 / 72) * CAP_SHARE), width: ctx.len(2), text: label, attach: 5 });
   return out;
 }
 

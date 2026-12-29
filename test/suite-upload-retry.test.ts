@@ -140,6 +140,17 @@ describe("shared job file upload timing", () => {
     expect(account.uploadJobFile).toHaveBeenLastCalledWith(jobId, "r2", raw);
     expect(suiteMain.notOnlineWhy(jobId)).toBeNull();
   });
+
+  // KAL-1016: the save dot stayed green while the file store couldn't be reached.
+  it("says why a file isn't online while Plot tries it again, and stops saying it once it is", async () => {
+    const problem = "Plot couldn't reach its online file store. It tries again later.";
+    account.uploadJobFile.mockResolvedValueOnce({ stored: false, stop: false, problem });
+    await sendShared();
+    expect(suiteMain.notOnlineWhy(jobId)).toBe(problem);
+    vi.setSystemTime(Date.now() + 60_000);
+    await sendShared();
+    expect(suiteMain.notOnlineWhy(jobId)).toBeNull();
+  });
 });
 
 // KAL-996: a designer who edited a shared job and closed Plot inside the wait left everyone else the older file until

@@ -154,6 +154,11 @@ export function setHostedSaveWord(source: () => string | undefined, why: () => s
   hostedSaveWhy = why;
 }
 
+/** True while a shared job's newest save isn't online: on its way, or held up. Green means it got there. */
+export function notYetOnline(word: string): boolean {
+  return word === "Syncing" || (word === SAVED_HERE && Boolean(hostedSaveWhy()));
+}
+
 /** The save dot's sentence for `SAVED_HERE`. */
 export function savedHereWhy(): string {
   const why = hostedSaveWhy();

@@ -8,6 +8,7 @@ import { headEndStacks, stackLabelPt } from "./head-end-stack.ts";
 import { deviceInkLayer, LAYER_TAGS } from "./layers.ts";
 import type { PlotDocument } from "./model.ts";
 import { drawnSymbol, type SymbolKey, type SymbolStyle } from "./plan-symbols.ts";
+import type { PlanTextBox } from "./plan-text.ts";
 import { paperTagsFor, tagSizePt } from "./print-devices.ts";
 import { FIGURE_BOX, figureElements } from "./print-figures.ts";
 import type { FigSegment } from "./print-svg-path.ts";
@@ -126,7 +127,7 @@ function tagParts(document: PlotDocument, device: Placed, tag: ReturnType<typeof
 export type DxfDevices = { readonly blocks: DxfBlock[]; readonly entities: DxfEntity[]; readonly placed: number; readonly noSymbol: number };
 
 /** Every placed Device on the Page, its hidden ones too (their Layer is off in the file). */
-export function deviceEntities(document: PlotDocument, sheet: Sheet, ctx: DxfDeviceCtx): DxfDevices {
+export function deviceEntities(document: PlotDocument, sheet: Sheet, ctx: DxfDeviceCtx, planText?: readonly PlanTextBox[]): DxfDevices {
   const shifts = fanShifts(document.devices, sheet.id);
   const every = placedDevicesOnSheet(document.devices, sheet.id)
     .filter((device): device is Placed => device.placement.kind === "placed")
@@ -134,7 +135,7 @@ export function deviceEntities(document: PlotDocument, sheet: Sheet, ctx: DxfDev
   // Many like panels at one closet print as one symbol with their run of tags (head-end-stack.ts): so here too.
   const stacks = headEndStacks(document, every);
   const folded = new Set(stacks.flatMap((stack) => stack.rest.map((device) => device.id)));
-  const tags = paperTagsFor(document, sheet);
+  const tags = paperTagsFor(document, sheet, planText);
   const blocks = new Map<string, DxfBlock>();
   const entities: DxfEntity[] = [];
   let noSymbol = 0;

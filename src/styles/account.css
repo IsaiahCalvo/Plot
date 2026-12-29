@@ -688,6 +688,7 @@
 .company-line { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 8px; margin-bottom: 12px; }
 .company-line.is-middle { align-items: center; margin-bottom: 0; }
 .company-line.is-middle .company-note { margin: 0; }
+.company-held { margin: 8px 0 0; }
 [data-settings-window] .company-line .settings-form-group { margin-bottom: 0; }
 .company-grow { flex: 1 1 220px; min-width: 0; }
 [data-settings-window] a.settings-btn { text-decoration: none; }

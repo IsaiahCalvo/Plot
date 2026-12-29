@@ -182,14 +182,21 @@ export async function listCompanyActivity(org: string, { beforeId = null, actorI
   return unwrap<CompanyActivity[] | null>(await query.order("id", { ascending: false }).limit(limit), "Could not load the activity log.") ?? [];
 }
 
-export type InviteMail = "sent" | "needs-plan" | "failed";
+/** The company's name as part of a file name: accents off, letters of any alphabet kept. */
+export function companyFileSlug(name: string): string {
+  return name.toLowerCase().normalize("NFKD").replace(/\p{M}/gu, "").normalize("NFC").replace(/[^\p{L}\p{N}]+/gu, "-").replace(/^-+|-+$/g, "") || "company";
+}
+
+/** "recent": the invite was emailed in the last 10 minutes, so the server sends no second one yet. */
+export type InviteMail = "sent" | "recent" | "needs-plan" | "failed";
 
 /** Email the person that an invite waits. The invite stands without the mail. Its link opens Survey, as Survey's own does. */
 export async function emailCompanyInvite(invite: string, inviterName: string): Promise<InviteMail> {
   try {
     const { data, error } = await suiteFunction("send-invite-email", { companyInviteId: invite, inviterName, appOrigin: SURVEY_ORIGIN });
     if (!error && (data as { sent?: boolean } | null)?.sent) return "sent";
-    return (error as { context?: { status?: number } } | null)?.context?.status === 403 ? "needs-plan" : "failed";
+    const status = (error as { context?: { status?: number } } | null)?.context?.status;
+    return status === 403 ? "needs-plan" : status === 409 ? "recent" : "failed";
   } catch {
     return "failed";
   }
@@ -198,10 +205,12 @@ export async function emailCompanyInvite(invite: string, inviterName: string): P
 export function inviteEmailSummary(results: readonly { address: string; mail: InviteMail }[]): string {
   const by = (mail: InviteMail) => results.filter((one) => one.mail === mail).map((one) => one.address);
   const sent = by("sent");
+  const recent = by("recent");
   const plan = by("needs-plan");
   const failed = by("failed");
   const parts: string[] = [];
   if (sent.length) parts.push(`Invited ${sent.join(", ")}. We emailed them; they join from Settings, Company.`);
+  if (recent.length) parts.push(`We emailed ${recent.join(", ")} a few minutes ago, so no second email went out. You can email them again 10 minutes after the last one.`);
   const quiet = [...plan, ...failed];
   if (quiet.length) {
     parts.push(`Invited ${quiet.join(", ")}. ${plan.length && !failed.length ? "Invite emails need Pro or a paid company plan, so tell them to sign in and open Settings, Company." : "The email did not go out, so tell them to sign in and open Settings, Company."}`);
