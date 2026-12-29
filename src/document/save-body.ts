@@ -27,7 +27,8 @@ export function jsonBody(value: unknown): Blob {
   return blob;
 }
 
-function blobOf(value: unknown): Blob {
+/** The value as JSON text, with each big string left out as `@@nonce:n@@`. */
+function bigOut(value: unknown): { text: string; big: string[]; nonce: string } {
   const big: string[] = [];
   const nonce = Math.random().toString(36).slice(2);
   const text = JSON.stringify(value, (_key, item: unknown) => {
@@ -37,6 +38,37 @@ function blobOf(value: unknown): Blob {
     }
     return item;
   });
+  return { text, big, nonce };
+}
+
+/**
+ * The value as it would come back from JSON, its big strings shared and not copied. A job that shows one 40 MB plan set
+ * on ten floors is past the longest text a browser can hold (512 MB) when it is written out whole, and read as damaged.
+ */
+export function copyJson<T>(value: T): T {
+  const { text, big, nonce } = bigOut(value);
+  const copy: unknown = JSON.parse(text);
+  if (big.length === 0) return copy as T;
+  const at = new RegExp(`^@@${nonce}:(\\d+)@@$`);
+  const fill = (item: unknown): unknown => {
+    if (typeof item === "string") {
+      const token = item.startsWith("@@") ? at.exec(item) : null;
+      return token ? big[Number(token[1])] : item;
+    }
+    if (typeof item !== "object" || item === null) return item;
+    const row = item as Record<string, unknown>;
+    for (const key of Object.keys(row)) {
+      const was = row[key];
+      const now = fill(was);
+      if (now !== was) row[key] = now;
+    }
+    return item;
+  };
+  return fill(copy) as T;
+}
+
+function blobOf(value: unknown): Blob {
+  const { text, big, nonce } = bigOut(value);
   if (big.length === 0) {
     return new Blob([text], { type: "application/json" });
   }

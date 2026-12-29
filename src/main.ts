@@ -1534,7 +1534,7 @@ async function saveCopy(document: PlotDocument, jobFolder: string, name: string,
   const now = new Date().toISOString();
   const { suite: _link, ...project } = document.project;
   const copy: PlotDocument = { ...document, project: { ...project, id, name, createdAt: now, updatedAt: now, ...(shared ? { suite: { jobId: id.toLowerCase(), projectId: shared.id, projectName: shared.name } } : {}) } };
-  const reply = await api<{ path: string }>("/api/plots/save", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ jobFolder, document: copy, create: true }) });
+  const reply = await api<{ path: string }>("/api/plots/save", { method: "POST", headers: { "Content-Type": "application/json" }, body: jsonBody({ jobFolder, document: copy, create: true }) });
   return reply.path;
 }
 
@@ -1572,7 +1572,7 @@ async function renameHomeDocument(path: string): Promise<void> {
     const document = await openStored(path);
     // The same rename as File's: sheets and title blocks that printed the old name follow (KAL-960, #949).
     const renamed: PlotDocument = applyAction({ document, action: { type: "renameProject", name } });
-    const reply = await api<{ path: string }>("/api/plots/rename", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ path, name, document: renamed }) });
+    const reply = await api<{ path: string }>("/api/plots/rename", { method: "POST", headers: { "Content-Type": "application/json" }, body: jsonBody({ path, name, document: renamed }) });
     if (reply.path !== path) {
       moveMarks(path, reply.path);
       if (landingView.picked === path) landingView.picked = reply.path;
@@ -2770,7 +2770,7 @@ async function saveHomeSurveyPdf(file: File, title: string, context: SurveyImpor
   const saved = await api<PlotResponse>("/api/plots/save", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ jobFolder: jobId, document, fileName: `${jobId}.plt`, create: true, waitForCommit: true }),
+    body: jsonBody({ jobFolder: jobId, document, fileName: `${jobId}.plt`, create: true, waitForCommit: true }),
   });
   state.busy = false;
   await openExisting(saved.path);
@@ -2827,7 +2827,7 @@ async function importHomePackage(file: File, sent?: { transfer: NonNullable<type
         const saved = await api<PlotResponse>("/api/plots/save", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ jobFolder: localGroupFolder(projectId) ?? made.project.id, document,
+          body: jsonBody({ jobFolder: localGroupFolder(projectId) ?? made.project.id, document,
             fileName: `${made.project.id}.plt`, create: true, waitForCommit: true }),
         });
         if (sent) finishWalkTransfer();
@@ -9034,7 +9034,7 @@ async function reviewWalkTransfer(): Promise<void> {
         const saved = await api<PlotResponse>("/api/plots/save", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ jobFolder: folder, document, create: true, waitForCommit: true }),
+          body: jsonBody({ jobFolder: folder, document, create: true, waitForCommit: true }),
         });
         finishWalkTransfer();
         state.busy = false;
@@ -12538,7 +12538,7 @@ async function createAndSave(): Promise<void> {
     const saved = await api<PlotResponse>("/api/plots/save", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
+      body: jsonBody({
         jobFolder: (!state.document ? localGroupFolder(createIn) : null) ?? (hosted ? made.project.id : state.jobFolder),
         document,
         ...(hosted ? { fileName: `${made.project.id}.plt`, create: true, waitForCommit: true } : {}),

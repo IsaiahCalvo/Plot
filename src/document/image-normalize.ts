@@ -32,7 +32,7 @@ export function detectImageFormat(bytes: Uint8Array): ImageFormat | null {
 
 function checkSize(width: number, height: number): void {
   if (width <= 0 || height <= 0 || width > 16384 || height > 16384 || width * height > MOST_PLAN_PIXELS) {
-    throw new Error("Use a plan image under 16,384 pixels on each side and 50 megapixels total.");
+    throw new Error("Use an image under 16,384 pixels on each side and 50 megapixels total.");
   }
 }
 
@@ -389,7 +389,7 @@ async function defaultDecoder(blob: Blob, format: ImageFormat): Promise<Blob> {
 
 /** Node callers can also supply a platform decoder for formats that need one. */
 export async function normalizePlanImage(file: File, decode: ImageDecoder = defaultDecoder): Promise<File> {
-  if (file.size > PLAN_IMAGE_MAX_BYTES) throw new Error("Use a plan image under 40 MB.");
+  if (file.size > PLAN_IMAGE_MAX_BYTES) throw new Error("Use an image under 40 MB.");
   const bytes = new Uint8Array(await file.arrayBuffer());
   const format = detectImageFormat(bytes);
   if (!format) throw new Error("Plot could not read this image. Export it as PNG or PDF and try again.");

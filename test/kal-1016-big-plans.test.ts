@@ -1,4 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { copyJson } from "../src/document/save-body.ts";
+import { allSheets } from "../src/document/sheet.ts";
+import { applyAction, JOB_FILES_MAX_CHARS, plotFileSize, serializePlot } from "../src/document/model.ts";
 import { extractBlobsFromJson } from "../src/document/blob-dedupe.ts";
 import { newProjectDocument } from "../src/document/new-project.ts";
 import { openBigKeeps } from "../src/demo/demo-idb.ts";
@@ -126,4 +129,38 @@ describe("a plan too big for one IndexedDB write", () => {
     await settleDemoWrites();
     expect(Object.keys(JSON.parse(stores.keeps!.get("big-plans.plots.v1") as string) as object).sort()).toEqual(["Bad/Bad.plt", "Good/Good.plt"]);
   });
+});
+
+describe("a job with one big plan set on many floors", () => {
+  const big = "Q".repeat(1_500_000);
+  const place = { type: "placeUnderlay" as const, fileName: "set.pdf", mimeType: "application/pdf", sourceWidth: 800, sourceHeight: 600, page: 1, pageCount: 9 };
+
+  it("is copied with its plans shared, not written out", () => {
+    const value = { document: { floors: [{ bytesBase64: big }, { bytesBase64: big }], note: "@@x:0@@", gone: undefined }, lean: true };
+    const copy = copyJson(value);
+    expect(copy).toEqual({ document: { floors: [{ bytesBase64: big }, { bytesBase64: big }], note: "@@x:0@@" }, lean: true });
+    expect(copy.document).not.toBe(value.document);
+    expect(copyJson({ a: [1, null, "two"] })).toEqual({ a: [1, null, "two"] });
+  });
+
+  it("knows its file size without writing it", () => {
+    let job = newProjectDocument({ name: "Größe ✓" });
+    expect(plotFileSize(job)).toBe(new TextEncoder().encode(serializePlot(job)).length);
+    const plans = allSheets(job).filter((sheet) => sheet.kind === "plan");
+    job = applyAction({ document: job, action: { ...place, sheetId: plans[0]!.id, bytesBase64: big } });
+    expect(plotFileSize(job)).toBe(new TextEncoder().encode(serializePlot(job)).length);
+    job = applyAction({ document: job, action: { ...place, sheetId: plans[0]!.id, bytesBase64: "R".repeat(8000) } });
+    expect(plotFileSize(job)).toBe(new TextEncoder().encode(serializePlot(job)).length);
+  });
+
+  it("refuses the file that would take the job past what one save can hold", () => {
+    const job = newProjectDocument({ name: "Two big sets" });
+    const sheetId = allSheets(job).find((sheet) => sheet.kind === "plan")!.id;
+    const half = JOB_FILES_MAX_CHARS / 2;
+    const chars = Math.ceil(half / 4) * 4 + 4;
+    const one = applyAction({ document: job, action: { ...place, sheetId, bytesBase64: "A".repeat(chars) } });
+    const other = { ...one, front: { ...(one as { front?: object }).front, kept: { bytesBase64: "B".repeat(chars) } } } as unknown as typeof one;
+    expect(() => applyAction({ document: other, action: { ...place, sheetId, bytesBase64: "C".repeat(chars) } })).not.toThrow(/too big to save/);
+    expect(() => applyAction({ document: other, action: { ...place, sheetId, bytesBase64: "C".repeat(chars + 4) } })).toThrow(/too big to save/);
+  }, 60_000);
 });

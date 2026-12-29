@@ -13,7 +13,7 @@ import { emptyNotesLibrary, NotesLibraryError, parseNotesLibrary } from "../docu
 import { parseSuiteLink } from "../document/suite-link.ts";
 import { walkIdsOf } from "../document/walk-record.ts";
 import { openFailure, openFailureTip } from "../document/file-errors.ts";
-import { parsePlotValue, serializePlot, type PlotDocument } from "../document/model.ts";
+import { parsePlotValue, plotFileSize, serializePlot, type PlotDocument } from "../document/model.ts";
 import { collectReferencedBlobIds, extractBlobsFromJson, leaveMissing, missingBlob, packDeduplicatedJson, unpackDeduplicatedJson } from "../document/blob-dedupe.ts";
 import { renderDraftPdf, renderIssuePdf, type PrintScope } from "../document/print.ts";
 import { inspectIssuePdf } from "../document/pdf-write.ts";
@@ -29,7 +29,7 @@ import { saveState } from "../shell/contracts.ts";
 import { inDesktopApp, placeWords } from "../shell/desktop-words.ts";
 import { NO_LOCAL_APP } from "../shell/map-fetch.ts";
 import { mapsOnWeb } from "../shell/map-web.ts";
-import { valueOfBody } from "../document/save-body.ts";
+import { copyJson, jsonBody, valueOfBody } from "../document/save-body.ts";
 
 /** What a build seeds: each sample job by its `<job folder>/<file>.plt` path, and where the first visit opens. */
 export type DemoOptions = {
@@ -517,7 +517,12 @@ function fileNameFor(name: string): string {
 
 function json(status: number, body: unknown): Response {
   const error = (body as { error?: unknown } | null)?.error;
-  return new Response(JSON.stringify(typeof error === "string" ? { ...(body as object), error: placeWords(error) } : body), { status, headers: { "Content-Type": "application/json" } });
+  const value = typeof error === "string" ? { ...(body as object), error: placeWords(error) } : body;
+  const response = new Response(jsonBody(value), { status, headers: { "Content-Type": "application/json" } });
+  if (!(body as { document?: unknown } | null)?.document) return response;
+  // A whole job is handed over as it is: written out, a big one is past the longest text a browser can hold.
+  const copy = copyJson(value);
+  return Object.defineProperty(response, "json", { value: async () => copy });
 }
 
 function folders(store: Store): string[] {
@@ -571,9 +576,11 @@ function writeTemplates(all: Record<string, { document: unknown; savedAt: string
 }
 
 async function body(init?: RequestInit): Promise<Record<string, unknown>> {
-  if (leaving && init?.body instanceof Blob) {
+  // Taken from the value the body was made of: reading it back takes a moment a closing page does not have, and a job
+  // with more plan in it than one text can hold comes back empty.
+  if (init?.body instanceof Blob) {
     const value = valueOfBody(init.body);
-    if (value) return JSON.parse(JSON.stringify(value)) as Record<string, unknown>;
+    if (value) return copyJson(value) as Record<string, unknown>;
   }
   const raw = init?.body instanceof Blob ? await init.body.text() : init?.body;
   return raw ? (JSON.parse(String(raw)) as Record<string, unknown>) : {};
@@ -640,7 +647,7 @@ async function handle(url: string, init?: RequestInit): Promise<Response> {
       const key = `${revs[path] ?? "seed"}:${document.project.updatedAt}`;
       const known = demoSizes.get(path);
       if (known?.key === key) return known.bytes;
-      const bytes = new TextEncoder().encode(serializePlot(document)).length;
+      const bytes = plotFileSize(document);
       demoSizes.set(path, { key, bytes });
       return bytes;
     };
