@@ -151,6 +151,7 @@ describe("Callout prompt and ghost stop while typing (#582)", () => {
       body: { append() {} },
     };
     const fakeOverlay = {
+      style: {} as Record<string, string>,
       setAttribute() {},
       replaceChildren() { children.length = 0; },
       insertAdjacentHTML(_pos: string, html: string) { children.push(html); },

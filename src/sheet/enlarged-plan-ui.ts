@@ -95,6 +95,9 @@ function devicesHtml(host: ViewHost, sheet: Sheet, vp: PlotViewport, px: number)
  * its crop (enlarged-plan-paint.ts); the plan's layers sit in a world the size
  * of the main view, scaled and slid so the crop fills the box.
  */
+/** The Highlighters' ink in the plan's still picture (draw-ui.ts renderHighlightLayerHtml), when there is any. */
+const HIGHLIGHTS = /<svg class="shape-layer highlight-layer" style="[^"]*"[\s\S]*?<\/svg>/;
+
 function viewBoxHtml(sheet: Sheet, vp: PlotViewport, px: number, planHtml: string, mainSize: { w: number; h: number }): string {
   const crop = viewportCrop(vp);
   const w = crop.widthIn * vp.k * px;
@@ -104,9 +107,12 @@ function viewBoxHtml(sheet: Sheet, vp: PlotViewport, px: number, planHtml: strin
   const turn = vp.rotationDeg ? `;transform:rotate(${vp.rotationDeg}deg)` : "";
   const world = `--view-k:${vp.k};width:${mainSize.w * px}px;height:${mainSize.h * px}px;transform:scale(${vp.k}) translate(${-crop.xIn * px}px, ${-crop.yIn * px}px)`;
   const tone = underlayDisplayOf(sheet.viewport.underlay).tone;
+  // The world is scaled, so what is in it blends inside it only: the ink that multiplies over the plan gets a world of its own.
+  const highlights = HIGHLIGHTS.exec(planHtml)?.[0] ?? "";
   return `<div class="enlarged-plan-view" data-tone="${tone}" style="left:${left}px;top:${top}px;width:${w}px;height:${h}px${turn}">
       <div class="enlarged-plan-crop" data-enlarged-crop></div>
-      <div class="enlarged-plan-world" style="${world}">${planHtml}</div>
+      <div class="enlarged-plan-world" style="${world}">${highlights ? planHtml.replace(highlights, "") : planHtml}</div>
+      ${highlights ? `<div class="enlarged-plan-world" style="${world};mix-blend-mode:multiply">${highlights}</div>` : ""}
     </div>`;
 }
 

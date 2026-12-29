@@ -1,5 +1,5 @@
 {
-  "surveyCommit": "50ab3d35bdd823d086c92d72b8cffac258fdff8b",
+  "surveyCommit": "d67126e9411d5a2acf560c78ae75a567400304dd",
   "files": {
     "src/utils/zoomGlide.js": "f0cea81f2c57585ef0925e5a695bfa9ab6048aceec2efea5a7a4c913cac9814a",
     "src/utils/elasticEdges.js": "0a6e1ba7d441cd1a767e2346ff0676abe0e0c90a319c709369bb6000757dc6f7",
@@ -34,6 +34,6 @@
     "src/home/inviteSendSummary.js": "3ea8240366395e3c928dc0f2742d6b68e81b38aec859421e2a4477958dea0e36",
     "src/utils/serverReachable.js": "77d18d07a9e168c15e9fd05fd8881475de1bd76ce546b51593c44ef6cb4acd06",
     "src/utils/quickOfflineAuth.js": "b4c354d3111c90280a58bef49260bed548d9b2085b4c1b0b4a2f6ea0fe287c42",
-    "src/utils/signedInRequestGuard.js": "5aca34d6e10d46e6c785da7ff64030d7c89e91841a0fe67ef5dd73fac2c57015"
+    "src/utils/signedInRequestGuard.js": "48ffae88ea33e16d814fed88db81a87483d5f8ab3c44e44ccfb5b920dbfa0eee"
   }
 }

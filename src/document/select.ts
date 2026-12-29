@@ -448,6 +448,20 @@ export function assertUnlocked(input: { sheet: Sheet; layers: readonly Layer[]; 
   throw new Error(name ? `The ${name} Layer is locked on this Page` : "That Layer is locked on this Page");
 }
 
+/** Marks that were one group in the app they came from. */
+export type FieldMarkGroup = { readonly id: string; readonly shapeIds: readonly string[] };
+
+/** The groups marks came in with. A file sent again adds its new marks to the group it made before. */
+export function withFieldGroups(groups: readonly Group[], sheetId: string, came: readonly FieldMarkGroup[], added: readonly { readonly id: string }[]): Group[] {
+  const landed = new Set(added.map((shape) => shape.id));
+  return came.reduce<Group[]>((all, { id, shapeIds }) => {
+    const members = shapeIds.filter((shape) => landed.has(shape)).map((shape): PickItem => ({ kind: "shape", id: shape }));
+    const had = all.find((group) => group.id === id);
+    if (had?.sheetId === sheetId) return all.map((group) => (group === had ? { ...group, members: uniquePicks([...group.members, ...members]) } : group));
+    return members.length < 2 ? all : [...all, { id: had ? `${id}:${sheetId}` : id, sheetId, members }];
+  }, [...groups]);
+}
+
 export function groupSelectionOn(input: { selection: PlotSelection; groups: readonly Group[] }): Group[] {
   const sheetId = selectionSheetId(input.selection);
   const items = uniquePicks(selectionItems(input.selection));

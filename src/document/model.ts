@@ -180,6 +180,8 @@ import {
   assertUnlocked,
   expandGroups,
   groupSelectionOn,
+  type FieldMarkGroup,
+  withFieldGroups,
   hitAt,
   parseGroups,
   parsePickItems,
@@ -1002,7 +1004,7 @@ export type PlotAction =
   /** `look`: its weight, and for one line its turn, typeface and lean (text-look.ts). */
   /** Red lines the field drew in Survey, accepted from Import field changes (field-changes.ts): whole Shapes on the Field marks Layer. */
   | { readonly type: "updateFieldMark"; readonly sheetId: string; readonly shape: Shape }
-  | { readonly type: "addFieldMarks"; readonly sheetId: string; readonly shapes: readonly Shape[] }
+  | { readonly type: "addFieldMarks"; readonly sheetId: string; readonly shapes: readonly Shape[]; readonly groups?: readonly FieldMarkGroup[] }
   /** Deleted marks put back from History, each at its own place. */
   | { readonly type: "restoreMarks"; readonly sheetId: string; readonly shapes: readonly Shape[] }
   | { readonly type: "drawText"; readonly sheetId: string; readonly origin: DrawPoint; readonly widthIn?: number; readonly heightIn?: number; readonly text: string; readonly stroke?: Partial<StrokeStyle>; readonly background?: TextBackground; readonly border?: "cloud"; readonly sizePt?: number; readonly align?: "left" | "center"; readonly look?: TextLook }
@@ -3879,7 +3881,8 @@ function applyActionCore(input: {
       const added = parseShapes(action.shapes);
       const taken = new Set(current.shapes.map((shape) => shape.id));
       if (added.some((shape) => taken.has(shape.id))) throw new PlotDocumentError("A field mark's id is taken on this Sheet.");
-      return updateSheet(document, action.sheetId, { ...current, shapes: [...current.shapes, ...added] }, input.now);
+      const marked = updateSheet(document, action.sheetId, { ...current, shapes: [...current.shapes, ...added] }, input.now);
+      return action.groups?.length ? { ...marked, groups: withFieldGroups(marked.groups, action.sheetId, action.groups, added) } : marked;
     }
     case "restoreMarks": {
       const current = requireSheet(document, action.sheetId);

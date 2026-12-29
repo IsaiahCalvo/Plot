@@ -12,6 +12,7 @@ import type { PlotAction } from "../document/model.ts";
 import { isRedoKeyEvent, isUndoKeyEvent } from "../document/history.ts";
 import { historyStep } from "../shell/contracts.ts";
 import { coverPictureFromFile } from "../shell/front-picture-panel.ts";
+import { PHOTO_ACCEPT } from "../shell/photo-file.ts";
 import { itemsToFit } from "../document/wall-fields/draw-existing.ts";
 import { feetInches, fitOnWall, tracedWall, wallPhotoFrom, wallPhotoOf } from "../document/wall-fields/wall-photo.ts";
 import { openWallPhotoTrace, wallPhotoAction } from "./wall-photo-trace.ts";
@@ -81,7 +82,7 @@ function cardHtml(key: string): string | null {
 /** An existing wall's photo row (KAL-499): add one, trace it, or take it off, and what fits. */
 function wallPhotoHtml(doc: NonNullable<ReturnType<NonNullable<ReturnType<typeof sheetHost.peek>>["document"]>>, key: string, gear: ReturnType<typeof closetGear>): string {
   const photo = wallPhotoOf(doc, key);
-  const pick = `<label class="pp-btn fp-attach-file cc-photo-pick">${photo ? "Replace photo" : "Add wall photo"}<input type="file" accept=".png,.jpg,.jpeg,image/png,image/jpeg" data-closet-photo-file aria-label="${photo ? "Replace the wall photo" : "Add a photo of the existing wall"}" /></label>`;
+  const pick = `<label class="pp-btn fp-attach-file cc-photo-pick">${photo ? "Replace photo" : "Add wall photo"}<input type="file" accept="${PHOTO_ACCEPT}" data-closet-photo-file aria-label="${photo ? "Replace the wall photo" : "Add a photo of the existing wall"}" /></label>`;
   if (!photo) return `<div class="menu-field cc-field cc-photo"><span class="cc-label">Wall photo</span><div class="cc-photo-row">${pick}</div><p class="closet-card-sub">Take it square on, with a plywood sheet or a door in view. Plot draws the wall to scale and fits EDC's boxes.</p></div>`;
   const wallIn = tracedWall(photo);
   const items = itemsToFit(gear.wall, gear.rack);

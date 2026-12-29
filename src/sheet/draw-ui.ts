@@ -845,7 +845,7 @@ function strokeAttrs(stroke: StrokeStyle, px: number, zoom: number, inkVar = fal
   // A Highlighter's ink multiplies over the plan, so the plan's lines stay dark under it.
   // `--ink-w` lets draw.css hold the line to 1 screen px at any zoom (tester #636: a 0.015 in
   // Rectangle all but vanished at Fit page) with no rebuild when the zoom comes to rest.
-  const styles = [inkVar ? `--ink-w:${width}px` : "", stroke.blend === "multiply" ? "mix-blend-mode:multiply" : ""].filter(Boolean).join(";");
+  const styles = [inkVar ? `--ink-w:${width}px` : "", stroke.blend === "multiply" ? MULTIPLY : ""].filter(Boolean).join(";");
   const blend = styles ? ` style="${styles}"` : "";
   return `fill="none" stroke="${escapeAttr(stroke.color)}" stroke-width="${width}" stroke-linecap="round" stroke-linejoin="round"${dash ? ` stroke-dasharray="${dash}"` : ""}${alpha}${blend}`;
 }
@@ -1206,7 +1206,8 @@ function shapeCasingsSvg(sheet: Sheet, px: number, zoom: number, skip: ReadonlyS
 
 function casedShape(shape: Shape): boolean {
   // A Wipeout is the plan's own color: a white casing round it would draw the frame it hides.
-  if (shape.wipeout) return false;
+  // A Highlighter's ink lets the plan show through: white under it would hide the words it marks.
+  if (shape.wipeout || shape.stroke.blend === "multiply") return false;
   const kind = shape.geom.kind;
   return kind !== "wall" && kind !== "zone" && kind !== "dimension" && kind !== "divider";
 }
@@ -1259,13 +1260,36 @@ export function renderShapeLayerHtml(input: {
   const markOf = (shape: Shape): string => fadedSvg(
     shape.geom.kind === "dimension"
       ? svgForDimension({ shape, sheet: input.sheet, selected: selected.has(shape.id), zoom })
-      : svgForShape(shape, input.pxPerIn, selected.has(shape.id), zoom, false),
+      : withoutHighlightInk(shape, svgForShape(shape, input.pxPerIn, selected.has(shape.id), zoom, false)),
     deskFade(shape.layerId),
   );
   const marks = shown.filter((shape) => !under.has(shape.id)).map(markOf).join("");
   const underMarks = under.size > 0 ? shown.filter((shape) => under.has(shape.id)).map(markOf).join("") : "";
   // The handles are their own layer above the Devices and their tags (renderShapeHandlesHtml).
   return `<svg class="shape-layer" data-shape-layer viewBox="0 0 ${view.w * input.pxPerIn} ${view.h * input.pxPerIn}" aria-hidden="true">${underMarks}${wallSceneBelowSvg(scene, input.pxPerIn, sceneCasing, input.sheet)}${casing}${marks}${wallSceneAboveSvg(scene, input.sheet, input.pxPerIn, hitStrokeUnits(zoom, 0))}</svg>`;
+}
+
+const MULTIPLY = "mix-blend-mode:multiply";
+
+/** A Highlighter's mark keeps its place, its press and its halo in the Shape layer; its ink shows in the layer over it. */
+function withoutHighlightInk(shape: Shape, mark: string): string {
+  return shape.stroke.blend === "multiply" ? mark.replaceAll(MULTIPLY, "stroke-opacity:0") : mark;
+}
+
+/**
+ * The Highlighters' ink, in a layer of its own that multiplies over the plan as the PDF prints it. An svg on the
+ * page blends inside itself only, so ink in the Shape layer never met the plan: a solid yellow hid the words under it.
+ */
+export function renderHighlightLayerHtml(input: { sheet: Sheet; pxPerIn: number }): string {
+  const view = viewportBoxInches(input.sheet);
+  const ink = input.sheet.shapes
+    .filter((shape) => shape.stroke.blend === "multiply" && !shape.wipeout && !isShapeHidden(input.sheet, shape))
+    .map((shape) => fadedSvg(
+      svgForShape(shape, input.pxPerIn, false, INK_ZOOM, false).replace(/^<g class="shape-mark[^>]*>/, `<g data-highlight-ink="${escapeAttr(shape.id)}">`),
+      deskFade(shape.layerId),
+    ))
+    .join("");
+  return `<svg class="shape-layer highlight-layer" data-highlight-layer${ink ? ` style="${MULTIPLY}"` : ""} viewBox="0 0 ${view.w * input.pxPerIn} ${view.h * input.pxPerIn}" aria-hidden="true">${ink}</svg>`;
 }
 
 /**
@@ -1538,6 +1562,8 @@ export function paintDrawOverlay(overlay: SVGSVGElement, sheet: Sheet, live: Dra
   const view = viewportBoxInches(sheet);
   overlay.setAttribute("viewBox", `0 0 ${view.w * PX_PER_IN} ${view.h * PX_PER_IN}`);
   overlay.replaceChildren();
+  // The plan shows through a Highlighter's ink while it is drawn, as it will once it is down.
+  overlay.style.mixBlendMode = live?.tool === "highlighter" ? "multiply" : "";
   draftLook(isDrafting(live));
   if (!live || ((live.tool === "text" || live.tool === "callout") && isEditingText())) {
     if (live && typedCallout && isEditingText()) overlay.insertAdjacentHTML("beforeend", typedLeaderSvg(typedCallout, defaultStroke(live.stroke), zoom));

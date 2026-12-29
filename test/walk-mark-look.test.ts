@@ -3,7 +3,7 @@ import { type FieldPackage, fieldSuggestions } from "../src/document/field-chang
 import { kvjobPackage, withoutSentMarks } from "../src/document/kvjob.ts";
 import { createProject } from "../src/document/model.ts";
 import { allSheets, drawingNumber, type Sheet } from "../src/document/sheet.ts";
-import type { Shape } from "../src/document/shapes.ts";
+import { boxTurnCorners, type Shape } from "../src/document/shapes.ts";
 import { LAYER_SHAPES } from "../src/document/layers.ts";
 import { withSheets } from "../src/document/recipes/page-state.ts";
 import { drawnDash } from "../src/document/dash-presets.ts";
@@ -287,11 +287,18 @@ describe("a walk's marks in Plot", () => {
       mark("box", "rectangle", { points: slant, rotationDeg: 45, style: { width: 1 } }),
       mark("round", "ellipse", { points: round, style: { width: 1 } }),
       mark("cloud", "cloud", { points: slant, outline: "polygon", style: { width: 1, cloud: 2 } }),
+      mark("round-cloud", "cloud", { points: round, outline: "ellipse", style: { width: 1, cloud: 2 } }),
+      mark("open-cloud", "cloud", { points: slant, outline: "polyline", style: { width: 1, cloud: 2 } }),
     ]);
     expect(shape("box").geom).toMatchObject({ kind: "polyline", closed: true });
     expect((shape("round").geom as unknown as { points: unknown[] }).points).toHaveLength(33);
     expect(shape("cloud")).toMatchObject({ border: "cloud", geom: { kind: "polyline", closed: true } });
-    expect(sentOn(document, sheet).find((one) => one.id === "field-mark-cloud")).toMatchObject({ shape: "polygon", style: { cloud: 4 } });
+    expect(sentOn(document, sheet).find((one) => one.id === "field-mark-cloud")).toMatchObject({ shape: "cloud", outline: "polygon", style: { cloud: 4 } });
+    // Survey draws bumps round an ellipse and along an open line. Plot has no bumps for a line that stays open, so that one is a plain line.
+    expect(shape("round-cloud")).toMatchObject({ border: "cloud", geom: { kind: "polyline", closed: true } });
+    expect((shape("round-cloud").geom as unknown as { points: unknown[] }).points).toHaveLength(33);
+    expect(shape("open-cloud").geom).toMatchObject({ kind: "polyline", closed: false });
+    expect(shape("open-cloud").border).toBeUndefined();
     // Two steps of 14 pt on the walk's page, and the page Survey gets is nearly twice as wide.
     const inPerPt = sheet.viewport.underlay!.placement.widthIn / 1224;
     expect(shape("cloud").stroke.bumpIn).toBeCloseTo(28 * inPerPt, 5);
@@ -361,6 +368,63 @@ describe("a walk's marks in Plot", () => {
       a: { xIn: expect.closeTo(where.xIn + where.widthIn * 0.1, 4), yIn: expect.closeTo(where.yIn + where.heightIn * 0.1, 4) },
       b: { xIn: expect.closeTo(where.xIn + where.widthIn * 0.3, 4), yIn: expect.closeTo(where.yIn + where.heightIn * 0.2, 4) },
     });
+  });
+
+  it("keeps words turned on site turned, at their own size", async () => {
+    // A box 200 pt by 60 on the 1224 by 792 page, turned 30 degrees about its middle.
+    const [page, rad] = [{ w: 1224, h: 792 }, Math.PI / 6];
+    const turned = [[-100, -30], [100, -30], [100, 30], [-100, 30]].map(([x, y]) => ({
+      x: (400 + x! * Math.cos(rad) - y! * Math.sin(rad)) / page.w, y: (300 + x! * Math.sin(rad) + y! * Math.cos(rad)) / page.h,
+    }));
+    const { shape, sheet } = await land([
+      mark("tilted", "text", { points: [turned[0]], box: turned, text: "Pull box", style: { fontSize: 14, border: "#aa0000", borderWidth: 2 } }),
+      mark("level", "text", { points: [box[0]], box, text: "Level", style: { fontSize: 14 } }),
+    ]);
+    const inPerPt = sheet.viewport.underlay!.placement.widthIn / page.w;
+    const { geom, turnDeg } = shape("tilted");
+    if (geom.kind !== "text") throw new Error("not words");
+    expect(turnDeg).toBeCloseTo(30, 1);
+    expect(geom.widthIn).toBeCloseTo(200 * inPerPt, 3);
+    expect(geom.heightIn).toBeCloseTo(60 * inPerPt, 3);
+    const landedAt = boxTurnCorners(shape("tilted"))[0];
+    const { xIn, yIn } = sheet.viewport.underlay!.placement;
+    expect(landedAt.xIn - xIn).toBeCloseTo(turned[0]!.x * page.w * inPerPt, 3);
+    expect(landedAt.yIn - yIn).toBeCloseTo(turned[0]!.y * page.h * inPerPt, 3);
+    expect(shape("level").turnDeg).toBeUndefined();
+  });
+
+  it("keeps marks that move together in one group, and a locked one locked, there and on to Survey", async () => {
+    const { document, sheet, shape } = await land([
+      mark("one", "rectangle", { groupId: "g1", locked: true, style: { width: 1 } }),
+      mark("two", "line", { points: box.slice(0, 2), groupId: "g1", style: { width: 1 } }),
+      mark("alone", "rectangle", { groupId: "g2", style: { width: 1 } }),
+      mark("free", "rectangle", { style: { width: 1 } }),
+    ]);
+    expect(document.groups).toEqual([{ id: "g1", sheetId: sheet.id, members: ["one", "two"].map((id) => ({ kind: "shape", id: `field-mark-${id}` })) }]);
+    expect(["one", "two", "free"].map((id) => shape(id).locked)).toEqual([true, undefined, undefined]);
+    const sent = sentOn(document, sheet) as { id?: string; groupId?: string; locked?: boolean }[];
+    expect(sent.map(({ id, groupId, locked }) => [id, groupId, locked])).toEqual([
+      ["field-mark-one", "g1", true], ["field-mark-two", "g1", undefined], ["field-mark-alone", undefined, undefined], ["field-mark-free", undefined, undefined],
+    ]);
+  });
+
+  it("draws a mark that runs off its page at its own slant, not bent to the page's edge", async () => {
+    const { shape, sheet } = await land([mark("off", "line", { points: [{ x: 0, y: 0.9 }, { x: 1, y: 1 }], bleed: [{ x: 0, y: 0.9 }, { x: 1.2, y: 1.2 }], style: { width: 1 } })]);
+    const { xIn, yIn, widthIn, heightIn } = sheet.viewport.underlay!.placement;
+    const { geom } = shape("off");
+    if (geom.kind !== "line") throw new Error("not a line");
+    expect([geom.b.xIn, geom.b.yIn]).toEqual([expect.closeTo(xIn + 1.2 * widthIn, 5), expect.closeTo(yIn + 1.2 * heightIn, 5)]);
+  });
+
+  it("brings Survey's sticky note in as a Note, with or without words", async () => {
+    const { shape, plan } = await land([
+      mark("sticky", "text", { points: [box[0]], box, color: "#000000", text: "Ask the owner", style: { fontSize: 12, opacity: 1, sticky: "#FFD43B" } }),
+      mark("blank", "text", { points: [box[0]], box, color: "#000000", style: { fontSize: 12, sticky: "#74c0fc" } }),
+    ]);
+    expect(shape("sticky")).toMatchObject({ sticky: true, note: "Ask the owner", geom: { kind: "rectangle" }, fill: { kind: "solid", color: "#ffd43b" } });
+    expect(shape("blank")).toMatchObject({ sticky: true, fill: { kind: "solid", color: "#74c0fc" } });
+    expect(shape("blank").note).toBeUndefined();
+    expect(plan.notes.join(" ")).not.toContain("left it out");
   });
 
   it("says in one note a page what it can't draw", async () => {

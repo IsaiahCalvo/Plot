@@ -6,12 +6,12 @@ import { deviceSuiteId, type Block, type Category, type Device, type FieldEviden
 import { blockForItem, categoryMatch, fieldMarkId, plainBlockOf, markupShape, surveyEvidence, type IncomingFieldEvidence, type KvjobMarkup } from "./field-changes.ts";
 import { distinctWalkSuiteId, pageTurn, placedTurn, quarterTurn, shownSpot, walkPageKey } from "./walk-page.ts";
 import { isKnownLeftOut, markKind, marksLeftOutWords, markLook, measureShapes, wordMarkShapes, type LookedMarkup } from "./walk-mark-look.ts";
-import { linksNowhereWords, type PageLanding, placedShape, recordingWords, withWalkFacts } from "./walk-placed-marks.ts";
+import { linksNowhereWords, type PageLanding, placedShape, recordingWords, stickyShape, withWalkFacts } from "./walk-placed-marks.ts";
 import { floorLabel, floorPlanTitle, isPlainFloor, LOWEST_FLOOR, parseFloor } from "./floor-label.ts";
 import { blockWord } from "./block-words.ts";
 import { applyActionsInOneSync, previewAction, type PlotAction, type PlotDocument } from "./model.ts";
 import { scaleLabelOnPaper, underlayToViewport } from "./scale.ts";
-import { LAYER_VIEW_CONES } from "./layers.ts";
+import { LAYER_FIELD_MARKS, LAYER_VIEW_CONES } from "./layers.ts";
 import { largestFittingScale, printedScaleLabel } from "./printed-scale.ts";
 import { pageFraction } from "./kvjob.ts";
 import { ARCH_D_HEIGHT_IN, ARCH_D_WIDTH_IN } from "./pdf-write.ts";
@@ -499,6 +499,8 @@ export async function planWalkImport(document: PlotDocument, walk: WalkFile, pic
     actions.push({ type: "dropDevice", ...first!, ...(more.length ? { more } : {}) });
   }
   const marks = new Map<string, NonNullable<ReturnType<typeof markupShape>>[]>();
+  /** By Sheet, the marks that move together on site, by their group's id. */
+  const groups = new Map<string, Map<string, string[]>>();
   const marksLeftOut = new Set<string>();
   const cannotDraw = new Map<string, string[]>();
   const linksNowhere = new Map<string, number>();
@@ -544,11 +546,20 @@ export async function planWalkImport(document: PlotDocument, walk: WalkFile, pic
     const existing = marks.get(sheet.id) ?? [];
     const fresh = shapes.filter((shape) => ![...sheet.shapes, ...existing].some((entry) => entry.id === shape.id));
     if (fresh.length) marks.set(sheet.id, [...existing, ...fresh]);
+    const groupId = clean((mark as LookedMarkup).groupId);
+    if (groupId && fresh.length) {
+      const here = groups.get(sheet.id) ?? new Map<string, string[]>();
+      here.set(groupId, [...here.get(groupId) ?? [], ...fresh.map((shape) => shape.id)]);
+      groups.set(sheet.id, here);
+    }
   }
   for (const [page, kinds] of cannotDraw) notes.push(marksLeftOutWords(kinds, page, survey ? "Survey" : "Walkthru"));
   for (const [page, count] of recordings) notes.push(recordingWords(count, page, survey ? "Survey" : "Walkthru"));
   for (const [page, count] of linksNowhere) notes.push(linksNowhereWords(count, page));
-  for (const [sheetId, shapes] of marks) actions.push({ type: "addFieldMarks", sheetId, shapes });
+  for (const [sheetId, shapes] of marks) {
+    const together = [...groups.get(sheetId) ?? []].map(([group, shapeIds]) => ({ id: group, shapeIds }));
+    actions.push({ type: "addFieldMarks", sheetId, shapes, ...(together.length ? { groups: together } : {}) });
+  }
   const attachments = collectMedia({ items: walk.pkg.items ?? [], media: walk.pkg.media ?? [], files: walk.files }, notes);
   const mediaHere: NewMedia[] = [];
   for (const { suiteId, attachments: entries, evidence, description, had } of placed.itemData) {
@@ -704,17 +715,21 @@ export async function settleWalkOnLatest(input: {
  */
 /** A mark as the Shapes that stand for it, with its own look: a mark on three lines of words is three. */
 function drawnMark(sheet: Sheet, mark: KvjobMarkup, id: string, landing: PageLanding, widthPt = 0) {
-  const looked = mark as LookedMarkup;
+  const { bleed, ...rest } = mark as LookedMarkup;
+  // A mark that runs off its page: `points` stop at the edge, which would bend it, and `bleed` is where it goes.
+  const looked: LookedMarkup = bleed && bleed.length === rest.points.length && bleed.every(isFraction) ? { ...rest, points: bleed } : rest;
   const { toPlan } = landing(mark.pageId)!;
   // How far one point of the page reaches on the plan, whichever way the page is turned.
   const [a, b] = [toPlan({ x: 0, y: 0 }), toPlan({ x: 0.1, y: 0 })];
   const inPerPt = widthPt > 0 ? Math.hypot(b.xIn - a.xIn, b.yIn - a.yIn) / (widthPt * 0.1) : 1 / 72;
-  const line = markupShape(sheet, {}, { ...mark, shape: "line", points: mark.points.length > 1 ? mark.points : [] }, id, toPlan);
+  const note = stickyShape({ id, layerId: LAYER_FIELD_MARKS }, looked, toPlan);
+  if (note) return withWalkFacts([note], looked);
+  const line = markupShape(sheet, {}, { ...looked, shape: "line", points: looked.points.length > 1 ? looked.points : [] }, id, toPlan);
   const words = line && wordMarkShapes(line, looked, inPerPt, toPlan);
   if (words) return withWalkFacts(words, looked);
   const placed = line && placedShape(line, looked, inPerPt, toPlan, landing);
   if (placed) return withWalkFacts([placed], looked);
-  const shape = markupShape(sheet, {}, { ...mark, shape: markKind(looked) }, id, toPlan);
+  const shape = markupShape(sheet, {}, { ...looked, shape: markKind(looked) }, id, toPlan);
   return shape ? withWalkFacts(measureShapes(markLook(shape, looked, inPerPt, toPlan), looked, inPerPt), looked) : [];
 }
 

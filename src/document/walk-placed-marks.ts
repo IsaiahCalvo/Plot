@@ -1,9 +1,10 @@
 import { LAYER_PICTURES } from "./layers.ts";
 import { MAX_PICTURE_BYTES_BASE64 } from "./draw.ts";
 import { withMarkFacts } from "./mark-facts.ts";
-import { cleanWebAddress, type AreaRect, type LinkStyle, type MarkLink, withLinkLook } from "./placed-marks.ts";
-import { normalTurn, type Point, type Shape } from "./shapes.ts";
-import { type LookedMarkup, markLook } from "./walk-mark-look.ts";
+import { cleanWebAddress, type AreaRect, type LinkStyle, type MarkLink, noteIn, withLinkLook } from "./placed-marks.ts";
+import type { Point, Shape } from "./shapes.ts";
+import { type LookedMarkup, markLook, turnedBox } from "./walk-mark-look.ts";
+import { normalizeHex } from "./fill-style.ts";
 
 /**
  * A walk's Hyperlinks and pictures as Plot's own (KAL-1000). Both come with their four corners from the
@@ -16,18 +17,6 @@ type ToPlan = (point: Fraction) => Point;
 export type PageLanding = (pageId: string) => { readonly sheetId: string; readonly toPlan: ToPlan } | undefined;
 
 const LINK_STYLE_NAMES: readonly unknown[] = ["box", "dashed", "underline", "none"] satisfies LinkStyle[];
-
-/** The upright box a mark's corners make about their middle, and how far it is turned. */
-function turnedBox(corners: readonly Point[]): { readonly a: Point; readonly b: Point; readonly deg: number } | null {
-  const [tl, tr, br, bl] = corners;
-  if (!tl || !tr || !br || !bl) return null;
-  const [w, h] = [Math.hypot(tr.xIn - tl.xIn, tr.yIn - tl.yIn) / 2, Math.hypot(bl.xIn - tl.xIn, bl.yIn - tl.yIn) / 2];
-  if (!(w > 0) || !(h > 0)) return null;
-  const [x, y] = [(tl.xIn + br.xIn) / 2, (tl.yIn + br.yIn) / 2];
-  const deg = normalTurn((Math.atan2(tr.yIn - tl.yIn, tr.xIn - tl.xIn) * 180) / Math.PI);
-  // A page's own size is rounded to a point, so an upright box can read a hair off.
-  return { a: { xIn: x - w, yIn: y - h }, b: { xIn: x + w, yIn: y + h }, deg: Math.abs(deg) < 0.01 ? 0 : deg };
-}
 
 function areaOn(rect: { readonly x: number; readonly y: number; readonly width: number; readonly height: number } | undefined, toPlan: ToPlan): AreaRect | null {
   if (!rect || ![rect.x, rect.y, rect.width, rect.height].every(Number.isFinite)) return null;
@@ -75,14 +64,22 @@ export function placedShape(base: Shape, mark: LookedMarkup, inPerPt: number, to
   return withLinkLook({ ...drawn, ...turn, stroke: { ...drawn.stroke, dash: [] }, link }, { style: LINK_STYLE_NAMES.includes(style) ? style as LinkStyle : "box" });
 }
 
-/** What the mark says about itself on site: its Note, its Subject, who drew it and when. */
+/** Survey's sticky note: its words are the mark's own Note here, as in Survey, not words lying on the plan. Null for any other mark. */
+export function stickyShape(base: Pick<Shape, "id" | "layerId">, mark: LookedMarkup, toPlan: ToPlan): Shape | null {
+  const color = normalizeHex(mark.style?.sticky);
+  const box = mark.shape === "text" && color ? turnedBox((mark.box ?? []).map(toPlan)) : null;
+  return box && color ? noteIn(base, box, color, mark.text ?? "") : null;
+}
+
+/** What the mark says about itself on site: its Note, its Subject, who drew it and when, and whether it is held in place. */
 export function withWalkFacts(shapes: readonly Shape[], mark: LookedMarkup): Shape[] {
   const [first, ...more] = shapes;
   if (!first) return [];
   const at = Date.parse(mark.createdAt ?? "");
   const by = typeof mark.author === "string" ? mark.author.trim() : "";
-  const facts = { ...(typeof mark.subject === "string" ? { subject: mark.subject } : {}), ...(typeof mark.note === "string" ? { note: mark.note } : {}) };
-  return [{ ...withMarkFacts(first, facts), ...(by ? { by } : {}), ...(at > 0 ? { at } : {}) }, ...more];
+  const facts = { ...(typeof mark.subject === "string" ? { subject: mark.subject } : {}), ...(typeof mark.note === "string" ? { note: mark.note } : {}), ...(mark.locked === true ? { locked: true } : {}) };
+  const others = mark.locked === true ? more.map((shape) => withMarkFacts(shape, { locked: true })) : more;
+  return [{ ...withMarkFacts(first, facts), ...(by ? { by } : {}), ...(at > 0 ? { at } : {}) }, ...others];
 }
 
 export function linksNowhereWords(count: number, page: string): string {

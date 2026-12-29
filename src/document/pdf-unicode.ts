@@ -204,6 +204,47 @@ function placedGlyphs(font: PDFFont, text: string, encoded: PDFHexString, size: 
   return out.join("");
 }
 
+/** The faces a PDF has taken in so far, each embedded the first time a word needs it. */
+async function facesOf(doc: PDFDocument): Promise<{ embedded: Map<Face, PDFFont>; getFont: (face: Face) => Promise<PDFFont> }> {
+  const embedded = new Map<Face, PDFFont>();
+  const { default: fontkit } = await import("@pdf-lib/fontkit");
+  doc.registerFontkit(fontkit);
+  return {
+    embedded,
+    async getFont(face) {
+      let font = embedded.get(face);
+      if (!font) {
+        // fontkit's Indic shaper is built on a runtime it does not carry: without it the first Hindi word stops the PDF.
+        if (FACES[face].shaped) await import("regenerator-runtime/runtime.js");
+        font = await doc.embedFont(await loadFace(face), { subset: true });
+        embedded.set(face, font);
+      }
+      return font;
+    },
+  };
+}
+
+/** One stretch of a line in one face. `font` is empty where the page's own font has the letters. */
+export type WordRun = { text: string; font?: PDFFont; ink?: (size: number) => string };
+
+/** For pages pdf-lib draws (a Visio plan): each line as the runs to draw, left to right. Faces are read only for `texts` that need one. */
+export async function unicodeWords(doc: PDFDocument, texts: readonly string[], needsFallback: (text: string) => boolean): Promise<(line: string) => WordRun[]> {
+  const short = texts.filter(needsFallback);
+  if (short.length === 0) return (line) => [{ text: line }];
+  const bidi = short.some((text) => RIGHT_TO_LEFT.test(text)) ? (await import("bidi-js")).default() : null;
+  const { embedded, getFont } = await facesOf(doc);
+  const drawn = (line: string): TextRun[] => bidi && RIGHT_TO_LEFT.test(line) ? drawnRuns(line, needsFallback, bidi) : unicodeRuns(line, needsFallback);
+  // A line broken off a text can take its letters from another face than the whole: ready the face of each letter too.
+  const needed = new Set(short.flatMap((text) => [...drawn(text), ...segments(text).flatMap((part) => unicodeRuns(part, needsFallback))]).map((run) => run.face));
+  for (const face of needed) if (face !== "latin" && face !== "missing") await getFont(face);
+  return (line) => needsFallback(line) ? drawn(line).map(({ face, text }) => {
+    const font = face === "latin" || face === "missing" ? undefined : embedded.get(face);
+    // A letter no face has prints as a question mark, so nobody reads the words as whole.
+    if (!font) return { text: face === "latin" ? text : "?" };
+    return { text, font, ink: (size) => FACES[face as Face].shaped ? placedGlyphs(font, text, font.encodeText(text), size) : `${font.encodeText(text)} Tj\n` };
+  }) : [{ text: line }];
+}
+
 const MARKER = /^%PlotUnicode \/(\w+) ([\d.]+) <([\dA-F]+)>$/gm;
 
 /** Write font switches inside the original text matrix, so rotation, scale, fill and clipping stay intact. */
@@ -215,22 +256,14 @@ export async function writeUnicodeText(
   escapeLatin: (text: string, font: string) => string,
 ): Promise<readonly string[]> {
   if (!operators.some((page) => page.includes("\n%PlotUnicode "))) return operators;
-  const embedded = new Map<Face, PDFFont>();
   const haloGlyphs = new Map<Face, Set<string>>();
-  const { default: fontkit } = await import("@pdf-lib/fontkit");
-  doc.registerFontkit(fontkit);
   const bidi = operators.some((page) => Array.from(page.matchAll(MARKER)).some((match) => RIGHT_TO_LEFT.test(PDFHexString.of(match[3]!).decodeText())))
     ? (await import("bidi-js")).default()
     : null;
+  const { embedded, getFont: embedFace } = await facesOf(doc);
   const getFont = async (face: Face): Promise<PDFFont> => {
-    let font = embedded.get(face);
-    if (!font) {
-      // fontkit's Indic shaper is built on a runtime it does not carry: without it the first Hindi word stops the PDF.
-      if (FACES[face].shaped) await import("regenerator-runtime/runtime.js");
-      font = await doc.embedFont(await loadFace(face), { subset: true });
-      embedded.set(face, font);
-      resources.set(PDFName.of(face), font.ref);
-    }
+    const font = await embedFace(face);
+    resources.set(PDFName.of(face), font.ref);
     return font;
   };
   const out: string[] = [];

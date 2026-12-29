@@ -3,11 +3,12 @@ import { viewportBoxInches } from "../document/sheet.ts";
 import { cameraFor, viewportInchesFromClient } from "./desk.ts";
 import type { DropSpot } from "./desk-underlay.ts";
 import { registerCommand } from "../shell/command-registry.ts";
+import { PHOTO_ACCEPT, photoFile } from "../shell/photo-file.ts";
 import { editDesk, say, send, setPicks } from "./edit-command.ts";
 
 /**
  * The desk's Place Picture (document/draw.ts drawPictureOn), AutoCAD's
- * IMAGEATTACH and Visio's Insert Picture: a JPEG or PNG goes on the Sheet in
+ * IMAGEATTACH and Visio's Insert Picture: a photo goes on the Sheet in
  * the middle of the Viewport, a third of its width, in its own shape. It then
  * comes picked, and moves and sizes like any Shape. For a photo key (Englewood 14), call out the
  * camera's tag on it with a Callout.
@@ -19,7 +20,7 @@ function pickFile(): Promise<File | null> {
   return new Promise((resolve) => {
     const input = document.createElement("input");
     input.type = "file";
-    input.accept = "image/jpeg,image/png";
+    input.accept = PHOTO_ACCEPT;
     input.addEventListener("change", () => resolve(input.files?.[0] ?? null), { once: true });
     input.addEventListener("cancel", () => resolve(null), { once: true });
     input.click();
@@ -44,13 +45,20 @@ export async function placePicture(file?: File | null, dropped?: DropSpot): Prom
   const frame = dropped ? document.querySelector<HTMLElement>("[data-desk] [data-viewport]") : null;
   const spot = d && dropped && frame ? viewportInchesFromClient(frame, cameraFor(d.sheet.id).zoom, dropped.clientX, dropped.clientY) : null;
   if (!d) return;
-  const picked = file ?? (await pickFile());
-  if (!picked) return;
-  const mimeType = picked.type === "image/png" ? "image/png" : picked.type === "image/jpeg" || picked.type === "image/jpg" ? "image/jpeg" : null;
-  if (!mimeType) {
-    say("Place a JPEG or a PNG. Save the photo as one first.");
+  const chosen = file ?? (await pickFile());
+  if (!chosen) return;
+  let picked: File | null;
+  try {
+    picked = await photoFile(chosen);
+  } catch (error) {
+    say(error instanceof Error ? error.message : "Plot can't read that picture.");
     return;
   }
+  if (!picked) {
+    say("Plot can't read that picture. Place a photo, a PNG or a JPEG.");
+    return;
+  }
+  const mimeType = picked.type === "image/png" ? "image/png" : "image/jpeg";
   const size = await pixelSize(picked);
   if (!size) {
     say("Plot can't read that picture.");

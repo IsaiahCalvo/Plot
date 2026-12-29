@@ -1,5 +1,6 @@
 import { PDFArray, PDFDict, PDFName, PDFObjectCopier, PDFPage, PDFPageLeaf, PDFRef, type PDFDocument } from "pdf-lib";
 import { groupPlanLayers, type PdfLayerGroup, type PlanLayer } from "./plan-layers.ts";
+import { keepOwnPictures } from "./pdf-page-own.ts";
 import { layerName, layersUnder, refsAt } from "./print-underlay-pdf.ts";
 
 /**
@@ -76,6 +77,7 @@ export function turnPdfLayersOff(doc: PDFDocument, names: readonly string[]): vo
 export function copyPageKeepingLayers(from: PDFDocument, to: PDFDocument, index: number): PDFPage {
   const copier = PDFObjectCopier.for(from.context, to.context);
   const source = from.getPage(index);
+  keepOwnPictures(from, source);
   const node = copier.copy(source.node) as PDFPageLeaf;
   const page = PDFPage.of(node, to.context.register(node), to);
   const used = new Set(layersUnder(from, source.ref).keys());

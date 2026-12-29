@@ -1,3 +1,4 @@
+import { PHOTO_ACCEPT } from "../shell/photo-file.ts";
 import type { PlotDocument } from "../document/model.ts";
 import { cableSpecText } from "../document/device-links.ts";
 import { typicalCode, typicalHeading, TYPICAL_KIND_INFO, type Typical } from "../document/typicals.ts";
@@ -59,7 +60,7 @@ function drawingHtml(typical: Typical, edit: boolean): string {
       ? `<p class="ty-hint">${typical.wiring ? "Drawn from its parts and wiring. Edit terminals below and the detail Page redraws." : "No wiring to draw from yet, so the detail Page prints Typical to be issued."}</p>`
       : `<p class="ty-hint">No drawing yet. Import a PNG, JPG or a PDF page and crop it.</p>`;
   const importer = edit
-    ? `<label class="p-btn ty-file">${icon("image", 14)}Import picture<input type="file" accept=".png,.jpg,.jpeg,.pdf,image/png,image/jpeg,application/pdf" data-ty-import aria-label="Import a picture or PDF page for this Typical's drawing" /></label>
+    ? `<label class="p-btn ty-file">${icon("image", 14)}Import picture<input type="file" accept=".pdf,application/pdf,${PHOTO_ACCEPT}" data-ty-import aria-label="Import a picture or PDF page for this Typical's drawing" /></label>
        ${drawing.kind === "image" ? `<button type="button" class="p-btn is-ghost" data-ty-clear-picture>Remove</button>` : ""}`
     : "";
   return `${choose}<div class="ty-drawing">${picture}<div class="pp-actions">${importer}</div></div>`;

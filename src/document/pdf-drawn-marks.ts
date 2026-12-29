@@ -96,7 +96,7 @@ function walk(doc: PDFDocument, text: string, resources: PDFDict | undefined, st
   return parts.join("");
 }
 
-function pageText(doc: PDFDocument, contents: unknown): string | null {
+export function pageText(doc: PDFDocument, contents: unknown): string | null {
   const one = contents instanceof PDFRef ? doc.context.lookup(contents) : contents;
   if (one instanceof PDFStream) return streamText(one);
   if (!(one instanceof PDFArray)) return null;

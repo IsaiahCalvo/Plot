@@ -5,7 +5,7 @@ import { SHAPE_TEXT_PAD_X_IN, shapeTextHeightIn, widestWordBoxIn } from "./print
 import { cleanDimensionWords, DEFAULT_DIMENSION_STYLE, DIMENSION_WEIGHT_IN } from "./dimension.ts";
 import type { CalloutHead } from "./callout-head.ts";
 import { parseInk } from "./pen-type.ts";
-import { type Arrowheads, defaultHeads, isTextRow, isTextSide, MAX_WEIGHT_IN, MIN_WEIGHT_IN, type HeadStyle, type Point, type Shape, type StrokeStyle } from "./shapes.ts";
+import { type Arrowheads, defaultHeads, isTextRow, isTextSide, MAX_WEIGHT_IN, MIN_WEIGHT_IN, normalTurn, type HeadStyle, type Point, type Shape, type StrokeStyle } from "./shapes.ts";
 import { cleanBump, CLOUD_SCALLOP_IN } from "./cloud.ts";
 import { drawsCloud } from "./cloud-border.ts";
 import { storedDash } from "./dash-presets.ts";
@@ -30,6 +30,8 @@ type Look = {
   readonly penType?: string; readonly penWidths?: readonly number[];
   /** A Hyperlink's line: box, dashed, underline or none. */
   readonly link?: string;
+  /** A sticky note's color. Its words are its note. */
+  readonly sticky?: string;
 };
 export type LookedMarkup = Omit<KvjobMarkup, "shape"> & {
   readonly shape: KvjobMarkup["shape"] | "highlight" | "underline" | "strikeout" | "squiggly" | "link" | "image";
@@ -48,6 +50,9 @@ export type LookedMarkup = Omit<KvjobMarkup, "shape"> & {
   /** The recording an audio note plays. Its picture is the microphone. */
   readonly audio?: object;
   readonly note?: string; readonly subject?: string;
+  readonly groupId?: string; readonly locked?: boolean;
+  /** The mark's points with the parts past the page's edge, when it runs off it. */
+  readonly bleed?: readonly Fraction[];
 };
 
 /** Survey's dashes in points, on and off (src/utils/lineStyleOptions.js); a line over 2 pt stretches them. */
@@ -88,17 +93,40 @@ function cloudBump(level: number | undefined, inPerPt: number): { bumpIn?: numbe
 }
 const cloudLevel = (stroke: StrokeStyle, ptPerIn: number): number => Math.min(6, Math.max(1, Math.round(((stroke.bumpIn ?? CLOUD_SCALLOP_IN) * ptPerIn) / BUMP_PT)));
 
+/** The upright box a mark's corners make about their middle, and how far it is turned. */
+export function turnedBox(corners: readonly Point[]): { readonly a: Point; readonly b: Point; readonly deg: number } | null {
+  const [tl, tr, br, bl] = corners;
+  if (!tl || !tr || !br || !bl) return null;
+  const [w, h] = [Math.hypot(tr.xIn - tl.xIn, tr.yIn - tl.yIn) / 2, Math.hypot(bl.xIn - tl.xIn, bl.yIn - tl.yIn) / 2];
+  if (!(w > 0) || !(h > 0)) return null;
+  const [x, y] = [(tl.xIn + br.xIn) / 2, (tl.yIn + br.yIn) / 2];
+  const deg = normalTurn((Math.atan2(tr.yIn - tl.yIn, tr.xIn - tl.xIn) * 180) / Math.PI);
+  // A page's own size is rounded to a point, so an upright box can read a hair off.
+  return { a: { xIn: x - w, yIn: y - h }, b: { xIn: x + w, yIn: y + h }, deg: Math.abs(deg) < 0.01 ? 0 : deg };
+}
+
 const share = (value: unknown, or: number) => (typeof value === "number" && Number.isFinite(value) ? Math.min(1, Math.max(0, value)) : or);
 const seeThrough = (opacity: number) => (opacity < 1 ? { opacity: Math.round(opacity * 100) / 100 } : {});
 
 /**
  * The kind of Shape that holds the mark's own corners. A turned rectangle, a turned ellipse and a cloud
- * drawn corner by corner would each come in as the upright box around them.
+ * round anything but a box would each come in as the upright box around them.
  */
 export function markKind(mark: LookedMarkup): KvjobMarkup["shape"] {
   const turned = Boolean(mark.rotationDeg) || mark.outline === "polygon";
   const kind = mark.shape as KvjobMarkup["shape"];
+  // A cloud follows its own outline. Bumps round an open line are not Plot's, so that one keeps its path as a plain line.
+  if (kind === "cloud" && mark.outline === "polyline") return "polyline";
+  if (kind === "cloud" && mark.outline === "ellipse") return "polygon";
   return (turned && (kind === "rectangle" || kind === "cloud") && mark.points.length >= 4) || (kind === "ellipse" && mark.points.length > 8) ? "polygon" : kind;
+}
+
+/** The corner of a turned box that had to grow for its words, so the corner it grew from stays put on the page. */
+function grownFrom({ a, b, deg }: { readonly a: Point; readonly b: Point; readonly deg: number }, widthIn: number, heightIn: number): Point {
+  const [moreW, moreH] = [(widthIn - (b.xIn - a.xIn)) / 2, (heightIn - (b.yIn - a.yIn)) / 2];
+  const rad = (deg * Math.PI) / 180;
+  const middle = { xIn: (a.xIn + b.xIn) / 2 + moreW * Math.cos(rad) - moreH * Math.sin(rad), yIn: (a.yIn + b.yIn) / 2 + moreW * Math.sin(rad) + moreH * Math.cos(rad) };
+  return { xIn: middle.xIn - widthIn / 2, yIn: middle.yIn - heightIn / 2 };
 }
 
 /** A Text box or a Callout at its own size: the type, how its words are marked, the box round it, and a border only where it had one. */
@@ -109,11 +137,15 @@ function wordsLook(shape: Shape, mark: LookedMarkup, inPerPt: number, toPlan: (p
   const sizePt = Math.min(TEXT_SIZE_MAX_PT, Math.max(TEXT_SIZE_MIN_PT, look.fontSize * inPerPt * 72));
   const corners = (box ?? []).map(toPlan);
   if (corners.length < 4) return shape;
-  const [xs, ys] = [corners.map((point) => point.xIn), corners.map((point) => point.yIn)];
-  const origin = { xIn: Math.min(...xs), yIn: Math.min(...ys) };
   const regular = !look.bold;
-  const widthIn = Math.max(Math.max(...xs) - origin.xIn, widestWordBoxIn(geom.text, sizePt, regular));
-  const heightIn = Math.max(Math.max(...ys) - origin.yIn, shapeTextHeightIn(geom.text, widthIn, sizePt, regular));
+  const least = widestWordBoxIn(geom.text, sizePt, regular);
+  // A Text box turned on site keeps its own size and stands turned. A Callout's box never turns.
+  const turned = geom.kind === "text" ? turnedBox(corners) : null;
+  const [xs, ys] = [corners.map((point) => point.xIn), corners.map((point) => point.yIn)];
+  const upright = turned?.deg ? turned : { a: { xIn: Math.min(...xs), yIn: Math.min(...ys) }, b: { xIn: Math.max(...xs), yIn: Math.max(...ys) } };
+  const widthIn = Math.max(upright.b.xIn - upright.a.xIn, least);
+  const heightIn = Math.max(upright.b.yIn - upright.a.yIn, shapeTextHeightIn(geom.text, widthIn, sizePt, regular));
+  const origin = turned?.deg ? grownFrom(turned, widthIn, heightIn) : upright.a;
   const { weight: _bold, ...rest } = geom;
   // The mark's color is its words'. The Shape's own line is the border and the arrow.
   const words = shape.stroke.color;
@@ -136,7 +168,7 @@ function wordsLook(shape: Shape, mark: LookedMarkup, inPerPt: number, toPlan: (p
   const clouded = look.border ? cloudBump(look.cloud, inPerPt) : null;
   return {
     ...shape, stroke: { ...shape.stroke, color: line, ...clouded }, geom: sized as Shape["geom"], ...colored,
-    ...(clouded ? { border: "cloud" as const } : {}),
+    ...(clouded ? { border: "cloud" as const } : {}), ...(turned?.deg ? { turnDeg: turned.deg } : {}),
   };
 }
 
@@ -183,7 +215,7 @@ export function markLook(shape: Shape, mark: LookedMarkup, inPerPt: number, toPl
   if (geom.kind === "pen" && !look.highlighter && Array.isArray(look.penWidths)) {
     geom = { ...geom, ...parseInk({ pen: look.penType, widths: look.penWidths.map((share) => Math.min(4, share)) }, geom.points.length) };
   }
-  const cloud = mark.shape === "cloud" && geom.kind === "polyline" ? { border: "cloud" as const } : {};
+  const cloud = mark.shape === "cloud" && geom.kind === "polyline" && geom.closed ? { border: "cloud" as const } : {};
   return { ...shape, geom, stroke, ...(fill ? { fill } : {}), ...cloud };
 }
 
@@ -216,7 +248,7 @@ export function lookOf(shape: Shape, ptPerIn: number): Look | undefined {
       ...(card ? { fill: card.color, fillOpacity: card.opacity ?? 1 } : {}),
     };
   }
-  if (!shape.link && stroke.weightIn === FIELD_MARK_WEIGHT_IN && !stroke.dash.length && stroke.opacity === undefined && !stroke.blend && (!fill || fill.kind === "none") && !(geom.kind === "pen" && geom.pen)) return undefined;
+  if (!shape.link && shape.border !== "cloud" && stroke.weightIn === FIELD_MARK_WEIGHT_IN && !stroke.dash.length && stroke.opacity === undefined && !stroke.blend && (!fill || fill.kind === "none") && !(geom.kind === "pen" && geom.pen)) return undefined;
   return {
     width: round(stroke.weightIn * ptPerIn),
     opacity: stroke.opacity ?? 1,
