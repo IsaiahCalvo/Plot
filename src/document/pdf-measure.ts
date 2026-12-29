@@ -1,3 +1,4 @@
+import { shownPageBox } from "./pdf-page-box.ts";
 import { PDFArray, PDFDict, PDFName, PDFNumber, PDFString, PDFHexString, type PDFDocument, type PDFObject } from "pdf-lib";
 
 /**
@@ -87,7 +88,7 @@ export function pageMeasure(pdf: PDFDocument, pageIndex: number): PdfMeasure | n
     .filter((item): item is PdfMeasure => item !== null);
   const area = (m: PdfMeasure): number => (m.bbox[2] - m.bbox[0]) * (m.bbox[3] - m.bbox[1]);
   const best = found.sort((a, b) => area(b) - area(a))[0];
-  const { width, height } = page.getSize();
+  const { width, height } = shownPageBox(page);
   return best && area(best) >= width * height * 0.2 ? best : null;
 }
 

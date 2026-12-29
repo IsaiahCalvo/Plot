@@ -1,3 +1,4 @@
+import { shownPageBox } from "./pdf-page-box.ts";
 import { loadBroughtPdf } from "./pdf-unlock.ts";
 import {
   decodePDFRawStream,
@@ -466,12 +467,11 @@ export async function pdfMarksOnly(bytes: Uint8Array, pageNumber: number): Promi
     const source = await loadBroughtPdf(bytes);
     const pageIndex = Math.min(Math.max(1, Math.round(pageNumber || 1)), source.getPageCount()) - 1;
     const from = source.getPage(pageIndex);
-    const crop = from.getCropBox();
-    const box = { left: crop.x, bottom: crop.y, right: crop.x + crop.width, top: crop.y + crop.height };
+    const box = shownPageBox(from);
     const out = await PDFDocument.create({ updateMetadata: false });
     const form = embedPdfMarks(out, source, pageIndex, box);
     if (!form) return null;
-    const page = out.addPage([crop.width, crop.height]);
+    const page = out.addPage([box.width, box.height]);
     page.setRotation(from.getRotation());
     page.node.set(PDFName.of("Resources"), out.context.obj({ XObject: { MK: form } }));
     page.node.set(PDFName.of("Contents"), out.context.register(out.context.flateStream("/MK Do")));

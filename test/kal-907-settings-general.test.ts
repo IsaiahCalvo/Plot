@@ -397,6 +397,7 @@ describe("Settings > General > Account > Delete account (KAL-907, Survey's)", ()
     const status = (code: number) => ({ invoke: async () => ({ data: null, error: { context: { status: code } } }) });
     await expect(requestAccountDeletion(status(401))).rejects.toThrow("You were signed out. Sign in again, then delete your account.");
     await expect(requestAccountDeletion(status(403))).rejects.toThrow("Your account can't be deleted from a connected agent. Sign in yourself to delete it.");
+    await expect(requestAccountDeletion(status(409))).rejects.toThrow("You're the only owner of a company. Make someone else an owner, or cancel its plan and delete it, then delete your account. Nothing was deleted.");
     await expect(requestAccountDeletion(status(503))).rejects.toThrow(ACCOUNT_DELETION_ERROR_TEXT[503]);
     await expect(requestAccountDeletion(status(502))).rejects.toThrow("Your account couldn't be fully deleted. Try again or contact support.");
     await expect(requestAccountDeletion({ invoke: async () => ({ data: null, error: new Error("Failed to send a request to the Edge Function") }) })).rejects.toThrow(ACCOUNT_DELETION_NETWORK_ERROR_TEXT);

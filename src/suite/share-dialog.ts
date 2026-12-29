@@ -133,7 +133,20 @@ export function showShareDialog(input: ShareInput): void {
     if (ask !== asked || !dialog.isOpen()) return;
     if ("problem" in answer) {
       say(answer.problem, true);
-      if (!access) part("list").innerHTML = '<li class="access-none">No people to show.</li>';
+      if (!access) {
+        const list = part("list");
+        const held = list.contains(document.activeElement);
+        list.innerHTML = '<li class="access-none"><button type="button" class="home-dialog-btn" data-access-again>Try again</button></li>';
+        const again = list.querySelector<HTMLButtonElement>("[data-access-again]")!;
+        again.addEventListener("click", () => {
+          say("");
+          list.tabIndex = -1;
+          list.focus({ preventScroll: true });
+          paint();
+          void load();
+        });
+        if (held || document.activeElement === list) again.focus({ preventScroll: true });
+      }
       return;
     }
     access = answer;

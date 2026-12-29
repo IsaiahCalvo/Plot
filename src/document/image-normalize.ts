@@ -59,6 +59,28 @@ function checkNativeSize(bytes: Uint8Array, format: "png" | "jpeg"): void {
   throw new Error("Plot could not read the image dimensions. Export the plan as PNG and try again.");
 }
 
+const CUT_OFF = "Part of this image is missing. Download or copy the file again, or save it as a new PNG.";
+
+/** A picture cut off on its way here shows its top half on screen, and spoils the page it prints on. */
+function checkWhole(bytes: Uint8Array, format: "png" | "jpeg"): void {
+  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  if (format === "png") {
+    for (let at = 8; at + 12 <= bytes.length; at += 12 + view.getUint32(at)) {
+      if (ascii(bytes, at + 4, at + 8) === "IEND") return;
+    }
+    throw new Error(CUT_OFF);
+  }
+  // The small preview a camera keeps in the head has its own end mark, so look past the head.
+  let at = 2;
+  while (at + 4 < bytes.length && bytes[at] === 255 && bytes[at + 1] !== 0xda) {
+    at += bytes[at + 1] === 255 ? 1 : 2 + view.getUint16(at + 2);
+  }
+  for (let end = bytes.length - 2; end >= at; end--) {
+    if (bytes[end] === 255 && bytes[end + 1] === 0xd9) return;
+  }
+  throw new Error(CUT_OFF);
+}
+
 type Raster = Parameters<typeof encodeScanPng>[0];
 
 function decodeBmp(bytes: Uint8Array): Raster {
@@ -396,6 +418,7 @@ export async function normalizePlanImage(file: File, decode: ImageDecoder = defa
   if (format === "svg") return new File([bytes], file.name.replace(/(?:\.[^.]+)?$/, ".svg"), { type: "image/svg+xml" });
   if (format === "png" || format === "jpeg") {
     checkNativeSize(bytes, format);
+    checkWhole(bytes, format);
     return new File([bytes], file.name.replace(/(?:\.[^.]+)?$/, format === "jpeg" ? ".jpg" : ".png"), { type: `image/${format}` });
   }
   checkBeforeDecode(bytes, format);

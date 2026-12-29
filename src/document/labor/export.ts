@@ -66,7 +66,8 @@ const csvCell = (value: string): string => (/[",\n\r]/.test(value) ? `"${value.r
 
 export function laborDelimited(estimate: LaborEstimate, delimiter: "," | "\t"): string {
   const clean = (value: string) => (delimiter === "," ? csvCell(value) : value.replace(/[\t\r\n]+/g, " "));
-  return `${laborRows(estimate).rows.map((row) => row.map(clean).join(delimiter)).join("\n")}\n`;
+  // Excel reads a .csv file as Windows letters without this mark.
+  return `${delimiter === "," ? "\uFEFF" : ""}${laborRows(estimate).rows.map((row) => row.map(clean).join(delimiter)).join("\n")}\n`;
 }
 
 /** "Sample School Labor Estimate.xlsx", named as the schedule exports are. */
