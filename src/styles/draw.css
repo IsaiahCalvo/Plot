@@ -698,7 +698,14 @@
 
 .shape-text[data-face="narrow"] .shape-text-body {
   display: inline-block;
-  transform: scaleX(0.82);
+  transform: scaleX(calc(0.82 * var(--stretch, 1)));
+  transform-origin: left center;
+}
+
+/* Words the page squeezed into their cell (a schedule's heading), as they print. */
+.shape-text[data-stretch]:not([data-face="narrow"]) .shape-text-body {
+  display: inline-block;
+  transform: scaleX(var(--stretch, 1));
   transform-origin: left center;
 }
 

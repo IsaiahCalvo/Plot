@@ -243,6 +243,8 @@ export type TextGeom = {
   readonly family?: TextFamily;
   /** With `face`: a white edge breaks the line behind the words, as the page set them (a wire's color up its wire). */
   readonly halo?: true;
+  /** With `face`: the words set narrower or wider than the face, as the page squeezed them into a cell: 0.8 is 80 percent. */
+  readonly stretch?: number;
 } & WordMarks;
 
 export type TextSide = "left" | "center" | "right";
@@ -1988,7 +1990,7 @@ function parseGeom(value: unknown): ShapeGeom {
     const align = !face.face && isTextSide(value.align) ? { align: value.align } : {};
     const valign = !face.face && isTextRow(value.valign) ? { valign: value.valign } : {};
     const weight = !face.face && value.weight === "regular" ? { weight: "regular" as const } : {};
-    return fitTextGeom<TextGeom>({ kind: "text", origin, widthIn, heightIn, text, ...keep, ...sizePt, ...align, ...valign, ...weight, ...face, ...rot, ...family, ...(face.face && value.halo === true ? { halo: true as const } : {}), ...parseWordMarks(value) });
+    return fitTextGeom<TextGeom>({ kind: "text", origin, widthIn, heightIn, text, ...keep, ...sizePt, ...align, ...valign, ...weight, ...face, ...rot, ...family, ...(face.face && value.halo === true ? { halo: true as const } : {}), ...(face.face && typeof value.stretch === "number" && value.stretch >= 0.3 && value.stretch <= 3 ? { stretch: value.stretch } : {}), ...parseWordMarks(value) });
   }
   if (value.kind === "dimension") {
     return parseDimensionGeom(value);

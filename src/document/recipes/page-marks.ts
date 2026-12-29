@@ -39,7 +39,7 @@ export type PageMark = (
   | ({ readonly k: "curve"; readonly cubics: readonly Cubic[]; readonly closed: boolean } & Paint)
   | ({ readonly k: "ellipse"; readonly cx: number; readonly cy: number; readonly rx: number; readonly ry: number } & Paint)
   /** Words: `x` is their left edge, `y` their baseline; `rot` turns them clockwise about that point, degrees. */
-  | { readonly k: "text"; readonly x: number; readonly y: number; readonly text: string; readonly sizePt: number; readonly face: TextFace; readonly rot?: number; readonly family?: TextFamily; readonly italic?: true; /** A white edge breaks the line behind them (a wire's color up its wire). */ readonly halo?: true }
+  | { readonly k: "text"; readonly x: number; readonly y: number; readonly text: string; readonly sizePt: number; readonly face: TextFace; readonly rot?: number; readonly family?: TextFamily; readonly italic?: true; /** A white edge breaks the line behind them (a wire's color up its wire). */ readonly halo?: true; /** Words set narrower or wider than their face: 0.8 is 80 percent. */ readonly stretch?: number }
   /** A picture (a detail page's photo of a typical): its box and its own bytes. */
   | { readonly k: "image"; readonly x: number; readonly y: number; readonly w: number; readonly h: number; readonly mimeType: "image/jpeg" | "image/png"; readonly bytesBase64: string; readonly widthPx: number; readonly heightPx: number }
 ) & { readonly color: string; readonly item: string };
@@ -175,6 +175,83 @@ function subpaths(segs: readonly PathSeg[], X: (x: number) => number, Y: (y: num
   return out;
 }
 
+type Sub = { cubics: Cubic[]; closed: boolean };
+
+/** A closed outline's points: a straight side by its corner, a curve by six points. */
+export function outlinePoints(cubics: readonly Cubic[]): Pt[] {
+  const at = (c: Cubic, t: number): Pt => {
+    const u = 1 - t;
+    const k = [u * u * u, 3 * u * u * t, 3 * u * t * t, t * t * t] as const;
+    return { xIn: k[0] * c.p0.xIn + k[1] * c.c1.xIn + k[2] * c.c2.xIn + k[3] * c.p1.xIn, yIn: k[0] * c.p0.yIn + k[1] * c.c1.yIn + k[2] * c.c2.yIn + k[3] * c.p1.yIn };
+  };
+  const same = (a: Pt, b: Pt) => a.xIn === b.xIn && a.yIn === b.yIn;
+  return cubics.flatMap((c) => (same(c.c1, c.p0) && same(c.c2, c.p1) ? [c.p0] : Array.from({ length: 6 }, (_, i) => at(c, i / 6))));
+}
+
+function areaOf(pts: readonly Pt[]): number {
+  return pts.reduce((sum, p, i) => {
+    const q = pts[(i + 1) % pts.length]!;
+    return sum + p.xIn * q.yIn - q.xIn * p.yIn;
+  }, 0) / 2;
+}
+
+function insideRing(p: Pt, ring: readonly Pt[]): boolean {
+  let inside = false;
+  ring.forEach((a, i) => {
+    const b = ring[(i + 1) % ring.length]!;
+    if (a.yIn > p.yIn !== b.yIn > p.yIn && p.xIn < ((b.xIn - a.xIn) * (p.yIn - a.yIn)) / (b.yIn - a.yIn) + a.xIn) inside = !inside;
+  });
+  return inside;
+}
+
+const side = (a: Pt, b: Pt): Cubic => ({ p0: a, c1: a, c2: b, p1: b });
+const startOf = (one: Sub): Pt => one.cubics[0]!.p0;
+
+/** A run brought back to where it began, as a fill paints it. */
+function shut(one: Sub): Sub {
+  const start = startOf(one);
+  const end = one.cubics.at(-1)!.p1;
+  return { closed: true, cubics: start.xIn === end.xIn && start.yIn === end.yIn ? one.cubics : [...one.cubics, side(end, start)] };
+}
+
+/**
+ * One path's marks. A fill paints an open run as if it were closed (a leader's arrowhead, the white under a
+ * bubble), and a run inside another cuts a hole in it (the letters on a board's picture). A Shape has one
+ * outline, so a hole joins its outer run by a seam there and back; the lines then go on top as their own marks.
+ */
+export function pathMarks<B extends Paint & { readonly color: string; readonly item: string; readonly k: "curve" }>(runs: readonly Sub[], paint: { readonly fill: string | undefined; readonly evenOdd: boolean }, base: B): PageMark[] {
+  const plain = (one: Sub): PageMark => ({ ...base, ...one });
+  const { fill } = paint;
+  if (!fill) return runs.map(plain);
+  const whole = runs.map((one) => {
+    const ring = shut(one);
+    const pts = outlinePoints(ring.cubics);
+    return { one, ring, pts, area: areaOf(pts) };
+  });
+  // The runs round each run. Even-odd: a run inside an odd number of others is a hole. Nonzero: one whose turns add up to none.
+  const round = whole.map((inner, i) => whole.map((_, j) => j).filter((j) => j !== i && Math.abs(whole[j]!.area) > Math.abs(inner.area) && inner.pts[0] !== undefined && insideRing(inner.pts[0], whole[j]!.pts)));
+  const isHole = whole.map((inner, i) => (paint.evenOdd ? round[i]!.length % 2 === 1 : round[i]!.length > 0 && round[i]!.reduce((sum, j) => sum + Math.sign(whole[j]!.area), Math.sign(inner.area)) === 0));
+  const holes = new Map<number, number[]>();
+  isHole.forEach((hole, i) => {
+    const outer = hole ? round[i]!.filter((j) => !isHole[j]).sort((x, y) => Math.abs(whole[x]!.area) - Math.abs(whole[y]!.area))[0] : undefined;
+    if (outer !== undefined) holes.set(outer, [...(holes.get(outer) ?? []), i]);
+  });
+  const lined = base.wPt > 0;
+  return whole.flatMap((run, i): PageMark[] => {
+    const cuts = holes.get(i) ?? [];
+    const own = run.one.closed || run.ring.cubics === run.one.cubics;
+    if (!isHole[i] && cuts.length === 0 && (own || !lined)) return [{ ...base, ...run.ring, fill }];
+    const start = startOf(run.ring);
+    const seamed = cuts.flatMap((j) => {
+      const ring = whole[j]!.ring;
+      return [side(start, startOf(ring)), ...ring.cubics, side(startOf(ring), start)];
+    });
+    const { dash: _dash, ...bare } = base;
+    const filled: PageMark[] = isHole[i] ? [] : [{ ...bare, color: fill, wPt: 0, cubics: [...run.ring.cubics, ...seamed], closed: true, fill } as PageMark];
+    return [...filled, ...(lined ? [plain(run.one)] : [])];
+  });
+}
+
 function primMarks(p: Prim, X: (x: number) => number, Y: (y: number) => number, s: number, body: Face, col: string): PageMark[] {
   const base = { color: BLACK, item: col };
   switch (p.t) {
@@ -189,11 +266,13 @@ function primMarks(p: Prim, X: (x: number) => number, Y: (y: number) => number, 
     case "ellipse":
       return [{ ...base, k: "ellipse", cx: X(p.cx), cy: Y(p.cy), rx: p.rx * s, ry: p.ry * s, wPt: p.sw * s }];
     case "path":
-      return subpaths(p.segs, X, Y).map((one) => ({ ...base, color: p.stroke ?? BLACK, k: "curve" as const, cubics: one.cubics, closed: one.closed, wPt: p.w * s, ...dashIn(p.dash, s), ...fillOf(p.fill) }));
+      return pathMarks(subpaths(p.segs, X, Y), { fill: p.fill && p.fill !== "none" ? p.fill : undefined, evenOdd: Boolean(p.evenOdd) }, { ...base, color: p.stroke ?? BLACK, k: "curve" as const, wPt: p.w * s, ...dashIn(p.dash, s) });
     case "text": {
       const font = p.font ?? body;
       const head = textWidth(p.s, p.size, { font, bold: p.bold, italic: p.italic });
-      const width = head + (p.tail ? textWidth(p.tail.s, p.size, { font: p.tail.font, bold: p.bold }) : 0);
+      // A lifted Verdana run is set to the width Schneider's Verdana set, as print-typical-gen.ts prints it.
+      const stretch = font === "verdana" && p.len && head > 0 ? p.len / head : 1;
+      const width = head * stretch + (p.tail ? textWidth(p.tail.s, p.size, { font: p.tail.font, bold: p.bold }) : 0);
       const start = p.anchor === "middle" ? -width / 2 : p.anchor === "end" ? -width : 0;
       const rad = ((p.rot ?? 0) * Math.PI) / 180;
       // A turned label (up a wire) starts along its own line, as print-typical-gen.ts sets it.
@@ -201,10 +280,10 @@ function primMarks(p: Prim, X: (x: number) => number, Y: (y: number) => number, 
       const at = (along: number) => ({ x: X(p.x + along * Math.cos(rad)), y: Y(p.y + along * Math.sin(rad)) });
       // The words keep the page's typeface, weight and lean (Calibri on most typicals).
       const face: TextFace = p.bold ? "bold" : "regular";
-      const lean = { ...(p.italic ? { italic: true as const } : {}), ...(p.halo ? { halo: true as const } : {}) };
+      const lean = { ...(p.italic ? { italic: true as const } : {}), ...(p.halo ? { halo: true as const } : {}), ...(stretch !== 1 ? { stretch } : {}) };
       const words: PageMark[] = [{ ...base, k: "text", ...at(start), text: p.s, sizePt: p.size * s, face, family: font, ...lean, ...rot }];
       // A tail in another face (an ohm sign after a Calibri name) is its own word, right after.
-      if (p.tail) words.push({ ...base, k: "text", ...at(start + head), text: p.tail.s, sizePt: p.size * s, face, family: p.tail.font ?? font, ...rot });
+      if (p.tail) words.push({ ...base, k: "text", ...at(start + head * stretch), text: p.tail.s, sizePt: p.size * s, face, family: p.tail.font ?? font, ...rot });
       return words;
     }
   }

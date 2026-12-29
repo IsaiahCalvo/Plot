@@ -1338,8 +1338,8 @@ export function renderTextLayerHtml(input: {
       }
       const geom = shape.geom;
       // Words lifted off a page Plot drew (Detach) set as the page set them: its face and ink, from the left, no halo.
-      const face = geom.kind === "text" && geom.face ? ` data-face="${geom.face}"${liftedFamily(geom)}${geom.halo ? " data-halo" : ""}` : "";
-      const lifted = geom.kind === "text" && geom.face ? `;font-size:${((geom.sizePt ?? 9.75) / 9.75) * 13}px;color:${escapeAttr(wordsInk({ geom, stroke: shape.stroke }))};display:flex;align-items:center${liftedTurn(geom, input.pxPerIn)}` : "";
+      const face = geom.kind === "text" && geom.face ? ` data-face="${geom.face}"${liftedFamily(geom)}${geom.halo ? " data-halo" : ""}${geom.stretch ? " data-stretch" : ""}` : "";
+      const lifted = geom.kind === "text" && geom.face ? `;font-size:${((geom.sizePt ?? 9.75) / 9.75) * 13}px;color:${escapeAttr(wordsInk({ geom, stroke: shape.stroke }))};display:flex;align-items:center${geom.stretch ? `;--stretch:${geom.stretch}` : ""}${liftedTurn(geom, input.pxPerIn)}` : "";
       // Its own size (text-size.ts).
       const sized = !lifted && geom.sizePt ? `;font-size:${(geom.sizePt / 9.75) * 13}px` : "";
       // A Text box's words in the colour set on it, as the PDF prints them. Navy is the Sheet's own text ink.
