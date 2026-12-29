@@ -13,7 +13,7 @@ import type { PlotDocument } from "./model.ts";
 import { copyPageKeepingLayers } from "./pdf-plan-layers.ts";
 import { ARCH_D_HEIGHT_IN, ARCH_D_WIDTH_IN, PT_PER_IN } from "./pdf-write.ts";
 import { bookmarkTitles } from "./set-check.ts";
-import { locationOf, typicalOf } from "./set-schedules/table.ts";
+import { roomOf, typicalOf } from "./set-schedules/table.ts";
 import { allSheets, drawingNumber } from "./sheet.ts";
 import type { Sheet } from "./sheet.ts";
 import { planToPaper, sheetViewports } from "./viewports.ts";
@@ -377,7 +377,7 @@ function itemOf(document: PlotDocument, device: Device, sheet: Sheet, pageId: st
   const area = at ? floorAreaAt(sheet, at) : undefined;
   const building = text(area?.building) ?? text(sheet.building);
   const wing = text(device.wing ?? sheet.wing);
-  const location = text(locationOf(device, document as never));
+  const location = text(roomOf(device, document as never));
   return {
     suiteId: deviceSuiteId(device),
     tag: device.name,

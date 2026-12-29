@@ -29,8 +29,14 @@ Survey sends only what changed: a Device, Tag, Location or position it leaves ou
   - `library { categoryName, typeName, categoryEntryId?, typeEntryId? }`. A found Device takes
     the Block whose library id is `typeEntryId`; else the Block named `typeName` in the Category
     (by `categoryEntryId`, else `categoryName`); else, with no `typeName`, the Category's one
-    Block when it has only one. Else the designer adds it by hand. The Category is found as a walk's is
+    Block when it has only one; else, when `categoryName` is a Typical's code and name ("A6 Verkada
+    Door, Electric Strike", what Survey calls a door type), the Block this job uses for that Typical,
+    with the Typical set; else the Category's plain Block, as a walk's devices take. Else the
+    designer adds it by hand. The Category is found as a walk's is
     (`docs/spec/kvjob-walk.md`): by name, then with case and a plural s aside, then by an everyday word.
+  - `building`, `wing`, `floor`: only when the field changed them.
+- `removed[]`: `{ suiteId, tag, pageId }` for each Device Survey had from this job and the field
+  deleted (KAL-1055). Survey names only a Device it knows it brought in.
 - `media[]`: the photos (and videos and voice notes) the field added, `{ mediaId, kind: "photo", file:
   "media/...", suiteId, capturedAt?, caption? }`, each with its file in the zip. `suiteId` is the device's; it
   need not have an item of its own. Plot skips one whose `mediaId` or whose picture the Device has already.
@@ -56,14 +62,17 @@ Survey sends only what changed: a Device, Tag, Location or position it leaves ou
 | Move | Same shared id, same page, spot more than 1 PDF pt away on the exported page (matching Survey) | Moves the Device there |
 | Retag | Same shared id, another Tag | Sets the Tag |
 | Location | Same shared id, another Location (blank in the file is no change) | Sets the Location |
+| Wing | Same shared id, another Wing | Sets the Device's Wing |
 | Description | Same shared id, other notes, description or checklist | Sets the Description and keeps the field's own words |
 | Add | A shared id Plot doesn't have | Drops the Block whose name is exactly the item's Category Type (inside its Category); with none, it is listed but can't be accepted |
+| Delete | In `removed[]`, this job's file, and no item for it | Deletes the Device; the others keep their Tags |
 | Photos | Media the Device does not have, by its shared id: "2 photos on Camera 3" | Keeps them on the Device as Import a walk does (`src/document/walk-media.ts`); the first fills the Photo field when it is empty |
 | Red line | Each markup | Draws it on the Field marks Layer, in its own color (red if none) |
 
 `--accept all` takes every suggestion that can be accepted, in one undo step, and lists a
 found Device with no matching Block under `skipped` so you add it by hand. `--accept 1,3`
 takes the ones named: if one of those has no Block, none of them are taken. A Device Plot
-has that the file leaves out is not a delete: nothing is suggested for it. An item, or a photo,
+has that the file leaves out is not a delete: nothing is suggested for it unless `removed[]` names it.
+A Building or Floor the field changed is said, not suggested: Plot reads both off the Sheet. An item, or a photo,
 for a device this job no longer has is listed under Left out by its Tag, else its Category and Location. Reading the
 same file again after accepting lists only what was not taken.
