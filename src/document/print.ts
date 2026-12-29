@@ -343,6 +343,7 @@ function drawUnderlay(page: PdfPageBuilder, sheet: Sheet, pdfSource: PdfUnderlay
           bytes: image.bytes,
           filter: image.filter,
           colorSpace: image.colorSpace,
+          ...(image.alpha ? { alpha: image.alpha } : {}),
           // A picture with few pixels to the inch (a plan pasted into Visio, set large) prints with soft edges, not square pixels (Manchester Phase 3).
           smooth: image.width / Math.max(place.widthIn, 1e-9) < SMOOTH_UNDER_PX_PER_IN,
           // With levels, the tone is three blend fills over the picture instead (below).
