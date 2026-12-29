@@ -304,4 +304,45 @@ describe("KAL-1016: views, the Highlighter and the first press", () => {
     expect(await page.evaluate(() => document.activeElement?.getAttribute("aria-label"))).toBe("Add Page");
     await page.context().close();
   }, 120_000);
+
+  it("keeps in the file what is on the page when Undo and Redo come while a save is on its way", async () => {
+    const page = await open();
+    const inFile = async () => JSON.stringify(sheetOf(await readJob(file))).split('"pen"').length;
+    let hold = 0;
+    let writing = 0;
+    await page.route("**/api/plots/save", async (route) => {
+      writing += 1;
+      await new Promise((resolve) => setTimeout(resolve, hold));
+      await route.continue().catch(() => {});
+      writing -= 1;
+    });
+    const stroke = async (y: number) => {
+      await page.keyboard.press("p");
+      await drag(page, [420, y], [600, y + 20]);
+      await page.keyboard.press("Escape");
+    };
+    const none = await inFile();
+    await stroke(300);
+    await expect.poll(inFile, { timeout: 15_000 }).toBe(none + 1);
+    await page.waitForTimeout(1_000);
+
+    // Undo while the second stroke is being written: the file must go back to one stroke.
+    hold = 1_500;
+    await stroke(400);
+    await expect.poll(() => writing, { timeout: 15_000, interval: 20 }).toBeGreaterThan(0);
+    await page.keyboard.press("Control+z");
+    await page.waitForTimeout(4_500);
+    await expect.poll(inFile, { timeout: 15_000 }).toBe(none + 1);
+
+    // Redo while the Undo is being written: the file must hold both.
+    await page.keyboard.press("Control+y");
+    await expect.poll(inFile, { timeout: 15_000 }).toBe(none + 2);
+    await page.waitForTimeout(500);
+    await page.keyboard.press("Control+z");
+    await expect.poll(() => writing, { timeout: 15_000, interval: 20 }).toBeGreaterThan(0);
+    await page.keyboard.press("Control+y");
+    await page.waitForTimeout(4_500);
+    await expect.poll(inFile, { timeout: 15_000 }).toBe(none + 2);
+    await page.context().close();
+  }, 90_000);
 });

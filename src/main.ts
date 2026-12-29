@@ -6903,8 +6903,8 @@ async function persistStep(before: PlotDocument | null, okPrefix: string): Promi
   return run;
 }
 
-/** The job as the last undo or redo wrote it. */
-let stepWritten: PlotDocument | null = null;
+/** The job on the desk as the file holds it, from the last write. */
+let wroteLast: PlotDocument | null = null;
 
 /**
  * Holds a write until the hand rests, a few seconds at most. An undo's write reads the whole job, 130 ms on the
@@ -6920,7 +6920,7 @@ async function writeStep(before: PlotDocument | null, okPrefix: string): Promise
   // What the paint put off, a turn at a time, so the next Ctrl+Z waits for one part and not for all of them.
   await handAtRest();
   // Presses that follow each other wait here together: the first write holds them all.
-  if (before && state.document && state.document === stepWritten && before.project.name === state.document.project.name) return;
+  if (before && state.document && state.document === wroteLast && before.project.name === state.document.project.name) return setStatus(okPrefix, "ok");
   const stepped = state.document;
   while (stepPaint && !leavingPage && !pagesLate && stepped && state.document === stepped && warmNextSetSchedule(stepped)) await afterPaint(false);
   stepPaint = false;
@@ -6929,7 +6929,7 @@ async function writeStep(before: PlotDocument | null, okPrefix: string): Promise
   const path = state.openPath;
   const followed = before && path ? fileNameFromRelativePath(path).toLowerCase() === `${before.project.name.trim()}.plt`.toLowerCase() : false;
   if (!now || !path || !before || !followed || before.project.name === now.project.name) {
-    stepWritten = (await writeOpen(okPrefix)) ? state.document : null;
+    await writeOpen(okPrefix);
     return;
   }
   try {
@@ -7055,6 +7055,8 @@ async function writeOpen(okPrefix: string, waitForCommit = false): Promise<PlotR
   state.document = withLastOpenSheet(state.document);
   const documentAtSave = state.document;
   const pathAtSave = state.openPath;
+  // Until this write is answered, nobody knows what the file holds.
+  wroteLast = null;
   // Stale base, no server, read-only tab: the guard says so and keeps the changes.
   const saved = await guardedSave({
     jobFolder: state.jobFolder,
@@ -7070,6 +7072,8 @@ async function writeOpen(okPrefix: string, waitForCommit = false): Promise<PlotR
     return reply;
   }
   state.document = reply.document;
+  // Here only: an edit made while the write was on its way left above, and is not in the file.
+  wroteLast = state.document;
   state.openPath = saved.path;
   jobExcelEdits = saved.excelKept === true;
   if (hostedPlot() && state.document.project.suite) void sendShared(true);

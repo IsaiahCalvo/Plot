@@ -593,18 +593,23 @@ async function listJobs() {
 }
 
 /**
- * Read only the shared jobs again, in one small call: while a shared job is on screen, for a save another computer
- * sent (KAL-1016). A read that finds no signal asks once more for everything, so the save dot stops saying "Synced"
- * when the server is gone though the computer counts as online (Survey 2809).
+ * Read the shared jobs again, and the Projects with this person's role in each: while a shared job is on screen, for a
+ * save another computer sent, and for a role someone changed. A Viewer made an Editor again found the tools still off
+ * until he left the window and came back (KAL-1016). A read that finds no signal asks once more for
+ * everything, so the save dot stops saying "Synced" when the server is gone though the computer counts as online
+ * (Survey 2809).
  */
 export async function refreshJobs(): Promise<void> {
   if (!state.email || !state.online) return;
   const revision = accountRevision;
-  const { data, error } = await listJobs();
+  const [{ data, error }, roles] = await Promise.all([listJobs(), Promise.resolve(suite().rpc("plot_my_projects")).catch(() => null)]);
   if (error && NO_SIGNAL.test(error.message) && revision === accountRevision) return refreshSuite();
   if (error || revision !== accountRevision || !Array.isArray(data)) return;
   const listed = (data as Record<string, unknown>[]).flatMap((row) => readSuiteJob(row) ?? []);
-  set({ jobs: listed.filter((job) => !job.archivedAt), archivedJobs: noJobStates ? undefined : listed.filter((job) => job.archivedAt) });
+  // The Projects as they were when they couldn't be read: an empty list would say this person lost them all.
+  const projects = roles && !roles.error && Array.isArray(roles.data) ? (roles.data as Record<string, unknown>[]).flatMap((row) => readSuiteProject(row) ?? []) : null;
+  if (projects) keepProjects(state.userId, projects);
+  set({ ...(projects ? { projects } : {}), jobs: listed.filter((job) => !job.archivedAt), archivedJobs: noJobStates ? undefined : listed.filter((job) => job.archivedAt) });
 }
 
 export async function refreshSuite(): Promise<void> {

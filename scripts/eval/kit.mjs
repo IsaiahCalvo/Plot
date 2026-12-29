@@ -5,7 +5,8 @@ import { serveStatic } from "../lib/control-sweep-serve.mjs";
 export const sleep = (ms) => new Promise((done) => setTimeout(done, ms));
 
 export async function bench(siteDir) {
-  const site = await serveStatic(siteDir);
+  // A web address is scored as it stands: signed out, so nothing goes to an account.
+  const site = /^https?:/.test(siteDir) ? { url: siteDir.replace(/\/$/, "") } : await serveStatic(siteDir);
   const browser = await chromium.launch(process.env.CHROME ? { executablePath: process.env.CHROME } : {});
   const window = async ({ width = 1440, height = 900, light = false, still = false, touch = false } = {}) => {
     const context = await browser.newContext({ viewport: { width, height }, acceptDownloads: true, serviceWorkers: "block", ...(still ? { reducedMotion: "reduce" } : {}), ...(touch ? { hasTouch: true } : {}) });
