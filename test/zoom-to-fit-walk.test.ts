@@ -365,4 +365,28 @@ describe("Ctrl+0 and Cmd+0 zoom to fit, wherever the keys are", () => {
     await page.waitForFunction(() => /^Search actions/.test(document.activeElement?.getAttribute("aria-label") ?? ""), null, { timeout: 5_000 });
     await page.context().close();
   }, 90_000);
+
+  /** KAL-1016: a zoom he chose, or kept with Ctrl+M, let go as the window passed 1200 px: the page fitted again. */
+  it("keeps a zoom he chose or kept when the window gets much narrower, and fits a fitted page again", async () => {
+    const page = await open();
+    const wide = async (): Promise<number> => (await seen(page)).paper[2]!;
+    const size = async (width: number, height: number): Promise<number> => {
+      await page.setViewportSize({ width, height });
+      await page.waitForTimeout(500);
+      return wide();
+    };
+    const fit = await wide();
+    expect(await size(1000, 700)).toBeLessThan(fit - 50);
+    expect(Math.abs((await size(1440, 900)) - fit)).toBeLessThanOrEqual(2);
+    await page.keyboard.press("Control+m");
+    expect(Math.abs((await size(1000, 700)) - fit)).toBeLessThanOrEqual(2);
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.keyboard.press("Control+0");
+    await page.keyboard.press("Control+Equal");
+    await page.waitForTimeout(400);
+    const chosen = await wide();
+    expect(chosen).toBeGreaterThan(fit + 20);
+    expect(Math.abs((await size(1000, 700)) - chosen)).toBeLessThanOrEqual(2);
+    await page.context().close();
+  }, 90_000);
 });

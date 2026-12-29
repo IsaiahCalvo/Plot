@@ -81,6 +81,8 @@ export function canEdit(project: SuiteProject | undefined): boolean {
  * Sending one again changes nothing, so a job made offline and sent when the
  * computer is back online, or sent twice, is still one row. Two files that
  * hold the same job (a "my copy" save) send only the newer one.
+ * `remote` is everything Survey listed, the archived ones too: a save sent for one of those takes it out of Archive
+ * for everyone (KAL-1016).
  */
 export function jobsToSend(local: readonly LocalJob[], remote: readonly SuiteJob[], projects: readonly SuiteProject[], known: KnownSaves = new Map()): JobToSend[] {
   const byId = new Map(remote.map((job) => [job.id, job]));
@@ -94,6 +96,8 @@ export function jobsToSend(local: readonly LocalJob[], remote: readonly SuiteJob
     if (there && there.projectId === suite.projectId && there.revision === share.revision) continue;
     // Locked or in Archive (KAL-1001): the server takes no save of it.
     if (there?.lockedAt || there?.archivedAt) continue;
+    // Taken out or deleted forever by someone since: an untouched copy here never puts it back. New work in it does.
+    if (!there && known.get(jobId) === share.revision) continue;
     // Another computer's newer save is never written over: the designer picks (jobsBehind).
     if (there && movedOn(there, job, known)) continue;
     out.push({

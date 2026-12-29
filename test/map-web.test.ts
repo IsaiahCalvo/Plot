@@ -1,8 +1,8 @@
 import { readFileSync } from "node:fs";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { localMeters, mercatorBox, metersPerPixel, planTiles } from "../src/document/map-geo.ts";
 import { MAP_SOURCES, mapFileName, WEB_MAP_SOURCES } from "../src/document/map-sources.ts";
-import { isFlat, photoUrl } from "../src/shell/map-web.ts";
+import { findPlaceOnWeb, isFlat, photoUrl } from "../src/shell/map-web.ts";
 
 const school = { lat: 40.8935, lon: -74.044 };
 
@@ -44,5 +44,37 @@ describe("map backgrounds on the web", () => {
     const rules = [...readFileSync("public/_headers", "utf8").matchAll(/connect-src ([^;]+);/g)].map((match) => match[1]!);
     expect(rules).toHaveLength(3);
     for (const rule of rules) for (const host of hosts) expect(rule.split(" ")).toContain(host);
+  });
+
+  describe("a search OpenStreetMap turns away (KAL-1016)", () => {
+    afterEach(() => {
+      vi.unstubAllGlobals();
+      vi.useRealTimers();
+    });
+    const search = async (answers: (() => Promise<Response>)[], online = true): Promise<{ said: string; asked: number }> => {
+      vi.useFakeTimers();
+      let asked = 0;
+      vi.stubGlobal("navigator", { onLine: online });
+      vi.stubGlobal("fetch", () => answers[asked++]!());
+      const done = findPlaceOnWeb("Main Street School").then((place) => place.label, (why: Error) => why.message);
+      await vi.advanceTimersByTimeAsync(2_000);
+      return { said: await done, asked };
+    };
+    const refused = (): Promise<Response> => Promise.reject(new TypeError("Failed to fetch"));
+    const found = (): Promise<Response> => Promise.resolve(Response.json([{ lat: "40.1", lon: "-74.1", display_name: "Main Street School, NJ" }]));
+
+    it("asks once more", async () => {
+      expect(await search([refused, found])).toEqual({ said: "Main Street School, NJ", asked: 2 });
+    });
+    it("doesn't blame his internet when he is online", async () => {
+      const { said, asked } = await search([refused, refused]);
+      expect(asked).toBe(2);
+      expect(said).toMatch(/^OpenStreetMap did not answer/);
+    });
+    it("says so at once when he is offline", async () => {
+      const { said, asked } = await search([refused], false);
+      expect(asked).toBe(1);
+      expect(said).toMatch(/Check your internet connection/);
+    });
   });
 });

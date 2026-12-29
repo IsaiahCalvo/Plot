@@ -70,6 +70,21 @@ describe("what Plot sends to Survey's list", () => {
     expect(jobsToSend([local("Theirs", { jobId: J1, projectId: P2 })], [], projects)).toEqual([]);
   });
 
+  it("leaves a job in Archive there, however far this copy's save is from the one Survey has (KAL-1016)", () => {
+    const archived = { ...remote(J1, P1, "r1"), archivedAt: "2026-12-29T00:45:04Z" };
+    expect(jobsToSend([local("Collier", { jobId: J1, projectId: P1 }, "r2")], [archived], projects, new Map([[J1, "r1"]]))).toEqual([]);
+    // Plot keeps the archived ones in a list of their own: every send reads both.
+    const sends = readFileSync("src/suite/suite-main.ts", "utf8").match(/jobsToSend\(local, [^)]*\)?/g)!;
+    expect(sends).toHaveLength(3);
+    for (const send of sends) expect(send).toContain("listed(");
+  });
+
+  it("never puts back a job someone took out or deleted forever, unless this copy has new work in it (KAL-1016)", () => {
+    const known = new Map([[J1, "r1"]]);
+    expect(jobsToSend([local("Collier", { jobId: J1, projectId: P1 }, "r1")], [], projects, known)).toEqual([]);
+    expect(jobsToSend([local("Collier", { jobId: J1, projectId: P1 }, "r2")], [], projects, known)).toHaveLength(1);
+  });
+
   it("two files holding one job (a my-copy save) send only the newer", () => {
     const older = local("Collier", { jobId: J1, projectId: P1 }, "old", "2026-11-17T09:00:00Z");
     const newer = { ...local("Collier (my copy)", { jobId: J1, projectId: P1 }, "new", "2026-11-17T11:00:00Z") };

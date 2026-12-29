@@ -78,7 +78,7 @@ describe("tester #681: a shared job sync never writes over another computer's ne
     expect(html).toContain("data-suite-send-mine");
     expect(html).not.toContain("(saved )");
     const main = readFileSync("src/suite/suite-main.ts", "utf8");
-    expect(main).toContain("jobsToSend(local, suite.jobs, suite.projects, knownSaves())");
+    expect(main).toContain("jobsToSend(local, listed(suite), suite.projects, knownSaves())");
     expect(main).toContain("knowSave(jobId, job.revision);");
   });
 });
