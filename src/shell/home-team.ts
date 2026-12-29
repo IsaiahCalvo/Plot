@@ -411,7 +411,7 @@ export function openInviteDialog(project: TeamProject, changed: () => void): voi
     el("invite-said").innerHTML = text ? `<p class="home-invite-said" data-tone="${tone}" role="${tone === "danger" ? "alert" : "status"}">${esc(text)}</p>` : "";
   };
   const paint = (): void => {
-    el("link-note").textContent = `Anyone with this invite link can join as ${linkRole.value}.${linkRole.value === "Viewer" ? "" : " Free recipients enter as Viewer until they upgrade."}`;
+    el("link-note").textContent = `The first person to open this link joins as ${linkRole.value.toLowerCase()}. Copy a new link for each person.${linkRole.value === "Viewer" ? "" : " Free recipients enter as Viewer until they upgrade."}`;
     el("mail-note").textContent = `Separate addresses with commas. Each invitee gets an email with a link to join as ${mailRole.value}.`;
     copy.disabled = busy || Boolean(blocked);
     send.disabled = busy || Boolean(blocked) || (!emails.value.trim() && !csv?.rows.length);

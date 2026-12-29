@@ -58,7 +58,7 @@
 
 /* Survey's locked note: the accent's wash with the accent under it. It stays up as long as the lock does, so it
    stands over the bottom dock, clear of the Page tabs and the Viewport bar. */
-.save-banner[data-kind="locked"] {
+.save-banner:is([data-kind="locked"], [data-kind="viewing"]) {
   --save-banner-from: 8px;
   top: auto;
   bottom: 62px;

@@ -588,7 +588,7 @@ export async function refreshSuite(): Promise<void> {
     // Asked without a session, Survey answers with empty lists, not an error.
     if (!(await suiteSession())) throw new Error("network: the session can't be renewed");
     if (!current()) return;
-    // The plan for the account chip's "Synced · Free" (Survey's my_effective_tier); a failed read keeps the last one.
+    // The plan for the account chip's "Up to date · Free" (Survey's my_effective_tier); a failed read keeps the last one.
     try {
       void Promise.resolve(suite().rpc("my_effective_tier")).then((tier) => {
         if (current() && !tier?.error && typeof tier?.data === "string") set({ tier: tier.data });

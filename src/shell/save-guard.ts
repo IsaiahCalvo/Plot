@@ -40,6 +40,8 @@ type Deps = {
   adopt(path: string): void;
   current(): { document: PlotDocument; path: string; jobFolder: string } | null;
   toast(message: string, kind?: "ok" | "error"): void;
+  /** This person may look at the shared job, not change it (their role in its Project). */
+  viewOnly?(document: PlotDocument): boolean;
   /** Take an edit made outside the desk (the `plot` command line) as one undo step here. */
   follow?(document: PlotDocument, label: string): void;
   /**
@@ -52,6 +54,9 @@ type Deps = {
 type Mode = "editor" | "readonly" | "conflict";
 
 let deps: Deps | null = null;
+/** Why a Viewer's job takes no change, and what to do about it. */
+export const VIEW_ONLY_WORDS = "You can view this job, but not change it. To edit it, ask its owner to make you an Editor.";
+
 let excelKeptTold = false;
 let mode: Mode = "editor";
 let revision: string | null = null;
@@ -255,7 +260,7 @@ export async function guardedSave(input: SaveInput, rebased = 0): Promise<SaveRe
     saveState.set("readonly");
     return null;
   }
-  if (locked) {
+  if (locked || viewing) {
     saveState.set("readonly");
     return null;
   }
@@ -365,6 +370,7 @@ export function opened(path: string, rev: string | null, document: PlotDocument 
   hideBanner();
   mode = "editor";
   locked = null;
+  viewing = false;
   settled();
   claimFor(path);
   followLock();
@@ -372,25 +378,38 @@ export function opened(path: string, rev: string | null, document: PlotDocument 
 
 /** The open document's lock (home-locks.ts): it shows, prints and exports, and takes no change. */
 let locked: DocLock | null = null;
+/** The open job is shared with this person as a Viewer: a change here would never reach the team, so it takes none. */
+let viewing = false;
 
-/** Read the open document's lock again: as it opens, and when it is locked or unlocked in another tab or by the server. */
+export function openViewOnly(): boolean {
+  return viewing;
+}
+
+/** Read the open document's lock and this person's role again: as it opens, and when either changes in another tab or on the server. */
 export function followLock(): void {
-  const project = (base ?? deps?.current()?.document)?.project;
+  const shown = base ?? deps?.current()?.document;
+  const project = shown?.project;
   const next = openPath && project ? lockOf(lockId(project)) : null;
-  if (JSON.stringify(next) === JSON.stringify(locked)) return;
+  const view = Boolean(openPath && shown && deps?.viewOnly?.(shown));
+  if (JSON.stringify(next) === JSON.stringify(locked) && view === viewing) return;
   // What he had changed before the lock came is his: it goes to the file first.
-  if (next && !locked && saveState.get() !== "saved" && mode === "editor") {
+  if ((next || view) && !locked && !viewing && saveState.get() !== "saved" && mode === "editor") {
     const path = openPath;
     void deps?.flush().then(() => { if (openPath === path && saveState.get() === "saved") followLock(); });
     return;
   }
   locked = next;
+  viewing = view;
   if (mode !== "editor") return;
   if (locked) {
     saveState.set("readonly");
     showLockNote(locked);
+  } else if (viewing) {
+    saveState.set("readonly");
+    showBanner({ kind: "viewing", tone: "info", text: VIEW_ONLY_WORDS, actions: [] });
   } else {
     hideBanner("locked");
+    hideBanner("viewing");
     settled();
   }
 }
@@ -416,6 +435,7 @@ export function closed(): void {
   base = null;
   mode = "editor";
   locked = null;
+  viewing = false;
   stopRetrying();
   hideBanner();
   saveState.set("saved");
@@ -423,6 +443,10 @@ export function closed(): void {
 
 /** True while this tab may not change the job. The edit is dropped and the banner nudges. */
 export function blocksEdits(): boolean {
+  if (viewing) {
+    pulseBanner();
+    return true;
+  }
   if (mode !== "readonly" && !locked) return false;
   pulseBanner();
   return true;

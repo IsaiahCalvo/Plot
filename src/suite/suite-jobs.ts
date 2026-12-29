@@ -77,6 +77,15 @@ export function canEdit(project: SuiteProject | undefined): boolean {
 }
 
 /**
+ * True when this person's role in the job's Project lets them look, not change. A Project the account doesn't list
+ * (signed out, or not read yet) says nothing, so the job stays open for edits as it was.
+ */
+export function viewsOnly(suite: { readonly projects: readonly SuiteProject[] }, projectId: string | undefined): boolean {
+  const project = projectId ? suite.projects.find((entry) => entry.id === projectId) : undefined;
+  return project !== undefined && !canEdit(project);
+}
+
+/**
  * The shared local jobs Survey doesn't have yet, or has an older save of.
  * Sending one again changes nothing, so a job made offline and sent when the
  * computer is back online, or sent twice, is still one row. Two files that

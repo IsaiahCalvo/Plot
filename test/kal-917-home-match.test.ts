@@ -17,7 +17,7 @@ describe("Plot Home matches Survey's", () => {
 
   it("says Offline only once it knows, not while the account is still being read (KAL-999)", () => {
     const account = { email: "pat@example.com", online: false };
-    expect(homeNavHtml("documents", { ...account, problem: "" })).toContain("<small>Synced");
+    expect(homeNavHtml("documents", { ...account, problem: "" })).toContain("<small>Up to date");
     expect(homeNavHtml("documents", { ...account, problem: "Offline. Shared jobs send when Plot is back online." })).toContain("<small>Offline");
   });
 

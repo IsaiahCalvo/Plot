@@ -107,7 +107,7 @@ import { selectionSheetId } from "./document/select.ts";
 import { takeDragHeld, takeFrameHold } from "./document/frame-keep.ts";
 import { reachOf, holdDelta, placedDeviceBox, shapePaintBox } from "./document/frame-hold.ts";
 import { jsonBody } from "./document/save-body.ts";
-import { openedRevision, blocksEdits, closed as guardClosed, configureSaveGuard, followTheirs, guardedRename, guardedSave, holdSaving, opened as guardOpened, reportOpenError, takeOverToEdit, typingNotSaved } from "./shell/save-guard.ts";
+import { openedRevision, blocksEdits, closed as guardClosed, configureSaveGuard, followTheirs, guardedRename, guardedSave, followLock, holdSaving, opened as guardOpened, openViewOnly, reportOpenError, takeOverToEdit, typingNotSaved } from "./shell/save-guard.ts";
 import {
   applyBatchWithHistory,
   createHistory,
@@ -436,8 +436,9 @@ import { takeOAuthIntent } from "./suite/oauth-intent.ts";
 import { deviceJobsImporter } from "./suite/device-jobs.ts";
 import { showExpiredLink, showOAuthReturnError, bindShareButtons, bindCopyButtons, bindSuiteLanding, createShareHtml, createShareLink, landingAccount, openShareFor, openSignIn, openConnectedAccounts, fillConnectedServices, resetCreateShare, landingRows, copyHere, putInProject, lastEditOwed, sendLastEdits, sendShared, signOutNow, startSuiteLanding, suiteAvailable, suiteDialogNow } from "./suite/suite-main.ts";
 import { createSuiteProject, deleteAccount as deleteSuiteAccount, downloadAccountData, onSuiteChange, refreshSuite, savePasswordAndName, saveProfileName, sendResetLink, suiteRpc, suiteSession, suiteState } from "./suite/suite-account.ts";
-import { plotFileKey, canEdit as canEditSuiteProject } from "./suite/suite-jobs.ts";
+import { plotFileKey, canEdit as canEditSuiteProject, viewsOnly } from "./suite/suite-jobs.ts";
 import { openSendDialog, sendProblem } from "./suite/send-dialog.ts";
+import { openTransferTab, type TransferTab } from "./suite/transfer-tab.ts";
 import { downloadSuiteTransfer, uploadSuiteTransfer, readSuiteTransfer, transferUrl, downloadSurveyAsset, type CrossAppAsset, type TransferTarget } from "./suite/suite-transfer.ts";
 import { fetchWalkTransfer, readWalkTransfer, walkTransferJobId, walkTransferNames, type WalkTransfer } from "./suite/walk-transfer.ts";
 import { installClientErrorReporter, installCrashLog } from "./suite/client-errors.ts";
@@ -452,7 +453,7 @@ import { openShortcutSheet } from "./shell/shortcuts.ts";
 import { bindMenuGlide } from "./shell/menu-glide.ts";
 import { homeMenuPlace } from "./shell/home-menu-place.ts";
 import { openHomeHelp } from "./shell/home-help.ts";
-import { placeWords } from "./shell/desktop-words.ts";
+import { inDesktopApp, placeWords } from "./shell/desktop-words.ts";
 import { bindHomeProjectDrag } from "./shell/home-project-drag.ts";
 import { homeConfirm, homePrompt, openHomeDialog } from "./shell/home-dialog.ts";
 import { hideHomeToast, homeUndoIsUp, showHomeToast } from "./shell/home-toast.ts";
@@ -3804,7 +3805,7 @@ function bindHomeExtras(): void {
       field?.focus({ preventScroll: true });
       return;
     }
-    if (target.closest(".home-device-note [data-suite-sign-in]")) {
+    if (target.closest(".home-device-note [data-suite-sign-in], .home-project-detail [data-suite-sign-in]")) {
       openSignIn();
       return;
     }
@@ -4032,7 +4033,18 @@ function readHomePageLists(): void {
   }
 }
 
+/** A link to a shared project, or a file sent here, opened with no account: ask for the sign-in at once, one time. */
+let askedToSignIn = false;
+function askToSignInForLink(): void {
+  const { ready, email } = suiteState();
+  if (askedToSignIn || state.document || !ready || email) return;
+  if (!pendingTransfer && !isUuid(landingView.projectId)) return;
+  askedToSignIn = true;
+  queueMicrotask(openSignIn);
+}
+
 function bindHome(): void {
+  askToSignInForLink();
   // First, so a click on the project page is its own and goes no further.
   if (!state.document) bindProjects();
   if (new URLSearchParams(window.location.search).has("job")) queueMicrotask(() => void openLinkedSharedJob());
@@ -8618,18 +8630,25 @@ async function sendToSuite(job: PlotDocument, target: TransferTarget): Promise<v
   // The Send window says "Sending…" itself, and shows what went wrong. A save behind it may replace the
   // document, so it sends the one that is open then, as long as it is still this job.
   const path = state.openPath;
+  let tab: TransferTab | null = null;
   openSendDialog({
     app: name,
     file: job.project.name,
     projects: suiteState().projects.filter(canEditSuiteProject),
     projectId: job.project.suite?.projectId,
     create: createSuiteProject,
+    onSend: () => {
+      tab = openTransferTab(name);
+    },
+    onProblem: () => tab?.cancel(),
     send: async (projectId) => {
       try {
         const current = state.document;
         if (!current || state.openPath !== path) throw new Error("This job is no longer open. Open it and send it again.");
         if (state.busy) throw new Error("Plot is still busy. Try again in a moment.");
-        await sendJobTo(current, target, projectId);
+        const url = await sendJobTo(current, target, projectId);
+        if (tab?.open(url)) sayNow(`Sent to ${name}. It opened in ${inDesktopApp() ? "your browser" : "a new tab"}.`);
+        else sayNow(`Sent to ${name}. The new tab didn't open.`, "ok", { label: `Open ${name}`, run: () => window.open(url, "_blank", "noopener,noreferrer") });
         return null;
       } catch (error) {
         return sendProblem(error, name);
@@ -8638,8 +8657,8 @@ async function sendToSuite(job: PlotDocument, target: TransferTarget): Promise<v
   });
 }
 
-/** Pack the job, put it in the Project's transfer (or its own, with no Project) and open the other app on it. */
-async function sendJobTo(job: PlotDocument, target: TransferTarget, projectId: string | null): Promise<void> {
+/** Pack the job and put it in the Project's transfer (or its own, with no Project). Gives the other app's address for it. */
+async function sendJobTo(job: PlotDocument, target: TransferTarget, projectId: string | null): Promise<string> {
   state.busy = true;
   render();
   try {
@@ -8648,7 +8667,7 @@ async function sendJobTo(job: PlotDocument, target: TransferTarget, projectId: s
     await persistChain;
     if (saveState.get() === "failed" || saveState.get() === "conflict") throw new Error("Save this document before sending it.");
     const transfer = await uploadSuiteTransfer(projectId, target, file, Uint8Array.from(bytes), job.project.suite?.jobId ?? job.project.id);
-    window.location.assign(transferUrl(target, transfer));
+    return transferUrl(target, transfer).href;
   } finally {
     state.busy = false;
     render();
@@ -12954,7 +12973,7 @@ function installHeaderAccount(): void {
     if (suiteState().ready && !suiteState().email) return "Saved on this device";
     return sharedSaveWord(synced, navigator.onLine && !suiteState().problem.startsWith("Offline"));
   });
-  setAccountSource(() => ({ available: suiteAvailable(), email: suiteState().email, firstName: suiteState().firstName ?? "", lastName: suiteState().lastName ?? "", userId: suiteState().userId, name: suiteState().name }));
+  setAccountSource(() => ({ viewOnly: openViewOnly(), available: suiteAvailable(), email: suiteState().email, firstName: suiteState().firstName ?? "", lastName: suiteState().lastName ?? "", userId: suiteState().userId, name: suiteState().name }));
   document.addEventListener("click", (event) => {
     const target = event.target instanceof Element ? event.target : null;
     if (target?.closest("[data-phone-export-pdf]")) void exportProject("pdf");
@@ -13028,6 +13047,8 @@ async function bootSteps(): Promise<void> {
     },
   });
   onSuiteChange(followOnlineLists);
+  // His role in the open job's Project can change while it is open.
+  onSuiteChange(followLock);
   onSuiteChange((next) => {
     // Read once per account, so Settings > Company is there before Settings opens.
     if ((next.online || !next.userId) && companyReadFor !== next.userId) {
@@ -13880,6 +13901,7 @@ provideSlots();
 configureSaveGuard({
   retry: () => void persistOpen("Saved"),
   flush: () => persistChain,
+  viewOnly: (document) => viewsOnly(suiteState(), document.project.suite?.projectId),
   reopen: (path) => openExisting(path),
   refreshPlots: () => refreshAllPlots({ quiet: true }),
   adopt: (path) => {
