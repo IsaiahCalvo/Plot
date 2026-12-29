@@ -16,6 +16,7 @@ export function openProjectSettings(project: { id: string; name: string }, role:
   let company: Company | null | undefined;
   let cover: string | null = null;
   let own: string | null = null;
+  let coverLost = false;
   let busy = false;
   const draft = { name: project.name, description: "", access: "private" as "private" | "company", role: "viewer" as "viewer" | "editor", coverFile: null as File | null, removeCover: false };
 
@@ -51,8 +52,10 @@ export function openProjectSettings(project: { id: string; name: string }, role:
     const picture = own ?? cover;
     const round = (attr: string, label: string, glyph: "sEdit" | "sTrash") => `<button type="button" class="home-settings-round" ${attr} aria-label="${label}" data-tip="${label}">${icon(glyph, 14)}</button>`;
     el("cover").innerHTML = has
-      ? `${picture ? `<img src="${esc(picture)}" alt="" />` : ""}${edits ? `<span>${round("data-settings-pick", "Change cover picture", "sEdit")}${round("data-settings-clear", "Remove cover picture", "sTrash")}</span>` : ""}`
+      ? `${!own && coverLost ? `<p>${icon("sImage", 18)}Couldn’t load the cover picture</p>` : picture ? `<img src="${esc(picture)}" alt="" />` : ""}${edits ? `<span>${round("data-settings-pick", "Change cover picture", "sEdit")}${round("data-settings-clear", "Remove cover picture", "sTrash")}</span>` : ""}`
       : edits ? `<button type="button" class="home-dialog-btn" data-settings-pick${detail ? "" : " disabled"}>${icon("sImage", 14)}Add cover picture</button>` : `<p>${icon("sImage", 18)}No cover picture</p>`;
+    // Offline, or its link ran out: say so, not an empty box (Survey's words).
+    if (!own) el("cover").querySelector("img")?.addEventListener("error", () => { coverLost = true; paintCover(); }, { once: true });
   };
   const paintAccess = (): void => {
     const none = company === null;
@@ -78,7 +81,8 @@ export function openProjectSettings(project: { id: string; name: string }, role:
     paintAccess();
     ready();
     if (edits && dialog.isOpen() && (document.activeElement === document.body || card.contains(document.activeElement))) el<HTMLInputElement>("name").focus({ preventScroll: true });
-    cover = await coverLink(detail.coverPath);
+    cover = await coverLink(detail.coverPath).catch(() => null);
+    coverLost = Boolean(detail.coverPath) && !cover;
     paintCover();
   };
 

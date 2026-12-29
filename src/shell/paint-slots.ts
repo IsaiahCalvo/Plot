@@ -170,7 +170,7 @@ export function patchSlots(root: HTMLElement, html: ReadonlyMap<string, string>,
       morphBetween(start, end, fresh);
     } else {
       while (start.nextSibling && start.nextSibling !== end) {
-        start.nextSibling.remove();
+        takeOut(start.nextSibling);
       }
       parent.insertBefore(fresh, end);
     }
@@ -257,6 +257,17 @@ function morphNode(old: Node, next: Node): void {
   }
 }
 
+/**
+ * Takes a node off the page. The field he is typing in is closed first: it saves its words, and one that then takes
+ * itself away (a page's name on its tab, sheet-rename.ts) stopped the paint halfway, with an error, when the browser
+ * closed it in the middle of the removal (KAL-1016). Safari and Firefox don't close it at all, so its words were lost.
+ */
+function takeOut(node: ChildNode): void {
+  const on = node.ownerDocument?.activeElement;
+  if (on instanceof HTMLElement && node.contains(on)) on.blur();
+  if (node.parentNode) node.remove();
+}
+
 /** Make the children of `parent` match `nextNodes`, keeping what matches. */
 function morphChildren(parent: Node, nextNodes: NodeListOf<ChildNode>): void {
   morphRun(parent, parent.firstChild, null, [...nextNodes]);
@@ -293,7 +304,7 @@ function morphRun(parent: Node, first: ChildNode | null, end: Node | null, wante
     cursor = cursor.nextSibling;
     // A popover a gesture added (legend-symbol-pick.ts) stays until it closes itself.
     if (gone instanceof HTMLElement && gone.dataset.morphKeep !== undefined) continue;
-    gone.remove();
+    takeOut(gone);
   }
 }
 

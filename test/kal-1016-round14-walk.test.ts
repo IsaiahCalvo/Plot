@@ -184,4 +184,23 @@ describe("KAL-1016: views, the Highlighter and the first press", () => {
     expect(saved).toContain("Kept Note");
     await page.context().close();
   }, 120_000);
+
+  it("keeps a page name still being typed when a paint takes its box away, with no error", async () => {
+    const page = await open();
+    const errors: string[] = [];
+    page.on("pageerror", (error) => errors.push(error.message));
+    await page.locator("[data-sheet-tab]:visible").first().click();
+    await page.keyboard.press("F2");
+    await page.locator(".sheet-tab-rename").fill("First page name");
+    await page.keyboard.press("Enter");
+    await expect.poll(() => JSON.stringify(readJob(file)), { timeout: 6_000 }).toContain("First page name");
+    await page.keyboard.press("F2");
+    await page.locator(".sheet-tab-rename").fill("Kept page name");
+    // Pressed by script, so nothing closes the box before the paint does: a coworker's change does the same.
+    await page.evaluate(() => document.querySelector<HTMLElement>('[data-history="undo"]')!.click());
+    await expect.poll(() => JSON.stringify(readJob(file)), { timeout: 6_000 }).toContain("Kept page name");
+    expect(errors).toEqual([]);
+    expect(await page.locator(".sheet-tab-rename").count()).toBe(0);
+    await page.context().close();
+  }, 120_000);
 });

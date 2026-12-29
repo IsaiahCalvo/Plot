@@ -7340,6 +7340,8 @@ async function placeUnderlay(file: File, dropped?: DropSpot): Promise<void> {
     busySays = state.status;
     render();
   };
+  // A Visio drawing goes on as a PDF: the page question still names the file he picked.
+  const pickedName = file.name;
   fileImportActive = true;
   try {
     if (!file.size) throw new Error("That file is empty.");
@@ -7427,7 +7429,7 @@ async function placeUnderlay(file: File, dropped?: DropSpot): Promise<void> {
     checkTarget();
     const before = findSheet(state.document, state.selectedSheetId);
     // A many-page PDF asks which page; a page of another size asks about the scale (audit 6).
-    const source = await prepareUnderlay(file, before?.viewport.underlay ?? null, before ? viewportBoxInches(before) : undefined, state.document?.printPaper === "ansiB" ? "half" : "arch-d", cad, slow ? busy : undefined);
+    const source = await prepareUnderlay(file, before?.viewport.underlay ?? null, before ? viewportBoxInches(before) : undefined, state.document?.printPaper === "ansiB" ? "half" : "arch-d", cad, slow ? busy : undefined, pickedName);
     if (!source || !state.document || !state.selectedSheetId) {
       setStatus(before?.viewport.underlay ? "Kept the floor plan as it was" : "No floor plan placed");
       render();
