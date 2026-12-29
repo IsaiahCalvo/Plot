@@ -15,6 +15,8 @@ export type SuiteFieldsAction = {
   readonly sheetId?: string;
   /** A Device, by its shared id (`deviceSuiteId`): its Wing and Location. */
   readonly suiteId?: string;
+  /** A Device, by its own id: copies share a shared id. */
+  readonly deviceId?: string;
   readonly wing?: string;
   /** The page of another app this Sheet came from, "walkthru:<page id>" (`Sheet.suitePage`). */
   readonly suitePage?: string;
@@ -57,8 +59,8 @@ export function setSuiteFieldsOn(
     };
   }
   const suiteId = action.suiteId?.trim();
-  const device = suiteId ? document.devices.find((one) => deviceSuiteId(one) === suiteId) : undefined;
-  if (!device) throw new Error(`No Device has the shared id ${suiteId ?? "(none)"}.`);
+  const device = action.deviceId !== undefined ? document.devices.find((one) => one.id === action.deviceId) : suiteId ? document.devices.find((one) => deviceSuiteId(one) === suiteId) : undefined;
+  if (!device) throw new Error(`No Device has the ${action.deviceId !== undefined ? "" : "shared "}id ${action.deviceId ?? suiteId ?? "(none)"}.`);
   const winged = action.wing === undefined ? document : { ...document, project: stamp, devices: document.devices.map((one) => (one.id === device.id ? withText(one, "wing", action.wing) : one)) };
   return action.location === undefined ? winged : editLocation(winged, device.id, action.location.trim());
 }

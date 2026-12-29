@@ -30,7 +30,7 @@ it("--accept all applies the good rows and skips a found Device with no Block", 
     sourceApp: "survey",
     items: [
       { ...one, tag: "C-1-09" },
-      { suiteId: "survey-marker-unmatched", tag: "C-2-06", library: { categoryName: "Camera" }, pageId: page.pageId, position: { x: 0.5, y: 0.5 }, mediaIds: [], source: { app: "survey" } },
+      { suiteId: "survey-marker-unmatched", tag: "C-2-06", library: { categoryName: "Clocks" }, pageId: page.pageId, position: { x: 0.5, y: 0.5 }, mediaIds: [], source: { app: "survey" } },
     ],
     annotations: [],
   };
@@ -38,7 +38,7 @@ it("--accept all applies the good rows and skips a found Device with no Block", 
   writeFileSync(file, zipSync({ "package.json": strToU8(JSON.stringify(back)) }));
   const listed = await ok("job", "field-changes", "G", file);
   expect(listed.suggestions.map((s: any) => s.kind)).toEqual(["tag", "new"]);
-  expect(listed.suggestions[1].words).toMatch(/C-2-06 \(Camera\).+add it by hand/);
+  expect(listed.suggestions[1].words).toMatch(/C-2-06 \(Clocks\).+add it by hand/);
   const jobFile = path.join(root, "G", "G.plt");
   const before = readFileSync(jobFile);
   const named = await runCommand(root, ["job", "field-changes", "G", file, "--accept", listed.suggestions.map((s: { n: number }) => s.n).join(",")]);
@@ -59,8 +59,8 @@ it("--accept all applies the good rows and skips a found Device with no Block", 
     ...pkg,
     sourceApp: "survey",
     items: [
-      { suiteId: "survey-marker-unmatched", tag: "C-2-06", library: { categoryName: "Camera" }, pageId: page.pageId, position: { x: 0.5, y: 0.5 }, mediaIds: [], source: { app: "survey" } },
-      { suiteId: "survey-marker-unmatched-2", tag: "C-2-07", library: { categoryName: "Camera" }, pageId: page.pageId, position: { x: 0.6, y: 0.5 }, mediaIds: [], source: { app: "survey" } },
+      { suiteId: "survey-marker-unmatched", tag: "C-2-06", library: { categoryName: "Clocks" }, pageId: page.pageId, position: { x: 0.5, y: 0.5 }, mediaIds: [], source: { app: "survey" } },
+      { suiteId: "survey-marker-unmatched-2", tag: "C-2-07", library: { categoryName: "Clocks" }, pageId: page.pageId, position: { x: 0.6, y: 0.5 }, mediaIds: [], source: { app: "survey" } },
     ],
     annotations: [],
   };
