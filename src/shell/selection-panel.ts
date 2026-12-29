@@ -927,6 +927,14 @@ function focusField(index: number): void {
   if (next instanceof HTMLInputElement) next.select();
 }
 
+/** Two panel fields for the same thing, whatever they hold: one tag, one type, and a hook in common. */
+function sameField(a: HTMLElement, b: HTMLElement): boolean {
+  const hooks = (field: HTMLElement): string[] => field.getAttributeNames().filter((name) => name.startsWith("data-") && !name.startsWith("data-tip"));
+  if (a.localName !== b.localName || a.getAttribute("type") !== b.getAttribute("type")) return false;
+  const had = hooks(a);
+  return had.length === 0 || hooks(b).some((name) => had.includes(name));
+}
+
 /**
  * A full repaint rebuilds the panel. Whatever field has focus, and its caret,
  * come back afterwards, so a save or a toast never throws him out of a field.
@@ -947,9 +955,13 @@ export function keepPanelFocus(): () => void {
   const index = active instanceof HTMLElement ? panelFields().indexOf(active) : -1;
   if (index < 0) return () => {};
   const caret = active instanceof HTMLInputElement || active instanceof HTMLTextAreaElement ? [active.selectionStart, active.selectionEnd] : null;
+  const was = active as HTMLElement;
   return () => {
     const field = panelFields()[index];
     if (!field || field === document.activeElement) return;
+    // Another tool or pick filled the panel with other fields: the one now in this place is not the one he was in
+    // (a Block's Location gave the keys to a pen's thickness slider, KAL-1016).
+    if (!sameField(was, field)) return;
     field.focus({ preventScroll: true });
     // A slider has no caret (selectionStart is null) and throws on setSelectionRange.
     if (caret && caret[0] !== null && (field instanceof HTMLInputElement || field instanceof HTMLTextAreaElement)) field.setSelectionRange(caret[0] ?? null, caret[1] ?? null);
