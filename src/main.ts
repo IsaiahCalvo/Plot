@@ -90,6 +90,7 @@ import { keyText, matchesShortcut, viewKey } from "./shell/keymap.ts";
 import { installReadOnlyFields } from "./shell/read-only.ts";
 import { focusDeskForKeys, installTabStart } from "./shell/tab-start.ts";
 import { installFirstPress } from "./shell/first-press.ts";
+import { installLiftMove } from "./shell/lift-move.ts";
 import { fieldAtRest, installFieldRest, showSavedInFieldAtRest } from "./shell/field-rest.ts";
 import { installRevisionList } from "./shell/revisions-list.ts";
 import { NOTES_ROOM_IN } from "./sheet/notes-spot.ts";
@@ -14046,6 +14047,9 @@ const removeWebMcp = installWebMcp(browserToolExecutor({
   nightly: isNightly,
 }));
 import.meta.hot?.dispose(removeWebMcp);
+
+// Before any other listener: each hears the move a lift stands for.
+installLiftMove();
 
 document.addEventListener("click", (event) => {
   const target = event.target instanceof Element ? event.target : null;
