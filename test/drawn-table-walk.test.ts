@@ -107,7 +107,17 @@ describe("typing on the tables G01 and H01 draw, in the browser", () => {
   /** A double-click that must stay on the Page: no Viewport mode, no table sliding up. */
   async function dblclickStays(page: Page, at: { x: number; y: number }): Promise<void> {
     await page.mouse.dblclick(at.x, at.y);
-    await page.waitForSelector("input.sc-inline, .sc-inline-card");
+    await page.waitForSelector("input.sc-inline, .sc-inline-card").catch(async (error: Error) => {
+      // Missed once on GitHub's machine and never on ours (KAL-1055): say what the page shows, so the next miss names its cause.
+      const seen = await page.evaluate(({ x, y }) => ({
+        sheet: document.querySelector<HTMLElement>("[data-desk]")?.dataset.sheetId,
+        focus: document.querySelector<HTMLElement>("[data-desk]")?.dataset.focus,
+        keys: document.activeElement?.className,
+        under: document.elementsFromPoint(x, y).slice(0, 6).map((el) => `${el.tagName}.${el.getAttribute("class") ?? ""}`),
+        dialogs: [...document.querySelectorAll('dialog[open], [role="dialog"], [role="alert"]')].map((el) => el.textContent?.slice(0, 120)),
+      }), at);
+      throw new Error(`${error.message}\nDouble-click at ${Math.round(at.x)}, ${Math.round(at.y)}: ${JSON.stringify(seen)}`);
+    });
     expect(await focusOf(page)).toBe("sheet");
     expect(await dockOpen(page)).toBe(false);
   }
