@@ -17,6 +17,7 @@ import { allSheets, drawingNumber, holdsDevices, type Sheet } from "./sheet.ts";
 import { paperToPlan, planToPaper, sheetViewports } from "./viewports.ts";
 import { underlayToViewport, viewportToUnderlay } from "./scale.ts";
 import { collectMedia, mediaWords, newMedia, walkPhoto, type WalkMedia } from "./walk-media.ts";
+import { type LookedMarkup, markKind, markLook } from "./walk-mark-look.ts";
 import { distinctWalkSuiteId, shownSpot, walkPageKey } from "./walk-page.ts";
 
 /**
@@ -44,7 +45,7 @@ export type KvjobMarkup = {
   readonly author?: string;
   readonly createdAt?: string;
 };
-type InPage = { readonly pageId?: string; readonly widthPt?: number; readonly heightPt?: number; readonly source?: { readonly app?: string; readonly nativeId?: string } };
+type InPage = { readonly pageId?: string; readonly title?: string; readonly widthPt?: number; readonly heightPt?: number; readonly source?: { readonly app?: string; readonly nativeId?: string } };
 type InItem = IncomingFieldEvidence & { readonly source?: { readonly nativeId?: string }; readonly suiteId?: string; readonly tag?: string; readonly pageId?: string; readonly position?: Fraction; readonly location?: string; readonly building?: string; readonly wing?: string; readonly floor?: string | number; readonly mediaIds?: readonly string[]; readonly library?: { readonly categoryEntryId?: string; readonly typeEntryId?: string; readonly categoryName?: string; readonly typeName?: string } };
 export type FieldPackage = { readonly format?: string; readonly sourceApp?: string; readonly pages?: readonly InPage[]; readonly items?: readonly InItem[]; readonly annotations?: readonly unknown[];
   readonly job?: { readonly suiteJobId?: string; readonly source?: { readonly app?: string } };
@@ -125,6 +126,11 @@ export function plotReturnJobId(pkg: FieldPackage | null | undefined): string | 
 
 const clean = (value: unknown): string => (typeof value === "string" ? value.trim() : "");
 const isFraction = (p: unknown): p is Fraction => !!p && Number.isFinite((p as Fraction).x) && Number.isFinite((p as Fraction).y);
+
+/** What a person calls a page of the file: its title, not the id Survey or Walkthru keeps it by. */
+function pageName(page: InPage | undefined, pageId: string): string {
+  return clean(page?.title).replace(/\.pdf$/i, "") || pageId;
+}
 
 function suitePageKeys(page: InPage): string[] {
   const keys: string[] = [];
@@ -275,6 +281,13 @@ export function markupShape(sheet: Sheet, page: InPage, mark: KvjobMarkup, id: s
     default:
       return null;
   }
+}
+
+/** The same Shape with the look the field gave it: a note at its own size and in its own box, a line at its own width. */
+function fieldLook(shape: Shape, mark: KvjobMarkup, { widthPt, toPlan }: Pick<OnSheet, "widthPt" | "toPlan">): Shape {
+  const [a, b] = [toPlan({ x: 0, y: 0 }), toPlan({ x: 0.1, y: 0 })];
+  const inPerPt = widthPt > 0 ? Math.hypot(b.xIn - a.xIn, b.yIn - a.yIn) / (widthPt * 0.1) : 1 / PT_PER_IN;
+  return markLook(shape, mark as LookedMarkup, inPerPt, toPlan);
 }
 
 /** A Category name with its case, spacing and plural set aside: "Network Drops" is "network drop". */
@@ -552,7 +565,7 @@ export function fieldSuggestions(
     }
     if (!device) continue;
     if (suiteId && !deviceOf.has(suiteId)) deviceOf.set(suiteId, device);
-    moveOf(device, where, item, push, notes, walkthru, pkg.sourceApp, document.printPaper === "ansiB" ? CANVAS_TO_11X17 : 1, options.acrossPages === true);
+    moveOf(device, where, item, push, notes, walkthru, pkg.sourceApp, document.printPaper === "ansiB" ? CANVAS_TO_11X17 : 1, options.acrossPages === true, pageName(pages.get(clean(item.pageId)), clean(item.pageId)));
     if (newTag && newTag !== device.name) push({ kind: "tag", deviceId: device.id, newTag, tag: device.name, words: `Retag ${device.name} as ${newTag}` });
     if (pkg.sourceApp === "survey" || pkg.sourceApp === "walkthru") {
       const { structured, newDescription } = surveyEvidence(item, device);
@@ -622,12 +635,14 @@ export function fieldSuggestions(
     const existing = sheet?.shapes.find((one) => one.layerId === LAYER_FIELD_MARKS && (one.id === clean(mark.id) || one.id === fieldMarkId(mark)));
     const id = existing?.id ?? fieldMarkId(mark);
     const key = JSON.stringify([sheet?.id, id]);
-    const shape = where && page ? markupShape(where.sheet, page, mark, id, where.toPlan) : null;
+    // A box drawn at an angle keeps its corners as a Polygon. One Plot holds as a Rectangle is compared as one.
+    const plain = !existing || existing.geom.kind === "polyline" ? { ...mark, shape: markKind(mark as LookedMarkup) } : mark;
+    const shape = where && page ? markupShape(where.sheet, page, plain, id, where.toPlan) : null;
     const presentKey = JSON.stringify([clean(mark.pageId), clean(mark.id)]);
     presentMarks.add(presentKey);
     // A Hyperlink never comes back from Survey as a red line, so a file says nothing new about one.
     if (existing?.link && (mark.shape as string) === "link") continue;
-    if (!sheet || !shape) { notes.push(`A ${mark.shape ?? "mark"} on ${clean(mark.pageId) || "no page"} can't be drawn in Plot, so it is left out.`); continue; }
+    if (!sheet || !shape) { notes.push(`A ${mark.shape ?? "mark"} on ${pageName(page, clean(mark.pageId)) || "no page"} can't be drawn in Plot, so it is left out.`); continue; }
     if (seenMarks.has(key)) continue;
     seenMarks.add(key);
     if (existing) {
@@ -636,12 +651,15 @@ export function fieldSuggestions(
       if (!geometry) continue;
       const normalized = (point: Fraction) => ({ xIn: point.x, yIn: point.y });
       const before = markupShape(sheet, page!, { ...mark, ...geometry, points: geometry.points.map(where!.toPage), color: existing.stroke.color }, id, normalized);
-      const after = markupShape(sheet, page!, mark, id, normalized);
+      const after = markupShape(sheet, page!, plain, id, normalized);
       // A Text box can hold two colors, its words' and its border's, and Survey sends back one of them.
       const ink = existing.geom.kind === "text" || existing.geom.kind === "callout" ? existing.geom.ink : undefined;
       const recolored = ![existing.stroke.color, ink].some((color) => color?.toLowerCase() === shape.stroke.color.toLowerCase());
       if (before && after && !recolored && sameMarkup(before.geom, after.geom)) continue;
       let geom = shape.geom;
+      const sized = fieldLook(shape, mark, where).geom;
+      if (geom.kind === "text" && sized.kind === "text") geom = { ...geom, origin: sized.origin, widthIn: sized.widthIn, heightIn: sized.heightIn };
+      if (geom.kind === "callout" && sized.kind === "callout") geom = { ...geom, origin: sized.origin, widthIn: sized.widthIn, heightIn: sized.heightIn };
       if (geom.kind === "text" && existing.geom.kind === "text") {
         geom = { ...existing.geom, origin: geom.origin, text: geom.text, widthIn: geom.widthIn, heightIn: geom.heightIn };
       } else if (geom.kind === "callout" && existing.geom.kind === "callout") {
@@ -654,7 +672,7 @@ export function fieldSuggestions(
       continue;
     }
     const who = clean(mark.author);
-    push({ kind: "redline", sheetId: sheet.id, shape, sheet: drawingNumber(sheet.id), words: `Red line on ${drawingNumber(sheet.id)}: ${mark.shape}${clean(mark.text) ? ` "${clean(mark.text)}"` : ""}${who ? ` by ${who}` : ""}` });
+    push({ kind: "redline", sheetId: sheet.id, shape: fieldLook(shape, mark, where), sheet: drawingNumber(sheet.id), words: `Red line on ${drawingNumber(sheet.id)}: ${mark.shape}${clean(mark.text) ? ` "${clean(mark.text)}"` : ""}${who ? ` by ${who}` : ""}` });
   }
   if (pkg.sourceApp === "survey" && pkg.job?.suiteJobId === document.project.id && Array.isArray(pkg.annotations) && Array.isArray(pkg.inspectedMarkups)) {
     for (const inspected of pkg.inspectedMarkups) {
@@ -745,11 +763,11 @@ function moveOf(
   /** Inches on the printed Page for one inch of the canvas: 11/24 on 11x17. */
   printShare: number,
   acrossPages: boolean,
+  namedPage: string,
 ): void {
   const at = device.placement;
   if (at.kind !== "placed" || !isFraction(item.position)) return;
   if (!where) {
-    const namedPage = clean(item.pageId);
     if (!walkthru && namedPage) notes.push(`${device.name} moved to ${namedPage}, which is not in this job, so move it by hand.`);
     return;
   }
