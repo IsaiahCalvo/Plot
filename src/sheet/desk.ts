@@ -52,7 +52,7 @@ import { dropSwipe } from "./wheel-tail.ts";
 import { kitFactor, padFactor } from "./handle-kit.ts";
 import { cullKitBoxes } from "./kit-html.ts";
 import type { DevicePin } from "../document/device.ts";
-import { CHROME_SURFACES, isPhoneWindow, windowBreakpoint, type BreakpointName } from "../shell/layout.ts";
+import { CHROME_SURFACES, isPhoneWindow } from "../shell/layout.ts";
 import { markSlotDirty, onSlotPatched, slot } from "../shell/paint-slots.ts";
 import { deskFade, deskFades, fadeAttr, fadeCss, setDeskLayerFades, viewFades, withDeskFades } from "../document/layer-fade.ts";
 import {
@@ -287,16 +287,18 @@ function noteView(key: string, mark: ViewMark): void {
 /** Per Sheet: the paper point in the middle of the view, and the view it was measured in. */
 const viewCenters = new Map<string, { xIn: number; yIn: number; size: string; zoom: number; rect?: DeskRect; paperLeft?: number; paperTop?: number }>();
 /**
- * The layout (wide, medium, narrow, phone) each Sheet's camera was set in. A
- * zoom he chose on a 1440 desk means nothing on a phone: a camera from another
- * layout fits again, as Fit sheet does after a panel opens (BUGHUNT-1, finding 14).
+ * Whether each Sheet's camera was set on a phone. A zoom he chose on a 1440
+ * desk means nothing on a phone: a camera from the other one fits again, as
+ * Fit sheet does after a panel opens (BUGHUNT-1, finding 14). A computer's
+ * window made narrower keeps his zoom, or Keep this zoom (Ctrl+M) would let go
+ * as the window passed 1200 px (KAL-1016).
  */
-const cameraLayouts = new Map<string, BreakpointName>();
+const cameraLayouts = new Map<string, "phone" | "desk">();
 /** The blue Editing bar over the dock: 36 px tall and 10 px above the dock (edit-mode.css). */
 const EDIT_BAR_PX = 46;
 
-function layoutNow(): BreakpointName {
-  return windowBreakpoint();
+function layoutNow(): "phone" | "desk" {
+  return isPhoneWindow() ? "phone" : "desk";
 }
 
 function layoutMoved(sheetId: string): boolean {
