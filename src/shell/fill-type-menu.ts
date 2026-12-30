@@ -9,6 +9,10 @@ import { floatBeside } from "./float.ts";
  */
 
 const PREVIEW = { w: 30, h: 18, inches: 1.2 };
+/** Where the middle of a repeat sits, in inches, for the patterns whose first dash starts at 0. */
+const REPEAT_MIDDLE: Record<string, readonly [number, number]> = {
+  CROSS: [0.0625, 0], DASH: [0.0625, 0], INSUL: [0.0625, 0], SQUARE: [0.0625, -0.0625],
+};
 const previews = new Map<string, string>();
 
 /**
@@ -23,7 +27,10 @@ export function hatchPreviewSvg(pattern: string): string {
   const hit = previews.get(pattern);
   if (hit) return hit;
   const px = PREVIEW.w / PREVIEW.inches;
-  const box = { x0: 0, y0: 0, x1: PREVIEW.inches, y1: (PREVIEW.h / PREVIEW.w) * PREVIEW.inches };
+  // The middle of a repeat sits in the middle of the tile, so what is cut off at one edge is cut off at the other.
+  const [midX, midY] = REPEAT_MIDDLE[pattern] ?? [0, 0];
+  const half = { x: PREVIEW.inches / 2, y: ((PREVIEW.h / PREVIEW.w) * PREVIEW.inches) / 2 };
+  const box = { x0: midX - half.x, y0: midY - half.y, x1: midX + half.x, y1: midY + half.y };
   let scale = paperFactor(pattern);
   let segments = hatchSegments(pattern, box, scale);
   // Only the patterns drawn at a building's size (AR-CONC, AR-SAND, Gravel); Crosses stays sparse on purpose.
@@ -35,7 +42,7 @@ export function hatchPreviewSvg(pattern: string): string {
     list.map(([a, b]) => `M${(a.xIn * px).toFixed(1)} ${(a.yIn * px).toFixed(1)}L${(b.xIn * px).toFixed(1)} ${(b.yIn * px).toFixed(1)}`).join("");
   const dots = segments.filter(isDot);
   const lines = segments.filter((segment) => !isDot(segment));
-  const svg = `<svg class="fs-preview" viewBox="0 0 ${PREVIEW.w} ${PREVIEW.h}" width="${PREVIEW.w}" height="${PREVIEW.h}" aria-hidden="true"><path d="${path(lines)}" />${dots.length > 0 ? `<path class="fs-preview-dots" d="${path(dots)}" />` : ""}</svg>`;
+  const svg = `<svg class="fs-preview" viewBox="${box.x0 * px} ${box.y0 * px} ${PREVIEW.w} ${PREVIEW.h}" width="${PREVIEW.w}" height="${PREVIEW.h}" aria-hidden="true"><path d="${path(lines)}" />${dots.length > 0 ? `<path class="fs-preview-dots" d="${path(dots)}" />` : ""}</svg>`;
   previews.set(pattern, svg);
   return svg;
 }
