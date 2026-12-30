@@ -1851,6 +1851,9 @@ function patchingSectionsOf(document: PlotDocument, on: boolean): PlotDocument["
 }
 
 function withPatchingSheets(document: PlotDocument): PlotDocument {
+  // Held (a drag's frame, a quick edit on the plan): these pages wait with the rest for `settleDragPages`. Every
+  // Device's closet was worked out for them first, 20 of a drop's 45 ms on the two-story sample.
+  if (drawnHeld > 0) return document;
   // Slice 12: the Patching Schedule is automatic, in Section D once it has a row, until he takes it off the set.
   // Short, it prints on a Section G schedule Sheet and has no page of its own (set-schedules/sheets.ts, `patchingRide`).
   // Whether it does is settled once, at the end of the step (`patchingRideInStep`): here a short one that has no Sheet yet waits for that.
@@ -2719,7 +2722,8 @@ export function settleDragPages(after: PlotDocument, from?: PlotDocument): PlotD
   let settled: PlotDocument;
   issuesWait += 1;
   try {
-    let next = after;
+    const patched = withPatchingSheets(after);
+    let next = patched.sections === after.sections ? after : patched;
     for (const lay of [withDetailSheets, withRiserSheets, withDiagramSheets]) {
       const sections = lay(next);
       if (sections !== next.sections) next = { ...next, sections: sections as PlotDocument["sections"] };

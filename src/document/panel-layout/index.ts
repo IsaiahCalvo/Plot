@@ -3,7 +3,7 @@ import { busRouteOrder } from "./bus-route.ts";
 import { CHAIN_REACH_FT, hubGroupsByPlace } from "./hub-groups.ts";
 import { planScaleOf } from "../pathways.ts";
 import { estimateFeet } from "../set-schedules/route-estimate.ts";
-import { deviceField } from "../device.ts";
+import { deviceField, type Device } from "../device.ts";
 import { placeFreeOverrides } from "../overrides.ts";
 import { homeClosetOf, ownClosetOf } from "../links/closets.ts";
 import { setDoorLandingCloset } from "../closet-homes.ts";
@@ -21,7 +21,7 @@ import { gatewayForLine, gatewayModel, gatewayProductOf, hasGateway, isStandalon
 import { boardByModel, handFor, panelAddedKey, panelHands } from "./hand.ts";
 import type { Board } from "./catalog.ts";
 import { isExisting, isOffJob, isWork } from "../device-status.ts";
-import { closetNameIn } from "../closets.ts";
+import { closetNameIn, closetPlanOf } from "../closets.ts";
 import { cliWord } from "../cli-word.ts";
 import { noPanelDoor } from "../gear-model/closet-access.ts";
 import { doorRoleOf } from "../door-schedule.ts";
@@ -168,11 +168,20 @@ let cache: { key: readonly unknown[]; job: PanelJob } | null = null;
 export function panelJob(watched: PanelHost): PanelJob {
   const host = plainJob(watched);
   const key = [host.devices, host.typicals, host.sections, host.stencil, host.cableRuns, host.equipment, placeFreeOverrides(host.overrides), (host as { issues?: unknown }).issues, (host as { closets?: unknown }).closets, (host as { closetFloorRules?: unknown }).closetFloorRules];
-  if (cache && cache.key.every((item, index) => item === key[index])) return cache.job;
+  const kept = () => (cache && cache.key.every((item, index) => item === key[index]) ? cache.job : null);
+  const known = kept();
+  if (known) return known;
+  // The job's closets first: working them out can ask for this very panel job on the way.
+  if (!landingBusy) {
+    closetPlanOf(host as never);
+    const made = kept();
+    if (made) return made;
+  }
+  const closetOf = (device: Device) => panelCloset(host, device);
   // A panel or door marked Remove or Future (a later phase) comes off the head end: no port, no power (device-status.ts).
   // An existing door stays on its panel: the supply still feeds it (ruling 2026-10-07).
   // A blank-Model ACP beside an iSTAR panel is another iSTAR kit (doors.ts withIstarPeers).
-  const panels = withIstarPeers(jobPanels(host).filter((panel) => !isOffJob(panel.device)), (device) => homeClosetOf(host as never, device)?.closet.id ?? null);
+  const panels = withIstarPeers(jobPanels(host).filter((panel) => !isOffJob(panel.device)), closetOf);
   // A door with no Typical and nothing on it (no reader, contact, button or lock) has no hardware yet: no port, no
   // power and no license until it has one; Issue names it (blind test 01: three fire doors placed as a bare D took
   // ports, load and licenses, 9 doors for 6 real). A door with a contact beside it is a monitored door and keeps its port.
@@ -204,7 +213,7 @@ export function panelJob(watched: PanelHost): PanelJob {
     doors: MERCURY_ENCLOSURE_BOARDS * 2,
     doorsOn: (panel) => (panel.family === "istar" ? ISTAR_READERS : MERCURY_ENCLOSURE_BOARDS * 2),
   };
-  const landed = assignDoors(ported, panels, buildingOf, splits, (device) => homeClosetOf(host as never, device)?.closet.id ?? null, (gateway) => served.get(gateway.id) ?? 0, boardRoom, (door) => ownClosetOf(host as never, door.lead));
+  const landed = assignDoors(ported, panels, buildingOf, splits, closetOf, (gateway) => served.get(gateway.id) ?? 0, boardRoom, (door) => ownClosetOf(host as never, door.lead));
   // His hand changes to each panel (slice 11): ports, supply models, boards hidden or added.
   const hands = panelHands(host);
   // The ports the set last went out with: each door keeps its own while it can (bughunt 38).
@@ -434,6 +443,20 @@ function withFireTie(host: PanelHost, build: PanelBuild): PanelBuild {
 /** Each door's member Devices to the closet its panel hangs in, worked out once per panel job. */
 const landingClosets = new WeakMap<PanelJob, { readonly doors: Map<string, string>; readonly panelClosets: Set<string> }>();
 let landingBusy = false;
+
+/**
+ * The closet a panel hangs in, while its job is being worked out. Homing would ask back where the panel "lands": a
+ * second whole panel job inside the first, for an answer only a door has.
+ */
+function panelCloset(host: PanelHost, panel: Device): string | null {
+  const outer = landingBusy;
+  landingBusy = true;
+  try {
+    return homeClosetOf(host as never, panel)?.closet.id ?? null;
+  } finally {
+    landingBusy = outer;
+  }
+}
 
 /**
  * Homing asks where a door lands, so its cable runs to that panel's closet (KAL-699 gap 5). Only a whole job can say:

@@ -712,13 +712,22 @@ const ANY_OTHER = "\u0000any other closet";
 export function rehomeLanded<H extends RehomeHost>(before: RehomeHost, after: H): H {
   // The Sheets too: a closet tag placed or dragged on a plan changes which closet is nearest (bughunt 21).
   if (closetsOf(after).length < 2 || (after.devices === before.devices && after.closets === before.closets && after.closetFloorRules === before.closetFloorRules && after.sections === before.sections)) return after;
+  // Only a cable on a switch or patch panel port can move, so only its Device's closets are asked.
+  const equipment = new Map(equipmentOf(after).map((item) => [item.id, item]));
+  const wired = new Set<string>();
+  for (const run of runsOf(after)) {
+    if (run.cord || run.a.kind !== "device" || run.b.kind !== "port") continue;
+    const kind = equipment.get(run.b.equipmentId)?.kind;
+    if (kind === "switch" || kind === "patchPanel") wired.add(run.a.deviceId);
+  }
+  if (wired.size === 0) return after;
   const was = new Map(before.devices.map((device) => [device.id, device]));
   const moved = new Map<string, { from: string; to: Closet }>();
   // Each job in its own pass: the closet plan keeps one job at a time (closets.ts `closetPlanOf`), and asking
   // the old job and the new one in turn built it twice for every Device, 2 ms of each drag's release on Davion.
   const asked = after.devices.flatMap((device) => {
     const old = was.get(device.id);
-    return !old || figureOf(after, device) === "switch" || pagingHeadFor(after, device) ? [] : [{ device, old }];
+    return !old || !wired.has(device.id) || figureOf(after, device) === "switch" || pagingHeadFor(after, device) ? [] : [{ device, old }];
   });
   const froms = asked.map(({ old }) => homeClosetOf(before, old)?.closet.id);
   // Sent by hand to the closet it already homed to (a home run named it first): its cable may still sit on another
@@ -731,7 +740,6 @@ export function rehomeLanded<H extends RehomeHost>(before: RehomeHost, after: H)
     else if (to && device.homeClosetId && device.homeClosetId !== old.homeClosetId && device.homeClosetId === to.id) moved.set(device.id, { from: ANY_OTHER, to });
   });
   if (moved.size === 0) return after;
-  const equipment = new Map(equipmentOf(after).map((item) => [item.id, item]));
   const byCloset = new Map<string, { closet: Closet; runs: CableRun[] }>();
   for (const run of runsOf(after)) {
     // A panel's own port is a patch run with no cable code (unlandedPanels); it moves too.
