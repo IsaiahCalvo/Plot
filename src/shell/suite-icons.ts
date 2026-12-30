@@ -7,10 +7,10 @@
 import {
   iconAlignCenter, iconAlignLeft, iconAlignRight, iconAnnotations, iconArrow, iconAvailableOffline,
   iconBrush, iconCallout, iconCheck, iconChevronDown, iconChevronLeft, iconChevronRight,
-  iconChevronUp, iconClock, iconClose, iconCloud, iconCloudUpload, iconCopy,
-  iconDocument, iconDownload, iconDriveUpload, iconDuplicate, iconEdit, iconEditListDone,
+  iconChevronUp, iconClock, iconClose, iconCloud, iconCopy,
+  iconDocument, iconDownload, iconDuplicate, iconEdit, iconEditListDone,
   iconEllipse, iconEraser, iconEraserModeFull, iconEraserModePartial, iconExpandMenu, iconFileDown,
-  iconFilePdf, iconFileSpreadsheet, iconFilter, iconFlipHorizontal, iconFlipVertical, iconFolder,
+  iconFilter, iconFlipHorizontal, iconFlipVertical, iconFolder,
   iconFormatBold, iconFormatItalic, iconFormatStrikethrough, iconFormatUnderline, iconGrip, iconGroup,
   iconHighlighter, iconHistory, iconHome, iconHomeTab, iconHyperlink, iconImage,
   iconInfoCircle, iconKeyboard, iconLassoSelect, iconLayers, iconLibrary, iconLine,
@@ -18,15 +18,19 @@ import {
   iconMeasureArea, iconMeasureLength, iconMeasurePerimeter, iconMeasureScale, iconMenu, iconMinus,
   iconMonitorDown, iconMore, iconMoreHorizontal, iconMoveTo, iconPackage, iconPages,
   iconPaintBucket, iconPan, iconPanelRight, iconPaste, iconPen, iconPlus,
-  iconPolygon, iconPolyline, iconPolylineCurve, iconPresentation, iconPrinter, iconPushPin,
+  iconPolygon, iconPolyline, iconPolylineCurve, iconPrinter, iconPushPin,
   iconRect, iconRedo, iconRotateCcw, iconRotateCw, iconScissors, iconSearch,
-  iconSelectCursor, iconSelectGroup, iconSendToWalkthru, iconSettings, iconShapeCloud, iconShare,
+  iconSelectCursor, iconSelectGroup, iconSettings, iconShapeCloud, iconShare,
   iconSignout, iconStamp, iconStickyNote, iconTag, iconTapeMeasure, iconTemplate,
   iconText, iconTextBox, iconTextHighlightTool, iconTextSelect, iconTextSquiggleTool, iconTextStrikeTool,
   iconTextUnderlineTool, iconTrash, iconUndo, iconUngroup, iconUpload, iconUsers,
   iconWarningTriangle,
   type SuiteIcon,
 } from "../vendor/survey-feel/suiteIcons.js";
+import {
+  logoCad, logoCsv, logoExcel, logoGoogle, logoGoogleDrive, logoMicrosoft, logoOneDrive,
+  logoPdf, logoPowerPoint, logoSurvey, logoVisio, logoWalkthru, type BrandLogoPicture,
+} from "../vendor/survey-feel/brandLogos.js";
 
 /** Plot's name for an icon, and Survey's drawing of it. The `s…` names are Home's. */
 export const SUITE_ICONS = {
@@ -51,8 +55,7 @@ export const SUITE_ICONS = {
   expandMenu: iconExpandMenu, panelRight: iconPanelRight, clipboard: iconTemplate, clock: iconClock,
   file: iconDocument, logIn: iconLogin, logOut: iconSignout, tag: iconTag,
   download: iconDownload, pages: iconPages, filter: iconFilter, listChecks: iconListChecks,
-  listChecksDone: iconEditListDone, cloudUpload: iconCloudUpload, driveUpload: iconDriveUpload, sendWalkthru: iconSendToWalkthru,
-  filePdf: iconFilePdf, presentation: iconPresentation, fileSpreadsheet: iconFileSpreadsheet, fileDown: iconFileDown,
+  listChecksDone: iconEditListDone, fileDown: iconFileDown,
   package: iconPackage, paste: iconPaste, cut: iconScissors, flipH: iconFlipHorizontal,
   flipV: iconFlipVertical, copyFormat: iconBrush, pasteFormat: iconPaintBucket, editSubject: iconEdit,
   boxSelect: iconSelectCursor, lassoSelect: iconLassoSelect, textSelect: iconTextSelect, textHighlight: iconTextHighlightTool,
@@ -70,3 +73,16 @@ export const SUITE_ICONS = {
 } as const satisfies Readonly<Record<string, SuiteIcon>>;
 
 export type SuiteIconName = keyof typeof SUITE_ICONS;
+
+/**
+ * The logos (KAL-1072): the three suite apps, other makers, and kinds of file. Each one comes from Survey's
+ * src/utils/brandLogos.js, made by its scripts/build-brand-logos.mjs from each owner's own file. An app is
+ * always drawn by its own mark, and a kind of file by one picture, in all three apps. Never recolour one.
+ */
+export const SUITE_LOGOS = {
+  surveyApp: logoSurvey, walkthruApp: logoWalkthru, filePdf: logoPdf, fileCad: logoCad, fileCsv: logoCsv,
+  excel: logoExcel, powerPoint: logoPowerPoint, visio: logoVisio, oneDrive: logoOneDrive,
+  googleDrive: logoGoogleDrive, google: logoGoogle, microsoft: logoMicrosoft,
+} as const satisfies Readonly<Record<string, SuiteIcon | BrandLogoPicture>>;
+
+export type SuiteLogoName = keyof typeof SUITE_LOGOS;

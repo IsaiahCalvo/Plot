@@ -210,7 +210,7 @@ export function docMenuHtml(plot: LandingPlot, input: Pick<DocRowInput, "suite" 
     row("sPaste", "Paste", `data-home-clip-paste="${path}"`, clip.held() ? "" : "Copy a document first"),
     row("sTag", (plot.labels ?? []).length ? "Edit labels…" : "Add label…", `data-home-labels="${esc(markKey(plot))}"`),
     readable ? row("sDownload", "Export PDF", `data-home-download="${path}"`) : "",
-    readable ? (["survey", "walkthru"] as const).map((target) => row(target === "survey" ? "sendSurvey" : "sendWalkthru", `Send to ${target === "survey" ? "Survey" : "Walkthru"}`, `data-home-send="${target}" data-path="${path}"`)).join("") : "",
+    readable ? (["survey", "walkthru"] as const).map((target) => row(target === "survey" ? "surveyApp" : "walkthruApp", `Send to ${target === "survey" ? "Survey" : "Walkthru"}`, `data-home-send="${target}" data-path="${path}"`)).join("") : "",
     input.suite && readable ? row("sShare", "Invite people or copy link…", `data-suite-share="${path}"`) : "",
     readable && facts.edit ? row("sMoveTo", "Move to project…", `data-home-move="${path}"`, locked("move")) : "",
     readable ? row("sMoveTo", "Copy to project…", `data-home-copy="${path}"`) : "",

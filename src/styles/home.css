@@ -1822,7 +1822,7 @@
 }
 #app .home-head-actions > .p-btn:not(.is-primary) { border: 1px solid var(--edge); }
 /* The page writes these glyphs 16px on the element itself, so only !important reaches them (KAL-988). */
-#app :is(.home-head-actions, .home-list-head, .home-detail-actions) > .p-btn > .ic { width: 11px !important; height: 11px !important; }
+#app :is(.home-head-actions, .home-list-head, .home-detail-actions) > .p-btn > .ic:not([data-logo]) { width: 11px !important; height: 11px !important; }
 .home-detail-search .home-search-key { display: none; }
 .home-phone-sort { display: none; }
 @media (max-width: 1099px) and (min-device-width: 600px) and (min-device-height: 600px), (max-width: 1099px) and (not (pointer: coarse)) {
@@ -2388,6 +2388,7 @@
 #app .home-menu-item { min-height: 28px; border-radius: 4px; white-space: nowrap; }
 #app .home-menu-item:not(.is-danger) > .ic { color: var(--ink-muted); }
 #app .home-menu-item > .ic { flex: none; width: 14px; height: 14px; }
+#app .home-menu-item > .ic[data-logo] { width: 16px; height: 16px; }
 #app .home-menu-item:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
 .home-menu-sep { height: 1px; margin: 4px 0; background: var(--hairline-mid); }
 

@@ -86,7 +86,7 @@ function menuRowHtml(entry: Entry, armed: DeskTool): string {
     // the same markup on a plan Sheet and on a schedule, so a Sheet switch keeps
     // its 480 nodes instead of building them again (8 ms a switch, 2026-10-21).
     return `<label class="menu-item" role="menuitem">${icon(entry.icon)}<span>Import plan or data…</span><input type="file" class="sr-file" data-underlay-file accept="${FILE_ACCEPT}" /></label>
-      <button type="button" class="menu-item" role="menuitem" data-microsoft-import="import">${icon("cloudDownload")}<span>${importMicrosoftLabel}</span></button>`;
+      <button type="button" class="menu-item" role="menuitem" data-microsoft-import="import">${icon("oneDrive")}<span>${importMicrosoftLabel}</span></button>`;
   }
   return `<button type="button" class="menu-item" role="menuitem" data-face ${entry.attrs}>${icon(entry.icon)}<span>${entry.label}</span>${entry.key ? `<kbd>${typedHint(entry.key)}</kbd>` : ""}</button>`;
 }

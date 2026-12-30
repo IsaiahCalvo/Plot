@@ -77,6 +77,8 @@ export class SheetPane {
     this.resizeObserver = typeof ResizeObserver === "function" ? new ResizeObserver(() => this.resized()) : null;
     this.resizeObserver?.observe(this.view);
     window.addEventListener(DENSITY_EVENT, this.sharpenNow);
+    // The tool bar went to one line or back: the room the desk keeps for it changed, and the panes keep the same.
+    window.addEventListener("plot:desk-inset", this.roomMoved);
   }
 
   get shownSheetId(): string | null {
@@ -86,6 +88,7 @@ export class SheetPane {
   destroy(): void {
     this.resizeObserver?.disconnect();
     window.removeEventListener(DENSITY_EVENT, this.sharpenNow);
+    window.removeEventListener("plot:desk-inset", this.roomMoved);
     window.clearTimeout(this.settle);
     this.host.remove();
   }
@@ -141,13 +144,15 @@ export class SheetPane {
     const w = sheet ? sheet.template.paper.widthIn * PX_PER_IN : this.paperSize()?.w ?? 0;
     const h = sheet ? sheet.template.paper.heightIn * PX_PER_IN : this.paperSize()?.h ?? 0;
     const vw = this.view.clientWidth || 1;
-    // The desk fits above the dock's strip (bind-chrome.ts publishes it): a view pane keeps the same strip, so papers line up.
-    const frame = document.querySelector<HTMLElement>("[data-app-frame]");
-    const dock = Number.parseFloat(frame?.style.getPropertyValue("--desk-inset-bottom") ?? "") || 0;
+    // The desk fits above the dock's strip and under the Page strip (bind-chrome.ts publishes both): a view pane
+    // keeps the same room, so papers line up and a press that moves the desk here moves nothing.
+    const inset = document.querySelector<HTMLElement>("[data-app-frame]")?.dataset.deskInset?.split(",").map(Number) ?? [];
+    const dock = inset[2] || 0;
+    const down = inset[4] || 0;
     const vh = Math.max(1, (this.view.clientHeight || 1) - dock);
     if (!w || !h) return;
     const zoom = clampZoom(Math.min(Math.max(80, vw - 2 * FIT_SIDE_PX) / (w * WHOLE_SHEET), Math.max(80, vh - FIT_PAD_Y) / h));
-    this.cam = { zoom, x: (vw - w * zoom) / 2, y: (vh - h * zoom) / 2, fitted: true };
+    this.cam = { zoom, x: (vw - w * zoom) / 2, y: down + (vh - h * zoom) / 2, fitted: true };
     this.place();
   }
 
@@ -192,6 +197,8 @@ export class SheetPane {
   get isFitted(): boolean {
     return this.cam?.fitted ?? true;
   }
+
+  private readonly roomMoved = (): void => this.resized();
 
   private resized(): void {
     if (!this.cam || !this.sheetId) return;

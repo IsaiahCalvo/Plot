@@ -108,12 +108,13 @@ function addTerminal(after: number | null): void {
   sendWiring({ op: "addTerminal", part: target.part.id, at }, "Terminal added; type its name", true);
 }
 
-function moveTerminal(name: string, to: number, column: string): void {
+/** `byHand`: a drop, drawn at once, whose caret shows no keyboard ring. */
+function moveTerminal(name: string, to: number, column: string, byHand = false): void {
   const target = editorTarget();
   const state = editorState();
   if (!target || !state) return;
-  state.focus = { row: Math.max(0, Math.min(target.part.terminals.length - 1, to)), col: column };
-  sendWiring({ op: "moveTerminal", part: target.part.id, terminal: name, to }, "Terminal moved");
+  state.focus = { row: Math.max(0, Math.min(target.part.terminals.length - 1, to)), col: column, byHand };
+  sendWiring({ op: "moveTerminal", part: target.part.id, terminal: name, to }, "Terminal moved", byHand);
 }
 
 export { addTerminal, commit, deleteTerminal, moveTerminal };

@@ -179,24 +179,24 @@ export function installHeadMenus(actions: HeadActions): void {
   }, true);
 }
 
-/** Every export, in the order the three apps share (KAL-1001 E45); one icon for one thing (E48). */
+/** Every export, in the order the three apps share (KAL-1001 E45); one icon for one thing (E48), so both Excel rows wear Excel's logo (KAL-1072). */
 const exportGroups = [
   [
-    ["survey", "Send to Survey", "sendSurvey"],
-    ["walkthru", "Send to Walkthru", "sendWalkthru"],
+    ["survey", "Send to Survey", "surveyApp"],
+    ["walkthru", "Send to Walkthru", "walkthruApp"],
   ],
   [
     ["pdf", "Export PDF…", "filePdf"],
     ["print", "Print…", "print"],
-    ["pptx", "Export PowerPoint (.pptx)", "presentation"],
-    ["xlsx", "Export Excel (.xlsx)", "fileSpreadsheet"],
-    ["vsdx", "Export Visio (.vsdx)", "workflow"],
+    ["pptx", "Export PowerPoint (.pptx)", "powerPoint"],
+    ["xlsx", "Export Excel (.xlsx)", "excel"],
+    ["vsdx", "Export Visio (.vsdx)", "visio"],
     ["dxf", "Export CAD (.dxf)", "fileCad"],
   ],
   [
-    ["microsoft", `${saveMicrosoftLabel}…`, "cloudUpload"],
-    ["google", "Save to Google Drive…", "driveUpload"],
-    ["excel-sync", "Sync Excel workbook", "refresh"],
+    ["microsoft", `${saveMicrosoftLabel}…`, "oneDrive"],
+    ["google", "Save to Google Drive…", "googleDrive"],
+    ["excel-sync", "Sync Excel workbook", "excel"],
   ],
   [
     ["backup", "Save a copy of this job", "backup"],

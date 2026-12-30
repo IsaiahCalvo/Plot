@@ -5,6 +5,7 @@
 .xpdf .home-dialog-message { margin: 2px 0 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .xpdf .home-dialog-body { display: flex; flex-direction: column; gap: 18px; padding: 16px 18px; }
 .xpdf-head-icon { display: inline-flex; flex: none; align-items: center; justify-content: center; width: 32px; height: 32px; border-radius: 8px; background: var(--accent-wash); color: var(--accent); }
+.xpdf-head-icon:has([data-logo]) { background: var(--fill); color: var(--ink-body); }
 .xpdf-section { display: flex; flex-direction: column; gap: 8px; }
 .xpdf-label { color: var(--ink-body); font-size: 12px; font-weight: 600; }
 .xpdf .p-seg-btn { height: 34px; min-height: 34px; }
