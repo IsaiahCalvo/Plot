@@ -55,6 +55,10 @@ export type LookedMarkup = Omit<KvjobMarkup, "shape"> & {
   readonly groupId?: string; readonly locked?: boolean;
   /** Survey says it is as Plot, or the walk, sent it. */
   readonly untouched?: boolean;
+  /** How it looks in Survey, in a few letters, when the field changed it. */
+  readonly print?: string;
+  /** Which of Survey's looks was taken here last. */
+  readonly taken?: { readonly said: string; readonly at: string };
   /** The walk's own id for a mark that reached Survey from the walk and not from this job. */
   readonly walkMarkId?: string;
   /** A mark on words in Survey: highlight, underline, strikeout or squiggly. */

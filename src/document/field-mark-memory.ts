@@ -1,3 +1,4 @@
+import { LAYER_FIELD_MARKS, LAYER_PICTURES } from "./layers.ts";
 import { geomBox, type Shape } from "./shapes.ts";
 import type { Sheet } from "./sheet.ts";
 
@@ -6,7 +7,8 @@ import type { Sheet } from "./sheet.ts";
  * kept and no longer among the Sheet's Shapes was deleted by the designer, so the same file sent again doesn't bring
  * it back. How it looked is kept too: a red line drawn anew in the field since then is news.
  */
-export type FieldMarkSeen = { readonly box: readonly [number, number, number, number]; readonly color: string; readonly text?: string; readonly look?: string };
+export type FieldMarkSeen = { /** The look Survey said, once it is taken here, and when its file was made. */ readonly taken?: FieldMarkTaken; readonly box: readonly [number, number, number, number]; readonly color: string; readonly text?: string; readonly look?: string };
+export type FieldMarkTaken = { readonly said: string; readonly at: string };
 export type FieldMarksSeen = Readonly<Record<string, FieldMarkSeen>>;
 
 const round = (value: number): number => Math.round(value * 1000) / 1000;
@@ -38,15 +40,28 @@ function seenAs(shape: Shape): FieldMarkSeen {
 }
 
 /** The Sheet with these marks remembered, over how they looked before. */
-export function withFieldMarksSeen(sheet: Sheet, shapes: readonly Shape[]): Sheet {
-  return { ...sheet, fieldMarks: { ...sheet.fieldMarks, ...Object.fromEntries(shapes.map((shape) => [shape.id, seenAs(shape)])) } };
+export function withFieldMarksSeen(sheet: Sheet, shapes: readonly Shape[], taken?: Readonly<Record<string, FieldMarkTaken>>): Sheet {
+  return { ...sheet, fieldMarks: { ...sheet.fieldMarks, ...Object.fromEntries(shapes.map((shape) => {
+    const said = taken?.[shape.id] ?? markTaken(sheet, shape.id);
+    return [shape.id, { ...seenAs(shape), ...(said ? { taken: said } : {}) }];
+  })) } };
 }
+
+/** What Survey said of this mark when it was last taken here. The next send tells Survey, so what the designer changed after that is the newer one there (KAL-1055). */
+export const markTaken = (sheet: Sheet, id: string): FieldMarkTaken | undefined => (sheet.fieldMarks && Object.hasOwn(sheet.fieldMarks, id) ? sheet.fieldMarks[id]!.taken : undefined);
 
 /** The Sheet without these: the field deleted them itself, so one that comes again was put back there. */
 export function withoutFieldMarksSeen(sheet: Sheet, ids: readonly string[]): Sheet {
   if (!sheet.fieldMarks || !ids.some((id) => Object.hasOwn(sheet.fieldMarks!, id))) return sheet;
   return { ...sheet, fieldMarks: Object.fromEntries(Object.entries(sheet.fieldMarks).filter(([id]) => !ids.includes(id))) };
 }
+
+/** A picture placed on the plan in the field. It sits on the Pictures Layer, beside the ones the designer placed. */
+export const isFieldPicture = (sheet: Sheet, shape: Shape): shape is Shape & { readonly geom: Extract<Shape["geom"], { kind: "image" }> } =>
+  shape.geom.kind === "image" && shape.layerId === LAYER_PICTURES && Boolean(sheet.fieldMarks && Object.hasOwn(sheet.fieldMarks, shape.id));
+
+/** Whether another app drew this Shape: a red line, or a picture placed there. */
+export const cameAsMark = (sheet: Sheet, shape: Shape): boolean => shape.layerId === LAYER_FIELD_MARKS || isFieldPicture(sheet, shape);
 
 /** Whether the designer deleted this mark here. */
 export const markDeletedHere = (sheet: Sheet, id: string): boolean => Boolean(sheet.fieldMarks && Object.hasOwn(sheet.fieldMarks, id)) && !sheet.shapes.some((shape) => shape.id === id);
@@ -75,12 +90,17 @@ export function wholeMarkDeletedHere(sheet: Sheet, id: string): boolean {
   return Object.keys(sheet.fieldMarks ?? {}).some(its) && !sheet.shapes.some((shape) => its(shape.id));
 }
 
+function parseTaken(raw: unknown): { readonly taken?: FieldMarkTaken } {
+  const { said, at } = (raw ?? {}) as Partial<Record<keyof FieldMarkTaken, unknown>>;
+  return typeof said === "string" && said && typeof at === "string" && at ? { taken: { said, at } } : {};
+}
+
 export function parseFieldMarksSeen(raw: unknown): { readonly fieldMarks?: FieldMarksSeen } {
   if (typeof raw !== "object" || raw === null || Array.isArray(raw)) return {};
   const kept = Object.entries(raw).flatMap(([id, one]): [string, FieldMarkSeen][] => {
-    const { box, color, text, look } = (one ?? {}) as Partial<Record<keyof FieldMarkSeen, unknown>>;
+    const { box, color, text, look, taken } = (one ?? {}) as Partial<Record<keyof FieldMarkSeen, unknown>>;
     if (!Array.isArray(box) || box.length !== 4 || !box.every(Number.isFinite) || typeof color !== "string") return [];
-    return [[id, { box: box as unknown as FieldMarkSeen["box"], color, ...(typeof text === "string" && text ? { text } : {}), ...(typeof look === "string" && look ? { look } : {}) }]];
+    return [[id, { box: box as unknown as FieldMarkSeen["box"], color, ...(typeof text === "string" && text ? { text } : {}), ...(typeof look === "string" && look ? { look } : {}), ...parseTaken(taken) }]];
   });
   return kept.length ? { fieldMarks: Object.fromEntries(kept) } : {};
 }

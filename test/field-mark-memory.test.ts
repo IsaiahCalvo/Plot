@@ -3,7 +3,9 @@ import { acceptActions, fieldSuggestions, type FieldPackage } from "../src/docum
 import { markChangedHere } from "../src/document/field-mark-memory.ts";
 import { applyActionsInOneSync, applyAction, createProject, parsePlot, serializePlot, type PlotDocument } from "../src/document/model.ts";
 import { allSheets, drawingNumber } from "../src/document/sheet.ts";
-import { kvjobPackage } from "../src/document/kvjob.ts";
+import { kvjobPackage, withoutSentMarks } from "../src/document/kvjob.ts";
+import { LAYER_PICTURES } from "../src/document/layers.ts";
+import type { Shape } from "../src/document/shapes.ts";
 import { landed, walkOf } from "./walk-kit.ts";
 
 const page = (document: PlotDocument) => allSheets(document).find((sheet) => drawingNumber(sheet.id) === "B01")!;
@@ -168,5 +170,63 @@ describe("a red line on its way back to the field (KAL-1055)", async () => {
     const job = take(start, from(start, [wide]));
     const out = kvjobPackage(job, allSheets(job).map((sheet) => ({ title: `${drawingNumber(sheet.id)} Plan`, widthPt: 1224, heightPt: 792 })), "2026-12-30T00:00:00.000Z");
     expect((out.annotations as readonly { readonly style?: { readonly width?: number } }[]).find((mark) => mark.style)!.style!.width).toBeCloseTo(3, 2);
+  });
+});
+
+describe("a mark the crew changed, taken here and changed here again (KAL-1055)", async () => {
+  const start = (await landed(createProject({ name: "Again" }), await walkOf({ nodes: [{ id: "c1", tag: "C1", x: 0.2, y: 0.3 }] }))).document;
+  const at = "2026-12-30T12:00:00.000Z";
+  const crews = { ...line, color: "#00aa00", print: "crews-look" };
+  const sent = (document: PlotDocument) => kvjobPackage(document, allSheets(document).map((sheet) => ({ title: `${drawingNumber(sheet.id)} Plan`, widthPt: 1224, heightPt: 792 })), at).annotations.filter((one: any) => one.shape === "line") as any[];
+  const first = take(start, from(start, [line]));
+
+  it("tells Survey which look it took, and still does after the designer's own change and a save", () => {
+    expect(sent(first)[0].taken).toBeUndefined();
+    const id = page(first).shapes[0]!.id;
+    const taken = take(first, from(first, [{ ...crews, id }], { exportedAt: at }));
+    expect(page(taken).shapes[0]!.stroke.color).toBe("#00aa00");
+    expect(sent(taken)[0].taken).toEqual({ said: "crews-look", at });
+    const moved = parsePlot(serializePlot(applyAction({ document: taken, action: { type: "moveShapes", sheetId: page(taken).id, shapeIds: [id], dxIn: 1, dyIn: 0 } })));
+    expect(sent(moved)[0]).toMatchObject({ changedHere: true, taken: { said: "crews-look", at } });
+  });
+
+  it("tells it for a mark the crew drew too, and not when the file doesn't say its look or its time", () => {
+    expect(sent(take(start, from(start, [crews], { exportedAt: at })))[0].taken).toEqual({ said: "crews-look", at });
+    expect(sent(take(start, from(start, [crews])))[0].taken).toBeUndefined();
+    expect(sent(take(start, from(start, [line], { exportedAt: at })))[0].taken).toBeUndefined();
+  });
+});
+
+describe("a picture the walk placed on a plan (KAL-1055)", async () => {
+  const start = (await landed(createProject({ name: "Picture" }), await walkOf({ nodes: [{ id: "c1", tag: "C1", x: 0.2, y: 0.3 }] }))).document;
+  const bytesBase64 = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==";
+  const picture = (id: string, turnDeg = 0) => ({ id, layerId: LAYER_PICTURES, stroke: { weightIn: 0.02, dash: [], color: "#d32f2f", opacity: 0.5 }, geom: { kind: "image", a: { xIn: 4, yIn: 3 }, b: { xIn: 6, yIn: 4 }, mimeType: "image/png", bytesBase64, widthPx: 40, heightPx: 20 }, ...(turnDeg ? { turnDeg } : {}) }) as Shape;
+  const placed = applyAction({ document: start, action: { type: "addFieldMarks", sheetId: page(start).id, shapes: [picture("walks", 30)] } });
+  // The designer's own picture is nobody's mark.
+  const job: PlotDocument = { ...placed, sections: placed.sections.map((section) => ({ ...section, sheets: section.sheets.map((sheet) => (sheet.id === page(placed).id ? { ...sheet, shapes: [...sheet.shapes, picture("designers")] } : sheet)) })) };
+  const sent = (document: PlotDocument) => kvjobPackage(document, allSheets(document).map((sheet) => ({ title: `${drawingNumber(sheet.id)} Plan`, widthPt: 1224, heightPt: 792 })), "2026-12-30T00:00:00.000Z").annotations.filter((one: any) => one.shape === "image") as any[];
+
+  it("goes out as a picture anyone can move, and is not printed on the page as well", () => {
+    const [mark, ...more] = sent(job);
+    expect(more).toEqual([]);
+    expect(mark).toMatchObject({ id: "walks", image: { src: `data:image/png;base64,${bytesBase64}`, width: 40, height: 20 }, style: { opacity: 0.5 } });
+    expect(mark.points).toHaveLength(4);
+    expect(page(withoutSentMarks(job)).shapes.map((shape) => shape.id)).toEqual(["designers"]);
+  });
+
+  it("is offered when the crew moved, faded or deleted it, and not when it is where it was", () => {
+    const [mark] = sent(job);
+    const { image: _bytes, ...back } = mark;
+    expect(kinds(job, from(job, [back]))).toEqual([]);
+    expect(kinds(job, from(job, [{ ...back, untouched: true, points: back.points.map((point: any) => ({ ...point, x: point.x + 0.1 })) }]))).toEqual([]);
+    const moved = { ...back, points: back.points.map((point: any) => ({ ...point, x: point.x + 0.1 })), style: { opacity: 1 } };
+    const taken = page(take(job, from(job, [moved]))).shapes.find((shape) => shape.id === "walks")!;
+    expect(taken.turnDeg).toBeCloseTo(30, 3);
+    expect(taken.stroke.opacity).toBeUndefined();
+    expect(taken.geom).toMatchObject({ kind: "image", bytesBase64 });
+    expect(kinds(take(job, from(job, [moved])), from(job, [moved]))).toEqual([]);
+    const gone = from(job, [], { inspectedMarkups: [{ pageId: "B01", id: "walks" }, { pageId: "B01", id: "designers" }] });
+    expect(fieldSuggestions(job, gone).suggestions.map((one) => one.words)).toEqual(["Delete picture on B01"]);
+    expect(page(take(job, gone)).shapes.map((shape) => shape.id)).toEqual(["designers"]);
   });
 });

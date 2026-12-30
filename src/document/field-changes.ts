@@ -12,13 +12,13 @@ import { boldWidthIn, shapeTextHeightIn, SHAPE_TEXT_PAD_X_IN, SHAPE_TEXT_PT } fr
 import { locationOf, typicalOf } from "./set-schedules/table.ts";
 import { typicalName } from "./typical-checklist.ts";
 import { typicalCode, type Typical } from "./typicals.ts";
-import { defaultHeads, type Shape } from "./shapes.ts";
+import { boxTurnCorners, defaultHeads, type Shape } from "./shapes.ts";
 import { allSheets, drawingNumber, holdsDevices, type Sheet } from "./sheet.ts";
 import { paperToPlan, planToPaper, sheetViewports } from "./viewports.ts";
 import { underlayToViewport, viewportToUnderlay } from "./scale.ts";
 import { collectMedia, mediaWords, newMedia, walkPhoto, type WalkMedia } from "./walk-media.ts";
-import { sameMarkDeletedHere, wholeMarkDeletedHere } from "./field-mark-memory.ts";
-import { type LookedMarkup, markKind, markLook, measureShapes, restyled, rewordedLook } from "./walk-mark-look.ts";
+import { cameAsMark, type FieldMarkTaken, isFieldPicture, sameMarkDeletedHere, wholeMarkDeletedHere } from "./field-mark-memory.ts";
+import { type LookedMarkup, markKind, markLook, measureShapes, restyled, rewordedLook, turnedBox } from "./walk-mark-look.ts";
 import { blockForItem, categoryForLibrary, categoryChanges, categoryMatch, plainBlockOf, plainBlocks, plainName, typicalForItem, libraryWords, type CameAgain, type SuiteLibrary } from "./suite-category.ts";
 import { closetKeyOf, gearClosetName, modelClosetText, type WallFieldHost } from "./wall-fields/closets.ts";
 import { distinctWalkSuiteId, shownSpot, walkPageKey } from "./walk-page.ts";
@@ -82,7 +82,7 @@ export type FieldChoice = {
 export type FieldPicks = Readonly<Record<string, string>>;
 
 export type FieldSuggestion = { readonly n: number; readonly words: string; readonly tag?: string; readonly sheet?: string;
-  /** What Survey said, for the Device to remember once it is taken. */ readonly taken?: FieldTaken } & (
+  /** What Survey said, for the Device to remember once it is taken. */ readonly taken?: FieldTaken; /** The same for a red line. */ readonly markTaken?: FieldMarkTaken } & (
   | { readonly kind: "move"; readonly deviceId: string; readonly sheetId: string; readonly dxIn: number; readonly dyIn: number; readonly fromSheetId?: string; readonly at?: { readonly xIn: number; readonly yIn: number } }
   | { readonly kind: "tag"; readonly deviceId: string; readonly newTag: string }
   | { readonly kind: "description"; readonly deviceId: string; readonly newDescription: string; readonly evidence?: FieldEvidence }
@@ -321,6 +321,23 @@ export function markupShape(sheet: Sheet, page: InPage, mark: KvjobMarkup, id: s
     default:
       return null;
   }
+}
+
+/** The picture where the field left it, and as see-through. Null when nothing you can see changed. */
+function movedPicture(picture: Shape & { readonly geom: Extract<Shape["geom"], { kind: "image" }> }, mark: LookedMarkup, where: OnSheet): Shape | null {
+  const corners = Array.isArray(mark.points) && mark.points.length === 4 && mark.points.every(isFraction) ? mark.points.map(where.toPlan) : [];
+  const box = turnedBox(corners);
+  if (!box) return null;
+  const { opacity: was = 1, ...line } = picture.stroke;
+  const opacity = typeof mark.style?.opacity === "number" ? Math.min(1, Math.max(0, mark.style.opacity)) : was;
+  const within = inPerPt(where) / 2;
+  const stays = boxTurnCorners(picture).every((corner, index) => Math.hypot(corner.xIn - corners[index]!.xIn, corner.yIn - corners[index]!.yIn) <= within);
+  if (stays && Math.abs(opacity - was) < 0.005) return null;
+  const { turnDeg: _turn, ...rest } = picture;
+  return {
+    ...(stays ? picture : { ...rest, geom: { ...picture.geom, a: box.a, b: box.b }, ...(box.deg ? { turnDeg: box.deg } : {}) }),
+    stroke: { ...line, ...(opacity < 1 ? { opacity } : {}) },
+  };
 }
 
 /** What one of the page's points is on the Sheet, or on the plan in a Viewport. */
@@ -684,10 +701,12 @@ export function fieldSuggestions(
   for (const raw of pkg.annotations ?? []) {
     const mark = raw as KvjobMarkup;
     if (mark?.kind !== "markup") continue;
+    const print = clean((mark as LookedMarkup).print);
+    const offer = (one: Unnumbered) => push(print && sentAt ? { ...one, markTaken: { said: print, at: sentAt } } : one);
     const page = pages.get(clean(mark.pageId));
     const where = page ? onSheet(sheets, page, pkg.sourceApp, turns) : undefined;
     const sheet = where?.sheet;
-    const existing = sheet?.shapes.find((one) => one.layerId === LAYER_FIELD_MARKS && (one.id === clean(mark.id) || one.id === fieldMarkId(mark)));
+    const existing = sheet?.shapes.find((one) => cameAsMark(sheet, one) && (one.id === clean(mark.id) || one.id === fieldMarkId(mark)));
     const id = existing?.id ?? fieldMarkId(mark);
     const key = JSON.stringify([sheet?.id, id]);
     // A box drawn at an angle keeps its corners as a Polygon.
@@ -697,6 +716,11 @@ export function fieldSuggestions(
     presentMarks.add(presentKey);
     // A Hyperlink never comes back from Survey as a red line, so a file says nothing new about one.
     if (existing?.link && (mark.shape as string) === "link") continue;
+    if (existing && sheet && isFieldPicture(sheet, existing)) {
+      const moved = pkg.sourceApp === "survey" && !(mark as LookedMarkup).untouched ? movedPicture(existing, mark as LookedMarkup, where!) : null;
+      if (moved) offer({ kind: "redline-update", sheetId: sheet.id, shape: moved, sheet: drawingNumber(sheet.id), words: `Edit picture on ${drawingNumber(sheet.id)}` });
+      continue;
+    }
     if (!sheet || !shape) { notes.push(`A ${mark.shape ?? "mark"} on ${pageName(page, clean(mark.pageId)) || "no page"} can't be drawn in Plot, so it is left out.`); continue; }
     if (seenMarks.has(key)) continue;
     seenMarks.add(key);
@@ -714,20 +738,20 @@ export function fieldSuggestions(
       const styled = restyled(existing, mark as LookedMarkup, inPerPt(where!), looked);
       if ((mark as LookedMarkup).wordMark) {
         const { color } = shape.stroke;
-        if (recolored) push({ kind: "redline-update", sheetId: sheet.id, shape: { ...existing, stroke: { ...existing.stroke, color }, ...(existing.fill && existing.fill.kind !== "none" ? { fill: { ...existing.fill, color } } : {}) }, sheet: drawingNumber(sheet.id), words: `Edit red line on ${drawingNumber(sheet.id)}: ${(mark as LookedMarkup).wordMark}, its color` });
+        if (recolored) offer({ kind: "redline-update", sheetId: sheet.id, shape: { ...existing, stroke: { ...existing.stroke, color }, ...(existing.fill && existing.fill.kind !== "none" ? { fill: { ...existing.fill, color } } : {}) }, sheet: drawingNumber(sheet.id), words: `Edit red line on ${drawingNumber(sheet.id)}: ${(mark as LookedMarkup).wordMark}, its color` });
         continue;
       }
       const sized = looked.geom;
       const reworded = rewordedLook(existing, looked, inPerPt(where!));
       if (reworded) {
-        push({ kind: "redline-update", sheetId: sheet.id, shape: reworded, sheet: drawingNumber(sheet.id), words: `Edit red line on ${drawingNumber(sheet.id)}: ${mark.shape}, its look` });
+        offer({ kind: "redline-update", sheetId: sheet.id, shape: reworded, sheet: drawingNumber(sheet.id), words: `Edit red line on ${drawingNumber(sheet.id)}: ${mark.shape}, its look` });
         continue;
       }
       // A Text box with nothing drawn round it is kept closer to its words here, so its corner is a point or two off the field's.
       const wordsStay = existing.geom.kind === "text" && sized.kind === "text" && existing.geom.text === sized.text && (existing.turnDeg ?? 0) === (looked.turnDeg ?? 0)
         && Math.hypot(existing.geom.origin.xIn - sized.origin.xIn, existing.geom.origin.yIn - sized.origin.yIn) <= 2 * inPerPt(where!);
       if (before && after && !recolored && (wordsStay || sameMarkup(before.geom, after.geom))) {
-        if (styled) push({ kind: "redline-update", sheetId: sheet.id, shape: styled, sheet: drawingNumber(sheet.id), words: `Edit red line on ${drawingNumber(sheet.id)}: ${mark.shape}, its line or Fill` });
+        if (styled) offer({ kind: "redline-update", sheetId: sheet.id, shape: styled, sheet: drawingNumber(sheet.id), words: `Edit red line on ${drawingNumber(sheet.id)}: ${mark.shape}, its line or Fill` });
         continue;
       }
       let geom = shape.geom;
@@ -745,7 +769,7 @@ export function fieldSuggestions(
       const updated = { ...(styled ?? existing), geom, stroke: { ...(styled ?? existing).stroke, color: recolored && !(ink && geom.kind === "text") ? shape.stroke.color : existing.stroke.color } };
       const number = sheet.shapes.find((one) => one.id === `${existing.id}:reading`);
       const reading = number && measureShapes(updated, mark as LookedMarkup, inPerPt(where!))[1];
-      push({ kind: "redline-update", sheetId: sheet.id, shape: updated, ...(reading ? { reading: { ...number, geom: reading.geom } } : {}), sheet: drawingNumber(sheet.id), words: `Edit red line on ${drawingNumber(sheet.id)}: ${mark.shape}` });
+      offer({ kind: "redline-update", sheetId: sheet.id, shape: updated, ...(reading ? { reading: { ...number, geom: reading.geom } } : {}), sheet: drawingNumber(sheet.id), words: `Edit red line on ${drawingNumber(sheet.id)}: ${mark.shape}` });
       continue;
     }
     // A length the walk measured is a Dimension here, and Plot prints it on the page instead of sending it as a mark.
@@ -755,7 +779,7 @@ export function fieldSuggestions(
       if ((mark as LookedMarkup).untouched || sameEnds(measured.geom, shape.geom)) continue;
       const [now] = measureShapes({ ...shape, id: measured.id }, mark as LookedMarkup, inPerPt(where!));
       if (now?.geom.kind !== "dimension") continue;
-      push({ kind: "redline-update", sheetId: sheet.id, shape: { ...measured, geom: { ...measured.geom, a: now.geom.a, b: now.geom.b, words: now.geom.words } }, sheet: drawingNumber(sheet.id), words: `Edit red line on ${drawingNumber(sheet.id)}: length, now ${now.geom.words}` });
+      offer({ kind: "redline-update", sheetId: sheet.id, shape: { ...measured, geom: { ...measured.geom, a: now.geom.a, b: now.geom.b, words: now.geom.words } }, sheet: drawingNumber(sheet.id), words: `Edit red line on ${drawingNumber(sheet.id)}: length, now ${now.geom.words}` });
       continue;
     }
     const who = clean(mark.author);
@@ -766,7 +790,7 @@ export function fieldSuggestions(
     const { untouched, walkMarkId } = mark as LookedMarkup;
     if (untouched && wholeMarkDeletedHere(sheet, clean(walkMarkId) ? `field-mark-${clean(walkMarkId)}` : id)) continue;
     const said = clean(mark.text) || (drawn.geom.kind === "dimension" || reading ? clean((mark as LookedMarkup).reading) : "");
-    push({ kind: "redline", sheetId: sheet.id, shape: drawn, ...(reading ? { reading } : {}), sheet: drawingNumber(sheet.id), words: `Red line on ${drawingNumber(sheet.id)}: ${mark.shape}${said ? ` "${said}"` : ""}${who ? ` by ${who}` : ""}` });
+    offer({ kind: "redline", sheetId: sheet.id, shape: drawn, ...(reading ? { reading } : {}), sheet: drawingNumber(sheet.id), words: `Red line on ${drawingNumber(sheet.id)}: ${mark.shape}${said ? ` "${said}"` : ""}${who ? ` by ${who}` : ""}` });
   }
   if (pkg.sourceApp === "survey" && pkg.job?.suiteJobId === document.project.id && Array.isArray(pkg.annotations) && Array.isArray(pkg.inspectedMarkups)) {
     for (const inspected of pkg.inspectedMarkups) {
@@ -775,11 +799,12 @@ export function fieldSuggestions(
       if (!pageId || !id || presentMarks.has(JSON.stringify([pageId, id]))) continue;
       const page = pages.get(pageId);
       const sheet = page ? sheetOfPage(sheets, page, pkg.sourceApp) : undefined;
-      if (!sheet?.shapes.some((shape) => shape.id === id && shape.layerId === LAYER_FIELD_MARKS && !shape.link)) continue;
+      if (!sheet?.shapes.some((shape) => shape.id === id && cameAsMark(sheet, shape) && !shape.link)) continue;
       const key = JSON.stringify([sheet.id, id]);
       if (seenMarks.has(key)) continue;
       seenMarks.add(key);
-      push({ kind: "redline-remove", sheetId: sheet.id, shapeId: id, sheet: drawingNumber(sheet.id), words: `Delete red line on ${drawingNumber(sheet.id)}` });
+      const what = sheet.shapes.some((shape) => shape.id === id && isFieldPicture(sheet, shape)) ? "picture" : "red line";
+      push({ kind: "redline-remove", sheetId: sheet.id, shapeId: id, sheet: drawingNumber(sheet.id), words: `Delete ${what} on ${drawingNumber(sheet.id)}` });
     }
   }
   return { suggestions: out, notes, choices, noBlock, renamed: kinds.renamed };
@@ -964,6 +989,7 @@ export function acceptActions(document: PlotDocument, accepted: readonly FieldSu
   const adds: PlotAction[] = [];
   const removes: PlotAction[] = [];
   const marks = new Map<string, Shape[]>();
+  const marksTaken: Record<string, FieldMarkTaken> = {};
   for (const s of accepted) {
     if (s.kind === "ambiguous") {
       throw new Error(`${s.words}.`);
@@ -1007,11 +1033,12 @@ export function acceptActions(document: PlotDocument, accepted: readonly FieldSu
     } else if (s.kind === "photos") {
       fieldEdits.push({ type: "keepJobItemData", key: s.deviceId, ...withMedia(s.attachments) });
     } else if (s.kind === "redline-update") {
-      for (const shape of s.reading ? [s.shape, s.reading] : [s.shape]) fieldEdits.push({ type: "updateFieldMark", sheetId: s.sheetId, shape });
+      for (const shape of s.reading ? [s.shape, s.reading] : [s.shape]) fieldEdits.push({ type: "updateFieldMark", sheetId: s.sheetId, shape, ...(s.markTaken ? { taken: { [shape.id]: s.markTaken } } : {}) });
     } else if (s.kind === "redline-remove") {
       fieldEdits.push({ type: "deleteShapes", sheetId: s.sheetId, shapeIds: [s.shapeId], byField: true });
     } else {
       marks.set(s.sheetId, [...(marks.get(s.sheetId) ?? []), s.shape, ...("reading" in s && s.reading ? [s.reading] : [])]);
+      if (s.markTaken) marksTaken[s.shape.id] = s.markTaken;
     }
   }
   // Deletes go first: a Tag they free may be one the field gave another Device. The others keep their Tags.
@@ -1035,7 +1062,7 @@ export function acceptActions(document: PlotDocument, accepted: readonly FieldSu
       taken.add(shape.id);
       return true;
     });
-    if (fresh.length) actions.push({ type: "addFieldMarks", sheetId, shapes: fresh });
+    if (fresh.length) actions.push({ type: "addFieldMarks", sheetId, shapes: fresh, ...(fresh.some((shape) => marksTaken[shape.id]) ? { taken: marksTaken } : {}) });
   }
   return actions;
 }

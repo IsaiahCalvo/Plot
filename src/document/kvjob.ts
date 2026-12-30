@@ -3,13 +3,13 @@ import { PDFDocument } from "pdf-lib";
 import { deviceSuiteId, isJobMediaPath, findBlock, findCategory, type Device, type FieldEvidence, type FieldTaken, type JobAttachment } from "./device.ts";
 import type { KvjobMarkup } from "./field-changes.ts";
 import { deviceInkLayer, isLayerHidden, LAYER_FIELD_MARKS, LAYER_VIEW_CONES } from "./layers.ts";
-import { shapeTurnDeg, type Shape } from "./shapes.ts";
+import { boxTurnCorners, shapeTurnDeg, type Point, type Shape } from "./shapes.ts";
 import { isWords } from "./cloud-border.ts";
 import { withLockedCopies, withSheets } from "./recipes/page-state.ts";
 import { decodeUnderlayBytes, pageAsItCame } from "./underlay.ts";
 import { floorAreaAt } from "./floor-areas.ts";
 import { floorLabel } from "./floor-label.ts";
-import { markChangedHere } from "./field-mark-memory.ts";
+import { isFieldPicture, markChangedHere, markTaken } from "./field-mark-memory.ts";
 import { sharedFloor } from "./walk-places.ts";
 import type { PlotDocument } from "./model.ts";
 import { copyPageKeepingLayers } from "./pdf-plan-layers.ts";
@@ -77,7 +77,7 @@ export type KvjobItem = FieldEvidence & {
   readonly mediaIds: readonly string[];
   readonly source: { readonly app: "plot"; readonly nativeId: string; readonly version: 1 };
 };
-export type KvjobAnnotation = (Omit<KvjobMarkup, "shape"> & Pick<LookedMarkup, "shape" | "style" | "rings" | "box" | "link" | "note" | "subject" | "groupId" | "locked"> & { readonly changedHere?: true }) | { readonly tag: string; readonly typeName: string; readonly pageId: string; readonly position: { readonly x: number; readonly y: number }; readonly source: { readonly app: "plot"; readonly nativeId: string } };
+export type KvjobAnnotation = (Omit<KvjobMarkup, "shape"> & Pick<LookedMarkup, "shape" | "style" | "rings" | "box" | "link" | "note" | "subject" | "groupId" | "locked" | "taken"> & { readonly changedHere?: true }) | { readonly tag: string; readonly typeName: string; readonly pageId: string; readonly position: { readonly x: number; readonly y: number }; readonly source: { readonly app: "plot"; readonly nativeId: string } };
 export type KvjobLibraryEntry = { readonly entryId: string; readonly kind: "category" | "categoryType"; readonly name: string; readonly parentEntryId?: string; readonly scope: "mine" };
 type KvjobMedia = Omit<JobAttachment, "bytesBase64"> & { readonly suiteId: string };
 export type KvjobPackage = {
@@ -206,7 +206,11 @@ export function kvjobPackage(document: PlotDocument, printed: readonly { readonl
     const page = pages[index]!;
     const view = sheetViewports(sheet)[0]!;
     for (const shape of sheet.shapes) {
-      const geometry = goesOutAsMark(shape) ? markupGeometry(shape.geom) : undefined;
+      if (isFieldPicture(sheet, shape)) {
+        annotations.push(pictureOut(sheet, shape, page.pageId, (points) => points.map((point) => pageFraction(planToPaper(view, point), page.widthPt, page.heightPt)), groupOf.get(shape.id)));
+        continue;
+      }
+      const geometry = goesOutAsMark(sheet, shape) ? markupGeometry(shape.geom) : undefined;
       if (!geometry) continue;
       const [from, to] = [{ xIn: 0, yIn: 0 }, { xIn: 1, yIn: 0 }].map((point) => planToPaper(view, point));
       const look = lookOf(shape, Math.hypot(to!.xIn - from!.xIn, to!.yIn - from!.yIn) * PT_PER_IN * printedPerPaper(page.widthPt, page.heightPt));
@@ -230,6 +234,8 @@ export function kvjobPackage(document: PlotDocument, printed: readonly { readonl
         ...(groupOf.has(shape.id) ? { groupId: groupOf.get(shape.id)! } : {}), ...(shape.locked ? { locked: true } : {}),
         // Survey keeps its own drawing of a red line until this says the designer changed it.
         ...(markChangedHere(sheet, shape) ? { changedHere: true } : {}),
+        // And which look of the field's was taken here, so what the designer changed after that is the newer one there.
+        ...(markTaken(sheet, shape.id) ? { taken: markTaken(sheet, shape.id) } : {}),
         text: geometry.text, color: words?.ink ?? shape.stroke.color, ...(look ? { style: { ...look, ...(linked ? { link: linkStyleOf(shape) } : {}), ...(bend ? { midpoint: onPaper([bend])[0]! } : {}) } } : {}),
         ...(holes.length ? { rings: [geometry.points, ...holes].map(onPaper) } : {}),
         ...(look?.fontSize && words ? { box: onPaper([words.origin, { xIn: words.origin.xIn + words.widthIn, yIn: words.origin.yIn }, { xIn: words.origin.xIn + words.widthIn, yIn: words.origin.yIn + words.heightIn }, { xIn: words.origin.xIn, yIn: words.origin.yIn + words.heightIn }]) } : {}),
@@ -332,11 +338,24 @@ function linkOut(shape: Shape, pageOf: (sheetId: string) => { readonly pageId: s
   return { kind: "area", pageId: page.pageId, rect: { x: from.x, y: from.y, width: to.x - from.x, height: to.y - from.y } };
 }
 
+/** A picture the field placed, as it came: its four corners from the top left round, and its bytes (KAL-1055). */
+function pictureOut(sheet: Sheet, shape: Shape & { readonly geom: Extract<Shape["geom"], { kind: "image" }> }, pageId: string, onPaper: (points: readonly Point[]) => { x: number; y: number }[], groupId: string | undefined): KvjobMarkup {
+  const { mimeType, bytesBase64, widthPx, heightPx } = shape.geom;
+  const taken = markTaken(sheet, shape.id);
+  return {
+    kind: "markup", id: shape.id, pageId, shape: "image", points: onPaper(boxTurnCorners(shape)),
+    image: { src: `data:${mimeType};base64,${bytesBase64}`, width: widthPx, height: heightPx },
+    ...(shape.note ? { note: shape.note } : {}), ...(shape.subject ? { subject: shape.subject } : {}), ...(groupId ? { groupId } : {}), ...(shape.locked ? { locked: true } : {}),
+    ...(markChangedHere(sheet, shape) ? { changedHere: true } : {}), ...(taken ? { taken } : {}), style: { opacity: shape.stroke.opacity ?? 1 },
+  } as LookedMarkup as KvjobMarkup;
+}
+
 /**
  * Whether a Field mark goes out as a mark of its own. A Dimension's number, a Note's picture and words turned in Plot
  * are drawn whole only by Plot, so they stay on the page's picture.
  */
-function goesOutAsMark(shape: Shape): boolean {
+function goesOutAsMark(sheet: Sheet, shape: Shape): boolean {
+  if (isFieldPicture(sheet, shape)) return true;
   if (shape.layerId !== LAYER_FIELD_MARKS || shape.sticky || shape.geom.kind === "dimension") return false;
   return markupGeometry(shape.geom) !== undefined && !(isWords(shape) && shapeTurnDeg(shape) !== 0);
 }
@@ -344,7 +363,7 @@ function goesOutAsMark(shape: Shape): boolean {
 /** The job to print a job file's pages from: Survey draws the marks the file sends, so on the page too each showed twice (#1048). */
 export function withoutSentMarks(document: PlotDocument): PlotDocument {
   const strip = (one: PlotDocument): PlotDocument => withSheets(one, (sheet) => {
-    const shapes = sheet.shapes.filter((shape) => !goesOutAsMark(shape));
+    const shapes = sheet.shapes.filter((shape) => !goesOutAsMark(sheet, shape));
     return shapes.length === sheet.shapes.length ? sheet : { ...sheet, shapes };
   });
   return withLockedCopies(strip(document), strip);
