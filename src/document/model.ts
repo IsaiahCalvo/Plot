@@ -1055,6 +1055,8 @@ export type PlotAction =
       readonly batch?: readonly { readonly deviceId: string; readonly value: string }[];
     }
   | { readonly type: "keepJobItemData"; readonly key: string; readonly bySuite?: boolean; readonly evidence?: FieldEvidence; readonly description?: string; readonly attachments?: readonly JobAttachment[];
+      /** Media ids the walk took off the Device. A Photo field that still shows one of them is cleared. */
+      readonly takeOff?: readonly string[];
       /** A walk photo for the Device's Photo field, kept only when the Device has none yet (#810). */
       readonly photo?: { readonly mimeType: string; readonly bytesBase64: string; readonly widthPx: number; readonly heightPx: number; readonly source?: string; readonly note?: string } }
   /** Swap the Block (the camera or door model) of many Devices in one step: a pick, or every one in the job. */
@@ -4827,15 +4829,21 @@ function applyActionCore(input: {
       }
     }
     case "keepJobItemData": {
+      const gone = new Set(action.takeOff ?? []);
+      let photos = document.photos;
       const devices = document.devices.map((device) => {
         if ((action.bySuite ? deviceSuiteId(device) : device.id) !== action.key) return device;
+        const shown = gone.size ? photoOf(document, device.id) : null;
+        // One he wrote his own note on stays in the Photo field.
+        if (shown && device.jobAttachments?.some((entry) => gone.has(entry.mediaId) && entry.bytesBase64 === shown.image.bytesBase64 && cleanNote(entry.caption) === shown.note)) photos = withPhoto(photos, device.id, null);
         return {
           ...device,
+          ...(gone.size && device.jobAttachments ? { jobAttachments: device.jobAttachments.filter((entry) => !gone.has(entry.mediaId)) } : {}),
           ...(action.evidence ? { fieldEvidence: action.evidence, description: action.description ?? device.description } : {}),
           ...(action.attachments ? { jobAttachments: [...new Map([...(device.jobAttachments ?? []), ...action.attachments].map((entry) => [entry.mediaId, entry])).values()] } : {}),
         };
       });
-      const kept = withDevices(document, devices, input.now);
+      const kept = withDevices(photos === document.photos ? document : { ...document, photos }, devices, input.now);
       // The walk's photo shows in the Device's Photo field and prints on the photo page. A photo he
       // already gave the Device stays (#810).
       const owner = action.photo ? kept.devices.find((device) => (action.bySuite ? deviceSuiteId(device) : device.id) === action.key) : undefined;

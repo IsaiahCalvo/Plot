@@ -93,6 +93,8 @@ export type KvjobPackage = {
   readonly typicals?: readonly TypicalChecklist[];
   readonly annotations: readonly KvjobAnnotation[];
   readonly media: readonly KvjobMedia[];
+  /** Media a device here has and the file doesn't. Plot lists them all, so it is empty, and one that is missing is gone. */
+  readonly mediaLeftOut?: readonly string[];
 };
 
 /** How big an inch of the layout prints on a page of this size: an 11x17 set shrinks it. */
@@ -252,7 +254,7 @@ export function kvjobPackage(document: PlotDocument, printed: readonly { readonl
     }),
     items,
     typicals: [...typicals].map(([code, typical]) => ({ code, name: typicalName(typical), ...(typical.kind === "door" ? { door: true as const } : {}), checklist: typicalChecklist(typical) })),
-    annotations, media: [...media.values()],
+    annotations, media: [...media.values()], mediaLeftOut: [],
   };
 }
 

@@ -51,6 +51,29 @@ export function newMedia(kept: readonly JobAttachment[] | undefined, found: read
   });
 }
 
+/** What a file says of all its media: every id it lists, and the ids it left out. `out` is missing when the file doesn't say, and then a media id that is missing may only have been left out. */
+export type MediaSaid = { readonly all: ReadonlySet<string>; readonly out?: ReadonlySet<string> };
+
+export function mediaSaid(pkg: { readonly media?: readonly WalkMedia[]; readonly mediaLeftOut?: readonly unknown[] }): MediaSaid {
+  return {
+    all: new Set((pkg.media ?? []).map((one) => clean(one?.mediaId) || clean(one?.id)).filter(Boolean)),
+    ...(Array.isArray(pkg.mediaLeftOut) ? { out: new Set(pkg.mediaLeftOut.map(clean).filter(Boolean)) } : {}),
+  };
+}
+
+/**
+ * What a walk took off a device since it last came (KAL-1055): media it had on it then, and now has on another device or
+ * nowhere. `before` is what it last sent; a job from before Plot kept that only knows the ones that are on another device
+ * now. `now` is what to remember of it: what the walk has, and what the file could only not say.
+ */
+export function mediaTakenOff(kept: readonly JobAttachment[], has: readonly string[], before: readonly string[] | undefined, said: MediaSaid): { off: JobAttachment[]; now: string[] } {
+  const now = new Set(has);
+  const last = before ?? kept.filter((entry) => entry.source?.app === "walkthru" && said.all.has(entry.mediaId)).map((entry) => entry.mediaId);
+  const left = last.filter((id) => !now.has(id));
+  const gone = new Set(left.filter((id) => said.all.has(id) || (said.out && !said.out.has(id))));
+  return { off: kept.filter((entry) => gone.has(entry.mediaId)), now: [...now, ...left.filter((id) => !gone.has(id))] };
+}
+
 /**
  * The first JPEG or PNG among a Node's media, for the Device's Photo field. It came in kept on the
  * Device and went back out to Survey, but the Photo field said "Add photo" (#810). Its caption is the

@@ -20,7 +20,7 @@ import { ARCH_D_HEIGHT_IN, ARCH_D_WIDTH_IN } from "./pdf-write.ts";
 import { allSheets, drawingNumber, offCanvas, TITLE_STRIP_DEPTH_IN, VIEWPORT_LEFT_IN, VIEWPORT_MARGIN_IN, viewportBoxInches, type Sheet } from "./sheet.ts";
 import { encodeUnderlayBytes, type PlaceUnderlayInput, type Underlay } from "./underlay.ts";
 import { walkMemory, type PagePlace, type WalkRecord } from "./walk-record.ts";
-import { collectMedia, mediaWords, newMedia, walkPhoto, type WalkMedia } from "./walk-media.ts";
+import { collectMedia, mediaSaid, mediaTakenOff, mediaWords, newMedia, walkPhoto, type WalkMedia } from "./walk-media.ts";
 import { markDeletedHere } from "./field-mark-memory.ts";
 import { withOwnPages } from "./walk-own-pages.ts";
 import { placeChanges, placeOf } from "./walk-places.ts";
@@ -62,7 +62,7 @@ export type WalkPage = {
   /** A Plot page's drawing on its printed page (kvjob.ts `KvjobPagePlan`): brought in without the title block round it. */
   readonly plan?: { readonly box?: { readonly x?: number; readonly y?: number; readonly width?: number; readonly height?: number }; readonly inPerRealIn?: unknown; readonly viewCones?: unknown; readonly itemLayers?: readonly unknown[]; readonly markLayers?: readonly unknown[]; readonly notes?: { readonly layer?: unknown; readonly texts?: readonly unknown[] } } };
 export type WalkItem = IncomingFieldEvidence & { readonly suiteId?: string; readonly tag?: string; readonly library?: { readonly categoryEntryId?: string; readonly typeEntryId?: string; readonly categoryName?: string; readonly typeName?: string; readonly aliases?: readonly unknown[] }; readonly pageId?: string; readonly position?: Fraction; readonly building?: string; readonly wing?: string; readonly floor?: string | number; readonly location?: string; readonly mediaIds?: readonly string[]; readonly source?: Source };
-export type WalkPackage = { readonly format?: string; readonly version?: number; readonly sourceApp?: string; readonly exportedAt?: string; readonly job?: { readonly name?: string; readonly suiteJobId?: string; readonly note?: string; readonly gone?: readonly string[] }; readonly pages?: readonly WalkPage[]; readonly items?: readonly WalkItem[]; readonly closets?: readonly WalkClosetNode[]; readonly annotations?: readonly unknown[]; readonly media?: readonly WalkMedia[]; readonly notes?: readonly unknown[] };
+export type WalkPackage = { readonly format?: string; readonly version?: number; readonly sourceApp?: string; readonly exportedAt?: string; readonly job?: { readonly name?: string; readonly suiteJobId?: string; readonly note?: string; readonly gone?: readonly string[] }; readonly pages?: readonly WalkPage[]; readonly items?: readonly WalkItem[]; readonly closets?: readonly WalkClosetNode[]; readonly annotations?: readonly unknown[]; readonly media?: readonly WalkMedia[]; readonly mediaLeftOut?: readonly unknown[]; readonly notes?: readonly unknown[] };
 export type WalkFile = { readonly pkg: WalkPackage; readonly files: Readonly<Record<string, Uint8Array>> };
 
 export type WalkPlan = {
@@ -654,6 +654,24 @@ export async function planWalkImport(document: PlotDocument, sent: WalkFile, pic
   }
   const attachments = collectMedia({ items: walk.pkg.items ?? [], media: walk.pkg.media ?? [], files: walk.files }, notes);
   const mediaHere: NewMedia[] = [];
+  // A photo the walker deleted or gave to another device comes off this one, with a tick the designer can take away.
+  const said = mediaSaid(walk.pkg);
+  const mediaNow = new Map<string, readonly string[]>();
+  const mediaChanges: WalkChange[] = [];
+  for (const { suiteId, item } of sentNow) {
+    const device = document.devices.find((one) => deviceSuiteId(one) === suiteId);
+    const before = memory.record?.devices[suiteId]?.media;
+    const { off, now } = mediaTakenOff(device?.jobAttachments ?? [], (item.mediaIds ?? []).map(clean).filter(Boolean), before, said);
+    if (now.length || before) mediaNow.set(suiteId, older && before ? before : now);
+    if (!device || !off.length) continue;
+    const id = `media:${suiteId}`;
+    const ticked = ticks[id] ?? !older;
+    mediaChanges.push({ id, kind: "media", tag: device.name, words: `Take ${mediaWords(off)} off ${device.name}`, ticked });
+    if (!ticked) continue;
+    const gone = new Set(off.map((entry) => entry.mediaId));
+    const photo = walkPhoto((device.jobAttachments ?? []).filter((entry) => !gone.has(entry.mediaId)));
+    actions.push({ type: "keepJobItemData", key: suiteId, bySuite: true, takeOff: [...gone], ...(photo ? { photo } : {}) });
+  }
   for (const { suiteId, attachments: entries, evidence, description, had } of placed.itemData) {
     const all = entries.flatMap((id) => attachments.get(id) ?? []);
     const found = had ? newMedia(had.jobAttachments, all) : all;
@@ -697,7 +715,7 @@ export async function planWalkImport(document: PlotDocument, sent: WalkFile, pic
     }));
   const gone = keeps ? goneFromWalk(document, memory, lostOf(walk.pkg), new Set(sentNow.map((one) => one.suiteId)), new Set(keyOfPage.values())) : [];
   gone.push(...cameBefore.gone(sheetOfPage.values(), keeps ? memory.record?.marks : undefined));
-  const changes = [...resent.changes, ...marksChanged.changes];
+  const changes = [...resent.changes, ...mediaChanges, ...marksChanged.changes];
   const notInJob = [...placed.notInJob.values()].map((one) => ({ ...one, count: one.tags.length, tags: one.tags.filter(Boolean) }));
   // An older file's note is not news, and a blank one takes none away.
   const walkNote = keeps && walkId && !older ? clean(walk.pkg.job?.note) : "";
@@ -723,7 +741,7 @@ export async function planWalkImport(document: PlotDocument, sent: WalkFile, pic
       ...(walkNote || memory.record?.note ? { note: walkNote || memory.record?.note } : {}),
       pages: Object.fromEntries([...keyOfPage.values()].flatMap((key) => (titles.has(key) ? [[key, titles.get(key)!]] : []))),
       places: Object.fromEntries([...placeOfKey].filter(([key]) => titles.has(key))),
-      devices: Object.fromEntries(sentNow.filter((one) => deviceBySuite.has(one.suiteId)).map((one) => [one.suiteId, sentOf(one, tagHere(one))])),
+      devices: Object.fromEntries(sentNow.filter((one) => deviceBySuite.has(one.suiteId)).map((one) => [one.suiteId, { ...sentOf(one, tagHere(one)), ...(mediaNow.has(one.suiteId) ? { media: mediaNow.get(one.suiteId)! } : {}) }])),
       leftOut: [...new Set([...notInJob.filter((one) => !one.blockId && one.count > 0).map((one) => one.category), ...(memory.record?.leftOut ?? []).filter((name) => !notInJob.some((one) => one.category === name))])],
       ...(Object.keys(closets.ids).length ? { closets: closets.ids } : {}),
       ...(Object.keys(marksNow).length ? { marks: marksNow } : {}),

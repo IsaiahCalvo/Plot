@@ -22,6 +22,8 @@ export type WalkSent = {
   readonly category?: string;
   /** Its notes as the Device's Description had them. */
   readonly note?: string;
+  /** The photos, videos and voice notes it had, by media id. A device from before Plot kept this has none. */
+  readonly media?: readonly string[];
 };
 /** A page's Building, Wing and Floor, in the walk's own words. */
 export type PagePlace = { readonly building?: string; readonly wing?: string; readonly floor?: string };
@@ -68,6 +70,7 @@ export function parseWalks(raw: unknown, sheets: readonly Sheet[], devices: read
     devices: isRecord(one.devices) ? Object.fromEntries(Object.entries(one.devices).filter((entry): entry is [string, Record<string, unknown>] => isRecord(entry[1])).map(([id, sent]) => [id, {
       ...text(sent, "tag"), ...text(sent, "tagHere"), ...text(sent, "page"), ...text(sent, "location"), ...text(sent, "category"), ...text(sent, "note"),
       ...(Number.isFinite(sent.x) && Number.isFinite(sent.y) ? { x: sent.x as number, y: sent.y as number } : {}),
+      ...(Array.isArray(sent.media) ? { media: sent.media.filter((id): id is string => typeof id === "string") } : {}),
     }])) : {},
     ...(Array.isArray(one.leftOut) ? { leftOut: one.leftOut.filter((name): name is string => typeof name === "string") } : {}),
     ...(isRecord(one.closets) ? { closets: Object.fromEntries(Object.entries(one.closets).filter((entry): entry is [string, string] => typeof entry[1] === "string")) } : {}),
