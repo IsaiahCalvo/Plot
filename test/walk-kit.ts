@@ -5,7 +5,7 @@ import { planWalkImport, readWalkFile, type WalkFile, type WalkOptions, type Wal
 
 /** A walk as Walkthru writes one, for tests: change a Node or a page between two sends and read it again. */
 export type KitNode = { id: string; tag?: string; category?: string; page?: string; x: number; y: number; location?: string; notes?: string[]; mediaIds?: string[] };
-export type KitPage = { id: string; title?: string; floor?: string; building?: string; turn?: number };
+export type KitPage = { id: string; title?: string; floor?: string; building?: string; wing?: string; turn?: number };
 
 export type KitMedia = { id: string; kind: string; bytes: Uint8Array; ext?: string; caption?: string; node?: string };
 /** A JPEG header with a 3 x 2 frame, and `n` at its end so two are not the same photo. */
@@ -18,7 +18,7 @@ export async function walkBytes(walk: { id?: string; name?: string; note?: strin
     const pdf = await PDFDocument.create();
     pdf.addPage([1224, 792]).setRotation(degrees(page.turn ?? 0));
     files[`pages/P${index + 1}.pdf`] = await pdf.save();
-    pages.push({ pageId: `P${index + 1}`, file: `pages/P${index + 1}.pdf`, pageIndex: 0, widthPt: 1224, heightPt: 792, floor: page.floor ?? String(index + 1), ...(page.building ? { building: page.building } : {}), title: page.title ?? `Floor ${index + 1} Plan`, source: { app: "walkthru", nativeId: page.id } });
+    pages.push({ pageId: `P${index + 1}`, file: `pages/P${index + 1}.pdf`, pageIndex: 0, widthPt: 1224, heightPt: 792, ...(page.floor === "" ? {} : { floor: page.floor ?? String(index + 1) }), ...(page.wing ? { wing: page.wing } : {}), ...(page.building ? { building: page.building } : {}), title: page.title ?? `Floor ${index + 1} Plan`, source: { app: "walkthru", nativeId: page.id } });
   }
   for (const one of walk.media ?? []) files[`media/${one.id}.${one.ext ?? "jpg"}`] = one.bytes;
   const pageId = (id: string | undefined) => pages.find((page) => page.source.nativeId === id)?.pageId ?? "P1";

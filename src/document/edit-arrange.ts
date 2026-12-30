@@ -2,8 +2,10 @@ import type { Device } from "./device.ts";
 import { deviceBox, geomBox, translateShape, type Box, type Shape } from "./shapes.ts";
 import type { Sheet } from "./sheet.ts";
 import { newShapeId, type EditPicks } from "./edit-shared.ts";
-import { copyPicks, translation, type EditResult } from "./edit-transform.ts";
+import { clampToViewport, copyPicks, translation, type EditResult } from "./edit-transform.ts";
 import type { Stencil } from "./device.ts";
+import type { HeldLinks } from "./cut-links.ts";
+import { moveDevicesToSheetOn } from "./move-to-sheet.ts";
 import type { Pathway } from "./pathways.ts";
 import type { Point } from "./geom.ts";
 
@@ -135,6 +137,10 @@ export type Clip = {
   readonly pathways?: readonly Pathway[];
   /** AutoCAD's COPYBASE: the point Paste puts under the pointer. Absent: the middle of the clip. */
   readonly base?: Point;
+  /** Cut, not copied: the first Paste puts the same Devices back, each with its id, tag, photos, cable and answers. */
+  readonly cut?: true;
+  /** The cut Devices' cables and own equipment, put back with them. */
+  readonly held?: HeldLinks;
 };
 
 /** How far a paste moves the clip so its base point (or middle) lands on `at`. */
@@ -156,10 +162,32 @@ export function pasteClip(input: { sheet: Sheet; devices: readonly Device[]; ste
   if (input.clip.shapes.length === 0 && input.clip.devices.length === 0 && (input.clip.pathways?.length ?? 0) === 0) {
     throw new Error("Nothing to paste. Copy something first.");
   }
+  const known = input.clip.devices.filter((device) => input.stencil.blocks.some((block) => block.id === device.blockId));
+  // A cut Device is the same real one on its new spot, so Walkthru and Survey go on knowing it. Once it is on a Page
+  // again (a second Paste, or Undo first), or its tag is taken, Paste makes a new Device, as after Copy.
+  const back = devicesPutBack(input.clip, input.devices).filter((device) => known.includes(device));
+  const same = new Set(back.map((device) => device.id));
+  const devices = [...input.devices, ...back.map((device) => putBack(device, input))];
   const picks: EditPicks = {
     shapes: input.clip.shapes.map((shape) => ({ ...shape, id: newShapeId() })),
-    devices: input.clip.devices.filter((device) => input.stencil.blocks.some((block) => block.id === device.blockId)),
+    devices: known.filter((device) => !same.has(device.id)),
     pathways: [...(input.clip.pathways ?? [])],
   };
-  return copyPicks({ sheet: input.sheet, devices: input.devices, stencil: input.stencil, picks, placements: [translation(input.dxIn, input.dyIn)] });
+  const done = copyPicks({ sheet: input.sheet, devices, stencil: input.stencil, picks, same, placements: [translation(input.dxIn, input.dyIn)] });
+  return { ...done, picked: { ...done.picked, devices: [...same, ...done.picked.devices] } };
+}
+
+/** The cut Devices a Paste puts back as themselves: those not on a Page again, whose tag is still free. */
+export function devicesPutBack(clip: Clip, devices: readonly Device[]): readonly Device[] {
+  if (!clip.cut) return [];
+  const taken = new Set(devices.flatMap((device) => [device.id, device.name]));
+  return clip.devices.filter((device) => device.placement.kind === "placed" && !taken.has(device.id) && !taken.has(device.name));
+}
+
+/** The Device that was cut, moved by the paste's step and on the Sheet pasted on. */
+function putBack(device: Device, { sheet, stencil, dxIn, dyIn }: { sheet: Sheet; stencil: Stencil; dxIn: number; dyIn: number }): Device {
+  if (device.placement.kind !== "placed") return device;
+  const at = clampToViewport(sheet, { xIn: device.placement.xIn + dxIn, yIn: device.placement.yIn + dyIn });
+  if (device.placement.sheetId === sheet.id) return { ...device, placement: { ...device.placement, ...at } };
+  return moveDevicesToSheetOn({ stencil, devices: [device], sheet, deviceIds: [device.id], at })[0]!;
 }
