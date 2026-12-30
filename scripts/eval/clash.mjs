@@ -121,6 +121,28 @@ export async function clash(bench, check) {
       looks += 1;
       const quiet = await page.evaluate(UNSAID);
       if (quiet.length) wrong.push(quiet.slice(0, 5).join("; "));
+      // A Schedule open under the plan, then a tool: the tool's own bars stand over the plan, never over the rows.
+      await page.locator('.icon-rail button[aria-label^="Schedules"]').first().click();
+      await page.locator(".left-panel button:visible", { hasText: "Camera Schedule" }).first().click();
+      await sleep(900);
+      await page.evaluate(() => document.querySelector('[data-desk-tool="rectangle"]')?.click());
+      await sleep(600);
+      looks += 1;
+      const lies = await page.evaluate(() => {
+        const box = (e) => e.getBoundingClientRect();
+        const table = document.querySelector(".schedule-dock"), tools = document.querySelector("[data-dock]");
+        if (!table?.checkVisibility()) return "the Schedule did not open";
+        const bars = [...document.querySelectorAll("[data-dock-slot] .command-bar,[data-dock-slot] .command-card,[data-dock-slot] .style-row")].filter((e) => e.checkVisibility());
+        if (!bars.length) return "the tool shows no bar";
+        if (bars.some((e) => box(e).bottom > box(table).top + 0.5)) return "the tool's bars lie on the Schedule's rows";
+        const panel = document.querySelector(".left-panel:not([hidden])");
+        return panel?.checkVisibility() && getComputedStyle(panel).position === "absolute" && box(panel).bottom > box(table).top + 0.5 && box(tools).width ? "the side panel ends under the Schedule" : "";
+      });
+      if (lies) wrong.push(`Schedule and rectangle: ${lies}`);
+      await page.keyboard.press("Escape");
+      await page.locator(".schedule-dock").getByRole("button", { name: /^Close/ }).first().click();
+      await sleep(600);
+      if (panel !== "no panel" && width > 1024) { await page.locator(`.icon-rail button[aria-label^="${panel}"]`).first().click(); await sleep(600); }
       // The whole page in view stands in the middle of the room the panels leave.
       await page.keyboard.press("Control+0");
       await sleep(900);
