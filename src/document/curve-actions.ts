@@ -1,4 +1,5 @@
 import { distanceToSegment, type Point } from "./geom.ts";
+import type { FillStyle } from "./fill-style.ts";
 import type { TanObj } from "./curve-tangent.ts";
 import { ttr } from "./curve-tangent.ts";
 import { ttt } from "./curve-ttt.ts";
@@ -18,7 +19,7 @@ export type CurveAction =
   | { readonly type: "filletPolyline"; readonly sheetId: string; readonly shapeId: string; readonly radiusIn: number }
   | { readonly type: "chamferPolyline"; readonly sheetId: string; readonly shapeId: string; readonly distanceIn: number }
   /** Two picks and a radius: TTR. Three picks and no radius: TTT. */
-  | { readonly type: "drawTangentCircle"; readonly sheetId: string; readonly picks: readonly TangentPick[]; readonly radiusIn?: number; readonly stroke?: DrawStrokeInput };
+  | { readonly type: "drawTangentCircle"; readonly sheetId: string; readonly picks: readonly TangentPick[]; readonly radiusIn?: number; readonly stroke?: DrawStrokeInput; readonly fillStyle?: FillStyle; readonly border?: "cloud" };
 
 export const CURVE_ACTION_TYPES = ["filletPolyline", "chamferPolyline", "drawTangentCircle"] as const;
 

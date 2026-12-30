@@ -460,6 +460,9 @@
 }
 
 .desk:not([data-tool="select"]) .notes-frame,
+.desk:not([data-tool="select"]) .sheet-table,
+.desk:not([data-tool="select"]) .sheet-view:not(.is-live),
+.desk:not([data-tool="select"]) .sheet-view:not(.is-live) *,
 .desk:not([data-tool="select"]) .shape-text,
 .desk:not([data-tool="select"]) .device-mark,
 .desk:not([data-tool="select"]) .marker-mark {

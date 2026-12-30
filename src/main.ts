@@ -427,9 +427,8 @@ import {
   documentListCsv, documentListName,
   sortLabels,
 } from "./sheet/chrome-ui.ts";
-import { isPaintTool, newTextRow, paintForTool, trackingSettings, withToolPaint } from "./document/tool-settings.ts";
+import { isPaintTool, newTextRow, nextFill, paintForTool, trackingSettings, withToolPaint } from "./document/tool-settings.ts";
 import { setTracking } from "./sheet/tracking-ui.ts";
-import type { FillStyle } from "./document/fill-style.ts";
 import { parseWordMarks, wordsInk } from "./document/word-marks.ts";
 import { hasBorder, type TextBackground } from "./document/text-background.ts";
 import { DEFAULT_TEXT_SIZE_PT, firstTextSizePt, textRowOf, textSideOf } from "./document/text-size.ts";
@@ -11490,13 +11489,13 @@ function drawAction(commit: ShapeCommit, sheetId: string): PlotAction {
     return { type: "drawPolyline", sheetId, points: commit.points, stroke: commit.stroke, ...(commit.bulges ? { bulges: commit.bulges } : {}) };
   }
   if (commit.type === "drawPolygon") {
-    return { type: "drawPolygon", sheetId, points: commit.points, stroke: commit.stroke, ...(commit.traceAxisDeg !== undefined ? { traceAxisDeg: commit.traceAxisDeg } : commit.sketched ? {} : nextFill("polygon")) };
+    return { type: "drawPolygon", sheetId, points: commit.points, stroke: commit.stroke, ...(commit.traceAxisDeg !== undefined ? { traceAxisDeg: commit.traceAxisDeg } : commit.sketched ? {} : nextFill(toolSettings(), "polygon")) };
   }
   if (commit.type === "drawRectangle") {
-    return { type: "drawRectangle", sheetId, a: commit.a, b: commit.b, stroke: commit.stroke, ...(commit.turnDeg ? { turnDeg: commit.turnDeg } : {}), ...(commit.sketched ? {} : nextFill("rectangle")) };
+    return { type: "drawRectangle", sheetId, a: commit.a, b: commit.b, stroke: commit.stroke, ...(commit.turnDeg ? { turnDeg: commit.turnDeg } : {}), ...(commit.sketched ? {} : nextFill(toolSettings(), "rectangle")) };
   }
   if (commit.type === "drawCircle") {
-    return { type: "drawCircle", sheetId, construction: commit.construction, points: commit.points, stroke: commit.stroke, ...(commit.turnDeg ? { turnDeg: commit.turnDeg } : {}), ...(commit.sketched ? {} : nextFill("circle")) };
+    return { type: "drawCircle", sheetId, construction: commit.construction, points: commit.points, stroke: commit.stroke, ...(commit.turnDeg ? { turnDeg: commit.turnDeg } : {}), ...(commit.sketched ? {} : nextFill(toolSettings(), "circle")) };
   }
   if (commit.type === "drawPen") {
     return { type: "drawPen", sheetId, points: commit.points, stroke: commit.stroke, ...(commit.pen && commit.widths ? { pen: commit.pen, widths: commit.widths } : {}) };
@@ -11505,7 +11504,7 @@ function drawAction(commit: ShapeCommit, sheetId: string): PlotAction {
     return { type: "drawFreehand", sheetId, points: commit.points, stroke: commit.stroke };
   }
   if (commit.type === "drawCloud") {
-    return { type: "drawCloud", sheetId, a: commit.a, b: commit.b, stroke: commit.stroke, ...nextFill("cloud") };
+    return { type: "drawCloud", sheetId, a: commit.a, b: commit.b, stroke: commit.stroke, ...nextFill(toolSettings(), "cloud") };
   }
   if (commit.type === "drawText") {
     const xIn = Math.min(commit.a.xIn, commit.b.xIn);
@@ -11564,12 +11563,6 @@ function drawAction(commit: ShapeCommit, sheetId: string): PlotAction {
     return { type: "drawSpline", sheetId, points: commit.points, method: commit.method, knots: commit.knots, closed: commit.closed, stroke: commit.stroke };
   }
   return { type: "drawArc", sheetId, construction: commit.construction, points: commit.points, stroke: commit.stroke };
-}
-
-/** The Fill and cloud border a new closed shape gets: the ones that tool last used. None adds nothing. */
-function nextFill(tool: "polygon" | "rectangle" | "circle" | "cloud"): { fillStyle?: FillStyle; border?: "cloud" } {
-  const { fill, border } = paintForTool(toolSettings(), tool);
-  return { ...(fill && fill.kind !== "none" ? { fillStyle: fill } : {}), ...(border && tool !== "cloud" ? { border } : {}) };
 }
 
 /** The size a new Text box or Callout gets: the one that tool last used, 6.29 pt on 11x17 at first (text-size.ts). */

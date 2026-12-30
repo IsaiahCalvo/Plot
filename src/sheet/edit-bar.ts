@@ -1,3 +1,4 @@
+import { styleRowHtml } from "../shell/style-row.ts";
 import { icon, type IconName } from "../shell/icons.ts";
 import { platformKeys } from "../shell/keymap.ts";
 import { ALIGN_ROW, ARGS, MODES, MORE_MODES, isEditTool, type ArgKey, type ModeGroup } from "./edit-spec.ts";
@@ -78,7 +79,9 @@ function segHtml(group: ModeGroup): string {
 export function editCardsHtml(scaled: boolean): string {
   const args = editArgsCardHtml(scaled);
   const modes = editModesCardHtml();
-  return args || modes ? `<div class="command-cards">${args}<span class="grow"></span>${modes}</div>` : "";
+  // A tangent Circle draws in the Circle tool's look, so its settings show here too.
+  const look = styleRowHtml(editSession()?.tool ?? "");
+  return args || modes || look ? `<div class="command-cards">${args}<span class="grow"></span>${look}${modes}</div>` : "";
 }
 
 /** Puts the current prompt, pills and modes on the command bar already on screen. */

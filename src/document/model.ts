@@ -4898,9 +4898,12 @@ function applyActionCore(input: {
       }));
     case "filletPolyline":
     case "chamferPolyline":
-    case "drawTangentCircle":
       return withSheetSelection(document, action.sheetId, input.now, (sheet) => ({
         sheet: wrapDrawError(() => applyCurveAction(sheet, action)),
+      }));
+    case "drawTangentCircle":
+      return withSheetSelection(document, action.sheetId, input.now, (sheet) => ({
+        sheet: wrapDrawError(() => withNewShapesBorder(sheet, withNewShapesFill(sheet, applyCurveAction(sheet, action), action.fillStyle), action.border, currentRevision(sheet, document.issues))),
       }));
     case "drawPathway":
     case "editPathway":

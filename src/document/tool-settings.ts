@@ -25,13 +25,18 @@ export const TOOL_SETTINGS_FILE = "plot-tool-settings.json";
 
 /** The drawing tools that remember their own paint. */
 export const PAINT_TOOLS = [
-  "line", "arrow", "polyline", "polygon", "rectangle", "circle", "arc",
+  "line", "arrow", "polyline", "polygon", "rectangle", "circle", "arc", "spline",
   "pen", "highlighter", "freehand", "cloud", "text", "callout", "hatch",
 ] as const;
 export type PaintTool = (typeof PAINT_TOOLS)[number];
 
 export function isPaintTool(tool: string): tool is PaintTool {
   return (PAINT_TOOLS as readonly string[]).includes(tool);
+}
+
+/** Whose paint a tool draws in: a tangent Circle (TTR, TTT) is a Circle. */
+export function paintToolOf(tool: string): string {
+  return tool === "ttr" || tool === "ttt" ? "circle" : tool;
 }
 
 /** Text box and Callout also carry what sits behind their words. */
@@ -169,7 +174,7 @@ export const QUICK_COLORS: readonly { readonly value: string; readonly label: st
  */
 export function quickColorsFor(tool: string): readonly { readonly value: string; readonly label: string }[] | null {
   if (tool === "highlighter") return [{ value: "#ffff00", label: "Yellow" }, { value: "#22c55e", label: "Green" }, { value: "#f472b6", label: "Pink" }];
-  if (["pen", "freehand", "line", "arrow", "polyline"].includes(tool)) return [{ value: "#ff0000", label: "Red" }, { value: "#0000ff", label: "Blue" }, { value: "#000000", label: "Black" }];
+  if (["pen", "freehand", "line", "arrow", "polyline", "arc", "spline"].includes(tool)) return [{ value: "#ff0000", label: "Red" }, { value: "#0000ff", label: "Blue" }, { value: "#000000", label: "Black" }];
   return null;
 }
 
@@ -203,12 +208,19 @@ export function paintForTool(settings: ToolSettings, tool: string): ToolPaint {
   return kept ? withWeight(kept, onThisPaper) : defaultPaint();
 }
 
+/** The Fill and cloud border a new closed shape gets: the ones that tool last used. None adds nothing. */
+export function nextFill(settings: ToolSettings, tool: "polygon" | "rectangle" | "circle" | "cloud"): { fillStyle?: FillStyle; border?: "cloud" } {
+  const { fill, border } = paintForTool(settings, tool);
+  return { ...(fill && fill.kind !== "none" ? { fillStyle: fill } : {}), ...(border && tool !== "cloud" ? { border } : {}) };
+}
+
 function keptPaint(settings: ToolSettings, tool: PaintTool): ToolPaint | null {
   const saved = settings.paint[tool];
   if (saved) return saved;
   // Survey's text box: black words in a thin black frame.
   if (tool === "text") return { stroke: defaultStroke({ color: "#000000", weightIn: 1 / 72 }) };
-  const key = tool === "rectangle" ? "rect" : tool === "circle" ? "ellipse" : tool;
+  // Arc and Spline are Plot's own: they start as the Line does.
+  const key = tool === "rectangle" ? "rect" : tool === "circle" ? "ellipse" : tool === "arc" || tool === "spline" ? "line" : tool;
   if (!Object.hasOwn(annotationTools, key)) return null;
   const style = annotationTools[key as keyof typeof annotationTools];
   return { stroke: defaultStroke({ color: style.strokeColor, weightIn: style.strokeWidth / 72, opacity: style.strokeOpacity / 100 }) };
