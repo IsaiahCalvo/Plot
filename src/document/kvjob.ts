@@ -42,6 +42,11 @@ export type KvjobPage = { readonly pageId: string; readonly file: string; readon
 export type KvjobPagePlan = { readonly box: { readonly x: number; readonly y: number; readonly width: number; readonly height: number }; 
   /** The Drawing Scale as this page prints it: inches on the page's own PDF for each real inch. None when the plan has no scale. */
   readonly inPerRealIn?: number;
+  /**
+   * A Sheet made from a walk's page: where that whole page sits on this one, 0 to 1 from the top left, and past them where
+   * the page runs off the Sheet. Survey moves what is drawn on the walk's file by it when the Sheet takes its place (KAL-1055).
+   */
+  readonly walk?: { readonly page: string; readonly box: { readonly x: number; readonly y: number; readonly width: number; readonly height: number }; readonly widthPt: number; readonly heightPt: number };
   /** Whether the plan shows its cameras' view cones, which start hidden and turn on with the first camera. */
   readonly viewCones?: boolean;
   readonly itemLayers?: readonly string[]; readonly notes?: { readonly layer: string; readonly texts: readonly string[] } };
@@ -90,14 +95,21 @@ const printedPerPaper = (widthPt: number, heightPt: number): number => Math.min(
 
 /** Where a paper point on the layout (Arch D inches) lands on a page of this size, 0 to 1 from the top left. */
 export function pageFraction(paper: { readonly xIn: number; readonly yIn: number }, widthPt: number, heightPt: number): { x: number; y: number } {
+  const { x, y } = spotOnPage(paper, widthPt, heightPt);
+  const clamp = (n: number) => Math.min(1, Math.max(0, n));
+  return { x: clamp(x), y: clamp(y) };
+}
+
+/** The same, for a spot that can lie off the page: under 0 or over 1. */
+function spotOnPage(paper: { readonly xIn: number; readonly yIn: number }, widthPt: number, heightPt: number): { x: number; y: number } {
   const w = ARCH_D_WIDTH_IN * PT_PER_IN;
   const h = ARCH_D_HEIGHT_IN * PT_PER_IN;
   // An 11x17 set is the Arch D layout scaled down and centered (print-paper.ts halfSizeTransform).
   const scale = Math.min(widthPt / w, heightPt / h);
   const tx = (widthPt - w * scale) / 2;
   const ty = (heightPt - h * scale) / 2;
-  const clamp = (n: number) => Number.isFinite(n) ? Math.min(1, Math.max(0, Number(n.toFixed(8)))) : 0;
-  return { x: clamp((tx + paper.xIn * PT_PER_IN * scale) / widthPt), y: clamp((ty + paper.yIn * PT_PER_IN * scale) / heightPt) };
+  const round = (n: number) => (Number.isFinite(n) ? Number(n.toFixed(8)) : 0);
+  return { x: round((tx + paper.xIn * PT_PER_IN * scale) / widthPt), y: round((ty + paper.yIn * PT_PER_IN * scale) / heightPt) };
 }
 
 /** pageFraction the other way: a spot on a page of this size, 0 to 1 from the top left, as a paper point on the layout. */
@@ -253,13 +265,25 @@ function pagePlan(document: PlotDocument, sheet: Sheet, page: KvjobPage, exporte
   const itemLayers = [...whole].filter(([, all]) => all).map(([id]) => nameOf(id)).filter((name): name is string => Boolean(name));
   const notes = sheet.notes && sheet.markers.length === 0 ? sheet.notes : null;
   const notesLayer = notes && !sheet.shapes.some((shape) => shape.layerId === notes.layerId) ? nameOf(notes.layerId) : undefined;
+  const walk = walkPageOn(sheet, page);
   return {
     box: { x: from.x, y: from.y, width: to.x - from.x, height: to.y - from.y },
     ...(scale ? { inPerRealIn: scale * printedPerPaper(page.widthPt, page.heightPt) } : {}),
+    ...(walk ? { walk } : {}),
     viewCones: !isLayerHidden(sheet.layerStates, LAYER_VIEW_CONES),
     ...(itemLayers.length ? { itemLayers } : {}),
     ...(notes && notesLayer ? { notes: { layer: notesLayer, texts: notes.notes.map((note) => note.text) } } : {}),
   };
+}
+
+/** Where the walk's page this Sheet was made from sits on the printed page. None for another Sheet, or a plan shown turned. */
+function walkPageOn(sheet: Sheet, page: KvjobPage): KvjobPagePlan["walk"] {
+  const view = sheetViewports(sheet)[0]!;
+  const underlay = sheet.viewport.underlay;
+  if (!sheet.suitePage || !underlay || underlay.source.unit !== "pdfUser" || view.rotationDeg % 360 !== 0) return undefined;
+  const { xIn, yIn, widthIn, heightIn } = underlay.placement;
+  const [from, to] = [{ xIn, yIn }, { xIn: xIn + widthIn, yIn: yIn + heightIn }].map((corner) => spotOnPage(planToPaper(view, corner), page.widthPt, page.heightPt)) as [{ x: number; y: number }, { x: number; y: number }];
+  return { page: sheet.suitePage, box: { x: from.x, y: from.y, width: to.x - from.x, height: to.y - from.y }, widthPt: underlay.source.width, heightPt: underlay.source.height };
 }
 
 function mediaExportPath(id: string, file: string | undefined): string {
