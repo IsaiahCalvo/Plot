@@ -68,10 +68,12 @@ function cardHtml(key: string): string | null {
   return `
     <p class="popover-head" tabindex="-1" data-closet-head>${esc(closet.name)}</p>
     <p class="closet-card-sub">${floorText(closet.floor)}. ${count === 1 ? "1 Block homes" : `${count} Blocks home`} here.</p>
+    <div class="cc-fields">
     ${field("wall", "Wall", sel("wall", "data-closet-wall", "Wall", `${opt("new", wall, "New plywood, Plot lays it out")}${opt("existing", wall, "Existing wall, field verify")}`))}
     ${field("rack", "Rack", sel("rack", "data-closet-rack", "Rack", `${opt("auto", rack, "Plot picks: 12U, or 18U if it's full")}${opt("6e", rack, "6U wall rack")}${opt("6", rack, "8U wall rack")}${opt("10", rack, "10U wall rack")}${opt("12", rack, "12U wall rack")}${opt("16", rack, "16U wall rack")}${opt("18", rack, "18U wall rack")}${opt("18f", rack, "18U floor rack on wheels")}${opt("25", rack, "25U floor cabinet")}${opt("42", rack, "42U floor cabinet")}${opt("45", rack, "45U floor cabinet, 36 in deep")}${opt("existing", rack, "Existing rack, by others")}${opt("none", rack, "No rack: the gear hangs on the wall")}`))}
     ${field("switches", "Switches", sel("switches", "data-closet-switches", "Switches", `${opt("aruba", maker, "HPE Aruba CX 6100")}${opt("meraki", maker, "Cisco Meraki MS130")}${opt("eagleeye", maker, "Eagle Eye Networks")}`))}
     ${field("network", "Rack, switches, UPS and PDU", sel("network", "data-closet-network", "Who furnishes the network gear", `${opt("edc", net, "By you")}${opt("others", net, "By others")}`))}
+    </div>
     ${wall === "existing" ? wallPhotoHtml(doc, key, gear) : ""}
     ${checks}
     ${equipmentHtml(gear)}
@@ -228,6 +230,8 @@ export function openClosetCard(key: string, at: { x: number; y: number }, boxKey
       : mark === "data-ce-reset" ? card.querySelector<HTMLElement>(`[data-ce-model="${CSS.escape(markValue)}"], [data-ce-row="${CSS.escape(markValue)}"] input`)
       : mark === "data-ce-reset-all" ? card.querySelector<HTMLElement>("[data-closet-head]") : null;
     (same ?? reset)?.focus({ preventScroll: true });
+    // "Remove" takes its own row away: the keyboard lands on "Add a box", its opposite, never on nothing.
+    if (!card.contains(document.activeElement)) card.querySelector<HTMLElement>("[data-ce-add-go]")?.focus({ preventScroll: true });
   };
   const away = (event: Event): void => {
     if (event.target instanceof Node && card.contains(event.target)) return;

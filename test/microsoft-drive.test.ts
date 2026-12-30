@@ -4,7 +4,7 @@ import { exportMenuHtml, shareExportItems } from "../src/shell/head-menus.ts";
 import { homeImportBodyHtml, showHomeImport } from "../src/shell/home-import.ts";
 import { accountMenuHtml } from "../src/shell/home.ts";
 import { opensHere } from "../src/shell/onedrive-modal.ts";
-import { connectMicrosoft, disconnectMicrosoft, finishMicrosoftSignIn, MicrosoftDrive, microsoftAuthUrl, microsoftConnected, microsoftHosts, microsoftFileUrl } from "../src/suite/microsoft-drive.ts";
+import { connectMicrosoft, disconnectMicrosoft, finishMicrosoftSignIn, MicrosoftDrive, microsoftAuthUrl, microsoftConnected, microsoftHosts, microsoftFileUrl, realItem } from "../src/suite/microsoft-drive.ts";
 
 const json = (data: unknown, status = 200) => new Response(JSON.stringify(data), { status });
 const fake = (handler: (url: URL, init: RequestInit) => Response) => {
@@ -108,6 +108,12 @@ describe("Microsoft drive", () => {
     expect(await drive.listSharedWithMe()).toEqual([shortcut]);
     expect(await drive.resolveShareLink("https://contoso.sharepoint.com/:f:/s/Team/test")).toEqual(shortcut.remoteItem);
     expect(transport.mock.calls[1]?.[0].pathname).toMatch(/^\/v1\.0\/shares\/u![\w-]+\/driveItem$/);
+  });
+
+  it("names a shared folder by its row: a personal account's remote part has no name (KAL-1016)", () => {
+    const row = { id: "here", name: "Team Documents", parentReference: { driveId: "mine" }, remoteItem: { id: "there", folder: {}, parentReference: { driveId: "theirs" } } };
+    expect(realItem(row)).toEqual({ id: "there", name: "Team Documents", folder: {}, parentReference: { driveId: "theirs" } });
+    expect(realItem({ id: "file", name: "Plan.pdf" })).toEqual({ id: "file", name: "Plan.pdf" });
   });
 
   it("blames a wrong pasted link on the link, not on Microsoft", async () => {

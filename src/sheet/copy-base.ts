@@ -4,6 +4,7 @@ import type { Point } from "../document/geom.ts";
 import { snapOverride, snapPoint, type SnapHit } from "../document/snap.ts";
 import { registerCommand } from "../shell/command-registry.ts";
 import { statusFacts } from "../shell/contracts.ts";
+import { followMoves } from "../shell/follow-moves.ts";
 import { icon } from "../shell/icons.ts";
 import { crossSvg, snapGlyphSvg } from "./canvas-feedback.ts";
 import { currentItems, editDesk, say, sendVerb } from "./edit-command.ts";
@@ -21,7 +22,7 @@ type Phase = "base" | "paste";
 let phase: Phase | null = null;
 let sheetId = "";
 let bar: HTMLElement | null = null;
-let frame = 0;
+let stopFollowing = (): void => {};
 let cursor: Point | null = null;
 let hit: SnapHit | null = null;
 
@@ -50,7 +51,7 @@ function paint(): void {
 }
 
 /** The bar lives in the dock slot; a repaint of the frame rebuilds the slot, so it goes back in. */
-function loop(): void {
+function keepBar(): void {
   const desk = editDesk();
   if (!phase || !bar) return;
   if (!desk || desk.sheet.id !== sheetId) {
@@ -59,7 +60,6 @@ function loop(): void {
   }
   const slot = document.querySelector<HTMLElement>("[data-dock-slot]");
   if (slot && bar.parentElement !== slot) slot.append(bar);
-  frame = requestAnimationFrame(loop);
 }
 
 function end(): void {
@@ -68,7 +68,7 @@ function end(): void {
   hit = null;
   bar?.remove();
   bar = null;
-  cancelAnimationFrame(frame);
+  stopFollowing();
   window.removeEventListener("keydown", onKey, true);
   window.removeEventListener("pointerdown", onDown, true);
   window.removeEventListener("pointermove", onMove, true);
@@ -145,7 +145,7 @@ function start(next: Phase): boolean {
   window.addEventListener("keydown", onKey, true);
   window.addEventListener("pointerdown", onDown, true);
   window.addEventListener("pointermove", onMove, true);
-  loop();
+  stopFollowing = followMoves(() => editDesk()?.viewport ?? null, keepBar);
   return true;
 }
 

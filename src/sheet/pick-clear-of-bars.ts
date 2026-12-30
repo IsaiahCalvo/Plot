@@ -34,6 +34,9 @@ export function pickClearScroll(parts: readonly Box[], view: Box, top: readonly 
 
 const shown = (nodes: Iterable<Element>): Box[] => [...nodes].map((node) => node.getBoundingClientRect()).filter((r) => r.width > 0 && r.height > 0);
 
+/** A drawing tool still on: the mark just drawn is picked, and the page must lie still under the next one. */
+const drawing = (desk: HTMLElement): boolean => (desk.dataset.tool ?? "select") !== "select";
+
 const pickKey = (): string => currentItems().map((item) => `${item.kind}:${item.id}`).join(" ");
 
 function scrollNeeded(desk: HTMLElement): number {
@@ -80,7 +83,7 @@ export function bindPickClearOfBars(): void {
     // Past a double click, so its second press finds the mark where it was.
     timer = window.setTimeout(() => {
       const now = pickKey();
-      if (!now || now === was || !desk.isConnected || editSession() || isEditingText() || document.querySelector(".mode-strip")) return;
+      if (!now || now === was || !desk.isConnected || drawing(desk) || editSession() || isEditingText() || document.querySelector(".mode-strip")) return;
       const by = scrollNeeded(desk);
       if (by !== 0) glide(desk, by);
     }, PICK_CLEAR_WAIT_MS);

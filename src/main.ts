@@ -2817,7 +2817,7 @@ async function keepBackup(file: File, taken: ReadonlySet<string>, shared: Parame
   return { name, path: await saveCopy(document, localGroupFolder(projectId) ?? id, name, id, shared) };
 }
 
-/** A backup (Save backup's .plt) comes in as a job of its own, beside any job it was made from, and opens. */
+/** A copy (Save a copy of this job's .plt) comes in as a job of its own, beside any job it was made from, and opens. */
 async function importHomeBackup(file: File, projectId: string | null): Promise<void> {
   let made = "";
   await homeFileJob("open that backup", async () => {
@@ -8780,7 +8780,6 @@ async function exportProject(format: ExportFormat): Promise<void> {
   closePhoneDrawer();
   settleLatePages();
   const current = state.document;
-  if (format === "kvjob") return void exportKvjob(current);
   if (format === "survey" || format === "walkthru") return sendToSuite(current, format);
   if (format === "xlsx") return exportAllSchedulesXlsx();
   if (format === "dxf") {
@@ -8795,7 +8794,7 @@ async function exportProject(format: ExportFormat): Promise<void> {
   try {
     if (format === "backup") {
       downloadBytes(new TextEncoder().encode(serializePlot(current)), file, "application/json");
-      setStatus("Saved a backup.");
+      setStatus(`Saved ${file}. Open it from New / Import on Home.`);
       return;
     }
     downloadBytes(await visioExportBytes(current), file, cloudFormats[format][1]);
@@ -8832,7 +8831,7 @@ async function exportKvjob(document = state.document, reportError = false) {
     render();
     const { bytes, file, items, pages, annotations } = await packKvjob(document);
     downloadBytes(bytes, file, "application/zip");
-    setStatus(`Exported ${file}: ${items} Device${items === 1 ? "" : "s"} on ${pages} page${pages === 1 ? "" : "s"}. Open it in a Survey Project.`);
+    setStatus(`Saved ${file}: ${items} Device${items === 1 ? "" : "s"} on ${pages} page${pages === 1 ? "" : "s"}. Open it in Survey or Walkthru.`);
     return { file, items, pages, annotations };
   } catch (error) {
     setStatus(failureWords("Couldn't export the job", error), "error");
@@ -8852,11 +8851,6 @@ async function awayProject(id: string | undefined): Promise<{ id: string; name: 
 
 async function sendToSuite(job: PlotDocument, target: TransferTarget): Promise<void> {
   const name = target === "survey" ? "Survey" : "Walkthru";
-  if (!suiteState().email) {
-    sayNow(`Sign in to send to ${name}, or download the job file from Share.`, "error");
-    openSignIn();
-    return;
-  }
   // The Send window says "Sending…" itself, and shows what went wrong. A save behind it may replace the
   // document, so it sends the one that is open then, as long as it is still this job.
   const path = state.openPath;
@@ -8864,6 +8858,15 @@ async function sendToSuite(job: PlotDocument, target: TransferTarget): Promise<v
   openSendDialog({
     app: name,
     file: job.project.name,
+    ...(suiteState().email ? {} : { signIn: openSignIn }),
+    saveFile: async () => {
+      try {
+        await exportKvjob(state.document, true);
+        return null;
+      } catch (error) {
+        return failureWords("Couldn't save the file", error);
+      }
+    },
     projects: suiteState().projects.filter(canEditSuiteProject),
     projectId: job.project.suite?.projectId,
     away: awayProject(job.project.suite?.projectId),
@@ -13544,9 +13547,9 @@ function provideSlots(): void {
   });
   registerCommand({
     id: "export-kvjob",
-    label: "Download job file (.kvjob)",
+    label: "Save a file for Survey or Walkthru (.kvjob)",
     icon: "file",
-    words: "survey kvjob suite field job file export",
+    words: "survey walkthru kvjob suite field job file export download offline",
     run: () => void exportKvjob(),
     enabled: () => Boolean(state.document && !state.busy),
   });
