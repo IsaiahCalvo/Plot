@@ -113,6 +113,25 @@ export async function much(bench, check) {
   });
   await read("Documents");
   const row = page.locator(".landing-row-title").first();
+  await check("Too much", `A click on one of ${FILES} files shows it at once`, async () => {
+    const rows = await page.locator("[data-home-pick]").evaluateAll((all) => all.map((e) => e.dataset.homePick));
+    return within(await wait({ at: `[data-home-pick="${rows[5]}"]` }, `document.querySelector("[data-home-open-picked]")?.dataset.homeOpenPicked === ${JSON.stringify(rows[5])}`), 100);
+  });
+  await check("Too much", "A file that arrives above the one he reads moves nothing", async () => {
+    const list = page.locator(".home-ledger-list").first();
+    await list.evaluate((e) => { e.scrollTop = 2400; }); await sleep(400);
+    const at = () => page.evaluate(() => { const list = document.querySelector(".home-ledger-list").getBoundingClientRect(); const rows = [...document.querySelectorAll("[data-home-doc]")]; const row = (globalThis.evalRow && rows.find((r) => r.dataset.homeDoc === globalThis.evalRow)) ?? rows.find((r) => r.getBoundingClientRect().top > list.top + 200); globalThis.evalRow = row.dataset.homeDoc; return [row.getBoundingClientRect().top, rows.length]; });
+    const [top, before] = await at();
+    // A copy of the one he reads: it is the newest, so it goes in at the top.
+    await page.evaluate(() => { const r = [...document.querySelectorAll("[data-home-doc]")].find((e) => e.dataset.homeDoc === globalThis.evalRow); const b = r.getBoundingClientRect(); r.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true, button: 2, clientX: b.left + 90, clientY: b.top + 10 })); });
+    await page.locator(".home-menu:not([hidden]) [role=menuitem]", { hasText: "Duplicate" }).first().click();
+    await page.waitForFunction((n) => document.querySelectorAll("[data-home-doc]").length > n, before, { timeout: 8000 }).catch(() => {});
+    await sleep(400);
+    const [now, after] = await at();
+    await list.evaluate((e) => { e.scrollTop = 0; });
+    return share(1, after > before ? (Math.abs(now - top) <= 1 ? [] : [`it moved ${Math.round(now - top)} px`]) : ["the new file never showed"]);
+  });
+  await sleep(300);
   await row.click(); await sleep(500); await read("Documents, one picked"); await w.calm();
   await row.click({ button: "right" }); await sleep(400); await read("Documents, a row's menu"); await w.calm();
   const field = 'input[type="search"]:not([hidden]), .home-search input, input[placeholder^="Search"]';

@@ -97,6 +97,46 @@ export function extractBlobsFromJson(
 }
 
 /**
+ * Each job's text as it was last written out. Every save writes all the jobs under one key, and each of them was turned
+ * into text again for a change in one: 150 ms for every edit with 20 jobs, seconds with hundreds (KAL-1016). A job is
+ * never changed in place, a save makes a new one, so an old one's text holds. Its files come with it: they must still
+ * go to the pool with every write, for a pool that dropped them since.
+ */
+const jobTexts = new WeakMap<object, ExtractedJson>();
+
+export function jobText(job: unknown, existingLookup?: (id: string) => string | undefined): ExtractedJson {
+  if (typeof job !== "object" || job === null) return { json: JSON.stringify(job) ?? "null", blobs: new Map() };
+  const known = jobTexts.get(job);
+  if (known) return known;
+  const made = extractBlobsFromJson(job, existingLookup);
+  jobTexts.set(job, made);
+  return made;
+}
+
+export const hasJobText = (job: object): boolean => jobTexts.has(job);
+
+/** `extractBlobsFromJson` of a whole store of jobs, from the texts of the ones that are as they were. */
+export function extractBlobsFromJobs(jobs: Readonly<Record<string, unknown>>, existingLookup?: (id: string) => string | undefined): ExtractedJson {
+  const blobs = new Map<string, string>();
+  const parts: string[] = [];
+  const places: { job: object; from: number; made: ExtractedJson }[] = [];
+  let length = 1;
+  for (const [path, job] of Object.entries(jobs)) {
+    if (job === undefined) continue;
+    const made = jobText(job, existingLookup);
+    for (const [id, data] of made.blobs) blobs.set(id, data);
+    const name = `${JSON.stringify(path)}:`;
+    parts.push(name + made.json);
+    if (typeof job === "object" && job !== null) places.push({ job, from: length + name.length, made });
+    length += name.length + made.json.length + 1;
+  }
+  const json = `{${parts.join(",")}}`;
+  // Each text is now a piece of the whole one, which the browser keeps anyway, so no job is held as text twice.
+  for (const { job, from, made } of places) jobTexts.set(job, { json: json.slice(from, from + made.json.length), blobs: made.blobs });
+  return { json, blobs };
+}
+
+/**
  * Pack `value` into a self-contained JSON string with inline content-addressed
  * deduplication (used when no external IndexedDB blob store is available).
  * Small payloads with no large `bytesBase64` strings serialize as plain JSON.

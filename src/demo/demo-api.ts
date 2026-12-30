@@ -14,7 +14,7 @@ import { parseSuiteLink } from "../document/suite-link.ts";
 import { walkIdsOf } from "../document/walk-record.ts";
 import { openFailure, openFailureTip } from "../document/file-errors.ts";
 import { parsePlotValue, plotFileSize, serializePlot, type PlotDocument } from "../document/model.ts";
-import { collectReferencedBlobIds, extractBlobsFromJson, leaveMissing, missingBlob, packDeduplicatedJson, unpackDeduplicatedJson } from "../document/blob-dedupe.ts";
+import { collectReferencedBlobIds, extractBlobsFromJobs, extractBlobsFromJson, hasJobText, jobText, leaveMissing, missingBlob, packDeduplicatedJson, unpackDeduplicatedJson } from "../document/blob-dedupe.ts";
 import { renderDraftPdf, renderIssuePdf, type PrintScope } from "../document/print.ts";
 import { inspectIssuePdf } from "../document/pdf-write.ts";
 import { showIssuedPdf } from "./demo-preview.ts";
@@ -271,7 +271,8 @@ function putJobs(jobs: Record<string, { document: PlotDocument; revision: string
 
 function writeDeduplicatedKeep(storageKey: string, value: unknown): void {
   if (big.hasBlobPool && big.putBlobs) {
-    const { json, blobs } = extractBlobsFromJson(value, big.getBlob ? (id) => big.getBlob!(id) : undefined);
+    const lookup = big.getBlob ? (id: string) => big.getBlob!(id) : undefined;
+    const { json, blobs } = storageKey === STORE_KEY ? extractBlobsFromJobs(value as Store, lookup) : extractBlobsFromJson(value, lookup);
     big.putBlobs(blobs);
     big.setItem(storageKey, json);
   } else {
@@ -478,7 +479,22 @@ function load(): Store {
     takeNewSeeds(memory);
   }
   markSeedEdition();
+  whenIdle(readyTexts);
   return memory;
+}
+
+/** Writes each job out as text between his moves, a few at a time, so the first save has only its own job to write. */
+function readyTexts(): void {
+  if (!big.hasBlobPool) return;
+  const until = performance.now() + 12;
+  for (const document of Object.values(memory ?? {})) {
+    if (hasJobText(document)) continue;
+    if (performance.now() > until) {
+      whenIdle(readyTexts);
+      return;
+    }
+    jobText(document, big.getBlob ? (id) => big.getBlob!(id) : undefined);
+  }
 }
 
 /** Samples from another build give way to this build's; each old copy stays, renamed (2026-10-04, 11x17 samples). */
@@ -617,6 +633,32 @@ async function body(init?: RequestInit): Promise<Record<string, unknown>> {
 
 /** Each demo job's file size by path, kept until it is saved again (Home's Size column). */
 const demoSizes = new Map<string, { key: string; bytes: number }>();
+let sizesRead = false;
+
+/** The sizes worked out in earlier visits: each start wrote every job out to weigh it, a second for some hundred jobs (KAL-1016). */
+function readSizes(): void {
+  if (sizesRead) return;
+  sizesRead = true;
+  try {
+    const kept = JSON.parse(localStorage.getItem(key("sizes.v1")) ?? "{}") as Record<string, unknown>;
+    for (const [path, item] of Object.entries(kept)) {
+      if (Array.isArray(item) && typeof item[0] === "string" && typeof item[1] === "number") demoSizes.set(path, { key: item[0], bytes: item[1] });
+    }
+  } catch {
+    // Not kept, or not to be read: each size is worked out again.
+  }
+}
+
+function keepSizes(store: Store): void {
+  whenIdle(() => {
+    for (const path of demoSizes.keys()) if (!store[path]) demoSizes.delete(path);
+    try {
+      localStorage.setItem(key("sizes.v1"), JSON.stringify(Object.fromEntries([...demoSizes].map(([path, item]) => [path, [item.key, item.bytes]]))));
+    } catch {
+      // No room: worked out again next visit.
+    }
+  });
+}
 
 async function handle(url: string, init?: RequestInit): Promise<Response> {
   const method = (init?.method ?? "GET").toUpperCase();
@@ -671,6 +713,8 @@ async function handle(url: string, init?: RequestInit): Promise<Response> {
   }
   if (method === "GET" && url === "/api/plots") {
     const revs = readRevs();
+    readSizes();
+    let weighed = false;
     const sizeOf = (path: string, document: PlotDocument): number => {
       // The size of the file Download would give, worked out once per save.
       const key = `${revs[path] ?? "seed"}:${document.project.updatedAt}`;
@@ -678,6 +722,7 @@ async function handle(url: string, init?: RequestInit): Promise<Response> {
       if (known?.key === key) return known.bytes;
       const bytes = plotFileSize(document);
       demoSizes.set(path, { key, bytes });
+      weighed = true;
       return bytes;
     };
     // One that won't open is listed with its reason, as the installed Plot lists it: it must never vanish without a word.
@@ -709,6 +754,7 @@ async function handle(url: string, init?: RequestInit): Promise<Response> {
         },
       };
     });
+    if (weighed) keepSizes(store);
     return json(200, { plots, canDelete: true });
   }
   if (method === "POST" && (url === "/api/plots/raw" || url === "/api/plots/share")) {

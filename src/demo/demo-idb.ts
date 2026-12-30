@@ -240,9 +240,10 @@ export async function openBigKeeps(
       }
       // A plan that didn't go down keeps the jobs that use it from going down either: the last good save stays, and Plot
       // says Not saved. It said Saved, and the jobs then pointed at a plan that was not there.
-      for (const id of collectReferencedBlobIds(value)) {
-        if (blobMemory.has(id) && !persistedBlobs.has(id)) throw blobTrouble ?? new Error("A plan was not written");
-      }
+      const notDown = [...blobMemory.keys()].filter((id) => !persistedBlobs.has(id));
+      if (notDown.length === 0) return;
+      const used = collectReferencedBlobIds(value);
+      if (notDown.some((id) => used.has(id))) throw blobTrouble ?? new Error("A plan was not written");
     };
     const run = waitBlobs()
       .then(() => write(db, key, value))

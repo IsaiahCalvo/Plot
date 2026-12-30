@@ -55,7 +55,7 @@ import { bindJobTemplates, jobFromPickedTemplate, jobTemplateDocument, jobTempla
 import { projectDropListHtml, readProjectOrder, writeProjectOrder } from "./shell/home.ts";
 import { countHtml, homeCount, accountInitials, accountMenuHtml, accountMenuState, accountName, avatarFill, sectionMenuState, setAccountMenu, setSectionMenu, bindHomeLibrary, homeProjects, toggleHomeLabels, LOCAL_DRAWINGS, localGroupFolder, orderedHomeProjects, sortedHomeProjects, homeProjectId, homeProjectMessage, sharedList, homeLibraryCountText, homeTypicalsHtml, type HomeDestination } from "./shell/home.ts";
 import { listProjectMembers } from "./suite/suite-account.ts";
-import { type ArchiveType, archiveDir, archiveMatches, bulkMenuHtml, clip, docName, editedDate, FILE_PENDING, formatSize, NOT_YOURS_TO_DELETE, lockedReason, homeLoadErrorHtml, phoneMetaText, projectTeam, setProjectTeam, teamHtml } from "./shell/home-docs.ts";
+import { type ArchiveType, archiveDir, archiveMatches, bulkMenuHtml, clip, docName, docPreviewHtml, editedDate, FILE_PENDING, formatSize, NOT_YOURS_TO_DELETE, lockedReason, homeLoadErrorHtml, phoneMetaText, projectTeam, setProjectTeam, teamHtml } from "./shell/home-docs.ts";
 import { jobBack } from "./shell/job-back.ts";
 import { shutTop } from "./shell/shut-top.ts";
 import { bindSwipeRows, isPhone as isPhoneHome, openDetailsSheet, pushBackLayer, showMenuHtml, type SwipeAction } from "./shell/home-phone.ts";
@@ -2014,12 +2014,41 @@ function archivedRowPaths(): string[] {
   return archiveMatches(landingScope().plots, { ...archiveView, archivedAt: archivedAt() }).map((plot) => plot.path);
 }
 
+/**
+ * A pick moves one mark and shows another file in the Preview, so only those change. Drawing the whole page again made
+ * every row new: with 900 files a click stood still for more than a second (KAL-1016). False sends the caller to a paint.
+ */
+function pickInPlace(path: string): boolean {
+  const pane = document.querySelector<HTMLElement>(".home-ledger.has-preview:not(.is-shut) > .home-preview[data-home-preview]");
+  const results = document.querySelector<HTMLElement>("[data-landing-results]");
+  const plot = homePlot(path);
+  const button = results?.querySelector<HTMLElement>(`[data-home-pick="${CSS.escape(path)}"]`);
+  if (!pane?.querySelector("[data-home-open-picked]") || !results || !plot || !button || landingView.destination !== "documents" || homeExtras.selectMode || homeExtras.selected.size > 0) return false;
+  results.querySelectorAll<HTMLElement>("[data-home-doc].is-picked").forEach((row) => {
+    row.classList.remove("is-picked");
+    row.querySelector("[data-home-pick]")?.setAttribute("aria-pressed", "false");
+  });
+  button.closest("[data-home-doc]")?.classList.add("is-picked");
+  button.setAttribute("aria-pressed", "true");
+  const fresh = document.createElement("template");
+  fresh.innerHTML = docPreviewHtml(plot, { suite: landingRows(), canDelete: state.canDeletePlots }).trim();
+  const next = fresh.content.firstElementChild;
+  if (!(next instanceof HTMLElement)) return false;
+  pane.replaceWith(next);
+  bindHomeRows(next);
+  bindShareButtons(next);
+  bindCopyButtons(next);
+  fillHomePreviews(next);
+  fillHomeTeams();
+  return true;
+}
+
 /** Pick a Document's row: the Preview pane shows it (KAL-907). Focus stays on the row through the repaint. */
 function pickHomeDocument(path: string): void {
   const wasClosed = landingView.previewClosed;
   landingView.picked = path;
   landingView.previewClosed = false;
-  render();
+  if (wasClosed || !pickInPlace(path)) render();
   if (wasClosed) glidePreview("open");
   document.querySelector<HTMLElement>(`[data-home-pick="${CSS.escape(path)}"]`)?.focus({ preventScroll: true });
 }
@@ -2140,7 +2169,7 @@ function openRowContextMenu(row: HTMLElement, at: { x: number; y: number }, from
     homeExtras.selected = new Set();
     homeExtras.anchor = path;
     landingView.picked = path;
-    render();
+    if (!pickInPlace(path)) render();
   } else if (landingView.destination === "projects" && landingView.picked !== path) {
     landingView.picked = path;
     document.querySelectorAll<HTMLElement>("[data-home-pick]").forEach((each) => {

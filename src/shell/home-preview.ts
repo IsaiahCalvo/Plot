@@ -1,5 +1,7 @@
 import { createSlot } from "./store.ts";
 import { icon } from "./icons.ts";
+import { plotBuild } from "./build-id.ts";
+import { keepPicture, readPictures, trimPictures, type KeptPicture } from "../sheet/set-picture-store.ts";
 
 /**
  * Home's page pictures (KAL-907): Survey's Documents shows the picked file's
@@ -57,7 +59,8 @@ export function rowIconThumbHtml(glyph: "file" | "warn" | "sFolder"): string {
   return `<span class="landing-row-ic home-thumb is-icon" aria-hidden="true">${icon(glyph, 16)}</span>`;
 }
 
-type Picture = { url?: string; failed?: boolean };
+/** `old`: kept from a visit with another build of Plot. Good enough in a row; the pane draws it again. */
+type Picture = { url?: string; failed?: boolean; old?: boolean };
 type Job = { readonly key: string; readonly source: PreviewSource };
 const pictures = new Map<string, Picture>();
 /** The pane's newest pick; a pick passed over while another drew is dropped (it draws when picked again). */
@@ -65,6 +68,29 @@ let paneWanted: Job | null = null;
 /** Rows near the view, in the order they came into it. */
 const rowsWanted = new Map<string, PreviewSource>();
 let working = false;
+
+/**
+ * The pictures of earlier visits, beside the whole set's (set-picture-store.ts), so Home shows them at once. Each one
+ * drawn holds the page still for 150 ms, and a start drew every row in view again (KAL-1016). Sign out drops them all.
+ */
+const KEPT_JOB = "home";
+let kept: Promise<Map<string, KeptPicture>> | null = null;
+const keptId = (source: PreviewSource): string => (source.kind === "plot" ? `plot:${source.path}` : `template:${source.name}`);
+
+async function fromBefore(source: PreviewSource): Promise<Picture | null> {
+  if (!source.savedAt) return null;
+  kept ??= readPictures(KEPT_JOB).then((all) => new Map(all.map((one) => [one.sheetId, one])));
+  const one = (await kept).get(keptId(source));
+  if (!one?.mark.startsWith(`${source.savedAt}|`)) return null;
+  return { url: URL.createObjectURL(one.file), old: one.mark !== `${source.savedAt}|${plotBuild()}` };
+}
+
+function keep(source: PreviewSource, file: Blob): void {
+  if (!source.savedAt) return;
+  void keepPicture(KEPT_JOB, { sheetId: keptId(source), mark: `${source.savedAt}|${plotBuild()}`, file }).then(() => trimPictures(KEPT_JOB, KEPT_MOST));
+}
+
+const KEPT_MOST = 300;
 
 function paint(key: string): void {
   if (typeof document === "undefined") return;
@@ -106,7 +132,8 @@ function shown(attribute: string, key: string): boolean {
 }
 
 function nextJob(): Job | null {
-  if (paneWanted && !pictures.has(paneWanted.key) && shown("data-home-picture-key", paneWanted.key)) return paneWanted;
+  const pane = paneWanted && pictures.get(paneWanted.key);
+  if (paneWanted && (!pane || pane.old) && shown("data-home-picture-key", paneWanted.key)) return paneWanted;
   paneWanted = null;
   for (const [key, source] of rowsWanted) {
     if (!pictures.has(key) && shown("data-home-thumb-key", key)) return { key, source };
@@ -122,14 +149,23 @@ async function work(): Promise<void> {
   try {
     for (let job = nextJob(); job; job = nextJob()) {
       const draw = homePagePicture.peek();
+      const before = pictures.has(job.key) ? null : await fromBefore(job.source);
+      if (before) {
+        pictures.set(job.key, before);
+        rowsWanted.delete(job.key);
+        paint(job.key);
+        continue;
+      }
       if (!draw) {
         pictures.set(job.key, { failed: true });
       } else {
         try {
           const blob = await draw(job.source);
           pictures.set(job.key, { url: URL.createObjectURL(blob) });
+          keep(job.source, blob);
         } catch {
-          pictures.set(job.key, { failed: true });
+          // One kept from before stays: it is right but for how today's Plot draws it.
+          pictures.set(job.key, pictures.get(job.key)?.url ? { url: pictures.get(job.key)!.url! } : { failed: true });
         }
       }
       rowsWanted.delete(job.key);
@@ -202,7 +238,7 @@ export function fillHomePreviews(root: ParentNode): void {
   if (panes.length === 0 && typeof Document !== "undefined" && root instanceof Document) paneWanted = null;
   for (const slot of panes) {
     const key = slot.dataset.homePictureKey ?? "";
-    if (!key || pictures.has(key)) continue;
+    if (!key || (pictures.has(key) && !pictures.get(key)!.old)) continue;
     const source = sourceOf(slot.dataset.homePicture);
     if (!source) continue;
     paneWanted = { key, source };
@@ -219,6 +255,7 @@ export function forgetHomePreviews(): void {
   rowObserver?.disconnect();
   rowObserver = null;
   observedRoot = undefined;
+  kept = null;
   paneWanted = null;
   working = false;
 }

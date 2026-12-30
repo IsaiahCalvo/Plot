@@ -89,6 +89,25 @@ export async function tidyPictures(job: string, sheetIds: ReadonlySet<string>): 
   }
 }
 
+/** Keeps the newest `most` pictures of this job. */
+export async function trimPictures(job: string, most: number): Promise<void> {
+  const db = await database();
+  if (!db) return;
+  try {
+    const store = db.transaction(PAGES, "readwrite").objectStore(PAGES);
+    const count = store.index("job").count(job);
+    count.onsuccess = () => {
+      if (count.result <= most) return;
+      const all = store.index("job").getAll(job);
+      all.onsuccess = () => {
+        for (const row of (all.result as Row[]).sort((a, b) => b.at - a.at).slice(most)) store.delete(row.key);
+      };
+    };
+  } catch {
+    // The next one does it.
+  }
+}
+
 /** Drops every kept picture. On sign-out: the next person at this computer must not see them. */
 export async function forgetPictures(): Promise<void> {
   const db = await database();
