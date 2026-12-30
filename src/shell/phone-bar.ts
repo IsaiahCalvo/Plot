@@ -120,7 +120,7 @@ export function renderPhoneFileDrawerHtml(input: { document: PlotDocument; openF
       </div>
       <div class="phone-drawer-body">
         ${row("Home", "home", "[data-return-home]", "Back to your projects and documents")}
-        ${row("Issue Revision", "print", "#print-set", "Issue a drawing set")}
+        ${row("Issue Revision", "issue", "#print-set", "The final PDF, each Page marked with its revision")}
         <button type="button" class="phone-row" data-phone-export-pdf>${icon("filePdf", 20)}<span>Export PDF…</span></button>
         <button type="button" class="phone-row" data-phone-schedule="camera">${icon("table", 20)}<span>Camera Schedule</span></button>
         <button type="button" class="phone-row" data-phone-schedule="patching">${icon("cable", 20)}<span>Patching Schedule</span></button>

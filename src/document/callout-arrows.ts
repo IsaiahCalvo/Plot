@@ -1,4 +1,5 @@
 // Ported from CADCraft crates/engine/src/cmd/mleader_edit.rs (add_leaders, remove_leaders, nearest_leader), MIT; see vendor/cadcraft/README.md.
+import { calloutFollowing } from "./callout-bend.ts";
 import type { Point } from "./geom.ts";
 import { calloutLeaderRuns, type CalloutGeom, type CalloutLeader } from "./shapes.ts";
 
@@ -34,14 +35,14 @@ export function removeCalloutArrow(geom: CalloutGeom, arrow: number): CalloutGeo
   return { ...rest, tip: first!.tip, ...(first!.knee ? { knee: first!.knee } : {}), ...(more.length ? { more } : {}) };
 }
 
-/** The same Callout with arrow `arrow`'s tip at `tip`; its bend point stays. */
+/** The same Callout with arrow `arrow`'s tip at `tip`; a bend he moved stays, one he never moved follows. */
 export function moveCalloutArrowTip(geom: CalloutGeom, arrow: number, tip: Point): CalloutGeom {
-  if (arrow === 0) return { ...geom, tip };
+  if (arrow === 0) return calloutFollowing(geom, { ...geom, tip });
   const more = [...(geom.more ?? [])];
   const was = more[arrow - 1];
   if (!was) throw new Error("That arrow is not on this Callout");
   more[arrow - 1] = { ...was, tip };
-  return { ...geom, more };
+  return calloutFollowing(geom, { ...geom, more });
 }
 
 function segmentDistance(p: Point, a: Point, b: Point): number {

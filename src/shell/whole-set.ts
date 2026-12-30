@@ -14,7 +14,7 @@ import { setDeskPin } from "../sheet/desk.ts";
 import { createWheelRegimeLock, wheelIntent } from "../sheet/wheel.ts";
 import { camera, cameraApi, showStatus } from "./contracts.ts";
 import { registerCommand } from "./command-registry.ts";
-import { focusDeskForKeys } from "./tab-start.ts";
+import { deskTakesLostKeys, focusDeskForKeys } from "./tab-start.ts";
 import { handOffPress, pressRoute } from "./press-handoff.ts";
 import { DENSITY_EVENT } from "../sheet/screen-density.ts";
 import { boardLook, paintBoard, sizeBoard, type BoardLook, type BoardPaint } from "./whole-set-paint.ts";
@@ -888,6 +888,7 @@ function rest(): void {
   moving = false;
   placeDesk();
   document.documentElement.classList.remove("ws-moving");
+  deskTakesLostKeys();
   window.clearTimeout(wakeTimer);
   wakeTimer = window.setTimeout(() => {
     const now = host?.document();

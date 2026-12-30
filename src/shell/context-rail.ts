@@ -23,7 +23,7 @@ import { nextIssueNumber } from "../document/revision-actions.ts";
 /**
  * Rayon's right panel, measured: 264px, a 1px `#f0f0f0` line on its left. Plot's is docked beside a
  * strip of icons at the right edge and opens and shuts from it, as Survey's and Walkthru's right rails
- * do (props-fold.ts). Its header carries the Project name; Share and Issue sit at the right end of the
+ * do (props-fold.ts). Its header carries the Project name; Share, with Issue in it, sits at the right end of the
  * tab strip (headActionsHtml). Under the header, the
  * properties of whatever is selected (W3's). The bottom-right strip (Undo, Redo, Snap and the
  * scale/zoom menu) is written here, so the phone's drawer keeps it, and floats beside the tool bar
@@ -59,33 +59,30 @@ export function rightStripHtml(open: boolean = propsFold.get().open): string {
 }
 
 /**
- * Issue names the revision that goes out next (Plot audit, Dec 7: the "Revision 0 is out" card said the
- * same as this button, so the card went and the button says which revision it makes).
+ * Issue: a row of Share's menu, over Export PDF (Isaiah, Dec 30: "What is this issue revision? ... Why is it so
+ * big and prominent?", KAL-1071). It names the revision that goes out next and says what it makes. People who
+ * can only view the job don't get it, as they don't get Share.
  */
-export function issueButtonHtml(document: PlotDocument, busy: boolean): string {
+export function issueRowHtml(document: PlotDocument, busy: boolean): string {
+  if (accountView().viewOnly === true) return "";
   // Nothing to Issue until there is a Sheet.
   const empty = allSheets(document).length === 0;
-  const viewing = accountView().viewOnly === true;
-  // A revision added by hand waits for this Issue: it goes out next, and the one before it went out last, as the
-  // Issue box says (print-issue-record.ts recordDefaults).
-  const issues = document.issues ?? [];
-  const waiting = issues.at(-1)?.pending ? issues.at(-1) : undefined;
-  const next = waiting ? waiting.number : nextIssueNumber(document);
-  const last = issues.at(waiting ? -2 : -1)?.number;
-  const tip = viewing ? "Only people who can edit this job can Issue it" : empty ? "Add a Page to Issue" : last !== undefined ? `Revision ${last} went out. Issue checks the set, then makes revision ${next}.` : `Issue checks the set, then makes revision ${next}.`;
-  return `<button type="button" class="p-btn is-primary props-issue" id="print-set" ${busy || empty || viewing ? "disabled" : ""} data-tip="${escapeAttr(tip)}" data-tip-side="bottom"><span class="props-issue-words">Issue Revision ${escapeAttr(next)}</span></button>`;
+  // A revision added by hand waits for this Issue: it goes out next (print-issue-record.ts recordDefaults).
+  const last = document.issues?.at(-1);
+  const next = escapeAttr(last?.pending ? last.number : nextIssueNumber(document));
+  const note = empty ? "Add a Page first" : `The final PDF, marked Revision ${next}`;
+  return `<button type="button" class="menu-item is-two" role="menuitem" id="print-set" data-head-item="issue" ${busy || empty ? "disabled" : ""}>${icon("issue")}<span>Issue Revision ${next}…<span class="menu-line">${note}</span></span></button>`;
 }
 
 /**
- * Share (with Export in it) and Issue. They sit at the right end of the tab strip across the top
- * (open-tabs.ts), so they show with the panel open or shut. Your picture, the save state a dot on it, sits
+ * Share, with Issue and Export in it. It sits at the right end of the tab strip across the top
+ * (open-tabs.ts), so it shows with the panel open or shut. Your picture, the save state a dot on it, sits
  * only at the foot of the left rail (rail-foot.ts; Isaiah, Dec 24, KAL-999). On the phone, which has no
  * rail, the panel's drawer carries all of them (bind-chrome.ts moves them there).
  */
 export function headActionsHtml(input: { document: PlotDocument; busy: boolean }): string {
   return `<div class="head-actions" data-head-actions>
-        ${slot("head-share", headShareHtml(undefined, input.busy))}
-        ${issueButtonHtml(input.document, input.busy)}
+        ${slot("head-share", headShareHtml(undefined, input.busy, issueRowHtml(input.document, input.busy)))}
       </div>`;
 }
 

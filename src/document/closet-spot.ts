@@ -1,5 +1,6 @@
 import { MIN_TAG_PT } from "./device.ts";
 import { drawCalloutOn, drawTextOn } from "./draw.ts";
+import { calloutFollowing } from "./callout-bend.ts";
 import { segmentsIntersect, type Point } from "./geom.ts";
 import { calloutAnchor, calloutKnee, type CalloutGeom } from "./shapes.ts";
 import { planAxisDeg } from "./set-schedules/route-estimate.ts";
@@ -201,7 +202,8 @@ export function holdLeaderTips(before: Sheet, after: Sheet, moved: readonly stri
       const was = held.includes(shape.id) ? before.shapes.find((one) => one.id === shape.id) : undefined;
       if (!was || was.geom.kind !== "callout" || shape.geom.kind !== "callout") return shape;
       const { knee: _moved, measure: _spot, ...geom } = shape.geom;
-      return { ...shape, geom: { ...geom, tip: was.geom.tip, ...(was.geom.more ? { more: was.geom.more } : {}), ...(was.geom.knee ? { knee: was.geom.knee } : {}), ...(was.geom.measure ? { measure: was.geom.measure } : {}) } };
+      const still = { ...geom, tip: was.geom.tip, ...(was.geom.more ? { more: was.geom.more } : {}), ...(was.geom.knee ? { knee: was.geom.knee } : {}), ...(was.geom.measure ? { measure: was.geom.measure } : {}) };
+      return { ...shape, geom: calloutFollowing(was.geom, still) };
     }),
   };
 }

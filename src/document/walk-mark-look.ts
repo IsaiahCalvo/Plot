@@ -23,6 +23,8 @@ type Look = {
   readonly width?: number; readonly opacity?: number; readonly dash?: string; readonly fill?: string; readonly fillOpacity?: number;
   readonly hatch?: string; readonly highlighter?: boolean; readonly ink?: boolean; readonly startHead?: string; readonly endHead?: string;
   readonly midpoint?: Fraction; readonly cloud?: number;
+  /** The share of their usual size a cloud's bumps have, when the plan was made smaller or bigger with the cloud on it. */
+  readonly cloudUnit?: number;
   readonly fontSize?: number; readonly bold?: boolean; readonly align?: string; readonly valign?: string; readonly border?: string; readonly borderWidth?: number;
   readonly lineStep?: number; readonly padding?: number;
   readonly italic?: boolean; readonly underline?: boolean; readonly strike?: boolean;
@@ -92,10 +94,17 @@ const headName = (style: string = "solid"): string =>
 
 /** Survey's cloud, a number from 1: each step is a bump 14 pt wider, up to 80 (cloudBorderGeometry.js). */
 const [BUMP_PT, WIDEST_BUMP_PT] = [14, 80];
-function cloudBump(level: number | undefined, inPerPt: number): { bumpIn?: number } | null {
+function cloudBump(level: number | undefined, inPerPt: number, unit?: number): { bumpIn?: number } | null {
   if (!level || !Number.isFinite(level)) return null;
-  const bumpIn = cleanBump(Math.min(WIDEST_BUMP_PT, BUMP_PT * Math.max(1, level)) * inPerPt);
+  const bumpIn = cleanBump(Math.min(WIDEST_BUMP_PT, BUMP_PT * Math.max(1, level)) * cloudUnitOf(unit) * inPerPt);
   return bumpIn === undefined ? {} : { bumpIn };
+}
+const cloudUnitOf = (unit: unknown): number => (typeof unit === "number" && unit > 0 && Number.isFinite(unit) ? unit : 1);
+/** A cloud as the other apps say it: the nearest whole step, and what the bumps are of that step's size when it is off. */
+function cloudOut(stroke: StrokeStyle, ptPerIn: number): Pick<Look, "cloud" | "cloudUnit"> {
+  const cloud = cloudLevel(stroke, ptPerIn);
+  const unit = ((stroke.bumpIn ?? CLOUD_SCALLOP_IN) * ptPerIn) / Math.min(WIDEST_BUMP_PT, BUMP_PT * cloud);
+  return { cloud, ...(Math.abs(unit - 1) > 0.03 ? { cloudUnit: round(unit) } : {}) };
 }
 const cloudLevel = (stroke: StrokeStyle, ptPerIn: number): number => Math.min(6, Math.max(1, Math.round(((stroke.bumpIn ?? CLOUD_SCALLOP_IN) * ptPerIn) / BUMP_PT)));
 
@@ -219,7 +228,7 @@ export function markLook(shape: Shape, mark: LookedMarkup, inPerPt: number, toPl
     ...(look.dash && DASHES[look.dash] ? { dash: storedDash(DASHES[look.dash]!.map((run) => run * Math.max(1, (width ?? 1) / 2) * inPerPt), weightIn) } : {}),
     ...seeThrough(share(look.opacity, 1)),
     ...(look.highlighter ? { blend: "multiply" as const } : {}),
-    ...(mark.shape === "cloud" ? cloudBump(look.cloud, inPerPt) : {}),
+    ...(mark.shape === "cloud" ? cloudBump(look.cloud, inPerPt, look.cloudUnit) : {}),
   };
   if (shape.geom.kind === "text" || shape.geom.kind === "callout") return wordsLook({ ...shape, stroke }, mark, inPerPt, toPlan);
   let { geom } = shape;
@@ -288,7 +297,7 @@ export function lookOf(shape: Shape, ptPerIn: number): Look | undefined {
     opacity: stroke.opacity ?? 1,
     ...(stroke.dash.length ? { dash: dashName(stroke.dash) } : {}),
     ...(geom.kind === "polyline" && geom.holes?.length ? { ink: true } : {}),
-    ...(shape.border === "cloud" || geom.kind === "cloud" ? { cloud: cloudLevel(stroke, ptPerIn) } : {}),
+    ...(shape.border === "cloud" || geom.kind === "cloud" ? cloudOut(stroke, ptPerIn) : {}),
     ...(geom.kind === "arrow" ? headsOf(geom.heads) : {}),
     ...(stroke.blend === "multiply" && geom.kind === "pen" ? { highlighter: true } : {}),
     ...(geom.kind === "pen" && geom.pen && geom.widths ? { penType: geom.pen, penWidths: geom.widths } : {}),
@@ -331,7 +340,11 @@ export function restyled(shape: Shape, mark: LookedMarkup, inPerPt: number, look
   const filled = closed && (fill !== before || (now.hatch ?? "") !== (was.hatch ?? "") || Boolean(fill && off(share(now.fillOpacity, 1), share(was.fillOpacity, 1))));
   const ends = endsNow(geom, looked.geom, now, inPerPt);
   const cloudy = geom.kind === "cloud" || shape.border === "cloud";
-  const bumped = cloudy && looked !== shape && typeof now.cloud === "number" && Math.max(1, Math.min(6, Math.round(now.cloud))) !== cloudLevel(shape.stroke, 1 / inPerPt);
+  const bumps = cloudy && looked !== shape && typeof now.cloud === "number" ? cloudBump(now.cloud, inPerPt, now.cloudUnit) : null;
+  // One that says only its step is told by the step.
+  const bumped = bumps && (now.cloudUnit === undefined
+    ? Math.max(1, Math.min(6, Math.round(now.cloud!))) !== cloudLevel(shape.stroke, 1 / inPerPt)
+    : Math.abs((bumps.bumpIn ?? CLOUD_SCALLOP_IN) / (shape.stroke.bumpIn ?? CLOUD_SCALLOP_IN) - 1) > 0.08);
   if (!wide && !seen && !dashed && !filled && !ends && !bumped) return null;
   const next = markLook({ ...shape, fill: undefined } as Shape, { ...mark, style: { width: wide ? now.width : was.width, opacity: now.opacity, dash: now.dash, fill: now.fill, fillOpacity: now.fillOpacity, hatch: now.hatch } } as LookedMarkup, inPerPt, () => ({ xIn: 0, yIn: 0 }));
   const { opacity: _opacity, ...stroke } = shape.stroke;
@@ -341,7 +354,7 @@ export function restyled(shape: Shape, mark: LookedMarkup, inPerPt: number, look
     ...(ends ? { geom: ends } : {}),
     stroke: {
       ...stroke,
-      ...(bumped ? cloudBump(now.cloud, inPerPt) : {}),
+      ...(bumped ? { bumpIn: bumps!.bumpIn } : {}),
       ...(wide ? { weightIn: next.stroke.weightIn } : {}),
       ...(dashed ? { dash: now.dash ? next.stroke.dash : [] } : {}),
       ...seeThrough(seen ? share(now.opacity, 1) : share(shape.stroke.opacity, 1)),

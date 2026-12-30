@@ -2,10 +2,11 @@ import { afterEach, describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
 import { viewKey, keyText } from "../src/shell/keymap.ts";
 import { renderTopBarHtml, resetOpenTabs, withOpenJob, withoutTab, type OpenTab } from "../src/shell/open-tabs.ts";
-import { BARS_SIZES, barsSize, bottomBarsInset, resetBarsSize, setBarsSize, shownBarsSize, toggleBarsCompact, toggleBarsShown } from "../src/shell/bottom-bars.ts";
+import { BARS_SIZES, barsNow, barsSize, bottomBarsInset, resetBarsSize, setBarsRoom, setBarsSize, shownBarsSize, toggleBarsCompact, toggleBarsShown } from "../src/shell/bottom-bars.ts";
 import { renderBottomStripHtml } from "../src/shell/zoom-control.ts";
 import { toolbarsMenuHtml } from "../src/shell/rail-foot.ts";
 import { renderDockHtml, renderToolBarHtml } from "../src/shell/tool-bar.ts";
+import { stripShift } from "../src/shell/pane-slide.ts";
 import { readStyle } from "./styles.ts";
 
 // Isaiah, Dec 7 2026: Cmd+0 still did not work properly; the right rail should sit in place and expand
@@ -112,11 +113,25 @@ describe("the right rail docks beside its strip", () => {
 describe("the bars along the bottom", () => {
   afterEach(() => resetBarsSize());
 
-  it("starts Small, and Large and Hidden are one choice away", () => {
-    expect(barsSize.get()).toBe("small");
-    expect(BARS_SIZES).toEqual(["large", "small", "hidden"]);
-    setBarsSize("large");
+  // Isaiah, Dec 30 2026: "we should also have the expanded version too, like we used to have" (KAL-1071).
+  it("starts Large, and Small and Hidden are one choice away", () => {
     expect(barsSize.get()).toBe("large");
+    expect(BARS_SIZES).toEqual(["large", "small", "hidden"]);
+    setBarsSize("small");
+    expect(barsSize.get()).toBe("small");
+  });
+
+  it("stands Small where Large has no room, and comes back Large with the room", () => {
+    expect(setBarsRoom(1080, 860)).toBe(false);
+    expect(barsNow()).toBe("large");
+    expect(setBarsRoom(740, 727)).toBe(true);
+    expect([barsNow(), barsSize.get(), bottomBarsInset()]).toEqual(["small", "large", 64]);
+    expect(renderDockHtml({ tool: "select" })).toMatch(/data-bars-toggle aria-disabled="true"[^>]*data-tip="Make the window bigger to show all the tools"/);
+    expect(setBarsRoom(1080, 860)).toBe(true);
+    expect(barsNow()).toBe("large");
+    // A table open under the plan leaves too little height.
+    expect(setBarsRoom(1080, 300)).toBe(true);
+    expect(barsNow()).toBe("small");
   });
 
   it("hides and shows from the rail's Toolbars card, and comes back at the size it had", () => {
@@ -130,14 +145,25 @@ describe("the bars along the bottom", () => {
     expect(barsSize.get()).toBe("small");
   });
 
-  it("keeps the size choice off the tool bar: Toolbars at the rail's foot has it, as in Survey", () => {
+  it("has the size button at the tool bar's end, as well as in Toolbars at the rail's foot", () => {
+    expect(renderDockHtml({ tool: "select" })).toMatch(/data-bars-toggle aria-disabled="false"[^>]*data-tip="Show one line of tools"/);
+    setBarsSize("small");
+    expect(renderDockHtml({ tool: "select" })).toMatch(/data-bars-toggle[^>]*data-tip="Show all the tools"/);
     expect(renderDockHtml({ tool: "select" })).not.toContain('data-flyout="bars"');
     expect(renderToolBarHtml({ tool: "select", hasUnderlay: false })).not.toContain("bars-show");
     expect(toolbarsMenuHtml()).toContain('data-flyout="bars"');
   });
 
+  it("names each group, and the name opens its whole list", () => {
+    const html = renderDockHtml({ tool: "select" });
+    const names = [...html.matchAll(/data-flyout="g-[^"]+"[^>]*data-tip="More ([^"]+) tools"[^>]*><span class="dock-name">([^<]+)</g)].map((m) => [m[1], m[2]]);
+    expect(names.map(([, name]) => name)).toEqual(["Select", "Draw", "Shapes", "Text", "Measure", "Insert", "Elements", "Modify", "Edit"]);
+    for (const [tip, name] of names) expect(tip).toBe(name);
+    expect(html).toContain('<span class="dock-word">Saved tools</span>');
+  });
+
   it("keeps the page clear of the bars at Fit, by their size", () => {
-    expect(bottomBarsInset("large")).toBe(84);
+    expect(bottomBarsInset("large")).toBe(114);
     expect(bottomBarsInset("small")).toBe(64);
     expect(bottomBarsInset("hidden")).toBe(24);
   });
@@ -161,5 +187,15 @@ describe("the bars along the bottom", () => {
     const html = renderBottomStripHtml({ scaleLabel: `3/64" = 1'-0"` });
     expect(html).toContain('<span class="strip-row">');
     expect(html.indexOf("strip-row")).toBeLessThan(html.indexOf("data-zoom-readout"));
+  });
+});
+
+describe("the strip of Pages stands in the middle", () => {
+  it("centers while it fits, and glides half the room the left panel takes", () => {
+    expect(readStyle("chrome")).toMatch(/\.sheet-tabs \{[^}]*right: var\(--sp-2\);\s*width: max-content;\s*max-width: var\(--tabs-room\);\s*margin-inline: auto;/);
+    // 1000 px of canvas, 8 px at each end, the panel takes 300.
+    expect(stripShift(1000, 200, 300, 8)).toBe(150);
+    // A strip that fills the canvas moves by all of it.
+    expect(stripShift(1000, 2000, 300, 8)).toBe(300);
   });
 });

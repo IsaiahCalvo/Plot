@@ -107,7 +107,10 @@ export const MORE_SURFACES = [
     await page.locator("[data-left-panel-host] [data-ty-open]").first().click();
     await page.waitForTimeout(600);
   }),
-  opened("Issue dialog, whole set", (page) => openSheet(page, "B1"), click("#print-set, .region-right-rail button:has-text('Issue')")),
+  opened("Issue dialog, whole set", async (page) => {
+    await openSheet(page, "B1");
+    await page.click('[data-head-menu="share"]');
+  }, click("#print-set")),
 ];
 
 /** Sweep 1 surfaces whose insides changed since: they run again with `--round 2`. */

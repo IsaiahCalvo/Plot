@@ -415,7 +415,7 @@
   max-height: min(240px, var(--list-room, 240px));
 }
 
-.enlarged-plan-card:is(.is-lifted, .is-list-up) .viewport-card-layer-list {
+.enlarged-plan-card:is(.is-over-bars, .is-list-up) .viewport-card-layer-list {
   top: auto;
   bottom: calc(100% + 4px);
 }

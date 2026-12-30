@@ -187,7 +187,8 @@ test("the Issue PDF button loads the offline Unicode fonts (#694)", async () => 
   try {
     const name = "Offline glyphs 🚧 日本";
     await newJob(page, server.baseUrl, name);
-    await page.locator("#print-set").click();
+    await page.click('[data-head-menu="share"]');
+    await page.click("#print-set");
     const download = page.waitForEvent("download", { timeout: 45000 });
     await page.locator("[data-print-confirm]").click();
     const file = await download;

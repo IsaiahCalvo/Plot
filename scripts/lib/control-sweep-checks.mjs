@@ -37,7 +37,8 @@ export async function typeInGrid(page, head, value, where = null) {
 /** Open Issue and read what it lists, then close it. */
 async function issueSays(page, selector) {
   await page.keyboard.press("Escape");
-  await page.locator("#print-set:visible, .region-right-rail button:has-text('Issue'):visible").first().click();
+  await page.click('[data-head-menu="share"]');
+  await page.click("#print-set");
   await page.waitForSelector("[data-print-confirm]", { timeout: 5000 });
   const words = await page.locator(selector).allInnerTexts();
   const showMe = await page.locator(`${selector} button`).count();

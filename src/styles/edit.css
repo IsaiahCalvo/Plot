@@ -330,6 +330,17 @@
   animation: sel-bar-in var(--motion-menu) var(--ease-out) both;
 }
 
+/* No strip of the plan as long as the bar (a small window with a side panel open): its buttons go onto more rows. */
+.selection-bar.is-folded {
+  height: auto;
+  flex-wrap: wrap;
+}
+
+/* A rule at a row's end or start parts nothing. */
+.selection-bar.is-folded .sel-bar-rule {
+  display: none;
+}
+
 .selection-bar.is-below {
   --sel-bar-from: -8px;
 }

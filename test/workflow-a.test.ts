@@ -10,9 +10,9 @@ import { withoutDefaultNotes } from "./bare-sheet.ts";
 describe("Issue with no Sheets", () => {
   it("is off until the Project has a Sheet", () => {
     const empty = createProject({ name: "Maple" });
-    expect(headActionsHtml({ document: empty, busy: false })).toMatch(/id="print-set" disabled/);
+    expect(headActionsHtml({ document: empty, busy: false })).toMatch(/id="print-set" data-head-item="issue" disabled/);
     const withSheet = applyAction({ document: empty, action: { type: "createSheet", section: "B" } });
-    expect(headActionsHtml({ document: withSheet, busy: false })).not.toMatch(/id="print-set" disabled/);
+    expect(headActionsHtml({ document: withSheet, busy: false })).not.toMatch(/id="print-set" data-head-item="issue" disabled/);
   });
 });
 

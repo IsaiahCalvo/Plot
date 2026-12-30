@@ -130,6 +130,7 @@ import { chromeState, eraseRadiusIn } from "../shell/chrome-state.ts";
 import { leavesPicked } from "./draft-look.ts";
 import { clearErase, eraseCursor, lightErased, paintEraseTrail } from "./erase-look.ts";
 import {
+  resetDrawSession,
   addDrawPoint,
   appendStreamPoint,
   holdPenStroke,
@@ -173,6 +174,7 @@ import { textTypeStart } from "./text-type-start.ts";
 import { bindViewConeDrag } from "./view-cone-drag.ts";
 import { bindPathwayEditing, routePress } from "./pathway-drag.ts";
 import type { PathwayPatch } from "../document/pathway-actions.ts";
+import { unlessTwoFingers } from "./two-fingers.ts";
 import { createDoubleTapTracker, DOUBLE_TAP_MAX_DELAY_MS, DOUBLE_TAP_MOUSE_SLOP_PX, DOUBLE_TAP_TOUCH_SLOP_PX, type DoubleTapTracker } from "./double-tap.ts";
 
 /** The last press that placed a point, to read a double-click that finishes a Polyline. */
@@ -699,7 +701,24 @@ export function bindUnderlay(input: {
   };
   /** Whether a press here picks Devices and marks: inside the Viewport, or right on a plan's Page. */
   const devicesPick = (): boolean => input.focus === "viewport" || (input.focus === "sheet" && picksOnPage(input.sheet));
+  /** A press here sets a point there and then: a finger's waits until it is alone, or two fingers that zoom left a point behind. */
+  const setsPoint = (event: PointerEvent): boolean => {
+    if (event.pointerType !== "touch" || event.button !== 0 || (event.target instanceof Element && event.target.closest("[data-text-editor]"))) return false;
+    if (calibrate.session) return calibrate.session.sheetId === input.sheet.id && (calibrate.session.step === "a" || calibrate.session.step === "b");
+    return isClickDrawTool(tool) && !streamsNow(tool) && !drawsByDragOut(tool, input.circleConstruction ?? "radius") && !input.pendingBlockId && !input.pendingMarkerNoteId;
+  };
   viewport.addEventListener("pointerdown", (event) => {
+    if (!setsPoint(event)) {
+      pressed(event);
+      return;
+    }
+    event.preventDefault();
+    event.stopPropagation();
+    unlessTwoFingers(event, () => {
+      if (viewport.isConnected) pressed(event);
+    });
+  });
+  const pressed = (event: PointerEvent): void => {
     if (event.button !== 0) {
       return;
     }
@@ -1032,7 +1051,7 @@ export function bindUnderlay(input: {
     // Viewport mode as everywhere else (critique 4, finding 1). Moving the
     // Underlay is its own act, Move plan (src/sheet/move-plan.ts), and it
     // carries the Devices and Shapes with it.
-  });
+  };
 
   viewport.addEventListener("pointerleave", () => clearPlaceGhost(viewport));
   viewport.addEventListener("pointermove", (event) => {
@@ -1110,6 +1129,12 @@ export function bindUnderlay(input: {
     if (streaming) {
       streaming = false;
       penHold.stop();
+      // A second finger makes it a zoom: the ink the first one left goes.
+      if (event?.type === "pointercancel" && event.pointerType === "touch") {
+        resetDrawSession();
+        refreshDraw();
+        return;
+      }
       commitDraw(finishDraw());
       return;
     }
@@ -1424,8 +1449,9 @@ function askShapeTextIn(commit: DrawCommit, sheet: Sheet, onDone: (text: string)
     // A new Text box closes up to its words, so only a Callout has room to move them.
     ...(kind === "callout" ? { row: newTextRow(kind, paint) } : {}),
   };
-  setTypedCallout(commit.type === "drawCallout" ? { tip: commit.tip, origin: { xIn: box.xIn, yIn: box.yIn } } : null);
   openTextEditor({ box, seed: "", label: commit.type === "drawCallout" ? "Callout text" : "Text box text", onCommit: onDone });
+  // After the box is up: opening it shuts the last one, which forgets the last one's line.
+  setTypedCallout(commit.type === "drawCallout" ? { tip: commit.tip, origin: { xIn: box.xIn, yIn: box.yIn } } : null);
 }
 
 /** A live drag frame writes with `skip`; the release writes with `normal`. Spec 8. */

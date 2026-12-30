@@ -5407,6 +5407,7 @@ function parseSheet(value: unknown, projectName: string): Sheet {
     ...keptText(value, "wing"),
     ...keptText(value, "suitePage"),
     ...parseFieldMarksSeen(value.fieldMarks),
+    ...keptText(value, "fieldSentAt"),
     ...keptText(value, "importedFloorLabel"),
     ...floorAreasField(value.floorAreas),
     ...(value.ownSite === true ? { ownSite: true as const } : {}),

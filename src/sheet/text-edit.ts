@@ -67,6 +67,8 @@ export function textEditTarget(): { readonly shapeId: string; readonly node: HTM
 type Host = {
   find(shapeId: string): { box: TextBox; text: string } | null;
   commit(shapeId: string, text: string): void;
+  /** The box is this tall while he types; null puts the mark back as it is in the job. */
+  grew?(shapeId: string, heightIn: number | null): void;
 };
 let host: Host | null = null;
 
@@ -107,6 +109,30 @@ function fit(field: HTMLTextAreaElement): void {
   field.style.height = `${field.scrollHeight}px`;
 }
 
+const growers = new Set<() => void>();
+
+/** Told when the words being typed make their box taller or shorter. */
+export function onTextEditGrow(watch: () => void): () => void {
+  growers.add(watch);
+  return () => growers.delete(watch);
+}
+
+/** The height of the box being typed in, in inches of the page, or 0. */
+export function typedBoxHeightIn(): number {
+  return live && !live.node.classList.contains("is-on-screen") ? live.node.offsetHeight / PX_PER_IN : 0;
+}
+
+let toldHeight = 0;
+
+function typed(field: HTMLTextAreaElement): void {
+  fit(field);
+  const height = typedBoxHeightIn();
+  if (height === toldHeight) return;
+  toldHeight = height;
+  if (live?.shapeId) host?.grew?.(live.shapeId, height);
+  growers.forEach((watch) => watch());
+}
+
 function close(keep: boolean): void {
   const s = live;
   if (!s) return;
@@ -118,6 +144,7 @@ function close(keep: boolean): void {
   document.removeEventListener("click", onPressless, true);
   s.node.remove();
   showOriginal(s.shapeId);
+  if (s.shapeId) host?.grew?.(s.shapeId, null);
   const text = s.field.value.replace(/\s+$/, "");
   if (keep && text.trim() !== "" && text !== s.seed) {
     s.onCommit(text);
@@ -311,7 +338,7 @@ export function openTextEditor(input: {
   node.append(field);
   layer.append(node);
   field.addEventListener("keydown", onKey);
-  field.addEventListener("input", () => fit(field));
+  field.addEventListener("input", () => typed(field));
   // Presses inside the editor stay there: the desk must not pick or pan.
   node.addEventListener("pointerdown", (event) => event.stopPropagation());
   live = { node, field, shapeId: input.shapeId ?? null, seed: input.seed, onCommit: input.onCommit, onCancel: input.onCancel ?? (() => {}), onEmpty: input.onEmpty ?? null, singleLine: input.singleLine === true };
@@ -323,6 +350,7 @@ export function openTextEditor(input: {
   if (placed?.hasAttribute("data-cloud")) node.dataset.cloud = "";
   else if (placed?.style.background) node.style.background = placed.style.background;
   fit(field);
+  toldHeight = typedBoxHeightIn();
   if (!screen && !input.singleLine) addTicks(node);
   field.focus({ preventScroll: true });
   field.setSelectionRange(field.value.length, field.value.length);

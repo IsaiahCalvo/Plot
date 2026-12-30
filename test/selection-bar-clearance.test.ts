@@ -30,8 +30,8 @@ describe("selection bar clearance", () => {
     expect(spot.top).toBeLessThan(60);
     for (const r of [handle, tabs]) expect(spot.left + 120 <= r.left || spot.left >= r.right || spot.top + 36 <= r.top || spot.top >= r.bottom).toBe(true);
   });
-  it("keeps off the Viewport strip, whose Done it used to cover, and the left panel, which floats over a narrow desk (KAL-972)", () => {
-    expect(FLOATING_CHROME.split(", ")).toEqual(["[data-sheet-tab-rail]", ".mode-strip", "[data-dock]", "[data-bottom-strip]", "[data-left-panel-host]"]);
+  it("keeps off the Viewport strip, whose Done it used to cover, a tool's own bar and cards (KAL-1016), and the left panel, which floats over a narrow desk (KAL-972)", () => {
+    expect(FLOATING_CHROME.split(", ")).toEqual(["[data-sheet-tab-rail]", ".mode-strip", ".command-bar", ".command-card", "[data-dock]", "[data-bottom-strip]", "[data-left-panel-host]"]);
     expect(readFileSync(new URL("../src/sheet/selection-bar.ts", import.meta.url), "utf8")).toContain("querySelectorAll(FLOATING_CHROME)");
   });
 

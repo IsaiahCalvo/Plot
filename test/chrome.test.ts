@@ -110,8 +110,9 @@ describe("the frame's header pieces", () => {
     expect(right).toContain(">Desk Job<");
     expect(right).toContain('id="print-set"');
     // Issue names the revision it makes (Plot audit, Dec 7): a new job's first is revision 0.
-    expect(right).toContain(">Issue Revision 0<");
-    expect(right.match(/p-btn is-primary/g) ?? []).toHaveLength(1);
+    expect(right).toContain(">Issue Revision 0…<");
+    // A row of Share's menu, not a blue button (Isaiah, Dec 30, KAL-1071).
+    expect(right).not.toContain("p-btn is-primary");
     // The header has no More menu; the rail's own More row (rail-more.ts) sits at the body's foot.
     expect(renderPropsHeaderHtml({ document: jobWithSheet(), busy: false })).not.toContain(">More<");
   });
@@ -342,6 +343,14 @@ describe("the rail and the panels", () => {
     expect(html).toContain("data-unplaced-well");
     expect(html).not.toContain('data-toggle-chrome="stencil"');
     expect(html).not.toContain(">Close<");
+  });
+
+  // Owner 2026-12-30 (KAL-1070): "Why do we have a Home tab in the left rail, and then right above it
+  // there's another Home tab?" Home is the tab; the Menu keeps its row, which the phone's drawer presses.
+  it("has no Home button in the rail, only the tab over it and the Menu's row", () => {
+    resetChromeState();
+    expect(leftSide()).not.toMatch(/class="rail-btn"[^>]*(data-return-home|aria-label="Home")/);
+    expect(renderFileMenuHtml({ open: false, projectName: "Job", renameName: "Job", renameError: "", busy: false })).toContain("data-return-home");
   });
 
   // Version 2's right rail held Layers, Notes and Schedules as tabs. Version 3

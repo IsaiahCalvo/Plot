@@ -58,7 +58,7 @@ const closetNamed = (document: PlotDocument, words: string): boolean =>
   (document.closets ?? []).some((closet) => [closet.name, closet.room, modelClosetText(closet, document.closets)].some((name) => closetKeyOf(name) === closetKeyOf(words)));
 
 type InItem = IncomingFieldEvidence & { /** One of several Devices with its shared id. */ readonly copy?: boolean; readonly source?: { readonly app?: string; readonly nativeId?: string }; readonly suiteId?: string; readonly tag?: string; readonly pageId?: string; readonly position?: Fraction; readonly location?: string; readonly building?: string; readonly wing?: string; readonly floor?: string | number; readonly mediaIds?: readonly string[]; readonly library?: SuiteLibrary };
-export type FieldPackage = { readonly format?: string; readonly sourceApp?: string; readonly pages?: readonly InPage[]; readonly items?: readonly InItem[]; readonly annotations?: readonly unknown[];
+export type FieldPackage = { readonly format?: string; readonly sourceApp?: string; /** When the file was made. */ readonly exportedAt?: string; readonly pages?: readonly InPage[]; readonly items?: readonly InItem[]; readonly annotations?: readonly unknown[];
   readonly job?: { readonly suiteJobId?: string; readonly name?: string; readonly source?: { readonly app?: string } };
   /** Survey must list only the original marks it successfully hydrated and inspected. */
   readonly inspectedMarkups?: readonly { readonly pageId: string; readonly id: string }[];
@@ -180,7 +180,7 @@ const fromWalkthru = (page: InPage | undefined, sourceApp: string | undefined): 
  * from it (`Sheet.suitePage`); Walkthru's P01 is never read as a Plot drawing number. Otherwise: Plot's own Sheet id,
  * else the drawing number (B01), else a Sheet whose `suitePage` names the page (a Survey send-back of a walk, #619).
  */
-function sheetOfPage(sheets: readonly Sheet[], page: InPage, sourceApp: string | undefined): Sheet | undefined {
+export function sheetOfPage(sheets: readonly Sheet[], page: InPage, sourceApp: string | undefined): Sheet | undefined {
   if (page.ownSheet) return sheets.find((sheet) => sheet.id === page.ownSheet);
   if (fromWalkthru(page, sourceApp)) {
     const key = walkPageKey(page);

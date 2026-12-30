@@ -6,6 +6,7 @@ import { customBlock, imageBlock, importBlockFile } from "../shell/custom-block-
 import { onDemandMissing, withCablesNamed } from "../document/cable-types.ts";
 import { parseCableText } from "../document/device-links.ts";
 import { acceptActions, fieldSuggestions, fieldChangesIn, otherJobWords, readFieldPackage } from "../document/field-changes.ts";
+import { fieldFileAge } from "../document/field-file-age.ts";
 import { applyAction, applyActionsInOneSync, type PlotAction, type PlotDocument } from "../document/model.ts";
 import type { TypicalPatch } from "../document/typical-actions.ts";
 import { jobCopyOfLibrary, libraryCopyDrifted, libraryCopyEdited, LIBRARY_CODE } from "../document/typical-numbers.ts";
@@ -278,15 +279,17 @@ export function browserToolExecutor(host: BrowserHost) {
         const pkg = readFieldPackage(fieldChangesIn(bytes));
         const picks = record(args.picks) ? args.picks as Record<string, string> : {};
         const { suggestions, notes } = fieldSuggestions(await host.withRooms(doc), await withOwnPages(doc, pkg), await walkPageTurns(bytes, allSheets(doc)), picks);
+        const age = fieldFileAge(doc, pkg, suggestions);
+        const warning = suggestions.length ? [otherJobWords(doc, pkg), age.words].filter(Boolean).join(" ") : "";
         const summarize = (items: typeof suggestions) => items.map((item) => ({
           n: item.n, kind: item.kind, words: item.words,
           ...(item.kind === "ambiguous" ? { suiteId: item.suiteId, candidates: item.candidates } : {}),
         }));
         const from = pkg.sourceApp ?? "unknown";
-        if (typeof args.accept !== "string") return { from, suggestions: summarize(suggestions), notes, ...(suggestions.length && otherJobWords(doc, pkg) ? { warning: otherJobWords(doc, pkg) } : {}) };
+        if (typeof args.accept !== "string") return { from, suggestions: summarize(suggestions), notes, ...(warning ? { warning } : {}) };
         const all = args.accept.trim().toLowerCase() === "all";
         const numbers = all ? [] : [...new Set(args.accept.split(",").map(Number))];
-        const picked = all ? suggestions : numbers.map((n) => {
+        const picked = all ? suggestions.filter((item) => !age.older(item)) : numbers.map((n) => {
           const suggestion = suggestions.find((item) => item.n === n);
           if (!suggestion) throw new Error(`There is no suggestion ${n}.`);
           return suggestion;
@@ -294,8 +297,8 @@ export function browserToolExecutor(host: BrowserHost) {
         const skipped = all ? picked.filter((item) => item.kind === "new" && !item.blockId) : [];
         const accepted = all ? picked.filter((item) => item.kind !== "ambiguous" && !skipped.includes(item)) : picked;
         return {
-          ...(await mutate(accepted.length ? acceptActions(doc, accepted) : [], `Accept ${accepted.length} field changes`)),
-          from, accepted: summarize(accepted), skipped: summarize(skipped), notes,
+          ...(await mutate(accepted.length ? [...acceptActions(doc, accepted), ...age.actions] : [], `Accept ${accepted.length} field changes`)),
+          from, accepted: summarize(accepted), skipped: summarize(skipped), notes, ...(age.words ? { warning: age.words } : {}),
         };
       }
       case "plot_run_command": {

@@ -339,23 +339,43 @@ function placeBar(bar: HTMLElement, where: Where): void {
   delete bar.dataset.selBarSpot;
   bar.hidden = pressing || !box;
   if (bar.hidden || !box) return;
+  // On a page Plot draws, the bar keeps off the page's words (H02's title over its Termination rows).
+  const blocks = where.protectedBoxes ? chromeBlocks() : [];
+  bar.classList.remove("is-folded");
+  bar.style.removeProperty("max-width");
+  let spot = spotFor(bar, where, box, blocks);
+  if (!spot) {
+    // A small window with a side panel open has no strip as long as the bar: it folds into the room beside the panel.
+    const taken = blocks.filter((r) => r.left <= view.left + 2 * GAP && r.bottom - r.top > (view.bottom - view.top) / 3);
+    const room = view.right - 2 * GAP - Math.max(view.left, ...taken.map((r) => r.right));
+    if (room >= MIN_FOLDED && room < bar.offsetWidth) {
+      bar.classList.add("is-folded");
+      bar.style.maxWidth = `${Math.floor(room)}px`;
+      spot = spotFor(bar, where, box, blocks);
+    }
+  }
+  if (!spot) { bar.hidden = true; return; }
+  bar.classList.toggle("is-below", spot.top > box.top);
+  bar.style.left = `${spot.left - room.left}px`;
+  bar.style.top = `${spot.top - room.top}px`;
+}
+
+/** The narrowest the bar folds to: two buttons and the words of the pick. */
+const MIN_FOLDED = 160;
+
+/** The spot nearest the pick that nothing else holds, for the bar as wide as it is now; null when there is none. */
+function spotFor(bar: HTMLElement, where: Where, box: Box, blocks: readonly Box[]): { left: number; top: number } | null {
+  const { view } = where;
   const w = bar.offsetWidth;
   const h = bar.offsetHeight;
   const mid = (box.left + box.right) / 2;
   const x = Math.min(Math.max(mid - w / 2, view.left + GAP), view.right - w - GAP);
   const above = box.top - GAP - h;
   const first = above >= view.top + GAP ? above : Math.min(box.bottom + GAP, view.bottom - h - GAP);
-  // On a page Plot draws, the bar keeps off the page's words (H02's title over its Termination rows).
-  const blocks = where.protectedBoxes ? chromeBlocks() : [];
   const preferred = where.words ? clearBarSpot({ box, view, left: x, w, h, gap: GAP, words: where.words(), blocks }) : { left: x, top: first };
-  const beside = where.protectedBoxes
-    ? unobstructedBarSpot(preferred, view, [...where.protectedBoxes, ...blocks], w, h, GAP)
-    : preferred;
-  const spot = beside ?? insideBarSpot(where.protectedBoxes ?? [box], view, [...(where.handles?.() ?? []), ...blocks], w, h, GAP);
-  if (!spot) { bar.hidden = true; return; }
-  bar.classList.toggle("is-below", spot.top > box.top);
-  bar.style.left = `${spot.left - room.left}px`;
-  bar.style.top = `${spot.top - room.top}px`;
+  if (!where.protectedBoxes) return preferred;
+  return unobstructedBarSpot(preferred, view, [...where.protectedBoxes, ...blocks], w, h, GAP)
+    ?? insideBarSpot(where.protectedBoxes, view, [...(where.handles?.() ?? []), ...blocks], w, h, GAP);
 }
 
 /**
@@ -580,6 +600,8 @@ export function bindSelectionBar(): void {
   // The handles are drawn again once a zoom rests: the bar keeps clear of where they stand now.
   document.addEventListener("plot-handles-drawn", paintSelectionBarSoon, { capture: true });
   document.addEventListener("plot-desk-refit", followPick, { capture: true });
+  // The tools' bars and cards came or grew, and the left panel stops above them: the bar steps out of their way.
+  document.addEventListener("plot-bars-moved", () => { if (document.querySelector("[data-selection-bar]")) paintSelectionBarSoon(); });
   camera.onChange(paintSelectionBarSoon);
   onTextEditChange(paintSelectionBarSoon);
   activeTool.onChange(paintSelectionBarSoon);

@@ -60,6 +60,7 @@ for (const view of [{ name: "desk", width: 1440, height: 900, deviceScaleFactor:
   }
   facts[`${name}-errors`] = errors;
   if (name === "desk") {
+    await page.click('[data-head-menu="share"]');
     await page.click("#print-set");
     await page.waitForSelector("[data-print-dialog]");
     const download = page.waitForEvent("download", { timeout: 120_000 });
