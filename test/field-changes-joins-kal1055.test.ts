@@ -165,3 +165,27 @@ it("offers a mark the field only made thicker, dashed or filled, and a measureme
   expect(now.get("field-mark-box").fill).toMatchObject({ kind: "solid", color: "#00aa50" });
   expect((await read(at(longer, wider, filled))).suggestions).toEqual([]);
 }, 120_000);
+
+it("keeps what the first crew sent when a second crew with the same job sends its own note and answers", async () => {
+  const { pkg, read } = await made("Crews", ["--block", "block-c", "--at", "5,5"]);
+  const device = pkg.items[0];
+  const answer = (id: string, label: string, selection: string) => ({ id, label, selection });
+  const from = (notes: string | undefined, answers: ReturnType<typeof answer>[], was: object) => ({ items: [{
+    suiteId: device.suiteId, library: device.library, pageId: device.pageId, mediaIds: [], source: { app: "survey" },
+    ...(notes ? { notes } : {}), ...(answers.length ? { checklistAnswers: answers, checklist: "said anew" } : {}), was,
+  }] });
+  await read(from("Ladder needed\nCrew one", [answer("a", "Cable in", "Y"), answer("b", "Plate on", "Y")], { notes: "", answers: {} }), "--accept", "all");
+  // Crew two never saw crew one's words. It has a line and an answer of its own.
+  const second = from("Crew two", [answer("c", "Tested?", "N")], { notes: "", answers: {} });
+  await read(second, "--accept", "all");
+  const now = () => doc("Crews").devices[0];
+  expect(now().fieldEvidence).toMatchObject({ notes: "Ladder needed\nCrew one\nCrew two", checklist: "Cable in: Y; Plate on: Y; Tested? N" });
+  expect((await read(second)).suggestions).toHaveLength(0);
+  // Crew one, back with both, takes one line and one answer out and changes another.
+  const all = { notes: "Ladder needed\nCrew one\nCrew two", answers: { a: "Y", b: "Y", c: "N" } };
+  await read(from("Crew one\nCrew two", [answer("a", "Cable in", "N"), answer("c", "Tested?", "N")], all), "--accept", "all");
+  expect(now().fieldEvidence).toMatchObject({ notes: "Crew one\nCrew two", checklist: "Cable in: N; Tested? N" });
+  // A note taken out whole goes too.
+  await read(from(undefined, [answer("a", "Cable in", "N"), answer("c", "Tested?", "N")], { notes: "Crew one\nCrew two", answers: { a: "N", c: "N" } }), "--accept", "all");
+  expect(now().description).toBe("Checklist: Cable in: N; Tested? N");
+}, 120_000);
