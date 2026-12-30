@@ -78,9 +78,10 @@ function pill(label: string, field: string, unit: string, placeholder = ""): str
   return `<label class="arg-pill"><span class="arg-label" ${field === "data-command-number" ? "data-command-number-label" : ""}>${escapeHtml(label)}</span><input ${field} data-kind="${field === "data-command-distance" ? "point" : unit === "°" ? "degrees" : unit === "×" ? "number" : unit === "" ? "whole" : "length"}" inputmode="decimal" autocomplete="off" spellcheck="false" placeholder="${escapeHtml(placeholder)}" /><span class="arg-unit">${escapeHtml(unit)}</span></label>`;
 }
 
-function argsCardHtml(tool: DeskTool, pending: number, scaled: boolean): string {
+function argsCardHtml(tool: DeskTool, pending: number, scale: number | null): string {
+  const scaled = scale !== null;
   if (isEditTool(tool)) {
-    return editArgsCardHtml(scaled);
+    return editArgsCardHtml(scaled, scale);
   }
   const wallArgs = wallArgsCardHtml(tool, pending, scaled);
   if (wallArgs !== null) {
@@ -153,9 +154,9 @@ function modesCardHtml(tool: DeskTool, circle: CircleConstruction, arc: ArcConst
 }
 
 /** The three cards that stand in the dock slot while a command runs. Empty for Select. */
-export function renderCommandStackHtml(input: { tool: DeskTool; circle?: CircleConstruction; arc?: ArcConstruction; scaled?: boolean }): string {
+export function renderCommandStackHtml(input: { tool: DeskTool; circle?: CircleConstruction; arc?: ArcConstruction; scale?: number | null }): string {
   if (isAnnotateTool(input.tool)) {
-    return renderAnnotateStackHtml({ tool: input.tool, scaled: input.scaled ?? false });
+    return renderAnnotateStackHtml({ tool: input.tool, scaled: Boolean(input.scale) });
   }
   const pending = currentDrawSession()?.points.length ?? 0;
   const prompt = commandPrompt(input.tool, pending, input.circle);
@@ -163,7 +164,7 @@ export function renderCommandStackHtml(input: { tool: DeskTool; circle?: CircleC
     return "";
   }
   const facts = TOOL_FACTS[input.tool];
-  const args = argsCardHtml(input.tool, pending, input.scaled ?? false);
+  const args = argsCardHtml(input.tool, pending, input.scale ?? null);
   const look = styleRowHtml(input.tool);
   const modes = modesCardHtml(input.tool, input.circle ?? "radius", input.arc ?? "3point");
   return `

@@ -3,6 +3,7 @@ import { icon, type IconName } from "../shell/icons.ts";
 import { platformKeys } from "../shell/keymap.ts";
 import { ALIGN_ROW, ARGS, MODES, MORE_MODES, isEditTool, type ArgKey, type ModeGroup } from "./edit-spec.ts";
 import { currentArgs, editSession, modeOf, promptNow } from "./edit-state.ts";
+import { formatSpan } from "./wall-units.ts";
 
 /**
  * The cards an edit command puts above the command bar: argument pills on the
@@ -20,23 +21,34 @@ function unitOf(key: ArgKey, scaled: boolean): string {
   return unit === "length" ? (scaled ? "ft/in" : "in") : unit;
 }
 
-function pillHtml(key: ArgKey, scaled: boolean): string {
+/**
+ * What an empty length field uses. The start sizes are inches on the paper, so on a scaled Sheet the field
+ * shows them as the building's feet and inches: "0.25" there read as three inches and drew a 5'-4" corner.
+ */
+function startLength(key: ArgKey, scaled: boolean, scale: number | null): string {
+  // Chamfer's Distance starts at the Radius's size (chamfer in edit-pointer.ts).
+  const start = ARGS[key].fallback || (editSession()?.tool === "chamfer" && key === "distance" ? ARGS.radius.fallback : "");
+  if (start === "") return scaled ? `feet, or 6"` : "";
+  return scale ? formatSpan(Number(start), scale) : start;
+}
+
+function pillHtml(key: ArgKey, scaled: boolean, scale: number | null): string {
   const s = editSession();
   const value = s?.values[key] ?? "";
   const active = s?.active === key;
   // Array's count is its Columns, beside the Rows pill (ARRAYRECT's COLumns and Rows).
   const facts = s?.tool === "array" && key === "count" ? { ...ARGS[key], label: "Columns" } : ARGS[key];
   // A bare number is feet on a scaled Sheet; the empty field says so, since 0.5 read as six inches surprised him.
-  const ghost = facts.fallback || (facts.unit === "length" && scaled ? `feet, or 6"` : "");
-  // The feet hint is longer than a number: its pill is wider, so the hint shows whole (polish 3).
-  const hint = ghost !== "" && !facts.fallback ? " has-hint" : "";
+  const ghost = facts.unit === "length" ? startLength(key, scaled, scale) : facts.fallback;
+  // The feet hint and a start size such as 2'-5 3/8" are longer than a number: the pill is wider, so they show whole.
+  const hint = ghost.length > 6 ? " has-hint" : "";
   return `<label class="arg-pill ${active ? "is-active" : ""}${hint}" data-edit-pill="${key}"><span class="arg-label">${facts.label}</span><input data-edit-arg="${key}" data-kind="${key === "distance" ? "point" : facts.unit === "°" ? "degrees" : facts.unit === "×" ? "number" : facts.unit === "%" ? "percent" : facts.unit === "" ? "whole" : "length"}" inputmode="decimal" autocomplete="off" spellcheck="false" value="${escapeHtml(value)}" placeholder="${escapeHtml(ghost)}" aria-label="${facts.label}" /><span class="arg-unit">${escapeHtml(unitOf(key, scaled))}</span></label>`;
 }
 
-export function editArgsCardHtml(scaled: boolean): string {
+export function editArgsCardHtml(scaled: boolean, scale: number | null = null): string {
   const keys = currentArgs();
   if (keys.length === 0) return "";
-  return `<div class="command-card command-args edit-args" data-edit-args>${keys.map((key) => pillHtml(key, scaled)).join("")}</div>`;
+  return `<div class="command-card command-args edit-args" data-edit-args>${keys.map((key) => pillHtml(key, scaled, scale)).join("")}</div>`;
 }
 
 const ALIGN_ICON: Readonly<Record<string, IconName>> = {
@@ -76,8 +88,8 @@ function segHtml(group: ModeGroup): string {
 }
 
 /** The cards row, or "" when the command has neither pills nor modes yet. */
-export function editCardsHtml(scaled: boolean): string {
-  const args = editArgsCardHtml(scaled);
+export function editCardsHtml(scale: number | null): string {
+  const args = editArgsCardHtml(scale !== null, scale);
   const modes = editModesCardHtml();
   // A tangent Circle draws in the Circle tool's look, so its settings show here too.
   const look = styleRowHtml(editSession()?.tool ?? "");
@@ -85,7 +97,7 @@ export function editCardsHtml(scaled: boolean): string {
 }
 
 /** Puts the current prompt, pills and modes on the command bar already on screen. */
-export function repaintEditBar(root: ParentNode, picked: number, scaled: boolean, promptHtml: (text: string) => string): void {
+export function repaintEditBar(root: ParentNode, picked: number, scale: number | null, promptHtml: (text: string) => string): void {
   const s = editSession();
   if (!s || !isEditTool(s.tool)) return;
   const prompt = root.querySelector<HTMLElement>("[data-command-prompt]");
@@ -93,7 +105,7 @@ export function repaintEditBar(root: ParentNode, picked: number, scaled: boolean
   const stack = root.querySelector<HTMLElement>("[data-command-stack]");
   if (!stack) return;
   const focused = document.activeElement instanceof HTMLInputElement ? document.activeElement.dataset.editArg : undefined;
-  const html = editCardsHtml(scaled);
+  const html = editCardsHtml(scale);
   const cards = stack.querySelector(".command-cards");
   if (cards) cards.outerHTML = html || "";
   else if (html) stack.insertAdjacentHTML("afterbegin", html);

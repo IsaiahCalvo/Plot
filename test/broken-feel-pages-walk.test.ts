@@ -661,7 +661,7 @@ describe("keys on the pages Plot draws, in the browser", () => {
     const page = await open();
     for (const [sheet, pickedNow] of [
       ["C1", () => /(?:Devices?|Blocks?)/.test(document.querySelector(".props-panel .pp-title")?.textContent ?? "")],
-      ["L1", () => [...document.adoptedStyleSheets].some((sheet) => [...sheet.cssRules].some((rule) => /ds-hit\[data-open-typical/.test(rule.cssText) && /accent-wash/.test(rule.cssText)))],
+      ["L1", () => [...document.adoptedStyleSheets].some((sheet) => [...sheet.cssRules].some((rule) => /ds-hit\[data-open-typical/.test(rule.cssText) && /stroke: var\(--accent\)/.test(rule.cssText)))],
     ] as const) {
       await openSheet(page, sheet);
       // Reach the page as the keys do: Tab from the last stop before it.

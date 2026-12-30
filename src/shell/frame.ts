@@ -99,7 +99,7 @@ export function frameToolBarHtml(input: Pick<DeskRenderInput, "sheet" | "tool" |
   return `${renderToolBarHtml({
     tool,
     hasUnderlay: Boolean(sheet?.viewport.underlay),
-    scaled: Boolean(sheet?.viewport.underlay && pageScaleOf(sheet.viewport.underlay)),
+    scale: sheet?.viewport.underlay ? (pageScaleOf(sheet.viewport.underlay)?.paperInPerWorldIn ?? null) : null,
     circle: input.circleConstruction,
     arc: input.arcConstruction,
     focus: input.focus,

@@ -720,8 +720,8 @@
 
 .te-hit:hover,
 .te-hit.is-over {
-  fill: var(--accent-wash);
-  fill-opacity: 0.6;
+  fill: var(--accent);
+  fill-opacity: 0.08;
   stroke: var(--accent);
   stroke-width: 1.5px;
 }
