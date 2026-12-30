@@ -17,6 +17,22 @@ export function sameUnderlaySize(a: { width: number; height: number }, b: { widt
   return Math.abs(a.width - b.width) <= a.width * SAME_SIZE && Math.abs(a.height - b.height) <= a.height * SAME_SIZE;
 }
 
+/** The same page drawn at another size: a half-size print, or a scan with more pixels. */
+export function sameUnderlayShape(a: { width: number; height: number }, b: { width: number; height: number }): boolean {
+  return Math.abs((a.width * b.height) / (a.height * b.width) - 1) <= SAME_SIZE;
+}
+
+/** `next` in the old plan's box, with its scale, crop and look: every spot on the plan stays where it is on the paper. */
+export function inOldBox(old: Underlay, next: Underlay): Underlay {
+  const scale = scaleFor(old, old.source.page);
+  const x = next.source.width / old.source.width, y = next.source.height / old.source.height;
+  return {
+    ...next, placement: old.placement, layerId: old.layerId, pageScales: scale ? [{ ...scale, page: next.source.page }] : [],
+    ...(old.display ? { display: old.display } : {}),
+    ...(old.clip ? { clip: { x0: old.clip.x0 * x, y0: old.clip.y0 * y, x1: old.clip.x1 * x, y1: old.clip.y1 * y } } : {}),
+  };
+}
+
 function scaleFor(underlay: Underlay, page: number): UnderlayPageScale | null {
   return underlay.pageScales.find((scale) => scale.page === page) ?? null;
 }

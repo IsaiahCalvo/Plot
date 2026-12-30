@@ -115,6 +115,8 @@ export type PlaceUnderlayInput = {
   readonly measured?: boolean;
   /** Replacing an Underlay with a page of another size: keep the old Drawing Scale. */
   readonly keepScale?: boolean;
+  /** A new version of the plan (a walk sent again): it fills the old one's box, so everything on it keeps its spot and the scale holds. */
+  readonly keepBox?: boolean;
   /**
    * Place the page at a standard scale, off the scale its architect printed on
    * it (`native`, paper in per real in). Missing fits the page to the Viewport.

@@ -48,7 +48,7 @@ import { applySheetAction, lowestFreeSheetId, nextFreeSheetId, type SheetAction 
 import { applyManageSheetAction, placeUnplacedDeviceOn, type ManageAction } from "./manage-actions.ts";
 import { SYSTEM_DIAGRAM_SECTION, SYSTEM_DIAGRAM_TITLE, withSystemDiagram } from "./system-diagram.ts";
 import { isRiserSystem, systemRiserOf, withSystemRiser } from "./systems/risers.ts";
-import { carryUnderlayScale } from "./underlay-carry.ts";
+import { carryUnderlayScale, inOldBox } from "./underlay-carry.ts";
 import { relinkDimensions } from "./dimension-links.ts";
 import { reglueLines } from "./line-glue.ts";
 import { movePlanContents, planCanMove, scalePlanContents } from "./move-plan.ts";
@@ -1507,6 +1507,9 @@ function placeUnderlayOn(input: {
     });
   } catch (error) {
     throw new PlotDocumentError(error instanceof Error ? error.message : "Plot can't place the Underlay");
+  }
+  if (old && input.source.keepBox) {
+    return updateSheet(input.document, input.sheetId, { ...current, viewport: { ...current.viewport, underlay: inOldBox(old, underlay) } }, input.now);
   }
   // A plan with no scale placed again at its printed scale (same page, now with placeAt): the scale he said yes to
   // wins over keeping the old fit, and everything drawn on the plan rides to where the page lands. It used to keep
