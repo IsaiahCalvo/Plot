@@ -126,8 +126,9 @@ function fit(lane: HTMLElement | null = laneNow()): void {
 function keepInView(lane: HTMLElement, path: string | null): void {
   const tab = path === null ? null : tabsIn(lane).find((node) => node.dataset.appTab === path);
   if (!tab) return;
-  const start = tab.offsetLeft;
-  const end = start + tab.offsetWidth;
+  // Home stays at the left, over the jobs that scroll: a job behind it is not in view.
+  const start = tab.offsetLeft - (lane.querySelector<HTMLElement>("[data-app-tab-home]")?.offsetWidth ?? 0);
+  const end = tab.offsetLeft + tab.offsetWidth;
   if (start < lane.scrollLeft) lane.scrollLeft = start;
   else if (end > lane.scrollLeft + lane.clientWidth) lane.scrollLeft = end - lane.clientWidth;
 }

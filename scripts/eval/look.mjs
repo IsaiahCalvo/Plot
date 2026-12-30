@@ -60,7 +60,7 @@ const contrast = (page, where) => page.evaluate((at) => {
   const wrong = [];
   for (let node = walker.nextNode(); node; node = walker.nextNode()) {
     const e = node.parentElement;
-    if (!node.data.trim() || !e || /SCRIPT|STYLE/.test(e.tagName) || e.closest(".paper,[data-desk],svg,[disabled],[aria-disabled=true],.is-disabled,.is-off,[aria-hidden=true]")) continue;
+    if (!node.data.trim() || !e || /SCRIPT|STYLE/.test(e.tagName) || e.closest(".paper,[data-desk=sheet],svg,[disabled],[aria-disabled=true],.is-disabled,.is-off,[aria-hidden=true]")) continue;
     const r = e.getBoundingClientRect();
     if (!r.width || !e.checkVisibility({ opacityProperty: true, visibilityProperty: true }) || r.bottom < 0 || r.top > innerHeight) continue;
     const layers = [];
@@ -81,11 +81,11 @@ const contrast = (page, where) => page.evaluate((at) => {
 }, where);
 
 /** Words that are cut with no "…" to say so, or that stick out of their box. */
-const cut = (page, where) => page.evaluate((at) => {
+export const cut = (page, where) => page.evaluate((at) => {
   let all = 0;
   const wrong = [];
   for (const e of document.querySelectorAll("button,label,span,p,h1,h2,h3,td,th,li,a,div")) {
-    if (e.closest(".paper,[data-desk],svg,.sr-only,[aria-hidden=true]") || ![...e.childNodes].some((n) => n.nodeType === 3 && n.data.trim())) continue;
+    if (e.closest(".paper,[data-desk=sheet],svg,.sr-only,[aria-hidden=true]") || ![...e.childNodes].some((n) => n.nodeType === 3 && n.data.trim())) continue;
     const r = e.getBoundingClientRect();
     if (r.width < 4 || !e.checkVisibility()) continue;
     all += 1;

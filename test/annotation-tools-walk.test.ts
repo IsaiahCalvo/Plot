@@ -225,7 +225,7 @@ describe("annotation tools, in the browser", () => {
     const page = await open();
     const focus = (): Promise<string> => page.evaluate(() => document.querySelector<HTMLElement>("[data-desk]")?.dataset.focus ?? "");
     const frame = async (): Promise<string> => {
-      const box = (await page.locator("[data-desk] [data-viewport]").boundingBox())!;
+      const box = await boxNow(page, "[data-desk] [data-viewport]");
       return [box.x, box.y, box.width, box.height].map((v) => v.toFixed(1)).join(",");
     };
     expect(await focus()).toBe("sheet");
@@ -261,7 +261,7 @@ describe("annotation tools, in the browser", () => {
     await page.mouse.dblclick(empty.x, empty.y);
     await page.waitForFunction(() => document.querySelector<HTMLElement>("[data-desk]")?.dataset.focus === "viewport");
     await drawDimension(page);
-    const mark = (await page.locator(".dimension-mark").boundingBox())!;
+    const mark = await boxNow(page, ".dimension-mark");
     // On the dimension line: the mark's top edge is the text, so aim at its hit path.
     const on = await page.evaluate((r) => {
       for (let y = r.y; y < r.y + r.height; y += 2) {
@@ -450,10 +450,10 @@ describe("annotation tools, in the browser", () => {
     await page.keyboard.press("Escape");
     await page.keyboard.press("Escape");
     const frame = async (): Promise<{ x: number; y: number; w: number }> => {
-      const box = (await page.locator("[data-notes-frame]").boundingBox())!;
+      const box = await boxNow(page, "[data-notes-frame]");
       return { x: Math.round(box.x), y: Math.round(box.y), w: box.width };
     };
-    const plan = async (): Promise<number> => Math.round((await page.locator("[data-desk] [data-viewport]").boundingBox())!.x);
+    const plan = async (): Promise<number> => Math.round((await boxNow(page, "[data-desk] [data-viewport]")).x);
     const before = await frame();
     const planBefore = await plan();
     await page.mouse.click(before.x + before.w / 2, before.y + 4);
@@ -673,7 +673,7 @@ describe("annotation tools, in the browser", () => {
     await page.keyboard.press("Control+v");
     await page.waitForFunction(() => document.querySelectorAll("[data-shape-layer] .shape-mark.is-selected").length === 1);
     expect(await page.evaluate(() => document.querySelector<HTMLElement>("[data-desk]")?.dataset.focus)).toBe("sheet");
-    const box = (await page.locator("[data-shape-layer] .shape-mark.is-selected").boundingBox())!;
+    const box = await boxNow(page, "[data-shape-layer] .shape-mark.is-selected");
     const away = await at(page, 0.75, 0.08);
     await page.mouse.click(away.x, away.y);
     await page.waitForFunction(() => document.querySelectorAll("[data-shape-layer] .shape-mark.is-selected").length === 0);
@@ -725,7 +725,7 @@ describe("annotation tools, in the browser", () => {
     // plan's lines since KAL-749). A press there inside half a second is a third click, which takes
     // the point away (press-count.ts), as the OS would count it. Let the click count lapse first.
     await page.waitForTimeout(600);
-    const grip = (await page.locator("[data-desk] .handle-vertex[data-handle=v1]").boundingBox())!;
+    const grip = await boxNow(page, "[data-desk] .handle-vertex[data-handle=v1]");
     const gx = grip.x + grip.width / 2;
     const gy = grip.y + grip.height / 2;
     await page.mouse.move(gx, gy);

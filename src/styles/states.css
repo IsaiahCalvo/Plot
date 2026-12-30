@@ -427,6 +427,12 @@ html.is-grabbing * {
   user-select: none;
 }
 
+/* A drag on the plan tells only what the hand is over (drag-cursor.ts). No weight of its own (:where), so the
+   copy cursor below still wins while Ctrl is down. */
+:where([data-in-hand], .device-drag-layer .device-mark, .device-mark.is-dragging, .device-mark.is-tag-dragging, .marker-mark.is-dragging) {
+  cursor: grabbing !important;
+}
+
 /* A Ctrl (Cmd) drag drops a copy: the pointer wears the copy cursor, an arrow with a plus, as
    Visio's does, so the drag says it copies (copy-drag.ts sets the class; B#15). After the rule
    above, so it wins while both are on. */

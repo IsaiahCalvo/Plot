@@ -11,6 +11,23 @@ import { blockFigureKey, figureSvg } from "./figures.ts";
  * showed a triangle and the drop landed as a dome.
  */
 export function blockArtSvg(document: PlotDocument, block: Block): string {
+  // Every whole paint draws every tile, and nothing a pick or a move does can change one (KAL-1016).
+  const key = [document.typicals, document.stencil, document.symbolStyles, document.lineSymbols];
+  if (key.some((part, at) => part !== artKey[at])) {
+    artKey = key;
+    artKept = new WeakMap();
+  }
+  const kept = artKept.get(block);
+  if (kept !== undefined) return kept;
+  const art = blockArtNow(document, block);
+  artKept.set(block, art);
+  return art;
+}
+
+let artKey: readonly unknown[] = [];
+let artKept = new WeakMap<Block, string>();
+
+function blockArtNow(document: PlotDocument, block: Block): string {
   if (block.customArt) return customSymbolSvg(block.customArt);
   // A drop copies the Block's library Typical into the job first (readyBlockDefault), and the Typical narrows the symbol.
   const pending = pendingLibraryTypical(block.defaultTypicalId, document.typicals);

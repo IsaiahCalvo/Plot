@@ -21,6 +21,7 @@ CHROME=<chromium> SITE=dist-site node scripts/eval/run.mjs look speed # some of 
 | `windows` | Every button's window fits the screen and shuts |
 | `odd` | Faults found by hand once: Back, half-typed words, a quick stroke, Undo in a hurry, a full disk, a part that won't load, photos, memory |
 | `online` | Signed in, against a stand-in server (`server.mjs`): share, Undo after it, Send to Survey and Walkthru, access taken away, and a server that is slow, down or broken |
+| `much` | Too much: 200 files, names of 120 letters, 50 more pages, 14 open jobs. Nothing sticks out, lies on another word or reads "1 files"; Home answers at once |
 | `look` | Contrast, cut words, hover, press, cursor, sizes, places and motion, in light and dark, and Windows contrast themes still tell on from off |
 | `motion` | Every menu and window, frame by frame: its time, its curve, its slide, coming and going |
 | `slow` | The same work on a computer four times slower: page turns, picks, drags, undo, panels |

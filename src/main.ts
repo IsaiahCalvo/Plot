@@ -782,7 +782,7 @@ let nudgePaintTimer = 0;
  * A frame of the pick box's scale or turn, painted in place: the plan's own layers and the pick's
  * frame, nothing else. A full paint of the desk took 25 ms of every frame on a real job, a turn at
  * under 30 frames a second (drag audit, 2026-11-09); the release paints the rest. False when this
- * desk cannot be painted in place (Sheet mode, a live added view), and the caller paints in full.
+ * desk cannot be painted in place (Title block mode, a page that is not a plan), and the caller paints in full.
  */
 function paintTransformFrame(base: PlotDocument, sheetId: string, fit = tagFitOf(base), over?: { document: PlotDocument; sheet: NonNullable<ReturnType<typeof selectedSheet>> }, part: FramePart = "all"): boolean {
   holdTagFit(fit);
@@ -799,7 +799,10 @@ function paintFrameInPlace(base: PlotDocument, sheetId: string, over?: { documen
   const doc = state.document;
   const sheet = doc ? findSheet(doc, sheetId) : undefined;
   const was = findSheet(base, sheetId);
-  if (!doc || !sheet || !was || state.focus !== "viewport" || !updateDeskLive(sheet, doc)) return false;
+  if (!doc || !sheet || !was || !updateDeskLive(sheet, doc)) return false;
+  // On a floor plan's page as it opens (Sheet mode) the layers are the same ones, so a pick and a drag there are as
+  // quick as inside the plan. They waited for the whole paint, a third of a second on a slow laptop (KAL-1016).
+  if (state.focus !== "viewport" && !(state.focus === "sheet" && sheet.kind === "plan")) return false;
   const zoom = layerZoomFor(sheet.id);
   // Inside an added view the live layers draw the Sheet as that view sees it, as the whole paint
   // does (desk.ts `renderPaperHtml`). The still pictures in the other views follow at the whole
