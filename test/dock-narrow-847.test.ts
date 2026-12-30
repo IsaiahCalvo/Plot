@@ -35,7 +35,7 @@ describe("A wrapped dock in a narrow window", () => {
   it("goes with a split's active pane, and stands above the strip where the two don't fit side by side (KAL-972)", () => {
     const bars = readFileSync("src/shell/bind-chrome.ts", "utf8");
     expect(bars).toMatch(/const under = stripBox\.left < roomBox\.right && stripBox\.top < roomBox\.bottom;/);
-    expect(bars).toContain('frame.style.setProperty("--dock-lift", `${lift}px`)');
+    expect(bars).toContain('bar.style.setProperty("--dock-lift", `${lift}px`)');
     expect(split.match(/margin-bottom: calc\([^;]*var\(--dock-lift, 0px\)/g)?.length).toBe(2);
     // Two panes of one size: nothing the desk's observer watches changes, so the split asks for it.
     const panes = readFileSync("src/shell/split-view.ts", "utf8");

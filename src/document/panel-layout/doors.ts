@@ -669,10 +669,11 @@ export function assignDoors(doors: readonly JobDoor[], panels: readonly JobPanel
 function byRegret(doors: readonly JobDoor[], auto: readonly JobDoor[], exitFor: ReadonlyMap<string, JobDoor>, access: readonly JobPanel[], closetOf: (device: Device) => string | null): JobDoor[] {
   const plain = new Set(auto.filter((door) => !door.exitOf && !exitFor.has(door.id) && !isManTrapDoor(door) && !isIntercomDoor(door)));
   if (plain.size < 2) return [...doors];
-  const groupOf = (panel: JobPanel) => closetOf(panel.device) ?? (panel.room || panel.device.id);
+  // Once a panel, not once a panel for every door.
+  const groups = access.map((panel) => ({ panel, group: closetOf(panel.device) ?? (panel.room || panel.device.id) }));
   const regret = (door: JobDoor): number => {
     if ((door.lead as Partial<Pick<Device, "homeClosetId">>).homeClosetId) return Number.POSITIVE_INFINITY;
-    const near = access.map((panel) => ({ group: groupOf(panel), d: distance(door.lead, panel.device) })).filter((one) => Number.isFinite(one.d)).sort((a, b) => a.d - b.d);
+    const near = groups.map(({ panel, group }) => ({ group, d: distance(door.lead, panel.device) })).filter((one) => Number.isFinite(one.d)).sort((a, b) => a.d - b.d);
     if (near.length === 0) return Number.POSITIVE_INFINITY;
     const next = near.find((one) => one.group !== near[0]!.group);
     return next ? next.d - near[0]!.d : Number.POSITIVE_INFINITY;

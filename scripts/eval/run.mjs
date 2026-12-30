@@ -7,10 +7,11 @@ import { look } from "./look.mjs";
 import { motion } from "./motion.mjs";
 import { odd } from "./odd.mjs";
 import { plan } from "./plan.mjs";
+import { slow } from "./slow.mjs";
 import { speed } from "./speed.mjs";
 import { drawing, filesIn, filesOut } from "./works.mjs";
 
-const AREAS = { "files-in": filesIn, "files-out": filesOut, drawing, plan, keys, windows, odd, look, motion, speed };
+const AREAS = { "files-in": filesIn, "files-out": filesOut, drawing, plan, keys, windows, odd, look, motion, slow, speed };
 const wanted = process.argv.slice(2);
 const b = await bench(process.env.SITE ?? "dist-site");
 const rows = [];
@@ -26,7 +27,7 @@ const area = async (name) => {
   try { await AREAS[name](b, check); } catch (error) { rows.push({ area: name, name: "The area ran to its end", score: 0, note: error.message.split("\n")[0], ms: 0 }); }
 };
 // What is timed runs after the rest, and speed quite alone: other windows at work would slow it down.
-const TIMED = ["motion", "plan"];
+const TIMED = ["motion", "plan", "slow"];
 await Promise.all(Object.keys(AREAS).filter((name) => name !== "speed" && !TIMED.includes(name)).map(area));
 for (const name of TIMED) await area(name);
 await area("speed");

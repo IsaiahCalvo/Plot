@@ -38,8 +38,8 @@ export function breakpointFor(width: number): BreakpointName {
   return (BREAKPOINTS.find((stop) => width >= stop.min) ?? BREAKPOINTS[BREAKPOINTS.length - 1]!).name;
 }
 
-/** Survey's phone rule: the device's short side under 600px, held either way, never a narrow desktop window. */
-export const PHONE_DEVICE_QUERY = "(max-device-width: 599px), (max-device-height: 599px)";
+/** Survey's phone rule: the device's short side is under 600px, held either way, and a finger is its main pointer. Never a narrow desktop window or an enlarged laptop (KAL-1056). */
+export const PHONE_DEVICE_QUERY = "(max-device-width: 599px) and (pointer: coarse), (max-device-height: 599px) and (pointer: coarse)";
 
 /** The window's own stop. A phone keeps the phone layout when it is held sideways, though it is then over 768 wide (issue 889). */
 export function windowBreakpoint(): BreakpointName {

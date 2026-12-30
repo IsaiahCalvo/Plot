@@ -445,10 +445,23 @@ let ahead: { panel: HTMLElement; settle: (() => void) | null } | null = null;
  * drops what it did not take.
  */
 export function measureSettleAhead(root: HTMLElement): void {
+  if (early && ahead) return;
   ahead = null;
   const start = findMarkers(root).get("props")?.start;
   const panel = start?.parentNode;
   if (panel instanceof HTMLElement) ahead = { panel, settle: measureForSettle(panel) };
+}
+
+/** Measured first thing in a drop's own handler, before it takes its drag off the page: the paint in that handler uses it. */
+let early = false;
+export function measureSettleEarly(root: HTMLElement | null): void {
+  if (!root) return;
+  measureSettleAhead(root);
+  early = true;
+  queueMicrotask(() => {
+    early = false;
+    ahead = null;
+  });
 }
 
 export function dropSettleAhead(): void {

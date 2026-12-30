@@ -1,6 +1,7 @@
 import type { PlotSelection } from "../document/model.ts";
 import { devicesAt } from "./stack-pick.ts";
-import { markSlotDirty } from "../shell/paint-slots.ts";
+import { noteScroll } from "../shell/keep-scroll.ts";
+import { markSlotDirty, measureSettleEarly } from "../shell/paint-slots.ts";
 import { selectedDeviceIds, selectionItems } from "../document/select.ts";
 import { gestureLook } from "./gesture-look.ts";
 import { PX_PER_IN } from "./camera.ts";
@@ -324,6 +325,9 @@ export function bindDeviceDrag(input: {
     if (!press || event.pointerId !== press.pointerId) {
       return;
     }
+    // What the paint below needs from the page as it stands is read before the drag comes off it.
+    noteScroll();
+    measureSettleEarly(document.querySelector<HTMLElement>("#app"));
     const done = press;
     const { dxIn, dyIn } = offsetIn(event);
     // The keys at the release decide copy or move (draw.io reads them on mouse up).

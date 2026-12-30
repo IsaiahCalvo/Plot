@@ -332,7 +332,7 @@
    (content box) up. The page is the card plus its 8px sides and the card's
    1px border, so 610px (home-docs-nav.ts PREVIEW_HIDE_BELOW). Desktop only:
    the phone has no pane. The loading card follows the same rule. */
-@media screen and (min-device-width: 600px) and (min-device-height: 600px) {
+@media screen and (min-device-width: 600px) and (min-device-height: 600px), screen and (not (pointer: coarse)) {
   .home-page { container: home-page / inline-size; }
 }
 @container home-page (width < 610px) {
@@ -1268,14 +1268,14 @@
 
 /* Over Home the tab strip is Survey's TabBar (--h-top-bar, 32px) at every
    desktop window width; only a phone drops it. */
-@media (max-width: 767px) and (min-device-width: 600px) and (min-device-height: 600px) {
+@media (max-width: 767px) and (min-device-width: 600px) and (min-device-height: 600px), (max-width: 767px) and (not (pointer: coarse)) {
   #app .app > .top-bar:has(+ .desk-stack.is-landing) { display: flex; }
   #app .app > .top-bar + .desk-stack.is-landing { height: calc(100dvh - var(--h-top-bar)); }
 }
 
 /* A narrow desktop window keeps the desktop head; its search and buttons
    share one row under the title. */
-@media (max-width: 599px) and (min-device-width: 600px) and (min-device-height: 600px) {
+@media (max-width: 599px) and (min-device-width: 600px) and (min-device-height: 600px), (max-width: 599px) and (not (pointer: coarse)) {
   .home-head:has(.home-export-list) .home-head-actions { width: 100%; flex-wrap: nowrap; }
 }
 
@@ -1291,7 +1291,7 @@
      row 2  search ··········· Show / Sort · New / Import
    every control 28px tall with a clear 44px pad; 14px 12px padding; a 1px
    line under it. No bottom bar: the title is the navigation. */
-@media (max-device-width: 599px), (max-device-height: 599px) {
+@media (max-device-width: 599px) and (pointer: coarse), (max-device-height: 599px) and (pointer: coarse) {
   html:has(.desk-stack.is-landing), body:has(.desk-stack.is-landing) { height: 100dvh; overflow: hidden; overscroll-behavior: none; }
   #app .app > .top-bar:has(+ .desk-stack.is-landing) { display: none; }
   #app .app > .top-bar + .desk-stack.is-landing { height: 100dvh; }
@@ -1564,7 +1564,7 @@
 
 /* The phone's Show / Sort control (hub.css 1838-1946): a 28px outlined box in a 44px slot, max 112px wide. */
 .home-show-control { display: none; }
-@media (max-device-width: 599px), (max-device-height: 599px) {
+@media (max-device-width: 599px) and (pointer: coarse), (max-device-height: 599px) and (pointer: coarse) {
   .home-show-control { position: relative; display: flex; align-items: center; flex: 0 1 auto; width: auto; max-width: 112px; height: 44px; margin-block: -8px; box-sizing: border-box; }
   .home-head-actions > .home-show-control { flex: 0 1 auto; }
 }
@@ -1713,7 +1713,7 @@
 @media (prefers-reduced-motion: reduce) { .home-row.is-folding { transition: none !important; } }
 
 /* Fields on a phone are 16px, so iOS never zooms the page (Walkthru's phone-fields.css); a hint stays 12px. */
-@media (max-device-width: 599px), (max-device-height: 599px) {
+@media (max-device-width: 599px) and (pointer: coarse), (max-device-height: 599px) and (pointer: coarse) {
   :is(.home-shell, .home-pop-layer, .home-dialog-scrim, .home-details-layer, .rw-backdrop, .create-dialog, dialog) :is(input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]), textarea, select) { font-size: 16px; }
   :is(.home-shell, .home-pop-layer, .home-dialog-scrim, .rw-backdrop, dialog) :is(input, textarea)::placeholder { font-size: 12px; }
 }
@@ -1786,18 +1786,18 @@
 #app :is(.home-head-actions, .home-list-head, .home-detail-actions) > .p-btn > .ic { width: 11px !important; height: 11px !important; }
 .home-detail-search .home-search-key { display: none; }
 .home-phone-sort { display: none; }
-@media (max-width: 1099px) and (min-device-width: 600px) and (min-device-height: 600px) {
+@media (max-width: 1099px) and (min-device-width: 600px) and (min-device-height: 600px), (max-width: 1099px) and (not (pointer: coarse)) {
   .home-export-list span { display: none; }
   .home-head-actions:has(.home-export-list) { min-width: 0; max-width: 100%; }
   .home-head-actions:has(.home-export-list) .home-search { flex: 0 1 240px; min-width: 140px; max-width: 100%; }
 }
-@media (max-width: 780px) and (min-device-width: 600px) and (min-device-height: 600px) {
+@media (max-width: 780px) and (min-device-width: 600px) and (min-device-height: 600px), (max-width: 780px) and (not (pointer: coarse)) {
   .home-head:has(.home-export-list) { flex-wrap: wrap; row-gap: 8px; }
 }
 @media (hover: none) and (pointer: coarse) {
   .home-search-key { display: none; }
 }
-@media (max-device-width: 599px), (max-device-height: 599px) {
+@media (max-device-width: 599px) and (pointer: coarse), (max-device-height: 599px) and (pointer: coarse) {
   .home-search-key { display: none; }
 }
 
@@ -2204,7 +2204,7 @@
 .home-tile-check { position: absolute; top: 4px; left: 4px; z-index: 1; border-radius: 6px; background: var(--panel); }
 .home-tile.is-ghost { pointer-events: none; }
 
-@media (max-device-width: 599px), (max-device-height: 599px) {
+@media (max-device-width: 599px) and (pointer: coarse), (max-device-height: 599px) and (pointer: coarse) {
   .home-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; padding: 2px 0 12px; }
   .home-tile-thumb { height: 130px; }
   #app .home-tile > .home-tile-more { top: 136px; }
@@ -2471,7 +2471,7 @@
   text-align: center;
 }
 /* A phone held sideways: the whole of it, button and all, fits the short card (issue 889). */
-@media (max-device-height: 599px) and (orientation: landscape) {
+@media (max-device-height: 599px) and (pointer: coarse) and (orientation: landscape) {
   .home-empty { padding-top: 16px !important; } /* over the inline room home-docs.ts gives it */
   .home-empty-in { padding-block: 16px; }
   /* Blocks and Typicals stand side by side: one over the other left each card 55px. */
@@ -2537,7 +2537,7 @@
 .home-device-note > span { flex: 1; min-width: 0; }
 /* The shared list that didn't load: the same card, between the head and the page. */
 .home-device-note:is(.is-problem, .is-sent) { margin: 0 8px 8px; }
-@media (max-width: 640px), (max-device-width: 599px), (max-device-height: 599px) {
+@media (max-width: 640px), (max-device-width: 599px) and (pointer: coarse), (max-device-height: 599px) and (pointer: coarse) {
   .home-device-note:is(.is-problem, .is-sent) { margin: 8px 10px 0; }
 }
 .home-device-note.is-problem > .ic { color: var(--warn); }
@@ -2710,7 +2710,7 @@ html[data-home-undo-open] .home-toast-stack:not(.is-undo) { bottom: calc(84px + 
 }
 /* Survey's: a click or a dialog's own first focus only firms the edge; the keys bring the 2px ring (chrome.css). */
 .home-dialog-field:focus { outline: none; border-color: var(--ink-muted); }
-@media (max-device-width: 599px), (max-device-height: 599px) {
+@media (max-device-width: 599px) and (pointer: coarse), (max-device-height: 599px) and (pointer: coarse) {
   .home-dialog-field { font-size: 16px; }
   .home-dialog-btn { min-height: 44px; }
 }
@@ -2773,7 +2773,7 @@ a.home-dialog-btn { display: inline-flex; align-items: center; box-sizing: borde
 .home-view-menu { min-width: 128px; }
 .home-phone-only,
 #app .home-menu .home-phone-only { display: none; }
-@media (max-device-width: 599px), (max-device-height: 599px) {
+@media (max-device-width: 599px) and (pointer: coarse), (max-device-height: 599px) and (pointer: coarse) {
   #app .home-menu .home-phone-only { display: flex; }
   #app .home-menu-item { min-height: 44px; }
 }
@@ -2925,7 +2925,7 @@ a.home-dialog-btn { display: inline-flex; align-items: center; box-sizing: borde
 /* The sections, rows, Profile and the choices inside General: account.css (KAL-907, Survey's AccountSettings.css). */
 /* On a phone Settings is the whole screen: the head, the sections on one line that scrolls sideways, the
    pane under it (Survey's AccountSettings.css phone block). It sits here to come after the desktop rules above. */
-@media (max-width: 640px), (max-device-width: 599px), (max-device-height: 599px) {
+@media (max-width: 640px), (max-device-width: 599px) and (pointer: coarse), (max-device-height: 599px) and (pointer: coarse) {
   /* Over the page head's menus and picture (z 91), under the dialogs it opens (4300). */
   #app .rw-backdrop[data-rail-window-pop="settings"] { z-index: 4200; padding: 0; }
   #app .rw-backdrop[data-rail-window-pop="settings"] > .rw-window {
@@ -3018,7 +3018,7 @@ a.home-dialog-btn { display: inline-flex; align-items: center; box-sizing: borde
 .home-import-drop:active { background: var(--pressed-ground); transition-duration: 0s; }
 .home-import-drop[data-dragging="true"] { border-color: var(--accent); outline: 2px solid var(--accent); background: var(--accent-wash); }
 .home-import-drop:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
-@media (pointer: coarse), screen and (max-device-width: 599px) {
+@media (pointer: coarse) {
   .home-import .home-dialog-btn, .home-import-link input { min-height: 44px; }
   .home-import-drop-hint { display: none; }
   .home-import-link input { font-size: 16px; }
@@ -3043,7 +3043,7 @@ a.home-dialog-btn { display: inline-flex; align-items: center; box-sizing: borde
 .landing-row-title:has(> .home-name-head),
 .home-tile-name:has(> .home-name-head) { overflow: hidden; min-width: 0; text-overflow: ellipsis; white-space: nowrap; }
 /* On a phone a name too long for one line puts its end on a second line, so both ends show (Survey issue 2709). */
-@media (max-device-width: 599px), (max-device-height: 599px) {
+@media (max-device-width: 599px) and (pointer: coarse), (max-device-height: 599px) and (pointer: coarse) {
   .landing-row-title:has(> .home-name-head),
   .home-tile-name:has(> .home-name-head) { display: flex; }
   .home-name-head { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: pre; }
@@ -3097,7 +3097,7 @@ a.home-dialog-btn { display: inline-flex; align-items: center; box-sizing: borde
 /* Archive on a phone (Survey's archive-mobile-card, hub.css 4335-4360 and 4567-4640): the same line as a
    document's, the box in the 22px lead column, the name over "Drawing · Archived …", the page in 52px.
    A tap starts Select with the card picked (main.ts). */
-@media (max-device-width: 599px), (max-device-height: 599px) {
+@media (max-device-width: 599px) and (pointer: coarse), (max-device-height: 599px) and (pointer: coarse) {
   .home-archive .home-row.is-grid { display: block; grid-template-columns: none; }
   #app .home-archive-grid {
     grid-template-columns: 22px minmax(0, 1fr) 52px;
@@ -3154,7 +3154,7 @@ a.home-dialog-btn { display: inline-flex; align-items: center; box-sizing: borde
 .home-rail-drop-row .ic { flex: none; color: var(--ink-muted); }
 .home-rail-drop-row.is-drop-target { outline: 2px solid var(--accent); outline-offset: -2px; background: var(--fill-2); color: var(--ink); }
 li.home-row.is-dragging { opacity: .5; }
-@media (max-device-width: 599px), (max-device-height: 599px) {
+@media (max-device-width: 599px) and (pointer: coarse), (max-device-height: 599px) and (pointer: coarse) {
   .home-list-grip { display: none; }
   #app .home-project-item > .home-project-more { width: 44px; height: 44px; right: 4px; }
 }
@@ -3230,7 +3230,7 @@ li.home-row.is-dragging { opacity: .5; }
 .home-import-open-row { margin-top: 10px; }
 
 /* A phone shows its own list. */
-@media (max-width: 767px), (max-device-width: 599px), (max-device-height: 599px) {
+@media (max-width: 767px), (max-device-width: 599px) and (pointer: coarse), (max-device-height: 599px) and (pointer: coarse) {
   .home-value > select { position: static; height: 44px; padding: 0 10px; border: 1px solid var(--edge); border-radius: 6px; background: var(--fill); color: var(--ink); visibility: visible; }
   .home-value-btn, .home-row .home-file-count:not(.is-error) { display: none; }
 }

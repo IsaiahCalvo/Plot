@@ -19,8 +19,8 @@ import { icon, type IconName } from "./icons.ts";
 const esc = (value: string): string =>
   value.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 
-/** Survey's phone query: the device's short side under 600px (not the window's width). */
-export const PHONE_QUERY = "(max-device-width: 599px), (max-device-height: 599px)";
+/** Survey's phone query: the device's short side is under 600px (not the window's width) and a finger is its main pointer. A laptop at 200% is not a phone (KAL-1056). */
+export const PHONE_QUERY = "(max-device-width: 599px) and (pointer: coarse), (max-device-height: 599px) and (pointer: coarse)";
 
 export function isPhone(): boolean {
   return typeof window !== "undefined" && Boolean(window.matchMedia?.(PHONE_QUERY).matches);

@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { applyAction, applyActionHoldingPages, settleDragPages, type PlotAction, type PlotDocument } from "../src/document/model.ts";
+import { deviceHome } from "../src/document/closet-homes.ts";
 import { allSheets } from "../src/document/sheet.ts";
 import { sampleSchool } from "../scripts/demo/make-site-jobs.ts";
 
@@ -83,6 +84,34 @@ describe("a quick edit on the plan, settled a moment later", () => {
     expect(plain(late)).toBe(plain(full));
     // 140 whole edits on the school: 40 s alone on the cloud box, past 60 s beside three other files on GitHub (PR 912).
   }, 120_000);
+
+  it("cables moved nearer another closet land on its switch with the late pages, as in the full edit", () => {
+    // The drop itself no longer asks which closet each cable runs to: the settle does, once for every held move.
+    const at = (name: string) => school.devices.find((item) => item.name === name)!;
+    const spot = (name: string) => at(name).placement as { xIn: number; yIn: number };
+    // Each closet's tag stands on the plan, IDF 1's beside C-1-01, so the nearer one takes a Device's cable.
+    const tagged = [["closet-mdf", "SW-1-01"], ["closet-idf1", "C-1-01"]].reduce((job, [closetId, by]) => applyAction({ document: job, action: { type: "placeClosetSpot", closetId: closetId!, sheetId, at: { xIn: spot(by!).xIn, yIn: spot(by!).yIn } }, now }), school);
+    const closetOf = (job: PlotDocument, name: string) => {
+      const run = job.cableRuns!.find((item) => !item.cord && item.a.kind === "device" && item.a.deviceId === at(name).id && item.b.kind === "port");
+      return run?.b.kind === "port" ? job.equipment!.find((item) => item.id === (run.b as { equipmentId: string }).equipmentId)?.closetId : undefined;
+    };
+    // A home run's own words name a Device's closet, wherever it stands: these are on none.
+    const onRun = new Set(allSheets(tagged).flatMap((sheet) => (sheet as unknown as { pathways?: { deviceIds: string[] }[] }).pathways ?? []).flatMap((run) => run.deviceIds));
+    const names = school.devices.filter((item) => /^(?:C|WAP)-1-/.test(item.name) && !item.homeClosetId && !onRun.has(item.id) && closetOf(tagged, item.name) === "closet-mdf").slice(0, 2).map((item) => item.name);
+    expect(names).toHaveLength(2);
+    let full = tagged;
+    let held = tagged;
+    for (const [i, name] of names.entries()) {
+      const move: PlotAction = { type: "moveDevices", sheetId, deviceIds: [at(name).id], dxIn: spot("C-1-01").xIn + 0.5 * i - spot(name).xIn, dyIn: spot("C-1-01").yIn + 0.6 - spot(name).yIn };
+      full = applyAction({ document: full, action: move, now });
+      held = applyActionHoldingPages({ document: held, action: move, now });
+    }
+    const late = settleDragPages(held, tagged);
+    for (const name of names) expect(deviceHome(late, late.devices.find((item) => item.name === name)!)?.closet.name).toBe("IDF 1");
+    // Before the settle each cable is still on the MDF's switch; after it, on IDF 1's.
+    expect(names.map((name) => [closetOf(held, name), closetOf(late, name)])).toEqual(names.map(() => ["closet-mdf", "closet-idf1"]));
+    expect(plain(late)).toBe(plain(full));
+  });
 
   it("a pick made while the pages are owed holds them too, and the settle is still the full job", () => {
     // A drag's release is a move and then a pick (main.ts moveDevices). The pick worked in full

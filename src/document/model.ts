@@ -1851,6 +1851,9 @@ function patchingSectionsOf(document: PlotDocument, on: boolean): PlotDocument["
 }
 
 function withPatchingSheets(document: PlotDocument): PlotDocument {
+  // Held (a drag's frame, a quick edit on the plan): these pages wait with the rest for `settleDragPages`. Every
+  // Device's closet was worked out for them first, 20 of a drop's 45 ms on the two-story sample.
+  if (drawnHeld > 0) return document;
   // Slice 12: the Patching Schedule is automatic, in Section D once it has a row, until he takes it off the set.
   // Short, it prints on a Section G schedule Sheet and has no page of its own (set-schedules/sheets.ts, `patchingRide`).
   // Whether it does is settled once, at the end of the step (`patchingRideInStep`): here a short one that has no Sheet yet waits for that.
@@ -2715,11 +2718,13 @@ let issuesWait = 0;
  * from the held job itself, what its pages showed is guessed from Devices that have already
  * changed, and a revision lost the Board Schedule's Sheet when 70 drops moved it (2026-11-10).
  */
-export function settleDragPages(after: PlotDocument, from?: PlotDocument): PlotDocument {
+export function settleDragPages(edited: PlotDocument, from?: PlotDocument): PlotDocument {
+  const after = from ? rehomedLate(from, edited) : edited;
   let settled: PlotDocument;
   issuesWait += 1;
   try {
-    let next = after;
+    const patched = withPatchingSheets(after);
+    let next = patched.sections === after.sections ? after : patched;
     for (const lay of [withDetailSheets, withRiserSheets, withDiagramSheets]) {
       const sections = lay(next);
       if (sections !== next.sections) next = { ...next, sections: sections as PlotDocument["sections"] };
@@ -2740,7 +2745,21 @@ export function settleDragPages(after: PlotDocument, from?: PlotDocument): PlotD
   }
   // The issues follow the pages first and then take the new ones: taken first, against Sheet numbers the
   // pages had already left, a new cable page on G06 counted as "already in" the revision (#840).
-  return settled === after ? after : newRiserPagesInIssue((from ?? after).sections, issuesFollowPages(from ?? after, settled));
+  return settled === edited ? edited : newRiserPagesInIssue((from ?? after).sections, issuesFollowPages(from ?? after, settled));
+}
+
+/**
+ * Cables whose Device came to stand nearer another closet leave the old closet's switch and land on the new one's, once,
+ * for all the held edits since `from`. Asked in the drop itself, every wired Device's closet was worked out before
+ * anything was drawn: a sixth of the wait.
+ */
+function rehomedLate(from: PlotDocument, after: PlotDocument): PlotDocument {
+  const same = after.devices === from.devices && after.closets === from.closets && after.closetFloorRules === from.closetFloorRules;
+  if (same && !pathwaysChanged(from, after)) return after;
+  const moved = rehomeLanded(from, after);
+  if (moved === after) return after;
+  const landed = adoptSwitchDevices(packOutdoorSwitches(moved));
+  return { ...landed, ...linksStep(landed, landed.devices) };
 }
 
 /** The schedule and wall layout pages, laid out from the document as it stands, after a run of held steps. */
@@ -2951,7 +2970,7 @@ function runsInStep(before: PlotDocument, after: PlotDocument): PlotDocument {
     // A home run drawn or edited to another closet moves its Devices' home (closet-homes.ts nearestShown, byRun): their
     // cables leave the old closet's switch and land on the new one's in the same step, as a Device sent there by hand
     // does (blind test set 6 job 01 bug 1: a home run to the MDF left four cameras on SW-IDF 1, 372 ft).
-    if (pathwaysChanged(before, after)) {
+    if (drawnHeld === 0 && pathwaysChanged(before, after)) {
       const moved = rehomeLanded(before, after);
       if (moved !== after) return { ...moved, ...linksStep(moved, moved.devices) };
     }
@@ -2963,7 +2982,9 @@ function runsInStep(before: PlotDocument, after: PlotDocument): PlotDocument {
   const stepped = Object.keys(changed).length === 0 ? after : { ...after, ...changed };
   // A new camera or access point lands on its closet's switch by itself, one marked Existing or Remove lets go (land-all.ts), then its patch text reads back.
   // An outdoor enclosure's cables then pack onto its hardened switches, a switch's worth each (outdoor-switches.ts).
-  const landed = adoptSwitchDevices(packOutdoorSwitches(autoLandNew(before, rehomeLanded(before, freeRetired(before, stepped)))));
+  // A drag's frames and a quick edit leave cables on the switch they had: they change closets with the late pages (rehomedLate).
+  const freed = freeRetired(before, stepped);
+  const landed = adoptSwitchDevices(packOutdoorSwitches(autoLandNew(before, drawnHeld > 0 ? freed : rehomeLanded(before, freed))));
   return landed === stepped ? stepped : { ...landed, ...linksStep(landed, landed.devices) };
 }
 

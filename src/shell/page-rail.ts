@@ -35,6 +35,7 @@ import { clockDevices, isWireless } from "../document/systems/clock-roles.ts";
 import { joinsOwnersClocks } from "../document/systems/clock-check.ts";
 import { isButton, isHead, isStrobe, lensDevices } from "../document/systems/lens-roles.ts";
 import { isAmplifier, isIpSpeaker, isPagingSpeaker, isCommandSpeaker, isStationSpeaker } from "../document/systems/paging-zones.ts";
+import { holdLate } from "./hold-late.ts";
 
 /**
  * The rail with nothing picked (right-rail redesign, 2026-10-07; Plot audit,
@@ -235,6 +236,27 @@ export function closetStepsOwed(document: PlotDocument): boolean {
   return JSON.stringify(closetSteps(document, allSheets(document))) !== shown;
 }
 
+/** What the Next card says of the access panels. */
+type PanelSteps = {
+  full: readonly { tag: string; lost: number }[];
+  panelsToPlace?: { doors: number; closets: string[]; full: string[] };
+  doorsWithNoPanel: number;
+};
+/**
+ * The panel steps wait with the closet steps while a quick edit's pages are owed: they lay every access panel out,
+ * a third of the wait after each drop. A Device put on the plan or taken off is asked at once: it can be the panel.
+ */
+function panelSteps(document: PlotDocument): PanelSteps {
+  // The builds are the ones the H Sheets already draw from (cached); the slow circuit checks are not read here.
+  const full = panelJob(document).builds.map((build) => ({ tag: build.panel.tag, lost: build.landings.filter((landing) => !landing.board).length })).filter((item) => item.lost > 0);
+  const needs = (document.closets ?? []).length > 0 && document.stencil.blocks.some((block) => block.figure === "acp") ? panelNeeds(document) : [];
+  return {
+    full,
+    ...(needs.length > 0 ? { panelsToPlace: { doors: needs.reduce((sum, need) => sum + need.doors.length, 0), closets: needs.map((need) => closetNameIn(need.closet, document.closets ?? [])), full: [...new Set(needs.flatMap((need) => (need.full ? [need.full.tag] : [])))] } } : {}),
+    doorsWithNoPanel: document.devices.some((device) => isPanelDevice(document.stencil, device)) ? 0 : panelJob(document).doors.filter((door) => door.members.some((member) => isWork(member))).length,
+  };
+}
+
 export function closetSteps(document: PlotDocument, sheets: readonly Sheet[]): ClosetSteps {
   const hit = closetStepCache.get(document);
   if (hit) return hit;
@@ -303,13 +325,9 @@ export function nextStepHtml(document: PlotDocument, sheet: Sheet): string {
   if (saveState.get() === "readonly") return "";
   const sheets = allSheets(document);
   const hasAddress = sheets.some((item) => Boolean(item.titleBlock.address?.trim() || item.titleBlock.site?.trim()));
-  // The builds are the ones the H Sheets already draw from (cached); the slow circuit checks are not read here.
-  const full = panelJob(document).builds.map((build) => ({ tag: build.panel.tag, lost: build.landings.filter((landing) => !landing.board).length })).filter((item) => item.lost > 0);
+  const { full, panelsToPlace, doorsWithNoPanel } = holdLate("panel steps", document, [document.devices.length], panelSteps);
   const doorsWithNoPort = full.reduce((sum, item) => sum + item.lost, 0);
-  const needs = (document.closets ?? []).length > 0 && document.stencil.blocks.some((block) => block.figure === "acp") ? panelNeeds(document) : [];
-  const panelsToPlace = needs.length > 0 ? { doors: needs.reduce((sum, need) => sum + need.doors.length, 0), closets: needs.map((need) => closetNameIn(need.closet, document.closets ?? [])), full: [...new Set(needs.flatMap((need) => (need.full ? [need.full.tag] : [])))] } : undefined;
   const noTypical = devicesWithNoTypical(document, sheet.id);
-  const doorsWithNoPanel = document.devices.some((device) => isPanelDevice(document.stencil, device)) ? 0 : panelJob(document).doors.filter((door) => door.members.some((member) => isWork(member))).length;
   // A Sheet that already holds drawing (a Duplicate or a Detach of a page Plot drew) is not a floor waiting for its plan.
   const barePlanHere = sheet.kind === "plan" && !sheet.viewport.underlay && sheet.shapes.length === 0 && !document.devices.some((device) => device.placement.kind === "placed" && device.placement.sheetId === sheet.id);
   const paging = pagingSteps(document, sheet.id);

@@ -218,11 +218,12 @@ function zoomStepsHtml(): string {
  */
 /**
  * Keeps what the floor plan prints from moving, by the zoom (KAL-1001). It was only on the blue strip of Viewport
- * mode, and drawing no longer opens that. edit-mode.ts hears the click.
+ * mode, and drawing no longer opens that. edit-mode.ts hears the click. A Page with no plan keeps the button, hidden:
+ * without it the bar had another shape there, and each turn from a plan to such a Page built the whole app again.
  */
 function viewLockHtml(lock: { readonly locked: boolean } | null): string {
-  if (!lock) return "";
-  return `<button type="button" class="strip-btn" data-view-lock aria-pressed="${lock.locked}" ${tipAttrs(lock.locked ? "Unlock view" : "Lock view")}>${icon(lock.locked ? "lock" : "unlock")}</button>`;
+  const locked = Boolean(lock?.locked);
+  return `<button type="button" class="strip-btn" data-view-lock aria-pressed="${locked}" ${tipAttrs(locked ? "Unlock view" : "Lock view")}${lock ? "" : " hidden"}>${icon(locked ? "lock" : "unlock")}</button>`;
 }
 
 export function renderZoomControlHtml(input: { scaleLabel?: string; hasUnderlay?: boolean; plainScale?: { readonly current: string | null } } = {}): string {

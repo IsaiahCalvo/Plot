@@ -35,6 +35,6 @@ describe("Home's frame on the first paint", () => {
     expect(css).toMatch(/\.boot-frame-card \{[^}]*background: #1c1c1e;/);
     expect(css).toMatch(/html\[data-theme="light"\] \.boot-frame \{ background: #f4f4f6; \}/);
     expect(css).toMatch(/html\[data-theme="light"\] \.boot-frame-card \{[^}]*background: #ffffff; \}/);
-    expect(css).toContain("@media (max-device-width: 599px), (max-device-height: 599px)");
+    expect(css).toContain("@media (max-device-width: 599px) and (pointer: coarse), (max-device-height: 599px) and (pointer: coarse)");
   });
 });

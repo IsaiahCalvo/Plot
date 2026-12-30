@@ -245,6 +245,7 @@ import { pathwayDrawAction, pathwayDrawnStatus } from "./sheet/pathway-command.t
 import { editPathwayOn } from "./document/pathway-actions.ts";
 import { holdOverRuns, overRunsOwed, repaintPathways, previewDeviceDrag, setOverRunsLate } from "./sheet/pathway-layer.ts";
 import { PX_PER_IN } from "./sheet/camera.ts";
+import { heldOwed, setHoldLate } from "./shell/hold-late.ts";
 import { keepScroll } from "./shell/keep-scroll.ts";
 import { holdStill } from "./shell/hold-still.ts";
 import { captureRowMoves, changedSlots, clearDirtySlots, dropSettleAhead, fillCam, markSlotDirty, measureSettleAhead, onSlotPatched, patchCam, patchSlots, slot, splitSlots, type SplitPaint } from "./shell/paint-slots.ts";
@@ -372,7 +373,7 @@ import { deleteToast, keepDeleteChoice } from "./document/delete-choice.ts";
 import { bindEditKeys } from "./sheet/edit-keys.ts";
 import { bindCanvasMenu } from "./sheet/context-menu-bind.ts";
 import { bindMinimap } from "./sheet/minimap.ts";
-import { bindSelectionBar, paintSelectionBar } from "./sheet/selection-bar.ts";
+import { bindSelectionBar, paintSelectionBarSoon } from "./sheet/selection-bar.ts";
 import { selectMode, setPickMode, type SelectMode } from "./sheet/select-mode.ts";
 import { installWordSelect, paintWordPick, wordsPicked } from "./sheet/word-select.ts";
 import { MAX_WEIGHT_IN } from "./document/shapes.ts";
@@ -1253,7 +1254,8 @@ function settleLatePagesAndCard(): boolean {
   const pages = settleLatePages();
   const card = !pagesLate && state.document ? closetStepsOwed(state.document) : false;
   const marks = !pagesLate && state.document ? overRunsOwed(state.document, selectedSheet()) : false;
-  return pages || card || marks;
+  const words = !pagesLate && state.document ? heldOwed(state.document) : false;
+  return pages || card || marks || words;
 }
 /**
  * True from an Undo or Redo until its write: the step paints first, and what reads every cable of its job (the Next
@@ -1263,6 +1265,7 @@ function settleLatePagesAndCard(): boolean {
 let stepPaint = false;
 setClosetStepsLate(() => pagesLate || stepPaint);
 setOverRunsLate(() => pagesLate || stepPaint);
+setHoldLate(() => pagesLate || stepPaint);
 
 // The open Sheet goes with each step, so Undo of a Duplicate goes back to the Sheet it was made from.
 const history = createHistory({ openSheet: () => state.selectedSheetId, onStep: (step) => noteActivity(step, state.selectedSheetId) });
@@ -4395,7 +4398,7 @@ function applyTracked(input: {
   const passive = !frame && !quick && historyLabel(input.action) === null;
   let from = input.document;
   if (!frame && !quick && !passive) {
-    if ((pagesOwed || pagesLate) && input.document === state.document) from = settleDragPages(input.document, (pagesLate && lateFrom) || undefined);
+    if ((pagesOwed || pagesLate) && input.document === state.document) from = settleDragPages(input.document, (pagesLate ? lateFrom : gestureStart) ?? undefined);
     if (input.document === state.document) {
       pagesLate = false;
       lateFrom = null;
@@ -5157,7 +5160,7 @@ function render(): void {
     return;
   }
   // A paint that kept the desk bound nothing again: the bar shows the pick's new color, line or fill here.
-  if (document.querySelector("[data-selection-bar]")) paintSelectionBar();
+  if (document.querySelector("[data-selection-bar]")) paintSelectionBarSoon();
   if (wordsPicked().length > 0) paintWordPick();
   if (!state.document) {
     fadeHomeFills(fills);
@@ -5587,7 +5590,8 @@ function sheetPaint(app: HTMLElement, paint: SplitPaint, key: string, shown?: st
   restoreDeviceFocus();
   restoreGridFocus();
   followDerivedRooms();
-  syncSheetStrip();
+  // The tabs' own patch settled the strip already.
+  if (!names.includes("sheet-tab-groups")) syncSheetStrip();
   syncDeviceTabStop(app);
   syncKeyPlace();
   syncFramePick();
@@ -6488,7 +6492,7 @@ function bind(): void {
           pagesLate = true;
         } else if (pagesOwed && state.document) {
           pagesOwed = false;
-          state.document = settleDragPages(state.document, (pagesLate && lateFrom) || undefined);
+          state.document = settleDragPages(state.document, (pagesLate ? lateFrom : gestureStart) ?? undefined);
           pagesLate = false;
           lateFrom = null;
           gestureOwesRender = true;
@@ -11805,15 +11809,19 @@ function showStepSheet(before: PlotDocument, after: PlotDocument): void {
 
 /** What the open page and the side panels draw right now, to tell whether a step changed any of it. */
 function pageMarkup(): string {
-  const desk = document.querySelector<HTMLElement>("[data-desk]:not(.sp-desk)");
   // The open left panel is a sign too when it shows the step (a Layer's lock in Layers, the list in History).
   // Of the right panel only the picked thing's card counts: its Next card and Undo buttons change with every step.
   const panels = [...document.querySelectorAll<HTMLElement>(".left-panel")].filter((panel) => panel.getClientRects().length > 0).map((panel) => panel.innerHTML).join("\n");
   // The picked thing's card on the right shows its fields: a field put back there is in sight (it said "This page does not show it").
   const card = document.querySelector<HTMLElement>(".props-panel [data-selection-section]");
   const picked = card && card.getClientRects().length > 0 ? card.innerHTML : "";
+  return `${deskMarkup()}${panels}\n${picked}`;
+}
+
+function deskMarkup(): string {
+  const desk = document.querySelector<HTMLElement>("[data-desk]:not(.sp-desk)");
   // `is-settling` only eases tags and the frame for a moment after a paint (device-tags.ts); it is no change to the page.
-  return `${desk?.dataset.sheetId ?? ""}\n${(desk?.innerHTML ?? "").replace(/ is-settling/g, "")}\n${panels}\n${picked}`;
+  return `${desk?.dataset.sheetId ?? ""}\n${(desk?.innerHTML ?? "").replace(/ is-settling/g, "")}\n`;
 }
 
 /**
@@ -11823,7 +11831,8 @@ function pageMarkup(): string {
  * word. Say what the key did (broken-feel audit, 2026-11-10).
  */
 function sayUnseenStep(did: "Undid" | "Redid", label: string, shownBefore: string): string | null {
-  if (pageMarkup() !== shownBefore) return null;
+  // The page first: it shows most steps, and which panels stand open is a read that lays the page out.
+  if (!shownBefore.startsWith(deskMarkup()) || pageMarkup() !== shownBefore) return null;
   const words = `${did} ${label}. This page does not show it.`;
   setStatus(words);
   render();

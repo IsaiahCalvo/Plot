@@ -184,7 +184,7 @@
 }
 
 /* A phone has no keyboard to press them with. */
-@media (max-width: 767px), (max-device-width: 599px), (max-device-height: 599px) {
+@media (max-width: 767px), (max-device-width: 599px) and (pointer: coarse), (max-device-height: 599px) and (pointer: coarse) {
   .canvas-menu kbd {
     display: none;
   }

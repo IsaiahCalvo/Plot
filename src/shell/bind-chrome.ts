@@ -1001,9 +1001,17 @@ function easeWidth(el: HTMLElement | null, was: number, timing: KeyframeAnimatio
   return el.animate([{ width: `${was}px`, maxWidth: "none" }, { width: `${now}px`, maxWidth: "none" }], timing);
 }
 
+/**
+ * How far the bar is moved off the strip. What the bars are placed by stands on the bar alone: a custom property on the
+ * frame restyled all 4,300 parts of the page, twice as a side panel opened (300 ms on a slow laptop).
+ */
+function shiftOf(frame: HTMLElement): number {
+  return Number.parseFloat(frame.querySelector<HTMLElement>(".region-tool-bar")?.style.getPropertyValue("--dock-shift") ?? "") || 0;
+}
+
 function noteShiftShown(frame: HTMLElement): void {
   if (shiftShown !== null || typeof requestAnimationFrame !== "function") return;
-  shiftShown = Number.parseFloat(frame.style.getPropertyValue("--dock-shift")) || 0;
+  shiftShown = shiftOf(frame);
   requestAnimationFrame(() => {
     shiftShown = null;
   });
@@ -1021,6 +1029,12 @@ function roomOf(desk: HTMLElement): DOMRect {
   const [top, right, bottom, left] = [inset("t"), inset("r"), inset("b"), inset("l")];
   return new DOMRect(box.left - left, box.top - top, box.width + left + right, box.height + top + bottom);
 }
+
+/** What the bars were last placed for (`watchStripWidth`). */
+let barsAs: { as: string; strip: HTMLElement | null; bar: HTMLElement | null; room: HTMLElement | null } | null = null;
+
+/** The strip's width the bar was last placed by; another value on it is the dock's fit trying one. */
+let barsClear = "";
 
 function watchStripWidth(frame: HTMLElement): void {
   const strip = frame.classList.contains("is-phone") ? null : frame.querySelector<HTMLElement>("[data-bottom-strip]");
@@ -1050,7 +1064,7 @@ function watchStripWidth(frame: HTMLElement): void {
         if (!beside) clear = 0;
         if (under && !beside) lift = Math.ceil(stripBox.height) + 8;
       }
-      const now = Number.parseFloat(frame.style.getPropertyValue("--dock-shift")) || 0;
+      const now = shiftOf(frame);
       const barBox = bar.getBoundingClientRect();
       // Where the bar's right edge would be, centred, and how far it must move to clear the strip.
       const right = barBox.right - now;
@@ -1059,15 +1073,16 @@ function watchStripWidth(frame: HTMLElement): void {
       if (overlap > 0) shift = -Math.min(Math.ceil(overlap), Math.max(0, Math.floor(left - roomBox.left - 8)));
       // The settings row stands above the strip, so it may run past the bar, to the canvas's edge (line-card.css).
       const rowRoom = `${Math.floor(roomBox.right - left - shift - 8)}px`;
-      if (frame.style.getPropertyValue("--row-room") !== rowRoom) frame.style.setProperty("--row-room", rowRoom);
+      if (bar.style.getPropertyValue("--row-room") !== rowRoom) bar.style.setProperty("--row-room", rowRoom);
     }
-    if (frame.style.getPropertyValue("--strip-w") !== `${clear}px`) frame.style.setProperty("--strip-w", `${clear}px`);
-    // The dock's fit wrote the room it tried on the bar (dock-fit.ts): the frame's is the one in use.
-    if (bar?.style.getPropertyValue("--strip-w")) bar.style.removeProperty("--strip-w");
-    if (frame.style.getPropertyValue("--dock-lift") !== `${lift}px`) frame.style.setProperty("--dock-lift", `${lift}px`);
-    if (frame.style.getPropertyValue("--dock-shift") !== `${shift}px`) {
+    if (!bar) return;
+    // The dock's fit writes the room it tried here too (dock-fit.ts): this is the one in use.
+    if (bar.style.getPropertyValue("--strip-w") !== `${clear}px`) bar.style.setProperty("--strip-w", `${clear}px`);
+    barsClear = `${clear}px`;
+    if (bar.style.getPropertyValue("--dock-lift") !== `${lift}px`) bar.style.setProperty("--dock-lift", `${lift}px`);
+    if (bar.style.getPropertyValue("--dock-shift") !== `${shift}px`) {
       noteShiftShown(frame);
-      frame.style.setProperty("--dock-shift", `${shift}px`);
+      bar.style.setProperty("--dock-shift", `${shift}px`);
     }
   };
   // A paint can bring the dock back unfolded, and it is as wide as all its tools until the next frame: the bar
@@ -1076,6 +1091,15 @@ function watchStripWidth(frame: HTMLElement): void {
   if (dock && !dock.classList.contains("is-fold") && !frame.matches(".is-props-gliding, .is-left-sliding")) fitDockNow();
   writeBars = write;
   placeBars.provide(() => writeBars?.());
+  // The same bars in the same window, from a paint that opened or shut nothing: the watcher below sees a strip or a bar
+  // that comes out wider before the next picture. Read here, each edit laid the whole page out twice (8 ms).
+  // A split's panes and the whole set move the room without changing its size.
+  const root = document.documentElement.classList;
+  const as = strip?.dataset.barsWatched && bar && room && !root.contains("has-split") && !root.contains("has-whole-set") && bar.style.getPropertyValue("--strip-w") === barsClear
+    ? `${window.innerWidth}x${window.innerHeight} ${barsSize.get()} ${frame.className} ${frame.dataset.openPane ?? ""}`
+    : "";
+  if (as && as === barsAs?.as && barsAs.strip === strip && barsAs.bar === bar && barsAs.room === room) return;
+  barsAs = { as, strip, bar, room };
   // A full paint brings new elements: watch those (a strip already watched carries the mark).
   if (!strip?.dataset.barsWatched) {
     barsSizes?.disconnect();
@@ -1175,7 +1199,7 @@ let endPropsGlide: ((event: TransitionEvent) => void) | null = null;
 export function holdBarsForPanelSlide(frame: HTMLElement, opening: boolean, timing: KeyframeAnimationOptions): () => void {
   if (frame.classList.contains("is-phone")) return () => undefined;
   const bar = frame.querySelector<HTMLElement>(".region-tool-bar");
-  const shiftNow = (): number => Number.parseFloat(frame.style.getPropertyValue("--dock-shift")) || 0;
+  const shiftNow = (): number => shiftOf(frame);
   const was = shiftShown ?? shiftNow();
   const dockWas = dockShown;
   const barWas = barShown;

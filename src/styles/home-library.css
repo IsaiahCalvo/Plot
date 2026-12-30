@@ -24,7 +24,7 @@
 #app .home-library-tabs > button:active { background: var(--pressed); transition: none; }
 #app .home-library-tabs > button:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
 
-@media (max-device-width: 599px), (max-device-height: 599px) {
+@media (max-device-width: 599px) and (pointer: coarse), (max-device-height: 599px) and (pointer: coarse) {
   .home-library-row { min-height: 44px; }
   .home-library-add .home-dialog-field { height: 44px; }
   #app .home-library-add > .p-btn { height: 44px; }

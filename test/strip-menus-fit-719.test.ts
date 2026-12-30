@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
+import { renderZoomControlHtml } from "../src/shell/zoom-control.ts";
 
 const read = (file: string) => readFileSync(path.join(__dirname, "..", file), "utf8");
 
@@ -24,8 +25,7 @@ describe("the Snap and zoom menus fit a 1279 x 712 window", () => {
     expect(css).toMatch(/\.plain-scales \{\s*display: grid;\s*grid-template-columns: 1fr 1fr;/);
   });
 
-  it("puts the set zoom levels three to a row, smallest first", async () => {
-    const { renderZoomControlHtml } = await import("../src/shell/zoom-control.ts");
+  it("puts the set zoom levels three to a row, smallest first", () => {
     const html = renderZoomControlHtml({ scaleLabel: `1/8" = 1'-0"` });
     const steps = /<div class="zoom-steps" role="group" aria-label="Zoom to">([^]*?)<\/div>/.exec(html)?.[1] ?? "";
     expect([...steps.matchAll(/data-zoom-choice="([^"]+)"/g)].map((m) => m[1])).toEqual(["0.5", "0.75", "actual", "1.5", "2", "4"]);

@@ -77,8 +77,8 @@ function stripBeside(dock: HTMLElement): { bar: HTMLElement; strip: HTMLElement 
 }
 
 /**
- * The dock's room is what the strip leaves (chrome.css `--strip-w`). Written on the bar alone for the fit, not on
- * the frame, which restyles every Device under it; bind-chrome.ts `watchStripWidth` writes the frame's after.
+ * The dock's room is what the strip leaves (chrome.css `--strip-w`). Written on the bar, not on the
+ * frame, which restyles every Device under it; bind-chrome.ts `watchStripWidth` writes the one in use after.
  */
 function giveStripRoom({ bar, strip }: { bar: HTMLElement; strip: HTMLElement }): void {
   bar.style.setProperty("--strip-w", `${Math.ceil(strip.getBoundingClientRect().width)}px`);

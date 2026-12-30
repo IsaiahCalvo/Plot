@@ -59,14 +59,27 @@ export function fitRail(): void {
   if (!body || !selection || document.querySelector(".is-phone") || body.clientHeight === 0) return;
   const moved: string[] = [];
   const held = inUse && inUse.pick === pickWords() ? inUse.key : null;
-  for (let guard = 0; guard < 12 && body.scrollHeight > body.clientHeight + 1; guard += 1) {
-    const marked = [...selection.querySelectorAll<HTMLElement>(":scope > [data-spill]")];
-    const next = nextToSpill(marked.map((item) => ({ item, order: Number(item.dataset.spill), key: item.dataset.ppSect ?? "" })), held)?.item;
-    if (!next) break;
-    const host = spillHost(selection);
+  for (let guard = 0; guard < 12; guard += 1) {
+    let over = body.scrollHeight - body.clientHeight;
+    if (over <= 1) break;
+    // Every section's height comes from the one layout this read made: as many as it takes go together. One at a time,
+    // each laid the page out again, a third of the wait after a pick on a slow laptop. The next round checks it.
+    const marked = [...selection.querySelectorAll<HTMLElement>(":scope > [data-spill]")]
+      .map((item) => ({ item, order: Number(item.dataset.spill), key: item.dataset.ppSect ?? "", height: item.offsetHeight }));
+    const going: HTMLElement[] = [];
+    while (over > 1) {
+      const next = nextToSpill(marked, held);
+      if (!next) break;
+      marked.splice(marked.indexOf(next), 1);
+      going.push(next.item);
+      over -= next.height;
+    }
+    const host = going.length > 0 ? spillHost(selection) : null;
     if (!host) break;
-    host.append(next);
-    moved.push(titleOf(next));
+    for (const item of going) {
+      host.append(item);
+      moved.push(titleOf(item));
+    }
   }
   nameSpilled(selection, moved);
   body.dataset.spilled = String(selection.querySelectorAll("[data-more-spill] > [data-spill]").length);

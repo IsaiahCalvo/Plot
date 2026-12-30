@@ -83,6 +83,34 @@ export async function speed(bench, check) {
     return within(middle(took), 50);
   });
   await w.calm();
+  await check("Speed", "Letting go of a dragged Device", async () => {
+    await page.locator('[data-sheet-tab]:has-text("B01")').first().click();
+    await sleep(1500);
+    await page.evaluate(() => {
+      globalThis.evalDrop = [];
+      new PerformanceObserver((list) => globalThis.evalDrop.push(...list.getEntries().map((e) => e.duration))).observe({ type: "longtask" });
+    });
+    const longest = [];
+    for (let i = 0; i < 6; i += 1) {
+      const spot = await page.evaluate((nth) => {
+        const all = [...document.querySelectorAll("[data-desk] .device-mark[data-device-id]")].map((e) => e.getBoundingClientRect()).filter((r) => r.width && r.x > 150 && r.right < 1000 && r.y > 150 && r.bottom < 700);
+        const one = all[(nth * 3) % (all.length || 1)];
+        return one ? [one.x + one.width / 2, one.y + one.height / 2] : null;
+      }, i);
+      if (!spot) return { score: 0, note: "no Device in view" };
+      await page.mouse.move(...spot);
+      await page.mouse.down();
+      await page.mouse.move(spot[0] + 24, spot[1] + 6, { steps: 8 });
+      await page.evaluate(() => { globalThis.evalDrop.length = 0; });
+      await page.mouse.up();
+      await sleep(500);
+      longest.push(await page.evaluate(() => Math.max(0, ...globalThis.evalDrop)));
+      await page.keyboard.press("Control+z");
+      await sleep(400);
+    }
+    return within(middle(longest), 100);
+  });
+  await w.calm();
   await check("Speed", "Drawing with the pen keeps up", async () => {
     await page.evaluate(() => document.querySelector('[data-desk-tool="pen"]')?.click());
     await page.mouse.move(420, 300);
@@ -132,13 +160,16 @@ export async function speed(bench, check) {
   }));
   await check("Speed", "Undo and Redo answer", async () => {
     const took = [];
-    for (const key of ["Control+z", "Control+y", "Control+z", "Control+y"]) {
+    // Control goes down first, as a hand does it: its own press waits a frame of its own.
+    await page.keyboard.down("Control");
+    for (const key of ["z", "y", "z", "y"]) {
       const from = Date.now();
       await page.keyboard.press(key);
       await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
       took.push(Date.now() - from);
       await sleep(300);
     }
+    await page.keyboard.up("Control");
     return within(middle(took), 100);
   });
   await check("Speed", "PDF of 24 pages", async () => { const from = Date.now(); await w.save("Export PDF"); return within(Date.now() - from, 6000); });

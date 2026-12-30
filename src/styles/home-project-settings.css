@@ -44,7 +44,7 @@
 .home-role-guide :is(th, td) { padding: 7px 6px; border-bottom: 1px solid var(--hairline-mid); color: var(--ink-body); text-align: center; }
 .home-role-guide tbody th { color: var(--ink); font-weight: 400; text-align: left; }
 .home-role-guide .ic { width: 13px; height: 13px; }
-@media (max-device-width: 599px), (max-device-height: 599px) { .home-settings-round { width: 44px; height: 44px; } }
+@media (max-device-width: 599px) and (pointer: coarse), (max-device-height: 599px) and (pointer: coarse) { .home-settings-round { width: 44px; height: 44px; } }
 
 /* Create project's PDFs (Survey's CreateProjectModal.jsx, A90). */
 .home-create-project > .home-dialog-body { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; }
