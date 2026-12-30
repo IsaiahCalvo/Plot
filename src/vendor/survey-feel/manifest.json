@@ -1,5 +1,5 @@
 {
-  "surveyCommit": "1bbdbdc01eb08d22f6965083a452024217e396f6",
+  "surveyCommit": "066169ea6eff3768c3cdd4cc3deb9030a4649505",
   "files": {
     "src/utils/zoomGlide.js": "f0cea81f2c57585ef0925e5a695bfa9ab6048aceec2efea5a7a4c913cac9814a",
     "src/utils/elasticEdges.js": "0a6e1ba7d441cd1a767e2346ff0676abe0e0c90a319c709369bb6000757dc6f7",
@@ -35,6 +35,9 @@
     "src/home/inviteSendSummary.js": "3ea8240366395e3c928dc0f2742d6b68e81b38aec859421e2a4477958dea0e36",
     "src/utils/serverReachable.js": "77d18d07a9e168c15e9fd05fd8881475de1bd76ce546b51593c44ef6cb4acd06",
     "src/utils/quickOfflineAuth.js": "b4c354d3111c90280a58bef49260bed548d9b2085b4c1b0b4a2f6ea0fe287c42",
-    "src/utils/signedInRequestGuard.js": "f32a93530f0bfddd0639fa7d052b3109c8cf09bc52307c1fb570b4bdd8d2536f"
+    "src/utils/signedInRequestGuard.js": "f32a93530f0bfddd0639fa7d052b3109c8cf09bc52307c1fb570b4bdd8d2536f",
+    "src/utils/shapeReader.js": "5b4a3b5bbbb2fbe5d4b952623148bc221dd347ecaff25fcd1de56562cc0ea433",
+    "src/utils/holdToShape.js": "92ea0d152edb76b653b9956707614b1a4a89470e6a6ed7ab747c55e1f08fb3bc",
+    "src/utils/heldShapeAdjust.js": "adb7710db738f314af90b7241754d02070dffeeea6b37c7aa6685ec2b9e418f5"
   }
 }

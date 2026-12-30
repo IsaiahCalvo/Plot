@@ -36,6 +36,7 @@ import {
   requireSize,
   requireViewportDrop,
   requireViewportPoint,
+  rotateShapeAbout,
   turnPoint,
   type ArcConstruction,
   type Arrowheads,
@@ -273,7 +274,7 @@ export function drawPictureOn(
 
 export function drawCircleOn(
   sheet: Sheet,
-  input: { construction: CircleConstruction; points: readonly Point[]; stroke?: DrawStrokeInput },
+  input: { construction: CircleConstruction; points: readonly Point[]; stroke?: DrawStrokeInput; turnDeg?: number },
 ): Sheet {
   refuseLocked(sheet, "draw");
   const points = requirePointsInViewport(sheet, input.points, input.construction === "box" ? "Ellipse" : "Circle");
@@ -284,7 +285,9 @@ export function drawCircleOn(
     stroke: strokeOf(input.stroke),
     geom,
   };
-  return { ...sheet, shapes: [...sheet.shapes, shape] };
+  // An Ellipse in a box can be turned about its middle; a circle looks the same at any turn.
+  const turned = input.turnDeg && geom.kind !== "circle" ? rotateShapeAbout(shape, input.turnDeg) : shape;
+  return { ...sheet, shapes: [...sheet.shapes, turned] };
 }
 
 export function drawArcOn(
