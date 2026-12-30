@@ -56,7 +56,7 @@ import { bindJobTemplates, jobFromPickedTemplate, jobTemplateDocument, jobTempla
 import { projectDropListHtml, readProjectOrder, writeProjectOrder } from "./shell/home.ts";
 import { countHtml, homeCount, accountInitials, accountMenuHtml, accountMenuState, accountName, avatarFill, sectionMenuState, setAccountMenu, setSectionMenu, bindHomeLibrary, homeProjects, toggleHomeLabels, LOCAL_DRAWINGS, localGroupFolder, orderedHomeProjects, sortedHomeProjects, homeProjectId, homeProjectMessage, sharedList, homeLibraryCountText, homeTypicalsHtml, type HomeDestination } from "./shell/home.ts";
 import { changeJobState, listProjectMembers } from "./suite/suite-account.ts";
-import { archiveRefusal, inUseFirst, sharedForWalk, sharedJob } from "./suite/walk-job.ts";
+import { archiveRefusal, inUseFirst, lockRefusal, sharedForWalk, sharedJob } from "./suite/walk-job.ts";
 import { type ArchiveType, archiveDir, archiveMatches, bulkMenuHtml, clip, docName, docPreviewHtml, editedDate, FILE_PENDING, formatSize, NOT_YOURS_TO_DELETE, lockedReason, homeLoadErrorHtml, phoneMetaText, projectTeam, setProjectTeam, teamHtml } from "./shell/home-docs.ts";
 import { jobBack } from "./shell/job-back.ts";
 import { shutTop } from "./shell/shut-top.ts";
@@ -69,7 +69,7 @@ import { addLabels, allLabels, EDITED_CHOICES, LIST_DENSITIES, relativeTime, fil
 import { docKey, isJobKey, markKey, markOpened, markOwner, migrateMarkKeys, moveMarks, readLabelBook, readOpened, writeLabelBook } from "./shell/home-marks.ts";
 import { syncHomeSelects } from "./shell/home-select.ts";
 import { importManyFiles } from "./shell/home-import-many.ts";
-import { readLocks } from "./shell/home-locks.ts";
+import { lockId, lockOf, readLocks } from "./shell/home-locks.ts";
 import { archiveSends, docFacts, inArchive, knownArchived, onlineRow, queueArchiveSend, remoteId } from "./shell/home-online.ts";
 import { bringHere, followOnlineLists, forgetOnline, installHomeOnline, makingOffline, readOnline, sendArchive, toggleLock, toggleOffline } from "./shell/home-online-ui.ts";
 import { forgetAccountMarks, onAccountMarks, sendLabelChanges, sendOpened, syncAccountMarks } from "./shell/home-marks-account.ts";
@@ -1807,6 +1807,21 @@ async function outOfArchive(plot: LandingPlot | undefined, shelved: SuiteJob | u
   sayNow(`“${shelved?.name ?? docName(plot!)}” is back from Archive.`);
 }
 
+/** Stops with the reason when the document a walk or a Survey job belongs in is locked: before anything is asked, opened or taken out of Archive. */
+function refuseIfLocked(plot: LandingPlot | undefined, job: SuiteJob | undefined): void {
+  const id = job?.id ?? lockId({ id: plot?.share?.projectId ?? "", suite: plot?.share?.suite ?? null });
+  const lock = lockOf(id);
+  if (!job?.lockedAt && !lock) return;
+  // One locked only on this device is his.
+  throw new Error(lockRefusal(job?.name ?? docName(plot!), job ? job.canManage === true : !lock?.server));
+}
+
+/** The shared job of a document here, in use or in Archive. */
+const sharedOf = (plot: LandingPlot): SuiteJob | undefined => {
+  const { remote, shelved } = sharedJob(plot.share?.suite?.jobId ?? "", suiteState());
+  return remote ?? shelved;
+};
+
 /** The Projects this person can change documents in. */
 const editableProjects = (): string[] => suiteState().projects.filter((project) => canEditSuiteProject(project)).map((project) => project.id);
 
@@ -2985,6 +3000,7 @@ async function openPlotReturn(walk: WalkFile, bytes: Uint8Array, isCurrent: () =
     const shared = sharedJob(jobId, suiteState());
     const online = shared.remote ?? shared.shelved;
     if (online && editableProjects().includes(online.projectId)) {
+      refuseIfLocked(undefined, online);
       const path = isCurrent() ? await fetchShared(shared) : null;
       if (!path || !isCurrent()) return true;
       await openExisting(path);
@@ -2995,6 +3011,9 @@ async function openPlotReturn(walk: WalkFile, bytes: Uint8Array, isCurrent: () =
   // Not on this device: an older file still holds its drawings, so it opens as a document of its own.
   if (!match && (walk.pkg.pages ?? []).some((page) => page.file && walk.files[page.file])) return false;
   if (!match) throw new Error("This file holds Survey's changes to a Plot document that is not on this device. Copy that document here, then import the file again.");
+  if (match.share?.suite && suiteState().email) await refreshSuite();
+  if (!isCurrent()) return true;
+  refuseIfLocked(match, sharedOf(match));
   await outOfArchive(match, sharedJob(match.share?.suite?.jobId ?? "", suiteState()).shelved);
   await openExisting(match.path);
   // Done with only once its changes are saved: canceled, a reload offers them again.
@@ -3016,7 +3035,7 @@ async function openSameWalk(walk: WalkFile, isCurrent: () => boolean, finish: ()
   const madeFrom = new Set((walk.pkg.pages ?? []).flatMap((page) => (page.cameFrom?.app === "plot" && page.cameFrom.jobId ? [page.cameFrom.jobId] : [])));
   const match = [...inUseFirst(listed.plots.filter((plot) => (survey ? plot.share?.surveyIds : plot.share?.walkIds)?.includes(walkId) || madeFrom.has(plot.share?.projectId ?? "")), isShelved)].sort((a, b) => (b.modifiedAt ?? "").localeCompare(a.modifiedAt ?? ""))[0];
   // Not on this computer: the document this walk made may be shared in one of his Projects (KAL-1055).
-  if (!match && suiteState().email) await refreshSuite();
+  if ((!match || match.share?.suite) && suiteState().email) await refreshSuite();
   if (!isCurrent()) return true;
   const shared = match ? {} : await sharedForWalk(walkId, editableProjects(), suiteState(), { madeFrom, onScreen: landingView.projectId });
   const online = shared.remote ?? shared.shelved;
@@ -3024,6 +3043,7 @@ async function openSameWalk(walk: WalkFile, isCurrent: () => boolean, finish: ()
   const answer = await askSameWalk({ walk: walk.pkg.job?.name?.trim() || (survey ? "Survey" : "Walkthrough"), document: match ? docName(match) : online!.name, survey });
   if (answer === null || !isCurrent()) return true;
   if (answer === "new") return false;
+  refuseIfLocked(match, match ? sharedOf(match) : online);
   if (match) await outOfArchive(match, sharedJob(match.share?.suite?.jobId ?? "", suiteState()).shelved);
   const path = match?.path ?? await fetchShared(shared);
   if (!path || !isCurrent()) return true;
@@ -9159,6 +9179,7 @@ async function reviewWalkTransfer(): Promise<void> {
     const source = sourceId ? { ...transfer, walkId: sourceId } : transfer;
     const jobId = returnJobId || await walkTransferJobId(source);
     let { match, remote, shelved } = await findWalkTransferJob(transfer, jobId, Boolean(returnJobId));
+    if (match || remote || shelved) refuseIfLocked(match, remote ?? shelved ?? (match && sharedOf(match)));
     if (shelved || (match && isShelved(match))) {
       if (!staysPending() || state.document) return;
       await outOfArchive(match, shelved);

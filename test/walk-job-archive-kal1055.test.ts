@@ -1,6 +1,7 @@
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import type { SuiteJob } from "../src/suite/suite-jobs.ts";
-import { archiveRefusal, inUseFirst, sharedForWalk, sharedJob } from "../src/suite/walk-job.ts";
+import { archiveRefusal, inUseFirst, lockRefusal, sharedForWalk, sharedJob } from "../src/suite/walk-job.ts";
 import { walkTransferJobId } from "../src/suite/walk-transfer.ts";
 
 const job = (id: string, more: Partial<SuiteJob> = {}): SuiteJob => ({ id, name: `Job ${id}`, projectId: "p1", canManage: true, ...more }) as SuiteJob;
@@ -33,6 +34,24 @@ describe("a Plot document in Archive when its walk is sent again (KAL-1055)", ()
   it("says who can restore it when this person can't", () => {
     expect(archiveRefusal(job("a"))).toBeNull();
     expect(archiveRefusal(job("a", { name: "Corner Shop", canManage: false }))).toBe("“Corner Shop” is in Archive. Ask the person who shared it, or the project's owner, to restore it. Then open this file again.");
+  });
+});
+
+describe("a locked Plot document when its walk is sent again (KAL-1055)", () => {
+  it("stays as it is, and says what to do", () => {
+    expect(lockRefusal("Corner Shop", true)).toBe("“Corner Shop” is locked, so nothing was added. Unlock it, then open this file again.");
+    expect(lockRefusal("Corner Shop", false)).toBe("“Corner Shop” is locked, so nothing was added. Ask the person who shared it, or the project's owner, to unlock it, then open this file again.");
+  });
+
+  it("is asked before a document comes out of Archive or is copied here", () => {
+    const main = readFileSync(new URL("../src/main.ts", import.meta.url), "utf8");
+    for (const start of ["async function openPlotReturn", "async function openSameWalk", "async function reviewWalkTransfer"]) {
+      const from = main.indexOf(start);
+      const body = main.slice(from, main.indexOf("\n}\n", from));
+      expect(from, start).toBeGreaterThan(0);
+      expect(body.indexOf("refuseIfLocked("), start).toBeGreaterThan(0);
+      expect(body.indexOf("refuseIfLocked("), start).toBeLessThan(body.indexOf("outOfArchive("));
+    }
   });
 });
 
