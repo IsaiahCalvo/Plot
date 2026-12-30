@@ -137,7 +137,7 @@ export function openSheetMenu(input: { sheetId: string; x: number; y: number; an
     <div class="menu-rule" role="separator"></div>
     ${inSetItem(sheet)}
     ${isAuthoredSheetKind(sheet.kind) && !isInSet(sheet) ? `${menuButton("print-draft", "Print this draft", icon("print", 14), plotBusy.get())}<div class="menu-rule" role="separator"></div>` : ""}
-    ${dxfOffered(sheet.id) ? `${menuButton("export-dxf", "Export as DXF…", icon("fileDown", 14))}<div class="menu-rule" role="separator"></div>` : ""}
+    ${dxfOffered(sheet.id) ? `${menuButton("export-dxf", "Export as DXF…", icon("fileCad", 14))}<div class="menu-rule" role="separator"></div>` : ""}
     ${menuButton("delete", patching ? "Take the Patching Schedule off the Pages…" : "Delete…", icon("trash", 14), false, keyText("delete"))}`;
   const done = mountMenu(menu, input.x, input.y, input.anchor);
   menu.querySelector<HTMLSelectElement>("[data-sheet-section]")?.addEventListener("change", (event) => {

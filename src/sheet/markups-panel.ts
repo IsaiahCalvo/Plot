@@ -265,7 +265,7 @@ function strayHtml(document: PlotDocument, sheet: Sheet, strays: readonly Stray[
 
 function exportButton(document: PlotDocument): string {
   const any = document.sections.some((section) => section.sheets.some((sheet) => sheet.shapes.length > 0));
-  return `<button type="button" class="icon-btn ml-export" data-export-markups ${tipAttrs("Save this list as Excel")}${any ? "" : " disabled"}>${icon("download")}</button>`;
+  return `<button type="button" class="icon-btn ml-export" data-export-markups ${tipAttrs("Save this list as Excel")}${any ? "" : " disabled"}>${icon("excel")}</button>`;
 }
 
 const select = (attr: string, label: string, options: readonly (readonly [string, string])[], value: string): string =>
