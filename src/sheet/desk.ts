@@ -13,13 +13,14 @@ import { selection as pickedNow } from "../shell/contracts.ts";
 import { endMovePlan } from "./move-plan.ts";
 import { noteProjectSheets } from "./match-line-svg.ts";
 import { isFloorPlanSheet, planFurniture } from "../document/plan-furniture.ts";
-import { findSheet } from "../document/sheet.ts";
+import { allSheets, findSheet } from "../document/sheet.ts";
 import { planLegend } from "../document/plan-legend.ts";
 import { planBoxes } from "../document/plan-boxes.ts";
 import { frontItemSvg } from "./front-sheet-view.ts";
 import { generatedColumnSvg } from "../document/typical-drawing-svg.ts";
 import { clearTouchMove, isDeviceDragOwning, isTouchMoveArmed } from "./device-drag.ts";
 import { isTextEntryTarget } from "../document/history.ts";
+import { holdLate } from "../shell/hold-late.ts";
 import { matchesShortcut } from "../shell/keymap.ts";
 import { noteFit } from "../shell/fit-now.ts";
 import { planExtentsView, planInkShare, shownShare, type PlanItem } from "./plan-extents.ts";
@@ -131,7 +132,7 @@ import {
   isPlaceTool,
 } from "./draw-ui.ts";
 import { bindNotesFrame, notesHint, renderMarkerLayerHtml, renderNotesFrameHtml } from "./notes.ts";
-import { noteText } from "../document/note-refs.ts";
+import { noteText, printsOtherwise } from "../document/note-refs.ts";
 import { notesFrameAsPrinted } from "../document/notes-fit.ts";
 import { bindSheetTable, renderSheetTableHtml } from "./sheet-table-view.ts";
 import { bindSheetViews, paintSheetViewCrops, renderSheetViewsHtml } from "./sheet-view-ui.ts";
@@ -653,6 +654,11 @@ function viewportEmptyHtml(input: DeskRenderInput): string {
   return drawnOn ? "" : renderViewportEmptyHtml();
 }
 
+/** A note's words on screen. General note 1 reads the closet of every Device on the plan, so they wait with a quick edit's pages. */
+function deskNoteText(document: PlotDocument, text: string, sheet: Sheet): string {
+  return printsOtherwise(text) ? holdLate(`note ${text}`, document, [sheet.id], (job) => noteText(job, text, allSheets(job).find((item) => item.id === sheet.id) ?? sheet)) : text;
+}
+
 /**
  * The desk region and nothing else: graphite, the paper on it, and the layers
  * painted on the paper. The frame around it belongs to W1 and is assembled in
@@ -883,13 +889,13 @@ export function renderPaperHtml(input: DeskRenderInput, sheet: Sheet, opts: { li
               sheet.notes
                 ? renderNotesFrameHtml({
                     // As tall as the words it prints (notes-fit.ts), as the PDF draws it.
-                    frame: notesFrameAsPrinted(sheet, (text) => noteText(input.document, text, sheet)) ?? sheet.notes,
+                    frame: notesFrameAsPrinted(sheet, (text) => deskNoteText(input.document, text, sheet)) ?? sheet.notes,
                     markers: sheet.markers,
                     selection: input.document.selection,
                     pxPerIn: PX_PER_IN,
                     pendingMarker,
                     hidden: isLayerHidden(sheet.layerStates, sheet.notes.layerId),
-                    words: (text) => noteText(input.document, text, sheet),
+                    words: (text) => deskNoteText(input.document, text, sheet),
                     backing: notesNeedBacking(sheet, viewportBoxInches(sheet), underlayPrints(sheet)),
                     view: viewportBoxInches(sheet),
                   })
@@ -2797,7 +2803,8 @@ export function bindDesk(input: {
     // A ResizeObserver always fires once when it starts observing, and every
     // re-render starts a new one. Refitting on that first call would throw away
     // the scroll position on every keystroke, so only a real size change counts.
-    let seen: { width: number; height: number } | null = { width: desk.clientWidth, height: desk.clientHeight };
+    // The camera has just read it: a read here laid the new page out again.
+    let seen: { width: number; height: number } | null = started ? sizedFor : { width: desk.clientWidth, height: desk.clientHeight };
     resizeObserver = new ResizeObserver(() => {
       if (!desk.isConnected) {
         resizeObserver?.disconnect();

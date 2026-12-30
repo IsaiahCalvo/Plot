@@ -58,6 +58,7 @@ import { textBackgroundRowHtml } from "./underlay-panel.ts";
 import { lineUpRowHtml } from "./trace-panel.ts";
 import { styleRowsHtml } from "./fill-style-panel.ts";
 
+import { holdLate } from "./hold-late.ts";
 import { panelSection } from "../sheet/panel-fields.ts";
 import { isPanelDevice } from "../document/panel-layout/doors.ts";
 import { hasLatchRetraction } from "../document/panel-layout/budget.ts";
@@ -439,7 +440,7 @@ function deviceBody(document: PlotDocument, deviceId: string, sheet: Sheet): str
   return `
     ${section("selection", "Block", deviceRows, `<span class="pp-kind">${kindLabel}</span>`)}
     ${spill(viewConeSection(document, device), 1)}
-    ${spill(panelSection(document, device), 1)}
+    ${spill(holdLate("panel section", document, [document.typicals, document.stencil, document.overrides, ppKit.canEdit(), JSON.stringify({ ...device, placement: 0, tagKept: 0 })], (job) => panelSection(job, job.devices.find((item) => item.id === device.id) ?? device)), 1)}
     ${spill(rangeSection(document, device), 1)}
     ${panel ? "" : spill(links, 2)}
     ${moreHtml("device", `More about ${device.name}`, names, more)}`;

@@ -38,7 +38,6 @@
   .rail-list {
     gap: 0;
     padding-block: 4px;
-    scrollbar-width: none;
   }
 
   .icon-rail-foot > .rail-toolbars > .rail-btn,
@@ -51,7 +50,7 @@
 @media (max-height: 524px) {
   .rail-list {
     padding-bottom: 14px;
-    mask-image: linear-gradient(#000 calc(100% - 14px), transparent);
+    mask-image: linear-gradient(black calc(100% - 14px), transparent);
   }
 }
 

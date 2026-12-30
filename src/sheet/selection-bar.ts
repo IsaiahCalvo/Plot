@@ -1,6 +1,7 @@
 import { editLink, editNote, followLink, linkGoToLabel } from "./place-marks.ts";
 import { placedWord } from "../document/placed-marks.ts";
 import { NO_HOME_CLOSET } from "../document/device.ts";
+import { holdLate } from "../shell/hold-late.ts";
 import { closetLabel, closetLabelIn, closetPlanOf } from "../document/closets.ts";
 import type { PickItem, PlotAction } from "../document/model.ts";
 import { closetSpotsOf } from "../document/links/types.ts";
@@ -115,7 +116,7 @@ function factsOf(want: Want, style: StyleFacts | null): SelectionBarFacts {
     devices: devices.length,
     ...(oneName ? { oneName } : {}),
     canMoveSheet: moveToSheetRows(pick, want.fromSheetId).some((row) => row.kind === "item" && !row.off),
-    hasClosets: closetPlanOf(d.document).closets.length > 0,
+    hasClosets: holdLate("has closets", d.document, [d.document.closets], (job) => closetPlanOf(job).closets.length > 0),
     readOnly: saveState.get() === "readonly" || panelAction.peek() === null,
     onPlan: want.mode === "plan",
     ...(elsewhere ? { elsewhere } : {}),
@@ -512,7 +513,8 @@ function restyle(button: HTMLElement): void {
 }
 
 let queued = false;
-function soon(): void {
+/** Before the next picture, once, however many ask: placing the bar lays the page out. */
+export function paintSelectionBarSoon(): void {
   if (queued) return;
   queued = true;
   requestAnimationFrame(() => {
@@ -526,7 +528,7 @@ export function bindSelectionBar(): void {
   if (marks.__plotSelectionBar) return;
   marks.__plotSelectionBar = true;
   // Collapse menu or Expand menu adds or takes away the bar's last button without a repaint.
-  propsFold.onChange(() => soon());
+  propsFold.onChange(() => paintSelectionBarSoon());
   document.addEventListener("click", (event) => {
     const button = event.target instanceof Element ? event.target.closest<HTMLElement>("[data-sel-bar], [data-sel-style], [data-sel-text], [data-sel-color]") : null;
     if (!button) return;
@@ -560,21 +562,21 @@ export function bindSelectionBar(): void {
   const release = (): void => {
     if (!pressing) return;
     pressing = false;
-    soon();
+    paintSelectionBarSoon();
   };
   document.addEventListener("pointerup", release, { capture: true, passive: true });
   document.addEventListener("pointercancel", release, { capture: true, passive: true });
   // In Viewport mode the wheel moves the plan, not the Sheet camera: follow that too.
-  document.addEventListener("wheel", () => { if (document.querySelector("[data-selection-bar]")) soon(); }, { capture: true, passive: true });
+  document.addEventListener("wheel", () => { if (document.querySelector("[data-selection-bar]")) paintSelectionBarSoon(); }, { capture: true, passive: true });
   // The handles are drawn again once a zoom rests: the bar keeps clear of where they stand now.
-  document.addEventListener("plot-handles-drawn", soon, { capture: true });
-  camera.onChange(soon);
-  onTextEditChange(soon);
-  activeTool.onChange(soon);
-  selection.onChange(soon);
-  window.addEventListener("resize", soon);
+  document.addEventListener("plot-handles-drawn", paintSelectionBarSoon, { capture: true });
+  camera.onChange(paintSelectionBarSoon);
+  onTextEditChange(paintSelectionBarSoon);
+  activeTool.onChange(paintSelectionBarSoon);
+  selection.onChange(paintSelectionBarSoon);
+  window.addEventListener("resize", paintSelectionBarSoon);
   // A table's rows scroll under a bar that sits on them.
-  document.addEventListener("scroll", () => { if (pickGrid() && document.querySelector("[data-selection-bar]")) soon(); }, { capture: true, passive: true });
+  document.addEventListener("scroll", () => { if (pickGrid() && document.querySelector("[data-selection-bar]")) paintSelectionBarSoon(); }, { capture: true, passive: true });
   // A table's rows marked again (after an edit reorders them): the bar follows its row.
-  document.addEventListener("plot:grid-rows", () => { if (pickGrid() && document.querySelector("[data-selection-bar]")) soon(); });
+  document.addEventListener("plot:grid-rows", () => { if (pickGrid() && document.querySelector("[data-selection-bar]")) paintSelectionBarSoon(); });
 }

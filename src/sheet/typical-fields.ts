@@ -9,6 +9,7 @@ import { cableSpecText, defaultCableFor, defaultTypicalSlot, typicalSlotText, ty
 import { typicalSheetOf } from "../document/detail-sheets.ts";
 import { allSheets, drawingNumber } from "../document/sheet.ts";
 import { compareTypicals, typicalCode, TYPICAL_KIND_INFO } from "../document/typicals.ts";
+import { holdLate } from "../shell/hold-late.ts";
 import { ppKit } from "../shell/selection-panel.ts";
 import { verkadaModelHint } from "../document/model-hint.ts";
 import { libraryIdOf } from "../document/typicals-library.ts";
@@ -132,6 +133,12 @@ export function deviceLinksSection(document: PlotDocument, picked: Device | read
  * closet, so the riser, the schedules and the wall layouts all follow it.
  */
 function closetRow(document: PlotDocument, devices: readonly Device[], who: string): string {
+  const ids = new Set(devices.map((device) => device.id));
+  const key = [document.closets, document.closetFloorRules, who, ppKit.canEdit(), ...devices.flatMap((device) => [device.id, device.homeClosetId])];
+  return holdLate("closet row", document, key, (job) => closetRowNow(job, job.devices.filter((device) => ids.has(device.id)), who));
+}
+
+function closetRowNow(document: PlotDocument, devices: readonly Device[], who: string): string {
   const { row, selectBox, stat, canEdit } = ppKit;
   const plan = closetPlanOf(document);
   if (plan.closets.length === 0) return "";

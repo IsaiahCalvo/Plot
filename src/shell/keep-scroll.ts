@@ -59,6 +59,22 @@ export function find(root: Element, path: readonly string[]): Element | null {
   return node;
 }
 
+/** Offsets read before anything on the page changed (`noteScroll`), for the paint that follows in the same handler. */
+let noted: Map<Element, { top: number; left: number }> | null = null;
+
+/**
+ * Called first thing as he lets go of a drag, while the page is still laid out: the drop then changes the page and paints
+ * it, and reading a scrolled panel in between laid the whole page out once more (12 ms of each drop). Good for that one
+ * handler only.
+ */
+export function noteScroll(): void {
+  if (scrolled.size === 0) return;
+  noted = new Map([...scrolled].filter((el) => el.isConnected).map((el) => [el, { top: el.scrollTop, left: el.scrollLeft }]));
+  queueMicrotask(() => {
+    noted = null;
+  });
+}
+
 /** Read the scrolled panels under `root` before a paint; the returned call puts each scroll back on its new element. */
 export function keepScroll(root: Element): () => void {
   listen();
@@ -68,9 +84,11 @@ export function keepScroll(root: Element): () => void {
       scrolled.delete(el);
       continue;
     }
-    if ((el.scrollTop === 0 && el.scrollLeft === 0) || el.closest("[data-desk]")) continue;
+    if (el.closest("[data-desk]")) continue;
+    const { top, left } = noted?.get(el) ?? { top: el.scrollTop, left: el.scrollLeft };
+    if (top === 0 && left === 0) continue;
     const path = pathOf(root, el);
-    if (path) kept.push({ path, top: el.scrollTop, left: el.scrollLeft, el });
+    if (path) kept.push({ path, top, left, el });
   }
   if (kept.length === 0) return () => {};
   return () => {

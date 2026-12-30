@@ -32,19 +32,45 @@ export function syncDragCursor(doc: Document = document): void {
 
 let observer: MutationObserver | null = null;
 let owed = 0;
+/** The drag mark last found in the page: while it stands, the drag is on. */
+let mark: Element | null = null;
+
+/**
+ * The drag mark these changes put in the page, if any. Only what changed is looked at: asked of the whole page, the
+ * question was asked again on every frame of a drag, 4 ms each on a slow laptop.
+ */
+function markIn(records: readonly MutationRecord[]): Element | null {
+  for (const record of records) {
+    if (record.type === "attributes") {
+      const at = record.target as Element;
+      if (at.isConnected && at.matches(DRAG_MARKS)) return at;
+      continue;
+    }
+    for (const node of record.addedNodes) {
+      if (!(node instanceof Element) || !node.isConnected) continue;
+      const found = node.matches(DRAG_MARKS) ? node : node.querySelector(DRAG_MARKS);
+      if (found) return found;
+    }
+  }
+  return null;
+}
 
 /**
  * The classes come on at once. Taking them off restyles every element on the page (about 20 ms), so it waits
  * until the drop has been drawn: what he let go of lands first, then the cursor goes back.
  */
-function follow(doc: Document): void {
+function follow(doc: Document, records: readonly MutationRecord[]): void {
   const on = doc.documentElement.classList;
-  const ending = doc.querySelector(DRAG_MARKS) === null && (on.contains(GRABBING_CLASS) || on.contains(CARRYING_CLASS));
-  if (!ending) {
+  const was = on.contains(GRABBING_CLASS) || on.contains(CARRYING_CLASS);
+  if (!(mark?.isConnected && mark.matches(DRAG_MARKS))) {
+    // The mark he drags by can be made anew by a paint: the page is asked once, as it goes.
+    mark = markIn(records) ?? (was ? doc.querySelector(DRAG_MARKS) : null);
+    if (mark) syncDragCursor(doc);
+  } else if (records.some((record) => record.target === doc.body && record.type === "childList")) {
+    // A Block's ghost came or went over a drag that goes on: only the not-allowed part can change.
     syncDragCursor(doc);
-    return;
   }
-  if (owed) return;
+  if (mark || !was || owed) return;
   owed = requestAnimationFrame(() => {
     setTimeout(() => {
       owed = 0;
@@ -57,7 +83,7 @@ function follow(doc: Document): void {
 export function watchDragCursor(doc: Document = document): void {
   if (observer || typeof MutationObserver === "undefined") return;
   // One check per batch of changes: a selector lookup, far cheaper than the restyle it replaces.
-  observer = new MutationObserver(() => follow(doc));
+  observer = new MutationObserver((records) => follow(doc, records));
   observer.observe(doc.documentElement, { subtree: true, childList: true, attributes: true, attributeFilter: ["class"] });
   syncDragCursor(doc);
 }
