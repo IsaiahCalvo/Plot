@@ -36,7 +36,7 @@ describe("real-user audit, batch 4: plan placing and the panel scale", () => {
     const main = readFileSync("src/main.ts", "utf8");
     expect(main).toContain("const picked = lastPickedPageTitle();");
     expect(main).toContain("=== floorPlanTitle(named.buildingFloor)");
-    expect(readFileSync("src/sheet/page-picker.ts", "utf8")).toContain("marks.has(page - 1) ? names[page - 1]!.name : null");
+    expect(readFileSync("src/sheet/page-picker.ts", "utf8")).toContain("picks?.length === 1 && picks[0]!.bookmarked ? picks[0]!.title : null");
   });
 
   it("writes a live Viewport zoom's scale into the right panel's Scale", () => {
