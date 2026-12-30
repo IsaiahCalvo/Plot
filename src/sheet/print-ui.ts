@@ -13,6 +13,7 @@ import type { ModelFinding } from "../document/links/index.ts";
 import { findingHtml } from "./links-panel.ts";
 import { ipDevicesOf, isPatchingSheet } from "../document/patching.ts";
 import { networkWarnings, type NetworkWarning } from "../document/issue-network.ts";
+import { appWords } from "../document/app-words.ts";
 import { noRevisionFact, setWarnings, setWarningText, type SetWarning } from "../document/issue-checks.ts";
 import type { PickItem } from "../document/select.ts";
 import { tagChangeText } from "../document/cable-tag-changes.ts";
@@ -269,7 +270,7 @@ function linksHtml(prompt: PrintPrompt): string {
 }
 
 /** A finding with its typed commands left out: "Drop an ACP there (plot panel place <job> MDF)." is for the command line. */
-export const withoutCommands = (text: string): string => text.replace(/ \(plot (?:"[^"]*"|[^)"])*\)/g, "");
+export const withoutCommands = appWords;
 
 /** Panel-side circuit findings, so a panel that cannot power its doors never goes out unseen. */
 function panelsHtml(prompt: PrintPrompt): string {
@@ -370,7 +371,7 @@ function setHtml(prompt: PrintPrompt): string {
   const newSheetsFact = (numbers: readonly string[], last: string): string =>
     `${numbers.join(", ")} ${numbers.length === 1 ? "is" : "are"} new since revision ${last}. Recording this issue puts ${numbers.length === 1 ? "it" : "them"} in the Drawing List under it.`;
   // The desk has a button for it, so its line leaves out the command the CLI's line gives.
-  const text = (item: SetWarning): string => (item.kind === "tagChanged" ? `${tagChangeText(item.change)}.` : item.kind === "noRevision" ? (newIssue(item.revision) ? newSheetsFact(item.numbers, item.revision) : noRevisionFact(item.numbers)) : setWarningText(item));
+  const text = (item: SetWarning): string => (item.kind === "tagChanged" ? `${tagChangeText(item.change)}.` : item.kind === "noRevision" ? (newIssue(item.revision) ? newSheetsFact(item.numbers, item.revision) : noRevisionFact(item.numbers)) : appWords(setWarningText(item)));
   const rows = (items: readonly SetWarning[]): string => items.map((item) => `<li><span>${escapeAttr(text(item))}</span>${show(item)}</li>`).join("");
   // The spec's device facts get their own group: they are fixed on the Devices and Typicals, not the Sheets.
   const sheets = list.filter((item) => item.kind !== "specFact" && item.kind !== "tagChanged");

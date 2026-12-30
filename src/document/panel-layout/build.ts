@@ -986,7 +986,7 @@ export function buildPanel(panel: JobPanel, given: readonly JobDoor[], wireless:
   const intercomDrawn = intercomDry.flatMap((door) => {
     const slot = nextLock();
     // With every lock supply taken off (panel supply ... --model none) there is no supply to name (Berje gap 3 re-check).
-    if (!slot && lockSupplies.length === 0) notes.push({ door: door.name, text: `No lock supply: ${doorWords(door)} needs a lock output for its intercom's strike, and ${panel.tag} has no lock power supply. Pick one with plot panel supply, or mark the Typical's lock row existing (typical edit <code> --patch '{"parts":[{"key":N,"existing":true}]}') when the old lock keeps its own power.` });
+    if (!slot && lockSupplies.length === 0) notes.push({ door: door.name, text: `No lock supply: ${doorWords(door)} needs a lock output for its intercom's strike, and ${panel.tag} has no lock power supply. Pick one with plot panel supply, or mark the Typical's lock row existing (plot typical edit <code> --patch '{"parts":[{"key":N,"existing":true}]}') when the old lock keeps its own power.` });
     else if (!slot) notes.push({ door: door.name, text: `No lock output: ${doorWords(door)} needs a lock output, and ${lockSupplies.map((s) => `${s.tag} (${s.product.model})`).join(" and ")} ${lockSupplies.length > 1 ? "have" : "has"} ${lockSlots.length}, all taken. Pick a supply with more outputs.` });
     return slot ? [{ door, supply: slot.supply, output: slot.output }] : [];
   });

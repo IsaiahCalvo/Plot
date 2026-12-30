@@ -1,3 +1,4 @@
+import { appWords } from "../document/app-words.ts";
 import "../styles/links.css";
 import type { PlotDocument } from "../document/model.ts";
 import { modelFindings } from "../document/links/document.ts";
@@ -23,7 +24,8 @@ function esc(value: string): string {
 }
 
 /** "Port taken: ..." with the label in bold, as the circuit checker reads. */
-export function findingHtml(text: string): string {
+export function findingHtml(said: string): string {
+  const text = appWords(said);
   const colon = text.indexOf(":");
   return colon < 0 ? esc(text) : `<b>${esc(text.slice(0, colon + 1))}</b>${esc(text.slice(colon + 1))}`;
 }
