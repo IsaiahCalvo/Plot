@@ -376,6 +376,7 @@ import { bindEditKeys } from "./sheet/edit-keys.ts";
 import { bindCanvasMenu } from "./sheet/context-menu-bind.ts";
 import { bindMinimap } from "./sheet/minimap.ts";
 import { bindSelectionBar, paintSelectionBarSoon } from "./sheet/selection-bar.ts";
+import { bindPickClearOfBars } from "./sheet/pick-clear-of-bars.ts";
 import { selectMode, setPickMode, type SelectMode } from "./sheet/select-mode.ts";
 import { installWordSelect, paintWordPick, wordsPicked } from "./sheet/word-select.ts";
 import { MAX_WEIGHT_IN } from "./document/shapes.ts";
@@ -13766,6 +13767,7 @@ function provideSlots(): void {
   bindCanvasMenu();
   bindMinimap();
   bindSelectionBar();
+  bindPickClearOfBars();
   selectItemsSlot.provide((items) => {
     void selectItems(items);
   });

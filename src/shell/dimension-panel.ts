@@ -97,7 +97,7 @@ export function dimensionBodyHtml(document: PlotDocument, sheet: Sheet, shape: S
     // With nothing to unlink it reads as plain words, as Length does, not as a field.
     row("Linked", unlink ? `<div class="pp-joined"><span class="pp-static">${tieWord(geom)}</span>${unlink}</div>` : `<span class="pp-static">${tieWord(geom)}</span>`),
   ].join("");
-  return `${section("selection", "Selection", selection, `<span class="pp-kind">${geom.measure ? `${MEASURE_WORD[geom.measure]} dimension` : "Dimension"}</span>`)}${facts}${section("style", "Style", styleRows(geom, target, geom.measure === "angle" ? (geom.roundDeg ?? 1) : null) + offset)}${section("properties", "Properties", props)}<div class="pp-actions"><button type="button" class="pp-btn" data-forward="[data-delete-selected]">${icon("trash", 14)}Delete</button></div>`;
+  return `${section("selection", "Selection", selection, `<span class="pp-kind">${geom.measure ? `${MEASURE_WORD[geom.measure]} dimension` : "Dimension"}</span>`)}${facts}${section("style", "Style", styleRows(geom, target, geom.measure === "angle" ? (geom.roundDeg ?? 1) : null) + offset)}${section("properties", "Properties", props)}`;
 }
 
 export function nextDimensionHtml(): string {

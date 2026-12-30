@@ -983,6 +983,22 @@ function commitByKey(field: PanelField, step: number | null): void {
     focusField(index);
     return;
   }
+  keySent = field;
+  try {
+    leaveByKey(field, step, fields.length, index, outcome);
+  } finally {
+    keySent = null;
+  }
+}
+
+/**
+ * The field whose words Enter or Tab has just sent, while the keyboard leaves it. The browser reports the
+ * same words once more as a change then, and the paint in between has wiped `ppSent`: the size went in
+ * twice, and the first Undo seemed to do nothing (KAL-1065).
+ */
+let keySent: PanelField | null = null;
+
+function leaveByKey(field: PanelField, step: number | null, count: number, index: number, outcome: "sent" | "same"): void {
   showStored(field);
   if (step === null) {
     // An Add box is blank again once its words are sent, ready for the next: the Cable Types box
@@ -995,7 +1011,6 @@ function commitByKey(field: PanelField, step: number | null): void {
     handBack(field);
     return;
   }
-  const count = fields.length;
   const next = index + step;
   if (count && (next < 0 || next >= count) && stepOut(index, step)) return;
   focusField(count ? (next + count) % count : 0);
@@ -1238,7 +1253,7 @@ function onFieldChange(event: Event): void {
     send({ type: "editShapeText", sheetId, shapeId: target.dataset.shapeIdEdit ?? "", text }, "Updated text");
     return;
   }
-  if (isPanelField(target)) {
+  if (isPanelField(target) && target !== keySent) {
     commitField(target, false);
   }
 }
