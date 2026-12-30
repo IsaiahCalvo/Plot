@@ -1201,6 +1201,23 @@ html[data-theme="dark"] [data-stencil] .tile-fig {
     padding-bottom: calc(var(--h-bar) + 2 * var(--dock-gap));
   }
 
+  /* An armed tool's own bars (its prompt, its modes, the pen settings) stand over the foot of the plan, where you
+     draw, not over the Schedule's rows: three of them hid half the table (KAL-1016). Filled to the canvas there is no
+     plan to stand on, so they keep to the tools. */
+  html:not(.has-split) .app.has-schedule:not(:has(> .schedule-dock > .schedule-card.is-full)) .desk-stack:not(:is(.is-medium, .is-narrow).is-left-open) .dock-slot > .command-stack {
+    margin-bottom: calc(var(--sc-dock-h, min(420px, 55dvh)) - var(--tools-tall, var(--bars-h)) - var(--dock-gap));
+  }
+
+  html:not(.has-split) .app.has-schedule:not(:has(> .schedule-dock > .schedule-card.is-full)) .desk-stack.bars-hidden:not(:is(.is-medium, .is-narrow).is-left-open) .dock-slot > .command-stack {
+    margin-bottom: calc(var(--sc-dock-h, min(420px, 55dvh)) - var(--dock-gap) + var(--sp-25));
+  }
+
+  /* In a narrow window the left panel floats over the plan. It ends above the Schedule, which hid its last rows. The
+     tool's bars keep to the tools while it is open: the two would lie on each other. */
+  html:not(.has-split) .app.has-schedule:not(:has(> .schedule-dock > .schedule-card.is-full)) .desk-stack:is(.is-medium, .is-narrow) .left-panel {
+    bottom: calc(var(--sc-dock-h, min(420px, 55dvh)) + var(--sp-2));
+  }
+
   /* Full width: the side panels end above the band, as the canvas does. The
      :has() looks only at the dock, not the whole app (a whole-app :has() cost
      about 7 ms a restyle). */
