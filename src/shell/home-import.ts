@@ -150,6 +150,8 @@ export type HomeImportOptions = {
   microsoft: () => void;
   blank: () => void;
   files: (files: readonly File[]) => void;
+  /** Reads one file before the window closes: a file Plot can't open is refused here, in words. */
+  check?: (file: File) => Promise<void>;
   surveyPdf: (projectId: string, asset: CrossAppAsset) => Promise<void>;
   transfer?: (link: string) => boolean;
 };
@@ -197,14 +199,32 @@ export function showHomeImport(options: HomeImportOptions): void {
 
   const input = card.querySelector<HTMLInputElement>("[data-home-file-input]");
   const choose = card.querySelector<HTMLButtonElement>("[data-home-files]");
-  const take = (files: readonly File[]) => {
-    if (files.length) closeThen(() => options.files(files));
+  // One file is read first: refused, the window stays with the reason in it, as in Survey (KAL-1067).
+  const take = async (files: readonly File[]) => {
+    if (importing || !files.length) return;
+    if (files.length === 1 && options.check) {
+      importing = true;
+      say("", null);
+      const slow = window.setTimeout(() => say(`Reading ${files[0]!.name}…`, "busy"), 400);
+      try {
+        await options.check(files[0]!);
+        say("", null);
+      } catch (error) {
+        say(error instanceof Error ? error.message : "Plot can't read that file.", "error");
+        return;
+      } finally {
+        window.clearTimeout(slow);
+        importing = false;
+      }
+      if (!dialog.isOpen()) return;
+    }
+    closeThen(() => options.files(files));
   };
   choose?.addEventListener("click", () => input?.click());
   input?.addEventListener("change", () => {
     const files = [...(input.files ?? [])];
     input.value = "";
-    take(files);
+    void take(files);
   });
   if (choose) {
     // A file can be dropped anywhere on the window; the row says where it goes.
@@ -223,7 +243,7 @@ export function showHomeImport(options: HomeImportOptions): void {
       event.preventDefault();
       event.stopPropagation();
       track(-depth);
-      take([...(event.dataTransfer?.files ?? [])]);
+      void take([...(event.dataTransfer?.files ?? [])]);
     });
   }
   if (options.storageOnly) return;

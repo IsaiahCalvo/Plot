@@ -2754,6 +2754,11 @@ function openHomeImport(storageOnly = false): void {
     microsoft: () => importFromMicrosoft("home", undefined, true),
     blank: () => openCreateDialog(undefined, undefined, null, projectId),
     files: (files) => importHomeFiles(files, projectId),
+    check: async (file) => {
+      if (OPENS_AS_IT_IS.test(file.name)) return;
+      await checkImportFile(file, readImportFile);
+      readOnce.add(file);
+    },
     surveyPdf: importHomeSurveyPdf,
     // Survey's "Kal Voe transfer link" field: the link's project and transfer open the review here.
     transfer: (link) => {
@@ -2828,6 +2833,11 @@ function importHomeFiles(files: readonly File[], projectId = landingView.project
   });
 }
 
+/** Files that are not a plan: a job file, a saved copy, the jobs file. Each says itself what is wrong with it. */
+const OPENS_AS_IT_IS = /\.(kvjob|plt|json)$/i;
+/** Files New / Import has read already: a big one takes seconds, so it is not read again. */
+const readOnce = new WeakSet<File>();
+
 /** Which Home file pick is newest (importHomeFile). */
 const homePick = newestPick();
 
@@ -2875,7 +2885,7 @@ function importHomeFile(file: File, survey?: SurveyImportContext, projectId = la
   // A big file takes seconds to read: say so, or Home looks as if nothing happened.
   const reading = window.setTimeout(() => { if (isNewest() && !state.document) showHomeToast({ text: `Reading ${file.name}…`, ms: 120_000 }, "reading"); }, 400);
   const done = () => { window.clearTimeout(reading); if (isNewest()) hideHomeToast("reading"); };
-  return checkImportFile(file, readImportFile).finally(done).then(
+  return (readOnce.has(file) ? Promise.resolve() : checkImportFile(file, readImportFile)).finally(done).then(
     async () => {
       while (!movedOn() && (state.busy || loadingWalk)) await new Promise((done) => setTimeout(done, 200));
       if (movedOn()) return;
