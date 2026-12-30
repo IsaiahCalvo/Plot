@@ -2224,6 +2224,13 @@ label.dock-btn {
   color: var(--ink-muted);
 }
 
+@media (hover: hover) {
+  #app .toast-close:hover {
+    background: var(--fill);
+    color: var(--ink);
+  }
+}
+
 /* A finger needs 44px (Survey ToastHost.css): the close paints at 24px, and
    an invisible pad centred on it takes the touch. */
 @media (pointer: coarse) {
