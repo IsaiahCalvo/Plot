@@ -179,6 +179,11 @@
   overflow: visible;
 }
 
+/* Dark: light lines on the card's own grey, as the Blocks tiles do it (panels.css). */
+html[data-theme="dark"] .lib-prev .symbol-preview {
+  filter: invert(0.9) hue-rotate(180deg);
+}
+
 #app .lib-card:hover .lib-prev {
   background: var(--fill);
 }
