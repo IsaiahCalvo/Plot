@@ -163,7 +163,7 @@ async function smallLaptop(bench, check) {
     await read("New / Import");
     await w.open();
     await read("Job");
-    for (const name of PANELS) { await openPanel(page, name); await sleep(350); await read(name); await railButton(page, name).click(); await w.calm(); }
+    for (const name of PANELS) { await openPanel(page, name); await sleep(350); await rest(page); await read(name); await railButton(page, name).click(); await w.calm(); }
     for (const name of ["Menu", "Toolbars", "View", "Share or export", "Keyboard shortcuts"]) {
       const button = page.getByRole("button", { name, exact: true }).first();
       if (!(await button.count())) continue;

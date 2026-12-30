@@ -65,9 +65,58 @@ async function footed(bench, check) {
   await w.shut();
 }
 
+/**
+ * A split: papers of one size stand level and as big in each pane, in the middle of the room the bars leave, and a
+ * press that brings the desk to another pane moves neither paper.
+ */
+async function split(bench, check) {
+  const level = [], middle = [], press = [];
+  let papers = 0, presses = 0;
+  await Promise.all([[1440, 900], [1280, 720], [2200, 1200]].map(async ([width, height]) => {
+    const w = await bench.window({ width, height });
+    const { page } = w;
+    await w.open("Sample Two-Story School");
+    const read = () => page.evaluate(() => {
+      const paperOf = (root) => { for (const e of root.children ?? []) { const got = e.shadowRoot?.querySelector(".paper") ?? paperOf(e); if (got) return got; } return null; };
+      const desk = document.querySelector("[data-desk] .paper"), inset = document.querySelector("[data-app-frame]").dataset.deskInset.split(",").map(Number);
+      return [...document.querySelectorAll("[data-split-pane]")].map((pane) => {
+        const p = (pane.classList.contains("is-active") ? desk : paperOf(pane)).getBoundingClientRect(), b = pane.getBoundingClientRect();
+        return { x: p.x - b.x, y: p.y - b.y, w: p.width, off: p.y + p.height / 2 - (b.y + inset[4] + (b.height - inset[2]) / 2), ax: b.x + b.width / 2, ay: b.bottom - 90 };
+      });
+    });
+    for (const how of ["columns", "rows", "quad"]) {
+      await page.locator("[data-split-menu]").first().click();
+      await sleep(250);
+      await page.locator(".canvas-menu .menu-item", { hasText: { columns: "Split left and right", rows: "Split top and bottom", quad: "Split in four" }[how] }).click();
+      await sleep(900); await rest(page);
+      const where = `${width} by ${height} ${how}`;
+      const at = await read();
+      papers += at.length;
+      for (const [i, one] of at.entries()) {
+        if (Math.abs(one.x - at[0].x) > 3 || Math.abs(one.y - at[0].y) > 3 || Math.abs(one.w - at[0].w) > 4) level.push(`${where} pane ${i + 1}: ${Math.round(one.x - at[0].x)}, ${Math.round(one.y - at[0].y)} px off the first`);
+        if (Math.abs(one.off) > 3) middle.push(`${where} pane ${i + 1}: ${Math.round(one.off)} px off the middle`);
+      }
+      for (const to of [1, 0]) {
+        const was = await read();
+        await page.mouse.click(was[to].ax, was[to].ay);
+        await sleep(700); await rest(page);
+        const now = await read();
+        presses += 1;
+        now.forEach((one, i) => { if (Math.abs(one.x - was[i].x) > 3 || Math.abs(one.y - was[i].y) > 3 || Math.abs(one.w - was[i].w) > 4) press.push(`${where}, a press in pane ${to + 1}: page ${i + 1} moved ${Math.round(one.x - was[i].x)}, ${Math.round(one.y - was[i].y)} px`); });
+      }
+    }
+    await w.shut();
+  }));
+  await check("Layouts", "Pages in a split stand level, and as big as each other", () => share(papers, level));
+  await check("Layouts", "Each in the middle of its pane, clear of the bars", () => share(papers, middle));
+  await check("Layouts", "A press in another pane moves no page", () => share(presses * 2, press));
+}
+
 export async function layouts(bench, check) {
-  if (process.env.ONLY !== "foot") await Promise.all([footed(bench, check), everyLayout(bench, check)]);
-  else await footed(bench, check);
+  const parts = { foot: footed, split, every: everyLayout };
+  const only = parts[process.env.ONLY];
+  if (!only) await Promise.all([footed(bench, check), everyLayout(bench, check), split(bench, check)]);
+  else await only(bench, check);
 }
 
 async function everyLayout(bench, check) {

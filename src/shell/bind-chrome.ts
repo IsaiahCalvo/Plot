@@ -885,8 +885,13 @@ function publishDeskInset(frame: HTMLElement, breakpoint: BreakpointName, leftSh
   syncPropsFold(frame);
   syncBarsSize(frame);
   void leftShown;
+  sayDeskInset(frame, breakpoint, left, right);
+}
+
+/** Said again when a split opens or shuts: it changes the room the page keeps, in a window whose bars stay as they are. */
+function sayDeskInset(frame: HTMLElement, breakpoint: string | undefined, left = 0, right = 0): void {
   // The tool bar and the strip beside it stand this tall above the bottom (bottom-bars.ts).
-  const bottom = breakpoint === "phone" ? phoneDrawerHeight(frame) : pageBarsInset(window.innerWidth);
+  const bottom = breakpoint === "phone" ? phoneDrawerHeight(frame) : pageBarsInset(window.innerWidth, document.documentElement.classList.contains("has-split"));
   // The strip under the Sheet tabs (Viewport, Title block) ends 26 px lower than Fit sheet's top margin.
   const down = breakpoint === "phone" ? 0 : 26;
   const reading = `${left},${right},${bottom},0,${down}`;
@@ -1121,7 +1126,10 @@ function watchStripWidth(frame: HTMLElement): void {
   const dock = strip && barsNow() !== "large" ? frame.querySelector("[data-dock]") : null;
   if (dock && !slideComing && !dock.classList.contains("is-fold") && !frame.matches(".is-props-gliding, .is-left-sliding")) fitDockNow();
   writeBars = write;
-  placeBars.provide(() => writeBars?.());
+  placeBars.provide(() => {
+    writeBars?.();
+    if (frame.isConnected) sayDeskInset(frame, frame.dataset.breakpoint);
+  });
   // The same bars in the same window, from a paint that opened or shut nothing: the watcher below sees a strip or a bar
   // that comes out wider before the next picture. Read here, each edit laid the whole page out twice (8 ms).
   // A split's panes and the whole set move the room without changing its size.
@@ -1167,7 +1175,8 @@ function changeBars(): void {
   if (!page || !pageWas || pageWas.width === 0) return;
   requestAnimationFrame(() => {
     const now = page.isConnected ? page.getBoundingClientRect() : null;
-    if (!now || now.width === 0) return;
+    // A split moves the page itself as its panes glide (desk.ts `heldFitFrame`).
+    if (!now || now.width === 0 || page.style.transform) return;
     const from = [pageWas.left - now.left, pageWas.top - now.top, pageWas.width / now.width] as const;
     if (Math.abs(from[0]) < 1 && Math.abs(from[1]) < 1 && Math.abs(pageWas.width - now.width) < 1) return;
     page.animate(
