@@ -51,6 +51,17 @@ describe("atomic write", () => {
 });
 
 describe("stale revision", () => {
+  it("refuses a save when the file changes while the job is being written out (KAL-1055)", () => {
+    const file = path.join(job(), "Demo Office.plt");
+    const first = writePlot({ document: doc(), path: file, create: true });
+    const theirs = `${serializePlot(doc("Theirs"))}\n`;
+    // The save asks its backup rules after it looked at the file and before it writes: another program saves then.
+    const policy = { ...EVERY_SAVE, get keepDays() { writeFileSync(file, theirs); return EVERY_SAVE.keepDays; } };
+    expect(() => writePlot({ document: doc("Mine"), path: file, baseRevision: first.revision, policy })).toThrow(/changed in another window/);
+    expect(readFileSync(file, "utf8")).toBe(theirs);
+    expect(readdirSync(path.dirname(file)).filter((name) => name.endsWith(".tmp"))).toEqual([]);
+  });
+
   it("refuses a save built on an older file, and keeps the newer one", () => {
     const file = path.join(job(), "Demo Office.plt");
     const first = writePlot({ document: doc(), path: file, create: true });
