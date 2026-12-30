@@ -433,8 +433,9 @@ function sameWalkSpot(last: WalkSent, item: InItem, page: InPage | undefined): b
 }
 
 /** What an offer to add a found device says. */
-const foundWords = (tag: string, block: string | undefined, sheet: string, kind: string): string =>
-  block ? `Add ${tag || "a Device"} (${block}) the field found on ${sheet}`
+const foundWords = (tag: string, block: string | undefined, sheet: string, kind: string, back = false): string =>
+  block && back ? `Bring back ${tag || "a Device"} (${block}) on ${sheet}. You deleted it here`
+    : block ? `Add ${tag || "a Device"} (${block}) the field found on ${sheet}`
     : `The field found ${tag || "a Device"} (${kind || "no Category"}) on ${sheet}. No Block in this job matches it, so add it by hand`;
 
 /**
@@ -481,7 +482,10 @@ export function fieldSuggestions(
     const rawId = clean(item.suiteId);
     const suiteId = walkthru ? distinctWalkSuiteId(rawId, item, usedWalkIds) : rawId;
     const matches = suiteId ? (bySuite.get(suiteId) ?? []) : [];
-    const newTag = clean(item.tag);
+    // One the walk sent before was deleted here. It comes back with the Tag Plot gave it, unless another has it now.
+    const before = matches.length === 0 ? walkSent.get(suiteId) : undefined;
+    const given = before && clean(item.tag) === (before.tag ?? "") ? before.tagHere : undefined;
+    const newTag = given && !document.devices.some((one) => one.name.toLowerCase() === given.toLowerCase()) ? given : clean(item.tag);
     if (matches.length === 0) {
       if (!where || !isFraction(item.position)) {
         // Survey says only what changed, so a device deleted here comes back with no spot and no Tag.
@@ -510,7 +514,7 @@ export function fieldSuggestions(
         ...(ownWing ? { wing: ownWing } : {}),
         tag: newTag,
         sheet: drawingNumber(sheet.id),
-        words: foundWords(newTag, block?.name, drawingNumber(sheet.id), libraryWords(item.library)),
+        words: foundWords(newTag, block?.name, drawingNumber(sheet.id), libraryWords(item.library), Boolean(before)),
       });
       if (!block && item.library) foundKinds.set(out.length - 1, libraryWords(item.library));
       continue;
