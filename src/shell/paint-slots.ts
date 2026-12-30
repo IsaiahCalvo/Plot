@@ -340,14 +340,14 @@ const SETTLE_ROWS = "[data-flip-key], [data-front-legend-row]";
 /** The panel's own height settle only (measureForSettle); the rows slide on --motion-panel. */
 const SETTLE_MS = 180;
 
-function settleMs(): number {
+export function settleMs(): number {
   if (typeof getComputedStyle !== "function" || typeof document === "undefined") return 200;
   const raw = getComputedStyle(document.documentElement).getPropertyValue("--motion-panel").trim();
   const ms = raw.endsWith("ms") ? parseFloat(raw) : parseFloat(raw) * 1000;
   return Number.isFinite(ms) ? ms : 200;
 }
 
-function settleEase(): string {
+export function settleEase(): string {
   if (typeof getComputedStyle !== "function" || typeof document === "undefined") return "cubic-bezier(0.33, 1, 0.68, 1)";
   return getComputedStyle(document.documentElement).getPropertyValue("--ease-out").trim() || "cubic-bezier(0.33, 1, 0.68, 1)";
 }

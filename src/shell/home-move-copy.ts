@@ -1,3 +1,4 @@
+import { busyLabelHtml } from "./busy-label.ts";
 import { homeDialogEsc as esc, openHomeDialog } from "./home-dialog.ts";
 import { matchesHomeSearch } from "./home-ledger.ts";
 import { failureWords } from "../vendor/survey-feel/failureWords.js";
@@ -68,7 +69,7 @@ export function openMoveCopyDialog(input: MoveCopyInput): void {
   field?.addEventListener("input", () => search(field.value));
   const sync = () => {
     const doing = mode === "move" ? "Moving…" : "Copying…";
-    go.innerHTML = busy ? `<span class="home-spinner" aria-hidden="true"></span><span>${doing}</span>` : `<span>${mode === "move" ? "Move here" : "Copy here"}</span>`;
+    go.innerHTML = busyLabelHtml(`<span>${mode === "move" ? "Move here" : "Copy here"}</span>`, doing, busy);
     go.disabled = busy || !picked || (mode === "move" && input.projects.some((project) => project.id === picked && project.here));
     for (const button of card.querySelectorAll<HTMLButtonElement>("[data-pick-mode], [data-home-dialog-cancel]")) button.disabled = busy;
   };

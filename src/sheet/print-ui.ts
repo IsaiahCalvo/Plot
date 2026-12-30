@@ -1,3 +1,4 @@
+import { busyLabelHtml } from "../shell/busy-label.ts";
 import type { PlotDocument, PatchingTableStyle, PrintScope } from "../document/model.ts";
 import { issuedSheets, setPaper } from "../document/print.ts";
 import { deviceField } from "../document/device.ts";
@@ -539,7 +540,7 @@ export function renderPrintDialogHtml(prompt: PrintPrompt, busy = false): string
             ${footer}
             <div class="dialog-actions">
               <button type="button" class="secondary" data-print-cancel ${disabled}>Cancel</button>
-              <button type="submit" data-print-confirm ${busy || prompt.pageCount === 0 ? "disabled" : ""}>${busy ? "Issuing…" : "Issue PDF"}</button>
+              <button type="submit" data-print-confirm ${busy || prompt.pageCount === 0 ? "disabled" : ""}>${busyLabelHtml("Issue PDF", "Issuing…", busy)}</button>
             </div>
           </div>
         </form>
