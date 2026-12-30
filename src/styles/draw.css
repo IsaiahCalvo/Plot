@@ -416,6 +416,12 @@
   pointer-events: none;
 }
 
+.square-line {
+  stroke: var(--select);
+  fill: none;
+  pointer-events: none;
+}
+
 .guide-tick {
   stroke: var(--guide);
   fill: none;

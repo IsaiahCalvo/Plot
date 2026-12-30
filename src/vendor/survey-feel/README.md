@@ -44,6 +44,10 @@ going out signed out while a sign-in is saved here. `src/suite/server-watch.ts` 
 failed, whose fault it is and what to do. `src/shell/load-failure.ts` puts every
 error message through it.
 
+`squareSnap.js` (Survey's `src/utils/`) settles a Rectangle, an Ellipse or a Cloud on a
+true square or circle when its sides come close, and lets go as the pull goes on
+(KAL-1061). `src/sheet/square-snap.ts` fits it to Plot's drawing and resizing.
+
 `textAlignGrid.js` (Survey's `src/utils/`) and `TextAlignGrid.css` (its
 `src/components/`) are the nine-spot text alignment card: its words, which rows can
 do something, the arrow keys and the look. `src/shell/text-align-card.ts` draws it.

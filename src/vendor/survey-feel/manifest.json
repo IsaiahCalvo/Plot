@@ -1,5 +1,5 @@
 {
-  "surveyCommit": "1bbdbdc01eb08d22f6965083a452024217e396f6",
+  "surveyCommit": "5ce402569e7278ba65d38d39af87eff0f9385119",
   "files": {
     "src/utils/zoomGlide.js": "f0cea81f2c57585ef0925e5a695bfa9ab6048aceec2efea5a7a4c913cac9814a",
     "src/utils/elasticEdges.js": "0a6e1ba7d441cd1a767e2346ff0676abe0e0c90a319c709369bb6000757dc6f7",
@@ -18,6 +18,7 @@
     "src/utils/darkPages.js": "8804519d95720188f578c71810bef582fbe39958c3e3c7f25b74ca4f8c8a89c9",
     "src/utils/uniformStroke.js": "24260216c59194451cc69c876d4ec06224a672520632296d5c36aea0e811d3ae",
     "src/utils/textAlignGrid.js": "9b2b69eeab6b87507bab74cce0ee74fb1b96f83047702c9ffde72c48c3db4374",
+    "src/utils/squareSnap.js": "39b563b1545e0cdcf921625a2e5e52d6100e9244c9f4836fff0118db4a702b80",
     "src/components/TextAlignGrid.css": "7ddc0c4e660875eb94223ff7a5e07c9650f61448f0a4d41fcab6bfa74a246a4f",
     "src/styles/suite-tokens.css": "b1bff44e65b68b91f9f4699aba28879368e33e5a02b8f3c14c0df4f70e1efa63",
     "src/utils/suiteIcons.js": "85b5ceccd61629fda106d9e7d46a2fae3212e854f2a592fc59b05d54bf6f9774",

@@ -105,6 +105,7 @@ import { inkFor, type InkSample } from "../document/pen-type.ts";
 import { wordsInk, type WordMarks } from "../document/word-marks.ts";
 import { draftLook } from "./draft-look.ts";
 import { polygonDraft, polygonIsRegular, rectangleByThree } from "./shape-command.ts";
+import { settleDrawnSquare, squareLineSvg, type SquareLine, type SquarePress } from "./square-snap.ts";
 import { heightPoint, regularPolygonPoints, signedHeight, threePointRectangle } from "../document/regular-shapes.ts";
 
 export type DrawTool =
@@ -224,6 +225,8 @@ type DrawSession = {
   inkShape?: InkShape | null;
   /** A Polyline's bulge per placed point, for the segment leaving it (polyline-arcs.ts); the last is 0 until the next point. */
   bulges?: number[];
+  /** The corner-to-corner line while the box being drawn holds at a square or circle (square-snap.ts). */
+  square?: SquareLine | null;
 };
 
 let session: DrawSession | null = null;
@@ -1667,6 +1670,7 @@ function draftFeedbackSvg(sheet: Sheet, live: DrawSession, pts: readonly Point[]
       parts.push(segmentPillsSvg(before, last, zoom, scale));
     }
   }
+  parts.push(squareLineSvg(live.square, zoom));
   // The pointer is already the blue crosshair (draw.css). When a snap pulls the
   // point off the pointer, a second crosshair shows where the point really is.
   if (live.snap) {
@@ -1920,6 +1924,8 @@ export function resolveDrawPoint(input: {
   devices: readonly Device[];
   zoom: number;
   shift: boolean;
+  /** The pointer drawing it. With none (a key let go), a mouse. */
+  press?: SquarePress;
 }): { point: Point; snap: SnapHit | null } {
   const live = session;
   const from = live?.points[live.points.length - 1] ?? null;
@@ -1929,6 +1935,7 @@ export function resolveDrawPoint(input: {
   // Tracing with no building axis yet, the first edge is free: it sets the axis.
   if (live) {
     live.sheetAxis = sheetAxisDeg(input.sheet);
+    live.square = null;
   }
   const axisDeg = liveAxis(live, input.sheet);
   const ortho = orthoNow(input.shift);
@@ -2034,6 +2041,13 @@ export function resolveDrawPoint(input: {
     point = squareBoxEnd(from, point);
     hit = null;
   }
+  // Near enough to a square or circle, it settles on one, and lets go as the drag goes on (KAL-1061).
+  // A point already on our work (a snap, a guide) stays there.
+  else if (!hit && !guided && from && live && snapping && !input.press?.free && drawsBox(live)) {
+    const settled = settleDrawnSquare(from, point, live.tool === "rectangle" ? rectangleTurnNow(live) : 0, input.zoom, input.press?.coarse ?? false);
+    point = settled.point;
+    live.square = settled.square;
+  }
   // A Plot pull (a corner of this run, the photo's edge) took the point off the guide.
   const shown = lastTrack();
   if (shown && !samePoint(shown.point, point, 1e-9)) dropTrack();
@@ -2047,9 +2061,14 @@ export function resolveDrawPoint(input: {
 
 /** The tools drawn as a box from corner to corner that Shift holds square, as in Survey. */
 function squaresWithShift(live: DrawSession): boolean {
+  return drawsBox(live) && !(live.tool === "rectangle" && rectangleTurnNow(live));
+}
+
+/** A Rectangle, an Ellipse or a Cloud with its first corner set and its far one under the pointer. */
+function drawsBox(live: DrawSession): boolean {
   if (live.points.length !== 1) return false;
   if (live.tool === "circle") return live.circle === "box";
-  return live.tool === "rectangle" && !rectangleByThree(live.tool) && !rectangleTurnNow(live);
+  return live.tool === "cloud" || (live.tool === "rectangle" && !rectangleByThree(live.tool));
 }
 
 /** The middle of the Device glyph under the pointer on this Sheet, if any. */
@@ -2387,6 +2406,7 @@ export function cancelDragOut(): boolean {
   session.points = [];
   session.cursor = null;
   session.snap = null;
+  session.square = null;
   // The polar guide from the dropped start stayed painted until the pointer moved.
   clearTracking();
   dropTrack();
