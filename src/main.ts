@@ -184,7 +184,8 @@ import { installWebMcp } from "./agent/webmcp.ts";
 import { browserToolExecutor } from "./agent/browser-tools.ts";
 import { currentLibrary, loadLibrary } from "./sheet/typicals-library-client.ts";
 import { kvjobZip, withoutSentMarks } from "./document/kvjob.ts";
-import { acceptActions, fieldChangesIn, fieldSuggestions, otherJobWords, plotReturnJobId, readFieldPackage, sameSuggestions, type FieldSuggestion } from "./document/field-changes.ts";
+import { acceptActions, fieldChangesIn, fieldSuggestions, otherJobWords, plotReturnJobId, readFieldPackage, sameSuggestions, type FieldPackage, type FieldSuggestion } from "./document/field-changes.ts";
+import { fieldFileAge } from "./document/field-file-age.ts";
 import { walkPageTurns } from "./document/walk-page.ts";
 import { withOwnPages } from "./document/walk-own-pages.ts";
 import { openFieldReview } from "./sheet/field-review.ts";
@@ -296,7 +297,7 @@ import { leavesPicked } from "./sheet/draft-look.ts";
 import { TOOL_LETTERS } from "./shell/tool-labels.ts";
 import { letterMeans } from "./shell/key-custom.ts";
 import { hitAt } from "./document/select.ts";
-import { calloutKneeAt, commandPrompt, currentDrawSession, isDrafting, finishDraw, finishStandingRun, isDrawTool, isTraceMode, resetDrawSession, setPolarLock, setSnapping, type DrawCommit, type DeskTool } from "./sheet/draw-ui.ts";
+import { calloutKneeAt, commandPrompt, paintTypedCallout, currentDrawSession, isDrafting, finishDraw, finishStandingRun, isDrawTool, isTraceMode, resetDrawSession, setPolarLock, setSnapping, type DrawCommit, type DeskTool } from "./sheet/draw-ui.ts";
 import { DEFAULT_SNAP_KINDS_OFF, setSnapKindsOff } from "./document/snap-curves.ts";
 import { setShiftStepDeg } from "./document/geom.ts";
 import { nextMatchTarget } from "./sheet/match-line-panel.ts";
@@ -8966,6 +8967,7 @@ async function reviewFieldPackage(bytes: Uint8Array, fileName: string, transfer?
       choices,
       source,
       otherJob: otherJobWords(now!.document, pkg),
+      age: fieldFileAge(now!.document, pkg, suggestions),
       onAccept: async (picked) => {
         try {
           await transfer?.beforeSave();
@@ -8983,7 +8985,7 @@ async function reviewFieldPackage(bytes: Uint8Array, fileName: string, transfer?
             }
             taking = same;
           }
-          if (await acceptFieldChanges(taking, Boolean(transfer))) transfer?.onSaved();
+          if (await acceptFieldChanges(taking, pkg, Boolean(transfer))) transfer?.onSaved();
         } catch (error) {
           sayNow(failureWords("Couldn't save the field changes", error), "error");
         }
@@ -9003,11 +9005,11 @@ async function reviewFieldPackage(bytes: Uint8Array, fileName: string, transfer?
   show();
 }
 
-async function acceptFieldChanges(picked: readonly FieldSuggestion[], waitForCommit = false): Promise<boolean | undefined> {
+async function acceptFieldChanges(picked: readonly FieldSuggestion[], pkg: FieldPackage, waitForCommit = false): Promise<boolean | undefined> {
   if (!state.document || blocksEdits()) return;
   try {
     const label = `Accept ${picked.length} field ${picked.length === 1 ? "change" : "changes"}`;
-    state.document = applyBatchWithHistory({ history, document: state.document, actions: acceptActions(state.document, picked), label });
+    state.document = applyBatchWithHistory({ history, document: state.document, actions: [...acceptActions(state.document, picked), ...fieldFileAge(state.document, pkg, picked).actions], label });
     // Show what changed: the first Sheet a taken change lands on.
     const sheetOf = (s: FieldSuggestion): string | undefined => {
       if ("sheetId" in s) return s.sheetId;
@@ -13432,6 +13434,10 @@ function provideSlots(): void {
     },
     commit: (shapeId, text) => {
       void editShapeText(shapeId, text);
+    },
+    grew: (shapeId, heightIn) => {
+      const shape = selectedSheet()?.shapes.find((item) => item.id === shapeId);
+      if (shape) paintTypedCallout(shape, heightIn);
     },
   });
   bindTextEditBar();

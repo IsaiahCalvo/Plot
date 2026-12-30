@@ -1,3 +1,5 @@
+import { calloutFollowing } from "./callout-bend.ts";
+import type { CalloutGeom } from "./shapes.ts";
 /**
  * Line breaking for printed Text boxes and Callouts. The screen sets them in
  * bold 9.82 pt (13.09 paper px) Arial, which has Helvetica's widths, with
@@ -191,13 +193,19 @@ export function shapeLineIn(sizePt = SHAPE_TEXT_PT): number {
   return (SHAPE_TEXT_LINE_IN * sizePt) / SHAPE_TEXT_PT;
 }
 
-/** A text geometry grown, never shrunk, to hold its words. */
+function isCallout(geom: object): geom is CalloutGeom {
+  return (geom as { readonly kind?: string }).kind === "callout";
+}
+
+/** A text geometry grown, never shrunk, to hold its words. A Callout's own bend follows its box. */
 export function fitTextGeom<G extends { readonly text: string; readonly widthIn: number; readonly heightIn: number; readonly sizePt?: number; readonly weight?: "regular" }>(geom: G): G {
   // One-line Text in a face of its own (Detach's words, a turned or typeface line) never wraps: measured in the bold
   // print face, a regular line read as two lines and its box doubled in height each time the job was opened.
   if ((geom as { readonly face?: string }).face) return geom;
   const need = shapeTextHeightIn(geom.text, geom.widthIn, geom.sizePt, geom.weight === "regular");
-  return need > geom.heightIn + 1e-6 ? { ...geom, heightIn: need } : geom;
+  if (need <= geom.heightIn + 1e-6) return geom;
+  const grown = { ...geom, heightIn: need };
+  return isCallout(geom) ? (calloutFollowing(geom, grown as unknown as CalloutGeom) as unknown as G) : grown;
 }
 
 type Wrapped = { readonly text: string; readonly widthIn: number; readonly heightIn: number; readonly sizePt?: number; readonly weight?: "regular" };

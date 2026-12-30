@@ -21,6 +21,8 @@ export type SuiteFieldsAction = {
   /** The page of another app this Sheet came from, "walkthru:<page id>" (`Sheet.suitePage`). */
   readonly suitePage?: string;
   readonly importedFloorLabel?: string;
+  /** When the file of field changes it took was made (`Sheet.fieldSentAt`). */
+  readonly fieldSentAt?: string;
   readonly location?: string;
 };
 
@@ -53,7 +55,8 @@ export function setSuiteFieldsOn(
           if (sheet.id !== action.sheetId) return sheet;
           const winged = withText(sheet, "wing", action.wing);
           const linked = withText(winged, "suitePage", action.suitePage);
-          return withText(linked, "importedFloorLabel", action.importedFloorLabel);
+          const floored = withText(linked, "importedFloorLabel", action.importedFloorLabel);
+          return withText(floored, "fieldSentAt", action.fieldSentAt);
         }),
       })),
     };
