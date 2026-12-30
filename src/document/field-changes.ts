@@ -698,12 +698,16 @@ export function fieldSuggestions(
         if (recolored) push({ kind: "redline-update", sheetId: sheet.id, shape: { ...existing, stroke: { ...existing.stroke, color }, ...(existing.fill && existing.fill.kind !== "none" ? { fill: { ...existing.fill, color } } : {}) }, sheet: drawingNumber(sheet.id), words: `Edit red line on ${drawingNumber(sheet.id)}: ${(mark as LookedMarkup).wordMark}, its color` });
         continue;
       }
-      if (before && after && !recolored && sameMarkup(before.geom, after.geom)) {
+      const looked = fieldLook(shape, mark, where!);
+      const sized = looked.geom;
+      // A Text box with nothing drawn round it is kept closer to its words here, so its corner is not the field's.
+      const wordsStay = existing.geom.kind === "text" && sized.kind === "text" && existing.geom.text === sized.text && (existing.turnDeg ?? 0) === (looked.turnDeg ?? 0)
+        && Math.hypot(existing.geom.origin.xIn - sized.origin.xIn, existing.geom.origin.yIn - sized.origin.yIn) <= 1e-3;
+      if (before && after && !recolored && (wordsStay || sameMarkup(before.geom, after.geom))) {
         if (styled) push({ kind: "redline-update", sheetId: sheet.id, shape: styled, sheet: drawingNumber(sheet.id), words: `Edit red line on ${drawingNumber(sheet.id)}: ${mark.shape}, its line or Fill` });
         continue;
       }
       let geom = shape.geom;
-      const sized = fieldLook(shape, mark, where).geom;
       if (geom.kind === "text" && sized.kind === "text") geom = { ...geom, origin: sized.origin, widthIn: sized.widthIn, heightIn: sized.heightIn };
       if (geom.kind === "callout" && sized.kind === "callout") geom = { ...geom, origin: sized.origin, widthIn: sized.widthIn, heightIn: sized.heightIn };
       if (geom.kind === "text" && existing.geom.kind === "text") {

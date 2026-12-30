@@ -148,10 +148,14 @@ function wordsLook(shape: Shape, mark: LookedMarkup, inPerPt: number, toPlan: (p
   // A Text box turned on site keeps its own size and stands turned. A Callout's box never turns.
   const turned = geom.kind === "text" ? turnedBox(corners) : null;
   const [xs, ys] = [corners.map((point) => point.xIn), corners.map((point) => point.yIn)];
-  const upright = turned?.deg ? turned : { a: { xIn: Math.min(...xs), yIn: Math.min(...ys) }, b: { xIn: Math.max(...xs), yIn: Math.max(...ys) } };
+  const outer = turned?.deg ? turned : { a: { xIn: Math.min(...xs), yIn: Math.min(...ys) }, b: { xIn: Math.max(...xs), yIn: Math.max(...ys) } };
+  // Words with nothing drawn round them stay where they were: the other app keeps them further off the box's edge.
+  const bare = geom.kind === "text" && !look.border && !look.fill && Number.isFinite(look.padding);
+  const inset = bare ? Math.max(0, look.padding! * inPerPt - SHAPE_TEXT_PAD_X_IN) : 0;
+  const upright = { ...outer, a: { xIn: outer.a.xIn + inset, yIn: outer.a.yIn + inset }, b: { xIn: outer.b.xIn - inset, yIn: outer.b.yIn - inset } };
   const widthIn = Math.max(upright.b.xIn - upright.a.xIn, least);
   const heightIn = Math.max(upright.b.yIn - upright.a.yIn, shapeTextHeightIn(geom.text, widthIn, sizePt, regular));
-  const origin = turned?.deg ? grownFrom(turned, widthIn, heightIn) : upright.a;
+  const origin = turned?.deg ? grownFrom({ ...upright, deg: turned.deg }, widthIn, heightIn) : upright.a;
   const { weight: _bold, ...rest } = geom;
   // The mark's color is its words'. The Shape's own line is the border and the arrow.
   const words = shape.stroke.color;

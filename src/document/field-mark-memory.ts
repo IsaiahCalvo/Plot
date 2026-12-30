@@ -34,9 +34,19 @@ export const markDeletedHere = (sheet: Sheet, id: string): boolean => Boolean(sh
 /** Whether the designer deleted this very mark here, and the field hasn't changed it since. */
 export function sameMarkDeletedHere(sheet: Sheet, shape: Shape): boolean {
   if (!markDeletedHere(sheet, shape.id)) return false;
-  const [was, now] = [sheet.fieldMarks![shape.id]!, seenAs(shape)];
+  return looksAsSeen(sheet.fieldMarks![shape.id]!, shape);
+}
+
+function looksAsSeen(was: FieldMarkSeen, shape: Shape): boolean {
+  const now = seenAs(shape);
   return was.color === now.color && (was.text ?? "") === (now.text ?? "") && was.box.every((value, index) => Math.abs(value - now.box[index]!) <= 0.02);
 }
+
+/** Whether the designer moved, recolored or reworded this mark since the field drew it. */
+export const markChangedHere = (sheet: Sheet, shape: Shape): boolean => {
+  const was = sheet.fieldMarks && Object.hasOwn(sheet.fieldMarks, shape.id) ? sheet.fieldMarks[shape.id] : undefined;
+  return was !== undefined && !looksAsSeen(was, shape);
+};
 
 /** Whether the designer deleted every Shape of this mark here: one mark can be several, a length and its reading. */
 export function wholeMarkDeletedHere(sheet: Sheet, id: string): boolean {
