@@ -27,14 +27,15 @@ export function lockRefusal(name: string, mine: boolean): string {
 }
 
 /** Why a document in Archive can't take what was sent: null when he may restore it. */
-export function archiveRefusal(job: Pick<SuiteJob, "name" | "canManage">): string | null {
-  return job.canManage ? null : `“${job.name}” is in Archive. Ask the person who shared it, or the project's owner, to restore it. Then open this file again.`;
+export function archiveRefusal(job: Pick<SuiteJob, "name" | "canManage">, opened: "file" | "link" = "file"): string | null {
+  return job.canManage ? null : `“${job.name}” is in Archive. Ask the person who shared it, or the project's owner, to restore it. Then open this ${opened} again.`;
 }
 
 /**
  * The shared document a walk or a Survey job already made in one of these Projects, for a computer that has no copy of it (KAL-1055).
- * The id of such a document comes from its walk and its Project, so nothing is guessed. One in use goes before one in Archive, then
- * the Project on screen, then the one saved last. `madeFrom`: the Plot jobs the walk itself was made from.
+ * The id of such a document comes from its walk and its Project, or the server says which walk it was made from, so nothing is guessed.
+ * One in use goes before one in Archive, then the Project on screen, then the one saved last. `madeFrom`: the Plot jobs the walk
+ * itself was made from, and those the server says were made from it.
  */
 export async function sharedForWalk(
   walkId: string,

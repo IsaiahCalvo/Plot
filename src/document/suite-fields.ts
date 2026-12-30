@@ -1,4 +1,4 @@
-import { deviceSuiteId } from "./device.ts";
+import { deviceSuiteId, type FieldTaken } from "./device.ts";
 import type { PlotDocument } from "./model.ts";
 
 /**
@@ -24,6 +24,8 @@ export type SuiteFieldsAction = {
   /** When the file of field changes it took was made (`Sheet.fieldSentAt`). */
   readonly fieldSentAt?: string;
   readonly location?: string;
+  /** What the field said of the Device that was just taken (`Device.fieldTaken`). */
+  readonly fieldTaken?: FieldTaken;
 };
 
 type WithText<T, K extends string> = T & { readonly [P in K]?: string };
@@ -64,7 +66,13 @@ export function setSuiteFieldsOn(
   const suiteId = action.suiteId?.trim();
   const device = action.deviceId !== undefined ? document.devices.find((one) => one.id === action.deviceId) : suiteId ? document.devices.find((one) => deviceSuiteId(one) === suiteId) : undefined;
   if (!device) throw new Error(`No Device has the ${action.deviceId !== undefined ? "" : "shared "}id ${action.deviceId ?? suiteId ?? "(none)"}.`);
-  const winged = action.wing === undefined ? document : { ...document, project: stamp, devices: document.devices.map((one) => (one.id === device.id ? withText(one, "wing", action.wing) : one)) };
+  const winged = action.wing === undefined && !action.fieldTaken ? document : {
+    ...document,
+    project: stamp,
+    devices: document.devices.map((one) => (one.id === device.id
+      ? { ...withText(one, "wing", action.wing), ...(action.fieldTaken ? { fieldTaken: { ...one.fieldTaken, ...action.fieldTaken } } : {}) }
+      : one)),
+  };
   return action.location === undefined ? winged : editLocation(winged, device.id, action.location.trim());
 }
 
