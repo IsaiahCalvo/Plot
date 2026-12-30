@@ -22,16 +22,20 @@ export type WalkSent = {
   readonly category?: string;
   /** Its notes as the Device's Description had them. */
   readonly note?: string;
+  /** The photos, videos and voice notes it had, by media id. A device from before Plot kept this has none. */
+  readonly media?: readonly string[];
 };
 /** A page's Building, Wing and Floor, in the walk's own words. */
 export type PagePlace = { readonly building?: string; readonly wing?: string; readonly floor?: string };
 /** A drawn mark as the walk last sent it, and as it then stood here: each a short print (walk-marks.ts). */
 export type MarkSent = { readonly sent: string; readonly here: string };
 /** A page's plan as the walk last sent it, and as it then stood here: each a short print (walk-plans.ts). `here` is blank when Plot can't tell. */
-export type PlanSent = { readonly sent: string; readonly here: string; /** What was typed into its form boxes, a short print. A plan from before Plot kept this has none. */ readonly typed?: string };
+export type PlanSent = { readonly sent: string; readonly here: string; /** What was typed into its form boxes, a short print. A plan from before Plot kept this has none. */ readonly typed?: string; /** The /Rotate of the page as it came. A plan from before Plot kept this has none. */ readonly rotate?: number };
 export type WalkRecord = {
   /** The walk's id (`job.suiteJobId`); blank on a job from before Plot kept this. */
   readonly id: string;
+  /** Set when it is a drawing that started in Survey, sent from there. */
+  readonly app?: "survey";
   readonly sentAt?: string;
   /** What the person wrote about the whole walk (`job.note`). It goes on to Survey with the job. */
   readonly note?: string;
@@ -58,6 +62,7 @@ export function parseWalks(raw: unknown, sheets: readonly Sheet[], devices: read
   if (!Array.isArray(raw)) return walksSoFar(sheets, devices);
   const out = raw.filter(isRecord).map((one): WalkRecord => ({
     id: typeof one.id === "string" ? one.id : "",
+    ...(one.app === "survey" ? { app: "survey" as const } : {}),
     ...text(one, "sentAt"),
     ...text(one, "note"),
     pages: isRecord(one.pages) ? Object.fromEntries(Object.entries(one.pages).filter((entry): entry is [string, string] => typeof entry[1] === "string")) : {},
@@ -65,17 +70,18 @@ export function parseWalks(raw: unknown, sheets: readonly Sheet[], devices: read
     devices: isRecord(one.devices) ? Object.fromEntries(Object.entries(one.devices).filter((entry): entry is [string, Record<string, unknown>] => isRecord(entry[1])).map(([id, sent]) => [id, {
       ...text(sent, "tag"), ...text(sent, "tagHere"), ...text(sent, "page"), ...text(sent, "location"), ...text(sent, "category"), ...text(sent, "note"),
       ...(Number.isFinite(sent.x) && Number.isFinite(sent.y) ? { x: sent.x as number, y: sent.y as number } : {}),
+      ...(Array.isArray(sent.media) ? { media: sent.media.filter((id): id is string => typeof id === "string") } : {}),
     }])) : {},
     ...(Array.isArray(one.leftOut) ? { leftOut: one.leftOut.filter((name): name is string => typeof name === "string") } : {}),
     ...(isRecord(one.closets) ? { closets: Object.fromEntries(Object.entries(one.closets).filter((entry): entry is [string, string] => typeof entry[1] === "string")) } : {}),
     ...(isRecord(one.marks) ? { marks: Object.fromEntries(Object.entries(one.marks).filter((entry): entry is [string, MarkSent] => isRecord(entry[1]) && typeof entry[1].sent === "string" && typeof entry[1].here === "string").map(([id, { sent, here }]) => [id, { sent, here }])) } : {}),
-    ...(isRecord(one.plans) ? { plans: Object.fromEntries(Object.entries(one.plans).filter((entry): entry is [string, PlanSent] => isRecord(entry[1]) && typeof entry[1].sent === "string" && typeof entry[1].here === "string").map(([id, { sent, here, typed }]) => [id, { sent, here, ...(typeof typed === "string" ? { typed } : {}) }])) } : {}),
+    ...(isRecord(one.plans) ? { plans: Object.fromEntries(Object.entries(one.plans).filter((entry): entry is [string, PlanSent] => isRecord(entry[1]) && typeof entry[1].sent === "string" && typeof entry[1].here === "string").map(([id, { sent, here, typed, rotate }]) => [id, { sent, here, ...(rotate === 0 || rotate === 90 || rotate === 180 || rotate === 270 ? { rotate } : {}), ...(typeof typed === "string" ? { typed } : {}) }])) } : {}),
   }));
   return out.length > 0 ? out : undefined;
 }
 
 function walksSoFar(sheets: readonly Sheet[], devices: readonly Device[]): readonly WalkRecord[] | undefined {
-  const pages = new Map(sheets.filter((sheet) => sheet.suitePage?.startsWith("walkthru:")).map((sheet) => [sheet.id, sheet]));
+  const pages = new Map(sheets.filter((sheet) => /^(walkthru|survey):/.test(sheet.suitePage ?? "")).map((sheet) => [sheet.id, sheet]));
   if (pages.size === 0) return undefined;
   const came = devices.filter((device) => device.suiteId && device.placement.kind === "placed" && pages.has(device.placement.sheetId));
   return [{
@@ -87,8 +93,13 @@ function walksSoFar(sheets: readonly Sheet[], devices: readonly Device[]): reado
 
 /** What a job's listing says of its walks: their ids, or nothing. */
 export function walkIdsOf(document: PlotDocument): { readonly walkIds?: readonly string[] } {
-  const ids = (document.walks ?? []).map((one) => one.id).filter(Boolean);
+  const ids = (document.walks ?? []).filter((one) => one.app !== "survey").map((one) => one.id).filter(Boolean);
   return ids.length > 0 ? { walkIds: ids } : {};
+}
+/** The Survey documents and Projects a job was made from, for its listing here. They are no walks, so no job file names them. */
+export function surveyIdsOf(document: PlotDocument): { readonly surveyIds?: readonly string[] } {
+  const ids = (document.walks ?? []).filter((one) => one.app === "survey").map((one) => one.id).filter(Boolean);
+  return ids.length > 0 ? { surveyIds: ids } : {};
 }
 
 /** Keep what a walk sent: over its last record, taking nothing off it. */

@@ -9,4 +9,6 @@ export type PlotShareFacts = {
   revision: string;
   /** The walks this job came from or took in (KAL-1005), so Home can find the job a walk already has. */
   walkIds?: readonly string[];
+  /** The same for the Survey documents and Projects it was made from (KAL-1055). */
+  surveyIds?: readonly string[];
 };

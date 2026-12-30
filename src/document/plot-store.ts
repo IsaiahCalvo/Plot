@@ -29,7 +29,7 @@ import {
 import path from "node:path";
 import { parsePlot, serializePlot, type PlotDocument } from "./model.ts";
 import type { PlotShareFacts } from "./plot-share.ts";
-import { walkIdsOf } from "./walk-record.ts";
+import { surveyIdsOf, walkIdsOf } from "./walk-record.ts";
 import { PATCHING_TITLE, patchingExcelIdsOf, patchingTableOf, patchingXlsxPathFor, snapshotPatching, type PatchingCopyRow } from "./patching.ts";
 import { excelHoldsEdits, workbookRows } from "./patching-sidecar.ts";
 import { writeXlsxSheet } from "./xlsx.ts";
@@ -456,6 +456,7 @@ export function inspectPlot(filePath: string): PlotListing {
       devices: document.devices.length,
       revision: revisionOf(text),
       ...walkIdsOf(document),
+      ...surveyIdsOf(document),
     };
     listing = { modifiedAt: stat.mtime.toISOString(), ...(document.project.createdAt ? { createdAt: document.project.createdAt } : {}), bytes: stat.size, projectName: document.project.name, damage: null, backup: null, share };
   } catch (error) {

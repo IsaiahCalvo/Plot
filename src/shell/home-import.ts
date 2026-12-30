@@ -84,12 +84,12 @@ export function sentWords(asset: CrossAppAsset, now = new Date()): string {
  * The walk in a .kvjob is on this device already, in the document named: update that one, or make a second one. Answers
  * null when the designer does neither.
  */
-export function askSameWalk(input: { walk: string; document: string }): Promise<"update" | "new" | null> {
+export function askSameWalk(input: { walk: string; document: string; survey?: boolean }): Promise<"update" | "new" | null> {
   return new Promise((resolve) => {
     let answer: "update" | "new" | null = null;
     const dialog = openHomeDialog({
-      title: "This walk is already in Plot",
-      message: `${input.document} came from ${input.walk === input.document ? "this walk" : `the walk ${input.walk}`}. Update it to see what changed in the walk, or make a new document.`,
+      title: input.survey ? "This job is already in Plot" : "This walk is already in Plot",
+      message: input.survey ? `${input.document} came from ${input.walk === input.document ? "this Survey job" : `${input.walk} in Survey`}. Update it to see what changed in Survey, or make a new document.` : `${input.document} came from ${input.walk === input.document ? "this walk" : `the walk ${input.walk}`}. Update it to see what changed in the walk, or make a new document.`,
       width: 440,
       footerHtml: `<button type="button" class="home-dialog-btn" data-home-dialog-cancel>Cancel</button><button type="button" class="home-dialog-btn" data-home-walk="new">New document</button><button type="button" class="home-dialog-btn is-primary" data-home-walk="update">Update it</button>`,
       onClose: () => resolve(answer),

@@ -11,7 +11,7 @@ import { notesLibraryRoute, type NotesLibraryStore } from "../document/notes-lib
 import { jobTemplatesRoute, JobTemplateError, type JobTemplateStore } from "../document/job-template-api.ts";
 import { emptyNotesLibrary, NotesLibraryError, parseNotesLibrary } from "../document/notes-library.ts";
 import { parseSuiteLink } from "../document/suite-link.ts";
-import { walkIdsOf } from "../document/walk-record.ts";
+import { surveyIdsOf, walkIdsOf } from "../document/walk-record.ts";
 import { openFailure, openFailureTip } from "../document/file-errors.ts";
 import { parsePlotValue, plotFileSize, serializePlot, type PlotDocument } from "../document/model.ts";
 import { collectReferencedBlobIds, extractBlobsFromJobs, extractBlobsFromJson, hasJobText, jobText, leaveMissing, missingBlob, packDeduplicatedJson, unpackDeduplicatedJson } from "../document/blob-dedupe.ts";
@@ -751,6 +751,7 @@ async function handle(url: string, init?: RequestInit): Promise<Response> {
           devices: document.devices.length,
           revision: revs[path] ?? "seed",
           ...walkIdsOf(document),
+          ...surveyIdsOf(document),
         },
       };
     });

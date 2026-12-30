@@ -6,7 +6,7 @@ import { deviceInkLayer, isLayerHidden, LAYER_FIELD_MARKS, LAYER_VIEW_CONES } fr
 import { shapeTurnDeg, type Shape } from "./shapes.ts";
 import { isWords } from "./cloud-border.ts";
 import { withLockedCopies, withSheets } from "./recipes/page-state.ts";
-import { decodeUnderlayBytes } from "./underlay.ts";
+import { decodeUnderlayBytes, pageAsItCame } from "./underlay.ts";
 import { floorAreaAt } from "./floor-areas.ts";
 import { floorLabel } from "./floor-label.ts";
 import { sharedFloor } from "./walk-places.ts";
@@ -20,7 +20,7 @@ import type { Sheet } from "./sheet.ts";
 import { planToPaper, sheetViewports } from "./viewports.ts";
 import { boxCorners, linkStyleOf } from "./placed-marks.ts";
 import { lookOf, type LookedMarkup } from "./walk-mark-look.ts";
-import { walkIdsOf, walkNotes } from "./walk-record.ts";
+import { walkIdsOf, walkMemory, walkNotes, type PlanSent } from "./walk-record.ts";
 import { landingsOf, type KvjobLanding } from "./kvjob-landing.ts";
 import { typicalChecklist, typicalName, type TypicalChecklist } from "./typical-checklist.ts";
 import { typicalCode, type Typical } from "./typicals.ts";
@@ -46,8 +46,10 @@ export type KvjobPagePlan = { readonly box: { readonly x: number; readonly y: nu
   /**
    * A Sheet made from a walk's page: where that whole page sits on this one, 0 to 1 from the top left, and past them where
    * the page runs off the Sheet. Survey moves what is drawn on the walk's file by it when the Sheet takes its place (KAL-1055).
+   * `turn`: how far the plan was turned here, clockwise. The box and the size are then the page's before the turn, about the same middle.
+   * `rotate`: the /Rotate the page came with. Someone may have turned the page in Survey since (KAL-1055).
    */
-  readonly walk?: { readonly page: string; readonly box: { readonly x: number; readonly y: number; readonly width: number; readonly height: number }; readonly widthPt: number; readonly heightPt: number };
+  readonly walk?: { readonly page: string; readonly box: { readonly x: number; readonly y: number; readonly width: number; readonly height: number }; readonly widthPt: number; readonly heightPt: number; readonly turn?: number; readonly rotate?: number };
   /** Whether the plan shows its cameras' view cones, which start hidden and turn on with the first camera. */
   readonly viewCones?: boolean;
   readonly itemLayers?: readonly string[]; readonly notes?: { readonly layer: string; readonly texts: readonly string[] } };
@@ -91,6 +93,8 @@ export type KvjobPackage = {
   readonly typicals?: readonly TypicalChecklist[];
   readonly annotations: readonly KvjobAnnotation[];
   readonly media: readonly KvjobMedia[];
+  /** Media a device here has and the file doesn't. Plot lists them all, so it is empty, and one that is missing is gone. */
+  readonly mediaLeftOut?: readonly string[];
 };
 
 /** How big an inch of the layout prints on a page of this size: an 11x17 set shrinks it. */
@@ -238,6 +242,7 @@ export function kvjobPackage(document: PlotDocument, printed: readonly { readonl
       });
     }
   }
+  const plansThatCame = walkMemory(document, "").plans;
   const note = walkNotes(document);
   const address = sheets.map((sheet) => text(sheet.titleBlock.address)).find(Boolean);
   return {
@@ -245,16 +250,16 @@ export function kvjobPackage(document: PlotDocument, printed: readonly { readonl
     job: { suiteJobId: document.project.id, name: document.project.name, ...(address ? { address } : {}), ...(note ? { note } : {}), ...walkIdsOf(document), source: { app: "plot", nativeId: document.project.id } },
     pages: pages.map((page, index) => {
       const sheet = sheetOfPage.get(index);
-      return isPlan(sheet) ? { ...page, plan: pagePlan(document, sheet, page, exportedDevices) } : page;
+      return isPlan(sheet) ? { ...page, plan: pagePlan(document, sheet, page, exportedDevices, plansThatCame) } : page;
     }),
     items,
     typicals: [...typicals].map(([code, typical]) => ({ code, name: typicalName(typical), ...(typical.kind === "door" ? { door: true as const } : {}), checklist: typicalChecklist(typical) })),
-    annotations, media: [...media.values()],
+    annotations, media: [...media.values()], mediaLeftOut: [],
   };
 }
 
 /** The plan's frame on its printed page, and the layers whose every symbol goes out as an item. */
-function pagePlan(document: PlotDocument, sheet: Sheet, page: KvjobPage, exported: ReadonlySet<string>): KvjobPagePlan {
+function pagePlan(document: PlotDocument, sheet: Sheet, page: KvjobPage, exported: ReadonlySet<string>, came: ReadonlyMap<string, PlanSent>): KvjobPagePlan {
   const { frame, paperInPerWorldIn: scale } = sheetViewports(sheet)[0]!;
   const from = pageFraction(frame, page.widthPt, page.heightPt);
   const to = pageFraction({ xIn: frame.xIn + frame.widthIn, yIn: frame.yIn + frame.heightIn }, page.widthPt, page.heightPt);
@@ -270,7 +275,7 @@ function pagePlan(document: PlotDocument, sheet: Sheet, page: KvjobPage, exporte
   const itemLayers = [...whole].filter(([, all]) => all).map(([id]) => nameOf(id)).filter((name): name is string => Boolean(name));
   const notes = sheet.notes && sheet.markers.length === 0 ? sheet.notes : null;
   const notesLayer = notes && !sheet.shapes.some((shape) => shape.layerId === notes.layerId) ? nameOf(notes.layerId) : undefined;
-  const walk = walkPageOn(sheet, page);
+  const walk = walkPageOn(sheet, page, came.get(sheet.suitePage ?? "")?.rotate);
   return {
     box: { x: from.x, y: from.y, width: to.x - from.x, height: to.y - from.y },
     ...(scale ? { inPerRealIn: scale * printedPerPaper(page.widthPt, page.heightPt) } : {}),
@@ -281,14 +286,26 @@ function pagePlan(document: PlotDocument, sheet: Sheet, page: KvjobPage, exporte
   };
 }
 
-/** Where the walk's page this Sheet was made from sits on the printed page. None for another Sheet, or a plan shown turned. */
-function walkPageOn(sheet: Sheet, page: KvjobPage): KvjobPagePlan["walk"] {
+/** Where the walk's page this Sheet was made from sits on the printed page. None for another Sheet. */
+function walkPageOn(sheet: Sheet, page: KvjobPage, rotate?: number): KvjobPagePlan["walk"] {
   const view = sheetViewports(sheet)[0]!;
   const underlay = sheet.viewport.underlay;
-  if (!sheet.suitePage || !underlay || underlay.source.unit !== "pdfUser" || view.rotationDeg % 360 !== 0) return undefined;
+  if (!sheet.suitePage || !underlay || underlay.source.unit !== "pdfUser") return undefined;
   const { xIn, yIn, widthIn, heightIn } = underlay.placement;
-  const [from, to] = [{ xIn, yIn }, { xIn: xIn + widthIn, yIn: yIn + heightIn }].map((corner) => spotOnPage(planToPaper(view, corner), page.widthPt, page.heightPt)) as [{ x: number; y: number }, { x: number; y: number }];
-  return { page: sheet.suitePage, box: { x: from.x, y: from.y, width: to.x - from.x, height: to.y - from.y }, widthPt: underlay.source.width, heightPt: underlay.source.height };
+  const came = pageAsItCame(underlay.source);
+  const turn = (((came.deg + view.rotationDeg) % 360) + 360) % 360;
+  const middle = planToPaper(view, { xIn: xIn + widthIn * came.u, yIn: yIn + heightIn * came.v });
+  const half = ((widthIn / underlay.source.width) * view.k) / 2;
+  const [halfW, halfH] = [came.width * half, came.height * half];
+  const [from, to] = [-1, 1].map((side) => spotOnPage({ xIn: middle.xIn + side * halfW, yIn: middle.yIn + side * halfH }, page.widthPt, page.heightPt)) as [{ x: number; y: number }, { x: number; y: number }];
+  return {
+    page: sheet.suitePage,
+    box: { x: from.x, y: from.y, width: to.x - from.x, height: to.y - from.y },
+    widthPt: came.width,
+    heightPt: came.height,
+    ...(turn ? { turn } : {}),
+    ...(rotate === undefined ? {} : { rotate }),
+  };
 }
 
 function mediaExportPath(id: string, file: string | undefined): string {

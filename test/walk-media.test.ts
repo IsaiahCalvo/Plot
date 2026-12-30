@@ -101,3 +101,58 @@ describe("a walk sent again counts its new photos", () => {
 it("says what media is by its kind, else its file", () => {
   expect(mediaWords([{ kind: "photo" }, { kind: "video" }, { file: "media/a.m4a" }, { file: "media/b.JPG" }])).toBe("2 photos, 1 video and 1 voice note");
 });
+
+describe("a walk sent again takes off the media the walker moved or deleted (KAL-1055)", () => {
+  const send = async (before: PlotDocument, on: readonly [readonly string[], readonly string[]], over: Partial<Parameters<typeof walkOf>[0]> = {}, options: Parameters<typeof landed>[3] = {}) =>
+    landed(before, await walkOf({
+      nodes: [{ ...nodes[0]!, mediaIds: [...on[0]] }, { ...nodes[1]!, mediaIds: [...on[1]] }], media: on.flat().map((id) => photo(id, Number(id.slice(1)))),
+      sentAt: "2026-12-21T15:00:00.000Z", mediaLeftOut: [], ...over,
+    }), {}, options);
+  const both = (document: PlotDocument) => [kept(document, "c1"), kept(document, "c2")];
+  const words = (plan: { readonly changes?: readonly { readonly words: string }[] }) => (plan.changes ?? []).map((one) => one.words);
+
+  it("moves a photo to the other device, and clears the Photo field it showed in", async () => {
+    const { plan, document } = await send(await job(), [[], ["p1"]]);
+    expect(words(plan)).toEqual(["Take 1 photo off Camera 1"]);
+    expect(both(document)).toEqual([[], ["p1"]]);
+    expect(photoOf(document, device(document, "c1").id)).toBeFalsy();
+    expect(photoOf(document, device(document, "c2").id)).toBeTruthy();
+    const again = await send(document, [[], ["p1"]]);
+    expect([words(again.plan), again.plan.actions]).toEqual([[], []]);
+  });
+
+  it("shows the next photo when the one in the Photo field goes", async () => {
+    const more = (await send(await job(), [["p1", "p2"], []])).document;
+    const { document } = await send(more, [["p2"], []], { sentAt: "2026-12-22T15:00:00.000Z" });
+    expect(both(document)).toEqual([["p2"], []]);
+    expect(photoOf(document, device(document, "c1").id)).toBeTruthy();
+  });
+
+  it("keeps one that only did not fit, and any when the file does not say", async () => {
+    const before = await job();
+    for (const mediaLeftOut of [["p1"], undefined]) {
+      const { plan, document } = await send(before, [[], []], { mediaLeftOut });
+      expect([words(plan), kept(document, "c1")]).toEqual([[], ["p1"]]);
+      // The next whole file knows it is gone.
+      expect(kept((await send(document, [[], []], { sentAt: "2026-12-22T15:00:00.000Z" })).document, "c1")).toEqual([]);
+    }
+  });
+
+  it("leaves it when he takes the tick away, and does not ask again", async () => {
+    const { document } = await send(await job(), [[], ["p2"]], {}, { ticks: { "media:c1": false } });
+    expect(both(document)).toEqual([["p1"], ["p2"]]);
+    expect(words((await send(document, [[], ["p2"]], { sentAt: "2026-12-22T15:00:00.000Z" })).plan)).toEqual([]);
+  });
+
+  it("keeps a photo the field added", async () => {
+    const before = await job();
+    const field = accept(before, fieldSuggestions(before, returned(before, [{ mediaId: "f1", suiteId: "c1", bytes: jpeg(11) }])).suggestions);
+    expect(kept((await send(field, [[], []])).document, "c1")).toEqual(["f1"]);
+  });
+
+  it("ticks nothing off for a file older than the last one", async () => {
+    const newer = (await send(await job(), [["p1", "p2"], []])).document;
+    const { document } = await send(newer, [["p1"], []], { sentAt: "2026-12-20T16:00:00.000Z" });
+    expect(kept(document, "c1")).toEqual(["p1", "p2"]);
+  });
+});

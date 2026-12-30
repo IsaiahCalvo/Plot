@@ -13,14 +13,14 @@ import type { WalkSent } from "./walk-record.ts";
  * when the job still says what the walk last sent, and not ticked when the designer has changed it here since.
  */
 
-type Item = IncomingFieldEvidence & { readonly tag?: string; readonly pageId?: string; readonly position?: { readonly x: number; readonly y: number }; readonly location?: string; readonly library?: SuiteLibrary };
+type Item = IncomingFieldEvidence & { readonly tag?: string; readonly pageId?: string; readonly position?: { readonly x: number; readonly y: number }; readonly location?: string; readonly library?: SuiteLibrary; readonly mediaIds?: readonly string[] };
 /** An item under the shared id its device has here, and its page's `Sheet.suitePage`. */
 export type ResentItem = { readonly suiteId: string; readonly item: Item; readonly page?: string };
 
 export type WalkChange = {
   /** Its tick's name: the kind and the device's shared id, or the page's. */
   readonly id: string;
-  readonly kind: "move" | "tag" | "block" | "location" | "note" | "building" | "wing" | "floor" | "marks" | "plan";
+  readonly kind: "move" | "tag" | "block" | "location" | "note" | "building" | "wing" | "floor" | "marks" | "plan" | "media";
   /** The device's Tag, or the page's drawing number. */
   readonly tag: string;
   readonly words: string;
