@@ -436,7 +436,7 @@ import { draftPaint } from "./sheet/draft-paint.ts";
 import { historyHtml, syncSnapMenu } from "./shell/zoom-control.ts";
 import { loadToolSettings, onToolSettingsChange, setToolSettings, toolSettings } from "./sheet/tool-settings-client.ts";
 import { plainLoadWords, stopIfUnloaded } from "./shell/load-failure.ts";
-import { takeOAuthIntent } from "./suite/oauth-intent.ts";
+import { hasOAuthIntent, takeOAuthIntent } from "./suite/oauth-intent.ts";
 import { deviceJobsImporter } from "./suite/device-jobs.ts";
 import { showExpiredLink, showOAuthReturnError, bindShareButtons, bindCopyButtons, bindSuiteLanding, createShareHtml, createShareLink, landingAccount, openShareFor, openSignIn, openConnectedAccounts, fillConnectedServices, resetCreateShare, landingRows, copyHere, putInProject, lastEditOwed, notOnlineWhy, sendLastEdits, sendShared, signOutNow, startSuiteLanding, suiteAvailable, suiteDialogNow } from "./suite/suite-main.ts";
 import { plansAddress } from "./suite/plans.ts";
@@ -13157,7 +13157,9 @@ async function bootSteps(): Promise<void> {
     follow: (path, revision) => followTheirs(path, revision),
   });
   if (callback.hash.includes("access_token=") || oauthError || callback.searchParams.has("code")) await suiteReady;
-  if (suiteState().email || oauthError) {
+  // Back from the Kal Voe sign-in page, signed in or not: the job he had open comes back.
+  const awaySignIn = (() => { try { return hasOAuthIntent(window.sessionStorage); } catch { return false; } })();
+  if (suiteState().email || oauthError || awaySignIn) {
     try {
       const url = new URL(window.location.href);
       if (takeOAuthIntent(window.sessionStorage, url)) {

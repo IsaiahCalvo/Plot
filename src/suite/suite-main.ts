@@ -22,6 +22,7 @@ import { canEdit, filesToUpload, folderFor, jobsBehind, jobsElsewhere, jobsToSen
 import { elsewhereHtml, suiteBarHtml, suiteDialogHtml, suiteNoteHtml, type SuiteDialog } from "./suite-landing.ts";
 import { showShareDialog } from "./share-dialog.ts";
 import { homeSelectHtml } from "../shell/home-select.ts";
+import { goToAccounts, usesAccountsPage } from "../vendor/survey-feel/kalvoeAccounts.js";
 
 type Hooks = {
   paint: () => void;
@@ -569,9 +570,19 @@ export function suiteAvailable(): boolean {
   return hooks !== null && !suiteOff();
 }
 
-/** The Sign in dialog, from the Projects page or the desk's account menu and Settings. */
+/**
+ * Sign in, from the Projects page or the desk's account menu and Settings: the one Kal Voe sign-in page
+ * (KAL-1057), which brings him back to the job he had open. The desktop app, a tab with no connection and
+ * any address off kalvoe.com keep the dialog.
+ */
 export function openSignIn(): void {
   if (!suiteAvailable()) return;
+  if (usesAccountsPage()) {
+    // The open job is kept in this tab, not written into the sign-in page's address.
+    try { saveOAuthIntent(window.sessionStorage, window.location.search, hooks?.openPath?.()); } catch { /* storage off: he comes back to Home */ }
+    goToAccounts("signIn", { noAccount: true });
+    return;
+  }
   setDialog({ kind: "sign-in", email: "", error: "", busy: false });
 }
 

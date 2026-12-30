@@ -21,6 +21,10 @@ sign-in Survey, Walkthru and Plot share on kalvoe.com (the chunked
 `kv_sb_auth` cookies). `src/suite/kalvoe-shared-auth-storage.ts` reads it
 with Plot's own old key, `plot.suite.auth`.
 
+`kalvoeAccounts.js` (Survey's `src/utils/`) says who signs in on the one Kal
+Voe page, accounts.kalvoe.com, and builds its address and the way back
+(KAL-1057). `openSignIn` in `src/suite/suite-main.ts` uses it.
+
 `railFootFlip.js` (Survey's `src/sidebar/`) moves the left rail's foot to its
 place under an open panel and back. `src/shell/rail-foot.ts` runs it.
 
