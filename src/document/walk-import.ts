@@ -1,7 +1,7 @@
 import { shownPageBox } from "./pdf-page-box.ts";
 import { openBroughtPdf } from "./pdf-unlock.ts";
 import { strFromU8 } from "fflate";
-import { ArchiveLimitError, safeUnzip } from "./safe-unzip.ts";
+import { ArchiveLimitError, unzipJobFile } from "./safe-unzip.ts";
 import { PDFDocument, type PDFPage } from "pdf-lib";
 import { deviceSuiteId, type Block, type Category, type Device, type FieldEvidence, type JobAttachment } from "./device.ts";
 import { planAt, blockForItem, categoryMatch, fieldMarkId, plainBlockOf, markupShape, surveyEvidence, type IncomingFieldEvidence, type KvjobMarkup } from "./field-changes.ts";
@@ -140,7 +140,7 @@ const isFraction = (p: unknown): p is Fraction => !!p && Number.isFinite((p as F
 export function readWalkFile(bytes: Uint8Array, sourceApp?: "walkthru" | "survey" | "plot" | "any"): WalkFile {
   let files: Record<string, Uint8Array>;
   try {
-    files = safeUnzip(bytes);
+    files = unzipJobFile(bytes);
   } catch (error) {
     if (error instanceof ArchiveLimitError) throw error;
     throw new Error("This is not a job file. Pick a .kvjob file made by Plot or Walkthru.");

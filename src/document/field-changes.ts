@@ -1,5 +1,5 @@
 import { strFromU8 } from "fflate";
-import { ArchiveLimitError, safeUnzip } from "./safe-unzip.ts";
+import { ArchiveLimitError, unzipJobFile } from "./safe-unzip.ts";
 import { deviceField, deviceSuiteId, parseChecklistAnswers, type Block, type Category, type ChecklistAnswer, type Device, type FieldEvidence, type JobAttachment } from "./device.ts";
 import { itemText, markupGeometry, pageFraction, paperFromFraction } from "./kvjob.ts";
 import { floorAreaAt } from "./floor-areas.ts";
@@ -108,7 +108,7 @@ const FIELD_RED = "#d32f2f";
 export function readFieldPackage(bytes: Uint8Array): FieldPackage {
   let files: Record<string, Uint8Array>;
   try {
-    files = safeUnzip(bytes);
+    files = unzipJobFile(bytes);
   } catch (error) {
     if (error instanceof ArchiveLimitError) throw error;
     throw new Error("This is not a job file. Pick a .kvjob file made by Survey, Walkthru or Plot.");

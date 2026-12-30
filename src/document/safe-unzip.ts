@@ -1,6 +1,8 @@
 import { unzipSync } from "fflate";
 
 const MAX_ENTRIES = 1000;
+/** A job file holds a file for each page and photo: a 1,000-device walk has more than 1,000. Its size keeps the limit below. */
+const JOB_FILE_ENTRIES = 10_000;
 const MAX_UNCOMPRESSED_BYTES = 150 * 1024 * 1024;
 
 export class ArchiveLimitError extends Error {}
@@ -15,11 +17,17 @@ const unzip: typeof unzipSync = (bytes, options) => {
   }
 };
 
+/** A job file (.kvjob), opened with room for a photo on every device. */
+export function unzipJobFile(bytes: Uint8Array, include?: (name: string) => boolean): Record<string, Uint8Array> {
+  return safeUnzip(bytes, include, MAX_UNCOMPRESSED_BYTES, JOB_FILE_ENTRIES);
+}
+
 /** Check the whole ZIP directory before allocating any entry output. */
 export function safeUnzip(
   bytes: Uint8Array,
   include: (name: string) => boolean = () => true,
   maxBytes = MAX_UNCOMPRESSED_BYTES,
+  maxEntries = MAX_ENTRIES,
 ): Record<string, Uint8Array> {
   const sizeError = () => new ArchiveLimitError(
     `This ZIP expands to more than ${maxBytes === MAX_UNCOMPRESSED_BYTES ? "150 MiB" : `${maxBytes} bytes`}.`,
@@ -29,7 +37,7 @@ export function safeUnzip(
   const names = new Set<string>();
   unzip(bytes, {
     filter(file) {
-      if (++count > MAX_ENTRIES) throw new ArchiveLimitError("This ZIP has more than 1,000 files.");
+      if (++count > maxEntries) throw new ArchiveLimitError(`This ZIP has more than ${maxEntries.toLocaleString("en-US")} files.`);
       // Stored entries are copied using the compressed size.
       declaredBytes += Math.max(file.originalSize, file.compression === 0 ? file.size : 0);
       if (declaredBytes > maxBytes) throw sizeError();

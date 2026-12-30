@@ -1,6 +1,6 @@
 import { loadBroughtPdf } from "./pdf-unlock.ts";
 import { strFromU8 } from "fflate";
-import { ArchiveLimitError, safeUnzip } from "./safe-unzip.ts";
+import { ArchiveLimitError, unzipJobFile } from "./safe-unzip.ts";
 import type { Sheet } from "./sheet.ts";
 import { decodeUnderlayBytes } from "./underlay.ts";
 
@@ -63,7 +63,7 @@ export async function walkPageTurns(bytes: Uint8Array, sheets: readonly Sheet[] 
   const turns = new Map<string, number>();
   let files: Record<string, Uint8Array>;
   try {
-    files = safeUnzip(bytes);
+    files = unzipJobFile(bytes);
   } catch (error) {
     if (error instanceof ArchiveLimitError) throw error;
     return turns;
