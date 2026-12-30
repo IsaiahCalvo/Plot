@@ -147,7 +147,9 @@ export function readWalkFile(bytes: Uint8Array, sourceApp?: "walkthru" | "survey
   if (pkg?.format !== "kalvoe.job") throw new Error("This is not a Kal Voe job file.");
   const expected = sourceApp === "any"
     ? pkg.sourceApp === "walkthru" || pkg.sourceApp === "plot" || pkg.sourceApp === "survey"
-    : sourceApp ? pkg.sourceApp === sourceApp : pkg.sourceApp === "walkthru" || pkg.sourceApp === "plot";
+    // A job that began in Survey comes in like a walk. One that began in Plot brings field changes, with an import of its own.
+    : sourceApp ? pkg.sourceApp === sourceApp : pkg.sourceApp === "walkthru" || pkg.sourceApp === "plot"
+      || (pkg.sourceApp === "survey" && (pkg.job as { source?: { app?: string } } | undefined)?.source?.app === "survey");
   if (!expected) {
     const from = pkg.sourceApp === "survey" ? "Survey" : pkg.sourceApp === "plot" ? "Plot" : "another app";
     const detail = sourceApp

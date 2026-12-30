@@ -210,6 +210,12 @@ describe("plot job import-kvjob: a walk from Walkthru", () => {
     expect(bad.ok).toBe(false);
   });
 
+  it("takes a job that began in Survey, and still refuses field changes of a Plot job (KAL-1055)", () => {
+    const fromSurvey = (app: string) => zipSync({ "package.json": strToU8(JSON.stringify({ format: "kalvoe.job", sourceApp: "survey", job: { suiteJobId: "j", name: "J", source: { app, nativeId: "j", version: 1 } }, pages: [], items: [] })) });
+    expect(readWalkFile(fromSurvey("survey")).pkg.job?.name).toBe("J");
+    expect(() => readWalkFile(fromSurvey("plot"))).toThrow(/comes from Survey.*Use Import field changes/);
+  });
+
   it("shows the counts in the desk's review window", () => {
     const html = renderWalkReviewHtml({
       source: "Collier walk",
