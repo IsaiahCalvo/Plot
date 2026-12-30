@@ -88,6 +88,60 @@ export async function shaping(bench, check) {
     const [short, long] = [await head(14, 210), await head(200, 240)];
     return { score: short > 0 && short <= 0.6 && long < short ? 1 : 0, note: `${short.toFixed(2)} of a short line, ${long.toFixed(2)} of a long one` };
   });
+  await check("Shapes", "Each tool draws in the color and width its own settings show", async () => {
+    // Each comes after the Highlighter, so a tool that borrows the last one's ink turns up yellow and wide.
+    const wrong = [], rest = [[620, 700], [700, 660]];
+    // Widths are kept in the job's own inches: the Pen's gives how many points one is.
+    let perPt = 0;
+    const picks = { pen: [], line: [], arrow: [], polyline: rest, polygon: rest, rectangle: [], circle: [], arc: rest, spline: rest, cloud: [], highlighter: [] };
+    for (const [tool, more] of Object.entries(picks)) {
+      const had = new Set((await shapes()).map((shape) => shape.id));
+      await arm("highlighter");
+      await sleep(80);
+      await arm(tool);
+      await sleep(250);
+      const says = await page.evaluate(() => { const bar = document.querySelector("[data-style-row] [data-line-open=weight]"); return bar ? `${bar.dataset.lineColor} ${bar.dataset.linePtNow} pt` : "no settings"; });
+      if (more.length) for (const at of [[540, 660], ...more]) { await page.mouse.click(...at); await sleep(120); }
+      else { await draw([[540, 660], [580, 690], [650, 700]]); await page.mouse.up(); }
+      await sleep(200);
+      if (tool === "polyline" || tool === "spline" || tool === "polygon") await page.keyboard.press("Enter");
+      let shape;
+      for (let i = 0; i < 12 && !shape; i += 1) { await sleep(150); shape = (await shapes()).find((each) => !had.has(each.id)); }
+      if (shape && !perPt) perPt = Number(/ ([\d.]+) pt/.exec(says)?.[1] ?? 72) / shape.stroke.weightIn;
+      const does = shape ? `${shape.stroke.color} ${Math.round(shape.stroke.weightIn * perPt * 10) / 10} pt` : "nothing drawn";
+      if (says !== does) wrong.push(`${tool}: says ${says}, draws ${does}`);
+      await w.calm();
+    }
+    for (const tool of ["ttr", "ttt"]) {
+      await arm(tool);
+      await sleep(250);
+      if (!(await page.locator("[data-style-row] [data-line-open=weight]").count())) wrong.push(`${tool}: no settings`);
+      await w.calm();
+    }
+    return share(Object.keys(picks).length + 2, wrong);
+  });
+  await check("Shapes", "No drawing or editing tool drags a View it is used over", async () => {
+    const views = async () => { let out = []; const walk = (x) => { if (Array.isArray(x)) x.forEach(walk); else if (x && typeof x === "object") { if (Array.isArray(x.views)) out.push(...x.views.filter((v) => v.widthIn).map((v) => `${v.xIn} ${v.yIn}`)); Object.values(x).forEach(walk); } }; walk(await w.job()); return out.join(); };
+    const none = await views();
+    await arm("view");
+    await draw([[1000, 560], [1060, 600], [1130, 650]]);
+    await page.mouse.up();
+    await sleep(600);
+    await w.calm();
+    if ((await views()) === none) return { score: 0, note: "no View drawn" };
+    const tools = ["opening", "zone", "wall", "offset", "trim", "fillet", "move", "stretch", "measure", "dimension", "line"], wrong = [];
+    for (const tool of tools) {
+      const was = await views();
+      await arm(tool);
+      await sleep(150);
+      await draw([[1060, 600], [1070, 606], [1080, 612]]);
+      await page.mouse.up();
+      await sleep(400);
+      await w.calm();
+      if ((await views()) !== was) wrong.push(tool);
+    }
+    return share(tools.length, wrong);
+  });
   await check("Shapes", "No error in the console", () => share(1, w.errors));
   await w.shut();
 }

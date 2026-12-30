@@ -10,7 +10,7 @@ import { panelAction, ppKit } from "./selection-panel.ts";
 import { revealShown } from "../sheet/schedule-link.ts";
 import { onMoreOpen, openMoreKey } from "./rail-more.ts";
 import { paperPressOn, startAreaSelect } from "../sheet/area-select.ts";
-import { pickFrame } from "../sheet/frame-pick.ts";
+import { pickFrameAt } from "../sheet/frame-pick.ts";
 import { offerFirstPick } from "../sheet/first-pick.ts";
 
 /**
@@ -121,7 +121,7 @@ export function showOnCss(document: PlotDocument, deviceIds: readonly string[]):
   const all = `:is(${found.join(", ")})`;
   return [
     // The Patching Schedule is its own drawing, not a detail page: a row picked there showed nothing (broken-feel audit, 2026-11-10).
-    `:is(.detail-sheet, .patching-sheet-table) .ds-hit${all} { fill: var(--accent-wash); fill-opacity: 0.4; stroke: var(--accent); stroke-width: 2px; vector-effect: non-scaling-stroke; }`,
+    `:is(.detail-sheet, .patching-sheet-table) .ds-hit${all} { fill: var(--accent); fill-opacity: 0.06; stroke: var(--accent); stroke-width: 2px; vector-effect: non-scaling-stroke; }`,
     `.riser-sheet :is(line, path, ellipse, rect)${all} { stroke: var(--accent); stroke-width: 2px; vector-effect: non-scaling-stroke; }`,
     // Color only: a heavier weight would widen the words and shift them on every pick (Visio keeps a picked shape's text as it is).
     `.riser-sheet text${all} { fill: var(--accent); stroke: none; }`,
@@ -169,7 +169,7 @@ function pickedRowsCss(deviceIds: readonly string[]): string {
   const mine = pickedRows.rows.map((row) => `[data-row-schedule="${CSS.escape(row.schedule)}"][data-row-n="${CSS.escape(row.n)}"]`).join(", ");
   // A pick lives on one plan Sheet, so rows of Devices on two floors outline even when the pick holds one floor's.
   return [
-    `.detail-sheet.schedule-sheet .ds-hit[data-row-n]:is(${mine}) { fill: var(--accent-wash); fill-opacity: 0.4; stroke: var(--accent); stroke-width: 2px; vector-effect: non-scaling-stroke; }`,
+    `.detail-sheet.schedule-sheet .ds-hit[data-row-n]:is(${mine}) { fill: var(--accent); fill-opacity: 0.06; stroke: var(--accent); stroke-width: 2px; vector-effect: non-scaling-stroke; }`,
     `.detail-sheet.schedule-sheet .ds-hit[data-row-n]:not(${mine}) { stroke: none; }`,
     `.detail-sheet.schedule-sheet .ds-hit[data-row-n]:not(${mine}):not(:hover) { fill: transparent; }`,
   ].join("\n");
@@ -380,7 +380,7 @@ function startRowArea(event: PointerEvent, svg: SVGSVGElement, sheetId: string, 
       // A click off the rows, on the page's own paper, picks the Viewport frame as before.
       if (onRow) return;
       if (live && live.selection.kind !== "none") panelAction.peek()?.({ type: "clearSelection" }, "");
-      pickFrame(sheetId);
+      pickFrameAt(sheetId, event);
     },
   });
 }

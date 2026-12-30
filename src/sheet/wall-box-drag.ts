@@ -14,7 +14,7 @@ import { wallColumnsOnSheet, wallPageHeld, wallPageIndexOf, wallSheetItems } fro
 import { dragStepIn, GRID_IN } from "../document/hand-gear.ts";
 import { sheetHost } from "./sheet-manage.ts";
 import { openClosetCard } from "./closet-card.ts";
-import { clearFramePick, pickFrame } from "./frame-pick.ts";
+import { clearFramePick, pickFrameAt } from "./frame-pick.ts";
 import { paperPressOn, startAreaSelect, toolPress } from "./area-select.ts";
 import { markOpened } from "./page-opened.ts";
 import { burstQuiet, panelAction } from "../shell/selection-panel.ts";
@@ -224,7 +224,7 @@ function setPicks(keys: readonly string[]): void {
     }
   }
   const list = picks.map((key) => `.wall-field-sheet .ds-box-hit[data-wall-box="${CSS.escape(key)}"]:not(.is-dragging)`).join(", ");
-  const css = list ? `:is(${list}) { fill: var(--accent-wash); fill-opacity: 0.4; stroke: var(--accent); stroke-width: 2px; vector-effect: non-scaling-stroke; }` : "";
+  const css = list ? `:is(${list}) { fill: var(--accent); fill-opacity: 0.06; stroke: var(--accent); stroke-width: 2px; vector-effect: non-scaling-stroke; }` : "";
   writeSheetCss(pickSheet, css);
 }
 
@@ -630,7 +630,7 @@ function startArea(event: PointerEvent, svg: SVGSVGElement, sheetId: string): vo
     click: () => {
       setPicks([]);
       if (sheetHost.peek()?.document()?.selection.kind !== "none") panelAction.peek()?.({ type: "clearSelection" }, "");
-      pickFrame(sheetId);
+      pickFrameAt(sheetId, event);
     },
     ended: () => (cancelDrag = null),
   });

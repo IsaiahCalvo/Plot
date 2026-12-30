@@ -183,14 +183,15 @@ export function renderToolBarHtml(input: {
   tool: DeskTool;
   hasUnderlay: boolean;
   /** The Sheet has a Drawing Scale, so typed distances are real feet and inches. */
-  scaled?: boolean;
+  /** Paper inches for each inch of the building, or null on a Sheet with no scale. */
+  scale?: number | null;
   circle?: CircleConstruction;
   arc?: ArcConstruction;
   /** Title block mode dims the dock (edit-mode.css); the mode strip is up top. */
   focus?: DeskFocus;
 }): string {
   const line = chromeState().commandLine;
-  const command = line.open ? "" : renderCommandStackHtml({ tool: input.tool, circle: input.circle, arc: input.arc, scaled: input.scaled });
+  const command = line.open ? "" : renderCommandStackHtml({ tool: input.tool, circle: input.circle, arc: input.arc, scale: input.scale });
   const placing = line.open || command ? "" : renderPlacingStackHtml();
   // Search opens a one-row strip on the dock's top edge; the dock stays.
   const body = line.open

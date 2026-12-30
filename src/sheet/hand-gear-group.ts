@@ -6,7 +6,7 @@ import { primaryShifts } from "./box-align.ts";
 import { movedLayout, type HandGearAction } from "../document/hand-gear-actions.ts";
 import { panelAction } from "../shell/selection-panel.ts";
 import { sheetHost } from "./sheet-manage.ts";
-import { pickFrame } from "./frame-pick.ts";
+import { pickFrameAt } from "./frame-pick.ts";
 import { paperPressOn, startAreaSelect } from "./area-select.ts";
 import { handPicks, handSheetOf, runHand, setHandPick, setHandPicks } from "./hand-gear-pick.ts";
 import { dragStepFor, landingAt, markDragging, paintLive, setCancelDrag, svgPoint, type DragStart } from "./hand-gear-desk.ts";
@@ -249,7 +249,7 @@ export function startHandArea(event: PointerEvent): boolean {
     click: () => {
       setHandPick(null);
       if (sheetHost.peek()?.document()?.selection.kind !== "none") panelAction.peek()?.({ type: "clearSelection" }, "");
-      pickFrame(sheetId);
+      pickFrameAt(sheetId, event);
     },
     ended: () => setCancelDrag(null),
   }));

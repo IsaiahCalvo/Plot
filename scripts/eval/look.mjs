@@ -1,5 +1,5 @@
 // Look and motion: what the suite rules ask of every control, measured on the screen in light and dark.
-import { share, sleep } from "./kit.mjs";
+import { rest, share, sleep } from "./kit.mjs";
 
 const PANELS = ["Pages", "Search text", "Layers", "Template", "Schedules", "Typicals", "Closets", "Links", "Keynotes", "Annotations"];
 const RULE_TIMES = [0, 80, 100, 120, 150, 200, 300];
@@ -229,7 +229,60 @@ async function stillness(bench, check) {
   await w.shut();
 }
 
+/** The pages Plot draws itself: each row, field and box answers the pointer, and a picked row keeps its words dark. */
+async function madePages(bench, check) {
+  const w = await bench.window({ light: true });
+  const { page } = w;
+  await w.open();
+  const go = async (name) => { await page.locator(".sheet-tab", { hasText: name }).first().click(); await sleep(800); await rest(page); };
+  let all = 0;
+  const wrong = [];
+  for (const name of ["A01", "A02", "A03", "D01", "G01", "G02", "G04", "G07", "H01"]) {
+    await go(name);
+    const spots = await page.evaluate(() => {
+      const kinds = new Map();
+      for (const e of document.querySelectorAll("[data-desk] .ds-hit")) {
+        const r = e.getBoundingClientRect(), x = r.x + Math.min(12, r.width / 2), y = r.y + r.height / 2, kind = Object.keys(e.dataset).join(" ");
+        if (kinds.has(kind) || x < 70 || x > 1100 || y < 120 || y > 780) continue;
+        kinds.set(kind, [x, y]);
+      }
+      return [...kinds];
+    });
+    for (const [kind, at] of spots) {
+      await page.mouse.move(at[0], at[1]);
+      await sleep(60);
+      all += 1;
+      const answers = await page.evaluate((spot) => { const s = getComputedStyle(document.elementFromPoint(...spot)); return /pointer|grab/.test(s.cursor) && !/^rgba\(.*, 0\)$/.test(s.fill) && Number(s.fillOpacity) > 0; }, at);
+      if (!answers) wrong.push(`${name}: ${kind || "a named box"}`);
+    }
+  }
+  await check("Look", "Pointing at a row, field or box on a page Plot draws shows it can be pressed", () => share(all, wrong));
+  await go("D01");
+  const row = await page.evaluate(() => { const r = document.querySelector("[data-desk] .ds-hit[data-shows]").getBoundingClientRect(); return { x: r.x, y: r.y + 2, width: 300, height: r.height - 4 }; });
+  const darkest = async () => page.evaluate(async (data) => {
+    const img = new Image();
+    img.src = `data:image/png;base64,${data}`;
+    await img.decode();
+    const pen = Object.assign(document.createElement("canvas"), { width: img.width, height: img.height }).getContext("2d");
+    pen.drawImage(img, 0, 0);
+    const d = pen.getImageData(0, 0, img.width, img.height).data;
+    let low = 255;
+    // Cell lines are dark too, so only the first cell's words count: past its left line and short of the next.
+    for (let y = 0; y < img.height; y += 1) for (let x = 3; x < 40; x += 1) { const i = (y * img.width + x) * 4; low = Math.min(low, (d[i] + d[i + 1] + d[i + 2]) / 3); }
+    return Math.round(low);
+  }, (await page.screenshot({ clip: row })).toString("base64"));
+  await page.mouse.move(5, 895);
+  await sleep(300);
+  const plain = await darkest();
+  await page.mouse.click(row.x + 200, row.y + row.height / 2);
+  await page.mouse.move(5, 895);
+  await sleep(500);
+  const picked = await darkest();
+  await check("Look", "A picked row's words stay as dark as the rest", () => ({ score: picked - plain <= 20 ? 1 : 0, note: `darkest ${plain}, picked ${picked}` }));
+  await w.shut();
+}
+
 export async function look(bench, check) {
-  // Five parts that need nothing of each other, side by side.
-  await Promise.all([modes(bench, check, false), modes(bench, check, true), contrastTheme(bench, check), smallLaptop(bench, check), stillness(bench, check)]);
+  // Six parts that need nothing of each other, side by side.
+  await Promise.all([modes(bench, check, false), modes(bench, check, true), contrastTheme(bench, check), smallLaptop(bench, check), stillness(bench, check), madePages(bench, check)]);
 }

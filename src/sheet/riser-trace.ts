@@ -25,7 +25,7 @@ import { openClosetCard } from "./closet-card.ts";
 import { riserShapePick, setRiserShapePick, shapePickNode } from "./riser-shape-pick.ts";
 import { alsoPickedGroups, setAlsoPicked } from "./riser-also-pick.ts";
 import { sheetHost } from "./sheet-manage.ts";
-import { clearFramePick, pickFrame } from "./frame-pick.ts";
+import { clearFramePick, pickFrameAt } from "./frame-pick.ts";
 import { labelBoxes, renderRiserSheetSvg, riserGroupSvg, type LabelBox } from "./riser-sheet-view.ts";
 import { commitTextEditor, isEditingText, openTextEditor } from "./text-edit.ts";
 import { riserAlignMoves, type LabelMove } from "./riser-align.ts";
@@ -1449,7 +1449,7 @@ function onPaperDown(event: PointerEvent): void {
       picked = null;
       setRiserShapePick(null);
       if (current && current.selection.kind !== "none") panelAction.peek()?.({ type: "clearSelection" }, "");
-      pickFrame(sheetId);
+      pickFrameAt(sheetId, event);
     },
     ended: () => (cancelArea = null),
   });
