@@ -13592,7 +13592,7 @@ function provideSlots(): void {
   registerCommand({
     id: "move-to-sheet",
     label: "Move to Page…",
-    icon: "move",
+    icon: "sheet",
     words: "floor plan another sheet send device keep tag ip",
     run: () => {
       // The same list as the right-click menu's, under the command bar.

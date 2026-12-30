@@ -106,7 +106,7 @@ const SPECS: Spec[] = [
   { row: "show-all", label: "Show all Layers", icon: "eye", words: "unhide layers every" },
   { row: "unlock-all", label: "Unlock all Layers", icon: "unlock", words: "layers every thaw" },
   { row: "resize-ratio", label: "Resize everything by ratio…", icon: "scale", words: "scale size blocks tags ratio" },
-  { row: "move-plan", label: "Move plan", icon: "move", words: "floor plan underlay shift nudge architect background" },
+  { row: "move-plan", label: "Move plan", icon: "movePlan", words: "floor plan underlay shift nudge architect background" },
   { row: "plan-lock", label: label("plan-lock", "Lock plan"), icon: "lock", words: "floor plan underlay lock unlock freeze" },
   { row: "zoom-selection", label: "Zoom to selection", icon: "zoomSelection", get key() { return keyText("zoom-selection"); }, words: "zoom view fit pick" },
   { row: "resize-block", label: "Resize this Block…", icon: "scale", words: "size device block symbol" },

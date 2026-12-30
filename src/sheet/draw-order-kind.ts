@@ -14,5 +14,5 @@ export function orderKind(to: KindOrder): boolean {
 
 const onSheet = (): boolean => editDesk() !== null;
 
-registerCommand({ id: "words-front", label: "Words to front", icon: "layers", alias: "TEXTTOFRONT", words: "text callouts dimensions labels arrange order top draworder texttofront", run: () => window.setTimeout(() => orderKind("words-front"), 30), enabled: onSheet });
-registerCommand({ id: "hatches-back", label: "Hatches to back", icon: "layers", alias: "HATCHTOBACK", words: "hatch fill arrange order bottom draworder hatchtoback", run: () => window.setTimeout(() => orderKind("hatches-back"), 30), enabled: onSheet });
+registerCommand({ id: "words-front", label: "Words to front", icon: "wordsFront", alias: "TEXTTOFRONT", words: "text callouts dimensions labels arrange order top draworder texttofront", run: () => window.setTimeout(() => orderKind("words-front"), 30), enabled: onSheet });
+registerCommand({ id: "hatches-back", label: "Hatches to back", icon: "hatchesBack", alias: "HATCHTOBACK", words: "hatch fill arrange order bottom draworder hatchtoback", run: () => window.setTimeout(() => orderKind("hatches-back"), 30), enabled: onSheet });

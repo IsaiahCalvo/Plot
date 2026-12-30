@@ -132,5 +132,5 @@ let installed = false;
 export function installOverkill(): void {
   if (installed) return;
   installed = true;
-  registerCommand({ id: "overkill", label: "Delete duplicates", icon: "eraser", alias: "OVERKILL", words: "overkill duplicate duplicates overlap overlapping clean up stacked lines", run: openOverkill });
+  registerCommand({ id: "overkill", label: "Delete duplicates", icon: "removeCopies", alias: "OVERKILL", words: "overkill duplicate duplicates overlap overlapping clean up stacked lines", run: openOverkill });
 }

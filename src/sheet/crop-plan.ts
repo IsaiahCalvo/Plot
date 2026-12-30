@@ -123,7 +123,7 @@ export function installCropPlan(): void {
   registerCommand({
     id: "trim-margins",
     label: "Trim margins",
-    icon: "crop",
+    icon: "trimMargins",
     alias: null,
     words: "trim margins white space blank border crop to drawing content auto crop scan photo floor plan underlay",
     run: () => void trimMargins(),
@@ -132,7 +132,7 @@ export function installCropPlan(): void {
   registerCommand({
     id: "remove-crop",
     label: "Remove crop",
-    icon: "crop",
+    icon: "uncrop",
     alias: null,
     words: "uncrop unclip xclip clip pdfclip delete boundary floor plan underlay whole page",
     run: removeCrop,
