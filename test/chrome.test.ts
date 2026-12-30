@@ -344,6 +344,14 @@ describe("the rail and the panels", () => {
     expect(html).not.toContain(">Close<");
   });
 
+  // Owner 2026-12-30 (KAL-1070): "Why do we have a Home tab in the left rail, and then right above it
+  // there's another Home tab?" Home is the tab; the Menu keeps its row, which the phone's drawer presses.
+  it("has no Home button in the rail, only the tab over it and the Menu's row", () => {
+    resetChromeState();
+    expect(leftSide()).not.toMatch(/class="rail-btn"[^>]*(data-return-home|aria-label="Home")/);
+    expect(renderFileMenuHtml({ open: false, projectName: "Job", renameName: "Job", renameError: "", busy: false })).toContain("data-return-home");
+  });
+
   // Version 2's right rail held Layers, Notes and Schedules as tabs. Version 3
   // follows Rayon: one left panel at a time, chosen from the icon rail.
   it("renders every pane once and shows only the one he opened", () => {
