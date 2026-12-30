@@ -74,6 +74,31 @@ describe("words the field wrote with nothing drawn round them (KAL-1055)", async
   });
 });
 
+describe("words the field gave another look (KAL-1055)", async () => {
+  const start = (await landed(createProject({ name: "Look" }), await walkOf({ nodes: [{ id: "c1", tag: "C1", x: 0.2, y: 0.3 }] }))).document;
+  const box = (width: number) => [{ x: 0.3, y: 0.3 }, { x: 0.3 + width, y: 0.3 }, { x: 0.3 + width, y: 0.34 }, { x: 0.3, y: 0.34 }];
+  const words = (style: object = {}, width = 0.14) => ({ kind: "markup", id: "t1", shape: "text", pageId: "B01", text: "Look here", color: "#ff0000", points: [{ x: 0.3, y: 0.3 }], box: box(width), style: { opacity: 1, fontSize: 16, padding: 6, ...style } });
+  const taken = take(start, from(start, [words()]));
+  const shape = (document: PlotDocument) => page(document).shapes[0]!;
+  const after = (mark: object) => { const next = take(taken, from(taken, [mark])); expect(kinds(next, from(next, [mark]))).toEqual([]); return shape(next); };
+
+  it("takes the new size, weight, side, border, Fill and width, once", () => {
+    const usual = shape(taken).geom as { sizePt: number; widthIn: number };
+    expect(after(words({ fontSize: 24 })).geom).toMatchObject({ sizePt: usual.sizePt * 1.5 });
+    expect(after(words({ bold: true })).geom).not.toMatchObject({ weight: "regular" });
+    expect(after(words({ align: "right" })).geom).toMatchObject({ align: "right" });
+    expect(after(words({ border: "#ff0000", borderWidth: 1 })).geom).toMatchObject({ background: "outline" });
+    expect(after(words({ fill: "#ffcc00" })).fill).toMatchObject({ kind: "solid", color: "#ffcc00" });
+    expect((after(words({}, 0.2)).geom as typeof usual).widthIn).toBeGreaterThan(usual.widthIn);
+  });
+
+  it("says nothing about a mark that looks the same, and names one that doesn't", () => {
+    expect(kinds(taken, from(taken, [words()]))).toEqual([]);
+    const [offer] = fieldSuggestions(taken, from(taken, [words({ bold: true })])).suggestions;
+    expect(offer!.words).toBe("Edit red line on B01: text, its look");
+  });
+});
+
 describe("a red line on its way back to the field (KAL-1055)", async () => {
   const start = (await landed(createProject({ name: "Out" }), await walkOf({ nodes: [{ id: "c1", tag: "C1", x: 0.2, y: 0.3 }] }))).document;
   const taken = take(start, from(start, [line]));

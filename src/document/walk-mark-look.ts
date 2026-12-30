@@ -182,6 +182,30 @@ function wordsLook(shape: Shape, mark: LookedMarkup, inPerPt: number, toPlan: (p
   };
 }
 
+/** How far a Text box's size may be off before it counts as resized: the two apps keep its words a little closer to, or further off, its edge. */
+const TEXT_BOX_SLACK_PT = 10;
+
+/**
+ * A Text box or a Callout the field gave another size of type, side, border, Fill or box: the Shape with the look the
+ * field has now, and all that was its own. Null when it looks the same. `looked` is the field's mark as Plot draws it.
+ */
+export function rewordedLook(shape: Shape, looked: Shape, inPerPt: number): Shape | null {
+  const [was, now] = [lookOf(shape, 1 / inPerPt), lookOf(looked, 1 / inPerPt)];
+  const [a, b] = [shape.geom, looked.geom];
+  if (!was || !now || (a.kind !== "text" && a.kind !== "callout") || (b.kind !== "text" && b.kind !== "callout") || a.kind !== b.kind) return null;
+  const same = (one: unknown, other: unknown) => (typeof one === "number" && typeof other === "number"
+    ? Math.abs(one - other) <= Math.max(0.05, Math.abs(one) * 0.03) : one === other);
+  // The color is told on its own.
+  const { border: wasBorder, ...wasRest } = was as Record<string, unknown>;
+  const { border: nowBorder, ...nowRest } = now as Record<string, unknown>;
+  const names = new Set([...Object.keys(wasRest), ...Object.keys(nowRest)]);
+  const sized = [[a.widthIn, b.widthIn], [a.heightIn, b.heightIn]].some(([one, other]) => Math.abs((one ?? 0) - (other ?? 0)) > TEXT_BOX_SLACK_PT * inPerPt);
+  if (!sized && Boolean(wasBorder) === Boolean(nowBorder) && [...names].every((name) => same(wasRest[name], nowRest[name]))) return null;
+  const { fill: _fill, border: _border, turnDeg: _turn, ...rest } = shape;
+  const { fill, border, turnDeg } = looked;
+  return { ...rest, geom: b, stroke: looked.stroke, ...(fill ? { fill } : {}), ...(border ? { border } : {}), ...(turnDeg ? { turnDeg } : {}) } as Shape;
+}
+
 /** `inPerPt`: how many inches of the plan one point of the mark's own page covers. */
 export function markLook(shape: Shape, mark: LookedMarkup, inPerPt: number, toPlan: (point: Fraction) => Point): Shape {
   const look = mark.style;

@@ -18,7 +18,7 @@ import { paperToPlan, planToPaper, sheetViewports } from "./viewports.ts";
 import { underlayToViewport, viewportToUnderlay } from "./scale.ts";
 import { collectMedia, mediaWords, newMedia, walkPhoto, type WalkMedia } from "./walk-media.ts";
 import { sameMarkDeletedHere, wholeMarkDeletedHere } from "./field-mark-memory.ts";
-import { type LookedMarkup, markKind, markLook, measureShapes, restyled } from "./walk-mark-look.ts";
+import { type LookedMarkup, markKind, markLook, measureShapes, restyled, rewordedLook } from "./walk-mark-look.ts";
 import { blockForItem, categoryForLibrary, categoryChanges, categoryMatch, plainBlockOf, plainBlocks, plainName, typicalForItem, libraryWords, type CameAgain, type SuiteLibrary } from "./suite-category.ts";
 import { closetKeyOf, gearClosetName, modelClosetText, type WallFieldHost } from "./wall-fields/closets.ts";
 import { distinctWalkSuiteId, shownSpot, walkPageKey } from "./walk-page.ts";
@@ -700,9 +700,14 @@ export function fieldSuggestions(
       }
       const looked = fieldLook(shape, mark, where!);
       const sized = looked.geom;
-      // A Text box with nothing drawn round it is kept closer to its words here, so its corner is not the field's.
+      const reworded = rewordedLook(existing, looked, inPerPt(where!));
+      if (reworded) {
+        push({ kind: "redline-update", sheetId: sheet.id, shape: reworded, sheet: drawingNumber(sheet.id), words: `Edit red line on ${drawingNumber(sheet.id)}: ${mark.shape}, its look` });
+        continue;
+      }
+      // A Text box with nothing drawn round it is kept closer to its words here, so its corner is a point or two off the field's.
       const wordsStay = existing.geom.kind === "text" && sized.kind === "text" && existing.geom.text === sized.text && (existing.turnDeg ?? 0) === (looked.turnDeg ?? 0)
-        && Math.hypot(existing.geom.origin.xIn - sized.origin.xIn, existing.geom.origin.yIn - sized.origin.yIn) <= 1e-3;
+        && Math.hypot(existing.geom.origin.xIn - sized.origin.xIn, existing.geom.origin.yIn - sized.origin.yIn) <= 2 * inPerPt(where!);
       if (before && after && !recolored && (wordsStay || sameMarkup(before.geom, after.geom))) {
         if (styled) push({ kind: "redline-update", sheetId: sheet.id, shape: styled, sheet: drawingNumber(sheet.id), words: `Edit red line on ${drawingNumber(sheet.id)}: ${mark.shape}, its line or Fill` });
         continue;
