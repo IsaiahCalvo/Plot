@@ -11,6 +11,7 @@ import { chromeState, setErasePt } from "./chrome-state.ts";
 import { repaintApp } from "./contracts.ts";
 import { floatBeside } from "./float.ts";
 import { icon } from "./icons.ts";
+import { leaveField } from "./leave-field.ts";
 import { endsBodyHtml, endsPress, endsSampleSvg, resetEndsView } from "./line-ends-card.ts";
 import { penBodyHtml, penSampleSvg } from "./pen-type-card.ts";
 import { tipAttrs } from "./tooltip.ts";
@@ -218,7 +219,10 @@ let open: Open | null = null;
 const keyOf = (button: HTMLElement): string =>
   ["data-line-open", "data-fs-ids", "data-fs-tool"].map((name) => (button.hasAttribute(name) ? `[${name}="${CSS.escape(button.getAttribute(name)!)}"]` : "")).join("");
 
-export function closeLineCard(focus = false): void {
+/** `keep`: a width half typed is taken, as a click on the page does it. Escape drops it. */
+export function closeLineCard(focus = false, keep = !focus): void {
+  if (!open) return;
+  leaveField(open.root, keep);
   if (!open) return;
   const { root, anchor, stop, cancel } = open;
   open = null;
@@ -256,7 +260,7 @@ export function refreshLineCard(): void {
   if (!open) return;
   if (!open.anchor.isConnected) {
     const next = document.querySelector<HTMLElement>(open.key);
-    if (!next) return closeLineCard();
+    if (!next) return closeLineCard(false, false);
     open.anchor = next;
     hang();
   }

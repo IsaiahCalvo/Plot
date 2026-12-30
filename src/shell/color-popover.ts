@@ -5,6 +5,7 @@ import { normalizeHex, parseHexAlpha } from "../document/fill-style.ts";
 import { alphaBarHtml, bindAlphaDrag, bottomRowHtml, gridColors, paintAlphaBar, parsePercent, pickFromScreen, type ColorView } from "./color-popover-parts.ts";
 import { floatBeside } from "./float.ts";
 import { icon } from "./icons.ts";
+import { leaveField } from "./leave-field.ts";
 import { installSwatchKeys, isLightColor, markSwatch, swatchGroupHtml, type Swatch } from "./swatch-picker.ts";
 
 /**
@@ -316,7 +317,7 @@ export function openColorPopover(pick: ColorPick): void {
   hexField.addEventListener("keydown", (event) => {
     if (event.key !== "Enter") return;
     event.preventDefault();
-    if (typedHex()) close();
+    if (typedHex()) close(false);
   });
   hexField.addEventListener("change", () => {
     if (parseHexAlpha(hexField.value)) typedHex();
@@ -331,7 +332,7 @@ export function openColorPopover(pick: ColorPick): void {
   const onKey = (event: KeyboardEvent): void => {
     if (event.key === "Escape") {
       event.stopPropagation();
-      close();
+      close(false);
       anchor.focus();
     }
   };
@@ -341,7 +342,10 @@ export function openColorPopover(pick: ColorPick): void {
   document.addEventListener("keydown", onKey, true);
   document.addEventListener("pointerdown", onDown, true);
 
-  function close(): void {
+  /** `keep`: a color half typed is taken, as a click on the page does it. Escape drops it. */
+  function close(keep = true): void {
+    if (!open || open.root !== root) return;
+    leaveField(root, keep);
     if (!open || open.root !== root) return;
     cancelAlpha?.();
     release();
@@ -352,7 +356,7 @@ export function openColorPopover(pick: ColorPick): void {
     root.remove();
     open = null;
   }
-  open = { root, close };
+  open = { root, close: () => close() };
   (root.querySelector<HTMLElement>('.sw[aria-checked="true"], .cp-none[aria-pressed="true"]') ?? root.querySelector<HTMLElement>(".sw"))?.focus();
 }
 

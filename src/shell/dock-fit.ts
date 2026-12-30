@@ -89,6 +89,11 @@ export function standPanelOnBars(): void {
   if (!dock || !slot || !panel) return;
   // In a split view the tools stand over the strip, not beside it: as far up as that lifts them, the panel stops short.
   const lift = document.documentElement.classList.contains("has-split") ? slotLift(slot) : 0;
+  // With a Schedule open a tool's own bars stand over the table, not on the tools (panels.css): they need to know how
+  // tall the tools are.
+  const tools = `${dock.offsetHeight}px`;
+  const bar = slot.closest<HTMLElement>(".region-tool-bar");
+  if (bar && bar.style.getPropertyValue("--tools-tall") !== tools) bar.style.setProperty("--tools-tall", tools);
   const tall = `${slot.offsetHeight + lift}px`;
   if (panel.style.getPropertyValue("--bars-tall") !== tall) panel.style.setProperty("--bars-tall", tall);
 }
