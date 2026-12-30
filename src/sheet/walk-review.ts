@@ -130,7 +130,12 @@ export function renderWalkReviewHtml(input: { plan: WalkPlan; source: string; su
   const fresh = plan.pages.filter((page) => page.isNew);
   const added = plan.addedSheets ?? [];
   // A Survey page already reads as its document's name (#885): the Sheet's same name is not said twice.
-  const pages = plan.pages.map((page) => `${page.page} ${page.isNew ? "becomes" : "is already"} ${page.sheet}${page.title && !page.page.startsWith(`${page.title}, page `) ? `, ${page.title}` : ""}`);
+  const pages = plan.pages.map((page) => {
+    // "Depot.pdf, page 1 becomes B02" says it all when the Sheet's title is "Depot" or "Depot, page 1".
+    const said = page.page.replace(/\.pdf(?=, page \d+$)/i, "");
+    const title = page.title && ![page.page, said].some((label) => label === page.title || label.startsWith(`${page.title}, page `)) ? `, ${page.title}` : "";
+    return `${page.page} ${page.isNew ? "becomes" : "is already"} ${page.sheet}${title}`;
+  });
   const extraSheets = added.map((one) => `${one.sheet}${one.title ? `, ${one.title}` : ""}`);
   const closets = plan.closets ?? [];
   const closetRows = closets.map((one) => (one.had ? `${one.name} is already in this job. Its tag goes on ${one.sheet}.` : `${one.name} on ${one.sheet}`));
