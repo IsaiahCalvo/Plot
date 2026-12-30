@@ -1,7 +1,7 @@
 import { strFromU8 } from "fflate";
 import { ArchiveLimitError, safeUnzip } from "./safe-unzip.ts";
-import { deviceField, deviceSuiteId, parseChecklistAnswers, type Block, type Category, type Device, type FieldEvidence, type JobAttachment } from "./device.ts";
-import { markupGeometry, pageFraction, paperFromFraction } from "./kvjob.ts";
+import { deviceField, deviceSuiteId, parseChecklistAnswers, type Block, type Category, type ChecklistAnswer, type Device, type FieldEvidence, type JobAttachment } from "./device.ts";
+import { itemText, markupGeometry, pageFraction, paperFromFraction } from "./kvjob.ts";
 import { floorAreaAt } from "./floor-areas.ts";
 import { floorLabel, sheetFloorLabel } from "./floor-label.ts";
 import { LAYER_FIELD_MARKS } from "./layers.ts";
@@ -414,7 +414,35 @@ export function typicalForItem(document: PlotDocument, item: InItem): { readonly
 
 export type IncomingFieldEvidence = Omit<FieldEvidence, "notes"> & {
   readonly notes?: string | readonly (string | { readonly text?: string })[];
+  /** What the field's note and answers were when Plot last sent them (Survey), so only what this person changed counts. */
+  readonly was?: { readonly notes?: string; readonly answers?: Readonly<Record<string, unknown>> };
 };
+
+/**
+ * Two crews hold the same job. What the second one sends must not undo the first: Plot's note takes the lines this
+ * crew took out and put in, and keeps the rest. Survey does the same with a job that comes again (`mergedNote`).
+ */
+function mergedNote(was: string, now: string, field: string): string {
+  const linesOf = (text: string) => text.split("\n").map((line) => line.trim()).filter(Boolean);
+  const [old, here, own] = [linesOf(was), linesOf(now), linesOf(field)];
+  const same = (a: readonly string[], b: readonly string[]) => a.join("\n") === b.join("\n");
+  if (same(own, old)) return now;
+  if (same(here, old) || same(here, own)) return field;
+  const out = new Set(old.filter((line) => !own.includes(line)));
+  const kept = now.split("\n").filter((line) => !out.has(line.trim()));
+  return clean([...kept, ...own.filter((line) => !old.includes(line) && !here.includes(line))].join("\n"));
+}
+
+/** Plot's answers with the ones this crew gave, changed or took back since Plot sent them. */
+function mergedAnswers(was: Readonly<Record<string, unknown>>, now: readonly ChecklistAnswer[], field: readonly ChecklistAnswer[]): ChecklistAnswer[] {
+  const changed = field.filter((one) => one.selection !== was[one.id]);
+  const gone = new Set(Object.keys(was).filter((id) => !field.some((one) => one.id === id)));
+  const kept = now.filter((one) => !gone.has(one.id)).map((one) => changed.find((own) => own.id === one.id) ?? one);
+  return [...kept, ...changed.filter((one) => !kept.some((own) => own.id === one.id))];
+}
+
+const answersLine = (answers: readonly ChecklistAnswer[]): string =>
+  answers.map(({ label, selection }) => `${label}${/[?:]$/.test(label) ? "" : ":"} ${selection}`).join("; ");
 
 function evidenceNotes(value: IncomingFieldEvidence["notes"]): string {
   if (!Array.isArray(value)) return clean(value);
@@ -427,7 +455,18 @@ export function surveyEvidence(item: IncomingFieldEvidence, device?: Device): { 
   const prior = device?.fieldEvidence;
   const checklistValue = typeof item.checklist === "string" ? clean(item.checklist) || undefined : item.checklist;
   const summary = clean(item.checklistSummary);
-  const structured: FieldEvidence = {
+  const now = device ? itemText(device) : undefined;
+  const was = item.was;
+  const answers = was?.answers && now ? mergedAnswers(was.answers, now.checklistAnswers ?? [], parseChecklistAnswers(item.checklistAnswers) ?? []) : undefined;
+  const line = answers && (answers.length ? answersLine(answers) : undefined);
+  const structured: FieldEvidence = was && now && answers ? {
+    description: clean(item.description) || now.description,
+    notes: mergedNote(clean(was.notes), clean(now.notes), evidenceNotes(item.notes)) || undefined,
+    // The checklist line stays in its own words until an answer changes.
+    checklist: JSON.stringify(answers) === JSON.stringify(now.checklistAnswers ?? []) ? prior?.checklist : line,
+    checklistSummary: JSON.stringify(answers) === JSON.stringify(now.checklistAnswers ?? []) ? prior?.checklistSummary : undefined,
+    checklistAnswers: answers.length ? answers : undefined,
+  } : {
     // Plot sends a Device's Description as the item's notes (KAL-958), so a Device with no field evidence takes the
     // notes as its whole Description; it keeps its Description only when the item still carries it as `description`.
     description: clean(item.description) || prior?.description,
@@ -584,7 +623,7 @@ export function fieldSuggestions(
       // A suggestion only when the field changed what the Device says: its Description or its checklist. Words that
       // come back as Plot sent them are no change (KAL-958).
       const checklistOf = (evidence?: FieldEvidence) => JSON.stringify([evidence?.checklist ?? null, evidence?.checklistSummary ?? null, evidence?.checklistAnswers ?? null]);
-      const sent = Boolean(clean(item.description) || evidenceNotes(item.notes) || item.checklist || clean(item.checklistSummary) || parseChecklistAnswers(item.checklistAnswers));
+      const sent = Boolean(clean(item.description) || evidenceNotes(item.notes) || item.checklist || clean(item.checklistSummary) || parseChecklistAnswers(item.checklistAnswers) || item.was);
       if (sent && (newDescription !== (device.description ?? "") || checklistOf(structured) !== checklistOf(device.fieldEvidence))) {
         push({ kind: "description", deviceId: device.id, newDescription, evidence: structured, tag: device.name,
           words: `${device.name}'s field notes and description: "${device.description || "blank"}" to "${newDescription}"` });
