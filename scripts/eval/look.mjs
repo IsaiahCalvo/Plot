@@ -1,7 +1,6 @@
 // Look and motion: what the suite rules ask of every control, measured on the screen in light and dark.
-import { rest, share, sleep } from "./kit.mjs";
+import { openPanel, PANELS, railButton, rest, share, sleep } from "./kit.mjs";
 
-const PANELS = ["Pages", "Search text", "Layers", "Template", "Schedules", "Typicals", "Closets", "Links", "Keynotes", "Annotations"];
 const RULE_TIMES = [0, 80, 100, 120, 150, 200, 300];
 
 const contrast = (page, where) => page.evaluate((at) => {
@@ -164,7 +163,8 @@ async function smallLaptop(bench, check) {
     await read("New / Import");
     await w.open();
     await read("Job");
-    for (const name of ["Menu", ...PANELS, "Toolbars", "View", "Share or export", "Keyboard shortcuts"]) {
+    for (const name of PANELS) { await openPanel(page, name); await sleep(350); await read(name); await railButton(page, name).click(); await w.calm(); }
+    for (const name of ["Menu", "Toolbars", "View", "Share or export", "Keyboard shortcuts"]) {
       const button = page.getByRole("button", { name, exact: true }).first();
       if (!(await button.count())) continue;
       await button.click();
@@ -192,12 +192,11 @@ async function modes(bench, check, light) {
   await w.open();
   await read("Job");
   await w.calm();
-  const rail = await page.locator(".rail-btn[aria-label]").evaluateAll((list) => list.filter((e) => e.getClientRects().length).map((e) => e.getAttribute("aria-label")));
   const spots = () => page.locator(".rail-btn[aria-label]").evaluateAll((list) => list.filter((e) => e.getClientRects().length).map((e) => { const r = e.getBoundingClientRect(); return `${e.getAttribute("aria-label")} ${Math.round(r.x)},${Math.round(r.y)}`; }));
   const before = await spots(), moved = [];
   let opened = 0;
-  for (const name of PANELS.filter((one) => rail.includes(one))) {
-    await page.locator(`.rail-btn[aria-label="${name}"]`).click();
+  for (const name of PANELS) {
+    await openPanel(page, name);
     await sleep(500);
     opened += 1;
     await read(name);
@@ -205,7 +204,7 @@ async function modes(bench, check, light) {
     // Only History moves, to the right end of the open panel (the suite rules).
     const jumped = now.filter((spot) => !before.includes(spot) && !/^(History|View|Full screen|Hide|Show)/.test(spot));
     if (jumped.length) moved.push(`${name}: ${jumped.join(", ")}`);
-    await page.locator(`.rail-btn[aria-label="${name}"]`).click();
+    await railButton(page, name).click();
     await sleep(300);
   }
   await check("Look", `Words are easy to read (${mode})`, () => share(ink.all, ink.wrong));

@@ -3164,7 +3164,7 @@ async function downloadHomeDocuments(paths: readonly string[]): Promise<void> {
       downloadBytes(bytes, `${name.replace(/[<>:"/\\|?*]/g, "-").trim() || "Plot"}.pdf`, "application/pdf");
       done += 1;
     }
-    sayNow(done === 1 ? "Downloaded the PDF" : `Downloaded ${done} PDFs`);
+    sayNow(done === 1 ? "Exported the PDF" : `Exported ${done} PDFs`);
   } catch (error) {
     sayNow(error instanceof Error ? `Plot couldn't make the PDF: ${error.message}` : "Plot couldn't make the PDF. Try again.", "error");
   } finally {
@@ -4386,7 +4386,7 @@ function openTabMenu(path: string, at: { x: number; y: number }, byPointer: bool
     { kind: "item", id: "tab-close-others", label: "Close other tabs", off: openTabs().length < 2, run: () => void closeJobTabs("others", path) },
     { kind: "item", id: "tab-close-all", label: "Close all tabs", run: () => void closeJobTabs("all", path) },
     { kind: "rule" },
-    { kind: "item", id: "tab-download", label: "Download", run: () => void downloadJobTab(path) },
+    { kind: "item", id: "tab-download", label: "Export PDF", run: () => void downloadJobTab(path) },
     { kind: "item", id: "tab-rename", label: "Rename document", off: here ? blocksEdits() : !state.plots.some((plot) => plot.path === path && !plot.damage), run: () => void renameJobTab(path) },
   ], byPointer);
 }
@@ -4793,7 +4793,7 @@ function setStatus(
   if (state.status && (toastAction !== null || toastWorthy(state.status, state.statusKind))) {
     markSlotDirty("toast");
     // Home has no slot for it: Survey's toast at the bottom, with its action (KAL-907 round 5, P14).
-    // One key: a job's next words ("Making…", then "Downloaded") take the first ones' place.
+    // One key: a job's next words ("Making…", then "Exported") take the first ones' place.
     if (!state.document) showHomeToast({ text: state.status, kind, action, ms: durationMs }, "status");
   }
   if (statusClearTimer !== undefined) {

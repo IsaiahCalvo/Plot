@@ -35,7 +35,7 @@ try {
   await openSheetTab(page, pick.p.id);
   await page.keyboard.press("Escape");
   await page.waitForTimeout(600);
-  if (!(await page.locator("[data-closets-pane]").isVisible().catch(() => false))) await page.click('[data-left-panel="closets"]');
+  if (!(await page.locator("[data-closets-pane]").isVisible().catch(() => false))) await page.click('.icon-rail [data-left-panel="closets"]');
   await page.waitForSelector("[data-closets-pane]");
   console.log("spot buttons:", await page.locator("[data-cl-spot]").evaluateAll((els) => els.map((el) => `${el.dataset.clSpot} ${el.dataset.clRiser ?? ""} ${el.textContent}`)));
   await page.screenshot({ path: path.join(outDir, "pane.png") });

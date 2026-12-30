@@ -27,7 +27,7 @@ async function open(page) {
 }
 
 async function linksPane(page) {
-  if (!(await page.locator('[data-left-panel="links"][aria-pressed="true"]').count())) await page.click('[data-left-panel="links"]');
+  if (!(await page.locator('[data-left-panel="links"][aria-pressed="true"]').count())) await page.locator('[data-left-panel="links"]').first().evaluate((el) => el.click());
   await page.waitForTimeout(300);
 }
 

@@ -16,7 +16,7 @@ import { ROUND9_SURFACES } from "./control-sweep-round9.mjs";
 const LEFT_PANELS = ["sheets", "layers", "stencil", "schedules", "typicals", "closets", "links", "notes", "markups", "history"];
 
 export const openLeft = async (page, panel) => {
-  await page.click(`[data-left-panel="${panel}"]`);
+  await page.locator(`[data-left-panel="${panel}"]`).first().evaluate((el) => el.click());
   await page.waitForTimeout(400);
 };
 

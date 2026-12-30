@@ -32,7 +32,7 @@ const online = (over: Partial<SuiteJob> = {}, project = owner): LandingPlot => {
 
 describe("a file kept online is a row like any other", () => {
   it("has the shared menu, in the shared order", () => {
-    expect(words(docMenuHtml(online(), { canDelete: true, suite: { sharedIn: () => "" } }))).toEqual(["Open", "Details", "Rename", "Duplicate", "Copy", "Paste", "Add label", "Download", "Send to Survey", "Send to Walkthru", "Share", "Move to project", "Copy to project", "Lock document", "Make available offline", "Delete"]);
+    expect(words(docMenuHtml(online(), { canDelete: true, suite: { sharedIn: () => "" } }))).toEqual(["Open", "Details", "Rename", "Duplicate", "Copy", "Paste", "Add label", "Export PDF", "Send to Survey", "Send to Walkthru", "Invite people or copy link", "Move to project", "Copy to project", "Lock document", "Make available offline", "Delete"]);
   });
 
   it("shows its Blocks under the name, its picture, box and More", () => {

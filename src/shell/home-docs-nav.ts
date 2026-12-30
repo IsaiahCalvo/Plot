@@ -131,7 +131,7 @@ export function docsViewCounts(docs: readonly HomeDoc[] | null, projects: readon
 
 /** A shared view with nothing in it: Survey's words, and its way back to All files. */
 export function docsViewEmpty(view: DocsView): { title: string; note: string } | null {
-  if (view === "shared-by-me") return { title: "Nothing shared yet", note: "Documents in Kal Voe projects you own show here. To share one, open its More menu and choose Share." };
+  if (view === "shared-by-me") return { title: "Nothing shared yet", note: "Documents in Kal Voe projects you own show here. To share one, open its More menu and choose “Invite people or copy link…”." };
   if (view === "shared-with-me") return { title: "Nothing shared with you yet", note: "Documents in projects others share with you show here." };
   return null;
 }

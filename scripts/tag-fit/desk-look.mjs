@@ -24,7 +24,7 @@ await page.screenshot({ path: out });
 const size = () => page.evaluate(() => { const r = document.querySelector(".device-label.is-bubble"); return r ? Number(r.dataset.bubblePx) : null; });
 const before = await size();
 // The Bubbles pick in the Typicals pane.
-await page.locator('[data-left-panel="typicals"]').first().click().catch(() => {});
+await page.locator('[data-left-panel="typicals"]').first().evaluate((el) => el.click()).catch(() => {});
 await page.waitForTimeout(800);
 const pick = page.locator('[data-ty-tag-fit="regular"]');
 const found = await pick.count();

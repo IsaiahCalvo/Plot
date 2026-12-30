@@ -31,7 +31,7 @@ async function closePane(page) {
   const open = () => page.evaluate(() => document.querySelector("[data-open-pane]")?.getAttribute("data-open-pane") ?? "");
   const before = await open();
   for (let tries = 0; tries < 3 && (await open()); tries += 1) {
-    await page.click(`[data-left-panel="${await open()}"]`);
+    await page.locator(`[data-left-panel="${await open()}"]`).first().evaluate((el) => el.click());
     await page.waitForTimeout(400);
   }
   return { before, after: await open() };

@@ -196,7 +196,7 @@ describe("keys on the pages Plot draws, in the browser", () => {
     expect(await page.evaluate(() => document.querySelector<HTMLElement>("[data-desk]")?.dataset.tool)).toBe("select");
 
     // A Typical's parts: the commit pulled the keys back into the part he had left, so "Part 2" was typed into Part 1.
-    await page.locator('[data-left-panel="typicals"]').click();
+    await page.locator('[data-left-panel="typicals"]').first().evaluate((el) => (el as HTMLElement).click());
     await page.locator("[data-ty-open]").first().click();
     const part1 = page.locator('.left-panel input[aria-label="Part 1 description"]');
     const part2 = page.locator('.left-panel input[aria-label="Part 2 description"]');
@@ -238,7 +238,7 @@ describe("keys on the pages Plot draws, in the browser", () => {
       const active = (): Promise<string> => page.evaluate(() => document.activeElement?.getAttribute("aria-label") ?? document.activeElement?.tagName ?? "");
 
       // Enter saves a Typical's part and the keys stay in it: Undo there did nothing and said nothing.
-      await page.locator('[data-left-panel="typicals"]').click();
+      await page.locator('[data-left-panel="typicals"]').first().evaluate((el) => (el as HTMLElement).click());
       await page.locator("[data-ty-open]").first().click();
       const part = page.locator('.left-panel input[aria-label="Part 2 description"]');
       await part.waitFor();
@@ -275,7 +275,7 @@ describe("keys on the pages Plot draws, in the browser", () => {
   it("Esc in a Closets field puts back what it held and gives the desk the keys", async () => {
     const page = await open();
     await openSheet(page, "B1");
-    await page.locator('[data-left-panel="closets"]').click();
+    await page.locator('.icon-rail [data-left-panel="closets"]').click();
     const floor = page.locator('[data-closets-pane] input[aria-label="Floor"]').first();
     await floor.waitFor();
     const was = await floor.inputValue();
@@ -301,7 +301,7 @@ describe("keys on the pages Plot draws, in the browser", () => {
   it("Change the job's heights, pressed inside a Typical, shows the heights", async () => {
     const page = await open();
     await openSheet(page, "B1");
-    await page.locator('[data-left-panel="typicals"]').click();
+    await page.locator('[data-left-panel="typicals"]').first().evaluate((el) => (el as HTMLElement).click());
     await page.locator("[data-ty-open]").first().click();
     const button = page.locator(".left-panel [data-ty-heights-open]");
     await button.waitFor();
@@ -320,7 +320,7 @@ describe("keys on the pages Plot draws, in the browser", () => {
   it("Show on plan, pressed with Enter, gives the plan the keys while the closet tag rides the pointer", async () => {
     const page = await open();
     await openSheet(page, "B1");
-    await page.locator('[data-left-panel="closets"]').click();
+    await page.locator('.icon-rail [data-left-panel="closets"]').click();
     await page.locator(".left-panel:visible [data-cl-add]").click();
     const show = page.locator(".left-panel:visible [data-cl-spot]", { hasText: "Show on plan" }).last();
     await show.waitFor();
@@ -338,7 +338,7 @@ describe("keys on the pages Plot draws, in the browser", () => {
   it("with the keys alone: Add closet lands on the new closet's name, and Enter sets its tag on the plan", async () => {
     const page = await open();
     await openSheet(page, "B1");
-    await page.locator('[data-left-panel="closets"]').click();
+    await page.locator('.icon-rail [data-left-panel="closets"]').click();
     const add = page.locator(".left-panel:visible [data-cl-add]");
     await add.waitFor();
     const cards = await page.locator(".left-panel:visible .clo-card").count();
@@ -366,7 +366,7 @@ describe("keys on the pages Plot draws, in the browser", () => {
   it("Tab walks the whole Closets panel: it reaches Show on plan and Add closet, and never sticks", async () => {
     const page = await open();
     await openSheet(page, "B1");
-    await page.locator('[data-left-panel="closets"]').click();
+    await page.locator('.icon-rail [data-left-panel="closets"]').click();
     const name = page.locator('.left-panel:visible input[data-cl-field="name"]').first();
     await name.waitFor();
     await name.focus();
@@ -429,7 +429,7 @@ describe("keys on the pages Plot draws, in the browser", () => {
     const mark = (await page.locator("[data-desk]:not(.sp-desk) .device-layer .device-mark").first().boundingBox())!;
     await page.mouse.click(mark.x + mark.width / 2, mark.y + mark.height / 2);
     await page.waitForSelector(".device-mark.is-selected");
-    await page.locator('[data-left-panel="closets"]').click();
+    await page.locator('.icon-rail [data-left-panel="closets"]').click();
     await page.locator(".left-panel:visible [data-cl-add]").click();
     await page.locator(".left-panel:visible [data-cl-spot]", { hasText: "Show on plan" }).last().click();
     await page.waitForFunction(() => /Placing/.test(document.body.textContent ?? ""));
@@ -529,7 +529,7 @@ describe("keys on the pages Plot draws, in the browser", () => {
     await openSheet(page, "B1");
     await page.locator("[data-desk]:not(.sp-desk) [data-viewport]").dblclick({ position: { x: 30, y: 30 } });
     await page.waitForFunction(() => document.querySelector<HTMLElement>("[data-desk]")?.dataset.focus === "viewport");
-    await page.locator('[data-left-panel="stencil"]').click();
+    await page.locator('.icon-rail [data-left-panel="stencil"]').click();
     await page.locator('.left-panel [data-block-id="block-cr"]:visible').click();
     await page.waitForSelector("[data-place-done]");
     const box = (await page.locator("[data-desk]:not(.sp-desk) [data-viewport]").boundingBox())!;
@@ -560,7 +560,7 @@ describe("keys on the pages Plot draws, in the browser", () => {
     await page.waitForFunction(() => !document.querySelector("[data-place-done]"), undefined, { timeout: 5000 });
     expect(await page.locator('.left-panel [data-block-id="block-cr"]:visible').count()).toBe(1);
     // The closet tag: the hint names the right-click, and it cancels.
-    await page.locator('[data-left-panel="closets"]').click();
+    await page.locator('.icon-rail [data-left-panel="closets"]').click();
     await page.locator(".left-panel:visible [data-cl-add]").click();
     await page.locator(".left-panel:visible [data-cl-spot]").last().click();
     await page.waitForSelector("[data-closet-insert-hint]");

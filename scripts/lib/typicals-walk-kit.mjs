@@ -47,7 +47,7 @@ export async function pickDevice(page, tag) {
 /** Open a left rail pane, whether or not it is already open. */
 export async function openPane(page, pane) {
   const open = await page.locator(`[data-left-panel="${pane}"][aria-pressed="true"]`).count();
-  if (!open) await page.click(`[data-left-panel="${pane}"]`);
+  if (!open) await page.locator(`[data-left-panel="${pane}"]`).first().evaluate((el) => el.click());
   await page.waitForTimeout(300);
 }
 

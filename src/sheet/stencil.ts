@@ -11,6 +11,7 @@ import { clientToViewportWorldInches, liveViewportCam } from "./viewport-camera.
 import { blockArtSvg } from "./block-art.ts";
 import { icon } from "../shell/icons.ts";
 import { applyLibraryFilter, libraryView, renderLibraryPaneHtml, stencilTabsHtml } from "./library-panel.ts";
+import { paneTabsHtml } from "../shell/pane-families.ts";
 import { bindLibrary } from "./library-bind.ts";
 import { leaveSearch } from "./library-place.ts";
 import { blockHaystack, hayMatches, queryWords, searchHost } from "./block-search.ts";
@@ -101,8 +102,8 @@ export function renderStencilHtml(input: {
     })
     .join("");
   return `
-    <aside class="rail rail-left" data-stencil data-stencil-view="${libraryView.tab}" aria-label="Template">
-      <div class="panel-head stencil-head"><h2 class="sr-only">Template</h2>${stencilTabsHtml()}<span class="grow"></span>${paneCloseHtml()}</div>
+    <aside class="rail rail-left" data-stencil data-stencil-view="${libraryView.tab}" aria-label="Blocks">
+      <div class="panel-head stencil-head"><h2 class="sr-only">Blocks</h2>${paneTabsHtml("stencil", stencilTabsHtml())}<span class="grow"></span>${paneCloseHtml()}</div>
       ${renderLibraryPaneHtml()}
       <div class="search-row">
         <label class="search p-search">${icon("search", 14)}<span class="sr-only">Search Blocks</span>

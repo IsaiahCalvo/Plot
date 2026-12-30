@@ -167,7 +167,7 @@ async function draftAndPaperLook() {
   await page.keyboard.press("Enter");
   await wait(600);
   check((await paper.inputValue()).includes("{sheet:legend}"), "Enter on the paper inserts {sheet:legend}");
-  await page.locator("[data-left-panel=\"notes\"]").first().focus().catch(() => {});
+  await page.locator(".icon-rail [data-left-panel=\"notes\"]").first().focus().catch(() => {});
   await wait(800);
   const texts = await waitForJobs(page, (all) => (sheetOf(all[SCHOOL], "B1").notes?.notes ?? []).some((note) => note.text.includes("{sheet:legend}")));
   check((sheetOf(texts[SCHOOL], "B1").notes?.notes ?? []).some((note) => note.text === "See {sheet:riser} for the riser.{sheet:wall:MDF}" || note.text.startsWith("See {sheet:riser} for the riser.")), "the picked notes are saved");

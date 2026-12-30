@@ -99,7 +99,7 @@ export async function checkPlanLockMenus(ctx, page, file) {
 export async function checkStray(ctx, page, file) {
   const start = readJob(file);
   const strayAtStart = devicesOutside(start).includes("WAP-1-03");
-  await page.click('[data-left-panel="markups"]');
+  await page.locator('[data-left-panel="markups"]').first().evaluate((el) => el.click());
   await page.waitForTimeout(300);
   const warning = await page.textContent("[data-strays]").catch(() => "");
   await ctx.shot(page, "markups-stray-warning");
@@ -112,7 +112,7 @@ export async function checkStray(ctx, page, file) {
   await page.keyboard.press("Control+z");
   const undone = await waitForJob(file, (j) => devicesOutside(j).includes("WAP-1-03"));
   ctx.report("stray-pull-undo", devicesOutside(undone).includes("WAP-1-03"));
-  await page.click('[data-left-panel="markups"]');
+  await page.locator('[data-left-panel="markups"]').first().evaluate((el) => el.click());
 }
 
 /**

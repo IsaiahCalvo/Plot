@@ -52,7 +52,7 @@ export const DONE_CHECKS_2 = [
     control: "Done on a Typical's terminal editor",
     expected: "closes the editor and leaves the Typical as it was",
     run: async (page) => {
-      await page.click('[data-left-panel="typicals"]');
+      await page.locator('[data-left-panel="typicals"]').first().evaluate((el) => el.click());
       await wait(page, 400);
       await page.locator("[data-left-panel-host] [data-ty-open]").first().click();
       await wait(page, 700);

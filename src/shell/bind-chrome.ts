@@ -6,7 +6,7 @@ import { camera, cameraApi, fillSlot, historyFacts, placeBars, placePanes, repai
 import { applyBreakpointClasses, isPhoneWindow, windowBreakpoint, type BreakpointName } from "./layout.ts";
 import { fitRail } from "./rail-fit.ts";
 import { propsBodyShown, propsFold, toggleProps } from "./props-fold.ts";
-import { BARS_SIZES, barsNow, barsSize, bottomBarsInset, setBarsRoom, syncBarsButton, toggleBarsCompact } from "./bottom-bars.ts";
+import { BARS_SIZES, barsNow, barsSize, pageBarsInset, setBarsRoom, syncBarsButton, toggleBarsCompact } from "./bottom-bars.ts";
 import { glideRailFoot, installToolbarsCard, syncToolbarsCard } from "./rail-foot.ts";
 import {
   chromeState,
@@ -23,6 +23,7 @@ import { refreshStatusStrip } from "./status-strip.ts";
 import { placeFlyouts } from "./flyouts.ts";
 import { watchLightMenu } from "./menu-away.ts";
 import { openPaneList, phoneLayerPane } from "./left-panel.ts";
+import { syncRailSeats } from "./pane-families.ts";
 import { seatLeftPanels } from "./left-seat.ts";
 import { focusDeskForKeys } from "./tab-start.ts";
 import { untilHeActs } from "./keep-keys.ts";
@@ -188,6 +189,21 @@ function onChromeClick(event: MouseEvent): void {
 
   if (hit("[data-left-close]")) {
     closeLeftPane();
+    return;
+  }
+
+  // A tab in a shared panel's head goes to its panel and never shuts it (pane-families.ts).
+  const paneTab = hit("[data-pane-tab]");
+  if (paneTab) {
+    const to = paneTab.dataset.leftPanel as LeftPane;
+    // The Blocks panel is on its other tab, or he asked for that one: set it before the panel shows, so it opens at its own width.
+    if (to === "stencil") document.querySelector<HTMLElement>(`[data-stencil-tab="${paneTab.dataset.paneTab === "libraries" ? "libraries" : "blocks"}"]`)?.click();
+    openLeftPanel(to);
+    applyChromeState();
+    // The tab he pressed went with its panel: the keys go to the same tab in the one that came, or to the Blocks panel's search, as its own tabs do.
+    const search = paneTab.dataset.paneTab === "libraries" ? "[data-library-search]" : "[data-stencil-search]";
+    const fine = !window.matchMedia?.("(pointer: coarse)").matches;
+    document.querySelector<HTMLElement>(to === "stencil" && fine ? search : `[data-left-pane="${to}"] :is([data-pane-tab][aria-pressed="true"], [data-stencil-tab][aria-selected="true"])`)?.focus({ preventScroll: true });
     return;
   }
 
@@ -538,7 +554,7 @@ function landKeysInPane(pane: LeftPane, tries: number, held = 0, token = untilHe
     const elsewhere = active instanceof HTMLElement && active !== document.body && !active.matches("[data-desk]") && !active.closest("[data-left-panel-host]") && active.getClientRects().length > 0;
     if (elsewhere) return;
     const first = [...(host?.querySelectorAll<HTMLElement>("input, select, textarea, button, summary, [tabindex]") ?? [])].find(
-      (el) => !(el as HTMLButtonElement).disabled && el.tabIndex >= 0 && el.getClientRects().length > 0 && !el.matches(".pane-close, [data-pane-close], .panel-resize"),
+      (el) => !(el as HTMLButtonElement).disabled && el.tabIndex >= 0 && el.getClientRects().length > 0 && !el.matches(".pane-close, [data-pane-close], [data-pane-tab], .panel-resize"),
     );
     // A panel builds its list a few frames after it opens, later on a slow machine.
     if (first) first.focus({ preventScroll: true });
@@ -787,6 +803,7 @@ export function applyChromeState(root: ParentNode = document): void {
   frame.querySelectorAll<HTMLElement>("[data-left-pane]").forEach((pane) => {
     pane.hidden = pane.dataset.leftPane !== state.leftPanel;
   });
+  syncRailSeats(frame);
   frame.querySelectorAll<HTMLElement>("[data-left-panel]").forEach((button) => {
     button.setAttribute("aria-pressed", String(button.dataset.leftPanel === state.leftPanel));
   });
@@ -824,7 +841,9 @@ export function applyChromeState(root: ParentNode = document): void {
   placeFlyouts(frame);
 
   mirrorForwardedDisabled(frame);
+  slideComing = turning && !reducedMotion();
   publishDeskInset(frame, breakpoint, leftShown);
+  slideComing = false;
   refreshZoomReadout(frame);
   refreshStatusStrip(frame);
   animateCommandLine(frame);
@@ -849,6 +868,9 @@ export function applyChromeState(root: ParentNode = document): void {
 
 let buildingPane = false;
 
+/** The left panel's slide starts as this task ends and fits the dock itself (holdBarsForPanelSlide): fitting it here too was a tenth of a second on a slow laptop. */
+let slideComing = false;
+
 /**
  * How much of the canvas a floating surface stands on, so Fit sheet puts the
  * paper where he can see it: above the dock on the desk, beside an overlaid
@@ -864,7 +886,7 @@ function publishDeskInset(frame: HTMLElement, breakpoint: BreakpointName, leftSh
   syncBarsSize(frame);
   void leftShown;
   // The tool bar and the strip beside it stand this tall above the bottom (bottom-bars.ts).
-  const bottom = breakpoint === "phone" ? phoneDrawerHeight(frame) : bottomBarsInset();
+  const bottom = breakpoint === "phone" ? phoneDrawerHeight(frame) : pageBarsInset(window.innerWidth);
   // The strip under the Sheet tabs (Viewport, Title block) ends 26 px lower than Fit sheet's top margin.
   const down = breakpoint === "phone" ? 0 : 26;
   const reading = `${left},${right},${bottom},0,${down}`;
@@ -1097,7 +1119,7 @@ function watchStripWidth(frame: HTMLElement): void {
   // A paint can bring the dock back unfolded, and it is as wide as all its tools until the next frame: the bar
   // was placed for that width and stood 91px to the left until something else moved it (KAL-1001).
   const dock = strip && barsNow() !== "large" ? frame.querySelector("[data-dock]") : null;
-  if (dock && !dock.classList.contains("is-fold") && !frame.matches(".is-props-gliding, .is-left-sliding")) fitDockNow();
+  if (dock && !slideComing && !dock.classList.contains("is-fold") && !frame.matches(".is-props-gliding, .is-left-sliding")) fitDockNow();
   writeBars = write;
   placeBars.provide(() => writeBars?.());
   // The same bars in the same window, from a paint that opened or shut nothing: the watcher below sees a strip or a bar
