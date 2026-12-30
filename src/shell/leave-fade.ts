@@ -17,7 +17,7 @@ import { ghostOf, identity, reducedMotion } from "./dialog-fade.ts";
 // The selection bar and Find too: they vanished on every pick and press on the canvas, and on Esc (KAL-864).
 // A table's column filter menu and its Find and Replace box too: they came in on the menu time and went in one frame.
 // The file banner too (save-banner.ts), on the toast's exit time (save-guard.css).
-const LEAVERS = ".rw-backdrop, .pp-more-pop, .popover, .canvas-menu, .schedule-dock, .toast, .toast-stack, .selection-bar, .find-pop, .sc-filter-menu, .sc-find-box, .save-banner, .view-card, .view-flyout, .marks-hidden-chip, .text-align-card";
+const LEAVERS = ".rw-backdrop, .pp-more-pop, .popover, .canvas-menu, .schedule-dock, .toast, .toast-stack, .selection-bar, .find-pop, .sc-filter-menu, .sc-find-box, .save-banner, .pm-card, .save-details, .view-card, .view-flyout, .marks-hidden-chip, .text-align-card";
 
 /** Things that rise into place when they first come, and are not menus: the Schedule dock. */
 const RISERS = ".schedule-dock";
@@ -120,6 +120,10 @@ function onMutations(records: MutationRecord[]): void {
     if (!(record.target as Node).isConnected) continue;
     for (const node of record.removedNodes) {
       if (!(node instanceof Element) || node.isConnected || node.classList.contains("is-leaving-pop") || node.hasAttribute("hidden")) continue;
+      // The save dot is drawn again as its card shuts, card and all: the copy fades under the new dot.
+      const card = node.matches(".save-state") ? node.querySelector(".save-details") : null;
+      const dot = card && (record.target as Element).querySelector(".save-state");
+      if (card && dot) leave(card, dot, null);
       if (!node.matches(LEAVERS) || (record.target as Element).closest?.("[hidden]")) continue;
       leave(node, record.target, record.nextSibling);
     }

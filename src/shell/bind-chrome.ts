@@ -215,6 +215,8 @@ function onChromeClick(event: MouseEvent): void {
     const name = flyout.dataset.flyout as FlyoutName | undefined;
     setChromeState({ flyout: chromeState().flyout === name ? null : (name ?? null) });
     applyChromeState();
+    // Opened with keys: they go on from the card's first switch. The menus do this themselves.
+    if (name === "bars" && (event as MouseEvent).detail === 0) document.querySelector<HTMLElement>("[data-toolbars-card]:not([hidden]) button:not([hidden])")?.focus({ preventScroll: true });
     return;
   }
 

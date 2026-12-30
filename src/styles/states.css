@@ -532,6 +532,30 @@ body > .sheet-drag-ghost .sl-row {
     outline: 1px solid CanvasText;
   }
 
+  /* Switches lost their track and knob with their fills: a line round the track, filled while on (Survey's contrastTheme.css). */
+  :is(.toolbars-knob, .view-knob, .settings-switch-track) {
+    background: Canvas !important;
+    box-shadow: none !important;
+    outline: 1px solid CanvasText;
+  }
+
+  [aria-checked="true"] > :is(.toolbars-knob, .view-knob, .settings-switch-track) {
+    background: Highlight !important;
+  }
+
+  :is(.toolbars-knob, .view-knob, .settings-switch-track)::after {
+    background: CanvasText !important;
+  }
+
+  [aria-checked="true"] > :is(.toolbars-knob, .view-knob, .settings-switch-track)::after {
+    background: HighlightText !important;
+  }
+
+  /* The save dot is known by its color. */
+  .save-dot {
+    forced-color-adjust: none;
+  }
+
   /* The slider's track is a background too. */
   input[type="range"] {
     forced-color-adjust: none;

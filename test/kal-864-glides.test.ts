@@ -97,7 +97,7 @@ describe("exit times", () => {
   it("leave on the shared exit tokens, on ease in", () => {
     const panels = css("panels");
     expect(panels).toContain("animation: plot-pop-out var(--motion-menu-exit) var(--ease-in) forwards !important;");
-    expect(panels).toMatch(/\.toast\.is-leaving-pop,\s*\.toast-stack\.is-leaving-pop \{\s*animation: plot-pop-out var\(--motion-toast-exit\) var\(--ease-in\) forwards !important;/);
+    expect(panels).toMatch(/\.toast\.is-leaving-pop,\s*\.toast-stack\.is-leaving-pop \{\s*animation: plot-toast-out var\(--motion-toast-exit\) var\(--ease-in\) forwards !important;/);
     expect(panels).toContain("animation: plot-overlay-out var(--motion-dialog-exit) var(--ease-in) forwards !important;");
     expect(css("workflow")).not.toContain("75ms ease-in-out");
     const desk = readFileSync("src/sheet/desk.ts", "utf8");

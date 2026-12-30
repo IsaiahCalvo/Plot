@@ -1,5 +1,5 @@
 // Keys alone, a small window, and the words on the screen.
-import { share, sleep } from "./kit.mjs";
+import { rest, share, sleep } from "./kit.mjs";
 
 const stop = (page) => page.evaluate(() => {
   const e = document.activeElement;
@@ -32,6 +32,25 @@ export async function keys(bench, check) {
   const stops = await walk(page);
   await w.open();
   stops.push(...await walk(page));
+  // What a button opens takes the keys, and gives them back to that button as it shuts.
+  const lost = [];
+  let tried = 0;
+  for (const name of ["Share or export", "Menu", "Toolbars", "Keyboard shortcuts", "Account menu", "Views", "All 21 Pages", "Shapes tools", "Text tools", "Snap settings", "View", "Issue Revision 1"]) {
+    const opener = page.getByRole("button", { name, exact: true }).first();
+    if (!(await opener.count())) continue;
+    tried += 1;
+    await opener.focus();
+    await page.keyboard.press("Enter");
+    await sleep(350);
+    const inside = await page.waitForFunction(() => Boolean(document.activeElement?.closest("[role=dialog],[role=menu],[role=listbox],.popover,.dialog,.canvas-menu,.view-card")), null, { timeout: 2000 }).then(() => true, () => false);
+    if (!inside) lost.push(`${name}: the keys stay outside`);
+    await page.keyboard.press("Escape");
+    await sleep(300);
+    const at = await page.evaluate(() => document.activeElement?.getAttribute("aria-label") || document.activeElement?.innerText?.trim() || document.activeElement?.tagName);
+    if (at !== name) lost.push(`${name}: goes to ${String(at).slice(0, 30)}`);
+    await w.calm();
+  }
+  await check("Keys", "A menu takes the keys and gives them back", () => share(tried * 2, lost));
   await check("Keys", "Each stop shows a ring", () => share(stops.length, stops.filter((s) => !s.ringed).map((s) => s.name || s.tag)));
   await check("Keys", "Each stop has a name to read out", () => share(stops.length, stops.filter((s) => !s.name).map((s) => s.tag)));
   await check("Keys", "Each stop is on the screen", () => share(stops.length, stops.filter((s) => s.off).map((s) => s.name || s.tag)));
@@ -50,6 +69,7 @@ async function press(w, where, start, out) {
     const there = await page.evaluate((want) => { const e = [...document.querySelectorAll("button")].find((b) => b.getClientRects().length && !b.disabled && (b.getAttribute("aria-label") || b.innerText).trim().replace(/\s+/g, " ") === want); e?.click(); return Boolean(e); }, name);
     if (!there) continue;
     await sleep(250);
+    await rest(page);
     const bad = await page.evaluate(() => {
       const found = [];
       let windows = 0;

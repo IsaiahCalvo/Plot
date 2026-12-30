@@ -4,11 +4,13 @@ import { writeFileSync } from "node:fs";
 import { bench } from "./kit.mjs";
 import { keys, windows } from "./keys.mjs";
 import { look } from "./look.mjs";
+import { motion } from "./motion.mjs";
 import { odd } from "./odd.mjs";
+import { plan } from "./plan.mjs";
 import { speed } from "./speed.mjs";
 import { drawing, filesIn, filesOut } from "./works.mjs";
 
-const AREAS = { "files-in": filesIn, "files-out": filesOut, drawing, keys, windows, odd, look, speed };
+const AREAS = { "files-in": filesIn, "files-out": filesOut, drawing, plan, keys, windows, odd, look, motion, speed };
 const wanted = process.argv.slice(2);
 const b = await bench(process.env.SITE ?? "dist-site");
 const rows = [];
@@ -23,8 +25,10 @@ const area = async (name) => {
   if (wanted.length && !wanted.includes(name)) return;
   try { await AREAS[name](b, check); } catch (error) { rows.push({ area: name, name: "The area ran to its end", score: 0, note: error.message.split("\n")[0], ms: 0 }); }
 };
-// Speed runs alone, after the rest: other windows at work would slow it down.
-await Promise.all(Object.keys(AREAS).filter((name) => name !== "speed").map(area));
+// What is timed runs after the rest, and speed quite alone: other windows at work would slow it down.
+const TIMED = ["motion", "plan"];
+await Promise.all(Object.keys(AREAS).filter((name) => name !== "speed" && !TIMED.includes(name)).map(area));
+for (const name of TIMED) await area(name);
 await area("speed");
 await b.shut();
 for (const area of new Set(rows.map((row) => row.area))) {

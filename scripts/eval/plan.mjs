@@ -1,0 +1,112 @@
+// The plan inside its Viewport, and the marks that lie over it.
+import { share, sleep } from "./kit.mjs";
+
+const box = (page, at) => page.evaluate((sel) => { const e = [...document.querySelectorAll(sel)].find((x) => x.getClientRects().length); if (!e) return null; const r = e.getBoundingClientRect(); return { x: r.x, y: r.y, w: r.width, h: r.height }; }, at);
+/** The Devices: the sample has one near each edge of its plan, and a fit takes them in with the walls, as AutoCAD's extents do. The sheet the plan came on has blank margins a fit rightly leaves out. */
+const drawn = (page) => page.evaluate(() => {
+  const all = [...document.querySelectorAll(".viewport-world .device-mark")].map((e) => e.getBoundingClientRect()).filter((r) => r.width > 1 && r.height > 1);
+  const x = Math.min(...all.map((r) => r.left)), y = Math.min(...all.map((r) => r.top));
+  return { x, y, w: Math.max(...all.map((r) => r.right)) - x, h: Math.max(...all.map((r) => r.bottom)) - y };
+});
+const near = (a, b, by = 1.5) => Boolean(a && b) && ["x", "y", "w", "h"].every((k) => Math.abs(a[k] - b[k]) <= by);
+const mid = (b) => [b.x + b.w / 2, b.y + b.h / 2];
+const FRAME = ".viewport-hit", PLAN = "canvas.underlay-graphic", PAPER = ".paper";
+
+export async function plan(bench, check) {
+  const w = await bench.window();
+  const { page } = w;
+  const go = async () => {
+    await w.open();
+    await page.locator('.sheet-tab:has-text("B01")').click();
+    await sleep(1200);
+  };
+  const enter = async () => { const f = await box(page, FRAME); await page.mouse.dblclick(...mid(f)); await sleep(500); return f; };
+  const inside = () => page.evaluate(() => Boolean(document.querySelector(".viewport-hit.is-live")));
+  const wheel = async (by, times) => { await page.keyboard.down("Control"); for (let i = 0; i < times; i += 1) { await page.mouse.wheel(0, by); await sleep(40); } await page.keyboard.up("Control"); };
+  await go();
+
+  await check("Plan", "Zoom in a Viewport moves the plan, not the page", async () => {
+    const frame = await enter(), paper = await box(page, PAPER), before = await box(page, PLAN);
+    if (!(await inside())) return { score: 0, note: "a double-click did not go in" };
+    await page.mouse.move(...mid(frame));
+    await wheel(-120, 4);
+    await sleep(500);
+    const after = await box(page, PLAN);
+    return share(2, [!(after.w > before.w * 1.1) && "the plan did not grow", !near(paper, await box(page, PAPER)) && "the page moved"].filter(Boolean));
+  });
+  await check("Plan", "Zooming far out does not snap back", async () => {
+    await page.mouse.move(...mid(await box(page, FRAME)));
+    await wheel(120, 14);
+    await sleep(250);
+    const at = await box(page, PLAN);
+    await sleep(1500);
+    const later = await box(page, PLAN), frame = await box(page, FRAME);
+    return share(2, [!near(at, later) && "it moved by itself", !(at.w < frame.w * 0.8) && `it stopped at ${Math.round(at.w)} of ${Math.round(frame.w)}`].filter(Boolean));
+  });
+  await check("Plan", "Ctrl+0 in a Viewport fits and centers the plan", async () => {
+    const wrong = [];
+    for (const from of ["out", "in"]) {
+      const frame = await box(page, FRAME);
+      await page.mouse.move(frame.x + frame.w * 0.3, frame.y + frame.h * 0.3);
+      await wheel(from === "out" ? 120 : -120, 6);
+      await sleep(200);
+      await page.keyboard.press("Control+0");
+      await sleep(900);
+      const got = await drawn(page), [px, py] = mid(got), [fx, fy] = mid(frame);
+      const fill = Math.max(got.w / frame.w, got.h / frame.h);
+      if (Math.hypot(px - fx, py - fy) > 4) wrong.push(`from zoomed ${from}: ${Math.round(px - fx)}, ${Math.round(py - fy)} off center`);
+      if (fill > 1.01 || fill < 0.85) wrong.push(`from zoomed ${from}: fills ${Math.round(fill * 100)}%`);
+    }
+    return share(4, wrong);
+  });
+  await check("Plan", "Escape leaves the Viewport and the plan stays put", async () => {
+    const before = await box(page, PLAN);
+    await page.keyboard.press("Escape");
+    await sleep(600);
+    return share(2, [(await inside()) && "still in", !near(before, await box(page, PLAN)) && "the plan moved"].filter(Boolean));
+  });
+  await check("Plan", "Ctrl+0 on the page shows the whole page, centered", async () => {
+    await page.mouse.move(600, 500);
+    await wheel(-120, 6);
+    await page.keyboard.press("Control+0");
+    await sleep(900);
+    const paper = await box(page, PAPER), desk = await box(page, "[data-desk]");
+    const [px] = mid(paper), [dx] = mid(desk);
+    return share(2, [(paper.x < desk.x - 1 || paper.x + paper.w > desk.x + desk.w + 1) && "it is cut", Math.abs(px - dx) > 12 && `${Math.round(px - dx)} off center`].filter(Boolean));
+  });
+  await check("Plan", "The highlighter leaves the lines under it dark", async () => {
+    await go();
+    const f = await box(page, FRAME);
+    // The darkest spot on the row it will cross, before and after.
+    const y = f.y + f.h * 0.72, x0 = f.x + f.w * 0.12, x1 = f.x + f.w * 0.5;
+    const clip = { x: Math.round(x0 + 20), y: Math.round(y - 2), width: Math.round(x1 - x0 - 40), height: 4 };
+    const read = async () => page.evaluate(async (src) => {
+      const img = new Image(); img.src = src; await img.decode();
+      const c = document.createElement("canvas"); c.width = img.width; c.height = img.height;
+      const g = c.getContext("2d"); g.drawImage(img, 0, 0);
+      const d = g.getImageData(0, 0, c.width, c.height).data;
+      const px = []; for (let i = 0; i < d.length; i += 4) px.push([d[i], d[i + 1], d[i + 2]]);
+      return px;
+    }, `data:image/png;base64,${(await page.screenshot({ clip })).toString("base64")}`);
+    const before = await read();
+    await page.keyboard.press("Shift+H");
+    await sleep(200);
+    if (!(await page.evaluate(() => document.querySelector("[data-desk-tool=highlighter][aria-pressed=true],[data-desk-tool=highlight][aria-pressed=true]")))) {
+      await page.getByRole("button", { name: "Draw tools" }).click();
+      await sleep(200);
+      await page.locator("[role=menuitem],[role=menuitemradio],button", { hasText: /^Highlighter/ }).last().click();
+    }
+    await page.mouse.move(x0, y);
+    await page.mouse.down();
+    for (let i = 1; i <= 12; i += 1) await page.mouse.move(x0 + ((x1 - x0) * i) / 12, y);
+    await page.mouse.up();
+    await page.mouse.move(20, 890);
+    await sleep(700);
+    const after = await read();
+    const tinted = after.filter((c, i) => c.some((v, k) => Math.abs(v - before[i][k]) > 12)).length / after.length;
+    const lifted = after.filter((c, i) => c.some((v, k) => v > before[i][k] + 12)).length;
+    return share(2, [tinted < 0.5 && `only ${Math.round(tinted * 100)}% took the ink`, lifted > after.length * 0.01 && `${lifted} dots went lighter`].filter(Boolean));
+  });
+  await check("Plan", "No error in the console", () => share(1, w.errors));
+  await w.shut();
+}

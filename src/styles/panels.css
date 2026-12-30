@@ -2366,8 +2366,15 @@ button.sc-sync:hover > span {
   transition: none !important;
 }
 
+/* The card shrinks back as it grew, as Survey's does. */
+.dialog-backdrop.is-leaving .dialog,
+.rw-backdrop.is-leaving-pop .rw-window {
+  animation: plot-dialog-out var(--motion-dialog-exit) var(--ease-in) forwards !important;
+}
+
 /* A menu, popover or rail window's still copy as it leaves (src/shell/leave-fade.ts):
-   it fades and sinks back the way it came, a little faster than it came in
+   it fades, a little faster than it came in, and stays where it was, as
+   Survey's do: a drop-down used to leave downward, away from its button
    (SUITE-RULES Motion): a menu on --motion-menu-exit, a toast on
    --motion-toast-exit, a window on --motion-dialog-exit, all on ease in. */
 .is-leaving-pop {
@@ -2377,7 +2384,7 @@ button.sc-sync:hover > span {
 
 .toast.is-leaving-pop,
 .toast-stack.is-leaving-pop {
-  animation: plot-pop-out var(--motion-toast-exit) var(--ease-in) forwards !important;
+  animation: plot-toast-out var(--motion-toast-exit) var(--ease-in) forwards !important;
 }
 
 .rw-backdrop.is-leaving-pop {
@@ -2427,7 +2434,21 @@ button.sc-sync:hover > span {
   }
   to {
     opacity: 0;
-    transform: translateY(var(--slide));
+  }
+}
+
+/* A toast hangs from the top, so it goes back up. */
+@keyframes plot-toast-out {
+  to {
+    opacity: 0;
+    transform: translateY(calc(var(--slide) / -2));
+  }
+}
+
+@keyframes plot-dialog-out {
+  to {
+    opacity: 0;
+    transform: scale(0.98);
   }
 }
 

@@ -131,6 +131,52 @@ const sizes = (page) => page.evaluate(() => {
   return { all, wrong };
 });
 
+/** Windows contrast themes drop every fill and shadow: what they told must be told by a line or a theme color. */
+async function contrastTheme(bench, check) {
+  const w = await bench.window();
+  const { page } = w;
+  await page.emulateMedia({ forcedColors: "active" });
+  await w.open();
+  const wrong = [];
+  let all = 0;
+  const read = async (where) => {
+    const got = await page.evaluate(() => {
+      const shown = (e) => e.getClientRects().length && e.checkVisibility({ visibilityProperty: true }) && !e.closest(".paper, .desk svg");
+      const probe = document.body.appendChild(document.createElement("i"));
+      const color = (name) => { probe.style.color = name; return getComputedStyle(probe).color; };
+      const canvas = color("Canvas"), highlight = color("Highlight");
+      const bad = [];
+      let n = 0;
+      const lined = (e) => { const s = getComputedStyle(e); return (s.outlineStyle !== "none" && parseFloat(s.outlineWidth) >= 1) || (s.borderTopStyle !== "none" && parseFloat(s.borderTopWidth) >= 1); };
+      const word = (e) => (e.getAttribute("aria-label") || e.innerText || e.className).trim().split("\n")[0].slice(0, 28);
+      for (const e of [...document.querySelectorAll("[role=switch]")].filter(shown)) {
+        const track = [...e.querySelectorAll("*")].find((x) => /knob|track/.test(x.className));
+        if (!track) continue;
+        n += 2;
+        if (!lined(track)) bad.push(`${word(e)}: no track`);
+        if ((getComputedStyle(track).backgroundColor === highlight) !== (e.getAttribute("aria-checked") === "true")) bad.push(`${word(e)}: on and off look the same`);
+      }
+      for (const e of [...document.querySelectorAll("[aria-pressed=true],[aria-selected=true],[role=radio][aria-checked=true]")].filter(shown)) { n += 1; if (!lined(e)) bad.push(`${word(e)}: does not look chosen`); }
+      for (const e of [...document.querySelectorAll(".popover:not([hidden]),.dialog,.view-card,[role=menu]")].filter(shown)) { n += 1; if (!lined(e)) bad.push(`${word(e)}: has no edge`); }
+      for (const e of [...document.querySelectorAll(".save-dot")].filter(shown)) { n += 1; if (getComputedStyle(e).backgroundColor === canvas) bad.push("The save dot has no color"); }
+      probe.remove();
+      return { n, bad };
+    });
+    all += got.n;
+    wrong.push(...got.bad.map((one) => `${where} ${one}`));
+  };
+  await read("Job");
+  for (const name of ["Toolbars", "View", "Share or export", "Keyboard shortcuts"]) {
+    await page.getByRole("button", { name, exact: true }).first().click();
+    await sleep(400);
+    await read(name);
+    if (name === "View") { await page.locator('[data-view-look="grid"]').click(); await sleep(300); await read("Page grid"); }
+    await w.calm();
+  }
+  await check("Look", "A Windows contrast theme still tells on from off", () => share(all, [...new Set(wrong)]));
+  await w.shut();
+}
+
 export async function look(bench, check) {
   for (const light of [false, true]) {
     const mode = light ? "light" : "dark";
@@ -178,6 +224,7 @@ export async function look(bench, check) {
     }
     await w.shut();
   }
+  await contrastTheme(bench, check);
   const w = await bench.window({ still: true });
   await w.open();
   const { all, kinds } = await moving(w.page);

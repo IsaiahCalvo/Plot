@@ -4,6 +4,9 @@ import { serveStatic } from "../lib/control-sweep-serve.mjs";
 
 export const sleep = (ms) => new Promise((done) => setTimeout(done, ms));
 
+/** Waits for menus, windows and glides to come to rest: with other windows at work a set wait is too short. */
+export const rest = (page) => page.waitForFunction(() => document.getAnimations().every((a) => a.playState !== "running" || a.effect?.getComputedTiming().iterations === Infinity), null, { timeout: 5000, polling: 50 }).catch(() => {});
+
 export async function bench(siteDir) {
   // A web address is scored as it stands: signed out, so nothing goes to an account.
   const site = /^https?:/.test(siteDir) ? { url: siteDir.replace(/\/$/, "") } : await serveStatic(siteDir);
