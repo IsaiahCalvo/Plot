@@ -31,6 +31,9 @@ CHROME=<chromium> SITE=dist-site node scripts/eval/run.mjs look speed # some of 
 | `steady` | At rest no screen works more than 15 ms a second; handles, buttons and bars keep one size in every frame of a zoom; the bar over a pick goes with it while a panel opens or shuts |
 | `aids` | Helper lines keep one width in every frame of a zoom; a zoom works with the pointer on the bar over a pick; every kind of mark lights up under the pointer; words typed again stand without the frame and handles; a plan is sharp again when the screen changes |
 | `marks` | A page with 1,500 drawn marks: how long it stands still when it opens, while a mark is drawn, picked, moved, deleted or undone, and in a zoom; after a run of edits it looks as a fresh paint draws it |
+| `clash` | Every tool and a pick of each kind, with and without a side panel, in three window sizes: nothing lies over a button or a grabber, the mouse says what a grabber is, a list says its value, Fit page centers the page. `SIZE=1440`, `1180` or `920` runs one size: run the three side by side |
+| `fingers` | Two fingers on the plan, by real touches: with each tool on, with a menu open, from a Device. They zoom and change nothing else, and one finger still pans, picks and shuts a menu. |
+| `wander` | Plot used in random order, 50 steps a run. After each step the window is whole and the keys work; at the end a fresh start and a run of Undo and Redo give the same job. `SEED=7` brings one run back, `LOG=1` names its steps |
 | `motion` | Every menu and window, frame by frame: its time, its curve, its slide, coming and going |
 | `slow` | The same work on a computer four times slower: page turns, picks, drags, undo, panels |
 | `big` | A very big job, 1,500 Devices on 27 pages: opening it, a pick, a drag, Undo, a page turn and each long Schedule |

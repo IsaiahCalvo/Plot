@@ -156,6 +156,8 @@ function watchDock(): void {
   if (typeof ResizeObserver === "function") {
     sizes = new ResizeObserver(() => {
       standPanelOnBars();
+      // A tool's bar and cards came, went or grew: what keeps clear of them is placed again (selection-bar.ts).
+      document.dispatchEvent(new Event("plot-bars-moved"));
       queueFit();
     });
     sizes.observe(dock);

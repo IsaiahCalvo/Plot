@@ -34,7 +34,7 @@ import { bindFieldGuard } from "./field-guard.ts";
 import { bindLeftPanelResize, HOLD_FITS_EVENT, syncLibraryRoom } from "./panel-resize.ts";
 import { ghostOf, reducedMotion } from "./dialog-fade.ts";
 import { motionMs } from "./motion-time.ts";
-import { glideFrom } from "./flip-glide.ts";
+import { glideFrom, laidOutBox } from "./flip-glide.ts";
 import { fitDockNow } from "./dock-fit.ts";
 import { animateCommandLine, bindCommandLine, focusCommandLine, setCommandLineRepaint } from "./command-line.ts";
 import { animateModeStrip } from "./mode-strip-motion.ts";
@@ -1057,7 +1057,7 @@ function watchStripWidth(frame: HTMLElement): void {
     // The left panel's slide is the same (#854): it set a wrong shift mid-slide, and the dock lurched 95px the wrong way.
     if (!atEnd && frame.classList.contains("is-left-sliding")) return;
     const shown = Boolean(strip?.isConnected && bar && room && barsSize.get() !== "hidden");
-    const stripBox = shown ? strip!.getBoundingClientRect() : null;
+    const stripBox = shown ? laidOutBox(strip!) : null;
     const width = stripBox ? Math.ceil(stripBox.width) : 0;
     let shift = 0;
     let clear = width;
@@ -1073,15 +1073,16 @@ function watchStripWidth(frame: HTMLElement): void {
         if (under && !beside) lift = Math.ceil(stripBox.height) + 8;
       }
       const now = shiftOf(frame);
-      const barBox = bar.getBoundingClientRect();
+      const barBox = laidOutBox(bar);
       // Where the bar's right edge would be, centred, and how far it must move to clear the strip.
       const right = barBox.right - now;
       const left = barBox.left - now;
       const overlap = clear > 0 ? right + 8 - stripBox.left : 0;
       if (overlap > 0) shift = -Math.min(Math.ceil(overlap), Math.max(0, Math.floor(left - roomBox.left - 8)));
       // The settings row stands above the strip, so it may run past the bar, to the canvas's edge (line-card.css).
+      // Only with a tool's bar up: it is passed down, so each write styles every tool again.
       const rowRoom = `${Math.floor(roomBox.right - left - shift - 8)}px`;
-      if (bar.style.getPropertyValue("--row-room") !== rowRoom) bar.style.setProperty("--row-room", rowRoom);
+      if (bar.querySelector(".command-stack") && bar.style.getPropertyValue("--row-room") !== rowRoom) bar.style.setProperty("--row-room", rowRoom);
     }
     if (!bar) return;
     // The dock's fit writes the room it tried here too (dock-fit.ts): this is the one in use.

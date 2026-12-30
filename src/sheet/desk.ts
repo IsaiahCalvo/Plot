@@ -5,6 +5,7 @@ import { sheetThatWay, stepSheet } from "../shell/sheet-strip.ts";
 import { projectPlanView } from "../document/model.ts";
 import type { TagDropPreview } from "./device-drag.ts";
 import { bindSafariPinch } from "./safari-pinch.ts";
+import { onTwoFingers } from "./two-fingers.ts";
 import { panEnds, panRests, panStarts } from "./pan-hold.ts";
 import { registerDeskPan, spacePanHeld, type PanSession } from "./space-pan.ts";
 import { createPanGlide, createPanVelocityTracker, panEventTime } from "./pan-momentum.ts";
@@ -3034,55 +3035,46 @@ export function bindDesk(input: {
   // §7.5 — pinch zooms about the pinch center.
   const pinch = new Map<number, { x: number; y: number }>();
   let pinchStart: { gap: number; zoom: number; center: { x: number; y: number } } | null = null;
-  desk.addEventListener("pointerdown", (event) => {
-    if (event.pointerType !== "touch") {
-      return;
-    }
-    pinch.set(event.pointerId, { x: event.clientX, y: event.clientY });
-    if (pinch.size === 2) {
+  // Read before the tools and the menus take the first finger (two-fingers.ts).
+  onTwoFingers(desk, {
+    start(a, b) {
       // A second finger turns a one-finger pan into a pinch, as in Survey.
       ownPan?.end(null);
       ownPan = null;
+      modeTaps.reset();
+      pinch.set(0, a);
+      pinch.set(1, b);
       pinchStart = { gap: pinchGap(pinch), zoom: planMoves() ? vpCam.zoom : camera.zoom, center: pinchCenter(pinch) };
-    }
-  });
-  desk.addEventListener("pointermove", (event) => {
-    if (event.pointerType !== "touch" || !pinch.has(event.pointerId)) {
-      return;
-    }
-    pinch.set(event.pointerId, { x: event.clientX, y: event.clientY });
-    if (pinch.size !== 2 || !pinchStart || pinchStart.gap <= 0) {
-      return;
-    }
-    event.preventDefault();
-    const center = pinchCenter(pinch);
-    const pinchZoom = (pinchGap(pinch) / pinchStart.gap) * pinchStart.zoom;
-    asGesture(() => zoomAbout(pinchZoom, { clientX: center.x, clientY: center.y }));
-    // Two fingers that travel together pan with the zoom.
-    const dx = center.x - pinchStart.center.x;
-    const dy = center.y - pinchStart.center.y;
-    pinchStart = { ...pinchStart, center };
-    if (planMoves()) {
-      const perIn = PX_PER_IN * camera.zoom;
-      vpCam = panViewport(vpCam, dx / perIn, dy / perIn);
-      asGesture(applyViewportWorld);
-      publish();
-    } else {
-      desk.scrollLeft -= dx;
-      desk.scrollTop -= dy;
-      camera = { ...camera, scrollLeft: desk.scrollLeft, scrollTop: desk.scrollTop };
-      rememberCamera(sheet.id, camera);
-      publish();
-    }
-  });
-  const endPinch = (event: PointerEvent): void => {
-    pinch.delete(event.pointerId);
-    if (pinch.size < 2) {
+    },
+    move(a, b) {
+      pinch.set(0, a);
+      pinch.set(1, b);
+      if (!pinchStart || pinchStart.gap <= 0) return;
+      const center = pinchCenter(pinch);
+      const pinchZoom = (pinchGap(pinch) / pinchStart.gap) * pinchStart.zoom;
+      asGesture(() => zoomAbout(pinchZoom, { clientX: center.x, clientY: center.y }));
+      // Two fingers that travel together pan with the zoom.
+      const dx = center.x - pinchStart.center.x;
+      const dy = center.y - pinchStart.center.y;
+      pinchStart = { ...pinchStart, center };
+      if (planMoves()) {
+        const perIn = PX_PER_IN * camera.zoom;
+        vpCam = panViewport(vpCam, dx / perIn, dy / perIn);
+        asGesture(applyViewportWorld);
+        publish();
+      } else {
+        desk.scrollLeft -= dx;
+        desk.scrollTop -= dy;
+        camera = { ...camera, scrollLeft: desk.scrollLeft, scrollTop: desk.scrollTop };
+        rememberCamera(sheet.id, camera);
+        publish();
+      }
+    },
+    end() {
+      pinch.clear();
       pinchStart = null;
-    }
-  };
-  desk.addEventListener("pointerup", endPinch);
-  desk.addEventListener("pointercancel", endPinch);
+    },
+  });
 
   // The scale button names the Sheet's Drawing Scale. No cursor readout:
   // Isaiah does not want the pointer's position shown (2026-10-02).

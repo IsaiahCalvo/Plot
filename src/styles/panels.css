@@ -1542,6 +1542,11 @@ html[data-theme="dark"] [data-stencil] .tile-fig {
   padding: 0;
 }
 
+/* A long table's rows past the ones he has come near; a blank of their height stands under the table (schedule-grid-later.ts). */
+.sc-grid .jss_worksheet > tbody > tr.is-later {
+  display: none;
+}
+
 /* The keyboard sink: focused while a cell is selected, never seen. */
 .sc-grid .sc-grid-sink {
   position: absolute;
