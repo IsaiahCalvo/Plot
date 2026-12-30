@@ -195,11 +195,12 @@ export function createHistory(options: { limit?: number; openSheet?: () => strin
   };
 }
 
-/** Whether two documents hold the same work: all but what is picked and the time of the write. Parts no edit
+/** Whether two documents hold the same work: all but what is picked, the Project it is shared in and the time of the write. Parts no edit
  * touched are the same objects, so only the rebuilt ones are read, and the first difference ends it. */
 export function sameWork(a: PlotDocument, b: PlotDocument): boolean {
   if (a === b) return true;
-  return sameValue({ ...a, activity: null, selection: null, project: { ...a.project, updatedAt: "" } }, { ...b, activity: null, selection: null, project: { ...b.project, updatedAt: "" } });
+  const work = (document: PlotDocument) => ({ ...document, activity: null, selection: null, project: { ...document.project, suite: null, updatedAt: "" } });
+  return sameValue(work(a), work(b));
 }
 
 function sameValue(a: unknown, b: unknown): boolean {

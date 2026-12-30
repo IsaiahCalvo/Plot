@@ -175,3 +175,10 @@ export function mergeOutsideEdit(base: PlotDocument, own: PlotDocument, theirs: 
     throw error;
   }
 }
+
+/** Whether the file differs from what this tab last knew only in where it is shared: his own Share, not somebody's edit. */
+export function onlyShareMoved(known: PlotDocument, file: PlotDocument): boolean {
+  if (same(known.project.suite, file.project.suite)) return false;
+  const work = (document: PlotDocument) => ({ ...document, activity: null, selection: null, project: { ...document.project, suite: null, updatedAt: "" } });
+  return same(work(known), work(file));
+}

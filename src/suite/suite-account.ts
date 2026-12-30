@@ -45,6 +45,8 @@ export type SuiteState = {
   readonly online: boolean;
   /** Why the lists could not be read, in words; empty when they were. */
   readonly problem: string;
+  /** Whether Survey's list was read for this account since Plot started. Until then an empty list is not an answer. */
+  readonly listRead?: boolean;
   /** The account's plan as Survey reads it (my_effective_tier: free, pro, enterprise…); null until read. */
   readonly tier?: string | null;
   /**
@@ -208,7 +210,7 @@ function showAccount(user: { id: string; email?: string; user_metadata?: Record<
   const named = { firstName: parts.first, lastName: parts.last, name: [parts.first, parts.last].filter(Boolean).join(" ") || null };
   if (id !== state.userId) {
     accountRevision++;
-    set({ ready: true, userId: id, email, projects: keptProjects(id), jobs: [], online: false, problem: "", tier: null, walkthruPlan: false, ...named });
+    set({ ready: true, userId: id, email, projects: keptProjects(id), jobs: [], online: false, problem: "", listRead: false, tier: null, walkthruPlan: false, ...named });
   } else if (!state.ready || email !== state.email || named.firstName !== (state.firstName ?? "") || named.lastName !== (state.lastName ?? "")) {
     set({ ready: true, email, ...named });
   }
@@ -649,6 +651,7 @@ export async function refreshSuite(): Promise<void> {
       archivedJobs: noJobStates ? undefined : listed.filter((job) => job.archivedAt),
       online: true,
       problem: "",
+      listRead: true,
     });
   } catch (error) {
     if (!current()) return;

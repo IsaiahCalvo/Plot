@@ -21,7 +21,7 @@ import { jobLock } from "./job-lock.ts";
 import type { ProjectAccess } from "../suite/suite-jobs.ts";
 import { bannerKind, hideBanner, pulseBanner, showBanner, showLockNote } from "./save-banner.ts";
 import { settledWords } from "../document/merge-names.ts";
-import { lastClashAt, lastSettledNames, mergeOutsideEdit } from "../document/merge-outside.ts";
+import { lastClashAt, lastSettledNames, mergeOutsideEdit, onlyShareMoved } from "../document/merge-outside.ts";
 import { NO_BACKUP_ADVICE, UPDATE_ADVICE, newerVersionIn } from "../document/file-errors.ts";
 import { PLOT_NAME_MAX } from "../document/names.ts";
 import { lockId, lockOf, LOCKS_KEY, type DocLock } from "./home-locks.ts";
@@ -632,10 +632,11 @@ async function followOutsideEdits(): Promise<void> {
     // opened to) stays on top of the outside edit, so a plan does not turn pale when a command lands.
     const mine = deps.current()?.document;
     const kept = base && mine ? mergeOutsideEdit(base, mine, theirs) : null;
+    const quiet = base !== null && onlyShareMoved(base, theirs);
     base = theirs;
     deps.follow(kept ?? theirs, label);
     // "Updated …" would be a quiet routine toast; an edit he did not make here must show.
-    deps.toast(known ? "This document changed on another computer. You see its newest save now." : `Outside edit: ${label}`);
+    if (!quiet) deps.toast(known ? "This document changed on another computer. You see its newest save now." : `Outside edit: ${label}`);
     if (known) theirSave = null;
   } catch {
     // The server is away; the next save says so.
@@ -665,12 +666,13 @@ async function rebaseOnOutside(mine: PlotDocument): Promise<PlotDocument | null>
     }
     // He may have edited again while the file was read: that edit's own save merges in its turn.
     if (deps.current()?.document !== mine) return null;
+    const quiet = onlyShareMoved(base, theirs);
     revision = opened.body.revision;
     base = theirs;
     const label = head?.label ?? "Changed outside this tab";
     const renamed = settledWords(lastSettledNames());
     const next = deps.rebase(merged, label);
-    deps.toast(renamed || `Outside edit: ${label}`);
+    if (renamed || !quiet) deps.toast(renamed || `Outside edit: ${label}`);
     return next;
   } catch {
     return null;

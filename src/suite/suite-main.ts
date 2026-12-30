@@ -965,8 +965,12 @@ export async function putInProject(path: string, projectId: string | null): Prom
 async function writeLink(path: string, link: SuiteLink | null): Promise<string | null> {
   try {
     const reply = await fetch("/api/plots/share", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ path, link }) });
-    if (reply.ok) return null;
-    const body = (await reply.json().catch(() => ({}))) as { error?: string };
+    const body = (await reply.json().catch(() => ({}))) as { error?: string; revision?: string };
+    if (reply.ok) {
+      // The open job takes its new Project now: its save dot said "on this device only" until the next edit.
+      if (body.revision && hooks?.openPath?.() === path) void hooks.follow?.(path, body.revision);
+      return null;
+    }
     return body.error ?? "Plot can't change where this job is shared.";
   } catch {
     return "Plot can't reach its local server.";

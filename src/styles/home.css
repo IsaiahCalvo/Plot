@@ -1065,6 +1065,9 @@
   border-bottom: var(--bd-hairline);
 }
 
+/* Under real rows the grey ones need no second head. */
+.sk-home-more-rows :is(.sk-home-cols, .home-tiles-head) { display: none; }
+
 .sk-home-row {
   height: var(--home-row-h);
   border-bottom: var(--bd-hairline);

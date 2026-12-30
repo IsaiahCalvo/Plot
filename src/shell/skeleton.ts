@@ -117,6 +117,11 @@ export function homeLedgerSkeletonHtml(
   return skeletonHtml({ label, className: "sk-home-ledger", inner });
 }
 
+/** Under rows that are here already, while the account's own are on their way: grey rows with no second head (KAL-1016). */
+export function homeMoreRowsSkeletonHtml(label: string, layout: Parameters<typeof homeLedgerSkeletonHtml>[2]): string {
+  return `<div class="sk-home-more-rows">${homeLedgerSkeletonHtml(3, label, layout)}</div>`;
+}
+
 /**
  * The Preview pane's frame while the list loads, in the loaded pane's places
  * (Survey's, KAL-907 rounds 3 and 4): its head, a title and its meta line,

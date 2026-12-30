@@ -72,7 +72,16 @@ function esc(value: string): string {
 }
 
 export { accountInitials, avatarFill };
-export type HomeProfile = { userId?: string | null; email: string | null; online: boolean; problem?: string; name?: string | null; tier?: string | null };
+export type HomeProfile = { userId?: string | null; email: string | null; online: boolean; problem?: string; name?: string | null; tier?: string | null; listRead?: boolean };
+
+/**
+ * What Plot knows of the account's own files and projects. "reading": the first list is on its way. "failed": it
+ * didn't come. Until it is "known", an empty list is not an answer: no "0 projects", no "yet" (KAL-1003, KAL-1016).
+ */
+export function sharedList(profile: HomeProfile | undefined): "known" | "reading" | "failed" {
+  if (!profile?.email || profile.online || profile.listRead !== false) return "known";
+  return !profile.problem && globalThis.navigator?.onLine !== false ? "reading" : "failed";
+}
 
 /**
  * The rail's Documents fold: which view is picked, each view's count, whether
@@ -234,7 +243,7 @@ export function homeNavHtml(selection: HomeDestination, profile?: HomeProfile, d
   const fill = avatarFill(profile?.userId || email || name);
   // While the account is still being read there is no problem yet: that is not "Offline" (KAL-999).
   const reading = Boolean(email) && !profile?.online && profile?.problem === "" && globalThis.navigator?.onLine !== false;
-  const meta = email ? `${profile?.online || reading ? "Up to date" : "Offline"} · ${tierLabel(profile?.tier)}` : "On this device";
+  const meta = email ? `${profile?.online || reading ? "Up to date" : "Offline"}${profile?.tier ? ` · ${tierLabel(profile.tier)}` : ""}` : "On this device";
   const open = accountMenu.open;
   // Survey's account chip (HubShell.jsx): 24px picture, the name 12/600 on one line, the meta 11px under it; surface-3 while its menu is open.
   // rail-paint.js keeps the last look, counts included, over the rail until the account's own files are counted.
@@ -287,7 +296,7 @@ export function localGroupFolder(id: string | null): string | null {
   return isUuid(folder) ? folder : null;
 }
 
-export type HomeProject = { id: string; name: string; count: number; modifiedAt?: string };
+export type HomeProject = { id: string; name: string; count: number; modifiedAt?: string; /** Its files are still to be read: no number to show yet. */ counting?: boolean };
 
 /**
  * Home's projects and every document in them. A folder is a project only when
