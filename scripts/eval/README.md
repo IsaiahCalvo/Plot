@@ -16,6 +16,7 @@ CHROME=<chromium> SITE=dist-site node scripts/eval/run.mjs look speed # some of 
 | `files-in` | Every kind of file opens; odd PDF pages; bad files refused in plain words |
 | `files-out` | PDF, PowerPoint, Visio, Excel, CAD and job files hold every page and mark, and open again |
 | `drawing` | Each tool draws, undoes, redoes, and is there after a reload; two windows; no internet |
+| `shapes` | A box, an oval or a cloud settles on a square and lets go; a pen held still turns a sketch into a clean shape; an arrow's head keeps its share |
 | `plan` | Zoom, fit and Escape inside a Viewport; the page's own fit; the highlighter over dark lines |
 | `keys` | Everything can be reached with keys alone, and shows its ring; a menu takes the keys and gives them back |
 | `windows` | Every button's window fits the screen and shuts |
