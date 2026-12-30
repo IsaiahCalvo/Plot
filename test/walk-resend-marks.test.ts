@@ -40,3 +40,55 @@ describe("a walk's drawn mark the designer deleted (KAL-1055)", () => {
     expect(plan(again.document).shapes).toHaveLength(2);
   });
 });
+
+describe("a walk's drawn mark the walker changed since (KAL-1055)", () => {
+  const spot = (document: PlotDocument) => plan(document).shapes.map(({ id, geom, stroke }) => [id.slice(-2), Math.round(("a" in geom ? geom.a.xIn : (geom as { xIn: number }).xIn) * 100) / 100, stroke.color]);
+  const start = async () => reopened((await landed(createProject({ name: "Marks" }), await send([box("m1", 0.1), box("m2", 0.4)]))).document);
+  const row = (document: PlotDocument) => `marks-changed:${plan(document).id}`;
+
+  it("changes here too, once, and the review says so", async () => {
+    const first = await start();
+    const news = [box("m1", 0.7), { ...box("m2", 0.4), color: "#0000ff" }];
+    const again = await landed(first, await send(news));
+    expect(again.plan.changes).toEqual([{ id: row(first), kind: "marks", tag: "B01", words: "2 drawn marks changed on B01", ticked: true }]);
+    expect(again.plan.deletedHere).toBeUndefined();
+    const [was, now] = [spot(first), spot(again.document)];
+    expect(now.map(([id]) => id)).toEqual(["m1", "m2"]);
+    expect(now[0]![1]).not.toBe(was[0]![1]);
+    expect([now[1]![1], now[1]![2]]).toEqual([was[1]![1], "#0000ff"]);
+
+    const third = await landed(reopened(again.document), await send(news));
+    expect(third.plan.changes).toBeUndefined();
+    expect(spot(third.document)).toEqual(now);
+    // And back to where it was.
+    expect(spot((await landed(reopened(again.document), await send([box("m1", 0.1), box("m2", 0.4)]))).document)).toEqual(was);
+  });
+
+  it("stays as the designer changed it, unless they tick it", async () => {
+    const first = await start();
+    const blue: PlotDocument = { ...first, sections: first.sections.map((section) => ({ ...section, sheets: section.sheets.map((sheet) => ({ ...sheet, shapes: sheet.shapes.map((shape, at) => (at === 0 ? { ...shape, stroke: { ...shape.stroke, color: "#00ff00" } } : shape)) })) })) };
+    const again = await landed(reopened(blue), await send([box("m1", 0.7), box("m2", 0.4)]));
+    expect(again.plan.changes).toEqual([{ id: `${row(first)}:kept`, kind: "marks", tag: "B01", words: "1 drawn mark changed on B01", why: "You changed this here.", ticked: false }]);
+    expect(spot(again.document)).toEqual(spot(blue));
+    const taken = await landed(reopened(blue), await send([box("m1", 0.7), box("m2", 0.4)]), {}, { ticks: { [`${row(first)}:kept`]: true } });
+    expect(spot(taken.document)[0]![2]).toBe("#ff0000");
+  });
+
+  it("a job from before Plot kept this doesn't change by itself", async () => {
+    const first = await start();
+    const old: PlotDocument = { ...first, walks: first.walks!.map(({ marks: _marks, ...walk }) => walk) };
+    const again = await landed(reopened(old), await send([box("m1", 0.7), box("m2", 0.4), box("m3", 0.2)]));
+    expect(again.plan.changes).toBeUndefined();
+    expect(spot(again.document).slice(0, 2)).toEqual(spot(first));
+    const next = await landed(reopened(again.document), await send([box("m1", 0.8), box("m2", 0.4), box("m3", 0.2)]));
+    expect(next.plan.changes?.map(({ why, ticked }) => [why, ticked])).toEqual([["Plot can't tell if you changed this here.", false]]);
+  });
+
+  it("one the walker deleted stays and is named", async () => {
+    const first = await start();
+    const again = await landed(first, await send([box("m2", 0.4), box("m3", 0.7)]));
+    expect(again.plan.gone).toEqual(["1 drawn mark on B01"]);
+    expect(spot(again.document).map(([id]) => id)).toEqual(["m1", "m2", "m3"]);
+    expect((await landed(first, await send([box("m1", 0.1), box("m2", 0.4)]))).plan.gone).toBeUndefined();
+  });
+});

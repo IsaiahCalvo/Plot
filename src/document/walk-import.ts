@@ -28,6 +28,7 @@ import { unmeasuredPlanSteps } from "./underlay-settle.ts";
 import type { PlanMeasure } from "./underlay-display.ts";
 import { copyPageKeepingLayers } from "./pdf-plan-layers.ts";
 import { closetNamesClear, closetsWords, isClosetItem, placeWalkClosets, type WalkClosetIn, type WalkClosetNode } from "./walk-closets.ts";
+import { WalkMarks } from "./walk-marks.ts";
 import { walkTypicals, type WalkTypicalRow, type WalkTypicals } from "./walk-typicals.ts";
 import type { TypicalsLibrary } from "./typicals-library.ts";
 
@@ -395,7 +396,7 @@ export async function planWalkImport(document: PlotDocument, sent: WalkFile, pic
   // What this walk sent before, when it is Walkthru's and this job has had it.
   const fromWalkthru = walk.pkg.sourceApp === "walkthru";
   const walkId = clean(walk.pkg.job?.suiteJobId);
-  const memory: Memory = fromWalkthru ? walkMemory(document, walkId) : { record: undefined, pages: new Map(), places: new Map(), devices: new Map(), closets: new Map() };
+  const memory: Memory = fromWalkthru ? walkMemory(document, walkId) : { record: undefined, pages: new Map(), places: new Map(), devices: new Map(), closets: new Map(), marks: new Map() };
   const ticks = options.ticks ?? {};
   const keyOfPage = new Map<string, string>();
   const placeOfKey = new Map<string, PagePlace>();
@@ -551,6 +552,7 @@ export async function planWalkImport(document: PlotDocument, sent: WalkFile, pic
     actions.push({ type: "dropDevice", ...first!, ...(more.length ? { more } : {}) });
   }
   const marks = new Map<string, NonNullable<ReturnType<typeof markupShape>>[]>();
+  const cameBefore = new WalkMarks({ was: memory.marks, older });
   /** By Sheet, the marks that move together on site, by their group's id. */
   const groups = new Map<string, Map<string, string[]>>();
   const marksLeftOut = new Set<string>();
@@ -593,6 +595,7 @@ export async function planWalkImport(document: PlotDocument, sent: WalkFile, pic
     }
     if ((mark as LookedMarkup).audio) recordings.set(drawingNumber(sheet.id), (recordings.get(drawingNumber(sheet.id)) ?? 0) + 1);
     if (shapes[0]!.link?.kind === "page" && !shapes[0]!.link.sheetId) linksNowhere.set(drawingNumber(sheet.id), (linksNowhere.get(drawingNumber(sheet.id)) ?? 0) + 1);
+    if (fromWalkthru) cameBefore.add(sheet, mark, id!, shapes);
     const existing = marks.get(sheet.id) ?? [];
     const absent = shapes.filter((shape) => ![...sheet.shapes, ...existing].some((entry) => entry.id === shape.id));
     const goneHere = (raw as { readonly goneHere?: true }).goneHere === true || Boolean(mark.id && markDeletedHere(sheet, mark.id));
@@ -611,7 +614,13 @@ export async function planWalkImport(document: PlotDocument, sent: WalkFile, pic
   for (const [page, kinds] of cannotDraw) notes.push(marksLeftOutWords(kinds, page, survey ? "Survey" : "Walkthru"));
   for (const [page, count] of recordings) notes.push(recordingWords(count, page, survey ? "Survey" : "Walkthru"));
   for (const [page, count] of linksNowhere) notes.push(linksNowhereWords(count, page));
+  // A mark that changed brings its own new pieces.
+  const marksChanged = cameBefore.changes(resent.document, ticks);
+  actions.push(...marksChanged.actions);
+  const bringsOwn = new Set(marksChanged.actions.flatMap((action) => (action.type === "addFieldMarks" ? action.shapes.map((shape) => shape.id) : [])));
+  for (const [sheetId, shapes] of marks) if (bringsOwn.size) marks.set(sheetId, shapes.filter((shape) => !bringsOwn.has(shape.id)));
   for (const [sheetId, shapes] of marks) {
+    if (!shapes.length) continue;
     const together = [...groups.get(sheetId) ?? []].map(([group, shapeIds]) => ({ id: group, shapeIds }));
     actions.push({ type: "addFieldMarks", sheetId, shapes, ...(together.length ? { groups: together } : {}) });
   }
@@ -659,6 +668,8 @@ export async function planWalkImport(document: PlotDocument, sent: WalkFile, pic
       title: sheet.titleBlock.drawingTitle || sheet.name || "",
     }));
   const gone = fromWalkthru ? goneFromWalk(document, memory.record, new Set(sentNow.map((one) => one.suiteId)), new Set(keyOfPage.values())) : [];
+  gone.push(...cameBefore.gone(sheetOfPage.values(), fromWalkthru ? memory.record?.marks : undefined));
+  const changes = [...resent.changes, ...marksChanged.changes];
   const notInJob = [...placed.notInJob.values()].map((one) => ({ ...one, count: one.tags.length, tags: one.tags.filter(Boolean) }));
   // An older file's note is not news, and a blank one takes none away.
   const walkNote = fromWalkthru && walkId && !older ? clean(walk.pkg.job?.note) : "";
@@ -670,6 +681,7 @@ export async function planWalkImport(document: PlotDocument, sent: WalkFile, pic
       return landedNow.get(suiteId) ?? (was && clean(item.tag) === (was.tag ?? "") ? was.tagHere : undefined);
     };
     const titles = new Map([...allSheets(work).flatMap((sheet) => (sheet.suitePage ? [[sheet.suitePage, sheet.name] as const] : [])), ...[...ownKeys].flatMap(([key]) => { const sheet = sheetOfKey(allSheets(work), key); return sheet ? [[key, sheet.name] as const] : []; })]);
+    const marksNow = cameBefore.record(work, new Set([...marks.values()].flatMap((shapes) => shapes.map((shape) => shape.id))));
     const record: WalkRecord = {
       id: walkId,
       ...(older ? { sentAt: memory.record!.sentAt } : clean(walk.pkg.exportedAt) ? { sentAt: clean(walk.pkg.exportedAt) } : {}),
@@ -679,6 +691,7 @@ export async function planWalkImport(document: PlotDocument, sent: WalkFile, pic
       devices: Object.fromEntries(sentNow.filter((one) => deviceBySuite.has(one.suiteId)).map((one) => [one.suiteId, sentOf(one, tagHere(one))])),
       leftOut: [...new Set([...notInJob.filter((one) => !one.blockId && one.count > 0).map((one) => one.category), ...(memory.record?.leftOut ?? []).filter((name) => !notInJob.some((one) => one.category === name))])],
       ...(Object.keys(closets.ids).length ? { closets: closets.ids } : {}),
+      ...(Object.keys(marksNow).length ? { marks: marksNow } : {}),
     };
     const action: PlotAction = { type: "keepWalk", walk: record };
     actions.push(action);
@@ -696,7 +709,7 @@ export async function planWalkImport(document: PlotDocument, sent: WalkFile, pic
     ...(typicals?.rows().length ? { typicals: typicals.rows() } : {}),
     labels: Object.fromEntries(document.stencil.blocks.filter((block) => counts.has(block.name)).map((block) => [block.name, labelOf(document, block)])),
     alreadyHere: { count: placed.alreadyHere.length, tags: placed.alreadyHere.filter(Boolean) },
-    ...(resent.changes.length ? { changes: resent.changes } : {}),
+    ...(changes.length ? { changes } : {}),
     ...(deletedPages.size || deleted.rows.length ? { deletedHere: [...[...deletedPages.values()].map((one) => ({ ...one, ticked: ticks[one.id] === true })), ...deleted.rows] } : {}),
     ...(gone.length ? { gone } : {}),
     ...(newNote ? { walkNote: newNote } : {}),
