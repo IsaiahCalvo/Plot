@@ -1626,7 +1626,7 @@ export function bindDesk(input: {
       return true;
     }
     const d = desk.getBoundingClientRect();
-    const p = paperSlot.getBoundingClientRect();
+    const p = paperAt();
     // Only the bottom edge moved (the Schedule band rose, sank or was dragged): the paper holds
     // still on screen and the band covers or gives back its foot, as at Fit (holdFit). Keeping the
     // middle threw the plan up or down half the band's height the frame the band landed (KAL-864).
@@ -1646,6 +1646,17 @@ export function bindDesk(input: {
   };
 
   const isPhoneViewport = isPhoneWindow;
+
+  /**
+   * Where the paper stands on screen, also while it glides there: the tool bar folds as the desk narrows and the
+   * page rides along (bind-chrome.ts `changeBars`). Read off the glide, a hold kept the page 16 px too low.
+   */
+  const paperAt = (): { left: number; top: number } => {
+    const shown = paperSlot.getBoundingClientRect();
+    if (typeof paperSlot.getAnimations !== "function" || !paperSlot.getAnimations().length) return shown;
+    const box = desk.getBoundingClientRect();
+    return { left: box.left + desk.clientLeft + paperSlot.offsetLeft - desk.scrollLeft, top: box.top + desk.clientTop + paperSlot.offsetTop - desk.scrollTop };
+  };
 
   const rectNow = (): DeskRect => {
     const box = desk.getBoundingClientRect();
@@ -1685,7 +1696,7 @@ export function bindDesk(input: {
     if (!onlyLeftEdge(held.rect, now) && !onlyBottomEdge(held.rect, now)) return false;
     sizePaper(camera.zoom);
     // Screen positions, not scroll offsets: a desk of another width has another overscroll margin.
-    const at = paperSlot.getBoundingClientRect();
+    const at = paperAt();
     desk.scrollLeft += at.left - held.paperLeft;
     desk.scrollTop += at.top - held.paperTop;
     // The next edge to move (a table after a left panel) is measured from here.
@@ -2053,7 +2064,7 @@ export function bindDesk(input: {
     const scrollTop = phone && shownH < viewH - top ? Math.max(0, placed.y + (box ? box.y * PX_PER_IN * zoom : 0) - top) : centered.scrollTop;
     camera = { zoom, scrollLeft: centered.scrollLeft, scrollTop, fitted };
     applyCamera();
-    const at = paperSlot.getBoundingClientRect();
+    const at = paperAt();
     if (fitted && !box) fitHolds.set(sheet.id, { rect: rectNow(), paperLeft: at.left, paperTop: at.top, zoom, fit: rectNow() });
     else fitHolds.delete(sheet.id);
     flash();

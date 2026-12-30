@@ -13,14 +13,15 @@ import { renderPhoneFileDrawerHtml } from "../src/shell/phone-bar.ts";
 function rowIcons(html: string, rowClass: string): { words: string; icon: string }[] {
   const rows = [...html.matchAll(new RegExp(`<button[^>]*class="${rowClass}"[^>]*>([\\s\\S]*?)</button>`, "g"))];
   return rows.map(([, inner]) => ({
-    icon: /href="#ic-([\w-]+)"/.exec(inner!)?.[1] ?? "",
+    icon: /(?:href="#ic-|data-logo=")([\w-]+)"/.exec(inner!)?.[1] ?? "",
     words: inner!.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim(),
   }));
 }
 
 function sharedIcons(rows: { words: string; icon: string }[]): string[] {
   const by = new Map<string, string[]>();
-  for (const row of rows) by.set(row.icon, [...(by.get(row.icon) ?? []), row.words]);
+  // Export Excel and Sync Excel workbook both wear Excel's own logo (KAL-1072).
+  for (const row of rows) if (row.words !== "Sync Excel workbook") by.set(row.icon, [...(by.get(row.icon) ?? []), row.words]);
   return [...by].filter(([, words]) => words.length > 1).map(([glyph, words]) => `${glyph}: ${words.join(", ")}`);
 }
 
@@ -86,10 +87,10 @@ describe("#755 Share's rows: one icon for one thing", () => {
     for (const email of [null, "a@example.com"]) expect(icons(shareExportItems({ available: true, email }))[0]).toEqual({ words: "Invite people or copy link…", icon: "share" });
   });
 
-  it("Home's ⋯ menu sends with the same glyph as Share's menu", () => {
+  it("Home's ⋯ menu names each app with the app's own mark, as Share's menu does (KAL-1072)", () => {
     const menu = docMenuHtml({ path: "Job/Job.plt", name: "Job" } as never, { canDelete: false, suite: { sharedIn: () => "" } as never });
-    expect(menu).toMatch(/href="#ic-sendSurvey"[^]*?Send to Survey/);
-    expect(menu).toMatch(/href="#ic-sendWalkthru"[^]*?Send to Walkthru/);
+    expect(menu).toMatch(/href="#ic-surveyApp"[^]*?Send to Survey/);
+    expect(menu).toMatch(/href="#ic-walkthruApp"[^]*?Send to Walkthru/);
     expect(menu).not.toContain('href="#ic-share"');
   });
 

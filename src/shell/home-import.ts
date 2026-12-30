@@ -12,9 +12,6 @@ import "../vendor/survey-feel/newImport.css";
 import { failureWords } from "../vendor/survey-feel/failureWords.js";
 import { driveWord, keepWork, knownWork, workIsStale } from "../vendor/survey-feel/newImport.js";
 
-const oneDriveLogo = new URL("../assets/onedrive-logo.svg", import.meta.url).href;
-const googleDriveLogo = new URL("../assets/googledrive-logo.svg", import.meta.url).href;
-
 export function crossAppDocumentUrl(projectId: string, asset: CrossAppAsset): URL {
   const origin = suiteAppOrigin(asset.app, isNightly());
   if (asset.app === "walkthru") return new URL(`/survey-projects/${projectId}/walks/${asset.id}`, origin);
@@ -54,7 +51,7 @@ function rowHtml(row: { attrs: string; icon: string; words: string; small?: stri
 }
 
 function appRowHtml(app: TransferTarget): string {
-  return rowHtml({ attrs: `data-home-app="${app}" aria-haspopup="true"`, icon: icon(app === "survey" ? "sendSurvey" : "sendWalkthru", 18), words: APP_WORDS[app], side: icon("sChevRight", 14) });
+  return rowHtml({ attrs: `data-home-app="${app}" aria-haspopup="true"`, icon: icon(app === "survey" ? "surveyApp" : "walkthruApp", 18), words: APP_WORDS[app], side: icon("sChevRight", 14) });
 }
 
 export function homeImportBodyHtml(options: { storageOnly: boolean; google: boolean; googleConnected: boolean | null; microsoftConnected: boolean; apps?: readonly TransferTarget[] }): string {
@@ -65,8 +62,8 @@ export function homeImportBodyHtml(options: { storageOnly: boolean; google: bool
       ${rowHtml({ attrs: 'data-home-files aria-describedby="home-import-formats"', icon: icon("sUpload", 18), words: "Choose a file", small: `<small id="home-import-formats">${KINDS}</small>` })}`;
   return `<div class="new-import" data-page="main" data-busy="false">
     <div class="new-import__main">${create}<section class="new-import__from" aria-labelledby="home-import-from"><h3 id="home-import-from">Import</h3>${file}
-      ${rowHtml({ attrs: "data-home-microsoft", icon: `<img src="${oneDriveLogo}" alt="" width="20" height="14" />`, words: "OneDrive / SharePoint", side: word(options.microsoftConnected) })}
-      ${rowHtml({ attrs: "data-home-google", icon: `<img src="${googleDriveLogo}" alt="" width="18" height="16" />`, words: "Google Drive", side: word(options.googleConnected) })}
+      ${rowHtml({ attrs: "data-home-microsoft", icon: icon("oneDrive", 18), words: "OneDrive / SharePoint", side: word(options.microsoftConnected) })}
+      ${rowHtml({ attrs: "data-home-google", icon: icon("googleDrive", 18), words: "Google Drive", side: word(options.googleConnected) })}
       ${(options.apps ?? []).map(appRowHtml).join("")}
     </section></div>
   </div><div class="new-import__said"></div>`;

@@ -4522,7 +4522,7 @@ button.sc-sync:hover > span {
   gap: 8px;
   margin-block: 12px;
 }
-.suite-oauth svg { width: 18px; height: 18px; }
+.suite-oauth :is(svg, .ic[data-logo]) { width: 18px; height: 18px; }
 
 /* #721: the From, to row greys out for the whole set; the line under it says how to use it, in the side notes' grey. */
 .print-body .print-range-hint {

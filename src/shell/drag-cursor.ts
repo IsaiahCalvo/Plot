@@ -14,7 +14,7 @@
  */
 
 /** A drag under way: the cursor is grabbing everywhere. */
-export const DRAG_MARKS = ".is-lifted, body > .device-ghost, body > .lib-ghost, body > .sheet-drag-ghost, .device-drag-layer, .device-mark.is-dragging, .device-mark.is-tag-dragging, .marker-mark.is-dragging, .te-drop, .te-drag-wire";
+export const DRAG_MARKS = ".is-lifted, body > .device-ghost, body > .lib-ghost, body > .sheet-drag-ghost, .device-drag-layer, .device-mark.is-dragging, .device-mark.is-tag-dragging, .marker-mark.is-dragging, .te-held, .te-drag-wire";
 /**
  * The drags on the plan itself: a Device, its tag, a Marker. Here only what lies under the hand is told, as he moves
  * (`followHand`). The class on <html> restyled all 3,400 elements of the page in the first frame of the drag, a

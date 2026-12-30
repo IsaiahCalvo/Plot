@@ -30,14 +30,14 @@ export function previewPaneHtml(v: EditorView): string {
   const hint = v.wholeOpen
     ? "The wiring diagram as the detail page prints it. Double-click a part for its terminals."
     : "Drag a terminal along the box to move it. Drag a wire end onto a terminal to land it.";
+  const help = `<p class="ty-hint te-hint">${esc(hint)} <span class="te-keys">${MOD_TEXT} scroll or pinch zooms, dragging the paper pans, a double-click fits.</span></p>`;
   return `<div class="te-right">
       <div class="te-pane-head"><div class="p-seg te-views" role="group" aria-label="Picture">${tab("part", esc(v.part.label))}${tab("whole", "Whole wiring diagram")}</div></div>
       <div class="te-stage" data-te-stage="${view}" ${v.wholeOpen ? "data-te-whole" : "data-te-preview"} tabindex="0" role="group" aria-label="${esc(`${v.wholeOpen ? "Whole wiring diagram" : v.part.label}. Plus and minus zoom, 0 fits, arrows pan.`)}">
         ${picture}
         ${zoomBar()}
       </div>
-      ${v.wholeOpen ? traceBarHtml(v.spec, v.trace ?? null) : ""}
-      <p class="ty-hint te-hint">${esc(hint)} <span class="te-keys">${MOD_TEXT} scroll or pinch zooms, dragging the paper pans, a double-click fits.</span></p>
+      ${v.wholeOpen ? `<div class="te-say">${traceBarHtml(v.spec, v.trace ?? null)}${help}</div>` : help}
     </div>`;
 }
 
