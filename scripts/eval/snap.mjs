@@ -15,9 +15,14 @@ const FILM = ([ms, rowsOnly]) => new Promise((done) => {
     .filter((e) => shown(e) && !e.closest("[data-desk],.toast-stack,.tooltip")).slice(0, 700).map((e, i) => [`${i}|${words(e)}`, e]);
   const now = () => (rowsOnly ? [...document.querySelectorAll(rowsOnly)].filter((e) => shown(e) && e.getBoundingClientRect().top < innerHeight - 60).map((e) => [words(e), e]) : fixed);
   const line = new MessageChannel();
+  // What cannot be seen cannot jump: a panel that has shut goes back to its place hidden, a tool bar takes its new shape while clear.
+  const clear = (e) => {
+    const bar = e.closest("[data-dock],[data-bottom-strip]");
+    return getComputedStyle(e).visibility === "hidden" || (bar !== null && Number(getComputedStyle(bar).opacity) < 0.5);
+  };
   const read = () => {
     const boxes = new Map();
-    for (const [name, e] of now()) if (e.isConnected) { const r = e.getBoundingClientRect(); if (r.width && !boxes.has(name)) boxes.set(name, [r.x, r.y, r.width, r.height]); }
+    for (const [name, e] of now()) if (e.isConnected) { const r = e.getBoundingClientRect(); if (r.width && !boxes.has(name)) boxes.set(name, [r.x, r.y, r.width, r.height, clear(e)]); }
     // The clock the glides run on: a busy computer reads late, and a gap by any other clock then looks short.
     frames.push([document.timeline.currentTime, boxes]);
     if (performance.now() - start < ms) { requestAnimationFrame(() => line.port2.postMessage(0)); return; }
@@ -31,10 +36,10 @@ const FILM = ([ms, rowsOnly]) => new Promise((done) => {
         const whole = Math.max(...at) - Math.min(...at);
         if (whole < 2) continue;
         moved += 1;
-        let step = 0, gap = 0;
-        for (let i = 1; i < at.length; i += 1) if (Math.abs(at[i] - at[i - 1]) > step) { step = Math.abs(at[i] - at[i - 1]); gap = seen[i][0] - seen[i - 1][0]; }
+        let step = 0, gap = 0, unseen = false;
+        for (let i = 1; i < at.length; i += 1) if (Math.abs(at[i] - at[i - 1]) > step) { step = Math.abs(at[i] - at[i - 1]); gap = seen[i][0] - seen[i - 1][0]; unseen = seen[i][1][4]; }
         // A frame that came 45 ms late carries a glide half its way: that is the computer, not a jump.
-        if (step >= whole * 0.7 && gap < 45) jumps.push(`${name.replace(/^\d+\|/, "")} ${["x", "y", "width", "height"][side]} ${Math.round(whole)} px`);
+        if (step >= whole * 0.7 && gap < 45 && !unseen) jumps.push(`${name.replace(/^\d+\|/, "")} ${["x", "y", "width", "height"][side]} ${Math.round(whole)} px`);
       }
     }
     done({ jumps, moved });
@@ -135,6 +140,13 @@ export async function snap(bench, check) {
     const b = w.page.locator(`.icon-rail button[aria-label="${name}"]`).first();
     if ((await b.getAttribute("aria-pressed")) !== "true") { await b.click(); await sleep(600); }
   };
+  const wiring = async (w) => {
+    await panel(w, "Blocks and Typicals")();
+    await w.page.locator("button.stencil-tab:visible", { hasText: "Typicals" }).first().click();
+    await w.page.locator("[data-ty-open]:visible").first().click();
+    await w.page.locator("[data-ty-terminals]:visible").first().click();
+    await sleep(700);
+  };
   await Promise.all([
     check("snap", "Home: a press moves nothing else in one frame", async () => {
       const w = await bench.window();
@@ -189,6 +201,23 @@ export async function snap(bench, check) {
       say("Issue, Page range", await filmed(page, parts, () => page.locator(`${open} label:has([name=print-scope]) span`).nth(1).click()));
       return share(3, wrong);
     }),
+  ]);
+  await Promise.all([
+    check("snap", "A wire clicked in the wiring diagram lights its circuit and the picture stands still", async () => {
+      const w = await job(), { page } = w;
+      await wiring(w);
+      await page.locator("[data-terminal-editor] [data-te-view=whole]").click();
+      await sleep(500);
+      const spot = () => page.evaluate(() => {
+        const [, box] = [...document.querySelectorAll("[data-terminal-editor] [data-te-net]")].map((e) => e.getBoundingClientRect()).map((r) => [Math.hypot(r.width, r.height), r]).sort((a, b) => b[0] - a[0])[0];
+        return [box.x + box.width / 2, box.y + box.height / 2];
+      });
+      const was = await spot();
+      await page.mouse.click(...was);
+      await sleep(400);
+      const now = await spot(), lit = await page.locator(".te-trace-lit line").count(), off = Math.round(Math.hypot(now[0] - was[0], now[1] - was[1]) * 10) / 10;
+      return share(1, lit && off < 1 ? [] : [lit ? `the wire moved ${off} px` : "nothing lit"]);
+    }),
     check("snap", "A dropped row, tab or terminal goes to its new place and never back to the old one first", async () => {
       const wrong = [];
       const say = (name, what) => { if (what) wrong.push(`${name}: ${what}`); };
@@ -204,11 +233,7 @@ export async function snap(bench, check) {
         }]),
         ["Page tabs", async () => ["[data-sheet-tab]", "", "x"]],
         ["Wiring window", async (w) => {
-          await panel(w, "Blocks and Typicals")();
-          await w.page.locator("button.stencil-tab:visible", { hasText: "Typicals" }).first().click();
-          await w.page.locator("[data-ty-open]:visible").first().click();
-          await w.page.locator("[data-ty-terminals]:visible").first().click();
-          await sleep(700);
+          await wiring(w);
           return ["[data-terminal-editor] tr[data-te-row]", "[data-te-grip]"];
         }],
       ];
