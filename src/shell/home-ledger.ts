@@ -124,7 +124,7 @@ export function homeLedgerColumns(input: { width?: number; visible?: readonly Ho
   const tracks = [
     ["check", input.project ? "40px" : "32px"],
     ["thumb", input.project ? "48px" : `${thumb + 24}px`],
-    ["file", `minmax(${NAME_MIN}px, 2fr)`],
+    ["file", input.project ? "minmax(0, 2fr)" : `minmax(${NAME_MIN}px, 2fr)`],
     ...keys.map((key) => [key, `${input.project ? PROJECT_COLUMN_WIDTH[key] ?? COLUMN_WIDTH[key] : COLUMN_WIDTH[key]}px`] as const),
     ["more", input.project ? "50px" : "36px"],
   ] as const;

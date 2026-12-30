@@ -20,6 +20,12 @@ describe("a save off the desk", () => {
     expect(text(parsePlotValue(JSON.parse(text(job)), false, "as-they-are"))).toBe(text(parsePlotValue(JSON.parse(text(job)))));
   });
 
+  it("leaves a panel name no panel has to the next opening, which clears it", () => {
+    const dangling = { ...school, devices: school.devices.map((d) => (d.fields && "panel" in d.fields ? { ...d, fields: { ...d.fields, panel: "ACP-9-99" } } : d)) } as PlotDocument;
+    const saved = parsePlotValue(JSON.parse(text(dangling)), false, "as-they-are");
+    expect(text(parsePlotValue(JSON.parse(text(saved))))).toBe(text(parsePlotValue(JSON.parse(text(dangling)))));
+  });
+
   it("still refuses a damaged job, so it never goes over a good one", () => {
     const { project: _project, ...rest } = JSON.parse(text(school)) as Record<string, unknown>;
     expect(() => parsePlotValue(rest, false, "as-they-are")).toThrow(/Project is missing/);

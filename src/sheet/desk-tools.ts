@@ -69,6 +69,8 @@ import { pressCount } from "./press-count.ts";
 import { focusPanel } from "./page-go.ts";
 import { focusedOpening } from "./wall-focus.ts";
 import { boxPad, grabOffset, gripCursor, unpadBox } from "./grip-drag.ts";
+import { settleResizedBox, settlesSquare, squareLineOf, squareLineSvg, squarePress, type SquareLine } from "./square-snap.ts";
+import type { SquareGate } from "../vendor/survey-feel/squareSnap.js";
 import { startGripModes } from "./edit-command.ts";
 import { holdBoxMode, isBoxMode, pickVertex, pickedVertex, toggleBoxMode } from "./grip-state.ts";
 import { startsOnBox, vertexAnchor, vertexSpec, type VertexOp } from "../document/vertex-edit.ts";
@@ -819,6 +821,7 @@ export function bindUnderlay(input: {
         devices: liveDevices(),
         zoom: input.zoom(),
         shift: shiftHeld || event.shiftKey,
+        press: squarePress(event),
       });
       event.preventDefault();
       event.stopPropagation();
@@ -1074,6 +1077,7 @@ export function bindUnderlay(input: {
         devices: liveDevices(),
         zoom: input.zoom(),
         shift: shiftHeld || event.shiftKey,
+        press: squarePress(event),
       });
       refreshDraw();
       return;
@@ -1208,7 +1212,7 @@ export function bindDrawGestures(input: {
 
   /** Snap first, then the locked 15 degree Shift constraint. Both are Plot's. */
   const resolveHit = (event: PointerEvent) =>
-    resolveDrawPoint({ cursor: pointFrom(event), sheet: input.sheet, devices: input.document?.devices ?? [], zoom: input.zoom(), shift: event.shiftKey });
+    resolveDrawPoint({ cursor: pointFrom(event), sheet: input.sheet, devices: input.document?.devices ?? [], zoom: input.zoom(), shift: event.shiftKey, press: squarePress(event) });
   const resolve = (event: PointerEvent): ScalePoint => resolveHit(event).point;
 
   const onMove = (event: PointerEvent): void => {
@@ -1447,7 +1451,7 @@ type EditDrag =
     }
   /** A pick of Shapes and Devices together, or Devices dragged by the bare plan between them (Survey's group move). */
   | { kind: "pickMove"; items: PickItem[]; origin: ScalePoint; start: ScalePoint; moved: boolean; dx: number; dy: number; box: Box | null; targets: Box[]; paints: Box[]; held: boolean }
-  | { kind: "resize"; words: boolean; id: string; handle: HandleId; box: Box; grab: ScalePoint; pad: { x: number; y: number }; press: ScalePoint; moved: boolean; pin: Pin; frame: ShapeFrame; targets?: Box[]; lines?: GuideLine[] }
+  | { kind: "resize"; words: boolean; id: string; handle: HandleId; box: Box; grab: ScalePoint; pad: { x: number; y: number }; press: ScalePoint; moved: boolean; pin: Pin; frame: ShapeFrame; targets?: Box[]; lines?: GuideLine[]; gate?: SquareGate | null; square?: SquareLine | null }
   | { kind: "rotate"; id: string; center: ScalePoint; from: number; /** The Shape's own turn at the press. */ start: number; press: ScalePoint; moved: boolean; applied: number; key: string; framed: boolean }
   /** Visio's pin, dragged to a new spot on its box (selection-handles ruling 2). */
   | { kind: "pin"; key: string; box: Box; press: ScalePoint; moved: boolean; from: ScalePoint; pin: Pin; target: PinTarget; point: ScalePoint; frame?: ShapeFrame; shapeId?: string }
@@ -1617,9 +1621,24 @@ export function bindShapeEditing(input: {
       zoom: screenScale(),
     });
 
+  /** A box resize in hand, as both kinds of frame read it. */
+  type BoxResize = {
+    id: string;
+    words: boolean;
+    handle: HandleId;
+    box: Box;
+    grab: ScalePoint;
+    pad: { x: number; y: number };
+    frame: ShapeFrame;
+    gate?: SquareGate | null;
+    square?: SquareLine | null;
+    corner?: "tl" | "tr" | "bl" | "br" | null;
+  };
+
   /** The box a resize frame asks for: the padded box resized, the pad taken back off. */
-  const resizeTarget = (state: { id: string; handle: HandleId; box: Box; grab: ScalePoint; pad: { x: number; y: number }; pin: Pin; frame: ShapeFrame; targets?: Box[]; lines?: GuideLine[] }, event: PointerEvent): Box => {
+  const resizeTarget = (state: BoxResize & { targets?: Box[]; lines?: GuideLine[] }, event: PointerEvent): Box => {
     state.lines = [];
+    state.square = null;
     if (state.frame.deg) return turnedResizeTarget(state, event);
     const raw = pointFrom(event);
     let pointer = { xIn: raw.xIn + state.grab.xIn, yIn: raw.yIn + state.grab.yIn };
@@ -1646,7 +1665,32 @@ export function bindShapeEditing(input: {
     }
     const padded = resizeAbout({ handle: state.handle, box: state.box, pointer, anchor, constrained });
     if (at.atX !== null || at.atY !== null) state.lines = edgeLines(padded, at.atX, at.atY, state.targets ?? []);
-    return unpadBox(padded, state.pad);
+    return settled(state, event, unpadBox(padded, state.pad), anchor, at.atX !== null, at.atY !== null);
+  };
+
+  /**
+   * Survey's square snap on a resize (square-snap.ts, KAL-1061). Shift and Alt
+   * go free of it, as does a resize from the middle; the line it draws lands on
+   * `state.square`.
+   */
+  const settled = (state: BoxResize, event: PointerEvent, next: Box, anchor: ScalePoint, heldX: boolean, heldY: boolean): Box => {
+    if (state.words || event.shiftKey || event.ctrlKey || event.metaKey || event.altKey || !isSnapping() || !settlesSquare(shapeOf(state.id))) return next;
+    const result = settleResizedBox({
+      handle: state.handle,
+      start: unpadBox(state.box, state.pad),
+      next,
+      anchor,
+      gate: state.gate ?? null,
+      zoom: screenScale(),
+      coarse: squarePress(event).coarse,
+      heldX,
+      heldY,
+    });
+    state.gate = result.gate;
+    // The line of a turned Shape is laid down once its box is back on the paper.
+    if (result.corner) state.square = squareLineOf(result.box, 0, result.corner);
+    state.corner = result.corner;
+    return result.box;
   };
 
   /** A picture's corner keeps its proportions without Shift, as Survey's `keepsProportions`; its sides may still stretch it. */
@@ -1659,15 +1703,18 @@ export function bindShapeEditing(input: {
    * back onto the paper, so the far side stays put on the page. Like Survey, a
    * turned Shape's edges do not snap to other marks.
    */
-  const turnedResizeTarget = (state: { id: string; handle: HandleId; box: Box; grab: ScalePoint; pad: { x: number; y: number }; frame: ShapeFrame }, event: PointerEvent): Box => {
+  const turnedResizeTarget = (state: BoxResize, event: PointerEvent): Box => {
     const raw = paperToFrame(state.frame, pointFrom(event));
     const pointer = { xIn: raw.xIn + state.grab.xIn, yIn: raw.yIn + state.grab.yIn };
     const kind = shapeOf(state.id)?.geom.kind;
     const round = kind === "circle" || kind === "arc";
     const anchor = resizeAnchorFor({ handle: state.handle, box: state.box, centered: event.ctrlKey || event.metaKey || event.altKey });
-    const upright = unpadBox(resizeAbout({ handle: state.handle, box: state.box, pointer, anchor, constrained: event.shiftKey || round || keepsShape(kind, state.handle) }), state.pad);
+    const asked = unpadBox(resizeAbout({ handle: state.handle, box: state.box, pointer, anchor, constrained: event.shiftKey || round || keepsShape(kind, state.handle) }), state.pad);
+    const upright = settled(state, event, asked, anchor, false, false);
     const middle = frameToPaper(state.frame, { xIn: upright.xIn + upright.widthIn / 2, yIn: upright.yIn + upright.heightIn / 2 });
-    return { ...upright, xIn: middle.xIn - upright.widthIn / 2, yIn: middle.yIn - upright.heightIn / 2 };
+    const laid = { ...upright, xIn: middle.xIn - upright.widthIn / 2, yIn: middle.yIn - upright.heightIn / 2 };
+    if (state.corner) state.square = squareLineOf(laid, state.frame.deg, state.corner);
+    return laid;
   };
 
   /** Paint the picked grip without a repaint: the next repaint reads grip-state. */
@@ -2056,8 +2103,9 @@ export function bindShapeEditing(input: {
       const next = resizeTarget(drag, event);
       input.onResizeShape?.(drag.id, next, "skip", drag.words);
       // Survey's live readout: the new width and height beside the box.
-      if (drag.frame.deg) paintGuides([]);
-      else paintGuides(drag.lines ?? [], boxPillsSvg({ xIn: next.xIn, yIn: next.yIn }, { xIn: next.xIn + next.widthIn, yIn: next.yIn + next.heightIn }, screenScale(), sheetScale()));
+      const line = squareLineSvg(drag.square, screenScale());
+      if (drag.frame.deg) paintGuides([], line);
+      else paintGuides(drag.lines ?? [], line + boxPillsSvg({ xIn: next.xIn, yIn: next.yIn }, { xIn: next.xIn + next.widthIn, yIn: next.yIn + next.heightIn }, screenScale(), sheetScale()));
       return;
     }
     if (drag.kind === "arcSide") {

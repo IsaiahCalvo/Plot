@@ -3,6 +3,8 @@ import type { PlotDocument } from "../src/document/model.ts";
 import { pagePicture } from "../src/document/print.ts";
 import { allSheets } from "../src/document/sheet.ts";
 import { BOARD_MIN_ZOOM, camToFitAll, layoutPages, screenRect } from "../src/shell/whole-set-layout.ts";
+import { ART } from "../src/document/typical-gen/art-bundle.ts";
+import { artFromPieces, artPieces } from "../src/document/typical-gen/art.ts";
 import { PlanNumbers, jobPatch, sameDrawings, withPatch, withPlans, withoutPlans } from "../src/sheet/set-picture-job.ts";
 import { SHARP_WIDTHS, baseWidth, sharpWidthFor } from "../src/sheet/set-pictures.ts";
 import { PDFDocument } from "pdf-lib";
@@ -109,5 +111,18 @@ describe("a set of 100 Sheets", () => {
       expect(s.left + s.width).toBeLessThanOrEqual(view.width);
       expect(s.top + s.height).toBeLessThanOrEqual(view.height);
     }
+  });
+});
+
+describe("the drawing art a picture worker gets", () => {
+  it("comes in small pieces, and is the same art once put together", () => {
+    const pieces = artPieces(ART);
+    expect(Math.max(...pieces.map((piece) => piece.entries.length))).toBeLessThanOrEqual(8);
+    const again = artFromPieces(pieces);
+    expect(Object.keys(again.symbols)).toEqual(Object.keys(ART.symbols));
+    expect(again.stencils.length).toBe(ART.stencils.length);
+    expect(again.stencils.every((stencil, at) => stencil === ART.stencils[at])).toBe(true);
+    expect(again.scenes).toEqual(ART.scenes);
+    expect(again.boards).toEqual(ART.boards);
   });
 });
