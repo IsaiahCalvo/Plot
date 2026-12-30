@@ -12,13 +12,13 @@ import { boldWidthIn, shapeTextHeightIn, SHAPE_TEXT_PAD_X_IN, SHAPE_TEXT_PT } fr
 import { locationOf, typicalOf } from "./set-schedules/table.ts";
 import { typicalName } from "./typical-checklist.ts";
 import { typicalCode, type Typical } from "./typicals.ts";
-import { defaultHeads, type Shape } from "./shapes.ts";
+import { boxTurnCorners, defaultHeads, type Shape } from "./shapes.ts";
 import { allSheets, drawingNumber, holdsDevices, type Sheet } from "./sheet.ts";
 import { paperToPlan, planToPaper, sheetViewports } from "./viewports.ts";
 import { underlayToViewport, viewportToUnderlay } from "./scale.ts";
 import { collectMedia, mediaWords, newMedia, walkPhoto, type WalkMedia } from "./walk-media.ts";
-import { type FieldMarkTaken, sameMarkDeletedHere, wholeMarkDeletedHere } from "./field-mark-memory.ts";
-import { type LookedMarkup, markKind, markLook, measureShapes, restyled, rewordedLook } from "./walk-mark-look.ts";
+import { cameAsMark, type FieldMarkTaken, isFieldPicture, sameMarkDeletedHere, wholeMarkDeletedHere } from "./field-mark-memory.ts";
+import { type LookedMarkup, markKind, markLook, measureShapes, restyled, rewordedLook, turnedBox } from "./walk-mark-look.ts";
 import { blockForItem, categoryForLibrary, categoryChanges, categoryMatch, plainBlockOf, plainBlocks, plainName, typicalForItem, libraryWords, type CameAgain, type SuiteLibrary } from "./suite-category.ts";
 import { closetKeyOf, gearClosetName, modelClosetText, type WallFieldHost } from "./wall-fields/closets.ts";
 import { distinctWalkSuiteId, shownSpot, walkPageKey } from "./walk-page.ts";
@@ -321,6 +321,23 @@ export function markupShape(sheet: Sheet, page: InPage, mark: KvjobMarkup, id: s
     default:
       return null;
   }
+}
+
+/** The picture where the field left it, and as see-through. Null when nothing you can see changed. */
+function movedPicture(picture: Shape & { readonly geom: Extract<Shape["geom"], { kind: "image" }> }, mark: LookedMarkup, where: OnSheet): Shape | null {
+  const corners = Array.isArray(mark.points) && mark.points.length === 4 && mark.points.every(isFraction) ? mark.points.map(where.toPlan) : [];
+  const box = turnedBox(corners);
+  if (!box) return null;
+  const { opacity: was = 1, ...line } = picture.stroke;
+  const opacity = typeof mark.style?.opacity === "number" ? Math.min(1, Math.max(0, mark.style.opacity)) : was;
+  const within = inPerPt(where) / 2;
+  const stays = boxTurnCorners(picture).every((corner, index) => Math.hypot(corner.xIn - corners[index]!.xIn, corner.yIn - corners[index]!.yIn) <= within);
+  if (stays && Math.abs(opacity - was) < 0.005) return null;
+  const { turnDeg: _turn, ...rest } = picture;
+  return {
+    ...(stays ? picture : { ...rest, geom: { ...picture.geom, a: box.a, b: box.b }, ...(box.deg ? { turnDeg: box.deg } : {}) }),
+    stroke: { ...line, ...(opacity < 1 ? { opacity } : {}) },
+  };
 }
 
 /** What one of the page's points is on the Sheet, or on the plan in a Viewport. */
@@ -689,7 +706,7 @@ export function fieldSuggestions(
     const page = pages.get(clean(mark.pageId));
     const where = page ? onSheet(sheets, page, pkg.sourceApp, turns) : undefined;
     const sheet = where?.sheet;
-    const existing = sheet?.shapes.find((one) => one.layerId === LAYER_FIELD_MARKS && (one.id === clean(mark.id) || one.id === fieldMarkId(mark)));
+    const existing = sheet?.shapes.find((one) => cameAsMark(sheet, one) && (one.id === clean(mark.id) || one.id === fieldMarkId(mark)));
     const id = existing?.id ?? fieldMarkId(mark);
     const key = JSON.stringify([sheet?.id, id]);
     // A box drawn at an angle keeps its corners as a Polygon.
@@ -699,6 +716,11 @@ export function fieldSuggestions(
     presentMarks.add(presentKey);
     // A Hyperlink never comes back from Survey as a red line, so a file says nothing new about one.
     if (existing?.link && (mark.shape as string) === "link") continue;
+    if (existing && sheet && isFieldPicture(sheet, existing)) {
+      const moved = pkg.sourceApp === "survey" && !(mark as LookedMarkup).untouched ? movedPicture(existing, mark as LookedMarkup, where!) : null;
+      if (moved) offer({ kind: "redline-update", sheetId: sheet.id, shape: moved, sheet: drawingNumber(sheet.id), words: `Edit picture on ${drawingNumber(sheet.id)}` });
+      continue;
+    }
     if (!sheet || !shape) { notes.push(`A ${mark.shape ?? "mark"} on ${pageName(page, clean(mark.pageId)) || "no page"} can't be drawn in Plot, so it is left out.`); continue; }
     if (seenMarks.has(key)) continue;
     seenMarks.add(key);
@@ -777,11 +799,12 @@ export function fieldSuggestions(
       if (!pageId || !id || presentMarks.has(JSON.stringify([pageId, id]))) continue;
       const page = pages.get(pageId);
       const sheet = page ? sheetOfPage(sheets, page, pkg.sourceApp) : undefined;
-      if (!sheet?.shapes.some((shape) => shape.id === id && shape.layerId === LAYER_FIELD_MARKS && !shape.link)) continue;
+      if (!sheet?.shapes.some((shape) => shape.id === id && cameAsMark(sheet, shape) && !shape.link)) continue;
       const key = JSON.stringify([sheet.id, id]);
       if (seenMarks.has(key)) continue;
       seenMarks.add(key);
-      push({ kind: "redline-remove", sheetId: sheet.id, shapeId: id, sheet: drawingNumber(sheet.id), words: `Delete red line on ${drawingNumber(sheet.id)}` });
+      const what = sheet.shapes.some((shape) => shape.id === id && isFieldPicture(sheet, shape)) ? "picture" : "red line";
+      push({ kind: "redline-remove", sheetId: sheet.id, shapeId: id, sheet: drawingNumber(sheet.id), words: `Delete ${what} on ${drawingNumber(sheet.id)}` });
     }
   }
   return { suggestions: out, notes, choices, noBlock, renamed: kinds.renamed };

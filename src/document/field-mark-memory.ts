@@ -1,3 +1,4 @@
+import { LAYER_FIELD_MARKS, LAYER_PICTURES } from "./layers.ts";
 import { geomBox, type Shape } from "./shapes.ts";
 import type { Sheet } from "./sheet.ts";
 
@@ -54,6 +55,13 @@ export function withoutFieldMarksSeen(sheet: Sheet, ids: readonly string[]): She
   if (!sheet.fieldMarks || !ids.some((id) => Object.hasOwn(sheet.fieldMarks!, id))) return sheet;
   return { ...sheet, fieldMarks: Object.fromEntries(Object.entries(sheet.fieldMarks).filter(([id]) => !ids.includes(id))) };
 }
+
+/** A picture placed on the plan in the field. It sits on the Pictures Layer, beside the ones the designer placed. */
+export const isFieldPicture = (sheet: Sheet, shape: Shape): shape is Shape & { readonly geom: Extract<Shape["geom"], { kind: "image" }> } =>
+  shape.geom.kind === "image" && shape.layerId === LAYER_PICTURES && Boolean(sheet.fieldMarks && Object.hasOwn(sheet.fieldMarks, shape.id));
+
+/** Whether another app drew this Shape: a red line, or a picture placed there. */
+export const cameAsMark = (sheet: Sheet, shape: Shape): boolean => shape.layerId === LAYER_FIELD_MARKS || isFieldPicture(sheet, shape);
 
 /** Whether the designer deleted this mark here. */
 export const markDeletedHere = (sheet: Sheet, id: string): boolean => Boolean(sheet.fieldMarks && Object.hasOwn(sheet.fieldMarks, id)) && !sheet.shapes.some((shape) => shape.id === id);
