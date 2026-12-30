@@ -74,6 +74,7 @@ import { archiveSends, docFacts, inArchive, knownArchived, onlineRow, queueArchi
 import { bringHere, followOnlineLists, forgetOnline, installHomeOnline, makingOffline, readOnline, sendArchive, toggleLock, toggleOffline } from "./shell/home-online-ui.ts";
 import { forgetAccountMarks, onAccountMarks, sendLabelChanges, sendOpened, syncAccountMarks } from "./shell/home-marks-account.ts";
 import { askApps, askSameWalk, showHomeImport } from "./shell/home-import.ts";
+import { bindLoadAgain } from "./shell/load-again.ts";
 import { bindHomeProjects, drawProjectApps, leaveSelecting, leavingProjects, loadArchivedProjects, moveArchivedProjects } from "./shell/home-projects.ts";
 import { deleteProjectForever } from "./suite/suite-projects.ts";
 import { archivedProjects, fileOwner, projectFilesHeadHtml, projectListHeadHtml, projectsHtml, projectView, shownProjects } from "./shell/home-project-page.ts";
@@ -3817,6 +3818,7 @@ function showHomeLoadError(): void {
 
 /** The project page and the project list (home-projects.ts): what it asks of Home. */
 function bindProjects(): void {
+  bindLoadAgain();
   bindHomeProjects({
     active: () => !state.document && landingView.destination === "projects",
     scope: () => ({ ...landingScope(), loading: !state.plotsListed }),

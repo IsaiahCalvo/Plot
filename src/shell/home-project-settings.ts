@@ -73,6 +73,7 @@ export function openProjectSettings(project: { id: string; name: string }, role:
       const again = document.createElement("button");
       again.type = "button";
       again.className = "home-dialog-link";
+      again.dataset.settingsAgain = "";
       again.textContent = "Try again";
       again.addEventListener("click", () => {
         wrong("");
