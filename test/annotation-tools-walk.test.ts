@@ -454,6 +454,19 @@ describe("annotation tools, in the browser", () => {
       return { x: Math.round(box.x), y: Math.round(box.y), w: box.width };
     };
     const plan = async (): Promise<number> => Math.round((await boxNow(page, "[data-desk] [data-viewport]")).x);
+    // Add Notes glides the plan back into view. A place read before it stands still is not where the frame rests.
+    await page.evaluate(async () => {
+      const at = (): string => ["[data-notes-frame]", "[data-desk] [data-viewport]"].map((sel) => {
+        const box = document.querySelector(sel)?.getBoundingClientRect();
+        return `${box?.x},${box?.y},${box?.width}`;
+      }).join(" ");
+      for (let last = "", same = 0; same < 15;) {
+        await new Promise((next) => requestAnimationFrame(next));
+        const now = at();
+        same = now === last ? same + 1 : 0;
+        last = now;
+      }
+    });
     const before = await frame();
     const planBefore = await plan();
     await page.mouse.click(before.x + before.w / 2, before.y + 4);
