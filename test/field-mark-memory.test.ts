@@ -3,6 +3,7 @@ import { acceptActions, fieldSuggestions, type FieldPackage } from "../src/docum
 import { markChangedHere } from "../src/document/field-mark-memory.ts";
 import { applyActionsInOneSync, applyAction, createProject, parsePlot, serializePlot, type PlotDocument } from "../src/document/model.ts";
 import { allSheets, drawingNumber } from "../src/document/sheet.ts";
+import { kvjobPackage } from "../src/document/kvjob.ts";
 import { landed, walkOf } from "./walk-kit.ts";
 
 const page = (document: PlotDocument) => allSheets(document).find((sheet) => drawingNumber(sheet.id) === "B01")!;
@@ -140,7 +141,22 @@ describe("a red line on its way back to the field (KAL-1055)", async () => {
     expect(markChangedHere(sheet, shape)).toBe(false);
     expect(markChangedHere(sheet, { ...shape, stroke: { ...shape.stroke, color: "#0000ff" } })).toBe(true);
     expect(markChangedHere(sheet, { ...shape, geom: { ...shape.geom, a: { xIn: 0, yIn: 0 } } as typeof shape.geom })).toBe(true);
+    // A look it can be given: a dash, a thickness, an opacity, a Fill, a bend, an end.
+    for (const stroke of [{ dash: [0.1, 0.05] }, { weightIn: shape.stroke.weightIn * 2 }, { opacity: 0.4 }]) expect(markChangedHere(sheet, { ...shape, stroke: { ...shape.stroke, ...stroke } })).toBe(true);
+    expect(markChangedHere(sheet, { ...shape, fill: { kind: "solid", color: "#ffcc00" } })).toBe(true);
+    expect(markChangedHere(sheet, { ...shape, geom: { ...shape.geom, mid: { xIn: 3, yIn: 3 } } as typeof shape.geom })).toBe(true);
+    expect(markChangedHere(sheet, { ...shape, geom: { ...shape.geom, heads: { start: false, end: true, endStyle: "circle" } } as typeof shape.geom })).toBe(true);
+    // One kept before looks were kept has only its spot, color and words to go by.
+    const { look: _look, ...older } = sheet.fieldMarks![shape.id]!;
+    expect(markChangedHere({ ...sheet, fieldMarks: { [shape.id]: older } }, { ...shape, stroke: { ...shape.stroke, opacity: 0.4 } })).toBe(false);
     // One the designer drew has nothing to compare with.
     expect(markChangedHere(sheet, { ...shape, id: "s-new" })).toBe(false);
+  });
+
+  it("goes back as wide as it came, on a page that isn't the shape of the sheet", () => {
+    const wide = { ...line, style: { width: 3, opacity: 1 } };
+    const job = take(start, from(start, [wide]));
+    const out = kvjobPackage(job, allSheets(job).map((sheet) => ({ title: `${drawingNumber(sheet.id)} Plan`, widthPt: 1224, heightPt: 792 })), "2026-12-30T00:00:00.000Z");
+    expect((out.annotations as readonly { readonly style?: { readonly width?: number } }[]).find((mark) => mark.style)!.style!.width).toBeCloseTo(3, 2);
   });
 });

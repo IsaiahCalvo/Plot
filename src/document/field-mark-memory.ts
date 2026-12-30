@@ -6,15 +6,35 @@ import type { Sheet } from "./sheet.ts";
  * kept and no longer among the Sheet's Shapes was deleted by the designer, so the same file sent again doesn't bring
  * it back. How it looked is kept too: a red line drawn anew in the field since then is news.
  */
-export type FieldMarkSeen = { readonly box: readonly [number, number, number, number]; readonly color: string; readonly text?: string };
+export type FieldMarkSeen = { readonly box: readonly [number, number, number, number]; readonly color: string; readonly text?: string; readonly look?: string };
 export type FieldMarksSeen = Readonly<Record<string, FieldMarkSeen>>;
 
 const round = (value: number): number => Math.round(value * 1000) / 1000;
 
+const some = (value: unknown): unknown => (typeof value === "number" ? round(value) : value || 0);
+
+/** Its line, Fill, ends, bend and type in a few letters, so a change to any of them shows. */
+function lookSeen({ stroke, fill, geom, turnDeg }: Shape): string {
+  const { heads, head, mid, sizePt, weight, italic, underline, strike, align, valign, background } = geom as {
+    readonly heads?: { readonly start?: boolean; readonly end?: boolean; readonly startStyle?: string; readonly endStyle?: string };
+    readonly mid?: { readonly xIn: number; readonly yIn: number } | null;
+  } & Readonly<Record<string, unknown>>;
+  const paint = fill && fill.kind !== "none" ? fill as Readonly<Record<string, unknown>> : null;
+  const words = JSON.stringify([
+    some(stroke.weightIn), stroke.dash.map(round), some(stroke.opacity ?? 1), some(stroke.bumpIn),
+    paint ? [paint.kind, paint.color, some(paint.opacity ?? 1)] : 0,
+    heads ? [heads.start ? heads.startStyle ?? "solid" : 0, heads.end ? heads.endStyle ?? "solid" : 0] : some(head), mid ? 1 : 0,
+    some(sizePt), weight === "regular" ? 0 : 1, some(italic), some(underline), some(strike), align === "left" ? 0 : some(align), some(valign), some(background), some(turnDeg),
+  ]);
+  let letters = 0x811c9dc5;
+  for (const letter of words) letters = Math.imul(letters ^ letter.codePointAt(0)!, 0x01000193);
+  return (letters >>> 0).toString(36);
+}
+
 function seenAs(shape: Shape): FieldMarkSeen {
   const { xIn, yIn, widthIn, heightIn } = geomBox(shape.geom);
   const text = "text" in shape.geom && typeof shape.geom.text === "string" ? shape.geom.text : shape.note ?? "";
-  return { box: [round(xIn), round(yIn), round(widthIn), round(heightIn)], color: shape.stroke.color.toLowerCase(), ...(text ? { text } : {}) };
+  return { box: [round(xIn), round(yIn), round(widthIn), round(heightIn)], color: shape.stroke.color.toLowerCase(), ...(text ? { text } : {}), look: lookSeen(shape) };
 }
 
 /** The Sheet with these marks remembered, over how they looked before. */
@@ -42,10 +62,11 @@ function looksAsSeen(was: FieldMarkSeen, shape: Shape): boolean {
   return was.color === now.color && (was.text ?? "") === (now.text ?? "") && was.box.every((value, index) => Math.abs(value - now.box[index]!) <= 0.02);
 }
 
-/** Whether the designer moved, recolored or reworded this mark since the field drew it. */
+/** Whether the designer moved, recolored or reworded this mark, or gave it another look, since the field drew it. */
 export const markChangedHere = (sheet: Sheet, shape: Shape): boolean => {
   const was = sheet.fieldMarks && Object.hasOwn(sheet.fieldMarks, shape.id) ? sheet.fieldMarks[shape.id] : undefined;
-  return was !== undefined && !looksAsSeen(was, shape);
+  // One kept before looks were has none to compare.
+  return was !== undefined && (!looksAsSeen(was, shape) || (was.look !== undefined && was.look !== lookSeen(shape)));
 };
 
 /** Whether the designer deleted every Shape of this mark here: one mark can be several, a length and its reading. */
@@ -57,9 +78,9 @@ export function wholeMarkDeletedHere(sheet: Sheet, id: string): boolean {
 export function parseFieldMarksSeen(raw: unknown): { readonly fieldMarks?: FieldMarksSeen } {
   if (typeof raw !== "object" || raw === null || Array.isArray(raw)) return {};
   const kept = Object.entries(raw).flatMap(([id, one]): [string, FieldMarkSeen][] => {
-    const { box, color, text } = (one ?? {}) as Partial<Record<keyof FieldMarkSeen, unknown>>;
+    const { box, color, text, look } = (one ?? {}) as Partial<Record<keyof FieldMarkSeen, unknown>>;
     if (!Array.isArray(box) || box.length !== 4 || !box.every(Number.isFinite) || typeof color !== "string") return [];
-    return [[id, { box: box as unknown as FieldMarkSeen["box"], color, ...(typeof text === "string" && text ? { text } : {}) }]];
+    return [[id, { box: box as unknown as FieldMarkSeen["box"], color, ...(typeof text === "string" && text ? { text } : {}), ...(typeof look === "string" && look ? { look } : {}) }]];
   });
   return kept.length ? { fieldMarks: Object.fromEntries(kept) } : {};
 }

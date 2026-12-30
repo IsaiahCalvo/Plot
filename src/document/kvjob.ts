@@ -207,7 +207,7 @@ export function kvjobPackage(document: PlotDocument, printed: readonly { readonl
       const geometry = goesOutAsMark(shape) ? markupGeometry(shape.geom) : undefined;
       if (!geometry) continue;
       const [from, to] = [{ xIn: 0, yIn: 0 }, { xIn: 1, yIn: 0 }].map((point) => planToPaper(view, point));
-      const look = lookOf(shape, Math.hypot(to!.xIn - from!.xIn, to!.yIn - from!.yIn) * page.widthPt / ARCH_D_WIDTH_IN);
+      const look = lookOf(shape, Math.hypot(to!.xIn - from!.xIn, to!.yIn - from!.yIn) * PT_PER_IN * printedPerPaper(page.widthPt, page.heightPt));
       const bend = shape.geom.kind === "line" || shape.geom.kind === "arrow" ? shape.geom.mid : null;
       const words = shape.geom.kind === "text" || shape.geom.kind === "callout" ? shape.geom : undefined;
       const onPaper = (points: readonly { readonly xIn: number; readonly yIn: number }[]) => points.map((point) => pageFraction(planToPaper(view, point), page.widthPt, page.heightPt));
