@@ -185,7 +185,7 @@ describe("the properties panel", () => {
     expect(bind).toContain("const gliding = glidePropsColumn(frame, fold.open);");
     expect(bind).toContain('frame.classList.add("is-props-gliding");');
     expect(bind).toContain("window.dispatchEvent(new CustomEvent(HOLD_FITS_EVENT, { detail: true }));");
-    expect(bind).toContain("glideFrom(strip, was);");
+    expect(bind).toContain("glideFrom(strip, barsNow() !== sizeWas ? { left: was.right - now.width, top: now.top } : was);");
   });
 });
 
@@ -193,7 +193,11 @@ describe("the dock beside a gliding properties column", () => {
   it("is fitted and shifted once, read where the glide ends, and glides there in the same motion", () => {
     const bind = read("src/shell/bind-chrome.ts");
     expect(bind).toContain('if (!atEnd && frame.classList.contains("is-props-gliding")) return;');
-    expect(bind).toMatch(/frame\.style\.transition = "none";\s*applyChromeState\(\);[\s\S]{0,200}fitDockNow\(\);\s*writeBars\?\.\(true\);/);
+    expect(bind).toMatch(/frame\.style\.transition = "none";\s*applyChromeState\(\);[\s\S]{0,600}fitDockNow\(\);\s*writeBars\?\.\(true\);/);
+    // The panel turned the full tool bar on or off: the dock is fitted by the strip's new width, and both fade over (KAL-1071).
+    expect(bind).toMatch(/if \(resized\) writeBars\?\.\(true\);[\s\S]{0,200}fitDockNow\(\);/);
+    expect(bind).toContain("crossFadeDock(frame, dock, dockWas.rect, dockWas.copy, timing, dockEnd);");
+    expect(bind).toContain("crossFadeDock(frame, strip, was, stripCopy, timing);");
     expect(bind).toContain('frame.style.setProperty("--w-right-col", column);');
     expect(bind).toContain('frame.style.removeProperty("--w-right-col");');
     expect(bind).toMatch(/fitDockNow\(\);\s*writeBars\?\.\(\);\s*if \(bar && was && was\.width > 0\) glideFrom\(bar, was\);/);
