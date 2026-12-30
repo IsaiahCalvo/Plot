@@ -96,7 +96,8 @@ export async function clash(bench, check) {
       const x0 = box.left + (box.right - box.left) * 0.42, y0 = box.top + (box.bottom - box.top) * 0.4;
       for (const tool of MAKES) {
         await page.evaluate((id) => document.querySelector(`[data-desk-tool="${id}"]`)?.click(), tool);
-        await sleep(250);
+        // A panel makes room for the tool's cards in a glide of 200 ms.
+        await sleep(450);
         await look(`${tool} on`);
         await m.move(x0, y0); await m.down(); await m.move(x0 + 60, y0 + 40, { steps: 4 }); await m.move(x0 + 130, y0 + 70, { steps: 4 }); await m.up();
         if (tool === "polyline") { await m.click(x0 + 130, y0 + 70); await page.keyboard.press("Enter"); }
