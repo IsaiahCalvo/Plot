@@ -6,7 +6,7 @@ import { camera, cameraApi, fillSlot, historyFacts, placeBars, placePanes, repai
 import { applyBreakpointClasses, isPhoneWindow, windowBreakpoint, type BreakpointName } from "./layout.ts";
 import { fitRail } from "./rail-fit.ts";
 import { propsBodyShown, propsFold, toggleProps } from "./props-fold.ts";
-import { BARS_SIZES, barsNow, barsSize, pageBarsInset, setBarsRoom, syncBarsButton, toggleBarsCompact } from "./bottom-bars.ts";
+import { BARS_SIZES, barsNow, barsSize, pageBarsInset, setBarsRoom, syncBarsButton, toggleBarsCompact, type BarsSize } from "./bottom-bars.ts";
 import { glideRailFoot, installToolbarsCard, syncToolbarsCard } from "./rail-foot.ts";
 import {
   chromeState,
@@ -1005,15 +1005,21 @@ function dockRows(dock: Element): string {
 let barShown: DOMRect | null = null;
 /** And how wide the strip beside it stands: its scale's words may go as the room narrows (dock-fit.ts). */
 let stripShown = 0;
+/** The strip's copy at the same moment, and the size both bars stood in: a panel can turn the full tool bar on or off. */
+let stripWasShown: { rect: DOMRect; size: BarsSize; copy: HTMLElement } | null = null;
 
 function noteDockShown(frame: HTMLElement): void {
   const bar = frame.querySelector<HTMLElement>(".region-tool-bar");
   if (bar && typeof requestAnimationFrame === "function") {
     barShown = bar.getBoundingClientRect();
-    stripShown = frame.querySelector<HTMLElement>("[data-bottom-strip]")?.getBoundingClientRect().width ?? 0;
+    const strip = frame.querySelector<HTMLElement>("[data-bottom-strip]");
+    stripShown = strip?.getBoundingClientRect().width ?? 0;
+    // Only where the full tool bar was asked for can a panel change the size.
+    stripWasShown = strip && barsSize.get() === "large" ? { rect: strip.getBoundingClientRect(), size: barsNow(), copy: stripGhost(strip) } : null;
     requestAnimationFrame(() => {
       barShown = null;
       stripShown = 0;
+      stripWasShown = null;
     });
   }
   const dock = frame.querySelector<HTMLElement>("[data-dock]");
@@ -1024,14 +1030,31 @@ function noteDockShown(frame: HTMLElement): void {
   });
 }
 
+/** A still copy of the strip. Its rows are laid out by the frame's class (chrome.css `.bars-large`), so the copy keeps its own. */
+function stripGhost(strip: HTMLElement): HTMLElement {
+  const ghost = ghostOf(strip);
+  const keep = (from: Element, to: HTMLElement, names: string[]): void => {
+    const style = getComputedStyle(from);
+    for (const name of names) to.style.setProperty(name, style.getPropertyValue(name));
+  };
+  keep(strip, ghost, ["flex-direction", "align-items", "justify-content", "row-gap", "column-gap", "padding"]);
+  const rows = strip.querySelectorAll(".strip-row");
+  ghost.querySelectorAll<HTMLElement>(".strip-row").forEach((row, index) => {
+    if (rows[index]) keep(rows[index]!, row, ["display", "align-items", "row-gap", "column-gap"]);
+  });
+  return ghost;
+}
+
 /**
  * The dock changes rows for where the slide ends (1280 wide: one row with the panel shut, two with it
  * open). Its new shape rides with the room from the first frame and fades in, while a still copy of
  * the old one fades out where it stood, so it never jumps 63px before the panel moves (#854).
  */
-function crossFadeDock(frame: HTMLElement, dock: HTMLElement, was: DOMRect, ghost: HTMLElement, timing: KeyframeAnimationOptions): void {
+function crossFadeDock(frame: HTMLElement, dock: HTMLElement, was: DOMRect, ghost: HTMLElement, timing: KeyframeAnimationOptions, endWidth = 0): void {
   if (typeof dock.animate !== "function" || was.width <= 0) return;
+  // The copy answers to none of the names the bars are found by.
   ghost.removeAttribute("data-dock");
+  ghost.removeAttribute("data-bottom-strip");
   ghost.setAttribute("data-paint-kept", "");
   Object.assign(ghost.style, { position: "fixed", left: `${was.left}px`, top: `${was.top}px`, width: `${was.width}px`, height: `${was.height}px`, margin: "0", zIndex: "7", pointerEvents: "none" });
   frame.append(ghost);
@@ -1039,7 +1062,9 @@ function crossFadeDock(frame: HTMLElement, dock: HTMLElement, was: DOMRect, ghos
   const done = (): void => ghost.remove();
   out.finished.then(done, done);
   window.setTimeout(done, Number(timing.duration ?? 200) + 200);
-  dock.animate([{ opacity: 0 }, { opacity: 1 }], timing);
+  // Folded onto two rows, its groups went from one row to the other as the room closed in: it holds its end width.
+  const held = endWidth > 0 ? { width: `${endWidth}px`, maxWidth: "none" } : {};
+  dock.animate([{ opacity: 0, ...held }, { opacity: 1, ...held }], timing);
 }
 
 /** The dock and the strip change width for the end: each eases there with the room, and what is in it goes along. */
@@ -1207,6 +1232,12 @@ if (typeof document !== "undefined") {
     const tools = bar?.querySelector<HTMLElement>("[data-dock] > *") ?? bar;
     const toolsWas = tools?.getBoundingClientRect();
     const column = frame ? getComputedStyle(frame).getPropertyValue("--w-right-col").trim() : "";
+    // The dock and the strip as they stand, for the glide: a panel can fold the tools, or turn the full tool bar on or off.
+    const sizeWas = barsNow();
+    const dockEl = frame?.querySelector<HTMLElement>("[data-dock]");
+    const fades = frame !== null && column !== "" && !reducedMotion() && !frame.classList.contains("is-phone");
+    const dockWas = fades && dockEl ? { rect: dockEl.getBoundingClientRect(), rows: dockRows(dockEl), copy: ghostOf(dockEl) } : null;
+    const stripCopy = fades && strip ? stripGhost(strip) : null;
     const desk = frame?.querySelector<HTMLElement>("[data-desk='sheet']");
     const gliding = glidePropsColumn(frame, fold.open);
     // Read once the hold is said: the whole set gives the desk its full room there (whole-set.ts `edgeMoves`).
@@ -1220,12 +1251,17 @@ if (typeof document !== "undefined") {
       frame.style.transition = "none";
       applyChromeState();
       placePanes.peek()?.();
+      // The strip has another width in the other size, and the dock fits in what it leaves: fitted by the old one, the
+      // dock stayed on one line and jumped to its two once the glide was over (KAL-1071).
+      const resized = barsNow() !== sizeWas;
+      if (resized) writeBars?.(true);
       // The dock folds or unfolds for the end now, once, not on whichever frame the room passes its width.
       fitDockNow();
       writeBars?.(true);
       // A room that narrows holds the bar in by its max width on each frame, and its left edge crept
       // back at the end (1100 wide). It takes its end width at once instead, which it fits in all the way.
       const endWidth = bar?.getBoundingClientRect().width ?? 0;
+      const dockEnd = frame.querySelector<HTMLElement>("[data-dock]")?.getBoundingClientRect().width ?? 0;
       if (bar && barWas && endWidth > 0 && endWidth < barWas.width - 0.5) bar.style.width = `${endWidth}px`;
       // The desk's width at the end, read here too, so the page's size glides from one fit to the other
       // with the column (desk.ts `holdDeskFits`), not in the one frame the fit turns from width to height.
@@ -1235,10 +1271,33 @@ if (typeof document !== "undefined") {
       void frame.offsetWidth;
       placePanes.peek()?.();
       frame.style.removeProperty("transition");
-      if (bar && tools && toolsWas && barWas && barWas.width > 0) {
+      const timing = { duration: motionMs("--motion-panel"), easing: "cubic-bezier(0.33, 1, 0.68, 1)" };
+      const dock = frame.querySelector<HTMLElement>("[data-dock]");
+      const refolded = Boolean(dock && dockWas && dockRows(dock) !== dockWas.rows);
+      // Other rows fade in as the old ones fade out; the same row closes up or opens out with the room.
+      if (dock && dockWas && refolded) crossFadeDock(frame, dock, dockWas.rect, dockWas.copy, timing, dockEnd);
+      else if (dock && dockWas) easeWidth(dock, dockWas.rect.width, timing);
+      if (strip && was && stripCopy && resized) crossFadeDock(frame, strip, was, stripCopy, timing);
+      else if (strip && was) {
+        // Part way, the scale's words are cut to the room there is (chrome.css `.is-easing`).
+        const eased = easeWidth(strip, was.width, timing);
+        if (eased) {
+          strip.classList.add("is-easing");
+          const done = (): void => strip.classList.remove("is-easing");
+          eased.finished.then(done, done);
+        }
+      }
+      if (bar && barWas && barWas.width > 0) {
         const barNow = bar.getBoundingClientRect();
-        const toolsNow = tools.getBoundingClientRect();
-        glideFrom(bar, { left: barNow.left + toolsWas.left - toolsNow.left, top: barNow.top + toolsWas.top - toolsNow.top });
+        if (dock && dockWas && refolded) {
+          // Its new rows start in the middle of where the old ones stood, on the same foot.
+          const now = dock.getBoundingClientRect();
+          const by = dockWas.rect.left + dockWas.rect.width / 2 - (now.left + now.width / 2);
+          glideFrom(bar, { left: barNow.left + by, top: barNow.top });
+        } else if (tools && toolsWas) {
+          const toolsNow = tools.getBoundingClientRect();
+          glideFrom(bar, { left: barNow.left + toolsWas.left - toolsNow.left, top: barNow.top + toolsWas.top - toolsNow.top });
+        }
       }
       void getComputedStyle(frame).transitionDuration;
       frame.style.removeProperty("--w-right-col");
@@ -1246,7 +1305,11 @@ if (typeof document !== "undefined") {
       applyChromeState();
     }
     // The strip at the bottom right stands off the panel's column by a fixed right edge: it glides there too.
-    if (gliding && strip?.isConnected && was && was.width > 0) glideFrom(strip, was);
+    if (gliding && strip?.isConnected && was && was.width > 0) {
+      const now = strip.getBoundingClientRect();
+      // In its other size it starts from the same right end, on the same foot.
+      glideFrom(strip, barsNow() !== sizeWas ? { left: was.right - now.width, top: now.top } : was);
+    }
   });
   document.addEventListener("click", (event) => {
     const target = event.target instanceof Element ? event.target : null;
@@ -1278,12 +1341,16 @@ export function holdBarsForPanelSlide(frame: HTMLElement, opening: boolean, timi
   const dockWas = dockShown;
   const barWas = barShown;
   const stripWas = stripShown;
+  const stripBefore = stripWasShown;
+  const resized = stripBefore !== null && stripBefore.size !== barsNow();
   frame.classList.add("is-left-sliding");
   placePanes.peek()?.();
+  // The strip has another width in the other size, and the dock fits in what it leaves.
+  if (resized) writeBars?.(true);
   // The dock folds or unfolds for the end now, once, not on whichever frame the room passes its width.
   fitDockNow();
   const dock = frame.querySelector<HTMLElement>("[data-dock]");
-  if (dock && dockWas && dockRows(dock) !== dockWas.rows) crossFadeDock(frame, dock, dockWas.rect, dockWas.copy, timing);
+  if (dock && dockWas && dockRows(dock) !== dockWas.rows) crossFadeDock(frame, dock, dockWas.rect, dockWas.copy, timing, dock.getBoundingClientRect().width);
   writeBars?.(true);
   let by = was - shiftNow();
   // Opening, the room narrows and held the bar in by its max width on each frame, so the tools moved
@@ -1313,7 +1380,8 @@ export function holdBarsForPanelSlide(frame: HTMLElement, opening: boolean, timi
   }
   const ride = bar && Math.abs(by) >= 1 && typeof bar.animate === "function" ? bar.animate([{ transform: `translateX(${by}px)` }, { transform: "translateX(0)" }], timing) : null;
   const strip = frame.querySelector<HTMLElement>("[data-bottom-strip]");
-  const eased = [easeWidth(strip, stripWas, timing), dock && dockWas && dockRows(dock) === dockWas.rows ? easeWidth(dock, dockWas.rect.width, timing) : null];
+  if (strip && stripBefore && resized) crossFadeDock(frame, strip, stripBefore.rect, stripBefore.copy, timing);
+  const eased = [resized ? null : easeWidth(strip, stripWas, timing), dock && dockWas && dockRows(dock) === dockWas.rows ? easeWidth(dock, dockWas.rect.width, timing) : null];
   // Part way, the scale's words are cut to the room there is, both ways (chrome.css `.is-easing`).
   if (eased[0]) strip?.classList.add("is-easing");
   let held = true;
