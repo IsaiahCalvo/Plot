@@ -692,13 +692,13 @@ export function fieldSuggestions(
       // A Text box can hold two colors, its words' and its border's, and Survey sends back one of them.
       const ink = existing.geom.kind === "text" || existing.geom.kind === "callout" ? existing.geom.ink : undefined;
       const recolored = ![existing.stroke.color, ink].some((color) => color?.toLowerCase() === shape.stroke.color.toLowerCase());
-      const styled = restyled(existing, mark as LookedMarkup, inPerPt(where!));
+      const looked = fieldLook(shape, mark, where!);
+      const styled = restyled(existing, mark as LookedMarkup, inPerPt(where!), looked);
       if ((mark as LookedMarkup).wordMark) {
         const { color } = shape.stroke;
         if (recolored) push({ kind: "redline-update", sheetId: sheet.id, shape: { ...existing, stroke: { ...existing.stroke, color }, ...(existing.fill && existing.fill.kind !== "none" ? { fill: { ...existing.fill, color } } : {}) }, sheet: drawingNumber(sheet.id), words: `Edit red line on ${drawingNumber(sheet.id)}: ${(mark as LookedMarkup).wordMark}, its color` });
         continue;
       }
-      const looked = fieldLook(shape, mark, where!);
       const sized = looked.geom;
       const reworded = rewordedLook(existing, looked, inPerPt(where!));
       if (reworded) {
@@ -715,6 +715,8 @@ export function fieldSuggestions(
       let geom = shape.geom;
       if (geom.kind === "text" && sized.kind === "text") geom = { ...geom, origin: sized.origin, widthIn: sized.widthIn, heightIn: sized.heightIn };
       if (geom.kind === "callout" && sized.kind === "callout") geom = { ...geom, origin: sized.origin, widthIn: sized.widthIn, heightIn: sized.heightIn };
+      // A line that moved keeps its ends and its bend, and ink its widths.
+      if (["line", "arrow", "pen"].includes(geom.kind) && (mark as LookedMarkup).style) geom = looked.geom;
       if (geom.kind === "text" && existing.geom.kind === "text") {
         geom = { ...existing.geom, origin: geom.origin, text: geom.text, widthIn: geom.widthIn, heightIn: geom.heightIn };
       } else if (geom.kind === "callout" && existing.geom.kind === "callout") {

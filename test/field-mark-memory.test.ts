@@ -99,6 +99,37 @@ describe("words the field gave another look (KAL-1055)", async () => {
   });
 });
 
+describe("the ends, the bend and the bumps the field gave a line (KAL-1055)", async () => {
+  const start = (await landed(createProject({ name: "Ends" }), await walkOf({ nodes: [{ id: "c1", tag: "C1", x: 0.2, y: 0.3 }] }))).document;
+  const points = [{ x: 0.3, y: 0.3 }, { x: 0.5, y: 0.4 }];
+  const arrow = (style: object = {}, at = points) => ({ kind: "markup", id: "a1", shape: "arrow", pageId: "B01", color: "#ff0000", points: at, style: { width: 2, opacity: 1, endHead: "solidTriangle", ...style } });
+  const cloud = (level: number) => ({ kind: "markup", id: "q1", shape: "cloud", pageId: "B01", color: "#ff0000", points, style: { width: 2, opacity: 1, cloud: level } });
+  const next = (was: object, now: object) => {
+    const taken = take(start, from(start, [was]));
+    expect(kinds(taken, from(taken, [was]))).toEqual([]);
+    const after = take(taken, from(taken, [now]));
+    expect(kinds(after, from(after, [now]))).toEqual([]);
+    return page(after).shapes[0]!;
+  };
+
+  it("takes another end, a bend, and both off again", () => {
+    expect(next(arrow(), arrow({ endHead: "openCircle" })).geom).toMatchObject({ kind: "arrow", heads: { endStyle: "circle" } });
+    expect(next(arrow(), arrow({ midpoint: { x: 0.4, y: 0.25 } })).geom).toMatchObject({ kind: "arrow", curved: true, mid: { xIn: expect.any(Number) } });
+    expect(next(arrow({ midpoint: { x: 0.4, y: 0.25 } }), arrow()).geom).toMatchObject({ mid: null });
+    expect(next(arrow(), { ...arrow({ endHead: undefined }), shape: "line" }).geom).toMatchObject({ kind: "line" });
+  });
+
+  it("keeps the end and the bend when the line moves", () => {
+    const style = { endHead: "openCircle", midpoint: { x: 0.4, y: 0.25 } };
+    const moved = { endHead: "openCircle", midpoint: { x: 0.5, y: 0.25 } };
+    expect(next(arrow(style), arrow(moved, points.map(({ x, y }) => ({ x: x + 0.1, y })))).geom).toMatchObject({ kind: "arrow", curved: true, heads: { endStyle: "circle" } });
+  });
+
+  it("takes bigger bumps on a cloud", () => {
+    expect(next(cloud(2), cloud(4)).stroke.bumpIn).toBeCloseTo(2 * next(cloud(4), cloud(2)).stroke.bumpIn!, 2);
+  });
+});
+
 describe("a red line on its way back to the field (KAL-1055)", async () => {
   const start = (await landed(createProject({ name: "Out" }), await walkOf({ nodes: [{ id: "c1", tag: "C1", x: 0.2, y: 0.3 }] }))).document;
   const taken = take(start, from(start, [line]));

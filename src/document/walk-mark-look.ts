@@ -297,12 +297,25 @@ export function lookOf(shape: Shape, ptPerIn: number): Look | undefined {
   };
 }
 
+/** A line or an arrow with the ends and the bend the field has on it now, at the spot it has here. Null when they are the same. */
+function endsNow(geom: Shape["geom"], looked: Shape["geom"], now: Look, inPerPt: number): Shape["geom"] | null {
+  if ((geom.kind !== "line" && geom.kind !== "arrow") || (looked.kind !== "line" && looked.kind !== "arrow") || geom === looked) return null;
+  const endsOf = (one: typeof geom) => JSON.stringify(one.kind === "arrow" ? headsOf(one.heads) : {});
+  // A file that says nothing about the ends leaves them.
+  const said = now.startHead !== undefined || now.endHead !== undefined || looked.kind === "line";
+  const [was, is] = [geom.mid, looked.mid];
+  const bent = was && is ? Math.hypot(was.xIn - is.xIn, was.yIn - is.yIn) > 2 * inPerPt : Boolean(was) !== Boolean(is);
+  if (!bent && (!said || endsOf(geom) === endsOf(looked))) return null;
+  const { mid: _mid, ...line } = geom;
+  return { a: line.a, b: line.b, ...(said ? (looked.kind === "arrow" ? { kind: "arrow", heads: looked.heads } : { kind: "line" }) : geom.kind === "arrow" ? { kind: "arrow", heads: geom.heads } : { kind: "line" }), mid: is, ...("curved" in looked && looked.curved ? { curved: true } : {}) } as Shape["geom"];
+}
+
 /**
  * A field mark with the line and Fill the field gave it since Plot sent it, or null when it looks as it did: a width, an
  * opacity, a line style, a Fill or a hatch (KAL-1055). Its spot, color and heads aren't judged here. Sizes come back a
  * little off, so only a change someone would see counts.
  */
-export function restyled(shape: Shape, mark: LookedMarkup, inPerPt: number): Shape | null {
+export function restyled(shape: Shape, mark: LookedMarkup, inPerPt: number, looked: Shape = shape): Shape | null {
   const { style: now } = mark;
   const { geom } = shape;
   const drawn = ["line", "arrow", "rectangle", "cloud", "pen"].includes(geom.kind) || (geom.kind === "polyline" && !geom.holes?.length);
@@ -316,14 +329,19 @@ export function restyled(shape: Shape, mark: LookedMarkup, inPerPt: number): Sha
   const closed = geom.kind === "rectangle" || geom.kind === "cloud" || (geom.kind === "polyline" && geom.closed);
   const [fill, before] = [normalizeHex(now.fill), normalizeHex(was.fill)];
   const filled = closed && (fill !== before || (now.hatch ?? "") !== (was.hatch ?? "") || Boolean(fill && off(share(now.fillOpacity, 1), share(was.fillOpacity, 1))));
-  if (!wide && !seen && !dashed && !filled) return null;
+  const ends = endsNow(geom, looked.geom, now, inPerPt);
+  const cloudy = geom.kind === "cloud" || shape.border === "cloud";
+  const bumped = cloudy && looked !== shape && typeof now.cloud === "number" && Math.max(1, Math.min(6, Math.round(now.cloud))) !== cloudLevel(shape.stroke, 1 / inPerPt);
+  if (!wide && !seen && !dashed && !filled && !ends && !bumped) return null;
   const next = markLook({ ...shape, fill: undefined } as Shape, { ...mark, style: { width: wide ? now.width : was.width, opacity: now.opacity, dash: now.dash, fill: now.fill, fillOpacity: now.fillOpacity, hatch: now.hatch } } as LookedMarkup, inPerPt, () => ({ xIn: 0, yIn: 0 }));
   const { opacity: _opacity, ...stroke } = shape.stroke;
   const { fill: _fill, ...rest } = shape;
   return {
     ...rest,
+    ...(ends ? { geom: ends } : {}),
     stroke: {
       ...stroke,
+      ...(bumped ? cloudBump(now.cloud, inPerPt) : {}),
       ...(wide ? { weightIn: next.stroke.weightIn } : {}),
       ...(dashed ? { dash: now.dash ? next.stroke.dash : [] } : {}),
       ...seeThrough(seen ? share(now.opacity, 1) : share(shape.stroke.opacity, 1)),
