@@ -337,6 +337,16 @@ export function joinTags(tags: readonly string[]): string {
   return tags.filter(Boolean).join(", ");
 }
 
+/** The job's ACP Devices, found once per model state: every door asks, and a job of 3,000 Devices was read through for each. */
+const acpCache = new WeakMap<readonly Device[], { stencil: SetScheduleHost["stencil"]; acps: readonly Device[] }>();
+function acpsOf(host: SetScheduleHost): readonly Device[] {
+  const hit = acpCache.get(host.devices);
+  if (hit && hit.stencil === host.stencil) return hit.acps;
+  const acps = host.devices.filter((item) => categoryIdOf(host, item) === "acp");
+  acpCache.set(host.devices, { stencil: host.stencil, acps });
+  return acps;
+}
+
 /**
  * The access control panel a door terminates in: the one its cable lands on
  * or its Panel field names (the panel layouts), then an ACP in the door's
@@ -367,12 +377,12 @@ export function panelFor(host: SetScheduleHost, device: Device): Device | null {
   // Next, a panel in the door's own closet (the closet and panel model): the
   // ACP whose equipment record sits in the room the door's cables run to.
   const closet = homeClosetOf(host, device);
-  const inCloset = closet ? panelsInCloset(host, closet, (item) => categoryIdOf(host, item) === "acp") : [];
+  const inCloset = closet ? panelsInCloset(host, closet, acpsOf(host)) : [];
   const onFloor = inCloset.filter((item) => item.buildingFloor === device.buildingFloor);
   if (inCloset.length > 0) return onFloor[0] ?? inCloset[0]!;
   // A panel that takes only its own closet's doors is no guess for a door in another closet: Issue asks for a panel there (KAL-1008).
   const own = ownClosetOf(host, device);
-  const panels = host.devices.filter((item) => categoryIdOf(host, item) === "acp" && item.buildingFloor === device.buildingFloor && (own === null || !item.closetDoors));
+  const panels = acpsOf(host).filter((item) => item.buildingFloor === device.buildingFloor && (own === null || !item.closetDoors));
   if (panels.length <= 1) return panels[0] ?? null;
   const here = device.placement;
   if (here.kind !== "placed") return panels[0]!;

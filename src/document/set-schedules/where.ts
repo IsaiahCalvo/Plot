@@ -80,9 +80,9 @@ export function homeDeviceOf(host: SetScheduleHost, device: Device, run?: LinkRu
 }
 
 /** The panel Devices (ACPs) whose equipment record sits in this closet. */
-export function panelsInCloset(host: SetScheduleHost, closet: Closet, isPanel: (device: Device) => boolean): Device[] {
+export function panelsInCloset(host: SetScheduleHost, closet: Closet, panels: readonly Device[]): Device[] {
   const ids = new Set(equipmentOf(host).filter((item) => item.closetId === closet.id && item.deviceId).map((item) => item.deviceId!));
-  return host.devices.filter((device) => ids.has(device.id) && isPanel(device));
+  return panels.filter((device) => ids.has(device.id));
 }
 
 /** Drawn routes by Device, built once per model state. */
