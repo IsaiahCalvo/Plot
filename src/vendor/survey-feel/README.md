@@ -12,6 +12,10 @@ band its drag leaves. `src/sheet/erase-look.ts` draws them in Plot.
 `inkSmoothing.js` (Survey's `src/utils/`) turns a Pen stroke's samples into a
 smooth curve. `src/document/ink-steady.ts` calls it.
 
+`utils/shapeReader.js`, `utils/holdToShape.js` and `utils/heldShapeAdjust.js` (Survey's
+`src/utils/`) turn a Pen stroke you hold at its end into a clean shape: what it reads as,
+when the Pen rests, and the drag after (KAL-1062). `src/document/ink-shape.ts` calls them.
+
 `userColors.js` (Survey's `src/utils/`) and `accountName.js` (Survey's
 `src/home/`) are Home's shared rules: the colour of a person's chip and the
 name the account menu shows. `src/shell/home.ts` reads them.

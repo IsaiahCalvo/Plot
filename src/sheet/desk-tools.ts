@@ -35,6 +35,7 @@ import { watchFlip } from "./marquee-flip.ts";
 import { gestureLook } from "./gesture-look.ts";
 import { inMoveZone } from "./move-zone.ts";
 import { boxContains, deviceBox, frameMiddle, frameToPaper, isClosedGeom, isTurnedRectangle, keepsTurn, paperToFrame, rotateShapeAbout, shapeBox, shapeFrame, shownBox, textBoxOf, type Box, type Shape, type ShapeEnd, type ShapeFrame } from "../document/shapes.ts";
+import { createHoldWatch } from "../vendor/survey-feel/utils/holdToShape.js";
 import { beginGroupTurn, endGroupTurn, setGroupTurn } from "./group-turn.ts";
 import { kitTurnOf } from "./handle-svg.ts";
 
@@ -130,7 +131,6 @@ import {
   addDrawPoint,
   appendStreamPoint,
   holdPenStroke,
-  INK_SHAPE_HOLD_MS,
   beginDragOut,
   cancelDragOut,
   commitDragOut,
@@ -341,15 +341,12 @@ export function bindUnderlay(input: {
   let bending: { shapeId: string } | null = null;
   let shiftHeld = false;
   let streaming = false;
-  // Pen to shape (ink-shape.ts): the Pen held still this long turns its stroke into a clean shape.
-  let penHold: number | null = null;
-  const waitForPenHold = (): void => {
-    if (penHold !== null) window.clearTimeout(penHold);
-    penHold = window.setTimeout(() => {
-      penHold = null;
-      if (streaming && holdPenStroke()) refreshDraw();
-    }, INK_SHAPE_HOLD_MS);
-  };
+  // Hold to shape (ink-shape.ts): once the Pen rests, its stroke turns into the clean shape it looks like.
+  const penHold = createHoldWatch(() => {
+    if (!streaming || !holdPenStroke(input.zoom())) return false;
+    refreshDraw();
+    return true;
+  });
   let eraseSwipe: ScalePoint[] | null = null;
   let erasePress: { x: number; y: number } | null = null;
   eraseCursor(input.desk, input.tool === "erase");
@@ -1062,7 +1059,7 @@ export function bindUnderlay(input: {
     if (streaming && streamsNow(tool) && !calibrate.session) {
       appendStreamPoint(inkPointFromEvent(event));
       refreshDraw();
-      waitForPenHold();
+      penHold.move(event.clientX, event.clientY);
       return;
     }
     if (eraseSwipe) {
@@ -1108,8 +1105,7 @@ export function bindUnderlay(input: {
   const endNudge = (event?: PointerEvent): void => {
     if (streaming) {
       streaming = false;
-      if (penHold !== null) window.clearTimeout(penHold);
-      penHold = null;
+      penHold.stop();
       commitDraw(finishDraw());
       return;
     }
