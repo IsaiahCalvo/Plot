@@ -334,7 +334,7 @@ describe("5. Select mode, as Survey's", () => {
 
 describe("6. Download: the drawing PDF, from the row menu, the Preview and the bulk bar", () => {
   it("offers Download in each place", () => {
-    expect(docRowHtml(plots[0]!, { picked: false, canDelete: false })).toMatch(/data-home-download="Adelphi\/Security.plt"><svg[^>]*><use href="#ic-sDownload"\/><\/svg><span>Download<\/span>/);
+    expect(docRowHtml(plots[0]!, { picked: false, canDelete: false })).toMatch(/data-home-download="Adelphi\/Security.plt"><svg[^>]*><use href="#ic-sDownload"\/><\/svg><span>Export PDF<\/span>/);
     const pane = docPreviewHtml(plots[0]!, { canDelete: false, suite: { sharedIn: () => "" } });
     const foot = pane.slice(pane.indexOf("home-preview-actions"));
     expect(foot.indexOf("data-suite-share")).toBeLessThan(foot.indexOf("data-home-download"));
