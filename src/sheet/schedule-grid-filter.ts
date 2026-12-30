@@ -171,12 +171,12 @@ export function openFilterMenu(input: FilterMenuInput): HTMLElement {
     <div class="sc-filter-rule" role="separator"></div>
     <input type="search" class="sc-filter-search p-input" data-filter-search placeholder="Search" aria-label="Search" autocomplete="off" spellcheck="false" />
     <div class="sc-filter-list" role="group" aria-label="Values">
-      <label class="sc-filter-check" data-filter-all><input type="checkbox" /> (Select All)</label>
-      ${items.map((item, at) => `<label class="sc-filter-check" data-filter-item="${at}"><input type="checkbox" ${!input.shown || input.shown.has(item.value) ? "checked" : ""} /> ${escapeHtml(item.label)}</label>`).join("")}
+      <label class="sc-filter-check" data-filter-all><input type="checkbox" /><span>(Select All)</span></label>
+      ${items.map((item, at) => `<label class="sc-filter-check" data-filter-item="${at}"><input type="checkbox" ${!input.shown || input.shown.has(item.value) ? "checked" : ""} /><span>${escapeHtml(item.label)}</span></label>`).join("")}
     </div>
     <div class="sc-filter-actions">
-      <button type="button" class="p-btn is-primary" data-filter-ok>OK</button>
       <button type="button" class="p-btn" data-filter-cancel>Cancel</button>
+      <button type="button" class="p-btn is-primary" data-filter-ok>OK</button>
     </div>`;
   window.document.body.append(menu);
   // The grid engine drops its pick on any press outside a grid: the list's presses stay the list's.
