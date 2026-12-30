@@ -116,8 +116,9 @@ export function resentChanges(input: {
       add("location", suiteId, device, suggestion, `${device.name} Location: ${said(clean(deviceField(device, "location")))} to "${suggestion.newLocation}"`, state(known && clean(deviceField(device, "location")) === (was.location ?? "")));
     } else if (suggestion.kind === "description") {
       const note = itemNote(item);
-      if (note === clean(device.description) || (known && note === (was.note ?? ""))) continue;
-      add("note", suiteId, device, suggestion, noteWords(device, suggestion.newDescription), state(clean(device.description) === (known ? was.note ?? "" : lastNote(device))));
+      // A note the walk took off is listed below, with a Location it took off.
+      if ((!note && was?.note) || note === clean(device.description) || (known && note === (was.note ?? ""))) continue;
+      add("note", suiteId, device, suggestion, noteWords(device, suggestion.newDescription), state(known ? !changedByBoth(was.note ?? "", clean(device.description), note) : clean(device.description) === lastNote(device)));
     }
   }
   // What the walk took off: a blank says nothing to Import field changes, but here the last send tells.
@@ -128,8 +129,8 @@ export function resentChanges(input: {
       add("location", suiteId, device, { n: 0, kind: "location", deviceId: device.id, newLocation: "", words: "" }, `${device.name} Location: "${clean(deviceField(device, "location"))}" to blank`, clean(deviceField(device, "location")) === was.location ? "same" : "mine");
     }
     if (was?.note && !itemNote(item) && clean(device.description)) {
-      const { structured, newDescription } = surveyEvidence(item, device.fieldEvidence ? { ...device, fieldEvidence: { ...device.fieldEvidence, notes: undefined } } : undefined);
-      if (newDescription !== device.description) add("note", suiteId, device, { n: 0, kind: "description", deviceId: device.id, newDescription, evidence: structured, words: "" }, noteWords(device, newDescription), clean(device.description) === was.note ? "same" : "mine");
+      const { structured, newDescription } = surveyEvidence({ ...item, was: { notes: was.note, answers: {} } }, device);
+      if (newDescription !== device.description) add("note", suiteId, device, { n: 0, kind: "description", deviceId: device.id, newDescription, evidence: structured, words: "" }, noteWords(device, newDescription), changedByBoth(was.note, clean(device.description), "") ? "mine" : "same");
     }
   }
 
@@ -161,6 +162,15 @@ export function resentChanges(input: {
   };
 }
 
+/**
+ * Whether the job and the walk both changed the same line of a note. Lines the two only added join (`surveyEvidence`),
+ * so nothing written here is lost; a line the walk changed that is not here as it was is for the designer to look at.
+ */
+const changedByBoth = (was: string, here: string, now: string): boolean => {
+  const linesOf = (text: string) => text.split("\n").map((line) => line.trim()).filter(Boolean);
+  const [old, own, walk] = [linesOf(was), linesOf(here), linesOf(now)];
+  return old.some((line) => !walk.includes(line) && !own.includes(line));
+};
 const noteWords = (device: Device, to: string): string => `${device.name} note: ${said(clip(clean(device.description)))} to ${said(clip(to))}`;
 /** A value in quotes, or the plain word blank. */
 const said = (value: string): string => (value ? `"${value}"` : "blank");
