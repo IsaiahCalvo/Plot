@@ -88,6 +88,20 @@ describe("tester #896: a file Plot can't read makes no document", () => {
     expect(FILE_KINDS).toBe("PDF, DWG, DXF, picture, Visio, Excel, Plot backup (.plt), Kal Voe job (.kvjob)");
   });
 
+  it("reads a file that passed once: New / Import has checked it before it closes (KAL-1067)", async () => {
+    const good = new File(["Tag,Room\nC-1,Lobby\n"], "Devices.csv", { type: "text/csv" });
+    const read = vi.fn(async () => undefined);
+    await checkImportFile(good, read);
+    await checkImportFile(good, read);
+    expect(read).toHaveBeenCalledTimes(1);
+    // One that failed is read again: he may have saved it properly since.
+    const bad = new File(["x"], "Bad.csv", { type: "text/csv" });
+    const fails = vi.fn(async () => { throw new Error("Plot can't read that file."); });
+    await expect(checkImportFile(bad, fails)).rejects.toThrow();
+    await expect(checkImportFile(bad, fails)).rejects.toThrow();
+    expect(fails).toHaveBeenCalledTimes(2);
+  });
+
   it("checks the file on Home before the New Document dialog opens", () => {
     const main = readFileSync(new URL("../src/main.ts", import.meta.url), "utf8");
     const home = main.slice(main.indexOf("function importHomeFile("), main.indexOf("function deskCompany("));

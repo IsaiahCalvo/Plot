@@ -8,6 +8,7 @@
 import { APP_CONTEXT_MENU_EVENT, installNativeContextMenuGuard } from "../vendor/survey-feel/utils/nativeContextMenuGuard.js";
 import { openManageMenu } from "../sheet/manage-ui.ts";
 import { showStatus } from "./contracts.ts";
+import { bindHeldRows } from "./held-row.ts";
 
 type Answer = { kind: "selection"; text: string; x: number; y: number } | { kind: "link"; href: string; x: number; y: number };
 
@@ -21,6 +22,7 @@ async function copy(words: string, done: string): Promise<void> {
 }
 
 export function bindOwnMenu(): void {
+  bindHeldRows();
   installNativeContextMenuGuard(window);
   window.addEventListener(APP_CONTEXT_MENU_EVENT, (event) => {
     const menu = (event as CustomEvent<Answer>).detail;

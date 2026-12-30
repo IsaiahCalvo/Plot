@@ -67,7 +67,10 @@ const MAKES = ["rectangle", "circle", "line", "cloud", "text", "callout", "polyl
 
 export async function clash(bench, check) {
   const only = process.env.SIZE ? SIZES.filter(([w]) => String(w) === process.env.SIZE) : SIZES;
-  for (const [width, height] of only) for (const panel of PANELS) {
+  const rounds = only.flatMap(([width, height]) => PANELS.map((panel) => ({ width, height, panel })));
+  // Five windows at a time: nothing here is timed.
+  await Promise.all([0, 1, 2, 3, 4].map(async () => { for (let round = rounds.shift(); round; round = rounds.shift()) {
+    const { width, height, panel } = round;
     await check("Nothing in the way", `${width} by ${height}, ${panel}`, async () => {
       const w = await bench.window({ width, height, light: panel === "Layers" });
       const { page } = w;
@@ -171,5 +174,5 @@ export async function clash(bench, check) {
       await w.shut();
       return { score: Math.max(0, 1 - wrong.length / looks), note: wrong.length ? wrong.join("; ") : `${looks} looks` };
     });
-  }
+  } }));
 }

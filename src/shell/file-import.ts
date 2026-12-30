@@ -25,6 +25,9 @@ export async function fileRoute(file: File): Promise<FileRoute> {
   throw new Error("Plot can't open that kind of file. Choose a PDF, DWG, DXF, picture, Visio, Excel, CSV, TSV, .plt or .kvjob file.");
 }
 
+/** Files that passed. New / Import checks one before it closes, and a big one takes seconds, so it is not read again. */
+const passed = new WeakSet<File>();
+
 /**
  * Reads a file picked on Home before Plot makes a document for it (#896). An empty file, a type Plot doesn't take,
  * or one Plot can't open (damaged, password-protected, not what its name says) throws its plain reason here, so the
@@ -33,7 +36,9 @@ export async function fileRoute(file: File): Promise<FileRoute> {
  */
 export async function checkImportFile(file: File, read: (file: File, route: FileRoute) => Promise<unknown>): Promise<void> {
   if (!file.size) throw new Error("That file is empty.");
+  if (passed.has(file)) return;
   await read(file, await fileRoute(file));
+  passed.add(file);
 }
 
 /**

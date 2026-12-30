@@ -189,8 +189,8 @@ export function appFilesMatching(rows: readonly CrossAppAsset[], query: string):
 }
 
 const APPS = [
-  { app: "survey", title: "Survey documents", name: "Survey", glyph: "sDoc" },
-  { app: "walkthru", title: "Walkthru walks", name: "Walkthru", glyph: "sDoc" },
+  { app: "survey", title: "Survey documents", name: "Survey", glyph: "surveyApp" },
+  { app: "walkthru", title: "Walkthru walks", name: "Walkthru", glyph: "walkthruApp" },
 ] as const;
 
 /** Why this file can't come into Plot, or null when it can. */
@@ -322,8 +322,8 @@ export function projectMenuRows(project: HomeProject, role: ProjectRole): readon
     ["rename", "sEdit", "Rename", edits && !loose],
     ["settings", "sSettings", "Project settings", shared],
     ["duplicate", "sDuplicate", "Duplicate", edits && !loose],
-    ["survey", "sendSurvey", "Send to Survey", edits && files],
-    ["walkthru", "sendWalkthru", "Send to Walkthru", edits && files],
+    ["survey", "surveyApp", "Send to Survey", edits && files],
+    ["walkthru", "walkthruApp", "Send to Walkthru", edits && files],
     ["team", "sUsers", "Manage team", shared],
     ["link", "sLink", "Get link", shared && role === "owner"],
     ["export", "sDownload", "Export", files],

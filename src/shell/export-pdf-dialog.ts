@@ -24,9 +24,9 @@ export type ExportInfo = {
 
 export type ExportChoice = { readonly mode: ExportMarkMode; readonly scope: PrintScope };
 
-const KINDS: { readonly [kind in ExportKind]: { readonly title: string; readonly go: string; readonly icon: "filePdf" | "presentation" | "print"; readonly busy: string } } = {
+const KINDS: { readonly [kind in ExportKind]: { readonly title: string; readonly go: string; readonly icon: "filePdf" | "powerPoint" | "print"; readonly busy: string } } = {
   pdf: { title: "Export PDF", go: "Export", icon: "filePdf", busy: "Preparing export…" },
-  pptx: { title: "Export PowerPoint", go: "Export", icon: "presentation", busy: "Preparing export…" },
+  pptx: { title: "Export PowerPoint", go: "Export", icon: "powerPoint", busy: "Preparing export…" },
   print: { title: "Print", go: "Print", icon: "print", busy: "Preparing to print…" },
 };
 
@@ -97,7 +97,7 @@ export function openExportPdfDialog(input: {
     footerHtml: `<span class="xpdf-summary" role="status" data-xpdf-summary></span><button type="button" class="home-dialog-btn" data-xpdf-cancel>Cancel</button><button type="button" class="home-dialog-btn is-primary" data-xpdf-go autofocus>${icon(kind === "print" ? "print" : "fileDown", 14)}<span>${words.go}</span></button>`,
   });
   const { card } = dialog;
-  card.querySelector(".home-dialog-head")!.insertAdjacentHTML("afterbegin", `<span class="xpdf-head-icon" aria-hidden="true">${icon(words.icon, 16)}</span>`);
+  card.querySelector(".home-dialog-head")!.insertAdjacentHTML("afterbegin", `<span class="xpdf-head-icon" aria-hidden="true">${icon(words.icon, 18)}</span>`);
   const get = <T extends HTMLElement>(selector: string): T => card.querySelector<T>(selector)!;
   const rows = [...card.querySelectorAll<HTMLButtonElement>("[data-xpdf-pages]")];
   const customBox = get("[data-xpdf-custom]");

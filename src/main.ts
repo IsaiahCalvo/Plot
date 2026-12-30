@@ -88,6 +88,7 @@ import { bindModalTraps, modalShown } from "./shell/modal-trap.ts";
 import { bindDialogFade } from "./shell/dialog-fade.ts";
 import { bindDialogGrow } from "./shell/dialog-grow.ts";
 import { bindOwnMenu } from "./shell/own-menu.ts";
+import { bindSafariFirstFrames } from "./shell/safari-first-frames.ts";
 import { bindLeaveFade } from "./shell/leave-fade.ts";
 import { aroundWholePaint, bindDockSwap } from "./shell/dock-swap.ts";
 import { bindPaneSlide } from "./shell/pane-slide.ts";
@@ -2757,7 +2758,6 @@ function openHomeImport(storageOnly = false): void {
     check: async (file) => {
       if (OPENS_AS_IT_IS.test(file.name)) return;
       await checkImportFile(file, readImportFile);
-      readOnce.add(file);
     },
     surveyPdf: importHomeSurveyPdf,
     // Survey's "Kal Voe transfer link" field: the link's project and transfer open the review here.
@@ -2835,8 +2835,6 @@ function importHomeFiles(files: readonly File[], projectId = landingView.project
 
 /** Files that are not a plan: a job file, a saved copy, the jobs file. Each says itself what is wrong with it. */
 const OPENS_AS_IT_IS = /\.(kvjob|plt|json)$/i;
-/** Files New / Import has read already: a big one takes seconds, so it is not read again. */
-const readOnce = new WeakSet<File>();
 
 /** Which Home file pick is newest (importHomeFile). */
 const homePick = newestPick();
@@ -2885,7 +2883,7 @@ function importHomeFile(file: File, survey?: SurveyImportContext, projectId = la
   // A big file takes seconds to read: say so, or Home looks as if nothing happened.
   const reading = window.setTimeout(() => { if (isNewest() && !state.document) showHomeToast({ text: `Reading ${file.name}…`, ms: 120_000 }, "reading"); }, 400);
   const done = () => { window.clearTimeout(reading); if (isNewest()) hideHomeToast("reading"); };
-  return (readOnce.has(file) ? Promise.resolve() : checkImportFile(file, readImportFile)).finally(done).then(
+  return checkImportFile(file, readImportFile).finally(done).then(
     async () => {
       while (!movedOn() && (state.busy || loadingWalk)) await new Promise((done) => setTimeout(done, 200));
       if (movedOn()) return;
@@ -13687,7 +13685,7 @@ function provideSlots(): void {
     registerCommand({
       id: `send-to-${target}`,
       label: `Send to ${name}`,
-      icon: "share",
+      icon: target === "survey" ? "surveyApp" : "walkthruApp",
       run: () => void exportProject(target),
       enabled: () => Boolean(state.document && !state.busy),
     });
@@ -13695,7 +13693,7 @@ function provideSlots(): void {
   registerCommand({
     id: "import-field-changes",
     label: "Import field changes from Survey (.kvjob)",
-    icon: "file",
+    icon: "surveyApp",
     words: "survey kvjob field changes red lines redlines as-built as built markup suggestions import back",
     run: () => void importFieldChanges(),
     enabled: () => Boolean(state.document && !state.busy),
@@ -13703,7 +13701,7 @@ function provideSlots(): void {
   registerCommand({
     id: "import-walk",
     label: "Import a walk from Walkthru (.kvjob)",
-    icon: "file",
+    icon: "walkthruApp",
     words: "walkthru walk kvjob suite import nodes devices pages sales survey site walk",
     run: () => void importWalk(),
     enabled: () => Boolean(state.document && !state.busy),
@@ -14399,6 +14397,7 @@ installFieldRest();
 installRevisionList();
 installManage();
 bindOwnMenu();
+bindSafariFirstFrames();
 const removeWebMcp = installWebMcp(browserToolExecutor({
   pickJobFile,
   document: () => state.document,

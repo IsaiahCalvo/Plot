@@ -145,8 +145,10 @@ export function bottomBarsInset(size: BarsSize = barsNow()): number {
  * What the page at Fit keeps clear: by the window, not by the panel that is open. A panel that folded Large to one
  * line gave the page 50 px back, so the whole page was fitted again on the press that opened it (a quarter of a
  * second on a slow laptop) and moved down 25 px, when the narrower canvas already sets its size.
+ * A split's panes set the bar's size whatever panel is open, so there the page keeps clear of the bar that shows.
  */
-export function pageBarsInset(windowWidth: number): number {
+export function pageBarsInset(windowWidth: number, split = false): number {
+  if (split) return bottomBarsInset();
   const size = barsSize.get();
   return bottomBarsInset(size === "large" && !(tall && windowWidth - RAILS_PX >= LARGE_WIDTH_PX) ? "small" : size);
 }

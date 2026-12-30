@@ -4,6 +4,7 @@ import {
   type ScheduleClashChoice,
   type ScheduleKind,
 } from "../document/model.ts";
+import { icon } from "../shell/icons.ts";
 import { isNightly } from "../document/nightly.ts";
 import { laborSpec } from "../document/labor/table.ts";
 import type { LaborAction } from "../document/labor/job.ts";
@@ -58,10 +59,8 @@ const TABLE_SVG = `<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect 
 const FIND_SVG = `<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>`;
 const WIDE_SVG = `<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 3h6v6"/><path d="M9 21H3v-6"/><path d="m21 3-7 7"/><path d="m3 21 7-7"/></svg>`;
 const MORE_SVG = `<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/></svg>`;
-const DOWN_SVG = `<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v12"/><path d="m7 11 5 5 5-5"/><path d="M5 20h14"/></svg>`;
 const CHECK_SVG = `<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>`;
 const ALERT_SVG = `<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg>`;
-const UP_SVG = `<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16V4"/><path d="m7 9 5-5 5 5"/><path d="M5 20h14"/></svg>`;
 
 /**
  * The header of the floating schedule card, on Rayon's table panel: icon and
@@ -123,9 +122,9 @@ function scheduleHeadHtml(input: {
           ${input.tools ?? ""}
           ${input.print}
           ${input.lead ? `<button type="button" class="p-btn is-primary sc-lead" ${input.lead.attr} title="${escapeAttr(input.lead.title)}">${escapeAttr(input.lead.label)}</button>` : ""}
-          ${input.readOnly && !input.importBy ? "" : `<button type="button" class="p-btn" data-import-pick title="Update rows from an Excel file, matched by ${escapeAttr(input.importBy ?? "Tag")}">${UP_SVG}Import .xlsx</button>
+          ${input.readOnly && !input.importBy ? "" : `<button type="button" class="p-btn" data-import-pick title="Update rows from an Excel file, matched by ${escapeAttr(input.importBy ?? "Tag")}">${icon("excel", 12)}Import .xlsx</button>
           <input type="file" hidden tabindex="-1" accept=".xlsx,.xls,.ods,.csv,.tsv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel,text/csv" data-import-schedule-xlsx />`}
-          <button type="button" class="p-btn is-primary" data-export-schedule-xlsx title="Save this schedule as an Excel file">${DOWN_SVG}Export .xlsx</button>
+          <button type="button" class="p-btn is-primary" data-export-schedule-xlsx title="Save this schedule as an Excel file">${icon("excel", 12)}Export .xlsx</button>
           <details class="sc-more">
             <summary class="p-btn is-icon" aria-haspopup="menu" aria-label="More schedule actions" title="More">${MORE_SVG}</summary>
             <div class="sc-menu" role="menu">${folded}${more}</div>

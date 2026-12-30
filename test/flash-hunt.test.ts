@@ -11,7 +11,7 @@ describe("the Legend rows window and sheet stay still", () => {
     const drag = readFileSync("src/shell/legend-row-drag.ts", "utf8");
     const done = drag.slice(drag.indexOf("const done = (): void => {"));
     expect(done.indexOf("d.kind.move(d.rows, d.from, d.to);")).toBeGreaterThan(0);
-    expect(done.indexOf("d.kind.move(d.rows, d.from, d.to);")).toBeLessThan(done.indexOf("queueMicrotask(clear);"));
+    expect(done.indexOf("d.kind.move(d.rows, d.from, d.to);")).toBeLessThan(done.indexOf("whenMoved("));
   });
 
   it("slides a sheet row in its parent's units, not a nested symbol's viewBox", () => {

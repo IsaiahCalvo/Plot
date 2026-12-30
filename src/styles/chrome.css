@@ -222,6 +222,23 @@ button:disabled,
   stroke-linejoin: round;
 }
 
+/* A logo (KAL-1072): its owner's own colours, never the menu's ink. It is drawn 2px over the icons beside it and
+   keeps their room, so the words still line up. A size the caller gave sits on the element (icons.ts). */
+.ic[data-logo] {
+  width: 18px;
+  height: 18px;
+  margin: -1px;
+  fill: currentColor;
+  stroke: none;
+  stroke-width: 1;
+  stroke-linecap: butt;
+  stroke-linejoin: miter;
+}
+
+:is(:disabled, [aria-disabled="true"]) > .ic[data-logo] {
+  opacity: 0.45;
+}
+
 .icon-sprite {
   position: absolute;
   width: 0;
@@ -1681,6 +1698,12 @@ label.dock-btn {
   height: 14px;
   color: var(--ink-muted);
   stroke-width: 1.5;
+}
+
+.menu-item .ic[data-logo] {
+  width: 16px;
+  height: 16px;
+  stroke-width: 1;
 }
 
 /* The Snap menu's polar angles: one row of small choices, so the menu fits a 768 px window. */
