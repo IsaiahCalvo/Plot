@@ -142,6 +142,36 @@ export async function aids(bench, check) {
     const parts = [...document.querySelectorAll(".kit-frame, .kit-dot, .kit-pill, .kit-rotate, .kit-html")].filter((node) => node.getBoundingClientRect().width && getComputedStyle(node).opacity !== "0");
     return { open: !!document.querySelector("[data-text-editor]"), parts: parts.length };
   });
+  // A field in a small card: a click away and Enter keep what was typed, Escape drops it.
+  await w.calm();
+  await tab("A03");
+  await arm("line");
+  const typed = [], pill = page.locator("[data-command-stack] [data-line-open]").first();
+  const width = () => pill.evaluate((node) => (node.getAttribute("aria-label") || node.innerText).match(/[\d.]+ ?pt/)?.[0].replace(" ", "") ?? "");
+  for (const [name, value, leave, keeps] of [["a click away", "7", () => page.mouse.click(1000, 560), true], ["Escape", "9", () => page.keyboard.press("Escape"), false], ["Enter", "4", () => page.keyboard.press("Enter"), true]]) {
+    const was = await width();
+    await pill.click();
+    await page.locator("[data-line-typed]").fill(value);
+    await leave();
+    await sleep(350);
+    const now = await width();
+    typed.push({ name, ok: now === (keeps ? `${value}pt` : was), note: `${was} to ${now}` });
+  }
+  // The closet's window: every control on its row's middle, and the keys stay in it when a row goes.
+  await w.calm();
+  await tab("G03");
+  await page.mouse.dblclick(260, 450);
+  await sleep(700);
+  const rows = await page.evaluate(() => [...document.querySelectorAll(".ce-table tbody tr")].map((row) => { const r = row.getBoundingClientRect(); return Math.max(...[...row.querySelectorAll("input, select, button")].map((one) => { const c = one.getBoundingClientRect(); return Math.abs(c.top + c.height / 2 - r.top - r.height / 2); })); }));
+  let keysIn = false;
+  if (rows.length) {
+    await page.locator("[data-ce-add-go]").click();
+    await sleep(300);
+    await page.locator("[data-ce-hide]", { hasText: "Remove" }).first().click();
+    await sleep(300);
+    keysIn = await page.evaluate(() => Boolean(document.activeElement?.closest(".closet-card")));
+  }
+  const errors = [...w.errors];
   await w.shut();
 
   const sharp = await bench.window({ light: true, still: true });
@@ -167,6 +197,8 @@ export async function aids(bench, check) {
   await check("Aids", "A zoom works with the pointer on the bar over a pick", async () => all(through));
   await check("Aids", "Every kind of mark lights up under the pointer, with the hand", async () => all(lit));
   await check("Aids", "The page lies still under a drawing tool after a mark low on it", async () => ({ score: slid < 1 ? 1 : 0, note: `moved ${slid.toFixed(0)} px` }));
+  await check("Aids", "A width typed in a small card is kept by a click away and Enter, dropped by Escape", async () => all([...typed, { name: "errors", ok: errors.length === 0, note: errors[0] ?? "none" }]));
+  await check("Aids", "A closet's window: controls stand on their row's middle, the keys stay in it", async () => ({ score: (rows.length ? rows.filter((off) => off < 1).length / rows.length : 0) * (keysIn ? 1 : 0.5), note: `${rows.length} rows, worst ${Math.max(0, ...rows).toFixed(1)} px off; keys ${keysIn ? "in the window" : "on nothing"}` }));
   await check("Aids", "Words being typed again stand without the pick's frame and handles", async () => ({ score: typing.open && typing.parts === 0 ? 1 : 0, note: typing.open ? `${typing.parts} parts of the pick show` : "the words did not open" }));
   await check("Aids", "A plan is drawn sharp again when the screen turns twice as sharp", async () => ({ score: before > 0.8 && after > 0.8 ? 1 : 0, note: `${before.toFixed(2)} drawn for each dot of the screen, then ${after.toFixed(2)}` }));
 }

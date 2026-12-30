@@ -81,7 +81,7 @@ function rowHtml(row: BoxRow): string {
   const fixedHide = fixedBox(g) && !row.hidden;
   const hide = `<button type="button" class="pp-btn ce-btn" data-ce-hide="${esc(g.key)}" ${fixedHide ? `disabled title="${esc(g.kind === "rack" ? "Pick the rack above." : `Delete or move ${g.panelTag ?? "it"} on the plan.`)}"` : ""}>${row.hidden ? "Show" : g.added ? "Remove" : "Hide"}</button>`;
   const reset = mine && !g.added ? `<button type="button" class="pp-btn ce-btn" data-ce-reset="${esc(g.key)}" title="${esc(`Plot's pick: ${g.plot ? eqName(g.plot) || g.plot.description : ""}${g.plot?.byOthers ? ", by others" : ""}`)}">Use Plot's</button>` : "";
-  return `<tr class="${row.hidden ? "is-hidden" : ""}" data-ce-row="${esc(g.key)}"><th scope="row">${dot}<span>${esc(boxName(g))}</span></th><td>${modelCell(row)}</td><td class="ce-c">${by}</td><td class="ce-c">${moveCell(row)}</td><td class="ce-act">${hide}${reset}</td></tr>`;
+  return `<tr class="${row.hidden ? "is-hidden" : ""}" data-ce-row="${esc(g.key)}"><th scope="row">${dot}<span>${esc(boxName(g))}</span></th><td>${modelCell(row)}</td><td><span class="ce-mid">${by}</span></td><td><span class="ce-mid">${moveCell(row)}</span></td><td class="ce-act">${hide}${reset}</td></tr>`;
 }
 
 /** Each closet's row order as last shown, by box key. */
