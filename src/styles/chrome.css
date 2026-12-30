@@ -1261,6 +1261,25 @@ button:disabled,
   display: none;
 }
 
+/* A narrow window: the field had 22px beside the tabs, so it takes the first row and the tabs the one under it. */
+#app .dock-search-host:has(> .dock.is-wrap) {
+  --h-dock-search: 70px;
+}
+
+#app .dock-search-host:has(> .dock.is-wrap) > .command-line {
+  flex-wrap: wrap;
+  align-content: space-between;
+}
+
+#app .dock-search-host:has(> .dock.is-wrap) .cl-input {
+  flex: 1 0 calc(100% - 40px);
+  order: -2;
+}
+
+#app .dock-search-host:has(> .dock.is-wrap) .cl-clear {
+  order: -1;
+}
+
 /* Nothing floats over an empty strip: the hint is the placeholder. */
 .cl-list:empty {
   display: none;
@@ -3696,6 +3715,13 @@ label.dock-btn {
   transition: opacity var(--motion-panel) var(--ease-out), translate var(--motion-panel) var(--ease-out), visibility 0s var(--motion-panel);
 }
 
+/* How tall the dock and a tool's rows over it stand (dock-fit.ts standPanelOnBars). */
+@property --bars-tall {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+
 /* Here the panel is Rayon's side popover: a floating 15px card beside the rail
    that stops above the dock, so the two never cover each other. Its grid area
    is the 0-wide panel column, which already starts at the rail's edge. */
@@ -3703,7 +3729,7 @@ label.dock-btn {
 .is-narrow .left-panel {
   position: absolute;
   top: var(--sp-2);
-  bottom: calc(var(--dock-gap) + var(--bars-h) + var(--sp-2));
+  bottom: calc(var(--dock-gap) + max(var(--bars-h), var(--bars-tall)) + var(--sp-2));
   left: var(--sp-2);
   border-right: 0;
   border-radius: var(--r-side);
@@ -3728,7 +3754,7 @@ label.dock-btn {
 
 .is-medium:has([data-slot-shows="command"]) .left-panel,
 .is-narrow:has([data-slot-shows="command"]) .left-panel {
-  bottom: calc(var(--dock-gap) + var(--bars-h) + (var(--h-bar) + var(--sp-25)) * 2 + var(--sp-2));
+  bottom: calc(var(--dock-gap) + max(var(--bars-h) + (var(--h-bar) + var(--sp-25)) * 2, var(--bars-tall)) + var(--sp-2));
 }
 
 /* The Sheet tabs step out from under the open panel, and the toast centers
@@ -3813,7 +3839,7 @@ label.dock-btn {
 
 /* The side popover stops above the shorter dock. */
 .is-narrow .left-panel {
-  bottom: calc(var(--dock-gap) + var(--h-bar) + var(--sp-2));
+  bottom: calc(var(--dock-gap) + max(var(--h-bar), var(--bars-tall)) + var(--sp-2));
 }
 
 /* --- under 768: the phone ------------------------------------------------ */

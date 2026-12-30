@@ -97,6 +97,8 @@ function trap(modal: HTMLElement): void {
   homes.set(modal, { home, byKeys });
   // The copy opens on the field the old one had, not on its first: a job still loading paints again a moment after it opens.
   const heldSpot = (twin ? held.get(twin) : undefined) ?? (gone ? lastReleased?.held : undefined);
+  // Kept for the copy at once: it takes the caret a moment later, and a second paint in that moment found no spot to hand on.
+  if (heldSpot) held.set(modal, heldSpot);
   // A dialog whose answer opens another Sheet (Duplicate Sheet opens the copy) hands the keys to that page:
   // going back to the old Sheet's tab put Delete on the Sheet he had left (broken-feel round four, fault 79).
   const sheetAt = document.querySelector<HTMLElement>("[data-desk]:not(.sp-desk)")?.dataset.sheetId;

@@ -58,17 +58,44 @@ export function loadArt(): Promise<void> {
   return loading;
 }
 
+/** A few entries of one part of the art, as they go to a worker. */
+export type ArtPiece = { readonly part: keyof ArtBundle; readonly list: boolean; readonly entries: readonly (readonly [string, unknown])[] };
+
+const ENTRIES_A_PIECE = 8;
+
 /**
  * The art to hand a worker that draws Pages (sheet/set-pictures.ts), so it does not download its own copy.
- * Null while it is not here, and where the code carries the art: the worker's code carries it too.
+ * Empty while it is not here, and where the code carries the art: the worker's code carries it too.
+ * In pieces, because copying it whole held the page still for 90 ms, and 360 ms on a slow computer.
  */
-export function artToShare(): ArtBundle | null {
-  return BUNDLED_ART ? null : current;
+export function artToShare(): ArtPiece[] {
+  if (BUNDLED_ART || !current) return [];
+  return artPieces(current);
+}
+
+export function artPieces(art: ArtBundle): ArtPiece[] {
+  const pieces: ArtPiece[] = [];
+  for (const part of Object.keys(art) as (keyof ArtBundle)[]) {
+    const entries = Object.entries(art[part]);
+    for (let at = 0; at < entries.length; at += ENTRIES_A_PIECE) pieces.push({ part, list: Array.isArray(art[part]), entries: entries.slice(at, at + ENTRIES_A_PIECE) });
+  }
+  return pieces;
+}
+
+/** The art again from its pieces, in the order they were cut. */
+export function artFromPieces(pieces: readonly ArtPiece[]): ArtBundle {
+  const art: Partial<Record<keyof ArtBundle, unknown[] | Record<string, unknown>>> = {};
+  for (const { part, list, entries } of pieces) {
+    const into = (art[part] ??= list ? [] : {});
+    if (Array.isArray(into)) for (const [, value] of entries) into.push(value);
+    else for (const [key, value] of entries) into[key] = value;
+  }
+  return art as unknown as ArtBundle;
 }
 
 /** The worker's end of `artToShare`. */
-export function takeArt(art: ArtBundle): void {
-  install(art);
+export function takeArt(pieces: readonly ArtPiece[]): void {
+  if (pieces.length > 0) install(artFromPieces(pieces));
 }
 
 if (BUNDLED_ART) install(BUNDLED_ART);

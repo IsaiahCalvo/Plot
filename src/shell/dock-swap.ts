@@ -1,4 +1,5 @@
 import { ghostOf, reducedMotion } from "./dialog-fade.ts";
+import { standPanelOnBars } from "./dock-fit.ts";
 import { motionMs } from "./motion-time.ts";
 import { beforeSlotPatch } from "./paint-slots.ts";
 
@@ -185,6 +186,7 @@ function swapSeen(parent: HTMLElement, old: HTMLElement, from: BarKind, shown: S
   swapping = { to, start: performance.now(), ms: motionMs("--motion-panel") };
   // A whole paint built the panel anew: the one on screen now is the one to glide.
   const panel = overlaidPanel();
+  if (panel) standPanelOnBars();
   if (panel && shown.panelWas) glidePanelFoot(panel, shown.panelWas, swapping.ms);
 }
 
@@ -212,7 +214,7 @@ export function aroundWholePaint(app: ParentNode): () => void {
 }
 
 /** What dock-fit.ts puts on the dock to fit its room. */
-const FOLDS = ["is-fold", "is-snug", "is-wrap"] as const;
+const FOLDS = ["is-fold", "is-snug", "is-wrap", "is-tall"] as const;
 
 let bound = false;
 

@@ -806,6 +806,8 @@
   min-height: 0;
   overflow: auto;
 }
+/* Room for a button's hover fill and focus ring, which the scrolling box cut at the left. */
+.home-preview > .home-facts { margin-inline: -6px; padding-inline: 6px; }
 
 .home-facts dt {
   color: var(--ink-muted);
@@ -879,6 +881,35 @@
 }
 
 .home-panes.is-three { grid-template-columns: 220px minmax(0, 1fr) minmax(300px, 380px); }
+
+/* A page too narrow for a list beside what it opens: the list stands over it,
+   as Survey's (hub.css .projects-desktop-layout). */
+@container home-page (width < 637px) {
+  .home-panes:not(.is-three) { grid-template-rows: minmax(140px, 34%) minmax(0, 1fr); grid-template-columns: minmax(0, 1fr); }
+  .home-panes[data-home-templates] { grid-template-rows: minmax(0, 1fr) minmax(0, 1fr); }
+}
+/* Blocks and Typicals: the list between the groups and the preview was squeezed
+   to nothing, so the preview goes under both. */
+@container home-page (width < 780px) {
+  .home-panes.is-three { grid-template-rows: minmax(0, 1fr) minmax(200px, 42%); grid-template-columns: 180px minmax(0, 1fr); }
+  .home-panes.is-three > .home-side-preview { grid-column: 1 / -1; }
+  /* A low, wide card: the picture at the left, whole, and its words beside it. */
+  .home-panes.is-three .home-preview { position: relative; padding-left: calc(42% + 18px); }
+  .home-panes.is-three .home-preview > .home-preview-page { position: absolute; top: 18px; bottom: 18px; left: 18px; width: calc(42% - 18px); height: auto; max-height: none; margin: 0; box-sizing: border-box; }
+  .home-panes.is-three .home-cols.is-blocks,
+  #app .home-panes.is-three .home-row-main.is-blocks { grid-template-columns: 28px minmax(0, 1fr) minmax(0, 96px); }
+  .home-panes.is-three .home-cols.is-typicals,
+  #app .home-panes.is-three .home-row-main.is-typicals { grid-template-columns: 44px minmax(0, 1fr) minmax(0, 80px); }
+}
+/* Narrower still, a row is its name: the picked group and the preview say the rest. */
+@container home-page (width < 560px) {
+  .home-panes.is-three .home-cols.is-blocks,
+  #app .home-panes.is-three .home-row-main.is-blocks { grid-template-columns: 28px minmax(0, 1fr); }
+  .home-panes.is-three .home-cols.is-typicals,
+  #app .home-panes.is-three .home-row-main.is-typicals { grid-template-columns: 44px minmax(0, 1fr); }
+  .home-panes.is-three .home-cols > span:nth-last-child(1),
+  .home-panes.is-three .home-row-main > .landing-row-job { display: none; }
+}
 
 .home-detail,
 .home-side-preview { overflow: auto; }
@@ -1274,7 +1305,7 @@
 .home-archive { height: 100%; overflow: auto; }
 /* Typicals sit in a wrapper the list redraws into; it fills the page as Blocks' panes do. */
 .home-page > [data-home-typicals] { height: 100%; min-height: 0; }
-.home-head-title { min-width: 0; margin-top: 3.5px; overflow-wrap: anywhere; }
+.home-head-title { min-width: min-content; margin-top: 3.5px; }
 
 /* Over Home the tab strip is Survey's TabBar (--h-top-bar, 32px) at every
    desktop window width; only a phone drops it. */

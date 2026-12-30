@@ -46,7 +46,7 @@ function fitDock(now = false): void {
   const folded = (desktop && small) || short;
   // A dock that folds for sure is not unfolded to be measured: that styled and laid out every tool twice more.
   if (!folded) dock.classList.remove("is-fold");
-  dock.classList.remove("is-snug", "is-wrap");
+  dock.classList.remove("is-snug", "is-wrap", "is-tall");
   loosenStrip(dock);
   if (folded || dock.scrollWidth > dock.clientWidth + 1) {
     dock.classList.add("is-fold");
@@ -63,8 +63,28 @@ function fitDock(now = false): void {
       if (loosenStrip(dock) && dock.offsetHeight > height) tightenStrip(dock);
     }
   }
+  // Three rows or more: what stands over the dock at the left moves up (draw.css).
+  dock.classList.toggle("is-tall", dock.classList.contains("is-wrap") && dock.offsetHeight > TWO_ROWS_PX);
+  standPanelOnBars();
   // Folding moves the carets, so an open group menu is placed again after it.
   placeFlyouts(dock);
+}
+
+/** Two rows of the folded dock (chrome.css). */
+const TWO_ROWS_PX = 64;
+
+/**
+ * In a narrow window the left panel floats and stops above the bars (chrome.css `--bars-tall`). It stopped above one
+ * row of tools, so a dock on two or three rows, or a tool with its settings row, stood on the panel's last rows.
+ * Written on the panel, and it is not passed down (the `@property` in chrome.css), so nothing in it is styled again.
+ */
+export function standPanelOnBars(): void {
+  const dock = document.querySelector<HTMLElement>("[data-app-frame]:not(.is-phone) [data-dock]");
+  const slot = dock?.closest<HTMLElement>("[data-dock-slot]");
+  const panel = dock?.closest("[data-app-frame]")?.querySelector<HTMLElement>("[data-left-panel-host]");
+  if (!dock || !slot || !panel) return;
+  const tall = `${slot.offsetHeight}px`;
+  if (panel.style.getPropertyValue("--bars-tall") !== tall) panel.style.setProperty("--bars-tall", tall);
 }
 
 /** The strip beside the dock, where its words may give way: not in a split, whose panes it does not follow. */
@@ -120,13 +140,19 @@ function watchDock(): void {
     return;
   }
   if (typeof ResizeObserver === "function") {
-    sizes = new ResizeObserver(queueFit);
+    sizes = new ResizeObserver(() => {
+      standPanelOnBars();
+      queueFit();
+    });
     sizes.observe(dock);
     // The dock is as wide as its groups, so once folded its own box no longer changes when the canvas
     // widens: a left panel closed and the dock stayed folded until the window was resized (second-path
     // walk, 2026-11-10). The desk's region shares its grid area and tells of the room coming back.
     const room = document.querySelector(".region-desk");
     if (room) sizes.observe(room);
+    // A tool's settings come and go over the dock.
+    const slot = dock.closest("[data-dock-slot]");
+    if (slot) sizes.observe(slot);
     for (const group of dock.children) sizes.observe(group);
   }
   queueFit();

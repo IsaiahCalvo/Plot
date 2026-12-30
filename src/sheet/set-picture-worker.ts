@@ -4,8 +4,7 @@ import * as pdfjsWorker from "pdfjs-dist/legacy/build/pdf.worker.min.mjs";
 import { pagePicture } from "../document/print.ts";
 import { usePdfjs, usePicturePixels, type PdfjsLike } from "../document/plan-text-read.ts";
 import type { PlotDocument } from "../document/model.ts";
-import { takeArt } from "../document/typical-gen/art.ts";
-import type { ArtBundle } from "../document/typical-gen/art-bundle.ts";
+import { takeArt, type ArtPiece } from "../document/typical-gen/art.ts";
 import { registerVendorArt } from "../document/typical-gen/symbols/products/vendor.ts";
 import { browserPicturePixels } from "./picture-pixels-browser.ts";
 import { withPatch, withPlans, type JobPatch, type SlimDocument } from "./set-picture-job.ts";
@@ -17,7 +16,9 @@ import { withPatch, withPlans, type JobPatch, type SlimDocument } from "./set-pi
  */
 
 export type SetPictureAsk =
-  | { readonly kind: "art"; readonly art: ArtBundle | null; readonly makers: readonly unknown[] }
+  | { readonly kind: "art-piece"; readonly piece: ArtPiece }
+  /** The pieces are all here: put them together, and take the makers' own art. */
+  | { readonly kind: "art"; readonly makers: readonly unknown[] }
   | { readonly kind: "job"; readonly serial: number; readonly patch: JobPatch; readonly plans: ReadonlyMap<number, string> }
   | { readonly kind: "draw"; readonly id: number; readonly sheetId: string; readonly width: number; readonly have: string | null; readonly keep: boolean };
 
@@ -146,12 +147,14 @@ async function draw(ask: Extract<SetPictureAsk, { kind: "draw" }>): Promise<SetP
 }
 
 let line: Promise<void> = Promise.resolve();
+const pieces: ArtPiece[] = [];
 
 scope.addEventListener("message", (event: MessageEvent<SetPictureAsk>) => {
   const ask = event.data;
   // One at a time, in the order they came: a draw never sees half of a new job. (pdf.js posts here too.)
+  if (ask?.kind === "art-piece") pieces.push(ask.piece);
   if (ask?.kind === "art") line = line.then(() => {
-      if (ask.art) takeArt(ask.art);
+      takeArt(pieces.splice(0));
       for (const maker of ask.makers) registerVendorArt(maker);
     });
   if (ask?.kind === "job") {

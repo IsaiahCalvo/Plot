@@ -177,7 +177,13 @@ export function panelJob(watched: PanelHost): PanelJob {
     const made = kept();
     if (made) return made;
   }
-  const closetOf = (device: Device) => panelCloset(host, device);
+  // Asked for each door beside each panel, and the answer is the panel's alone: with 1,500 Devices, 0.3 s each time (KAL-1016).
+  const closetsKnown = new Map<Device, string | null>();
+  const closetOf = (device: Device): string | null => {
+    let known = closetsKnown.get(device);
+    if (known === undefined) closetsKnown.set(device, (known = panelCloset(host, device)));
+    return known;
+  };
   // A panel or door marked Remove or Future (a later phase) comes off the head end: no port, no power (device-status.ts).
   // An existing door stays on its panel: the supply still feeds it (ruling 2026-10-07).
   // A blank-Model ACP beside an iSTAR panel is another iSTAR kit (doors.ts withIstarPeers).

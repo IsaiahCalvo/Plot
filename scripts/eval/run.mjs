@@ -1,10 +1,12 @@
 // Scores Plot area by area, on a built site: does it work, is it quick, does it look right.
 //   npm run site:build && node scripts/eval/run.mjs [area ...]     SITE=<folder>  OUT=<file.json>  CHROME=<path>
 import { writeFileSync } from "node:fs";
+import { big } from "./big.mjs";
 import { bench } from "./kit.mjs";
 import { keys, windows } from "./keys.mjs";
 import { layouts } from "./layouts.mjs";
 import { look } from "./look.mjs";
+import { narrow } from "./narrow.mjs";
 import { motion } from "./motion.mjs";
 import { much } from "./much.mjs";
 import { odd } from "./odd.mjs";
@@ -14,7 +16,7 @@ import { slow } from "./slow.mjs";
 import { speed } from "./speed.mjs";
 import { drawing, filesIn, filesOut } from "./works.mjs";
 
-const AREAS = { "files-in": filesIn, "files-out": filesOut, drawing, plan, layouts, keys, windows, odd, online, much, look, motion, slow, speed };
+const AREAS = { "files-in": filesIn, "files-out": filesOut, drawing, plan, layouts, keys, windows, odd, online, much, look, narrow, motion, slow, big, speed };
 const wanted = process.argv.slice(2);
 const b = await bench(process.env.SITE ?? "dist-site");
 const rows = [];
@@ -30,7 +32,7 @@ const area = async (name) => {
   try { await AREAS[name](b, check); } catch (error) { rows.push({ area: name, name: "The area ran to its end", score: 0, note: error.message.split("\n")[0], ms: 0 }); }
 };
 // What is timed runs after the rest, and speed quite alone: other windows at work would slow it down.
-const TIMED = ["motion", "plan", "slow"];
+const TIMED = ["motion", "plan", "slow", "big"];
 await Promise.all(Object.keys(AREAS).filter((name) => name !== "speed" && !TIMED.includes(name)).map(area));
 for (const name of TIMED) await area(name);
 await area("speed");
