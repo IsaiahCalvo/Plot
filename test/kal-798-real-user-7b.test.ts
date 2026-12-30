@@ -130,9 +130,9 @@ describe("D#13: Trim lights the piece a click would cut", () => {
 });
 
 describe("D#16: arrowheads print at AutoCAD's 0.18 in", () => {
-  it("floors a thin Arrow's head at 0.18 in and still caps it at the line's length", () => {
+  it("floors a thin Arrow's head at 0.18 in and still holds it to its share of the line", () => {
     expect(headSizeIn({ weightIn: 0.015, zoom: 1, lengthIn: 4 })).toBeCloseTo(0.18, 6);
-    expect(headSizeIn({ weightIn: 0.015, zoom: 1, lengthIn: 0.1 })).toBeCloseTo(0.1, 6);
+    expect(headSizeIn({ weightIn: 0.015, zoom: 1, lengthIn: 0.1 })).toBeCloseTo(0.0375, 6);
   });
 });
 
