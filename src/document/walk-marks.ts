@@ -41,6 +41,7 @@ export class WalkMarks {
   readonly #came: Came[] = [];
   readonly #changed = new Map<string, { sheet: Sheet; why: string; came: Came[] }>();
   readonly #taken = new Set<Came>();
+  readonly #cutAway: Came[] = [];
 
   constructor(input: { readonly was: ReadonlyMap<string, MarkSent>; readonly older: boolean }) {
     this.#was = input.was;
@@ -55,11 +56,29 @@ export class WalkMarks {
     this.#came.push(came);
     const [was, here] = [this.#was.get(markId), shapesOf(sheet, id)];
     if (!was || !here.length || was.sent === came.sent) return;
-    const why = this.#older ? "This file is older than the last one." : !was.here ? "Plot can't tell if you changed this here." : herePrint(here) === was.here ? "" : "You changed this here.";
+    this.#change(sheet, came, was.here, here);
+  }
+
+  #change(sheet: Sheet, came: Came, wasHere: string, here: readonly Shape[]): void {
+    const why = this.#older ? "This file is older than the last one." : !wasHere ? "Plot can't tell if you changed this here." : herePrint(here) === wasHere ? "" : "You changed this here.";
     const key = `marks-changed:${sheet.id}${why ? ":kept" : ""}`;
     const row = this.#changed.get(key) ?? { sheet, why, came: [] };
     row.came.push(came);
     this.#changed.set(key, row);
+  }
+
+  /** A line of a cut pen (`:run:1`) that is no longer in the walk, though its pen is: erased there, or the cut undone. It goes with the change. */
+  cutAway(sheets: Iterable<Sheet>): void {
+    const [byId, came] = [new Map([...sheets].map((sheet) => [sheet.id, sheet])), new Map(this.#came.map((one) => [one.markId, one]))];
+    for (const [markId, was] of this.#was) {
+      const pen = came.has(markId) ? undefined : came.get(markId.replace(/:run:\d+$/, ""));
+      const sheet = pen && byId.get(pen.sheetId);
+      const here = shapesOf(sheet, `field-mark-${markId}`);
+      if (!sheet || !here.length) continue;
+      const cut: Came = { markId, id: `field-mark-${markId}`, sheetId: sheet.id, sent: "", shapes: [] };
+      this.#cutAway.push(cut);
+      this.#change(sheet, cut, was.here, here);
+    }
   }
 
   /** Whether this very mark came before and is off the Sheet now: deleted here, or by the crew and taken here (KAL-1055). */
@@ -94,18 +113,19 @@ export class WalkMarks {
   record(document: PlotDocument, added: ReadonlySet<string>): Readonly<Record<string, MarkSent>> {
     const sheets = new Map(allSheets(document).map((sheet) => [sheet.id, sheet]));
     const had = new Set([...this.#changed.values()].flatMap(({ came }) => came));
-    return Object.fromEntries(this.#came.flatMap((one): [string, MarkSent][] => {
+    const left = this.#cutAway.filter((one) => !this.#taken.has(one)).map((one): [string, MarkSent] => [one.markId, this.#was.get(one.markId)!]);
+    return Object.fromEntries([...left, ...this.#came.flatMap((one): [string, MarkSent][] => {
       const was = this.#was.get(one.markId);
       if (was && (this.#older || was.sent === one.sent)) return [];
       if (was && had.has(one) && !this.#taken.has(one)) return [[one.markId, { sent: one.sent, here: was.here }]];
       const here = shapesOf(sheets.get(one.sheetId), one.id);
       return [[one.markId, { sent: one.sent, here: was || one.shapes.some((shape) => added.has(shape.id)) ? herePrint(here) : "" }]];
-    }));
+    })]);
   }
 
   /** "2 drawn marks on B02": the ones this walk brought, that are here and no longer in it. */
   gone(sheets: Iterable<Sheet>, sentBefore: Readonly<Record<string, MarkSent>> | undefined): string[] {
-    const still = new Set(this.#came.map((one) => one.markId));
+    const still = new Set([...this.#came, ...this.#cutAway].map((one) => one.markId));
     const ids = Object.keys(sentBefore ?? {}).filter((id) => !still.has(id) && !still.has(inkPieceOf(id) ?? id)).map((id) => `field-mark-${id}`);
     return [...new Map([...sheets].map((sheet) => [sheet.id, sheet])).values()].flatMap((sheet) => {
       const count = ids.filter((id) => shapesOf(sheet, id).length > 0).length;

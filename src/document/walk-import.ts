@@ -643,6 +643,7 @@ export async function planWalkImport(document: PlotDocument, sent: WalkFile, pic
   for (const [page, kinds] of cannotDraw) notes.push(marksLeftOutWords(kinds, page, survey ? "Survey" : "Walkthru"));
   for (const [page, count] of recordings) notes.push(recordingWords(count, page, survey ? "Survey" : "Walkthru"));
   for (const [page, count] of linksNowhere) notes.push(linksNowhereWords(count, page));
+  if (keeps) cameBefore.cutAway(sheetOfPage.values());
   // A mark that changed brings its own new pieces.
   const marksChanged = cameBefore.changes(resent.document, ticks);
   actions.push(...marksChanged.actions);

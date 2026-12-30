@@ -18,7 +18,7 @@ import { paperToPlan, planToPaper, sheetViewports } from "./viewports.ts";
 import { underlayToViewport, viewportToUnderlay } from "./scale.ts";
 import { collectMedia, mediaWords, newMedia, walkPhoto, type WalkMedia } from "./walk-media.ts";
 import { cameAsMark, type FieldMarkTaken, isFieldPicture, sameMarkDeletedHere, wholeMarkDeletedHere } from "./field-mark-memory.ts";
-import { inkInOnePiece, type LookedMarkup, markKind, markLook, measureShapes, restyled, rewordedLook, turnedBox } from "./walk-mark-look.ts";
+import { inkInOnePiece, isErasedInk, type LookedMarkup, markKind, markLook, measureShapes, restyled, rewordedLook, turnedBox } from "./walk-mark-look.ts";
 import { blockForItem, categoryForLibrary, categoryChanges, categoryMatch, plainBlockOf, plainBlocks, plainName, typicalForItem, libraryWords, type CameAgain, type SuiteLibrary } from "./suite-category.ts";
 import { closetKeyOf, gearClosetName, modelClosetText, type WallFieldHost } from "./wall-fields/closets.ts";
 import { distinctWalkSuiteId, shownSpot, walkPageKey } from "./walk-page.ts";
@@ -748,6 +748,12 @@ export function fieldSuggestions(
           const { fill: _fill, ...rest } = existing;
           offer({ kind: "redline-update", sheetId: sheet.id, shape: { ...rest, geom: looked.geom, stroke: looked.stroke, ...(looked.fill ? { fill: looked.fill } : {}) }, sheet: drawingNumber(sheet.id), words: `Edit red line on ${drawingNumber(sheet.id)}: pen` });
         }
+        continue;
+      }
+      if (looked.geom.kind === "pen" && isErasedInk(existing)) {
+        // The crew undid the eraser: the line comes back with its own width, and the cut ink's Fill goes.
+        const { fill: _fill, ...rest } = existing;
+        offer({ kind: "redline-update", sheetId: sheet.id, shape: { ...rest, geom: looked.geom, stroke: looked.stroke }, sheet: drawingNumber(sheet.id), words: `Edit red line on ${drawingNumber(sheet.id)}: pen` });
         continue;
       }
       const sized = looked.geom;

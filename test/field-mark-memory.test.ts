@@ -256,4 +256,14 @@ describe("ink the eraser cut in pieces is one mark (KAL-1055)", async () => {
     for (const step of steps) expect(step).toBeCloseTo(steps[0]!, 3);
     expect(steps[0]).toBeGreaterThan(0.1);
   });
+
+  it("is a line again in one step when the crew undoes the eraser", () => {
+    const whole = [{ kind: "markup", id: "i1", shape: "pen", pageId: "B01", color: "#ff0000", points: [{ x: 0.1, y: 0.2 }, { x: 0.4, y: 0.3 }, { x: 0.8, y: 0.2 }], style: { width: 3, opacity: 1 } }];
+    expect(kinds(taken, from(taken, whole))).toEqual(["redline-update"]);
+    const undone = take(taken, from(taken, whole));
+    expect(page(undone).shapes).toHaveLength(1);
+    expect(page(undone).shapes[0]!.geom.kind).toBe("pen");
+    expect(page(undone).shapes[0]!.fill).toBeUndefined();
+    expect(kinds(undone, from(undone, whole))).toEqual([]);
+  });
 });

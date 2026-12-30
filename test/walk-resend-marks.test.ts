@@ -101,6 +101,19 @@ describe("a walk's drawn mark the walker changed since (KAL-1055)", () => {
     expect(plan(again.document).shapes.map((shape) => shape.stroke.color)).toEqual(["#0000ff", "#0000ff"]);
   });
 
+  it("a line of a cut pen goes when the walker undoes the cut, unless the designer changed it", async () => {
+    const pen = (id: string, x: number) => ({ kind: "markup", id, pageId: "P1", color: "#ff0000", shape: "pen", points: [{ x, y: 0.5 }, { x: x + 0.05, y: 0.6 }, { x: x + 0.1, y: 0.5 }] });
+    const first = reopened((await landed(createProject({ name: "Marks" }), await send([pen("m1", 0.1), pen("m1:run:1", 0.3), pen("m2", 0.6)]))).document);
+    const whole = [pen("m1", 0.2), pen("m2", 0.6)];
+    const again = await landed(first, await send(whole));
+    expect(plan(again.document).shapes).toHaveLength(2);
+    // The same walk once more says nothing.
+    expect(plan((await landed(reopened(again.document), await send(whole))).document).shapes).toHaveLength(2);
+    const cut = plan(first).shapes.find((shape) => shape.id.includes(":run:1"))!;
+    const changed = applyAction({ document: first, action: { type: "setShapeStroke", sheetId: plan(first).id, shapeId: cut.id, stroke: { color: "#00aa00" } } });
+    expect(plan((await landed(changed, await send(whole))).document).shapes.some((shape) => shape.id === cut.id)).toBe(true);
+  });
+
   it("one the walker deleted stays and is named", async () => {
     const first = await start();
     const again = await landed(first, await send([box("m2", 0.4), box("m3", 0.7)]));
