@@ -118,7 +118,12 @@ function packOne<H extends PackHost>(host: H, closet: Closet): H {
     names.add(name.toUpperCase());
     list.push({ id: `eq:${closet.id}:switch:${n}`, kind: "switch", name, closetId: closet.id, portCount: ports });
   }
-  const ends = new Map(runs.map(({ run }, index) => [run.id, { equipmentId: list[Math.floor(index / ports)]!.id, port: String((index % ports) + 1) }]));
+  // Cables that each have a port of their own on these switches stay put: a camera taken out leaves its port open, and
+  // the labels on the rest stay true. Plot packs again only when a port is past its switch or taken twice, or when one
+  // switch fewer would hold them all.
+  const taken = new Set(runs.map(({ at, port }) => `${at}:${port}`));
+  const fits = taken.size === runs.length && runs.every(({ port }) => port >= 1 && port <= ports) && new Set(runs.map(({ at }) => at)).size <= need;
+  const ends = new Map(fits ? runs.map(({ run }) => [run.id, run.b as { equipmentId: string; port: string }]) : runs.map(({ run }, index) => [run.id, { equipmentId: list[Math.floor(index / ports)]!.id, port: String((index % ports) + 1) }]));
   const moved = runs.some(({ run }) => {
     const end = ends.get(run.id)!;
     return (run.b as { equipmentId: string }).equipmentId !== end.equipmentId || (run.b as { port: string }).port !== end.port;

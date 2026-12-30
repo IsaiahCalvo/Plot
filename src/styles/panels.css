@@ -4183,7 +4183,7 @@ button.sc-sync:hover > span {
   background: var(--fill);
 }
 
-/* A voice note or a video that came with the Device, to play here. */
+/* Another photo, a voice note or a video that came with the Device. */
 .dp-media {
   margin: var(--sp-05) 0;
 }
@@ -4195,12 +4195,23 @@ button.sc-sync:hover > span {
   overflow-wrap: anywhere;
 }
 
+.dp-media img,
 .dp-media audio,
 .dp-media video {
   display: block;
   width: 100%;
   max-height: 180px;
   border-radius: var(--r-small);
+}
+
+.dp-media img {
+  height: auto;
+  object-fit: contain;
+  background: var(--fill);
+}
+
+.dp-media img + figcaption {
+  margin: var(--sp-05) 0 0;
 }
 
 .dp-media audio {

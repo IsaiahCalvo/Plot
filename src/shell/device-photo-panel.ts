@@ -14,7 +14,7 @@ import { panelAction, ppKit } from "./selection-panel.ts";
  * with a line on what to watch for there. One photo per Device; the photo
  * pages print them (photo-page/photo-sheets.ts). System Surveyor keeps a photo
  * on each element; Plot had only loose pictures placed on a Sheet. Under it,
- * the voice notes and videos that came with the Device, to play (KAL-1005).
+ * the other photos, and the voice notes and videos that came with the Device, to play (KAL-1005).
  */
 
 type Edit = { action: PlotAction; done: string };
@@ -63,6 +63,18 @@ function recordingsHtml(device: Device): string {
   }).join("");
 }
 
+const SHOWS_AS: Readonly<Record<string, string>> = { jpg: "jpeg", jpeg: "jpeg", png: "png", webp: "webp", gif: "gif", avif: "avif", bmp: "bmp" };
+
+/** The other photos that came with the Device. One prints; these were kept in the job, and nowhere on screen (KAL-1055). */
+function morePhotosHtml(device: Device, printed: string | undefined): string {
+  return (device.jobAttachments ?? []).map((entry) => {
+    const type = SHOWS_AS[entry.file?.split(".").pop()?.toLowerCase() ?? ""];
+    if (!entry.bytesBase64 || !type || mediaSort(entry) !== "photo" || entry.bytesBase64 === printed) return "";
+    const caption = entry.caption?.trim();
+    return `<figure class="dp-media"><img src="${ppKit.esc(keptUrl(entry, `image/${type}`, entry.bytesBase64))}" alt="Another photo of ${ppKit.esc(device.name)}" />${caption ? `<figcaption>${ppKit.esc(caption)}</figcaption>` : ""}</figure>`;
+  }).join("");
+}
+
 /** The Photo rows of one Device: the picture, the picker (the button itself), Remove, and the note. */
 export function devicePhotoHtml(document: PlotDocument, device: Device): string {
   installPhotoFiles();
@@ -74,7 +86,7 @@ export function devicePhotoHtml(document: PlotDocument, device: Device): string 
   const drop = photo ? `<button type="button" class="icon-btn fp-move" data-device-photo-drop ${who} aria-label="Take the photo off ${ppKit.esc(device.name)}" title="Take the photo off this Block" ${off}>${icon("x", 14)}</button>` : "";
   const thumb = photo ? `<img class="dp-thumb" src="${ppKit.esc(thumbUrl(photo.image))}" alt="Site photo of ${ppKit.esc(device.name)}" width="${photo.image.widthPx}" height="${photo.image.heightPx}" />` : "";
   const note = photo ? ppKit.row("Photo note", ppKit.input({ edit: "device-photo-note", value: photo.note, label: "Photo note", placeholder: "What to watch for here", data: `${who} maxlength="${PHOTO_NOTE_MAX}"` })) : "";
-  return `${ppKit.row("Photo", `<div class="fp-cover-picture">${pick}${drop}</div>`)}${thumb}${note}${recordingsHtml(device)}<p class="pp-note is-warn fp-attach-why" data-photo-why hidden></p>`;
+  return `${ppKit.row("Photo", `<div class="fp-cover-picture">${pick}${drop}</div>`)}${thumb}${note}${morePhotosHtml(device, photo?.image.bytesBase64)}${recordingsHtml(device)}<p class="pp-note is-warn fp-attach-why" data-photo-why hidden></p>`;
 }
 
 /** Remove the photo. */

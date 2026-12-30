@@ -252,4 +252,17 @@ describe("the Cable and Patching Schedules land each cable where G02 draws it (o
     expect(back.cable[19]).toEqual(["C-1-20", "SW-IDF-3 port 4"]);
     expect(back.drawn).toEqual(back.cable);
   }, 120_000);
+
+  it("leaves the other cameras on their ports when one is taken out, until they fit on one switch fewer (KAL-1055)", async () => {
+    const was = (await ends()).cable;
+    await ok("device", "delete", JOB, "C-1-03", "--gap");
+    const now = await ends();
+    expect(now.cable).toEqual(was.filter(([tag]) => tag !== "C-1-03"));
+    expect(now.patching).toEqual(now.cable);
+    expect(now.drawn).toEqual(now.cable);
+    await ok("device", "delete", JOB, "C-1-04", "C-1-05", "C-1-06", "--gap");
+    const fewer = await ends();
+    expect(fewer.cable.map((row) => row[1])).toEqual(Array.from({ length: 16 }, (_, n) => `SW-IDF${n < 8 ? "" : "-2"} port ${(n % 8) + 1}`));
+    expect(fewer.drawn).toEqual(fewer.cable);
+  }, 120_000);
 });
