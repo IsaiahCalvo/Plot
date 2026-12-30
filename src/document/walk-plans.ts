@@ -1,4 +1,4 @@
-import { decodePDFRawStream, PDFArray, PDFDict, PDFName, PDFNumber, PDFRawStream, PDFRef, PDFStream, type PDFDocument, type PDFObject } from "pdf-lib";
+import { decodePDFRawStream, PDFArray, PDFDict, PDFHexString, PDFName, PDFNumber, PDFRawStream, PDFRef, PDFStream, PDFString, type PDFDocument, type PDFObject } from "pdf-lib";
 import type { PlotAction, PlotDocument } from "./model.ts";
 import { loadBroughtPdf } from "./pdf-unlock.ts";
 import { sameDrawingSource } from "./plan-space.ts";
@@ -81,7 +81,36 @@ export async function planPrint(bytes: Uint8Array, index: number): Promise<strin
   ].join("|"));
 }
 
-type Seen = { readonly key: string; readonly sent: string; readonly was: PlanSent | undefined; readonly changed: boolean; taken: boolean };
+/** What was typed or ticked in the page's form boxes (a title block), in a few letters; blank when nothing was. */
+export async function typedPrint(bytes: Uint8Array, index: number): Promise<string | undefined> {
+  if (!opened.has(bytes)) opened.set(bytes, loadBroughtPdf(bytes).catch(() => undefined));
+  const doc = await opened.get(bytes);
+  if (!doc || index < 0 || index >= doc.getPageCount()) return undefined;
+  const words = (value: PDFObject | undefined): string => {
+    if (value instanceof PDFString || value instanceof PDFHexString) return value.decodeText();
+    if (value instanceof PDFArray) return value.asArray().map((one) => words(doc.context.lookup(one))).join(", ");
+    return value instanceof PDFName ? value.toString() : "";
+  };
+  const answers = (doc.getPage(index).node.Annots()?.asArray() ?? []).flatMap((ref) => {
+    const box = doc.context.lookup(ref);
+    if (!(box instanceof PDFDict) || box.lookup(PDFName.of("Subtype")) !== PDFName.of("Widget")) return [];
+    // A box's name, its kind and its words can sit on the field it is part of.
+    let name = "", kind = "", typed = "";
+    for (let node: PDFDict | undefined = box, up = 0; node && up < 32; up += 1) {
+      const own = words(node.lookup(PDFName.of("T")));
+      if (own) name = name ? `${own}.${name}` : own;
+      kind ||= words(node.lookup(PDFName.of("FT")));
+      typed ||= words(node.lookup(PDFName.of("V")));
+      const parent: PDFObject | undefined = node.lookup(PDFName.of("Parent"));
+      node = parent instanceof PDFDict ? parent : undefined;
+    }
+    if (kind === "/Btn") typed = words(box.lookup(PDFName.of("AS")));
+    return typed && typed !== "/Off" ? [`${name}=${typed}`] : [];
+  });
+  return answers.length ? wordsPrint(answers.sort().join("\n")) : "";
+}
+
+type Seen = { readonly key: string; readonly sent: string; readonly typed: string; readonly was: PlanSent | undefined; readonly changed: boolean; taken: boolean };
 
 export class WalkPlans {
   readonly changes: WalkChange[] = [];
@@ -99,7 +128,7 @@ export class WalkPlans {
   /** A page of the walk that is new here, or comes back. */
   async added(key: string, file: Uint8Array, index: number): Promise<void> {
     const sent = await planPrint(file, index);
-    if (sent) this.#seen.push({ key, sent, was: undefined, changed: false, taken: true });
+    if (sent) this.#seen.push({ key, sent, typed: await typedPrint(file, index) ?? "", was: undefined, changed: false, taken: true });
   }
 
   /**
@@ -113,7 +142,11 @@ export class WalkPlans {
     const was = this.#was.get(key);
     // A job from before Plot kept this: the plan here is the walk's own, or it is not.
     const last = was?.sent ?? (here.source.kind === "pdf" ? await planPrint(decodeUnderlayBytes(here.source.bytesBase64), here.source.page - 1) : undefined);
-    const seen: Seen = { key, sent, was, changed: last !== sent, taken: !was && last === sent };
+    const typed = await typedPrint(file, index) ?? "";
+    // The same drawing with other words in its boxes. A job from before Plot kept them has the last ones on its plan.
+    const lastTyped = was?.typed ?? (here.source.kind === "pdf" ? await typedPrint(decodeUnderlayBytes(here.source.bytesBase64), here.source.page - 1) : undefined) ?? typed;
+    const filled = last === sent && typed !== lastTyped;
+    const seen: Seen = { key, sent, typed, was, changed: last !== sent || filled, taken: !was && last === sent && !filled };
     this.#seen.push(seen);
     if (!seen.changed) return [];
     const next = await read();
@@ -128,7 +161,7 @@ export class WalkPlans {
       : undefined;
     const id = `plan:${key}`;
     const ticked = this.#ticks[id] ?? !why;
-    this.changes.push({ id, kind: "plan", tag: drawingNumber(sheet.id), words: `New version of the plan on ${drawingNumber(sheet.id)}`, ticked, ...(why ? { why } : {}) });
+    this.changes.push({ id, kind: "plan", tag: drawingNumber(sheet.id), words: `${filled ? "New words typed into the plan" : "New version of the plan"} on ${drawingNumber(sheet.id)}`, ticked, ...(why ? { why } : {}) });
     if (!ticked) return [];
     seen.taken = true;
     // The other half of a floor shown on two Sheets is the same page: it gets the new version too.
@@ -138,10 +171,10 @@ export class WalkPlans {
 
   /** What to keep of the plans for the next time, from the job as the import leaves it. */
   record(sheetOf: (key: string) => Sheet | undefined): Readonly<Record<string, PlanSent>> {
-    return Object.fromEntries(this.#seen.flatMap(({ key, sent, was, changed, taken }): [string, PlanSent][] => {
+    return Object.fromEntries(this.#seen.flatMap(({ key, sent, typed, was, changed, taken }): [string, PlanSent][] => {
       if (was && (this.#older || !changed)) return [];
       const plan = sheetOf(key)?.viewport.underlay;
-      return [[key, { sent, here: taken && plan ? herePrint(plan) : was?.here ?? "" }]];
+      return [[key, { sent, ...(typed || was ? { typed } : {}), here: taken && plan ? herePrint(plan) : was?.here ?? "" }]];
     }));
   }
 }

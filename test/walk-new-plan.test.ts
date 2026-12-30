@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { applyAction, createProject, parsePlot, serializePlot, type PlotDocument } from "../src/document/model.ts";
 import { allSheets, type Sheet } from "../src/document/sheet.ts";
 import { decodeUnderlayBytes } from "../src/document/underlay.ts";
-import { planPrint } from "../src/document/walk-plans.ts";
+import { planPrint, typedPrint } from "../src/document/walk-plans.ts";
 import { landed, walkOf, type KitNode, type KitPage } from "./walk-kit.ts";
 
 const nodes: KitNode[] = [{ id: "c1", tag: "C1", x: 0.2, y: 0.3 }];
@@ -34,6 +34,29 @@ describe("a walk whose plan got a new version (KAL-1055)", () => {
     const pdf = await PDFDocument.load(decodeUnderlayBytes(underlay(first).source.bytesBase64));
     pdf.setTitle("Saved again");
     expect(await planPrint(await pdf.save({ useObjectStreams: false }), 0)).toBe(await planPrint(decodeUnderlayBytes(underlay(first).source.bytesBase64), 0));
+  });
+
+  it("brings the words typed into the plan's own boxes, and only when they changed", async () => {
+    const words = { ...row, words: "New words typed into the plan on B01" };
+    const first = await start({ draw: "Rev A", typed: "Ann" });
+    expect((await landed(first, await send({ draw: "Rev A", typed: "Ann" }))).plan.actions).toEqual([]);
+    const again = await landed(first, await send({ draw: "Rev A", typed: "Bob" }));
+    expect(again.plan.changes).toEqual([{ ...words, ticked: true }]);
+    expect(again.document.devices).toEqual(first.devices);
+    const pdf = await PDFDocument.load(decodeUnderlayBytes(underlay(again.document).source.bytesBase64));
+    expect(await typedPrint(await pdf.save(), 0)).not.toBe("");
+
+    // Left alone, the old words stay. Then the walker clears the box.
+    const left = await landed(first, await send({ draw: "Rev A", typed: "Bob" }), {}, { ticks: { [row.id]: false } });
+    expect(left.plan.actions).toEqual([]);
+    expect((await landed(reopened(again.document), await send({ draw: "Rev A", typed: "" }))).plan.changes).toEqual([{ ...words, ticked: true }]);
+  });
+
+  it("knows the words of a job from before it kept them", async () => {
+    const first = await start({ draw: "Rev A", typed: "Ann" });
+    const older = { ...first, walks: first.walks!.map((walk) => ({ ...walk, plans: Object.fromEntries(Object.entries(walk.plans!).map(([id, { sent, here }]) => [id, { sent, here }])) })) };
+    expect((await landed(older, await send({ draw: "Rev A", typed: "Ann" }))).plan.changes).toBeUndefined();
+    expect((await landed(older, await send({ draw: "Rev A", typed: "Bob" }))).plan.changes).toHaveLength(1);
   });
 
   it("keeps every spot and the scale when the page is half as big again", async () => {

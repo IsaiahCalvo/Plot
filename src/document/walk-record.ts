@@ -26,7 +26,7 @@ export type PagePlace = { readonly building?: string; readonly wing?: string; re
 /** A drawn mark as the walk last sent it, and as it then stood here: each a short print (walk-marks.ts). */
 export type MarkSent = { readonly sent: string; readonly here: string };
 /** A page's plan as the walk last sent it, and as it then stood here: each a short print (walk-plans.ts). `here` is blank when Plot can't tell. */
-export type PlanSent = { readonly sent: string; readonly here: string };
+export type PlanSent = { readonly sent: string; readonly here: string; /** What was typed into its form boxes, a short print. A plan from before Plot kept this has none. */ readonly typed?: string };
 export type WalkRecord = {
   /** The walk's id (`job.suiteJobId`); blank on a job from before Plot kept this. */
   readonly id: string;
@@ -67,7 +67,7 @@ export function parseWalks(raw: unknown, sheets: readonly Sheet[], devices: read
     ...(Array.isArray(one.leftOut) ? { leftOut: one.leftOut.filter((name): name is string => typeof name === "string") } : {}),
     ...(isRecord(one.closets) ? { closets: Object.fromEntries(Object.entries(one.closets).filter((entry): entry is [string, string] => typeof entry[1] === "string")) } : {}),
     ...(isRecord(one.marks) ? { marks: Object.fromEntries(Object.entries(one.marks).filter((entry): entry is [string, MarkSent] => isRecord(entry[1]) && typeof entry[1].sent === "string" && typeof entry[1].here === "string").map(([id, { sent, here }]) => [id, { sent, here }])) } : {}),
-    ...(isRecord(one.plans) ? { plans: Object.fromEntries(Object.entries(one.plans).filter((entry): entry is [string, PlanSent] => isRecord(entry[1]) && typeof entry[1].sent === "string" && typeof entry[1].here === "string").map(([id, { sent, here }]) => [id, { sent, here }])) } : {}),
+    ...(isRecord(one.plans) ? { plans: Object.fromEntries(Object.entries(one.plans).filter((entry): entry is [string, PlanSent] => isRecord(entry[1]) && typeof entry[1].sent === "string" && typeof entry[1].here === "string").map(([id, { sent, here, typed }]) => [id, { sent, here, ...(typeof typed === "string" ? { typed } : {}) }])) } : {}),
   }));
   return out.length > 0 ? out : undefined;
 }
