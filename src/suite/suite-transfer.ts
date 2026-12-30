@@ -1,5 +1,6 @@
 import { isUuid } from "../document/suite-link.ts";
 import { archivedSurveyDocuments, downloadSurveyPdf, suiteRpc, suiteSession } from "./suite-account.ts";
+import { failureWords } from "../vendor/survey-feel/failureWords.js";
 import { SURVEY_KEY, SURVEY_ORIGIN, SURVEY_URL, WALKTHRU_ORIGIN } from "./suite-config.ts";
 
 const MAX_BYTES = 150 * 1024 * 1024;
@@ -74,8 +75,14 @@ async function call(body: Record<string, unknown>) {
     },
     body: JSON.stringify(body),
   });
-  if (!reply.ok) throw new Error("Plot couldn't reach this transfer. Check your project access and try again.");
+  if (!reply.ok) throw new Error(transferTrouble(reply.status));
   return reply.json();
+}
+
+/** Only a refusal is about his access: a server in trouble, or a sign-in that ended, says so instead (KAL-1016). */
+export function transferTrouble(status: number): string {
+  if (status === 403 || status === 404 || status === 410) return "Plot couldn't reach this transfer. Check your project access and try again.";
+  return failureWords("Plot couldn't reach this transfer", { status });
 }
 
 export async function uploadSuiteTransfer(projectId: string | null, targetApp: TransferTarget, title: string, bytes: Uint8Array<ArrayBuffer>, sourceId?: string): Promise<SuiteTransfer> {

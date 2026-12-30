@@ -45,6 +45,8 @@ export type SuiteState = {
   readonly online: boolean;
   /** Why the lists could not be read, in words; empty when they were. */
   readonly problem: string;
+  /** Whether Survey's list was read for this account since Plot started. Until then an empty list is not an answer. */
+  readonly listRead?: boolean;
   /** The account's plan as Survey reads it (my_effective_tier: free, pro, enterprise…); null until read. */
   readonly tier?: string | null;
   /**
@@ -208,7 +210,7 @@ function showAccount(user: { id: string; email?: string; user_metadata?: Record<
   const named = { firstName: parts.first, lastName: parts.last, name: [parts.first, parts.last].filter(Boolean).join(" ") || null };
   if (id !== state.userId) {
     accountRevision++;
-    set({ ready: true, userId: id, email, projects: keptProjects(id), jobs: [], online: false, problem: "", tier: null, walkthruPlan: false, ...named });
+    set({ ready: true, userId: id, email, projects: keptProjects(id), jobs: [], online: false, problem: "", listRead: false, tier: null, walkthruPlan: false, ...named });
   } else if (!state.ready || email !== state.email || named.firstName !== (state.firstName ?? "") || named.lastName !== (state.lastName ?? "")) {
     set({ ready: true, email, ...named });
   }
@@ -583,10 +585,18 @@ async function wholeList(list: "plot_list_jobs_with_state" | "plot_list_jobs") {
   }
 }
 
+/**
+ * Whether the server said it has no such function. Any other "does not exist" is a server in trouble: taken for this
+ * one, Plot read the older list till it closed, with nothing in Archive (KAL-1016).
+ */
+export function saysNoSuchFunction(error: { code?: string; message: string }): boolean {
+  return error.code === "PGRST202" || error.code === "42883" || /could not find the function/i.test(error.message);
+}
+
 async function listJobs() {
   if (!noJobStates) {
     const reply = await wholeList("plot_list_jobs_with_state");
-    if (!reply.error || !/PGRST202|42883|could not find the function|does not exist/i.test(`${reply.error.code ?? ""} ${reply.error.message}`)) return reply;
+    if (!reply.error || !saysNoSuchFunction(reply.error)) return reply;
     noJobStates = true;
   }
   return wholeList("plot_list_jobs");
@@ -612,8 +622,14 @@ export async function refreshJobs(): Promise<void> {
   set({ ...(projects ? { projects } : {}), jobs: listed.filter((job) => !job.archivedAt), archivedJobs: noJobStates ? undefined : listed.filter((job) => job.archivedAt) });
 }
 
+/** A server that answered with an error gets asked again soon, then on the minute's round like the rest. */
+const ASK_AGAIN = [5_000, 10_000, 20_000];
+let askedAgain = 0;
+let askAgainTimer: ReturnType<typeof setTimeout> | undefined;
+
 export async function refreshSuite(): Promise<void> {
   if (!state.email) return;
+  clearTimeout(askAgainTimer);
   const revision = accountRevision;
   const current = () => revision === accountRevision && storedSuiteUserId(kalvoeSharedAuthStorage.getItem(AUTH_STORAGE_KEY)) === state.userId;
   try {
@@ -643,17 +659,24 @@ export async function refreshSuite(): Promise<void> {
     const fresh = (projects.data as Record<string, unknown>[]).flatMap((row) => readSuiteProject(row) ?? []);
     keepProjects(state.userId, fresh);
     const listed = (jobs.data as Record<string, unknown>[]).flatMap((row) => readSuiteJob(row) ?? []);
+    askedAgain = 0;
     set({
       projects: fresh,
       jobs: listed.filter((job) => !job.archivedAt),
       archivedJobs: noJobStates ? undefined : listed.filter((job) => job.archivedAt),
       online: true,
       problem: "",
+      listRead: true,
     });
   } catch (error) {
     if (!current()) return;
     const message = error instanceof Error ? error.message : String((error as { message?: unknown })?.message ?? error);
-    set({ online: false, problem: NO_SIGNAL.test(message) ? OFFLINE : "Your shared jobs didn't load." });
+    const noSignal = NO_SIGNAL.test(message);
+    set({ online: false, problem: noSignal ? OFFLINE : "Your shared jobs didn't load." });
+    // No signal is the server watch's to follow. A window out of sight asks when it is looked at again.
+    if (noSignal || askedAgain >= ASK_AGAIN.length || globalThis.document?.hidden) return;
+    askAgainTimer = setTimeout(() => void refreshSuite(), ASK_AGAIN[askedAgain]);
+    askedAgain += 1;
   }
 }
 

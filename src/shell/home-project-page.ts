@@ -303,10 +303,11 @@ const countWords = (count: number): string => `${count} ${count === 1 ? "file" :
 function projectLineHtml(project: HomeProject): string {
   const known = isUuid(project.id) ? projectPeople(project.id) : undefined;
   if (!isUuid(project.id)) return `<span class="home-list-meta">${countWords(project.count)}</span>`;
+  const files = project.counting ? "" : countWords(project.count);
   const faces = known
     ? known.people.slice(0, 3).map((person) => face({ name: person.name, id: person.userId }, " is-face")).join("") + (known.people.length > 3 ? `<span class="home-faces-more num">+${known.people.length - 3}</span>` : "")
     : `<span class="home-avatar is-face is-blank" aria-hidden="true"></span>`;
-  return `<span class="home-list-meta home-project-line" aria-label="${known ? `${known.people.length} ${known.people.length === 1 ? "person" : "people"}, ` : ""}${countWords(project.count)}"><span class="home-faces">${faces}</span><span class="num" aria-hidden="true">${countWords(project.count)}</span></span>`;
+  return `<span class="home-list-meta home-project-line" aria-label="${known ? `${known.people.length} ${known.people.length === 1 ? "person" : "people"}, ` : ""}${files}"><span class="home-faces">${faces}</span><span class="num" aria-hidden="true">${files}</span></span>`;
 }
 
 /** The ⋮ menu's rows, in the one order all three apps share. What he may not do is left out. */

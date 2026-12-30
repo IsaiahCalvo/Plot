@@ -17,7 +17,7 @@ import { cloudFormats, openOneDriveModal, type CloudFormat } from "./shell/onedr
 import { openGoogleSave } from "./shell/google-drive-picker.ts";
 import { DriveError, MicrosoftDrive, microsoftFileUrl, finishMicrosoftSignIn } from "./suite/microsoft-drive.ts";
 import { pageDxf } from "./document/dxf-page.ts";
-import { isUuid } from "./document/suite-link.ts";
+import { isUuid, keepShare } from "./document/suite-link.ts";
 import { paintAnnotationStyles } from "./shell/contracts.ts";
 import { installFillStyleListeners } from "./shell/fill-style-bind.ts";
 import { imageBlock, importBlockFile, importedWords, showImported } from "./shell/custom-block-import.ts";
@@ -53,7 +53,7 @@ import { showTabularImport } from "./shell/tabular-import-modal.ts";
 import { openSaveJobTemplate } from "./shell/job-template-save.ts";
 import { bindJobTemplates, jobFromPickedTemplate, jobTemplateDocument, jobTemplateStartHtml, pickedJobTemplate, pickHomeTemplate, homePickedTemplate, refreshJobTemplates, resetJobTemplateStart } from "./shell/job-templates.ts";
 import { projectDropListHtml, readProjectOrder, writeProjectOrder } from "./shell/home.ts";
-import { countHtml, homeCount, accountInitials, accountMenuHtml, accountMenuState, accountName, avatarFill, sectionMenuState, setAccountMenu, setSectionMenu, bindHomeLibrary, homeProjects, toggleHomeLabels, LOCAL_DRAWINGS, localGroupFolder, orderedHomeProjects, sortedHomeProjects, homeProjectId, homeProjectMessage, homeLibraryCountText, homeTypicalsHtml, type HomeDestination } from "./shell/home.ts";
+import { countHtml, homeCount, accountInitials, accountMenuHtml, accountMenuState, accountName, avatarFill, sectionMenuState, setAccountMenu, setSectionMenu, bindHomeLibrary, homeProjects, toggleHomeLabels, LOCAL_DRAWINGS, localGroupFolder, orderedHomeProjects, sortedHomeProjects, homeProjectId, homeProjectMessage, sharedList, homeLibraryCountText, homeTypicalsHtml, type HomeDestination } from "./shell/home.ts";
 import { listProjectMembers } from "./suite/suite-account.ts";
 import { type ArchiveType, archiveDir, archiveMatches, bulkMenuHtml, clip, docName, editedDate, FILE_PENDING, formatSize, NOT_YOURS_TO_DELETE, lockedReason, homeLoadErrorHtml, phoneMetaText, projectTeam, setProjectTeam, teamHtml } from "./shell/home-docs.ts";
 import { jobBack } from "./shell/job-back.ts";
@@ -961,7 +961,8 @@ document.addEventListener("visibilitychange", () => {
  * the selection across undo). When none of it does, the pick that step saved
  * comes back with it.
  */
-function carrySelection(before: PlotDocument, after: PlotDocument, pickBefore?: PlotSelection, redone = false, shown?: string): PlotDocument {
+function carrySelection(before: PlotDocument, stepped: PlotDocument, pickBefore?: PlotSelection, redone = false, shown?: string): PlotDocument {
+  const after = keepShare(before, stepped);
   // A step that took him to its own Sheet shows its pick there: what he had picked on the Sheet he left is not in sight.
   const sheetId = shown ?? selectionSheetId(before.selection) ?? state.selectedSheetId;
   const sheet = sheetId ? findSheet(after, sheetId) : undefined;
@@ -1416,7 +1417,9 @@ function homePlot(path: string): LandingPlot | undefined {
 function landingScope() {
   keepOldProjects();
   const { account, projects: known, documents: all, archived, archivedOn } = homeDocuments();
+  const unread = sharedList(suiteState());
   const projects = known.filter((project) => !leavingProjects.has(project.id));
+  if (unread !== "known") for (const project of projects) if (isUuid(project.id)) project.counting = true;
   const documents = all.filter((plot) => !leavingProjects.has(plot.homeProjectId));
   const selectedShared = account.projects.find((project) => project.id === landingView.projectId);
   for (const local of savedHomeProjects()) {
@@ -1429,8 +1432,12 @@ function landingScope() {
   // On this device is no project: it opens by itself only when there is nothing else.
   if (landingView.destination === "projects" && !landingView.projectId && state.plotsListed && projects.length && !isPhoneHome()) {
     const rows = shownProjects(projects, landingView.projectQuery);
-    landingView.projectId = (rows.find((project) => project.id !== LOCAL_DRAWINGS) ?? rows[0] ?? projects[0]!).id;
-    return landingScope();
+    const first = rows.find((project) => project.id !== LOCAL_DRAWINGS);
+    // His own projects are on their way: wait for them, or On this device would open and stay (KAL-1016).
+    if (first || unread !== "reading") {
+      landingView.projectId = (first ?? rows[0] ?? projects[0]!).id;
+      return landingScope();
+    }
   }
   const selectedProject = projects.find((project) => project.id === landingView.projectId);
   // KAL-907: each document's labels and Last opened, this person's, keyed by the job's own id: from the
@@ -1454,7 +1461,7 @@ function landingScope() {
   // Kal Voe projects' roles Plot already reads (home-docs-nav.ts).
   const sharing = suiteState().projects;
   const docsView = landingView.destination === "documents" ? landingView.docsView : "all";
-  const docsCounts = docsViewCounts(state.plotsListed || documents.length ? documents : null, sharing);
+  const docsCounts = docsViewCounts((state.plotsListed || documents.length) && unread !== "reading" ? documents : null, sharing);
   const filter = homeExtras.filter;
   const plots = landingView.destination === "archive" ? archived
     : landingView.destination === "documents"

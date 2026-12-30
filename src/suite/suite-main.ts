@@ -65,8 +65,9 @@ const UPLOAD_WAIT_MS = 30_000;
 const UPLOAD_WAIT_PER_MB_MS = 10_000;
 const UPLOAD_WAIT_MAX_MS = 5 * 60_000;
 const UPLOAD_RETRY_MS = 15_000;
-/** When a job whose last send failed may try again. */
+/** When a job whose last send failed may try again, and how many sends in a row have failed. */
 const retryUploadAt = new Map<string, number>();
+const failedUploads = new Map<string, number>();
 /** Send every waiting file on the next round, whatever its wait. */
 let sendNow = false;
 /** A send was asked for while one ran: go round once more. */
@@ -318,8 +319,10 @@ async function uploadFiles(local: readonly LocalJob[], now: boolean): Promise<vo
   let soonest = Infinity;
   for (const file of filesToUpload(local, suite.jobs, suite.projects)) {
     if (uploadsOff || noUpload.get(file.jobId)?.revision === file.revision) continue;
-    if (Date.now() < (retryUploadAt.get(file.jobId) ?? 0)) {
+    const retryAt = retryUploadAt.get(file.jobId) ?? 0;
+    if (Date.now() < retryAt) {
       fileWaiting = true;
+      soonest = Math.min(soonest, retryAt);
       continue;
     }
     const onScreen = hooks?.openPath?.() === file.path && !pageHidden();
@@ -335,6 +338,7 @@ async function uploadFiles(local: readonly LocalJob[], now: boolean): Promise<vo
     const answer = await uploadJobFile(file.jobId, file.revision, text).finally(() => { uploading = false; });
     if (answer.stored) {
       retryUploadAt.delete(file.jobId);
+      failedUploads.delete(file.jobId);
       retryWhy.delete(file.jobId);
       noUpload.delete(file.jobId);
       nextUploadAt.set(file.jobId, Date.now() + uploadWait(answer.bytes ?? text.length));
@@ -355,7 +359,12 @@ async function uploadFiles(local: readonly LocalJob[], now: boolean): Promise<vo
       // Not set up is no news to the designer: the job works as it always did.
       if (/isn't set up/.test(answer.problem)) continue;
     } else {
-      retryUploadAt.set(file.jobId, Date.now() + UPLOAD_RETRY_MS);
+      // 15 seconds, then 30, then with the minute's round.
+      const failed = failedUploads.get(file.jobId) ?? 0;
+      failedUploads.set(file.jobId, failed + 1);
+      const again = Date.now() + UPLOAD_RETRY_MS * Math.min(4, 2 ** failed);
+      retryUploadAt.set(file.jobId, again);
+      soonest = Math.min(soonest, again);
       retryWhy.set(file.jobId, answer.problem);
       fileWaiting = true;
     }
@@ -965,8 +974,12 @@ export async function putInProject(path: string, projectId: string | null): Prom
 async function writeLink(path: string, link: SuiteLink | null): Promise<string | null> {
   try {
     const reply = await fetch("/api/plots/share", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ path, link }) });
-    if (reply.ok) return null;
-    const body = (await reply.json().catch(() => ({}))) as { error?: string };
+    const body = (await reply.json().catch(() => ({}))) as { error?: string; revision?: string };
+    if (reply.ok) {
+      // The open job takes its new Project now: its save dot said "on this device only" until the next edit.
+      if (body.revision && hooks?.openPath?.() === path) void hooks.follow?.(path, body.revision);
+      return null;
+    }
     return body.error ?? "Plot can't change where this job is shared.";
   } catch {
     return "Plot can't reach its local server.";

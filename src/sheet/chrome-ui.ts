@@ -9,12 +9,13 @@ import { noteFromToastHtml } from "../shell/status-strip.ts";
 import { keyText } from "../shell/keymap.ts";
 import { nightlyRowHtml } from "../shell/nightly.ts";
 import { placeWords } from "../shell/desktop-words.ts";
-import { homeLedgerSkeletonHtml, homeListSkeletonHtml, homePreviewSkeletonHtml, landingSkeletonHtml } from "../shell/skeleton.ts";
+import { homeLedgerSkeletonHtml, homeListSkeletonHtml, homeMoreRowsSkeletonHtml, homePreviewSkeletonHtml, landingSkeletonHtml } from "../shell/skeleton.ts";
 import type { SuiteProject } from "../suite/suite-jobs.ts";
+import { isUuid } from "../document/suite-link.ts";
 import { countedProjects, projectActivityHtml, projectAppFilesHtml, projectEmptyHtml, projectFilesHeadHtml, projectHeadHtml, projectListHeadHtml, projectRole, projectTab, projectTabsHtml, projectTeamHtml, projectView, projectsHtml, shownProjects } from "../shell/home-project-page.ts";
 import { homeLibraryCountHtml, homeLibraryPageHtml, homeLibraryTabsHtml, homeLibraryTitle } from "../shell/home-library-page.ts";
 import { DOCS_VIEWS, docsNavHasActive, docsNavOpenNow, docsViewEmpty, type DocsCounts, type DocsView } from "../shell/home-docs-nav.ts";
-import { ON_THIS_DEVICE, SIGN_IN_TO_OPEN, countHtml, sectionSwitchHtml, homeCount, homeBlocksHtml, homeLibraryCountText, homeListHeadHtml, homeNavHtml, homeTitle, homeTypicalsHtml, templateTabsHtml, type HomeProfile, type HomeProject, type HomeDestination } from "../shell/home.ts";
+import { ON_THIS_DEVICE, SIGN_IN_TO_OPEN, countHtml, sectionSwitchHtml, homeCount, homeBlocksHtml, homeLibraryCountText, homeListHeadHtml, homeNavHtml, homeTitle, homeTypicalsHtml, sharedList, templateTabsHtml, type HomeProfile, type HomeProject, type HomeDestination } from "../shell/home.ts";
 import { homeTemplatesCountText, homeTemplatesHtml } from "../shell/job-templates.ts";
 import { searchedFor, archiveMatches, archivePageHtml as archiveLedgerHtml, archiveSortHtml, archiveToolsHtml, type ArchiveView, bulkPaneHtml, docPreviewHtml, docRowHtml, docTileHtml, homeEmptyStateHtml, phoneMetaText, shortWhen, type RowLook } from "../shell/home-docs.ts";
 import { phoneShowLabel, showButtonHtml } from "../shell/home-phone.ts";
@@ -693,14 +694,21 @@ function homeExtrasLabelOnly(input: LandingInput): string | null {
   return filter.labels[0] ?? null;
 }
 
+/** The account's list didn't come: say that, never that there is nothing yet. The note over the page has Try again. */
+function listFailedHtml(what: string, profile: HomeProfile | undefined): string {
+  return homeEmptyStateHtml({ glyph: "sFolder", line: `${what} didn't load`, description: profile?.problem || "Plot shows them when the server answers.", pad: 48 });
+}
+
 /** Documents: Survey's ledger card, rows left and the picked one's Preview right. */
 function documentsPageHtml(input: LandingInput, plots: readonly LandingPlot[]): string {
+  const account = sharedList(input.profile);
   const extras = input.extras ?? NO_EXTRAS;
   const view = { sort: input.sort ?? "saved", dir: input.dir, query: input.query ?? "", listTitle: "Documents" as const, extras };
   // The loaded page's frame at once: the ledger's head and rows at their sizes, in the columns and view he keeps, and the Preview pane at its width (KAL-907).
-  if (input.loading && plots.length === 0) {
+  if ((input.loading || account === "reading") && plots.length === 0) {
     return `<section class="home-card home-ledger${input.previewClosed ? "" : " has-preview"}"><div class="home-ledger-list">${homeLedgerSkeletonHtml(8, "Loading Documents…", { ...ledgerLayout(extras), density: extras.density })}</div>${input.previewClosed ? "" : homePreviewSkeletonHtml({ share: Boolean(input.account?.rows) })}</section>`;
   }
+  if (plots.length === 0 && account === "failed") return `<section class="home-card home-ledger"><div class="home-ledger-list" data-list-failed>${listFailedHtml("Your files", input.profile)}</div></section>`;
   const viewEmpty = plots.length === 0 ? docsViewEmpty(input.docsView ?? "all") : null;
   if (viewEmpty) {
     return `<section class="home-card home-ledger"><div class="home-ledger-list" data-docs-view-empty>${homeEmptyStateHtml({ glyph: input.docsView === "shared-with-me" ? "sUsers" : "sShare", line: viewEmpty.title, description: viewEmpty.note, secondary: { label: "Show all files", attr: 'data-home-docs-view="all"' }, pad: 96 })}</div></section>`;
@@ -725,6 +733,7 @@ function documentsPageHtml(input: LandingInput, plots: readonly LandingPlot[]): 
             <div class="home-ledger-list">
               ${deviceNoticeHtml(shown, Boolean(input.profile?.email))}
               <div class="landing-results" data-landing-results>${renderLandingResultsHtml(plots, { ...view, picked: picked?.path ?? null, openPath: input.openPath }, input.account?.rows, input.canDelete)}</div>
+              ${account === "reading" ? homeMoreRowsSkeletonHtml("Loading your shared files…", { ...ledgerLayout(extras), density: extras.density }) : ""}
               ${input.account?.afterHtml ?? ""}
             </div>
             ${pane}
@@ -741,17 +750,20 @@ function projectsPageHtml(input: LandingInput, plots: readonly LandingPlot[]): s
   const projects = input.projects ?? [];
   const shared = input.sharedProjects ?? [];
   const selected = input.selectedProject ? projects.find((project) => project.id === input.selectedProject?.id) ?? { ...input.selectedProject, count: 0 } : undefined;
-  const waiting = Boolean(input.loading && projects.length === 0);
+  const account = shared.length ? "known" : sharedList(input.profile);
+  const waiting = Boolean((input.loading || account === "reading") && projects.length === 0);
   const head = projectListHeadHtml({ shown: shownProjects(projects, input.projectQuery ?? ""), loading: waiting, shared });
   const list = head + `<div class="home-list-body" data-home-project-list>${waiting
     ? homeListSkeletonHtml(4, "Loading Projects…")
+    : projects.length === 0 && account === "failed"
+      ? listFailedHtml("Your projects", input.profile)
     : projects.length === 0
       ? homeEmptyStateHtml({ glyph: "sFolder", line: "No projects yet", description: "New project groups the documents of one job.", pad: 48 })
-      : projectsHtml(projects, selected?.id ?? null, input.projectQuery ?? "", shared)}</div>`;
+      : projectsHtml(projects, selected?.id ?? null, input.projectQuery ?? "", shared) + (account === "reading" ? homeListSkeletonHtml(3, "Loading Projects…") : "")}</div>`;
   const page = input.projectMessage || !selected
     ? `<div class="home-detail-head">${input.projectMessage ? `<button type="button" class="p-btn home-phone-only home-project-back" data-home-project-back aria-label="Back to projects">${icon("sChevRight", 12)}<span>Projects</span></button>` : ""}<span class="home-detail-title"></span></div><div class="home-detail-body">${input.projectMessage
       ? `<p class="landing-empty-note home-pad" role="status">${escapeAttr(input.projectMessage)}</p>${input.projectMessage === SIGN_IN_TO_OPEN ? '<p class="landing-empty-note home-pad"><button type="button" class="p-btn is-primary" data-suite-sign-in>Sign in</button></p>' : ""}`
-      : waiting ? "" : homeEmptyStateHtml({ glyph: "sFolder", line: "Pick a project to see its documents", pad: 96 })}</div>`
+      : waiting || account === "reading" ? "" : homeEmptyStateHtml({ glyph: "sFolder", line: "Pick a project to see its documents", pad: 96 })}</div>`
     : projectPageHtml(input, selected, plots);
   return `
           <div class="home-panes${selected || input.projectMessage ? " is-drilled" : ""}">
@@ -766,10 +778,13 @@ function projectPageHtml(input: LandingInput, project: HomeProject, plots: reado
   const viewer = Boolean(input.projectReadOnly);
   const head = projectHeadHtml({ project, role: projectRole(project.id, input.sharedProjects ?? []), searchHtml: headSearchHtml("Documents", query, "data-landing-search").replace("home-head-search", "home-head-search home-detail-search") }) + projectTabsHtml(project.id);
   if (projectTab(project.id) === "activity") return `${head}<div class="home-detail-body" data-project-activity>${projectActivityHtml(project.id, input.me ?? null, new Set(plots.flatMap((plot) => plot.remote?.id ?? plot.share?.suite?.jobId ?? [])))}</div>`;
-  const waiting = Boolean(input.loading && plots.length === 0);
+  // A shared project's files come with the account's list: until that is read, none here is not an answer.
+  const account = isUuid(project.id) && plots.length === 0 ? sharedList(input.profile) : "known";
+  const waiting = Boolean((input.loading || account === "reading") && plots.length === 0);
   const review = (attr: string, label: string, busy: string) => `<p class="landing-note"><button type="button" class="p-btn is-primary" ${attr} ${input.loadingWalk ? "disabled" : ""}>${input.loadingWalk ? busy : label}</button></p>`;
   const files = waiting
     ? homeLedgerSkeletonHtml(4, "Loading Documents…", { ...ledgerLayout({ ...extras, density: "medium" }), density: "medium" })
+    : account === "failed" ? listFailedHtml("These files", input.profile)
     : renderLandingResultsHtml(plots, { sort: input.sort ?? "saved", dir: input.dir, query, listTitle: "Documents", picked: input.picked ?? null, openPath: input.openPath, extras }, input.account?.rows, input.canDelete);
   return `${head}<div class="home-project-body${projectTeamHtml(project.id) ? "" : " is-alone"}">
       <div class="home-detail-body home-project-pane">
@@ -815,7 +830,11 @@ export function renderLandingDeskHtml(input: LandingInput = {}): string {
   // On Projects it counts the projects with one picked too, as Survey's head does.
   const extras = input.extras ?? NO_EXTRAS;
   const archive = input.archive ?? NO_ARCHIVE;
-  const count = destination === "documents" && extras.selectMode ? `${extras.selected.size} selected`
+  // No number stands as final while the account's own files or projects are still to come.
+  const account = sharedList(input.profile);
+  const count = destination === "documents" && account === "reading" && !extras.selectMode ? ""
+    : destination === "projects" && account !== "known" && !input.sharedProjects?.length && !projectView.selecting ? ""
+    : destination === "documents" && extras.selectMode ? `${extras.selected.size} selected`
     : destination === "archive" && archive.selectMode ? `${archive.selected.size} selected`
     : destination === "documents" ? (input.loading && plots.length === 0 ? "" : countWords(matchingPlots(plots, input.query ?? "").length, "file"))
     : destination === "archive" ? (input.loading && plots.length === 0 ? "" : countWords(archiveMatches(plots, archive).length, "item"))
