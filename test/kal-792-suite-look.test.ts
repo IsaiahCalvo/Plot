@@ -23,7 +23,7 @@ describe("the right-click menu, as Survey's", () => {
     expect(html).toMatch(/data-canvas-item="same-kind" ><svg[^>]*><use href="#ic-selectLike"\/>/);
     expect(html).toMatch(/data-canvas-item="no-glyph" ><span class="menu-tick-space" aria-hidden="true"><\/span><span>Bare/);
     // A submenu row: its glyph first, its chevron last.
-    expect(html).toMatch(/data-canvas-sub="arrange" ?><svg[^>]*><use href="#ic-layers"\/><\/svg><span>Arrange<\/span><svg class="ic" style="width:12px;height:12px"[^>]*><use href="#ic-chev"\/>/);
+    expect(html).toMatch(/data-canvas-sub="arrange" ?><svg[^>]*><use href="#ic-bringFront"\/><\/svg><span>Arrange<\/span><svg class="ic" style="width:12px;height:12px"[^>]*><use href="#ic-chev"\/>/);
   });
 
   it("draws the open lock once a Layer is locked", () => {
