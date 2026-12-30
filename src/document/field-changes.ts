@@ -17,6 +17,7 @@ import { allSheets, drawingNumber, holdsDevices, type Sheet } from "./sheet.ts";
 import { paperToPlan, planToPaper, sheetViewports } from "./viewports.ts";
 import { underlayToViewport, viewportToUnderlay } from "./scale.ts";
 import { collectMedia, mediaWords, newMedia, walkPhoto, type WalkMedia } from "./walk-media.ts";
+import { sameMarkDeletedHere } from "./field-mark-memory.ts";
 import { type LookedMarkup, markKind, markLook } from "./walk-mark-look.ts";
 import { distinctWalkSuiteId, shownSpot, walkPageKey } from "./walk-page.ts";
 
@@ -672,7 +673,10 @@ export function fieldSuggestions(
       continue;
     }
     const who = clean(mark.author);
-    push({ kind: "redline", sheetId: sheet.id, shape: fieldLook(shape, mark, where), sheet: drawingNumber(sheet.id), words: `Red line on ${drawingNumber(sheet.id)}: ${mark.shape}${clean(mark.text) ? ` "${clean(mark.text)}"` : ""}${who ? ` by ${who}` : ""}` });
+    const drawn = fieldLook(shape, mark, where);
+    // The designer took it and deleted it since: the field says nothing new.
+    if (sameMarkDeletedHere(sheet, drawn)) continue;
+    push({ kind: "redline", sheetId: sheet.id, shape: drawn, sheet: drawingNumber(sheet.id), words: `Red line on ${drawingNumber(sheet.id)}: ${mark.shape}${clean(mark.text) ? ` "${clean(mark.text)}"` : ""}${who ? ` by ${who}` : ""}` });
   }
   if (pkg.sourceApp === "survey" && pkg.job?.suiteJobId === document.project.id && Array.isArray(pkg.annotations) && Array.isArray(pkg.inspectedMarkups)) {
     for (const inspected of pkg.inspectedMarkups) {
@@ -887,7 +891,7 @@ export function acceptActions(document: PlotDocument, accepted: readonly FieldSu
     } else if (s.kind === "redline-update") {
       fieldEdits.push({ type: "updateFieldMark", sheetId: s.sheetId, shape: s.shape });
     } else if (s.kind === "redline-remove") {
-      fieldEdits.push({ type: "deleteShapes", sheetId: s.sheetId, shapeIds: [s.shapeId] });
+      fieldEdits.push({ type: "deleteShapes", sheetId: s.sheetId, shapeIds: [s.shapeId], byField: true });
     } else {
       marks.set(s.sheetId, [...(marks.get(s.sheetId) ?? []), s.shape]);
     }

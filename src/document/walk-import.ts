@@ -20,6 +20,7 @@ import { allSheets, drawingNumber, offCanvas, TITLE_STRIP_DEPTH_IN, VIEWPORT_LEF
 import { encodeUnderlayBytes, type Underlay } from "./underlay.ts";
 import { walkMemory, type PagePlace, type WalkRecord } from "./walk-record.ts";
 import { collectMedia, mediaWords, newMedia, walkPhoto, type WalkMedia } from "./walk-media.ts";
+import { markDeletedHere } from "./field-mark-memory.ts";
 import { placeChanges, placeOf } from "./walk-places.ts";
 import { resentChanges, sentOf, type ResentItem, type WalkChange } from "./walk-resend.ts";
 import { unmeasuredPlanSteps } from "./underlay-settle.ts";
@@ -516,6 +517,7 @@ export async function planWalkImport(document: PlotDocument, walk: WalkFile, pic
   const cannotDraw = new Map<string, string[]>();
   const linksNowhere = new Map<string, number>();
   const recordings = new Map<string, number>();
+  const marksDeleted = new Map<string, number>();
   const pageOf = new Map(bring.map((page) => [clean(page.pageId), page]));
   const landing: PageLanding = (pageId) => {
     const sheet = sheetOfPage.get(clean(pageId));
@@ -555,7 +557,10 @@ export async function planWalkImport(document: PlotDocument, walk: WalkFile, pic
     if ((mark as LookedMarkup).audio) recordings.set(drawingNumber(sheet.id), (recordings.get(drawingNumber(sheet.id)) ?? 0) + 1);
     if (shapes[0]!.link?.kind === "page" && !shapes[0]!.link.sheetId) linksNowhere.set(drawingNumber(sheet.id), (linksNowhere.get(drawingNumber(sheet.id)) ?? 0) + 1);
     const existing = marks.get(sheet.id) ?? [];
-    const fresh = shapes.filter((shape) => ![...sheet.shapes, ...existing].some((entry) => entry.id === shape.id));
+    const absent = shapes.filter((shape) => ![...sheet.shapes, ...existing].some((entry) => entry.id === shape.id));
+    const gone = absent.filter((shape) => markDeletedHere(sheet, shape.id));
+    if (gone.length) marksDeleted.set(sheet.id, (marksDeleted.get(sheet.id) ?? 0) + 1);
+    const fresh = ticks[deletedMarksId(sheet.id)] === true ? absent : absent.filter((shape) => !gone.includes(shape));
     if (fresh.length) marks.set(sheet.id, [...existing, ...fresh]);
     const groupId = clean((mark as LookedMarkup).groupId);
     if (groupId && fresh.length) {
@@ -564,6 +569,7 @@ export async function planWalkImport(document: PlotDocument, walk: WalkFile, pic
       groups.set(sheet.id, here);
     }
   }
+  for (const [sheetId, count] of marksDeleted) deleted.rows.push({ id: deletedMarksId(sheetId), words: `${count} drawn ${count === 1 ? "mark" : "marks"} on ${drawingNumber(sheetId)}`, ticked: ticks[deletedMarksId(sheetId)] === true });
   for (const [page, kinds] of cannotDraw) notes.push(marksLeftOutWords(kinds, page, survey ? "Survey" : "Walkthru"));
   for (const [page, count] of recordings) notes.push(recordingWords(count, page, survey ? "Survey" : "Walkthru"));
   for (const [page, count] of linksNowhere) notes.push(linksNowhereWords(count, page));
@@ -662,6 +668,9 @@ export async function planWalkImport(document: PlotDocument, walk: WalkFile, pic
     after: work,
   };
 }
+
+/** The tick that brings back a page's marks the designer deleted. */
+const deletedMarksId = (sheetId: string): string => `marks:${sheetId}`;
 
 /** The pages and devices a walk brought here before and no longer has. They stay: the designer decides. */
 function goneFromWalk(document: PlotDocument, record: WalkRecord | undefined, items: ReadonlySet<string>, pages: ReadonlySet<string>): string[] {

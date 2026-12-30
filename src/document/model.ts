@@ -340,6 +340,7 @@ import { applyMountingHeightAction, isMountingHeightAction, parseMountingHeights
 import { MountingHeightError, type JobHeights } from "./mounting-heights.ts";
 import { withWallFieldSheets } from "./wall-fields/sheets.ts";
 import { setSuiteFieldsOn, type SuiteFieldsAction } from "./suite-fields.ts";
+import { parseFieldMarksSeen, withFieldMarksSeen, withoutFieldMarksSeen } from "./field-mark-memory.ts";
 import { parseWalks, withWalk, type WalkRecord } from "./walk-record.ts";
 import { applyClosetAction, ClosetError, isClosetAction, prepareClosetLinkAction, riserInStep, type ClosetAction } from "./closet-actions.ts";
 import { withOwnerFurnishedDrops } from "./owner-furnish.ts";
@@ -826,7 +827,8 @@ export type PlotAction =
   /** A Text box's weight; one line's turn, typeface and lean (text-look.ts). */
   | { readonly type: "setTextLook"; readonly sheetId: string; readonly shapeIds: readonly string[]; readonly look: TextLook }
   /** Shapes by id, as Erase takes them one at a time (plot shape delete). */
-  | { readonly type: "deleteShapes"; readonly sheetId: string; readonly shapeIds: readonly string[] }
+  /** `byField`: the field deleted them, not the designer, so they may come back from there. */
+  | { readonly type: "deleteShapes"; readonly sheetId: string; readonly shapeIds: readonly string[]; readonly byField?: true }
   | ({ readonly type: "calibrateDrawingScale"; readonly sheetId: string } & CalibrateDrawingScaleInput)
   /**
    * A plan Sheet with no floor plan under it (a small site job with only a pole on it): its Drawing Scale
@@ -3878,7 +3880,7 @@ function applyActionCore(input: {
       if (!replacement || !existing || existing.layerId !== replacement.layerId) throw new PlotDocumentError("That field mark is not on this Page.");
       wrapSelectError(() => assertUnlocked({ sheet: current, layers: document.layers, layerId: existing.layerId, verb: "edit" }));
       const shapes = current.shapes.map((shape) => shape.id === replacement.id ? replacement : shape);
-      return updateSheet(document, action.sheetId, { ...current, shapes }, input.now);
+      return updateSheet(document, action.sheetId, withFieldMarksSeen({ ...current, shapes }, [replacement]), input.now);
     }
     case "addFieldMarks": {
       const current = requireSheet(document, action.sheetId);
@@ -3886,7 +3888,7 @@ function applyActionCore(input: {
       const added = parseShapes(action.shapes);
       const taken = new Set(current.shapes.map((shape) => shape.id));
       if (added.some((shape) => taken.has(shape.id))) throw new PlotDocumentError("A field mark's id is taken on this Sheet.");
-      const marked = updateSheet(document, action.sheetId, { ...current, shapes: [...current.shapes, ...added] }, input.now);
+      const marked = updateSheet(document, action.sheetId, withFieldMarksSeen({ ...current, shapes: [...current.shapes, ...added] }, added), input.now);
       return action.groups?.length ? { ...marked, groups: withFieldGroups(marked.groups, action.sheetId, action.groups, added) } : marked;
     }
     case "restoreMarks": {
@@ -3984,6 +3986,7 @@ function applyActionCore(input: {
         wrapSelectError(() => assertUnlocked({ sheet, layers: document.layers, layerId: shape.layerId, verb: "erase" }));
         sheet = deleteShapeOn(sheet, id);
       }
+      if (action.byField) sheet = withoutFieldMarksSeen(sheet, action.shapeIds);
       return pruneDocument(updateSheet(document, action.sheetId, sheet, input.now));
     }
     case "setTextBackground": {
@@ -5356,6 +5359,7 @@ function parseSheet(value: unknown, projectName: string): Sheet {
     ...(typeof value.building === "string" && value.building.trim() ? { building: value.building.trim() } : {}),
     ...keptText(value, "wing"),
     ...keptText(value, "suitePage"),
+    ...parseFieldMarksSeen(value.fieldMarks),
     ...keptText(value, "importedFloorLabel"),
     ...floorAreasField(value.floorAreas),
     ...(value.ownSite === true ? { ownSite: true as const } : {}),
