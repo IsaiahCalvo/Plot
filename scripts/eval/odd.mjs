@@ -180,6 +180,33 @@ export async function odd(bench, check) {
     return { score: grew < first * 0.1 ? 1 : Math.max(0, 1 - grew / first), note: `${first} parts, ${grew > 0 ? "+" : ""}${grew} after four more` };
   });
 
+  // Survey and Plot both came back at Fit, so he had to find his spot on the plan again.
+  await check("Odd use", "A reload brings back the page, the zoom and the spot he was at, with no jump", async () => {
+    const place = () => page.evaluate(() => {
+      const desk = document.querySelector("[data-desk]"), at = desk?.querySelector(".paper")?.getBoundingClientRect();
+      return at ? { sheet: desk.dataset.sheetId, box: [at.x, at.y, at.width] } : null;
+    });
+    const off = (a, b) => (a?.sheet === b?.sheet ? Math.max(...a.box.map((n, i) => Math.abs(n - b.box[i]))) : Infinity);
+    await page.addInitScript(() => {
+      globalThis.__firstPaper = null;
+      const look = () => {
+        const desk = document.querySelector("[data-desk]"), at = desk?.querySelector(".paper")?.getBoundingClientRect();
+        if (at?.width) globalThis.__firstPaper = { sheet: desk.dataset.sheetId, box: [at.x, at.y, at.width] };
+        else requestAnimationFrame(look);
+      };
+      requestAnimationFrame(look);
+    });
+    await page.keyboard.press("PageDown"); await sleep(900);
+    await page.mouse.move(600, 450); await page.keyboard.down("Control");
+    for (let i = 0; i < 3; i += 1) { await page.mouse.wheel(0, -200); await sleep(80); }
+    await page.keyboard.up("Control"); await sleep(900);
+    const was = await place();
+    await reopen();
+    const first = await page.evaluate(() => globalThis.__firstPaper), now = await place();
+    const zoomed = was && was.box[2] > 1200;
+    return { score: !zoomed ? 0 : (off(was, now) < 2 ? 0.6 : 0) + (off(was, first) < 2 ? 0.4 : 0), note: `${off(was, now).toFixed(1)} px off once open, ${off(was, first).toFixed(1)} in the first frame` };
+  });
+
   await check("Odd use", "No error in the console", () => share(1, w.errors.filter((e) => !/QuotaExceeded|full disk/.test(e))));
   await w.shut();
 }

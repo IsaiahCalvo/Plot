@@ -501,6 +501,13 @@
 
 .home-row[hidden] { display: none; }
 
+/* KAL-1016: a file out of sight is neither styled nor laid out until it comes near the view. With 900 files each pick
+   stood still for 1.3 s. The one with its menu open is left out: its menu hangs past the row. */
+:is(.home-row.is-grid, .home-tile):not(:has(> .home-menu:not([hidden]))) {
+  content-visibility: auto;
+  contain-intrinsic-block-size: auto calc(var(--home-row-h) - 1px);
+}
+
 #app .home-row-main {
   width: 100%;
   /* The row's own hairline makes up the rest of --home-row-h. */
@@ -1806,8 +1813,8 @@
 
 /* Leave enough room for "Search" beside Sort and New / Import on a 320px phone. */
 @media (max-width: 360px) {
-  .home-head-actions:has(.home-export-list) .home-search { padding-inline: 7px; gap: 0; }
-  .home-head-actions:has(.home-export-list) .home-search > svg { display: none; }
+  .home-head-actions:has(.home-export-list) .home-search { --home-search-glass: none; padding-inline: 7px; gap: 0; }
+  .home-search > svg { display: var(--home-search-glass, inline); }
 }
 
 

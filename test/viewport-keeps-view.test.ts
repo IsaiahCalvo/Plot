@@ -99,7 +99,7 @@ describe("a half-done Calibrate Drawing Scale", () => {
   it("ends on Escape, from the desk or its Length field, before the Viewport is left", () => {
     const main = readFileSync("src/main.ts", "utf8");
     expect(main).toMatch(/event\.key === "Escape" && event\.code !== LEAVE_MODE_CODE && calibrate\.session\) \{\s*event\.preventDefault\(\);\s*clearCalibrate\(\);/);
-    expect(main).toMatch(/function forgetJobViews\(\): void \{\s*forgetDeskViews\(\);\s*resetDrawSession\(\);\s*state\.tool = "select";/);
+    expect(main).toMatch(/function forgetJobViews\(\): void \{\s*keepOpenView\(\);\s*forgetDeskViews\(\);\s*resetDrawSession\(\);\s*state\.tool = "select";/);
     // One session, the shared one: the desk used to ask a copy that nothing ever set.
     expect(readFileSync("src/sheet/desk.ts", "utf8")).not.toMatch(/\bcalibrateSession\b/);
   });

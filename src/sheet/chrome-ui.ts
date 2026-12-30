@@ -777,7 +777,7 @@ function projectPageHtml(input: LandingInput, project: HomeProject, plots: reado
   const query = input.query ?? "";
   const viewer = Boolean(input.projectReadOnly);
   const head = projectHeadHtml({ project, role: projectRole(project.id, input.sharedProjects ?? []), searchHtml: headSearchHtml("Documents", query, "data-landing-search").replace("home-head-search", "home-head-search home-detail-search") }) + projectTabsHtml(project.id);
-  if (projectTab(project.id) === "activity") return `${head}<div class="home-detail-body" data-project-activity>${projectActivityHtml(project.id, input.me ?? null, new Set(plots.flatMap((plot) => plot.remote?.id ?? plot.share?.suite?.jobId ?? [])))}</div>`;
+  if (projectTab(project.id) === "activity") return `${head}<div class="home-detail-body" data-project-activity data-home-place="${escapeAttr(project.id)}">${projectActivityHtml(project.id, input.me ?? null, new Set(plots.flatMap((plot) => plot.remote?.id ?? plot.share?.suite?.jobId ?? [])))}</div>`;
   // A shared project's files come with the account's list: until that is read, none here is not an answer.
   const account = isUuid(project.id) && plots.length === 0 ? sharedList(input.profile) : "known";
   const waiting = Boolean((input.loading || account === "reading") && plots.length === 0);
@@ -787,7 +787,7 @@ function projectPageHtml(input: LandingInput, project: HomeProject, plots: reado
     : account === "failed" ? listFailedHtml("These files", input.profile)
     : renderLandingResultsHtml(plots, { sort: input.sort ?? "saved", dir: input.dir, query, listTitle: "Documents", picked: input.picked ?? null, openPath: input.openPath, extras }, input.account?.rows, input.canDelete);
   return `${head}<div class="home-project-body${projectTeamHtml(project.id) ? "" : " is-alone"}">
-      <div class="home-detail-body home-project-pane">
+      <div class="home-detail-body home-project-pane" data-home-place="${escapeAttr(project.id)}">
         ${input.walkToReview ? review("data-review-walk", "Review walkthrough from Walkthru", "Loading walkthrough…") : ""}
         ${input.transferToReview ? review("data-review-suite-transfer", "Open the file sent to Plot", "Opening…") : ""}
         ${projectFilesHeadHtml({ shown: matchingPlots(plots, query).length, selecting: extras.selectMode, selected: extras.selected.size, canArchive: Boolean(input.canDelete), canShare: Boolean(input.account?.rows), loading: waiting })}
@@ -893,7 +893,7 @@ export function renderLandingDeskHtml(input: LandingInput = {}): string {
             ${note ? `<p class="landing-note" data-kind="${escapeAttr(note.kind)}" role="status">${escapeAttr(note.text)}</p>` : ""}
             ${input.account?.noteHtml ?? ""}
             ${destination === "documents" ? sentFileNoteHtml(input) : ""}
-            <div class="home-page" data-home-page="${destination}">${page}</div>
+            <div class="home-page" data-home-page="${destination}" data-home-place="${escapeAttr(JSON.stringify(destination === "documents" ? [docsView, input.filter ?? null] : destination))}">${page}</div>
           </main>
           </div>
         </div>

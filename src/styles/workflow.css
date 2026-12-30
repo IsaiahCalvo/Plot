@@ -550,11 +550,11 @@ body.is-renumbering .kit-rotate {
 }
 
 /* What the import leaves out, beside the button that leaves it out. The words wrap; the buttons keep their line. */
-.dialog-actions:has(> .wr-left) {
+.dialog-actions[data-beside] {
   flex-wrap: nowrap;
 }
 
-.dialog-actions:has(> .wr-left) > button {
+.dialog-actions[data-beside] > button {
   flex: none;
 }
 

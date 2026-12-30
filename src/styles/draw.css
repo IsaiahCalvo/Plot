@@ -2163,7 +2163,7 @@ html.is-copy-drag * {
 /* Survey's marker halo: 6 pt of faint blue on the mark's edge, hovered, about to be boxed, or one of several picked. */
 .desk:is([data-focus="viewport"], [data-picks][data-focus="sheet"])[data-tool="select"] .device-mark:not(.is-selected):hover,
 .device-mark.is-prehover,
-.viewport-world:has([data-selection-box]) .device-mark.is-selected {
+.viewport-world:has([data-selection-box]) .is-selected.device-mark {
   outline: 8px solid var(--pick-halo);
   outline-offset: -4px;
 }

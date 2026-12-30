@@ -1,5 +1,5 @@
 import type { PlotDocument } from "../document/model.ts";
-import { extractBlobsFromJson, leaveMissing, packDeduplicatedJson, unpackDeduplicatedJson } from "../document/blob-dedupe.ts";
+import { extractBlobsFromJson, jobText, leaveMissing, packDeduplicatedJson, unpackDeduplicatedJson } from "../document/blob-dedupe.ts";
 import type { BigKeeps } from "./demo-idb.ts";
 
 /**
@@ -43,6 +43,8 @@ export const whenIdle: Schedule = (run) => {
   else setTimeout(run, 250);
 };
 
+const backupFile = (savedAt: string): string => `${savedAt.replace(/:/g, "-").replace(".", "-")}.plt`;
+
 export function createBackupWriter(input: { storageKey: () => string; kept: number; schedule?: Schedule; storage?: () => BackupStorage }): BackupWriter {
   const storage = input.storage ?? (() => localStorage);
   const schedule = input.schedule ?? whenIdle;
@@ -72,13 +74,77 @@ export function createBackupWriter(input: { storageKey: () => string; kept: numb
     }
   };
 
+  /** The stored backups as texts, one for each, and the keep they were read from or written to. */
+  let texts: { readonly raw: string | null; readonly of: Map<string, string[]> } | null = null;
+
+  /**
+   * Adds the noted backups to the stored ones as text. Reading every backup, putting its plans back in and writing it
+   * out again took longer with each job here, for one new backup (KAL-1016). False when these can't go in as text.
+   */
+  const addTexts = (): boolean => {
+    const store = storage();
+    if (!store.hasBlobPool || !store.putBlobs) return false;
+    const key = input.storageKey();
+    const lookup = store.getBlob ? (id: string) => store.getBlob!(id) : undefined;
+    const raw = store.getItem(key);
+    if (!texts || texts.raw !== raw) {
+      const of = new Map<string, string[]>();
+      const kept: unknown = raw ? JSON.parse(raw) : {};
+      // One packed with its files inside is read the long way, once.
+      if (typeof kept !== "object" || kept === null || "__plotDedupe" in kept) return false;
+      for (const [path, items] of Object.entries(kept as Backups)) {
+        of.set(path, items.map((item) => {
+          const { json, blobs } = extractBlobsFromJson(item, lookup);
+          store.putBlobs!(blobs);
+          return json;
+        }));
+      }
+      texts = { raw, of };
+    }
+    const { of } = texts;
+    for (const { path, savedAt, document } of pending) {
+      const { json, blobs } = jobText(document, lookup);
+      store.putBlobs(blobs);
+      const item = `{"file":${JSON.stringify(backupFile(savedAt))},"savedAt":${JSON.stringify(savedAt)},"document":${json}}`;
+      of.set(path, [item, ...(of.get(path) ?? [])].slice(0, input.kept));
+    }
+    const parts: string[] = [];
+    const places: { path: string; at: number; from: number; length: number }[] = [];
+    let length = 1;
+    for (const [path, items] of of) {
+      const name = `${JSON.stringify(path)}:[`;
+      let from = length + name.length;
+      items.forEach((item, at) => {
+        places.push({ path, at, from, length: item.length });
+        from += item.length + 1;
+      });
+      const part = `${name}${items.join(",")}]`;
+      parts.push(part);
+      length += part.length + 1;
+    }
+    const next = `{${parts.join(",")}}`;
+    // Pieces of the one text the browser keeps anyway, so no backup is held twice.
+    for (const place of places) of.get(place.path)![place.at] = next.slice(place.from, place.from + place.length);
+    texts = { raw: next, of };
+    store.setItem(key, next);
+    return true;
+  };
+
   const flush = (): void => {
     scheduled = false;
     if (pending.length === 0) return;
+    try {
+      if (addTexts()) {
+        pending = [];
+        return;
+      }
+    } catch {
+      // Not to be read or joined as text: the long way below.
+    }
+    texts = null;
     const all = readStored();
     for (const { path, savedAt, document } of pending) {
-      const file = `${savedAt.replace(/:/g, "-").replace(".", "-")}.plt`;
-      all[path] = [{ file, savedAt, document }, ...(all[path] ?? [])].slice(0, input.kept);
+      all[path] = [{ file: backupFile(savedAt), savedAt, document }, ...(all[path] ?? [])].slice(0, input.kept);
     }
     pending = [];
     try {

@@ -27,6 +27,9 @@ type Fills = Map<string, string>;
  * element's fill from nothing on every ask: 1,000 documents made one click take 13 seconds.
  */
 function onScreen(el: HTMLElement): boolean {
+  // The row first: asking for the box of a part of a row the browser left out (home.css content-visibility) lays that row out.
+  const row = el.closest("[data-home-doc], [data-home-archived]")?.getBoundingClientRect();
+  if (row && (row.bottom <= 0 || row.top >= window.innerHeight)) return false;
   const box = el.getClientRects()[0];
   return box !== undefined && box.bottom > 0 && box.top < window.innerHeight;
 }

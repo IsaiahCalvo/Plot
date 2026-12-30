@@ -41,3 +41,41 @@ export function keepJobPage(path: string, sheetId: string, store: Store | null =
     // Private mode: the page of the last save.
   }
 }
+
+/**
+ * Where he was on that page: the zoom he chose, and the point of the paper in the middle of what he saw. A reload
+ * brought the page back at Fit, and he had to find his spot on the plan again (KAL-1016). Fit keeps nothing:
+ * a page at Fit opens at Fit, in a window of any size.
+ */
+export type JobView = { readonly sheetId: string; readonly zoom: number; readonly xIn: number; readonly yIn: number; /** In the whole set view. */ readonly board?: true };
+export const JOB_VIEW_KEY = "plot.job.view.v1";
+
+function views(store: Store | null): [string, JobView][] {
+  try {
+    const kept: unknown = JSON.parse(store?.getItem(JOB_VIEW_KEY) ?? "[]");
+    if (!Array.isArray(kept)) return [];
+    return kept.filter((row): row is [string, JobView] => {
+      const view = Array.isArray(row) && typeof row[0] === "string" ? (row[1] as Partial<JobView> | null) : null;
+      return Boolean(view) && typeof view!.sheetId === "string" && view!.zoom! > 0 && [view!.zoom, view!.xIn, view!.yIn].every((n) => Number.isFinite(n));
+    });
+  } catch {
+    return [];
+  }
+}
+
+export function lastJobView(path: string, store: Store | null = storage()): JobView | null {
+  return views(store).find(([at]) => at === path)?.[1] ?? null;
+}
+
+/** Null is Fit: the view kept before goes. */
+export function keepJobView(path: string, view: JobView | null, store: Store | null = storage()): void {
+  try {
+    const rows = views(store);
+    const was = rows.find(([at]) => at === path)?.[1] ?? null;
+    if (JSON.stringify(was) === JSON.stringify(view)) return;
+    const others = rows.filter(([at]) => at !== path);
+    store?.setItem(JOB_VIEW_KEY, JSON.stringify((view ? [...others, [path, view]] : others).slice(-MOST)));
+  } catch {
+    // Private mode: the page opens at Fit.
+  }
+}

@@ -1,5 +1,7 @@
 import "../styles/workflow.css";
 import { carriedScaleLabel } from "../document/underlay-carry.ts";
+import { turnLikeOld } from "../document/turn-plan.ts";
+import { turnedPictureBytes } from "./turn-plan-ui.ts";
 import type { PlaceUnderlayInput, Underlay } from "../document/underlay.ts";
 import { pdfjs } from "./pdfjs.ts";
 import { pdfRenderOptions } from "./underlay-raster.ts";
@@ -337,6 +339,8 @@ export async function prepareUnderlay(file: File, current: Underlay | null, view
       source = await inspectPdfBytes({ fileName: source.fileName, mimeType: source.mimeType, bytes, page });
     }
   }
+  // The architect's next issue of a plan he turned here comes in turned the same, so his Devices stay in their rooms.
+  source = await turnLikeOld(current, source, turnedPictureBytes);
   const carried = current ? carriedScaleLabel(current, { width: source.sourceWidth, height: source.sourceHeight }) : null;
   if (carried && !carried.sameSize) {
     busy(null);

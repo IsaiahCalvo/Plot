@@ -20,12 +20,13 @@ import { boardLook, paintBoard, sizeBoard, type BoardLook, type BoardPaint } fro
 import { boardLooks } from "./board-looks.ts";
 import { gridShowing, looksChanged } from "./view-looks.ts";
 import { gridStepPt, printedPointPx } from "../sheet/page-look.ts";
-import { stepZoom } from "../sheet/camera.ts";
+import { PX_PER_IN, stepZoom } from "../sheet/camera.ts";
 import { HOLD_FITS_EVENT } from "./panel-resize.ts";
 import {
   BOARD_MIN_ZOOM,
   WHOLE_SET_OFF,
   camBetween,
+  clampBoard,
   camForPagePlace,
   camForWidth,
   camToFitAll,
@@ -293,8 +294,49 @@ function takeWidth(from: { cam: BoardCam; width: number }, next: BoardCam): void
   cam = next;
 }
 
+/** His own view of the board, from the page he is on: what the middle of the board shows, and the zoom. */
+type BoardSpot = { readonly sheetId: string; readonly zoom: number; readonly xIn: number; readonly yIn: number };
+/** The view this job was left in, for the board's first look (last-job-page.ts). */
+let keptSpot: BoardSpot | null = null;
+/** The camera the board opened on: he has not moved it, so there is nothing of his to keep. */
+let openedOn: BoardCam | null = null;
+
+export function seedWholeSetView(spot: BoardSpot | null): void {
+  keptSpot = spot;
+}
+
+/** Undefined when the whole set is not on show, null when it stands where it opened or at a fit. */
+export function wholeSetViewToKeep(): BoardSpot | null | undefined {
+  if (!shown) return undefined;
+  const rect = rectOf(knownSheet);
+  if (!cam || !rect || cam === openedOn || cam === fit?.cam) return null;
+  const inches = (px: number): number => Math.round((px / PX_PER_IN) * 1e4) / 1e4;
+  return {
+    sheetId: rect.sheetId,
+    zoom: cam.zoom,
+    xIn: inches((boardBox.width / 2 - cam.x) / cam.zoom - rect.x),
+    yIn: inches((boardBox.height / 2 - cam.y) / cam.zoom - rect.y),
+  };
+}
+
+function keptCam(): BoardCam | null {
+  const spot = keptSpot;
+  keptSpot = null;
+  const rect = spot ? rectOf(spot.sheetId) : undefined;
+  if (!spot || !rect || spot.sheetId !== knownSheet) return null;
+  const zoom = clampBoard(spot.zoom);
+  return camForPagePlace(rect, zoom, boardBox.width / 2 - spot.xIn * PX_PER_IN * zoom, boardBox.height / 2 - spot.yIn * PX_PER_IN * zoom);
+}
+
 /** The camera a layout opens on. A single row or column keeps the page where the desk had it. */
 function openingCam(): BoardCam | null {
+  const kept = keptCam();
+  if (kept) return kept;
+  openedOn = openingPlace();
+  return openedOn;
+}
+
+function openingPlace(): BoardCam | null {
   if (state.arrange === "grid" && rects.length > 0) return fitAllCam();
   return spreadRect() && state.arrange !== "column" ? fitted(fitSpread) : entryCam();
 }

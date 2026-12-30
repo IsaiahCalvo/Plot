@@ -1,5 +1,7 @@
 import type { PlotDocument } from "../document/model.ts";
 import { viewportBoxInches, type Sheet } from "../document/sheet.ts";
+import { jobKey, sameJob } from "../document/job-key.ts";
+import { artGeneration, artReady } from "../document/typical-gen/art.ts";
 import { isPatchingSheet } from "../document/patching.ts";
 import { isDetailSheet } from "../document/detail-sheets.ts";
 import { isFrontSheet } from "../document/front-sheets.ts";
@@ -175,4 +177,25 @@ export function madeSheetSvg(document: PlotDocument, sheet: Sheet): string {
   const clouds = cloudsSvg(sheet, pageChanges(document, sheet));
   const gone = goneSvg(sheet, markDiff(document, sheet).gone);
   return `<div class="cmp-view" data-compare="${sheet.id}" data-cmp-added="${marked.added}" data-cmp-gone="${marked.gone}">${marked.svg}${gone}${clouds}</div>`;
+}
+
+/** The pages already drawn ahead, for the job as it stands. */
+let warm: { key: readonly unknown[]; done: Set<string> } | null = null;
+
+/**
+ * Draw the pages Plot makes ahead, one at a time, while Plot is idle. Each keeps its own drawing for the job, so the
+ * first turn to it only puts it on the desk: on a slow laptop the Legend took 100 ms to draw and the Drawing List 40,
+ * all inside the press on the tab (2026-12-30). `more()` says whether there is time for another. True once all are drawn.
+ */
+export function warmMadeSheets(document: PlotDocument, more: () => boolean): boolean {
+  if (!artReady()) return true;
+  const key = [artGeneration(), ...jobKey(document)];
+  if (!warm || !sameJob(warm.key, key)) warm = { key, done: new Set() };
+  for (const sheet of document.sections.flatMap((section) => section.sheets)) {
+    if (warm.done.has(sheet.id)) continue;
+    if (!more()) return false;
+    madeSheetSvg(document, sheet);
+    warm.done.add(sheet.id);
+  }
+  return true;
 }

@@ -7,7 +7,7 @@ import { applyAction, parsePlot, type PlotDocument } from "../src/document/model
 import { allSheets, viewportBoxInches } from "../src/document/sheet.ts";
 import { decodeUnderlayBytes } from "../src/document/underlay.ts";
 import { shownPlacement } from "../src/document/underlay-clip.ts";
-import { planTurnRefusal, turnedPdfBytes, turnFitGain } from "../src/document/turn-plan.ts";
+import { planTurnRefusal, turnLikeOld, turnedPdfBytes, turnFitGain } from "../src/document/turn-plan.ts";
 import { runCommand } from "../src/agent/commands.ts";
 import { saveNewPlot } from "../src/document/files.ts";
 
@@ -132,5 +132,81 @@ describe("the command line", () => {
     } finally {
       rmSync(root, { recursive: true, force: true });
     }
+  });
+});
+
+describe("a plan rotated here, then the architect's next issue (KAL-1016)", () => {
+  const asInput = (u: { fileName: string; mimeType: string; bytesBase64: string; page: number; pageCount: number; width: number; height: number }) =>
+    ({ fileName: u.fileName, mimeType: u.mimeType, bytesBase64: u.bytesBase64, page: u.page, pageCount: u.pageCount, sourceWidth: u.width, sourceHeight: u.height });
+  const angleOf = async (bytes: string, page: number) => (await PDFDocument.load(decodeUnderlayBytes(bytes))).getPage(page - 1).getRotation().angle;
+
+  it("comes in rotated the same, in the same place, with its Drawing Scale", async () => {
+    const start = demo();
+    const file = asInput(b1(start).viewport.underlay!.source);
+    for (const deg of [90, -90] as const) {
+      const doc = await turned(start, deg);
+      const old = b1(doc).viewport.underlay!;
+      expect(old.source.turned).toBe(deg === 90 ? 90 : 270);
+      const next = await turnLikeOld(old, file);
+      expect(await angleOf(next.bytesBase64, old.source.page)).toBe(await angleOf(old.source.bytesBase64, old.source.page));
+      const placed = b1(applyAction({ document: doc, action: { type: "placeUnderlay", sheetId: "B1", ...next } }));
+      near(placed.viewport.underlay!.placement.xIn, old.placement.xIn);
+      near(placed.viewport.underlay!.placement.widthIn, old.placement.widthIn);
+      expect(placed.viewport.drawingScale).toBe(old.pageScales[0]!.label);
+      expect(placed.viewport.underlay!.source.turned).toBe(old.source.turned);
+    }
+  });
+
+  it("half a turn reads the page's own /Rotate", async () => {
+    const start = demo();
+    const file = asInput(b1(start).viewport.underlay!.source);
+    const old = b1(await turned(await turned(start, 90), 90)).viewport.underlay!;
+    expect(old.source.turned).toBe(180);
+    const next = await turnLikeOld(old, file);
+    expect(await angleOf(next.bytesBase64, old.source.page)).toBe(await angleOf(old.source.bytesBase64, old.source.page));
+    expect([next.sourceWidth, next.sourceHeight]).toEqual([file.sourceWidth, file.sourceHeight]);
+  });
+
+  it("leaves a page alone that stands that way already, one of another size, and any plan never rotated", async () => {
+    const start = demo();
+    const file = asInput(b1(start).viewport.underlay!.source);
+    const old = b1(await turned(start, 90)).viewport.underlay!;
+    const back = asInput(old.source);
+    expect(await turnLikeOld(old, back)).toEqual({ ...back, turned: 90 });
+    const other = { ...file, sourceWidth: file.sourceWidth * 1.5 };
+    expect(await turnLikeOld(old, other)).toBe(other);
+    expect(await turnLikeOld(b1(start).viewport.underlay, file)).toBe(file);
+    const full = b1(await turned(await turned(await turned(await turned(start, 90), 90), 90), 90)).viewport.underlay!;
+    expect(full.source.turned).toBeUndefined();
+  });
+
+  it("keeps how far it is rotated in the saved job, and drops a damaged one", async () => {
+    const doc = await turned(demo(), 90);
+    const saved = JSON.parse(JSON.stringify(doc)) as PlotDocument;
+    expect(b1(parsePlot(JSON.stringify(saved))).viewport.underlay!.source.turned).toBe(90);
+    (b1(saved).viewport.underlay!.source as { turned: unknown }).turned = 45;
+    expect(b1(parsePlot(JSON.stringify(saved))).viewport.underlay!.source.turned).toBeUndefined();
+  });
+
+  it("reads the scale's length off the same line of the plan after a rotate", async () => {
+    const start = demo();
+    const length = (doc: PlotDocument) => {
+      const { source, pageScales } = b1(doc).viewport.underlay!;
+      const s = pageScales.find((one) => one.page === source.page)!;
+      return Math.hypot((s.b.u - s.a.u) * source.width, (s.b.v - s.a.v) * source.height);
+    };
+    near(length(await turned(start, 90)), length(start), 1e-6);
+    near(length(await turned(start, -90)), length(start), 1e-6);
+  });
+
+  it("turns the picture as scanned with a cleaned one, so As scanned stands the same way", async () => {
+    const doc = demo();
+    const sheet = b1(doc);
+    const u = sheet.viewport.underlay!;
+    const scan = { ...u, source: { ...u.source, kind: "image" as const, mimeType: "image/png", page: 1, pageCount: 1, unit: "px" as const, asScanned: { mimeType: "image/png", bytesBase64: "AAAA" }, clean: { ground: 0.9, speckIn: 0, darken: 0 } } };
+    const at = { ...doc, sections: doc.sections.map((section) => ({ ...section, sheets: section.sheets.map((one) => (one.id === "B1" ? { ...one, viewport: { ...one.viewport, underlay: scan } } : one)) })) } as PlotDocument;
+    const next = applyAction({ document: at, action: { type: "turnPlan", sheetId: "B1", deg: 90, bytesBase64: "BBBB", scanBase64: "CCCC" } });
+    const back = applyAction({ document: next, action: { type: "restoreUnderlayScan", sheetId: "B1" } });
+    expect(b1(back).viewport.underlay!.source.bytesBase64).toBe("CCCC");
   });
 });
