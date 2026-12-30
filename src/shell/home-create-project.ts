@@ -1,3 +1,4 @@
+import { busyLabelHtml } from "./busy-label.ts";
 import "../styles/home-project-settings.css";
 import { openHomeDialog, homeDialogEsc as esc } from "./home-dialog.ts";
 import { showHomeToast } from "./home-toast.ts";
@@ -43,7 +44,7 @@ export function openCreateProject(input: { onDevice: boolean; create: (name: str
   const paint = (): void => {
     go.disabled = busy || !name.value.trim();
     cancel.disabled = pick.disabled = name.disabled = busy;
-    go.innerHTML = busy ? '<span class="home-spinner" aria-hidden="true"></span><span>Creating project…</span>' : "Create project";
+    go.innerHTML = busyLabelHtml("Create project", "Creating project…", busy);
     card.querySelector("#home-create-pick")!.textContent = files.length ? "Add more PDFs" : "Choose PDFs";
     const list = el("list");
     list.hidden = !files.length;

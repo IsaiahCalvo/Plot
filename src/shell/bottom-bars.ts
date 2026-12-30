@@ -81,6 +81,7 @@ export function toggleBarsCompact(): void {
 /** For tests. */
 export function resetBarsSize(size: BarsSize = "large"): void {
   roomy = true;
+  tall = true;
   lastShown = size === "hidden" ? "large" : size;
   barsSize.set(size);
 }
@@ -90,10 +91,16 @@ const LARGE_WIDTH_PX = 960;
 /** Under this height of canvas the bars keep to one row. */
 export const SHORT_DESK_PX = 420;
 
+/** The rails at both sides, which stand open whatever panel is (tokens.css `--w-rail-strip`). */
+const RAILS_PX = 96;
+
 let roomy = true;
+/** The canvas is tall enough for Large. */
+let tall = true;
 
 /** Said by bind-chrome.ts with the canvas's room, before it sizes the bars. True when that turns Large on or off. */
 export function setBarsRoom(width: number, height: number): boolean {
+  if (height > 0) tall = height >= SHORT_DESK_PX;
   const next = width <= 0 || height <= 0 ? roomy : width >= LARGE_WIDTH_PX && height >= SHORT_DESK_PX;
   if (next === roomy) return false;
   roomy = next;
@@ -132,4 +139,14 @@ export function syncBarsButton(root: ParentNode): void {
  */
 export function bottomBarsInset(size: BarsSize = barsNow()): number {
   return size === "large" ? 114 : size === "small" ? 64 : 24;
+}
+
+/**
+ * What the page at Fit keeps clear: by the window, not by the panel that is open. A panel that folded Large to one
+ * line gave the page 50 px back, so the whole page was fitted again on the press that opened it (a quarter of a
+ * second on a slow laptop) and moved down 25 px, when the narrower canvas already sets its size.
+ */
+export function pageBarsInset(windowWidth: number): number {
+  const size = barsSize.get();
+  return bottomBarsInset(size === "large" && !(tall && windowWidth - RAILS_PX >= LARGE_WIDTH_PX) ? "small" : size);
 }

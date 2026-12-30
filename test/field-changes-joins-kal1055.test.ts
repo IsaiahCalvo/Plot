@@ -4,7 +4,10 @@ import path from "node:path";
 import { strFromU8, strToU8, unzipSync, zipSync } from "fflate";
 import { afterAll, expect, it } from "vitest";
 import { runCommand } from "../src/agent/commands.ts";
-import { categoryForLibrary, fieldChangesIn, plotReturnJobId, readFieldPackage } from "../src/document/field-changes.ts";
+import { newProjectDocument } from "../src/document/new-project.ts";
+import { planWalkImport, readWalkFile } from "../src/document/walk-import.ts";
+import { renderWalkReviewHtml } from "../src/sheet/walk-review.ts";
+import { awayJobWords, categoryForLibrary, fieldChangesIn, plotReturnJobId, readFieldPackage } from "../src/document/field-changes.ts";
 import { kvjobPackage } from "../src/document/kvjob.ts";
 import { readPlot } from "../src/document/plot-store.ts";
 import { locationOf, typicalOf } from "../src/document/set-schedules/table.ts";
@@ -112,6 +115,20 @@ it("reads the field's changes inside a drawing Survey sent on its own", () => {
   // A file with none, or from another app, is read as it is.
   expect(fieldChangesIn(changes)).toBe(changes);
   expect(plotReturnJobId(readFieldPackage(fieldChangesIn(alone("walkthru"))))).toBeUndefined();
+});
+
+it("says which Plot document a Survey file belongs to when this device doesn't have it", async () => {
+  const pkg = (app: string, name?: string) => ({ sourceApp: "survey", job: { suiteJobId: "job-1", name, source: { app } } }) as Parameters<typeof awayJobWords>[0];
+  expect(awayJobWords(pkg("plot", "Corner Shop"))).toMatch(/^These changes belong to “Corner Shop”, a Plot document that is not on this device\./);
+  expect(awayJobWords(pkg("plot"))).toMatch(/^These changes belong to a Plot document that is not on this device\./);
+  // A document that started in Survey belongs to no Plot document.
+  expect(awayJobWords(pkg("survey", "Corner Shop"))).toBe("");
+  const file = zipSync({ "package.json": strToU8(JSON.stringify({ format: "kalvoe.job", version: 1, sourceApp: "survey", job: { suiteJobId: "doc-1", name: "Corner Shop" }, pages: [], items: [], annotations: [] })) });
+  const plan = await planWalkImport(newProjectDocument({ name: "Corner Shop" }), readWalkFile(file, "any"));
+  const look = (away?: string) => renderWalkReviewHtml({ plan, source: "Corner Shop", survey: true, newDocumentIn: "Plot on this device", away });
+  // Said first, over the list, so nobody has to scroll to it.
+  expect(look("Not here <b>.")).toMatch(/data-wr-away>Not here &lt;b&gt;\.<\/p>[\s\S]*class="ir-list"/);
+  expect(look()).not.toContain("data-wr-away");
 });
 
 const style = { width: 2, opacity: 1 };
@@ -249,4 +266,25 @@ it("offers the Block of the Category the crew picked in Survey, and only then", 
   await read({ items: [{ ...camera, library }, reader, pkg.items[2]] }, "--accept", "all");
   const device = doc("Picked").devices.find((one: any) => one.name === camera.tag);
   expect(device.blockId).toBe("block-cr");
+});
+
+it("remembers what it took from Survey, and tells Survey with the newer word", async () => {
+  const { pkg, read } = await made("Taken", ["--block", "block-c", "--at", "5,5"], ["--block", "block-c", "--at", "9,5"]);
+  const [first, second] = pkg.items;
+  const exportedAt = "2026-12-30T12:00:00.000Z";
+  const spot = { x: first.position.x + 0.05, y: first.position.y };
+  const items = [{ ...first, tag: "CREW-1", location: "Crew room", wing: "East", notes: "Crew note", position: spot }, { ...second, location: "Left alone" }, found(pkg, "f-9", "FOUND-9", "Cameras")];
+  const { suggestions } = await read({ items, exportedAt });
+  const wanted = suggestions.filter((one: any) => !/Left alone/.test(one.words));
+  await read({ items, exportedAt }, "--accept", wanted.map((one: any) => one.n).join(","));
+  const said = (words: string) => ({ said: words, at: exportedAt });
+  const [one, two] = doc("Taken").devices;
+  expect(one.fieldTaken).toEqual({ tag: said("CREW-1"), location: said("Crew room"), wing: said("East"), notes: said("Crew note"), description: said(""), spot: { ...spot, at: exportedAt } });
+  expect(two.fieldTaken).toBeUndefined();
+  await ok("device", "set", "Taken", "CREW-1", "--location", "Plot room");
+  await ok("job", "export-kvjob", "Taken");
+  const sent = JSON.parse(strFromU8(unzipSync(new Uint8Array(readFileSync(path.join(root, "Taken", "Taken.kvjob"))))["package.json"]!));
+  expect(sent.items.find((item: any) => item.suiteId === first.suiteId)).toMatchObject({ location: "Plot room", taken: { location: said("Crew room") } });
+  expect(sent.items.find((item: any) => item.suiteId === second.suiteId).taken).toBeUndefined();
+  expect(sent.items.find((item: any) => item.suiteId === "f-9").taken).toMatchObject({ tag: said("FOUND-9") });
 });

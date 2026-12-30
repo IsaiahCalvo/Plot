@@ -72,7 +72,7 @@ describe("account menu (decision 9)", () => {
 describe("row menu, bulk bar, archive (decisions 5, 15)", () => {
   it("has Survey's items in Survey's order, Delete last in red after a line", () => {
     const html = docMenuHtml(plot(), { canDelete: true, suite: { sharedIn: () => "" } as never });
-    const order = ["Details", "Rename", "Duplicate", "Edit labels…", "Download", "Send to Survey", "Send to Walkthru", "Share", "Move to project…", "Copy to project…", "Delete"];
+    const order = ["Details", "Rename", "Duplicate", "Edit labels…", "Export PDF", "Send to Survey", "Send to Walkthru", "Invite people or copy link…", "Move to project…", "Copy to project…", "Delete"];
     let at = -1;
     for (const words of order) {
       const next = html.indexOf(`<span>${words}</span>`);

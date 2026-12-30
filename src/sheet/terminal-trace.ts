@@ -1,3 +1,4 @@
+import { appWords } from "../document/app-words.ts";
 import { checkCircuit, type CircuitProblem, type CircuitReport } from "../document/circuit/check.ts";
 import { conductorId } from "../document/circuit/netlist.ts";
 import { netsOfPath, nodeForSegment, traceFrom } from "../document/circuit/trace.ts";
@@ -35,7 +36,8 @@ export function conductorNode(cable: string, index: number): string {
 type Lit = { nets: Set<string>; problem: boolean; words: string; steps?: readonly string[] };
 
 /** "Short: the maglock's + and − connect …" with its label in bold. */
-export function headlineHtml(text: string): string {
+export function headlineHtml(said: string): string {
+  const text = appWords(said);
   const at = text.indexOf(": ");
   return at > 0 && at < 40 ? `<strong>${esc(text.slice(0, at + 1))}</strong> ${esc(text.slice(at + 2))}` : esc(text);
 }

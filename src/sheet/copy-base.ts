@@ -170,4 +170,4 @@ export function startPasteAt(): boolean {
 const onSheet = (): boolean => editDesk() !== null;
 
 registerCommand({ id: "copy-base", label: "Copy with base point", icon: "copy", alias: "COPYBASE", words: "copy base point clipboard copybase", run: () => window.setTimeout(() => startCopyBase(), 30), enabled: onSheet });
-registerCommand({ id: "paste-at", label: "Paste at point", icon: "copy", alias: "PASTEAT", words: "paste at point base insertion pasteclip clipboard", run: () => window.setTimeout(() => startPasteAt(), 30), enabled: () => onSheet() && clipNow() !== null });
+registerCommand({ id: "paste-at", label: "Paste at point", icon: "pasteAt", alias: "PASTEAT", words: "paste at point base insertion pasteclip clipboard", run: () => window.setTimeout(() => startPasteAt(), 30), enabled: () => onSheet() && clipNow() !== null });

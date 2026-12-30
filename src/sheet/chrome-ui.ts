@@ -1,3 +1,4 @@
+import { busyLabelHtml } from "../shell/busy-label.ts";
 import { importMicrosoftLabel } from "../shell/onedrive-modal.ts";
 import { FILE_ACCEPT } from "../shell/file-import.ts";
 import type { PlotDocument, Section } from "../document/model.ts";
@@ -174,7 +175,7 @@ function hostedCreateHtml(input: Parameters<typeof renderCreateProjectDialogHtml
           </label>
           ${input.startHtml ?? ""}${input.shareHtml ?? ""}
         </div>
-        <div class="home-dialog-foot"><button type="button" class="home-dialog-btn" data-create-cancel${off}>Cancel</button><button type="submit" class="home-dialog-btn is-primary" id="create"${off}>${input.busy ? "Creating…" : "Create"}</button></div>
+        <div class="home-dialog-foot"><button type="button" class="home-dialog-btn" data-create-cancel${off}>Cancel</button><button type="submit" class="home-dialog-btn is-primary" id="create"${off}>${busyLabelHtml("Create", "Creating…", Boolean(input.busy))}</button></div>
       </form>
     </div>`;
 }
@@ -675,7 +676,7 @@ const countWords = homeCount;
 function deviceNoticeHtml(plots: readonly LandingPlot[], signedIn: boolean): string {
   if (!plots.some((plot) => !plot.remote && plot.projectLabel === ON_THIS_DEVICE)) return "";
   return `<div class="home-device-note" role="note">${icon("sDownload", 14)}<span>${signedIn
-    ? placeWords('Files marked "On this device" are only in this browser. Press Share on one to put it in a project, so you can use it anywhere.')
+    ? placeWords('Files marked "On this device" are only in this browser. Share one to put it in a project, so you can use it anywhere.')
     : "These files are only on this device. Sign in to keep them safe and use them anywhere."}</span>${signedIn ? "" : '<button type="button" class="p-btn" data-suite-sign-in>Sign in</button>'}</div>`;
 }
 
@@ -684,7 +685,7 @@ function sentFileNoteHtml(input: { transferSignIn?: boolean; transferToReview?: 
   const note = (words: string, control: string) => `<div class="home-device-note is-sent" role="note">${icon("sDownload", 14)}<span>${words}</span>${control}</div>`;
   if (input.transferSignIn) return note("Sign in to open the file you sent to Plot.", '<button type="button" class="p-btn" data-suite-sign-in>Sign in</button>');
   if (!input.transferToReview) return "";
-  return note("A file sent to Plot is ready to open.", `<button type="button" class="p-btn" data-review-suite-transfer ${input.loadingWalk ? "disabled" : ""}>${input.loadingWalk ? "Opening…" : "Open"}</button>`);
+  return note("A file sent to Plot is ready to open.", `<button type="button" class="p-btn" data-review-suite-transfer ${input.loadingWalk ? "disabled" : ""}>${busyLabelHtml("Open", "Opening…", Boolean(input.loadingWalk))}</button>`);
 }
 
 /** One label picked in the rail and nothing else: Survey's "No documents with the label" words. */
@@ -781,7 +782,7 @@ function projectPageHtml(input: LandingInput, project: HomeProject, plots: reado
   // A shared project's files come with the account's list: until that is read, none here is not an answer.
   const account = isUuid(project.id) && plots.length === 0 ? sharedList(input.profile) : "known";
   const waiting = Boolean((input.loading || account === "reading") && plots.length === 0);
-  const review = (attr: string, label: string, busy: string) => `<p class="landing-note"><button type="button" class="p-btn is-primary" ${attr} ${input.loadingWalk ? "disabled" : ""}>${input.loadingWalk ? busy : label}</button></p>`;
+  const review = (attr: string, label: string, busy: string) => `<p class="landing-note"><button type="button" class="p-btn is-primary" ${attr} ${input.loadingWalk ? "disabled" : ""}>${busyLabelHtml(label, busy, Boolean(input.loadingWalk))}</button></p>`;
   const files = waiting
     ? homeLedgerSkeletonHtml(4, "Loading Documents…", { ...ledgerLayout({ ...extras, density: "medium" }), density: "medium" })
     : account === "failed" ? listFailedHtml("These files", input.profile)

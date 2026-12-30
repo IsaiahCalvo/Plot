@@ -1,3 +1,4 @@
+import { busyLabelHtml } from "./busy-label.ts";
 import { appearanceChoicesHtml } from "./appearance.ts";
 import { plotBuild } from "./build-id.ts";
 import { accountView, type AccountView } from "./head-menus.ts";
@@ -153,7 +154,7 @@ function profileFormHtml(view: AccountView): string {
   const off = saving ? " disabled" : "";
   const field = (id: string, name: "first" | "last", label: string, auto: string) =>
     `<div class="settings-form-group"><label for="${id}">${label}</label><input id="${id}" name="${name}" type="text" value="${esc(draft[name])}" autocomplete="${auto}" data-settings-name="${name}" data-kind="name"${off}></div>`;
-  const save = `<button type="submit" class="settings-btn is-primary is-form"${saving || !profileChanged(view) ? " disabled" : ""} data-settings-save-profile>${saving ? "Saving…" : "Save changes"}</button>`;
+  const save = `<button type="submit" class="settings-btn is-primary is-form"${saving || !profileChanged(view) ? " disabled" : ""} data-settings-save-profile>${busyLabelHtml("Save changes", "Saving…", saving)}</button>`;
   return `<form class="settings-group settings-profile-form" aria-labelledby="settings-profile-heading" data-settings-profile-form novalidate>
       <h3 class="settings-group-title" id="settings-profile-heading">Profile</h3>
       <div class="settings-form-row">${field("settings-first-name", "first", "First name", "given-name")}${field("settings-last-name", "last", "Last name", "family-name")}</div>

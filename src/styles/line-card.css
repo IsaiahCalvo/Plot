@@ -16,6 +16,12 @@
   min-height: var(--h-bar);
 }
 
+/* A tool's choices do the same: beside a side panel Measure's last two ran under the card's edge (KAL-1016). */
+.desk-stack:not(.is-phone) .command-stack .command-modes {
+  flex: none;
+  max-width: max(100%, var(--row-room, 100%));
+}
+
 .style-row .seg-rule {
   margin: 0 3px;
 }

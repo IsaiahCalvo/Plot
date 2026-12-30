@@ -52,7 +52,7 @@ describe("Plot Home in Survey's order and layout", () => {
     const row = html.slice(html.indexOf('data-home-doc="Adelphi/Security.plt"'));
     const menu = row.slice(row.indexOf('class="home-menu"'), row.indexOf("</li>"));
     const words = [...menu.matchAll(/<span>([^<]+)<\/span><\/button>/g)].map((m) => m[1]);
-    expect(words.filter((word) => word !== "Details" && word !== "Open")).toEqual(["Rename", "Duplicate", "Copy", "Paste", "Add label…", "Download", "Send to Survey", "Send to Walkthru", "Share", "Move to project…", "Copy to project…", "Lock document", "Delete"]);
+    expect(words.filter((word) => word !== "Details" && word !== "Open")).toEqual(["Rename", "Duplicate", "Copy", "Paste", "Add label…", "Export PDF", "Send to Survey", "Send to Walkthru", "Invite people or copy link…", "Move to project…", "Copy to project…", "Lock document", "Delete"]);
     expect(menu).toMatch(/home-menu-sep[^]*data-delete-plot/);
     expect(menu).toContain("hidden");
   });

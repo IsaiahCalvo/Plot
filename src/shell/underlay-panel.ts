@@ -397,7 +397,7 @@ async function cleanScanNow(ask: DeskCleanAsk = {}): Promise<void> {
   const done = await cleanedForDesk(underlay, ask);
   if (sheetId() !== id) return;
   if (!done) {
-    showStatus.peek()?.("Plot can't clean that picture here. Try plot sheet clean-scan from the command line.", "error");
+    showStatus.peek()?.("Plot can't clean that picture. Bring in a cleaner scan, or change its Display.", "error");
     return;
   }
   const turn = done.clean.turnDeg ?? 0;

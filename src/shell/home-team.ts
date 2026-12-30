@@ -1,3 +1,4 @@
+import { busyLabelHtml } from "./busy-label.ts";
 import { seePlansHtml } from "../suite/plans.ts";
 import "../styles/home-team.css";
 import { isNightly } from "../document/nightly.ts";
@@ -433,7 +434,7 @@ export function openInviteDialog(project: TeamProject, changed: () => void): voi
     send.disabled = busy || Boolean(blocked) || (!emails.value.trim() && !csv?.rows.length);
     // With a file, the button counts everyone the press invites.
     const count = csv?.rows.length ? new Set([...csv.rows.map((row) => row.email), ...splitInviteEmails(emails.value).emails]).size : 0;
-    send.innerHTML = busy && send.dataset.sending ? `<span class="home-spinner" aria-hidden="true"></span><span>Sending invite…</span>` : count ? `Send ${count} ${count === 1 ? "invite" : "invites"}` : `Send ${mailRole.value} invite`;
+    send.innerHTML = busyLabelHtml(count ? `Send ${count} ${count === 1 ? "invite" : "invites"}` : `Send ${mailRole.value} invite`, "Sending invite…", Boolean(busy && send.dataset.sending));
     const people = el("invite-people");
     people.hidden = !csv;
     people.innerHTML = csv ? `<span>${csv.rows.length} ${csv.rows.length === 1 ? "person" : "people"} from ${esc(csv.name)}: ${esc(csvRoleSummary(csv.rows))}. </span><button type="button" class="home-dialog-link" data-invite-clear>Clear</button>${csv.problems.slice(0, 3).map((each) => `<small>${esc(each)}</small>`).join("")}${csv.problems.length > 3 ? `<small>And ${csv.problems.length - 3} more.</small>` : ""}` : "";

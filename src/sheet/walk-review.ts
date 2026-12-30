@@ -125,7 +125,7 @@ function noteGroup(note: string | undefined, from: string): string {
     </section>`;
 }
 
-export function renderWalkReviewHtml(input: { plan: WalkPlan; source: string; survey?: boolean; plot?: boolean; newDocumentIn?: string }): string {
+export function renderWalkReviewHtml(input: { plan: WalkPlan; source: string; survey?: boolean; plot?: boolean; newDocumentIn?: string; away?: string }): string {
   const { plan } = input;
   const from = plan.survey ? "Survey" : "the walk";
   const fresh = plan.pages.filter((page) => page.isNew);
@@ -179,7 +179,7 @@ export function renderWalkReviewHtml(input: { plan: WalkPlan; source: string; su
           <h2 id="walk-review-title">${input.plot ? "Import Plot job" : `${input.survey ? "Import Survey package" : "Import a walk"} from`} ${escapeHtml(input.source)}</h2>
           <button type="button" class="p-btn is-icon dialog-x" data-wr-close aria-label="Close">${CLOSE_SVG}</button>
         </div>
-        <p class="dialog-sub">${escapeHtml(sub)}</p>
+        ${input.away ? `<p class="dialog-sub" data-wr-away>${escapeHtml(input.away)}</p>` : ""}<p class="dialog-sub">${escapeHtml(sub)}</p>
         <div class="ir-list">${group("Pages", plan.pages.length, pages)}${group("Closets", closets.length, closetRows)}${pickGroup(plan)}${tickGroup(`Changed in ${from}`, "Ticked changes are made here when you import.", changes)}${tickGroup("You deleted these here", "Tick one to bring it back.", deleted)}${group(mediaTitle, media.length, media.map((one) => `${mediaWords(one.media)} on ${one.tag}`))}${noteGroup(plan.walkNote, from)}${goneGroup(gone, from)}${group("Devices", plan.devices.length, blocks)}${group("Other Sheets added", added.length, extraSheets)}${group("Already here", plan.alreadyHere.count, here)}${group("Notes", plan.notes.length, plan.notes)}</div>
         <div class="dialog-actions"${leftOut ? " data-beside" : ""}>
           ${leftOut ? `<p class="wr-left">Left out: ${escapeHtml(leftOut)}</p>` : ""}
@@ -225,6 +225,8 @@ export function openWalkReview(input: {
   /** The file is another Plot job, not a walk. */
   plot?: boolean;
   newDocumentIn?: string;
+  /** Said first when the file belongs to a Plot document this device does not have (awayJobWords). */
+  away?: string;
   onImport: () => Promise<void>;
   onPick?: (category: string, blockId: string) => Promise<void>;
   onTypical?: (category: string, typicalId: string) => Promise<void>;

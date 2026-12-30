@@ -165,6 +165,18 @@ describe("what was deleted, here or in the walk (KAL-1005)", () => {
     }
   });
 
+  it("a device with no Tag of its own is named by the one Plot gave it, and comes back with it (KAL-1055)", async () => {
+    const nodes = [...edit(first, "c2", { tag: "" }), cam("c4", 0.7, 0.4, { tag: "" })];
+    const saved = await started(nodes);
+    const tag = device(saved, "c2").name;
+    const before = remove(saved, "c2");
+    const walk = await walkOf({ nodes });
+    expect((await planWalkImport(before, walk)).deletedHere).toEqual([{ id: "back:c2", words: `${tag} on B01`, ticked: false }]);
+    expect(device((await landed(before, walk, {}, { ticks: { "back:c2": true } })).document, "c2").name).toBe(tag);
+    const found = fieldSuggestions(before, readFieldPackage(await walkBytes({ nodes })), new Map()).suggestions;
+    expect(found.map((one) => one.words)).toEqual([`Bring back ${tag} (C) on B01. You deleted it here`]);
+  });
+
   it("a page deleted here stays out with its devices, and one tick brings all of it back", async () => {
     const pages = [{ id: "page-1" }, { id: "page-2", title: "Roof" }];
     const nodes = edit(first, "c3", { page: "page-2" });

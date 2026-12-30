@@ -7,7 +7,7 @@ const visibleButtons = (page) => page.evaluate(() => {
     const r = e.getBoundingClientRect();
     if (!r.width || !r.height || r.x < 0 || r.y < 0 || r.right > innerWidth || r.bottom > innerHeight || e.disabled || e.getAttribute("aria-disabled") === "true" || e.closest(".paper")) return false;
     const top = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2);
-    return top && e.contains(top) && e.checkVisibility({ visibilityProperty: true }) && !e.matches(".save-chip");
+    return top && e.contains(top) && e.checkVisibility({ visibilityProperty: true }) && !e.matches(".save-chip,[aria-label=\"Account menu\"],[aria-label=\"Open account menu\"]"); // your picture shows its tip on hover, on purpose
   }).map((e) => {
     const id = String(globalThis.evalAt = (globalThis.evalAt ?? 0) + 1);
     e.dataset.evalId = id;

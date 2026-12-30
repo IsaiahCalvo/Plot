@@ -1023,7 +1023,10 @@ function placeItems(document: PlotDocument, walk: WalkFile, sheetOfPage: Readonl
     if (closets.has(item)) continue;
     const tag = clean(item.tag);
     const suiteId = distinctWalkSuiteId(clean(item.suiteId), item, usedInFile);
-    const name = tag || "A device";
+    // One with no Tag, or a taken one, has the Tag Plot gave it: it keeps that when it comes back, unless another has it now.
+    const before = deleted.memory.devices.get(suiteId);
+    const given = before?.tagHere && tag === (before.tag ?? "") && !taken.has(before.tagHere.toLowerCase()) ? before.tagHere : undefined;
+    const name = given || tag || "A device";
     if (suiteId && existing.has(suiteId)) {
       out.alreadyHere.push(existing.get(suiteId) ?? tag);
       if (item.mediaIds?.length) {
@@ -1066,8 +1069,9 @@ function placeItems(document: PlotDocument, walk: WalkFile, sheetOfPage: Readonl
     // A spot far off the plan (a damaged or hand-edited file) can't be dropped: leave just that Node out and say so in
     // the review. It used to stop the whole import with "Drop the Block in the Viewport" (#723).
     if (offCanvas(sheet, at.xIn, at.yIn)) { notes.push(`${name} is outside its plan, so Plot left it out.`); continue; }
-    const free = tag && !taken.has(tag.toLowerCase());
-    if (free) taken.add(tag.toLowerCase());
+    const asked = given ?? tag;
+    const free = asked && !taken.has(asked.toLowerCase());
+    if (free) taken.add(asked.toLowerCase());
     const wing = clean(item.wing);
     const location = clean(item.location);
     // A Device follows its Sheet's Wing; it keeps its own only when the walk says another.
@@ -1081,7 +1085,7 @@ function placeItems(document: PlotDocument, walk: WalkFile, sheetOfPage: Readonl
       ...(typicalId ? { typicalId } : {}),
       xIn: at.xIn,
       yIn: at.yIn,
-      ...(free ? { tag } : {}),
+      ...(free ? { tag: asked } : {}),
       suiteId,
       ...(ownWing ? { wing: ownWing } : {}),
       ...(location ? { location } : {}),
@@ -1101,7 +1105,7 @@ function placeItems(document: PlotDocument, walk: WalkFile, sheetOfPage: Readonl
         ...(hasEvidence ? { evidence: structured, description: newDescription } : {}),
       });
     }
-    out.list.push({ suiteId, asked: tag, block: block.name, sheet: drawingNumber(sheet.id), category: clean(item.library?.categoryName) || NO_CATEGORY });
+    out.list.push({ suiteId, asked, block: block.name, sheet: drawingNumber(sheet.id), category: clean(item.library?.categoryName) || NO_CATEGORY });
   }
   return out;
 }

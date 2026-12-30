@@ -43,6 +43,15 @@ const COVERED = () => {
     const r = e.getBoundingClientRect();
     if (r.width && (r.left < -0.5 || r.top < -0.5 || r.right > innerWidth + 0.5 || r.bottom > innerHeight + 0.5)) bad.push(`${name(e)} out of the window`);
   }
+  // A tool's choices stay inside their card: beside a side panel Measure's last two ran under its edge.
+  for (const card of document.querySelectorAll(".command-card,.command-bar")) {
+    if (!card.checkVisibility({ opacityProperty: true, visibilityProperty: true })) continue;
+    const c = card.getBoundingClientRect();
+    for (const e of card.querySelectorAll("button,input")) {
+      const r = e.getBoundingClientRect();
+      if (r.width && !e.closest(".popover,[role=menu]") && (r.right > c.right + 1 || r.left < c.left - 1)) bad.push(`${name(e)} runs out of its card`);
+    }
+  }
   return [...new Set(bad)];
 };
 
@@ -116,6 +125,12 @@ export async function clash(bench, check) {
         }
         looks += 1;
         if (shapes.length) wrong.push(`${tool} drawn: the mouse does not say a grabber is one: ${shapes.slice(0, 4).join(", ")}`);
+        await w.calm();
+      }
+      for (const tool of ["measure", "dimension", "wall", "opening", "pathway", "array"]) {
+        await page.evaluate((id) => document.querySelector(`[data-desk-tool="${id}"]`)?.click(), tool);
+        await sleep(450);
+        await look(`${tool} on`);
         await w.calm();
       }
       looks += 1;

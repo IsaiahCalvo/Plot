@@ -82,14 +82,15 @@ export function sentWords(asset: CrossAppAsset, now = new Date()): string {
 
 /**
  * The walk in a .kvjob is on this device already, in the document named: update that one, or make a second one. Answers
- * null when the designer does neither.
+ * null when the designer does neither. `project`: the Project it was sent to, when the document here is in none and goes there with it.
  */
-export function askSameWalk(input: { walk: string; document: string; survey?: boolean }): Promise<"update" | "new" | null> {
+export function askSameWalk(input: { walk: string; document: string; survey?: boolean; project?: string }): Promise<"update" | "new" | null> {
+  const it = input.project ? `Update it to put it in ${input.project} and see` : "Update it to see";
   return new Promise((resolve) => {
     let answer: "update" | "new" | null = null;
     const dialog = openHomeDialog({
       title: input.survey ? "This job is already in Plot" : "This walk is already in Plot",
-      message: input.survey ? `${input.document} came from ${input.walk === input.document ? "this Survey job" : `${input.walk} in Survey`}. Update it to see what changed in Survey, or make a new document.` : `${input.document} came from ${input.walk === input.document ? "this walk" : `the walk ${input.walk}`}. Update it to see what changed in the walk, or make a new document.`,
+      message: input.survey ? `${input.document} came from ${input.walk === input.document ? "this Survey job" : `${input.walk} in Survey`}. ${it} what changed in Survey, or make a new document.` : `${input.document} came from ${input.walk === input.document ? "this walk" : `the walk ${input.walk}`}. ${it} what changed in the walk, or make a new document.`,
       width: 440,
       footerHtml: `<button type="button" class="home-dialog-btn" data-home-dialog-cancel>Cancel</button><button type="button" class="home-dialog-btn" data-home-walk="new">New document</button><button type="button" class="home-dialog-btn is-primary" data-home-walk="update">Update it</button>`,
       onClose: () => resolve(answer),

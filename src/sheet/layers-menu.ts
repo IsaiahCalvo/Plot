@@ -86,13 +86,13 @@ export function openLayerMenu(input: { layerId: string; x: number; y: number; re
     ? ""
     : `${item("rename", "Rename", icon("text", 14))}
       ${item("select", onIt.length > 0 ? `Select everything on it (${onIt.length})` : "Nothing on it on this Page", icon("select", 14), onIt.length === 0)}
-      ${item("isolate", "Isolate", icon("layers", 14))}
+      ${item("isolate", "Isolate", icon("layerOne", 14))}
       ${isolated ? item("unisolate", "Unisolate", icon("eye", 14)) : ""}
       ${vp ? item("view-hide", viewHidden ? `Show in ${layerViewName(desk.sheet, vp)}` : `Hide in ${layerViewName(desk.sheet, vp)} only`, icon(viewHidden ? "viewEye" : "viewEyeOff", 14)) : ""}
       ${item("up", "Move up", icon("arrowUp", 14), index === 0)}
       ${item("down", "Move down", icon("arrowDown", 14), index === layers.length - 1)}
       <div class="menu-rule" role="separator"></div>
-      ${item("merge", isBuiltinLayer(layer.id) ? "Merge into… (Plot's own Layer)" : "Merge into…", icon("layers", 14), isBuiltinLayer(layer.id) || layers.length < 2)}
+      ${item("merge", isBuiltinLayer(layer.id) ? "Merge into… (Plot's own Layer)" : "Merge into…", icon("layersPair", 14), isBuiltinLayer(layer.id) || layers.length < 2)}
       ${item("delete", isBuiltinLayer(layer.id) ? "Delete (Plot's own Layer)" : "Delete…", icon("trash", 14), isBuiltinLayer(layer.id))}`;
   const menu = document.createElement("div");
   menu.className = "popover layer-menu";

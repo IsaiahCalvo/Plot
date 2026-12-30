@@ -220,6 +220,39 @@ async function modes(bench, check, light) {
   await w.shut();
 }
 
+/** A right-click on everything that shows: a menu of Plot's own or none, never the browser's, but in a text field. */
+async function rightClicks(bench, check) {
+  const w = await bench.window();
+  const { page } = w;
+  const seen = new Set(), wrong = new Set();
+  const press = async (where) => {
+    const { all, bad } = await page.evaluate(() => {
+      const spots = [...document.querySelectorAll("button,li,a,label,h1,h2,h3,p,[role=row],[role=listitem],[class*=row],[class*=card],.dock,.icon-rail,.app-tabs,[data-bottom-strip]")].filter((e) => e.checkVisibility() && e.getClientRects().length && !e.closest("[role=menu],.canvas-menu"));
+      const all = [], bad = [];
+      for (const e of spots) {
+        if (!e.isConnected) continue;
+        const r = e.getBoundingClientRect();
+        const kind = `${e.tagName.toLowerCase()}.${[...e.classList].filter((c) => !c.startsWith("is-")).join(".")}`;
+        if (all.includes(kind)) continue;
+        all.push(kind);
+        const free = e.dispatchEvent(new PointerEvent("contextmenu", { bubbles: true, cancelable: true, button: 2, pointerType: "mouse", clientX: r.x + r.width / 2, clientY: r.y + r.height / 2 }));
+        if (free) bad.push(kind);
+        document.querySelectorAll(".canvas-menu").forEach((m) => m.remove());
+      }
+      return { all, bad };
+    });
+    all.forEach((kind) => seen.add(`${where} ${kind}`));
+    bad.forEach((kind) => wrong.add(`${where} ${kind}`));
+  };
+  await w.home();
+  await press("Home");
+  await w.open();
+  await press("Job");
+  for (const name of PANELS) { await openPanel(page, name); await sleep(350); await press(name); }
+  await check("Look", "A right-click never shows the browser's own menu", () => share(seen.size, [...wrong]));
+  await w.shut();
+}
+
 async function stillness(bench, check) {
   const w = await bench.window({ still: true });
   await w.open();
@@ -282,6 +315,6 @@ async function madePages(bench, check) {
 }
 
 export async function look(bench, check) {
-  // Six parts that need nothing of each other, side by side.
-  await Promise.all([modes(bench, check, false), modes(bench, check, true), contrastTheme(bench, check), smallLaptop(bench, check), stillness(bench, check), madePages(bench, check)]);
+  // Seven parts that need nothing of each other, side by side.
+  await Promise.all([modes(bench, check, false), modes(bench, check, true), contrastTheme(bench, check), smallLaptop(bench, check), stillness(bench, check), madePages(bench, check), rightClicks(bench, check)]);
 }

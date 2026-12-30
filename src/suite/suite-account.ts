@@ -689,14 +689,39 @@ export async function sendJobs(jobs: readonly JobToSend[]): Promise<SendFailure[
     const { error } = await suite().rpc("plot_save_job", job.row);
     // Two computers sent in the same instant: only the database can see that, and it kept the first (#681).
     if (error?.code === "PT409") failed.push({ path: job.path, problem: "", moved: true });
-    else if (error) failed.push({ path: job.path, problem: /row-level security|permission/i.test(error.message) ? "You can't change jobs in that Project. Ask its owner to make you an editor." : "Plot tries again by itself." });
+    else if (!error) await noteSources(job);
+    else failed.push({ path: job.path, problem: /row-level security|permission/i.test(error.message) ? "You can't change jobs in that Project. Ask its owner to make you an editor." : "Plot tries again by itself." });
   }
   // Only a send that landed, here or on another computer, changes the list; read it again then, never after failures alone.
   if (failed.length < jobs.length || failed.some((each) => each.moved)) await refreshSuite();
   return failed;
 }
 
-/** Take a job out of its Project in Survey's list. The file stays on the computer. */
+/** What each job was last said to be made from, so a save tells it once. */
+const toldSources = new Map<string, string>();
+
+/** Say which walks and Survey jobs a job that just went up was made from (KAL-1055). A miss is told again with the next save. */
+async function noteSources(job: JobToSend): Promise<void> {
+  const said = job.madeFrom?.join("\n");
+  if (!said || toldSources.get(job.row.p_id) === said) return;
+  try {
+    const { error } = await suite().rpc("plot_note_job_sources", { p_id: job.row.p_id, p_sources: job.madeFrom });
+    if (!error) toldSources.set(job.row.p_id, said);
+  } catch {
+    // The save itself is up.
+  }
+}
+
+/** The shared jobs made from a walk or a Survey job, as this person can see them. None when the server can't say. */
+export async function jobsMadeFrom(source: string): Promise<string[]> {
+  try {
+    const { data, error } = await suite().rpc("plot_jobs_made_from", { p_source: source });
+    return !error && Array.isArray(data) ? data.filter((id): id is string => typeof id === "string") : [];
+  } catch {
+    return [];
+  }
+}
+
 /** Lock, unlock, archive, restore or forget one shared job (KAL-1001). Throws the reason in words. */
 export async function changeJobState(change: "lock" | "unlock" | "archive" | "restore" | "forget", jobId: string, label = ""): Promise<void> {
   const calls = {
@@ -715,6 +740,7 @@ export async function changeJobState(change: "lock" | "unlock" | "archive" | "re
   await refreshSuite();
 }
 
+/** Take a job out of its Project in Survey's list. The file stays on the computer. */
 export async function removeJob(jobId: string): Promise<string | null> {
   const { error } = await suite().rpc("plot_remove_job", { p_id: jobId });
   if (error) return "Plot couldn’t remove the shared job. Try again.";
