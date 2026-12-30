@@ -54,13 +54,13 @@ type InPage = { readonly pageId?: string; readonly title?: string; readonly widt
 const closetNamed = (document: PlotDocument, words: string): boolean =>
   (document.closets ?? []).some((closet) => [closet.name, closet.room, modelClosetText(closet, document.closets)].some((name) => closetKeyOf(name) === closetKeyOf(words)));
 
-type InItem = IncomingFieldEvidence & { readonly source?: { readonly nativeId?: string }; readonly suiteId?: string; readonly tag?: string; readonly pageId?: string; readonly position?: Fraction; readonly location?: string; readonly building?: string; readonly wing?: string; readonly floor?: string | number; readonly mediaIds?: readonly string[]; readonly library?: { readonly categoryEntryId?: string; readonly typeEntryId?: string; readonly categoryName?: string; readonly typeName?: string } };
+type InItem = IncomingFieldEvidence & { /** One of several Devices with its shared id. */ readonly copy?: boolean; readonly source?: { readonly app?: string; readonly nativeId?: string }; readonly suiteId?: string; readonly tag?: string; readonly pageId?: string; readonly position?: Fraction; readonly location?: string; readonly building?: string; readonly wing?: string; readonly floor?: string | number; readonly mediaIds?: readonly string[]; readonly library?: { readonly categoryEntryId?: string; readonly typeEntryId?: string; readonly categoryName?: string; readonly typeName?: string } };
 export type FieldPackage = { readonly format?: string; readonly sourceApp?: string; readonly pages?: readonly InPage[]; readonly items?: readonly InItem[]; readonly annotations?: readonly unknown[];
   readonly job?: { readonly suiteJobId?: string; readonly source?: { readonly app?: string } };
   /** Survey must list only the original marks it successfully hydrated and inspected. */
   readonly inspectedMarkups?: readonly { readonly pageId: string; readonly id: string }[];
   /** Devices Plot sent that the field deleted. Survey lists only the ones it had and deleted. */
-  readonly removed?: readonly { readonly suiteId?: string; readonly tag?: string; readonly pageId?: string }[];
+  readonly removed?: readonly { readonly suiteId?: string; readonly tag?: string; readonly pageId?: string; readonly nativeId?: string }[];
   /** What the field added to a device, by its shared id: `{ mediaId, kind: "photo", file: "media/...", suiteId }`. */
   readonly media?: readonly WalkMedia[];
   /** The zip's own files, for the media. Only `readFieldPackage` sets it. */
@@ -535,6 +535,7 @@ export function fieldSuggestions(
   const push = (s: Unnumbered) => out.push({ ...s, n: out.length + 1 } as FieldSuggestion);
   const usedWalkIds = new Set<string>();
   const deviceOf = new Map<string, Device>();
+  const deviceOfMedia = new Map<string, Device | null>();
   const sheetById = new Map(sheets.map((one) => [one.id, one]));
   const places = new Map<string, string[]>();
   // A walk tells all it holds each time. What it says as it did last time is no news: the job may differ because the
@@ -583,8 +584,17 @@ export function fieldSuggestions(
       });
       continue;
     }
-    let device: Device | undefined;
-    if (matches.length === 1) {
+    // A copy keeps the shared id, so Survey also says which Device it is by Plot's own id.
+    const ownId = pkg.sourceApp === "survey" && item.source?.app === "plot" ? clean(item.source.nativeId) : "";
+    let device = ownId ? matches.find((one) => one.id === ownId) : undefined;
+    if (!device && ownId && item.copy) {
+      notes.push(`${nameOf(document, item)} is not in this job now, so its field changes are left out.`);
+      for (const id of item.mediaIds ?? []) if (!deviceOfMedia.has(clean(id))) deviceOfMedia.set(clean(id), null);
+      continue;
+    }
+    if (device) {
+      // Found.
+    } else if (matches.length === 1) {
       device = matches[0];
     } else {
       // Narrow duplicate shared ids by the sheet the field file names; if still ambiguous, ask (#669).
@@ -626,6 +636,7 @@ export function fieldSuggestions(
     }
     if (!device) continue;
     if (suiteId && !deviceOf.has(suiteId)) deviceOf.set(suiteId, device);
+    for (const id of item.mediaIds ?? []) deviceOfMedia.set(clean(id), device);
     const last = walkSent.get(suiteId)?.page === undefined ? undefined : walkSent.get(suiteId);
     if (!last || !sameWalkSpot(last, item, page)) moveOf(device, where, item, push, notes, walkthru, pkg.sourceApp, document.printPaper === "ansiB" ? CANVAS_TO_11X17 : 1, options.acrossPages === true, pageName(pages.get(clean(item.pageId)), clean(item.pageId)));
     if (newTag && newTag !== device.name && newTag !== last?.tag) push({ kind: "tag", deviceId: device.id, newTag, tag: device.name, words: `Retag ${device.name} as ${newTag}` });
@@ -656,10 +667,10 @@ export function fieldSuggestions(
       push({ kind: "location", deviceId: device.id, newLocation, tag: device.name, words: `${device.name}'s Location: "${was || "blank"}" to "${newLocation}"${stays}` });
     }
   }
-  for (const { suiteId, media } of fieldMedia(pkg, bySuite, notes)) {
+  for (const { suiteId, device: own, media } of fieldMedia(pkg, bySuite, deviceOfMedia, notes)) {
     const words = mediaWords(media);
     // A copy made here keeps the shared id: the photo is for the one its item names, else the first.
-    const device = deviceOf.get(suiteId) ?? bySuite.get(suiteId)?.[0];
+    const device = own ?? deviceOf.get(suiteId) ?? bySuite.get(suiteId)?.[0];
     const found = out.findIndex((one) => one.kind === "new" && one.suiteId === suiteId);
     if (device) {
       push({ kind: "photos", deviceId: device.id, attachments: media, tag: device.name, ...(device.placement.kind === "placed" ? { sheet: drawingNumber(device.placement.sheetId) } : {}), words: `${words} on ${device.name}` });
@@ -679,13 +690,15 @@ export function fieldSuggestions(
     const back = new Set((pkg.items ?? []).map((item) => clean(item.suiteId)));
     for (const gone of pkg.removed) {
       const suiteId = clean(gone?.suiteId);
-      if (!suiteId || back.has(suiteId)) continue;
-      back.add(suiteId);
+      const ownId = clean(gone?.nativeId);
+      if (!suiteId || back.has(ownId || suiteId)) continue;
+      back.add(ownId || suiteId);
       const page = pages.get(clean(gone.pageId));
       const sheet = page ? sheetOfPage(sheets, page, pkg.sourceApp) : undefined;
       const all = bySuite.get(suiteId) ?? [];
       // A copy keeps the shared id: only the one on the Sheet the field had it on is meant.
-      const here = all.length === 1 ? all : all.filter((one) => one.placement.kind === "placed" && one.placement.sheetId === sheet?.id);
+      const here = ownId ? all.filter((one) => one.id === ownId)
+        : all.length === 1 ? all : all.filter((one) => one.placement.kind === "placed" && one.placement.sheetId === sheet?.id);
       const device = here.length === 1 ? here[0]! : undefined;
       if (!device || device.status === "remove") continue;
       const on = device.placement.kind === "placed" ? drawingNumber(device.placement.sheetId) : "";
@@ -806,19 +819,26 @@ function nameOf(document: PlotDocument, item: InItem): string {
   return clean(item.tag) || sent?.tagHere || sent?.tag || (facts ? `A device (${facts})` : "A device");
 }
 
-/** The media the field added, by device: only what that device does not have yet, read as an import of a walk reads it. */
-function fieldMedia(pkg: FieldPackage, here: ReadonlyMap<string, readonly Device[]>, notes: string[]): { suiteId: string; media: JobAttachment[] }[] {
+/** The media the field added, by device: only what that device does not have yet, read as an import of a walk reads it.
+ * `deviceOfMedia` is null for a copy that is gone: its media is left out with it. */
+function fieldMedia(pkg: FieldPackage, here: ReadonlyMap<string, readonly Device[]>, deviceOfMedia: ReadonlyMap<string, Device | null>, notes: string[]): { suiteId: string; device?: Device; media: JobAttachment[] }[] {
   if (!pkg.files || !Array.isArray(pkg.media)) return [];
   const itemOfMedia = new Map((pkg.items ?? []).flatMap((item) => (item.mediaIds ?? []).map((id) => [clean(id), clean(item.suiteId)] as const)));
   const fresh = pkg.media.filter((one) => one && typeof one === "object").map((one) => ({ one, id: clean(one.mediaId) || clean(one.id), suiteId: clean(one.suiteId) || itemOfMedia.get(clean(one.mediaId) || clean(one.id)) || "" }))
     .filter(({ id, suiteId }) => !(here.get(suiteId) ?? []).some((device) => device.jobAttachments?.some((entry) => entry.mediaId === id)));
-  const owners = [...new Set(fresh.filter((one) => one.id && one.suiteId).map((one) => one.suiteId))].map((suiteId) => ({
-    suiteId, tag: here.get(suiteId)?.[0]?.name ?? "", mediaIds: fresh.filter((one) => one.suiteId === suiteId).map((one) => one.id),
-  }));
-  const kept = collectMedia({ items: owners, media: fresh.map(({ one }) => one), files: pkg.files }, notes);
-  return owners.flatMap(({ suiteId, mediaIds }) => {
-    const media = newMedia(here.get(suiteId)?.[0]?.jobAttachments, mediaIds.flatMap((id) => kept.get(id) ?? []).filter((entry) => entry.bytesBase64));
-    return media.length ? [{ suiteId, media }] : [];
+  // Copies share a shared id, so each one's photos are its own only by the item that names them.
+  const owners = new Map<string, { suiteId: string; device?: Device; tag: string; mediaIds: string[] }>();
+  for (const { id, suiteId } of fresh) {
+    const device = deviceOfMedia.get(id);
+    if (!id || !suiteId || device === null) continue;
+    const owner = owners.get(device?.id ?? suiteId) ?? { suiteId, ...(device ? { device } : {}), tag: (device ?? here.get(suiteId)?.[0])?.name ?? "", mediaIds: [] };
+    owner.mediaIds.push(id);
+    owners.set(device?.id ?? suiteId, owner);
+  }
+  const kept = collectMedia({ items: [...owners.values()], media: fresh.map(({ one }) => one), files: pkg.files }, notes);
+  return [...owners.values()].flatMap(({ suiteId, device, mediaIds }) => {
+    const media = newMedia((device ?? here.get(suiteId)?.[0])?.jobAttachments, mediaIds.flatMap((id) => kept.get(id) ?? []).filter((entry) => entry.bytesBase64));
+    return media.length ? [{ suiteId, ...(device ? { device } : {}), media }] : [];
   });
 }
 
