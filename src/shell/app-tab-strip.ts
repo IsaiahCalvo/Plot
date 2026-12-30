@@ -1,6 +1,7 @@
 import { createTabStripGlide, type TabPlaces } from "../vendor/survey-feel/tabs/tabStripGlide.js";
 import { MOTION_MS } from "../vendor/survey-feel/utils/motion.js";
 import { GLIDE, GLIDE_MS, clearGlide, landingStart, openGap, readyGlide, type Slot } from "./drag-glide.ts";
+import { HELD_MS } from "./held-row.ts";
 import { icon } from "./icons.ts";
 import { moveTab, openTabs } from "./open-tabs.ts";
 
@@ -151,7 +152,7 @@ type Drag = {
   last: number;
 };
 
-let pending: { tab: HTMLElement; x: number; y: number; pointerId: number; touch: boolean; hold: number } | null = null;
+let pending: { tab: HTMLElement; x: number; y: number; at: number; target: Element; pointerId: number; touch: boolean; hold: number } | null = null;
 let drag: Drag | null = null;
 let settling = false;
 let swallowClick = false;
@@ -267,7 +268,7 @@ function onDown(event: PointerEvent): void {
     if (drag) drag.frame = requestAnimationFrame(edgeScroll);
   };
   forgetPress();
-  pending = { tab, x, y: event.clientY, pointerId: event.pointerId, touch, hold: touch ? window.setTimeout(start, TOUCH_HOLD_MS) : 0 };
+  pending = { tab, x, y: event.clientY, at: performance.now(), target: event.target, pointerId: event.pointerId, touch, hold: touch ? window.setTimeout(start, TOUCH_HOLD_MS) : 0 };
 }
 
 function onMove(event: PointerEvent): void {
@@ -290,11 +291,21 @@ function onMove(event: PointerEvent): void {
 
 function onUp(event: PointerEvent): void {
   if (!pending || event.pointerId !== pending.pointerId) return;
+  const still = pending.touch && event.type === "pointerup" && Math.hypot(event.clientX - pending.x, event.clientY - pending.y) <= TOUCH_SLOP_PX;
+  const { target, at } = pending;
   forgetPress();
   if (!drag || drag.byKeys) return;
+  const { tab, path } = drag;
   // The click that ends a drag opens nothing.
   swallowClick = true;
-  window.setTimeout(() => (swallowClick = false), 0);
+  window.setTimeout(() => {
+    swallowClick = false;
+    if (!still || !tab.isConnected) return;
+    // A finger that lifted a tab and never moved it: a tap that rested a moment too long, or the hold that stands for
+    // a right-click, which an iPad never sends (Survey's src/tabs/heldTab.js).
+    if (performance.now() - at < HELD_MS) (target.closest("button") ?? tab.querySelector<HTMLElement>("[data-app-tab-open]"))?.click();
+    else hooks?.menu(path, { x: event.clientX, y: event.clientY }, true);
+  }, 0);
   settle(event.type === "pointerup");
 }
 

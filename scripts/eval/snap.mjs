@@ -15,9 +15,14 @@ const FILM = ([ms, rowsOnly]) => new Promise((done) => {
     .filter((e) => shown(e) && !e.closest("[data-desk],.toast-stack,.tooltip")).slice(0, 700).map((e, i) => [`${i}|${words(e)}`, e]);
   const now = () => (rowsOnly ? [...document.querySelectorAll(rowsOnly)].filter((e) => shown(e) && e.getBoundingClientRect().top < innerHeight - 60).map((e) => [words(e), e]) : fixed);
   const line = new MessageChannel();
+  // What cannot be seen cannot jump: a panel that has shut goes back to its place hidden, a tool bar takes its new shape while clear.
+  const clear = (e) => {
+    const bar = e.closest("[data-dock],[data-bottom-strip]");
+    return getComputedStyle(e).visibility === "hidden" || (bar !== null && Number(getComputedStyle(bar).opacity) < 0.5);
+  };
   const read = () => {
     const boxes = new Map();
-    for (const [name, e] of now()) if (e.isConnected) { const r = e.getBoundingClientRect(); if (r.width && !boxes.has(name)) boxes.set(name, [r.x, r.y, r.width, r.height]); }
+    for (const [name, e] of now()) if (e.isConnected) { const r = e.getBoundingClientRect(); if (r.width && !boxes.has(name)) boxes.set(name, [r.x, r.y, r.width, r.height, clear(e)]); }
     // The clock the glides run on: a busy computer reads late, and a gap by any other clock then looks short.
     frames.push([document.timeline.currentTime, boxes]);
     if (performance.now() - start < ms) { requestAnimationFrame(() => line.port2.postMessage(0)); return; }
@@ -31,10 +36,10 @@ const FILM = ([ms, rowsOnly]) => new Promise((done) => {
         const whole = Math.max(...at) - Math.min(...at);
         if (whole < 2) continue;
         moved += 1;
-        let step = 0, gap = 0;
-        for (let i = 1; i < at.length; i += 1) if (Math.abs(at[i] - at[i - 1]) > step) { step = Math.abs(at[i] - at[i - 1]); gap = seen[i][0] - seen[i - 1][0]; }
+        let step = 0, gap = 0, unseen = false;
+        for (let i = 1; i < at.length; i += 1) if (Math.abs(at[i] - at[i - 1]) > step) { step = Math.abs(at[i] - at[i - 1]); gap = seen[i][0] - seen[i - 1][0]; unseen = seen[i][1][4]; }
         // A frame that came 45 ms late carries a glide half its way: that is the computer, not a jump.
-        if (step >= whole * 0.7 && gap < 45) jumps.push(`${name.replace(/^\d+\|/, "")} ${["x", "y", "width", "height"][side]} ${Math.round(whole)} px`);
+        if (step >= whole * 0.7 && gap < 45 && !unseen) jumps.push(`${name.replace(/^\d+\|/, "")} ${["x", "y", "width", "height"][side]} ${Math.round(whole)} px`);
       }
     }
     done({ jumps, moved });
@@ -93,6 +98,39 @@ const filmed = async (page, rows, act, least = 1) => {
   const { jumps, moved } = await film;
   return moved < least ? "nothing moved" : jumps.slice(0, 2).join(", ");
 };
+/** Drags the first of `rows` past the third by `grip` and films the drop: no row may turn back on its way, or cover the ground in one frame. */
+async function dropped(page, rows, grip, side = "y") {
+  const spots = () => page.evaluate(([s, side]) => [...document.querySelectorAll(s)].filter((e) => e.checkVisibility()).map((e) => { const r = e.getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2, side === "y" ? r.height : r.width]; }), [rows, side]);
+  const [first, , third] = await spots();
+  if (!third) return "fewer than three rows";
+  const from = await page.evaluate(([s, grip]) => { const e = [...document.querySelectorAll(s)].find((one) => one.checkVisibility()), r = (grip ? e.querySelector(grip) : e).getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; }, [rows, grip]);
+  const by = side === "y" ? [0, third[1] - first[1] + 3] : [third[0] - first[0] + 6, 0];
+  await page.mouse.move(...from);
+  await page.mouse.down();
+  for (let i = 1; i <= 12; i += 1) { await page.mouse.move(from[0] + (by[0] * i) / 12, from[1] + (by[1] * i) / 12); await sleep(16); }
+  await sleep(400);
+  const film = page.evaluate(([s, side]) => new Promise((done) => {
+    const frames = [], start = performance.now(), line = new MessageChannel();
+    line.port1.onmessage = () => {
+      frames.push([...document.querySelectorAll(s)].filter((e) => e.checkVisibility()).map((e) => [`${e.querySelector("input")?.value ?? ""} ${e.innerText.trim()}`.replace(/\s+/g, " ").slice(0, 30), Math.round(e.getBoundingClientRect()[side])]));
+      if (performance.now() - start < 900) requestAnimationFrame(() => line.port2.postMessage(0)); else done(frames);
+    };
+    requestAnimationFrame(() => line.port2.postMessage(0));
+  }), [rows, side]);
+  await sleep(60);
+  await page.mouse.up();
+  const frames = await film, wrong = [];
+  if (process.env.LOG) console.log(rows, JSON.stringify(frames.filter((f, i) => i === 0 || JSON.stringify(f) !== JSON.stringify(frames[i - 1])).map((f) => f.slice(0, 5))));
+  for (const [name] of frames[0]) {
+    const at = frames.map((f) => f.find(([n]) => n === name)?.[1]).filter((v) => v !== undefined);
+    const end = at.at(-1);
+    let back = 0;
+    for (let i = 1; i < at.length; i += 1) back = Math.max(back, Math.abs(at[i] - end) - Math.abs(at[i - 1] - end));
+    if (back > 4) wrong.push(`${name} went back ${back} px`);
+  }
+  if (JSON.stringify(frames[0].map(([n]) => n)) === JSON.stringify(frames.at(-1).map(([n]) => n))) wrong.push("the order is the same");
+  return wrong.slice(0, 2).join(", ");
+}
 const item = (page, words) => page.locator("[role=menuitem]:visible", { hasText: words }).first();
 
 export async function snap(bench, check) {
@@ -101,6 +139,13 @@ export async function snap(bench, check) {
     await w.calm();
     const b = w.page.locator(`.icon-rail button[aria-label="${name}"]`).first();
     if ((await b.getAttribute("aria-pressed")) !== "true") { await b.click(); await sleep(600); }
+  };
+  const wiring = async (w) => {
+    await panel(w, "Blocks and Typicals")();
+    await w.page.locator("button.stencil-tab:visible", { hasText: "Typicals" }).first().click();
+    await w.page.locator("[data-ty-open]:visible").first().click();
+    await w.page.locator("[data-ty-terminals]:visible").first().click();
+    await sleep(700);
   };
   await Promise.all([
     check("snap", "Home: a press moves nothing else in one frame", async () => {
@@ -155,6 +200,45 @@ export async function snap(bench, check) {
       await sleep(900);
       say("Issue, Page range", await filmed(page, parts, () => page.locator(`${open} label:has([name=print-scope]) span`).nth(1).click()));
       return share(3, wrong);
+    }),
+  ]);
+  await Promise.all([
+    check("snap", "A wire clicked in the wiring diagram lights its circuit and the picture stands still", async () => {
+      const w = await job(), { page } = w;
+      await wiring(w);
+      await page.locator("[data-terminal-editor] [data-te-view=whole]").click();
+      await sleep(500);
+      const spot = () => page.evaluate(() => {
+        const [, box] = [...document.querySelectorAll("[data-terminal-editor] [data-te-net]")].map((e) => e.getBoundingClientRect()).map((r) => [Math.hypot(r.width, r.height), r]).sort((a, b) => b[0] - a[0])[0];
+        return [box.x + box.width / 2, box.y + box.height / 2];
+      });
+      const was = await spot();
+      await page.mouse.click(...was);
+      await sleep(400);
+      const now = await spot(), lit = await page.locator(".te-trace-lit line").count(), off = Math.round(Math.hypot(now[0] - was[0], now[1] - was[1]) * 10) / 10;
+      return share(1, lit && off < 1 ? [] : [lit ? `the wire moved ${off} px` : "nothing lit"]);
+    }),
+    check("snap", "A dropped row, tab or terminal goes to its new place and never back to the old one first", async () => {
+      const wrong = [];
+      const say = (name, what) => { if (what) wrong.push(`${name}: ${what}`); };
+      const lists = [
+        ["Pages", async (w) => { await panel(w, "Pages")(); return ["[data-sheet-row]"]; }],
+        ["Layers", async (w) => { await panel(w, "Layers")(); return [".layer-row[data-layer-id]"]; }],
+        ...[["Legend rows", "[data-front-legend-row]", "[data-legend-grip]"], ["Abbreviations", "[data-abbr-code]", "[data-abbr-grip]"]].map(([name, rows, grip]) => [name, async (w) => {
+          await w.page.locator("[data-sheet-tab]", { hasText: "A02" }).first().click();
+          await sleep(900);
+          await w.page.locator("button:visible", { hasText: name }).first().click();
+          await sleep(700);
+          return [rows, grip];
+        }]),
+        ["Page tabs", async () => ["[data-sheet-tab]", "", "x"]],
+        ["Wiring window", async (w) => {
+          await wiring(w);
+          return ["[data-terminal-editor] tr[data-te-row]", "[data-te-grip]"];
+        }],
+      ];
+      await Promise.all(lists.map(async ([name, go]) => { const w = await job(); say(name, await dropped(w.page, ...(await go(w)))); }));
+      return share(lists.length, wrong);
     }),
   ]);
 }
