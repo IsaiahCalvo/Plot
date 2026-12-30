@@ -29,6 +29,7 @@ CHROME=<chromium> SITE=dist-site node scripts/eval/run.mjs look speed # some of 
 | `narrow` | A narrow window: on Home every button in reach, every name with room to read; in a job the side panels, the search and the scale card clear of the tools |
 | `actions` | Every action the command search lists (about 260) is run: it works, its window fits, nothing is cut off, no words from the code, one kind of tick box, no button on a line of its own, Escape shuts it |
 | `steady` | At rest no screen works more than 15 ms a second; handles, buttons and bars keep one size in every frame of a zoom; the bar over a pick goes with it while a panel opens or shuts |
+| `marks` | A page with 1,500 drawn marks: how long it stands still when it opens, while a mark is drawn, picked, moved, deleted or undone, and in a zoom; after a run of edits it looks as a fresh paint draws it |
 | `motion` | Every menu and window, frame by frame: its time, its curve, its slide, coming and going |
 | `slow` | The same work on a computer four times slower: page turns, picks, drags, undo, panels |
 | `big` | A very big job, 1,500 Devices on 27 pages: opening it, a pick, a drag, Undo, a page turn and each long Schedule |

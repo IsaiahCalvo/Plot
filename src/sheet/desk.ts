@@ -55,7 +55,7 @@ import { kitFactor, padFactor } from "./handle-kit.ts";
 import { cullKitBoxes } from "./kit-html.ts";
 import type { DevicePin } from "../document/device.ts";
 import { CHROME_SURFACES, isPhoneWindow } from "../shell/layout.ts";
-import { markSlotDirty, onSlotPatched, slot } from "../shell/paint-slots.ts";
+import { markSlotDirty, onSlotPaint, onSlotPatched, slot } from "../shell/paint-slots.ts";
 import { deskFade, deskFades, fadeAttr, fadeCss, setDeskLayerFades, viewFades, withDeskFades } from "../document/layer-fade.ts";
 import {
   camera as cameraStore,
@@ -145,7 +145,8 @@ import { paperInchesFromClient } from "./notes.ts";
 import { bindEnlargedPlans } from "./enlarged-plan-bind.ts";
 import { paintEnlargedPlans } from "./enlarged-plan-paint.ts";
 import { pickHint, renderPickOverlayHtml, renderResizeHandlesHtml, renderShapeHandlesHtml, renderShapeLayerHtml } from "./select-ui.ts";
-import { renderHighlightLayerHtml, renderWipeoutLayerHtml } from "./draw-ui.ts";
+import { highlightLayerMarkup, renderHighlightLayerHtml, renderWipeoutLayerHtml, shapeLayerDrawnAs, shapeLayerMarkup } from "./draw-ui.ts";
+import { paintLayer } from "./layer-patch.ts";
 import { renderDeviceLayerHtml } from "./stencil.ts";
 import { renderViewConeLayerHtml, resizeConeHandle } from "./view-cone-layer.ts";
 import { renderPlanChangesChipHtml, renderPlanChangesLayerHtml } from "./plan-changes.ts";
@@ -1012,6 +1013,13 @@ export function viewportInchesFromClient(
   return box ? clampViewportInches(point, box) : point;
 }
 
+onSlotPaint("shapes", (layer, html) => {
+  const markup = shapeLayerDrawnAs(html);
+  if (!markup || !layer.matches("[data-shape-layer]")) return false;
+  paintLayer(layer, markup);
+  return true;
+});
+
 /**
  * Repaint only the Shape layers of the open Sheet, in place.
  *
@@ -1024,10 +1032,10 @@ export function repaintShapeLayers(sheet: Sheet, selection: PlotSelection, root:
   markSlotDirty("shapes", "highlights", "shape-handles", "text", "wipeouts");
   const shapes = root.querySelector("[data-shape-layer]");
   if (shapes) {
-    shapes.outerHTML = renderShapeLayerHtml({ sheet, selection, pxPerIn: PX_PER_IN, zoom });
+    paintLayer(shapes, shapeLayerMarkup({ sheet, selection, pxPerIn: PX_PER_IN, zoom }));
   }
   const highlights = root.querySelector("[data-highlight-layer]");
-  if (highlights) highlights.outerHTML = renderHighlightLayerHtml({ sheet, pxPerIn: PX_PER_IN });
+  if (highlights) paintLayer(highlights, highlightLayerMarkup({ sheet, pxPerIn: PX_PER_IN }));
   repaintShapeHandles(sheet, selection, root, zoom);
   // A Wipeout's layer sits right over the plan, apart from the others (draw-ui.ts).
   const wipeouts = root.querySelector("[data-wipeout-layer]");

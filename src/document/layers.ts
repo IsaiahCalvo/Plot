@@ -426,6 +426,11 @@ export function setLayerWalkView(view: typeof walkView): void {
   walkView = view;
 }
 
+/** The walk these Layer settings are read through now, for an answer kept from one look to the next. */
+export function layerWalkOver(states: readonly SheetLayerState[] | undefined): object | null {
+  return walkView !== null && states === walkView.states ? walkView : null;
+}
+
 export function isLayerHidden(states: readonly SheetLayerState[] | undefined, layerId: string): boolean {
   if (walkView !== null && states === walkView.states) {
     const hidden = walkView.hidden.get(layerId);
