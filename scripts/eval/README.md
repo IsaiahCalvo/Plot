@@ -25,6 +25,7 @@ CHROME=<chromium> SITE=dist-site node scripts/eval/run.mjs look speed # some of 
 | `look` | Contrast, cut words, hover, press, cursor, sizes, places and motion, in light and dark, and Windows contrast themes still tell on from off |
 | `motion` | Every menu and window, frame by frame: its time, its curve, its slide, coming and going |
 | `slow` | The same work on a computer four times slower: page turns, picks, drags, undo, panels |
+| `big` | A very big job, 1,500 Devices on 27 pages: opening it, a pick, a drag, Undo, a page turn and each long Schedule |
 | `speed` | Waits in milliseconds and frames that came late. Runs alone, after the rest |
 
 A line that falls short names what it saw. Speed depends on the computer: compare runs on the same one.

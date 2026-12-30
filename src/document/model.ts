@@ -5612,7 +5612,8 @@ export function parsePlotValue(input: unknown, asLockCopy = false, pages: "work-
   const unvoiced = voiceLinksOffSwitches(parsed);
   if (unvoiced) Object.assign(parsed, { cableRuns: unvoiced });
   // A door's Panel field naming no panel prints an empty panel and loses the door's board: clear it (control sweep 3).
-  const named = pages === "not-yet" ? parsed.devices : withoutDanglingPanelNames(parsed as never);
+  // Opening does it. A save that did it too worked out every home in the job: 0.7 s with 1,500 Devices (KAL-1016).
+  const named = pages === "work-out" ? withoutDanglingPanelNames(parsed as never) : parsed.devices;
   if (named !== parsed.devices) (parsed as { devices: readonly Device[] }).devices = named;
   // A PLT from before pages carried their key: each page is marked with what its place shows (recipes/stamp.ts).
   Object.assign(parsed, { sections: stampPageKeys(parsed) });
