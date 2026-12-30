@@ -400,6 +400,27 @@ export function rememberCamera(sheetId: string, camera: DeskCamera): void {
   cameras.set(sheetId, camera);
 }
 
+/** The view he chose on a Sheet, to open it on next time: null at Fit, and on a phone, whose zoom means nothing here. */
+export function sheetViewToKeep(sheetId: string): { zoom: number; xIn: number; yIn: number } | null {
+  const camera = cameras.get(sheetId);
+  const at = viewCenters.get(sheetId);
+  if (!camera || camera.fitted || !at?.rect || at.paperLeft === undefined || at.paperTop === undefined || cameraLayouts.get(sheetId) !== "desk") return null;
+  // The middle of the desk itself. The bars standing over it are measured after the first desk of a start: the middle
+  // of the part left free crept 6 px on each reload.
+  const inches = (px: number): number => Math.round((px / (at.zoom * PX_PER_IN)) * 1e4) / 1e4;
+  return { zoom: at.zoom, xIn: inches((at.rect.left + at.rect.right) / 2 - at.paperLeft), yIn: inches(at.rect.top + at.rect.height / 2 - at.paperTop) };
+}
+
+/** A job opened on the Sheet he left: its first desk stands where he was, with no Fit first and no jump. */
+export function seedSheetView(sheetId: string, view: { zoom: number; xIn: number; yIn: number }): void {
+  if (cameras.has(sheetId) || layoutNow() === "phone") return;
+  const zoom = clampZoom(view.zoom);
+  cameras.set(sheetId, { zoom, scrollLeft: 0, scrollTop: 0, fitted: false });
+  // No size marks it as kept: the first desk of this window puts that point in its own middle (recenter).
+  viewCenters.set(sheetId, { xIn: view.xIn, yIn: view.yIn, size: "", zoom });
+  cameraLayouts.set(sheetId, "desk");
+}
+
 /** The last desk's inner size, for the next desk's first guess at Fit sheet (bindDesk presize). */
 let lastDeskSize: { readonly width: number; readonly height: number } | null = null;
 
@@ -1530,7 +1551,7 @@ export function bindDesk(input: {
       desk.scrollLeft = camera.scrollLeft + (p.left - saved.paperLeft);
       desk.scrollTop = camera.scrollTop + (p.top - saved.paperTop);
     } else {
-      const c = visibleCenter();
+      const c = saved.size === "" ? { x: d.width / 2, y: desk.clientHeight / 2 } : visibleCenter();
       const per = camera.zoom * PX_PER_IN;
       desk.scrollLeft = camera.scrollLeft + (p.left + saved.xIn * per - (d.left + c.x));
       desk.scrollTop = camera.scrollTop + (p.top + saved.yIn * per - (d.top + c.y));
@@ -2592,11 +2613,16 @@ export function bindDesk(input: {
       // snapshot taken at bind time, or the older snapshot — still at 100% — lands
       // last and throws away the Fit sheet the first one just worked out.
       camera = cameraFor(sheet.id);
-      applyCamera();
+      // Kept from his last visit (seedSheetView), the center is all there is: applying its empty scroll would write over it.
+      const seeded = viewCenters.get(sheet.id)?.size === "";
+      if (!seeded) applyCamera();
       // A paint that opened or closed a panel hands us a desk of another width:
       // at Fit it fits again, otherwise the center point holds. A left panel
       // alone holds the paper still (holdFit).
-      if (camera.fitted && !layoutMoved(sheet.id) && (glideFit() || holdFit())) {
+      if (seeded) {
+        recenter();
+        bars?.refresh();
+      } else if (camera.fitted && !layoutMoved(sheet.id) && (glideFit() || holdFit())) {
         // Held where Fit sheet put it.
       } else if (camera.fitted || layoutMoved(sheet.id)) {
         if (!fitPlanForPhone()) fitSheet();

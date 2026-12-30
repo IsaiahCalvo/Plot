@@ -76,7 +76,7 @@ import { bindHomeProjects, drawProjectApps, leaveSelecting, leavingProjects, loa
 import { deleteProjectForever } from "./suite/suite-projects.ts";
 import { archivedProjects, fileOwner, projectFilesHeadHtml, projectListHeadHtml, projectsHtml, projectView, shownProjects } from "./shell/home-project-page.ts";
 import { keepLastPage, readLastPage } from "./shell/home-last-page.ts";
-import { keepJobPage, lastJobPage } from "./shell/last-job-page.ts";
+import { keepJobPage, keepJobView, lastJobPage, lastJobView } from "./shell/last-job-page.ts";
 import { bindHomeLibraryPage } from "./shell/home-library-page.ts";
 import { inspectUnderlayFile } from "./sheet/underlay-source.ts";
 import { readImportFile } from "./sheet/read-import-file.ts";
@@ -225,7 +225,7 @@ import { watchStrayDrops } from "./shell/stray-drop.ts";
 import { startSheetRename } from "./shell/sheet-rename.ts";
 import { installManage } from "./sheet/manage-ui.ts";
 import { currentLayout, installSplitView, routeDevicePick, syncSplitView } from "./shell/split-view.ts";
-import { installWholeSet, syncWholeSet, wholeSetShown } from "./shell/whole-set.ts";
+import { installWholeSet, seedWholeSetView, syncWholeSet, wholeSetOnFor, wholeSetShown, wholeSetViewToKeep } from "./shell/whole-set.ts";
 import { pickedRowSelector, setOutlinePagesShown } from "./shell/show-on.ts";
 import { noteFromToastHtml, removeToastNoteElement, renderToastHtml, TAG_ONLY_MOVE_HINT, TAG_ONLY_MOVE_HINT_MS } from "./shell/status-strip.ts";
 import { outlineSelectors } from "./document/where-shown.ts";
@@ -234,7 +234,7 @@ import { allSheets, drawingNumber, findSheet, TITLE_BLOCK_TEXT_FIELDS, viewportB
 import { PLOT_NAME_MAX, validateJobFolderName, validatePlotName, withoutPltExtension } from "./document/names.ts";
 import { missingPlotWords, plotPathForBoot, sessionPathOk } from "./document/boot-plot.ts";
 import { viewportWorldToLocal } from "./sheet/viewport-camera.ts";
-import { cameraFor, bindDesk, releaseDesk, enterTracking, forgetDeskViews, mainViewportViews, onPlanViewLeft, onViewportViewMoved, viewCommits, seedViewportViews, viewportCamFor, rebindDockControls, layerZoomFor, repaintShapeLayers, stashUnderlayGraphic, switchDeskMode, updateDeskLive, repaintPickFrame } from "./sheet/desk.ts";
+import { cameraFor, bindDesk, releaseDesk, enterTracking, forgetDeskViews, mainViewportViews, onPlanViewLeft, onViewportViewMoved, viewCommits, seedSheetView, seedViewportViews, sheetViewToKeep, viewportCamFor, rebindDockControls, layerZoomFor, repaintShapeLayers, stashUnderlayGraphic, switchDeskMode, updateDeskLive, repaintPickFrame } from "./sheet/desk.ts";
 import { isPlainMode, setDockMode, skeletonInMode, stripSlot, withoutTitleEdit } from "./shell/mode-paint.ts";
 import { endJobOpening, showJobOpening } from "./shell/job-opening.ts";
 import { bindDeskScope, releaseDeskScope } from "./shell/bind-scope.ts";
@@ -946,6 +946,7 @@ window.addEventListener("beforeunload", (event) => {
   // reloading the page leaves it too (#942: they were dropped with no question).
   finishScheduleTyping();
   if (typingNotSaved()) (document.activeElement as HTMLElement).blur();
+  keepOpenView();
   if (fieldSaveTimer !== undefined) {
     void flushPendingFieldSave();
   }
@@ -956,6 +957,7 @@ window.addEventListener("beforeunload", (event) => {
 document.addEventListener("visibilitychange", () => {
   if (!document.hidden) return;
   if (fieldSaveTimer !== undefined) void flushPendingFieldSave();
+  keepOpenView();
   for (const go of [...waitingForPaint]) go();
 });
 
@@ -12837,6 +12839,10 @@ async function openJob(relativePath: string): Promise<void> {
     const restored = state.selectedSheetId && !otherJob ? findSheet(opened.document, state.selectedSheetId) : undefined;
     const left = lastJobPage(opened.path);
     state.selectedSheetId = restored?.id ?? (left && findSheet(opened.document, left) ? left : sheetToOpen(opened.document));
+    const view = lastJobView(opened.path);
+    const seed = view && view.sheetId === state.selectedSheetId ? view : null;
+    seedWholeSetView(seed?.board && wholeSetOnFor(opened.path) ? seed : null);
+    if (seed && !seed.board) seedSheetView(seed.sheetId, seed);
     state.selectedDeviceId = null;
     state.pendingBlockId = null;
     state.pendingMarkerNoteId = null;
@@ -12888,7 +12894,21 @@ function landKeysOnJob(isNew: boolean): void {
  * another job opens. A half-done draw or crop goes with it: its first point
  * was on the other job's Page.
  */
+/** Where he is on the open Sheet, kept on this device: the job opens there next time, after a reload too. */
+function keepOpenView(): void {
+  const id = state.selectedSheetId;
+  if (!state.openPath || !id) return;
+  const board = wholeSetViewToKeep();
+  if (board !== undefined) {
+    keepJobView(state.openPath, board && { ...board, board: true });
+    return;
+  }
+  const view = sheetViewToKeep(id);
+  keepJobView(state.openPath, view ? { sheetId: id, ...view } : null);
+}
+
 function forgetJobViews(): void {
+  keepOpenView();
   forgetDeskViews();
   resetDrawSession();
   state.tool = "select";

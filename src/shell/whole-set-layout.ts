@@ -3,7 +3,7 @@ import { PX_PER_IN, clampZoom } from "../sheet/camera.ts";
 /** The board zooms out further than the desk's 4%, so "show every page" fits a set of 100 Sheets in the window. */
 export const BOARD_MIN_ZOOM = 0.01;
 
-function clampBoard(zoom: number): number {
+export function clampBoard(zoom: number): number {
   return zoom < clampZoom(0) ? Math.max(BOARD_MIN_ZOOM, zoom) : clampZoom(zoom);
 }
 
