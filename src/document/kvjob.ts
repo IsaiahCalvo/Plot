@@ -1,6 +1,6 @@
 import { strToU8, zipSync } from "fflate";
 import { PDFDocument } from "pdf-lib";
-import { deviceSuiteId, isJobMediaPath, findBlock, findCategory, type Device, type FieldEvidence, type JobAttachment } from "./device.ts";
+import { deviceSuiteId, isJobMediaPath, findBlock, findCategory, type Device, type FieldEvidence, type FieldTaken, type JobAttachment } from "./device.ts";
 import type { KvjobMarkup } from "./field-changes.ts";
 import { deviceInkLayer, isLayerHidden, LAYER_FIELD_MARKS, LAYER_VIEW_CONES } from "./layers.ts";
 import { shapeTurnDeg, type Shape } from "./shapes.ts";
@@ -70,6 +70,8 @@ export type KvjobItem = FieldEvidence & {
   readonly location?: string;
   /** The closet, panel or switch, and port its cable ends on (kvjob-landing.ts). Plot's own: Survey shows it and never edits it. */
   readonly landing?: KvjobLanding;
+  /** What Plot took from Survey for it: a word of Survey's that is still one of these gives way to Plot's newer one. */
+  readonly taken?: FieldTaken;
   /** Its Typical's code: the package's `typicals` has the rest. */
   readonly typicalCode?: string;
   readonly mediaIds: readonly string[];
@@ -440,6 +442,7 @@ function itemOf(document: PlotDocument, device: Device, sheet: Sheet, pageId: st
     ...(floor ? { floor } : {}),
     ...(location ? { location } : {}),
     ...itemText(device),
+    ...(device.fieldTaken ? { taken: device.fieldTaken } : {}),
     mediaIds: device.jobAttachments?.map((entry) => entry.mediaId) ?? [],
     source: { app: "plot", nativeId: device.id, version: 1 },
   };

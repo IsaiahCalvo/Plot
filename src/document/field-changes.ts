@@ -1,6 +1,6 @@
 import { strFromU8 } from "fflate";
 import { ArchiveLimitError, unzipJobFile } from "./safe-unzip.ts";
-import { deviceField, deviceSuiteId, parseChecklistAnswers, type Block, type Category, type ChecklistAnswer, type Device, type FieldEvidence, type JobAttachment } from "./device.ts";
+import { deviceField, deviceSuiteId, parseChecklistAnswers, type Block, type Category, type ChecklistAnswer, type Device, type FieldEvidence, type FieldTaken, type JobAttachment } from "./device.ts";
 import { itemText, markupGeometry, pageFraction, paperFromFraction } from "./kvjob.ts";
 import { floorAreaAt } from "./floor-areas.ts";
 import { floorLabel, sheetFloorLabel } from "./floor-label.ts";
@@ -81,7 +81,8 @@ export type FieldChoice = {
 /** Chosen Device id (or Tag) for each ambiguous field item, keyed by `pickKey` (or `suiteId`). */
 export type FieldPicks = Readonly<Record<string, string>>;
 
-export type FieldSuggestion = { readonly n: number; readonly words: string; readonly tag?: string; readonly sheet?: string } & (
+export type FieldSuggestion = { readonly n: number; readonly words: string; readonly tag?: string; readonly sheet?: string;
+  /** What Survey said, for the Device to remember once it is taken. */ readonly taken?: FieldTaken } & (
   | { readonly kind: "move"; readonly deviceId: string; readonly sheetId: string; readonly dxIn: number; readonly dyIn: number; readonly fromSheetId?: string; readonly at?: { readonly xIn: number; readonly yIn: number } }
   | { readonly kind: "tag"; readonly deviceId: string; readonly newTag: string }
   | { readonly kind: "description"; readonly deviceId: string; readonly newDescription: string; readonly evidence?: FieldEvidence }
@@ -147,6 +148,17 @@ export function otherJobWords(document: PlotDocument, pkg: FieldPackage): string
   if (!jobId || [document.project.id, document.project.suite?.jobId].some((id) => id?.toLowerCase() === jobId)) return "";
   const name = clean(pkg.job?.name);
   return `These changes were made on another job${name && name !== document.project.name ? `, “${name}”` : ""}. Check that they belong here before you accept.`;
+}
+
+/**
+ * Said when Survey's changes belong to a Plot document this device doesn't have. Its printed Pages still open as a new
+ * document, with each device drawn over its own print, so the person must know that the original stays as it is
+ * (KAL-1055). Blank for anything that didn't start in Plot.
+ */
+export function awayJobWords(pkg: FieldPackage): string {
+  if (!plotReturnJobId(pkg)) return "";
+  const name = clean(pkg.job?.name);
+  return `These changes belong to ${name ? `“${name}”, a Plot document` : "a Plot document"} that is not on this device. To change it, close this, open that document on this device, then import this file again. Import leaves it as it is and makes a new one from Survey's printed Pages.`;
 }
 
 const clean = (value: unknown): string => (typeof value === "string" ? value.trim() : "");
@@ -464,6 +476,7 @@ export function fieldSuggestions(
   const notes: string[] = [];
   const choices: FieldChoice[] = [];
   const push = (s: Unnumbered) => out.push({ ...s, n: out.length + 1 } as FieldSuggestion);
+  const sentAt = pkg.sourceApp === "survey" ? clean(pkg.exportedAt) : "";
   const usedWalkIds = new Set<string>();
   const came: CameAgain[] = [];
   const foundKinds = new Map<number, string>();
@@ -513,6 +526,7 @@ export function fieldSuggestions(
         ...(location ? { location } : {}),
         ...(ownWing ? { wing: ownWing } : {}),
         tag: newTag,
+        ...takenFrom(item, sentAt, ["tag", "location", "wing", "notes", "description", "spot"]),
         sheet: drawingNumber(sheet.id),
         words: foundWords(newTag, block?.name, drawingNumber(sheet.id), libraryWords(item.library), Boolean(before)),
       });
@@ -574,8 +588,8 @@ export function fieldSuggestions(
     came.push(...cameAgain(document, item, page, device, pkg.sourceApp, walkSent.get(suiteId)?.category));
     for (const id of item.mediaIds ?? []) deviceOfMedia.set(clean(id), device);
     const last = walkSent.get(suiteId)?.page === undefined ? undefined : walkSent.get(suiteId);
-    if (!last || !sameWalkSpot(last, item, page)) moveOf(device, where, item, push, notes, walkthru, pkg.sourceApp, document.printPaper === "ansiB" ? CANVAS_TO_11X17 : 1, options.acrossPages === true, pageName(pages.get(clean(item.pageId)), clean(item.pageId)));
-    if (newTag && newTag !== device.name && newTag !== last?.tag) push({ kind: "tag", deviceId: device.id, newTag, tag: device.name, words: `Retag ${device.name} as ${newTag}` });
+    if (!last || !sameWalkSpot(last, item, page)) moveOf(device, where, item, (one) => push({ ...one, ...takenFrom(item, sentAt, ["spot"]) }), notes, walkthru, pkg.sourceApp, document.printPaper === "ansiB" ? CANVAS_TO_11X17 : 1, options.acrossPages === true, pageName(pages.get(clean(item.pageId)), clean(item.pageId)));
+    if (newTag && newTag !== device.name && newTag !== last?.tag) push({ kind: "tag", deviceId: device.id, newTag, tag: device.name, ...takenFrom(item, sentAt, ["tag"]), words: `Retag ${device.name} as ${newTag}` });
     if (pkg.sourceApp === "survey" || pkg.sourceApp === "walkthru") {
       const { structured, newDescription } = surveyEvidence(last ? { ...item, was: { notes: last.note ?? "", answers: {} } } : item, device);
       // A suggestion only when the field changed what the Device says: its Description or its checklist. Words that
@@ -583,7 +597,7 @@ export function fieldSuggestions(
       const checklistOf = (evidence?: FieldEvidence) => JSON.stringify([evidence?.checklist ?? null, evidence?.checklistSummary ?? null, evidence?.checklistAnswers ?? null]);
       const sent = Boolean(clean(item.description) || evidenceNotes(item.notes) || item.checklist || clean(item.checklistSummary) || parseChecklistAnswers(item.checklistAnswers) || item.was || last?.note);
       if (sent && (newDescription !== (device.description ?? "") || checklistOf(structured) !== checklistOf(device.fieldEvidence))) {
-        push({ kind: "description", deviceId: device.id, newDescription, evidence: structured, tag: device.name,
+        push({ kind: "description", deviceId: device.id, newDescription, evidence: structured, tag: device.name, ...takenFrom(item, sentAt, ["notes", "description"]),
           words: `${device.name}'s field notes and description: "${device.description || "blank"}" to "${newDescription}"` });
       }
     }
@@ -592,7 +606,7 @@ export function fieldSuggestions(
     const newWing = clean(item.wing);
     const home = device.placement.kind === "placed" ? sheetById.get(device.placement.sheetId) : undefined;
     if (pkg.sourceApp === "survey" && newWing && newWing !== clean(device.wing ?? home?.wing)) {
-      push({ kind: "wing", deviceId: device.id, newWing, tag: device.name, words: `${device.name}'s Wing: "${clean(device.wing ?? home?.wing) || "blank"}" to "${newWing}"` });
+      push({ kind: "wing", deviceId: device.id, newWing, tag: device.name, ...takenFrom(item, sentAt, ["wing"]), words: `${device.name}'s Wing: "${clean(device.wing ?? home?.wing) || "blank"}" to "${newWing}"` });
     }
     if (pkg.sourceApp === "survey" && home) notePlace(home, device, item, places);
     // A panel in a closet prints its closet, whatever its own Location says. Once taken, the field's room isn't offered
@@ -600,7 +614,7 @@ export function fieldSuggestions(
     const closet = gearClosetName(document as unknown as WallFieldHost, device);
     if (newLocation && newLocation !== was && newLocation !== last?.location && !(closet && newLocation === clean(deviceField(device, "location")))) {
       const stays = closet && !closetNamed(document, newLocation) ? `. The sheets name its closet, ${closet}, until you move it to another closet` : "";
-      push({ kind: "location", deviceId: device.id, newLocation, tag: device.name, words: `${device.name}'s Location: "${was || "blank"}" to "${newLocation}"${stays}` });
+      push({ kind: "location", deviceId: device.id, newLocation, tag: device.name, ...takenFrom(item, sentAt, ["location"]), words: `${device.name}'s Location: "${was || "blank"}" to "${newLocation}"${stays}` });
     }
   }
   const kinds = categoryChanges(document, came);
@@ -930,6 +944,18 @@ export function sameSuggestions(picked: readonly FieldSuggestion[], now: readonl
   return same.every((s): s is FieldSuggestion => s !== undefined) ? same : null;
 }
 
+/**
+ * What Survey said, kept on the Device once it is taken (KAL-1055). The next send tells Survey, so a word or a spot
+ * changed here after that is the newer one there, and the old one isn't offered back.
+ */
+function takenFrom(item: InItem, at: string, keys: readonly (keyof FieldTaken)[]): { taken?: FieldTaken } {
+  if (!at) return {};
+  const said = { tag: clean(item.tag), location: clean(item.location), wing: clean(item.wing), notes: evidenceNotes(item.notes), description: clean(item.description) };
+  const words = keys.flatMap((key) => (key === "spot" ? [] : [[key, { said: said[key], at }] as const]));
+  const spot = keys.includes("spot") && isFraction(item.position) ? { spot: { x: item.position.x, y: item.position.y, at } } : {};
+  return { taken: { ...Object.fromEntries(words), ...spot } };
+}
+
 /** The desk actions that accept these suggestions, as one undo step. */
 export function acceptActions(document: PlotDocument, accepted: readonly FieldSuggestion[]): PlotAction[] {
   const moves: PlotAction[] = [];
@@ -997,6 +1023,11 @@ export function acceptActions(document: PlotDocument, accepted: readonly FieldSu
     actions.push({ type: "editScheduleField", deviceId: tagChanges[0]!.deviceId, field: "tag", value: tagChanges[0]!.value, batch: tagChanges });
   }
   actions.push(...fieldEdits, ...adds);
+  for (const s of accepted) {
+    if (!s.taken) continue;
+    if ("deviceId" in s) actions.push({ type: "setSuiteFields", deviceId: s.deviceId, fieldTaken: s.taken });
+    else if (s.kind === "new" && s.suiteId) actions.push({ type: "setSuiteFields", suiteId: s.suiteId, fieldTaken: s.taken });
+  }
   for (const [sheetId, shapes] of marks) {
     const taken = new Set(allSheets(document).find((sheet) => sheet.id === sheetId)?.shapes.map((shape) => shape.id) ?? []);
     const fresh = shapes.filter((shape) => {

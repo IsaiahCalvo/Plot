@@ -184,7 +184,7 @@ import { installWebMcp } from "./agent/webmcp.ts";
 import { browserToolExecutor } from "./agent/browser-tools.ts";
 import { currentLibrary, loadLibrary } from "./sheet/typicals-library-client.ts";
 import { kvjobZip, withoutSentMarks } from "./document/kvjob.ts";
-import { acceptActions, fieldChangesIn, fieldSuggestions, otherJobWords, plotReturnJobId, readFieldPackage, sameSuggestions, type FieldPackage, type FieldSuggestion } from "./document/field-changes.ts";
+import { acceptActions, fieldChangesIn, fieldSuggestions, awayJobWords, otherJobWords, plotReturnJobId, readFieldPackage, sameSuggestions, type FieldPackage, type FieldSuggestion } from "./document/field-changes.ts";
 import { fieldFileAge } from "./document/field-file-age.ts";
 import { walkPageTurns } from "./document/walk-page.ts";
 import { withOwnPages } from "./document/walk-own-pages.ts";
@@ -2957,6 +2957,7 @@ async function importHomePackage(file: File, sent?: { transfer: NonNullable<type
       // Done with only once its changes are saved: canceled, or not saved, a reload offers the walk again.
       if (await openSameWalk(walk, isCurrent, finish)) return;
     }
+    const away = awayJobWords(readFieldPackage(fieldChangesIn(bytes)));
     const { title } = walkTransferNames(walk.pkg.job?.name, crypto.randomUUID());
     const made = newProjectDocument({ name: title, company: deskCompany(), firstPlan: false });
     const project = sent ? undefined : suiteState().projects.find((entry) => entry.id === projectId);
@@ -2997,7 +2998,7 @@ async function importHomePackage(file: File, sent?: { transfer: NonNullable<type
         state.busy = false;
         render();
       }
-    }, { newDocumentIn: project?.name ?? "Plot on this device" });
+    }, { away, newDocumentIn: project?.name ?? "Plot on this device" });
   } catch (error) {
     sayNow(error instanceof Error ? error.message : "Plot couldn't open that package.", "error");
   }
@@ -9119,7 +9120,7 @@ async function importWalk(): Promise<void> {
 async function reviewWalk(
   before: PlotDocument, walk: WalkFile, isCurrent: () => boolean,
   accept: (plan: WalkPlan, source: string, replan: (document: PlotDocument) => Promise<WalkPlan>) => Promise<void>,
-  transferOptions: { warnings?: readonly string[]; newDocumentIn?: string; onNoChanges?: () => void } = {},
+  transferOptions: { warnings?: readonly string[]; away?: string; newDocumentIn?: string; onNoChanges?: () => void } = {},
 ): Promise<void> {
   const survey = walk.pkg.sourceApp === "survey";
   const source = walk.pkg.job?.name?.trim() || (survey ? "Survey" : walk.pkg.sourceApp === "plot" ? "Plot" : "Walkthru");
@@ -9154,6 +9155,7 @@ async function reviewWalk(
       survey,
       plot: walk.pkg.sourceApp === "plot",
       newDocumentIn: transferOptions.newDocumentIn,
+      away: transferOptions.away,
       onImport: async () => {
         await accept(plan, source, planFor);
         const rows = plan.typicals ?? [];
@@ -9311,6 +9313,7 @@ async function reviewWalkTransfer(): Promise<void> {
       return;
     }
 
+    const away = awayJobWords(readFieldPackage(fieldChangesIn(bytes)));
     const { title, folder } = walkTransferNames(walk.pkg.job?.name, jobId);
     const made = newProjectDocument({ name: title, company: deskCompany(), firstPlan: false });
     // One id for both: Survey sends a job back by its own id, and a computer with no copy finds the shared one by it (KAL-1055).
@@ -9341,7 +9344,7 @@ async function reviewWalkTransfer(): Promise<void> {
         state.busy = false;
         render();
       }
-    }, { warnings, newDocumentIn: project.name });
+    }, { warnings, away, newDocumentIn: project.name });
   } catch (error) {
     sayNow(failureWords("Couldn't import that walk", error), "error");
   } finally {
