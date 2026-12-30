@@ -1,9 +1,9 @@
 import { deviceField, deviceSuiteId, type Device } from "./device.ts";
-import { acceptActions, fieldSuggestions, surveyEvidence, type FieldPackage, type FieldSuggestion, type IncomingFieldEvidence } from "./field-changes.ts";
+import { acceptActions, fieldSuggestions, planAt, surveyEvidence, type FieldPackage, type FieldSuggestion, type IncomingFieldEvidence } from "./field-changes.ts";
 import { previewAction, type PlotAction, type PlotDocument } from "./model.ts";
 import { underlayToViewport } from "./scale.ts";
 import { allSheets, drawingNumber } from "./sheet.ts";
-import { shownSpot } from "./walk-page.ts";
+import { shownSpot, walkPageKey } from "./walk-page.ts";
 import type { WalkSent } from "./walk-record.ts";
 
 /**
@@ -80,11 +80,12 @@ export function resentChanges(input: {
   };
   /** Whether the device still sits where the walk last put it. */
   const untouchedSpot = (device: Device, was: WalkSent, turn: number): boolean => {
-    const sheet = sheets.find((one) => one.suitePage === was.page);
+    const own = input.pkg.pages?.find((page) => page.ownSheet && walkPageKey(page) === was.page);
+    const sheet = sheets.find((one) => (own ? one.id === own.ownSheet : one.suitePage === was.page));
     const plan = sheet?.viewport.underlay;
-    if (!plan || device.placement.kind !== "placed" || device.placement.sheetId !== sheet!.id || was.x === undefined || was.y === undefined) return false;
+    if ((!plan && !own) || device.placement.kind !== "placed" || device.placement.sheetId !== sheet!.id || was.x === undefined || was.y === undefined) return false;
     const spot = shownSpot({ x: was.x, y: was.y }, turn);
-    const at = underlayToViewport({ u: spot.x, v: spot.y }, plan.placement);
+    const at = own?.source?.app === "plot" ? planAt(sheet!, own, { x: was.x, y: was.y }) : underlayToViewport({ u: spot.x, v: spot.y }, plan!.placement);
     return Math.hypot(at.xIn - device.placement.xIn, at.yIn - device.placement.yIn) <= 0.02;
   };
   const turnOfPage = new Map(back.filter((one) => one.page).map((one) => [one.page!, input.turns.get(clean(one.item.pageId)) ?? 0]));
@@ -113,7 +114,8 @@ export function resentChanges(input: {
       add("tag", suiteId, device, suggestion, `Rename ${device.name} to ${suggestion.newTag}`, state(known && device.name === (was.tagHere ?? was.tag)));
     } else if (suggestion.kind === "location") {
       if (known && clean(item.location) === (was.location ?? "")) continue;
-      add("location", suiteId, device, suggestion, `${device.name} Location: ${said(clean(deviceField(device, "location")))} to "${suggestion.newLocation}"`, state(known && clean(deviceField(device, "location")) === (was.location ?? "")));
+      add("location", suiteId, device, suggestion, `${device.name} Location: ${said(clean(deviceField(device, "location")))} to "${suggestion.newLocation}"`, // With no last send to go by, a blank here is filled: nothing typed in the job is lost.
+        state(clean(deviceField(device, "location")) === (was?.location ?? "") && (known || !clean(deviceField(device, "location")))));
     } else if (suggestion.kind === "description") {
       const note = itemNote(item);
       // A note the walk took off is listed below, with a Location it took off.

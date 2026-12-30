@@ -48,7 +48,9 @@ export type KvjobMarkup = {
   readonly author?: string;
   readonly createdAt?: string;
 };
-type InPage = { readonly pageId?: string; readonly title?: string; readonly widthPt?: number; readonly heightPt?: number; readonly source?: { readonly app?: string; readonly nativeId?: string } };
+type InPage = { readonly pageId?: string; readonly title?: string; readonly widthPt?: number; readonly heightPt?: number; readonly source?: { readonly app?: string; readonly nativeId?: string };
+  /** This job's own Sheet, in a walk made from this job (walk-own-pages.ts). */
+  readonly ownSheet?: string };
 
 /** Whether the job has a closet of this name or room, so a panel put there moves into it (wall-fields/closets.ts). */
 const closetNamed = (document: PlotDocument, words: string): boolean =>
@@ -165,6 +167,7 @@ const fromWalkthru = (page: InPage | undefined, sourceApp: string | undefined): 
  * else the drawing number (B01), else a Sheet whose `suitePage` names the page (a Survey send-back of a walk, #619).
  */
 function sheetOfPage(sheets: readonly Sheet[], page: InPage, sourceApp: string | undefined): Sheet | undefined {
+  if (page.ownSheet) return sheets.find((sheet) => sheet.id === page.ownSheet);
   if (fromWalkthru(page, sourceApp)) {
     const key = walkPageKey(page);
     return key ? sheets.find((sheet) => sheet.suitePage === key) : undefined;
@@ -207,7 +210,7 @@ function onSheet(sheets: readonly Sheet[], page: InPage, sourceApp: string | und
 }
 
 /** A spot on a page as plan inches on its Sheet's main view. */
-function planAt(sheet: Sheet, page: InPage, at: Fraction): { xIn: number; yIn: number } {
+export function planAt(sheet: Sheet, page: Pick<InPage, "widthPt" | "heightPt">, at: Fraction): { xIn: number; yIn: number } {
   const paper = paperFromFraction(at, page.widthPt ?? 0, page.heightPt ?? 0);
   return paperToPlan(sheetViewports(sheet)[0]!, paper);
 }

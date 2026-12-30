@@ -59,6 +59,7 @@ import { kvjobZip, withoutSentMarks } from "../document/kvjob.ts";
 import { acceptActions, fieldSuggestions, fieldSummaryLine, fieldChangesIn, readFieldPackage } from "../document/field-changes.ts";
 import { planWalkImport, readWalkFile, walkCategoryWords } from "../document/walk-import.ts";
 import { walkPageTurns } from "../document/walk-page.ts";
+import { withOwnPages } from "../document/walk-own-pages.ts";
 import { builtinTypicalsLibrary } from "../document/typicals-builtin.ts";
 import { libraryIdOf } from "../document/typicals-library.ts";
 import { typicalCode } from "../document/typicals.ts";
@@ -232,7 +233,7 @@ export const JOB_COMMANDS: Command[] = [
       }
       // Read against the job as it exports, with the room names its plans fill in, so a Location Plot sent is no change.
       const before = await withPlanRoomsCli(openJob(ctx.root, jobArg(args)).document);
-      const listed = fieldSuggestions(before, pkg, await walkPageTurns(bytes, allSheets(before)), picks);
+      const listed = fieldSuggestions(before, await withOwnPages(before, pkg), await walkPageTurns(bytes, allSheets(before)), picks);
       const view = (list: typeof listed.suggestions) =>
         list.map((s) => ({
           n: s.n,
