@@ -320,7 +320,7 @@
   width: 12px;
   height: 12px;
   border-radius: 50%;
-  background: var(--ink);
+  background: var(--ink-muted);
   transition: transform var(--motion-state) var(--ease-out);
 }
 
