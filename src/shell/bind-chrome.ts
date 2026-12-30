@@ -6,7 +6,7 @@ import { camera, cameraApi, fillSlot, historyFacts, placeBars, placePanes, repai
 import { applyBreakpointClasses, isPhoneWindow, windowBreakpoint, type BreakpointName } from "./layout.ts";
 import { fitRail } from "./rail-fit.ts";
 import { propsBodyShown, propsFold, toggleProps } from "./props-fold.ts";
-import { BARS_SIZES, barsNow, barsSize, bottomBarsInset, setBarsRoom, syncBarsButton, toggleBarsCompact } from "./bottom-bars.ts";
+import { BARS_SIZES, barsNow, barsSize, pageBarsInset, setBarsRoom, syncBarsButton, toggleBarsCompact } from "./bottom-bars.ts";
 import { glideRailFoot, installToolbarsCard, syncToolbarsCard } from "./rail-foot.ts";
 import {
   chromeState,
@@ -824,7 +824,9 @@ export function applyChromeState(root: ParentNode = document): void {
   placeFlyouts(frame);
 
   mirrorForwardedDisabled(frame);
+  slideComing = turning && !reducedMotion();
   publishDeskInset(frame, breakpoint, leftShown);
+  slideComing = false;
   refreshZoomReadout(frame);
   refreshStatusStrip(frame);
   animateCommandLine(frame);
@@ -849,6 +851,9 @@ export function applyChromeState(root: ParentNode = document): void {
 
 let buildingPane = false;
 
+/** The left panel's slide starts as this task ends and fits the dock itself (holdBarsForPanelSlide): fitting it here too was a tenth of a second on a slow laptop. */
+let slideComing = false;
+
 /**
  * How much of the canvas a floating surface stands on, so Fit sheet puts the
  * paper where he can see it: above the dock on the desk, beside an overlaid
@@ -864,7 +869,7 @@ function publishDeskInset(frame: HTMLElement, breakpoint: BreakpointName, leftSh
   syncBarsSize(frame);
   void leftShown;
   // The tool bar and the strip beside it stand this tall above the bottom (bottom-bars.ts).
-  const bottom = breakpoint === "phone" ? phoneDrawerHeight(frame) : bottomBarsInset();
+  const bottom = breakpoint === "phone" ? phoneDrawerHeight(frame) : pageBarsInset(window.innerWidth);
   // The strip under the Sheet tabs (Viewport, Title block) ends 26 px lower than Fit sheet's top margin.
   const down = breakpoint === "phone" ? 0 : 26;
   const reading = `${left},${right},${bottom},0,${down}`;
@@ -1097,7 +1102,7 @@ function watchStripWidth(frame: HTMLElement): void {
   // A paint can bring the dock back unfolded, and it is as wide as all its tools until the next frame: the bar
   // was placed for that width and stood 91px to the left until something else moved it (KAL-1001).
   const dock = strip && barsNow() !== "large" ? frame.querySelector("[data-dock]") : null;
-  if (dock && !dock.classList.contains("is-fold") && !frame.matches(".is-props-gliding, .is-left-sliding")) fitDockNow();
+  if (dock && !slideComing && !dock.classList.contains("is-fold") && !frame.matches(".is-props-gliding, .is-left-sliding")) fitDockNow();
   writeBars = write;
   placeBars.provide(() => writeBars?.());
   // The same bars in the same window, from a paint that opened or shut nothing: the watcher below sees a strip or a bar

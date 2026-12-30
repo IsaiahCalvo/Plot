@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
 import { viewKey, keyText } from "../src/shell/keymap.ts";
 import { renderTopBarHtml, resetOpenTabs, withOpenJob, withoutTab, type OpenTab } from "../src/shell/open-tabs.ts";
-import { BARS_SIZES, barsNow, barsSize, bottomBarsInset, resetBarsSize, setBarsRoom, setBarsSize, shownBarsSize, toggleBarsCompact, toggleBarsShown } from "../src/shell/bottom-bars.ts";
+import { BARS_SIZES, barsNow, barsSize, bottomBarsInset, pageBarsInset, resetBarsSize, setBarsRoom, setBarsSize, shownBarsSize, toggleBarsCompact, toggleBarsShown } from "../src/shell/bottom-bars.ts";
 import { renderBottomStripHtml } from "../src/shell/zoom-control.ts";
 import { toolbarsMenuHtml } from "../src/shell/rail-foot.ts";
 import { renderDockHtml, renderToolBarHtml } from "../src/shell/tool-bar.ts";
@@ -126,6 +126,8 @@ describe("the bars along the bottom", () => {
     expect(barsNow()).toBe("large");
     expect(setBarsRoom(740, 727)).toBe(true);
     expect([barsNow(), barsSize.get(), bottomBarsInset()]).toEqual(["small", "large", 64]);
+    // The page at Fit keeps its place: a panel that folds the tools must not fit the whole page again (KAL-1071).
+    expect([pageBarsInset(1440), pageBarsInset(1000)]).toEqual([114, 64]);
     expect(renderDockHtml({ tool: "select" })).toMatch(/data-bars-toggle aria-disabled="true"[^>]*data-tip="Make the window bigger to show all the tools"/);
     expect(setBarsRoom(1080, 860)).toBe(true);
     expect(barsNow()).toBe("large");
@@ -176,7 +178,7 @@ describe("the bars along the bottom", () => {
     expect(rule).toContain("border-radius: var(--r-dock);");
     expect(rule).toContain("bottom: calc(var(--dock-gap) + env(safe-area-inset-bottom, 0px));");
     expect(css).toMatch(/#app \.desk-stack:not\(\.is-phone\) \.dock\.is-fold \{\s*height: var\(--bars-h\);/);
-    expect(css).toMatch(/#app \.desk-stack\.bars-large \{\s*--bars-h: var\(--h-dock\);/);
+    expect(css).toMatch(/#app \.desk-stack\.bars-large :is\(\.dock, \.bottom-strip\),[^{]*\{\s*--bars-h: var\(--h-dock\);/);
     expect(css).toMatch(/\.dock \{[^}]*border-radius: var\(--r-dock\);/);
   });
 
