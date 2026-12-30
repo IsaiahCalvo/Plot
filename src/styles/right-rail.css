@@ -253,9 +253,9 @@
   max-height: 85dvh;
 }
 
-/* --- Tool sets, on the dock --------------------------------------------- */
+/* --- Saved tools, on the dock ------------------------------------------- */
 
-.dock-sets {
+.popover.dock-menu.dock-sets {
   width: 280px;
   padding: 0;
 }

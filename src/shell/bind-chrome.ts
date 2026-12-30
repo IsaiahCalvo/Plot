@@ -6,7 +6,7 @@ import { camera, cameraApi, fillSlot, historyFacts, placeBars, placePanes, repai
 import { applyBreakpointClasses, isPhoneWindow, windowBreakpoint, type BreakpointName } from "./layout.ts";
 import { fitRail } from "./rail-fit.ts";
 import { propsBodyShown, propsFold, toggleProps } from "./props-fold.ts";
-import { BARS_SIZES, barsSize, bottomBarsInset } from "./bottom-bars.ts";
+import { BARS_SIZES, barsNow, barsSize, bottomBarsInset, setBarsRoom, syncBarsButton, toggleBarsCompact } from "./bottom-bars.ts";
 import { glideRailFoot, installToolbarsCard, syncToolbarsCard } from "./rail-foot.ts";
 import {
   chromeState,
@@ -35,7 +35,7 @@ import { bindFieldGuard } from "./field-guard.ts";
 import { bindLeftPanelResize, HOLD_FITS_EVENT, syncLibraryRoom } from "./panel-resize.ts";
 import { ghostOf, reducedMotion } from "./dialog-fade.ts";
 import { motionMs } from "./motion-time.ts";
-import { glideFrom } from "./flip-glide.ts";
+import { glideFrom, laidOutBox } from "./flip-glide.ts";
 import { fitDockNow } from "./dock-fit.ts";
 import { animateCommandLine, bindCommandLine, focusCommandLine, setCommandLineRepaint } from "./command-line.ts";
 import { animateModeStrip } from "./mode-strip-motion.ts";
@@ -235,6 +235,7 @@ function onChromeClick(event: MouseEvent): void {
     applyChromeState();
     // Opened with keys: they go on from the card's first switch. The menus do this themselves.
     if (name === "bars" && (event as MouseEvent).detail === 0) document.querySelector<HTMLElement>("[data-toolbars-card]:not([hidden]) button:not([hidden])")?.focus({ preventScroll: true });
+    if (name === "g-sets" && (event as MouseEvent).detail === 0) document.querySelector<HTMLElement>(".dock-sets:not([hidden]) :is(button, select, input):not(:disabled)")?.focus({ preventScroll: true });
     return;
   }
 
@@ -930,7 +931,7 @@ function slideOpen(frame: HTMLElement): void {
 }
 
 /**
- * Share and Issue sit at the right end of the tab strip on a desk, and your picture at the foot of the left
+ * Share, with Issue in it, sits at the right end of the tab strip on a desk, and your picture at the foot of the left
  * rail. The phone has neither, so its panel drawer carries them, as it always has: they move between the two.
  */
 function placeHeadActions(frame: HTMLElement, phone: boolean): void {
@@ -944,10 +945,20 @@ function placeHeadActions(frame: HTMLElement, phone: boolean): void {
 
 /** The frame's size class for the bars along the bottom (bottom-bars.ts): chrome.css sizes both from it. */
 function syncBarsSize(frame: HTMLElement): void {
-  const size = barsSize.get();
+  readBarsRoom(frame);
+  const size = barsNow();
   for (const each of BARS_SIZES) frame.classList.toggle(`bars-${each}`, each === size);
   syncToolbarsCard(frame);
+  syncBarsButton(frame);
   watchStripWidth(frame);
+}
+
+/** Whether the canvas has room for the full tool bar (bottom-bars.ts). True when the answer changed. */
+function readBarsRoom(frame: HTMLElement): boolean {
+  const room = frame.classList.contains("is-phone") ? null : frame.querySelector<HTMLElement>(".region-desk");
+  if (!room || room.clientWidth === 0) return false;
+  const box = workAreaOf(room);
+  return setBarsRoom(box.width, box.height);
 }
 
 /** The folded dock's one row, its gaps at their least. */
@@ -1063,7 +1074,7 @@ function watchStripWidth(frame: HTMLElement): void {
     // The left panel's slide is the same (#854): it set a wrong shift mid-slide, and the dock lurched 95px the wrong way.
     if (!atEnd && frame.classList.contains("is-left-sliding")) return;
     const shown = Boolean(strip?.isConnected && bar && room && barsSize.get() !== "hidden");
-    const stripBox = shown ? strip!.getBoundingClientRect() : null;
+    const stripBox = shown ? laidOutBox(strip!) : null;
     const width = stripBox ? Math.ceil(stripBox.width) : 0;
     let shift = 0;
     let clear = width;
@@ -1079,15 +1090,16 @@ function watchStripWidth(frame: HTMLElement): void {
         if (under && !beside) lift = Math.ceil(stripBox.height) + 8;
       }
       const now = shiftOf(frame);
-      const barBox = bar.getBoundingClientRect();
+      const barBox = laidOutBox(bar);
       // Where the bar's right edge would be, centred, and how far it must move to clear the strip.
       const right = barBox.right - now;
       const left = barBox.left - now;
       const overlap = clear > 0 ? right + 8 - stripBox.left : 0;
       if (overlap > 0) shift = -Math.min(Math.ceil(overlap), Math.max(0, Math.floor(left - roomBox.left - 8)));
       // The settings row stands above the strip, so it may run past the bar, to the canvas's edge (line-card.css).
+      // Only with a tool's bar up: it is passed down, so each write styles every tool again.
       const rowRoom = `${Math.floor(roomBox.right - left - shift - 8)}px`;
-      if (bar.style.getPropertyValue("--row-room") !== rowRoom) bar.style.setProperty("--row-room", rowRoom);
+      if (bar.querySelector(".command-stack") && bar.style.getPropertyValue("--row-room") !== rowRoom) bar.style.setProperty("--row-room", rowRoom);
     }
     if (!bar) return;
     // The dock's fit writes the room it tried here too (dock-fit.ts): this is the one in use.
@@ -1101,7 +1113,7 @@ function watchStripWidth(frame: HTMLElement): void {
   };
   // A paint can bring the dock back unfolded, and it is as wide as all its tools until the next frame: the bar
   // was placed for that width and stood 91px to the left until something else moved it (KAL-1001).
-  const dock = strip && barsSize.get() !== "large" ? frame.querySelector("[data-dock]") : null;
+  const dock = strip && barsNow() !== "large" ? frame.querySelector("[data-dock]") : null;
   if (dock && !dock.classList.contains("is-fold") && !frame.matches(".is-props-gliding, .is-left-sliding")) fitDockNow();
   writeBars = write;
   placeBars.provide(() => writeBars?.());
@@ -1110,7 +1122,7 @@ function watchStripWidth(frame: HTMLElement): void {
   // A split's panes and the whole set move the room without changing its size.
   const root = document.documentElement.classList;
   const as = strip?.dataset.barsWatched && bar && room && !root.contains("has-split") && !root.contains("has-whole-set") && bar.style.getPropertyValue("--strip-w") === barsClear
-    ? `${window.innerWidth}x${window.innerHeight} ${barsSize.get()} ${frame.className} ${frame.dataset.openPane ?? ""}`
+    ? `${window.innerWidth}x${window.innerHeight} ${barsNow()} ${frame.className} ${frame.dataset.openPane ?? ""}`
     : "";
   if (as && as === barsAs?.as && barsAs.strip === strip && barsAs.bar === bar && barsAs.room === room) return;
   barsAs = { as, strip, bar, room };
@@ -1120,7 +1132,11 @@ function watchStripWidth(frame: HTMLElement): void {
     barsSizes = null;
     if (strip && bar && room && typeof ResizeObserver === "function") {
       strip.dataset.barsWatched = "1";
-      barsSizes = new ResizeObserver(() => write());
+      barsSizes = new ResizeObserver(() => {
+        // The window grew or shrank, or a table opened under the plan: the full tool bar may fit now, or no longer.
+        if (frame.isConnected && !frame.matches(".is-props-gliding, .is-left-sliding") && readBarsRoom(frame)) changeBars();
+        else write();
+      });
       barsSizes.observe(strip);
       barsSizes.observe(bar);
       barsSizes.observe(room);
@@ -1129,12 +1145,42 @@ function watchStripWidth(frame: HTMLElement): void {
   write();
 }
 
+/** The dock folds or unfolds for the size in use, the two bars fade in at it, and the canvas keeps a new height clear at Fit. */
+function changeBars(): void {
+  const page = document.querySelector<HTMLElement>("[data-app-frame] [data-desk='sheet'] .paper-slot");
+  const pageWas = page?.getBoundingClientRect();
+  repaintDock.peek()?.();
+  applyChromeState();
+  const frame = document.querySelector<HTMLElement>("[data-app-frame]:not(.is-phone)");
+  if (!frame || barsNow() === "hidden" || reducedMotion()) return;
+  fitDockNow();
+  const duration = motionMs("--motion-panel");
+  for (const bar of frame.querySelectorAll<HTMLElement>("[data-dock], [data-bottom-strip]")) {
+    bar.animate([{ opacity: 0, transform: "translateY(8px)" }, { opacity: 1, transform: "none" }], { duration, easing: "cubic-bezier(0.33, 1, 0.68, 1)" });
+  }
+  // At Fit the page takes a new size and place for the new bar: it glides there with it, never in one jump.
+  if (!page || !pageWas || pageWas.width === 0) return;
+  requestAnimationFrame(() => {
+    const now = page.isConnected ? page.getBoundingClientRect() : null;
+    if (!now || now.width === 0) return;
+    const from = [pageWas.left - now.left, pageWas.top - now.top, pageWas.width / now.width] as const;
+    if (Math.abs(from[0]) < 1 && Math.abs(from[1]) < 1 && Math.abs(pageWas.width - now.width) < 1) return;
+    page.animate(
+      [
+        { transformOrigin: "0 0", transform: `translate(${from[0]}px, ${from[1]}px) scale(${from[2]})` },
+        { transformOrigin: "0 0", transform: "none" },
+      ],
+      { duration, easing: "cubic-bezier(0.33, 1, 0.68, 1)" },
+    );
+  });
+}
+
 if (typeof document !== "undefined") {
   installToolbarsCard(() => applyChromeState());
-  barsSize.onChange(() => {
-    // The dock folds or unfolds for the size in use, and the canvas keeps a new height clear at Fit.
-    repaintDock.peek()?.();
-    applyChromeState();
+  barsSize.onChange(changeBars);
+  document.addEventListener("click", (event) => {
+    const button = event.target instanceof Element ? event.target.closest("[data-bars-toggle]") : null;
+    if (button && button.getAttribute("aria-disabled") !== "true") toggleBarsCompact();
   });
   propsFold.onChange((fold) => {
     // The panel's column changes: the whole chrome lays out again and the plan re-fits.

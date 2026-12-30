@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createProject } from "../src/document/index.ts";
-import { issueButtonHtml } from "../src/shell/context-rail.ts";
+import { issueRowHtml } from "../src/shell/context-rail.ts";
 import { exportMenuHtml, setAccountSource, shareExportItems } from "../src/shell/head-menus.ts";
 import { viewsOnly } from "../src/suite/suite-jobs.ts";
 import { openTransferTab } from "../src/suite/transfer-tab.ts";
@@ -34,8 +34,7 @@ describe("a job shared with a Viewer", () => {
   it("can't be Issued", () => {
     const job = createProject({ name: "School" });
     setAccountSource(() => VIEWER);
-    expect(issueButtonHtml(job, false)).toContain("Only people who can edit this job can Issue it");
-    expect(issueButtonHtml(job, false)).toMatch(/id="print-set" disabled/);
+    expect(issueRowHtml(job, false)).toBe("");
   });
 });
 

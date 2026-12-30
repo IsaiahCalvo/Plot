@@ -273,7 +273,7 @@ export function renderBottomStripHtml(input: { scaleLabel?: string; hasUnderlay?
         <span class="strip-sep" aria-hidden="true"></span>
         ${snapHtml(input.pageScaled === true)}
       </span>
-      ${renderZoomControlHtml(input)}
+      <span class="strip-row">${renderZoomControlHtml(input)}</span>
     </div>`;
 }
 

@@ -38,7 +38,8 @@ async function openPane(pane) {
 }
 
 async function issueDialog() {
-  await page.locator("#print-set").first().click();
+  await page.click('[data-head-menu="share"]');
+  await page.click("#print-set");
   await page.waitForSelector("[data-print-dialog]");
   await wait(300);
   const preview = (await page.locator("[data-print-preview], [data-print-error]").first().textContent())?.trim() ?? "";

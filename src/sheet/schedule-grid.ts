@@ -13,6 +13,7 @@ import { hideNote, noteCellKey, openNoteEditor, paintNotes, showNote } from "./s
 import { REFUSED_KEY } from "../shell/field-guard.ts";
 import { PLOTS_CLOSET_PICK, cellKindOf, deviceOfGridRow, gridViewOf, noteColumnKey, planGridPaste, scrollToSee, splitClipboardBlock, type GridEdit, type GridEditAction, type GridPastePlan, type GridView } from "./schedule-grid-map.ts";
 import { claimGridKeys, releaseGridKeys, gridSelectMode, installGridKeys, setStatusFigures, setStatusTag, type GridKeyTarget } from "./schedule-grid-keys.ts";
+import { laterRows, type LaterRows } from "./schedule-grid-later.ts";
 import { installStatusBar } from "./schedule-grid-status.ts";
 import { icon } from "../shell/icons.ts";
 import { keyText, matchesShortcut } from "../shell/keymap.ts";
@@ -130,6 +131,8 @@ type Live = {
   fit: (x: number) => number;
   /** Fill the cells the fill handle was dragged over (installFillHandle); `flip` is Ctrl held at the drop. */
   fillTo: (target: Box, flip?: boolean) => void;
+  /** The rows of a long table are laid out as he comes near them. */
+  later: LaterRows;
 };
 
 /** What the card says when the engine could not come down. */
@@ -428,6 +431,7 @@ function markRows(state: Live): void {
 }
 
 function cellAt(state: Live, x: number, y: number): HTMLTableCellElement | null {
+  state.later.until(y);
   return state.host.querySelector<HTMLTableCellElement>(`tbody td[data-x="${x}"][data-y="${y}"]`);
 }
 
@@ -533,6 +537,7 @@ function dropCopied(state: Live): void {
 
 /** Pick cells from Plot's side, keeping the walked cell. */
 function place(state: Live, box: Box, cursor: Cell | null): void {
+  state.later.until(box.y2 + 1);
   state.placing = true;
   try {
     state.sheet.updateSelectionFromCoords(box.x1, box.y1, box.x2, box.y2);
@@ -557,6 +562,7 @@ function link(state: Live, picked: string | null | readonly string[]): void {
   const y = state.ids.findIndex((_, at) => deviceOfRow(state, at) === deviceId);
   const row = state.host.querySelector("tbody")?.children[y];
   if (row instanceof HTMLElement) {
+    state.later.until(y + 1);
     row.scrollIntoView({ block: "nearest", inline: "nearest" });
   }
 }
@@ -1020,7 +1026,7 @@ function create(input: { document: PlotDocument; kind: OpenScheduleKind; view: G
     const column = view.columns[x];
     return column ? fitWidth(view, column, x, isPick(view, x), column.key === "type" ? typeNames : undefined) : 0;
   };
-  state = { kind: input.kind, host, sheet, sink, view: input.view, types: source, ids: [], sort: null, shownOrder: null, syncing: false, focused: false, handlers: input.handlers, linked: null, linkedAll: new Set(), picked: null, cursor: null, tabFrom: null, filterOn: false, filters: new Map(), filteredOut: new Set(), hidden: new Set(), filterFresh: false, placing: false, copied: null, others: [], adding: false, mode: null, fit, fillTo: () => undefined };
+  state = { kind: input.kind, host, sheet, sink, view: input.view, types: source, ids: [], sort: null, shownOrder: null, syncing: false, focused: false, handlers: input.handlers, linked: null, linkedAll: new Set(), picked: null, cursor: null, tabFrom: null, filterOn: false, filters: new Map(), filteredOut: new Set(), hidden: new Set(), filterFresh: false, placing: false, copied: null, others: [], adding: false, mode: null, fit, fillTo: () => undefined, later: laterRows(host) };
   const hidden = hiddenColumns(input.kind).map((key) => input.view.columns.findIndex((column) => column.key === key)).filter((index) => index >= 0);
   if (hidden.length > 0) sheet.hideColumn(hidden);
   installSortClick(host, sheet);
@@ -1444,6 +1450,7 @@ function applyFilter(state: Live, rows: readonly HTMLElement[], run = false): vo
     if (row.style.display !== want) row.style.display = want;
   });
   state.hidden = hidden;
+  state.later.settle(rows, hidden);
   const total = state.ids.length;
   setStatusTag(state.host, "sc-filter-tag", state.filters.size > 0 ? filterWords(total - hidden.size, total, state.filterFresh) : null);
   paintAreaLine(state.host, areaLineWords(state.kind, total - hidden.size, total));
@@ -3008,6 +3015,7 @@ function dropGrid(state: Live): void {
   const edition = (state.sheet as unknown as { edition?: unknown[] }).edition;
   if (edition) state.sheet.closeEditor(edition[0] as HTMLTableCellElement, false);
   releaseGridKeys(state.host);
+  state.later.stop();
   if (lastHeld?.sheet === state.sheet) lastHeld = null;
   if (letGo?.sheet === state.sheet) letGo = null;
   if (jspreadsheet.current === state.sheet) {

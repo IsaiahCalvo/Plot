@@ -5,7 +5,7 @@
  * each can be laid out without touching the desk.
  *
  * Region order is the reading and tab order: the tab strip across the top
- * (open jobs, then Share and Issue), rail and panel, the tabs over the canvas,
+ * (open jobs, then Share), rail and panel, the tabs over the canvas,
  * the canvas, the dock, the properties panel, then the phone's bar.
  */
 

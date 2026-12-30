@@ -50,10 +50,13 @@ function spec(popover: HTMLElement): Spec | null {
   const base = (placement: Placement, gap: number, anchor: Element | null): Spec | null =>
     anchor ? { anchor, options: { placement, gap, fitHeight: true, minHeight: 160 } } : null;
   if (popover.matches(".dock-menu")) {
-    // Above the caret, left-aligned to it, 11px clear of the dock. The mode
-    // strip is up under the tab card now, so nothing else sits over the dock.
+    // Above the dock, left-aligned to the caret. The mode strip is up under the
+    // tab card now, so nothing else sits over the dock. In the full bar the
+    // caret is under its tools, so the list clears them too.
     const anchor = button("[data-flyout]");
-    return base("top-start", 11, anchor);
+    const dock = popover.closest(".dock");
+    const under = anchor && dock ? anchor.getBoundingClientRect().top - dock.getBoundingClientRect().top : 0;
+    return base("top-start", Math.max(11, under + 6), anchor);
   }
   if (popover.matches(".toolbars-card")) {
     // Beside the rail's Toolbars button, their bottoms level (Survey's toolBarVisibility.css).

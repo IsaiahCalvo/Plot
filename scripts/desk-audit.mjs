@@ -316,6 +316,8 @@ async function auditViewport(browser, viewport) {
     ["Open another", "[data-open-another]"],
     ["Issue", "#print-set"],
   ]) {
+    // Issue is a row of Share's menu (KAL-1071).
+    if (control === "Issue") await clickFirst(page, '[data-head-menu="share"]');
     await clickControl(page, {
       viewport: viewport.name,
       phase: phaseProject,
@@ -589,6 +591,7 @@ async function auditViewport(browser, viewport) {
     selector: phone ? '[data-phone-stop="file"]' : '[data-toggle-chrome="file"]',
     expect: () => surfaceOnScreen(page, fileSurface),
   });
+  await clickFirst(page, '[data-head-menu="share"]');
   await clickControl(page, {
     viewport: viewport.name,
     phase: phaseSheet,

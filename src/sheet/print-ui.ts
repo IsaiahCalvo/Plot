@@ -510,7 +510,7 @@ export function renderPrintDialogHtml(prompt: PrintPrompt, busy = false): string
           <h2 id="print-set-title">Issue Revision</h2>
           <button type="button" class="p-btn is-icon dialog-x" data-print-cancel aria-label="Close" ${disabled}><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button>
         </div>
-        <p class="dialog-sub">One PDF of this Project's Pages, all on one paper size.</p>
+        <p class="dialog-sub">Makes the final PDF to send out, and marks each Page with the revision and date.</p>
         ${checksJumpHtml(checks)}
         <form id="print-set-form" novalidate>
           <div class="print-body">

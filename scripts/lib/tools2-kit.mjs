@@ -103,6 +103,7 @@ export async function copyFromLibrary(page, ids) {
 
 export async function issueText(page) {
   await page.mouse.move(5, 5);
+  await page.click('[data-head-menu="share"]');
   await page.click("#print-set");
   await page.waitForSelector("[data-print-set-list]", { timeout: 5000 }).catch(() => {});
   const text = ((await page.textContent("[data-print-set-list]").catch(() => "")) ?? "").replace(/\s+/g, " ");

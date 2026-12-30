@@ -1177,6 +1177,7 @@ async function walkViewport(browser, viewport) {
   await clickFirst(page, "[data-close-schedule]");
 
   await openFile(page);
+  await clickFirst(page, '[data-head-menu="share"]');
   const issue = await clickFirst(page, "#print-set");
   await page.waitForTimeout(200);
   const dialog = await page.locator("[data-print-dialog]").count();

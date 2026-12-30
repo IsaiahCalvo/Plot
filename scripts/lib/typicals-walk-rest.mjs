@@ -24,6 +24,7 @@ export async function checkGrid(ctx, page) {
 
 export async function checkIssue(ctx, page) {
   await page.keyboard.press("Escape");
+  await page.click('[data-head-menu="share"]');
   await page.click("#print-set");
   await page.waitForSelector("[data-print-dialog]");
   const list = await page.evaluate(() => [...document.querySelectorAll(".print-tbd-list li span")].map((node) => node.textContent));

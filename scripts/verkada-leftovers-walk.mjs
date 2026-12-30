@@ -36,6 +36,7 @@ try {
   ctx.report("undo-back-to-semi-flush", /semi-flush/i.test(words), { words });
   await page.click("[data-terminal-editor] [data-te-key='done']");
   await page.waitForTimeout(400);
+  await page.click('[data-head-menu="share"]');
   await page.click("#print-set");
   await page.waitForSelector("[data-print-spec-list]", { timeout: 10000 });
   const facts = await page.evaluate(() => [...document.querySelectorAll("[data-print-spec-list] li")].map((li) => li.textContent?.trim()));

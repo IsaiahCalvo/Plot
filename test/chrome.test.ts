@@ -110,8 +110,9 @@ describe("the frame's header pieces", () => {
     expect(right).toContain(">Desk Job<");
     expect(right).toContain('id="print-set"');
     // Issue names the revision it makes (Plot audit, Dec 7): a new job's first is revision 0.
-    expect(right).toContain(">Issue Revision 0<");
-    expect(right.match(/p-btn is-primary/g) ?? []).toHaveLength(1);
+    expect(right).toContain(">Issue Revision 0…<");
+    // A row of Share's menu, not a blue button (Isaiah, Dec 30, KAL-1071).
+    expect(right).not.toContain("p-btn is-primary");
     // The header has no More menu; the rail's own More row (rail-more.ts) sits at the body's foot.
     expect(renderPropsHeaderHtml({ document: jobWithSheet(), busy: false })).not.toContain(">More<");
   });

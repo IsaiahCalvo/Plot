@@ -80,6 +80,7 @@ async function devices(ctx, page) {
 }
 
 async function issue(ctx, page) {
+  await page.click('[data-head-menu="share"]');
   await page.click("#print-set");
   await page.waitForSelector("[data-print-dialog]");
   await ctx.shot(page, "issue-dialog");
@@ -102,6 +103,7 @@ async function issue(ctx, page) {
   const after = await frontFacts(page);
   ctx.report("refresh-keeps-issue", after.words.filter((w) => w === "X").length === facts.words.filter((w) => w === "X").length, { open: after.kind, before: facts.words.filter((w) => w === "X").length, after: after.words.filter((w) => w === "X").length });
   // A second issue keeps the first PDF beside it in the job folder.
+  await page.click('[data-head-menu="share"]');
   await page.click("#print-set");
   await page.waitForSelector("[data-print-dialog]");
   const again = page.waitForEvent("download", { timeout: 60000 }).catch(() => null);

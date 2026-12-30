@@ -125,6 +125,7 @@ const scenes = {
   },
   async "issue"() {
     const { ctx, page } = await boot("B1");
+    await page.click('[data-head-menu="share"]');
     await film(page, "issue-open", () => page.locator("#print-set").click(), 1500);
     await film(page, "issue-cancel", () => page.locator("[data-print-cancel]").first().click(), 1500);
     await ctx.close();

@@ -76,6 +76,7 @@ async function walk(ctx, page) {
   await ctx.shot(page, "l01-after-edit");
 
   // Issue: the dialog, the download, and the PDF read back.
+  await page.click('[data-head-menu="share"]');
   await page.click("#print-set");
   await page.waitForSelector("[data-print-dialog]");
   await ctx.shot(page, "issue-dialog");

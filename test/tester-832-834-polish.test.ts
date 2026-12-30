@@ -77,13 +77,13 @@ describe("#755 Share's rows: one icon for one thing", () => {
   it("no two rows share one, and only Share… wears the Share button's own", () => {
     for (const view of [{ available: true, email: "a@example.com" }, { available: true, email: null }, { available: false, email: null }]) {
       const rows = icons(shareExportItems(view));
-      expect(rows.filter((row) => row.icon === "share").map((row) => row.words)).toEqual(view.available ? ["Share…"] : []);
+      expect(rows.filter((row) => row.icon === "share").map((row) => row.words)).toEqual(view.available ? ["Invite people or copy link…"] : []);
       expect(sharedIcons(rows)).toEqual([]);
     }
   });
 
   it("Share… is the first row, signed in or not", () => {
-    for (const email of [null, "a@example.com"]) expect(icons(shareExportItems({ available: true, email }))[0]).toEqual({ words: "Share…", icon: "share" });
+    for (const email of [null, "a@example.com"]) expect(icons(shareExportItems({ available: true, email }))[0]).toEqual({ words: "Invite people or copy link…", icon: "share" });
   });
 
   it("Home's ⋯ menu sends with the same glyph as Share's menu", () => {

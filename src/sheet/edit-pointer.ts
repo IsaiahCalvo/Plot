@@ -32,6 +32,7 @@ import { cropPlanTo } from "./crop-plan.ts";
 import { commitPathArray, pathArrayClick } from "./path-array-ui.ts";
 import type { PickItem } from "../document/select.ts";
 import { screenMatrix } from "./screen-matrix.ts";
+import { unlessTwoFingers } from "./two-fingers.ts";
 
 /**
  * The pointer side of an edit command. It listens on the Viewport in the
@@ -509,10 +510,17 @@ export function bindEditCommand(input: EditDesk & { tool: string }): void {
     paintEditOverlay(editOverlay(input.desk, input.sheet), "", shape, z);
   };
   vp.addEventListener("pointerdown", (event) => {
-    const s = editSession();
-    if (!s || event.button !== 0) return;
+    const now = editSession();
+    if (!now || event.button !== 0) return;
     event.preventDefault();
     event.stopImmediatePropagation();
+    // A finger's point waits until it is alone: two fingers zoom and set none. A pick follows the finger from the start.
+    if (now.picking) setsPoint(event);
+    else unlessTwoFingers(event, () => setsPoint(event));
+  }, true);
+  const setsPoint = (event: PointerEvent): void => {
+    const s = editSession();
+    if (!s || !vp.isConnected) return;
     const raw = input.pointFromEvent(event);
     if (isWindowTool(s.tool)) {
       const first = s.points[0];
@@ -535,7 +543,7 @@ export function bindEditCommand(input: EditDesk & { tool: string }): void {
       let last = raw;
       const follow = (move: PointerEvent): void => void (last = input.pointFromEvent(move));
       vp.addEventListener("pointermove", follow, true);
-      window.addEventListener("pointerup", () => vp.removeEventListener("pointermove", follow, true), { once: true });
+      for (const over of ["pointerup", "pointercancel"]) window.addEventListener(over, () => vp.removeEventListener("pointermove", follow, true), { once: true });
       watchFlip(() => {
         flipped = !flipped;
         if (press) paintPressBox(press.at, last);
@@ -561,7 +569,7 @@ export function bindEditCommand(input: EditDesk & { tool: string }): void {
     else if (TWO_POINT.includes(s.tool)) pointTool(input, gripSnap(s, at, s.ctrl));
     else if (s.tool === "patharray") pathArrayClick(input, at);
     else clickTool(input, s.tool, at);
-  }, true);
+  };
   vp.addEventListener("pointermove", (event) => {
     const s = editSession();
     if (!s) return;
@@ -594,6 +602,13 @@ export function bindEditCommand(input: EditDesk & { tool: string }): void {
       s.aim = raw;
       paintPreview();
     }
+  }, true);
+  // A second finger, or a press the system took: nothing is picked, and the box goes.
+  vp.addEventListener("pointercancel", () => {
+    zoomDown = null;
+    if (!press) return;
+    press = null;
+    repaint();
   }, true);
   vp.addEventListener("pointerup", (event) => {
     const s = editSession();

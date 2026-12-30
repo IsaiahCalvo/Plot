@@ -101,6 +101,7 @@ describe("first use, in the browser", () => {
     await page.fill("#job-folder", "Issue First");
     await page.click("#create");
     await page.waitForSelector("[data-desk='sheet']");
+    await page.click('[data-head-menu="share"]');
     await page.click("#print-set");
     const button = page.locator("[data-print-check]");
     await expect.poll(() => button.isVisible()).toBe(true);

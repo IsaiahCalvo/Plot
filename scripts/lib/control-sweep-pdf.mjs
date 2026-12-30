@@ -32,7 +32,8 @@ export async function issuePdf(page) {
     window.__sweepPdf.bytes = null;
   });
   await page.keyboard.press("Escape").catch(() => {});
-  await page.locator("#print-set:visible, .region-right-rail button:has-text('Issue'):visible").first().click({ timeout: 4000 });
+  await page.click('[data-head-menu="share"]');
+  await page.click("#print-set", { timeout: 4000 });
   await page.waitForSelector("[data-print-confirm]", { timeout: 5000 });
   const all = page.locator('[data-print-kind="all"]');
   if (await all.count()) await all.first().check().catch(() => {});

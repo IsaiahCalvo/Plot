@@ -360,11 +360,12 @@ describe("nothing feels broken, in the browser", () => {
     await page.waitForSelector(".device-mark.is-selected");
     const left = (): Promise<string> => page.evaluate(() => document.querySelector<HTMLElement>(".device-mark.is-selected")?.style.left ?? "");
     const start = await left();
-    await page.locator("button", { hasText: /^Issue Revision\b/ }).first().click();
-    const dialog = page.locator('[aria-modal="true"]', { hasText: "One PDF of this" });
+    await page.click('[data-head-menu="share"]');
+    await page.locator("[data-head-pop] button", { hasText: /Issue Revision\b/ }).click();
+    const dialog = page.locator('[aria-modal="true"]', { hasText: "Makes the final PDF" });
     await dialog.waitFor();
     // The keys on the window itself, not in one of its fields.
-    await dialog.getByText("One PDF of this").click();
+    await dialog.getByText("Makes the final PDF").click();
     await page.keyboard.press("ArrowRight");
     await page.keyboard.press("ArrowDown");
     await page.waitForTimeout(900);

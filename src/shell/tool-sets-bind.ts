@@ -42,7 +42,7 @@ function step(change: (settings: ToolSettings) => ToolSettings): boolean {
     setToolSettings(next);
     return true;
   } catch (error) {
-    ui.error = failureWords("Plot can't change the Tool set", error);
+    ui.error = failureWords("Plot can't change the set", error);
     repaint();
     return false;
   }
@@ -73,7 +73,7 @@ function commitRename(keepOpen: boolean): void {
   const draft = ui.draft ?? "";
   const old = toolSettings().toolSets.find((s) => s.id === id)?.name ?? "";
   if (!draft.trim()) {
-    ui.error = `Type a name for the Tool set. It keeps the name ${old}.`;
+    ui.error = `Type a name for the set. It keeps the name ${old}.`;
     if (!keepOpen) {
       ui.renaming = null;
       ui.draft = null;
