@@ -1,6 +1,6 @@
 import { strFromU8 } from "fflate";
 import { ArchiveLimitError, safeUnzip } from "./safe-unzip.ts";
-import { deviceSuiteId, parseChecklistAnswers, type Block, type Category, type Device, type FieldEvidence, type JobAttachment } from "./device.ts";
+import { deviceField, deviceSuiteId, parseChecklistAnswers, type Block, type Category, type Device, type FieldEvidence, type JobAttachment } from "./device.ts";
 import { markupGeometry, pageFraction, paperFromFraction } from "./kvjob.ts";
 import { floorAreaAt } from "./floor-areas.ts";
 import { floorLabel, sheetFloorLabel } from "./floor-label.ts";
@@ -19,6 +19,7 @@ import { underlayToViewport, viewportToUnderlay } from "./scale.ts";
 import { collectMedia, mediaWords, newMedia, walkPhoto, type WalkMedia } from "./walk-media.ts";
 import { sameMarkDeletedHere } from "./field-mark-memory.ts";
 import { type LookedMarkup, markKind, markLook } from "./walk-mark-look.ts";
+import { closetKeyOf, gearClosetName, modelClosetText, type WallFieldHost } from "./wall-fields/closets.ts";
 import { distinctWalkSuiteId, shownSpot, walkPageKey } from "./walk-page.ts";
 
 /**
@@ -47,6 +48,11 @@ export type KvjobMarkup = {
   readonly createdAt?: string;
 };
 type InPage = { readonly pageId?: string; readonly title?: string; readonly widthPt?: number; readonly heightPt?: number; readonly source?: { readonly app?: string; readonly nativeId?: string } };
+
+/** Whether the job has a closet of this name or room, so a panel put there moves into it (wall-fields/closets.ts). */
+const closetNamed = (document: PlotDocument, words: string): boolean =>
+  (document.closets ?? []).some((closet) => [closet.name, closet.room, modelClosetText(closet, document.closets)].some((name) => closetKeyOf(name) === closetKeyOf(words)));
+
 type InItem = IncomingFieldEvidence & { readonly source?: { readonly nativeId?: string }; readonly suiteId?: string; readonly tag?: string; readonly pageId?: string; readonly position?: Fraction; readonly location?: string; readonly building?: string; readonly wing?: string; readonly floor?: string | number; readonly mediaIds?: readonly string[]; readonly library?: { readonly categoryEntryId?: string; readonly typeEntryId?: string; readonly categoryName?: string; readonly typeName?: string } };
 export type FieldPackage = { readonly format?: string; readonly sourceApp?: string; readonly pages?: readonly InPage[]; readonly items?: readonly InItem[]; readonly annotations?: readonly unknown[];
   readonly job?: { readonly suiteJobId?: string; readonly source?: { readonly app?: string } };
@@ -587,7 +593,13 @@ export function fieldSuggestions(
       push({ kind: "wing", deviceId: device.id, newWing, tag: device.name, words: `${device.name}'s Wing: "${clean(device.wing ?? home?.wing) || "blank"}" to "${newWing}"` });
     }
     if (pkg.sourceApp === "survey" && home) notePlace(home, device, item, places);
-    if (newLocation && newLocation !== was) push({ kind: "location", deviceId: device.id, newLocation, tag: device.name, words: `${device.name}'s Location: "${was || "blank"}" to "${newLocation}"` });
+    // A panel in a closet prints its closet, whatever its own Location says. Once taken, the field's room isn't offered
+    // again at each send, and the row says why the sheets still name the closet.
+    const closet = gearClosetName(document as unknown as WallFieldHost, device);
+    if (newLocation && newLocation !== was && !(closet && newLocation === clean(deviceField(device, "location")))) {
+      const stays = closet && !closetNamed(document, newLocation) ? `. The sheets name its closet, ${closet}, until you move it to another closet` : "";
+      push({ kind: "location", deviceId: device.id, newLocation, tag: device.name, words: `${device.name}'s Location: "${was || "blank"}" to "${newLocation}"${stays}` });
+    }
   }
   for (const { suiteId, media } of fieldMedia(pkg, bySuite, notes)) {
     const words = mediaWords(media);
