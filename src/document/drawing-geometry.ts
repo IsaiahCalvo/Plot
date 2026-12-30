@@ -113,6 +113,13 @@ export const HEAD_FLOOR_PX = 0.18 * 96;
 /** Survey's ratio: the head is three times the stroke it sits on. */
 export const HEAD_WEIGHT_RATIO = 3;
 
+/**
+ * A head never takes more than this share of its line, so a short arrow has a small head and it grows as
+ * the line is pulled out (owner, 2026-12-30, KAL-1060). Survey's number (lineRenderHelpers.js, HEAD_LENGTH_SHARE).
+ */
+export const HEAD_LENGTH_SHARE = 0.375;
+const headRoomIn = (lengthIn: number): number => HEAD_LENGTH_SHARE * Math.max(lengthIn, 0);
+
 /** A callout's head is the default arrowhead size (DEFAULT_ARROW_IN, 0.18 in), passed where a stroke weight goes: head = weight x 3 (UI audit 18: it printed 0.54 in, three times over). */
 export const CALLOUT_HEAD_WEIGHT_IN = 0.18 / HEAD_WEIGHT_RATIO;
 export type ArrowheadStyle = "none" | "solid" | "vShape" | "openTriangle" | "openCircle" | GridHead;
@@ -131,13 +138,14 @@ export function isGridHead(value: unknown): value is GridHead {
 /** Survey's open arrow: two strokes this many line widths long, this far off the line, meeting at the end. */
 const OPEN_ARM_RATIO = 8;
 const OPEN_ARM_SPREAD = Math.PI / 6;
+const SPREAD = { cos: Math.cos(OPEN_ARM_SPREAD), sin: Math.sin(OPEN_ARM_SPREAD) };
 
 /**
  * Survey's open arrowhead (lineRenderHelpers.js, V_SHAPE): two strokes that meet on the end itself,
- * so the line runs right up to it. Held to the same least size as every head, and to the line's length.
+ * so the line runs right up to it. Held to the same least size as every head, and to its share of the line.
  */
 export function openHeadPoints(input: { at: Point; angleRad: number; weightIn: number; lengthIn: number }): [Point, Point, Point] {
-  const arm = Math.min(Math.max(input.weightIn * OPEN_ARM_RATIO, HEAD_FLOOR_PX / 96), Math.max(input.lengthIn, 0));
+  const arm = Math.min(Math.max(input.weightIn * OPEN_ARM_RATIO, HEAD_FLOOR_PX / 96), headRoomIn(input.lengthIn) / SPREAD.cos);
   const end = (spread: number): Point => ({
     xIn: input.at.xIn - arm * Math.cos(input.angleRad + spread),
     yIn: input.at.yIn - arm * Math.sin(input.angleRad + spread),
@@ -145,7 +153,6 @@ export function openHeadPoints(input: { at: Point; angleRad: number; weightIn: n
   return [end(OPEN_ARM_SPREAD), input.at, end(-OPEN_ARM_SPREAD)];
 }
 
-const SPREAD = { cos: Math.cos(OPEN_ARM_SPREAD), sin: Math.sin(OPEN_ARM_SPREAD) };
 /** Survey's slash leans 51 degrees off the line and reaches 5.7 widths each way. */
 const SLASH = { x: Math.cos((129 * Math.PI) / 180) * 5.7, y: Math.sin((129 * Math.PI) / 180) * 5.7 };
 
@@ -164,9 +171,9 @@ const GRID_HEAD_SHAPES: Readonly<Record<GridHead | "vShape" | "openTriangle", { 
 };
 const GRID_CIRCLE_R = 2.2;
 
-/** One line width for a grid head, held to the open arrow's least size and to the line's own length. */
+/** One line width for a grid head, held to the open arrow's least size and to its share of the line. */
 function gridUnitIn(weightIn: number, lengthIn: number): number {
-  return Math.min(Math.max(weightIn, HEAD_FLOOR_PX / 96 / OPEN_ARM_RATIO), Math.max(lengthIn, 0) / OPEN_ARM_RATIO);
+  return Math.min(Math.max(weightIn, HEAD_FLOOR_PX / 96 / OPEN_ARM_RATIO), headRoomIn(lengthIn) / (OPEN_ARM_RATIO * SPREAD.cos));
 }
 
 export type GridHeadInk =
@@ -193,10 +200,10 @@ export function headBack(style: GridHead | "vShape" | "openTriangle"): number {
   return GRID_HEAD_SHAPES[style].back;
 }
 
-/** max(3 * weight, 8 screen px), capped at the line's own length. Spec 4.6. */
+/** max(3 * weight, 8 screen px), held to its share of the line. Spec 4.6. */
 export function headSizeIn(input: { weightIn: number; zoom: number; lengthIn: number }): number {
   const wanted = Math.max(input.weightIn * HEAD_WEIGHT_RATIO, screenPxToInches(input.zoom, HEAD_FLOOR_PX));
-  return Math.min(wanted, Math.max(input.lengthIn, 0));
+  return Math.min(wanted, headRoomIn(input.lengthIn));
 }
 
 /**
@@ -226,7 +233,11 @@ export function solidHeadPoints(input: { at: Point; angleRad: number; sizeIn: nu
  */
 export function bodyInsetIn(style: ArrowheadStyle, weightIn: number, sizeIn: number, lengthIn = Infinity): number {
   if (isGridHead(style)) {
-    return GRID_HEAD_SHAPES[style].back * gridUnitIn(weightIn, lengthIn);
+    const { back, fill } = GRID_HEAD_SHAPES[style];
+    if (back === 0) return 0;
+    const unit = gridUnitIn(weightIn, lengthIn);
+    // A hollow head's half cap keeps the line's width when the head shrinks; two heads never cross.
+    return Math.min(back * unit + (fill ? 0 : Math.max(0, weightIn - unit) / 2), lengthIn / 2);
   }
   if (style === "solid") {
     return sizeIn / 3;
