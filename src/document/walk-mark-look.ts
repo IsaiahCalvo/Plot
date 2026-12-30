@@ -51,6 +51,12 @@ export type LookedMarkup = Omit<KvjobMarkup, "shape"> & {
   readonly audio?: object;
   readonly note?: string; readonly subject?: string;
   readonly groupId?: string; readonly locked?: boolean;
+  /** Survey says it is as Plot, or the walk, sent it. */
+  readonly untouched?: boolean;
+  /** The walk's own id for a mark that reached Survey from the walk and not from this job. */
+  readonly walkMarkId?: string;
+  /** A mark on words in Survey: highlight, underline, strikeout or squiggly. */
+  readonly wordMark?: string;
   /** The mark's points with the parts past the page's edge, when it runs off it. */
   readonly bleed?: readonly Fraction[];
 };
@@ -260,6 +266,41 @@ export function lookOf(shape: Shape, ptPerIn: number): Look | undefined {
     ...(geom.kind === "pen" && geom.pen && geom.widths ? { penType: geom.pen, penWidths: geom.widths } : {}),
     ...(fill?.kind === "solid" ? { fill: fill.color, fillOpacity: fill.opacity ?? 1 } : {}),
     ...(fill?.kind === "hatch" ? { hatch: hatchName(fill.pattern, fill.angleDeg), ...(fill.under ? { fill: fill.under.color, fillOpacity: fill.under.opacity ?? 1 } : {}) } : {}),
+  };
+}
+
+/**
+ * A field mark with the line and Fill the field gave it since Plot sent it, or null when it looks as it did: a width, an
+ * opacity, a line style, a Fill or a hatch (KAL-1055). Its spot, color and heads aren't judged here. Sizes come back a
+ * little off, so only a change someone would see counts.
+ */
+export function restyled(shape: Shape, mark: LookedMarkup, inPerPt: number): Shape | null {
+  const { style: now } = mark;
+  const { geom } = shape;
+  const drawn = ["line", "arrow", "rectangle", "cloud", "pen"].includes(geom.kind) || (geom.kind === "polyline" && !geom.holes?.length);
+  if (!now || typeof now !== "object" || !drawn || shape.link || !(inPerPt > 0)) return null;
+  // Survey draws a plain red line 1 pt wide.
+  const was = lookOf(shape, 1 / inPerPt) ?? { width: 1, opacity: 1 };
+  const off = (a: number, b: number) => Math.abs(a - b) > 0.04;
+  const wide = typeof now.width === "number" && now.width > 0 && Math.abs(now.width - was.width!) > Math.max(0.2, was.width! * 0.15);
+  const seen = off(share(now.opacity, 1), share(was.opacity, 1));
+  const dashed = (now.dash ?? "") !== (was.dash ?? "") && !(now.dash && !DASHES[now.dash]);
+  const closed = geom.kind === "rectangle" || geom.kind === "cloud" || (geom.kind === "polyline" && geom.closed);
+  const [fill, before] = [normalizeHex(now.fill), normalizeHex(was.fill)];
+  const filled = closed && (fill !== before || (now.hatch ?? "") !== (was.hatch ?? "") || Boolean(fill && off(share(now.fillOpacity, 1), share(was.fillOpacity, 1))));
+  if (!wide && !seen && !dashed && !filled) return null;
+  const next = markLook({ ...shape, fill: undefined } as Shape, { ...mark, style: { width: wide ? now.width : was.width, opacity: now.opacity, dash: now.dash, fill: now.fill, fillOpacity: now.fillOpacity, hatch: now.hatch } } as LookedMarkup, inPerPt, () => ({ xIn: 0, yIn: 0 }));
+  const { opacity: _opacity, ...stroke } = shape.stroke;
+  const { fill: _fill, ...rest } = shape;
+  return {
+    ...rest,
+    stroke: {
+      ...stroke,
+      ...(wide ? { weightIn: next.stroke.weightIn } : {}),
+      ...(dashed ? { dash: now.dash ? next.stroke.dash : [] } : {}),
+      ...seeThrough(seen ? share(now.opacity, 1) : share(shape.stroke.opacity, 1)),
+    },
+    ...(filled ? (next.fill ? { fill: next.fill } : {}) : shape.fill ? { fill: shape.fill } : {}),
   };
 }
 
