@@ -2053,6 +2053,10 @@ html.is-copy-drag * {
   white-space: nowrap;
 }
 
+/* A narrow window: the tools stand on three rows or four (dock-fit.ts is-tall), and hid the chip and Set scale. */
+#app .desk-stack:has(.dock.is-wrap) .calibrate-card { bottom: calc(var(--dock-gap) + 64px + var(--sp-2)); }
+#app .desk-stack:has(.dock.is-tall) :is(.object-iso-chip, .calibrate-card) { bottom: calc(var(--dock-gap) + 122px + var(--sp-2)); }
+
 .object-iso-count {
   padding: 0 4px 0 8px;
   color: var(--ink-body);

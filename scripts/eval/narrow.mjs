@@ -44,4 +44,55 @@ export async function narrow(bench, check) {
   }
   await check("Narrow", "Home: every button in reach, every name with room", () => share(Math.max(1, all), wrong));
   await w.shut();
+  await narrowJob(bench, check);
+}
+
+/** An open job in a narrow window: what floats at the left stands clear of the tools, whatever rows they take. */
+async function narrowJob(bench, check) {
+  const wrong = { panel: [], over: [], find: [] };
+  let panels = 0, finds = 0, cards = 0;
+  await Promise.all([[1100, 800], [1024, 768], [911, 700], [800, 640]].map(async ([width, height]) => {
+    const w = await bench.window({ width, height, still: true });
+    const { page } = w;
+    await w.open();
+    const cover = (what) => page.evaluate((selector) => {
+      const e = [...document.querySelectorAll(selector)].find((one) => one.checkVisibility());
+      if (!e) return null;
+      const r = e.getBoundingClientRect(), bars = document.querySelector("[data-dock-slot]").getBoundingClientRect();
+      return Math.round(Math.min(r.bottom, bars.bottom) - Math.max(r.top, bars.top)) * (r.left < bars.right && r.right > bars.left ? 1 : 0);
+    }, what);
+    const names = await page.locator(".icon-rail [data-left-panel]").evaluateAll((list) => [...new Set(list.filter((e) => e.checkVisibility()).map((e) => e.dataset.leftPanel))]);
+    for (const name of names) {
+      await page.locator(`.icon-rail [data-left-panel="${name}"]`).click();
+      await sleep(250);
+      panels += 1;
+      if ((await cover("[data-left-panel-host]")) > 1) wrong.panel.push(`${width} px, ${name}`);
+      if (name === "layers") {
+        // A tool brings its settings row and its own rows over the dock.
+        await page.keyboard.press("t");
+        await sleep(350);
+        panels += 1;
+        if ((await cover("[data-left-panel-host]")) > 1) wrong.panel.push(`${width} px, ${name} with the text tool`);
+        await page.keyboard.press("Escape");
+        await sleep(200);
+      }
+    }
+    await page.locator(`.icon-rail [data-left-panel="${names.at(-1)}"]`).click();
+    await w.calm();
+    await page.keyboard.press("Control+k");
+    await sleep(300);
+    finds += 1;
+    const field = await page.locator("[data-command-input]").evaluate((e) => e.getBoundingClientRect().width);
+    if (field < 140) wrong.find.push(`${width} px: ${Math.round(field)} px`);
+    await w.calm();
+    await page.getByRole("button", { name: "Calibrate Drawing Scale" }).first().click();
+    await sleep(500);
+    cards += 1;
+    const over = await cover(".calibrate-card");
+    if (over === null || over > 1) wrong.over.push(`${width} px: ${over}`);
+    await w.shut();
+  }));
+  await check("Narrow", "A side panel ends above the tools, with a tool's settings on too", () => share(Math.max(1, panels), wrong.panel));
+  await check("Narrow", "The command search has room to read what is typed", () => share(Math.max(1, finds), wrong.find));
+  await check("Narrow", "The drawing scale card stands clear of the tools", () => share(Math.max(1, cards), wrong.over));
 }
