@@ -82,6 +82,11 @@ optional `media/*` and `library.json`. Plot reads `package.json` and the page PD
   has more than one), its Location as the room, and its tag goes on the same spot. An MDF comes in first, so it is the main
   closet. A closet the job has by that name on that floor is the same one: it only gets its tag on the plan.
   Its photos stay in Walkthru, and the notes say so.
+- `job.copiedFrom`: the walk is a duplicate of that one, made for a second visit say. Its pages, items and marks go by the
+  first walk's ids, so they land on the Sheets and Devices the first walk brought. `job.gone` lists the shared ids of
+  the devices deleted in the duplicate: Plot names those it has as gone from the walk, and keeps them.
+- `pages[].job`: in a whole Project sent at once, the walk each page is from, with the same two fields. A walk and its
+  duplicates in one file are read as one (`walk-family.ts`): each page, item and mark once, as the last of them has it.
 - `closets[]`: a Node with no Category whose name is a closet's: `closetId` (the Node's id), `name`, `pageId`, `position`,
   `location`. The same rules. Survey, and a Plot from before this, skip the list.
   The job keeps which Closet each Node is (`WalkRecord.closets`), so the walk sent again makes no second one, and one deleted

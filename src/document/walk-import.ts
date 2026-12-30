@@ -6,6 +6,7 @@ import { PDFDocument, type PDFPage } from "pdf-lib";
 import { deviceSuiteId, type Block, type Category, type Device, type FieldEvidence, type JobAttachment } from "./device.ts";
 import { planAt, blockForItem, categoryMatch, fieldMarkId, plainBlockOf, markupShape, surveyEvidence, type IncomingFieldEvidence, type KvjobMarkup } from "./field-changes.ts";
 import { distinctWalkSuiteId, pageTurn, placedTurn, quarterTurn, shownSpot, walkPageKey } from "./walk-page.ts";
+import { visitsAsOne } from "./walk-family.ts";
 import { isKnownLeftOut, markKind, marksLeftOutWords, markLook, measureShapes, wordMarkShapes, type LookedMarkup } from "./walk-mark-look.ts";
 import { linksNowhereWords, type PageLanding, placedShape, recordingWords, stickyShape, withWalkFacts } from "./walk-placed-marks.ts";
 import { floorLabel, floorPlanTitle, isPlainFloor, LOWEST_FLOOR, parseFloor } from "./floor-label.ts";
@@ -57,11 +58,11 @@ export type WalkPage = {
   /** A Walkthru page's scale, when it has one: inches on the page's PDF for each real inch, as `plan.inPerRealIn` (KAL-1016). */
   readonly inPerRealIn?: unknown;
   /** The document this page came from, when a whole Project was sent as one file (KAL-1001). */
-  readonly job?: { readonly suiteJobId?: string; readonly name?: string };
+  readonly job?: { readonly suiteJobId?: string; readonly name?: string; readonly copiedFrom?: string; readonly gone?: readonly string[] };
   /** A Plot page's drawing on its printed page (kvjob.ts `KvjobPagePlan`): brought in without the title block round it. */
   readonly plan?: { readonly box?: { readonly x?: number; readonly y?: number; readonly width?: number; readonly height?: number }; readonly inPerRealIn?: unknown; readonly viewCones?: unknown; readonly itemLayers?: readonly unknown[]; readonly markLayers?: readonly unknown[]; readonly notes?: { readonly layer?: unknown; readonly texts?: readonly unknown[] } } };
 export type WalkItem = IncomingFieldEvidence & { readonly suiteId?: string; readonly tag?: string; readonly library?: { readonly categoryEntryId?: string; readonly typeEntryId?: string; readonly categoryName?: string; readonly typeName?: string; readonly aliases?: readonly unknown[] }; readonly pageId?: string; readonly position?: Fraction; readonly building?: string; readonly wing?: string; readonly floor?: string | number; readonly location?: string; readonly mediaIds?: readonly string[]; readonly source?: Source };
-export type WalkPackage = { readonly format?: string; readonly version?: number; readonly sourceApp?: string; readonly exportedAt?: string; readonly job?: { readonly name?: string; readonly suiteJobId?: string; readonly note?: string }; readonly pages?: readonly WalkPage[]; readonly items?: readonly WalkItem[]; readonly closets?: readonly WalkClosetNode[]; readonly annotations?: readonly unknown[]; readonly media?: readonly WalkMedia[]; readonly notes?: readonly unknown[] };
+export type WalkPackage = { readonly format?: string; readonly version?: number; readonly sourceApp?: string; readonly exportedAt?: string; readonly job?: { readonly name?: string; readonly suiteJobId?: string; readonly note?: string; readonly gone?: readonly string[] }; readonly pages?: readonly WalkPage[]; readonly items?: readonly WalkItem[]; readonly closets?: readonly WalkClosetNode[]; readonly annotations?: readonly unknown[]; readonly media?: readonly WalkMedia[]; readonly notes?: readonly unknown[] };
 export type WalkFile = { readonly pkg: WalkPackage; readonly files: Readonly<Record<string, Uint8Array>> };
 
 export type WalkPlan = {
@@ -167,7 +168,7 @@ export function readWalkFile(bytes: Uint8Array, sourceApp?: "walkthru" | "survey
   }
   // An empty entry in a damaged list says nothing: skip it, rather than stop the whole import on it.
   const real = <T>(list: readonly T[] | undefined): readonly T[] => (Array.isArray(list) ? list.filter((one) => one !== null && typeof one === "object") : []);
-  return { pkg: { ...pkg, pages: real(pkg.pages), items: real(pkg.items), ...(pkg.closets ? { closets: real(pkg.closets) } : {}) }, files };
+  return { pkg: visitsAsOne({ ...pkg, pages: real(pkg.pages), items: real(pkg.items), ...(pkg.closets ? { closets: real(pkg.closets) } : {}) }), files };
 }
 
 /** The longest building name a Page keeps; Walkthru takes up to 120 letters. */
@@ -686,7 +687,7 @@ export async function planWalkImport(document: PlotDocument, sent: WalkFile, pic
       sheet: drawingNumber(sheet.id),
       title: sheet.titleBlock.drawingTitle || sheet.name || "",
     }));
-  const gone = fromWalkthru ? goneFromWalk(document, memory.record, new Set(sentNow.map((one) => one.suiteId)), new Set(keyOfPage.values())) : [];
+  const gone = fromWalkthru ? goneFromWalk(document, memory, lostOf(walk.pkg), new Set(sentNow.map((one) => one.suiteId)), new Set(keyOfPage.values())) : [];
   gone.push(...cameBefore.gone(sheetOfPage.values(), fromWalkthru ? memory.record?.marks : undefined));
   const changes = [...resent.changes, ...marksChanged.changes];
   const notInJob = [...placed.notInJob.values()].map((one) => ({ ...one, count: one.tags.length, tags: one.tags.filter(Boolean) }));
@@ -744,11 +745,17 @@ export async function planWalkImport(document: PlotDocument, sent: WalkFile, pic
 /** The tick that brings back a page's marks the designer deleted. */
 const deletedMarksId = (sheetId: string): string => `marks:${sheetId}`;
 
+/** The devices the walker deleted in a duplicate of a walk: the duplicate never brought them, so its file says which. */
+const lostOf = (pkg: WalkPackage): ReadonlySet<string> =>
+  new Set([pkg.job, ...(pkg.pages ?? []).map((page) => page.job)].flatMap((job) => (Array.isArray(job?.gone) ? job.gone.map(clean) : [])));
+
 /** The pages and devices a walk brought here before and no longer has. They stay: the designer decides. */
-function goneFromWalk(document: PlotDocument, record: WalkRecord | undefined, items: ReadonlySet<string>, pages: ReadonlySet<string>): string[] {
-  if (!record) return [];
-  const sheets = allSheets(document).filter((sheet) => sheet.suitePage && Object.hasOwn(record.pages, sheet.suitePage) && !pages.has(sheet.suitePage));
-  const devices = document.devices.filter((device) => Object.hasOwn(record.devices, deviceSuiteId(device)) && !items.has(deviceSuiteId(device)));
+function goneFromWalk(document: PlotDocument, { record, devices: sent }: Memory, lost: ReadonlySet<string>, items: ReadonlySet<string>, pages: ReadonlySet<string>): string[] {
+  const sheets = allSheets(document).filter((sheet) => sheet.suitePage && Object.hasOwn(record?.pages ?? {}, sheet.suitePage) && !pages.has(sheet.suitePage));
+  const devices = document.devices.filter((device) => {
+    const id = deviceSuiteId(device);
+    return !items.has(id) && (Object.hasOwn(record?.devices ?? {}, id) || (lost.has(id) && sent.has(id)));
+  });
   return [
     ...sheets.map((sheet) => `${drawingNumber(sheet.id)}${sheet.name ? `, ${sheet.name}` : ""}`),
     ...devices.map((device) => `${device.name}${device.placement.kind === "placed" ? ` on ${drawingNumber(device.placement.sheetId)}` : ""}`),
