@@ -3,6 +3,7 @@
 import { writeFileSync } from "node:fs";
 import { bench } from "./kit.mjs";
 import { keys, windows } from "./keys.mjs";
+import { layouts } from "./layouts.mjs";
 import { look } from "./look.mjs";
 import { motion } from "./motion.mjs";
 import { much } from "./much.mjs";
@@ -13,7 +14,7 @@ import { slow } from "./slow.mjs";
 import { speed } from "./speed.mjs";
 import { drawing, filesIn, filesOut } from "./works.mjs";
 
-const AREAS = { "files-in": filesIn, "files-out": filesOut, drawing, plan, keys, windows, odd, online, much, look, motion, slow, speed };
+const AREAS = { "files-in": filesIn, "files-out": filesOut, drawing, plan, layouts, keys, windows, odd, online, much, look, motion, slow, speed };
 const wanted = process.argv.slice(2);
 const b = await bench(process.env.SITE ?? "dist-site");
 const rows = [];
