@@ -728,11 +728,6 @@ html[data-theme="light"] .ml-ink.hides-on-light {
   padding: 0 var(--sp-25);
   overflow-x: auto;
   overscroll-behavior-x: contain;
-  scrollbar-width: none;
-}
-
-.ml-chips::-webkit-scrollbar {
-  display: none;
 }
 
 .ml-chip {
