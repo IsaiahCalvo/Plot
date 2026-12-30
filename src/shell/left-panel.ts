@@ -27,7 +27,8 @@ import { railFootHtml } from "./rail-foot.ts";
  * panel at a time beside it. Clicking the active icon closes the panel; another
  * icon swaps it.
  *
- * The rail starts as Survey's does: Menu, Home, Pages, Search text. Plot's own
+ * The rail starts with Menu, then Survey's Pages and Search text. Home is the tab
+ * right above it, never a rail button too (owner 2026-12-30, KAL-1070). Plot's own
  * panels follow, then Annotations, and Survey's foot under it (rail-foot.ts). W3 owns what goes inside Stencil and Layers; this
  * file owns the rail and the panel that holds them.
  */
@@ -72,7 +73,6 @@ function railHtml(fileHtml: string, menuOpen: boolean): string {
         <button type="button" class="rail-btn" data-toggle-chrome="file" data-rail-file aria-haspopup="menu" aria-expanded="${menuOpen}" ${tipAttrs("Menu", null, "right")}>${icon("menu", 18)}</button>
         ${fileHtml}
       </div>
-      <button type="button" class="rail-btn" data-return-home aria-label="Home" ${tipAttrs("Home", null, "right")}>${icon("home", 18)}</button>
       ${groups}
       </div>
       ${railFootHtml()}
