@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { applyAction, createProject, findSheet } from "../src/document/index.ts";
 import { wallScene } from "../src/document/wall-scene.ts";
-import { wallSceneAboveSvg } from "../src/sheet/wall-svg.ts";
+import { wallSceneAboveSvg, wallShapeParts } from "../src/sheet/wall-svg.ts";
 
 /**
  * KAL-972: a window's press area was its Wall's thickness, about a pixel at Page fit, under a Wall
@@ -14,7 +14,9 @@ describe("the press on a window", () => {
     const wall = findSheet(doc, "B1")!.shapes[0]!;
     doc = applyAction({ document: doc, action: { type: "editWalls", sheetId: "B1", edit: { op: "addOpening", shapeId: wall.id, kind: "window", offsetIn: 3, widthIn: 0.5 } } });
     const sheet = findSheet(doc, "B1")!;
-    const svg = wallSceneAboveSvg(wallScene(sheet), sheet, 100, 62);
-    expect(svg).toContain('d="M475 500 L525 500" style="stroke:transparent;stroke-width:62"');
+    const svg = wallSceneAboveSvg(wallScene(sheet), sheet, 100, true);
+    // 14 screen px at any zoom, as the Wall's own.
+    expect(svg).toContain('d="M475 500 L525 500" style="stroke:transparent;stroke-width:max(14 * var(--screen-px, 1px), 12px)"');
+    expect(wallShapeParts(wall, 100).extras).toMatch(/style="stroke-width:max\(14 \* var\(--screen-px, 1px\), /);
   });
 });

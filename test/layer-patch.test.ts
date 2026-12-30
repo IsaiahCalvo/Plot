@@ -23,7 +23,7 @@ describe("the Shape layer, mark by mark", () => {
     for (const item of marks.items) expect(item.startsWith("<g") && item.endsWith("</g>")).toBe(true);
   });
 
-  it("keeps an unmoved mark's drawing and makes a moved, picked or zoomed one again", () => {
+  it("keeps an unmoved mark's drawing and makes a moved or picked one again", () => {
     const sheet = page();
     const marksOf = (on: typeof sheet, selection: Parameters<typeof shapeLayerMarkup>[0]["selection"] = none, zoom = 1) =>
       shapeLayerMarkup({ sheet: on, selection, pxPerIn: 96, zoom }).parts.find((part) => part.each && part.items.length > 0)!.items;
@@ -34,7 +34,8 @@ describe("the Shape layer, mark by mark", () => {
     expect(after[0]).not.toBe(before[0]);
     expect(after[1]).toBe(before[1]);
     expect(marksOf(sheet, { kind: "items", sheetId: "B1", items: [{ kind: "shape", id: line.id }] } as never)[0]).toContain("is-selected");
-    expect(marksOf(sheet, none, 0.25)[0]).not.toBe(before[0]);
+    // Its press width follows the zoom by style, so a zoom makes no mark again.
+    expect(marksOf(sheet, none, 0.25)).toEqual(before);
     expect(marksOf(sheet)).toEqual(before);
   });
 

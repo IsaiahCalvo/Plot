@@ -30,6 +30,14 @@ export function hitStrokeUnits(zoom: number, weightIn: number): number {
 }
 
 /**
+ * The same width as a style that follows the zoom by itself (`--screen-px`), so a zoom that comes to rest makes no
+ * mark again: on a page with 1,500 marks that took 70 ms. `least`: the drawing's own width, in user units.
+ */
+export function hitStrokeCss(weightIn: number, least = 0): string {
+  return `stroke-width:max(${HIT_FLOOR_PX} * var(--screen-px, 1px), ${Math.round(Math.max(least, weightIn * PX_PER_IN + HIT_MARGIN_PX) * 1000) / 1000}px)`;
+}
+
+/**
  * How close, in inches, a pointer has to be to this Shape at this zoom: half the
  * fat stroke, because a stroke straddles its centerline.
  */
