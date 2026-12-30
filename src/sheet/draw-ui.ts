@@ -74,7 +74,7 @@ import { openingPrompt, zonePrompt } from "./wall-focus.ts";
 import { placePrompt } from "./place-state.ts";
 import { kitFrame } from "./handle-kit.ts";
 import { shapePin } from "./pin-state.ts";
-import { hitStrokeUnits } from "./hit.ts";
+import { hitStrokeCss } from "./hit.ts";
 import { isBoxMode, pickedVertex, syncGripState } from "./grip-state.ts";
 import { startsOnBox } from "../document/vertex-edit.ts";
 import { pageScaleOf } from "../document/scale.ts";
@@ -927,7 +927,7 @@ export function svgForShape(shape: Shape, px: number, selected: boolean, zoom = 
   const attrs = `${strokeAttrs(shape.stroke, px, INK_ZOOM, true)} class="shape-stroke" data-paper-weight="${shape.stroke.weightIn}"`;
   // A hollow mark is picked by its line, as in Survey; once picked, a drag from its middle moves it.
   const fillHit = isClosedGeom(geom) && (selected || shape.wipeout || hasSolidMiddle(shape)) ? `fill="transparent"` : `fill="none"`;
-  const hit = `${fillHit} stroke="transparent" stroke-width="${hitStrokeUnits(zoom, shape.stroke.weightIn)}" stroke-linecap="round" stroke-linejoin="round"`;
+  const hit = `${fillHit} stroke="transparent" style="${hitStrokeCss(shape.stroke.weightIn)}" stroke-linecap="round" stroke-linejoin="round"`;
   let visible = "";
   let extras = "";
   if (geom.kind === "line" || geom.kind === "arrow") {
@@ -1052,7 +1052,7 @@ export function svgForShape(shape: Shape, px: number, selected: boolean, zoom = 
     visible = `${shapeFillSvg(shape, px)}<path class="link-tint" d="${pathFromPoints(corners, px, true)}" />${d ? `<path ${attrs} d="${d}" />` : ""}`;
   }
   if (geom.kind === "wall" || geom.kind === "zone") {
-    ({ visible, extras } = wallShapeParts(shape, px, hitStrokeUnits(zoom, shape.stroke.weightIn)));
+    ({ visible, extras } = wallShapeParts(shape, px));
   }
   if (geom.kind === "symbol") {
     ({ visible, extras } = symbolShapeParts(shape, px, zoom, selected));
@@ -1189,7 +1189,7 @@ function casingWidth(weightIn: number, px: number, _zoom: number): number {
   return Math.max((weightIn + 2 * PLAN_CASING_IN) * px, ink + screenFloor(zoom, 3));
 }
 
-type DrawnCasing = { readonly px: number; readonly zoom: number; readonly html: string };
+type DrawnCasing = { readonly px: number; readonly html: string };
 const drawnCasings = new WeakMap<Shape, DrawnCasing>();
 
 function shapeCasingsSvg(sheet: Sheet, px: number, zoom: number, skip: ReadonlySet<string>): string[] {
@@ -1197,7 +1197,7 @@ function shapeCasingsSvg(sheet: Sheet, px: number, zoom: number, skip: ReadonlyS
     .filter((shape) => !skip.has(shape.id) && !isLayerHidden(sheet.layerStates, shape.layerId) && casedShape(shape))
     .map((shape) => {
       const kept = drawnCasings.get(shape);
-      if (kept && kept.px === px && kept.zoom === zoom) return fadedSvg(kept.html, deskFade(shape.layerId));
+      if (kept?.px === px) return fadedSvg(kept.html, deskFade(shape.layerId));
       const width = casingWidth(shape.stroke.weightIn, px, zoom);
       if (shape.geom.kind === "symbol") {
         return symbolCasingSvg(shape, px, width);
@@ -1208,7 +1208,7 @@ function shapeCasingsSvg(sheet: Sheet, px: number, zoom: number, skip: ReadonlyS
       const words = isWords(shape) && drawsCloud(shape) ? `<path class="shape-stroke" fill="none" d="${cloudBorderD(shape, px)}"${turn} />` : "";
       const mark = words + svgForShape(shape, px, false, zoom, false).replace(/^<g class="shape-mark\s*" data-shape-id="[^"]*"( data-wipeout)?>/, "<g>");
       const html = `<g class="plan-casing" style="--cw:${width}px;--cwi:${2 * PLAN_CASING_IN * px}px">${mark}</g>`;
-      if (!READS_ROUND.has(shape.geom.kind) && !NAMES_ITSELF.test(html)) drawnCasings.set(shape, { px, zoom, html });
+      if (!READS_ROUND.has(shape.geom.kind) && !NAMES_ITSELF.test(html)) drawnCasings.set(shape, { px, html });
       return fadedSvg(html, deskFade(shape.layerId));
     });
 }
@@ -1261,12 +1261,12 @@ const READS_ROUND = new Set<string>(["wall", "zone", "symbol", "matchline", "dim
 /** A hatch's clip has an id of its own in each drawing: two pages may both show it, so it is never kept. */
 const NAMES_ITSELF = / id="/;
 
-/** One Shape's mark. A Shape is never changed in place, so its drawing is kept: a drag moves a few marks of many. */
+/** One Shape's mark. A Shape is never changed in place, so its drawing is kept: a drag moves a few marks of many. Only a picked one reads the zoom. */
 function markSvg(shape: Shape, px: number, selected: boolean, zoom: number): string {
   const make = (): string => withoutHighlightInk(shape, svgForShape(shape, px, selected, zoom, false));
   if (READS_ROUND.has(shape.geom.kind)) return make();
   const kept = drawnMarks.get(shape);
-  if (kept && kept.px === px && kept.zoom === zoom && kept.selected === selected) return kept.html;
+  if (kept && kept.px === px && kept.selected === selected && (kept.zoom === zoom || !selected)) return kept.html;
   const html = make();
   if (!NAMES_ITSELF.test(html)) drawnMarks.set(shape, { px, zoom, selected, html });
   return html;
@@ -1318,7 +1318,7 @@ export function shapeLayerMarkup(input: ShapeLayerInput): LayerMarkup {
       { items: [`${underMarks}${wallSceneBelowSvg(scene, input.pxPerIn, sceneCasing, input.sheet)}`], each: false },
       { items: casing, each: true },
       { items: marks, each: true },
-      { items: [wallSceneAboveSvg(scene, input.sheet, input.pxPerIn, hitStrokeUnits(zoom, 0))], each: false },
+      { items: [wallSceneAboveSvg(scene, input.sheet, input.pxPerIn, true)], each: false },
     ],
     close: "</svg>",
   };

@@ -1,5 +1,6 @@
 import "../styles/walls.css";
 import { haloAttrs } from "./halo.ts";
+import { hitStrokeCss } from "./hit.ts";
 import type { Point } from "../document/geom.ts";
 import type { SymbolMark } from "../document/openings.ts";
 import { DOOR_TAG_PT, openingPickRing, openingRun, type DoorTag } from "../document/openings.ts";
@@ -139,10 +140,10 @@ export function wallSceneBelowSvg(scene: WallScene, px: number, casing = "", she
 /**
  * Door and window symbols with their pick areas, and the zone tags: painted
  * over the Shapes so a door swing inside a Zone still takes the click. Along its
- * Wall an opening takes a press as wide as the Wall does (`hitUnits`): a window's
+ * Wall an opening takes a press as wide as the Wall does (`pressable`): a window's
  * own area is only the Wall's thickness, a pixel or two, and the Wall took the rest.
  */
-export function wallSceneAboveSvg(scene: WallScene, sheet: Sheet, px: number, hitUnits = 0): string {
+export function wallSceneAboveSvg(scene: WallScene, sheet: Sheet, px: number, pressable = false): string {
   noteSheet(sheet, sheetScale(sheet));
   const focus = focusedOpening();
   const layers = sceneLayers(sheet);
@@ -156,7 +157,7 @@ export function wallSceneAboveSvg(scene: WallScene, sheet: Sheet, px: number, hi
       const picked = focus?.wallId === item.wallId && focus.openingId === item.openingId;
       const ring = ringsPath([openingPickRing(wall.geom, opening)], px);
       const [a, b] = openingRun(wall.geom, opening);
-      const reach = hitUnits > 0 ? `<path class="opening-hit" d="M${n(a.xIn * px)} ${n(a.yIn * px)} L${n(b.xIn * px)} ${n(b.yIn * px)}" style="stroke:transparent;stroke-width:${n(hitUnits)}" />` : "";
+      const reach = pressable ? `<path class="opening-hit" d="M${n(a.xIn * px)} ${n(a.yIn * px)} L${n(b.xIn * px)} ${n(b.yIn * px)}" style="stroke:transparent;${hitStrokeCss(0)}" />` : "";
       const marks = item.marks.map((mark) => markSvg(mark, px, scene.stroke.weightIn)).join("");
       const tag = item.tag ? doorTagSvg(item.tag, px, scene.stroke.color) : "";
       return `<g class="opening-mark ${picked ? "is-selected" : ""}"${fadeAttr(deskFade(layers.opening(item)))} data-opening-id="${esc(item.openingId)}" data-opening-wall="${esc(item.wallId)}"><path class="opening-hit" d="${ring}" />${reach}${picked ? `<path class="opening-frame" d="${ring}" />` : ""}<g class="opening-ink" stroke="${esc(item.color ?? scene.stroke.color)}" fill="${WALL_FILL}">${marks}</g>${tag}</g>`;
@@ -195,13 +196,12 @@ function wallRect(geom: WallGeom): Point[] {
  * The per-Shape parts `svgForShape` wraps for a Wall or a Zone: a fat
  * transparent hit target and, when picked or hovered, a blue outline.
  */
-export function wallShapeParts(shape: Shape, px: number, hitUnits: number): { visible: string; extras: string } {
+export function wallShapeParts(shape: Shape, px: number): { visible: string; extras: string } {
   const geom = shape.geom;
   if (geom.kind === "wall") {
     const d = `M${n(geom.a.xIn * px)} ${n(geom.a.yIn * px)} L${n(geom.b.xIn * px)} ${n(geom.b.yIn * px)}`;
-    const width = Math.max(geom.thicknessIn * px, hitUnits);
     return {
-      extras: `<path class="wall-hit" d="${d}" fill="none" stroke="transparent" stroke-width="${n(width)}" stroke-linecap="butt" />`,
+      extras: `<path class="wall-hit" d="${d}" fill="none" stroke="transparent" style="${hitStrokeCss(shape.stroke.weightIn, geom.thicknessIn * px)}" stroke-linecap="butt" />`,
       visible: `<path class="shape-stroke wall-outline" d="${ringsPath([wallRect(geom)], px)}" fill="none" />`,
     };
   }

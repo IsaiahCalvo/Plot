@@ -1461,26 +1461,29 @@ export function bindDesk(input: {
     drawn("[data-shape-handles]", () => repaintShapeHandles(live.sheet, doc.selection, desk, zoom));
     keepTurnSide(desk);
   };
-  /** The desk's own lines keep one thickness, and a snap mark its size, in every frame of the zoom (draw.css). */
-  const thinHosts = new Set<SVGSVGElement>();
+  /**
+   * The desk's own lines keep one thickness, and a snap mark its size, in every frame of the zoom (draw.css). They
+   * are looked up once a zoom, and again when one of them was drawn anew: a search of a page with 1,500 marks takes
+   * 11 ms, too long for each frame.
+   */
+  let thin: { readonly hosts: Set<SVGSVGElement>; readonly marks: SVGElement[] } | null = null;
   const keepLines = (moving: boolean, live: number): void => {
     if (!moving) {
-      for (const host of thinHosts) host.style.removeProperty("--screen-px");
-      thinHosts.clear();
-    } else {
-      for (const line of desk.querySelectorAll<SVGElement>(SCREEN_LINES)) {
-        const host = line.ownerSVGElement;
-        if (host && !thinHosts.has(host)) thinHosts.add(host);
-      }
-      for (const host of thinHosts) host.style.setProperty("--screen-px", `${1 / (host.closest(".viewport-world") ? live : camera.zoom)}px`);
+      for (const host of thin?.hosts ?? []) host.style.removeProperty("--screen-px");
+      thin = null;
+      return;
     }
-    for (const mark of desk.querySelectorAll<SVGElement>("[data-drawn-at]")) {
-      mark.style.scale = String(Number(mark.dataset.drawnAt) / live);
+    if (!thin || ![...thin.hosts, ...thin.marks].every((node) => node.isConnected)) {
+      const hosts = new Set(thin?.hosts);
+      for (const line of desk.querySelectorAll<SVGElement>(SCREEN_LINES)) if (line.ownerSVGElement) hosts.add(line.ownerSVGElement);
+      thin = { hosts, marks: [...desk.querySelectorAll<SVGElement>("[data-drawn-at]")] };
     }
+    for (const host of thin.hosts) host.style.setProperty("--screen-px", `${1 / (host.closest(".viewport-world") ? live : camera.zoom)}px`);
+    for (const mark of thin.marks) mark.style.scale = String(Number(mark.dataset.drawnAt) / live);
   };
   /** `moving`: a gesture is moving the camera now. Otherwise only hosts it left scaled are put back. */
   const syncHandleZoom = (moving = false): void => {
-    if (!desk.isConnected || (!moving && zoomedHosts.size === 0)) return;
+    if (!desk.isConnected || (!moving && zoomedHosts.size === 0 && !thin)) return;
     const live = layerZoomFor(sheet.id);
     if (moving) drawKitAt(live);
     const svgK = (host: Element): number => handleRatio(live) / handleRatio(kitDrawnFor.get(host) ?? paintedZoom);

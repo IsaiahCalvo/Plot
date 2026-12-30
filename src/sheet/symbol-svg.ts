@@ -54,7 +54,7 @@ export function symbolShapeParts(shape: Shape, px: number, zoom: number, selecte
   const ring = symbolCorners(geom).map((p) => `${n(p.xIn * px)} ${n(p.yIn * px)}`);
   const foot = `M${ring.join(" L")} Z`;
   return {
-    extras: `<path class="symbol-hit" d="${foot}" fill="transparent" stroke="transparent" stroke-width="${n(screenPxToUserUnits(zoom, 6))}" />`,
+    extras: `<path class="symbol-hit" d="${foot}" fill="transparent" stroke="transparent" style="stroke-width:calc(6 * var(--screen-px, 1px))" />`,
     visible: `<g class="symbol-ink" data-symbol-id="${esc(geom.symbolId)}">${ink}</g>`,
   };
 }
