@@ -56,7 +56,7 @@ import {
 import { runLengthIn } from "../document/dimension-format.ts";
 import { frameMiddle, isTurnedRectangle, shapeBox, shapeFrame, type Arrowheads, type Box, type HeadStyle } from "../document/shapes.ts";
 import { PX_PER_IN } from "./camera.ts";
-import { isEditingText, onTextEditGrow, typedBoxHeightIn } from "./text-edit.ts";
+import { isEditingText, onTextEditChange, onTextEditGrow, typedBoxHeightIn } from "./text-edit.ts";
 import {
   ENDPOINT_PX,
   GHOST_PX,
@@ -1579,6 +1579,9 @@ export function setTypedCallout(next: { tip: Point; origin: Point } | null): voi
 /** Paints a new Callout's line again: the words he types make the box taller, and the line leaves its middle. */
 let repaintTyped: (() => void) | null = null;
 onTextEditGrow(() => repaintTyped?.());
+onTextEditChange(() => {
+  if (!isEditingText()) setTypedCallout(null);
+});
 
 /** A Callout on the page while its words are typed: its border and line go with the box. `null` puts it back. */
 export function paintTypedCallout(shape: Shape, heightIn: number | null): void {
