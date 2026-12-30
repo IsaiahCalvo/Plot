@@ -8844,6 +8844,13 @@ async function exportKvjob(document = state.document, reportError = false) {
   }
 }
 
+/** The job's Project, when it is in this person's Archive (KAL-1055). */
+async function awayProject(id: string | undefined): Promise<{ id: string; name: string } | null> {
+  if (!id || suiteState().projects.some((project) => project.id === id)) return null;
+  await loadArchivedProjects();
+  return archivedProjects(suiteState().userId).find((project) => project.id === id) ?? null;
+}
+
 async function sendToSuite(job: PlotDocument, target: TransferTarget): Promise<void> {
   const name = target === "survey" ? "Survey" : "Walkthru";
   if (!suiteState().email) {
@@ -8860,6 +8867,12 @@ async function sendToSuite(job: PlotDocument, target: TransferTarget): Promise<v
     file: job.project.name,
     projects: suiteState().projects.filter(canEditSuiteProject),
     projectId: job.project.suite?.projectId,
+    away: awayProject(job.project.suite?.projectId),
+    restore: async (id) => {
+      const { failed } = await moveArchivedProjects([id], false);
+      const project = suiteState().projects.find((each) => each.id === id);
+      return project && !failed ? { project } : { problem: failed || "Couldn't restore the project. Try again." };
+    },
     create: createSuiteProject,
     onSend: () => {
       tab = openTransferTab(name);

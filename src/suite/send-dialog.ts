@@ -16,6 +16,10 @@ export type SendInput = {
   readonly projects: readonly SuiteProject[];
   /** The one the job is in, when you can edit it. */
   readonly projectId?: string;
+  /** The job's own Project, when it is in your Archive (KAL-1055). */
+  readonly away?: Promise<{ readonly id: string; readonly name: string } | null>;
+  /** Take that Project out of Archive; what is wrong when it can't. */
+  readonly restore?: (id: string) => Promise<{ project: SuiteProject } | { problem: string }>;
   /** Make a Project; what is wrong when it can't. */
   readonly create: (name: string) => Promise<{ project: SuiteProject } | { problem: string }>;
   /** Send was pressed: open the other app's tab now, while the press still counts. */
@@ -57,12 +61,21 @@ export function sendBodyHtml(projects: readonly SuiteProject[], picked?: string)
   return `<span class="home-dialog-label" aria-hidden="true">Project</span>
     ${homeSelectHtml(`<select id="send-project" data-send-project>${sendOptionsHtml(projects, picked)}</select>`, "Project")}
     <div data-send-new hidden><label class="home-dialog-label" for="send-name">Project name</label><input id="send-name" class="home-dialog-field" data-kind="name" data-send-name maxlength="${PROJECT_NAME_MAX}" autocomplete="off" spellcheck="false" /></div>
+    <div class="send-away" data-send-away hidden></div>
     <p class="send-problem" role="alert" data-send-problem hidden></p>`;
+}
+
+/** The job's Project is in Archive: the crew's work is there, so sending without it starts a second job. */
+export function awayHtml(name: string, restoring = false): string {
+  return `<span>This document's project, “${esc(name)}”, is in Archive. Restore it to update the work that is there.</span>
+    <button type="button" class="home-dialog-btn" data-send-restore>${restoring ? '<span class="home-spinner" aria-hidden="true"></span><span>Restoring…</span>' : "Restore"}</button>`;
 }
 
 export function openSendDialog(input: SendInput): void {
   let projects = [...input.projects];
   let sending = false;
+  let restoring = false;
+  let away: { readonly id: string; readonly name: string } | null = null;
   /** The Project this window has just made: picked once the send stops, so a second try never makes another. */
   let madeId = "";
   let name: HTMLInputElement | null = null;
@@ -89,6 +102,7 @@ export function openSendDialog(input: SendInput): void {
   pickButton.setAttribute("autofocus", "");
 
   const isNew = () => pick.value === NEW_PROJECT;
+  const awayBox = card.querySelector<HTMLElement>("[data-send-away]")!;
   const ready = () => !isNew() || cleanProjectName(field.value) !== "";
   const say = (problem: string) => {
     wrong.textContent = problem;
@@ -96,12 +110,14 @@ export function openSendDialog(input: SendInput): void {
   };
   const paint = () => {
     fresh.hidden = !isNew();
-    pick.disabled = field.disabled = cancel.disabled = sending;
-    go.disabled = sending || !ready();
+    pick.disabled = field.disabled = cancel.disabled = sending || restoring;
+    go.disabled = sending || restoring || !ready();
+    const back = awayBox.querySelector<HTMLButtonElement>("[data-send-restore]");
+    if (back) back.disabled = sending || restoring;
     go.innerHTML = sending ? '<span class="home-spinner" aria-hidden="true"></span><span>Sending…</span>' : "Send";
     if (sending) card.setAttribute("aria-busy", "true");
     else card.removeAttribute("aria-busy");
-    dialog.hold(sending);
+    dialog.hold(sending || restoring);
     syncHomeSelects(card);
   };
   /** The Project to send to, made first when it is a new one. */
@@ -116,6 +132,35 @@ export function openSendDialog(input: SendInput): void {
     return { id: madeId };
   };
 
+  const sayAway = () => {
+    awayBox.hidden = !away;
+    awayBox.innerHTML = away ? awayHtml(away.name, restoring) : "";
+  };
+  void input.away?.then((found) => {
+    if (!found || !input.restore || !card.isConnected || projects.some((project) => project.id === found.id)) return;
+    away = found;
+    sayAway();
+    paint();
+  }).catch(() => undefined);
+  awayBox.addEventListener("click", async (event) => {
+    if (!away || sending || restoring || !(event.target as Element).closest("[data-send-restore]")) return;
+    restoring = true;
+    say("");
+    sayAway();
+    paint();
+    const back = await input.restore!(away.id).catch((error: unknown) => ({ problem: error instanceof Error ? error.message : String(error) }));
+    restoring = false;
+    if ("problem" in back) say(back.problem);
+    else {
+      projects = [back.project, ...projects.filter((project) => project.id !== back.project.id)];
+      pick.innerHTML = sendOptionsHtml(projects, back.project.id);
+      away = null;
+    }
+    sayAway();
+    paint();
+    (away ? awayBox.querySelector<HTMLButtonElement>("[data-send-restore]")! : go).focus({ preventScroll: true });
+  });
+
   pick.addEventListener("change", () => {
     say("");
     paint();
@@ -129,7 +174,7 @@ export function openSendDialog(input: SendInput): void {
   cancel.addEventListener("click", () => dialog.close());
   card.addEventListener("submit", async (event) => {
     event.preventDefault();
-    if (sending || !ready()) return;
+    if (sending || restoring || !ready()) return;
     sending = true;
     input.onSend?.();
     say("");
