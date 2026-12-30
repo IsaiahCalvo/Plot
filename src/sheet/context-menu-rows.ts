@@ -49,8 +49,8 @@ const ROW_ICONS: Readonly<Record<string, IconName>> = {
   "select-all": "select", "same-kind": "selectLike", "same-layer": "layerOne", "quick-select": "search", "edit-text": "text", info: "info",
   move: "move", rotate: "rotate", array: "array", polar: "polar", patharray: "pathArray", align: "alignLeft",
   group: "group", ungroup: "ungroup", front: "bringFront", forward: "oneUp", backward: "oneDown", back: "sendBack", "hatches-back": "hatchesBack", "words-front": "wordsFront", straighten: "line",
-  // Rows that open a submenu. Arrange wears Survey's stack.
-  similar: "selectLike", transform: "move", arrange: "layers", layer: "layersPair", layers: "layersPair", "show-hide": "eye", plan: "map", block: "block", "move-layer": "moveLayer", "move-sheet": "sheet", "text-case": "textCase", "riser-send": "route",
+  // Rows that open a submenu. Arrange wears the two boxes, as in Survey (KAL-1018).
+  similar: "selectLike", transform: "move", arrange: "bringFront", layer: "layersPair", layers: "layersPair", "show-hide": "eye", plan: "map", block: "block", "move-layer": "moveLayer", "move-sheet": "sheet", "text-case": "textCase", "riser-send": "route",
   hide: "eyeoff", lock: "lock", isolate: "layerOne", "view-hide": "viewEyeOff", "match-layer": "pipette",
   "show-all": "eye", "unlock-all": "unlock", unisolate: "layerOne",
   "object-only": "showOnly", "object-hide": "eyeoff", "object-show-all": "eye",
