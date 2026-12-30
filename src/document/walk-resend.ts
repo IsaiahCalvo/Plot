@@ -17,9 +17,10 @@ type Item = IncomingFieldEvidence & { readonly tag?: string; readonly pageId?: s
 export type ResentItem = { readonly suiteId: string; readonly item: Item; readonly page?: string };
 
 export type WalkChange = {
-  /** Its tick's name: the kind and the device's shared id. */
+  /** Its tick's name: the kind and the device's shared id, or the page's. */
   readonly id: string;
-  readonly kind: "move" | "tag" | "location" | "note";
+  readonly kind: "move" | "tag" | "location" | "note" | "building" | "wing" | "floor";
+  /** The device's Tag, or the page's drawing number. */
   readonly tag: string;
   readonly words: string;
   readonly ticked: boolean;
