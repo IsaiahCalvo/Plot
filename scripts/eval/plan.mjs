@@ -1,4 +1,5 @@
 // The plan inside its Viewport, and the marks that lie over it.
+import sharp from "sharp";
 import { share, sleep } from "./kit.mjs";
 
 const box = (page, at) => page.evaluate((sel) => { const e = [...document.querySelectorAll(sel)].find((x) => x.getClientRects().length); if (!e) return null; const r = e.getBoundingClientRect(); return { x: r.x, y: r.y, w: r.width, h: r.height }; }, at);
@@ -122,6 +123,31 @@ export async function plan(bench, check) {
     const now = await plan();
     const same = (a, b) => ["xIn", "yIn", "widthIn", "heightIn"].every((k) => Math.abs(a[k] - b[k]) < 0.01);
     return share(3, [now.source.fileName !== "Issue 2.pdf" && "the new issue did not go in", !same(now.placement, turned.placement) && "it lies another way than the plan it replaced", !near(stood, await drawn(page)) && "the Devices moved"].filter(Boolean));
+  });
+  // A picture has no way up written in it: turned half way round, the next picture has to follow the one it replaces.
+  await check("Plan", "The next picture of a plan turned half way round comes in the same way up", async () => {
+    await go();
+    const plan = async () => (await w.job()).sections.flatMap((section) => section.sheets).find((sheet) => sheet.id === "B1").viewport.underlay;
+    // Red across the top, white below: its top-left dot says which way up it lies.
+    const issue = (blue) => sharp({ create: { width: 900, height: 600, channels: 3, background: "#ffffff" } })
+      .composite([{ input: { create: { width: 900, height: 150, channels: 3, background: { r: 200, g: 20, b: blue } } }, top: 0, left: 0 }]).png().toBuffer();
+    const put = async (name, blue) => {
+      await page.locator("input[data-underlay-file]").first().setInputFiles({ name, mimeType: "image/png", buffer: await issue(blue) });
+      for (let i = 0; i < 50 && (await plan()).source.fileName !== name; i += 1) { await sleep(100); const fit = page.getByRole("button", { name: "Fit and calibrate" }); if (await fit.isVisible()) await fit.click(); }
+      await sleep(600);
+    };
+    const redOnTop = async () => { const { data } = await sharp(Buffer.from((await plan()).source.bytesBase64, "base64")).removeAlpha().raw().toBuffer({ resolveWithObject: true }); return data[1] < 100; };
+    await put("Issue 1.png", 20);
+    const first = await redOnTop();
+    for (let i = 0; i < 2; i += 1) {
+      await page.mouse.click(900, 300, { button: "right" }); await sleep(400);
+      await page.locator("[role=menuitem]:visible").filter({ hasText: /^Plan$/ }).last().hover(); await sleep(500);
+      await page.locator("[role=menuitem]:visible").filter({ hasText: "Rotate plan 90° right" }).last().click(); await sleep(1800);
+    }
+    const turned = await redOnTop();
+    await put("Issue 2.png", 60);
+    const now = await plan();
+    return share(4, [!first && "the first picture came in upside down", turned && "two quarter turns left it as it was", now.source.fileName !== "Issue 2.png" && "the new picture did not go in", (await redOnTop()) && "it lies the other way up than the one it replaced"].filter(Boolean));
   });
   // Each frame of a zoom into a picked Block: its frame hugs it, the rotate handle hangs by the frame, and the bar stays near.
   await check("Plan", "Zooming in on a picked Block keeps its frame, handle and bar on it", async () => {

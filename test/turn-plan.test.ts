@@ -167,6 +167,16 @@ describe("a plan rotated here, then the architect's next issue (KAL-1016)", () =
     expect([next.sourceWidth, next.sourceHeight]).toEqual([file.sourceWidth, file.sourceHeight]);
   });
 
+  it("half a turn on a picture: the next issue turns, the very same picture or its scan does not", async () => {
+    const u = b1(demo()).viewport.underlay!;
+    const old = { ...u, source: { ...u.source, kind: "image" as const, fileName: "Plan.png", mimeType: "image/png", bytesBase64: "BBBB", page: 1, pageCount: 1, turned: 180 as const, asScanned: { mimeType: "image/png", bytesBase64: "CCCC" } } };
+    const issue = { ...asInput(old.source), bytesBase64: "DDDD" };
+    const turn = async (source: { readonly bytesBase64: string }, deg: number): Promise<string> => `${source.bytesBase64}${deg}`;
+    expect(await turnLikeOld(old, issue, turn)).toMatchObject({ bytesBase64: "DDDD180", turned: 180, sourceWidth: u.source.width, sourceHeight: u.source.height });
+    for (const bytesBase64 of ["BBBB", "CCCC"]) expect(await turnLikeOld(old, { ...issue, bytesBase64 }, turn)).toMatchObject({ bytesBase64, turned: 180 });
+    expect(await turnLikeOld(old, { ...issue, sourceWidth: issue.sourceWidth * 1.5 }, turn)).toMatchObject({ bytesBase64: "DDDD" });
+  });
+
   it("leaves a page alone that stands that way already, one of another size, and any plan never rotated", async () => {
     const start = demo();
     const file = asInput(b1(start).viewport.underlay!.source);
