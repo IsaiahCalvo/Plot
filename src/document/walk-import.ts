@@ -266,10 +266,20 @@ function sameNotes(sheet: Sheet | undefined, page: WalkPage): boolean {
   return Array.isArray(said) && !!own && own.length === said.length && own.every((note, index) => note.text === said[index]);
 }
 
-/** A Plot page's title without its old drawing number: "B01 First Floor Plan" is "First Floor Plan" on its new Page. */
-function pageTitle(page: WalkPage, app: string | undefined): string {
+/**
+ * A Plot page's title without its old drawing number: "B01 First Floor Plan" is "First Floor Plan" on its new Page.
+ * Survey names a page by its file: "Depot.pdf" is "Depot", and a page of a longer file says which one, "Depot, page 2",
+ * the words Walkthru sends (KAL-1055).
+ */
+function pageTitle(page: WalkPage, app: string | undefined, pages: readonly WalkPage[]): string {
   const title = clean(page.title) || clean(page.name);
   const number = clean(page.pageId);
+  if (app === "survey") {
+    const [, file, at] = /^(\S+):(\d+)$/.exec(number) ?? [];
+    const plain = title.replace(/\.pdf$/i, "").trim();
+    const longer = !!file && pages.some((other) => other !== page && clean(other.pageId).startsWith(`${file}:`));
+    return plain && longer ? `${plain}, page ${at}` : plain;
+  }
   return app === "plot" && number && title.startsWith(`${number} `) ? title.slice(number.length + 1).trim() : title;
 }
 
@@ -382,7 +392,7 @@ export async function planWalkImport(document: PlotDocument, walk: WalkFile, pic
   }
   for (const [index, page] of bring.entries()) {
     const label = shownPageLabel(page, index);
-    const title = withDocumentName(pageTitle(page, walk.pkg.sourceApp), page, walk.pkg.pages ?? []);
+    const title = withDocumentName(pageTitle(page, walk.pkg.sourceApp, walk.pkg.pages ?? []), page, walk.pkg.pages ?? []);
     const box = planBox(page, walk.pkg.sourceApp);
     const app = walk.pkg.sourceApp === "plot" ? `plot:${clean(walk.pkg.job?.suiteJobId)}` : walk.pkg.sourceApp;
     const key = walkPageKey(page, app);

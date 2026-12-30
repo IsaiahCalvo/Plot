@@ -13,7 +13,8 @@ import { parsePlotValue } from "../src/document/model.ts";
 import { renderIssuePdf } from "../src/document/print.ts";
 import { LAYER_FIELD_MARKS } from "../src/document/layers.ts";
 import { deviceField } from "../src/document/device.ts";
-import { readWalkFile, shownSpot } from "../src/document/walk-import.ts";
+import { newProjectDocument } from "../src/document/new-project.ts";
+import { planWalkImport, readWalkFile, shownSpot } from "../src/document/walk-import.ts";
 import { renderWalkReviewHtml } from "../src/sheet/walk-review.ts";
 
 /** KAL-616: a walk from Walkthru comes into a Plot job as plan Sheets and Devices. */
@@ -214,6 +215,13 @@ describe("plot job import-kvjob: a walk from Walkthru", () => {
     const fromSurvey = (app: string) => zipSync({ "package.json": strToU8(JSON.stringify({ format: "kalvoe.job", sourceApp: "survey", job: { suiteJobId: "j", name: "J", source: { app, nativeId: "j", version: 1 } }, pages: [], items: [] })) });
     expect(readWalkFile(fromSurvey("survey")).pkg.job?.name).toBe("J");
     expect(() => readWalkFile(fromSurvey("plot"))).toThrow(/comes from Survey.*Use Import field changes/);
+  });
+
+  it("names a Survey page by its drawing, with no file ending, and says which page of a longer file (KAL-1055)", async () => {
+    const page = (pageId: string, title: string) => ({ pageId, file: "pages/p.pdf", title, source: { app: "survey", nativeId: pageId } });
+    const pkg = { format: "kalvoe.job", sourceApp: "survey", job: { suiteJobId: "j", name: "J", source: { app: "survey", nativeId: "j" } }, pages: [page("aaa:1", "Ground floor.pdf"), page("bbb:1", "Plans.pdf"), page("bbb:2", "Plans.pdf")], items: [] };
+    const plan = await planWalkImport(newProjectDocument({ name: "J" }), readWalkFile(zipSync({ "package.json": strToU8(JSON.stringify(pkg)), "pages/p.pdf": await pdf(1) })));
+    expect(plan.pages.map((made) => made.title)).toEqual(["Ground floor", "Plans, page 1", "Plans, page 2"]);
   });
 
   it("shows the counts in the desk's review window", () => {
