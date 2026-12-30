@@ -12,7 +12,13 @@
   var AGAIN = "plot.load-again";
   var FIRST = "plot.load-first-miss";
   var LOAD = /dynamically imported module|Importing a module script failed|Failed to load module script|Unable to preload|Setting up fake worker failed|Loading chunk|ChunkLoadError/i;
-  function started() { return Boolean(document.querySelector("#app .app")); }
+  // The page's own stylesheet is missing: the app would draw with no looks at all.
+  var bare = false;
+  // Somebody pressed something: from here on a reload could cost them a step.
+  var touched = false;
+  ["pointerdown", "keydown", "drop"].forEach(function (type) { window.addEventListener(type, function () { touched = true; }, true); });
+  function started() { return !bare && Boolean(document.querySelector("#app .app")); }
+  function quiet() { return !started() || !touched; }
   function reloadButton() {
     var button = document.createElement("button");
     button.type = "button";
@@ -42,8 +48,10 @@
     return true;
   }
   // Right after a release the site can serve the new page about a minute before
-  // all its files (seen Dec 22, 2026). Keep trying for two minutes, then stop.
-  function keepTrying() {
+  // all its files (seen Dec 22, 2026). Ask for the missing file every two
+  // seconds and load the page again as soon as it is there; every ten seconds
+  // load it anyway, as another file may be what is wrong. Stop after two minutes.
+  function keepTrying(file) {
     try {
       if (window.navigator.onLine === false) return false;
       var now = Date.now();
@@ -56,12 +64,24 @@
     } catch (error) {
       return false;
     }
-    setTimeout(function () {
-      if (window.navigator.onLine !== false && !started()) location.reload();
-    }, 10000);
+    var left = 5;
+    function again() {
+      if (window.navigator.onLine !== false && (bare || quiet())) location.reload();
+    }
+    function ask() {
+      left -= 1;
+      if (left <= 0) return again();
+      if (!file || !window.fetch) return void setTimeout(ask, 2000);
+      window.fetch(file, { method: "HEAD", cache: "no-store" }).then(function (answer) {
+        // A page in place of the file is the site's own "not found".
+        if (answer.ok && !/html/i.test(answer.headers.get("content-type") || "")) again();
+        else setTimeout(ask, 2000);
+      }, function () { setTimeout(ask, 2000); });
+    }
+    setTimeout(ask, 2000);
     return true;
   }
-  function show(kind, detail) {
+  function show(kind, detail, file) {
     if (shown) return;
     if (kind === "load" && !started() && triedAgain()) {
       shown = true;
@@ -86,6 +106,8 @@
         banner.append(line("span", "", "Part of Plot didn't load, so that step stopped. Reload the page to try again." + STAY), reloadButton());
       }
       document.body.append(banner);
+      // Nobody has pressed anything yet, so nothing can be lost: load it again once the part is there.
+      if (kind === "load" && !touched) keepTrying(file);
       return;
     }
     var note = line("div", "boot-note", "");
@@ -95,11 +117,16 @@
       note.append(line("h1", "", "Plot stopped while it was starting"), line("p", "", "Reload the page to try again." + STAY));
     } else {
       note.append(line("h1", "", "Plot didn't load"), line("p", "", "A file it needs is missing, or the connection dropped. Reload the page to try again. If you see this again, the site is missing a file."));
-      if (kind === "load" && keepTrying()) note.append(line("p", "", "Plot also tries again by itself every few seconds."));
+      if (kind === "load" && keepTrying(file)) note.append(line("p", "", "Plot also tries again by itself every few seconds."));
     }
     if (detail) note.append(line("p", "boot-file", detail));
     note.append(reloadButton());
     app.replaceChildren(note);
+  }
+  /** The address in a browser's own words for a part that failed. */
+  function named(message) {
+    var found = /https?:\/\/[^\s"')]+/.exec(message);
+    return found ? found[0] : "";
   }
   function fileOf(url) {
     var at = String(url || "").split("?")[0].split("/");
@@ -108,21 +135,24 @@
   window.addEventListener("error", function (event) {
     var target = event.target;
     if (target && target !== window && (target.tagName === "SCRIPT" || (target.tagName === "LINK" && /stylesheet|modulepreload/.test(target.rel)))) {
+      var file = target.src || target.href;
+      if (target.rel === "stylesheet" && document.readyState !== "complete") bare = true;
       // Once the app runs, a step that catches the failure says so itself.
-      if (!started()) show("load", "Missing: " + fileOf(target.src || target.href));
+      if (!started()) show("load", "Missing: " + fileOf(file), file);
     } else if ((event.error || event.message) && !/ResizeObserver/.test(String(event.message))) {
       var message = String((event.error && event.error.message) || event.message || "");
-      if (LOAD.test(message)) show("load", message);
+      if (LOAD.test(message)) show("load", message, named(message));
       else if (!started()) show("error", message);
     }
   }, true);
   window.addEventListener("unhandledrejection", function (event) {
     var message = String((event.reason && event.reason.message) || event.reason || "");
-    if (LOAD.test(message)) show("load", message);
+    if (LOAD.test(message)) show("load", message, named(message));
     else if (!started()) show("error", message);
   });
   window.addEventListener("vite:preloadError", function (event) {
-    if (!started()) show("load", String((event.payload && event.payload.message) || ""));
+    var message = String((event.payload && event.payload.message) || "");
+    if (!started()) show("load", message, named(message));
   });
   window.__plotLoadFailure = show;
 })();

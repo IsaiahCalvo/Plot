@@ -261,6 +261,12 @@
   box-shadow: 0 0 0 2px var(--chrome), 0 0 0 3px var(--ink-muted);
 }
 
+/* A tick box, a round choice and the words beside them are one control: the hand over all of it. */
+:is(#app, body) :where(input[type="checkbox"], input[type="radio"]):not(:disabled),
+:is(#app, body) label:has(> :is(input[type="checkbox"], input[type="radio"]):not(:disabled)) {
+  cursor: pointer;
+}
+
 /* --------------------------------------------------------------------------
    5. Selected. Hover does not repaint it; a press still shows (section 2).
       A chosen tab or row does nothing more on a click, so it loses the hand.
@@ -336,6 +342,18 @@
        A segmented control clips its items to its own rounded corners, so an
        item wears the ring just inside its edge.
    -------------------------------------------------------------------------- */
+/* A list field with no arrow of its own beside it showed the browser's: heavier, and another shape on each computer.
+   It takes the one the side panel's fields draw. */
+:is(#app, body) select:not(:has(~ :is(svg, button))) {
+  appearance: none;
+  padding-right: 24px;
+  background-image: var(--glyph-select);
+  background-position: right 6px center;
+  background-repeat: no-repeat;
+  text-overflow: ellipsis;
+  cursor: pointer;
+}
+
 /* A select shows keyboard focus the way a text field does: the caption
    grey line (KAL-810; never the accent on a field, as in Survey). */
 :is(#app, body) select:focus-visible {

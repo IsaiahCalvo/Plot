@@ -219,6 +219,7 @@ function onChange(event: Event): void {
     void readTypicalPicture(file)
       .then((picture) => {
         if (picture) send({ type: "editTypical", typicalId: typical.id, patch: { drawing: picture } }, `Picture set for ${typical.family}${typical.number}`);
+        else say("");
       })
       .catch((error: unknown) => say(failureWords("Plot can't read that file", error)));
     return;

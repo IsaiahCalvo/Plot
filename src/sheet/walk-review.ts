@@ -152,11 +152,11 @@ export function renderWalkReviewHtml(input: { plan: WalkPlan; source: string; su
   const media = plan.newMedia ?? [];
   const mediaTitle = media.every((one) => one.media.every((entry) => mediaSort(entry) === "photo")) ? "New photos" : "New Media";
   const nothingNew = fresh.length === 0 && added.length === 0 && plan.devices.length === 0 && closets.length === 0;
-  /** Only photos or the note come in: the line says those, not "0 plan Sheets". */
+  /** Only photos or the note come in: the line says those, not "0 plan Pages". */
   const small = nothingNew && (media.length > 0 || Boolean(plan.walkNote));
   const summaryParts: string[] = [];
-  if (fresh.length > 0 || (!small && added.length === 0 && plan.devices.length === 0)) summaryParts.push(plural(fresh.length, "plan Sheet", "plan Sheets"));
-  if (added.length > 0) summaryParts.push(`${plural(added.length, "other Sheet", "other Sheets")} (${added.map((one) => one.sheet).join(", ")})`);
+  if (fresh.length > 0 || (!small && added.length === 0 && plan.devices.length === 0)) summaryParts.push(plural(fresh.length, "plan Page", "plan Pages"));
+  if (added.length > 0) summaryParts.push(`${plural(added.length, "other Page", "other Pages")} (${added.map((one) => one.sheet).join(", ")})`);
   if (closets.length > 0) summaryParts.push(closetsWords(closets.length));
   if (!small) summaryParts.push(plural(plan.devices.length, "device", "devices"));
   if (media.length > 0) summaryParts.push(`${newMediaWords(plan)} for devices already here`);
@@ -277,7 +277,7 @@ export function openWalkReview(input: {
     progress.innerHTML = '<span class="save-spin" aria-hidden="true"></span><span></span>';
     progress.lastElementChild!.textContent = input.plan.devices.length
       ? `Importing ${plural(input.plan.devices.length, "device", "devices")}…`
-      : input.plan.pages.some((page) => page.isNew) ? "Importing Sheets…" : "Importing…";
+      : input.plan.pages.some((page) => page.isNew) ? "Importing Pages…" : "Importing…";
     go.before(progress);
     progress.focus({ preventScroll: true });
     void input.onImport().catch(input.onError).finally(() => {

@@ -207,6 +207,28 @@ export async function odd(bench, check) {
     return { score: !zoomed ? 0 : (off(was, now) < 2 ? 0.6 : 0) + (off(was, first) < 2 ? 0.4 : 0), note: `${off(was, now).toFixed(1)} px off once open, ${off(was, first).toFixed(1)} in the first frame` };
   });
 
+  await check("Odd use", "A file that is late after a release: the start goes on by itself once it is there", async () => {
+    // The page's script, its styles, a part it loads next, and one it loads after the start.
+    const late = 5000, files = [/^site-(?!load-boot).*\.js$/, /^site-.*\.css$/, /^frame-hold/, /^art-bundle/];
+    const waits = await Promise.all(files.map(async (file) => {
+      const fresh = await bench.window(), since = Date.now();
+      await fresh.context.route((url) => file.test(url.pathname.split("/").pop()), (route) =>
+        (Date.now() - since < late ? route.fulfill({ status: 404, contentType: "text/html", body: "not here yet" }) : route.continue()));
+      await fresh.page.goto(bench.start).catch(() => {});
+      let up = null;
+      while (up === null && Date.now() - since < late + 12000) {
+        await sleep(100);
+        const fine = await fresh.page.evaluate(() => Boolean(document.querySelector("#app .app")) && !document.querySelector("[data-load-failure]")
+          && document.documentElement.hasAttribute("data-booted") && getComputedStyle(document.body).margin === "0px").catch(() => false);
+        if (fine && Date.now() - since > late) up = Date.now() - since - late;
+      }
+      await fresh.shut();
+      return up;
+    }));
+    const wrong = waits.map((ms, i) => (ms === null ? `${files[i].source}: never` : ms > 5000 ? `${files[i].source}: ${ms} ms` : "")).filter(Boolean);
+    return share(files.length, wrong);
+  });
+
   await check("Odd use", "No error in the console", () => share(1, w.errors.filter((e) => !/QuotaExceeded|full disk/.test(e))));
   await w.shut();
 }

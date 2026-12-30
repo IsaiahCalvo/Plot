@@ -202,7 +202,7 @@ describe("what was deleted, here or in the walk (KAL-1005)", () => {
     const plan = await planWalkImport(before, await walkOf({ nodes: [{ ...first[0]!, notes: ["Mount high"] }, ...first.slice(1), cam("c9", 0.7, 0.7)] }));
     const page = html(plan);
     expect(page).toContain("Adds 1 device and makes 1 change.");
-    expect(page).not.toContain("0 plan Sheets");
+    expect(page).not.toContain("0 plan Pages");
     expect(plan.changes!.map((one) => one.words)).toEqual([expect.stringMatching(/^C1 note: (blank|".*") to "Mount high"$/)]);
     expect(page.indexOf("Changed in the walk")).toBeLessThan(page.indexOf(">Devices <"));
   });

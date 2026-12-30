@@ -4,6 +4,7 @@ import { trimClip, trimWorthIt } from "../document/ink-box.ts";
 import { clipFromPoints, cornersTouchPlan, normalizeClip } from "../document/underlay-clip.ts";
 import { registerCommand } from "../shell/command-registry.ts";
 import { armTool } from "../shell/contracts.ts";
+import { failureWords } from "../vendor/survey-feel/failureWords.js";
 import { editDesk, repaint, say, send } from "./edit-command.ts";
 import { editSession } from "./edit-state.ts";
 
@@ -82,9 +83,14 @@ export async function trimMargins(): Promise<void> {
   }
   say("Finding the drawing on the page…");
   // Loaded when pressed: it draws the page with pdf.js.
-  const { inkShareOfUnderlay } = await import("./underlay-measure.ts");
-  const share = await inkShareOfUnderlay(underlay);
-  if (editDesk()?.sheet.id !== d.sheet.id) return;
+  let share: Awaited<ReturnType<typeof import("./underlay-measure.ts").inkShareOfUnderlay>>;
+  try {
+    share = await (await import("./underlay-measure.ts")).inkShareOfUnderlay(underlay);
+  } catch (error) {
+    say(failureWords("Plot can't read the floor plan", error), "error");
+    return;
+  }
+  if (editDesk()?.sheet.id !== d.sheet.id) return say("");
   if (!share) {
     say("Plot can't find a drawing on that page. Use Crop plan and pick two corners.", "error");
     return;

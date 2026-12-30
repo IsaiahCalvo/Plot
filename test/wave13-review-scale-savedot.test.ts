@@ -105,8 +105,8 @@ describe("#598: walk import review lists auto-added discipline Sheets", () => {
     expect(addedCodes2.length).toBeGreaterThan(0);
     expect(addedCodes2).toContain("L01");
     const html2 = renderWalkReviewHtml({ plan: plan2, source: "South Amboy QA" });
-    // Must never misleadingly say "Adds 0 plan Sheets" while adding discipline sheets.
-    expect(html2).not.toContain("Adds 0 plan Sheets");
+    // Must never misleadingly say "Adds 0 plan Pages" while adding discipline sheets.
+    expect(html2).not.toContain("Adds 0 plan Pages");
     expect(html2).toContain("Other Sheets added");
     for (const extra of plan2.addedSheets ?? []) expect(html2).toContain(extra.sheet);
 
@@ -129,7 +129,7 @@ describe("#598: walk import review lists auto-added discipline Sheets", () => {
     const plan3 = await planWalkImport(afterFirst, doorWalk);
     expect(plan3.addedSheets).toEqual([]);
     const html3 = renderWalkReviewHtml({ plan: plan3, source: "Door Walk" });
-    expect(html3).toContain("Adds 1 plan Sheet and 1 device");
+    expect(html3).toContain("Adds 1 plan Page and 1 device");
     expect(html3).not.toContain("Other Sheets added");
   });
 });

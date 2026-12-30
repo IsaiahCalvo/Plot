@@ -116,6 +116,46 @@ describe("bughunt 11: the test site says what is going on", () => {
     }
   });
 
+  it("asks for the missing file every two seconds and loads the page as soon as it is there (KAL-1016)", async () => {
+    vi.useFakeTimers();
+    try {
+      const store = new Map<string, string>();
+      let up = false;
+      const asked: string[] = [];
+      const open = (started: boolean) => {
+        const page = fakePage(started);
+        page.window.navigator = { onLine: true };
+        page.window.sessionStorage = { getItem: (key: string) => store.get(key) ?? null, setItem: (key: string, value: string) => store.set(key, value) };
+        // Until the file is up the site answers with a page of its own.
+        page.window.fetch = async (file: string) => (asked.push(file), { ok: true, headers: { get: () => (up ? "text/javascript" : "text/html") } });
+        return page;
+      };
+      const file = "https://host/assets/main-AB12.js";
+      open(false).fire("error", { target: { tagName: "SCRIPT", src: file } });
+      const second = open(false);
+      second.fire("error", { target: { tagName: "SCRIPT", src: file } });
+      await vi.advanceTimersByTimeAsync(4_500);
+      expect(asked).toEqual([file, file]);
+      expect(second.reloads()).toBe(0);
+      up = true;
+      await vi.advanceTimersByTimeAsync(2_000);
+      expect(second.reloads()).toBe(1);
+      // A later part, after the app is up: only while nobody has pressed anything.
+      const late = { reason: new Error(`Failed to fetch dynamically imported module: ${file}`) };
+      const idle = open(true);
+      idle.fire("unhandledrejection", late);
+      await vi.advanceTimersByTimeAsync(2_500);
+      expect(idle.reloads()).toBe(1);
+      const busy = open(true);
+      busy.fire("unhandledrejection", late);
+      busy.fire("pointerdown", {});
+      await vi.advanceTimersByTimeAsync(30_000);
+      expect(busy.reloads()).toBe(0);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("says Plot stopped when it throws while starting", () => {
     const page = fakePage(false);
     page.fire("unhandledrejection", { reason: new Error("x is undefined") });

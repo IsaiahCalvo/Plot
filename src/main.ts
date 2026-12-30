@@ -4667,6 +4667,8 @@ function setStatus(
   if (heldNote && kind === "ok" && message && message !== HELD_WORDS && !/held inside/i.test(message)) {
     message = `${message} · held inside the Viewport`;
   }
+  // Words that end in "…" say what Plot is doing: they stay until the next words come, never a set three seconds.
+  if (kind === "ok" && message.endsWith("…")) durationMs ??= 120_000;
   state.status = statusCopy(message, kind);
   state.statusKind = kind;
   state.statusGoSheet = goSheet;
@@ -8253,7 +8255,7 @@ async function putScheduleOnSheets(): Promise<void> {
         ? after.length === 1
           ? `It prints on Page ${list} with the set and updates with every edit.`
           : `Added Pages ${list} in Section ${section}. They print with the set and update with every edit.`
-        : `${SET_SCHEDULE_INFO[printed].title}: ${after.length === 1 ? "Sheet" : "Sheets"} ${list}`,
+        : `${SET_SCHEDULE_INFO[printed].title}: ${after.length === 1 ? "Page" : "Pages"} ${list}`,
       "ok",
       first,
     );
@@ -9230,8 +9232,8 @@ async function landWalk(
     const sheets = plan.pages.filter((page) => page.isNew).length;
     const extra = plan.addedSheets?.length ?? 0;
     const parts = [
-      sheets ? `${sheets} plan ${sheets === 1 ? "Sheet" : "Sheets"}` : "",
-      extra ? `${extra} other ${extra === 1 ? "Sheet" : "Sheets"}` : "",
+      sheets ? `${sheets} plan ${sheets === 1 ? "Page" : "Pages"}` : "",
+      extra ? `${extra} other ${extra === 1 ? "Page" : "Pages"}` : "",
       plan.closets?.length ? closetsWords(plan.closets.length) : "",
       plan.devices.length ? `${plan.devices.length} ${plan.devices.length === 1 ? "device" : "devices"}` : "",
     ].filter(Boolean);

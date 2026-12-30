@@ -5,7 +5,7 @@ lowest line, run it again.
 
 ```
 npm run site:build
-CHROME=<chromium> SITE=dist-site node scripts/eval/run.mjs            # every area, about 7 minutes
+CHROME=<chromium> SITE=dist-site node scripts/eval/run.mjs            # every area, about 10 minutes
 CHROME=<chromium> SITE=dist-site node scripts/eval/run.mjs look speed # some of them
 ```
 
@@ -19,11 +19,12 @@ CHROME=<chromium> SITE=dist-site node scripts/eval/run.mjs look speed # some of 
 | `plan` | Zoom, fit and Escape inside a Viewport; the page's own fit; the highlighter over dark lines |
 | `keys` | Everything can be reached with keys alone, and shows its ring; a menu takes the keys and gives them back |
 | `windows` | Every button's window fits the screen and shuts |
-| `odd` | Faults found by hand once: Back, half-typed words, a quick stroke, Undo in a hurry, a full disk, a part that won't load, photos, memory |
+| `odd` | Faults found by hand once: Back, half-typed words, a quick stroke, Undo in a hurry, a full disk, a part that won't load, a file late after a release, photos, memory |
 | `online` | Signed in, against a stand-in server (`server.mjs`): share, Undo after it, Send to Survey and Walkthru, access taken away, and a server that is slow, down or broken |
 | `much` | Too much: 200 files, names of 120 letters, 50 more pages, 14 open jobs. Nothing sticks out, lies on another word or reads "1 files"; Home answers at once |
 | `look` | Contrast, cut words, hover, press, cursor, sizes, places and motion, in light and dark, and Windows contrast themes still tell on from off |
 | `narrow` | A narrow window: on Home every button in reach, every name with room to read; in a job the side panels, the search and the scale card clear of the tools |
+| `actions` | Every action the command search lists (about 260) is run: it works, its window fits, nothing is cut off, no words from the code, Escape shuts it |
 | `motion` | Every menu and window, frame by frame: its time, its curve, its slide, coming and going |
 | `slow` | The same work on a computer four times slower: page turns, picks, drags, undo, panels |
 | `big` | A very big job, 1,500 Devices on 27 pages: opening it, a pick, a drag, Undo, a page turn and each long Schedule |

@@ -80,6 +80,8 @@ async function press(w, where, start, out) {
         if (r.left < -1 || r.top < -1 || r.right > innerWidth + 1 || r.bottom > innerHeight + 1) found.push("off the screen");
       }
       if (/\bundefined\b|\bNaN\b|\[object|\b1 (files|pages|blocks|projects)\b|Invalid Date/.test(document.body.innerText)) found.push("a code word");
+      const plain = [...document.querySelectorAll("select")].filter((e) => e.checkVisibility({ visibilityProperty: true }) && getComputedStyle(e).appearance !== "none");
+      if (plain.length) found.push(`a list field with the browser's own arrow (${plain[0].getAttribute("aria-label") || plain[0].closest("label")?.innerText.split("\n")[0] || plain[0].className})`);
       if (document.documentElement.scrollWidth > innerWidth + 1) found.push("the page scrolls sideways");
       return { windows, found };
     });
@@ -93,13 +95,16 @@ async function press(w, where, start, out) {
 
 export async function windows(bench, check) {
   await Promise.all([[1440, 900], [960, 600]].map(async ([width, height]) => {
-    const w = await bench.window({ width, height });
-    const out = { all: 0, wrong: [], stuck: [] };
-    await press(w, "Home", w.home, out);
-    await press(w, "Job", () => w.open(), out);
+    const out = { all: 0, wrong: [], stuck: [], errors: [] };
+    // Home and an open job in a window each, side by side.
+    await Promise.all(["Home", "Job"].map(async (where) => {
+      const w = await bench.window({ width, height });
+      await press(w, where, where === "Home" ? w.home : () => w.open(), out);
+      out.errors.push(...w.errors);
+      await w.shut();
+    }));
     await check("Windows", `Each button's window fits and reads right (${width} by ${height})`, () => share(out.all, out.wrong));
     await check("Windows", `Escape shuts it (${width} by ${height})`, () => share(out.all, out.stuck));
-    await check("Windows", `No error in the console (${width} by ${height})`, () => share(1, w.errors));
-    await w.shut();
+    await check("Windows", `No error in the console (${width} by ${height})`, () => share(1, out.errors));
   }));
 }
