@@ -10,7 +10,9 @@ const stop = (page) => page.evaluate(() => {
   for (let x = e, i = 0; x && i < 4; x = x.parentElement, i += 1) ringed ||= ring(x);
   e.dataset.evalStop ??= String((globalThis.evalStops = (globalThis.evalStops ?? 0) + 1));
   const name = (e.getAttribute("aria-label") || e.innerText || e.placeholder || e.labels?.[0]?.innerText || (e.getAttribute("aria-labelledby") && document.getElementById(e.getAttribute("aria-labelledby"))?.innerText) || "").trim().replace(/\s+/g, " ").slice(0, 30);
-  return { id: e.dataset.evalStop, name, tag: `${e.tagName}.${String(e.className).split(" ")[0]}`, ringed, off: r.right < 1 || r.bottom < 1 || r.left > innerWidth - 1 || r.top > innerHeight - 1 || r.width < 2 };
+  // A tip shows at once for a control the keys reach, never only for the mouse.
+  const tipless = Boolean(e.dataset.tip || e.title) && e.getAttribute("aria-expanded") !== "true" && !document.querySelector(".tooltip:not([hidden])");
+  return { id: e.dataset.evalStop, tipless, name, tag: `${e.tagName}.${String(e.className).split(" ")[0]}`, ringed, off: r.right < 1 || r.bottom < 1 || r.left > innerWidth - 1 || r.top > innerHeight - 1 || r.width < 2 };
 });
 
 async function walk(page) {
@@ -52,6 +54,7 @@ export async function keys(bench, check) {
   }
   await check("Keys", "A menu takes the keys and gives them back", () => share(tried * 2, lost));
   await check("Keys", "Each stop shows a ring", () => share(stops.length, stops.filter((s) => !s.ringed).map((s) => s.name || s.tag)));
+  await check("Keys", "A tip shows for each stop that has one", () => share(stops.length, stops.filter((s) => s.tipless).map((s) => s.name || s.tag)));
   await check("Keys", "Each stop has a name to read out", () => share(stops.length, stops.filter((s) => !s.name).map((s) => s.tag)));
   await check("Keys", "Each stop is on the screen", () => share(stops.length, stops.filter((s) => s.off).map((s) => s.name || s.tag)));
   await w.shut();
