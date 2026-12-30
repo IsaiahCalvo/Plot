@@ -1219,8 +1219,10 @@
   pointer-events: none;
 }
 
-/* Hovered or picked, the box shows where it is: a thin pick-color line, off paper. */
-.notes-frame:hover {
+/* Hovered or picked, a Notes box, a View and a table show where they are: a thin pick-color line, off paper. */
+.notes-frame:hover,
+.sheet-view:not(.is-live):hover,
+.sheet-table:hover {
   outline: calc(1px / var(--desk-zoom, 1)) solid var(--select);
 }
 

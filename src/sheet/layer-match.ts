@@ -1,5 +1,6 @@
 import type { PickItem } from "../document/model.ts";
 import { registerCommand } from "../shell/command-registry.ts";
+import { followMoves } from "../shell/follow-moves.ts";
 import { icon } from "../shell/icons.ts";
 import { currentItems, editDesk, setPicks } from "./edit-command.ts";
 import { clickPick, itemAt } from "./edit-pick.ts";
@@ -21,7 +22,7 @@ type Session = { kind: Kind; sheetId: string; phase: "objects" | "target"; items
 
 let session: Session | null = null;
 let bar: HTMLElement | null = null;
-let frame = 0;
+let stopFollowing = (): void => {};
 
 function esc(value: string): string {
   return value.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;");
@@ -50,7 +51,7 @@ function barHtml(s: Session): string {
 }
 
 /** The bar lives in the dock slot; a repaint of the frame rebuilds the slot, so it goes back in. */
-function loop(): void {
+function keepBar(): void {
   const desk = editDesk();
   if (!session || !bar) return;
   if (!desk || desk.sheet.id !== session.sheetId) {
@@ -62,7 +63,6 @@ function loop(): void {
   const prompt = bar.querySelector<HTMLElement>("[data-layer-pick-prompt]");
   const html = promptHtml(session);
   if (prompt && prompt.innerHTML !== html) prompt.innerHTML = html;
-  frame = requestAnimationFrame(loop);
 }
 
 function paint(): void {
@@ -73,7 +73,7 @@ export function endLayerPick(): void {
   session = null;
   bar?.remove();
   bar = null;
-  cancelAnimationFrame(frame);
+  stopFollowing();
   document.body.classList.remove("is-layer-picking");
   window.removeEventListener("keydown", onKey, true);
   window.removeEventListener("pointerdown", onPointer, true);
@@ -158,6 +158,7 @@ function onPointer(event: PointerEvent): void {
     if (!hit) return;
     session.items = clickPick(desk.document, desk.sheet, session.items, hit);
     setPicks(session.items);
+    keepBar();
     return;
   }
   const layerId = hit ? layerIdsOf([hit])[0] : undefined;
@@ -182,7 +183,7 @@ function start(kind: Kind, phase: Session["phase"], items: PickItem[]): boolean 
   paint();
   window.addEventListener("keydown", onKey, true);
   window.addEventListener("pointerdown", onPointer, true);
-  loop();
+  stopFollowing = followMoves(() => editDesk()?.viewport ?? null, keepBar);
   return true;
 }
 

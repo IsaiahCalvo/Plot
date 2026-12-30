@@ -594,6 +594,7 @@ first, in all three repos.
 | Your picture and account menu | Only at the bottom left: the foot of Home's rail and the foot of an open document's left rail. Never at the top right, in any app (owner 2026-12-24, KAL-999). | Built | Built | Built |
 | Toolbars: show or hide the tool bar, make it compact, Workspaces | Left rail, at the foot, over Keyboard shortcuts (owner 2026-12-24, KAL-999) | Built (`ToolbarsMenu.jsx`) | Built: Survey's own card | Built (`src/shell/rail-foot.ts`) |
 | Keyboard shortcuts | Left rail, at the foot, under Toolbars | Built | Built | Built |
+| A document's left rail (KAL-1070) | One button for one job. Never a Home button: the Home tab does that. | Built | Built | Built. Panels that are two sides of one job share a button, with a tab for each in the panel: Blocks and Typicals, Closets and Links, Keynotes and Annotations. |
 | Home: the rail | Left: Documents, Projects, Templates; Archive and your picture at the foot. Your picture opens Survey's account menu: picture, name and email on top, then one row per place with its icon (Settings / Account, Connected Storage, Sign out). | Built | Built (KAL-917) | Built (KAL-917). Plot's Blocks and Typicals are tabs on its Templates page, beside Job templates. |
 | Get the desktop app (KAL-993) | The account menu, after Connected Storage, in a computer's browser only. It opens `/desktop-app.html`. | Built | Built | Built |
 | Home: make one | A "New" button at the top of each list card (New project, New template) | Built | New project (KAL-917) | New project, New template (KAL-917). A Block or Typical is still made inside a job. |
@@ -776,9 +777,12 @@ leaves out a row it has no use for, never moves one:
 3. Plot only: Issue Revision N…, the final PDF with its revision marked. Then
    Export PDF…, Print…, then the app's other files (PowerPoint, Excel, Visio…)
 4. Save to OneDrive…, Save to Google Drive…
-5. Download job file (.kvjob)
+5. Save a copy of this job (Plot, a .plt file), Save a copy of this document
+   (Survey and Walkthru, a .kvjob file)
 
-The word is "Export", never "Download", but for the job file.
+The word is "Export", never "Download". Row 5 says what the file is for (owner
+2026-12-30, on "Download job file" and "Save backup": what are they for?). It is
+one row, never two, and the file opens again in the app that saved it.
 
 - **Row 1** says what it does (owner 2026-12-30, KAL-1071: he pressed "Share…"
   and looked for Google Drive there). It opens Document access: people by email
@@ -789,10 +793,11 @@ The word is "Export", never "Download", but for the job file.
   project; Plot leaves it out, a job is always one document), its Project
   ("No project" first, then yours, then New project…), Cancel and Send. It says
   "Sending…" in the button and shows a failure in the window. A file sent with
-  no project is its sender's alone.
+  no project is its sender's alone. In Plot the window also has "No internet?
+  Save a file" (a .kvjob), since Survey and Walkthru can't open a .plt.
 - **Someone who can only view** (an invite as Viewer, or a public link) gets
   Export PDF… and Print…, and with an invite the other files too. Share, Send
-  and the job file stay with the people who can edit.
+  and the saved copy stay with the people who can edit.
 - **Export PDF…** opens one window: which pages, and Annotated, Flattened or
   Original where the app has them. It ends with the toast "Exported <file>". A copy
   with marks on a PDF the person brought is `X-annotated.pdf` (Survey,

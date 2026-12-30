@@ -83,11 +83,11 @@ export const KEYMAP = {
   "object-track": { label: "Snap tracking on or off", keys: ["F11"] },
   "left-panel": { label: "Show or hide the panel", keys: ["F7"] },
   "panel-layers": { label: "Layers", keys: ["F9"] },
-  "panel-stencil": { label: "Block from the Template", keys: ["/"], also: ["Shift+/"] },
+  "panel-stencil": { label: "Place a Block", keys: ["/"], also: ["Shift+/"] },
   // Rayon's Alt+1 to Alt+6 and Alt+0: the left panels, in the icon column's order.
   "pane-1": { label: "Pages panel", keys: ["Alt+Digit1"] },
   "pane-2": { label: "Layers panel", keys: ["Alt+Digit2"] },
-  "pane-3": { label: "Template panel", keys: ["Alt+Digit3"] },
+  "pane-3": { label: "Blocks panel", keys: ["Alt+Digit3"] },
   "pane-4": { label: "Schedules panel", keys: ["Alt+Digit4"] },
   "pane-5": { label: "Typicals panel", keys: ["Alt+Digit5"] },
   "pane-6": { label: "Closets panel", keys: ["Alt+Digit6"] },

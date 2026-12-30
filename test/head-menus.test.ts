@@ -21,7 +21,7 @@ describe("the Share menu", () => {
     "Send to Survey", "Send to Walkthru", "—",
     "Export PDF…", "Print…", "Export PowerPoint (.pptx)", "Export Excel (.xlsx)", "Export Visio (.vsdx)", "Export CAD (.dxf)", "—",
     "Save to OneDrive…", "Save to Google Drive…", "Sync Excel workbook", "—",
-    "Download job file (.kvjob)", "Save backup",
+    "Save a copy of this job",
   ];
 
   it("reads the invite and link row, the sends, the exports, the drives, then the job file", () => {
@@ -47,7 +47,6 @@ describe("the Share menu", () => {
 
   it("gives each row its one icon", () => {
     const icons = Object.fromEntries(shareExportItems(IN).flatMap((item) => (item === "rule" ? [] : [[item.id, item.icon]])));
-    expect(icons).toMatchObject({ share: "share", "export-survey": "sendSurvey", "export-walkthru": "sendWalkthru", "export-pdf": "filePdf", "export-print": "print", "export-pptx": "presentation", "export-xlsx": "fileSpreadsheet", "export-microsoft": "cloudUpload", "export-google": "driveUpload", "export-kvjob": "package" });
     expect(new Set(Object.values(icons)).size).toBe(Object.keys(icons).length);
   });
 

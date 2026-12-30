@@ -1,5 +1,6 @@
 // Steady: nothing works while nobody touches it, what keeps one size keeps it in every frame of a zoom, and a bar goes with its mark.
-import { sleep } from "./kit.mjs";
+import { runAction } from "./actions.mjs";
+import { openPanel, PANELS, sleep } from "./kit.mjs";
 
 const UNDER = 15;
 const ZOOM_PARTS = ".kit-dot, .handle-rotate, .handle-pin, .handle-endpoint, .handle-pad, .text-tick, .selection-bar, .text-edit-bar";
@@ -87,10 +88,17 @@ export async function steady(bench, check) {
     glued.push({ name, ...await stays(() => press(label), ".device-mark.is-selected", ".selection-bar") });
   }
   await w.calm();
-  for (const name of ["Pages", "Search text", "Layers", "Schedules", "Typicals", "Links", "Keynotes", "Annotations", "History"]) { if (await press(name)) await atRest(`${name} open`); }
+  for (const name of PANELS) { await openPanel(page, name); await atRest(`${name} open`); }
+  if (await press("History")) await atRest("History open");
   await press("Close panel");
   await w.calm();
   await sleep(600);
+  for (const [id, label] of [["layer-match", "Match Layer"], ["copy-base", "Copy with base point"]]) {
+    await w.calm();
+    if (await runAction(page, id, label) !== "ran") throw new Error(`${label} did not run`);
+    await atRest(`${label} asking for a point`);
+  }
+  await w.calm();
   await tab("A03");
   await arm("line");
   await drag([600, 440], [880, 560]);

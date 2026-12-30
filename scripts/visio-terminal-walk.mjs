@@ -26,7 +26,7 @@ try {
   await page.goto(`${base}/index.html?reset`);
   await page.waitForSelector(".app.has-project", { timeout: 30000 });
   await wait(1500);
-  await page.click('[data-left-panel="typicals"]');
+  await page.locator('[data-left-panel="typicals"]').first().evaluate((el) => el.click());
   await wait(400);
   await page.locator("[data-ty-open]").first().click();
   await wait(600);

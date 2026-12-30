@@ -984,6 +984,12 @@ body.is-row-drag .sl-drop-hint {
   overflow-y: auto;
 }
 
+/* The four choices, two to a line. */
+.cc-fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+}
+
 /* A closet choice he set: the dot before its name, "Use Plot's choice" at the end of the line. */
 .cc-label {
   display: flex;
@@ -1006,8 +1012,8 @@ body.is-row-drag .sl-drop-hint {
 }
 
 /* The Equipment table: one row a box, his changes marked with the override dot (slice 10). */
-.ce-head {
-  margin-top: var(--sp-2);
+.closet-card .ce-head {
+  margin: var(--sp-2) 0 var(--sp-1);
   color: var(--ink);
   font-weight: 600;
 }
@@ -1107,6 +1113,18 @@ body.is-row-drag .sl-drop-hint {
   margin: 0;
 }
 
+/* Every control sits on its row's middle, so all rows are one height. */
+.ce-table .ce-mid {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+}
+
+.ce-table :is(select, button) {
+  vertical-align: middle;
+}
+
 .ce-table tr {
   height: 26px;
 }
@@ -1125,13 +1143,8 @@ body.is-row-drag .sl-drop-hint {
   width: 40px;
 }
 
-.ce-move + .ce-move {
-  margin-left: 2px;
-}
-
-.ce-act {
-  display: flex;
-  gap: 4px;
+.ce-btn + .ce-btn {
+  margin-left: 4px;
 }
 
 .ce-btn {

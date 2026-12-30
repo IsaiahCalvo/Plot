@@ -73,7 +73,7 @@ function install(): void {
   // Closing the Stencil from its rail icon lets go of the search, so it
   // opens next time with every tile showing (audit 16).
   document.addEventListener("click", (event) => {
-    const rail = event.target instanceof Element ? event.target.closest<HTMLElement>('[data-left-panel="stencil"]') : null;
+    const rail = event.target instanceof Element ? event.target.closest<HTMLElement>('.icon-rail [data-left-panel="stencil"]') : null;
     if (rail?.getAttribute("aria-pressed") !== "true") return;
     const box = document.querySelector<HTMLInputElement>("[data-stencil-search]");
     if (box?.value) {

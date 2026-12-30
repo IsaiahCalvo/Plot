@@ -1,4 +1,4 @@
-import { connectMicrosoft, disconnectMicrosoft, DriveError, MicrosoftDrive, microsoftConnected, microsoftFileUrl, type DriveItem } from "../suite/microsoft-drive.ts";
+import { connectMicrosoft, disconnectMicrosoft, DriveError, MicrosoftDrive, microsoftConnected, microsoftFileUrl, realItem, type DriveItem } from "../suite/microsoft-drive.ts";
 import { DRIVE_JOB_FILES, DRIVE_PLAN_FILES } from "../suite/drive-files.ts";
 import { openHomeDialog } from "./home-dialog.ts";
 import { icon } from "./icons.ts";
@@ -108,7 +108,9 @@ export function openOneDriveModal(options: Options): void {
   let staged: { place: Place; name: string; bytes: Blob; type: string } | undefined;
   const tell = (words: string) => { status.textContent = words; };
   const report = (error: unknown) => {
-    tell(failureWords("Could not reach Microsoft. Try again.", error));
+    tell(failureWords("Could not open that in OneDrive. Try again.", error));
+    // A fault in Plot itself goes to the crash log: it once read as Microsoft being out of reach.
+    if (error instanceof TypeError || error instanceof SyntaxError) window.reportError(error);
     connect.hidden = microsoftConnected() && !(error instanceof DriveError && error.status === 401);
   };
   function locked(value: boolean): void {
@@ -217,9 +219,9 @@ export function openOneDriveModal(options: Options): void {
   }
   function items(entries: DriveItem[], query: string, fallback?: string): Row[] {
     return entries.flatMap((entry) => {
-      const item = entry.remoteItem ?? entry;
+      const item = realItem(entry);
       const id = item.parentReference?.driveId ?? fallback;
-      if (!id || !item.name.toLowerCase().includes(query.toLowerCase())) return [];
+      if (!id || !item.id || !item.name?.toLowerCase().includes(query.toLowerCase())) return [];
       if (item.folder) return [{ name: item.name, open: () => enter(folder(item.name, id, item.id)) }];
       if (!opensHere(mode, item.name)) return [];
       return [{ name: item.name, file: true, open: () => openFile(item, id) }];
@@ -236,6 +238,8 @@ export function openOneDriveModal(options: Options): void {
       loading();
       try {
         const mine = await drive.myDrive();
+        // SharePoint is for work and school accounts: Microsoft refuses a personal one there.
+        sources.querySelector<HTMLElement>("[data-sites]")!.hidden = mine.driveType === "personal";
         if (turn === revision && dialog.isOpen()) enter(folder("My OneDrive", mine.id), true);
       } catch (error) {
         if (turn === revision && dialog.isOpen()) failed(error, () => sources.querySelector("button")?.click());
@@ -254,6 +258,7 @@ export function openOneDriveModal(options: Options): void {
       })) }),
     })) }, true)),
   );
+  sources.lastElementChild!.setAttribute("data-sites", "");
   sharedLink.addEventListener("submit", async (event) => {
     event.preventDefault();
     if (busy) return;

@@ -25,11 +25,11 @@ export type DriveItem = {
   folder?: object;
   file?: { mimeType?: string };
   parentReference?: { driveId?: string; id?: string };
-  remoteItem?: Omit<DriveItem, "remoteItem">;
+  remoteItem?: Partial<Omit<DriveItem, "remoteItem">>;
   "@microsoft.graph.downloadUrl"?: string;
 };
 export type DriveSite = { id: string; displayName?: string; name: string };
-export type DriveLibrary = { id: string; name: string };
+export type DriveLibrary = { id: string; name: string; driveType?: string };
 type Page<T> = { value: T[]; "@odata.nextLink"?: string };
 
 export class DriveError extends Error {
@@ -42,6 +42,14 @@ export class DriveError extends Error {
 
 const offline = "Could not reach Microsoft. Check your connection.";
 const isOffline = (error: unknown) => error instanceof TypeError || (error instanceof DOMException && error.name !== "AbortError");
+
+/**
+ * The item a row stands for. A folder shared into OneDrive carries where it really lives in `remoteItem`, which often has
+ * no name of its own (every personal account's does not): the name is the row's.
+ */
+export function realItem({ remoteItem, ...entry }: DriveItem): DriveItem {
+  return { ...entry, ...remoteItem };
+}
 
 /** Microsoft's refusal in words that say what to do. Its own text ("itemNotFound", "The resource could not be found.") never shows. */
 function refusal(status: number, code = ""): string {

@@ -99,7 +99,7 @@ export const SET_CHECKS = [
     control: "A note's Insert page chip, then Issue",
     expected: "the note prints the page's number, not the {sheet:…} code",
     run: async (page) => {
-      await page.click('[data-left-panel="notes"]');
+      await page.click('.icon-rail [data-left-panel="notes"]');
       await wait(page, 400);
       const text = page.locator("[data-nl-text]").first();
       await text.click();

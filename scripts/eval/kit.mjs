@@ -70,8 +70,8 @@ export async function bench(siteDir) {
       await page.locator('[data-head-menu="share"]').click();
       const got = page.waitForEvent("download", { timeout: 90_000 });
       got.catch(() => {});
-      await page.locator("#head-menu-share .menu-item", { hasText: label }).first().click();
-      const go = page.locator("[role=dialog]:visible button", { hasText: /^(Export|Download)/ });
+      await page.locator("#head-menu-share .menu-item:not([data-head-item=issue])", { hasText: label }).first().click();
+      const go = page.locator("[role=dialog]:visible button", { hasText: /^(Export|Download|Save file)/ });
       if (await go.last().waitFor({ timeout: 1500 }).then(() => true, () => false)) await go.last().click();
       return got;
     };
@@ -85,3 +85,16 @@ export const share = (all, wrong) => ({ score: all ? Math.max(0, 1 - wrong.lengt
 
 /** Full marks at the target or under, none at four times the target. */
 export const within = (ms, target) => ({ score: Math.max(0, Math.min(1, 1 - (ms - target) / (3 * target))), note: `${Math.round(ms)} ms, target ${target} ms` });
+
+/** Every panel of the left rail, by its name. */
+export const PANELS = ["Pages", "Search text", "Layers", "Blocks", "Schedules", "Typicals", "Closets", "Links", "Keynotes", "Annotations"];
+const SHARED = ["Blocks and Typicals", "Closets and Links", "Keynotes and Annotations"];
+/** The rail button that opens a panel: some panels share one, each with a tab in the open panel (src/shell/pane-families.ts). */
+export const railButton = (page, name) => page.locator(`.icon-rail .rail-btn[aria-label="${SHARED.find((one) => one.split(" and ").includes(name)) ?? name}"]`);
+/** Opens a panel as a person does. A panel that is gone is an error, never one check fewer. */
+export async function openPanel(page, name) {
+  const button = railButton(page, name);
+  if (await button.getAttribute("aria-pressed", { timeout: 5000 }) !== "true") await button.click();
+  const tab = page.locator(".left-panel [data-pane-tab], .left-panel .stencil-tab").filter({ hasText: new RegExp(`^${name}$`) });
+  if (SHARED.some((one) => one.split(" and ").includes(name)) && await tab.first().getAttribute("aria-pressed", { timeout: 5000 }) !== "true") await tab.first().click();
+}

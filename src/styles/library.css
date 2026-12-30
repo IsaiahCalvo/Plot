@@ -12,6 +12,16 @@
   gap: var(--sp-05);
 }
 
+/* Three tabs and the X fit the panel at its narrowest (264px). */
+#app .stencil-head .stencil-tab {
+  padding-inline: var(--sp-25);
+}
+
+/* The phone's own tabs and drawers name every panel (left-panel.ts `phonePaneTabsHtml`). */
+#app .is-phone [data-pane-tab] {
+  display: none;
+}
+
 /* One tab at a time. The Blocks list stays in the DOM, folds and all. */
 [data-stencil][data-stencil-view="libraries"] > .search-row,
 [data-stencil][data-stencil-view="libraries"] > .rail-scroll,

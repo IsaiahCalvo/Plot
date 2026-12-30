@@ -229,7 +229,7 @@ export function allCommands(): Command[] {
     panel("sheets", "Pages", "pages", keyText("pane-1"), "sheets"),
     panel("search", "Search text", "search", keyText("find"), "find words tag room keynote"),
     panel("layers", "Layers", "layers", keyText("pane-2")),
-    panel("stencil", "Template", "block", keyText("pane-3"), "stencil"),
+    panel("stencil", "Blocks", "block", keyText("pane-3"), "stencil template libraries"),
     panel("schedules", "Schedules", "table", keyText("pane-4")),
     panel("typicals", "Typicals", "typical", keyText("pane-5"), "edc library detail cable types mounting heights"),
     // What he does there, so Search finds it by the job (bughunt 21): "backbone", "land all", "rack".

@@ -28,7 +28,7 @@ describe("a job shared with a Viewer", () => {
       "Export PDF…", "Print…", "Export PowerPoint (.pptx)", "Export Excel (.xlsx)", "Export Visio (.vsdx)", "Export CAD (.dxf)", "—",
       "Save to OneDrive…", "Save to Google Drive…",
     ]);
-    expect(exportMenuHtml(true, true)).not.toMatch(/Send to|job file|Save backup|Sync Excel/);
+    expect(exportMenuHtml(true, true)).not.toMatch(/Send to|Save a copy|Sync Excel/);
   });
 
   it("can't be Issued", () => {

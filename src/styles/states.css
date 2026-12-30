@@ -289,6 +289,8 @@
   border: 1.4px solid var(--edge);
   border-radius: 3px;
   background: transparent;
+  /* Contained, so a tick stands on the line as an empty box does: the tick inside moved it 4px down. */
+  contain: layout;
   vertical-align: -2px;
 }
 

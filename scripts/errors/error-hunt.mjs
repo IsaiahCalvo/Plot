@@ -117,7 +117,7 @@ for (const id of scheds) {
 const panes = await page.locator("[data-left-panel]").evaluateAll((els) => els.map((e) => e.getAttribute("data-left-panel")));
 for (const pane of panes) {
   step = `rail ${pane} rows`;
-  await page.click(`[data-left-panel="${pane}"]`).catch(() => {});
+  await page.locator(`[data-left-panel="${pane}"]`).first().evaluate((el) => el.click()).catch(() => {});
   await wait(400);
   const rows = page.locator(".left-panel [role=option], .left-panel li, .left-panel .sl-row");
   const n = Math.min(await rows.count(), 4);

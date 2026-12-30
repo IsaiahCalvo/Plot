@@ -76,7 +76,7 @@ async function openSheetWithNotes(page: Page): Promise<void> {
   await page.fill("#job-folder", `notes-${Date.now()}`);
   await page.click("#create");
   await page.waitForSelector("[data-desk='sheet']");
-  await page.click('[aria-label="Keynotes"] >> visible=true');
+  await page.click('.icon-rail [data-left-panel="notes"]');
   // A new floor plan starts with the general notes: delete them, as he would, for a fresh list.
   await page.click("[data-nl-delete]");
   await page.click('button:has-text("Place Keynotes frame")');

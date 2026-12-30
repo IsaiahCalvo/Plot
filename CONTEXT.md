@@ -14,8 +14,8 @@ _Avoid_: Sheet (on screen).
 **Layout**: what the screen calls a Sheet's Template, the paper size and title block a Page is born from.
 _Avoid_: Template (for the paper and title block).
 
-**Template**: what the screen calls the Stencil, the job's Categories and Blocks in the left panel.
-_Avoid_: Stencil.
+**Blocks**: what the screen calls the panel of the Stencil, the job's Categories and Blocks. The left rail's button is "Blocks and Typicals": the panel's tabs are Blocks, Libraries and Typicals.
+_Avoid_: Stencil, and Template for the panel.
 
 **Job template**: a whole job saved to start new ones from (Rayon's Templates tab). It keeps the Pages, title block, Template, Layers, Typicals and settings, and leaves out Devices, Pathways, floor plans and the site's details. Saved from the file menu, picked in New Project; kept as PLTs in the "Plot Job Templates" folder in the jobs root (code: `src/document/job-template.ts`).
 _Avoid_: Template (alone), Project template.
@@ -81,7 +81,7 @@ _Avoid_: project number, proposal number, quote number, contract number, APP col
 
 **Figure**: the drawing on a Block — the geometry inside it. Not a synonym for Block. Not a Shape. Version 1 ships placeholder Figures. Isaiah draws the real symbols later.
 
-**Template** (code: Stencil): the job's Categories, Blocks and Series, shown in the left rail. Includes a Visio stencil file when we import one.
+**Template** (code: Stencil): the job's Categories, Blocks and Series, shown in the Blocks panel from the left rail. Includes a Visio stencil file when we import one.
 
 **Category**: a named bucket on the Template (Cameras, Doors). It holds Blocks and as many Series as you make; each Block in the Category is assigned one of those Series. It can be marked IP. IP is a yes-or-no on the Category or a solo Block, not a product catalog.
 

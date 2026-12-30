@@ -52,7 +52,7 @@ export async function online(bench, check) {
     await sleep(800);
 
     await check("Signed in", "Share an open job: it goes up, and the dot says so", async () => {
-      await menu(page, "Share");
+      await menu(page, "Invite people");
       await toProject(page);
       const up = await until(() => server.jobs.length === 1 && Object.keys(server.files).length === 1);
       const said = await until(async () => /Synced|Up to date/.test(await dot(page)));

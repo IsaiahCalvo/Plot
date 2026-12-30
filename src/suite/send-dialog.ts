@@ -28,6 +28,10 @@ export type SendInput = {
   readonly onProblem?: () => void;
   /** Send the job: what went wrong, or null once it is on its way. */
   readonly send: (projectId: string | null) => Promise<string | null>;
+  /** Signed out: the window offers a sign-in, and still the file. */
+  readonly signIn?: () => void;
+  /** Save the job as a file the other app opens, for a move with no internet: what went wrong, or null. */
+  readonly saveFile: () => Promise<string | null>;
 };
 
 export const NEW_PROJECT = "new";
@@ -57,6 +61,11 @@ export function sendOptionsHtml(projects: readonly SuiteProject[], picked = NO_P
   return `${option(NO_PROJECT, "No project")}${projects.map((project) => option(project.id, project.name)).join("")}${option(NEW_PROJECT, "New project…")}`;
 }
 
+/** The way without internet: the job as a file, carried over by hand. */
+export function sendFileHtml(app: SendInput["app"]): string {
+  return `<div class="send-file"><span>No internet? Save a file and open it in ${app} later.</span><button type="button" class="home-dialog-btn" data-send-file>Save file</button></div>`;
+}
+
 export function sendBodyHtml(projects: readonly SuiteProject[], picked?: string): string {
   return `<span class="home-dialog-label" aria-hidden="true">Project</span>
     ${homeSelectHtml(`<select id="send-project" data-send-project>${sendOptionsHtml(projects, picked)}</select>`, "Project")}
@@ -74,6 +83,7 @@ export function awayHtml(name: string, restoring = false): string {
 export function openSendDialog(input: SendInput): void {
   let projects = [...input.projects];
   let sending = false;
+  let saving = false;
   let restoring = false;
   let away: { readonly id: string; readonly name: string } | null = null;
   /** The Project this window has just made: picked once the send stops, so a second try never makes another. */
@@ -84,8 +94,8 @@ export function openSendDialog(input: SendInput): void {
     message: input.file,
     form: true,
     className: "send-dialog",
-    bodyHtml: sendBodyHtml(projects, projects.some((project) => project.id === input.projectId) ? input.projectId : undefined),
-    footerHtml: '<button type="button" class="home-dialog-btn" data-home-dialog-cancel>Cancel</button><button type="submit" class="home-dialog-btn is-primary send-go">Send</button>',
+    bodyHtml: `<div data-send-to ${input.signIn ? "hidden" : ""}>${sendBodyHtml(projects, projects.some((project) => project.id === input.projectId) ? input.projectId : undefined)}</div>${sendFileHtml(input.app)}`,
+    footerHtml: '<button type="button" class="home-dialog-btn" data-home-dialog-cancel>Cancel</button><button type="submit" class="home-dialog-btn is-primary send-go">Send</button>'.replace(">Send<", input.signIn ? ">Sign in<" : ">Send<"),
     // A stray press on the cover never throws typing away.
     scrimCloses: () => !name?.value,
   });
@@ -99,7 +109,8 @@ export function openSendDialog(input: SendInput): void {
   name = field;
   // The keys start on the Project, before anything is painted over it.
   const pickButton = card.querySelector<HTMLButtonElement>(".home-value-btn")!;
-  pickButton.setAttribute("autofocus", "");
+  (input.signIn ? go : pickButton).setAttribute("autofocus", "");
+  const file = card.querySelector<HTMLButtonElement>("[data-send-file]")!;
 
   const isNew = () => pick.value === NEW_PROJECT;
   const awayBox = card.querySelector<HTMLElement>("[data-send-away]")!;
@@ -108,16 +119,18 @@ export function openSendDialog(input: SendInput): void {
     wrong.textContent = problem;
     wrong.hidden = !problem;
   };
+  const busy = () => sending || saving || restoring;
   const paint = () => {
     fresh.hidden = !isNew();
-    pick.disabled = field.disabled = cancel.disabled = sending || restoring;
-    go.disabled = sending || restoring || !ready();
+    pick.disabled = field.disabled = cancel.disabled = file.disabled = busy();
+    go.disabled = busy() || !ready();
     const back = awayBox.querySelector<HTMLButtonElement>("[data-send-restore]");
-    if (back) back.disabled = sending || restoring;
-    go.innerHTML = sending ? '<span class="home-spinner" aria-hidden="true"></span><span>Sending…</span>' : "Send";
-    if (sending) card.setAttribute("aria-busy", "true");
+    if (back) back.disabled = busy();
+    go.innerHTML = sending ? '<span class="home-spinner" aria-hidden="true"></span><span>Sending…</span>' : input.signIn ? "Sign in" : "Send";
+    file.innerHTML = saving ? '<span class="home-spinner" aria-hidden="true"></span><span>Saving…</span>' : "Save file";
+    if (sending || saving) card.setAttribute("aria-busy", "true");
     else card.removeAttribute("aria-busy");
-    dialog.hold(sending || restoring);
+    dialog.hold(busy());
     syncHomeSelects(card);
   };
   /** The Project to send to, made first when it is a new one. */
@@ -143,7 +156,7 @@ export function openSendDialog(input: SendInput): void {
     paint();
   }).catch(() => undefined);
   awayBox.addEventListener("click", async (event) => {
-    if (!away || sending || restoring || !(event.target as Element).closest("[data-send-restore]")) return;
+    if (!away || busy() || !(event.target as Element).closest("[data-send-restore]")) return;
     restoring = true;
     say("");
     sayAway();
@@ -174,7 +187,12 @@ export function openSendDialog(input: SendInput): void {
   cancel.addEventListener("click", () => dialog.close());
   card.addEventListener("submit", async (event) => {
     event.preventDefault();
-    if (sending || restoring || !ready()) return;
+    if (input.signIn) {
+      dialog.close();
+      input.signIn();
+      return;
+    }
+    if (busy() || !ready()) return;
     sending = true;
     input.onSend?.();
     say("");
@@ -204,6 +222,21 @@ export function openSendDialog(input: SendInput): void {
     paint();
     say(problem);
     (isNew() ? field : go).focus({ preventScroll: true });
+  });
+  file.addEventListener("click", async () => {
+    if (busy()) return;
+    saving = true;
+    say("");
+    paint();
+    card.tabIndex = -1;
+    card.focus({ preventScroll: true });
+    const problem = await input.saveFile().catch((error: unknown) => (error instanceof Error ? error.message : String(error)));
+    saving = false;
+    dialog.hold(false);
+    if (problem === null) return dialog.close();
+    paint();
+    say(problem);
+    file.focus({ preventScroll: true });
   });
   paint();
 }

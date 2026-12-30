@@ -60,7 +60,7 @@ try {
   say("after note:", await facts("G3"));
   await shot("1-note-g03");
   const phone = Number(w) < 700;
-  await page.locator('[data-left-panel="closets"]').first().click().catch(() => say("no closets rail button"));
+  await page.locator('.icon-rail [data-left-panel="closets"]').first().click().catch(() => say("no closets rail button"));
   await wait(400);
   const del = page.locator('[data-cl-delete="closet-idf1"]').first();
   if (await del.isVisible().catch(() => false)) await del.click();
@@ -119,10 +119,10 @@ try {
   say("C sheets:", (await school()).sections.find((s) => s.letter === "C").sheets.map((s) => s.id).join(", "));
   // Once more for keeps, then reload: the kept page comes back from the saved job.
   await page.keyboard.press("Escape");
-  await page.locator('[data-left-panel="closets"]').first().click().catch(() => {});
+  await page.locator('.icon-rail [data-left-panel="closets"]').first().click().catch(() => {});
   await wait(300);
   if (!(await page.locator('[data-cl-delete="closet-idf1"]').first().isVisible().catch(() => false))) {
-    await page.locator('[data-left-panel="closets"]').first().click().catch(() => {});
+    await page.locator('.icon-rail [data-left-panel="closets"]').first().click().catch(() => {});
     await wait(300);
   }
   await page.locator('[data-cl-delete="closet-idf1"]').first().click();

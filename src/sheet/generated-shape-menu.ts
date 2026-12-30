@@ -236,7 +236,7 @@ function rowSpotRows(target: Element, at: { x: number; y: number }): Row[] | nul
   return rows;
 }
 
-const PANE_WORDS: Record<string, string> = { sheets: "Open Pages", typicals: "Open Typicals", closets: "Open Closets", stencil: "Open the Template" };
+const PANE_WORDS: Record<string, string> = { sheets: "Open Pages", typicals: "Open Typicals", closets: "Open Closets", stencil: "Open Blocks" };
 
 /** What the double-click on a hit does, in the menu's words. */
 function goWords(go: PageGo): string {

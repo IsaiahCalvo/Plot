@@ -62,7 +62,7 @@ await wait(4000);
 await page.keyboard.press("Escape");
 await wait(500);
 // A second save makes a backup of the first.
-await page.click('[data-left-panel="stencil"]');
+await page.click('.icon-rail [data-left-panel="stencil"]');
 await wait(400);
 const vp = await page.locator("[data-viewport]").first().boundingBox();
 await page.locator('[data-block-id="block-vk-cd43"] >> visible=true').first().click();
@@ -91,7 +91,7 @@ await page.evaluate(() => {
     throw new DOMException("The quota has been exceeded.", "QuotaExceededError");
   };
 });
-await page.click('[data-left-panel="stencil"]');
+await page.click('.icon-rail [data-left-panel="stencil"]');
 await wait(400);
 await page.locator('[data-block-id="block-vk-cd43"] >> visible=true').first().click();
 await page.mouse.click(vp.x + vp.width * 0.6, vp.y + vp.height * 0.5);

@@ -316,7 +316,7 @@ try {
   check((await page.$$eval(`${sel2} [data-hand-box]`, (els) => els.length)) === 3, "the menu's Copy, then Ctrl+V, adds one more");
 
   // 4. Terminal editor: Esc clears a trace first; a moved terminal keeps its wire end.
-  await page.click('[data-left-panel="typicals"]');
+  await page.locator('[data-left-panel="typicals"]').first().evaluate((el) => el.click());
   await wait(400);
   await page.locator("[data-ty-open]").first().click();
   await wait(600);
@@ -347,7 +347,7 @@ try {
   // 5. Typical speed: opening one from its detail, its fields and Add terminal patch the app; nothing blinks.
   const fulls = () => page.evaluate(() => globalThis.__plotPaints?.full ?? 0);
   if (await page.$("[data-ty-close]")) { await page.click("[data-ty-close]"); await wait(300); }
-  if (await page.$('[data-left-pane="typicals"]:not([hidden])')) { await page.click('[data-left-panel="typicals"]'); await wait(400); }
+  if (await page.$('[data-left-pane="typicals"]:not([hidden])')) { await page.locator('[data-left-panel="typicals"]').first().evaluate((el) => el.click()); await wait(400); }
   await page.click('[data-sheet-tab="L1"]');
   await wait(900);
   const det = await centre("svg.detail-sheet [data-open-typical]");

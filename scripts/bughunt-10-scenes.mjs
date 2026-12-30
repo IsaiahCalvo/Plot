@@ -23,7 +23,7 @@ export const SCENES = {
   async typicals({ page, shot, say, wait, file, readJob }) {
     // The Typicals panel: open N1, delete its second part, add a part, look at the key numbers.
     await openSheet(page, "B1");
-    await page.click('[data-left-panel="typicals"]');
+    await page.locator('[data-left-panel="typicals"]').first().evaluate((el) => el.click());
     await wait(500);
     await shot("panel");
     const first = page.locator("[data-ty-open]").first();
@@ -253,7 +253,7 @@ export const SCENES = {
   async tyrename({ page, shot, say, wait, file, readJob }) {
     // Rename N14 to a number another Typical has, then to a free one; then delete it while Devices use it.
     await openSheet(page, "B1");
-    await page.click('[data-left-panel="typicals"]');
+    await page.locator('[data-left-panel="typicals"]').first().evaluate((el) => el.click());
     await wait(500);
     const open = page.locator("[data-ty-open]").filter({ hasText: "N14" }).first();
     if (!(await open.count())) { say("no N14 listed"); return; }
