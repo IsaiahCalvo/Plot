@@ -17,7 +17,7 @@ import { allSheets, drawingNumber, holdsDevices, type Sheet } from "./sheet.ts";
 import { paperToPlan, planToPaper, sheetViewports } from "./viewports.ts";
 import { underlayToViewport, viewportToUnderlay } from "./scale.ts";
 import { collectMedia, mediaWords, newMedia, walkPhoto, type WalkMedia } from "./walk-media.ts";
-import { sameMarkDeletedHere } from "./field-mark-memory.ts";
+import { sameMarkDeletedHere, wholeMarkDeletedHere } from "./field-mark-memory.ts";
 import { type LookedMarkup, markKind, markLook, measureShapes, restyled } from "./walk-mark-look.ts";
 import { blockForItem, categoryForLibrary, categoryChanges, categoryMatch, plainBlockOf, plainBlocks, plainName, typicalForItem, libraryWords, type CameAgain, type SuiteLibrary } from "./suite-category.ts";
 import { closetKeyOf, gearClosetName, modelClosetText, type WallFieldHost } from "./wall-fields/closets.ts";
@@ -733,6 +733,9 @@ export function fieldSuggestions(
     const [drawn, reading] = measureShapes(fieldLook(shape, mark, where), mark as LookedMarkup, inPerPt(where)) as [Shape, Shape?];
     // The designer took it and deleted it since: the field says nothing new.
     if (sameMarkDeletedHere(sheet, drawn)) continue;
+    // The walk's own mark goes by the id the walk gave it.
+    const { untouched, walkMarkId } = mark as LookedMarkup;
+    if (untouched && wholeMarkDeletedHere(sheet, clean(walkMarkId) ? `field-mark-${clean(walkMarkId)}` : id)) continue;
     const said = clean(mark.text) || (drawn.geom.kind === "dimension" || reading ? clean((mark as LookedMarkup).reading) : "");
     push({ kind: "redline", sheetId: sheet.id, shape: drawn, ...(reading ? { reading } : {}), sheet: drawingNumber(sheet.id), words: `Red line on ${drawingNumber(sheet.id)}: ${mark.shape}${said ? ` "${said}"` : ""}${who ? ` by ${who}` : ""}` });
   }

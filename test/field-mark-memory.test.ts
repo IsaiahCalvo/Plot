@@ -32,4 +32,14 @@ describe("a red line the designer took and then deleted (KAL-1055)", async () =>
     expect(page(gone).shapes).toHaveLength(0);
     expect(kinds(gone, from(gone, [line]))).toEqual(["redline"]);
   });
+
+  it("is not offered when the field still has it as Plot sent it, with a box of its own size", () => {
+    const resized = { ...line, points: [{ x: 0.3, y: 0.3 }, { x: 0.36, y: 0.42 }] };
+    expect(kinds(deleted, from(deleted, [{ ...resized, untouched: true }]))).toEqual([]);
+    // Survey's own id for a mark of the walk, and the walk's.
+    expect(kinds(deleted, from(deleted, [{ ...resized, id: "s9", walkMarkId: "m1", untouched: true }]))).toEqual([]);
+    expect(kinds(deleted, from(deleted, [{ ...resized, id: "s9", walkMarkId: "m1" }]))).toEqual(["redline"]);
+    // One the designer never had here is still news.
+    expect(kinds(deleted, from(deleted, [{ ...resized, id: "s9", walkMarkId: "m2", untouched: true }]))).toEqual(["redline"]);
+  });
 });

@@ -38,6 +38,12 @@ export function sameMarkDeletedHere(sheet: Sheet, shape: Shape): boolean {
   return was.color === now.color && (was.text ?? "") === (now.text ?? "") && was.box.every((value, index) => Math.abs(value - now.box[index]!) <= 0.02);
 }
 
+/** Whether the designer deleted every Shape of this mark here: one mark can be several, a length and its reading. */
+export function wholeMarkDeletedHere(sheet: Sheet, id: string): boolean {
+  const its = (one: string): boolean => one === id || one.startsWith(`${id}:`);
+  return Object.keys(sheet.fieldMarks ?? {}).some(its) && !sheet.shapes.some((shape) => its(shape.id));
+}
+
 export function parseFieldMarksSeen(raw: unknown): { readonly fieldMarks?: FieldMarksSeen } {
   if (typeof raw !== "object" || raw === null || Array.isArray(raw)) return {};
   const kept = Object.entries(raw).flatMap(([id, one]): [string, FieldMarkSeen][] => {
