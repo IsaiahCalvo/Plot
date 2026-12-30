@@ -9,6 +9,7 @@ import { withLockedCopies, withSheets } from "./recipes/page-state.ts";
 import { decodeUnderlayBytes, pageAsItCame } from "./underlay.ts";
 import { floorAreaAt } from "./floor-areas.ts";
 import { floorLabel } from "./floor-label.ts";
+import { markChangedHere } from "./field-mark-memory.ts";
 import { sharedFloor } from "./walk-places.ts";
 import type { PlotDocument } from "./model.ts";
 import { copyPageKeepingLayers } from "./pdf-plan-layers.ts";
@@ -74,7 +75,7 @@ export type KvjobItem = FieldEvidence & {
   readonly mediaIds: readonly string[];
   readonly source: { readonly app: "plot"; readonly nativeId: string; readonly version: 1 };
 };
-export type KvjobAnnotation = (Omit<KvjobMarkup, "shape"> & Pick<LookedMarkup, "shape" | "style" | "rings" | "box" | "link" | "note" | "subject" | "groupId" | "locked">) | { readonly tag: string; readonly typeName: string; readonly pageId: string; readonly position: { readonly x: number; readonly y: number }; readonly source: { readonly app: "plot"; readonly nativeId: string } };
+export type KvjobAnnotation = (Omit<KvjobMarkup, "shape"> & Pick<LookedMarkup, "shape" | "style" | "rings" | "box" | "link" | "note" | "subject" | "groupId" | "locked"> & { readonly changedHere?: true }) | { readonly tag: string; readonly typeName: string; readonly pageId: string; readonly position: { readonly x: number; readonly y: number }; readonly source: { readonly app: "plot"; readonly nativeId: string } };
 export type KvjobLibraryEntry = { readonly entryId: string; readonly kind: "category" | "categoryType"; readonly name: string; readonly parentEntryId?: string; readonly scope: "mine" };
 type KvjobMedia = Omit<JobAttachment, "bytesBase64"> & { readonly suiteId: string };
 export type KvjobPackage = {
@@ -206,7 +207,7 @@ export function kvjobPackage(document: PlotDocument, printed: readonly { readonl
       const geometry = goesOutAsMark(shape) ? markupGeometry(shape.geom) : undefined;
       if (!geometry) continue;
       const [from, to] = [{ xIn: 0, yIn: 0 }, { xIn: 1, yIn: 0 }].map((point) => planToPaper(view, point));
-      const look = lookOf(shape, Math.hypot(to!.xIn - from!.xIn, to!.yIn - from!.yIn) * page.widthPt / ARCH_D_WIDTH_IN);
+      const look = lookOf(shape, Math.hypot(to!.xIn - from!.xIn, to!.yIn - from!.yIn) * PT_PER_IN * printedPerPaper(page.widthPt, page.heightPt));
       const bend = shape.geom.kind === "line" || shape.geom.kind === "arrow" ? shape.geom.mid : null;
       const words = shape.geom.kind === "text" || shape.geom.kind === "callout" ? shape.geom : undefined;
       const onPaper = (points: readonly { readonly xIn: number; readonly yIn: number }[]) => points.map((point) => pageFraction(planToPaper(view, point), page.widthPt, page.heightPt));
@@ -225,6 +226,8 @@ export function kvjobPackage(document: PlotDocument, printed: readonly { readonl
         points: onPaper(linked ? boxCorners(shape)! : geometry.points),
         ...(linked ? { link: linked } : {}), ...(shape.note ? { note: shape.note } : {}), ...(shape.subject ? { subject: shape.subject } : {}),
         ...(groupOf.has(shape.id) ? { groupId: groupOf.get(shape.id)! } : {}), ...(shape.locked ? { locked: true } : {}),
+        // Survey keeps its own drawing of a red line until this says the designer changed it.
+        ...(markChangedHere(sheet, shape) ? { changedHere: true } : {}),
         text: geometry.text, color: words?.ink ?? shape.stroke.color, ...(look ? { style: { ...look, ...(linked ? { link: linkStyleOf(shape) } : {}), ...(bend ? { midpoint: onPaper([bend])[0]! } : {}) } } : {}),
         ...(holes.length ? { rings: [geometry.points, ...holes].map(onPaper) } : {}),
         ...(look?.fontSize && words ? { box: onPaper([words.origin, { xIn: words.origin.xIn + words.widthIn, yIn: words.origin.yIn }, { xIn: words.origin.xIn + words.widthIn, yIn: words.origin.yIn + words.heightIn }, { xIn: words.origin.xIn, yIn: words.origin.yIn + words.heightIn }]) } : {}),

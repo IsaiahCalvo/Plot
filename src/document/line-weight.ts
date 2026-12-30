@@ -1,3 +1,4 @@
+import { sizeSliderFractionOf, sizeSliderValueAt } from "../vendor/survey-feel/annotationSize.js";
 import type { StrokeStyle } from "./shapes.ts";
 
 /**
@@ -50,20 +51,14 @@ export function readWeightPt(text: string): number | null {
 /** The eraser's picks, Survey's; only whole points. */
 export const ERASE_SIZES_PT: readonly number[] = [1, 4, 8, 12, 16, 24, 32, 48, 64, 80, 100];
 
-/** Survey's `sizeSliderValueAt`: half points under 10, whole points above. The eraser's are all whole. */
+/** The thickness at a place on the slider: half points under 10, whole points above. The eraser's are all whole. */
 export function sliderPtAt(at: number, picks: readonly number[] = WEIGHTS_PT, whole = false): number {
-  const lo = picks[0]!;
-  const hi = picks.at(-1)!;
-  const raw = lo * (hi / lo) ** Math.min(1, Math.max(0, at));
-  const step = raw < 10 && !whole ? 0.5 : 1;
-  return Math.min(hi, Math.max(lo, Math.round(raw / step) * step));
+  return sizeSliderValueAt(at, picks[0], picks.at(-1), whole ? 0 : 1);
 }
 
 /** Where a thickness sits on the slider, 0 to 1. */
 export function sliderAtPt(pt: number, picks: readonly number[] = WEIGHTS_PT): number {
-  const lo = picks[0]!;
-  const hi = picks.at(-1)!;
-  return Math.log(Math.min(hi, Math.max(lo, pt)) / lo) / Math.log(hi / lo);
+  return sizeSliderFractionOf(pt, picks[0], picks.at(-1)) ?? 0;
 }
 
 /** The next thickness an arrow key gives. */
