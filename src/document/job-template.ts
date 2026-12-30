@@ -38,7 +38,7 @@ function frontFor(front: FrontMatter): FrontMatter {
 
 function sheetFor(sheet: Sheet, projectName: string): Sheet {
   const plan = sheet.kind === "plan";
-  const { building: _b, wing: _w, suitePage: _s, fieldMarks: _fm, importedFloorLabel: _fl, floorAreas: _f, keyPlanOwn: _k, pathways: _p, enlargedPlans: _e, ownSite: _o, layerIsolation: _l, ...rest } = sheet;
+  const { building: _b, wing: _w, suitePage: _s, fieldMarks: _fm, fieldSentAt: _fs, importedFloorLabel: _fl, floorAreas: _f, keyPlanOwn: _k, pathways: _p, enlargedPlans: _e, ownSite: _o, layerIsolation: _l, ...rest } = sheet;
   const { stamp: _stamp, ...titleBlock } = sheet.titleBlock;
   return {
     ...rest,

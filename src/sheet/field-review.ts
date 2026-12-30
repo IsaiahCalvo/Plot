@@ -1,4 +1,5 @@
 import { fieldSummaryLine, type FieldChoice, type FieldSuggestion } from "../document/field-changes.ts";
+import type { FieldFileAge } from "../document/field-file-age.ts";
 import { mediaSort } from "../document/walk-media.ts";
 import { followReviewLock } from "./review-lock.ts";
 
@@ -69,7 +70,7 @@ function choiceGroup(suggestions: readonly FieldSuggestion[], choices?: readonly
     </section>`;
 }
 
-export function renderFieldReviewHtml(input: { suggestions: readonly FieldSuggestion[]; notes: readonly string[]; choices?: readonly FieldChoice[]; source: string; otherJob?: string }): string {
+export function renderFieldReviewHtml(input: { suggestions: readonly FieldSuggestion[]; notes: readonly string[]; choices?: readonly FieldChoice[]; source: string; otherJob?: string; age?: Pick<FieldFileAge, "words" | "older"> }): string {
   const pickers = choiceGroup(input.suggestions, input.choices);
   const groups = GROUPS.map((group) => {
     const rows = input.suggestions.filter((s) => s.kind === group.kind);
@@ -79,7 +80,7 @@ export function renderFieldReviewHtml(input: { suggestions: readonly FieldSugges
     <section class="ir-group">
       <h3>${title} <span class="num">${rows.length}</span></h3>
       <ul class="ir-rows">${rows.map((s) => `
-        <li class="fr-li"><label class="p-check fr-row"><input type="checkbox" data-fr-pick="${s.n}" ${canAccept(s) ? "checked" : "disabled"} /><span>${escapeHtml(s.words)}</span></label></li>`).join("")}</ul>
+        <li class="fr-li"><label class="p-check fr-row"><input type="checkbox" data-fr-pick="${s.n}" ${!canAccept(s) ? "disabled" : input.age?.older(s) ? "" : "checked"} /><span>${escapeHtml(s.words)}</span></label></li>`).join("")}</ul>
     </section>`;
   }).join("");
   const notes = input.notes.length === 0 ? "" : `
@@ -88,6 +89,7 @@ export function renderFieldReviewHtml(input: { suggestions: readonly FieldSugges
       <ul class="ir-rows">${input.notes.map((note) => `<li class="fr-li"><span class="ir-why">${escapeHtml(note)}</span></li>`).join("")}</ul>
     </section>`;
   const count = input.suggestions.filter(canAccept).length;
+  const ticked = input.suggestions.filter((s) => canAccept(s) && !input.age?.older(s)).length;
   const pending = input.suggestions.length - count;
   const sub = pending === 0 ? fieldSummaryLine(count, input.notes)
     : `${count} ready to accept. ${pending} need a choice or must be added by hand.`;
@@ -98,11 +100,11 @@ export function renderFieldReviewHtml(input: { suggestions: readonly FieldSugges
           <h2 id="field-review-title">Field changes from ${escapeHtml(input.source)}</h2>
           <button type="button" class="p-btn is-icon dialog-x" data-fr-close aria-label="Close">${CLOSE_SVG}</button>
         </div>
-        <p class="dialog-sub">${input.otherJob && input.suggestions.length ? `${escapeHtml(input.otherJob)} ` : ""}${sub}</p>
+        <p class="dialog-sub">${input.otherJob && input.suggestions.length ? `${escapeHtml(input.otherJob)} ` : ""}${input.age?.words ? `${escapeHtml(input.age.words)} ` : ""}${sub}</p>
         <div class="ir-list">${pickers}${groups}${notes}</div>
         <div class="dialog-actions">
           <button type="button" class="secondary" data-fr-close>${count ? "Not now" : "Close"}</button>
-          ${count ? `<button type="button" data-fr-accept>Accept ${count}</button>` : ""}
+          ${count ? `<button type="button" data-fr-accept ${ticked ? "" : "disabled"}>Accept ${ticked}</button>` : ""}
         </div>
       </div>
     </div>`;
@@ -122,6 +124,7 @@ export function openFieldReview(input: {
   choices?: readonly FieldChoice[];
   source: string;
   otherJob?: string;
+  age?: Pick<FieldFileAge, "words" | "older">;
   onAccept: (picked: FieldSuggestion[]) => Promise<void>;
   onPick?: (pickKey: string, deviceId: string) => void;
 }): void {

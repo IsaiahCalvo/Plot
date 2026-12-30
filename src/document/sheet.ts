@@ -107,6 +107,8 @@ export type Sheet = {
   readonly suitePage?: string;
   /** The marks Walkthru or Survey drew here, by Shape id, the ones deleted since too (field-mark-memory.ts). */
   readonly fieldMarks?: FieldMarksSeen;
+  /** When the last file of field changes this Sheet took changes from was made (field-file-age.ts). */
+  readonly fieldSentAt?: string;
   /**
    * True: this Sheet prints its own site and address, not the set's. One set
    * can cover several schools, page after page (Isaiah, 2026-10-02). Absent:
