@@ -151,7 +151,9 @@ export function openOneDriveModal(options: Options): void {
     if (!connect.hidden) return;
     const row = document.createElement("li");
     row.className = "home-drive-empty";
-    row.append(button("Try again", again));
+    const press = button("Try again", again);
+    press.dataset.onedriveAgain = "";
+    row.append(press);
     list.append(row);
   }
   /** Grey rows while it loads, in a list of one height: nothing moves under the pointer. */

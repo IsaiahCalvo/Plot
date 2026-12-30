@@ -148,10 +148,14 @@ function wordsLook(shape: Shape, mark: LookedMarkup, inPerPt: number, toPlan: (p
   // A Text box turned on site keeps its own size and stands turned. A Callout's box never turns.
   const turned = geom.kind === "text" ? turnedBox(corners) : null;
   const [xs, ys] = [corners.map((point) => point.xIn), corners.map((point) => point.yIn)];
-  const upright = turned?.deg ? turned : { a: { xIn: Math.min(...xs), yIn: Math.min(...ys) }, b: { xIn: Math.max(...xs), yIn: Math.max(...ys) } };
+  const outer = turned?.deg ? turned : { a: { xIn: Math.min(...xs), yIn: Math.min(...ys) }, b: { xIn: Math.max(...xs), yIn: Math.max(...ys) } };
+  // Words with nothing drawn round them stay where they were: the other app keeps them further off the box's edge.
+  const bare = geom.kind === "text" && !look.border && !look.fill && Number.isFinite(look.padding);
+  const inset = bare ? Math.max(0, look.padding! * inPerPt - SHAPE_TEXT_PAD_X_IN) : 0;
+  const upright = { ...outer, a: { xIn: outer.a.xIn + inset, yIn: outer.a.yIn + inset }, b: { xIn: outer.b.xIn - inset, yIn: outer.b.yIn - inset } };
   const widthIn = Math.max(upright.b.xIn - upright.a.xIn, least);
   const heightIn = Math.max(upright.b.yIn - upright.a.yIn, shapeTextHeightIn(geom.text, widthIn, sizePt, regular));
-  const origin = turned?.deg ? grownFrom(turned, widthIn, heightIn) : upright.a;
+  const origin = turned?.deg ? grownFrom({ ...upright, deg: turned.deg }, widthIn, heightIn) : upright.a;
   const { weight: _bold, ...rest } = geom;
   // The mark's color is its words'. The Shape's own line is the border and the arrow.
   const words = shape.stroke.color;
@@ -176,6 +180,30 @@ function wordsLook(shape: Shape, mark: LookedMarkup, inPerPt: number, toPlan: (p
     ...shape, stroke: { ...shape.stroke, color: line, ...clouded }, geom: sized as Shape["geom"], ...colored,
     ...(clouded ? { border: "cloud" as const } : {}), ...(turned?.deg ? { turnDeg: turned.deg } : {}),
   };
+}
+
+/** How far a Text box's size may be off before it counts as resized: the two apps keep its words a little closer to, or further off, its edge. */
+const TEXT_BOX_SLACK_PT = 10;
+
+/**
+ * A Text box or a Callout the field gave another size of type, side, border, Fill or box: the Shape with the look the
+ * field has now, and all that was its own. Null when it looks the same. `looked` is the field's mark as Plot draws it.
+ */
+export function rewordedLook(shape: Shape, looked: Shape, inPerPt: number): Shape | null {
+  const [was, now] = [lookOf(shape, 1 / inPerPt), lookOf(looked, 1 / inPerPt)];
+  const [a, b] = [shape.geom, looked.geom];
+  if (!was || !now || (a.kind !== "text" && a.kind !== "callout") || (b.kind !== "text" && b.kind !== "callout") || a.kind !== b.kind) return null;
+  const same = (one: unknown, other: unknown) => (typeof one === "number" && typeof other === "number"
+    ? Math.abs(one - other) <= Math.max(0.05, Math.abs(one) * 0.03) : one === other);
+  // The color is told on its own.
+  const { border: wasBorder, ...wasRest } = was as Record<string, unknown>;
+  const { border: nowBorder, ...nowRest } = now as Record<string, unknown>;
+  const names = new Set([...Object.keys(wasRest), ...Object.keys(nowRest)]);
+  const sized = [[a.widthIn, b.widthIn], [a.heightIn, b.heightIn]].some(([one, other]) => Math.abs((one ?? 0) - (other ?? 0)) > TEXT_BOX_SLACK_PT * inPerPt);
+  if (!sized && Boolean(wasBorder) === Boolean(nowBorder) && [...names].every((name) => same(wasRest[name], nowRest[name]))) return null;
+  const { fill: _fill, border: _border, turnDeg: _turn, ...rest } = shape;
+  const { fill, border, turnDeg } = looked;
+  return { ...rest, geom: b, stroke: looked.stroke, ...(fill ? { fill } : {}), ...(border ? { border } : {}), ...(turnDeg ? { turnDeg } : {}) } as Shape;
 }
 
 /** `inPerPt`: how many inches of the plan one point of the mark's own page covers. */
@@ -269,12 +297,25 @@ export function lookOf(shape: Shape, ptPerIn: number): Look | undefined {
   };
 }
 
+/** A line or an arrow with the ends and the bend the field has on it now, at the spot it has here. Null when they are the same. */
+function endsNow(geom: Shape["geom"], looked: Shape["geom"], now: Look, inPerPt: number): Shape["geom"] | null {
+  if ((geom.kind !== "line" && geom.kind !== "arrow") || (looked.kind !== "line" && looked.kind !== "arrow") || geom === looked) return null;
+  const endsOf = (one: typeof geom) => JSON.stringify(one.kind === "arrow" ? headsOf(one.heads) : {});
+  // A file that says nothing about the ends leaves them.
+  const said = now.startHead !== undefined || now.endHead !== undefined || looked.kind === "line";
+  const [was, is] = [geom.mid, looked.mid];
+  const bent = was && is ? Math.hypot(was.xIn - is.xIn, was.yIn - is.yIn) > 2 * inPerPt : Boolean(was) !== Boolean(is);
+  if (!bent && (!said || endsOf(geom) === endsOf(looked))) return null;
+  const { mid: _mid, ...line } = geom;
+  return { a: line.a, b: line.b, ...(said ? (looked.kind === "arrow" ? { kind: "arrow", heads: looked.heads } : { kind: "line" }) : geom.kind === "arrow" ? { kind: "arrow", heads: geom.heads } : { kind: "line" }), mid: is, ...("curved" in looked && looked.curved ? { curved: true } : {}) } as Shape["geom"];
+}
+
 /**
  * A field mark with the line and Fill the field gave it since Plot sent it, or null when it looks as it did: a width, an
  * opacity, a line style, a Fill or a hatch (KAL-1055). Its spot, color and heads aren't judged here. Sizes come back a
  * little off, so only a change someone would see counts.
  */
-export function restyled(shape: Shape, mark: LookedMarkup, inPerPt: number): Shape | null {
+export function restyled(shape: Shape, mark: LookedMarkup, inPerPt: number, looked: Shape = shape): Shape | null {
   const { style: now } = mark;
   const { geom } = shape;
   const drawn = ["line", "arrow", "rectangle", "cloud", "pen"].includes(geom.kind) || (geom.kind === "polyline" && !geom.holes?.length);
@@ -288,14 +329,19 @@ export function restyled(shape: Shape, mark: LookedMarkup, inPerPt: number): Sha
   const closed = geom.kind === "rectangle" || geom.kind === "cloud" || (geom.kind === "polyline" && geom.closed);
   const [fill, before] = [normalizeHex(now.fill), normalizeHex(was.fill)];
   const filled = closed && (fill !== before || (now.hatch ?? "") !== (was.hatch ?? "") || Boolean(fill && off(share(now.fillOpacity, 1), share(was.fillOpacity, 1))));
-  if (!wide && !seen && !dashed && !filled) return null;
+  const ends = endsNow(geom, looked.geom, now, inPerPt);
+  const cloudy = geom.kind === "cloud" || shape.border === "cloud";
+  const bumped = cloudy && looked !== shape && typeof now.cloud === "number" && Math.max(1, Math.min(6, Math.round(now.cloud))) !== cloudLevel(shape.stroke, 1 / inPerPt);
+  if (!wide && !seen && !dashed && !filled && !ends && !bumped) return null;
   const next = markLook({ ...shape, fill: undefined } as Shape, { ...mark, style: { width: wide ? now.width : was.width, opacity: now.opacity, dash: now.dash, fill: now.fill, fillOpacity: now.fillOpacity, hatch: now.hatch } } as LookedMarkup, inPerPt, () => ({ xIn: 0, yIn: 0 }));
   const { opacity: _opacity, ...stroke } = shape.stroke;
   const { fill: _fill, ...rest } = shape;
   return {
     ...rest,
+    ...(ends ? { geom: ends } : {}),
     stroke: {
       ...stroke,
+      ...(bumped ? cloudBump(now.cloud, inPerPt) : {}),
       ...(wide ? { weightIn: next.stroke.weightIn } : {}),
       ...(dashed ? { dash: now.dash ? next.stroke.dash : [] } : {}),
       ...seeThrough(seen ? share(now.opacity, 1) : share(shape.stroke.opacity, 1)),
