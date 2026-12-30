@@ -224,7 +224,7 @@ function setPicks(keys: readonly string[]): void {
     }
   }
   const list = picks.map((key) => `.wall-field-sheet .ds-box-hit[data-wall-box="${CSS.escape(key)}"]:not(.is-dragging)`).join(", ");
-  const css = list ? `:is(${list}) { fill: var(--accent); fill-opacity: 0.06; stroke: var(--accent); stroke-width: 2px; vector-effect: non-scaling-stroke; }` : "";
+  const css = list ? `:is(${list}) { fill: var(--accent); fill-opacity: 0.06; stroke: var(--accent); stroke-width: calc(2 * var(--screen-px, 1px)); vector-effect: non-scaling-stroke; }` : "";
   writeSheetCss(pickSheet, css);
 }
 

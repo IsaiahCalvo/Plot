@@ -370,11 +370,13 @@
 .pick-rect {
   fill: var(--pick-window-fill);
   stroke: var(--pick-window-line);
+  stroke-width: var(--screen-px);
 }
 
 .pick-rect.is-crossing {
   fill: var(--pick-crossing-fill);
   stroke: var(--pick-crossing-line);
+  stroke-dasharray: calc(5 * var(--screen-px)) calc(5 * var(--screen-px));
 }
 
 /* The color a mark on words draws in, under its icon, as Survey's bar shows it. */
@@ -412,12 +414,14 @@
 /* Rayon's magenta smart guides while a pick is dragged. */
 .guide-line {
   stroke: var(--guide);
+  stroke-width: var(--screen-px);
   fill: none;
   pointer-events: none;
 }
 
 .square-line {
   stroke: var(--select);
+  stroke-width: var(--screen-px);
   fill: none;
   pointer-events: none;
 }
@@ -548,8 +552,8 @@
 .shape-mark[data-wipeout] .shape-stroke {
   stroke: var(--ink);
   stroke-opacity: 0.6;
-  stroke-width: 1.5px;
-  stroke-dasharray: 14 10;
+  stroke-width: calc(1.5 * var(--screen-px, 1px));
+  stroke-dasharray: calc(14 * var(--screen-px, 1px)) calc(10 * var(--screen-px, 1px));
   vector-effect: non-scaling-stroke;
 }
 
@@ -561,11 +565,11 @@
 }
 
 /* Survey: the pointing hand over a mark a click picks, the move cursor once it is picked. */
-.desk[data-tool="select"] .shape-mark {
+.desk[data-tool="select"] :is(.shape-mark, .shape-text) {
   cursor: pointer;
 }
 
-.desk[data-tool="select"] .shape-mark.is-selected,
+.desk[data-tool="select"] :is(.shape-mark, .shape-text).is-selected,
 .desk[data-tool="select"][data-over-pick],
 .desk[data-tool="select"][data-over-pick] :is(.shape-mark, .shape-text) {
   cursor: move;
@@ -733,8 +737,8 @@
 
 .shape-text.is-editing {
   overflow: visible;
-  outline: 1px solid var(--select);
-  outline-offset: 1px;
+  outline: calc(1px / var(--desk-zoom, 1)) solid var(--select);
+  outline-offset: calc(1px / var(--desk-zoom, 1));
   cursor: text;
 }
 
@@ -823,10 +827,12 @@
   box-shadow: none;
 }
 
-.shape-text.is-selected,
-.shape-text.is-prehover {
-  outline: 1px solid var(--select);
-  outline-offset: 1px;
+/* Words with no border drawn round them wear the halo on their own box: hovered, about to be boxed, or one of
+   several picked. With a border, the border wears it (mark-halo.ts). A lone pick has its frame. */
+.shape-text:is(.is-hovered, .is-prehover):not([data-bg="border"], [data-bg="outline"], [data-cloud]),
+.viewport-world:has([data-selection-box]) .is-selected.shape-text:not([data-bg="border"], [data-bg="outline"], [data-cloud]) {
+  outline: 8px solid var(--pick-halo);
+  outline-offset: -4px;
 }
 
 /* Handles, Rayon's measured look: 8 x 8 white squares, 1 px blue border, square
@@ -893,7 +899,7 @@
    the dot is reachable at Fit sheet. */
 .handle-stem {
   stroke: var(--accent);
-  stroke-width: 1;
+  stroke-width: var(--screen-px, 1px);
   vector-effect: non-scaling-stroke;
   opacity: 0.75;
   pointer-events: none;
@@ -1218,15 +1224,11 @@
   outline: calc(1px / var(--desk-zoom, 1)) solid var(--select);
 }
 
-/* Picked for the Delete key (src/sheet/manage-ui.ts): an outline, so the paper's box does not move. */
+/* Picked: one line for a Notes box, a View and a table alike, one screen pixel at any zoom. An outline, so the
+   paper's box does not move. */
 .notes-frame.is-picked,
 .sheet-view.is-picked,
 .sheet-table.is-picked {
-  outline: 2px solid var(--select);
-  outline-offset: 2px;
-}
-
-.notes-frame.is-picked {
   outline: calc(1px / var(--desk-zoom, 1)) solid var(--select);
   outline-offset: 0;
 }
@@ -1526,7 +1528,7 @@
   fill-opacity: 0.1;
   stroke: var(--cone);
   stroke-opacity: 0.85;
-  stroke-width: 1.25;
+  stroke-width: calc(1.25 * var(--screen-px, 1px));
   vector-effect: non-scaling-stroke;
 }
 
@@ -1543,7 +1545,7 @@
   fill-opacity: 0.13;
   stroke: var(--cone);
   stroke-opacity: 0.5;
-  stroke-width: 0.75;
+  stroke-width: calc(0.75 * var(--screen-px, 1px));
   vector-effect: non-scaling-stroke;
 }
 
@@ -1554,8 +1556,8 @@
 
 .view-cone-aim {
   stroke: var(--select);
-  stroke-width: 1;
-  stroke-dasharray: 4 3;
+  stroke-width: var(--screen-px, 1px);
+  stroke-dasharray: calc(4 * var(--screen-px, 1px)) calc(3 * var(--screen-px, 1px));
   vector-effect: non-scaling-stroke;
 }
 
@@ -1594,7 +1596,7 @@
   fill-opacity: 0.12;
   stroke: var(--range);
   stroke-opacity: 0.6;
-  stroke-width: 1;
+  stroke-width: var(--screen-px, 1px);
   vector-effect: non-scaling-stroke;
 }
 
@@ -1610,8 +1612,8 @@
 .range-miss {
   fill: none;
   stroke: var(--error);
-  stroke-width: 2;
-  stroke-dasharray: 4 3;
+  stroke-width: calc(2 * var(--screen-px, 1px));
+  stroke-dasharray: calc(4 * var(--screen-px, 1px)) calc(3 * var(--screen-px, 1px));
   vector-effect: non-scaling-stroke;
   pointer-events: auto;
 }
@@ -1914,7 +1916,7 @@ html.is-copy-drag * {
   fill: var(--accent);
   fill-opacity: 0.12;
   stroke: var(--accent);
-  stroke-width: 2;
+  stroke-width: calc(2 * var(--screen-px, 1px));
   vector-effect: non-scaling-stroke;
 }
 
@@ -1933,8 +1935,8 @@ html.is-copy-drag * {
   fill: var(--plan-removed);
   fill-opacity: 0.04;
   stroke: var(--plan-removed);
-  stroke-width: 1.5;
-  stroke-dasharray: 5 3;
+  stroke-width: calc(1.5 * var(--screen-px, 1px));
+  stroke-dasharray: calc(5 * var(--screen-px, 1px)) calc(3 * var(--screen-px, 1px));
   vector-effect: non-scaling-stroke;
 }
 

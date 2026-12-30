@@ -78,7 +78,7 @@ import { hitStrokeUnits } from "./hit.ts";
 import { isBoxMode, pickedVertex, syncGripState } from "./grip-state.ts";
 import { startsOnBox } from "../document/vertex-edit.ts";
 import { pageScaleOf } from "../document/scale.ts";
-import { boxPillsSvg, crossSvg, segmentPillsSvg, sidePillSvg, snapGlyphSvg } from "./canvas-feedback.ts";
+import { boxPillsSvg, crossSvg, segmentPillsSvg, sidePillSvg, sized, snapGlyphSvg } from "./canvas-feedback.ts";
 import { settleTangentLine, TANGENT_TOOLS, tangentStartOf } from "./draw-tangent.ts";
 import type { DeferredTangent } from "../document/snap-curves.ts";
 import { clearTracking, dropTrack, guideUnderPointer, lastTrack, lockedStep, noteLastLine, noteSnap, heldStepDeg, orthoBaseDeg, orthoNow, trackingSvg, trackPoint, typedOnGuide } from "./tracking-ui.ts";
@@ -2241,7 +2241,7 @@ function finishTicksSvg(live: DrawSession, zoom: number): string {
     .map((point) => {
       const x = point.xIn * PX_PER_IN;
       const y = point.yIn * PX_PER_IN;
-      return `<g class="finish-tick" transform="translate(${x} ${y}) scale(${s})"><circle r="${FINISH_TICK_PX}" /><path d="M-4.6 0.4 L-1.4 3.6 L4.8 -3.8" /></g>`;
+      return `<g ${sized({ x, y }, zoom)}><g class="finish-tick" transform="translate(${x} ${y}) scale(${s})"><circle r="${FINISH_TICK_PX}" /><path d="M-4.6 0.4 L-1.4 3.6 L4.8 -3.8" /></g></g>`;
     })
     .join("");
 }

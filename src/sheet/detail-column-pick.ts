@@ -46,7 +46,7 @@ function paint(): void {
     }
   }
   const hits = picked.map((id) => `svg.detail-sheet .ds-hit[data-open-typical="${CSS.escape(id)}"]`).join(", ");
-  writeSheetCss(pickSheet, hits ? `:is(${hits}) { fill: var(--accent); fill-opacity: 0.04; stroke: var(--accent); stroke-width: 2px; vector-effect: non-scaling-stroke; }` : "");
+  writeSheetCss(pickSheet, hits ? `:is(${hits}) { fill: var(--accent); fill-opacity: 0.04; stroke: var(--accent); stroke-width: calc(2 * var(--screen-px, 1px)); vector-effect: non-scaling-stroke; }` : "");
 }
 
 /** Pick these details by their Typicals' ids; none lets go. */

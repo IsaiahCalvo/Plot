@@ -43,6 +43,12 @@
     width: 22rem;
   }
 
+  /* The page it hangs from lies under the side panel here, so it takes the room beside the panel, however slim. */
+  html.has-whole-set :is(.is-medium, .is-narrow).is-left-open .calibrate-card {
+    left: calc(var(--w-left-rail) + 2 * var(--sp-2));
+    width: min(22rem, 100vw - var(--w-rail-strip) - var(--w-right-col) - var(--w-left-rail) - 3 * var(--sp-2));
+  }
+
   /* The desk only ever shows paper here: no map of the Sheet (its bars are hidden in scroll.css). */
   html.has-whole-set .minimap {
     display: none;

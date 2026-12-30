@@ -588,6 +588,8 @@ function setDeskVar(el: HTMLElement, name: string, value: string): void {
 const ZOOM_SETTLE_MS = 140;
 /** How long the camera rests before a zoomed-in PDF plan is drawn sharp again. */
 const SHARPEN_MS = 180;
+/** Lines that are tools of the desk, not ink: one screen pixel (or two) thick through `--screen-px` (desk.css). */
+const SCREEN_LINES = ".pick-rect, .guide-line, .square-line, .find-mark, .plan-change, .wall-draft, .hatch-ghost path, .link-drag, .area-shape, .area-rubber, .area-dot, .opening-frame, .opening-ghost path, .rs-pick, .rs-drop, .rs-guide, .wall-guide, .view-cone, .range-shape, .zone-divider, .is-traced, .edit-band, .edit-ghost, .track-guide";
 
 export function layerZoomFor(sheetId: string): number {
   return cameraFor(sheetId).zoom * viewportCamFor(sheetId).zoom;
@@ -1102,6 +1104,25 @@ export function updateDeskLive(sheet: Sheet, document: PlotDocument): boolean {
 }
 
 /**
+ * The bars that ride on a pick. One comes up beside the pointer right after a
+ * pick, so the pointer is often on it, and a zoom or a scroll there did nothing.
+ */
+const ON_THE_MARK = "[data-selection-bar], [data-word-bar], .text-edit-bar, .turn-pill";
+
+/** The same wheel, given to the page under the bar. A made event scrolls nothing by itself, so a plain scroll is done here. */
+function throughToDesk(event: WheelEvent, desk: HTMLElement): void {
+  const { wheelDeltaX, wheelDeltaY } = event as WheelEvent & { wheelDeltaX?: number; wheelDeltaY?: number };
+  const same = new WheelEvent("wheel", {
+    bubbles: true, cancelable: true, clientX: event.clientX, clientY: event.clientY,
+    ctrlKey: event.ctrlKey, metaKey: event.metaKey, shiftKey: event.shiftKey, altKey: event.altKey,
+    deltaX: event.deltaX, deltaY: event.deltaY, deltaMode: event.deltaMode, buttons: event.buttons, wheelDeltaX, wheelDeltaY,
+  } as WheelEventInit);
+  if (!desk.dispatchEvent(same)) return;
+  const intent = wheelIntent(event, desk.clientHeight);
+  if (intent.kind === "pan") desk.scrollBy({ left: intent.dxPx, top: intent.dyPx, behavior: "instant" });
+}
+
+/**
  * A pinch or Ctrl + wheel never zooms the whole page, as in Survey
  * (PDFViewer.jsx `onDocumentWheel`). The app is the page: Chrome's page zoom
  * blew up every panel, and over a window's dimmed backdrop a pinch did that
@@ -1117,9 +1138,15 @@ function guardPageZoom(): void {
   document.addEventListener(
     "wheel",
     (event) => {
-      if (!(event.ctrlKey || event.metaKey) || event.defaultPrevented) return;
-      event.preventDefault();
+      if (event.defaultPrevented) return;
       const target = event.target as Element | null;
+      if (target?.closest?.(ON_THE_MARK) && deskWheel?.desk.isConnected) {
+        event.preventDefault();
+        throughToDesk(event, deskWheel.desk);
+        return;
+      }
+      if (!(event.ctrlKey || event.metaKey)) return;
+      event.preventDefault();
       if (target?.matches?.(".rw-backdrop") && deskWheel?.desk.isConnected) deskWheel.run(event);
     },
     { passive: false },
@@ -1434,6 +1461,23 @@ export function bindDesk(input: {
     drawn("[data-shape-handles]", () => repaintShapeHandles(live.sheet, doc.selection, desk, zoom));
     keepTurnSide(desk);
   };
+  /** The desk's own lines keep one thickness, and a snap mark its size, in every frame of the zoom (draw.css). */
+  const thinHosts = new Set<SVGSVGElement>();
+  const keepLines = (moving: boolean, live: number): void => {
+    if (!moving) {
+      for (const host of thinHosts) host.style.removeProperty("--screen-px");
+      thinHosts.clear();
+    } else {
+      for (const line of desk.querySelectorAll<SVGElement>(SCREEN_LINES)) {
+        const host = line.ownerSVGElement;
+        if (host && !thinHosts.has(host)) thinHosts.add(host);
+      }
+      for (const host of thinHosts) host.style.setProperty("--screen-px", `${1 / (host.closest(".viewport-world") ? live : camera.zoom)}px`);
+    }
+    for (const mark of desk.querySelectorAll<SVGElement>("[data-drawn-at]")) {
+      mark.style.scale = String(Number(mark.dataset.drawnAt) / live);
+    }
+  };
   /** `moving`: a gesture is moving the camera now. Otherwise only hosts it left scaled are put back. */
   const syncHandleZoom = (moving = false): void => {
     if (!desk.isConnected || (!moving && zoomedHosts.size === 0)) return;
@@ -1450,6 +1494,7 @@ export function bindDesk(input: {
         writeHandleZoom(host, handle.classList.contains("kit-html") ? htmlK : svgK(host));
       }
     }
+    keepLines(moving, live);
     for (const left of [...zoomedHosts]) {
       if (!left.isConnected) zoomedHosts.delete(left);
       else if (!hosts.has(left)) writeHandleZoom(left, 1);

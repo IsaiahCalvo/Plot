@@ -554,7 +554,7 @@ function snapHits(
   for (const point of geom.quadrants) consider("quadrant", point);
   const deferred = input.deferTangent && !input.from && kindCounts("tangent") ? deferredTangentAt(geom.circles, input.cursor, aperture) : null;
 
-  for (const seg of near) {
+  for (const seg of crossing) {
     consider("nearest", projectOnSegment(input.cursor, seg.a, seg.b).point);
   }
   for (const circle of geom.circles) {

@@ -4,7 +4,7 @@ import { viewportBoxInches, type Sheet } from "../document/sheet.ts";
 import type { EditPicks } from "../document/edit-shared.ts";
 import type { Placement } from "../document/edit-transform.ts";
 import { PX_PER_IN } from "./camera.ts";
-import { crossSvg, px, segmentPillsSvg } from "./canvas-feedback.ts";
+import { crossSvg, screenLine, segmentPillsSvg } from "./canvas-feedback.ts";
 
 /**
  * Rayon's live feedback for an edit command (study section 6): a dotted
@@ -68,14 +68,12 @@ export function ghostSvg(picks: EditPicks, placements: readonly Placement[]): st
 }
 
 export function bandSvg(from: Point, to: Point, zoom: number, scale: number | null): string {
-  const w = px(1, zoom);
-  const dash = `${n(px(2, zoom))} ${n(px(3, zoom))}`;
-  return `<path class="edit-band" stroke-width="${n(w)}" stroke-dasharray="${dash}" d="M${n(from.xIn * PX_PER_IN)} ${n(from.yIn * PX_PER_IN)}L${n(to.xIn * PX_PER_IN)} ${n(to.yIn * PX_PER_IN)}" />${crossSvg(from, zoom)}${crossSvg(to, zoom)}${segmentPillsSvg(from, to, zoom, scale)}`;
+  return `<path class="edit-band" ${screenLine(1, [2, 3])} d="M${n(from.xIn * PX_PER_IN)} ${n(from.yIn * PX_PER_IN)}L${n(to.xIn * PX_PER_IN)} ${n(to.yIn * PX_PER_IN)}" />${crossSvg(from, zoom)}${crossSvg(to, zoom)}${segmentPillsSvg(from, to, zoom, scale)}`;
 }
 
 /** A dashed guide of any length, for the mirror line and the rotate reference. */
-export function guideSvg(from: Point, to: Point, zoom: number): string {
-  return `<path class="edit-band" stroke-width="${n(px(1, zoom))}" stroke-dasharray="${n(px(6, zoom))} ${n(px(4, zoom))}" d="M${n(from.xIn * PX_PER_IN)} ${n(from.yIn * PX_PER_IN)}L${n(to.xIn * PX_PER_IN)} ${n(to.yIn * PX_PER_IN)}" />`;
+export function guideSvg(from: Point, to: Point): string {
+  return `<path class="edit-band" ${screenLine(1, [6, 4])} d="M${n(from.xIn * PX_PER_IN)} ${n(from.yIn * PX_PER_IN)}L${n(to.xIn * PX_PER_IN)} ${n(to.yIn * PX_PER_IN)}" />`;
 }
 
 /** The overlay the preview paints into, made once per paint of the desk. */
@@ -94,5 +92,5 @@ export function editOverlay(desk: HTMLElement, sheet: Sheet): SVGSVGElement | nu
 
 export function paintEditOverlay(overlay: SVGSVGElement | null, ghost: string, marks: string, zoom: number): void {
   if (!overlay) return;
-  overlay.innerHTML = `${ghost ? `<g class="edit-ghost" stroke-width="${n(px(1.5, zoom))}">${ghost}</g>` : ""}${marks}`;
+  overlay.innerHTML = `${ghost ? `<g class="edit-ghost" ${screenLine(1.5)}>${ghost}</g>` : ""}${marks}`;
 }

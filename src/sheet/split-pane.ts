@@ -13,6 +13,7 @@ import { layoutDeviceTags } from "./device-tags.ts";
 import { paperTagsFor } from "../document/print-devices.ts";
 import { planTextNow } from "../document/plan-text-read.ts";
 import { refreshUnderlayDetail } from "./underlay-detail.ts";
+import { DENSITY_EVENT } from "./screen-density.ts";
 import { isLayerHidden } from "../document/layers.ts";
 import { shownUnderlay } from "../document/plan-marks.ts";
 import { watchPdfMarks } from "./desk-pdf-marks.ts";
@@ -75,6 +76,7 @@ export class SheetPane {
     this.bindGestures();
     this.resizeObserver = typeof ResizeObserver === "function" ? new ResizeObserver(() => this.resized()) : null;
     this.resizeObserver?.observe(this.view);
+    window.addEventListener(DENSITY_EVENT, this.sharpenNow);
   }
 
   get shownSheetId(): string | null {
@@ -83,6 +85,7 @@ export class SheetPane {
 
   destroy(): void {
     this.resizeObserver?.disconnect();
+    window.removeEventListener(DENSITY_EVENT, this.sharpenNow);
     window.clearTimeout(this.settle);
     this.host.remove();
   }
@@ -209,6 +212,8 @@ export class SheetPane {
       else this.sharpenSoon();
     }, SETTLE_MS);
   }
+
+  private readonly sharpenNow = (): void => this.sharpenSoon();
 
   private sharpenSoon(): void {
     const sheet = this.painted ? findSheet(this.painted.document, this.painted.sheetId) : undefined;

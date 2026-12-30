@@ -3,7 +3,7 @@ import type { Point } from "../document/geom.ts";
 import { isLayerLocked } from "../document/layers.ts";
 import { calloutLeaderRuns, type CalloutGeom } from "../document/shapes.ts";
 import { snapPoint, type SnapHit } from "../document/snap.ts";
-import { crossSvg, px, snapGlyphSvg } from "./canvas-feedback.ts";
+import { crossSvg, screenLine, snapGlyphSvg } from "./canvas-feedback.ts";
 import { PX_PER_IN } from "./camera.ts";
 import { isSnapping } from "./draw-ui.ts";
 import { editDesk, say, send } from "./edit-command.ts";
@@ -60,7 +60,7 @@ export function startAddArrow(shapeId: string): void {
     if (!d || !geom || !at || !overlay) return;
     const zoom = d.zoom();
     const from = anchorFor(geom, at.point);
-    const line = `<path class="edit-band" stroke-width="${n(px(1, zoom))}" d="M${n(from.xIn * PX_PER_IN)} ${n(from.yIn * PX_PER_IN)}L${n(at.point.xIn * PX_PER_IN)} ${n(at.point.yIn * PX_PER_IN)}" />`;
+    const line = `<path class="edit-band" ${screenLine(1)} d="M${n(from.xIn * PX_PER_IN)} ${n(from.yIn * PX_PER_IN)}L${n(at.point.xIn * PX_PER_IN)} ${n(at.point.yIn * PX_PER_IN)}" />`;
     overlay.innerHTML = line + crossSvg(at.point, zoom, 15) + (at.snap ? snapGlyphSvg(at.snap, zoom) : "");
   };
   const end = (): void => {

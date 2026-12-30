@@ -5,14 +5,6 @@
    same size at every zoom. Colors are tokens. */
 .kit-dot,
 .kit-pill,
-.kit-html,
-.kit-rotate {
-  /* One screen px in the units the grabber is drawn in, so its shadow keeps one size too. */
-  --screen-px: calc(1px / (var(--desk-zoom, 1) * var(--plan-zoom, 1)));
-}
-
-.kit-dot,
-.kit-pill,
 .handle-rotate {
   fill: var(--handle-fill);
   stroke: var(--handle-edge);
@@ -36,8 +28,13 @@
 
 /* Survey: while a pick is moved, resized or turned, or the next mark is being drawn, its frame and grabbers step out of the way
    (gesture-look.ts). Opacity, so the grabber in hand keeps its pointer. */
-:is([data-selection-gesture], [data-drafting]) :is(.kit-frame, .kit-wash, .kit-dot, .kit-pill, .kit-rotate, .kit-html, [data-callout-grips] .handle) {
+:is([data-selection-gesture], [data-drafting], [data-typing-words]) :is(.kit-frame, .kit-wash, .kit-dot, .kit-pill, .kit-rotate, .kit-html, [data-callout-grips] .handle) {
   opacity: 0;
+}
+
+/* Not seen, so not pressed: a press beside the words ends the typing, it never sizes the box. */
+[data-typing-words] :is(.kit-pad, .handle-grab, .kit-html) {
+  pointer-events: none;
 }
 
 /* Survey: a grabber grows to 1.1 of its size over 100 ms while the pointer is on it or on its

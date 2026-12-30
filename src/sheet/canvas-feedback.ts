@@ -27,12 +27,23 @@ function n(value: number): string {
   return Number.isFinite(value) ? String(Math.round(value * 1000) / 1000) : "0";
 }
 
+/** A mark of a set size on screen, round one point: desk.ts scales it about that point in each frame of a zoom. */
+export function sized({ x, y }: { x: number; y: number }, zoom: number): string {
+  return `data-drawn-at="${n(zoom)}" style="transform-origin:${n(x)}px ${n(y)}px"`;
+}
+
+/** A line this many screen pixels thick, with its dashes, at every zoom (`--screen-px`, desk.css). */
+export function screenLine(widthPx: number, dash: readonly number[] = []): string {
+  const size = (k: number): string => `calc(${k} * var(--screen-px))`;
+  return `style="stroke-width:${size(widthPx)}${dash.length ? `;stroke-dasharray:${dash.map(size).join(" ")}` : ""}"`;
+}
+
 /** The small blue `+` Rayon puts on the start point and under the cursor. */
 export function crossSvg(point: Point, zoom: number, armPx = 7): string {
   const { x, y } = at(point);
   const arm = px(armPx, zoom);
   const w = px(1, zoom);
-  return `<path class="draft-cross" stroke-width="${n(w)}" d="M${n(x - arm)} ${n(y)} H${n(x + arm)} M${n(x)} ${n(y - arm)} V${n(y + arm)}" />`;
+  return `<path class="draft-cross" ${sized({ x, y }, zoom)} stroke-width="${n(w)}" d="M${n(x - arm)} ${n(y)} H${n(x + arm)} M${n(x)} ${n(y - arm)} V${n(y + arm)}" />`;
 }
 
 /**
@@ -43,8 +54,8 @@ export function crossSvg(point: Point, zoom: number, armPx = 7): string {
 export function snapGlyphSvg(hit: SnapHit, zoom: number): string {
   // A white halo under a 2px violet mark, so the snap reads on top of a
   // Device symbol or a dark plan line and nothing snaps unseen.
-  const halo = glyphSvg(hit, zoom, `class="snap-glyph-halo" stroke-width="${n(px(4.5, zoom))}"`);
-  return halo + glyphSvg(hit, zoom, `class="snap-glyph" data-snap-kind="${hit.kind}" stroke-width="${n(px(2, zoom))}"`);
+  const halo = glyphSvg(hit, zoom, `class="snap-glyph-halo" ${sized(at(hit.point), zoom)} stroke-width="${n(px(4.5, zoom))}"`);
+  return halo + glyphSvg(hit, zoom, `class="snap-glyph" ${sized(at(hit.point), zoom)} data-snap-kind="${hit.kind}" stroke-width="${n(px(2, zoom))}"`);
 }
 
 function glyphSvg(hit: SnapHit, zoom: number, own: string): string {
@@ -203,7 +214,7 @@ export function pillSvg(center: { x: number; y: number }, text: string, turnDeg:
   const h = px(16, zoom);
   const w = px(Math.max(28, text.length * 6.2 + 14), zoom);
   const font = px(10.5, zoom);
-  return `<g class="draft-pill" transform="translate(${n(center.x)} ${n(center.y)}) rotate(${n(turn)})"><rect x="${n(-w / 2)}" y="${n(-h / 2)}" width="${n(w)}" height="${n(h)}" rx="${n(h / 2)}" /><text x="0" y="${n(font * 0.36)}" font-size="${n(font)}" text-anchor="middle">${text}</text></g>`;
+  return `<g ${sized(center, zoom)}><g class="draft-pill" transform="translate(${n(center.x)} ${n(center.y)}) rotate(${n(turn)})"><rect x="${n(-w / 2)}" y="${n(-h / 2)}" width="${n(w)}" height="${n(h)}" rx="${n(h / 2)}" /><text x="0" y="${n(font * 0.36)}" font-size="${n(font)}" text-anchor="middle">${text}</text></g></g>`;
 }
 
 /**

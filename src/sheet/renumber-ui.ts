@@ -3,6 +3,7 @@ import { orderByPosition, renumberPlan, sheetFloorsOf, type RenumberOrder } from
 import { sheetBuildingsOf } from "../document/device.ts";
 import { registerCommand } from "../shell/command-registry.ts";
 import { icon } from "../shell/icons.ts";
+import { followMoves } from "../shell/follow-moves.ts";
 import { currentItems, editDesk } from "./edit-command.ts";
 import { editHost } from "./edit-spec.ts";
 import { sheetHost } from "./sheet-manage.ts";
@@ -24,7 +25,9 @@ type Session = { sheetId: string; ids: string[]; order: RenumberOrder; clicked: 
 let session: Session | null = null;
 let stack: HTMLElement | null = null;
 let badges: HTMLElement | null = null;
-let frame = 0;
+let stopFollowing: (() => void) | null = null;
+/** The chips as they were last drawn: the same ones are left alone. */
+let drawn = "";
 
 const ORDER_WORD: Record<RenumberOrder, string> = {
   rows: "left to right, then down",
@@ -98,7 +101,10 @@ function paint(): void {
     const tone = pending ? "is-pending" : next.name === was ? "is-same" : "is-new";
     html.push(`<span class="renumber-badge num ${tone}" data-renumber-id="${esc(id)}" style="left:${Math.round(box.left + box.width / 2)}px;top:${Math.round(box.top)}px">${esc(next.name)}</span>`);
   }
-  badges.innerHTML = html.join("");
+  const next = html.join("");
+  if (next === drawn) return;
+  drawn = next;
+  badges.innerHTML = next;
   unstackBadges(badges);
 }
 
@@ -121,11 +127,6 @@ function unstackBadges(layer: HTMLElement): void {
     if (lift > 0) chips[i]!.style.top = `${parseFloat(chips[i]!.style.top) - lift}px`;
     placed.push({ left: rect.left, right: rect.right, top: rect.top - lift, bottom: rect.bottom - lift });
   }
-}
-
-function loop(): void {
-  paint();
-  frame = session ? requestAnimationFrame(loop) : 0;
 }
 
 function repaintStack(): void {
@@ -154,7 +155,8 @@ export function endRenumber(): void {
   badges?.remove();
   stack = null;
   badges = null;
-  cancelAnimationFrame(frame);
+  stopFollowing?.();
+  stopFollowing = null;
   document.body.classList.remove("is-renumbering");
   window.removeEventListener("keydown", onKey, true);
   window.removeEventListener("pointerdown", onPointer, true);
@@ -259,7 +261,10 @@ export function startRenumber(order: RenumberOrder = "rows", moved = false): boo
   repaintStack();
   window.addEventListener("keydown", onKey, true);
   window.addEventListener("pointerdown", onPointer, true);
-  loop();
+  drawn = "";
+  paint();
+  stopFollowing?.();
+  stopFollowing = followMoves(() => document.querySelector("[data-device-layer]"), paint);
   return true;
 }
 

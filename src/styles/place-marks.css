@@ -76,6 +76,6 @@
 .pm-stamp:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 
 /* The box a Hyperlink, or the area it opens, is dragged out with. */
-.link-drag { fill: var(--link-wash); stroke: var(--select); stroke-width: 1.5px; stroke-dasharray: 4 3; vector-effect: non-scaling-stroke; }
+.link-drag { fill: var(--link-wash); stroke: var(--select); stroke-width: calc(1.5 * var(--screen-px, 1px)); stroke-dasharray: calc(4 * var(--screen-px, 1px)) calc(3 * var(--screen-px, 1px)); vector-effect: non-scaling-stroke; }
 /* Survey's blue over a link's box: on the desk only, never printed. */
 .link-tint { fill: var(--link-fill); stroke: none; }

@@ -3,6 +3,7 @@
  * page by page with pdf.js into a full-screen sheet with a Close button.
  */
 import { pdfjs } from "../sheet/pdfjs.ts";
+import { DENSITY_EVENT } from "../sheet/screen-density.ts";
 import { inDesktopApp } from "../shell/desktop-words.ts";
 import { focusDeskForKeys } from "../shell/tab-start.ts";
 
@@ -23,8 +24,10 @@ export async function showIssuedPdf(bytes: Uint8Array, name: string): Promise<vo
     </div>
     <div class="demo-preview-pages" data-demo-pages><p class="demo-preview-wait">Drawing the PDF…</p></div>`;
   document.body.append(host);
+  let sharper = (): void => undefined;
   const close = (): void => {
     window.removeEventListener("keydown", onKey, true);
+    window.removeEventListener(DENSITY_EVENT, sharper);
     // It fades out as it faded in, then goes; it no longer takes keys or clicks while it fades.
     host.removeAttribute("aria-modal");
     host.inert = true;
@@ -53,16 +56,29 @@ export async function showIssuedPdf(bytes: Uint8Array, name: string): Promise<vo
   const pdf = await pdfjs.getDocument({ data: bytes.slice() }).promise;
   pages.textContent = "";
   const width = Math.min(1400, window.innerWidth - 32);
-  for (let n = 1; n <= pdf.numPages; n += 1) {
-    const page = await pdf.getPage(n);
-    const base = page.getViewport({ scale: 1 });
-    const scale = (width / base.width) * Math.min(2, window.devicePixelRatio || 1);
-    const viewport = page.getViewport({ scale });
-    const canvas = document.createElement("canvas");
-    canvas.width = Math.floor(viewport.width);
-    canvas.height = Math.floor(viewport.height);
-    canvas.style.width = `${width}px`;
-    pages.append(canvas);
-    await page.render({ canvas, canvasContext: canvas.getContext("2d")!, viewport }).promise;
-  }
+  let turn = 0;
+  const draw = async (): Promise<void> => {
+    const mine = ++turn;
+    for (let n = 1; n <= pdf.numPages; n += 1) {
+      const page = await pdf.getPage(n);
+      const base = page.getViewport({ scale: 1 });
+      const scale = (width / base.width) * Math.min(2, window.devicePixelRatio || 1);
+      const viewport = page.getViewport({ scale });
+      const canvas = document.createElement("canvas");
+      canvas.width = Math.floor(viewport.width);
+      canvas.height = Math.floor(viewport.height);
+      canvas.style.width = `${width}px`;
+      if (mine !== turn) return;
+      // A page drawn again for a sharper screen takes the old one's place once it is ready, so nothing flashes.
+      const old = pages.children[n - 1];
+      if (!old) pages.append(canvas);
+      await page.render({ canvas, canvasContext: canvas.getContext("2d")!, viewport }).promise;
+      if (mine !== turn) return;
+      old?.replaceWith(canvas);
+    }
+  };
+  if (!host.isConnected || host.inert) return;
+  sharper = (): void => void draw();
+  window.addEventListener(DENSITY_EVENT, sharper);
+  await draw();
 }

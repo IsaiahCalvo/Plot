@@ -26,9 +26,10 @@ CHROME=<chromium> SITE=dist-site node scripts/eval/run.mjs look speed # some of 
 | `much` | Too much: 200 files, names of 120 letters, 50 more pages, 14 open jobs. Nothing sticks out, lies on another word or reads "1 files"; Home answers at once |
 | `states` | Hover, press and cursor on one of each kind of button, in every window and menu, in light and dark; a press that slides off does nothing. A hover the eye can't tell from the ground counts as none. About 3 minutes |
 | `look` | Contrast, cut words, sizes, places and motion, in light and dark, and Windows contrast themes still tell on from off; each row, field and box on a page Plot draws answers the pointer, and a picked row stays easy to read |
-| `narrow` | A narrow window: on Home every button in reach, every name with room to read; in a job the side panels, the search and the scale card clear of the tools |
+| `narrow` | A narrow window: on Home every button in reach, every name with room to read; in a job the side panels, the search and the scale card clear of the tools, and nothing he needs under a panel or cut by a split |
 | `actions` | Every action the command search lists (about 260) is run: it works, its window fits, nothing is cut off, no words from the code, one kind of tick box, no button on a line of its own, Escape shuts it |
 | `steady` | At rest no screen works more than 15 ms a second; handles, buttons and bars keep one size in every frame of a zoom; the bar over a pick goes with it while a panel opens or shuts |
+| `aids` | Helper lines keep one width in every frame of a zoom; a zoom works with the pointer on the bar over a pick; every kind of mark lights up under the pointer; words typed again stand without the frame and handles; a plan is sharp again when the screen changes |
 | `marks` | A page with 1,500 drawn marks: how long it stands still when it opens, while a mark is drawn, picked, moved, deleted or undone, and in a zoom; after a run of edits it looks as a fresh paint draws it |
 | `motion` | Every menu and window, frame by frame: its time, its curve, its slide, coming and going |
 | `slow` | The same work on a computer four times slower: page turns, picks, drags, undo, panels |
