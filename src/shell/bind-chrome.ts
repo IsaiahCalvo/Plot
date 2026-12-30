@@ -1069,8 +1069,9 @@ function watchStripWidth(frame: HTMLElement): void {
       const overlap = clear > 0 ? right + 8 - stripBox.left : 0;
       if (overlap > 0) shift = -Math.min(Math.ceil(overlap), Math.max(0, Math.floor(left - roomBox.left - 8)));
       // The settings row stands above the strip, so it may run past the bar, to the canvas's edge (line-card.css).
+      // Only with a tool's bar up: it is passed down, so each write styles every tool again.
       const rowRoom = `${Math.floor(roomBox.right - left - shift - 8)}px`;
-      if (bar.style.getPropertyValue("--row-room") !== rowRoom) bar.style.setProperty("--row-room", rowRoom);
+      if (bar.querySelector(".command-stack") && bar.style.getPropertyValue("--row-room") !== rowRoom) bar.style.setProperty("--row-room", rowRoom);
     }
     if (!bar) return;
     // The dock's fit writes the room it tried here too (dock-fit.ts): this is the one in use.

@@ -2156,7 +2156,7 @@ label.dock-btn {
 }
 
 /* Up to three lines so toasts with an action button (e.g. Moved page + Renumber, issue 566) never truncate mid-sentence. */
-.toast > span {
+.toast > .toast-words {
   display: -webkit-box;
   overflow: hidden;
   -webkit-box-orient: vertical;
@@ -3695,6 +3695,23 @@ label.dock-btn {
   gap: var(--sp-05);
 }
 
+/* Read by the tool bar's own box alone (here and split-view.css). Passed down, each write styled all 240 parts of
+   the tools again, three times over as a side panel opened. */
+@property --strip-w {
+  syntax: "*";
+  inherits: false;
+}
+
+@property --dock-shift {
+  syntax: "*";
+  inherits: false;
+}
+
+@property --dock-lift {
+  syntax: "*";
+  inherits: false;
+}
+
 /* The tool bar stays centred while there is room; when the strip would touch it, it slides left
    just enough (bind-chrome.ts watchStripWidth), and it never grows past the room left of the strip. */
 #app .desk-stack:not(.is-phone) .region-tool-bar {
@@ -3792,8 +3809,8 @@ label.dock-btn {
   max-width: 100%;
 }
 
-.is-medium.is-left-open .toast > span,
-.is-narrow.is-left-open .toast > span {
+.is-medium.is-left-open .toast > .toast-words,
+.is-narrow.is-left-open .toast > .toast-words {
   flex: 1 1 0;
   min-width: 100px;
   -webkit-line-clamp: 8;
@@ -4002,7 +4019,7 @@ label.dock-btn {
   max-width: none;
 }
 
-.is-phone .toast > span {
+.is-phone .toast > .toast-words {
   flex: 1 1 auto;
 }
 
