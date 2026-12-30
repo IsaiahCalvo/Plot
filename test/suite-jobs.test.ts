@@ -56,6 +56,13 @@ describe("what Plot sends to Survey's list", () => {
     expect(sent).toEqual([{ path: "Job/Collier.plt", row: { p_id: J1, p_project_id: P1, p_name: "Collier", p_file_name: "Collier.plt", p_sheets: 3, p_devices: 7, p_revision: "r1", p_saved_at: "2026-11-17T10:00:00Z" } }]);
   });
 
+  it("says which walks and Survey jobs it was made from, so a colleague who opens the same one finds it (KAL-1055)", () => {
+    const job = local("Collier", { jobId: J1, projectId: P1 });
+    const [sent] = jobsToSend([{ ...job, share: { ...job.share!, walkIds: ["AB-1"], surveyIds: ["s-2"] } }], [], projects);
+    expect(sent!.madeFrom).toEqual(["walkthru:ab-1", "survey:s-2"]);
+    expect(sent!.row).not.toHaveProperty("madeFrom");
+  });
+
   it("sends nothing when Survey already has this save, so a second look sends no second row", () => {
     expect(jobsToSend([local("Collier", { jobId: J1, projectId: P1 })], [remote(J1, P1, "r1")], projects)).toEqual([]);
   });

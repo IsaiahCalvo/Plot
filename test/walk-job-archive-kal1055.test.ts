@@ -80,4 +80,21 @@ describe("a walk opened on a computer with no copy of its shared document (KAL-1
     const first = job("plot-1", { updatedAt: "2026-12-30T10:00:00Z" });
     expect(await sharedForWalk(walkId, ["p1"], { jobs: [first] }, { madeFrom: new Set(["plot-1"]) })).toEqual({ remote: first });
   });
+
+  it("knows a document that was opened with no Project and shared later, by what the server says made it", async () => {
+    const later = job("random-id", { updatedAt: "2026-12-30T10:00:00Z" });
+    const elsewhere = job("not-his", { projectId: "p9", updatedAt: "2026-12-30T12:00:00Z" });
+    const suite = { jobs: [later, elsewhere] };
+    expect(await sharedForWalk(walkId, ["p1"], suite)).toEqual({});
+    expect(await sharedForWalk(walkId, ["p1"], suite, { madeFrom: new Set(["random-id", "not-his"]) })).toEqual({ remote: later });
+  });
+
+  it("asks before a second document is made in the Project the walk was sent to", () => {
+    const main = readFileSync(new URL("../src/main.ts", import.meta.url), "utf8");
+    const from = main.indexOf("async function reviewWalkTransfer");
+    const body = main.slice(from, main.indexOf("\n}\n", from));
+    expect(body.indexOf("documentOfWalk(")).toBeGreaterThan(0);
+    expect(body.indexOf("documentOfWalk(")).toBeLessThan(body.indexOf("refuseIfLocked("));
+    expect(body.indexOf("documentOfWalk(")).toBeLessThan(body.indexOf("newProjectDocument("));
+  });
 });
