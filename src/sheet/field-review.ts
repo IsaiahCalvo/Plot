@@ -17,6 +17,7 @@ const CLOSE_SVG = `<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path 
 const GROUPS: readonly { readonly kind: Exclude<FieldSuggestion["kind"], "ambiguous">; readonly title: string }[] = [
   { kind: "move", title: "Moved" },
   { kind: "tag", title: "Retagged" },
+  { kind: "block", title: "New Category" },
   { kind: "location", title: "New Location" },
   { kind: "wing", title: "New Wing" },
   { kind: "description", title: "Field notes and descriptions" },

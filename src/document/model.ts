@@ -340,7 +340,7 @@ import { closetChoicesFromOld } from "./wall-fields/closet-choices.ts";
 import { applyMountingHeightAction, isMountingHeightAction, parseMountingHeights, type MountingHeightAction } from "./mounting-heights-actions.ts";
 import { MountingHeightError, type JobHeights } from "./mounting-heights.ts";
 import { withWallFieldSheets } from "./wall-fields/sheets.ts";
-import { setSuiteFieldsOn, type SuiteFieldsAction } from "./suite-fields.ts";
+import { setSuiteFieldsOn, takeCategoryOn, type SuiteFieldsAction, type TakeCategoryAction } from "./suite-fields.ts";
 import { parseFieldMarksSeen, withFieldMarksSeen, withoutFieldMarksSeen } from "./field-mark-memory.ts";
 import { parseWalks, withWalk, type WalkRecord } from "./walk-record.ts";
 import { applyClosetAction, ClosetError, isClosetAction, prepareClosetLinkAction, riserInStep, type ClosetAction } from "./closet-actions.ts";
@@ -1094,6 +1094,7 @@ export type PlotAction =
   | ManageAction
   | ClosetAction
   | SuiteFieldsAction
+  | TakeCategoryAction
   /** Remember what a walk sent, so the next send can tell what changed (walk-record.ts). */
   | { readonly type: "keepWalk"; readonly walk: WalkRecord }
   | OverrideAction
@@ -3744,6 +3745,10 @@ function applyActionCore(input: {
       return updateSheet(document, action.sheetId, withGeneralNotes(document, requireSheet(document, action.sheetId)), input.now);
     case "setSuiteFields":
       return setSuiteFieldsOn(document, action, (doc, deviceId, value) => applyActionCore({ document: doc, action: { type: "editScheduleField", deviceId, field: "location", value }, now: input.now }), input.now);
+    case "takeCategory": {
+      const ready = action.blockId ? readyBlockDefault(document, action.blockId) : document;
+      return action.blockId ? withDevices(ready, takeCategoryOn(ready, action, input.now).devices, input.now) : takeCategoryOn(ready, action, input.now);
+    }
     case "keepWalk":
       return { ...document, walks: withWalk(document.walks, action.walk) };
     case "setSheetOwnSite":

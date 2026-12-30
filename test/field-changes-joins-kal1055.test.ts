@@ -239,3 +239,14 @@ it("says when the changes were made on another job, such as the one this was dup
   expect((await read({ items, job: { ...own, source: { app: "survey" } } })).warning).toBeUndefined();
   expect((await read({ job: { ...own, suiteJobId: "other" } })).warning).toBeUndefined();
 }, 120_000);
+
+it("offers the Block of the Category the crew picked in Survey, and only then", async () => {
+  const { pkg, read } = await made("Picked", ["--block", "block-c", "--at", "5,5"], ["--block", "block-cr", "--at", "9,5"], ["--block", "block-c", "--at", "12,5"]);
+  const [camera, reader] = pkg.items;
+  const library = { ...reader.library, was: { categoryName: camera.library.categoryName } };
+  const listed = await read({ items: [{ ...camera, library }, reader, pkg.items[2]] });
+  expect(listed.suggestions.map((one: any) => [one.kind, one.words])).toEqual([["block", expect.stringContaining(`Change ${camera.tag} from C to `)]]);
+  await read({ items: [{ ...camera, library }, reader, pkg.items[2]] }, "--accept", "all");
+  const device = doc("Picked").devices.find((one: any) => one.name === camera.tag);
+  expect(device.blockId).toBe("block-cr");
+});

@@ -3,6 +3,7 @@ import { acceptActions, fieldSuggestions, planAt, surveyEvidence, type FieldPack
 import { previewAction, type PlotAction, type PlotDocument } from "./model.ts";
 import { underlayToViewport } from "./scale.ts";
 import { allSheets, drawingNumber } from "./sheet.ts";
+import { libraryWords, type SuiteLibrary } from "./suite-category.ts";
 import { shownSpot, walkPageKey } from "./walk-page.ts";
 import type { WalkSent } from "./walk-record.ts";
 
@@ -12,14 +13,14 @@ import type { WalkSent } from "./walk-record.ts";
  * when the job still says what the walk last sent, and not ticked when the designer has changed it here since.
  */
 
-type Item = IncomingFieldEvidence & { readonly tag?: string; readonly pageId?: string; readonly position?: { readonly x: number; readonly y: number }; readonly location?: string };
+type Item = IncomingFieldEvidence & { readonly tag?: string; readonly pageId?: string; readonly position?: { readonly x: number; readonly y: number }; readonly location?: string; readonly library?: SuiteLibrary };
 /** An item under the shared id its device has here, and its page's `Sheet.suitePage`. */
 export type ResentItem = { readonly suiteId: string; readonly item: Item; readonly page?: string };
 
 export type WalkChange = {
   /** Its tick's name: the kind and the device's shared id, or the page's. */
   readonly id: string;
-  readonly kind: "move" | "tag" | "location" | "note" | "building" | "wing" | "floor" | "marks" | "plan";
+  readonly kind: "move" | "tag" | "block" | "location" | "note" | "building" | "wing" | "floor" | "marks" | "plan";
   /** The device's Tag, or the page's drawing number. */
   readonly tag: string;
   readonly words: string;
@@ -39,11 +40,11 @@ export const itemNote = (item: Item): string => surveyEvidence(item).newDescript
 
 /** The device as the walk sends it now, for the job's record. `tagHere` is the Tag Plot gave it when it could not have the walk's. */
 export function sentOf({ item, page }: ResentItem, tagHere: string | undefined): WalkSent {
-  const tag = clean(item.tag), location = clean(item.location), note = itemNote(item);
+  const tag = clean(item.tag), location = clean(item.location), note = itemNote(item), category = libraryWords(item.library);
   const at = item.position && Number.isFinite(item.position.x) && Number.isFinite(item.position.y) ? item.position : undefined;
   return {
     ...(tag ? { tag } : {}), ...(tagHere && tagHere !== tag ? { tagHere } : {}), ...(page ? { page } : {}),
-    ...(at ? { x: at.x, y: at.y } : {}), ...(location ? { location } : {}), ...(note ? { note } : {}),
+    ...(at ? { x: at.x, y: at.y } : {}), ...(location ? { location } : {}), ...(category ? { category } : {}), ...(note ? { note } : {}),
   };
 }
 
@@ -57,18 +58,18 @@ export function resentChanges(input: {
   ticks: Readonly<Record<string, boolean>>;
   /** The file is from before the walk's last send: nothing in it starts ticked. */
   older?: boolean;
-}): { changes: WalkChange[]; actions: PlotAction[]; document: PlotDocument } {
+}): { changes: WalkChange[]; actions: PlotAction[]; document: PlotDocument; notes: readonly string[]; renamed: ReturnType<typeof fieldSuggestions>["renamed"] } {
   const { document, sent } = input;
   const here = new Map<string, Device[]>();
   for (const device of document.devices) here.set(deviceSuiteId(device), [...(here.get(deviceSuiteId(device)) ?? []), device]);
   const back = input.items.filter((one) => here.has(one.suiteId));
-  if (back.length === 0) return { changes: [], actions: [], document };
+  if (back.length === 0) return { changes: [], actions: [], document, notes: [], renamed: new Map() };
 
   const pkg: FieldPackage = { ...input.pkg, annotations: [], items: back.map((one) => ({ ...one.item, suiteId: one.suiteId })) as FieldPackage["items"] };
   const first = fieldSuggestions(document, pkg, input.turns, {}, { acrossPages: true });
   // A copy made here keeps the shared id: the walk's changes are for the one it brought, the first.
   const picks = Object.fromEntries(first.choices.map((one) => [one.pickKey, one.candidates[0]!.deviceId]));
-  const { suggestions } = first.choices.length ? fieldSuggestions(document, pkg, input.turns, picks, { acrossPages: true }) : first;
+  const { suggestions, noBlock, renamed } = first.choices.length ? fieldSuggestions(document, pkg, input.turns, picks, { acrossPages: true }) : first;
 
   const sheets = allSheets(document);
   const items = new Map(back.map((one) => [one.suiteId, one]));
@@ -112,6 +113,8 @@ export function resentChanges(input: {
     } else if (suggestion.kind === "tag") {
       if (known && clean(item.tag) === (was.tag ?? "")) continue;
       add("tag", suiteId, device, suggestion, `Rename ${device.name} to ${suggestion.newTag}`, state(known && device.name === (was.tagHere ?? was.tag)));
+    } else if (suggestion.kind === "block") {
+      add("block", suiteId, device, suggestion, suggestion.words, suggestion.mine ? "mine" : was?.category || device.walkCategory ? "same" : "unknown");
     } else if (suggestion.kind === "location") {
       if (known && clean(item.location) === (was.location ?? "")) continue;
       add("location", suiteId, device, suggestion, `${device.name} Location: ${said(clean(deviceField(device, "location")))} to "${suggestion.newLocation}"`, // With no last send to go by, a blank here is filled: nothing typed in the job is lost.
@@ -156,6 +159,8 @@ export function resentChanges(input: {
   return {
     actions,
     document: now,
+    notes: input.older ? [] : noBlock,
+    renamed: input.older ? new Map() : renamed,
     changes: found.map((one) => ({
       ...one.change,
       ticked: wanted.includes(one) && !refused.has(one),

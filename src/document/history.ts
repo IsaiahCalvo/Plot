@@ -308,6 +308,7 @@ const LABELS: Record<string, string | null> = {
   setSheetBuildingFloor: "Change floor",
   setSheetOwnSite: "Change site and address",
   setSuiteFields: "Set Wing and Location",
+  takeCategory: "Change the Block to the new Category",
   keepWalk: "Remember what the walk sent",
   placePanels: "Place panels",
   placeAmps: "Set up paging",
