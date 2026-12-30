@@ -339,6 +339,8 @@ export type Device = {
   readonly suiteId?: string;
   /** The Wing of the building this Device is in (KAL-584). Kept as read. */
   readonly wing?: string;
+  /** What the field last said of it that was taken here (KAL-1055): Survey then knows a newer word of Plot's is newer. */
+  readonly fieldTaken?: FieldTaken;
   /** What the walk it came from calls its Category (a "Network drop" on a Data outlets Block), and the Category it landed in. */
   readonly walkCategory?: WalkCategory;
   /** The add alternate the bid prices it in (device-alternate.ts): 1, 2. Absent: the base bid. */
@@ -1969,10 +1971,32 @@ function parseDevice(value: unknown): Device {
     ...keptText(value, "suiteId"),
     ...keptText(value, "wing"),
     ...parseWalkCategory(value.walkCategory),
+    ...parseFieldTaken(value.fieldTaken),
     ...parseAlternate(value.alternate),
     ...(typeof value.building === "string" && value.building.trim() ? { building: value.building.trim() } : {}),
     ...parsePartSpots(value.partSpots),
   };
+}
+
+export const FIELD_TAKEN_WORDS = ["tag", "location", "wing", "notes", "description"] as const;
+/** The field's own words and spot (a fraction of its page), each with when the file that brought it was made. */
+export type FieldTaken = { readonly [K in (typeof FIELD_TAKEN_WORDS)[number]]?: { readonly said: string; readonly at: string } } & {
+  readonly spot?: { readonly x: number; readonly y: number; readonly at: string };
+};
+
+function parseFieldTaken(value: unknown): { fieldTaken?: FieldTaken } {
+  if (!value || typeof value !== "object") return {};
+  const from = value as Record<string, { said?: unknown; at?: unknown; x?: unknown; y?: unknown } | undefined>;
+  const words = FIELD_TAKEN_WORDS.flatMap((key) => {
+    const one = from[key];
+    return typeof one?.said === "string" && typeof one.at === "string" ? [[key, { said: one.said, at: one.at }] as const] : [];
+  });
+  const spot = from.spot;
+  const kept = {
+    ...Object.fromEntries(words),
+    ...(typeof spot?.x === "number" && typeof spot.y === "number" && typeof spot.at === "string" ? { spot: { x: spot.x, y: spot.y, at: spot.at } } : {}),
+  };
+  return Object.keys(kept).length ? { fieldTaken: kept } : {};
 }
 
 function parseWalkCategory(value: unknown): { walkCategory?: WalkCategory } {

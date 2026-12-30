@@ -184,7 +184,7 @@ import { installWebMcp } from "./agent/webmcp.ts";
 import { browserToolExecutor } from "./agent/browser-tools.ts";
 import { currentLibrary, loadLibrary } from "./sheet/typicals-library-client.ts";
 import { kvjobZip, withoutSentMarks } from "./document/kvjob.ts";
-import { acceptActions, fieldChangesIn, fieldSuggestions, otherJobWords, plotReturnJobId, readFieldPackage, sameSuggestions, type FieldPackage, type FieldSuggestion } from "./document/field-changes.ts";
+import { acceptActions, fieldChangesIn, fieldSuggestions, awayJobWords, otherJobWords, plotReturnJobId, readFieldPackage, sameSuggestions, type FieldPackage, type FieldSuggestion } from "./document/field-changes.ts";
 import { fieldFileAge } from "./document/field-file-age.ts";
 import { walkPageTurns } from "./document/walk-page.ts";
 import { withOwnPages } from "./document/walk-own-pages.ts";
@@ -448,8 +448,8 @@ import { hasOAuthIntent, takeOAuthIntent } from "./suite/oauth-intent.ts";
 import { deviceJobsImporter } from "./suite/device-jobs.ts";
 import { showExpiredLink, showOAuthReturnError, bindShareButtons, bindCopyButtons, bindSuiteLanding, createShareHtml, createShareLink, landingAccount, openShareFor, openSignIn, openConnectedAccounts, fillConnectedServices, resetCreateShare, landingRows, copyHere, putInProject, lastEditOwed, notOnlineWhy, sendLastEdits, sendShared, signOutNow, startSuiteLanding, suiteAvailable, suiteDialogNow } from "./suite/suite-main.ts";
 import { plansAddress } from "./suite/plans.ts";
-import { createSuiteProject, deleteAccount as deleteSuiteAccount, downloadAccountData, onSuiteChange, refreshSuite, savePasswordAndName, saveProfileName, sendResetLink, suiteRpc, suiteSession, suiteState } from "./suite/suite-account.ts";
-import { plotFileKey, type SuiteJob, canEdit as canEditSuiteProject, projectAccess, viewsOnly } from "./suite/suite-jobs.ts";
+import { createSuiteProject, deleteAccount as deleteSuiteAccount, downloadAccountData, jobsMadeFrom, onSuiteChange, refreshSuite, savePasswordAndName, saveProfileName, sendResetLink, suiteRpc, suiteSession, suiteState } from "./suite/suite-account.ts";
+import { plotFileKey, walkSource, type SuiteJob, canEdit as canEditSuiteProject, projectAccess, viewsOnly } from "./suite/suite-jobs.ts";
 import { openSendDialog, sendProblem } from "./suite/send-dialog.ts";
 import { openTransferTab, type TransferTab } from "./suite/transfer-tab.ts";
 import { downloadSuiteTransfer, uploadSuiteTransfer, readSuiteTransfer, transferUrl, downloadSurveyAsset, type CrossAppAsset, type TransferTarget } from "./suite/suite-transfer.ts";
@@ -2549,20 +2549,40 @@ async function openLinkedSharedJob(): Promise<void> {
   const url = new URL(window.location.href);
   const jobId = url.searchParams.get("job");
   const projectId = landingView.projectId;
-  if (!isUuid(jobId) || !projectId || !suiteState().projects.some((project) => project.id === projectId)) return;
+  const suite = suiteState();
+  if (!isUuid(jobId) || !projectId) return;
+  const canOpen = suite.projects.some((project) => project.id === projectId);
+  if (!canOpen && !suite.listRead) return;
   resolvingSharedJob = true;
   try {
     url.searchParams.delete("job");
     window.history.replaceState(window.history.state, "", url);
-    const drawing = state.plots.find((plot) => plot.share?.suite?.jobId === jobId && plot.share.suite.projectId === projectId);
+    // By its id alone: an old link still opens a document that somebody moved to another Project since (KAL-1055).
+    const drawing = state.plots.find((plot) => plot.share?.suite?.jobId === jobId);
+    const { remote, shelved } = sharedJob(jobId, suite);
+    if (shelved || (drawing && !remote && isShelved(drawing))) {
+      const refusal = shelved && archiveRefusal(shelved, "link");
+      if (refusal) return sayNow(refusal, "error");
+      const restore = async () => {
+        try {
+          await outOfArchive(drawing, shelved);
+          if (state.document) return;
+          if (drawing) await openExisting(drawing.path);
+          else await copyHere(jobId, true);
+        } catch (error) {
+          sayNow(failureWords("Couldn't restore this document", error), "error");
+        }
+      };
+      showHomeToast({ text: `“${shelved?.name ?? docName(drawing!)}” is in Archive.`, action: { label: "Restore and open", run: () => void restore() }, ms: 20000 });
+      return;
+    }
     if (drawing) {
       await openExisting(drawing.path);
       return;
     }
-    const remote = suiteState().jobs.find((job) => job.id === jobId && job.projectId === projectId);
     // Not on this device yet: fetch it, as a double-click on its row does, then open it.
     if (remote) await copyHere(jobId, true);
-    else sayNow("This drawing is unavailable in this project.", "error");
+    else sayNow(canOpen ? "This document is no longer in this project. Somebody took it out or deleted it." : "You can't open the project this link is for. It may be in Archive. Ask its owner to share it with you or restore it.", "error");
   } finally {
     resolvingSharedJob = false;
   }
@@ -2945,6 +2965,7 @@ async function importHomePackage(file: File, sent?: { transfer: NonNullable<type
       // Done with only once its changes are saved: canceled, or not saved, a reload offers the walk again.
       if (await openSameWalk(walk, isCurrent, finish)) return;
     }
+    const away = awayJobWords(readFieldPackage(fieldChangesIn(bytes)));
     const { title } = walkTransferNames(walk.pkg.job?.name, crypto.randomUUID());
     const made = newProjectDocument({ name: title, company: deskCompany(), firstPlan: false });
     const project = sent ? undefined : suiteState().projects.find((entry) => entry.id === projectId);
@@ -2985,7 +3006,7 @@ async function importHomePackage(file: File, sent?: { transfer: NonNullable<type
         state.busy = false;
         render();
       }
-    }, { newDocumentIn: project?.name ?? "Plot on this device" });
+    }, { away, newDocumentIn: project?.name ?? "Plot on this device" });
   } catch (error) {
     sayNow(error instanceof Error ? error.message : "Plot couldn't open that package.", "error");
   }
@@ -3031,23 +3052,65 @@ async function openPlotReturn(walk: WalkFile, bytes: Uint8Array, isCurrent: () =
   return true;
 }
 
+/** Which walk or Survey job a package is, and which documents here were made from it. */
+function sameWalkAs(walk: WalkFile): { readonly survey: boolean; readonly walkId: string | undefined; readonly madeFrom: ReadonlySet<string>; readonly madeIt: (plot: LandingPlot) => boolean } {
+  const survey = walk.pkg.sourceApp === "survey";
+  const walkId = survey || walk.pkg.sourceApp === "walkthru" ? walk.pkg.job?.suiteJobId?.trim() || undefined : undefined;
+  // A walk made from a job in Walkthru is that job's too, before it has ever come back.
+  const madeFrom = new Set((walk.pkg.pages ?? []).flatMap((page) => (page.cameFrom?.app === "plot" && page.cameFrom.jobId ? [page.cameFrom.jobId] : [])));
+  const madeIt = (plot: LandingPlot) => (walkId !== undefined && Boolean((survey ? plot.share?.surveyIds : plot.share?.walkIds)?.includes(walkId))) || madeFrom.has(plot.share?.projectId ?? "");
+  return { survey, walkId, madeFrom, madeIt };
+}
+
+/** The document in use that was saved last, else the last one in Archive. */
+const lastSaved = (plots: readonly LandingPlot[]): LandingPlot | undefined =>
+  [...inUseFirst(plots, isShelved)].sort((a, b) => (b.modifiedAt ?? "").localeCompare(a.modifiedAt ?? ""))[0];
+
+/** The jobs a walk was made from, and the shared ones the server says were made from it. */
+async function madeFromToo(walkId: string, survey: boolean, madeFrom: ReadonlySet<string>): Promise<ReadonlySet<string>> {
+  return suiteState().email ? new Set([...madeFrom, ...await jobsMadeFrom(walkSource(walkId, survey))]) : madeFrom;
+}
+
+/**
+ * The document in this Project that a walk or a Survey job sent to it already made, when it was opened with no Project
+ * and shared later: its id says nothing of the walk then (KAL-1055). One still in no Project is asked about, and goes
+ * into this one. Answers with its job id, undefined when the walk is new here, null when the designer picks neither.
+ */
+async function documentOfWalk(walk: WalkFile, project: { readonly id: string; readonly name: string }): Promise<string | undefined | null> {
+  const { survey, walkId, madeFrom, madeIt } = sameWalkAs(walk);
+  if (!walkId) return undefined;
+  const made = (await api<PlotsResponse>("/api/plots")).plots.filter(madeIt);
+  const here = lastSaved(made.filter((plot) => plot.share?.suite?.projectId === project.id));
+  if (here) return here.share!.suite!.jobId;
+  const { remote, shelved } = await sharedForWalk(walkId, [project.id], suiteState(), { madeFrom: await madeFromToo(walkId, survey, madeFrom) });
+  const online = remote ?? shelved;
+  if (online) return online.id;
+  const loose = lastSaved(made.filter((plot) => plot.share && !plot.share.suite));
+  if (!loose) return undefined;
+  const answer = await askSameWalk({ walk: walk.pkg.job?.name?.trim() || (survey ? "Survey" : "Walkthrough"), document: docName(loose), survey, project: project.name });
+  if (answer !== "update") return answer === "new" ? undefined : null;
+  refuseIfLocked(loose, undefined);
+  await outOfArchive(loose, undefined);
+  await refreshAllPlots({ quiet: true });
+  await putInProject(loose.path, project.id);
+  return (await api<PlotsResponse>("/api/plots")).plots.find((plot) => plot.path === loose.path)?.share?.suite?.jobId;
+}
+
 /**
  * A walk, or a drawing that started in Survey, this device has a document of already (KAL-1005): ask whether to update that one, which opens it and lists what
  * changed, or to make a second. The one saved last when there are several. Answers true when there is nothing left to do.
  */
 async function openSameWalk(walk: WalkFile, isCurrent: () => boolean, finish: () => void): Promise<boolean> {
-  const survey = walk.pkg.sourceApp === "survey";
-  const walkId = survey || walk.pkg.sourceApp === "walkthru" ? walk.pkg.job?.suiteJobId?.trim() : undefined;
+  const { survey, walkId, madeFrom, madeIt } = sameWalkAs(walk);
   if (!walkId) return false;
   const listed = await api<PlotsResponse>("/api/plots");
   if (!isCurrent()) return true;
-  // A walk made from a job in Walkthru is that job's too, before it has ever come back.
-  const madeFrom = new Set((walk.pkg.pages ?? []).flatMap((page) => (page.cameFrom?.app === "plot" && page.cameFrom.jobId ? [page.cameFrom.jobId] : [])));
-  const match = [...inUseFirst(listed.plots.filter((plot) => (survey ? plot.share?.surveyIds : plot.share?.walkIds)?.includes(walkId) || madeFrom.has(plot.share?.projectId ?? "")), isShelved)].sort((a, b) => (b.modifiedAt ?? "").localeCompare(a.modifiedAt ?? ""))[0];
+  const match = lastSaved(listed.plots.filter(madeIt));
   // Not on this computer: the document this walk made may be shared in one of his Projects (KAL-1055).
   if ((!match || match.share?.suite) && suiteState().email) await refreshSuite();
   if (!isCurrent()) return true;
-  const shared = match ? {} : await sharedForWalk(walkId, editableProjects(), suiteState(), { madeFrom, onScreen: landingView.projectId });
+  const shared = match ? {} : await sharedForWalk(walkId, editableProjects(), suiteState(), { madeFrom: await madeFromToo(walkId, survey, madeFrom), onScreen: landingView.projectId });
+  if (!isCurrent()) return true;
   const online = shared.remote ?? shared.shelved;
   if (!match && !online) return false;
   const answer = await askSameWalk({ walk: walk.pkg.job?.name?.trim() || (survey ? "Survey" : "Walkthrough"), document: match ? docName(match) : online!.name, survey });
@@ -9092,7 +9155,7 @@ async function importWalk(): Promise<void> {
 async function reviewWalk(
   before: PlotDocument, walk: WalkFile, isCurrent: () => boolean,
   accept: (plan: WalkPlan, source: string, replan: (document: PlotDocument) => Promise<WalkPlan>) => Promise<void>,
-  transferOptions: { warnings?: readonly string[]; newDocumentIn?: string; onNoChanges?: () => void } = {},
+  transferOptions: { warnings?: readonly string[]; away?: string; newDocumentIn?: string; onNoChanges?: () => void } = {},
 ): Promise<void> {
   const survey = walk.pkg.sourceApp === "survey";
   const source = walk.pkg.job?.name?.trim() || (survey ? "Survey" : walk.pkg.sourceApp === "plot" ? "Plot" : "Walkthru");
@@ -9127,6 +9190,7 @@ async function reviewWalk(
       survey,
       plot: walk.pkg.sourceApp === "plot",
       newDocumentIn: transferOptions.newDocumentIn,
+      away: transferOptions.away,
       onImport: async () => {
         await accept(plan, source, planFor);
         const rows = plan.typicals ?? [];
@@ -9225,8 +9289,19 @@ async function reviewWalkTransfer(): Promise<void> {
     const returnJobId = plotReturnJobId(fieldPackage);
     const sourceId = downloaded?.sourceId ?? (fieldPackage?.job?.source?.app === "survey" ? fieldPackage.job.suiteJobId : undefined);
     const source = sourceId ? { ...transfer, walkId: sourceId } : transfer;
-    const jobId = returnJobId || await walkTransferJobId(source);
+    let jobId = returnJobId || await walkTransferJobId(source);
     let { match, remote, shelved } = await findWalkTransferJob(transfer, jobId, Boolean(returnJobId));
+    let got: { bytes: Uint8Array; warnings: string[] } | undefined = downloaded ? { bytes: downloaded.bytes, warnings: [] } : undefined;
+    if (!returnJobId && !match && !remote && !shelved) {
+      got ??= await fetchWalkTransfer(transfer, session.access_token);
+      if (!staysPending() || state.document) return;
+      const made = await documentOfWalk(readWalkFile(got.bytes, downloaded?.sourceApp), project);
+      if (made === null || !staysPending() || state.document) return;
+      if (made) {
+        jobId = made;
+        ({ match, remote, shelved } = await findWalkTransferJob(transfer, jobId));
+      }
+    }
     if (match || remote || shelved) refuseIfLocked(match, remote ?? shelved ?? (match && sharedOf(match)));
     if (shelved || (match && isShelved(match))) {
       if (!staysPending() || state.document) return;
@@ -9252,7 +9327,7 @@ async function reviewWalkTransfer(): Promise<void> {
       }
       return;
     }
-    const { bytes, warnings } = downloaded ? { bytes: downloaded.bytes, warnings: [] } : await fetchWalkTransfer(transfer, session.access_token);
+    const { bytes, warnings } = got ?? await fetchWalkTransfer(transfer, session.access_token);
     const walk = readWalkFile(bytes, downloaded?.sourceApp);
     if (!staysPending() || state.document) return;
     // A drawing of a Plot job sent into another Project: what the field changed belongs on the job this device has.
@@ -9273,6 +9348,7 @@ async function reviewWalkTransfer(): Promise<void> {
       return;
     }
 
+    const away = awayJobWords(readFieldPackage(fieldChangesIn(bytes)));
     const { title, folder } = walkTransferNames(walk.pkg.job?.name, jobId);
     const made = newProjectDocument({ name: title, company: deskCompany(), firstPlan: false });
     // One id for both: Survey sends a job back by its own id, and a computer with no copy finds the shared one by it (KAL-1055).
@@ -9303,7 +9379,7 @@ async function reviewWalkTransfer(): Promise<void> {
         state.busy = false;
         render();
       }
-    }, { warnings, newDocumentIn: project.name });
+    }, { warnings, away, newDocumentIn: project.name });
   } catch (error) {
     sayNow(failureWords("Couldn't import that walk", error), "error");
   } finally {

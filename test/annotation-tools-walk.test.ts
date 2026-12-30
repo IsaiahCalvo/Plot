@@ -49,6 +49,22 @@ async function at(page: Page, fx: number, fy: number): Promise<{ x: number; y: n
   return { x: box.x + box.width * fx, y: box.y + box.height * fy };
 }
 
+/** Add Notes glides the plan back into view. A place read before the plan stands still is not where it rests. */
+async function still(page: Page): Promise<void> {
+  await page.evaluate(async () => {
+    const at = (): string => ["[data-notes-frame]", "[data-desk] [data-viewport]"].map((sel) => {
+      const box = document.querySelector(sel)?.getBoundingClientRect();
+      return `${box?.x},${box?.y},${box?.width}`;
+    }).join(" ");
+    for (let last = "", same = 0; same < 15;) {
+      await new Promise((next) => requestAnimationFrame(next));
+      const now = at();
+      same = now === last ? same + 1 : 0;
+      last = now;
+    }
+  });
+}
+
 /** A tool stays on after each mark, as in Survey. For the checks on what Select does next, put it down after one. */
 async function once(page: Page): Promise<void> {
   await page.waitForFunction(() => document.querySelector('[data-draw-repeat="once"]') !== null);
@@ -411,6 +427,7 @@ describe("annotation tools, in the browser", () => {
     await page.keyboard.press("Escape");
     expect((await markers()).focus).toBe("sheet");
     await page.evaluate(() => document.querySelector<HTMLElement>("[data-place-marker]")?.click());
+    await still(page);
     const spot = await at(page, 0.5, 0.5);
     await page.mouse.move(spot.x - 5, spot.y);
     await page.mouse.click(spot.x, spot.y);
@@ -454,19 +471,7 @@ describe("annotation tools, in the browser", () => {
       return { x: Math.round(box.x), y: Math.round(box.y), w: box.width };
     };
     const plan = async (): Promise<number> => Math.round((await boxNow(page, "[data-desk] [data-viewport]")).x);
-    // Add Notes glides the plan back into view. A place read before it stands still is not where the frame rests.
-    await page.evaluate(async () => {
-      const at = (): string => ["[data-notes-frame]", "[data-desk] [data-viewport]"].map((sel) => {
-        const box = document.querySelector(sel)?.getBoundingClientRect();
-        return `${box?.x},${box?.y},${box?.width}`;
-      }).join(" ");
-      for (let last = "", same = 0; same < 15;) {
-        await new Promise((next) => requestAnimationFrame(next));
-        const now = at();
-        same = now === last ? same + 1 : 0;
-        last = now;
-      }
-    });
+    await still(page);
     const before = await frame();
     const planBefore = await plan();
     await page.mouse.click(before.x + before.w / 2, before.y + 4);

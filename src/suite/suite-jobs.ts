@@ -54,12 +54,21 @@ export type LocalJob = {
     readonly sheets: number;
     readonly devices: number;
     readonly revision: string;
+    readonly walkIds?: readonly string[];
+    readonly surveyIds?: readonly string[];
   };
 };
 
 /** What Plot sends for one job (public.plot_save_job). */
+/** How the server's list names a walk, or a Survey job, that a shared job was made from. */
+export function walkSource(id: string, survey = false): string {
+  return `${survey ? "survey" : "walkthru"}:${id.toLowerCase()}`;
+}
+
 export type JobToSend = {
   readonly path: string;
+  /** The walks and Survey jobs it was made from, for a colleague who opens the same one (KAL-1055). */
+  readonly madeFrom?: readonly string[];
   readonly row: {
     readonly p_id: string;
     readonly p_project_id: string;
@@ -123,8 +132,10 @@ export function jobsToSend(local: readonly LocalJob[], remote: readonly SuiteJob
     if (!there && known.get(jobId) === share.revision) continue;
     // Another computer's newer save is never written over: the designer picks (jobsBehind).
     if (there && movedOn(there, job, known)) continue;
+    const madeFrom = [...(share.walkIds ?? []).map((id) => walkSource(id)), ...(share.surveyIds ?? []).map((id) => walkSource(id, true))];
     out.push({
       path: job.path,
+      ...(madeFrom.length > 0 ? { madeFrom } : {}),
       row: {
         p_id: jobId,
         p_project_id: suite.projectId,
