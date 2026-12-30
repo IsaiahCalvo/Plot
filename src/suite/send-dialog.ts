@@ -1,3 +1,4 @@
+import { busyLabelHtml, heldLabelHtml } from "../shell/busy-label.ts";
 import { homeDialogEsc as esc, openHomeDialog } from "../shell/home-dialog.ts";
 import { homeSelectHtml, syncHomeSelects } from "../shell/home-select.ts";
 import type { SuiteProject } from "./suite-jobs.ts";
@@ -74,10 +75,13 @@ export function sendBodyHtml(projects: readonly SuiteProject[], picked?: string)
     <p class="send-problem" role="alert" data-send-problem hidden></p>`;
 }
 
+/** The suite rules want this one in words (SUITE-RULES, The Share menu). */
+const SENDING = '<span class="home-spinner" aria-hidden="true"></span><span>Sending…</span>';
+
 /** The job's Project is in Archive: the crew's work is there, so sending without it starts a second job. */
 export function awayHtml(name: string, restoring = false): string {
   return `<span>This document's project, “${esc(name)}”, is in Archive. Restore it to update the work that is there.</span>
-    <button type="button" class="home-dialog-btn" data-send-restore>${restoring ? '<span class="home-spinner" aria-hidden="true"></span><span>Restoring…</span>' : "Restore"}</button>`;
+    <button type="button" class="home-dialog-btn" data-send-restore>${busyLabelHtml("Restore", "Restoring…", restoring)}</button>`;
 }
 
 export function openSendDialog(input: SendInput): void {
@@ -126,8 +130,8 @@ export function openSendDialog(input: SendInput): void {
     go.disabled = busy() || !ready();
     const back = awayBox.querySelector<HTMLButtonElement>("[data-send-restore]");
     if (back) back.disabled = busy();
-    go.innerHTML = sending ? '<span class="home-spinner" aria-hidden="true"></span><span>Sending…</span>' : input.signIn ? "Sign in" : "Send";
-    file.innerHTML = saving ? '<span class="home-spinner" aria-hidden="true"></span><span>Saving…</span>' : "Save file";
+    go.innerHTML = input.signIn ? busyLabelHtml("Sign in", "Signing in…", sending) : heldLabelHtml("Send", SENDING, sending);
+    file.innerHTML = busyLabelHtml("Save file", "Saving…", saving);
     if (sending || saving) card.setAttribute("aria-busy", "true");
     else card.removeAttribute("aria-busy");
     dialog.hold(busy());

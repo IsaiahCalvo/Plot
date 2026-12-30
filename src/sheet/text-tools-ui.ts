@@ -188,6 +188,6 @@ let installed = false;
 export function installTextTools(): void {
   if (installed) return;
   installed = true;
-  registerCommand({ id: "text-case", label: "Change case", icon: "text", alias: "TCASE", words: "tcase case upper lower title sentence capitals caps text callout", run: openTextCase });
+  registerCommand({ id: "text-case", label: "Change case", icon: "textCase", alias: "TCASE", words: "tcase case upper lower title sentence capitals caps text callout", run: openTextCase });
   registerCommand({ id: "text-count", label: "Number text boxes", icon: "renumber", alias: "TCOUNT", words: "tcount number count text boxes rooms sequence 1 2 3", run: openTextCount });
 }

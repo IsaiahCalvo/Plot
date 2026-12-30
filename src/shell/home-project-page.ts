@@ -1,3 +1,4 @@
+import { busyLabelHtml } from "./busy-label.ts";
 import { isUuid } from "../document/suite-link.ts";
 import { usesSurveyPdf, type CrossAppAsset } from "../suite/suite-transfer.ts";
 import type { ArchivedProject, ProjectDetail, TeamPerson } from "../suite/suite-projects.ts";
@@ -213,7 +214,7 @@ export function projectAppFilesHtml(projectId: string, query = "", viewer = fals
       const sent = block ? "" : sentWords(asset);
       const busy = projectStore.importing === asset.id;
       const wrong = projectStore.importFailed?.id === asset.id ? projectStore.importFailed.words : "";
-      return `<li data-app-file="${esc(asset.id)}"><div class="home-app-file"><span class="home-app-file-ic" aria-hidden="true">${icon(glyph, 16)}</span><span class="home-app-file-name">${esc(asset.name || "Untitled")}</span><span class="home-app-file-actions"><a class="p-btn" href="${esc(crossAppDocumentUrl(projectId, asset).href)}" target="_blank" rel="noopener">Open in ${name}</a><button type="button" class="p-btn home-app-file-import" data-project-import="${esc(asset.id)}"${block ? offAttr(block) : projectStore.importing ? " disabled" : ""}${sent ? ` data-tip="${esc(sent)}"` : ""}${busy ? ' aria-busy="true"' : ""}>${busy ? "Importing…" : "Import"}</button></span></div>${wrong ? `<p class="home-app-file-error" role="alert">${esc(wrong)}</p>` : ""}</li>`;
+      return `<li data-app-file="${esc(asset.id)}"><div class="home-app-file"><span class="home-app-file-ic" aria-hidden="true">${icon(glyph, 16)}</span><span class="home-app-file-name">${esc(asset.name || "Untitled")}</span><span class="home-app-file-actions"><a class="p-btn" href="${esc(crossAppDocumentUrl(projectId, asset).href)}" target="_blank" rel="noopener">Open in ${name}</a><button type="button" class="p-btn home-app-file-import" data-project-import="${esc(asset.id)}"${block ? offAttr(block) : projectStore.importing ? " disabled" : ""}${sent ? ` data-tip="${esc(sent)}"` : ""}${busy ? ' aria-busy="true"' : ""}>${busyLabelHtml("Import", "Importing…", busy)}</button></span></div>${wrong ? `<p class="home-app-file-error" role="alert">${esc(wrong)}</p>` : ""}</li>`;
     }).join("");
     const ghost = skeletonHtml({ label: `Loading ${title}…`, inner: `<div class="home-app-file" aria-hidden="true"><span class="home-app-file-ic">${skeletonBlockHtml({ w: 16, h: 20 })}</span>${skeletonBlockHtml({ w: "38%", h: 11 })}</div>` });
     const words = failed
@@ -267,7 +268,7 @@ export function projectActivityHtml(projectId: string, me: string | null, opens:
   }).join("")}</section>`).join("");
   const older = loaded.value?.olderFailed
     ? `<div class="home-app-files-note" role="alert"><span>${esc(failureWords("Could not load older activity", loaded.value.olderFailed))}</span><button type="button" class="p-btn" data-project-activity-more>Try again</button></div>`
-    : loaded.value?.more ? `<button type="button" class="p-btn home-activity-more" data-project-activity-more${loaded.value.olderLoading ? ' disabled aria-busy="true"' : ""}>${loaded.value.olderLoading ? "Loading…" : "Load more"}</button>` : "";
+    : loaded.value?.more ? `<button type="button" class="p-btn home-activity-more" data-project-activity-more${loaded.value.olderLoading ? ' disabled aria-busy="true"' : ""}>${busyLabelHtml("Load more", "Loading…", Boolean(loaded.value.olderLoading))}</button>` : "";
   return `<div class="home-project-activity">${groups}${older}</div>`;
 }
 

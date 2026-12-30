@@ -3035,6 +3035,11 @@ label.dock-btn {
   animation: plot-pop-up var(--dur-fade) var(--ease);
 }
 
+/* On its way to a new height (dialog-grow.ts): its parts keep their size and the lower edge uncovers them. */
+.is-growing > * {
+  flex-shrink: 0;
+}
+
 .dialog h2 {
   margin: 0;
   color: var(--ink);

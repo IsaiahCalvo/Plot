@@ -86,6 +86,8 @@ import { readImportFile } from "./sheet/read-import-file.ts";
 import { bindScrollAreas } from "./shell/scroll-area.ts";
 import { bindModalTraps, modalShown } from "./shell/modal-trap.ts";
 import { bindDialogFade } from "./shell/dialog-fade.ts";
+import { bindDialogGrow } from "./shell/dialog-grow.ts";
+import { bindOwnMenu } from "./shell/own-menu.ts";
 import { bindLeaveFade } from "./shell/leave-fade.ts";
 import { aroundWholePaint, bindDockSwap } from "./shell/dock-swap.ts";
 import { bindPaneSlide } from "./shell/pane-slide.ts";
@@ -469,6 +471,7 @@ import { openHomeHelp } from "./shell/home-help.ts";
 import { inDesktopApp, placeWords } from "./shell/desktop-words.ts";
 import { bindHomeProjectDrag } from "./shell/home-project-drag.ts";
 import { homeConfirm, homePrompt, openHomeDialog } from "./shell/home-dialog.ts";
+import { captureListRows, listsThatGrew } from "./shell/list-glide.ts";
 import { hideHomeToast, homeUndoIsUp, showHomeToast } from "./shell/home-toast.ts";
 import { fadeHomeFills, homeFills } from "./shell/home-fade.ts";
 import { focusByKey, focusKeyOf } from "./shell/home-focus.ts";
@@ -5564,6 +5567,9 @@ function paintInto(app: HTMLElement): void {
   if (slide) queueMicrotask(slide);
   const paint = splitSlots(appHtml());
   const key = bindKey();
+  // A row added to a list on Home or in a panel, or taken out: the rows under it glide (list-glide.ts).
+  const glideRows = lastPaint ? captureListRows(app, listsThatGrew(new Map([...lastPaint.slots, ["", lastPaint.skeleton]]), new Map([...paint.slots, ["", paint.skeleton]]))) : null;
+  if (glideRows) queueMicrotask(glideRows);
   // Any tool, not just Select: the desk's gestures read the Sheet live, so a
   // shape drawn with a tool armed swaps its slot instead of rebuilding the app
   // (a 230 to 330 ms stall after each rectangle, flash hunt 2026-10-21).
@@ -13706,7 +13712,7 @@ function provideSlots(): void {
   registerCommand({
     id: "move-to-sheet",
     label: "Move to Page…",
-    icon: "move",
+    icon: "sheet",
     words: "floor plan another sheet send device keep tag ip",
     run: () => {
       // The same list as the right-click menu's, under the command bar.
@@ -14365,6 +14371,7 @@ onPlanTextRead(() => {
 });
 bindModalTraps();
 bindDialogFade();
+bindDialogGrow();
 bindLeaveFade();
 bindDockSwap();
 bindPaneSlide();
@@ -14381,6 +14388,7 @@ installFirstPress();
 installFieldRest();
 installRevisionList();
 installManage();
+bindOwnMenu();
 const removeWebMcp = installWebMcp(browserToolExecutor({
   pickJobFile,
   document: () => state.document,

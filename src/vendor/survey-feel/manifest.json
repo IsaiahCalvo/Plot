@@ -1,5 +1,5 @@
 {
-  "surveyCommit": "dd67e1a3151036bd379415affcd70a66811f697a",
+  "surveyCommit": "40bad6e621cb315bd13c71a7714ceeab10647e43",
   "files": {
     "src/utils/zoomGlide.js": "f0cea81f2c57585ef0925e5a695bfa9ab6048aceec2efea5a7a4c913cac9814a",
     "src/utils/elasticEdges.js": "0a6e1ba7d441cd1a767e2346ff0676abe0e0c90a319c709369bb6000757dc6f7",
@@ -45,6 +45,8 @@
     "src/utils/heldShapeAdjust.js": "adb7710db738f314af90b7241754d02070dffeeea6b37c7aa6685ec2b9e418f5",
     "src/home/newImport.js": "a124b73a7b99befd231e99407895fb336a5889d2975df46b043f9e41dc52b891",
     "src/home/newImport.css": "51822545473fa93223a4dce9908ea97897107f103102e8f68b220a7cbfc83213",
-    "src/utils/brandLogos.js": "34d52c0ac05c0845a68d3d4e1e784c7805e5cfd67e928b26361689d77438a1cd"
+    "src/utils/brandLogos.js": "34d52c0ac05c0845a68d3d4e1e784c7805e5cfd67e928b26361689d77438a1cd",
+    "src/utils/listContextMenu.js": "11ab84b66f031f2e8478c8a66951a3233052d1e51af2130fd15fbde428aa2597",
+    "src/utils/nativeContextMenuGuard.js": "70a1037db60136a9e2a939a726d9616d47cee9a84200ac46565a55a996bd4485"
   }
 }

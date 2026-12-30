@@ -1,4 +1,5 @@
 /** The pieces every Settings section is built from (Survey's AccountSettings rows, buttons and switch). */
+import { busyLabelHtml } from "./busy-label.ts";
 
 export function esc(value: string): string {
   return value.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;");
@@ -21,8 +22,8 @@ export function row(name: string, value: string, hint = "", options: { action?: 
 }
 
 /** Survey's small (28px) outlined Settings button. */
-export function button(words: string, attrs: string, kind = ""): string {
-  return `<button type="button" class="settings-btn${kind ? ` ${kind}` : ""}" ${attrs}>${esc(words)}</button>`;
+export function button(words: string, attrs: string, kind = "", doing = ""): string {
+  return `<button type="button" class="settings-btn${kind ? ` ${kind}` : ""}" ${attrs}>${busyLabelHtml(esc(words), esc(doing), Boolean(doing))}</button>`;
 }
 
 /** Survey's on or off switch (.account-switch), named by its row. */

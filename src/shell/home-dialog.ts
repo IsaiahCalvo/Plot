@@ -1,3 +1,4 @@
+import { busyLabelHtml } from "./busy-label.ts";
 import { glideDialog } from "./dialog-glide.ts";
 import { focusByKey, focusKeyOf } from "./home-focus.ts";
 import { icon } from "./icons.ts";
@@ -194,7 +195,7 @@ export function homeConfirm(input: { title: string; message: string; confirm: st
       dialog.hold(true);
       cancel.disabled = true;
       ok.disabled = true;
-      if (input.busy) ok.innerHTML = `<span class="home-spinner" aria-hidden="true"></span><span>${esc(input.busy)}</span>`;
+      if (input.busy) ok.innerHTML = busyLabelHtml(ok.innerHTML, esc(input.busy), true);
       void input.run().finally(() => {
         dialog.hold(false);
         dialog.close();

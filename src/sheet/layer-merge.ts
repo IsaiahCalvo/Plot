@@ -102,7 +102,7 @@ export function openMergeLayer(sourceId?: string): void {
 registerCommand({
   id: "layer-merge",
   label: "Merge Layers…",
-  icon: "layers",
+  icon: "layersPair",
   alias: "LAYMRG",
   words: "merge layers combine join layer into laymrg",
   run: () => window.setTimeout(() => openMergeLayer(), 30),
