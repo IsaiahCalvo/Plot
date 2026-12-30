@@ -1,8 +1,8 @@
 /**
  * Several files brought into Home at once (KAL-1001, A79): each plan, CAD
  * drawing or picture becomes a document of its own, named after its file, with
- * its first page on the floor plan. One file alone still opens New document,
- * where he picks the page and the template. A backup (.plt) comes in as the
+ * every page of it on a Page of its own. One file alone still opens New document,
+ * where he picks the pages and the template. A backup (.plt) comes in as the
  * job it was, so a folder of them moves to a new computer in one go. A spreadsheet, a Visio stencil or
  * a Kal Voe job asks its own questions, so those are left out and named.
  */

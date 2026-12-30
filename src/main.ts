@@ -234,7 +234,7 @@ import { pickedRowSelector, setOutlinePagesShown } from "./shell/show-on.ts";
 import { noteFromToastHtml, removeToastNoteElement, renderToastHtml, TAG_ONLY_MOVE_HINT, TAG_ONLY_MOVE_HINT_MS } from "./shell/status-strip.ts";
 import { outlineSelectors } from "./document/where-shown.ts";
 import { sheetToShowStep } from "./shell/step-sheet.ts";
-import { allSheets, drawingNumber, findSheet, TITLE_BLOCK_TEXT_FIELDS, viewportBoxInches, type TitleBlockTextField } from "./document/sheet.ts";
+import { allSheets, drawingNumber, findSheet, TITLE_BLOCK_TEXT_FIELDS, viewportBoxInches, type Sheet, type TitleBlockTextField } from "./document/sheet.ts";
 import { PLOT_NAME_MAX, validateJobFolderName, validatePlotName, withoutPltExtension } from "./document/names.ts";
 import { missingPlotWords, plotPathForBoot, sessionPathOk } from "./document/boot-plot.ts";
 import { viewportWorldToLocal } from "./sheet/viewport-camera.ts";
@@ -346,7 +346,9 @@ import { createWidthSteps } from "./sheet/column-width-steps.ts";
 import { commitGridEdits, keepScheduleOpen, pasteGridActions, pastedWords } from "./sheet/schedule-grid-commit.ts";
 import { importTableRows, tableFileRows } from "./sheet/table-import.ts";
 import type { TableClashResolution } from "./document/tables/excel.ts";
-import { lastPickedPageTitle, pageScaleNotes, prepareUnderlay } from "./sheet/page-picker.ts";
+import { allPdfPages, lastPickedPageTitle, pageScaleNotes, prepareUnderlay, readPdfPages, type PagePick } from "./sheet/page-picker.ts";
+import { pagesInWords, putPagesIn } from "./document/pages-in.ts";
+import { decodeUnderlayBytes, type PlaceUnderlayInput } from "./document/underlay.ts";
 import { openDxfPlan } from "./sheet/dxf-plan.ts";
 import { isDwgFile, isDxfFile } from "./document/dxf-tags.ts";
 import { measureOfPlaceInput, measureOfUnderlay } from "./sheet/underlay-measure.ts";
@@ -2792,7 +2794,7 @@ function importHomeFiles(files: readonly File[], projectId = landingView.project
       const made = newProjectDocument({ name, company: deskCompany() });
       const sheet = allSheets(made).find((page) => page.kind === "plan");
       if (!sheet) throw new Error("Plot couldn't make a floor plan for it");
-      const drawing = applyAction({ document: made, action: { type: "placeUnderlay", sheetId: sheet.id, ...plan } });
+      const drawing = await withWholePlan(made, sheet, plan);
       const id = made.project.id;
       await saveCopy({ ...drawing, lastOpenSheetId: sheet.id }, localGroupFolder(projectId) ?? id, name, id, shared);
       taken.add(name.toLowerCase());
@@ -2872,6 +2874,14 @@ function deskCompany(): CompanyChrome | undefined {
   return isNightly() ? undefined : NO_COMPANY;
 }
 
+/** A new document with every page of a plan file on a Page of its own: nobody is asked which. */
+async function withWholePlan(made: PlotDocument, sheet: Sheet, source: PlaceUnderlayInput): Promise<PlotDocument> {
+  if (source.mimeType !== "application/pdf" || (source.pageCount ?? 1) < 2) return applyAction({ document: made, action: { type: "placeUnderlay", sheetId: sheet.id, ...source } });
+  const picks = await allPdfPages(decodeUnderlayBytes(source.bytesBase64));
+  const pages = await readPdfPages(source, picks, viewportBoxInches(sheet), made.printPaper === "ansiB" ? "half" : "arch-d");
+  return putPagesIn(made, sheet.id, pages).document;
+}
+
 async function saveHomeSurveyPdf(file: File, title: string, context: SurveyImportContext): Promise<void> {
   const source = await inspectUnderlayFile(file);
   const candidate = title.replace(/[\u0000-\u001f]/g, " ").slice(0, PLOT_NAME_MAX).trim();
@@ -2887,7 +2897,7 @@ async function saveHomeSurveyPdf(file: File, title: string, context: SurveyImpor
   const made = newProjectDocument({ name, company: deskCompany() });
   const sheet = allSheets(made).find((page) => page.kind === "plan");
   if (!sheet) throw new Error("Plot couldn't create a floor plan.");
-  const drawing = applyAction({ document: made, action: { type: "placeUnderlay", sheetId: sheet.id, ...source } });
+  const drawing = await withWholePlan(made, sheet, source);
   // The PDF is readable by project viewers. Only an editor can add the new drawing to the shared project.
   const shared = canEditSuiteProject(project);
   if (shared) await checkSuiteProjectEditor(project.id, context.userId);
@@ -7642,7 +7652,15 @@ async function placeUnderlay(file: File, dropped?: DropSpot): Promise<void> {
     checkTarget();
     const before = findSheet(state.document, state.selectedSheetId);
     // A many-page PDF asks which page; a page of another size asks about the scale (audit 6).
-    const source = await prepareUnderlay(file, before?.viewport.underlay ?? null, before ? viewportBoxInches(before) : undefined, state.document?.printPaper === "ansiB" ? "half" : "arch-d", cad, slow ? busy : undefined, pickedName);
+    const paperSize = state.document?.printPaper === "ansiB" ? "half" : "arch-d";
+    // An empty plan Page takes the whole PDF, or the pages he ticks: the first here, the rest on new Pages (KAL-1067).
+    let several = false;
+    const many = before?.kind === "plan" && !before.viewport.underlay ? async (whole: PlaceUnderlayInput, picks: readonly PagePick[]) => {
+      several = true;
+      await placePdfPages(whole, picks, before, paperSize, checkTarget);
+    } : undefined;
+    const source = await prepareUnderlay(file, before?.viewport.underlay ?? null, before ? viewportBoxInches(before) : undefined, paperSize, cad, slow ? busy : undefined, pickedName, many);
+    if (several) return;
     if (!source || !state.document || !state.selectedSheetId) {
       setStatus(before?.viewport.underlay ? "Kept the floor plan as it was" : "No floor plan placed");
       render();
@@ -7736,6 +7754,22 @@ async function placeUnderlay(file: File, dropped?: DropSpot): Promise<void> {
     fileImportActive = false;
   }
   render();
+}
+
+/** Several pages of one PDF, each on a Page of its own, as one undo step. */
+async function placePdfPages(source: PlaceUnderlayInput, picks: readonly PagePick[], sheet: Sheet, paper: "half" | "arch-d", checkTarget: () => void): Promise<void> {
+  const says = (done: number) => { setStatus(`Importing page ${done} of ${picks.length}…`, "ok", null, null, 600_000); render(); };
+  const pages = await readPdfPages(source, picks, viewportBoxInches(sheet), paper, says);
+  checkTarget();
+  if (!state.document) return;
+  closeFieldSession();
+  const put = putPagesIn(state.document, sheet.id, pages);
+  history.checkpoint({ document: put.document, label: `Import ${pages.length} pages` });
+  state.document = put.document;
+  state.focus = "sheet";
+  render();
+  await persistOpen("Imported pages");
+  setStatus(`Imported ${pagesInWords(put.sheetIds)}`, "ok");
 }
 
 /**
