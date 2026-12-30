@@ -99,6 +99,7 @@ import {
   buildUnderlay,
   classifyUnderlay,
   nudgeUnderlayPlacement,
+  planLevelledOf,
   planTurnedOf,
   type PlaceUnderlayInput,
   type Underlay,
@@ -3885,7 +3886,7 @@ function applyActionCore(input: {
       const clip = was.clip ? { x0: was.clip.x0 * kx, y0: was.clip.y0 * ky, x1: was.clip.x1 * kx, y1: was.clip.y1 * ky } : undefined;
       // A clean scan was of the old picture: the new one comes in as it is.
       // The new picture stands as the plan on show does, whichever way up the old file was.
-      const { asScanned: _scan, clean: _clean, printed: _printed, turned: _turned, ...rest } = was.source;
+      const { asScanned: _scan, clean: _clean, printed: _printed, turned: _turned, levelled: _levelled, ...rest } = was.source;
       // From a PDF's scan the page's own words go: it is a picture of one page now, in pixels.
       const fromPdf = was.source.kind === "pdf" ? { kind: "image" as const, page: 1, pageCount: 1, unit: "px" as const } : {};
       const source = { ...rest, ...fromPdf, fileName: action.fileName, mimeType: action.mimeType, bytesBase64: action.bytesBase64, width: action.sourceWidth, height: action.sourceHeight, ...(was.source.kind === "image" && was.source.printed ? { printed: was.source.printed } : {}) };
@@ -5134,6 +5135,7 @@ function parseUnderlaySource(value: unknown): UnderlaySource {
     ...(typeof value.printed === "number" && Number.isFinite(value.printed) && value.printed > 0 ? { printed: value.printed } : {}),
     ...parseScanKept(kind, value),
     ...planTurnedOf(value.turned),
+    ...planLevelledOf(value.levelled),
   };
 }
 

@@ -8,7 +8,7 @@ import { pagePictureShapes } from "./move-plan.ts";
 import type { Sheet } from "./sheet.ts";
 import { geomBox, rotateShapeAbout, turnPoint, type Point, type Shape } from "./shapes.ts";
 import { normalizeAxisDeg } from "./trace.ts";
-import { decodeUnderlayBytes, encodeUnderlayBytes, type Underlay } from "./underlay.ts";
+import { decodeUnderlayBytes, encodeUnderlayBytes, pageAsItCame, type Underlay } from "./underlay.ts";
 import { shownPlacement } from "./underlay-clip.ts";
 import { viewportBoxInches } from "./sheet.ts";
 
@@ -175,10 +175,13 @@ function turnedUnderlay(underlay: Underlay, deg: number, about: Point, baked: Ba
       return { ...scale, page: 1, a: { u: a.x / frame.width, v: a.y / frame.height }, b: { u: b.x / frame.width, v: b.y / frame.height } };
     });
   const { clip: _clip, trace, ...rest } = underlay;
+  const came = pageAsItCame(underlay.source);
+  const middle = frame.onto(came.u * W, came.v * H);
+  const levelled = { ...came, deg: hundredth((underlay.source.levelled?.deg ?? 0) + deg), u: middle.x / frame.width, v: middle.y / frame.height };
   const name = underlay.source.fileName.replace(/\.(png|jpe?g)$/i, "") + (underlay.source.kind === "pdf" ? "" : ".pdf");
   return {
     ...rest,
-    source: { ...underlay.source, kind: "pdf", mimeType: "application/pdf", fileName: name, bytesBase64: baked.bytesBase64, page: 1, pageCount: 1, width: baked.width, height: baked.height, unit: "pdfUser" },
+    source: { ...underlay.source, kind: "pdf", mimeType: "application/pdf", fileName: name, bytesBase64: baked.bytesBase64, page: 1, pageCount: 1, width: baked.width, height: baked.height, unit: "pdfUser", levelled },
     placement: { xIn: about.xIn - (frame.width * perUnit) / 2, yIn: about.yIn - (frame.height * perUnit) / 2, widthIn: frame.width * perUnit, heightIn: frame.height * perUnit },
     pageScales: scales,
     ...(trace ? { trace: { ...trace, ...(trace.axisDeg !== undefined ? { axisDeg: normalizeAxisDeg(trace.axisDeg + deg) } : {}) } } : {}),

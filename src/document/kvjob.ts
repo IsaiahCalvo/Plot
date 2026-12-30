@@ -6,7 +6,7 @@ import { deviceInkLayer, isLayerHidden, LAYER_FIELD_MARKS, LAYER_VIEW_CONES } fr
 import { shapeTurnDeg, type Shape } from "./shapes.ts";
 import { isWords } from "./cloud-border.ts";
 import { withLockedCopies, withSheets } from "./recipes/page-state.ts";
-import { decodeUnderlayBytes } from "./underlay.ts";
+import { decodeUnderlayBytes, pageAsItCame } from "./underlay.ts";
 import { floorAreaAt } from "./floor-areas.ts";
 import { floorLabel } from "./floor-label.ts";
 import { sharedFloor } from "./walk-places.ts";
@@ -46,8 +46,9 @@ export type KvjobPagePlan = { readonly box: { readonly x: number; readonly y: nu
   /**
    * A Sheet made from a walk's page: where that whole page sits on this one, 0 to 1 from the top left, and past them where
    * the page runs off the Sheet. Survey moves what is drawn on the walk's file by it when the Sheet takes its place (KAL-1055).
+   * `turn`: how far the plan was turned here, clockwise. The box and the size are then the page's before the turn, about the same middle.
    */
-  readonly walk?: { readonly page: string; readonly box: { readonly x: number; readonly y: number; readonly width: number; readonly height: number }; readonly widthPt: number; readonly heightPt: number };
+  readonly walk?: { readonly page: string; readonly box: { readonly x: number; readonly y: number; readonly width: number; readonly height: number }; readonly widthPt: number; readonly heightPt: number; readonly turn?: number };
   /** Whether the plan shows its cameras' view cones, which start hidden and turn on with the first camera. */
   readonly viewCones?: boolean;
   readonly itemLayers?: readonly string[]; readonly notes?: { readonly layer: string; readonly texts: readonly string[] } };
@@ -281,14 +282,25 @@ function pagePlan(document: PlotDocument, sheet: Sheet, page: KvjobPage, exporte
   };
 }
 
-/** Where the walk's page this Sheet was made from sits on the printed page. None for another Sheet, or a plan shown turned. */
+/** Where the walk's page this Sheet was made from sits on the printed page. None for another Sheet. */
 function walkPageOn(sheet: Sheet, page: KvjobPage): KvjobPagePlan["walk"] {
   const view = sheetViewports(sheet)[0]!;
   const underlay = sheet.viewport.underlay;
-  if (!sheet.suitePage || !underlay || underlay.source.unit !== "pdfUser" || view.rotationDeg % 360 !== 0) return undefined;
+  if (!sheet.suitePage || !underlay || underlay.source.unit !== "pdfUser") return undefined;
   const { xIn, yIn, widthIn, heightIn } = underlay.placement;
-  const [from, to] = [{ xIn, yIn }, { xIn: xIn + widthIn, yIn: yIn + heightIn }].map((corner) => spotOnPage(planToPaper(view, corner), page.widthPt, page.heightPt)) as [{ x: number; y: number }, { x: number; y: number }];
-  return { page: sheet.suitePage, box: { x: from.x, y: from.y, width: to.x - from.x, height: to.y - from.y }, widthPt: underlay.source.width, heightPt: underlay.source.height };
+  const came = pageAsItCame(underlay.source);
+  const turn = (((came.deg + view.rotationDeg) % 360) + 360) % 360;
+  const middle = planToPaper(view, { xIn: xIn + widthIn * came.u, yIn: yIn + heightIn * came.v });
+  const half = ((widthIn / underlay.source.width) * view.k) / 2;
+  const [halfW, halfH] = [came.width * half, came.height * half];
+  const [from, to] = [-1, 1].map((side) => spotOnPage({ xIn: middle.xIn + side * halfW, yIn: middle.yIn + side * halfH }, page.widthPt, page.heightPt)) as [{ x: number; y: number }, { x: number; y: number }];
+  return {
+    page: sheet.suitePage,
+    box: { x: from.x, y: from.y, width: to.x - from.x, height: to.y - from.y },
+    widthPt: came.width,
+    heightPt: came.height,
+    ...(turn ? { turn } : {}),
+  };
 }
 
 function mediaExportPath(id: string, file: string | undefined): string {

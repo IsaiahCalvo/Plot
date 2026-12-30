@@ -52,9 +52,31 @@ export type UnderlaySource = {
    * the architect's way up, so Replace floor plan turns it the same (turn-plan.ts `turnLikeOld`). Missing: not turned.
    */
   readonly turned?: PlanTurned;
+  /** Set by Turn plan (level-plan.ts), which draws the plan on a new page: where the page it came from sits on this one. */
+  readonly levelled?: PlanLevelled;
 };
 
 export type PlanTurned = 90 | 180 | 270;
+
+/**
+ * `deg`: the free turns so far, clockwise, on top of `turned`. `width` and `height`: the page as it came, before any turn,
+ * in this page's units. `u` and `v`: its middle on this page, 0 to 1 from the top left, and past them when it was cropped.
+ */
+export type PlanLevelled = { readonly deg: number; readonly width: number; readonly height: number; readonly u: number; readonly v: number };
+
+/** What a saved job says of it. */
+export function planLevelledOf(value: unknown): { levelled?: PlanLevelled } {
+  const { deg, width, height, u, v } = (value && typeof value === "object" ? value : {}) as Record<string, number>;
+  return [deg, width, height, u, v].every(Number.isFinite) && width! > 0 && height! > 0 ? { levelled: { deg: deg!, width: width!, height: height!, u: u!, v: v! } } : {};
+}
+
+/** The plan's page as it came, before Rotate plan and Turn plan: its size in this page's units, its middle on this page, and how far it is turned. */
+export function pageAsItCame(source: UnderlaySource): PlanLevelled {
+  const { turned = 0, levelled, width, height } = source;
+  const onSide = turned === 90 || turned === 270;
+  const page = levelled ?? { deg: 0, width: onSide ? height : width, height: onSide ? width : height, u: 0.5, v: 0.5 };
+  return { ...page, deg: (((page.deg + turned) % 360) + 360) % 360 };
+}
 
 export function planTurnedOf(value: unknown): { turned?: PlanTurned } {
   return value === 90 || value === 180 || value === 270 ? { turned: value } : {};

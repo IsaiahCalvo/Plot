@@ -121,6 +121,7 @@ function turnUnderlay(underlay: Underlay, deg: PlanTurn, about: Point, bytesBase
       height: W,
       ...(asScanned ? { asScanned: scanBase64 ? { ...asScanned, bytesBase64: scanBase64 } : asScanned } : {}),
       ...planTurnedOf(norm((was ?? 0) + deg)),
+      ...(source.levelled ? { levelled: { ...source.levelled, ...uv(source.levelled) } } : {}),
     },
     pageScales,
     placement: { xIn: at.xIn, yIn: at.yIn, widthIn: p.heightIn, heightIn: p.widthIn },
