@@ -42,7 +42,7 @@ describe("a walk's drawn mark the designer deleted (KAL-1055)", () => {
 });
 
 describe("a walk's drawn mark the walker changed since (KAL-1055)", () => {
-  const spot = (document: PlotDocument) => plan(document).shapes.map(({ id, geom, stroke }) => [id.slice(-2), Math.round(("a" in geom ? geom.a.xIn : (geom as { xIn: number }).xIn) * 100) / 100, stroke.color]);
+  const spot = (document: PlotDocument) => plan(document).shapes.map(({ id, geom, stroke }) => [id.slice(-2), Math.round(("a" in geom ? geom.a.xIn : (geom as unknown as { xIn: number }).xIn) * 100) / 100, stroke.color]);
   const start = async () => reopened((await landed(createProject({ name: "Marks" }), await send([box("m1", 0.1), box("m2", 0.4)]))).document);
   const row = (document: PlotDocument) => `marks-changed:${plan(document).id}`;
 
