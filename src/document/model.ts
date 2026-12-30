@@ -1011,8 +1011,8 @@ export type PlotAction =
   | { readonly type: "setCloudRevision"; readonly sheetId: string; readonly shapeId: string; readonly revision: string }
   /** `look`: its weight, and for one line its turn, typeface and lean (text-look.ts). */
   /** Red lines the field drew in Survey, accepted from Import field changes (field-changes.ts): whole Shapes on the Field marks Layer. */
-  | { readonly type: "updateFieldMark"; readonly sheetId: string; readonly shape: Shape; /** What Survey said of it, by Shape id. */ readonly taken?: Readonly<Record<string, FieldMarkTaken>> }
-  | { readonly type: "addFieldMarks"; readonly sheetId: string; readonly shapes: readonly Shape[]; readonly groups?: readonly FieldMarkGroup[]; readonly taken?: Readonly<Record<string, FieldMarkTaken>> }
+  | { readonly type: "updateFieldMark"; readonly sheetId: string; readonly shape: Shape; /** What Survey said of it, by Shape id. */ readonly taken?: Readonly<Record<string, FieldMarkTaken>>; /** When Survey made the file its Note and Subject came in. */ readonly factsAt?: string }
+  | { readonly type: "addFieldMarks"; readonly sheetId: string; readonly shapes: readonly Shape[]; readonly groups?: readonly FieldMarkGroup[]; readonly taken?: Readonly<Record<string, FieldMarkTaken>>; /** When Survey made the file its Note and Subject came in. */ readonly factsAt?: string }
   /** Deleted marks put back from History, each at its own place. */
   | { readonly type: "restoreMarks"; readonly sheetId: string; readonly shapes: readonly Shape[] }
   | { readonly type: "drawText"; readonly sheetId: string; readonly origin: DrawPoint; readonly widthIn?: number; readonly heightIn?: number; readonly text: string; readonly stroke?: Partial<StrokeStyle>; readonly background?: TextBackground; readonly border?: "cloud"; readonly sizePt?: number; readonly align?: "left" | "center"; readonly look?: TextLook }
@@ -3916,7 +3916,7 @@ function applyActionCore(input: {
       if (!replacement || !existing || existing.layerId !== replacement.layerId) throw new PlotDocumentError("That field mark is not on this Page.");
       wrapSelectError(() => assertUnlocked({ sheet: current, layers: document.layers, layerId: existing.layerId, verb: "edit" }));
       const shapes = current.shapes.map((shape) => shape.id === replacement.id ? replacement : shape);
-      return updateSheet(document, action.sheetId, withFieldMarksSeen({ ...current, shapes }, [replacement], action.taken), input.now);
+      return updateSheet(document, action.sheetId, withFieldMarksSeen({ ...current, shapes }, [replacement], action.taken, action.factsAt), input.now);
     }
     case "addFieldMarks": {
       const current = requireSheet(document, action.sheetId);
@@ -3924,7 +3924,7 @@ function applyActionCore(input: {
       const added = parseShapes(action.shapes);
       const taken = new Set(current.shapes.map((shape) => shape.id));
       if (added.some((shape) => taken.has(shape.id))) throw new PlotDocumentError("A field mark's id is taken on this Sheet.");
-      const marked = updateSheet(document, action.sheetId, withFieldMarksSeen({ ...current, shapes: [...current.shapes, ...added] }, added, action.taken), input.now);
+      const marked = updateSheet(document, action.sheetId, withFieldMarksSeen({ ...current, shapes: [...current.shapes, ...added] }, added, action.taken, action.factsAt), input.now);
       return action.groups?.length ? { ...marked, groups: withFieldGroups(marked.groups, action.sheetId, action.groups, added) } : marked;
     }
     case "restoreMarks": {

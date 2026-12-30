@@ -17,7 +17,8 @@ import { allSheets, drawingNumber, holdsDevices, type Sheet } from "./sheet.ts";
 import { paperToPlan, planToPaper, sheetViewports } from "./viewports.ts";
 import { underlayToViewport, viewportToUnderlay } from "./scale.ts";
 import { collectMedia, mediaWords, newMedia, walkPhoto, type WalkMedia } from "./walk-media.ts";
-import { cameAsMark, type FieldMarkTaken, isFieldPicture, sameMarkDeletedHere, wholeMarkDeletedHere } from "./field-mark-memory.ts";
+import { withMarkFacts } from "./mark-facts.ts";
+import { cameAsMark, type FieldFacts, type FieldMarkTaken, factsTaken, isFieldPicture, markTaken, sameMarkDeletedHere, wholeMarkDeletedHere } from "./field-mark-memory.ts";
 import { inkInOnePiece, isErasedInk, type LookedMarkup, markKind, markLook, measureShapes, restyled, rewordedLook, turnedBox } from "./walk-mark-look.ts";
 import { blockForItem, categoryForLibrary, categoryChanges, categoryMatch, plainBlockOf, plainBlocks, plainName, typicalForItem, libraryWords, type CameAgain, type SuiteLibrary } from "./suite-category.ts";
 import { closetKeyOf, gearClosetName, modelClosetText, type WallFieldHost } from "./wall-fields/closets.ts";
@@ -57,7 +58,9 @@ type InPage = { readonly pageId?: string; readonly title?: string; readonly widt
 const closetNamed = (document: PlotDocument, words: string): boolean =>
   (document.closets ?? []).some((closet) => [closet.name, closet.room, modelClosetText(closet, document.closets)].some((name) => closetKeyOf(name) === closetKeyOf(words)));
 
-type InItem = IncomingFieldEvidence & { /** One of several Devices with its shared id. */ readonly copy?: boolean; readonly source?: { readonly app?: string; readonly nativeId?: string }; readonly suiteId?: string; readonly tag?: string; readonly pageId?: string; readonly position?: Fraction; readonly location?: string; readonly building?: string; readonly wing?: string; readonly floor?: string | number; readonly mediaIds?: readonly string[]; readonly library?: SuiteLibrary };
+type InItem = IncomingFieldEvidence & { /** One of several Devices with its shared id. */ readonly copy?: boolean; readonly source?: { readonly app?: string; readonly nativeId?: string }; readonly suiteId?: string; readonly tag?: string; readonly pageId?: string; readonly position?: Fraction; /** Null when the field cleared it. */ readonly location?: string | null; readonly building?: string; /** Null when the field cleared it. */ readonly wing?: string | null; readonly floor?: string | number; readonly mediaIds?: readonly string[]; readonly library?: SuiteLibrary;
+  /** When each word was last taken here, as far as the job in Survey knew. An older Survey leaves it out. */ readonly takenSeen?: { readonly [K in keyof FieldTaken]?: string };
+  /** What the field changed, told, and then put back, all since the last job came to it. */ readonly undone?: readonly string[] };
 export type FieldPackage = { readonly format?: string; readonly sourceApp?: string; /** When the file was made. */ readonly exportedAt?: string; readonly pages?: readonly InPage[]; readonly items?: readonly InItem[]; readonly annotations?: readonly unknown[];
   readonly job?: { readonly suiteJobId?: string; readonly name?: string; readonly source?: { readonly app?: string } };
   /** Survey must list only the original marks it successfully hydrated and inspected. */
@@ -82,7 +85,8 @@ export type FieldChoice = {
 export type FieldPicks = Readonly<Record<string, string>>;
 
 export type FieldSuggestion = { readonly n: number; readonly words: string; readonly tag?: string; readonly sheet?: string;
-  /** What Survey said, for the Device to remember once it is taken. */ readonly taken?: FieldTaken; /** The same for a red line. */ readonly markTaken?: FieldMarkTaken } & (
+  /** What Survey said, for the Device to remember once it is taken. */ readonly taken?: FieldTaken; /** The same for a red line. */ readonly markTaken?: FieldMarkTaken;
+  /** When Survey made the file, on an offer that brings the mark's Note or Subject. */ readonly factsAt?: string } & (
   | { readonly kind: "move"; readonly deviceId: string; readonly sheetId: string; readonly dxIn: number; readonly dyIn: number; readonly fromSheetId?: string; readonly at?: { readonly xIn: number; readonly yIn: number } }
   | { readonly kind: "tag"; readonly deviceId: string; readonly newTag: string }
   | { readonly kind: "description"; readonly deviceId: string; readonly newDescription: string; readonly evidence?: FieldEvidence }
@@ -353,7 +357,9 @@ function fieldLook(shape: Shape, mark: KvjobMarkup, where: Pick<OnSheet, "widthP
 
 export { plainName, categoryMatch, categoryForLibrary, plainBlocks, plainBlockOf, blockForItem, typicalForItem };
 
-export type IncomingFieldEvidence = Omit<FieldEvidence, "notes"> & {
+export type IncomingFieldEvidence = Omit<FieldEvidence, "notes" | "description"> & {
+  /** Null when the field cleared it. */
+  readonly description?: string | null;
   readonly notes?: string | readonly (string | { readonly text?: string })[];
   /** What the field's note and answers were when Plot last sent them (Survey), so only what this person changed counts. */
   readonly was?: { readonly notes?: string; readonly answers?: Readonly<Record<string, unknown>> };
@@ -401,7 +407,7 @@ export function surveyEvidence(item: IncomingFieldEvidence, device?: Device): { 
   const answers = was?.answers && now ? mergedAnswers(was.answers, now.checklistAnswers ?? [], parseChecklistAnswers(item.checklistAnswers) ?? []) : undefined;
   const line = answers && (answers.length ? answersLine(answers) : undefined);
   const structured: FieldEvidence = was && now && answers ? {
-    description: clean(item.description) || now.description,
+    description: item.description === null ? undefined : clean(item.description) || now.description,
     notes: mergedNote(clean(was.notes), clean(now.notes), evidenceNotes(item.notes)) || undefined,
     // The checklist line stays in its own words until an answer changes.
     checklist: JSON.stringify(answers) === JSON.stringify(now.checklistAnswers ?? []) ? prior?.checklist : line,
@@ -605,10 +611,10 @@ export function fieldSuggestions(
     came.push(...cameAgain(document, item, page, device, pkg.sourceApp, walkSent.get(suiteId)?.category));
     for (const id of item.mediaIds ?? []) deviceOfMedia.set(clean(id), device);
     const last = walkSent.get(suiteId)?.page === undefined ? undefined : walkSent.get(suiteId);
-    if (!last || !sameWalkSpot(last, item, page)) moveOf(device, where, item, (one) => push({ ...one, ...takenFrom(item, sentAt, ["spot"]) }), notes, walkthru, pkg.sourceApp, document.printPaper === "ansiB" ? CANVAS_TO_11X17 : 1, options.acrossPages === true, pageName(pages.get(clean(item.pageId)), clean(item.pageId)));
-    if (newTag && newTag !== device.name && newTag !== last?.tag) push({ kind: "tag", deviceId: device.id, newTag, tag: device.name, ...takenFrom(item, sentAt, ["tag"]), words: `Retag ${device.name} as ${newTag}` });
+    if (last ? !sameWalkSpot(last, item, page) : isNews(item, device, "spot")) moveOf(device, where, item, (one) => push({ ...one, ...takenFrom(item, sentAt, ["spot"]) }), notes, walkthru, pkg.sourceApp, document.printPaper === "ansiB" ? CANVAS_TO_11X17 : 1, options.acrossPages === true, pageName(pages.get(clean(item.pageId)), clean(item.pageId)));
+    if (newTag && newTag !== device.name && newTag !== last?.tag && isNews(item, device, "tag")) push({ kind: "tag", deviceId: device.id, newTag, tag: device.name, ...takenFrom(item, sentAt, ["tag"]), words: `Retag ${device.name} as ${newTag}` });
     if (pkg.sourceApp === "survey" || pkg.sourceApp === "walkthru") {
-      const { structured, newDescription } = surveyEvidence(last ? { ...item, was: { notes: last.note ?? "", answers: {} } } : item, device);
+      const { structured, newDescription } = surveyEvidence(last ? { ...item, was: { notes: last.note ?? "", answers: {} } } : evidenceSince(item, device), device);
       // A suggestion only when the field changed what the Device says: its Description or its checklist. Words that
       // come back as Plot sent them are no change (KAL-958).
       const checklistOf = (evidence?: FieldEvidence) => JSON.stringify([evidence?.checklist ?? null, evidence?.checklistSummary ?? null, evidence?.checklistAnswers ?? null]);
@@ -622,16 +628,16 @@ export function fieldSuggestions(
     const was = clean(locationOf(device, document as never));
     const newWing = clean(item.wing);
     const home = device.placement.kind === "placed" ? sheetById.get(device.placement.sheetId) : undefined;
-    if (pkg.sourceApp === "survey" && newWing && newWing !== clean(device.wing ?? home?.wing)) {
-      push({ kind: "wing", deviceId: device.id, newWing, tag: device.name, ...takenFrom(item, sentAt, ["wing"]), words: `${device.name}'s Wing: "${clean(device.wing ?? home?.wing) || "blank"}" to "${newWing}"` });
+    if (pkg.sourceApp === "survey" && (newWing ? newWing !== clean(device.wing ?? home?.wing) : item.wing === null && clean(device.wing)) && isNews(item, device, "wing")) {
+      push({ kind: "wing", deviceId: device.id, newWing, tag: device.name, ...takenFrom(item, sentAt, ["wing"]), words: `${device.name}'s Wing: "${clean(device.wing ?? home?.wing) || "blank"}" to "${newWing || "blank"}"` });
     }
     if (pkg.sourceApp === "survey" && home) notePlace(home, device, item, places);
     // A panel in a closet prints its closet, whatever its own Location says. Once taken, the field's room isn't offered
     // again at each send, and the row says why the sheets still name the closet.
     const closet = gearClosetName(document as unknown as WallFieldHost, device);
-    if (newLocation && newLocation !== was && newLocation !== last?.location && !(closet && newLocation === clean(deviceField(device, "location")))) {
-      const stays = closet && !closetNamed(document, newLocation) ? `. The sheets name its closet, ${closet}, until you move it to another closet` : "";
-      push({ kind: "location", deviceId: device.id, newLocation, tag: device.name, ...takenFrom(item, sentAt, ["location"]), words: `${device.name}'s Location: "${was || "blank"}" to "${newLocation}"${stays}` });
+    if ((newLocation || item.location === null) && newLocation !== was && newLocation !== last?.location && isNews(item, device, "location") && !(closet && newLocation === clean(deviceField(device, "location")))) {
+      const stays = closet && newLocation && !closetNamed(document, newLocation) ? `. The sheets name its closet, ${closet}, until you move it to another closet` : "";
+      push({ kind: "location", deviceId: device.id, newLocation, tag: device.name, ...takenFrom(item, sentAt, ["location"]), words: `${device.name}'s Location: "${was || "blank"}" to "${newLocation || "blank"}"${stays}` });
     }
   }
   const kinds = categoryChanges(document, came);
@@ -698,11 +704,26 @@ export function fieldSuggestions(
   }
   const presentMarks = new Set<string>();
   const seenMarks = new Set<string>();
+  const reworded = new Map<string, Unnumbered>();
   for (const raw of inkInOnePiece(pkg.annotations ?? [])) {
     const mark = raw as KvjobMarkup;
     if (mark?.kind !== "markup") continue;
     const print = clean((mark as LookedMarkup).print);
-    const offer = (one: Unnumbered) => push(print && sentAt ? { ...one, markTaken: { said: print, at: sentAt } } : one);
+    let words: { readonly id: string; readonly facts: FieldFacts; readonly said: string } | undefined;
+    const offer = (one: Unnumbered) => {
+      const named = print && sentAt ? { ...one, markTaken: { said: print, at: sentAt } } : one;
+      if (named.kind === "redline") return push(sentAt ? { ...named, factsAt: sentAt } : named);
+      if (named.kind !== "redline-update" || words?.id !== named.shape.id) return push(named);
+      reworded.delete(named.shape.id);
+      push({ ...named, shape: withMarkFacts(named.shape, words.facts), words: `${named.words}, ${words.said}`, ...(sentAt ? { factsAt: sentAt } : {}) });
+    };
+    // A Note or a Subject the field wrote goes with the mark's own offer, or as one of its own when nothing else changed.
+    const ask = (on: Sheet, shape: Shape, what: string) => {
+      const news = pkg.sourceApp === "survey" && clean(mark.id) ? newFacts(on, shape, mark as LookedMarkup) : null;
+      if (!news) return;
+      words = { id: shape.id, ...news };
+      reworded.set(shape.id, { kind: "redline-update", sheetId: on.id, shape: withMarkFacts(shape, news.facts), sheet: drawingNumber(on.id), words: `Edit ${what} on ${drawingNumber(on.id)}: ${news.said}`, ...(sentAt ? { factsAt: sentAt } : {}) });
+    };
     const page = pages.get(clean(mark.pageId));
     const where = page ? onSheet(sheets, page, pkg.sourceApp, turns) : undefined;
     const sheet = where?.sheet;
@@ -717,7 +738,8 @@ export function fieldSuggestions(
     // A Hyperlink never comes back from Survey as a red line, so a file says nothing new about one.
     if (existing?.link && (mark.shape as string) === "link") continue;
     if (existing && sheet && isFieldPicture(sheet, existing)) {
-      const moved = pkg.sourceApp === "survey" && !(mark as LookedMarkup).untouched ? movedPicture(existing, mark as LookedMarkup, where!) : null;
+      ask(sheet, existing, "picture");
+      const moved = pkg.sourceApp === "survey" && !nothingNew(sheet, existing, mark as LookedMarkup) ? movedPicture(existing, mark as LookedMarkup, where!) : null;
       if (moved) offer({ kind: "redline-update", sheetId: sheet.id, shape: moved, sheet: drawingNumber(sheet.id), words: `Edit picture on ${drawingNumber(sheet.id)}` });
       continue;
     }
@@ -725,7 +747,8 @@ export function fieldSuggestions(
     if (seenMarks.has(key)) continue;
     seenMarks.add(key);
     if (existing) {
-      if (pkg.sourceApp !== "survey" || !clean(mark.id) || (mark as LookedMarkup).untouched) continue;
+      ask(sheet, existing, "red line");
+      if (pkg.sourceApp !== "survey" || !clean(mark.id) || nothingNew(sheet, existing, mark as LookedMarkup)) continue;
       const geometry = markupGeometry(existing.geom);
       if (!geometry) continue;
       const normalized = (point: Fraction) => ({ xIn: point.x, yIn: point.y });
@@ -791,7 +814,8 @@ export function fieldSuggestions(
     const measured = sheet.shapes.find((one) => one.layerId === LAYER_FIELD_MARKS && one.geom.kind === "dimension"
       && (one.id === `field-mark-${clean((mark as LookedMarkup).walkMarkId)}` || sameEnds(one.geom, shape.geom)));
     if (measured?.geom.kind === "dimension") {
-      if ((mark as LookedMarkup).untouched || sameEnds(measured.geom, shape.geom)) continue;
+      ask(sheet, measured, "red line");
+      if (nothingNew(sheet, measured, mark as LookedMarkup) || sameEnds(measured.geom, shape.geom)) continue;
       const [now] = measureShapes({ ...shape, id: measured.id }, mark as LookedMarkup, inPerPt(where!));
       if (now?.geom.kind !== "dimension") continue;
       offer({ kind: "redline-update", sheetId: sheet.id, shape: { ...measured, geom: { ...measured.geom, a: now.geom.a, b: now.geom.b, words: now.geom.words } }, sheet: drawingNumber(sheet.id), words: `Edit red line on ${drawingNumber(sheet.id)}: length, now ${now.geom.words}` });
@@ -802,11 +826,12 @@ export function fieldSuggestions(
     // The designer took it and deleted it since: the field says nothing new.
     if (sameMarkDeletedHere(sheet, drawn)) continue;
     // The walk's own mark goes by the id the walk gave it.
-    const { untouched, walkMarkId } = mark as LookedMarkup;
-    if (untouched && wholeMarkDeletedHere(sheet, clean(walkMarkId) ? `field-mark-${clean(walkMarkId)}` : id)) continue;
+    const { untouched, undone, walkMarkId } = mark as LookedMarkup;
+    if ((untouched || undone) && wholeMarkDeletedHere(sheet, clean(walkMarkId) ? `field-mark-${clean(walkMarkId)}` : id)) continue;
     const said = clean(mark.text) || (drawn.geom.kind === "dimension" || reading ? clean((mark as LookedMarkup).reading) : "");
     offer({ kind: "redline", sheetId: sheet.id, shape: drawn, ...(reading ? { reading } : {}), sheet: drawingNumber(sheet.id), words: `Red line on ${drawingNumber(sheet.id)}: ${mark.shape}${said ? ` "${said}"` : ""}${who ? ` by ${who}` : ""}` });
   }
+  for (const one of reworded.values()) push(one);
   if (pkg.sourceApp === "survey" && pkg.job?.suiteJobId === document.project.id && Array.isArray(pkg.annotations) && Array.isArray(pkg.inspectedMarkups)) {
     for (const inspected of pkg.inspectedMarkups) {
       const pageId = clean(inspected?.pageId);
@@ -823,6 +848,33 @@ export function fieldSuggestions(
     }
   }
   return { suggestions: out, notes, choices, noBlock, renamed: kinds.renamed };
+}
+
+/**
+ * Whether the field says nothing new of how a mark looks. When its look was taken here after the job the file was made
+ * on, that one counts: the same look again is no news, though the designer changed the mark since.
+ */
+function nothingNew(sheet: Sheet, shape: Shape, mark: LookedMarkup): boolean {
+  if (mark.untouched) return true;
+  const take = mark.takenSeen === undefined ? undefined : markTaken(sheet, shape.id);
+  return take && take.at !== mark.takenSeen ? take.said === mark.print : Boolean(mark.undone);
+}
+
+/** What the field wrote about a mark that is here: its new Note or Subject, and how to say it. Null when there is nothing new. */
+function newFacts(sheet: Sheet, shape: Shape, mark: LookedMarkup): { readonly facts: FieldFacts; readonly said: string } | null {
+  const before = factsTaken(sheet, shape.id);
+  const said: string[] = [];
+  const facts: { note?: string; subject?: string } = {};
+  for (const [name, label] of [["note", "Note"], ["subject", "Subject"]] as const) {
+    const now = clean(mark[name]);
+    // An older Survey doesn't say what the field changed, and one that hasn't had the job since the last take can't know
+    // of it. Then it is news only when it differs from what the field said last.
+    const news = mark.changedFacts && !(before?.at && before.at !== mark.factsSeen) ? mark.changedFacts.includes(name) : before ? now !== (before[name] ?? "") : now !== "";
+    if (!news || (withMarkFacts(shape, { [name]: now })[name] ?? "") === (shape[name] ?? "")) continue;
+    facts[name] = now;
+    said.push(now ? `its ${label} "${now.length > 60 ? `${now.slice(0, 60).trimEnd()}…` : now}"` : `its ${label} taken off`);
+  }
+  return said.length ? { facts, said: said.join(", ") } : null;
 }
 
 /** A Building or Floor changed in the field. Plot reads both off the Sheet, so it says what the field found and changes nothing. */
@@ -1005,6 +1057,37 @@ function takenFrom(item: InItem, at: string, keys: readonly (keyof FieldTaken)[]
   return { taken: { ...Object.fromEntries(words), ...spot } };
 }
 
+/**
+ * Whether what Survey says of this word is news here. The field's file is read against the last job it had, so once
+ * something was taken here since, what was taken counts instead: the same word again says nothing, though the
+ * designer changed it after, and a word put back is a change. Put back when nothing was taken, it is none.
+ */
+function isNews(item: InItem, device: Device, key: keyof FieldTaken): boolean {
+  if (!item.takenSeen) return true;
+  const take = takenSince(item, device, key);
+  if (!take) return !item.undone?.includes(key);
+  if ("said" in take) return clean(key === "notes" ? evidenceNotes(item.notes) : item[key as "tag"]) !== take.said;
+  return !isFraction(item.position) || Math.hypot(item.position.x - take.x, item.position.y - take.y) > 1e-5;
+}
+
+/** What was taken here of this word after the job the field's file was made on. */
+function takenSince(item: InItem, device: Device, key: keyof FieldTaken): FieldTaken[keyof FieldTaken] {
+  const take = item.takenSeen ? device.fieldTaken?.[key] : undefined;
+  return take && take.at !== item.takenSeen![key] ? take : undefined;
+}
+
+/** The field's words with what they were before it changed them: what was taken here since, else what Plot sent. */
+function evidenceSince(item: InItem, device: Device): InItem {
+  if (!item.takenSeen) return item;
+  const notes = takenSince(item, device, "notes");
+  const { description, ...rest } = item;
+  return {
+    ...rest,
+    ...(description !== undefined && isNews(item, device, "description") ? { description } : {}),
+    ...(item.was && notes && "said" in notes ? { was: { ...item.was, notes: notes.said } } : {}),
+  };
+}
+
 /** The desk actions that accept these suggestions, as one undo step. */
 export function acceptActions(document: PlotDocument, accepted: readonly FieldSuggestion[]): PlotAction[] {
   const moves: PlotAction[] = [];
@@ -1014,6 +1097,7 @@ export function acceptActions(document: PlotDocument, accepted: readonly FieldSu
   const removes: PlotAction[] = [];
   const marks = new Map<string, Shape[]>();
   const marksTaken: Record<string, FieldMarkTaken> = {};
+  let factsAt = "";
   for (const s of accepted) {
     if (s.kind === "ambiguous") {
       throw new Error(`${s.words}.`);
@@ -1057,12 +1141,13 @@ export function acceptActions(document: PlotDocument, accepted: readonly FieldSu
     } else if (s.kind === "photos") {
       fieldEdits.push({ type: "keepJobItemData", key: s.deviceId, ...withMedia(s.attachments) });
     } else if (s.kind === "redline-update") {
-      for (const shape of s.reading ? [s.shape, s.reading] : [s.shape]) fieldEdits.push({ type: "updateFieldMark", sheetId: s.sheetId, shape, ...(s.markTaken ? { taken: { [shape.id]: s.markTaken } } : {}) });
+      for (const shape of s.reading ? [s.shape, s.reading] : [s.shape]) fieldEdits.push({ type: "updateFieldMark", sheetId: s.sheetId, shape, ...(s.factsAt && shape === s.shape ? { factsAt: s.factsAt } : {}), ...(s.markTaken ? { taken: { [shape.id]: s.markTaken } } : {}) });
     } else if (s.kind === "redline-remove") {
       fieldEdits.push({ type: "deleteShapes", sheetId: s.sheetId, shapeIds: [s.shapeId], byField: true });
     } else {
       marks.set(s.sheetId, [...(marks.get(s.sheetId) ?? []), s.shape, ...("reading" in s && s.reading ? [s.reading] : [])]);
       if (s.markTaken) marksTaken[s.shape.id] = s.markTaken;
+      if (s.factsAt) factsAt = s.factsAt;
     }
   }
   // Deletes go first: a Tag they free may be one the field gave another Device. The others keep their Tags.
@@ -1086,7 +1171,7 @@ export function acceptActions(document: PlotDocument, accepted: readonly FieldSu
       taken.add(shape.id);
       return true;
     });
-    if (fresh.length) actions.push({ type: "addFieldMarks", sheetId, shapes: fresh, ...(fresh.some((shape) => marksTaken[shape.id]) ? { taken: marksTaken } : {}) });
+    if (fresh.length) actions.push({ type: "addFieldMarks", sheetId, shapes: fresh, ...(fresh.some((shape) => marksTaken[shape.id]) ? { taken: marksTaken } : {}), ...(factsAt ? { factsAt } : {}) });
   }
   return actions;
 }

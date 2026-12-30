@@ -9,7 +9,7 @@ import { withLockedCopies, withSheets } from "./recipes/page-state.ts";
 import { decodeUnderlayBytes, pageAsItCame } from "./underlay.ts";
 import { floorAreaAt } from "./floor-areas.ts";
 import { floorLabel } from "./floor-label.ts";
-import { isFieldPicture, markChangedHere, markTaken } from "./field-mark-memory.ts";
+import { factsTaken, type FieldFacts, isFieldPicture, markChangedHere, markTaken } from "./field-mark-memory.ts";
 import { sharedFloor } from "./walk-places.ts";
 import type { PlotDocument } from "./model.ts";
 import { copyPageKeepingLayers } from "./pdf-plan-layers.ts";
@@ -235,7 +235,7 @@ export function kvjobPackage(document: PlotDocument, printed: readonly { readonl
         // Survey keeps its own drawing of a red line until this says the designer changed it.
         ...(markChangedHere(sheet, shape) ? { changedHere: true } : {}),
         // And which look of the field's was taken here, so what the designer changed after that is the newer one there.
-        ...(markTaken(sheet, shape.id) ? { taken: markTaken(sheet, shape.id) } : {}),
+        ...(markTaken(sheet, shape.id) ? { taken: markTaken(sheet, shape.id) } : {}), ...factsOut(sheet, shape),
         text: geometry.text, color: words?.ink ?? shape.stroke.color, ...(look ? { style: { ...look, ...(linked ? { link: linkStyleOf(shape) } : {}), ...(bend ? { midpoint: onPaper([bend])[0]! } : {}) } } : {}),
         ...(look?.fontSize && words ? { box: onPaper([words.origin, { xIn: words.origin.xIn + words.widthIn, yIn: words.origin.yIn }, { xIn: words.origin.xIn + words.widthIn, yIn: words.origin.yIn + words.heightIn }, { xIn: words.origin.xIn, yIn: words.origin.yIn + words.heightIn }]) } : {}),
       };
@@ -341,6 +341,12 @@ function linkOut(shape: Shape, pageOf: (sheetId: string) => { readonly pageId: s
   return { kind: "area", pageId: page.pageId, rect: { x: from.x, y: from.y, width: to.x - from.x, height: to.y - from.y } };
 }
 
+/** The Note and Subject taken here from the field, so Survey knows that what the designer wrote after is newer. */
+function factsOut(sheet: Sheet, shape: Shape): { readonly factsTaken?: FieldFacts } {
+  const facts = factsTaken(sheet, shape.id);
+  return facts?.at ? { factsTaken: facts } : {};
+}
+
 /** A picture the field placed, as it came: its four corners from the top left round, and its bytes (KAL-1055). */
 function pictureOut(sheet: Sheet, shape: Shape & { readonly geom: Extract<Shape["geom"], { kind: "image" }> }, pageId: string, onPaper: (points: readonly Point[]) => { x: number; y: number }[], groupId: string | undefined): KvjobMarkup {
   const { mimeType, bytesBase64, widthPx, heightPx } = shape.geom;
@@ -349,7 +355,7 @@ function pictureOut(sheet: Sheet, shape: Shape & { readonly geom: Extract<Shape[
     kind: "markup", id: shape.id, pageId, shape: "image", points: onPaper(boxTurnCorners(shape)),
     image: { src: `data:${mimeType};base64,${bytesBase64}`, width: widthPx, height: heightPx },
     ...(shape.note ? { note: shape.note } : {}), ...(shape.subject ? { subject: shape.subject } : {}), ...(groupId ? { groupId } : {}), ...(shape.locked ? { locked: true } : {}),
-    ...(markChangedHere(sheet, shape) ? { changedHere: true } : {}), ...(taken ? { taken } : {}), style: { opacity: shape.stroke.opacity ?? 1 },
+    ...(markChangedHere(sheet, shape) ? { changedHere: true } : {}), ...(taken ? { taken } : {}), ...factsOut(sheet, shape), style: { opacity: shape.stroke.opacity ?? 1 },
   } as LookedMarkup as KvjobMarkup;
 }
 
