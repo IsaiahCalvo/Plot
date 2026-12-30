@@ -10,6 +10,8 @@
  * Its listener stands on the window before the desk's own: this file is
  * loaded, and listens, before any of them is bound.
  */
+// Two fingers are read before any press here.
+import { unlessTwoFingers } from "../sheet/two-fingers.ts";
 import { swallowRestOfPress } from "../sheet/swallow-press.ts";
 
 export interface LightMenu {
@@ -48,7 +50,9 @@ export function onPressAway(event: PointerEvent): void {
   const away = target ? [...menus].filter((menu) => menu.isOpen() && !menu.holds(target)) : [];
   if (!target || !away.length) return;
   const page = pressOnPage(target);
-  for (const menu of away) if (page || menu.anyPress) menu.close();
+  const shut = away.filter((menu) => page || menu.anyPress);
+  if (page) unlessTwoFingers(event, () => shut.forEach((menu) => menu.close()));
+  else shut.forEach((menu) => menu.close());
   if (!page || event.button !== 0) return;
   const tool = target.closest<HTMLElement>(PAGE)?.dataset.tool;
   if (tool === "pan" || (tool === "select" && target.closest(MARK))) return;
