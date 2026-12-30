@@ -47,6 +47,9 @@ describe("the Share menu", () => {
 
   it("gives each row its one icon", () => {
     const icons = Object.fromEntries(shareExportItems(IN).flatMap((item) => (item === "rule" ? [] : [[item.id, item.icon]])));
+    // Export Excel and Sync Excel workbook both wear Excel's own logo (KAL-1072).
+    expect(icons["export-excel-sync"]).toBe("excel");
+    delete icons["export-excel-sync"];
     expect(new Set(Object.values(icons)).size).toBe(Object.keys(icons).length);
   });
 

@@ -22,6 +22,7 @@ describe("KAL-1072: an app, a maker and a kind of file each wear their own logo"
       "Export Visio (.vsdx)": "visio",
       "Export CAD (.dxf)": "fileCad",
       "Save to Google Drive…": "googleDrive",
+      "Sync Excel workbook": "excel",
       "Print…": undefined,
     });
   });

@@ -13,14 +13,15 @@ import { renderPhoneFileDrawerHtml } from "../src/shell/phone-bar.ts";
 function rowIcons(html: string, rowClass: string): { words: string; icon: string }[] {
   const rows = [...html.matchAll(new RegExp(`<button[^>]*class="${rowClass}"[^>]*>([\\s\\S]*?)</button>`, "g"))];
   return rows.map(([, inner]) => ({
-    icon: /href="#ic-([\w-]+)"/.exec(inner!)?.[1] ?? "",
+    icon: /(?:href="#ic-|data-logo=")([\w-]+)"/.exec(inner!)?.[1] ?? "",
     words: inner!.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim(),
   }));
 }
 
 function sharedIcons(rows: { words: string; icon: string }[]): string[] {
   const by = new Map<string, string[]>();
-  for (const row of rows) by.set(row.icon, [...(by.get(row.icon) ?? []), row.words]);
+  // Export Excel and Sync Excel workbook both wear Excel's own logo (KAL-1072).
+  for (const row of rows) if (row.words !== "Sync Excel workbook") by.set(row.icon, [...(by.get(row.icon) ?? []), row.words]);
   return [...by].filter(([, words]) => words.length > 1).map(([glyph, words]) => `${glyph}: ${words.join(", ")}`);
 }
 
@@ -111,7 +112,7 @@ describe("#834 and #752 Export is a Plot dialog of menu rows", () => {
 
   it("its rows are menu rows with their own icons, no blue buttons", () => {
     const rows = rowIcons(html, "menu-item");
-    expect(rows).toHaveLength(13);
+    expect(rows).toHaveLength(12);
     expect(sharedIcons(rows)).toEqual([]);
     const chrome = readFileSync(new URL("../src/styles/chrome.css", import.meta.url), "utf8");
     // The menu row look (transparent, --ink words, Survey's menu text) reaches the picker's rows.
