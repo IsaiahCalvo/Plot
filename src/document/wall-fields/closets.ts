@@ -165,7 +165,7 @@ function modelDrafts(host: WallFieldHost, zones: Readonly<Record<string, string>
     // campus: ACP-1-02 in Building B printed on G01 in Building C's closet (bughunt 15).
     const building = deviceBuilding(host as unknown as HomeHost, device).trim().toLowerCase();
     const inBuilding = (c: (typeof model)[number]) => (c.building ?? "").trim().toLowerCase() === building;
-    const matches = room ? model.filter((c) => closetKeyOf(c.room) === room || closetKeyOf(c.name) === room) : [];
+    const matches = room ? model.filter((c) => closetKeyOf(c.room) === room || closetKeyOf(c.name) === room || closetKeyOf(modelClosetText(c, model)) === room) : [];
     const named = matches.find(inBuilding) ?? (model.some(inBuilding) ? undefined : matches[0]);
     const home = device.homeClosetId ? byId(device.homeClosetId) : undefined;
     (home ?? byId(named?.id) ?? byId(homeOfDevice(host, device)?.closet.id))?.headEnds.push(device);
