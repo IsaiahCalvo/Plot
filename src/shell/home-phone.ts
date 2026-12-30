@@ -143,8 +143,8 @@ export function detailsSheetHtml(input: DetailsInput): string {
       <div class="home-details-facts">${team}${facts}${labels}</div>
       <div class="home-details-actions">
         <button type="button" class="p-btn is-primary" data-home-details-open>Open file</button>
-        <button type="button" class="p-btn home-details-icon" data-home-details-share aria-label="Share" data-tip="${input.canShare ? "Share" : "Sign in to share"}"${input.canShare ? "" : ' aria-disabled="true"'}>${icon("sShare", 18)}</button>
-        <button type="button" class="p-btn home-details-icon" data-home-details-download aria-label="Download" data-tip="Download">${icon("sDownload", 18)}</button>
+        <button type="button" class="p-btn home-details-icon" data-home-details-share aria-label="Invite people or copy link" data-tip="${input.canShare ? "Invite people or copy link" : "Sign in to share"}"${input.canShare ? "" : ' aria-disabled="true"'}>${icon("sShare", 18)}</button>
+        <button type="button" class="p-btn home-details-icon" data-home-details-download aria-label="Export PDF" data-tip="Export PDF">${icon("sDownload", 18)}</button>
       </div>
     </section>
   </div>`;

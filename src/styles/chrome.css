@@ -3689,12 +3689,16 @@ label.dock-btn {
    in each size. Large (the start): 88 tall, each group's four tools and its name;
    Small: one 38px row; Hidden: the rail's Toolbars button brings them back. */
 
+/* Both heights are set on the parts that read them, never on the root or the frame: they are passed down, so a
+   panel that opened and folded the tools styled every Device on the page again, three times over. */
+
 /* Folded, the tools take two short rows at most: what stands over them comes down with them. */
-html.tools-folded {
+html.tools-folded :is(.dock, .bottom-strip, .calibrate-card, .object-iso-chip, .schedule-dock, .is-medium .left-panel, .is-narrow .left-panel) {
   --h-dock: 68px;
 }
 
-#app .desk-stack.bars-large {
+#app .desk-stack.bars-large :is(.dock, .bottom-strip),
+#app .desk-stack.bars-large:is(.is-medium, .is-narrow) .left-panel {
   --bars-h: var(--h-dock);
 }
 
