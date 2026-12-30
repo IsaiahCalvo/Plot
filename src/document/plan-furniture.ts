@@ -24,6 +24,8 @@ import { NORTH_SPOT, STRIP_HEIGHT_IN, STRIP_INSET_Y_IN, STRIP_RIGHT_IN, STRIP_WI
 export const NORTH_RADIUS_IN = 0.42;
 const EDGE_IN = 0.3;
 const KEY_BOX = { w: 1.1, h: 0.7, gap: 0.12 };
+/** More Sheets than this on one floor, with no plan in common, print no row of boxes. */
+const KEY_BOXES_MAX = 6;
 
 /** The frame Plot keeps for a key plan picture of his own (`Sheet.keyPlanOwn`). */
 const OWN_KEY_TAG = "keyOwnFrame";
@@ -270,7 +272,9 @@ export function barScaleRoom(sheet: Sheet): { xIn: number; yIn: number; widthIn:
 export function planFurniture(document: PlotLike, sheet: Sheet): { x: number; y: number; column: GeneratedColumn; keyView?: KeyPlanView } | null {
   // The plan furniture Layer off: no bar scale or key plan, on the desk or on paper.
   if (isLayerHidden(sheet.layerStates, LAYER_PLAN_FURNITURE)) return null;
-  const keys = keyPlanSheets(document, sheet);
+  const floor = keyPlanSheets(document, sheet);
+  // A whole PDF brought in puts 21 Pages on floor 1: a box for each would run across the foot of every one of them.
+  const keys = floor.length > KEY_BOXES_MAX && !keyPlanView(sheet, floor, { right: 0, bottom: 0 }) ? [] : floor;
   // A plan marked not to scale prints no bar: a bar says the drawing can be measured (`Sheet.notToScale`).
   const scale = isFloorPlanSheet(sheet) && !sheet.notToScale && !sheet.elevation ? planScaleOf(sheet) : null;
   const own = isFloorPlanSheet(sheet) ? ownKeyPlanOf(sheet) : undefined;

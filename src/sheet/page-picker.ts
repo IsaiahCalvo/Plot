@@ -2,7 +2,9 @@ import "../styles/workflow.css";
 import { carriedScaleLabel } from "../document/underlay-carry.ts";
 import { turnLikeOld } from "../document/turn-plan.ts";
 import { turnedPictureBytes } from "./turn-plan-ui.ts";
-import type { PlaceUnderlayInput, Underlay } from "../document/underlay.ts";
+import type { PageIn } from "../document/pages-in.ts";
+import { decodeUnderlayBytes, type PlaceUnderlayInput, type Underlay } from "../document/underlay.ts";
+import { icon } from "../shell/icons.ts";
 import { pdfjs } from "./pdfjs.ts";
 import { pdfRenderOptions } from "./underlay-raster.ts";
 import { inspectPdfBytes, inspectUnderlayFile } from "./underlay-source.ts";
@@ -12,8 +14,9 @@ import { bookmarkNames, pageMatches, pageName, titleBlockSheetNumber, type Outli
 
 /**
  * Placing a floor plan from a real architect set (workflow audit 6). A PDF
- * with more than one page asks which page, with a thumbnail and the PDF's own
- * page label for each, as Bluebeam's Insert Pages and Rayon's Import do.
+ * with more than one page comes in whole, or the pages he ticks do (KAL-1067),
+ * with a thumbnail and the PDF's own page label for each, as Bluebeam's Insert
+ * Pages does. A plan that is replaced takes one page.
  * Pages are named from the file's bookmarks, its page labels, or the sheet
  * number in each title block, and a filter box finds E-101 in a 200-page set
  * (Open PDF Studio's page panel; document/pdf-page-names.ts). A
@@ -90,40 +93,116 @@ export function lastPickedPageTitle(): string | null {
   return pickedTitle;
 }
 
-/** Which page of a many-page PDF. Null when he cancels. */
-export async function pickPdfPage(input: { bytes: Uint8Array; fileName: string; pageCount: number }): Promise<number | null> {
-  const pdf = await pdfjs.getDocument({ data: input.bytes.slice(), disableAutoFetch: true, disableStream: true }).promise;
+type PickInput = { bytes: Uint8Array; fileName: string; pageCount: number };
+
+/** The one page to use. Null when he cancels. */
+export async function pickPdfPage(input: PickInput & { title: string; say: string }): Promise<number | null> {
+  const picks = await openPagePicker(input, false);
+  pickedTitle = picks?.[0]?.bookmarked ? picks[0].title : null;
+  return picks?.[0]?.page ?? null;
+}
+
+/** A page he picked and the PDF's own name for it, or "" when it has none. */
+export type PagePick = { readonly page: number; readonly title: string };
+
+/** The pages to bring in: all of them, or those he ticks. Null when he cancels. */
+export async function pickPdfPages(input: PickInput): Promise<PagePick[] | null> {
+  const picks = await openPagePicker(input, true);
+  pickedTitle = picks?.length === 1 && picks[0]!.bookmarked ? picks[0]!.title : null;
+  return picks;
+}
+
+/** Every page of a PDF with its name, for a file that comes in whole with nobody asked. */
+export async function allPdfPages(bytes: Uint8Array): Promise<PagePick[]> {
+  const pdf = await openPdf(bytes);
+  try {
+    const { names, unnamed } = await pageNames(pdf, pdf.numPages);
+    const picks: PagePick[] = [];
+    for (let page = 1; page <= pdf.numPages; page += 1) picks.push({ page, title: await ownName(pdf, names, unnamed, page) });
+    return picks;
+  } finally {
+    void pdf.destroy();
+  }
+}
+
+/** The words on the button that brings pages in: with none ticked it takes them all. */
+export function importPagesWords(picked: number, pageCount: number): string {
+  const count = picked || pageCount;
+  return `Import ${count === pageCount && count > 1 ? "all " : ""}${count} ${count === 1 ? "page" : "pages"}`;
+}
+
+const openPdf = (bytes: Uint8Array): Promise<PdfDoc> => pdfjs.getDocument({ data: bytes.slice(), disableAutoFetch: true, disableStream: true }).promise;
+
+async function pageNames(pdf: PdfDoc, pageCount: number): Promise<{ names: PageName[]; marks: Map<number, PageName>; unnamed: Set<number> }> {
   const [labels, outline] = await Promise.all([pdf.getPageLabels().catch(() => null).then((found) => found ?? []), outlineOf(pdf)]);
   const marks = bookmarkNames(outline);
-  const names: PageName[] = Array.from({ length: input.pageCount }, (_, index) => pageName({ page: index, bookmark: marks.get(index), label: labels[index] ?? "" }));
+  const names: PageName[] = Array.from({ length: pageCount }, (_, index) => pageName({ page: index, bookmark: marks.get(index), label: labels[index] ?? "" }));
   // A page with no bookmark or label of its own may still print its sheet number.
-  const unnamed = (index: number): boolean => !marks.has(index) && names[index]!.name === `Page ${index + 1}`;
+  const unnamed = new Set(names.flatMap((name, index) => (!marks.has(index) && name.name === `Page ${index + 1}` ? [index] : [])));
+  return { names, marks, unnamed };
+}
+
+/** The PDF's own name for page `page`, its title block read when nothing else names it. */
+async function ownName(pdf: PdfDoc, names: readonly PageName[], unnamed: ReadonlySet<number>, page: number): Promise<string> {
+  if (!unnamed.has(page - 1)) return names[page - 1]!.name;
+  return (await sheetNumberOf(pdf, page).catch(() => null)) ?? "";
+}
+
+async function openPagePicker(input: PickInput & { title?: string; say?: string }, many: boolean): Promise<(PagePick & { bookmarked: boolean })[] | null> {
+  const pdf = await openPdf(input.bytes);
+  const { names, marks, unnamed } = await pageNames(pdf, input.pageCount);
   document.querySelector("[data-page-picker]")?.remove();
   const host = document.createElement("div");
   host.className = "dialog-backdrop";
   host.dataset.pagePicker = "";
   const cards = names.map((name, index) => {
     const n = index + 1;
-    return `<button type="button" class="page-card" data-page="${n}" aria-label="${esc(cardName(name))}, page ${n} of ${input.pageCount}" data-tip="${esc(cardName(name))}">
-        <span class="page-thumb"><canvas data-page-thumb="${n}" aria-hidden="true"></canvas></span>
+    return `<button type="button" class="page-card" data-page="${n}"${many ? ' aria-pressed="false"' : ""} aria-label="${esc(cardName(name))}, page ${n} of ${input.pageCount}" data-tip="${esc(cardName(name))}">
+        <span class="page-thumb"><canvas data-page-thumb="${n}" aria-hidden="true"></canvas>${many ? `<span class="page-tick" aria-hidden="true">${icon("check", 14)}</span>` : ""}</span>
         <span class="page-name" data-page-name>${esc(name.name)}</span><span class="page-num num">${n}</span>
       </button>`;
   }).join("");
+  const title = many ? "Import pages" : input.title ?? "";
+  const say = many ? `${input.fileName} has ${input.pageCount} pages. Import them all, or pick the ones you want. Each one becomes a page here.` : input.say ?? "";
   host.innerHTML = `
     <div class="dialog page-picker" role="dialog" aria-modal="true" aria-labelledby="page-picker-title">
-      <div class="dialog-head"><h2 id="page-picker-title">Place which page?</h2></div>
-      <p class="dialog-sub">${esc(input.fileName)} has ${input.pageCount} pages. Pick the one to place.</p>
+      <div class="dialog-head"><h2 id="page-picker-title">${esc(title)}</h2></div>
+      <p class="dialog-sub">${esc(say)}</p>
       <input type="search" class="page-filter" data-page-filter aria-label="Find a page" placeholder="Find a page, like E-101 or power" autocomplete="off" spellcheck="false" />
-      <div class="page-grid" role="listbox" aria-label="Pages">${cards}<p class="page-none" data-page-none hidden>No page matches. Try the sheet number, like E-101.</p></div>
-      <div class="dialog-actions"><button type="button" class="secondary" data-page-cancel>Cancel</button></div>
+      <div class="page-grid" role="group" aria-label="Pages">${cards}<p class="page-none" data-page-none hidden>No page matches. Try the sheet number, like E-101.</p></div>
+      <div class="dialog-actions">${many ? '<span class="page-count" role="status" data-page-count></span><button type="button" class="secondary" data-page-shown hidden></button>' : ""}<button type="button" class="secondary" data-page-cancel>Cancel</button>${many ? '<button type="button" data-page-import></button>' : ""}</div>
     </div>`;
   document.body.append(host);
   const filter = host.querySelector<HTMLInputElement>("[data-page-filter]")!;
   const shown = (): HTMLElement[] => [...host.querySelectorAll<HTMLElement>(".page-card:not([hidden])")];
+  const picked = new Set<number>();
+  let lastTicked: number | null = null;
+  // The foot: how many he ticked, one button for the pages a search left or to untick, and Import.
+  const drawFoot = (): void => {
+    if (!many) return;
+    host.querySelector("[data-page-count]")!.textContent = picked.size ? `${picked.size} of ${input.pageCount} picked` : "";
+    host.querySelector("[data-page-import]")!.textContent = importPagesWords(picked.size, input.pageCount);
+    const button = host.querySelector<HTMLButtonElement>("[data-page-shown]")!;
+    const left = filter.value.trim() ? shown().filter((card) => !picked.has(Number(card.dataset.page))).length : 0;
+    button.hidden = !left && !picked.size;
+    button.textContent = left ? (left === 1 ? "Pick this 1" : `Pick these ${left}`) : "Clear";
+    button.dataset.pageShown = left ? "pick" : "clear";
+  };
+  const tick = (pages: readonly number[], on: boolean): void => {
+    for (const page of pages) {
+      if (on) picked.add(page);
+      else picked.delete(page);
+      host.querySelector(`[data-page="${page}"]`)?.setAttribute("aria-pressed", String(on));
+    }
+    drawFoot();
+  };
   // Sheet numbers are read a page at a time: until the last one is in, no hit is not yet "no page".
-  let reading = names.some((_, index) => unnamed(index));
+  let reading = unnamed.size > 0;
   const applyFilter = (): void => {
     const query = filter.value;
+    // The window keeps its height while a search thins the pages out.
+    const grid = host.querySelector<HTMLElement>(".page-grid")!;
+    grid.style.minHeight ||= `${grid.offsetHeight}px`;
     let any = false;
     for (const card of host.querySelectorAll<HTMLElement>(".page-card")) {
       const index = Number(card.dataset.page) - 1;
@@ -134,18 +213,21 @@ export async function pickPdfPage(input: { bytes: Uint8Array; fileName: string; 
     const none = host.querySelector<HTMLElement>("[data-page-none]")!;
     none.hidden = any;
     none.textContent = reading ? "Still reading the sheet numbers…" : "No page matches. Try the sheet number, like E-101.";
+    drawFoot();
   };
   filter.addEventListener("input", applyFilter);
+  drawFoot();
   filter.focus();
   let open = true;
   void (async () => {
     for (let n = 1; n <= input.pageCount && open; n += 1) {
       const canvas = host.querySelector<HTMLCanvasElement>(`[data-page-thumb="${n}"]`);
       if (canvas) await drawThumb(pdf, n, canvas).catch(() => undefined);
-      if (!open || !unnamed(n - 1)) continue;
+      if (!open || !unnamed.has(n - 1)) continue;
       const number = await sheetNumberOf(pdf, n).catch(() => null);
       if (!number || !open) continue;
       names[n - 1] = pageName({ page: n - 1, sheetNumber: number });
+      unnamed.delete(n - 1);
       const card = host.querySelector<HTMLElement>(`[data-page="${n}"]`);
       if (!card) continue;
       card.querySelector("[data-page-name]")!.textContent = number;
@@ -157,18 +239,42 @@ export async function pickPdfPage(input: { bytes: Uint8Array; fileName: string; 
     if (open && filter.value) applyFilter();
   })();
   return new Promise((resolve) => {
-    const finish = (page: number | null): void => {
+    const finish = (pages: readonly number[] | null): void => {
       if (!open) return;
       open = false;
       host.remove();
-      void pdf.destroy();
-      pickedTitle = page !== null && marks.has(page - 1) ? names[page - 1]!.name : null;
-      resolve(page);
+      void (async () => {
+        const picks = pages && await Promise.all(pages.map(async (page) => ({ page, title: await ownName(pdf, names, unnamed, page), bookmarked: marks.has(page - 1) })));
+        void pdf.destroy();
+        resolve(picks);
+      })();
+    };
+    const importPicked = (): void => finish(picked.size ? [...picked].sort((a, b) => a - b) : names.map((_, index) => index + 1));
+    /** A press on a page: the one page, or its tick. With Shift, every page shown from the last one ticked. */
+    const press = (page: number, range = false): void => {
+      if (!many) {
+        finish([page]);
+        return;
+      }
+      const on = !picked.has(page);
+      const row = shown().map((card) => Number(card.dataset.page));
+      const from = range && lastTicked !== null ? row.indexOf(lastTicked) : -1;
+      const to = row.indexOf(page);
+      tick(from < 0 ? [page] : row.slice(Math.min(from, to), Math.max(from, to) + 1), from < 0 ? on : true);
+      lastTicked = page;
     };
     host.addEventListener("click", (event) => {
-      const card = event.target instanceof Element ? event.target.closest<HTMLElement>("[data-page]") : null;
-      if (card) finish(Number(card.dataset.page));
-      else if (event.target === host || (event.target instanceof Element && event.target.closest("[data-page-cancel]"))) finish(null);
+      const target = event.target instanceof Element ? event.target : null;
+      const card = target?.closest<HTMLElement>("[data-page]");
+      const shownButton = target?.closest<HTMLElement>("[data-page-shown]");
+      if (card) press(Number(card.dataset.page), event.shiftKey);
+      else if (target?.closest("[data-page-import]")) importPicked();
+      else if (shownButton) {
+        if (shownButton.dataset.pageShown === "pick") tick(shown().map((one) => Number(one.dataset.page)), true);
+        else tick([...picked], false);
+        // The button may be gone now: the keys stay in the window.
+        if (shownButton.hidden) filter.focus();
+      } else if ((event.target === host && !picked.size) || target?.closest("[data-page-cancel]")) finish(null);
     });
     host.addEventListener("keydown", (event) => {
       if (event.key === "Escape") {
@@ -178,11 +284,11 @@ export async function pickPdfPage(input: { bytes: Uint8Array; fileName: string; 
         return;
       }
       if (event.target === filter) {
-        // Enter places the first page left; the down arrow steps into the pages.
+        // Enter takes the first page left; the down arrow steps into the pages.
         if (event.key === "Enter") {
           event.preventDefault();
-          const first = shown()[0];
-          if (first) finish(Number(first.dataset.page));
+          const first = filter.value.trim() || !many ? shown()[0] : null;
+          if (first) press(Number(first.dataset.page));
         } else if (event.key === "ArrowDown") {
           event.preventDefault();
           shown()[0]?.focus();
@@ -199,6 +305,42 @@ export async function pickPdfPage(input: { bytes: Uint8Array; fileName: string; 
       }
     });
   });
+}
+
+/**
+ * The picked pages, ready to go in (document/pages-in.ts). A page that prints its scale goes at the largest
+ * standard scale that fits, as "Place at" offers for one page: nobody answers that question 21 times.
+ */
+export async function readPdfPages(source: PlaceUnderlayInput, picks: readonly PagePick[], view: { w: number; h: number }, paper: "half" | "arch-d", onPage: (done: number) => void = () => undefined): Promise<PageIn[]> {
+  const bytes = decodeUnderlayBytes(source.bytesBase64);
+  const pdf = await openPdf(bytes);
+  try {
+    const pages: PageIn[] = [];
+    for (const [index, { page, title }] of picks.entries()) {
+      onPage(index + 1);
+      const read = await pdf.getPage(page);
+      const { width, height } = read.getViewport({ scale: 1 });
+      const words = (await read.getTextContent().catch(() => null))?.items.map((item) => ("str" in item ? item.str : "")).join(" ") ?? "";
+      const native = printedScalesIn(words)[0] ?? (await pdfBytesMeasure(bytes, page - 1).catch(() => null))?.paperInPerWorldIn;
+      const fit = native ? largestFittingScale({ pageWidthIn: width / 72, pageHeightIn: height / 72, native, view, paper }) : null;
+      pages.push({
+        ...source,
+        title,
+        page,
+        pageCount: pdf.numPages,
+        sourceWidth: width,
+        sourceHeight: height,
+        // Its contrast is measured once, when its Page first opens.
+        measured: false,
+        ...(native ? { printed: native } : {}),
+        ...(native && fit ? { placeAt: { native, target: fit.paperInPerWorldIn, label: fit.label } } : {}),
+      });
+      read.cleanup();
+    }
+    return pages;
+  } finally {
+    void pdf.destroy();
+  }
 }
 
 /**
@@ -324,15 +466,22 @@ export function askPlaceAtScale(input: { printed: string; target: string; cad?: 
 
 /**
  * The file he picked, ready to place: the page he chose, and whether the old
- * scale stays. Null when he canceled one of the questions.
+ * scale stays. Null when he canceled one of the questions, and when he picked
+ * several pages: `many` has them then.
  */
-export async function prepareUnderlay(file: File, current: Underlay | null, view?: { w: number; h: number }, paper: "half" | "arch-d" = "half", cad = false, busy: (words: "Reading" | "Placing" | null) => void = () => undefined, pickedName = ""): Promise<PlaceUnderlayInput | null> {
+export async function prepareUnderlay(file: File, current: Underlay | null, view?: { w: number; h: number }, paper: "half" | "arch-d" = "half", cad = false, busy: (words: "Reading" | "Placing" | null) => void = () => undefined, pickedName = "", many?: (source: PlaceUnderlayInput, picks: readonly PagePick[]) => Promise<void>): Promise<PlaceUnderlayInput | null> {
   let source = await inspectUnderlayFile(file);
   pickedTitle = null;
   if ((source.pageCount ?? 1) > 1) {
     const bytes = new Uint8Array(await file.arrayBuffer());
     busy(null);
-    const page = await pickPdfPage({ bytes, fileName: pickedName || source.fileName, pageCount: source.pageCount ?? 1 });
+    const of = { bytes, fileName: pickedName || source.fileName, pageCount: source.pageCount ?? 1 };
+    const picks = many ? await pickPdfPages(of) : null;
+    if (many && picks && picks.length > 1) {
+      await many(source, picks);
+      return null;
+    }
+    const page = many ? picks?.[0]?.page ?? null : await pickPdfPage({ ...of, title: "Which page is the new floor plan?", say: `${of.fileName} has ${of.pageCount} pages. The page you pick takes the place of the plan on this page.` });
     if (page === null) return null;
     busy("Reading");
     if (page !== source.page) {

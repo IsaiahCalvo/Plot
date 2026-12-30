@@ -75,6 +75,10 @@ greys, each app's accent and the motion times, made from the tables in
 SUITE-RULES. `src/styles/tokens.css` loads it first and points Plot's own
 names (`--desk`, `--accent`, `--motion-menu`, …) at its `--kv-*` values.
 
+`newImport.css` and `newImport.js` are Survey's small New / Import window (KAL-1067).
+`src/shell/home-import.ts` builds it with Plot's own one New document row;
+`src/styles/home.css` gives Survey's colour names Plot's values there.
+
 - Never edit the `.js` or `.css` files here. Change them in Survey, then copy them in:
   `node scripts/sync-survey-feel.mjs ../Survey`.
 - `manifest.json` records Survey's commit and each file's SHA-256. The test

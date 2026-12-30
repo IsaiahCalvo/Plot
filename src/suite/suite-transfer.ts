@@ -1,5 +1,5 @@
 import { isUuid } from "../document/suite-link.ts";
-import { archivedSurveyDocuments, downloadSurveyPdf, suiteRpc, suiteSession } from "./suite-account.ts";
+import { archivedSurveyDocuments, downloadSurveyPdf, suiteRpc, suiteSession, suiteTable } from "./suite-account.ts";
 import { failureWords } from "../vendor/survey-feel/failureWords.js";
 import { SURVEY_KEY, SURVEY_ORIGIN, SURVEY_URL, WALKTHRU_ORIGIN } from "./suite-config.ts";
 
@@ -174,4 +174,18 @@ export async function readProjectCrossAppAssets(projectId: string): Promise<Cros
       return [{ id: row.id, app, name: row.name, transferId: transfer?.id as string | undefined, sentAt: typeof transfer?.created_at === "string" ? transfer.created_at : undefined }];
     });
   return [...collect("survey", documents).filter((row) => !archived.has(row.id)), ...collect("walkthru", assets.data.walkthroughs)];
+}
+
+/**
+ * Which of the other two apps has a file in a Project this account can open
+ * (KAL-1067). New / Import offers an app only then. One row of each is read,
+ * never the lists.
+ */
+export async function projectFilesByApp(): Promise<Record<TransferTarget, boolean>> {
+  const [survey, walkthru] = await Promise.all([
+    suiteTable("documents").select("id").not("project_id", "is", null).is("user_archived_at", null).eq("archived", false).limit(1),
+    suiteTable("project_walkthroughs").select("walkthrough_id").limit(1),
+  ]);
+  if (survey.error || walkthru.error) throw survey.error ?? walkthru.error;
+  return { survey: Boolean(survey.data?.length), walkthru: Boolean(walkthru.data?.length) };
 }
