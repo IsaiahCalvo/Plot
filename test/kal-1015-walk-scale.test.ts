@@ -3,15 +3,16 @@ import { strToU8, zipSync } from "fflate";
 import { describe, expect, it } from "vitest";
 import { pageScaleNotes } from "../src/agent/commands-plan.ts";
 import { applyActionsInOneSync } from "../src/document/model.ts";
+import { kvjobPackage } from "../src/document/kvjob.ts";
 import { newProjectDocument } from "../src/document/new-project.ts";
 import { newSpeakerTap } from "../src/document/paging-speaker-default.ts";
 import { planWalkImport, readWalkFile } from "../src/document/walk-import.ts";
-import { allSheets } from "../src/document/sheet.ts";
+import { allSheets, drawingNumber } from "../src/document/sheet.ts";
 import { closetNamesClear } from "../src/document/walk-closets.ts";
 import { withEdcBlockDefaults } from "../src/document/block-defaults.ts";
 
 /** KAL-1015: a walk's plan that prints its scale goes on at that scale, so cables get lengths. */
-async function walk(size: [number, number], notes: readonly string[], inPerRealIn?: unknown) {
+async function walk(size: [number, number], notes: readonly string[], inPerRealIn?: unknown, annotations: readonly unknown[] = []) {
   const made = await PDFDocument.create({ updateMetadata: false });
   // The same file each time: a PDF carries the second it was made, and a run that crossed one failed.
   made.setCreationDate(new Date("2026-12-27T12:00:00Z"));
@@ -21,7 +22,7 @@ async function walk(size: [number, number], notes: readonly string[], inPerRealI
     format: "kalvoe.job", version: 1, sourceApp: "walkthru", exportedAt: "2026-12-27T12:00:00Z",
     job: { suiteJobId: "walk-1", name: "School", source: { app: "walkthru", nativeId: "walk-1" } },
     pages: [{ pageId: "P1", file: "pages/a.pdf", pageIndex: 0, widthPt: size[0], heightPt: size[1], floor: "1", ...(inPerRealIn === undefined ? {} : { inPerRealIn }), source: { app: "walkthru", nativeId: "a" } }],
-    items: [], annotations: [],
+    items: [], annotations,
   };
   return readWalkFile(zipSync({ "package.json": strToU8(JSON.stringify(pkg)), "pages/a.pdf": await made.save() }));
 }
@@ -85,4 +86,25 @@ it("stands a closet's name beside its spot when a walk's device sits on it", () 
   const moved = place([{ sheetId: "B1", xIn: 10.3, yIn: 10.1 }]);
   expect(moved.at).toEqual({ xIn: 10, yIn: 10 });
   expect(moved.label).toBeDefined();
+});
+
+it("says where the walk's page sits on its Sheet, so Survey can move what is drawn on it (KAL-1055)", async () => {
+  const corners = [{ x: 0.2, y: 0.3 }, { x: 0.6, y: 0.7 }];
+  const mark = { id: "m1", pageId: "P1", shape: "rectangle", points: corners, source: { app: "walkthru", nativeId: "m1" } };
+  const before = job();
+  const made = await planWalkImport(before, await walk([1224, 792], [], undefined, [mark]), {}, {});
+  const after = made.after ?? applyActionsInOneSync(before, made.actions);
+  const titled = (document: typeof after) => allSheets(document).filter((one) => one.suitePage).map((one) => ({ title: `${drawingNumber(one.id)} ${one.name}`, widthPt: 1224, heightPt: 792 }));
+  const pkg = kvjobPackage(after, titled(after), "2026-12-30T12:00:00Z");
+  const { walk: at } = pkg.pages[0]!.plan!;
+  expect([at!.widthPt, at!.heightPt]).toEqual([1224, 792]);
+  // The plan keeps its shape, and the mark Plot sends sits where that says.
+  expect(at!.box.width).toBeCloseTo(at!.box.height, 5);
+  const sent = (pkg.annotations as unknown as { id: string; points: { x: number; y: number }[] }[]).find((one) => one.id === "field-mark-m1")!.points;
+  const xs = sent.map((point) => point.x), ys = sent.map((point) => point.y);
+  expect([Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)].map((n) => n.toFixed(4)))
+    .toEqual([corners[0]!.x * at!.box.width + at!.box.x, corners[0]!.y * at!.box.height + at!.box.y, corners[1]!.x * at!.box.width + at!.box.x, corners[1]!.y * at!.box.height + at!.box.y].map((n) => n.toFixed(4)));
+  // A plan with no walk behind it says nothing.
+  const own = applyActionsInOneSync(job(), [{ type: "createSheet", section: "B", name: "First floor", buildingFloor: 1 }]);
+  expect(kvjobPackage(own, [{ title: "B01 First floor", widthPt: 1224, heightPt: 792 }], "2026-12-30T12:00:00Z").pages[0]!.plan).toEqual(expect.not.objectContaining({ walk: expect.anything() }));
 });
