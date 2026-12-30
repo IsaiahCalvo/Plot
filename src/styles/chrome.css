@@ -370,6 +370,18 @@ button:disabled,
   display: none;
 }
 
+/* A drag that starts on a bar or a panel picks no words. From the command bar it ran across the page and turned the title
+   block blue, and the plan lost the keys (KAL-1016). Fields keep their words to pick. */
+:where(.top-bar, .icon-rail, .sheet-tabs, .dock-slot, .right-strip, .bottom-strip, .left-panel, .props-panel, .canvas-menu, .popover, .menu) {
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+:where(.top-bar, .icon-rail, .sheet-tabs, .dock-slot, .right-strip, .bottom-strip, .left-panel, .props-panel, .canvas-menu, .popover, .menu) :where(input, textarea, [contenteditable]) {
+  -webkit-user-select: text;
+  user-select: text;
+}
+
 /* While dragging, the cursor stays e-resize and no text gets picked. */
 .is-resizing-panel,
 .is-resizing-panel * {

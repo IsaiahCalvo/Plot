@@ -210,6 +210,71 @@ function keepPressedField(): void {
   }, 0);
 }
 
+const OWN_KEYS = "[role=dialog], [role=alertdialog], .dialog, [data-schedule], .split-host, [role=menu], .flyout, [contenteditable]";
+
+/**
+ * A press on an empty part of a bar, a rail or a panel gives the keys to
+ * nothing: he picks a Device, clicks beside a tool, and Delete does nothing
+ * (random walk, KAL-1016). The same after a drag whose paint took the focused
+ * node away. Once the press is over and nothing holds the keys, the desk does.
+ */
+function keysBackToDesk(event: Event): void {
+  const target = event.target instanceof Element ? event.target : null;
+  if (!target?.closest("[data-app-frame]") || target.closest(OWN_KEYS)) return;
+  window.setTimeout(() => giveDeskKeys(target), 0);
+  // A drag's own paint can land a frame later.
+  window.setTimeout(() => giveDeskKeys(target), 120);
+}
+
+/** The desk takes the keys when nothing holds them: `pressed` is what the press was on. */
+function giveDeskKeys(pressed: Element | null): void {
+  const active = document.activeElement;
+  if (active && active !== document.body) return;
+  // Words he marked on a page stay his to copy. A press where no words can be marked lets them go, as any press does.
+  const words = document.getSelection();
+  if (words && !words.isCollapsed) {
+    if (!pressed?.isConnected || getComputedStyle(pressed).userSelect !== "none") return;
+    words.removeAllRanges();
+  }
+  if ([...document.querySelectorAll<HTMLElement>(`[role=dialog], [role=alertdialog]${pressed ? "" : ", [role=menu], .popover"}`)].some((one) => one.getClientRects().length > 0 && !one.closest("[inert], [data-paint-kept]"))) return;
+  focusDeskForKeys(document.querySelector<HTMLElement>("[data-desk]:not(.sp-desk)"));
+}
+
+/**
+ * A window or a menu gives the keys back to what opened it. When that has gone
+ * (a shortcut opened the window with a menu's row in hand), nothing took them.
+ * In the whole set the desk that held them is drawn again a moment after a page's tab is pressed.
+ */
+function keysAfterWindow(event: FocusEvent): void {
+  const left = event.target instanceof Element ? event.target : null;
+  if (!event.relatedTarget && left?.closest("[role=dialog], [role=alertdialog], [role=menu], .popover, .desk")) window.setTimeout(() => giveDeskKeys(null), 150);
+}
+
+/**
+ * A press on a menu's grey row or on the space beside its rows took the keys
+ * from the menu, and the arrows did nothing after it (KAL-1016). The menu
+ * keeps them; a field in the menu still takes the press.
+ */
+function menuKeepsKeys(event: MouseEvent): void {
+  const target = event.target instanceof Element ? event.target : null;
+  const menu = target?.closest<HTMLElement>("[role=menu], .popover");
+  // A field being typed in still gives its words up to a press beside it. A menu opened with a tool on leaves the keys on the plan.
+  const held = document.activeElement;
+  if (!menu || !held || held === document.body || held.matches("input, textarea, [contenteditable]")) return;
+  if (target!.closest("input, select:not(:disabled), textarea, [contenteditable], button:not(:disabled), a[href], [draggable=true]")) return;
+  event.preventDefault();
+}
+
+/** A press on a row or button that is off takes the keys from its menu or window, and sends no mousedown to stop it by. */
+function offKeepsKeys(event: Event): void {
+  const off = event.target instanceof Element ? event.target.closest("button:disabled, select:disabled, input:disabled, textarea:disabled") : null;
+  const held = document.activeElement as HTMLElement | null;
+  if (!held || held === document.body || !off?.closest("[role=menu], .popover, [role=dialog], [role=alertdialog]")?.contains(held)) return;
+  window.setTimeout(() => {
+    if (held.isConnected && document.activeElement === document.body) held.focus({ preventScroll: true });
+  }, 0);
+}
+
 /** Once per page. */
 export function installTabStart(): void {
   const marks = window as unknown as Record<string, boolean>;
@@ -217,10 +282,14 @@ export function installTabStart(): void {
   marks.__plotTabStart = true;
   window.addEventListener("keydown", onKey, true);
   document.addEventListener("pointerdown", clear, true);
+  window.addEventListener("pointerdown", offKeepsKeys, true);
   // On the window: before the press blurs the field with the open change.
   window.addEventListener("pointerdown", notePressedField, true);
   window.addEventListener("pointerup", keepPressedField, true);
   window.addEventListener("pointercancel", keepPressedField, true);
+  window.addEventListener("pointerup", keysBackToDesk, true);
+  window.addEventListener("mousedown", menuKeepsKeys, true);
   document.addEventListener("focusout", clear, true);
+  document.addEventListener("focusout", keysAfterWindow, true);
   document.addEventListener("focusin", clear, true);
 }
