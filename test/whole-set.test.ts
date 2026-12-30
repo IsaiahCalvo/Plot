@@ -162,6 +162,24 @@ describe("whole set camera", () => {
     expect(camToShowPage(rects[4]!, { zoom: 0.04, x: 0, y: 0 }, VIEW).zoom).toBeGreaterThan(0.04);
   });
 
+  it("keeps a picked page clear of the page tabs, and in the middle where no page stands over or under it", () => {
+    const cover = { top: 40, bottom: 60 };
+    const page = rects[4]!;
+    const zoom = 0.2;
+    const top = (cam: { y: number }): number => cam.y + page.y * zoom;
+    const down = camToShowPage(page, { zoom, x: 0, y: 0 }, VIEW, 24, cover);
+    expect(top(down)).toBeGreaterThan(cover.top + 24);
+    const alone = camToShowPage(page, { zoom, x: 0, y: 0 }, VIEW, 24, cover, true);
+    const over = top(alone) - cover.top;
+    const under = VIEW.height - cover.bottom - top(alone) - page.h * zoom;
+    expect(top(alone)).toBeGreaterThan(top(down));
+    expect(Math.abs(over - under)).toBeLessThan(40);
+    // Too tall to stand in the middle: it starts under the tabs, as in the others.
+    expect(camToShowPage(page, { zoom: 2, x: 0, y: 0 }, VIEW, 24, cover, true)).toEqual(camToShowPage(page, { zoom: 2, x: 0, y: 0 }, VIEW, 24, cover));
+    const fitted = camToFitPage(page, VIEW, 48, { top: 40, bottom: 90 });
+    expect(fitted.y + (page.y + page.h) * fitted.zoom).toBeLessThanOrEqual(VIEW.height - 90);
+  });
+
   it("knows which pages are near the view", () => {
     const cam = camToFitPage(rects[3]!, VIEW);
     const near = pagesNear(rects, cam, VIEW, 0);

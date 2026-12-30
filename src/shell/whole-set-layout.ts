@@ -358,10 +358,12 @@ export function camForPagePlace(rect: PageRect, zoom: number, left: number, top:
   return { zoom, x: left - rect.x * zoom, y: top - rect.y * zoom };
 }
 
-/** Fit one page in the window, centered, with a margin. */
-export function camToFitPage(rect: PageRect, view: View, pad = 48): BoardCam {
-  const zoom = clampZoom(Math.min((view.width - pad * 2) / rect.w, (view.height - pad * 2) / rect.h));
-  return camForPagePlace(rect, zoom, (view.width - rect.w * zoom) / 2, (view.height - rect.h * zoom) / 2);
+/** Fit one page in the window, centered, with a margin, clear of what floats over its top and bottom. */
+export function camToFitPage(rect: PageRect, view: View, pad = 48, cover: Cover = { top: 0, bottom: 0 }): BoardCam {
+  const top = Math.max(pad, cover.top + pad / 4);
+  const tall = view.height - top - Math.max(pad, cover.bottom + pad / 4);
+  const zoom = clampZoom(Math.min((view.width - pad * 2) / rect.w, tall / rect.h));
+  return camForPagePlace(rect, zoom, (view.width - rect.w * zoom) / 2, top + (tall - rect.h * zoom) / 2);
 }
 
 /** The box round a few pages, as one page: a pair is fitted as one. */
@@ -408,13 +410,16 @@ export function camToFitAll(rects: readonly PageRect[], view: View, pad = 48, co
 
 /**
  * Go to a page from the page list, at the zoom he has: its top (and name) a
- * little below the window's top, centered across. A page that would be smaller
- * than a third of the window is fitted instead.
+ * little below the page tabs, centered across. A page that would be smaller
+ * than a third of the window is fitted instead. `middle`: nothing stands over
+ * or under the page (Page by page, Across), so one that fits stands in the middle.
  */
-export function camToShowPage(rect: PageRect, cam: BoardCam, view: View, pad = 24): BoardCam {
-  if (rect.h * cam.zoom < view.height / 3 && rect.w * cam.zoom < view.width / 3) return camToFitPage(rect, view);
+export function camToShowPage(rect: PageRect, cam: BoardCam, view: View, pad = 24, cover: Cover = { top: 0, bottom: 0 }, middle = false): BoardCam {
+  if (rect.h * cam.zoom < view.height / 3 && rect.w * cam.zoom < view.width / 3) return camToFitPage(rect, view, 48, cover);
   const left = rect.w * cam.zoom <= view.width ? (view.width - rect.w * cam.zoom) / 2 : pad;
-  return camForPagePlace(rect, cam.zoom, left, pad + LABEL_ROOM * cam.zoom);
+  const top = cover.top + pad + LABEL_ROOM * cam.zoom;
+  const spare = view.height - cover.bottom - pad - top - rect.h * cam.zoom;
+  return camForPagePlace(rect, cam.zoom, left, middle && spare > 0 ? top + spare / 2 : top);
 }
 
 /**

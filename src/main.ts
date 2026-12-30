@@ -227,7 +227,7 @@ import { watchStrayDrops } from "./shell/stray-drop.ts";
 import { startSheetRename } from "./shell/sheet-rename.ts";
 import { installManage } from "./sheet/manage-ui.ts";
 import { currentLayout, installSplitView, routeDevicePick, syncSplitView } from "./shell/split-view.ts";
-import { installWholeSet, seedWholeSetView, syncWholeSet, wholeSetOnFor, wholeSetShown, wholeSetViewToKeep } from "./shell/whole-set.ts";
+import { installWholeSet, seedWholeSetView, showOpenPage, syncWholeSet, wholeSetOnFor, wholeSetShown, wholeSetViewToKeep } from "./shell/whole-set.ts";
 import { pickedRowSelector, setOutlinePagesShown } from "./shell/show-on.ts";
 import { noteFromToastHtml, removeToastNoteElement, renderToastHtml, TAG_ONLY_MOVE_HINT, TAG_ONLY_MOVE_HINT_MS } from "./shell/status-strip.ts";
 import { outlineSelectors } from "./document/where-shown.ts";
@@ -6197,9 +6197,10 @@ function bindSheetButtons(root: ParentNode): void {
     sheetButtonsBound.add(button);
     button.addEventListener("click", () => {
       const id = button.dataset.openSheet;
-      if (id) {
-        openSheet(id);
-      }
+      if (!id) return;
+      const open = id === state.selectedSheetId;
+      openSheet(id);
+      if (open) showOpenPage();
     });
   });
 }
