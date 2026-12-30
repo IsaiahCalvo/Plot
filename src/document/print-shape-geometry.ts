@@ -6,6 +6,7 @@ import { bodyInsetIn, gridHeadInk, headSizeIn, isGridHead, openHeadPoints, solid
 import type { PathPointIn, PathSegmentIn } from "./pdf-write.ts";
 import { linkLines, stickyFigure } from "./placed-marks.ts";
 import { distance, type Point } from "./geom.ts";
+import { runLengthIn } from "./dimension-format.ts";
 import { calloutArrow } from "./callout-head.ts";
 import { inkOutline } from "./ink-outline.ts";
 
@@ -76,27 +77,21 @@ function bulgedPath(geom: BulgedPolyline): PrintPath | null {
   return { start: first, segments, closed: geom.closed && geom.points.length > 2, paint: "stroke" };
 }
 
-function headSize(from: Point, to: Point, weightIn: number): number {
-  const lengthIn = Math.hypot(to.xIn - from.xIn, to.yIn - from.yIn);
-  return headSizeIn({ weightIn, zoom: PRINT_ZOOM, lengthIn });
-}
-
-/** One arrowhead, sized and styled as the screen draws it. */
-export function headPath(from: Point, to: Point, weightIn: number, style: HeadStyle = "solid"): PrintPath {
+/** One arrowhead, sized and styled as the screen draws it. `lengthIn` is the whole line's, along its bend. */
+export function headPath(from: Point, to: Point, weightIn: number, style: HeadStyle = "solid", lengthIn = distance(from, to)): PrintPath {
   if (isGridHead(style)) {
-    const ink = gridHeadInk(style, { at: to, angleRad: Math.atan2(to.yIn - from.yIn, to.xIn - from.xIn), weightIn, lengthIn: distance(from, to) });
+    const ink = gridHeadInk(style, { at: to, angleRad: Math.atan2(to.yIn - from.yIn, to.xIn - from.xIn), weightIn, lengthIn });
     if (ink.kind === "path") return { ...polyPath(ink.points, ink.closed, ink.fill ? "fill" : "stroke")!, undashed: true };
     const ring = arcSegments(ink.center.xIn, ink.center.yIn, ink.r, 0, Math.PI * 2);
     return { start: ring.start, segments: ring.segments, closed: true, paint: "stroke", undashed: true };
   }
-  const size = headSize(from, to, weightIn);
+  const size = headSizeIn({ weightIn, zoom: PRINT_ZOOM, lengthIn });
   if (style === "openCircle") {
     const arc = arcSegments(to.xIn, to.yIn, size / 2, 0, Math.PI * 2);
     return { start: arc.start, segments: arc.segments, closed: true, paint: "stroke", undashed: true };
   }
   const angle = Math.atan2(to.yIn - from.yIn, to.xIn - from.xIn);
   if (style === "vShape") {
-    const lengthIn = Math.hypot(to.xIn - from.xIn, to.yIn - from.yIn);
     return { ...polyPath(openHeadPoints({ at: to, angleRad: angle, weightIn, lengthIn }), false)!, undashed: true };
   }
   const pts = solidHeadPoints({ at: to, angleRad: angle, sizeIn: size });
@@ -117,14 +112,16 @@ export function shapePrintPaths(shape: Shape): PrintPath[] {
   if (drawsCloud(shape) && !isWords(shape)) return cloudPrintPaths(shape);
   if (geom.kind === "line" || geom.kind === "arrow") {
     const heads = geom.kind === "arrow" ? geom.heads : null;
-    const inset = (end: "a" | "b", on: boolean, style: HeadStyle = "solid"): number => (on ? bodyInsetIn(style, weight, headSize(headFrom(geom, end), geom[end], weight), distance(headFrom(geom, end), geom[end])) : 0);
-    const drawn = runShortOfEnd(runShortOfEnd(lineRun(geom), inset("b", heads?.end === true, heads?.endStyle)).reverse(), inset("a", heads?.start === true, heads?.startStyle)).reverse();
+    const run = lineRun(geom);
+    const lengthIn = runLengthIn(run);
+    const inset = (on: boolean, style: HeadStyle = "solid"): number => (on ? bodyInsetIn(style, weight, headSizeIn({ weightIn: weight, zoom: PRINT_ZOOM, lengthIn }), lengthIn) : 0);
+    const drawn = runShortOfEnd(runShortOfEnd(run, inset(heads?.end === true, heads?.endStyle)).reverse(), inset(heads?.start === true, heads?.startStyle)).reverse();
     out.push(polyPath(drawn, false));
     if (heads?.end) {
-      out.push(headPath(headFrom(geom, "b"), geom.b, weight, heads.endStyle));
+      out.push(headPath(headFrom(geom, "b"), geom.b, weight, heads.endStyle, lengthIn));
     }
     if (heads?.start) {
-      out.push(headPath(headFrom(geom, "a"), geom.a, weight, heads.startStyle));
+      out.push(headPath(headFrom(geom, "a"), geom.a, weight, heads.startStyle, lengthIn));
     }
   } else if (geom.kind === "matchline") {
     // The line only; its labels name a Sheet, so print-match-lines.ts sets them with the Project in hand.

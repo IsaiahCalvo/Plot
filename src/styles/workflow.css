@@ -469,7 +469,8 @@ body.is-renumbering .kit-rotate {
 .dialog-backdrop .dialog label.p-check.fr-row {
   align-items: flex-start;
   min-height: 36px;
-  padding: var(--sp-1) var(--sp-25);
+  /* One line sits in the middle of its row, as in the lists beside it. */
+  padding: calc((36px - var(--lh-sm)) / 2) var(--sp-25);
   color: var(--ink-body);
   line-height: var(--lh-sm);
 }

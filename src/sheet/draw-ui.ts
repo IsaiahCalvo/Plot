@@ -31,7 +31,7 @@ import { cloudDeltaSvg } from "../document/cloud-delta.ts";
 import { PLAN_CASING_IN, planNeedsCasing } from "../document/underlay-display.ts";
 import { axisFromEdge, lockToAxis, sheetAxisDeg } from "../document/trace.ts";
 import { rectangleTurnOf, turnedRectangleCorners } from "../document/draw.ts";
-import { inkShape, type InkShape } from "../document/ink-shape.ts";
+import { dragInkShape, inkMark, inkMarkGeom, inkShape, type InkShape } from "../document/ink-shape.ts";
 import { edgeSnap, warmEdgeField } from "./trace-edge-cache.ts";
 
 
@@ -53,6 +53,7 @@ import {
   solidHeadPoints,
   type DragOutTool,
 } from "../document/drawing-geometry.ts";
+import { runLengthIn } from "../document/dimension-format.ts";
 import { frameMiddle, isTurnedRectangle, shapeBox, shapeFrame, type Arrowheads, type Box, type HeadStyle } from "../document/shapes.ts";
 import { PX_PER_IN } from "./camera.ts";
 import { isEditingText } from "./text-edit.ts";
@@ -185,9 +186,10 @@ export type DrawCommit =
   | { readonly type: "drawWalls"; readonly points: readonly Point[]; readonly closed: boolean; readonly thicknessIn: number | null }
   | { readonly type: "drawArrow"; readonly a: Point; readonly b: Point; readonly stroke: StrokeStyle; readonly heads: Arrowheads }
   | { readonly type: "drawPolyline"; readonly points: readonly Point[]; readonly stroke: StrokeStyle; readonly bulges?: readonly number[] }
-  | { readonly type: "drawPolygon"; readonly points: readonly Point[]; readonly stroke: StrokeStyle; readonly traceAxisDeg?: number }
-  | { readonly type: "drawRectangle"; readonly a: Point; readonly b: Point; readonly stroke: StrokeStyle; readonly turnDeg?: number }
-  | { readonly type: "drawCircle"; readonly construction: CircleConstruction; readonly points: readonly Point[]; readonly stroke: StrokeStyle }
+  | { readonly type: "drawPolygon"; readonly points: readonly Point[]; readonly stroke: StrokeStyle; readonly traceAxisDeg?: number; readonly sketched?: true }
+  /** `sketched`: a held Pen stroke (ink-shape.ts), so it takes no Fill or cloud border from the shape's own tool. */
+  | { readonly type: "drawRectangle"; readonly a: Point; readonly b: Point; readonly stroke: StrokeStyle; readonly turnDeg?: number; readonly sketched?: true }
+  | { readonly type: "drawCircle"; readonly construction: CircleConstruction; readonly points: readonly Point[]; readonly stroke: StrokeStyle; readonly turnDeg?: number; readonly sketched?: true }
   | { readonly type: "drawArc"; readonly construction: ArcConstruction; readonly points: readonly Point[]; readonly stroke: StrokeStyle }
   | { readonly type: "drawPen"; readonly points: readonly Point[]; readonly stroke: StrokeStyle; readonly pen?: "pro" | "calligraphy"; readonly widths?: readonly number[] }
   | { readonly type: "drawFreehand"; readonly points: readonly Point[]; readonly stroke: StrokeStyle }
@@ -220,8 +222,10 @@ type DrawSession = {
   traceAxisDeg?: number | null;
   /** A first click that snapped Tangent: the start slides on that Circle (draw-tangent.ts). */
   tangentStart?: DeferredTangent | null;
-  /** Pen to shape (ink-shape.ts): the clean shape a Pen stroke became when the pointer held still. */
+  /** Hold to shape (ink-shape.ts): the clean shape a Pen stroke became, as it is now. */
   inkShape?: InkShape | null;
+  /** That shape as it was read, and where the Pen was then: a drag after sizes and turns it from here. */
+  inkHeld?: { readonly shape: InkShape; readonly grab: Point } | null;
   /** A Polyline's bulge per placed point, for the segment leaving it (polyline-arcs.ts); the last is 0 until the next point. */
   bulges?: number[];
 };
@@ -851,30 +855,24 @@ function strokeAttrs(stroke: StrokeStyle, px: number, zoom: number, inkVar = fal
 }
 
 /**
- * Spec 4.6. The head is `max(3 x weight, 8 screen px)`, never longer than the
- * line itself, and it is centered on the endpoint rather than tipped at it.
+ * Spec 4.6. The head is `max(3 x weight, 8 screen px)`, held to its share of the
+ * whole line, and it is centered on the endpoint rather than tipped at it.
  */
-function headSizeFor(from: Point, to: Point, weightIn: number, zoom: number): number {
-  const lengthIn = Math.hypot(to.xIn - from.xIn, to.yIn - from.yIn);
-  return headSizeIn({ weightIn, zoom, lengthIn });
-}
-
-function arrowHead(from: Point, to: Point, weightIn: number, px: number, color: string, zoom: number, style: HeadStyle = "solid"): string {
+function arrowHead(from: Point, to: Point, weightIn: number, px: number, color: string, zoom: number, style: HeadStyle = "solid", lengthIn = distance(from, to)): string {
   const angle = Math.atan2(to.yIn - from.yIn, to.xIn - from.xIn);
   if (isGridHead(style)) {
-    const ink = gridHeadInk(style, { at: to, angleRad: angle, weightIn, lengthIn: Math.hypot(to.xIn - from.xIn, to.yIn - from.yIn) });
+    const ink = gridHeadInk(style, { at: to, angleRad: angle, weightIn, lengthIn });
     const line = `stroke="${escapeAttr(color)}" stroke-width="${Math.max(weightIn * px, screenFloor(zoom, 1))}"`;
     if (ink.kind === "circle") return `<circle class="shape-head" cx="${ink.center.xIn * px}" cy="${ink.center.yIn * px}" r="${ink.r * px}" fill="none" ${line} />`;
     return `<path class="shape-head" d="${pathFromPoints(ink.points, px, ink.closed)}" ${ink.fill ? `fill="${escapeAttr(color)}"` : `fill="none" ${line}`} />`;
   }
-  const size = headSizeFor(from, to, weightIn, zoom);
+  const size = headSizeIn({ weightIn, zoom, lengthIn });
   if (style === "openCircle") {
     const width = Math.max(weightIn * px, screenFloor(zoom, 1));
     return `<circle class="shape-head" cx="${to.xIn * px}" cy="${to.yIn * px}" r="${(size / 2) * px}" fill="none" stroke="${escapeAttr(color)}" stroke-width="${width}" />`;
   }
   if (style === "vShape") {
     const width = Math.max(weightIn * px, screenFloor(zoom, 1));
-    const lengthIn = Math.hypot(to.xIn - from.xIn, to.yIn - from.yIn);
     const d = pathFromPoints(openHeadPoints({ at: to, angleRad: angle, weightIn, lengthIn }), px, false);
     return `<path class="shape-head" d="${d}" fill="none" stroke="${escapeAttr(color)}" stroke-width="${width}" stroke-linecap="round" stroke-linejoin="round" />`;
   }
@@ -934,18 +932,19 @@ export function svgForShape(shape: Shape, px: number, selected: boolean, zoom = 
       geom.kind === "arrow" ? geom.heads : { start: false, end: false };
     // The shaft stops short of a head, so the head reads as an end and not as a
     // triangle with a line through it. Spec 4.6.
-    const inset = (end: "a" | "b", on: boolean, style?: HeadStyle): number =>
-      on ? bodyInsetIn(style ?? "solid", shape.stroke.weightIn, headSizeFor(headFrom(geom, end), geom[end], shape.stroke.weightIn, INK_ZOOM), distance(headFrom(geom, end), geom[end])) : 0;
-    const drawn = runShortOfEnd(runShortOfEnd(pts, inset("b", headed.end, headed.endStyle)).reverse(), inset("a", headed.start, headed.startStyle)).reverse();
+    const lengthIn = runLengthIn(pts);
+    const inset = (on: boolean, style?: HeadStyle): number =>
+      on ? bodyInsetIn(style ?? "solid", shape.stroke.weightIn, headSizeIn({ weightIn: shape.stroke.weightIn, zoom: INK_ZOOM, lengthIn }), lengthIn) : 0;
+    const drawn = runShortOfEnd(runShortOfEnd(pts, inset(headed.end, headed.endStyle)).reverse(), inset(headed.start, headed.startStyle)).reverse();
     const lettered = geom.kind === "line" ? letterLayoutOf(shape) : null;
     visible = lettered ? letteredSvg(lettered, attrs, shape.stroke.color, px) : `<path ${attrs} d="${pathFromPoints(drawn, px, false)}" />`;
     extras = `<path ${hit} d="${pathFromPoints(pts, px, false)}" />`;
     if (geom.kind === "arrow") {
       if (geom.heads.end) {
-        extras += arrowHead(headFrom(geom, "b"), geom.b, shape.stroke.weightIn, px, shape.stroke.color, INK_ZOOM, geom.heads.endStyle);
+        extras += arrowHead(headFrom(geom, "b"), geom.b, shape.stroke.weightIn, px, shape.stroke.color, INK_ZOOM, geom.heads.endStyle, lengthIn);
       }
       if (geom.heads.start) {
-        extras += arrowHead(headFrom(geom, "a"), geom.a, shape.stroke.weightIn, px, shape.stroke.color, INK_ZOOM, geom.heads.startStyle);
+        extras += arrowHead(headFrom(geom, "a"), geom.a, shape.stroke.weightIn, px, shape.stroke.color, INK_ZOOM, geom.heads.startStyle, lengthIn);
       }
     }
   } else if (geom.kind === "polyline" && geom.region === "hatch") {
@@ -1606,7 +1605,7 @@ export function paintDrawOverlay(overlay: SVGSVGElement, sheet: Sheet, live: Dra
             ? splinePreview(pts)
           : live.tool === "pen" || live.tool === "highlighter"
             ? live.inkShape
-              ? inkShapeGeom(live.inkShape)
+              ? inkMarkGeom(inkMark(live.inkShape), headsFor("arrow"))
               : { kind: "pen", ...inkedStroke(live.tool, pts, stroke, zoom) }
             : live.tool === "freehand"
               ? { kind: "polyline", points: pts, closed: false }
@@ -2488,14 +2487,14 @@ export function appendStreamPoint(point: InkSample): void {
   if (!session || (session.tool !== "pen" && session.tool !== "highlighter" && session.tool !== "freehand" && !(session.tool === "pathway" && pathwayDraft.shape === "freehand"))) {
     return;
   }
-  const last = session.points[session.points.length - 1];
-  if (last && samePoint(last, point, 0.02)) {
+  // Dragging on after the stroke became a shape sizes and turns it.
+  if (session.inkHeld) {
+    session.inkShape = dragInkShape(session.inkHeld.shape, session.inkHeld.grab, point);
     session.cursor = point;
     return;
   }
-  // Drawing on after the stroke became a shape: it is ink again (a hand's tremble is not a move).
-  if (session.inkShape && last && !samePoint(last, point, INK_SHAPE_LET_GO_IN)) session.inkShape = null;
-  if (session.inkShape) {
+  const last = session.points[session.points.length - 1];
+  if (last && samePoint(last, point, 0.02)) {
     session.cursor = point;
     return;
   }
@@ -2503,29 +2502,17 @@ export function appendStreamPoint(point: InkSample): void {
   session.cursor = point;
 }
 
-/** How far the pointer moves, after a Pen stroke became a shape, before it is ink again. */
-const INK_SHAPE_LET_GO_IN = 0.08;
-/** How long the Pen holds still before its stroke becomes the shape it looks like (GoodNotes and Procreate wait about half a second). */
-export const INK_SHAPE_HOLD_MS = 550;
-
 /**
- * Pen to shape (ink-shape.ts): the pointer held still at the end of a Pen
- * stroke, so a stroke that reads as a line, box or circle becomes that shape.
- * True when it did, so the desk draws it again.
+ * Hold to shape (ink-shape.ts): the Pen rested, so a stroke that reads as a
+ * shape becomes it. True when it did, so the desk draws it again.
  */
-export function holdPenStroke(): boolean {
+export function holdPenStroke(zoom: number): boolean {
   if (!session || (session.tool !== "pen" && session.tool !== "highlighter") || session.inkShape || session.points.length < 2) return false;
-  const shape = inkShape(session.points);
+  const shape = inkShape(session.points, zoom);
   if (!shape) return false;
   session.inkShape = shape;
+  session.inkHeld = { shape, grab: session.cursor ?? session.points[session.points.length - 1]! };
   return true;
-}
-
-/** The shape a held Pen stroke shows as while the pointer is still down. */
-function inkShapeGeom(shape: InkShape): ShapeGeom {
-  if (shape.kind === "line") return { kind: "line", a: shape.a, b: shape.b, mid: null };
-  if (shape.kind === "circle") return { kind: "circle", cx: shape.center.xIn, cy: shape.center.yIn, r: shape.r, construction: "radius" };
-  return shape.turnDeg ? { kind: "polyline", points: turnedRectangleCorners(shape.a, shape.b, shape.turnDeg), closed: true } : { kind: "rectangle", a: shape.a, b: shape.b };
 }
 
 /** A Highlighter stroke over the plan's own words, as the clean band over them (word-highlight.ts); null when it isn't. */
@@ -2535,11 +2522,16 @@ function planWordBand(sheetId: string, points: readonly Point[]): WordBand | nul
   return words && words.length > 0 ? wordHighlight(points, words) : null;
 }
 
-/** The held Pen stroke kept as the Line, Rectangle or Circle it became, in the Pen's own stroke. */
+/** The held Pen stroke kept as the Annotation it became, in the Pen's own stroke. */
 function inkShapeCommit(shape: InkShape, stroke: StrokeStyle): DrawCommit {
-  if (shape.kind === "line") return { type: "drawLine", a: shape.a, b: shape.b, stroke };
-  if (shape.kind === "circle") return { type: "drawCircle", construction: "radius", points: [shape.center, { xIn: shape.center.xIn + shape.r, yIn: shape.center.yIn }], stroke };
-  return { type: "drawRectangle", a: shape.a, b: shape.b, stroke, ...(shape.turnDeg ? { turnDeg: shape.turnDeg } : {}) };
+  const mark = inkMark(shape);
+  if (mark.kind === "line") return { type: "drawLine", a: mark.a, b: mark.b, stroke };
+  if (mark.kind === "arrow") return { type: "drawArrow", a: mark.a, b: mark.b, stroke, heads: headsFor("arrow") };
+  if (mark.kind === "polygon") return { type: "drawPolygon", points: mark.points, stroke, sketched: true };
+  if (mark.kind === "circle") return { type: "drawCircle", construction: "radius", points: [mark.center, mark.rim], stroke, sketched: true };
+  const turn = mark.turnDeg ? { turnDeg: mark.turnDeg } : {};
+  if (mark.kind === "ellipse") return { type: "drawCircle", construction: "box", points: [mark.a, mark.b], stroke, ...turn, sketched: true };
+  return { type: "drawRectangle", a: mark.a, b: mark.b, stroke, ...turn, sketched: true };
 }
 
 export { geomSegments, DEFAULT_WEIGHT_IN };

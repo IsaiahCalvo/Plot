@@ -25,6 +25,8 @@ export type WalkSent = {
 export type PagePlace = { readonly building?: string; readonly wing?: string; readonly floor?: string };
 /** A drawn mark as the walk last sent it, and as it then stood here: each a short print (walk-marks.ts). */
 export type MarkSent = { readonly sent: string; readonly here: string };
+/** A page's plan as the walk last sent it, and as it then stood here: each a short print (walk-plans.ts). `here` is blank when Plot can't tell. */
+export type PlanSent = { readonly sent: string; readonly here: string };
 export type WalkRecord = {
   /** The walk's id (`job.suiteJobId`); blank on a job from before Plot kept this. */
   readonly id: string;
@@ -42,6 +44,8 @@ export type WalkRecord = {
   readonly closets?: Readonly<Record<string, string>>;
   /** Each drawn mark it brought (KAL-1055), by the walk's own id for it. A mark from before Plot kept this has none. */
   readonly marks?: Readonly<Record<string, MarkSent>>;
+  /** The plan of each page it brought (KAL-1055), by `Sheet.suitePage`. */
+  readonly plans?: Readonly<Record<string, PlanSent>>;
 };
 
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null && !Array.isArray(value);
@@ -63,6 +67,7 @@ export function parseWalks(raw: unknown, sheets: readonly Sheet[], devices: read
     ...(Array.isArray(one.leftOut) ? { leftOut: one.leftOut.filter((name): name is string => typeof name === "string") } : {}),
     ...(isRecord(one.closets) ? { closets: Object.fromEntries(Object.entries(one.closets).filter((entry): entry is [string, string] => typeof entry[1] === "string")) } : {}),
     ...(isRecord(one.marks) ? { marks: Object.fromEntries(Object.entries(one.marks).filter((entry): entry is [string, MarkSent] => isRecord(entry[1]) && typeof entry[1].sent === "string" && typeof entry[1].here === "string").map(([id, { sent, here }]) => [id, { sent, here }])) } : {}),
+    ...(isRecord(one.plans) ? { plans: Object.fromEntries(Object.entries(one.plans).filter((entry): entry is [string, PlanSent] => isRecord(entry[1]) && typeof entry[1].sent === "string" && typeof entry[1].here === "string").map(([id, { sent, here }]) => [id, { sent, here }])) } : {}),
   }));
   return out.length > 0 ? out : undefined;
 }
@@ -88,7 +93,7 @@ export function walkIdsOf(document: PlotDocument): { readonly walkIds?: readonly
 export function withWalk(walks: readonly WalkRecord[] | undefined, next: WalkRecord): readonly WalkRecord[] {
   const list = walks ?? [];
   const before = list.find((one) => one.id === next.id);
-  const merged = { ...next, pages: { ...before?.pages, ...next.pages }, devices: { ...before?.devices, ...next.devices }, ...(before?.places || next.places ? { places: { ...before?.places, ...next.places } } : {}), ...(before?.closets || next.closets ? { closets: { ...before?.closets, ...next.closets } } : {}), ...(before?.marks || next.marks ? { marks: { ...before?.marks, ...next.marks } } : {}) };
+  const merged = { ...next, pages: { ...before?.pages, ...next.pages }, devices: { ...before?.devices, ...next.devices }, ...(before?.places || next.places ? { places: { ...before?.places, ...next.places } } : {}), ...(before?.closets || next.closets ? { closets: { ...before?.closets, ...next.closets } } : {}), ...(before?.marks || next.marks ? { marks: { ...before?.marks, ...next.marks } } : {}), ...(before?.plans || next.plans ? { plans: { ...before?.plans, ...next.plans } } : {}) };
   return before ? list.map((one) => (one === before ? merged : one)) : [...list, merged];
 }
 
@@ -98,7 +103,7 @@ export function walkNotes(document: PlotDocument): string {
 }
 
 /** What this job knows of a walk. Ids are the suite's own, so what another record says of one holds for this walk too. */
-export function walkMemory(document: PlotDocument, id: string): { readonly record: WalkRecord | undefined; readonly pages: ReadonlyMap<string, string>; readonly places: ReadonlyMap<string, PagePlace>; readonly devices: ReadonlyMap<string, WalkSent>; readonly closets: ReadonlyMap<string, string>; readonly marks: ReadonlyMap<string, MarkSent> } {
+export function walkMemory(document: PlotDocument, id: string): { readonly record: WalkRecord | undefined; readonly pages: ReadonlyMap<string, string>; readonly places: ReadonlyMap<string, PagePlace>; readonly devices: ReadonlyMap<string, WalkSent>; readonly closets: ReadonlyMap<string, string>; readonly marks: ReadonlyMap<string, MarkSent>; readonly plans: ReadonlyMap<string, PlanSent> } {
   const walks = document.walks ?? [];
   const record = id ? walks.find((one) => one.id === id) : undefined;
   const ordered = [...walks.filter((one) => one !== record), ...(record ? [record] : [])];
@@ -109,5 +114,6 @@ export function walkMemory(document: PlotDocument, id: string): { readonly recor
     devices: new Map(ordered.flatMap((one) => Object.entries(one.devices))),
     closets: new Map(ordered.flatMap((one) => Object.entries(one.closets ?? {}))),
     marks: new Map(ordered.flatMap((one) => Object.entries(one.marks ?? {}))),
+    plans: new Map(ordered.flatMap((one) => Object.entries(one.plans ?? {}))),
   };
 }

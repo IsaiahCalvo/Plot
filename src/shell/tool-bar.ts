@@ -38,7 +38,7 @@ type Entry =
 type Group = { id: FlyoutName; title: string; faces: readonly Entry[]; menu: readonly Entry[] };
 
 const t = (tool: DeskTool): Entry => ({ kind: "tool", tool });
-const floorPlan: Entry = { kind: "file", label: "Import plan or data", icon: "sPages" };
+const floorPlan: Entry = { kind: "file", label: "Import plan or data", icon: "importIn" };
 const picture: Entry = { kind: "verb", label: "Image", icon: "image", attrs: "data-place-picture" };
 const block: Entry = { kind: "verb", label: "Block", icon: "block", get key() { return keyText("panel-stencil"); }, attrs: "data-focus-stencil" };
 const notesFrame: Entry = { kind: "verb", label: "Keynotes frame", icon: "notes", key: "N", attrs: `data-forward="[data-add-notes]"` };
@@ -85,7 +85,7 @@ function menuRowHtml(entry: Entry, armed: DeskTool): string {
     // the same markup on a plan Sheet and on a schedule, so a Sheet switch keeps
     // its 480 nodes instead of building them again (8 ms a switch, 2026-10-21).
     return `<label class="menu-item" role="menuitem">${icon(entry.icon)}<span>Import plan or data…</span><input type="file" class="sr-file" data-underlay-file accept="${FILE_ACCEPT}" /></label>
-      <button type="button" class="menu-item" role="menuitem" data-microsoft-import="import">${icon(entry.icon)}<span>${importMicrosoftLabel}</span></button>`;
+      <button type="button" class="menu-item" role="menuitem" data-microsoft-import="import">${icon("cloudDownload")}<span>${importMicrosoftLabel}</span></button>`;
   }
   return `<button type="button" class="menu-item" role="menuitem" data-face ${entry.attrs}>${icon(entry.icon)}<span>${entry.label}</span>${entry.key ? `<kbd>${typedHint(entry.key)}</kbd>` : ""}</button>`;
 }

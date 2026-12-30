@@ -1,0 +1,147 @@
+import { decodePDFRawStream, PDFArray, PDFDict, PDFName, PDFNumber, PDFRawStream, PDFRef, PDFStream, type PDFDocument, type PDFObject } from "pdf-lib";
+import type { PlotAction, PlotDocument } from "./model.ts";
+import { loadBroughtPdf } from "./pdf-unlock.ts";
+import { sameDrawingSource } from "./plan-space.ts";
+import { allSheets, drawingNumber, type Sheet } from "./sheet.ts";
+import { turnLikeOld } from "./turn-plan.ts";
+import { sameUnderlayShape } from "./underlay-carry.ts";
+import { decodeUnderlayBytes, type PlaceUnderlayInput, type Underlay } from "./underlay.ts";
+import type { PlanSent } from "./walk-record.ts";
+import type { WalkChange } from "./walk-resend.ts";
+
+/**
+ * A walk whose plan got a new version (Walkthru's "Upload new version") and comes again (KAL-1055). Plot kept the old
+ * plan and said there was nothing to add. Now the new one goes on the Sheet by a tick, in the old one's place, so every
+ * Block stays on its spot. It starts ticked when the plan here is still the one the walk brought.
+ */
+
+/** A short print of these bytes or letters. */
+function printOf(length: number, at: (i: number) => number): string {
+  let a = 0xdeadbeef, b = 0x41c6ce57;
+  for (let i = 0; i < length; i += 1) {
+    const one = at(i);
+    a = Math.imul(a ^ one, 2654435761);
+    b = Math.imul(b ^ one, 1597334677);
+  }
+  return `${length.toString(36)}.${(a >>> 0).toString(36)}.${(b >>> 0).toString(36)}`;
+}
+const bytesPrint = (bytes: Uint8Array): string => printOf(bytes.length, (i) => bytes[i]!);
+const wordsPrint = (words: string): string => printOf(words.length, (i) => words.charCodeAt(i));
+
+/** The plan as it stands on the Sheet: its file, its page, and the turn the designer gave it. */
+const herePrint = ({ source }: Underlay): string => `${wordsPrint(source.bytesBase64)}.${source.page}`;
+
+/** What says nothing of the drawing: who holds it, notes about it, and how its bytes are packed. */
+const NOT_DRAWN = new Set(["/Parent", "/P", "/Metadata", "/PieceInfo", "/LastModified", "/StructParent", "/StructParents", "/Length", "/Filter", "/DecodeParms"]);
+
+/** A walk's pages are often pages of one file: it is opened, and each picture or font in it read, once. */
+const opened = new WeakMap<Uint8Array, Promise<PDFDocument | undefined>>();
+const streams = new WeakMap<PDFStream, string>();
+
+/** What a page draws, in a few letters, however its file was saved and however the page is turned. Its comments and form answers don't count. */
+export async function planPrint(bytes: Uint8Array, index: number): Promise<string | undefined> {
+  if (!opened.has(bytes)) opened.set(bytes, loadBroughtPdf(bytes).catch(() => undefined));
+  const doc = await opened.get(bytes);
+  if (!doc || index < 0 || index >= doc.getPageCount()) return undefined;
+  const known = new Map<PDFRef, string>();
+  const unpacked = (stream: PDFStream): Uint8Array => {
+    if (stream instanceof PDFRawStream && stream.dict.lookup(PDFName.of("Subtype")) !== PDFName.of("Image")) {
+      try { return decodePDFRawStream(stream).decode(); } catch { /* Packed in a way pdf-lib can't open: as it is. */ }
+    }
+    return stream.getContents();
+  };
+  const drawn = (stream: PDFStream): string => {
+    if (!streams.has(stream)) streams.set(stream, bytesPrint(unpacked(stream)));
+    return streams.get(stream)!;
+  };
+  const say = (object: PDFObject | undefined): string => {
+    if (!object) return "";
+    if (object instanceof PDFRef) {
+      const had = known.get(object);
+      if (had !== undefined) return had;
+      known.set(object, "loop");
+      const words = say(doc.context.lookup(object));
+      const short = words.length > 200 ? wordsPrint(words) : words;
+      known.set(object, short);
+      return short;
+    }
+    if (object instanceof PDFStream) return `stream(${say(object.dict)}${drawn(object)})`;
+    if (object instanceof PDFDict) return `<${object.entries().map(([key, value]) => [key.toString(), value] as const).filter(([key]) => !NOT_DRAWN.has(key)).sort(([one], [two]) => (one < two ? -1 : 1)).map(([key, value]) => `${key} ${say(value)}`).join(" ")}>`;
+    if (object instanceof PDFArray) return `[${object.asArray().map(say).join(" ")}]`;
+    if (object instanceof PDFNumber) return String(Math.round(object.asNumber() * 1e4) / 1e4);
+    return object.toString();
+  };
+  const page = doc.getPage(index);
+  const contents = page.node.Contents();
+  const parts = contents instanceof PDFArray ? contents.asArray().map((one) => doc.context.lookup(one)) : [contents];
+  const box = ({ x, y, width, height }: { x: number; y: number; width: number; height: number }) => [x, y, width, height].map((n) => Math.round(n * 100) / 100).join(",");
+  return wordsPrint([
+    box(page.getMediaBox()), box(page.getCropBox()), say(page.node.Resources()),
+    ...parts.flatMap((one) => (one instanceof PDFStream ? [drawn(one)] : [])),
+  ].join("|"));
+}
+
+type Seen = { readonly key: string; readonly sent: string; readonly was: PlanSent | undefined; readonly changed: boolean; taken: boolean };
+
+export class WalkPlans {
+  readonly changes: WalkChange[] = [];
+  readonly #seen: Seen[] = [];
+  readonly #was: ReadonlyMap<string, PlanSent>;
+  readonly #older: boolean;
+  readonly #ticks: Readonly<Record<string, boolean>>;
+
+  constructor(input: { readonly was: ReadonlyMap<string, PlanSent>; readonly older: boolean; readonly ticks: Readonly<Record<string, boolean>> }) {
+    this.#was = input.was;
+    this.#older = input.older;
+    this.#ticks = input.ticks;
+  }
+
+  /** A page of the walk that is new here, or comes back. */
+  async added(key: string, file: Uint8Array, index: number): Promise<void> {
+    const sent = await planPrint(file, index);
+    if (sent) this.#seen.push({ key, sent, was: undefined, changed: false, taken: true });
+  }
+
+  /**
+   * A page this job has on `sheet`: the steps that put its new version there, when it has one and it is ticked. `read`
+   * is the page as Plot places one.
+   */
+  async again(document: PlotDocument, sheet: Sheet, key: string, file: Uint8Array, index: number, read: () => Promise<PlaceUnderlayInput | undefined>): Promise<PlotAction[]> {
+    const here = sheet.viewport.underlay;
+    const sent = here && await planPrint(file, index);
+    if (!here || !sent) return [];
+    const was = this.#was.get(key);
+    // A job from before Plot kept this: the plan here is the walk's own, or it is not.
+    const last = was?.sent ?? (here.source.kind === "pdf" ? await planPrint(decodeUnderlayBytes(here.source.bytesBase64), here.source.page - 1) : undefined);
+    const seen: Seen = { key, sent, was, changed: last !== sent, taken: !was && last === sent };
+    this.#seen.push(seen);
+    if (!seen.changed) return [];
+    const next = await read();
+    if (!next) return [];
+    const placed = await turnLikeOld(here, next);
+    const size = { width: placed.sourceWidth, height: placed.sourceHeight };
+    const fits = sameUnderlayShape(here.source, size);
+    const why = this.#older ? "This file is older than the last one."
+      : !was?.here ? "Plot can't tell if you changed this here."
+      : herePrint(here) !== was.here ? "You changed this plan here."
+      : !fits ? "The new page has another shape, so check where the Blocks sit after."
+      : undefined;
+    const id = `plan:${key}`;
+    const ticked = this.#ticks[id] ?? !why;
+    this.changes.push({ id, kind: "plan", tag: drawingNumber(sheet.id), words: `New version of the plan on ${drawingNumber(sheet.id)}`, ticked, ...(why ? { why } : {}) });
+    if (!ticked) return [];
+    seen.taken = true;
+    // The other half of a floor shown on two Sheets is the same page: it gets the new version too.
+    return allSheets(document).filter((one) => one.id === sheet.id || (!one.suitePage && one.viewport.underlay && sameDrawingSource(one.viewport.underlay.source, here.source)))
+      .map((one): PlotAction => ({ type: "placeUnderlay", sheetId: one.id, ...placed, ...(fits ? { keepBox: true } : { keepScale: true }) }));
+  }
+
+  /** What to keep of the plans for the next time, from the job as the import leaves it. */
+  record(sheetOf: (key: string) => Sheet | undefined): Readonly<Record<string, PlanSent>> {
+    return Object.fromEntries(this.#seen.flatMap(({ key, sent, was, changed, taken }): [string, PlanSent][] => {
+      if (was && (this.#older || !changed)) return [];
+      const plan = sheetOf(key)?.viewport.underlay;
+      return [[key, { sent, here: taken && plan ? herePrint(plan) : was?.here ?? "" }]];
+    }));
+  }
+}

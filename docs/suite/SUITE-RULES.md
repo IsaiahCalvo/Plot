@@ -96,6 +96,12 @@ and it works everywhere", as Google, Microsoft and Adobe do it.
   byte. A new address is added to `SUITE_APP_HOSTS` there and to
   `scripts/supabase-auth-settings.mjs`.
 - The page wears no app's accent: its main button is ink on the shared greys.
+- **The address a person sees is Kal Voe's** (owner 2026-12-30, KAL-1059). A
+  sign-in with Google or Microsoft, and every link in an account email, starts
+  on `accounts.kalvoe.com/auth/v1/…`, which answers for the sign-in server
+  (Survey `functions/_lib/accountsAuth.js`). On a phone or in a browser open
+  `kalvoeSignInStart(url)`, never the `supabase.co` address. A desktop window
+  has no address bar and goes direct.
 - Never build a second sign-in form, account table or account list.
 
 ## Standing rules
@@ -664,6 +670,38 @@ carries it byte for byte.
 - A box that fits its words has nowhere to move them, so the card dims the
   other two rows. A pick is one undo step and never changes the box's size.
 - The screen, the typing box, the print and the exported PDF agree.
+
+### Arrowheads
+
+Owner, 2026-12-30 (KAL-1060): the head stays in proportion to the line as the
+line is resized.
+
+- A head takes its size from the line's thickness, and never takes more than
+  3/8 of the line's length. A short arrow has a small head that grows as you
+  pull the line out, then holds. Two heads leave a quarter of the line between
+  them. It is the same for every kind of end.
+- The length is the whole line, along its bends. A callout uses the leg its
+  head sits on.
+- There is no separate head size setting. Line thickness sets it.
+- A picker's small sample shows the head at full size.
+- The screen, the hover outline, the print and the exported PDF agree.
+- The number is `HEAD_LENGTH_SHARE`: Survey `src/utils/lineRenderHelpers.js`
+  (the source), Walkthru's copy of that file, Plot
+  `src/document/drawing-geometry.ts`.
+
+### Hold to shape
+
+Draw with the Pen or Highlighter, keep holding for 450ms, and the sketch turns
+into a clean shape (KAL-1062). Keep holding and drag to size and turn it.
+
+- One reader for all three apps, from Survey: `src/utils/shapeReader.js` (what
+  the sketch is), `holdToShape.js` (when the pen rests) and
+  `heldShapeAdjust.js` (the drag after). Plain geometry, a few KB, works
+  offline. Walkthru and Plot carry them byte for byte.
+- It reads a line, an arrow, a box, an oval, a triangle, a diamond and figures
+  of five and six sides, at any turn. What it can't read stays ink.
+- A change to the reader keeps the scores in Survey's
+  `tests/shapeReader.test.mjs`: real strokes by 160 people.
 
 ### Icons come from one file
 

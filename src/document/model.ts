@@ -48,7 +48,7 @@ import { applySheetAction, lowestFreeSheetId, nextFreeSheetId, type SheetAction 
 import { applyManageSheetAction, placeUnplacedDeviceOn, type ManageAction } from "./manage-actions.ts";
 import { SYSTEM_DIAGRAM_SECTION, SYSTEM_DIAGRAM_TITLE, withSystemDiagram } from "./system-diagram.ts";
 import { isRiserSystem, systemRiserOf, withSystemRiser } from "./systems/risers.ts";
-import { carryUnderlayScale } from "./underlay-carry.ts";
+import { carryUnderlayScale, inOldBox } from "./underlay-carry.ts";
 import { relinkDimensions } from "./dimension-links.ts";
 import { reglueLines } from "./line-glue.ts";
 import { movePlanContents, planCanMove, scalePlanContents } from "./move-plan.ts";
@@ -985,7 +985,7 @@ export type PlotAction =
   /** Draw a Wipeout: a Rectangle from `a` to `b`, or a closed outline through `points`. */
   | { readonly type: "drawWipeout"; readonly sheetId: string; readonly a?: DrawPoint; readonly b?: DrawPoint; readonly points?: readonly DrawPoint[]; readonly color: string; readonly id?: string }
   | { readonly type: "drawRectangle"; readonly sheetId: string; readonly a: DrawPoint; readonly b: DrawPoint; readonly stroke?: Partial<StrokeStyle>; readonly border?: "cloud"; readonly fillStyle?: FillStyle; readonly turnDeg?: number }
-  | { readonly type: "drawCircle"; readonly sheetId: string; readonly construction: CircleConstruction; readonly points: readonly DrawPoint[]; readonly stroke?: Partial<StrokeStyle>; readonly border?: "cloud"; readonly fillStyle?: FillStyle }
+  | { readonly type: "drawCircle"; readonly sheetId: string; readonly construction: CircleConstruction; readonly points: readonly DrawPoint[]; readonly stroke?: Partial<StrokeStyle>; readonly border?: "cloud"; readonly fillStyle?: FillStyle; readonly turnDeg?: number }
   | { readonly type: "drawArc"; readonly sheetId: string; readonly construction: ArcConstruction; readonly points: readonly DrawPoint[]; readonly stroke?: Partial<StrokeStyle> }
   | { readonly type: "bendShape"; readonly sheetId: string; readonly shapeId: string; readonly mid: DrawPoint | null; readonly zoom?: number }
   | { readonly type: "moveShapes"; readonly sheetId: string; readonly shapeIds: readonly string[]; readonly dxIn: number; readonly dyIn: number; readonly pathwayIds?: readonly string[]; /** A Callout moved by its words: its tips and bends stay where they point (Survey). */ readonly holdTips?: true }
@@ -1507,6 +1507,9 @@ function placeUnderlayOn(input: {
     });
   } catch (error) {
     throw new PlotDocumentError(error instanceof Error ? error.message : "Plot can't place the Underlay");
+  }
+  if (old && input.source.keepBox) {
+    return updateSheet(input.document, input.sheetId, { ...current, viewport: { ...current.viewport, underlay: inOldBox(old, underlay) } }, input.now);
   }
   // A plan with no scale placed again at its printed scale (same page, now with placeAt): the scale he said yes to
   // wins over keeping the old fit, and everything drawn on the plan rides to where the page lands. It used to keep

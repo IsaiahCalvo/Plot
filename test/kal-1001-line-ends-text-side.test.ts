@@ -28,11 +28,10 @@ describe("line endings, as Survey has them (KAL-1001)", () => {
     expect(HEAD_GRID.map((head) => head.label)).toEqual(["None", "Slash", "Square", "Open arrow", "Reverse open arrow", "Circle", "Closed arrow", "Reverse closed arrow", "Diamond", "Butt"]);
   });
 
-  it("opens on End with five, holds the one in use, and opens to all ten", () => {
+  it("opens on End and shows each of the ten heads once", () => {
     const ends = { start: "none", end: "diamond" } as const;
-    expect(tiles(endsBodyHtml(ends))).toEqual(["none", "slash", "square", "vShape", "diamond"]);
-    expect(endsPress(button({ lineEndsMore: "" }))).toBe("view");
-    expect(tiles(endsBodyHtml(ends))).toHaveLength(15);
+    expect(tiles(endsBodyHtml(ends))).toEqual(HEAD_GRID.map((head) => head.value));
+    expect(endsBodyHtml(ends)).toMatch(/is-on" data-line-end="diamond"/);
     expect(endsPress(button({ lineEnd: "butt" }))).toEqual({ end: "butt" });
     expect(endsPress(button({ lineEndSide: "start" }))).toBe("view");
     expect(endsPress(button({ lineEnd: "slash" }))).toEqual({ start: "slash" });
