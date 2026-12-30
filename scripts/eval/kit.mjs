@@ -71,7 +71,7 @@ export async function bench(siteDir) {
       const got = page.waitForEvent("download", { timeout: 90_000 });
       got.catch(() => {});
       await page.locator("#head-menu-share .menu-item", { hasText: label }).first().click();
-      const go = page.locator("[role=dialog]:visible button", { hasText: /^(Export|Download)/ });
+      const go = page.locator("[role=dialog]:visible button", { hasText: /^(Export|Download|Save file)/ });
       if (await go.last().waitFor({ timeout: 1500 }).then(() => true, () => false)) await go.last().click();
       return got;
     };
