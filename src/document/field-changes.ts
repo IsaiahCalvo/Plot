@@ -21,6 +21,7 @@ import { sameMarkDeletedHere } from "./field-mark-memory.ts";
 import { type LookedMarkup, markKind, markLook, measureShapes, restyled } from "./walk-mark-look.ts";
 import { closetKeyOf, gearClosetName, modelClosetText, type WallFieldHost } from "./wall-fields/closets.ts";
 import { distinctWalkSuiteId, shownSpot, walkPageKey } from "./walk-page.ts";
+import { walkMemory, type WalkSent } from "./walk-record.ts";
 
 /**
  * Field changes back from Survey (KAL-619, suite spec: "Plot owns each device's Tag and spot. Field changes come back
@@ -500,6 +501,12 @@ export function fieldSummaryLine(suggestions: number, notes: readonly string[]):
     : `Nothing here can go into this job. ${notes.length === 1 ? "The item below is" : `The ${notes.length} items below are`} left out.`;
 }
 
+/** Whether the walk has a device where it last had it: on the same page, within what counts as one spot there. */
+function sameWalkSpot(last: WalkSent, item: InItem, page: InPage | undefined): boolean {
+  if (!page || last.page !== walkPageKey(page) || last.x === undefined || last.y === undefined || !isFraction(item.position)) return false;
+  return Math.hypot((item.position.x - last.x) * (page.widthPt || 612), (item.position.y - last.y) * (page.heightPt || 792)) <= SAME_SPOT_PT;
+}
+
 /**
  * What the field changed, as numbered suggestions. Nothing is written. `turns` is each Walkthru page's /Rotate by
  * page id (walkPageTurns), so a walk's spots read as its import placed them; a page left out is 0.
@@ -530,6 +537,9 @@ export function fieldSuggestions(
   const deviceOf = new Map<string, Device>();
   const sheetById = new Map(sheets.map((one) => [one.id, one]));
   const places = new Map<string, string[]>();
+  // A walk tells all it holds each time. What it says as it did last time is no news: the job may differ because the
+  // designer or a field crew changed it since.
+  const walkSent: ReadonlyMap<string, WalkSent> = pkg.sourceApp === "walkthru" ? walkMemory(document, clean(pkg.job?.suiteJobId)).devices : new Map();
   for (const item of pkg.items ?? []) {
     const page = pages.get(clean(item.pageId));
     const where = page ? onSheet(sheets, page, pkg.sourceApp, turns) : undefined;
@@ -616,14 +626,15 @@ export function fieldSuggestions(
     }
     if (!device) continue;
     if (suiteId && !deviceOf.has(suiteId)) deviceOf.set(suiteId, device);
-    moveOf(device, where, item, push, notes, walkthru, pkg.sourceApp, document.printPaper === "ansiB" ? CANVAS_TO_11X17 : 1, options.acrossPages === true, pageName(pages.get(clean(item.pageId)), clean(item.pageId)));
-    if (newTag && newTag !== device.name) push({ kind: "tag", deviceId: device.id, newTag, tag: device.name, words: `Retag ${device.name} as ${newTag}` });
+    const last = walkSent.get(suiteId)?.page === undefined ? undefined : walkSent.get(suiteId);
+    if (!last || !sameWalkSpot(last, item, page)) moveOf(device, where, item, push, notes, walkthru, pkg.sourceApp, document.printPaper === "ansiB" ? CANVAS_TO_11X17 : 1, options.acrossPages === true, pageName(pages.get(clean(item.pageId)), clean(item.pageId)));
+    if (newTag && newTag !== device.name && newTag !== last?.tag) push({ kind: "tag", deviceId: device.id, newTag, tag: device.name, words: `Retag ${device.name} as ${newTag}` });
     if (pkg.sourceApp === "survey" || pkg.sourceApp === "walkthru") {
-      const { structured, newDescription } = surveyEvidence(item, device);
+      const { structured, newDescription } = surveyEvidence(last ? { ...item, was: { notes: last.note ?? "", answers: {} } } : item, device);
       // A suggestion only when the field changed what the Device says: its Description or its checklist. Words that
       // come back as Plot sent them are no change (KAL-958).
       const checklistOf = (evidence?: FieldEvidence) => JSON.stringify([evidence?.checklist ?? null, evidence?.checklistSummary ?? null, evidence?.checklistAnswers ?? null]);
-      const sent = Boolean(clean(item.description) || evidenceNotes(item.notes) || item.checklist || clean(item.checklistSummary) || parseChecklistAnswers(item.checklistAnswers) || item.was);
+      const sent = Boolean(clean(item.description) || evidenceNotes(item.notes) || item.checklist || clean(item.checklistSummary) || parseChecklistAnswers(item.checklistAnswers) || item.was || last?.note);
       if (sent && (newDescription !== (device.description ?? "") || checklistOf(structured) !== checklistOf(device.fieldEvidence))) {
         push({ kind: "description", deviceId: device.id, newDescription, evidence: structured, tag: device.name,
           words: `${device.name}'s field notes and description: "${device.description || "blank"}" to "${newDescription}"` });
@@ -640,7 +651,7 @@ export function fieldSuggestions(
     // A panel in a closet prints its closet, whatever its own Location says. Once taken, the field's room isn't offered
     // again at each send, and the row says why the sheets still name the closet.
     const closet = gearClosetName(document as unknown as WallFieldHost, device);
-    if (newLocation && newLocation !== was && !(closet && newLocation === clean(deviceField(device, "location")))) {
+    if (newLocation && newLocation !== was && newLocation !== last?.location && !(closet && newLocation === clean(deviceField(device, "location")))) {
       const stays = closet && !closetNamed(document, newLocation) ? `. The sheets name its closet, ${closet}, until you move it to another closet` : "";
       push({ kind: "location", deviceId: device.id, newLocation, tag: device.name, words: `${device.name}'s Location: "${was || "blank"}" to "${newLocation}"${stays}` });
     }

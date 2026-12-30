@@ -63,6 +63,32 @@ describe("a walk sent again lists what it changed (KAL-1005)", () => {
     expect((await planWalkImport(document, await walkOf({ nodes }))).actions).toEqual([]);
   });
 
+  it("keeps the lines a crew or the designer added when the walk's note changes too (KAL-1055)", async () => {
+    let before = await started();
+    const wrote = (id: string, value: string) => { before = applyAction({ document: before, action: { type: "editScheduleField", deviceId: device(before, id).id, field: "description", value } }); };
+    wrote("c1", "Over the desk\nCrew: needs a lift.");
+    wrote("c2", "Low");
+    const nodes = edit(edit(first, "c1", { notes: ["Over the desk", "Paint it white"] }), "c2", { notes: ["Mid"] });
+    const plan = await planWalkImport(before, await walkOf({ nodes }));
+    // Both changed c2's one line, so that one is for the designer to look at.
+    expect(rows(plan)).toEqual([["note:c1", true], ["note:c2", false]]);
+    const { document } = await landed(before, await walkOf({ nodes }));
+    expect(device(document, "c1").description).toBe("Over the desk\nCrew: needs a lift.\nPaint it white");
+    expect(device(document, "c2").description).toBe("Low");
+  });
+
+  it("Import field changes offers what the walk changed, not what the job changed since (KAL-1055)", async () => {
+    let before = await started();
+    const c1 = device(before, "c1");
+    before = applyAction({ document: before, action: { type: "editScheduleField", deviceId: c1.id, field: "location", value: "Reception" } });
+    before = applyAction({ document: before, action: { type: "editScheduleField", deviceId: c1.id, field: "tag", value: "MINE" } });
+    before = applyAction({ document: before, action: { type: "moveDevices", sheetId: at(before, "c1").sheetId, deviceIds: [c1.id], dxIn: 1, dyIn: 0 } });
+    const offered = async (nodes: KitNode[]) => fieldSuggestions(before, readFieldPackage(await walkBytes({ nodes }))).suggestions.map((one) => one.kind);
+    expect(await offered(first)).toEqual([]);
+    expect(await offered(edit(first, "c1", { location: "Main lobby" }))).toEqual(["location"]);
+    expect(await offered(edit(first, "c1", { tag: "LOBBY", x: 0.25 }))).toEqual(["move", "tag"]);
+  });
+
   it("shows what the designer changed here since, not ticked, and takes it when it is ticked", async () => {
     let before = await started();
     const c1 = device(before, "c1");
