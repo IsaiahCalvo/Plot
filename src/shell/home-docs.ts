@@ -209,9 +209,9 @@ export function docMenuHtml(plot: LandingPlot, input: Pick<DocRowInput, "suite" 
     readable ? row("sCopy", "Copy", `data-home-clip-copy="${path}"`) : "",
     row("sPaste", "Paste", `data-home-clip-paste="${path}"`, clip.held() ? "" : "Copy a document first"),
     row("sTag", (plot.labels ?? []).length ? "Edit labels…" : "Add label…", `data-home-labels="${esc(markKey(plot))}"`),
-    readable ? row("sDownload", "Download", `data-home-download="${path}"`) : "",
+    readable ? row("sDownload", "Export PDF", `data-home-download="${path}"`) : "",
     readable ? (["survey", "walkthru"] as const).map((target) => row(target === "survey" ? "sendSurvey" : "sendWalkthru", `Send to ${target === "survey" ? "Survey" : "Walkthru"}`, `data-home-send="${target}" data-path="${path}"`)).join("") : "",
-    input.suite && readable ? row("sShare", "Share", `data-suite-share="${path}"`) : "",
+    input.suite && readable ? row("sShare", "Invite people or copy link…", `data-suite-share="${path}"`) : "",
     readable && facts.edit ? row("sMoveTo", "Move to project…", `data-home-move="${path}"`, locked("move")) : "",
     readable ? row("sMoveTo", "Copy to project…", `data-home-copy="${path}"`) : "",
     readable && facts.locking ? row(facts.lock ? "sLockOpen" : "sLock", facts.lock ? "Unlock document" : "Lock document", `data-home-lock="${path}"`, facts.locking === "own" ? "" : NOT_YOURS_TO_LOCK) : "",
@@ -350,10 +350,10 @@ export function docPreviewHtml(plot: LandingPlot, input: Pick<DocRowInput, "suit
   const readable = !plot.damage && (!plot.remote || plot.remote.available);
   const team = plot.share?.suite?.projectId && !plot.damage && input.suite ? teamHtml(plot.share.suite.projectId) : "";
   const share = input.suite && readable
-    ? `<button type="button" class="home-icon-btn home-preview-share" data-suite-share="${esc(plot.path)}" aria-label="${shared ? `Shared in ${esc(shared)}. Change sharing` : "Share"}" data-tip="Share" data-tip-side="top">${icon("sShare", 16)}</button>`
+    ? `<button type="button" class="home-icon-btn home-preview-share" data-suite-share="${esc(plot.path)}" aria-label="${shared ? `Shared in ${esc(shared)}. Change sharing` : "Invite people or copy link"}" data-tip="Invite people or copy link" data-tip-side="top">${icon("sShare", 16)}</button>`
     : "";
   const download = readable
-    ? `<button type="button" class="home-icon-btn home-preview-share home-preview-download" data-home-download="${esc(plot.path)}" aria-label="Download" data-tip="Download" data-tip-side="top">${icon("sDownload", 16)}</button>`
+    ? `<button type="button" class="home-icon-btn home-preview-share home-preview-download" data-home-download="${esc(plot.path)}" aria-label="Export PDF" data-tip="Export PDF" data-tip-side="top">${icon("sDownload", 16)}</button>`
     : "";
   return `
         <aside class="home-preview" data-home-preview aria-label="${esc(name)}">
@@ -460,12 +460,12 @@ export function bulkPaneHtml(plots: readonly LandingPlot[], input: { canDelete: 
           <ul class="home-bulk-names">${names}</ul>
           <div class="home-bulk-fill"></div>
           <div class="home-bulk-actions">
-            ${row("data-home-bulk-download", "sDownload", "Download")}
+            ${row("data-home-bulk-download", "sDownload", "Export PDFs")}
             ${row("data-home-bulk-move", "sMoveTo", "Move to project…", false, lockedReason(plots, "move") ?? "")}
             ${row("data-home-bulk-copy", "sMoveTo", "Copy to project…")}
             ${row("data-home-bulk-duplicate", "sDuplicate", "Duplicate")}
             ${row("data-home-bulk-labels", "sTag", "Add labels…")}
-            ${input.canShare ? row("data-home-bulk-share", "sShare", "Share", false, "Plot shares one document at a time") : ""}
+            ${input.canShare ? row("data-home-bulk-share", "sShare", "Invite people or copy link…", false, "Plot shares one document at a time") : ""}
             ${input.canDelete ? row("data-home-bulk-archive", "sTrash", "Delete", true, lockedReason(plots, "delete") ?? "") : ""}
           </div>
         </aside>`;
@@ -479,8 +479,8 @@ export function bulkMenuHtml(plots: readonly LandingPlot[], input: { canDelete: 
   return `<div class="home-menu home-bulk-menu" role="menu" aria-label="${count} documents selected" hidden><span class="home-menu-glide" aria-hidden="true"><span class="home-menu-glide-bar"></span></span>${[
     row("data-home-bulk-duplicate", "sDuplicate", "Duplicate"),
     row("data-home-bulk-labels", "sTag", "Add labels…"),
-    row("data-home-bulk-download", "sDownload", "Download"),
-    input.canShare ? `<button type="button" role="menuitem" class="home-menu-item" aria-disabled="true" data-tip="Plot shares one document at a time">${icon("sShare", 14)}<span>Share</span></button>` : "",
+    row("data-home-bulk-download", "sDownload", "Export PDFs"),
+    input.canShare ? `<button type="button" role="menuitem" class="home-menu-item" aria-disabled="true" data-tip="Plot shares one document at a time">${icon("sShare", 14)}<span>Invite people or copy link…</span></button>` : "",
     row("data-home-bulk-move", "sMoveTo", "Move to project…", false, lockedReason(plots, "move") ?? ""),
     row("data-home-bulk-copy", "sMoveTo", "Copy to project…"),
     input.canDelete ? `<div class="home-menu-sep" role="separator"></div>${row("data-home-bulk-archive", "sTrash", `Delete ${count} documents`, true, lockedReason(plots, "delete") ?? "")}` : "",
