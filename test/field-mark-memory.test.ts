@@ -170,3 +170,27 @@ describe("a red line on its way back to the field (KAL-1055)", async () => {
     expect((out.annotations as readonly { readonly style?: { readonly width?: number } }[]).find((mark) => mark.style)!.style!.width).toBeCloseTo(3, 2);
   });
 });
+
+describe("a mark the crew changed, taken here and changed here again (KAL-1055)", async () => {
+  const start = (await landed(createProject({ name: "Again" }), await walkOf({ nodes: [{ id: "c1", tag: "C1", x: 0.2, y: 0.3 }] }))).document;
+  const at = "2026-12-30T12:00:00.000Z";
+  const crews = { ...line, color: "#00aa00", print: "crews-look" };
+  const sent = (document: PlotDocument) => kvjobPackage(document, allSheets(document).map((sheet) => ({ title: `${drawingNumber(sheet.id)} Plan`, widthPt: 1224, heightPt: 792 })), at).annotations.filter((one: any) => one.shape === "line") as any[];
+  const first = take(start, from(start, [line]));
+
+  it("tells Survey which look it took, and still does after the designer's own change and a save", () => {
+    expect(sent(first)[0].taken).toBeUndefined();
+    const id = page(first).shapes[0]!.id;
+    const taken = take(first, from(first, [{ ...crews, id }], { exportedAt: at }));
+    expect(page(taken).shapes[0]!.stroke.color).toBe("#00aa00");
+    expect(sent(taken)[0].taken).toEqual({ said: "crews-look", at });
+    const moved = parsePlot(serializePlot(applyAction({ document: taken, action: { type: "moveShapes", sheetId: page(taken).id, shapeIds: [id], dxIn: 1, dyIn: 0 } })));
+    expect(sent(moved)[0]).toMatchObject({ changedHere: true, taken: { said: "crews-look", at } });
+  });
+
+  it("tells it for a mark the crew drew too, and not when the file doesn't say its look or its time", () => {
+    expect(sent(take(start, from(start, [crews], { exportedAt: at })))[0].taken).toEqual({ said: "crews-look", at });
+    expect(sent(take(start, from(start, [crews])))[0].taken).toBeUndefined();
+    expect(sent(take(start, from(start, [line], { exportedAt: at })))[0].taken).toBeUndefined();
+  });
+});

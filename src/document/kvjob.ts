@@ -9,7 +9,7 @@ import { withLockedCopies, withSheets } from "./recipes/page-state.ts";
 import { decodeUnderlayBytes, pageAsItCame } from "./underlay.ts";
 import { floorAreaAt } from "./floor-areas.ts";
 import { floorLabel } from "./floor-label.ts";
-import { markChangedHere } from "./field-mark-memory.ts";
+import { markChangedHere, markTaken } from "./field-mark-memory.ts";
 import { sharedFloor } from "./walk-places.ts";
 import type { PlotDocument } from "./model.ts";
 import { copyPageKeepingLayers } from "./pdf-plan-layers.ts";
@@ -77,7 +77,7 @@ export type KvjobItem = FieldEvidence & {
   readonly mediaIds: readonly string[];
   readonly source: { readonly app: "plot"; readonly nativeId: string; readonly version: 1 };
 };
-export type KvjobAnnotation = (Omit<KvjobMarkup, "shape"> & Pick<LookedMarkup, "shape" | "style" | "rings" | "box" | "link" | "note" | "subject" | "groupId" | "locked"> & { readonly changedHere?: true }) | { readonly tag: string; readonly typeName: string; readonly pageId: string; readonly position: { readonly x: number; readonly y: number }; readonly source: { readonly app: "plot"; readonly nativeId: string } };
+export type KvjobAnnotation = (Omit<KvjobMarkup, "shape"> & Pick<LookedMarkup, "shape" | "style" | "rings" | "box" | "link" | "note" | "subject" | "groupId" | "locked" | "taken"> & { readonly changedHere?: true }) | { readonly tag: string; readonly typeName: string; readonly pageId: string; readonly position: { readonly x: number; readonly y: number }; readonly source: { readonly app: "plot"; readonly nativeId: string } };
 export type KvjobLibraryEntry = { readonly entryId: string; readonly kind: "category" | "categoryType"; readonly name: string; readonly parentEntryId?: string; readonly scope: "mine" };
 type KvjobMedia = Omit<JobAttachment, "bytesBase64"> & { readonly suiteId: string };
 export type KvjobPackage = {
@@ -230,6 +230,8 @@ export function kvjobPackage(document: PlotDocument, printed: readonly { readonl
         ...(groupOf.has(shape.id) ? { groupId: groupOf.get(shape.id)! } : {}), ...(shape.locked ? { locked: true } : {}),
         // Survey keeps its own drawing of a red line until this says the designer changed it.
         ...(markChangedHere(sheet, shape) ? { changedHere: true } : {}),
+        // And which look of the field's was taken here, so what the designer changed after that is the newer one there.
+        ...(markTaken(sheet, shape.id) ? { taken: markTaken(sheet, shape.id) } : {}),
         text: geometry.text, color: words?.ink ?? shape.stroke.color, ...(look ? { style: { ...look, ...(linked ? { link: linkStyleOf(shape) } : {}), ...(bend ? { midpoint: onPaper([bend])[0]! } : {}) } } : {}),
         ...(holes.length ? { rings: [geometry.points, ...holes].map(onPaper) } : {}),
         ...(look?.fontSize && words ? { box: onPaper([words.origin, { xIn: words.origin.xIn + words.widthIn, yIn: words.origin.yIn }, { xIn: words.origin.xIn + words.widthIn, yIn: words.origin.yIn + words.heightIn }, { xIn: words.origin.xIn, yIn: words.origin.yIn + words.heightIn }]) } : {}),
