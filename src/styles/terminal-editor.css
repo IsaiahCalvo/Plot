@@ -728,8 +728,7 @@
 
 /* Hit outlines and drag lines stay one screen weight at any zoom. */
 .te-hits rect,
-.te-drag-wire,
-.te-drop {
+.te-drag-wire {
   vector-effect: non-scaling-stroke;
 }
 
@@ -750,8 +749,16 @@
   stroke: var(--warn);
 }
 
-.te-drag-wire,
-.te-drop {
+.te-drag-wire {
+  stroke: var(--accent);
+  stroke-width: 2px;
+  pointer-events: none;
+}
+
+/* The terminal in hand goes with the pointer; the place it will take is the lit one under it. */
+.te-hits rect.te-held {
+  fill: var(--accent);
+  fill-opacity: 0.2;
   stroke: var(--accent);
   stroke-width: 2px;
   pointer-events: none;

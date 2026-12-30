@@ -38,8 +38,8 @@ export type EditorState = {
   specsAi: SpecsAi | null;
   /** The Specs field whose value was just saved. The next repaint shows it as saved. */
   sent?: HTMLInputElement | null;
-  /** Where the caret goes after the next repaint: a row and column, or a key. */
-  focus: { row: number; col: string } | { key: string } | null;
+  /** Where the caret goes after the next repaint: a row and column, or a key. A drop by hand shows no keyboard ring there. */
+  focus: (({ row: number; col: string } | { key: string }) & { byHand?: boolean }) | null;
 };
 
 let state: EditorState | null = null;
@@ -139,7 +139,7 @@ function restore(root: HTMLElement, focus: EditorState["focus"]): void {
   }
   // Already there (the window changed in place): focusing it again only forced a layout.
   if (el && el === document.activeElement) return;
-  el?.focus({ preventScroll: false });
+  el?.focus((focus.byHand ? { focusVisible: false } : {}) as FocusOptions);
   if (el instanceof HTMLInputElement && !opening) el.select();
 }
 

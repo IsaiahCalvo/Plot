@@ -93,6 +93,39 @@ const filmed = async (page, rows, act, least = 1) => {
   const { jumps, moved } = await film;
   return moved < least ? "nothing moved" : jumps.slice(0, 2).join(", ");
 };
+/** Drags the first of `rows` past the third by `grip` and films the drop: no row may turn back on its way, or cover the ground in one frame. */
+async function dropped(page, rows, grip, side = "y") {
+  const spots = () => page.evaluate(([s, side]) => [...document.querySelectorAll(s)].filter((e) => e.checkVisibility()).map((e) => { const r = e.getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2, side === "y" ? r.height : r.width]; }), [rows, side]);
+  const [first, , third] = await spots();
+  if (!third) return "fewer than three rows";
+  const from = await page.evaluate(([s, grip]) => { const e = [...document.querySelectorAll(s)].find((one) => one.checkVisibility()), r = (grip ? e.querySelector(grip) : e).getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; }, [rows, grip]);
+  const by = side === "y" ? [0, third[1] - first[1] + 3] : [third[0] - first[0] + 6, 0];
+  await page.mouse.move(...from);
+  await page.mouse.down();
+  for (let i = 1; i <= 12; i += 1) { await page.mouse.move(from[0] + (by[0] * i) / 12, from[1] + (by[1] * i) / 12); await sleep(16); }
+  await sleep(400);
+  const film = page.evaluate(([s, side]) => new Promise((done) => {
+    const frames = [], start = performance.now(), line = new MessageChannel();
+    line.port1.onmessage = () => {
+      frames.push([...document.querySelectorAll(s)].filter((e) => e.checkVisibility()).map((e) => [`${e.querySelector("input")?.value ?? ""} ${e.innerText.trim()}`.replace(/\s+/g, " ").slice(0, 30), Math.round(e.getBoundingClientRect()[side])]));
+      if (performance.now() - start < 900) requestAnimationFrame(() => line.port2.postMessage(0)); else done(frames);
+    };
+    requestAnimationFrame(() => line.port2.postMessage(0));
+  }), [rows, side]);
+  await sleep(60);
+  await page.mouse.up();
+  const frames = await film, wrong = [];
+  if (process.env.LOG) console.log(rows, JSON.stringify(frames.filter((f, i) => i === 0 || JSON.stringify(f) !== JSON.stringify(frames[i - 1])).map((f) => f.slice(0, 5))));
+  for (const [name] of frames[0]) {
+    const at = frames.map((f) => f.find(([n]) => n === name)?.[1]).filter((v) => v !== undefined);
+    const end = at.at(-1);
+    let back = 0;
+    for (let i = 1; i < at.length; i += 1) back = Math.max(back, Math.abs(at[i] - end) - Math.abs(at[i - 1] - end));
+    if (back > 4) wrong.push(`${name} went back ${back} px`);
+  }
+  if (JSON.stringify(frames[0].map(([n]) => n)) === JSON.stringify(frames.at(-1).map(([n]) => n))) wrong.push("the order is the same");
+  return wrong.slice(0, 2).join(", ");
+}
 const item = (page, words) => page.locator("[role=menuitem]:visible", { hasText: words }).first();
 
 export async function snap(bench, check) {
@@ -155,6 +188,32 @@ export async function snap(bench, check) {
       await sleep(900);
       say("Issue, Page range", await filmed(page, parts, () => page.locator(`${open} label:has([name=print-scope]) span`).nth(1).click()));
       return share(3, wrong);
+    }),
+    check("snap", "A dropped row, tab or terminal goes to its new place and never back to the old one first", async () => {
+      const wrong = [];
+      const say = (name, what) => { if (what) wrong.push(`${name}: ${what}`); };
+      const lists = [
+        ["Pages", async (w) => { await panel(w, "Pages")(); return ["[data-sheet-row]"]; }],
+        ["Layers", async (w) => { await panel(w, "Layers")(); return [".layer-row[data-layer-id]"]; }],
+        ...[["Legend rows", "[data-front-legend-row]", "[data-legend-grip]"], ["Abbreviations", "[data-abbr-code]", "[data-abbr-grip]"]].map(([name, rows, grip]) => [name, async (w) => {
+          await w.page.locator("[data-sheet-tab]", { hasText: "A02" }).first().click();
+          await sleep(900);
+          await w.page.locator("button:visible", { hasText: name }).first().click();
+          await sleep(700);
+          return [rows, grip];
+        }]),
+        ["Page tabs", async () => ["[data-sheet-tab]", "", "x"]],
+        ["Wiring window", async (w) => {
+          await panel(w, "Blocks and Typicals")();
+          await w.page.locator("button.stencil-tab:visible", { hasText: "Typicals" }).first().click();
+          await w.page.locator("[data-ty-open]:visible").first().click();
+          await w.page.locator("[data-ty-terminals]:visible").first().click();
+          await sleep(700);
+          return ["[data-terminal-editor] tr[data-te-row]", "[data-te-grip]"];
+        }],
+      ];
+      await Promise.all(lists.map(async ([name, go]) => { const w = await job(); say(name, await dropped(w.page, ...(await go(w)))); }));
+      return share(lists.length, wrong);
     }),
   ]);
 }

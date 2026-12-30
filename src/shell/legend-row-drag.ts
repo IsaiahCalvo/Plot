@@ -193,6 +193,34 @@ export function cancelRowDrag(): boolean {
   return true;
 }
 
+/** Whether the list still stands as it did at the pickup. */
+function inOrder(d: Drag, list: Element | null): boolean {
+  const now = [...(list?.querySelectorAll(`:scope > ${d.kind.row}`) ?? [])];
+  return now[d.from] === d.row;
+}
+
+/** A step that is refused, or whose paint never comes: the rows go home after this. */
+const LATEST_MS = 600;
+
+/**
+ * Run `then` as soon as the list is drawn in its new order, before the browser shows it. A Layer's step
+ * draws the plan first and the panel up to a tenth of a second later: the rows, let go at once, stood in
+ * their old places until then, a flash back (KAL-1016).
+ */
+function whenMoved(moved: () => boolean, then: () => void): void {
+  if (moved()) return queueMicrotask(then);
+  const end = (): void => {
+    watch.disconnect();
+    window.clearTimeout(latest);
+    then();
+  };
+  const watch = new MutationObserver(() => {
+    if (moved()) end();
+  });
+  watch.observe(document.body, { childList: true, subtree: true, attributes: true });
+  const latest = window.setTimeout(end, LATEST_MS);
+}
+
 function settle(d: Drag, drop: boolean): void {
   drag = null;
   if (d.frame) cancelAnimationFrame(d.frame);
@@ -219,8 +247,10 @@ function settle(d: Drag, drop: boolean): void {
     if (!keep) return clear();
     // The step lands while every row still shows where it settled, so the
     // paint reads those places and nothing jumps home and slides back.
+    const key = d.kind.key(d.row);
+    const list = d.row.parentElement;
     d.kind.move(d.rows, d.from, d.to);
-    queueMicrotask(clear);
+    whenMoved(() => !d.row.isConnected || d.kind.key(d.row) !== key || !inOrder(d, list), clear);
   };
   window.setTimeout(done, SLIDE_MS);
 }
