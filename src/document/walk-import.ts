@@ -17,7 +17,7 @@ import { largestFittingScale, printedScaleLabel } from "./printed-scale.ts";
 import { pageFraction } from "./kvjob.ts";
 import { ARCH_D_HEIGHT_IN, ARCH_D_WIDTH_IN } from "./pdf-write.ts";
 import { allSheets, drawingNumber, offCanvas, TITLE_STRIP_DEPTH_IN, VIEWPORT_LEFT_IN, VIEWPORT_MARGIN_IN, viewportBoxInches, type Sheet } from "./sheet.ts";
-import { encodeUnderlayBytes, type Underlay } from "./underlay.ts";
+import { encodeUnderlayBytes, type PlaceUnderlayInput, type Underlay } from "./underlay.ts";
 import { walkMemory, type PagePlace, type WalkRecord } from "./walk-record.ts";
 import { collectMedia, mediaWords, newMedia, walkPhoto, type WalkMedia } from "./walk-media.ts";
 import { markDeletedHere } from "./field-mark-memory.ts";
@@ -29,6 +29,7 @@ import type { PlanMeasure } from "./underlay-display.ts";
 import { copyPageKeepingLayers } from "./pdf-plan-layers.ts";
 import { closetNamesClear, closetsWords, isClosetItem, placeWalkClosets, type WalkClosetIn, type WalkClosetNode } from "./walk-closets.ts";
 import { WalkMarks } from "./walk-marks.ts";
+import { WalkPlans } from "./walk-plans.ts";
 import { walkTypicals, type WalkTypicalRow, type WalkTypicals } from "./walk-typicals.ts";
 import type { TypicalsLibrary } from "./typicals-library.ts";
 
@@ -347,6 +348,12 @@ function walkPlaceAt(document: PlotDocument, sheet: Sheet, read: { readonly widt
   return { native, target, label: scaleLabelOnPaper(target, paper) };
 }
 
+/** A page of the file as an Underlay. */
+const planOf = (page: WalkPage, index: number, read: { readonly bytes: Uint8Array; readonly width: number; readonly height: number }): PlaceUnderlayInput => ({
+  fileName: fileName(page, clean(page.pageId) || `Page ${index + 1}`), mimeType: "application/pdf", bytesBase64: encodeUnderlayBytes(read.bytes),
+  page: 1, pageCount: 1, sourceWidth: read.width, sourceHeight: read.height, measured: false,
+});
+
 /** The Drawing Scale a Plot page had, with the drawing as big in the Viewport as a fit makes it: the size it had there. */
 function plotPlaceAt(document: PlotDocument, sheet: Sheet, read: { readonly width: number; readonly height: number }, page: WalkPage): { native: number; target: number; label: string } | null {
   const native = page.plan?.inPerRealIn;
@@ -396,8 +403,10 @@ export async function planWalkImport(document: PlotDocument, sent: WalkFile, pic
   // What this walk sent before, when it is Walkthru's and this job has had it.
   const fromWalkthru = walk.pkg.sourceApp === "walkthru";
   const walkId = clean(walk.pkg.job?.suiteJobId);
-  const memory: Memory = fromWalkthru ? walkMemory(document, walkId) : { record: undefined, pages: new Map(), places: new Map(), devices: new Map(), closets: new Map(), marks: new Map() };
+  const memory: Memory = fromWalkthru ? walkMemory(document, walkId) : { record: undefined, pages: new Map(), places: new Map(), devices: new Map(), closets: new Map(), marks: new Map(), plans: new Map() };
   const ticks = options.ticks ?? {};
+  const older = Boolean(memory.record?.sentAt && clean(walk.pkg.exportedAt) && clean(walk.pkg.exportedAt) < memory.record.sentAt);
+  const plans = fromWalkthru ? new WalkPlans({ was: memory.plans, older, ticks }) : undefined;
   const keyOfPage = new Map<string, string>();
   const placeOfKey = new Map<string, PagePlace>();
   const deletedPages = new Map<string, { readonly id: string; readonly words: string }>();
@@ -418,7 +427,7 @@ export async function planWalkImport(document: PlotDocument, sent: WalkFile, pic
     const app = walk.pkg.sourceApp === "plot" ? `plot:${clean(walk.pkg.job?.suiteJobId)}` : walk.pkg.sourceApp;
     const key = walkPageKey(page, app);
     const own = page.ownSheet ? allSheets(draft).find((sheet) => sheet.id === page.ownSheet) : undefined;
-    const had = own ?? (key ? allSheets(draft).find((sheet) => sheet.suitePage === key) : undefined);
+    let had = own ?? (key ? allSheets(draft).find((sheet) => sheet.suitePage === key) : undefined);
     if (key && fromWalkthru) { keyOfPage.set(clean(page.pageId), key); placeOfKey.set(key, placeOf(page)); }
     if (key && !had && (memory.pages.has(key) || page.ownSheetGone)) {
       // Its Sheet was deleted here: it comes back only when the designer ticks it, and its devices with it.
@@ -435,6 +444,16 @@ export async function planWalkImport(document: PlotDocument, sent: WalkFile, pic
         printed.set(clean(page.pageId), page);
         pages.push({ page: label, sheet: drawingNumber(had.id), title: had.name, isNew: false });
         continue;
+      }
+      const file = walk.files[clean(page.file)];
+      if (plans && key && file && !own) {
+        const sheet = had;
+        const steps = await plans.again(draft, sheet, key, file, pageIndex, async () => {
+          const read = await onePagePdf(file, pageIndex, box);
+          return typeof read === "string" ? undefined : planOf(page, index, read);
+        });
+        for (const step of steps) pageStep(step);
+        if (steps.length) sheetOfPage.set(clean(page.pageId), had = allSheets(draft).find((one) => one.id === sheet.id)!);
       }
       // A Page made before Plot cut the drawing out holds the whole printed page: its spots stay as they are.
       const held = had.viewport.underlay?.source;
@@ -504,7 +523,7 @@ export async function planWalkImport(document: PlotDocument, sent: WalkFile, pic
     const given = fromWalkthru ? walkPlaceAt(document, made, read, page) : null;
     const atScale = walk.pkg.sourceApp === "plot" ? plotPlaceAt(document, made, read, page) : given ?? (!options.scaleNotes ? null : await printedPlaceAt(document, made, read, () => options.scaleNotes!(read.bytes, clean(page.pageId) || String(index))));
     if (atScale && !given && walk.pkg.sourceApp !== "plot") scaled.push(`${drawingNumber(made.id)} at ${printedScaleLabel(atScale.native)}`);
-    pageStep({ type: "placeUnderlay", sheetId: made.id, fileName: fileName(page, clean(page.pageId) || `Page ${index + 1}`), mimeType: "application/pdf", bytesBase64: encodeUnderlayBytes(read.bytes), page: 1, pageCount: 1, sourceWidth: read.width, sourceHeight: read.height, measured: false, ...(atScale ? { printed: atScale.native, placeAt: atScale } : {}) });
+    pageStep({ type: "placeUnderlay", sheetId: made.id, ...planOf(page, index, read), ...(atScale ? { printed: atScale.native, placeAt: atScale } : {}) });
     if (walk.pkg.sourceApp === "plot" && typeof page.plan?.viewCones === "boolean") pageStep({ type: "setSheetLayerHidden", sheetId: made.id, layerId: LAYER_VIEW_CONES, hidden: !page.plan.viewCones });
     const importedFloorLabel = typeof page.floor === "string" && floorWords
       && (floor === null || (/[a-z]/i.test(floorWords) && floorWords.toLowerCase() !== floorCode.toLowerCase()))
@@ -516,6 +535,7 @@ export async function planWalkImport(document: PlotDocument, sent: WalkFile, pic
       ...(clean(page.wing) ? { wing: clean(page.wing) } : {}),
       ...(importedFloorLabel ? { importedFloorLabel } : {}),
     });
+    if (plans && key && pdf) await plans.added(key, pdf, pageIndex);
     const sheet = allSheets(draft).find((one) => one.id === made.id)!;
     sheetOfPage.set(clean(page.pageId), sheet);
     pages.push({ page: label, sheet: drawingNumber(sheet.id), title: sheet.name, isNew: true });
@@ -523,7 +543,6 @@ export async function planWalkImport(document: PlotDocument, sent: WalkFile, pic
   // The devices this job has already: what the walk changed on them since it last came.
   const used = new Set<string>();
   const sentNow: ResentItem[] = fromWalkthru ? (walk.pkg.items ?? []).map((item) => ({ suiteId: distinctWalkSuiteId(clean(item.suiteId), item, used), item, page: keyOfPage.get(clean(item.pageId)) })).filter((one) => one.suiteId) : [];
-  const older = Boolean(memory.record?.sentAt && clean(walk.pkg.exportedAt) && clean(walk.pkg.exportedAt) < memory.record.sentAt);
   if (scaled.length) notes.push(`Plot read the scale printed on ${scaled.length === 1 ? "a plan" : "each of these plans"}: ${scaled.join(", ")}. Measure one known length to check it.`);
   if (older) notes.push("This file is older than the last one this job took from the walk.");
   const onDevices = resentChanges({ document: draft, pkg: walk.pkg as Parameters<typeof resentChanges>[0]["pkg"], items: sentNow, turns, sent: memory.devices, ticks, older });
@@ -535,7 +554,7 @@ export async function planWalkImport(document: PlotDocument, sent: WalkFile, pic
   });
   // After the devices' own changes, which are told by the Tags they had, and before new devices, which take the page's place.
   const onPages = placeChanges({ document: onDevices.document, pages: hadPages, sent: memory.places, short: (building) => shortBuilding(building, buildings), ticks, older });
-  const resent = { changes: [...onPages.changes, ...onDevices.changes], actions: [...onDevices.actions, ...onPages.actions], document: onPages.document };
+  const resent = { changes: [...(plans?.changes ?? []), ...onPages.changes, ...onDevices.changes], actions: [...onDevices.actions, ...onPages.actions], document: onPages.document };
   if (onPages.actions.length) for (const [pageId, sheet] of sheetOfPage) sheetOfPage.set(pageId, allSheets(resent.document).find((one) => one.id === sheet.id) ?? sheet);
   actions.push(...resent.actions);
   const deleted: Deleted = { memory, ticks, left: new Set([...deletedPages.keys()].filter((id) => !broughtBack.has(id))), back: broughtBack, rows: [] };
@@ -682,6 +701,7 @@ export async function planWalkImport(document: PlotDocument, sent: WalkFile, pic
     };
     const titles = new Map([...allSheets(work).flatMap((sheet) => (sheet.suitePage ? [[sheet.suitePage, sheet.name] as const] : [])), ...[...ownKeys].flatMap(([key]) => { const sheet = sheetOfKey(allSheets(work), key); return sheet ? [[key, sheet.name] as const] : []; })]);
     const marksNow = cameBefore.record(work, new Set([...marks.values()].flatMap((shapes) => shapes.map((shape) => shape.id))));
+    const plansNow = plans!.record((key) => sheetOfKey(allSheets(work), key));
     const record: WalkRecord = {
       id: walkId,
       ...(older ? { sentAt: memory.record!.sentAt } : clean(walk.pkg.exportedAt) ? { sentAt: clean(walk.pkg.exportedAt) } : {}),
@@ -692,6 +712,7 @@ export async function planWalkImport(document: PlotDocument, sent: WalkFile, pic
       leftOut: [...new Set([...notInJob.filter((one) => !one.blockId && one.count > 0).map((one) => one.category), ...(memory.record?.leftOut ?? []).filter((name) => !notInJob.some((one) => one.category === name))])],
       ...(Object.keys(closets.ids).length ? { closets: closets.ids } : {}),
       ...(Object.keys(marksNow).length ? { marks: marksNow } : {}),
+      ...(Object.keys(plansNow).length ? { plans: plansNow } : {}),
     };
     const action: PlotAction = { type: "keepWalk", walk: record };
     actions.push(action);
