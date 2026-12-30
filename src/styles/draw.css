@@ -1462,7 +1462,7 @@
 }
 
 /* The keyboard's placement cursor (key-place.ts): a crosshair and the armed
-   Block's figure, where Enter will drop it. Screen-sized at any zoom. */
+   Block's symbol, where Enter will drop it. Screen-sized at any zoom. */
 .key-place {
   position: fixed;
   z-index: 40;
@@ -1473,7 +1473,7 @@
   pointer-events: none;
 }
 
-.key-place .figure-svg {
+.key-place > svg {
   position: absolute;
   inset: 4px;
   width: 20px;
