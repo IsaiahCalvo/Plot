@@ -3,12 +3,21 @@ import { passwordRules, type PasswordOwner } from "../suite/auth-flow.ts";
 import type { PasswordDraft } from "../suite/password-change.ts";
 import { icon } from "./icons.ts";
 import { esc } from "./settings-rows.ts";
+import { accountsUrl, usesAccountsPage } from "../vendor/survey-feel/kalvoeAccounts.js";
 
 /**
  * "Change password (optional)" in Settings > General > Edit profile (KAL-1001 E13): Survey's block, field for
  * field. What is typed is never written into the markup; `fillPasswords` puts it back after a repaint.
  */
 export function passwordBlockHtml(input: { off: boolean; rulesOpen: boolean; draft: PasswordDraft; owner: PasswordOwner }): string {
+  // On kalvoe.com a password is typed on the one Kal Voe sign-in page and nowhere else (KAL-1057).
+  if (usesAccountsPage()) {
+    return `<hr class="settings-divider"><div class="settings-password" role="group" aria-labelledby="settings-password-title">
+      <div class="settings-password-title" id="settings-password-title">Password</div>
+      <p class="settings-field-hint">One password for Survey, Walkthru and Plot.</p>
+      <a class="settings-text-link" href="${esc(accountsUrl("password"))}">Change password</a>
+    </div>`;
+  }
   const off = input.off ? " disabled" : "";
   const field = (which: keyof PasswordDraft, label: string, auto: string, more = "", after = "") =>
     `<div class="settings-form-group"><label for="settings-password-${which}">${label}</label><input id="settings-password-${which}" type="password" data-settings-password="${which}" autocomplete="${auto}"${more}${off}>${after}</div>`;

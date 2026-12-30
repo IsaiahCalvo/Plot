@@ -12,6 +12,11 @@ export function saveOAuthIntent(storage: Storage, search: string, openPath?: str
   storage.setItem(KEY, intent.toString());
 }
 
+/** A trip to sign in is under way, or came back with nobody signed in. */
+export function hasOAuthIntent(storage: Storage): boolean {
+  return storage.getItem(KEY) !== null;
+}
+
 export function clearOAuthIntent(storage: Storage): void {
   storage.removeItem(KEY);
 }
