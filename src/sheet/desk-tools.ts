@@ -1449,8 +1449,9 @@ function askShapeTextIn(commit: DrawCommit, sheet: Sheet, onDone: (text: string)
     // A new Text box closes up to its words, so only a Callout has room to move them.
     ...(kind === "callout" ? { row: newTextRow(kind, paint) } : {}),
   };
-  setTypedCallout(commit.type === "drawCallout" ? { tip: commit.tip, origin: { xIn: box.xIn, yIn: box.yIn } } : null);
   openTextEditor({ box, seed: "", label: commit.type === "drawCallout" ? "Callout text" : "Text box text", onCommit: onDone });
+  // After the box is up: opening it shuts the last one, which forgets the last one's line.
+  setTypedCallout(commit.type === "drawCallout" ? { tip: commit.tip, origin: { xIn: box.xIn, yIn: box.yIn } } : null);
 }
 
 /** A live drag frame writes with `skip`; the release writes with `normal`. Spec 8. */

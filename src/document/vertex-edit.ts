@@ -1,4 +1,5 @@
 import { cloudRing } from "./cloud.ts";
+import { calloutFollowing } from "./callout-bend.ts";
 import type { Point } from "./geom.ts";
 import type { Sheet } from "./sheet.ts";
 import type { Cubic } from "./ink.ts";
@@ -254,7 +255,11 @@ function withPoints(geom: ShapeGeom, points: readonly Point[]): ShapeGeom {
     }
     case "callout": {
       const { knee: _old, ...rest } = geom;
-      return points.length >= 3 ? { ...rest, tip: points[0]!, knee: points[1]! } : { ...rest, tip: points[0]! };
+      if (points.length < 3) return { ...rest, tip: points[0]! };
+      const [tip, knee] = points as [Point, Point];
+      const next = { ...rest, tip, knee };
+      // Only the tip moved: a bend he never moved goes with it.
+      return geom.knee && knee.xIn === geom.knee.xIn && knee.yIn === geom.knee.yIn ? calloutFollowing(geom, next) : next;
     }
     case "curve":
       return { ...geom, cubics: curveWithJoints(geom.cubics, points) };
