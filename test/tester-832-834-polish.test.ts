@@ -86,10 +86,10 @@ describe("#755 Share's rows: one icon for one thing", () => {
     for (const email of [null, "a@example.com"]) expect(icons(shareExportItems({ available: true, email }))[0]).toEqual({ words: "Invite people or copy link…", icon: "share" });
   });
 
-  it("Home's ⋯ menu sends with the same glyph as Share's menu", () => {
+  it("Home's ⋯ menu names each app with the app's own mark, as Share's menu does (KAL-1072)", () => {
     const menu = docMenuHtml({ path: "Job/Job.plt", name: "Job" } as never, { canDelete: false, suite: { sharedIn: () => "" } as never });
-    expect(menu).toMatch(/href="#ic-sendSurvey"[^]*?Send to Survey/);
-    expect(menu).toMatch(/href="#ic-sendWalkthru"[^]*?Send to Walkthru/);
+    expect(menu).toMatch(/href="#ic-surveyApp"[^]*?Send to Survey/);
+    expect(menu).toMatch(/href="#ic-walkthruApp"[^]*?Send to Walkthru/);
     expect(menu).not.toContain('href="#ic-share"');
   });
 

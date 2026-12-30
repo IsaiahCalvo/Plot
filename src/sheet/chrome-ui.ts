@@ -136,7 +136,7 @@ export function renderFileMenuHtml(input: {
         <button type="button" class="menu-item" role="menuitem" id="save-plot" ${input.busy ? "disabled" : ""}>${icon("save")}<span>Save now</span><kbd>${keyText("save")}</kbd></button>
         <button type="button" class="menu-item" role="menuitem" data-add-sheet="B" ${input.busy ? "disabled" : ""}>${icon("plus")}<span>Add a Page</span></button>
         <button type="button" class="menu-item" role="menuitem" data-open-export aria-haspopup="dialog" ${input.busy ? "disabled" : ""}>${icon("fileDown")}<span>Export…</span></button>
-        <button type="button" class="menu-item" role="menuitem" data-microsoft-import="import" ${input.busy ? "disabled" : ""}>${icon("cloudDownload")}<span>${importMicrosoftLabel}</span></button>
+        <button type="button" class="menu-item" role="menuitem" data-microsoft-import="import" ${input.busy ? "disabled" : ""}>${icon("oneDrive")}<span>${importMicrosoftLabel}</span></button>
         <button type="button" class="menu-item" role="menuitem" data-import-field-changes ${input.busy ? "disabled" : ""}>${icon("fieldChanges")}<span>Import field changes…</span></button>
         <button type="button" class="menu-item" role="menuitem" data-import-walk ${input.busy ? "disabled" : ""}>${icon("importIn")}<span>Import job file (.kvjob)…</span></button>
         <button type="button" class="menu-item" role="menuitem" data-open-purge ${input.busy ? "disabled" : ""}>${icon("eraser")}<span>Clean up unused items…</span></button>
@@ -459,7 +459,7 @@ export const sortLabels = { name: "File", project: "Project", opened: "Last open
 function documentActionsHtml(view: LandingInput, empty: boolean): string {
   const sort = view.sort ?? "saved";
   const disabled = empty ? " disabled" : "";
-  return `<button type="button" class="p-btn home-export-list" data-export-list aria-label="Export list" data-tip="Export the list as a CSV"${disabled}>${icon("sDownload", 11)}<span>Export list</span></button>
+  return `<button type="button" class="p-btn home-export-list" data-export-list aria-label="Export list" data-tip="Export the list as a CSV"${disabled}>${icon("fileCsv", 12)}<span>Export list</span></button>
     ${showButtonHtml(phoneShowLabel({
       view: view.docsView ?? "all",
       views: DOCS_VIEWS,

@@ -13595,7 +13595,7 @@ function provideSlots(): void {
     registerCommand({
       id: `send-to-${target}`,
       label: `Send to ${name}`,
-      icon: "share",
+      icon: target === "survey" ? "surveyApp" : "walkthruApp",
       run: () => void exportProject(target),
       enabled: () => Boolean(state.document && !state.busy),
     });
@@ -13603,7 +13603,7 @@ function provideSlots(): void {
   registerCommand({
     id: "import-field-changes",
     label: "Import field changes from Survey (.kvjob)",
-    icon: "file",
+    icon: "surveyApp",
     words: "survey kvjob field changes red lines redlines as-built as built markup suggestions import back",
     run: () => void importFieldChanges(),
     enabled: () => Boolean(state.document && !state.busy),
@@ -13611,7 +13611,7 @@ function provideSlots(): void {
   registerCommand({
     id: "import-walk",
     label: "Import a walk from Walkthru (.kvjob)",
-    icon: "file",
+    icon: "walkthruApp",
     words: "walkthru walk kvjob suite import nodes devices pages sales survey site walk",
     run: () => void importWalk(),
     enabled: () => Boolean(state.document && !state.busy),
