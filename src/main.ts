@@ -1227,8 +1227,20 @@ function settledStep(document: PlotDocument): PlotDocument {
   return settled;
 }
 
-/** The pages a quick edit owes, laid out now. True when the job changed, so the caller paints. */
-function settleLatePages(): boolean {
+/**
+ * A step to show. On a plan its owed pages wait, as they do after the edit itself: laid out first, an Undo right
+ * after a few moves stood still for half a second on a slow computer. The write that follows lays them out.
+ */
+function landStep(document: PlotDocument): PlotDocument {
+  const from = lateDocs.get(document);
+  const waits = from !== undefined && !state.printPrompt && findSheet(document, state.selectedSheetId ?? "")?.kind === "plan";
+  pagesLate = waits;
+  lateFrom = waits ? from : null;
+  return waits ? document : settledStep(document);
+}
+
+/** The pages a quick edit owes, laid out now. True when the job changed, so the caller paints. `quiet`: an Undo's own words stay. */
+function settleLatePages(quiet = false): boolean {
   if (!pagesLate || !state.document || gestureLive) return false;
   pagesLate = false;
   const before = state.document;
@@ -1243,7 +1255,7 @@ function settleLatePages(): boolean {
   const had = new Set(pageIdsOf(before));
   const added = pageIdsOf(settled).filter((id) => !had.has(id)).map((id) => drawingNumber(id));
   state.document = settled;
-  if (added.length > 0) {
+  if (added.length > 0 && !quiet) {
     pagesNews = `Added ${added.length === 1 ? `Page ${added[0]}` : `Pages ${added.slice(0, -1).join(", ")} and ${added.at(-1)}`} to the set`;
     setStatus(pagesNews);
   }
@@ -1258,8 +1270,8 @@ function pageIdsOf(document: PlotDocument): string[] {
 }
 
 /** The late pages, then the Next card's closet steps (page-rail.ts) and the too-long marks (pathway-layer.ts) that waited with them. True when either wants a paint. */
-function settleLatePagesAndCard(): boolean {
-  const pages = settleLatePages();
+function settleLatePagesAndCard(quiet = false): boolean {
+  const pages = settleLatePages(quiet);
   const card = !pagesLate && state.document ? closetStepsOwed(state.document) : false;
   const marks = !pagesLate && state.document ? overRunsOwed(state.document, selectedSheet()) : false;
   const words = !pagesLate && state.document ? heldOwed(state.document) : false;
@@ -6978,7 +6990,7 @@ async function writeStep(before: PlotDocument | null, okPrefix: string): Promise
   const stepped = state.document;
   while (stepPaint && !leavingPage && !pagesLate && stepped && state.document === stepped && warmNextSetSchedule(stepped)) await afterPaint(false);
   stepPaint = false;
-  if (settleLatePagesAndCard()) render();
+  if (settleLatePagesAndCard(true)) render();
   const now = state.document;
   const path = state.openPath;
   const followed = before && path ? fileNameFromRelativePath(path).toLowerCase() === `${before.project.name.trim()}.plt`.toLowerCase() : false;
@@ -11904,9 +11916,7 @@ async function undoStep(): Promise<void> {
   showStepSheet(before, step.document);
   const shownSheet = state.selectedSheetId && state.selectedSheetId !== from ? state.selectedSheetId : undefined;
   // The delete choice is a preference, not part of the drawing (critique 4, finding 5).
-  state.document = carrySelection(state.document, keepScheduleOpen(keepDeleteChoice(settledStep(step.document), state.document), state.document), step.pickBefore, false, shownSheet);
-  pagesLate = false;
-  lateFrom = null;
+  state.document = carrySelection(state.document, keepScheduleOpen(keepDeleteChoice(landStep(step.document), state.document), state.document), step.pickBefore, false, shownSheet);
   resetDrawSession();
   syncSelectedSheet();
   syncSelectedDevice();
@@ -11936,9 +11946,7 @@ async function redoStep(): Promise<void> {
   showStepSheet(before, step.document);
   const shownSheet = state.selectedSheetId && state.selectedSheetId !== from ? state.selectedSheetId : undefined;
   // The delete choice is a preference, not part of the drawing (critique 4, finding 5).
-  state.document = carrySelection(state.document, keepScheduleOpen(keepDeleteChoice(settledStep(step.document), state.document), state.document), undefined, true, shownSheet);
-  pagesLate = false;
-  lateFrom = null;
+  state.document = carrySelection(state.document, keepScheduleOpen(keepDeleteChoice(landStep(step.document), state.document), state.document), undefined, true, shownSheet);
   resetDrawSession();
   syncSelectedSheet();
   syncSelectedDevice();
@@ -13979,9 +13987,7 @@ async function jumpHistory(offset: number): Promise<void> {
   if (!step || !state.document) return;
   const before = state.document;
   state.selectedSheetId = followSheet(state.document, step.document, state.selectedSheetId);
-  state.document = carrySelection(state.document, keepScheduleOpen(settledStep(step.document), state.document));
-  pagesLate = false;
-  lateFrom = null;
+  state.document = carrySelection(state.document, keepScheduleOpen(landStep(step.document), state.document));
   resetDrawSession();
   syncSelectedSheet();
   syncSelectedDevice();

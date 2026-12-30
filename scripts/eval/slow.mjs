@@ -2,6 +2,9 @@
 // picture, as a person feels it; 200 ms is the most that still feels like an answer (web.dev, INP).
 import { sleep, within } from "./kit.mjs";
 
+/** What `pace` takes on this kind of machine when nothing else runs, four times slowed. */
+const USUAL_MS = 37;
+
 const middle = (all) => [...all].sort((a, b) => a - b)[Math.floor(all.length / 2)];
 
 export async function slow(bench, check) {
@@ -17,13 +20,36 @@ export async function slow(bench, check) {
   });
   await cdp.send("Emulation.setCPUThrottlingRate", { rate: 4 });
   const m = page.mouse;
+  /**
+   * How much slower than on a quiet day this machine runs right now: a cloud box shares its processors, and the
+   * same press took 190 ms one minute and 400 the next. The same fixed work is timed before and after each thing.
+   */
+  const pace = () => page.evaluate((usual) => {
+    let best = Infinity;
+    for (let go = 0; go < 3; go += 1) {
+      const from = performance.now();
+      const seen = new Map();
+      for (let i = 0; i < 24_000; i += 1) seen.set(`part-${i % 4000}`, `${seen.get(`part-${(i * 7) % 4000}`) ?? ""}${i}`.slice(-24));
+      const box = document.createElement("div");
+      box.innerHTML = [...seen].slice(0, 700).map(([a, b]) => `<p class="${a}"><b>${b}</b></p>`).join("");
+      best = Math.min(best, performance.now() - from + box.childElementCount * 0);
+    }
+    return best / usual;
+  }, Number(process.env.USUAL ?? USUAL_MS));
+  /** Only a machine clearly held up counts: the pace itself wavers by a tenth. */
+  const slack = (now) => (now > 1.2 ? now : 1);
+  const paces = [];
+  let before = 1;
+  const fair = async (ms) => { const now = (before + await pace()) / 2; paces.push(now); return ms / slack(now); };
   /** The longest wait of any press or key in `act`. */
   const wait = async (act) => {
-    await sleep(1200);
+    await sleep(900);
+    before = await pace();
+    await sleep(300);
     await page.evaluate(() => { globalThis.evalWaits.length = 0; });
     await act();
     await sleep(900);
-    return page.evaluate(() => Math.max(0, ...globalThis.evalWaits));
+    return fair(await page.evaluate(() => Math.max(0, ...globalThis.evalWaits)));
   };
   /** The middle of several goes, each with its own tidy up after. */
   const goes = async (count, act, after = async () => {}) => {
@@ -33,11 +59,14 @@ export async function slow(bench, check) {
   };
   /** The longest time the page stood still while the hand moved. */
   const held = async (act, target) => {
-    await sleep(1200);
+    await sleep(900);
+    before = await pace();
+    await sleep(300);
     await page.evaluate(() => { globalThis.evalTasks.length = 0; });
     await act();
     const tasks = await page.evaluate(() => [...globalThis.evalTasks]);
-    return within(Math.max(0, ...tasks), target);
+    // The pen's hand is down: the pace is asked once it is up.
+    return within(Math.max(0, ...tasks) / slack(before), target);
   };
   const devices = await page.evaluate(() => [...document.querySelectorAll("[data-desk] .device-mark[data-device-id]")].map((e) => e.getBoundingClientRect())
     .filter((r) => r.width && r.x > 150 && r.right < 1000 && r.y > 150 && r.bottom < 700).map((r) => [r.x + r.width / 2, r.y + r.height / 2]));
@@ -47,7 +76,11 @@ export async function slow(bench, check) {
 
   await check("Slow", "Picking a Device", () => goes(3, (i) => m.click(...devices[(i * 3) % devices.length]), escape));
   await check("Slow", "Dragging a Device: the longest stop", () => held(async () => { await line(devices[1], [devices[1][0] + 60, devices[1][1] + 20]); }, 100));
-  await check("Slow", "Letting go of it", async () => within(await wait(() => m.up()), 200));
+  await check("Slow", "Letting go of it", async () => {
+    const took = [await wait(() => m.up())];
+    for (let i = 1; i < 3; i += 1) { const [x, y] = devices[1 + i * 2]; await line([x, y], [x + 60, y + 20]); took.push(await wait(() => m.up())); }
+    return within(middle(took), 200);
+  });
   await page.keyboard.down("Control");
   await check("Slow", "Undo and Redo", () => goes(4, (i) => page.keyboard.press(i % 2 ? "y" : "z")));
   await page.keyboard.up("Control");
@@ -71,9 +104,10 @@ export async function slow(bench, check) {
   });
   for (const [name, at] of [["Opening Pages", "Pages"], ["Opening Layers", "Layers"], ["Opening Annotations", "Annotations"]]) {
     const button = page.locator(`.icon-rail button[aria-label^="${at}"]`).first();
-    if (await button.count()) await check("Slow", name, () => goes(2, () => button.click(), () => button.click()));
+    if (await button.count()) await check("Slow", name, () => goes(3, () => button.click(), () => button.click()));
   }
   await check("Slow", "Opening the Share menu", () => goes(2, () => page.locator("[data-head-menu=share]").first().click({ timeout: 4000 }), escape));
+  if (process.env.SHOW) console.log(`Slow: the machine's pace, 1 is a quiet day: ${paces.map((n) => n.toFixed(2)).join(" ")}`);
   await cdp.send("Emulation.setCPUThrottlingRate", { rate: 1 });
   await w.shut();
 }
