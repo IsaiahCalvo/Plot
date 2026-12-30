@@ -95,6 +95,10 @@ export async function online(bench, check) {
     });
     await w.calm();
 
+    // Each send opened a tab. A page behind another draws no frames, so a drag there is not a drag.
+    await page.bringToFront();
+    await w.calm();
+
     await check("Signed in", "The server goes down while he draws: the dot says so, and the work goes up when it is back", async () => {
       server.down = true;
       await box(page, 640);
@@ -110,7 +114,7 @@ export async function online(bench, check) {
       server.role = null;
       await page.evaluate(() => { window.dispatchEvent(new Event("focus")); document.dispatchEvent(new Event("visibilitychange")); });
       await box(page, 460);
-      const told = await until(async () => /no longer|access|isn.t shared|removed/i.test(await page.evaluate(() => `${document.body.innerText} ${document.querySelector("[data-save-chip]")?.getAttribute("aria-label") ?? ""}`)), 450);
+      const told = await until(async () => /can.t open this job.s project/i.test(await page.evaluate(() => `${document.body.innerText} ${document.querySelector("[data-save-chip]")?.getAttribute("aria-label") ?? ""}`)), 700); // Plot reads the list again within the minute.
       const kept = JSON.stringify(await w.job()).length > 1000;
       return share(2, [...(told ? [] : ["not told"]), ...(kept ? [] : ["lost here"])]);
     });
