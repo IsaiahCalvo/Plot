@@ -48,7 +48,12 @@ async function openJob(job, theme) {
 async function place(page) {
   await page.locator(".viewport-empty [data-underlay-file], [data-underlay-file]").first().setInputFiles(file);
   const card = page.locator(`[data-page-picker] [data-page="${PAGE}"], .page-picker [data-page="${PAGE}"]`);
-  await card.waitFor({ timeout: 8000 }).then(() => card.click()).catch(() => undefined);
+  await card.waitFor({ timeout: 8000 }).then(async () => {
+    await card.click();
+    // An empty Page asks for one or more pages; replacing a plan takes the one he presses.
+    const go = page.locator("[data-page-import]");
+    if (await go.count()) await go.click();
+  }).catch(() => undefined);
   const yes = page.locator("[data-place-scale-yes]");
   await yes.waitFor({ timeout: 60000 }).then(() => yes.click()).catch(() => undefined);
   await page.waitForSelector('canvas[data-underlay="pdf"][data-painted]', { timeout: 60000 });

@@ -79,7 +79,7 @@ export async function readTypicalPicture(file: File): Promise<TypicalImage | nul
     const pdf = await pdfjs.getDocument({ data: bytes.slice(), disableAutoFetch: true, disableStream: true }).promise;
     const pageCount = pdf.numPages;
     void pdf.destroy();
-    const pageNumber = pageCount > 1 ? await pickPdfPage({ bytes, fileName: name, pageCount }) : 1;
+    const pageNumber = pageCount > 1 ? await pickPdfPage({ bytes, fileName: name, pageCount, title: "Which page has the detail?", say: `${name} has ${pageCount} pages. Pick the one with the detail. You can crop it next.` }) : 1;
     if (!pageNumber) return null;
     const canvas = await pdfCanvas(bytes, pageNumber);
     const crop = await askCrop(canvas, `${name}, page ${pageNumber}`);

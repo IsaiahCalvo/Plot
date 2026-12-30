@@ -58,7 +58,9 @@ describe("design system guard", () => {
   it("takes every color from tokens.css", () => {
     const raw = /#[0-9a-f]{3,8}\b|\b(?:rgba?|hsla?)\(/i;
     // The suite's one colour file (KAL-966), Survey's copy, is a colour source too.
-    expect(report(hits((line) => raw.test(line), (name) => name !== TOKENS && name !== SUITE_TOKENS))).toEqual([]);
+    // Survey's New / Import window draws small sheets of paper: white, with ruled lines, in both modes (KAL-1067).
+    const paper = /^\.new-import__sheet .*\.is-(?:paper|rule|margin|dot) \{/;
+    expect(report(hits((line) => raw.test(line) && !paper.test(line), (name) => name !== TOKENS && name !== SUITE_TOKENS))).toEqual([]);
   });
 
   it("takes every font family from a --font token", () => {

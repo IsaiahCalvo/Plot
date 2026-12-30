@@ -29,6 +29,9 @@ export function googleDriveAvailable(): boolean {
   return Boolean(suiteState().userId);
 }
 
+/** Whether the account has its Google Drive linked; null until the server has answered. */
+export const googleDriveLinked = linked;
+
 export function googleDriveConnected(): boolean {
   return linked() === true;
 }

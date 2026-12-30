@@ -178,7 +178,7 @@ body.is-renumbering .kit-rotate {
   box-shadow: 0 0 0 1px var(--hairline-strong);
 }
 
-/* --- Page picker: Bluebeam's page thumbnails, one click places ------------- */
+/* --- Page picker: Bluebeam's page thumbnails -------------------------------- */
 
 .dialog-backdrop .dialog.page-picker {
   width: min(720px, calc(100vw - var(--sp-8)));
@@ -189,6 +189,7 @@ body.is-renumbering .kit-rotate {
   grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
   gap: var(--sp-25);
   max-height: min(56vh, 520px);
+  align-content: start;
   overflow-y: auto;
   padding: var(--sp-05);
 }
@@ -263,6 +264,38 @@ body.is-renumbering .kit-rotate {
   width: 100%;
   height: 100%;
   object-fit: contain;
+}
+
+/* Ticked: the tick on the thumbnail's corner and the accent round the card (Home's tick, home-check-box). */
+.page-tick {
+  position: absolute;
+  top: var(--sp-15);
+  left: var(--sp-15);
+  display: grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  border: 1px solid var(--edge);
+  border-radius: var(--r-small);
+  background: var(--panel);
+  color: transparent;
+}
+
+.page-card[aria-pressed="true"] {
+  border-color: var(--accent);
+  background: var(--accent-wash);
+}
+
+.page-card[aria-pressed="true"] .page-tick {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--ink-inverse);
+}
+
+.page-count {
+  margin-right: auto;
+  align-self: center;
+  color: var(--ink-muted);
 }
 
 .page-name {
