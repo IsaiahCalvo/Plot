@@ -47,7 +47,7 @@ async function phonePage(width, height) {
 }
 
 async function armCamera(page) {
-  await page.getByRole("button", { name: "Template", exact: true }).tap();
+  await page.getByRole("button", { name: "Blocks", exact: true }).tap();
   await page.locator("[data-stencil-search]:visible").fill("Bullet camera");
   await page.getByRole("button", { name: "Bullet camera", exact: true }).tap();
   await page.locator("[data-place-done]").waitFor();
