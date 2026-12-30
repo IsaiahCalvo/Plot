@@ -5,7 +5,7 @@ import { alongOf, chainLength, spotAt } from "../document/path-chain.ts";
 import { translation } from "../document/edit-transform.ts";
 import type { EditVerb } from "../document/edit-verbs.ts";
 import { PX_PER_IN } from "./camera.ts";
-import { crossSvg, formatLength, parseTypedLength, px } from "./canvas-feedback.ts";
+import { crossSvg, formatLength, parseTypedLength, screenLine } from "./canvas-feedback.ts";
 import { currentItems, editDesk, repaint, say, scaleOf, sendVerb, type EditDesk } from "./edit-command.ts";
 import { ghostSvg, paintEditOverlay, editOverlay } from "./edit-preview.ts";
 import { shapeAt } from "./edit-pick.ts";
@@ -112,7 +112,7 @@ export function paintPathArray(d: EditDesk): void {
     const len = chainLength(chain);
     const steps = Math.max(2, Math.ceil(len * 8));
     const pts = Array.from({ length: steps + 1 }, (_, i) => spotAt(chain, (len * i) / steps)!.point);
-    line = `<path class="edit-band" fill="none" stroke-width="${px(2, zoom)}" d="${pts.map((p, i) => `${i ? "L" : "M"}${p.xIn * PX_PER_IN} ${p.yIn * PX_PER_IN}`).join("")}" />`;
+    line = `<path class="edit-band" fill="none" ${screenLine(2)} d="${pts.map((p, i) => `${i ? "L" : "M"}${p.xIn * PX_PER_IN} ${p.yIn * PX_PER_IN}`).join("")}" />`;
   } catch {
     line = "";
   }

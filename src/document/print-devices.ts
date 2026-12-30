@@ -124,8 +124,7 @@ function pathwayObstacles(sheet: Sheet): SnapSegment[] {
 
 /** Drawn lines tags keep off, in the Viewport's inches: every visible Shape's segments. */
 export function tagObstacles(sheet: Sheet): SnapSegment[] {
-  const segments = geometryForSnap({ sheet, devices: [] }).segments;
-  segments.push(...pathwayObstacles(sheet));
+  const segments = [...geometryForSnap({ sheet, devices: [] }).segments, ...pathwayObstacles(sheet)];
   // A Wall he drew is the building, as thick as it prints: a bubble steps a ring out before it covers either
   // face (St Leos round 2: ACP-1-02's bubble sat across a black wall with clear floor one step away). Each face
   // counts WALL_WEIGHT times, so one face alone outweighs a ring.
@@ -733,6 +732,10 @@ export function paperTagsFor(document: TagDocument, sheet: Sheet, planText?: rea
   const devices = taggedDevices(document, shown);
   const bubbleIn = sheetBubbleIn(document, devices);
   const tags = new Map<string, PaperTag>();
+  if (devices.length === 0) {
+    tagCache.set(sheet, { devices: document.devices, pt, key, tags });
+    return tags;
+  }
   for (const tag of printedTags(devices, 0, 0, tagObstacles(sheet), pt, tagBounds(sheet, 0, 0), bubbleIn, coneAims(document, sheet), [...wordsToKeepClear(sheet, planText, document.devices), ...planLegendBox(document, sheet), ...bareSymbols(shown, devices), ...stackLabelBoxes(document, shown)], symbolHostOf(document), ownBubblesIn(document, devices, bubbleIn))) {
     tags.set(tag.device.id, { box: tag.box, sizePt: tag.sizePt, ...(bubbleIn ? { bubbleIn: tag.box.right - tag.box.left } : {}), ...(tag.leader ? { leader: tag.leader } : {}) });
   }

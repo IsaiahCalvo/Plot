@@ -21,7 +21,11 @@ const placed = new WeakMap<HTMLElement, () => void>();
 
 /** The window, less the properties panel when the menu opens over the canvas. */
 export function canvasRoom(popover: HTMLElement, anchor: Element): { x: number; y: number; width: number; height: number } {
-  const whole = { x: 0, y: 0, width: window.innerWidth, height: window.innerHeight };
+  // A menu of the tools starts right of the icon rail: Tool sets, too wide for its button's right side in a 900 px
+  // window, flipped to the left and covered the rail's History and picture (KAL-1016).
+  const rail = popover.matches(".dock-menu") ? document.querySelector<HTMLElement>(".icon-rail")?.getBoundingClientRect() : undefined;
+  const x = rail && rail.width > 0 && rail.right < window.innerWidth / 4 ? rail.right : 0;
+  const whole = { x, y: 0, width: window.innerWidth - x, height: window.innerHeight };
   // The right column as it stands: the strip alone while the panel is shut (props-fold.ts).
   const props = popover.closest(".props-panel") ? null : document.querySelector<HTMLElement>(".region-right-rail") ?? document.querySelector<HTMLElement>(".props-panel");
   if (!props || props.offsetWidth === 0) {
@@ -35,7 +39,7 @@ export function canvasRoom(popover: HTMLElement, anchor: Element): { x: number; 
   // menus at 1024 run under an idle panel's empty column).
   const beside = panel.left > window.innerWidth * 0.4;
   const inBand = panel.bottom > at.top - tall && panel.top < at.bottom + tall;
-  return beside && inBand ? { ...whole, width: Math.min(window.innerWidth, panel.left) } : whole;
+  return beside && inBand ? { ...whole, width: Math.min(window.innerWidth, panel.left) - x } : whole;
 }
 
 /** A rail button's own 8px margin, then 8px clear of the rail. */
@@ -154,7 +158,7 @@ export function placeFlyouts(root: ParentNode = document): void {
       if (popover.dataset.fromScaleCell !== undefined) {
         const cell = document.querySelector<HTMLElement>('.title-strip:not(.tb-float-strip) [data-field="drawingScale"]');
         const left = cell?.getBoundingClientRect().left ?? 0;
-        if (left >= popover.offsetWidth + 16) bounds.width = Math.min(bounds.width, left);
+        if (left >= popover.offsetWidth + 16) bounds.width = Math.min(bounds.width, left - bounds.x);
       }
       return bounds;
     };

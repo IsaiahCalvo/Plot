@@ -3771,7 +3771,8 @@ label.dock-btn {
 }
 
 /* The Sheet tabs step out from under the open panel, and the toast centers
-   on the canvas that is left, so it never lands on the tabs. */
+   on the canvas that is left, so it never lands on the tabs. It is as wide as that room: at 1024 it was 420 wide in
+   328, and its first and last words stood under the panels (KAL-1016). */
 .is-medium.is-left-open .sheet-tabs,
 .is-narrow.is-left-open .sheet-tabs {
   --tabs-left: calc(var(--sp-2) + var(--w-left-rail) + var(--sp-2));
@@ -3779,7 +3780,32 @@ label.dock-btn {
 
 .is-medium.is-left-open .toast-stack,
 .is-narrow.is-left-open .toast-stack {
-  left: calc(50% + (var(--w-left-rail) + var(--sp-4)) / 2);
+  left: calc(50% + (var(--w-left-rail) + var(--sp-2)) / 2);
+  max-width: calc(100% - var(--w-left-rail) - 3 * var(--sp-2));
+}
+
+/* Less room, more lines, and its button goes under the words. */
+.is-medium.is-left-open .toast,
+.is-narrow.is-left-open .toast {
+  flex-wrap: wrap;
+  row-gap: var(--sp-1);
+  max-width: 100%;
+}
+
+.is-medium.is-left-open .toast > span,
+.is-narrow.is-left-open .toast > span {
+  flex: 1 1 0;
+  min-width: 100px;
+  -webkit-line-clamp: 8;
+  line-clamp: 8;
+}
+
+/* The Drawing Scale card stands beside the panel too, as far as there is room, and over it past that: it is what he
+   is doing now. It lay under the panel, with only its last button to be seen. */
+.is-medium.is-left-open .calibrate-card,
+.is-narrow.is-left-open .calibrate-card {
+  left: max(var(--sp-2), min(var(--w-left-rail) + 2 * var(--sp-2), 100% - 22rem - var(--sp-2)));
+  z-index: calc(var(--z-drawer) + 1);
 }
 
 /* The command line grows upward out of the dock slot; it opens over the panel. */

@@ -8,6 +8,7 @@ import { keys, windows } from "./keys.mjs";
 import { layouts } from "./layouts.mjs";
 import { look } from "./look.mjs";
 import { narrow } from "./narrow.mjs";
+import { marks } from "./marks.mjs";
 import { motion } from "./motion.mjs";
 import { much } from "./much.mjs";
 import { odd } from "./odd.mjs";
@@ -17,9 +18,11 @@ import { shaping } from "./shaping.mjs";
 import { slow } from "./slow.mjs";
 import { speed } from "./speed.mjs";
 import { states } from "./states.mjs";
+import { steady } from "./steady.mjs";
+import { aids } from "./aids.mjs";
 import { drawing, filesIn, filesOut } from "./works.mjs";
 
-const AREAS = { "files-in": filesIn, "files-out": filesOut, drawing, shapes: shaping, plan, layouts, keys, windows, actions, odd, online, much, look, states, narrow, motion, slow, big, speed };
+const AREAS = { "files-in": filesIn, "files-out": filesOut, drawing, shapes: shaping, plan, layouts, keys, windows, actions, odd, online, much, look, states, narrow, steady, aids, motion, slow, big, marks, speed };
 const wanted = process.argv.slice(2);
 const b = await bench(process.env.SITE ?? "dist-site");
 const rows = [];
@@ -35,7 +38,7 @@ const area = async (name) => {
   try { await AREAS[name](b, check); } catch (error) { rows.push({ area: name, name: "The area ran to its end", score: 0, note: error.message.split("\n")[0], ms: 0 }); }
 };
 // What is timed runs after the rest, and speed quite alone: other windows at work would slow it down.
-const TIMED = ["motion", "plan", "slow", "big"];
+const TIMED = ["steady", "motion", "plan", "slow", "big", "marks"];
 await Promise.all(Object.keys(AREAS).filter((name) => name !== "speed" && !TIMED.includes(name)).map(area));
 for (const name of TIMED) await area(name);
 await area("speed");

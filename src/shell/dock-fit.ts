@@ -68,6 +68,8 @@ function fitDock(now = false): void {
   }
   // Three rows or more: what stands over the dock at the left moves up (draw.css).
   dock.classList.toggle("is-tall", dock.classList.contains("is-wrap") && dock.offsetHeight > TWO_ROWS_PX);
+  // An open Schedule ends over the tools, one row or two (panels.css). On the root: the class restyles that band alone.
+  document.documentElement.classList.toggle("tools-one-row", dock.offsetHeight > 0 && dock.offsetHeight < TWO_ROWS_PX - 10);
   standPanelOnBars();
   // Folding moves the carets, so an open group menu is placed again after it.
   placeFlyouts(dock);
@@ -86,8 +88,18 @@ export function standPanelOnBars(): void {
   const slot = dock?.closest<HTMLElement>("[data-dock-slot]");
   const panel = dock?.closest("[data-app-frame]")?.querySelector<HTMLElement>("[data-left-panel-host]");
   if (!dock || !slot || !panel) return;
-  const tall = `${slot.offsetHeight}px`;
+  // In a split view the tools stand over the strip, not beside it: as far up as that lifts them, the panel stops short.
+  const lift = document.documentElement.classList.contains("has-split") ? slotLift(slot) : 0;
+  const tall = `${slot.offsetHeight + lift}px`;
   if (panel.style.getPropertyValue("--bars-tall") !== tall) panel.style.setProperty("--bars-tall", tall);
+}
+
+/** How far over its own gap the tools' foot stands from the foot of the window's frame. */
+function slotLift(slot: HTMLElement): number {
+  const frame = slot.closest<HTMLElement>("[data-app-frame]")?.getBoundingClientRect();
+  const foot = slot.getBoundingClientRect().bottom;
+  const gap = Number.parseFloat(getComputedStyle(slot).getPropertyValue("--dock-gap")) || 0;
+  return frame && foot > 0 ? Math.max(0, Math.round(frame.bottom - foot - gap)) : 0;
 }
 
 /** The strip beside the dock, where its words may give way: not in a split, whose panes it does not follow. */

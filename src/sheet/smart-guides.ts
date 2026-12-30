@@ -1,5 +1,6 @@
 import type { Box } from "../document/shapes.ts";
 import { PX_PER_IN } from "./camera.ts";
+import { sized } from "./canvas-feedback.ts";
 
 /**
  * Rayon's smart guides: while a pick is dragged, its left, center and right
@@ -107,7 +108,7 @@ export function guidesSvg(lines: readonly GuideLine[], scale: number): string {
       const marks = line.ticks
         .map((t) => {
           const [x, y] = line.axis === "x" ? [at, t * PX_PER_IN] : [t * PX_PER_IN, at];
-          return `<path class="guide-tick" stroke-width="${one}" d="M${x - tick} ${y - tick} L${x + tick} ${y + tick} M${x + tick} ${y - tick} L${x - tick} ${y + tick}" />`;
+          return `<path class="guide-tick" ${sized({ x, y }, scale)} stroke-width="${one}" d="M${x - tick} ${y - tick} L${x + tick} ${y + tick} M${x + tick} ${y - tick} L${x - tick} ${y + tick}" />`;
         })
         .join("");
       return body + marks;

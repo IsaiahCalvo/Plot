@@ -44,7 +44,7 @@
 .opening-frame {
   fill: color-mix(in srgb, var(--select) 8%, transparent);
   stroke: var(--select);
-  stroke-width: 1px;
+  stroke-width: var(--screen-px, 1px);
   vector-effect: non-scaling-stroke;
   pointer-events: none;
 }
@@ -56,13 +56,13 @@
 .wall-outline,
 .zone-outline {
   stroke: transparent;
-  stroke-width: 1.5px;
+  stroke-width: calc(1.5 * var(--screen-px, 1px));
   vector-effect: non-scaling-stroke;
   pointer-events: none;
 }
 
 .zone-outline {
-  stroke-dasharray: 4 3;
+  stroke-dasharray: calc(4 * var(--screen-px, 1px)) calc(3 * var(--screen-px, 1px));
 }
 
 /* Review 8, finding 1: the fill is the Zone's color at 12% (wall-svg.ts),
@@ -76,8 +76,8 @@
 .zone-divider {
   fill: none;
   stroke: var(--ink-muted);
-  stroke-width: 1px;
-  stroke-dasharray: 5 4;
+  stroke-width: var(--screen-px, 1px);
+  stroke-dasharray: calc(5 * var(--screen-px, 1px)) calc(4 * var(--screen-px, 1px));
   vector-effect: non-scaling-stroke;
   pointer-events: none;
 }
@@ -85,7 +85,7 @@
 .shape-mark.is-selected .zone-divider,
 .desk[data-tool="select"] .shape-mark:hover .zone-divider {
   stroke: var(--select);
-  stroke-width: 1.5px;
+  stroke-width: calc(1.5 * var(--screen-px, 1px));
 }
 
 .zone-tag text {
@@ -126,7 +126,7 @@
 .wall-draft {
   fill: color-mix(in srgb, var(--select) 14%, transparent);
   stroke: var(--select);
-  stroke-width: 1.5px;
+  stroke-width: calc(1.5 * var(--screen-px, 1px));
   vector-effect: non-scaling-stroke;
   stroke-linejoin: miter;
   pointer-events: none;
@@ -137,7 +137,7 @@
 }
 
 .opening-ghost .opening-ink path {
-  stroke-width: 1.5px;
+  stroke-width: calc(1.5 * var(--screen-px, 1px));
   vector-effect: non-scaling-stroke;
 }
 
@@ -148,7 +148,7 @@
 .opening-ghost .opening-hole {
   fill: color-mix(in srgb, var(--select) 18%, var(--paper));
   stroke: var(--select);
-  stroke-width: 1px;
+  stroke-width: var(--screen-px, 1px);
   vector-effect: non-scaling-stroke;
 }
 

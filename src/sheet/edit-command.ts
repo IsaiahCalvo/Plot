@@ -173,7 +173,7 @@ export function paintPreview(): void {
     } catch {
       placement = null;
     }
-    const bands = [pts[1] ? guideSvg(pts[0]!, pts[1], zoom) : "", pts[3] ? guideSvg(pts[2]!, pts[3], zoom) : ""].join("") + pts.map((p) => crossSvg(p, zoom)).join("");
+    const bands = [pts[1] ? guideSvg(pts[0]!, pts[1]) : "", pts[3] ? guideSvg(pts[2]!, pts[3]) : ""].join("") + pts.map((p) => crossSvg(p, zoom)).join("");
     paintEditOverlay(overlay, placement ? ghostSvg(picks, [placement]) : "", bands + tracking, zoom);
     return;
   }
@@ -181,7 +181,7 @@ export function paintPreview(): void {
   const picks = picksOn(desk.sheet, desk.document.devices, items);
   const plan = planFor({ tool: s.tool, items, picks, base, cursor: s.cursor, scale: scaleOf(desk.sheet) });
   let marks = "";
-  if (s.cursor && s.tool === "mirror") marks = guideSvg(base, s.cursor, zoom);
+  if (s.cursor && s.tool === "mirror") marks = guideSvg(base, s.cursor);
   else if (s.cursor && s.tool !== "polar") {
     const typed = s.tool === "move" || s.tool === "copy" || s.tool === "stretch" || s.tool === "array" ? targetPoint(base, s.cursor, scaleOf(desk.sheet), s.aim ?? s.cursor) : null;
     marks = bandSvg(base, typed ?? s.cursor, zoom, scaleOf(desk.sheet));

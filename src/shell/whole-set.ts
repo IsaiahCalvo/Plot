@@ -16,6 +16,7 @@ import { camera, cameraApi, showStatus } from "./contracts.ts";
 import { registerCommand } from "./command-registry.ts";
 import { focusDeskForKeys } from "./tab-start.ts";
 import { handOffPress, pressRoute } from "./press-handoff.ts";
+import { DENSITY_EVENT } from "../sheet/screen-density.ts";
 import { boardLook, paintBoard, sizeBoard, type BoardLook, type BoardPaint } from "./whole-set-paint.ts";
 import { boardLooks } from "./board-looks.ts";
 import { gridShowing, looksChanged } from "./view-looks.ts";
@@ -1332,6 +1333,9 @@ export function installWholeSet(input: WholeSetHost): void {
   if (installed || typeof window === "undefined") return;
   installed = true;
   window.addEventListener("resize", () => syncWholeSet());
+  window.addEventListener(DENSITY_EVENT, () => {
+    if (shown && cam) settle();
+  });
   window.addEventListener(HOLD_FITS_EVENT, (event) => {
     const detail = (event as CustomEvent<boolean | { from: number; to: number }>).detail;
     if (detail) edgeMoves(typeof detail === "object" ? detail : null);

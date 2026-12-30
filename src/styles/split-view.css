@@ -353,6 +353,7 @@ html.has-split .strip-split.icon-btn {
   display: none;
 }
 
+/* Beside an open left panel it starts further in, and it ran under the properties by as much (900 wide, KAL-1016). */
 #app .sheet-tabs.is-picker {
-  max-width: calc(100% - var(--sp-4));
+  max-width: calc(100% - var(--tabs-left) - var(--sp-2));
 }

@@ -14,7 +14,7 @@ import {
   uniquePoints,
   type Point,
 } from "./geom.ts";
-import { isLayerHidden, isDeviceHidden } from "./layers.ts";
+import { isLayerHidden, layerWalkOver, isDeviceHidden } from "./layers.ts";
 import { deviceBox, geomSegments, rectCorners, type Shape } from "./shapes.ts";
 import { bulgeArc, hasArcs, polylinePath, polySegments, segMidpoint } from "./polyline-arcs.ts";
 import type { Sheet } from "./sheet.ts";
@@ -87,70 +87,98 @@ export function boxSegments(box: { xIn: number; yIn: number; widthIn: number; he
   ];
 }
 
-export function geometryForSnap(input: { sheet: Sheet; devices: readonly Device[] }): {
-  endpoints: Point[];
-  midpoints: Point[];
-  centers: Point[];
-  gcenters: Point[];
-  ends: SnapEnd[];
-  segments: SnapSegment[];
-  circles: SnapCircle[];
+/** What there is to snap to on a page. Kept and shared between looks: nobody writes into it. */
+export type SnapGeometry = {
+  readonly endpoints: readonly Point[];
+  readonly midpoints: readonly Point[];
+  readonly centers: readonly Point[];
+  readonly gcenters: readonly Point[];
+  readonly ends: readonly SnapEnd[];
+  readonly segments: readonly SnapSegment[];
+  readonly circles: readonly SnapCircle[];
   /** The straight edges of drawn marks only (no Device boxes, no cut curves): Apparent intersection extends these. */
-  straight: SnapSegment[];
+  readonly straight: readonly SnapSegment[];
   /** The four ends of an Ellipse's axes; a Circle's come from `circles`. */
-  quadrants: Point[];
-} {
-  const endpoints: Point[] = [];
-  const midpoints: Point[] = [];
-  const centers: Point[] = [];
-  const gcenters: Point[] = [];
-  const ends: SnapEnd[] = [];
-  const segments: SnapSegment[] = [];
-  const circles: SnapCircle[] = [];
-  const straight: SnapSegment[] = [];
-  const quadrants: Point[] = [];
+  readonly quadrants: readonly Point[];
+};
 
-  for (const shape of input.sheet.shapes) {
-    if (isLayerHidden(input.sheet.layerStates, shape.layerId)) {
-      continue;
-    }
-    // Nothing to see, nothing to snap to: a Wipeout in the plan's own color, and the box of Text that has no
-    // border (hub, 2026-11-10: a click on a building corner landed 0.29 in off, on a retyped room name's box).
-    if (unseenEdges(shape)) {
-      continue;
-    }
-    collectShape(shape, endpoints, midpoints, centers, segments, circles);
+type SnapParts = { [Part in keyof SnapGeometry]: SnapGeometry[Part][number][] };
+const noParts = (): SnapParts => ({ endpoints: [], midpoints: [], centers: [], gcenters: [], ends: [], segments: [], circles: [], straight: [], quadrants: [] });
+
+/** One mark's own part, kept: a mark is never changed in place. Null when there is nothing on it to snap to. */
+const shapeParts = new WeakMap<Shape, SnapParts | null>();
+
+function partsOfShape(shape: Shape): SnapParts | null {
+  const kept = shapeParts.get(shape);
+  if (kept !== undefined) return kept;
+  let parts: SnapParts | null = null;
+  // Nothing to see, nothing to snap to: a Wipeout in the plan's own color, and the box of Text that has no
+  // border (hub, 2026-11-10: a click on a building corner landed 0.29 in off, on a retyped room name's box).
+  if (!unseenEdges(shape)) {
+    parts = noParts();
+    collectShape(shape, parts.endpoints, parts.midpoints, parts.centers, parts.segments, parts.circles);
     const gc = geometricCenter(shape);
-    if (gc) gcenters.push(gc);
-    if (isEllipse(shape.geom)) quadrants.push(...ellipseQuadrants(shape.geom));
-    ends.push(...lineEnds(shape));
-    if (hasStraightEdges(shape)) for (const [a, b] of straightEdges(shape)) straight.push({ a, b });
+    if (gc) parts.gcenters.push(gc);
+    if (isEllipse(shape.geom)) parts.quadrants.push(...ellipseQuadrants(shape.geom));
+    parts.ends.push(...lineEnds(shape));
+    if (hasStraightEdges(shape)) for (const [a, b] of straightEdges(shape)) parts.straight.push({ a, b });
   }
-  for (const device of input.devices) {
-    if (device.placement.kind !== "placed" || device.placement.sheetId !== input.sheet.id) {
-      continue;
-    }
-    if (isDeviceHidden(input.sheet.layerStates, device)) {
-      continue;
-    }
-    const box = deviceBox(device.placement);
-    const segs = boxSegments(box);
-    segments.push(...segs);
-    endpoints.push(...segs.flatMap((seg) => [seg.a]));
-    midpoints.push(...segs.map((seg) => midpoint(seg.a, seg.b)));
-    centers.push({ xIn: device.placement.xIn, yIn: device.placement.yIn });
-  }
+  shapeParts.set(shape, parts);
+  return parts;
+}
 
+/**
+ * A page's answer, kept until its marks, its layers or its Devices change. A pointer asks for it on every
+ * move: worked out each time, 1,500 marks took half a second a move (Survey's marks round, 2026-12-30).
+ */
+type KeptSnap = { readonly layerStates: Sheet["layerStates"]; readonly walk: object | null; readonly devices: readonly Device[] | null; readonly sheetId: string; readonly geom: SnapGeometry };
+const pageSnaps = new WeakMap<readonly Shape[], KeptSnap[]>();
+/** With the Devices and without them, for the page as it is and as a drag has it. */
+const PAGE_SNAPS = 4;
+
+export function geometryForSnap(input: { sheet: Sheet; devices: readonly Device[] }): SnapGeometry {
+  const { sheet } = input;
+  const devices = input.devices.length > 0 ? input.devices : null;
+  // A Layer Walk hides Layers without changing the page's settings.
+  const walk = layerWalkOver(sheet.layerStates);
+  const kept = pageSnaps.get(sheet.shapes) ?? [];
+  const found = kept.find((one) => one.layerStates === sheet.layerStates && one.walk === walk && one.devices === devices && one.sheetId === sheet.id);
+  if (found) return found.geom;
+  const geom = readSnap(sheet, devices ?? []);
+  pageSnaps.set(sheet.shapes, [{ layerStates: sheet.layerStates, walk, devices, sheetId: sheet.id, geom }, ...kept].slice(0, PAGE_SNAPS));
+  return geom;
+}
+
+function readSnap(sheet: Sheet, devices: readonly Device[]): SnapGeometry {
+  const all = noParts();
+  for (const shape of sheet.shapes) {
+    if (isLayerHidden(sheet.layerStates, shape.layerId)) {
+      continue;
+    }
+    const parts = partsOfShape(shape);
+    if (!parts) continue;
+    // One by one: a page can hold more points than one call takes.
+    for (const part of Object.keys(all) as (keyof SnapParts)[]) for (const one of parts[part]) (all[part] as unknown[]).push(one);
+  }
+  for (const device of devices) {
+    if (device.placement.kind !== "placed" || device.placement.sheetId !== sheet.id) {
+      continue;
+    }
+    if (isDeviceHidden(sheet.layerStates, device)) {
+      continue;
+    }
+    const segs = boxSegments(deviceBox(device.placement));
+    all.segments.push(...segs);
+    all.endpoints.push(...segs.flatMap((seg) => [seg.a]));
+    all.midpoints.push(...segs.map((seg) => midpoint(seg.a, seg.b)));
+    all.centers.push({ xIn: device.placement.xIn, yIn: device.placement.yIn });
+  }
   return {
-    endpoints: uniquePoints(endpoints),
-    midpoints: uniquePoints(midpoints),
-    centers: uniquePoints(centers),
-    gcenters: uniquePoints(gcenters),
-    ends,
-    segments,
-    circles,
-    straight,
-    quadrants,
+    ...all,
+    endpoints: uniquePoints(all.endpoints),
+    midpoints: uniquePoints(all.midpoints),
+    centers: uniquePoints(all.centers),
+    gcenters: uniquePoints(all.gcenters),
   };
 }
 
@@ -449,7 +477,7 @@ function axisCrossing(axis: SnapAxis, seg: SnapSegment): Point | null {
 /** Every snap in reach, best first. */
 function snapHits(
   input: { cursor: Point; from?: Point | null; zoom?: number; axis?: SnapAxis | null; deferTangent?: boolean },
-  geom: ReturnType<typeof geometryForSnap>,
+  geom: SnapGeometry,
   plan: PlanSnapGeom | null = null,
 ): SnapHit[] {
   const aperture = apertureInches(input.zoom ?? 1);
@@ -485,16 +513,13 @@ function snapHits(
     consider("gcenter", point);
   }
 
-  for (let i = 0; i < geom.segments.length; i += 1) {
-    const left = geom.segments[i];
-    if (!left) {
-      continue;
-    }
-    for (let j = i + 1; j < geom.segments.length; j += 1) {
-      const right = geom.segments[j];
-      if (!right) {
-        continue;
-      }
+  // Two edges can only cross in reach of the pointer when both run through it.
+  const near = edgesInReach(geom.segments, input.cursor, aperture);
+  const crossing = nearestEdges(near, input.cursor);
+  for (let i = 0; i < crossing.length; i += 1) {
+    const left = crossing[i]!;
+    for (let j = i + 1; j < crossing.length; j += 1) {
+      const right = crossing[j]!;
       const hit = segmentsIntersect(left.a, left.b, right.a, right.b);
       if (hit) {
         consider("intersection", hit);
@@ -529,7 +554,7 @@ function snapHits(
   for (const point of geom.quadrants) consider("quadrant", point);
   const deferred = input.deferTangent && !input.from && kindCounts("tangent") ? deferredTangentAt(geom.circles, input.cursor, aperture) : null;
 
-  for (const seg of geom.segments) {
+  for (const seg of crossing) {
     consider("nearest", projectOnSegment(input.cursor, seg.a, seg.b).point);
   }
   for (const circle of geom.circles) {
@@ -540,7 +565,7 @@ function snapHits(
     consider("nearest", on);
   }
 
-  if (plan) planHits(plan, geom, input, aperture, axis, consider);
+  if (plan) planHits(plan, crossing, input, aperture, axis, consider);
 
   hits.sort((left, right) => PRIORITY[left.kind] - PRIORITY[right.kind] || left.distance - right.distance);
   // A corner left open has both line ends in reach too: pointing right at where the lines would meet
@@ -560,6 +585,26 @@ function snapHits(
     hits.splice(at < 0 ? hits.length : at, 0, { kind: "tangent", point: deferred.point, distance: distance(deferred.point, input.cursor), tangentTo: deferred.circle });
   }
   return hits;
+}
+
+/** The most drawn edges in reach that are paired up for their crossings: the nearest ones, whose crossings are nearest too. */
+const CROSSING_NEAR = 64;
+
+function edgesInReach(segments: readonly SnapSegment[], cursor: Point, aperture: number): SnapSegment[] {
+  const { xIn, yIn } = cursor;
+  return segments.filter(({ a, b }) =>
+    Math.min(a.xIn, b.xIn) - aperture <= xIn && Math.max(a.xIn, b.xIn) + aperture >= xIn &&
+    Math.min(a.yIn, b.yIn) - aperture <= yIn && Math.max(a.yIn, b.yIn) + aperture >= yIn &&
+    distance(cursor, projectOnSegment(cursor, a, b).point) <= aperture);
+}
+
+function nearestEdges(near: readonly SnapSegment[], cursor: Point): readonly SnapSegment[] {
+  if (near.length <= CROSSING_NEAR) return near;
+  return near
+    .map((seg) => ({ seg, d: distance(cursor, projectOnSegment(cursor, seg.a, seg.b).point) }))
+    .sort((one, two) => one.d - two.d)
+    .slice(0, CROSSING_NEAR)
+    .map((one) => one.seg);
 }
 
 /** The most drawn edges near the pointer that Apparent intersection pairs up. */
@@ -611,7 +656,8 @@ function lineCross(a: SnapSegment, b: SnapSegment): Point | null {
  */
 function planHits(
   plan: PlanSnapGeom,
-  geom: ReturnType<typeof geometryForSnap>,
+  /** The drawn edges in reach. */
+  near: readonly SnapSegment[],
   input: { cursor: Point; from?: Point | null },
   aperture: number,
   axis: SnapAxis | null,
@@ -619,7 +665,6 @@ function planHits(
 ): void {
   for (const point of plan.endpoints) consider("endpoint", point);
   for (const point of plan.midpoints) consider("midpoint", point);
-  const near = geom.segments.filter((seg) => distance(input.cursor, projectOnSegment(input.cursor, seg.a, seg.b).point) <= aperture);
   for (let i = 0; i < plan.segments.length; i += 1) {
     const left = plan.segments[i]!;
     for (let j = i + 1; j < plan.segments.length; j += 1) {

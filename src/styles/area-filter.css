@@ -87,18 +87,25 @@
   fill: var(--accent);
   fill-opacity: 0.08;
   stroke: var(--accent);
+  stroke-width: calc(1.5 * var(--screen-px, 1px));
   vector-effect: non-scaling-stroke;
+}
+
+.area-filter-overlay .area-shape.is-shown {
+  stroke-dasharray: calc(6 * var(--screen-px, 1px)) calc(4 * var(--screen-px, 1px));
 }
 
 .area-filter-overlay .area-rubber {
   fill: none;
   stroke: var(--accent);
+  stroke-width: calc(1.5 * var(--screen-px, 1px));
   vector-effect: non-scaling-stroke;
 }
 
 .area-filter-overlay .area-dot {
   fill: var(--chrome);
   stroke: var(--accent);
+  stroke-width: calc(1.5 * var(--screen-px, 1px));
   vector-effect: non-scaling-stroke;
 }
 

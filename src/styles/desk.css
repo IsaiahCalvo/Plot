@@ -44,6 +44,10 @@
      so W3's drawing gestures and the pinch handler still see every pointer. */
   touch-action: pan-x pan-y;
   outline: none;
+  /* One pixel of the screen in the units of the page, for every line that is a tool of the desk and not ink. The browser's
+     own non-scaling-stroke stops at the drawing's edge and never sees the page's zoom: such lines were pale at Fit and
+     fat zoomed in (KAL-1016). desk.ts sets it again on their layers in each frame of a zoom. */
+  --screen-px: calc(1px / var(--desk-zoom, 1));
 }
 
 /* Reached with Tab, the plan shows the 2px ring like every control (issue 844).
@@ -100,6 +104,7 @@ html[data-focus-ring="keyboard"] .desk[data-tab-focus]:focus-visible {
 }
 
 .viewport-world {
+  --screen-px: calc(1px / (var(--desk-zoom, 1) * var(--plan-zoom, 1)));
   position: absolute;
   inset: 0;
   z-index: 1;
@@ -118,6 +123,8 @@ html[data-focus-ring="keyboard"] .desk[data-tab-focus]:focus-visible {
   place-content: center;
   pointer-events: none;
   text-align: center;
+  /* The card measures the Viewport it stands in. */
+  container-type: size;
 }
 
 .viewport-empty-card {
@@ -131,7 +138,9 @@ html[data-focus-ring="keyboard"] .desk[data-tab-focus]:focus-visible {
   border: 1px solid var(--hairline);
   border-radius: var(--r-panel);
   box-shadow: var(--shadow-menu);
-  transform: scale(calc(1 / var(--desk-zoom, 1)));
+  /* One size on screen at any zoom, until the Viewport is smaller than the card: then the card shrinks with it. In a
+     split pane its words and its second button were cut at the Viewport's edge (KAL-1016). */
+  transform: scale(min(1 / var(--desk-zoom, 1), tan(atan2(100cqw, 296px)), tan(atan2(100cqh, 186px))));
   transform-origin: center center;
 }
 
@@ -488,8 +497,8 @@ body.is-door-dragging * {
 /* While a label is dragged: the alignment guide it snaps to (maxGraph Guide), a hairline at any zoom. */
 .riser-sheet .rs-guide {
   stroke: var(--accent);
-  stroke-width: 1px;
-  stroke-dasharray: 4 3;
+  stroke-width: var(--screen-px, 1px);
+  stroke-dasharray: calc(4 * var(--screen-px, 1px)) calc(3 * var(--screen-px, 1px));
   vector-effect: non-scaling-stroke;
   pointer-events: none;
 }
@@ -497,8 +506,8 @@ body.is-door-dragging * {
 /* While a wall box is dragged: the side or center it snaps to (Visio's dynamic grid). */
 .wall-field-sheet .wall-guide {
   stroke: var(--accent);
-  stroke-width: 1px;
-  stroke-dasharray: 4 3;
+  stroke-width: var(--screen-px, 1px);
+  stroke-dasharray: calc(4 * var(--screen-px, 1px)) calc(3 * var(--screen-px, 1px));
   vector-effect: non-scaling-stroke;
   pointer-events: none;
 }
@@ -544,7 +553,7 @@ body.is-door-dragging * {
 .riser-sheet .rs-pick {
   fill: none;
   stroke: var(--accent);
-  stroke-width: 2px;
+  stroke-width: calc(2 * var(--screen-px, 1px));
   vector-effect: non-scaling-stroke;
   pointer-events: none;
 }
@@ -554,8 +563,8 @@ body.is-door-dragging * {
   fill: var(--accent);
   fill-opacity: 0.08;
   stroke: var(--accent);
-  stroke-width: 2px;
-  stroke-dasharray: 6 4;
+  stroke-width: calc(2 * var(--screen-px, 1px));
+  stroke-dasharray: calc(6 * var(--screen-px, 1px)) calc(4 * var(--screen-px, 1px));
   vector-effect: non-scaling-stroke;
   pointer-events: none;
 }

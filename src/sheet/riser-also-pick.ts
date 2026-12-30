@@ -32,9 +32,9 @@ export function alsoPickedCss(of: readonly string[]): string {
   if (of.length === 0) return "";
   const all = `:is(${of.map((key) => `[data-riser-group="${typeof CSS === "undefined" ? key : CSS.escape(key)}"]`).join(", ")})`;
   return [
-    `.riser-sheet :is(line, path, ellipse, rect)${all} { stroke: var(--accent); stroke-width: 2px; vector-effect: non-scaling-stroke; }`,
+    `.riser-sheet :is(line, path, ellipse, rect)${all} { stroke: var(--accent); stroke-width: calc(2 * var(--screen-px, 1px)); vector-effect: non-scaling-stroke; }`,
     `.riser-sheet text${all} { fill: var(--accent); stroke: none; }`,
-    `.riser-sheet rect.rs-label-box${all} { stroke-width: 1px; stroke-dasharray: 4 3; }`,
+    `.riser-sheet rect.rs-label-box${all} { stroke-width: var(--screen-px, 1px); stroke-dasharray: calc(4 * var(--screen-px, 1px)) calc(3 * var(--screen-px, 1px)); }`,
   ].join("\n");
 }
 

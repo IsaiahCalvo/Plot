@@ -8,6 +8,7 @@ import { parseTextBackground, textBackgroundOf } from "../document/text-backgrou
 import { parseTextSize, textRegular, textSizeLabel, textSizeOf } from "../document/text-size.ts";
 import { isColorPopoverOpen, openColorPopover } from "../shell/color-popover.ts";
 import { saveState } from "../shell/contracts.ts";
+import { followMoves } from "../shell/follow-moves.ts";
 import { matchesShortcut, windowKey } from "../shell/keymap.ts";
 import { applyStyleEdit } from "../shell/fill-style-bind.ts";
 import { panelAction } from "../shell/selection-panel.ts";
@@ -30,7 +31,7 @@ import { commitTextEditor, focusTextEditor, onTextEditChange, restyleTextEditor,
 
 const GAP = 8;
 let bar: HTMLElement | null = null;
-let frame = 0;
+let stopFollowing: (() => void) | null = null;
 let lastSpot = "";
 /** The last press in the bar was a mouse or finger, not a key: after a change, back to typing. */
 let byPointer = false;
@@ -68,8 +69,8 @@ function readOnly(shape: Shape): boolean {
 }
 
 function hide(): void {
-  cancelAnimationFrame(frame);
-  frame = 0;
+  stopFollowing?.();
+  stopFollowing = null;
   const leaving = bar;
   bar = null;
   lastSpot = "";
@@ -106,17 +107,8 @@ export function paintTextBar(): void {
   bar.dataset.tebShape = facts.shapeId;
   place();
   refreshTextAlignCard();
-  if (!frame) follow();
-}
-
-/** Every frame while typing: a zoom, a pan, a glide or a growing box moves the bar with it. */
-function follow(): void {
-  frame = requestAnimationFrame(() => {
-    frame = 0;
-    if (!bar) return;
-    place();
-    follow();
-  });
+  // A zoom, a pan, a glide or a growing box moves the bar with it.
+  stopFollowing ??= followMoves(() => textEditTarget()?.node ?? null, place);
 }
 
 function place(): void {

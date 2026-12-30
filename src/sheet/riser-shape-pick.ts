@@ -36,7 +36,7 @@ function paint(): void {
   const id = CSS.escape(pick.id);
   // A backbone: its lines, as a picked group's are drawn. A closet's outline is its own mark (pickMarkSvg).
   writeSheetCss(sheet, pick.kind === "backbone"
-    ? `.riser-sheet :is(line, path).rs-line[data-riser-backbone="${id}"] { stroke: var(--accent) !important; stroke-width: 2px !important; vector-effect: non-scaling-stroke; }`
+    ? `.riser-sheet :is(line, path).rs-line[data-riser-backbone="${id}"] { stroke: var(--accent) !important; stroke-width: calc(2 * var(--screen-px, 1px)) !important; vector-effect: non-scaling-stroke; }`
     : "");
 }
 

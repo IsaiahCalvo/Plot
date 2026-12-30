@@ -121,12 +121,12 @@ export function showOnCss(document: PlotDocument, deviceIds: readonly string[]):
   const all = `:is(${found.join(", ")})`;
   return [
     // The Patching Schedule is its own drawing, not a detail page: a row picked there showed nothing (broken-feel audit, 2026-11-10).
-    `:is(.detail-sheet, .patching-sheet-table) .ds-hit${all} { fill: var(--accent); fill-opacity: 0.06; stroke: var(--accent); stroke-width: 2px; vector-effect: non-scaling-stroke; }`,
-    `.riser-sheet :is(line, path, ellipse, rect)${all} { stroke: var(--accent); stroke-width: 2px; vector-effect: non-scaling-stroke; }`,
+    `:is(.detail-sheet, .patching-sheet-table) .ds-hit${all} { fill: var(--accent); fill-opacity: 0.06; stroke: var(--accent); stroke-width: calc(2 * var(--screen-px, 1px)); vector-effect: non-scaling-stroke; }`,
+    `.riser-sheet :is(line, path, ellipse, rect)${all} { stroke: var(--accent); stroke-width: calc(2 * var(--screen-px, 1px)); vector-effect: non-scaling-stroke; }`,
     // Color only: a heavier weight would widen the words and shift them on every pick (Visio keeps a picked shape's text as it is).
     `.riser-sheet text${all} { fill: var(--accent); stroke: none; }`,
     // A picked riser label's text block: maxGraph's selection box, one dashed pixel (VERTEX_SELECTION_DASHED).
-    `.riser-sheet rect.rs-label-box${all} { stroke-width: 1px; stroke-dasharray: 4 3; }`,
+    `.riser-sheet rect.rs-label-box${all} { stroke-width: var(--screen-px, 1px); stroke-dasharray: calc(4 * var(--screen-px, 1px)) calc(3 * var(--screen-px, 1px)); }`,
   ].join("\n");
 }
 
@@ -169,7 +169,7 @@ function pickedRowsCss(deviceIds: readonly string[]): string {
   const mine = pickedRows.rows.map((row) => `[data-row-schedule="${CSS.escape(row.schedule)}"][data-row-n="${CSS.escape(row.n)}"]`).join(", ");
   // A pick lives on one plan Sheet, so rows of Devices on two floors outline even when the pick holds one floor's.
   return [
-    `.detail-sheet.schedule-sheet .ds-hit[data-row-n]:is(${mine}) { fill: var(--accent); fill-opacity: 0.06; stroke: var(--accent); stroke-width: 2px; vector-effect: non-scaling-stroke; }`,
+    `.detail-sheet.schedule-sheet .ds-hit[data-row-n]:is(${mine}) { fill: var(--accent); fill-opacity: 0.06; stroke: var(--accent); stroke-width: calc(2 * var(--screen-px, 1px)); vector-effect: non-scaling-stroke; }`,
     `.detail-sheet.schedule-sheet .ds-hit[data-row-n]:not(${mine}) { stroke: none; }`,
     `.detail-sheet.schedule-sheet .ds-hit[data-row-n]:not(${mine}):not(:hover) { fill: transparent; }`,
   ].join("\n");
