@@ -58,6 +58,24 @@ function px(name: string): number {
 }
 
 /**
+ * How far the strip's left edge moves as the panel takes `taken` px of its room. It stands in the middle of the
+ * room it has, so a short strip moves half of that and one that fills the canvas all of it.
+ */
+export function stripShift(pane: number, natural: number, taken: number, inset: number): number {
+  const leftIn = (room: number): number => Math.max(0, room - natural) / 2;
+  const whole = pane - 2 * inset;
+  return taken + leftIn(whole - taken) - leftIn(whole);
+}
+
+function tabsShift(strip: HTMLElement | null, taken: number, inset: number): number {
+  const pane = strip?.parentElement?.clientWidth ?? 0;
+  if (!strip || !pane) return taken;
+  const scroller = strip.querySelector<HTMLElement>("[data-sheet-tabs]");
+  const hidden = scroller ? Math.max(0, scroller.scrollWidth - scroller.clientWidth) : 0;
+  return stripShift(pane, strip.offsetWidth + hidden, taken, inset);
+}
+
+/**
  * 768 to 1279 the panel stands over the canvas, and the Sheet tabs and the
  * toast step out from under it (chrome.css): they leapt the panel's width in
  * one frame while it was still sliding in (KAL-864). They glide over in step
@@ -68,7 +86,7 @@ function slideRiders(host: HTMLElement, opening: boolean, width: number, timing:
   if (!stack || !stack.matches(".is-medium, .is-narrow")) return [];
   // The class has moved them already; how far is what the rules add (chrome.css `.is-left-open`).
   const shifts: Array<[string, number]> = [
-    [".sheet-tabs", width + px("--sp-2")],
+    [".sheet-tabs", tabsShift(stack.querySelector<HTMLElement>(".sheet-tabs"), width + px("--sp-2"), px("--sp-2"))],
     [".toast-stack", (width + px("--sp-4")) / 2],
   ];
   const riders: Animation[] = [];

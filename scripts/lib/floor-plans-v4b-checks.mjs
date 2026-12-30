@@ -130,6 +130,7 @@ export async function checkSameSpot(ctx, page, file) {
   const mx = (a.x + b.x + b.width) / 2;
   const clip = { x: Math.max(0, mx - 160), y: Math.max(0, a.y - 140), width: 320, height: 240 };
   await ctx.shot(page, "same-spot", { clip });
+  await page.click('[data-head-menu="share"]');
   await page.click("#print-set");
   await page.waitForSelector("[data-print-set-list]", { timeout: 6000 }).catch(() => {});
   const note = (await page.textContent("[data-print-set-list]").catch(() => "")) ?? "";

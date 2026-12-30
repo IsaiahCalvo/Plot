@@ -58,7 +58,8 @@ const issueName = {
   expected: "the hint and Description follow the number typed; a Description he typed stays; the PDF takes the hint's name",
   run: async (page) => {
     await page.evaluate(() => (window.__sweepPdf.bytes = null));
-    await visible(page, "#print-set, .region-right-rail button:has-text('Issue')").click();
+    await page.click('[data-head-menu="share"]');
+    await page.click("#print-set");
     await page.waitForSelector("[data-print-rev-number]", { timeout: 8000 });
     const number = visible(page, "[data-print-rev-number]");
     const description = visible(page, "[data-print-rev-description]");
@@ -169,7 +170,8 @@ const scaleTypo = {
     await visible(page, "[data-calibrate-apply-btn]").click();
     await wait(page, 900);
     await openSheet(page, "A2");
-    await visible(page, "#print-set, .region-right-rail button:has-text('Issue')").click();
+    await page.click('[data-head-menu="share"]');
+    await page.click("#print-set");
     await page.waitForSelector("[data-print-confirm]", { timeout: 8000 });
     const item = page.locator("[role=dialog] li", { hasText: "floor plan says" }).first();
     const words = ((await item.textContent().catch(() => "")) ?? "").replace(/\s+/g, " ").trim();

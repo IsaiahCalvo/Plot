@@ -37,7 +37,7 @@ export async function keys(bench, check) {
   // What a button opens takes the keys, and gives them back to that button as it shuts.
   const lost = [];
   let tried = 0;
-  for (const name of ["Share or export", "Menu", "Toolbars", "Keyboard shortcuts", "Account menu", "Views", "All 21 Pages", "Shapes tools", "Text tools", "Snap settings", "View", "Issue Revision 1"]) {
+  for (const name of ["Share or export", "Menu", "Toolbars", "Keyboard shortcuts", "Account menu", "Views", "All 21 Pages", "More Shapes tools", "More Text tools", "Saved tools", "Snap settings", "View"]) {
     const opener = page.getByRole("button", { name, exact: true }).first();
     if (!(await opener.count())) continue;
     tried += 1;

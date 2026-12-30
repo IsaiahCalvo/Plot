@@ -6,7 +6,8 @@ export default async function issue(t) {
   if (phone) return;
   await page.keyboard.press("Escape");
   await page.keyboard.press("Escape");
-  await page.locator("#print-set").click();
+  await page.click('[data-head-menu="share"]');
+  await page.click("#print-set");
   await page.waitForSelector("[data-print-confirm]");
   await shot("issue-dialog");
   const [download] = await Promise.all([page.waitForEvent("download", { timeout: 90000 }).catch(() => null), page.locator("[data-print-confirm]").click()]);

@@ -6,13 +6,17 @@ import { createStore, type Store } from "./store.ts";
  * ... maybe we can have a toggle that allows you to expand, contract, and collapse" them, "similar
  * heights, corner radii ... perfectly in line".
  *
- * - **Large**: the tool bar shows each group's four tools at once, 68 px tall, as it did before
- *   KAL-876 folded it; the strip beside it takes the same height on two rows.
- * - **Small** (the start): one 38 px row of lead tools, a caret opening each group, as today.
+ * - **Large** (the start since KAL-1071): the tool bar shows each group's four tools with the group's name
+ *   under them; the strip beside it takes the same height on two rows. Isaiah, Dec 30: "How come the toolbar at
+ *   the bottom is one line? ... we should also have the expanded version too, like we used to have."
+ * - **Small**: one 38 px row of lead tools, a caret opening each group.
  * - **Hidden**: both step aside. The keys and a running command's prompt still work.
  *
- * The left rail's Toolbars button (rail-foot.ts) holds the choice, as Survey's does (KAL-999):
- * Tool bar shows or hides them, Compact tool bar is Small.
+ * A button at the tool bar's right end goes between Large and Small. The left rail's Toolbars button
+ * (rail-foot.ts) has the same choice, as Survey's does (KAL-999), and shows or hides the bars.
+ *
+ * Large needs room. Where the canvas is too narrow or short for it, the bars stand Small until there is
+ * room again (`barsNow`), and the choice is kept.
  *
  * Both bars share one height, one corner, and one gap above the bottom edge in every size
  * (chrome.css, "--bars-h"). The choice is kept per browser.
@@ -27,11 +31,11 @@ export const BARS_SIZES: readonly BarsSize[] = ["large", "small", "hidden"];
 
 function readSize(): BarsSize {
   try {
-    if (typeof localStorage === "undefined") return "small";
+    if (typeof localStorage === "undefined") return "large";
     const value = localStorage.getItem(SIZE_KEY);
-    return value === "large" || value === "hidden" ? value : "small";
+    return value === "small" || value === "hidden" ? value : "large";
   } catch {
-    return "small";
+    return "large";
   }
 }
 
@@ -39,9 +43,9 @@ export const barsSize: Store<BarsSize> = createStore<BarsSize>(readSize());
 
 function readShown(): BarsSize {
   try {
-    return typeof localStorage !== "undefined" && localStorage.getItem(SHOWN_KEY) === "large" ? "large" : "small";
+    return typeof localStorage !== "undefined" && localStorage.getItem(SHOWN_KEY) === "small" ? "small" : "large";
   } catch {
-    return "small";
+    return "large";
   }
 }
 
@@ -69,21 +73,63 @@ export function toggleBarsShown(): void {
   setBarsSize(barsSize.get() === "hidden" ? shownBarsSize() : "hidden");
 }
 
-/** Its Compact tool bar switch. */
+/** Its Compact tool bar switch, and the button at the tool bar's end. */
 export function toggleBarsCompact(): void {
   setBarsSize(barsSize.get() === "small" ? "large" : "small");
 }
 
 /** For tests. */
-export function resetBarsSize(size: BarsSize = "small"): void {
-  lastShown = size === "hidden" ? "small" : size;
+export function resetBarsSize(size: BarsSize = "large"): void {
+  roomy = true;
+  lastShown = size === "hidden" ? "large" : size;
   barsSize.set(size);
+}
+
+/** The canvas Large needs: its tools, the strip at its longest beside them, and the gaps (chrome.css). */
+const LARGE_WIDTH_PX = 960;
+/** Under this height of canvas the bars keep to one row. */
+export const SHORT_DESK_PX = 420;
+
+let roomy = true;
+
+/** Said by bind-chrome.ts with the canvas's room, before it sizes the bars. True when that turns Large on or off. */
+export function setBarsRoom(width: number, height: number): boolean {
+  const next = width <= 0 || height <= 0 ? roomy : width >= LARGE_WIDTH_PX && height >= SHORT_DESK_PX;
+  if (next === roomy) return false;
+  roomy = next;
+  return true;
+}
+
+export function barsHaveRoom(): boolean {
+  return roomy;
+}
+
+/** The size on screen: the choice, or Small where Large has no room. */
+export function barsNow(): BarsSize {
+  const size = barsSize.get();
+  return size === "large" && !roomy ? "small" : size;
+}
+
+/** What the button at the tool bar's end says. */
+export function barsButtonTip(): string {
+  return !roomy ? "Make the window bigger to show all the tools" : barsNow() === "large" ? "Show one line of tools" : "Show all the tools";
+}
+
+/** That button follows the bars wherever they were changed. */
+export function syncBarsButton(root: ParentNode): void {
+  const button = root.querySelector<HTMLElement>("[data-bars-toggle]");
+  if (!button) return;
+  const tip = barsButtonTip();
+  if (button.dataset.tip !== tip) button.dataset.tip = tip;
+  if (button.getAttribute("aria-label") !== tip) button.setAttribute("aria-label", tip);
+  const off = String(!roomy);
+  if (button.getAttribute("aria-disabled") !== off) button.setAttribute("aria-disabled", off);
 }
 
 /**
  * How far up from the bottom the canvas keeps the page clear at Fit, so the bars never sit on it:
  * the bar's height, its 16 px gap below, and 10 px of air above.
  */
-export function bottomBarsInset(size: BarsSize = barsSize.get()): number {
-  return size === "large" ? 84 : size === "small" ? 64 : 24;
+export function bottomBarsInset(size: BarsSize = barsNow()): number {
+  return size === "large" ? 114 : size === "small" ? 64 : 24;
 }

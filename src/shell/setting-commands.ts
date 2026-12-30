@@ -91,7 +91,7 @@ export function settingCommands(): Command[] {
   }));
 }
 
-/** The Project window and the Tool sets on the dock, by name. */
+/** The Project window and Saved tools on the dock, by name. */
 export function placeCommands(): Command[] {
   return [{
     id: "setting:project",
@@ -101,7 +101,7 @@ export function placeCommands(): Command[] {
     run: () => openRailWindow("project"),
   }, {
     id: "setting:tool-sets",
-    label: "Tool sets",
+    label: "Saved tools",
     icon: "bookmarkPlus",
     words: "setting saved tools presets chest",
     run: () => setChromeState({ flyout: "g-sets" }),

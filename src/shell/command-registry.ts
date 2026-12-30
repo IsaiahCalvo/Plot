@@ -195,7 +195,7 @@ export function allCommands(): Command[] {
     forward("group", "Group", "group", "[data-group-pick]", { key: keyText("group") }),
     forward("ungroup", "Ungroup", "ungroup", "[data-ungroup-pick]", { key: keyText("ungroup") }),
     forward("delete", "Delete selection", "trash", "[data-delete-selected]", { key: keyText("delete"), words: "remove erase" }),
-    forward("issue", "Issue", "filePdf", "#print-set", { words: "issue pdf set revision export" }),
+    forward("issue", "Issue", "issue", "#print-set", { words: "issue pdf set revision export" }),
     forward("print", "Print", "print", '#head-menu-share [data-head-item="export-print"]', { key: keyText("print"), words: "printer paper pdf page set" }),
     forward("save", "Save now", "save", "#save-plot", { key: keyText("save") }),
     forward("new-project", "New / Import", "folderPlus", "[data-empty-create]", { words: "create job new project document import" }),

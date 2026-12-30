@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { applyAction, createProject } from "../src/document/model.ts";
 import { pageRailHtml } from "../src/shell/page-rail.ts";
-import { headActionsHtml, issueButtonHtml, renderPropsHeaderHtml, rightStripHtml } from "../src/shell/context-rail.ts";
+import { headActionsHtml, issueRowHtml, renderPropsHeaderHtml, rightStripHtml } from "../src/shell/context-rail.ts";
 import { expandProps, propsBodyShown, propsFold, resetPropsFold, setPropsOpen, toggleProps } from "../src/shell/props-fold.ts";
 import { selectionBarButtons } from "../src/sheet/selection-bar-html.ts";
 import { iconNames } from "../src/shell/icons.ts";
@@ -74,20 +74,21 @@ describe("the panel is docked and opens and shuts from its strip", () => {
 describe("the header fits at 1440", () => {
   it("Issue names the revision that goes out next", () => {
     const document = job();
-    expect(issueButtonHtml(document, false)).toContain(">Issue Revision 0<");
+    expect(issueRowHtml(document, false)).toContain(">Issue Revision 0…<");
     const issued = { ...document, issues: [{ number: "0" }] } as never;
-    expect(issueButtonHtml(issued, false)).toContain(">Issue Revision 1<");
-    expect(issueButtonHtml(issued, false)).toContain('data-tip="Revision 0 went out. Issue checks the set, then makes revision 1."');
+    expect(issueRowHtml(issued, false)).toContain(">Issue Revision 1…<");
+    expect(issueRowHtml(issued, false)).toContain("The final PDF, marked Revision 1");
     const lettered = { ...document, issues: [{ number: "A" }] } as never;
-    expect(issueButtonHtml(lettered, false)).toContain(">Issue Revision B<");
-    expect(issueButtonHtml(createProject({ name: "Empty" }), false)).toMatch(/disabled data-tip="Add a Page to Issue"/);
+    expect(issueRowHtml(lettered, false)).toContain(">Issue Revision B…<");
+    expect(issueRowHtml(createProject({ name: "Empty" }), false)).toMatch(/disabled>.*Add a Page first/);
   });
 
   it("has no Export button of its own and no chevron", () => {
     const html = headActionsHtml({ document: job(), busy: false });
     expect(html).not.toContain("head-export");
     expect(html).not.toContain("data-props-expand ");
-    expect(html.match(/p-btn is-primary/g)).toHaveLength(1);
+    // Issue is a row of Share's menu, not a blue button (Isaiah, Dec 30, KAL-1071).
+    expect(html).not.toContain("p-btn is-primary");
   });
 });
 

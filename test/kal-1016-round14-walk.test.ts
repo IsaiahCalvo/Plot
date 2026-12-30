@@ -170,12 +170,13 @@ describe("KAL-1016: views, the Highlighter and the first press", () => {
     for (const field of ["Subject", "Note"]) {
       await arm("rectangle");
       await drag(page, at, [at[0] + 90, at[1] + 50]);
+      // In the panel: the tool bar has a Note of its own.
       // The field goes while he is still in it: the browser closes it in the middle of the paint, and it saves there.
-      await page.getByLabel(field, { exact: true }).filter({ visible: true }).first().fill(`Kept ${field}`);
+      await page.locator(".props-panel").getByLabel(field, { exact: true }).filter({ visible: true }).first().fill(`Kept ${field}`);
       await arm("pen");
       await page.waitForTimeout(500);
       expect(errors, field).toEqual([]);
-      expect(await page.getByLabel(field, { exact: true }).filter({ visible: true }).count(), `${field} left the panel`).toBe(0);
+      expect(await page.locator(".props-panel").getByLabel(field, { exact: true }).filter({ visible: true }).count(), `${field} left the panel`).toBe(0);
       expect(await page.evaluate(() => document.activeElement?.getAttribute("type")), "no slider took the keys").not.toBe("range");
     }
     await page.waitForTimeout(1500);
