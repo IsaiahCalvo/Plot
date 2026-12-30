@@ -814,6 +814,32 @@
   border-radius: var(--r-control);
 }
 
+/* The words under the diagram keep one height: a traced circuit takes the hint's room. Two lines of trace once
+   made the picture smaller, and the wire he had just clicked moved away from the pointer. */
+.te-say {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  gap: var(--sp-2);
+  height: 68px;
+}
+
+.te-say:has(> .is-on) > .te-hint {
+  display: none;
+}
+
+.te-say > .is-on {
+  align-items: flex-start;
+  max-height: 100%;
+  overflow-y: auto;
+}
+
+/* A problem's steps are read in full. */
+.te-say:has(> .is-problem) {
+  height: auto;
+  min-height: 68px;
+}
+
 .te-trace-bar span {
   flex: 1;
   min-width: 0;
