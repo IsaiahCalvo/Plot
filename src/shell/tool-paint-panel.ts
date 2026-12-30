@@ -3,7 +3,7 @@ import { bumpLevel, withCloudBump } from "../document/cloud-bump.ts";
 import { defaultStroke } from "../document/shapes.ts";
 import { TEXT_BACKGROUNDS, parseTextBackground } from "../document/text-background.ts";
 import { DEFAULT_TEXT_SIZE_PT, parseTextSize, textSizeChoices } from "../document/text-size.ts";
-import { FILL_TOOLS, isPaintTool, paintForTool, withToolPaint, type PaintTool, type ToolPaint } from "../document/tool-settings.ts";
+import { FILL_TOOLS, isPaintTool, paintForTool, paintToolOf, withToolPaint, type PaintTool, type ToolPaint } from "../document/tool-settings.ts";
 import { bumpRowHtml, fillRowsFor, LAYER_CHOICE, outlineRowFor } from "./fill-style-panel.ts";
 import { layerLine, strokeFromLayer, withByLayerPart } from "../document/layer-style.ts";
 import { layerColor, LAYER_SHAPES } from "../document/layers.ts";
@@ -25,7 +25,8 @@ import { lookOf, sampleKind, toolStyleKey } from "./style-swatch.ts";
  */
 
 /** What the settings row above the tools has no room for: the fill's type, a text box's size and background. */
-export function nextPaintRowsHtml(tool: string): string {
+export function nextPaintRowsHtml(armed: string): string {
+  const tool = paintToolOf(armed);
   if (!isPaintTool(tool)) return "";
   const { row, selectBox } = ppKit;
   const paint = paintForTool(toolSettings(), tool);

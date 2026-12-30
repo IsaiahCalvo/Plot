@@ -59,7 +59,7 @@ function paintHint(edge: SVGElement | null): void {
     hint.dataset.framePickHint = "";
     hint.className = "frame-pick-hint";
     hint.setAttribute("role", "status");
-    hint.innerHTML = `<span class="sel-bar-lead">Selecting</span> Viewport <span class="frame-pick-how">Double-click to work on the plan</span>`;
+    hint.innerHTML = `<span class="sel-bar-lead">Selecting</span> Viewport <span class="frame-pick-how">Double-click to work inside it</span>`;
     document.body.append(hint);
   }
   const box = edge.getBoundingClientRect();
@@ -78,6 +78,15 @@ export function pickFrame(sheetId: string): void {
   pickedSheet = sheetId;
   listenForEsc();
   paint();
+}
+
+/** A click on a made page's empty paper: inside the frame it picks the frame, in the margin round it nothing is under the pointer, and a double-click there opens nothing. */
+export function pickFrameAt(sheetId: string, at: { clientX: number; clientY: number }): void {
+  const edge = [...document.querySelectorAll<SVGElement>("[data-viewport-edge]")].find((one) => one.closest<HTMLElement>("[data-desk]")?.dataset.sheetId === sheetId);
+  const box = edge?.getBoundingClientRect();
+  const inside = !box || (at.clientX >= box.left && at.clientX <= box.right && at.clientY >= box.top && at.clientY <= box.bottom);
+  if (inside) pickFrame(sheetId);
+  else clearFramePick();
 }
 
 /** Drop the frame pick: any other pick, a click elsewhere, Esc, or Viewport mode. */

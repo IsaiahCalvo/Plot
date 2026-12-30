@@ -3,7 +3,7 @@ import { weightPt } from "../document/line-weight.ts";
 import { startingEnds } from "../document/line-ends.ts";
 import { layerColor, LAYER_SHAPES } from "../document/layers.ts";
 import { DEFAULT_TEXT_SIZE_PT, textRowOf, textSizeChoices } from "../document/text-size.ts";
-import { FILL_TOOLS, isPaintTool, newTextRow, paintForTool, quickColorsFor, type PaintTool, type ToolPaint } from "../document/tool-settings.ts";
+import { FILL_TOOLS, isPaintTool, newTextRow, paintForTool, paintToolOf, quickColorsFor, type PaintTool, type ToolPaint } from "../document/tool-settings.ts";
 import { editDesk } from "../sheet/edit-command.ts";
 import { toolSettings } from "../sheet/tool-settings-client.ts";
 import { installFillStyleListeners } from "./fill-style-bind.ts";
@@ -53,7 +53,8 @@ export function showWordsRow(on: boolean): void {
   wordsShown = on;
 }
 
-export function styleRowHtml(tool: string): string {
+export function styleRowHtml(armed: string): string {
+  const tool = paintToolOf(armed);
   // A hatch is its fill alone: the panel sets that.
   if (!isPaintTool(tool) || tool === "hatch") return "";
   installFillStyleListeners();

@@ -17,7 +17,9 @@ describe("paint per tool (Survey's model)", () => {
     expect(paintForTool(settings, "line").stroke).toEqual(defaultStroke({ color: "#ff0000", weightIn: 2 / 72 }));
     expect(paintForTool(settings, "cloud").stroke).toEqual(defaultStroke({ color: "#c42747", weightIn: 2.5 / 72 }));
     expect(paintForTool(settings, "pen").stroke).toEqual(defaultStroke({ color: "#ff0000", weightIn: 3 / 72 }));
-    expect(paintForTool(settings, "arc").stroke).toEqual(defaultStroke());
+    // Arc and Spline start as the Line does; Freehand has no Survey tool to copy.
+    for (const tool of ["arc", "spline"]) expect(paintForTool(settings, tool).stroke).toEqual(paintForTool(settings, "line").stroke);
+    expect(paintForTool(settings, "freehand").stroke).toEqual(defaultStroke());
   });
 
   it("keeps each tool's paint apart", () => {

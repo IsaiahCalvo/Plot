@@ -7,7 +7,7 @@ import { ALLOWANCE_KEYS, ALLOWANCE_LABELS, ALLOWANCE_LIMITS } from "../document/
 import { hideFieldTip, REASON_MS, sayAtField } from "./field-guard.ts";
 import { polylineLength } from "../document/polyline-arcs.ts";
 import { planScaleOf } from "../document/pathways.ts";
-import { DASH_PRESETS, dashKeyOf, dashOfKey } from "../document/dash-presets.ts";
+import { dashOfKey } from "../document/dash-presets.ts";
 import type { FieldKind } from "./field-kinds.ts";
 import { FLOOR_HINT, floorChangeMessage, parseFloor } from "../document/floor-label.ts";
 import { areaFieldAction } from "../document/floor-area-edit.ts";
@@ -32,7 +32,7 @@ import { cableLengthTbd, deviceField, isIpDevice, type Block, type Device } from
 import { ampZones, isAmplifier, isCommandSpeaker, isIpSpeaker, isPagingSpeaker, isStationSpeaker, speakerTap, tapWords, zoneKey } from "../document/systems/paging-zones.ts";
 import { speakerTaps, tapsAt } from "../document/systems/speaker-taps.ts";
 import { tapProblem } from "../document/systems/tap-text.ts";
-import { defaultStroke, geomBox, isTurnedRectangle, type Arrowheads, type Shape, type StrokeStyle } from "../document/shapes.ts";
+import { geomBox, isTurnedRectangle, type Arrowheads, type Shape } from "../document/shapes.ts";
 import { canCloud, marksRevision } from "../document/cloud-border.ts";
 import { saveState, selection } from "./contracts.ts";
 import { ownSiteSelectAction, titleBlockPanelEdit } from "./title-block-panel.ts";
@@ -74,7 +74,7 @@ import { textTurnOf } from "../document/text-look.ts";
 import { devicePinPos, pinPosEdit, PIN_POS, shapePinPos, shapeTurns } from "../sheet/pin-pos.ts";
 import { installRailMore, moreHtml } from "./rail-more.ts";
 import { installRailFit } from "./rail-fit.ts";
-import { isPaintTool } from "../document/tool-settings.ts";
+import { isPaintTool, paintToolOf } from "../document/tool-settings.ts";
 import { deviceCableSection, pathwayClickAction, pathwayFieldAction, pathwayPanelBody, pathwaySelectAction } from "../sheet/pathway-panel.ts";
 import { installPageCard } from "./page-card.ts";
 import { formatPosition, keepsRotation, readPosition, rotationEdit, rotationOf, shapePanelBox } from "./shape-position.ts";
@@ -161,9 +161,8 @@ const FIXED_LOOK: Partial<Record<string, string>> = {
  * A tool that draws a new annotation, so its next look shows here. The rest (Pan, Zoom window, Crop plan, Move, Copy,
  * Rotate, Offset...) draw nothing with a stroke of their own: "Next annotation" over them was two dead fields.
  */
-const STROKE_TOOLS: ReadonlySet<string> = new Set(["highlighter", "spline", "ttr", "ttt"]);
 function drawsNew(tool: string): boolean {
-  return isPaintTool(tool) || FIXED_LOOK[tool] !== undefined || STROKE_TOOLS.has(tool);
+  return isPaintTool(paintToolOf(tool)) || FIXED_LOOK[tool] !== undefined;
 }
 
 function stat(value: string, why = "", attrs = ""): string {
@@ -240,27 +239,12 @@ function layerValue(document: PlotDocument, layerId: string | null, items: reado
 /** Survey's widths up to 12 pt, in inches of the printed line. */
 const weightChoices = (): number[] => WEIGHTS_PT.slice(0, 8).map(weightInOf);
 
-/** Dash patterns, in inches on paper. The keys match what `desk.ts` reads for the next Shape. */
-const DASHES = DASH_PRESETS;
-const dashKey = dashKeyOf;
 
 function weightOptions(weightIn: number): { value: string; label: string; on: boolean }[] {
   const same = (value: number): boolean => Math.abs(value - weightIn) < 5e-4;
   const choices = weightChoices();
   const list = choices.some(same) ? choices : [...choices, weightIn].sort((a, b) => a - b);
   return list.map((value) => ({ value: String(value), label: weightLabel(value), on: same(value) }));
-}
-
-/**
- * Stroke and Dash for the next Shape while a draw tool is armed. `desk.ts`
- * binds these two selects by their `data-stroke-*` names.
- */
-export function renderStrokeFieldsHtml(stroke: StrokeStyle): string {
-  const safe = defaultStroke(stroke);
-  const dashes = DASHES.slice(0, 2).map((d) => ({ value: d.key, label: d.label, on: dashKey(safe.dash) === d.key }));
-  return `
-    ${row("Stroke", selectBox(`id="sel-weight" data-stroke-weight`, weightOptions(safe.weightIn), "Stroke weight"))}
-    ${row("Dash", selectBox(`id="sel-dash" data-stroke-dash`, dashes, "Dash"))}`;
 }
 
 const OLD_HEADS = [
@@ -1697,11 +1681,9 @@ export function renderSelectionSectionHtml(input: { document: PlotDocument; shee
     const tracing = input.tool === "polygon" && isTraceMode();
     const next = tracing
       ? `${row("Color", stat("Black"))}${row("Stroke", stat(`${weightLabel(TRACE_STROKE.weightIn)}`))}<p class="pp-note">Trace draws the outline in black. Polygon keeps its own color for your other annotations.</p>`
-      : isPaintTool(input.tool)
-        ? nextPaintRowsHtml(input.tool)
-        : FIXED_LOOK[input.tool] !== undefined
-          ? `<p class="pp-note">${FIXED_LOOK[input.tool]}</p>`
-          : renderStrokeFieldsHtml(defaultStroke());
+      : FIXED_LOOK[input.tool] !== undefined
+        ? `<p class="pp-note">${FIXED_LOOK[input.tool]}</p>`
+        : nextPaintRowsHtml(input.tool);
     body = wallToolBody(input.tool) ?? section("next", "Next annotation", next);
   } else {
     body = sheetSettingsBody(input.document, sheet);

@@ -68,7 +68,7 @@ export function say(text: string, tone?: "error"): void {
 
 export function repaint(): void {
   if (!desk) return;
-  repaintEditBar(desk.root, currentItems().length, scaleOf(desk.sheet) !== null, promptHtml);
+  repaintEditBar(desk.root, currentItems().length, scaleOf(desk.sheet), promptHtml);
   paintPreview();
 }
 

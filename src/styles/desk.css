@@ -358,17 +358,26 @@ html[data-focus-ring="keyboard"] .desk[data-tab-focus]:focus-visible {
   font-weight: 700;
 }
 
+/* The plan's own layer is empty on a page Plot draws. It lay over the rows and boxes, so pointing at one showed no
+   tint, no hand and no tip, though a click worked. */
+:is(.detail-sheet, .patching-sheet-table, .front-sheet:not(.plan-legend)) ~ .underlay-host {
+  pointer-events: none;
+}
+
 .detail-sheet .ds-hit,
+.front-sheet .ds-hit,
 .patching-sheet-table .ds-hit {
   fill: transparent;
   pointer-events: all;
   cursor: pointer;
 }
 
+/* These lie over the words, so the tint is the full accent, very thin: the pale wash over them turned them grey. */
 .detail-sheet .ds-hit:hover,
+.front-sheet .ds-hit:hover,
 .patching-sheet-table .ds-hit:hover {
-  fill: var(--accent-wash);
-  fill-opacity: 0.35;
+  fill: var(--accent);
+  fill-opacity: 0.04;
 }
 
 /* A door dragged on a panel's H page (panel-door-drag.ts): the board under it lights, and a label follows the pointer. */
@@ -378,15 +387,15 @@ body.is-door-dragging * {
 }
 
 .detail-sheet .ds-hit.is-drop {
-  fill: var(--accent-wash);
-  fill-opacity: 0.6;
+  fill: var(--accent);
+  fill-opacity: 0.1;
   stroke: var(--accent);
   stroke-width: 0.02;
 }
 
 .detail-sheet .ds-hit.is-no-drop {
-  fill: var(--warn-wash);
-  fill-opacity: 0.6;
+  fill: var(--warn);
+  fill-opacity: 0.12;
 }
 
 .pd-ghost {
