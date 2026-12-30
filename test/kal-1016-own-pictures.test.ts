@@ -1,4 +1,4 @@
-import { PDFDocument, PDFName, PDFRawStream, type PDFImage } from "pdf-lib";
+import { PDFDict, PDFDocument, PDFName, PDFRawStream, type PDFImage } from "pdf-lib";
 import { describe, expect, it } from "vitest";
 import { encodeScanPng } from "../src/document/scan-clean.ts";
 import { copyPageKeepingLayers } from "../src/document/pdf-plan-layers.ts";
@@ -60,5 +60,44 @@ describe("a page of a scanned set that goes out", () => {
     const source = { fileName: "set.pdf", mimeType: "application/pdf", bytesBase64: encodeUnderlayBytes(bytes), page: 1, pageCount: 3, sourceWidth: 612, sourceHeight: 396 };
     const placed = applyAction({ document: newProjectDocument({ name: "Maple" }), action: { type: "placeUnderlay", sheetId: "B1", ...source } });
     expect(await scansIn(await renderDraftPdf(placed as never, "B1"))).toEqual([41]);
+  });
+});
+
+describe("a page of a set that gives every page all its fonts", () => {
+  it("goes out alone with the fonts it writes with", async () => {
+    const from = await PDFDocument.create();
+    const fonts = [await from.embedFont("Helvetica"), await from.embedFont("Courier"), await from.embedFont("Times-Roman")];
+    const page = from.addPage([612, 396]);
+    page.drawText("Sheet", { font: fonts[1]! });
+    fonts.forEach((font, i) => page.node.setFontDictionary(PDFName.of(`Spare${i}`), font.ref));
+    const to = await PDFDocument.create();
+    to.addPage(copyPageKeepingLayers(await PDFDocument.load(await from.save()), to, 0));
+    const out = await PDFDocument.load(await to.save());
+    const kept = out.getPage(0).node.Resources()!.lookup(PDFName.of("Font"), PDFDict);
+    expect(kept.keys()).toHaveLength(1);
+    expect(kept.lookup(kept.keys()[0]!, PDFDict).get(PDFName.of("BaseFont"))).toBe(PDFName.of("Courier"));
+  });
+});
+
+describe("a page with links to the other pages of its set", () => {
+  it("goes out alone without those pages, and keeps its web links and the set's own links", async () => {
+    const from = await PDFDocument.create();
+    const pages = [0, 1, 2].map(() => from.addPage([612, 396]));
+    pages.forEach((page, i) => page.drawText(`Sheet ${i}`));
+    await from.flush();
+    const link = (more: object) => from.context.register(from.context.obj({ Type: "Annot", Subtype: "Link", Rect: [0, 0, 9, 9], ...more } as never));
+    pages[0]!.node.set(PDFName.of("Annots"), from.context.obj([
+      link({ Dest: [pages[1]!.ref, "Fit"] }),
+      link({ A: { S: "GoTo", D: [pages[2]!.ref, "Fit"] } }),
+      link({ Dest: [pages[0]!.ref, "Fit"] }),
+      link({ A: { S: "URI", URI: "https://example.com" } }),
+    ]));
+    const to = await PDFDocument.create();
+    to.addPage(copyPageKeepingLayers(from, to, 0));
+    const out = await PDFDocument.load(await to.save());
+    expect(out.getPage(0).node.Annots()!.size()).toBe(2);
+    const drawings = out.context.enumerateIndirectObjects().filter(([, o]) => o instanceof PDFRawStream && !o.dict.has(PDFName.of("Type")));
+    expect(drawings).toHaveLength(1);
+    expect(pages[0]!.node.Annots()!.size()).toBe(4);
   });
 });

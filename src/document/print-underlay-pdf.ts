@@ -4,7 +4,7 @@ import { decodePDFRawStream, PDFArray, PDFDict, PDFDocument, PDFEmbeddedPage, PD
 import { countPdfMarks, embedPdfMarks } from "./pdf-marks.ts";
 import { dropTextOutside, type KeepBox } from "./pdf-text-crop.ts";
 import { hideDrawnMarks } from "./pdf-drawn-marks.ts";
-import { keepOwnPictures } from "./pdf-page-own.ts";
+import { keepOwnParts } from "./pdf-page-own.ts";
 import { planMarksOff } from "./plan-marks.ts";
 import { isLoadFailure } from "../shell/load-failure.ts";
 import { planLayersOff } from "./plan-layers.ts";
@@ -131,7 +131,7 @@ export async function loadPdfUnderlay(underlay: Underlay): Promise<PdfUnderlaySo
     // Plan layers he switched off start off in this copy, so the set hides them as it hides the file's own (hiddenLayerNames).
     turnPdfLayersOff(doc, planLayersOff(underlay));
     const page = doc.getPage(pageIndex);
-    keepOwnPictures(doc, page);
+    keepOwnParts(doc, page);
     const { left, bottom, right, top } = shownPageBox(page);
     const box = { left, bottom, right, top };
     if (!(right > left && top > bottom)) {

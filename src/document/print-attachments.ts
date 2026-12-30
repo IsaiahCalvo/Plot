@@ -1,6 +1,6 @@
 import { loadBroughtPdf } from "./pdf-unlock.ts";
 import { PDFDocument } from "pdf-lib";
-import { keepOwnPictures } from "./pdf-page-own.ts";
+import { keepOwnParts } from "./pdf-page-own.ts";
 import { appendBookmarks, readPageLabels, writePageLabels } from "./pdf-layers.ts";
 import type { Attachment, AttachmentFile } from "./front-matter.ts";
 import { decodeUnderlayBytes, encodeUnderlayBytes } from "./underlay.ts";
@@ -72,7 +72,7 @@ export async function appendAttachments(bytes: Uint8Array, attachments: readonly
     try {
       const source = await loadBroughtPdf(decodeUnderlayBytes(file.bytesBase64));
       const picked = source.getPageIndices().filter((index) => keep(first + index));
-      if (picked.length < source.getPageCount()) for (const index of picked) keepOwnPictures(source, source.getPage(index));
+      if (picked.length < source.getPageCount()) for (const index of picked) keepOwnParts(source, source.getPage(index));
       const pages = await out.copyPages(source, picked);
       if (pages.length === 0) continue;
       const start = out.getPageCount();
