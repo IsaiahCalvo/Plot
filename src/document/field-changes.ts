@@ -201,7 +201,7 @@ type OnSheet = { readonly sheet: Sheet; readonly toPlan: ToPlan; readonly toPage
 
 /**
  * The Sheet a page is, and how a spot on it reads as plan inches there. A Plot or Survey spot is a fraction of the
- * exported page. In a file Walkthru wrote, a spot is a fraction of its plan page, upright, so it reads through the
+ * exported page. In a file Walkthru wrote, or on a drawing Survey sent first, a spot is a fraction of its plan page, upright, so it reads through the
  * plan the import placed and the page's turn, exactly as the import put the Device there.
  */
 function onSheet(sheets: readonly Sheet[], page: InPage, sourceApp: string | undefined, turns: ReadonlyMap<string, number>): OnSheet | undefined {
@@ -210,7 +210,9 @@ function onSheet(sheets: readonly Sheet[], page: InPage, sourceApp: string | und
   const widthPt = Number(page.widthPt) || 0;
   const heightPt = Number(page.heightPt) || 0;
   const plan = sheet.viewport.underlay;
-  if (!fromWalkthru(page, sourceApp) || !plan) {
+  // A drawing that started in Survey made this Sheet, so its page is the plan, as a walk's is.
+  const madeIt = page.source?.app === "survey" && sheet.suitePage !== undefined && sheet.suitePage === walkPageKey(page, "survey");
+  if (!(fromWalkthru(page, sourceApp) || madeIt) || !plan) {
     const vp = sheetViewports(sheet)[0]!;
     return { sheet, widthPt, heightPt, toPlan: (at) => planAt(sheet, page, at), toPage: (at) => pageFraction(planToPaper(vp, at), widthPt, heightPt) };
   }

@@ -2952,19 +2952,20 @@ async function openPlotReturn(walk: WalkFile, bytes: Uint8Array, isCurrent: () =
 }
 
 /**
- * A walk this device has a document of already (KAL-1005): ask whether to update that one, which opens it and lists what
+ * A walk, or a drawing that started in Survey, this device has a document of already (KAL-1005): ask whether to update that one, which opens it and lists what
  * changed, or to make a second. The one saved last when there are several. Answers true when there is nothing left to do.
  */
 async function openSameWalk(walk: WalkFile, isCurrent: () => boolean, finish: () => void): Promise<boolean> {
-  const walkId = walk.pkg.sourceApp === "walkthru" ? walk.pkg.job?.suiteJobId?.trim() : undefined;
+  const survey = walk.pkg.sourceApp === "survey";
+  const walkId = survey || walk.pkg.sourceApp === "walkthru" ? walk.pkg.job?.suiteJobId?.trim() : undefined;
   if (!walkId) return false;
   const listed = await api<PlotsResponse>("/api/plots");
   if (!isCurrent()) return true;
   // A walk made from a job in Walkthru is that job's too, before it has ever come back.
   const madeFrom = new Set((walk.pkg.pages ?? []).flatMap((page) => (page.cameFrom?.app === "plot" && page.cameFrom.jobId ? [page.cameFrom.jobId] : [])));
-  const match = listed.plots.filter((plot) => plot.share?.walkIds?.includes(walkId) || madeFrom.has(plot.share?.projectId ?? "")).sort((a, b) => (b.modifiedAt ?? "").localeCompare(a.modifiedAt ?? ""))[0];
+  const match = listed.plots.filter((plot) => (survey ? plot.share?.surveyIds : plot.share?.walkIds)?.includes(walkId) || madeFrom.has(plot.share?.projectId ?? "")).sort((a, b) => (b.modifiedAt ?? "").localeCompare(a.modifiedAt ?? ""))[0];
   if (!match) return false;
-  const answer = await askSameWalk({ walk: walk.pkg.job?.name?.trim() || "Walkthrough", document: docName(match) });
+  const answer = await askSameWalk({ walk: walk.pkg.job?.name?.trim() || (survey ? "Survey" : "Walkthrough"), document: docName(match), survey });
   if (answer === null || !isCurrent()) return true;
   if (answer === "new") return false;
   await openExisting(match.path);
@@ -9225,14 +9226,15 @@ async function landWalk(
   reviewed: WalkPlan, source: string, beforeReview: PlotDocument, path: string | null,
   replan: (document: PlotDocument) => Promise<WalkPlan>,
 ): Promise<boolean> {
+  const it = reviewed.survey ? "the Survey package" : "the walk";
   await takeOverToEdit();
   if (state.busy) {
-    sayNow("Plot is still busy with something else, so it didn't import the walk. Try again in a moment.", "error");
+    sayNow(`Plot is still busy with something else, so it didn't import ${it}. Try again in a moment.`, "error");
     return false;
   }
   const latest = (): PlotDocument => {
     if (!state.document || state.openPath !== path || blocksEdits()) {
-      throw new Error("The Project changed while the walk was open. Review the walk again to import it.");
+      throw new Error(`The Project changed while ${it} was open. Review it again to import it.`);
     }
     return state.document;
   };
@@ -9249,12 +9251,12 @@ async function landWalk(
       },
     });
     state.document = after;
-    history.checkpoint({ document: after, label: `Import walk ${source}`, pickBefore: before.selection });
+    history.checkpoint({ document: after, label: `Import ${reviewed.survey ? "Survey package" : "walk"} ${source}`, pickBefore: before.selection });
     const newSheet = plan.pages.find((page) => page.isNew)?.sheet;
     const first = allSheets(after).find((sheet) => drawingNumber(sheet.id) === newSheet);
     if (first && first.id !== state.selectedSheetId) turnToSheet(first.id);
     render();
-    if (!await persistOpen("Saved the walk")) return false;
+    if (!await persistOpen(`Saved ${it}`)) return false;
     // A walk of plans alone brings no devices.
     const sheets = plan.pages.filter((page) => page.isNew).length;
     const extra = plan.addedSheets?.length ?? 0;
@@ -9266,10 +9268,10 @@ async function landWalk(
     ].filter(Boolean);
     const changed = changedSentence(plan);
     const all = parts.length > 2 ? `${parts.slice(0, -1).join(", ")} and ${parts.at(-1)}` : parts.join(" and ");
-    setStatus(`Imported ${all || (changed ? "the walk" : "nothing new")} from ${source}.${changed}${leftOutSentence(plan)} Ctrl+Z takes it back.`, "ok");
+    setStatus(`Imported ${all || (changed ? it : "nothing new")} from ${source}.${changed}${leftOutSentence(plan)} Ctrl+Z takes it back.`, "ok");
     return true;
   } catch (error) {
-    setStatus(failureWords("Couldn't import that walk", error), "error");
+    setStatus(failureWords(`Couldn't import ${reviewed.survey ? it : "that walk"}`, error), "error");
     return false;
   } finally {
     state.busy = false;

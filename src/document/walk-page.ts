@@ -56,8 +56,8 @@ export async function placedTurn(sheet: Sheet): Promise<number | undefined> {
 }
 
 /**
- * Each Walkthru page's turn, by page id: the turn of the plan on the Sheet the job made from it, else the page PDF's
- * in the job file, as the import reads it. A page whose PDF the file leaves out is 0. Empty for a file not from Walkthru.
+ * The turn of each page Walkthru or Survey made, by page id: the turn of the plan on the Sheet the job made from it, else the page PDF's
+ * in the job file, as the import reads it. A page whose PDF the file leaves out is 0. Pages Plot printed are left out.
  */
 export async function walkPageTurns(bytes: Uint8Array, sheets: readonly Sheet[] = []): Promise<Map<string, number>> {
   const turns = new Map<string, number>();
@@ -77,9 +77,10 @@ export async function walkPageTurns(bytes: Uint8Array, sheets: readonly Sheet[] 
     return turns;
   }
   for (const page of pkg.pages ?? []) {
-    if ((page.source?.app ?? pkg.sourceApp) !== "walkthru") continue;
+    const app = page.source?.app ?? pkg.sourceApp;
+    if (app !== "walkthru" && app !== "survey") continue;
     const index = Number.isInteger(page.pageIndex) ? page.pageIndex! : 0;
-    const key = walkPageKey(page);
+    const key = walkPageKey(page, app);
     const sheet = key ? sheets.find((one) => one.suitePage === key) : undefined;
     turns.set(clean(page.pageId), (sheet && await placedTurn(sheet)) ?? await pageTurn(files[clean(page.file)], index));
   }

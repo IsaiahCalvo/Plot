@@ -8,6 +8,7 @@ import { sameUnderlayShape } from "./underlay-carry.ts";
 import { decodeUnderlayBytes, type PlaceUnderlayInput, type Underlay } from "./underlay.ts";
 import type { PlanSent } from "./walk-record.ts";
 import type { WalkChange } from "./walk-resend.ts";
+import { quarterTurn } from "./walk-page.ts";
 
 /**
  * A walk whose plan got a new version (Walkthru's "Upload new version") and comes again (KAL-1055). Plot kept the old
@@ -110,7 +111,19 @@ export async function typedPrint(bytes: Uint8Array, index: number): Promise<stri
   return answers.length ? wordsPrint(answers.sort().join("\n")) : "";
 }
 
-type Seen = { readonly key: string; readonly sent: string; readonly typed: string; readonly was: PlanSent | undefined; readonly changed: boolean; taken: boolean };
+const sayRotate = (rotate: number | undefined): { rotate?: number } => (rotate === undefined ? {} : { rotate });
+
+type Seen = { readonly key: string; readonly sent: string; readonly typed: string; readonly was: PlanSent | undefined; readonly changed: boolean; taken: boolean; rotate?: number | undefined };
+
+const rotateIn = async (bytes: Uint8Array, index: number): Promise<number> => {
+  if (!opened.has(bytes)) opened.set(bytes, loadBroughtPdf(bytes).catch(() => undefined));
+  const doc = await opened.get(bytes);
+  return doc && index >= 0 && index < doc.getPageCount() ? quarterTurn(doc.getPage(index).getRotation().angle) : 0;
+};
+
+/** The /Rotate the plan on a Sheet came with, before Rotate plan. Turn plan draws a new page, so then nobody can tell. */
+const rotateOf = async ({ kind, bytesBase64, page, turned = 0, levelled }: { readonly kind: string; readonly bytesBase64: string; readonly page?: number; readonly turned?: number; readonly levelled?: unknown }): Promise<number | undefined> =>
+  kind === "pdf" && !levelled ? quarterTurn(await rotateIn(decodeUnderlayBytes(bytesBase64), (page ?? 1) - 1) - turned) : undefined;
 
 export class WalkPlans {
   readonly changes: WalkChange[] = [];
@@ -128,7 +141,7 @@ export class WalkPlans {
   /** A page of the walk that is new here, or comes back. */
   async added(key: string, file: Uint8Array, index: number): Promise<void> {
     const sent = await planPrint(file, index);
-    if (sent) this.#seen.push({ key, sent, typed: await typedPrint(file, index) ?? "", was: undefined, changed: false, taken: true });
+    if (sent) this.#seen.push({ key, sent, typed: await typedPrint(file, index) ?? "", was: undefined, changed: false, taken: true, rotate: await rotateIn(file, index) });
   }
 
   /**
@@ -147,6 +160,7 @@ export class WalkPlans {
     const lastTyped = was?.typed ?? (here.source.kind === "pdf" ? await typedPrint(decodeUnderlayBytes(here.source.bytesBase64), here.source.page - 1) : undefined) ?? typed;
     const filled = last === sent && typed !== lastTyped;
     const seen: Seen = { key, sent, typed, was, changed: last !== sent || filled, taken: !was && last === sent && !filled };
+    if (seen.taken) seen.rotate = await rotateOf(here.source);
     this.#seen.push(seen);
     if (!seen.changed) return [];
     const next = await read();
@@ -164,6 +178,7 @@ export class WalkPlans {
     this.changes.push({ id, kind: "plan", tag: drawingNumber(sheet.id), words: `${filled ? "New words typed into the plan" : "New version of the plan"} on ${drawingNumber(sheet.id)}`, ticked, ...(why ? { why } : {}) });
     if (!ticked) return [];
     seen.taken = true;
+    seen.rotate = await rotateOf({ kind: "pdf", bytesBase64: placed.bytesBase64, ...(placed.page ? { page: placed.page } : {}), ...(placed.turned ? { turned: placed.turned } : {}) });
     // The other half of a floor shown on two Sheets is the same page: it gets the new version too.
     return allSheets(document).filter((one) => one.id === sheet.id || (!one.suitePage && one.viewport.underlay && sameDrawingSource(one.viewport.underlay.source, here.source)))
       .map((one): PlotAction => ({ type: "placeUnderlay", sheetId: one.id, ...placed, ...(fits ? { keepBox: true } : { keepScale: true }) }));
@@ -171,10 +186,10 @@ export class WalkPlans {
 
   /** What to keep of the plans for the next time, from the job as the import leaves it. */
   record(sheetOf: (key: string) => Sheet | undefined): Readonly<Record<string, PlanSent>> {
-    return Object.fromEntries(this.#seen.flatMap(({ key, sent, typed, was, changed, taken }): [string, PlanSent][] => {
+    return Object.fromEntries(this.#seen.flatMap(({ key, sent, typed, was, changed, taken, rotate }): [string, PlanSent][] => {
       if (was && (this.#older || !changed)) return [];
       const plan = sheetOf(key)?.viewport.underlay;
-      return [[key, { sent, ...(typed || was ? { typed } : {}), here: taken && plan ? herePrint(plan) : was?.here ?? "" }]];
+      return [[key, { sent, ...(typed || was ? { typed } : {}), here: taken && plan ? herePrint(plan) : was?.here ?? "", ...sayRotate(taken ? rotate : was?.rotate) }]];
     }));
   }
 }

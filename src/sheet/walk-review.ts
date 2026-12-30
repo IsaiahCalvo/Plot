@@ -104,22 +104,22 @@ function tickGroup(title: string, hint: string, rows: readonly { readonly id: st
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
 /** Pages and devices the walk no longer has. Plot deletes nothing by itself. */
-function goneGroup(rows: readonly string[]): string {
+function goneGroup(rows: readonly string[], from: string): string {
   if (rows.length === 0) return "";
   return `
     <section class="ir-group">
-      <h3>Gone from the walk <span class="num">${rows.length}</span></h3>
+      <h3>Gone from ${from} <span class="num">${rows.length}</span></h3>
       <p class="wr-hint">${rows.length === 1 ? "It stays in this job. Delete it here if you don't need it." : "They stay in this job. Delete them here if you don't need them."}</p>
       <ul class="ir-rows">${rows.map((row) => `<li class="wr-li"><span class="ir-why">${escapeHtml(row)}</span></li>`).join("")}</ul>
     </section>`;
 }
 
 /** What the person wrote about the whole walk. */
-function noteGroup(note: string | undefined): string {
+function noteGroup(note: string | undefined, from: string): string {
   if (!note) return "";
   return `
     <section class="ir-group">
-      <h3>Note from the walk</h3>
+      <h3>Note from ${from}</h3>
       <p class="wr-hint">It stays with this job and goes to Survey with it.</p>
       <ul class="ir-rows"><li class="wr-li"><span class="ir-why wr-note">${escapeHtml(note)}</span></li></ul>
     </section>`;
@@ -127,6 +127,7 @@ function noteGroup(note: string | undefined): string {
 
 export function renderWalkReviewHtml(input: { plan: WalkPlan; source: string; survey?: boolean; plot?: boolean; newDocumentIn?: string }): string {
   const { plan } = input;
+  const from = plan.survey ? "Survey" : "the walk";
   const fresh = plan.pages.filter((page) => page.isNew);
   const added = plan.addedSheets ?? [];
   // A Survey page already reads as its document's name (#885): the Sheet's same name is not said twice.
@@ -160,7 +161,7 @@ export function renderWalkReviewHtml(input: { plan: WalkPlan; source: string; su
   if (closets.length > 0) summaryParts.push(closetsWords(closets.length));
   if (!small) summaryParts.push(plural(plan.devices.length, "device", "devices"));
   if (media.length > 0) summaryParts.push(`${newMediaWords(plan)} for devices already here`);
-  if (small && plan.walkNote) summaryParts.push("the walk's note");
+  if (small && plan.walkNote) summaryParts.push(plan.survey ? "the note from Survey" : "the walk's note");
   const onlyChanges = taken > 0 && nothingNew && !small;
   const joined = summaryParts.length === 1 ? summaryParts[0] : summaryParts.length === 2
     ? `${summaryParts[0]} and ${summaryParts[1]}`
@@ -169,7 +170,7 @@ export function renderWalkReviewHtml(input: { plan: WalkPlan; source: string; su
     ? input.newDocumentIn
       ? `Creates a document in ${input.newDocumentIn} with ${joined}.`
       : `${onlyChanges ? `Makes ${plural(taken, "change", "changes")}` : `Adds ${joined}${taken ? `${summaryParts.length > 1 ? "," : ""} and makes ${plural(taken, "change", "changes")}` : ""}`}. Nothing changes until you import. Ctrl+Z takes it all back.`
-    : waiting ? "Tick what you want from the walk. Nothing is ticked now, so nothing changes."
+    : waiting ? `Tick what you want from ${from}. Nothing is ticked now, so nothing changes.`
     : input.newDocumentIn ? "Plot couldn't find any pages or devices it could bring in." : input.survey ? "This document already has this Survey package." : input.plot ? "Nothing to add: this document already has this Plot job." : "Nothing to add: this job already has this walk.";
   return `
     <div class="dialog-backdrop" data-walk-review>
@@ -179,7 +180,7 @@ export function renderWalkReviewHtml(input: { plan: WalkPlan; source: string; su
           <button type="button" class="p-btn is-icon dialog-x" data-wr-close aria-label="Close">${CLOSE_SVG}</button>
         </div>
         <p class="dialog-sub">${escapeHtml(sub)}</p>
-        <div class="ir-list">${group("Pages", plan.pages.length, pages)}${group("Closets", closets.length, closetRows)}${pickGroup(plan)}${tickGroup("Changed in the walk", "Ticked changes are made here when you import.", changes)}${tickGroup("You deleted these here", "Tick one to bring it back.", deleted)}${group(mediaTitle, media.length, media.map((one) => `${mediaWords(one.media)} on ${one.tag}`))}${noteGroup(plan.walkNote)}${goneGroup(gone)}${group("Devices", plan.devices.length, blocks)}${group("Other Sheets added", added.length, extraSheets)}${group("Already here", plan.alreadyHere.count, here)}${group("Notes", plan.notes.length, plan.notes)}</div>
+        <div class="ir-list">${group("Pages", plan.pages.length, pages)}${group("Closets", closets.length, closetRows)}${pickGroup(plan)}${tickGroup(`Changed in ${from}`, "Ticked changes are made here when you import.", changes)}${tickGroup("You deleted these here", "Tick one to bring it back.", deleted)}${group(mediaTitle, media.length, media.map((one) => `${mediaWords(one.media)} on ${one.tag}`))}${noteGroup(plan.walkNote, from)}${goneGroup(gone, from)}${group("Devices", plan.devices.length, blocks)}${group("Other Sheets added", added.length, extraSheets)}${group("Already here", plan.alreadyHere.count, here)}${group("Notes", plan.notes.length, plan.notes)}</div>
         <div class="dialog-actions"${leftOut ? " data-beside" : ""}>
           ${leftOut ? `<p class="wr-left">Left out: ${escapeHtml(leftOut)}</p>` : ""}
           <button type="button" class="secondary" data-wr-close>${can || waiting ? "Not now" : "Close"}</button>

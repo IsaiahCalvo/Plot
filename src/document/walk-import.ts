@@ -91,6 +91,8 @@ export type WalkPlan = {
   readonly deletedHere?: readonly { readonly id: string; readonly words: string; readonly ticked: boolean }[];
   /** What the walk no longer has and this job does, in words. It stays. */
   readonly gone?: readonly string[];
+  /** A drawing Survey made first, so the words name Survey, not a walk. */
+  readonly survey?: true;
   /** The person's own note on the whole walk, when this job does not have it yet. */
   readonly walkNote?: string;
   /** The photos, videos and voice notes the walk now has for devices this job had already. */
@@ -404,10 +406,13 @@ export async function planWalkImport(document: PlotDocument, sent: WalkFile, pic
   // What this walk sent before, when it is Walkthru's and this job has had it.
   const fromWalkthru = walk.pkg.sourceApp === "walkthru";
   const walkId = clean(walk.pkg.job?.suiteJobId);
-  const memory: Memory = fromWalkthru ? walkMemory(document, walkId) : { record: undefined, pages: new Map(), places: new Map(), devices: new Map(), closets: new Map(), marks: new Map(), plans: new Map() };
+  // A drawing that started in Survey and is sent again is read the same way. A job Survey got from Plot comes back as field changes instead.
+  const startedInSurvey = walk.pkg.sourceApp === "survey" && !(walk.pkg.pages ?? []).some((page) => page.source?.app === "plot" || page.ownSheet);
+  const keeps = fromWalkthru || startedInSurvey;
+  const memory: Memory = keeps ? walkMemory(document, walkId) : { record: undefined, pages: new Map(), places: new Map(), devices: new Map(), closets: new Map(), marks: new Map(), plans: new Map() };
   const ticks = options.ticks ?? {};
   const older = Boolean(memory.record?.sentAt && clean(walk.pkg.exportedAt) && clean(walk.pkg.exportedAt) < memory.record.sentAt);
-  const plans = fromWalkthru ? new WalkPlans({ was: memory.plans, older, ticks }) : undefined;
+  const plans = keeps ? new WalkPlans({ was: memory.plans, older, ticks }) : undefined;
   const keyOfPage = new Map<string, string>();
   const placeOfKey = new Map<string, PagePlace>();
   const deletedPages = new Map<string, { readonly id: string; readonly words: string }>();
@@ -429,7 +434,7 @@ export async function planWalkImport(document: PlotDocument, sent: WalkFile, pic
     const key = walkPageKey(page, app);
     const own = page.ownSheet ? allSheets(draft).find((sheet) => sheet.id === page.ownSheet) : undefined;
     let had = own ?? (key ? allSheets(draft).find((sheet) => sheet.suitePage === key) : undefined);
-    if (key && fromWalkthru) { keyOfPage.set(clean(page.pageId), key); placeOfKey.set(key, placeOf(page)); }
+    if (key && keeps) { keyOfPage.set(clean(page.pageId), key); placeOfKey.set(key, placeOf(page)); }
     if (key && !had && (memory.pages.has(key) || page.ownSheetGone)) {
       // Its Sheet was deleted here: it comes back only when the designer ticks it, and its devices with it.
       const id = `page:${key}`;
@@ -543,9 +548,9 @@ export async function planWalkImport(document: PlotDocument, sent: WalkFile, pic
   }
   // The devices this job has already: what the walk changed on them since it last came.
   const used = new Set<string>();
-  const sentNow: ResentItem[] = fromWalkthru ? (walk.pkg.items ?? []).map((item) => ({ suiteId: distinctWalkSuiteId(clean(item.suiteId), item, used), item, page: keyOfPage.get(clean(item.pageId)) })).filter((one) => one.suiteId) : [];
+  const sentNow: ResentItem[] = keeps ? (walk.pkg.items ?? []).map((item) => ({ suiteId: distinctWalkSuiteId(clean(item.suiteId), item, used), item, page: keyOfPage.get(clean(item.pageId)) })).filter((one) => one.suiteId) : [];
   if (scaled.length) notes.push(`Plot read the scale printed on ${scaled.length === 1 ? "a plan" : "each of these plans"}: ${scaled.join(", ")}. Measure one known length to check it.`);
-  if (older) notes.push("This file is older than the last one this job took from the walk.");
+  if (older) notes.push(`This file is older than the last one this job took from ${startedInSurvey ? "Survey" : "the walk"}.`);
   const onDevices = resentChanges({ document: draft, pkg: walk.pkg as Parameters<typeof resentChanges>[0]["pkg"], items: sentNow, turns, sent: memory.devices, ticks, older });
   notes.push(...onDevices.notes);
   // A Category that only got a new name in the walk: its new devices start on the Block its others have here.
@@ -618,7 +623,7 @@ export async function planWalkImport(document: PlotDocument, sent: WalkFile, pic
     }
     if ((mark as LookedMarkup).audio) recordings.set(drawingNumber(sheet.id), (recordings.get(drawingNumber(sheet.id)) ?? 0) + 1);
     if (shapes[0]!.link?.kind === "page" && !shapes[0]!.link.sheetId) linksNowhere.set(drawingNumber(sheet.id), (linksNowhere.get(drawingNumber(sheet.id)) ?? 0) + 1);
-    if (fromWalkthru) cameBefore.add(sheet, mark, id!, shapes);
+    if (keeps) cameBefore.add(sheet, mark, id!, shapes);
     const existing = marks.get(sheet.id) ?? [];
     const absent = shapes.filter((shape) => ![...sheet.shapes, ...existing].some((entry) => entry.id === shape.id));
     const goneHere = (raw as { readonly goneHere?: true }).goneHere === true || Boolean(mark.id && markDeletedHere(sheet, mark.id));
@@ -690,14 +695,14 @@ export async function planWalkImport(document: PlotDocument, sent: WalkFile, pic
       sheet: drawingNumber(sheet.id),
       title: sheet.titleBlock.drawingTitle || sheet.name || "",
     }));
-  const gone = fromWalkthru ? goneFromWalk(document, memory, lostOf(walk.pkg), new Set(sentNow.map((one) => one.suiteId)), new Set(keyOfPage.values())) : [];
-  gone.push(...cameBefore.gone(sheetOfPage.values(), fromWalkthru ? memory.record?.marks : undefined));
+  const gone = keeps ? goneFromWalk(document, memory, lostOf(walk.pkg), new Set(sentNow.map((one) => one.suiteId)), new Set(keyOfPage.values())) : [];
+  gone.push(...cameBefore.gone(sheetOfPage.values(), keeps ? memory.record?.marks : undefined));
   const changes = [...resent.changes, ...marksChanged.changes];
   const notInJob = [...placed.notInJob.values()].map((one) => ({ ...one, count: one.tags.length, tags: one.tags.filter(Boolean) }));
   // An older file's note is not news, and a blank one takes none away.
-  const walkNote = fromWalkthru && walkId && !older ? clean(walk.pkg.job?.note) : "";
+  const walkNote = keeps && walkId && !older ? clean(walk.pkg.job?.note) : "";
   const newNote = walkNote && walkNote !== memory.record?.note ? walkNote : "";
-  if (fromWalkthru && walkId && (actions.length > 0 || newNote)) {
+  if (keeps && walkId && (actions.length > 0 || newNote)) {
     for (const [name, { deviceIds }] of onDevices.renamed) {
       const action: PlotAction = { type: "takeCategory", deviceIds, walkCategory: name.split(",")[0]!.trim() };
       actions.push(action);
@@ -713,6 +718,7 @@ export async function planWalkImport(document: PlotDocument, sent: WalkFile, pic
     const plansNow = plans!.record((key) => sheetOfKey(allSheets(work), key));
     const record: WalkRecord = {
       id: walkId,
+      ...(startedInSurvey ? { app: "survey" as const } : {}),
       ...(older ? { sentAt: memory.record!.sentAt } : clean(walk.pkg.exportedAt) ? { sentAt: clean(walk.pkg.exportedAt) } : {}),
       ...(walkNote || memory.record?.note ? { note: walkNote || memory.record?.note } : {}),
       pages: Object.fromEntries([...keyOfPage.values()].flatMap((key) => (titles.has(key) ? [[key, titles.get(key)!]] : []))),
@@ -742,6 +748,7 @@ export async function planWalkImport(document: PlotDocument, sent: WalkFile, pic
     ...(changes.length ? { changes } : {}),
     ...(deletedPages.size || deleted.rows.length ? { deletedHere: [...[...deletedPages.values()].map((one) => ({ ...one, ticked: ticks[one.id] === true })), ...deleted.rows] } : {}),
     ...(gone.length ? { gone } : {}),
+    ...(startedInSurvey ? { survey: true as const } : {}),
     ...(newNote ? { walkNote: newNote } : {}),
     ...(mediaHere.length ? { newMedia: mediaHere } : {}),
     notes: [...notes, ...placed.notes],
@@ -903,10 +910,10 @@ export function leftOutSentence(plan: Pick<WalkPlan, "notInJob">): string {
 export const newMediaWords = (plan: Pick<WalkPlan, "newMedia">): string => mediaWords((plan.newMedia ?? []).flatMap((one) => one.media));
 
 /** What an import changed on devices the job had, for the message after: " 3 changes from the walk made. 2 photos added." */
-export function changedSentence(plan: Pick<WalkPlan, "changes" | "newMedia" | "walkNote">): string {
+export function changedSentence(plan: Pick<WalkPlan, "changes" | "newMedia" | "walkNote" | "survey">): string {
   const n = (plan.changes ?? []).filter((one) => one.ticked).length;
   const media = newMediaWords(plan);
-  return `${n ? ` ${n} ${n === 1 ? "change" : "changes"} from the walk made.` : ""}${media ? ` ${media} added.` : ""}${plan.walkNote ? " The walk's note is kept with this job." : ""}`;
+  return `${n ? ` ${n} ${n === 1 ? "change" : "changes"} from ${plan.survey ? "Survey" : "the walk"} made.` : ""}${media ? ` ${media} added.` : ""}${plan.walkNote ? ` ${plan.survey ? "Survey" : "The walk"}'s note is kept with this job.` : ""}`;
 }
 
 /** The same for a new job: how many devices came in, then what was left out. */
