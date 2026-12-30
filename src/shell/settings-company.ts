@@ -226,7 +226,7 @@ function pick(id: string, label: string, options: readonly (readonly [string, st
   return `<span class="pp-select company-pick"${extra}><select data-company-pick="${esc(id)}" aria-label="${esc(label)}"${view.busy ? " disabled" : ""}>${options.map(([key, name]) => `<option value="${esc(key)}"${key === value ? " selected" : ""}>${esc(name)}</option>`).join("")}</select>${CARET}</span>`;
 }
 
-const small = (name: string, act: string, kind = "", off = view.busy): string => button(name, `data-company-act="${esc(act)}"${off ? " disabled" : ""}`, kind);
+const small = (name: string, act: string, kind = "", off = view.busy, doing = ""): string => button(name, `data-company-act="${esc(act)}"${off ? " disabled" : ""}`, kind, doing);
 
 function day(iso: string): string {
   return new Date(iso).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" });
@@ -307,7 +307,7 @@ function logHtml(): string {
         : log.kind !== "all" || log.actor
           ? `<div class="company-line is-middle"><span class="company-note">Nothing matches what you picked.</span>${small("Show everything", "log-all")}</div>`
           : '<p class="company-note">Nothing here yet.</p>';
-  const more = log.more ? `<div class="company-more">${small(log.loading ? "Loading…" : "Show older", "older", "", log.loading)}</div>` : "";
+  const more = log.more ? `<div class="company-more">${small("Show older", "older", "", log.loading, log.loading ? "Loading…" : "")}</div>` : "";
   return section(
     "Activity log",
     `<div class="company-filters"><div class="company-chips" role="group" aria-label="What to show">${chips}</div>${pick("actor", "Person", people, log.actor, ' data-wide=""')}${small("Download CSV", "csv", "", !log.rows.length)}<span class="company-note" role="status">${esc(log.said)}</span></div>${list}${more}`,

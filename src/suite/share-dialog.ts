@@ -1,3 +1,4 @@
+import { busyLabelHtml } from "../shell/busy-label.ts";
 import { badInviteEmailsText, ownInviteEmailText, splitInviteEmails } from "../vendor/survey-feel/home/inviteSendSummary.js";
 import { homeDialogEsc as esc, openHomeDialog, type HomeDialog } from "../shell/home-dialog.ts";
 import { homeMenuPlace } from "../shell/home-menu-place.ts";
@@ -239,7 +240,7 @@ export function showShareDialog(input: ShareInput): void {
     save.disabled = true;
     name.disabled = true;
     syncHomeSelects(card);
-    save.innerHTML = '<span class="home-spinner" aria-hidden="true"></span>Saving…';
+    save.innerHTML = busyLabelHtml("Save", "Saving…", true);
     say("");
     let problem: string | null = null;
     if (pick.value === NEW_PROJECT) {
@@ -343,7 +344,7 @@ function showInviteDialog(project: SuiteProject, access: ProjectAccess | null, o
   const words = (): void => {
     part("words").textContent = `The first person to open this link joins as ${role()}. Copy a new link for each person.`;
     part("hint").textContent = `Separate addresses with commas. They get an email with a link to join as ${role()}, and then see every job in the Project.`;
-    send.innerHTML = busy ? '<span class="home-spinner" aria-hidden="true"></span>Sending invite…' : `Send ${role()} invite`;
+    send.innerHTML = busyLabelHtml(`Send ${role()} invite`, "Sending invite…", busy);
     send.disabled = busy || Boolean(blocked) || !emails.value.trim();
     copy.disabled = busy || Boolean(blocked);
     syncHomeSelects(dialog.card);

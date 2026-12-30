@@ -202,6 +202,6 @@ export function startIsolate(): boolean {
 
 const onSheet = (): boolean => editDesk() !== null;
 
-registerCommand({ id: "layer-isolate", label: "Isolate Layers", icon: "layers", alias: "LAYISO", words: "isolate layer only show hide others layiso", run: () => window.setTimeout(() => startIsolate(), 30), enabled: onSheet });
-registerCommand({ id: "layer-unisolate", label: "Unisolate Layers", icon: "layers", alias: "LAYUNISO", words: "unisolate restore layers back layuniso", run: () => unisolateLayers(), enabled: () => Boolean(editDesk()?.sheet.layerIsolation) });
-registerCommand({ id: "layer-match", label: "Match Layer", icon: "layers", alias: "LAYMCH", words: "match layer same move to layer laymch", run: () => window.setTimeout(() => startMatchLayer(), 30), enabled: onSheet });
+registerCommand({ id: "layer-isolate", label: "Isolate Layers", icon: "layerOne", alias: "LAYISO", words: "isolate layer only show hide others layiso", run: () => window.setTimeout(() => startIsolate(), 30), enabled: onSheet });
+registerCommand({ id: "layer-unisolate", label: "Unisolate Layers", icon: "layerOne", alias: "LAYUNISO", words: "unisolate restore layers back layuniso", run: () => unisolateLayers(), enabled: () => Boolean(editDesk()?.sheet.layerIsolation) });
+registerCommand({ id: "layer-match", label: "Match Layer", icon: "pipette", alias: "LAYMCH", words: "match layer same move to layer laymch", run: () => window.setTimeout(() => startMatchLayer(), 30), enabled: onSheet });

@@ -217,7 +217,7 @@ export function renumberDevicesOn(input: {
       // and how to fix it (set 9 job 04 bug 5, the gate cameras' C-1-15 on the site plan stopped Student Nutrition's renumber).
       const there = homeless.find((one) => one.name === device.name)!;
       const sheet = there.placement.kind === "placed" ? drawingNumber(there.placement.sheetId) : "";
-      throw new Error(`${device.name} would be used twice. The ${device.name} on ${sheet || "a Sheet"} has no building, so its tag counts in every building. Give ${sheet || "that Sheet"} a building (plot sheet building), or renumber that one first`);
+      throw new Error(`${device.name} would be used twice. The ${device.name} on ${sheet || "a Page"} has no building, so its tag counts in every building. Open ${sheet || "that Page"} and type its Building in Properties, or renumber that Block first`);
     }
     if (other !== undefined) throw new Error(`${device.name} would be used twice. Rename it in the Schedule first`);
     names.set(key, device.id);

@@ -75,7 +75,10 @@ function clearSelection(menu: HTMLElement, x: number, y: number): void {
   const room = menuRoom();
   const view = { left: 0, top: room.y, right: room.width, bottom: room.y + room.height };
   const w = menu.offsetWidth, h = menu.offsetHeight, gap = 4;
-  let spot = unobstructedBarSpot({ left: x, top: y }, view, obstacles, w, h, gap);
+  // Off the bar its button is on too, where there is room: a list of one page lay over the bar's own buttons.
+  const bar = document.querySelector<HTMLElement>("[data-selection-bar]")?.getBoundingClientRect();
+  let spot = (bar?.width ? unobstructedBarSpot({ left: x, top: y }, view, [...obstacles, bar], w, h, gap) : null)
+    ?? unobstructedBarSpot({ left: x, top: y }, view, obstacles, w, h, gap);
   if (!spot) {
     // A shorter menu fits everywhere a taller one fits. Find the largest clear height.
     let low = 32, high = h - 1, fitted = 0;

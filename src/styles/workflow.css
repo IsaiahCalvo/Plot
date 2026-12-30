@@ -1085,7 +1085,10 @@ body.is-layer-picking [data-dock-slot] > :not(.layer-pick-stack) {
   background: var(--hairline);
 }
 
-.sc-filter-search {
+/* A field is as wide as its row: with its own margins it ran to the card's edge. */
+.sc-filter-search.p-input {
+  align-self: stretch;
+  width: auto;
   margin: 2px 4px 4px;
 }
 
@@ -1115,7 +1118,14 @@ body.is-layer-picking [data-dock-slot] > :not(.layer-pick-stack) {
 }
 
 .sc-filter-check > input {
+  flex: none;
   margin: 0;
+}
+
+.sc-filter-check > span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .sc-filter-check[hidden] {

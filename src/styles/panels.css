@@ -2711,7 +2711,7 @@ button.sc-sync:hover > span {
 .dialog-backdrop .dialog > form:last-child > :is(.dialog-actions, .dialog-foot):last-child {
   gap: var(--sp-2);
   margin: var(--sp-1) -18px -16px;
-  padding: 12px 16px;
+  padding: 12px 18px;
   border-top: 1px solid var(--hairline-mid);
   background: var(--desk);
 }

@@ -2730,6 +2730,11 @@ html[data-home-undo-open] .home-toast-stack:not(.is-undo) { bottom: calc(84px + 
 .home-dialog-btn.is-danger:hover { border-color: var(--danger-fill-hover); background: var(--danger-fill-hover); }
 /* Survey's Spinner: a 14px ring at the left of the word while a dialog's work runs. */
 .home-spinner { display: inline-block; flex: none; width: 14px; height: 14px; box-sizing: border-box; margin-right: 6px; border: 2px solid var(--hairline-strong); border-top-color: currentColor; border-radius: 50%; vertical-align: -3px; animation: save-spin 800ms linear infinite; }
+/* A busy button (shell/busy-label.ts): both faces stand in one grid cell, so its width never changes. */
+.busy-label { display: inline-grid; align-items: center; justify-items: center; min-width: 0; gap: inherit; }
+.busy-label > * { grid-area: 1 / 1; display: inline-flex; align-items: center; min-width: 0; gap: inherit; }
+.busy-label-off { visibility: hidden; }
+.busy-ring { width: 14px; height: 14px; box-sizing: border-box; border: 2px solid color-mix(in srgb, currentColor 25%, transparent); border-top-color: currentColor; border-radius: 50%; animation: save-spin 800ms linear infinite; }
 /* Survey's typed-word prompt keeps its action off until the word is right. */
 .home-dialog-btn:disabled { border-color: var(--hairline-mid); }
 .home-dialog-btn:disabled:hover { background: transparent; filter: none; }

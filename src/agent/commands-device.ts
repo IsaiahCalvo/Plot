@@ -1298,13 +1298,20 @@ export const DEVICE_COMMANDS: Command[] = [
     name: "device renumber",
     usage: "plot device renumber <job> <device...> | --block SPK [--order given|old-tag|plan] [--across job|floor]",
     summary: "Renumber these Devices in the order given, as Renumber does. --across job runs one series through the whole job (SPK-001), and --across floor sets it back to one per floor.",
-    run: (ctx, args) =>
-      write(ctx, args, (doc) => {
-        const across = flag(args, "across");
-        if (across !== undefined && across !== "job" && across !== "floor") throw new Error("--across takes job or floor.");
-        const toSeries = renumberSeries(doc, args);
-        return [{ type: "renumberDevices", deviceIds: renumberPick(doc, args), ...(across ? { across } : {}), ...(toSeries ? { toSeries } : {}) }];
-      }),
+    run: (ctx, args) => {
+      try {
+        return write(ctx, args, (doc) => {
+          const across = flag(args, "across");
+          if (across !== undefined && across !== "job" && across !== "floor") throw new Error("--across takes job or floor.");
+          const toSeries = renumberSeries(doc, args);
+          return [{ type: "renumberDevices", deviceIds: renumberPick(doc, args), ...(across ? { across } : {}), ...(toSeries ? { toSeries } : {}) }];
+        });
+      } catch (error) {
+        // The words are the app's: here the building is set by a command.
+        if (error instanceof Error && error.message.includes("type its Building in Properties")) error.message += " (plot sheet building)";
+        throw error;
+      }
+    },
   },
   { name: "cable list", usage: "plot cable list <job>", summary: "The job's Cable Types (codes printed in the bubbles and the Legend).", run: (ctx, args) => read(ctx, args, cableTypeList) },
   {

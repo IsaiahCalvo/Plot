@@ -1,3 +1,4 @@
+import { busyLabelHtml } from "./busy-label.ts";
 import "../styles/home-project-settings.css";
 import { suiteState } from "../suite/suite-account.ts";
 import { COVER_MAX_BYTES, coverLink, myCompany, projectWords, readProjectDetail, saveProjectSettings, type Company, type ProjectDetail } from "../suite/suite-projects.ts";
@@ -150,7 +151,7 @@ export function openProjectSettings(project: { id: string; name: string }, role:
     busy = true;
     dialog.hold(true);
     save.disabled = true;
-    save.innerHTML = '<span class="home-spinner" aria-hidden="true"></span><span>Saving…</span>';
+    save.innerHTML = busyLabelHtml("Save", "Saving…", true);
     wrong("");
     void saveProjectSettings(detail, changes).then(() => {
       dialog.hold(false);
