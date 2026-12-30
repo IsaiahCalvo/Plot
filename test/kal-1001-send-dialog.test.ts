@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { cleanProjectName, NEW_PROJECT, NO_PROJECT, projectNameTaken, sendBodyHtml, sendOptionsHtml, sendProblem } from "../src/suite/send-dialog.ts";
+import { awayHtml, cleanProjectName, NEW_PROJECT, NO_PROJECT, projectNameTaken, sendBodyHtml, sendOptionsHtml, sendProblem } from "../src/suite/send-dialog.ts";
 
 const projects = [{ id: "p1", name: "Harbor Tower", role: "owner" as const }, { id: "p2", name: 'Pier <9> "B"', role: "editor" as const }];
 const source = readFileSync("src/suite/send-dialog.ts", "utf8");
@@ -53,5 +53,12 @@ describe("the Send window", () => {
     expect(main).not.toContain("Kal Voe Project <select");
     expect(main.match(/await uploadSuiteTransfer\(/g)).toHaveLength(1);
     expect(main.match(/await sendJobTo\(current, target, projectId\)/g)).toHaveLength(1);
+  });
+
+  it("says the job's own Project is in Archive, with a way to bring it back (KAL-1055)", () => {
+    expect(awayHtml('Pier <9> "B"')).toContain("“Pier &lt;9&gt; &quot;B&quot;”, is in Archive. Restore it to update the work that is there.");
+    expect(awayHtml("Pier")).toMatch(/<button type="button"[^>]*data-send-restore>Restore<\/button>/);
+    expect(sendBodyHtml(projects)).toContain('<div class="send-away" data-send-away hidden></div>');
+    expect(main).toContain("away: awayProject(job.project.suite?.projectId)");
   });
 });

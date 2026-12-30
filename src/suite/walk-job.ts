@@ -18,6 +18,14 @@ export function sharedJob(jobId: string, suite: { readonly jobs: readonly SuiteJ
   return shelved ? { shelved } : {};
 }
 
+/**
+ * A locked document takes no changes, from a file neither: its walk or Survey job stays out until it is unlocked
+ * (KAL-1055). `mine`: whether this person can unlock it.
+ */
+export function lockRefusal(name: string, mine: boolean): string {
+  return `“${name}” is locked, so nothing was added. ${mine ? "Unlock it" : "Ask the person who shared it, or the project's owner, to unlock it"}, then open this file again.`;
+}
+
 /** Why a document in Archive can't take what was sent: null when he may restore it. */
 export function archiveRefusal(job: Pick<SuiteJob, "name" | "canManage">): string | null {
   return job.canManage ? null : `“${job.name}” is in Archive. Ask the person who shared it, or the project's owner, to restore it. Then open this file again.`;

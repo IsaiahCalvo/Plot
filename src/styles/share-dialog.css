@@ -94,6 +94,9 @@
 .send-dialog .home-dialog-message { overflow-wrap: anywhere; }
 .send-dialog [data-send-new] { margin-top: 12px; }
 .send-dialog .home-dialog-field:disabled { border-color: var(--hairline-mid); color: var(--ink-off); }
+.send-away { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 12px; color: var(--ink-body); overflow-wrap: anywhere; }
+.send-away[hidden] { display: none; }
+.send-away > .home-dialog-btn { display: inline-flex; flex: none; align-items: center; gap: 6px; }
 .send-go { min-width: 104px; }
 .send-problem { margin: 12px 0 0; color: var(--error-text); }
 /* The way to a plan, after words that say to upgrade. */
