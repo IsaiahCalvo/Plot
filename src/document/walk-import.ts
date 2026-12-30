@@ -18,8 +18,9 @@ import { pageFraction } from "./kvjob.ts";
 import { ARCH_D_HEIGHT_IN, ARCH_D_WIDTH_IN } from "./pdf-write.ts";
 import { allSheets, drawingNumber, offCanvas, TITLE_STRIP_DEPTH_IN, VIEWPORT_LEFT_IN, VIEWPORT_MARGIN_IN, viewportBoxInches, type Sheet } from "./sheet.ts";
 import { encodeUnderlayBytes, type Underlay } from "./underlay.ts";
-import { walkMemory, type WalkRecord } from "./walk-record.ts";
+import { walkMemory, type PagePlace, type WalkRecord } from "./walk-record.ts";
 import { collectMedia, mediaWords, newMedia, walkPhoto, type WalkMedia } from "./walk-media.ts";
+import { placeChanges, placeOf } from "./walk-places.ts";
 import { resentChanges, sentOf, type ResentItem, type WalkChange } from "./walk-resend.ts";
 import { unmeasuredPlanSteps } from "./underlay-settle.ts";
 import type { PlanMeasure } from "./underlay-display.ts";
@@ -361,9 +362,10 @@ export async function planWalkImport(document: PlotDocument, walk: WalkFile, pic
   // What this walk sent before, when it is Walkthru's and this job has had it.
   const fromWalkthru = walk.pkg.sourceApp === "walkthru";
   const walkId = clean(walk.pkg.job?.suiteJobId);
-  const memory: Memory = fromWalkthru ? walkMemory(document, walkId) : { record: undefined, pages: new Map(), devices: new Map(), closets: new Map() };
+  const memory: Memory = fromWalkthru ? walkMemory(document, walkId) : { record: undefined, pages: new Map(), places: new Map(), devices: new Map(), closets: new Map() };
   const ticks = options.ticks ?? {};
   const keyOfPage = new Map<string, string>();
+  const placeOfKey = new Map<string, PagePlace>();
   const deletedPages = new Map<string, { readonly id: string; readonly words: string }>();
   const broughtBack = new Set<string>();
   const here = new Set(document.devices.map(deviceSuiteId));
@@ -382,7 +384,7 @@ export async function planWalkImport(document: PlotDocument, walk: WalkFile, pic
     const app = walk.pkg.sourceApp === "plot" ? `plot:${clean(walk.pkg.job?.suiteJobId)}` : walk.pkg.sourceApp;
     const key = walkPageKey(page, app);
     const had = key ? allSheets(draft).find((sheet) => sheet.suitePage === key) : undefined;
-    if (key && fromWalkthru) keyOfPage.set(clean(page.pageId), key);
+    if (key && fromWalkthru) { keyOfPage.set(clean(page.pageId), key); placeOfKey.set(key, placeOf(page)); }
     if (key && !had && memory.pages.has(key)) {
       // Its Sheet was deleted here: it comes back only when the designer ticks it, and its devices with it.
       const id = `page:${key}`;
@@ -484,7 +486,15 @@ export async function planWalkImport(document: PlotDocument, walk: WalkFile, pic
   const older = Boolean(memory.record?.sentAt && clean(walk.pkg.exportedAt) && clean(walk.pkg.exportedAt) < memory.record.sentAt);
   if (scaled.length) notes.push(`Plot read the scale printed on ${scaled.length === 1 ? "a plan" : "each of these plans"}: ${scaled.join(", ")}. Measure one known length to check it.`);
   if (older) notes.push("This file is older than the last one this job took from the walk.");
-  const resent = resentChanges({ document: draft, pkg: walk.pkg as Parameters<typeof resentChanges>[0]["pkg"], items: sentNow, turns, sent: memory.devices, ticks, older });
+  const onDevices = resentChanges({ document: draft, pkg: walk.pkg as Parameters<typeof resentChanges>[0]["pkg"], items: sentNow, turns, sent: memory.devices, ticks, older });
+  const hadPages = [...placeOfKey].flatMap(([key, place]) => {
+    const sheet = allSheets(document).find((one) => one.suitePage === key);
+    return sheet ? [{ key, sheetId: sheet.id, place }] : [];
+  });
+  // After the devices' own changes, which are told by the Tags they had, and before new devices, which take the page's place.
+  const onPages = placeChanges({ document: onDevices.document, pages: hadPages, sent: memory.places, short: (building) => shortBuilding(building, buildings), ticks, older });
+  const resent = { changes: [...onPages.changes, ...onDevices.changes], actions: [...onDevices.actions, ...onPages.actions], document: onPages.document };
+  if (onPages.actions.length) for (const [pageId, sheet] of sheetOfPage) sheetOfPage.set(pageId, allSheets(resent.document).find((one) => one.id === sheet.id) ?? sheet);
   actions.push(...resent.actions);
   const deleted: Deleted = { memory, ticks, left: new Set([...deletedPages.keys()].filter((id) => !broughtBack.has(id))), back: broughtBack, rows: [] };
   const found = fromWalkthru ? closetsOfWalk(resent.document, walk, sheetOfPage, { turns, boxes }, deleted, notes) : { items: new Set<WalkItem>(), list: [] };
@@ -621,6 +631,7 @@ export async function planWalkImport(document: PlotDocument, walk: WalkFile, pic
       ...(older ? { sentAt: memory.record!.sentAt } : clean(walk.pkg.exportedAt) ? { sentAt: clean(walk.pkg.exportedAt) } : {}),
       ...(walkNote || memory.record?.note ? { note: walkNote || memory.record?.note } : {}),
       pages: Object.fromEntries([...keyOfPage.values()].flatMap((key) => (titles.has(key) ? [[key, titles.get(key)!]] : []))),
+      places: Object.fromEntries([...placeOfKey].filter(([key]) => titles.has(key))),
       devices: Object.fromEntries(sentNow.filter((one) => deviceBySuite.has(one.suiteId)).map((one) => [one.suiteId, sentOf(one, tagHere(one))])),
       leftOut: [...new Set([...notInJob.filter((one) => !one.blockId && one.count > 0).map((one) => one.category), ...(memory.record?.leftOut ?? []).filter((name) => !notInJob.some((one) => one.category === name))])],
       ...(Object.keys(closets.ids).length ? { closets: closets.ids } : {}),

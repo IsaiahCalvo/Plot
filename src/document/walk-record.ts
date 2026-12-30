@@ -21,6 +21,8 @@ export type WalkSent = {
   /** Its notes as the Device's Description had them. */
   readonly note?: string;
 };
+/** A page's Building, Wing and Floor, in the walk's own words. */
+export type PagePlace = { readonly building?: string; readonly wing?: string; readonly floor?: string };
 export type WalkRecord = {
   /** The walk's id (`job.suiteJobId`); blank on a job from before Plot kept this. */
   readonly id: string;
@@ -29,6 +31,8 @@ export type WalkRecord = {
   readonly note?: string;
   /** The title of each page it brought, by `Sheet.suitePage`. */
   readonly pages: Readonly<Record<string, string>>;
+  /** The place of each page as the walk last sent it. A page from before Plot kept this has none. */
+  readonly places?: Readonly<Record<string, PagePlace>>;
   readonly devices: Readonly<Record<string, WalkSent>>;
   /** The Categories the designer left out the last time. */
   readonly leftOut?: readonly string[];
@@ -47,6 +51,7 @@ export function parseWalks(raw: unknown, sheets: readonly Sheet[], devices: read
     ...text(one, "sentAt"),
     ...text(one, "note"),
     pages: isRecord(one.pages) ? Object.fromEntries(Object.entries(one.pages).filter((entry): entry is [string, string] => typeof entry[1] === "string")) : {},
+    ...(isRecord(one.places) ? { places: Object.fromEntries(Object.entries(one.places).filter((entry): entry is [string, Record<string, unknown>] => isRecord(entry[1])).map(([key, place]) => [key, { ...text(place, "building"), ...text(place, "wing"), ...text(place, "floor") }])) } : {}),
     devices: isRecord(one.devices) ? Object.fromEntries(Object.entries(one.devices).filter((entry): entry is [string, Record<string, unknown>] => isRecord(entry[1])).map(([id, sent]) => [id, {
       ...text(sent, "tag"), ...text(sent, "tagHere"), ...text(sent, "page"), ...text(sent, "location"), ...text(sent, "note"),
       ...(Number.isFinite(sent.x) && Number.isFinite(sent.y) ? { x: sent.x as number, y: sent.y as number } : {}),
@@ -78,7 +83,7 @@ export function walkIdsOf(document: PlotDocument): { readonly walkIds?: readonly
 export function withWalk(walks: readonly WalkRecord[] | undefined, next: WalkRecord): readonly WalkRecord[] {
   const list = walks ?? [];
   const before = list.find((one) => one.id === next.id);
-  const merged = { ...next, pages: { ...before?.pages, ...next.pages }, devices: { ...before?.devices, ...next.devices }, ...(before?.closets || next.closets ? { closets: { ...before?.closets, ...next.closets } } : {}) };
+  const merged = { ...next, pages: { ...before?.pages, ...next.pages }, devices: { ...before?.devices, ...next.devices }, ...(before?.places || next.places ? { places: { ...before?.places, ...next.places } } : {}), ...(before?.closets || next.closets ? { closets: { ...before?.closets, ...next.closets } } : {}) };
   return before ? list.map((one) => (one === before ? merged : one)) : [...list, merged];
 }
 
@@ -88,13 +93,14 @@ export function walkNotes(document: PlotDocument): string {
 }
 
 /** What this job knows of a walk. Ids are the suite's own, so what another record says of one holds for this walk too. */
-export function walkMemory(document: PlotDocument, id: string): { readonly record: WalkRecord | undefined; readonly pages: ReadonlyMap<string, string>; readonly devices: ReadonlyMap<string, WalkSent>; readonly closets: ReadonlyMap<string, string> } {
+export function walkMemory(document: PlotDocument, id: string): { readonly record: WalkRecord | undefined; readonly pages: ReadonlyMap<string, string>; readonly places: ReadonlyMap<string, PagePlace>; readonly devices: ReadonlyMap<string, WalkSent>; readonly closets: ReadonlyMap<string, string> } {
   const walks = document.walks ?? [];
   const record = id ? walks.find((one) => one.id === id) : undefined;
   const ordered = [...walks.filter((one) => one !== record), ...(record ? [record] : [])];
   return {
     record,
     pages: new Map(ordered.flatMap((one) => Object.entries(one.pages))),
+    places: new Map(ordered.flatMap((one) => Object.entries(one.places ?? {}))),
     devices: new Map(ordered.flatMap((one) => Object.entries(one.devices))),
     closets: new Map(ordered.flatMap((one) => Object.entries(one.closets ?? {}))),
   };

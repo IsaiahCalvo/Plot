@@ -1654,6 +1654,11 @@ function retag(device: Device, series: Series): Device {
   };
 }
 
+/** A tag he typed, or one that came with a walk, is a name and not a number of the run: Renumber and a new floor leave it (KAL-1055). */
+function hasOwnTag(device: Device, series: Series): boolean {
+  return device.name !== formatDeviceName(series, device.buildingFloor, device.sequence);
+}
+
 export function deleteDeviceOn(input: {
   stencil: Stencil;
   devices: readonly Device[];
@@ -1676,8 +1681,8 @@ export function deleteDeviceOn(input: {
     .sort((left, right) => left.sequence - right.sequence);
   const shifted = new Map<string, Device>();
   for (const sibling of siblings) {
-    const next = retag({ ...sibling, sequence: sibling.sequence - 1 }, series);
-    shifted.set(sibling.id, next);
+    const next = { ...sibling, sequence: sibling.sequence - 1 };
+    shifted.set(sibling.id, hasOwnTag(sibling, series) ? next : retag(next, series));
   }
   return {
     devices: remaining.map((device) => shifted.get(device.id) ?? device),
@@ -1713,7 +1718,9 @@ export function retagDevicesOnSheetFloor(input: {
       for (const device of group) renamed.push({ ...device, buildingFloor: floor });
       continue;
     }
-    const ordered = [...group].sort((left, right) => left.sequence - right.sequence);
+    const named = group.filter((device) => hasOwnTag(device, series));
+    for (const device of named) renamed.push({ ...device, buildingFloor: floor });
+    const ordered = group.filter((device) => !named.includes(device)).sort((left, right) => left.sequence - right.sequence);
     let next = nextSequence(staying.concat(renamed), seriesId, floor, series, undefined, sheetTagBuilding(input.sheetId));
     // A floor with no number of this Series given yet: each Tag keeps its own number and only its floor changes,
     // so CR-1-05 becomes CR-2-05 and a gap left on purpose stays (real-user audit, Nov 17).
