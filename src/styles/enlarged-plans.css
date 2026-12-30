@@ -386,11 +386,6 @@
   color: var(--ink) !important;
 }
 
-.enlarged-plan-card input[type="checkbox"] {
-  width: auto;
-  height: auto;
-}
-
 .enlarged-plan-card {
   flex-wrap: wrap;
   max-width: min(470px, calc(100vw - 32px));

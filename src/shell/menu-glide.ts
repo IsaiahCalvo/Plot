@@ -15,7 +15,7 @@ export function bindMenuGlide(menu: HTMLElement): void {
   let current: HTMLElement | null = null;
   const rowFrom = (target: EventTarget | null): HTMLElement | null => {
     const row = target instanceof Element ? target.closest<HTMLElement>(ROWS) : null;
-    if (!row || row.parentElement !== menu || (row as HTMLButtonElement).disabled || row.getClientRects().length === 0) return null;
+    if (!row || row.parentElement !== menu || (row as HTMLButtonElement).disabled || row.getAttribute("aria-disabled") === "true" || row.getClientRects().length === 0) return null;
     return row;
   };
   const place = (row: HTMLElement) => {
@@ -42,8 +42,10 @@ export function bindMenuGlide(menu: HTMLElement): void {
   });
   menu.addEventListener("pointerleave", (event) => {
     if (event.pointerType === "touch") return;
-    if (!menu.contains(document.activeElement) || !rowFrom(document.activeElement)) hide();
-    else place(document.activeElement as HTMLElement);
+    // The keys keep their row lit when the mouse wanders off; a row the mouse only pointed at goes dark.
+    const focused = rowFrom(document.activeElement);
+    if (focused?.matches(":focus-visible")) place(focused);
+    else hide();
   });
   menu.addEventListener("focusin", (event) => {
     const row = rowFrom(event.target);

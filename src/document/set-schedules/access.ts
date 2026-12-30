@@ -452,7 +452,7 @@ function existingPanelNote(notes: string, panel: Device | null, added = ""): str
  */
 function withRelayNote(host: SetScheduleHost, door: AccessDoor, notes: string): string {
   const names = new Set([door.door, door.lead.name, deviceField(door.lead, "door")].map((word) => word.trim().toLowerCase()).filter(Boolean));
-  const relays = host.devices.filter((device) => device.id !== door.lead.id && names.has(deviceField(device, "door").trim().toLowerCase()) && (typicalOf(host, device)?.wiring?.parts.some((part) => part.kind === "intercom") ?? false) && !(typicalOf(host, door.lead)?.wiring?.parts.some((part) => part.kind === "intercom") ?? false));
+  const relays = devicesJoined(host).filter(({ device, to }) => device.id !== door.lead.id && names.has(to)).map(({ device }) => device).filter((device) => (typicalOf(host, device)?.wiring?.parts.some((part) => part.kind === "intercom") ?? false) && !(typicalOf(host, door.lead)?.wiring?.parts.some((part) => part.kind === "intercom") ?? false));
   if (!relays.length) return notes;
   // An intercom whose wiring lands nothing on its relay unlocks the door through the controller in Command: no relay
   // wire to field verify (blind test set 4 job 02 bug 2: I01 named a relay wire A2 does not have).
@@ -464,6 +464,20 @@ function withRelayNote(host: SetScheduleHost, door: AccessDoor, notes: string): 
   ];
   const note = said.join(" ");
   return notes ? `${notes} ${note}` : note;
+}
+
+/** The Devices with a Door typed in, once per job: each door asks which of them name it. */
+const joinedOf = new WeakMap<object, readonly { readonly device: Device; readonly to: string }[]>();
+function devicesJoined(host: SetScheduleHost) {
+  let joined = joinedOf.get(host.devices);
+  if (!joined) {
+    joined = host.devices.flatMap((device) => {
+      const to = deviceField(device, "door").trim().toLowerCase();
+      return to ? [{ device, to }] : [];
+    });
+    joinedOf.set(host.devices, joined);
+  }
+  return joined;
 }
 
 /**

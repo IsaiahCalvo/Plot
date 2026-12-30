@@ -53,6 +53,24 @@ function up(event: MouseEvent): void {
   }, 0);
 }
 
+/**
+ * A press that starts on a button and slides off it cancels the click, and picks no words on the way (KAL-1016;
+ * Walkthru had it too). The browser starts a text pick at the nearest word otherwise: a press on Cancel that slid
+ * off painted the window's words blue. Words themselves can still be picked and copied. It holds for that press
+ * alone: a key or the mouse let go ends it, or Ctrl+A in a field picked nothing after any click on a button.
+ */
+let onButton = false;
+export function startsOnButton(event: MouseEvent): boolean {
+  const at = event.composedPath()[0];
+  return event.button === 0 && at instanceof Element && !at.closest(TYPED_IN) && at.closest('button, summary, [role="button"], [role="tab"], [role="switch"], [role="option"], [role="menuitem"], [role="menuitemradio"], [role="menuitemcheckbox"]') !== null;
+}
+function pressOver(): void {
+  onButton = false;
+}
+function pickWords(event: Event): void {
+  if (onButton) event.preventDefault();
+}
+
 /** Once per page. */
 export function installFirstPress(): void {
   const marks = window as unknown as Record<string, boolean>;
@@ -60,4 +78,7 @@ export function installFirstPress(): void {
   marks.__plotFirstPress = true;
   window.addEventListener("mousedown", down, true);
   window.addEventListener("mouseup", up, true);
+  window.addEventListener("mousedown", (event) => { onButton = startsOnButton(event); }, true);
+  for (const over of ["mouseup", "keydown", "dragend"]) window.addEventListener(over, pressOver, true);
+  window.addEventListener("selectstart", pickWords, true);
 }

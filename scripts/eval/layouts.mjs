@@ -1,6 +1,7 @@
 // Every page layout of the View card: a page, a thumbnail, a word found and a listed mark all come into view,
 // and what he reads stays where it is through a panel, a reload and a glide.
-import { share, sleep } from "./kit.mjs";
+import { rest, share, sleep } from "./kit.mjs";
+import { listed, runAction } from "./actions.mjs";
 
 const COMBOS = [["column", "down"], ["column", "across"], ["column", "page"], ["double", "down"], ["double", "across"], ["double", "page"], ["cover", "down"], ["cover", "page"], ["grid", "down"], ["grid", "across"]];
 
@@ -17,7 +18,59 @@ const seen = (page, id) => page.evaluate((want) => {
   return { sheet, current: document.querySelector("[data-desk]").dataset.sheetId, x: r.x, y: r.y, w: r.width, h: r.height, room: [room.x, room.y, room.width, room.height], share: full ? (w * h) / full : 0, tabs: document.querySelector("[data-sheet-tabs-host]")?.getBoundingClientRect().bottom ?? room.top, dock: document.querySelector("[data-dock-slot]")?.getBoundingClientRect().top ?? room.bottom };
 }, id ?? null);
 
+/**
+ * What stands along the foot of the window (a Schedule, the Calibrate card) takes the whole room between the rails in every
+ * page layout. In the whole set the desk is as small as one page, and a Schedule opened under it 131 px wide with no name.
+ */
+async function footed(bench, check) {
+  const w = await bench.window();
+  const { page } = w, wide = [], card = [], named = [];
+  await w.open();
+  const at = () => page.evaluate(() => {
+    const box = (e) => { const r = e?.getBoundingClientRect(); return r?.width ? { l: r.left, r: r.right, t: r.top, b: r.bottom, w: r.width } : null; };
+    const name = document.querySelector(".schedule-dock .sc-title > span");
+    return { dock: box(document.querySelector(".schedule-dock .schedule-card")), name: box(name), cut: name ? name.scrollWidth > name.clientWidth + 1 : false, cal: box(document.querySelector(".calibrate-card")), tools: box(document.querySelector("[data-dock]")), tabs: box(document.querySelector("[data-sheet-tabs-host]")), props: box(document.querySelector(".region-props")) };
+  });
+  const cameras = (await listed(page, ["c"])).find(([, label]) => label === "Camera Schedule")?.[0];
+  await w.calm();
+  for (const pages of ["column", "grid"]) {
+    for (const zoom of ["", "small"]) {
+      const where = `${pages} ${zoom}`.trim();
+      // A fresh start each time: a wheel in the Viewport Calibrate opens zooms the plan, not the pages.
+      await w.open();
+      await sleep(600);
+      await page.locator("[data-view-open]").click();
+      await sleep(250);
+      await page.locator(`[data-view-pages="${pages}"]`).click();
+      await sleep(700);
+      await page.keyboard.press("Escape");
+      if (zoom) { await page.mouse.move(600, 400); await page.keyboard.down("Control"); for (let i = 0; i < 3; i += 1) { await page.mouse.wheel(0, 120); await sleep(60); } await page.keyboard.up("Control"); await sleep(1000); }
+      if (zoom && pages === "grid" && (await page.evaluate(() => document.querySelector(".region-desk").getBoundingClientRect().width)) > 860) wide.push(`${where}: the pages did not get smaller`);
+      await runAction(page, cameras, "camera schedule");
+      await sleep(500); await rest(page);
+      const s = await at();
+      if (!s.dock || s.dock.w < s.tabs.w - 24) wide.push(`${where}: ${Math.round(s.dock?.w ?? 0)} of ${Math.round(s.tabs.w)} px`);
+      if (!s.name || s.name.w < 60 || s.cut) named.push(`${where}: no name`);
+      await page.locator("[data-close-schedule]").first().click();
+      await sleep(500);
+      await runAction(page, "calibrate", "Calibrate Drawing Scale");
+      await sleep(700);
+      const c = await at();
+      if (!c.cal || c.cal.b > c.tools.t + 1 || c.cal.b < c.tools.t - 40) card.push(`${where}: the card ends at ${Math.round(c.cal?.b ?? 0)}, the tools start at ${Math.round(c.tools.t)}`);
+    }
+  }
+  await check("Layouts", "A Schedule runs the full width in every page layout, near or far", () => share(4, wide));
+  await check("Layouts", "And its name can be read", () => share(4, named));
+  await check("Layouts", "The Calibrate card stands on the tools, off the plan he clicks", () => share(4, card));
+  await w.shut();
+}
+
 export async function layouts(bench, check) {
+  if (process.env.ONLY !== "foot") await Promise.all([footed(bench, check), everyLayout(bench, check)]);
+  else await footed(bench, check);
+}
+
+async function everyLayout(bench, check) {
   const w = await bench.window();
   const { page } = w;
   await w.open();

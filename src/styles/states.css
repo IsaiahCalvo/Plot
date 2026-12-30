@@ -77,6 +77,25 @@
 }
 
 /* --------------------------------------------------------------------------
+   2c. The grey step follows what a button lies on (SUITE-RULES.md, "ground-hover"):
+       --fill is one grey off the ground in light, too close to see, and
+       --pressed is the ground itself in dark. So a strip that lies on the
+       ground, and a card that lies on --fill, hand their buttons the next step.
+   -------------------------------------------------------------------------- */
+#app :is(.home-head-actions, .home-count-tools, .home-bulk-bar) :is(.p-btn, .home-count-btn),
+.dialog-backdrop .dialog > :is(.dialog-actions, .dialog-foot):last-child button,
+.dialog-backdrop .dialog > form:last-child > :is(.dialog-actions, .dialog-foot):last-child button,
+[data-settings-window] .settings-panes .settings-btn {
+  --fill: var(--hover-ground);
+  --pressed: var(--pressed-ground);
+}
+
+.print-checks > .print-check button {
+  --fill: var(--fill-2);
+  --pressed: var(--pressed-2);
+}
+
+/* --------------------------------------------------------------------------
    3. Coloured buttons: rest, hover, pressed of their own. Never the grey ones.
    -------------------------------------------------------------------------- */
 .p-btn.is-primary,
@@ -131,19 +150,13 @@
     transition-duration: 0s;
   }
 
-  /* A checkbox: the box answers, wherever on its row the mouse is. */
-  /* Survey's row check (KAL-810): the line firms to body ink, no fill. */
-  :is(#app, body) .p-check:hover input:not(:checked, :disabled) {
+  /* A tick box or a round choice: the box answers, wherever on its row the mouse is.
+     Survey's row check (KAL-810): the line firms to body ink, no fill. */
+  :is(#app, body) :is(label:hover > input, .p-check:hover > input, .hand-card-check:hover > input, input:hover):is([type="checkbox"]:not(:checked, :indeterminate), [type="radio"]:not(:checked)):not(:disabled) {
     border-color: var(--ink-body);
   }
 
-  :is(#app, body) .hand-card-check:hover input:not(:checked, :disabled) {
-    border-color: var(--ink-faint);
-    background-color: var(--fill-2);
-    --press-fill: var(--pressed-2);
-  }
-
-  :is(#app, body) .p-check:hover input:checked:not(:disabled) {
+  :is(#app, body) :is(label:hover > input, .p-check:hover > input, .hand-card-check:hover > input, input:hover):is([type="checkbox"]:is(:checked, :indeterminate), [type="radio"]:checked):not(:disabled) {
     border-color: var(--accent-hover);
     background-color: var(--accent-hover);
   }
@@ -201,13 +214,12 @@
   }
 }
 
-:is(#app, body) .p-check:active input:not(:checked, :disabled),
-:is(#app, body) .hand-card-check:active input:not(:checked, :disabled) {
+:is(#app, body) :is(label:active > input, .p-check:active > input, .hand-card-check:active > input, input:active):is([type="checkbox"]:not(:checked, :indeterminate), [type="radio"]:not(:checked)):not(:disabled) {
   background-color: var(--press-fill, var(--pressed));
   transition-duration: 0s;
 }
 
-:is(#app, body) .p-check:active input:checked:not(:disabled) {
+:is(#app, body) :is(label:active > input, .p-check:active > input, .hand-card-check:active > input, input:active):is([type="checkbox"]:is(:checked, :indeterminate), [type="radio"]:checked):not(:disabled) {
   border-color: var(--accent-press);
   background-color: var(--accent-press);
   transition-duration: 0s;
@@ -261,6 +273,77 @@
   box-shadow: 0 0 0 2px var(--chrome), 0 0 0 3px var(--ink-muted);
 }
 
+/* One tick box and one round choice for the whole app: Survey's row check (KAL-810), a 14px box with
+   3px corners and an edge line on no fill, the accent when ticked. The browser's own box looks
+   different in each browser and next to these. Left out: an input that hides under its own drawing. */
+:is(#app, body) input:is([type="checkbox"], [type="radio"]):where(:not(.p-seg-item > input, .home-filter-choice > input, .is-phone .lib-check > input)) {
+  appearance: none;
+  display: inline-grid;
+  flex: none;
+  place-content: center;
+  width: 14px;
+  min-width: 14px;
+  height: 14px;
+  min-height: 14px;
+  padding: 0;
+  border: 1.4px solid var(--edge);
+  border-radius: 3px;
+  background: transparent;
+  vertical-align: -2px;
+}
+
+:is(#app, body) input[type="radio"] {
+  border-radius: 50%;
+}
+
+:is(#app, body) input:is([type="checkbox"]:is(:checked, :indeterminate), [type="radio"]:checked):where(:not(.p-seg-item > input)) {
+  border-color: var(--accent);
+  background-color: var(--accent);
+}
+
+:is(#app, body) input:is([type="checkbox"]:is(:checked, :indeterminate), [type="radio"]:checked):where(:not(.p-seg-item > input))::after {
+  content: "";
+  width: 7px;
+  height: 3.5px;
+  margin-top: -2px;
+  border-bottom: 1.5px solid var(--ink-inverse);
+  border-left: 1.5px solid var(--ink-inverse);
+  transform: rotate(-45deg);
+}
+
+:is(#app, body) input[type="radio"]:checked::after {
+  width: 6px;
+  height: 6px;
+  margin: 0;
+  border: 0;
+  border-radius: 50%;
+  background: var(--ink-inverse);
+  transform: none;
+}
+
+/* Some of a list is ticked: a dash. */
+:is(#app, body) input[type="checkbox"]:indeterminate::after {
+  height: 0;
+  margin: 0;
+  border-left: 0;
+  transform: none;
+}
+
+:is(#app, body) input:is([type="checkbox"], [type="radio"]):disabled {
+  border-color: var(--hairline-strong);
+}
+
+:is(#app, body) input:is([type="checkbox"]:is(:checked, :indeterminate), [type="radio"]:checked):disabled {
+  background-color: var(--ink-off);
+  border-color: var(--ink-off);
+}
+
+/* A tick box, a round choice and the words beside them are one control: the hand over all of it. */
+:is(#app, body) :where(input[type="checkbox"], input[type="radio"]):not(:disabled),
+:is(#app, body) label:has(> :is(input[type="checkbox"], input[type="radio"]):not(:disabled)) {
+  cursor: pointer;
+}
+
 /* --------------------------------------------------------------------------
    5. Selected. Hover does not repaint it; a press still shows (section 2).
       A chosen tab or row does nothing more on a click, so it loses the hand.
@@ -273,7 +356,7 @@
    6. Disabled. Dimmed ink, not a see-through control: the words and the icon
       take --ink-off (the suite's text-off), whatever colour they had, and the
       control keeps its own fill. No hover, no press, and the cursor says no.
-      A native checkbox greys itself. A coloured button drops to the grey fill.
+      A tick box greys its line and its fill (section 5). A coloured button drops to the grey fill.
    -------------------------------------------------------------------------- */
 :is(#app, body) :is(button, input, select, textarea):disabled,
 :is(#app, body) [aria-disabled="true"],
@@ -336,6 +419,18 @@
        A segmented control clips its items to its own rounded corners, so an
        item wears the ring just inside its edge.
    -------------------------------------------------------------------------- */
+/* A list field with no arrow of its own beside it showed the browser's: heavier, and another shape on each computer.
+   It takes the one the side panel's fields draw. */
+:is(#app, body) select:not(:has(~ :is(svg, button))) {
+  appearance: none;
+  padding-right: 24px;
+  background-image: var(--glyph-select);
+  background-position: right 6px center;
+  background-repeat: no-repeat;
+  text-overflow: ellipsis;
+  cursor: pointer;
+}
+
 /* A select shows keyboard focus the way a text field does: the caption
    grey line (KAL-810; never the accent on a field, as in Survey). */
 :is(#app, body) select:focus-visible {

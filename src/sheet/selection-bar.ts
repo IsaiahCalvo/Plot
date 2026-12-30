@@ -24,7 +24,7 @@ import { moveToSheetRows } from "./move-to-sheet-ui.ts";
 import { selectionBarHtml, type SelectionBarAction, type SelectionBarFacts } from "./selection-bar-html.ts";
 import { expandProps, propsFold } from "../shell/props-fold.ts";
 import { DEVICE_STATUSES, STATUS_WORDS, statusOf } from "../document/device-status.ts";
-import { anchorBox, clearBarSpot, FLOATING_CHROME, planPickElements, turnHandleElements, unobstructedBarSpot, gridRows, slotSpot, notePickFromGrid, pagePickIds, pageSpots, pickGrid, riserLeftOut, type BarMode, type Box } from "./selection-bar-pick.ts";
+import { anchorBox, clearBarSpot, FLOATING_CHROME, insideBarSpot, pickHandleElements, planPickElements, turnHandleElements, unobstructedBarSpot, gridRows, slotSpot, notePickFromGrid, pagePickIds, pageSpots, pickGrid, riserLeftOut, type BarMode, type Box } from "./selection-bar-pick.ts";
 import { selectedDeviceIds } from "../document/select.ts";
 import { alsoPickedGroups } from "./riser-also-pick.ts";
 import { typicalOptions } from "./typical-fields.ts";
@@ -137,7 +137,7 @@ function boxOf(node: Element): Box {
   return { left: r.left, top: r.top, right: r.right, bottom: r.bottom };
 }
 
-type Where = { host: HTMLElement; floating: boolean; view: Box; box: Box | null; words?: () => Box[]; protectedBoxes?: Box[]; slots?: Box[]; squeeze?: Squeeze | null };
+type Where = { host: HTMLElement; floating: boolean; view: Box; box: Box | null; words?: () => Box[]; protectedBoxes?: Box[]; handles?: () => Box[]; slots?: Box[]; squeeze?: Squeeze | null };
 
 /** The band under a schedule's buttons with the sync line's words let shrink: the last place before the rows. */
 type Squeeze = { readonly band: Box; readonly sync: HTMLElement };
@@ -232,7 +232,7 @@ function whereOf(want: Want): Where | null {
     ? planPickElements(want.d.desk)
     : pageSpots(want.d.desk, want.d.document, deviceIdsOf(want.pick));
   const words = want.mode === "page" ? () => pageWords(want.d.desk, marks, view) : undefined;
-  return { host, floating: false, view, box: anchorBox(marks, view), protectedBoxes: [...marks, ...(want.mode === "plan" ? turnHandleElements(want.d.desk) : [])].map(boxOf), ...(words ? { words } : {}) };
+  return { host, floating: false, view, box: anchorBox(marks, view), protectedBoxes: [...marks, ...(want.mode === "plan" ? turnHandleElements(want.d.desk) : [])].map(boxOf), handles: () => (want.mode === "plan" ? [...pickHandleElements(want.d.desk), ...turnHandleElements(want.d.desk)] : []).map(boxOf), ...(words ? { words } : {}) };
 }
 
 function remove(): void {
@@ -340,9 +340,10 @@ function placeBar(bar: HTMLElement, where: Where): void {
   // On a page Plot draws, the bar keeps off the page's words (H02's title over its Termination rows).
   const blocks = where.protectedBoxes ? chromeBlocks() : [];
   const preferred = where.words ? clearBarSpot({ box, view, left: x, w, h, gap: GAP, words: where.words(), blocks }) : { left: x, top: first };
-  const spot = where.protectedBoxes
+  const beside = where.protectedBoxes
     ? unobstructedBarSpot(preferred, view, [...where.protectedBoxes, ...blocks], w, h, GAP)
     : preferred;
+  const spot = beside ?? insideBarSpot(where.protectedBoxes ?? [box], view, [...(where.handles?.() ?? []), ...blocks], w, h, GAP);
   if (!spot) { bar.hidden = true; return; }
   bar.classList.toggle("is-below", spot.top > box.top);
   bar.style.left = `${spot.left - room.left}px`;

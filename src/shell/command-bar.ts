@@ -149,8 +149,7 @@ function modesCardHtml(tool: DeskTool, circle: CircleConstruction, arc: ArcConst
   if (!construction && !repeat) {
     return "";
   }
-  const rule = construction && repeat ? `<span class="seg-rule" aria-hidden="true"></span>` : "";
-  return `<div class="command-card command-modes">${construction}${rule}${repeat}</div>`;
+  return `<div class="command-card command-modes">${construction}${repeat}</div>`;
 }
 
 /** The three cards that stand in the dock slot while a command runs. Empty for Select. */

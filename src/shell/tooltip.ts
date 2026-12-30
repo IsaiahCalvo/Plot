@@ -235,6 +235,7 @@ const FOCUS_KEYS = new Set(["Tab", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRi
  */
 function onFocusIn(event: FocusEvent): void {
   if (!focusKeyAt || performance.now() - focusKeyAt > 60) return;
+  if (event.target instanceof Element && event.target.hasAttribute("title")) promoteTitle(event.target);
   const from = event.target instanceof HTMLElement && event.target.matches("[data-tip]:focus-visible") ? event.target : null;
   if (!from || from.getAttribute("aria-expanded") === "true") return;
   hideTooltip();

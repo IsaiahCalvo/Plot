@@ -44,6 +44,7 @@ import {
   scrollToKeepContentPoint,
   stepZoom,
 } from "./camera.ts";
+import { keepTurnSide } from "./turn-side.ts";
 import { bindScrollbars, type ScrollbarHandle } from "./scrollbars.ts";
 import { WHEEL_SETTLE_MS, createMouseWheelLock, createWheelRegimeLock, wheelIntent, wheelZoomFactor, type WheelIntent } from "./wheel.ts";
 import { liveCardCamera } from "./title-block-expand-gestures.ts";
@@ -1027,10 +1028,7 @@ export function repaintShapeLayers(sheet: Sheet, selection: PlotSelection, root:
   }
   const highlights = root.querySelector("[data-highlight-layer]");
   if (highlights) highlights.outerHTML = renderHighlightLayerHtml({ sheet, pxPerIn: PX_PER_IN });
-  const handles = root.querySelector("[data-shape-handles]");
-  if (handles) {
-    handles.outerHTML = renderShapeHandlesHtml({ sheet, selection, pxPerIn: PX_PER_IN, zoom });
-  }
+  repaintShapeHandles(sheet, selection, root, zoom);
   // A Wipeout's layer sits right over the plan, apart from the others (draw-ui.ts).
   const wipeouts = root.querySelector("[data-wipeout-layer]");
   const nextWipeouts = renderWipeoutLayerHtml({ sheet, selection, pxPerIn: PX_PER_IN, zoom });
@@ -1041,6 +1039,13 @@ export function repaintShapeLayers(sheet: Sheet, selection: PlotSelection, root:
   }
   // Text being typed rides over to the new layer instead of being thrown away.
   reattachTextEditor();
+}
+
+function repaintShapeHandles(sheet: Sheet, selection: PlotSelection, root: ParentNode, zoom: number): void {
+  const handles = root.querySelector("[data-shape-handles]");
+  if (!handles) return;
+  markSlotDirty("shape-handles");
+  handles.outerHTML = renderShapeHandlesHtml({ sheet, selection, pxPerIn: PX_PER_IN, zoom });
 }
 
 type DeskLive = { sheet: Sheet; document: PlotDocument | undefined };
@@ -1401,11 +1406,32 @@ export function bindDesk(input: {
       zoomedHosts.delete(el);
     }
   };
+  /**
+   * The picked mark's own frame is drawn again at each step of the gesture. It stands a few screen pixels off
+   * the mark and its rotate handle a set length below it, which no scale of the grabbers keeps: a zoom in blew
+   * the frame up to three times the mark and threw the rotate handle off the page until the wheel rested (KAL-1016).
+   */
+  const kitDrawnFor = new WeakMap<Element, number>();
+  const drawKitAt = (zoom: number): void => {
+    const doc = live.document;
+    if (!doc) return;
+    const drawn = (at: string, paint: () => void): void => {
+      const layer = desk.querySelector(at);
+      if (!layer?.querySelector(".kit-wash, .kit-dot, .kit-pill, .kit-rotate")) return;
+      if (Math.abs((kitDrawnFor.get(layer) ?? paintedZoom) / zoom - 1) > 0.002) paint();
+      const now = desk.querySelector(at);
+      if (now) kitDrawnFor.set(now, zoom);
+    };
+    drawn("[data-resize-layer]", () => paintResizeLayer(doc, zoom));
+    drawn("[data-shape-handles]", () => repaintShapeHandles(live.sheet, doc.selection, desk, zoom));
+    keepTurnSide(desk);
+  };
   /** `moving`: a gesture is moving the camera now. Otherwise only hosts it left scaled are put back. */
   const syncHandleZoom = (moving = false): void => {
     if (!desk.isConnected || (!moving && zoomedHosts.size === 0)) return;
     const live = layerZoomFor(sheet.id);
-    const svgK = handleRatio(live) / handleRatio(paintedZoom);
+    if (moving) drawKitAt(live);
+    const svgK = (host: Element): number => handleRatio(live) / handleRatio(kitDrawnFor.get(host) ?? paintedZoom);
     const shownDesk = Number(desk.style.getPropertyValue("--desk-zoom")) || camera.zoom;
     const htmlK = handleRatio(camera.zoom) / handleRatio(shownDesk);
     const hosts = new Set<Element>();
@@ -1413,7 +1439,7 @@ export function bindDesk(input: {
       const host = handle.classList.contains("kit-html") ? handle.parentElement : handle.closest("svg:not(.kit-rotate-icon)");
       if (host && !hosts.has(host) && (moving || zoomedHosts.has(host))) {
         hosts.add(host);
-        writeHandleZoom(host, handle.classList.contains("kit-html") ? htmlK : svgK);
+        writeHandleZoom(host, handle.classList.contains("kit-html") ? htmlK : svgK(host));
       }
     }
     for (const left of [...zoomedHosts]) {

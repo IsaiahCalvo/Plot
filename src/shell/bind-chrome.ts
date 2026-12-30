@@ -1,3 +1,4 @@
+import { workAreaOf } from "./work-area.ts";
 import { DEFAULT_SNAP_KINDS_OFF } from "../document/snap-curves.ts";
 import { modalShown } from "./modal-trap.ts";
 import { isHeadChoice } from "../document/line-ends.ts";
@@ -1026,19 +1027,6 @@ function noteShiftShown(frame: HTMLElement): void {
   });
 }
 
-/**
- * The work area. The whole set moves the desk with its zoom by margins (whole-set.ts applyInsets): the room is what
- * the desk stands in, not the desk, or the tool bar slid back under the strip as he zoomed out (KAL-1001).
- */
-function roomOf(desk: HTMLElement): DOMRect {
-  const box = desk.getBoundingClientRect();
-  const html = document.documentElement;
-  if (!html.classList.contains("has-whole-set")) return box;
-  const inset = (side: string): number => Number.parseFloat(html.style.getPropertyValue(`--ws-${side}`)) || 0;
-  const [top, right, bottom, left] = [inset("t"), inset("r"), inset("b"), inset("l")];
-  return new DOMRect(box.left - left, box.top - top, box.width + left + right, box.height + top + bottom);
-}
-
 /** What the bars were last placed for (`watchStripWidth`). */
 let barsAs: { as: string; strip: HTMLElement | null; bar: HTMLElement | null; room: HTMLElement | null } | null = null;
 
@@ -1064,7 +1052,7 @@ function watchStripWidth(frame: HTMLElement): void {
     let clear = width;
     let lift = 0;
     if (stripBox && bar && room && width > 0) {
-      const roomBox = roomOf(room);
+      const roomBox = workAreaOf(room);
       // In a split the strip keeps the work area's corner while the dock goes with the active pane: the dock gives
       // way only in the pane the strip is over, and stands above the strip where the two don't fit side by side.
       if (document.documentElement.classList.contains("has-split")) {

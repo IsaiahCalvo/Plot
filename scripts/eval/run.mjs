@@ -1,6 +1,7 @@
 // Scores Plot area by area, on a built site: does it work, is it quick, does it look right.
 //   npm run site:build && node scripts/eval/run.mjs [area ...]     SITE=<folder>  OUT=<file.json>  CHROME=<path>
 import { writeFileSync } from "node:fs";
+import { actions } from "./actions.mjs";
 import { big } from "./big.mjs";
 import { bench } from "./kit.mjs";
 import { keys, windows } from "./keys.mjs";
@@ -12,11 +13,13 @@ import { much } from "./much.mjs";
 import { odd } from "./odd.mjs";
 import { online } from "./online.mjs";
 import { plan } from "./plan.mjs";
+import { shaping } from "./shaping.mjs";
 import { slow } from "./slow.mjs";
 import { speed } from "./speed.mjs";
+import { states } from "./states.mjs";
 import { drawing, filesIn, filesOut } from "./works.mjs";
 
-const AREAS = { "files-in": filesIn, "files-out": filesOut, drawing, plan, layouts, keys, windows, odd, online, much, look, narrow, motion, slow, big, speed };
+const AREAS = { "files-in": filesIn, "files-out": filesOut, drawing, shapes: shaping, plan, layouts, keys, windows, actions, odd, online, much, look, states, narrow, motion, slow, big, speed };
 const wanted = process.argv.slice(2);
 const b = await bench(process.env.SITE ?? "dist-site");
 const rows = [];

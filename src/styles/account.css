@@ -715,7 +715,7 @@
 .company-check { display: flex; align-items: flex-start; gap: 8px; cursor: pointer; }
 .company-check:hover { color: var(--ink); }
 .company-check:active { color: var(--ink-muted); }
-.company-check input { flex: none; width: 14px; height: 14px; min-height: 0; margin: 2px 0 0; accent-color: var(--accent); }
+.company-check input { margin: 2px 0 0; }
 .company-filters { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 10px; }
 .company-filters .company-note { margin: 0; }
 .company-chips { display: flex; flex-wrap: wrap; gap: 4px; }

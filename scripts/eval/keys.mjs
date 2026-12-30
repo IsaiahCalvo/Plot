@@ -10,7 +10,9 @@ const stop = (page) => page.evaluate(() => {
   for (let x = e, i = 0; x && i < 4; x = x.parentElement, i += 1) ringed ||= ring(x);
   e.dataset.evalStop ??= String((globalThis.evalStops = (globalThis.evalStops ?? 0) + 1));
   const name = (e.getAttribute("aria-label") || e.innerText || e.placeholder || e.labels?.[0]?.innerText || (e.getAttribute("aria-labelledby") && document.getElementById(e.getAttribute("aria-labelledby"))?.innerText) || "").trim().replace(/\s+/g, " ").slice(0, 30);
-  return { id: e.dataset.evalStop, name, tag: `${e.tagName}.${String(e.className).split(" ")[0]}`, ringed, off: r.right < 1 || r.bottom < 1 || r.left > innerWidth - 1 || r.top > innerHeight - 1 || r.width < 2 };
+  // A tip shows at once for a control the keys reach, never only for the mouse.
+  const tipless = Boolean(e.dataset.tip || e.title) && e.getAttribute("aria-expanded") !== "true" && !document.querySelector(".tooltip:not([hidden])");
+  return { id: e.dataset.evalStop, tipless, name, tag: `${e.tagName}.${String(e.className).split(" ")[0]}`, ringed, off: r.right < 1 || r.bottom < 1 || r.left > innerWidth - 1 || r.top > innerHeight - 1 || r.width < 2 };
 });
 
 async function walk(page) {
@@ -52,6 +54,7 @@ export async function keys(bench, check) {
   }
   await check("Keys", "A menu takes the keys and gives them back", () => share(tried * 2, lost));
   await check("Keys", "Each stop shows a ring", () => share(stops.length, stops.filter((s) => !s.ringed).map((s) => s.name || s.tag)));
+  await check("Keys", "A tip shows for each stop that has one", () => share(stops.length, stops.filter((s) => s.tipless).map((s) => s.name || s.tag)));
   await check("Keys", "Each stop has a name to read out", () => share(stops.length, stops.filter((s) => !s.name).map((s) => s.tag)));
   await check("Keys", "Each stop is on the screen", () => share(stops.length, stops.filter((s) => s.off).map((s) => s.name || s.tag)));
   await w.shut();
@@ -80,6 +83,8 @@ async function press(w, where, start, out) {
         if (r.left < -1 || r.top < -1 || r.right > innerWidth + 1 || r.bottom > innerHeight + 1) found.push("off the screen");
       }
       if (/\bundefined\b|\bNaN\b|\[object|\b1 (files|pages|blocks|projects)\b|Invalid Date/.test(document.body.innerText)) found.push("a code word");
+      const plain = [...document.querySelectorAll("select")].filter((e) => e.checkVisibility({ visibilityProperty: true }) && getComputedStyle(e).appearance !== "none");
+      if (plain.length) found.push(`a list field with the browser's own arrow (${plain[0].getAttribute("aria-label") || plain[0].closest("label")?.innerText.split("\n")[0] || plain[0].className})`);
       if (document.documentElement.scrollWidth > innerWidth + 1) found.push("the page scrolls sideways");
       return { windows, found };
     });
@@ -93,13 +98,16 @@ async function press(w, where, start, out) {
 
 export async function windows(bench, check) {
   await Promise.all([[1440, 900], [960, 600]].map(async ([width, height]) => {
-    const w = await bench.window({ width, height });
-    const out = { all: 0, wrong: [], stuck: [] };
-    await press(w, "Home", w.home, out);
-    await press(w, "Job", () => w.open(), out);
+    const out = { all: 0, wrong: [], stuck: [], errors: [] };
+    // Home and an open job in a window each, side by side.
+    await Promise.all(["Home", "Job"].map(async (where) => {
+      const w = await bench.window({ width, height });
+      await press(w, where, where === "Home" ? w.home : () => w.open(), out);
+      out.errors.push(...w.errors);
+      await w.shut();
+    }));
     await check("Windows", `Each button's window fits and reads right (${width} by ${height})`, () => share(out.all, out.wrong));
     await check("Windows", `Escape shuts it (${width} by ${height})`, () => share(out.all, out.stuck));
-    await check("Windows", `No error in the console (${width} by ${height})`, () => share(1, w.errors));
-    await w.shut();
+    await check("Windows", `No error in the console (${width} by ${height})`, () => share(1, out.errors));
   }));
 }

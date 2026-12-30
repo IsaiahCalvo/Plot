@@ -14,7 +14,11 @@ import { placeFreeOverrides, type Overrides } from "./overrides.ts";
  */
 export function jobKey(host: object): unknown[] {
   const out: unknown[] = [];
+  const project = (host as { readonly project?: { readonly name?: unknown } }).project;
   for (const [name, value] of Object.entries(host)) {
+    // The job as the pages Plot makes take it, with its Project's name beside it (model.ts `withPatchingSheets`): the
+    // same job. Read as another one, every Device's closet was worked out again in each save after an edit.
+    if (name === "projectName" && project && project.name === value) continue;
     if (name === "selection" || name === "lastOpenSheetId" || name === "viewportViews" || name === "scheduleView" || name === "activity") continue;
     if (name === "project" && value && typeof value === "object") {
       for (const [field, part] of Object.entries(value)) if (field !== "updatedAt") out.push(field, part);

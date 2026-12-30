@@ -757,7 +757,6 @@ body.is-door-dragging * {
 }
 
 .calibrate-apply input[type="radio"] {
-  width: auto;
   margin: 0;
 }
 

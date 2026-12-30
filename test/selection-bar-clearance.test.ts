@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { FLOATING_CHROME, unobstructedBarSpot } from "../src/sheet/selection-bar-pick.ts";
+import { FLOATING_CHROME, insideBarSpot, unobstructedBarSpot } from "../src/sheet/selection-bar-pick.ts";
 
 describe("selection bar clearance", () => {
   const view = { left: 0, top: 0, right: 600, bottom: 400 };
@@ -16,8 +16,19 @@ describe("selection bar clearance", () => {
         || spot!.top + 36 <= r.top - 8 || spot!.top >= r.bottom + 8).toBe(true);
     }
   });
-  it("hides when there is no room on any side", () => {
+  it("finds no spot beside a mark that leaves no room on any side", () => {
     expect(unobstructedBarSpot(preferred, view, [view], 120, 36, 8)).toBeNull();
+  });
+  it("lies inside a mark that fills the view, near the top of what shows, off its handles and the tabs (KAL-1016)", () => {
+    const big = { left: -200, top: -300, right: 900, bottom: 900 };
+    expect(insideBarSpot([{ left: 290, top: 190, right: 310, bottom: 210 }, big], view, [], 120, 36, 8)).toEqual({ left: 240, top: 16 });
+    // Its top edge on screen, with a handle in the middle of it: the bar goes under or beside the handle.
+    const filling = { left: 4, top: 4, right: 596, bottom: 396 };
+    const handle = { left: 294, top: 0, right: 306, bottom: 24 };
+    const tabs = { left: 200, top: 340, right: 400, bottom: 396 };
+    const spot = insideBarSpot([filling, handle], view, [handle, tabs], 120, 36, 8)!;
+    expect(spot.top).toBeLessThan(60);
+    for (const r of [handle, tabs]) expect(spot.left + 120 <= r.left || spot.left >= r.right || spot.top + 36 <= r.top || spot.top >= r.bottom).toBe(true);
   });
   it("keeps off the Viewport strip, whose Done it used to cover, and the left panel, which floats over a narrow desk (KAL-972)", () => {
     expect(FLOATING_CHROME.split(", ")).toEqual(["[data-sheet-tab-rail]", ".mode-strip", "[data-dock]", "[data-bottom-strip]", "[data-left-panel-host]"]);

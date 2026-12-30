@@ -311,11 +311,11 @@ function gridSlotHtml(input: { kind: OpenScheduleKind; empty: string; rows: numb
     : input.kind === "termination"
     ? `<p class="sc-grid-hint" data-schedule-hint>Type a Position or a Port to move a door on its panel. Clear the cell, or right-click it, to put Plot's port back. Type a Door to rename it. Ctrl+Z takes an edit back. Pick a row to find the door on the plan.</p>`
     : input.kind === "cableTypes"
-    ? `<p class="sc-grid-hint" data-schedule-hint>Type in any white cell to change that Cable Type. The Legend, the Cable Schedule and the bubbles change with it. The Legend prints the ones your Blocks and Typicals use. Ctrl+Z takes an edit back.</p>`
+    ? `<p class="sc-grid-hint" data-schedule-hint>Type in any cell to change that Cable Type. The Legend, the Cable Schedule and the bubbles change with it. The Legend prints the ones your Blocks and Typicals use. Ctrl+Z takes an edit back.</p>`
     : input.kind === "bom"
     ? `<p class="sc-grid-hint" data-schedule-hint>Plot counts this table from the plan, the Typicals and the cables. To change a count, change those. Type loose items (card packs, back plates) in the blank Other Items row at the foot. Pick a row to find its Blocks on the plan.</p>`
     : isReadOnlyScheduleKind(input.kind)
-    ? `<p class="sc-grid-hint" data-schedule-hint>Plot fills this table from the plan, the Typicals and the cables. Type in a white cell to change that Block; gray cells follow the plan. Ctrl+Z takes an edit back. Pick a row to find its Block on the plan.</p>`
+    ? `<p class="sc-grid-hint" data-schedule-hint>Plot fills this table from the plan, the Typicals and the cables. Type in a cell to change that Block. Cells with quiet words follow the plan. Ctrl+Z takes an edit back. Pick a row to find its Block on the plan.</p>`
     : `<p class="sc-grid-hint" data-schedule-hint>Arrows, Tab and Enter move. Type to replace, F2 to edit, Alt+Down opens a list. Paste a block from Excel. Click a header arrow to sort. Pick a row to find its Block on the plan.${doors}</p>`;
   return `
       <div class="schedule-table-wrap sc-wrap" data-schedule-grid-wrap data-scroll-head="thead">

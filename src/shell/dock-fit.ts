@@ -9,6 +9,7 @@
  */
 import { placeFlyouts } from "./flyouts.ts";
 import { barsSize } from "./bottom-bars.ts";
+import { workAreaOf } from "./work-area.ts";
 
 /** Under this height of canvas the dock keeps to one row. */
 const SHORT_DESK_PX = 420;
@@ -38,7 +39,9 @@ function fitDock(now = false): void {
   // A short canvas (a schedule's table docked under it at 800 px) folds the dock to its one row too: two rows
   // of tools stood on a fifth of the Sheet that was left (second-path walk, 2026-11-10).
   const room = document.querySelector<HTMLElement>(".region-desk");
-  const short = room !== null && room.clientHeight > 0 && room.clientHeight < SHORT_DESK_PX;
+  // The room, not the page: in the whole set the desk is as small as one page.
+  const tall = room && room.clientHeight > 0 ? workAreaOf(room).height : 0;
+  const short = tall > 0 && tall < SHORT_DESK_PX;
   // Small toolbars (the start) fold to one row of lead tools on a desk; Large shows each group's four
   // (bottom-bars.ts), unless the canvas is too short or too narrow for them.
   const desktop = dock.closest("[data-app-frame]:not(.is-phone)") !== null;

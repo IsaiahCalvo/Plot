@@ -20,7 +20,8 @@ export async function fileRoute(file: File): Promise<FileRoute> {
   const route = formats.find(({ extensions }) => extensions.includes(ext))?.route;
   if (file.size <= PLAN_IMAGE_MAX_BYTES && detectImageFormat(new Uint8Array(await file.slice(0, 65536).arrayBuffer()))) return "image";
   if (route) return route;
-  if (ext === "plt" || ext === "kvjob") throw new Error("That file is a whole job. Go to Home and bring it in with New / Import.");
+  if (ext === "kvjob") throw new Error("That file is a whole job. To add it to this one, pick Import job file in the menu. To open it on its own, go to Home.");
+  if (ext === "plt") throw new Error("That file is a whole job. Go to Home and bring it in with New / Import.");
   throw new Error("Plot can't open that kind of file. Choose a PDF, DWG, DXF, picture, Visio, Excel, CSV, TSV, .plt or .kvjob file.");
 }
 

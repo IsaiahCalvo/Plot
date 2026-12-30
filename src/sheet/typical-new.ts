@@ -369,6 +369,7 @@ function addBlank(picture: File | null): void {
     void readTypicalPicture(picture)
       .then((image) => {
         if (image) send({ type: "editTypical", typicalId: id, patch: { drawing: image } }, "Picture set on the new Typical");
+        else say("");
       })
       .catch((error: unknown) => say(failureWords("Plot can't read that file", error)));
   }

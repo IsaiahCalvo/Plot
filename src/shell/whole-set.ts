@@ -903,6 +903,9 @@ function placeBoard(area: DOMRect): void {
     el.style.top = `${area.top}px`;
     el.style.width = `${area.width}px`;
     el.style.height = `${area.height}px`;
+    // Where the work area starts, for a card that hangs on the window (whole-set.css).
+    document.documentElement.style.setProperty("--ws-side", `${area.left}px`);
+    document.documentElement.style.setProperty("--ws-foot", `${innerHeight - area.top - area.height}px`);
   }
   boardBox = { left: area.left, top: area.top, width: Math.max(1, area.width), height: Math.max(1, area.height) };
 }
