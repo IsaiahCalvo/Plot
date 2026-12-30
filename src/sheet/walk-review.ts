@@ -175,7 +175,7 @@ export function renderWalkReviewHtml(input: { plan: WalkPlan; source: string; su
         </div>
         <p class="dialog-sub">${escapeHtml(sub)}</p>
         <div class="ir-list">${group("Pages", plan.pages.length, pages)}${group("Closets", closets.length, closetRows)}${pickGroup(plan)}${tickGroup("Changed in the walk", "Ticked changes are made here when you import.", changes)}${tickGroup("You deleted these here", "Tick one to bring it back.", deleted)}${group(mediaTitle, media.length, media.map((one) => `${mediaWords(one.media)} on ${one.tag}`))}${noteGroup(plan.walkNote)}${goneGroup(gone)}${group("Devices", plan.devices.length, blocks)}${group("Other Sheets added", added.length, extraSheets)}${group("Already here", plan.alreadyHere.count, here)}${group("Notes", plan.notes.length, plan.notes)}</div>
-        <div class="dialog-actions">
+        <div class="dialog-actions"${leftOut ? " data-beside" : ""}>
           ${leftOut ? `<p class="wr-left">Left out: ${escapeHtml(leftOut)}</p>` : ""}
           <button type="button" class="secondary" data-wr-close>${can || waiting ? "Not now" : "Close"}</button>
           ${can || waiting ? `<button type="button" data-wr-import${can ? "" : " disabled"}>Import</button>` : ""}

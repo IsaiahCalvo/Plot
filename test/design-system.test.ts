@@ -107,7 +107,9 @@ describe("design system guard", () => {
 
   // A selector with :has() that ends in a bare * makes the browser work the look of the whole page out again on
   // every change to it: 18 ms a time, four times for each tool picked (rail-foot.css, 2026-12-29). Name what it styles.
-  it("ends no :has() rule in a bare *", () => {
+  // A bare tag or .ic is nearly as dear: Chrome keeps one list of all that follows any :has(), so one such rule for a
+  // dialog restyled every button and icon in the app on each change on the page (2026-12-30).
+  it("ends no :has() rule in a bare *, a bare tag or a class everything wears", () => {
     const found: string[] = [];
     for (const { name, text } of sheets) {
       const plain = text.replace(/\/\*[\s\S]*?\*\//g, "");
@@ -115,9 +117,8 @@ describe("design system guard", () => {
         if (head!.trim().startsWith("@")) continue;
         // Commas and spaces inside brackets belong to one step of the selector.
         let flat = head!;
-        const had = flat.includes(":has(");
         while (/\([^()]*\)/.test(flat)) flat = flat.replace(/\([^()]*\)/g, "");
-        if (had && flat.split(",").some((one) => /[\s>+~]\*(?::[\w-]+)*$/.test(one.trim()))) found.push(`${name}: ${head!.trim()}`);
+        if (flat.split(",").some((one) => /:has\b.*[\s>+~](?:\*|[a-z][\w-]*|\.(?:ic|p-btn|menu-item|rail-btn|dock-btn|sheet-tab|device-mark|device-label)(?![\w-])[^\s>+~]*)(?::[\w-]+)*$/.test(one.trim()))) found.push(`${name}: ${head!.trim()}`);
       }
     }
     expect(found).toEqual([]);

@@ -1813,8 +1813,8 @@
 
 /* Leave enough room for "Search" beside Sort and New / Import on a 320px phone. */
 @media (max-width: 360px) {
-  .home-head-actions:has(.home-export-list) .home-search { padding-inline: 7px; gap: 0; }
-  .home-head-actions:has(.home-export-list) .home-search > svg { display: none; }
+  .home-head-actions:has(.home-export-list) .home-search { --home-search-glass: none; padding-inline: 7px; gap: 0; }
+  .home-search > svg { display: var(--home-search-glass, inline); }
 }
 
 

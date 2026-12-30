@@ -191,12 +191,13 @@
     pointer-events: none;
   }
 
-  /* By name, never `> *`: a `*` after :has() made each change anywhere in the page restyle the whole page. */
+  /* By a name few parts wear, and that name first, never `> *` or `.ic`: Chrome restyles all that wears the first name
+     after a :has() on each change anywhere in the page. */
   .icon-rail:has(+ .left-panel:not([hidden])) .rail-account > :is(.rail-history-holder, .head-face) {
     pointer-events: auto;
   }
 
-  #app .icon-rail:has(+ .left-panel:not([hidden])) .rail-btn.rail-history {
+  #app .icon-rail:has(+ .left-panel:not([hidden])) .rail-history.rail-btn {
     width: 24px;
     height: 24px;
   }
@@ -207,11 +208,6 @@
     border: 1px solid var(--hairline-mid);
     background: var(--panel);
     transition: background-color var(--motion-state) var(--ease-out);
-  }
-
-  #app .icon-rail:has(+ .left-panel:not([hidden])) .rail-history .ic {
-    width: 14px;
-    height: 14px;
   }
 
   @media (hover: hover) {
