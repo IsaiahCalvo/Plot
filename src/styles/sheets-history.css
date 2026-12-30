@@ -380,15 +380,20 @@ body.is-sheet-dragging :is([data-sheets-list], [data-sheet-tabs]) {
   font-variant-numeric: tabular-nums;
 }
 
-/* A mark's own ink can be white on a light panel or navy on a dark one, so
-   its pill takes the edge grey ring that every swatch gets. */
+/* What the mark is, in its own ink (KAL-1076, as Drawboard's list). */
 .ml-ink {
+  display: grid;
+  place-items: center;
   flex: none;
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background: var(--edge);
-  box-shadow: 0 0 0 1px var(--edge);
+  width: 16px;
+  height: 16px;
+  color: var(--ink-of-mark, var(--ink-muted));
+}
+
+/* An ink the panel would hide shows in the panel's own grey there. */
+html:not([data-theme="light"]) .ml-ink.hides-on-dark,
+html[data-theme="light"] .ml-ink.hides-on-light {
+  color: var(--ink-muted);
 }
 
 /* The panel is narrow: a tight step between the parts leaves the name room
@@ -714,26 +719,39 @@ body.is-sheet-dragging :is([data-sheets-list], [data-sheet-tabs]) {
   flex: none;
 }
 
+/* One line: more kinds than fit scroll sideways. */
 .ml-chips {
   display: flex;
-  flex-wrap: wrap;
+  flex: none;
   gap: 4px;
+  margin: 0 calc(-1 * var(--sp-25));
+  padding: 0 var(--sp-25);
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+}
+
+.ml-chips::-webkit-scrollbar {
+  display: none;
 }
 
 .ml-chip {
+  flex: none;
+  white-space: nowrap;
   height: 24px;
   margin: 0;
   padding: 0 8px;
   border: 0;
   border-radius: 12px;
-  background: transparent;
+  background: var(--fill);
   color: var(--ink-body);
   font: var(--weight-medium) var(--text-sm) / 1 var(--font-ui);
   cursor: pointer;
 }
 
 .ml-chip:hover {
-  background: var(--fill);
+  background: var(--fill-2);
+  --press-fill: var(--pressed-2);
 }
 
 .ml-chip:active {
@@ -752,16 +770,15 @@ body.is-sheet-dragging :is([data-sheets-list], [data-sheet-tabs]) {
   font-weight: var(--weight-regular);
 }
 
-.ml-by {
+/* The two menus share a line, one width each. */
+.ml-menus {
   display: flex;
-  align-items: center;
   gap: 6px;
-  margin: 0;
-  color: var(--ink-muted);
 }
 
-.ml-by .pp-select {
-  flex: 1;
+.ml-by {
+  flex: 1 1 0;
+  min-width: 0;
 }
 
 /* Survey's list pill: its fill shows it is a control, with no edge line. */

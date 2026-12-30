@@ -15,6 +15,8 @@
   font-size: 13px;
   line-height: 1.4;
   text-align: center;
+  /* No line of one or two words, as in Survey (KAL-1076). */
+  text-wrap: balance;
 }
 
 /* A search that finds nothing: what did not match, the words typed, then the one button that ends it. */
