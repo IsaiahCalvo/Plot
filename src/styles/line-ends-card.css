@@ -58,30 +58,16 @@
 
 .ends-row {
   display: grid;
-  grid-template-columns: repeat(5, 30px) 24px;
+  grid-template-columns: repeat(5, minmax(30px, 1fr));
   gap: 3px;
-}
-
-.ends-row.is-all {
-  grid-template-columns: repeat(5, 30px);
 }
 
 .ends-tile {
   display: grid;
   place-items: center;
-  width: 30px;
   height: 26px;
   background: var(--fill);
   color: var(--ink-body);
-}
-
-.ends-more {
-  width: 24px;
-  background: transparent;
-}
-
-.ends-more:not(.is-open) .ic {
-  transform: rotate(180deg);
 }
 
 @media (hover: hover) {
