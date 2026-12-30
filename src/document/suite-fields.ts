@@ -64,3 +64,40 @@ export function setSuiteFieldsOn(
   const winged = action.wing === undefined ? document : { ...document, project: stamp, devices: document.devices.map((one) => (one.id === device.id ? withText(one, "wing", action.wing) : one)) };
   return action.location === undefined ? winged : editLocation(winged, device.id, action.location.trim());
 }
+
+/**
+ * A device got another Category in the walk or in the field (KAL-1055): its Block here follows, and it keeps its Tag,
+ * its spot and all it says. A Typical picked by hand was for the old Block, so it gives way.
+ */
+export type TakeCategoryAction = {
+  readonly type: "takeCategory";
+  readonly deviceIds: readonly string[];
+  /** The Block they move to. Absent: they keep theirs, and only the walk's name for their Category is new. */
+  readonly blockId?: string;
+  readonly typicalId?: string;
+  /** What the walk calls their Category now (`Device.walkCategory`). */
+  readonly walkCategory?: string;
+};
+
+export function takeCategoryOn(document: PlotDocument, action: TakeCategoryAction, now?: Date): PlotDocument {
+  const ids = new Set(action.deviceIds);
+  if (action.deviceIds.some((id) => !document.devices.some((one) => one.id === id))) throw new Error("Those Blocks are gone.");
+  if (action.blockId !== undefined && !document.stencil.blocks.some((one) => one.id === action.blockId)) throw new Error("That Block is not in this job.");
+  if (action.typicalId !== undefined && !document.typicals.some((one) => one.id === action.typicalId)) throw new Error("That Typical is not in this job.");
+  const name = action.walkCategory?.trim().slice(0, 200);
+  const devices = document.devices.map((device) => {
+    if (!ids.has(device.id)) return device;
+    const blockId = action.blockId ?? device.blockId;
+    const { categoryId } = document.stencil.blocks.find((one) => one.id === blockId) ?? {};
+    return {
+      ...device,
+      ...(name && categoryId ? { walkCategory: { name, categoryId } } : {}),
+      ...(action.blockId === undefined ? {} : {
+        blockId,
+        typical: action.typicalId ? { kind: "ref" as const, typicalId: action.typicalId, override: true as const } : null,
+        cable: device.cable?.override ? device.cable : null,
+      }),
+    };
+  });
+  return { ...document, devices, project: { ...document.project, updatedAt: (now ?? new Date()).toISOString() } };
+}

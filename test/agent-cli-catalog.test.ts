@@ -177,6 +177,7 @@ const ALL = [
   "setSuiteFields",
   // What the walk sent, kept so the next send can tell what changed (KAL-1005): plot job import-kvjob.
   "keepWalk",
+  "takeCategory",
   // An SVG drawing placed as grouped Annotations in one step (Rayon's Import SVG): plot shape svg.
   "placeImportedShapes",
   // Plot Nightly: the job's labor calculators and rates (KAL-612): plot labor calculators, plot labor set.

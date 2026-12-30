@@ -226,3 +226,27 @@ it("a floor copied in Plot: what the field did to each copy reaches that copy, b
   expect(device(copy)).toBeUndefined();
   expect(device(first)).toBeDefined();
 }, 120_000);
+
+it("says when the changes were made on another job, such as the one this was duplicated from", async () => {
+  const { pkg, read } = await made("Twin", ["--block", "block-c", "--at", "5,5"]);
+  const items = [{ ...pkg.items[0], tag: "C-9-09" }];
+  const own = { suiteJobId: pkg.job.suiteJobId, name: "Twin", source: { app: "plot" } };
+  expect((await read({ items, job: own })).warning).toBeUndefined();
+  const other = await read({ items, job: { ...own, suiteJobId: "11111111-1111-4111-8111-111111111111", name: "Design" } });
+  expect(other.suggestions).toHaveLength(1);
+  expect(other.warning).toBe("These changes were made on another job, “Design”. Check that they belong here before you accept.");
+  // Survey's own job, or one with nothing to accept, says nothing.
+  expect((await read({ items, job: { ...own, source: { app: "survey" } } })).warning).toBeUndefined();
+  expect((await read({ job: { ...own, suiteJobId: "other" } })).warning).toBeUndefined();
+}, 120_000);
+
+it("offers the Block of the Category the crew picked in Survey, and only then", async () => {
+  const { pkg, read } = await made("Picked", ["--block", "block-c", "--at", "5,5"], ["--block", "block-cr", "--at", "9,5"], ["--block", "block-c", "--at", "12,5"]);
+  const [camera, reader] = pkg.items;
+  const library = { ...reader.library, was: { categoryName: camera.library.categoryName } };
+  const listed = await read({ items: [{ ...camera, library }, reader, pkg.items[2]] });
+  expect(listed.suggestions.map((one: any) => [one.kind, one.words])).toEqual([["block", expect.stringContaining(`Change ${camera.tag} from C to `)]]);
+  await read({ items: [{ ...camera, library }, reader, pkg.items[2]] }, "--accept", "all");
+  const device = doc("Picked").devices.find((one: any) => one.name === camera.tag);
+  expect(device.blockId).toBe("block-cr");
+});

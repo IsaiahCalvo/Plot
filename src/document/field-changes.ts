@@ -1,5 +1,5 @@
 import { strFromU8 } from "fflate";
-import { ArchiveLimitError, safeUnzip } from "./safe-unzip.ts";
+import { ArchiveLimitError, unzipJobFile } from "./safe-unzip.ts";
 import { deviceField, deviceSuiteId, parseChecklistAnswers, type Block, type Category, type ChecklistAnswer, type Device, type FieldEvidence, type JobAttachment } from "./device.ts";
 import { itemText, markupGeometry, pageFraction, paperFromFraction } from "./kvjob.ts";
 import { floorAreaAt } from "./floor-areas.ts";
@@ -19,6 +19,7 @@ import { underlayToViewport, viewportToUnderlay } from "./scale.ts";
 import { collectMedia, mediaWords, newMedia, walkPhoto, type WalkMedia } from "./walk-media.ts";
 import { sameMarkDeletedHere } from "./field-mark-memory.ts";
 import { type LookedMarkup, markKind, markLook, measureShapes, restyled } from "./walk-mark-look.ts";
+import { blockForItem, categoryForLibrary, categoryChanges, categoryMatch, plainBlockOf, plainBlocks, plainName, typicalForItem, libraryWords, type CameAgain, type SuiteLibrary } from "./suite-category.ts";
 import { closetKeyOf, gearClosetName, modelClosetText, type WallFieldHost } from "./wall-fields/closets.ts";
 import { distinctWalkSuiteId, shownSpot, walkPageKey } from "./walk-page.ts";
 import { walkMemory, type WalkSent } from "./walk-record.ts";
@@ -56,9 +57,9 @@ type InPage = { readonly pageId?: string; readonly title?: string; readonly widt
 const closetNamed = (document: PlotDocument, words: string): boolean =>
   (document.closets ?? []).some((closet) => [closet.name, closet.room, modelClosetText(closet, document.closets)].some((name) => closetKeyOf(name) === closetKeyOf(words)));
 
-type InItem = IncomingFieldEvidence & { /** One of several Devices with its shared id. */ readonly copy?: boolean; readonly source?: { readonly app?: string; readonly nativeId?: string }; readonly suiteId?: string; readonly tag?: string; readonly pageId?: string; readonly position?: Fraction; readonly location?: string; readonly building?: string; readonly wing?: string; readonly floor?: string | number; readonly mediaIds?: readonly string[]; readonly library?: { readonly categoryEntryId?: string; readonly typeEntryId?: string; readonly categoryName?: string; readonly typeName?: string } };
+type InItem = IncomingFieldEvidence & { /** One of several Devices with its shared id. */ readonly copy?: boolean; readonly source?: { readonly app?: string; readonly nativeId?: string }; readonly suiteId?: string; readonly tag?: string; readonly pageId?: string; readonly position?: Fraction; readonly location?: string; readonly building?: string; readonly wing?: string; readonly floor?: string | number; readonly mediaIds?: readonly string[]; readonly library?: SuiteLibrary };
 export type FieldPackage = { readonly format?: string; readonly sourceApp?: string; readonly pages?: readonly InPage[]; readonly items?: readonly InItem[]; readonly annotations?: readonly unknown[];
-  readonly job?: { readonly suiteJobId?: string; readonly source?: { readonly app?: string } };
+  readonly job?: { readonly suiteJobId?: string; readonly name?: string; readonly source?: { readonly app?: string } };
   /** Survey must list only the original marks it successfully hydrated and inspected. */
   readonly inspectedMarkups?: readonly { readonly pageId: string; readonly id: string }[];
   /** Devices Plot sent that the field deleted. Survey lists only the ones it had and deleted. */
@@ -85,6 +86,8 @@ export type FieldSuggestion = { readonly n: number; readonly words: string; read
   | { readonly kind: "tag"; readonly deviceId: string; readonly newTag: string }
   | { readonly kind: "description"; readonly deviceId: string; readonly newDescription: string; readonly evidence?: FieldEvidence }
   | { readonly kind: "location"; readonly deviceId: string; readonly newLocation: string }
+  /** Another Category there: the Block it is here now. `walkCategory` is the walk's own word for it. */
+  | { readonly kind: "block"; readonly deviceId: string; readonly blockId: string; readonly typicalId?: string; readonly walkCategory?: string; readonly mine?: boolean }
   | { readonly kind: "wing"; readonly deviceId: string; readonly newWing: string }
   | { readonly kind: "remove"; readonly deviceId: string }
   | { readonly kind: "new"; readonly sheetId: string; readonly at: { xIn: number; yIn: number }; readonly blockId: string | null; readonly typicalId?: string; readonly newTag: string; readonly suiteId?: string; readonly location?: string; readonly wing?: string; readonly evidence?: FieldEvidence; readonly description?: string; readonly attachments?: readonly JobAttachment[] }
@@ -108,7 +111,7 @@ const FIELD_RED = "#d32f2f";
 export function readFieldPackage(bytes: Uint8Array): FieldPackage {
   let files: Record<string, Uint8Array>;
   try {
-    files = safeUnzip(bytes);
+    files = unzipJobFile(bytes);
   } catch (error) {
     if (error instanceof ArchiveLimitError) throw error;
     throw new Error("This is not a job file. Pick a .kvjob file made by Survey, Walkthru or Plot.");
@@ -133,6 +136,17 @@ export function fieldChangesIn(bytes: Uint8Array): Uint8Array {
 /** The Plot job a package Survey wrote belongs to, or undefined for a job that did not start in Plot. */
 export function plotReturnJobId(pkg: FieldPackage | null | undefined): string | undefined {
   return pkg?.sourceApp === "survey" && pkg.job?.source?.app === "plot" ? clean(pkg.job.suiteJobId) || undefined : undefined;
+}
+
+/**
+ * Said when Survey made these changes on another job than this one, such as the job this one was duplicated from: a
+ * copy has the same devices, so its changes look right in either (KAL-1055). Blank when they belong here.
+ */
+export function otherJobWords(document: PlotDocument, pkg: FieldPackage): string {
+  const jobId = plotReturnJobId(pkg)?.toLowerCase();
+  if (!jobId || [document.project.id, document.project.suite?.jobId].some((id) => id?.toLowerCase() === jobId)) return "";
+  const name = clean(pkg.job?.name);
+  return `These changes were made on another job${name && name !== document.project.name ? `, “${name}”` : ""}. Check that they belong here before you accept.`;
 }
 
 const clean = (value: unknown): string => (typeof value === "string" ? value.trim() : "");
@@ -306,115 +320,7 @@ function fieldLook(shape: Shape, mark: KvjobMarkup, where: Pick<OnSheet, "widthP
   return markLook(shape, mark as LookedMarkup, inPerPt(where), where.toPlan);
 }
 
-/** A Category name with its case, spacing and plural set aside: "Network Drops" is "network drop". */
-export function plainName(name: string): string {
-  const words = name.trim().replace(/\s+/g, " ").toLowerCase();
-  return /(ch|sh|x|ss)es$/.test(words) ? words.slice(0, -2) : /[^s]s$/.test(words) ? words.slice(0, -1) : words;
-}
-
-/** Everyday names for one thing, each as `plainName` writes it. A name finds only a Category this job has. */
-const suiteCategoryNames: readonly (readonly string[])[] = [
-  ["camera", "cam", "cctv", "cctv camera"],
-  ["door", "card reader", "access control door"],
-  ["data outlet", "data", "drop", "data drop", "network drop", "network outlet"],
-  ["wap", "access point", "wireless access point", "wifi", "wi-fi", "wifi access point", "wi-fi access point"],
-  ["intercom", "video intercom", "intercom station"],
-  ["motion", "motion sensor", "motion detector", "pir"],
-  ["button", "push button", "exit button"],
-  ["acp", "access control panel", "access panel"],
-  ["paging", "speaker", "paging speaker", "ceiling speaker", "pa speaker", "horn", "horn speaker", "paging horn", "ip speaker"],
-];
-
-/** The Category a suite item belongs to, and how it was found: by library id, by the same name, or by an everyday word for it. */
-export function categoryMatch(document: PlotDocument, lib: { readonly categoryEntryId?: string; readonly categoryName?: string }): { readonly category: Category; readonly by: "id" | "name" | "word" } | undefined {
-  const categories = document.stencil.categories;
-  const id = clean(lib.categoryEntryId);
-  const name = clean(lib.categoryName);
-  const byId = id ? categories.find((one) => one.libraryEntryId === id) : undefined;
-  if (byId) return { category: byId, by: "id" };
-  if (!name) return undefined;
-  const exact = categories.find((one) => one.name.trim() === name);
-  if (exact) return { category: exact, by: "name" };
-  const plain = plainName(name);
-  const same = categories.filter((one) => plainName(one.name) === plain);
-  if (same.length > 0) return same.length === 1 ? { category: same[0]!, by: "name" } : undefined;
-  const words = suiteCategoryNames.find((names) => names.includes(plain));
-  const near = words ? categories.filter((one) => words.includes(plainName(one.name))) : [];
-  return near.length === 1 ? { category: near[0]!, by: "word" } : undefined;
-}
-
-/** Find the Category by library id, by name (case and a plural s aside), or by an everyday word for it. */
-export function categoryForLibrary(document: PlotDocument, lib: { readonly categoryEntryId?: string; readonly categoryName?: string }): Category | undefined {
-  return categoryMatch(document, lib)?.category;
-}
-
-/**
- * The plain Block a Category's items take when nothing else names one, by Plot's own ids for the Category and the Block.
- * A door that says no more is the Access Control Door (D): a row on the door schedule and a door in the count, with no
- * Typical yet. A Card reader brings the whole reader Typical with it, which a "Door contact only" door never asked for.
- */
-export const plainBlocks: Readonly<Record<string, string>> = {
-  cameras: "block-c",
-  doors: "block-d",
-  data: "block-do",
-  paging: "block-spk",
-};
-
-/** A walk's Category that names one of those Blocks itself. */
-const namedBlocks: Readonly<Record<string, string>> = {
-  "card reader": "block-cr",
-  horn: "block-hrn", "horn speaker": "block-hrn", "paging horn": "block-hrn",
-  "ip speaker": "block-ips",
-};
-
-/** A Category's plain Block: the one the walk's own word for it names, else the one in the table, else its only Block. None when the job no longer has it there. */
-export function plainBlockOf(document: PlotDocument, category: Category, word = ""): Block | undefined {
-  const blocks = document.stencil.blocks.filter((one) => one.categoryId === category.id);
-  return blocks.length === 1 ? blocks[0] : blocks.find((one) => one.id === namedBlocks[plainName(word)]) ?? blocks.find((one) => one.id === plainBlocks[category.id]);
-}
-
-/**
- * Find the Block by Category Type library id, then by the exact Type name within the resolved Category.
- * If the item has no Type, use the Category's only Block when it has one.
- */
-export function blockForItem(document: PlotDocument, item: InItem): Block | undefined {
-  const lib = item.library ?? {};
-  const blocks = document.stencil.blocks;
-  const typeId = clean(lib.typeEntryId);
-  const byId = typeId ? blocks.find((one) => one.libraryEntryId === typeId) : undefined;
-  if (byId) return byId;
-  const catId = clean(lib.categoryEntryId);
-  const catName = clean(lib.categoryName);
-  const category = categoryForLibrary(document, lib);
-  if ((catId || catName) && !category) return undefined;
-  const inCategory = category ? blocks.filter((one) => one.categoryId === category.id) : blocks;
-  const typeName = clean(lib.typeName);
-  if (typeName) return inCategory.find((one) => one.name.trim() === typeName);
-  return category && inCategory.length === 1 ? inCategory[0] : undefined;
-}
-
-/**
- * The Typical a found Device names. Survey keeps each door type as a Category of its own, called by the Typical's code
- * and name ("A6 Verkada Door, Electric Strike"), so a door the field adds under it says its Typical that way. The
- * Block is the one this job's other Devices of that Typical have, else the one that starts with it.
- */
-export function typicalForItem(document: PlotDocument, item: InItem): { readonly typical: Typical; readonly block: Block } | undefined {
-  const name = clean(item.library?.categoryName).toLowerCase();
-  if (!name || clean(item.library?.typeName)) return undefined;
-  const called = (typical: Typical): string[] => [`${typicalCode(typical)} ${typicalName(typical)}`, typicalName(typical)].map((one) => one.toLowerCase());
-  const full = document.typicals.filter((one) => called(one)[0] === name);
-  const found = full.length ? full : document.typicals.filter((one) => called(one)[1] === name);
-  if (found.length !== 1) return undefined;
-  const typical = found[0]!;
-  const uses = new Map<string, number>();
-  for (const device of document.devices) {
-    if (typicalOf(document as never, device)?.id === typical.id) uses.set(device.blockId, (uses.get(device.blockId) ?? 0) + 1);
-  }
-  const used = [...uses].sort((a, b) => b[1] - a[1])[0]?.[0];
-  const blocks = document.stencil.blocks;
-  const block = blocks.find((one) => one.id === used) ?? blocks.find((one) => one.defaultTypicalId === typical.id);
-  return block ? { typical, block } : undefined;
-}
+export { plainName, categoryMatch, categoryForLibrary, plainBlocks, plainBlockOf, blockForItem, typicalForItem };
 
 export type IncomingFieldEvidence = Omit<FieldEvidence, "notes"> & {
   readonly notes?: string | readonly (string | { readonly text?: string })[];
@@ -504,11 +410,30 @@ export function fieldSummaryLine(suggestions: number, notes: readonly string[]):
     : `Nothing here can go into this job. ${notes.length === 1 ? "The item below is" : `The ${notes.length} items below are`} left out.`;
 }
 
+/**
+ * What the file says of a device's Category, with the one it had. Survey says so itself when its crew picked another. A
+ * walk says all it holds each time, so the job's own record tells; on a page this job sent, the device's Category here.
+ */
+function cameAgain(document: PlotDocument, item: InItem, page: InPage | undefined, device: Device, sourceApp: string | undefined, last: string | undefined): CameAgain[] {
+  const { library } = item;
+  if (sourceApp === "survey") return library?.was ? [{ device, library, was: libraryWords(library.was) }] : [];
+  if (sourceApp !== "walkthru") return [];
+  if (last || device.walkCategory) return [{ device, library, ...(last ? { was: last } : {}) }];
+  const match = page?.ownSheet ? categoryMatch(document, library ?? {}) : undefined;
+  const here = document.stencil.categories.find((one) => one.id === document.stencil.blocks.find((block) => block.id === device.blockId)?.categoryId);
+  return match && match.by !== "word" && here ? [{ device, library, was: here.name }] : [];
+}
+
 /** Whether the walk has a device where it last had it: on the same page, within what counts as one spot there. */
 function sameWalkSpot(last: WalkSent, item: InItem, page: InPage | undefined): boolean {
   if (!page || last.page !== walkPageKey(page) || last.x === undefined || last.y === undefined || !isFraction(item.position)) return false;
   return Math.hypot((item.position.x - last.x) * (page.widthPt || 612), (item.position.y - last.y) * (page.heightPt || 792)) <= SAME_SPOT_PT;
 }
+
+/** What an offer to add a found device says. */
+const foundWords = (tag: string, block: string | undefined, sheet: string, kind: string): string =>
+  block ? `Add ${tag || "a Device"} (${block}) the field found on ${sheet}`
+    : `The field found ${tag || "a Device"} (${kind || "no Category"}) on ${sheet}. No Block in this job matches it, so add it by hand`;
 
 /**
  * What the field changed, as numbered suggestions. Nothing is written. `turns` is each Walkthru page's /Rotate by
@@ -521,7 +446,7 @@ export function fieldSuggestions(
   picks: FieldPicks = {},
   /** A walk sent again (walk-resend.ts) also follows a Node taken to another page. */
   options: { readonly acrossPages?: boolean } = {},
-): { suggestions: FieldSuggestion[]; notes: string[]; choices: FieldChoice[] } {
+): { suggestions: FieldSuggestion[]; notes: string[]; choices: FieldChoice[]; /** The notes on devices whose new Category no Block here matches. */ noBlock: string[]; renamed: ReturnType<typeof categoryChanges>["renamed"] } {
   const sheets = allSheets(document);
   const pages = new Map((pkg.pages ?? []).map((page) => [clean(page.pageId), page]));
   // Keep every Device that shares a suite id so a copied Page never hides the original (#669).
@@ -537,6 +462,8 @@ export function fieldSuggestions(
   const choices: FieldChoice[] = [];
   const push = (s: Unnumbered) => out.push({ ...s, n: out.length + 1 } as FieldSuggestion);
   const usedWalkIds = new Set<string>();
+  const came: CameAgain[] = [];
+  const foundKinds = new Map<number, string>();
   const deviceOf = new Map<string, Device>();
   const deviceOfMedia = new Map<string, Device | null>();
   const sheetById = new Map(sheets.map((one) => [one.id, one]));
@@ -581,10 +508,9 @@ export function fieldSuggestions(
         ...(ownWing ? { wing: ownWing } : {}),
         tag: newTag,
         sheet: drawingNumber(sheet.id),
-        words: block
-          ? `Add ${newTag || "a Device"} (${block.name}) the field found on ${drawingNumber(sheet.id)}`
-          : `The field found ${newTag || "a Device"} (${[clean(item.library?.categoryName), typeName].filter(Boolean).join(", ") || "no Category"}) on ${drawingNumber(sheet.id)}. No Block in this job matches it, so add it by hand`,
+        words: foundWords(newTag, block?.name, drawingNumber(sheet.id), libraryWords(item.library)),
       });
+      if (!block && item.library) foundKinds.set(out.length - 1, libraryWords(item.library));
       continue;
     }
     // A copy keeps the shared id, so Survey also says which Device it is by Plot's own id.
@@ -639,6 +565,7 @@ export function fieldSuggestions(
     }
     if (!device) continue;
     if (suiteId && !deviceOf.has(suiteId)) deviceOf.set(suiteId, device);
+    came.push(...cameAgain(document, item, page, device, pkg.sourceApp, walkSent.get(suiteId)?.category));
     for (const id of item.mediaIds ?? []) deviceOfMedia.set(clean(id), device);
     const last = walkSent.get(suiteId)?.page === undefined ? undefined : walkSent.get(suiteId);
     if (!last || !sameWalkSpot(last, item, page)) moveOf(device, where, item, push, notes, walkthru, pkg.sourceApp, document.printPaper === "ansiB" ? CANVAS_TO_11X17 : 1, options.acrossPages === true, pageName(pages.get(clean(item.pageId)), clean(item.pageId)));
@@ -670,6 +597,30 @@ export function fieldSuggestions(
       push({ kind: "location", deviceId: device.id, newLocation, tag: device.name, words: `${device.name}'s Location: "${was || "blank"}" to "${newLocation}"${stays}` });
     }
   }
+  const kinds = categoryChanges(document, came);
+  // A Category that only has a new name keeps its Block, so a new device under that name takes it too.
+  for (const [index, kind] of foundKinds) {
+    const found = out[index]!;
+    const block = document.stencil.blocks.find((one) => one.id === kinds.renamed.get(kind)?.blockId);
+    if (block && found.kind === "new") out[index] = { ...found, blockId: block.id, words: foundWords(found.newTag, block.name, found.sheet ?? "", kind) };
+  }
+  const noBlock: string[] = [];
+  for (const { device } of came) {
+    const change = kinds.changes.get(device.id);
+    if (!change) continue;
+    const block = document.stencil.blocks.find((one) => one.id === change.blockId);
+    if (!block) {
+      noBlock.push(`${device.name} is "${change.now}" ${pkg.sourceApp === "survey" ? "in Survey" : "in the walk"} now. No Block in this job matches that, so change its Block by hand.`);
+      continue;
+    }
+    const from = document.stencil.blocks.find((one) => one.id === device.blockId)?.name ?? "its Block";
+    push({
+      kind: "block", deviceId: device.id, blockId: block.id, ...(change.typicalId ? { typicalId: change.typicalId } : {}), ...(change.mine ? { mine: true } : {}),
+      ...(pkg.sourceApp === "walkthru" ? { walkCategory: change.now.split(",")[0]!.trim() } : {}), tag: device.name,
+      words: `Change ${device.name} from ${from} to ${block.id === device.blockId || change.typicalId ? change.now : block.name}`,
+    });
+  }
+  notes.push(...noBlock);
   for (const { suiteId, device: own, media } of fieldMedia(pkg, bySuite, deviceOfMedia, notes)) {
     const words = mediaWords(media);
     // A copy made here keeps the shared id: the photo is for the one its item names, else the first.
@@ -797,7 +748,7 @@ export function fieldSuggestions(
       push({ kind: "redline-remove", sheetId: sheet.id, shapeId: id, sheet: drawingNumber(sheet.id), words: `Delete red line on ${drawingNumber(sheet.id)}` });
     }
   }
-  return { suggestions: out, notes, choices };
+  return { suggestions: out, notes, choices, noBlock, renamed: kinds.renamed };
 }
 
 /** A Building or Floor changed in the field. Plot reads both off the Sheet, so it says what the field found and changes nothing. */
@@ -980,6 +931,8 @@ export function acceptActions(document: PlotDocument, accepted: readonly FieldSu
       tagChanges.push({ deviceId: s.deviceId, value: s.newTag });
     } else if (s.kind === "location") {
       fieldEdits.push({ type: "editScheduleField", deviceId: s.deviceId, field: "location", value: s.newLocation });
+    } else if (s.kind === "block") {
+      fieldEdits.push({ type: "takeCategory", deviceIds: [s.deviceId], blockId: s.blockId, ...(s.typicalId ? { typicalId: s.typicalId } : {}), ...(s.walkCategory ? { walkCategory: s.walkCategory } : {}) });
     } else if (s.kind === "wing") {
       fieldEdits.push({ type: "setSuiteFields", deviceId: s.deviceId, wing: s.newWing });
     } else if (s.kind === "remove") {

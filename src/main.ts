@@ -182,7 +182,7 @@ import { installWebMcp } from "./agent/webmcp.ts";
 import { browserToolExecutor } from "./agent/browser-tools.ts";
 import { currentLibrary, loadLibrary } from "./sheet/typicals-library-client.ts";
 import { kvjobZip, withoutSentMarks } from "./document/kvjob.ts";
-import { acceptActions, fieldChangesIn, fieldSuggestions, plotReturnJobId, readFieldPackage, sameSuggestions, type FieldSuggestion } from "./document/field-changes.ts";
+import { acceptActions, fieldChangesIn, fieldSuggestions, otherJobWords, plotReturnJobId, readFieldPackage, sameSuggestions, type FieldSuggestion } from "./document/field-changes.ts";
 import { walkPageTurns } from "./document/walk-page.ts";
 import { withOwnPages } from "./document/walk-own-pages.ts";
 import { openFieldReview } from "./sheet/field-review.ts";
@@ -8874,6 +8874,7 @@ async function reviewFieldPackage(bytes: Uint8Array, fileName: string, transfer?
       notes,
       choices,
       source,
+      otherJob: otherJobWords(now!.document, pkg),
       onAccept: async (picked) => {
         try {
           await transfer?.beforeSave();

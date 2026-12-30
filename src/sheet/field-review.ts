@@ -17,6 +17,7 @@ const CLOSE_SVG = `<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path 
 const GROUPS: readonly { readonly kind: Exclude<FieldSuggestion["kind"], "ambiguous">; readonly title: string }[] = [
   { kind: "move", title: "Moved" },
   { kind: "tag", title: "Retagged" },
+  { kind: "block", title: "New Category" },
   { kind: "location", title: "New Location" },
   { kind: "wing", title: "New Wing" },
   { kind: "description", title: "Field notes and descriptions" },
@@ -68,7 +69,7 @@ function choiceGroup(suggestions: readonly FieldSuggestion[], choices?: readonly
     </section>`;
 }
 
-export function renderFieldReviewHtml(input: { suggestions: readonly FieldSuggestion[]; notes: readonly string[]; choices?: readonly FieldChoice[]; source: string }): string {
+export function renderFieldReviewHtml(input: { suggestions: readonly FieldSuggestion[]; notes: readonly string[]; choices?: readonly FieldChoice[]; source: string; otherJob?: string }): string {
   const pickers = choiceGroup(input.suggestions, input.choices);
   const groups = GROUPS.map((group) => {
     const rows = input.suggestions.filter((s) => s.kind === group.kind);
@@ -97,7 +98,7 @@ export function renderFieldReviewHtml(input: { suggestions: readonly FieldSugges
           <h2 id="field-review-title">Field changes from ${escapeHtml(input.source)}</h2>
           <button type="button" class="p-btn is-icon dialog-x" data-fr-close aria-label="Close">${CLOSE_SVG}</button>
         </div>
-        <p class="dialog-sub">${sub}</p>
+        <p class="dialog-sub">${input.otherJob && input.suggestions.length ? `${escapeHtml(input.otherJob)} ` : ""}${sub}</p>
         <div class="ir-list">${pickers}${groups}${notes}</div>
         <div class="dialog-actions">
           <button type="button" class="secondary" data-fr-close>${count ? "Not now" : "Close"}</button>
@@ -120,6 +121,7 @@ export function openFieldReview(input: {
   notes: readonly string[];
   choices?: readonly FieldChoice[];
   source: string;
+  otherJob?: string;
   onAccept: (picked: FieldSuggestion[]) => Promise<void>;
   onPick?: (pickKey: string, deviceId: string) => void;
 }): void {

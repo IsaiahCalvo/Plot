@@ -19,6 +19,17 @@ export function placeOf(page: { readonly building?: unknown; readonly wing?: unk
   return Object.fromEntries(FIELDS.flatMap((field) => (clean(page[field]) ? [[field, clean(page[field])]] : [])));
 }
 
+/**
+ * The Floor a Sheet shares with other apps. A new page that came with none stands on floor 1, which nobody said, so
+ * nothing is said of it until someone gives it another.
+ */
+export function sharedFloor(document: Pick<PlotDocument, "walks">, sheet: Sheet): string | undefined {
+  const key = sheet.suitePage;
+  const noneSaid = key && sheet.buildingFloor === 1 && !sheet.importedFloorLabel && !hasFloorAreas(sheet)
+    && document.walks?.some((walk) => walk.places?.[key]) && !document.walks.some((walk) => walk.places?.[key]?.floor);
+  return noneSaid ? undefined : sheetFloorLabel(sheet);
+}
+
 /** The walk's floor words as a Sheet says them: "2" for "2", "Level 2" for "Level 2". A new page with none is on floor 1. */
 function floorHere(words: string): { readonly code: number | null; readonly own?: string; readonly shown: string } {
   if (!words) return { code: 1, shown: floorLabel(1) };

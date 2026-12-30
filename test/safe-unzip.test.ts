@@ -1,5 +1,5 @@
 import { readFileSync } from "node:fs";
-import { zipSync } from "fflate";
+import { strToU8, zipSync } from "fflate";
 import { expect, it } from "vitest";
 import { readFieldPackage } from "../src/document/field-changes.ts";
 import { safeUnzip } from "../src/document/safe-unzip.ts";
@@ -8,11 +8,19 @@ import { walkPageTurns } from "../src/document/walk-page.ts";
 
 it("rejects archives with too many entries in every job reader", async () => {
   const bytes = zipSync(Object.fromEntries(
-    Array.from({ length: 1001 }, (_, index) => [`page-${index}`, new Uint8Array()]),
+    Array.from({ length: 10_001 }, (_, index) => [`page-${index}`, new Uint8Array()]),
   ));
-  expect(() => readFieldPackage(bytes)).toThrow("more than 1,000 files");
-  expect(() => readWalkFile(bytes)).toThrow("more than 1,000 files");
-  await expect(walkPageTurns(bytes)).rejects.toThrow("more than 1,000 files");
+  expect(() => readFieldPackage(bytes)).toThrow("more than 10,000 files");
+  expect(() => readWalkFile(bytes)).toThrow("more than 10,000 files");
+  await expect(walkPageTurns(bytes)).rejects.toThrow("more than 10,000 files");
+});
+
+it("reads a job file with a photo on each of 1,200 devices (KAL-1055)", () => {
+  const photos = Object.fromEntries(Array.from({ length: 1200 }, (_, index) => [`media/photo-${index}.jpg`, new Uint8Array([index % 256])]));
+  const bytes = zipSync({ ...photos, "package.json": strToU8(JSON.stringify({ format: "kalvoe.job", version: 1, sourceApp: "walkthru", pages: [], items: [] })) });
+  expect(Object.keys(readWalkFile(bytes).files)).toHaveLength(1201);
+  // Another kind of ZIP keeps the tighter limit.
+  expect(() => safeUnzip(bytes)).toThrow("more than 1,000 files");
 });
 
 it("rejects a ZIP when the total exceeds the output limit", () => {

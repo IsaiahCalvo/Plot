@@ -1,7 +1,7 @@
 import { shownPageBox } from "./pdf-page-box.ts";
 import { openBroughtPdf } from "./pdf-unlock.ts";
 import { strFromU8 } from "fflate";
-import { ArchiveLimitError, safeUnzip } from "./safe-unzip.ts";
+import { ArchiveLimitError, unzipJobFile } from "./safe-unzip.ts";
 import { PDFDocument, type PDFPage } from "pdf-lib";
 import { deviceSuiteId, type Block, type Category, type Device, type FieldEvidence, type JobAttachment } from "./device.ts";
 import { planAt, blockForItem, categoryMatch, fieldMarkId, plainBlockOf, markupShape, surveyEvidence, type IncomingFieldEvidence, type KvjobMarkup } from "./field-changes.ts";
@@ -140,7 +140,7 @@ const isFraction = (p: unknown): p is Fraction => !!p && Number.isFinite((p as F
 export function readWalkFile(bytes: Uint8Array, sourceApp?: "walkthru" | "survey" | "plot" | "any"): WalkFile {
   let files: Record<string, Uint8Array>;
   try {
-    files = safeUnzip(bytes);
+    files = unzipJobFile(bytes);
   } catch (error) {
     if (error instanceof ArchiveLimitError) throw error;
     throw new Error("This is not a job file. Pick a .kvjob file made by Plot or Walkthru.");
@@ -547,6 +547,9 @@ export async function planWalkImport(document: PlotDocument, sent: WalkFile, pic
   if (scaled.length) notes.push(`Plot read the scale printed on ${scaled.length === 1 ? "a plan" : "each of these plans"}: ${scaled.join(", ")}. Measure one known length to check it.`);
   if (older) notes.push("This file is older than the last one this job took from the walk.");
   const onDevices = resentChanges({ document: draft, pkg: walk.pkg as Parameters<typeof resentChanges>[0]["pkg"], items: sentNow, turns, sent: memory.devices, ticks, older });
+  notes.push(...onDevices.notes);
+  // A Category that only got a new name in the walk: its new devices start on the Block its others have here.
+  const remembered = { ...options.remembered, ...Object.fromEntries([...onDevices.renamed].map(([name, { blockId }]) => [name, blockId])) };
   const ownKeys = new Map((walk.pkg.pages ?? []).flatMap((page) => (page.ownSheet ? [[walkPageKey(page) ?? "", page.ownSheet] as const] : [])));
   const sheetOfKey = (sheets: readonly Sheet[], key: string) => sheets.find((one) => (ownKeys.has(key) ? one.id === ownKeys.get(key) : one.suitePage === key));
   const hadPages = [...placeOfKey].flatMap(([key, place]) => {
@@ -562,7 +565,7 @@ export async function planWalkImport(document: PlotDocument, sent: WalkFile, pic
   const found = fromWalkthru ? closetsOfWalk(resent.document, walk, sheetOfPage, spotOn, deleted, notes) : { items: new Set<WalkItem>(), list: [] };
   const closets = placeWalkClosets(resent.document, found.list, new Set((walk.pkg.pages ?? []).map((page) => clean(page.building).toLowerCase()).filter(Boolean)).size > 1, notes);
   const typicals = fromWalkthru ? walkTypicals(resent.document, { picks: options.typicals ?? {}, remembered: options.rememberedTypicals ?? {}, ...(options.library ? { library: options.library } : {}) }) : undefined;
-  const placed = placeItems(resent.document, walk, sheetOfPage, spotOn, picks, notes, options, deleted, found.items, typicals);
+  const placed = placeItems(resent.document, walk, sheetOfPage, spotOn, picks, notes, { ...options, remembered }, deleted, found.items, typicals);
   // Before the devices, so each one runs to its closet from the start.
   actions.push(...closetNamesClear(resent.document, closets.actions, sheetOfPage, placed.drops));
   actions.push(...(typicals?.actions() ?? []));
@@ -695,6 +698,11 @@ export async function planWalkImport(document: PlotDocument, sent: WalkFile, pic
   const walkNote = fromWalkthru && walkId && !older ? clean(walk.pkg.job?.note) : "";
   const newNote = walkNote && walkNote !== memory.record?.note ? walkNote : "";
   if (fromWalkthru && walkId && (actions.length > 0 || newNote)) {
+    for (const [name, { deviceIds }] of onDevices.renamed) {
+      const action: PlotAction = { type: "takeCategory", deviceIds, walkCategory: name.split(",")[0]!.trim() };
+      actions.push(action);
+      work = previewAction({ document: work, action });
+    }
     const landedNow = new Map(devices.map((one) => [one.suiteId, one.tag]));
     const tagHere = ({ suiteId, item }: ResentItem): string | undefined => {
       const was = memory.devices.get(suiteId);

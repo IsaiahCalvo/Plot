@@ -1,4 +1,4 @@
-import { safeUnzip } from "../document/safe-unzip.ts";
+import { unzipJobFile } from "../document/safe-unzip.ts";
 import { isIlluminatorTypical } from "../document/illuminator.ts";
 import { readFileSync, statSync } from "node:fs";
 import { basename, extname } from "node:path";
@@ -315,7 +315,7 @@ export const BLOCK_COMMANDS: Command[] = [
     summary: "Import the reusable custom blocks from a Plot job package.",
     run: (ctx, args) => {
       const file = arg(args, 1, "a Plot job package");
-      const files = safeUnzip(fileBytes(file, 150 * 1024 * 1024), (name) => name === "plot/custom-blocks.json");
+      const files = unzipJobFile(fileBytes(file, 150 * 1024 * 1024), (name) => name === "plot/custom-blocks.json");
       const data = files["plot/custom-blocks.json"];
       if (!data) throw new ArgsError("The job package has no custom blocks.");
       const blocks: unknown = JSON.parse(new TextDecoder().decode(data));
