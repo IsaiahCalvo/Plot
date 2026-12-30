@@ -34,6 +34,8 @@ describe("line widths in points (KAL-1001)", () => {
     for (const pt of WEIGHTS_PT) expect(sliderPtAt(sliderAtPt(pt))).toBe(pt);
     expect(sliderPtAt(-1)).toBe(1);
     expect(sliderPtAt(2)).toBe(50);
+    // Each round number is one even step on (KAL-1064).
+    [1, 2, 5, 10, 20, 50].forEach((pt, i) => expect(sliderAtPt(pt)).toBeCloseTo(i / 5, 9));
     expect([stepPt(1, 1), stepPt(10, 1), stepPt(10, -1), stepPt(0.5, -1), stepPt(50, 1)]).toEqual([1.5, 11, 9.5, 0.5, 50]);
   });
 

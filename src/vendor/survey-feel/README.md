@@ -56,6 +56,9 @@ true square or circle when its sides come close, and lets go as the pull goes on
 `src/components/`) are the nine-spot text alignment card: its words, which rows can
 do something, the arrow keys and the look. `src/shell/text-align-card.ts` draws it.
 
+`annotationSize.js` (Survey's `src/utils/`) is the scale of the width and eraser sliders:
+each round number is one even step of the track (KAL-1064). `src/document/line-weight.ts` uses it.
+
 Home's projects and Library follow Survey's own rules, in the folders they have
 there (KAL-1001): `home/projectNameRules.js` (what a project may be called),
 `home/inviteSendSummary.js` (the words after an invite), `projectAccess/` (who may
