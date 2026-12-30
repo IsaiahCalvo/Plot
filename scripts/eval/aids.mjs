@@ -93,7 +93,11 @@ export async function aids(bench, check) {
   thin.push(await widths("a snap to its end"));
   await w.calm();
   await arm("rectangle");
+  const pageTop = () => page.evaluate(() => document.querySelector("[data-paper]").getBoundingClientRect().y);
+  const stood = await pageTop();
   await drag([600, 640], [740, 700]);
+  await sleep(700);
+  const slid = Math.abs(await pageTop() - stood);
   await arm("text");
   await page.mouse.click(420, 640);
   await page.keyboard.type("Hello there");
@@ -107,6 +111,17 @@ export async function aids(bench, check) {
   await w.calm();
   await page.keyboard.press("v");
   await w.calm();
+  await arm("view");
+  await drag([420, 700], [520, 760]);
+  await w.calm();
+  await page.mouse.move(1430, 890);
+  await sleep(150);
+  const edge = () => page.evaluate(() => { const box = document.querySelector("[data-sheet-view]"), look = getComputedStyle(box), r = box.getBoundingClientRect(); return { at: [r.x + r.width / 2, r.y + r.height / 2], line: look.outlineStyle, hand: look.cursor }; });
+  const bare = await edge();
+  await page.mouse.move(...bare.at, { steps: 2 });
+  await sleep(250);
+  const lined = await edge();
+  lit.push({ name: "a View", ok: bare.line === "none" && lined.line === "solid" && lined.hand === "move", note: `${lined.line === "solid" ? "lights up" : "no light"}, ${lined.hand}` });
   const words = () => page.evaluate(() => [...document.querySelectorAll("[data-text-shape]")].slice(-2).map((node) => { const r = node.getBoundingClientRect(); return [r.x + 14, r.y + r.height / 2]; }));
   const [text, callout] = await words();
   for (const [name, at] of [["a line", [630, 425]], ["a Rectangle", [660, 640]], ["a Text box", text], ["a Callout's words", callout]]) {
@@ -151,6 +166,7 @@ export async function aids(bench, check) {
   await check("Aids", "Helper lines keep one width in every frame of a zoom", async () => all(thin));
   await check("Aids", "A zoom works with the pointer on the bar over a pick", async () => all(through));
   await check("Aids", "Every kind of mark lights up under the pointer, with the hand", async () => all(lit));
+  await check("Aids", "The page lies still under a drawing tool after a mark low on it", async () => ({ score: slid < 1 ? 1 : 0, note: `moved ${slid.toFixed(0)} px` }));
   await check("Aids", "Words being typed again stand without the pick's frame and handles", async () => ({ score: typing.open && typing.parts === 0 ? 1 : 0, note: typing.open ? `${typing.parts} parts of the pick show` : "the words did not open" }));
   await check("Aids", "A plan is drawn sharp again when the screen turns twice as sharp", async () => ({ score: before > 0.8 && after > 0.8 ? 1 : 0, note: `${before.toFixed(2)} drawn for each dot of the screen, then ${after.toFixed(2)}` }));
 }
