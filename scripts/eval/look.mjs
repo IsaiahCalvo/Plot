@@ -223,58 +223,62 @@ async function smallLaptop(bench, check) {
   await check("Look", "A laptop with an enlarged display: the computer layout, every control in reach", () => share(all, [...new Set(wrong)]));
 }
 
-export async function look(bench, check) {
-  for (const light of [false, true]) {
-    const mode = light ? "light" : "dark";
-    const w = await bench.window({ light });
-    const { page } = w;
-    const ink = { all: 0, wrong: [] }, words = { all: 0, wrong: [] }, step = { all: 0, wrong: [] };
-    const read = async (where) => {
-      const c = await contrast(page, where); ink.all += c.all; ink.wrong.push(...c.wrong);
-      const t = await cut(page, where); words.all += t.all; words.wrong.push(...t.wrong);
-    };
-    await w.home();
-    await read("Home");
-    step.all += await states(page, "Home", step.wrong);
-    await w.calm();
-    await w.open();
-    await read("Job");
-    step.all += await states(page, "Job", step.wrong);
-    await w.calm();
-    const rail = await page.locator(".rail-btn[aria-label]").evaluateAll((list) => list.filter((e) => e.getClientRects().length).map((e) => e.getAttribute("aria-label")));
-    const spots = () => page.locator(".rail-btn[aria-label]").evaluateAll((list) => list.filter((e) => e.getClientRects().length).map((e) => { const r = e.getBoundingClientRect(); return `${e.getAttribute("aria-label")} ${Math.round(r.x)},${Math.round(r.y)}`; }));
-    const before = await spots(), moved = [];
-    let opened = 0;
-    for (const name of PANELS.filter((one) => rail.includes(one))) {
-      await page.locator(`.rail-btn[aria-label="${name}"]`).click();
-      await sleep(500);
-      opened += 1;
-      await read(name);
-      const now = await spots();
-      // Only History moves, to the right end of the open panel (the suite rules).
-      const jumped = now.filter((spot) => !before.includes(spot) && !/^(History|View|Full screen|Hide|Show)/.test(spot));
-      if (jumped.length) moved.push(`${name}: ${jumped.join(", ")}`);
-      await page.locator(`.rail-btn[aria-label="${name}"]`).click();
-      await sleep(300);
-    }
-    await check("Look", `Words are easy to read (${mode})`, () => share(ink.all, ink.wrong));
-    await check("Look", `No word is cut without "…" (${mode})`, () => share(words.all, words.wrong));
-    await check("Look", `Every button shows hover, press and its cursor (${mode})`, () => share(step.all, step.wrong));
-    await check("Look", `The rail's icons stay put when a panel opens (${mode})`, () => share(opened, moved));
-    if (!light) {
-      const size = await sizes(page);
-      await check("Look", "The bars and rails keep the suite's sizes", () => share(size.all, size.wrong));
-      const { kinds } = await moving(page);
-      const wrong = kinds.filter(([key]) => { const [name, ms] = key.split(" "); return /^(all|width|height|top|left|right|bottom|margin.*|padding.*)$/.test(name) || !RULE_TIMES.includes(Math.round(Number(ms))); }).map(([, words]) => words);
-      await check("Look", "Only the shared kinds and times of motion", () => share(kinds.length, wrong));
-    }
-    await w.shut();
+async function modes(bench, check, light) {
+  const mode = light ? "light" : "dark";
+  const w = await bench.window({ light });
+  const { page } = w;
+  const ink = { all: 0, wrong: [] }, words = { all: 0, wrong: [] }, step = { all: 0, wrong: [] };
+  const read = async (where) => {
+    const c = await contrast(page, where); ink.all += c.all; ink.wrong.push(...c.wrong);
+    const t = await cut(page, where); words.all += t.all; words.wrong.push(...t.wrong);
+  };
+  await w.home();
+  await read("Home");
+  step.all += await states(page, "Home", step.wrong);
+  await w.calm();
+  await w.open();
+  await read("Job");
+  step.all += await states(page, "Job", step.wrong);
+  await w.calm();
+  const rail = await page.locator(".rail-btn[aria-label]").evaluateAll((list) => list.filter((e) => e.getClientRects().length).map((e) => e.getAttribute("aria-label")));
+  const spots = () => page.locator(".rail-btn[aria-label]").evaluateAll((list) => list.filter((e) => e.getClientRects().length).map((e) => { const r = e.getBoundingClientRect(); return `${e.getAttribute("aria-label")} ${Math.round(r.x)},${Math.round(r.y)}`; }));
+  const before = await spots(), moved = [];
+  let opened = 0;
+  for (const name of PANELS.filter((one) => rail.includes(one))) {
+    await page.locator(`.rail-btn[aria-label="${name}"]`).click();
+    await sleep(500);
+    opened += 1;
+    await read(name);
+    const now = await spots();
+    // Only History moves, to the right end of the open panel (the suite rules).
+    const jumped = now.filter((spot) => !before.includes(spot) && !/^(History|View|Full screen|Hide|Show)/.test(spot));
+    if (jumped.length) moved.push(`${name}: ${jumped.join(", ")}`);
+    await page.locator(`.rail-btn[aria-label="${name}"]`).click();
+    await sleep(300);
   }
-  await contrastTheme(bench, check);
-  await smallLaptop(bench, check);
+  await check("Look", `Words are easy to read (${mode})`, () => share(ink.all, ink.wrong));
+  await check("Look", `No word is cut without "…" (${mode})`, () => share(words.all, words.wrong));
+  await check("Look", `Every button shows hover, press and its cursor (${mode})`, () => share(step.all, step.wrong));
+  await check("Look", `The rail's icons stay put when a panel opens (${mode})`, () => share(opened, moved));
+  if (!light) {
+    const size = await sizes(page);
+    await check("Look", "The bars and rails keep the suite's sizes", () => share(size.all, size.wrong));
+    const { kinds } = await moving(page);
+    const wrong = kinds.filter(([key]) => { const [name, ms] = key.split(" "); return /^(all|width|height|top|left|right|bottom|margin.*|padding.*)$/.test(name) || !RULE_TIMES.includes(Math.round(Number(ms))); }).map(([, words]) => words);
+    await check("Look", "Only the shared kinds and times of motion", () => share(kinds.length, wrong));
+  }
+  await w.shut();
+}
+
+async function stillness(bench, check) {
   const w = await bench.window({ still: true });
   await w.open();
   const { all, kinds } = await moving(w.page);
   await check("Look", "Reduce motion stops every move", () => share(Math.max(1, all, kinds.length), kinds.map(([, words]) => words)));
   await w.shut();
+}
+
+export async function look(bench, check) {
+  // Five parts that need nothing of each other, side by side.
+  await Promise.all([modes(bench, check, false), modes(bench, check, true), contrastTheme(bench, check), smallLaptop(bench, check), stillness(bench, check)]);
 }
