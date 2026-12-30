@@ -84,3 +84,60 @@ export function withoutLinksAway<T>(doc: PDFDocument, page: PDFPage, copy: () =>
     page.node.set(key, had);
   }
 }
+
+/**
+ * A CAD drawing's layers live in its pages, but which of them its maker switched off is said once for the whole file, and
+ * `copyPages` leaves that behind: every hidden layer showed in a page copied out (KAL-1055, as Survey's pdfOwnPictures.js).
+ * Call `noteLayers` on the file before its pages are copied, and `keepLayers` on the file they went to after.
+ */
+const LAYER_NOTE = PDFName.of("KalVoeLayer");
+const LAYER_OFF = PDFName.of("Off");
+
+export function noteLayers(doc: PDFDocument): void {
+  try {
+    const list = doc.catalog.lookupMaybe(PDFName.of("OCProperties"), PDFDict);
+    const groups = list?.lookupMaybe(PDFName.of("OCGs"), PDFArray);
+    if (!list || !groups) return;
+    const view = list.lookupMaybe(PDFName.of("D"), PDFDict);
+    const named = (key: string) => new Set((view?.lookupMaybe(PDFName.of(key), PDFArray)?.asArray() ?? []).map(String));
+    const [on, off] = [named("ON"), named("OFF")];
+    const startOff = view?.get(PDFName.of("BaseState")) === PDFName.of("OFF");
+    for (const ref of groups.asArray()) {
+      const group = doc.context.lookup(ref);
+      const hidden = startOff ? !on.has(String(ref)) : off.has(String(ref));
+      if (group instanceof PDFDict) group.set(LAYER_NOTE, hidden ? LAYER_OFF : PDFName.of("On"));
+    }
+  } catch {
+    // Its layers go out as they came.
+  }
+}
+
+export function keepLayers(doc: PDFDocument): void {
+  try {
+    const noted = doc.context.enumerateIndirectObjects().flatMap(([ref, object]) => (object instanceof PDFDict && object.has(LAYER_NOTE) ? [[ref, object] as const] : []));
+    if (noted.length === 0) return;
+    const dictIn = (owner: PDFDict, key: string): PDFDict => {
+      if (!owner.lookupMaybe(PDFName.of(key), PDFDict)) owner.set(PDFName.of(key), doc.context.obj({}));
+      return owner.lookup(PDFName.of(key), PDFDict);
+    };
+    const listIn = (owner: PDFDict, key: string): PDFArray => {
+      if (!owner.lookupMaybe(PDFName.of(key), PDFArray)) owner.set(PDFName.of(key), doc.context.obj([]));
+      return owner.lookup(PDFName.of(key), PDFArray);
+    };
+    const list = dictIn(doc.catalog, "OCProperties");
+    const groups = listIn(list, "OCGs");
+    const view = dictIn(list, "D");
+    const [order, on, off] = [listIn(view, "Order"), listIn(view, "ON"), listIn(view, "OFF")];
+    const known = new Set(groups.asArray().map(String));
+    for (const [ref, group] of noted) {
+      const hidden = group.get(LAYER_NOTE) === LAYER_OFF;
+      group.delete(LAYER_NOTE);
+      if (known.has(String(ref))) continue;
+      groups.push(ref);
+      order.push(ref);
+      (hidden ? off : on).push(ref);
+    }
+  } catch {
+    // Its layers go out as they came.
+  }
+}

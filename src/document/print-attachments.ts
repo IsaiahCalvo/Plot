@@ -1,6 +1,6 @@
 import { loadBroughtPdf } from "./pdf-unlock.ts";
 import { PDFDocument } from "pdf-lib";
-import { keepOwnParts } from "./pdf-page-own.ts";
+import { keepLayers, keepOwnParts, noteLayers } from "./pdf-page-own.ts";
 import { appendBookmarks, readPageLabels, writePageLabels } from "./pdf-layers.ts";
 import type { Attachment, AttachmentFile } from "./front-matter.ts";
 import { decodeUnderlayBytes, encodeUnderlayBytes } from "./underlay.ts";
@@ -73,10 +73,12 @@ export async function appendAttachments(bytes: Uint8Array, attachments: readonly
       const source = await loadBroughtPdf(decodeUnderlayBytes(file.bytesBase64));
       const picked = source.getPageIndices().filter((index) => keep(first + index));
       if (picked.length < source.getPageCount()) for (const index of picked) keepOwnParts(source, source.getPage(index));
+      noteLayers(source);
       const pages = await out.copyPages(source, picked);
       if (pages.length === 0) continue;
       const start = out.getPageCount();
       for (const page of pages) out.addPage(page);
+      keepLayers(out);
       // Its pages read "Cut sheet 1", "Cut sheet 2" in a viewer, after the sheet numbers, with one bookmark (pdf-layers.ts).
       const stem = file.name.replace(/\.pdf$/i, "").trim() || "Attached";
       labels.push({ start, prefix: `${stem} `, numbered: true });
