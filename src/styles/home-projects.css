@@ -148,7 +148,7 @@
 .home-list-head > .home-count-tools { margin-left: auto; }
 .home-list-head .home-bulk-bar { gap: 2px; }
 
-@media (max-device-width: 599px), (max-device-height: 599px) {
+@media (max-device-width: 599px) and (pointer: coarse), (max-device-height: 599px) and (pointer: coarse) {
   .home-project-name { flex: 1 1 0; }
   .home-project-head .home-project-tools { flex: 1 1 100%; margin-left: 0; }
   .home-project-head > .home-detail-actions { overflow: visible; }

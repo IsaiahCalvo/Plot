@@ -13,8 +13,8 @@ export async function bench(siteDir) {
   // The live site sends /index.html on to /, a wait nobody who types the address has.
   const start = `${site.url}/${site.close ? "index.html" : ""}`;
   const browser = await chromium.launch(process.env.CHROME ? { executablePath: process.env.CHROME } : {});
-  const window = async ({ width = 1440, height = 900, light = false, still = false, touch = false } = {}) => {
-    const context = await browser.newContext({ viewport: { width, height }, acceptDownloads: true, serviceWorkers: "block", ...(still ? { reducedMotion: "reduce" } : {}), ...(touch ? { hasTouch: true } : {}) });
+  const window = async ({ width = 1440, height = 900, light = false, still = false, touch = false, screen } = {}) => {
+    const context = await browser.newContext({ viewport: { width, height }, acceptDownloads: true, serviceWorkers: "block", ...(still ? { reducedMotion: "reduce" } : {}), ...(touch ? { hasTouch: true } : {}), ...(screen ? { screen } : {}) });
     await context.addInitScript((mode) => {
       try { localStorage.setItem("kalvoe.appearance", mode); } catch { /* about:blank */ }
       // A toast can be gone before a script looks, so each one's words are kept.

@@ -177,6 +177,52 @@ async function contrastTheme(bench, check) {
   await w.shut();
 }
 
+/** A laptop at 200% has a 960 by 540 screen: the computer layout, with every control in view or in a list that scrolls to it. */
+async function smallLaptop(bench, check) {
+  const wrong = [];
+  let all = 0;
+  for (const [width, height] of [[960, 540], [911, 410]]) {
+    const w = await bench.window({ width, height, screen: { width: 960, height: 540 } });
+    const { page } = w;
+    const read = async (where) => {
+      const got = await page.evaluate(() => {
+        const bad = [];
+        let n = 0;
+        for (const e of document.querySelectorAll("button,input,select,textarea,[role=menuitem],[role=tab]")) {
+          const r = e.getBoundingClientRect();
+          if (!r.width || !e.checkVisibility({ visibilityProperty: true, opacityProperty: true }) || e.closest(".paper,.desk svg,[data-sheet-scroll]")) continue;
+          n += 1;
+          if (r.x >= -1 && r.y >= -1 && r.right <= innerWidth + 1 && r.bottom <= innerHeight + 1) continue;
+          let up = e.parentElement;
+          while (up && !(/auto|scroll/.test(getComputedStyle(up).overflow) && (up.scrollHeight > up.clientHeight + 1 || up.scrollWidth > up.clientWidth + 1))) up = up.parentElement;
+          if (!up || up === document.documentElement) bad.push((e.getAttribute("aria-label") || e.innerText || e.className).trim().split("\n")[0].slice(0, 28));
+        }
+        return { n, bad, phone: !!document.querySelector(".is-phone") };
+      });
+      all += got.n + 1;
+      if (got.phone) wrong.push(`${width} by ${height} ${where}: the phone layout`);
+      wrong.push(...got.bad.map((one) => `${width} by ${height} ${where}: ${one} is out of reach`));
+    };
+    await w.home();
+    await read("Home");
+    await page.getByRole("button", { name: "New / Import" }).first().click();
+    await sleep(400);
+    await read("New / Import");
+    await w.open();
+    await read("Job");
+    for (const name of ["Menu", ...PANELS, "Toolbars", "View", "Share or export", "Keyboard shortcuts"]) {
+      const button = page.getByRole("button", { name, exact: true }).first();
+      if (!(await button.count())) continue;
+      await button.click();
+      await sleep(350);
+      await read(name);
+      await w.calm();
+    }
+    await w.shut();
+  }
+  await check("Look", "A laptop with an enlarged display: the computer layout, every control in reach", () => share(all, [...new Set(wrong)]));
+}
+
 export async function look(bench, check) {
   for (const light of [false, true]) {
     const mode = light ? "light" : "dark";
@@ -225,6 +271,7 @@ export async function look(bench, check) {
     await w.shut();
   }
   await contrastTheme(bench, check);
+  await smallLaptop(bench, check);
   const w = await bench.window({ still: true });
   await w.open();
   const { all, kinds } = await moving(w.page);

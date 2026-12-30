@@ -82,7 +82,7 @@ html[data-boot-page="doc"] .boot-frame { display: none; }
 .boot-cell { width: 60%; height: 9px; border-radius: 3px; background: rgba(232, 231, 226, .06); }
 
 /* Phones (the device's short side under 600px, as Home's own rule): no rail; the head and cards run edge to edge. */
-@media (max-device-width: 599px), (max-device-height: 599px) {
+@media (max-device-width: 599px) and (pointer: coarse), (max-device-height: 599px) and (pointer: coarse) {
   .boot-frame { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); }
   .boot-tabs, .boot-frame-side, .boot-search, .boot-cols { display: none !important; }
   .boot-frame-main { padding: 14px 12px 10px; }
@@ -111,7 +111,7 @@ html[data-theme="light"] .boot-row { border-bottom-color: #ececec; }
 html[data-theme="light"] .boot-thumb { border-color: #ececec; background: #f4f4f6; }
 html[data-theme="light"] .boot-name { background: rgba(19, 19, 19, .09); }
 html[data-theme="light"] .boot-cell { background: rgba(19, 19, 19, .05); }
-@media (max-device-width: 599px), (max-device-height: 599px) {
+@media (max-device-width: 599px) and (pointer: coarse), (max-device-height: 599px) and (pointer: coarse) {
   html[data-theme="light"] .boot-frame-card { background: transparent; }
   html[data-theme="light"] .boot-row { border-color: #ececec; background: #ffffff; }
 }

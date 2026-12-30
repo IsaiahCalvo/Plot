@@ -238,9 +238,9 @@ describe("narrow windows follow Survey's rules", () => {
   });
 
   it("switches to the phone layout only on a phone (the device's short side under 600px), never a narrow desktop window", () => {
-    expect(PHONE_DEVICE_QUERY).toBe("(max-device-width: 599px), (max-device-height: 599px)");
+    expect(PHONE_DEVICE_QUERY).toBe("(max-device-width: 599px) and (pointer: coarse), (max-device-height: 599px) and (pointer: coarse)");
     expect(css).not.toMatch(/max-width: 489px|min-width: 490px/);
-    expect(css).toContain("@media (max-device-width: 599px), (max-device-height: 599px) {");
+    expect(css).toContain("@media (max-device-width: 599px) and (pointer: coarse), (max-device-height: 599px) and (pointer: coarse) {");
     expect(readFileSync("src/main.ts", "utf8")).not.toContain("(max-width: 489px)");
   });
 

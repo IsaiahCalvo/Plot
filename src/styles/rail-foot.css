@@ -32,6 +32,29 @@
   height: 100%;
 }
 
+/* A laptop at 150% or 200% leaves the page about 410 to 510px (KAL-1056): the
+   buttons close up once more, as in Survey. */
+@media (max-height: 560px) {
+  .rail-list {
+    gap: 0;
+    padding-block: 4px;
+    scrollbar-width: none;
+  }
+
+  .icon-rail-foot > .rail-toolbars > .rail-btn,
+  .icon-rail-foot > .rail-btn {
+    height: 28px;
+  }
+}
+
+/* Under this they do scroll: the last one in view fades, so it shows. */
+@media (max-height: 524px) {
+  .rail-list {
+    padding-bottom: 14px;
+    mask-image: linear-gradient(#000 calc(100% - 14px), transparent);
+  }
+}
+
 .icon-rail-foot {
   flex: none;
   padding: 0 var(--kv-size-rail-pad) var(--kv-size-rail-pad);

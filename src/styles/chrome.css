@@ -2522,7 +2522,7 @@ label.dock-btn {
 }
 
 /* Phone: the bar keeps both buttons; the job folder drops under the name. */
-@media (max-width: 767px), (max-device-width: 599px), (max-device-height: 599px) {
+@media (max-width: 767px), (max-device-width: 599px) and (pointer: coarse), (max-device-height: 599px) and (pointer: coarse) {
   .landing-bar {
     padding: 0 var(--sp-2) 0 var(--sp-3);
   }
@@ -3402,7 +3402,7 @@ label.dock-btn {
   display: none;
 }
 
-@media (max-width: 767px), (max-device-width: 599px), (max-device-height: 599px) {
+@media (max-width: 767px), (max-device-width: 599px) and (pointer: coarse), (max-device-height: 599px) and (pointer: coarse) {
   #app .app > .top-bar {
     display: none;
   }
