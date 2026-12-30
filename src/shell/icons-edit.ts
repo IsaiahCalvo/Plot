@@ -4,12 +4,19 @@
  * stroke, where it does not (extend, join, explode, break, divide, polar).
  */
 export type EditIconName =
-  | "extend" | "join" | "explode" | "breakAt" | "divide" | "polar" | "pathArray" | "stretch"
+  | "extend" | "join" | "explode" | "breakAt" | "divide" | "polar" | "pathArray" | "stretch" | "lengthen" | "zoomWindow" | "circleTwo" | "circleThree"
   | "alignLeft" | "alignCenter" | "alignRight" | "alignTop" | "alignMiddle" | "alignBottom" | "spreadX" | "spreadY"
   | "minimap" | "zoomSelection" | "front" | "back" | "spline";
 
 export const EDIT_SYMBOLS: Readonly<Record<EditIconName, string>> = {
   extend: `<path d="M3 18 13 11"/><path d="m13 11 4-2.8" stroke-dasharray="2 2"/><path d="M20 3v14"/>`,
+  /** A line, the piece it gains drawn dashed, and an arrow the way it grows. Extend meets a boundary, this one doesn't. */
+  lengthen: `<path d="M3 8v8"/><path d="M3 12h9"/><path d="M12 12h9" stroke-dasharray="2 2"/><path d="m18 9 3 3-3 3"/>`,
+  /** A circle that touches two lines, and one that touches three. */
+  circleTwo: `<path d="M5 3v17h16"/><circle cx="12" cy="13" r="7"/>`,
+  circleThree: `<path d="M12 3 22 20H2Z"/><circle cx="12" cy="14.3" r="5.7"/>`,
+  /** Lucide scan-search: a magnifier in a frame. */
+  zoomWindow: `<path d="M3 7V5a2 2 0 0 1 2-2h2"/><path d="M17 3h2a2 2 0 0 1 2 2v2"/><path d="M21 17v2a2 2 0 0 1-2 2h-2"/><path d="M7 21H5a2 2 0 0 1-2-2v-2"/><circle cx="12" cy="12" r="3"/><path d="m16 16-1.9-1.9"/>`,
   join: `<path d="M3 18 10 11"/><path d="M10 11h11"/><circle cx="10" cy="11" r="2"/>`,
   explode: `<path d="M4 20l5-5"/><path d="M15 9l5-5"/><path d="M4 4l5 5"/><path d="M20 20l-5-5"/>`,
   breakAt: `<path d="M3 17 9.5 13.5"/><path d="M14.5 10.5 21 7"/><path d="m8 7 2.5 4"/><path d="m13.5 13 2.5 4"/>`,

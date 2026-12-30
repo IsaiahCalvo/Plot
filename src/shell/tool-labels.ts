@@ -51,10 +51,10 @@ export const TOOL_FACTS: Readonly<Record<DeskTool, ToolFacts>> = {
   scale: { label: "Scale", icon: "scale", key: null, alias: "SC" },
   stretch: { label: "Stretch", icon: "stretch", key: null, alias: "S" },
   // AutoCAD's LENGTHEN (LEN) and MATCHPROP (MA).
-  lengthen: { label: "Lengthen", icon: "extend", key: null, alias: "LEN" },
+  lengthen: { label: "Lengthen", icon: "lengthen", key: null, alias: "LEN" },
   matchprop: { label: "Match properties", icon: "pipette", key: null, alias: "MA" },
   // AutoCAD's ZOOM Window (Z, W): "Zooms to display an area specified by a rectangular window."
-  zoomwindow: { label: "Zoom window", icon: "search", key: null, alias: "ZW" },
+  zoomwindow: { label: "Zoom window", icon: "zoomWindow", key: null, alias: "ZW" },
   // AutoCAD's XCLIP (XC) and PDFCLIP: a rectangular boundary hides the plan outside it (underlay-clip.ts).
   cropplan: { label: "Crop plan", icon: "crop", key: null, alias: "XC" },
   mirror: { label: "Mirror", icon: "mirror", key: null, alias: "MI" },
@@ -70,8 +70,8 @@ export const TOOL_FACTS: Readonly<Record<DeskTool, ToolFacts>> = {
   break: { label: "Break", icon: "breakAt", key: null, alias: "BR" },
   divide: { label: "Divide", icon: "divide", key: null, alias: "DIV" },
   // AutoCAD's CIRCLE TTR and TTT, typed as their option names.
-  ttr: { label: "Circle tangent to 2", icon: "circle", key: null, alias: "TTR" },
-  ttt: { label: "Circle tangent to 3", icon: "circle", key: null, alias: "TTT" },
+  ttr: { label: "Circle tangent to 2", icon: "circleTwo", key: null, alias: "TTR" },
+  ttt: { label: "Circle tangent to 3", icon: "circleThree", key: null, alias: "TTT" },
   view: { label: "View", icon: "view", key: null },
   // Rayon's Elements: Zone is Z there too. Opening is OP, Rayon's own name for it
   // (O is Offset). It held H until Hatch took H, AutoCAD's letter (hatch v2).

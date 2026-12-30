@@ -595,7 +595,7 @@
   width: 14px;
   height: 14px;
   border-radius: 50%;
-  background: var(--ink);
+  background: var(--ink-muted);
   transition: transform var(--motion-state) var(--ease-out), background-color var(--motion-state) var(--ease-out);
 }
 

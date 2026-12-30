@@ -63,7 +63,8 @@ const OWN_SYMBOLS: Readonly<Record<Exclude<IconName, SuiteIconName>, string>> = 
   matchline: `<path d="M12 22v-6"/><path d="M12 8V2"/><path d="M4 12H2"/><path d="M10 12H8"/><path d="M16 12h-2"/><path d="M22 12h-2"/><path d="m15 19-3 3-3-3"/><path d="m15 5-3-3-3 3"/>`,
   flip: `<path d="m3 7 5 5-5 5V7"/><path d="m21 7-5 5 5 5V7"/><path d="M12 20v2"/><path d="M12 14v2"/><path d="M12 8v2"/><path d="M12 2v2"/>`,
   wall: `<path d="M4 18 16 6"/><path d="M8 20 20 8"/>`,
-  offset: `<path d="M4 16 14 6"/><path d="M10 18 20 8"/>`,
+  /** One bend inside another. Two plain lines are the Wall. */
+  offset: `<path d="M4 20V10a6 6 0 0 1 6-6h10"/><path d="M10 20v-7a3 3 0 0 1 3-3h7"/>`,
   fillet: `<path d="M4 20V10"/><path d="M4 10a6 6 0 0 1 6-6H20"/>`,
   chamfer: `<path d="M4 20V8"/><path d="M4 8 12 4"/><path d="M12 4H20"/>`,
   rotate: `<path d="M21 12a9 9 0 1 1-3-6.7"/><path d="M21 3v6h-6"/>`,
