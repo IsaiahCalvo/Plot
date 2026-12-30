@@ -129,6 +129,16 @@ describe("the ends, the bend and the bumps the field gave a line (KAL-1055)", as
   it("takes bigger bumps on a cloud", () => {
     expect(next(cloud(2), cloud(4)).stroke.bumpIn).toBeCloseTo(2 * next(cloud(4), cloud(2)).stroke.bumpIn!, 2);
   });
+
+  it("takes the true size of the bumps on a plan that was made bigger, and says it on the way out", () => {
+    const sized = (cloudUnit: number) => ({ ...cloud(2), style: { ...cloud(2).style, cloudUnit } });
+    const [usual, bigger] = [next(cloud(4), cloud(2)), next(cloud(2), sized(1.4))];
+    expect(bigger.stroke.bumpIn! / usual.stroke.bumpIn!).toBeCloseTo(1.4, 2);
+    const taken = take(start, from(start, [sized(1.4)]));
+    const out = kvjobPackage(taken, allSheets(taken).map((sheet) => ({ title: `${drawingNumber(sheet.id)} Plan`, widthPt: 1224, heightPt: 792 })), "2026-12-30T00:00:00.000Z");
+    const { cloud: level, cloudUnit } = (out.annotations as readonly { readonly style?: { readonly cloud?: number; readonly cloudUnit?: number } }[]).find((mark) => mark.style)!.style!;
+    expect(level! * (cloudUnit ?? 1)).toBeCloseTo(2.8, 1);
+  });
 });
 
 describe("a red line on its way back to the field (KAL-1055)", async () => {
