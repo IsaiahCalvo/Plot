@@ -52,7 +52,7 @@ describe("the left panel's slide", () => {
     const slide = read("src/shell/pane-slide.ts");
     expect(slide).toContain("window.dispatchEvent(new CustomEvent(HOLD_FITS_EVENT, { detail: known ? { from, to } : true }));");
     expect(slide).toContain("window.dispatchEvent(new CustomEvent(HOLD_FITS_EVENT, { detail: false }));");
-    expect(slide).toContain('[".sheet-tabs", width + px("--sp-2")]');
+    expect(slide).toContain('[".sheet-tabs", tabsShift(');
     expect(slide).toContain('[".toast-stack", (width + px("--sp-4")) / 2]');
     expect(slide).toMatch(/el\.animate\(\[\{ transform: `translateX\(\$\{from\}px\)` \}, \{ transform: "translateX\(0\)" \}\]/);
   });

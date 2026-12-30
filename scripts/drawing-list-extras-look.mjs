@@ -139,7 +139,8 @@ async function attachedRowsWalk(pdfs) {
 
 /** Issue the whole set: the dialog says the attached PDF goes at the end, and the PDF has its pages. */
 async function issueWalk() {
-  await page.locator("#print-set").first().click();
+  await page.click('[data-head-menu="share"]');
+  await page.click("#print-set");
   await page.waitForSelector("[data-print-dialog]");
   await wait(400);
   const preview = (await page.locator("[data-print-preview]").first().innerText().catch(() => "")).trim();

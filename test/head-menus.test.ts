@@ -5,7 +5,7 @@ import { exportMenuHtml, headShareHtml, setAccountSource, shareExportItems, shar
 import { iconNames } from "../src/shell/icons.ts";
 
 // The header's Share menu (docs/suite/SUITE-RULES.md "Where things sit"): Share with the exports
-// inside it, left of Issue. Your picture is at the foot of the left rail (rail-foot.test.ts).
+// and Issue inside it. Your picture is at the foot of the left rail (rail-foot.test.ts).
 
 const OUT = { available: true, email: null };
 const IN = { available: true, email: "isaiah@example.com" };
@@ -24,11 +24,11 @@ describe("the Share menu", () => {
     "Download job file (.kvjob)", "Save backup",
   ];
 
-  it("reads Share…, the sends, the exports, the drives, then the job file", () => {
-    expect(labels(shareExportItems(IN))).toEqual(["Share…", "—", ...EXPORTS]);
+  it("reads the invite and link row, the sends, the exports, the drives, then the job file", () => {
+    expect(labels(shareExportItems(IN))).toEqual(["Invite people or copy link…", "—", ...EXPORTS]);
     // Signed out the row keeps its name: Share asks for the sign-in itself.
-    expect(labels(shareExportItems(OUT))).toEqual(["Share…", "—", ...EXPORTS]);
-    expect(labels(shareMenuItems(OUT))).toEqual(["Share…"]);
+    expect(labels(shareExportItems(OUT))).toEqual(["Invite people or copy link…", "—", ...EXPORTS]);
+    expect(labels(shareMenuItems(OUT))).toEqual(["Invite people or copy link…"]);
   });
 
   it("keeps Export available without a Suite account", () => {
@@ -71,11 +71,14 @@ describe("the Share menu", () => {
 
 describe("the right panel header", () => {
   // Owner 2026-12-24: your picture is only at the bottom left, with the save dot on it.
-  it("holds Share and Issue at the tab strip's right end, and never your picture", () => {
+  it("holds Share at the tab strip's right end with Issue over Export PDF in it, and never your picture", () => {
     setAccountSource(() => IN);
     const html = headActionsHtml({ document: createProject({ name: "Maple" }), busy: false });
     expect(html.indexOf('data-head-menu="share"')).toBeGreaterThan(-1);
     expect(html.indexOf('data-head-menu="share"')).toBeLessThan(html.indexOf('id="print-set"'));
+    expect(html.indexOf('id="print-set"')).toBeLessThan(html.indexOf('data-head-item="export-pdf"'));
+    expect(html.indexOf('id="print-set"')).toBeGreaterThan(html.indexOf('data-head-item="export-walkthru"'));
+    expect(html).toContain('href="#ic-issue"');
     expect(html).not.toContain("head-face");
     expect(html).not.toContain("data-home-profile");
     expect(html).not.toContain("data-save-state");

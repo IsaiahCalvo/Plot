@@ -131,7 +131,8 @@ try {
   // Issue the set and record revision 2: every Sheet reads it.
   await page.keyboard.press("Escape");
   await page.keyboard.press("Escape");
-  await page.locator("#print-set").click();
+  await page.click('[data-head-menu="share"]');
+  await page.click("#print-set");
   await page.waitForSelector("[data-print-confirm]");
   await page.locator("[data-print-rev-description]").fill("Revision 2, for review");
   await shot("7-issue-dialog");

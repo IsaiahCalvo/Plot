@@ -94,6 +94,7 @@ for (const id of ["C1", "H1", "I1", "B2", "A1"]) {
 await openSheetTab(page, "B1");
 
 // 6. Issue the set: the PDF shows on screen.
+await page.click('[data-head-menu="share"]');
 await page.click("#print-set");
 await page.waitForTimeout(600);
 await shot(page, "07-issue-prompt");

@@ -13,7 +13,7 @@ export type IconName =
   | "hatch" | "freehand" | "callout" | "dimension" | "measure"
   | "block" | "notes" | "marker" | "view" | "trim"
   | "table" | "magnet" | "eye" | "eyeoff"
-  | "command" | "chevs" | "ruler" | "sheet"
+  | "command" | "chevs" | "chevsUp" | "ruler" | "sheet"
   | "save" | "enter" | "appearance"
   | EditIconName
   | LayerIconName
@@ -24,7 +24,7 @@ export type IconName =
   | "person" | "link" | "toolbars"
   // One icon for one thing (SUITE-RULES): each File and Share row has its own glyph (#755, #832).
   | "projectSettings" | "folderPlus" | "cloudDownload" | "fieldChanges" | "importIn" | "sendSurvey" | "cable"
-  | "workflow" | "refresh" | "backup" | "fileCad"
+  | "workflow" | "refresh" | "backup" | "fileCad" | "issue"
   | MenuIconName
   | SurveyIconName
   | SuiteIconName;
@@ -99,6 +99,7 @@ const OWN_SYMBOLS: Readonly<Record<Exclude<IconName, SuiteIconName>, string>> = 
   crop: `<path d="M6 2v14a2 2 0 0 0 2 2h14"/><path d="M18 22V8a2 2 0 0 0-2-2H2"/>`,
   // Lucide arrow-down-up: the Projects page's sort pick, as Rayon's home has (UI audit 25).
   sort: `<path d="m3 16 4 4 4-4"/><path d="M7 20V4"/><path d="m21 8-4-4-4 4"/><path d="M17 4v16"/>`,
+  chevsUp: `<path d="m17 11-5-5-5 5"/><path d="m17 18-5-5-5 5"/>`,
   chevs: `<path d="m11 17-5-5 5-5"/><path d="m18 17-5-5 5-5"/>`,
   // Lucide list-ordered, for Renumber (Visio's Number Shapes).
   renumber: `<path d="M10 12h11"/><path d="M10 18h11"/><path d="M10 6h11"/><path d="M4 10h2"/><path d="M4 6h1v4"/><path d="M6 18H4c0-1 2-2 2-3s-1-1.5-2-1"/>`,
@@ -151,6 +152,8 @@ const OWN_SYMBOLS: Readonly<Record<Exclude<IconName, SuiteIconName>, string>> = 
   refresh: `<path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M8 16H3v5"/>`,
   backup: `<path d="M12 2v8"/><path d="m16 6-4 4-4-4"/><rect width="20" height="8" x="2" y="14" rx="2"/><path d="M6 18h.01"/><path d="M10 18h.01"/>`,
   fileCad: `<path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/><path d="m8 18 4-4"/><path d="M8 10v8h8"/>`,
+  // Issue: Lucide's file-badge, a page with a seal.
+  issue: `<path d="M12 22h6a2 2 0 0 0 2-2V7l-5-5H6a2 2 0 0 0-2 2v3"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/><path d="M5 17a3 3 0 1 0 0-6 3 3 0 0 0 0 6Z"/><path d="M7 16.5 8 22l-3-1-3 1 1-5.5"/>`,
   ...EDIT_SYMBOLS,
   ...MENU_SYMBOLS,
   ...SURVEY_SYMBOLS,

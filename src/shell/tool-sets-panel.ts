@@ -37,11 +37,11 @@ function nameRowHtml(): string {
   const active = activeToolSet(settings);
   const ui = toolSetsUi();
   if (ui.renaming === active.id) {
-    const field = `<span class="pp-input"><input type="text" data-kind="name" data-toolset-name value="${esc(ui.draft ?? active.name)}" maxlength="32" aria-label="Tool set name" /></span>`;
+    const field = `<span class="pp-input"><input type="text" data-kind="name" data-toolset-name value="${esc(ui.draft ?? active.name)}" maxlength="32" aria-label="Set name" /></span>`;
     return row("Name", field);
   }
   const options = settings.toolSets.map((set) => ({ value: set.id, label: set.name, on: set.id === active.id }));
-  return row("Set", selectBox("data-toolset-switch", options, "Tool set"));
+  return row("Set", selectBox("data-toolset-switch", options, "Set"));
 }
 
 function verbsHtml(): string {
@@ -57,8 +57,8 @@ function verbsHtml(): string {
       </div>`;
   }
   return `
-    <div class="pp-inline-actions tool-set-verbs" role="group" aria-label="Tool set">
-      ${iconBtn("plus", "New Tool set", "data-toolset-new")}
+    <div class="pp-inline-actions tool-set-verbs" role="group" aria-label="Set">
+      ${iconBtn("plus", "New set", "data-toolset-new")}
       ${iconBtn("duplicate", "Duplicate this set", "data-toolset-duplicate")}
       ${iconBtn("pencil", "Rename this set", "data-toolset-rename")}
       ${iconBtn("arrowUp", "Move this set up", "data-toolset-move=\"-1\"", index === 0)}
@@ -76,10 +76,10 @@ export function toolSetsSectionHtml(armedTool: string): string {
   const canSave = isPaintTool(armedTool) && active.presets.length < MAX_PRESETS;
   const presets = active.presets.length
     ? `<div class="tool-presets" data-toolset-presets>${active.presets.map((p) => presetHtml(p, armedTool, isPaintTool(armedTool))).join("")}</div>`
-    : `<p class="pp-note tool-sets-empty">${isPaintTool(armedTool) ? "No tools yet. Save this one to start the set." : "No tools yet. Pick a drawing tool, then save it here."}</p>`;
+    : `<p class="pp-note tool-sets-empty">${isPaintTool(armedTool) ? "Nothing saved yet. Save this tool to start." : "Nothing saved yet. Pick a drawing tool, then save it here."}</p>`;
   const save = isPaintTool(armedTool)
     ? `<div class="pp-actions"><button type="button" class="pp-btn" data-toolset-save="${armedTool}" ${canSave ? "" : "disabled"}>${icon("bookmarkPlus", 14)}Save ${esc(TOOL_FACTS[armedTool].label)} to this set</button></div>`
     : "";
   const error = ui.error ? `<p class="pp-error" role="alert">${esc(ui.error)}</p>` : "";
-  return section("toolsets", "Tool sets", `${nameRowHtml()}${error}${verbsHtml()}${presets}${save}`, `<span class="pp-kind">${active.presets.length}</span>`);
+  return section("toolsets", "Saved tools", `<p class="pp-note">Save a drawing tool with its color and line, then pick it here to draw the same way again.</p>${nameRowHtml()}${error}${verbsHtml()}${presets}${save}`, `<span class="pp-kind">${active.presets.length}</span>`);
 }

@@ -6447,10 +6447,6 @@ function bind(): void {
   });
   document.querySelector("[data-import-field-changes]")?.addEventListener("click", () => void importFieldChanges());
   document.querySelector("[data-import-walk]")?.addEventListener("click", () => void importWalk());
-  document.querySelector("#print-set")?.addEventListener("click", () => {
-    closeChromeMenus();
-    openPrintPrompt();
-  });
   bindPrintSlot(document);
   bindOpenRows(document);
   bindHomeRows(document);
@@ -13257,6 +13253,10 @@ function installHeaderAccount(): void {
     share: () => {
       if (!state.document || !state.openPath) return;
       void openShareFor({ path: state.openPath, name: state.document.project.name });
+    },
+    issue: () => {
+      closeChromeMenus();
+      openPrintPrompt();
     },
     export: (format) => void exportProject(format),
     canExportCad: () => Boolean(state.selectedSheetId && dxfOffered(state.selectedSheetId)),

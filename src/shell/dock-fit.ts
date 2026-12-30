@@ -8,11 +8,8 @@
  * 5, finding 3).
  */
 import { placeFlyouts } from "./flyouts.ts";
-import { barsSize } from "./bottom-bars.ts";
+import { barsNow, barsSize, SHORT_DESK_PX } from "./bottom-bars.ts";
 import { workAreaOf } from "./work-area.ts";
-
-/** Under this height of canvas the dock keeps to one row. */
-const SHORT_DESK_PX = 420;
 
 let queued = false;
 let watched: HTMLElement | null = null;
@@ -42,10 +39,10 @@ function fitDock(now = false): void {
   // The room, not the page: in the whole set the desk is as small as one page.
   const tall = room && room.clientHeight > 0 ? workAreaOf(room).height : 0;
   const short = tall > 0 && tall < SHORT_DESK_PX;
-  // Small toolbars (the start) fold to one row of lead tools on a desk; Large shows each group's four
+  // Small toolbars fold to one row of lead tools on a desk; Large shows each group's four
   // (bottom-bars.ts), unless the canvas is too short or too narrow for them.
   const desktop = dock.closest("[data-app-frame]:not(.is-phone)") !== null;
-  const small = barsSize.get() !== "large";
+  const small = barsNow() !== "large";
   const folded = (desktop && small) || short;
   // A dock that folds for sure is not unfolded to be measured: that styled and laid out every tool twice more.
   if (!folded) dock.classList.remove("is-fold");
@@ -70,6 +67,8 @@ function fitDock(now = false): void {
   dock.classList.toggle("is-tall", dock.classList.contains("is-wrap") && dock.offsetHeight > TWO_ROWS_PX);
   // An open Schedule ends over the tools, one row or two (panels.css). On the root: the class restyles that band alone.
   document.documentElement.classList.toggle("tools-one-row", dock.offsetHeight > 0 && dock.offsetHeight < TWO_ROWS_PX - 10);
+  // What stands clear of the tools keeps less room under it while they are folded (chrome.css "tools-folded").
+  document.documentElement.classList.toggle("tools-folded", dock.offsetHeight > 0 && dock.classList.contains("is-fold"));
   standPanelOnBars();
   // Folding moves the carets, so an open group menu is placed again after it.
   placeFlyouts(dock);
@@ -107,7 +106,7 @@ function stripBeside(dock: HTMLElement): { bar: HTMLElement; strip: HTMLElement 
   const frame = dock.closest<HTMLElement>("[data-app-frame]:not(.is-phone)");
   const strip = frame?.querySelector<HTMLElement>("[data-bottom-strip]");
   const bar = dock.closest<HTMLElement>(".region-tool-bar");
-  if (!bar || !strip || barsSize.get() !== "small" || document.documentElement.classList.contains("has-split")) return null;
+  if (!bar || !strip || barsNow() !== "small" || document.documentElement.classList.contains("has-split")) return null;
   return { bar, strip };
 }
 

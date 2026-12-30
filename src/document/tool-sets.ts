@@ -42,7 +42,7 @@ function withActive(settings: ToolSettings, change: (set: ToolSet) => ToolSet): 
 
 function findSet(settings: ToolSettings, id: string): ToolSet {
   const set = settings.toolSets.find((item) => item.id === id);
-  if (!set) throw new Error("That Tool set is gone");
+  if (!set) throw new Error("That set is gone");
   return set;
 }
 
@@ -54,7 +54,7 @@ export function savePreset(settings: ToolSettings, tool: PaintTool, paint: ToolP
     throw new Error(`${set.name} already has this tool`);
   }
   if (set.presets.length >= MAX_PRESETS) {
-    throw new Error(`A Tool set holds ${MAX_PRESETS} tools. Remove one first.`);
+    throw new Error(`A set holds ${MAX_PRESETS} tools. Remove one first.`);
   }
   const preset: ToolPreset = { id: newId("preset"), tool, label: cleanName(label) ?? tool, paint: kept };
   return withActive(settings, (s) => ({ ...s, presets: [...s.presets, preset] }));
@@ -73,7 +73,7 @@ export function usePreset(settings: ToolSettings, presetId: string): { settings:
 
 function roomForSet(settings: ToolSettings): void {
   if (settings.toolSets.length >= MAX_TOOL_SETS) {
-    throw new Error(`You can keep ${MAX_TOOL_SETS} Tool sets. Delete one first.`);
+    throw new Error(`You can keep ${MAX_TOOL_SETS} sets. Delete one first.`);
   }
 }
 
@@ -115,7 +115,7 @@ export function duplicateToolSet(settings: ToolSettings, id: string): ToolSettin
 export function renameToolSet(settings: ToolSettings, id: string, name: string): ToolSettings {
   findSet(settings, id);
   const clean = cleanName(name);
-  if (!clean) throw new Error("Type a name for the Tool set");
+  if (!clean) throw new Error("Type a name for the set");
   return { ...settings, toolSets: settings.toolSets.map((s) => (s.id === id ? { ...s, name: clean } : s)) };
 }
 
@@ -132,7 +132,7 @@ export function moveToolSet(settings: ToolSettings, id: string, step: -1 | 1): T
 
 /** The last set stays. Deleting the active one makes its neighbor active (Walkthu). */
 export function deleteToolSet(settings: ToolSettings, id: string): ToolSettings {
-  if (settings.toolSets.length <= 1) throw new Error("Keep at least one Tool set");
+  if (settings.toolSets.length <= 1) throw new Error("Keep at least one set");
   const index = settings.toolSets.indexOf(findSet(settings, id));
   const toolSets = settings.toolSets.filter((s) => s.id !== id);
   const activeSetId = id === settings.activeSetId ? toolSets[Math.min(index, toolSets.length - 1)]!.id : settings.activeSetId;

@@ -54,10 +54,10 @@ describe("the Settings window", () => {
     expect(general).toContain('data-appearance="system"');
   });
 
-  it("Annotations holds Survey's drawing rows, then the minimap switch, Tool sets and Keyboard shortcuts", () => {
+  it("Annotations holds Survey's drawing rows, then the minimap switch, Saved tools and Keyboard shortcuts", () => {
     const html = annotationsHtml();
     expect(titles(html)).toEqual(["Drawing", "Tools"]);
-    expect([...html.matchAll(/settings-row-name"[^>]*>([^<]+)</g)].map((m) => m[1])).toEqual(["Snapping", "Snap to the drawing", "Shift snap angle", "Units", "Minimap", "Tool sets", "Keyboard shortcuts"]);
+    expect([...html.matchAll(/settings-row-name"[^>]*>([^<]+)</g)].map((m) => m[1])).toEqual(["Snapping", "Snap to the drawing", "Shift snap angle", "Units", "Minimap", "Saved tools", "Keyboard shortcuts"]);
     expect(html).toContain("Shift+S also turns it on and off. Hold Alt while dragging to skip it once.");
     expect(html).toMatch(/role="switch" aria-checked="true"[^>]*data-settings-switch="snapping"/);
     expect(html).toMatch(/role="switch"[^>]*data-settings-switch="minimap"/);

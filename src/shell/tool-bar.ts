@@ -14,14 +14,15 @@ import type { DeskFocus } from "../sheet/title-block.ts";
 import { keyText } from "./keymap.ts";
 import { toolSetsSectionHtml } from "./tool-sets-panel.ts";
 import { slot } from "./paint-slots.ts";
+import { barsButtonTip, barsHaveRoom } from "./bottom-bars.ts";
 
 export { paintCommandPrompt } from "./command-bar.ts";
 
 /**
- * Rayon's dock, measured: a white 608 x 68 card 16px above the bottom of the
- * canvas, radius 12, padding 5. Groups are 2 x 2 grids of 28px buttons with a
- * 16px caret column; the caret opens the group's menu above it. Faces are
- * fixed, like Rayon's. While a command runs its bar stands above the dock,
+ * Rayon's dock: a card 16px above the bottom of the canvas, radius 12, padding 5.
+ * Groups are 2 x 2 grids of 28px buttons. The group's name stands under them with a
+ * caret and opens its whole list above it (Isaiah, Dec 30: "I have no idea how this
+ * toolset works", KAL-1071); on one line only the caret shows. Faces are fixed. While a command runs its bar stands above the dock,
  * and Ctrl+K or typing puts the command line in the same slot.
  *
  * Undo, Redo, Snap and zoom live in the bottom-right strip, not here.
@@ -102,7 +103,7 @@ function groupHtml(group: Group, armed: DeskTool): string {
         <div class="dock-grid">${group.faces.map((entry) => faceHtml(entry, armed)).join("")}</div>
         <div class="dock-lead">${faceHtml(lead, armed)}</div>
         <span class="dock-menu-anchor">
-          <button type="button" class="dock-caret ${on ? "is-on" : ""}" data-flyout="${group.id}" aria-expanded="${open}" aria-haspopup="menu" ${tipAttrs(`${group.title} tools`)}>${icon("caret", 12)}</button>
+          <button type="button" class="dock-caret ${on ? "is-on" : ""}" data-flyout="${group.id}" aria-expanded="${open}" aria-haspopup="menu" ${tipAttrs(`More ${group.title} tools`)}><span class="dock-name">${group.title}</span>${icon("caret", 12)}</button>
           <div class="popover flyout dock-menu" role="menu" aria-label="${group.title}" ${open ? "" : "hidden"}>
             <p class="menu-group">${group.title}</p>
             ${group.menu.map((entry) => menuRowHtml(entry, armed)).join("")}
@@ -129,23 +130,23 @@ function proxyActionsHtml(hasUnderlay: boolean): string {
 }
 
 /**
- * Tool sets on the dock (right-rail redesign, 2026-10-07): they are tools, so
- * they live with the tools. One button opens the set above the dock, the way
- * a group's caret opens its menu; it was 155 px at the foot of the rail.
+ * The last group: Saved tools (called Tool sets until KAL-1071), search, and the button that goes
+ * between the full tool bar and one line. The full bar says each one's name beside its icon.
  */
 function toolSetsDockHtml(armed: DeskTool): string {
   const open = chromeState().flyout === "g-sets";
-  // Search sits under Tool sets at the far right (Isaiah, 2026-11-03), where it
+  // Search sits under Saved tools at the far right (Isaiah, 2026-11-03), where it
   // opens its strip; Pan and Select took its place at the far left.
   return `
       <div class="dock-grp is-single" data-dock-group="g-sets">
         <div class="dock-grid is-single">
           <span class="dock-menu-anchor dock-sets-anchor">
-            <button type="button" class="dock-btn" data-flyout="g-sets" aria-expanded="${open}" aria-haspopup="dialog" ${tipAttrs("Tool sets")}>${icon("bookmarkPlus")}</button>
-            <div class="popover flyout dock-menu dock-sets pp" role="dialog" aria-label="Tool sets" ${open ? "" : "hidden"}>${toolSetsSectionHtml(armed)}</div>
+            <button type="button" class="dock-btn" data-flyout="g-sets" aria-expanded="${open}" aria-haspopup="dialog" ${tipAttrs("Saved tools")}>${icon("bookmarkPlus")}<span class="dock-word">Saved tools</span></button>
+            <div class="popover flyout dock-menu dock-sets pp" role="dialog" aria-label="Saved tools" ${open ? "" : "hidden"}>${toolSetsSectionHtml(armed)}</div>
           </span>
-          <button type="button" class="dock-btn" data-open-command-line aria-pressed="${chromeState().commandLine.open}" ${tipAttrs("Find an action or Block", keyText("command-line"))}>${icon("command")}</button>
+          <button type="button" class="dock-btn" data-open-command-line aria-pressed="${chromeState().commandLine.open}" ${tipAttrs("Find an action or Block", keyText("command-line"))}>${icon("command")}<span class="dock-word">Find</span></button>
         </div>
+        <button type="button" class="dock-size" data-bars-toggle aria-disabled="${!barsHaveRoom()}" ${tipAttrs(barsButtonTip())}><span class="dock-name">One line</span>${icon("chevsUp", 12)}</button>
       </div>`;
 }
 
@@ -166,7 +167,7 @@ export function renderDockHtml(input: { tool: DeskTool }): string {
           <button type="button" class="dock-btn" data-desk-tool="select" aria-pressed="${armed === "select"}" ${tipAttrs(how.label, selectKey(how.key))}>${icon(how.mode === "box" ? "select" : how.icon)}</button>
         </div>
         <span class="dock-menu-anchor">
-          <button type="button" class="dock-caret ${armed === "select" ? "is-on" : ""}" data-flyout="g-select" aria-expanded="${selectOpen}" aria-haspopup="menu" ${tipAttrs("Select tools")}>${icon("caret", 12)}</button>
+          <button type="button" class="dock-caret ${armed === "select" ? "is-on" : ""}" data-flyout="g-select" aria-expanded="${selectOpen}" aria-haspopup="menu" ${tipAttrs("More Select tools")}><span class="dock-name">Select</span>${icon("caret", 12)}</button>
           <div class="popover flyout dock-menu" role="menu" aria-label="Select" ${selectOpen ? "" : "hidden"}>
             <p class="menu-group">Select</p>
             ${SELECT_MODES.map((one) => `<button type="button" class="menu-item" role="menuitem" data-select-mode="${one.mode}" data-face aria-current="${armed === "select" && one.mode === how.mode}">${icon(one.icon)}<span>${one.label}</span><kbd>${selectKey(one.key)}</kbd></button>`).join("")}

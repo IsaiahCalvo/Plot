@@ -64,6 +64,7 @@ async function checkReopen(ctx, page, file) {
 /** Issue the whole set and render the B01 page, as the GC gets it. */
 async function checkIssue(ctx, page, file) {
   await page.keyboard.press("Escape");
+  await page.click('[data-head-menu="share"]');
   await page.click("#print-set");
   await page.waitForSelector("[data-print-dialog]");
   await page.click("[data-print-confirm]");

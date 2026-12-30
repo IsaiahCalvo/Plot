@@ -866,7 +866,7 @@ button:disabled,
   display: none;
 }
 
-/* 68 tall, padding 5, radius 12, the float shadow, 16px above the bottom.
+/* 88 tall, padding 5, radius 12, the float shadow, 16px above the bottom.
    Rayon's dock is as wide as its groups (608 with seven); ours grows the same
    way. It never scrolls: a scroller would clip the group menus that open
    above it. Under 1024 the groups fold instead (see the 768-1023 block). */
@@ -883,9 +883,12 @@ button:disabled,
   box-shadow: var(--shadow-float);
 }
 
+/* The tools, then the group's name under them. */
 .dock-grp {
   display: flex;
-  align-items: stretch;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--sp-05);
   flex: 0 0 auto;
 }
 
@@ -912,6 +915,7 @@ button:disabled,
 #app .dock-btn {
   padding: 0;
   border: 0;
+  border-radius: var(--kv-size-corner);
   color: var(--ink-body);
 }
 
@@ -934,16 +938,60 @@ button:disabled,
   display: flex;
 }
 
-/* The 16 x 58 caret column, radius 4. */
-#app .dock-caret {
-  width: 16px;
-  height: 100%;
-  padding: 0;
+/* The group's name and a caret, 18 tall under its tools. It opens the group's whole list. */
+#app :is(.dock-caret, .dock-size) {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 1px;
+  min-width: 100%;
+  height: 18px;
+  padding: 0 3px;
   border: 0;
   border-radius: var(--r-small);
-  color: var(--ink-faint);
+  color: var(--ink-muted);
+  font: inherit;
+  font-size: var(--text-control);
+  line-height: 1;
+  white-space: nowrap;
 }
 
+#app .dock-size {
+  align-self: stretch;
+}
+
+/* Up to show all the tools, down for one line. */
+.bars-large .dock-size .ic {
+  rotate: 180deg;
+}
+
+#app .dock-size[aria-disabled="true"] {
+  color: var(--ink-off);
+  cursor: not-allowed;
+}
+
+/* In the full bar the last group says its names beside the icons. */
+.dock-grp[data-dock-group="g-sets"] .dock-grid.is-single {
+  grid-template-columns: max-content;
+}
+
+#app .dock-grp[data-dock-group="g-sets"] .dock-btn {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  padding: 0 8px 0 6px;
+  font: inherit;
+  font-size: var(--text-sm);
+  line-height: 1;
+  white-space: nowrap;
+}
+
+.dock-sets-anchor {
+  width: 100%;
+}
+
+#app .dock-size:not([aria-disabled="true"]):hover,
 #app .dock-caret:hover,
 #app .dock-caret[aria-expanded="true"] {
   color: var(--ink-body);
@@ -953,7 +1001,7 @@ button:disabled,
   color: var(--accent);
 }
 
-.dock-caret .ic {
+:is(.dock-caret, .dock-size) .ic {
   width: 12px;
   height: 12px;
 }
@@ -1698,6 +1746,23 @@ label.dock-btn {
   flex: 1 1 auto;
 }
 
+/* A row that says what it does on a second line (Issue, in Share's menu). */
+#app .menu-item.is-two {
+  align-items: flex-start;
+  padding-block: 6px;
+}
+
+.menu-item.is-two .menu-line {
+  display: block;
+  margin-top: 2px;
+  color: var(--ink-muted);
+  font-size: var(--text-xs);
+}
+
+.menu-item.is-two:disabled .menu-line {
+  color: inherit;
+}
+
 /* Appearance (appearance.ts): its name, then Light, Dark and Match system across the menu. */
 .menu-appearance {
   display: flex;
@@ -1875,17 +1940,18 @@ label.dock-btn {
 
 /* --- over the canvas: sheet tabs, toast, readout --------------------------- */
 
-/* Anchored left, as Rayon's, so the tabs never shift when pages are added.
-   It grows right as far as the canvas allows, to 12 px short of the right
-   panel (or the canvas edge when the panel is shut), before the tabs scroll.
-   A short job keeps a short card (made by Claude, 2026-10-06). */
+/* In the middle of the canvas, over the page, while the tabs fit (Isaiah, Dec 30, KAL-1071).
+   It grows both ways to 8 px short of the canvas's edges, then the tabs scroll. */
 .sheet-tabs {
   --tabs-left: var(--sp-2);
-  --tabs-room: calc(100% - var(--tabs-left) - var(--sp-3));
+  --tabs-room: calc(100% - var(--tabs-left) - var(--sp-2));
   position: absolute;
   top: var(--sp-2);
   left: var(--tabs-left);
+  right: var(--sp-2);
+  width: max-content;
   max-width: var(--tabs-room);
+  margin-inline: auto;
   pointer-events: auto;
 }
 
@@ -3146,6 +3212,7 @@ label.dock-btn {
   background: var(--desk);
   color: var(--ink-muted);
   font: inherit;
+  font-size: var(--kv-size-tab-text);
   cursor: pointer;
   transition: background-color var(--motion-state) var(--ease-out);
 }
@@ -3459,22 +3526,6 @@ label.dock-btn {
   }
 }
 
-/* Issue names the next revision; a long one ends in an ellipsis, never pushing your picture out. */
-#app .props-issue {
-  min-width: 0;
-  /* The bar's one main button, as Walkthru's Start (KAL-1023). */
-  padding: 0 12px;
-  border-radius: var(--kv-size-corner);
-  font-size: var(--kv-size-tab-text);
-  font-weight: 500;
-  flex: 0 1 auto;
-}
-
-.props-issue-words {
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
 /* --- the right rail: a strip of icons and the panel beside it --------------
    Survey's and Walkthru's right rail (props-fold.ts): the strip always shows
    at the right edge; the panel is docked beside it and opens and shuts from
@@ -3618,8 +3669,13 @@ label.dock-btn {
 /* --- the bars along the bottom (bottom-bars.ts) ----------------------------
    The tool bar in the middle and the strip at the right (Undo, Redo, Snap,
    scale and zoom) share one height, one corner and one gap above the bottom,
-   in each size. Large: 68 tall, each group's four tools; Small (the start):
-   one 38px row; Hidden: the rail's Toolbars button brings them back. */
+   in each size. Large (the start): 88 tall, each group's four tools and its name;
+   Small: one 38px row; Hidden: the rail's Toolbars button brings them back. */
+
+/* Folded, the tools take two short rows at most: what stands over them comes down with them. */
+html.tools-folded {
+  --h-dock: 68px;
+}
 
 #app .desk-stack.bars-large {
   --bars-h: var(--h-dock);
@@ -3866,9 +3922,40 @@ label.dock-btn {
 
 .is-narrow #app .dock-caret,
 #app .is-narrow .dock-caret,
-#app .dock.is-fold .dock-caret {
+#app .dock.is-fold :is(.dock-caret, .dock-size) {
+  width: 16px;
+  min-width: 0;
   height: var(--h-control);
+  padding: 0;
   align-self: center;
+}
+
+/* One line: the lead tool and its caret side by side, no names. */
+:is(.is-narrow .dock, .dock.is-fold) .dock-grp {
+  flex-direction: row;
+  align-items: stretch;
+  gap: 0;
+}
+
+:is(.is-narrow .dock, .dock.is-fold) :is(.dock-name, .dock-word) {
+  display: none;
+}
+
+#app :is(.is-narrow .dock, .dock.is-fold) .dock-grp[data-dock-group="g-sets"] .dock-btn {
+  display: grid;
+  width: var(--h-control);
+  padding: 0;
+}
+
+/* Short of room there is no full bar to go to, and the tools need the width. */
+#app .dock.is-fold.is-snug .dock-size {
+  display: none;
+}
+
+/* The full tool bar's own button, at the end of the line. */
+#app :is(.is-narrow .dock, .dock.is-fold):not(.is-snug) .dock-size {
+  width: 20px;
+  margin-left: var(--sp-05);
 }
 
 .is-narrow .dock-menu-anchor,

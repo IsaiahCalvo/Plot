@@ -128,6 +128,7 @@ report("reload keeps the outline, the axis is cleared", sheet.viewport.underlay.
 
 // 6. Issue: the preview shows.
 await openSheetTab(page, SITE);
+await page.click('[data-head-menu="share"]');
 await page.click("#print-set");
 await page.waitForTimeout(500);
 await page.click("[data-print-confirm]");

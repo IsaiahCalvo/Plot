@@ -153,7 +153,7 @@ async function besidePanel(bench, check) {
     await w.open();
     await page.locator('[data-flyout="g-sets"]').first().click();
     await sleep(400);
-    await see("Tool sets", ".dock-sets");
+    await see("Saved tools", ".dock-sets");
     await see("the rail beside it", ".rail-account button, .icon-rail > button", 1, true);
     await w.calm();
     await runAction(page, "add-sheet", "Add a Page");

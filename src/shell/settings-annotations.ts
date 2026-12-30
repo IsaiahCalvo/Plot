@@ -36,7 +36,7 @@ export function annotationsHtml(): string {
       "Tools",
       [
         switchRow("minimap", "Minimap", minimapOn(), "A small map of the whole Page."),
-        row("Tool sets", button("Open", 'data-settings-act="tool-sets"'), "Your saved colors and line weights for each tool.", { action: true }),
+        row("Saved tools", button("Open", 'data-settings-act="tool-sets"'), "Your saved colors and line weights for each tool.", { action: true }),
         row("Keyboard shortcuts", button("Open", 'data-settings-act="shortcuts"'), "Every key Plot knows.", { action: true }),
       ].join(""),
     )

@@ -854,7 +854,7 @@ describe("keys on the pages Plot draws, in the browser (2)", () => {
     // The dock says role="toolbar", but an arrow on it did nothing, or nudged the picked Device.
     await page.keyboard.press("ArrowRight");
     // Select has its own arrow now (Lasso and Text Select, KAL-1001), as Pen and the rest do, so it comes before Pen.
-    expect(await page.evaluate(() => document.activeElement?.getAttribute("aria-label"))).toBe("Select tools");
+    expect(await page.evaluate(() => document.activeElement?.getAttribute("aria-label"))).toBe("More Select tools");
     await page.keyboard.press("ArrowRight");
     expect(await page.evaluate(() => document.activeElement?.getAttribute("aria-label"))).toBe(second);
     await page.keyboard.press("ArrowLeft");

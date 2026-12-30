@@ -78,6 +78,7 @@ export async function checkReopen(ctx, page, file) {
 }
 
 export async function checkIssue(ctx, page) {
+  await page.click('[data-head-menu="share"]');
   await page.click("#print-set");
   await page.waitForSelector("[data-print-dialog]");
   const download = page.waitForEvent("download", { timeout: 90_000 });

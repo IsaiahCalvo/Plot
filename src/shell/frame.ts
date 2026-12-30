@@ -6,7 +6,7 @@ import { modeStripSlotHtml } from "../sheet/edit-mode.ts";
 import { renderToolBarHtml } from "./tool-bar.ts";
 import { headActionsHtml, renderContextRailHtml } from "./context-rail.ts";
 import { renderTopBarHtml } from "./open-tabs.ts";
-import { barsSize } from "./bottom-bars.ts";
+import { barsNow } from "./bottom-bars.ts";
 import { propsFold } from "./props-fold.ts";
 import { renderLeftSideHtml } from "./left-panel.ts";
 import { noteFromToastHtml, renderCanvasReadoutHtml, renderToastHtml } from "./status-strip.ts";
@@ -120,5 +120,5 @@ function initialFrameClass(): string {
     : state.leftPanel !== null;
   // The bars' size and a shut right panel are in the first markup too, so the first fit has the right room.
   const shut = breakpoint !== "phone" && !propsFold.get().open;
-  return `is-${breakpoint}${leftShown ? " is-left-open" : ""} bars-${barsSize.get()}${shut ? " is-props-shut" : ""}" data-breakpoint="${breakpoint}" data-phone-open="${state.phoneStop ?? ""}`;
+  return `is-${breakpoint}${leftShown ? " is-left-open" : ""} bars-${barsNow()}${shut ? " is-props-shut" : ""}" data-breakpoint="${breakpoint}" data-phone-open="${state.phoneStop ?? ""}`;
 }

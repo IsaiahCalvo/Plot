@@ -4,9 +4,9 @@ import { icon, type IconName } from "./icons.ts";
 import { tipAttrs } from "./tooltip.ts";
 
 /**
- * The Share menu at the right end of the tab strip, left of Issue, where Survey
+ * The Share menu at the right end of the tab strip, where Survey
  * and Walkthru keep it (docs/suite/SUITE-RULES.md "Where things sit"): the three
- * apps' one list in one order (KAL-1001 E45): Share…, the sends, the exports, the
+ * apps' one list in one order (KAL-1001 E45): the invite and link row, the sends, Issue, the exports, the
  * drives, then the job file, with a thin line between the groups. File's Export…
  * and the phone keep the format picker.
  * Your picture and its menu sit at the foot of the left rail (rail-foot.ts).
@@ -35,6 +35,7 @@ export type HeadItem = { readonly id: string; readonly label: string; readonly i
 
 export type HeadActions = {
   share: () => void;
+  issue: () => void;
   export: (format: ExportFormat) => void;
   canExportCad: () => boolean;
 };
@@ -63,7 +64,7 @@ export function openHeadMenu(): HeadMenu | null {
 
 /** Share the open job. Signed out it asks for a sign-in first, so the row keeps its name. */
 export function shareMenuItems(view: AccountView): HeadItem[] {
-  return view.available && !view.viewOnly ? [{ id: "share", label: "Share…", icon: "share" }] : [];
+  return view.available && !view.viewOnly ? [{ id: "share", label: "Invite people or copy link…", icon: "share" }] : [];
 }
 
 function itemsHtml(items: readonly HeadItem[]): string {
@@ -84,10 +85,12 @@ export function shareExportItems(view: AccountView): HeadItem[] {
   return groups.filter((group) => group.length > 0).flatMap((group, index) => (index ? ["rule" as const, ...group] : group));
 }
 
-/** The Share button and its menu: an icon-only 28px chrome button, Export inside it. */
-export function headShareHtml(view: AccountView = accountView(), busy = false): string {
+/** The Share button and its menu: an icon-only 28px chrome button, Export inside it. Issue's row stands over Export PDF. */
+export function headShareHtml(view: AccountView = accountView(), busy = false, issueRow = ""): string {
   const shown = open === "share";
-  const items = itemsHtml(shareExportItems(view)).replaceAll('data-head-item="export-', `${busy ? "disabled " : ""}data-head-item="export-`);
+  const rows = shareExportItems(view);
+  const pdf = rows.findIndex((item) => item !== "rule" && item.id === "export-pdf");
+  const items = `${itemsHtml(rows.slice(0, pdf))}${issueRow}${itemsHtml(rows.slice(pdf))}`.replaceAll('data-head-item="export-', `${busy ? "disabled " : ""}data-head-item="export-`);
   return `<div class="head-menu">
         <button type="button" class="icon-btn head-share" data-head-menu="share" aria-haspopup="menu" aria-expanded="${shown}" aria-controls="head-menu-share" aria-label="Share or export" ${tipAttrs("Share or export", null, "bottom")}>${icon("share")}</button>
         ${popHtml("share", "Share or export", items)}
@@ -161,6 +164,7 @@ export function installHeadMenus(actions: HeadActions): void {
       const id = item.dataset.headItem ?? "";
       if (id.startsWith("export-")) actions.export(id.slice("export-".length) as ExportFormat);
       else if (id === "share") actions.share();
+      else if (id === "issue") actions.issue();
       return;
     }
     if (open && !from.closest("[data-head-pop]")) closeHeadMenu();
