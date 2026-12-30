@@ -78,7 +78,7 @@ import { hitStrokeUnits } from "./hit.ts";
 import { isBoxMode, pickedVertex, syncGripState } from "./grip-state.ts";
 import { startsOnBox } from "../document/vertex-edit.ts";
 import { pageScaleOf } from "../document/scale.ts";
-import { boxPillsSvg, crossSvg, segmentPillsSvg, sidePillSvg, snapGlyphSvg } from "./canvas-feedback.ts";
+import { boxPillsSvg, crossSvg, segmentPillsSvg, sidePillSvg, sized, snapGlyphSvg } from "./canvas-feedback.ts";
 import { settleTangentLine, TANGENT_TOOLS, tangentStartOf } from "./draw-tangent.ts";
 import type { DeferredTangent } from "../document/snap-curves.ts";
 import { clearTracking, dropTrack, guideUnderPointer, lastTrack, lockedStep, noteLastLine, noteSnap, heldStepDeg, orthoBaseDeg, orthoNow, trackingSvg, trackPoint, typedOnGuide } from "./tracking-ui.ts";
@@ -87,6 +87,7 @@ import { annotatePrompt, isAnnotateTool } from "./annotate-state.ts";
 import { symbolCasingSvg, symbolShapeParts } from "./symbol-svg.ts";
 import { wallDraftSvg, wallScene, wallSceneAboveSvg, wallSceneBelowSvg, wallSceneCasingSvg, wallShapeParts } from "./wall-svg.ts";
 import { deskFade, fadeCss, fadedSvg } from "../document/layer-fade.ts";
+import { layerHtml, type LayerMarkup } from "./layer-patch.ts";
 import { wordsAndGlyphs } from "../document/wall-scene.ts";
 import { draftThicknessIn, syncOpeningFocus, wallDraft } from "./wall-focus.ts";
 import { pathwayLayerFor } from "../document/pathways.ts";
@@ -1188,10 +1189,15 @@ function casingWidth(weightIn: number, px: number, _zoom: number): number {
   return Math.max((weightIn + 2 * PLAN_CASING_IN) * px, ink + screenFloor(zoom, 3));
 }
 
-function shapeCasingsSvg(sheet: Sheet, px: number, zoom: number, skip: ReadonlySet<string>): string {
+type DrawnCasing = { readonly px: number; readonly zoom: number; readonly html: string };
+const drawnCasings = new WeakMap<Shape, DrawnCasing>();
+
+function shapeCasingsSvg(sheet: Sheet, px: number, zoom: number, skip: ReadonlySet<string>): string[] {
   return sheet.shapes
     .filter((shape) => !skip.has(shape.id) && !isLayerHidden(sheet.layerStates, shape.layerId) && casedShape(shape))
     .map((shape) => {
+      const kept = drawnCasings.get(shape);
+      if (kept && kept.px === px && kept.zoom === zoom) return fadedSvg(kept.html, deskFade(shape.layerId));
       const width = casingWidth(shape.stroke.weightIn, px, zoom);
       if (shape.geom.kind === "symbol") {
         return symbolCasingSvg(shape, px, width);
@@ -1201,9 +1207,10 @@ function shapeCasingsSvg(sheet: Sheet, px: number, zoom: number, skip: ReadonlyS
       const turn = deg && box ? ` transform="rotate(${deg} ${(box.origin.xIn + box.widthIn / 2) * px} ${(box.origin.yIn + box.heightIn / 2) * px})"` : "";
       const words = isWords(shape) && drawsCloud(shape) ? `<path class="shape-stroke" fill="none" d="${cloudBorderD(shape, px)}"${turn} />` : "";
       const mark = words + svgForShape(shape, px, false, zoom, false).replace(/^<g class="shape-mark\s*" data-shape-id="[^"]*"( data-wipeout)?>/, "<g>");
-      return fadedSvg(`<g class="plan-casing" style="--cw:${width}px;--cwi:${2 * PLAN_CASING_IN * px}px">${mark}</g>`, deskFade(shape.layerId));
-    })
-    .join("");
+      const html = `<g class="plan-casing" style="--cw:${width}px;--cwi:${2 * PLAN_CASING_IN * px}px">${mark}</g>`;
+      if (!READS_ROUND.has(shape.geom.kind) && !NAMES_ITSELF.test(html)) drawnCasings.set(shape, { px, zoom, html });
+      return fadedSvg(html, deskFade(shape.layerId));
+    });
 }
 
 function casedShape(shape: Shape): boolean {
@@ -1221,14 +1228,51 @@ let lastSheet: Sheet | null = null;
 /** The zoom of the last paint: a Pen stroke's shake is measured in screen pixels (ink-steady.ts). */
 let lastZoom = 1;
 
-export function renderShapeLayerHtml(input: {
+type ShapeLayerInput = {
   sheet: Sheet;
   selection: PlotSelection;
   pxPerIn: number;
   zoom?: number;
   /** Room labels step off their symbols, as they print. */
   devices?: Parameters<typeof wordsAndGlyphs>[2];
-}): string {
+};
+
+/** The last few layers drawn, by their markup: a paint of the whole desk hands back only the string. */
+const drawnLayers: { readonly html: string; readonly markup: LayerMarkup }[] = [];
+
+export function renderShapeLayerHtml(input: ShapeLayerInput): string {
+  const markup = shapeLayerMarkup(input);
+  const html = layerHtml(markup);
+  drawnLayers.unshift({ html, markup });
+  drawnLayers.length = Math.min(drawnLayers.length, 3);
+  return html;
+}
+
+/** How the layer this markup made was put together; null when it is not one of the last few. */
+export function shapeLayerDrawnAs(html: string): LayerMarkup | null {
+  return drawnLayers.find((drawn) => drawn.html === html)?.markup ?? null;
+}
+
+type DrawnMark = { readonly px: number; readonly zoom: number; readonly selected: boolean; readonly html: string };
+const drawnMarks = new WeakMap<Shape, DrawnMark>();
+/** Kinds whose drawing also reads the Sheet or the shapes round them: worked out each time. */
+const READS_ROUND = new Set<string>(["wall", "zone", "symbol", "matchline", "dimension", "image"]);
+
+/** A hatch's clip has an id of its own in each drawing: two pages may both show it, so it is never kept. */
+const NAMES_ITSELF = / id="/;
+
+/** One Shape's mark. A Shape is never changed in place, so its drawing is kept: a drag moves a few marks of many. */
+function markSvg(shape: Shape, px: number, selected: boolean, zoom: number): string {
+  const make = (): string => withoutHighlightInk(shape, svgForShape(shape, px, selected, zoom, false));
+  if (READS_ROUND.has(shape.geom.kind)) return make();
+  const kept = drawnMarks.get(shape);
+  if (kept && kept.px === px && kept.zoom === zoom && kept.selected === selected) return kept.html;
+  const html = make();
+  if (!NAMES_ITSELF.test(html)) drawnMarks.set(shape, { px, zoom, selected, html });
+  return html;
+}
+
+export function shapeLayerMarkup(input: ShapeLayerInput): LayerMarkup {
   if (input.devices) lastDevices = input.devices;
   lastSheet = input.sheet;
   lastZoom = input.zoom ?? 1;
@@ -1249,7 +1293,7 @@ export function renderShapeLayerHtml(input: {
   const cased = planNeedsCasing(input.sheet);
   // A solid Fill over a Wall sits under the walls, as it prints (shapesUnderWalls); its own gray backs its line, so no casing.
   const under = shapesUnderWalls(input.sheet.shapes);
-  const casing = cased ? shapeCasingsSvg(input.sheet, input.pxPerIn, zoom, under) : "";
+  const casing = cased ? shapeCasingsSvg(input.sheet, input.pxPerIn, zoom, under) : [];
   const sceneCasing = cased ? wallSceneCasingSvg(scene, input.sheet, input.pxPerIn, (weightIn) => casingWidth(weightIn, input.pxPerIn, zoom)) : "";
   // Wipeouts paint in their own layer right over the plan (renderWipeoutLayerHtml), under everything Plot draws.
   const shown = input.sheet.shapes.filter((shape) => !shape.wipeout && !isShapeHidden(input.sheet, shape));
@@ -1262,13 +1306,22 @@ export function renderShapeLayerHtml(input: {
   const markOf = (shape: Shape): string => fadedSvg(
     shape.geom.kind === "dimension"
       ? svgForDimension({ shape, sheet: input.sheet, selected: selected.has(shape.id), zoom })
-      : withoutHighlightInk(shape, svgForShape(shape, input.pxPerIn, selected.has(shape.id), zoom, false)),
+      : markSvg(shape, input.pxPerIn, selected.has(shape.id), zoom),
     deskFade(shape.layerId),
   );
-  const marks = shown.filter((shape) => !under.has(shape.id)).map(markOf).join("");
+  const marks = shown.filter((shape) => !under.has(shape.id)).map(markOf);
   const underMarks = under.size > 0 ? shown.filter((shape) => under.has(shape.id)).map(markOf).join("") : "";
   // The handles are their own layer above the Devices and their tags (renderShapeHandlesHtml).
-  return `<svg class="shape-layer" data-shape-layer viewBox="0 0 ${view.w * input.pxPerIn} ${view.h * input.pxPerIn}" aria-hidden="true">${underMarks}${wallSceneBelowSvg(scene, input.pxPerIn, sceneCasing, input.sheet)}${casing}${marks}${wallSceneAboveSvg(scene, input.sheet, input.pxPerIn, hitStrokeUnits(zoom, 0))}</svg>`;
+  return {
+    open: `<svg class="shape-layer" data-shape-layer viewBox="0 0 ${view.w * input.pxPerIn} ${view.h * input.pxPerIn}" aria-hidden="true">`,
+    parts: [
+      { items: [`${underMarks}${wallSceneBelowSvg(scene, input.pxPerIn, sceneCasing, input.sheet)}`], each: false },
+      { items: casing, each: true },
+      { items: marks, each: true },
+      { items: [wallSceneAboveSvg(scene, input.sheet, input.pxPerIn, hitStrokeUnits(zoom, 0))], each: false },
+    ],
+    close: "</svg>",
+  };
 }
 
 const MULTIPLY = "mix-blend-mode:multiply";
@@ -1283,15 +1336,27 @@ function withoutHighlightInk(shape: Shape, mark: string): string {
  * page blends inside itself only, so ink in the Shape layer never met the plan: a solid yellow hid the words under it.
  */
 export function renderHighlightLayerHtml(input: { sheet: Sheet; pxPerIn: number }): string {
+  return layerHtml(highlightLayerMarkup(input));
+}
+
+const drawnInks = new WeakMap<Shape, { readonly px: number; readonly html: string }>();
+
+export function highlightLayerMarkup(input: { sheet: Sheet; pxPerIn: number }): LayerMarkup {
   const view = viewportBoxInches(input.sheet);
+  const px = input.pxPerIn;
   const ink = input.sheet.shapes
     .filter((shape) => shape.stroke.blend === "multiply" && !shape.wipeout && !isShapeHidden(input.sheet, shape))
-    .map((shape) => fadedSvg(
-      svgForShape(shape, input.pxPerIn, false, INK_ZOOM, false).replace(/^<g class="shape-mark[^>]*>/, `<g data-highlight-ink="${escapeAttr(shape.id)}">`),
-      deskFade(shape.layerId),
-    ))
-    .join("");
-  return `<svg class="shape-layer highlight-layer" data-highlight-layer${ink ? ` style="${MULTIPLY}"` : ""} viewBox="0 0 ${view.w * input.pxPerIn} ${view.h * input.pxPerIn}" aria-hidden="true">${ink}</svg>`;
+    .map((shape) => {
+      const kept = drawnInks.get(shape);
+      const html = kept?.px === px ? kept.html : svgForShape(shape, px, false, INK_ZOOM, false).replace(/^<g class="shape-mark[^>]*>/, `<g data-highlight-ink="${escapeAttr(shape.id)}">`);
+      if (kept?.px !== px && !READS_ROUND.has(shape.geom.kind) && !NAMES_ITSELF.test(html)) drawnInks.set(shape, { px, html });
+      return fadedSvg(html, deskFade(shape.layerId));
+    });
+  return {
+    open: `<svg class="shape-layer highlight-layer" data-highlight-layer${ink.length > 0 ? ` style="${MULTIPLY}"` : ""} viewBox="0 0 ${view.w * px} ${view.h * px}" aria-hidden="true">`,
+    parts: [{ items: ink, each: true }],
+    close: "</svg>",
+  };
 }
 
 /**
@@ -2176,7 +2241,7 @@ function finishTicksSvg(live: DrawSession, zoom: number): string {
     .map((point) => {
       const x = point.xIn * PX_PER_IN;
       const y = point.yIn * PX_PER_IN;
-      return `<g class="finish-tick" transform="translate(${x} ${y}) scale(${s})"><circle r="${FINISH_TICK_PX}" /><path d="M-4.6 0.4 L-1.4 3.6 L4.8 -3.8" /></g>`;
+      return `<g ${sized({ x, y }, zoom)}><g class="finish-tick" transform="translate(${x} ${y}) scale(${s})"><circle r="${FINISH_TICK_PX}" /><path d="M-4.6 0.4 L-1.4 3.6 L4.8 -3.8" /></g></g>`;
     })
     .join("");
 }

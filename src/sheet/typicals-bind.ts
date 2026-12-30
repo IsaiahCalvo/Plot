@@ -296,7 +296,7 @@ function markOpenOnSheet(): void {
   }
   const id = typicalsPaneState.openId;
   style.textContent = id
-    ? `[data-app-frame][data-open-pane="typicals"] .detail-sheet .ds-hit[data-open-typical="${CSS.escape(id)}"] { stroke: var(--accent); stroke-width: 2px; vector-effect: non-scaling-stroke; }`
+    ? `[data-app-frame][data-open-pane="typicals"] .detail-sheet .ds-hit[data-open-typical="${CSS.escape(id)}"] { stroke: var(--accent); stroke-width: calc(2 * var(--screen-px, 1px)); vector-effect: non-scaling-stroke; }`
     : "";
 }
 

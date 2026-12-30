@@ -1,3 +1,4 @@
+import { followMoves } from "../shell/follow-moves.ts";
 import { planTextNow, planTextPending } from "../document/plan-text-read.ts";
 import { viewportBoxInches } from "../document/sheet.ts";
 import { WORD_MARK_PAINT, wordAt, wordsText, wordsUnder, type WordMark, type WordPiece } from "../document/word-pick.ts";
@@ -74,23 +75,20 @@ export function paintWordPick(): void {
   follow();
 }
 
-let following = false;
+let stopFollowing: (() => void) | null = null;
 
 /** While words are picked the bar stays on them, whatever moves the view: a wheel, a pan, a panel. */
 function follow(): void {
-  if (following) return;
-  following = true;
-  const step = (): void => {
+  stopFollowing ??= followMoves(() => document.querySelector("[data-word-pick] g"), () => {
     const words = document.querySelector("[data-word-pick] g");
     const bar = document.querySelector<HTMLElement>("[data-word-bar]");
-    if (!picked || !words || !bar) {
-      following = false;
-      return;
+    if (picked && words && bar) {
+      placeBar(words.getBoundingClientRect(), bar);
+    } else if (!picked) {
+      stopFollowing?.();
+      stopFollowing = null;
     }
-    placeBar(words.getBoundingClientRect(), bar);
-    requestAnimationFrame(step);
-  };
-  requestAnimationFrame(step);
+  });
 }
 
 function placeBar(words: DOMRect, bar: HTMLElement | null): void {

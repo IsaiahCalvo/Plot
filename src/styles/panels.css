@@ -1195,6 +1195,12 @@ html[data-theme="dark"] [data-stencil] .tile-fig {
     padding-bottom: calc(var(--h-dock) + 2 * var(--dock-gap));
   }
 
+  /* One row of tools under it (dock-fit.ts), or in a split only the undo and zoom strip: the rest of the band is the
+     table's. It kept room for two rows, and in a 900 by 620 window the table showed one row and a half (KAL-1016). */
+  html:is(.tools-one-row, .has-split) .app.has-schedule .schedule-dock {
+    padding-bottom: calc(var(--h-bar) + 2 * var(--dock-gap));
+  }
+
   /* Full width: the side panels end above the band, as the canvas does. The
      :has() looks only at the dock, not the whole app (a whole-app :has() cost
      about 7 ms a restyle). */
@@ -2045,6 +2051,13 @@ html[data-theme="dark"] [data-stencil] .tile-fig {
   color: var(--ink-muted);
   font-size: var(--text-xs);
   line-height: var(--lh-xs);
+}
+
+/* A low window: its two or three lines are two rows of the table. */
+@media (max-height: 700px) {
+  .sc-grid-hint {
+    display: none;
+  }
 }
 
 /* Excel's status bar word while End mode is on, after the sync line's words. */
@@ -3066,6 +3079,7 @@ button.sc-sync:hover > span {
 
 /* Calibrate: a floating card, like Rayon's side popovers. */
 .calibrate-card {
+  container: calibrate-card / inline-size;
   box-shadow: none;
 }
 
@@ -3203,6 +3217,32 @@ button.sc-sync:hover > span {
   height: auto;
   min-height: var(--h-control);
   white-space: normal;
+}
+
+/* Beside an open panel in the whole set the card can be under 200 px wide: names go over their fields, so a typed
+   length and the scale it gives read whole (KAL-1016). */
+@container calibrate-card (max-width: 250px) {
+  .calibrate-form .p-row {
+    grid-template-columns: minmax(0, 1fr);
+    flex-direction: column;
+    align-items: stretch;
+    gap: var(--sp-05);
+  }
+
+  .calibrate-form .calibrate-preview {
+    min-height: 0;
+    padding: 0;
+  }
+
+  .calibrate-snap-row > .p-label:empty {
+    display: none;
+  }
+
+  .calibrate-snap {
+    height: auto;
+    min-height: var(--h-control);
+    white-space: normal;
+  }
 }
 
 /* --- Sheets list: Rayon's canvas rows ------------------------------------ */

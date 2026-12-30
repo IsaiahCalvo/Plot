@@ -8,7 +8,7 @@ import { isSnapKindOn } from "../document/snap-curves.ts";
 import { DWELL_MS, lastLineDeg, lockPath, pointAlong, polarSnap, Tracker, trackConfig, trackObjects, type Acquired, type Track, type TrackPath } from "../document/snap-tracking.ts";
 import { DEFAULT_POLAR_DEG, DEFAULT_POLAR_SNAP_STEP, polarSnapStepIn } from "../document/tool-settings.ts";
 import { pageScaleOf } from "../document/scale.ts";
-import { crossSvg, formatAngle, formatLength, px } from "./canvas-feedback.ts";
+import { crossSvg, formatAngle, formatLength, px, screenLine, sized } from "./canvas-feedback.ts";
 import { PX_PER_IN } from "./camera.ts";
 import { liveViewportTurn, screenDeltaToPlan } from "./viewport-camera.ts";
 
@@ -345,12 +345,12 @@ export function trackingSvg(zoom: number, scale: number | null): string {
   for (const a of tracker.acquired) {
     const x = a.at.xIn * PX_PER_IN;
     const y = a.at.yIn * PX_PER_IN;
-    parts.push(`<path class="track-acquired" stroke-width="${w}" d="M${n(x - arm)} ${n(y)} H${n(x + arm)} M${n(x)} ${n(y - arm)} V${n(y + arm)}" />`);
+    parts.push(`<path class="track-acquired" ${sized({ x, y }, zoom)} stroke-width="${w}" d="M${n(x - arm)} ${n(y)} H${n(x + arm)} M${n(x)} ${n(y - arm)} V${n(y + arm)}" />`);
   }
   for (const t of tracker.temps) {
     const x = t.at.xIn * PX_PER_IN;
     const y = t.at.yIn * PX_PER_IN;
-    parts.push(`<path class="track-acquired" data-track-temp stroke-width="${w}" d="M${n(x - arm)} ${n(y)} H${n(x + arm)} M${n(x)} ${n(y - arm)} V${n(y + arm)}" />`);
+    parts.push(`<path class="track-acquired" ${sized({ x, y }, zoom)} data-track-temp stroke-width="${w}" d="M${n(x - arm)} ${n(y)} H${n(x + arm)} M${n(x)} ${n(y - arm)} V${n(y + arm)}" />`);
   }
   // M2P's first point, while it waits for the second.
   const midA = midFirst();
@@ -359,7 +359,7 @@ export function trackingSvg(zoom: number, scale: number | null): string {
   const tk = trackingPoints();
   if (tk.length) {
     const d = tk.map((p, i) => `${i ? "L" : "M"}${n(p.xIn * PX_PER_IN)} ${n(p.yIn * PX_PER_IN)}`).join(" ");
-    parts.push(`<path class="track-guide" data-tracking-path stroke-width="${n(px(1, zoom))}" stroke-dasharray="${n(px(2, zoom))} ${n(px(3, zoom))}" fill="none" d="${d}" />`);
+    parts.push(`<path class="track-guide" data-tracking-path ${screenLine(1, [2, 3])} fill="none" d="${d}" />`);
     for (const p of tk) parts.push(`<g data-tracking-point>${crossSvg(p, zoom, 7)}</g>`);
   }
   // The line Parallel took its angle from keeps a small "//" where the pointer rested, as AutoCAD marks it.
@@ -370,15 +370,14 @@ export function trackingSvg(zoom: number, scale: number | null): string {
     const along = { x: par.dir.xIn * px(5, zoom), y: par.dir.yIn * px(5, zoom) };
     const side = { x: -par.dir.yIn * px(3, zoom), y: par.dir.xIn * px(3, zoom) };
     const tick = (k: number): string => `M${n(x + side.x * k - along.x)} ${n(y + side.y * k - along.y)} L${n(x + side.x * k + along.x)} ${n(y + side.y * k + along.y)}`;
-    parts.push(`<path class="track-acquired" data-track-parallel stroke-width="${w}" d="${tick(-1)} ${tick(1)}" />`);
+    parts.push(`<path class="track-acquired" ${sized({ x, y }, zoom)} data-track-parallel stroke-width="${w}" d="${tick(-1)} ${tick(1)}" />`);
   }
   const track = tracker.last;
   if (track && track !== quiet) {
     const past = px(60, zoom) / PX_PER_IN;
-    const dash = `${n(px(2, zoom))} ${n(px(3, zoom))}`;
     for (const path of track.paths) {
       const end = { xIn: track.point.xIn + path.dir.xIn * past, yIn: track.point.yIn + path.dir.yIn * past };
-      parts.push(`<path class="track-guide" stroke-width="${n(px(1, zoom))}" stroke-dasharray="${dash}" d="M${n(path.from.xIn * PX_PER_IN)} ${n(path.from.yIn * PX_PER_IN)} L${n(end.xIn * PX_PER_IN)} ${n(end.yIn * PX_PER_IN)}" />`);
+      parts.push(`<path class="track-guide" ${screenLine(1, [2, 3])} d="M${n(path.from.xIn * PX_PER_IN)} ${n(path.from.yIn * PX_PER_IN)} L${n(end.xIn * PX_PER_IN)} ${n(end.yIn * PX_PER_IN)}" />`);
     }
     // Where guides cross, or a guide meets a line, the point sits off the pointer: mark it.
     if (track.paths.length > 1 || track.object) parts.push(crossSvg(track.point, zoom, 9));
@@ -407,5 +406,5 @@ function tipSvg(at: Point, text: string, zoom: number): string {
   const font = px(11, zoom);
   const x = at.xIn * PX_PER_IN + off.dx;
   const y = at.yIn * PX_PER_IN + off.dy;
-  return `<g class="track-tip" data-track-tip transform="translate(${n(x)} ${n(y)}) rotate(${n(-view)})"><rect x="0" y="0" width="${n(w)}" height="${n(h)}" rx="${n(px(4, zoom))}" /><text x="${n(px(7, zoom))}" y="${n(h / 2 + font * 0.36)}" font-size="${n(font)}">${escapeText(text)}</text></g>`;
+  return `<g ${sized({ x: at.xIn * PX_PER_IN, y: at.yIn * PX_PER_IN }, zoom)}><g class="track-tip" data-track-tip transform="translate(${n(x)} ${n(y)}) rotate(${n(-view)})"><rect x="0" y="0" width="${n(w)}" height="${n(h)}" rx="${n(px(4, zoom))}" /><text x="${n(px(7, zoom))}" y="${n(h / 2 + font * 0.36)}" font-size="${n(font)}">${escapeText(text)}</text></g></g>`;
 }

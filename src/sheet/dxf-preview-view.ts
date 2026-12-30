@@ -1,4 +1,5 @@
 import type { PaneSize, PreviewView } from "./dxf-preview-paint.ts";
+import { DENSITY_EVENT } from "./screen-density.ts";
 
 /**
  * One camera for both sides of the DXF preview: the wheel zooms both about the
@@ -86,6 +87,8 @@ export function sharedView(stages: readonly HTMLElement[], frame: Box, onChange:
     onChange(true);
   });
   for (const stage of stages) resize.observe(stage);
+  const sharper = (): void => onChange(true);
+  window.addEventListener(DENSITY_EVENT, sharper);
   return {
     view,
     size,
@@ -96,6 +99,7 @@ export function sharedView(stages: readonly HTMLElement[], frame: Box, onChange:
     },
     destroy: () => {
       resize.disconnect();
+      window.removeEventListener(DENSITY_EVENT, sharper);
       cleanups.forEach((one) => one());
     },
   };

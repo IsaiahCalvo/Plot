@@ -142,6 +142,16 @@ export function beforeSlotPatch(name: string, look: (parent: Node) => (() => voi
   beforePatch.set(name, look);
 }
 
+const inPlace = new Map<string, (first: Element, html: string) => boolean>();
+
+/**
+ * A slot that can bring what is on screen to its new markup by itself, and so skip the swap (the
+ * Shape layer, mark by mark: layer-patch.ts). `paint` says whether it did.
+ */
+export function onSlotPaint(name: string, paint: (first: Element, html: string) => boolean): void {
+  inPlace.set(name, paint);
+}
+
 /** Swap the named slots' contents under `root`. False when a slot is missing, so the caller paints in full. */
 export function patchSlots(root: HTMLElement, html: ReadonlyMap<string, string>, names: readonly string[], options: { readonly skipDeskBinders?: boolean } = {}): boolean {
   if (names.length === 0) {
@@ -162,6 +172,8 @@ export function patchSlots(root: HTMLElement, html: ReadonlyMap<string, string>,
     if (!parent || end.parentNode !== parent) {
       return false;
     }
+    const shown = inPlace.has(name) ? start.nextSibling : null;
+    if (shown instanceof Element && shown.nextSibling === end && inPlace.get(name)!(shown, html.get(name) ?? "")) continue;
     const range = root.ownerDocument.createRange();
     range.selectNode(start);
     const fresh = range.createContextualFragment(html.get(name) ?? "");

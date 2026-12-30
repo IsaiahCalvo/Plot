@@ -25,7 +25,7 @@
   flex: none;
   align-items: center;
   gap: var(--sp-2);
-  contain: inline-size;
+  container: mode-strip / inline-size;
   height: var(--h-mode-strip);
   padding: 3px;
   overflow: hidden;
@@ -449,4 +449,25 @@
   display: inline-block;
   min-width: 9.5ch;
   text-align: start;
+}
+
+/* A strip too short for all of it (a 900 px window with a panel open, a split pane) gives up the tool's words, and its
+   line: its icon and tip stay. Done was pushed off the end, and nothing showed how to leave (KAL-1016). */
+@container mode-strip (max-width: 256px) {
+  .mode-line,
+  #app .mode-tool > span,
+  #app .mode-tool[data-view-lock] span {
+    display: none;
+  }
+
+  #app .mode-tool {
+    margin-left: auto;
+  }
+}
+
+/* Shorter still: Done stays before the name. */
+@container mode-strip (max-width: 150px) {
+  .mode-pill {
+    display: none;
+  }
 }

@@ -307,23 +307,27 @@ export function signedOffset(a: Point, b: Point, point: Point): number {
 }
 
 export function uniquePoints(points: readonly Point[], tol = 1e-7): Point[] {
-  // A grid of cells `tol` wide: a point only meets the ones in its own and the next cells, so a
-  // detached page's 50,000 snap points take milliseconds, not minutes (slice 13 leftovers).
-  const cell = Math.max(tol, 1e-9);
-  const grid = new Map<string, Point[]>();
+  // A grid of cells far wider than `tol`: a point meets the ones in its own cell, and in the next one
+  // only when it lies on the edge between them. A detached page's 50,000 snap points take a few ms.
+  const cell = Math.max(tol, 1e-9) * 1000;
+  const grid = new Map<number, Point[]>();
   const next: Point[] = [];
+  // Two cells may share a key: their points are compared, and found apart.
+  const keyOf = (ix: number, iy: number): number => ix * 1_000_003 + iy;
   for (const point of points) {
-    const ix = Math.floor(point.xIn / cell);
-    const iy = Math.floor(point.yIn / cell);
+    const x0 = Math.floor((point.xIn - tol) / cell);
+    const x1 = Math.floor((point.xIn + tol) / cell);
+    const y0 = Math.floor((point.yIn - tol) / cell);
+    const y1 = Math.floor((point.yIn + tol) / cell);
     let seen = false;
-    for (let dx = -1; dx <= 1 && !seen; dx += 1) {
-      for (let dy = -1; dy <= 1 && !seen; dy += 1) {
-        seen = (grid.get(`${ix + dx},${iy + dy}`) ?? []).some((other) => samePoint(other, point, tol));
+    for (let ix = x0; ix <= x1 && !seen; ix += 1) {
+      for (let iy = y0; iy <= y1 && !seen; iy += 1) {
+        seen = grid.get(keyOf(ix, iy))?.some((other) => samePoint(other, point, tol)) === true;
       }
     }
     if (seen) continue;
     next.push(point);
-    const key = `${ix},${iy}`;
+    const key = keyOf(Math.floor(point.xIn / cell), Math.floor(point.yIn / cell));
     const list = grid.get(key);
     if (list) list.push(point);
     else grid.set(key, [point]);

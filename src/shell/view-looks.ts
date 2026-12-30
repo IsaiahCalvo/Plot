@@ -1,5 +1,6 @@
 import { applyDarkPages, loadDarkPages } from "../vendor/survey-feel/darkPages.js";
 import { applyPageGrid, applyPageGridSettings, loadPageGrid, loadPageGridSettings, pageGridBaseStepPt, pageGridUsesDrawingScale, type PageGridSettings } from "../vendor/survey-feel/pageGrid.js";
+import { watchScreenDensity } from "../sheet/screen-density.ts";
 import { applyThinLines, ensureThinLinesFilters, loadThinLines } from "../vendor/survey-feel/thinLines.js";
 import { bottomBarsInset, barsSize } from "./bottom-bars.ts";
 import { camera, repaintApp, selectItems } from "./contracts.ts";
@@ -76,6 +77,7 @@ function syncChip(): void {
 
 /** Once, at start, before the first paint: what he left on is on. */
 export function installViewLooks(): void {
+  watchScreenDensity();
   applyDarkPages(loadDarkPages());
   applyPageGrid(loadPageGrid());
   applyGridStep(loadPageGridSettings());

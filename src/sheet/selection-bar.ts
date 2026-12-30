@@ -313,6 +313,14 @@ export function paintSelectionBar(): void {
   if (was && was.width > 0 && !bar.hidden) glideFrom(bar, was);
 }
 
+/** A panel's edge is moving the page now: the bar goes with its mark before this frame is drawn. */
+function followPick(): void {
+  const bar = document.querySelector<HTMLElement>("[data-selection-bar]");
+  const want = bar && !pressing ? wanted() : null;
+  const where = want && want.mode !== "grid" ? whereOf(want) : null;
+  if (bar && where && bar.parentElement === where.host) placeBar(bar, where);
+}
+
 function pickKeyOf(pick: readonly PickItem[]): string {
   return pick.map((p) => `${p.kind}:${p.id}`).join(" ");
 }
@@ -571,6 +579,7 @@ export function bindSelectionBar(): void {
   document.addEventListener("wheel", () => { if (document.querySelector("[data-selection-bar]")) paintSelectionBarSoon(); }, { capture: true, passive: true });
   // The handles are drawn again once a zoom rests: the bar keeps clear of where they stand now.
   document.addEventListener("plot-handles-drawn", paintSelectionBarSoon, { capture: true });
+  document.addEventListener("plot-desk-refit", followPick, { capture: true });
   camera.onChange(paintSelectionBarSoon);
   onTextEditChange(paintSelectionBarSoon);
   activeTool.onChange(paintSelectionBarSoon);

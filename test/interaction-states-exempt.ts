@@ -20,6 +20,7 @@ export const EXEMPT: Record<string, string> = {
   "opening-hit": PAPER,
   "pathway-grip": PAPER,
   "shape-mark": PAPER,
+  "shape-text": PAPER,
   "space-pan": PAPER,
   "tb-expand": PAPER,
   "te-hit": PAPER,

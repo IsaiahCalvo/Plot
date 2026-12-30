@@ -55,7 +55,7 @@ import { kitFactor, padFactor } from "./handle-kit.ts";
 import { cullKitBoxes } from "./kit-html.ts";
 import type { DevicePin } from "../document/device.ts";
 import { CHROME_SURFACES, isPhoneWindow } from "../shell/layout.ts";
-import { markSlotDirty, onSlotPatched, slot } from "../shell/paint-slots.ts";
+import { markSlotDirty, onSlotPaint, onSlotPatched, slot } from "../shell/paint-slots.ts";
 import { deskFade, deskFades, fadeAttr, fadeCss, setDeskLayerFades, viewFades, withDeskFades } from "../document/layer-fade.ts";
 import {
   camera as cameraStore,
@@ -145,7 +145,8 @@ import { paperInchesFromClient } from "./notes.ts";
 import { bindEnlargedPlans } from "./enlarged-plan-bind.ts";
 import { paintEnlargedPlans } from "./enlarged-plan-paint.ts";
 import { pickHint, renderPickOverlayHtml, renderResizeHandlesHtml, renderShapeHandlesHtml, renderShapeLayerHtml } from "./select-ui.ts";
-import { renderHighlightLayerHtml, renderWipeoutLayerHtml } from "./draw-ui.ts";
+import { highlightLayerMarkup, renderHighlightLayerHtml, renderWipeoutLayerHtml, shapeLayerDrawnAs, shapeLayerMarkup } from "./draw-ui.ts";
+import { paintLayer } from "./layer-patch.ts";
 import { renderDeviceLayerHtml } from "./stencil.ts";
 import { renderViewConeLayerHtml, resizeConeHandle } from "./view-cone-layer.ts";
 import { renderPlanChangesChipHtml, renderPlanChangesLayerHtml } from "./plan-changes.ts";
@@ -587,6 +588,8 @@ function setDeskVar(el: HTMLElement, name: string, value: string): void {
 const ZOOM_SETTLE_MS = 140;
 /** How long the camera rests before a zoomed-in PDF plan is drawn sharp again. */
 const SHARPEN_MS = 180;
+/** Lines that are tools of the desk, not ink: one screen pixel (or two) thick through `--screen-px` (desk.css). */
+const SCREEN_LINES = ".pick-rect, .guide-line, .square-line, .find-mark, .plan-change, .wall-draft, .hatch-ghost path, .link-drag, .area-shape, .area-rubber, .area-dot, .opening-frame, .opening-ghost path, .rs-pick, .rs-drop, .rs-guide, .wall-guide, .view-cone, .range-shape, .zone-divider, .is-traced, .edit-band, .edit-ghost, .track-guide";
 
 export function layerZoomFor(sheetId: string): number {
   return cameraFor(sheetId).zoom * viewportCamFor(sheetId).zoom;
@@ -1012,6 +1015,13 @@ export function viewportInchesFromClient(
   return box ? clampViewportInches(point, box) : point;
 }
 
+onSlotPaint("shapes", (layer, html) => {
+  const markup = shapeLayerDrawnAs(html);
+  if (!markup || !layer.matches("[data-shape-layer]")) return false;
+  paintLayer(layer, markup);
+  return true;
+});
+
 /**
  * Repaint only the Shape layers of the open Sheet, in place.
  *
@@ -1024,10 +1034,10 @@ export function repaintShapeLayers(sheet: Sheet, selection: PlotSelection, root:
   markSlotDirty("shapes", "highlights", "shape-handles", "text", "wipeouts");
   const shapes = root.querySelector("[data-shape-layer]");
   if (shapes) {
-    shapes.outerHTML = renderShapeLayerHtml({ sheet, selection, pxPerIn: PX_PER_IN, zoom });
+    paintLayer(shapes, shapeLayerMarkup({ sheet, selection, pxPerIn: PX_PER_IN, zoom }));
   }
   const highlights = root.querySelector("[data-highlight-layer]");
-  if (highlights) highlights.outerHTML = renderHighlightLayerHtml({ sheet, pxPerIn: PX_PER_IN });
+  if (highlights) paintLayer(highlights, highlightLayerMarkup({ sheet, pxPerIn: PX_PER_IN }));
   repaintShapeHandles(sheet, selection, root, zoom);
   // A Wipeout's layer sits right over the plan, apart from the others (draw-ui.ts).
   const wipeouts = root.querySelector("[data-wipeout-layer]");
@@ -1094,6 +1104,25 @@ export function updateDeskLive(sheet: Sheet, document: PlotDocument): boolean {
 }
 
 /**
+ * The bars that ride on a pick. One comes up beside the pointer right after a
+ * pick, so the pointer is often on it, and a zoom or a scroll there did nothing.
+ */
+const ON_THE_MARK = "[data-selection-bar], [data-word-bar], .text-edit-bar, .turn-pill";
+
+/** The same wheel, given to the page under the bar. A made event scrolls nothing by itself, so a plain scroll is done here. */
+function throughToDesk(event: WheelEvent, desk: HTMLElement): void {
+  const { wheelDeltaX, wheelDeltaY } = event as WheelEvent & { wheelDeltaX?: number; wheelDeltaY?: number };
+  const same = new WheelEvent("wheel", {
+    bubbles: true, cancelable: true, clientX: event.clientX, clientY: event.clientY,
+    ctrlKey: event.ctrlKey, metaKey: event.metaKey, shiftKey: event.shiftKey, altKey: event.altKey,
+    deltaX: event.deltaX, deltaY: event.deltaY, deltaMode: event.deltaMode, buttons: event.buttons, wheelDeltaX, wheelDeltaY,
+  } as WheelEventInit);
+  if (!desk.dispatchEvent(same)) return;
+  const intent = wheelIntent(event, desk.clientHeight);
+  if (intent.kind === "pan") desk.scrollBy({ left: intent.dxPx, top: intent.dyPx, behavior: "instant" });
+}
+
+/**
  * A pinch or Ctrl + wheel never zooms the whole page, as in Survey
  * (PDFViewer.jsx `onDocumentWheel`). The app is the page: Chrome's page zoom
  * blew up every panel, and over a window's dimmed backdrop a pinch did that
@@ -1109,9 +1138,15 @@ function guardPageZoom(): void {
   document.addEventListener(
     "wheel",
     (event) => {
-      if (!(event.ctrlKey || event.metaKey) || event.defaultPrevented) return;
-      event.preventDefault();
+      if (event.defaultPrevented) return;
       const target = event.target as Element | null;
+      if (target?.closest?.(ON_THE_MARK) && deskWheel?.desk.isConnected) {
+        event.preventDefault();
+        throughToDesk(event, deskWheel.desk);
+        return;
+      }
+      if (!(event.ctrlKey || event.metaKey)) return;
+      event.preventDefault();
       if (target?.matches?.(".rw-backdrop") && deskWheel?.desk.isConnected) deskWheel.run(event);
     },
     { passive: false },
@@ -1426,6 +1461,23 @@ export function bindDesk(input: {
     drawn("[data-shape-handles]", () => repaintShapeHandles(live.sheet, doc.selection, desk, zoom));
     keepTurnSide(desk);
   };
+  /** The desk's own lines keep one thickness, and a snap mark its size, in every frame of the zoom (draw.css). */
+  const thinHosts = new Set<SVGSVGElement>();
+  const keepLines = (moving: boolean, live: number): void => {
+    if (!moving) {
+      for (const host of thinHosts) host.style.removeProperty("--screen-px");
+      thinHosts.clear();
+    } else {
+      for (const line of desk.querySelectorAll<SVGElement>(SCREEN_LINES)) {
+        const host = line.ownerSVGElement;
+        if (host && !thinHosts.has(host)) thinHosts.add(host);
+      }
+      for (const host of thinHosts) host.style.setProperty("--screen-px", `${1 / (host.closest(".viewport-world") ? live : camera.zoom)}px`);
+    }
+    for (const mark of desk.querySelectorAll<SVGElement>("[data-drawn-at]")) {
+      mark.style.scale = String(Number(mark.dataset.drawnAt) / live);
+    }
+  };
   /** `moving`: a gesture is moving the camera now. Otherwise only hosts it left scaled are put back. */
   const syncHandleZoom = (moving = false): void => {
     if (!desk.isConnected || (!moving && zoomedHosts.size === 0)) return;
@@ -1442,6 +1494,7 @@ export function bindDesk(input: {
         writeHandleZoom(host, handle.classList.contains("kit-html") ? htmlK : svgK(host));
       }
     }
+    keepLines(moving, live);
     for (const left of [...zoomedHosts]) {
       if (!left.isConnected) zoomedHosts.delete(left);
       else if (!hosts.has(left)) writeHandleZoom(left, 1);
@@ -1789,10 +1842,12 @@ export function bindDesk(input: {
 
   const applyCamera = (): void => {
     cameraLayouts.set(sheet.id, layoutNow());
+    // Kept first: sizing the paper draws the handles at the camera kept here. Kept after, they were
+    // one frame behind, up to a tenth too big all through a zoom.
+    rememberCamera(sheet.id, camera);
     sizePaper(camera.zoom);
     desk.scrollLeft = camera.scrollLeft;
     desk.scrollTop = camera.scrollTop;
-    rememberCamera(sheet.id, camera);
     publish();
     bars?.refresh();
   };
@@ -2374,6 +2429,51 @@ export function bindDesk(input: {
     applyCamera();
   };
 
+  const refitDesk = (): void => {
+    // The desk is measured and fitted on the first frame it has a size. A
+    // drawer or an observer that fires before then must not write a camera:
+    // that would store 100% for a Sheet nobody has looked at yet, and the
+    // first fit would then be skipped as though he had chosen that zoom.
+    if (!started) {
+      return;
+    }
+    // The whole set moves its pages by picture while a panel's edge moves, and this desk is out of sight:
+    // laying its Sheet out on every frame would only slow the glide.
+    if (fitsHeld && deskPin) {
+      return;
+    }
+    if (pinned()) {
+      return;
+    }
+    // At Fit, a panel opening or closing fits again to the canvas that is
+    // left, so the title block never slides under a panel (critique 3,
+    // finding 7). At a zoom he chose, the zoom stays, and so does the point
+    // at the center of what he can see (Rayon, feel audit 13).
+    // The canvas changed size under him; the fit that follows is Plot's, so no bar blinks up,
+    // not even on the scroll event it fires a moment later (Schedule dock open, 2026-10-21).
+    if (fitsHeld && camera.fitted && !layoutMoved(sheet.id) && input.focus !== "titleBlock" && heldFitFrame()) return;
+    if (fitsHeld && !camera.fitted && !layoutMoved(sheet.id) && !isPhoneViewport() && heldPanFrame()) return;
+    quietBars = true;
+    bars?.hush();
+    try {
+      if (camera.fitted && !layoutMoved(sheet.id) && (glideFit() || holdFit())) return;
+      if (camera.fitted || layoutMoved(sheet.id)) {
+        if (!fitPlanForPhone()) fitSheet();
+        return;
+      }
+      if (!recenter()) {
+        applyCamera();
+      }
+    } finally {
+      quietBars = false;
+      // The tags are laid out for the new zoom before this frame is drawn, as on a new desk.
+      if (zoomLayersFrame) {
+        cancelAnimationFrame(zoomLayersFrame);
+        runZoomLayers();
+      }
+    }
+  };
+
   const api: CameraApi = {
     ready: () => started,
     placePaper,
@@ -2456,48 +2556,9 @@ export function bindDesk(input: {
       applyCamera();
     },
     refit() {
-      // The desk is measured and fitted on the first frame it has a size. A
-      // drawer or an observer that fires before then must not write a camera:
-      // that would store 100% for a Sheet nobody has looked at yet, and the
-      // first fit would then be skipped as though he had chosen that zoom.
-      if (!started) {
-        return;
-      }
-      // The whole set moves its pages by picture while a panel's edge moves, and this desk is out of sight:
-      // laying its Sheet out on every frame would only slow the glide.
-      if (fitsHeld && deskPin) {
-        return;
-      }
-      if (pinned()) {
-        return;
-      }
-      // At Fit, a panel opening or closing fits again to the canvas that is
-      // left, so the title block never slides under a panel (critique 3,
-      // finding 7). At a zoom he chose, the zoom stays, and so does the point
-      // at the center of what he can see (Rayon, feel audit 13).
-      // The canvas changed size under him; the fit that follows is Plot's, so no bar blinks up,
-      // not even on the scroll event it fires a moment later (Schedule dock open, 2026-10-21).
-      if (fitsHeld && camera.fitted && !layoutMoved(sheet.id) && input.focus !== "titleBlock" && heldFitFrame()) return;
-      if (fitsHeld && !camera.fitted && !layoutMoved(sheet.id) && !isPhoneViewport() && heldPanFrame()) return;
-      quietBars = true;
-      bars?.hush();
-      try {
-        if (camera.fitted && !layoutMoved(sheet.id) && (glideFit() || holdFit())) return;
-        if (camera.fitted || layoutMoved(sheet.id)) {
-          if (!fitPlanForPhone()) fitSheet();
-          return;
-        }
-        if (!recenter()) {
-          applyCamera();
-        }
-      } finally {
-        quietBars = false;
-        // The tags are laid out for the new zoom before this frame is drawn, as on a new desk.
-        if (zoomLayersFrame) {
-          cancelAnimationFrame(zoomLayersFrame);
-          runZoomLayers();
-        }
-      }
+      refitDesk();
+      // Kept at his zoom, the camera has nothing new to tell, yet the marks moved: the bar over a pick follows them.
+      desk.dispatchEvent(new Event("plot-desk-refit"));
     },
     reveal,
     extents() {

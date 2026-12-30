@@ -583,7 +583,7 @@
 .view-callouts line,
 .view-callouts circle {
   vector-effect: non-scaling-stroke;
-  stroke-width: 1.2px;
+  stroke-width: max(1.2px, calc(1.2 * var(--screen-px, 1px)));
 }
 
 /*

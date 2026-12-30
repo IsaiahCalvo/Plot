@@ -38,20 +38,28 @@ export function haloPicked(desk: Element): void {
   desk.querySelectorAll(".shape-mark.is-selected").forEach(addHalo);
 }
 
-/** The mark under the mouse wears the halo while Select is the tool. */
+/** The mark under the mouse wears the halo while Select is the tool. A Text box or Callout is its line and its words: either lights both. */
 export function bindHoverHalo(desk: HTMLElement): void {
-  let over: Element | null = null;
+  let over: string | null = null;
+  const parts = (id: string): Element[] => [...desk.querySelectorAll(`.shape-mark[data-shape-id="${CSS.escape(id)}"], [data-text-shape="${CSS.escape(id)}"]`)];
   const leave = (): void => {
-    if (over && !wantsHalo(over)) dropHalo(over);
+    for (const part of over ? parts(over) : []) {
+      if (!part.matches(".shape-mark")) part.classList.remove("is-hovered");
+      else if (!wantsHalo(part)) dropHalo(part);
+    }
     over = null;
   };
   desk.addEventListener("pointerover", (event) => {
-    const mark = event.pointerType === "touch" || desk.dataset.tool !== "select" || event.buttons !== 0 ? null : (event.target as Element).closest(".shape-mark");
-    if (mark === over) return;
+    const under = event.pointerType === "touch" || desk.dataset.tool !== "select" || event.buttons !== 0 ? null : (event.target as Element).closest<HTMLElement>(".shape-mark, [data-text-shape]");
+    const id = under?.dataset.shapeId ?? under?.dataset.textShape ?? null;
+    if (id === over) return;
     leave();
-    if (!mark || mark.matches(".is-selected")) return;
-    over = mark;
-    addHalo(mark);
+    if (!id || under?.matches(".is-selected")) return;
+    over = id;
+    for (const part of parts(id)) {
+      if (part.matches(".shape-mark")) addHalo(part);
+      else part.classList.add("is-hovered");
+    }
   });
   desk.addEventListener("pointerleave", leave);
 }
