@@ -1,5 +1,6 @@
 import type { PlotDocument } from "../document/model.ts";
 import { deviceField, findBlock } from "../document/device.ts";
+import { noteText } from "../document/note-refs.ts";
 import type { PlanTextBox } from "../document/plan-text.ts";
 
 /**
@@ -131,8 +132,10 @@ export function findInProject(
     for (const sheet of section.sheets) {
       for (const note of sheet.notes?.notes ?? []) {
         const number = `note ${note.number}`;
-        if (norm(note.text).includes(query) || number === query || `keynote ${note.number}` === query) {
-          hits.push({ kind: "note", sheetId: sheet.id, noteId: note.id, number: note.number, text: note.text, rank: number === query || `keynote ${note.number}` === query ? 0 : 4 });
+        // What prints ("See C01"), not the "{sheet:riser}" it is typed as. Both are found.
+        const prints = noteText(document, note.text, sheet);
+        if (norm(prints).includes(query) || norm(note.text).includes(query) || number === query || `keynote ${note.number}` === query) {
+          hits.push({ kind: "note", sheetId: sheet.id, noteId: note.id, number: note.number, text: prints, rank: number === query || `keynote ${note.number}` === query ? 0 : 4 });
         }
       }
       for (const shape of sheet.shapes) {

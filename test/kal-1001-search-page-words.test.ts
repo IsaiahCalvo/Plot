@@ -12,6 +12,16 @@ function job() {
 }
 
 describe("Search over the words Plot prints", () => {
+  it("lists a keynote as it prints, and finds it by its printed and its typed words", () => {
+    const document = job();
+    const note = (words: string) => findInProject(document, words).find((hit) => hit.kind === "note" && hit.text.includes("backbones"));
+    const typed = allSheets(document).flatMap((sheet) => sheet.notes?.notes ?? []).find((one) => one.text.includes("{sheet:riser}"));
+    expect(typed).toBeDefined();
+    const hit = note("backbones");
+    expect(hit?.kind === "note" && hit.text).toMatch(/^See (?!\{)/);
+    expect(note("sheet:riser")).toEqual(note("backbones"));
+  });
+
   it("finds the job's name in the title block of every page, and rings it inside the paper", async () => {
     const document = job();
     const words = await pageWordsOf(document as never);

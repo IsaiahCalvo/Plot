@@ -263,16 +263,30 @@ function fitAllCam(): BoardCam {
 }
 
 /** What a fit fits: the page he is on, or the pair it stands in. */
-function spreadRect(): PageRect | undefined {
-  const rect = rectOf(knownSheet);
+function spreadRect(sheetId: string | null = knownSheet): PageRect | undefined {
+  const rect = rectOf(sheetId);
   if (!rect || (state.arrange !== "double" && state.arrange !== "cover")) return rect;
   const ids = spreadsOf(setIds, state.arrange).find((spread) => spread.includes(rect.sheetId)) ?? [];
   return rectAround(rects.filter((each) => ids.includes(each.sheetId))) ?? rect;
 }
 
-function fitSpread(size: View): BoardCam | null {
-  const rect = spreadRect();
-  return rect ? camToFitPage(rect, size) : null;
+/** Where a picked page comes into view at the zoom he has. What stands beside it (its pair, the whole grid) comes along when there is room, so a Double never shows half a pair. */
+function showPageCam(rect: PageRect, at: BoardCam): BoardCam {
+  const v = view();
+  const c = cover();
+  const made = camToShowPage(rect, at, v, 24, c, state.flow === "page" || state.flow === "across");
+  if (made.zoom !== at.zoom) return fitSpread(v, rect.sheetId) ?? made;
+  const all = rectAround(rects);
+  const wide = [all, spreadRect(rect.sheetId)].find((one) => one && one.w * made.zoom <= v.width - 16);
+  if (wide) made.x = (v.width - wide.w * made.zoom) / 2 - wide.x * made.zoom;
+  const room = v.height - c.top - c.bottom;
+  if (all && state.flow === "across" && all.h * made.zoom <= room - 16) made.y = c.top + (room - all.h * made.zoom) / 2 - all.y * made.zoom;
+  return made;
+}
+
+function fitSpread(size: View, sheetId: string | null = knownSheet): BoardCam | null {
+  const rect = spreadRect(sheetId);
+  return rect ? camToFitPage(rect, size, 48, cover()) : null;
 }
 
 /** The board's camera in a window of another width: the same fit, the one from before the panel, or his own view kept in the middle. */
@@ -773,6 +787,38 @@ function glideCam(to: BoardCam | null): void {
   tick();
 }
 
+/** More than this many screens off, a page is come to by a jump to one screen short of it, then a glide (as Survey's pageScrollGlide.js). */
+const LONG_WAY = 2;
+
+/** The board goes to a page in one glide, so he sees which way it lies. Page by page there is no way between: the next one takes its place. */
+function goToPage(to: BoardCam): void {
+  if (!cam || state.flow === "page") {
+    cancelAnimationFrame(glideFrame);
+    landing = null;
+    cam = to;
+    settle();
+    return;
+  }
+  const v = view();
+  const dx = to.x - cam.x;
+  const dy = to.y - cam.y;
+  const screens = Math.max(Math.abs(dx) / Math.max(1, v.width), Math.abs(dy) / Math.max(1, v.height));
+  if (screens > LONG_WAY && to.zoom === cam.zoom) cam = { ...cam, x: to.x - dx / screens, y: to.y - dy / screens };
+  glideCam(to);
+}
+
+/** A page picked in the tabs or the Pages list that is open already: the board brings it back into view. */
+export function showOpenPage(): void {
+  const rect = rectOf(knownSheet);
+  if (!shown || !cam || !rect || edge) return;
+  const at = landing ?? cam;
+  const s = screenRect(rect, at);
+  const c = cover();
+  const v = view();
+  const whole = s.left >= 0 && s.left + s.width <= v.width && s.top >= c.top && s.top + s.height <= v.height - c.bottom;
+  if (!whole) goToPage(showPageCam(rect, at));
+}
+
 // --- moving, resting, following -----------------------------------------------
 
 function deskFocus(): string {
@@ -1046,7 +1092,7 @@ function entryCam(): BoardCam | null {
   const slot = document.querySelector<HTMLElement>("[data-desk] .paper-slot");
   const r = slot?.getBoundingClientRect();
   if (r && r.width > 0) return camForPagePlace(rect, r.width / rect.w, r.left - area.left, r.top - area.top);
-  return camToFitPage(rect, view());
+  return camToFitPage(rect, view(), 48, cover());
 }
 
 function paintPages(doc: PlotDocument, force: boolean): void {
@@ -1114,17 +1160,16 @@ function doSync(force: boolean): void {
   // A panel that came or went without a glide (Reduce motion), or the window itself.
   if (was) takeWidth(was, camIn(view(), was));
   const open = host.openSheetId();
-  let jumped = false;
+  let goal: BoardCam | null = null;
   if (open !== knownSheet) {
     // A Sheet picked in the tabs or the Sheets pane: go to its page.
     const jump = !entering && cam !== null && open !== askedSheet;
     knownSheet = open;
     askedSheet = null;
     syncPages(doc);
-    const rect = state.flow === "page" ? spreadRect() : rectOf(open);
+    const rect = rectOf(open);
     if (jump && rect && cam) {
-      cam = camToShowPage(rect, cam, view());
-      jumped = true;
+      goal = showPageCam(rect, landing ?? cam);
     }
   } else {
     syncPages(doc);
@@ -1133,7 +1178,7 @@ function doSync(force: boolean): void {
   document.documentElement.classList.add("has-whole-set");
   placeWorld();
   paintPages(doc, force || entering);
-  if (jumped) settle();
+  if (goal) goToPage(goal);
   else if (!moving) placeDesk();
 }
 
@@ -1249,18 +1294,18 @@ export function stepWholeSetPage(direction: 1 | -1): void {
     if (!first) return;
     knownSheet = first;
     syncPages(doc);
-    const spread = spreadRect();
-    if (spread) cam = camToShowPage(spread, cam, view());
+    const page = rectOf(first);
+    const to = page ? showPageCam(page, landing ?? cam) : cam;
     openPage(first);
-    settle();
+    goToPage(to);
     return;
   }
   const next = stepPage(rects, knownSheet, direction);
   const rect = rectOf(next);
   if (!next || !rect) return;
-  cam = camToShowPage(rect, cam, view());
+  const to = showPageCam(rect, landing ?? cam);
   openPage(next);
-  settle();
+  goToPage(to);
 }
 
 function fitAll(): void {
