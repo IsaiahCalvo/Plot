@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { awayHtml, cleanProjectName, NEW_PROJECT, NO_PROJECT, projectNameTaken, sendBodyHtml, sendOptionsHtml, sendProblem } from "../src/suite/send-dialog.ts";
+import { awayHtml, cleanProjectName, NEW_PROJECT, NO_PROJECT, projectNameTaken, sendBodyHtml, sendFileHtml, sendOptionsHtml, sendProblem } from "../src/suite/send-dialog.ts";
 
 const projects = [{ id: "p1", name: "Harbor Tower", role: "owner" as const }, { id: "p2", name: 'Pier <9> "B"', role: "editor" as const }];
 const source = readFileSync("src/suite/send-dialog.ts", "utf8");
@@ -47,6 +47,13 @@ describe("the Send window", () => {
     expect(sendProblem(new TypeError("Failed to fetch"), "Survey", true)).toBe("You're offline. Sending to Survey needs a connection.");
     expect(sendProblem(new Error("anything"), "Walkthru", false)).toBe("You're offline. Sending to Walkthru needs a connection.");
     expect(sendProblem(new Error("Save this document before sending it."), "Survey", true)).toBe("Save this document before sending it.");
+  });
+
+  it("saves the job as a file for a move with no internet, signed in or not", () => {
+    expect(sendFileHtml("Survey")).toContain("No internet? Save a file and open it in Survey later.");
+    expect(sendFileHtml("Walkthru")).toMatch(/<button type="button"[^>]*data-send-file>Save file<\/button>/);
+    expect(main).toContain("...(suiteState().email ? {} : { signIn: openSignIn }),");
+    expect(main).toContain("await exportKvjob(state.document, true);");
   });
 
   it("always asks, and sends the same package either way", () => {

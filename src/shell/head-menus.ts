@@ -199,15 +199,14 @@ const exportGroups = [
     ["excel-sync", "Sync Excel workbook", "refresh"],
   ],
   [
-    ["kvjob", "Download job file (.kvjob)", "package"],
-    ["backup", "Save backup", "backup"],
+    ["backup", "Save a copy of this job", "backup"],
   ],
 ] as const satisfies readonly (readonly (readonly [string, string, IconName])[])[];
 
 export type ExportFormat = (typeof exportGroups)[number][number][0];
 
 /** Share, Send, Excel sync and the job file stay with the people who can edit (SUITE-RULES, "The Share menu"). */
-const EDITORS_ONLY: ReadonlySet<ExportFormat> = new Set(["survey", "walkthru", "excel-sync", "kvjob", "backup"]);
+const EDITORS_ONLY: ReadonlySet<ExportFormat> = new Set(["survey", "walkthru", "excel-sync", "backup"]);
 
 function groupsFor(viewOnly = false): (readonly (readonly [ExportFormat, string, IconName])[])[] {
   return viewOnly ? exportGroups.map((group) => group.filter(([id]) => !EDITORS_ONLY.has(id))).filter((group) => group.length > 0) : [...exportGroups];

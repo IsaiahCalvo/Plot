@@ -13,6 +13,7 @@ import { homeMenuPlace } from "./home-menu-place.ts";
 import { homeSelectHtml, syncHomeSelects } from "./home-select.ts";
 import { accountInitials, accountName, avatarFill } from "./home.ts";
 import { icon, type IconName } from "./icons.ts";
+import { skeletonBlockHtml, skeletonHtml, skeletonWidth } from "./skeleton.ts";
 
 /**
  * Manage team, Survey's box (ManageTeamModal.jsx, KAL-1001 A88): who is in a
@@ -70,6 +71,12 @@ export function sortedTeam(people: readonly TeamPerson[], sort: Sort): TeamPerso
 type TeamView = { sort: Sort; query: string; selecting: boolean; picked: ReadonlySet<string>; canManage: boolean; busy: boolean };
 
 const roleHtml = (role: string): string => `<span class="home-team-part-role">${esc(role)}</span>`;
+
+/** Three rows of the real size while the team is on its way. */
+export function teamGhostHtml(): string {
+  const row = (i: number) => `<div class="home-team-person is-ghost" aria-hidden="true">${skeletonBlockHtml({ w: 30, h: 30, round: true })}<span class="home-team-who">${skeletonBlockHtml({ w: skeletonWidth(i), h: 11 })}${skeletonBlockHtml({ w: skeletonWidth(i + 3), h: 9 })}</span>${skeletonBlockHtml({ w: 44, h: 10 })}${skeletonBlockHtml({ w: 58, h: 9 })}<span></span></div>`;
+  return skeletonHtml({ label: "Loading team…", className: "home-team-list", inner: [0, 1, 2].map(row).join("") });
+}
 
 /** The rows: people, then the invites not taken up yet. */
 export function teamRowsHtml(team: ProjectTeam, view: TeamView): string {
@@ -182,7 +189,7 @@ export function openTeamDialog(project: TeamProject, options: { owner: boolean; 
     part("body").innerHTML = news + (team
       ? teamRowsHtml(team, view)
       : failed ? `<div class="home-app-files-note" role="alert"><span>${esc(failed)}</span><button type="button" class="p-btn" data-team-again>Try again</button></div>`
-        : `<p class="home-team-none" role="status">Loading team…</p>`);
+        : teamGhostHtml());
     const emails = new Set((team?.people ?? []).map((person) => person.email.toLowerCase()));
     const pending = (team?.invites ?? []).filter((invite) => !emails.has(invite.email.toLowerCase())).length;
     const members = team?.people.length ?? 0;

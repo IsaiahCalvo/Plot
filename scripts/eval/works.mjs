@@ -88,7 +88,7 @@ export async function filesOut(bench, check) {
   await check("Files out", "Visio has every page", async () => { visio = await out("Visio"); const n = Object.keys(zip(visio.bytes)).filter((name) => /^visio\/pages\/page\d+\.xml$/.test(name)).length; return { score: n === pages ? 1 : 0, note: `${n} of ${pages}` }; });
   await check("Files out", "CAD file has layers and drawn lines", async () => { const text = String((await out("CAD")).bytes); return share(3, ["LAYER", "ENTITIES", "EOF"].filter((word) => !text.includes(word))); });
   let kv;
-  await check("Files out", "Job file downloads", async () => { kv = await out("Download job file"); return kv.size > 1000; });
+  await check("Files out", "A file for Survey saves from the Send window", async () => { kv = await out("Send to Survey"); return kv.size > 1000; });
   await check("Files out", "The job file opens again with every device", async () => {
     await w.bring(kv.at);
     const names = (job) => (JSON.stringify(job).match(/"[A-Z]+-1-\d\d"/g) ?? []).length;

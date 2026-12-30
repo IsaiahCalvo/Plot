@@ -1,4 +1,5 @@
 // Steady: nothing works while nobody touches it, what keeps one size keeps it in every frame of a zoom, and a bar goes with its mark.
+import { runAction } from "./actions.mjs";
 import { sleep } from "./kit.mjs";
 
 const UNDER = 15;
@@ -91,6 +92,12 @@ export async function steady(bench, check) {
   await press("Close panel");
   await w.calm();
   await sleep(600);
+  for (const [id, label] of [["layer-match", "Match Layer"], ["copy-base", "Copy with base point"]]) {
+    await w.calm();
+    if (await runAction(page, id, label) !== "ran") throw new Error(`${label} did not run`);
+    await atRest(`${label} asking for a point`);
+  }
+  await w.calm();
   await tab("A03");
   await arm("line");
   await drag([600, 440], [880, 560]);

@@ -102,3 +102,6 @@
 /* The way to a plan, after words that say to upgrade. */
 .see-plans-link { border-radius: 4px; color: inherit; text-decoration: underline; text-underline-offset: 2px; }
 .see-plans-link:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.send-file { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 16px; padding-top: 12px; border-top: 1px solid var(--hairline-mid); color: var(--ink-muted); }
+[data-send-to][hidden] + .send-file { margin-top: 0; padding-top: 0; border-top: 0; }
+.send-file > .home-dialog-btn { display: inline-flex; flex: none; align-items: center; justify-content: center; gap: 6px; min-width: 92px; }
