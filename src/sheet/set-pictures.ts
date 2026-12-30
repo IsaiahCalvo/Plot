@@ -1,5 +1,5 @@
 import type { PlotDocument } from "../document/model.ts";
-import { artToShare, loadArt } from "../document/typical-gen/art.ts";
+import { artToShare, loadArt, type ArtPiece } from "../document/typical-gen/art.ts";
 import { vendorArtGeneration, vendorBundles } from "../document/typical-gen/symbols/products/vendor.ts";
 import { PlanNumbers, jobPatch, sameDrawings, withoutPlans, type SlimDocument } from "./set-picture-job.ts";
 import { keepPicture, readPictures, tidyPictures } from "./set-picture-store.ts";
@@ -48,7 +48,9 @@ type Page = {
   worker: number;
 };
 type Task = { readonly sheetId: string; readonly width: number };
-type Hand = { readonly worker: Worker; readonly plans: Set<number>; document: SlimDocument | null; serial: number; art: number; busy: { id: number; task: Task } | null };
+type Hand = { readonly worker: Worker;
+  /** Has the art, so it can draw. */
+  armed: boolean; readonly plans: Set<number>; document: SlimDocument | null; serial: number; art: number; busy: { id: number; task: Task } | null };
 
 export type PictureStats = { pages: number; ready: number; fresh: number };
 
@@ -273,7 +275,7 @@ export class SetPictures {
       }
     }
     this.hands.forEach((hand, at) => {
-      if (hand.busy || this.queue.length === 0 || (at >= size && !this.wide)) return;
+      if (hand.busy || !hand.armed || this.queue.length === 0 || (at >= size && !this.wide)) return;
       // A worker goes back to the Sheets it has open; the next one in line otherwise.
       const mine = this.queue.findIndex((task) => this.pages.get(task.sheetId)?.worker === at);
       const [task] = this.queue.splice(mine >= 0 && mine < 6 ? mine : 0, 1);
@@ -284,15 +286,29 @@ export class SetPictures {
   private hire(): boolean {
     try {
       const worker = new Worker(new URL("./set-picture-worker.ts", import.meta.url), { type: "module", name: "set-pictures" });
-      const hand: Hand = { worker, plans: new Set(), document: null, serial: -1, art: -1, busy: null };
+      const hand: Hand = { worker, plans: new Set(), document: null, serial: -1, art: -1, armed: false, busy: null };
       worker.addEventListener("message", (event: MessageEvent<SetPictureAnswer>) => this.took(hand, event.data));
       worker.addEventListener("error", () => this.broke());
       this.hands.push(hand);
+      this.arm(hand, artToShare());
       return true;
     } catch {
       this.broke();
       return false;
     }
+  }
+
+  /** Hands the art over a piece at a time, with room for a press between two pieces. The hand draws once it has all. */
+  private arm(hand: Hand, pieces: readonly ArtPiece[], at = 0): void {
+    const piece = pieces[at];
+    if (!piece) {
+      hand.armed = true;
+      if (at > 0) this.pump();
+      return;
+    }
+    if (!this.hands.includes(hand)) return;
+    hand.worker.postMessage({ kind: "art-piece", piece } satisfies SetPictureAsk);
+    window.setTimeout(() => this.arm(hand, pieces, at + 1));
   }
 
   private broke(): void {
@@ -306,9 +322,8 @@ export class SetPictures {
     const post = (ask: SetPictureAsk): void => hand.worker.postMessage(ask);
     const art = vendorArtGeneration();
     if (hand.art !== art) {
-      const first = hand.art < 0;
       hand.art = art;
-      post({ kind: "art", art: first ? artToShare() : null, makers: vendorBundles() });
+      post({ kind: "art", makers: vendorBundles() });
     }
     if (hand.serial !== this.serial) {
       hand.serial = this.serial;
