@@ -17,6 +17,7 @@ import type { CustomPage, CustomTable } from "./tables/custom.ts";
 import type { HandLayout } from "./hand-gear.ts";
 import type { FloorArea } from "./floor-areas.ts";
 import { scaleOf } from "./hand-scale.ts";
+import type { FieldMarksSeen } from "./field-mark-memory.ts";
 
 export const AUTHORED_SHEET_KINDS = [
   "cover",
@@ -104,6 +105,8 @@ export type Sheet = {
   readonly wing?: string;
   /** The page of another app this Sheet was made from, "walkthru:<page id>" (KAL-616), so a second import finds it. */
   readonly suitePage?: string;
+  /** The marks Walkthru or Survey drew here, by Shape id, the ones deleted since too (field-mark-memory.ts). */
+  readonly fieldMarks?: FieldMarksSeen;
   /**
    * True: this Sheet prints its own site and address, not the set's. One set
    * can cover several schools, page after page (Isaiah, 2026-10-02). Absent:
