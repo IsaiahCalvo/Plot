@@ -3,7 +3,7 @@ import { mkdtempSync } from "node:fs";
 import { createServer } from "node:net";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import type { Browser, Page } from "playwright";
 import { launchChromium } from "./launch-chromium.ts";
 // @ts-expect-error: plain ES module walk helpers
@@ -144,6 +144,13 @@ describe("annotation tools, in the browser", () => {
       await page.waitForFunction((t) => document.querySelector<HTMLElement>("[data-desk]")?.dataset.tool === t, tool);
       const a = await at(page, 0.3, 0.12);
       const b = await at(page, 0.4, 0.16);
+      // The plan's own lines come in after the desk. Before that nothing snaps, so
+      // on a slow machine the first draft had no snap mark and the second had one.
+      await vi.waitFor(async () => {
+        await page.mouse.move(b.x + 9, b.y + 9);
+        await page.mouse.move(b.x + 10, b.y + 10);
+        expect(await page.locator("[data-draw-overlay] .snap-glyph").count()).toBeGreaterThan(0);
+      }, { timeout: 30_000, interval: 200 });
       // One point is a draft for the tools Esc would keep at two; the rest take two.
       const two = tool === "polygon" || tool === "arc" || tool === "dimension";
       const points = async (): Promise<void> => {
