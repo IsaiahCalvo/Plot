@@ -19,7 +19,7 @@ export type ResentItem = { readonly suiteId: string; readonly item: Item; readon
 export type WalkChange = {
   /** Its tick's name: the kind and the device's shared id, or the page's. */
   readonly id: string;
-  readonly kind: "move" | "tag" | "location" | "note" | "building" | "wing" | "floor";
+  readonly kind: "move" | "tag" | "location" | "note" | "building" | "wing" | "floor" | "marks";
   /** The device's Tag, or the page's drawing number. */
   readonly tag: string;
   readonly words: string;
