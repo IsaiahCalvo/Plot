@@ -40,6 +40,8 @@
     "src/utils/signedInRequestGuard.js": "f32a93530f0bfddd0639fa7d052b3109c8cf09bc52307c1fb570b4bdd8d2536f",
     "src/utils/shapeReader.js": "5b4a3b5bbbb2fbe5d4b952623148bc221dd347ecaff25fcd1de56562cc0ea433",
     "src/utils/holdToShape.js": "bc177d5537c2a2b1e7a45d7a0492cb3c483de27e5f83b3918f3551bfe5f10c58",
-    "src/utils/heldShapeAdjust.js": "adb7710db738f314af90b7241754d02070dffeeea6b37c7aa6685ec2b9e418f5"
+    "src/utils/heldShapeAdjust.js": "adb7710db738f314af90b7241754d02070dffeeea6b37c7aa6685ec2b9e418f5",
+    "src/home/newImport.js": "dee0f1003b729e97b6d036e92217110981fa9174463f7d4967b8220797ff5cb4",
+    "src/home/newImport.css": "51822545473fa93223a4dce9908ea97897107f103102e8f68b220a7cbfc83213"
   }
 }

@@ -73,8 +73,8 @@ import { lockId, lockOf, readLocks } from "./shell/home-locks.ts";
 import { archiveSends, docFacts, inArchive, knownArchived, onlineRow, queueArchiveSend, remoteId } from "./shell/home-online.ts";
 import { bringHere, followOnlineLists, forgetOnline, installHomeOnline, makingOffline, readOnline, sendArchive, toggleLock, toggleOffline } from "./shell/home-online-ui.ts";
 import { forgetAccountMarks, onAccountMarks, sendLabelChanges, sendOpened, syncAccountMarks } from "./shell/home-marks-account.ts";
-import { askSameWalk, showHomeImport } from "./shell/home-import.ts";
-import { bindHomeProjects, drawProjectApps, leaveSelecting, leavingProjects, loadArchivedProjects, moveArchivedProjects, openNewProject } from "./shell/home-projects.ts";
+import { askApps, askSameWalk, showHomeImport } from "./shell/home-import.ts";
+import { bindHomeProjects, drawProjectApps, leaveSelecting, leavingProjects, loadArchivedProjects, moveArchivedProjects } from "./shell/home-projects.ts";
 import { deleteProjectForever } from "./suite/suite-projects.ts";
 import { archivedProjects, fileOwner, projectFilesHeadHtml, projectListHeadHtml, projectsHtml, projectView, shownProjects } from "./shell/home-project-page.ts";
 import { keepLastPage, readLastPage } from "./shell/home-last-page.ts";
@@ -2721,13 +2721,11 @@ function openHomeImport(storageOnly = false): void {
   const projectId = landingView.projectId;
   showHomeImport({
     storageOnly,
-    email: account.email,
+    userId: account.userId,
     projects: account.projects.map((project) => ({ ...project, editable: canEditSuiteProject(project) })),
     signIn: openSignIn,
     microsoft: () => importFromMicrosoft("home", undefined, true),
-    open: () => void openPlotsDialog(),
     blank: () => openCreateDialog(undefined, undefined, null, projectId),
-    project: () => void openNewProject(),
     files: (files) => importHomeFiles(files, projectId),
     surveyPdf: importHomeSurveyPdf,
     // Survey's "Kal Voe transfer link" field: the link's project and transfer open the review here.
@@ -13303,6 +13301,7 @@ async function bootSteps(): Promise<void> {
   // so a label added on another device shows here too.
   let marksReadFor: unknown = null;
   let companyReadFor: string | null = null;
+  let appsAskedFor: string | null = null;
   installHomeOnline({
     plot: homePlot,
     render: () => { if (!state.document) render(); },
@@ -13322,6 +13321,11 @@ async function bootSteps(): Promise<void> {
       void loadCompany(next.userId).then((read) => {
         if (!read) companyReadFor = null;
       });
+    }
+    // Which apps New / Import offers, asked in a quiet moment, so its rows are there from its first frame.
+    if (next.online && next.userId && appsAskedFor !== next.userId) {
+      const userId = appsAskedFor = next.userId;
+      window.setTimeout(() => void askApps(userId), 4000);
     }
     if (!next.userId) {
       marksReadFor = null;
