@@ -113,3 +113,55 @@ it("reads the field's changes inside a drawing Survey sent on its own", () => {
   expect(fieldChangesIn(changes)).toBe(changes);
   expect(plotReturnJobId(readFieldPackage(fieldChangesIn(alone("walkthru"))))).toBeUndefined();
 });
+
+const style = { width: 2, opacity: 1 };
+const length = { kind: "markup", shape: "line", id: "len", color: "#ff0000", style, points: [{ x: 0.3, y: 0.3 }, { x: 0.5, y: 0.3 }], measure: { kind: "length" }, reading: "18′-5″" };
+const area = { kind: "markup", shape: "polygon", id: "room", color: "#ff0000", style, points: [{ x: 0.2, y: 0.5 }, { x: 0.4, y: 0.5 }, { x: 0.4, y: 0.7 }], measure: { kind: "area" }, reading: "213 ft²" };
+const box = { kind: "markup", shape: "rectangle", id: "box", color: "#ff0000", style, rotationDeg: 30, points: [{ x: 0.6, y: 0.6 }, { x: 0.7, y: 0.65 }, { x: 0.68, y: 0.75 }, { x: 0.58, y: 0.7 }] };
+const marksOf = (job: string) => new Map<string, any>(doc(job).sections.flatMap((one: any) => one.sheets).flatMap((one: any) => one.shapes.map((shape: any) => [shape.id, shape])));
+
+it("keeps a measurement's number, a turned box's angle, and offers nothing for a mark the field left alone", async () => {
+  const { pkg, read } = await made("Marks", ["--block", "block-c", "--at", "5,5"]);
+  const pageId = pkg.items[0].pageId;
+  const at = (...marks: object[]) => ({ annotations: marks.map((mark) => ({ ...mark, pageId })) });
+  const first = await read(at(length, area, box), "--accept", "all");
+  expect(JSON.stringify(first)).toContain("18′-5″");
+  const taken = marksOf("Marks");
+  expect(taken.get("field-mark-len").geom).toMatchObject({ kind: "dimension", words: "18′-5″" });
+  expect(taken.get("field-mark-room").geom.points).toHaveLength(3);
+  expect(taken.get("field-mark-room:reading").geom.text).toBe("213 ft²");
+  expect(taken.get("field-mark-box").geom.kind).toBe("polyline");
+
+  const words = async (...marks: object[]) => (await read(at(...marks))).suggestions.map((one: any) => one.words);
+  expect(await words(length, area, box)).toEqual([]);
+  // The walk's own length comes back under an id Survey gave it.
+  expect(await words({ ...length, id: "other", walkMarkId: "len", untouched: true })).toEqual([]);
+  expect(await words({ ...area, id: "field-mark-room", untouched: true, points: [{ x: 0.1, y: 0.1 }, { x: 0.4, y: 0.5 }, { x: 0.4, y: 0.7 }] })).toEqual([]);
+}, 120_000);
+
+it("offers a mark the field only made thicker, dashed or filled, and a measurement it changed with its new number", async () => {
+  const { pkg, read } = await made("Looks", ["--block", "block-c", "--at", "5,5"]);
+  const pageId = pkg.items[0].pageId;
+  const at = (...marks: object[]) => ({ annotations: marks.map((mark) => ({ ...mark, pageId })) });
+  await read(at(length, area, box), "--accept", "all");
+  const was = marksOf("Looks");
+  const longer = { ...length, id: "other", walkMarkId: "len", points: [{ x: 0.3, y: 0.3 }, { x: 0.6, y: 0.3 }], reading: "27′-8″" };
+  const wider = { ...area, points: [{ x: 0.1, y: 0.5 }, { x: 0.4, y: 0.5 }, { x: 0.4, y: 0.7 }], reading: "320 ft²" };
+  const filled = { ...box, style: { width: 6, opacity: 0.5, dash: "dashed", fill: "#00aa50", fillOpacity: 0.5 } };
+  const { suggestions } = await read(at(longer, wider, filled));
+  expect(suggestions.map((one: any) => [one.kind, one.words])).toEqual([
+    ["redline-update", "Edit red line on B01: length, now 27′-8″"],
+    ["redline-update", "Edit red line on B01: polygon"],
+    ["redline-update", "Edit red line on B01: rectangle, its line or Fill"],
+  ]);
+  await read(at(longer, wider, filled), "--accept", "all");
+  const now = marksOf("Looks");
+  expect(now.size).toBe(was.size);
+  expect(now.get("field-mark-len").geom).toMatchObject({ kind: "dimension", words: "27′-8″" });
+  expect(now.get("field-mark-room:reading").geom.text).toBe("320 ft²");
+  expect(now.get("field-mark-box").geom).toEqual(was.get("field-mark-box").geom);
+  expect(now.get("field-mark-box").stroke.weightIn).toBeGreaterThan(was.get("field-mark-box").stroke.weightIn * 2);
+  expect(now.get("field-mark-box").stroke.dash.length).toBeGreaterThan(0);
+  expect(now.get("field-mark-box").fill).toMatchObject({ kind: "solid", color: "#00aa50" });
+  expect((await read(at(longer, wider, filled))).suggestions).toEqual([]);
+}, 120_000);
