@@ -11,9 +11,7 @@ import { failureWords } from "../vendor/survey-feel/failureWords.js";
 import { mountSaveToDrive, type SavePlace, type SaveProblem, type SaveSource, type SaveToDriveOptions } from "../vendor/survey-feel/saveToDrive.js";
 import { connectGoogleInTab, forgetGoogle, googleReady } from "./google-drive-picker.ts";
 import { openHomeDialog } from "./home-dialog.ts";
-
-const oneDriveLogo = new URL("../assets/onedrive-logo.svg", import.meta.url).href;
-const googleDriveLogo = new URL("../assets/googledrive-logo.svg", import.meta.url).href;
+import { icon } from "./icons.ts";
 
 /** The files a job can go out as. */
 export const cloudFormats = {
@@ -46,7 +44,7 @@ export type SaveJob = {
 type Drive<Id> = Pick<SaveToDriveOptions<Id, Blob>, "start" | "keep" | "sources" | "browse" | "openLink" | "connected" | "connect" | "save" | "stops"> & {
   readonly name: "OneDrive" | "Google Drive";
   readonly company: string;
-  readonly logo: string;
+  readonly logo: "oneDrive" | "googleDrive";
 };
 
 function openSaveWindow<Id>(drive: Drive<Id>, job: SaveJob, error?: string): void {
@@ -62,7 +60,7 @@ function openSaveWindow<Id>(drive: Drive<Id>, job: SaveJob, error?: string): voi
   const { card } = dialog;
   const title = card.querySelector<HTMLElement>(".home-dialog-title")!;
   title.classList.add("save-drive-title");
-  title.insertAdjacentHTML("afterbegin", `<img src="${drive.logo}" alt="" width="20" height="16" />`);
+  title.insertAdjacentHTML("afterbegin", icon(drive.logo, 18));
   const window_ = mountSaveToDrive<Id, Blob>({ body: card.querySelector(".home-dialog-body")!, foot: card.querySelector(".home-dialog-foot")! }, {
     ...drive,
     drive: drive.name,
@@ -151,7 +149,7 @@ export function openSaveToOneDrive(job: SaveJob & { readonly plotPath: string | 
     ...places,
     name: "OneDrive",
     company: "Microsoft",
-    logo: oneDriveLogo,
+    logo: "oneDrive",
     keep: "plot",
     stops: true,
     connected: ready,
@@ -177,7 +175,7 @@ export function openSaveToGoogle(job: SaveJob): void {
   openSaveWindow<string>({
     name: "Google Drive",
     company: "Google",
-    logo: googleDriveLogo,
+    logo: "googleDrive",
     stops: true,
     start: [{ title: "My Drive", id: "root", save: true }, { title: GOOGLE_SAVE_FOLDER, id: "app", save: true }],
     connected: googleReady,
