@@ -19,7 +19,7 @@ import type { Sheet } from "./sheet.ts";
 import { planToPaper, sheetViewports } from "./viewports.ts";
 import { boxCorners, linkStyleOf } from "./placed-marks.ts";
 import { lookOf, type LookedMarkup } from "./walk-mark-look.ts";
-import { walkNotes } from "./walk-record.ts";
+import { walkIdsOf, walkNotes } from "./walk-record.ts";
 import { landingsOf, type KvjobLanding } from "./kvjob-landing.ts";
 import { typicalChecklist, typicalName, type TypicalChecklist } from "./typical-checklist.ts";
 import { typicalCode, type Typical } from "./typicals.ts";
@@ -81,7 +81,9 @@ export type KvjobPackage = {
   readonly exportedAt: string;
   readonly job: { readonly suiteJobId: string; readonly name: string; readonly address?: string;
     /** The note of the walk the job came from, as Walkthru wrote it. */
-    readonly note?: string; readonly source: { readonly app: "plot"; readonly nativeId: string } };
+    readonly note?: string;
+    /** The walks the job was made from, so Survey knows a mark it drew itself before the walk. */
+    readonly walkIds?: readonly string[]; readonly source: { readonly app: "plot"; readonly nativeId: string } };
   readonly pages: readonly KvjobPage[];
   readonly items: readonly KvjobItem[];
   /** The Typicals the items use, each with the checklist Survey gives its Category (KAL-1012). */
@@ -237,7 +239,7 @@ export function kvjobPackage(document: PlotDocument, printed: readonly { readonl
   const address = sheets.map((sheet) => text(sheet.titleBlock.address)).find(Boolean);
   return {
     format: "kalvoe.job", version: 1, sourceApp: "plot", exportedAt,
-    job: { suiteJobId: document.project.id, name: document.project.name, ...(address ? { address } : {}), ...(note ? { note } : {}), source: { app: "plot", nativeId: document.project.id } },
+    job: { suiteJobId: document.project.id, name: document.project.name, ...(address ? { address } : {}), ...(note ? { note } : {}), ...walkIdsOf(document), source: { app: "plot", nativeId: document.project.id } },
     pages: pages.map((page, index) => {
       const sheet = sheetOfPage.get(index);
       return sheet && page.floor !== undefined ? { ...page, plan: pagePlan(document, sheet, page, exportedDevices) } : page;
