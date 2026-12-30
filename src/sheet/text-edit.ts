@@ -1,4 +1,5 @@
 import { icon } from "../shell/icons.ts";
+import { followMoves } from "../shell/follow-moves.ts";
 import { matchesShortcut, windowKey } from "../shell/keymap.ts";
 import type { TextRow } from "../document/shapes.ts";
 import { PX_PER_IN } from "./camera.ts";
@@ -36,6 +37,7 @@ type Session = {
 };
 
 let live: Session | null = null;
+let stopSizing: (() => void) | null = null;
 
 /**
  * Presses here leave the typing open: the bar of text controls beside it
@@ -109,6 +111,8 @@ function close(keep: boolean): void {
   const s = live;
   if (!s) return;
   live = null;
+  stopSizing?.();
+  stopSizing = null;
   document.removeEventListener("pointerdown", onOutside, true);
   document.removeEventListener("click", onPressless, true);
   s.node.remove();
@@ -143,15 +147,15 @@ function addTicks(node: HTMLElement): void {
   });
   node.append(pair);
   let shown = 0;
-  // Every frame while typing: a zoom or a glide changes the page's scale, not the pair's.
+  // While anything moves: a zoom or a glide changes the page's scale, not the pair's.
   const size = (): void => {
     if (live?.node !== node) return;
     const zoom = node.offsetWidth > 0 ? paintedScale(node) || 1 : 1;
     if (zoom !== shown) node.style.setProperty?.("--tick-scale", String(1 / zoom));
     shown = zoom;
-    if (typeof requestAnimationFrame === "function") requestAnimationFrame(size);
   };
   size();
+  stopSizing = followMoves(() => node, size);
 }
 
 /** Commit whatever is open. Safe to call when nothing is. */

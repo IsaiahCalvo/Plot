@@ -1789,10 +1789,12 @@ export function bindDesk(input: {
 
   const applyCamera = (): void => {
     cameraLayouts.set(sheet.id, layoutNow());
+    // Kept first: sizing the paper draws the handles at the camera kept here. Kept after, they were
+    // one frame behind, up to a tenth too big all through a zoom.
+    rememberCamera(sheet.id, camera);
     sizePaper(camera.zoom);
     desk.scrollLeft = camera.scrollLeft;
     desk.scrollTop = camera.scrollTop;
-    rememberCamera(sheet.id, camera);
     publish();
     bars?.refresh();
   };
@@ -2374,6 +2376,51 @@ export function bindDesk(input: {
     applyCamera();
   };
 
+  const refitDesk = (): void => {
+    // The desk is measured and fitted on the first frame it has a size. A
+    // drawer or an observer that fires before then must not write a camera:
+    // that would store 100% for a Sheet nobody has looked at yet, and the
+    // first fit would then be skipped as though he had chosen that zoom.
+    if (!started) {
+      return;
+    }
+    // The whole set moves its pages by picture while a panel's edge moves, and this desk is out of sight:
+    // laying its Sheet out on every frame would only slow the glide.
+    if (fitsHeld && deskPin) {
+      return;
+    }
+    if (pinned()) {
+      return;
+    }
+    // At Fit, a panel opening or closing fits again to the canvas that is
+    // left, so the title block never slides under a panel (critique 3,
+    // finding 7). At a zoom he chose, the zoom stays, and so does the point
+    // at the center of what he can see (Rayon, feel audit 13).
+    // The canvas changed size under him; the fit that follows is Plot's, so no bar blinks up,
+    // not even on the scroll event it fires a moment later (Schedule dock open, 2026-10-21).
+    if (fitsHeld && camera.fitted && !layoutMoved(sheet.id) && input.focus !== "titleBlock" && heldFitFrame()) return;
+    if (fitsHeld && !camera.fitted && !layoutMoved(sheet.id) && !isPhoneViewport() && heldPanFrame()) return;
+    quietBars = true;
+    bars?.hush();
+    try {
+      if (camera.fitted && !layoutMoved(sheet.id) && (glideFit() || holdFit())) return;
+      if (camera.fitted || layoutMoved(sheet.id)) {
+        if (!fitPlanForPhone()) fitSheet();
+        return;
+      }
+      if (!recenter()) {
+        applyCamera();
+      }
+    } finally {
+      quietBars = false;
+      // The tags are laid out for the new zoom before this frame is drawn, as on a new desk.
+      if (zoomLayersFrame) {
+        cancelAnimationFrame(zoomLayersFrame);
+        runZoomLayers();
+      }
+    }
+  };
+
   const api: CameraApi = {
     ready: () => started,
     placePaper,
@@ -2456,48 +2503,9 @@ export function bindDesk(input: {
       applyCamera();
     },
     refit() {
-      // The desk is measured and fitted on the first frame it has a size. A
-      // drawer or an observer that fires before then must not write a camera:
-      // that would store 100% for a Sheet nobody has looked at yet, and the
-      // first fit would then be skipped as though he had chosen that zoom.
-      if (!started) {
-        return;
-      }
-      // The whole set moves its pages by picture while a panel's edge moves, and this desk is out of sight:
-      // laying its Sheet out on every frame would only slow the glide.
-      if (fitsHeld && deskPin) {
-        return;
-      }
-      if (pinned()) {
-        return;
-      }
-      // At Fit, a panel opening or closing fits again to the canvas that is
-      // left, so the title block never slides under a panel (critique 3,
-      // finding 7). At a zoom he chose, the zoom stays, and so does the point
-      // at the center of what he can see (Rayon, feel audit 13).
-      // The canvas changed size under him; the fit that follows is Plot's, so no bar blinks up,
-      // not even on the scroll event it fires a moment later (Schedule dock open, 2026-10-21).
-      if (fitsHeld && camera.fitted && !layoutMoved(sheet.id) && input.focus !== "titleBlock" && heldFitFrame()) return;
-      if (fitsHeld && !camera.fitted && !layoutMoved(sheet.id) && !isPhoneViewport() && heldPanFrame()) return;
-      quietBars = true;
-      bars?.hush();
-      try {
-        if (camera.fitted && !layoutMoved(sheet.id) && (glideFit() || holdFit())) return;
-        if (camera.fitted || layoutMoved(sheet.id)) {
-          if (!fitPlanForPhone()) fitSheet();
-          return;
-        }
-        if (!recenter()) {
-          applyCamera();
-        }
-      } finally {
-        quietBars = false;
-        // The tags are laid out for the new zoom before this frame is drawn, as on a new desk.
-        if (zoomLayersFrame) {
-          cancelAnimationFrame(zoomLayersFrame);
-          runZoomLayers();
-        }
-      }
+      refitDesk();
+      // Kept at his zoom, the camera has nothing new to tell, yet the marks moved: the bar over a pick follows them.
+      desk.dispatchEvent(new Event("plot-desk-refit"));
     },
     reveal,
     extents() {
