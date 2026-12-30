@@ -3007,61 +3007,21 @@ a.home-dialog-btn { display: inline-flex; align-items: center; box-sizing: borde
 .home-ledger.has-preview.is-shut { grid-template-columns: minmax(0, 2.2fr) minmax(0, 0fr); }
 .home-ledger.has-preview.is-shut > .home-ledger-list { border-right-color: transparent; }
 
-/* P8 (decision 11): New / Import, Survey's (suiteImport.css). */
-.home-import { display: grid; gap: 18px; }
-.home-import > section + section { padding-top: 14px; border-top: 1px solid var(--hairline-mid); }
-.home-import h3 { margin: 0 0 8px; color: var(--ink); font-size: 13px; font-weight: 650; }
-.home-import p { margin: 0; }
-.home-import a:not(.home-dialog-btn) { color: var(--ink); text-underline-offset: 3px; }
-.home-import-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
-.home-import .home-dialog-btn { display: inline-flex; align-items: center; min-height: 36px; text-decoration: none; }
-.home-import-account { border: 1px solid var(--hairline-mid); border-radius: 6px; background: var(--desk); }
-.home-import-account-nav { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; padding: 6px 10px; border-bottom: 1px solid var(--hairline-mid); }
-.home-import-sources { display: flex; gap: 4px; }
-.home-import-sources .home-dialog-btn[aria-pressed="true"] { border-color: var(--edge); background: var(--fill-2); --press-fill: var(--pressed-2); }
-.home-import-results { padding: 8px 10px; }
-.home-import-list { max-height: 190px; margin: 0; padding: 2px 3px; overflow: auto; list-style: none; }
-.home-import-list li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 12px; padding: 6px 0; }
-.home-import-list li + li { border-top: 1px solid var(--hairline-mid); }
-.home-import-list li > span { min-width: 0; color: var(--ink); font-weight: 600; overflow-wrap: anywhere; }
-.home-import-list small, .home-import small { display: block; color: var(--ink-muted); font-size: 12px; font-weight: 400; }
-.home-import-note { margin-top: 6px !important; color: var(--ink-muted); }
-.home-import-status { margin-top: 8px !important; color: var(--ink-body); }
-/* Under the card while it works, or what went wrong (Survey's .suite-import-feedback). */
-.home-import-feedback > p { flex: 1; display: flex; align-items: center; margin: 0; color: var(--ink-body); font-size: 12px; }
-.home-import-feedback > .is-error { color: var(--error-text); overflow-wrap: anywhere; }
-.home-import-link { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: stretch; gap: 6px; margin-top: 10px; }
-.home-import-link label { grid-column: 1 / -1; margin: 0; color: var(--ink-body); font-size: 12px; }
-.home-import-link input { margin: 0; box-sizing: border-box; min-width: 0; min-height: 36px; padding: 4px 9px; border: 1px solid var(--edge); border-radius: 6px; background: var(--desk); color: var(--ink); font: 13px var(--font-ui); }
-.home-import-link input:focus { outline: none; border-color: var(--ink-muted); }
-.home-import-drop {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  width: 100%;
-  min-height: 64px;
-  box-sizing: border-box;
-  padding: 10px 14px;
-  border: 1px dashed var(--edge);
-  border-radius: 6px;
-  background: var(--desk);
-  color: var(--ink);
-  font: inherit;
-  font-size: 12px;
-  text-align: left;
-  cursor: pointer;
-  transition: background-color var(--motion-state) var(--ease-out), border-color var(--motion-state) var(--ease-out);
+/* New / Import: Survey's small window (vendor/survey-feel/newImport.css, KAL-1067), in Plot's own colour names. */
+.home-import-card {
+  --text-1: var(--ink);
+  --text-2: var(--ink-body);
+  --text-3: var(--ink-muted);
+  --border: var(--hairline-mid);
+  --border-strong: var(--edge);
+  --hover: var(--fill);
+  --surface-1: var(--desk);
+  --surface-2: var(--panel);
+  --surface-3: var(--fill-2);
+  --panel-bg: var(--panel);
+  --danger-text: var(--error-text);
 }
-.home-import-drop > .ic { flex: none; width: 19px; height: 19px; }
-@media (hover: hover) and (pointer: fine) { .home-import-drop:hover { background: var(--hover-ground); --press-fill: var(--pressed-ground); } }
-.home-import-drop:active { background: var(--pressed-ground); transition-duration: 0s; }
-.home-import-drop[data-dragging="true"] { border-color: var(--accent); outline: 2px solid var(--accent); background: var(--accent-wash); }
-.home-import-drop:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
-@media (pointer: coarse) {
-  .home-import .home-dialog-btn, .home-import-link input { min-height: 44px; }
-  .home-import-drop-hint { display: none; }
-  .home-import-link input { font-size: 16px; }
-}
+.home-import-card .home-spinner, .home-import-card .new-import__transfer > input { margin: 0; }
 
 /* P18: Survey's "N selected" pane in the Preview's place. */
 .home-bulk-count { color: var(--ink); font-size: 15px; font-weight: 700; line-height: 1.4; }
@@ -3266,7 +3226,6 @@ li.home-row.is-dragging { opacity: .5; }
 .home-create label { display: block; margin: 0; }
 .home-create .field-error { display: block; margin-top: 6px; color: var(--error-text); font-size: 12px; }
 .home-dialog-hint { margin: 6px 0 0; color: var(--ink-muted); font-size: 11px; line-height: 1.4; }
-.home-import-open-row { margin-top: 10px; }
 
 /* A phone shows its own list. */
 @media (max-width: 767px), (max-device-width: 599px) and (pointer: coarse), (max-device-height: 599px) and (pointer: coarse) {

@@ -178,10 +178,10 @@ it("allows Microsoft calls under the host CSP and offers Microsoft from Home, Ac
   for (const host of ["graph.microsoft.com", "login.microsoftonline.com", ...microsoftHosts]) {
     expect(connect).toContain(`https://${host}`);
   }
-  // KAL-907 round 5: New / Import is Survey's DialogCard; its body names OneDrive / SharePoint under From Cloud Storage.
-  const body = homeImportBodyHtml({ storageOnly: false, email: null, open: false, google: false, googleConnected: false, microsoftConnected: false });
-  expect(body).toMatch(/data-home-microsoft>[^<]* OneDrive \/ SharePoint/);
-  expect(body).toContain("From Cloud Storage");
+  // New / Import is Survey's small window (KAL-1067): one row names OneDrive / SharePoint, with Connect until it is linked.
+  const body = homeImportBodyHtml({ storageOnly: false, google: false, googleConnected: false, microsoftConnected: false });
+  expect(body).toContain('aria-label="Connect OneDrive / SharePoint" data-home-microsoft');
+  expect(homeImportBodyHtml({ storageOnly: true, google: true, googleConnected: true, microsoftConnected: true })).toContain('aria-label="OneDrive / SharePoint" data-home-microsoft');
   expect(showHomeImport).toBeTypeOf("function");
   expect(exportMenuHtml(true)).toContain('data-export-format="microsoft"');
   expect(shareExportItems({ email: null, available: false })).toContainEqual(expect.objectContaining({ id: "export-microsoft" }));
