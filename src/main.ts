@@ -88,6 +88,7 @@ import { bindModalTraps, modalShown } from "./shell/modal-trap.ts";
 import { bindDialogFade } from "./shell/dialog-fade.ts";
 import { bindDialogGrow } from "./shell/dialog-grow.ts";
 import { bindOwnMenu } from "./shell/own-menu.ts";
+import { bindSafariFirstFrames } from "./shell/safari-first-frames.ts";
 import { bindLeaveFade } from "./shell/leave-fade.ts";
 import { aroundWholePaint, bindDockSwap } from "./shell/dock-swap.ts";
 import { bindPaneSlide } from "./shell/pane-slide.ts";
@@ -14351,6 +14352,7 @@ installFieldRest();
 installRevisionList();
 installManage();
 bindOwnMenu();
+bindSafariFirstFrames();
 const removeWebMcp = installWebMcp(browserToolExecutor({
   pickJobFile,
   document: () => state.document,
