@@ -112,6 +112,11 @@ describe("keys on the pages Plot draws, in the browser", () => {
   it("a click on a Device on the plan takes the keys from the schedule under it", async () => {
     const page = await open();
     await openSheet(page, "B1");
+    const planAt = (): Promise<string> => page.evaluate(() => {
+      const box = document.querySelector("[data-desk]:not(.sp-desk) [data-viewport]")!.getBoundingClientRect();
+      return `${Math.round(box.left)},${Math.round(box.top)}`;
+    });
+    const planBefore = await planAt();
     await page.locator('[data-left-panel="schedules"]').click();
     await page.locator("[data-open-schedule]").first().click();
     // The Camera Schedule leads with N01's columns: Block Name, Floor, Location (hf-table, 2026-11-16).
@@ -120,6 +125,16 @@ describe("keys on the pages Plot draws, in the browser", () => {
     await cell.click();
     const words = (await cell.textContent()) ?? "";
     await page.waitForFunction(() => document.activeElement?.classList.contains("sc-grid-sink"));
+
+    // The plan slides to show the picked row's Device a moment after the click. A spot read before that is off the plan by the time of the double-click.
+    await expect.poll(planAt, { timeout: 15_000 }).not.toBe(planBefore);
+    let still = await planAt();
+    await expect.poll(async () => {
+      const was = still;
+      await page.waitForTimeout(150);
+      still = await planAt();
+      return still === was;
+    }, { timeout: 15_000 }).toBe(true);
 
     // Marks in sight: the schedule strip and the tabs cover part of the plan.
     const seenMarks = (): Promise<{ x: number; y: number }[]> => page.evaluate(() => [...document.querySelectorAll<HTMLElement>("[data-desk]:not(.sp-desk) .device-layer .device-mark")].map((mark) => {
