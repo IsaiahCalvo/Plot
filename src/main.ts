@@ -182,6 +182,7 @@ import { currentLibrary, loadLibrary } from "./sheet/typicals-library-client.ts"
 import { kvjobZip, withoutSentMarks } from "./document/kvjob.ts";
 import { acceptActions, fieldChangesIn, fieldSuggestions, plotReturnJobId, readFieldPackage, sameSuggestions, type FieldSuggestion } from "./document/field-changes.ts";
 import { walkPageTurns } from "./document/walk-page.ts";
+import { withOwnPages } from "./document/walk-own-pages.ts";
 import { openFieldReview } from "./sheet/field-review.ts";
 import { packPdf } from "./document/pdf-pack.ts";
 import { openWalkReview } from "./sheet/walk-review.ts";
@@ -2891,7 +2892,9 @@ async function openSameWalk(walk: WalkFile, isCurrent: () => boolean, finish: ()
   if (!walkId) return false;
   const listed = await api<PlotsResponse>("/api/plots");
   if (!isCurrent()) return true;
-  const match = listed.plots.filter((plot) => plot.share?.walkIds?.includes(walkId)).sort((a, b) => (b.modifiedAt ?? "").localeCompare(a.modifiedAt ?? ""))[0];
+  // A walk made from a job in Walkthru is that job's too, before it has ever come back.
+  const madeFrom = new Set((walk.pkg.pages ?? []).flatMap((page) => (page.cameFrom?.app === "plot" && page.cameFrom.jobId ? [page.cameFrom.jobId] : [])));
+  const match = listed.plots.filter((plot) => plot.share?.walkIds?.includes(walkId) || madeFrom.has(plot.share?.projectId ?? "")).sort((a, b) => (b.modifiedAt ?? "").localeCompare(a.modifiedAt ?? ""))[0];
   if (!match) return false;
   const answer = await askSameWalk({ walk: walk.pkg.job?.name?.trim() || "Walkthrough", document: docName(match) });
   if (answer === null || !isCurrent()) return true;
@@ -8781,12 +8784,12 @@ async function reviewFieldPackage(bytes: Uint8Array, fileName: string, transfer?
   const read = async () => {
     const current = state.document;
     if (!current || state.openPath !== path) return null;
-    const [turns, rooms] = await Promise.all([walkPageTurns(bytes, allSheets(current)), roomsForBlankLocations(current).catch(() => [])]);
+    const [turns, rooms, named] = await Promise.all([walkPageTurns(bytes, allSheets(current)), roomsForBlankLocations(current).catch(() => []), withOwnPages(current, pkg)]);
     // Still the same job. Plot writes to it by itself too (Tags settling just after it opens, a save): asking for the
     // very same document here closed the review, or let Accept do nothing, without a word.
     if (!state.document || state.openPath !== path) return null;
     const base = withRoomsFilled(current, rooms);
-    return { document: current, list: () => fieldSuggestions(base, pkg, turns, picks) };
+    return { document: current, list: () => fieldSuggestions(base, named, turns, picks) };
   };
   let now = await read();
   if (!now) return;

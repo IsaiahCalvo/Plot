@@ -15,6 +15,7 @@ import { libraryIdOf, type TypicalsLibrary } from "../document/typicals-library.
 import { readWalkFile, planWalkImport, walkCategoryWords } from "../document/walk-import.ts";
 import { allSheets } from "../document/sheet.ts";
 import { walkPageTurns } from "../document/walk-page.ts";
+import { withOwnPages } from "../document/walk-own-pages.ts";
 import { blockList, deviceList, jobSummary, sheetList, typicalList, typicalView } from "./describe.ts";
 import { record, requireNoStdin } from "./mcp-tools.ts";
 import { findBlockRef, findSheetRef, findTypicalRef } from "./refs.ts";
@@ -276,7 +277,7 @@ export function browserToolExecutor(host: BrowserHost) {
         const bytes = await packageBytes(host, args);
         const pkg = readFieldPackage(fieldChangesIn(bytes));
         const picks = record(args.picks) ? args.picks as Record<string, string> : {};
-        const { suggestions, notes } = fieldSuggestions(await host.withRooms(doc), pkg, await walkPageTurns(bytes, allSheets(doc)), picks);
+        const { suggestions, notes } = fieldSuggestions(await host.withRooms(doc), await withOwnPages(doc, pkg), await walkPageTurns(bytes, allSheets(doc)), picks);
         const summarize = (items: typeof suggestions) => items.map((item) => ({
           n: item.n, kind: item.kind, words: item.words,
           ...(item.kind === "ambiguous" ? { suiteId: item.suiteId, candidates: item.candidates } : {}),
