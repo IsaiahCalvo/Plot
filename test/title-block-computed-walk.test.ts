@@ -192,6 +192,15 @@ describe("a double-click on a title block cell that cannot be typed", () => {
       pop.replaceWith(pop.cloneNode(true));
     });
     await expect.poll(async () => (await places(page)).active, SETTLE).toBe("paper");
+    // Several paints in a row: a copy that is itself replaced before it took the caret still hands the field on.
+    await page.evaluate(async () => {
+      for (let paint = 0; paint < 4; paint += 1) {
+        const pop = document.querySelector('[data-rail-window-pop="project"]')!;
+        pop.replaceWith(pop.cloneNode(true));
+        await new Promise((done) => setTimeout(done, 0));
+      }
+    });
+    await expect.poll(async () => (await places(page)).active, SETTLE).toBe("paper");
     expect(errors).toEqual([]);
     await page.context().close();
   }, 120_000);
