@@ -106,7 +106,7 @@ async function desk(browser) {
   assert.equal(initialDevices, 500);
   async function cycle() {
     const click = (selector) => page.locator(selector).filter({ visible: true }).first().click();
-    const panel = page.locator('[data-left-panel="stencil"]');
+    const panel = page.locator('.icon-rail [data-left-panel="stencil"]');
     if (await panel.getAttribute("aria-pressed") !== "true") await panel.click();
     await click('.tile[data-block-id]');
     const plan = page.locator("[data-viewport]");

@@ -40,7 +40,7 @@ export const DRAWING_LIST_CHECKS = [
     control: "Every page in the note picker (Insert page)",
     expected: "each picked page prints its number in the note, never the {sheet:…} code",
     run: async (page) => {
-      await page.click('[data-left-panel="notes"]');
+      await page.click('.icon-rail [data-left-panel="notes"]');
       await wait(page, 400);
       const text = page.locator("[data-nl-text]").first();
       await text.click();

@@ -81,7 +81,7 @@ async function everyLayout(bench, check) {
     await page.keyboard.press("Escape");
     await sleep(250);
   };
-  const panel = async (name) => { await page.locator(`[data-left-panel="${name}"]`).click(); await sleep(700); };
+  const panel = async (name) => { await page.locator(`[data-left-panel="${name}"]`).first().evaluate((el) => el.click()); await sleep(700); };
   const shut = async () => { await page.evaluate(() => document.querySelector(".left-pane:not([hidden]) [data-left-close], .find-panel [data-left-close], [data-find-close]")?.click()); await sleep(700); };
   const wrong = { pair: [], again: [], glide: [], go: [], clear: [], word: [], mark: [], panel: [], load: [], zoom: [] };
   let glides = 0, pairs = 0, gone = 0, panels = 0;

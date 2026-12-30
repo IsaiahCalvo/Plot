@@ -456,7 +456,7 @@ async function auditViewport(browser, viewport) {
     viewport: viewport.name,
     phase: phaseSheet,
     control: "Stencil",
-    selector: phone ? '[data-phone-stop="stencil"]' : '[data-left-panel="stencil"]',
+    selector: phone ? '[data-phone-stop="stencil"]' : '.icon-rail [data-left-panel="stencil"]',
     expect: () => surfaceOnScreen(page, "[data-stencil]"),
   });
 
@@ -496,7 +496,7 @@ async function auditViewport(browser, viewport) {
       viewport: viewport.name,
       phase: phaseSheet,
       control: "Stencil · Close",
-      selector: phone ? '[data-phone-stop="stencil"]' : '[data-left-panel="stencil"]',
+      selector: phone ? '[data-phone-stop="stencil"]' : '.icon-rail [data-left-panel="stencil"]',
       expect: async () => {
         const shut = await stencilShut();
         return { ok: shut, note: shut ? "Stencil closed" : "still open" };

@@ -27,7 +27,7 @@ function escapeAttr(value: string): string {
 
 const STOPS: readonly { name: PhoneStop; label: string; glyph: IconName }[] = [
   { name: "sheets", label: "Pages", glyph: "sheet" },
-  { name: "stencil", label: "Template", glyph: "block" },
+  { name: "stencil", label: "Blocks", glyph: "block" },
   { name: "tools", label: "Tools", glyph: "pen" },
   { name: "layers", label: "Layers", glyph: "layers" },
   { name: "file", label: "File", glyph: "file" },

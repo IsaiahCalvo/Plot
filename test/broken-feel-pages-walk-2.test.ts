@@ -177,7 +177,7 @@ describe("keys on the pages Plot draws, in the browser (2)", () => {
     const page = await open();
     await openSheet(page, "B1");
     await drawRectangles(page, [-260, 0, 200]);
-    await page.locator('[data-left-panel="markups"]').click();
+    await page.locator('[data-left-panel="markups"]').first().evaluate((el) => (el as HTMLElement).click());
     // The list is grouped by kind, as in Survey, so the three drawn here are the first Rectangles.
     const row = (n: number) => page.locator(".ml-group", { has: page.locator("[data-markup-fold]", { hasText: /^Rectangles/ }) }).locator(".ml-row").nth(n);
     const pressed = (): Promise<string> => page.evaluate(() => [...document.querySelectorAll("[data-left-panel-host] .ml-row")].map((el) => (el.getAttribute("aria-pressed") === "true" ? "1" : "0")).join(""));
@@ -593,7 +593,7 @@ describe("keys on the pages Plot draws, in the browser (2)", () => {
   it("in the Notes panel: the Undo button names a typed note's step, and Ctrl+Z or Add pressed on a panel button keeps the keys there", async () => {
     const page = await open();
     await openSheet(page, "B1");
-    await page.click('[data-left-panel="notes"]');
+    await page.click('.icon-rail [data-left-panel="notes"]');
     const button = (words: string) => page.locator("[data-left-pane=notes] button:visible").filter({ hasText: new RegExp(`^${words}$`) }).first();
     const undoWords = (): Promise<string | null> => page.evaluate(() => document.querySelector(".strip-btn[data-history=undo]")!.getAttribute("aria-label"));
     const active = (): Promise<string> => page.evaluate(() => (document.activeElement as HTMLElement | null)?.textContent?.trim() || document.activeElement?.tagName || "none");
@@ -620,7 +620,7 @@ describe("keys on the pages Plot draws, in the browser (2)", () => {
   it("in the Closets panel, Enter in a name, an arrow on a list and Ctrl+Z there leave the keys in the field", async () => {
     const page = await open();
     await openSheet(page, "B1");
-    await page.click('[data-left-panel="closets"]');
+    await page.click('.icon-rail [data-left-panel="closets"]');
     const active = (): Promise<string> => page.evaluate(() => document.activeElement?.getAttribute("aria-label") ?? document.activeElement?.tagName ?? "none");
     // Enter saved the name and dropped the keys on the plan, where the next arrow nudged the pick.
     const name = page.locator('[data-left-pane=closets] input[aria-label="Closet name"]').nth(1);
@@ -805,7 +805,7 @@ describe("keys on the pages Plot draws, in the browser (2)", () => {
   }, 120_000);
   it("in a Typical, Ctrl+Z after Add part gives the keys back to Add part, and so does Ctrl+Y", async () => {
     const page = await open();
-    await page.locator('[data-left-panel="typicals"]').click();
+    await page.locator('[data-left-panel="typicals"]').first().evaluate((el) => (el as HTMLElement).click());
     const row = page.locator("[data-left-panel-host] .ty-row").first();
     await row.waitFor();
     await row.focus();

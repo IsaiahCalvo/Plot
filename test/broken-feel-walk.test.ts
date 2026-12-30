@@ -331,7 +331,7 @@ describe("nothing feels broken, in the browser", () => {
 
   it("a click on the plan takes the keys from a panel button, so Enter does not press it again", async () => {
     const page = await open();
-    await page.locator('[data-left-panel="stencil"]').click();
+    await page.locator('.icon-rail [data-left-panel="stencil"]').click();
     const add = page.locator(".left-panel button[data-block-new]:visible").first();
     await add.click();
     const dialogs = (): Promise<number> => page.evaluate(() => [...document.querySelectorAll<HTMLElement>("[role=dialog], .dialog")].filter((el) => el.getClientRects().length > 0).length);
@@ -450,7 +450,7 @@ describe("nothing feels broken, in the browser", () => {
     await page.waitForSelector(".device-mark.is-selected");
     const [from] = await picked();
     const all = (await seen(page)).devices;
-    await page.locator('[data-left-panel="stencil"]').click();
+    await page.locator('.icon-rail [data-left-panel="stencil"]').click();
     await page.locator(".left-panel [data-block-id]:visible").first().click();
     const spot = await at(page, 0.5, 0.12);
     await page.mouse.move(spot.x, spot.y, { steps: 4 });

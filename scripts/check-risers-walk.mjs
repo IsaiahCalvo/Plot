@@ -206,7 +206,7 @@ await wait();
   const after = await paints();
   const open = await page.locator("[data-closets-pane]").isVisible().catch(() => false);
   report("a backbone double-click slides the Closets pane in, no full paint", open && (after.full ?? 0) === (before.full ?? 0), `full ${before.full ?? 0} -> ${after.full ?? 0}`);
-  await page.click('[data-left-panel="closets"]');
+  await page.click('.icon-rail [data-left-panel="closets"]');
   await wait(600);
   await page.keyboard.press("Escape");
 }

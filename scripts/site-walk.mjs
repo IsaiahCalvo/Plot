@@ -71,7 +71,7 @@ report("draw a home run", after === before + 1, `${before} -> ${after} Pathways`
 await shot(page, "03-home-run");
 
 // 4. Open Typical A1 from the Typicals pane, then its detail Sheet.
-await page.locator('[data-left-panel="typicals"]').first().click();
+await page.locator('[data-left-panel="typicals"]').first().evaluate((el) => el.click());
 await page.waitForTimeout(500);
 const row = page.locator('[data-ty-open]:has-text("A1")').first();
 const hasTyp = (await row.count()) > 0;

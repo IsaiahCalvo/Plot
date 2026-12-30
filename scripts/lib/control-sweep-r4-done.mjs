@@ -101,7 +101,7 @@ export const DONE_CHECKS = [
       const c = await enterPlan(page);
       await selectTool(page);
       const before = (await savedJob(page)).devices.length;
-      await page.click('[data-left-panel="stencil"]');
+      await page.click('.icon-rail [data-left-panel="stencil"]');
       await wait(page, 400);
       await page.locator("[data-stencil] .tile[data-block-id]:visible").first().click();
       await wait(page, 300);

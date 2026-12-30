@@ -411,7 +411,7 @@ describe("the phone", () => {
   it("has five permanent stops and none of them is More", () => {
     resetChromeState();
     const html = renderPhoneBottomBarHtml();
-    for (const label of ["Pages", "Template", "Tools", "Layers", "File"]) {
+    for (const label of ["Pages", "Blocks", "Tools", "Layers", "File"]) {
       expect(html, label).toContain(`>${label}</span>`);
     }
     expect(html).not.toContain("More</span>");

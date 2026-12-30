@@ -24,7 +24,7 @@ async function drawHomeRun(page) {
 
 /** The Cable Types table: A1's limit field hints 295, takes 500, refuses words. */
 export async function checkCableTable(ctx, page, file) {
-  await page.click('[data-left-panel="typicals"]');
+  await page.locator('[data-left-panel="typicals"]').first().evaluate((el) => el.click());
   await page.waitForTimeout(300);
   await page.click('[data-ty-fold="cables"] > summary');
   await page.waitForTimeout(300);
@@ -46,7 +46,7 @@ export async function checkCableTable(ctx, page, file) {
   await field.press("Enter");
   const back = await waitForJob(file, (j) => j.cableTypes?.find((t) => t.code === "A1")?.maxRunFt === undefined);
   ctx.report("cable-table-blank-follows-cable", back.cableTypes.find((t) => t.code === "A1")?.maxRunFt === undefined, {});
-  await page.click('[data-left-panel="typicals"]');
+  await page.locator('[data-left-panel="typicals"]').first().evaluate((el) => el.click());
   await page.waitForTimeout(200);
 }
 
