@@ -189,3 +189,40 @@ it("keeps what the first crew sent when a second crew with the same job sends it
   await read(from(undefined, [answer("a", "Cable in", "N"), answer("c", "Tested?", "N")], { notes: "Crew one\nCrew two", answers: { a: "N", c: "N" } }), "--accept", "all");
   expect(now().description).toBe("Checklist: Cable in: N; Tested? N");
 }, 120_000);
+
+it("a floor copied in Plot: what the field did to each copy reaches that copy, by Plot's own id for it", async () => {
+  await ok("job", "new", "Copies", "--name", "Copies");
+  await ok("device", "add", "Copies", "--sheet", "B01", "--block", "block-c", "--at", "5,5");
+  // One a walk brought: it has the walk's shared id, which its copy keeps.
+  const plt = path.join(root, "Copies", "Copies.plt");
+  const saved = JSON.parse(readFileSync(plt, "utf8"));
+  saved.devices[0].suiteId = "walk-1";
+  writeFileSync(plt, JSON.stringify(saved));
+  await ok("sheet", "duplicate", "Copies", "B01", "--floor", "2", "--title", "Floor 2");
+  await ok("job", "export-kvjob", "Copies");
+  const pkg = JSON.parse(strFromU8(unzipSync(new Uint8Array(readFileSync(path.join(root, "Copies", "Copies.kvjob"))))["package.json"]!));
+  const [first, copy] = pkg.items;
+  expect(copy.suiteId).toBe(first.suiteId);
+  expect(copy.source.nativeId).not.toBe(first.source.nativeId);
+  const read = async (back: object, ...rest: string[]) => {
+    const file = path.join(root, "copies-back.kvjob");
+    const photos = Object.fromEntries(["one", "two", "lost"].map((name) => [`media/${name}.jpg`, new Uint8Array([1, 2, 3])]));
+    writeFileSync(file, zipSync({ ...photos, "package.json": strToU8(JSON.stringify({ ...pkg, sourceApp: "survey", items: [], annotations: [], ...back })) }));
+    return ok("job", "field-changes", "Copies", file, ...rest);
+  };
+  const said = (item: any, notes: string, mediaId: string) => ({ suiteId: item.suiteId, pageId: item.pageId, source: item.source, copy: true, notes, mediaIds: [mediaId], was: { notes: "", answers: {} } });
+  const photo = (mediaId: string) => ({ mediaId, suiteId: first.suiteId, kind: "photo", file: `media/${mediaId}.jpg`, mimeType: "image/jpeg" });
+  const lost = { ...first, pageId: copy.pageId, source: { app: "plot", nativeId: "gone-from-the-job" } };
+  const back = { items: [said(copy, "Crew upstairs", "two"), said(first, "Crew down", "one"), said(lost, "Nobody", "lost")], media: ["one", "two", "lost"].map(photo) };
+  expect(JSON.stringify((await read(back)).notes)).toContain("is not in this job now, so its field changes are left out.");
+  await read(back, "--accept", "all");
+  const device = (item: any) => doc("Copies").devices.find((one: any) => one.id === item.source.nativeId);
+  expect([device(first).description, device(copy).description]).toEqual([expect.stringContaining("Crew down"), expect.stringContaining("Crew upstairs")]);
+  expect([first, copy].map((item) => device(item).jobAttachments.map((one: any) => one.mediaId))).toEqual([["one"], ["two"]]);
+  // Taken once, the same photos are not offered again.
+  expect((await read(back)).suggestions.filter((one: any) => one.kind === "photos")).toEqual([]);
+  // Only the copy the field deleted goes.
+  await read({ removed: [{ suiteId: copy.suiteId, tag: copy.tag, pageId: copy.pageId, nativeId: copy.source.nativeId }] }, "--accept", "all");
+  expect(device(copy)).toBeUndefined();
+  expect(device(first)).toBeDefined();
+}, 120_000);
