@@ -4,6 +4,7 @@ import { isGeneratedPage } from "./document/page-sources.ts";
 import { placePicture } from "./sheet/picture-ui.ts";
 import "./shell/key-custom.ts";
 import { installViewCard } from "./shell/view-card.ts";
+import { watchLightMenu } from "./shell/menu-away.ts";
 import { installViewLooks } from "./shell/view-looks.ts";
 import { marksHidden } from "./shell/view-store.ts";
 import "./shell/list-card.ts";
@@ -4002,7 +4003,7 @@ function openAccountMenu(fromKeys: boolean): void {
   setAccountMenu(true);
   holder.classList.add("is-open");
   holder.querySelector("[data-home-profile-chip]")?.setAttribute("aria-expanded", "true");
-  holder.insertAdjacentHTML("beforeend", `<div class="home-profile-scrim" data-home-profile-scrim aria-hidden="true"></div>${accountMenuHtml(suiteState(), plotBuild())}`);
+  holder.insertAdjacentHTML("beforeend", accountMenuHtml(suiteState(), plotBuild()));
   if (fromKeys) accountRows()[0]?.focus();
 }
 
@@ -4013,7 +4014,6 @@ function closeAccountMenu(refocus: boolean): void {
   holder.classList.remove("is-open");
   const chip = holder.querySelector<HTMLElement>("[data-home-profile-chip]");
   chip?.setAttribute("aria-expanded", "false");
-  holder.querySelector("[data-home-profile-scrim]")?.remove();
   const menu = accountMenuEl();
   if (menu) {
     menu.classList.add("is-leaving");
@@ -4034,6 +4034,13 @@ function paintAccountMenu(confirm: boolean): void {
   (confirm ? accountMenuEl()?.querySelector<HTMLElement>("[data-home-signout-cancel]") : accountMenuEl()?.querySelector<HTMLElement>("[data-home-signout]"))?.focus({ preventScroll: true });
 }
 
+watchLightMenu({
+  isOpen: () => Boolean(accountMenuEl()),
+  holds: (target) => Boolean(target.closest("[data-home-profile]")),
+  close: () => closeAccountMenu(false),
+  anyPress: true,
+});
+
 function bindAccountMenu(layout: HTMLElement | Document, within = ""): void {
   layout.addEventListener("click", (event) => {
     const target = event.target instanceof Element ? event.target : null;
@@ -4041,10 +4048,6 @@ function bindAccountMenu(layout: HTMLElement | Document, within = ""): void {
     if (target.closest("[data-home-profile-chip]")) {
       if (accountMenuEl()) closeAccountMenu(false);
       else openAccountMenu((event as MouseEvent).detail === 0);
-    } else if (target.closest("[data-home-profile-scrim]")) {
-      event.preventDefault();
-      event.stopPropagation();
-      closeAccountMenu(false);
     } else if (target.closest("[data-home-signout]")) {
       paintAccountMenu(true);
     } else if (target.closest("[data-home-signout-cancel]")) {

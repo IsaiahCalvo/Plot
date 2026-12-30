@@ -1,3 +1,4 @@
+import { watchLightMenu } from "./menu-away.ts";
 import { HATCH_PATTERNS, hatchSegments, paperFactor } from "../document/hatch.ts";
 import { floatBeside } from "./float.ts";
 
@@ -114,3 +115,9 @@ export function openFillTypeMenu(anchor: HTMLElement, now: string, onPick: (valu
   open = { root, close };
   (options.find((o) => o.getAttribute("aria-selected") === "true") ?? options[0])?.focus();
 }
+
+watchLightMenu({
+  isOpen: () => open !== null,
+  holds: (target) => Boolean(open?.root.contains(target)),
+  close: () => open?.close(),
+});

@@ -1,3 +1,4 @@
+import { watchLightMenu } from "./menu-away.ts";
 import { saveMicrosoftLabel } from "./onedrive-modal.ts";
 import { icon, type IconName } from "./icons.ts";
 import { tipAttrs } from "./tooltip.ts";
@@ -141,6 +142,7 @@ export function installHeadMenus(actions: HeadActions): void {
   if (typeof document === "undefined" || marks.__plotHeadMenus) return;
   marks.__plotHeadMenus = true;
   canCad = actions.canExportCad;
+  watchLightMenu({ isOpen: () => open !== null, holds: (target) => Boolean(target.closest("[data-head-pop], [data-head-menu]")), close: () => void closeHeadMenu() });
   document.addEventListener("click", (event) => {
     const from = event.target instanceof Element ? event.target : null;
     if (!from) return;

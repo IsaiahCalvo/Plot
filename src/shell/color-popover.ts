@@ -1,3 +1,4 @@
+import { watchLightMenu } from "./menu-away.ts";
 import "../styles/fill-style.css";
 import "../styles/color-picker.css";
 import { normalizeHex, parseHexAlpha } from "../document/fill-style.ts";
@@ -354,3 +355,9 @@ export function openColorPopover(pick: ColorPick): void {
   open = { root, close };
   (root.querySelector<HTMLElement>('.sw[aria-checked="true"], .cp-none[aria-pressed="true"]') ?? root.querySelector<HTMLElement>(".sw"))?.focus();
 }
+
+watchLightMenu({
+  isOpen: () => open !== null,
+  holds: (target) => Boolean(open?.root.contains(target)),
+  close: () => open?.close(),
+});

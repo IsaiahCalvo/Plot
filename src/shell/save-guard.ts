@@ -10,6 +10,7 @@
  * a stuck write keeps retrying while the page stays open, nothing is dropped
  * without his say.
  */
+import { watchLightMenu } from "./menu-away.ts";
 import "../styles/save-guard.css";
 import { moveMarks } from "./home-marks.ts";
 import { parsePlotValue, type PlotDocument } from "../document/model.ts";
@@ -717,6 +718,14 @@ export function configureSaveGuard(next: Deps): void {
   window.addEventListener("online", () => {
     paintSaveState();
     retryNow();
+  });
+  watchLightMenu({
+    isOpen: saveDetailsShown,
+    holds: (target) => Boolean(target.closest(".save-details, [data-save-chip]")),
+    close: () => {
+      setSaveDetailsOpen(false);
+      paintSaveState();
+    },
   });
   document.addEventListener("click", (event) => {
     const target = event.target instanceof Element ? event.target : null;
