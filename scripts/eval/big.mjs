@@ -61,9 +61,11 @@ export async function big(bench, check) {
   await page.keyboard.press("Escape");
   await check("Very big job", "Dragging one", () => stop(async () => { await m.move(x, y); await m.down(); for (let i = 1; i <= 12; i += 1) { await m.move(x + i * 5, y + i * 2); await sleep(30); } }, 100, 0));
   await check("Very big job", "Letting go of it", () => stop(() => m.up(), 200));
+  await check("Very big job", "The seconds after it, while Plot catches up", () => stop(() => sleep(0), 200, 3500));
   await check("Very big job", "Undo", () => stop(() => page.keyboard.press("Control+z"), 200));
   await page.keyboard.press("Escape");
   await check("Very big job", "Turning a page", () => stop(() => page.keyboard.press("PageDown"), 200));
+  await check("Very big job", "The seconds after it", () => stop(() => sleep(0), 200, 3500));
   await check("Very big job", "The list of Schedules, the first time", () => stop(() => list.click(), 400, 2500));
   await list.click();
   await sleep(600);

@@ -123,6 +123,50 @@ export async function plan(bench, check) {
     const same = (a, b) => ["xIn", "yIn", "widthIn", "heightIn"].every((k) => Math.abs(a[k] - b[k]) < 0.01);
     return share(3, [now.source.fileName !== "Issue 2.pdf" && "the new issue did not go in", !same(now.placement, turned.placement) && "it lies another way than the plan it replaced", !near(stood, await drawn(page)) && "the Devices moved"].filter(Boolean));
   });
+  // Each frame of a zoom into a picked Block: its frame hugs it, the rotate handle hangs by the frame, and the bar stays near.
+  await check("Plan", "Zooming in on a picked Block keeps its frame, handle and bar on it", async () => {
+    await go();
+    const at = await page.evaluate(() => {
+      const r = [...document.querySelectorAll("[data-desk] .device-mark[data-device-id]")].map((e) => e.getBoundingClientRect()).find((b) => b.width && b.x > 300 && b.right < 1000 && b.y > 250 && b.bottom < 700);
+      return r && [r.x + r.width / 2, r.y + r.height / 2];
+    });
+    if (!at) return { score: 0, note: "no Block to pick" };
+    await page.mouse.click(...at);
+    await sleep(400);
+    await page.evaluate(() => {
+      const seen = (globalThis.evalZoom = { all: 0, off: new Map() });
+      const wrong = (what, by) => seen.off.set(what, Math.max(seen.off.get(what) ?? 0, Math.round(by)));
+      const look = () => {
+        const [mark, frame, knob, strip] = [".device-mark.is-selected", ".kit-frame", ".handle-rotate", "[data-selection-bar]"].map((sel) => document.querySelector(sel)?.getBoundingClientRect());
+        if (mark && frame && knob && strip) {
+          seen.all += 1;
+          const pad = (frame.width - mark.width) / 2, arm = Math.min(Math.abs(knob.top - frame.bottom), Math.abs(frame.top - knob.bottom));
+          if (pad > 40) wrong("frame off the Block", pad);
+          if (arm > 60) wrong("rotate handle off the frame", arm);
+          const gap = Math.max(frame.top - strip.bottom, strip.top - frame.bottom, frame.left - strip.right, strip.left - frame.right);
+          if (gap > 90) wrong("bar off the frame", gap);
+        }
+        globalThis.evalZoomFrame = requestAnimationFrame(look);
+      };
+      look();
+    });
+    await page.mouse.move(...at);
+    await wheel(-240, 1);
+    for (let i = 0; i < 6; i += 1) { await sleep(280); await wheel(-240, 1); }
+    await sleep(700);
+    const { all, off } = await page.evaluate(() => { cancelAnimationFrame(globalThis.evalZoomFrame); return { all: globalThis.evalZoom.all, off: [...globalThis.evalZoom.off] }; });
+    if (!all) return { score: 0, note: "nothing to measure" };
+    return share(3, off.map(([what, by]) => `${what} by ${by} px`));
+  });
+  await check("Plan", "A picked Block that fills the view still has its bar, near the top", async () => {
+    for (let i = 0; i < 8; i += 1) { await wheel(-240, 1); await sleep(150); }
+    await sleep(900);
+    const bar = await page.evaluate(() => {
+      const b = document.querySelector("[data-selection-bar]"), r = b?.getBoundingClientRect(), v = document.querySelector("[data-desk]").getBoundingClientRect(), m = document.querySelector(".device-mark.is-selected")?.getBoundingClientRect();
+      return { shown: Boolean(b && !b.hidden && r.width), down: r ? Math.round(r.top - v.top) : 0, tall: m ? Math.round(m.height) : 0, view: Math.round(v.height) };
+    });
+    return share(2, [!bar.shown && "no bar", bar.shown && bar.down > 160 && `the bar is ${bar.down} px down`, bar.tall < bar.view && `the Block is only ${bar.tall} px tall`].filter(Boolean));
+  });
   await check("Plan", "No error in the console", () => share(1, w.errors));
   await w.shut();
 }

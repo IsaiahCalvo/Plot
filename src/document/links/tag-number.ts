@@ -1,3 +1,4 @@
+import { sectionsBarNotesPlace } from "../notes-place.ts";
 import { FLOOR_IN_TAG, floorTwo, parseFloor } from "../floor-label.ts";
 import { deviceById } from "../device-index.ts";
 import { placeholderOrder, replacePlaceholders } from "./label-placeholders.ts";
@@ -263,7 +264,7 @@ function buildWith(host: TagHost, pins: ReadonlyMap<string, number>): Map<string
 let plain = 0;
 let building = false;
 
-const partsOf = (host: TagHost): readonly unknown[] => [host.devices, host.typicals, host.cableRuns, host.stencil, host.sections, host.issues];
+const partsOf = (host: TagHost): readonly unknown[] => [host.devices, host.typicals, host.cableRuns, host.stencil, host.sections && sectionsBarNotesPlace(host.sections), host.issues];
 
 /** The last few jobs' numbers, shared by every schedule's watch: a schedule asks for every Device's tags in one pass. */
 const sharedNumbers = sharedAnswer((host: TagHost): Map<string, number> => {

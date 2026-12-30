@@ -1229,8 +1229,13 @@ function ampsWithSpeakerLines(host: SetScheduleHost): Set<string> {
  * schedule each read them in one layout pass. Only EDC's work pulls cable: an
  * existing or demolished Device has none on the schedule (device-status.ts).
  */
-const sharedRuns = sharedAnswer((host: SetScheduleHost): CableRun[] => {
-  const runs = host.devices.filter(isWork).flatMap((device) => runsOfDevice(host, device));
+const sharedRuns = sharedAnswer<SetScheduleHost, CableRun[]>(function* (host) {
+  const runs: CableRun[] = [];
+  for (const device of host.devices) {
+    if (!isWork(device)) continue;
+    runs.push(...runsOfDevice(host, device));
+    yield;
+  }
   const links = loopLinks(host);
   const chains = deviceChains(host).links;
   const later = loopRunNumbers(host);
@@ -1337,6 +1342,9 @@ function ownSupplyRun(host: SetScheduleHost, run: CableRun, dataCode: string): C
 export function cableRunsOf(host: SetScheduleHost): CableRun[] {
   return [...sharedRuns(host)];
 }
+
+/** Work the runs out ahead, a turn at a time. True while there are more to do. */
+export const warmCableRuns = (host: SetScheduleHost, more: () => boolean): boolean => sharedRuns.warm(host, more);
 
 const COLUMNS: readonly SetColumn[] = [
   // Names, codes and numbers centered; types, terminations and the pathway left (guide schedule-enclosure.md, alignment; UI audit 3).

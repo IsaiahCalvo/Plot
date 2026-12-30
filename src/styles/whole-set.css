@@ -157,6 +157,11 @@
   color: var(--accent);
 }
 
+/* Its name lies on the ground: the press takes the ground's own step, in dark too. */
+.ws-label {
+  --press-fill: var(--pressed-ground);
+}
+
 /* A draft, out of the set (slice 19): the board fades it and gives it a dashed
    edge, so the whole set shows at a glance which pages Issue leaves out. */
 .ws-page.is-live.is-draft .ws-paper {

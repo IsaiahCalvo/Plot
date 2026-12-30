@@ -6,7 +6,7 @@ import type { Device } from "../device.ts";
 import { accessDoors, accessSchedule } from "./access.ts";
 import { avRowDevices, avSchedule } from "./av.ts";
 import { bomDevices, bomSchedule } from "./bom.ts";
-import { cableRunsOf, cableSchedule } from "./cable.ts";
+import { cableRunsOf, cableSchedule, warmCableRuns } from "./cable.ts";
 import { cameraDevices, cameraSchedule } from "./camera.ts";
 import { storageDevices, storageSchedule } from "./storage.ts";
 import { clockSchedule, clockScheduleDevices } from "./clock.ts";
@@ -18,7 +18,10 @@ import type { SetScheduleHost, SetTable } from "./table.ts";
 import { demoDevices, demoSchedule, withStatusRows } from "./demo.ts";
 import { isRemoved } from "../device-status.ts";
 import { deviceHome, type HomeHost } from "../closet-homes.ts";
-import { countedShapes, jobKey, sameJob } from "../job-key.ts";
+import { wallFieldPlan } from "../wall-fields/columns.ts";
+import type { WallFieldHost } from "../wall-fields/closets.ts";
+import { jobKey, sameJob } from "../job-key.ts";
+import { sameButNotesPlace } from "../notes-place.ts";
 import { movedTagNumbers } from "../links/tag-number.ts";
 import { askReadsLater, noteReads, sameReads, watchDeviceReads, type DeviceReads } from "./device-reads.ts";
 
@@ -115,27 +118,6 @@ function offRiser(overrides: unknown): unknown {
  * marks that are ink only (countedShapes), is that one.
  */
 const sheetStands = new Map<string, { sheet: object; stand: object }>();
-const NOTES_PLACE = new Set(["xIn", "yIn", "placed"]);
-
-function sameButNotesPlace(a: Record<string, unknown>, b: Record<string, unknown>): boolean {
-  const names = Object.keys(a);
-  if (names.length !== Object.keys(b).length) return false;
-  for (const name of names) {
-    if (a[name] === b[name]) continue;
-    if (name === "shapes" && Array.isArray(a[name]) && Array.isArray(b[name])) {
-      // A line or a pen stroke is no part of any schedule.
-      if (sameJob(countedShapes(a[name]), countedShapes(b[name]))) continue;
-      return false;
-    }
-    if (name !== "notes") return false;
-    const was = a[name] as Record<string, unknown> | null;
-    const now = b[name] as Record<string, unknown> | null;
-    if (!was || !now || typeof was !== "object" || typeof now !== "object") return false;
-    const parts = Object.keys(was);
-    if (parts.length !== Object.keys(now).length || !parts.every((part) => NOTES_PLACE.has(part) || was[part] === now[part])) return false;
-  }
-  return true;
-}
 
 const sectionStands = new WeakMap<object, readonly unknown[]>();
 
@@ -227,8 +209,16 @@ const unwatched = new Map<SetScheduleKind, SetTable>();
 const WARM_FIRST: readonly ((host: SetScheduleHost) => unknown)[] = [
   (host) => host.devices[0] && deviceHome(host as unknown as HomeHost, host.devices[0]),
   (host) => movedTagNumbers(host as unknown as Parameters<typeof movedTagNumbers>[0]),
-  cableRunsOf,
+  (host) => {
+    const till = performance.now() + WARM_TURN_MS;
+    return warmCableRuns(host, () => performance.now() < till) ? MORE : null;
+  },
+  (host) => wallFieldPlan(host as unknown as WallFieldHost),
 ];
+/** A step's answer when it has more to do in turns to come. */
+const MORE = Symbol("more");
+/** The longest a step that can stop part way holds the page. */
+const WARM_TURN_MS = 30;
 let warmed: { key: readonly unknown[]; step: number } | null = null;
 
 /**
@@ -242,8 +232,7 @@ export function warmNextSetSchedule(host: SetScheduleHost): boolean {
   if (!warmed || !sameJob(warmed.key, key)) warmed = { key, step: 0 };
   const step = WARM_FIRST[warmed.step];
   if (step) {
-    warmed.step += 1;
-    step(host);
+    if (step(host) !== MORE) warmed.step += 1;
     return true;
   }
   const known = tables && sameJob(tables.key, key) ? tables.byKind : null;

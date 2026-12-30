@@ -1,5 +1,6 @@
 import { frontOf } from "../document/front-matter.ts";
 import type { PlotDocument } from "../document/model.ts";
+import { sameButNotesPlaces } from "../document/notes-place.ts";
 import type { Sheet } from "../document/sheet.ts";
 import { scaleHint, titleBlockScaleLabel } from "../document/sheet.ts";
 import { sheetFloorLabel } from "../document/floor-label.ts";
@@ -213,11 +214,24 @@ let lastFor: PlotDocument | null = null;
 /** What changes when he only looks: nothing the closet steps read. */
 const LOOK_KEYS: ReadonlySet<string> = new Set(["selection", "lastOpenSheetId", "scheduleView", "viewportViews"]);
 
+/** The same Devices, but for where the desk set their tags (`tagKept`): written on each Device at the first look at its Page. */
+function sameButTagSpots(a: PlotDocument["devices"], b: PlotDocument["devices"]): boolean {
+  if (a === b) return true;
+  return a.length === b.length && a.every((was, at) => {
+    const now = b[at]!;
+    if (was === now) return true;
+    const one = was as unknown as Record<string, unknown>;
+    const two = now as unknown as Record<string, unknown>;
+    return [...new Set([...Object.keys(one), ...Object.keys(two)])].every((name) => name === "tagKept" || one[name] === two[name]);
+  });
+}
+
 /** Every field of the job is the same object but the ones that only say what is picked or open. */
 function sameJobBut(a: PlotDocument, b: PlotDocument): boolean {
   const one = a as unknown as Record<string, unknown>;
   const two = b as unknown as Record<string, unknown>;
-  for (const key of new Set([...Object.keys(one), ...Object.keys(two)])) if (!LOOK_KEYS.has(key) && key !== "project" && one[key] !== two[key]) return false;
+  for (const key of new Set([...Object.keys(one), ...Object.keys(two)])) if (!LOOK_KEYS.has(key) && key !== "project" && key !== "sections" && key !== "devices" && one[key] !== two[key]) return false;
+  if (!sameButNotesPlaces(a.sections, b.sections) || !sameButTagSpots(a.devices, b.devices)) return false;
   // The save stamps the Project's time; nothing else of it may differ.
   const was = a.project as unknown as Record<string, unknown>;
   const now = b.project as unknown as Record<string, unknown>;

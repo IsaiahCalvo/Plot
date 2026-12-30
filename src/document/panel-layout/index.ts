@@ -1,10 +1,11 @@
-import { plainJob } from "../set-schedules/device-reads.ts";
+import { jobKey, sameJob } from "../job-key.ts";
+import { sectionsBarNotesPlace } from "../notes-place.ts";
+import { plainJob, sharedOverItems } from "../set-schedules/device-reads.ts";
 import { busRouteOrder } from "./bus-route.ts";
 import { CHAIN_REACH_FT, hubGroupsByPlace } from "./hub-groups.ts";
 import { planScaleOf } from "../pathways.ts";
 import { estimateFeet } from "../set-schedules/route-estimate.ts";
 import { deviceField, type Device } from "../device.ts";
-import { placeFreeOverrides } from "../overrides.ts";
 import { homeClosetOf, ownClosetOf } from "../links/closets.ts";
 import { setDoorLandingCloset } from "../closet-homes.ts";
 import { tiesFireAlarm } from "../fire-alarm-tie.ts";
@@ -163,12 +164,47 @@ function addedToExisting(panel: JobPanel, doors: readonly JobDoor[], models: rea
   return models.flatMap((model) => boardByModel(family, model) ?? []);
 }
 
-let cache: { key: readonly unknown[]; job: PanelJob } | null = null;
+/** The job beside its Devices and Typicals: a setting left out of a list written by hand kept the old layout. */
+function layoutRest(host: PanelHost): unknown[] {
+  const key = jobKey(host);
+  for (const name of ["devices", "typicals"] as const) {
+    const at = key.indexOf(name);
+    if (at >= 0 && key[at + 1] === host[name]) key.splice(at, 2);
+  }
+  const pages = key.indexOf("sections");
+  if (pages >= 0 && key[pages + 1] === host.sections) key[pages + 1] = sectionsBarNotesPlace(host.sections);
+  return key;
+}
+
+/** The layout as plain data: its findings ready but for the circuit checks (`panelJob`). */
+type PanelParts = Omit<PanelJob, "findings"> & { readonly said: readonly PanelFinding[] };
+let cache: { key: readonly unknown[]; parts: PanelParts } | null = null;
+const sharedParts = sharedOverItems(panelParts, layoutRest);
+const jobs = new WeakMap<PanelParts, PanelJob>();
 
 export function panelJob(watched: PanelHost): PanelJob {
   const host = plainJob(watched);
-  const key = [host.devices, host.typicals, host.sections, host.stencil, host.cableRuns, host.equipment, placeFreeOverrides(host.overrides), (host as { issues?: unknown }).issues, (host as { closets?: unknown }).closets, (host as { closetFloorRules?: unknown }).closetFloorRules];
-  const kept = () => (cache && cache.key.every((item, index) => item === key[index]) ? cache.job : null);
+  const parts = sharedParts(host);
+  let job = jobs.get(parts);
+  if (!job) {
+    const { said, ...rest } = parts;
+    let findings: readonly PanelFinding[] | null = null;
+    job = {
+      ...rest,
+      // The circuit checks are the slow part, and only Issue and the right panel read them:
+      // run them on first read, so a plain edit that only re-titles the H Sheets stays fast.
+      get findings() {
+        return (findings ??= [...said, ...rest.builds.flatMap((build) => checkPanel(build, rest.builds).map((finding) => ({ ...finding, panelId: build.panel.device.id })))]);
+      },
+    };
+    jobs.set(parts, job);
+  }
+  return job;
+}
+
+function panelParts(host: PanelHost): PanelParts {
+  const key = [host.devices, host.typicals, ...layoutRest(host)];
+  const kept = () => (cache && sameJob(cache.key, key) ? cache.parts : null);
   const known = kept();
   if (known) return known;
   // The job's closets first: working them out can ask for this very panel job on the way.
@@ -393,8 +429,6 @@ export function panelJob(watched: PanelHost): PanelJob {
     if (!door.panelText || !door.landedOnId || !panel || panel.device.id !== door.landedOnId || panel.tag.toLowerCase() === door.panelText.toLowerCase().split("/").pop()!.trim()) return [];
     return [{ panel: panel.tag, panelId: panel.device.id, door: door.name, kind: "landing", text: `Two panels: ${door.lead.name}'s Panel field says ${door.panelText}, but its cable lands on ${panel.tag}. Plot uses ${panel.tag}. Fix the field or land the cable again.` }];
   });
-  // The circuit checks are the slow part, and only Issue and the right panel read them:
-  // run them on first read, so a plain edit that only re-titles the H Sheets stays fast.
   // A wireless lock with no gateway reaches no panel: say so.
   const alone: PanelFinding[] = locks
     .filter((door) => !paired.has(door.id))
@@ -420,8 +454,7 @@ export function panelJob(watched: PanelHost): PanelJob {
     const boards = extra.length === 1 ? `an ${AMAG_OC48.model} board` : `${extra.length} ${AMAG_OC48.model} boards`;
     return [{ panel: build.panel.tag, panelId: build.panel.device.id, deviceId: build.panel.device.id, kind: "boards" as const, text: `Floor relays bought twice: you added ${boards} to ${build.panel.tag}, and Plot now buys the AMAG M2150-ELEV elevator controller (${cabs.join(", ")}) for the cabs' floor relays. If ${extra.length === 1 ? "it was" : "they were"} for the cabs, clear ${extra.length === 1 ? "it" : "them"}: plot override clear <job> ${panelAddedKey(build.panel.device.id)}` }];
   });
-  let findings: readonly PanelFinding[] | null = null;
-  const job: PanelJob = {
+  const parts: PanelParts = {
     builds,
     types,
     doors,
@@ -431,13 +464,10 @@ export function panelJob(watched: PanelHost): PanelJob {
       const gateway = paired.get(door.id);
       return gateway && ownControllers.includes(gateway) ? [{ door, gateway }] : [];
     }),
-    get findings() {
-      findings ??= [...lost, ...noPanel, ...alone, ...split, ...lonely, ...unknownModels, ...idle, ...torn, ...away, ...mixed, ...twice, ...builds.flatMap((build) => checkPanel(build, builds).map((finding) => ({ ...finding, panelId: build.panel.device.id })))];
-      return findings;
-    },
+    said: [...lost, ...noPanel, ...alone, ...split, ...lonely, ...unknownModels, ...idle, ...torn, ...away, ...mixed, ...twice],
   };
-  cache = { key, job };
-  return job;
+  cache = { key, parts };
+  return parts;
 }
 
 /** A panel whose doors take no fire alarm tie-in says so on its page (KAL-699 gap 17). */

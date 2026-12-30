@@ -38,6 +38,12 @@ function put(group: SVGGElement, above: boolean): void {
   else group.removeAttribute("transform");
 }
 
+/** The kit was drawn again in the middle of a zoom: the handle stays on the side it hung on. */
+export function keepTurnSide(desk: Element): void {
+  const group = desk.querySelector<SVGGElement>(".kit-rotate[data-flip]");
+  if (group) put(group, place.above);
+}
+
 /** Run after each paint, camera move and pick change. */
 export function placeTurnHandle(desk: Element): void {
   const group = desk.querySelector<SVGGElement>(".kit-rotate[data-flip]");

@@ -77,6 +77,25 @@
 }
 
 /* --------------------------------------------------------------------------
+   2c. The grey step follows what a button lies on (SUITE-RULES.md, "ground-hover"):
+       --fill is one grey off the ground in light, too close to see, and
+       --pressed is the ground itself in dark. So a strip that lies on the
+       ground, and a card that lies on --fill, hand their buttons the next step.
+   -------------------------------------------------------------------------- */
+#app :is(.home-head-actions, .home-count-tools, .home-bulk-bar) :is(.p-btn, .home-count-btn),
+.dialog-backdrop .dialog > :is(.dialog-actions, .dialog-foot):last-child button,
+.dialog-backdrop .dialog > form:last-child > :is(.dialog-actions, .dialog-foot):last-child button,
+[data-settings-window] .settings-panes .settings-btn {
+  --fill: var(--hover-ground);
+  --pressed: var(--pressed-ground);
+}
+
+.print-checks > .print-check button {
+  --fill: var(--fill-2);
+  --pressed: var(--pressed-2);
+}
+
+/* --------------------------------------------------------------------------
    3. Coloured buttons: rest, hover, pressed of their own. Never the grey ones.
    -------------------------------------------------------------------------- */
 .p-btn.is-primary,

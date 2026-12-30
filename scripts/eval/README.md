@@ -22,7 +22,8 @@ CHROME=<chromium> SITE=dist-site node scripts/eval/run.mjs look speed # some of 
 | `odd` | Faults found by hand once: Back, half-typed words, a quick stroke, Undo in a hurry, a full disk, a part that won't load, a file late after a release, photos, memory |
 | `online` | Signed in, against a stand-in server (`server.mjs`): share, Undo after it, Send to Survey and Walkthru, access taken away, and a server that is slow, down or broken |
 | `much` | Too much: 200 files, names of 120 letters, 50 more pages, 14 open jobs. Nothing sticks out, lies on another word or reads "1 files"; Home answers at once |
-| `look` | Contrast, cut words, hover, press, cursor, sizes, places and motion, in light and dark, and Windows contrast themes still tell on from off |
+| `states` | Hover, press and cursor on one of each kind of button, in every window and menu, in light and dark; a press that slides off does nothing. A hover the eye can't tell from the ground counts as none. About 3 minutes |
+| `look` | Contrast, cut words, sizes, places and motion, in light and dark, and Windows contrast themes still tell on from off |
 | `narrow` | A narrow window: on Home every button in reach, every name with room to read; in a job the side panels, the search and the scale card clear of the tools |
 | `actions` | Every action the command search lists (about 260) is run: it works, its window fits, nothing is cut off, no words from the code, Escape shuts it |
 | `motion` | Every menu and window, frame by frame: its time, its curve, its slide, coming and going |

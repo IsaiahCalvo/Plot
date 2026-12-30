@@ -118,6 +118,18 @@ export function planPickElements(desk: Element): Element[] {
   return [...desk.querySelectorAll(".device-mark.is-selected, .shape-mark.is-selected, [data-shape-handles] > .handle-layer, [data-resize-layer] > *")];
 }
 
+/**
+ * The pick's own handles, one by one: the lines and wide invisible targets along a mark's edges are longer than any
+ * handle and are left out. The bar keeps off these alone when it has to lie inside a mark that fills the view.
+ */
+const HANDLE_MAX_PX = 48;
+export function pickHandleElements(desk: Element): Element[] {
+  return [...desk.querySelectorAll("[data-shape-handles] > .handle-layer *, [data-resize-layer] *, [data-resize-layer] > *")].filter((node) => {
+    const { width, height } = node.getBoundingClientRect();
+    return width > 0 && height > 0 && width <= HANDLE_MAX_PX && height <= HANDLE_MAX_PX;
+  });
+}
+
 /** A picked camera's or radio's turn handle, out along its view: the bar keeps off it, but sits by the mark. */
 export function turnHandleElements(desk: Element): Element[] {
   return [...desk.querySelectorAll("circle[data-cone-handle], circle[data-range-handle]")];
@@ -161,6 +173,19 @@ export function unobstructedBarSpot(
     consider(maxX);
   }
   return best;
+}
+
+/**
+ * Where the bar lies when the pick leaves no room beside it (a mark that fills the view, or a zoom into a picked
+ * one): inside the mark, near the top of what shows of it, off its handles and the desk's own chrome. The bar went
+ * away there, and every choice for the mark with it.
+ */
+export function insideBarSpot(marks: readonly Box[], view: Box, handles: readonly Box[], w: number, h: number, gap: number): { left: number; top: number } | null {
+  const shown = marks.map((r) => ({ left: Math.max(r.left, view.left), right: Math.min(r.right, view.right), top: Math.max(r.top, view.top), bottom: Math.min(r.bottom, view.bottom) }));
+  const area = (r: Box): number => Math.max(0, r.right - r.left) * Math.max(0, r.bottom - r.top);
+  // The biggest part on screen is the mark: its handles, and the pin in its middle, are among the boxes too.
+  const { left, right, top } = shown.reduce((a, b) => (area(b) > area(a) ? b : a));
+  return unobstructedBarSpot({ left: (left + right) / 2 - w / 2, top: top + 2 * gap }, view, handles, w, h, gap);
 }
 
 /** How far from the pick, in screen pixels, the bar may move to find clear paper. */

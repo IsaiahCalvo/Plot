@@ -902,6 +902,14 @@ function saveSoon(okPrefix: string): void {
         arm(0);
         return;
       }
+      // The pages in a turn of their own; the Next card and the rest that waited follow with the write (writeOpen).
+      if (pagesLate && state.document && !gestureLive && !pagesTurn) {
+        pagesTurn = true;
+        if (settleLatePages()) render();
+        arm(0);
+        return;
+      }
+      pagesTurn = false;
       fieldSaveTimer = undefined;
       void persistOpen(okPrefix);
     }, afterMs);
@@ -909,6 +917,8 @@ function saveSoon(okPrefix: string): void {
   arm(280);
 }
 let saveAskedAt = 0;
+/** The save on its way has had its turn for the late pages: it does not wait for them again. */
+let pagesTurn = false;
 /** When the pointer last moved or a key or button last went down. */
 let handAt = 0;
 /** When a button or key last went down or the wheel last turned. */
@@ -2126,7 +2136,11 @@ function openHomeMenu(menu: HTMLElement, at: { button?: HTMLElement; x?: number;
 /** One Home menu's own clicks and keys: a row picks and closes, the arrows, Home and End move, Escape and Tab close. */
 function bindHomeMenu(menu: HTMLElement): void {
   menu.addEventListener("click", (event) => {
-    if (!(event.target instanceof Element) || !event.target.closest("[role^='menuitem']")) return;
+    if (!(event.target instanceof Element) || !event.target.closest("[role^='menuitem']")) {
+      // A press let go beside its row cancels the click. The menu lies in its document's row, which would take the click, draw the list again and lose the menu.
+      event.stopPropagation();
+      return;
+    }
     // A row that can't work now keeps the menu up; the page says why (bindHomeExtras).
     if (event.target.closest('[aria-disabled="true"]')) return;
     closeHomeMenus();
@@ -2580,10 +2594,18 @@ function watchHomeDrag(): void {
     document.querySelector("[data-home-rail-drop]")?.remove();
     document.querySelectorAll(".is-drop-target, .is-dragging").forEach((node) => node.classList.remove("is-drop-target", "is-dragging"));
   };
+  // The drag names the row, never what in it was pressed.
+  let pressedMenu = false;
+  document.addEventListener("pointerdown", (event) => { pressedMenu = event.target instanceof Element && event.target.closest(".home-menu") !== null; }, true);
   document.addEventListener("dragstart", (event) => {
     if (state.document || !(event.target instanceof Element) || !event.dataTransfer) return;
     const row = event.target.closest<HTMLElement>("li.home-row[data-home-doc]");
     if (!row || isPhoneHome()) return;
+    // A row's menu lies inside it: a press on "Open" that moved a little picked the document up and shut the menu.
+    if (pressedMenu) {
+      event.preventDefault();
+      return;
+    }
     // In Select mode a press ticks a row; nothing drags (Survey's).
     if (homeExtras.selectMode) {
       event.preventDefault();

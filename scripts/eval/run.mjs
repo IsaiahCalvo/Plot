@@ -15,9 +15,10 @@ import { online } from "./online.mjs";
 import { plan } from "./plan.mjs";
 import { slow } from "./slow.mjs";
 import { speed } from "./speed.mjs";
+import { states } from "./states.mjs";
 import { drawing, filesIn, filesOut } from "./works.mjs";
 
-const AREAS = { "files-in": filesIn, "files-out": filesOut, drawing, plan, layouts, keys, windows, actions, odd, online, much, look, narrow, motion, slow, big, speed };
+const AREAS = { "files-in": filesIn, "files-out": filesOut, drawing, plan, layouts, keys, windows, actions, odd, online, much, look, states, narrow, motion, slow, big, speed };
 const wanted = process.argv.slice(2);
 const b = await bench(process.env.SITE ?? "dist-site");
 const rows = [];

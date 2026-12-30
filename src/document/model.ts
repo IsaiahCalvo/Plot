@@ -346,6 +346,7 @@ import { parseWalks, withWalk, type WalkRecord } from "./walk-record.ts";
 import { applyClosetAction, ClosetError, isClosetAction, prepareClosetLinkAction, riserInStep, type ClosetAction } from "./closet-actions.ts";
 import { withOwnerFurnishedDrops } from "./owner-furnish.ts";
 import { applyOverrideAction, isOverrideAction, OverrideError, parseOverrides, sameButPlaces, type OverrideAction, type Overrides } from "./overrides.ts";
+import { sameButNotesPlaces } from "./notes-place.ts";
 import { applyPanelHandAction, isPanelHandAction, PanelHandError, type PanelHandAction } from "./panel-layout/hand-actions.ts";
 import { closetNameIn } from "./closets.ts";
 import { panelBlock, panelNeeds, placePanelsOn } from "./panel-layout/place-panels.ts";
@@ -3137,11 +3138,11 @@ function samePagesFor(before: PlotDocument, after: PlotDocument): boolean {
 }
 
 /**
- * True when the step only moved a thing on its page (overrides.ts `isPlaceKey`), or changed what is on screen.
+ * True when the step only moved a thing on its page (overrides.ts `isPlaceKey`), a notes list too, or changed what is on screen.
  * No Sheet comes, goes or changes its name for that, so the steps that ask which Sheet carries which table rest.
  */
 function onlyPlacesMoved(before: PlotDocument, after: PlotDocument): boolean {
-  return sameExcept(before, after, "overrides", "selection", "lastOpenSheetId", "viewportViews", "scheduleView", "activity", "project") && sameExcept(before.project, after.project, "updatedAt") && sameButPlaces(before.overrides, after.overrides);
+  return sameExcept(before, after, "overrides", "selection", "lastOpenSheetId", "viewportViews", "scheduleView", "activity", "project", "sections") && sameButNotesPlaces(before.sections, after.sections) && sameExcept(before.project, after.project, "updatedAt") && sameButPlaces(before.overrides, after.overrides);
 }
 
 /** Every own field but the skipped ones is the same object. */

@@ -1,16 +1,16 @@
 import { share, sleep, rest } from "./kit.mjs";
 
 // Every action the command search lists: it runs from there, what it opens fits and looks right, Escape shuts it, nothing breaks.
-const SKIP = /^find:|sign-(in|out)|^full-screen$|^print$|desktop|drive|^send-/;
+export const SKIP = /^find:|sign-(in|out)|^full-screen$|^print$|desktop|drive|^send-/;
 
-const openSearch = async (page) => {
+export const openSearch = async (page) => {
   if (await page.locator("[data-command-input]").count()) return;
   await page.evaluate(() => [...document.querySelectorAll("button")].find((b) => b.getClientRects().length && Object.keys(b.dataset).some((key) => /command/i.test(key)))?.click());
   await page.waitForSelector("[data-command-input]", { timeout: 3000 });
 };
 
 /** The actions whose names come up for these first letters: each letter, each pair, then each word of a name found. */
-async function listed(page, letters) {
+export async function listed(page, letters) {
   await openSearch(page);
   return page.evaluate(async (mine) => {
     const found = new Map();
@@ -53,7 +53,21 @@ const broken = (page) => page.evaluate(() => {
   return found;
 });
 
-const LETTERS = ["abcd", "efghijkl", "mnopqr", "stuvwxyz"];
+export const LETTERS = ["abcd", "efghijkl", "mnopqr", "stuvwxyz"];
+
+/** Runs one action from the command search, as a click on its row does: "ran", "off", "missing" or "no search". */
+export const runAction = (page, id, label) => openSearch(page).then(() => page.evaluate(async ([want, words]) => {
+  const field = document.querySelector("[data-command-input]");
+  field.value = words;
+  field.dispatchEvent(new Event("input", { bubbles: true }));
+  await new Promise((done) => requestAnimationFrame(() => done()));
+  const row = document.querySelector(`[role=option][data-command-id="${CSS.escape(want)}"]`);
+  if (!row) return "missing";
+  if (row.matches("[aria-disabled=true], :disabled")) return "off";
+  for (const type of ["pointerdown", "mousedown", "pointerup", "mouseup"]) row.dispatchEvent(new (type.startsWith("p") ? PointerEvent : MouseEvent)(type, { bubbles: true, cancelable: true, button: 0 }));
+  row.click();
+  return "ran";
+}, [id, label]), () => "no search");
 
 export async function actions(bench, check) {
   const lanes = await Promise.all(LETTERS.map(async (letters, lane) => {
@@ -69,18 +83,7 @@ export async function actions(bench, check) {
     const { page } = w;
     for (const [id, label] of all.filter((_, at) => at % LETTERS.length === lane)) {
       const before = w.errors.length;
-      const ran = await openSearch(page).then(() => page.evaluate(async ([want, words]) => {
-        const field = document.querySelector("[data-command-input]");
-        field.value = words;
-        field.dispatchEvent(new Event("input", { bubbles: true }));
-        await new Promise((done) => requestAnimationFrame(() => done()));
-        const row = document.querySelector(`[role=option][data-command-id="${CSS.escape(want)}"]`);
-        if (!row) return "missing";
-        if (row.matches("[aria-disabled=true], :disabled")) return "off";
-        for (const type of ["pointerdown", "mousedown", "pointerup", "mouseup"]) row.dispatchEvent(new (type.startsWith("p") ? PointerEvent : MouseEvent)(type, { bubbles: true, cancelable: true, button: 0 }));
-        row.click();
-        return "ran";
-      }, [id, label]), () => "no search");
+      const ran = await runAction(page, id, label);
       if (ran === "off") { off += 1; await w.calm(); continue; }
       if (ran !== "ran") { out.lost.push(`${label} (${ran})`); await w.calm(); continue; }
       await sleep(150);
