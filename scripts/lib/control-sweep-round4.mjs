@@ -158,7 +158,7 @@ export const ROUND4_SURFACES = [
   } },
   // Left panels sweep 1 pressed before they grew Lock, Detach and the closet pole.
   ...["sheets", "layers", "schedules"].map((panel) => ({ name: `Left panel on paper: ${panel}`, where: "left panel", root: "[data-left-panel-host]", round: 4, pdf: true, skip: COMMON_SKIP, setup: async (page) => {
-    await page.click(`[data-left-panel="${panel}"]`);
+    await page.locator(`[data-left-panel="${panel}"]`).first().evaluate((el) => el.click());
     await wait(page, 400);
   } })),
   { name: "Every Done", where: "desk", round: 4, checks: [...DONE_CHECKS, ...DONE_CHECKS_2] },

@@ -73,7 +73,7 @@ export const MORE_SURFACES = [
   { name: "Right panel: a part on a hand wall layout", where: "right panel", root: ".region-right-rail", round: 2, pdf: true, deskShows: true, skip: COMMON_SKIP, setup: pickHandBox },
   opened("View card on the desk", addView, null, { root: "[data-enlarged-card]", where: "desk", pdf: true }),
   opened("Note page picker", async (page) => {
-    await page.click('[data-left-panel="notes"]');
+    await page.click('.icon-rail [data-left-panel="notes"]');
     await page.waitForTimeout(400);
     await page.locator("[data-nl-text]").first().click();
   }, click("[data-nl-insert-ref]")),
@@ -101,7 +101,7 @@ export const MORE_SURFACES = [
     await page.waitForTimeout(800);
   }),
   opened("Typical drawing import", async (page) => {
-    await page.click('[data-left-panel="typicals"]');
+    await page.locator('[data-left-panel="typicals"]').first().evaluate((el) => el.click());
     await page.waitForTimeout(400);
   }, async (page) => {
     await page.locator("[data-left-panel-host] [data-ty-open]").first().click();

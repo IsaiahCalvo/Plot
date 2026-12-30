@@ -71,7 +71,7 @@ await page.locator("[data-underlay-file]").first().setInputFiles(PLAN);
 await wait(4000);
 await page.keyboard.press("Escape");
 await wait(500);
-await page.click('[data-left-panel="stencil"]');
+await page.click('.icon-rail [data-left-panel="stencil"]');
 await wait(500);
 const vp = await page.locator("[data-viewport]").first().boundingBox();
 for (const [fx, fy] of [[0.45, 0.55], [0.55, 0.6]]) {

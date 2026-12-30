@@ -26,7 +26,7 @@ export function pickedBlockId(document: PlotDocument, pick: readonly PickItem[],
 
 export function placeAnother(blockId: string): void {
   if (!searchHost.pickBlock) {
-    say("Open the Template to place a Block", "error");
+    say("Open the Blocks panel to place a Block", "error");
     return;
   }
   armSymbol(null);

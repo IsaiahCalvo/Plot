@@ -145,7 +145,7 @@ async function lift(page, box, dy) {
   check("Floor -1 reads P1 after Enter", (await floor.inputValue()) === "P1", await floor.inputValue());
   check("Enter hands the keyboard to the desk", (await focusOf(page)).includes("desk"), await focusOf(page));
   // Closets pane: Tab goes field to field.
-  await page.locator('[data-left-panel="closets"]').click();
+  await page.locator('.icon-rail [data-left-panel="closets"]').click();
   await wait(page, 500);
   await page.locator('[data-left-pane="closets"] [data-cl-field="room"]').first().click();
   await page.keyboard.press("Control+a");
@@ -160,7 +160,7 @@ async function lift(page, box, dy) {
 // 5. Notes pane: Add note and Place marker swap the desk, never rebuild the app.
 {
   const { ctx, page } = await boot();
-  await page.locator('[data-left-panel="notes"]').click();
+  await page.locator('.icon-rail [data-left-panel="notes"]').click();
   await wait(page, 500);
   const full = () => page.evaluate(() => globalThis.__plotPaints?.full ?? 0);
   const f0 = await full();

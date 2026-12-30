@@ -49,7 +49,7 @@ await page.locator("[data-stencil-search]").fill("");
 await page.waitForTimeout(200);
 
 // 2. Closets pane: the card's choice and the riser words.
-await page.locator('[data-left-panel="closets"]').first().click();
+await page.locator('.icon-rail [data-left-panel="closets"]').first().click();
 await page.waitForTimeout(600);
 await shot("03-closets-pane");
 const inside = await page.locator('[data-cl-field="contents"]').first().inputValue().catch(() => "");

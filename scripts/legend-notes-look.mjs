@@ -63,7 +63,7 @@ async function cables() {
 
 async function notes() {
   await openSheetTab(page, "B1");
-  if (!(await page.locator("[data-notes-library]").isVisible().catch(() => false))) await page.locator('[data-left-panel="notes"]').first().click().catch(() => say("no Notes rail button"));
+  if (!(await page.locator("[data-notes-library]").isVisible().catch(() => false))) await page.locator('.icon-rail [data-left-panel="notes"]').first().click().catch(() => say("no Notes rail button"));
   await wait(600);
   const lib = page.locator("[data-notes-library]");
   say("library notes offered:", await lib.locator("option").count());

@@ -107,13 +107,13 @@ async function narrow() {
   reset();
   const { browser, page, errors } = await P.launch({ w: 1024, h: 768 });
   await P.openPlot(page, DEMO, 2500);
-  await page.click('[data-left-panel="stencil"]');
+  await page.click('.icon-rail [data-left-panel="stencil"]');
   await wait(page);
   await page.click('[data-left-panel="schedules"]');
   await wait(page);
   await page.click('[data-open-schedule="door"]');
   await wait(page, 1500);
-  await page.click('[data-left-panel="stencil"]');
+  await page.click('.icon-rail [data-left-panel="stencil"]');
   await wait(page, 600);
   const fit = await page.evaluate(() => {
     const card = document.querySelector(".schedule-card")?.getBoundingClientRect();

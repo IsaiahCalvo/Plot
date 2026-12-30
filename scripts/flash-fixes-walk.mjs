@@ -73,7 +73,7 @@ check("a change in the card keeps the keyboard on that field", await page.evalua
 await page.click("[data-closet-done]"); await wait(300);
 
 // Terminal editor: the pop-in plays on open only.
-await page.click('[data-left-panel="typicals"]'); await wait(400);
+await page.locator('[data-left-panel="typicals"]').first().evaluate((el) => el.click()); await wait(400);
 await page.locator("[data-ty-open]").first().click(); await wait(600);
 await page.locator("[data-ty-terminals]:not([disabled])").first().click(); await page.waitForSelector("[data-te-svg]"); await wait(500);
 const anim = () => page.$eval(".te-dialog", (e) => getComputedStyle(e).animationName);

@@ -170,7 +170,7 @@ function legendTableHits(doc: PlotDocument, items: readonly FrontItem[], pageH: 
     const pane = /^Place (Blocks|Devices)/.test(item.text) ? "stencil" : /^Give a (Block|Device) a cable/.test(item.text) ? "typicals" : "";
     if (!pane) continue;
     const size = item.sizePt / 72;
-    out.push(hitRect({ x: item.x, y: item.y - size * 1.05, w: item.text.length * size * 0.5 + 0.2, h: size * 1.5 }, `data-open-left="${pane}"`, pane === "stencil" ? "Double-click for the Template" : "Double-click for the Typicals and Cable Types"));
+    out.push(hitRect({ x: item.x, y: item.y - size * 1.05, w: item.text.length * size * 0.5 + 0.2, h: size * 1.5 }, `data-open-left="${pane}"`, pane === "stencil" ? "Double-click for the Blocks panel" : "Double-click for the Typicals and Cable Types"));
   }
   const seen = new Set<string>();
   for (const item of items) {
