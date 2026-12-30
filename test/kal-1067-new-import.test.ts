@@ -44,9 +44,15 @@ it("adds a row for an app the account has files in", () => {
   expect(rows(homeImportBodyHtml({ storageOnly: false, google: true, googleConnected: true, microsoftConnected: true, apps: ["survey", "walkthru"] })).slice(-2)).toEqual(["Survey", "Walkthru"]);
 });
 
-it("says Connect until a drive is linked, and Sign in for Google Drive with no account", () => {
-  expect(rows(homeImportBodyHtml({ storageOnly: false, google: true, googleConnected: false, microsoftConnected: false })).slice(-2)).toEqual(["Connect OneDrive / SharePoint", "Connect Google Drive"]);
-  expect(homeImportBodyHtml({ storageOnly: false, google: false, googleConnected: false, microsoftConnected: false })).toContain('<span class="new-import__side">Sign in</span>');
+it("says the same word for the same state as Survey and Walkthru", () => {
+  const drives = (google: boolean, googleConnected: boolean | null, microsoftConnected: boolean) =>
+    [...homeImportBodyHtml({ storageOnly: true, google, googleConnected, microsoftConnected }).matchAll(/new-import__side">([^<]*)</g)].map((match) => match[1]);
+  expect(drives(true, false, false)).toEqual(["Connect", "Connect"]);
+  expect(drives(true, null, true)).toEqual(["", ""]); // the server has not answered for Google yet
+  expect(drives(true, true, true)).toEqual(["", ""]);
+  expect(drives(false, null, false)).toEqual(["Sign in", "Sign in"]);
+  expect(drives(false, null, true)).toEqual(["", "Sign in"]); // Plot's OneDrive needs no Kal Voe account
+  expect(rows(homeImportBodyHtml({ storageOnly: true, google: true, googleConnected: false, microsoftConnected: false }))).toEqual(["Connect OneDrive / SharePoint", "Connect Google Drive"]);
 });
 
 it("shows only the drives as Connected Storage", () => {

@@ -2,7 +2,7 @@ import { suiteAppOrigin } from "../suite/suite-config.ts";
 import { projectFilesByApp, readProjectCrossAppAssets, usesSurveyPdf, type CrossAppAsset, type TransferTarget } from "../suite/suite-transfer.ts";
 import { deviceJobsImporter } from "../suite/device-jobs.ts";
 import { microsoftConnected } from "../suite/microsoft-drive.ts";
-import { checkGoogleDrive, googleDriveAvailable, googleDriveConnected, openGoogleDrive } from "./google-drive-picker.ts";
+import { checkGoogleDrive, googleDriveAvailable, googleDriveLinked, openGoogleDrive } from "./google-drive-picker.ts";
 
 import { isNightly } from "../document/nightly.ts";
 import { FILE_ACCEPT } from "./file-import.ts";
@@ -10,7 +10,7 @@ import { openHomeDialog } from "./home-dialog.ts";
 import { icon } from "./icons.ts";
 import "../vendor/survey-feel/newImport.css";
 import { failureWords } from "../vendor/survey-feel/failureWords.js";
-import { keepWork, knownWork, workIsStale } from "../vendor/survey-feel/newImport.js";
+import { driveWord, keepWork, knownWork, workIsStale } from "../vendor/survey-feel/newImport.js";
 
 const oneDriveLogo = new URL("../assets/onedrive-logo.svg", import.meta.url).href;
 const googleDriveLogo = new URL("../assets/googledrive-logo.svg", import.meta.url).href;
@@ -49,22 +49,24 @@ function esc(value: string): string {
 const KINDS = "PDF, CAD, Visio, Excel, job file or photo";
 const APP_WORDS = { survey: "Survey", walkthru: "Walkthru" } as const;
 
-function rowHtml(row: { attrs: string; icon: string; words: string; small?: string; side?: string; connect?: boolean }): string {
-  return `<button type="button" class="new-import__row" aria-label="${row.connect ? "Connect " : ""}${row.words}" ${row.attrs}><span class="new-import__icon">${row.icon}</span><span class="new-import__words"><span data-words>${row.words}</span>${row.small ?? ""}</span><span class="new-import__side">${row.connect ? "Connect" : row.side ?? ""}</span></button>`;
+function rowHtml(row: { attrs: string; icon: string; words: string; small?: string; side?: string | null }): string {
+  return `<button type="button" class="new-import__row" aria-label="${row.side === "Connect" ? "Connect " : ""}${row.words}" ${row.attrs}><span class="new-import__icon">${row.icon}</span><span class="new-import__words"><span data-words>${row.words}</span>${row.small ?? ""}</span><span class="new-import__side">${row.side ?? ""}</span></button>`;
 }
 
 function appRowHtml(app: TransferTarget): string {
   return rowHtml({ attrs: `data-home-app="${app}" aria-haspopup="true"`, icon: icon(app === "survey" ? "sendSurvey" : "sendWalkthru", 18), words: APP_WORDS[app], side: icon("sChevRight", 14) });
 }
 
-export function homeImportBodyHtml(options: { storageOnly: boolean; google: boolean; googleConnected: boolean; microsoftConnected: boolean; apps?: readonly TransferTarget[] }): string {
+export function homeImportBodyHtml(options: { storageOnly: boolean; google: boolean; googleConnected: boolean | null; microsoftConnected: boolean; apps?: readonly TransferTarget[] }): string {
+  // `google` is whether anyone is signed in: Google Drive hangs on the Kal Voe account.
+  const word = (connected: boolean | null) => driveWord({ signedIn: options.google, connected });
   const create = options.storageOnly ? "" : `<section aria-label="Create in Plot">${rowHtml({ attrs: "data-home-blank", icon: icon("sDoc", 18), words: "New document" })}</section>`;
   const file = options.storageOnly ? "" : `<input type="file" accept="${HOME_IMPORT_ACCEPT}${deviceJobsImporter() ? ",.json" : ""}" multiple hidden data-home-file-input />
       ${rowHtml({ attrs: 'data-home-files aria-describedby="home-import-formats"', icon: icon("sUpload", 18), words: "Choose a file", small: `<small id="home-import-formats">${KINDS}</small>` })}`;
   return `<div class="new-import" data-page="main" data-busy="false">
     <div class="new-import__main">${create}<section class="new-import__from" aria-labelledby="home-import-from"><h3 id="home-import-from">Import</h3>${file}
-      ${rowHtml({ attrs: "data-home-microsoft", icon: `<img src="${oneDriveLogo}" alt="" width="20" height="14" />`, words: "OneDrive / SharePoint", connect: !options.microsoftConnected })}
-      ${rowHtml({ attrs: "data-home-google", icon: `<img src="${googleDriveLogo}" alt="" width="18" height="16" />`, words: "Google Drive", side: options.google ? "" : "Sign in", connect: options.google && !options.googleConnected })}
+      ${rowHtml({ attrs: "data-home-microsoft", icon: `<img src="${oneDriveLogo}" alt="" width="20" height="14" />`, words: "OneDrive / SharePoint", side: word(options.microsoftConnected) })}
+      ${rowHtml({ attrs: "data-home-google", icon: `<img src="${googleDriveLogo}" alt="" width="18" height="16" />`, words: "Google Drive", side: word(options.googleConnected) })}
       ${(options.apps ?? []).map(appRowHtml).join("")}
     </section></div>
   </div><div class="new-import__said"></div>`;
@@ -160,7 +162,7 @@ export function showHomeImport(options: HomeImportOptions): void {
     title: options.storageOnly ? "Connected Storage" : "New / Import",
     width: 400,
     className: "home-import-card",
-    bodyHtml: homeImportBodyHtml({ storageOnly: options.storageOnly, google, googleConnected: googleDriveConnected(), microsoftConnected: microsoftConnected(), apps }),
+    bodyHtml: homeImportBodyHtml({ storageOnly: options.storageOnly, google, googleConnected: googleDriveLinked(), microsoftConnected: microsoftConnected(), apps }),
   });
   const card = dialog.card;
   card.setAttribute("data-home-import", "");
@@ -173,12 +175,13 @@ export function showHomeImport(options: HomeImportOptions): void {
     dialog.close();
     run();
   };
-  // The row says Connect until the server says Google is connected; only its words change.
-  if (google && !googleDriveConnected()) checkGoogleDrive(() => {
+  // The word comes, or goes, once the server says whether Google is connected; nothing else changes.
+  if (google && !googleDriveLinked()) checkGoogleDrive(() => {
     const button = card.querySelector("[data-home-google]");
-    if (!button || !googleDriveConnected()) return;
-    button.setAttribute("aria-label", "Google Drive");
-    button.querySelector(".new-import__side")!.textContent = "";
+    if (!button) return;
+    const word = driveWord({ signedIn: google, connected: googleDriveLinked() });
+    button.setAttribute("aria-label", word === "Connect" ? "Connect Google Drive" : "Google Drive");
+    button.querySelector(".new-import__side")!.textContent = word ?? "";
   });
   card.querySelector("[data-home-microsoft]")?.addEventListener("click", () => closeThen(options.microsoft));
   card.querySelector("[data-home-google]")?.addEventListener("click", () => closeThen(google ? () => openGoogleDrive((file) => options.files([file])) : options.signIn));
