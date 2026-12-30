@@ -213,9 +213,10 @@ const source = (file: string): string => readFileSync(path.join(SRC, file), "utf
 
 describe("interaction states guard: the open list (KAL-682)", () => {
   it("dims a disabled control's ink, never the whole control", () => {
-    // A range slider has no ink to dim, so it keeps its own fade.
+    // A range slider has no ink to dim, so it keeps its own fade. So does a
+    // maker's logo: its colours may not change, so it fades and the words dim.
     const faded = ruleBodies(/:disabled|\[aria-disabled="true"\]/)
-      .filter((rule) => /(?:^|;)\s*opacity\s*:\s*0?\.\d/.test(rule.body) && !/type="range"/.test(rule.selector))
+      .filter((rule) => /(?:^|;)\s*opacity\s*:\s*0?\.\d/.test(rule.body) && !/type="range"|> \.ic\[data-logo\]$/.test(rule.selector.trim()))
       .map((rule) => `${rule.sheet}  ${rule.selector}`);
     expect(faded).toEqual([]);
     expect(tokens.match(/--ink-off: #[0-9a-f]{6};/g)?.length, "--ink-off in light and in dark").toBe(2);
