@@ -57,6 +57,7 @@ import { issueFindings, issueWarnings } from "./issue-warnings.ts";
 import { settleNotesForIssue } from "./notes-settle-cli.ts";
 import { kvjobZip, withoutSentMarks } from "../document/kvjob.ts";
 import { acceptActions, fieldSuggestions, fieldSummaryLine, fieldChangesIn, otherJobWords, readFieldPackage } from "../document/field-changes.ts";
+import { fieldFileAge } from "../document/field-file-age.ts";
 import { planWalkImport, readWalkFile, walkCategoryWords } from "../document/walk-import.ts";
 import { walkPageTurns } from "../document/walk-page.ts";
 import { withOwnPages } from "../document/walk-own-pages.ts";
@@ -234,6 +235,7 @@ export const JOB_COMMANDS: Command[] = [
       // Read against the job as it exports, with the room names its plans fill in, so a Location Plot sent is no change.
       const before = await withPlanRoomsCli(openJob(ctx.root, jobArg(args)).document);
       const listed = fieldSuggestions(before, await withOwnPages(before, pkg), await walkPageTurns(bytes, allSheets(before)), picks);
+      const age = fieldFileAge(before, pkg, listed.suggestions);
       const view = (list: typeof listed.suggestions) =>
         list.map((s) => ({
           n: s.n,
@@ -241,9 +243,10 @@ export const JOB_COMMANDS: Command[] = [
           words: s.words,
           ...(s.kind === "ambiguous" ? { suiteId: s.suiteId, pickKey: s.pickKey, candidates: s.candidates } : {}),
         }));
-      if (accept === undefined) return { from: pkg.sourceApp ?? "unknown", suggestions: view(listed.suggestions), ...(listed.suggestions.length && otherJobWords(before, pkg) ? { warning: otherJobWords(before, pkg) } : {}), ...(listed.notes.length ? { notes: listed.notes } : {}), next: listed.suggestions.length ? "Accept with --accept all, or name them: --accept 1,3" : fieldSummaryLine(0, listed.notes) };
+      const warning = listed.suggestions.length ? [otherJobWords(before, pkg), age.words].filter(Boolean).join(" ") : "";
+      if (accept === undefined) return { from: pkg.sourceApp ?? "unknown", suggestions: view(listed.suggestions), ...(warning ? { warning } : {}), ...(listed.notes.length ? { notes: listed.notes } : {}), next: listed.suggestions.length ? "Accept with --accept all, or name them: --accept 1,3" : fieldSummaryLine(0, listed.notes) };
       const takeAll = accept.trim().toLowerCase() === "all";
-      const picked = takeAll ? listed.suggestions : [...new Set(accept.split(",").map((one) => one.trim()))].map((one) => {
+      const picked = takeAll ? listed.suggestions.filter((s) => !age.older(s)) : [...new Set(accept.split(",").map((one) => one.trim()))].map((one) => {
         const n = Number(one);
         const hit = listed.suggestions.find((s) => s.n === n);
         if (!hit) throw new ArgsError(`There is no suggestion ${one}. This file has ${listed.suggestions.length}.`);
@@ -256,12 +259,13 @@ export const JOB_COMMANDS: Command[] = [
         const ambiguous = picked.filter((s) => s.kind === "ambiguous");
         if (ambiguous.length) return { changed: false, suggestions: view(ambiguous), ...(skipped.length ? { skipped: view(skipped) } : {}), note: "Use --pick with a pickKey and a Block Tag to resolve these items." };
         if (skipped.length) return { changed: false, skipped: view(skipped), note: fieldSkipNote(skipped, 0) };
+        if (age.words) return { changed: false, note: `${age.words} To take one anyway, give its number.` };
         return { changed: false, note: fieldSummaryLine(0, listed.notes) };
       }
       const flagsMap = new Map(args.flags);
       if (!flagsMap.has("label")) flagsMap.set("label", [`Accept ${wanted.length} field ${wanted.length === 1 ? "change" : "changes"}`]);
-      const result = write(ctx, { ...args, flags: flagsMap }, (doc) => acceptActions(doc, wanted));
-      return { ...result, accepted: view(wanted), ...(listed.notes.length ? { notes: listed.notes } : {}), ...(skipped.length ? { skipped: view(skipped), note: fieldSkipNote(skipped, wanted.length) } : {}) };
+      const result = write(ctx, { ...args, flags: flagsMap }, (doc) => [...acceptActions(doc, wanted), ...age.actions]);
+      return { ...result, accepted: view(wanted), ...(age.words ? { warning: age.words } : {}), ...(listed.notes.length ? { notes: listed.notes } : {}), ...(skipped.length ? { skipped: view(skipped), note: fieldSkipNote(skipped, wanted.length) } : {}) };
     },
   },
   {
