@@ -6,7 +6,8 @@ import { largestFittingScale } from "./printed-scale.ts";
 import { pageScaleOf, standardScales } from "./scale.ts";
 import { viewportBoxInches, type Sheet } from "./sheet.ts";
 import { rotateShapeAbout, shapeBox, turnPoint, type Box, type Point } from "./shapes.ts";
-import { decodeUnderlayBytes, encodeUnderlayBytes, type Underlay } from "./underlay.ts";
+import { decodeUnderlayBytes, encodeUnderlayBytes, planTurnedOf, type PlaceUnderlayInput, type Underlay, type UnderlayPageScale } from "./underlay.ts";
+import { sameUnderlaySize } from "./underlay-carry.ts";
 import { shownPlacement } from "./underlay-clip.ts";
 
 /**
@@ -40,11 +41,14 @@ export function planTurnRefusal(sheet: Sheet, pictures = false): string | null {
   return null;
 }
 
-/** The page's bytes with its /Rotate turned a quarter (clockwise for 90). */
-export async function turnedPdfBytes(underlay: Underlay, deg: PlanTurn): Promise<string> {
+function pageOf(doc: Awaited<ReturnType<typeof loadBroughtPdf>>, page: number | undefined): ReturnType<typeof doc.getPage> {
+  return doc.getPage(Math.min(Math.max(1, Math.round(page || 1)), doc.getPageCount()) - 1);
+}
+
+/** The page's bytes with its /Rotate turned (clockwise for 90). */
+export async function turnedPdfBytes(underlay: { readonly source: { readonly bytesBase64: string; readonly page?: number } }, deg: number): Promise<string> {
   const doc = await loadBroughtPdf(decodeUnderlayBytes(underlay.source.bytesBase64));
-  const index = Math.min(Math.max(1, Math.round(underlay.source.page || 1)), doc.getPageCount()) - 1;
-  const page = doc.getPage(index);
+  const page = pageOf(doc, underlay.source.page);
   const now = page.getRotation().angle;
   page.setRotation(degrees((((now + deg) % 360) + 360) % 360));
   return encodeUnderlayBytes(await doc.save({ useObjectStreams: false }));
@@ -52,8 +56,47 @@ export async function turnedPdfBytes(underlay: Underlay, deg: PlanTurn): Promise
 
 const norm = (deg: number): number => ((Math.round(deg) % 360) + 360) % 360;
 
+async function pageAngle(source: { readonly bytesBase64: string; readonly page?: number }): Promise<number> {
+  return norm(pageOf(await loadBroughtPdf(decodeUnderlayBytes(source.bytesBase64)), source.page).getRotation().angle);
+}
+
+/**
+ * He turned a plan and marked it up, then the architect's next issue came, the way up the first one had. Replace
+ * floor plan put it in lying the other way, and every Device stood off its room. AutoCAD keeps the turn of an
+ * underlay when its file changes; so does this: the new page turned as the old one is, or as it came when it already
+ * stands that way (the turned page exported and brought back). `turnPicture` turns a picture's pixels, on the desk only.
+ */
+export async function turnLikeOld(
+  old: Underlay | null | undefined,
+  next: PlaceUnderlayInput,
+  turnPicture?: (source: { readonly bytesBase64: string; readonly mimeType: string }, deg: number) => Promise<string>,
+): Promise<PlaceUnderlayInput> {
+  const turned = old?.source.turned;
+  if (!old || !turned) return next;
+  const size = { width: next.sourceWidth, height: next.sourceHeight };
+  const across = { width: size.height, height: size.width };
+  const pdf = next.mimeType === "application/pdf" || /\.pdf$/i.test(next.fileName);
+  const quarter = turned !== 180;
+  let turn = false;
+  // It stands as the old one does already: the turned page exported and brought back, or placed again.
+  let stands = false;
+  if (quarter && !sameUnderlaySize(size, across)) {
+    turn = sameUnderlaySize(old.source, across);
+    stands = sameUnderlaySize(old.source, size);
+  } else if (pdf && old.source.kind === "pdf" && sameUnderlaySize(old.source, size)) {
+    // Half a turn, or a square page: the size says nothing, so the page's own /Rotate does.
+    const [was, now] = [await pageAngle(old.source), await pageAngle(next)];
+    turn = now === norm(was - turned);
+    stands = now === was;
+  }
+  if (stands) return { ...next, turned };
+  if (!turn || (!pdf && !turnPicture)) return next;
+  const bytesBase64 = pdf ? await turnedPdfBytes({ source: next }, turned) : await turnPicture!(next, turned);
+  return { ...next, bytesBase64, turned, ...(quarter ? { sourceWidth: size.height, sourceHeight: size.width } : {}) };
+}
+
 /** The Underlay turned a quarter about `about`: its box, its page size and its crop. */
-function turnUnderlay(underlay: Underlay, deg: PlanTurn, about: Point, bytesBase64: string): Underlay {
+function turnUnderlay(underlay: Underlay, deg: PlanTurn, about: Point, bytesBase64: string, scanBase64?: string): Underlay {
   const p = underlay.placement;
   // The box's corner that lands top-left: the bottom-left for a clockwise turn, the top-right for the other way.
   const corner = deg === 90 ? { xIn: p.xIn, yIn: p.yIn + p.heightIn } : { xIn: p.xIn + p.widthIn, yIn: p.yIn };
@@ -65,9 +108,21 @@ function turnUnderlay(underlay: Underlay, deg: PlanTurn, about: Point, bytesBase
       ? { x0: H - c.y1, y0: c.x0, x1: H - c.y0, y1: c.x1 }
       : { x0: c.y0, y0: W - c.x1, x1: c.y1, y1: W - c.x0 }
     : undefined;
+  const { turned: was, asScanned, ...source } = underlay.source;
+  // The two points a scale was set on turn with the page: left as they were, the length between them was read off the wrong side.
+  const uv = (at: { readonly u: number; readonly v: number }) => (deg === 90 ? { u: 1 - at.v, v: at.u } : { u: at.v, v: 1 - at.u });
+  const pageScales = underlay.pageScales.map((scale): UnderlayPageScale => (scale.page === source.page ? { ...scale, a: uv(scale.a), b: uv(scale.b) } : scale));
   return {
     ...underlay,
-    source: { ...underlay.source, bytesBase64, width: H, height: W },
+    source: {
+      ...source,
+      bytesBase64,
+      width: H,
+      height: W,
+      ...(asScanned ? { asScanned: scanBase64 ? { ...asScanned, bytesBase64: scanBase64 } : asScanned } : {}),
+      ...planTurnedOf(norm((was ?? 0) + deg)),
+    },
+    pageScales,
     placement: { xIn: at.xIn, yIn: at.yIn, widthIn: p.heightIn, heightIn: p.widthIn },
     // The traced building's axis (trace.ts) is held 0 to under 90, so a quarter turn leaves it as it is.
     ...(clip ? { clip } : {}),
@@ -79,7 +134,7 @@ function turnUnderlay(underlay: Underlay, deg: PlanTurn, about: Point, bytesBase
  * page turned by `turnedPdfBytes`; `isCamera` says which Devices aim (their
  * heading turns too, even while it is the default).
  */
-export function turnPlanContents(input: { sheet: Sheet; devices: readonly Device[]; deg: PlanTurn; bytesBase64: string; isCamera?: (device: Device) => boolean }): { sheet: Sheet; devices: Device[] } {
+export function turnPlanContents(input: { sheet: Sheet; devices: readonly Device[]; deg: PlanTurn; bytesBase64: string; scanBase64?: string; isCamera?: (device: Device) => boolean }): { sheet: Sheet; devices: Device[] } {
   const { sheet, deg } = input;
   const refusal = planTurnRefusal(sheet, true);
   if (refusal) throw new Error(refusal);
@@ -116,7 +171,7 @@ export function turnPlanContents(input: { sheet: Sheet; devices: readonly Device
     devices,
     sheet: {
       ...sheet,
-      viewport: { ...sheet.viewport, underlay: turnUnderlay(underlay, deg, about, input.bytesBase64) },
+      viewport: { ...sheet.viewport, underlay: turnUnderlay(underlay, deg, about, input.bytesBase64, input.scanBase64) },
       shapes: sheet.shapes.map((shape) => (free(shape.layerId) ? rotateShapeAbout(shape, deg, about) : shape)),
       markers: sheet.markers.map((marker) => (free(marker.layerId) ? { ...marker, ...turn(marker) } : marker)),
       ...(sheet.pathways ? { pathways: sheet.pathways.map((run) => (free(run.layerId) ? { ...run, points: run.points.map(turn) } : run)) } : {}),

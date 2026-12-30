@@ -47,7 +47,18 @@ export type UnderlaySource = {
   readonly asScanned?: { readonly mimeType: string; readonly bytesBase64: string };
   /** What Clean scan was set to, when `asScanned` is there. */
   readonly clean?: ScanClean;
+  /**
+   * How far Rotate plan has turned this page from the file it came in, clockwise. The next issue of the plan comes
+   * the architect's way up, so Replace floor plan turns it the same (turn-plan.ts `turnLikeOld`). Missing: not turned.
+   */
+  readonly turned?: PlanTurned;
 };
+
+export type PlanTurned = 90 | 180 | 270;
+
+export function planTurnedOf(value: unknown): { turned?: PlanTurned } {
+  return value === 90 || value === 180 || value === 270 ? { turned: value } : {};
+}
 
 export type UnderlayPlacement = {
   readonly xIn: number;
@@ -114,6 +125,8 @@ export type PlaceUnderlayInput = {
   readonly printed?: number;
   /** Crop plan: show only this part of the page (page units, top left). Fit and placeAt then size this part. */
   readonly clip?: UnderlayClip;
+  /** The page was turned to stand as the plan it replaces does (turn-plan.ts). */
+  readonly turned?: PlanTurned;
 };
 
 export function emptyUnderlay(): null {
@@ -387,6 +400,7 @@ export function buildUnderlay(input: PlaceUnderlayInput & { viewport: { w: numbe
       height: sourceHeight,
       unit: sourceUnitFor(kind),
       ...printedOf(kind, input.printed ?? input.placeAt?.native),
+      ...planTurnedOf(input.turned),
     },
     placement,
     pageScales: atScale && input.placeAt ? [placedPageScale(page, sourceWidth, input.placeAt)] : [],

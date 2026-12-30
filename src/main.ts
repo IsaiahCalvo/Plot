@@ -7570,7 +7570,7 @@ async function placeUnderlay(file: File, dropped?: DropSpot): Promise<void> {
     const placed = source.placeAt
       ? `Placed ${source.fileName}${page} at ${source.placeAt.label}`
       : before?.viewport.underlay && after?.viewport.drawingScale
-        ? `Drawing Scale ${after.viewport.drawingScale} kept for ${source.fileName}${page}`
+        ? `Drawing Scale ${after.viewport.drawingScale} kept for ${source.fileName}${page}${source.turned ? ", rotated like the plan it replaced" : ""}`
         : `Placed ${source.fileName}${page} on ${state.selectedSheetId}`;
     // "Placed …" stays quiet (Rayon shows no toast); what Plot read from a DXF is news.
     setStatus(dxfNote || placed);

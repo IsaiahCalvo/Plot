@@ -107,6 +107,22 @@ export async function plan(bench, check) {
     const lifted = after.filter((c, i) => c.some((v, k) => v > before[i][k] + 12)).length;
     return share(2, [tinted < 0.5 && `only ${Math.round(tinted * 100)}% took the ink`, lifted > after.length * 0.01 && `${lifted} dots went lighter`].filter(Boolean));
   });
+  // The architect's next issue comes the way up the first one did, not the way he turned it.
+  await check("Plan", "The next issue of a rotated plan comes in rotated the same, under the same Devices", async () => {
+    await go();
+    const plan = async () => (await w.job()).sections.flatMap((section) => section.sheets).find((sheet) => sheet.id === "B1").viewport.underlay;
+    const file = await plan();
+    await page.mouse.click(900, 300, { button: "right" }); await sleep(400);
+    await page.locator("[role=menuitem]:visible").filter({ hasText: /^Plan$/ }).last().hover(); await sleep(500);
+    await page.locator("[role=menuitem]:visible").filter({ hasText: "Rotate plan 90° right" }).last().click(); await sleep(2000);
+    const turned = await plan(), stood = await drawn(page);
+    await page.locator("input[data-underlay-file]").first().setInputFiles({ name: "Issue 2.pdf", mimeType: "application/pdf", buffer: Buffer.from(file.source.bytesBase64, "base64") });
+    for (let i = 0; i < 80 && (await plan()).source.fileName !== "Issue 2.pdf"; i += 1) await sleep(100);
+    await sleep(800);
+    const now = await plan();
+    const same = (a, b) => ["xIn", "yIn", "widthIn", "heightIn"].every((k) => Math.abs(a[k] - b[k]) < 0.01);
+    return share(3, [now.source.fileName !== "Issue 2.pdf" && "the new issue did not go in", !same(now.placement, turned.placement) && "it lies another way than the plan it replaced", !near(stood, await drawn(page)) && "the Devices moved"].filter(Boolean));
+  });
   await check("Plan", "No error in the console", () => share(1, w.errors));
   await w.shut();
 }

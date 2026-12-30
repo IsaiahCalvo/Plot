@@ -99,6 +99,7 @@ import {
   buildUnderlay,
   classifyUnderlay,
   nudgeUnderlayPlacement,
+  planTurnedOf,
   type PlaceUnderlayInput,
   type Underlay,
   type UnderlayPageScale,
@@ -787,7 +788,7 @@ export type PlotAction =
   /** Resize plan: the floor plan and every unlocked Layer on it grow or shrink together about `pivot` (the middle of the part that shows when absent); `fit` sizes the part that shows to the Viewport and centers it. For a picture plan with no scale placed too small (Hazlet B02). */
   | { readonly type: "resizePlan"; readonly sheetId: string; readonly k?: number; readonly fit?: true; readonly pivot?: { readonly xIn: number; readonly yIn: number } }
   /** Rotate plan 90° (turn-plan.ts): `bytesBase64` is the page already turned by turnedPdfBytes. */
-  | { readonly type: "turnPlan"; readonly sheetId: string; readonly deg: 90 | -90; readonly bytesBase64: string; /** Resize the turned plan to fit the page's frame (the desk's Rotate). */ readonly fit?: boolean }
+  | { readonly type: "turnPlan"; readonly sheetId: string; readonly deg: 90 | -90; readonly bytesBase64: string; /** The picture as scanned, turned too, on a plan with Clean scan on. */ readonly scanBase64?: string; /** Resize the turned plan to fit the page's frame (the desk's Rotate). */ readonly fit?: boolean }
   /** Turn plan by any angle (level-plan.ts): `baked` is the plan already turned by leveledPlanBytes; a Sheet with no floor plan needs none. */
   | { readonly type: "levelPlan"; readonly sheetId: string; readonly deg: number; readonly baked?: BakedPlan; readonly keepRoutes?: boolean }
   /** Pull everything the frame cuts back inside it (frame-keep.ts). */
@@ -1653,14 +1654,15 @@ function setPlanViewOn(document: PlotDocument, sheetId: string, view: { zoom: nu
   return withDevices(updateSheet(document, sheetId, projected.sheet, now), projected.devices, now);
 }
 
-function turnPlanOn(document: PlotDocument, sheetId: string, deg: 90 | -90, bytesBase64: string, fit: boolean, now?: Date): PlotDocument {
+function turnPlanOn(document: PlotDocument, sheetId: string, deg: 90 | -90, bytes: { readonly bytesBase64: string; readonly scanBase64?: string }, fit: boolean, now?: Date): PlotDocument {
+  const { bytesBase64, scanBase64 } = bytes;
   const current = requireSheet(document, sheetId);
   if (deg !== 90 && deg !== -90) throw new PlotDocumentError("Rotate the plan 90° one way or the other");
   if (typeof bytesBase64 !== "string" || bytesBase64.length === 0) throw new PlotDocumentError("The turned floor plan is missing");
   const cameras = new Set(document.stencil.blocks.filter((block) => block.figure === "camera").map((block) => block.id));
   let turned: { sheet: Sheet; devices: Device[] };
   try {
-    turned = turnPlanContents({ sheet: current, devices: document.devices, deg, bytesBase64, isCamera: (device) => cameras.has(device.blockId) });
+    turned = turnPlanContents({ sheet: current, devices: document.devices, deg, bytesBase64, ...(scanBase64 ? { scanBase64 } : {}), isCamera: (device) => cameras.has(device.blockId) });
   } catch (error) {
     throw new PlotDocumentError(error instanceof Error ? error.message : "Plot can't rotate the plan");
   }
@@ -3873,7 +3875,8 @@ function applyActionCore(input: {
       const ky = action.sourceHeight / was.source.height;
       const clip = was.clip ? { x0: was.clip.x0 * kx, y0: was.clip.y0 * ky, x1: was.clip.x1 * kx, y1: was.clip.y1 * ky } : undefined;
       // A clean scan was of the old picture: the new one comes in as it is.
-      const { asScanned: _scan, clean: _clean, printed: _printed, ...rest } = was.source;
+      // The new picture stands as the plan on show does, whichever way up the old file was.
+      const { asScanned: _scan, clean: _clean, printed: _printed, turned: _turned, ...rest } = was.source;
       // From a PDF's scan the page's own words go: it is a picture of one page now, in pixels.
       const fromPdf = was.source.kind === "pdf" ? { kind: "image" as const, page: 1, pageCount: 1, unit: "px" as const } : {};
       const source = { ...rest, ...fromPdf, fileName: action.fileName, mimeType: action.mimeType, bytesBase64: action.bytesBase64, width: action.sourceWidth, height: action.sourceHeight, ...(was.source.kind === "image" && was.source.printed ? { printed: was.source.printed } : {}) };
@@ -4039,7 +4042,7 @@ function applyActionCore(input: {
       return withDevices(updateSheet(document, action.sheetId, turned.sheet, input.now), turned.devices, input.now);
     }
     case "turnPlan":
-      return turnPlanOn(document, action.sheetId, action.deg, action.bytesBase64, action.fit === true, input.now);
+      return turnPlanOn(document, action.sheetId, action.deg, action, action.fit === true, input.now);
     case "pullIntoViewport": {
       let pulled: PlotDocument;
       try {
@@ -5121,6 +5124,7 @@ function parseUnderlaySource(value: unknown): UnderlaySource {
     unit,
     ...(typeof value.printed === "number" && Number.isFinite(value.printed) && value.printed > 0 ? { printed: value.printed } : {}),
     ...parseScanKept(kind, value),
+    ...planTurnedOf(value.turned),
   };
 }
 
