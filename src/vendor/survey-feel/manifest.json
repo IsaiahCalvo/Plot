@@ -1,5 +1,5 @@
 {
-  "surveyCommit": "409e106e5cbed30297c4b73bc74fd48c349f9c2d",
+  "surveyCommit": "dd67e1a3151036bd379415affcd70a66811f697a",
   "files": {
     "src/utils/zoomGlide.js": "f0cea81f2c57585ef0925e5a695bfa9ab6048aceec2efea5a7a4c913cac9814a",
     "src/utils/elasticEdges.js": "0a6e1ba7d441cd1a767e2346ff0676abe0e0c90a319c709369bb6000757dc6f7",
