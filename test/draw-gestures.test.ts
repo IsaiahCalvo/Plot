@@ -164,8 +164,10 @@ describe("arrowheads", () => {
     expect(near).toBeLessThan(far);
   });
 
-  it("never grows a head longer than the line it sits on", () => {
-    expect(headSizeIn({ weightIn: 0.25, zoom: 1, lengthIn: 0.1 })).toBeCloseTo(0.1, 6);
+  it("holds a head to 3/8 of the line it sits on, and grows it with the line (KAL-1060)", () => {
+    expect(headSizeIn({ weightIn: 0.25, zoom: 1, lengthIn: 0.1 })).toBeCloseTo(0.0375, 6);
+    expect(headSizeIn({ weightIn: 0.25, zoom: 1, lengthIn: 1 })).toBeCloseTo(0.375, 6);
+    expect(headSizeIn({ weightIn: 0.25, zoom: 1, lengthIn: 4 })).toBeCloseTo(0.75, 6);
   });
 
   it("straddles the endpoint two thirds ahead and one third behind", () => {

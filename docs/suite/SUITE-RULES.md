@@ -642,6 +642,18 @@ file. A new shared size is added here first.
 Its icons are 16px and its line samples 18px (18 and 20 under a finger), and
 the bar is 36px tall.
 
+### The Move and Rotate handles
+
+Owner, 2026-12-30 (KAL-1063): "the move and rotate handles need to be next to
+each other always". Under a finger a picked mark has a Move handle and a
+Rotate handle. They are one pair: the same size, on one line, 40px from middle
+to middle, below the mark. When a bar covers that spot, or it is off the
+screen, both go to the next free spot together, never one alone. A mark that
+can't turn (a line, a polygon, a Callout) has Move alone, in the middle. A
+mouse drags the mark itself, so it sees Rotate alone. Plot has no Move handle.
+Survey holds the source of the spots (`src/utils/moveGripRoom.js`); Walkthru
+carries it byte for byte.
+
 ### Text alignment
 
 - A Text box with no saved choice starts at the top left. A new
@@ -652,6 +664,24 @@ the bar is 36px tall.
 - A box that fits its words has nowhere to move them, so the card dims the
   other two rows. A pick is one undo step and never changes the box's size.
 - The screen, the typing box, the print and the exported PDF agree.
+
+### Arrowheads
+
+Owner, 2026-12-30 (KAL-1060): the head stays in proportion to the line as the
+line is resized.
+
+- A head takes its size from the line's thickness, and never takes more than
+  3/8 of the line's length. A short arrow has a small head that grows as you
+  pull the line out, then holds. Two heads leave a quarter of the line between
+  them. It is the same for every kind of end.
+- The length is the whole line, along its bends. A callout uses the leg its
+  head sits on.
+- There is no separate head size setting. Line thickness sets it.
+- A picker's small sample shows the head at full size.
+- The screen, the hover outline, the print and the exported PDF agree.
+- The number is `HEAD_LENGTH_SHARE`: Survey `src/utils/lineRenderHelpers.js`
+  (the source), Walkthru's copy of that file, Plot
+  `src/document/drawing-geometry.ts`.
 
 ### Icons come from one file
 

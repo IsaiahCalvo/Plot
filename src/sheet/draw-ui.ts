@@ -53,6 +53,7 @@ import {
   solidHeadPoints,
   type DragOutTool,
 } from "../document/drawing-geometry.ts";
+import { runLengthIn } from "../document/dimension-format.ts";
 import { frameMiddle, isTurnedRectangle, shapeBox, shapeFrame, type Arrowheads, type Box, type HeadStyle } from "../document/shapes.ts";
 import { PX_PER_IN } from "./camera.ts";
 import { isEditingText } from "./text-edit.ts";
@@ -854,30 +855,24 @@ function strokeAttrs(stroke: StrokeStyle, px: number, zoom: number, inkVar = fal
 }
 
 /**
- * Spec 4.6. The head is `max(3 x weight, 8 screen px)`, never longer than the
- * line itself, and it is centered on the endpoint rather than tipped at it.
+ * Spec 4.6. The head is `max(3 x weight, 8 screen px)`, held to its share of the
+ * whole line, and it is centered on the endpoint rather than tipped at it.
  */
-function headSizeFor(from: Point, to: Point, weightIn: number, zoom: number): number {
-  const lengthIn = Math.hypot(to.xIn - from.xIn, to.yIn - from.yIn);
-  return headSizeIn({ weightIn, zoom, lengthIn });
-}
-
-function arrowHead(from: Point, to: Point, weightIn: number, px: number, color: string, zoom: number, style: HeadStyle = "solid"): string {
+function arrowHead(from: Point, to: Point, weightIn: number, px: number, color: string, zoom: number, style: HeadStyle = "solid", lengthIn = distance(from, to)): string {
   const angle = Math.atan2(to.yIn - from.yIn, to.xIn - from.xIn);
   if (isGridHead(style)) {
-    const ink = gridHeadInk(style, { at: to, angleRad: angle, weightIn, lengthIn: Math.hypot(to.xIn - from.xIn, to.yIn - from.yIn) });
+    const ink = gridHeadInk(style, { at: to, angleRad: angle, weightIn, lengthIn });
     const line = `stroke="${escapeAttr(color)}" stroke-width="${Math.max(weightIn * px, screenFloor(zoom, 1))}"`;
     if (ink.kind === "circle") return `<circle class="shape-head" cx="${ink.center.xIn * px}" cy="${ink.center.yIn * px}" r="${ink.r * px}" fill="none" ${line} />`;
     return `<path class="shape-head" d="${pathFromPoints(ink.points, px, ink.closed)}" ${ink.fill ? `fill="${escapeAttr(color)}"` : `fill="none" ${line}`} />`;
   }
-  const size = headSizeFor(from, to, weightIn, zoom);
+  const size = headSizeIn({ weightIn, zoom, lengthIn });
   if (style === "openCircle") {
     const width = Math.max(weightIn * px, screenFloor(zoom, 1));
     return `<circle class="shape-head" cx="${to.xIn * px}" cy="${to.yIn * px}" r="${(size / 2) * px}" fill="none" stroke="${escapeAttr(color)}" stroke-width="${width}" />`;
   }
   if (style === "vShape") {
     const width = Math.max(weightIn * px, screenFloor(zoom, 1));
-    const lengthIn = Math.hypot(to.xIn - from.xIn, to.yIn - from.yIn);
     const d = pathFromPoints(openHeadPoints({ at: to, angleRad: angle, weightIn, lengthIn }), px, false);
     return `<path class="shape-head" d="${d}" fill="none" stroke="${escapeAttr(color)}" stroke-width="${width}" stroke-linecap="round" stroke-linejoin="round" />`;
   }
@@ -937,18 +932,19 @@ export function svgForShape(shape: Shape, px: number, selected: boolean, zoom = 
       geom.kind === "arrow" ? geom.heads : { start: false, end: false };
     // The shaft stops short of a head, so the head reads as an end and not as a
     // triangle with a line through it. Spec 4.6.
-    const inset = (end: "a" | "b", on: boolean, style?: HeadStyle): number =>
-      on ? bodyInsetIn(style ?? "solid", shape.stroke.weightIn, headSizeFor(headFrom(geom, end), geom[end], shape.stroke.weightIn, INK_ZOOM), distance(headFrom(geom, end), geom[end])) : 0;
-    const drawn = runShortOfEnd(runShortOfEnd(pts, inset("b", headed.end, headed.endStyle)).reverse(), inset("a", headed.start, headed.startStyle)).reverse();
+    const lengthIn = runLengthIn(pts);
+    const inset = (on: boolean, style?: HeadStyle): number =>
+      on ? bodyInsetIn(style ?? "solid", shape.stroke.weightIn, headSizeIn({ weightIn: shape.stroke.weightIn, zoom: INK_ZOOM, lengthIn }), lengthIn) : 0;
+    const drawn = runShortOfEnd(runShortOfEnd(pts, inset(headed.end, headed.endStyle)).reverse(), inset(headed.start, headed.startStyle)).reverse();
     const lettered = geom.kind === "line" ? letterLayoutOf(shape) : null;
     visible = lettered ? letteredSvg(lettered, attrs, shape.stroke.color, px) : `<path ${attrs} d="${pathFromPoints(drawn, px, false)}" />`;
     extras = `<path ${hit} d="${pathFromPoints(pts, px, false)}" />`;
     if (geom.kind === "arrow") {
       if (geom.heads.end) {
-        extras += arrowHead(headFrom(geom, "b"), geom.b, shape.stroke.weightIn, px, shape.stroke.color, INK_ZOOM, geom.heads.endStyle);
+        extras += arrowHead(headFrom(geom, "b"), geom.b, shape.stroke.weightIn, px, shape.stroke.color, INK_ZOOM, geom.heads.endStyle, lengthIn);
       }
       if (geom.heads.start) {
-        extras += arrowHead(headFrom(geom, "a"), geom.a, shape.stroke.weightIn, px, shape.stroke.color, INK_ZOOM, geom.heads.startStyle);
+        extras += arrowHead(headFrom(geom, "a"), geom.a, shape.stroke.weightIn, px, shape.stroke.color, INK_ZOOM, geom.heads.startStyle, lengthIn);
       }
     }
   } else if (geom.kind === "polyline" && geom.region === "hatch") {
