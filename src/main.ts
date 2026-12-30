@@ -100,6 +100,7 @@ import { deskScaleLabel, liveCamFor, liveExtraViewport, liveViewScaleLabel, near
 import { forgetNotesSettle, giveUpNotesSettle, notesAwaitSettle, pickNotesCorner, settleNotesSpot } from "./sheet/notes-settle.ts";
 import { GENERAL_NOTES_WIDTH_IN } from "./document/general-notes.ts";
 import { warmSetPrintedWords } from "./document/set-printed-words.ts";
+import { warmMadeSheets } from "./sheet/page-state-view.ts";
 import { isDeviceHidden, isDeviceLocked, isLayerHidden, isLayerLocked, lockLayerOf } from "./document/layers.ts";
 import { fanShifts } from "./document/device-fan.ts";
 import { noteStack } from "./sheet/stack-pick.ts";
@@ -5338,7 +5339,8 @@ function warmSoon(idle: (run: (deadline: { timeRemaining(): number }) => void) =
     // to draw, so starting one with 5 ms left held up the next click by that
     // much. Three pages in one turn held the first Sheet switch for 90 ms.
     let pages = 0;
-    if (!warmSetPrintedWords(doc, () => pages++ === 0 && deadline.timeRemaining() >= 40)) warmSoon(idle);
+    const more = (): boolean => pages++ === 0 && deadline.timeRemaining() >= 40;
+    if (!warmSetPrintedWords(doc, more) || !warmMadeSheets(doc, more)) warmSoon(idle);
   });
 }
 

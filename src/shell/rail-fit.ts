@@ -110,8 +110,16 @@ export function installRailFit(): void {
   const inRail = (record: MutationRecord): boolean =>
     record.target instanceof Element &&
     (record.target.closest("[data-props-body]") !== null || [...record.addedNodes].some((node) => node instanceof Element && (node.matches("[data-props-body], .props-panel") || node.querySelector(".props-panel") !== null)));
+  // Fitted in the frame that shows the change, before it is drawn: reading heights right after a paint made one
+  // stop of the two, 160 ms on a slow laptop, and a drag that began with the pick stood still through it.
+  let owed = false;
   new MutationObserver((records) => {
-    if (!busy && records.some(inRail)) run();
+    if (busy || owed || !records.some(inRail)) return;
+    owed = true;
+    window.requestAnimationFrame(() => {
+      owed = false;
+      run();
+    });
   }).observe(document.body, { childList: true, subtree: true });
   window.addEventListener("resize", () => window.requestAnimationFrame(run));
 }
