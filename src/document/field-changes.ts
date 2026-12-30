@@ -17,8 +17,8 @@ import { allSheets, drawingNumber, holdsDevices, type Sheet } from "./sheet.ts";
 import { paperToPlan, planToPaper, sheetViewports } from "./viewports.ts";
 import { underlayToViewport, viewportToUnderlay } from "./scale.ts";
 import { collectMedia, mediaWords, newMedia, walkPhoto, type WalkMedia } from "./walk-media.ts";
-import { sameMarkDeletedHere } from "./field-mark-memory.ts";
-import { type LookedMarkup, markKind, markLook, measureShapes, restyled } from "./walk-mark-look.ts";
+import { sameMarkDeletedHere, wholeMarkDeletedHere } from "./field-mark-memory.ts";
+import { type LookedMarkup, markKind, markLook, measureShapes, restyled, rewordedLook } from "./walk-mark-look.ts";
 import { blockForItem, categoryForLibrary, categoryChanges, categoryMatch, plainBlockOf, plainBlocks, plainName, typicalForItem, libraryWords, type CameAgain, type SuiteLibrary } from "./suite-category.ts";
 import { closetKeyOf, gearClosetName, modelClosetText, type WallFieldHost } from "./wall-fields/closets.ts";
 import { distinctWalkSuiteId, shownSpot, walkPageKey } from "./walk-page.ts";
@@ -692,20 +692,31 @@ export function fieldSuggestions(
       // A Text box can hold two colors, its words' and its border's, and Survey sends back one of them.
       const ink = existing.geom.kind === "text" || existing.geom.kind === "callout" ? existing.geom.ink : undefined;
       const recolored = ![existing.stroke.color, ink].some((color) => color?.toLowerCase() === shape.stroke.color.toLowerCase());
-      const styled = restyled(existing, mark as LookedMarkup, inPerPt(where!));
+      const looked = fieldLook(shape, mark, where!);
+      const styled = restyled(existing, mark as LookedMarkup, inPerPt(where!), looked);
       if ((mark as LookedMarkup).wordMark) {
         const { color } = shape.stroke;
         if (recolored) push({ kind: "redline-update", sheetId: sheet.id, shape: { ...existing, stroke: { ...existing.stroke, color }, ...(existing.fill && existing.fill.kind !== "none" ? { fill: { ...existing.fill, color } } : {}) }, sheet: drawingNumber(sheet.id), words: `Edit red line on ${drawingNumber(sheet.id)}: ${(mark as LookedMarkup).wordMark}, its color` });
         continue;
       }
-      if (before && after && !recolored && sameMarkup(before.geom, after.geom)) {
+      const sized = looked.geom;
+      const reworded = rewordedLook(existing, looked, inPerPt(where!));
+      if (reworded) {
+        push({ kind: "redline-update", sheetId: sheet.id, shape: reworded, sheet: drawingNumber(sheet.id), words: `Edit red line on ${drawingNumber(sheet.id)}: ${mark.shape}, its look` });
+        continue;
+      }
+      // A Text box with nothing drawn round it is kept closer to its words here, so its corner is a point or two off the field's.
+      const wordsStay = existing.geom.kind === "text" && sized.kind === "text" && existing.geom.text === sized.text && (existing.turnDeg ?? 0) === (looked.turnDeg ?? 0)
+        && Math.hypot(existing.geom.origin.xIn - sized.origin.xIn, existing.geom.origin.yIn - sized.origin.yIn) <= 2 * inPerPt(where!);
+      if (before && after && !recolored && (wordsStay || sameMarkup(before.geom, after.geom))) {
         if (styled) push({ kind: "redline-update", sheetId: sheet.id, shape: styled, sheet: drawingNumber(sheet.id), words: `Edit red line on ${drawingNumber(sheet.id)}: ${mark.shape}, its line or Fill` });
         continue;
       }
       let geom = shape.geom;
-      const sized = fieldLook(shape, mark, where).geom;
       if (geom.kind === "text" && sized.kind === "text") geom = { ...geom, origin: sized.origin, widthIn: sized.widthIn, heightIn: sized.heightIn };
       if (geom.kind === "callout" && sized.kind === "callout") geom = { ...geom, origin: sized.origin, widthIn: sized.widthIn, heightIn: sized.heightIn };
+      // A line that moved keeps its ends and its bend, and ink its widths.
+      if (["line", "arrow", "pen"].includes(geom.kind) && (mark as LookedMarkup).style) geom = looked.geom;
       if (geom.kind === "text" && existing.geom.kind === "text") {
         geom = { ...existing.geom, origin: geom.origin, text: geom.text, widthIn: geom.widthIn, heightIn: geom.heightIn };
       } else if (geom.kind === "callout" && existing.geom.kind === "callout") {
@@ -733,6 +744,9 @@ export function fieldSuggestions(
     const [drawn, reading] = measureShapes(fieldLook(shape, mark, where), mark as LookedMarkup, inPerPt(where)) as [Shape, Shape?];
     // The designer took it and deleted it since: the field says nothing new.
     if (sameMarkDeletedHere(sheet, drawn)) continue;
+    // The walk's own mark goes by the id the walk gave it.
+    const { untouched, walkMarkId } = mark as LookedMarkup;
+    if (untouched && wholeMarkDeletedHere(sheet, clean(walkMarkId) ? `field-mark-${clean(walkMarkId)}` : id)) continue;
     const said = clean(mark.text) || (drawn.geom.kind === "dimension" || reading ? clean((mark as LookedMarkup).reading) : "");
     push({ kind: "redline", sheetId: sheet.id, shape: drawn, ...(reading ? { reading } : {}), sheet: drawingNumber(sheet.id), words: `Red line on ${drawingNumber(sheet.id)}: ${mark.shape}${said ? ` "${said}"` : ""}${who ? ` by ${who}` : ""}` });
   }
