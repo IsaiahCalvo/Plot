@@ -26,14 +26,15 @@ const PAGE = "[data-desk]:not(.landing)";
 const ON_TOP = ".popover, .flyout, .tool-menu, .file-popover, .list-card, .dialog, [role=dialog], [role=menu], [role=listbox], button, input, textarea, select, [contenteditable=true]";
 
 /** What Select picks by a press right on it. */
-const MARK = "[data-shape-id], [data-text-shape], [data-mark-id], [data-device], [data-handle], [data-resize-handle]";
+const MARK = "[data-shape-id], [data-text-shape], [data-mark-id], [data-device], .device-mark, [data-handle], [data-resize-handle]";
 
 /** Is this press on the drawing itself, not on a bar, a card or a button that lies over it? */
 export function pressOnPage(target: Element): boolean {
   const page = target.closest<HTMLElement>(PAGE);
   if (!page) return false;
   const over = target.closest(ON_TOP);
-  return !over || !page.contains(over);
+  // A Device on the plan is a button too, but it is the drawing's (a right click on one left the menu open, KAL-1016).
+  return !over || !page.contains(over) || over.closest(MARK) !== null;
 }
 
 export function watchLightMenu(menu: LightMenu): () => void {

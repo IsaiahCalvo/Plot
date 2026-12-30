@@ -13,7 +13,7 @@ const LIST_PX = 120;
 const LIST_FROM_PX = 40;
 
 export function fitViewCard(card: HTMLElement): void {
-  card.classList.remove("is-above", "is-lifted", "is-list-up");
+  card.classList.remove("is-above", "is-over-bars", "is-list-up");
   card.style.removeProperty("--card-lift");
   card.style.removeProperty("--list-room");
   const paper = card.closest<HTMLElement>(".paper");
@@ -38,7 +38,7 @@ export function fitViewCard(card: HTMLElement): void {
   const lift = Math.min(r.bottom - (p.bottom - EDGE_PX), r.top - (p.top + EDGE_PX));
   if (lift <= 0) return;
   // Its foot now sits on the paper's edge, so the Layers list opens upward.
-  card.classList.add("is-lifted");
+  card.classList.add("is-over-bars");
   card.style.setProperty("--card-lift", `${lift / scale}px`);
 }
 

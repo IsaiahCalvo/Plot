@@ -220,7 +220,7 @@ const OWN_KEYS = "[role=dialog], [role=alertdialog], .dialog, [data-schedule], .
  */
 function keysBackToDesk(event: Event): void {
   const target = event.target instanceof Element ? event.target : null;
-  if (!target?.closest("[data-app-frame]") || target.closest(OWN_KEYS)) return;
+  if (!target?.closest("[data-app-frame], .ws-host") || target.closest(OWN_KEYS)) return;
   window.setTimeout(() => giveDeskKeys(target), 0);
   // A drag's own paint can land a frame later.
   window.setTimeout(() => giveDeskKeys(target), 120);
@@ -240,14 +240,18 @@ function giveDeskKeys(pressed: Element | null): void {
   focusDeskForKeys(document.querySelector<HTMLElement>("[data-desk]:not(.sp-desk)"));
 }
 
+/** The desk stood aside while the whole set moved and could not hold the keys: it takes them back when it shows again, if nothing holds them. */
+export function deskTakesLostKeys(): void {
+  giveDeskKeys(null);
+}
+
 /**
  * A window or a menu gives the keys back to what opened it. When that has gone
  * (a shortcut opened the window with a menu's row in hand), nothing took them.
- * In the whole set the desk that held them is drawn again a moment after a page's tab is pressed.
  */
 function keysAfterWindow(event: FocusEvent): void {
   const left = event.target instanceof Element ? event.target : null;
-  if (!event.relatedTarget && left?.closest("[role=dialog], [role=alertdialog], [role=menu], .popover, .desk")) window.setTimeout(() => giveDeskKeys(null), 150);
+  if (!event.relatedTarget && left?.closest("[role=dialog], [role=alertdialog], [role=menu], .popover")) window.setTimeout(() => giveDeskKeys(null), 150);
 }
 
 /**
@@ -288,6 +292,8 @@ export function installTabStart(): void {
   window.addEventListener("pointerup", keepPressedField, true);
   window.addEventListener("pointercancel", keepPressedField, true);
   window.addEventListener("pointerup", keysBackToDesk, true);
+  // Marked words dragged off a panel end in the browser's own drag, which sends no pointerup.
+  window.addEventListener("dragend", keysBackToDesk, true);
   window.addEventListener("mousedown", menuKeepsKeys, true);
   document.addEventListener("focusout", clear, true);
   document.addEventListener("focusout", keysAfterWindow, true);
