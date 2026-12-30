@@ -34,6 +34,7 @@ describe("a Plot document in Archive when its walk is sent again (KAL-1055)", ()
   it("says who can restore it when this person can't", () => {
     expect(archiveRefusal(job("a"))).toBeNull();
     expect(archiveRefusal(job("a", { name: "Corner Shop", canManage: false }))).toBe("“Corner Shop” is in Archive. Ask the person who shared it, or the project's owner, to restore it. Then open this file again.");
+    expect(archiveRefusal(job("a", { name: "Corner Shop", canManage: false }), "link")).toMatch(/Then open this link again\.$/);
   });
 });
 

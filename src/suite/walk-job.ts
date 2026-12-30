@@ -27,8 +27,8 @@ export function lockRefusal(name: string, mine: boolean): string {
 }
 
 /** Why a document in Archive can't take what was sent: null when he may restore it. */
-export function archiveRefusal(job: Pick<SuiteJob, "name" | "canManage">): string | null {
-  return job.canManage ? null : `“${job.name}” is in Archive. Ask the person who shared it, or the project's owner, to restore it. Then open this file again.`;
+export function archiveRefusal(job: Pick<SuiteJob, "name" | "canManage">, opened: "file" | "link" = "file"): string | null {
+  return job.canManage ? null : `“${job.name}” is in Archive. Ask the person who shared it, or the project's owner, to restore it. Then open this ${opened} again.`;
 }
 
 /**

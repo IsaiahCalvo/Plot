@@ -2547,20 +2547,40 @@ async function openLinkedSharedJob(): Promise<void> {
   const url = new URL(window.location.href);
   const jobId = url.searchParams.get("job");
   const projectId = landingView.projectId;
-  if (!isUuid(jobId) || !projectId || !suiteState().projects.some((project) => project.id === projectId)) return;
+  const suite = suiteState();
+  if (!isUuid(jobId) || !projectId) return;
+  const canOpen = suite.projects.some((project) => project.id === projectId);
+  if (!canOpen && !suite.listRead) return;
   resolvingSharedJob = true;
   try {
     url.searchParams.delete("job");
     window.history.replaceState(window.history.state, "", url);
-    const drawing = state.plots.find((plot) => plot.share?.suite?.jobId === jobId && plot.share.suite.projectId === projectId);
+    // By its id alone: an old link still opens a document that somebody moved to another Project since (KAL-1055).
+    const drawing = state.plots.find((plot) => plot.share?.suite?.jobId === jobId);
+    const { remote, shelved } = sharedJob(jobId, suite);
+    if (shelved || (drawing && !remote && isShelved(drawing))) {
+      const refusal = shelved && archiveRefusal(shelved, "link");
+      if (refusal) return sayNow(refusal, "error");
+      const restore = async () => {
+        try {
+          await outOfArchive(drawing, shelved);
+          if (state.document) return;
+          if (drawing) await openExisting(drawing.path);
+          else await copyHere(jobId, true);
+        } catch (error) {
+          sayNow(failureWords("Couldn't restore this document", error), "error");
+        }
+      };
+      showHomeToast({ text: `“${shelved?.name ?? docName(drawing!)}” is in Archive.`, action: { label: "Restore and open", run: () => void restore() }, ms: 20000 });
+      return;
+    }
     if (drawing) {
       await openExisting(drawing.path);
       return;
     }
-    const remote = suiteState().jobs.find((job) => job.id === jobId && job.projectId === projectId);
     // Not on this device yet: fetch it, as a double-click on its row does, then open it.
     if (remote) await copyHere(jobId, true);
-    else sayNow("This drawing is unavailable in this project.", "error");
+    else sayNow(canOpen ? "This document is no longer in this project. Somebody took it out or deleted it." : "You can't open the project this link is for. It may be in Archive. Ask its owner to share it with you or restore it.", "error");
   } finally {
     resolvingSharedJob = false;
   }
