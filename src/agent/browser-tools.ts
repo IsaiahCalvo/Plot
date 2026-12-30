@@ -5,7 +5,7 @@ import { readVisio } from "../document/visio-read.ts";
 import { customBlock, imageBlock, importBlockFile } from "../shell/custom-block-import.ts";
 import { onDemandMissing, withCablesNamed } from "../document/cable-types.ts";
 import { parseCableText } from "../document/device-links.ts";
-import { acceptActions, fieldSuggestions, fieldChangesIn, readFieldPackage } from "../document/field-changes.ts";
+import { acceptActions, fieldSuggestions, fieldChangesIn, otherJobWords, readFieldPackage } from "../document/field-changes.ts";
 import { applyAction, applyActionsInOneSync, type PlotAction, type PlotDocument } from "../document/model.ts";
 import type { TypicalPatch } from "../document/typical-actions.ts";
 import { jobCopyOfLibrary, libraryCopyDrifted, libraryCopyEdited, LIBRARY_CODE } from "../document/typical-numbers.ts";
@@ -283,7 +283,7 @@ export function browserToolExecutor(host: BrowserHost) {
           ...(item.kind === "ambiguous" ? { suiteId: item.suiteId, candidates: item.candidates } : {}),
         }));
         const from = pkg.sourceApp ?? "unknown";
-        if (typeof args.accept !== "string") return { from, suggestions: summarize(suggestions), notes };
+        if (typeof args.accept !== "string") return { from, suggestions: summarize(suggestions), notes, ...(suggestions.length && otherJobWords(doc, pkg) ? { warning: otherJobWords(doc, pkg) } : {}) };
         const all = args.accept.trim().toLowerCase() === "all";
         const numbers = all ? [] : [...new Set(args.accept.split(",").map(Number))];
         const picked = all ? suggestions : numbers.map((n) => {

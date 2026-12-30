@@ -226,3 +226,16 @@ it("a floor copied in Plot: what the field did to each copy reaches that copy, b
   expect(device(copy)).toBeUndefined();
   expect(device(first)).toBeDefined();
 }, 120_000);
+
+it("says when the changes were made on another job, such as the one this was duplicated from", async () => {
+  const { pkg, read } = await made("Twin", ["--block", "block-c", "--at", "5,5"]);
+  const items = [{ ...pkg.items[0], tag: "C-9-09" }];
+  const own = { suiteJobId: pkg.job.suiteJobId, name: "Twin", source: { app: "plot" } };
+  expect((await read({ items, job: own })).warning).toBeUndefined();
+  const other = await read({ items, job: { ...own, suiteJobId: "11111111-1111-4111-8111-111111111111", name: "Design" } });
+  expect(other.suggestions).toHaveLength(1);
+  expect(other.warning).toBe("These changes were made on another job, “Design”. Check that they belong here before you accept.");
+  // Survey's own job, or one with nothing to accept, says nothing.
+  expect((await read({ items, job: { ...own, source: { app: "survey" } } })).warning).toBeUndefined();
+  expect((await read({ job: { ...own, suiteJobId: "other" } })).warning).toBeUndefined();
+}, 120_000);

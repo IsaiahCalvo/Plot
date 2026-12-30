@@ -58,7 +58,7 @@ const closetNamed = (document: PlotDocument, words: string): boolean =>
 
 type InItem = IncomingFieldEvidence & { /** One of several Devices with its shared id. */ readonly copy?: boolean; readonly source?: { readonly app?: string; readonly nativeId?: string }; readonly suiteId?: string; readonly tag?: string; readonly pageId?: string; readonly position?: Fraction; readonly location?: string; readonly building?: string; readonly wing?: string; readonly floor?: string | number; readonly mediaIds?: readonly string[]; readonly library?: { readonly categoryEntryId?: string; readonly typeEntryId?: string; readonly categoryName?: string; readonly typeName?: string } };
 export type FieldPackage = { readonly format?: string; readonly sourceApp?: string; readonly pages?: readonly InPage[]; readonly items?: readonly InItem[]; readonly annotations?: readonly unknown[];
-  readonly job?: { readonly suiteJobId?: string; readonly source?: { readonly app?: string } };
+  readonly job?: { readonly suiteJobId?: string; readonly name?: string; readonly source?: { readonly app?: string } };
   /** Survey must list only the original marks it successfully hydrated and inspected. */
   readonly inspectedMarkups?: readonly { readonly pageId: string; readonly id: string }[];
   /** Devices Plot sent that the field deleted. Survey lists only the ones it had and deleted. */
@@ -133,6 +133,17 @@ export function fieldChangesIn(bytes: Uint8Array): Uint8Array {
 /** The Plot job a package Survey wrote belongs to, or undefined for a job that did not start in Plot. */
 export function plotReturnJobId(pkg: FieldPackage | null | undefined): string | undefined {
   return pkg?.sourceApp === "survey" && pkg.job?.source?.app === "plot" ? clean(pkg.job.suiteJobId) || undefined : undefined;
+}
+
+/**
+ * Said when Survey made these changes on another job than this one, such as the job this one was duplicated from: a
+ * copy has the same devices, so its changes look right in either (KAL-1055). Blank when they belong here.
+ */
+export function otherJobWords(document: PlotDocument, pkg: FieldPackage): string {
+  const jobId = plotReturnJobId(pkg)?.toLowerCase();
+  if (!jobId || [document.project.id, document.project.suite?.jobId].some((id) => id?.toLowerCase() === jobId)) return "";
+  const name = clean(pkg.job?.name);
+  return `These changes were made on another job${name && name !== document.project.name ? `, “${name}”` : ""}. Check that they belong here before you accept.`;
 }
 
 const clean = (value: unknown): string => (typeof value === "string" ? value.trim() : "");

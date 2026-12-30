@@ -56,7 +56,7 @@ import { journalTimeline } from "./journal.ts";
 import { issueFindings, issueWarnings } from "./issue-warnings.ts";
 import { settleNotesForIssue } from "./notes-settle-cli.ts";
 import { kvjobZip, withoutSentMarks } from "../document/kvjob.ts";
-import { acceptActions, fieldSuggestions, fieldSummaryLine, fieldChangesIn, readFieldPackage } from "../document/field-changes.ts";
+import { acceptActions, fieldSuggestions, fieldSummaryLine, fieldChangesIn, otherJobWords, readFieldPackage } from "../document/field-changes.ts";
 import { planWalkImport, readWalkFile, walkCategoryWords } from "../document/walk-import.ts";
 import { walkPageTurns } from "../document/walk-page.ts";
 import { withOwnPages } from "../document/walk-own-pages.ts";
@@ -241,7 +241,7 @@ export const JOB_COMMANDS: Command[] = [
           words: s.words,
           ...(s.kind === "ambiguous" ? { suiteId: s.suiteId, pickKey: s.pickKey, candidates: s.candidates } : {}),
         }));
-      if (accept === undefined) return { from: pkg.sourceApp ?? "unknown", suggestions: view(listed.suggestions), ...(listed.notes.length ? { notes: listed.notes } : {}), next: listed.suggestions.length ? "Accept with --accept all, or name them: --accept 1,3" : fieldSummaryLine(0, listed.notes) };
+      if (accept === undefined) return { from: pkg.sourceApp ?? "unknown", suggestions: view(listed.suggestions), ...(listed.suggestions.length && otherJobWords(before, pkg) ? { warning: otherJobWords(before, pkg) } : {}), ...(listed.notes.length ? { notes: listed.notes } : {}), next: listed.suggestions.length ? "Accept with --accept all, or name them: --accept 1,3" : fieldSummaryLine(0, listed.notes) };
       const takeAll = accept.trim().toLowerCase() === "all";
       const picked = takeAll ? listed.suggestions : [...new Set(accept.split(",").map((one) => one.trim()))].map((one) => {
         const n = Number(one);
