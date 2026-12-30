@@ -1,3 +1,4 @@
+import { watchLightMenu } from "./menu-away.ts";
 import { floatBeside } from "./float.ts";
 
 /**
@@ -266,3 +267,9 @@ if (typeof window !== "undefined") {
     window.addEventListener("blur", closeListCard);
   }
 }
+
+watchLightMenu({
+  isOpen: () => open !== null,
+  holds: (target) => Boolean(open?.card.contains(target)),
+  close: () => closeListCard(),
+});

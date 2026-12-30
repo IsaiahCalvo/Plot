@@ -1170,8 +1170,6 @@
   font-weight: 600;
 }
 .home-avatar.is-large { flex-basis: 34px; height: 34px; font-size: calc(34px * 0.42); }
-/* A press outside lands on this clear layer and only closes the menu (Survey's profile-menu-scrim). */
-.home-profile-scrim { position: fixed; inset: 0; z-index: 49; background: transparent; }
 .home-profile-menu {
   position: absolute;
   bottom: calc(100% + 6px);

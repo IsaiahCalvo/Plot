@@ -1,3 +1,4 @@
+import { watchLightMenu } from "./menu-away.ts";
 import { icon } from "./icons.ts";
 import { bottomBarsInset } from "./bottom-bars.ts";
 import { camera, cameraApi } from "./contracts.ts";
@@ -234,7 +235,12 @@ export function installViewCard(): void {
     } else if (inner?.id === id) closeInner();
     else openInner(id);
   });
-  // On the way down, so a press on the page that stops there still shuts the card.
+  watchLightMenu({
+    isOpen: () => Boolean(card),
+    holds: (target) => Boolean(card?.contains(target) || target.closest("[data-view-open], .marks-hidden-chip, .list-card")),
+    close: () => closeViewCard(),
+  });
+  // A press on the rest of the window; one on the page is menu-away.ts's.
   document.addEventListener("pointerdown", (event) => {
     const target = event.target instanceof Element ? event.target : null;
     if (!card || !target || target.closest("[data-view-open], .marks-hidden-chip, .list-card")) return;

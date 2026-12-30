@@ -1,3 +1,4 @@
+import { watchLightMenu } from "../shell/menu-away.ts";
 import { holdCardForMenu } from "./device-card.ts";
 import { armFrom, armMidBetween, armPointFilter, armSnapOverride, armTempTrack, FROM_POINT, POINT_FILTERS, MID_BETWEEN, pointPromptActive, SNAP_OVERRIDES, TEMP_TRACK } from "./snap-override.ts";
 import { isTextEntryTarget } from "../document/history.ts";
@@ -53,6 +54,12 @@ function close(): void {
   keysWere = null;
   if (hadKeys || document.activeElement === document.body) back?.focus({ preventScroll: true });
 }
+
+watchLightMenu({
+  isOpen: () => document.querySelector(".canvas-menu") !== null,
+  holds: (target) => Boolean(target.closest(".canvas-menu")),
+  close,
+});
 
 /** Where a menu may stand: the window under the top bar and the page tabs, as Survey's (KAL-1001). It scrolls inside when it is taller. */
 function menuRoom(): { x: number; y: number; width: number; height: number } {

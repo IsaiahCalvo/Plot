@@ -63,7 +63,7 @@ export function railAccountHtml(view: AccountView = accountView()): string {
   const name = accountName({ email: view.email, name: view.name ?? "", online: true });
   const open = accountMenuState().open;
   const profile = { userId: view.userId ?? null, email: view.email, name: view.name ?? "", online: true };
-  return `<div class="home-profile rail-profile${open ? " is-open" : ""}" data-home-profile><button type="button" class="rail-picture" data-home-profile-chip aria-haspopup="menu" aria-expanded="${open}" aria-label="Account menu" data-tip="${esc(view.email || name)}" data-tip-side="right" style="background-color:${avatarFill(view.userId || view.email || name)}">${esc(accountInitials(name))}</button>${open ? `<div class="home-profile-scrim" data-home-profile-scrim aria-hidden="true"></div>${accountMenuHtml(profile, plotBuild(), true)}` : ""}</div>`;
+  return `<div class="home-profile rail-profile${open ? " is-open" : ""}" data-home-profile><button type="button" class="rail-picture" data-home-profile-chip aria-haspopup="menu" aria-expanded="${open}" aria-label="Account menu" data-tip="${esc(view.email || name)}" data-tip-side="right" style="background-color:${avatarFill(view.userId || view.email || name)}">${esc(accountInitials(name))}</button>${open ? accountMenuHtml(profile, plotBuild(), true) : ""}</div>`;
 }
 
 export function railFootHtml(): string {

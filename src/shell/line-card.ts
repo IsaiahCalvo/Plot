@@ -1,3 +1,4 @@
+import { watchLightMenu } from "./menu-away.ts";
 import "../styles/line-card.css";
 import { DASH_PRESETS } from "../document/dash-presets.ts";
 import { CALLOUT_HEADS, calloutHeadWord, isCalloutHead, type CalloutHead } from "../document/callout-head.ts";
@@ -461,3 +462,9 @@ export function styleEdit(key: string): ShapeStyleEdit {
   if (key === "cloud") return { border: "cloud" };
   return { stroke: { dash: DASH_PRESETS.find((preset) => preset.key === key)?.dash ?? [] }, border: "line" };
 }
+
+watchLightMenu({
+  isOpen: () => open !== null,
+  holds: (target) => Boolean(open?.root.contains(target)),
+  close: () => closeLineCard(),
+});

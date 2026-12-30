@@ -20,6 +20,7 @@ import {
 import { applyZoomChoice, refreshZoomReadout } from "./zoom-control.ts";
 import { refreshStatusStrip } from "./status-strip.ts";
 import { placeFlyouts } from "./flyouts.ts";
+import { watchLightMenu } from "./menu-away.ts";
 import { openPaneList, phoneLayerPane } from "./left-panel.ts";
 import { seatLeftPanels } from "./left-seat.ts";
 import { focusDeskForKeys } from "./tab-start.ts";
@@ -672,6 +673,14 @@ function bindKeys(): void {
     },
     true,
   );
+  watchLightMenu({
+    isOpen: () => chromeState().flyout !== null || chromeState().tabMenuSheetId !== null,
+    holds: (target) => Boolean(target.closest("[data-flyout], .flyout, .tab-menu, [data-sheet-tab]")),
+    close: () => {
+      setChromeState({ flyout: null, tabMenuSheetId: null });
+      applyChromeState();
+    },
+  });
   window.addEventListener("click", (event) => {
     const node = event.target instanceof Element ? event.target : null;
     if (chromeState().flyout === null && chromeState().tabMenuSheetId === null) {
