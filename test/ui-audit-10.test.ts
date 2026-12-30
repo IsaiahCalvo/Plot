@@ -73,4 +73,21 @@ describe("UI audit 10: Fill", () => {
     }
     expect(hatchPreviewSvg("BRICK")).not.toContain("fs-preview-dots");
   });
+
+  it("leaves the same gap at both edges of a Grid and a Lines tile", () => {
+    const edgeGaps = (name: string, axis: 0 | 1) => {
+      const svg = hatchPreviewSvg(name);
+      const [x, y, w, h] = svg.match(/viewBox="([^"]+)"/)![1]!.split(" ").map(Number) as [number, number, number, number];
+      const [start, size] = axis === 0 ? [x, w] : [y, h];
+      const at = [...svg.matchAll(/M(\S+) (\S+?)L(\S+) ([^M"]+)/g)]
+        .filter((m) => m[1 + axis] === m[3 + axis])
+        .map((m) => Number(m[1 + axis]) - start);
+      return [Math.min(...at), size - Math.max(...at)] as const;
+    };
+    for (const [name, axis] of [["NET", 0], ["NET", 1], ["LINE", 1]] as const) {
+      const [first, last] = edgeGaps(name, axis);
+      expect(first).toBeGreaterThan(1);
+      expect(first).toBeCloseTo(last, 1);
+    }
+  });
 });
