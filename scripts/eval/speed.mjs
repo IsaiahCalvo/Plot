@@ -23,7 +23,7 @@ export async function speed(bench, check) {
   for (let i = 0; i < 3; i += 1) {
     const w = await bench.window();
     const from = Date.now();
-    await w.page.goto(`${bench.url}/index.html`);
+    await w.page.goto(bench.start);
     await w.page.waitForSelector("html[data-booted]", { state: "attached" });
     await w.page.locator(".landing-row-title").first().waitFor();
     starts.push(Date.now() - from);

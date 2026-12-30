@@ -207,7 +207,11 @@ export function installViewCard(): void {
     if (!target) return;
     if (target.closest("[data-view-open]")) {
       if (card) closeViewCard();
-      else openViewCard();
+      else {
+        openViewCard();
+        // Opened with keys: the card hangs at the end of the page, far from its button in the Tab order.
+        if (event.detail === 0) card!.querySelector<HTMLElement>("button:not([aria-disabled=true])")?.focus({ preventScroll: true });
+      }
       return;
     }
     if (target.closest("[data-full-screen]")) {

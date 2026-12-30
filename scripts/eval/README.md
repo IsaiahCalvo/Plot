@@ -16,10 +16,12 @@ CHROME=<chromium> SITE=dist-site node scripts/eval/run.mjs look speed # some of 
 | `files-in` | Every kind of file opens; odd PDF pages; bad files refused in plain words |
 | `files-out` | PDF, PowerPoint, Visio, Excel, CAD and job files hold every page and mark, and open again |
 | `drawing` | Each tool draws, undoes, redoes, and is there after a reload; two windows; no internet |
-| `keys` | Everything can be reached with keys alone, and shows its ring |
+| `plan` | Zoom, fit and Escape inside a Viewport; the page's own fit; the highlighter over dark lines |
+| `keys` | Everything can be reached with keys alone, and shows its ring; a menu takes the keys and gives them back |
 | `windows` | Every button's window fits the screen and shuts |
 | `odd` | Faults found by hand once: Back, half-typed words, a quick stroke, Undo in a hurry, a full disk, a part that won't load, photos, memory |
-| `look` | Contrast, cut words, hover, press, cursor, sizes, places and motion, in light and dark |
+| `look` | Contrast, cut words, hover, press, cursor, sizes, places and motion, in light and dark, and Windows contrast themes still tell on from off |
+| `motion` | Every menu and window, frame by frame: its time, its curve, its slide, coming and going |
 | `speed` | Waits in milliseconds and frames that came late. Runs alone, after the rest |
 
 A line that falls short names what it saw. Speed depends on the computer: compare runs on the same one.

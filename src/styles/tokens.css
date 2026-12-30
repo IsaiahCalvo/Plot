@@ -473,7 +473,7 @@ html[data-theme="dark"] :is(.paper, .paper-draft, .theme-paper, [data-stencil] .
   --scroll-inset: 2px;
   --scroll-hit: 22px;
   --scroll-hold: 700ms;
-  --dur-scroll-track: 160ms;
+  --dur-scroll-track: var(--motion-state);
 
   /* Motion: the suite's shared times by name (docs/suite/SUITE-RULES.md,
      Motion). Hover in and out, pressed back to hover, and selected take

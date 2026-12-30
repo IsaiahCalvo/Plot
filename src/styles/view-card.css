@@ -72,9 +72,11 @@
   animation: view-card-in var(--motion-menu) var(--ease-out);
 }
 
+/* From the strip it opens beside. */
 @keyframes view-card-in {
   from {
     opacity: 0;
+    transform: translateX(var(--slide));
   }
 }
 
