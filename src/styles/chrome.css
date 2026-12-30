@@ -3118,7 +3118,11 @@ label.dock-btn {
   transition: background-color var(--motion-state) var(--ease-out);
 }
 
+/* Home stays at the left while the jobs scroll under it, as in Walkthru. */
 #app .app-tab.is-home {
+  position: sticky;
+  left: 0;
+  z-index: 1;
   flex: 0 0 168px;
   gap: 7px;
   width: 168px;
