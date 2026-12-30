@@ -87,23 +87,27 @@ export function parseTextSize(value: unknown): number | null {
   return typeof value === "number" && Number.isFinite(value) && value >= TEXT_SIZE_MIN_PT && value <= TEXT_SIZE_MAX_PT ? Math.round(value * 1000) / 1000 : null;
 }
 
-/** "6.29 pt": a canvas size as it prints on 11x17. */
+/** The Size list's own sizes, canvas points. */
+const LISTED_SIZES_PT: readonly number[] = TEXT_SIZES_PT11.map((pt) => Math.round(canvasPt(pt) * 1000) / 1000);
+const sameSize = (a: number, b: number): boolean => Math.abs(a - b) < 0.01;
+
+/**
+ * "6.3 pt": a canvas size as it prints on 11x17, one wording for the picked mark's bar, the typing
+ * bar, the panel and Undo (the bar said 6.29 beside the panel's 6.3, KAL-1065). The list's own sizes
+ * read rounded (UI audit 31); the stored size stays Schneider's exact one. A size off the list keeps
+ * its two places.
+ */
 export function textSizeLabel(sizePt: number): string {
-  return `${Number(pt11Of(sizePt).toFixed(2))} pt`;
+  return `${Number(pt11Of(sizePt).toFixed(LISTED_SIZES_PT.some((s) => sameSize(s, sizePt)) ? 1 : 2))} pt`;
 }
 
 /** The Size list's choices, with the current size added when it is not one of them. */
 export function textSizeChoices(current: number | null): { readonly value: string; readonly label: string; readonly on: boolean }[] {
-  const sizes = TEXT_SIZES_PT11.map((pt) => Math.round(canvasPt(pt) * 1000) / 1000);
-  const near = (a: number, b: number): boolean => Math.abs(a - b) < 0.01;
-  const all = current !== null && !sizes.some((s) => near(s, current)) ? [...sizes, current].sort((a, b) => a - b) : sizes;
-  // UI audit 31: the list's own sizes read rounded ("6.3 pt", not "6.29 pt"); the
-  // stored size stays Schneider's exact one. A size off the list keeps its two places.
-  const word = (s: number): string => (sizes.some((x) => near(x, s)) ? `${Number(pt11Of(s).toFixed(1))} pt` : textSizeLabel(s));
+  const all = current !== null && !LISTED_SIZES_PT.some((s) => sameSize(s, current)) ? [...LISTED_SIZES_PT, current].sort((a, b) => a - b) : LISTED_SIZES_PT;
   return all.map((s) => ({
     value: String(Math.round(s * 1000) / 1000),
-    label: near(s, DEFAULT_TEXT_SIZE_PT) ? `${word(s)}, plan note` : word(s),
-    on: current !== null && near(s, current),
+    label: sameSize(s, DEFAULT_TEXT_SIZE_PT) ? `${textSizeLabel(s)}, plan note` : textSizeLabel(s),
+    on: current !== null && sameSize(s, current),
   }));
 }
 
