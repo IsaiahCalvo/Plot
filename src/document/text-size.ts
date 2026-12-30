@@ -1,4 +1,5 @@
 import type { Sheet } from "./sheet.ts";
+import { calloutFollowing } from "./callout-bend.ts";
 import type { CalloutGeom, Shape, TextGeom, TextRow, TextSide } from "./shapes.ts";
 import { canvasPt, pt11Of, TYPE } from "./paper-tokens.ts";
 import { SHAPE_TEXT_PAD_Y_IN, SHAPE_TEXT_PT, shapeTextHeightIn, textHugsWords, widestWordBoxIn } from "./print-text.ts";
@@ -122,7 +123,8 @@ export function sizedTextGeom<G extends TextGeom | CalloutGeom>(geom: G, sizePt:
   const moved = grew > 0 && geom.kind === "text" && textCentered(geom) ? { origin: { xIn: geom.origin.xIn - grew / 2, yIn: geom.origin.yIn } } : {};
   const need = shapeTextHeightIn(geom.text, wide, sizePt, textRegular(geom));
   const heightIn = textHugsWords(geom) ? need : Math.max(need, geom.heightIn);
-  return { ...next, ...moved, widthIn: wide, heightIn };
+  const sized = { ...next, ...moved, widthIn: wide, heightIn };
+  return geom.kind === "callout" ? (calloutFollowing(geom, sized as unknown as CalloutGeom) as G) : sized;
 }
 
 /** Sets the size on each picked Text box and Callout; other Shapes are left alone. */

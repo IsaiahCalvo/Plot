@@ -52,6 +52,9 @@ error message through it.
 true square or circle when its sides come close, and lets go as the pull goes on
 (KAL-1061). `src/sheet/square-snap.ts` fits it to Plot's drawing and resizing.
 
+`calloutBend.js` (Survey's `src/utils/`) says where a Callout's line bends and when that
+bend follows the box (KAL-1069). `src/document/callout-bend.ts` turns it into Plot's inches.
+
 `textAlignGrid.js` (Survey's `src/utils/`) and `TextAlignGrid.css` (its
 `src/components/`) are the nine-spot text alignment card: its words, which rows can
 do something, the arrow keys and the look. `src/shell/text-align-card.ts` draws it.

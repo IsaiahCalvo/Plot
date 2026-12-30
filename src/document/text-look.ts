@@ -1,3 +1,4 @@
+import { calloutFollowing } from "./callout-bend.ts";
 import { boldWidthIn, fitTextGeom, regularWidthIn, shapeLineIn, shapeTextHeightIn, SHAPE_TEXT_PAD_X_IN, SHAPE_TEXT_PAD_Y_IN, textHugsWords } from "./print-text.ts";
 import { isTextRow, isTextSide, type CalloutGeom, type Shape, type TextFamily, type TextGeom, type TextRow, type TextSide } from "./shapes.ts";
 import type { Sheet } from "./sheet.ts";
@@ -70,7 +71,9 @@ function lookOn<G extends TextGeom | CalloutGeom>(geom: G, look: TextLook): G {
     const valign = look.valign ?? row;
     // A snug box stays snug when bold or regular breaks its lines elsewhere.
     const snug = weight !== was && textHugsWords(geom) ? { heightIn: shapeTextHeightIn(geom.text, geom.widthIn, geom.sizePt, weight === "regular") } : {};
-    return fitTextGeom({ ...rest, ...snug, ...(weight ? { weight } : {}), ...(align ? { align } : {}), ...(valign ? { valign } : {}), ...withWordMarks(geom, look) }) as G;
+    const next = fitTextGeom({ ...rest, ...snug, ...(weight ? { weight } : {}), ...(align ? { align } : {}), ...(valign ? { valign } : {}), ...withWordMarks(geom, look) }) as G;
+    // From the box as it was, so one that closes up and grows again in the same step is still followed.
+    return geom.kind === "callout" && geom.knee ? (calloutFollowing(geom, { ...(next as CalloutGeom), knee: geom.knee, ...(geom.more ? { more: geom.more } : {}) }) as G) : next;
   }
   const text = geom as TextGeom;
   const line = text.face ? text : oneLine(text, look);

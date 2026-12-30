@@ -295,7 +295,7 @@ import { leavesPicked } from "./sheet/draft-look.ts";
 import { TOOL_LETTERS } from "./shell/tool-labels.ts";
 import { letterMeans } from "./shell/key-custom.ts";
 import { hitAt } from "./document/select.ts";
-import { calloutKneeAt, commandPrompt, currentDrawSession, isDrafting, finishDraw, finishStandingRun, isDrawTool, isTraceMode, resetDrawSession, setPolarLock, setSnapping, type DrawCommit, type DeskTool } from "./sheet/draw-ui.ts";
+import { calloutKneeAt, commandPrompt, paintTypedCallout, currentDrawSession, isDrafting, finishDraw, finishStandingRun, isDrawTool, isTraceMode, resetDrawSession, setPolarLock, setSnapping, type DrawCommit, type DeskTool } from "./sheet/draw-ui.ts";
 import { DEFAULT_SNAP_KINDS_OFF, setSnapKindsOff } from "./document/snap-curves.ts";
 import { setShiftStepDeg } from "./document/geom.ts";
 import { nextMatchTarget } from "./sheet/match-line-panel.ts";
@@ -13430,6 +13430,10 @@ function provideSlots(): void {
     },
     commit: (shapeId, text) => {
       void editShapeText(shapeId, text);
+    },
+    grew: (shapeId, heightIn) => {
+      const shape = selectedSheet()?.shapes.find((item) => item.id === shapeId);
+      if (shape) paintTypedCallout(shape, heightIn);
     },
   });
   bindTextEditBar();

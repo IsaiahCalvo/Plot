@@ -21,6 +21,7 @@
     "src/utils/textAlignGrid.js": "9b2b69eeab6b87507bab74cce0ee74fb1b96f83047702c9ffde72c48c3db4374",
     "src/utils/annotationSize.js": "6732405db0ad5c2c75e2885299a6e73f7b49c1ff72f2e23afc3cb0f304fbfbe0",
     "src/utils/squareSnap.js": "39b563b1545e0cdcf921625a2e5e52d6100e9244c9f4836fff0118db4a702b80",
+    "src/utils/calloutBend.js": "61197fc734b874cd21551f0381452cbfe3ba7d7229d2ca3314f2ce23b6b6910d",
     "src/components/TextAlignGrid.css": "7ddc0c4e660875eb94223ff7a5e07c9650f61448f0a4d41fcab6bfa74a246a4f",
     "src/styles/suite-tokens.css": "b1bff44e65b68b91f9f4699aba28879368e33e5a02b8f3c14c0df4f70e1efa63",
     "src/utils/suiteIcons.js": "85b5ceccd61629fda106d9e7d46a2fae3212e854f2a592fc59b05d54bf6f9774",

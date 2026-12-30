@@ -9,6 +9,7 @@ import { cleanBump, cloudOutline, cloudRing } from "./cloud.ts";
 import { cleanLetters } from "./letter-line.ts";
 import { parseWordMarks, type WordMarks } from "./word-marks.ts";
 import { parseInk } from "./pen-type.ts";
+import { calloutFollowing } from "./callout-bend.ts";
 import { isCalloutHead, type CalloutHead } from "./callout-head.ts";
 import { cleanByLayer, type ByLayer } from "./layer-style.ts";
 import { parseTextSize, TEXT_SIZE_MAX_PT, TEXT_SIZE_MIN_PT } from "./text-size.ts";
@@ -669,9 +670,9 @@ export function textBoxOf(geom: TextGeom | CalloutGeom): Box {
   return { xIn: geom.origin.xIn, yIn: geom.origin.yIn, widthIn: geom.widthIn, heightIn: geom.heightIn };
 }
 
-/** A Callout whose words' box is `box`: the tips and bends stay where they are, as in Survey. */
+/** A Callout whose words' box is `box`: the tips stay where they are, and a bend he never moved follows the box, as in Survey. */
 export function calloutWithBox(geom: CalloutGeom, box: Box): CalloutGeom {
-  return fitTextGeom({ ...geom, origin: { xIn: box.xIn, yIn: box.yIn }, widthIn: Math.max(MIN_SHAPE_IN, box.widthIn), heightIn: Math.max(MIN_SHAPE_IN, box.heightIn) });
+  return fitTextGeom(calloutFollowing(geom, { ...geom, origin: { xIn: box.xIn, yIn: box.yIn }, widthIn: Math.max(MIN_SHAPE_IN, box.widthIn), heightIn: Math.max(MIN_SHAPE_IN, box.heightIn) }));
 }
 
 /**
@@ -1076,7 +1077,7 @@ export function scaleShape(shape: Shape, ratio: number): Shape {
   if (geom.kind === "callout") {
     return {
       ...shape,
-      geom: fitTextGeom({
+      geom: fitTextGeom(calloutFollowing(geom, {
         ...geom,
         tip: scalePoint(geom.tip, origin),
         ...(geom.knee ? { knee: scalePoint(geom.knee, origin) } : {}),
@@ -1085,7 +1086,7 @@ export function scaleShape(shape: Shape, ratio: number): Shape {
         origin: scalePoint(geom.origin, origin),
         widthIn: geom.widthIn * ratio,
         heightIn: geom.heightIn * ratio,
-      }),
+      })),
     };
   }
   if (geom.kind === "dimension") {
@@ -1169,7 +1170,7 @@ function mapGeom(geom: ShapeGeom, map: (point: Point) => Point, scaleLength: (le
     heightIn: Math.max(MIN_SHAPE_IN, Math.abs(far.yIn - origin.yIn)),
   };
   if (geom.kind === "callout") {
-    return fitTextGeom({ ...geom, tip: map(geom.tip), ...(geom.knee ? { knee: map(geom.knee) } : {}), ...mapCalloutMore(geom, map), ...(geom.measure ? { measure: map(geom.measure) } : {}), ...box });
+    return fitTextGeom(calloutFollowing(geom, { ...geom, tip: map(geom.tip), ...(geom.knee ? { knee: map(geom.knee) } : {}), ...mapCalloutMore(geom, map), ...(geom.measure ? { measure: map(geom.measure) } : {}), ...box }));
   }
   // Widened by its W field or a side handle, a box Plot had grown to hold wrapped words comes back down to
   // them (hub, 2026-11-10: BOILER ROOM widened and the box stayed 1.9 in tall).
@@ -2118,7 +2119,7 @@ export function stretchShape(shape: Shape, inside: (point: Point) => boolean, dx
     case "callout": {
       const boxed = inside(geom.origin) ? translateShape(shape, dxIn, dyIn) : shape;
       const g = boxed.geom as CalloutGeom;
-      return { ...boxed, geom: { ...g, tip: move(geom.tip), ...(geom.knee ? { knee: move(geom.knee) } : {}), ...mapCalloutMore(geom, move), ...(geom.measure ? { measure: move(geom.measure) } : {}) } };
+      return { ...boxed, geom: calloutFollowing(geom, { ...g, tip: move(geom.tip), ...(geom.knee ? { knee: move(geom.knee) } : {}), ...mapCalloutMore(geom, move), ...(geom.measure ? { measure: move(geom.measure) } : {}) }) };
     }
     case "rectangle":
     case "cloud": {

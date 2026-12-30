@@ -17,7 +17,7 @@ import { selectionItems, type PickItem } from "../document/select.ts";
 
 import { viewportBoxInches } from "../document/sheet.ts";
 import { apertureInches, snapOverride, snapPoint, type SnapAxis, type SnapHit } from "../document/snap.ts";
-import { calloutAnchor, calloutKnee, headFrom, lineRun, runShortOfEnd, calloutLeaderRuns, textBoxOf, DEFAULT_ARROW_IN, DEFAULT_WEIGHT_IN, defaultStroke, geomSegments, isClosedGeom, shapeTurnDeg, textCorners } from "../document/shapes.ts";
+import { headFrom, lineRun, runShortOfEnd, calloutLeaderRuns, textBoxOf, DEFAULT_ARROW_IN, DEFAULT_WEIGHT_IN, defaultStroke, geomSegments, isClosedGeom, shapeTurnDeg, textCorners } from "../document/shapes.ts";
 import { drawnDash } from "../document/dash-presets.ts";
 import { END_TOOLS, headsOf } from "../document/line-ends.ts";
 import { paintForTool } from "../document/tool-settings.ts";
@@ -56,7 +56,7 @@ import {
 import { runLengthIn } from "../document/dimension-format.ts";
 import { frameMiddle, isTurnedRectangle, shapeBox, shapeFrame, type Arrowheads, type Box, type HeadStyle } from "../document/shapes.ts";
 import { PX_PER_IN } from "./camera.ts";
-import { isEditingText } from "./text-edit.ts";
+import { isEditingText, onTextEditGrow, typedBoxHeightIn } from "./text-edit.ts";
 import {
   ENDPOINT_PX,
   GHOST_PX,
@@ -102,6 +102,7 @@ import { decodeUnderlayBytes } from "../document/underlay.ts";
 import { splineCubics, type SplineKnots, type SplineMethod } from "../document/spline.ts";
 import { splineDraft } from "./spline-command.ts";
 import { calloutArrow, type CalloutHead } from "../document/callout-head.ts";
+import { calloutFollowing, calloutKneeFor } from "../document/callout-bend.ts";
 import { inkOutline } from "../document/ink-outline.ts";
 import { inkFor, type InkSample } from "../document/pen-type.ts";
 import { wordsInk, type WordMarks } from "../document/word-marks.ts";
@@ -1545,17 +1546,9 @@ function sheetScaleOf(sheet: Sheet): number | null {
 const CALLOUT_BOX_IN = { widthIn: 120 / 72, heightIn: 32 / 72 };
 const CALLOUT_CLEAR_IN = 10 / 72;
 
-/** Survey's new callout bends once, this far from the tip toward the middle of its words. */
-const CALLOUT_KNEE_IN = 40 / 72;
-
-/** Where a new Callout's leader bends, or nothing when the words sit too close for a bend. */
-export function calloutKneeAt(tip: Point, origin: Point): { knee?: Point } {
-  const dx = origin.xIn + CALLOUT_BOX_IN.widthIn / 2 - tip.xIn;
-  const dy = origin.yIn + CALLOUT_BOX_IN.heightIn / 2 - tip.yIn;
-  const far = Math.hypot(dx, dy);
-  if (far < 1e-6) return {};
-  const knee = { xIn: tip.xIn + (dx / far) * CALLOUT_KNEE_IN, yIn: tip.yIn + (dy / far) * CALLOUT_KNEE_IN };
-  return calloutKnee({ kind: "callout", tip, knee, origin, ...CALLOUT_BOX_IN, text: "" }) ? { knee } : {};
+/** Where a new Callout's leader bends (callout-bend.ts). `heightIn`: the box grown taller by the words typed so far. */
+export function calloutKneeAt(tip: Point, origin: Point, heightIn: number = CALLOUT_BOX_IN.heightIn): { knee?: Point } {
+  return calloutKneeFor(tip, { origin, widthIn: CALLOUT_BOX_IN.widthIn, heightIn });
 }
 
 /** The box's two corners for a drag from the tip to `to`. Where it would cover the tip it slides out by the nearest side. */
@@ -1580,12 +1573,26 @@ let typedCallout: { tip: Point; origin: Point } | null = null;
 
 export function setTypedCallout(next: { tip: Point; origin: Point } | null): void {
   typedCallout = next;
+  repaintTyped = null;
+}
+
+/** Paints a new Callout's line again: the words he types make the box taller, and the line leaves its middle. */
+let repaintTyped: (() => void) | null = null;
+onTextEditGrow(() => repaintTyped?.());
+
+/** A Callout on the page while its words are typed: its border and line go with the box. `null` puts it back. */
+export function paintTypedCallout(shape: Shape, heightIn: number | null): void {
+  const { geom } = shape;
+  if (geom.kind !== "callout") return;
+  const node = document.querySelector<SVGGElement>(`[data-shape-layer] .shape-mark[data-shape-id="${CSS.escape(shape.id)}"]`);
+  if (!node) return;
+  const tall = heightIn !== null && heightIn > geom.heightIn ? { ...shape, geom: calloutFollowing(geom, { ...geom, heightIn }) } : shape;
+  node.outerHTML = markSvg(tall, PX_PER_IN, node.classList.contains("is-selected"), lastZoom);
 }
 
 function typedLeaderSvg(typed: { tip: Point; origin: Point }, stroke: StrokeStyle, zoom: number): string {
-  const bend = calloutKneeAt(typed.tip, typed.origin);
-  const from = calloutAnchor({ kind: "callout", tip: typed.tip, ...bend, origin: typed.origin, ...CALLOUT_BOX_IN, text: "" });
-  const run = [typed.tip, ...(bend.knee ? [bend.knee] : []), from];
+  const heightIn = Math.max(CALLOUT_BOX_IN.heightIn, typedBoxHeightIn());
+  const [run = []] = calloutLeaderRuns({ kind: "callout", tip: typed.tip, ...calloutKneeAt(typed.tip, typed.origin, heightIn), origin: typed.origin, widthIn: CALLOUT_BOX_IN.widthIn, heightIn, text: "" });
   const { line, head } = calloutArrow(calloutHeadNow(), run, stroke.weightIn);
   const leader = svgForShape({ id: "draft", layerId: "layer-shapes", stroke, geom: { kind: "polyline", points: line, closed: false } }, PX_PER_IN, false, zoom);
   return `${leader}${head ? arrowHead(run[1]!, typed.tip, head.weightIn, PX_PER_IN, stroke.color, INK_ZOOM, head.style) : ""}`;
@@ -1634,7 +1641,10 @@ export function paintDrawOverlay(overlay: SVGSVGElement, sheet: Sheet, live: Dra
   overlay.style.mixBlendMode = live?.tool === "highlighter" ? "multiply" : "";
   draftLook(isDrafting(live));
   if (!live || ((live.tool === "text" || live.tool === "callout") && isEditingText())) {
-    if (live && typedCallout && isEditingText()) overlay.insertAdjacentHTML("beforeend", typedLeaderSvg(typedCallout, defaultStroke(live.stroke), zoom));
+    if (live && typedCallout && isEditingText()) {
+      repaintTyped = () => paintDrawOverlay(overlay, sheet, live, zoom);
+      overlay.insertAdjacentHTML("beforeend", typedLeaderSvg(typedCallout, defaultStroke(live.stroke), zoom));
+    }
     return;
   }
   const pts = lockTypedSpan(live, previewPoints(live));

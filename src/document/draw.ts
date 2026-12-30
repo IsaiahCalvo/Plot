@@ -6,6 +6,7 @@ import { requireCloudSize } from "./cloud.ts";
 import { canCloud, CLOUD_REFUSAL, marksRevision } from "./cloud-border.ts";
 import { withCloudBump } from "./cloud-bump.ts";
 import { cleanRevision } from "./cloud-delta.ts";
+import { calloutFollowing } from "./callout-bend.ts";
 import { fitTextGeom } from "./print-text.ts";
 import { parseTextSize, TEXT_SIZE_MAX_PT, TEXT_SIZE_MIN_PT, textSizeLabel } from "./text-size.ts";
 import { widthsOn } from "./pen-type.ts";
@@ -40,6 +41,7 @@ import {
   turnPoint,
   type ArcConstruction,
   type Arrowheads,
+  type CalloutGeom,
   type CircleConstruction,
   parsePolylineFill,
   type PolylineFill,
@@ -493,7 +495,12 @@ export function drawCalloutOn(
   const tip = requireViewportPoint(sheet, input.tip, "Callout");
   const origin = requireViewportDrop(sheet, input.origin.xIn, input.origin.yIn, "Callout");
   const box = clampTextBox(sheet, origin, input.widthIn ?? DEFAULT_TEXT_WIDTH_IN, input.heightIn ?? DEFAULT_TEXT_HEIGHT_IN);
-  const plain = fitTextGeom({ kind: "callout" as const, tip, ...(input.knee ? { knee: requireViewportPoint(sheet, input.knee, "Callout bend") } : {}), ...box, text: requireShapeText(input.text), ...backgroundOf(input.background), ...textSizeInput(input.sizePt), ...(input.head && input.head !== "solid" ? { head: input.head } : {}) });
+  const drawnBox = { origin: input.origin, widthIn: input.widthIn ?? DEFAULT_TEXT_WIDTH_IN, heightIn: input.heightIn ?? DEFAULT_TEXT_HEIGHT_IN };
+  const knee = input.knee ? { knee: requireViewportPoint(sheet, input.knee, "Callout bend") } : {};
+  const placed: CalloutGeom = { kind: "callout", tip, ...knee, ...box, text: "" };
+  // A box held inside the Viewport takes its own bend with it.
+  const bend = placed.knee ? calloutFollowing({ ...placed, ...drawnBox, tip: input.tip }, placed) : placed;
+  const plain = fitTextGeom({ kind: "callout" as const, tip, ...(bend.knee ? { knee: bend.knee } : {}), ...box, text: requireShapeText(input.text), ...backgroundOf(input.background), ...textSizeInput(input.sizePt), ...(input.head && input.head !== "solid" ? { head: input.head } : {}) });
   const shape: Shape = {
     id: crypto.randomUUID(),
     layerId: LAYER_SHAPES,
