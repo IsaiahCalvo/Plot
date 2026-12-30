@@ -18,7 +18,7 @@ await page.waitForSelector(".app.has-project", { timeout: 60000 });
 await wait(2500);
 const fulls = () => page.evaluate(() => globalThis.__plotPaints.full);
 const well = () => page.evaluate(() => ({ rows: document.querySelectorAll("[data-unplaced-well] .unplaced-row").length, count: document.querySelector("[data-unplaced-well] .cat-count")?.textContent, hint: Boolean(document.querySelector("[data-unplaced-well] .unplaced-hint")) }));
-if ((await page.getAttribute('[data-left-panel="stencil"]', "aria-pressed")) !== "true") await page.click('[data-left-panel="stencil"]');
+if ((await page.getAttribute('.icon-rail [data-left-panel="stencil"]', "aria-pressed")) !== "true") await page.click('.icon-rail [data-left-panel="stencil"]');
 await wait(600);
 // Scroll the Stencil so its floating bar shows: a bar in the pane used to make every words patch a full repaint.
 await page.hover("[data-stencil-body]");

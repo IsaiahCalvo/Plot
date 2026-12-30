@@ -87,7 +87,7 @@ export async function waitDevice(file, tag, done, ms = 5000) {
 
 /** Copy Typicals from the library into the job through the Typicals pane, then close it. */
 export async function copyFromLibrary(page, ids) {
-  await page.click('[data-left-panel="typicals"]');
+  await page.locator('[data-left-panel="typicals"]').first().evaluate((el) => el.click());
   await settle(page, 300);
   const lib = page.locator("details[data-ty-fold=library]");
   if (!(await lib.evaluate((el) => el.open))) await page.click("details[data-ty-fold=library] > summary");
@@ -97,7 +97,7 @@ export async function copyFromLibrary(page, ids) {
     if (await add.isEnabled()) await add.click();
     await settle(page, 300);
   }
-  await page.click('[data-left-panel="typicals"]');
+  await page.locator('[data-left-panel="typicals"]').first().evaluate((el) => el.click());
   await settle(page, 300);
 }
 

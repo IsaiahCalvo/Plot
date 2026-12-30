@@ -42,7 +42,7 @@ await step("06-undo-redo", async () => { await page.keyboard.press("Control+z");
 await step("07-click-empty", async () => { await page.mouse.click(500, 650); await wait(400); });
 await step("08-tab-L01", async () => { await page.click('[data-sheet-tab="L1"]'); await wait(1200); });
 await step("09-click-detail", async () => { const p = await mid("[data-open-typical]"); await page.mouse.click(p.x, p.y); await wait(400); });
-await step("10-typicals-panel", async () => { await page.click('[data-left-panel="typicals"]'); await wait(500); await page.locator("[data-ty-open]").first().click(); await wait(800); });
+await step("10-typicals-panel", async () => { await page.locator('[data-left-panel="typicals"]').first().evaluate((el) => el.click()); await wait(500); await page.locator("[data-ty-open]").first().click(); await wait(800); });
 await step("11-open-terminals", async () => { await page.locator("[data-ty-terminals]:not([disabled])").first().click(); await page.waitForSelector("[data-te-svg]"); await wait(800); });
 const wire = await page.$$eval("[data-te-wire]", (all) => all[0]?.dataset.teWire ?? "");
 const terms = await page.$$eval("[data-te-term]", (all) => all.map((e) => { const r = e.getBoundingClientRect(); return { name: e.dataset.teTerm, x: r.x, y: r.y, w: r.width, h: r.height }; }));

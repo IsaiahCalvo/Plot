@@ -317,6 +317,7 @@
 }
 
 #app .stencil-tab[aria-selected="true"],
+#app .stencil-tab[aria-pressed="true"],
 #app .cl-tab[aria-selected="true"] {
   background: var(--accent-wash);
   color: var(--ink);

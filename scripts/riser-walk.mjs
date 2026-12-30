@@ -25,7 +25,7 @@ const open = async (page, job) => {
   await page.waitForTimeout(500);
 };
 const pane = async (page) => {
-  if (!(await page.locator("[data-closets-pane]").isVisible())) await page.click('[data-left-panel="closets"]');
+  if (!(await page.locator("[data-closets-pane]").isVisible())) await page.click('.icon-rail [data-left-panel="closets"]');
   await page.waitForSelector("[data-closets-pane]");
 };
 const tabs = (page) => page.evaluate(() => [...document.querySelectorAll("[data-sheet-tab]")].map((t) => t.dataset.sheetTab));

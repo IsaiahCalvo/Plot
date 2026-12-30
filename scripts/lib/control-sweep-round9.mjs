@@ -14,7 +14,7 @@ const visible = (page, selector) => page.locator(`${selector}:visible`).first();
 const openLibraries = async (page) => {
   // A second press on the panel's icon folds it: only press when it is shut.
   if (!(await page.locator("[data-stencil-tab]:visible").count())) {
-    await page.click('[data-left-panel="stencil"]');
+    await page.click('.icon-rail [data-left-panel="stencil"]');
     await wait(page, 400);
   }
   await page.click('[data-stencil-tab="libraries"]');

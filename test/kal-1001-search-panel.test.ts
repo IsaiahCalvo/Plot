@@ -1,16 +1,14 @@
-import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { byPage, groupedHtml, hitPage, matchParts, statusText } from "../src/sheet/find-panel.ts";
 import type { FindHit } from "../src/sheet/find-search.ts";
+import { RAIL_BUTTONS } from "../src/shell/pane-families.ts";
 import { createWheelPage, wheelPage, type WheelStep } from "../src/sheet/wheel-page.ts";
 
 const device = (tag: string, sheet: string): FindHit => ({ kind: "device", deviceId: tag, tag, block: "", sheet, field: "Location", value: "Lobby", rank: 3 }) as FindHit;
 
 describe("Search text on the left rail (KAL-1001, D72 and D55)", () => {
   it("stands second on the rail, after Pages, as in Survey", () => {
-    const rail = readFileSync("src/shell/left-panel.ts", "utf8");
-    const order = [...rail.slice(rail.indexOf("const RAIL")).matchAll(/\{ pane: "(\w+)", label/g)].map((hit) => hit[1]);
-    expect(order).toEqual(["sheets", "search", "layers", "stencil", "schedules", "typicals", "closets", "links", "notes", "markups"]);
+    expect(RAIL_BUTTONS.map((button) => button.label).slice(0, 3)).toEqual(["Pages", "Search text", "Layers"]);
   });
 
   it("groups the hits under their Page and keeps each Page's order", () => {

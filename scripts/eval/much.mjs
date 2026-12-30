@@ -1,6 +1,6 @@
 // Too much of everything: names as long as they come, two hundred files, dozens of pages and tabs. Nothing may stick out,
 // lie on its neighbor, lose its "…", or say "1 files" and "undefined" (suite rules, "Five versions of every screen").
-import { share, sleep, within } from "./kit.mjs";
+import { openPanel, PANELS, railButton, share, sleep, within } from "./kit.mjs";
 import { cut } from "./look.mjs";
 
 const WORD = "Schoolmasterhousekeepinginfrastructurereplacementprogramme".repeat(2);
@@ -181,10 +181,8 @@ export async function much(bench, check) {
   await page.evaluate((name) => { const all = [...document.querySelectorAll(".landing-row-title")]; (all.find((e) => e.textContent.replace(/\s+/g, " ").trim() === name) ?? all[0]).dispatchEvent(new MouseEvent("dblclick", { bubbles: true })); }, LINE);
   await page.waitForSelector(".app.has-project"); await sleep(2500);
   await read("Desk");
-  for (const name of ["Pages", "Search text", "Layers", "Schedules", "Typicals", "Closets", "Links", "Keynotes", "Annotations"]) {
-    const button = page.locator(`.rail-btn[aria-label="${name}"]`);
-    if (!(await button.count())) continue;
-    await button.first().click(); await sleep(600); await read(name); await button.first().click(); await sleep(300);
+  for (const name of PANELS) {
+    await openPanel(page, name); await sleep(600); await read(name); await railButton(page, name).click(); await sleep(300);
   }
   const spot = await page.evaluate(() => { const r = [...document.querySelectorAll("[data-desk] .device-mark[data-device-id]")].map((e) => e.getBoundingClientRect()).find((one) => one.width && one.x > 150 && one.right < 1000 && one.y > 150 && one.bottom < 700); return r ? [r.x + r.width / 2, r.y + r.height / 2] : null; });
   if (spot) { await page.mouse.click(...spot); await sleep(600); await read("A device picked"); await page.mouse.click(...spot, { button: "right" }); await sleep(400); await read("Its menu"); await w.calm(); }

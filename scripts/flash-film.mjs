@@ -152,7 +152,7 @@ const scenes = {
   },
   async "library-pick"() {
     const { ctx, page } = await boot("B1");
-    await page.locator('[data-left-panel="stencil"]').click();
+    await page.locator('.icon-rail [data-left-panel="stencil"]').click();
     await page.waitForTimeout(600);
     await page.locator('[data-stencil-tab="libraries"]').click();
     await page.waitForTimeout(600);

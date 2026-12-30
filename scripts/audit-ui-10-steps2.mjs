@@ -60,7 +60,7 @@ export async function fillToast({ page, wait, check, shot, openSheetTab }) {
 /** The notes page picker (slice 15 leftovers): "{" lists the set's pages with their numbers. */
 export async function notesPicker({ page, wait, check, shot, openSheetTab }) {
   await openSheetTab(page, "B1");
-  const btn = page.locator('[data-left-panel="notes"]').first();
+  const btn = page.locator('.icon-rail [data-left-panel="notes"]').first();
   if ((await btn.getAttribute("aria-pressed")) !== "true") await btn.click();
   await wait(400);
   await shot("d06-notes-pane");

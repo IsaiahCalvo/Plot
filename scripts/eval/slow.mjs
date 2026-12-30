@@ -1,6 +1,6 @@
 // Slow: the same work on a computer four times slower than this one. Each wait runs from the press to the next
 // picture, as a person feels it; 200 ms is the most that still feels like an answer (web.dev, INP).
-import { sleep, within } from "./kit.mjs";
+import { openPanel, railButton, sleep, within } from "./kit.mjs";
 
 /** What `pace` takes on this kind of machine when nothing else runs, four times slowed. */
 const USUAL_MS = 37;
@@ -103,8 +103,10 @@ export async function slow(bench, check) {
     return goes(ids.length, (i) => page.locator(`[data-sheet-tab="${ids[i]}"]`).click());
   });
   for (const [name, at] of [["Opening Pages", "Pages"], ["Opening Layers", "Layers"], ["Opening Annotations", "Annotations"]]) {
-    const button = page.locator(`.icon-rail button[aria-label^="${at}"]`).first();
-    if (await button.count()) await check("Slow", name, () => goes(3, () => button.click(), () => button.click()));
+    const button = railButton(page, at);
+    // Once first, so a shared button stands for the panel that is timed.
+    await openPanel(page, at); await button.click(); await sleep(600);
+    await check("Slow", name, () => goes(3, () => button.click(), () => button.click()));
   }
   await check("Slow", "Opening the Share menu", () => goes(2, () => page.locator("[data-head-menu=share]").first().click({ timeout: 4000 }), escape));
   if (process.env.SHOW) console.log(`Slow: the machine's pace, 1 is a quiet day: ${paces.map((n) => n.toFixed(2)).join(" ")}`);

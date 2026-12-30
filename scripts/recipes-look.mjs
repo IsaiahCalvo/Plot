@@ -57,7 +57,7 @@ async function note(sheetId, text) {
 
 async function closets() {
   if (await page.locator("[data-cl-add]").first().isVisible().catch(() => false)) return;
-  await page.locator('[data-left-panel="closets"]').first().click().catch(() => say("no closets rail button"));
+  await page.locator('.icon-rail [data-left-panel="closets"]').first().click().catch(() => say("no closets rail button"));
   await wait(400);
 }
 

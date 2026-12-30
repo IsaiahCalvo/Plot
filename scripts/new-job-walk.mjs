@@ -21,7 +21,7 @@ await page.waitForSelector(".app.has-project", { timeout: 60000 });
 await wait(1500);
 
 // New Block, from the foot of the Blocks list.
-await page.click('[data-left-panel="stencil"]');
+await page.click('.icon-rail [data-left-panel="stencil"]');
 await wait(500);
 const button = page.locator("[data-block-new]");
 await button.scrollIntoViewIfNeeded();
@@ -66,7 +66,7 @@ await page.keyboard.press("Escape");
 await shot("4-placed");
 
 // Duplicate a Typical from the Typicals pane.
-await page.click('[data-left-panel="typicals"]');
+await page.locator('[data-left-panel="typicals"]').first().evaluate((el) => el.click());
 await wait(500);
 const before = await page.locator("[data-ty-open]").count();
 await page.locator("[data-ty-open]").first().click();

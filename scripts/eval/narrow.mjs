@@ -1,5 +1,5 @@
 import { listed, runAction } from "./actions.mjs";
-import { share, sleep } from "./kit.mjs";
+import { openPanel, PANELS, railButton, share, sleep } from "./kit.mjs";
 
 // Home in a narrow window: every button whole and in reach, every name with room to read, the page's title on one line.
 const HOME_PAGES = [["Documents", ""], ["Projects", ""], ["Templates", "Job templates"], ["Templates", "Blocks"], ["Templates", "Typicals"]];
@@ -62,13 +62,12 @@ async function narrowJob(bench, check) {
       const r = e.getBoundingClientRect(), bars = document.querySelector("[data-dock-slot]").getBoundingClientRect();
       return Math.round(Math.min(r.bottom, bars.bottom) - Math.max(r.top, bars.top)) * (r.left < bars.right && r.right > bars.left ? 1 : 0);
     }, what);
-    const names = await page.locator(".icon-rail [data-left-panel]").evaluateAll((list) => [...new Set(list.filter((e) => e.checkVisibility()).map((e) => e.dataset.leftPanel))]);
-    for (const name of names) {
-      await page.locator(`.icon-rail [data-left-panel="${name}"]`).click();
+    for (const name of PANELS) {
+      await openPanel(page, name);
       await sleep(250);
       panels += 1;
       if ((await cover("[data-left-panel-host]")) > 1) wrong.panel.push(`${width} px, ${name}`);
-      if (name === "layers") {
+      if (name === "Layers") {
         // A tool brings its settings row and its own rows over the dock.
         await page.keyboard.press("t");
         await sleep(350);
@@ -78,7 +77,7 @@ async function narrowJob(bench, check) {
         await sleep(200);
       }
     }
-    await page.locator(`.icon-rail [data-left-panel="${names.at(-1)}"]`).click();
+    await railButton(page, PANELS.at(-1)).click();
     await w.calm();
     await page.keyboard.press("Control+k");
     await sleep(300);
@@ -125,7 +124,7 @@ async function besidePanel(bench, check) {
     };
     const trim = (await listed(page, ["t"])).find(([, label]) => label === "Trim margins")?.[0];
     await w.calm();
-    await page.locator('.icon-rail button[aria-label^="Annotations"]').first().click();
+    await openPanel(page, "Annotations");
     await sleep(400);
     await see("page strip", ".sheet-tab-rail > button, .tab-views");
     await runAction(page, trim, "Trim margins");

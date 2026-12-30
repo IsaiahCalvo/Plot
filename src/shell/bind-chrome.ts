@@ -23,6 +23,7 @@ import { refreshStatusStrip } from "./status-strip.ts";
 import { placeFlyouts } from "./flyouts.ts";
 import { watchLightMenu } from "./menu-away.ts";
 import { openPaneList, phoneLayerPane } from "./left-panel.ts";
+import { syncRailSeats } from "./pane-families.ts";
 import { seatLeftPanels } from "./left-seat.ts";
 import { focusDeskForKeys } from "./tab-start.ts";
 import { untilHeActs } from "./keep-keys.ts";
@@ -188,6 +189,21 @@ function onChromeClick(event: MouseEvent): void {
 
   if (hit("[data-left-close]")) {
     closeLeftPane();
+    return;
+  }
+
+  // A tab in a shared panel's head goes to its panel and never shuts it (pane-families.ts).
+  const paneTab = hit("[data-pane-tab]");
+  if (paneTab) {
+    const to = paneTab.dataset.leftPanel as LeftPane;
+    // The Blocks panel is on its other tab, or he asked for that one: set it before the panel shows, so it opens at its own width.
+    if (to === "stencil") document.querySelector<HTMLElement>(`[data-stencil-tab="${paneTab.dataset.paneTab === "libraries" ? "libraries" : "blocks"}"]`)?.click();
+    openLeftPanel(to);
+    applyChromeState();
+    // The tab he pressed went with its panel: the keys go to the same tab in the one that came, or to the Blocks panel's search, as its own tabs do.
+    const search = paneTab.dataset.paneTab === "libraries" ? "[data-library-search]" : "[data-stencil-search]";
+    const fine = !window.matchMedia?.("(pointer: coarse)").matches;
+    document.querySelector<HTMLElement>(to === "stencil" && fine ? search : `[data-left-pane="${to}"] :is([data-pane-tab][aria-pressed="true"], [data-stencil-tab][aria-selected="true"])`)?.focus({ preventScroll: true });
     return;
   }
 
@@ -538,7 +554,7 @@ function landKeysInPane(pane: LeftPane, tries: number, held = 0, token = untilHe
     const elsewhere = active instanceof HTMLElement && active !== document.body && !active.matches("[data-desk]") && !active.closest("[data-left-panel-host]") && active.getClientRects().length > 0;
     if (elsewhere) return;
     const first = [...(host?.querySelectorAll<HTMLElement>("input, select, textarea, button, summary, [tabindex]") ?? [])].find(
-      (el) => !(el as HTMLButtonElement).disabled && el.tabIndex >= 0 && el.getClientRects().length > 0 && !el.matches(".pane-close, [data-pane-close], .panel-resize"),
+      (el) => !(el as HTMLButtonElement).disabled && el.tabIndex >= 0 && el.getClientRects().length > 0 && !el.matches(".pane-close, [data-pane-close], [data-pane-tab], .panel-resize"),
     );
     // A panel builds its list a few frames after it opens, later on a slow machine.
     if (first) first.focus({ preventScroll: true });
@@ -787,6 +803,7 @@ export function applyChromeState(root: ParentNode = document): void {
   frame.querySelectorAll<HTMLElement>("[data-left-pane]").forEach((pane) => {
     pane.hidden = pane.dataset.leftPane !== state.leftPanel;
   });
+  syncRailSeats(frame);
   frame.querySelectorAll<HTMLElement>("[data-left-panel]").forEach((button) => {
     button.setAttribute("aria-pressed", String(button.dataset.leftPanel === state.leftPanel));
   });

@@ -47,7 +47,7 @@ async function hideLegendRow() {
 
 async function addCloset() {
   if (!(await page.locator("[data-cl-add]").first().isVisible().catch(() => false))) {
-    await page.locator('[data-left-panel="closets"]').first().click().catch(() => say("no closets rail button"));
+    await page.locator('.icon-rail [data-left-panel="closets"]').first().click().catch(() => say("no closets rail button"));
     await wait(400);
   }
   await page.locator("[data-cl-add]").first().click();

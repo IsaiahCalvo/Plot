@@ -2,7 +2,7 @@ import { highlightedNoteId, type PlotDocument } from "../document/model.ts";
 import type { Sheet } from "../document/sheet.ts";
 import { layersAddButtonHtml, layerSetsButtonHtml, renderLayersPanelHtml } from "../sheet/layers-panel.ts";
 import { chromeState, leavingLeftPane, type LeftPane } from "./chrome-state.ts";
-import { icon, type IconName } from "./icons.ts";
+import { icon } from "./icons.ts";
 import { tipAttrs } from "./tooltip.ts";
 import { slot } from "./paint-slots.ts";
 import { pagePicturesButtonHtml } from "../sheet/page-pictures.ts";
@@ -20,6 +20,7 @@ import { saveState } from "./contracts.ts";
 import { renderLinksListHtml } from "../sheet/links-panel.ts";
 import { leftPanelResizeHtml } from "./panel-resize.ts";
 import { paneCloseHtml } from "./pane-close.ts";
+import { paneTabsHtml, railButtonsHtml } from "./pane-families.ts";
 import { railFootHtml } from "./rail-foot.ts";
 
 /**
@@ -29,7 +30,7 @@ import { railFootHtml } from "./rail-foot.ts";
  *
  * The rail starts with Menu, then Survey's Pages and Search text. Home is the tab
  * right above it, never a rail button too (owner 2026-12-30, KAL-1070). Plot's own
- * panels follow, then Annotations, and Survey's foot under it (rail-foot.ts). W3 owns what goes inside Stencil and Layers; this
+ * panels follow (pane-families.ts), and Survey's foot under them (rail-foot.ts). W3 owns what goes inside Stencil and Layers; this
  * file owns the rail and the panel that holds them.
  */
 
@@ -37,35 +38,7 @@ function escapeAttr(value: string): string {
   return value.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;");
 }
 
-const RAIL: readonly (readonly { pane: LeftPane; label: string; glyph: IconName; key?: string }[])[] = [
-  [
-    { pane: "sheets", label: "Pages", glyph: "pages", get key() { return keyText("pane-1"); } },
-    { pane: "search", label: "Search text", glyph: "search", get key() { return keyText("find"); } },
-    { pane: "layers", label: "Layers", glyph: "layers", get key() { return keyText("pane-2"); } },
-  ],
-  [
-    { pane: "stencil", label: "Template", glyph: "block", get key() { return keyText("pane-3"); } },
-    { pane: "schedules", label: "Schedules", glyph: "table", get key() { return keyText("pane-4"); } },
-    { pane: "typicals", label: "Typicals", glyph: "typical", get key() { return keyText("pane-5"); } },
-    { pane: "closets", label: "Closets", glyph: "network", get key() { return keyText("pane-6"); } },
-    { pane: "links", label: "Links", glyph: "route", get key() { return keyText("pane-7"); } },
-  ],
-  [
-    { pane: "notes", label: "Keynotes", glyph: "notes", get key() { return keyText("pane-8"); } },
-    { pane: "markups", label: "Annotations", glyph: "annotations", get key() { return keyText("pane-9"); } },
-  ],
-];
-
 function railHtml(fileHtml: string, menuOpen: boolean): string {
-  const open = chromeState().leftPanel;
-  const groups = RAIL.map((group) =>
-    group
-      .map(
-        (item) =>
-          `<button type="button" class="rail-btn" data-left-panel="${item.pane}" aria-pressed="${open === item.pane}" ${tipAttrs(item.label, item.key, "right")}>${icon(item.glyph, 18)}</button>`,
-      )
-      .join(""),
-  ).join("");
   return `
     <nav class="icon-rail" aria-label="Panels">
       <div class="rail-list">
@@ -73,7 +46,7 @@ function railHtml(fileHtml: string, menuOpen: boolean): string {
         <button type="button" class="rail-btn" data-toggle-chrome="file" data-rail-file aria-haspopup="menu" aria-expanded="${menuOpen}" ${tipAttrs("Menu", null, "right")}>${icon("menu", 18)}</button>
         ${fileHtml}
       </div>
-      ${groups}
+      ${railButtonsHtml()}
       </div>
       ${railFootHtml()}
     </nav>`;
@@ -177,8 +150,9 @@ export function renderLeftSideHtml(input: LeftPanelInput): string {
   lastInput = input;
   const open = chromeState().leftPanel;
   // Survey's head: the plus stands right after the title, the rest at the right end (KAL-1001).
-  const head = (title: string, add = "", extra = ""): string =>
-    `<div class="panel-head"><h2>${escapeAttr(title)}</h2>${add}<span class="grow"></span>${extra}${paneCloseHtml()}</div>`;
+  // A panel that shares its rail button has tabs for a title (pane-families.ts).
+  const head = (title: string, add = "", extra = "", tabs = ""): string =>
+    `<div class="panel-head${tabs ? " stencil-head" : ""}"><h2${tabs ? ` class="sr-only"` : ""}>${escapeAttr(title)}</h2>${tabs}${add}<span class="grow"></span>${extra}${paneCloseHtml()}</div>`;
   const firstTitled = input.document.sections.find((section) => section.letter === "B" && section.title.length > 0)
     ?? input.document.sections.find((section) => section.title.length > 0);
   const addSheet = firstTitled
@@ -202,11 +176,11 @@ export function renderLeftSideHtml(input: LeftPanelInput): string {
     { name: "layers", html: `${head("Layers", input.sheet ? layersAddButtonHtml() : "", input.sheet ? layerSetsButtonHtml() : "")}<div class="pane-body is-flush">${fill("layers")}</div>` },
     { name: "stencil", html: input.stencilHtml },
     { name: "schedules", html: `${head("Schedules")}<div class="pane-body is-flush">${fill("schedules")}</div>` },
-    { name: "typicals", html: `${head("Typicals")}<div class="pane-body is-flush">${fill("typicals")}</div>` },
-    { name: "closets", html: `${head("Closets")}<div class="pane-body is-flush">${fill("closets")}</div>` },
-    { name: "links", html: `${head("Links")}<div class="pane-body is-flush">${fill("links")}</div>` },
-    { name: "notes", html: `${head("Keynotes")}<div class="pane-body is-flush">${fill("notes")}</div>` },
-    { name: "markups", html: `${head("Annotations")}<div class="pane-body is-flush">${fill("markups")}</div>` },
+    { name: "typicals", html: `${head("Typicals", "", "", paneTabsHtml("typicals"))}<div class="pane-body is-flush">${fill("typicals")}</div>` },
+    { name: "closets", html: `${head("Closets", "", "", paneTabsHtml("closets"))}<div class="pane-body is-flush">${fill("closets")}</div>` },
+    { name: "links", html: `${head("Links", "", "", paneTabsHtml("links"))}<div class="pane-body is-flush">${fill("links")}</div>` },
+    { name: "notes", html: `${head("Keynotes", "", "", paneTabsHtml("notes"))}<div class="pane-body is-flush">${fill("notes")}</div>` },
+    { name: "markups", html: `${head("Annotations", "", "", paneTabsHtml("markups"))}<div class="pane-body is-flush">${fill("markups")}</div>` },
     { name: "history", html: `${head("History", "", slot("history-head", historyHeadHtml()))}<div class="pane-body is-flush">${fill("history")}</div>` },
   ];
   const body = panes
