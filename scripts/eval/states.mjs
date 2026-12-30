@@ -66,7 +66,9 @@ export async function measure(page, where, out, done) {
   // The steps are measured without their fade, so a look is read the moment it is set.
   const still = await page.addStyleTag({ content: "*,*::before,*::after{transition-duration:0s!important;transition-delay:0s!important}" });
   for (const b of all) {
-    await page.mouse.move(b.away[0], b.away[1]);
+    // A page's name moves with the whole set, so a spot beside it may lie on it by now: the corner never does.
+    const clear = b.kind.startsWith("ws-label") ? [720, 899] : b.away;
+    await page.mouse.move(clear[0], clear[1]);
     const calm = await face(page, b.id);
     await page.mouse.move(b.x, b.y);
     // A window still on its way in, or a busy page, takes the mouse a moment late.

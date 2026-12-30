@@ -1081,7 +1081,7 @@ button:disabled,
    second row instead. */
 .desk-stack:not(.is-phone) .command-modes {
   flex-wrap: wrap;
-  justify-content: flex-end;
+  column-gap: var(--sp-2);
   max-width: 100%;
   height: auto;
   min-height: var(--h-bar);
@@ -2433,6 +2433,14 @@ label.dock-btn {
   list-style: none;
 }
 
+/* The bin sits at the row's right end, never on a line of its own. */
+.landing-list.has-delete > li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  column-gap: var(--sp-1);
+}
+
 #app .landing-row {
   width: 100%;
   min-height: 44px;
@@ -3006,12 +3014,7 @@ label.dock-btn {
 
 .dialog-backdrop .dialog .qselect-how input,
 .dialog-backdrop .dialog .qselect-append input {
-  flex: none;
-  width: auto;
-  min-height: 0;
-  padding: 0;
-  background: none;
-  accent-color: var(--accent);
+  margin: 0;
 }
 
 .dialog-backdrop .dialog .qselect-how label,

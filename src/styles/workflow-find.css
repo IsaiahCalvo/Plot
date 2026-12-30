@@ -337,6 +337,11 @@ body:has(> .find-pop) .frame-pick-hint {
   padding: var(--sp-15) var(--sp-2) 0 calc(var(--sp-1) + var(--h-control));
 }
 
+/* The panel is too narrow for one row: the two choices, then the two buttons. */
+.find-pop.is-docked .find-replace-gap {
+  flex-basis: 100%;
+}
+
 .find-status {
   display: flex;
   align-items: center;

@@ -55,13 +55,7 @@
 }
 
 .dialog-backdrop .dialog .purge-row input {
-  flex: none;
-  width: auto;
-  min-height: 0;
   margin: 0;
-  padding: 0;
-  background: none;
-  accent-color: var(--accent);
   cursor: pointer;
 }
 

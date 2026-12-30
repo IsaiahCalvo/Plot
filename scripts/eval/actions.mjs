@@ -4,7 +4,8 @@ import { share, sleep, rest } from "./kit.mjs";
 export const SKIP = /^find:|sign-(in|out)|^full-screen$|^print$|desktop|drive|^send-/;
 
 export const openSearch = async (page) => {
-  if (await page.locator("[data-command-input]").count()) return;
+  // One that is shutting fades as a copy: wait it out, it is no search to type in.
+  if (await page.locator("[data-command-input]").count()) { await rest(page); if (await page.locator("[data-command-input]").count()) return; }
   await page.evaluate(() => [...document.querySelectorAll("button")].find((b) => b.getClientRects().length && Object.keys(b.dataset).some((key) => /command/i.test(key)))?.click());
   await page.waitForSelector("[data-command-input]", { timeout: 3000 });
 };
@@ -36,6 +37,15 @@ const broken = (page) => page.evaluate(() => {
   }
   const plain = [...document.querySelectorAll("select")].filter((e) => e.checkVisibility({ visibilityProperty: true }) && getComputedStyle(e).appearance !== "none");
   if (plain.length) found.push(`the browser's own arrow on ${plain[0].getAttribute("aria-label") || plain[0].closest("label")?.innerText.split("\n")[0] || plain[0].className}`);
+  // One tick box everywhere: Survey's, never the browser's own.
+  const box = [...document.querySelectorAll("input[type=checkbox],input[type=radio]")].find((e) => e.checkVisibility({ visibilityProperty: true, opacityProperty: true }) && e.getBoundingClientRect().width > 6 && getComputedStyle(e).appearance !== "none");
+  if (box) found.push(`the browser's own tick box on ${(box.getAttribute("aria-label") || box.closest("label")?.innerText || box.className).trim().slice(0, 30)}`);
+  // A row's own bin or menu stands in the row, not on a line under it.
+  for (const li of document.querySelectorAll("li, tr, [role=row]")) {
+    const inside = [...li.children].filter((e) => e.checkVisibility() && e.getBoundingClientRect().width);
+    const lone = inside.at(-1);
+    if (inside.length === 2 && lone.matches("button") && !lone.innerText.trim() && lone.getBoundingClientRect().top >= inside[0].getBoundingClientRect().bottom - 1 && lone.checkVisibility({ visibilityProperty: true, opacityProperty: true })) { found.push(`a button on a line of its own (${(lone.getAttribute("aria-label") || lone.className).slice(0, 30)})`); break; }
+  }
   for (const e of document.querySelectorAll(".toast > span")) if (e.scrollHeight > e.clientHeight + 1) found.push(`a message cut off: ${e.innerText.slice(0, 40)}`);
   // Anything you can click has the hand, but the one already chosen.
   for (const e of document.querySelectorAll("button,summary,select,[role=menuitem],[role=menuitemradio],[role=menuitemcheckbox],[role=option],[role=switch],[role=checkbox],input[type=checkbox],input[type=radio],input[type=range]")) {
@@ -58,6 +68,7 @@ export const LETTERS = ["abcd", "efghijkl", "mnopqr", "stuvwxyz"];
 /** Runs one action from the command search, as a click on its row does: "ran", "off", "missing" or "no search". */
 export const runAction = (page, id, label) => openSearch(page).then(() => page.evaluate(async ([want, words]) => {
   const field = document.querySelector("[data-command-input]");
+  if (!field) return "no search";
   field.value = words;
   field.dispatchEvent(new Event("input", { bubbles: true }));
   await new Promise((done) => requestAnimationFrame(() => done()));

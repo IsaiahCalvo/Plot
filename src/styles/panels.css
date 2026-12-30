@@ -1293,9 +1293,6 @@ html[data-theme="dark"] [data-stencil] .tile-fig {
 
 .sc-print-col input[type="checkbox"],
 .sc-print-row input[type="checkbox"] {
-  flex: none;
-  width: auto;
-  height: auto;
   margin: 0;
 }
 
@@ -1378,6 +1375,35 @@ html[data-theme="dark"] [data-stencil] .tile-fig {
 
   .sc-title > .sc-count {
     flex: none;
+  }
+}
+
+/* Both side panels open in a small window: the buttons left the name no room, and it
+   went. The name keeps the first row, with Close at its end; the buttons take a second. */
+@container sc-card (max-width: 500px) {
+  .sc-head {
+    position: relative;
+    flex-wrap: wrap;
+    align-content: center;
+    row-gap: 0;
+    padding-block: var(--sp-15);
+  }
+
+  .sc-title {
+    flex: 1 0 100%;
+    box-sizing: border-box;
+    height: var(--h-control);
+    padding-right: calc(var(--h-control) + var(--sp-2));
+  }
+
+  .sc-actions [data-close-schedule] {
+    position: absolute;
+    top: var(--sp-15);
+    right: 0;
+  }
+
+  .sc-actions .sc-sep {
+    display: none;
   }
 }
 
@@ -2696,9 +2722,7 @@ button.sc-sync:hover > span {
   padding-right: 24px;
 }
 
-/* Checkbox: Survey's row check (KAL-810): a 14px box, 3px corners, an edge
-   line on no fill; the accent when ticked; the line firms to body ink under the
-   mouse. */
+/* A tick box and its words. The box itself is drawn in states.css, section 5. */
 .dialog-backdrop .dialog label.p-check,
 .p-check {
   display: flex;
@@ -2714,32 +2738,7 @@ button.sc-sync:hover > span {
 }
 
 .p-check input {
-  appearance: none;
-  display: grid;
-  place-items: center;
-  width: 14px;
-  height: 14px;
   margin: 0;
-  box-sizing: border-box;
-  border: 1.4px solid var(--edge);
-  border-radius: 3px;
-  background: transparent;
-  cursor: pointer;
-}
-
-.p-check input:checked {
-  border-color: var(--accent);
-  background: var(--accent);
-}
-
-.p-check input:checked::after {
-  content: "";
-  width: 7px;
-  height: 3.5px;
-  margin-top: -2px;
-  border-bottom: 1.5px solid var(--ink-inverse);
-  border-left: 1.5px solid var(--ink-inverse);
-  transform: rotate(-45deg);
 }
 
 /* Issue */
@@ -3198,16 +3197,6 @@ button.sc-sync:hover > span {
 .calibrate-snap:focus-visible {
   outline: none;
   box-shadow: var(--focus-ring);
-}
-
-.dialog-backdrop .dialog .p-check input,
-.p-check input {
-  flex: none;
-  width: 14px;
-  min-width: 14px;
-  height: 14px;
-  min-height: 14px;
-  padding: 0;
 }
 
 .calibrate-form .calibrate-preview {

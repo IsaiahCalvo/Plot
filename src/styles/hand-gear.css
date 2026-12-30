@@ -80,9 +80,6 @@
 }
 
 .hand-card .hand-card-check input {
-  flex: none;
-  width: auto;
-  height: auto;
   margin: 0;
 }
 

@@ -1104,8 +1104,6 @@ body.is-row-drag .sl-drop-hint {
 }
 
 .ce-table input[type="checkbox"] {
-  width: 14px;
-  height: 14px;
   margin: 0;
 }
 

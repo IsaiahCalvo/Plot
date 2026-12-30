@@ -14,6 +14,7 @@
 import { isPhoneWindow } from "../shell/layout.ts";
 import { easeEdge, type EdgeEase } from "../shell/edge-ease.ts";
 import { motionMs } from "../shell/motion-time.ts";
+import { workAreaOf } from "../shell/work-area.ts";
 
 export const DOCK_HEIGHT_KEY = "plot.scheduleDockHeight";
 /** The header, the find line and three rows. */
@@ -99,10 +100,11 @@ function areaHeight(): number {
   return frame?.clientHeight || window.innerHeight;
 }
 
-/** The canvas, with a split view's insets put back: the strip runs under every pane. */
+/** The canvas, with a split view's or the whole set's insets put back: the strip runs under every pane and page. */
 function workAreaRect(): { left: number; right: number } | undefined {
-  const rect = document.querySelector<HTMLElement>(".region-desk")?.getBoundingClientRect();
-  if (!rect) return undefined;
+  const desk = document.querySelector<HTMLElement>(".region-desk");
+  if (!desk) return undefined;
+  const rect = workAreaOf(desk);
   const root = document.documentElement;
   const split = root.classList.contains("has-split");
   const left = split ? Number.parseFloat(root.style.getPropertyValue("--split-l")) || 0 : 0;

@@ -1115,9 +1115,6 @@ body.is-layer-picking [data-dock-slot] > :not(.layer-pick-stack) {
 }
 
 .sc-filter-check > input {
-  flex: none;
-  width: auto;
-  height: auto;
   margin: 0;
 }
 
@@ -1210,8 +1207,6 @@ body.is-layer-picking [data-dock-slot] > :not(.layer-pick-stack) {
 }
 
 .sc-find-options input {
-  flex: none;
-  width: auto;
   margin: 0;
 }
 
@@ -1255,13 +1250,7 @@ body.is-layer-picking [data-dock-slot] > :not(.layer-pick-stack) {
 }
 
 .dialog-backdrop .dialog.sc-paste-special .sc-paste-group input {
-  flex: none;
-  width: auto;
-  min-height: 0;
   margin: 0;
-  padding: 0;
-  background: none;
-  accent-color: var(--accent);
 }
 
 .dialog-backdrop .dialog.sc-paste-special .sc-paste-group label:has(input:disabled) {
@@ -1374,13 +1363,7 @@ body.is-layer-picking [data-dock-slot] > :not(.layer-pick-stack) {
 }
 
 .dialog-backdrop .dialog.sc-custom-filter .sc-custom-join input {
-  flex: none;
-  width: auto;
-  min-height: 0;
   margin: 0;
-  padding: 0;
-  background: none;
-  accent-color: var(--accent);
 }
 
 /* Excel's Notes (cell-notes.ts): a red corner on the cell, the note beside it while the pointer rests there. */

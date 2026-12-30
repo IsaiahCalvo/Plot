@@ -31,6 +31,18 @@
     box-shadow: none;
   }
 
+  /* The Calibrate card and the hidden count stand over the tool dock, not on the page he is working on, and stay up
+     while the board moves. The desk is as big as one page here and cuts off what leaves it, so they hang on the window. */
+  html.has-whole-set :is(.calibrate-card, .object-iso-chip) {
+    position: fixed;
+    margin: 0 0 var(--ws-foot, 0px) var(--ws-side, 0px);
+    visibility: visible;
+  }
+
+  html.has-whole-set .calibrate-card {
+    width: 22rem;
+  }
+
   /* The desk only ever shows paper here: no map of the Sheet (its bars are hidden in scroll.css). */
   html.has-whole-set .minimap {
     display: none;
