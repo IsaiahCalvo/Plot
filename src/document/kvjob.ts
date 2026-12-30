@@ -8,7 +8,8 @@ import { isWords } from "./cloud-border.ts";
 import { withLockedCopies, withSheets } from "./recipes/page-state.ts";
 import { decodeUnderlayBytes } from "./underlay.ts";
 import { floorAreaAt } from "./floor-areas.ts";
-import { floorLabel, sheetFloorLabel } from "./floor-label.ts";
+import { floorLabel } from "./floor-label.ts";
+import { sharedFloor } from "./walk-places.ts";
 import type { PlotDocument } from "./model.ts";
 import { copyPageKeepingLayers } from "./pdf-plan-layers.ts";
 import { ARCH_D_HEIGHT_IN, ARCH_D_WIDTH_IN, PT_PER_IN } from "./pdf-write.ts";
@@ -142,6 +143,8 @@ function sheetPages(document: PlotDocument, titles: readonly string[]): Map<stri
 }
 
 /** The package's words for a job whose set printed these pages (sizes in points, bookmark titles). */
+const isPlan = (sheet: Sheet | undefined): sheet is Sheet => Boolean(sheet && (sheet.kind === "plan" || sheet.viewport.underlay));
+
 export function kvjobPackage(document: PlotDocument, printed: readonly { readonly title: string; readonly widthPt: number; readonly heightPt: number }[], exportedAt: string): KvjobPackage {
   const sheets = allSheets(document);
   const sheetById = new Map(sheets.map((sheet) => [sheet.id, sheet]));
@@ -150,7 +153,7 @@ export function kvjobPackage(document: PlotDocument, printed: readonly { readonl
   const pages: KvjobPage[] = printed.map((page, index) => {
     const sheet = sheetOfPage.get(index);
     const pageId = sheet ? drawingNumber(sheet.id) : `P${index + 1}`;
-    const floor = sheet?.kind === "plan" || sheet?.viewport.underlay ? sheetFloorLabel(sheet) : undefined;
+    const floor = isPlan(sheet) ? sharedFloor(document, sheet) : undefined;
     return {
       // One page a file: its index is in its own file (KAL-558), 0.
       pageId, file: `pages/${pageId}.pdf`, pageIndex: 0, widthPt: page.widthPt, heightPt: page.heightPt,
@@ -242,7 +245,7 @@ export function kvjobPackage(document: PlotDocument, printed: readonly { readonl
     job: { suiteJobId: document.project.id, name: document.project.name, ...(address ? { address } : {}), ...(note ? { note } : {}), ...walkIdsOf(document), source: { app: "plot", nativeId: document.project.id } },
     pages: pages.map((page, index) => {
       const sheet = sheetOfPage.get(index);
-      return sheet && page.floor !== undefined ? { ...page, plan: pagePlan(document, sheet, page, exportedDevices) } : page;
+      return isPlan(sheet) ? { ...page, plan: pagePlan(document, sheet, page, exportedDevices) } : page;
     }),
     items,
     typicals: [...typicals].map(([code, typical]) => ({ code, name: typicalName(typical), ...(typical.kind === "door" ? { door: true as const } : {}), checklist: typicalChecklist(typical) })),
@@ -403,6 +406,7 @@ function itemOf(document: PlotDocument, device: Device, sheet: Sheet, pageId: st
   const area = at ? floorAreaAt(sheet, at) : undefined;
   const building = text(area?.building) ?? text(sheet.building);
   const wing = text(device.wing ?? sheet.wing);
+  const floor = area ? floorLabel(area.buildingFloor) : sharedFloor(document, sheet);
   const location = text(roomOf(device, document as never));
   return {
     suiteId: deviceSuiteId(device),
@@ -413,7 +417,7 @@ function itemOf(document: PlotDocument, device: Device, sheet: Sheet, pageId: st
     ...(device.rotationDeg ? { rotationDeg: device.rotationDeg } : {}),
     ...(building ? { building } : {}),
     ...(wing ? { wing } : {}),
-    floor: area ? floorLabel(area.buildingFloor) : sheetFloorLabel(sheet),
+    ...(floor ? { floor } : {}),
     ...(location ? { location } : {}),
     ...itemText(device),
     mediaIds: device.jobAttachments?.map((entry) => entry.mediaId) ?? [],
