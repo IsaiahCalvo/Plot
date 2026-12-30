@@ -31,12 +31,33 @@ export function syncDragCursor(doc: Document = document): void {
 }
 
 let observer: MutationObserver | null = null;
+let owed = 0;
+
+/**
+ * The classes come on at once. Taking them off restyles every element on the page (about 20 ms), so it waits
+ * until the drop has been drawn: what he let go of lands first, then the cursor goes back.
+ */
+function follow(doc: Document): void {
+  const on = doc.documentElement.classList;
+  const ending = doc.querySelector(DRAG_MARKS) === null && (on.contains(GRABBING_CLASS) || on.contains(CARRYING_CLASS));
+  if (!ending) {
+    syncDragCursor(doc);
+    return;
+  }
+  if (owed) return;
+  owed = requestAnimationFrame(() => {
+    setTimeout(() => {
+      owed = 0;
+      syncDragCursor(doc);
+    }, 0);
+  });
+}
 
 /** Watch the page for drag marks from now on. Safe to call twice. */
 export function watchDragCursor(doc: Document = document): void {
   if (observer || typeof MutationObserver === "undefined") return;
   // One check per batch of changes: a selector lookup, far cheaper than the restyle it replaces.
-  observer = new MutationObserver(() => syncDragCursor(doc));
+  observer = new MutationObserver(() => follow(doc));
   observer.observe(doc.documentElement, { subtree: true, childList: true, attributes: true, attributeFilter: ["class"] });
   syncDragCursor(doc);
 }
