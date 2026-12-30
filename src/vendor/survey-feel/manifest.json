@@ -22,7 +22,7 @@
     "src/utils/squareSnap.js": "39b563b1545e0cdcf921625a2e5e52d6100e9244c9f4836fff0118db4a702b80",
     "src/components/TextAlignGrid.css": "7ddc0c4e660875eb94223ff7a5e07c9650f61448f0a4d41fcab6bfa74a246a4f",
     "src/styles/suite-tokens.css": "b1bff44e65b68b91f9f4699aba28879368e33e5a02b8f3c14c0df4f70e1efa63",
-    "src/utils/suiteIcons.js": "85b5ceccd61629fda106d9e7d46a2fae3212e854f2a592fc59b05d54bf6f9774",
+    "src/utils/suiteIcons.js": "cbc70e23d50e526e6aae728352cf912e71725d480ff52c064d06009efad0fd51",
     "src/utils/motion.js": "df468cff5e76991748b3fb691f5502477e3b2430a87cfdc405a31a3a79adf05f",
     "src/tabs/tabStripGlide.js": "e109ae6141cf5e07e9e030dc3c6d3d7f64a1429e1dd7bd96e24a8ccb5984651e",
     "src/sidebar/railFootFlip.js": "eee887a082444ad24063fbc7bbac68b6f16bf9da9fbeb3dd54aae8595f371ebf",
