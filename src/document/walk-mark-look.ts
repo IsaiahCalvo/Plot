@@ -10,6 +10,7 @@ import { cleanBump, CLOUD_SCALLOP_IN } from "./cloud.ts";
 import { drawsCloud } from "./cloud-border.ts";
 import { storedDash } from "./dash-presets.ts";
 import { cardFill, TEXT_KNOCKOUT_FILL, textBordered } from "./text-background.ts";
+import { insideRing } from "./camera-area.ts";
 import { TEXT_SIZE_MAX_PT, TEXT_SIZE_MIN_PT, textRowOf, textSideOf } from "./text-size.ts";
 import { parseWordMarks } from "./word-marks.ts";
 
@@ -276,6 +277,54 @@ function dashName(dash: readonly number[]): string {
   return dash.length > 2 ? "dashDot" : on < off ? "dotted" : on > off * 2 ? "longDash" : "dashed";
 }
 
+/**
+ * Ink the eraser cut is a filled outline with no line of its own. Its other pieces are rings of the same Shape (even-odd),
+ * so it moves, changes and goes as one mark (KAL-1055).
+ */
+export function isErasedInk({ geom, fill, stroke }: Shape): boolean {
+  if (geom.kind !== "polyline" || !geom.closed) return false;
+  return Boolean(geom.holes?.length) || (stroke.weightIn === MIN_WEIGHT_IN && !stroke.dash.length && fill?.kind === "solid"
+    && fill.color.toLowerCase() === stroke.color.toLowerCase() && (fill.opacity ?? 1) === (stroke.opacity ?? 1));
+}
+
+const INK_PIECE = /:outline:\d+$/;
+/** The mark this id is a piece of, or null: another app names the pieces the eraser left after the first one. */
+export const inkPieceOf = (id: string): string | null => (INK_PIECE.test(id) ? id.replace(INK_PIECE, "") : null);
+
+type InkRing = readonly { readonly xIn: number; readonly yIn: number }[];
+/** Its rings a piece at a time: an outline, then the holes in it. A ring inside an even number of others is an outline. */
+export function inkPieces(rings: readonly InkRing[]): InkRing[][] {
+  const inside = (ring: InkRing, other: InkRing) => ring.filter((point) => insideRing(point, other)).length * 2 > ring.length;
+  const around = rings.map((ring) => rings.filter((other) => other !== ring && inside(ring, other)));
+  return rings.flatMap((ring, index) => (around[index]!.length % 2 ? [] : [[
+    ring, ...rings.filter((_hole, at) => around[at]!.length === around[index]!.length + 1 && around[at]!.includes(ring)),
+  ]]));
+}
+
+/** A file's marks with the pieces of erased ink put back on the first one, as more of its rings. */
+export function inkInOnePiece<Mark>(marks: readonly Mark[]): readonly Mark[] {
+  type Piece = Pick<LookedMarkup, "id" | "pageId" | "points" | "rings" | "style">;
+  const isInk = (mark: Piece | null | undefined): mark is Piece & { readonly id: string } => Boolean(mark?.style?.ink && typeof mark.id === "string" && Array.isArray(mark.points));
+  const keyOf = (pageId: unknown, id: string) => JSON.stringify([pageId, id]);
+  const pieces = new Map<string, (readonly Fraction[])[]>();
+  const firsts = new Set(marks.flatMap((raw) => { const mark = raw as Piece | null; return isInk(mark) && !inkPieceOf(mark.id) ? [keyOf(mark.pageId, mark.id)] : []; }));
+  const ringsOf = (mark: Piece) => (mark.rings?.length ? mark.rings : [mark.points]);
+  const kept = marks.filter((raw) => {
+    const mark = raw as Piece | null;
+    const whole = isInk(mark) ? inkPieceOf(mark.id) : null;
+    const key = whole && keyOf(mark!.pageId, whole);
+    if (!key || !firsts.has(key)) return true;
+    pieces.set(key, [...(pieces.get(key) ?? []), ...ringsOf(mark!)]);
+    return false;
+  });
+  if (!pieces.size) return marks;
+  return kept.map((raw) => {
+    const mark = raw as Piece | null;
+    const more = isInk(mark) ? pieces.get(keyOf(mark.pageId, mark.id)) : undefined;
+    return more ? { ...raw, rings: [...ringsOf(mark!), ...more] } : raw;
+  });
+}
+
 /** A field mark's look on its way out to Survey, so what came in from a walk reads the same there. Undefined for the plain red line. */
 export function lookOf(shape: Shape, ptPerIn: number): Look | undefined {
   const { stroke, fill, geom } = shape;
@@ -300,7 +349,7 @@ export function lookOf(shape: Shape, ptPerIn: number): Look | undefined {
     width: round(stroke.weightIn * ptPerIn),
     opacity: stroke.opacity ?? 1,
     ...(stroke.dash.length ? { dash: dashName(stroke.dash) } : {}),
-    ...(geom.kind === "polyline" && geom.holes?.length ? { ink: true } : {}),
+    ...(isErasedInk(shape) ? { ink: true } : {}),
     ...(shape.border === "cloud" || geom.kind === "cloud" ? cloudOut(stroke, ptPerIn) : {}),
     ...(geom.kind === "arrow" ? headsOf(geom.heads) : {}),
     ...(stroke.blend === "multiply" && geom.kind === "pen" ? { highlighter: true } : {}),

@@ -20,7 +20,7 @@ import { allSheets, drawingNumber } from "./sheet.ts";
 import type { Sheet } from "./sheet.ts";
 import { planToPaper, sheetViewports } from "./viewports.ts";
 import { boxCorners, linkStyleOf } from "./placed-marks.ts";
-import { lookOf, type LookedMarkup } from "./walk-mark-look.ts";
+import { inkPieces, lookOf, type LookedMarkup } from "./walk-mark-look.ts";
 import { walkIdsOf, walkMemory, walkNotes, type PlanSent } from "./walk-record.ts";
 import { landingsOf, type KvjobLanding } from "./kvjob-landing.ts";
 import { typicalChecklist, typicalName, type TypicalChecklist } from "./typical-checklist.ts";
@@ -227,7 +227,7 @@ export function kvjobPackage(document: PlotDocument, printed: readonly { readonl
       const holes = shape.geom.kind === "polyline" ? shape.geom.holes ?? [] : [];
       // A cloud goes out by its own name, with the outline it follows, as Survey and Walkthru send theirs: Walkthru draws bumps on nothing else.
       const clouded = !linked && look?.cloud !== undefined && (geometry.shape === "polygon" || geometry.shape === "rectangle") ? geometry.shape : undefined;
-      annotations.push({
+      const mark: KvjobAnnotation = {
         kind: "markup", id: shape.id, pageId: page.pageId, shape: linked ? "link" : clouded ? "cloud" : geometry.shape, ...(clouded ? { outline: clouded } : {}),
         points: onPaper(linked ? boxCorners(shape)! : geometry.points),
         ...(linked ? { link: linked } : {}), ...(shape.note ? { note: shape.note } : {}), ...(shape.subject ? { subject: shape.subject } : {}),
@@ -237,9 +237,12 @@ export function kvjobPackage(document: PlotDocument, printed: readonly { readonl
         // And which look of the field's was taken here, so what the designer changed after that is the newer one there.
         ...(markTaken(sheet, shape.id) ? { taken: markTaken(sheet, shape.id) } : {}),
         text: geometry.text, color: words?.ink ?? shape.stroke.color, ...(look ? { style: { ...look, ...(linked ? { link: linkStyleOf(shape) } : {}), ...(bend ? { midpoint: onPaper([bend])[0]! } : {}) } } : {}),
-        ...(holes.length ? { rings: [geometry.points, ...holes].map(onPaper) } : {}),
         ...(look?.fontSize && words ? { box: onPaper([words.origin, { xIn: words.origin.xIn + words.widthIn, yIn: words.origin.yIn }, { xIn: words.origin.xIn + words.widthIn, yIn: words.origin.yIn + words.heightIn }, { xIn: words.origin.xIn, yIn: words.origin.yIn + words.heightIn }]) } : {}),
-      });
+      };
+      // Ink the eraser cut goes out a piece at a time, each with its holes, as Walkthru and Survey send theirs.
+      const pieces = look?.ink && !linked && !clouded ? inkPieces([geometry.points, ...holes]) : [];
+      if (pieces.length) for (const [index, rings] of pieces.entries()) annotations.push({ ...mark, id: index ? `${shape.id}:outline:${index}` : shape.id, points: onPaper(rings[0]!), rings: rings.map(onPaper) });
+      else annotations.push(mark);
     }
   }
   const media = new Map<string, KvjobMedia>();

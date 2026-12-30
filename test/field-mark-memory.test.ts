@@ -230,3 +230,30 @@ describe("a picture the walk placed on a plan (KAL-1055)", async () => {
     expect(page(take(job, gone)).shapes.map((shape) => shape.id)).toEqual(["designers"]);
   });
 });
+
+describe("ink the eraser cut in pieces is one mark (KAL-1055)", async () => {
+  const start = (await landed(createProject({ name: "Ink" }), await walkOf({ nodes: [{ id: "c1", tag: "C1", x: 0.2, y: 0.3 }] }))).document;
+  const box = (x: number, inset = 0) => [[x + inset, 0.2 + inset], [x + 0.1 - inset, 0.2 + inset], [x + 0.1 - inset, 0.4 - inset], [x + inset, 0.4 - inset]].map(([a, b]) => ({ x: a!, y: b! }));
+  const piece = (id: string, x: number, rings = [box(x)]) => ({ kind: "markup", id, shape: "polygon", pageId: "B01", color: "#ff0000", points: rings[0], rings, style: { ink: true, fill: "#ff0000", width: 1, opacity: 1 } });
+  const ink = [piece("i1", 0.1, [box(0.1), box(0.1, 0.03)]), piece("i1:outline:1", 0.4), piece("i1:outline:2", 0.7)];
+  const taken = take(start, from(start, ink));
+  const out = (job: PlotDocument) => kvjobPackage(job, allSheets(job).map((sheet) => ({ title: `${drawingNumber(sheet.id)} Plan`, widthPt: 1224, heightPt: 792 })), "2026-12-30T00:00:00.000Z").annotations.filter((mark) => "style" in mark && mark.style?.ink);
+
+  it("comes in once, with its pieces and its hole, and goes out a piece at a time", () => {
+    expect(page(taken).shapes).toHaveLength(1);
+    expect(page(taken).shapes[0]!.geom).toMatchObject({ kind: "polyline", holes: [expect.any(Array), expect.any(Array), expect.any(Array)] });
+    expect(out(taken).map((mark) => [String((mark as { id?: string }).id).replace(/^.*i1/, ""), (mark as { rings?: unknown[] }).rings?.length])).toEqual([["", 2], [":outline:1", 1], [":outline:2", 1]]);
+  });
+
+  it("asks once when the crew moved or deleted it, and takes every piece", () => {
+    const by = (marks: typeof ink) => marks.map((mark) => { const rings = mark.rings.map((ring) => ring.map(({ x, y }) => ({ x: x + 0.05, y }))); return { ...mark, rings, points: rings[0] }; });
+    expect(kinds(taken, from(taken, ink))).toEqual([]);
+    expect(kinds(taken, from(taken, by(ink)))).toEqual(["redline-update"]);
+    const moved = take(taken, from(taken, by(ink)));
+    const lefts = (job: PlotDocument) => { const { points, holes } = page(job).shapes[0]!.geom as unknown as { points: { xIn: number }[]; holes: { xIn: number }[][] }; return [points, ...holes].map((ring) => Math.min(...ring.map(({ xIn }) => xIn))); };
+    const steps = lefts(moved).map((x, index) => x - lefts(taken)[index]!);
+    expect(steps).toHaveLength(4);
+    for (const step of steps) expect(step).toBeCloseTo(steps[0]!, 3);
+    expect(steps[0]).toBeGreaterThan(0.1);
+  });
+});

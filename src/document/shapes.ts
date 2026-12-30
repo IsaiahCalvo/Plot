@@ -159,7 +159,7 @@ export type PolylineGeom = {
    * followBoundHatches). Absent: the region stays as drawn.
    */
   readonly boundBy?: readonly string[];
-  /** Islands left empty inside a closed region's Fill (even-odd), each a ring. */
+  /** A closed region's other rings (even-odd): an island left empty inside it, or, in ink the eraser cut, another piece beside it. */
   readonly holes?: readonly (readonly Point[])[];
   /**
    * Arc segments (polyline-arcs.ts): one bulge per point for the segment that
@@ -456,7 +456,8 @@ export function geomBox(geom: ShapeGeom): Box {
   if (geom.kind === "arc") {
     return arcBbox(geom.cx, geom.cy, geom.r, geom.startRad, geom.endRad);
   }
-  const pts = geom.kind === "polyline" ? polylinePath(geom) : geomPoints(geom);
+  // A ring can lie outside the first one: ink the eraser cut in pieces.
+  const pts = geom.kind === "polyline" ? (geom.holes ? [...polylinePath(geom), ...geom.holes.flat()] : polylinePath(geom)) : geomPoints(geom);
   const xs = pts.map((point) => point.xIn);
   const ys = pts.map((point) => point.yIn);
   const xIn = Math.min(...xs);
@@ -823,7 +824,7 @@ export function geomContainsPoint(geom: ShapeGeom, point: Point): boolean {
     return pointInsidePolygon(point, ellipseRing(geom));
   }
   if (geom.kind === "polyline") {
-    return geom.closed && pointInsidePolygon(point, polylinePath(geom)) && !(geom.holes ?? []).some((ring) => pointInsidePolygon(point, ring));
+    return geom.closed && [polylinePath(geom), ...(geom.holes ?? [])].filter((ring) => pointInsidePolygon(point, ring)).length % 2 === 1;
   }
   if (geom.kind === "zone") {
     return pointInsidePolygon(point, geom.points);

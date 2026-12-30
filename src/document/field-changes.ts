@@ -18,7 +18,7 @@ import { paperToPlan, planToPaper, sheetViewports } from "./viewports.ts";
 import { underlayToViewport, viewportToUnderlay } from "./scale.ts";
 import { collectMedia, mediaWords, newMedia, walkPhoto, type WalkMedia } from "./walk-media.ts";
 import { cameAsMark, type FieldMarkTaken, isFieldPicture, sameMarkDeletedHere, wholeMarkDeletedHere } from "./field-mark-memory.ts";
-import { type LookedMarkup, markKind, markLook, measureShapes, restyled, rewordedLook, turnedBox } from "./walk-mark-look.ts";
+import { inkInOnePiece, type LookedMarkup, markKind, markLook, measureShapes, restyled, rewordedLook, turnedBox } from "./walk-mark-look.ts";
 import { blockForItem, categoryForLibrary, categoryChanges, categoryMatch, plainBlockOf, plainBlocks, plainName, typicalForItem, libraryWords, type CameAgain, type SuiteLibrary } from "./suite-category.ts";
 import { closetKeyOf, gearClosetName, modelClosetText, type WallFieldHost } from "./wall-fields/closets.ts";
 import { distinctWalkSuiteId, shownSpot, walkPageKey } from "./walk-page.ts";
@@ -698,7 +698,7 @@ export function fieldSuggestions(
   }
   const presentMarks = new Set<string>();
   const seenMarks = new Set<string>();
-  for (const raw of pkg.annotations ?? []) {
+  for (const raw of inkInOnePiece(pkg.annotations ?? [])) {
     const mark = raw as KvjobMarkup;
     if (mark?.kind !== "markup") continue;
     const print = clean((mark as LookedMarkup).print);
@@ -739,6 +739,15 @@ export function fieldSuggestions(
       if ((mark as LookedMarkup).wordMark) {
         const { color } = shape.stroke;
         if (recolored) offer({ kind: "redline-update", sheetId: sheet.id, shape: { ...existing, stroke: { ...existing.stroke, color }, ...(existing.fill && existing.fill.kind !== "none" ? { fill: { ...existing.fill, color } } : {}) }, sheet: drawingNumber(sheet.id), words: `Edit red line on ${drawingNumber(sheet.id)}: ${(mark as LookedMarkup).wordMark}, its color` });
+        continue;
+      }
+      if ((mark as LookedMarkup).style?.ink && looked.geom.kind === "polyline") {
+        // Ink the eraser cut: all of its pieces, or none.
+        const rings = (one: Shape["geom"]) => (one.kind === "polyline" ? [one.points, ...(one.holes ?? [])] : []);
+        if (recolored || !sameRings(rings(existing.geom), rings(looked.geom), 2 * inPerPt(where!)) || Math.abs((looked.stroke.opacity ?? 1) - (existing.stroke.opacity ?? 1)) > 0.04) {
+          const { fill: _fill, ...rest } = existing;
+          offer({ kind: "redline-update", sheetId: sheet.id, shape: { ...rest, geom: looked.geom, stroke: looked.stroke, ...(looked.fill ? { fill: looked.fill } : {}) }, sheet: drawingNumber(sheet.id), words: `Edit red line on ${drawingNumber(sheet.id)}: pen` });
+        }
         continue;
       }
       const sized = looked.geom;
@@ -863,6 +872,15 @@ function sameMarkup(before: unknown, after: unknown): boolean {
   const entries = Object.entries(before);
   const other = after as Record<string, unknown>;
   return entries.length === Object.keys(other).length && entries.every(([key, value]) => sameMarkup(value, other[key]));
+}
+
+type InkRing = readonly { readonly xIn: number; readonly yIn: number }[];
+/** True when ink has the same pieces and holes in the same spots, to within `near` inches. */
+function sameRings(before: readonly InkRing[], after: readonly InkRing[], near: number): boolean {
+  return before.length === after.length && before.every((ring, index) => {
+    const other = after[index]!;
+    return ring.length === other.length && ring.every((point, at) => Math.hypot(point.xIn - other[at]!.xIn, point.yIn - other[at]!.yIn) <= near);
+  });
 }
 
 /** True when a line runs between a Dimension's two ends, to within what no one can see. */

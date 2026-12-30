@@ -2,6 +2,7 @@ import { previewAction, type PlotAction, type PlotDocument } from "./model.ts";
 import type { Shape } from "./shapes.ts";
 import { allSheets, drawingNumber, type Sheet } from "./sheet.ts";
 import type { MarkSent } from "./walk-record.ts";
+import { inkPieceOf } from "./walk-mark-look.ts";
 import type { WalkChange } from "./walk-resend.ts";
 
 /**
@@ -27,8 +28,8 @@ function sentPrint(mark: object): string {
   return shortPrint([rest, look]);
 }
 
-/** A mark is one Shape here, or several: words marked on two lines, a length and its reading. */
-const shapesOf = (sheet: Sheet | undefined, id: string): Shape[] => sheet?.shapes.filter((shape) => shape.id === id || shape.id.startsWith(`${id}:`)) ?? [];
+/** A mark is one Shape here, or several: words marked on two lines, a length and its reading. A pen line the eraser cut comes as a mark for each part (`:run:1`). */
+const shapesOf = (sheet: Sheet | undefined, id: string): Shape[] => sheet?.shapes.filter((shape) => shape.id === id || (shape.id.startsWith(`${id}:`) && !/^:run:\d+/.test(shape.id.slice(id.length)))) ?? [];
 const herePrint = (shapes: readonly Shape[]): string => shortPrint(shapes.map(({ layerId: _layer, ...shape }) => shape));
 
 type Came = { readonly markId: string; readonly id: string; readonly sheetId: string; readonly sent: string; readonly shapes: readonly Shape[] };
@@ -59,6 +60,12 @@ export class WalkMarks {
     const row = this.#changed.get(key) ?? { sheet, why, came: [] };
     row.came.push(came);
     this.#changed.set(key, row);
+  }
+
+  /** Whether this very mark came before and is off the Sheet now: deleted here, or by the crew and taken here (KAL-1055). */
+  goneSince(sheet: Sheet, mark: { readonly id?: string }, id: string): boolean {
+    const was = this.#was.get(typeof mark.id === "string" ? mark.id.trim() : "");
+    return was !== undefined && was.sent === sentPrint(mark) && !shapesOf(sheet, id).length;
   }
 
   /** The rows to tick, and the steps of the ticked ones. */
@@ -99,7 +106,7 @@ export class WalkMarks {
   /** "2 drawn marks on B02": the ones this walk brought, that are here and no longer in it. */
   gone(sheets: Iterable<Sheet>, sentBefore: Readonly<Record<string, MarkSent>> | undefined): string[] {
     const still = new Set(this.#came.map((one) => one.markId));
-    const ids = Object.keys(sentBefore ?? {}).filter((id) => !still.has(id)).map((id) => `field-mark-${id}`);
+    const ids = Object.keys(sentBefore ?? {}).filter((id) => !still.has(id) && !still.has(inkPieceOf(id) ?? id)).map((id) => `field-mark-${id}`);
     return [...new Map([...sheets].map((sheet) => [sheet.id, sheet])).values()].flatMap((sheet) => {
       const count = ids.filter((id) => shapesOf(sheet, id).length > 0).length;
       return count ? [`${count} drawn ${count === 1 ? "mark" : "marks"} on ${drawingNumber(sheet.id)}`] : [];
