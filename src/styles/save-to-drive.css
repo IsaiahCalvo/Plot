@@ -1,0 +1,12 @@
+/* Survey's small save window (vendor/survey-feel/saveToDrive.css, KAL-1073), in Plot's own colour names. */
+.save-drive-window {
+  --text-1: var(--ink);
+  --text-2: var(--ink-body);
+  --text-3: var(--ink-muted);
+  --border: var(--hairline-mid);
+  --border-strong: var(--edge);
+  --hover: var(--fill);
+  --surface-1: var(--desk);
+  --surface-3: var(--fill-2);
+  --danger-text: var(--error-text);
+}

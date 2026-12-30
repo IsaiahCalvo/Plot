@@ -15,8 +15,7 @@
 
 .home-drive [hidden] { display: none; }
 
-.home-drive-places,
-.home-drive-formats {
+.home-drive-places {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
@@ -33,12 +32,9 @@
 
 .home-drive-line > .home-dialog-field { flex: 1; min-width: 0; }
 .home-drive-line > .home-dialog-btn { flex: none; min-height: 32px; }
-.home-drive-line > label:last-of-type { flex: 1; min-width: 0; }
 
 .home-drive-label { display: block; color: var(--ink-body); font-size: 12px; }
 form > .home-drive-label { margin-bottom: 6px; }
-.home-drive-line > .home-drive-label { margin-bottom: 0; }
-.home-drive-label > .home-dialog-field { margin-top: 6px; }
 
 /* Its line is there from the start, so the card never grows when the first folder opens. */
 .home-drive-crumbs { min-height: 18px; color: var(--ink-muted); font-size: 12px; overflow-wrap: anywhere; }
@@ -103,7 +99,6 @@ form > .home-drive-label { margin-bottom: 6px; }
 .home-drive-say { display: flex; align-items: center; gap: 8px; min-height: 40px; }
 .home-drive-say > .home-drive-status { flex: 1; min-width: 0; }
 .home-drive-say > :not(.home-drive-status) { flex: none; }
-.home-drive-say > .home-drive-formats { flex-wrap: nowrap; }
 .home-drive a { border-radius: 4px; color: var(--accent); font-size: 12px; }
 .home-drive a:hover { color: var(--accent-hover); }
 .home-drive a:active { color: var(--accent-press); }

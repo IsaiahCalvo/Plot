@@ -71,8 +71,7 @@ export function sendBodyHtml(projects: readonly SuiteProject[], picked?: string)
   return `<span class="home-dialog-label" aria-hidden="true">Project</span>
     ${homeSelectHtml(`<select id="send-project" data-send-project>${sendOptionsHtml(projects, picked)}</select>`, "Project")}
     <div data-send-new hidden><label class="home-dialog-label" for="send-name">Project name</label><input id="send-name" class="home-dialog-field" data-kind="name" data-send-name maxlength="${PROJECT_NAME_MAX}" autocomplete="off" spellcheck="false" /></div>
-    <div class="send-away" data-send-away hidden></div>
-    <p class="send-problem" role="alert" data-send-problem hidden></p>`;
+    <div class="send-away" data-send-away hidden></div>`;
 }
 
 /** The suite rules want this one in words (SUITE-RULES, The Share menu). */
@@ -97,9 +96,11 @@ export function openSendDialog(input: SendInput): void {
     title: `Send to ${input.app}`,
     message: input.file,
     form: true,
+    width: 420,
     className: "send-dialog",
     bodyHtml: `<div data-send-to ${input.signIn ? "hidden" : ""}>${sendBodyHtml(projects, projects.some((project) => project.id === input.projectId) ? input.projectId : undefined)}</div>${sendFileHtml(input.app)}`,
-    footerHtml: '<button type="button" class="home-dialog-btn" data-home-dialog-cancel>Cancel</button><button type="submit" class="home-dialog-btn is-primary send-go">Send</button>'.replace(">Send<", input.signIn ? ">Sign in<" : ">Send<"),
+    // What went wrong stands beside the buttons, as in the Save windows.
+    footerHtml: '<p class="send-problem" role="alert" data-send-problem></p><button type="button" class="home-dialog-btn" data-home-dialog-cancel>Cancel</button><button type="submit" class="home-dialog-btn is-primary send-go">Send</button>'.replace(">Send<", input.signIn ? ">Sign in<" : ">Send<"),
     // A stray press on the cover never throws typing away.
     scrimCloses: () => !name?.value,
   });
@@ -121,7 +122,6 @@ export function openSendDialog(input: SendInput): void {
   const ready = () => !isNew() || cleanProjectName(field.value) !== "";
   const say = (problem: string) => {
     wrong.textContent = problem;
-    wrong.hidden = !problem;
   };
   const busy = () => sending || saving || restoring;
   const paint = () => {
