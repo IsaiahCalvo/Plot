@@ -71,6 +71,30 @@ export async function big(bench, check) {
   await sleep(600);
   await check("Very big job", "The list of Schedules, again", () => stop(() => list.click(), 200));
   for (const name of ["Camera Schedule", "Patching Schedule", "Cable Schedule", "Block Count and BOM", "Termination", "Board and Power Supply"]) {
-    await check("Very big job", name, () => stop(() => kind(name).click(), 1000, 2500));
+    await check("Very big job", name, () => stop(() => kind(name).click(), 500, 2500));
+    if (name === "Cable Schedule") await longTable(page, check, stop);
   }
+}
+
+/** A long table lays its rows out as he comes near them (schedule-grid-later.ts): he must never see that it does. */
+async function longTable(page, check, stop) {
+  /** What the window over the table shows: how many rows tall the table is, and whether a row stands at its foot. */
+  const seen = () => page.evaluate(() => {
+    const wrap = [...document.querySelectorAll("[data-schedule-grid-wrap]")].find((e) => e.clientHeight > 0);
+    const all = [...wrap.querySelectorAll("tbody tr")];
+    const box = wrap.getBoundingClientRect();
+    const foot = document.elementFromPoint(box.left + 200, box.top + wrap.clientHeight - 24)?.closest("tbody tr");
+    const table = wrap.querySelector("[data-schedule-grid]").getBoundingClientRect().height - wrap.querySelector("thead").getBoundingClientRect().height;
+    return { rows: all.filter((row) => row.style.display !== "none").length, tall: Math.round(table / 32), foot: foot ? all.indexOf(foot) : -1, at: wrap.scrollTop, most: wrap.scrollHeight - wrap.clientHeight, x: box.left + 300, y: box.top + 120 };
+  });
+  const start = await seen();
+  await check("Very big job", "A long table is as tall as all its rows from the start", () => Math.abs(start.tall - start.rows) <= 2);
+  await page.mouse.move(start.x, start.y);
+  await check("Very big job", "Scrolling it with the wheel never shows a blank", async () => {
+    for (let i = 0; i < 25; i += 1) { await page.mouse.wheel(0, 700); await sleep(40); if ((await seen()).foot < 0) return false; }
+    return true;
+  });
+  await check("Very big job", "Its height holds still while he scrolls", async () => Math.abs((await seen()).most - start.most) <= 2);
+  await check("Very big job", "Going to its last row", () => stop(() => page.evaluate(() => { const wrap = [...document.querySelectorAll("[data-schedule-grid-wrap]")].find((e) => e.clientHeight > 0); wrap.scrollTop = wrap.scrollHeight; }), 600));
+  await check("Very big job", "Its last row stands at the foot", async () => (await seen()).foot >= start.rows - 2);
 }
