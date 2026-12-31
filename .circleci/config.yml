@@ -1,0 +1,54 @@
+version: 2.1
+
+parameters:
+  pr_number:
+    type: integer
+    default: 0
+  merge_sha:
+    type: string
+    default: ""
+  full_tests:
+    type: boolean
+    default: false
+
+jobs:
+  verify_plot:
+    docker:
+      - image: node:22-bookworm
+    # Plot's build exceeded the 2 GB Small runner. Medium is on the Free plan.
+    resource_class: medium
+    environment:
+      VERIFY_PR: "<< pipeline.parameters.pr_number >>"
+      VERIFY_SHA: "<< pipeline.parameters.merge_sha >>"
+      VERIFY_FULL: "<< pipeline.parameters.full_tests >>"
+    steps:
+      - checkout
+      - run:
+          name: Check out the exact pull request merge
+          command: |
+            set -euo pipefail
+            [[ "$VERIFY_PR" =~ ^[1-9][0-9]*$ && "$VERIFY_SHA" =~ ^[0-9a-f]{40}$ ]]
+            # Read the verifier from the pipeline branch so older PRs can use it.
+            git show HEAD:scripts/verify-pr.sh > "$HOME/.plot-ci-verify-pr.sh"
+            git fetch --no-tags --depth=2 origin "refs/pull/$VERIFY_PR/merge"
+            [[ "$(git rev-parse FETCH_HEAD)" == "$VERIFY_SHA" ]]
+            git checkout --detach FETCH_HEAD
+      - run:
+          name: Install locked dependencies
+          command: npm ci --no-audit --no-fund
+      - run:
+          name: Build and test Plot
+          command: |
+            if [[ "$VERIFY_FULL" == true ]]; then
+              bash "$HOME/.plot-ci-verify-pr.sh" full
+            else
+              bash "$HOME/.plot-ci-verify-pr.sh" quick
+            fi
+
+workflows:
+  plot_fallback:
+    when:
+      not:
+        equal: [0, << pipeline.parameters.pr_number >>]
+    jobs:
+      - verify_plot
