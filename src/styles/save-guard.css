@@ -68,6 +68,49 @@
   background: linear-gradient(var(--accent-wash), var(--accent-wash)), var(--chrome);
 }
 
+/* In an open document every notice stands over the tools, wherever they are: it stays up, and at the top it lay on
+   the Page strip, so half the Pages could not be picked. */
+@media (min-width: 601px) {
+  .dock { anchor-name: --dock; }
+  .bottom-strip { anchor-name: --zoom-strip; }
+
+  body:has(.desk-stack:not(.is-landing)) .save-banner {
+    --save-banner-from: 8px;
+    top: auto;
+    bottom: 122px;
+    bottom: calc(anchor(--dock top, 114px) + var(--sp-2));
+  }
+
+  /* Home's last word ("Locked …", "Moved to Archive · Undo") may still be up as he opens a document: over the tools too. */
+  body:has(.desk-stack:not(.is-landing)) .home-toast-stack {
+    bottom: 122px;
+    bottom: calc(anchor(--dock top, 114px) + var(--sp-2));
+  }
+
+  body:has(.desk-stack:not(.is-landing)):has(> .save-banner:not([hidden])) .home-toast-stack {
+    bottom: calc(130px + var(--save-banner-h, 0px));
+    bottom: calc(anchor(--dock top, 114px) + var(--save-banner-h, 0px) + 2 * var(--sp-2));
+  }
+
+  html[data-home-undo-open] body:has(.desk-stack:not(.is-landing)) .home-toast-stack:not(.is-undo) { padding-bottom: 60px; }
+
+  @supports (left: anchor(--dock left)) {
+    body:has(.desk-stack:not(.is-landing)) .save-banner {
+      right: anchor(--zoom-strip right, 16px);
+      left: anchor(--dock left, 16px);
+      width: fit-content;
+      margin-inline: auto;
+      translate: none;
+    }
+
+    body:has(.desk-stack:not(.is-landing)) .home-toast-stack {
+      right: anchor(--zoom-strip right, 16px);
+      left: anchor(--dock left, 16px);
+      translate: none;
+    }
+  }
+}
+
 .save-banner-text {
   flex: 1 1 280px;
   margin: 0;

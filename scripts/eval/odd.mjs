@@ -394,6 +394,42 @@ export async function odd(bench, check) {
     return share(3, lost.filter(Boolean));
   });
 
+  await check("Odd use", "A notice that stays up, and Home's last word, lie on no button of the open job", async () => {
+    const under = (p) => p.evaluate(() => [...document.querySelectorAll("#app :is(button, [role=tab])")].filter((e) => {
+      const r = e.getBoundingClientRect();
+      const top = r.width && e.checkVisibility({ opacityProperty: true, visibilityProperty: true }) && document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2);
+      // The message lets the mouse through, so it is measured, not asked for.
+      const words = document.querySelector(".home-toast")?.getBoundingClientRect();
+      const [x, y] = [r.x + r.width / 2, r.y + r.height / 2];
+      return top && (top.closest(".save-banner") || (words && e.contains(top) && x > words.left && x < words.right && y > words.top && y < words.bottom));
+    }).map((e) => (e.getAttribute("aria-label") || e.innerText).trim().slice(0, 16)));
+    const said = await Promise.all([async (one) => {
+      await one.open(); await sleep(500);
+      const next = await one.page.context().newPage();
+      await next.goto(bench.start); await next.waitForSelector("html[data-booted]", { state: "attached" }); await sleep(800);
+      if (!(await next.locator(".app.has-project").count())) await next.locator(".landing-row-title", { hasText: "Sample School" }).first().dblclick();
+      await next.waitForSelector(".save-banner:not([hidden])"); await sleep(1200);
+      return ["a second tab", next];
+    }, async (one) => {
+      const { page } = one;
+      await one.home();
+      await page.locator(".landing-row-title", { hasText: "Sample School" }).first().click({ button: "right" });
+      await page.getByRole("menuitem", { name: /^Lock/ }).first().click();
+      await page.locator(".home-dialog").getByRole("button", { name: /^Lock/ }).click();
+      await page.locator(".home-toast").waitFor();
+      await page.locator(".landing-row-title", { hasText: "Sample School" }).first().dblclick();
+      await page.waitForSelector(".app.has-project"); await page.waitForSelector(".save-banner:not([hidden])"); await sleep(900);
+      return ["a locked job", page];
+    }].map(async (go) => {
+      const one = await bench.window();
+      const [name, page] = await go(one);
+      const hidden = await under(page);
+      await one.shut();
+      return hidden.length ? `${name}: ${hidden.length} under it, ${hidden.slice(0, 4).join(", ")}` : "";
+    }));
+    return share(2, said.filter(Boolean));
+  });
+
   await check("Odd use", "No error in the console", () => share(1, w.errors.filter((e) => !/QuotaExceeded|full disk/.test(e))));
   await w.shut();
 }

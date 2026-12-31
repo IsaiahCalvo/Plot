@@ -394,6 +394,11 @@
   background-color: var(--panel);
 }
 
+/* A button with no line of its own gets none while it is off: a frame came up round a window's × as it worked. */
+:is(#app, body) .p-btn:is(.is-ghost, .is-icon):disabled {
+  border-color: transparent;
+}
+
 :is(#app, body) .p-btn:disabled:not(.is-primary, .is-ghost, .is-icon, .is-on, [aria-pressed="true"]):hover,
 :is(#app, body) .pp-btn:disabled:hover {
   background-color: transparent;
