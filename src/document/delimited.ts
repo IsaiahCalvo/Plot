@@ -8,9 +8,13 @@ import Papa from "papaparse";
  * the middle of a cell (`Mount at 8" AFF`) is just a character.
  */
 
-export type Delimiter = "\t" | "," | "auto";
+/** `csv`: a file with that ending. A tab in it stands inside a cell. */
+export type Delimiter = "\t" | "," | "auto" | "csv";
 
 const BYTE_ORDER_MARK = 0xfeff;
+
+/** Excel's own note of what stands between the cells, on a line of its own. */
+export const TOLD = /^"?sep=([,;\t])"?\r?\n/i;
 
 /**
  * The words of a CSV or TSV file. Excel on Windows saves "CSV (Comma delimited)" in the Windows code page and
@@ -43,13 +47,13 @@ function partedBySemicolons(text: string): boolean {
 export function parseDelimited(text: string, delimiter: Delimiter = "auto"): string[][] {
   const bare = text.charCodeAt(0) === BYTE_ORDER_MARK ? text.slice(1) : text;
   const lines = bare.replace(/\r\n?/g, "\n");
-  // Excel's own note of what stands between the cells, on a line of its own.
-  const told = delimiter === "auto" ? /^"?sep=([,;\t])"?\n/i.exec(lines) : null;
+  const asks = delimiter === "auto" || delimiter === "csv";
+  const told = asks ? TOLD.exec(lines) : null;
   const clean = told ? lines.slice(told[0].length) : lines;
   if (clean.length === 0) {
     return [];
   }
-  const chosen = delimiter === "auto" ? (told?.[1] ?? (clean.includes("\t") ? "\t" : partedBySemicolons(clean) ? ";" : ",")) : delimiter;
+  const chosen = asks ? (told?.[1] ?? (delimiter === "auto" && clean.includes("\t") ? "\t" : partedBySemicolons(clean) ? ";" : ",")) : delimiter;
   const result = Papa.parse<string[]>(clean, { delimiter: chosen, newline: "\n", skipEmptyLines: false, quoteChar: '"' });
   const rows = result.data.map((row) => row.map((cell) => String(cell ?? "")));
   const last = rows[rows.length - 1];

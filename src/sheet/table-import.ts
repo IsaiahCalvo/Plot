@@ -34,7 +34,7 @@ export function tableEditActions(document: PlotDocument, id: TableId, edits: rea
 
 /** A picked file's rows as text: a workbook's first tab, or CSV and TSV. */
 export async function tableFileRows(name: string, bytes: Uint8Array): Promise<string[][]> {
-  if (/\.(csv|tsv|txt)$/i.test(name)) return parseDelimited(tableText(bytes));
+  if (/\.(csv|tsv|txt)$/i.test(name)) return parseDelimited(tableText(bytes), /\.csv$/i.test(name) ? "csv" : "auto");
   return readXlsxSheet(bytes);
 }
 

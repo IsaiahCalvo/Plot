@@ -73,6 +73,11 @@ describe("tab and comma text (Papa Parse)", () => {
     expect(parseDelimited("Note\nMain; gym\n")).toEqual([["Note"], ["Main; gym"]]);
   });
 
+  it("keeps a tab inside a cell of a .csv file", () => {
+    expect(parseDelimited('Tag,Note\nC-1,"Hall\tnorth"\n', "csv")).toEqual([["Tag", "Note"], ["C-1", "Hall\tnorth"]]);
+    expect(parseDelimited('Tag;Note\nC-1;"Hall\tnorth"\n', "csv")).toEqual([["Tag", "Note"], ["C-1", "Hall\tnorth"]]);
+  });
+
   it("reads a table saved by Excel on Windows in its own letters", async () => {
     const bytes = Uint8Array.from("Tag,Location\nC-1,Caf\u00e9\n", (ch) => ch.charCodeAt(0));
     expect(await tableFileRows("table.csv", bytes)).toEqual([["Tag", "Location"], ["C-1", "Caf\u00e9"]]);

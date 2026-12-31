@@ -102,8 +102,8 @@ export function scheduleNote(ctx: Ctx, args: Args) {
 export async function fileRows(file: string): Promise<string[][]> {
   const bytes = new Uint8Array(readFileSync(file));
   if (/\.(xlsx|xls|ods)$/i.test(file)) return readXlsxSheet(bytes);
-  // A .csv is commas even when a cell holds a tab; a .tsv is tabs; any other text file is told from its text.
-  return parseDelimited(tableText(bytes), /\.csv$/i.test(file) ? "," : /\.tsv$/i.test(file) ? "\t" : "auto");
+  // A .csv is commas (semicolons from Excel in Germany) even when a cell holds a tab; a .tsv is tabs; any other text file is told from its text.
+  return parseDelimited(tableText(bytes), /\.csv$/i.test(file) ? "csv" : /\.tsv$/i.test(file) ? "\t" : "auto");
 }
 
 function keepOf(args: Args): "mine" | "excel" | undefined {

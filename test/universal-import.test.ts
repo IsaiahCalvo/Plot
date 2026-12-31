@@ -182,6 +182,7 @@ describe("schedule import", () => {
     ]);
     expect(parseScheduleCsv('Tag\tNotes\nC1\t"room, door"')).toEqual([["Tag", "Notes"], ["C1", "room, door"]]);
     expect(parseScheduleCsv('Tag,Notes\nC1,"tab\t and comma,"')).toEqual([["Tag", "Notes"], ["C1", "tab\t and comma,"]]);
+    expect(parseScheduleCsv("sep=;\r\nTag;Notes\r\nC1;Gate\r\n")).toEqual([["Tag", "Notes"], ["C1", "Gate"]]);
     expect(() => parseScheduleCsv('Tag,Notes\nC1,"open')).toThrow(/quotes/);
   });
 

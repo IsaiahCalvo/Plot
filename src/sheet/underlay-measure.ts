@@ -2,6 +2,7 @@ import type { Underlay } from "../document/model.ts";
 import { decodeUnderlayBytes, type PlaceUnderlayInput } from "../document/underlay.ts";
 import { lineToneRaster, planMeasureOfPixels, type PlanMeasure } from "../document/underlay-display.ts";
 import { inkShareOfPixels, type InkShare } from "../document/ink-box.ts";
+import type { PDFPageProxy } from "pdfjs-dist";
 import { pdfjs } from "./pdfjs.ts";
 import { pdfRenderOptions } from "./underlay-raster.ts";
 
@@ -35,19 +36,23 @@ function toneOf(context: CanvasRenderingContext2D, box: Clip): PlanMeasure | und
   return planMeasureOfPixels(context.getImageData(box.x0, box.y0, w, h).data, w, { x0: 0, y0: 0, x1: w, y1: h });
 }
 
+/** The look and line tone of a PDF page already open. */
+export async function measureOfPdfPage(page: PDFPageProxy, clip?: Clip | null): Promise<PlanMeasure | undefined> {
+  const unit = page.getViewport({ scale: 1 });
+  const raster = lineToneRaster({ width: unit.width, height: unit.height }, clip);
+  const made = canvasOf(raster.widthPx, raster.heightPx);
+  if (!made) return undefined;
+  await page.render({ canvasContext: made.context, canvas: made.canvas, viewport: page.getViewport({ scale: raster.scale }), ...pdfRenderOptions() }).promise;
+  return toneOf(made.context, raster.box);
+}
+
 async function measure(source: Source): Promise<PlanMeasure | undefined> {
   if (typeof document === "undefined") return undefined;
   try {
     if (source.kind === "pdf") {
       const pdf = await pdfjs.getDocument({ data: source.bytes.slice(), disableAutoFetch: true, disableStream: true }).promise;
       try {
-        const page = await pdf.getPage(Math.min(Math.max(1, source.page), pdf.numPages));
-        const unit = page.getViewport({ scale: 1 });
-        const raster = lineToneRaster({ width: unit.width, height: unit.height }, source.clip);
-        const made = canvasOf(raster.widthPx, raster.heightPx);
-        if (!made) return undefined;
-        await page.render({ canvasContext: made.context, canvas: made.canvas, viewport: page.getViewport({ scale: raster.scale }), ...pdfRenderOptions() }).promise;
-        return toneOf(made.context, raster.box);
+        return await measureOfPdfPage(await pdf.getPage(Math.min(Math.max(1, source.page), pdf.numPages)), source.clip);
       } finally {
         await pdf.destroy();
       }

@@ -6,6 +6,7 @@ import type { PageIn } from "../document/pages-in.ts";
 import { decodeUnderlayBytes, type PlaceUnderlayInput, type Underlay } from "../document/underlay.ts";
 import { icon } from "../shell/icons.ts";
 import { pdfjs } from "./pdfjs.ts";
+import { measureOfPdfPage } from "./underlay-measure.ts";
 import { pdfRenderOptions } from "./underlay-raster.ts";
 import { inspectPdfBytes, inspectUnderlayFile } from "./underlay-source.ts";
 import { largestFittingScale, printedScaleLabel, printedScalesIn } from "../document/printed-scale.ts";
@@ -322,6 +323,7 @@ export async function readPdfPages(source: PlaceUnderlayInput, picks: readonly P
       const { width, height } = read.getViewport({ scale: 1 });
       const words = (await read.getTextContent().catch(() => null))?.items.map((item) => ("str" in item ? item.str : "")).join(" ") ?? "";
       const native = printedScalesIn(words)[0] ?? (await pdfBytesMeasure(bytes, page - 1).catch(() => null))?.paperInPerWorldIn;
+      const measure = await measureOfPdfPage(read).catch(() => undefined);
       const fit = native ? largestFittingScale({ pageWidthIn: width / 72, pageHeightIn: height / 72, native, view, paper }) : null;
       pages.push({
         ...source,
@@ -330,8 +332,8 @@ export async function readPdfPages(source: PlaceUnderlayInput, picks: readonly P
         pageCount: pdf.numPages,
         sourceWidth: width,
         sourceHeight: height,
-        // Its contrast is measured once, when its Page first opens.
-        measured: false,
+        // Measured as one plan placed alone is, so the plan looks the same now and the next time the job opens.
+        ...(measure ? { ...(measure.look === "photo" ? { tone: "photo" as const } : {}), ...(measure.levels ? { levels: measure.levels } : {}) } : { measured: false }),
         ...(native ? { printed: native } : {}),
         ...(native && fit ? { placeAt: { native, target: fit.paperInPerWorldIn, label: fit.label } } : {}),
       });
