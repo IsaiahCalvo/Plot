@@ -3,6 +3,7 @@ import { fileListsFor } from "./file-lists.ts";
 import { suiteMicrosoftToken, suiteSession, suiteState, signInWithProvider } from "./suite-account.ts";
 import { microsoftGraphScopes } from "./microsoft-scopes.ts";
 import { failureWords } from "../vendor/survey-feel/failureWords.js";
+import { openSignInTab, signInTabAnswer, signInTabState } from "../vendor/survey-feel/signInTab.js";
 
 const authority = "https://login.microsoftonline.com/common/oauth2/v2.0";
 const graph = "https://graph.microsoft.com/v1.0";
@@ -95,8 +96,39 @@ async function bridgeSuiteMicrosoft(session: Awaited<ReturnType<typeof suiteSess
   return true;
 }
 
-export async function connectMicrosoft(mode: string, plotPath?: string | null): Promise<void> {
+/** `signal`: the window that asked has closed. `say`: what to do in the tab, once it shows Microsoft's page. */
+type ConnectAsk = { signal?: AbortSignal; say?: (words: string) => void };
+let tabWait: AbortController | undefined;
+
+/**
+ * In a browser Microsoft opens in a tab of its own, so this page and any window open on it stay (KAL-1076).
+ * A second press starts over with a new tab.
+ */
+async function connectInTab(tab: Window, { signal, say }: ConnectAsk): Promise<void> {
+  tabWait?.abort();
+  const wait = tabWait = new AbortController();
+  signal?.addEventListener("abort", () => wait.abort());
+  try {
+    if (await bridgeSuiteMicrosoft(await suiteSession().catch(() => null))) return;
+    const verifier = newVerifier();
+    const redirect = `${location.origin}/`;
+    const state = signInTabState();
+    tab.location.replace((await microsoftAuthUrl(clientId(), redirect, state, verifier)).href);
+    say?.("Say yes on the Microsoft page in the new tab. Plot finishes on its own.");
+    const answer = await signInTabAnswer(state, { signal: wait.signal });
+    if (!answer) return;
+    if (!answer.code) throw new Error("Microsoft sign-in was canceled or denied. Check your access and try again.");
+    keepToken(await exchange({ grant_type: "authorization_code", code: answer.code, code_verifier: verifier, redirect_uri: redirect }));
+  } finally {
+    tab.close();
+  }
+}
+
+export async function connectMicrosoft(mode: string, plotPath?: string | null, ask: ConnectAsk = {}): Promise<void> {
   const embedded = typeof window !== "undefined" && window.parent !== window;
+  // Opened inside the press: later, a browser blocks it, and the page goes to Microsoft itself. The desktop app does that too.
+  const tab = embedded || typeof window === "undefined" || window.kalvoeDesktop ? null : openSignInTab("Microsoft");
+  if (tab) return connectInTab(tab, ask);
   const teams = embedded ? await waitForTeamsReady() : undefined;
   const popup = embedded && !teams ? window.open("about:blank", "_blank", "popup,width=560,height=720") : null;
   try {
@@ -121,9 +153,11 @@ export async function connectMicrosoft(mode: string, plotPath?: string | null): 
   }
 }
 
+const newVerifier = () => Array.from(crypto.getRandomValues(new Uint8Array(32)), (byte) => byte.toString(16).padStart(2, "0")).join("");
+
 async function connectDirect(mode: string, plotPath: string | null | undefined, popup: Window | null, teams: Awaited<ReturnType<typeof waitForTeamsReady>>): Promise<void> {
   const id = clientId();
-  const verifier = Array.from(crypto.getRandomValues(new Uint8Array(32)), (byte) => byte.toString(16).padStart(2, "0")).join("");
+  const verifier = newVerifier();
   const back = new URL(location.href);
   if (plotPath) back.searchParams.set("plot", plotPath);
   const intent: Intent = {

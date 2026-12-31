@@ -258,11 +258,11 @@ function previewOpacity(from: HTMLElement, style: (value: number) => ShapeStyleE
 
 /** Finds a pop-up's own button again after the panel draws itself anew. */
 function keyOf(swatch: HTMLElement): string {
-  return ["data-fs-swatch", "data-fs-ids", "data-fs-tool", "data-fs-side"].map((name) => (swatch.hasAttribute(name) ? `[${name}="${CSS.escape(swatch.getAttribute(name)!)}"]` : "")).join("");
+  return ["data-fs-swatch", "data-fs-ids", "data-fs-tool", "data-fs-side", "data-sel-style"].map((name) => (swatch.hasAttribute(name) ? `[${name}="${CSS.escape(swatch.getAttribute(name)!)}"]` : "")).join("");
 }
 
 /** The color pop-up on one side of the swatch's annotation; its tabs open the other side in its place. */
-function openSwatch(swatch: HTMLElement, which: "line" | "fill"): void {
+export function openColorSide(swatch: HTMLElement, which: "line" | "fill"): void {
   const look = readLook(swatch);
   const both = look?.fill !== undefined;
   const side = !look ? null : which === "fill" ? look.fill ?? null : look.line;
@@ -285,11 +285,11 @@ function openSwatch(swatch: HTMLElement, which: "line" | "fill"): void {
     opacity: shownPct === null ? null : shownPct / 100,
     findAnchor: find,
     ...(sample ? { sample } : {}),
-    ...(both ? { tabs: { on: which === "fill" ? "fill" as const : "border" as const, pick: (next: "fill" | "border") => openSwatch(find() ?? swatch, next === "fill" ? "fill" : "line") } } : {}),
+    ...(both ? { tabs: { on: which === "fill" ? "fill" as const : "border" as const, pick: (next: "fill" | "border") => openColorSide(find() ?? swatch, next === "fill" ? "fill" : "line") } } : {}),
     ...(look && which === "fill" ? { none: { on: none, pick: () => applyStyleEdit(swatch, { fill: { kind: "none" } }, true) } } : {}),
     ...(which === "line" && fillColor ? { match: fillColor } : {}),
     ...(look && which === "fill" && swatch.dataset.fsSwatch === "line" ? { paintAnchor: (at: HTMLElement, hex: string) => at.style.setProperty("--ring-fill", hex) } : {}),
-    ...(which === "line" ? { byLayer: { on: byLayer, color: swatchLayerColor(swatch), pick: () => applyStyleEdit(swatch, { stroke: { byLayer: { color: true } } }, true) } } : {}),
+    ...(which === "line" ? { byLayer: { on: byLayer, color: swatchLayerColor(swatch), pick: () => applyStyleEdit(swatch, { stroke: { byLayer: { color: true } } }, true) } } : both ? { byLayerOff: true } : {}),
     onPreviewOpacity: opacity.preview,
     onPickOpacity: (value) => opacity.commit(() => applyStyleEdit(swatch, opacityEdit(which, value), true)),
     onPick: (hex, value) => {
@@ -340,7 +340,7 @@ function onClick(event: MouseEvent): void {
   if (swatch) {
     // A ring with both sides opens on Fill, as Survey's does.
     const side = swatch.dataset.fsSide ?? (swatch.hasAttribute("data-fs-look") && readLook(swatch)?.fill ? "fill" : swatch.dataset.fsSwatch);
-    openSwatch(swatch, side === "line" ? "line" : "fill");
+    openColorSide(swatch, side === "line" ? "line" : "fill");
     return;
   }
   const type = from?.closest<HTMLButtonElement>("[data-fs-type]:not(:disabled)");

@@ -466,7 +466,7 @@ import { downloadSuiteTransfer, uploadSuiteTransfer, readSuiteTransfer, transfer
 import { fetchWalkTransfer, readWalkTransfer, walkTransferJobId, walkTransferNames, type WalkTransfer } from "./suite/walk-transfer.ts";
 import { installClientErrorReporter, installCrashLog } from "./suite/client-errors.ts";
 import { installHeadMenus, setAccountSource, type ExportFormat } from "./shell/head-menus.ts";
-import { openExportPdfDialog, type ExportChoice, type ExportKind } from "./shell/export-pdf-dialog.ts";
+import { openExportPdfDialog, type ExportChoice, type ExportInfo, type ExportKind } from "./shell/export-pdf-dialog.ts";
 import { printPdf } from "./shell/print-pdf.ts";
 import { exportFileName, exportPageCount, exportPageOf, pagesWithMarks, withoutMarks } from "./document/export-pages.ts";
 import { installSettingsWindow, openSettings, restoreSettingsForm } from "./shell/settings-window.ts";
@@ -8617,6 +8617,9 @@ async function scheduleExportBytes(current: PlotDocument): Promise<Uint8Array> {
   return serializeAllSchedulesBook(withAutoLocations(current, autoRoomsFor(current, rooms)));
 }
 
+const exportInfo = (current: PlotDocument): ExportInfo =>
+  ({ numPages: exportPageCount(current), currentPage: exportPageOf(current, state.selectedSheetId), marked: pagesWithMarks(current) });
+
 /** What both save windows make and say (KAL-1073): the same files, wherever they go. */
 function driveJob(): SaveJob | null {
   if (!state.document || state.busy) return null;
@@ -8627,7 +8630,8 @@ function driveJob(): SaveJob | null {
   return {
     name: state.document.project.name,
     cad: Boolean(sheet && dxfOffered(sheet)),
-    make: async (format, say) => {
+    pages: exportInfo(state.document),
+    make: async (format, say, choice) => {
       settleLatePages();
       const current = state.document;
       if (!current || path !== state.openPath) throw new Error("Another job is open now. Close this window and open Share again.");
@@ -8637,7 +8641,7 @@ function driveJob(): SaveJob | null {
         bytes = new TextEncoder().encode(pageDxf(current, sheet).text);
       } else if (format === "vsdx") bytes = await visioExportBytes(current);
       else if (format === "xlsx") bytes = await scheduleExportBytes(current);
-      else bytes = await makePrintExport(current, format, undefined, async (words) => { say(words); await new Promise((next) => setTimeout(next, 0)); });
+      else bytes = await makePrintExport(current, format, choice, async (words) => { say(words); await new Promise((next) => setTimeout(next, 0)); });
       return new Blob([new Uint8Array(bytes)], { type: cloudFormats[format][1] });
     },
     saved: (words, open) => sayNow(words, "ok", open ? { label: open.label, run: () => window.open(open.url, "_blank", "noopener,noreferrer") } : null),
@@ -8906,7 +8910,7 @@ function openExportDialog(kind: ExportKind): void {
   openExportPdfDialog({
     kind,
     fileName: current.project.name,
-    info: { numPages: exportPageCount(current), currentPage: exportPageOf(current, state.selectedSheetId), marked: pagesWithMarks(current) },
+    info: exportInfo(current),
     run: async (choice, say) => {
       const extension = kind === "pptx" ? "pptx" : "pdf";
       const file = exportFileName(stem, extension, choice.scope);

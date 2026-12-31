@@ -612,7 +612,8 @@ export function fillConnectedServices(pane: HTMLElement): void {
     host.querySelectorAll<HTMLButtonElement>("[data-account-act]").forEach((button) => button.addEventListener("click", async () => {
       const row = rows.find((entry) => entry.id === button.dataset.account);
       if (!row) return;
-      host.querySelectorAll<HTMLButtonElement>("button").forEach((each) => { each.disabled = true; });
+      // Microsoft's sign-in has its own tab, and may be left there: the rows stay live.
+      if (row.id !== "microsoft" || row.action !== "link") host.querySelectorAll<HTMLButtonElement>("button").forEach((each) => { each.disabled = true; });
       status.textContent = "";
       try {
         if (row.action === "sign-in") {

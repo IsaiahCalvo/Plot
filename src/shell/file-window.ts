@@ -72,13 +72,13 @@ export function openFileWindow(options: Options): void {
   const { card } = dialog;
   let help: HTMLElement | null = null;
 
-  /** Google's page opens in a tab of its own, which can be lost: a second press opens another and the first stops waiting. */
-  const google = (signal: AbortSignal) => new Promise<boolean>((resolve, reject) => {
+  /** A sign-in page opens in a tab of its own, which can be lost: a second press opens another and the first stops waiting. */
+  const inTab = (start: (ask: { stopped: () => boolean; say: (words: string) => void }) => Promise<boolean>) => new Promise<boolean>((resolve, reject) => {
     let newest = 0;
     const press = () => {
       const mine = ++newest;
-      connectGoogleInTab({
-        stopped: () => signal.aborted || mine !== newest,
+      start({
+        stopped: () => mine !== newest,
         say: (words) => {
           if (!help || mine !== newest) return;
           const line = document.createElement("p");
@@ -93,7 +93,11 @@ export function openFileWindow(options: Options): void {
           }
           help.replaceChildren(line);
         },
-      }).then(() => { if (mine === newest) resolve(true); }, (error: unknown) => {
+      }).then((connected) => {
+        if (mine !== newest) return;
+        if (!connected) help?.replaceChildren();
+        resolve(connected);
+      }, (error: unknown) => {
         if (mine !== newest) return;
         help?.replaceChildren();
         reject(error);
@@ -136,12 +140,17 @@ export function openFileWindow(options: Options): void {
         throw error instanceof DriveError && error.status === 401 ? connectAgain(error) : error;
       }
     },
-    connect: async (which, { signal }) => {
-      if (which === "google") return google(signal);
-      await connectMicrosoft(mode, options.plotPath);
-      // Not connected yet: the page is on its way to Microsoft's sign-in, which opens this window again.
+    connect: (which, { signal }) => inTab(async ({ stopped, say }) => {
+      if (which === "google") {
+        await connectGoogleInTab({ stopped: () => signal.aborted || stopped(), say });
+        return true;
+      }
+      let inItsTab = false;
+      await connectMicrosoft(mode, options.plotPath, { signal, say: (words) => { inItsTab = true; say(words); } });
+      if (inItsTab && !microsoftConnected()) throw new Error("Microsoft was not connected. Try again.");
+      // Not connected and no tab: the page is on its way to Microsoft's sign-in, which opens this window again.
       return microsoftConnected();
-    },
+    }),
     connectHelp: (host) => {
       help = host;
       return () => { if (help === host) help = null; };

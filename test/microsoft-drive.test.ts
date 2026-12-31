@@ -48,6 +48,54 @@ describe("Microsoft connection", () => {
     expect(microsoftConnected()).toBe(false);
   });
 
+  it("signs in from a tab of its own in a browser, so the save window and what was typed stay", async () => {
+    const { assign, location } = browser();
+    const kept = new Map<string, string>();
+    vi.stubGlobal("localStorage", {
+      getItem: (key: string) => kept.get(key) ?? null,
+      setItem: (key: string, value: string) => { kept.set(key, value); },
+      removeItem: (key: string) => { kept.delete(key); },
+    });
+    const tab = { opener: {}, document: { title: "", body: { style: {}, textContent: "" } }, location: { replace: vi.fn<(url: string) => void>() }, close: vi.fn() };
+    const open = vi.fn<() => typeof tab | null>(() => tab);
+    const here = { open, location };
+    vi.stubGlobal("window", { ...here, parent: undefined });
+    vi.stubGlobal("document", { cookie: "", addEventListener: vi.fn(), removeEventListener: vi.fn() });
+    Object.assign(globalThis.window, { parent: globalThis.window });
+    const tokenFetch = vi.fn<(url: string, init: RequestInit) => Promise<Response>>(async () => json({ access_token: "access", expires_in: 3600, refresh_token: "refresh" }));
+    vi.stubGlobal("fetch", tokenFetch);
+
+    // What public/sign-in-answer.js does in the tab Microsoft sends back.
+    const comeBack = (search: string) => new Function("location", "localStorage", readFileSync("public/sign-in-answer.js", "utf8"))({ search, replace: vi.fn() }, localStorage);
+    const sent = async (call: number) => {
+      await vi.waitFor(() => expect(tab.location.replace).toHaveBeenCalledTimes(call));
+      return new URL(tab.location.replace.mock.calls[call - 1]![0]).searchParams.get("state")!;
+    };
+    const waiting = connectMicrosoft("save", "Test/Plan.plt");
+    comeBack(`?code=authorization&state=${await sent(1)}`);
+    await waiting;
+    expect(microsoftConnected()).toBe(true);
+    expect(assign).not.toHaveBeenCalled();
+    expect(String(tokenFetch.mock.calls[0]![1].body)).toMatch(/code=authorization.*code_verifier=[0-9a-f]{64}/);
+    expect(tab.close).toHaveBeenCalledTimes(1);
+
+    // The window was closed: nobody waits, and nothing connects.
+    disconnectMicrosoft();
+    const closed = new AbortController();
+    const given = connectMicrosoft("save", null, { signal: closed.signal });
+    const state = await sent(2);
+    closed.abort();
+    await given;
+    comeBack(`?code=late&state=${state}`);
+    expect(microsoftConnected()).toBe(false);
+    expect(kept.has("kalvoe.sign-in-tab")).toBe(false);
+
+    // The browser blocked the tab: the page goes to Microsoft itself, as before.
+    open.mockReturnValueOnce(null);
+    await connectMicrosoft("save");
+    expect(assign).toHaveBeenCalledTimes(1);
+  });
+
   /** A connected window whose kept things outlive the visit. */
   function connected(token: object) {
     browser();
