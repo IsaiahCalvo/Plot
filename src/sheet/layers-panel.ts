@@ -10,7 +10,7 @@ import { tipAttrs } from "../shell/tooltip.ts";
 import { addRowDragKind } from "../shell/legend-row-drag.ts";
 import { layerFocus } from "./layer-move.ts";
 import { editDesk } from "./edit-command.ts";
-import { openLayerMenu, openDeleteLayer, runLayer } from "./layers-menu.ts";
+import { layerPlace, openLayerMenu, openDeleteLayer, runLayer } from "./layers-menu.ts";
 import { layerViewName, layerViewOf, setLayerPrint, setViewLayers, unisolateLayers } from "./layer-view.ts";
 import { bindLayerWalkKeys, closeLayerWalk, keepLayerWalk, layerWalkOn, pickWalkLayer, walkOrder } from "./layer-walk-ui.ts";
 import { closeLayerSetsMenu, openLayerSetsMenu } from "./layer-sets-menu.ts";
@@ -225,8 +225,12 @@ function bindReorder(): void {
     key: (row) => row.dataset.layerId ?? "",
     move: (rows, from, to) => {
       const layerId = rows[from]?.dataset.layerId;
-      if (layerId) runLayer({ type: "moveLayer", layerId, toIndex: to }, "Layer moved");
+      // The rows are not the whole list: Layers with nothing on this Page fold away. It takes the place of the row it lands on.
+      const toIndex = layerPlace(rows[to]?.dataset.layerId);
+      if (layerId && toIndex >= 0) runLayer({ type: "moveLayer", layerId, toIndex }, "Layer moved");
     },
+    // The fold stands where the systems' Layers end, so it moves with the last of them.
+    bar: { pick: ".layer-fold, .layer-fold-rows", after: (rows) => rows.findLastIndex((row) => SYSTEM_LAYERS.has(row.dataset.layerId ?? "")) + 1 },
   });
 }
 
