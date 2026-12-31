@@ -647,6 +647,16 @@ body.is-door-dragging * {
   filter: none;
 }
 
+/* While a color is picked off the plan (Erase colors), the plan shows its own colors: a Faded red reads as gray. */
+.underlay-host.is-picking .underlay-picture-tone {
+  visibility: hidden;
+}
+
+.underlay-host.is-picking .underlay-graphic {
+  opacity: 1 !important;
+  filter: none;
+}
+
 .underlay-tone-defs {
   position: absolute;
   width: 0;
