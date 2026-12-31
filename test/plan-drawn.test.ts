@@ -43,3 +43,11 @@ it("changes with the plan, how it sits, and what the designer draws on it", asyn
   ].map(drawn);
   expect(new Set(all).size).toBe(all.length);
 });
+
+it("a notes box the app moves out of the way by itself is no change, and one the designer put somewhere is", async () => {
+  const { document } = await landed(createProject({ name: "Drawn" }), await walkOf({ pages: [{ id: "page-1", title: "Plan" }], nodes: [] }));
+  const notes = { layerId: "layer-notes", widthIn: 4, heightIn: 1, notes: [] };
+  const at = (xIn: number, placed: boolean) => drawn(onPage(document, (sheet) => ({ ...sheet, notes: { ...notes, xIn, yIn: 3, heightIn: placed ? 1 : xIn, placed } })));
+  expect(at(4, false)).toBe(at(9, false));
+  expect(at(4, true)).not.toBe(at(9, true));
+});
