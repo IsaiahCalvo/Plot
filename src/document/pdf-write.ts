@@ -1,8 +1,9 @@
 import { unpackedObjectText } from "./pdf-pack.ts";
-import { unzlibSync, zlibSync } from "fflate";
+import { zlibSync } from "fflate";
 import { PDFDocument, PDFHexString, PDFName, type PDFPage } from "pdf-lib";
 import { haloWidthPt } from "./halo.ts";
 import { jpegTurn, uprightPoint } from "./image-size.ts";
+import { decodePngRgb } from "./png-read.ts";
 import { embedPaperFonts } from "./pdf-paper-fonts.ts";
 import { missingPdfGlyphs, unicodeTextOperator, writeUnicodeText } from "./pdf-unicode.ts";
 import { fadeOf, type LayerFades } from "./layer-fade.ts";
@@ -137,6 +138,8 @@ export function pdfEscape(text: string, font: string = "F1"): string {
     // A line break in a one-line cell (a Description typed on two lines) prints
     // as a space, the way the grid shows it, not as "?" (round 7 review).
     .replace(/[\t\n\v\f\r\u2028\u2029]+/g, " ")
+    // A soft hyphen says where a word may break: it shows nothing on screen, and the page fonts draw it as a hyphen.
+    .replaceAll("\u00ad", "")
     // The fonts are WinAnsi, which matches Latin-1 from 0xA0 up, so the middle
     // dot between phone and site (and any accented letter) prints as itself.
     .replace(/[\u00A0-\u00FF]/g, (ch) => `\\${ch.charCodeAt(0).toString(8)}`)
@@ -677,157 +680,7 @@ export class PdfPageBuilder {
   }
 }
 
-function paethPredictor(a: number, b: number, c: number): number {
-  const p = a + b - c;
-  const pa = Math.abs(p - a);
-  const pb = Math.abs(p - b);
-  const pc = Math.abs(p - c);
-  if (pa <= pb && pa <= pc) {
-    return a;
-  }
-  if (pb <= pc) {
-    return b;
-  }
-  return c;
-}
-
-function pngSignature(bytes: Uint8Array): boolean {
-  return (
-    bytes.length >= 8 &&
-    bytes[0] === 137 &&
-    bytes[1] === 80 &&
-    bytes[2] === 78 &&
-    bytes[3] === 71 &&
-    bytes[4] === 13 &&
-    bytes[5] === 10 &&
-    bytes[6] === 26 &&
-    bytes[7] === 10
-  );
-}
-
-function readPngChunks(bytes: Uint8Array): { type: string; data: Uint8Array }[] {
-  const chunks: { type: string; data: Uint8Array }[] = [];
-  let offset = 8;
-  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
-  while (offset + 12 <= bytes.length) {
-    const length = view.getUint32(offset);
-    const type = String.fromCharCode(bytes[offset + 4]!, bytes[offset + 5]!, bytes[offset + 6]!, bytes[offset + 7]!);
-    const data = bytes.subarray(offset + 8, offset + 8 + length);
-    chunks.push({ type, data });
-    offset += 12 + length;
-    if (type === "IEND") {
-      break;
-    }
-  }
-  return chunks;
-}
-
-/** `alpha` is each pixel's own, when any pixel lets the page show through. A pixel nobody sees is white, not the black most programs store. */
-export function decodePngRgb(bytes: Uint8Array, bounded = false): { width: number; height: number; rgb: Uint8Array; alpha?: Uint8Array } | null {
-  if (!pngSignature(bytes)) {
-    return null;
-  }
-  const chunks = readPngChunks(bytes);
-  const ihdr = chunks.find((chunk) => chunk.type === "IHDR")?.data;
-  if (!ihdr || ihdr.length < 13) {
-    return null;
-  }
-  const view = new DataView(ihdr.buffer, ihdr.byteOffset, ihdr.byteLength);
-  const width = view.getUint32(0);
-  const height = view.getUint32(4);
-  const bitDepth = ihdr[8];
-  const colorType = ihdr[9];
-  const interlace = ihdr[12];
-  // RGB, RGBA, gray, gray with alpha at 8 bits, and a palette at 1 to 8 bits: a grayscale or palette plan
-  // printed as a blue "Underlay" box (Specialty Steel, S13).
-  const palette = colorType === 3;
-  if (interlace !== 0 || ![0, 2, 3, 4, 6].includes(colorType ?? -1) || (palette ? ![1, 2, 4, 8].includes(bitDepth ?? 0) : bitDepth !== 8)) {
-    return null;
-  }
-  const plte = palette ? chunks.find((chunk) => chunk.type === "PLTE")?.data : undefined;
-  if (palette && !plte) {
-    return null;
-  }
-  const compressed = concat(chunks.filter((chunk) => chunk.type === "IDAT").map((chunk) => chunk.data));
-  // Bytes per pixel for the filters (at least one), and bytes per row (a palette packs pixels below 8 bits).
-  const channels = colorType === 6 ? 4 : colorType === 2 ? 3 : colorType === 4 ? 2 : 1;
-  const bpp = palette ? 1 : channels;
-  const stride = palette ? Math.ceil((width * bitDepth!) / 8) : width * channels;
-  const expected = (stride + 1) * height;
-  let inflated: Uint8Array;
-  try {
-    inflated = bounded ? unzlibSync(compressed, { out: new Uint8Array(expected + 1) }) : unzlibSync(compressed);
-  } catch {
-    return null;
-  }
-  if (bounded ? inflated.length !== expected : inflated.length < expected) {
-    return null;
-  }
-  const recon = new Uint8Array(stride * height);
-  let src = 0;
-  for (let y = 0; y < height; y += 1) {
-    const filter = inflated[src] ?? 0;
-    src += 1;
-    if (filter > 4) {
-      return null;
-    }
-    const row = y * stride;
-    const prev = row - stride;
-    for (let i = 0; i < stride; i += 1) {
-      const filt = inflated[src + i] ?? 0;
-      const a = i >= bpp ? recon[row + i - bpp]! : 0;
-      const b = y > 0 ? recon[prev + i]! : 0;
-      const c = y > 0 && i >= bpp ? recon[prev + i - bpp]! : 0;
-      let value = filt;
-      if (filter === 1) {
-        value = (filt + a) & 255;
-      } else if (filter === 2) {
-        value = (filt + b) & 255;
-      } else if (filter === 3) {
-        value = (filt + Math.floor((a + b) / 2)) & 255;
-      } else if (filter === 4) {
-        value = (filt + paethPredictor(a, b, c)) & 255;
-      }
-      recon[row + i] = value;
-    }
-    src += stride;
-  }
-  const rgb = new Uint8Array(width * height * 3);
-  // A PNG says what is see-through in a channel of its own, or in tRNS: one byte per palette color, or the one gray or RGB color that is.
-  const clear = chunks.find((chunk) => chunk.type === "tRNS")?.data;
-  const alpha = new Uint8Array(width * height).fill(255);
-  let seeThrough = false;
-  for (let y = 0; y < height; y += 1) {
-    for (let x = 0; x < width; x += 1) {
-      const i = y * width + x;
-      if (palette) {
-        const bit = x * bitDepth!;
-        const byte = recon[y * stride + (bit >> 3)]!;
-        const index = (byte >> (8 - bitDepth! - (bit & 7))) & ((1 << bitDepth!) - 1);
-        rgb[i * 3] = plte![index * 3] ?? 0;
-        rgb[i * 3 + 1] = plte![index * 3 + 1] ?? 0;
-        rgb[i * 3 + 2] = plte![index * 3 + 2] ?? 0;
-        alpha[i] = clear?.[index] ?? 255;
-      } else if (channels <= 2) {
-        const gray = recon[i * channels]!;
-        rgb[i * 3] = gray;
-        rgb[i * 3 + 1] = gray;
-        rgb[i * 3 + 2] = gray;
-        if (channels === 2) alpha[i] = recon[i * 2 + 1]!;
-        else if (clear && clear[1] === gray) alpha[i] = 0;
-      } else {
-        rgb[i * 3] = recon[i * channels]!;
-        rgb[i * 3 + 1] = recon[i * channels + 1]!;
-        rgb[i * 3 + 2] = recon[i * channels + 2]!;
-        if (channels === 4) alpha[i] = recon[i * 4 + 3]!;
-        else if (clear && clear[1] === rgb[i * 3] && clear[3] === rgb[i * 3 + 1] && clear[5] === rgb[i * 3 + 2]) alpha[i] = 0;
-      }
-      if (alpha[i] !== 255) seeThrough = true;
-      if (alpha[i] === 0) rgb.fill(255, i * 3, i * 3 + 3);
-    }
-  }
-  return { width, height, rgb, ...(seeThrough ? { alpha } : {}) };
-}
+export { decodePngRgb } from "./png-read.ts";
 
 export function imageFromBytes(input: { mimeType: string; bytes: Uint8Array; boundedPng?: true }): {
   width: number;

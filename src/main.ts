@@ -119,6 +119,8 @@ import { selectionSheetId } from "./document/select.ts";
 import { takeDragHeld, takeFrameHold } from "./document/frame-keep.ts";
 import { reachOf, holdDelta, placedDeviceBox, shapePaintBox } from "./document/frame-hold.ts";
 import { jsonBody } from "./document/save-body.ts";
+import { installCleanPaste } from "./shell/clean-paste.ts";
+import { JOBS_CHANGED, tellTabs } from "./shell/tab-news.ts";
 import { openedRevision, blocksEdits, closed as guardClosed, configureSaveGuard, followTheirs, guardedRename, guardedSave, followLock, holdSaving, PROJECT_GONE, opened as guardOpened, openViewOnly, reportOpenError, takeOverToEdit, typingNotSaved } from "./shell/save-guard.ts";
 import {
   applyBatchWithHistory,
@@ -1650,6 +1652,7 @@ async function renameHomeDocument(path: string): Promise<void> {
     }
     // Its tab stays where it is, under the new name.
     renameTab(path, { path: reply.path, name });
+    tellTabs({ path, to: reply.path, name });
     return null;
   });
 }
@@ -13328,6 +13331,24 @@ async function refreshAllPlots(input?: { quiet?: boolean }): Promise<void> {
   render();
 }
 
+/** Another tab saved, renamed, or archived something: Home's list follows, and a job open here that went to Archive says so. */
+function followOtherTabs(): void {
+  let due = 0;
+  const readList = (): void => {
+    window.clearTimeout(due);
+    due = window.setTimeout(() => { if (!state.document) void refreshAllPlots({ quiet: true }); }, 200);
+  };
+  window.addEventListener(JOBS_CHANGED, readList);
+  window.addEventListener("storage", (event) => {
+    if (event.key !== archiveKey) return;
+    readList();
+    const has = (raw: string | null): boolean => (JSON.parse(raw ?? "[]") as string[]).includes(state.openPath ?? "");
+    if (!state.document || !has(event.newValue) || has(event.oldValue)) return;
+    setStatus("You moved this document to Archive in another tab. Your changes here still save.");
+    render();
+  });
+}
+
 function fileNameFromRelativePath(relativePath: string): string {
   const parts = relativePath.split(/[/\\]/);
   return parts[parts.length - 1] ?? relativePath;
@@ -14366,6 +14387,14 @@ configureSaveGuard({
     writeSession();
     void refreshAllPlots({ quiet: true });
   },
+  moved: (from, to, name) => {
+    renameTab(from, { path: to, name });
+    if (state.openPath !== from) return;
+    state.openPath = to;
+    state.projectName = name;
+    writeSession();
+    render();
+  },
   current: () => (state.document && state.openPath ? { document: state.document, path: state.openPath, jobFolder: state.jobFolder } : null),
   toast: (message, kind) => {
     setStatus(message, kind);
@@ -14388,6 +14417,8 @@ configureSaveGuard({
     return next;
   },
 });
+followOtherTabs();
+installCleanPaste();
 bindGlobalKeys();
 watchStrayDrops();
 bindTopBar();

@@ -5,7 +5,7 @@ import type { PlotAction, PlotDocument } from "../document/model.ts";
 import { isReadOnlyScheduleKind, type ReadOnlyScheduleKind } from "../document/schedule.ts";
 import { tableData, tableSpec, type TableId } from "../document/tables/index.ts";
 import { planTableImport, TableClashError, tableImportLabel, tableImportSummary, type TableCellEdit, type TableClash, type TableClashResolution, type TableImportPlan } from "../document/tables/excel.ts";
-import { readXlsxSheet, xlsxMergesOf } from "../document/xlsx.ts";
+import { fromHeader, readXlsxSheet, xlsxMergesOf, xlsxRowsUnfilled } from "../document/xlsx.ts";
 import { customIdOf, customTableOf, isCustomKind } from "../document/tables/custom.ts";
 import { planCustomImport } from "../document/tables/custom-excel.ts";
 import { actionsForEdits, gridViewOf, type GridColumnKey, type GridEdit } from "./schedule-grid-map.ts";
@@ -34,7 +34,7 @@ export function tableEditActions(document: PlotDocument, id: TableId, edits: rea
 
 /** A picked file's rows as text: a workbook's first tab, or CSV and TSV. */
 export async function tableFileRows(name: string, bytes: Uint8Array): Promise<string[][]> {
-  if (/\.(csv|tsv|txt)$/i.test(name)) return parseDelimited(tableText(bytes), /\.csv$/i.test(name) ? "csv" : "auto");
+  if (/\.(csv|tsv|txt)$/i.test(name)) return fromHeader(parseDelimited(tableText(bytes), /\.csv$/i.test(name) ? "csv" : "auto"));
   return readXlsxSheet(bytes);
 }
 
@@ -96,13 +96,14 @@ function importCustomRows(input: Parameters<typeof importTableRows>[0]): TableIm
   const found = customTableOf(input.document, customIdOf(input.id));
   if (!found) throw new Error("That table is gone. It may have been deleted with its Page.");
   const copy = input.document.scheduleCopies.tables?.[input.id];
+  const rows = xlsxRowsUnfilled(input.rows);
   let plan;
   try {
-    plan = planCustomImport({ table: found.table, rows: input.rows, merges: xlsxMergesOf(input.rows), ...(copy ? { copy } : {}), ...(input.resolutions ? { resolutions: input.resolutions } : {}) });
+    plan = planCustomImport({ table: found.table, rows, merges: xlsxMergesOf(input.rows), ...(copy ? { copy } : {}), ...(input.resolutions ? { resolutions: input.resolutions } : {}) });
   } catch (error) {
     if (!(error instanceof TableClashError)) throw error;
     const kept = error.clashes.map((clash) => ({ tag: clash.tag, field: clash.field, choice: "keep-mine" as const }));
-    const others = planCustomImport({ table: found.table, rows: input.rows, ...(copy ? { copy } : {}), resolutions: kept }).report.changed.length;
+    const others = planCustomImport({ table: found.table, rows, ...(copy ? { copy } : {}), resolutions: kept }).report.changed.length;
     return { kind: "clash", clashes: error.clashes, others };
   }
   const actions: PlotAction[] = [...(plan.action ? [plan.action] : []), { type: "exportSchedule", kind: input.id } as PlotAction];

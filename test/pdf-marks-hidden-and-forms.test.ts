@@ -1,4 +1,4 @@
-import { decodePDFRawStream, PDFArray, PDFDict, PDFDocument, PDFHexString, PDFName, PDFRawStream, PDFRef, PDFString } from "pdf-lib";
+import { concatTransformationMatrix, decodePDFRawStream, drawObject, PDFArray, PDFDict, PDFDocument, PDFHexString, PDFName, PDFRawStream, PDFRef, PDFStream, PDFString, popGraphicsState, pushGraphicsState } from "pdf-lib";
 import { describe, expect, it } from "vitest";
 import { applyAction, createProject, renderIssuePdf } from "../src/document/index.ts";
 import { giveFormPictures } from "../src/document/pdf-form-pictures.ts";
@@ -44,6 +44,24 @@ async function typed(value: string): Promise<PDFDocument> {
 const read = (stream: PDFRawStream): string => new TextDecoder("latin1").decode(decodePDFRawStream(stream).decode());
 const everyStream = (doc: PDFDocument): string => doc.context.enumerateIndirectObjects().flatMap(([, item]) => (item instanceof PDFRawStream && !item.dict.has(PDFName.of("Length1")) ? [read(item)] : [])).join("\n");
 
+describe("the same picture on two plan layers", () => {
+  it("prints once on the layer that shows, and stays on its own layer where it is hidden", async () => {
+    const doc = await layered();
+    const groups = doc.catalog.lookup(PDFName.of("OCProperties"), PDFDict).lookup(PDFName.of("OCGs"), PDFArray).asArray();
+    const page = doc.getPage(0);
+    for (const [i, OC] of groups.entries()) {
+      const picture = PDFRawStream.of(doc.context.obj({ Type: "XObject", Subtype: "Image", Width: 1, Height: 1, BitsPerComponent: 8, ColorSpace: "DeviceRGB", OC }), new Uint8Array([0, 0, 255]));
+      page.node.setXObject(PDFName.of(`Pic${i}`), doc.context.register(picture));
+      page.pushOperators(pushGraphicsState(), concatTransformationMatrix(50, 0, 0, 50, 100 + i * 100, 100), drawObject(`Pic${i}`), popGraphicsState());
+    }
+    const document = applyAction({ document: createProject({ name: "Layers" }), action: { type: "createSheet", section: "B", buildingFloor: 1 } });
+    const placed = applyAction({ document, action: { type: "placeUnderlay", sheetId: "B1", fileName: "Layers.pdf", mimeType: "application/pdf", bytesBase64: encodeUnderlayBytes(await doc.save()), page: 1, pageCount: 1, sourceWidth: 400, sourceHeight: 300 } });
+    const set = await PDFDocument.load(await renderIssuePdf(placed));
+    const layerOf = (item: unknown): string[] => (item instanceof PDFRawStream && item.dict.get(PDFName.of("Width"))?.toString() === "1" ? [set.context.lookup(item.dict.get(PDFName.of("OC")), PDFDict).lookup(PDFName.of("Name"), PDFString).asString()] : []);
+    expect(set.context.enumerateIndirectObjects().flatMap(([, item]) => layerOf(item)).sort()).toEqual(["A", "B"]);
+  });
+});
+
 describe("a mark on a plan layer", () => {
   it("shows only when its layer is on, as every viewer has it", async () => {
     expect(countPdfMarks(await layered(), 0)).toBe(1);
@@ -85,6 +103,26 @@ describe("words typed in a PDF's form", () => {
     // The words can't be drawn; the ticked box beside them still is.
     expect(bad).toContain("/M0 Do");
     expect(bad).not.toContain("/M1 Do");
+  });
+
+  it("draws round buttons too, and a line of 1 pt where only its color is given", async () => {
+    const doc = await PDFDocument.create();
+    const page = doc.addPage([400, 300]);
+    const group = doc.getForm().createRadioGroup("mount");
+    group.addOptionToPage("Wall", page, { x: 50, y: 50, width: 20, height: 20 });
+    group.addOptionToPage("Ceiling", page, { x: 90, y: 50, width: 20, height: 20 });
+    group.select("Ceiling");
+    const widgets = page.node.Annots()!.asArray().map((item) => doc.context.lookup(item, PDFDict));
+    for (const widget of widgets) for (const key of ["AP", "BS"]) widget.delete(PDFName.of(key));
+    await giveFormPictures(doc, 0);
+    const picked = widgets.map((widget) => widget.lookup(PDFName.of("AS"), PDFName).decodeText());
+    expect(picked[0]).toBe("Off");
+    expect(picked[1]).not.toBe("Off");
+    widgets.forEach((widget, index) => {
+      const normal = widget.lookup(PDFName.of("AP"), PDFDict).lookup(PDFName.of("N"), PDFDict);
+      expect(normal.lookup(PDFName.of(picked[index]!))).toBeInstanceOf(PDFStream);
+      expect(widget.lookup(PDFName.of("BS"), PDFDict).get(PDFName.of("W"))?.toString()).toBe("1");
+    });
   });
 
   it("leaves a file with no form alone", async () => {

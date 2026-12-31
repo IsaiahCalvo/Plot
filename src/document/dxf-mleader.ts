@@ -1,6 +1,6 @@
 import type { DxfPath, DxfText, Pt } from "./dxf-geom.ts";
 import type { DxfTag } from "./dxf-tags.ts";
-import { plainMText } from "./dxf-text.ts";
+import { mtextLines } from "./dxf-text.ts";
 
 /**
  * MULTILEADER (a note with its leader, and MLINE's cousin in modern plans) as lines,
@@ -146,16 +146,19 @@ function shapesOf(roots: readonly Root[], ctx: Ctx, ent: Ent, blk: Blk, arrow: n
   const hasBlock = ctx.hasBlock ?? ent.content === 1;
   const hasText = !hasBlock && (ctx.hasText ?? ent.content === 2);
   const texts: DxfText[] = [];
-  const lines = hasText && ctx.text ? plainMText(ctx.text) : [];
+  const height = ctx.height > 0 ? ctx.height : 0.18;
+  const read = hasText && ctx.text ? mtextLines(ctx.text, height) : [];
+  const lines = read.map((line) => line.text);
   if (lines.some((line) => line.trim())) {
     const at = textAt ?? landing0;
     const attach = attachOf(ctx.side, ent.left, ent.right, at.x < landing0.x);
     const row = Math.floor((attach - 1) / 3);
     texts.push({
       at,
-      height: ctx.height > 0 ? ctx.height : 0.18,
+      height,
       rotation: ctx.dir.x !== 0 || ctx.dir.y !== 0 ? Math.atan2(ctx.dir.y, ctx.dir.x) : 0,
       lines,
+      ...(read.some((line) => line.size !== 1) ? { sizes: read.map((line) => line.size) } : {}),
       h: H_ALIGN[(attach - 1) % 3]!,
       v: row === 0 ? "top" : row === 1 ? "middle" : "bottom",
       widthFactor: 1,

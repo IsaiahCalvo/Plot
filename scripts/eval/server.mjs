@@ -15,9 +15,9 @@ export function session(who = ANN, seconds = 3600) {
   };
 }
 
-/** `down`: no answer at all. `holding`: a file on its way up never lands, and `held` counts them. `broken`: every answer is a 500. `slow`: each answer waits that many ms. `role`: what Ann may do. `finished`: keys the server no longer takes. */
-export async function standIn(context) {
-  const server = { down: false, holding: false, held: 0, broken: false, slow: 0, role: "owner", signedOut: false, finished: new Set(), jobs: [], files: {}, transfers: [], documents: [], walks: [], calls: [], opened: [] };
+/** `down`: no answer at all. `holding`: a file on its way up never lands, and `held` counts them. `broken`: every answer is a 500. `slow`: each answer waits that many ms. `role`: what Ann may do. `finished`: keys the server no longer takes. `taken`: job ids that a Project Ann can't see holds. `same`: another window's server, for two people on one job. */
+export async function standIn(context, same = null) {
+  const server = same ?? { down: false, holding: false, held: 0, broken: false, slow: 0, role: "owner", signedOut: false, finished: new Set(), taken: new Set(), jobs: [], files: {}, transfers: [], documents: [], walks: [], calls: [], opened: [] };
   // The other two apps, as a page that only notes what address it was opened with.
   await context.route(/^https:\/\/(survey|walkthru)\.kalvoe\.com/, (route) => {
     server.opened.push(route.request().url());
@@ -52,6 +52,7 @@ export async function standIn(context) {
       case "plot_list_jobs": case "plot_list_jobs_with_state": return say(200, server.role ? server.jobs.map((job) => ({ ...job, can_manage: write })) : []);
       case "plot_save_job": {
         if (!write) return say(403, { code: "42501", message: "new row violates row-level security policy" });
+        if (server.taken.has(body.p_id)) return say(403, { code: "42501", message: 'new row violates row-level security policy (USING expression) for table "jobs"' });
         const had = server.jobs.find((job) => job.id === body.p_id);
         server.jobs = [...server.jobs.filter((job) => job !== had), { id: body.p_id, project_id: body.p_project_id, name: body.p_name, file_name: body.p_file_name, sheets: body.p_sheets, devices: body.p_devices, revision: body.p_revision, saved_at: body.p_saved_at, updated_at: new Date().toISOString(), created_at: "2026-12-01T00:00:00Z", file_key: had?.file_key ?? null, file_bytes: 1000, created_by: ANN.id }];
         return say(200, null);

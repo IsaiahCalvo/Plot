@@ -59,9 +59,11 @@ export async function dwgToDxf(bytes: Uint8Array): Promise<DwgDxf> {
   return { ...made, version };
 }
 
-/** A DXF error about a converted DWG, worded for the DWG the person picked. */
-export function dwgWords(error: unknown): Error {
+/** A DXF error about a converted DWG, worded for the DWG the person picked. `skipped`: the parts the reader left out. */
+export function dwgWords(error: unknown, skipped = 0): Error {
   const words = error instanceof Error ? error.message : String(error);
+  // Its parts are there but can't be read: the layers are not to blame.
+  if (skipped > 0 && /nothing Plot can draw/.test(words)) return new Error(DWG_DAMAGED);
   return new Error(words.replace(/\b([Tt])hat DXF\b/g, "$1hat DWG"));
 }
 

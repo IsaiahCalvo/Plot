@@ -1,10 +1,9 @@
 import { parseQty, type BomItemField } from "./bom-items.ts";
 import { parseFloor } from "./floor-label.ts";
 import { applyActionHoldingPages, applyActionsHoldingAll, type PlotAction, type PlotDocument } from "./model.ts";
-import { tableText, TOLD } from "./delimited.ts";
+import { fileRows, tableText } from "./delimited.ts";
 import { ipBlockForTag } from "./patching.ts";
-import Papa from "papaparse";
-import { readXlsxSheet, readXlsxSheets } from "./xlsx.ts";
+import { headerRowAt, readXlsxSheet, readXlsxSheets, rowsAbove } from "./xlsx.ts";
 
 export const TABULAR_EXTENSIONS = ["xlsx", "xls", "csv", "tsv"] as const;
 const WORKBOOK = /\.(xlsx|xls|ods)$/i;
@@ -18,25 +17,7 @@ function checkTabularSize(rows: number, columns: number): void {
 }
 
 export function parseScheduleCsv(text: string): string[][] {
-  const bare = text.replace(/^\uFEFF/, "").replace(TOLD, "").replace(/(?:\r\n|[\r\n])$/, "");
-  if (!bare) return [];
-  const candidates = [",", "\t", ";"].map((delimiter) => {
-    const sample = Papa.parse<string[]>(bare, { delimiter, preview: 1, skipEmptyLines: "greedy", fastMode: false });
-    return { delimiter, width: sample.errors.length ? 0 : sample.data[0]?.length ?? 0 };
-  });
-  candidates.sort((a, b) => b.width - a.width);
-  const rows: string[][] = [];
-  Papa.parse<string[]>(bare, {
-    delimiter: candidates[0]!.delimiter,
-    fastMode: false,
-    step({ data, errors }) {
-      const error = errors.find((item) => item.type === "Quotes");
-      if (error) throw new Error(`Check the quotes on record ${rows.length + 1} and try again.`);
-      checkTabularSize(rows.length + 1, data.length);
-      rows.push(data);
-    },
-  });
-  return rows;
+  return fileRows(text, checkTabularSize);
 }
 
 export async function readTabularRows(name: string, bytes: Uint8Array): Promise<string[][]> {
@@ -76,11 +57,16 @@ export function inferColumnMapping(headers: readonly string[]): ColumnMapping {
 export function inspectTabular(rows: string[][]) {
   checkTabularSize(rows.length, 0);
   for (const row of rows) checkTabularSize(0, row.length);
-  const headerAt = rows.findIndex((row) => row.some((cell) => cell.trim()));
+  // The headings: the row that names a Tag, under any title, else the first row that holds something.
+  const tagged = headerRowAt(rows);
+  const headerAt = tagged > 0 ? tagged : rows.findIndex((row) => row.some((cell) => cell.trim()));
   if (headerAt < 0) throw new Error("The file has no column headers.");
-  const headers = [...rows[headerAt]!];
-  const records = rows.slice(headerAt + 1).flatMap((cells, index) => cells.some((cell) => cell.trim()) ? [{ cells, row: headerAt + index + 2 }] : []);
-  const width = records.reduce((maximum, { cells }) => Math.max(maximum, cells.length), headers.length);
+  const above = rowsAbove(rows) + headerAt + 2;
+  const records = rows.slice(headerAt + 1).flatMap((cells, index) => cells.some((cell) => cell.trim()) ? [{ cells, row: above + index }] : []);
+  // A column with no heading and nothing in it is not a column.
+  const used = (cells: readonly string[]) => cells.length - [...cells].reverse().findIndex((cell) => cell.trim());
+  const headers = rows[headerAt]!.slice(0, used(rows[headerAt]!));
+  const width = records.reduce((maximum, { cells }) => Math.max(maximum, used(cells)), headers.length);
   while (headers.length < width) headers.push("");
   return { headers, records, mapping: inferColumnMapping(headers) };
 }

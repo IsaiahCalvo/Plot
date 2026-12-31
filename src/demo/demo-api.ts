@@ -5,6 +5,7 @@
  * on first visit (or after `?reset`), and Issue also shows the PDF on screen
  * because the host may block downloads.
  */
+import { JOBS_CHANGED } from "../shell/tab-news.ts";
 import { LOCKED_REFUSAL, lockId, lockOf } from "../shell/home-locks.ts";
 import { APPEARANCE_KEY } from "../shell/appearance.ts";
 import { notesLibraryRoute, type NotesLibraryStore } from "../document/notes-library-api.ts";
@@ -168,6 +169,15 @@ function readForHome(value: unknown): PlotDocument {
   const document = parsePlotValue(value, false, "not-yet");
   unlaid.add(document);
   return document;
+}
+
+/** A sample as this browser's own job: with the build's id, two people who shared it would share one row online. */
+function ownSample(seed: unknown): PlotDocument {
+  const read = readForHome(seed);
+  const own = { ...read, project: { ...read.project, id: crypto.randomUUID() } };
+  unlaid.delete(read);
+  unlaid.add(own);
+  return own;
 }
 
 /** The job to open, download or share, its pages laid out. One that can't be goes to the jobs that won't open. */
@@ -538,7 +548,7 @@ function load(): Store {
   if (notDown.size > 0) writeRevs(memoryRevs);
   // The samples go in on the first visit only, so a renamed or changed sample stays as he left it.
   if (fresh) {
-    for (const [path, seed] of Object.entries(options.seeds)) memory[path] ??= readForHome(seed);
+    for (const [path, seed] of Object.entries(options.seeds)) memory[path] ??= ownSample(seed);
   } else {
     takeNewSeeds(memory);
   }
@@ -576,7 +586,7 @@ function takeNewSeeds(store: Store): void {
       store[`${name}/${name}.plt`] = kept;
       changed.add(`${name}/${name}.plt`);
     }
-    store[path] = readForHome(seed);
+    store[path] = ownSample(seed);
     changed.add(path);
   }
   persist(store);
@@ -978,7 +988,10 @@ async function handle(url: string, init?: RequestInit): Promise<Response> {
   if (url.startsWith("/api/plots/patching-xlsx")) return json(404, { error: "Plot keeps no job Excel file here. Use Import Excel instead." });
   // The makers' art is licensed for EDC's drawings only, so the browser build carries none: racks show plain faces.
   if (method === "GET" && url === "/api/vendor-art") return json(200, { dir: null, bundles: [], errors: [], leftOut: true });
-  if (method === "GET" && url.startsWith("/api/agent/revision")) return json(200, { revision: null, label: null });
+  if (method === "GET" && url.startsWith("/api/agent/revision")) {
+    const path = new URL(url, "http://plot").searchParams.get("path") ?? "";
+    return json(200, { revision: store[path] ? (readRevs()[path] ?? "seed") : null, label: null });
+  }
   // Maps go through the local app on his computer (src/node/map-api.ts); this site has none.
   if (url.startsWith("/api/map/")) return json(503, { error: NO_LOCAL_APP });
   return json(404, { error: "Plot can't find that" });
@@ -1104,6 +1117,8 @@ export async function installDemoApi(next: DemoOptions): Promise<void> {
   }
   askToKeep();
   // For walk scripts: the jobs as this tab holds them (they no longer sit in localStorage).
+  // Another tab's save is down: a tab showing that job, or Home, reads it now.
+  window.addEventListener("storage", (event) => { if (event.key === REVS_KEY) window.dispatchEvent(new Event(JOBS_CHANGED)); });
   (globalThis as { __plotSiteJobs?: () => Store }).__plotSiteJobs = () => load();
   // Runs before the desk's own `beforeunload`, which saves what he just did (#942).
   window.addEventListener("beforeunload", () => {

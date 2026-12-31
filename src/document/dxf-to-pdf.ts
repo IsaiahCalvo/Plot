@@ -3,7 +3,7 @@ import type { DxfText } from "./dxf-geom.ts";
 import { readDxf, type DxfPlan, type DxfUnits } from "./dxf-read.ts";
 import { printedScalesIn } from "./printed-scale.ts";
 import { formatPhysicalScale } from "./scale.ts";
-import { dxfPdfText } from "./dxf-pdf-text.ts";
+import { dxfPdfText, dxfPen } from "./dxf-pdf-text.ts";
 import { layerResourceName, writeOptionalContent } from "./pdf-layers.ts";
 
 /**
@@ -100,12 +100,12 @@ export async function dxfPlanToPdf(plan: DxfPlan, title: string): Promise<DxfPdf
   pdf.setProducer("Plot");
   const page = pdf.addPage([pageIn.w * 72, pageIn.h * 72]);
   const font: PDFFont = await pdf.embedFont(StandardFonts.Helvetica);
-  const fontKey = page.node.newFontDictionary(font.name, font.ref);
+  const pen = await dxfPen(pdf, page, font, plan.texts);
   const toPage = (x: number, y: number): [number, number] => [m + (x - box.minX) * k, m + (y - box.minY) * k];
   const layers = plan.layers.length > 0 ? plan.layers : ["0"];
   const on = (layer: string, one: { readonly layer?: string }): boolean => (one.layer ?? "0") === layer;
   const runs = layers.map((layer, index) => {
-    const body = [lineOps(plan.paths.filter((p) => on(layer, p)), at), dxfPdfText(plan.texts.filter((t) => on(layer, t)), font, fontKey.toString(), toPage, k)].filter(Boolean).join("\n");
+    const body = [lineOps(plan.paths.filter((p) => on(layer, p)), at), dxfPdfText(plan.texts.filter((t) => on(layer, t)), pen, toPage, k)].filter(Boolean).join("\n");
     return `/OC /${layerResourceName(index)} BDC\n${body}\nEMC`;
   });
   const ctx = pdf.context;

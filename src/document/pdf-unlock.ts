@@ -1,4 +1,5 @@
 import { PDFDocument } from "pdf-lib";
+import { mendPages } from "./pdf-page-box.ts";
 
 /**
  * A PDF locked against changes: it opens with no password (every viewer shows it), but its pages are stored
@@ -14,15 +15,21 @@ export async function unlockedPdfBytes(bytes: Uint8Array): Promise<Uint8Array> {
   return doc.save({ useObjectStreams: false, updateFieldAppearances: false });
 }
 
+async function loadMended(bytes: Uint8Array): Promise<PDFDocument> {
+  const doc = await PDFDocument.load(bytes, { updateMetadata: false });
+  mendPages(doc);
+  return doc;
+}
+
 /** `PDFDocument.load` for a file someone brought: a locked one opens too, and `bytes` are the ones to keep. */
 export async function openBroughtPdf(bytes: Uint8Array): Promise<{ doc: PDFDocument; bytes: Uint8Array }> {
   try {
-    return { doc: await PDFDocument.load(bytes, { updateMetadata: false }), bytes };
+    return { doc: await loadMended(bytes), bytes };
   } catch (error) {
     // pdf-lib's own error class does not survive its build, so its words are all there is to go by.
     if (!(error instanceof Error && /is encrypted/.test(error.message))) throw error;
     const open = await unlockedPdfBytes(bytes);
-    return { doc: await PDFDocument.load(open, { updateMetadata: false }), bytes: open };
+    return { doc: await loadMended(open), bytes: open };
   }
 }
 

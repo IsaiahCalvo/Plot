@@ -88,8 +88,40 @@ const offLook = (page, ids) => page.evaluate(({ ids }) => {
     still.remove(); return out;
   }, { ids });
 
+/** A finger's tap leaves the button hovered until the next one, so with nothing that hovers its look may not change (SUITE-RULES, Hover: "Never on touch"). */
+async function tapped(page, where, out, done) {
+  const all = (await visibleButtons(page)).filter((b) => !done.has(b.key) && done.add(b.key));
+  if (!all.length) return;
+  const still = await page.addStyleTag({ content: "*,*::before,*::after{transition-duration:0s!important;transition-delay:0s!important}" });
+  const looks = async () => { const seen = []; for (const b of all) seen.push(await face(page, b.id)); return seen; };
+  const calm = await looks();
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send("DOM.enable");
+  await cdp.send("CSS.enable");
+  const { root } = await cdp.send("DOM.getDocument");
+  const force = async (forcedPseudoClasses) => {
+    for (const b of all) {
+      const { nodeId } = await cdp.send("DOM.querySelector", { nodeId: root.nodeId, selector: `[data-eval-id="${b.id}"]` });
+      if (nodeId) await cdp.send("CSS.forcePseudoState", { nodeId, forcedPseudoClasses });
+    }
+  };
+  await force(["hover"]);
+  const after = await looks();
+  // A button the app itself changed meanwhile (a plan that came in) doesn't change back.
+  await force([]);
+  const back = await looks();
+  await cdp.detach();
+  await still.evaluate((e) => e.remove());
+  all.forEach((b, i) => {
+    if (!calm[i] || !after[i]) return;
+    out.all += 1;
+    if (differ(calm[i], after[i]) && back[i] && differ(after[i], back[i])) out.wrong.push(`${where}: ${b.name}`);
+  });
+}
+
 /** Measures each button on the screen that `done` has not had yet: one of a kind is enough, on each kind of ground. */
 export async function measure(page, where, out, done) {
+  if (out.finger) return tapped(page, where, out, done);
   const all = (await visibleButtons(page)).filter((b) => !b.swatch && !done.has(b.key) && done.add(b.key));
   if (!all.length) return;
   for (const one of await offLook(page, all.map((b) => b.id))) { out.offs += 1; if (one.why.length) out.off.push(`${where}: ${one.name || one.cls}: ${one.why.join(", ")}`); }
@@ -202,35 +234,40 @@ async function chooseSettings(w, out, done) {
 }
 
 export async function states(bench, check) {
-  await Promise.all([false, true].map(async (light) => {
-    const out = { all: 0, wrong: [], offs: 0, off: [] }, done = new Set();
-    const start = Promise.all([home, chooseSettings].map(async (part) => { const w = await bench.window({ light }); await part(w, out, done); await w.shut(); }));
-    // A lane that breaks first must say what broke, not that the browser shut under this.
-    start.catch(() => {});
-    const lanes = await Promise.all(LETTERS.map(async (letters) => {
-      const w = await bench.window({ light });
-      w.page.on("filechooser", () => {});
-      await w.open();
-      return { w, found: await listed(w.page, letters) };
-    }));
-    const all = [...new Map(lanes.flatMap((lane) => lane.found))].filter(([id]) => !SKIP.test(id));
-    await Promise.all(lanes.map(async ({ w }, lane) => {
-      const { page } = w;
-      await w.calm();
-      if (!lane) await measure(page, "Job", out, done);
-      for (const [id, label] of all.filter((_, at) => at % LETTERS.length === lane)) {
-        if ((await runAction(page, id, label)) !== "ran") { await w.calm(); continue; }
-        await sleep(150);
-        await rest(page);
-        await measure(page, label, out, done);
-        await w.calm();
-        const stuck = await page.evaluate(() => [...document.querySelectorAll("[aria-modal=true],[role=menu]")].some((d) => d.checkVisibility() && d.getClientRects().length));
-        if (stuck || !(await page.locator(".app.has-project").count())) await w.open();
-      }
-      await w.shut();
-    }));
-    await start;
-    await check("States", `Every button shows hover, press and its cursor, and a press that slides off does nothing (${light ? "light" : "dark"})`, () => share(out.all, out.wrong));
-    await check("States", `Every button switched off reads as off: no new frame, no color, the same size (${light ? "light" : "dark"})`, () => share(out.offs, out.off));
+  await Promise.all([{ light: false }, { light: true }].map((how) => everyWindow(bench, check, how)));
+  await everyWindow(bench, check, { light: false, finger: true });
+}
+
+export async function everyWindow(bench, check, { light, finger = false }) {
+  const how = finger ? { light, width: 1180, height: 820, tablet: true } : { light };
+  const out = { all: 0, wrong: [], offs: 0, off: [], finger }, done = new Set();
+  const start = Promise.all([home, chooseSettings].map(async (part) => { const w = await bench.window(how); await part(w, out, done); await w.shut(); }));
+  // A lane that breaks first must say what broke, not that the browser shut under this.
+  start.catch(() => {});
+  const lanes = await Promise.all(LETTERS.map(async (letters) => {
+    const w = await bench.window(how);
+    w.page.on("filechooser", () => {});
+    await w.open();
+    return { w, found: await listed(w.page, letters) };
   }));
+  const all = [...new Map(lanes.flatMap((lane) => lane.found))].filter(([id]) => !SKIP.test(id));
+  await Promise.all(lanes.map(async ({ w }, lane) => {
+    const { page } = w;
+    await w.calm();
+    if (!lane) await measure(page, "Job", out, done);
+    for (const [id, label] of all.filter((_, at) => at % LETTERS.length === lane)) {
+      if ((await runAction(page, id, label)) !== "ran") { await w.calm(); continue; }
+      await sleep(150);
+      await rest(page);
+      await measure(page, label, out, done);
+      await w.calm();
+      const stuck = await page.evaluate(() => [...document.querySelectorAll("[aria-modal=true],[role=menu]")].some((d) => d.checkVisibility() && d.getClientRects().length));
+      if (stuck || !(await page.locator(".app.has-project").count())) await w.open();
+    }
+    await w.shut();
+  }));
+  await start;
+  if (finger) return check("States", "A finger's tap leaves no button lit", () => share(out.all, out.wrong));
+  await check("States", `Every button shows hover, press and its cursor, and a press that slides off does nothing (${light ? "light" : "dark"})`, () => share(out.all, out.wrong));
+  await check("States", `Every button switched off reads as off: no new frame, no color, the same size (${light ? "light" : "dark"})`, () => share(out.offs, out.off));
 }

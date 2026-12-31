@@ -512,6 +512,60 @@ export async function odd(bench, check) {
     return share(3, lost.filter(Boolean));
   });
 
+  await check("Odd use", "One job in two tabs: a new name, an archive and each mark reach the other tab", async () => {
+    const NAME = "Sample School";
+    const boxes = (p) => p.evaluate(() => JSON.stringify(Object.values(globalThis.__plotSiteJobs())).split('"kind":"rectangle"').length);
+    const shown = (p) => p.evaluate(() => document.querySelectorAll("[data-desk] [data-shape-id]").length);
+    const second = async (one) => {
+      const p = await one.context.newPage();
+      await p.goto(bench.start); await p.waitForSelector("html[data-booted]", { state: "attached" }); await sleep(800);
+      if (await p.locator(".app.has-project").count()) { await p.locator('[aria-label="Home"]').first().click(); await p.locator(".landing-row-title").first().waitFor(); }
+      return p;
+    };
+    const row = async (p, item) => {
+      await p.bringToFront();
+      await p.locator(".landing-row-title", { hasText: NAME }).first().click({ button: "right" });
+      await p.getByRole("menuitem", { name: item }).first().click(); await sleep(400);
+    };
+    const draw = async (p) => {
+      await p.bringToFront(); await p.keyboard.press("Escape"); await p.keyboard.press("r"); await sleep(200);
+      await p.mouse.move(560, 400); await p.mouse.down(); await p.mouse.move(640, 460, { steps: 5 }); await p.mouse.up(); await sleep(1500);
+    };
+    const wrong = await Promise.all([
+      ["a new name", async (one) => {
+        const home = await second(one);
+        await row(home, /^Rename/);
+        await home.keyboard.press("Control+A"); await home.keyboard.type("Oak Hall"); await home.keyboard.press("Enter"); await sleep(1800);
+        const had = await boxes(one.page);
+        await draw(one.page); await sleep(700);
+        const words = await one.page.evaluate(() => document.body.innerText);
+        const files = await home.evaluate(() => Object.keys(globalThis.__plotSiteJobs()).join());
+        return words.includes("Oak Hall") && !words.includes("no longer in the job folder") && files.includes("Oak Hall.plt") && !files.includes("Sample School.plt") && (await boxes(home)) > had;
+      }],
+      ["Archive", async (one) => {
+        const home = await second(one);
+        await row(home, /^(Archive|Delete)/); await sleep(900);
+        return one.page.evaluate(() => document.body.innerText.includes("You moved this document to Archive"));
+      }],
+      ["a mark", async (one) => {
+        const look = await second(one);
+        await look.locator(".landing-row-title", { hasText: NAME }).first().dblclick();
+        await look.waitForSelector(".save-banner:not([hidden])");
+        const had = await shown(look);
+        await draw(one.page);
+        await look.bringToFront(); await sleep(1500);
+        return (await shown(look)) > had;
+      }],
+    ].map(async ([name, go]) => {
+      const one = await bench.window();
+      await one.open(); await sleep(500);
+      const good = await go(one).catch((e) => (console.log(name, String(e).slice(0, 160)), false));
+      await one.shut();
+      return good && !one.errors.length ? "" : name;
+    }));
+    return share(3, wrong.filter(Boolean));
+  });
+
   await check("Odd use", "A notice that stays up, and Home's last word, lie on no button of the open job", async () => {
     const under = (p) => p.evaluate(() => [...document.querySelectorAll("#app :is(button, [role=tab])")].filter((e) => {
       const r = e.getBoundingClientRect();

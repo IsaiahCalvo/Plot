@@ -51,7 +51,7 @@ async function convert(file: File): Promise<{ file: File; note: string }> {
   const { dwgToDxf, dwgWords } = await import("../document/dwg-read.ts");
   const dwg = await dwgToDxf(bytes);
   const made = await dxfToPdf(dwg.dxf, file.name).catch((error: unknown) => {
-    throw dwgWords(error);
+    throw dwgWords(error, dwg.skipped);
   });
   return { file: asPdf(made.bytes, file), note: dxfPlacedNote(file.name, made, dwg.skipped) };
 }

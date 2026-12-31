@@ -33,7 +33,7 @@ function lwVertices(tags: readonly DxfTag[], mirror: boolean): BulgeVertex[] {
   return out;
 }
 
-/** A POLYLINE's VERTEX records as one path; meshes and spline frames draw nothing. */
+/** A POLYLINE's VERTEX records as one path; spline frames draw nothing, and a mesh is meshPaths'. */
 export function polylinePath(head: Tags, vertices: readonly Tags[]): DxfPath | null {
   const flags = head.int(70);
   if ((flags & (16 | 64)) !== 0) return null;
@@ -46,6 +46,90 @@ export function polylinePath(head: Tags, vertices: readonly Tags[]): DxfPath | n
     verts.push({ x: mirror ? -x : x, y: v.num(20), bulge: (mirror ? -1 : 1) * v.num(42) });
   }
   return bulgePath(verts, (flags & 1) !== 0);
+}
+
+type Flat = { x: number; y: number };
+
+/** Faces seen from above, each edge once: two faces that share an edge would draw it twice. */
+function edgePaths(edges: Iterable<readonly [Flat, Flat]>): DxfPath[] {
+  const drawn = new Set<string>();
+  const out: DxfPath[] = [];
+  for (const [a, b] of edges) {
+    const [from, to] = [`${a.x},${a.y}`, `${b.x},${b.y}`];
+    // An edge that stands straight up is a dot from above.
+    if (from === to || drawn.has(`${from} ${to}`) || drawn.has(`${to} ${from}`)) continue;
+    drawn.add(`${from} ${to}`);
+    out.push({ from: a, segs: [{ to: b }], closed: false });
+  }
+  return out;
+}
+
+/** A 3DFACE's edges from above. Group 70 says which edges are hidden: 1, 2, 4 and 8. */
+function facePaths(t: Tags): DxfPath[] {
+  const hidden = t.int(70);
+  const p = [10, 11, 12, 13].map((code) => ({ x: t.num(code), y: t.num(code + 10) }));
+  if (!t.has(13)) p[3] = p[2]!;
+  return edgePaths(p.map((from, i) => [from, p[(i + 1) % 4]!] as const).filter((_, i) => (hidden & (1 << i)) === 0));
+}
+
+/** A POLYLINE that is a mesh (16) or a polyface (64), from above: 3D furniture and stairs come this way. Null for a plain polyline. */
+export function meshPaths(head: Tags, vertices: readonly Tags[]): DxfPath[] | null {
+  const flags = head.int(70);
+  if ((flags & (16 | 64)) === 0) return null;
+  const at = (v: Tags): Flat => ({ x: v.num(10), y: v.num(20) });
+  const edges: [Flat, Flat][] = [];
+  if ((flags & 64) !== 0) {
+    // Points first (64 and 128), then faces (128 alone) that name them from 1; a name below 0 hides the edge after it.
+    const points = vertices.filter((v) => (v.int(70) & 64) !== 0).map(at);
+    for (const face of vertices) {
+      if ((face.int(70) & (64 | 128)) !== 128) continue;
+      const names = [71, 72, 73, 74].map((code) => face.int(code)).filter((n) => n !== 0);
+      names.forEach((n, i) => {
+        const [a, b] = [points[Math.abs(n) - 1], points[Math.abs(names[(i + 1) % names.length]!) - 1]];
+        if (n > 0 && a && b) edges.push([a, b]);
+      });
+    }
+    return edgePaths(edges);
+  }
+  // A smoothed mesh keeps its control points (16) beside the ones it draws, counted by 73 and 74.
+  const smooth = (flags & 4) !== 0;
+  const points = vertices.filter((v) => (v.int(70) & 16) === 0).map(at);
+  const [rows, cols] = [head.int(smooth ? 73 : 71), head.int(smooth ? 74 : 72)];
+  if (rows < 2 || cols < 2 || points.length < rows * cols) return [];
+  for (let r = 0; r < rows; r += 1) {
+    for (let c = 0; c < cols; c += 1) {
+      const here = points[r * cols + c]!;
+      if (r + 1 < rows || (flags & 1) !== 0) edges.push([here, points[((r + 1) % rows) * cols + c]!]);
+      if (c + 1 < cols || (flags & 32) !== 0) edges.push([here, points[r * cols + ((c + 1) % cols)]!]);
+    }
+  }
+  return edgePaths(edges);
+}
+
+/** A MESH from above: its points, then a list of faces, each a count and that many point numbers from 0. */
+function meshEntityPaths(tags: readonly DxfTag[]): DxfPath[] {
+  const points: Flat[] = [];
+  const list: number[] = [];
+  let within = 0;
+  for (const tag of tags) {
+    const n = Number(tag.value);
+    // 92 opens the points, 93 the faces, 94 the edges, which the faces hold already.
+    if (tag.code >= 92 && tag.code <= 94) within = tag.code;
+    else if (within === 92 && tag.code === 10) points.push({ x: n, y: 0 });
+    else if (within === 92 && tag.code === 20 && points.length > 0) points[points.length - 1]!.y = n;
+    else if (within === 93 && tag.code === 90) list.push(n);
+  }
+  const edges: [Flat, Flat][] = [];
+  for (let i = 0; i < list.length; ) {
+    const count = Math.max(0, Math.trunc(list[i]!));
+    const face = list.slice(i + 1, i + 1 + count).map((n) => points[n]);
+    face.forEach((a, j) => {
+      const b = face[(j + 1) % face.length];
+      if (a && b) edges.push([a, b]);
+    });
+    i += count + 1;
+  }
+  return edgePaths(edges);
 }
 
 /**
@@ -132,6 +216,10 @@ export function entityShapes(type: string, tags: readonly DxfTag[]): DxfShapes |
       const c4 = t.has(13) ? p(13) : p(12);
       return one({ from: p(10), segs: [{ to: p(11) }, { to: c4 }, { to: p(12) }], closed: true });
     }
+    case "3DFACE":
+      return { paths: facePaths(t), texts: [] };
+    case "MESH":
+      return { paths: meshEntityPaths(tags), texts: [] };
     case "LEADER": {
       const pts = t.points(10);
       if (pts.length < 2) return null;
@@ -142,9 +230,11 @@ export function entityShapes(type: string, tags: readonly DxfTag[]): DxfShapes |
     case "HATCH":
       return { paths: hatchPaths(tags, mirror), texts: [] };
     case "TEXT":
-    case "ATTRIB": {
-      // An invisible attribute (flag 1) never shows.
-      if (type === "ATTRIB" && (t.int(70) & 1) !== 0) return null;
+    case "ATTRIB":
+    case "ATTDEF": {
+      // An invisible attribute (flag 1) never shows. A block's own definition shows only when its words never change (flag 2).
+      if (type !== "TEXT" && (t.int(70) & 1) !== 0) return null;
+      if (type === "ATTDEF" && (t.int(70) & 2) === 0) return null;
       const text = textOf(t, mirror);
       return text ? { paths: [], texts: [text] } : null;
     }
