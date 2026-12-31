@@ -70,11 +70,11 @@
   /* The View card's Page grid on the paper, in Survey's blue, and the light glow a dark Page turns into its shadow (KAL-1001). */
   --page-grid-line: rgb(37 99 235 / 0.16);
   --shadow-dark-page: 0 2px 14px rgb(255 255 255 / 0.45);
-  /* The round Custom color button, as Survey's: every hue, and a white plus over the color he made (KAL-1001). */
+  /* The round Custom color button, as Survey's: every hue, and a plus that reads on the color in its middle (KAL-1001, KAL-1064). */
   --hue-ring: conic-gradient(#ff3b30, #ffcc00, #34c759, #00c7ff, #5856d6, #ff2d92, #ff3b30);
   /* The pen picker's round samples: the same in light and dark, as Survey's. */
   --on-color: #ffffff;
-  --on-color-edge: rgb(0 0 0 / 0.7);
+  --on-light-color: #131313;
   --handle-ring: var(--select);
   /* Survey's eraser band and lit marks (eraserLook.js), and its finish and text ticks. On the paper, so the same in light and dark. */
   --erase-edge: #313131;

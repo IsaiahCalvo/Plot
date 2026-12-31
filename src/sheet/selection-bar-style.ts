@@ -5,7 +5,7 @@ import { takesCloudStyle } from "../document/cloud-border.ts";
 import { DASH_PRESETS } from "../document/dash-presets.ts";
 import type { Shape } from "../document/shapes.ts";
 import { quickColorsFor } from "../document/tool-settings.ts";
-import { installSwatchKeys, swatchGroupHtml } from "../shell/swatch-picker.ts";
+import { customOn, installSwatchKeys, swatchGroupHtml } from "../shell/swatch-picker.ts";
 import { TEXT_BACKGROUNDS, textBackgroundOf, textBordered, type TextBackground } from "../document/text-background.ts";
 import { weightInOf } from "../document/line-weight.ts";
 import { endsOf, type HeadChoice } from "../document/line-ends.ts";
@@ -113,7 +113,7 @@ function dotsHtml(facts: StyleFacts, tool: "pen" | "highlighter", pct: string): 
   installSwatchKeys();
   const quick = quickColorsFor(tool)!;
   const own = facts.color === null || quick.some((c) => c.value === facts.color);
-  return `${swatchGroupHtml({ label: "Color", swatches: quick, current: facts.color, attrsOf: (c) => `data-sel-color="${c.value}" data-fs-ids="${facts.ids.join(",")}"`, groupCls: "quick-dots" })}<button type="button" class="quick-custom${own ? "" : " is-on"}" data-fs-swatch="line" data-fs-ids="${facts.ids.join(",")}" data-fs-color="${facts.color ?? ""}" data-fs-opacity="${pct}" aria-haspopup="dialog" ${tipAttrs("Custom color", null)}${facts.color ? ` style="--swatch:${facts.color}"` : ""}>${icon(own ? "plus" : "check", 10)}</button>`;
+  return `${swatchGroupHtml({ label: "Color", swatches: quick, current: facts.color, attrsOf: (c) => `data-sel-color="${c.value}" data-fs-ids="${facts.ids.join(",")}"`, groupCls: "quick-dots" })}<button type="button" class="quick-custom${own ? "" : customOn(facts.color!)}" data-fs-swatch="line" data-fs-ids="${facts.ids.join(",")}" data-fs-color="${facts.color ?? ""}" data-fs-opacity="${pct}" aria-haspopup="dialog" ${tipAttrs("Custom color", null)}${facts.color ? ` style="--swatch:${facts.color}"` : ""}>${icon("plus", 10)}</button>`;
 }
 
 const RULE = `<span class="sel-bar-rule" aria-hidden="true"></span>`;
