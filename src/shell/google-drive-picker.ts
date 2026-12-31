@@ -10,7 +10,7 @@ import { openHomeDialog, type HomeDialog } from "./home-dialog.ts";
 import { icon } from "./icons.ts";
 import { suiteState } from "../suite/suite-account.ts";
 import {
-  connectGoogle, downloadGoogleFile, googleConnected, googleLink, GOOGLE_SAVE_FOLDER, listGoogleFiles, needsConnect, saveToGoogleDrive, unlinkGoogle,
+  connectGoogle, downloadGoogleFile, googleConnected, googleLink, listGoogleFiles, needsConnect, unlinkGoogle,
   type GoogleFile, type GoogleLink,
 } from "../suite/google-drive.ts";
 
@@ -80,7 +80,7 @@ function googleDialog(title: string, message: string): { dialog: HomeDialog; sta
  * Connect when needed. Call during the click: a sign-in tab is opened at once
  * (browsers block one opened later), and closed again if Google is connected.
  */
-async function ensureConnected(status: HTMLParagraphElement, dialog: HomeDialog): Promise<void> {
+export async function connectGoogleInTab({ say, stopped }: { say?: (words: string) => void; stopped: () => boolean }): Promise<void> {
   if (linked()) return;
   const tab = window.open("about:blank", "_blank");
   if (!tab) {
@@ -93,12 +93,27 @@ async function ensureConnected(status: HTMLParagraphElement, dialog: HomeDialog)
   try {
     learn(await googleConnected());
     if (linked()) return;
-    status.textContent = "Say yes on the Google page in the new tab. Plot finishes on its own.";
-    await connectGoogle(tab, { stopped: () => !dialog.isOpen() });
+    say?.("Say yes on the Google page in the new tab. Plot finishes on its own.");
+    await connectGoogle(tab, { stopped });
     learn(true);
   } finally {
     tab.close();
   }
+}
+
+/** Whether this account's Google is linked, asked once; throws when the server can't be asked. */
+export async function googleReady(): Promise<boolean> {
+  if (linked() === null) {
+    const answer = await googleConnected();
+    if (answer === null) throw new Error("Could not reach Google Drive. Check your connection.");
+    learn(answer);
+  }
+  return linked() === true;
+}
+
+/** Google said the link has ended: the next press connects again. */
+export function forgetGoogle(): void {
+  learn(false);
 }
 
 export function openGoogleDrive(onFile: (file: File) => void): void {
@@ -188,86 +203,8 @@ export function openGoogleDrive(onFile: (file: File) => void): void {
   const start = () => {
     again.hidden = true;
     status.textContent = "Opening Google Drive…";
-    void ensureConnected(status, dialog).then(load).catch((error) => fail(error, "Could not open Google Drive. Try again."));
+    void connectGoogleInTab({ say: (said) => { status.textContent = said; }, stopped: () => !dialog.isOpen() }).then(load).catch((error) => fail(error, "Could not open Google Drive. Try again."));
   };
   again.onclick = start;
   start();
-}
-
-export type GoogleSaveFormat = { id: string; label: string };
-
-/**
- * Save an export to My Drive › Plot: pick a format, Plot makes it, and it
- * goes up in one upload. `make` builds the file for the chosen format.
- */
-export function openGoogleSave(
-  formats: readonly GoogleSaveFormat[],
-  make: (format: string) => Promise<{ blob: Blob; name: string }>,
-  signIn?: () => void,
-): void {
-  const { dialog, status, body } = googleDialog("Save to Google Drive", `Pick a format. Plot saves it in Google Drive › ${GOOGLE_SAVE_FOLDER}.`);
-  if (!googleDriveAvailable()) {
-    // Signed out: say why, and offer the Kal Voe sign-in, as New / Import does.
-    status.textContent = "Sign in to Kal Voe to use Google Drive.";
-    if (signIn) {
-      const button = document.createElement("button");
-      button.type = "button";
-      button.className = "home-dialog-btn is-primary";
-      button.dataset.googleSignIn = "";
-      button.textContent = "Sign in";
-      button.onclick = () => { dialog.close(); signIn(); };
-      status.after(button);
-      button.focus({ preventScroll: true });
-    }
-    return;
-  }
-  // Learn whether Google is linked before the first click, so a linked user gets no blank tab.
-  if (linked() === null) checkGoogleDrive();
-  const actions = document.createElement("div");
-  actions.className = "home-drive-formats";
-  actions.setAttribute("role", "group");
-  actions.setAttribute("aria-label", "Format");
-  body.append(actions);
-  let busy = false;
-  for (const format of formats) {
-    const button = document.createElement("button");
-    button.type = "button";
-    button.className = "home-dialog-btn";
-    button.dataset.googleSave = format.id;
-    button.textContent = format.label;
-    button.onclick = () => {
-      if (busy) return;
-      busy = true;
-      body.inert = true;
-      // Connect first, inside the click, so a sign-in tab may open.
-      const connected = ensureConnected(status, dialog);
-      void connected.then(async () => {
-        status.textContent = `Making ${format.label}…`;
-        const file = await make(format.id);
-        if (!dialog.isOpen()) return;
-        status.textContent = "Saving to Google Drive…";
-        const saved = await saveToGoogleDrive(file.blob, file.name);
-        if (!dialog.isOpen()) return;
-        status.replaceChildren(`Saved in Google Drive › ${saved.folder} as `);
-        const link = saved.webViewLink && /^https:\/\//.test(saved.webViewLink) ? document.createElement("a") : null;
-        if (link) {
-          link.href = saved.webViewLink!;
-          link.target = "_blank";
-          link.rel = "noreferrer";
-          link.textContent = saved.name;
-          status.append(link);
-        } else status.append(saved.name);
-      }).catch((error) => {
-        const connect = needsConnect(error);
-        if (connect) learn(false);
-        // The next pick opens Google's sign-in, so say that.
-        status.textContent = connect ? "Google Drive is not connected. Pick a format again to connect it."
-          : words(error, "Could not save to Google Drive. Try again.");
-      }).finally(() => {
-        busy = false;
-        body.inert = false;
-      });
-    };
-    actions.append(button);
-  }
 }

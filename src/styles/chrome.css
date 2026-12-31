@@ -3284,8 +3284,8 @@ label.dock-btn {
   flex: 1 1 220px;
   min-width: 96px;
   max-width: 280px;
-  /* Survey's tab: 10px each side, the words 19px further in, where its unsaved dot has its place. */
-  padding: 0 10px 0 29px;
+  /* Survey's tab: 10px each side. The name starts at the tab's edge, as Home's does (KAL-1076). */
+  padding: 0 10px;
   cursor: grab;
   touch-action: none;
   user-select: none;

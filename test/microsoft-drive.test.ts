@@ -204,5 +204,4 @@ it("offers a Kal Voe job only where Plot can open one: Home, not a page of an op
   expect(opensHere("import", "Survey.kvjob")).toBe(false);
   expect(opensHere("home", "Cameras.xlsx")).toBe(true);
   expect(opensHere("excel-link", "Plan.pdf")).toBe(false);
-  expect(opensHere("save", "Plan.pdf")).toBe(false);
 });

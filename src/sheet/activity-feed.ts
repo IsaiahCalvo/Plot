@@ -41,8 +41,8 @@ function esc(value: string): string {
 }
 
 const isMe = (event: ActivityEvent): boolean => (event.by ?? "") === (suiteState().name ?? "");
-/** "You", the first name, or "Someone" for work done with no account. */
-const nameOf = (event: ActivityEvent): string => (!event.by ? "Someone" : isMe(event) ? "You" : (event.by.split("@")[0] ?? event.by).split(/\s+/)[0]!);
+/** "You", the first name, or "Someone" for work done with no account, seen from one. */
+const nameOf = (event: ActivityEvent): string => (isMe(event) ? "You" : !event.by ? "Someone" : (event.by.split("@")[0] ?? event.by).split(/\s+/)[0]!);
 
 function startOfDay(ms: number): number {
   return new Date(ms).setHours(0, 0, 0, 0);
@@ -154,7 +154,7 @@ function emptyWords(): string {
   if (view.statuses.size > 0) return "Nothing matches this filter.";
   if (view.filter === "me") return "You haven’t changed anything in this job yet.";
   if (view.filter === "deleted") return "Nothing has been deleted. Deleted annotations show up here so you can bring them back.";
-  return "No changes yet. What people add, move, change or delete shows up here.";
+  return "No changes yet. Marks and Blocks people add, change or delete show up here.";
 }
 
 let lastDocument: PlotDocument | null = null;
@@ -179,6 +179,8 @@ function bodyHtml(): string {
 export function renderActivityHtml(document: PlotDocument): string {
   lastDocument = document;
   const search = view.searching ? `<label class="p-search">${icon("search", 14)}<input type="search" data-dh-search placeholder="Search history" value="${esc(view.text)}" aria-label="Search history" autocomplete="off" spellcheck="false" /></label>` : "";
+  // Nothing to sort through yet: the line alone, with no filters or color key over it (KAL-1076).
+  if (activityLines(document).length === 0) return `<div data-dh-body>${bodyHtml()}</div>`;
   return `<div class="dh-head">${search}
       <div class="seg pp-seg" role="group" aria-label="Whose changes">${FILTERS.map(([id, label]) => `<button type="button" class="seg-item" data-dh-filter="${id}" aria-pressed="${view.filter === id}">${label}</button>`).join("")}</div>
       <div class="dh-legend" role="group" aria-label="Kind of change">${LEGEND.map(([id, label]) => `<button type="button" data-dh-status="${id}" data-status="${id}" aria-pressed="${view.statuses.has(id)}"><i class="dh-st" aria-hidden="true"></i>${label}</button>`).join("")}</div>

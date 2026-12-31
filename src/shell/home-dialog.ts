@@ -150,7 +150,7 @@ export function openHomeDialog(input: HomeDialogInput): HomeDialog {
   requestAnimationFrame(() => {
     // Survey's useFocusTrap: the field, else the first control. A question with no field starts on its ×, so an
     // Enter held over from the menu never says yes to a delete.
-    const first = card.querySelector<HTMLElement>("[autofocus]") ?? card.querySelector<HTMLElement>("input:not(:disabled):not([type=file]), textarea, select:not(:disabled)") ?? card.querySelector<HTMLElement>(FOCUSABLE);
+    const first = card.querySelector<HTMLElement>("[autofocus], [data-autofocus]") ?? card.querySelector<HTMLElement>("input:not(:disabled):not([type=file]), textarea, select:not(:disabled)") ?? card.querySelector<HTMLElement>(FOCUSABLE);
     first?.focus({ preventScroll: true });
   });
   return {

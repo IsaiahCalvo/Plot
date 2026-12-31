@@ -8,10 +8,11 @@ import { suiteState } from "../suite/suite-account.ts";
  */
 export type MarkGroup = { readonly person: string; readonly marks: readonly { readonly date: string; readonly layer: string }[] };
 
-/** "You", the name the mark carries, or Survey's "Someone" for a mark drawn with no account. */
+/** "You", the name the mark carries, or Survey's "Someone" for a mark drawn with no account, seen from one. */
 export function markPerson(shape: Shape): string {
-  if (!shape.by) return "Someone";
-  return shape.by === suiteState().name ? "You" : shape.by;
+  const me = suiteState().name ?? "";
+  if (!shape.by) return me || shape.at === undefined ? "Someone" : "You";
+  return shape.by === me ? "You" : shape.by;
 }
 
 export function markDate(at: number | undefined): string {

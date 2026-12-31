@@ -14,8 +14,9 @@ import { exportVisio } from "./document/visio-export.ts";
 import { bomBase, changedDevices, copyLinkedExcel, excelLink, exportLinkedExcel, previewLinkedExcel, pullLinkedExcel, pushLinkedExcel, type ExcelLink } from "./suite/microsoft-excel-sync.ts";
 import { swapSelectButtons } from "./shell/home-select-motion.ts";
 import { watchHomeTyping } from "./shell/home-typing.ts";
-import { cloudFormats, openOneDriveModal, type CloudFormat } from "./shell/onedrive-modal.ts";
-import { openGoogleSave } from "./shell/google-drive-picker.ts";
+import { openOneDriveModal } from "./shell/onedrive-modal.ts";
+import { googleDriveAvailable } from "./shell/google-drive-picker.ts";
+import { cloudFormats, openSaveToGoogle, openSaveToOneDrive, type SaveJob } from "./shell/save-to-drive.ts";
 import { DriveError, MicrosoftDrive, microsoftFileUrl, finishMicrosoftSignIn } from "./suite/microsoft-drive.ts";
 import { pageDxf } from "./document/dxf-page.ts";
 import { isUuid, keepShare } from "./document/suite-link.ts";
@@ -8563,64 +8564,46 @@ async function scheduleExportBytes(current: PlotDocument): Promise<Uint8Array> {
   return serializeAllSchedulesBook(withAutoLocations(current, autoRoomsFor(current, rooms)));
 }
 
-function saveToMicrosoft(error?: string): void {
-  if (!state.document || state.busy) return;
+/** What both save windows make and say (KAL-1073): the same files, wherever they go. */
+function driveJob(): SaveJob | null {
+  if (!state.document || state.busy) return null;
   const path = state.openPath;
   const sheet = state.selectedSheetId;
   closeChromeMenus();
   closePhoneDrawer();
-  openOneDriveModal({
-    mode: "save", plotPath: path, name: state.document.project.name, cad: Boolean(sheet && dxfOffered(sheet)), error,
-    make: async (format: CloudFormat) => {
+  return {
+    name: state.document.project.name,
+    cad: Boolean(sheet && dxfOffered(sheet)),
+    make: async (format, say) => {
       settleLatePages();
       const current = state.document;
-      if (!current || path !== state.openPath) throw new Error("The open project changed. Open Export again.");
+      if (!current || path !== state.openPath) throw new Error("Another job is open now. Close this window and open Share again.");
       let bytes: Uint8Array;
       if (format === "dxf") {
         if (!sheet) throw new Error("Open a drawing to export CAD.");
         bytes = new TextEncoder().encode(pageDxf(current, sheet).text);
-      } else if (format === "vsdx") {
-        bytes = await visioExportBytes(current);
-      } else if (format === "xlsx") {
-        bytes = await scheduleExportBytes(current);
-      } else {
-        bytes = await makePrintExport(current, format);
-      }
+      } else if (format === "vsdx") bytes = await visioExportBytes(current);
+      else if (format === "xlsx") bytes = await scheduleExportBytes(current);
+      else bytes = await makePrintExport(current, format, undefined, async (words) => { say(words); await new Promise((next) => setTimeout(next, 0)); });
       return new Blob([new Uint8Array(bytes)], { type: cloudFormats[format][1] });
     },
-  });
+    saved: (words, open) => sayNow(words, "ok", open ? { label: open.label, run: () => window.open(open.url, "_blank", "noopener,noreferrer") } : null),
+  };
 }
 
-/** Save to Google Drive (KAL-916): the same files as Save to OneDrive, in My Drive › Plot. */
+function saveToMicrosoft(error?: string): void {
+  const job = driveJob();
+  if (job) openSaveToOneDrive({ ...job, plotPath: state.openPath }, error);
+}
+
+/** Save to Google Drive (KAL-916) hangs on the Kal Voe account, so signed out it asks for that first. */
 function saveToGoogle(): void {
-  if (!state.document || state.busy) return;
-  const path = state.openPath;
-  const sheet = state.selectedSheetId;
-  closeChromeMenus();
-  closePhoneDrawer();
-  const stem = state.document.project.name.replace(/[\\/:*?"<>|]+/g, " ").trim() || "Plot";
-  const formats = (Object.entries(cloudFormats) as [CloudFormat, readonly [string, string]][])
-    .filter(([format]) => format !== "dxf" || Boolean(sheet && dxfOffered(sheet)))
-    .map(([id, [label]]) => ({ id, label }));
-  openGoogleSave(formats, async (id) => {
-    const format = id as CloudFormat;
-    settleLatePages();
-    const current = state.document;
-    if (!current || path !== state.openPath) throw new Error("The open project changed. Open Share again.");
-    let bytes: Uint8Array;
-    if (format === "dxf") {
-      if (!sheet) throw new Error("Open a drawing to export CAD.");
-      bytes = new TextEncoder().encode(pageDxf(current, sheet).text);
-    } else if (format === "vsdx") {
-      bytes = await visioExportBytes(current);
-    } else if (format === "xlsx") {
-      bytes = await scheduleExportBytes(current);
-    } else {
-      bytes = await makePrintExport(current, format);
-    }
-    const name = format === "xlsx" ? `${stem} Schedules.xlsx` : `${stem}.${format}`;
-    return { blob: new Blob([new Uint8Array(bytes)], { type: cloudFormats[format][1] }), name };
-  }, suiteAvailable() ? openSignIn : undefined);
+  const job = driveJob();
+  if (!job) return;
+  if (googleDriveAvailable()) return openSaveToGoogle(job);
+  void homeConfirm({ title: "Save to Google Drive", message: "Sign in to Kal Voe to use Google Drive.", confirm: "Sign in" }).then((yes) => {
+    if (yes) openSignIn();
+  });
 }
 
 let microsoftNewPlan: File | null = null;

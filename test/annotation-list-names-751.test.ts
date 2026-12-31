@@ -28,8 +28,8 @@ describe("the Annotations list names each mark", () => {
   });
 
   it("shows each mark's own ink beside its name", () => {
-    // Survey's row since KAL-1001: the ink square, then the name with who drew it under it.
-    expect(html).toMatch(/<i class="ml-ink" style="background:#ffff00" aria-hidden="true"><\/i>\s*<span class="ml-main"><span class="ml-type">Highlight 1<\/span>/);
+    // KAL-1076, as Survey: the mark's own icon in its ink, then the name with who drew it under it.
+    expect(html).toMatch(/<span class="ml-ink" style="--ink-of-mark:#ffff00" aria-hidden="true"><svg[\s\S]*?<\/svg><\/span>\s*<span class="ml-main"><span class="ml-type">Highlight 1<\/span>/);
   });
 
   it("lets the filter find a mark by its numbered name", () => {
@@ -58,7 +58,7 @@ describe("the Annotations list lines up (tester, PR 879)", () => {
     expect(css).toMatch(/\.ml-meta \{[^}]*text-overflow: ellipsis;/);
   });
 
-  it("rings a mark's ink pill in the edge grey, so white and navy ink still show", () => {
-    expect(css).toMatch(/\.ml-ink \{[^}]*box-shadow: 0 0 0 1px var\(--edge\);/);
+  it("draws an ink the panel would hide in the panel's own grey, so white and navy ink still show", () => {
+    expect(css).toMatch(/html:not\(\[data-theme="light"\]\) \.ml-ink\.hides-on-dark,\s*html\[data-theme="light"\] \.ml-ink\.hides-on-light \{\s*color: var\(--ink-muted\);/);
   });
 });

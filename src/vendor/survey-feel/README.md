@@ -79,6 +79,11 @@ names (`--desk`, `--accent`, `--motion-menu`, …) at its `--kv-*` values.
 `src/shell/home-import.ts` builds it with Plot's own one New document row;
 `src/styles/home.css` gives Survey's colour names Plot's values there.
 
+`saveToDrive.css` and `saveToDrive.js` are the one small window behind Save to
+OneDrive and Save to Google Drive (KAL-1073). `src/shell/save-to-drive.ts` puts
+it in Plot's dialog and talks to the drives; `src/styles/save-to-drive.css`
+gives the colour names.
+
 - Never edit the `.js` or `.css` files here. Change them in Survey, then copy them in:
   `node scripts/sync-survey-feel.mjs ../Survey`.
 - `manifest.json` records Survey's commit and each file's SHA-256. The test

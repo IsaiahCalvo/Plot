@@ -1,4 +1,4 @@
-import { connectMicrosoft, disconnectMicrosoft, DriveError, MicrosoftDrive, microsoftConnected, microsoftFileUrl, realItem, type DriveItem } from "../suite/microsoft-drive.ts";
+import { connectMicrosoft, disconnectMicrosoft, DriveError, MicrosoftDrive, microsoftConnected, realItem, type DriveItem } from "../suite/microsoft-drive.ts";
 import { DRIVE_JOB_FILES, DRIVE_PLAN_FILES } from "../suite/drive-files.ts";
 import { openHomeDialog } from "./home-dialog.ts";
 import { icon } from "./icons.ts";
@@ -7,24 +7,14 @@ import { failureWords } from "../vendor/survey-feel/failureWords.js";
 
 export const importMicrosoftLabel = "Import from OneDrive / SharePoint";
 export const saveMicrosoftLabel = "Save to OneDrive";
-export const cloudFormats = {
-  pdf: ["PDF", "application/pdf"],
-  pptx: ["PowerPoint (.pptx)", "application/vnd.openxmlformats-officedocument.presentationml.presentation"],
-  xlsx: ["Excel (.xlsx)", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"],
-  vsdx: ["Visio (.vsdx)", "application/vnd.ms-visio.drawing"],
-  dxf: ["CAD (.dxf)", "application/dxf"],
-} as const;
-export type CloudFormat = keyof typeof cloudFormats;
 type Options = { plotPath?: string | null; error?: string; connectOnOpen?: boolean } & (
   | { mode: "home" | "import"; onImport: (file: File) => void }
-  | { mode: "excel-link"; onLink: (driveId: string, item: DriveItem) => void | Promise<void> }
-  | { mode: "save"; name: string; cad: boolean; make: (format: CloudFormat) => Promise<Blob> });
+  | { mode: "excel-link"; onLink: (driveId: string, item: DriveItem) => void | Promise<void> });
 
 type Place = { name: string; drive?: string; folder?: string; load: (query: string) => Promise<Row[]> };
 type Row = { name: string; file?: true; open: () => void | Promise<void> };
 /** What each window lists. A Kal Voe job makes a new document, so only Home opens one (#893). */
 export function opensHere(mode: Options["mode"], name: string): boolean {
-  if (mode === "save") return false;
   if (mode === "excel-link") return /\.xlsx$/i.test(name);
   return DRIVE_PLAN_FILES.test(name) || (mode === "home" && DRIVE_JOB_FILES.test(name));
 }
@@ -63,14 +53,13 @@ export function microsoftAccountRow(message = ""): HTMLElement {
 export function openOneDriveModal(options: Options): void {
   if (document.querySelector(".home-dialog-scrim:not(.is-leaving) .onedrive-modal")) return;
   const { mode } = options;
-  const save = options.mode === "save" ? options : null;
   const drive = new MicrosoftDrive();
   // Survey's window of the same name (components/OfficeDriveImportDialog.jsx), plus Plot's search.
   const dialog = openHomeDialog({
-    title: save ? saveMicrosoftLabel : mode === "excel-link" ? "Link Excel workbook" : importMicrosoftLabel,
-    message: save ? "Choose a folder, a format and a name." : mode === "excel-link" ? "Choose the Excel workbook to link." : "Choose a PDF, picture, CAD, Excel or Visio file.",
+    title: mode === "excel-link" ? "Link Excel workbook" : importMicrosoftLabel,
+    message: mode === "excel-link" ? "Choose the Excel workbook to link." : "Choose a PDF, picture, CAD, Excel or Visio file.",
     width: 510,
-    className: `home-drive onedrive-modal${save ? " is-save" : ""}`,
+    className: "home-drive onedrive-modal",
     bodyHtml: `
     <button class="home-dialog-btn is-primary" type="button" data-connect>Connect Microsoft</button>
     <section class="home-drive-stack" hidden>
@@ -82,11 +71,8 @@ export function openOneDriveModal(options: Options): void {
         <label class="home-drive-label" for="onedrive-link">Shared file or folder link</label>
         <div class="home-drive-line"><input id="onedrive-link" class="home-dialog-field" type="url" data-kind="text" autocomplete="off" spellcheck="false" required /><button class="home-dialog-btn" disabled>Open link</button></div>
       </form>
-      <form class="home-drive-line" data-save${save ? "" : " hidden"}><label class="home-drive-label">Format <select class="home-dialog-field"></select></label><label class="home-drive-label">File name <input class="home-dialog-field" data-kind="file-name" required /></label>
-        <button class="home-dialog-btn is-primary" type="submit" disabled>Save here</button></form>
     </section>
-    <div class="home-drive-say"><p class="home-drive-status" role="status"></p><a target="_blank" rel="noopener noreferrer" hidden>Open in OneDrive</a>
-      <span class="home-drive-formats" data-conflict hidden><button type="button" class="home-dialog-btn" data-replace>Overwrite</button><button type="button" class="home-dialog-btn" data-copy>Save a copy</button></span></div>`,
+    <div class="home-drive-say"><p class="home-drive-status" role="status"></p></div>`,
   });
   const modal = dialog.card;
   const get = <T extends Element>(selector: string) => modal.querySelector<T>(selector)!;
@@ -97,15 +83,9 @@ export function openOneDriveModal(options: Options): void {
   const search = get<HTMLInputElement>("input[type=search]");
   const sharedLink = get<HTMLFormElement>("[data-shared-link]");
   const linkField = sharedLink.querySelector("input")!;
-  const saveForm = get<HTMLFormElement>("[data-save]");
-  const saveButton = saveForm.querySelector("button")!;
-  const filename = saveForm.querySelector("input")!;
-  const formats = saveForm.querySelector("select")!;
-  const conflict = get<HTMLElement>("[data-conflict]");
   let stack: Place[] = [];
   let revision = 0;
   let busy = false;
-  let staged: { place: Place; name: string; bytes: Blob; type: string } | undefined;
   const tell = (words: string) => { status.textContent = words; };
   const report = (error: unknown) => {
     tell(failureWords("Could not open that in OneDrive. Try again.", error));
@@ -116,7 +96,6 @@ export function openOneDriveModal(options: Options): void {
   function locked(value: boolean): void {
     busy = value;
     section.inert = value;
-    conflict.inert = value;
     dialog.hold(value);
   }
   function button(label: string, run: () => void | Promise<void>): HTMLButtonElement {
@@ -168,12 +147,7 @@ export function openOneDriveModal(options: Options): void {
     const turn = ++revision;
     const place = stack.at(-1)!;
     loading();
-    staged = undefined;
-    conflict.hidden = true;
-    get<HTMLAnchorElement>("a").hidden = true;
     paintCrumbs();
-    // The row stays where it is: in a list of sites or shared folders only its button waits.
-    saveButton.disabled = !place.drive;
     try {
       const rows = await place.load(search.value.trim());
       if (turn !== revision || !dialog.isOpen()) return;
@@ -191,7 +165,7 @@ export function openOneDriveModal(options: Options): void {
       if (!rows.length) {
         const none = document.createElement("li");
         none.className = "home-drive-empty";
-        none.textContent = save && place.drive ? "No subfolders here. You can save in this folder." : search.value.trim() ? `No matches for “${search.value.trim()}”.` : save ? "No folders here." : "No supported files or folders here.";
+        none.textContent = search.value.trim() ? `No matches for “${search.value.trim()}”.` : "No supported files or folders here.";
         list.append(none);
       }
     } catch (error) {
@@ -211,7 +185,6 @@ export function openOneDriveModal(options: Options): void {
       }
       const blob = await drive.downloadDriveFile(id, item.id);
       if (!blob.size) throw new Error("That file is empty.");
-      if (options.mode === "save") return;
       dialog.close();
       options.onImport(new File([blob], item.name, { type: item.file?.mimeType ?? blob.type }));
     } catch (error) { report(error); }
@@ -267,7 +240,7 @@ export function openOneDriveModal(options: Options): void {
     try {
       const item = await drive.resolveShareLink(linkField.value);
       const rows = items([item], "");
-      if (!rows[0]) throw new Error(save ? "Use a link to a folder." : "Use a link to a folder or a supported file.");
+      if (!rows[0]) throw new Error("Use a link to a folder or a supported file.");
       await rows[0].open();
     } catch (error) { report(error); }
     finally { locked(false); }
@@ -286,64 +259,6 @@ export function openOneDriveModal(options: Options): void {
     } catch (error) { report(error); }
     finally { connect.disabled = false; }
   });
-  if (save) {
-    filename.value = save.name.replace(/["*:<>?/\\|]/g, " ").trim().replace(/\.+$/, "") || "Plot";
-    for (const [format, [label]] of Object.entries(cloudFormats)) {
-      const option = new Option(label, format);
-      option.disabled = format === "dxf" && !save.cad;
-      formats.add(option);
-    }
-    const upload = async (choice: "fail" | "replace" | "rename", pending: NonNullable<typeof staged>) => {
-      try {
-        const uploaded = await drive.uploadDriveFile(pending.place.drive!, pending.place.folder, pending.name, pending.bytes, pending.type, choice,
-          (fraction) => tell(`Uploading… ${Math.round(fraction * 100)}%`));
-        staged = undefined;
-        conflict.hidden = true;
-        tell(`Saved ${uploaded.name}.`);
-        if (uploaded.webUrl) {
-          const link = get<HTMLAnchorElement>("a");
-          try {
-            link.href = microsoftFileUrl(uploaded.webUrl, true).href;
-            link.hidden = false;
-          } catch {
-            // A file can be saved even when Microsoft returns no usable browser link.
-          }
-        }
-      } catch (error) {
-        if (error instanceof DriveError && (error.status === 409 || error.status === 412)) {
-          staged = pending;
-          conflict.hidden = false;
-          tell("A file with that name already exists. Overwrite it or save a copy.");
-        } else report(error);
-      }
-    };
-    saveForm.addEventListener("submit", async (event) => {
-      event.preventDefault();
-      const place = stack.at(-1);
-      const name = filename.value.trim();
-      if (!place?.drive || busy || !name) return;
-      const format = formats.value as CloudFormat;
-      const type = cloudFormats[format][1];
-      const fullName = /\.(pdf|pptx|xlsx|vsdx|dxf)$/i.test(name) ? name.replace(/\.[^.]+$/, `.${format}`) : `${name}.${format}`;
-      get<HTMLAnchorElement>("a").hidden = true;
-      locked(true);
-      conflict.hidden = true;
-      staged = undefined;
-      tell("Preparing the export…");
-      try { await upload("fail", { place, name: fullName, type, bytes: await save.make(format) }); }
-      catch (error) { report(error); }
-      finally { locked(false); }
-    });
-    for (const [selector, choice] of [["[data-replace]", "replace"], ["[data-copy]", "rename"]] as const) {
-      get(selector).addEventListener("click", async () => {
-        if (!staged || busy) return;
-        locked(true);
-        tell("Uploading…");
-        try { await upload(choice, staged); }
-        finally { locked(false); }
-      });
-    }
-  }
   connect.hidden = microsoftConnected() && !options.error;
   section.hidden = !microsoftConnected();
   if (!section.hidden && !options.error) sources.querySelector("button")?.click();

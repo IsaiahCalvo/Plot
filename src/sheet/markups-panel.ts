@@ -64,7 +64,7 @@ const kindRank = (word: string): number => {
 const manyOf = (word: string): string => MANY[kindRank(word)]?.[1] ?? `${word}s`;
 
 type GroupBy = "page" | "kind" | "person" | "layer";
-const GROUPINGS: readonly (readonly [GroupBy, string])[] = [["kind", "Kind"], ["page", "Page"], ["person", "Person"], ["layer", "Layer"]];
+const GROUPINGS: readonly (readonly [GroupBy, string])[] = [["kind", "Group by kind"], ["page", "Group by page"], ["person", "Group by person"], ["layer", "Group by Layer"]];
 const GROUP_KEY = "plot.annotations.group";
 
 function keptGroup(): GroupBy {
@@ -269,13 +269,31 @@ function exportButton(document: PlotDocument): string {
 }
 
 const select = (attr: string, label: string, options: readonly (readonly [string, string])[], value: string): string =>
-  `<label class="ml-by"><span>${label}</span><span class="pp-select"><select ${attr}>${options.map(([id, words]) => `<option value="${esc(id)}"${id === value ? " selected" : ""}>${esc(words)}</option>`).join("")}</select><svg class="pp-caret" viewBox="0 0 12 12" aria-hidden="true"><path d="m3 4.5 3 3 3-3"/></svg></span></label>`;
+  `<span class="pp-select ml-by"><select ${attr} aria-label="${label}">${options.map(([id, words]) => `<option value="${esc(id)}"${id === value ? " selected" : ""}>${esc(words)}</option>`).join("")}</select><svg class="pp-caret" viewBox="0 0 12 12" aria-hidden="true"><path d="m3 4.5 3 3 3-3"/></svg></span>`;
+
+/** How light an ink is, 0 to 1 (WCAG 2.1). */
+function lightness(ink: string): number | null {
+  const hex = /^#([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})/i.exec(ink);
+  if (!hex) return null;
+  const [r, g, b] = hex.slice(1).map((part) => {
+    const v = parseInt(part, 16) / 255;
+    return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
+  }) as [number, number, number];
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+}
+
+/** What the mark is, in its own ink. An ink the panel would hide (navy on dark, white on light; yellow stays yellow, as in Survey) takes the panel's words' grey there. */
+function glyphHtml(row: MarkRow): string {
+  const light = row.color ? lightness(row.color) : null;
+  const hides = light === null ? "" : `${light < 0.065 ? " hides-on-dark" : ""}${/^#([e-f][0-9a-f]){3}/i.test(row.color!) ? " hides-on-light" : ""}`;
+  return `<span class="ml-ink${hides}"${row.color ? ` style="--ink-of-mark:${row.color}"` : ""} aria-hidden="true">${icon(markGlyph(row.kind), 16)}</span>`;
+}
 
 function rowHtml(row: MarkRow, by: GroupBy, oneLayer: boolean, picked: ReadonlySet<string>, strays: ReadonlySet<string>): string {
   const meta = [row.title === row.name ? "" : row.name, row.title === row.subject ? "" : row.subject, by === "person" ? "" : row.person, by === "layer" || oneLayer ? "" : row.layer].filter(Boolean).join(" · ");
   const stray = strays.has(row.id);
   return `<li><button type="button" class="ml-row is-mark${stray ? " is-stray" : ""}" data-markup="${esc(row.id)}" data-markup-sheet="${esc(row.sheetId)}" aria-pressed="${picked.has(row.id)}">
-      ${stray ? icon("warn", 14) : `<i class="ml-ink"${row.color ? ` style="background:${row.color}"` : ""} aria-hidden="true"></i>`}
+      ${stray ? icon("warn", 16) : glyphHtml(row)}
       <span class="ml-main"><span class="ml-type">${esc(row.title)}</span><span class="ml-meta">${esc(meta)}</span>${row.note ? `<span class="ml-note">${esc(row.note.slice(0, 160))}</span>` : ""}</span>
       ${by === "page" ? "" : `<span class="ml-page num">${esc(row.page)}</span>`}</button></li>`;
 }
@@ -290,10 +308,10 @@ function bodyHtml(input: { document: PlotDocument; sheet: Sheet | null }): strin
   const narrowed = filter.text.trim() !== "" || filter.kinds.size > 0 || filter.person !== "";
   const by = groupBy();
   const oneLayer = rows.every((row) => row.layer === rows[0]!.layer);
-  const count = narrowed ? `${shown.length} of ${rows.length} annotations` : `${rows.length} ${rows.length === 1 ? "annotation" : "annotations"}`;
+  const count = narrowed ? `${shown.length.toLocaleString("en-US")} of ${rows.length.toLocaleString("en-US")} annotations` : `${rows.length.toLocaleString("en-US")} ${rows.length === 1 ? "annotation" : "annotations"}`;
   const groups = groupMarkRows(shown, by).map((group) => {
     const open = !filter.shut.has(group.key);
-    return `<section class="ml-group"><button type="button" class="ml-group-head" data-markup-fold="${esc(group.key)}" aria-expanded="${open}">${icon("caret", 12)}<span>${esc(group.label)}</span><span class="ml-n num">${group.rows.length}</span></button>
+    return `<section class="ml-group"><button type="button" class="ml-group-head" data-markup-fold="${esc(group.key)}" aria-expanded="${open}">${icon("caret", 12)}<span>${esc(group.label)}</span><span class="ml-n num">${group.rows.length.toLocaleString("en-US")}</span></button>
       ${open ? `<ol class="ml-list">${group.rows.map((row) => rowHtml(row, by, oneLayer, picked, strays)).join("")}</ol>` : ""}</section>`;
   });
   return `<p class="ml-count" aria-live="polite"><span data-markup-count>${count}</span>${narrowed ? `<button type="button" class="ml-clear" data-markup-clear>Clear</button>` : ""}</p>${groups.join("")}`;
@@ -314,15 +332,14 @@ export function renderMarkupsListHtml(input: { document: PlotDocument; sheet: Sh
   if (!people.includes(filter.person)) filter.person = "";
   const chips = kinds.map((group) => {
     const kind = group.rows[0]!.kind;
-    return `<button type="button" class="ml-chip" data-markup-kind="${esc(kind)}" aria-pressed="${filter.kinds.has(kind)}">${esc(group.label)} <span class="ml-n num">${group.rows.length}</span></button>`;
+    return `<button type="button" class="ml-chip" data-markup-kind="${esc(kind)}" aria-pressed="${filter.kinds.has(kind)}">${esc(group.label)} <span class="ml-n num">${group.rows.length.toLocaleString("en-US")}</span></button>`;
   });
   return `<div class="ml" data-markups>
     <div class="ml-filter">
       <label class="p-search">${icon("search", 14)}<input type="search" data-markup-search placeholder="Search annotations" value="${esc(filter.text)}" aria-label="Search annotations" autocomplete="off" spellcheck="false" /></label>${exportButton(input.document)}
     </div>
+    <div class="ml-menus">${select("data-markup-by", "Group by", GROUPINGS, groupBy())}${people.length > 1 ? select("data-markup-person", "By", [["", "Everyone"], ...people.map((one) => [one, one] as const)], filter.person) : ""}</div>
     ${chips.length > 1 ? `<div class="ml-chips" role="group" aria-label="Show kinds">${chips.join("")}</div>` : ""}
-    ${select("data-markup-by", "Group by", GROUPINGS, groupBy())}
-    ${people.length > 1 ? select("data-markup-person", "By", [["", "Everyone"], ...people.map((one) => [one, one] as const)], filter.person) : ""}
     ${strays}
     <div data-markup-body>${bodyHtml(input)}</div>
   </div>`;

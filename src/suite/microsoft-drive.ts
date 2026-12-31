@@ -312,8 +312,12 @@ export function microsoftFileUrl(value: string | undefined, openInBrowser = fals
 }
 
 const segment = encodeURIComponent;
-const children = (base: string, item?: string) => item ? `${base}/items/${segment(item)}/children` : `${base}/root/children`;
-const drivePath = (drive: string) => `/drives/${segment(drive)}`;
+/** A folder: its id, or the way to it from the top of the drive ("Plot"), which may not be there yet. */
+export type DriveFolder = string | { readonly path: string };
+const folderAt = (folder?: DriveFolder) => !folder ? "root" : typeof folder === "string" ? `items/${segment(folder)}` : `root:/${folder.path.split("/").map(segment).join("/")}`;
+const children = (base: string, folder?: DriveFolder) => `${base}/${folderAt(folder)}${typeof folder === "object" ? ":" : ""}/children`;
+/** No id is your own drive. */
+const drivePath = (drive: string | null) => drive ? `/drives/${segment(drive)}` : "/me/drive";
 
 export class MicrosoftDrive {
   private readonly authorize: typeof accessToken;
@@ -382,7 +386,7 @@ export class MicrosoftDrive {
     return this.list(`/sites/${segment(siteId)}/drives`);
   }
 
-  listDriveChildren(driveId: string, itemId?: string): Promise<DriveItem[]> {
+  listDriveChildren(driveId: string | null, itemId?: DriveFolder): Promise<DriveItem[]> {
     return this.list(children(drivePath(driveId), itemId));
   }
 
@@ -407,22 +411,22 @@ export class MicrosoftDrive {
     return response.blob().catch(() => { throw new Error(offline); });
   }
 
-  async uploadDriveFile(driveId: string, parentId: string | undefined, filename: string, bytes: Blob, contentType: string,
-    conflict: "fail" | "replace" | "rename" = "fail", progress: (fraction: number) => void = () => {}): Promise<DriveItem> {
+  /** Microsoft makes the folders of a `path` that are not there yet. `signal` stops it, and nothing is left behind. */
+  async uploadDriveFile(driveId: string | null, parentId: DriveFolder | undefined, filename: string, bytes: Blob, contentType: string,
+    conflict: "fail" | "replace" | "rename" = "fail", progress: (fraction: number) => void = () => {}, signal?: AbortSignal): Promise<DriveItem> {
     if (!filename.trim() || /["*:<>?/\\|]/.test(filename) || /[. ]$/.test(filename)) throw new Error("Use a valid Microsoft filename.");
-    const parent = parentId ? `items/${segment(parentId)}` : "root";
-    const target = `${drivePath(driveId)}/${parent}:/${segment(filename)}:`;
+    const target = `${drivePath(driveId)}/${folderAt(parentId)}${typeof parentId === "object" ? "" : ":"}/${segment(filename)}:`;
     const option = "@microsoft.graph.conflictBehavior";
     if (bytes.size <= smallUploadLimit) {
       const response = await this.graph(`${target}/content?${new URLSearchParams({ [option]: conflict })}`, {
-        method: "PUT", headers: { "Content-Type": contentType }, body: bytes,
+        method: "PUT", headers: { "Content-Type": contentType }, body: bytes, signal: signal ?? null,
       });
       progress(1);
       return response.json();
     }
     const session: { uploadUrl: string } = await (await this.graph(`${target}/createUploadSession`, {
       method: "POST", headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ item: { name: filename, [option]: conflict } }),
+      body: JSON.stringify({ item: { name: filename, [option]: conflict } }), signal: signal ?? null,
     })).json();
     const uploadUrl = microsoftFileUrl(session.uploadUrl);
     try {
@@ -431,7 +435,7 @@ export class MicrosoftDrive {
         const response = await checked(await this.request(uploadUrl, {
           method: "PUT", credentials: "omit", redirect: "error", referrerPolicy: "no-referrer",
           headers: { "Content-Range": `bytes ${start}-${end - 1}/${bytes.size}` },
-          body: bytes.slice(start, end),
+          body: bytes.slice(start, end), signal: signal ?? null,
         }));
         progress(end / bytes.size);
         if (response.status !== 202) return await response.json();

@@ -98,7 +98,7 @@
 .send-away[hidden] { display: none; }
 .send-away > .home-dialog-btn { display: inline-flex; flex: none; align-items: center; gap: 6px; }
 .send-go { min-width: 104px; }
-.send-problem { margin: 12px 0 0; color: var(--error-text); }
+.send-problem { flex: 1 1 0; min-width: 0; margin: 0 4px 0 0; color: var(--error-text); font-size: 12px; line-height: 16px; overflow-wrap: anywhere; }
 /* The way to a plan, after words that say to upgrade. */
 .see-plans-link { border-radius: 4px; color: inherit; text-decoration: underline; text-underline-offset: 2px; }
 .see-plans-link:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
