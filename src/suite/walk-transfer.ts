@@ -1,7 +1,9 @@
 import { isUuid } from "../document/suite-link.ts";
 import { folderFor } from "./suite-jobs.ts";
 
+import { failureWords } from "../vendor/survey-feel/failureWords.js";
 import { WALKTHRU_ORIGIN } from "./suite-config.ts";
+import { isFilterPage } from "./web-filter.ts";
 const MAX_DOWNLOAD_BYTES = 155 * 1024 * 1024;
 
 export type WalkTransfer = { projectId: string; walkId: string };
@@ -38,6 +40,7 @@ export async function fetchWalkTransfer(transfer: WalkTransfer, token: string) {
     credentials: "omit",
     redirect: "error",
   });
+  if (isFilterPage(response)) throw new Error(failureWords("Plot couldn't load the walkthrough", new TypeError("Failed to fetch")));
   if (response.status === 401) throw new Error("Sign in to Plot again to open this walkthrough.");
   if (response.status === 403 || response.status === 404) {
     throw new Error("You need access to the walkthrough in Walkthru and permission to edit this project in Plot.");

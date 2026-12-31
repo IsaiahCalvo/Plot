@@ -17,6 +17,7 @@ import { readOpenInvites, readPeople, withLastOpened, type ProjectAccess } from 
 import { AUTH_STORAGE_KEY, kalvoeSharedAuthStorage, storedSuiteUserId } from "./kalvoe-shared-auth-storage.ts";
 import { SURVEY_ORIGIN, SURVEY_KEY } from "./suite-config.ts";
 import { serverWatch, suiteUrl } from "./server-watch.ts";
+import { fetchPastFilter } from "./web-filter.ts";
 import { goToAccounts } from "../vendor/survey-feel/kalvoeAccounts.js";
 import { withSignedInGuard } from "../vendor/survey-feel/signedInRequestGuard.js";
 import { withDeviceClock, withRenewedSignIn } from "../vendor/survey-feel/signInClock.js";
@@ -75,9 +76,9 @@ const GONE_CALL_MS = 8_000;
 const fetchInTime: typeof fetch = (input, init) => {
   const url = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
   const small = /\/(rest|auth)\/v1\/|\/plot-job-file$/.test(url) && !init?.signal;
-  if (!small) return fetch(input, leavingInit(init));
+  if (!small) return fetchPastFilter(input, leavingInit(init));
   // The browser says "TimeoutError: signal timed out"; everyone up the line knows a lost connection by "Failed to fetch".
-  return fetch(input, leavingInit({ ...init, signal: AbortSignal.timeout(serverWatch.isGone() ? GONE_CALL_MS : CALL_MS) }))
+  return fetchPastFilter(input, leavingInit({ ...init, signal: AbortSignal.timeout(serverWatch.isGone() ? GONE_CALL_MS : CALL_MS) }))
     .catch((error: unknown) => { throw (error as Error)?.name === "TimeoutError" ? new TypeError("Failed to fetch") : error; });
 };
 
@@ -979,7 +980,7 @@ export async function uploadJobFile(jobId: string, revision: string, text: strin
     const bytes = new TextEncoder().encode(text);
     const link = await fileCall({ op: "upload", jobId, revision, bytes: bytes.byteLength });
     if (link.stored !== true || typeof link.url !== "string") return { stored: false, ...fileWords(String(link.reason ?? "unavailable")) };
-    const put = await fetch(link.url, { method: "PUT", body: bytes, headers: { "Content-Type": "application/octet-stream" }, signal: AbortSignal.timeout(120_000 + Math.ceil(bytes.byteLength / 25)) });
+    const put = await fetchPastFilter(link.url, { method: "PUT", body: bytes, headers: { "Content-Type": "application/octet-stream" }, signal: AbortSignal.timeout(120_000 + Math.ceil(bytes.byteLength / 25)) });
     if (!put.ok) return { stored: false, ...fileWords("unavailable") };
     const done = await fileCall({ op: "commit", jobId, key: link.key });
     if (done.stored !== true) return { stored: false, ...fileWords(String(done.reason ?? done.error ?? "unavailable")) };
@@ -1013,7 +1014,8 @@ export async function downloadJobFile(jobId: string): Promise<{ text: string; ke
       const reason = link.error === "no_file" ? "no_file" : String(link.reason ?? "unavailable");
       return reason === "unavailable" ? away() : { problem: openFileWords(reason) };
     }
-    const reply = await fetch(link.url);
+    // A web filter's page is never the job: opened, it would read as a damaged file.
+    const reply = await fetchPastFilter(link.url);
     if (!reply.ok) return away();
     return { text: await reply.text(), ...(typeof link.key === "string" ? { key: link.key } : {}) };
   } catch {
