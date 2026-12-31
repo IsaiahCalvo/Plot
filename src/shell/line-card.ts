@@ -1,4 +1,5 @@
 import { watchLightMenu } from "./menu-away.ts";
+import { glideSamples } from "./sample-glide.ts";
 import "../styles/line-card.css";
 import { DASH_PRESETS } from "../document/dash-presets.ts";
 import { CALLOUT_HEADS, calloutHeadWord, isCalloutHead, type CalloutHead } from "../document/callout-head.ts";
@@ -439,7 +440,7 @@ export function toggleLineCard(anchor: HTMLElement, cardHost: LineCardHost): voi
     const button = event.target instanceof Element ? event.target.closest<HTMLElement>("button") : null;
     if (!button) return;
     const ends = endsPress(button);
-    if (ends === "view") return paintBody();
+    if (ends === "view") return glideSamples(paintBody);
     // Survey keeps this card open, so both ends can be set in one go.
     if (ends) return void send({ ends });
     const { lineWeight, lineStyle, lineLayer, lineHead, linePen } = button.dataset;

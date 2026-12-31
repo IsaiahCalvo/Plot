@@ -155,6 +155,20 @@ function sweep(): void {
   });
 }
 
+/**
+ * A popover that floats over the dialog on the page itself (the color popover, KAL-1064) shares its keys while it is
+ * up: the trap took the caret straight back out of its hex field. The call back takes it out of the trap again.
+ */
+export function letIntoModal(popover: HTMLElement): () => void {
+  const modal = document.activeElement?.closest<HTMLElement>(MODAL) ?? [...traps.keys()].findLast(isShown);
+  const focusTrap = modal ? traps.get(modal) : undefined;
+  if (!modal || !focusTrap) return () => {};
+  focusTrap.updateContainerElements([modal, popover]);
+  return () => {
+    if (traps.get(modal) === focusTrap) focusTrap.updateContainerElements(modal);
+  };
+}
+
 let bound = false;
 
 /**

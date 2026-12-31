@@ -1,4 +1,5 @@
 import type { PlotAction } from "../document/model.ts";
+import { isReadOnlyTab, readOnlyWhy } from "../shell/read-only.ts";
 import { isTextEntryTarget } from "../document/history.ts";
 import { nudgeDelta } from "../document/drawing-geometry.ts";
 import { burstAction, panelAction } from "../shell/selection-panel.ts";
@@ -19,7 +20,7 @@ import { pickedEnlargedPlan } from "./enlarged-plan-ui.ts";
  * picked. Every row sends one action, so every row is one undo step.
  */
 
-type MenuRow = { label: string; key?: string; run: () => void; off?: boolean } | "rule";
+type MenuRow = { label: string; key?: string; run: () => void; off?: boolean; why?: string } | "rule";
 
 let menu: HTMLElement | null = null;
 let rows: MenuRow[] = [];
@@ -56,7 +57,7 @@ export function openManageMenu(x: number, y: number, next: MenuRow[]): void {
     .map((row, index) =>
       row === "rule"
         ? `<div class="menu-rule" role="separator"></div>`
-        : `<button type="button" class="menu-item" role="menuitem" data-manage-item="${index}" ${row.off ? "disabled" : ""}><span>${esc(row.label)}</span>${row.key && keys ? `<kbd>${esc(row.key)}</kbd>` : ""}</button>`,
+        : `<button type="button" class="menu-item" role="menuitem" data-manage-item="${index}" ${row.off ? "disabled" : ""} ${row.why ? `title="${esc(row.why)}"` : ""}><span>${esc(row.label)}</span>${row.key && keys ? `<kbd>${esc(row.key)}</kbd>` : ""}</button>`,
     )
     .join("");
   document.body.append(node);
@@ -140,6 +141,10 @@ function deleteNotes(sheet: string): void {
   pick(null);
 }
 
+/** A row as a read-only tab may use it: only the ones that look stay on. */
+const LOOK_ROWS = /^(Work in this view|Project settings)/;
+const lookRow = (row: MenuRow): MenuRow => (row === "rule" || LOOK_ROWS.test(row.label) ? row : { ...row, off: true, why: readOnlyWhy() });
+
 function onContextMenu(event: MouseEvent): void {
   const target = event.target instanceof Element ? event.target : null;
   const sheet = sheetId();
@@ -148,7 +153,7 @@ function onContextMenu(event: MouseEvent): void {
   if (!found) return;
   event.preventDefault();
   event.stopImmediatePropagation();
-  openManageMenu(event.clientX, event.clientY, found);
+  openManageMenu(event.clientX, event.clientY, isReadOnlyTab() ? found.map(lookRow) : found);
 }
 
 function markerRows(target: Element, sheet: string): MenuRow[] | null {

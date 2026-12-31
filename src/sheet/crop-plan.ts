@@ -1,3 +1,4 @@
+import { blocksEdits } from "../shell/save-guard.ts";
 import type { Point } from "../document/geom.ts";
 import { isLayerLocked } from "../document/layers.ts";
 import { trimClip, trimWorthIt } from "../document/ink-box.ts";
@@ -74,6 +75,7 @@ export function cropPlanTo(a: Point, b: Point): void {
  * scan's blank border or a photo's table edge drops away in one step. Any crop it had is replaced.
  */
 export async function trimMargins(): Promise<void> {
+  if (blocksEdits()) return;
   const blocked = cropPlanBlocked();
   const d = editDesk();
   const underlay = d?.sheet.viewport.underlay;

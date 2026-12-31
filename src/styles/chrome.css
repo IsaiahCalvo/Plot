@@ -3918,6 +3918,12 @@ html.tools-folded :is(.dock, .bottom-strip, .calibrate-card, .object-iso-chip, .
   z-index: calc(var(--z-drawer) + 2);
 }
 
+/* The menus of the rail's foot (your picture, its save dot, Toolbars) open over the tool bar, not under it. */
+.is-medium .icon-rail,
+.is-narrow .icon-rail {
+  z-index: calc(var(--z-drawer) + 3);
+}
+
 /* 768–1023: the canvas is narrower than the 608px dock, so each 2 x 2 group
    folds to its lead face and caret, as Rayon's group menus do, on one 38px row.
    The caret still opens the full group menu above it. */

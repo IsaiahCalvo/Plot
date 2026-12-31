@@ -7,7 +7,8 @@ import type { PlotDocument } from "../document/model.ts";
 import { layerContentCount, type LayerAction } from "../document/layer-actions.ts";
 import { icon } from "../shell/icons.ts";
 import { floatBeside } from "../shell/float.ts";
-import { installSwatchKeys, swatchGroupHtml } from "../shell/swatch-picker.ts";
+import { openColorPopover } from "../shell/color-popover.ts";
+import { installSwatchKeys, isLightColor, swatchGroupHtml } from "../shell/swatch-picker.ts";
 import { editDesk } from "./edit-command.ts";
 import { editHost } from "./edit-spec.ts";
 import { openMergeLayer } from "./layer-merge.ts";
@@ -69,7 +70,30 @@ function placeBeside(layerId: string, step: -1 | 1): number {
   return row ? layerPlace(rows[rows.indexOf(row) + step]?.dataset.layerId) : -1;
 }
 
-export function openLayerMenu(input: { layerId: string; x: number; y: number; rename: () => void; colorsOnly?: boolean }): void {
+/** Two violets in the list look the same: one gives its place to the button that opens every color. */
+const MENU_SWATCHES = LAYER_SWATCHES.filter((color) => color !== "#7c3aed");
+
+/** Every color for a Layer, in the picker the annotations use, beside the Layer's own pill. */
+export function openLayerColor(layerId: string): void {
+  closeMenus();
+  const layer = editDesk()?.document.layers.find((one) => one.id === layerId);
+  const pill = (): HTMLElement | null => document.querySelector<HTMLElement>(`[data-layers] [data-layer-color="${CSS.escape(layerId)}"]`);
+  const anchor = pill();
+  if (!layer || !anchor) return;
+  openColorPopover({
+    anchor,
+    label: `Color of ${layer.name}`,
+    value: layerColor(layerId, editDesk()?.document.layers),
+    findAnchor: pill,
+    paintAnchor: (at, hex) => {
+      const dot = at.querySelector<HTMLElement>(".pp-pill");
+      if (dot) dot.style.background = hex;
+    },
+    onPick: (hex) => void runLayer({ type: "setLayerColor", layerId, color: hex }, `${layer.name} recolored`),
+  });
+}
+
+export function openLayerMenu(input: { layerId: string; x: number; y: number; rename: () => void }): void {
   closeMenus();
   const desk = editDesk();
   const layers = desk?.document.layers ?? [];
@@ -80,7 +104,9 @@ export function openLayerMenu(input: { layerId: string; x: number; y: number; re
   const current = layerColor(layer.id, layers);
   installSwatchKeys();
   // Round swatches in one radio group (swatch-picker.ts, UI audit 20).
-  const swatches = swatchGroupHtml({ label: "Color", swatches: LAYER_SWATCHES.map((value) => ({ value, label: `Color ${value}` })), current, attrsOf: (s) => `data-swatch="${s.value}"`, cls: "layer-swatch", groupCls: "layer-swatches" });
+  const listed = MENU_SWATCHES.includes(current.toLowerCase());
+  const every = `<button type="button" class="layer-custom${listed ? "" : ` is-on${isLightColor(current) ? " is-light" : ""}`}" data-layer-item="color" aria-haspopup="dialog" aria-label="Custom color" title="Custom color" style="--swatch:${current}">${icon("plus", 10)}</button>`;
+  const swatches = swatchGroupHtml({ label: "Color", swatches: MENU_SWATCHES.map((value) => ({ value, label: `Color ${value}` })), current, attrsOf: (s) => `data-swatch="${s.value}"`, cls: "layer-swatch", groupCls: "layer-swatches", extra: every });
   const item = (id: string, label: string, glyph: string, off = false): string =>
     `<button type="button" class="menu-item" role="menuitem" data-layer-item="${id}" ${off ? "disabled" : ""}>${glyph}<span>${esc(label)}</span></button>`;
   // AutoCAD's LAYISO pick, Visio's Select Layer: everything on it on this Sheet, ready for Delete or Move.
@@ -95,9 +121,7 @@ export function openLayerMenu(input: { layerId: string; x: number; y: number; re
   const isolated = (desk.sheet.layerIsolation?.layerIds.length ?? 0) > 0;
   const vp = layerViewOf(desk.sheet);
   const viewHidden = vp?.hiddenLayerIds.includes(layer.id) ?? false;
-  const rows = input.colorsOnly
-    ? ""
-    : `${item("rename", "Rename", icon("text", 14))}
+  const rows = `${item("rename", "Rename", icon("text", 14))}
       ${item("select", onIt.length > 0 ? `Select everything on it (${onIt.length})` : "Nothing on it on this Page", icon("select", 14), onIt.length === 0)}
       ${item("isolate", "Isolate", icon("layerOne", 14))}
       ${isolated ? item("unisolate", "Unisolate", icon("eye", 14)) : ""}
@@ -112,7 +136,7 @@ export function openLayerMenu(input: { layerId: string; x: number; y: number; re
   menu.dataset.layerMenu = "";
   menu.setAttribute("role", "menu");
   menu.setAttribute("aria-label", `${layer.name} Layer`);
-  menu.innerHTML = `<p class="popover-head">${esc(layer.name)}</p>${swatches}${input.colorsOnly ? "" : `${opacityHtml(layer.id, layers)}${layerLineHtml(desk.document, layer)}`}${rows}`;
+  menu.innerHTML = `<p class="popover-head">${esc(layer.name)}</p>${swatches}${opacityHtml(layer.id, layers)}${layerLineHtml(desk.document, layer)}${rows}`;
   document.body.append(menu);
   place(menu, input.x, input.y);
   menu.querySelector<HTMLElement>(".layer-swatch[aria-checked='true'], .layer-swatch")?.focus();
@@ -151,6 +175,7 @@ export function openLayerMenu(input: { layerId: string; x: number; y: number; re
       return;
     }
     const what = target.dataset.layerItem;
+    if (what === "color") openLayerColor(layer.id);
     if (what === "rename") input.rename();
     if (what === "isolate") isolateLayers([layer.id], [layer.name]);
     if (what === "unisolate") unisolateLayers();

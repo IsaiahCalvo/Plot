@@ -273,7 +273,7 @@ export function markLook(shape: Shape, mark: LookedMarkup, inPerPt: number, toPl
     else if (look.endHead === "none") geom = { kind: "line", a: geom.a, b: geom.b, ...bend };
     else geom = { ...geom, ...bend };
   }
-  if (geom.kind === "pen" && !look.highlighter && Array.isArray(look.penWidths)) {
+  if (geom.kind === "pen" && Array.isArray(look.penWidths)) {
     geom = { ...geom, ...parseInk({ pen: look.penType, widths: look.penWidths.map((share) => Math.min(4, share)) }, geom.points.length) };
   }
   const cloud = mark.shape === "cloud" && geom.kind === "polyline" && geom.closed ? { border: "cloud" as const } : {};

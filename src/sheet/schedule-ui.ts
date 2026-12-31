@@ -1,3 +1,4 @@
+import { tableCover } from "../shell/table-cover.ts";
 import {
   type OpenScheduleKind,
   type PlotDocument,
@@ -705,7 +706,7 @@ function bindWide(root: ParentNode): void {
     button.title = full ? "Back under the plan" : "Fill the canvas";
   };
   apply();
-  const toggle = (): void => {
+  const swap = (): void => {
     full = !full;
     // The old Full width choice, kept from before this button filled the
     // canvas, goes with the first put-back, so the band comes back narrow.
@@ -718,6 +719,10 @@ function bindWide(root: ParentNode): void {
     }
     apply();
     syncScheduleDock({ ease: true });
+  };
+  tableCover.back = swap;
+  const toggle = (): void => {
+    swap();
     // The keys go to the table, as Excel's do after a ribbon button. Left on this button, the arrows
     // nudged the Device picked on the plan the table now covers (broken-feel audit, fault 36).
     armed.focusGrid();
@@ -733,6 +738,8 @@ function bindWide(root: ParentNode): void {
 export function scheduleIsFull(): boolean {
   return full;
 }
+
+tableCover.covers = scheduleIsFull;
 
 /** Closing the table puts it back under the plan for next time. */
 export function resetScheduleFull(): void {

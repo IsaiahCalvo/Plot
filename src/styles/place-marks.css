@@ -35,6 +35,21 @@
 @media (hover: hover) { .pm-dot:not([aria-checked="true"]):hover { box-shadow: 0 0 0 2px var(--panel), 0 0 0 3px var(--edge); } }
 .pm-dot:active { box-shadow: 0 0 0 2px var(--panel), 0 0 0 4px var(--edge); }
 
+/* Any color: the rainbow and its plus always stay; a color of your own fills the middle (Custom color, line-card.css). */
+.pm-any { position: relative; display: grid; place-items: center; padding: 0; border: 0; border-radius: 50%; background: var(--hue-ring); color: var(--ink); cursor: pointer; }
+.pm-any.is-note { width: 26px; height: 26px; }
+.pm-any.is-link { width: 24px; height: 24px; }
+.pm-any::before { content: ""; position: absolute; inset: 3px; border-radius: 50%; background: var(--panel); }
+.pm-any > .ic { position: relative; }
+.pm-any.is-on { box-shadow: 0 0 0 2px var(--panel), 0 0 0 4px var(--ink); color: var(--on-color); }
+.pm-any.is-on::before { background: var(--swatch); }
+.pm-any.is-on.is-light { color: var(--on-light-color); }
+.pm-any:focus-visible { outline: 2px solid var(--focus); outline-offset: 4px; }
+@media (hover: hover) { .pm-any:not(.is-on):hover { box-shadow: 0 0 0 2px var(--panel), 0 0 0 3px var(--edge); } }
+.pm-any:active { box-shadow: 0 0 0 2px var(--panel), 0 0 0 4px var(--edge); }
+/* Over a dialog, which stands at 4300. */
+body:has(> .home-dialog-scrim) > .fs-color-pop { z-index: 4310; }
+
 .pm-card {
   position: fixed;
   z-index: 40;
@@ -55,24 +70,27 @@
 /* The card sits beside #app, where a bare button still wears the old blue fill (base.css). */
 .pm-card .icon-btn { padding: 0; border: 0; background: transparent; }
 .pm-card-body { overflow-y: auto; }
-.pm-card-group { margin: 0; padding: 10px 12px 6px; font-weight: 600; }
-.pm-stamps { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; padding: 0 12px 12px; }
+.pm-card-group { margin: 0; padding: 10px 12px 0; font-weight: 600; }
+.pm-stamps { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px; padding: 4px 8px 8px; }
+/* The stamp's own ink on the card itself: no paper behind it (KAL-1064). */
 .pm-stamp {
   display: flex;
   box-sizing: border-box;
-  aspect-ratio: 2 / 1;
+  align-items: center;
   min-width: 0;
-  padding: 2px;
-  border: 1px solid var(--hairline-mid);
+  height: auto;
+  margin: 0;
+  padding: 4px;
+  border: 0;
   border-radius: 6px;
-  background: var(--paper);
+  background: transparent;
   cursor: pointer;
-  transition: border-color var(--motion-state);
+  transition: background-color var(--motion-state) var(--ease-out);
 }
-.pm-stamp svg { display: block; width: 100%; height: 100%; }
-@media (hover: hover) { .pm-stamp:hover { border-color: var(--edge); } }
-.pm-stamp:active { border-color: var(--ink); transition: none; }
-.pm-stamp[aria-selected="true"] { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+.pm-stamp svg { display: block; width: 100%; height: auto; }
+@media (hover: hover) { .pm-stamp:hover { background: var(--fill); } }
+.pm-stamp:active { background: var(--pressed); transition: none; }
+.pm-stamp[aria-selected="true"] { box-shadow: 0 0 0 1px var(--accent); }
 .pm-stamp:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 
 /* The box a Hyperlink, or the area it opens, is dragged out with. */

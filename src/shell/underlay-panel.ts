@@ -10,6 +10,7 @@ import { MAX_UNDERLAY_LEVELS, MIN_UNDERLAY_OPACITY, clampUnderlayLevels, clampUn
 import { previewUnderlayLevels } from "../sheet/underlay-tone.ts";
 import { currentDocument, showStatus } from "./contracts.ts";
 import { findSheet } from "../document/sheet.ts";
+import { hasEyeDropper, pickFromScreen } from "./color-popover-parts.ts";
 import { panelAction, ppKit } from "./selection-panel.ts";
 import { pageScaleOf, printedScaleOn, scaleLabelOnPaper } from "../document/scale.ts";
 import { printedScaleLabel } from "../document/printed-scale.ts";
@@ -85,9 +86,11 @@ function eraseRows(sheet: Sheet, off: string): string {
   const erase = underlay.source.clean?.erase;
   const colors = erase ? erase.colors.map((c) => c.replace(/^#/, "")).join(", ") : "";
   const swatches = erase ? `<span class="pp-erase-swatches" aria-hidden="true">${erase.colors.map((c) => `<i style="background:${ppKit.esc(c)}"></i>`).join("")}</span>` : "";
+  // The color to wipe is on the plan itself, so the pick is off the screen: nobody reads a hex code off a scan.
+  const dropper = hasEyeDropper() ? `<button type="button" class="pp-btn pp-btn-inline" data-underlay-erase-pick aria-label="Pick a color off the plan" title="Pick a color off the plan" ${off}>${icon("pipette", 14)}</button>` : "";
   const box = (attrs: string, value: string, label: string, placeholder: string, title: string): string =>
     `<label class="pp-input"><input type="text" data-kind="text" ${attrs} spellcheck="false" autocomplete="off" value="${ppKit.esc(value)}" aria-label="${ppKit.esc(label)}" placeholder="${ppKit.esc(placeholder)}" title="${ppKit.esc(title)}" ${off} /></label>`;
-  return `${ppKit.row("Erase colors", `<div class="pp-erase">${box("data-underlay-erase", colors, "Erase colors", "None", "Wipes old markup in these colors, like ff0000, 00a0ff, and fills it from the paper round it. Leave blank to keep every color.")}${swatches}</div>`)}
+  return `${ppKit.row("Erase colors", `<div class="pp-erase">${box("data-underlay-erase", colors, "Erase colors", "None", "Wipes old markup in these colors, like ff0000, 00a0ff, and fills it from the paper round it. Leave blank to keep every color.")}${swatches}${dropper}</div>`)}
     ${ppKit.row("Tolerance", box(`data-underlay-tolerance inputmode="numeric"`, String(erase?.tolerance ?? DEFAULT_ERASE_TOLERANCE), "Erase tolerance", String(DEFAULT_ERASE_TOLERANCE), "How close a color must be to go, 0 to 255. Raise it when some markup stays."))}`;
 }
 
@@ -346,6 +349,10 @@ function onClick(event: MouseEvent): void {
     void cleanScanNow({ turn: "auto" });
     return;
   }
+  if (from?.closest("[data-underlay-erase-pick]:not(:disabled)")) {
+    void pickErase();
+    return;
+  }
   if (from?.closest("[data-underlay-levels-auto]:not(:disabled)")) {
     void autoLevels();
     return;
@@ -452,6 +459,18 @@ function commitErase(field: HTMLInputElement): void {
   const now = was?.source.kind === "image" ? was.source.clean?.erase : undefined;
   if (JSON.stringify(now ?? null) === JSON.stringify(read.erase)) return;
   void cleanScanNow({ erase: read.erase });
+}
+
+/** The eyedropper beside Erase colors: the color he presses joins the ones in the box, and the scan is cleaned again. */
+async function pickErase(): Promise<void> {
+  const plan = document.querySelector("[data-underlay-host]");
+  plan?.classList.add("is-picking");
+  await new Promise((shown) => requestAnimationFrame(() => requestAnimationFrame(shown)));
+  const hex = await pickFromScreen().finally(() => plan?.classList.remove("is-picking"));
+  const field = document.querySelector<HTMLInputElement>("[data-underlay-erase]");
+  if (!hex || !field) return;
+  field.value = [field.value.trim(), hex.replace("#", "").toLowerCase()].filter(Boolean).join(", ");
+  commitErase(field);
 }
 
 /** While a slider moves, the desk shows the new opacity or contrast without a repaint. */

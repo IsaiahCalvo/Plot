@@ -28,6 +28,11 @@ function isInkColor(hex: string): boolean {
   return (luminance(hex) ?? 1) < 0.045;
 }
 
+/** The Custom color button while it holds the color in use: that color fills the middle of its rainbow, under the plus. */
+export function customOn(hex: string): string {
+  return ` is-on${isLightColor(hex) ? " is-light" : ""}`;
+}
+
 const CHECK = `<svg class="sw-check" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.5l3 3 6-7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
 
 function esc(text: string): string {

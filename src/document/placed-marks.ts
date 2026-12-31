@@ -193,11 +193,13 @@ export function stickyFigure(shape: Shape): { readonly bubble: Point[]; readonly
   return { bubble: BUBBLE.map((p) => at(p.x, p.y)), lines: NOTE_LINES.map(([a, b, y]) => [at(a, y), at(b, y)]) };
 }
 
-/** The note's outline: its own color at about half its brightness, as Survey draws it. */
+/** The note's outline: its own color at about half its brightness, or lighter on a dark note, as Survey draws it. */
 export function stickyInk(hex: string): string {
   const parts = /^#([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i.exec(hex);
   if (!parts) return "#41390c";
-  return `#${parts.slice(1).map((part) => Math.round(parseInt(part, 16) * 0.48).toString(16).padStart(2, "0")).join("")}`;
+  const [r, g, b] = parts.slice(1).map((part) => parseInt(part, 16)) as [number, number, number];
+  const isDark = r * 0.299 + g * 0.587 + b * 0.114 < 70;
+  return `#${[r, g, b].map((part) => Math.round(isDark ? part + (255 - part) * 0.6 : part * 0.48).toString(16).padStart(2, "0")).join("")}`;
 }
 
 function needOpen(sheet: Sheet, verb: string): void {
@@ -237,7 +239,7 @@ export function noteIn(base: Pick<Shape, "id" | "layerId">, box: { readonly a: P
 
 function noteColor(color: string | undefined): string {
   const hex = (color ?? NOTE_COLORS[0]!.hex).toLowerCase();
-  if (!NOTE_COLORS.some((one) => one.hex === hex)) throw new Error("Pick one of the Note colors.");
+  if (!/^#[0-9a-f]{6}$/.test(hex)) throw new Error("Type a Note's color as a hex code, like #ffd43b.");
   return hex;
 }
 

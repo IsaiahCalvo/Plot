@@ -1,3 +1,4 @@
+import { isReadOnlyTab } from "../shell/read-only.ts";
 import { icon } from "../shell/icons.ts";
 import { followMoves } from "../shell/follow-moves.ts";
 import { matchesShortcut, windowKey } from "../shell/keymap.ts";
@@ -304,6 +305,8 @@ export function openTextEditor(input: {
   onEmpty?: () => void;
   singleLine?: boolean;
 }): boolean {
+  // Only looking: words typed here would be thrown away.
+  if (isReadOnlyTab()) return false;
   commitTextEditor();
   const screen = input.screen;
   const layer = screen ? document.body : layerNode();

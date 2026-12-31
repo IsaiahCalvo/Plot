@@ -1,7 +1,7 @@
 import "../styles/place-marks.css";
 import { cleanWebAddress, LINK_COLORS, LINK_STYLES, type LinkStyle, type MarkLink } from "../document/placed-marks.ts";
 import { drawingNumber } from "../document/sheet.ts";
-import { bindRadios, dotRowHtml } from "./note-dialog.ts";
+import { bindDotRow, bindRadios, dotRowHtml } from "./note-dialog.ts";
 import { homeDialogEsc as esc, openHomeDialog } from "./home-dialog.ts";
 
 /** Survey's "New hyperlink" and "Edit hyperlink" dialog (HyperlinkDialog.jsx): a Page, a website or an area, and the look. */
@@ -21,7 +21,7 @@ function lastLook(): { style: LinkStyle; color: string } {
     const kept = JSON.parse(localStorage.getItem(LAST_LOOK) ?? "null") as { style?: unknown; color?: unknown } | null;
     return {
       style: LINK_STYLES.find((style) => style.value === kept?.style)?.value ?? "box",
-      color: LINK_COLORS.find((color) => color.hex === kept?.color)?.hex ?? LINK_COLORS[0]!.hex,
+      color: typeof kept?.color === "string" && /^#[0-9a-f]{6}$/i.test(kept.color) ? kept.color : LINK_COLORS[0]!.hex,
     };
   } catch {
     return { style: "box", color: LINK_COLORS[0]!.hex };
@@ -100,7 +100,7 @@ export function openLinkDialog(input: { readonly sheetIds: readonly string[]; re
     sync();
   });
   bindRadios(at("styles"), "[data-pm-style]", (button) => (style = button.dataset.pmStyle as LinkStyle));
-  bindRadios(at("dots"), "[data-pm-dot]", (dot) => (color = dot.dataset.pmDot!));
+  bindDotRow(at("dots"), color, (hex) => (color = hex));
   field.addEventListener("input", () => {
     say("");
     sync();

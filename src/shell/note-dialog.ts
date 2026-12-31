@@ -1,18 +1,47 @@
 import "../styles/place-marks.css";
 import { NOTE_COLORS } from "../document/placed-marks.ts";
 import { NOTE_MAX } from "../document/mark-facts.ts";
+import { openColorPopover } from "./color-popover.ts";
 import { homeDialogEsc as esc, openHomeDialog } from "./home-dialog.ts";
+import { icon } from "./icons.ts";
+import { customOn } from "./swatch-picker.ts";
 import { tipAttrs } from "./tooltip.ts";
 
 /** Survey's "New note" and "Note" dialog (StickyNoteHost.jsx): the words, a color, Add or Save. */
 
 const LAST_COLOR = "plot.note.color";
 
-/** A row of round colors where one is on; the arrows move along it, as Survey's radio group. */
+/**
+ * A row of round colors where one is on; the arrows move along it, as Survey's radio group. At its right the
+ * rainbow button opens the color popover: a person can pick any color wherever they pick one (KAL-1064).
+ */
 export function dotRowHtml(input: { label: string; name: string; colors: readonly { label: string; hex: string }[]; on: string; size: "note" | "link" }): string {
-  const at = Math.max(0, input.colors.findIndex((color) => color.hex.toLowerCase() === input.on.toLowerCase()));
-  const dots = input.colors.map((color, index) => `<button type="button" role="radio" class="pm-dot is-${input.size}" style="background:${color.hex}" data-pm-dot="${color.hex}" aria-checked="${index === at}" tabindex="${index === at ? 0 : -1}" ${tipAttrs(color.label)}></button>`);
-  return `<span class="home-dialog-label" id="${input.name}-label">${esc(input.label)}</span><div class="pm-dots" role="radiogroup" aria-labelledby="${input.name}-label" data-pm-dots>${dots.join("")}</div>`;
+  const at = input.colors.findIndex((color) => color.hex.toLowerCase() === input.on.toLowerCase());
+  const own = at < 0;
+  const dots = input.colors.map((color, index) => `<button type="button" role="radio" class="pm-dot is-${input.size}" style="background:${color.hex}" data-pm-dot="${color.hex}" aria-checked="${index === at}" tabindex="${index === Math.max(0, at) ? 0 : -1}" ${tipAttrs(color.label)}></button>`);
+  const any = `<button type="button" class="pm-any is-${input.size}${own ? customOn(input.on) : ""}" data-pm-any aria-pressed="${own}" aria-haspopup="dialog" style="--swatch:${esc(input.on)}" ${tipAttrs("Any color")}>${icon("plus", 12)}</button>`;
+  return `<span class="home-dialog-label" id="${input.name}-label">${esc(input.label)}</span><div class="pm-dots" role="radiogroup" aria-labelledby="${input.name}-label" data-pm-dots>${dots.join("")}${any}</div>`;
+}
+
+/** The row above at work: a dot, or a color from the popover, is handed to `onPick`. */
+export function bindDotRow(row: HTMLElement, start: string, onPick: (hex: string) => void): void {
+  const any = row.querySelector<HTMLElement>("[data-pm-any]")!;
+  const dots = [...row.querySelectorAll<HTMLElement>("[data-pm-dot]")];
+  let color = start;
+  const take = (hex: string): void => {
+    color = hex;
+    const on = dots.findIndex((dot) => dot.dataset.pmDot!.toLowerCase() === hex.toLowerCase());
+    dots.forEach((dot, index) => {
+      dot.setAttribute("aria-checked", String(index === on));
+      dot.tabIndex = index === Math.max(0, on) ? 0 : -1;
+    });
+    any.className = any.className.replace(/ is-on| is-light/g, "") + (on < 0 ? customOn(hex) : "");
+    any.setAttribute("aria-pressed", String(on < 0));
+    any.style.setProperty("--swatch", hex);
+    onPick(hex);
+  };
+  bindRadios(row, "[data-pm-dot]", (dot) => take(dot.dataset.pmDot!));
+  any.addEventListener("click", () => openColorPopover({ anchor: any, label: "Any color", value: color, onPick: take }));
 }
 
 /** Clicks and arrow keys on a set of radio buttons: one is on, and only that one is in the Tab order. */
@@ -44,7 +73,7 @@ export function bindRadios(root: HTMLElement, selector: string, onPick: (button:
 function lastColor(): string {
   try {
     const kept = localStorage.getItem(LAST_COLOR);
-    if (kept && NOTE_COLORS.some((color) => color.hex === kept)) return kept;
+    if (kept && /^#[0-9a-f]{6}$/i.test(kept)) return kept;
   } catch {
     // Private windows refuse storage; the first color serves.
   }
@@ -78,7 +107,7 @@ export function openNoteDialog(input: { readonly note?: { readonly text: string;
     input.save({ text: words.value, color });
   };
   const dots = dialog.card.querySelector<HTMLElement>("[data-pm-dots]");
-  if (dots) bindRadios(dots, "[data-pm-dot]", (dot) => (color = dot.dataset.pmDot!));
+  if (dots) bindDotRow(dots, color, (hex) => (color = hex));
   dialog.card.querySelector("[data-pm-cancel]")!.addEventListener("click", () => dialog.close());
   dialog.card.addEventListener("submit", (event) => {
     event.preventDefault();

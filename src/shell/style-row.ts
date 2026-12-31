@@ -12,7 +12,7 @@ import { bumpFieldHtml, endsPillHtml, headPillHtml, linePillHtml, penPillHtml, t
 import { repaintApp } from "./contracts.ts";
 import { CALLOUT_WORDS_INK } from "../document/word-marks.ts";
 import { lookAttr, lookOf, sampleKind, toolStyleKey } from "./style-swatch.ts";
-import { installSwatchKeys, swatchGroupHtml } from "./swatch-picker.ts";
+import { customOn, installSwatchKeys, swatchGroupHtml } from "./swatch-picker.ts";
 import { installToolPaintListeners } from "./tool-paint-panel.ts";
 import { textAlignButtonHtml, type TextAlignFacts } from "./text-align-card.ts";
 import { boldButtonHtml, markButtonsHtml } from "./text-side.ts";
@@ -77,7 +77,7 @@ export function styleRowHtml(armed: string): string {
     canCloud: tool === "cloud" || CLOUD_BORDER_TOOLS.includes(tool),
     onlyCloud: tool === "cloud",
     ...(tool === "callout" ? { head: paint.head ?? "solid" as const } : {}),
-    ...(tool === "pen" ? { pen: paint.pen ?? "basic" as const } : {}),
+    ...(tool === "pen" || tool === "highlighter" ? { pen: paint.pen ?? "basic" as const } : {}),
     filled: fills !== null && fills[0]!.kind !== "none",
   };
   const target = `data-fs-tool="${tool}"`;
@@ -85,9 +85,9 @@ export function styleRowHtml(armed: string): string {
   const quick = quickColorsFor(tool);
   if (quick) installToolPaintListeners();
   const own = !byColor && (quick?.some((c) => c.value === color.toLowerCase()) ?? false);
-  // Survey's three discs and the one that opens every color. It wears the check when none of the three is on.
+  // Survey's three discs and the one that opens every color. Always the rainbow with a plus; its middle takes the color when none of the three is on.
   const dots = quick
-    ? `${swatchGroupHtml({ label: "Color", swatches: quick, current: byColor ? null : color, attrsOf: (c) => `data-next-paint="color" data-value="${c.value}" data-tool="${tool}"`, groupCls: "quick-dots" })}<button type="button" class="quick-custom${own ? "" : " is-on"}" data-fs-swatch="line" ${target} data-fs-color="${color}" data-fs-opacity="${facts.pct}"${byColor ? " data-fs-by-layer" : ""} ${lookAttr(look)} aria-haspopup="dialog" ${tipAttrs("Custom color", null)} style="--swatch:${color}">${icon(own ? "plus" : "check", 10)}</button>`
+    ? `${swatchGroupHtml({ label: "Color", swatches: quick, current: byColor ? null : color, attrsOf: (c) => `data-next-paint="color" data-value="${c.value}" data-tool="${tool}"`, groupCls: "quick-dots" })}<button type="button" class="quick-custom${own ? "" : customOn(color)}" data-fs-swatch="line" ${target} data-fs-color="${color}" data-fs-opacity="${facts.pct}"${byColor ? " data-fs-by-layer" : ""} ${lookAttr(look)} aria-haspopup="dialog" ${tipAttrs("Custom color", null)} style="--swatch:${color}">${icon("plus", 10)}</button>`
     : "";
   const ring = quick ? dots : `<button type="button" class="style-ring${fills ? "" : " is-disc"}" data-fs-swatch="line" ${target} data-fs-color="${color}" data-fs-opacity="${facts.pct}"${byColor ? " data-fs-by-layer" : ""} ${lookAttr(look)} aria-haspopup="dialog" ${tipAttrs(tool === "text" ? "Text color" : "Color", null)} style="--swatch:${color}${fill}"></button>`;
   const words = tool === "text" || tool === "callout";
@@ -129,7 +129,7 @@ function wordsHtml(tool: "text" | "callout", paint: ToolPaint, line: string): st
   const valign = newTextRow(tool, paint);
   // The next box has no height yet, so every spot can be picked.
   const spot: TextAlignFacts = { side: align, row: textRowOf({ kind: tool, align, ...(valign ? { valign } : {}) }), room: true };
-  return `<span class="row-word">Text</span>${swatchGroupHtml({ label: "Text color", swatches: quick, current: color, attrsOf: (c) => `data-fs-ink="${c.value}" ${target}`, groupCls: "quick-dots" })}<button type="button" class="quick-custom${own ? "" : " is-on"}" data-fs-swatch="words" ${target} data-fs-color="${color}" aria-haspopup="dialog" ${tipAttrs("Custom color", null)} style="--swatch:${color}">${icon(own ? "plus" : "check", 10)}</button>${RULE}${sizePillHtml(tool, paint.sizePt ?? DEFAULT_TEXT_SIZE_PT)}${RULE}${boldButtonHtml(paint.bold === true, btn, `${target} data-fs-weight="${paint.bold ? "regular" : "bold"}"`)}${markButtonsHtml(paint, btn, (mark) => `${target} data-fs-mark="${mark}"`)}${RULE}${textAlignButtonHtml(spot, "row", btn, target)}${RULE}${aaButtonHtml(true)}`;
+  return `<span class="row-word">Text</span>${swatchGroupHtml({ label: "Text color", swatches: quick, current: color, attrsOf: (c) => `data-fs-ink="${c.value}" ${target}`, groupCls: "quick-dots" })}<button type="button" class="quick-custom${own ? "" : customOn(color)}" data-fs-swatch="words" ${target} data-fs-color="${color}" aria-haspopup="dialog" ${tipAttrs("Custom color", null)} style="--swatch:${color}">${icon("plus", 10)}</button>${RULE}${sizePillHtml(tool, paint.sizePt ?? DEFAULT_TEXT_SIZE_PT)}${RULE}${boldButtonHtml(paint.bold === true, btn, `${target} data-fs-weight="${paint.bold ? "regular" : "bold"}"`)}${markButtonsHtml(paint, btn, (mark) => `${target} data-fs-mark="${mark}"`)}${RULE}${textAlignButtonHtml(spot, "row", btn, target)}${RULE}${aaButtonHtml(true)}`;
 }
 
 function sizePillHtml(tool: PaintTool, sizePt: number): string {

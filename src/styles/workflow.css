@@ -112,6 +112,61 @@
   padding: var(--sp-1) var(--sp-2) var(--sp-15);
 }
 
+/* The last one opens every color, as on the drawing tools (line-card.css .quick-custom): the rainbow and the plus always stay. */
+.layer-custom {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: var(--sw-size);
+  height: var(--sw-size);
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: var(--r-small);
+  background: var(--hue-ring);
+  color: var(--ink);
+  cursor: pointer;
+  transition: transform var(--motion-state) var(--ease-out);
+}
+
+.layer-custom::before {
+  content: "";
+  position: absolute;
+  inset: 3px;
+  border-radius: 3px;
+  background: var(--panel);
+}
+
+.layer-custom > .ic {
+  position: relative;
+}
+
+.layer-custom.is-on::before {
+  background: var(--swatch);
+  box-shadow: 0 0 0 1px var(--panel);
+}
+
+.layer-custom.is-on > .ic {
+  color: var(--on-color);
+}
+
+.layer-custom.is-on.is-light > .ic {
+  color: var(--paper-ink);
+}
+
+.layer-custom:hover {
+  transform: scale(1.1);
+}
+
+.layer-custom:active {
+  transform: scale(0.94);
+}
+
+.layer-custom:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+}
+
 /* Rayon's layer opacity: the word, then the panel slider with its percent (panels.css .pp-slider). */
 /* Layer styles: the Line row, weight and dash, under it. The words share one column so the controls line up. */
 .layer-menu .layer-opacity,

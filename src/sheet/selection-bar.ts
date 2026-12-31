@@ -1,3 +1,4 @@
+import { rowsAllowed } from "./context-menu-rows.ts";
 import { editLink, editNote, followLink, linkGoToLabel } from "./place-marks.ts";
 import { placedWord } from "../document/placed-marks.ts";
 import { NO_HOME_CLOSET } from "../document/device.ts";
@@ -280,7 +281,8 @@ export function paintSelectionBar(): void {
   }
   const want = wanted();
   const where = want ? whereOf(want) : null;
-  if (!want || !where) {
+  // Over a table that may only be looked at the bar has nothing but the tag, which the row already says.
+  if (!want || !where || (want.mode === "grid" && saveState.get() === "readonly")) {
     remove();
     return refreshTextAlignCard();
   }
@@ -493,7 +495,7 @@ function act(id: SelectionBarAction, button: HTMLElement): void {
   if (!want || want.pick.length === 0) return;
   const { d, pick } = want;
   const at = button.getBoundingClientRect();
-  const menu = (rows: Row[], wide = false): void => openMenuAt(at.left, at.bottom + 4, rows, true, wide, () => whereOf(want)?.protectedBoxes ?? []);
+  const menu = (rows: Row[], wide = false): void => openMenuAt(at.left, at.bottom + 4, rowsAllowed(rows), true, wide, () => whereOf(want)?.protectedBoxes ?? []);
   if (id === "duplicate") {
     if (want.mode === "plan") duplicateSelection();
   }
