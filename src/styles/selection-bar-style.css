@@ -237,6 +237,23 @@
   outline-offset: 1px;
 }
 
+/* The way to any other color, last in the rows: as big as the dots beside it. */
+.sel-style-card .sel-dots > .quick-custom {
+  width: 22px;
+  height: 22px;
+  margin: 0;
+  --chrome: var(--panel);
+}
+
+/* In use: its ring stays inside the gap between two dots. */
+.sel-style-card .sel-dots > .quick-custom.is-on::after {
+  inset: 0;
+}
+
+.sel-style-card .sel-dots > .quick-custom.is-on::before {
+  inset: 4px;
+}
+
 .sel-width:focus-visible,
 .sel-dash:focus-visible,
 .sel-dot:focus-visible {

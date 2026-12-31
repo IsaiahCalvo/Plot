@@ -21,7 +21,7 @@ import { penBodyHtml, penSampleSvg } from "../shell/pen-type-card.ts";
 import { placedWord } from "../document/placed-marks.ts";
 import { canvasPt, pt11Of } from "../document/paper-tokens.ts";
 import { TEXT_SIZES_PT11, textRegular, textSizeLabel, textSizeOf } from "../document/text-size.ts";
-import { applyStyleEdit, installFillStyleListeners } from "../shell/fill-style-bind.ts";
+import { applyStyleEdit, installFillStyleListeners, openColorSide } from "../shell/fill-style-bind.ts";
 import { floatBeside } from "../shell/float.ts";
 import { icon } from "../shell/icons.ts";
 import { lineStylesFor, styleEdit } from "../shell/line-card.ts";
@@ -142,7 +142,7 @@ export function styleButtonsHtml(facts: StyleFacts): string {
   if (facts.curve !== undefined) groups.push(`<button type="button" role="switch" class="dock-btn sel-bar-btn${facts.curve ? " is-on" : ""}" data-fs-curve data-fs-ids="${facts.ids.join(",")}" aria-checked="${facts.curve}" ${tipAttrs(facts.curve ? "Curve on: bends through each corner" : "Curve off: straight sides", null).replace(/aria-label="[^"]*"/, 'aria-label="Curve"')}>${icon("curveSwitch")}</button>`);
   if (facts.fill) {
     const now = facts.fill.color;
-    groups.push(`<button type="button" class="dock-btn sel-bar-btn sel-swatch-btn" data-sel-style="fill" aria-haspopup="dialog" ${tipAttrs("Fill", null)}><span class="sel-swatch${now === "none" ? " is-none" : now === null ? " is-mixed" : ""}"${now && now !== "none" ? ` style="--swatch:${now}"` : ""}></span></button>`);
+    groups.push(`<button type="button" class="dock-btn sel-bar-btn sel-swatch-btn" data-sel-style="fill" data-fs-ids="${facts.fill.ids.join(",")}" data-fs-color="${now && now !== "none" ? now : ""}" data-fs-opacity="" aria-haspopup="dialog" ${tipAttrs("Fill", null)}><span class="sel-swatch${now === "none" ? " is-none" : now === null ? " is-mixed" : ""}"${now && now !== "none" ? ` style="--swatch:${now}"` : ""}></span></button>`);
   }
   if (facts.text) {
     const size = facts.text.sizePt === null ? "Mixed" : textSizeLabel(facts.text.sizePt);
@@ -187,7 +187,10 @@ export function lineCardHtml(facts: StyleFacts): string {
 export function fillCardHtml(facts: StyleFacts): string {
   const now = facts.fill?.color ?? null;
   const dot = (value: string, label: string): string => `<button type="button" class="sel-dot${value === "none" ? " is-none" : ""}${value === now ? " is-on" : ""}" data-fill-pick="${value}" aria-pressed="${value === now}" ${tipAttrs(label, null)}${value === "none" ? "" : ` style="--swatch:${value}"`}></button>`;
-  return `<div class="sel-dots" role="group" aria-label="Fill">${dot("none", "No fill")}${FILL_PRESETS.map((preset) => dot(preset.value, preset.label)).join("")}</div>`;
+  const own = now !== null && now !== "none" && !FILL_PRESETS.some((preset) => preset.value === now);
+  // The last one opens the color picker, as beside every other row of colors.
+  const any = `<button type="button" class="quick-custom${own ? customOn(now) : ""}" data-fill-any aria-pressed="${own}" aria-haspopup="dialog" ${tipAttrs("Custom color", null)}${own ? ` style="--swatch:${now}"` : ""}>${icon("plus", 10)}</button>`;
+  return `<div class="sel-dots" role="group" aria-label="Fill">${dot("none", "No fill")}${FILL_PRESETS.map((preset) => dot(preset.value, preset.label)).join("")}${any}</div>`;
 }
 
 type Kind = "line" | "ends" | "fill" | "head" | "pen" | "people";
@@ -255,6 +258,13 @@ export function toggleStyleCard(kind: Kind, facts: CardFacts, refuse: (why: stri
   root.addEventListener("click", (event) => {
     const pressed = event.target instanceof Element ? event.target.closest<HTMLElement>("button") : null;
     if (!pressed) return;
+    if (pressed.dataset.fillAny !== undefined) {
+      // The picker takes the card's place over the same button: never one card on another.
+      closeStyleCard();
+      const from = buttonFor("fill");
+      if (from) openColorSide(from, "fill");
+      return;
+    }
     const ends = endsPress(pressed);
     if (ends === "view") return glideSamples(() => refreshStyleCard(shown));
     const { linePt, lineOpacity, lineDash, lineHead, linePen, fillPick } = pressed.dataset;

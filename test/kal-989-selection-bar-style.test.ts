@@ -39,6 +39,12 @@ describe("the selection bar holds what Survey's does (KAL-989)", () => {
     expect(fillCardHtml(styleFactsOf([box("a")])!)).toMatch(/is-none is-on" data-fill-pick="none"/);
   });
 
+  it("ends the Fill card with the color picker, and shows a fill of his own there (KAL-1076)", () => {
+    const own = fillCardHtml({ ...styleFactsOf([box("a")])!, fill: { ids: ["a"], color: "#123456" } });
+    expect(own).toMatch(/quick-custom is-on[^>]*data-fill-any aria-pressed="true"[^>]*--swatch:#123456/);
+    expect(fillCardHtml(styleFactsOf([box("a")])!)).toMatch(/quick-custom" data-fill-any aria-pressed="false"/);
+  });
+
   it("steps words up and down the size list and stops at its ends", () => {
     expect(stepTextSize(canvasPt(8), 1)).toBeCloseTo(canvasPt(9.96), 2);
     expect(stepTextSize(canvasPt(8), -1)).toBeCloseTo(canvasPt(6.29), 2);

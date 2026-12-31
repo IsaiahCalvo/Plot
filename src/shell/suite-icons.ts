@@ -16,7 +16,7 @@ import {
   iconInfoCircle, iconKeyboard, iconLassoSelect, iconLayers, iconLibrary, iconLine,
   iconListChecks, iconListRows, iconLock, iconLockOpen, iconLogin, iconMeasureAngle,
   iconMeasureArea, iconMeasureLength, iconMeasurePerimeter, iconMeasureScale, iconMenu, iconMinus,
-  iconMonitorDown, iconMore, iconMoreHorizontal, iconMoveTo, iconPackage, iconPages,
+  iconMonitorDown, iconMore, iconMoreHorizontal, iconMoveTo, iconCopyTo, iconPackage, iconPages,
   iconPaintBucket, iconPan, iconPanelRight, iconPaste, iconPen, iconPlus,
   iconPolygon, iconPolyline, iconPolylineCurve, iconPrinter, iconPushPin,
   iconRect, iconRedo, iconRotateCcw, iconRotateCw, iconScissors, iconSearch,
@@ -67,7 +67,7 @@ export const SUITE_ICONS = {
   sMore: iconMore, sClose: iconClose, sSettings: iconSettings, sCloud: iconCloud,
   sMonitorDown: iconMonitorDown, sKeyboard: iconKeyboard, sInfo: iconInfoCircle, sSignout: iconSignout,
   sEdit: iconEdit, sTrash: iconTrash, sShare: iconShare, sDuplicate: iconDuplicate,
-  sMoveTo: iconMoveTo, sCopy: iconCopy, sMenu: iconMenu, sGrip: iconGrip,
+  sMoveTo: iconMoveTo, sCopyTo: iconCopyTo, sCopy: iconCopy, sMenu: iconMenu, sGrip: iconGrip,
   sUsers: iconUsers, sHomeTab: iconHomeTab, sPaste: iconPaste, sLock: iconLock,
   sLockOpen: iconLockOpen, sOffline: iconAvailableOffline, sLibrary: iconLibrary, sImage: iconImage,
 } as const satisfies Readonly<Record<string, SuiteIcon>>;

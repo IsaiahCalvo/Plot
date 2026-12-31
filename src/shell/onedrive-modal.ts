@@ -37,7 +37,8 @@ export function microsoftAccountRow(message = ""): HTMLElement {
       sync();
       return;
     }
-    button.disabled = true;
+    // The button stays live while Microsoft's own tab is open: a second press starts over.
+    status.textContent = "";
     try {
       await connectMicrosoft("account");
       sync();
@@ -45,7 +46,7 @@ export function microsoftAccountRow(message = ""): HTMLElement {
     }
     catch (error) {
       status.textContent = failureWords("Could not connect Microsoft.", error);
-    } finally { button.disabled = false; }
+    }
   });
   return row;
 }
@@ -54,12 +55,14 @@ export function openOneDriveModal(options: Options): void {
   if (document.querySelector(".home-dialog-scrim:not(.is-leaving) .onedrive-modal")) return;
   const { mode } = options;
   const drive = new MicrosoftDrive();
+  const closed = new AbortController();
   // Survey's window of the same name (components/OfficeDriveImportDialog.jsx), plus Plot's search.
   const dialog = openHomeDialog({
     title: mode === "excel-link" ? "Link Excel workbook" : importMicrosoftLabel,
     message: mode === "excel-link" ? "Choose the Excel workbook to link." : "Choose a PDF, picture, CAD, Excel or Visio file.",
     width: 510,
     className: "home-drive onedrive-modal",
+    onClose: () => closed.abort(),
     bodyHtml: `
     <button class="home-dialog-btn is-primary" type="button" data-connect>Connect Microsoft</button>
     <section class="home-drive-stack" hidden>
@@ -248,16 +251,16 @@ export function openOneDriveModal(options: Options): void {
   linkField.addEventListener("input", () => { sharedLink.querySelector("button")!.disabled = !linkField.value.trim(); });
   get<HTMLFormElement>("[data-search]").addEventListener("submit", (event) => { event.preventDefault(); void show(); });
   connect.addEventListener("click", async () => {
-    connect.disabled = true;
+    // The button stays live while Microsoft's own tab is open: a second press starts over.
+    tell("");
     try {
-      await connectMicrosoft(mode, options.plotPath);
+      await connectMicrosoft(mode, options.plotPath, { signal: closed.signal });
       if (microsoftConnected()) {
         connect.hidden = true;
         section.hidden = false;
         sources.querySelector("button")?.click();
       }
     } catch (error) { report(error); }
-    finally { connect.disabled = false; }
   });
   connect.hidden = microsoftConnected() && !options.error;
   section.hidden = !microsoftConnected();

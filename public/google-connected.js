@@ -42,6 +42,7 @@
     }
     var c = copy[result] || copy.failed;
     say(c[0], c[1], c[2]);
+    if (result === 'connected') setTimeout(function () { try { window.close(); } catch (e) { /* stays open */ } }, 1500);
     return;
   }
   try { localStorage.setItem(CLAIM_KEY, JSON.stringify({ provider: provider, code: code, at: Date.now() })); } catch (e) { /* the code is shown below */ }
