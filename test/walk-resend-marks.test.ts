@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { applyAction, createProject, parsePlot, serializePlot, type PlotDocument } from "../src/document/model.ts";
+import { markChangedHere } from "../src/document/field-mark-memory.ts";
+import type { Shape } from "../src/document/shapes.ts";
 import { allSheets, type Sheet } from "../src/document/sheet.ts";
 import { landed, walkOf, type KitNode } from "./walk-kit.ts";
 
@@ -74,14 +76,51 @@ describe("a walk's drawn mark the walker changed since (KAL-1055)", () => {
     expect(spot((await landed(reopened(again.document), await send([box("m1", 0.1), box("m2", 0.4)]))).document)).toEqual(was);
   });
 
-  it("stays as the designer changed it, unless they tick it", async () => {
+  const edited = (document: PlotDocument, change: (shape: Shape) => Shape): PlotDocument => ({ ...document, sections: document.sections.map((section) => ({ ...section, sheets: section.sheets.map((sheet) => ({ ...sheet, shapes: sheet.shapes.map((shape, at) => (at === 0 ? change(shape) : shape)) })) })) });
+  const green = (shape: Shape): Shape => ({ ...shape, stroke: { ...shape.stroke, color: "#00ff00" } });
+
+  it("keeps the color the designer gave it when the walker gives it another, unless they tick it", async () => {
     const first = await start();
-    const blue: PlotDocument = { ...first, sections: first.sections.map((section) => ({ ...section, sheets: section.sheets.map((sheet) => ({ ...sheet, shapes: sheet.shapes.map((shape, at) => (at === 0 ? { ...shape, stroke: { ...shape.stroke, color: "#00ff00" } } : shape)) })) })) };
-    const again = await landed(reopened(blue), await send([box("m1", 0.7), box("m2", 0.4)]));
+    const news = [{ ...box("m1", 0.1), color: "#0000ff" }, box("m2", 0.4)];
+    const mine = reopened(edited(first, green));
+    const again = await landed(mine, await send(news));
     expect(again.plan.changes).toEqual([{ id: `${row(first)}:kept`, kind: "marks", tag: "B01", words: "1 drawn mark changed on B01", why: "You changed this here.", ticked: false }]);
-    expect(spot(again.document)).toEqual(spot(blue));
-    const taken = await landed(reopened(blue), await send([box("m1", 0.7), box("m2", 0.4)]), {}, { ticks: { [`${row(first)}:kept`]: true } });
-    expect(spot(taken.document)[0]![2]).toBe("#ff0000");
+    expect(spot(again.document)).toEqual(spot(mine));
+    const taken = await landed(mine, await send(news), {}, { ticks: { [`${row(first)}:kept`]: true } });
+    expect(spot(taken.document)[0]![2]).toBe("#0000ff");
+  });
+
+  it("moves with the walk and keeps the color the designer gave it", async () => {
+    const first = await start();
+    const moved = spot((await landed(first, await send([box("m1", 0.7), box("m2", 0.4)]))).document)[0]![1];
+    const again = await landed(reopened(edited(first, green)), await send([box("m1", 0.7), box("m2", 0.4)]));
+    expect(again.plan.changes).toEqual([{ id: row(first), kind: "marks", tag: "B01", words: "1 drawn mark changed on B01", ticked: true }]);
+    expect(spot(again.document)[0]!.slice(1)).toEqual([moved, "#00ff00"]);
+    // The job file still tells Survey that the color is Plot's.
+    const sheet = plan(reopened(again.document));
+    expect(markChangedHere(sheet, sheet.shapes[0]!)).toBe(true);
+    // The same walk says nothing, and a later Note comes in beside both.
+    const same = await landed(reopened(again.document), await send([box("m1", 0.7), box("m2", 0.4)]));
+    expect(same.plan.changes).toBeUndefined();
+    const noted = await landed(reopened(same.document), await send([{ ...box("m1", 0.7), note: "Above the door" }, box("m2", 0.4)]));
+    expect(spot(noted.document)[0]!.slice(1)).toEqual([moved, "#00ff00"]);
+    expect(plan(noted.document).shapes[0]!.note).toBe("Above the door");
+  });
+
+  it("takes the part nobody touched here and asks about the other", async () => {
+    const first = await start();
+    const noted = reopened(edited(first, (shape) => ({ ...shape, note: "Mine" })));
+    const news = [{ ...box("m1", 0.1), color: "#0000ff", note: "Theirs" }, box("m2", 0.4)];
+    const again = await landed(noted, await send(news));
+    expect(again.plan.changes?.map(({ id, ticked }) => [id, ticked])).toEqual([[row(first), true], [`${row(first)}:kept`, false]]);
+    expect([plan(again.document).shapes[0]!.stroke.color, plan(again.document).shapes[0]!.note]).toEqual(["#0000ff", "Mine"]);
+    const both = await landed(noted, await send(news), {}, { ticks: { [`${row(first)}:kept`]: true } });
+    expect([plan(both.document).shapes[0]!.stroke.color, plan(both.document).shapes[0]!.note]).toEqual(["#0000ff", "Theirs"]);
+    // Left out by hand, the color comes with the walk's next change.
+    const left = await landed(noted, await send(news), {}, { ticks: { [row(first)]: false } });
+    expect(plan(left.document).shapes[0]!.stroke.color).toBe("#ff0000");
+    const later = await landed(reopened(left.document), await send([{ ...news[0]!, subject: "Door" }, box("m2", 0.4)]));
+    expect([plan(later.document).shapes[0]!.stroke.color, plan(later.document).shapes[0]!.note, plan(later.document).shapes[0]!.subject]).toEqual(["#0000ff", "Mine", "Door"]);
   });
 
   it("a job from before Plot kept this doesn't change by itself", async () => {

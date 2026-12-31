@@ -19,7 +19,7 @@ import { roomOf, typicalOf } from "./set-schedules/table.ts";
 import { allSheets, drawingNumber } from "./sheet.ts";
 import type { Sheet } from "./sheet.ts";
 import { planToPaper, sheetViewports } from "./viewports.ts";
-import { boxCorners, linkStyleOf } from "./placed-marks.ts";
+import { boxCorners, linkStyleOf, NOTE_COLORS } from "./placed-marks.ts";
 import { inkPieces, lookOf, type LookedMarkup } from "./walk-mark-look.ts";
 import { walkIdsOf, walkMemory, walkNotes, type PlanSent } from "./walk-record.ts";
 import { landingsOf, type KvjobLanding } from "./kvjob-landing.ts";
@@ -210,6 +210,10 @@ export function kvjobPackage(document: PlotDocument, printed: readonly { readonl
         annotations.push(pictureOut(sheet, shape, page.pageId, (points) => points.map((point) => pageFraction(planToPaper(view, point), page.widthPt, page.heightPt)), groupOf.get(shape.id)));
         continue;
       }
+      if (goesOutAsMark(sheet, shape) && shape.sticky) {
+        annotations.push(noteOut(sheet, shape, page.pageId, (points) => points.map((point) => pageFraction(planToPaper(view, point), page.widthPt, page.heightPt)), groupOf.get(shape.id)));
+        continue;
+      }
       const geometry = goesOutAsMark(sheet, shape) ? markupGeometry(shape.geom) : undefined;
       if (!geometry) continue;
       const [from, to] = [{ xIn: 0, yIn: 0 }, { xIn: 1, yIn: 0 }].map((point) => planToPaper(view, point));
@@ -348,6 +352,18 @@ function factsOut(sheet: Sheet, shape: Shape): { readonly factsTaken?: FieldFact
   return facts?.at && (facts.note || facts.subject || shape.note || shape.subject) ? { factsTaken: facts } : {};
 }
 
+/** A sticky note the field placed, as Survey sends its own: words in a box, with the paper's color (KAL-1055). */
+function noteOut(sheet: Sheet, shape: Shape, pageId: string, onPaper: (points: readonly Point[]) => { x: number; y: number }[], groupId: string | undefined): KvjobAnnotation {
+  const taken = markTaken(sheet, shape.id);
+  const box = onPaper(boxCorners(shape)!);
+  return {
+    kind: "markup", id: shape.id, pageId, shape: "text", points: [box[0]!], box, text: shape.note ?? "", color: "#000000",
+    ...(shape.subject ? { subject: shape.subject } : {}), ...(groupId ? { groupId } : {}), ...(shape.locked ? { locked: true } : {}),
+    ...(markChangedHere(sheet, shape) ? { changedHere: true } : {}), ...(taken ? { taken } : {}), ...factsOut(sheet, shape),
+    style: { fontSize: 12, opacity: 1, sticky: shape.fill?.kind === "solid" ? shape.fill.color : NOTE_COLORS[0]!.hex },
+  } as LookedMarkup as KvjobMarkup;
+}
+
 /** A picture the field placed, as it came: its four corners from the top left round, and its bytes (KAL-1055). */
 function pictureOut(sheet: Sheet, shape: Shape & { readonly geom: Extract<Shape["geom"], { kind: "image" }> }, pageId: string, onPaper: (points: readonly Point[]) => { x: number; y: number }[], groupId: string | undefined): KvjobMarkup {
   const { mimeType, bytesBase64, widthPx, heightPx } = shape.geom;
@@ -361,12 +377,13 @@ function pictureOut(sheet: Sheet, shape: Shape & { readonly geom: Extract<Shape[
 }
 
 /**
- * Whether a Field mark goes out as a mark of its own. A Dimension's number, a Note's picture and words turned in Plot
- * are drawn whole only by Plot, so they stay on the page's picture.
+ * Whether a Field mark goes out as a mark of its own. A Dimension's number and words turned in Plot are drawn whole
+ * only by Plot, so they stay on the page's picture.
  */
 function goesOutAsMark(sheet: Sheet, shape: Shape): boolean {
   if (isFieldPicture(sheet, shape)) return true;
-  if (shape.layerId !== LAYER_FIELD_MARKS || shape.sticky || shape.geom.kind === "dimension") return false;
+  if (shape.layerId !== LAYER_FIELD_MARKS || shape.geom.kind === "dimension") return false;
+  if (shape.sticky) return boxCorners(shape) !== null;
   return markupGeometry(shape.geom) !== undefined && !(isWords(shape) && shapeTurnDeg(shape) !== 0);
 }
 
