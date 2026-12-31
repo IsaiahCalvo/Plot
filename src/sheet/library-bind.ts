@@ -1,6 +1,7 @@
 import type { PlotDocument } from "../document/model.ts";
 import { applyLibraryFilter, libraryCardsNode, libraryView, type StencilTab } from "./library-panel.ts";
 import { setLibraryTab, syncLibraryRoom } from "../shell/panel-resize.ts";
+import { slidePaneTab } from "../shell/pane-tab-slide.ts";
 import { armSymbol, setPlaceCtx, startCardDrag } from "./library-place.ts";
 
 /**
@@ -80,7 +81,7 @@ export function bindLibrary(input: {
   stencil.querySelectorAll<HTMLButtonElement>("[data-stencil-tab]").forEach((button) => {
     button.addEventListener("click", () => {
       const tab = button.dataset.stencilTab === "libraries" ? "libraries" : "blocks";
-      showTab(stencil, tab);
+      slidePaneTab(() => showTab(stencil, tab));
       // The cursor goes to that tab's search, so typing "door" searches and
       // never opens the command line (critique 3, finding 11).
       if (!window.matchMedia?.("(pointer: coarse)").matches) {

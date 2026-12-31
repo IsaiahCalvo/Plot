@@ -19,12 +19,12 @@
     "src/utils/darkPages.js": "8804519d95720188f578c71810bef582fbe39958c3e3c7f25b74ca4f8c8a89c9",
     "src/utils/uniformStroke.js": "24260216c59194451cc69c876d4ec06224a672520632296d5c36aea0e811d3ae",
     "src/utils/textAlignGrid.js": "9b2b69eeab6b87507bab74cce0ee74fb1b96f83047702c9ffde72c48c3db4374",
-    "src/utils/annotationSize.js": "6732405db0ad5c2c75e2885299a6e73f7b49c1ff72f2e23afc3cb0f304fbfbe0",
+    "src/utils/annotationSize.js": "f77ada54ebc23ec136589199bac607c21a73e07bfa7e62e330804c9876e792d4",
     "src/utils/squareSnap.js": "39b563b1545e0cdcf921625a2e5e52d6100e9244c9f4836fff0118db4a702b80",
     "src/utils/calloutBend.js": "61197fc734b874cd21551f0381452cbfe3ba7d7229d2ca3314f2ce23b6b6910d",
     "src/components/TextAlignGrid.css": "7ddc0c4e660875eb94223ff7a5e07c9650f61448f0a4d41fcab6bfa74a246a4f",
     "src/styles/suite-tokens.css": "f740407383d754c0597b404b3cea891649f961cbd768576449f43e9a0123d799",
-    "src/utils/suiteIcons.js": "74d4d9a1ce6aa5b03d35a24adb13ab6427f5a80917ec6b7ed283571157853075",
+    "src/utils/suiteIcons.js": "07b97e097494f97e51ef178ddf7c4e04bb947f1ef31830a18437754446598c09",
     "src/utils/motion.js": "df468cff5e76991748b3fb691f5502477e3b2430a87cfdc405a31a3a79adf05f",
     "src/tabs/tabStripGlide.js": "e109ae6141cf5e07e9e030dc3c6d3d7f64a1429e1dd7bd96e24a8ccb5984651e",
     "src/sidebar/railFootFlip.js": "eee887a082444ad24063fbc7bbac68b6f16bf9da9fbeb3dd54aae8595f371ebf",
@@ -52,6 +52,7 @@
     "src/home/saveToDrive.css": "561646166e17d77ec6a7af1aa956afa63783d9731f651e015fbbcf9476b0114d",
     "src/utils/sampleMorph.js": "3674df997684932de9fecd2eef5c4752f1adfad091903c679135c20188d0e4cd",
     "src/utils/iconMorph.js": "e1a4b6384fad2e76b701f9b2dbc8c301a542376a83fab41137d1db76faaaa960",
-    "src/utils/areaToolGlyphs.js": "a3f0682486833f3dfdd0696656c4a0461888bcf87d657a56bffe6d30913b12b4"
+    "src/utils/areaToolGlyphs.js": "a3f0682486833f3dfdd0696656c4a0461888bcf87d657a56bffe6d30913b12b4",
+    "src/mobile/tabSlide.js": "0e56f6cb584ce2460236c94696284e4e02176f89993dadd55dbd10cdc8c6998f"
   }
 }
