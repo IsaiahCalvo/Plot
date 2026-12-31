@@ -113,11 +113,14 @@ function factsFrom(button: HTMLElement): LineFacts {
 const styleWord = (facts: LineFacts): string => (facts.byLayer.dash ? "By layer" : (LINE_STYLES.find((item) => item.key === facts.style)?.label ?? "Mixed"));
 const ptWord = (facts: LineFacts): string => (facts.pt === null ? "Mixed" : `${facts.pt} pt`);
 
+/** Survey's Opacity icon (OpacityMenu.jsx OpacityGlyph): a disc, half filled. */
+const OPACITY_GLYPH = `<svg class="set-pill-opacity" width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><circle cx="6" cy="6" r="4.75" fill="none" stroke="currentColor" stroke-width="0.75"/><path d="M6 1.25A4.75 4.75 0 0 0 6 10.75Z" fill="currentColor"/></svg>`;
+
 /** One of Survey's setting pills: a sample of what it sets, the value and a small arrow. */
 export function linePillHtml(part: LinePart, facts: LineFacts, target: string): string {
   const word = part === "weight" ? ptWord(facts) : part === "opacity" ? (facts.pct === null ? "Mixed" : `${facts.pct}%`) : styleWord(facts);
   const name = part === "weight" ? "Width" : part === "opacity" ? "Opacity" : "Style";
-  const sample = part === "opacity" ? `<span class="set-pill-box" aria-hidden="true"></span>` : part === "style" && facts.style ? lineSampleSvg(facts.style, 18) : "";
+  const sample = part === "opacity" ? OPACITY_GLYPH : part === "style" && facts.style ? lineSampleSvg(facts.style, 18) : "";
   return `<button type="button" class="set-pill is-${part}" ${factAttrs(facts, [part])} ${target} aria-haspopup="dialog" aria-expanded="false" ${tipAttrs(name).replace(`aria-label="${name}"`, `aria-label="${name}: ${esc(word)}"`)}>${sample}<span class="set-pill-word">${esc(word)}</span>${icon("caret", 10)}</button>`;
 }
 
@@ -159,7 +162,6 @@ function weightHtml(facts: LineFacts, erase = false): string {
   const name = erase ? "Eraser size" : "Width";
   const at = facts.pt === null ? null : sliderAtPt(facts.pt, picks);
   const place = `calc(9px + (100% - 18px) * ${at ?? 0})`;
-  const wedge = `<path d="M0 5.3 L100 0 L100 12 L0 6.7 Z"/>`;
   const chips = picks.map((pt, index) => {
     const on = facts.pt === pt && !facts.byLayer.weight;
     const rank = index / (picks.length - 1);
@@ -169,7 +171,7 @@ function weightHtml(facts: LineFacts, erase = false): string {
   }).join("");
   return `<div class="line-part" data-line-part="weight">
     <label class="line-field"><input type="text" inputmode="${erase ? "numeric" : "decimal"}" spellcheck="false" autocomplete="off" maxlength="${erase ? 3 : 5}" data-kind="number" data-line-typed aria-label="${name} in points" value="${facts.pt ?? ""}" placeholder="Mixed" /><span aria-hidden="true">pt</span></label>
-    <div class="line-slider" role="slider" tabindex="0" aria-label="${name}" aria-valuemin="${picks[0]}" aria-valuemax="${picks.at(-1)}"${facts.pt === null ? "" : ` aria-valuenow="${facts.pt}"`} aria-valuetext="${ptWord(facts)}" style="--at:${place}"><svg class="line-wedge" viewBox="0 0 100 12" preserveAspectRatio="none" aria-hidden="true">${wedge}</svg><svg class="line-wedge is-full" viewBox="0 0 100 12" preserveAspectRatio="none" aria-hidden="true">${wedge}</svg><span class="line-thumb"${at === null ? " hidden" : ""}></span></div>
+    <div class="line-slider" role="slider" tabindex="0" aria-label="${name}" aria-valuemin="${picks[0]}" aria-valuemax="${picks.at(-1)}"${facts.pt === null ? "" : ` aria-valuenow="${facts.pt}"`} aria-valuetext="${ptWord(facts)}" style="--at:${place}"><span class="line-track" aria-hidden="true"></span><span class="line-thumb"${at === null ? " hidden" : ""}></span></div>
     <div class="line-chips" role="group" aria-label="${erase ? "Eraser sizes" : "Widths"}">${chips}</div>
     ${erase ? "" : byLayerRow("weight", facts.byLayer.weight, "By layer")}
   </div>`;

@@ -86,7 +86,7 @@
   border-radius: 50%;
 }
 
-#app .quick-custom {
+:is(#app, .sel-style-card) .quick-custom {
   position: relative;
   display: grid;
   place-items: center;
@@ -104,7 +104,7 @@
 }
 
 /* The rainbow. It and the plus always stay, so the way to the color picker is never lost (Isaiah, 2026-12-31). */
-#app .quick-custom::after {
+:is(#app, .sel-style-card) .quick-custom::after {
   content: "";
   position: absolute;
   z-index: -1;
@@ -114,7 +114,7 @@
 }
 
 /* The middle: the bar's own fill, or the color in use when it is none of the three. */
-#app .quick-custom::before {
+:is(#app, .sel-style-card) .quick-custom::before {
   content: "";
   position: absolute;
   inset: 3px;
@@ -122,43 +122,43 @@
   background: var(--chrome);
 }
 
-#app .quick-custom > .ic {
+:is(#app, .sel-style-card) .quick-custom > .ic {
   position: relative;
 }
 
 /* In use, it is as big as a picked disc: the same fill and gap, with the rainbow for its ring. */
-#app .quick-custom.is-on::after {
+:is(#app, .sel-style-card) .quick-custom.is-on::after {
   inset: -4px;
 }
 
-#app .quick-custom.is-on::before {
+:is(#app, .sel-style-card) .quick-custom.is-on::before {
   inset: 0;
   background: var(--swatch);
   box-shadow: 0 0 0 2px var(--chrome);
 }
 
-#app .quick-custom.is-on > .ic {
+:is(#app, .sel-style-card) .quick-custom.is-on > .ic {
   color: var(--on-color);
 }
 
-#app .quick-custom.is-on.is-light > .ic {
+:is(#app, .sel-style-card) .quick-custom.is-on.is-light > .ic {
   color: var(--on-light-color);
 }
 
-#app .quick-custom:hover {
+:is(#app, .sel-style-card) .quick-custom:hover {
   transform: scale(1.1);
 }
 
-#app .quick-custom:active {
+:is(#app, .sel-style-card) .quick-custom:active {
   transform: scale(0.94);
 }
 
-#app .quick-custom:focus-visible {
+:is(#app, .sel-style-card) .quick-custom:focus-visible {
   outline: none;
   box-shadow: var(--focus-ring);
 }
 
-#app .quick-custom.is-on:focus-visible {
+:is(#app, .sel-style-card) .quick-custom.is-on:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 5px;
   box-shadow: none;
@@ -290,11 +290,8 @@
   box-shadow: var(--focus-ring);
 }
 
-.set-pill-box {
-  width: 9px;
-  height: 9px;
-  border: 1px solid currentColor;
-  border-radius: 2px;
+.set-pill-opacity {
+  flex: 0 0 auto;
 }
 
 .line-sample {
@@ -438,18 +435,15 @@
   touch-action: none;
 }
 
-.line-wedge {
+/* One even height, filled to the thumb, as in Survey (Isaiah, 2026-12-30). */
+.line-track {
   position: absolute;
-  top: 8px;
+  top: 10px;
   left: 0;
   width: 100%;
-  height: 12px;
-  fill: var(--fill-2);
-}
-
-.line-wedge.is-full {
-  fill: var(--edge);
-  clip-path: inset(0 calc(100% - var(--at)) 0 0);
+  height: 8px;
+  border-radius: 999px;
+  background: linear-gradient(to right, var(--ink-muted) var(--at), var(--hairline-strong) var(--at));
 }
 
 .line-thumb {
@@ -558,6 +552,14 @@
 
 .line-opacity .cp-alpha {
   flex: 1 1 auto;
+  height: 8px;
+}
+
+/* The same size as the width slider's, over it in the card. */
+.line-opacity .cp-alpha-thumb {
+  width: 16px;
+  height: 16px;
+  box-sizing: border-box;
 }
 
 .line-opacity output {

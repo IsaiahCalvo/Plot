@@ -6,6 +6,8 @@
          owner says so: data-on="yes" turns it on. First, so nothing else of
          the page runs. vite-ignore keeps the address whole on deeper paths. -->
     <script src="/phone-gate.js" data-app="plot" data-on="no" vite-ignore></script>
+    <!-- The tab a Microsoft sign-in came back to: it hands over its answer and shows nothing of the app (KAL-1076). -->
+    <script src="/sign-in-answer.js" vite-ignore></script>
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <!-- App icons come from the suite's one icon source (Survey brand/icons),
          pulled into public/ by scripts/sync-brand-icons.mjs. -->
