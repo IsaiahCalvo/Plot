@@ -46,6 +46,8 @@ const DRAW_TOOLS = [
   ".dock [data-place-picture]",
   ".dock label.dock-btn input[type='file']",
   ".tile[data-block-id], .lib-card",
+  // Lock view keeps what prints: on the blue strip and by the zoom.
+  "[data-view-lock]",
   // The left panel's own buttons that change the job. Folds, tabs, search and the lists stay.
   "[data-add-sheet], [data-add-sheet-menu]",
   ...["layer-add", "layer-color", "layer-print", "layer-hide", "layer-lock", "layer-walk-keep", "block-new", "custom-block-file", "find-with", "replace-one", "replace-all"].map((id) => `[data-left-panel-host] [data-${id}]`),

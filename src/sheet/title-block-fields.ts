@@ -1,6 +1,6 @@
 import type { FieldKind } from "../shell/field-kinds.ts";
 import { FIT_SPECS, fittedFontCss, type FitField } from "../document/title-block-fit.ts";
-import { cameraApi, deskFocus, statusFacts } from "../shell/contracts.ts";
+import { cameraApi, deskFocus, saveState, statusFacts } from "../shell/contracts.ts";
 import { PX_PER_IN } from "./camera.ts";
 import { STRIP_FIELD_ORDER, fieldSpec, parseRevisionFieldName } from "./title-block-layout.ts";
 import { liveCardCamera } from "./title-block-expand-gestures.ts";
@@ -72,6 +72,13 @@ function install(): void {
   installed = true;
   deskFocus.onChange((focus) => {
     if (focus !== "titleBlock") caretTaken = false;
+  });
+  // Take over editing, or another tab taking it, while the title block is open.
+  let read = saveState.get() === "readonly";
+  saveState.onChange((state) => {
+    if (read === (state === "readonly")) return;
+    read = !read;
+    document.querySelectorAll<HTMLElement>(STRIP_SELECTOR).forEach(armFields);
   });
   document.addEventListener("dblclick", onDblclick, true);
   document.addEventListener("pointerdown", onPointerDown, true);
@@ -189,14 +196,17 @@ function titleFieldKind(name: string): FieldKind {
 
 /** Make a strip's painted words typeable: the Sheet's, or the copy Expand lifts (title-block-expand.ts). */
 export function armFields(root: HTMLElement): void {
+  // A job this tab only reads takes no letters: they stayed on the paper though nothing kept them.
+  const typeable = saveState.get() !== "readonly";
   // A job with no number gets the line to type a first one in (title-block-job-line.ts).
-  const job = ensureJobLine(root);
+  const job = typeable ? ensureJobLine(root) : null;
   if (job) markJobLine(job);
   for (const el of fieldsOf(root)) {
     el.setAttribute("tabindex", specOf(el)?.kind === "text" ? "0" : "-1");
     el.setAttribute("spellcheck", "false");
     if (specOf(el)?.kind === "text") {
-      el.setAttribute("contenteditable", "plaintext-only");
+      if (typeable) el.setAttribute("contenteditable", "plaintext-only");
+      else el.removeAttribute("contenteditable");
       el.dataset.kind = titleFieldKind(el.dataset.field ?? "");
     }
   }

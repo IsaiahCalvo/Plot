@@ -1,3 +1,4 @@
+import { isReadOnlyTab } from "../shell/read-only.ts";
 import type { PlotDocument } from "../document/model.ts";
 import type { Sheet } from "../document/sheet.ts";
 import { currentDocument, editTableCells } from "../shell/contracts.ts";
@@ -66,7 +67,8 @@ export function openPrintedCell(desk: HTMLElement, doc: PlotDocument, sheet: She
   const cell = svg && at ? printedCellAt(doc, sheet, at.x, at.y) : null;
   if (!svg || !cell) return false;
   const plan = cellPlan(doc, cell);
-  if (plan.mode === "table") return false;
+  // A tab that may only look opens the Schedule instead: it typed here, and Enter lost the words.
+  if (plan.mode === "table" || (plan.mode === "edit" && isReadOnlyTab())) return false;
   closeInlineCell();
   if (plan.mode === "edit") editCell(desk, sheet, svg, cell, plan);
   else showSource(svg, cell, plan, doc, sheet, { x, y });
