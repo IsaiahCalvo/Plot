@@ -1,4 +1,4 @@
-import type { Page } from "playwright";
+import type { Locator, Page } from "playwright";
 import { describe, expect, it } from "vitest";
 import { undoLabel, openSheet, drawRectangles, pagesWalk } from "./broken-feel-pages-kit.ts";
 
@@ -12,18 +12,21 @@ import { undoLabel, openSheet, drawRectangles, pagesWalk } from "./broken-feel-p
  */
 
 /**
- * Puts the keys on the Sheet tabs. The page takes the keys as it opens, and once more when its plan is read,
- * later on a slow machine: a person would press on once it stands, so the keys must have held for a moment.
+ * Puts the keys on a control of a page that has just opened. The page takes the keys as it opens, and once more
+ * when its plan is read, later on a slow machine: a person would press on once it stands, so the keys must have
+ * held for a moment.
  */
-async function fromTabs(page: Page): Promise<void> {
+async function holdKeys(page: Page, control: Locator): Promise<void> {
   await page.waitForFunction(() => document.activeElement?.matches("[data-desk]") ?? false, undefined, { timeout: 15_000 });
-  const tab = page.locator(".strip-split").first();
   for (let i = 0; i < 20; i += 1) {
-    await tab.focus();
+    await control.focus();
     await page.waitForTimeout(500);
-    if (await tab.evaluate((el) => el === document.activeElement)) return;
+    if (await control.evaluate((el) => el === document.activeElement)) return;
   }
 }
+
+/** Puts the keys on the Sheet tabs. */
+const fromTabs = (page: Page): Promise<void> => holdKeys(page, page.locator(".strip-split").first());
 
 describe("keys on the pages Plot draws, in the browser (2)", () => {
   const walk = pagesWalk();
@@ -287,7 +290,7 @@ describe("keys on the pages Plot draws, in the browser (2)", () => {
       return el.tagName;
     });
     const shown = (): Promise<boolean> => page.evaluate((sel) => !document.querySelector<HTMLElement>(sel)?.hidden, win);
-    await page.locator('[data-rail-window="front-abbr"]:visible').focus();
+    await holdKeys(page, page.locator('[data-rail-window="front-abbr"]:visible'));
     await page.keyboard.press("Enter");
     await page.waitForFunction(() => document.activeElement?.matches("[data-front-abbr-add]") ?? false, undefined, { timeout: 5000 });
     const first = await page.evaluate((sel) => document.querySelector<HTMLElement>(`${sel} [data-abbr-code]`)?.dataset.abbrCode ?? "", win);
@@ -334,7 +337,7 @@ describe("keys on the pages Plot draws, in the browser (2)", () => {
     await openSheet(page, "A2");
     const win = '[data-rail-window-pop="front-cables"]';
     const shown = (): Promise<boolean> => page.evaluate((sel) => !document.querySelector<HTMLElement>(sel)?.hidden, win);
-    await page.locator('[data-rail-window="front-cables"]:visible').focus();
+    await holdKeys(page, page.locator('[data-rail-window="front-cables"]:visible'));
     await page.keyboard.press("Enter");
     await page.waitForFunction(() => (document.activeElement as HTMLElement | null)?.dataset.ppEdit === "front-cable-add", undefined, { timeout: 5000 });
     await page.keyboard.type("zq9");
@@ -504,7 +507,7 @@ describe("keys on the pages Plot draws, in the browser (2)", () => {
       return el?.matches("[data-desk]") ? `desk ${el.dataset.sheetId}` : el?.dataset.sheetTab ? `tab ${el.dataset.sheetTab}` : el?.dataset.sheetRename ? `rename ${el.dataset.sheetRename}` : el?.tagName ?? "none";
     });
     // F2 on B02's tab, Esc: the keys went to A01's page, and a second F2 renamed A01.
-    await page.locator('[data-sheet-tab="B2"]').focus();
+    await holdKeys(page, page.locator('[data-sheet-tab="B2"]'));
     await page.keyboard.press("F2");
     await page.waitForSelector("input.sheet-tab-rename");
     await page.keyboard.press("Escape");
@@ -687,7 +690,7 @@ describe("keys on the pages Plot draws, in the browser (2)", () => {
     await openSheet(page, "B1");
     const active = (): Promise<string> => page.evaluate(() => (document.activeElement as HTMLElement | null)?.textContent?.trim() || document.activeElement?.className || "none");
     const undoWords = (): Promise<string | null> => page.evaluate(() => document.querySelector(".strip-btn[data-history=undo]")!.getAttribute("aria-label"));
-    await page.locator(".pp-more-btn").first().focus();
+    await holdKeys(page, page.locator(".pp-more-btn").first());
     await page.keyboard.press("Enter");
     await page.locator("#pp-more-page button:visible").filter({ hasText: /^90° left/ }).first().focus();
     await page.keyboard.press("Shift+Tab");
