@@ -18,6 +18,8 @@ const QUOTE = /[\u2018\u2019\u201c\u201d\u00ab\u00bb\u201e]/;
 const NEVER_FIRST = /[!"'),./:;?\]}|\u2013\u2026-]/;
 const THAI = /[\u0e00-\u0e7f]/;
 const HANGS_ON = /[\p{M}\p{Default_Ignorable_Code_Point}\u{1f3fb}-\u{1f3ff}]/u;
+/** A flag is two of these: they stay together. */
+const FLAG_HALF = /[\u{1f1e6}-\u{1f1ff}]/u;
 /** Nothing here ends a line but its spaces: the usual line, answered without a look at each pair. */
 const PLAIN = /^[\w ,.'"/:&@%#=*|]*$/;
 
@@ -52,7 +54,7 @@ const thaiWords = new Intl.Segmenter("th", { granularity: "word" });
 
 /** One line's words as the pieces a line may be made of, each with the spaces after it. */
 export function linePieces(line: string): string[] {
-  const words = line.split(/(?<=[ \t])/);
+  const words = line.match(/[^ \t]*[ \t]|[^ \t]+$/g) ?? [""];
   if (PLAIN.test(line)) return words;
   const out: string[] = [];
   let start = 0;
@@ -60,16 +62,18 @@ export function linePieces(line: string): string[] {
   let before = "";
   let last = "";
   let joined = false;
+  let half = false;
   const thai = THAI.test(line) ? new Set(Array.from(thaiWords.segment(line), (part) => part.index)) : null;
   for (const ch of line) {
     const spaced = /[ \t]/.test(last) && !/[ \t]/.test(ch);
-    const inside = !joined && last !== "" && !/[ \t]/.test(last) && !/[ \t]/.test(ch)
+    const inside = !joined && !(half && FLAG_HALF.test(ch)) && last !== "" && !/[ \t]/.test(last) && !/[ \t]/.test(ch)
       && (breaksBetween(before, last, ch) || (thai !== null && THAI.test(last) && THAI.test(ch) && !HANGS_ON.test(ch) && thai.has(at)));
     if (spaced || inside) {
       out.push(line.slice(start, at));
       start = at;
     }
     joined = ch === "\u200d";
+    half = !half && FLAG_HALF.test(ch);
     if (!HANGS_ON.test(ch)) {
       before = last;
       last = ch;
