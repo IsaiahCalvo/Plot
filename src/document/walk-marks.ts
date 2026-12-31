@@ -1,3 +1,4 @@
+import { type Part, PARTS, partPrints, sameKinds, shortPrint, withParts } from "./mark-parts.ts";
 import { previewAction, type PlotAction, type PlotDocument } from "./model.ts";
 import type { Shape } from "./shapes.ts";
 import { allSheets, drawingNumber, type Sheet } from "./sheet.ts";
@@ -11,16 +12,6 @@ import type { WalkChange } from "./walk-resend.ts";
  * here as the walk left it. One the walker deleted stays, and the review names it.
  */
 
-const shortPrint = (value: unknown): string => {
-  const text = JSON.stringify(value, (_key, one: unknown) => {
-    if (typeof one === "number") return Math.round(one * 1e5) / 1e5;
-    return one && typeof one === "object" && !Array.isArray(one) ? Object.fromEntries(Object.entries(one).sort(([a], [b]) => (a < b ? -1 : 1))) : one;
-  });
-  let hash = 2166136261;
-  for (let i = 0; i < text.length; i += 1) hash = Math.imul(hash ^ text.charCodeAt(i), 16777619) >>> 0;
-  return `${text.length.toString(36)}.${hash.toString(36)}`;
-};
-
 /** What the walk says of a mark: where it is and how it looks, not its page's name, its Layer or its place in the pile. */
 function sentPrint(mark: object): string {
   const { id: _id, pageId: _page, layer: _layer, groupId: _group, author: _author, createdAt: _made, updatedAt: _changed, style, ...rest } = mark as Record<string, unknown>;
@@ -32,8 +23,11 @@ function sentPrint(mark: object): string {
 const shapesOf = (sheet: Sheet | undefined, id: string): Shape[] => sheet?.shapes.filter((shape) => shape.id === id || (shape.id.startsWith(`${id}:`) && !/^:run:\d+/.test(shape.id.slice(id.length)))) ?? [];
 const herePrint = (shapes: readonly Shape[]): string => shortPrint(shapes.map(({ layerId: _layer, ...shape }) => shape));
 
-type Came = { readonly markId: string; readonly id: string; readonly sheetId: string; readonly sent: string; readonly shapes: readonly Shape[] };
+/** `parts`: the ones to take, when not the whole mark. */
+type Came = { readonly markId: string; readonly id: string; readonly sheetId: string; readonly sent: string; readonly shapes: readonly Shape[]; readonly parts?: ReadonlySet<Part> };
 type Row = { readonly change: Omit<WalkChange, "ticked">; readonly came: Came[] };
+
+const YOURS = "You changed this here.";
 
 export class WalkMarks {
   readonly #was: ReadonlyMap<string, MarkSent>;
@@ -42,6 +36,9 @@ export class WalkMarks {
   readonly #changed = new Map<string, { sheet: Sheet; why: string; came: Came[] }>();
   readonly #taken = new Set<Came>();
   readonly #cutAway: Came[] = [];
+  /** The marks that hold a change made here. */
+  readonly #mine = new Set<string>();
+  readonly #yours = new Set<Came>();
 
   constructor(input: { readonly was: ReadonlyMap<string, MarkSent>; readonly older: boolean }) {
     this.#was = input.was;
@@ -56,11 +53,26 @@ export class WalkMarks {
     this.#came.push(came);
     const [was, here] = [this.#was.get(markId), shapesOf(sheet, id)];
     if (!was || !here.length || was.sent === came.sent) return;
-    this.#change(sheet, came, was.here, here);
+    if (!this.#older && was.parts?.length === PARTS.length && sameKinds(here, shapes)) this.#mix(sheet, came, was.parts, here);
+    else this.#change(sheet, came, this.#older ? "This file is older than the last one." : !was.here ? "Plot can't tell if you changed this here." : herePrint(here) === was.here ? "" : YOURS);
   }
 
-  #change(sheet: Sheet, came: Came, wasHere: string, here: readonly Shape[]): void {
-    const why = this.#older ? "This file is older than the last one." : !wasHere ? "Plot can't tell if you changed this here." : herePrint(here) === wasHere ? "" : "You changed this here.";
+  /** Each part the walker changed comes in on its own. One changed here too is asked about, and one that is the same here already is no news. */
+  #mix(sheet: Sheet, came: Came, sent: readonly string[], here: readonly Shape[]): void {
+    const [now, own] = [partPrints(came.shapes), partPrints(here)];
+    const news = PARTS.filter((_, at) => now[at] !== sent[at] && now[at] !== own[at]);
+    const yours = new Set(PARTS.filter((_, at) => own[at] !== sent[at] && own[at] !== now[at]));
+    if (yours.size) this.#mine.add(came.markId);
+    if (!yours.size) { if (news.length) this.#change(sheet, came, ""); return; }
+    const [free, both] = [news.filter((part) => !yours.has(part)), news.filter((part) => yours.has(part))];
+    if (free.length) this.#change(sheet, { ...came, parts: new Set(free) }, "");
+    if (!both.length) return;
+    const asked = { ...came, parts: new Set(both) };
+    this.#yours.add(asked);
+    this.#change(sheet, asked, YOURS);
+  }
+
+  #change(sheet: Sheet, came: Came, why: string): void {
     const key = `marks-changed:${sheet.id}${why ? ":kept" : ""}`;
     const row = this.#changed.get(key) ?? { sheet, why, came: [] };
     row.came.push(came);
@@ -77,7 +89,7 @@ export class WalkMarks {
       if (!sheet || !here.length) continue;
       const cut: Came = { markId, id: `field-mark-${markId}`, sheetId: sheet.id, sent: "", shapes: [] };
       this.#cutAway.push(cut);
-      this.#change(sheet, cut, was.here, here);
+      this.#change(sheet, cut, this.#older ? "This file is older than the last one." : !was.here ? "Plot can't tell if you changed this here." : herePrint(here) === was.here ? "" : YOURS);
     }
   }
 
@@ -94,11 +106,13 @@ export class WalkMarks {
       came,
       change: { id, kind: "marks", tag: drawingNumber(sheet.id), words: `${came.length} drawn ${came.length === 1 ? "mark" : "marks"} changed on ${drawingNumber(sheet.id)}`, ...(why ? { why } : {}) },
     }));
+    // One mark can be in two rows: what is free to come in, and what was changed here too.
+    let now = document;
     const changes = rows.map(({ change, came }): WalkChange => {
       if (!(ticks[change.id] ?? !change.why)) return { ...change, ticked: false };
-      const steps = came.flatMap((one) => stepsOf(document, one));
+      const steps = came.flatMap((one) => stepsOf(now, one));
       try {
-        steps.reduce((now, action) => previewAction({ document: now, action }), document);
+        now = steps.reduce((doc, action) => previewAction({ document: doc, action }), now);
       } catch {
         return { ...change, ticked: false, blocked: true, why: "Its Layer is locked here." };
       }
@@ -112,14 +126,22 @@ export class WalkMarks {
   /** What to keep of them for the next time, from the job as the import leaves it. `added` has the ids of the Shapes it put on. */
   record(document: PlotDocument, added: ReadonlySet<string>): Readonly<Record<string, MarkSent>> {
     const sheets = new Map(allSheets(document).map((sheet) => [sheet.id, sheet]));
-    const had = new Set([...this.#changed.values()].flatMap(({ came }) => came));
+    const rows = new Map<string, Came[]>();
+    for (const { came } of this.#changed.values()) for (const one of came) rows.set(one.markId, [...rows.get(one.markId) ?? [], one]);
     const left = this.#cutAway.filter((one) => !this.#taken.has(one)).map((one): [string, MarkSent] => [one.markId, this.#was.get(one.markId)!]);
     return Object.fromEntries([...left, ...this.#came.flatMap((one): [string, MarkSent][] => {
       const was = this.#was.get(one.markId);
       if (was && (this.#older || was.sent === one.sent)) return [];
-      if (was && had.has(one) && !this.#taken.has(one)) return [[one.markId, { sent: one.sent, here: was.here }]];
+      const now = partPrints(one.shapes);
+      const refused = (rows.get(one.markId) ?? []).filter((row) => !this.#taken.has(row));
+      if (was && (refused.length || this.#mine.has(one.markId))) {
+        // A part left out though nobody changed it here comes with the walk's next change.
+        const later = (at: number): boolean => refused.some((row) => !this.#yours.has(row) && (row.parts?.has(PARTS[at]!) ?? true));
+        return [[one.markId, { sent: one.sent, here: was.here, ...(was.parts ? { parts: now.map((print, at) => (later(at) ? was.parts![at] ?? print : print)) } : {}) }]];
+      }
       const here = shapesOf(sheets.get(one.sheetId), one.id);
-      return [[one.markId, { sent: one.sent, here: was || one.shapes.some((shape) => added.has(shape.id)) ? herePrint(here) : "" }]];
+      const known = was !== undefined || one.shapes.some((shape) => added.has(shape.id));
+      return [[one.markId, { sent: one.sent, here: known ? herePrint(here) : "", ...(known ? { parts: now } : {}) }]];
     })]);
   }
 
@@ -134,8 +156,10 @@ export class WalkMarks {
   }
 }
 
-function stepsOf(document: PlotDocument, { sheetId, id, shapes }: Came): PlotAction[] {
+function stepsOf(document: PlotDocument, { sheetId, id, shapes, parts }: Came): PlotAction[] {
   const here = new Map(shapesOf(allSheets(document).find((sheet) => sheet.id === sheetId), id).map((shape) => [shape.id, shape]));
+  // What was changed here stays, and the job file still says so: `drawn` is the mark as the walk has it.
+  if (parts) return shapes.flatMap((shape): PlotAction[] => (here.has(shape.id) ? [{ type: "updateFieldMark", sheetId, shape: withParts(here.get(shape.id)!, shape, parts), drawn: shape }] : []));
   const extra = [...here.keys()].filter((one) => !shapes.some((shape) => shape.id === one));
   const more = shapes.filter((shape) => !here.has(shape.id));
   return [

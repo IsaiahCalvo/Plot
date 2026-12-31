@@ -54,6 +54,9 @@ describe("account menu (decision 9)", () => {
     expect(accountName({ email: "isaiah.calvo@example.com" } as never)).toBe("isaiah.calvo");
     expect(accountName({ email: "a@b.co", name: "a@b.co" } as never)).toBe("a");
     expect(accountInitials("Isaiah Calvo")).toBe("IC");
+    // A bracket is not a letter.
+    expect(accountInitials("QA Test (agents)")).toBe("QA");
+    expect(accountInitials("QA (agents)")).toBe("QA");
     expect(tierLabel(null)).toBeTruthy();
     const html = accountMenuHtml({ email: "a@b.co", name: "Ada Byron" } as never, "abc1234");
     for (const words of ["Settings / Account", "Connected Storage", "Keyboard shortcuts", "Help &amp; support", "Sign out", "Plot 0.1.0", "Build abc1234"]) expect(html).toContain(words);

@@ -13,17 +13,19 @@ import { boldWidthIn, shapeTextHeightIn, SHAPE_TEXT_PAD_X_IN, SHAPE_TEXT_PT } fr
 import { locationOf, typicalOf } from "./set-schedules/table.ts";
 import { typicalName } from "./typical-checklist.ts";
 import { typicalCode, type Typical } from "./typicals.ts";
-import { boxTurnCorners, defaultHeads, type Shape } from "./shapes.ts";
+import { boxTurnCorners, defaultHeads, geomBox, type Shape } from "./shapes.ts";
 import { allSheets, drawingNumber, holdsDevices, type Sheet } from "./sheet.ts";
 import { paperToPlan, planToPaper, sheetViewports } from "./viewports.ts";
 import { underlayToViewport, viewportToUnderlay } from "./scale.ts";
 import { collectMedia, mediaWords, newMedia, walkPhoto, type WalkMedia } from "./walk-media.ts";
 import { withMarkFacts } from "./mark-facts.ts";
-import { cameAsMark, type FieldFacts, type FieldMarkTaken, factsTaken, isFieldPicture, markTaken, sameMarkDeletedHere, wholeMarkDeletedHere } from "./field-mark-memory.ts";
+import { cameAsMark, type FieldFacts, type FieldMarkTaken, factsTaken, isFieldPicture, markChangedHere, markTaken, sameMarkDeletedHere, wholeMarkDeletedHere } from "./field-mark-memory.ts";
+import { withFieldParts } from "./mark-parts.ts";
 import { inkInOnePiece, isErasedInk, type LookedMarkup, markKind, markLook, measureShapes, restyled, rewordedLook, turnedBox } from "./walk-mark-look.ts";
 import { blockForItem, categoryForLibrary, categoryChanges, categoryMatch, plainBlockOf, plainBlocks, plainName, typicalForItem, libraryWords, type CameAgain, type SuiteLibrary } from "./suite-category.ts";
 import { closetKeyOf, gearClosetName, modelClosetText, type WallFieldHost } from "./wall-fields/closets.ts";
 import { distinctWalkSuiteId, shownSpot, walkPageKey } from "./walk-page.ts";
+import { stickyShape } from "./walk-placed-marks.ts";
 import { walkMemory, type WalkSent } from "./walk-record.ts";
 
 /**
@@ -102,7 +104,8 @@ export type FieldSuggestion = { readonly n: number; readonly words: string; read
   | { readonly kind: "photos"; readonly deviceId: string; readonly attachments: readonly JobAttachment[] }
   /** `reading` is a measurement's number, drawn beside it. */
   | { readonly kind: "redline"; readonly sheetId: string; readonly shape: Shape; readonly reading?: Shape }
-  | { readonly kind: "redline-update"; readonly sheetId: string; readonly shape: Shape; readonly reading?: Shape }
+  /** `drawn`: the mark as the field has it, when the designer changed another part of it. */
+  | { readonly kind: "redline-update"; readonly sheetId: string; readonly shape: Shape; readonly drawn?: Shape; readonly reading?: Shape }
   | { readonly kind: "redline-remove"; readonly sheetId: string; readonly shapeId: string }
   | { readonly kind: "ambiguous"; readonly pickKey: string; readonly suiteId: string; readonly candidates: readonly FieldCandidate[] }
 );
@@ -744,7 +747,10 @@ export function fieldSuggestions(
     if (mark?.kind !== "markup") continue;
     const print = clean((mark as LookedMarkup).print);
     let words: { readonly id: string; readonly facts: FieldFacts; readonly said: string } | undefined;
-    const offer = (one: Unnumbered) => {
+    const offer = (whole: Unnumbered) => {
+      const parts = whole.kind === "redline-update" && existing && !existing.sticky && !note && sheet ? changedParts(sheet, existing, mark as LookedMarkup) : undefined;
+      // What the designer changed stays, and the job file still says so: `drawn` is the mark as the field has it.
+      const one = parts && whole.kind === "redline-update" ? { ...whole, shape: withFieldParts(existing!, whole.shape, parts), ...(markChangedHere(sheet!, existing!) ? { drawn: whole.shape } : {}) } : whole;
       const named = print && sentAt ? { ...one, markTaken: { said: print, at: sentAt } } : one;
       if (named.kind === "redline") return push(sentAt ? { ...named, factsAt: sentAt } : named);
       if (named.kind !== "redline-update" || words?.id !== named.shape.id) return push(named);
@@ -766,7 +772,8 @@ export function fieldSuggestions(
     const key = JSON.stringify([sheet?.id, id]);
     // A box drawn at an angle keeps its corners as a Polygon.
     const plain = !existing || existing.geom.kind === "polyline" || (mark as LookedMarkup).rotationDeg ? { ...mark, shape: markKind(mark as LookedMarkup) } : mark;
-    const shape = where && page ? markupShape(where.sheet, page, plain, id, where.toPlan) : null;
+    const note = where ? stickyShape({ id, layerId: LAYER_FIELD_MARKS }, mark as LookedMarkup, where.toPlan) : null;
+    const shape = note ?? (where && page ? markupShape(where.sheet, page, plain, id, where.toPlan) : null);
     const presentKey = JSON.stringify([clean(mark.pageId), clean(mark.id)]);
     presentMarks.add(presentKey);
     // A Hyperlink never comes back from Survey as a red line, so a file says nothing new about one.
@@ -780,6 +787,13 @@ export function fieldSuggestions(
     if (!sheet || !shape) { notes.push(`A ${mark.shape ?? "mark"} on ${pageName(page, clean(mark.pageId)) || "no page"} can't be drawn in Plot, so it is left out.`); continue; }
     if (seenMarks.has(key)) continue;
     seenMarks.add(key);
+    if (existing && (note || existing.sticky)) {
+      // A sticky note's words are the mark itself. One an older Survey sent came here as a plain square, with no words.
+      if (!note || pkg.sourceApp !== "survey" || (existing.sticky && nothingNew(sheet, existing, mark as LookedMarkup))) continue;
+      const said = noteNews(existing, note, inPerPt(where!), changedParts(sheet, existing, mark as LookedMarkup));
+      if (said) offer({ kind: "redline-update", sheetId: sheet.id, shape: said.shape, ...(markChangedHere(sheet, existing) ? { drawn: { ...existing, ...note } } : {}), sheet: drawingNumber(sheet.id), words: `Edit note on ${drawingNumber(sheet.id)}: ${said.words}` });
+      continue;
+    }
     if (existing) {
       ask(sheet, existing, "red line");
       if (pkg.sourceApp !== "survey" || !clean(mark.id) || nothingNew(sheet, existing, mark as LookedMarkup)) continue;
@@ -856,14 +870,14 @@ export function fieldSuggestions(
       continue;
     }
     const who = clean(mark.author);
-    const [drawn, reading] = measureShapes(fieldLook(shape, mark, where), mark as LookedMarkup, inPerPt(where)) as [Shape, Shape?];
+    const [drawn, reading] = note ? [note, undefined] : measureShapes(fieldLook(shape, mark, where), mark as LookedMarkup, inPerPt(where)) as [Shape, Shape?];
     // The designer took it and deleted it since: the field says nothing new.
     if (sameMarkDeletedHere(sheet, drawn)) continue;
     // The walk's own mark goes by the id the walk gave it.
     const { untouched, undone, walkMarkId } = mark as LookedMarkup;
     if ((untouched || undone) && wholeMarkDeletedHere(sheet, clean(walkMarkId) ? `field-mark-${clean(walkMarkId)}` : id)) continue;
     const said = clean(mark.text) || (drawn.geom.kind === "dimension" || reading ? clean((mark as LookedMarkup).reading) : "");
-    offer({ kind: "redline", sheetId: sheet.id, shape: drawn, ...(reading ? { reading } : {}), sheet: drawingNumber(sheet.id), words: `Red line on ${drawingNumber(sheet.id)}: ${mark.shape}${said ? ` "${said}"` : ""}${who ? ` by ${who}` : ""}` });
+    offer({ kind: "redline", sheetId: sheet.id, shape: drawn, ...(reading ? { reading } : {}), sheet: drawingNumber(sheet.id), words: `${note ? "Note" : "Red line"} on ${drawingNumber(sheet.id)}${note ? "" : `: ${mark.shape}`}${said ? ` "${said}"` : ""}${who ? ` by ${who}` : ""}` });
   }
   for (const one of reworded.values()) push(one);
   if (pkg.sourceApp === "survey" && pkg.job?.suiteJobId === document.project.id && Array.isArray(pkg.annotations) && Array.isArray(pkg.inspectedMarkups)) {
@@ -877,7 +891,8 @@ export function fieldSuggestions(
       const key = JSON.stringify([sheet.id, id]);
       if (seenMarks.has(key)) continue;
       seenMarks.add(key);
-      const what = sheet.shapes.some((shape) => shape.id === id && isFieldPicture(sheet, shape)) ? "picture" : "red line";
+      const gone = sheet.shapes.find((shape) => shape.id === id)!;
+      const what = isFieldPicture(sheet, gone) ? "picture" : gone.sticky ? "note" : "red line";
       push({ kind: "redline-remove", sheetId: sheet.id, shapeId: id, sheet: drawingNumber(sheet.id), words: `Delete ${what} on ${drawingNumber(sheet.id)}` });
     }
   }
@@ -892,6 +907,27 @@ function nothingNew(sheet: Sheet, shape: Shape, mark: LookedMarkup): boolean {
   if (mark.untouched) return true;
   const take = mark.takenSeen === undefined ? undefined : markTaken(sheet, shape.id);
   return take && take.at !== mark.takenSeen ? take.said === mark.print : Boolean(mark.undone);
+}
+
+/** A sticky note with what the field changed of it, and how to say it. Null when it looks and reads the same. */
+function noteNews(here: Shape, came: Shape, inPerPt: number, changed: readonly string[] | undefined): { readonly shape: Shape; readonly words: string } | null {
+  const may = (part: string): boolean => !changed || !here.sticky || changed.includes(part);
+  const [was, now] = [geomBox(here.geom), geomBox(came.geom)];
+  const paper = (one: Shape): string => (one.fill?.kind === "solid" ? one.fill.color.toLowerCase() : "");
+  const moved = may("spot") && Math.hypot(was.xIn - now.xIn, was.yIn - now.yIn) + Math.hypot(was.widthIn - now.widthIn, was.heightIn - now.heightIn) > 2 * inPerPt;
+  const painted = may("look") && (!here.sticky || paper(here) !== paper(came));
+  const reworded = may("words") && (here.note ?? "") !== (came.note ?? "");
+  const words = [reworded ? (came.note ? `now “${came.note}”` : "its words go") : "", painted && here.sticky ? "new color" : "", moved ? "moved" : ""].filter(Boolean).join(", ");
+  if (!words) return null;
+  const { note: _note, sticky: _sticky, ...rest } = here;
+  const note = reworded ? came.note : here.note;
+  return { words, shape: { ...rest, sticky: true, ...(moved ? { geom: came.geom } : {}), ...(painted ? { stroke: came.stroke, ...(came.fill ? { fill: came.fill } : {}) } : {}), ...(note ? { note } : {}) } };
+}
+
+/** Which parts the field changed. When a look was taken here since that job, the field may have put one back, so the whole mark counts. */
+function changedParts(sheet: Sheet, shape: Shape, mark: LookedMarkup): readonly string[] | undefined {
+  const take = markTaken(sheet, shape.id);
+  return Array.isArray(mark.changedParts) && mark.changedParts.length && !(take && take.at !== mark.takenSeen) ? mark.changedParts : undefined;
 }
 
 /** What the field wrote about a mark that is here: its new Note or Subject, and how to say it. Null when there is nothing new. */
@@ -1195,7 +1231,7 @@ export function acceptActions(document: PlotDocument, accepted: readonly FieldSu
     } else if (s.kind === "photos") {
       fieldEdits.push({ type: "keepJobItemData", key: s.deviceId, ...withMedia(s.attachments) });
     } else if (s.kind === "redline-update") {
-      for (const shape of s.reading ? [s.shape, s.reading] : [s.shape]) fieldEdits.push({ type: "updateFieldMark", sheetId: s.sheetId, shape, ...(s.factsAt && shape === s.shape ? { factsAt: s.factsAt } : {}), ...(s.markTaken ? { taken: { [shape.id]: s.markTaken } } : {}) });
+      for (const shape of s.reading ? [s.shape, s.reading] : [s.shape]) fieldEdits.push({ type: "updateFieldMark", sheetId: s.sheetId, shape, ...(s.drawn && shape === s.shape ? { drawn: s.drawn } : {}), ...(s.factsAt && shape === s.shape ? { factsAt: s.factsAt } : {}), ...(s.markTaken ? { taken: { [shape.id]: s.markTaken } } : {}) });
     } else if (s.kind === "redline-remove") {
       fieldEdits.push({ type: "deleteShapes", sheetId: s.sheetId, shapeIds: [s.shapeId], byField: true });
     } else {
