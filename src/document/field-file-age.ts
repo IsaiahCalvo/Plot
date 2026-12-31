@@ -12,7 +12,7 @@ export type FieldFileAge = {
   /** Why some changes have no tick; blank when none of them is older. */
   readonly words: string;
   readonly older: (suggestion: FieldSuggestion) => boolean;
-  /** What to add when changes are taken, so the job knows this file came. */
+  /** What to add when changes are taken, so the job knows this file came. It goes first: a deleted Device can take its Sheet along. */
   readonly actions: readonly PlotAction[];
 };
 

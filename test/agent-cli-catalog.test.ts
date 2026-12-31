@@ -175,6 +175,7 @@ const ALL = [
   "purgeUnused",
   // A walk's Wing, Location and source page, set on its Sheets and Devices (KAL-616): plot job import-kvjob.
   "setSuiteFields",
+  "restoreDevice",
   // What the walk sent, kept so the next send can tell what changed (KAL-1005): plot job import-kvjob.
   "keepWalk",
   "takeCategory",

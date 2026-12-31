@@ -1931,7 +1931,7 @@ function parseDevicePatch(value: unknown): DevicePatch {
   };
 }
 
-function parseDevice(value: unknown): Device {
+export function parseDevice(value: unknown): Device {
   if (!isRecord(value)) {
     throw new Error("A Block is damaged.");
   }

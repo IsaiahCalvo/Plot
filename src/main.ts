@@ -9121,7 +9121,7 @@ async function acceptFieldChanges(picked: readonly FieldSuggestion[], pkg: Field
   if (!state.document || blocksEdits()) return;
   try {
     const label = `Accept ${picked.length} field ${picked.length === 1 ? "change" : "changes"}`;
-    state.document = applyBatchWithHistory({ history, document: state.document, actions: [...acceptActions(state.document, picked), ...fieldFileAge(state.document, pkg, picked).actions], label });
+    state.document = applyBatchWithHistory({ history, document: state.document, actions: [...fieldFileAge(state.document, pkg, picked).actions, ...acceptActions(state.document, picked)], label });
     // Show what changed: the first Sheet a taken change lands on.
     const sheetOf = (s: FieldSuggestion): string | undefined => {
       if ("sheetId" in s) return s.sheetId;

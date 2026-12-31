@@ -1,6 +1,7 @@
 import { strFromU8 } from "fflate";
 import { ArchiveLimitError, unzipJobFile } from "./safe-unzip.ts";
 import { deviceField, deviceSuiteId, parseChecklistAnswers, type Block, type Category, type ChecklistAnswer, type Device, type FieldEvidence, type FieldTaken, type JobAttachment } from "./device.ts";
+import { fieldRemovedDevice } from "./field-removed.ts";
 import { itemText, markupGeometry, pageFraction, paperFromFraction } from "./kvjob.ts";
 import { floorAreaAt } from "./floor-areas.ts";
 import { floorLabel, sheetFloorLabel } from "./floor-label.ts";
@@ -60,7 +61,8 @@ const closetNamed = (document: PlotDocument, words: string): boolean =>
 
 type InItem = IncomingFieldEvidence & { /** One of several Devices with its shared id. */ readonly copy?: boolean; readonly source?: { readonly app?: string; readonly nativeId?: string }; readonly suiteId?: string; readonly tag?: string; readonly pageId?: string; readonly position?: Fraction; /** Null when the field cleared it. */ readonly location?: string | null; readonly building?: string; /** Null when the field cleared it. */ readonly wing?: string | null; readonly floor?: string | number; readonly mediaIds?: readonly string[]; readonly library?: SuiteLibrary;
   /** When each word was last taken here, as far as the job in Survey knew. An older Survey leaves it out. */ readonly takenSeen?: { readonly [K in keyof FieldTaken]?: string };
-  /** What the field changed, told, and then put back, all since the last job came to it. */ readonly undone?: readonly string[] };
+  /** What the field changed, told, and then put back, all since the last job came to it. */ readonly undone?: readonly string[];
+  /** The field deleted it, told, and has it again. */ readonly back?: boolean };
 export type FieldPackage = { readonly format?: string; readonly sourceApp?: string; /** When the file was made. */ readonly exportedAt?: string; readonly pages?: readonly InPage[]; readonly items?: readonly InItem[]; readonly annotations?: readonly unknown[];
   readonly job?: { readonly suiteJobId?: string; readonly name?: string; readonly source?: { readonly app?: string } };
   /** Survey must list only the original marks it successfully hydrated and inspected. */
@@ -95,7 +97,8 @@ export type FieldSuggestion = { readonly n: number; readonly words: string; read
   | { readonly kind: "block"; readonly deviceId: string; readonly blockId: string; readonly typicalId?: string; readonly walkCategory?: string; readonly mine?: boolean }
   | { readonly kind: "wing"; readonly deviceId: string; readonly newWing: string }
   | { readonly kind: "remove"; readonly deviceId: string }
-  | { readonly kind: "new"; readonly sheetId: string; readonly at: { xIn: number; yIn: number }; readonly blockId: string | null; readonly typicalId?: string; readonly newTag: string; readonly suiteId?: string; readonly location?: string; readonly wing?: string; readonly evidence?: FieldEvidence; readonly description?: string; readonly attachments?: readonly JobAttachment[] }
+  /** `bringBack`: the Device deleted here for the field that goes back as it was, by its id. */
+  | { readonly kind: "new"; readonly bringBack?: string; readonly sheetId: string; readonly at: { xIn: number; yIn: number }; readonly blockId: string | null; readonly typicalId?: string; readonly newTag: string; readonly suiteId?: string; readonly location?: string; readonly wing?: string; readonly evidence?: FieldEvidence; readonly description?: string; readonly attachments?: readonly JobAttachment[] }
   | { readonly kind: "photos"; readonly deviceId: string; readonly attachments: readonly JobAttachment[] }
   /** `reading` is a measurement's number, drawn beside it. */
   | { readonly kind: "redline"; readonly sheetId: string; readonly shape: Shape; readonly reading?: Shape }
@@ -362,7 +365,12 @@ export type IncomingFieldEvidence = Omit<FieldEvidence, "notes" | "description">
   readonly description?: string | null;
   readonly notes?: string | readonly (string | { readonly text?: string })[];
   /** What the field's note and answers were when Plot last sent them (Survey), so only what this person changed counts. */
-  readonly was?: { readonly notes?: string; readonly answers?: Readonly<Record<string, unknown>> };
+  readonly was?: {
+    readonly notes?: string;
+    readonly answers?: Readonly<Record<string, unknown>>;
+    /** The notes this crew's earlier files gave since that job, so one of theirs is known from another crew's. */
+    readonly toldNotes?: readonly string[];
+  };
 };
 
 /**
@@ -473,6 +481,22 @@ const foundWords = (tag: string, block: string | undefined, sheet: string, kind:
     : block ? `Add ${tag || "a Device"} (${block}) the field found on ${sheet}`
     : `The field found ${tag || "a Device"} (${kind || "no Category"}) on ${sheet}. No Block in this job matches it, so add it by hand`;
 
+/** The Devices deleted here for the field that it has again, by their ids. */
+function broughtBack(document: PlotDocument, items: readonly InItem[]): Map<string, Device> {
+  const out = new Map<string, Device>();
+  if (!document.fieldRemoved?.length) return out;
+  const here = new Set(document.devices.map(deviceSuiteId));
+  for (const item of items) {
+    if (!item.back) continue;
+    const ownId = item.source?.app === "plot" ? clean(item.source.nativeId) : "";
+    const suiteId = clean(item.suiteId);
+    const kept = document.fieldRemoved.filter((one) => (ownId ? one.id === ownId : deviceSuiteId(one) === suiteId && !here.has(suiteId)));
+    const device = kept.length === 1 ? fieldRemovedDevice(document, kept[0]!.id) : undefined;
+    if (device) out.set(device.id, device);
+  }
+  return out;
+}
+
 /**
  * What the field changed, as numbered suggestions. Nothing is written. `turns` is each Walkthru page's /Rotate by
  * page id (walkPageTurns), so a walk's spots read as its import placed them; a page left out is 0.
@@ -485,6 +509,9 @@ export function fieldSuggestions(
   /** A walk sent again (walk-resend.ts) also follows a Node taken to another page. */
   options: { readonly acrossPages?: boolean } = {},
 ): { suggestions: FieldSuggestion[]; notes: string[]; choices: FieldChoice[]; /** The notes on devices whose new Category no Block here matches. */ noBlock: string[]; renamed: ReturnType<typeof categoryChanges>["renamed"] } {
+  // The rest of the file is read as if these were back: what else the field changed on one is an offer of its own.
+  const backs = pkg.sourceApp === "survey" ? broughtBack(document, pkg.items ?? []) : new Map<string, Device>();
+  if (backs.size) document = { ...document, devices: [...document.devices, ...backs.values()] };
   const sheets = allSheets(document);
   const pages = new Map((pkg.pages ?? []).map((page) => [clean(page.pageId), page]));
   // Keep every Device that shares a suite id so a copied Page never hides the original (#669).
@@ -607,6 +634,13 @@ export function fieldSuggestions(
       }
     }
     if (!device) continue;
+    if (backs.delete(device.id) && device.placement.kind === "placed") {
+      const { sheetId, xIn, yIn } = device.placement;
+      push({
+        kind: "new", bringBack: device.id, sheetId, at: { xIn, yIn }, blockId: device.blockId, newTag: device.name, ...(suiteId ? { suiteId } : {}), tag: device.name, sheet: drawingNumber(sheetId),
+        words: `Bring back ${device.name} (${document.stencil.blocks.find((one) => one.id === device.blockId)!.name}) on ${drawingNumber(sheetId)}: the field has it again`,
+      });
+    }
     if (suiteId && !deviceOf.has(suiteId)) deviceOf.set(suiteId, device);
     came.push(...cameAgain(document, item, page, device, pkg.sourceApp, walkSent.get(suiteId)?.category));
     for (const id of item.mediaIds ?? []) deviceOfMedia.set(clean(id), device);
@@ -1076,6 +1110,17 @@ function takenSince(item: InItem, device: Device, key: keyof FieldTaken): FieldT
   return take && take.at !== item.takenSeen![key] ? take : undefined;
 }
 
+/**
+ * The note this crew's new one stands in for. That is the one taken from it since, alone or among another crew's
+ * lines. A note taken from another crew is none of theirs, so then it is what Plot sent.
+ */
+function noteBefore(was: NonNullable<InItem["was"]>, said: string, now: string, field: string): string | undefined {
+  const told = (was.toldNotes ?? []).map((text) => clean(text));
+  if (field === said || told.includes(said)) return said;
+  const lines = new Set(now.split("\n").map((line) => line.trim()));
+  return [...told].reverse().find((text) => text && text.split("\n").every((line) => lines.has(line.trim()))) ?? was.notes;
+}
+
 /** The field's words with what they were before it changed them: what was taken here since, else what Plot sent. */
 function evidenceSince(item: InItem, device: Device): InItem {
   if (!item.takenSeen) return item;
@@ -1084,7 +1129,7 @@ function evidenceSince(item: InItem, device: Device): InItem {
   return {
     ...rest,
     ...(description !== undefined && isNews(item, device, "description") ? { description } : {}),
-    ...(item.was && notes && "said" in notes ? { was: { ...item.was, notes: notes.said } } : {}),
+    ...(item.was && notes && "said" in notes ? { was: { ...item.was, notes: noteBefore(item.was, notes.said, clean(itemText(device).notes), evidenceNotes(item.notes)) } } : {}),
   };
 }
 
@@ -1095,12 +1140,17 @@ export function acceptActions(document: PlotDocument, accepted: readonly FieldSu
   const fieldEdits: PlotAction[] = [];
   const adds: PlotAction[] = [];
   const removes: PlotAction[] = [];
+  const backs: PlotAction[] = [];
+  // What else the field says of a Device it brought back waits when that Device is left out.
+  const here = new Set([...document.devices.map((one) => one.id), ...accepted.flatMap((s) => (s.kind === "new" && s.bringBack ? [s.bringBack] : []))]);
   const marks = new Map<string, Shape[]>();
   const marksTaken: Record<string, FieldMarkTaken> = {};
   let factsAt = "";
   for (const s of accepted) {
     if (s.kind === "ambiguous") {
       throw new Error(`${s.words}.`);
+    } else if ("deviceId" in s && !here.has(s.deviceId)) {
+      continue;
     } else if (s.kind === "move") {
       if (s.fromSheetId && s.at) {
         moves.push({ type: "moveDevicesToSheet", sheetId: s.sheetId, deviceIds: [s.deviceId], at: s.at });
@@ -1116,13 +1166,17 @@ export function acceptActions(document: PlotDocument, accepted: readonly FieldSu
     } else if (s.kind === "wing") {
       fieldEdits.push({ type: "setSuiteFields", deviceId: s.deviceId, wing: s.newWing });
     } else if (s.kind === "remove") {
-      removes.push({ type: "deleteDevice", deviceId: s.deviceId, mode: "gap" });
+      removes.push({ type: "deleteDevice", deviceId: s.deviceId, mode: "gap", byField: true });
     } else if (s.kind === "description") {
       fieldEdits.push(s.evidence
         ? { type: "keepJobItemData", key: s.deviceId, evidence: s.evidence, description: s.newDescription }
         : { type: "editScheduleField", deviceId: s.deviceId, field: "description", value: s.newDescription });
     } else if (s.kind === "new") {
       if (!s.blockId) throw new Error(`${s.words}.`);
+      if (s.bringBack) {
+        backs.push({ type: "restoreDevice", deviceId: s.bringBack });
+        continue;
+      }
       adds.push({
         type: "dropDevice",
         sheetId: s.sheetId,
@@ -1151,7 +1205,7 @@ export function acceptActions(document: PlotDocument, accepted: readonly FieldSu
     }
   }
   // Deletes go first: a Tag they free may be one the field gave another Device. The others keep their Tags.
-  const actions: PlotAction[] = [...removes, ...moves];
+  const actions: PlotAction[] = [...removes, ...backs, ...moves];
   if (tagChanges.length === 1) {
     actions.push({ type: "editScheduleField", deviceId: tagChanges[0]!.deviceId, field: "tag", value: tagChanges[0]!.value });
   } else if (tagChanges.length > 1) {
@@ -1160,7 +1214,7 @@ export function acceptActions(document: PlotDocument, accepted: readonly FieldSu
   }
   actions.push(...fieldEdits, ...adds);
   for (const s of accepted) {
-    if (!s.taken) continue;
+    if (!s.taken || ("deviceId" in s && !here.has(s.deviceId))) continue;
     if ("deviceId" in s) actions.push({ type: "setSuiteFields", deviceId: s.deviceId, fieldTaken: s.taken });
     else if (s.kind === "new" && s.suiteId) actions.push({ type: "setSuiteFields", suiteId: s.suiteId, fieldTaken: s.taken });
   }

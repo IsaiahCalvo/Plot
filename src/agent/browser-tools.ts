@@ -297,7 +297,7 @@ export function browserToolExecutor(host: BrowserHost) {
         const skipped = all ? picked.filter((item) => item.kind === "new" && !item.blockId) : [];
         const accepted = all ? picked.filter((item) => item.kind !== "ambiguous" && !skipped.includes(item)) : picked;
         return {
-          ...(await mutate(accepted.length ? [...acceptActions(doc, accepted), ...age.actions] : [], `Accept ${accepted.length} field changes`)),
+          ...(await mutate(accepted.length ? [...age.actions, ...acceptActions(doc, accepted)] : [], `Accept ${accepted.length} field changes`)),
           from, accepted: summarize(accepted), skipped: summarize(skipped), notes, ...(age.words ? { warning: age.words } : {}),
         };
       }

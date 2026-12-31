@@ -722,6 +722,10 @@ export function nameTheStep(label: string, action: PlotAction, before: PlotDocum
     const device = before.devices.find((item) => item.id === action.deviceId);
     return device ? `Delete ${device.name}` : label;
   }
+  if (action.type === "restoreDevice") {
+    const device = before.fieldRemoved?.find((item) => item.id === action.deviceId);
+    return device ? `Bring back ${device.name}` : label;
+  }
   if (action.type === "setHomeCloset") {
     const names = before.devices.filter((item) => action.deviceIds.includes(item.id)).map((item) => item.name);
     const closet = action.closetId ? (before.closets ?? []).find((item) => item.id === action.closetId)?.name : null;

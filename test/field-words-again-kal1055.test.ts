@@ -23,7 +23,7 @@ describe("what the field said before, read against what was taken here since", a
 
   it("offers the old words again when the field put them back", () => {
     expect([device(taken).name, device(taken).wing, device(taken).description]).toEqual(["CREW", "East", "Crew note"]);
-    const back = file(taken, { tag: "C-1", location: null, wing: null, was: { notes: "", answers: {} }, undone: ["tag", "location", "wing", "notes"] }, "2026-12-30T13:00:00.000Z");
+    const back = file(taken, { tag: "C-1", location: null, wing: null, was: { notes: "", answers: {}, toldNotes: ["Crew note"] }, undone: ["tag", "location", "wing", "notes"] }, "2026-12-30T13:00:00.000Z");
     expect(words(taken, back)).toHaveLength(4);
     const now = take(taken, back);
     expect([device(now).name, device(now).wing ?? "", device(now).description ?? "", locationOf(device(now))]).toEqual(["C-1", "", "", ""]);
@@ -46,7 +46,43 @@ describe("what the field said before, read against what was taken here since", a
   });
 
   it("puts the field's next note in place of the one taken, not under it", () => {
-    const next = file(taken, { notes: "Crew note, lower", was: { notes: "", answers: {} } }, "2026-12-30T13:00:00.000Z");
+    const next = file(taken, { notes: "Crew note, lower", was: { notes: "", answers: {}, toldNotes: ["Crew note"] } }, "2026-12-30T13:00:00.000Z");
     expect(device(take(taken, next)).description).toBe("Crew note, lower");
+  });
+
+  it("keeps both notes when two crews hold the same job, and changes only the crew's own", () => {
+    const other = file(taken, { notes: "Second crew", was: { notes: "", answers: {} } }, "2026-12-30T13:00:00.000Z");
+    const both = take(taken, other);
+    expect(device(both).description?.split("\n").sort()).toEqual(["Crew note", "Second crew"]);
+    const again = (notes: string) => file(both, { notes, was: { notes: "", answers: {}, toldNotes: ["Crew note"] } }, "2026-12-30T14:00:00.000Z");
+    expect(words(both, again("Crew note"))).toEqual([]);
+    expect(device(take(both, again("Crew note, lower"))).description?.split("\n").sort()).toEqual(["Crew note, lower", "Second crew"]);
+  });
+
+  it("puts back a device the field deleted and has again, with everything Plot knew of it", () => {
+    const own = parsePlot(serializePlot(applyActionsInOneSync(start, [{ type: "editScheduleField", deviceId: device(start).id, field: "cableLength", value: "120" }, { type: "setDeviceRotation", deviceIds: [device(start).id], rotationDeg: 90 }])));
+    const suiteId = deviceSuiteId(device(own));
+    const gone = { ...file(own, {}, "2026-12-30T12:00:00.000Z"), items: [], removed: [{ suiteId, tag: "C-1", pageId: "B01", nativeId: device(own).id }] } as unknown as FieldPackage;
+    const without = take(own, gone);
+    expect(without.devices).toEqual([]);
+    const again = file(own, { suiteId, back: true, tag: "C-1", position: { x: 0.2, y: 0.3 }, location: "Crew room", undone: ["spot", "tag", "wing", "notes"] }, "2026-12-30T13:00:00.000Z");
+    expect(words(own, again)).toHaveLength(1);
+    const offers = fieldSuggestions(without, again).suggestions;
+    expect(offers.map((one) => one.words)).toEqual([expect.stringMatching(/^Bring back C-1 \(.+\) on B01: the field has it again$/), expect.stringContaining('to "Crew room"')]);
+    const back = take(without, again);
+    const { tagKept: _kept, fieldTaken: _taken, fields, ...was } = device(own);
+    const { tagKept: _keptNow, fieldTaken: _takenNow, fields: fieldsNow, ...is } = device(back);
+    expect(is).toEqual(was);
+    expect(fieldsNow).toEqual({ ...fields, location: "Crew room" });
+    expect(back.fieldRemoved).toBeUndefined();
+    expect(words(back, again)).toEqual([]);
+    // The room alone, with the device left out, changes nothing.
+    expect(acceptActions(without, offers.slice(1))).toEqual([]);
+    // Another device has its Tag by now.
+    const { sheetId, xIn, yIn } = device(own).placement as { sheetId: string; xIn: number; yIn: number };
+    const other = applyAction({ document: without, action: { type: "dropDevice", sheetId, blockId: device(own).blockId, xIn: xIn + 1, yIn, tag: "C-1" } });
+    const both = take(other, again);
+    expect(new Set(both.devices.map((one) => one.name)).size).toBe(2);
+    expect(both.devices.some((one) => one.id === device(own).id)).toBe(true);
   });
 });

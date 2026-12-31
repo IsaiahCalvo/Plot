@@ -344,7 +344,8 @@ function linkOut(shape: Shape, pageOf: (sheetId: string) => { readonly pageId: s
 /** The Note and Subject taken here from the field, so Survey knows that what the designer wrote after is newer. */
 function factsOut(sheet: Sheet, shape: Shape): { readonly factsTaken?: FieldFacts } {
   const facts = factsTaken(sheet, shape.id);
-  return facts?.at ? { factsTaken: facts } : {};
+  // A mark with no words, then and now, has nothing to tell.
+  return facts?.at && (facts.note || facts.subject || shape.note || shape.subject) ? { factsTaken: facts } : {};
 }
 
 /** A picture the field placed, as it came: its four corners from the top left round, and its bytes (KAL-1055). */

@@ -1,4 +1,5 @@
 import { parseActivity, type ActivityEvent } from "./activity.ts";
+import { fieldRemovedDevice, parseFieldRemoved } from "./field-removed.ts";
 import { ALLOWANCE_KEYS, ALLOWANCE_LIMITS, checkAllowance, parseCableAllowances, withAllowance, type CableAllowanceKey, type CableAllowances } from "./cable-allowances.ts";
 import { watchFields, withKeptFields, type KeptFields } from "./kept-fields.ts";
 import { lineUpField, type PlanLineUp } from "./plan-line-up.ts";
@@ -663,6 +664,8 @@ export type PlotDocument = {
   readonly lockedSources?: LockedSources;
   /** What each walk from Walkthru last sent this job (walk-record.ts). Absent: no walk has come in. */
   readonly walks?: readonly WalkRecord[];
+  /** Devices deleted here because the field deleted them, whole, so one the field brings back is as it was (field-removed.ts). */
+  readonly fieldRemoved?: readonly Device[];
   /** Fields a newer Plot wrote, set aside until this job is saved (kept-fields.ts). */
   readonly keptFields?: KeptFields;
   /**
@@ -871,7 +874,10 @@ export type PlotAction =
   | { readonly type: "createUnplacedDevice"; readonly blockId: string; readonly buildingFloor?: number; readonly ownTypical?: boolean }
   /** Take placed Devices off their plans and back to the Schedule: a spot the owner designates later (Daybright gap 4). */
   | { readonly type: "unplaceDevices"; readonly deviceIds: readonly string[] }
-  | { readonly type: "deleteDevice"; readonly deviceId: string; readonly mode?: DeviceDeleteMode }
+  /** `byField`: the field deleted it, so the job keeps it for when the field brings it back. */
+  | { readonly type: "deleteDevice"; readonly deviceId: string; readonly mode?: DeviceDeleteMode; readonly byField?: boolean }
+  /** Puts back a Device that was deleted for the field (`fieldRemoved`). */
+  | { readonly type: "restoreDevice"; readonly deviceId: string }
   | { readonly type: "addNotes"; readonly sheetId: string; readonly at?: { readonly xIn: number; readonly yIn: number; readonly widthIn: number; readonly heightIn: number } }
   | { readonly type: "placeSheetTable"; readonly sheetId: string; readonly kind: OpenScheduleKind }
   | { readonly type: "moveSheetTable"; readonly sheetId: string; readonly xIn: number; readonly yIn: number; readonly widthIn?: number; readonly heightIn?: number }
@@ -2405,10 +2411,28 @@ function createUnplacedDeviceActionOn(input: {
   return withDevices(input.document, devices, input.now);
 }
 
+/** A Device deleted for the field, put back as it was. Its Tag may be another Device's by now: then it takes the next one free. */
+function restoreDeviceOn(document: PlotDocument, deviceId: string, now?: Date): PlotDocument {
+  const kept = fieldRemovedDevice(document, deviceId);
+  if (!kept || kept.placement.kind !== "placed") throw new PlotDocumentError("This job doesn't hold that Block any more");
+  const taken = document.devices.some((one) => one.name.trim().toLowerCase() === kept.name.trim().toLowerCase());
+  let back = kept;
+  if (taken) {
+    const { sheetId, xIn, yIn } = kept.placement;
+    const dropped = applyAction({ document, action: { type: "dropDevice", sheetId, blockId: kept.blockId, xIn, yIn }, now });
+    const fresh = dropped.devices.find((one) => !document.devices.some((was) => was.id === one.id))!;
+    back = { ...kept, name: fresh.name, sequence: fresh.sequence, seriesId: fresh.seriesId };
+  }
+  const { fieldRemoved, ...rest } = withDevices(document, [...document.devices, back], now);
+  const left = (fieldRemoved ?? []).filter((one) => one.id !== deviceId);
+  return left.length ? { ...rest, fieldRemoved: left } : rest;
+}
+
 function deleteDeviceActionOn(input: {
   document: PlotDocument;
   deviceId: string;
   mode?: DeviceDeleteMode;
+  byField?: boolean;
   now?: Date;
 }): PlotDocument {
   const mode = input.mode ?? input.document.deviceDeleteMode;
@@ -2444,7 +2468,8 @@ function deleteDeviceActionOn(input: {
   const tied = equipmentOf(input.document).filter((item) => item.deviceId === input.deviceId && !item.closetId);
   const cleared = tied.reduce<PlotDocument>((doc, item) => ({ ...doc, ...applyLinkAction(doc, { type: "deleteEquipment", equipmentId: item.id }) }), input.document);
   const done = withDevices(cleared, result.devices, input.now, { deviceDeleteMode: result.mode });
-  return counters === input.document.tagCounters ? done : { ...done, tagCounters: counters };
+  const kept = input.byField && current ? { ...done, fieldRemoved: [...(done.fieldRemoved ?? []).filter((one) => one.id !== current.id), current] } : done;
+  return counters === input.document.tagCounters ? kept : { ...kept, tagCounters: counters };
 }
 
 function trimApertureIn(zoom?: number): number {
@@ -3739,8 +3764,11 @@ function applyActionCore(input: {
         document,
         deviceId: action.deviceId,
         mode: action.mode,
+        byField: action.byField,
         now: input.now,
       });
+    case "restoreDevice":
+      return restoreDeviceOn(document, action.deviceId, input.now);
     case "setNorthArrow":
       return setNorthArrowOn(document, action.sheetId, action.deg, action.hidden, action.corner, action.shift, input.now, action.unknown, action.onPlan);
     case "placeClosetSpot":
@@ -5682,8 +5710,9 @@ export function parsePlotValue(input: unknown, asLockCopy = false, pages: "work-
   const laidOut = withLockedSources(onLayout ? { ...parsed, layout: "11x17" as const } : onto11x17Layout(parsed), raw.lockedSources);
   const viewed = laidOut.viewportViews ? setViewportViewsOn(laidOut, laidOut.viewportViews) : laidOut;
   const walks = parseWalks(raw.walks, allSheets(parsed), parsed.devices);
+  const fieldRemoved = parseFieldRemoved(raw.fieldRemoved);
   const keptFields = watched.kept();
-  return pruneDocument({ ...viewed, lastOpenSheetId, selection: pruneSelection(incoming, selectedSheet), ...(walks ? { walks } : {}), ...(keptFields ? { keptFields } : {}) });
+  return pruneDocument({ ...viewed, lastOpenSheetId, selection: pruneSelection(incoming, selectedSheet), ...(walks ? { walks } : {}), ...(fieldRemoved ? { fieldRemoved } : {}), ...(keptFields ? { keptFields } : {}) });
 }
 
 /**
