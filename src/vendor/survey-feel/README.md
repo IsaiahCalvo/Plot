@@ -33,6 +33,11 @@ with Plot's own old key, `plot.suite.auth`.
 Voe page, accounts.kalvoe.com, and builds its address and the way back
 (KAL-1057). `openSignIn` in `src/suite/suite-main.ts` uses it.
 
+`secondStep.js` (Survey's `src/utils/`) says whether a saved sign-in still waits for the
+code from the authenticator app: until then nobody is signed in (KAL-1086).
+`src/suite/suite-account.ts` asks it. `passkeyHandOver.js` brings a passkey sign-in from
+accounts.kalvoe.com back to the desktop app, locked. `src/suite/passkey.ts` uses it.
+
 `railFootFlip.js` (Survey's `src/sidebar/`) moves the left rail's foot to its
 place under an open panel and back. `src/shell/rail-foot.ts` runs it.
 

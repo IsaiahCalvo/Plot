@@ -8,8 +8,8 @@
     "src/utils/userColors.js": "8ffe31b58b1d3addebbedfc9bdc0b10b4cde46790ddcfdb84263c0805676f1f6",
     "src/utils/failureWords.js": "634bf15ee7a667824cc610a2622254fa025769bbedfed06bfc691127c74c8aaa",
     "src/home/accountName.js": "be4ac479442a804dd46285ce2a6a4b8dde60889bc71ff4e4e433b706b89347de",
-    "src/utils/kalvoeSharedAuthStorage.js": "d6a1d7c776ce458da2c5d18cbddd53175d59c27e45f4fe4f979efd0d01e30c85",
-    "src/utils/kalvoeAccounts.js": "e62f5d05a2a8c70bfa95906a3eb5d24744e7e663218ea6962ae81d47754905ce",
+    "src/utils/kalvoeSharedAuthStorage.js": "dde839747f70e7940bac064219be0e8dee65850460e71db10f5bbdca7284b72c",
+    "src/utils/kalvoeAccounts.js": "20f291366b38c8247801979cfdbcb0bc7efd79ecdc74940dc7cd3f6232a3f96f",
     "src/utils/focusRingSource.js": "8a848cc319b5167f08dcbcee4efc26553242e95aeaff0aeb25858f59c5dcd24b",
     "src/utils/eraserLook.js": "b4a5bc8a519615f03c3e16afee010abb6f69bae4129cd99ff53b2b2fd1d2c1e8",
     "src/utils/inkSmoothing.js": "fa9e2f839b867cdc66d96dcc186a4a13576ff59e5edd14a2cbf8a126c29bea97",
@@ -24,7 +24,7 @@
     "src/utils/calloutBend.js": "61197fc734b874cd21551f0381452cbfe3ba7d7229d2ca3314f2ce23b6b6910d",
     "src/components/TextAlignGrid.css": "7ddc0c4e660875eb94223ff7a5e07c9650f61448f0a4d41fcab6bfa74a246a4f",
     "src/styles/suite-tokens.css": "7833390a8a48e428349f260b31e741ef836ce4973ad67c5a4e6c55c22f502cbc",
-    "src/utils/suiteIcons.js": "db00f56cb6ab3f607bac7710cbf7e099d45f92e307fcae5bfd7ddfd130d0f425",
+    "src/utils/suiteIcons.js": "a2c3f23b9d47594a9049ad5c2952dea88cc621bd118d196d44361a797e942274",
     "src/utils/motion.js": "df468cff5e76991748b3fb691f5502477e3b2430a87cfdc405a31a3a79adf05f",
     "src/tabs/tabStripGlide.js": "e109ae6141cf5e07e9e030dc3c6d3d7f64a1429e1dd7bd96e24a8ccb5984651e",
     "src/sidebar/railFootFlip.js": "eee887a082444ad24063fbc7bbac68b6f16bf9da9fbeb3dd54aae8595f371ebf",
@@ -59,6 +59,8 @@
     "src/utils/areaToolGlyphs.js": "a3f0682486833f3dfdd0696656c4a0461888bcf87d657a56bffe6d30913b12b4",
     "src/mobile/tabSlide.js": "0e56f6cb584ce2460236c94696284e4e02176f89993dadd55dbd10cdc8c6998f",
     "src/utils/signInClock.js": "fac5d9380144242270c385b4315423fd5504c3af5a2c8f595168da939197e900",
-    "src/utils/keyboardLetters.js": "d39d7ec54c390a9de9b00345e9328779a3573bd970fc4120e3298b2a2d2e139d"
+    "src/utils/keyboardLetters.js": "d39d7ec54c390a9de9b00345e9328779a3573bd970fc4120e3298b2a2d2e139d",
+    "src/utils/secondStep.js": "9647aff7648fa7a5a015e289351b5ad9fb477f338d617b8c4d20b9e60aa0293a",
+    "src/utils/passkeyHandOver.js": "a595c03624b1074b2fce8cc43b75fbc4d88bc0598607617bfe625db7c355d455"
   }
 }
