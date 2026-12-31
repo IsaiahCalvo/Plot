@@ -70,7 +70,7 @@ export async function drags(bench, check) {
       await sleep(2500);
     }],
   ];
-  const wrong = { hand: [], lift: [], room: [], land: [], order: [], back: [] };
+  const wrong = { hand: [], lift: [], room: [], land: [], order: [], back: [], lost: [] };
   const errors = [];
   await Promise.all(lists.map(async ([name, sel, key, axis, grip, ready]) => {
     const w = await bench.window();
@@ -99,12 +99,19 @@ export async function drags(bench, check) {
       }, [...what, now[0], rests, { x: from.x + far.x, y: from.y + far.y }]);
       await page.evaluate(FILM, what);
       await sleep(40);
-      if (end === "drop") await page.mouse.up(); else { await page.keyboard.press("Escape"); }
+      if (end === "drop") await page.mouse.up();
+      else if (end === "lost") {
+        // A screenshot shortcut took the mouse: the next the page hears is a mouse with no button down, somewhere else.
+        const wire = await page.context().newCDPSession(page);
+        for (const x of [700, 720, 740]) await wire.send("Input.dispatchMouseEvent", { type: "mouseMoved", x, y: 420, button: "none", buttons: 0 });
+      } else { await page.keyboard.press("Escape"); }
       await sleep(700);
+      // Looked at before the test's own mouse lifts, or that lift would end the drag.
+      const early = end === "lost" ? { still: await page.evaluate(() => document.querySelectorAll(".sheet-drag-ghost, .is-drag-source, .is-lifted, [data-drag-lifted]").length), after: await page.evaluate(ORDER, what) } : null;
       if (end !== "drop") await page.mouse.up();
       await rest(page); await sleep(150);
       const film = await page.evaluate(() => { const f = globalThis.__film; globalThis.__film = null; return f; });
-      return { now, after: await page.evaluate(ORDER, what), held, jumped: jump(film) };
+      return { now, after: await page.evaluate(ORDER, what), held, early, jumped: jump(film) };
     };
     const out = await go("escape");
     if (/rgba\(.*, 0(\.\d+)?\)|transparent/.test(out.held.fill) || out.held.shade === "none" || out.held.faint < 1) wrong.lift.push(`${name}: fill ${out.held.fill}, shadow ${out.held.shade.slice(0, 40)}, opacity ${out.held.faint}`);
@@ -117,6 +124,9 @@ export async function drags(bench, check) {
     if (put.after.join() === put.now.join()) wrong.order.push(`${name}: nothing moved`);
     else if (put.after.join() !== want.join()) wrong.order.push(`${name}: ${put.after.slice(0, 4)} for ${want.slice(0, 4)}`);
     if (put.jumped) wrong.land.push(`${name}: ${put.jumped}`);
+    const lost = await go("lost");
+    const stay = [lost.now[1], lost.now[2], lost.now[0], ...lost.now.slice(3)];
+    if (lost.early.still || lost.early.after.join() !== stay.join()) wrong.lost.push(`${name}: ${lost.early.still ? "still held" : lost.early.after.slice(0, 4)}`);
     errors.push(...w.errors);
     await w.shut();
   }));
@@ -135,6 +145,7 @@ export async function drags(bench, check) {
   await check("Drags", "The rows it passes make room", () => share(n, wrong.room));
   await check("Drags", "It lands in the gap, with no jump", () => share(n, wrong.land));
   await check("Drags", "And the list keeps the new order", () => share(n, wrong.order));
+  await check("Drags", "A release the page never heard lets go where it was last held", () => share(n, wrong.lost));
   await check("Drags", "Escape glides it back where it was", () => share(n, wrong.back));
   await check("Drags", "Move up in a Layer's menu moves it up one row", () => share(1, now.indexOf(was[2]) === 1 ? [] : [`row 3 went to row ${now.indexOf(was[2]) + 1}`]));
   await check("Drags", "No error in the console", () => share(1, errors));
