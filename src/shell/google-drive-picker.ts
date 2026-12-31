@@ -82,14 +82,16 @@ function googleDialog(title: string, message: string): { dialog: HomeDialog; sta
  */
 async function ensureConnected(status: HTMLParagraphElement, dialog: HomeDialog): Promise<void> {
   if (linked()) return;
-  const tab = window.open("about:blank", "_blank");
-  if (!tab) {
+  // The desktop app opens Google in the person's own browser, so it needs no window.
+  const outside = Boolean(window.kalvoeDesktop?.drive);
+  const tab = outside ? null : window.open("about:blank", "_blank");
+  if (!tab && !outside) {
     // A linked account needs no tab, so ask before blaming the browser.
     if (linked() === null) learn(await googleConnected());
     if (linked()) return;
     throw new Error("Your browser stopped the Google sign-in tab. Allow pop-ups for Plot, then try again.");
   }
-  tab.opener = null;
+  if (tab) tab.opener = null;
   try {
     learn(await googleConnected());
     if (linked()) return;
@@ -97,7 +99,7 @@ async function ensureConnected(status: HTMLParagraphElement, dialog: HomeDialog)
     await connectGoogle(tab, { stopped: () => !dialog.isOpen() });
     learn(true);
   } finally {
-    tab.close();
+    tab?.close();
   }
 }
 
