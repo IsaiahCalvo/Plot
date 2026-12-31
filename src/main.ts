@@ -344,7 +344,8 @@ import { derivedRooms, setDerivedRooms, withDerivedLocations, withRoomsFilled } 
 import { installSheetStrip, syncSheetStrip } from "./shell/sheet-strip.ts";
 import { installDeviceKeys, keepDeviceFocus, syncDeviceTabStop } from "./sheet/device-keys.ts";
 import { blockArtSvg } from "./sheet/block-art.ts";
-import { SYMBOL, installKeyPlace, provideKeyPlace, syncKeyPlace } from "./sheet/key-place.ts";
+import { installKeyPlace, provideKeyPlace, syncKeyPlace } from "./sheet/key-place.ts";
+import { SYMBOL } from "./sheet/key-place-link.ts";
 import { placeSymbolByKey, symbolForKeys } from "./sheet/library-place.ts";
 import { importSummary, skippedColumnsLine, type ImportReport } from "./document/excel-import.ts";
 import { applyScheduleExcelOn, scheduleTitle, skippedScheduleColumns } from "./document/schedule.ts";

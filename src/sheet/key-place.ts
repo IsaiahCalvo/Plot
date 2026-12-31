@@ -2,6 +2,7 @@ import { isTextEntryTarget } from "../document/history.ts";
 import { viewportBoxInches, type Sheet } from "../document/sheet.ts";
 import { viewportInchesFromClient } from "./desk.ts";
 import { camera } from "../shell/contracts.ts";
+import { SYMBOL, keyPlace, type KeyPending } from "./key-place-link.ts";
 
 /**
  * Placing a Block with no mouse (critique 5, finding 6). In the Stencil the
@@ -12,14 +13,6 @@ import { camera } from "../shell/contracts.ts";
  * as it does for a click-armed Block. An arrow press arms the cursor too.
  * A Library symbol is placed the same way, from its card.
  */
-
-export type KeyPending = {
-  blockId: string;
-  art: string;
-  name: string;
-  /** A Library symbol shows at the size it lands, and turned as R left it. A Block shows its tile's symbol. */
-  shown?: { widthPx: number; heightPx: number; turn: string };
-};
 
 export type KeyPlaceHost = {
   /** `art` is the symbol as the tile and the mouse's ghost draw it, a Block made from a picture too. */
@@ -32,8 +25,6 @@ export type KeyPlaceHost = {
 /** What the arrows walk and Enter arms: a Block's tile, or a Library symbol's card. */
 const TILES = "[data-stencil] .tile[data-block-id], [data-stencil] .lib-card[data-symbol-id]";
 const tileId = (tile: HTMLElement): string => tile.dataset.blockId ?? `${SYMBOL}${tile.dataset.symbolId}`;
-/** A Library symbol's id among the Blocks' ids. */
-export const SYMBOL = "symbol:";
 
 let host: KeyPlaceHost | null = null;
 let cursor: { blockId: string; sheetId: string; xIn: number; yIn: number } | null = null;
@@ -41,11 +32,6 @@ let lastInput: "key" | "pointer" = "pointer";
 /** The tile the keys armed. They work the plan while the cursor stands, and go back to the tile on Esc. */
 let armedFrom: string | null = null;
 let stopped = false;
-
-/** Esc was pressed on what the keys armed, by a listener that may run before this one: the keys go back to its tile. */
-export function stopKeyPlace(): void {
-  stopped = true;
-}
 
 export function provideKeyPlace(next: KeyPlaceHost): void {
   host = next;
@@ -241,6 +227,9 @@ let installed = false;
 export function installKeyPlace(): void {
   if (installed || typeof window === "undefined") return;
   installed = true;
+  keyPlace.sync = syncKeyPlace;
+  // Esc on what the keys armed, from a listener that may run before the one here.
+  keyPlace.stop = () => (stopped = true);
   window.addEventListener("pointerdown", () => (lastInput = "pointer"), true);
   window.addEventListener("keydown", onTileKey, true);
   window.addEventListener("keydown", onKey, true);

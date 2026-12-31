@@ -14,7 +14,7 @@ import { applyLibraryFilter, libraryView } from "./library-panel.ts";
 import { symbolPreviewSvg } from "./symbol-svg.ts";
 import { isWallSymbol, openingFactFor, wallDropFor } from "./library-opening.ts";
 import { setFocusedOpening } from "./wall-focus.ts";
-import { SYMBOL, stopKeyPlace, syncKeyPlace, type KeyPending } from "./key-place.ts";
+import { SYMBOL, keyPlace, type KeyPending } from "./key-place-link.ts";
 import { DRAG_START_PX } from "./handle-kit.ts";
 
 /**
@@ -197,7 +197,7 @@ export function armSymbol(symbolId: string | null): void {
   if (!symbolId) {
     turn = 0;
     dropGhost();
-    syncKeyPlace();
+    keyPlace.sync();
     // The dock comes back in place of the placing bar.
     if (wasArmed) ctx?.onArmed("");
   } else {
@@ -206,7 +206,7 @@ export function armSymbol(symbolId: string | null): void {
     // At 1024 the Libraries panel lies over the plan: it gets out of the way, as it does for a Block (UI audit 37).
     closeOverlaidLeftPanel();
     // Before the words below paint the window: that paint keeps the keys where they are.
-    syncKeyPlace();
+    keyPlace.sync();
     const symbol = librarySymbol(symbolId);
     if (symbol) {
       // The Block's shape, "Click the plan…", so the status line says it and no toast repeats the placing bar.
@@ -321,7 +321,7 @@ function onArmedKey(event: KeyboardEvent): void {
   if (event.key === "Escape") {
     event.preventDefault();
     event.stopPropagation();
-    stopKeyPlace();
+    keyPlace.stop();
     armSymbol(null);
     applyLibraryFilter();
   } else if (event.key === "r" || event.key === "R") {
@@ -329,7 +329,7 @@ function onArmedKey(event: KeyboardEvent): void {
     event.stopPropagation();
     turn = (turn + (event.shiftKey ? 270 : 90)) % 360;
     ghost?.style.setProperty("--turn", ghostTurn());
-    syncKeyPlace();
+    keyPlace.sync();
   }
 }
 
