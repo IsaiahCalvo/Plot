@@ -7,6 +7,7 @@ import { nextColumnKey, nextTableId, type CustomCell } from "../document/tables/
 import { planCustomImport } from "../document/tables/custom-excel.ts";
 import { TableClashError, tableImportSummary } from "../document/tables/excel.ts";
 import { serializeModelTableTsv, serializeModelTableXlsx, tableFileName } from "../document/tables/index.ts";
+import { xlsxRowsUnfilled } from "../document/xlsx.ts";
 import { arg, ArgsError, bool, flag, need, type Args } from "./args.ts";
 import { AgentError, applySteps, openJob } from "./session.ts";
 import type { Command, Ctx } from "./command-types.ts";
@@ -180,7 +181,7 @@ function keepOf(args: Args): "keep-mine" | "take-excel" | undefined {
 async function tableImport(ctx: Ctx, args: Args) {
   const job = openJob(ctx.root, arg(args, 0, "the job: a job folder or Folder/File.plt"));
   const { table } = findCustomTable(job.document, arg(args, 1, "the table: its id, title or Sheet"));
-  const rows = await fileRows(path.resolve(need(args, "file", "the Excel file, like --file owner.xlsx (.xlsx, .csv or .tsv)")));
+  const rows = xlsxRowsUnfilled(await fileRows(path.resolve(need(args, "file", "the Excel file, like --file owner.xlsx (.xlsx, .csv or .tsv)"))));
   const kind = customKind(table.id);
   const copy = job.document.scheduleCopies.tables?.[kind];
   const keep = keepOf(args);

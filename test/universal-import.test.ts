@@ -197,8 +197,11 @@ describe("schedule import", () => {
     const sheet = utils.aoa_to_sheet([["Tag"]]);
     sheet["!ref"] = utils.encode_range({ s: { r: 0, c: 0 }, e: { r: MAX_TABULAR_ROWS + 1, c: 0 } });
     const book = utils.book_new(sheet, "Devices");
-    const bytes = new Uint8Array(write(book, { type: "array", bookType: "xlsx" }));
-    await expect(readTabularRows("oversize.xlsx", bytes)).rejects.toThrow(/50,000 data rows/);
+    const xlsx = () => new Uint8Array(write(book, { type: "array", bookType: "xlsx" }));
+    // A sheet that only says it is that long (formatted down) holds one row, and opens (KAL-1016).
+    expect(await readTabularRows("formatted.xlsx", xlsx())).toEqual([["Tag"]]);
+    sheet[`A${MAX_TABULAR_ROWS + 2}`] = { t: "s", v: "C1" };
+    await expect(readTabularRows("oversize.xlsx", xlsx())).rejects.toThrow(/50,000 data rows/);
   });
 
   it.each(["csv", "xls", "xlsx"] as const)("imports %s through the same plan into devices, tables and the BOM", async (type) => {

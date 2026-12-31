@@ -286,25 +286,68 @@ function cellText(cell: CellObject | undefined): string {
 
 type WorkbookRangeCheck = (rows: number, columns: number) => void;
 
+/**
+ * A sheet's rows as text, from its first used row. Read from the cells that hold something, not from the range the
+ * file names: a sheet formatted down to its last row names 17 billion cells, and reading each one never ended (KAL-1016).
+ */
 function rowsOf(utils: SheetJs["utils"], sheet: WorkSheet, checkRange?: WorkbookRangeCheck): string[][] {
   const ref = sheet["!ref"];
   if (!ref) {
     return [];
   }
-  const range = utils.decode_range(ref);
-  checkRange?.(range.e.r - range.s.r + 1, range.e.c + 1);
-  const rows: string[][] = [];
-  for (let r = range.s.r; r <= range.e.r; r += 1) {
-    const cells: string[] = [];
-    for (let c = 0; c <= range.e.c; c += 1) {
-      cells.push(cellText(sheet[utils.encode_cell({ r, c })] as CellObject | undefined));
-    }
-    while (cells.length > 0 && cells[cells.length - 1] === "") {
-      cells.pop();
-    }
-    rows.push(cells);
+  const top = utils.decode_range(ref).s.r;
+  const held: { r: number; c: number; text: string }[] = [];
+  let last = top - 1;
+  let widest = 0;
+  for (const key of Object.keys(sheet)) {
+    if (key.startsWith("!")) continue;
+    const text = cellText(sheet[key] as CellObject | undefined);
+    if (text === "") continue;
+    const { r, c } = utils.decode_cell(key);
+    if (r < top) continue;
+    held.push({ r, c, text });
+    last = Math.max(last, r);
+    widest = Math.max(widest, c + 1);
+  }
+  checkRange?.(last - top + 1, widest);
+  const rows: string[][] = Array.from({ length: last - top + 1 }, () => []);
+  for (const { r, c, text } of held) {
+    const cells = rows[r - top]!;
+    while (cells.length < c) cells.push("");
+    cells[c] = text;
   }
   return rows;
+}
+
+/** Columns a merged block is not copied down in: a Tag names one row, and a count or a price would be added up twice. */
+const ONE_PER_ROW = /^(tag|block name|device (id|tag|name)|item|id|no\.?|#)$|qty|quantit|count|cost|price|total/;
+
+/**
+ * A block merged down a column (one Location over three cameras) says its words for every row it covers, as it reads
+ * in Excel. The file keeps them on the first row only, and the rows below read as blank: a blank clears the cell.
+ */
+function mergedDown(rows: string[][], merges: readonly XlsxMerge[]): string[][] {
+  const down = merges.filter((merge) => merge.rows > 1 && merge.row > 0 && !ONE_PER_ROW.test(headingKey(rows[0]?.[merge.col] ?? "")) && rows[merge.row]?.[merge.col]);
+  if (down.length === 0) return rows;
+  const out = rows.map((row) => [...row]);
+  for (const merge of down) {
+    for (let r = merge.row + 1; r < Math.min(out.length, merge.row + merge.rows); r += 1) {
+      const cells = out[r]!;
+      // A row with nothing of its own stays blank: it is no row of the table.
+      if (cells.length === 0) continue;
+      while (cells.length < merge.col) cells.push("");
+      cells[merge.col] ||= rows[merge.row]![merge.col]!;
+    }
+  }
+  return out;
+}
+
+/** A sheet from its header row, with its merged blocks counted from there. */
+function tableOf(utils: SheetJs["utils"], sheet: WorkSheet | undefined, all: string[][]): { rows: string[][]; merges: XlsxMerge[] } {
+  const rows = fromHeader(all);
+  const top = (sheet?.["!ref"] ? utils.decode_range(sheet["!ref"]).s.r : 0) + (all.length - rows.length);
+  const merges = (sheet?.["!merges"] ?? []).map((range) => ({ row: range.s.r - top, col: range.s.c, rows: range.e.r - range.s.r + 1, cols: range.e.c - range.s.c + 1 })).filter((merge) => merge.row >= 0);
+  return { rows, merges };
 }
 
 /** A zip (`.xlsx`, `.ods`) or an old binary `.xls`; anything else is read as text. */
@@ -352,12 +395,10 @@ export function readXlsxSheetWith(sheetjs: SheetJs, bytes: Uint8Array, checkRang
   const withTag = tables.findIndex((rows) => rows.slice(0, HEADER_SEARCH_ROWS).some(isTagHeader));
   const at = withTag >= 0 ? withTag : 0;
   const all = tables[at] ?? [];
-  const rows = fromHeader(all);
-  const sheet = book.Sheets[visible[at] ?? ""];
-  const top = (sheet?.["!ref"] ? sheetjs.utils.decode_range(sheet["!ref"]).s.r : 0) + (all.length - rows.length);
-  const merges = (sheet?.["!merges"] ?? []).map((range) => ({ row: range.s.r - top, col: range.s.c, rows: range.e.r - range.s.r + 1, cols: range.e.c - range.s.c + 1 })).filter((merge) => merge.row >= 0);
-  fileMerges.set(rows, merges);
-  return rows;
+  const { rows, merges } = tableOf(sheetjs.utils, book.Sheets[visible[at] ?? ""], all);
+  const filled = mergedDown(rows, merges);
+  fileMerges.set(filled, { merges, rows });
+  return filled;
 }
 
 export type XlsxSheetRows = { readonly name: string; readonly rows: string[][] };
@@ -377,16 +418,24 @@ export async function readXlsxSheets(bytes: Uint8Array, checkRange?: WorkbookRan
     .map((name) => ({ name, rows: rowsOf(sheetjs.utils, book.Sheets[name]!, checkRange) }))
     .filter(({ rows }) => rows.some((row) => row.some((cell) => cell.trim())));
   const withTag = sheets.findIndex(({ rows }) => rows.slice(0, HEADER_SEARCH_ROWS).some(isTagHeader));
-  return { sheets: sheets.map(({ name, rows }) => ({ name, rows: fromHeader(rows) })), pick: Math.max(0, withTag) };
+  const filled = (name: string, all: string[][]): string[][] => {
+    const { rows, merges } = tableOf(sheetjs.utils, book.Sheets[name], all);
+    return mergedDown(rows, merges);
+  };
+  return { sheets: sheets.map(({ name, rows }) => ({ name, rows: filled(name, rows) })), pick: Math.max(0, withTag) };
 }
 
 /** The merged blocks of the rows a workbook read gave, by row (0 is the header) and column; none for a CSV. */
-const fileMerges = new WeakMap<readonly (readonly string[])[], readonly XlsxMerge[]>();
+const fileMerges = new WeakMap<readonly (readonly string[])[], { readonly merges: readonly XlsxMerge[]; readonly rows: readonly (readonly string[])[] }>();
 
 export function xlsxMergesOf(rows: readonly (readonly string[])[]): readonly XlsxMerge[] {
-  return fileMerges.get(rows) ?? [];
+  return fileMerges.get(rows)?.merges ?? [];
 }
 
+/** The rows as the file holds them, blank under a merged block: a table that keeps merged cells of its own reads these. */
+export function xlsxRowsUnfilled(rows: readonly (readonly string[])[]): readonly (readonly string[])[] {
+  return fileMerges.get(rows)?.rows ?? rows;
+}
 
 /** Read each visible tab in an Excel sync workbook with bounded cell ranges. */
 export async function readXlsxTabs(bytes: Uint8Array): Promise<XlsxTab[]> {
@@ -396,11 +445,12 @@ export async function readXlsxTabs(bytes: Uint8Array): Promise<XlsxTab[]> {
   const book = sheetjs.read(bytes, { type: "array", cellNF: true, cellText: true });
   const hidden = new Set((book.Workbook?.Sheets ?? []).filter((sheet) => sheet.Hidden).map((sheet) => sheet.name));
   let cells = 0;
-  return book.SheetNames.filter((name) => !hidden.has(name)).map((sheetName) => ({
-    sheetName,
-    rows: fromHeader(rowsOf(sheetjs.utils, book.Sheets[sheetName]!, (rows, columns) => {
-      cells += rows * columns;
+  return book.SheetNames.filter((name) => !hidden.has(name)).map((sheetName) => {
+    const sheet = book.Sheets[sheetName]!;
+    const { rows, merges } = tableOf(sheetjs.utils, sheet, rowsOf(sheetjs.utils, sheet, (count, columns) => {
+      cells += count * columns;
       if (cells > 1_000_000) throw new Error("This workbook has too many cells to sync.");
-    })),
-  }));
+    }));
+    return { sheetName, rows: mergedDown(rows, merges) };
+  });
 }
