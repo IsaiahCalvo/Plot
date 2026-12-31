@@ -16,6 +16,7 @@ import { readOpenInvites, readPeople, withLastOpened, type ProjectAccess } from 
 import { AUTH_STORAGE_KEY, kalvoeSharedAuthStorage, storedSuiteUserId } from "./kalvoe-shared-auth-storage.ts";
 import { SURVEY_ORIGIN, SURVEY_KEY } from "./suite-config.ts";
 import { serverWatch, suiteUrl } from "./server-watch.ts";
+import { goToAccounts } from "../vendor/survey-feel/kalvoeAccounts.js";
 import { withSignedInGuard } from "../vendor/survey-feel/signedInRequestGuard.js";
 import { withQuickOfflineAuth } from "../vendor/survey-feel/quickOfflineAuth.js";
 import { authWords, companyDomainFrom, companySignInWords, isNoAnswer, isUnconfirmed, noAnswerWords, noteCompanyAttempt, termsAccepted, type AuthAct } from "./auth-flow.ts";
@@ -477,7 +478,9 @@ export async function getLinkedIdentities(): Promise<UserIdentity[]> {
   return data.identities;
 }
 
+/** In a browser on kalvoe.com the shared accounts page adds the sign-in and comes back (KAL-1075). */
 export async function linkOAuthProvider(provider: OAuthProvider): Promise<void> {
+  if (goToAccounts("link", { provider })) return;
   const { error } = await suite().auth.linkIdentity({
     provider,
     options: { redirectTo: window.location.origin + "/", ...(provider === "azure" ? { scopes: "email" } : {}) },
