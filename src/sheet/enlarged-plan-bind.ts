@@ -1,3 +1,4 @@
+import { isReadOnlyTab } from "../shell/read-only.ts";
 import type { EnlargedPlanOp } from "../document/enlarged-plan-actions.ts";
 import { clampFrame, ENLARGED_MIN_IN, enlargedBounds } from "../document/enlarged-plans.ts";
 import type { PlotDocument } from "../document/model.ts";
@@ -121,7 +122,7 @@ function bindFrame(input: { frame: HTMLElement; paper: HTMLElement; sheet: Sheet
   };
   frame.addEventListener("pointerdown", (event) => {
     const target = event.target as HTMLElement | null;
-    if (event.button !== 0 || target?.closest("[data-enlarged-card]")) return;
+    if (event.button !== 0 || target?.closest("[data-enlarged-card]") || isReadOnlyTab()) return;
     const at = paperInchesFromClient(paper, sheet, event.clientX, event.clientY);
     const kind = target?.closest("[data-enlarged-resize]") ? "resize" : panningId === id ? "pan" : "move";
     const handle = (target?.closest<HTMLElement>("[data-enlarged-resize]")?.dataset.enlargedResize || "br") as HandleId;

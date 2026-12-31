@@ -1,3 +1,4 @@
+import { isReadOnlyTab } from "../shell/read-only.ts";
 import { notesContentHeightIn } from "../document/notes-layout.ts";
 import { clampNotesBox, snapNotesMove, snapNotesResize, type Guide } from "../document/notes-snap.ts";
 import type { Sheet } from "../document/sheet.ts";
@@ -71,7 +72,7 @@ export function bindNotesDrag(input: {
 
   frame.addEventListener("pointerdown", (event) => {
     const target = event.target instanceof Element ? event.target : null;
-    if (event.button !== 0 || input.locked || !target) return;
+    if (event.button !== 0 || input.locked || !target || isReadOnlyTab()) return;
     const field = target.closest("textarea, input");
     // Typing in a note: the press places the caret or selects words, as in any text box.
     if (field && field === document.activeElement) return;

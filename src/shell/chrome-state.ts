@@ -1,3 +1,4 @@
+import { uncoverPanels } from "./table-cover.ts";
 import { onThisPaper } from "../document/line-weight.ts";
 /**
  * The chrome's own state: which left panel is open, which menu is showing,
@@ -137,11 +138,13 @@ export function setErasePt(words: string): number {
 
 /** Rayon: clicking the active rail icon closes the panel; another icon swaps it. */
 export function toggleLeftPanel(pane: LeftPane): void {
-  const open = state.leftPanel === pane ? null : pane;
+  const open = state.leftPanel === pane && !uncoverPanels() ? null : pane;
+  if (open) uncoverPanels();
   setChromeState({ leftPanel: open, lastLeftPanel: open ?? state.lastLeftPanel, leftPanelChosen: true });
 }
 
 export function openLeftPanel(pane: LeftPane): void {
+  uncoverPanels();
   setChromeState({ leftPanel: pane, lastLeftPanel: pane, leftPanelChosen: true });
 }
 

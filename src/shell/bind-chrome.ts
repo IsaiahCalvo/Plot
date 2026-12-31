@@ -1,3 +1,4 @@
+import { uncoverPanels } from "./table-cover.ts";
 import { workAreaOf } from "./work-area.ts";
 import { DEFAULT_SNAP_KINDS_OFF } from "../document/snap-curves.ts";
 import { modalShown } from "./modal-trap.ts";
@@ -604,7 +605,8 @@ function bindKeys(): void {
       if (matchesShortcut(event, "left-panel")) {
         event.preventDefault();
         const state = chromeState();
-        setChromeState({ leftPanel: state.leftPanel ? null : state.lastLeftPanel, leftPanelChosen: true });
+        setChromeState({ leftPanel: state.leftPanel && !uncoverPanels() ? null : (state.leftPanel ?? state.lastLeftPanel), leftPanelChosen: true });
+        if (chromeState().leftPanel) uncoverPanels();
         applyChromeState();
         return;
       }

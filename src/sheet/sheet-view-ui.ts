@@ -1,3 +1,4 @@
+import { isReadOnlyTab } from "../shell/read-only.ts";
 import { clipUv } from "../document/underlay-clip.ts";
 import { shownUnderlay } from "../document/plan-marks.ts";
 import type { Sheet } from "../document/model.ts";
@@ -136,7 +137,7 @@ export function bindSheetViews(input: {
     // While he works inside the View only the label does, and the plan under it takes the rest.
     const handle = frame;
     handle.addEventListener("pointerdown", (event) => {
-      if (!(event instanceof PointerEvent) || event.button !== 0) {
+      if (!(event instanceof PointerEvent) || event.button !== 0 || isReadOnlyTab()) {
         return;
       }
       // Inside a live View the press is the plan's; only the label still moves the View.

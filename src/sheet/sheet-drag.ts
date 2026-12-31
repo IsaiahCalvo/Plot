@@ -1,3 +1,4 @@
+import { isReadOnlyTab } from "../shell/read-only.ts";
 import type { SectionLetter } from "../document/model.ts";
 import { GLIDE, GLIDE_MS, clearGlide, landingStart, openGap, readyGlide, type Axis, type Slot } from "../shell/drag-glide.ts";
 import { moveSheetTo, sheetHost } from "./sheet-manage.ts";
@@ -238,7 +239,7 @@ export function bindSheetDrag(): void {
   if (marks.__plotSheetDrag) return;
   marks.__plotSheetDrag = true;
   document.addEventListener("pointerdown", (event) => {
-    if (settling || event.button !== 0 || !(event.target instanceof Element) || !sheetHost.peek()) return;
+    if (settling || event.button !== 0 || isReadOnlyTab() || !(event.target instanceof Element) || !sheetHost.peek()) return;
     const row = event.target.closest<HTMLElement>("[data-sheet-row]");
     const tab = row ? null : event.target.closest<HTMLElement>("[data-sheet-tab]");
     const source = row ?? tab;

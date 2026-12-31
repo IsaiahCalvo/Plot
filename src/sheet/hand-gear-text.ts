@@ -1,3 +1,4 @@
+import { isReadOnlyTab } from "../shell/read-only.ts";
 import { boxPart, findBox } from "../document/hand-gear.ts";
 import { sheetHost } from "./sheet-manage.ts";
 import { handSheetOf, runHand, setHandPick, type HandPick } from "./hand-gear-pick.ts";
@@ -23,7 +24,7 @@ export function editTagInPlace(pick: HandPick, first?: string): boolean {
   const sheet = handSheetOf(host?.document(), pick.sheetId);
   const box = sheet ? findBox(sheet.handLayout, pick.boxId) : undefined;
   const hit = document.querySelector<SVGRectElement>(`svg[data-hand-sheet="${CSS.escape(pick.sheetId)}"] [data-hand-box="${CSS.escape(pick.boxId)}"]`);
-  if (!sheet || !box || !hit || host?.current() !== sheet.id) return false;
+  if (!sheet || !box || !hit || isReadOnlyTab() || host?.current() !== sheet.id) return false;
   open?.blur();
   setHandPick(pick);
   const at = hit.getBoundingClientRect();

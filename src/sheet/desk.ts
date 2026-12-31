@@ -1,3 +1,4 @@
+import { isReadOnlyTab } from "../shell/read-only.ts";
 import { samePress } from "./press-count.ts";
 import { drawnAt, fanShifts } from "../document/device-fan.ts";
 import { createWheelPage, wheelPage } from "./wheel-page.ts";
@@ -3816,6 +3817,7 @@ export function bindDesk(input: {
         // Devices move inside the Viewport and right on a plan's Page (diagram-page.ts picksOnPage).
         enabled: () => (input.focus === "viewport" || (input.focus === "sheet" && picksOnPage(live.sheet))) && (input.tool ?? "select") === "select" && !input.pendingBlockId && !input.pendingMarkerNoteId,
         locked: (id) => {
+          if (isReadOnlyTab()) return true;
           const device = (live.document ?? input.document)?.devices.find((item) => item.id === id);
           return Boolean(device && isDeviceLocked(live.sheet.layerStates, device));
         },

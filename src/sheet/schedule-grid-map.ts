@@ -83,6 +83,8 @@ export type GridColumn = {
 };
 
 export type GridView = {
+  /** This tab may only look: no column takes typing (schedule-grid.ts). */
+  readonly lookOnly?: true;
   readonly kind: OpenScheduleKind;
   readonly columns: readonly GridColumn[];
   /** One Device id per row, in the order the rows are drawn. */

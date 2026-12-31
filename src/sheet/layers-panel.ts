@@ -1,3 +1,4 @@
+import { isReadOnlyTab } from "../shell/read-only.ts";
 import { windowKey } from "../shell/keymap.ts";
 import { keepKeysOn } from "../shell/keep-keys.ts";
 import "../styles/workflow.css";
@@ -279,7 +280,7 @@ export function bindLayersPanel(input: {
       document.querySelector<HTMLElement>("[data-layer-walk]")?.focus({ preventScroll: true });
     });
     row.addEventListener("dblclick", (event) => {
-      if (!input.onRename || (event.target instanceof Element && event.target.closest("button, input"))) return;
+      if (!input.onRename || isReadOnlyTab() || (event.target instanceof Element && event.target.closest("button, input"))) return;
       startRename(row, rename);
     });
     row.addEventListener("contextmenu", (event) => {

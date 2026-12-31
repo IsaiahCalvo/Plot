@@ -1,3 +1,4 @@
+import { isReadOnlyTab } from "../shell/read-only.ts";
 import type { PlotAction, PlotDocument } from "../document/model.ts";
 import { withOverride } from "../document/overrides.ts";
 import { findSheet, viewportBoxInches, type Sheet } from "../document/sheet.ts";
@@ -690,7 +691,7 @@ export function bindWallBoxDrag(): void {
     }
     // A press on a box of the pick drags the whole pick; on another box, that box alone.
     if (!picks.includes(key)) setPicks([key]);
-    if (!movable(spot)) return;
+    if (!movable(spot) || isReadOnlyTab()) return;
     const group = [spot, ...pickedSpots().filter((one) => keyOf(one) !== key && movable(one))];
     event.preventDefault();
     startDrag(event, svg, group);
@@ -706,7 +707,7 @@ export function bindWallBoxDrag(): void {
       const desk = target instanceof Element ? target.closest<HTMLElement>("[data-desk]") : null;
       const old = document.querySelector<HTMLElement>("[data-desk][data-wall-hover]");
       const hit = desk && desk.dataset.tool === "select" && deskSvg() ? boxUnder(clientX, clientY) : null;
-      const kind = hit ? (hit.hasAttribute("data-wall-move") ? "move" : "pick") : null;
+      const kind = hit ? (hit.hasAttribute("data-wall-move") && !isReadOnlyTab() ? "move" : "pick") : null;
       if (old && (old !== desk || !kind)) delete old.dataset.wallHover;
       if (desk && kind && desk.dataset.wallHover !== kind) desk.dataset.wallHover = kind;
     });

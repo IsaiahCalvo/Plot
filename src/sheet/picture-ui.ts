@@ -1,3 +1,4 @@
+import { blocksEdits } from "../shell/save-guard.ts";
 import { encodeUnderlayBytes } from "../document/underlay.ts";
 import { viewportBoxInches } from "../document/sheet.ts";
 import { cameraFor, viewportInchesFromClient } from "./desk.ts";
@@ -40,6 +41,7 @@ async function pixelSize(file: File): Promise<{ width: number; height: number } 
 
 /** Place a picked photo on the Sheet: in its middle, or where he dropped it. */
 export async function placePicture(file?: File | null, dropped?: DropSpot): Promise<void> {
+  if (blocksEdits()) return;
   const d = editDesk();
   // Read before the file is: the desk may be painted again meanwhile.
   const frame = dropped ? document.querySelector<HTMLElement>("[data-desk] [data-viewport]") : null;

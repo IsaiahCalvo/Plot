@@ -5,7 +5,7 @@ import { orderKind } from "./draw-order-kind.ts";
 import { startPasteAt } from "./copy-base.ts";
 import { isLayerHidden, isLayerLocked } from "../document/layers.ts";
 import type { IconName } from "../shell/icons.ts";
-import { rowsHtml, type Row } from "./context-menu-rows.ts";
+import { rowsAllowed, rowsHtml, type Row } from "./context-menu-rows.ts";
 import { armTool } from "../shell/contracts.ts";
 import type { DeskTool } from "./draw-ui.ts";
 import { currentItems, editDesk, send, sendVerb } from "./edit-command.ts";
@@ -431,4 +431,4 @@ function pickRows(at: Point | null, deviceId: string | null, pick: readonly Pick
   return rows;
 }
 
-export { rowsFor, rowsHtml, type Row, type VertexAt };
+export { rowsAllowed, rowsFor, rowsHtml, type Row, type VertexAt };

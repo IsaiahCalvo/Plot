@@ -13,7 +13,7 @@ import { editSession } from "./edit-state.ts";
 import { copySelection, cutSelection, duplicateSelection, notePointer, pasteClip, pointerAt, zoomExtents, zoomPrevious, zoomToSelection } from "./edit-clipboard.ts";
 import { itemAt } from "./edit-pick.ts";
 import { hasSolidMiddle } from "../document/shape-outline.ts";
-import { rowsFor, rowsHtml, type Row, type VertexAt } from "./context-menu.ts";
+import { rowsAllowed, rowsFor, rowsHtml, type Row, type VertexAt } from "./context-menu.ts";
 import { findRow } from "./context-menu-rows.ts";
 import { nearestSide, vertexSpec } from "../document/vertex-edit.ts";
 import { topShapeUnderPointer } from "./hit.ts";
@@ -161,13 +161,13 @@ function show(event: MouseEvent): void {
   // A box on a wall layout or a riser's group, closet or backbone has its own menu.
   const drawn = generatedShapeRows(event.target instanceof Element ? event.target : null, { x: event.clientX, y: event.clientY });
   if (drawn) {
-    queueMicrotask(() => openMenuAt(event.clientX + 2, event.clientY, drawn, event.button === 2));
+    queueMicrotask(() => openMenuAt(event.clientX + 2, event.clientY, rowsAllowed(drawn), event.button === 2));
     return;
   }
   // The cover's picture, or its empty place: what the double-click does, and Remove, lead the menu.
   const cover = coverPictureRows(d, event.clientX, event.clientY);
   if (cover) {
-    queueMicrotask(() => openMenuAt(event.clientX + 2, event.clientY, cover, event.button === 2));
+    queueMicrotask(() => openMenuAt(event.clientX + 2, event.clientY, rowsAllowed(cover), event.button === 2));
     return;
   }
   const at = d.pointFromEvent(event as PointerEvent);
@@ -195,7 +195,7 @@ function show(event: MouseEvent): void {
   const device = hit?.kind === "device" ? hit.id : null;
   const vertex = vertexUnder(event, at, fresh ? null : hit);
   // A pick changes the rows, so build them once the pick above has landed.
-  queueMicrotask(() => openMenuAt(event.clientX + 2, event.clientY, rowsFor(at, device, pick, vertex), event.button === 2, false,
+  queueMicrotask(() => openMenuAt(event.clientX + 2, event.clientY, rowsAllowed(rowsFor(at, device, pick, vertex)), event.button === 2, false,
     pick.length ? () => planPickElements(d.desk).map(el => el.getBoundingClientRect()) : undefined));
 }
 
@@ -301,7 +301,7 @@ export function openPickMenu(x: number, y: number, obstacles?: () => Box[]): voi
   const pick = currentItems();
   if (!editDesk() || pick.length === 0) return;
   const device = pick.length === 1 && pick[0]!.kind === "device" ? pick[0]!.id : null;
-  openMenuAt(x, y, rowsFor(null, device, pick, null), true, false, obstacles);
+  openMenuAt(x, y, rowsAllowed(rowsFor(null, device, pick, null)), true, false, obstacles);
 }
 
 /**
@@ -326,7 +326,7 @@ function showForKeys(d: NonNullable<ReturnType<typeof editDesk>>): void {
   const at = d.pointFromEvent(new PointerEvent("pointermove", { clientX: x, clientY: y }));
   const pick = currentItems();
   const device = pick.length === 1 && pick[0]!.kind === "device" ? pick[0]!.id : null;
-  openMenuAt(x, y, rowsFor(at, device, pick, null), false);
+  openMenuAt(x, y, rowsAllowed(rowsFor(at, device, pick, null)), false);
 }
 
 function onContextMenu(event: MouseEvent): void {
@@ -504,7 +504,7 @@ function onKey(event: KeyboardEvent): void {
   };
   // Shift+F10 or the menu key opens a picked drawn shape's own menu (generated-shape-menu.ts).
   const shape = (event.key === "F10" && event.shiftKey && !event.ctrlKey && !event.metaKey) || event.key === "ContextMenu" ? pickedShapeMenu() : null;
-  if (shape) act(() => openMenuAt(shape.at.x, shape.at.y, shape.rows, false));
+  if (shape) act(() => openMenuAt(shape.at.x, shape.at.y, rowsAllowed(shape.rows), false));
   // Boxes on a layout he draws copy, cut and paste themselves (hand-gear-clip.ts).
   else if (handClipKey(event)) act(() => {});
   else if (matchesShortcut(event, "copy") && currentItems().length > 0) act(() => { planCopied(); copySelection(); });

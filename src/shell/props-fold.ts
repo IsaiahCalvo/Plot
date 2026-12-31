@@ -1,3 +1,4 @@
+import { uncoverPanels } from "./table-cover.ts";
 import { createStore, type Store } from "./store.ts";
 
 /**
@@ -74,11 +75,12 @@ export function shutPropsForRoom(): void {
 
 /** The strip's Properties button. */
 export function toggleProps(): void {
-  setPropsOpen(!propsFold.get().open);
+  setPropsOpen(uncoverPanels() || !propsFold.get().open);
 }
 
 /** Expand menu (the selection bar) opens the panel. */
 export function expandProps(): void {
+  uncoverPanels();
   setPropsOpen(true);
 }
 

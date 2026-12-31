@@ -216,6 +216,15 @@
     }
   }
 
+  /* A schedule that fills the canvas covers the panel: History's end of the band goes with it. */
+  .is-schedule-full .desk-stack:not(.is-phone) .icon-rail:has(+ .left-panel:not([hidden])) .rail-account {
+    width: var(--w-rail-strip);
+  }
+
+  .is-schedule-full .icon-rail:has(+ .left-panel:not([hidden])) .rail-history-holder {
+    display: none;
+  }
+
   .icon-rail:has(+ .left-panel:not([hidden])) .rail-history:active > .rail-history-plate {
     background: var(--pressed);
     transition-duration: 0s;

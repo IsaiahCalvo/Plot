@@ -1,5 +1,6 @@
 // Plot used the way people really use it: Back, a press in the middle of typing, no room left, a part that won't load,
 // Undo in a hurry, the same job opened again and again. Each line is a fault found once by hand (KAL-1016).
+import { listed, runAction } from "./actions.mjs";
 import { share, sleep } from "./kit.mjs";
 
 /** An 8 by 6 photo with a GPS place in it, turned, as a phone makes them. */
@@ -428,6 +429,136 @@ export async function odd(bench, check) {
       return hidden.length ? `${name}: ${hidden.length} under it, ${hidden.slice(0, 4).join(", ")}` : "";
     }));
     return share(2, said.filter(Boolean));
+  });
+
+  await check("Odd use", "Every dimmed tool of a read-only tab says why it is off", async () => {
+    const one = await bench.window();
+    await one.open(); await sleep(500);
+    const next = await one.page.context().newPage();
+    await next.goto(bench.start); await next.waitForSelector("html[data-booted]", { state: "attached" }); await sleep(800);
+    if (!(await next.locator(".app.has-project").count())) await next.locator(".landing-row-title", { hasText: "Sample School" }).first().dblclick();
+    await next.waitForSelector(".save-banner:not([hidden])"); await sleep(800);
+    // A title beside a tip never shows, so the tip itself must say it.
+    const tools = await next.evaluate(() => [...document.querySelectorAll(".dock button[data-ro]")].filter((e) => e.checkVisibility()).map((e) => [e.getAttribute("aria-label") || e.innerText.trim(), e.dataset.tip || e.title]));
+    await one.shut();
+    return share(Math.max(tools.length, 20), [...tools.filter(([, tip]) => !/read-only/i.test(tip)).map(([name]) => name), ...Array(Math.max(0, 20 - tools.length)).fill("no tool")]);
+  });
+
+  await check("Odd use", "In a read-only tab no action says it did what it was refused, and none asks for a file or opens a window for it", async () => {
+    const one = await bench.window();
+    await one.open(); await sleep(500);
+    const next = await one.page.context().newPage();
+    const wrong = [];
+    let now = "";
+    next.on("filechooser", () => wrong.push(`${now} asks for a file`));
+    await next.goto(bench.start); await next.waitForSelector("html[data-booted]", { state: "attached" }); await sleep(800);
+    if (!(await next.locator(".app.has-project").count())) await next.locator(".landing-row-title", { hasText: "Sample School" }).first().dblclick();
+    await next.waitForSelector(".save-banner:not([hidden])"); await sleep(800);
+    const found = new Map(await listed(next, "tdwhspi"));
+    let ran = 0;
+    for (const [id, label] of found) {
+      if (!/^(Trim margins|Words to front|Hatches to back|Show all Layers|Duplicate this Page|Place floor plan|Import SVG|Delete duplicates|Image)$/.test(label)) continue;
+      now = label; ran += 1;
+      await next.keyboard.press("Escape"); await next.evaluate(() => { globalThis.__evalToasts = []; });
+      await runAction(next, id, label); await sleep(700);
+      const said = await next.evaluate(() => [...new Set([...globalThis.__evalToasts, ...[...document.querySelectorAll(".toast, [aria-modal=true]")].filter((e) => e.checkVisibility()).map((e) => e.innerText.trim().slice(0, 40))])].filter(Boolean).join(" / "));
+      if (said) wrong.push(`${label}: ${said}`);
+    }
+    await one.shut();
+    const each = [...new Map(wrong.map((words) => [words.split(/:| asks/)[0], words])).values()];
+    return share(9, [...each, ...Array(Math.max(0, 9 - ran)).fill("not found")]);
+  });
+
+  // A second tab of the same job may only read it.
+  const readOnly = async () => {
+    const one = await bench.window();
+    await one.open(); await sleep(500);
+    const next = await one.page.context().newPage();
+    await next.goto(bench.start); await next.waitForSelector("html[data-booted]", { state: "attached" }); await sleep(800);
+    if (!(await next.locator(".app.has-project").count())) await next.locator(".landing-row-title", { hasText: "Sample School" }).first().dblclick();
+    await next.waitForSelector(".save-banner:not([hidden])"); await sleep(800);
+    await next.locator(".sheet-tab", { hasText: "B01" }).first().evaluate((e) => e.click()); await sleep(700);
+    return [one, next];
+  };
+  const rail = async (page, name) => { await page.locator(`.rail-btn[data-left-panel="${name}"]`).first().click({ timeout: 4000 }); await sleep(600); };
+  // The rows of the open menu, with (off) after a dimmed one.
+  const menuRows = (page) => page.evaluate(() => [...document.querySelectorAll(".canvas-menu .menu-item")].filter((e) => e.checkVisibility()).map((e) => (e.ariaLabel || e.innerText).trim().replace(/\s+/g, " ") + (e.disabled || e.ariaDisabled === "true" ? " (off)" : "")));
+
+  await check("Odd use", "In a read-only tab a Device can be picked and read, nothing drags, and the menus and panels keep what only looks", async () => {
+    const [one, p] = await readOnly();
+    const wrong = [];
+    const want = (good, words) => { if (!good) wrong.push(words); };
+    const device = p.locator(".desk [data-device-id]").first();
+    const box = await device.boundingBox();
+    const at = [box.x + box.width / 2, box.y + box.height / 2];
+    await p.mouse.click(...at); await sleep(500);
+    want(/1 block selected/i.test(await p.locator(".props-panel").innerText()), "a press picks nothing");
+    want(await p.evaluate(() => [...document.querySelectorAll(".desk *")].filter((e) => e.checkVisibility() && /^(move|grab|.*-resize)$/.test(getComputedStyle(e).cursor) && getComputedStyle(e).pointerEvents !== "none").length) === 0, "something still looks as if it drags");
+    await p.mouse.move(...at); await p.mouse.down(); await p.mouse.move(at[0] + 60, at[1] + 40, { steps: 6 }); await p.mouse.up(); await sleep(400);
+    const after = await device.boundingBox();
+    want(Math.hypot(after.x - box.x, after.y - box.y) < 1, "a drag moves the Device");
+    await p.mouse.click(...at, { button: "right" }); await sleep(400);
+    const rows = await menuRows(p);
+    want(rows.some((row) => /^Delete.*\(off\)$/.test(row)), "Delete is on in the Device's menu");
+    want(rows.some((row) => /^Copy(?!.*\(off\))/.test(row)), "Copy is off in the Device's menu");
+    await p.keyboard.press("Escape");
+    await rail(p, "layers").catch(() => 0);
+    want(await p.locator("[data-left-panel-host] [data-layer-add]").first().isDisabled().catch(() => false), "a Layer can be added");
+    want(await p.locator("[data-left-close]:visible").first().isEnabled().catch(() => false), "the panel's own Close button is off");
+    await one.shut();
+    return share(7, wrong);
+  });
+
+  await check("Odd use", "In a read-only tab a Schedule opens to look at, takes no typing, and Take over editing can be pressed over it", async () => {
+    const [one, p] = await readOnly();
+    const wrong = [];
+    const want = (good, words) => { if (!good) wrong.push(words); };
+    await rail(p, "schedules").catch(() => 0);
+    await p.locator("[data-open-schedule='door']:visible").first().click({ timeout: 4000 }).catch(() => 0); await sleep(1500);
+    const cell = p.locator(".sc-wrap tbody td[data-x='3']").nth(1);
+    if (!(await cell.count())) { await one.shut(); return share(6, Array(6).fill("the Schedule doesn't open")); }
+    const was = await cell.innerText();
+    want(/card reader/i.test(await p.locator(".sc-wrap tbody td[data-x='1']").nth(1).innerText()), "a Type shows its code, not its name");
+    await cell.click(); await p.keyboard.type("ZZ"); await p.keyboard.press("Enter"); await sleep(500);
+    want(await cell.innerText() === was, "a cell takes typing");
+    await cell.click({ button: "right" }); await sleep(400);
+    const rows = await menuRows(p);
+    want(rows.some((row) => /^Sort A to Z(?!.*\(off\))/.test(row)) && rows.some((row) => /^Paste.*\(off\)$/.test(row)), "the cell's menu");
+    await p.keyboard.press("Escape"); await sleep(200);
+    await p.locator(".save-banner button").first().click({ timeout: 3000 }).catch(() => wrong.push("the table covers Take over editing")); await sleep(1800);
+    want(await cell.count() > 0, "taking over shuts the Schedule");
+    if (await cell.count()) { await cell.click(); await p.keyboard.type("ZZ"); await p.keyboard.press("Enter"); await sleep(700); }
+    want(await cell.count() > 0 && await cell.innerText() === "ZZ", "no typing after taking over");
+    await one.shut();
+    return share(6, wrong);
+  });
+
+  await check("Odd use", "A Schedule that fills the canvas keeps the picked row's bar by its head, and a rail button shows its panel", async () => {
+    const one = await bench.window();
+    const p = one.page;
+    await one.open(); await sleep(500);
+    const wrong = [];
+    await rail(p, "schedules");
+    await p.locator("[data-open-schedule='door']:visible").first().click(); await sleep(1200);
+    await p.locator(".sc-wrap tbody td[data-x='3']").nth(1).click(); await sleep(400);
+    const fill = async () => { await p.locator("[data-schedule-wide]").click(); await sleep(800); };
+    await fill();
+    const off = await p.evaluate(() => {
+      const bar = document.querySelector("[data-selection-bar]");
+      const head = document.querySelector(".sc-head")?.getBoundingClientRect();
+      if (!bar || bar.hidden || !head) return "no bar";
+      const r = bar.getBoundingClientRect();
+      return r.top >= head.top - 4 && r.bottom <= head.bottom + 4 ? "" : `the bar is ${Math.round(r.top - head.bottom)} px under the head`;
+    });
+    if (off) wrong.push(off);
+    const seen = (query) => p.evaluate((q) => { const e = [...document.querySelectorAll(q)].find((one) => one.checkVisibility()); const r = e?.getBoundingClientRect(); return !!r && e.contains(document.elementFromPoint(r.x + r.width / 2, r.y + 20)); }, query);
+    await rail(p, "layers");
+    if (!(await seen("[data-left-panel-host]"))) wrong.push("Layers opens under the table");
+    if (await p.evaluate(() => !document.documentElement.classList.contains("is-schedule-full"))) await fill();
+    await p.locator("[data-props-toggle]").first().click(); await sleep(700);
+    if (!(await seen(".props-panel"))) wrong.push("Properties opens under the table");
+    await one.shut();
+    return share(3, wrong);
   });
 
   await check("Odd use", "No error in the console", () => share(1, w.errors.filter((e) => !/QuotaExceeded|full disk/.test(e))));

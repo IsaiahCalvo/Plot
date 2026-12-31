@@ -73,12 +73,23 @@
 @media (min-width: 601px) {
   .dock { anchor-name: --dock; }
   .bottom-strip { anchor-name: --zoom-strip; }
+  .schedule-dock { anchor-name: --schedule-dock; }
 
   body:has(.desk-stack:not(.is-landing)) .save-banner {
     --save-banner-from: 8px;
     top: auto;
     bottom: 122px;
     bottom: calc(anchor(--dock top, 114px) + var(--sp-2));
+  }
+
+  /* An open schedule covers the tools' upper edge: the notice stands on the table instead of behind it. */
+  body:has(.app.has-schedule .schedule-dock .schedule-card:not(.is-full)) .save-banner {
+    bottom: calc(anchor(--schedule-dock top, 420px) + var(--sp-2));
+  }
+
+  /* A schedule that fills the canvas leaves no room above it: the notice lies on its foot. */
+  body:has(.app.has-schedule .schedule-card.is-full) .save-banner {
+    z-index: var(--z-drawer);
   }
 
   /* Home's last word ("Locked …", "Moved to Archive · Undo") may still be up as he opens a document: over the tools too. */

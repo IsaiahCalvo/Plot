@@ -1,3 +1,4 @@
+import { isReadOnlyTab } from "../shell/read-only.ts";
 import { isTextEntryTarget } from "../document/history.ts";
 import { nudgeDelta } from "../document/drawing-geometry.ts";
 import { floorAreasOf, type FloorArea } from "../document/floor-areas.ts";
@@ -165,7 +166,7 @@ function onPointerDown(event: PointerEvent): void {
   const from = planPoint(sheet, event.clientX, event.clientY);
   if (!from) return;
   const box = { xIn: area.xIn, yIn: area.yIn, widthIn: area.widthIn, heightIn: area.heightIn };
-  live = { id, handle: part.dataset.floorAreaResize ?? null, downX: event.clientX, downY: event.clientY, from, box, now: box, moved: false, fixed: Boolean(area.viewId) };
+  live = { id, handle: part.dataset.floorAreaResize ?? null, downX: event.clientX, downY: event.clientY, from, box, now: box, moved: false, fixed: Boolean(area.viewId) || isReadOnlyTab() };
   window.addEventListener("pointermove", onMove, true);
   window.addEventListener("pointerup", onUp, true);
   window.addEventListener("pointercancel", onCancel, true);
