@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { createProject, parsePlot, serializePlot, type PlotDocument } from "../src/document/model.ts";
+import { applyAction, createProject, parsePlot, serializePlot, type PlotDocument } from "../src/document/model.ts";
 import { allSheets, type Sheet } from "../src/document/sheet.ts";
 import { landed, walkOf, type KitNode } from "./walk-kit.ts";
 
@@ -31,6 +31,16 @@ describe("a walk's drawn mark the designer deleted (KAL-1055)", () => {
 
     const back = await landed(edited, await send([box("m1", 0.1), box("m2", 0.4)]), {}, { ticks: { [`marks:${plan(first).id}`]: true } });
     expect(plan(back.document).shapes).toHaveLength(2);
+  });
+
+  it("stays out too when the crew deleted it and the designer took that", async () => {
+    const first = reopened((await landed(createProject({ name: "Marks" }), await send([box("m1", 0.1), box("m2", 0.4)]))).document);
+    const taken = reopened(applyAction({ document: first, action: { type: "deleteShapes", sheetId: plan(first).id, shapeIds: [plan(first).shapes[0]!.id], byField: true } }));
+    const again = await landed(taken, await send([box("m1", 0.1), box("m2", 0.4)]));
+    expect(plan(again.document).shapes).toHaveLength(1);
+    expect(again.plan.deletedHere).toEqual([{ id: `marks:${plan(first).id}`, words: "1 drawn mark on B01", ticked: false }]);
+    // Drawn anew in the walk since, it is news.
+    expect(plan((await landed(taken, await send([box("m1", 0.7), box("m2", 0.4)]))).document).shapes).toHaveLength(2);
   });
 
   it("offers nothing when no mark was deleted", async () => {
@@ -82,6 +92,26 @@ describe("a walk's drawn mark the walker changed since (KAL-1055)", () => {
     expect(spot(again.document).slice(0, 2)).toEqual(spot(first));
     const next = await landed(reopened(again.document), await send([box("m1", 0.8), box("m2", 0.4), box("m3", 0.2)]));
     expect(next.plan.changes?.map(({ why, ticked }) => [why, ticked])).toEqual([["Plot can't tell if you changed this here.", false]]);
+  });
+
+  it("both lines of a pen line the eraser cut in two change", async () => {
+    const pen = (id: string, x: number, color = "#ff0000") => ({ kind: "markup", id, pageId: "P1", color, shape: "pen", points: [{ x, y: 0.5 }, { x: x + 0.05, y: 0.6 }, { x: x + 0.1, y: 0.5 }] });
+    const first = reopened((await landed(createProject({ name: "Marks" }), await send([pen("m1", 0.1), pen("m1:run:1", 0.3)]))).document);
+    const again = await landed(first, await send([pen("m1", 0.1, "#0000ff"), pen("m1:run:1", 0.3, "#0000ff")]));
+    expect(plan(again.document).shapes.map((shape) => shape.stroke.color)).toEqual(["#0000ff", "#0000ff"]);
+  });
+
+  it("a line of a cut pen goes when the walker undoes the cut, unless the designer changed it", async () => {
+    const pen = (id: string, x: number) => ({ kind: "markup", id, pageId: "P1", color: "#ff0000", shape: "pen", points: [{ x, y: 0.5 }, { x: x + 0.05, y: 0.6 }, { x: x + 0.1, y: 0.5 }] });
+    const first = reopened((await landed(createProject({ name: "Marks" }), await send([pen("m1", 0.1), pen("m1:run:1", 0.3), pen("m2", 0.6)]))).document);
+    const whole = [pen("m1", 0.2), pen("m2", 0.6)];
+    const again = await landed(first, await send(whole));
+    expect(plan(again.document).shapes).toHaveLength(2);
+    // The same walk once more says nothing.
+    expect(plan((await landed(reopened(again.document), await send(whole))).document).shapes).toHaveLength(2);
+    const cut = plan(first).shapes.find((shape) => shape.id.includes(":run:1"))!;
+    const changed = applyAction({ document: first, action: { type: "setShapeStroke", sheetId: plan(first).id, shapeId: cut.id, stroke: { color: "#00aa00" } } });
+    expect(plan((await landed(changed, await send(whole))).document).shapes.some((shape) => shape.id === cut.id)).toBe(true);
   });
 
   it("one the walker deleted stays and is named", async () => {

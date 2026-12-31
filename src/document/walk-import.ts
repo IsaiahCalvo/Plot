@@ -7,7 +7,7 @@ import { deviceSuiteId, type Block, type Category, type Device, type FieldEviden
 import { planAt, blockForItem, categoryMatch, fieldMarkId, plainBlockOf, markupShape, surveyEvidence, type IncomingFieldEvidence, type KvjobMarkup } from "./field-changes.ts";
 import { distinctWalkSuiteId, pageTurn, placedTurn, quarterTurn, shownSpot, walkPageKey } from "./walk-page.ts";
 import { visitsAsOne } from "./walk-family.ts";
-import { isKnownLeftOut, markKind, marksLeftOutWords, markLook, measureShapes, wordMarkShapes, type LookedMarkup } from "./walk-mark-look.ts";
+import { inkInOnePiece, isKnownLeftOut, markKind, marksLeftOutWords, markLook, measureShapes, wordMarkShapes, type LookedMarkup } from "./walk-mark-look.ts";
 import { linksNowhereWords, type PageLanding, placedShape, recordingWords, stickyShape, withWalkFacts } from "./walk-placed-marks.ts";
 import { floorLabel, floorPlanTitle, isPlainFloor, LOWEST_FLOOR, parseFloor } from "./floor-label.ts";
 import { blockWord } from "./block-words.ts";
@@ -602,7 +602,7 @@ export async function planWalkImport(document: PlotDocument, sent: WalkFile, pic
     return [{ kind: "pin", id: `survey-marker:${id}`, pageId: item.pageId, position: item.position,
       label: clean(item.tag) || "Survey marker" }];
   }) : [];
-  for (const raw of [...walk.pkg.annotations ?? [], ...surveyPins]) {
+  for (const raw of [...inkInOnePiece(walk.pkg.annotations ?? []), ...surveyPins]) {
     const block = walk.pkg.sourceApp === "plot" ? raw as { tag?: string; typeName?: string; shape?: string } | null : null;
     if (block && !block.shape && clean(block.typeName)) {
       notes.push(`${clean(block.tag) || clean(block.typeName)} is a Block with no Category, so it stays in the plan's picture.`);
@@ -626,7 +626,8 @@ export async function planWalkImport(document: PlotDocument, sent: WalkFile, pic
     if (keeps) cameBefore.add(sheet, mark, id!, shapes);
     const existing = marks.get(sheet.id) ?? [];
     const absent = shapes.filter((shape) => ![...sheet.shapes, ...existing].some((entry) => entry.id === shape.id));
-    const goneHere = (raw as { readonly goneHere?: true }).goneHere === true || Boolean(mark.id && markDeletedHere(sheet, mark.id));
+    const goneHere = (raw as { readonly goneHere?: true }).goneHere === true || Boolean(mark.id && markDeletedHere(sheet, mark.id)) ||
+      (keeps && initialSheetIds.has(sheet.id) && cameBefore.goneSince(sheet, mark, id!));
     const gone = absent.filter((shape) => goneHere || markDeletedHere(sheet, shape.id));
     if (gone.length) marksDeleted.set(sheet.id, (marksDeleted.get(sheet.id) ?? 0) + 1);
     const fresh = ticks[deletedMarksId(sheet.id)] === true ? absent : absent.filter((shape) => !gone.includes(shape));
@@ -642,6 +643,7 @@ export async function planWalkImport(document: PlotDocument, sent: WalkFile, pic
   for (const [page, kinds] of cannotDraw) notes.push(marksLeftOutWords(kinds, page, survey ? "Survey" : "Walkthru"));
   for (const [page, count] of recordings) notes.push(recordingWords(count, page, survey ? "Survey" : "Walkthru"));
   for (const [page, count] of linksNowhere) notes.push(linksNowhereWords(count, page));
+  if (keeps) cameBefore.cutAway(sheetOfPage.values());
   // A mark that changed brings its own new pieces.
   const marksChanged = cameBefore.changes(resent.document, ticks);
   actions.push(...marksChanged.actions);
