@@ -31,7 +31,7 @@ export async function pullLinkedExcel(drive: Pick<MicrosoftDrive, "driveItem" | 
   if (latest.itemId !== link.itemId) throw new Error("Microsoft returned a different workbook.");
   const blob = await drive.downloadItem(item);
   const verified = await drive.driveItem(link.driveId, link.itemId);
-  if (verified.eTag !== latest.eTag) throw new Error("The workbook changed while Plot read it. Pull again.");
+  if (verified.eTag !== latest.eTag) throw new Error("The workbook changed while Plot read it. Get the changes again.");
   return { link: latest, bytes: new Uint8Array(await blob.arrayBuffer()) };
 }
 
@@ -43,8 +43,8 @@ export async function pushLinkedExcel(drive: Pick<MicrosoftDrive, "replaceDriveF
     return excelLink(link.driveId, item);
   } catch (error) {
     if (!(error instanceof DriveError)) throw error;
-    if (error.status === 412 || error.status === 409) throw new DriveError(412, "Someone changed the workbook. Pull latest first or save as copy.");
-    if (error.status === 423) throw new DriveError(423, "Excel has locked the workbook. Close it and try again, or save as copy.");
+    if (error.status === 412 || error.status === 409) throw new DriveError(412, "Someone changed the workbook. Get the changes first, or save a copy.");
+    if (error.status === 423) throw new DriveError(423, "Excel has locked the workbook. Close it and try again, or save a copy.");
     throw error;
   }
 }

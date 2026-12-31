@@ -105,7 +105,14 @@ form > .home-drive-label { margin-bottom: 6px; }
 .home-drive a:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 
 /* Sync Excel workbook: every step keeps one size, and a long list of changes scrolls. */
-.excel-sync-book { display: flex; align-items: center; gap: 8px; }
-.excel-sync-book > a { flex: 1; min-width: 0; overflow: hidden; font-size: 13px; text-overflow: ellipsis; white-space: nowrap; }
-.excel-sync-book > .home-dialog-btn { flex: none; }
-.excel-sync-modal .home-drive-status { height: 72px; overflow-y: auto; }
+.excel-sync-book { display: flex; align-items: flex-start; gap: 10px; }
+.excel-sync-book > .ic { flex: none; width: 20px; height: 20px; }
+.excel-sync-book > div { min-width: 0; }
+.excel-sync-book a { display: block; font-size: 13px; line-height: 20px; overflow-wrap: anywhere; }
+.excel-sync-book p { display: flex; gap: 16px; margin: 2px 0 0; font-size: 12px; line-height: 18px; }
+.excel-sync-book .home-drive-crumb { position: relative; color: var(--ink-muted); }
+.excel-sync-book .home-drive-crumb:hover:not(:disabled) { color: var(--ink); }
+.excel-sync-book .home-drive-crumb:disabled { color: var(--ink-off); text-decoration: none; cursor: not-allowed; }
+@media (pointer: coarse) { .excel-sync-book .home-drive-crumb::after { content: ""; position: absolute; inset: -13px -8px; } }
+.excel-sync-modal .home-drive-status { height: 54px; overflow-y: auto; line-height: 18px; }
+.excel-sync-modal .home-drive-status[data-wrong] { color: var(--error-text); }

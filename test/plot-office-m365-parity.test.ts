@@ -88,7 +88,7 @@ describe("Excel sync", () => {
     expect((init.body as Blob).size).toBeGreaterThan(100);
   });
 
-  it.each([[412, "Pull latest first"], [423, "Excel has locked"]])("offers recovery for Graph %i", async (status, message) => {
+  it.each([[412, "Get the changes first"], [423, "Excel has locked"]])("offers recovery for Graph %i", async (status, message) => {
     const drive = new MicrosoftDrive(async () => "access", (async (_url: URL, init: RequestInit) =>
       init.method === "PUT" ? Response.json({}, { status }) : Response.json(item)) as typeof fetch);
     await expect(pushLinkedExcel(drive, link, new Uint8Array([1]))).rejects.toMatchObject({ status, message: expect.stringContaining(message) });
