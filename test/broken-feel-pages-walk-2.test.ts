@@ -1,3 +1,4 @@
+import type { Locator, Page } from "playwright";
 import { describe, expect, it } from "vitest";
 import { undoLabel, openSheet, drawRectangles, pagesWalk } from "./broken-feel-pages-kit.ts";
 
@@ -9,6 +10,23 @@ import { undoLabel, openSheet, drawRectangles, pagesWalk } from "./broken-feel-p
  *
  * The second half of the tests; the set-up is in broken-feel-pages-kit.ts.
  */
+
+/**
+ * Puts the keys on a control of a page that has just opened. The page takes the keys as it opens, and once more
+ * when its plan is read, later on a slow machine: a person would press on once it stands, so the keys must have
+ * held for a moment.
+ */
+async function holdKeys(page: Page, control: Locator): Promise<void> {
+  await page.waitForFunction(() => document.activeElement?.matches("[data-desk]") ?? false, undefined, { timeout: 15_000 });
+  for (let i = 0; i < 20; i += 1) {
+    await control.focus();
+    await page.waitForTimeout(500);
+    if (await control.evaluate((el) => el === document.activeElement)) return;
+  }
+}
+
+/** Puts the keys on the Sheet tabs. */
+const fromTabs = (page: Page): Promise<void> => holdKeys(page, page.locator(".strip-split").first());
 
 describe("keys on the pages Plot draws, in the browser (2)", () => {
   const walk = pagesWalk();
@@ -32,7 +50,7 @@ describe("keys on the pages Plot draws, in the browser (2)", () => {
   it("with the keys alone, Tab on a schedule page picks the first row and then walks the rows", async () => {
     const page = await open();
     await openSheet(page, "D1");
-    await page.locator(".strip-split").first().focus();
+    await fromTabs(page);
     await page.keyboard.press("Tab");
     await page.waitForFunction(() => document.activeElement?.matches("[data-desk]") ?? false);
     // Read the picked row from the panel's words and its field values: two
@@ -72,6 +90,8 @@ describe("keys on the pages Plot draws, in the browser (2)", () => {
   it("in the Layers and Notes panels the keys never fall to nothing: a toggle keeps them, Esc hands them on", async () => {
     const page = await open();
     await openSheet(page, "B1");
+    // The page takes the keys as it opens, later on a slow machine. Focus set before that is taken away again.
+    await page.waitForFunction(() => document.activeElement?.matches("[data-desk]") ?? false, undefined, { timeout: 15_000 });
     await page.keyboard.press("Alt+2");
     await page.waitForFunction(() => document.activeElement?.closest("[data-left-panel-host] .left-pane:not([hidden])") != null, undefined, { timeout: 5000 });
     // The list of Layers is built some frames after the panel opens, later on a slow machine.
@@ -111,7 +131,7 @@ describe("keys on the pages Plot draws, in the browser (2)", () => {
     const page = await open();
     await openSheet(page, "B1");
     // Pick a Device with the keys: Tab to the page, Tab to its Devices, Enter.
-    await page.locator(".strip-split").first().focus();
+    await fromTabs(page);
     await page.keyboard.press("Tab");
     await page.keyboard.press("Tab");
     await page.waitForFunction(() => document.activeElement?.matches(".device-mark") ?? false);
@@ -270,7 +290,7 @@ describe("keys on the pages Plot draws, in the browser (2)", () => {
       return el.tagName;
     });
     const shown = (): Promise<boolean> => page.evaluate((sel) => !document.querySelector<HTMLElement>(sel)?.hidden, win);
-    await page.locator('[data-rail-window="front-abbr"]:visible').focus();
+    await holdKeys(page, page.locator('[data-rail-window="front-abbr"]:visible'));
     await page.keyboard.press("Enter");
     await page.waitForFunction(() => document.activeElement?.matches("[data-front-abbr-add]") ?? false, undefined, { timeout: 5000 });
     const first = await page.evaluate((sel) => document.querySelector<HTMLElement>(`${sel} [data-abbr-code]`)?.dataset.abbrCode ?? "", win);
@@ -317,7 +337,7 @@ describe("keys on the pages Plot draws, in the browser (2)", () => {
     await openSheet(page, "A2");
     const win = '[data-rail-window-pop="front-cables"]';
     const shown = (): Promise<boolean> => page.evaluate((sel) => !document.querySelector<HTMLElement>(sel)?.hidden, win);
-    await page.locator('[data-rail-window="front-cables"]:visible').focus();
+    await holdKeys(page, page.locator('[data-rail-window="front-cables"]:visible'));
     await page.keyboard.press("Enter");
     await page.waitForFunction(() => (document.activeElement as HTMLElement | null)?.dataset.ppEdit === "front-cable-add", undefined, { timeout: 5000 });
     await page.keyboard.type("zq9");
@@ -487,7 +507,7 @@ describe("keys on the pages Plot draws, in the browser (2)", () => {
       return el?.matches("[data-desk]") ? `desk ${el.dataset.sheetId}` : el?.dataset.sheetTab ? `tab ${el.dataset.sheetTab}` : el?.dataset.sheetRename ? `rename ${el.dataset.sheetRename}` : el?.tagName ?? "none";
     });
     // F2 on B02's tab, Esc: the keys went to A01's page, and a second F2 renamed A01.
-    await page.locator('[data-sheet-tab="B2"]').focus();
+    await holdKeys(page, page.locator('[data-sheet-tab="B2"]'));
     await page.keyboard.press("F2");
     await page.waitForSelector("input.sheet-tab-rename");
     await page.keyboard.press("Escape");
@@ -602,8 +622,8 @@ describe("keys on the pages Plot draws, in the browser (2)", () => {
     await page.waitForSelector("[data-left-pane=notes] textarea.nl-text:focus");
     // The Undo button kept "Undo Add note" over the Edit note step he was typing.
     await page.keyboard.type("Seal every box");
-    await page.waitForTimeout(300);
-    expect(await undoWords()).toBe("Undo Edit keynote");
+    // A busy machine can take longer than any fixed wait to name the step.
+    await expect.poll(undoWords, { timeout: 10_000 }).toBe("Undo Edit keynote");
     await page.keyboard.press("Tab");
     expect(await active()).toBe("Add keynote");
     // Ctrl+Z there walked the note back and dropped the keys on the plan.
@@ -670,7 +690,7 @@ describe("keys on the pages Plot draws, in the browser (2)", () => {
     await openSheet(page, "B1");
     const active = (): Promise<string> => page.evaluate(() => (document.activeElement as HTMLElement | null)?.textContent?.trim() || document.activeElement?.className || "none");
     const undoWords = (): Promise<string | null> => page.evaluate(() => document.querySelector(".strip-btn[data-history=undo]")!.getAttribute("aria-label"));
-    await page.locator(".pp-more-btn").first().focus();
+    await holdKeys(page, page.locator(".pp-more-btn").first());
     await page.keyboard.press("Enter");
     await page.locator("#pp-more-page button:visible").filter({ hasText: /^90° left/ }).first().focus();
     await page.keyboard.press("Shift+Tab");
@@ -691,7 +711,7 @@ describe("keys on the pages Plot draws, in the browser (2)", () => {
   it("a burst of arrows on a riser label is one Undo step, as on the plan", async () => {
     const page = await open();
     await openSheet(page, "C1");
-    await page.locator(".strip-split").first().focus();
+    await fromTabs(page);
     await page.keyboard.press("Tab");
     await page.keyboard.press("Tab");
     await page.waitForFunction(() => /(?:Devices?|Blocks?)/.test(document.querySelector(".props-panel .pp-title")?.textContent ?? ""), undefined, { timeout: 5000 });
@@ -708,7 +728,7 @@ describe("keys on the pages Plot draws, in the browser (2)", () => {
   it("with a riser group picked, Enter on the card's Renumber starts Renumber on its plan, not the label's words", async () => {
     const page = await open();
     await openSheet(page, "C1");
-    await page.locator(".strip-split").first().focus();
+    await fromTabs(page);
     await page.keyboard.press("Tab");
     await page.keyboard.press("Tab");
     await page.waitForFunction(() => /(?:Devices?|Blocks?)/.test(document.querySelector(".props-panel .pp-title")?.textContent ?? ""), undefined, { timeout: 5000 });
@@ -725,7 +745,7 @@ describe("keys on the pages Plot draws, in the browser (2)", () => {
   it("on a wall layout, a card button keeps its own Enter, a click on a box gives the page the keys, and Tab on a power supply picks what it feeds", async () => {
     const page = await open();
     await openSheet(page, "G2");
-    await page.locator(".strip-split").first().focus();
+    await fromTabs(page);
     const card = (): Promise<string> => page.evaluate(() => (document.querySelector(".props-panel")?.textContent ?? "").replace(/\s+/g, " "));
     // Tab walks the boxes. A power supply has no Device of its own: Tab onto it picks the Devices it
     // feeds, as its click does. It used to show the page's card.
@@ -752,7 +772,7 @@ describe("keys on the pages Plot draws, in the browser (2)", () => {
   it("on a wall layout, Ctrl+Z after Delete on a box brings its Device back picked, as on the plan", async () => {
     const page = await open();
     await openSheet(page, "G2");
-    await page.locator(".strip-split").first().focus();
+    await fromTabs(page);
     const card = (): Promise<string> => page.evaluate(() => (document.querySelector(".props-panel")?.textContent ?? "").replace(/\s+/g, " "));
     let tag = "";
     for (let i = 0; i < 6 && !tag; i += 1) {
@@ -801,6 +821,24 @@ describe("keys on the pages Plot draws, in the browser (2)", () => {
     await more.click();
     await page.keyboard.press("ArrowRight");
     await page.waitForFunction(() => document.querySelector("[data-history=undo]")?.getAttribute("aria-label") === "Undo Nudge", undefined, { timeout: 5000 });
+    await page.context().close();
+  }, 120_000);
+  it("a paint just after the Typicals panel opens leaves the keys on the row they are on", async () => {
+    const page = await open();
+    // The keys go to the first row in the frame it shows, before the paint that follows the panel.
+    await page.evaluate(() => {
+      const look = (): void => {
+        const row = document.querySelector<HTMLElement>("[data-left-panel-host] .ty-row");
+        if (row) row.focus();
+        else requestAnimationFrame(look);
+      };
+      look();
+    });
+    await page.locator('[data-left-panel="typicals"]').first().evaluate((el) => (el as HTMLElement).click());
+    await page.waitForFunction(() => document.activeElement?.matches(".ty-row") ?? false, undefined, { timeout: 15_000 });
+    // That paint built the list again and gave the keys to the plan, so Enter opened nothing.
+    await page.waitForTimeout(2500);
+    expect(await page.evaluate(() => document.activeElement?.matches("[data-left-panel-host] .ty-row") ?? false)).toBe(true);
     await page.context().close();
   }, 120_000);
   it("in a Typical, Ctrl+Z after Add part gives the keys back to Add part, and so does Ctrl+Y", async () => {

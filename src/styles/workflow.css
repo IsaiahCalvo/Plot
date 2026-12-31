@@ -634,9 +634,13 @@ body.is-renumbering .kit-rotate {
   gap: 8px;
 }
 
-[data-wr-import][aria-busy="true"],
-[data-fr-accept][aria-busy="true"] {
+:is(#app, body) :is([data-wr-import], [data-fr-accept])[aria-busy="true"] {
   cursor: progress;
+}
+
+/* The gold arc is the save dot's. */
+.wr-progress .save-spin {
+  border-top-color: currentColor;
 }
 
 @media (prefers-reduced-motion: reduce) {

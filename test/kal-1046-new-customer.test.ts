@@ -51,11 +51,11 @@ describe("Send opens the other app in a new tab", () => {
     expect(made.location.replace).toHaveBeenCalledWith("https://survey.example/x");
   });
 
-  it("says so when the browser blocked the tab, and shuts it when the send fails", () => {
+  it("says so when the browser blocked the tab, and shuts it when the send fails", async () => {
     expect(openTransferTab("Survey", { open: () => null }, false).open("https://survey.example/x")).toBe(false);
     const made = tab();
     openTransferTab("Survey", { open: () => made as unknown as Window }, false).cancel();
-    expect(made.close).toHaveBeenCalled();
+    await vi.waitFor(() => expect(made.close).toHaveBeenCalled());
   });
 
   it("waits for the address in the desktop app", () => {

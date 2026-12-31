@@ -341,6 +341,8 @@ export type Device = {
   readonly wing?: string;
   /** What the field last said of it that was taken here (KAL-1055): Survey then knows a newer word of Plot's is newer. */
   readonly fieldTaken?: FieldTaken;
+  /** Media the field took off it, by id (KAL-1055): the walk that brought one doesn't put it back. */
+  readonly fieldMediaOff?: readonly string[];
   /** What the walk it came from calls its Category (a "Network drop" on a Data outlets Block), and the Category it landed in. */
   readonly walkCategory?: WalkCategory;
   /** The add alternate the bid prices it in (device-alternate.ts): 1, 2. Absent: the base bid. */
@@ -1972,6 +1974,7 @@ export function parseDevice(value: unknown): Device {
     ...keptText(value, "wing"),
     ...parseWalkCategory(value.walkCategory),
     ...parseFieldTaken(value.fieldTaken),
+    ...(Array.isArray(value.fieldMediaOff) && value.fieldMediaOff.length ? { fieldMediaOff: value.fieldMediaOff.filter((id): id is string => typeof id === "string") } : {}),
     ...parseAlternate(value.alternate),
     ...(typeof value.building === "string" && value.building.trim() ? { building: value.building.trim() } : {}),
     ...parsePartSpots(value.partSpots),

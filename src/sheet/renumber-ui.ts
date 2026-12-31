@@ -11,6 +11,7 @@ import { selection } from "../shell/contracts.ts";
 import { pickedDeviceIds } from "../shell/show-on.ts";
 import { panelAction } from "../shell/selection-panel.ts";
 import { drawingNumber } from "../document/sheet.ts";
+import { pressesButton } from "../shell/own-keys.ts";
 
 /**
  * Renumber, as Visio's Number Shapes does it (by position, or in the order
@@ -171,7 +172,7 @@ function apply(): void {
 }
 
 function onKey(event: KeyboardEvent): void {
-  if (!session) return;
+  if (!session || pressesButton(event)) return;
   if (event.key === "Escape") {
     event.preventDefault();
     event.stopPropagation();

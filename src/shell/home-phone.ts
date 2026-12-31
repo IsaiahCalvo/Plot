@@ -103,7 +103,7 @@ export function showMenuHtml(input: ShowMenuInput): string {
   }
   for (const [key, label] of input.sorts) {
     const on = input.sort === key;
-    parts.push(`<button type="button" role="menuitem" class="home-show-item${on ? " is-active" : ""}" data-home-show-sort="${esc(key)}"><span>${esc(label)}</span><span class="home-show-mark">${on ? (input.dir === "asc" ? "↑" : "↓") : ""}</span></button>`);
+    parts.push(`<button type="button" role="menuitemradio" aria-checked="${on}" class="home-show-item${on ? " is-active" : ""}" data-home-show-sort="${esc(key)}"><span>${esc(label)}</span><span class="home-show-mark">${on ? (input.dir === "asc" ? "↑" : "↓") : ""}</span></button>`);
   }
   parts.push(sep);
   for (const [key, label] of input.densities) {

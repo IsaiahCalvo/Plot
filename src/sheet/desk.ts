@@ -225,6 +225,7 @@ import { focusDeskForKeys } from "../shell/tab-start.ts";
 import { objectIsolateChipHtml } from "./object-isolate-ui.ts";
 import { deskDocument, deskSheet, objectViewOn } from "./object-view.ts";
 import { pageLookStyle } from "./page-look.ts";
+import { pressesButton } from "../shell/own-keys.ts";
 
 export type DeskCamera = {
   zoom: number;
@@ -452,7 +453,7 @@ const PHONE_PAPER_TOP = 12;
 
 /** Where each Sheet's desk and paper sat on screen when Fit sheet last fitted it. */
 /** `fit` is the desk the fit itself was made in; `rect` moves on with each hold. */
-const fitHolds = new Map<string, { readonly rect: DeskRect; readonly paperLeft: number; readonly paperTop: number; readonly zoom: number; readonly fit: DeskRect }>();
+const fitHolds = new Map<string, { readonly rect: DeskRect; readonly paperLeft: number; readonly paperTop: number; readonly zoom: number; readonly fit: DeskRect; readonly rise?: number }>();
 type DeskRect = { readonly left: number; readonly right: number; readonly top: number; readonly height: number; readonly windowHeight: number; readonly split: string };
 
 /**
@@ -478,6 +479,20 @@ function onlyBottomEdge(was: DeskRect, now: DeskRect): boolean {
   // Phone top-chrome growth moves the desk's top edge, so that refits too.
   // Nor is a split: its pane is a desk of its own, and the paper fits it (the lower half stood under the next pane).
   return was.split === now.split && was.windowHeight === now.windowHeight && Math.abs(was.top - now.top) < 1 && Math.abs(was.left - now.left) < 1 && Math.abs(was.right - now.right) < 1;
+}
+
+/** The gap a fitted paper keeps from the desk's edges, as Fit sheet leaves it. */
+const PAPER_GAP = 24;
+
+/**
+ * How far a paper held at Fit slides up when a table opens under it. Its zoom
+ * holds, but it stood half behind the table with empty desk above it (KAL-1076).
+ * It takes that empty room, and never more than it needs to show its foot.
+ */
+export function paperRise(paper: { readonly top: number; readonly height: number }, room: { readonly top: number; readonly bottom: number }): number {
+  const hidden = paper.top + paper.height + PAPER_GAP - room.bottom;
+  const free = paper.top - room.top - PAPER_GAP;
+  return Math.max(0, Math.min(hidden, free));
 }
 
 /**
@@ -1687,7 +1702,9 @@ export function bindDesk(input: {
   /**
    * At Fit sheet, when only the desk's left edge moved since the fit (a left
    * panel opened or closed), put the paper back where the fit put it on
-   * screen, at the fit's zoom. False when that does not apply; the caller fits.
+   * screen, at the fit's zoom. Over an open table it slides up into the empty
+   * desk above it, and back down as the table closes. False when that does not
+   * apply; the caller fits.
    */
   const holdFit = (): boolean => {
     const held = fitHolds.get(sheet.id);
@@ -1697,10 +1714,16 @@ export function bindDesk(input: {
     sizePaper(camera.zoom);
     // Screen positions, not scroll offsets: a desk of another width has another overscroll margin.
     const at = paperAt();
+    const was = held.rise ?? 0;
+    const rise = now.height < held.fit.height - 1
+      ? paperRise({ top: held.paperTop, height: paperSlot.offsetHeight }, { top: now.top + deskInset.down, bottom: now.top + now.height - deskInset.bottom })
+      : 0;
     desk.scrollLeft += at.left - held.paperLeft;
-    desk.scrollTop += at.top - held.paperTop;
+    desk.scrollTop += at.top - (held.paperTop - rise);
+    // A table opens and closes in one frame, so the paper eases there. A drag on the table's edge moves it a little at a time.
+    if (Math.abs(rise - was) > PAPER_GAP) easePaperFrom({ left: held.paperLeft, top: held.paperTop - was, width: paperSlot.offsetWidth });
     // The next edge to move (a table after a left panel) is measured from here.
-    fitHolds.set(sheet.id, { ...held, rect: now });
+    fitHolds.set(sheet.id, { ...held, rect: now, rise });
     camera = { ...camera, scrollLeft: desk.scrollLeft, scrollTop: desk.scrollTop };
     rememberCamera(sheet.id, camera);
     publish();
@@ -1733,7 +1756,7 @@ export function bindDesk(input: {
     // A table closes in one frame, so the fit would snap the paper from 820 to 1084 px. It is
     // fitted at once and eased from where it stood (FLIP). A left panel slides, and each of its
     // steps is its own small fit, so that case needs no ease.
-    const from = taller ? { left: held.paperLeft, top: held.paperTop, width: paperSlot.getBoundingClientRect().width } : null;
+    const from = taller ? { left: held.paperLeft, top: held.paperTop - (held.rise ?? 0), width: paperSlot.getBoundingClientRect().width } : null;
     fitSheet();
     if (from) easePaperFrom(from);
     return true;
@@ -3613,6 +3636,7 @@ export function bindDesk(input: {
       }
       return;
     }
+    if (pressesButton(event)) return;
     if (event.key === "Enter" && !isTextEntryTarget(event.target) && isDrawTool(input.tool ?? "select") && trackingActive()) {
       // Enter ends TRACKING (the Distance field's Enter does the work), never the draw.
       event.preventDefault();

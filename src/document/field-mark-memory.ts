@@ -56,6 +56,15 @@ export function withFieldMarksSeen(sheet: Sheet, shapes: readonly Shape[], taken
   })) } };
 }
 
+/** Only the field's Note and Subject were taken: how the field has the mark stays as it was, so what the designer changed on it still shows. */
+export function withFieldWordsSeen(sheet: Sheet, shape: Shape, factsAt?: string): Sheet {
+  const was = sheet.fieldMarks && Object.hasOwn(sheet.fieldMarks, shape.id) ? sheet.fieldMarks[shape.id] : undefined;
+  if (!was) return withFieldMarksSeen(sheet, [shape], undefined, factsAt);
+  const { text, ...look } = was;
+  const said = "text" in shape.geom ? text : shape.note;
+  return { ...sheet, fieldMarks: { ...sheet.fieldMarks, [shape.id]: { ...look, ...(said ? { text: said } : {}), ...factsSeen(sheet, shape, factsAt) } } };
+}
+
 /** What Survey said of this mark when it was last taken here. The next send tells Survey, so what the designer changed after that is the newer one there (KAL-1055). */
 export const markTaken = (sheet: Sheet, id: string): FieldMarkTaken | undefined => (sheet.fieldMarks && Object.hasOwn(sheet.fieldMarks, id) ? sheet.fieldMarks[id]!.taken : undefined);
 
@@ -84,9 +93,9 @@ export function sameMarkDeletedHere(sheet: Sheet, shape: Shape): boolean {
   return looksAsSeen(sheet.fieldMarks![shape.id]!, shape);
 }
 
-function looksAsSeen(was: FieldMarkSeen, shape: Shape): boolean {
+function looksAsSeen(was: FieldMarkSeen, shape: Shape, near = 0.02): boolean {
   const now = seenAs(shape);
-  return was.color === now.color && (was.text ?? "") === (now.text ?? "") && was.box.every((value, index) => Math.abs(value - now.box[index]!) <= 0.02);
+  return was.color === now.color && (was.text ?? "") === (now.text ?? "") && was.box.every((value, index) => Math.abs(value - now.box[index]!) <= near);
 }
 
 /** Whether the designer moved, recolored or reworded this mark, or gave it another look, since the field drew it. */
@@ -95,6 +104,9 @@ export const markChangedHere = (sheet: Sheet, shape: Shape): boolean => {
   // One kept before looks were has none to compare.
   return was !== undefined && (!looksAsSeen(was, shape) || (was.look !== undefined && was.look !== lookSeen(shape)));
 };
+
+/** Whether two forms of one mark sit, read or look otherwise. Words drawn anew from the field's file can sit a few points off. */
+export const looksOther = (one: Shape, other: Shape): boolean => !looksAsSeen(seenAs(one), other, "text" in one.geom ? 0.1 : 0.02) || lookSeen(one) !== lookSeen(other);
 
 /** Whether the designer deleted every Shape of this mark here: one mark can be several, a length and its reading. */
 export function wholeMarkDeletedHere(sheet: Sheet, id: string): boolean {

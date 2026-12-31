@@ -30,6 +30,7 @@ const why = () => bannerWhy() ?? "Read-only in this tab. Take over editing to ch
 const DRAW_TOOLS = [
   ".dock [data-desk-tool]:not([data-desk-tool='select']):not([data-desk-tool='measure']):not([data-desk-tool='view']):not([data-desk-tool='pan'])",
   ".dock button[data-forward]",
+  ".dock [data-place-picture]",
   ".dock label.dock-btn input[type='file']",
   ".tile[data-block-id]",
 ].join(", ");

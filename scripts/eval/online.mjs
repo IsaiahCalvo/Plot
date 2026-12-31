@@ -79,6 +79,27 @@ export async function online(bench, check) {
     });
     await w.calm();
 
+    await check("Signed in", "Plot reloaded in the middle of a send: the waiting tab says it stopped", async () => {
+      server.holding = true;
+      const was = server.held;
+      await menu(page, "Send to Survey");
+      const opens = page.context().waitForEvent("page");
+      await page.locator("[role=dialog]:visible button", { hasText: /^Send/ }).last().click();
+      const tab = await opens;
+      const words = () => tab.evaluate(() => document.body.innerText);
+      const going = await until(() => server.held > was, 200);
+      const [first] = [await words()];
+      await page.bringToFront();
+      await page.reload({ waitUntil: "commit" });
+      server.holding = false;
+      await sleep(500);
+      const last = await words();
+      await tab.close();
+      await page.waitForSelector(".app.has-project");
+      await page.evaluate(() => { globalThis.__lost = []; addEventListener("unhandledrejection", (event) => globalThis.__lost.push(String(event.reason?.message ?? event.reason))); });
+      return share(3, [...(going ? [] : ["its file never set off"]), ...(/^Sending to Survey/.test(first) ? [] : [`first it says “${first}”`]), ...(/stopped/.test(last) ? [] : [`then it says “${last}”`])]);
+    });
+
     await check("Signed in", "A send that fails says so in its window, and works the second time", async () => {
       server.broken = true;
       const had = server.transfers.length;

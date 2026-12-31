@@ -46,6 +46,26 @@ export function focusDeskForKeys(desk: HTMLElement | null): void {
   if (document.activeElement === desk && byTab) desk.dataset[TAB] = "";
 }
 
+/** A control the keys were put on by a key press (Alt+2 opens Layers and lands on its first button). */
+let landed: Element | null = null;
+
+/** Focus a control because of a key he pressed, so a paint nobody asked for leaves him on it. */
+export function landKeys(control: HTMLElement): void {
+  control.focus({ preventScroll: true });
+  landed = control;
+  // A press on it is a mouse at work again.
+  control.addEventListener("pointerdown", () => { landed = null; }, { once: true });
+}
+
+/**
+ * He got to this control with the keys. The browser's own :focus-visible misses a control the app moved
+ * him to from a plan he had clicked: a late paint then took Layers' first button from him, and the next
+ * Tabs walked the plan.
+ */
+export function heldByKeys(active: Element | null): boolean {
+  return active instanceof HTMLElement && active !== document.body && (active === landed || active.matches(":focus-visible"));
+}
+
 function shown(node: HTMLElement): boolean {
   if (node.tabIndex < 0 || node.closest("[inert], [hidden], [aria-hidden='true']")) return false;
   const box = node.getBoundingClientRect();

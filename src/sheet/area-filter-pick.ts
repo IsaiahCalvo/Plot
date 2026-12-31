@@ -9,6 +9,7 @@ import { annotateScreenScale } from "./dimension-ui.ts";
 import { cameraFor, viewportInchesFromClient } from "./desk.ts";
 import { PX_PER_IN } from "./camera.ts";
 import { syncButtons } from "./area-filter-menu.ts";
+import { pressesButton } from "../shell/own-keys.ts";
 
 /**
  * Picking the area on the plan, for the schedule's area filter (plan-area.ts). Three ways, as Rayon and
@@ -154,7 +155,7 @@ function onDouble(event: MouseEvent): void {
 function onKey(event: KeyboardEvent): void {
   if (!pick) return;
   const key = event.key;
-  if (key !== "Escape" && key !== "Enter" && key !== "Backspace") return;
+  if ((key !== "Escape" && key !== "Enter" && key !== "Backspace") || pressesButton(event)) return;
   event.stopImmediatePropagation();
   event.preventDefault();
   if (key === "Escape") return stopAreaPick();

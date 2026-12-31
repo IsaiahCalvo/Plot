@@ -7,6 +7,7 @@ import { clickPick, itemAt } from "./edit-pick.ts";
 import { editHost } from "./edit-spec.ts";
 import { moveToLayer } from "./layer-move.ts";
 import { isolateLayers, unisolateLayers } from "./layer-view.ts";
+import { pressesButton } from "../shell/own-keys.ts";
 
 /**
  * AutoCAD's LAYMCH and LAYISO when nothing is picked yet: the dock gives way
@@ -115,7 +116,7 @@ function next(): void {
 }
 
 function onKey(event: KeyboardEvent): void {
-  if (!session) return;
+  if (!session || pressesButton(event)) return;
   if (event.key === "Escape") {
     event.preventDefault();
     event.stopPropagation();

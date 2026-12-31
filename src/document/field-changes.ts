@@ -19,7 +19,7 @@ import { paperToPlan, planToPaper, sheetViewports } from "./viewports.ts";
 import { underlayToViewport, viewportToUnderlay } from "./scale.ts";
 import { collectMedia, mediaWords, newMedia, walkPhoto, type WalkMedia } from "./walk-media.ts";
 import { withMarkFacts } from "./mark-facts.ts";
-import { cameAsMark, type FieldFacts, type FieldMarkTaken, factsTaken, isFieldPicture, markChangedHere, markTaken, sameMarkDeletedHere, wholeMarkDeletedHere } from "./field-mark-memory.ts";
+import { cameAsMark, type FieldFacts, type FieldMarkTaken, factsTaken, isFieldPicture, looksOther, markChangedHere, markTaken, sameMarkDeletedHere, wholeMarkDeletedHere } from "./field-mark-memory.ts";
 import { withFieldParts } from "./mark-parts.ts";
 import { inkInOnePiece, isErasedInk, type LookedMarkup, markKind, markLook, measureShapes, restyled, rewordedLook, turnedBox } from "./walk-mark-look.ts";
 import { blockForItem, categoryForLibrary, categoryChanges, categoryMatch, plainBlockOf, plainBlocks, plainName, typicalForItem, libraryWords, type CameAgain, type SuiteLibrary } from "./suite-category.ts";
@@ -63,6 +63,7 @@ const closetNamed = (document: PlotDocument, words: string): boolean =>
 
 type InItem = IncomingFieldEvidence & { /** One of several Devices with its shared id. */ readonly copy?: boolean; readonly source?: { readonly app?: string; readonly nativeId?: string }; readonly suiteId?: string; readonly tag?: string; readonly pageId?: string; readonly position?: Fraction; /** Null when the field cleared it. */ readonly location?: string | null; readonly building?: string; /** Null when the field cleared it. */ readonly wing?: string | null; readonly floor?: string | number; readonly mediaIds?: readonly string[]; readonly library?: SuiteLibrary;
   /** When each word was last taken here, as far as the job in Survey knew. An older Survey leaves it out. */ readonly takenSeen?: { readonly [K in keyof FieldTaken]?: string };
+  /** Media the field took off it. */ readonly mediaOff?: readonly string[];
   /** What the field changed, told, and then put back, all since the last job came to it. */ readonly undone?: readonly string[];
   /** The field deleted it, told, and has it again. */ readonly back?: boolean };
 export type FieldPackage = { readonly format?: string; readonly sourceApp?: string; /** When the file was made. */ readonly exportedAt?: string; readonly pages?: readonly InPage[]; readonly items?: readonly InItem[]; readonly annotations?: readonly unknown[];
@@ -101,11 +102,11 @@ export type FieldSuggestion = { readonly n: number; readonly words: string; read
   | { readonly kind: "remove"; readonly deviceId: string }
   /** `bringBack`: the Device deleted here for the field that goes back as it was, by its id. */
   | { readonly kind: "new"; readonly bringBack?: string; readonly sheetId: string; readonly at: { xIn: number; yIn: number }; readonly blockId: string | null; readonly typicalId?: string; readonly newTag: string; readonly suiteId?: string; readonly location?: string; readonly wing?: string; readonly evidence?: FieldEvidence; readonly description?: string; readonly attachments?: readonly JobAttachment[] }
-  | { readonly kind: "photos"; readonly deviceId: string; readonly attachments: readonly JobAttachment[] }
+  | { readonly kind: "photos"; readonly deviceId: string; readonly attachments: readonly JobAttachment[]; /** The ones the field took off it, by id. */ readonly takeOff?: readonly string[] }
   /** `reading` is a measurement's number, drawn beside it. */
   | { readonly kind: "redline"; readonly sheetId: string; readonly shape: Shape; readonly reading?: Shape }
   /** `drawn`: the mark as the field has it, when the designer changed another part of it. */
-  | { readonly kind: "redline-update"; readonly sheetId: string; readonly shape: Shape; readonly drawn?: Shape; readonly reading?: Shape }
+  | { readonly kind: "redline-update"; readonly sheetId: string; readonly shape: Shape; readonly drawn?: Shape; readonly reading?: Shape; /** Only its Note and Subject changed there. */ readonly wordsOnly?: true }
   | { readonly kind: "redline-remove"; readonly sheetId: string; readonly shapeId: string }
   | { readonly kind: "ambiguous"; readonly pickKey: string; readonly suiteId: string; readonly candidates: readonly FieldCandidate[] }
 );
@@ -656,6 +657,9 @@ export function fieldSuggestions(
     if (suiteId && !deviceOf.has(suiteId)) deviceOf.set(suiteId, device);
     came.push(...cameAgain(document, item, page, device, pkg.sourceApp, walkSent.get(suiteId)?.category));
     for (const id of item.mediaIds ?? []) deviceOfMedia.set(clean(id), device);
+    const leftIt = new Set(pkg.sourceApp === "survey" && Array.isArray(item.mediaOff) ? item.mediaOff.map(clean) : []);
+    const takeOff = (device.jobAttachments ?? []).filter((entry) => leftIt.has(entry.mediaId));
+    if (takeOff.length) push({ kind: "photos", deviceId: device.id, attachments: [], takeOff: takeOff.map((entry) => entry.mediaId), tag: device.name, ...(device.placement.kind === "placed" ? { sheet: drawingNumber(device.placement.sheetId) } : {}), words: `Take ${mediaWords(takeOff)} off ${device.name}` });
     const last = walkSent.get(suiteId)?.page === undefined ? undefined : walkSent.get(suiteId);
     if (last ? !sameWalkSpot(last, item, page) : isNews(item, device, "spot")) moveOf(device, where, item, (one) => push({ ...one, ...takenFrom(item, sentAt, ["spot"]) }), notes, walkthru, pkg.sourceApp, document.printPaper === "ansiB" ? CANVAS_TO_11X17 : 1, options.acrossPages === true, pageName(pages.get(clean(item.pageId)), clean(item.pageId)));
     if (newTag && newTag !== device.name && newTag !== last?.tag && isNews(item, device, "tag")) push({ kind: "tag", deviceId: device.id, newTag, tag: device.name, ...takenFrom(item, sentAt, ["tag"]), words: `Retag ${device.name} as ${newTag}` });
@@ -766,8 +770,9 @@ export function fieldSuggestions(
     let words: { readonly id: string; readonly facts: FieldFacts; readonly said: string } | undefined;
     const offer = (whole: Unnumbered) => {
       const parts = whole.kind === "redline-update" && existing && !existing.sticky && !note && sheet ? changedParts(sheet, existing, mark as LookedMarkup) : undefined;
-      // What the designer changed stays, and the job file still says so: `drawn` is the mark as the field has it.
-      const one = parts && whole.kind === "redline-update" ? { ...whole, shape: withFieldParts(existing!, whole.shape, parts), ...(markChangedHere(sheet!, existing!) ? { drawn: whole.shape } : {}) } : whole;
+      // What the designer or a newer walk changed stays, and the job file still says so: `drawn` is the mark as the field has it.
+      const kept = parts && whole.kind === "redline-update" ? withFieldParts(existing!, whole.shape, parts) : undefined;
+      const one = kept && whole.kind === "redline-update" ? { ...whole, shape: kept, ...(markChangedHere(sheet!, existing!) || looksOther(whole.shape, kept) ? { drawn: whole.shape } : {}) } : whole;
       const named = print && sentAt ? { ...one, markTaken: { said: print, at: sentAt } } : one;
       if (named.kind === "redline") return push(sentAt ? { ...named, factsAt: sentAt } : named);
       if (named.kind !== "redline-update" || words?.id !== named.shape.id) return push(named);
@@ -779,7 +784,7 @@ export function fieldSuggestions(
       const news = pkg.sourceApp === "survey" && clean(mark.id) ? newFacts(on, shape, mark as LookedMarkup) : null;
       if (!news) return;
       words = { id: shape.id, ...news };
-      reworded.set(shape.id, { kind: "redline-update", sheetId: on.id, shape: withMarkFacts(shape, news.facts), sheet: drawingNumber(on.id), words: `Edit ${what} on ${drawingNumber(on.id)}: ${news.said}`, ...(sentAt ? { factsAt: sentAt } : {}) });
+      reworded.set(shape.id, { kind: "redline-update", sheetId: on.id, shape: withMarkFacts(shape, news.facts), sheet: drawingNumber(on.id), words: `Edit ${what} on ${drawingNumber(on.id)}: ${news.said}`, wordsOnly: true, ...(sentAt ? { factsAt: sentAt } : {}) });
     };
     const page = pages.get(clean(mark.pageId));
     const where = page ? onSheet(sheets, page, pkg.sourceApp, turns) : undefined;
@@ -923,7 +928,7 @@ export function fieldSuggestions(
 function nothingNew(sheet: Sheet, shape: Shape, mark: LookedMarkup): boolean {
   if (mark.untouched) return true;
   const take = mark.takenSeen === undefined ? undefined : markTaken(sheet, shape.id);
-  return take && take.at !== mark.takenSeen ? take.said === mark.print : Boolean(mark.undone);
+  return take && take.at !== mark.takenSeen ? printTold(take.said).whole === printTold(mark.print).whole : Boolean(mark.undone);
 }
 
 /** A sticky note with what the field changed of it, and how to say it. Null when it looks and reads the same. */
@@ -941,10 +946,24 @@ function noteNews(here: Shape, came: Shape, inPerPt: number, changed: readonly s
   return { words, shape: { ...rest, sticky: true, ...(moved ? { geom: came.geom } : {}), ...(painted ? { stroke: came.stroke, ...(came.fill ? { fill: came.fill } : {}) } : {}), ...(note ? { note } : {}) } };
 }
 
-/** Which parts the field changed. When a look was taken here since that job, the field may have put one back, so the whole mark counts. */
+/** Survey's print of a mark: the whole, and one for each part (spot, look, words) when that Survey tells them. */
+function printTold(print: string | undefined): { readonly whole: string; readonly parts: readonly string[] } {
+  const [whole = "", parts = ""] = (print ?? "").split("~");
+  return { whole, parts: parts.split(".") };
+}
+
+/**
+ * Which parts the field changed. When a look was taken here since that job, the parts that differ from that look: the
+ * others are no news, though the designer changed them since. Without its parts the whole mark counts.
+ */
 function changedParts(sheet: Sheet, shape: Shape, mark: LookedMarkup): readonly string[] | undefined {
   const take = markTaken(sheet, shape.id);
-  return Array.isArray(mark.changedParts) && mark.changedParts.length && !(take && take.at !== mark.takenSeen) ? mark.changedParts : undefined;
+  if (take && take.at !== mark.takenSeen) {
+    const [was, now] = [printTold(take.said).parts, printTold(mark.print).parts];
+    const changed = was.length === 3 && now.length === 3 ? ["spot", "look", "words"].filter((_part, at) => was[at] !== now[at]) : [];
+    return changed.length ? changed : undefined;
+  }
+  return Array.isArray(mark.changedParts) && mark.changedParts.length ? mark.changedParts : undefined;
 }
 
 /** What the field wrote about a mark that is here: its new Note or Subject, and how to say it. Null when there is nothing new. */
@@ -1256,9 +1275,11 @@ export function acceptActions(document: PlotDocument, accepted: readonly FieldSu
         type: "keepJobItemData", key: s.suiteId, bySuite: true, evidence: s.evidence, description: s.description, ...withMedia(s.attachments),
       });
     } else if (s.kind === "photos") {
-      fieldEdits.push({ type: "keepJobItemData", key: s.deviceId, ...withMedia(s.attachments) });
+      const off = new Set(s.takeOff ?? []);
+      const left = off.size ? walkPhoto((document.devices.find((one) => one.id === s.deviceId)?.jobAttachments ?? []).filter((entry) => !off.has(entry.mediaId))) : null;
+      fieldEdits.push({ type: "keepJobItemData", key: s.deviceId, ...(off.size ? { takeOff: [...off], byField: true, ...(left ? { photo: left } : {}) } : withMedia(s.attachments)) });
     } else if (s.kind === "redline-update") {
-      for (const shape of s.reading ? [s.shape, s.reading] : [s.shape]) fieldEdits.push({ type: "updateFieldMark", sheetId: s.sheetId, shape, ...(s.drawn && shape === s.shape ? { drawn: s.drawn } : {}), ...(s.factsAt && shape === s.shape ? { factsAt: s.factsAt } : {}), ...(s.markTaken ? { taken: { [shape.id]: s.markTaken } } : {}) });
+      for (const shape of s.reading ? [s.shape, s.reading] : [s.shape]) fieldEdits.push({ type: "updateFieldMark", sheetId: s.sheetId, shape, ...(s.drawn && shape === s.shape ? { drawn: s.drawn } : {}), ...(s.factsAt && shape === s.shape ? { factsAt: s.factsAt } : {}), ...(s.wordsOnly ? { wordsOnly: true } : {}), ...(s.markTaken ? { taken: { [shape.id]: s.markTaken } } : {}) });
     } else if (s.kind === "redline-remove") {
       fieldEdits.push({ type: "deleteShapes", sheetId: s.sheetId, shapeIds: [s.shapeId], byField: true });
     } else {

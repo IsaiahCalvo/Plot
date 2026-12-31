@@ -14,6 +14,7 @@ import { nudgeGroup, pickAllBoxes, startGroupDrag, startHandArea } from "./hand-
 import { isCopyEvent, watchCopyKey } from "./copy-drag.ts";
 import { handCopyAt, type HandCopy } from "./hand-gear-copy.ts";
 import { screenMatrix } from "./screen-matrix.ts";
+import { pressesButton } from "../shell/own-keys.ts";
 
 /**
  * Pick, drag and delete boxes on a layout he draws himself (BUILD-PLAN
@@ -335,7 +336,7 @@ export function bindHandGearDesk(): void {
   }, true);
   window.addEventListener("keydown", (event) => {
     if (event.key === "Escape" && cancelDrag) { cancelDrag(); event.preventDefault(); event.stopPropagation(); return; }
-    if (typing(event.target) || event.altKey) return;
+    if (typing(event.target) || event.altKey || pressesButton(event)) return;
     // Ctrl+A on a layout he draws picks every box on it (Visio: "Select all").
     if ((event.ctrlKey || event.metaKey) && !event.shiftKey && event.key.toLowerCase() === "a" && document.querySelector("[data-desk]")?.getAttribute("data-focus") === "sheet") {
       if (pickAllBoxes()) { event.preventDefault(); event.stopImmediatePropagation(); }

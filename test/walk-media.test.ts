@@ -1,7 +1,7 @@
 import { strToU8, zipSync } from "fflate";
 import { describe, expect, it } from "vitest";
 import { acceptActions, fieldSuggestions, readFieldPackage, type FieldSuggestion } from "../src/document/field-changes.ts";
-import { applyActionsInOneSync, createProject, type PlotDocument } from "../src/document/model.ts";
+import { applyActionsInOneSync, createProject, parsePlot, serializePlot, type PlotDocument } from "../src/document/model.ts";
 import { photoOf } from "../src/document/photo-page/photos.ts";
 import { changedSentence, planWalkImport } from "../src/document/walk-import.ts";
 import { mediaWords } from "../src/document/walk-media.ts";
@@ -78,6 +78,32 @@ describe("photos the field added come back as field changes", () => {
     expect(notes).toEqual(["Camera 2 is not in this job now, so its field changes are left out.", "Camera 2 is not in this job, so its photo is left out."]);
     const unknown = fieldSuggestions(before, returned(before, [], [{ suiteId: "x", library: { categoryName: "Cameras" }, location: "Kitchen", pageId: "P9" }]));
     expect(unknown.notes).toEqual(["A device (Cameras, Kitchen) is on no page of this job, so it is left out."]);
+  });
+});
+
+describe("photos the field took off or moved (KAL-1055)", () => {
+  const p1 = { mediaId: "p1", bytes: jpeg(1) };
+
+  it("asks, clears the Photo field it showed in, and the same walk doesn't put it back", async () => {
+    const before = await job();
+    const pkg = returned(before, [{ ...p1, suiteId: "c2" }], [{ suiteId: "c1", pageId: "B01", mediaOff: ["p1", "not-here"] }, { suiteId: "c2", pageId: "B01", mediaIds: ["p1"] }]);
+    const { suggestions, notes } = fieldSuggestions(before, pkg);
+    expect(suggestions.map((one) => one.words)).toEqual(["Take 1 photo off Camera 1", "1 photo on Camera 2"]);
+    expect(renderFieldReviewHtml({ suggestions, notes, source: "Survey" })).toContain("Photos and media");
+    const after = accept(before, suggestions);
+    expect([kept(after, "c1"), kept(after, "c2")]).toEqual([[], ["p1"]]);
+    expect(photoOf(after, device(after, "c1").id)).toBeNull();
+    expect(photoOf(after, device(after, "c2").id)).toBeTruthy();
+    expect(fieldSuggestions(after, pkg)).toMatchObject({ suggestions: [], notes: [] });
+
+    // Saved and opened again, the same walk leaves it as the field has it.
+    const opened = parsePlot(serializePlot(after));
+    const again = (await landed(opened, await walkOf({ nodes, media: [photo("p1", 1)], sentAt: "2026-12-21T15:00:00.000Z", mediaLeftOut: [] }))).document;
+    expect([kept(again, "c1"), kept(again, "c2")]).toEqual([[], ["p1"]]);
+    // The field puts it back.
+    const back = fieldSuggestions(again, returned(again, [{ ...p1, suiteId: "c1" }], [{ suiteId: "c1", pageId: "B01", mediaIds: ["p1"] }])).suggestions;
+    const whole = accept(again, back);
+    expect([kept(whole, "c1"), device(whole, "c1").fieldMediaOff]).toEqual([["p1"], undefined]);
   });
 });
 

@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import { applyAction, createProject, parsePlot, serializePlot, type PlotDocument } from "../src/document/model.ts";
 import { allSheets, type Sheet } from "../src/document/sheet.ts";
 import { decodeUnderlayBytes } from "../src/document/underlay.ts";
+import { turnedPdfBytes } from "../src/document/turn-plan.ts";
 import { planPrint, typedPrint } from "../src/document/walk-plans.ts";
 import { landed, walkOf, type KitNode, type KitPage } from "./walk-kit.ts";
 
@@ -68,6 +69,38 @@ describe("a walk whose plan got a new version (KAL-1055)", () => {
     expect(underlay(again.document).placement).toEqual(underlay(scaled).placement);
     expect(plan(again.document).viewport.drawingScale).toBe(plan(scaled).viewport.drawingScale);
     expect(underlay(again.document).pageScales).toEqual(underlay(scaled).pageScales);
+  });
+
+  it.each([90, 180, 270])("keeps the way up the page came, when it was turned %i in Walkthru and then got a new version", async (turn) => {
+    const first = await start();
+    const turned = reopened((await landed(first, await send({ draw: "Rev A", turn }))).document);
+    for (const before of [first, turned]) {
+      const again = await landed(before, await send({ draw: "Rev B", turn, size: 1.5 }));
+      expect(again.plan.changes).toEqual([{ ...row, ticked: true }]);
+      expect(underlay(again.document).placement).toEqual(underlay(first).placement);
+      expect(again.document.devices).toEqual(first.devices);
+      const pdf = await PDFDocument.load(decodeUnderlayBytes(underlay(again.document).source.bytesBase64));
+      expect(pdf.getPage(0).getRotation().angle).toBe(0);
+      expect((await landed(reopened(again.document), await send({ draw: "Rev B", turn, size: 1.5 }))).plan.changes).toBeUndefined();
+    }
+  });
+
+  it.each([90, 180, 270])("takes the new version when all the designer did was turn the plan %i, and turns it the same", async (deg) => {
+    const first = await start();
+    let set = first;
+    for (let turned = 0; turned < deg; turned += 90) {
+      set = applyAction({ document: set, action: { type: "turnPlan", sheetId: plan(set).id, deg: 90, bytesBase64: await turnedPdfBytes(underlay(set), 90) } });
+    }
+    const mine = reopened(set);
+    for (const size of [1, 1.5]) {
+      const again = await landed(mine, await send({ draw: "Rev B", size }));
+      expect(again.plan.changes).toEqual([{ ...row, ticked: true }]);
+      expect(underlay(again.document).source.turned).toBe(deg);
+      expect(underlay(again.document).placement).toEqual(underlay(mine).placement);
+      expect(again.document.devices).toEqual(mine.devices);
+      const pdf = await PDFDocument.load(decodeUnderlayBytes(underlay(again.document).source.bytesBase64));
+      expect(pdf.getPage(0).getRotation().angle).toBe(deg);
+    }
   });
 
   it("waits for a tick when the designer put another plan there", async () => {
