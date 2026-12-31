@@ -2,11 +2,14 @@
 // Opens the job in a second tab of the same browser context (the job lock is a
 // BroadcastChannel), checks the panel, walks Tab, then takes over editing.
 
+/** What only looks stays on in a read-only tab: folds, More and its Close, and links that go to a page, a table or a panel. */
+const LOOKS = "[data-pp-fold], [data-layer-jump], [data-rail-more], [data-rail-close], [data-page-go], [data-pc-open-layers]";
+
 /** What the right panel offers: fields that can still be typed in, and ones marked read-only. */
 export function panelFacts(page) {
-  return page.evaluate(() => {
+  return page.evaluate((looks) => {
     const fields = [...document.querySelectorAll("[data-selection-section] :is(input, textarea, select, button)")];
-    const live = (f) => !f.disabled && !f.readOnly && f.tabIndex >= 0 && !f.matches("[data-pp-fold], [data-layer-jump]");
+    const live = (f) => !f.disabled && !f.readOnly && f.tabIndex >= 0 && !f.matches(looks);
     const name = (f) => f.getAttribute("aria-label") || f.dataset.ppEdit || f.textContent.trim().slice(0, 24);
     const text = document.querySelector("[data-selection-section] input[readonly]");
     const style = text ? getComputedStyle(text) : null;
@@ -18,7 +21,7 @@ export function panelFacts(page) {
       // A read-only text field has no fill and no border: it reads as a value.
       plain: style ? style.backgroundColor === "rgba(0, 0, 0, 0)" && style.borderTopColor === "rgba(0, 0, 0, 0)" : null,
     };
-  });
+  }, LOOKS);
 }
 
 /** Press Tab `times` from the desk and list where focus landed inside the panel. */
