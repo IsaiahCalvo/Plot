@@ -31,9 +31,20 @@ export function freePort(): Promise<number> {
 
 export const undoLabel = (page: Page): Promise<string> => page.evaluate(() => document.querySelector("[data-history=undo]")?.getAttribute("aria-label") ?? "");
 
+/**
+ * From here on he works by keys. These tests put the focus on a control by script, right after a mouse click
+ * opened the Sheet; the browser then counts it as the mouse's focus (no :focus-visible), and a paint that lands
+ * late, as a plan's words do on a slow machine, rightly gives the keys back to the plan (patchPaint in main.ts).
+ * One bare Shift makes it the keyboard's focus, which a late paint leaves alone, as for someone who tabs there.
+ */
+export async function byKeys(page: Page): Promise<void> {
+  await page.keyboard.press("Shift");
+}
+
 export async function openSheet(page: Page, id: string): Promise<void> {
   await page.locator(`[data-sheet-tab="${id}"]`).click();
   await page.waitForFunction((sheet) => document.querySelector<HTMLElement>("[data-desk]")?.dataset.sheetId === sheet, id);
+  await byKeys(page);
 }
 
 /** Draw one rectangle per offset on the open plan, with the command line and the mouse: one step each. */
@@ -113,6 +124,7 @@ async function open(job = saved): Promise<Page> {
   const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
   const page = await context.newPage();
   await openJob(page, baseUrl);
+  await byKeys(page);
   return page;
 }
   return { open, saved: () => saved };
