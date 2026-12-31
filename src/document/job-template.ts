@@ -38,7 +38,7 @@ function frontFor(front: FrontMatter): FrontMatter {
 
 function sheetFor(sheet: Sheet, projectName: string): Sheet {
   const plan = sheet.kind === "plan";
-  const { building: _b, wing: _w, suitePage: _s, fieldMarks: _fm, fieldSentAt: _fs, importedFloorLabel: _fl, floorAreas: _f, keyPlanOwn: _k, pathways: _p, enlargedPlans: _e, ownSite: _o, layerIsolation: _l, ...rest } = sheet;
+  const { building: _b, wing: _w, suitePage: _s, suiteKey: _sk, fieldMarks: _fm, fieldSentAt: _fs, importedFloorLabel: _fl, floorAreas: _f, keyPlanOwn: _k, pathways: _p, enlargedPlans: _e, ownSite: _o, layerIsolation: _l, ...rest } = sheet;
   const { stamp: _stamp, ...titleBlock } = sheet.titleBlock;
   return {
     ...rest,
@@ -58,7 +58,7 @@ export function jobTemplateFrom(document: PlotDocument, input: { name: string; n
   const shapeIds = new Set(sections.flatMap((section) => section.sheets.flatMap((sheet) => sheet.shapes.map((shape) => shape.id))));
   const {
     viewportViews: _vv, tagCounters: _tc, closets: _cl, equipment: _eq, cableRuns: _cr, closetFloorRules: _fr, photos: _ph, wallPhotos: _wp,
-    issues: _is, riser: _ri, bomItems: _bi, cellNotes: _cn, overrides: _ov, lockedSources: _ls, fireAlarmTieIn: _fa, licenseEdits: _le, walks: _wk, fieldRemoved: _fd, fieldGone: _fg, activity: _ac,
+    issues: _is, riser: _ri, bomItems: _bi, cellNotes: _cn, overrides: _ov, lockedSources: _ls, fireAlarmTieIn: _fa, licenseEdits: _le, walks: _wk, fieldRemoved: _fd, fieldGone: _fg, pastSheetKeys: _pk, activity: _ac,
     ...kept
   } = named;
   return {

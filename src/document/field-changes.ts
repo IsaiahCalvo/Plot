@@ -1,6 +1,7 @@
 import { strFromU8 } from "fflate";
 import { ArchiveLimitError, unzipJobFile } from "./safe-unzip.ts";
 import { deviceField, deviceSuiteId, parseChecklistAnswers, type Block, type Category, type ChecklistAnswer, type Device, type FieldEvidence, type FieldTaken, type JobAttachment } from "./device.ts";
+import { sheetOfKey } from "./sheet-keys.ts";
 import { fieldRemovedDevice } from "./field-removed.ts";
 import { itemText, markupGeometry, pageFraction, paperFromFraction } from "./kvjob.ts";
 import { floorAreaAt } from "./floor-areas.ts";
@@ -203,8 +204,8 @@ const fromWalkthru = (page: InPage | undefined, sourceApp: string | undefined): 
 
 /**
  * The Sheet a page of the file is. In a file Walkthru wrote (GitHub #534), a page is only the Sheet an import made
- * from it (`Sheet.suitePage`); Walkthru's P01 is never read as a Plot drawing number. Otherwise: Plot's own Sheet id,
- * else the drawing number (B01), else a Sheet whose `suitePage` names the page (a Survey send-back of a walk, #619).
+ * from it (`Sheet.suitePage`); Walkthru's P01 is never read as a Plot drawing number. Otherwise: the Sheet the job file
+ * had by that key (sheet-keys.ts), else the drawing number (B01) unless that Sheet went out by another key, else a Sheet whose `suitePage` names the page (a Survey send-back of a walk, #619).
  */
 export function sheetOfPage(sheets: readonly Sheet[], page: InPage, sourceApp: string | undefined): Sheet | undefined {
   if (page.ownSheet) return sheets.find((sheet) => sheet.id === page.ownSheet);
@@ -213,7 +214,7 @@ export function sheetOfPage(sheets: readonly Sheet[], page: InPage, sourceApp: s
     return key ? sheets.find((sheet) => sheet.suitePage === key) : undefined;
   }
   const native = page.source?.app === "plot" ? page.source.nativeId : undefined;
-  const direct = sheets.find((sheet) => sheet.id === native) ?? sheets.find((sheet) => drawingNumber(sheet.id) === page.pageId);
+  const direct = (native ? sheetOfKey(sheets, native) : undefined) ?? sheets.find((sheet) => drawingNumber(sheet.id) === page.pageId && !(native && sheet.suiteKey));
   if (direct) return direct;
   // Walkthru→Plot→Survey→Plot send-back keeps Walkthru page ids (e.g. P01) while Plot's sheet is B02 with suitePage="walkthru:..." (#534).
   const keys = suitePageKeys(page);

@@ -7,6 +7,7 @@ import { isSystemDiagramSheet } from "./system-page/diagram-sheets.ts";
 import { isPhotoSheet } from "./photo-page/photo-sheets.ts";
 import { isSetScheduleSheet, setScheduleKindOfSheet, setScheduleRiders } from "./set-schedules/sheets.ts";
 import { generalNoteTexts } from "./general-notes.ts";
+import { keepKeys, sheetKeys } from "./sheet-keys.ts";
 
 /** Sheets Plot lays out itself: the Patching Schedule's, the set schedules' and the Typicals' detail Sheets. */
 function isGeneratedSheet(sheet: Sheet): boolean {
@@ -169,10 +170,11 @@ function renamedSheet(sheet: Sheet, id: string): Sheet {
 /** Apply a renumber plan to the whole host: Sheets, Devices, the last open Sheet. */
 export function applyRenumber<H extends SheetHost>(host: H, ids: ReadonlyMap<string, string>): H {
   if (ids.size === 0) return host;
+  const keyed = keepKeys(host.sections.flatMap((section) => section.sheets), ids, isGeneratedSheet);
   // A Section with no renumbered Sheet keeps its identity.
   const sections = host.sections.map((section) => (section.sheets.some((sheet) => ids.has(sheet.id)) ? {
     ...section,
-    sheets: section.sheets.map((sheet) => (ids.has(sheet.id) ? renamedSheet(sheet, ids.get(sheet.id)!) : sheet)),
+    sheets: section.sheets.map((sheet) => (ids.has(sheet.id) ? renamedSheet(keyed(sheet), ids.get(sheet.id)!) : sheet)),
   } : section));
   return remap({ ...host, sections }, ids) as H;
 }
@@ -239,8 +241,10 @@ function deleteSheet<H extends SheetHost>(host: H, sheetId: string, fate: SheetD
   const off = (host as { readonly schedulesOff?: readonly string[] }).schedulesOff;
   // The short schedules that shared the Sheet go off the set with it: one left behind would only make the Sheet again.
   const schedulesOff = offKind ? { schedulesOff: [...new Set([...(off ?? []), offKind, ...setScheduleRiders(sheet)])].sort() } : {};
+  // A crew's file can still name this Page, so no later Page goes by its key.
+  const past = isGeneratedSheet(sheet) ? {} : { pastSheetKeys: [...((host as { readonly pastSheetKeys?: readonly string[] }).pastSheetKeys ?? []), sheetKeys(host.sections.flatMap((item) => item.sheets)).get(sheetId)!] };
   // The gap stays: B01, B03 is right after deleting B02 (spec story 27).
-  return { ...host, sections, devices, lastOpenSheetId, ...(kept ? { issues: kept } : {}), ...schedulesOff };
+  return { ...host, sections, devices, lastOpenSheetId, ...(kept ? { issues: kept } : {}), ...schedulesOff, ...past };
 }
 
 /**

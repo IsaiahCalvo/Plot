@@ -105,6 +105,8 @@ export type Sheet = {
   readonly wing?: string;
   /** The page of another app this Sheet was made from, "walkthru:<page id>" (KAL-616), so a second import finds it. */
   readonly suitePage?: string;
+  /** The name a job file has for this Page, once its id is another one (sheet-keys.ts). Absent: its id. */
+  readonly suiteKey?: string;
   /** The marks Walkthru or Survey drew here, by Shape id, the ones deleted since too (field-mark-memory.ts). */
   readonly fieldMarks?: FieldMarksSeen;
   /** When the last file of field changes this Sheet took changes from was made (field-file-age.ts). */

@@ -19,6 +19,7 @@ import { bookmarkTitles } from "./set-check.ts";
 import { roomOf, typicalOf } from "./set-schedules/table.ts";
 import { allSheets, drawingNumber } from "./sheet.ts";
 import type { Sheet } from "./sheet.ts";
+import { sheetKeys } from "./sheet-keys.ts";
 import { planToPaper, sheetViewports } from "./viewports.ts";
 import { boxCorners, linkStyleOf, NOTE_COLORS } from "./placed-marks.ts";
 import { inkPieces, lookOf, type LookedMarkup } from "./walk-mark-look.ts";
@@ -165,6 +166,7 @@ const isPlan = (sheet: Sheet | undefined): sheet is Sheet => Boolean(sheet && (s
 export function kvjobPackage(document: PlotDocument, printed: readonly { readonly title: string; readonly widthPt: number; readonly heightPt: number }[], exportedAt: string): KvjobPackage {
   const sheets = allSheets(document);
   const sheetById = new Map(sheets.map((sheet) => [sheet.id, sheet]));
+  const keys = sheetKeys(sheets);
   const onPage = sheetPages(document, printed.map((page) => page.title));
   const sheetOfPage = new Map([...onPage].map(([sheetId, index]) => [index, sheetById.get(sheetId)!]));
   const pages: KvjobPage[] = printed.map((page, index) => {
@@ -178,7 +180,7 @@ export function kvjobPackage(document: PlotDocument, printed: readonly { readonl
       ...(text(sheet?.wing) ? { wing: text(sheet?.wing) } : {}),
       ...(floor ? { floor } : {}),
       title: page.title.trim() || pageId,
-      source: { app: "plot", nativeId: sheet?.id ?? `page-${index + 1}` },
+      source: { app: "plot", nativeId: (sheet && keys.get(sheet.id)) ?? `page-${index + 1}` },
     };
   });
   const aliases = categoryAliases(document);
