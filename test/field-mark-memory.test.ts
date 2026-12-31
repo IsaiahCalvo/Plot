@@ -286,3 +286,39 @@ describe("a red line the field changed in one way and the designer in another (K
     expect(at(take(blue, from(blue, [moved])))).toEqual(["#ff0000", true]);
   });
 });
+
+describe("a sticky note the field placed (KAL-1055)", async () => {
+  const start = (await landed(createProject({ name: "Notes" }), await walkOf({ nodes: [{ id: "c1", tag: "C1", x: 0.2, y: 0.3 }] }))).document;
+  const box = (left: number) => [{ x: left, y: 0.3 }, { x: left + 0.02, y: 0.3 }, { x: left + 0.02, y: 0.33 }, { x: left, y: 0.33 }];
+  const note = (text: string, sticky = "#74c0fc", left = 0.3, more: object = {}) => ({ kind: "markup", id: "n1", shape: "text", pageId: "B01", text, color: "#000000", points: [box(left)[0]], box: box(left), style: { fontSize: 12, opacity: 1, sticky }, ...more });
+  const taken = take(start, from(start, [note("Door swings in")]));
+  const [first] = page(taken).shapes;
+  const paper = (shape: Shape) => (shape.fill?.kind === "solid" ? shape.fill.color : null);
+  const wide = (shape: Shape) => (shape.geom as { a: { xIn: number } }).a.xIn;
+
+  it("lands as a Note with its words and paper, and is no news the second time", () => {
+    expect([first!.sticky, first!.note, paper(first!)?.toLowerCase()]).toEqual([true, "Door swings in", "#74c0fc"]);
+    expect(kinds(taken, from(taken, [{ ...note("Door swings in"), id: first!.id }]))).toEqual([]);
+  });
+
+  it("takes new words, paper and spot from the field", () => {
+    const [after] = page(take(taken, from(taken, [{ ...note("Door is locked", "#f783ac", 0.4), id: first!.id }]))).shapes;
+    expect([after!.note, paper(after!)?.toLowerCase(), wide(after!) > wide(first!)]).toEqual(["Door is locked", "#f783ac", true]);
+  });
+
+  it("goes out in the job file as the field's own note, and is not printed on the page as well", () => {
+    const pages = allSheets(taken).map((sheet) => ({ title: `${drawingNumber(sheet.id)} Plan`, widthPt: 1224, heightPt: 792 }));
+    const { annotations } = kvjobPackage(taken, pages, "2026-12-31T00:00:00.000Z") as unknown as { annotations: { id: string; shape: string; text?: string; style?: { sticky?: string } }[] };
+    const out = annotations.find((one) => one.id === first!.id)!;
+    expect([out.shape, out.text, out.style?.sticky?.toLowerCase()]).toEqual(["text", "Door swings in", "#74c0fc"]);
+    expect(page(withoutSentMarks(taken)).shapes).toHaveLength(0);
+  });
+
+  it("turns a square an older Survey sent into the Note it was", () => {
+    const old = take(start, from(start, [{ ...note(""), shape: "rectangle", points: box(0.3), box: undefined, style: { opacity: 1 } }]));
+    const [square] = page(old).shapes;
+    expect(square!.sticky).toBeUndefined();
+    const [after] = page(take(old, from(old, [{ ...note("Door swings in"), id: square!.id }]))).shapes;
+    expect([after!.sticky, after!.note]).toEqual([true, "Door swings in"]);
+  });
+});
