@@ -264,7 +264,7 @@ export const JOB_COMMANDS: Command[] = [
       }
       const flagsMap = new Map(args.flags);
       if (!flagsMap.has("label")) flagsMap.set("label", [`Accept ${wanted.length} field ${wanted.length === 1 ? "change" : "changes"}`]);
-      const result = write(ctx, { ...args, flags: flagsMap }, (doc) => [...acceptActions(doc, wanted), ...age.actions]);
+      const result = write(ctx, { ...args, flags: flagsMap }, (doc) => [...age.actions, ...acceptActions(doc, wanted)]);
       return { ...result, accepted: view(wanted), ...(age.words ? { warning: age.words } : {}), ...(listed.notes.length ? { notes: listed.notes } : {}), ...(skipped.length ? { skipped: view(skipped), note: fieldSkipNote(skipped, wanted.length) } : {}) };
     },
   },

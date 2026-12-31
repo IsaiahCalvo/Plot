@@ -54,3 +54,19 @@ it("offers an older file's changes with no tick, and says why", async () => {
   expect(doc().devices[0].name).toBe("CREW-1");
   expect(fieldFileAge(doc(), first.pkg, suggestions).older(suggestions[0]!)).toBe(true);
 });
+
+it("takes a file that deletes the Devices a Schedule Sheet is made of", async () => {
+  await ok("job", "new", "G", "--name", "G");
+  await ok("device", "add", "G", "--block", "block-c", "--sheet", "B01", "--at", "5,5");
+  await ok("job", "export-kvjob", "G");
+  const sent = JSON.parse(strFromU8(unzipSync(new Uint8Array(readFileSync(path.join(root, "G", "G.kvjob"))))["package.json"]!));
+  const sheets = (): string[] => readPlot(path.join(root, "G", "G.plt")).document.sections.flatMap((section) => section.sheets.map((sheet) => sheet.id));
+  const before = sheets();
+  const file = path.join(root, "deleted.kvjob");
+  const removed = sent.items.map((item: any) => ({ suiteId: item.suiteId, tag: item.tag, pageId: item.pageId, nativeId: item.source.nativeId }));
+  writeFileSync(file, zipSync({ "package.json": strToU8(JSON.stringify({ ...sent, sourceApp: "survey", exportedAt: "2026-12-30T18:00:00.000Z", items: [], annotations: [], removed })) }));
+  expect((await ok("job", "field-changes", "G", file, "--accept", "all")).changed).toBe(true);
+  expect(readPlot(path.join(root, "G", "G.plt")).document.devices).toEqual([]);
+  // Its Schedule Sheet went with the Device, and the file is remembered on the ones that stay.
+  expect(before.some((id) => !sheets().includes(id))).toBe(true);
+});

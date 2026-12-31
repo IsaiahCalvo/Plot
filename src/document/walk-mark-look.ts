@@ -1,3 +1,4 @@
+import type { FieldFacts } from "./field-mark-memory.ts";
 import { DEFAULT_HATCH, MAX_HATCH_SCALE, MIN_HATCH_SCALE } from "./hatch.ts";
 import { normalizeHex, type FillStyle } from "./fill-style.ts";
 import type { KvjobMarkup } from "./field-changes.ts";
@@ -58,8 +59,18 @@ export type LookedMarkup = Omit<KvjobMarkup, "shape"> & {
   readonly untouched?: boolean;
   /** How it looks in Survey, in a few letters, when the field changed it. */
   readonly print?: string;
+  /** The field changed how it looks, told, and put it back, all since the last job came to it. */
+  readonly undone?: boolean;
+  /** When a look of it was last taken here, as far as that job knew. A file from an older Survey doesn't say. */
+  readonly takenSeen?: string;
   /** Which of Survey's looks was taken here last. */
   readonly taken?: { readonly said: string; readonly at: string };
+  /** Whether its Note or Subject changed in Survey since the job came there. A file from an older Survey doesn't say. */
+  readonly changedFacts?: readonly string[];
+  /** When Plot made its last take that the job in Survey knew of. */
+  readonly factsSeen?: string;
+  /** The Note and Subject taken here from Survey last. */
+  readonly factsTaken?: FieldFacts;
   /** The walk's own id for a mark that reached Survey from the walk and not from this job. */
   readonly walkMarkId?: string;
   /** A mark on words in Survey: highlight, underline, strikeout or squiggly. */

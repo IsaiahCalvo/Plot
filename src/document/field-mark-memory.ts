@@ -7,8 +7,10 @@ import type { Sheet } from "./sheet.ts";
  * kept and no longer among the Sheet's Shapes was deleted by the designer, so the same file sent again doesn't bring
  * it back. How it looked is kept too: a red line drawn anew in the field since then is news.
  */
-export type FieldMarkSeen = { /** The look Survey said, once it is taken here, and when its file was made. */ readonly taken?: FieldMarkTaken; readonly box: readonly [number, number, number, number]; readonly color: string; readonly text?: string; readonly look?: string };
+export type FieldMarkSeen = { readonly facts?: FieldFacts; /** The look Survey said, once it is taken here, and when its file was made. */ readonly taken?: FieldMarkTaken; readonly box: readonly [number, number, number, number]; readonly color: string; readonly text?: string; readonly look?: string };
 export type FieldMarkTaken = { readonly said: string; readonly at: string };
+/** What the field last said about the mark, its Note and Subject, and when its file was made if a person took them here. */
+export type FieldFacts = { readonly note?: string; readonly subject?: string; readonly at?: string };
 export type FieldMarksSeen = Readonly<Record<string, FieldMarkSeen>>;
 
 const round = (value: number): number => Math.round(value * 1000) / 1000;
@@ -39,16 +41,26 @@ function seenAs(shape: Shape): FieldMarkSeen {
   return { box: [round(xIn), round(yIn), round(widthIn), round(heightIn)], color: shape.stroke.color.toLowerCase(), ...(text ? { text } : {}), look: lookSeen(shape) };
 }
 
+function factsSeen(sheet: Sheet, shape: Shape, at?: string): { readonly facts?: FieldFacts } {
+  const before = factsTaken(sheet, shape.id);
+  if (before && !at) return { facts: before };
+  const { note, subject } = shape;
+  return note || subject || at ? { facts: { ...(note ? { note } : {}), ...(subject ? { subject } : {}), ...(at ? { at } : {}) } } : {};
+}
+
 /** The Sheet with these marks remembered, over how they looked before. */
-export function withFieldMarksSeen(sheet: Sheet, shapes: readonly Shape[], taken?: Readonly<Record<string, FieldMarkTaken>>): Sheet {
+export function withFieldMarksSeen(sheet: Sheet, shapes: readonly Shape[], taken?: Readonly<Record<string, FieldMarkTaken>>, factsAt?: string): Sheet {
   return { ...sheet, fieldMarks: { ...sheet.fieldMarks, ...Object.fromEntries(shapes.map((shape) => {
     const said = taken?.[shape.id] ?? markTaken(sheet, shape.id);
-    return [shape.id, { ...seenAs(shape), ...(said ? { taken: said } : {}) }];
+    return [shape.id, { ...seenAs(shape), ...(said ? { taken: said } : {}), ...factsSeen(sheet, shape, factsAt) }];
   })) } };
 }
 
 /** What Survey said of this mark when it was last taken here. The next send tells Survey, so what the designer changed after that is the newer one there (KAL-1055). */
 export const markTaken = (sheet: Sheet, id: string): FieldMarkTaken | undefined => (sheet.fieldMarks && Object.hasOwn(sheet.fieldMarks, id) ? sheet.fieldMarks[id]!.taken : undefined);
+
+/** What the field last said about this mark. The next send tells Survey which of its words were taken here. */
+export const factsTaken = (sheet: Sheet, id: string): FieldFacts | undefined => (sheet.fieldMarks && Object.hasOwn(sheet.fieldMarks, id) ? sheet.fieldMarks[id]!.facts : undefined);
 
 /** The Sheet without these: the field deleted them itself, so one that comes again was put back there. */
 export function withoutFieldMarksSeen(sheet: Sheet, ids: readonly string[]): Sheet {
@@ -95,12 +107,18 @@ function parseTaken(raw: unknown): { readonly taken?: FieldMarkTaken } {
   return typeof said === "string" && said && typeof at === "string" && at ? { taken: { said, at } } : {};
 }
 
+function parseFacts(raw: unknown): { readonly facts?: FieldFacts } {
+  const { note, subject, at } = (raw ?? {}) as Partial<Record<keyof FieldFacts, unknown>>;
+  const kept = Object.fromEntries(Object.entries({ note, subject, at }).filter(([, one]) => typeof one === "string" && one)) as FieldFacts;
+  return Object.keys(kept).length ? { facts: kept } : {};
+}
+
 export function parseFieldMarksSeen(raw: unknown): { readonly fieldMarks?: FieldMarksSeen } {
   if (typeof raw !== "object" || raw === null || Array.isArray(raw)) return {};
   const kept = Object.entries(raw).flatMap(([id, one]): [string, FieldMarkSeen][] => {
-    const { box, color, text, look, taken } = (one ?? {}) as Partial<Record<keyof FieldMarkSeen, unknown>>;
+    const { box, color, text, look, taken, facts } = (one ?? {}) as Partial<Record<keyof FieldMarkSeen, unknown>>;
     if (!Array.isArray(box) || box.length !== 4 || !box.every(Number.isFinite) || typeof color !== "string") return [];
-    return [[id, { box: box as unknown as FieldMarkSeen["box"], color, ...(typeof text === "string" && text ? { text } : {}), ...(typeof look === "string" && look ? { look } : {}), ...parseTaken(taken) }]];
+    return [[id, { box: box as unknown as FieldMarkSeen["box"], color, ...(typeof text === "string" && text ? { text } : {}), ...(typeof look === "string" && look ? { look } : {}), ...parseTaken(taken), ...parseFacts(facts) }]];
   });
   return kept.length ? { fieldMarks: Object.fromEntries(kept) } : {};
 }

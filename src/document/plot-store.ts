@@ -82,8 +82,11 @@ export function readRevision(filePath: string): Revision | null {
   return { revision: revisionOf(bytes), modifiedAt: statSync(filePath).mtime.toISOString() };
 }
 
-/** Write next to the target, flush, then rename over it: the old file stays whole until the new one is. */
-export function writeFileAtomic(filePath: string, data: string | Uint8Array): void {
+/**
+ * Write next to the target, flush, then rename over it: the old file stays whole until the new one is.
+ * `last` has the final say, right before the rename: when it throws, nothing changes.
+ */
+export function writeFileAtomic(filePath: string, data: string | Uint8Array, last?: () => void): void {
   mkdirSync(path.dirname(filePath), { recursive: true });
   const temp = path.join(path.dirname(filePath), `.${path.basename(filePath)}.${randomBytes(4).toString("hex")}.tmp`);
   const fd = openSync(temp, "w");
@@ -98,6 +101,7 @@ export function writeFileAtomic(filePath: string, data: string | Uint8Array): vo
     closeSync(fd);
   }
   try {
+    last?.();
     renameSync(temp, filePath);
   } catch (error) {
     rmSync(temp, { force: true });
@@ -237,6 +241,7 @@ export function writePlot(input: {
 }): SavedPlot {
   const filePath = input.path;
   const name = path.basename(filePath);
+  const stale = (now: Revision) => new PlotSaveRefused("stale", `${name} changed in another window since this one last saved.`, now);
   const current = readRevision(filePath);
   // The twin first: a Mac's disk, like Windows, finds Gym.plt when asked for gym.plt.
   const twin = input.create ? caseTwinOf(filePath) : null;
@@ -250,15 +255,19 @@ export function writePlot(input: {
     if (!current) {
       throw new PlotSaveRefused("missing", `${name} is no longer in the job folder. Someone moved, renamed or deleted it outside Plot.`);
     }
-    if (current.revision !== input.baseRevision) {
-      throw new PlotSaveRefused("stale", `${name} changed in another window since this one last saved.`, current);
-    }
+    if (current.revision !== input.baseRevision) throw stale(current);
   }
   // Attached PDFs go beside the job file, named in it, never copied in (attachment-store.ts).
   mkdirSync(path.dirname(filePath), { recursive: true });
   const text = serializePlot(attachmentsOut(input.document, path.dirname(filePath)));
   const backup = current ? backupBeforeWrite(filePath, input.policy, input.now) : null;
-  writeFileAtomic(filePath, text);
+  // A big job takes a moment to write out. The command line or another Plot can save the same file in
+  // that moment, so the file is looked at once more before this one lands on it.
+  writeFileAtomic(filePath, text, () => {
+    if (input.create || typeof input.baseRevision !== "string") return;
+    const now = readRevision(filePath);
+    if (now && now.revision !== input.baseRevision) throw stale(now);
+  });
   const kept = writePatchingSidecar(filePath, input.document);
   return { path: filePath, revision: revisionOf(text), modifiedAt: statSync(filePath).mtime.toISOString(), backup, ...(kept ? { patchingExcelKept: true as const } : {}) };
 }
