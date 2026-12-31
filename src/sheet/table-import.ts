@@ -1,5 +1,5 @@
 import { autoRoomsFor, withAutoLocations, type AutoRooms } from "../document/auto-location.ts";
-import { parseDelimited } from "../document/delimited.ts";
+import { parseDelimited, tableText } from "../document/delimited.ts";
 import { applyBatchWithHistory, type PlotHistory } from "../document/history.ts";
 import type { PlotAction, PlotDocument } from "../document/model.ts";
 import { isReadOnlyScheduleKind, type ReadOnlyScheduleKind } from "../document/schedule.ts";
@@ -34,7 +34,7 @@ export function tableEditActions(document: PlotDocument, id: TableId, edits: rea
 
 /** A picked file's rows as text: a workbook's first tab, or CSV and TSV. */
 export async function tableFileRows(name: string, bytes: Uint8Array): Promise<string[][]> {
-  if (/\.(csv|tsv|txt)$/i.test(name)) return parseDelimited(new TextDecoder().decode(bytes));
+  if (/\.(csv|tsv|txt)$/i.test(name)) return parseDelimited(tableText(bytes));
   return readXlsxSheet(bytes);
 }
 

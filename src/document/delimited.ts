@@ -27,18 +27,29 @@ export function tableText(bytes: Uint8Array): string {
   }
 }
 
+/** Every line has the same count of semicolons outside quotes, and the first line has no comma: words with a stray ";" don't. */
+function partedBySemicolons(text: string): boolean {
+  const lines = text.replace(/"[^"]*"/g, "").split("\n").filter((line) => line.trim() !== "");
+  const count = (line: string): number => line.split(";").length - 1;
+  return lines.length > 1 && count(lines[0]!) > 0 && !lines[0]!.includes(",") && lines.every((line) => count(line) === count(lines[0]!));
+}
+
 /**
  * Rows of cells. A leading byte-order mark and one trailing line break are
  * dropped (Excel ends every copy with one); a blank line inside stays a blank
- * row. `auto` reads tabs when any line has one, else commas.
+ * row. `auto` reads tabs when any line has one, else commas, or the semicolons
+ * Excel writes in a CSV where 8,5 is a number (Germany, France, Brazil).
  */
 export function parseDelimited(text: string, delimiter: Delimiter = "auto"): string[][] {
   const bare = text.charCodeAt(0) === BYTE_ORDER_MARK ? text.slice(1) : text;
-  const clean = bare.replace(/\r\n?/g, "\n");
+  const lines = bare.replace(/\r\n?/g, "\n");
+  // Excel's own note of what stands between the cells, on a line of its own.
+  const told = delimiter === "auto" ? /^"?sep=([,;\t])"?\n/i.exec(lines) : null;
+  const clean = told ? lines.slice(told[0].length) : lines;
   if (clean.length === 0) {
     return [];
   }
-  const chosen = delimiter === "auto" ? (clean.includes("\t") ? "\t" : ",") : delimiter;
+  const chosen = delimiter === "auto" ? (told?.[1] ?? (clean.includes("\t") ? "\t" : partedBySemicolons(clean) ? ";" : ",")) : delimiter;
   const result = Papa.parse<string[]>(clean, { delimiter: chosen, newline: "\n", skipEmptyLines: false, quoteChar: '"' });
   const rows = result.data.map((row) => row.map((cell) => String(cell ?? "")));
   const last = rows[rows.length - 1];
