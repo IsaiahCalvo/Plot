@@ -40,9 +40,14 @@ export function homeLibraryTitle(): string {
   return stateNow().company?.id ? "Library" : LIBRARY_WORDS.mine;
 }
 
-/** The line under the title: where the changes are. */
+/** The line under the title: the count, as on every Home page. Changes that wait say so instead (KAL-1076). */
 export function homeLibraryCountHtml(): string {
-  return page.owner ? esc(libraryStatusLine(stateNow())) : "";
+  if (!page.owner) return "";
+  const state = stateNow();
+  const line = libraryStatusLine(state);
+  if (line !== "Synced" && line !== "Syncing…") return esc(line);
+  const count = outlineOf(state).length;
+  return `<b>${count}</b> ${count === 1 ? "category" : "categories"}`;
 }
 
 export function homeLibraryTabsHtml(state: LibraryState = stateNow()): string {
@@ -79,7 +84,7 @@ export function homeLibraryPageHtml(): string {
   }
   const state = stateNow();
   return `<section class="home-card home-library" aria-label="${LIBRARY_WORDS[scopeOf(state)]}">
-    <div class="home-library-head"><h2 class="home-part-label">Categories<span class="num" data-library-count>${outlineOf(state).length}</span></h2><button type="button" class="home-icon-btn" data-library-focus aria-label="Add Category" data-tip="Add Category">${icon("sPlus", 14)}</button></div>
+    <div class="home-library-head"><h2 class="home-part-label">Categories</h2><button type="button" class="home-icon-btn" data-library-focus aria-label="Add Category" data-tip="Add Category">${icon("sPlus", 14)}</button></div>
     <form class="home-library-add" data-library-add><input class="home-dialog-field" data-kind="name" name="name" type="text" value="${esc(page.typed)}" placeholder="New Category, for example Camera" aria-label="New Category in ${LIBRARY_WORDS[scopeOf(state)]}" maxlength="120" autocomplete="off" spellcheck="false" /><button type="submit" class="p-btn is-primary"${page.typed.trim() ? "" : " disabled"}>Add</button></form>
     <div class="home-library-body" data-library-list>${homeLibraryListHtml(state)}</div>
   </section>`;
@@ -99,8 +104,6 @@ function redraw(): void {
   const open = document.activeElement instanceof HTMLElement ? document.activeElement.dataset.libraryMore : undefined;
   list.innerHTML = homeLibraryListHtml(state);
   page.live.bindRows(list);
-  const count = document.querySelector<HTMLElement>("[data-library-count]");
-  if (count) count.textContent = String(outlineOf(state).length);
   const title = document.querySelector<HTMLElement>(".home-shell .landing-title");
   if (title) title.textContent = homeLibraryTitle();
   const line = document.querySelector<HTMLElement>(".home-head .home-count");

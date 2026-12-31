@@ -201,24 +201,29 @@ export function docMenuHtml(plot: LandingPlot, input: Pick<DocRowInput, "suite" 
   const row = (glyph: Parameters<typeof icon>[0], label: string, attr: string, off = "", danger = false) =>
     `<button type="button" role="menuitem" class="home-menu-item${danger ? " is-danger" : ""}" ${off ? `aria-disabled="true" data-tip="${esc(off)}"` : attr}>${icon(glyph, 14)}<span>${label}</span></button>`;
   const locked = (verb: LockedVerb) => lockedReason([plot], verb) ?? "";
-  const items = [
+  // One group for each kind of job, with a line between them, as in Survey's and Walkthru's (KAL-1076).
+  const items = [[
     row("sDoc", "Open", `data-open-path="${path}"`, plot.remote && !plot.remote.available ? FILE_PENDING : ""),
     row("sInfo", "Details", `data-home-details="${path}"`).replace('class="home-menu-item"', 'class="home-menu-item home-phone-only"'),
     readable && facts.edit ? row("sEdit", "Rename", `data-home-rename="${path}"`, locked("rename")) : "",
+  ], [
     readable ? row("sDuplicate", "Duplicate", `data-home-duplicate="${path}"`) : "",
     readable ? row("sCopy", "Copy", `data-home-clip-copy="${path}"`) : "",
     row("sPaste", "Paste", `data-home-clip-paste="${path}"`, clip.held() ? "" : "Copy a document first"),
     row("sTag", (plot.labels ?? []).length ? "Edit labels…" : "Add label…", `data-home-labels="${esc(markKey(plot))}"`),
+  ], [
     readable ? row("sDownload", "Export PDF", `data-home-download="${path}"`) : "",
     readable ? (["survey", "walkthru"] as const).map((target) => row(target === "survey" ? "surveyApp" : "walkthruApp", `Send to ${target === "survey" ? "Survey" : "Walkthru"}`, `data-home-send="${target}" data-path="${path}"`)).join("") : "",
     input.suite && readable ? row("sShare", "Invite people or copy link…", `data-suite-share="${path}"`) : "",
+  ], [
     readable && facts.edit ? row("sMoveTo", "Move to project…", `data-home-move="${path}"`, locked("move")) : "",
     readable ? row("sMoveTo", "Copy to project…", `data-home-copy="${path}"`) : "",
     readable && facts.locking ? row(facts.lock ? "sLockOpen" : "sLock", facts.lock ? "Unlock document" : "Lock document", `data-home-lock="${path}"`, facts.locking === "own" ? "" : NOT_YOURS_TO_LOCK) : "",
     readable && facts.offline ? row("sOffline", OFFLINE_LABEL[facts.offline], `data-home-offline="${path}"`, facts.offline === "making" ? "It is being kept on this device now" : "") : "",
+  ], [
     // A server from before Archive says neither yes nor no (locking is null): no Delete to offer on an online file.
-    input.canDelete && (facts.remove || facts.locking) ? `<div class="home-menu-sep" role="separator"></div>${row("sTrash", "Delete", `data-delete-plot="${path}" data-delete-plot-name="${esc(name)}"`, facts.remove ? locked("delete") : NOT_YOURS_TO_DELETE, true)}` : "",
-  ].join("");
+    input.canDelete && (facts.remove || facts.locking) ? row("sTrash", "Delete", `data-delete-plot="${path}" data-delete-plot-name="${esc(name)}"`, facts.remove ? locked("delete") : NOT_YOURS_TO_DELETE, true) : "",
+  ]].map((group) => group.join("")).filter(Boolean).join('<div class="home-menu-sep" role="separator"></div>');
   return `<div class="home-menu" role="menu" aria-label="${esc(name)}" hidden><span class="home-menu-glide" aria-hidden="true"><span class="home-menu-glide-bar"></span></span>${items}</div>`;
 }
 
@@ -425,7 +430,7 @@ export function homeEmptyStateHtml(input: {
   const words = input.description
     ? `<div class="home-empty-words"><p class="home-empty-line">${esc(input.line)}</p><p class="home-empty-note">${esc(input.description)}</p></div>`
     : `<p class="home-empty-line is-plain">${esc(input.line)}</p>`;
-  return `<div class="home-empty" style="padding-top:${input.pad ?? 48}px" role="status"><div class="home-empty-in"><span class="home-empty-tile${input.glyph === "sDoc" ? " is-doc" : ""}" aria-hidden="true">${icon(input.glyph, 20)}</span>${words}${action}${secondary}</div></div>`;
+  return `<div class="home-empty" style="padding-top:${input.pad ?? 48}px" role="status"><div class="home-empty-in"><span class="home-empty-tile${input.glyph === "sDoc" ? " is-doc" : input.glyph === "sTemplate" ? " is-template" : ""}" aria-hidden="true">${icon(input.glyph, 20)}</span>${words}${action}${secondary}</div></div>`;
 }
 
 /** What a person typed, under "No … match your search", so a slip shows (KAL-1003). */

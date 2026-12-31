@@ -238,6 +238,7 @@ html[data-theme="dark"] :is(.paper, .paper-draft, .theme-paper, [data-stencil] .
   --shadow-lift: 0 6px 18px rgba(0, 0, 0, 0.12);
   /* Survey's content colour for a document (utils/contentTypeColors.js); in Light, Survey's Home blue. */
   --content-doc: #2f6aa3;
+  --content-template: #7d4fa8;
   /* The grey behind a dialog: deep enough that the panels under a wide dialog read as set back, not as
      its own words cut off at its edge (the terminal editor, Isaiah, 2026-11-17). Plain, with no blur, in all three apps
      (KAL-1001): Survey's own no-blur scrim. */
@@ -341,6 +342,7 @@ html[data-theme="dark"] :is(.paper, .paper-draft, .theme-paper, [data-stencil] .
   --shadow-card: var(--shadow-dialog);
   --shadow-lift: 0 6px 18px rgba(0, 0, 0, 0.35);
   --content-doc: #7ab7e6;
+  --content-template: #c293e6;
   --overlay: rgba(10, 10, 11, 0.72); /* Survey's no-blur --overlay-scrim */
   --scrim-canvas: color-mix(in srgb, var(--desk) 58%, transparent);
 
