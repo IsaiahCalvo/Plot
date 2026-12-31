@@ -1063,8 +1063,9 @@ export type PlotAction =
       readonly batch?: readonly { readonly deviceId: string; readonly value: string }[];
     }
   | { readonly type: "keepJobItemData"; readonly key: string; readonly bySuite?: boolean; readonly evidence?: FieldEvidence; readonly description?: string; readonly attachments?: readonly JobAttachment[];
-      /** Media ids the walk took off the Device. A Photo field that still shows one of them is cleared. */
+      /** Media ids the walk took off the Device, or the field did (`byField`). A Photo field that still shows one of them is cleared. */
       readonly takeOff?: readonly string[];
+      readonly byField?: boolean;
       /** A walk photo for the Device's Photo field, kept only when the Device has none yet (#810). */
       readonly photo?: { readonly mimeType: string; readonly bytesBase64: string; readonly widthPx: number; readonly heightPx: number; readonly source?: string; readonly note?: string } }
   /** Swap the Block (the camera or door model) of many Devices in one step: a pick, or every one in the job. */
@@ -4873,8 +4874,12 @@ function applyActionCore(input: {
         const shown = gone.size ? photoOf(document, device.id) : null;
         // One he wrote his own note on stays in the Photo field.
         if (shown && device.jobAttachments?.some((entry) => gone.has(entry.mediaId) && entry.bytesBase64 === shown.image.bytesBase64 && cleanNote(entry.caption) === shown.note)) photos = withPhoto(photos, device.id, null);
+        const given = new Set((action.attachments ?? []).map((entry) => entry.mediaId));
+        const { fieldMediaOff = [], ...rest } = device;
+        const offByField = [...new Set([...fieldMediaOff, ...(action.byField ? gone : [])])].filter((id) => !given.has(id));
         return {
-          ...device,
+          ...rest,
+          ...(offByField.length ? { fieldMediaOff: offByField } : {}),
           ...(gone.size && device.jobAttachments ? { jobAttachments: device.jobAttachments.filter((entry) => !gone.has(entry.mediaId)) } : {}),
           ...(action.evidence ? { fieldEvidence: action.evidence, description: action.description ?? device.description } : {}),
           ...(action.attachments ? { jobAttachments: [...new Map([...(device.jobAttachments ?? []), ...action.attachments].map((entry) => [entry.mediaId, entry])).values()] } : {}),

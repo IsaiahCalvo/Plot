@@ -683,7 +683,9 @@ export async function planWalkImport(document: PlotDocument, sent: WalkFile, pic
   }
   for (const { suiteId, attachments: entries, evidence, description, had } of placed.itemData) {
     const all = entries.flatMap((id) => attachments.get(id) ?? []);
-    const found = had ? newMedia(had.jobAttachments, all) : all;
+    // One the field took off stays off, unless the walk gives it to this device anew.
+    const stayOff = new Set((had?.fieldMediaOff ?? []).filter((id) => older || memory.record?.devices[suiteId]?.media?.includes(id)));
+    const found = had ? newMedia(had.jobAttachments, all.filter((entry) => !stayOff.has(entry.mediaId))) : all;
     if (had && found.length) mediaHere.push({ tag: had.name, media: found.map(({ kind, file }) => ({ kind, file })) });
     const photo = walkPhoto(found);
     if (found.length || evidence) actions.push({ type: "keepJobItemData", key: suiteId, bySuite: true, ...(found.length ? { attachments: found } : {}), ...(photo ? { photo } : {}), evidence, description });
