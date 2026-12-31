@@ -171,6 +171,15 @@ function readForHome(value: unknown): PlotDocument {
   return document;
 }
 
+/** A sample as this browser's own job: with the build's id, two people who shared it would share one row online. */
+function ownSample(seed: unknown): PlotDocument {
+  const read = readForHome(seed);
+  const own = { ...read, project: { ...read.project, id: crypto.randomUUID() } };
+  unlaid.delete(read);
+  unlaid.add(own);
+  return own;
+}
+
 /** The job to open, download or share, its pages laid out. One that can't be goes to the jobs that won't open. */
 function jobToOpen(store: Store, path: string): PlotDocument | undefined {
   const document = store[path];
@@ -539,7 +548,7 @@ function load(): Store {
   if (notDown.size > 0) writeRevs(memoryRevs);
   // The samples go in on the first visit only, so a renamed or changed sample stays as he left it.
   if (fresh) {
-    for (const [path, seed] of Object.entries(options.seeds)) memory[path] ??= readForHome(seed);
+    for (const [path, seed] of Object.entries(options.seeds)) memory[path] ??= ownSample(seed);
   } else {
     takeNewSeeds(memory);
   }
@@ -577,7 +586,7 @@ function takeNewSeeds(store: Store): void {
       store[`${name}/${name}.plt`] = kept;
       changed.add(`${name}/${name}.plt`);
     }
-    store[path] = readForHome(seed);
+    store[path] = ownSample(seed);
     changed.add(path);
   }
   persist(store);

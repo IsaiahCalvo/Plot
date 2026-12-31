@@ -258,10 +258,14 @@ export async function sendShared(listAgain = false): Promise<void> {
       sends = fresh.online ? jobsToSend(local, listed(fresh), fresh.projects, knownSaves()) : [];
     }
     const refused = await sendJobs(sends);
+    // The same file shared by someone at another company holds its row there: this copy takes a row of its own.
+    const ownRow = new Set<string>();
+    for (const each of refused) if (each.taken && (await takeOwnRow(each.path))) ownRow.add(each.path);
+    if (ownRow.size > 0) sendAgain = true;
     // Behind another computer's save by now: asked just below, not a failure to report.
     const movedOn = new Set(refused.filter((each) => each.moved).map((each) => each.path));
-    const failed = refused.filter((each) => !each.moved);
-    sends = sends.filter((send) => !movedOn.has(send.path));
+    const failed = refused.filter((each) => !each.moved && !ownRow.has(each.path));
+    sends = sends.filter((send) => !movedOn.has(send.path) && !ownRow.has(send.path));
     for (const send of sends) if (!failed.some((each) => each.path === send.path)) knowSave(send.row.p_id, send.row.p_revision);
     const moved = jobsBehind(local, suiteState().jobs, suiteState().projects, knownSaves());
     // Nothing changed here since: the newer save just takes the old one's place, with nothing to ask.
@@ -986,6 +990,19 @@ export async function putInProject(path: string, projectId: string | null): Prom
   }
   const problem = await writeLink(path, project ? { jobId: jobIdFor({ id: plot.share?.projectId ?? "", suite: before ?? undefined }), projectId: project.id, projectName: project.name } : null);
   if (problem) throw new Error(problem);
+}
+
+/** Jobs given a row of their own this session: a second refusal is a real one. */
+const gaveOwnRow = new Set<string>();
+
+/** Put this copy under a new row id. False for a job that was up before: that one was moved out of his reach. */
+async function takeOwnRow(path: string): Promise<boolean> {
+  const link = hooks?.plots().find((each) => each.path === path)?.share?.suite;
+  if (!link || gaveOwnRow.has(path) || knownSaves().has(link.jobId)) return false;
+  gaveOwnRow.add(path);
+  if (await writeLink(path, { ...link, jobId: crypto.randomUUID() })) return false;
+  await hooks?.refreshPlots();
+  return true;
 }
 
 async function writeLink(path: string, link: SuiteLink | null): Promise<string | null> {
