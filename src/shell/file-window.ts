@@ -24,8 +24,6 @@ type Options = {
   plotPath?: string | null;
   /** Said at once: a Microsoft sign-in that came back refused. */
   error?: string;
-  /** The press that opened the window said Connect. */
-  connectOnOpen?: boolean;
   start?: "recent" | "google";
 } & (
   | { mode: "home" | "import"; onImport: (file: File) => void }
@@ -170,6 +168,4 @@ export function openFileWindow(options: Options): void {
     classes: { button: "home-dialog-btn", primary: "home-dialog-btn is-primary", field: "home-dialog-field" },
     ...(options.error ? { error: options.error } : {}),
   });
-  // Straight from the press that said Connect, so the browser still lets a sign-in tab open.
-  if (options.connectOnOpen && !options.error) setTimeout(() => card.querySelector<HTMLButtonElement>(".file-browser__message > .is-primary")?.click(), 0);
 }
