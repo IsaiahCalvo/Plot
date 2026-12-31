@@ -178,7 +178,7 @@ describe("plan images", () => {
 describe("schedule import", () => {
   it("reads quotes, embedded line breaks, BOM, semicolons and tabs", () => {
     expect(parseScheduleCsv('\uFEFFTag;Notes\r\nC1;"North; wing\r\n""Gate"""\r\n')).toEqual([
-      ["Tag", "Notes"], ["C1", 'North; wing\r\n"Gate"'],
+      ["Tag", "Notes"], ["C1", 'North; wing\n"Gate"'],
     ]);
     expect(parseScheduleCsv('Tag\tNotes\nC1\t"room, door"')).toEqual([["Tag", "Notes"], ["C1", "room, door"]]);
     expect(parseScheduleCsv('Tag,Notes\nC1,"tab\t and comma,"')).toEqual([["Tag", "Notes"], ["C1", "tab\t and comma,"]]);

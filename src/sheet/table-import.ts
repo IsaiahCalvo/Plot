@@ -5,7 +5,7 @@ import type { PlotAction, PlotDocument } from "../document/model.ts";
 import { isReadOnlyScheduleKind, type ReadOnlyScheduleKind } from "../document/schedule.ts";
 import { tableData, tableSpec, type TableId } from "../document/tables/index.ts";
 import { planTableImport, TableClashError, tableImportLabel, tableImportSummary, type TableCellEdit, type TableClash, type TableClashResolution, type TableImportPlan } from "../document/tables/excel.ts";
-import { readXlsxSheet, xlsxMergesOf, xlsxRowsUnfilled } from "../document/xlsx.ts";
+import { fromHeader, readXlsxSheet, xlsxMergesOf, xlsxRowsUnfilled } from "../document/xlsx.ts";
 import { customIdOf, customTableOf, isCustomKind } from "../document/tables/custom.ts";
 import { planCustomImport } from "../document/tables/custom-excel.ts";
 import { actionsForEdits, gridViewOf, type GridColumnKey, type GridEdit } from "./schedule-grid-map.ts";
@@ -34,7 +34,7 @@ export function tableEditActions(document: PlotDocument, id: TableId, edits: rea
 
 /** A picked file's rows as text: a workbook's first tab, or CSV and TSV. */
 export async function tableFileRows(name: string, bytes: Uint8Array): Promise<string[][]> {
-  if (/\.(csv|tsv|txt)$/i.test(name)) return parseDelimited(tableText(bytes), /\.csv$/i.test(name) ? "csv" : "auto");
+  if (/\.(csv|tsv|txt)$/i.test(name)) return fromHeader(parseDelimited(tableText(bytes), /\.csv$/i.test(name) ? "csv" : "auto"));
   return readXlsxSheet(bytes);
 }
 

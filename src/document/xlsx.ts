@@ -344,11 +344,11 @@ function mergedDown(rows: string[][], merges: readonly XlsxMerge[]): string[][] 
 }
 
 /** A sheet from its header row, with its merged blocks counted from there. */
-function tableOf(utils: SheetJs["utils"], sheet: WorkSheet | undefined, all: string[][]): { rows: string[][]; merges: XlsxMerge[] } {
+function tableOf(utils: SheetJs["utils"], sheet: WorkSheet | undefined, all: string[][]): { rows: string[][]; merges: XlsxMerge[]; above: number } {
   const rows = fromHeader(all);
   const top = (sheet?.["!ref"] ? utils.decode_range(sheet["!ref"]).s.r : 0) + (all.length - rows.length);
   const merges = (sheet?.["!merges"] ?? []).map((range) => ({ row: range.s.r - top, col: range.s.c, rows: range.e.r - range.s.r + 1, cols: range.e.c - range.s.c + 1 })).filter((merge) => merge.row >= 0);
-  return { rows, merges };
+  return { rows, merges, above: top };
 }
 
 /** A zip (`.xlsx`, `.ods`) or an old binary `.xls`; anything else is read as text. */
@@ -358,8 +358,11 @@ function isWorkbookBytes(bytes: Uint8Array): boolean {
   return zip || ole;
 }
 
-function fromHeader(rows: string[][]): string[][] {
-  const at = rows.slice(0, HEADER_SEARCH_ROWS).findIndex(isTagHeader);
+/** The row that names a Tag, near the top; -1 with none. */
+export const headerRowAt = (rows: readonly (readonly string[])[]): number => rows.slice(0, HEADER_SEARCH_ROWS).findIndex(isTagHeader);
+
+export function fromHeader(rows: string[][]): string[][] {
+  const at = headerRowAt(rows);
   return at > 0 ? rows.slice(at) : rows;
 }
 
@@ -396,9 +399,9 @@ export function readXlsxSheetWith(sheetjs: SheetJs, bytes: Uint8Array, checkRang
   const withTag = tables.findIndex((rows) => rows.slice(0, HEADER_SEARCH_ROWS).some(isTagHeader));
   const at = withTag >= 0 ? withTag : 0;
   const all = tables[at] ?? [];
-  const { rows, merges } = tableOf(sheetjs.utils, book.Sheets[visible[at] ?? ""], all);
+  const { rows, merges, above } = tableOf(sheetjs.utils, book.Sheets[visible[at] ?? ""], all);
   const filled = mergedDown(rows, merges);
-  fileMerges.set(filled, { merges, rows });
+  fileMerges.set(filled, { merges, rows, above });
   return filled;
 }
 
@@ -420,18 +423,23 @@ export async function readXlsxSheets(bytes: Uint8Array, checkRange?: WorkbookRan
     .filter(({ rows }) => rows.some((row) => row.some((cell) => cell.trim())));
   const withTag = sheets.findIndex(({ rows }) => rows.slice(0, HEADER_SEARCH_ROWS).some(isTagHeader));
   const filled = (name: string, all: string[][]): string[][] => {
-    const { rows, merges } = tableOf(sheetjs.utils, book.Sheets[name], all);
-    return mergedDown(rows, merges);
+    const { rows, merges, above } = tableOf(sheetjs.utils, book.Sheets[name], all);
+    const down = mergedDown(rows, merges);
+    fileMerges.set(down, { merges, rows, above });
+    return down;
   };
   return { sheets: sheets.map(({ name, rows }) => ({ name, rows: filled(name, rows) })), pick: Math.max(0, withTag) };
 }
 
 /** The merged blocks of the rows a workbook read gave, by row (0 is the header) and column; none for a CSV. */
-const fileMerges = new WeakMap<readonly (readonly string[])[], { readonly merges: readonly XlsxMerge[]; readonly rows: readonly (readonly string[])[] }>();
+const fileMerges = new WeakMap<readonly (readonly string[])[], { readonly merges: readonly XlsxMerge[]; readonly rows: readonly (readonly string[])[]; readonly above: number }>();
 
 export function xlsxMergesOf(rows: readonly (readonly string[])[]): readonly XlsxMerge[] {
   return fileMerges.get(rows)?.merges ?? [];
 }
+
+/** How many of the sheet's own rows stand over these: a message about row 7 means the row Excel numbers 7. */
+export const rowsAbove = (rows: readonly (readonly string[])[]): number => fileMerges.get(rows)?.above ?? 0;
 
 /** The rows as the file holds them, blank under a merged block: a table that keeps merged cells of its own reads these. */
 export function xlsxRowsUnfilled(rows: readonly (readonly string[])[]): readonly (readonly string[])[] {
