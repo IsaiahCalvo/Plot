@@ -63,7 +63,7 @@ function verbsHtml(): string {
       ${iconBtn("pencil", "Rename this set", "data-toolset-rename")}
       ${iconBtn("arrowUp", "Move this set up", "data-toolset-move=\"-1\"", index === 0)}
       ${iconBtn("arrowDown", "Move this set down", "data-toolset-move=\"1\"", index === settings.toolSets.length - 1)}
-      ${iconBtn("trash", "Delete this set", "data-toolset-delete", settings.toolSets.length <= 1)}
+      ${iconBtn("trash", settings.toolSets.length > 1 ? "Delete this set" : "Delete this set. You need at least one", "data-toolset-delete", settings.toolSets.length <= 1)}
     </div>`;
 }
 

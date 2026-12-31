@@ -57,10 +57,15 @@ function markText(field: HTMLInputElement | HTMLTextAreaElement): void {
 
 function markSwitch(control: HTMLElement): void {
   if (control.dataset.ro !== undefined || control.matches(LOOK_ONLY)) return;
-  remember(control, ["disabled", "title"]);
+  remember(control, ["disabled", "title", "data-tip", "data-tip-key"]);
   control.dataset.ro = "";
   (control as HTMLButtonElement).disabled = true;
-  if (!control.title) control.title = why();
+  const { tip } = control.dataset;
+  // A tool has its own tip ("Pen", P), and a title beside a tip never shows. So the tip says why.
+  if (tip) {
+    control.dataset.tip = `${tip}. ${why()}`;
+    delete control.dataset.tipKey;
+  } else if (!control.title) control.title = why();
 }
 
 /** Mark every job-editing field under `root` (or the page) read-only. */

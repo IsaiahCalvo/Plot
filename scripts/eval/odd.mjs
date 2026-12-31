@@ -430,6 +430,19 @@ export async function odd(bench, check) {
     return share(2, said.filter(Boolean));
   });
 
+  await check("Odd use", "Every dimmed tool of a read-only tab says why it is off", async () => {
+    const one = await bench.window();
+    await one.open(); await sleep(500);
+    const next = await one.page.context().newPage();
+    await next.goto(bench.start); await next.waitForSelector("html[data-booted]", { state: "attached" }); await sleep(800);
+    if (!(await next.locator(".app.has-project").count())) await next.locator(".landing-row-title", { hasText: "Sample School" }).first().dblclick();
+    await next.waitForSelector(".save-banner:not([hidden])"); await sleep(800);
+    // A title beside a tip never shows, so the tip itself must say it.
+    const tools = await next.evaluate(() => [...document.querySelectorAll(".dock button[data-ro]")].filter((e) => e.checkVisibility()).map((e) => [e.getAttribute("aria-label") || e.innerText.trim(), e.dataset.tip || e.title]));
+    await one.shut();
+    return share(Math.max(tools.length, 20), [...tools.filter(([, tip]) => !/read-only/i.test(tip)).map(([name]) => name), ...Array(Math.max(0, 20 - tools.length)).fill("no tool")]);
+  });
+
   await check("Odd use", "No error in the console", () => share(1, w.errors.filter((e) => !/QuotaExceeded|full disk/.test(e))));
   await w.shut();
 }
