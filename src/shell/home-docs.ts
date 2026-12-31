@@ -430,7 +430,7 @@ export function homeEmptyStateHtml(input: {
   const words = input.description
     ? `<div class="home-empty-words"><p class="home-empty-line">${esc(input.line)}</p><p class="home-empty-note">${esc(input.description)}</p></div>`
     : `<p class="home-empty-line is-plain">${esc(input.line)}</p>`;
-  return `<div class="home-empty" style="padding-top:${input.pad ?? 48}px" role="status"><div class="home-empty-in"><span class="home-empty-tile${input.glyph === "sDoc" ? " is-doc" : ""}" aria-hidden="true">${icon(input.glyph, 20)}</span>${words}${action}${secondary}</div></div>`;
+  return `<div class="home-empty" style="padding-top:${input.pad ?? 48}px" role="status"><div class="home-empty-in"><span class="home-empty-tile${input.glyph === "sDoc" ? " is-doc" : input.glyph === "sTemplate" ? " is-template" : ""}" aria-hidden="true">${icon(input.glyph, 20)}</span>${words}${action}${secondary}</div></div>`;
 }
 
 /** What a person typed, under "No … match your search", so a slip shows (KAL-1003). */

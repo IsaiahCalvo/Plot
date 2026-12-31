@@ -188,9 +188,12 @@ function savedOn(iso: string): string {
   return Number.isNaN(at.getTime()) ? "" : at.toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" });
 }
 
+/** No template to pick: the big pane says so and how to make one, as Survey's and Walkthru's do; the list beside it stays quiet (KAL-1076). */
+const noTemplatesHtml = (): string => homeEmptyStateHtml({ glyph: "sTemplate", line: "No templates yet", description: "Set up a job once, save it as a template, and start the next job from it.", action: { label: "New template", attr: "data-home-new-template" }, pad: 96 });
+
 /** The picked template's Preview pane: its first floor plan as it prints, its facts, and Use template. */
 function templatePreviewHtml(row: JobTemplateRow | undefined): string {
-  if (!row) return `<aside class="home-preview" data-home-preview>${homeEmptyStateHtml({ glyph: "sTemplate", line: "Pick a template to see it", pad: 96 })}</aside>`;
+  if (!row) return `<aside class="home-preview" data-home-preview>${noTemplatesHtml()}</aside>`;
   const facts: [string, string][] = [["Pages", String(row.pages)], ["Group", templateCategory(row)], ["Saved", savedOn(row.savedAt)]];
   return `<aside class="home-preview" data-home-preview aria-label="${escapeHtml(row.name)}">
     <div class="home-preview-head"><button type="button" class="p-btn home-phone-only home-project-back" data-home-template-back aria-label="Back to templates">${icon("sChevRight", 12)}<span>Templates</span></button><span class="home-section-label">Preview</span></div>
@@ -212,7 +215,7 @@ export function homeTemplatesHtml(picked: string | null = homePicked): string {
   const list = !start.loaded
     ? homeListSkeletonHtml(3, "Loading Templates…")
     : start.failed ? `<div class="home-pad"><p role="alert">${escapeHtml(start.failed)}</p><button type="button" class="p-btn" data-home-retry-templates>Try again</button></div>`
-      : start.rows.length === 0 ? homeEmptyStateHtml({ glyph: "sTemplate", line: "No templates yet", description: "New template starts a job you set up and save as a template.", pad: 48 })
+      : start.rows.length === 0 ? `<div class="home-phone-only">${noTemplatesHtml()}</div>`
         : `<ul class="home-list home-templates-list" aria-label="Job Templates">
             ${start.rows.map((row) => `<li data-library-entry="${escapeHtml(templateCategory(row))}" data-library-search="${escapeHtml(`${row.name} ${templateCategory(row)}`.toLowerCase())}" data-home-template-name="${escapeHtml(row.name.toLowerCase())}">
               <button type="button" class="home-list-row" data-home-template-pick="${escapeHtml(row.name)}" ${choosing.on ? `aria-pressed="${choosing.names.has(row.name)}" ` : ""}${(choosing.on ? choosing.names.has(row.name) : row.name === chosen?.name) ? 'aria-current="true"' : ""}>

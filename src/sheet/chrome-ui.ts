@@ -741,6 +741,9 @@ function documentsPageHtml(input: LandingInput, plots: readonly LandingPlot[]): 
           </section>`;
 }
 
+/** The big pane says there are none and how to make one, as Survey's and Walkthru's do; the list beside it stays quiet (KAL-1076). */
+const noProjectsHtml = (): string => homeEmptyStateHtml({ glyph: "sFolder", line: "No projects yet", description: "Create a project to group related documents.", action: { label: "New project", attr: "data-home-new-project" }, pad: 96 });
+
 /**
  * Projects: Survey's two panes (ProjectsFolderTree.jsx). The left card is the
  * project list under its head row (New project, Select); the right card is the
@@ -759,12 +762,13 @@ function projectsPageHtml(input: LandingInput, plots: readonly LandingPlot[]): s
     : projects.length === 0 && account === "failed"
       ? listFailedHtml("Your projects", input.profile)
     : projects.length === 0
-      ? homeEmptyStateHtml({ glyph: "sFolder", line: "No projects yet", description: "New project groups the documents of one job.", pad: 48 })
+      ? `<div class="home-phone-only">${noProjectsHtml()}</div>`
       : projectsHtml(projects, selected?.id ?? null, input.projectQuery ?? "", shared) + (account === "reading" ? homeListSkeletonHtml(3, "Loading Projects…") : "")}</div>`;
   const page = input.projectMessage || !selected
     ? `<div class="home-detail-head">${input.projectMessage ? `<button type="button" class="p-btn home-phone-only home-project-back" data-home-project-back aria-label="Back to projects">${icon("sChevRight", 12)}<span>Projects</span></button>` : ""}<span class="home-detail-title"></span></div><div class="home-detail-body">${input.projectMessage
       ? `<p class="landing-empty-note home-pad" role="status">${escapeAttr(input.projectMessage)}</p>${input.projectMessage === SIGN_IN_TO_OPEN ? '<p class="landing-empty-note home-pad"><button type="button" class="p-btn is-primary" data-suite-sign-in>Sign in</button></p>' : ""}`
-      : waiting || account === "reading" ? "" : homeEmptyStateHtml({ glyph: "sFolder", line: "Pick a project to see its documents", pad: 96 })}</div>`
+      : waiting || account === "reading" ? "" : projects.length === 0 && account !== "failed" ? noProjectsHtml()
+      : homeEmptyStateHtml({ glyph: "sFolder", line: "Pick a project to see its documents", pad: 96 })}</div>`
     : projectPageHtml(input, selected, plots);
   return `
           <div class="home-panes${selected || input.projectMessage ? " is-drilled" : ""}">

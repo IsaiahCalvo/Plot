@@ -2536,6 +2536,7 @@
 .home-empty-tile > .ic { width: 20px; height: 20px; }
 /* Survey's content colour for a document (utils/contentTypeColors.js). */
 .home-empty-tile.is-doc { color: var(--content-doc); }
+.home-empty-tile.is-template { color: var(--content-template); }
 .home-empty-words { display: flex; flex-direction: column; gap: 4px; max-width: 320px; }
 .home-empty-line { margin: 0; color: var(--ink); font-size: 13px; font-weight: 600; }
 .home-empty-line.is-plain { color: var(--ink-muted); font-weight: 400; }
@@ -2820,6 +2821,7 @@ a.home-dialog-btn { display: inline-flex; align-items: center; box-sizing: borde
 #app .home-menu .home-phone-only { display: none; }
 @media (max-device-width: 599px) and (pointer: coarse), (max-device-height: 599px) and (pointer: coarse) {
   #app .home-menu .home-phone-only { display: flex; }
+  .home-list-body > .home-phone-only { display: block; }
   #app .home-menu-item { min-height: 44px; }
 }
 
@@ -3047,6 +3049,12 @@ a.home-dialog-btn { display: inline-flex; align-items: center; box-sizing: borde
    phone it keeps both ends (Survey issue 2709). The name is drawn as its head and its end. */
 .landing-row-title:has(> .home-name-head),
 .home-tile-name:has(> .home-name-head) { overflow: hidden; min-width: 0; text-overflow: ellipsis; white-space: nowrap; }
+/* A row has two lines for its name before the ellipsis, as in Survey and Walkthru: a drawing's name says its
+   floor and trade at the end (KAL-1076). The compact list keeps one. */
+.home-row:not(.is-compact) > .home-row-main > .home-c-file > .landing-row-title {
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2;
+  white-space: normal; overflow-wrap: anywhere;
+}
 /* On a phone a name too long for one line puts its end on a second line, so both ends show (Survey issue 2709). */
 @media (max-device-width: 599px) and (pointer: coarse), (max-device-height: 599px) and (pointer: coarse) {
   .landing-row-title:has(> .home-name-head),
