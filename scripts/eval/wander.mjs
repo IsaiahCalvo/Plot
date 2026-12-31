@@ -199,16 +199,18 @@ export async function wander(bench, check) {
       if (back < 50) await same(began, await text(), `${back} Undos do not give the first job back`);
       await all("Control+y", "redo");
       await same(end, await text(), "every Redo does not give the last job back");
-      // What the edits left on screen is what a fresh start paints.
-      const drawn = await page.evaluate(DRAWN);
-      await page.reload();
-      await page.waitForSelector(".app.has-project", { timeout: 30_000 });
-      await sleep(2500);
-      const fresh = await page.evaluate(DRAWN);
-      const both = Object.keys(drawn).filter((id) => fresh[id]);
-      const off = both.filter((id) => drawn[id].some((n, i) => Math.abs(n - fresh[id][i]) > 4));
-      const gone = Object.keys(drawn).filter((id) => !fresh[id]), extra = Object.keys(fresh).filter((id) => !drawn[id]);
-      if (both.length && (off.length || gone.length || extra.length)) await say(`a fresh start looks different: ${off.length} moved, ${gone.length} gone, ${extra.length} more${off.length ? ` (${off[0]} ${drawn[off[0]]} then ${fresh[off[0]]})` : ""}`);
+      // What the edits left on screen is what a fresh start paints. A browser that saves nothing has no fresh start.
+      if (!process.env.KEEPS_NOTHING) {
+        const drawn = await page.evaluate(DRAWN);
+        await page.reload();
+        await page.waitForSelector(".app.has-project", { timeout: 30_000 });
+        await sleep(2500);
+        const fresh = await page.evaluate(DRAWN);
+        const both = Object.keys(drawn).filter((id) => fresh[id]);
+        const off = both.filter((id) => drawn[id].some((n, i) => Math.abs(n - fresh[id][i]) > 4));
+        const gone = Object.keys(drawn).filter((id) => !fresh[id]), extra = Object.keys(fresh).filter((id) => !drawn[id]);
+        if (both.length && (off.length || gone.length || extra.length)) await say(`a fresh start looks different: ${off.length} moved, ${gone.length} gone, ${extra.length} more${off.length ? ` (${off[0]} ${drawn[off[0]]} then ${fresh[off[0]]})` : ""}`);
+      }
       for (const what of w.errors) await say(`an error: ${what.slice(0, 160)}`);
       await w.shut();
       return { score: Math.max(0, 1 - wrong.length / 10), note: wrong.join("; ") || `${did.length} steps` };
