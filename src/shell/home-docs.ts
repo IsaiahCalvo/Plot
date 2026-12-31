@@ -421,11 +421,11 @@ export function homeEmptyStateHtml(input: {
   glyph: "sDoc" | "sSearch" | "sTag" | "sShare" | "sUsers" | "sClock" | "sFolder" | "sTemplate" | "sLibrary" | "sFilter";
   line: string;
   description?: string;
-  action?: { label: string; attr: string; glyph?: "sPlus" | "sDoc" };
+  action?: { label: string; attr: string; glyph?: "sPlus" | "sDoc" | null };
   secondary?: { label: string; attr: string };
   pad?: 96 | 48;
 }): string {
-  const action = input.action ? `<button type="button" class="p-btn is-primary home-empty-action" ${input.action.attr}>${icon(input.action.glyph ?? "sPlus", 11)}${esc(input.action.label)}</button>` : "";
+  const action = input.action ? `<button type="button" class="p-btn is-primary home-empty-action" ${input.action.attr}>${input.action.glyph === null ? "" : icon(input.action.glyph ?? "sPlus", 11)}${esc(input.action.label)}</button>` : "";
   const secondary = input.secondary ? `<button type="button" class="home-ghost-btn" ${input.secondary.attr}>${esc(input.secondary.label)}</button>` : "";
   const words = input.description
     ? `<div class="home-empty-words"><p class="home-empty-line">${esc(input.line)}</p><p class="home-empty-note">${esc(input.description)}</p></div>`

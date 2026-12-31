@@ -231,7 +231,7 @@ function onChromeClick(event: MouseEvent): void {
     event.stopPropagation();
     hideTooltip();
     const name = flyout.dataset.flyout as FlyoutName | undefined;
-    setChromeState({ flyout: chromeState().flyout === name ? null : (name ?? null) });
+    setChromeState({ flyout: chromeState().flyout === name ? null : (name ?? null), tabMenuSheetId: null });
     applyChromeState();
     // Opened with keys: they go on from the card's first switch. The menus do this themselves.
     if (name === "bars" && (event as MouseEvent).detail === 0) document.querySelector<HTMLElement>("[data-toolbars-card]:not([hidden]) button:not([hidden])")?.focus({ preventScroll: true });
@@ -478,7 +478,7 @@ function onChromeContextMenu(event: MouseEvent): void {
   }
   event.preventDefault();
   const id = tab.dataset.sheetTab ?? null;
-  setChromeState({ tabMenuSheetId: id });
+  setChromeState({ tabMenuSheetId: id, flyout: null });
   // The menu is rendered for the open Sheet, and Duplicate and Floor act on it.
   // So right-clicking another tab opens that Sheet first, then its menu.
   if (id !== null && tab.getAttribute("aria-current") !== "true") {
@@ -693,7 +693,7 @@ function bindKeys(): void {
   );
   watchLightMenu({
     isOpen: () => chromeState().flyout !== null || chromeState().tabMenuSheetId !== null,
-    holds: (target) => Boolean(target.closest("[data-flyout], .flyout, .tab-menu, [data-sheet-tab]")),
+    holds: (target) => Boolean(target.closest(chromeState().flyout === null ? ".tab-menu, [data-sheet-tab]" : "[data-flyout], .flyout")),
     close: () => {
       setChromeState({ flyout: null, tabMenuSheetId: null });
       applyChromeState();

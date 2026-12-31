@@ -346,6 +346,8 @@ import { installSheetStrip, syncSheetStrip } from "./shell/sheet-strip.ts";
 import { installDeviceKeys, keepDeviceFocus, syncDeviceTabStop } from "./sheet/device-keys.ts";
 import { blockArtSvg } from "./sheet/block-art.ts";
 import { installKeyPlace, provideKeyPlace, syncKeyPlace } from "./sheet/key-place.ts";
+import { SYMBOL } from "./sheet/key-place-link.ts";
+import { placeSymbolByKey, symbolForKeys } from "./sheet/library-place.ts";
 import { importSummary, skippedColumnsLine, type ImportReport } from "./document/excel-import.ts";
 import { applyScheduleExcelOn, scheduleTitle, skippedScheduleColumns } from "./document/schedule.ts";
 import { applyPatchingExcelOn, withWroteFor } from "./document/patching.ts";
@@ -4227,6 +4229,26 @@ watchLightMenu({
   anyPress: true,
 });
 
+// The menu button's list had no way to hear a press on a bar or a panel, so it stood open beside the next menu.
+watchLightMenu({
+  isOpen: () => state.chrome.file,
+  holds: (target) => Boolean(target.closest(".file-popover, [data-rail-file]")),
+  close: () => {
+    closeChromeMenus();
+    document.querySelectorAll(".file-popover").forEach((menu) => menu.setAttribute("hidden", ""));
+    document.querySelector("[data-rail-file]")?.setAttribute("aria-expanded", "false");
+    // Painted shut once this press is over: a paint in the middle of a press loses its click.
+    const paint = (): void => {
+      window.removeEventListener("click", paint, true);
+      window.clearTimeout(late);
+      window.setTimeout(render, 0);
+    };
+    const late = window.setTimeout(paint, 400);
+    window.addEventListener("click", paint, true);
+  },
+  anyPress: true,
+});
+
 function bindAccountMenu(layout: HTMLElement | Document, within = ""): void {
   layout.addEventListener("click", (event) => {
     const target = event.target instanceof Element ? event.target : null;
@@ -6563,6 +6585,8 @@ function bind(): void {
       if (isChromeMenu(menu)) {
         state.chrome = toggleChrome(state.chrome, menu);
         render();
+        // A press away hides it before the paint, so a quick second press would find it hidden still.
+        document.querySelectorAll(".file-popover").forEach((pop) => pop.toggleAttribute("hidden", !state.chrome.file));
       }
     });
   });
@@ -14230,11 +14254,11 @@ installKeyPlace();
 provideKeyPlace({
   pending: () => {
     const block = state.pendingBlockId && state.document ? state.document.stencil.blocks.find((item) => item.id === state.pendingBlockId) : undefined;
-    return block && state.document ? { blockId: block.id, art: blockArtSvg(state.document, block), name: tileWords(state.document, block).name } : null;
+    return block && state.document ? { blockId: block.id, art: blockArtSvg(state.document, block), name: tileWords(state.document, block).name } : symbolForKeys();
   },
   sheet: () => selectedSheet() ?? null,
   zoom: () => (state.selectedSheetId ? cameraFor(state.selectedSheetId).zoom : 1),
-  drop: (blockId, xIn, yIn) => void dropDevice(blockId, xIn, yIn),
+  drop: (blockId, xIn, yIn) => (blockId.startsWith(SYMBOL) ? placeSymbolByKey(xIn, yIn) : void dropDevice(blockId, xIn, yIn)),
 });
 bindHistoryPanel();
 bindMarkupsPanel();

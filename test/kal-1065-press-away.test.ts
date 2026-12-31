@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { onPressAway, watchLightMenu } from "../src/shell/menu-away.ts";
+import { onMenuAsked, onPressAway, watchLightMenu } from "../src/shell/menu-away.ts";
 
 type Spot = "page" | "mark" | "button over the page" | "button beside the page" | "menu" | "Home";
 
@@ -59,6 +59,28 @@ describe("a press with a menu open (KAL-1065)", () => {
 
   it("inside the menu leaves it open", () => {
     expect(press("menu", "line", true)).toEqual({ shut: false, works: true });
+  });
+
+  // Seventeen menus, each opened after every other: about forty orders left two of them open (KAL-1016).
+  it("shuts for another menu's button, and for a right-click or a hold", () => {
+    const plain = (opens: boolean, inside = false) => Object.assign(new FakeElement("button beside the page"), {
+      matches: () => false,
+      closest: (selector: string) => (selector.startsWith("[aria-haspopup]") ? opens : selector === "#menu" ? inside : false) || null,
+    });
+    const after = (act: (target: unknown) => void, target: unknown): boolean => {
+      vi.stubGlobal("Element", FakeElement);
+      let shut = false;
+      off = watchLightMenu({ isOpen: () => !shut, holds: (one) => one.closest("#menu") !== null, close: () => void (shut = true) });
+      act(target);
+      off();
+      return shut;
+    };
+    const pressed = (target: unknown): void => onPressAway({ isPrimary: true, button: 0, target } as unknown as PointerEvent);
+    const asked = (target: unknown): void => onMenuAsked({ target } as unknown as Event);
+    expect(after(pressed, plain(true))).toBe(true);
+    expect(after(pressed, plain(false))).toBe(false);
+    expect(after(asked, plain(false))).toBe(true);
+    expect(after(asked, plain(false, true))).toBe(false);
   });
 
   it("has no invisible cover over the window behind the account menu", () => {
