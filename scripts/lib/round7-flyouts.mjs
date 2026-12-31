@@ -46,16 +46,27 @@ function settled(page, flyout) {
     .catch(() => {});
 }
 
-/** Wait for the dock to draw its carets: the job opens before its chrome has painted on a busy machine. */
-function dockDrawn(page) {
-  return page
-    .waitForFunction(() => [...document.querySelectorAll("[data-flyout^='g-']")].some((n) => n.getClientRects().length > 0), null, { timeout: 30_000 })
-    .catch(() => {});
+/**
+ * The flyout buttons on screen, read once the dock has drawn its carets: the job opens before its chrome has painted on
+ * a busy machine. The wait and the list are one read. As two, a paint between them gave a list with no dock in it (KAL-1064).
+ */
+async function shownFlyouts(page) {
+  const names = () => [...document.querySelectorAll("[data-flyout]")].filter((n) => n.getClientRects().length > 0).map((n) => n.dataset.flyout);
+  const drawn = await page
+    .waitForFunction(
+      () => {
+        const shown = [...document.querySelectorAll("[data-flyout]")].filter((n) => n.getClientRects().length > 0).map((n) => n.dataset.flyout);
+        return shown.some((name) => name.startsWith("g-")) ? shown : false;
+      },
+      null,
+      { timeout: 30_000 },
+    )
+    .then((handle) => handle.jsonValue(), () => null);
+  return drawn ?? page.evaluate(names);
 }
 
 export async function checkFlyouts(ctx, page, width) {
-  await dockDrawn(page);
-  const names = await page.$$eval("[data-flyout]", (nodes) => nodes.filter((n) => n.getClientRects().length > 0).map((n) => n.dataset.flyout));
+  const names = await shownFlyouts(page);
   for (const name of names) {
     await page.click(`[data-flyout="${name}"]`);
     await settled(page, name);
@@ -75,8 +86,7 @@ export async function checkFlyouts(ctx, page, width) {
 
 /** Open the last dock group's menu, shrink the window, and the menu stays with its caret. */
 export async function checkFlyoutFollows(ctx, page, from, to) {
-  await dockDrawn(page);
-  const name = await page.$$eval("[data-flyout^='g-']", (nodes) => nodes.filter((n) => n.getClientRects().length > 0).map((n) => n.dataset.flyout).pop());
+  const name = (await shownFlyouts(page)).filter((shown) => shown.startsWith("g-")).pop();
   if (!name) {
     // Say what the page shows instead, so a failure names its cause.
     const shows = await page.evaluate(() => ({
