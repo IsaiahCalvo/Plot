@@ -9030,7 +9030,8 @@ async function reviewFieldPackage(bytes: Uint8Array, fileName: string, transfer?
   const read = async () => {
     const current = state.document;
     if (!current || state.openPath !== path) return null;
-    const [turns, rooms, named] = await Promise.all([walkPageTurns(bytes, allSheets(current)), roomsForBlankLocations(current).catch(() => []), withOwnPages(current, pkg)]);
+    const named = await withOwnPages(current, pkg);
+    const [turns, rooms] = await Promise.all([walkPageTurns(bytes, allSheets(current), named.pages), roomsForBlankLocations(current).catch(() => [])]);
     // Still the same job. Plot writes to it by itself too (Tags settling just after it opens, a save): asking for the
     // very same document here closed the review, or let Accept do nothing, without a word.
     if (!state.document || state.openPath !== path) return null;
