@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+import vm from "node:vm";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
 vi.mock("@supabase/supabase-js", () => ({ createClient: () => ({}) }));
@@ -170,4 +172,47 @@ it("Unlink ends the link on the account, and a refused one throws", async () => 
   await unlinkGoogle(call);
   expect(call.seen.at(-1)).toMatchObject({ action: "disconnect", provider: "google" });
   await expect(unlinkGoogle(answers({ disconnect: { refuse: { error: "Try again." } } }))).rejects.toThrow("Try again.");
+});
+
+it("KAL-1078: the desktop app connects Google through the person's own browser", async () => {
+  const back = "50123-0123456789abcdef01234567";
+  const drive = { start: vi.fn(async () => back), open: vi.fn(async (): Promise<{ result: string; code: string | null } | null> => ({ result: "finish", code: "ABCD-1234" })), cancel: vi.fn() };
+  vi.stubGlobal("window", { kalvoeDesktop: { platform: "darwin", drive } });
+  try {
+    const call = answers({ connect: { url: "https://accounts.google.com/x" }, claim: { ok: true } });
+    await connectGoogle(null, { call });
+    expect(drive.open).toHaveBeenCalledWith("https://accounts.google.com/x");
+    expect(call.seen).toEqual([
+      expect.objectContaining({ action: "connect", client: "desktop", back }),
+      expect.objectContaining({ action: "claim", code: "ABCD-1234" }),
+    ]);
+    for (const [answer, words] of [
+      [null, "closed"], [{ result: "cancelled", code: null }, "you stopped"], [{ result: "no_access", code: null }, "needs permission"], [{ result: "failed", code: null }, "did not finish"],
+    ] as const) {
+      drive.open.mockResolvedValue(answer);
+      await expect(connectGoogle(null, { call })).rejects.toThrow(words);
+    }
+  } finally {
+    vi.stubGlobal("window", undefined);
+  }
+});
+
+it("KAL-1078: the finish page hands its answer to the desktop app, and explains a refusal after", () => {
+  const script = readFileSync("public/google-connected.js", "utf8");
+  const back = "50123-0123456789abcdef01234567";
+  const here = "http://127.0.0.1:50123/0123456789abcdef01234567";
+  const run = (search: string, hash = ""): string | null => {
+    const replace = vi.fn();
+    const box = { textContent: "", className: "", hidden: false, setAttribute() {} };
+    vm.runInNewContext(script, {
+      location: { origin: "https://plot.example", pathname: "/google-connected.html", search, hash, replace }, URLSearchParams, URL, Date, JSON,
+      setTimeout: () => 0, setInterval: () => 0, clearInterval() {}, history: { replaceState() {} }, localStorage: { getItem: () => null, setItem() {}, removeItem() {} },
+      window: { addEventListener() {} }, document: { documentElement: box, getElementById: () => box },
+    });
+    return (replace.mock.calls[0]?.[0] as string | undefined) ?? null;
+  };
+  expect(run(`?result=finish&app=desktop&back=${back}`, "#code=ABCD-1234")).toBe(`${here}?provider=google&result=finish&code=ABCD-1234`);
+  expect(run(`?result=cancelled&app=desktop&back=${back}`)).toContain(`${here}?provider=google&result=cancelled&next=https%3A%2F%2Fplot.example%2Fgoogle-connected.html`);
+  expect(run(`?result=cancelled&app=desktop&back=${back}&told=1`)).toBe(null);
+  expect(run("?result=finish&app=desktop&back=80-evil", "#code=ABCD-1234")).toBe(null);
 });
