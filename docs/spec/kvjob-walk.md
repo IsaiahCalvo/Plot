@@ -161,11 +161,13 @@ holds the front pages and the walk's plans only, from B01, and opens on the firs
   page, 0 to 1 from the top left. Plot brings in that part alone, so no title block sits inside a title
   block, and moves the items and marks to match. For a file from before `plan`, Plot takes the usual
   frame, which every plan had, and says that its symbols may show twice.
-- `plan.walk { page, box, widthPt, heightPt, turn?, rotate? }`, on a Sheet made from a walk's page: where that whole page sits on the
+- `plan.walk { page, box, widthPt, heightPt, turn?, rotate?, fromSurvey? }`, on a Sheet made from a walk's page: where that whole page sits on the
   printed one, 0 to 1 from the top left (under 0 or over 1 where it runs off the Sheet), and its size upright. Survey
   moves what is drawn on the walk's file by it when the Sheet takes that file's place (KAL-1055). `turn` is
   how far the designer turned the plan, about the middle of the box. `rotate` is the /Rotate the page came with: Survey
-  may have turned its page since. Absent when the plan is shown turned.
+  may have turned its page since. `fromSurvey` is the drawing in Survey the walk's page was made from,
+  `<document id>:<page>` as Survey named it, so Survey knows the drawing with nothing on it too. Absent when
+  the plan is shown turned.
 - `plan.itemLayers`: the page PDF's layers that the items draw again. Plot switches them off in the picture once every
   item on that page is placed. A Field mark is in one place only (KAL-1030): one the file sends in `annotations` is not on
   the page PDF, and one only Plot draws whole (a Dimension, a Note, words turned in Plot) is on the PDF and not sent.

@@ -409,7 +409,7 @@ export async function planWalkImport(document: PlotDocument, sent: WalkFile, pic
   // A drawing that started in Survey and is sent again is read the same way. A job Survey got from Plot comes back as field changes instead.
   const startedInSurvey = walk.pkg.sourceApp === "survey" && !(walk.pkg.pages ?? []).some((page) => page.source?.app === "plot" || page.ownSheet);
   const keeps = fromWalkthru || startedInSurvey;
-  const memory: Memory = keeps ? walkMemory(document, walkId) : { record: undefined, pages: new Map(), places: new Map(), devices: new Map(), closets: new Map(), marks: new Map(), plans: new Map() };
+  const memory: Memory = keeps ? walkMemory(document, walkId) : { record: undefined, pages: new Map(), places: new Map(), devices: new Map(), closets: new Map(), marks: new Map(), plans: new Map(), fromSurvey: new Map() };
   const ticks = options.ticks ?? {};
   const older = Boolean(memory.record?.sentAt && clean(walk.pkg.exportedAt) && clean(walk.pkg.exportedAt) < memory.record.sentAt);
   const plans = keeps ? new WalkPlans({ was: memory.plans, older, ticks }) : undefined;
@@ -426,6 +426,7 @@ export async function planWalkImport(document: PlotDocument, sent: WalkFile, pic
     const name = clean(page.building).replace(/\s+/g, " ");
     if (name && name.length <= BUILDING_MAX) buildings.set(name, name);
   }
+  const fromSurvey: Record<string, string> = {};
   for (const [index, page] of bring.entries()) {
     const label = shownPageLabel(page, index);
     const title = withDocumentName(pageTitle(page, walk.pkg.sourceApp, walk.pkg.pages ?? []), page, walk.pkg.pages ?? []);
@@ -434,7 +435,7 @@ export async function planWalkImport(document: PlotDocument, sent: WalkFile, pic
     const key = walkPageKey(page, app);
     const own = page.ownSheet ? allSheets(draft).find((sheet) => sheet.id === page.ownSheet) : undefined;
     let had = own ?? (key ? allSheets(draft).find((sheet) => sheet.suitePage === key) : undefined);
-    if (key && keeps) { keyOfPage.set(clean(page.pageId), key); placeOfKey.set(key, placeOf(page)); }
+    if (key && keeps) { keyOfPage.set(clean(page.pageId), key); placeOfKey.set(key, placeOf(page)); if (page.cameFrom?.app === "survey" && clean(page.cameFrom.nativeId)) fromSurvey[key] = clean(page.cameFrom.nativeId); }
     if (key && !had && (memory.pages.has(key) || page.ownSheetGone)) {
       // Its Sheet was deleted here: it comes back only when the designer ticks it, and its devices with it.
       const id = `page:${key}`;
@@ -748,6 +749,7 @@ export async function planWalkImport(document: PlotDocument, sent: WalkFile, pic
       ...(Object.keys(closets.ids).length ? { closets: closets.ids } : {}),
       ...(Object.keys(marksNow).length ? { marks: marksNow } : {}),
       ...(Object.keys(plansNow).length ? { plans: plansNow } : {}),
+      ...(Object.keys(fromSurvey).length ? { fromSurvey } : {}),
     };
     const action: PlotAction = { type: "keepWalk", walk: record };
     actions.push(action);
