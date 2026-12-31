@@ -1,3 +1,4 @@
+import { fromFirstFrame } from "../vendor/survey-feel/utils/motion.js";
 import { capturePanelRows } from "./props-rows.ts";
 import { inDeskScope } from "./bind-scope.ts";
 import { screenMatrix } from "../sheet/screen-matrix.ts";
@@ -410,7 +411,7 @@ export function captureRowMoves(root: ParentNode | null, again: () => ParentNode
       }
       const from = dx ? `translate(${dx}px, ${dy}px)` : `translateY(${dy}px)`;
       const duration = settleMs();
-      if (duration > 0) row.animate([{ transform: from }, { transform: dx ? "translate(0, 0)" : "translateY(0)" }], { duration, easing: settleEase() });
+      if (duration > 0) fromFirstFrame(row.animate([{ transform: from }, { transform: dx ? "translate(0, 0)" : "translateY(0)" }], { duration, easing: settleEase() }));
     }
   };
 }

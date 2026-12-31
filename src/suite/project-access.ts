@@ -3,6 +3,7 @@
  * (home/AccessManagementModal.jsx, home/accessRows.js), over what a Plot job really has: a job is open to
  * everyone in its Survey Project, so its people, roles, invites and invite links are the Project's.
  */
+import { daysApart } from "../vendor/survey-feel/utils/dateWords.js";
 import { icon } from "../shell/icons.ts";
 import { accountInitials, avatarFill } from "../shell/person-face.ts";
 import type { ProjectInviteRole } from "./suite-invites.ts";
@@ -74,8 +75,8 @@ export function openedLabel(iso: string | null | undefined, now = Date.now()): s
   if (mins < 60) return `Opened ${plural(mins, "min")} ago`;
   const hours = Math.floor(mins / 60);
   if (hours < 24) return `Opened ${plural(hours, "hour")} ago`;
-  const days = Math.floor(hours / 24);
-  if (days === 1) return "Opened yesterday";
+  const days = daysApart(ms, now);
+  if (days <= 1) return "Opened yesterday";
   if (days < 30) return `Opened ${plural(days, "day")} ago`;
   return `Opened ${new Date(ms).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" })}`;
 }

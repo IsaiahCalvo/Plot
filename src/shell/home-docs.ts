@@ -1,3 +1,4 @@
+import { dateWords, daysApart, shortDate } from "../vendor/survey-feel/utils/dateWords.js";
 import type { LandingPlot, LandingSuite } from "../sheet/chrome-ui.ts";
 import { icon } from "./icons.ts";
 import { previewSlotHtml, rowIconThumbHtml, rowThumbHtml } from "./home-preview.ts";
@@ -80,13 +81,13 @@ function dateOf(iso: string | undefined): Date | null {
 /** Last edited's first line, as Survey's: the time ("4:41 PM"), or "—" when never saved. */
 export function editedTime(iso: string | undefined): string {
   const at = dateOf(iso);
-  return at ? at.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" }) : "—";
+  return at ? dateWords(at, undefined, { hour: "numeric", minute: "2-digit" }) : "—";
 }
 
 /** Last edited's second line, and the Preview's date, as Survey's: "Dec 12, 2026". */
 export function editedDate(iso: string | undefined): string {
   const at = dateOf(iso);
-  return at ? at.toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" }) : "";
+  return at ? dateWords(at, undefined, { month: "short", day: "numeric", year: "numeric" }) : "";
 }
 
 /**
@@ -107,10 +108,9 @@ export function formatSize(bytes: number | undefined): string {
 export function shortWhen(iso: string | undefined, now = Date.now()): string {
   const at = Date.parse(iso ?? "");
   if (!Number.isFinite(at) || at <= 0) return "—";
-  const days = Math.floor((now - at) / 86_400_000);
+  const days = daysApart(at, now);
   if (days <= 0) return "Today";
-  const other = new Date(at).getFullYear() !== new Date(now).getFullYear();
-  return days < 30 ? `${days}d ago` : new Date(at).toLocaleDateString(undefined, { month: "short", day: "numeric", ...(other ? { year: "numeric" } : {}) });
+  return days < 30 ? `${days}d ago` : shortDate(at, { now });
 }
 
 /** The Last edited cell: the time over the date, 11px on a 1.35 line, as Survey's; Compact gives the relative time on one line. */

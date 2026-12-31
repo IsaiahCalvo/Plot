@@ -1,3 +1,4 @@
+import { dateWords } from "../vendor/survey-feel/utils/dateWords.js";
 import { busyLabelHtml } from "./busy-label.ts";
 import { seePlansHtml } from "../suite/plans.ts";
 import "../styles/home-team.css";
@@ -38,7 +39,7 @@ export function teamGuard(person: Pick<TeamPerson, "role" | "creator">, role: Te
   return "";
 }
 
-const dateOf = (at: string | null): string => (at ? new Date(at).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" }) : "");
+const dateOf = (at: string | null): string => (at ? dateWords(new Date(at), undefined, { month: "short", day: "numeric", year: "numeric" }) : "");
 const myName = (): string => accountName(suiteState());
 
 async function copyWords(words: string): Promise<boolean> {

@@ -1,3 +1,4 @@
+import { dateWords } from "../vendor/survey-feel/utils/dateWords.js";
 import { suiteAppOrigin } from "../suite/suite-config.ts";
 import { projectFilesByApp, readAppAssets, usesSurveyPdf, type CrossAppAsset, type ProjectAsset, type TransferTarget } from "../suite/suite-transfer.ts";
 import { fileListsFor } from "../suite/file-lists.ts";
@@ -74,8 +75,8 @@ export function homeImportBodyHtml(options: { storageOnly: boolean; google: bool
 export function sentWords(asset: CrossAppAsset, now = new Date()): string {
   const at = asset.transferId && asset.sentAt ? new Date(asset.sentAt) : null;
   if (!at || Number.isNaN(at.getTime())) return "";
-  const day = at.toDateString() === now.toDateString() ? "today" : at.toLocaleDateString(undefined, { month: "short", day: "numeric", ...(at.getFullYear() === now.getFullYear() ? {} : { year: "numeric" }) });
-  return `Imports the copy sent ${day} at ${at.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" })}`;
+  const day = at.toDateString() === now.toDateString() ? "today" : dateWords(at, undefined, { month: "short", day: "numeric", ...(at.getFullYear() === now.getFullYear() ? {} : { year: "numeric" }) });
+  return `Imports the copy sent ${day} at ${dateWords(at, undefined, { hour: "numeric", minute: "2-digit" })}`;
 }
 
 /**

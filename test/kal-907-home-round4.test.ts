@@ -6,7 +6,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { createProject } from "../src/document/model.ts";
 import { inspectPlot, writePlot } from "../src/document/plot-store.ts";
 import { firstSortDir, landingSortKey, ledgerHeadHtml, renderLandingDeskHtml, renderLandingResultsHtml, type LandingPlot, type LedgerExtras } from "../src/sheet/chrome-ui.ts";
-import { docPreviewHtml, docRowHtml } from "../src/shell/home-docs.ts";
+import { docPreviewHtml, docRowHtml, shortWhen } from "../src/shell/home-docs.ts";
 import { homeNavHtml } from "../src/shell/home.ts";
 import {
   addLabels, allLabels, bulkBarHtml, COLUMNS_KEY, DEFAULT_COLUMNS, editedWithin, filterButtonHtml, filterCount, filterPopoverHtml, headCheckState,
@@ -184,7 +184,17 @@ describe("3. Created, Last edited and Last opened: columns, sorts and Preview fa
     expect(relativeTime("2026-12-16T09:00:00Z", now)).toBe("3 hours ago");
     expect(relativeTime("2026-12-15T09:00:00Z", now)).toBe("Yesterday");
     expect(relativeTime("2026-12-12T09:00:00Z", now)).toBe("4 days ago");
+    expect(relativeTime("2026-11-25T09:00:00Z", now)).toBe("3 weeks ago");
+    expect(relativeTime("2026-11-10T09:00:00Z", now)).toBe("1 month ago");
+    expect(relativeTime("2025-10-10T12:00:00Z", now)).toBe("Oct 10, 2025");
     expect(relativeTime(undefined, now)).toBe("");
+  });
+
+  it("counts days on the calendar, not in 24 hours", () => {
+    const morning = new Date(2026, 11, 16, 8).getTime();
+    const at = (day: number, hour: number): string => new Date(2026, 11, day, hour).toISOString();
+    expect([at(15, 7), at(14, 22), at(14, 9)].map((one) => relativeTime(one, morning))).toEqual(["Yesterday", "2 days ago", "2 days ago"]);
+    expect([at(16, 1), at(15, 22), at(14, 22)].map((one) => shortWhen(one, morning))).toEqual(["Today", "1d ago", "2d ago"]);
   });
 
   it("lists Last edited, Created, Last opened and Labels in the Preview", () => {

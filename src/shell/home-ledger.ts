@@ -17,6 +17,7 @@
  * - Select mode: the 32px check column, select all, a shift-click range and
  *   the bulk bar (Download, Labels, Archive).
  */
+import { dateWords, daysApart } from "../vendor/survey-feel/utils/dateWords.js";
 import { icon } from "./icons.ts";
 
 function esc(value: string): string {
@@ -216,7 +217,9 @@ export function viewButtonHtml(density: HomeDensity): string {
 /* Dates                                                               */
 /* ------------------------------------------------------------------ */
 
-/** Survey's relative time (homeLibrary.js relativeTime): "Just now", "3 mins ago", "Yesterday", then the date. */
+const ago = (count: number, one: string): string => `${count} ${one}${count === 1 ? "" : "s"} ago`;
+
+/** Survey's relative time (homeLibrary.js relativeTime): "Just now", "3 mins ago", "Yesterday", "3 weeks ago", then the date after a year. */
 export function relativeTime(iso: string | undefined | null, now = Date.now()): string {
   const t = iso ? Date.parse(iso) : NaN;
   if (!Number.isFinite(t) || t <= 0) return "";
@@ -226,10 +229,12 @@ export function relativeTime(iso: string | undefined | null, now = Date.now()): 
   if (min < 60) return `${min} min${min === 1 ? "" : "s"} ago`;
   const hours = Math.floor(min / 60);
   if (hours < 24) return `${hours} hour${hours === 1 ? "" : "s"} ago`;
-  const days = Math.floor(hours / 24);
-  if (days === 1) return "Yesterday";
+  const days = daysApart(t, now);
+  if (days <= 1) return "Yesterday";
   if (days < 7) return `${days} days ago`;
-  return new Date(t).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" });
+  if (days < 30) return ago(Math.floor(days / 7), "week");
+  if (days < 365) return ago(Math.max(1, Math.floor(days / 30.44)), "month");
+  return dateWords(new Date(t), undefined, { month: "short", day: "numeric", year: "numeric" });
 }
 
 /* ------------------------------------------------------------------ */
