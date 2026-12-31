@@ -1,5 +1,8 @@
 import { shownPageBox } from "./pdf-page-box.ts";
+import { giveFormPictures } from "./pdf-form-pictures.ts";
+import { layerOffTest } from "./pdf-layer-off.ts";
 import { markPicture } from "./pdf-mark-picture.ts";
+import { turnPdfLayersOff } from "./pdf-plan-layers.ts";
 import { loadBroughtPdf } from "./pdf-unlock.ts";
 import {
   decodePDFRawStream,
@@ -144,6 +147,7 @@ function drawnMarks(doc: PDFDocument, pageIndex: number): Drawn[] {
   const annots = page.node.Annots();
   if (!annots) return [];
   const pageRotation = normalizeRotation(page.getRotation().angle);
+  const layerOff = layerOffTest(doc);
   const out: Drawn[] = [];
   for (let i = 0; i < annots.size(); i += 1) {
     const annotation = annots.lookupMaybe(i, PDFDict);
@@ -151,6 +155,7 @@ function drawnMarks(doc: PDFDocument, pageIndex: number): Drawn[] {
     const subtype = annotation.lookupMaybe(PDFName.of("Subtype"), PDFName)?.asString() ?? "";
     const flags = annotation.lookupMaybe(PDFName.of("F"), PDFNumber)?.asNumber() ?? 0;
     if (NOT_DRAWN.has(subtype) || (flags & HIDDEN) !== 0 || (flags & NO_VIEW) !== 0) continue;
+    if (layerOff(annotation.get(PDFName.of("OC")))) continue;
     const rect = numbers(annotation.lookupMaybe(PDFName.of("Rect"), PDFArray));
     if (rect.length < 4 || !rect.every(Number.isFinite)) continue;
     const stream = appearanceOf(annotation);
@@ -465,12 +470,15 @@ export function embedPdfMarks(out: PDFDocument, source: PDFDocument, pageIndex: 
 
 /**
  * A one-page PDF that holds only the page's marks, the same size and turn as the page, for the desk to draw
- * over the plan with pdf.js on a clear canvas. Null when the page has no marks or the file will not load.
+ * over the plan with pdf.js on a clear canvas. `layersOff` names the plan layers switched off in Plot.
+ * Null when the page has no marks or the file will not load.
  */
-export async function pdfMarksOnly(bytes: Uint8Array, pageNumber: number): Promise<Uint8Array | null> {
+export async function pdfMarksOnly(bytes: Uint8Array, pageNumber: number, layersOff: readonly string[] = []): Promise<Uint8Array | null> {
   try {
     const source = await loadBroughtPdf(bytes);
     const pageIndex = Math.min(Math.max(1, Math.round(pageNumber || 1)), source.getPageCount()) - 1;
+    turnPdfLayersOff(source, layersOff);
+    await giveFormPictures(source, pageIndex);
     const from = source.getPage(pageIndex);
     const box = shownPageBox(from);
     const out = await PDFDocument.create({ updateMetadata: false });

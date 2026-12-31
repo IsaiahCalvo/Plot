@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { ArgsError } from "./args.ts";
 import { pageWords, type PdfPage, type PdfViewport, type SystemSurveyorPage, type SystemSurveyorPoint, type Word } from "./system-surveyor.ts";
+import { nodePdfFiles } from "./pdf-files-node.ts";
 
 /**
  * `plot device import --markups plan.pdf` (OneKey Omega, ClickUp job 85 gap 5): the owner marked the layout in Bluebeam,
@@ -114,7 +115,7 @@ export async function readMarkupPages(file: string, blockWords: ReadonlySet<stri
   const pdfjs = (await import(/* @vite-ignore */ "pdfjs-dist/legacy/build/pdf.mjs")) as unknown as MarkupPdfjs;
   let pdf: Awaited<ReturnType<MarkupPdfjs["getDocument"]>["promise"]>;
   try {
-    pdf = await pdfjs.getDocument({ data: bytes, verbosity: 0, isEvalSupported: false }).promise;
+    pdf = await pdfjs.getDocument({ ...nodePdfFiles(), data: bytes, verbosity: 0, isEvalSupported: false }).promise;
   } catch {
     throw new ArgsError(`${file} is not a PDF. Give the marked-up PDF saved from Bluebeam.`);
   }

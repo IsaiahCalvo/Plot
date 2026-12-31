@@ -1,6 +1,7 @@
 import { viewportBoxInches, type Sheet } from "../document/sheet.ts";
 import { decodeUnderlayBytes } from "../document/underlay.ts";
 import { shxLinesOf } from "./plan-marks.ts";
+import { nodePdfFiles } from "./pdf-files-node.ts";
 
 /**
  * `plot plan text`: the words on a PDF page and where they sit, so an agent
@@ -31,7 +32,7 @@ const round = (value: number, places = 2) => Math.round(value * 10 ** places) / 
 
 async function openPdf(bytes: Uint8Array): Promise<PdfFile> {
   const pdfjs = (await import(/* @vite-ignore */ NODE_PDFJS)) as Pdfjs;
-  return pdfjs.getDocument({ data: bytes.slice(), disableAutoFetch: true, disableStream: true, disableFontFace: true, isEvalSupported: false, verbosity: 0 }).promise;
+  return pdfjs.getDocument({ ...nodePdfFiles(), data: bytes.slice(), disableAutoFetch: true, disableStream: true, disableFontFace: true, isEvalSupported: false, verbosity: 0 }).promise;
 }
 
 /** Every page's size and words; `pages` limits which (1-based). Throws when the bytes are not a PDF. */

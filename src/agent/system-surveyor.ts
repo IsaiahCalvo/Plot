@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { ArgsError } from "./args.ts";
 import type { PagePicture, SurveyPoint } from "./survey-import.ts";
+import { nodePdfFiles } from "./pdf-files-node.ts";
 
 /**
  * `plot device import --system-surveyor layout.pdf` (Greenwich PD gap 4): a System Surveyor layout export read as
@@ -143,7 +144,7 @@ export async function readSystemSurveyorPages(file: string): Promise<SystemSurve
   const pdfjs = (await import(/* @vite-ignore */ "pdfjs-dist/legacy/build/pdf.mjs")) as unknown as Pdfjs;
   let pdf: Awaited<ReturnType<Pdfjs["getDocument"]>["promise"]>;
   try {
-    pdf = await pdfjs.getDocument({ data: bytes, verbosity: 0, isEvalSupported: false }).promise;
+    pdf = await pdfjs.getDocument({ ...nodePdfFiles(), data: bytes, verbosity: 0, isEvalSupported: false }).promise;
   } catch {
     throw new ArgsError(`${file} is not a PDF. Give System Surveyor's layout export (Export > PDF).`);
   }

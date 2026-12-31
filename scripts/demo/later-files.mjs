@@ -6,8 +6,11 @@ import path from "node:path";
 // 5 MB that few jobs need: the Chinese, Japanese and Korean letters, and emoji. With no internet their export says so.
 const RARE = /^(JP|CJK|Emoji)\.ttf-/;
 
+/** Signs a PDF counts on without carrying them: degree, diameter, ticks. */
+const SIGNS = /^Foxit(Symbol|Dingbats)-/;
+
 export function laterFiles(names) {
-  return names.filter((name) => /\.(js|css|svg|woff2|deflate|wasm)$/.test(name) && !RARE.test(name)).sort().map((name) => `assets/${name}`);
+  return names.filter((name) => SIGNS.test(name) || /\.(js|css|svg|woff2|deflate|wasm)$/.test(name) && !RARE.test(name)).sort().map((name) => `assets/${name}`);
 }
 
 export function writeLaterFiles(out) {

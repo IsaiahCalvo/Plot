@@ -118,6 +118,34 @@ export async function odd(bench, check) {
     return share(2, [...(said ? [] : ["no word about room"]), ...(now === had + 2 ? [] : [`${now - had} of 2 marks kept`])]);
   });
 
+  await check("Odd use", "A plan brought in with no room on the computer: it says so, the window keeps the name, and Create works once there is room", async () => {
+    const other = await bench.window();
+    const { page: p } = other;
+    const wrong = [];
+    await other.home();
+    const files = () => p.locator(".landing-row-title").count();
+    const had = await files();
+    await p.evaluate(() => {
+      const put = IDBObjectStore.prototype.put;
+      globalThis.__roomBack = () => { IDBObjectStore.prototype.put = put; };
+      IDBObjectStore.prototype.put = () => { throw new DOMException("full disk", "QuotaExceededError"); };
+    });
+    await p.getByRole("button", { name: "New / Import" }).first().click();
+    const [chooser] = await Promise.all([p.waitForEvent("filechooser"), p.getByText("Choose a file").click()]);
+    await chooser.setFiles(new URL("../demo/demo-floor-plan.pdf", import.meta.url).pathname);
+    const create = p.locator("[role=dialog]").last().getByRole("button", { name: "Create" });
+    await create.click(); await sleep(2500);
+    if (!(await p.evaluate(() => globalThis.__evalToasts.some((words) => /no room left/.test(words))))) wrong.push("no word about room");
+    if (!(await create.isVisible()) || (await p.locator("[role=dialog] input").first().inputValue()) !== "demo-floor-plan") wrong.push("the window did not stay as it was");
+    if ((await files()) !== had) wrong.push("a half made file is on Home");
+    await p.evaluate(() => globalThis.__roomBack());
+    await create.click().catch(() => {});
+    await p.getByRole("button", { name: "Fit the page" }).click({ timeout: 15_000 }).catch(() => {});
+    if (!(await p.waitForSelector(".app.has-project .underlay-graphic", { state: "attached", timeout: 15_000 }).then(() => true, () => false))) wrong.push("Create doesn't work once there is room");
+    await other.shut();
+    return share(4, wrong);
+  });
+
   await check("Odd use", "A part that won't load is named in plain words, and works the next time", async () => {
     const wrong = [], kinds = ["Export PDF", "PowerPoint", "Visio"];
     await Promise.all(kinds.map(async (kind) => {
@@ -194,6 +222,54 @@ export async function odd(bench, check) {
     if (JSON.stringify(await looks()) !== JSON.stringify(came)) wrong.push("they look different after a reload");
     await other.shut();
     return share(5, wrong);
+  });
+
+  await check("Odd use", "A JPEG 2000 scan, words typed in a form and a mark on a layer that is off show on the page as in any viewer", async () => {
+    const { mkdtempSync, readFileSync, writeFileSync } = await import("node:fs");
+    const { tmpdir } = await import("node:os");
+    const { join } = await import("node:path");
+    const { PDFDocument, PDFName, PDFRawStream, PDFString } = await import("pdf-lib");
+    const pdf = await PDFDocument.create();
+    const page1 = pdf.addPage([1200, 800]);
+    // The left half of the page is a black scan; the right half is white.
+    const scan = PDFRawStream.of(pdf.context.obj({ Type: "XObject", Subtype: "Image", Width: 48, Height: 48, Filter: "JPXDecode" }), readFileSync(new URL("../../test/fixtures/jpeg2000-half.jp2", import.meta.url)));
+    page1.node.setXObject(PDFName.of("Scan"), pdf.context.register(scan));
+    page1.node.set(PDFName.of("Contents"), pdf.context.register(pdf.context.stream("q 1200 0 0 800 0 0 cm /Scan Do Q")));
+    const group = pdf.context.register(pdf.context.obj({ Type: "OCG", Name: PDFString.of("Off") }));
+    pdf.catalog.set(PDFName.of("OCProperties"), pdf.context.obj({ OCGs: [group], D: { OFF: [group] } }));
+    const field = pdf.getForm().createTextField("room");
+    field.addToPage(page1, { x: 700, y: 550, width: 300, height: 100 });
+    field.setText("MMMMMM");
+    const bare = await PDFDocument.load(await pdf.save());
+    const annots = bare.getPage(0).node.Annots();
+    for (let i = 0; i < annots.size(); i += 1) annots.lookup(i).delete(PDFName.of("AP"));
+    const off = bare.catalog.lookup(PDFName.of("OCProperties")).lookup(PDFName.of("OCGs")).get(0);
+    annots.push(bare.context.register(bare.context.obj({ Type: "Annot", Subtype: "Square", Rect: [700, 100, 1000, 300], IC: [1, 0, 0], C: [1, 0, 0], F: 4, OC: off })));
+    const file = join(mkdtempSync(join(tmpdir(), "plot-eval-")), "form.pdf");
+    writeFileSync(file, await bare.save({ updateFieldAppearances: false }));
+    const other = await bench.window();
+    const wrong = [];
+    const { opened } = await other.bring(file);
+    if (!opened) wrong.push("the plan did not come in");
+    await sleep(3500);
+    const shot = await other.page.locator(".underlay-graphic").first().screenshot();
+    // How dark and how red three parts of the plan are: the scan, the words, the hidden mark.
+    const [scanned, words, hidden] = await other.page.evaluate(async (b64) => {
+      const image = new Image(); image.src = `data:image/png;base64,${b64}`; await image.decode();
+      const canvas = document.createElement("canvas"); canvas.width = image.width; canvas.height = image.height;
+      const context = canvas.getContext("2d"); context.drawImage(image, 0, 0);
+      return [[0.1, 0.4, 0.2, 0.2], [0.59, 0.2, 0.24, 0.1], [0.62, 0.66, 0.15, 0.18]].map(([x, y, wide, high]) => {
+        const { data } = context.getImageData(x * image.width, y * image.height, wide * image.width, high * image.height);
+        let dark = 0;
+        for (let i = 0; i < data.length; i += 4) if (data[i + 1] < 235) dark += 1;
+        return dark / (data.length / 4);
+      });
+    }, shot.toString("base64"));
+    if (!(scanned > 0.95)) wrong.push(`the scan covers ${Math.round(scanned * 100)}% of its half`);
+    if (!(words > 0.03)) wrong.push("no words in the form field");
+    if (hidden > 0.01) wrong.push("a mark on a hidden layer shows");
+    await other.shut();
+    return share(4, wrong);
   });
 
   await check("Odd use", "Opening and closing a job leaves nothing behind", async () => {

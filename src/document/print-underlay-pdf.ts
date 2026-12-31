@@ -1,6 +1,7 @@
 import { shownPageBox } from "./pdf-page-box.ts";
 import { loadBroughtPdf } from "./pdf-unlock.ts";
 import { decodePDFRawStream, PDFArray, PDFDict, PDFDocument, PDFEmbeddedPage, PDFHexString, PDFName, PDFObjectCopier, PDFPageEmbedder, PDFPageLeaf, PDFRawStream, PDFRef, PDFStream, PDFString } from "pdf-lib";
+import { giveFormPictures } from "./pdf-form-pictures.ts";
 import { countPdfMarks, embedPdfMarks } from "./pdf-marks.ts";
 import { dropTextOutside, type KeepBox } from "./pdf-text-crop.ts";
 import { hideDrawnMarks } from "./pdf-drawn-marks.ts";
@@ -130,6 +131,7 @@ export async function loadPdfUnderlay(underlay: Underlay): Promise<PdfUnderlaySo
     if (planMarksOff(underlay) && hideDrawnMarks(doc, pageIndex).picture) await wipeBakedMarks(doc, pageIndex);
     // Plan layers he switched off start off in this copy, so the set hides them as it hides the file's own (hiddenLayerNames).
     turnPdfLayersOff(doc, planLayersOff(underlay));
+    await giveFormPictures(doc, pageIndex);
     const page = doc.getPage(pageIndex);
     keepOwnParts(doc, page);
     const { left, bottom, right, top } = shownPageBox(page);
@@ -203,6 +205,9 @@ export function drawPdfMarks(page: PdfPageBuilder, source: PdfUnderlaySource, vi
   return true;
 }
 
+/** Two points: two screen pixels with the page at its real size. */
+const TONE_PAST_IN = 2 / PT_PER_IN;
+
 /**
  * Draws the placed page clipped to the Viewport, then tones it: a Saturation
  * blend with gray drops color (the screen's matrix works on darkness only),
@@ -236,6 +241,9 @@ export function drawPdfUnderlay(
     "Q",
   ]);
   const [r, g, b] = UNDERLAY_SCREEN_RGB.map((value) => n(value));
+  // A reader draws a scan out to whole pixels, so its edge stood a hair past the fills and kept its own color: a dark
+  // or blue line along a photo plan's edge (KAL-1016). The fills reach a little past it; they leave white paper white.
+  const toned = { x: place.x - TONE_PAST_IN, y: place.y - TONE_PAST_IN, w: place.w + 2 * TONE_PAST_IN, h: place.h + 2 * TONE_PAST_IN };
   const burn = underlayBurnGray(display);
   page.raw(
     [
@@ -257,22 +265,22 @@ export function drawPdfUnderlay(
               // Photo: part of the color goes to gray, then black lifts to mid gray; the lights and darks stay apart.
               "q",
               `${rePt(view)} W n`,
-              `${rePt(place)} W n`,
+              `${rePt(toned)} W n`,
               `/${MUTE_GS} gs 0.5 g`,
-              `${rePt(place)} f`,
+              `${rePt(toned)} f`,
               `/${SCREEN_GS} gs ${n(UNDERLAY_PHOTO_LIFT)} g`,
-              `${rePt(place)} f`,
+              `${rePt(toned)} f`,
               "Q",
             ]
           : [
             "q",
             `${rePt(view)} W n`,
-            `${rePt(place)} W n`,
+            `${rePt(toned)} W n`,
             `/${SAT_GS} gs 0.5 0.5 0.5 rg`,
-            `${rePt(place)} f`,
-            ...(burn === null ? [] : [`/${BURN_GS} gs ${n(burn)} g`, `${rePt(place)} f`]),
+            `${rePt(toned)} f`,
+            ...(burn === null ? [] : [`/${BURN_GS} gs ${n(burn)} g`, `${rePt(toned)} f`]),
             `/${SCREEN_GS} gs ${r} ${g} ${b} rg`,
-            `${rePt(place)} f`,
+            `${rePt(toned)} f`,
             "Q",
           ]),
     ].join("\n"),

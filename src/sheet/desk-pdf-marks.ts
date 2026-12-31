@@ -2,6 +2,7 @@ import { isLoadFailure } from "../shell/load-failure.ts";
 import type { Sheet, Underlay } from "../document/model.ts";
 import { isLayerHidden, LAYER_CUSTOMER_MARKS } from "../document/layers.ts";
 import { deskFade, fadeCss } from "../document/layer-fade.ts";
+import { planLayersOff } from "../document/plan-layers.ts";
 import { decodeUnderlayBytes } from "../document/underlay.ts";
 import { PX_PER_IN } from "./camera.ts";
 import { underlayHostClip } from "./underlay-host-clip.ts";
@@ -57,7 +58,7 @@ function setDrawnEntry(key: string, value: string | null | Promise<void>): void 
 /** The plan file and page as a short word safe in an attribute: a hash of its page, size, tail and name. */
 function keyOf(underlay: Underlay): string {
   const b64 = underlay.source.bytesBase64;
-  const text = `${underlay.source.page}|${b64.length}|${b64.slice(-64)}|${underlay.source.fileName}`;
+  const text = `${underlay.source.page}|${b64.length}|${b64.slice(-64)}|${underlay.source.fileName}|${planLayersOff(underlay).join("|")}`;
   let hash = 5381;
   for (let i = 0; i < text.length; i += 1) hash = ((hash * 33) ^ text.charCodeAt(i)) >>> 0;
   return `m${hash.toString(36)}${b64.length.toString(36)}`;
@@ -74,7 +75,7 @@ export async function pdfMarksPdf(underlay: Underlay): Promise<Uint8Array | null
   const key = keyOf(underlay);
   let got = marksPdf.get(key);
   if (!got) {
-    got = import("../document/pdf-marks.ts").then(({ pdfMarksOnly }) => pdfMarksOnly(decodeUnderlayBytes(underlay.source.bytesBase64), underlay.source.page)).catch((error: unknown) => {
+    got = import("../document/pdf-marks.ts").then(({ pdfMarksOnly }) => pdfMarksOnly(decodeUnderlayBytes(underlay.source.bytesBase64), underlay.source.page, planLayersOff(underlay))).catch((error: unknown) => {
       if (error instanceof Error && isLoadFailure(error.message)) marksPdf.delete(key);
       return null;
     });
