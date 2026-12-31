@@ -14,7 +14,7 @@
 
 /* Clipped, not hidden: a hidden box still scrolls to what Tab reaches, and the whole window slid up. */
 .app,
-#app .desk-stack[data-app-frame] { overflow: clip; }
+X
 
 /* `desk.css` loads after this file and sets `.app .desk-stack` to `display:
    block`. Every frame rule is written from `#app` to outrank that. */
@@ -3926,6 +3926,11 @@ html.tools-folded :is(.dock, .bottom-strip, .calibrate-card, .object-iso-chip, .
 .is-medium .region-tool-bar,
 .is-narrow .region-tool-bar {
   z-index: calc(var(--z-drawer) + 2);
+}
+
+/* So does a card of the zoom strip: in a split it reaches the panel, and half of Snap settings lay under it. */
+:is(.is-medium, .is-narrow) .region-right-rail:has(.bottom-strip .strip-menu) {
+  z-index: calc(var(--z-drawer) + 3);
 }
 
 /* The menus of the rail's foot (your picture, its save dot, Toolbars) open over the tool bar, not under it. */

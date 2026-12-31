@@ -357,3 +357,33 @@ html.has-split .strip-split.icon-btn {
 #app .sheet-tabs.is-picker {
   max-width: calc(100% - var(--tabs-left) - var(--sp-2));
 }
+
+/* The right pane's strip steps aside only for what the floating panel takes of its own pane. */
+html.has-split :is(.is-medium, .is-narrow).is-left-open .sheet-tabs {
+  --tabs-left: max(var(--sp-2), calc(var(--sp-2) + var(--w-left-rail) + var(--sp-2) - var(--split-l, 0px)));
+}
+
+/* A slim left pane can't hold the page strip beside the panel: 61px were left of it on a small laptop, and the page
+   picker and a mode's Done button were cut off. The strip keeps the pane's width, and the panel starts under it. */
+html.has-slim-pane :is(.is-medium, .is-narrow).is-left-open .sheet-tabs {
+  --tabs-left: var(--sp-2);
+}
+
+html.has-slim-pane :is(.is-medium, .is-narrow) .left-panel {
+  top: calc(var(--h-bar) + 2 * var(--sp-2));
+}
+
+html.has-slim-pane :is(.is-medium, .is-narrow):has(.mode-strip:not(.is-ghost)) .left-panel {
+  top: calc(var(--h-bar) + var(--h-mode-strip, 30px) + 2 * var(--sp-2));
+}
+
+html.has-slim-pane :is(.is-medium, .is-narrow).is-left-open .toast-stack {
+  left: 50%;
+  max-width: calc(100% - 2 * var(--sp-2));
+}
+
+/* Split in four on a small laptop, a running tool's bars filled the top pane and left the panel no height at all. It
+   goes on down behind them. */
+html.has-split :is(.is-medium, .is-narrow) .left-panel {
+  min-height: min(240px, 100% - 6 * var(--sp-2));
+}

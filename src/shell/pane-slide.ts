@@ -84,6 +84,8 @@ function tabsShift(strip: HTMLElement | null, taken: number, inset: number): num
 function slideRiders(host: HTMLElement, opening: boolean, width: number, timing: KeyframeAnimationOptions): Animation[] {
   const stack = host.closest(".desk-stack");
   if (!stack || !stack.matches(".is-medium, .is-narrow")) return [];
+  // In a slim split pane the panel opens under the strip, which stays where it is (split-view.css).
+  if (document.documentElement.classList.contains("has-slim-pane")) return [];
   // The class has moved them already; how far is what the rules add (chrome.css `.is-left-open`).
   const shifts: Array<[string, number]> = [
     [".sheet-tabs", tabsShift(stack.querySelector<HTMLElement>(".sheet-tabs"), width + px("--sp-2"), px("--sp-2"))],
