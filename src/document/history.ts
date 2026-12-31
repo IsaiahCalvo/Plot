@@ -447,14 +447,14 @@ const LABELS: Record<string, string | null> = {
   keepLayerWalk: "Keep the Layer Walk",
 
   // Underlay and scale.
-  placeUnderlay: "Place Underlay",
+  placeUnderlay: "Place floor plan",
   nudgeUnderlay: "Move plan",
   movePlan: "Move plan",
   resizePlan: "Resize plan",
   turnPlan: "Rotate plan",
   levelPlan: "Turn plan",
   pullIntoViewport: "Pull inside the Viewport",
-  setUnderlayDisplay: "Change Underlay display",
+  setUnderlayDisplay: "Change floor plan display",
   setPlanLayers: "Plan layers",
   cleanUnderlayScan: "Clean scan",
   swapUnderlayPicture: "Swap plan picture",

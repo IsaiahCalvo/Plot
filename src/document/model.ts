@@ -1563,7 +1563,7 @@ function nudgeUnderlayOn(input: {
 }): PlotDocument {
   const current = requireSheet(input.document, input.sheetId);
   if (!current.viewport.underlay) {
-    throw new PlotDocumentError(`Page ${input.sheetId} has no Underlay to nudge`);
+    throw new PlotDocumentError(`Page ${input.sheetId} has no floor plan to move`);
   }
   if (isLayerLocked(current.layerStates, current.viewport.underlay.layerId)) {
     throw new PlotDocumentError("The Underlay is locked on this Page");
@@ -1572,7 +1572,7 @@ function nudgeUnderlayOn(input: {
   try {
     underlay = nudgeUnderlayPlacement(current.viewport.underlay, input.xIn, input.yIn);
   } catch (error) {
-    throw new PlotDocumentError(error instanceof Error ? error.message : "Plot can't nudge the Underlay");
+    throw new PlotDocumentError(error instanceof Error ? error.message : "Plot can't move the floor plan");
   }
   const moved = { ...current, viewport: { ...current.viewport, underlay } };
   return updateSheet(input.document, input.sheetId, moved, input.now);
@@ -1702,7 +1702,7 @@ function calibrateDrawingScaleOn(input: {
 }): PlotDocument {
   const current = requireSheet(input.document, input.sheetId);
   if (!current.viewport.underlay) {
-    throw new PlotDocumentError("Place an Underlay before you set Drawing Scale");
+    throw new PlotDocumentError("Place a floor plan before you set Drawing Scale");
   }
   const paper = current.template.paper;
   const titleBlock = current.titleBlock;
@@ -3889,7 +3889,7 @@ function applyActionCore(input: {
     case "setUnderlayDisplay": {
       const current = requireSheet(document, action.sheetId);
       if (!current.viewport.underlay) {
-        throw new PlotDocumentError(`Page ${action.sheetId} has no Underlay`);
+        throw new PlotDocumentError(`Page ${action.sheetId} has no floor plan`);
       }
       const underlay = withUnderlayDisplay(current.viewport.underlay, action.display);
       return updateSheet(document, action.sheetId, { ...current, viewport: { ...current.viewport, underlay } }, input.now);

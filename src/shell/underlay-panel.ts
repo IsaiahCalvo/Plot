@@ -140,7 +140,7 @@ function underlayParts(sheet: Sheet): { everyday: string; contrast: string; file
   settleSliders();
   return {
     everyday: `
-    ${ppKit.row("Display", `<div class="seg pp-seg" role="group" aria-label="Underlay display">${tones}</div>`)}
+    ${ppKit.row("Display", `<div class="seg pp-seg" role="group" aria-label="Floor plan display">${tones}</div>`)}
     ${ppKit.row("Opacity", slider)}
     ${planLayersRowHtml(sheet)}`,
     contrast,

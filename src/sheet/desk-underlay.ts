@@ -129,7 +129,7 @@ export function bindCalibrateForm(input: CalibrateFormInput): void {
       const apply = readApplyScope(session);
       const underlay = input.sheet.viewport.underlay;
       if (!underlay) {
-        throw new Error("Place an Underlay before you set Drawing Scale");
+        throw new Error("Place a floor plan before you set Drawing Scale");
       }
       resolveScalePages({
         apply,

@@ -31,7 +31,7 @@ const SPOTS: readonly Spot[] = [
   { id: "sheet-building", label: "Building of this plan", icon: "sheet", at: '[data-pp-edit="sheet-building"]', words: "building annex wing campus" },
   { id: "in-set", label: "In the set", icon: "sheet", at: "[data-pc-in-set]", words: "draft issue include" },
   { id: "for-record", label: "For Record stamp", icon: "sheet", at: "[data-for-record-set]", words: "record stamp red" },
-  { id: "underlay-display", label: "Underlay display", icon: "image", at: "[data-underlay-tone]", words: "faded color floor plan pdf" },
+  { id: "underlay-display", label: "Floor plan display", icon: "image", at: "[data-underlay-tone]", words: "faded color underlay pdf" },
   { id: "underlay-opacity", label: "Underlay opacity", icon: "image", at: "[data-underlay-opacity]", words: "faded transparent floor plan pdf" },
   { id: "replace-plan", label: "Replace floor plan", icon: "image", at: "[data-underlay-replace]", words: "underlay pdf swap" },
   { id: "remove-plan", label: "Remove floor plan", icon: "trash", at: "[data-underlay-remove]", words: "underlay pdf take off" },

@@ -39,7 +39,7 @@ describe("completeness: things come back off a Sheet in one undo step", () => {
     expect(sheet(after).viewport.drawingScale).toBe(sheet(before).viewport.drawingScale);
     expect(sheet(undone).viewport.underlay).not.toBeNull();
     expect(sheet(redone).viewport.underlay).toBeNull();
-    expect(historyLabel({ type: "removeUnderlay", sheetId: "B1" })).toBe("Remove the Underlay");
+    expect(historyLabel({ type: "removeUnderlay", sheetId: "B1" })).toBe("Remove floor plan");
   });
 
   it("deletes a View and removes a placed schedule", () => {

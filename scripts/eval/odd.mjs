@@ -146,6 +146,18 @@ export async function odd(bench, check) {
     return share(4, wrong);
   });
 
+  await check("Odd use", "A job made from a floor plan keeps it, however often he presses Undo", async () => {
+    const w = await bench.window(), p = w.page;
+    await w.home(); const { opened, said } = await w.bring(new URL("../../test/fixtures/titled-plan.jpg", import.meta.url).pathname);
+    if (!opened) return share(2, [said, said]);
+    const wrong = [], stands = () => p.locator(".underlay-graphic").count();
+    if (!(await stands())) wrong.push("no plan on the Page");
+    for (let i = 0; i < 6; i += 1) { await p.keyboard.press("Control+z"); await sleep(150); }
+    await sleep(800); if (!(await stands())) wrong.push("Undo takes the plan off");
+    await w.shut();
+    return share(2, wrong);
+  });
+
   await check("Odd use", "A part that won't load is named in plain words, and works the next time", async () => {
     const wrong = [], kinds = ["Export PDF", "PowerPoint", "Visio"];
     await Promise.all(kinds.map(async (kind) => {

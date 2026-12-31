@@ -97,7 +97,7 @@ describe("a PDF Underlay prints as vector artwork", () => {
     for (const document of [broken, encrypted]) {
       const { page, form } = await issued(document);
       expect(form).toBeNull();
-      expect(page).toContain("(Underlay) Tj");
+      expect(page).toContain("(Floor plan) Tj");
       expect(page).toContain("(Plan.pdf) Tj");
     }
   });

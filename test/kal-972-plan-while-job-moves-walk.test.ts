@@ -32,7 +32,7 @@ describe("a floor plan placed while the job moves on (KAL-972)", () => {
     await expect.poll(async () => {
       if (await answer.count()) await answer.first().click();
       return undoLabel(page);
-    }, { timeout: 30_000 }).toMatch(/Place Underlay/);
+    }, { timeout: 30_000 }).toMatch(/Place floor plan/);
     expect(await page.locator(".toast", { hasText: "Pick the file again" }).count()).toBe(0);
     // His rectangle is still there, one Undo below the plan.
     await page.locator("[data-history=undo]").first().dispatchEvent("click");
