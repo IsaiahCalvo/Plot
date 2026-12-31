@@ -6071,7 +6071,7 @@ function patchPaint(app: HTMLElement, paint: SplitPaint): boolean {
   if (!state.document || !sheet || !updateDeskLive(sheet, state.document)) {
     return false;
   }
-  const restorePanelFocus = names.includes("props") ? keepPanelFocus() : () => {};
+  const restorePanelFocus = names.includes("props") || names.includes("project-window") ? keepPanelFocus() : () => {};
   const restoreNoteFocus = keepNoteFocus();
   const restoreListFocus = keepListFocus();
   const restoreDeviceFocus = keepDeviceFocus();

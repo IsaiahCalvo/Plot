@@ -916,6 +916,10 @@ function focusField(index: number): void {
   if (next instanceof HTMLInputElement) next.select();
 }
 
+/** All that names a field, its value apart. */
+const hooksOf = (field: HTMLElement): string =>
+  [field.localName, ...[...field.attributes].filter((one) => one.name === "aria-label" || (one.name.startsWith("data-") && !one.name.startsWith("data-tip"))).map((one) => `${one.name}=${one.value}`).sort()].join(" ");
+
 /** Two panel fields for the same thing, whatever they hold: one tag, one type, and a hook in common. */
 function sameField(a: HTMLElement, b: HTMLElement): boolean {
   const hooks = (field: HTMLElement): string[] => field.getAttributeNames().filter((name) => name.startsWith("data-") && !name.startsWith("data-tip"));
@@ -946,11 +950,12 @@ export function keepPanelFocus(): () => void {
   const caret = active instanceof HTMLInputElement || active instanceof HTMLTextAreaElement ? [active.selectionStart, active.selectionEnd] : null;
   const was = active as HTMLElement;
   return () => {
-    const field = panelFields()[index];
-    if (!field || field === document.activeElement) return;
+    const fields = panelFields();
+    // The panel beside Project settings has a field more or less now: his is the one with the same hooks and name.
+    const field = fields[index] && sameField(was, fields[index]) ? fields[index] : fields.find((one) => hooksOf(one) === hooksOf(was));
     // Another tool or pick filled the panel with other fields: the one now in this place is not the one he was in
     // (a Block's Location gave the keys to a pen's thickness slider, KAL-1016).
-    if (!sameField(was, field)) return;
+    if (!field || field === document.activeElement) return;
     field.focus({ preventScroll: true });
     // A slider has no caret (selectionStart is null) and throws on setSelectionRange.
     if (caret && caret[0] !== null && (field instanceof HTMLInputElement || field instanceof HTMLTextAreaElement)) field.setSelectionRange(caret[0] ?? null, caret[1] ?? null);
