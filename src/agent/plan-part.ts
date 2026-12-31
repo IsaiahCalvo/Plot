@@ -1,4 +1,5 @@
 import { decodeUnderlayBytes, encodeUnderlayBytes, type Underlay } from "../document/underlay.ts";
+import { nodePdfFiles } from "./pdf-files-node.ts";
 
 /**
  * A part of a PDF floor plan's page as a PNG: the architect's own key plan, cut from the corner of his sheet,
@@ -76,7 +77,7 @@ export async function planPartPng(underlay: Underlay, box: Box, mark?: Box): Pro
   if (!(w > 1 && h > 1)) throw new Error("--from-plan takes two corners of the key plan on the page, x0,y0,x1,y1 in points.");
   const pdfjs = (await import(/* @vite-ignore */ NODE_PDFJS)) as Pdfjs;
   const { createCanvas } = (await import(/* @vite-ignore */ NODE_CANVAS)) as CanvasModule;
-  const pdf = await pdfjs.getDocument({ data: decodeUnderlayBytes(underlay.source.bytesBase64).slice(), disableAutoFetch: true, disableStream: true, isEvalSupported: false, verbosity: 0 }).promise;
+  const pdf = await pdfjs.getDocument({ ...nodePdfFiles(), data: decodeUnderlayBytes(underlay.source.bytesBase64).slice(), disableAutoFetch: true, disableStream: true, isEvalSupported: false, verbosity: 0 }).promise;
   try {
     const page = await pdf.getPage(Math.min(Math.max(1, Math.round(underlay.source.page || 1)), pdf.numPages));
     const whole = page.getViewport({ scale: 1 });

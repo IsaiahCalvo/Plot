@@ -6,6 +6,7 @@ import { usePdfjs, usePicturePixels, type PdfjsLike } from "../document/plan-tex
 import type { PlotDocument } from "../document/model.ts";
 import { takeArt, type ArtPiece } from "../document/typical-gen/art.ts";
 import { registerVendorArt } from "../document/typical-gen/symbols/products/vendor.ts";
+import { PDF_NEEDS } from "./pdf-needs.ts";
 import { browserPicturePixels } from "./picture-pixels-browser.ts";
 import { withPatch, withPlans, type JobPatch, type SlimDocument } from "./set-picture-job.ts";
 
@@ -66,6 +67,7 @@ class NoFilters {
 }
 
 const open = (data: Uint8Array) => pdfjsLib.getDocument({
+  ...PDF_NEEDS,
   data,
   disableAutoFetch: true,
   disableStream: true,
@@ -75,7 +77,7 @@ const open = (data: Uint8Array) => pdfjsLib.getDocument({
   FilterFactory: NoFilters,
 });
 
-usePdfjs(async () => ({ getDocument: (options: Record<string, unknown>) => pdfjsLib.getDocument({ ...options, verbosity: 0, CanvasFactory: PictureCanvas, FilterFactory: NoFilters }) }) as unknown as PdfjsLike);
+usePdfjs(async () => ({ getDocument: (options: Record<string, unknown>) => pdfjsLib.getDocument({ ...PDF_NEEDS, ...options, verbosity: 0, CanvasFactory: PictureCanvas, FilterFactory: NoFilters }) }) as unknown as PdfjsLike);
 usePicturePixels(browserPicturePixels);
 
 /** The job as it came, plans out. */

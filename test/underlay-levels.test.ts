@@ -88,6 +88,28 @@ describe("measuring a plan's own line tone", () => {
     expect(measureLineTone(histogram({ 203: 10_900, 255: 86_400 }))).toBeCloseTo(203 / 255, 1);
   });
 
+  it("tells the paper of an old scan from its ink, so the page never turns to one flat gray (KAL-1016)", () => {
+    // Paper at 86% with its own grain and black ink on it: the stretch once landed the paper on black (0.87).
+    const scan = { 0: 180, 40: 60, 90: 40, 150: 50, 214: 900, 217: 2600, 219: 3000, 220: 31_000, 221: 30_000, 223: 2500, 226: 700 };
+    expect(measureLineTone(histogram(scan))).toBe(0);
+    // Gray ink on the same paper darkens, but only as far as the paper stays paper.
+    const pale = { 130: 400, 150: 300, 217: 2600, 220: 31_000, 221: 30_000, 223: 2500 };
+    const levels = measureLineTone(histogram(pale));
+    expect(levels).toBeGreaterThan(0.2);
+    expect(stretchLuma(220 / 255, levels)).toBeGreaterThanOrEqual(0.65);
+    // A white margin round the scan changes nothing; mostly white paper with a pale fill reads as it always did.
+    expect(measureLineTone(histogram({ ...scan, 255: 30_000 }))).toBe(0);
+    expect(measureLineTone(histogram({ 128: 500, 220: 3500, 255: 9500 }))).toBeCloseTo(0.5, 2);
+    // A page plotted pale on a gray sheet, with a white margin round it: the sheet stays paper.
+    const sheet = measureLineTone(histogram({ 186: 1800, 200: 400, 221: 47_000, 255: 50_300 }));
+    expect(sheet).toBeGreaterThan(0);
+    expect(stretchLuma(221 / 255, sheet)).toBeGreaterThanOrEqual(0.65);
+    // The same gray over part of the page only is a fill, not the line tone.
+    expect(measureLineTone(histogram({ 186: 1800, 221: 20_000, 255: 78_000 }))).toBeCloseTo(186 / 255, 2);
+    // Darker paper bears less of it.
+    expect(measureLineTone(histogram({ 130: 400, 202: 9000 }))).toBeLessThan(0.45);
+  });
+
   it("reads blank paper as nothing to stretch", () => {
     expect(measureLineTone(histogram({ 255: 100 }))).toBe(0);
     expect(measureLineTone(new Float64Array(256))).toBe(0);

@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { applyAction, type PlotAction, type PlotDocument } from "../src/document/model.ts";
 import { newProjectDocument } from "../src/document/new-project.ts";
-import { dxfLayerName, dxfNum, dxfText, nearestAci } from "../src/document/dxf-out.ts";
+import { dxfLayerName, dxfNum, dxfText, mtextContents, nearestAci } from "../src/document/dxf-out.ts";
+import { plainMText } from "../src/document/dxf-text.ts";
 import { canExportDxf, pageDxf } from "../src/document/dxf-page.ts";
 import { defaultStroke, type Shape } from "../src/document/shapes.ts";
 import { LAYER_DOORS, LAYER_SHAPES } from "../src/document/layers.ts";
@@ -68,6 +69,14 @@ describe("DXF writing basics", () => {
     expect(dxfLayerName('Cameras: "new" / IP')).toBe("Cameras_ _new_ _ IP");
     expect(nearestAci("#ff0000")).toBe(1);
     expect(nearestAci("#131313")).toBe(7);
+  });
+});
+
+describe("tabs and carets in words", () => {
+  it("keeps cells copied from Excel apart, and a caret as a caret", () => {
+    expect(mtextContents("Tag\tType\nC-1\t5^2")).toBe("Tag^IType\\PC-1^I5^ 2");
+    expect(plainMText("Tag^IType\\PC-1^I5^ 2")).toEqual(["Tag    Type", "C-1    5^2"]);
+    expect(dxfText("Tag\tType")).toBe("Tag Type");
   });
 });
 

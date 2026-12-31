@@ -1,6 +1,7 @@
 import { loadBroughtPdf } from "../document/pdf-unlock.ts";
 import type { PDFDocument } from "pdf-lib";
 import { hideDrawnMarks } from "../document/pdf-drawn-marks.ts";
+import { giveFormPictures } from "../document/pdf-form-pictures.ts";
 import { countPdfMarks } from "../document/pdf-marks.ts";
 import { isLayerHidden, LAYER_CUSTOMER_MARKS } from "../document/layers.ts";
 import { decodeUnderlayBytes } from "../document/underlay.ts";
@@ -43,6 +44,7 @@ export async function planMarksRows(sheets: readonly Sheet[], job = "<job>"): Pr
     }
     const index = Math.min(Math.max(1, underlay.source.page), doc.getPageCount()) - 1;
     const found = hideDrawnMarks(doc, index, true);
+    await giveFormPictures(doc, index);
     const customer = isLayerHidden(sheet.layerStates, LAYER_CUSTOMER_MARKS) ? 0 : countPdfMarks(doc, index);
     const notes = [
       ...(found.picture ? [] : ["Its plan is drawn all in lines, with no floor plan picture, so Plot leaves it as it is."]),

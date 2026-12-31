@@ -28,8 +28,8 @@ export async function bench(siteDir) {
   // The live site sends /index.html on to /, a wait nobody who types the address has.
   const start = `${site.url}/${site.close ? "index.html" : ""}`;
   const browser = await chromium.launch(process.env.CHROME ? { executablePath: process.env.CHROME } : {});
-  const window = async ({ width = 1440, height = 900, light = false, still = false, touch = false, screen, keeps = !process.env.KEEPS_NOTHING, translate = process.env.TRANSLATE } = {}) => {
-    const how = { viewport: { width, height }, acceptDownloads: true, serviceWorkers: "block", ...(still ? { reducedMotion: "reduce" } : {}), ...(touch ? { hasTouch: true } : {}), ...(screen ? { screen } : {}) };
+  const window = async ({ width = 1440, height = 900, light = false, still = false, touch = false, screen, keeps = !process.env.KEEPS_NOTHING, translate = process.env.TRANSLATE, locale } = {}) => {
+    const how = { viewport: { width, height }, acceptDownloads: true, serviceWorkers: "block", ...(still ? { reducedMotion: "reduce" } : {}), ...(touch ? { hasTouch: true } : {}), ...(screen ? { screen } : {}), ...(locale ? { locale } : {}) };
     const context = keeps ? await browser.newContext(how) : await keepsNothing(how);
     await context.addInitScript((mode) => {
       try { localStorage.setItem("kalvoe.appearance", mode); } catch { /* about:blank */ }

@@ -2,6 +2,7 @@
 // jobs kept in this browser, two made-up sample schools seeded on the first
 // visit. The samples sit beside the page as seed/*.json, so the app's own
 // scripts stay the same size and the samples load only when they are needed.
+import "../shell/keyboards.ts";
 import "../styles/app.css";
 import "./demo.css";
 import { installDemoApi, storedSeedEdition, writeStore, settleDemoWrites } from "./demo-api.ts";

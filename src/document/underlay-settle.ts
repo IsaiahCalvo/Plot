@@ -1,7 +1,7 @@
 import type { PlotAction, PlotDocument } from "./model.ts";
 import { allSheets } from "./sheet.ts";
 import type { Underlay } from "./underlay.ts";
-import { settleUnmeasured, underlayDisplayOf, type PlanMeasure } from "./underlay-display.ts";
+import { settleUnmeasured, underlayDisplayOf, worthMeasuringAgain, type PlanMeasure } from "./underlay-display.ts";
 
 /**
  * A job from before Contrast holds plans nobody measured: a gray line drawing
@@ -22,7 +22,7 @@ export async function unmeasuredPlanSteps(document: PlotDocument, measure: (unde
     const underlay = sheet.viewport.underlay;
     if (!underlay) continue;
     const display = underlayDisplayOf(underlay);
-    if (display.measured) continue;
+    if (display.measured && !worthMeasuringAgain(display)) continue;
     let found: PlanMeasure | null = null;
     // Color is left as he set it, so there is nothing to draw for it.
     if (display.tone === "faded") {
@@ -35,6 +35,7 @@ export async function unmeasuredPlanSteps(document: PlotDocument, measure: (unde
       }
     }
     const settled = settleUnmeasured(display, found);
+    if (display.measured && (settled.levels ?? 0) === (display.levels ?? 0)) continue;
     steps.push({ type: "setUnderlayDisplay", sheetId: sheet.id, display: { tone: settled.tone, levels: settled.levels ?? 0, measured: true } });
   }
   return steps;

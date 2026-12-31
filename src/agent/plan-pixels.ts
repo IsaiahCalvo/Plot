@@ -1,5 +1,6 @@
 import { decodeUnderlayBytes, type Underlay } from "../document/underlay.ts";
 import type { PicturePixels } from "./picture-pixels.ts";
+import { nodePdfFiles } from "./pdf-files-node.ts";
 
 /**
  * A PDF plan's page as RGB pixels, drawn by pdf.js on @napi-rs/canvas as plan-part.ts draws a key plan: the whole
@@ -23,7 +24,7 @@ export async function pdfPlanPixels(underlay: Underlay): Promise<PicturePixels |
   try {
     const pdfjs = (await import(/* @vite-ignore */ NODE_PDFJS)) as Pdfjs;
     const { createCanvas } = (await import(/* @vite-ignore */ NODE_CANVAS)) as CanvasModule;
-    const pdf = await pdfjs.getDocument({ data: decodeUnderlayBytes(underlay.source.bytesBase64).slice(), disableAutoFetch: true, disableStream: true, isEvalSupported: false, verbosity: 0 }).promise;
+    const pdf = await pdfjs.getDocument({ ...nodePdfFiles(), data: decodeUnderlayBytes(underlay.source.bytesBase64).slice(), disableAutoFetch: true, disableStream: true, isEvalSupported: false, verbosity: 0 }).promise;
     try {
       const page = await pdf.getPage(Math.min(Math.max(1, Math.round(underlay.source.page || 1)), pdf.numPages));
       const whole = page.getViewport({ scale: 1 });

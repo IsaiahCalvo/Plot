@@ -118,6 +118,34 @@ export async function odd(bench, check) {
     return share(2, [...(said ? [] : ["no word about room"]), ...(now === had + 2 ? [] : [`${now - had} of 2 marks kept`])]);
   });
 
+  await check("Odd use", "A plan brought in with no room on the computer: it says so, the window keeps the name, and Create works once there is room", async () => {
+    const other = await bench.window();
+    const { page: p } = other;
+    const wrong = [];
+    await other.home();
+    const files = () => p.locator(".landing-row-title").count();
+    const had = await files();
+    await p.evaluate(() => {
+      const put = IDBObjectStore.prototype.put;
+      globalThis.__roomBack = () => { IDBObjectStore.prototype.put = put; };
+      IDBObjectStore.prototype.put = () => { throw new DOMException("full disk", "QuotaExceededError"); };
+    });
+    await p.getByRole("button", { name: "New / Import" }).first().click();
+    const [chooser] = await Promise.all([p.waitForEvent("filechooser"), p.getByText("Choose a file").click()]);
+    await chooser.setFiles(new URL("../demo/demo-floor-plan.pdf", import.meta.url).pathname);
+    const create = p.locator("[role=dialog]").last().getByRole("button", { name: "Create" });
+    await create.click(); await sleep(2500);
+    if (!(await p.evaluate(() => globalThis.__evalToasts.some((words) => /no room left/.test(words))))) wrong.push("no word about room");
+    if (!(await create.isVisible()) || (await p.locator("[role=dialog] input").first().inputValue()) !== "demo-floor-plan") wrong.push("the window did not stay as it was");
+    if ((await files()) !== had) wrong.push("a half made file is on Home");
+    await p.evaluate(() => globalThis.__roomBack());
+    await create.click().catch(() => {});
+    await p.getByRole("button", { name: "Fit the page" }).click({ timeout: 15_000 }).catch(() => {});
+    if (!(await p.waitForSelector(".app.has-project .underlay-graphic", { state: "attached", timeout: 15_000 }).then(() => true, () => false))) wrong.push("Create doesn't work once there is room");
+    await other.shut();
+    return share(4, wrong);
+  });
+
   await check("Odd use", "A part that won't load is named in plain words, and works the next time", async () => {
     const wrong = [], kinds = ["Export PDF", "PowerPoint", "Visio"];
     await Promise.all(kinds.map(async (kind) => {
@@ -153,6 +181,95 @@ export async function odd(bench, check) {
     });
     await other.shut();
     return { score: got.opened && left.n && !left.gps ? 1 : 0, note: `${left.n} pictures, ${left.gps} with a place` };
+  });
+
+  await check("Odd use", "A plan scanned on gray paper, an aerial and a black drawing read the same as they came in and after a reload", async () => {
+    const { mkdtempSync, writeFileSync } = await import("node:fs");
+    const { tmpdir } = await import("node:os");
+    const { join } = await import("node:path");
+    const { PDFDocument, rgb } = await import("pdf-lib");
+    const pdf = await PDFDocument.create();
+    const plan = (paper, ink) => {
+      const sheet = pdf.addPage([1296, 864]);
+      if (paper < 1) sheet.drawRectangle({ x: 60, y: 60, width: 1100, height: 700, color: rgb(paper, paper, paper) });
+      for (let i = 0; i < 12; i += 1) {
+        sheet.drawLine({ start: { x: 100 + i * 90, y: 100 }, end: { x: 100 + i * 90, y: 700 }, thickness: 3, color: rgb(ink, ink, ink) });
+        sheet.drawLine({ start: { x: 100, y: 100 + i * 50 }, end: { x: 1090, y: 100 + i * 50 }, thickness: 3, color: rgb(ink, ink, ink) });
+      }
+    };
+    plan(0.866, 0.73);
+    plan(1, 0);
+    const roofs = pdf.addPage([1296, 864]);
+    for (let i = 0; i < 24; i += 1) for (let j = 0; j < 16; j += 1) { const t = 0.12 + ((i * 7 + j * 11) % 17) / 26; roofs.drawRectangle({ x: i * 54, y: j * 54, width: 55, height: 55, color: rgb(t, t, t * 0.9) }); }
+    const file = join(mkdtempSync(join(tmpdir(), "plot-eval-")), "scan.pdf");
+    writeFileSync(file, await pdf.save());
+    const other = await bench.window();
+    const wrong = [];
+    const { opened } = await other.bring(file);
+    await other.page.getByRole("button", { name: /^Import all/ }).last().click(); await sleep(3500);
+    const looks = () => other.page.evaluate(() => {
+      const all = globalThis.__plotSiteJobs();
+      const one = all[Object.keys(all).find((key) => !key.includes("Sample"))];
+      return JSON.parse(JSON.stringify(one?.document ?? one ?? { sections: [] }));
+    }).then((job) => job.sections.flatMap((section) => section.sheets).filter((sheet) => sheet.viewport?.underlay).map((sheet) => sheet.viewport.underlay.display));
+    const came = await looks();
+    if (!opened || came.length !== 3) wrong.push(`${came.length} plans came in`);
+    // Paper at 0.866 stays lighter than its ink by a clear step, and well off the flat gray.
+    if (!(came[0]?.tone === "faded" && came[0].levels > 0.2 && came[0].levels < 0.7)) wrong.push(`gray paper: ${JSON.stringify(came[0])}`);
+    if (!(came[1]?.tone === "faded" && !came[1].levels)) wrong.push(`black drawing: ${JSON.stringify(came[1])}`);
+    if (came[2]?.tone !== "photo") wrong.push(`aerial: ${JSON.stringify(came[2])}`);
+    await other.page.reload(); await other.page.waitForSelector(".app.has-project", { timeout: 30_000 }); await sleep(1500);
+    if (JSON.stringify(await looks()) !== JSON.stringify(came)) wrong.push("they look different after a reload");
+    await other.shut();
+    return share(5, wrong);
+  });
+
+  await check("Odd use", "A JPEG 2000 scan, words typed in a form and a mark on a layer that is off show on the page as in any viewer", async () => {
+    const { mkdtempSync, readFileSync, writeFileSync } = await import("node:fs");
+    const { tmpdir } = await import("node:os");
+    const { join } = await import("node:path");
+    const { PDFDocument, PDFName, PDFRawStream, PDFString } = await import("pdf-lib");
+    const pdf = await PDFDocument.create();
+    const page1 = pdf.addPage([1200, 800]);
+    // The left half of the page is a black scan; the right half is white.
+    const scan = PDFRawStream.of(pdf.context.obj({ Type: "XObject", Subtype: "Image", Width: 48, Height: 48, Filter: "JPXDecode" }), readFileSync(new URL("../../test/fixtures/jpeg2000-half.jp2", import.meta.url)));
+    page1.node.setXObject(PDFName.of("Scan"), pdf.context.register(scan));
+    page1.node.set(PDFName.of("Contents"), pdf.context.register(pdf.context.stream("q 1200 0 0 800 0 0 cm /Scan Do Q")));
+    const group = pdf.context.register(pdf.context.obj({ Type: "OCG", Name: PDFString.of("Off") }));
+    pdf.catalog.set(PDFName.of("OCProperties"), pdf.context.obj({ OCGs: [group], D: { OFF: [group] } }));
+    const field = pdf.getForm().createTextField("room");
+    field.addToPage(page1, { x: 700, y: 550, width: 300, height: 100 });
+    field.setText("MMMMMM");
+    const bare = await PDFDocument.load(await pdf.save());
+    const annots = bare.getPage(0).node.Annots();
+    for (let i = 0; i < annots.size(); i += 1) annots.lookup(i).delete(PDFName.of("AP"));
+    const off = bare.catalog.lookup(PDFName.of("OCProperties")).lookup(PDFName.of("OCGs")).get(0);
+    annots.push(bare.context.register(bare.context.obj({ Type: "Annot", Subtype: "Square", Rect: [700, 100, 1000, 300], IC: [1, 0, 0], C: [1, 0, 0], F: 4, OC: off })));
+    const file = join(mkdtempSync(join(tmpdir(), "plot-eval-")), "form.pdf");
+    writeFileSync(file, await bare.save({ updateFieldAppearances: false }));
+    const other = await bench.window();
+    const wrong = [];
+    const { opened } = await other.bring(file);
+    if (!opened) wrong.push("the plan did not come in");
+    await sleep(3500);
+    const shot = await other.page.locator(".underlay-graphic").first().screenshot();
+    // How dark and how red three parts of the plan are: the scan, the words, the hidden mark.
+    const [scanned, words, hidden] = await other.page.evaluate(async (b64) => {
+      const image = new Image(); image.src = `data:image/png;base64,${b64}`; await image.decode();
+      const canvas = document.createElement("canvas"); canvas.width = image.width; canvas.height = image.height;
+      const context = canvas.getContext("2d"); context.drawImage(image, 0, 0);
+      return [[0.1, 0.4, 0.2, 0.2], [0.59, 0.2, 0.24, 0.1], [0.62, 0.66, 0.15, 0.18]].map(([x, y, wide, high]) => {
+        const { data } = context.getImageData(x * image.width, y * image.height, wide * image.width, high * image.height);
+        let dark = 0;
+        for (let i = 0; i < data.length; i += 4) if (data[i + 1] < 235) dark += 1;
+        return dark / (data.length / 4);
+      });
+    }, shot.toString("base64"));
+    if (!(scanned > 0.95)) wrong.push(`the scan covers ${Math.round(scanned * 100)}% of its half`);
+    if (!(words > 0.03)) wrong.push("no words in the form field");
+    if (hidden > 0.01) wrong.push("a mark on a hidden layer shows");
+    await other.shut();
+    return share(4, wrong);
   });
 
   await check("Odd use", "Opening and closing a job leaves nothing behind", async () => {

@@ -1,4 +1,5 @@
 import { isTextEntryTarget } from "../document/history.ts";
+import { typedKey } from "../shell/keyboards.ts";
 import { currentDrawSession, resetDrawSession, type DrawCommit } from "./draw-ui.ts";
 
 /**
@@ -32,7 +33,7 @@ function onKey(event: KeyboardEvent): void {
   event.preventDefault();
   event.stopImmediatePropagation();
   resetDrawSession();
-  textTypeStart.open(commit, event.key);
+  textTypeStart.open(commit, typedKey(event));
 }
 
 if (typeof window !== "undefined") {

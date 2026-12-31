@@ -103,6 +103,33 @@ export function boldWidthIn(text: string, sizePt: number): number {
   return widthIn(text, sizePt, HELVETICA_BOLD_WIDTHS);
 }
 
+/**
+ * A Text box's line cut at its tabs, each piece with where it starts from the line's own start: a tab goes to the next
+ * stop, one every eight spaces, and never less than half a space, as the browser sets it (Blink `TabWidth`). Cells
+ * copied from Excel have a tab between them: printed as one space, their columns no longer stood under each other.
+ */
+export function tabPieces(line: string, sizePt: number, regular = false): { readonly text: string; readonly atIn: number }[] {
+  const widthOf = regular ? regularWidthIn : boldWidthIn;
+  if (!line.includes("\t")) return [{ text: line, atIn: 0 }];
+  const space = widthOf(" ", sizePt);
+  let at = 0;
+  return line.split("\t").map((text, index) => {
+    if (index) {
+      const left = space * 8 - (at % (space * 8));
+      at += left < space / 2 ? left + space * 8 : left;
+    }
+    const piece = { text, atIn: at };
+    at += widthOf(text, sizePt);
+    return piece;
+  });
+}
+
+/** A Text box's line in inches, its tabs counted as far as they go. */
+export function lineWidthIn(line: string, sizePt: number, regular = false): number {
+  const last = tabPieces(line, sizePt, regular).at(-1)!;
+  return last.atIn + (regular ? regularWidthIn : boldWidthIn)(last.text, sizePt);
+}
+
 type Width = (text: string, sizePt: number) => number;
 
 function breakWord(word: string, maxIn: number, sizePt: number, widthOf: Width): string[] {
@@ -123,11 +150,11 @@ function breakWord(word: string, maxIn: number, sizePt: number, widthOf: Width):
 }
 
 export function wrapShapeText(text: string, maxIn: number, sizePt = SHAPE_TEXT_PT, regular = false): string[] {
-  const widthOf: Width = regular ? regularWidthIn : boldWidthIn;
+  const widthOf: Width = (words, size) => lineWidthIn(words, size, regular);
   const lines: string[] = [];
   for (const paragraph of text.replaceAll("\r\n", "\n").split("\n")) {
     let line = "";
-    for (const word of paragraph.split(/(?<= )/)) {
+    for (const word of paragraph.split(/(?<=[ \t])/)) {
       const candidate = line + word;
       if (!line || widthOf(candidate.trimEnd(), sizePt) <= maxIn) {
         line = candidate;

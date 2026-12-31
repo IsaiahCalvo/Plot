@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { parseDelimited, toTsv } from "../src/document/delimited.ts";
+import { tableFileRows } from "../src/sheet/table-import.ts";
 import { splitClipboardBlock } from "../src/sheet/schedule-grid-map.ts";
 import { parsePatchingTsv } from "../src/document/patching.ts";
 import { parseScheduleTsv } from "../src/document/schedule.ts";
@@ -63,5 +64,22 @@ describe("tab and comma text (Papa Parse)", () => {
     const rows = parseScheduleTsv('Tag\tLocation\nC-2-01\tHall 8" soffit\n');
     expect(rows[0]).toMatchObject({ tag: "C-2-01" });
     expect(JSON.stringify(rows[0])).toContain('Hall 8\\" soffit');
+  });
+
+  it("reads the semicolons Excel writes where 8,5 is a number, and leaves a stray one in words", () => {
+    expect(parseDelimited("Tag;Height;Note\r\nC-1;8,5;\"a; b\"\r\nC-2;;x\r\n")).toEqual([["Tag", "Height", "Note"], ["C-1", "8,5", "a; b"], ["C-2", "", "x"]]);
+    expect(parseDelimited("sep=;\r\nTag;Note\r\nC-1;Hall, north\r\n")).toEqual([["Tag", "Note"], ["C-1", "Hall, north"]]);
+    expect(parseDelimited("Tag,Note\nC-1,a; b\n")).toEqual([["Tag", "Note"], ["C-1", "a; b"]]);
+    expect(parseDelimited("Note\nMain; gym\n")).toEqual([["Note"], ["Main; gym"]]);
+  });
+
+  it("keeps a tab inside a cell of a .csv file", () => {
+    expect(parseDelimited('Tag,Note\nC-1,"Hall\tnorth"\n', "csv")).toEqual([["Tag", "Note"], ["C-1", "Hall\tnorth"]]);
+    expect(parseDelimited('Tag;Note\nC-1;"Hall\tnorth"\n', "csv")).toEqual([["Tag", "Note"], ["C-1", "Hall\tnorth"]]);
+  });
+
+  it("reads a table saved by Excel on Windows in its own letters", async () => {
+    const bytes = Uint8Array.from("Tag,Location\nC-1,Caf\u00e9\n", (ch) => ch.charCodeAt(0));
+    expect(await tableFileRows("table.csv", bytes)).toEqual([["Tag", "Location"], ["C-1", "Caf\u00e9"]]);
   });
 });
