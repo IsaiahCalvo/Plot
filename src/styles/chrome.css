@@ -2490,7 +2490,7 @@ label.dock-btn {
 .landing-cols,
 .landing-row {
   display: grid;
-  grid-template-columns: 16px minmax(0, 1.4fr) minmax(0, 1fr) minmax(88px, auto) 16px;
+  grid-template-columns: 16px minmax(0, 1.4fr) minmax(0, 1fr) 112px 16px;
   align-items: center;
   column-gap: var(--sp-25);
   padding: 0 var(--sp-25);

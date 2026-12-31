@@ -3,6 +3,7 @@ import type { DropSpot } from "./sheet/desk-underlay.ts";
 import { isGeneratedPage } from "./document/page-sources.ts";
 import { placePicture } from "./sheet/picture-ui.ts";
 import "./shell/key-custom.ts";
+import { giveEarlyPress } from "./shell/early-press.ts";
 import { installViewCard } from "./shell/view-card.ts";
 import { watchLightMenu } from "./shell/menu-away.ts";
 import { installViewLooks } from "./shell/view-looks.ts";
@@ -969,6 +970,7 @@ window.addEventListener("beforeunload", (event) => {
   // Words typed in a box go in the job when he leaves the box; closing or
   // reloading the page leaves it too (#942: they were dropped with no question).
   finishScheduleTyping();
+  keepStandingRun();
   if (typingNotSaved()) (document.activeElement as HTMLElement).blur();
   keepOpenView();
   if (fieldSaveTimer !== undefined) {
@@ -4518,6 +4520,7 @@ async function renameJobTab(path: string): Promise<void> {
 
 /** The work on screen is written, or he is told why not: what Home and a tab switch both need first. */
 async function settledToLeave(): Promise<boolean> {
+  keepStandingRun();
   await flushPendingFieldSave();
   await persistChain;
   const saved = saveState.get();
@@ -4606,6 +4609,7 @@ async function returnToHome(): Promise<void> {
     return;
   }
   if (!state.document || state.busy) return;
+  keepStandingRun();
   state.busy = true;
   try {
     await flushPendingFieldSave();
@@ -6970,6 +6974,7 @@ function bind(): void {
       getZoom: () => (state.selectedSheetId ? cameraFor(state.selectedSheetId).zoom : 1),
       onPickBlock: (blockId, typicalId) => {
         quickInsertTypical = blockId && typicalId ? { blockId, typicalId } : null;
+        keepStandingRun();
         state.pendingBlockId = blockId;
         state.tool = "select";
         state.pendingMarkerNoteId = null;
@@ -11472,8 +11477,8 @@ function markWords(mark: WordMark, pieces: readonly WordPiece[]): void {
 /** Arms a tool without painting, for a caller that paints next anyway. */
 /**
  * A Polyline, Wall, Pathway, Spline or Polygon that already stands goes into the
- * job when its command is ended by another tool or another Sheet, as it does on
- * Esc. Typing "rectangle" in the middle of a Polyline used to throw the run away.
+ * job when its command is ended by another tool, another Sheet, a Block to place, Home,
+ * another job or a closed page, as it does on Esc. Typing "rectangle" in the middle of a Polyline used to throw the run away.
  */
 function keepStandingRun(): void {
   const sheetId = state.selectedSheetId;
@@ -11498,7 +11503,10 @@ function dropDrawnPick(): boolean {
 }
 
 function takeDeskTool(tool: DeskTool): void {
-  if (tool !== state.tool) keepStandingRun();
+  if (tool !== state.tool) {
+    keepStandingRun();
+    resetDrawSession();
+  }
   // Survey: taking a drawing tool lets go of the pick, so the settings on show are the tool's own.
   if (tool !== state.tool && (isDrawTool(tool) || tool === "erase") && state.document && state.document.selection.kind !== "none") void selectItems([]);
   // What he draws next must show.
@@ -12594,6 +12602,7 @@ function bindGlobalKeys(): void {
     if (event.key === "Escape" && event.code !== LEAVE_MODE_CODE && state.tool !== "select") {
       event.preventDefault();
       if (dropDrawnPick()) return;
+      keepStandingRun();
       resetDrawSession();
       state.tool = "select";
       setStatus("Select");
@@ -12849,6 +12858,7 @@ async function createAndSave(): Promise<void> {
     return;
   }
 
+  keepStandingRun();
   state.busy = true;
   render();
   try {
@@ -13029,6 +13039,7 @@ async function openJob(relativePath: string): Promise<void> {
   }
   state.jobError = "";
   state.nameError = "";
+  keepStandingRun();
   state.busy = true;
   render();
   if (!state.document) showJobOpening(relativePath);
@@ -13290,6 +13301,7 @@ function escapeAttr(value: string): string {
  * job are in. The browser walks wait on this mark, not on a quiet network.
  */
 async function boot(): Promise<void> {
+  giveEarlyPress();
   try {
     const microsoft = await finishMicrosoftSignIn();
     if (microsoft?.mode === "popup") return;
