@@ -243,7 +243,7 @@ import {
   trimShapeOn,
 } from "./draw.ts";
 import { makeWipeoutsOn } from "./wipeout.ts";
-import { heldMarks, LOCKED_WORDS, setMarkFactsOn } from "./mark-facts.ts";
+import { heldMarks, LOCKED_WORDS, setMarkFactsOn, withMarkFacts } from "./mark-facts.ts";
 import { drawLinkOn, drawNoteOn, drawStampOn, setLinkOn, setNoteOn, type LinkStyle, type MarkLink } from "./placed-marks.ts";
 import { placeImportedShapesOn, type PlaceShapesAction } from "./svg-place.ts";
 import type { ArcConstruction, Arrowheads, Box, CircleConstruction, ShapeEnd, StrokeStyle } from "./shapes.ts";
@@ -343,7 +343,7 @@ import { applyMountingHeightAction, isMountingHeightAction, parseMountingHeights
 import { MountingHeightError, type JobHeights } from "./mounting-heights.ts";
 import { withWallFieldSheets } from "./wall-fields/sheets.ts";
 import { setSuiteFieldsOn, takeCategoryOn, type SuiteFieldsAction, type TakeCategoryAction } from "./suite-fields.ts";
-import { type FieldMarkTaken, parseFieldMarksSeen, withFieldMarksSeen, withoutFieldMarksSeen } from "./field-mark-memory.ts";
+import { type FieldMarkTaken, parseFieldMarksSeen, withFieldMarksSeen, withFieldWordsSeen, withoutFieldMarksSeen } from "./field-mark-memory.ts";
 import { parseWalks, withWalk, type WalkRecord } from "./walk-record.ts";
 import { applyClosetAction, ClosetError, isClosetAction, prepareClosetLinkAction, riserInStep, type ClosetAction } from "./closet-actions.ts";
 import { withOwnerFurnishedDrops } from "./owner-furnish.ts";
@@ -1019,7 +1019,7 @@ export type PlotAction =
   | { readonly type: "setCloudRevision"; readonly sheetId: string; readonly shapeId: string; readonly revision: string }
   /** `look`: its weight, and for one line its turn, typeface and lean (text-look.ts). */
   /** Red lines the field drew in Survey, accepted from Import field changes (field-changes.ts): whole Shapes on the Field marks Layer. */
-  | { readonly type: "updateFieldMark"; readonly sheetId: string; readonly shape: Shape; /** The mark as the field has it, when some of it stays as changed here. */ readonly drawn?: Shape; /** What Survey said of it, by Shape id. */ readonly taken?: Readonly<Record<string, FieldMarkTaken>>; /** When Survey made the file its Note and Subject came in. */ readonly factsAt?: string }
+  | { readonly type: "updateFieldMark"; readonly sheetId: string; readonly shape: Shape; /** Only its Note and Subject are the field's news. */ readonly wordsOnly?: true; /** The mark as the field has it, when some of it stays as changed here. */ readonly drawn?: Shape; /** What Survey said of it, by Shape id. */ readonly taken?: Readonly<Record<string, FieldMarkTaken>>; /** When Survey made the file its Note and Subject came in. */ readonly factsAt?: string }
   | { readonly type: "addFieldMarks"; readonly sheetId: string; readonly shapes: readonly Shape[]; readonly groups?: readonly FieldMarkGroup[]; readonly taken?: Readonly<Record<string, FieldMarkTaken>>; /** When Survey made the file its Note and Subject came in. */ readonly factsAt?: string }
   /** Deleted marks put back from History, each at its own place. */
   | { readonly type: "restoreMarks"; readonly sheetId: string; readonly shapes: readonly Shape[] }
@@ -3949,7 +3949,11 @@ function applyActionCore(input: {
       if (!replacement || !existing || existing.layerId !== replacement.layerId) throw new PlotDocumentError("That field mark is not on this Page.");
       wrapSelectError(() => assertUnlocked({ sheet: current, layers: document.layers, layerId: existing.layerId, verb: "edit" }));
       const shapes = current.shapes.map((shape) => shape.id === replacement.id ? replacement : shape);
-      return updateSheet(document, action.sheetId, withFieldMarksSeen({ ...current, shapes }, [action.drawn?.id === replacement.id ? action.drawn : replacement], action.taken, action.factsAt), input.now);
+      const next = { ...current, shapes };
+      if (action.wordsOnly) return updateSheet(document, action.sheetId, withFieldWordsSeen(next, replacement, action.factsAt), input.now);
+      const drawn = action.drawn?.id === replacement.id ? action.drawn : replacement;
+      const seen = action.factsAt ? withMarkFacts(drawn, { note: replacement.note ?? "", subject: replacement.subject ?? "" }) : drawn;
+      return updateSheet(document, action.sheetId, withFieldMarksSeen(next, [seen], action.taken, action.factsAt), input.now);
     }
     case "addFieldMarks": {
       const current = requireSheet(document, action.sheetId);
