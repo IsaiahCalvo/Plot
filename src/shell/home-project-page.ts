@@ -128,7 +128,7 @@ export function projectHeadHtml({ project, role, searchHtml }: ProjectHeadInput)
     `<button type="button" role="radio" class="home-project-view" data-project-view="${grid ? "grid" : "list"}" aria-checked="${projectView.grid === grid}" aria-label="${label}" data-tip="${label}">${glyph}</button>`;
   return `<div class="home-detail-head home-project-head">
     <button type="button" class="p-btn home-phone-only home-project-back" data-home-project-back aria-label="Back to projects">${icon("sChevRight", 12)}<span>Projects</span></button>
-    <div class="home-project-name"><h2 class="home-detail-title" translate="no">${esc(project.name)}</h2><p class="home-project-about" data-project-about${about ? "" : " hidden"}>${esc(about ?? "")}</p></div>
+    <div class="home-project-name" translate="no"><h2 class="home-detail-title">${esc(project.name)}</h2><p class="home-project-about" data-project-about${about ? "" : " hidden"}>${esc(about ?? "")}</p></div>
     <div class="home-detail-actions">
       ${shared ? `<button type="button" class="home-icon-btn" data-project-do="settings" data-project="${id}" aria-label="Project settings" data-tip="Project settings">${icon("sSettings", 14)}</button>` : ""}
       ${viewer ? "" : button("New / Import", 'data-project-new aria-haspopup="dialog"', "sPlus", true)}

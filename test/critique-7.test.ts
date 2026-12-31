@@ -32,8 +32,8 @@ describe("the issued PDF's text (P1: a line break printed as ?)", () => {
     expect(pdfEscape("a b")).toBe("a b");
   });
 
-  it("prints curly quotes as straight ones", () => {
-    expect(pdfEscape("“fisheye”")).toBe('"fisheye"');
+  it("prints curly quotes as typed, in the page font's own code for them", () => {
+    expect(pdfEscape("“fisheye”")).toBe("\\223fisheye\\224");
   });
 });
 
