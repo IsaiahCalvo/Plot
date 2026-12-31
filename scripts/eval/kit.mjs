@@ -57,11 +57,11 @@ export async function bench(siteDir) {
       await sleep(1500);
     };
     const calm = async () => { for (let i = 0; i < 4; i += 1) { await page.keyboard.press("Escape"); await sleep(50); } };
-    const job = () => page.evaluate(() => {
+    const job = (name = "Sample School") => page.evaluate((name) => {
       const all = globalThis.__plotSiteJobs();
-      const one = all[Object.keys(all).find((key) => key.includes("Sample School")) ?? Object.keys(all)[0]];
+      const one = all[Object.keys(all).find((key) => key.includes(name)) ?? Object.keys(all)[0]];
       return JSON.parse(JSON.stringify(one.document ?? one));
-    });
+    }, name);
     /** Opens a file through Home's New / Import, and says whether a document came of it, or the words Plot refused it with. */
     const bring = async (file, pageNumber) => {
       await home();
