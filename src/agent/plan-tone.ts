@@ -2,6 +2,7 @@ import { lineToneRaster, planMeasureOfPixels, type PlanMeasure } from "../docume
 import { decodeUnderlayBytes, type Underlay } from "../document/underlay.ts";
 import { picturePixels } from "./picture-pixels.ts";
 import { inkShareOfPixels, type InkShare } from "../document/ink-box.ts";
+import { nodePdfFiles } from "./pdf-files-node.ts";
 
 /**
  * A plan's own line tone, measured without a browser, so a plan placed from
@@ -34,7 +35,7 @@ const NODE_CANVAS = "@napi-rs/canvas";
 async function pdfMeasure(source: PlanToneSource): Promise<PlanMeasure | null> {
   const pdfjs = (await import(/* @vite-ignore */ NODE_PDFJS)) as Pdfjs;
   const { createCanvas } = (await import(/* @vite-ignore */ NODE_CANVAS)) as CanvasModule;
-  const pdf = await pdfjs.getDocument({ data: source.bytes.slice(), disableAutoFetch: true, disableStream: true, isEvalSupported: false, verbosity: 0 }).promise;
+  const pdf = await pdfjs.getDocument({ ...nodePdfFiles(), data: source.bytes.slice(), disableAutoFetch: true, disableStream: true, isEvalSupported: false, verbosity: 0 }).promise;
   try {
     const page = await pdf.getPage(Math.min(Math.max(1, source.page), pdf.numPages));
     const unit = page.getViewport({ scale: 1 });
@@ -102,7 +103,7 @@ export async function underlayInkShare(underlay: Underlay): Promise<InkShare | n
     if (underlay.source.kind === "pdf") {
       const pdfjs = (await import(/* @vite-ignore */ NODE_PDFJS)) as Pdfjs;
       const { createCanvas } = (await import(/* @vite-ignore */ NODE_CANVAS)) as CanvasModule;
-      const pdf = await pdfjs.getDocument({ data: bytes.slice(), disableAutoFetch: true, disableStream: true, isEvalSupported: false, verbosity: 0 }).promise;
+      const pdf = await pdfjs.getDocument({ ...nodePdfFiles(), data: bytes.slice(), disableAutoFetch: true, disableStream: true, isEvalSupported: false, verbosity: 0 }).promise;
       try {
         const page = await pdf.getPage(Math.min(Math.max(1, underlay.source.page), pdf.numPages));
         const unit = page.getViewport({ scale: 1 });

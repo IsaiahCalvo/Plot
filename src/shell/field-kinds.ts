@@ -110,6 +110,24 @@ export function refusalWords(kind: FieldKind): string {
   return KINDS[kind].say;
 }
 
+/** Kinds that hold one number with a decimal point. Not a point ("4,2") or a list, where a comma parts two numbers. */
+const POINTED: ReadonlySet<FieldKind> = new Set(["number", "signed", "degrees", "feet", "percent", "length", "real-length", "tap", "money"]);
+
+/** True where people write 8,5: most of Europe and South America. A US hand types a comma for thousands, so it is not read there. */
+function writesCommas(): boolean {
+  try {
+    return new Intl.NumberFormat(globalThis.navigator?.language || "en-US").format(1.5).includes(",");
+  } catch {
+    return false;
+  }
+}
+
+/** "8,5" as 8.5 and "1.200,5" as 1200.5. The comma on its own is a key just typed: without this, 8,5 became 85. */
+function pointed(text: string): string {
+  if (text === ",") return ".";
+  return text.replace(/(\d+(?:\.\d{3})*),(\d+)/g, (_, whole: string, rest: string) => `${whole.replaceAll(".", "")}.${rest}`);
+}
+
 /**
  * A paste made ready for the kind, before any character is refused. A
  * one-line kind turns line breaks and tabs into spaces, so two cells copied
@@ -121,7 +139,8 @@ function tidy(kind: FieldKind, data: string, multiline: boolean): string {
   if (kind === "text" && multiline) return text.replace(/\r\n?/g, "\n");
   const line = text.replace(/\s*[\r\n\t]+\s*/g, " ");
   const facts = KINDS[kind];
-  const bare = facts.unit ? line.trim().replace(facts.unit, "") : line;
+  const own = POINTED.has(kind) && writesCommas() ? pointed(line) : line;
+  const bare = facts.unit ? own.trim().replace(facts.unit, "") : own;
   if (!facts.numeric) return bare;
   return kind === "money" ? bare.trim() : bare.trim().replace(/[$,]/g, "");
 }

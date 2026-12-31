@@ -1,7 +1,7 @@
 import { parseQty, type BomItemField } from "./bom-items.ts";
 import { parseFloor } from "./floor-label.ts";
 import { applyActionHoldingPages, applyActionsHoldingAll, type PlotAction, type PlotDocument } from "./model.ts";
-import { tableText } from "./delimited.ts";
+import { tableText, TOLD } from "./delimited.ts";
 import { ipBlockForTag } from "./patching.ts";
 import Papa from "papaparse";
 import { readXlsxSheet, readXlsxSheets } from "./xlsx.ts";
@@ -18,7 +18,7 @@ function checkTabularSize(rows: number, columns: number): void {
 }
 
 export function parseScheduleCsv(text: string): string[][] {
-  const bare = text.replace(/^\uFEFF/, "").replace(/(?:\r\n|[\r\n])$/, "");
+  const bare = text.replace(/^\uFEFF/, "").replace(TOLD, "").replace(/(?:\r\n|[\r\n])$/, "");
   if (!bare) return [];
   const candidates = [",", "\t", ";"].map((delimiter) => {
     const sample = Papa.parse<string[]>(bare, { delimiter, preview: 1, skipEmptyLines: "greedy", fastMode: false });

@@ -1,6 +1,6 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { shortReason } from "../src/shell/field-guard.ts";
 import { FLOOR_HINT, FLOOR_SHORT } from "../src/document/floor-label.ts";
 import { cellKindOf, type GridView } from "../src/sheet/schedule-grid-map.ts";
@@ -211,5 +211,30 @@ describe("a refused value's reason fits the tip under the field", () => {
     expect(shortReason("Type a floor from 1 to 200, P1 for the first level below grade, M1 for a mezzanine or R for the roof")).toBe("Type a floor from 1 to 200, or P1, M1 or R");
     expect(shortReason("Type a symbol size from 0.08 to 2 in")).toBe("Type a symbol size from 0.08 to 2 in");
     expect(FLOOR_SHORT.length).toBeLessThan(45);
+  });
+});
+
+describe("a comma for the decimals (KAL-1016)", () => {
+  afterEach(() => vi.unstubAllGlobals());
+  const german = () => vi.stubGlobal("navigator", { language: "de-DE" });
+
+  it("reads 8,5 as 8.5 where people write it so, typed or pasted", () => {
+    german();
+    for (const kind of ["number", "signed", "degrees", "feet", "percent", "length", "money"] as const) {
+      expect(offer(kind, "8", ",", "")).toEqual({ insert: ".", refused: false });
+      expect(offer(kind, "", "8,5", "").insert).toBe("8.5");
+    }
+    expect(offer("feet", "", "1.200,5 ft", "").insert).toBe("1200.5");
+    expect(offer("number", "8.5", ",", "").insert).toBeNull();
+  });
+
+  it("leaves a comma that parts two numbers, and a US hand's thousands", () => {
+    german();
+    expect(offer("point", "4", ",", "").insert).toBe(",");
+    expect(offer("degrees-list", "0", ",", "").insert).toBe(",");
+    vi.stubGlobal("navigator", { language: "en-US" });
+    expect(offer("feet", "", "1,200", "").insert).toBe("1200");
+    expect(offer("feet", "1", ",", "")).toEqual({ insert: null, refused: true });
+    expect(offer("money", "1", ",", "").insert).not.toBe(".");
   });
 });

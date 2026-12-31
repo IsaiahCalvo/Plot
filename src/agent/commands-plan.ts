@@ -34,6 +34,7 @@ import { AgentError, openJob } from "./session.ts";
 import { onSheet, readPdfDrawing, readPdfText, registerOnSheet, type PageText, type Registration } from "./plan-text.ts";
 import { legendOf, readPdfMarks, shxLinesOf, spotsOf, withLegendFrom, type MarkLegend, type PlanMark } from "./plan-marks.ts";
 import { photoPage } from "./photo-page.ts";
+import { giveFormPictures } from "../document/pdf-form-pictures.ts";
 import { countPdfMarks } from "../document/pdf-marks.ts";
 
 /**
@@ -75,7 +76,7 @@ async function inspectPdf(file: string, bytes: Uint8Array, page: number, whole =
   const pdfjs = (await import(/* @vite-ignore */ NODE_PDFJS)) as Pdfjs;
   let pdf: PdfFile;
   try {
-    pdf = await pdfjs.getDocument({ data: bytes.slice(), disableAutoFetch: true, disableStream: true, disableFontFace: true, isEvalSupported: false, verbosity: 0 }).promise;
+    pdf = await pdfjs.getDocument({ ...nodePdfFiles(), data: bytes.slice(), disableAutoFetch: true, disableStream: true, disableFontFace: true, isEvalSupported: false, verbosity: 0 }).promise;
   } catch {
     throw new Error(`Plot can't read ${path.basename(file)} as a PDF.`);
   }
@@ -126,7 +127,9 @@ async function placedPdfLook(bytes: Uint8Array, page: number, asked: number): Pr
   let markCount = 0;
   try {
     const { loadBroughtPdf } = await import("../document/pdf-unlock.ts");
-    markCount = countPdfMarks(await loadBroughtPdf(bytes), page - 1);
+    const doc = await loadBroughtPdf(bytes);
+    await giveFormPictures(doc, page - 1);
+    markCount = countPdfMarks(doc, page - 1);
   } catch {
     markCount = 0;
   }
@@ -139,6 +142,7 @@ async function placedPdfLook(bytes: Uint8Array, page: number, asked: number): Pr
 }
 
 import { imageSize } from "../document/image-size.ts";
+import { nodePdfFiles } from "./pdf-files-node.ts";
 export { imageSize };
 
 async function inspectFile(file: string, page: number, whole = false): Promise<Inspected> {

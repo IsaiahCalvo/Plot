@@ -13,6 +13,7 @@
  * It mirrors Survey's src/services/accountExport.js and Walkthru's
  * packages/shared/src/account-export.ts, with Plot's own ZIP library (fflate).
  */
+import { fileDay } from "./file-day.ts";
 import { strToU8, zipSync, type Zippable } from "fflate";
 
 export const ACCOUNT_EXPORT_FUNCTION = "export-account";
@@ -280,7 +281,7 @@ export async function buildAccountExportZips(
 }
 
 export function accountExportFileName(now = new Date(), part = 0): string {
-  const day = now.toISOString().slice(0, 10);
+  const day = fileDay(now);
   return part ? `Plot data ${day} part ${part + 1}.zip` : `Plot data ${day}.zip`;
 }
 

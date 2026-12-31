@@ -166,6 +166,8 @@ describe("downloadMyData", () => {
     expect(deviceJobs).toHaveBeenCalledTimes(1);
     expect(saved).toEqual(["Plot data 2026-12-17.zip"]);
     expect(accountExportFileName(new Date("2026-12-17T12:00:00Z"), 1)).toBe("Plot data 2026-12-17 part 2.zip");
+    // The day on his own clock, late in the evening too.
+    expect(accountExportFileName(new Date(2026, 11, 31, 23, 30))).toBe("Plot data 2026-12-31.zip");
   });
 
   it("Survey's words on the button and when it is done; the jobs file keeps its name", () => {

@@ -18,10 +18,11 @@ import { paintOsmCredit, paintShapeFill } from "./print-fill.ts";
 import { shapesUnderWalls } from "./fill-paint.ts";
 import {
   boldWidthIn,
-  regularWidthIn,
+  lineWidthIn,
   SHAPE_TEXT_LINE_IN,
   SHAPE_TEXT_PAD_X_IN,
   SHAPE_TEXT_PT,
+  tabPieces,
   wrapShapeText,
 } from "./print-text.ts";
 import { shapeTurnDeg, type Shape } from "./shapes.ts";
@@ -273,15 +274,14 @@ function paintTextBox(page: PdfPageBuilder, shape: Shape, o: Offset): void {
     if (!line || top > y + geom.heightIn) {
       return;
     }
-    const wide = (regular ? regularWidthIn : boldWidthIn)(line, sizePt);
+    const wide = lineWidthIn(line, sizePt, regular);
     const left = x + lineStartIn(side, geom.widthIn, wide, SHAPE_TEXT_PAD_X_IN);
-    const words = { xIn: left, yIn: top + baseline, text: line, sizePt, font: regular ? ("F1" as const) : ("F2" as const), color: ink, ...(geom.italic && pdfUnprintable(line).length === 0 ? { paper: paperFontFor("arial", !regular, true) } : {}) };
+    const pieces = tabPieces(line, sizePt, regular).filter((piece) => piece.text).map((piece) => ({ xIn: left + piece.atIn, yIn: top + baseline, text: piece.text, sizePt, font: regular ? ("F1" as const) : ("F2" as const), color: ink, ...(geom.italic && pdfUnprintable(line).length === 0 ? { paper: paperFontFor("arial", !regular, true) } : {}) }));
     // The words take the outline's opacity, as the desk paints them (UI audit 21).
     if (see) page.save().fillAlpha(see).strokeAlpha(see);
-    if (background === "none") {
-      page.haloTextIn({ ...words, halo: HALO_COLOR });
-    } else {
-      page.textIn(words);
+    for (const words of pieces) {
+      if (background === "none") page.haloTextIn({ ...words, halo: HALO_COLOR });
+      else page.textIn(words);
     }
     for (const rule of rules) page.fillRgb(ink).rectIn(left, top + baseline + rule.atIn, wide, rule.thickIn, "f");
     if (see) page.restore();

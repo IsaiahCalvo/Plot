@@ -5,6 +5,7 @@
  * pdf.js reads them (`getAnnotations`), the same engine plan text reads words with; nothing new is parsed here.
  * Points are from the page's top left, y down, as the words are.
  */
+import { nodePdfFiles } from "./pdf-files-node.ts";
 
 type Annotation = {
   subtype?: string;
@@ -157,7 +158,7 @@ export function withLegendFrom(spots: readonly MarkSpot[], others: readonly { re
 /** The marks a viewer shows on one page (1-based). Throws RangeError past the last page. */
 export async function readPdfMarks(bytes: Uint8Array, pageNumber: number): Promise<PlanMark[]> {
   const pdfjs = (await import(/* @vite-ignore */ NODE_PDFJS)) as { getDocument(o: Record<string, unknown>): { promise: Promise<MarkPdf> } };
-  const pdf = await pdfjs.getDocument({ data: bytes.slice(), disableAutoFetch: true, disableStream: true, disableFontFace: true, isEvalSupported: false, verbosity: 0 }).promise;
+  const pdf = await pdfjs.getDocument({ ...nodePdfFiles(), data: bytes.slice(), disableAutoFetch: true, disableStream: true, disableFontFace: true, isEvalSupported: false, verbosity: 0 }).promise;
   try {
     if (pageNumber < 1 || pageNumber > pdf.numPages) throw new RangeError(`page ${pageNumber} of ${pdf.numPages}`);
     const page = await pdf.getPage(pageNumber);

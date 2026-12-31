@@ -52,6 +52,10 @@ going out signed out while a sign-in is saved here. `src/suite/server-watch.ts` 
 failed, whose fault it is and what to do. `src/shell/load-failure.ts` puts every
 error message through it.
 
+`keyboardLetters.js` (Survey's `src/utils/`) makes a key's letter and its place on a US keyboard agree before any
+handler reads them (`src/shell/keyboards.ts` puts it in), so shortcuts work on every keyboard. `signInClock.js` keeps a
+sign-in alive on a computer whose clock is wrong (`src/suite/suite-account.ts`).
+
 `squareSnap.js` (Survey's `src/utils/`) settles a Rectangle, an Ellipse or a Cloud on a
 true square or circle when its sides come close, and lets go as the pull goes on
 (KAL-1061). `src/sheet/square-snap.ts` fits it to Plot's drawing and resizing.

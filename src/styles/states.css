@@ -669,6 +669,17 @@ body > .sheet-drag-ghost .sl-row {
     forced-color-adjust: none;
   }
 
+  :is(.pp-slider input[type="range"], .grid-slider)::-webkit-slider-thumb {
+    background: CanvasText;
+    border-color: Canvas;
+    box-shadow: none;
+  }
+
+  /* An icon keeps the app's own grey else, which is for the app's own ground. Logos carry their own fills. */
+  :is(#app, body) svg.ic {
+    color: inherit !important;
+  }
+
   :is(#app, body) :focus-visible {
     outline: 3px solid Highlight;
   }

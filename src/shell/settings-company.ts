@@ -31,6 +31,7 @@ import {
   type InviteMail,
   type MyCompanyInvite,
 } from "../suite/company.ts";
+import { fileDay } from "../suite/file-day.ts";
 import { suiteState } from "../suite/suite-account.ts";
 import { SURVEY_ORIGIN } from "../suite/suite-config.ts";
 import { homeConfirm } from "./home-dialog.ts";
@@ -207,7 +208,7 @@ async function downloadLog(): Promise<void> {
     }
     const slug = companyFileSlug(company.name);
     const url = URL.createObjectURL(new Blob([activityToCsv(all)], { type: "text/csv" }));
-    const link = Object.assign(document.createElement("a"), { href: url, download: `${slug}-activity-${new Date().toISOString().slice(0, 10)}.csv` });
+    const link = Object.assign(document.createElement("a"), { href: url, download: `${slug}-activity-${fileDay()}.csv` });
     link.click();
     setTimeout(() => URL.revokeObjectURL(url), 60_000);
     log.said = `Downloaded ${all.length} ${all.length === 1 ? "row" : "rows"}.`;

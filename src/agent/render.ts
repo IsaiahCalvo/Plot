@@ -69,7 +69,7 @@ const TYPES: { readonly [ext: string]: string } = { ".mjs": "text/javascript", "
 const DRAW = `async ({ dpi, crop }) => {
   const pdfjs = await import("/pdfjs/build/pdf.mjs");
   pdfjs.GlobalWorkerOptions.workerSrc = "/pdfjs/build/pdf.worker.mjs";
-  const pdf = await pdfjs.getDocument({ url: "/page.pdf", standardFontDataUrl: "/pdfjs/standard_fonts/", cMapUrl: "/pdfjs/cmaps/", cMapPacked: true }).promise;
+  const pdf = await pdfjs.getDocument({ url: "/page.pdf", wasmUrl: "/pdfjs/wasm/", standardFontDataUrl: "/pdfjs/standard_fonts/", cMapUrl: "/pdfjs/cmaps/", cMapPacked: true }).promise;
   const page = await pdf.getPage(1);
   const scale = dpi / 72;
   const full = page.getViewport({ scale });

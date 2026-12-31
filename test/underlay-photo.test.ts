@@ -101,6 +101,13 @@ describe("what opening an old job does to a plan", () => {
     expect(settleUnmeasured(display, photo)).toBe(display);
   });
 
+  it("mends a scan whose paper was once read as ink, and leaves a strong Contrast on white paper alone", () => {
+    const washed = { tone: "faded", opacity: 0.6, levels: 0.87, weight: 1, measured: true } as const;
+    expect(settleUnmeasured(washed, { look: "line", levels: 0.3, tinted: true })).toEqual({ ...washed, levels: 0.3 });
+    expect(settleUnmeasured(washed, { look: "line", levels: 0 })).toBe(washed);
+    expect(settleUnmeasured({ ...washed, levels: 0.5 }, { look: "line", levels: 0, tinted: true }).levels).toBe(0.5);
+  });
+
   it("measures each unmeasured plan once, and a second open has nothing to do", async () => {
     let document = old(placed("pdf"));
     expect(underlayDisplayOf(sheetOf(document).viewport.underlay).measured).toBeUndefined();

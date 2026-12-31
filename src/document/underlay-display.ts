@@ -174,6 +174,17 @@ export function toneForLook(look: PlanLook): UnderlayTone {
   return look === "photo" ? "photo" : look === "colored" ? "color" : "faded";
 }
 
+/** On tinted paper, Contrast from here up turns the paper itself gray. */
+const WASHED_OUT_LEVELS = 0.8;
+
+/**
+ * A plan that may have been measured before tinted paper was told from ink (`tintedPaper`), and so shows as one flat
+ * gray: opening the job looks at its paper. On white paper a Contrast this strong stays, his own or measured.
+ */
+export function worthMeasuringAgain(display: UnderlayDisplay): boolean {
+  return display.tone === "faded" && clampUnderlayLevels(display.levels) >= WASHED_OUT_LEVELS;
+}
+
 /**
  * What opening a job does to a plan nobody has measured (a job from before
  * Contrast): a Faded photo takes Photo, a Faded line drawing with no Contrast
@@ -182,7 +193,7 @@ export function toneForLook(look: PlanLook): UnderlayTone {
  * it too, so a file Plot can't read is not tried on every open.
  */
 export function settleUnmeasured(display: UnderlayDisplay, measure: PlanMeasure | null): UnderlayDisplay {
-  if (display.measured) return display;
+  if (display.measured) return measure?.tinted && worthMeasuringAgain(display) ? { ...display, levels: measure.levels } : display;
   const settled = { tone: display.tone, opacity: display.opacity, ...(display.levels ? { levels: display.levels } : {}), measured: true as const };
   if (!measure || display.tone !== "faded") return settled;
   if (measure.look === "photo") return { tone: "photo", opacity: display.opacity, measured: true };
@@ -231,7 +242,7 @@ export function lineToneRaster(
 export type PlanLook = "line" | "photo" | "colored";
 
 /** A plan as measured: its look, and its line tone (the Contrast a Faded plan would take; Photo does not use it). */
-export type PlanMeasure = { readonly look: PlanLook; readonly levels: number };
+export type PlanMeasure = { readonly look: PlanLook; readonly levels: number; /** The paper is not white: a scan of an old print. */ readonly tinted?: true };
 
 /**
  * A photo, by its pixels. Over the 28 jobs rebuilt from ClickUp (Nov 9): a
@@ -281,7 +292,7 @@ export function planMeasureOfPixels(
   }
   const photo = paper / count < PHOTO_PAPER_SHARE || (mid / count > PHOTO_MID_SHARE && dark / count > PHOTO_DARK_SHARE);
   const look: PlanLook = photo ? "photo" : colored / count > COLORED_SHARE ? "colored" : "line";
-  return { look, levels: measureLineTone(histogram) };
+  return { look, levels: measureLineTone(histogram), ...(tintedPaper(histogram) ? { tinted: true as const } : {}) };
 }
 
 /** The line tone of a box of an RGBA (or RGB) raster `widthPx` wide. */
@@ -328,26 +339,71 @@ const GRAY_PLAN_TONE = 0.28;
 const FILL_SHARE = 0.05;
 const FILL_INK_SHARE = 0.005;
 const FILL_INK_DARKER = 64;
+/** On a fill this light, ink this much darker is already the drawing: a page plotted pale on a gray sheet. */
+const PALE_FILL = 200;
+const PALE_INK_DARKER = 24;
 
 function flatFills(histogram: ArrayLike<number>): Set<number> {
   const at = (luma: number): number => histogram[luma] ?? 0;
-  let count = 0;
-  for (let luma = 0; luma < 256; luma += 1) count += at(luma);
+  /** `upTo[n]`: the pixels of tone n or darker. */
+  const upTo: number[] = [];
+  for (let luma = 0, sum = 0; luma < 256; luma += 1) upTo.push((sum += at(luma)));
+  const count = upTo[255]!;
   const fills = new Set<number>();
-  let darker = 0;
   for (let luma = FILL_INK_DARKER; luma < PAPER_LUMA; luma += 1) {
-    darker += at(luma - FILL_INK_DARKER);
+    const darker = upTo[luma - (luma >= PALE_FILL ? PALE_INK_DARKER : FILL_INK_DARKER)]!;
     if (darker < count * FILL_INK_SHARE || at(luma - 1) + at(luma) + at(luma + 1) < count * FILL_SHARE) continue;
     for (const near of [luma - 1, luma, luma + 1]) fills.add(near);
   }
   return fills;
 }
 
+/**
+ * Paper that is not white: a scan of an old print, gray or cream all over. Read as ink, it was the page's biggest tone,
+ * so the stretch landed the paper itself on black and the whole plan showed as one flat gray (Dec 31).
+ * `paper` is its most common tone and `ink` where the ink begins, under the paper's own grain. Null on a white page.
+ */
+const TINT_FROM = 200;
+const TINT_SHARE = 0.4;
+const TINT_REACH = 8;
+const TINT_GRAIN_MAX = 60;
+
+function tintedPaper(histogram: ArrayLike<number>): { readonly paper: number; readonly ink: number } | null {
+  const at = (luma: number): number => histogram[luma] ?? 0;
+  let count = 0;
+  let paper = TINT_FROM;
+  for (let luma = 0; luma < 256; luma += 1) {
+    count += at(luma);
+    if (luma >= TINT_FROM && luma < PAPER_LUMA && at(luma) > at(paper)) paper = luma;
+  }
+  let tinted = 0;
+  for (let luma = paper - TINT_REACH; luma <= paper + TINT_REACH && luma < PAPER_LUMA; luma += 1) tinted += at(luma);
+  if (tinted < count * TINT_SHARE) return null;
+  let ink = paper;
+  while (ink > paper - TINT_GRAIN_MAX && at(ink - 1) > at(paper) * 0.02) ink -= 1;
+  return { paper, ink: ink - 4 };
+}
+
+/** How light tinted paper stays after the stretch (0 to 1): a light gray under the Faded tone, with pale ink clear on it. */
+const TINTED_PAPER_KEEPS = 0.65;
+
+/** The most the levels may stretch before paper of this lightness (0 to 1) turns gray. */
+function levelsPaperBears(paper: number): number {
+  return Math.max(0, (paper - TINTED_PAPER_KEEPS) / (1 - TINTED_PAPER_KEEPS));
+}
+
 export function measureLineTone(histogram: ArrayLike<number>): number {
+  const tint = tintedPaper(histogram);
+  const levels = inkTone(histogram, tint?.ink ?? PAPER_LUMA);
+  return tint ? Math.min(levels, Math.floor(levelsPaperBears(tint.paper / 255) * 100) / 100) : levels;
+}
+
+/** The tone of everything darker than `paper`. */
+function inkTone(histogram: ArrayLike<number>, paper: number): number {
   let total = 0;
   const fills = flatFills(histogram);
   const weight = (luma: number): number => (fills.has(luma) ? 0 : (histogram[luma] ?? 0) * (1 - luma / 255) ** 2);
-  for (let luma = 0; luma < PAPER_LUMA; luma += 1) {
+  for (let luma = 0; luma < paper; luma += 1) {
     total += weight(luma);
   }
   if (!(total > 0)) {
@@ -355,7 +411,7 @@ export function measureLineTone(histogram: ArrayLike<number>): number {
   }
   const toneAt = (share: number): number => {
     let run = 0;
-    for (let luma = 0; luma < PAPER_LUMA; luma += 1) {
+    for (let luma = 0; luma < paper; luma += 1) {
       run += weight(luma);
       if (run >= total * share) return luma / 255;
     }

@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import { ArgsError } from "./args.ts";
 import { pageFills, pageWords, type Fill, type Pdfjs, type PdfPage, type PdfViewport, type SystemSurveyorPage, type SystemSurveyorPoint, type Word } from "./system-surveyor.ts";
 import type { PagePicture } from "./survey-import.ts";
+import { nodePdfFiles } from "./pdf-files-node.ts";
 
 /**
  * `plot device import --edc-visio design.pdf` (Hawthorne Library, hub job 84 gap 1): EDC's own Visio design PDF read
@@ -306,7 +307,7 @@ export async function readEdcVisioPages(file: string): Promise<SystemSurveyorPag
   const pdfjs = (await import(/* @vite-ignore */ "pdfjs-dist/legacy/build/pdf.mjs")) as unknown as Pdfjs;
   let pdf: Awaited<ReturnType<Pdfjs["getDocument"]>["promise"]>;
   try {
-    pdf = await pdfjs.getDocument({ data: bytes, verbosity: 0, isEvalSupported: false }).promise;
+    pdf = await pdfjs.getDocument({ ...nodePdfFiles(), data: bytes, verbosity: 0, isEvalSupported: false }).promise;
   } catch {
     throw new ArgsError(`${file} is not a PDF. Give the design's PDF as Visio saved it.`);
   }
