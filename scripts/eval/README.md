@@ -21,7 +21,7 @@ CHROME=<chromium> SITE=dist-site node scripts/eval/run.mjs look speed # some of 
 | `layouts` | Every page layout: a page, a word and a mark come into view, and what he reads stays put; a Schedule and the Calibrate card stand along the window's foot, not the page's; pages in a split stand level and hold still when another pane is pressed |
 | `keys` | Everything can be reached with keys alone, and shows its ring; a menu takes the keys and gives them back; a Block set down with the keys shows its own symbol |
 | `windows` | Every button's window fits the screen and shuts |
-| `odd` | Faults found by hand once: Back, half-typed words, a quick stroke, Undo in a hurry, a full disk, a part that won't load, a file late after a release, photos, memory |
+| `odd` | Faults found by hand once: Back, half-typed words, a quick stroke, Undo in a hurry, a full disk, a part that won't load, a file late after a release, photos, memory; a half drawn line left for another tool, Home or a reload; a press while Home still loads |
 | `online` | Signed in, against a stand-in server (`server.mjs`): share, Undo after it, Send to Survey and Walkthru, access taken away, and a server that is slow, down or broken |
 | `much` | Too much: 200 files, names of 120 letters, 50 more pages, 14 open jobs. Nothing sticks out, lies on another word or reads "1 files"; Home answers at once |
 | `states` | Hover, press and cursor on one of each kind of button, in every window and menu, in light and dark; a press that slides off does nothing. A hover the eye can't tell from the ground counts as none. About 3 minutes |
