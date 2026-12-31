@@ -10,7 +10,7 @@ import { tipAttrs } from "../shell/tooltip.ts";
 import { addRowDragKind } from "../shell/legend-row-drag.ts";
 import { layerFocus } from "./layer-move.ts";
 import { editDesk } from "./edit-command.ts";
-import { layerPlace, openLayerMenu, openDeleteLayer, runLayer } from "./layers-menu.ts";
+import { layerPlace, openLayerColor, openLayerMenu, openDeleteLayer, runLayer } from "./layers-menu.ts";
 import { layerViewName, layerViewOf, setLayerPrint, setViewLayers, unisolateLayers } from "./layer-view.ts";
 import { bindLayerWalkKeys, closeLayerWalk, keepLayerWalk, layerWalkOn, pickWalkLayer, walkOrder } from "./layer-walk-ui.ts";
 import { closeLayerSetsMenu, openLayerSetsMenu } from "./layer-sets-menu.ts";
@@ -289,14 +289,17 @@ export function bindLayersPanel(input: {
       openLayerMenu({ layerId, x: event.clientX, y: event.clientY, rename: () => startRename(row, rename) });
     });
   });
-  input.root.querySelectorAll<HTMLButtonElement>("[data-layer-more], [data-layer-color]").forEach((button) => {
+  input.root.querySelectorAll<HTMLButtonElement>("[data-layer-color]").forEach((button) => {
+    button.addEventListener("click", () => openLayerColor(button.dataset.layerColor ?? ""));
+  });
+  input.root.querySelectorAll<HTMLButtonElement>("[data-layer-more]").forEach((button) => {
     button.addEventListener("click", (event) => {
-      const layerId = button.dataset.layerMore ?? button.dataset.layerColor;
+      const layerId = button.dataset.layerMore;
       const row = button.closest<HTMLElement>(".layer-row");
       if (!layerId || !row) return;
       const box = button.getBoundingClientRect();
-      const back = event.detail === 0 && button.dataset.layerMore ? `[data-left-panel-host] [data-layer-more="${CSS.escape(layerId)}"]` : undefined;
-      openLayerMenu({ layerId, x: box.left, y: box.bottom + 4, rename: () => startRename(row, rename, back), colorsOnly: button.dataset.layerColor !== undefined });
+      const back = event.detail === 0 ? `[data-left-panel-host] [data-layer-more="${CSS.escape(layerId)}"]` : undefined;
+      openLayerMenu({ layerId, x: box.left, y: box.bottom + 4, rename: () => startRename(row, rename, back) });
     });
   });
   input.root.querySelectorAll<HTMLButtonElement>("[data-layer-hide]").forEach((button) => {
