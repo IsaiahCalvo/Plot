@@ -657,8 +657,6 @@ function phoneNewButtonHtml(destination: HomeDestination): string {
 
 const NO_ARCHIVE: ArchiveView = { query: "", sort: "archived", selectMode: false, selected: new Set(), picked: null, archivedAt: {} };
 
-const countWords = homeCount;
-
 /**
  * Survey's device-files note (DocumentsLedger.jsx, P36): inside the card, 8px
  * in, 8px corners on a 1px line, 12/1.4 words beside the 14px download
@@ -833,9 +831,9 @@ export function renderLandingDeskHtml(input: LandingInput = {}): string {
     : destination === "projects" && account !== "known" && !input.sharedProjects?.length && !projectView.selecting ? ""
     : destination === "documents" && extras.selectMode ? `${extras.selected.size} selected`
     : destination === "archive" && archive.selectMode ? `${archive.selected.size} selected`
-    : destination === "documents" ? (input.loading && plots.length === 0 ? "" : countWords(matchingPlots(plots, input.query ?? "").length, "file"))
-    : destination === "archive" ? (input.loading && plots.length === 0 ? "" : countWords(archiveMatches(plots, archive).length, "item"))
-    : destination === "projects" ? (input.loading && !input.projects?.length ? "" : projectView.selecting ? `${projectView.selected.size} selected` : countWords(countedProjects(input.projects ?? []), "project"))
+    : destination === "documents" ? (input.loading && plots.length === 0 ? "" : homeCount(matchingPlots(plots, input.query ?? "").length, "file"))
+    : destination === "archive" ? (input.loading && plots.length === 0 ? "" : homeCount(archiveMatches(plots, archive).length, "item"))
+    : destination === "projects" ? (input.loading && !input.projects?.length ? "" : projectView.selecting ? `${projectView.selected.size} selected` : homeCount(countedProjects(input.projects ?? []), "project"))
       : destination === "templates" ? homeTemplatesCountText()
         : destination === "blocks" || destination === "typicals" ? homeLibraryCountText(destination) : "";
   // One search box in the head, as Survey's: Documents searches documents, Projects

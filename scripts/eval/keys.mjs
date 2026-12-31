@@ -89,6 +89,34 @@ export async function keys(bench, check) {
     await sleep(120);
   }
   await check("Keys", "A Block set down with the keys shows its own symbol", () => share(ids.length, other));
+  // A Library symbol the same way: Enter on its card, at the size it lands, R to turn, Enter to set it down, Esc back to the card.
+  await w.calm();
+  if (!(await page.locator("[data-stencil-tab=libraries]").first().isVisible())) await openPanel(page, "Blocks");
+  await page.evaluate(() => [...document.querySelectorAll("[data-stencil-tab=libraries]")].find((e) => e.getClientRects().length).click());
+  await sleep(500);
+  const symbols = [];
+  const cards = await page.evaluate(() => [...document.querySelectorAll(".lib-card")].filter((e) => e.getClientRects().length).slice(0, 6).map((e) => e.dataset.symbolId));
+  const placed = () => page.locator("[data-desk] [data-symbol-id], [data-desk] [data-shape-id]").count();
+  for (const id of cards) {
+    await page.evaluate((symbol) => document.querySelector(`.lib-card[data-symbol-id="${CSS.escape(symbol)}"]`).focus(), id);
+    await page.keyboard.press("Enter");
+    await sleep(250);
+    const turned = () => page.evaluate(() => { const e = document.querySelector("[data-key-place] > svg"); return e ? getComputedStyle(e).rotate : null; });
+    const first = await turned();
+    await page.keyboard.press("r");
+    const after = await turned();
+    await page.keyboard.press("Shift+ArrowLeft");
+    const before = await placed();
+    await page.keyboard.press("Enter");
+    await sleep(350);
+    const more = await placed() > before;
+    await page.keyboard.press("Escape");
+    await sleep(200);
+    const back = await page.evaluate(() => document.activeElement?.dataset.symbolId);
+    const wrong = first === null ? "no cursor" : first === after ? "R does not turn it" : !more ? "not set down" : back !== id ? "Esc loses the card" : null;
+    if (wrong) symbols.push(`${id}: ${wrong}`);
+  }
+  await check("Keys", "A Library symbol set down with the keys", () => share(Math.max(1, cards.length), cards.length ? symbols : ["no cards"]));
   await check("Keys", "A menu takes the keys and gives them back", () => share(tried * 2, lost));
   await check("Keys", "Each stop shows a ring", () => share(stops.length, stops.filter((s) => !s.ringed).map((s) => s.name || s.tag)));
   await check("Keys", "A tip shows for each stop that has one", () => share(stops.length, stops.filter((s) => s.tipless).map((s) => s.name || s.tag)));
