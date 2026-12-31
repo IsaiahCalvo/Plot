@@ -20,6 +20,7 @@ import { placeWords } from "./desktop-words.ts";
 import { renderSaveStateHtml, saveDetailsShown, setSaveDetailsOpen } from "./title-bar.ts";
 import { jobLock } from "./job-lock.ts";
 import type { ProjectAccess } from "../suite/suite-jobs.ts";
+import { losesWorkOnClose } from "./keeps-nothing.ts";
 import { bannerKind, hideBanner, pulseBanner, showBanner, showLockNote } from "./save-banner.ts";
 import { settledWords } from "../document/merge-names.ts";
 import { lastClashAt, lastSettledNames, mergeOutsideEdit, onlyShareMoved } from "../document/merge-outside.ts";
@@ -703,7 +704,7 @@ export function configureSaveGuard(next: Deps): void {
   // Closing or reloading while anything is not on disk asks first.
   window.addEventListener("beforeunload", (event) => {
     const value = saveState.get();
-    if (value === "saving" || value === "unsaved" || value === "failed" || value === "conflict") {
+    if (value === "saving" || value === "unsaved" || value === "failed" || value === "conflict" || losesWorkOnClose()) {
       event.preventDefault();
       event.returnValue = "";
     }

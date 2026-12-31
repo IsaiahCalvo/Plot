@@ -234,5 +234,35 @@ export async function online(bench, check) {
     });
     await w.context.close();
   };
-  await Promise.all([desk(), slow(), broken("down"), broken("broken")]);
+  // The sign-in library holds the server's end time for a key against the computer's own clock.
+  const clocks = () => check("Signed in", "A computer whose clock is 3 hours wrong: his projects load, a job goes up, and Plot doesn't keep asking for a new sign-in", async () => {
+    const wrong = await Promise.all([-3, 3].map(async (hours) => {
+      const w = await bench.window();
+      const server = await standIn(w.context);
+      const said = hours < 0 ? "slow clock" : "fast clock";
+      await w.home();
+      await server.signIn(w.page);
+      server.finished.add(await w.page.evaluate(() => JSON.parse(localStorage.getItem("kv_sb_auth")).access_token));
+      await w.context.addInitScript((off) => {
+        const real = Date.now.bind(Date), Old = Date;
+        globalThis.Date = class extends Old { constructor(...of) { super(...(of.length ? of : [real() + off])); } static now() { return real() + off; } };
+      }, hours * 3_600_000);
+      await w.page.reload();
+      await w.page.waitForSelector("html[data-booted]", { state: "attached" });
+      await go(w.page, "projects");
+      const listed = await until(async () => /Hill School/.test(await main(w.page)), 80);
+      await go(w.page, "documents").catch(() => 0);
+      await w.page.locator('.landing-row-title:has-text("Sample School")').first().dblclick();
+      await w.page.waitForSelector(".app.has-project"); await sleep(1500);
+      await box(w.page, 400); await sleep(500);
+      const shared = await menu(w.page, "Invite people").then(() => toProject(w.page)).then(() => until(() => server.jobs.length === 1 && Object.keys(server.files).length === 1)).catch(() => false);
+      await sleep(6000);
+      const asked = server.calls.filter((call) => call.includes("/auth/v1/token")).length;
+      await w.shut();
+      return [...(listed ? [] : [`${said}: no projects`]), ...(shared ? [] : [`${said}: the job didn't go up`]), ...(asked <= 2 ? [] : [`${said}: ${asked} new sign-ins`])];
+    }));
+    return share(6, wrong.flat());
+  });
+
+  await Promise.all([clocks(), desk(), slow(), broken("down"), broken("broken")]);
 }

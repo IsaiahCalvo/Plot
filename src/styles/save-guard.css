@@ -119,6 +119,13 @@
       left: anchor(--dock left, 16px);
       translate: none;
     }
+
+    /* In a small window the left panel floats over the page, and it hid the notice's first words: the notice stands beside it. */
+    :is(.is-medium, .is-narrow).is-left-open [data-left-panel-host] { anchor-name: --left-panel; }
+
+    body:has(:is(.is-medium, .is-narrow).is-left-open) :is(.save-banner, .home-toast-stack) {
+      left: calc(anchor(--left-panel right, 8px) + var(--sp-2));
+    }
   }
 }
 

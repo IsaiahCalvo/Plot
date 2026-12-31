@@ -279,7 +279,7 @@ export function docRowHtml(plot: LandingPlot, input: DocRowInput): string {
             <button type="button" class="home-row-main home-doc-grid${damaged ? " is-damaged" : ""}" data-home-pick="${esc(plot.path)}" aria-pressed="${on}" aria-label="${esc(label)}">
               <span class="home-c-check"></span>
               <span class="home-c-thumb">${rowPictureHtml(plot)}</span>
-              <span class="home-c-file landing-row-name"><span class="landing-row-title">${middleNameHtml(name)}</span>${note}${blocksLineHtml(plot, look)}</span>
+              <span class="home-c-file landing-row-name" translate="no"><span class="landing-row-title">${middleNameHtml(name)}</span>${note}${blocksLineHtml(plot, look)}</span>
               ${look.keys.map((key) => columnCellHtml(key, plot, look)).join("")}
               <span class="home-c-more"></span>${phoneLineHtml(plot, look)}
             </button>${rowOverlaysHtml(plot, look)}${moreButtonHtml(name)}${docMenuHtml(plot, input)}
@@ -561,7 +561,7 @@ function archiveRowHtml(plot: LandingPlot, view: ArchiveView): string {
             <button type="button" class="home-row-main home-archive-grid" data-home-archive-pick="${esc(plot.path)}" aria-pressed="${on}" aria-label="${esc(name)}">
               <span class="home-c-check"></span>
               <span class="home-c-thumb">${plot.archivedProject ? rowIconThumbHtml("sFolder") : plot.remote ? rowIconThumbHtml("file") : rowPictureHtml(plot)}</span>
-              <span class="home-c-file landing-row-name"><span class="landing-row-title">${middleNameHtml(name)}</span></span>
+              <span class="home-c-file landing-row-name" translate="no"><span class="landing-row-title">${middleNameHtml(name)}</span></span>
               <span class="home-c-type">${archiveKind(plot)}</span>
               <span class="home-c-archived num">${esc(editedDate(at) || "—")}</span>
               <span class="home-c-days${left.soon ? " is-soon" : ""}">${left.text}</span>

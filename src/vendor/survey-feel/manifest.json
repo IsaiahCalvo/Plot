@@ -57,6 +57,7 @@
     "src/utils/sampleMorph.js": "3674df997684932de9fecd2eef5c4752f1adfad091903c679135c20188d0e4cd",
     "src/utils/iconMorph.js": "e1a4b6384fad2e76b701f9b2dbc8c301a542376a83fab41137d1db76faaaa960",
     "src/utils/areaToolGlyphs.js": "a3f0682486833f3dfdd0696656c4a0461888bcf87d657a56bffe6d30913b12b4",
-    "src/mobile/tabSlide.js": "0e56f6cb584ce2460236c94696284e4e02176f89993dadd55dbd10cdc8c6998f"
+    "src/mobile/tabSlide.js": "0e56f6cb584ce2460236c94696284e4e02176f89993dadd55dbd10cdc8c6998f",
+    "src/utils/signInClock.js": "fac5d9380144242270c385b4315423fd5504c3af5a2c8f595168da939197e900"
   }
 }
