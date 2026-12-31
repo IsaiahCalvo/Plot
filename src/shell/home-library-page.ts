@@ -80,7 +80,7 @@ export function homeLibraryListHtml(state: LibraryState = stateNow(), checked = 
 
 export function homeLibraryPageHtml(): string {
   if (!suiteState().userId) {
-    return `<section class="home-card home-library">${homeEmptyStateHtml({ glyph: "sLibrary", line: "Sign in to use your library", description: "It holds the Categories you use in Survey, Walkthru and Plot.", action: { label: "Sign in", attr: "data-library-sign-in" }, pad: 96 })}</section>`;
+    return `<section class="home-card home-library is-signed-out">${homeEmptyStateHtml({ glyph: "sLibrary", line: "Sign in to use your library", description: "It holds the Categories you use in Survey, Walkthru and Plot.", action: { label: "Sign in", attr: "data-library-sign-in", glyph: null }, pad: 96 })}</section>`;
   }
   const state = stateNow();
   return `<section class="home-card home-library" aria-label="${LIBRARY_WORDS[scopeOf(state)]}">

@@ -1,6 +1,7 @@
 /* Home's Library (KAL-1001 A95): Survey's library.css and its section head, at Plot's own names. */
 .home-library { display: flex; flex-direction: column; min-height: 0; max-height: 100%; overflow: hidden; }
-.home-page > .home-library { height: auto; }
+.home-page > .home-library:not(.is-signed-out) { height: auto; }
+.home-page > .home-library.is-signed-out { height: 100%; }
 .home-library-head { display: flex; flex: none; align-items: center; justify-content: space-between; padding: 8px 8px 0 14px; }
 .home-library-add { display: flex; flex: none; align-items: center; gap: 8px; padding: 6px 14px 10px; border-bottom: 1px solid var(--hairline-mid); }
 .home-library-add .home-dialog-field { flex: 1; width: auto; min-width: 0; height: 28px; }
