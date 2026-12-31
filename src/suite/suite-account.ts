@@ -6,6 +6,7 @@
  * session is kept in this browser, so Plot stays signed in offline and across
  * restarts. Signing out leaves every job file on the computer as it is.
  */
+import { keepOnlyFileListsOf } from "./file-lists.ts";
 import { forgetPictures } from "../sheet/set-picture-store.ts";
 import { signInCredentials } from "./turnstile.ts";
 import { createClient, type SupabaseClient, type UserIdentity, type Session } from "@supabase/supabase-js";
@@ -242,6 +243,8 @@ function showAccount(user: { id: string; email?: string; user_metadata?: Record<
   const named = { firstName: parts.first, lastName: parts.last, name: [parts.first, parts.last].filter(Boolean).join(" ") || null };
   if (id !== state.userId) {
     accountRevision++;
+    // Signed out, or another account: the file lists kept on this device go (KAL-1082).
+    keepOnlyFileListsOf(id);
     set({ ready: true, userId: id, email, projects: keptProjects(id), jobs: [], online: false, problem: "", listRead: false, tier: null, walkthruPlan: false, ...named });
   } else if (!state.ready || email !== state.email || named.firstName !== (state.firstName ?? "") || named.lastName !== (state.lastName ?? "")) {
     set({ ready: true, email, ...named });

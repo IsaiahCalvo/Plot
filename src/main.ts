@@ -16,7 +16,7 @@ import { exportVisio } from "./document/visio-export.ts";
 import { bomBase, changedDevices, copyLinkedExcel, excelLink, exportLinkedExcel, previewLinkedExcel, pullLinkedExcel, pushLinkedExcel, type ExcelLink } from "./suite/microsoft-excel-sync.ts";
 import { swapSelectButtons } from "./shell/home-select-motion.ts";
 import { watchHomeTyping } from "./shell/home-typing.ts";
-import { openOneDriveModal } from "./shell/onedrive-modal.ts";
+import { openFileWindow, warmFileWindow } from "./shell/file-window.ts";
 import { googleDriveAvailable } from "./shell/google-drive-picker.ts";
 import { cloudFormats, openSaveToGoogle, openSaveToOneDrive, type SaveJob } from "./shell/save-to-drive.ts";
 import { disconnectMicrosoft, DriveError, MicrosoftDrive, microsoftFileUrl, finishMicrosoftSignIn } from "./suite/microsoft-drive.ts";
@@ -2764,12 +2764,14 @@ function markDraggableRows(): void {
 function openHomeImport(storageOnly = false): void {
   const account = suiteState();
   const projectId = landingView.projectId;
+  warmFileWindow();
   showHomeImport({
     storageOnly,
     userId: account.userId,
     projects: account.projects.map((project) => ({ ...project, editable: canEditSuiteProject(project) })),
     signIn: openSignIn,
-    microsoft: () => importFromMicrosoft("home", undefined, true),
+    microsoft: () => importFromDrive("home", undefined, true),
+    google: () => importFromDrive("home", undefined, true, "google"),
     blank: () => openCreateDialog(undefined, undefined, null, projectId),
     files: (files) => importHomeFiles(files, projectId),
     check: async (file) => {
@@ -8666,14 +8668,14 @@ let microsoftNewPlan: File | null = null;
 /** Runs once the job the Create dialog makes is open: Home's New template saves it as a job template (KAL-917). */
 let afterCreate: (() => void) | null = null;
 
-function importFromMicrosoft(mode: "home" | "import", error?: string, connectOnOpen = false): void {
+function importFromDrive(mode: "home" | "import", error?: string, connectOnOpen = false, start?: "google"): void {
   if (state.busy || (mode === "import" && (!state.document || !state.selectedSheetId || blocksEdits()))) return;
   const path = state.openPath;
   const sheet = state.selectedSheetId;
   closeChromeMenus();
   closePhoneDrawer();
-  openOneDriveModal({
-    mode, error, connectOnOpen, plotPath: mode === "import" ? path : null,
+  openFileWindow({
+    mode, error, connectOnOpen, ...(start ? { start } : {}), plotPath: mode === "import" ? path : null,
     onImport: (file) => {
       if (mode === "home") {
         importHomeFile(file);
@@ -8700,7 +8702,7 @@ function openExcelSync(connectionError?: string): void {
     } catch { return null; }
   };
   const saveLink = (link: ExcelLink) => localStorage.setItem(key, JSON.stringify(link));
-  const pick = () => openOneDriveModal({
+  const pick = () => openFileWindow({
     mode: "excel-link", plotPath: path, error: connectionError,
     onLink: (id, item) => {
       if (path !== state.openPath) throw new Error("The open project changed. Choose a workbook again.");
@@ -8714,7 +8716,7 @@ function openExcelSync(connectionError?: string): void {
   const dialog = openHomeDialog({
     title: "Sync Excel workbook",
     width: 460,
-    className: "home-drive onedrive-modal excel-sync-modal",
+    className: "home-drive excel-sync-modal",
     bodyHtml: `
       <div class="excel-sync-book">${icon("excel", 20)}<div><a target="_blank" rel="noopener noreferrer"></a><p><button type="button" class="home-drive-crumb" data-excel-other>Choose another workbook</button><button type="button" class="home-drive-crumb" data-excel-unlink>Unlink</button></p></div></div>
       <p class="home-drive-status" role="status"></p>`,
@@ -13368,8 +13370,8 @@ async function boot(): Promise<void> {
     await bootSteps();
     readHomePageLists();
     if (microsoft?.mode === "account") openConnectedAccounts(microsoft.error);
-    else if (microsoft?.mode === "home") importFromMicrosoft("home", microsoft.error);
-    else if (microsoft?.mode === "import" && microsoftPlot === state.openPath && state.document) importFromMicrosoft("import", microsoft.error);
+    else if (microsoft?.mode === "home") importFromDrive("home", microsoft.error);
+    else if (microsoft?.mode === "import" && microsoftPlot === state.openPath && state.document) importFromDrive("import", microsoft.error);
     else if (microsoft?.mode === "save" && microsoftPlot === state.openPath && state.document) saveToMicrosoft(microsoft.error);
     else if (microsoft?.mode === "excel-link" && microsoftPlot === state.openPath && state.document) openExcelSync(microsoft.error);
     else if (microsoft) sayNow(microsoft.error ?? "Microsoft is connected. Open your project to continue.", microsoft.error ? "error" : "ok");
@@ -14490,7 +14492,7 @@ installLiftMove();
 document.addEventListener("click", (event) => {
   const target = event.target instanceof Element ? event.target : null;
   const entry = target?.closest<HTMLElement>("[data-microsoft-import]");
-  if (entry) importFromMicrosoft(entry.dataset.microsoftImport === "home" ? "home" : "import");
+  if (entry) importFromDrive(entry.dataset.microsoftImport === "home" ? "home" : "import");
   else if (target?.closest("[data-microsoft-save]")) saveToMicrosoft();
 });
 

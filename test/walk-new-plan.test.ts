@@ -103,6 +103,18 @@ describe("a walk whose plan got a new version (KAL-1055)", () => {
     }
   });
 
+  it.each([true, false])("moves a device off a plan the designer turned, also when nothing is left on that page or it is gone (page kept: %s)", async (kept) => {
+    const two = [{ id: "page-1", draw: "Rev A" }, { id: "page-2", floor: "2", draw: "Upper" }];
+    const walk = (page: string, pages: KitPage[] = two) => walkOf({ pages, nodes: [{ id: "n1", tag: "C-1", page, x: 0.4, y: 0.4 }, { id: "n2", tag: "C-2", page: "page-2", x: 0.6, y: 0.6 }] });
+    const first = reopened((await landed(createProject({ name: "Two" }), await walk("page-1"))).document);
+    const [from, to] = first.devices.map((one) => (one.placement as { sheetId: string }).sheetId);
+    const { source } = allSheets(first).find((one) => one.id === from!)!.viewport.underlay!;
+    const turned = reopened(applyAction({ document: first, action: { type: "turnPlan", sheetId: from!, deg: 90, bytesBase64: await turnedPdfBytes({ source }, 90) } }));
+    const { plan: next, document } = await landed(turned, await walk("page-2", kept ? two : two.slice(1)));
+    expect(next.changes?.filter((one) => one.kind === "move")).toMatchObject([{ tag: "C-1", ticked: true }]);
+    expect(document.devices.map((one) => (one.placement as { sheetId: string }).sheetId)).toEqual([to, to]);
+  });
+
   it("waits for a tick when the designer put another plan there", async () => {
     const first = await start();
     const other = await landed(createProject({ name: "Other" }), await send({ draw: "Architect's own" }));

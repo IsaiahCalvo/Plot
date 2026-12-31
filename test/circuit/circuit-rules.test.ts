@@ -50,7 +50,8 @@ describe("checks from the EDC library audit", () => {
       const out = generateTypical(spec);
       expect(out.report.undrawn, name).toEqual([]);
     }
-  });
+    // It draws every built-in wiring: 3 seconds alone, past the usual 5 on a busy machine.
+  }, 30_000);
 
   it("catches the motion sensor powered from the reader's own port (A6 as first built)", () => {
     // The note said "L2 Red +, Black −" beside "L1 Red +, Black −": an installer lands both on the one reader port.

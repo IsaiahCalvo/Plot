@@ -92,6 +92,8 @@ export function openHomeDialog(input: HomeDialogInput): HomeDialog {
     // The color popover over it takes its own keys: Escape shuts the popover, not the dialog under it too.
     if (overDialog()) return;
     if (event.key === "Escape") {
+      // A box with words in it clears first; the next Escape shuts the dialog.
+      if (event.target instanceof Element && event.target.closest("[data-cancel-edit-on-escape]")) return;
       event.preventDefault();
       event.stopPropagation();
       if (!busy) close();

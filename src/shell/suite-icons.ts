@@ -28,8 +28,8 @@ import {
   type SuiteIcon,
 } from "../vendor/survey-feel/suiteIcons.js";
 import {
-  logoCad, logoCsv, logoExcel, logoGoogle, logoGoogleDrive, logoMicrosoft, logoOneDrive,
-  logoPdf, logoPowerPoint, logoSurvey, logoVisio, logoWalkthru, type BrandLogoPicture,
+  logoCad, logoCsv, logoExcel, logoGoogle, logoGoogleDrive, logoGoogleSheets, logoMicrosoft, logoOneDrive,
+  logoPdf, logoPowerPoint, logoSharePoint, logoSurvey, logoVisio, logoWalkthru, type BrandLogoPicture,
 } from "../vendor/survey-feel/brandLogos.js";
 
 /** Plot's name for an icon, and Survey's drawing of it. The `s…` names are Home's. */
@@ -81,8 +81,8 @@ export type SuiteIconName = keyof typeof SUITE_ICONS;
  */
 export const SUITE_LOGOS = {
   surveyApp: logoSurvey, walkthruApp: logoWalkthru, filePdf: logoPdf, fileCad: logoCad, fileCsv: logoCsv,
-  excel: logoExcel, powerPoint: logoPowerPoint, visio: logoVisio, oneDrive: logoOneDrive,
-  googleDrive: logoGoogleDrive, google: logoGoogle, microsoft: logoMicrosoft,
+  excel: logoExcel, powerPoint: logoPowerPoint, visio: logoVisio, oneDrive: logoOneDrive, sharePoint: logoSharePoint,
+  googleDrive: logoGoogleDrive, googleSheets: logoGoogleSheets, google: logoGoogle, microsoft: logoMicrosoft,
 } as const satisfies Readonly<Record<string, SuiteIcon | BrandLogoPicture>>;
 
 export type SuiteLogoName = keyof typeof SUITE_LOGOS;

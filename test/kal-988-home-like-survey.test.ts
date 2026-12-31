@@ -117,14 +117,12 @@ describe("Manage team and the drive windows", () => {
     expect(html).toContain(">Owner</span>");
     expect(teamRowsHtml({ people: [], invites: [] }, view)).toContain("No one matches your search.");
   });
-  it("both drive windows stand in Home's one dialog: its x, its exit, its focus back", () => {
-    for (const file of ["src/shell/onedrive-modal.ts", "src/shell/google-drive-picker.ts"]) {
-      const text = readFileSync(file, "utf8");
-      expect(text).toContain("openHomeDialog({");
-      expect(text).not.toContain('createElement("dialog")');
-    }
-    const drive = readFileSync("src/styles/onedrive.css", "utf8");
-    expect(drive).toContain(".home-drive-list.is-steady { display: block; height: 220px; }");
+  it("the drive window stands in Home's one dialog: its x, its exit, its focus back", () => {
+    // One window for OneDrive, SharePoint and Google Drive since KAL-1082.
+    const text = readFileSync("src/shell/file-window.ts", "utf8");
+    expect(text).toContain("openHomeDialog({");
+    expect(text).toContain("mountFileBrowser<FilePick>(");
+    expect(text).not.toContain('createElement("dialog")');
   });
   it("New / Import holds still while it works", () => {
     const text = readFileSync("src/shell/home-import.ts", "utf8");
