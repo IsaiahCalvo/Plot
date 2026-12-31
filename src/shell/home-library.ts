@@ -134,7 +134,7 @@ export function homeBlocksHtml(input: { picked?: string | null; category?: strin
   const entries: Entry[] = blocks.map((block) => {
     const label = labels.get(block.categoryId ?? "") ?? "";
     const search = `${block.name} ${label}`.toLowerCase();
-    const cells = `<span class="home-library-icon">${figureSvg(blockFigureKey(block))}</span><span class="landing-row-title">${esc(block.name)}</span><span class="landing-row-job">${esc(label)}</span>`;
+    const cells = `<span class="home-library-icon">${figureSvg(blockFigureKey(block))}</span><span translate="no" class="landing-row-title">${esc(block.name)}</span><span class="landing-row-job">${esc(label)}</span>`;
     return { id: block.id, category: block.categoryId ?? "", search, row: libraryRowHtml("blocks", { id: block.id, category: block.categoryId ?? "", search, picked: block.id === chosen?.id, hidden: Boolean(category && block.categoryId !== category), label: `${block.name}, ${label || "no group"}`, cells }) };
   });
   return panesHtml("blocks", { entries, groups: groupsOf(entries, labels, "All Blocks"), columns: ["Name", "Group"], preview: blockPreviewHtml(stencil, chosen), category });
@@ -175,7 +175,7 @@ export function homeTypicalsHtml(input: { picked?: string | null; category?: str
     const discipline = TYPICAL_KIND_INFO[typical.kind].label;
     const title = typical.subtitle || typical.title || discipline;
     const search = libraryHay(typical);
-    const cells = `<span class="home-code num">${esc(typicalCode(typical))}</span><span class="landing-row-title">${esc(title)}</span><span class="landing-row-job">${esc(discipline)}</span>`;
+    const cells = `<span class="home-code num">${esc(typicalCode(typical))}</span><span translate="no" class="landing-row-title">${esc(title)}</span><span class="landing-row-job">${esc(discipline)}</span>`;
     return { id: typical.id, category: typical.kind, search, row: libraryRowHtml("typicals", { id: typical.id, category: typical.kind, search, picked: typical.id === chosen?.id, hidden: Boolean(category && typical.kind !== category), label: `${typicalCode(typical)} ${title}, ${discipline}`, cells }) };
   });
   return panesHtml("typicals", { entries, groups: groupsOf(entries, labels, "All Typicals"), columns: ["Code", "Name", "Kind"], preview: typicalPreviewHtml(chosen), category });

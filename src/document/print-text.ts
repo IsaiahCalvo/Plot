@@ -1,5 +1,20 @@
 import { calloutFollowing } from "./callout-bend.ts";
+import { BOLD, REGULAR } from "./paper-fonts/unicode/widths.ts";
 import type { CalloutGeom } from "./shapes.ts";
+
+/** Two base-36 digits a letter, read once into a table by code point. */
+function unpacked(rows: Readonly<Record<number, string>>): ReadonlyMap<number, number> {
+  return new Map(Object.entries(rows).flatMap(([first, digits]) =>
+    Array.from({ length: digits.length / 2 }, (_, i) => [Number(first) + i, Number.parseInt(digits.slice(i * 2, i * 2 + 2), 36)] as const)));
+}
+/** A letter past ASCII in Liberation Sans (Arial's widths), per 1000 em. The minus sign prints as a hyphen (pdf-write.ts). */
+function sansUnits(code: number, bold: boolean): number | undefined {
+  if (code === 0x2212) return 333;
+  sansWidths ??= { bold: unpacked(BOLD), regular: unpacked(REGULAR) };
+  return (bold ? sansWidths.bold : sansWidths.regular).get(code);
+}
+let sansWidths: { readonly bold: ReadonlyMap<number, number>; readonly regular: ReadonlyMap<number, number> } | null = null;
+
 /**
  * Line breaking for printed Text boxes and Callouts. The screen sets them in
  * bold 9.82 pt (13.09 paper px) Arial, which has Helvetica's widths, with
@@ -17,9 +32,6 @@ const HELVETICA_BOLD_WIDTHS = [
   333, 556, 611, 556, 611, 556, 333, 611, 611, 278, 278, 556, 278, 889, 611, 611,
   611, 611, 389, 556, 333, 611, 556, 778, 556, 556, 500, 389, 280, 389, 584,
 ];
-
-/** The few Latin-1 signs the title block prints, the same in both weights. */
-const LATIN1_WIDTHS: Readonly<Record<number, number>> = { 0xa0: 278, 0xb7: 278, 0x2014: 1000 };
 
 /**
  * A Text box saved with no size, canvas points: 4.5 pt on 11x17, the floor for text on a drawing (CSM200 212.1D).
@@ -43,10 +55,13 @@ const PAGE_FONT_SIGNS = new Set([0x03a9, 0x2126, 0x03bc, 0x2026, 0x2018, 0x2019,
  * 1000 wide and half-width kana 500; Noto Emoji sets an emoji 1270 wide. Droid Sans
  * Fallback sets Chinese and Korean 1000 wide too. Joiners, variation selectors, skin tones and
  * accents that sit on the letter before take no room. Counted as a Latin letter (556), a Japanese Location ran past
- * its column into the next in the Issue PDF's Camera Schedule (Plot #733).
+ * its column into the next in the Issue PDF's Camera Schedule (Plot #733). Accented Latin, Greek, Cyrillic, Hebrew and
+ * Thai have each letter's own width: counted as 556, a Greek line broke early or ran out of its Text box.
  */
-export function unicodeFaceUnits(code: number): number | null {
+export function unicodeFaceUnits(code: number, bold = false): number | null {
   if (code < 0x100 || PAGE_FONT_SIGNS.has(code)) return null;
+  const own = sansUnits(code, bold);
+  if (own !== undefined) return own;
   if (code === 0x200d || (code >= 0xfe00 && code <= 0xfe0f) || (code >= 0x1f3fb && code <= 0x1f3ff) || code === 0x20e3 || (code >= 0xe0020 && code <= 0xe007f)) return 0;
   if ((code >= 0x0300 && code <= 0x036f) || (code >= 0x3099 && code <= 0x309a)) return 0;
   // Vowel points and tone marks of Hebrew, Arabic, Hindi and Thai, and the marks that only say which way words run.
@@ -74,11 +89,12 @@ const EMOJI = /\p{Emoji_Presentation}|\p{Extended_Pictographic}/u;
 
 /** A word's width in inches: Latin letters from `latin` (scaled by `latinScale`), every other letter as its Unicode face sets it. */
 function widthIn(text: string, sizePt: number, latin: readonly number[], latinScale = 1): number {
+  const bold = latin === HELVETICA_BOLD_WIDTHS;
   let units = 0;
   for (const ch of text) {
     const code = ch.codePointAt(0)!;
-    const wide = unicodeFaceUnits(code);
-    units += wide ?? (latin[code - 32] ?? LATIN1_WIDTHS[code] ?? 556) * latinScale;
+    const wide = unicodeFaceUnits(code, bold);
+    units += wide ?? (latin[code - 32] ?? sansUnits(code, bold) ?? 556) * latinScale;
   }
   return (units / 1000) * (sizePt / 72);
 }

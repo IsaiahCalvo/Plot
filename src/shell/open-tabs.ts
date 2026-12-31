@@ -155,11 +155,11 @@ function esc(value: string): string {
 export function renderTopBarHtml(input: { active: string | null; tabs?: readonly OpenTab[]; actionsHtml?: string }): string {
   const list = input.tabs ?? tabs;
   const home = input.active === null;
-  const homeTab = `<button type="button" class="app-tab is-home" data-app-tab-home aria-current="${home ? "page" : "false"}" ${tipAttrs("Home", null, "bottom")}>${icon("sHomeTab", 13)}<span class="app-tab-name">Home</span></button>`;
+  const homeTab = `<button type="button" class="app-tab is-home" data-app-tab-home aria-current="${home ? "page" : "false"}" ${tipAttrs("Home", null, "bottom")}>${icon("sHomeTab", 13)}<span class="app-tab-name" translate="no">Home</span></button>`;
   const jobTabs = list.map((tab) => {
     const on = tab.path === input.active;
     return `<div class="app-tab is-job" data-app-tab="${esc(tab.path)}" data-tab-active="${on}" aria-current="${on ? "page" : "false"}">
-        <button type="button" class="app-tab-open" data-app-tab-open="${esc(tab.path)}" ${tipAttrs(tab.name, null, "bottom")}><span class="app-tab-name">${esc(tab.name)}</span></button>
+        <button type="button" class="app-tab-open" data-app-tab-open="${esc(tab.path)}" ${tipAttrs(tab.name, null, "bottom")}><span class="app-tab-name" translate="no">${esc(tab.name)}</span></button>
         <button type="button" class="app-tab-close" data-app-tab-close="${esc(tab.path)}" aria-label="Close ${esc(tab.name)}" data-tip="Close tab" data-tip-side="bottom">${icon("x", 11)}</button>
       </div>`;
   }).join("");

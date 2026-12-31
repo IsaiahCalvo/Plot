@@ -190,6 +190,9 @@ export async function wander(bench, check) {
       };
       await all("Control+y", "redo");
       const end = await text();
+      // Under a translated page (TRANSLATE=§), no translated word may find its way into the job.
+      const mark = process.env.TRANSLATE;
+      if (mark && end.includes(mark)) await say(`translated words are in the job: ${end.slice(Math.max(0, end.indexOf(mark) - 90), end.indexOf(mark) + 10)}`);
       const back = await all("Control+z", "undo");
       if (process.env.LOG) console.log(`${back} Undos`);
       // Plot keeps 50 steps: past that the first moment is out of reach.

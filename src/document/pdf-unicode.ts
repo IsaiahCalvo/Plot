@@ -1,15 +1,18 @@
 import { unzlibSync } from "fflate";
 import { PDFHexString, PDFName, PDFDict, type PDFDocument, type PDFFont } from "pdf-lib";
-import { Arabic, CJK, Devanagari, Emoji, Hebrew, JP, Latin, Math as Maths, Symbols, Symbols2, Thai } from "./paper-fonts/unicode/coverage.ts";
+import { PAPER_FONTS } from "./paper-fonts/types.ts";
+import { Arabic, CJK, Devanagari, Emoji, Hebrew, JP, Latin, Math as Maths, Sans, Symbols, Symbols2, Thai } from "./paper-fonts/unicode/coverage.ts";
 
-type Face = "UJ" | "UL" | "US" | "UR" | "UM" | "UH" | "UT" | "UA" | "UD" | "UC" | "UE";
+type Face = "UP" | "UB" | "UJ" | "UL" | "US" | "UR" | "UM" | "UH" | "UT" | "UA" | "UD" | "UC" | "UE";
 type TextRun = { face: Face | "latin" | "missing"; text: string };
 
 /**
- * The faces in the order a letter looks for one. Each file is read only when a PDF needs it.
+ * The faces in the order a letter looks for one. UP is Liberation Sans, Arial's metric twin: accented Latin, Greek and
+ * Cyrillic print as wide as the desk sets them. Each file is read only when a PDF needs it.
  * "../document/" and not "./": the bundled `plot` command sits in src/.plot-cli/ (bin/cli-bundle.mjs).
  */
 const FACES: Record<Face, { coverage: string; url: () => URL; shaped?: true }> = {
+  UP: { coverage: Sans, url: () => new URL("../document/paper-fonts/unicode/Sans.ttf.deflate", import.meta.url) },
   UJ: { coverage: JP, url: () => new URL("../document/paper-fonts/unicode/JP.ttf.deflate", import.meta.url) },
   UL: { coverage: Latin, url: () => new URL("../document/paper-fonts/unicode/Latin.ttf.deflate", import.meta.url) },
   US: { coverage: Symbols2, url: () => new URL("../document/paper-fonts/unicode/Symbols2.ttf.deflate", import.meta.url) },
@@ -21,8 +24,12 @@ const FACES: Record<Face, { coverage: string; url: () => URL; shaped?: true }> =
   UD: { coverage: Devanagari, url: () => new URL("../document/paper-fonts/unicode/Devanagari.ttf.deflate", import.meta.url), shaped: true },
   UC: { coverage: CJK, url: () => new URL("../document/paper-fonts/unicode/CJK.ttf.deflate", import.meta.url) },
   UE: { coverage: Emoji, url: () => new URL("../document/paper-fonts/unicode/Emoji.ttf.deflate", import.meta.url) },
+  // UP's bold, with the same letters: only a run in a bold page font takes it.
+  UB: { coverage: Sans, url: () => new URL("../document/paper-fonts/unicode/SansBold.ttf.deflate", import.meta.url) },
 };
-const FACE_ORDER = Object.keys(FACES) as Face[];
+const FACE_ORDER = (Object.keys(FACES) as Face[]).filter((face) => face !== "UB");
+/** F2, its halo, Times-Bold, and the bold faces of a generated typical. */
+const BOLD_FONTS = new Set(["F2", "H2", "F4", ...PAPER_FONTS.flatMap((font, index) => font.includes("bold") ? [`PF${index}`, `PH${index}`] : [])]);
 /** A script read from the right: its own face sets it right to left. */
 const RIGHT_TO_LEFT = /[\u0590-\u08ff\ufb1d-\ufdff\ufe70-\ufefc]/;
 /** Han, kana and Hangul, which one line takes from one face. */
@@ -283,7 +290,8 @@ export async function writeUnicodeText(
         const actual = runs.map(({ face, text: part }) => face === "missing" ? "?" : part).join("").replace(/[\t\n\v\f\r\u2028\u2029]+/g, " ");
         chunks.push(`/Span << /ActualText ${PDFHexString.fromText(actual)} >> BDC\n`);
       }
-      for (const { face, text: part } of bidi && RIGHT_TO_LEFT.test(text) ? drawnRuns(text, needsFallback, bidi) : runs) {
+      for (const { face: found, text: part } of bidi && RIGHT_TO_LEFT.test(text) ? drawnRuns(text, needsFallback, bidi) : runs) {
+        const face = found === "UP" && BOLD_FONTS.has(base) ? "UB" : found;
         if (face === "latin" || face === "missing") {
           chunks.push(`/${base} ${size} Tf\n(${face === "missing" ? "?" : escapeLatin(part, base)}) Tj\n`);
         } else {

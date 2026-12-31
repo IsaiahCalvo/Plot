@@ -1,3 +1,4 @@
+import { keepsNothing, NO_ONEDRIVE } from "../shell/keeps-nothing.ts";
 import { finishTeamsPopup, isTeamsRoute, waitForTeamsReady } from "./teams.ts";
 import { suiteMicrosoftToken, suiteSession, signInWithProvider } from "./suite-account.ts";
 import { microsoftGraphScopes } from "./microsoft-scopes.ts";
@@ -93,6 +94,7 @@ async function bridgeSuiteMicrosoft(session: Awaited<ReturnType<typeof suiteSess
 }
 
 export async function connectMicrosoft(mode: string, plotPath?: string | null): Promise<void> {
+  if (keepsNothing()) throw new Error(NO_ONEDRIVE);
   const embedded = typeof window !== "undefined" && window.parent !== window;
   const teams = embedded ? await waitForTeamsReady() : undefined;
   const popup = embedded && !teams ? window.open("about:blank", "_blank", "popup,width=560,height=720") : null;

@@ -116,7 +116,7 @@ function layerRowHtml(layer: Layer, sheet: Sheet, layers: readonly Layer[], pick
   return `
     <div class="rail-row layer-row ${hidden ? "is-hidden" : ""} ${locked ? "is-locked" : ""} ${noPrint ? "is-noprint" : ""} ${viewHidden ? "is-view-hidden" : ""} ${walkPicked ? "is-walk-pick" : ""} ${focus}" role="listitem" data-layer-id="${escapeAttr(layer.id)}" data-builtin="${isBuiltinLayer(layer.id)}"${walkPicked ? ` aria-current="true"` : ""}>
       <button type="button" class="layer-pill" data-layer-color="${escapeAttr(layer.id)}" aria-label="Color of ${escapeAttr(layer.name)}" title="Color"><i class="pp-pill" style="background:${layerColor(layer.id, layers)}" aria-hidden="true"></i></button>
-      <span class="layer-name"${hint ? ` data-layer-hint="${escapeAttr(hint)}"` : ""}>${escapeAttr(layer.name)}</span>
+      <span class="layer-name" translate="no"${hint ? ` data-layer-hint="${escapeAttr(hint)}"` : ""}>${escapeAttr(layer.name)}</span>
       ${viewToggle}
       <button type="button" class="row-toggle layer-toggle" data-layer-print="${escapeAttr(layer.id)}" aria-pressed="${noPrint}" aria-label="${escapeAttr(printLabel)}" title="${escapeAttr(printLabel)}">${icon(noPrint ? "printOff" : "print", 14)}</button>
       <button type="button" class="row-toggle layer-toggle" data-layer-hide="${escapeAttr(layer.id)}" aria-pressed="${hidden ? "true" : "false"}" aria-label="${escapeAttr(hideLabel)}" title="${escapeAttr(hideLabel)}">${icon(hidden ? "eyeoff" : "eye", 14)}</button>

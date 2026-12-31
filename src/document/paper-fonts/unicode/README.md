@@ -14,6 +14,15 @@ which only hold even lengths, so an odd-length glyph cut the next one short and
 it drew blank (#694, Dec 6). `test/issue-pdf-unicode-694.test.ts` checks every
 embedded fallback glyph has a shape.
 
+## Accented Latin, Greek and Cyrillic
+
+`Sans` and `SansBold` are Liberation Sans (OFL, `../LIBERATION-LICENSE.txt`),
+which has Arial's widths. The desk sets words in Arial, so these letters print as
+wide as they stand on screen, and a line breaks in the same place in both. They come
+first in the order; `SansBold` prints where the page font is bold. `widths.ts`
+holds each letter's width for `print-text.ts`. All three, and their coverage,
+come from `scripts/sans-unicode-fonts.py`.
+
 ## Every other script
 
 `Latin`, `Symbols2`, `Symbols`, `Math`, `Hebrew`, `Thai`, `Arabic`,

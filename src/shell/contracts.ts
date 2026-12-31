@@ -5,6 +5,7 @@ import type { PickItem } from "../document/select.ts";
 import type { HeadStyle } from "../document/shapes.ts";
 import type { DeskTool } from "../sheet/draw-ui.ts";
 import type { DeskFocus } from "../sheet/title-block.ts";
+import { keepsNothing } from "./keeps-nothing.ts";
 import { createSlot, createStore, type Slot, type Store } from "./store.ts";
 
 /**
@@ -172,6 +173,7 @@ export function sharedSaveWord(synced: boolean, online = globalThis.navigator?.o
 }
 
 export function saveWord(value: SaveState, online = globalThis.navigator?.onLine): string {
+  if (value === "saved" && keepsNothing()) return SAVE_WORD.failed;
   return (value === "saved" && hostedSaveWord()) || (value === "saved" && online === false ? "Offline" : SAVE_WORD[value]);
 }
 
@@ -180,6 +182,7 @@ export function saveWord(value: SaveState, online = globalThis.navigator?.onLine
  * (or offline or read-only), red not saved.
  */
 export function saveDotClass(value: SaveState, online = globalThis.navigator?.onLine): string {
+  if (value === "saved" && keepsNothing()) return "is-failed";
   if (value === "saved" && online !== false) return "is-saved";
   return value === "failed" || value === "conflict" ? "is-failed" : "is-unsaved";
 }

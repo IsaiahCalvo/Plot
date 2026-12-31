@@ -577,6 +577,65 @@ export async function odd(bench, check) {
     return share(3, wrong);
   });
 
+  await check("Odd use", "With the browser's translation on, no translated word gets into the title block or a Layer's name", async () => {
+    const one = await bench.window({ translate: "§" });
+    const p = one.page;
+    await one.open(); await sleep(800);
+    const wrong = [];
+    const inJob = async () => [...JSON.stringify(await one.job()).matchAll(/.{0,24}§/g)].map((m) => m[0]);
+    if (!(await p.evaluate(() => document.querySelector(".icon-rail, .dock, body")?.textContent.includes("§")))) return { score: 0, note: "the translation did not run" };
+    await p.mouse.dblclick(1050, 600); await sleep(1000);
+    const names = await p.evaluate(() => [...new Set([...document.querySelectorAll("[data-field][contenteditable]")].map((e) => e.dataset.field))].slice(0, 3));
+    if (names.length < 3) wrong.push("the title block did not open");
+    for (const name of names) {
+      await p.locator(`[data-field="${name}"][contenteditable]`).last().click();
+      await p.keyboard.press("End"); await p.keyboard.type("X"); await p.keyboard.press("Tab"); await sleep(300);
+    }
+    await p.keyboard.press("Escape"); await sleep(400);
+    wrong.push(...(await inJob()).slice(0, 2));
+    await rail(p, "layers");
+    const before = wrong.length;
+    await p.locator(".layer-name").first().dblclick(); await sleep(300);
+    await p.keyboard.press("End"); await p.keyboard.type("X"); await p.keyboard.press("Enter"); await sleep(500);
+    if (before === 0) wrong.push(...(await inJob()).slice(0, 1));
+    if (!JSON.stringify((await one.job()).layers ?? await one.job()).includes("X")) wrong.push("the Layer kept its name");
+    await one.shut();
+    return share(4, wrong);
+  });
+
+  await check("Odd use", "A browser that lets the site save nothing: Plot starts, says so, draws, never says Up to date, and asks before it closes", async () => {
+    const one = await bench.window({ keeps: false });
+    const p = one.page;
+    p.setDefaultTimeout(12_000);
+    const wrong = [];
+    try {
+      await one.home();
+      const home = await p.innerText("#app");
+      if (!/doesn't let Plot save/.test(home)) wrong.push("Home doesn't say it");
+      if (/Sign in to keep them safe/.test(home)) wrong.push("Home says signing in keeps the files");
+      await p.locator('.landing-row-title:has-text("Sample School")').first().dblclick();
+      await p.waitForSelector(".app.has-project"); await sleep(1200);
+      const marks = async () => (await one.job()).sections.flatMap((s) => s.sheets.flatMap((sheet) => sheet.shapes ?? [])).length;
+      const had = await marks();
+      await p.evaluate(() => document.querySelector('[data-desk-tool="rectangle"]').click());
+      await p.mouse.move(500, 300); await p.mouse.down(); await p.mouse.move(580, 360, { steps: 4 }); await p.mouse.up(); await sleep(900);
+      if ((await marks()) !== had + 1) wrong.push("the mark is not in the job");
+      if (!/^Not saved/.test(await p.locator("[data-save-chip]").first().getAttribute("aria-label"))) wrong.push("the dot doesn't say Not saved");
+      await p.evaluate(() => document.querySelector("[data-return-home]").click()); await sleep(900);
+      await p.locator('.landing-row-title:has-text("Sample School")').first().dblclick(); await sleep(1500);
+      if ((await marks()) !== had + 1) wrong.push("the mark was gone after Home");
+      let asked = false;
+      p.on("dialog", (dialog) => { asked ||= dialog.type() === "beforeunload"; });
+      await p.goto("about:blank");
+      if (!asked) wrong.push("it closes with no question");
+      wrong.push(...one.errors.slice(0, 1));
+    } catch (error) {
+      wrong.push(...Array(7).fill(0).map(() => String(error.message).split("\n")[0]));
+    }
+    await one.shut();
+    return share(7, wrong);
+  });
+
   await check("Odd use", "No error in the console", () => share(1, w.errors.filter((e) => !/QuotaExceeded|full disk/.test(e))));
   await w.shut();
 }
