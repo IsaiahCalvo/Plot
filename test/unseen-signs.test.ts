@@ -13,6 +13,9 @@ describe("signs nobody sees", () => {
 
   it("stay where Hebrew or Arabic needs them, and inside an emoji", () => {
     expect(onlyWhatShows("\u200fשלום\u200e C-1\u200b")).toBe("\u200fשלום\u200e C-1");
+    // Thai has no spaces: the sign says where a line may break (as Survey's pastedText.js).
+    expect(onlyWhatShows("กล้อง\u200bประตู")).toBe("กล้อง\u200bประตู");
+    expect(onlyWhatShows("a\u0007b\u009bc\td")).toBe("abc\td");
     expect(onlyWhatShows("👩\u200d🔧\u200b")).toBe("👩\u200d🔧");
   });
 
