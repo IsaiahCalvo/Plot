@@ -728,10 +728,18 @@ export async function odd(bench, check) {
     const [one, p] = await readOnly();
     const wrong = [];
     const want = (good, words) => { if (!good) wrong.push(words); };
+    // A printed row on its Page opened a cell to type in, and Enter lost the words.
+    await p.locator(".sheet-tab", { hasText: "G07" }).first().evaluate((e) => e.click()); await sleep(900);
+    for (const at of [3, 9, 15]) {
+      const spot = await p.locator(".desk [data-open-row]").nth(at).boundingBox().catch(() => null);
+      if (!spot) continue;
+      for (const across of [0.3, 0.5, 0.7]) { await p.mouse.dblclick(spot.x + spot.width * across, spot.y + spot.height / 2); await sleep(300); if (await p.locator(".sc-inline").count()) { want(false, "a printed row takes typing"); break; } await p.keyboard.press("Escape"); }
+    }
+    await p.locator("[data-close-schedule]:visible").first().click({ timeout: 1500 }).catch(() => 0); await sleep(400);
     await rail(p, "schedules").catch(() => 0);
     await p.locator("[data-open-schedule='door']:visible").first().click({ timeout: 4000 }).catch(() => 0); await sleep(1500);
     const cell = p.locator(".sc-wrap tbody td[data-x='3']").nth(1);
-    if (!(await cell.count())) { await one.shut(); return share(6, Array(6).fill("the Schedule doesn't open")); }
+    if (!(await cell.count())) { await one.shut(); return share(7, Array(7).fill("the Schedule doesn't open")); }
     const was = await cell.innerText();
     want(/card reader/i.test(await p.locator(".sc-wrap tbody td[data-x='1']").nth(1).innerText()), "a Type shows its code, not its name");
     await cell.click(); await p.keyboard.type("ZZ"); await p.keyboard.press("Enter"); await sleep(500);
@@ -745,7 +753,7 @@ export async function odd(bench, check) {
     if (await cell.count()) { await cell.click(); await p.keyboard.type("ZZ"); await p.keyboard.press("Enter"); await sleep(700); }
     want(await cell.count() > 0 && await cell.innerText() === "ZZ", "no typing after taking over");
     await one.shut();
-    return share(6, wrong);
+    return share(7, wrong);
   });
 
   await check("Odd use", "In a small window a notice that stays up stands beside an open left panel, not under it", async () => {
