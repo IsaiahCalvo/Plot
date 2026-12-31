@@ -1,7 +1,7 @@
 import { strToU8, zipSync } from "fflate";
 import { PDFDocument } from "pdf-lib";
 import { expect, it } from "vitest";
-import { createProject, parsePlot, serializePlot, type PlotDocument } from "../src/document/model.ts";
+import { applyAction, createProject, parsePlot, serializePlot, type PlotDocument } from "../src/document/model.ts";
 import { allSheets, drawingNumber } from "../src/document/sheet.ts";
 import { kvjobPackage } from "../src/document/kvjob.ts";
 import { readWalkFile } from "../src/document/walk-import.ts";
@@ -52,6 +52,19 @@ it("lands a walk made from this job on the Sheet it came from, not on a second o
     const spot = (doc: PlotDocument) => doc.devices.find((one) => one.suiteId === id)!.placement;
     expect(spot(document)).toEqual(spot(before));
   }
+});
+
+it("lands it on that Sheet still when the Pages were numbered again since", async () => {
+  const before = await job();
+  const { id } = plan(before);
+  const section = id[0]! as "B";
+  const steps = [{ type: "createSheet", section, name: "Extra" }, { type: "moveSheet", sheetId: id, section, index: 9 }, { type: "renumberSheets", section }] as const;
+  const moved = steps.reduce((document, action) => applyAction({ document, action }), before);
+  expect(plan(moved).id).not.toBe(id);
+  const { document, plan: review } = await landed(moved, await back(moved, [{ ...same[0]!, location: "Lobby" }, same[1]!], from(before)));
+  expect(review.pages).toMatchObject([{ isNew: false }]);
+  expect(document.devices.map((one) => one.placement.kind === "placed" && one.placement.sheetId)).toEqual([plan(moved).id, plan(moved).id]);
+  expect(document.devices.find((one) => one.suiteId === "c1")!.fields?.location).toBe("Lobby");
 });
 
 it("treats a plan from another job as a new drawing", async () => {

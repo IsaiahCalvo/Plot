@@ -1,4 +1,5 @@
 import { parseActivity, type ActivityEvent } from "./activity.ts";
+import { newKeysInStep } from "./sheet-keys.ts";
 import { fieldRemovedDevice, goneForField, parseFieldGone, parseFieldRemoved } from "./field-removed.ts";
 import { ALLOWANCE_KEYS, ALLOWANCE_LIMITS, checkAllowance, parseCableAllowances, withAllowance, type CableAllowanceKey, type CableAllowances } from "./cable-allowances.ts";
 import { watchFields, withKeptFields, type KeptFields } from "./kept-fields.ts";
@@ -668,6 +669,8 @@ export type PlotDocument = {
   readonly fieldRemoved?: readonly Device[];
   /** Shared ids of Devices another app made and this job deleted, so a crew that still has one doesn't bring it back (KAL-1055). */
   readonly fieldGone?: readonly string[];
+  /** The names job files had for Pages deleted since, so no new Page takes one (sheet-keys.ts). */
+  readonly pastSheetKeys?: readonly string[];
   /** Fields a newer Plot wrote, set aside until this job is saved (kept-fields.ts). */
   readonly keptFields?: KeptFields;
   /**
@@ -2572,7 +2575,7 @@ export function applyAction(input: { document: PlotDocument; action: PlotAction;
   const core = edited === input.document ? edited : withTagScope(edited, () => settleFloorAreas(input.document, edited));
   const held = holdLockedMarks(input.document, holdTouchedForAction(input.document, core, input.action), input.action);
   // Outlines set By layer take their Layer's color, weight and dash after every step (layer-style.ts).
-  const done = syncStep(input.document, syncByLayer(notesOffPlanInStep(input.document, held, input.action)), input.action);
+  const done = newKeysInStep(input.document, syncStep(input.document, syncByLayer(notesOffPlanInStep(input.document, held, input.action)), input.action));
   if (done !== input.document && bringsBigFile(input.action)) refuseTooBig(input.document, done);
   return done;
 }
@@ -2590,7 +2593,7 @@ export function applyActionsInOneSync(document: PlotDocument, actions: readonly 
     const afterHold = holdTouchedForAction(held, core, action);
     held = syncByLayer(notesOffPlanInStep(held, afterHold, action));
   }
-  return syncStep(document, held, actions[actions.length - 1]!);
+  return newKeysInStep(document, syncStep(document, held, actions[actions.length - 1]!));
 }
 
 /** A plan placed again, cropped, sized or moved under a hand-set Notes block gives the block back to Plot (notes-off-plan.ts). */
@@ -2785,7 +2788,9 @@ export function settleDragPages(edited: PlotDocument, from?: PlotDocument): Plot
   }
   // The issues follow the pages first and then take the new ones: taken first, against Sheet numbers the
   // pages had already left, a new cable page on G06 counted as "already in" the revision (#840).
-  return settled === edited ? edited : newRiserPagesInIssue((from ?? after).sections, issuesFollowPages(from ?? after, settled));
+  if (settled === edited) return edited;
+  // Each page keeps the name other apps know it by, as in a full edit: here is where its number moves.
+  return newKeysInStep(from ?? edited, newRiserPagesInIssue((from ?? after).sections, issuesFollowPages(from ?? after, settled)));
 }
 
 /**
@@ -5448,6 +5453,7 @@ function parseSheet(value: unknown, projectName: string): Sheet {
     ...(typeof value.building === "string" && value.building.trim() ? { building: value.building.trim() } : {}),
     ...keptText(value, "wing"),
     ...keptText(value, "suitePage"),
+    ...keptText(value, "suiteKey"),
     ...parseFieldMarksSeen(value.fieldMarks),
     ...keptText(value, "fieldSentAt"),
     ...keptText(value, "importedFloorLabel"),
@@ -5726,8 +5732,9 @@ export function parsePlotValue(input: unknown, asLockCopy = false, pages: "work-
   const walks = parseWalks(raw.walks, allSheets(parsed), parsed.devices);
   const fieldRemoved = parseFieldRemoved(raw.fieldRemoved);
   const fieldGone = parseFieldGone(raw.fieldGone);
+  const pastSheetKeys = parseFieldGone(raw.pastSheetKeys);
   const keptFields = watched.kept();
-  return pruneDocument({ ...viewed, lastOpenSheetId, selection: pruneSelection(incoming, selectedSheet), ...(walks ? { walks } : {}), ...(fieldRemoved ? { fieldRemoved } : {}), ...(fieldGone ? { fieldGone } : {}), ...(keptFields ? { keptFields } : {}) });
+  return pruneDocument({ ...viewed, lastOpenSheetId, selection: pruneSelection(incoming, selectedSheet), ...(walks ? { walks } : {}), ...(fieldRemoved ? { fieldRemoved } : {}), ...(fieldGone ? { fieldGone } : {}), ...(pastSheetKeys ? { pastSheetKeys } : {}), ...(keptFields ? { keptFields } : {}) });
 }
 
 /**

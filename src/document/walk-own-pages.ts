@@ -1,6 +1,7 @@
 import { LAYER_FIELD_MARKS } from "./layers.ts";
 import type { PlotDocument } from "./model.ts";
 import { allSheets } from "./sheet.ts";
+import { sheetKeys } from "./sheet-keys.ts";
 import { deviceSuiteId } from "./device.ts";
 import { walkPageKey } from "./walk-page.ts";
 import { walkMemory } from "./walk-record.ts";
@@ -134,15 +135,18 @@ export async function withOwnPages<P extends Package>(document: PlotDocument, pk
   if (pkg.sourceApp === "survey") return withWalkPages(document, withEarlierPages(document, pkg));
   if (pkg.sourceApp !== "walkthru" || !pkg.pages?.some((page) => page.cameFrom?.app === "plot" && page.cameFrom.jobId === document.project.id)) return pkg;
   const sheets = new Map(allSheets(document).map((sheet) => [sheet.id, sheet]));
+  // The walk names a Page by its key, which its number may have moved on from since (sheet-keys.ts).
+  const ids = new Map([...sheetKeys([...sheets.values()])].map(([id, key]) => [key, id]));
   const own = new Map<string, string>();
   const pages = pkg.pages.map((page) => {
     const from = page.cameFrom;
-    const id = clean(from?.nativeId);
-    if (from?.app !== "plot" || from.jobId !== document.project.id || !id) return page;
-    if (!sheets.has(id)) return { ...page, ownSheetGone: true as const };
+    const key = clean(from?.nativeId);
+    if (from?.app !== "plot" || from.jobId !== document.project.id || !key) return page;
+    const id = ids.get(key);
+    if (!id) return { ...page, ownSheetGone: true as const };
     own.set(clean(page.pageId), id);
     // Only the plan came: its spots are the plan's, as in any walk. Else they are the printed page's, as Plot sent them.
-    return from.part === "plan" ? { ...page, ownSheet: id } : { ...page, ownSheet: id, source: { app: "plot", nativeId: id } };
+    return from.part === "plan" ? { ...page, ownSheet: id } : { ...page, ownSheet: id, source: { app: "plot", nativeId: key } };
   });
   const walkId = clean(pkg.job?.suiteJobId);
   const named = new Map<string, string>();

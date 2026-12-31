@@ -124,6 +124,24 @@ describe("a double-click on a title block cell that cannot be typed", () => {
     { name: "drawingScale", words: /^The floor plan's calibration sets the scale/, place: "zoomMenu" },
   ] as const;
 
+  it("keeps the keys in Project settings when something in it changes", async () => {
+    const { page, errors } = await open();
+    await page.locator(cell("drawingSize")).first().dblclick({ force: true });
+    await expect.poll(async () => (await places(page)).active, SETTLE).toBe("paper");
+    // A change he did not make in this field, as a late read or a person beside him makes one: the window is drawn
+    // again. Read in the same task: a moment later the window took the keys back, but a key pressed before went to the plan.
+    const after = await page.evaluate(() => {
+      const paper = document.activeElement!;
+      const years = document.querySelector<HTMLSelectElement>("[data-pc-license-years]")!;
+      years.value = [...years.options].find((one) => one.value !== years.value)!.value;
+      years.dispatchEvent(new Event("change", { bubbles: true }));
+      return { redrawn: !paper.isConnected, onPaper: document.activeElement?.matches("[data-pp-paper]") ?? false };
+    });
+    expect(after).toEqual({ redrawn: true, onPaper: true });
+    expect(errors).toEqual([]);
+    await page.context().close();
+  }, 60_000);
+
   for (const item of CASES) {
     it(`${item.name}: enters the mode, says where the value comes from and opens the place that sets it`, async () => {
       const { page, errors } = await open();
