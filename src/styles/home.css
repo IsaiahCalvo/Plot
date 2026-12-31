@@ -703,7 +703,7 @@
    picture and the facts give up height on a short window; the head, Open
    and the hint keep theirs. */
 /* Survey's pane (DocumentsLedger.jsx, KAL-907 round 3): 18px in; the head
-   (Preview and a 24px close), the name 10px under it (15/700, one line),
+   (Preview and a 24px close), the name 10px under it (15/700, two lines at most),
    the meta 4px under that, then the page, the facts and the foot each 14px
    apart, the hint 8px under the foot. */
 .home-preview {
@@ -729,14 +729,16 @@
 #app .home-preview-close > .ic { width: 13px; height: 13px; }
 
 .home-preview-title {
+  display: -webkit-box;
   margin: 10px 0 0;
   overflow: hidden;
+  overflow-wrap: anywhere;
   color: var(--ink);
   font-size: 15px;
   font-weight: 700;
   line-height: 1.3;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
 }
 
 .home-preview-meta {
@@ -860,10 +862,12 @@
   color: var(--ink-muted);
   font-size: 11px;
   line-height: 1.45;
-  text-align: center;
+  text-align: left;
 }
 
+/* Under a list of facts it lines up with them; only a hint under the wide button is centered. */
 .home-preview-actions + .home-preview-hint { margin-top: 8px; }
+.home-preview-actions + .home-preview-hint { text-align: center; }
 
 /* The double-click hint is for a mouse; a touch screen opens a row on a tap. */
 @media (hover: none), (pointer: coarse) {
@@ -884,7 +888,7 @@
 
 /* A page too narrow for a list beside what it opens: the list stands over it,
    as Survey's (hub.css .projects-desktop-layout). */
-@container home-page (width < 637px) {
+@container home-page (width < 620px) {
   .home-panes:not(.is-three) { grid-template-rows: minmax(140px, 34%) minmax(0, 1fr); grid-template-columns: minmax(0, 1fr); }
   .home-panes[data-home-templates] { grid-template-rows: minmax(0, 1fr) minmax(0, 1fr); }
 }
@@ -3050,7 +3054,8 @@ a.home-dialog-btn { display: inline-flex; align-items: center; box-sizing: borde
 .landing-row-title:has(> .home-name-head),
 .home-tile-name:has(> .home-name-head) { overflow: hidden; min-width: 0; text-overflow: ellipsis; white-space: nowrap; }
 /* A row has two lines for its name before the ellipsis, as in Survey and Walkthru: a drawing's name says its
-   floor and trade at the end (KAL-1076). The compact list keeps one. */
+   floor and trade at the end, and a Typical's its hardware (KAL-1076). The compact list keeps one. */
+.home-row-main:is(.is-blocks, .is-typicals) > .landing-row-title,
 .home-row:not(.is-compact) > .home-row-main > .home-c-file > .landing-row-title {
   display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2;
   white-space: normal; overflow-wrap: anywhere;

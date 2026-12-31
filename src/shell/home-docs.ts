@@ -140,7 +140,7 @@ export const DEFAULT_LOOK: RowLook = { keys: homeLedgerColumns({ visible: DEFAUL
 function columnCellHtml(key: HomeColumn, plot: LandingPlot, look: RowLook): string {
   if (key === "owner") {
     const who = plot.owner;
-    return `<span class="home-c-owner">${who ? `<span class="home-avatar is-owner" style="background-color:${userColorFill(who.id)}" aria-hidden="true">${esc(accountInitials(who.name))}</span><span class="home-owner-name">${esc(who.name.split(" ")[0] ?? who.name)}</span>` : "—"}</span>`;
+    return `<span class="home-c-owner">${who ? `<span class="home-avatar is-owner" style="background-color:${userColorFill(who.id)}" aria-hidden="true">${esc(accountInitials(who.face ?? who.name))}</span><span class="home-owner-name">${esc(who.name.split(" ")[0] ?? who.name)}</span>` : "—"}</span>`;
   }
   if (key === "project") return `<span class="home-c-project landing-row-job">${esc(plot.projectLabel ?? plot.jobFolder ?? "")}</span>`;
   if (key === "opened") return `<span class="home-c-opened home-rel-time num">${esc(relativeTime(plot.openedAt) || "—")}</span>`;

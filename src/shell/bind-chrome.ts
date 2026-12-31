@@ -5,7 +5,7 @@ import { isHeadChoice } from "../document/line-ends.ts";
 import { camera, cameraApi, fillSlot, historyFacts, placeBars, placePanes, repaintApp, repaintDock, selection, setArrowheads, setPlainScale, setSnap, statusFacts, type HeadChoice } from "./contracts.ts";
 import { applyBreakpointClasses, isPhoneWindow, windowBreakpoint, type BreakpointName } from "./layout.ts";
 import { fitRail } from "./rail-fit.ts";
-import { propsBodyShown, propsFold, toggleProps } from "./props-fold.ts";
+import { propsBodyShown, propsFold, roomForBothPanels, shutPropsForRoom, toggleProps } from "./props-fold.ts";
 import { BARS_SIZES, barsNow, barsSize, pageBarsInset, setBarsRoom, syncBarsButton, toggleBarsCompact, type BarsSize } from "./bottom-bars.ts";
 import { glideRailFoot, installToolbarsCard, syncToolbarsCard } from "./rail-foot.ts";
 import {
@@ -443,6 +443,14 @@ export function closeOverlaidLeftPanel(): void {
   applyChromeState();
 }
 
+/** Both side panels are open and leave the page a strip (props-fold.ts `PAGE_ROOM_MIN`). */
+function panelsCrowdThePage(): boolean {
+  if (typeof window === "undefined" || windowBreakpoint() === "phone") return false;
+  if (chromeState().leftPanel === null || !propsFold.get().open) return false;
+  const px = (name: string): number => Number.parseFloat(getComputedStyle(document.documentElement).getPropertyValue(name)) || 0;
+  return !roomForBothPanels(window.innerWidth, px("--w-left-rail"), px("--w-right-rail"), 2 * px("--w-rail-strip"));
+}
+
 function openPhoneStop(stop: PhoneStop | undefined): void {
   if (!stop) {
     return;
@@ -787,6 +795,8 @@ export function applyChromeState(root: ParentNode = document): void {
   const turning = !phone && frame.classList.contains("is-left-open") !== leftShown;
   if (turning) noteDockShown(frame);
   const footGlide = turning ? glideRailFoot(frame) : null;
+  // The panel he just opened stays; Properties makes room, once this paint is done.
+  if (panelsCrowdThePage()) queueMicrotask(() => panelsCrowdThePage() && shutPropsForRoom());
   frame.classList.toggle("is-left-open", leftShown);
   frame.dataset.openPane = state.leftPanel ?? "";
   frame.dataset.phoneOpen = state.phoneStop ?? "";
@@ -1259,6 +1269,11 @@ if (typeof document !== "undefined") {
     if (button && button.getAttribute("aria-disabled") !== "true") toggleBarsCompact();
   });
   propsFold.onChange((fold) => {
+    // He opened Properties in a window with no room for both: the left panel makes room, and its rail icon brings it back.
+    if (fold.open && panelsCrowdThePage()) {
+      setChromeState({ leftPanel: null, leftPanelChosen: true });
+      applyChromeState();
+    }
     // The panel's column changes: the whole chrome lays out again and the plan re-fits.
     const frame = document.querySelector<HTMLElement>("[data-app-frame]");
     const strip = frame?.querySelector<HTMLElement>(".bottom-strip");

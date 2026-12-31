@@ -602,8 +602,8 @@ describe("keys on the pages Plot draws, in the browser (2)", () => {
     await page.waitForSelector("[data-left-pane=notes] textarea.nl-text:focus");
     // The Undo button kept "Undo Add note" over the Edit note step he was typing.
     await page.keyboard.type("Seal every box");
-    await page.waitForTimeout(300);
-    expect(await undoWords()).toBe("Undo Edit keynote");
+    // A busy machine can take longer than any fixed wait to name the step.
+    await expect.poll(undoWords, { timeout: 10_000 }).toBe("Undo Edit keynote");
     await page.keyboard.press("Tab");
     expect(await active()).toBe("Add keynote");
     // Ctrl+Z there walked the note back and dropped the keys on the plan.
