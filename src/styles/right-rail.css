@@ -119,7 +119,8 @@
 }
 
 .pp-more-body > .pp-sect:not(:has(~ .pp-sect)),
-.rw-body > .pp-sect:not(:has(~ .pp-sect)) {
+.rw-body > .pp-sect:not(:has(~ .pp-sect)),
+[data-project-window] > [data-page-card]:last-child > .pp-sect:last-child {
   border-bottom: 0;
 }
 

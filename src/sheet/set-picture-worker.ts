@@ -1,7 +1,7 @@
 /// <reference lib="webworker" />
 import * as pdfjsLib from "pdfjs-dist/legacy/build/pdf.mjs";
 import * as pdfjsWorker from "pdfjs-dist/legacy/build/pdf.worker.min.mjs";
-import { pagePicture } from "../document/print.ts";
+import { pagePicture, renderPreviewPdf } from "../document/print.ts";
 import { usePdfjs, usePicturePixels, type PdfjsLike } from "../document/plan-text-read.ts";
 import type { PlotDocument } from "../document/model.ts";
 import { takeArt, type ArtPiece } from "../document/typical-gen/art.ts";
@@ -20,7 +20,9 @@ export type SetPictureAsk =
   /** The pieces are all here: put them together, and take the makers' own art. */
   | { readonly kind: "art"; readonly makers: readonly unknown[] }
   | { readonly kind: "job"; readonly serial: number; readonly patch: JobPatch; readonly plans: ReadonlyMap<number, string> }
-  | { readonly kind: "draw"; readonly id: number; readonly sheetId: string; readonly width: number; readonly have: string | null; readonly keep: boolean };
+  | { readonly kind: "draw"; readonly id: number; readonly sheetId: string; readonly width: number; readonly have: string | null; readonly keep: boolean }
+  /** One Page as a preview prints, its longer side `side` px, as a file: Home's pictures (page-picture-off.ts). */
+  | { readonly kind: "print"; readonly id: number; readonly sheetId: string; readonly side: number };
 
 export type SetPictureAnswer = {
   readonly id: number;
@@ -146,6 +148,25 @@ async function draw(ask: Extract<SetPictureAsk, { kind: "draw" }>): Promise<SetP
   return { id: ask.id, serial, mark: page.mark, bitmap: canvas.transferToImageBitmap(), ...(file ? { file } : {}) };
 }
 
+async function print(ask: Extract<SetPictureAsk, { kind: "print" }>): Promise<SetPictureAnswer> {
+  const serial = job?.serial ?? -1;
+  if (!job) return { id: ask.id, serial, error: "No job" };
+  const pdf = await open(await renderPreviewPdf(job.document, ask.sheetId)).promise;
+  try {
+    const sheet = await pdf.getPage(1);
+    const base = sheet.getViewport({ scale: 1 });
+    const viewport = sheet.getViewport({ scale: ask.side / Math.max(base.width, base.height) });
+    const canvas = new OffscreenCanvas(Math.max(1, Math.round(viewport.width)), Math.max(1, Math.round(viewport.height)));
+    const context = canvas.getContext("2d", { alpha: false, willReadFrequently: true })!;
+    context.fillStyle = "#fff";
+    context.fillRect(0, 0, canvas.width, canvas.height);
+    await sheet.render({ canvas: canvas as unknown as HTMLCanvasElement, canvasContext: context as unknown as CanvasRenderingContext2D, viewport, annotationMode: pdfjsLib.AnnotationMode.DISABLE }).promise;
+    return { id: ask.id, serial, file: await canvas.convertToBlob({ type: "image/png" }) };
+  } finally {
+    void pdf.destroy();
+  }
+}
+
 let line: Promise<void> = Promise.resolve();
 const pieces: ArtPiece[] = [];
 
@@ -164,11 +185,11 @@ scope.addEventListener("message", (event: MessageEvent<SetPictureAsk>) => {
       job = { serial: ask.serial, document: withPlans(slim, plans) };
     });
   }
-  if (ask?.kind === "draw") {
+  if (ask?.kind === "draw" || ask?.kind === "print") {
     line = line.then(async () => {
       let answer: SetPictureAnswer;
       try {
-        answer = await draw(ask);
+        answer = await (ask.kind === "print" ? print(ask) : draw(ask));
       } catch (error) {
         answer = { id: ask.id, serial: job?.serial ?? -1, error: error instanceof Error ? error.message : String(error) };
       }

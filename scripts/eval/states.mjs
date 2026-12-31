@@ -175,6 +175,8 @@ export async function states(bench, check) {
   await Promise.all([false, true].map(async (light) => {
     const out = { all: 0, wrong: [] }, done = new Set();
     const start = Promise.all([home, chooseSettings].map(async (part) => { const w = await bench.window({ light }); await part(w, out, done); await w.shut(); }));
+    // A lane that breaks first must say what broke, not that the browser shut under this.
+    start.catch(() => {});
     const lanes = await Promise.all(LETTERS.map(async (letters) => {
       const w = await bench.window({ light });
       w.page.on("filechooser", () => {});
