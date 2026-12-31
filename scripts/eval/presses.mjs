@@ -51,6 +51,42 @@ export async function presses(bench, check) {
     return share(4, wrong);
   });
 
+  await check("presses", "Any menu, then another: one stands open, never two", async () => {
+    const w = await bench.window();
+    await w.open(); await openPanel(w.page, "Layers"); await sleep(400);
+    const { page } = w, wrong = [];
+    const at = (sel) => page.evaluate((one) => {
+      const r = [...document.querySelectorAll(one)].find((e) => e.checkVisibility())?.getBoundingClientRect();
+      if (!r) return null;
+      const x = r.x + Math.min(r.width / 2, 60), y = r.y + r.height / 2, top = document.elementFromPoint(x, y);
+      // Under the first menu nobody can press it.
+      return top?.closest("[role=menu],[role=listbox],[role=dialog],.popover") ? null : [x, y];
+    }, sel);
+    const right = ["[data-desk] [data-device-id]", "[data-desk] [data-title-block]", "[data-layers] .layer-row", "[data-sheet-tab][aria-selected=true]", "[data-app-tab]"];
+    const lists = ["[data-head-menu]", "[data-rail-file]", "[data-rail-flip]", "[data-home-profile-chip]", "[data-layer-sets]", "[data-layer-more]", "[data-sheets-menu]", "[data-split-menu]", "[aria-label='More Shapes tools']", "[aria-label='Snap settings']", "[data-zoom-readout]", "[data-view-open]"];
+    const kinds = [...right, ...lists], shut = async () => { for (let i = 0; i < 3 && (await count()).length; i += 1) { await page.keyboard.press("Escape"); await sleep(110); } };
+    const count = () => page.evaluate(() => [...document.querySelectorAll("[role=menu],[role=listbox],.popover:not([hidden]),.view-card")].filter((e) => e.checkVisibility({ opacityProperty: true, visibilityProperty: true }) && !e.parentElement.closest("[role=menu],.popover") && !e.closest("[data-left-panel-host],[data-props]")).map((e) => (e.getAttribute("aria-label") || e.className || e.innerText).slice(0, 40)));
+    // Every kind follows a right-click, and a right-click follows every kind.
+    const pairs = kinds.flatMap((one, i) => kinds.map((two, j) => [one, two, i, j])).filter(([one, two, i, j]) => one !== two && (process.env.EVERY ? i % 2 === Number(process.env.EVERY) : (i + j) % 3 === 0 && (i < right.length || j < right.length)));
+    let all = 0;
+    for (const [one, two] of pairs) {
+      await shut();
+      const from = await at(one);
+      if (!from) { wrong.push(`${one}: not there`); continue; }
+      await page.mouse.click(...from, { button: right.includes(one) ? "right" : "left" }); await sleep(150);
+      if (!(await count()).length) { all += 1; wrong.push(`${one}: no menu`); continue; }
+      const to = await at(two);
+      if (!to) continue;
+      await page.mouse.click(...to, { button: right.includes(two) ? "right" : "left" }); await sleep(230);
+      const now = await count();
+      all += 1;
+      if (now.length > 1) wrong.push(`${one}, then ${two}: ${now.join(" | ")}`);
+      if (now.length < 1 && process.env.EVERY) wrong.push(`${one}, then ${two}: the second press only shut the first`);
+    }
+    await w.close?.();
+    return share(all, wrong);
+  });
+
   await check("presses", "In the set, off and on: the rows under it glide", async () => {
     const w = await bench.window();
     await w.open();

@@ -4230,6 +4230,26 @@ watchLightMenu({
   anyPress: true,
 });
 
+// The menu button's list had no way to hear a press on a bar or a panel, so it stood open beside the next menu.
+watchLightMenu({
+  isOpen: () => state.chrome.file,
+  holds: (target) => Boolean(target.closest(".file-popover, [data-rail-file]")),
+  close: () => {
+    closeChromeMenus();
+    document.querySelectorAll(".file-popover").forEach((menu) => menu.setAttribute("hidden", ""));
+    document.querySelector("[data-rail-file]")?.setAttribute("aria-expanded", "false");
+    // Painted shut once this press is over: a paint in the middle of a press loses its click.
+    const paint = (): void => {
+      window.removeEventListener("click", paint, true);
+      window.clearTimeout(late);
+      window.setTimeout(render, 0);
+    };
+    const late = window.setTimeout(paint, 400);
+    window.addEventListener("click", paint, true);
+  },
+  anyPress: true,
+});
+
 function bindAccountMenu(layout: HTMLElement | Document, within = ""): void {
   layout.addEventListener("click", (event) => {
     const target = event.target instanceof Element ? event.target : null;
@@ -6578,6 +6598,8 @@ function bind(): void {
       if (isChromeMenu(menu)) {
         state.chrome = toggleChrome(state.chrome, menu);
         render();
+        // A press away hides it before the paint, so a quick second press would find it hidden still.
+        document.querySelectorAll(".file-popover").forEach((pop) => pop.toggleAttribute("hidden", !state.chrome.file));
       }
     });
   });

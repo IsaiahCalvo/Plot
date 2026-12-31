@@ -4,6 +4,8 @@
  *
  * - On a button, a panel or a row it closes the menu and still does its own
  *   job. An invisible cover over the window used to eat that press.
+ * - On the button of another menu, or a right-click, it closes the menu before the
+ *   other one opens: one menu stands open, never two (KAL-1016).
  * - On the bare drawing it only closes the menu, so an armed tool never draws
  *   behind it. Pan still pans, and Select still picks the mark that was pressed.
  *
@@ -26,6 +28,10 @@ export interface LightMenu {
 const menus = new Set<LightMenu>();
 const PAGE = "[data-desk]:not(.landing)";
 const ON_TOP = ".popover, .flyout, .tool-menu, .file-popover, .list-card, .dialog, [role=dialog], [role=menu], [role=listbox], button, input, textarea, select, [contenteditable=true]";
+
+/** A button that opens a menu, and the things that lie over the window: a button in one of those belongs to it. */
+const OPENS = "[aria-haspopup]:not([aria-haspopup=false]), [data-flyout], [data-toggle-chrome]";
+const FLOATS = ".popover, .flyout, .tool-menu, .file-popover, .list-card, .dialog, [role=dialog], [role=menu], [role=listbox]";
 
 /** What Select picks by a press right on it. */
 const MARK = "[data-shape-id], [data-text-shape], [data-mark-id], [data-device], .device-mark, [data-handle], [data-resize-handle]";
@@ -50,7 +56,8 @@ export function onPressAway(event: PointerEvent): void {
   const away = target ? [...menus].filter((menu) => menu.isOpen() && !menu.holds(target)) : [];
   if (!target || !away.length) return;
   const page = pressOnPage(target);
-  const shut = away.filter((menu) => page || menu.anyPress);
+  const opens = target.closest(OPENS) !== null && !target.closest(FLOATS);
+  const shut = away.filter((menu) => page || opens || menu.anyPress);
   if (page) unlessTwoFingers(event, () => shut.forEach((menu) => menu.close()));
   else shut.forEach((menu) => menu.close());
   if (!page || event.button !== 0) return;
@@ -61,4 +68,14 @@ export function onPressAway(event: PointerEvent): void {
   swallowRestOfPress();
 }
 
-if (typeof window !== "undefined") window.addEventListener("pointerdown", onPressAway, true);
+/** A right-click, a hold or the Menu key makes no press these menus hear. The key on the desk itself opened its menu already. */
+export function onMenuAsked(event: Event): void {
+  const target = event.target instanceof Element ? event.target : null;
+  if (!target || target.matches("[data-desk]")) return;
+  for (const menu of menus) if (menu.isOpen() && !menu.holds(target)) menu.close();
+}
+
+if (typeof window !== "undefined") {
+  window.addEventListener("pointerdown", onPressAway, true);
+  window.addEventListener("contextmenu", onMenuAsked, true);
+}
