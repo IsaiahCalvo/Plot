@@ -22,7 +22,7 @@ import type { Sheet } from "./sheet.ts";
 import { planToPaper, sheetViewports } from "./viewports.ts";
 import { boxCorners, linkStyleOf, NOTE_COLORS } from "./placed-marks.ts";
 import { inkPieces, lookOf, type LookedMarkup } from "./walk-mark-look.ts";
-import { walkIdsOf, walkMemory, walkNotes, type PlanSent } from "./walk-record.ts";
+import { walkIdsOf, walkMemory, walkNotes, walkSaid, type PlanSent } from "./walk-record.ts";
 import { landingsOf, type KvjobLanding } from "./kvjob-landing.ts";
 import { typicalChecklist, typicalName, type TypicalChecklist } from "./typical-checklist.ts";
 import { typicalCode, type Typical } from "./typicals.ts";
@@ -76,6 +76,8 @@ export type KvjobItem = FieldEvidence & {
   readonly landing?: KvjobLanding;
   /** What Plot took from Survey for it: a word of Survey's that is still one of these gives way to Plot's newer one. */
   readonly taken?: FieldTaken;
+  /** The walk's last words for it (walkSaid), so Survey knows them when that walk comes to it by itself. */
+  readonly walk?: { readonly from: number; readonly location?: string; readonly note?: string };
   /** Its Typical's code: the package's `typicals` has the rest. */
   readonly typicalCode?: string;
   readonly mediaIds: readonly string[];
@@ -93,7 +95,9 @@ export type KvjobPackage = {
     /** The note of the walk the job came from, as Walkthru wrote it. */
     readonly note?: string;
     /** The walks the job was made from, so Survey knows a mark it drew itself before the walk. */
-    readonly walkIds?: readonly string[]; readonly source: { readonly app: "plot"; readonly nativeId: string } };
+    readonly walkIds?: readonly string[];
+    /** When each of them was sent, the last time it came here; blank when it didn't say. */
+    readonly walkSentAt?: readonly string[]; readonly source: { readonly app: "plot"; readonly nativeId: string } };
   readonly pages: readonly KvjobPage[];
   readonly items: readonly KvjobItem[];
   /** The Typicals the items use, each with the checklist Survey gives its Category (KAL-1012). */
@@ -178,6 +182,7 @@ export function kvjobPackage(document: PlotDocument, printed: readonly { readonl
   const aliases = categoryAliases(document);
   const landingOf = landingsOf(document);
   const typicals = new Map<string, Typical>();
+  const said = walkSaid(document);
   const items: KvjobItem[] = [];
   const annotations: KvjobAnnotation[] = [];
   for (const device of document.devices) {
@@ -199,6 +204,7 @@ export function kvjobPackage(document: PlotDocument, printed: readonly { readonl
     const landing = landingOf(device);
     items.push({
       ...itemOf(document, device, sheet, page.pageId, position, category.name, block!.name, category.libraryEntryId, block!.libraryEntryId, aliases(device, category)),
+      ...said.of(deviceSuiteId(device)),
       ...(landing ? { landing } : {}),
       ...(typical ? { typicalCode: typicalCode(typical) } : {}),
     });
@@ -269,7 +275,7 @@ export function kvjobPackage(document: PlotDocument, printed: readonly { readonl
   const address = sheets.map((sheet) => text(sheet.titleBlock.address)).find(Boolean);
   return {
     format: "kalvoe.job", version: 1, sourceApp: "plot", exportedAt,
-    job: { suiteJobId: document.project.id, name: document.project.name, ...(address ? { address } : {}), ...(note ? { note } : {}), ...walkIdsOf(document), source: { app: "plot", nativeId: document.project.id } },
+    job: { suiteJobId: document.project.id, name: document.project.name, ...(address ? { address } : {}), ...(note ? { note } : {}), ...walkIdsOf(document), ...said.times, source: { app: "plot", nativeId: document.project.id } },
     pages: pages.map((page, index) => {
       const sheet = sheetOfPage.get(index);
       return isPlan(sheet) ? { ...page, plan: pagePlan(document, sheet, page, exportedDevices, thatCame) } : page;

@@ -105,6 +105,25 @@ export function surveyIdsOf(document: PlotDocument): { readonly surveyIds?: read
   return ids.length > 0 ? { surveyIds: ids } : {};
 }
 
+/**
+ * What the walks last said of each Device, for a job file, and when each walk was sent (KAL-1055). The same walk can go
+ * straight to Survey too: a word Plot had from it first, and that somebody changed since, is no news when it comes there.
+ * `from` is the walk's place in `walkIds`. A Device two walks brought has none.
+ */
+export function walkSaid(document: PlotDocument): { readonly times: { readonly walkSentAt?: readonly string[] }; readonly of: (suiteId: string) => { readonly walk?: { readonly from: number; readonly location?: string; readonly note?: string } } } {
+  const walks = (document.walks ?? []).filter((one) => one.app !== "survey" && one.id);
+  const times = walks.map((one) => one.sentAt ?? "");
+  return {
+    times: times.some(Boolean) ? { walkSentAt: times } : {},
+    of: (suiteId) => {
+      const [from, ...others] = walks.flatMap((one, index) => (one.devices[suiteId]?.page && times[index] ? [index] : []));
+      if (from === undefined || others.length) return {};
+      const { location, note } = walks[from]!.devices[suiteId]!;
+      return { walk: { from, ...(location ? { location } : {}), ...(note ? { note } : {}) } };
+    },
+  };
+}
+
 /** Keep what a walk sent: over its last record, taking nothing off it. */
 export function withWalk(walks: readonly WalkRecord[] | undefined, next: WalkRecord): readonly WalkRecord[] {
   const list = walks ?? [];
@@ -118,6 +137,18 @@ export function walkNotes(document: PlotDocument): string {
   return [...new Set((document.walks ?? []).map((one) => one.note?.trim() ?? "").filter(Boolean))].join("\n\n");
 }
 
+/** A walk's word can come by way of Survey first. Once it is taken here, it is what the walk last said (KAL-1055). */
+function withWordsBySurvey(document: PlotDocument, devices: Map<string, WalkSent>): Map<string, WalkSent> {
+  for (const device of document.devices) {
+    const sent = device.fieldTaken && devices.get(deviceSuiteId(device));
+    if (!sent) continue;
+    const later = (one: NonNullable<Device["fieldTaken"]>["notes"]) => (one?.walk && Date.parse(one.walk.at) > Date.parse(document.walks?.find((walk) => walk.id === one.walk!.id)?.sentAt ?? "") ? one.walk.said : undefined);
+    const location = later(device.fieldTaken!.location), note = later(device.fieldTaken!.notes);
+    if (location ?? note) devices.set(deviceSuiteId(device), { ...sent, ...(location ? { location } : {}), ...(note ? { note } : {}) });
+  }
+  return devices;
+}
+
 /** What this job knows of a walk. Ids are the suite's own, so what another record says of one holds for this walk too. */
 export function walkMemory(document: PlotDocument, id: string): { readonly record: WalkRecord | undefined; readonly pages: ReadonlyMap<string, string>; readonly places: ReadonlyMap<string, PagePlace>; readonly devices: ReadonlyMap<string, WalkSent>; readonly closets: ReadonlyMap<string, string>; readonly marks: ReadonlyMap<string, MarkSent>; readonly plans: ReadonlyMap<string, PlanSent>; readonly fromSurvey: ReadonlyMap<string, string> } {
   const walks = document.walks ?? [];
@@ -127,7 +158,7 @@ export function walkMemory(document: PlotDocument, id: string): { readonly recor
     record,
     pages: new Map(ordered.flatMap((one) => Object.entries(one.pages))),
     places: new Map(ordered.flatMap((one) => Object.entries(one.places ?? {}))),
-    devices: new Map(ordered.flatMap((one) => Object.entries(one.devices))),
+    devices: withWordsBySurvey(document, new Map(ordered.flatMap((one) => Object.entries(one.devices)))),
     closets: new Map(ordered.flatMap((one) => Object.entries(one.closets ?? {}))),
     marks: new Map(ordered.flatMap((one) => Object.entries(one.marks ?? {}))),
     plans: new Map(ordered.flatMap((one) => Object.entries(one.plans ?? {}))),

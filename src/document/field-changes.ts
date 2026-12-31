@@ -65,6 +65,7 @@ type InItem = IncomingFieldEvidence & { /** One of several Devices with its shar
   /** When each word was last taken here, as far as the job in Survey knew. An older Survey leaves it out. */ readonly takenSeen?: { readonly [K in keyof FieldTaken]?: string };
   /** Media the field took off it. */ readonly mediaOff?: readonly string[];
   /** What the field changed, told, and then put back, all since the last job came to it. */ readonly undone?: readonly string[];
+  /** Words a walk brought straight to Survey: that walk's id and time. */ readonly walkSaid?: { readonly [K in "location" | "note"]?: { readonly said?: string; readonly id?: string; readonly at?: string } };
   /** The field deleted it, told, and has it again. */ readonly back?: boolean };
 export type FieldPackage = { readonly format?: string; readonly sourceApp?: string; /** When the file was made. */ readonly exportedAt?: string; readonly pages?: readonly InPage[]; readonly items?: readonly InItem[]; readonly annotations?: readonly unknown[];
   readonly job?: { readonly suiteJobId?: string; readonly name?: string; readonly source?: { readonly app?: string } };
@@ -543,7 +544,7 @@ export function fieldSuggestions(
   // A walk tells all it holds each time. What it says as it did last time is no news: the job may differ because the
   // designer or a field crew changed it since.
   const walkSent: ReadonlyMap<string, WalkSent> = pkg.sourceApp === "walkthru" ? walkMemory(document, clean(pkg.job?.suiteJobId)).devices : new Map();
-  for (const item of pkg.items ?? []) {
+  for (let item of pkg.items ?? []) {
     const page = pages.get(clean(item.pageId));
     const where = page ? onSheet(sheets, page, pkg.sourceApp, turns) : undefined;
     const sheet = where?.sheet;
@@ -647,6 +648,7 @@ export function fieldSuggestions(
       }
     }
     if (!device) continue;
+    if (item.walkSaid) item = withoutWalkWords(document, item, device);
     if (backs.delete(device.id) && device.placement.kind === "placed") {
       const { sheetId, xIn, yIn } = device.placement;
       push({
@@ -1158,7 +1160,12 @@ export function sameSuggestions(picked: readonly FieldSuggestion[], now: readonl
 function takenFrom(item: InItem, at: string, keys: readonly (keyof FieldTaken)[]): { taken?: FieldTaken } {
   if (!at) return {};
   const said = { tag: clean(item.tag), location: clean(item.location), wing: clean(item.wing), notes: evidenceNotes(item.notes), description: clean(item.description) };
-  const words = keys.flatMap((key) => (key === "spot" ? [] : [[key, { said: said[key], at }] as const]));
+  const byWalk = { location: item.walkSaid?.location, notes: item.walkSaid?.note } as Partial<Record<keyof typeof said, NonNullable<InItem["walkSaid"]>["note"]>>;
+  const words = keys.flatMap((key) => {
+    if (key === "spot") return [];
+    const walk = byWalk[key];
+    return [[key, { said: said[key], at, ...(walk?.id && walk.at && walk.said ? { walk: { id: walk.id, at: walk.at, said: walk.said } } : {}) }] as const];
+  });
   const spot = keys.includes("spot") && isFraction(item.position) ? { spot: { x: item.position.x, y: item.position.y, at } } : {};
   return { taken: { ...Object.fromEntries(words), ...spot } };
 }
@@ -1213,6 +1220,31 @@ function evidenceSince(item: InItem, device: Device): InItem {
     ...(description !== undefined && isNews(item, device, "description") ? { description } : {}),
     ...(item.was && notes && "said" in notes ? { was: { ...item.was, notes: noteBefore(item.was, notes.said, clean(itemText(device).notes), evidenceNotes(item.notes)) } } : {}),
   };
+}
+
+/**
+ * The field's item without what is only the walk's own word (KAL-1055). The walk can go straight to Survey as well as
+ * come here. Once it came here that late or later, its word is known, and this job may have a newer one. When Survey
+ * has the newer one, it takes the place of the walk's last one here.
+ */
+function withoutWalkWords(document: PlotDocument, item: InItem, device: Device): InItem {
+  const { location, note } = item.walkSaid ?? {};
+  const came = (one: typeof note) => document.walks?.find((walk) => walk.id === one?.id && one?.id && walk.sentAt);
+  const says = (one: typeof note, key: "location" | "note") => clean(came(one)?.devices[clean(item.suiteId)]?.[key]);
+  // A walk with nothing new in it isn't written down again, so the same word counts whatever its time.
+  const known = (one: typeof note, key: "location" | "note") => Date.parse(came(one)?.sentAt ?? "") >= Date.parse(one?.at ?? "") || (Boolean(one?.said) && says(one, key) === one?.said);
+  let out = item;
+  if (location && known(location, "location") && clean(item.location) === location.said) {
+    const { location: _known, ...rest } = out;
+    out = rest;
+  }
+  // The crew's own note, written over the walk's, stands in for the walk's here too.
+  if (note?.said && out.was) {
+    const now = clean(itemText(device).notes);
+    if (known(note, "note")) out = { ...out, was: { ...out.was, notes: note.said } };
+    else if (now && now === says(note, "note")) out = { ...out, was: { ...out.was, notes: now } };
+  }
+  return out;
 }
 
 /** The desk actions that accept these suggestions, as one undo step. */

@@ -546,7 +546,15 @@ export async function planWalkImport(document: PlotDocument, sent: WalkFile, pic
   const sentNow: ResentItem[] = keeps ? (walk.pkg.items ?? []).map((item) => ({ suiteId: distinctWalkSuiteId(clean(item.suiteId), item, used), item, page: keyOfPage.get(clean(item.pageId)) })).filter((one) => one.suiteId) : [];
   if (scaled.length) notes.push(`Plot read the scale printed on ${scaled.length === 1 ? "a plan" : "each of these plans"}: ${scaled.join(", ")}. Measure one known length to check it.`);
   if (older) notes.push(`This file is older than the last one this job took from ${startedInSurvey ? "Survey" : "the walk"}.`);
-  const onDevices = resentChanges({ document: draft, pkg: walk.pkg as Parameters<typeof resentChanges>[0]["pkg"], items: sentNow, turns, sent: memory.devices, ticks, older });
+  // Where a device was last put is read by the turn of that page, also when the walk took everything off it, or took it out.
+  const turnOfPage = new Map([...keyOfPage].map(([id, key]) => [key, turns.get(id) ?? 0]));
+  for (const { suiteId } of sentNow) {
+    const key = memory.devices.get(suiteId)?.page;
+    if (!key || turnOfPage.has(key)) continue;
+    const sheet = allSheets(draft).find((one) => one.suitePage === key);
+    turnOfPage.set(key, (sheet && await placedTurn(sheet)) ?? 0);
+  }
+  const onDevices = resentChanges({ document: draft, pkg: walk.pkg as Parameters<typeof resentChanges>[0]["pkg"], items: sentNow, turns, turnOfPage, sent: memory.devices, ticks, older });
   notes.push(...onDevices.notes);
   // A Category that only got a new name in the walk: its new devices start on the Block its others have here.
   const remembered = { ...options.remembered, ...Object.fromEntries([...onDevices.renamed].map(([name, { blockId }]) => [name, blockId])) };
