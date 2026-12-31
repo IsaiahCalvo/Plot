@@ -19,6 +19,7 @@ import { saveState } from "./contracts.ts";
 import { placeWords } from "./desktop-words.ts";
 import { renderSaveStateHtml, saveDetailsShown, setSaveDetailsOpen } from "./title-bar.ts";
 import { jobLock } from "./job-lock.ts";
+import { JOBS_CHANGED, onTabNews, tellTabs, type TabNews } from "./tab-news.ts";
 import type { ProjectAccess } from "../suite/suite-jobs.ts";
 import { losesWorkOnClose } from "./keeps-nothing.ts";
 import { bannerKind, hideBanner, pulseBanner, showBanner, showLockNote } from "./save-banner.ts";
@@ -43,6 +44,8 @@ type Deps = {
   refreshPlots?(): Promise<void>;
   /** This tab now edits a different file (a copy he saved, a rename). */
   adopt(path: string): void;
+  /** Another tab renamed the job's file, or one in this tab's strip: the same job, under its new name. */
+  moved?(from: string, to: string, name: string): void;
   current(): { document: PlotDocument; path: string; jobFolder: string } | null;
   toast(message: string, kind?: "ok" | "error"): void;
   /** This person may look at the shared job, not change it (their role in its Project). */
@@ -248,7 +251,7 @@ function conflict(code: string, why: string): null {
     showBanner({
       kind: "conflict",
       tone: "error",
-      text: `${name} is no longer in the job folder. Someone moved, renamed or deleted it outside Plot. Your changes here are not saved yet.`,
+      text: `${name} is no longer in the job folder. Someone moved, renamed or deleted it outside this tab. Your changes here are not saved yet.`,
       actions: [
         { label: "Save it back here", primary: true, run: () => void saveAsCopy(true) },
         { label: "Save mine as a copy", run: () => void saveAsCopy() },
@@ -309,6 +312,7 @@ export async function guardedSave(input: SaveInput, rebased = 0): Promise<SaveRe
   }
   saved(reply.body);
   base = input.document;
+  tellTabs({ path: String(reply.body.path) });
   // His typed edits in the job's Excel stay until he applies them: the desk says so once a session (bughunt 8).
   const notice = reply.body.patchingExcelKept === true && !excelKeptTold ? EXCEL_KEPT_WORDS : undefined;
   if (notice) excelKeptTold = true;
@@ -342,6 +346,7 @@ export async function guardedRename(input: { path: string; name: string; documen
     moveMarks(input.path, path);
   }
   opened(path, String(reply.body.revision), (reply.body.document as PlotDocument | undefined) ?? null);
+  tellTabs(path === input.path ? { path } : { path: input.path, to: path, name: input.name });
   const notice = reply.body.patchingExcelKept === true && !excelKeptTold ? EXCEL_KEPT_WORDS : undefined;
   if (notice) excelKeptTold = true;
   return { path, revision: String(reply.body.revision), document: reply.body.document as PlotDocument, excelKept: reply.body.patchingExcelKept === true, ...(notice ? { notice } : {}) };
@@ -610,15 +615,63 @@ export async function followTheirs(path: string, rev: string): Promise<void> {
   await followOutsideEdits();
 }
 
-async function followOutsideEdits(): Promise<void> {
+/** Nothing of his waits here, so the file's newest save can come on screen. A tab that only looks never has any. */
+const canFollow = (): boolean => mode === "readonly" || (mode === "editor" && saveState.get() === "saved" && pendingWrites === 0 && !typingNotSaved());
+
+/** Another tab renamed a job. The one open here stays open under its new name, and takes the new name in. */
+async function followMove(news: TabNews): Promise<void> {
+  const { path: from, to, name } = news;
+  if (!to) return;
+  const mine = from === openPath;
+  if (mine) await jobThere(to);
+  if (mine && openPath !== from) return;
+  deps?.moved?.(from, to, name ?? fileNameOf(to).replace(/\.plt$/i, ""));
+  if (!mine) return;
+  openPath = to;
+  if (mode === "readonly") {
+    await followOutsideEdits();
+    // The tab that edits asks for the lock on the new name first; this one goes on looking.
+    await new Promise((done) => window.setTimeout(done, 800));
+    if (openPath !== to || mode !== "readonly") return;
+    claimFor(to);
+    await claiming;
+    if (openPath !== to || !jobLock.holding(to)) return;
+    jobLock.release();
+    showReadOnly(OTHER_TAB_CLOSED);
+    return;
+  }
+  const unsaved = mode === "conflict";
+  mode = "editor";
+  hideBanner();
+  claimFor(to);
+  await claiming;
+  if (openPath !== to) return;
+  if (unsaved) {
+    saveState.set("unsaved");
+    deps?.retry();
+  } else {
+    await followOutsideEdits("Renamed in another tab");
+  }
+}
+
+const OTHER_TAB_CLOSED = "The other tab closed this job. Take over editing to change it here.";
+
+/** On the site another tab's file is here a moment after it said so. */
+async function jobThere(path: string): Promise<void> {
+  for (let i = 0; i < 20 && !(await headOf(path).catch(() => null))?.revision; i += 1) await new Promise((done) => window.setTimeout(done, 150));
+}
+
+const headOf = (path: string): Promise<{ revision: string | null; label: string | null } | null> =>
+  fetch(`/api/agent/revision?path=${encodeURIComponent(path)}`).then((r) => (r.ok ? (r.json() as Promise<{ revision: string | null; label: string | null }>) : null));
+
+async function followOutsideEdits(said: string | null = null): Promise<void> {
   if (theirSave && theirSave.path !== openPath) theirSave = null;
-  if (following || !deps?.follow || !openPath || mode !== "editor" || document.hidden) return;
-  if (saveState.get() !== "saved" || pendingWrites > 0 || typingNotSaved()) return;
+  if (following || !deps?.follow || !openPath || document.hidden || !canFollow()) return;
   following = true;
   try {
     const path = openPath;
     const known = theirSave && { revision: theirSave.revision as string | null, label: "Save from another computer" as string | null };
-    const head = known ?? await fetch(`/api/agent/revision?path=${encodeURIComponent(path)}`).then((r) => (r.ok ? (r.json() as Promise<{ revision: string | null; label: string | null }>) : null));
+    const head = known ?? await headOf(path);
     if (!head?.revision || head.revision === revision) {
       if (known) theirSave = null;
       return;
@@ -626,19 +679,20 @@ async function followOutsideEdits(): Promise<void> {
     const opened = await post("/api/plots/open", { path });
     if (opened.status !== 200 || typeof opened.body.revision !== "string") return;
     // He may have started an edit while the file was read: his edit wins, the save check asks.
-    if (path !== openPath || mode !== "editor" || saveState.get() !== "saved" || pendingWrites > 0 || typingNotSaved()) return;
+    if (path !== openPath || !canFollow()) return;
     revision = opened.body.revision;
-    const label = head.label ?? "Changed outside this tab";
+    const label = said ?? head.label ?? "Changed outside this tab";
     const theirs = parsePlotValue(opened.body.document);
     // What this tab holds without having written it (plans measured as the job opened, the view it
     // opened to) stays on top of the outside edit, so a plan does not turn pale when a command lands.
     const mine = deps.current()?.document;
     const kept = base && mine ? mergeOutsideEdit(base, mine, theirs) : null;
-    const quiet = base !== null && onlyShareMoved(base, theirs);
+    // A tab that only looks shows each save as it comes: its banner already says the job is being worked on elsewhere.
+    const quiet = mode === "readonly" || (base !== null && onlyShareMoved(base, theirs));
     base = theirs;
     deps.follow(kept ?? theirs, label);
     // "Updated …" would be a quiet routine toast; an edit he did not make here must show.
-    if (!quiet) deps.toast(known ? "This document changed on another computer. You see its newest save now." : `Outside edit: ${label}`);
+    if (!quiet) deps.toast(known ? "This document changed on another computer. You see its newest save now." : said ?? `Outside edit: ${label}`);
     if (known) theirSave = null;
   } catch {
     // The server is away; the next save says so.
@@ -689,6 +743,11 @@ export function configureSaveGuard(next: Deps): void {
   // Back on this tab after a spell in another window: look at once, not at the next tick.
   document.addEventListener("visibilitychange", () => { if (!document.hidden) void followOutsideEdits(); });
   window.addEventListener("focus", () => void followOutsideEdits());
+  window.addEventListener(JOBS_CHANGED, () => void followOutsideEdits());
+  onTabNews((news) => {
+    if (news.to) void followMove(news);
+    window.dispatchEvent(new Event(JOBS_CHANGED));
+  });
   saveState.onChange(paintSaveState);
   document.addEventListener("focusin", (event) => {
     if (event.target instanceof HTMLElement) atFocus.set(event.target, typedText(event.target));
@@ -699,7 +758,7 @@ export function configureSaveGuard(next: Deps): void {
     showReadOnly("You took over this job in another tab. This tab is now read-only.");
   });
   jobLock.onFree(() => {
-    if (mode === "readonly") showReadOnly("The other tab closed this job. Take over editing to change it here.");
+    if (mode === "readonly") showReadOnly(OTHER_TAB_CLOSED);
   });
   // Closing or reloading while anything is not on disk asks first.
   window.addEventListener("beforeunload", (event) => {

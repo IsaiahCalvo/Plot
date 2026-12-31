@@ -1,4 +1,5 @@
 import Papa from "papaparse";
+import { onlyWhatShows } from "./unseen-signs.ts";
 
 /**
  * Tab- and comma-separated text, read and written by Papa Parse (MIT): Excel's
@@ -46,7 +47,7 @@ function partedBySemicolons(text: string): boolean {
  */
 export function parseDelimited(text: string, delimiter: Delimiter = "auto"): string[][] {
   const bare = text.charCodeAt(0) === BYTE_ORDER_MARK ? text.slice(1) : text;
-  const lines = bare.replace(/\r\n?/g, "\n");
+  const lines = onlyWhatShows(bare.replace(/\r\n?/g, "\n"), " ");
   const asks = delimiter === "auto" || delimiter === "csv";
   const told = asks ? TOLD.exec(lines) : null;
   const clean = told ? lines.slice(told[0].length) : lines;

@@ -2,6 +2,7 @@ import { safeUnzip } from "./safe-unzip.ts";
 import { strToU8, zipSync } from "fflate";
 import type { CellObject, WorkBook, WorkSheet } from "xlsx";
 import { parseDelimited, tableText } from "./delimited.ts";
+import { onlyWhatShows } from "./unseen-signs.ts";
 import { headingKey } from "./tables/old-headings.ts";
 
 function xmlEscape(value: string): string {
@@ -271,7 +272,7 @@ function cellText(cell: CellObject | undefined): string {
     return "";
   }
   if (cell.t === "s") {
-    return String(cell.v ?? "");
+    return onlyWhatShows(String(cell.v ?? ""));
   }
   if (cell.t === "b") {
     return cell.v ? "TRUE" : "FALSE";
