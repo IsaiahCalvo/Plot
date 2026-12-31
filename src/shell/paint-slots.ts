@@ -1,3 +1,4 @@
+import { capturePanelRows } from "./props-rows.ts";
 import { inDeskScope } from "./bind-scope.ts";
 import { screenMatrix } from "../sheet/screen-matrix.ts";
 
@@ -424,6 +425,7 @@ function measureForSettle(panel: HTMLElement): (() => void) | null {
   if (typeof panel.animate !== "function" || window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) return null;
   const height = panel.getBoundingClientRect().height;
   const rows = captureRowMoves(panel);
+  const panelRows = capturePanelRows(panel, SETTLE_ROWS, () => ({ ms: settleMs(), easing: settleEase() }));
   return () => {
     // Read on the next frame, before it is drawn: the browser lays the page
     // out for that frame anyway, so the read costs nothing extra. Read here,
@@ -440,6 +442,7 @@ function measureForSettle(panel: HTMLElement): (() => void) | null {
         panel.animate([{ height: `${height}px`, overflow: "hidden" }, { height: `${next}px`, overflow: "hidden" }], { duration: SETTLE_MS, easing: "ease-out" });
       }
       rows?.();
+      panelRows?.();
     };
     if (typeof requestAnimationFrame === "function") requestAnimationFrame(settle);
     else settle();

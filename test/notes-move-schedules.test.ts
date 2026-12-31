@@ -13,6 +13,10 @@ vi.mock("../src/document/set-schedules/sheets.ts", async (importOriginal) => {
   return { ...real, withSetScheduleSheets: (...args: Parameters<typeof real.withSetScheduleSheets>) => { layouts.count += 1; return real.withSetScheduleSheets(...args); } };
 });
 
+const { withSetScheduleSheets } = await import("../src/document/set-schedules/sheets.ts");
+const { withWallFieldSheets } = await import("../src/document/wall-fields/sheets.ts");
+const { withRiserSheets } = await import("../src/document/riser/riser-sheets.ts");
+const { withDiagramSheets } = await import("../src/document/system-page/diagram-sheets.ts");
 const { applyAction, parsePlot } = await import("../src/document/model.ts");
 
 describe("a Notes move", () => {
@@ -27,5 +31,18 @@ describe("a Notes move", () => {
     const device = start.devices.find((one) => one.placement.kind !== "unplaced" && one.placement.sheetId === plan.id)!;
     applyAction({ document: start, action: { type: "moveDevices", sheetId: plan.id, deviceIds: [device.id], dxIn: 0.5, dyIn: 0 } });
     expect(layouts.count).toBeGreaterThan(0);
+  });
+
+  it("nor does a Layer hidden or locked, and the pages stay as a full layout has them", () => {
+    const base = parsePlot(readFileSync(new URL("../src/demo/demo-job.json", import.meta.url), "utf8"));
+    const plan = base.sections.flatMap((section) => section.sheets).find((sheet) => sheet.kind === "plan")!;
+    for (const layer of base.layers) {
+      for (const what of [{ type: "setSheetLayerHidden", hidden: true }, { type: "setSheetLayerLocked", locked: true }] as const) {
+        layouts.count = 0;
+        const now = applyAction({ document: base, action: { ...what, sheetId: plan.id, layerId: layer.id } });
+        expect(layouts.count, layer.id).toBe(0);
+        for (const lay of [withSetScheduleSheets, withWallFieldSheets, withRiserSheets, withDiagramSheets]) expect(lay(now), layer.id).toBe(now.sections);
+      }
+    }
   });
 });

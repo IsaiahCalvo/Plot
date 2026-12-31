@@ -57,13 +57,26 @@ function place(menu: HTMLElement, x: number, y: number): void {
   floatBeside(menu, { x, y }, { placement: "bottom-start", fitHeight: true });
 }
 
+/** Where a Layer stands in the job's whole list, or -1. */
+export function layerPlace(layerId: string | undefined): number {
+  return editDesk()?.document.layers.findIndex((layer) => layer.id === layerId) ?? -1;
+}
+
+/** The place of the row above or below in the list he sees, or -1 at its end. Folded Layers stand between two rows in the whole list, so one step there could show nothing. */
+function placeBeside(layerId: string, step: -1 | 1): number {
+  const row = document.querySelector<HTMLElement>(`[data-layers] .layer-row[data-layer-id="${CSS.escape(layerId)}"]`);
+  const rows = [...(row?.parentElement?.querySelectorAll<HTMLElement>(":scope > .layer-row[data-layer-id]") ?? [])];
+  return row ? layerPlace(rows[rows.indexOf(row) + step]?.dataset.layerId) : -1;
+}
+
 export function openLayerMenu(input: { layerId: string; x: number; y: number; rename: () => void; colorsOnly?: boolean }): void {
   closeMenus();
   const desk = editDesk();
   const layers = desk?.document.layers ?? [];
-  const index = layers.findIndex((layer) => layer.id === input.layerId);
-  const layer = layers[index];
+  const layer = layers.find((one) => one.id === input.layerId);
   if (!desk || !layer) return;
+  const above = placeBeside(layer.id, -1);
+  const below = placeBeside(layer.id, 1);
   const current = layerColor(layer.id, layers);
   installSwatchKeys();
   // Round swatches in one radio group (swatch-picker.ts, UI audit 20).
@@ -89,8 +102,8 @@ export function openLayerMenu(input: { layerId: string; x: number; y: number; re
       ${item("isolate", "Isolate", icon("layerOne", 14))}
       ${isolated ? item("unisolate", "Unisolate", icon("eye", 14)) : ""}
       ${vp ? item("view-hide", viewHidden ? `Show in ${layerViewName(desk.sheet, vp)}` : `Hide in ${layerViewName(desk.sheet, vp)} only`, icon(viewHidden ? "viewEye" : "viewEyeOff", 14)) : ""}
-      ${item("up", "Move up", icon("arrowUp", 14), index === 0)}
-      ${item("down", "Move down", icon("arrowDown", 14), index === layers.length - 1)}
+      ${item("up", "Move up", icon("arrowUp", 14), above < 0)}
+      ${item("down", "Move down", icon("arrowDown", 14), below < 0)}
       <div class="menu-rule" role="separator"></div>
       ${item("merge", isBuiltinLayer(layer.id) ? "Merge into… (Plot's own Layer)" : "Merge into…", icon("layersPair", 14), isBuiltinLayer(layer.id) || layers.length < 2)}
       ${item("delete", isBuiltinLayer(layer.id) ? "Delete (Plot's own Layer)" : "Delete…", icon("trash", 14), isBuiltinLayer(layer.id))}`;
@@ -143,8 +156,8 @@ export function openLayerMenu(input: { layerId: string; x: number; y: number; re
     if (what === "unisolate") unisolateLayers();
     if (what === "view-hide" && vp) setViewLayers(vp, [layer.id], !viewHidden, viewHidden ? `${layer.name} will show in ${layerViewName(desk.sheet, vp)} again` : `${layer.name} hidden in ${layerViewName(desk.sheet, vp)} only`);
     if (what === "select") editHost.peek()?.run({ type: "selectItems", sheetId: desk.sheet.id, items: onIt }, `Picked ${onIt.length} on ${layer.name}. Delete removes them.`);
-    if (what === "up") runLayer({ type: "moveLayer", layerId: layer.id, toIndex: index - 1 }, "Layer moved up");
-    if (what === "down") runLayer({ type: "moveLayer", layerId: layer.id, toIndex: index + 1 }, "Layer moved down");
+    if (what === "up") runLayer({ type: "moveLayer", layerId: layer.id, toIndex: above }, "Layer moved up");
+    if (what === "down") runLayer({ type: "moveLayer", layerId: layer.id, toIndex: below }, "Layer moved down");
     if (what === "merge") openMergeLayer(layer.id);
     if (what === "delete") openDeleteLayer(layer.id);
   });

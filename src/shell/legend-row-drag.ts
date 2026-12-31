@@ -1,5 +1,5 @@
 import { panelAction, ppKit } from "./selection-panel.ts";
-import { GLIDE, GLIDE_MS as SLIDE_MS, clearGlide, landingStart, openGap, readyGlide, type Slot } from "./drag-glide.ts";
+import { GLIDE, GLIDE_MS as SLIDE_MS, clearGlide, landingStart, openGap, readyGlide, translate, type Slot } from "./drag-glide.ts";
 
 const canEdit = (): boolean => ppKit.canEdit();
 
@@ -33,6 +33,8 @@ type Kind = {
   readonly skip?: string;
   /** Whether the list may change now; the panel's own edit check when left out. */
   readonly canEdit?: () => boolean;
+  /** Something that stands among the rows and is not one (the Layers pane's fold), and how many rows come before it in a given order. */
+  readonly bar?: { readonly pick: string; readonly after: (rows: readonly HTMLElement[]) => number };
 };
 
 const KINDS: Kind[] = [
@@ -81,8 +83,10 @@ type Drag = {
   /** How far the lifted row may go, as Survey's getDragClampBounds: its top on the first slot's, its foot on the last's. */
   readonly minY: number;
   readonly maxY: number;
-  /** What the others shift by to make room: the lifted row and one gap. */
-  readonly room: number;
+  /** The room between two rows. */
+  readonly gap: number;
+  /** The kind's bar: its parts, how many rows stand before it, and the room it takes. */
+  readonly bar: { readonly parts: readonly HTMLElement[]; readonly after: number; readonly room: number } | null;
   readonly pointerId: number;
   /** The box that scrolls the list, and where it stood at the press: a scroll moves the row with the pointer. */
   readonly scroller: HTMLElement | null;
@@ -99,13 +103,39 @@ function moveTo(blockId: string, to: number): void {
   panelAction.peek()?.({ type: "editFront", edit: { field: "legendOrder", blockId, to } }, "Row moved on the Legend");
 }
 
-function place(d: Drag): void {
-  openGap(d.rows, d.from, d.to, d.room, "y");
+/** With a bar among the rows: how far each row, and the bar, goes once the lifted row is in slot `to`. */
+function shifts(d: Drag, bars: NonNullable<Drag["bar"]>, to: number): { rows: number[]; bar: number } {
+  const order = d.rows.map((_, index) => index);
+  order.splice(to, 0, ...order.splice(d.from, 1));
+  const after = d.kind.bar!.after(order.map((index) => d.rows[index]!));
+  const rows: number[] = [];
+  let at = d.slots[0]!.start - (bars.after === 0 ? bars.room : 0);
+  const from = at + d.slots.slice(0, bars.after).reduce((sum, slot) => sum + slot.size + d.gap, 0);
+  let bar = 0;
+  order.forEach((index, place) => {
+    if (place === after) {
+      bar = at - from;
+      at += bars.room;
+    }
+    rows[index] = at - d.slots[index]!.start;
+    at += d.slots[index]!.size + d.gap;
+  });
+  if (after === order.length) bar = at - from;
+  return { rows, bar };
 }
 
-/** Where the lifted row's top lands in slot `to`, from its own top: the slot's top going up, its foot going down. */
+function place(d: Drag): void {
+  if (!d.bar) return openGap(d.rows, d.from, d.to, d.slots[d.from]!.size + d.gap, "y");
+  const to = shifts(d, d.bar, d.to);
+  d.rows.forEach((row, index) => {
+    if (index !== d.from) row.style.transform = translate("y", to.rows[index]!);
+  });
+  for (const part of d.bar.parts) part.style.transform = translate("y", to.bar);
+}
+
+/** Where the lifted row's top lands in slot `to`, from its own top. */
 function landing(d: Drag, to: number): number {
-  return landingStart(d.slots, d.from, to) - d.slots[d.from]!.start;
+  return d.bar ? shifts(d, d.bar, to).rows[d.from]! : landingStart(d.slots, d.from, to) - d.slots[d.from]!.start;
 }
 
 /** The slot the lifted row's middle is over, held at a line until the pointer is a few px past it. */
@@ -125,7 +155,7 @@ function slotAt(d: Drag, dy: number): number {
 
 function lift(d: Drag): void {
   d.lifted = true;
-  readyGlide(d.rows, d.row);
+  readyGlide([...d.rows, ...(d.bar?.parts ?? [])], d.row);
   // The lifted row is solid: one fill, a shadow, 6px corners (states.css). No see-through copy.
   d.row.classList.add("is-lifted");
 }
@@ -241,7 +271,7 @@ function settle(d: Drag, drop: boolean): void {
   d.row.style.transform = `translateY(${landing(d, to)}px)`;
   const done = (): void => {
     const clear = (): void => {
-      clearGlide(d.rows);
+      clearGlide([...d.rows, ...(d.bar?.parts ?? [])]);
       for (const row of d.rows) row.classList.remove("is-lifted");
     };
     if (!keep) return clear();
@@ -275,7 +305,13 @@ function onDown(event: PointerEvent): void {
   const self = slots[from]!;
   const first = slots[0]!;
   const last = slots[slots.length - 1]!;
-  const gap = Math.max(0, slots[1]!.start - (first.start + first.size));
+  const parts = hit.kind.bar ? [...list.querySelectorAll<HTMLElement>(`:scope > :is(${hit.kind.bar.pick})`)] : [];
+  const after = parts[0] ? rows.filter((item) => item.compareDocumentPosition(parts[0]!) & Node.DOCUMENT_POSITION_FOLLOWING).length : 0;
+  // Two rows with no bar between them say the room between rows.
+  const pair = parts[0] && after === 1 && slots.length > 2 ? 1 : 0;
+  const gap = Math.max(0, slots[pair + 1]!.start - (slots[pair]!.start + slots[pair]!.size));
+  const stands = parts.map((part) => part.getBoundingClientRect()).filter((box) => box.height > 0);
+  const bar = stands[0] ? { parts, after, room: stands.at(-1)!.bottom - stands[0].top + gap } : null;
   const scroller = scrollBox(list);
   drag = {
     kind: hit.kind,
@@ -287,7 +323,8 @@ function onDown(event: PointerEvent): void {
     startY: event.clientY,
     minY: first.start - self.start,
     maxY: last.start + last.size - self.size - self.start,
-    room: self.size + gap,
+    gap,
+    bar,
     pointerId: event.pointerId,
     scroller,
     scrollTop0: scroller?.scrollTop ?? 0,
