@@ -36,6 +36,8 @@ export type ColorPick = {
   readonly findAnchor?: () => HTMLElement | null;
   /** AutoCAD's ByLayer as the first choice: the outline takes its Layer's color (layer-style.ts). */
   readonly byLayer?: { readonly on: boolean; readonly color: string; readonly pick: () => string | void };
+  /** The Fill side keeps the By layer row, dimmed, so the card holds its height from tab to tab (KAL-1076). */
+  readonly byLayerOff?: boolean;
   /** Both sides of the annotation: `pick` opens the other one in this one's place. */
   readonly tabs?: { readonly on: "fill" | "border"; readonly pick: (side: "fill" | "border") => void };
   /** The grid's first square on the Fill side: no fill at all. */
@@ -97,9 +99,10 @@ function groupHtml(label: string, swatches: readonly Swatch[], current: string |
 /** The picker element defines itself on import; loaded on the first open, so Node tests never touch HTMLElement. */
 let pickerLoaded: Promise<unknown> | null = null;
 
-function byLayerHtml(by: ColorPick["byLayer"]): string {
-  if (!by) return "";
-  return `<button type="button" class="cp-bylayer" data-cp-bylayer aria-pressed="${by.on}"><i class="cp-bylayer-chip" style="--swatch:${by.color}" aria-hidden="true"></i><span>By layer</span></button>`;
+function byLayerHtml(by: ColorPick["byLayer"], off = false): string {
+  if (!by && !off) return "";
+  const attrs = by ? `data-cp-bylayer aria-pressed="${by.on}"` : "disabled";
+  return `<button type="button" class="cp-bylayer" ${attrs}><i class="cp-bylayer-chip" style="--swatch:${by?.color ?? "currentcolor"}" aria-hidden="true"></i><span>By layer</span></button>`;
 }
 
 function tabsHtml(on: "fill" | "border"): string {
@@ -135,7 +138,7 @@ function paintRim(root: HTMLElement): void {
   if (sample) sample.dataset.rim = sampleRim(root.style.getPropertyValue("--cp-line").trim()) ?? "";
 }
 
-export function popoverHtml(pick: Pick<ColorPick, "label" | "value" | "opacity" | "byLayer" | "tabs" | "none" | "match" | "sample">, recent: readonly string[]): string {
+export function popoverHtml(pick: Pick<ColorPick, "label" | "value" | "opacity" | "byLayer" | "byLayerOff" | "tabs" | "none" | "match" | "sample">, recent: readonly string[]): string {
   const current = normalizeHex(pick.value);
   const color = current ?? "#000000";
   const alpha = pick.opacity === undefined ? null : (pick.opacity ?? 1);
@@ -144,7 +147,7 @@ export function popoverHtml(pick: Pick<ColorPick, "label" | "value" | "opacity" 
     ${pick.sample ? `<div class="cp-sample">${pick.sample.svg}</div>` : ""}
     <div class="cp-card">
     ${pick.tabs ? tabsHtml(pick.tabs.on) : ""}
-    ${byLayerHtml(pick.byLayer)}
+    ${byLayerHtml(pick.byLayer, pick.byLayerOff)}
     ${groupHtml("Colors", PRESET_COLORS, current)}
     ${recent.length ? `<div class="fs-pop-sub">Recent</div>${groupHtml("Recent colors", recent.map((value) => ({ value, label: value })), current)}` : ""}
     <div class="cp-view" data-view="${view}">

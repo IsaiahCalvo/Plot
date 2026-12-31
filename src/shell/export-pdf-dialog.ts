@@ -78,6 +78,124 @@ export function exportPdfBodyHtml(kind: ExportKind, info: Pick<ExportInfo, "numP
     <p class="xpdf-error" role="alert" data-xpdf-error hidden></p>`;
 }
 
+export type ExportChoices = {
+  /** The pages that will go out, when that is known. */
+  count(): number;
+  mode(): ExportMarkMode;
+  /** The choice in a few words, for a row that folds it away. */
+  words(): string;
+  /** The pages to print; throws the words to show when the choice can't go out. */
+  choice(): Promise<ExportChoice>;
+  /** PowerPoint's slides and the PDF say it differently. */
+  forKind(kind: ExportKind): void;
+  /** Puts the keys on the page field; false when it is not the choice. */
+  focusField(): boolean;
+};
+
+/** Which marks and which pages, wherever a PDF or PowerPoint is made: this dialog and the save windows (KAL-1076). `changed` runs after each change. */
+export function mountExportChoices(host: HTMLElement, kind: ExportKind, info: ExportInfo, { changed, enter }: { readonly changed: () => void; readonly enter?: () => void }): ExportChoices {
+  host.innerHTML = exportPdfBodyHtml(kind, info);
+  const get = <T extends HTMLElement>(selector: string): T => host.querySelector<T>(selector)!;
+  const rows = [...host.querySelectorAll<HTMLButtonElement>("[data-xpdf-pages]")];
+  const customBox = get("[data-xpdf-custom]");
+  const field = customBox.querySelector("input")!;
+  const help = get("[data-xpdf-help]");
+  let mode: ExportMarkMode = "flattened";
+  let pages: ExportPageChoice = "all";
+  let marked: readonly number[] | null = null;
+
+  const facts = () => ({ numPages: info.numPages, currentPage: info.currentPage, marked: marked ?? [] });
+  const typed = () => pages === "custom" && field.value.trim() ? parsePageList(field.value, info.numPages) : null;
+  const paint = (): void => {
+    const list = typed();
+    help.textContent = !list ? "Pages and ranges, split by commas." : "error" in list ? list.error : `${list.pages.length} page${list.pages.length === 1 ? "" : "s"}`;
+    help.classList.toggle("is-error", Boolean(list && "error" in list));
+    changed();
+  };
+  const pick = (row: HTMLButtonElement): void => {
+    pages = row.dataset.xpdfPages as ExportPageChoice;
+    for (const one of rows) {
+      const on = one === row;
+      one.classList.toggle("is-on", on);
+      one.setAttribute("aria-checked", String(on));
+      one.tabIndex = on ? 0 : -1;
+    }
+    customBox.hidden = pages !== "custom";
+    paint();
+  };
+  const forKind = (next: ExportKind): void => {
+    kind = next;
+    get("[data-xpdf-detail]").innerHTML = modeDetail(mode, kind);
+  };
+
+  host.addEventListener("click", (event) => {
+    const from = event.target instanceof Element ? event.target : null;
+    const seg = from?.closest<HTMLElement>("[data-xpdf-mode]");
+    if (seg) {
+      mode = seg.dataset.xpdfMode as ExportMarkMode;
+      host.querySelectorAll<HTMLElement>("[data-xpdf-mode]").forEach((one) => one.setAttribute("aria-pressed", String(one === seg)));
+      forKind(kind);
+      paint();
+    }
+    const row = from?.closest<HTMLButtonElement>("[data-xpdf-pages]");
+    if (row && !row.disabled) {
+      pick(row);
+      if (pages === "custom") field.focus();
+    }
+  });
+  // One Tab stop for the list; the arrows move the choice, as a radio list does.
+  get(".xpdf-pages").addEventListener("keydown", (event) => {
+    const step = event.key === "ArrowDown" || event.key === "ArrowRight" ? 1 : event.key === "ArrowUp" || event.key === "ArrowLeft" ? -1 : 0;
+    if (!step) return;
+    event.preventDefault();
+    const live = rows.filter((row) => !row.disabled);
+    const next = live[(live.findIndex((row) => row.dataset.xpdfPages === pages) + step + live.length) % live.length]!;
+    pick(next);
+    next.focus();
+  });
+  field.addEventListener("input", paint);
+  field.addEventListener("keydown", (event) => {
+    if (event.key !== "Enter") return;
+    event.preventDefault();
+    enter?.();
+  });
+  void info.marked.then((list) => {
+    marked = list;
+    const row = rows.find((one) => one.dataset.xpdfPages === "marked")!;
+    const count = row.querySelector<HTMLElement>("[data-xpdf-count]")!;
+    count.textContent = String(list.length);
+    count.hidden = false;
+    row.disabled = list.length === 0;
+    if (list.length === 0 && pages === "marked") pick(rows[0]!);
+    else paint();
+  }).catch(() => undefined);
+
+  return {
+    count: () => {
+      const list = typed();
+      return pages === "all" ? info.numPages : pages === "current" ? 1 : pages === "marked" ? marked?.length ?? 0 : list && "pages" in list ? list.pages.length : 0;
+    },
+    mode: () => mode,
+    words: () => {
+      const custom = field.value.trim();
+      const which = pages === "current" ? "This page" : pages === "marked" ? "Pages with marks" : pages === "custom" ? custom ? `Pages ${custom}` : "Choose pages" : "All pages";
+      return `${which}, ${mode === "plain" ? "no marks" : "marks burned in"}`;
+    },
+    choice: async () => {
+      if (pages === "marked") marked = await info.marked;
+      const scope = exportScope(pages, field.value, facts());
+      if ("error" in scope) throw new Error(scope.error);
+      return { mode, scope };
+    },
+    forKind,
+    focusField: () => {
+      if (pages !== "custom") return false;
+      field.focus({ preventScroll: true });
+      return true;
+    },
+  };
+}
+
 /** `run` makes and hands over the file; it throws the words to show when it can't. */
 export function openExportPdfDialog(input: {
   readonly kind: ExportKind;
@@ -93,54 +211,37 @@ export function openExportPdfDialog(input: {
     message: input.fileName,
     width: 560,
     className: "xpdf",
-    bodyHtml: exportPdfBodyHtml(kind, info),
+    bodyHtml: " ",
     footerHtml: `<span class="xpdf-summary" role="status" data-xpdf-summary></span><button type="button" class="home-dialog-btn" data-xpdf-cancel>Cancel</button><button type="button" class="home-dialog-btn is-primary" data-xpdf-go autofocus>${icon(kind === "print" ? "print" : "fileDown", 14)}<span>${words.go}</span></button>`,
   });
   const { card } = dialog;
   card.querySelector(".home-dialog-head")!.insertAdjacentHTML("afterbegin", `<span class="xpdf-head-icon" aria-hidden="true">${icon(words.icon, 18)}</span>`);
   const get = <T extends HTMLElement>(selector: string): T => card.querySelector<T>(selector)!;
-  const rows = [...card.querySelectorAll<HTMLButtonElement>("[data-xpdf-pages]")];
-  const customBox = get("[data-xpdf-custom]");
-  const field = customBox.querySelector("input")!;
-  const help = get("[data-xpdf-help]");
-  const wrong = get("[data-xpdf-error]");
   const summary = get("[data-xpdf-summary]");
   const cancel = get<HTMLButtonElement>("[data-xpdf-cancel]");
   const go = get<HTMLButtonElement>("[data-xpdf-go]");
-  let mode: ExportMarkMode = "flattened";
-  let pages: ExportPageChoice = "all";
-  let marked: readonly number[] | null = null;
   let busy = false;
 
-  const facts = () => ({ numPages: info.numPages, currentPage: info.currentPage, marked: marked ?? [] });
-  const paint = (): void => {
-    const list = pages === "custom" && field.value.trim() ? parsePageList(field.value, info.numPages) : null;
-    help.textContent = !list ? "Pages and ranges, split by commas." : "error" in list ? list.error : `${list.pages.length} page${list.pages.length === 1 ? "" : "s"}`;
-    help.classList.toggle("is-error", Boolean(list && "error" in list));
-    const count = pages === "all" ? info.numPages : pages === "current" ? 1 : pages === "marked" ? marked?.length ?? 0 : list && "pages" in list ? list.pages.length : 0;
-    if (!busy) summary.textContent = exportSummary(count, mode);
-  };
   const complain = (text: string): void => {
+    const wrong = get("[data-xpdf-error]");
     wrong.textContent = text;
     wrong.hidden = !text;
   };
-  const pick = (row: HTMLButtonElement): void => {
-    pages = row.dataset.xpdfPages as ExportPageChoice;
-    for (const one of rows) {
-      const on = one === row;
-      one.classList.toggle("is-on", on);
-      one.setAttribute("aria-checked", String(on));
-      one.tabIndex = on ? 0 : -1;
-    }
-    customBox.hidden = pages !== "custom";
-    complain("");
-    paint();
+  const paint = (): void => {
+    if (!busy) summary.textContent = exportSummary(choices.count(), choices.mode());
   };
+  const choices = mountExportChoices(get(".home-dialog-body"), kind, info, {
+    changed: () => {
+      complain("");
+      paint();
+    },
+    enter: () => void start(),
+  });
   const setBusy = (on: boolean, says = ""): void => {
     busy = on;
     dialog.hold(on);
     card.setAttribute("aria-busy", String(on));
-    card.querySelector<HTMLElement>(".home-dialog-body")!.inert = on;
+    get(".home-dialog-body").inert = on;
     cancel.disabled = on;
     go.disabled = on;
     summary.innerHTML = on ? `<span class="home-spinner" aria-hidden="true"></span><span data-xpdf-says>${esc(says)}</span>` : "";
@@ -155,10 +256,7 @@ export function openExportPdfDialog(input: {
     complain("");
     setBusy(true, words.busy);
     try {
-      if (pages === "marked") marked = await info.marked;
-      const scope = exportScope(pages, field.value, facts());
-      if ("error" in scope) throw new Error(scope.error);
-      await input.run({ mode, scope }, async (text) => {
+      await input.run(await choices.choice(), async (text) => {
         const line = summary.querySelector("[data-xpdf-says]");
         if (line) line.textContent = text;
         await new Promise<void>((resolve) => setTimeout(resolve, 0));
@@ -168,56 +266,10 @@ export function openExportPdfDialog(input: {
     } catch (error) {
       setBusy(false);
       complain(error instanceof Error && error.message ? plainLoadWords(error.message) : "Export failed.");
-      (pages === "custom" ? field : go).focus({ preventScroll: true });
+      if (!choices.focusField()) go.focus({ preventScroll: true });
     }
   };
-
-  card.addEventListener("click", (event) => {
-    const from = event.target instanceof Element ? event.target : null;
-    const seg = from?.closest<HTMLElement>("[data-xpdf-mode]");
-    if (seg) {
-      mode = seg.dataset.xpdfMode as ExportMarkMode;
-      card.querySelectorAll<HTMLElement>("[data-xpdf-mode]").forEach((one) => one.setAttribute("aria-pressed", String(one === seg)));
-      get("[data-xpdf-detail]").innerHTML = modeDetail(mode, kind);
-      paint();
-    }
-    const row = from?.closest<HTMLButtonElement>("[data-xpdf-pages]");
-    if (row && !row.disabled) {
-      pick(row);
-      if (pages === "custom") field.focus();
-    }
-  });
-  // One Tab stop for the list; the arrows move the choice, as a radio list does.
-  card.querySelector(".xpdf-pages")!.addEventListener("keydown", (event) => {
-    const key = (event as KeyboardEvent).key;
-    const step = key === "ArrowDown" || key === "ArrowRight" ? 1 : key === "ArrowUp" || key === "ArrowLeft" ? -1 : 0;
-    if (!step) return;
-    event.preventDefault();
-    const live = rows.filter((row) => !row.disabled);
-    const next = live[(live.findIndex((row) => row.dataset.xpdfPages === pages) + step + live.length) % live.length]!;
-    pick(next);
-    next.focus();
-  });
-  field.addEventListener("input", () => {
-    complain("");
-    paint();
-  });
-  field.addEventListener("keydown", (event) => {
-    if (event.key !== "Enter") return;
-    event.preventDefault();
-    void start();
-  });
   cancel.addEventListener("click", () => dialog.close());
   go.addEventListener("click", () => void start());
   paint();
-  void info.marked.then((list) => {
-    marked = list;
-    const row = rows.find((one) => one.dataset.xpdfPages === "marked")!;
-    const count = row.querySelector<HTMLElement>("[data-xpdf-count]")!;
-    count.textContent = String(list.length);
-    count.hidden = false;
-    row.disabled = list.length === 0;
-    if (list.length === 0 && pages === "marked" && !busy) pick(rows[0]!);
-    paint();
-  }).catch(() => undefined);
 }
