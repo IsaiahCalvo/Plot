@@ -173,6 +173,17 @@
   flex: none;
 }
 
+/* A button that is only its icon has no words to say what it is: 14 in a row, 16 in a bar's head (tool-icon). */
+.p-btn.is-icon:not(.is-small) > .ic {
+  width: 14px;
+  height: 14px;
+}
+
+.sc-actions .p-btn.is-icon > .ic {
+  width: 16px;
+  height: 16px;
+}
+
 /* --- segmented toggle ---------------------------------------------------- */
 
 /* Survey's ButtonGroup (KAL-810): one line round the row on the panel, a

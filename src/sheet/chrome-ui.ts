@@ -116,21 +116,13 @@ export function isChromeMenu(value: string | undefined): value is ChromeMenu {
 export function renderFileMenuHtml(input: {
   open: boolean;
   projectName: string;
-  renameName: string;
-  renameError: string;
   busy: boolean;
 }): string {
   return `
     <div class="tool-menu file-menu" data-file-menu>
       <div class="popover file-popover" role="menu" ${input.open ? "" : "hidden"}>
         <p class="popover-head">${escapeAttr(input.projectName)}</p>
-        <form class="rename" id="rename-form">
-          <label class="menu-field">Rename this Project
-            <input id="rename" data-kind="file-name" maxlength="${PLOT_NAME_MAX}" value="${escapeAttr(input.renameName)}" autocomplete="off" />
-            <span class="field-error">${escapeAttr(input.renameError)}</span>
-          </label>
-          <button type="submit" class="p-btn" id="rename-save" ${input.busy ? "disabled" : ""}>Rename</button>
-        </form>
+        <button type="button" class="menu-item" role="menuitem" data-menu-rename ${input.busy ? "disabled" : ""}>${icon("pencil")}<span>Rename…</span></button>
         <button type="button" class="menu-item" role="menuitem" data-rail-window="project">${icon("projectSettings")}<span>Project settings…</span></button>
         <button type="button" class="menu-item" role="menuitem" data-save-job-template ${input.busy ? "disabled" : ""}>${icon("copy")}<span>Save as job template…</span></button>
         <div class="menu-rule"></div>

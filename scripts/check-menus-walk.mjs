@@ -71,20 +71,14 @@ await page.mouse.click(700, 500); await wait(350);
 const pickAfter = await page.evaluate(() => document.querySelectorAll(".is-picked, [aria-selected=true]").length);
 check("A press on the plan shuts the menu and picks nothing", !(await shown(".file-popover")) && pickBefore === pickAfter);
 
-// 5. Rename: a wrong name says why under the field and keeps the caret; Esc keeps the old name.
-// The field refuses "/" as it is typed (field-kinds.ts), so the wrong name is one Windows keeps for itself.
-const name = await page.evaluate(() => document.querySelector("#rename")?.value ?? "");
+// 5. Rename… shuts the menu and opens Project settings with the name picked; Esc keeps the old name.
 await page.mouse.click(22, 22); await wait(250);
-await page.fill("#rename", "CON");
-let before = await paints();
-await page.press("#rename", "Enter"); await wait(400);
-let after = await paints();
-check("A wrong name: the line under the field, the caret stays, no full repaint",
-  (await page.evaluate(() => document.activeElement?.id === "rename" && (document.querySelector(".file-popover .field-error")?.textContent ?? "") !== "" && !document.querySelector(".toast[data-kind=error]"))) && after.full === before.full,
-  `full +${after.full - before.full}`);
-await page.press("#rename", "Escape"); await wait(400);
-check("Esc puts the name back and the focus on Menu",
-  (await onMenuButton()) && (await page.evaluate(() => document.querySelector("#rename")?.value ?? "")) === name && !(await shown(".file-popover")));
+await page.click(".file-popover [data-menu-rename]"); await wait(400);
+check("Rename… opens Project settings with the name picked", !(await shown(".file-popover")) && (await page.evaluate(() => {
+  const field = document.activeElement;
+  return field?.getAttribute("data-pp-edit") === "project-name" && field.selectionEnd - field.selectionStart === field.value.length;
+})));
+await page.keyboard.press("Escape"); await wait(350);
 
 // 6. Issue: Space presses a focused checkbox; From, to stays put, greyed for the whole set.
 await page.keyboard.press("Control+p"); await wait(500);
@@ -108,9 +102,9 @@ await page.evaluate(() => {
   }).observe(document.body, { childList: true, subtree: true });
 });
 await page.mouse.click(700, 500); await wait(300);
-before = await paints();
+let before = await paints();
 await page.keyboard.press("F10"); await wait(400);
-after = await paints();
+let after = await paints();
 check("F10 repaints no more than the changed words", after.full === before.full, `full +${after.full - before.full}`);
 await page.keyboard.press("F10"); await wait(300);
 await page.waitForFunction(() => window.__toastGhost === true, null, { timeout: 12000 }).catch(() => {});

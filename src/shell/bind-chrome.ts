@@ -781,7 +781,6 @@ export function applyChromeState(root: ParentNode = document): void {
   }
   const state = chromeState();
 
-  adoptRenameForm(frame, breakpoint);
   const phone = breakpoint === "phone";
   const leftShown = phone ? state.phoneStop === "sheets" || state.phoneStop === "stencil" || state.phoneStop === "layers" : state.leftPanel !== null;
   // The left panel is about to open or shut: where the dock stands now, for its slide (holdBarsForPanelSlide).
@@ -1493,23 +1492,6 @@ function phoneDrawerHeight(frame: HTMLElement): number {
       ? frame.querySelector<HTMLElement>(`.phone-drawer[data-phone-drawer="${stop}"]`)
       : frame.querySelector<HTMLElement>(stop === "props" ? ".props-panel" : ".left-panel");
   return surface ? Math.round(surface.getBoundingClientRect().height) : 0;
-}
-
-/**
- * Renaming needs a text field, and the phone has no Menu popover to hold one.
- * The form moves into the File drawer rather than being rendered twice, so there
- * is still one `#rename` input and `main.ts` still binds it.
- */
-function adoptRenameForm(frame: HTMLElement, breakpoint: BreakpointName): void {
-  if (breakpoint !== "phone") {
-    return;
-  }
-  const slot = frame.querySelector<HTMLElement>("[data-rename-slot]");
-  const form = frame.ownerDocument.querySelector<HTMLElement>("#rename-form");
-  if (!slot || !form || form.parentElement === slot) {
-    return;
-  }
-  slot.append(form);
 }
 
 /** A control that forwards to a disabled verb has to look disabled too. */

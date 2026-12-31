@@ -76,10 +76,10 @@ export function toolSetsSectionHtml(armedTool: string): string {
   const canSave = isPaintTool(armedTool) && active.presets.length < MAX_PRESETS;
   const presets = active.presets.length
     ? `<div class="tool-presets" data-toolset-presets>${active.presets.map((p) => presetHtml(p, armedTool, isPaintTool(armedTool))).join("")}</div>`
-    : `<p class="pp-note tool-sets-empty">${isPaintTool(armedTool) ? "Nothing saved yet. Save this tool to start." : "Nothing saved yet. Pick a drawing tool, then save it here."}</p>`;
+    : `<p class="pp-note tool-sets-empty">${isPaintTool(armedTool) ? "Nothing saved yet. Save this tool with its color and line, then pick it here to draw the same way again." : "Nothing saved yet. Pick a drawing tool, then save it here with its color and line."}</p>`;
   const save = isPaintTool(armedTool)
     ? `<div class="pp-actions"><button type="button" class="pp-btn" data-toolset-save="${armedTool}" ${canSave ? "" : "disabled"}>${icon("bookmarkPlus", 14)}Save ${esc(TOOL_FACTS[armedTool].label)} to this set</button></div>`
     : "";
   const error = ui.error ? `<p class="pp-error" role="alert">${esc(ui.error)}</p>` : "";
-  return section("toolsets", "Saved tools", `<p class="pp-note">Save a drawing tool with its color and line, then pick it here to draw the same way again.</p>${nameRowHtml()}${error}${verbsHtml()}${presets}${save}`, `<span class="pp-kind">${active.presets.length}</span>`);
+  return section("toolsets", "Saved tools", `${nameRowHtml()}${error}${verbsHtml()}${presets}${save}`, `<span class="pp-kind">${active.presets.length}</span>`);
 }

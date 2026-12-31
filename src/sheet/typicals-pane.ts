@@ -198,7 +198,7 @@ export function renderTypicalsPaneHtml(document: PlotDocument, edit: boolean): s
  */
 function newRowHtml(edit: boolean): string {
   const options = TYPICAL_KINDS.map((kind) => `<option value="${kind}">${esc(TYPICAL_KIND_INFO[kind].label)}</option>`).join("");
-  return `<div class="pp-row ty-new"><span class="pp-label">New</span><div class="pp-val ty-new-val">
+  return `<div class="pp-row ty-new"><span class="pp-label">Kind</span><div class="pp-val ty-new-val">
       <span class="pp-select"><select data-ty-new-kind aria-label="Kind of the new Typical" ${edit ? "" : "disabled"}>${options}</select><svg class="pp-caret" viewBox="0 0 12 12" aria-hidden="true"><path d="m3 4.5 3 3 3-3"/></svg></span>
       <button type="button" class="p-btn" data-ty-add ${edit ? "" : "disabled"} title="Find the closest library Typical from its parts, its words or a file">${icon("plus", 14)}New…</button>
     </div></div>`;

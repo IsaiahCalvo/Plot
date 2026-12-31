@@ -71,7 +71,7 @@ describe("the Settings window", () => {
 
 describe("the File menu", () => {
   it("moved Appearance into Settings and ends with Settings…", () => {
-    const html = renderFileMenuHtml({ open: true, projectName: "Desk Job", renameName: "Desk Job", renameError: "", busy: false });
+    const html = renderFileMenuHtml({ open: true, projectName: "Desk Job", busy: false });
     expect(html).not.toContain("menu-appearance");
     expect(html).not.toContain("data-appearance=");
     expect(html).toContain('data-rail-window="settings"');

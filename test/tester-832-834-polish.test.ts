@@ -26,7 +26,7 @@ function sharedIcons(rows: { words: string; icon: string }[]): string[] {
 }
 
 describe("#832 every File menu row has its own icon", () => {
-  const html = renderFileMenuHtml({ open: true, projectName: "Job", renameName: "Job", renameError: "", busy: false });
+  const html = renderFileMenuHtml({ open: true, projectName: "Job", busy: false });
 
   it("no two rows share one", () => {
     const rows = rowIcons(html, "menu-item");

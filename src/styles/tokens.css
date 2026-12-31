@@ -223,8 +223,8 @@ html[data-theme="dark"] :is(.paper, .paper-draft, .theme-paper, [data-stencil] .
      round it and Survey's popover drop. A surface that has its line border takes --shadow-menu,
      so the line is never drawn twice (KAL-1001). */
   --shadow-float: 0 0 0 1px #ececec, 0 12px 28px #0000001f;
-  /* Survey's tooltip and toast shadow, the same in both modes (KAL-810). */
-  --shadow-tip: 0 12px 30px #00000080;
+  /* A tooltip's and a toast's drop: a menu's, soft on a light ground (KAL-1076: half black stood out as a smear). */
+  --shadow-tip: 0 12px 28px rgba(0, 0, 0, 0.12);
   /* A centred dialog card: Survey's --shadow-dialog, no ring. The card draws its own line border. */
   --shadow-dialog: 0 24px 60px rgba(0, 0, 0, 0.16);
   --shadow-popover: var(--shadow-float);
