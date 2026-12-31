@@ -52,6 +52,13 @@ describe("Stamp, Note and Hyperlink", () => {
     expect(JSON.stringify(bad)).not.toContain("javascript:");
   });
 
+  it("takes any color for a Note, with lighter lines on a dark one (KAL-1064)", () => {
+    const next = act(marked(), { type: "setNote", sheetId: plan, shapeId: "note", color: "#101820" });
+    const note = shapesOn(next, plan).find((shape) => shape.id === "note")!;
+    expect(note).toMatchObject({ fill: { kind: "solid", color: "#101820" }, stroke: { color: "#9fa3a6" } });
+    expect(() => act(marked(), { type: "setNote", sheetId: plan, shapeId: "note", color: "teal" })).toThrow(/hex code/);
+  });
+
   it("changes a note's words and color, and a link's target and look", () => {
     const next = act(marked(), { type: "setNote", sheetId: plan, shapeId: "note", text: "Done", color: "#74c0fc" }, { type: "setLink", sheetId: plan, shapeId: "web", link: { kind: "page", sheetId: plan }, style: "none", color: "#dc2626" });
     const note = shapesOn(next, plan).find((shape) => shape.id === "note")!;
@@ -156,6 +163,13 @@ describe("what their windows and bars say", () => {
     const row = dotRowHtml({ label: "Color", name: "x", colors: [{ label: "Red", hex: "#f00000" }, { label: "Blue", hex: "#0000f0" }], on: "#0000F0", size: "note" });
     expect(row.match(/tabindex="0"/g)).toHaveLength(1);
     expect(row).toMatch(/data-pm-dot="#0000f0" aria-checked="true"/);
+    expect(row).toMatch(/class="pm-any is-note" data-pm-any aria-pressed="false"/);
+  });
+
+  it("shows a color of your own on the rainbow button (KAL-1064)", () => {
+    const row = dotRowHtml({ label: "Color", name: "x", colors: [{ label: "Red", hex: "#f00000" }], on: "#12ab56", size: "note" });
+    expect(row).not.toContain('aria-checked="true"');
+    expect(row).toMatch(/class="pm-any is-note is-on[^"]*" data-pm-any aria-pressed="true"/);
   });
 
   it("gives a stamp's bar its color only, as Survey does", () => {

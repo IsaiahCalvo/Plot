@@ -6,6 +6,7 @@ import { alphaBarHtml, bindAlphaDrag, bottomRowHtml, gridColors, paintAlphaBar, 
 import { floatBeside } from "./float.ts";
 import { icon } from "./icons.ts";
 import { leaveField } from "./leave-field.ts";
+import { letIntoModal } from "./modal-trap.ts";
 import { installSwatchKeys, isLightColor, markSwatch, swatchGroupHtml, type Swatch } from "./swatch-picker.ts";
 
 /**
@@ -156,9 +157,9 @@ export function popoverHtml(pick: Pick<ColorPick, "label" | "value" | "opacity" 
     </div>`;
 }
 
-/** Above a button on the tools' card or the selection bar, beside one in a panel. */
+/** Above a button on the tools' card or the selection bar, beside one in a panel, past the end of a dialog's row. */
 function hangOf(anchor: HTMLElement) {
-  return { placement: anchor.closest("[data-command-stack], [data-selection-bar]") ? "top-start" : "left-start", gap: 8, fitHeight: true, minHeight: 200 } as const;
+  return { placement: anchor.closest("[data-command-stack], [data-selection-bar]") ? "top-start" : anchor.closest(".home-dialog") ? "right-start" : "left-start", gap: 8, fitHeight: true, minHeight: 200 } as const;
 }
 
 export function openColorPopover(pick: ColorPick): void {
@@ -181,6 +182,7 @@ export function openColorPopover(pick: ColorPick): void {
   root.classList.toggle("is-none", pick.none?.on === true);
   paintRim(root);
   document.body.append(root);
+  const leaveModal = letIntoModal(root);
   const picker = root.querySelector("hex-color-picker") as (HTMLElement & { color: string }) | null;
   const hexField = root.querySelector<HTMLInputElement>(".cp-hex input")!;
   const pctField = root.querySelector<HTMLInputElement>("[data-cp-opacity]");
@@ -373,6 +375,7 @@ export function openColorPopover(pick: ColorPick): void {
     document.removeEventListener("keydown", onKey, true);
     document.removeEventListener("pointerdown", onDown, true);
     root.remove();
+    leaveModal();
     open = null;
   }
   open = { root, close: () => close() };

@@ -35,6 +35,21 @@
 @media (hover: hover) { .pm-dot:not([aria-checked="true"]):hover { box-shadow: 0 0 0 2px var(--panel), 0 0 0 3px var(--edge); } }
 .pm-dot:active { box-shadow: 0 0 0 2px var(--panel), 0 0 0 4px var(--edge); }
 
+/* Any color: the rainbow and its plus always stay; a color of your own fills the middle (Custom color, line-card.css). */
+.pm-any { position: relative; display: grid; place-items: center; padding: 0; border: 0; border-radius: 50%; background: var(--hue-ring); color: var(--ink); cursor: pointer; }
+.pm-any.is-note { width: 26px; height: 26px; }
+.pm-any.is-link { width: 24px; height: 24px; }
+.pm-any::before { content: ""; position: absolute; inset: 3px; border-radius: 50%; background: var(--panel); }
+.pm-any > .ic { position: relative; }
+.pm-any.is-on { box-shadow: 0 0 0 2px var(--panel), 0 0 0 4px var(--ink); color: var(--on-color); }
+.pm-any.is-on::before { background: var(--swatch); }
+.pm-any.is-on.is-light { color: var(--on-light-color); }
+.pm-any:focus-visible { outline: 2px solid var(--focus); outline-offset: 4px; }
+@media (hover: hover) { .pm-any:not(.is-on):hover { box-shadow: 0 0 0 2px var(--panel), 0 0 0 3px var(--edge); } }
+.pm-any:active { box-shadow: 0 0 0 2px var(--panel), 0 0 0 4px var(--edge); }
+/* Over a dialog, which stands at 4300. */
+body:has(> .home-dialog-scrim) > .fs-color-pop { z-index: 4310; }
+
 .pm-card {
   position: fixed;
   z-index: 40;
