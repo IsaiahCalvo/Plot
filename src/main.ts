@@ -97,7 +97,7 @@ import { bindPaneSlide } from "./shell/pane-slide.ts";
 import { holdOpenMenus, placeFlyouts } from "./shell/flyouts.ts";
 import { keyText, matchesShortcut, viewKey } from "./shell/keymap.ts";
 import { installReadOnlyFields } from "./shell/read-only.ts";
-import { focusDeskForKeys, installTabStart } from "./shell/tab-start.ts";
+import { focusDeskForKeys, heldByKeys, installTabStart } from "./shell/tab-start.ts";
 import { installFirstPress } from "./shell/first-press.ts";
 import { installLiftMove } from "./shell/lift-move.ts";
 import { fieldAtRest, installFieldRest, showSavedInFieldAtRest } from "./shell/field-rest.ts";
@@ -6080,8 +6080,7 @@ function patchPaint(app: HTMLElement, paint: SplitPaint): boolean {
   // schedule's Find box keeps its pressed button too: Replace All's edit paints,
   // and Esc then shut the whole schedule, not the box.
   const active = document.activeElement;
-  const heldByKeys = active instanceof HTMLElement && active !== document.body && active.matches(":focus-visible");
-  if (!active || active === document.body || !(heldByKeys || isTextEntryTarget(active) || active.closest(".dialog, .popover, .canvas-menu, .schedule-dock, .split-host, .command-line, [data-desk], [data-rev-section], [data-grid-find], [data-grid-filter-menu]"))) {
+  if (!active || active === document.body || !(heldByKeys(active) || isTextEntryTarget(active) || active.closest(".dialog, .popover, .canvas-menu, .schedule-dock, .split-host, .command-line, [data-desk], [data-rev-section], [data-grid-find], [data-grid-filter-menu]"))) {
     focusDeskForKeys(app.querySelector<HTMLElement>("[data-desk]"));
   }
   return true;

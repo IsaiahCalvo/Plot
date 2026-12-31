@@ -25,7 +25,7 @@ import { watchLightMenu } from "./menu-away.ts";
 import { openPaneList, phoneLayerPane } from "./left-panel.ts";
 import { syncRailSeats } from "./pane-families.ts";
 import { seatLeftPanels } from "./left-seat.ts";
-import { focusDeskForKeys } from "./tab-start.ts";
+import { focusDeskForKeys, landKeys } from "./tab-start.ts";
 import { untilHeActs } from "./keep-keys.ts";
 import { LIST_ROWS } from "./own-keys.ts";
 import { armed } from "./armed.ts";
@@ -565,7 +565,7 @@ function landKeysInPane(pane: LeftPane, tries: number, held = 0, token = untilHe
       (el) => !(el as HTMLButtonElement).disabled && el.tabIndex >= 0 && el.getClientRects().length > 0 && !el.matches(".pane-close, [data-pane-close], [data-pane-tab], .panel-resize"),
     );
     // A panel builds its list a few frames after it opens, later on a slow machine.
-    if (first) first.focus({ preventScroll: true });
+    if (first) landKeys(first);
     if (tries > 0) landKeysInPane(pane, tries - 1, 0, token);
   });
 }
