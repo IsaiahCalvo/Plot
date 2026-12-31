@@ -1,5 +1,5 @@
 import { watchLightMenu } from "./menu-away.ts";
-import { saveMicrosoftLabel } from "./onedrive-modal.ts";
+import { saveMicrosoftLabel } from "./file-window.ts";
 import { icon, type IconName } from "./icons.ts";
 import { tipAttrs } from "./tooltip.ts";
 

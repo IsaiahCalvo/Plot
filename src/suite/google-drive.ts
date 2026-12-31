@@ -25,7 +25,9 @@ const XLSX_TYPE = "application/vnd.openxmlformats-officedocument.spreadsheetml.s
 export const GOOGLE_SAVE_FOLDER = "Plot";
 
 export type DriveProblem = { error: string; code?: string };
-export type GoogleFile = { id: string; name: string; mimeType: string };
+/** Google sends `size` as text, and none for a Google Sheet. */
+export type GoogleFile = { id: string; name: string; mimeType: string; size?: string; modifiedTime?: string };
+export const isGoogleSheet = (file: Pick<GoogleFile, "mimeType">): boolean => file.mimeType === SHEET_TYPE;
 export type GoogleSaved = { name: string; webViewLink: string | null; folder: string };
 
 export class GoogleDriveError extends Error {
@@ -198,12 +200,12 @@ async function google(fetchImpl: typeof fetch, url: string | URL, init: RequestI
 }
 
 /** Files Plot opens (plans, Visio, Excel, Google Sheets, job packages), newest first, as the suite's apps can see them. */
-export async function listGoogleFiles(cursor?: string, { call = defaultCall, fetchImpl = fetch } = {}): Promise<{ files: GoogleFile[]; cursor?: string }> {
+export async function listGoogleFiles(cursor?: string, { call = defaultCall, fetchImpl = fetch, search = "" } = {}): Promise<{ files: GoogleFile[]; cursor?: string }> {
   const access = await token(call);
   const url = new URL(FILES);
   url.search = new URLSearchParams({
-    q: `trashed = false and mimeType != '${FOLDER_TYPE}'`,
-    fields: "nextPageToken,files(id,name,mimeType)",
+    q: `trashed = false and mimeType != '${FOLDER_TYPE}'${search.trim() ? ` and name contains ${quoted(search.trim())}` : ""}`,
+    fields: "nextPageToken,files(id,name,mimeType,size,modifiedTime)",
     orderBy: "modifiedTime desc",
     pageSize: "40",
     includeItemsFromAllDrives: "true",
@@ -212,13 +214,13 @@ export async function listGoogleFiles(cursor?: string, { call = defaultCall, fet
   }).toString();
   const answer = await google(fetchImpl, url, { headers: { Authorization: `Bearer ${access}` } }, "Could not list your Google Drive files.");
   const page = await answer.json() as { files?: GoogleFile[]; nextPageToken?: string };
-  return { files: (page.files ?? []).filter((file) => file.mimeType === SHEET_TYPE || DRIVE_PLAN_FILES.test(file.name) || DRIVE_JOB_FILES.test(file.name)), cursor: page.nextPageToken };
+  return { files: (page.files ?? []).filter((file) => isGoogleSheet(file) || DRIVE_PLAN_FILES.test(file.name) || DRIVE_JOB_FILES.test(file.name)), cursor: page.nextPageToken };
 }
 
 /** One listed file as a File. A Google Sheet comes as an Excel workbook. */
 export async function downloadGoogleFile(file: GoogleFile, { call = defaultCall, fetchImpl = fetch } = {}): Promise<File> {
   const access = await token(call);
-  const sheet = file.mimeType === SHEET_TYPE;
+  const sheet = isGoogleSheet(file);
   const url = `${FILES}/${encodeURIComponent(file.id)}${sheet ? `/export?mimeType=${encodeURIComponent(XLSX_TYPE)}` : "?alt=media&supportsAllDrives=true"}`;
   const response = await google(fetchImpl, url, { headers: { Authorization: `Bearer ${access}` } }, "Could not download that Google Drive file.");
   const blob = await response.blob().catch(() => { throw new GoogleDriveError(OFFLINE); });

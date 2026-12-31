@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { exportMenuHtml, shareExportItems } from "../src/shell/head-menus.ts";
 import { homeImportBodyHtml, showHomeImport } from "../src/shell/home-import.ts";
 import { accountMenuHtml } from "../src/shell/home.ts";
-import { opensHere } from "../src/shell/onedrive-modal.ts";
+import { opensHere } from "../src/suite/drive-source.ts";
 import { connectMicrosoft, disconnectMicrosoft, finishMicrosoftSignIn, MicrosoftDrive, microsoftAuthUrl, microsoftAccountName, microsoftConnected, microsoftHosts, microsoftFileUrl, realItem } from "../src/suite/microsoft-drive.ts";
 
 const json = (data: unknown, status = 200) => new Response(JSON.stringify(data), { status });
