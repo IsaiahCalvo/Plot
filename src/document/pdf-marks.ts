@@ -1,4 +1,5 @@
 import { shownPageBox } from "./pdf-page-box.ts";
+import { markPicture } from "./pdf-mark-picture.ts";
 import { loadBroughtPdf } from "./pdf-unlock.ts";
 import {
   decodePDFRawStream,
@@ -157,7 +158,11 @@ function drawnMarks(doc: PDFDocument, pageIndex: number): Drawn[] {
       if (subtype === "/FreeText") {
         const freeText = readFreeText(annotation, rect, flags, pageRotation);
         if (freeText) out.push(freeText);
+        continue;
       }
+      const picture = markPicture(doc.context, annotation, subtype);
+      const alpha = annotation.lookupMaybe(PDFName.of("CA"), PDFNumber)?.asNumber() ?? 1;
+      if (picture) out.push({ kind: "stream", stream: picture, place: [1, 0, 0, 1, 0, 0], alpha: alpha >= 0 && alpha < 1 ? alpha : 1 });
       continue;
     }
     const bbox = numbers(stream.dict.lookupMaybe(PDFName.of("BBox"), PDFArray));
