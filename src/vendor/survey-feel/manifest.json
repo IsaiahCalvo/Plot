@@ -24,7 +24,7 @@
     "src/utils/calloutBend.js": "61197fc734b874cd21551f0381452cbfe3ba7d7229d2ca3314f2ce23b6b6910d",
     "src/components/TextAlignGrid.css": "7ddc0c4e660875eb94223ff7a5e07c9650f61448f0a4d41fcab6bfa74a246a4f",
     "src/styles/suite-tokens.css": "7833390a8a48e428349f260b31e741ef836ce4973ad67c5a4e6c55c22f502cbc",
-    "src/utils/suiteIcons.js": "f0342d604831444f61fe7999892abde7a11830cb77bf985ac71ec323adbc6c01",
+    "src/utils/suiteIcons.js": "db00f56cb6ab3f607bac7710cbf7e099d45f92e307fcae5bfd7ddfd130d0f425",
     "src/utils/motion.js": "df468cff5e76991748b3fb691f5502477e3b2430a87cfdc405a31a3a79adf05f",
     "src/tabs/tabStripGlide.js": "e109ae6141cf5e07e9e030dc3c6d3d7f64a1429e1dd7bd96e24a8ccb5984651e",
     "src/sidebar/railFootFlip.js": "eee887a082444ad24063fbc7bbac68b6f16bf9da9fbeb3dd54aae8595f371ebf",
@@ -44,15 +44,20 @@
     "src/utils/holdToShape.js": "bc177d5537c2a2b1e7a45d7a0492cb3c483de27e5f83b3918f3551bfe5f10c58",
     "src/utils/heldShapeAdjust.js": "adb7710db738f314af90b7241754d02070dffeeea6b37c7aa6685ec2b9e418f5",
     "src/home/newImport.js": "a124b73a7b99befd231e99407895fb336a5889d2975df46b043f9e41dc52b891",
-    "src/home/newImport.css": "3178e61baeae106e672e33a843c6d63bb74c7226e741d77fbb059a266a61f3d1",
-    "src/utils/brandLogos.js": "34d52c0ac05c0845a68d3d4e1e784c7805e5cfd67e928b26361689d77438a1cd",
+    "src/home/newImport.css": "33a7a9bcd01c1efc564946f429cb3444b8a24e7caabd0dab84a4d8efb609296d",
+    "src/utils/brandLogos.js": "1cdf708d85ea30e3f312afb7afc7f67b601c33340a24e180075b9275850797c5",
     "src/utils/listContextMenu.js": "11ab84b66f031f2e8478c8a66951a3233052d1e51af2130fd15fbde428aa2597",
     "src/utils/nativeContextMenuGuard.js": "70a1037db60136a9e2a939a726d9616d47cee9a84200ac46565a55a996bd4485",
-    "src/home/saveToDrive.js": "47dfeffa6a1dbab93f818c1df340ff2f78714505c1fe1bfb8e3fc5a66fe397f9",
+    "src/home/saveToDrive.js": "719a2e6d0c687e731d42181bf55e1f992e9fbcc32ccd64b1eeaec5e9d28922ca",
     "src/home/saveToDrive.css": "561646166e17d77ec6a7af1aa956afa63783d9731f651e015fbbcf9476b0114d",
+    "src/home/signInTab.js": "6ff39f8dfa3c05ea940752da1ddbcaddfbf0471c1577df3f68af44738beb4160",
+    "src/home/keptLists.js": "187ee09cc70e6a9acc00e483cfd73eba066e9c164cb659ece459c18b035f51aa",
+    "src/home/fileBrowser.js": "2333d4be79553ec7d32284685bd85e323539945169f23d7a90ae62ec6c94040e",
+    "src/home/fileBrowser.css": "afb2c0542b674529f1a440855b1e20cb3fbafdb61b5d3fd0cb1d9dd0920ae699",
     "src/utils/sampleMorph.js": "3674df997684932de9fecd2eef5c4752f1adfad091903c679135c20188d0e4cd",
     "src/utils/iconMorph.js": "e1a4b6384fad2e76b701f9b2dbc8c301a542376a83fab41137d1db76faaaa960",
     "src/utils/areaToolGlyphs.js": "a3f0682486833f3dfdd0696656c4a0461888bcf87d657a56bffe6d30913b12b4",
-    "src/mobile/tabSlide.js": "0e56f6cb584ce2460236c94696284e4e02176f89993dadd55dbd10cdc8c6998f"
+    "src/mobile/tabSlide.js": "0e56f6cb584ce2460236c94696284e4e02176f89993dadd55dbd10cdc8c6998f",
+    "src/utils/signInClock.js": "fac5d9380144242270c385b4315423fd5504c3af5a2c8f595168da939197e900"
   }
 }

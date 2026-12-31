@@ -8,6 +8,7 @@ import { onlineRow } from "./home-online.ts";
 import { libraryWords } from "../sheet/typicals-pane.ts";
 import { icon, type IconName } from "./icons.ts";
 import { DOCS_VIEWS, docsNavCountPlacement, type DocsCounts, type DocsView } from "./home-docs-nav.ts";
+import { keepsNothing } from "./keeps-nothing.ts";
 
 export { DOCS_NAV_OPEN_KEY, docsNavOpenNow, docsViewCounts, inDocsView, readDocsView, toggleDocsNav, type DocsCounts, type DocsView } from "./home-docs-nav.ts";
 export { bindHomeLibrary, homeBlocksHtml, countHtml, homeCount, homeLibraryCountText, homeListHeadHtml, homeTypicalsHtml, libraryEntryMatches } from "./home-library.ts";
@@ -243,7 +244,7 @@ export function homeNavHtml(selection: HomeDestination, profile?: HomeProfile, d
   const fill = avatarFill(profile?.userId || email || name);
   // While the account is still being read there is no problem yet: that is not "Offline" (KAL-999).
   const reading = Boolean(email) && !profile?.online && profile?.problem === "" && globalThis.navigator?.onLine !== false;
-  const meta = email ? `${profile?.online || reading ? "Up to date" : "Offline"}${profile?.tier ? ` · ${tierLabel(profile.tier)}` : ""}` : "On this device";
+  const meta = email ? `${profile?.online || reading ? "Up to date" : "Offline"}${profile?.tier ? ` · ${tierLabel(profile.tier)}` : ""}` : keepsNothing() ? "Not saved" : "On this device";
   const open = accountMenu.open;
   // Survey's account chip (HubShell.jsx): 24px picture, the name 12/600 on one line, the meta 11px under it; surface-3 while its menu is open.
   // rail-paint.js keeps the last look, counts included, over the rail until the account's own files are counted.

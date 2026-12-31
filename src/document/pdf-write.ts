@@ -118,15 +118,18 @@ export function pdfEscape(text: string, font: string = "F1"): string {
     .replaceAll("\\", "\\\\")
     .replaceAll("(", "\\(")
     .replaceAll(")", "\\)")
-    .replaceAll("…", "...")
-    .replaceAll("’", "'")
-    .replaceAll("‘", "'")
-    // WinAnsi has both dashes: "Bulletin 8 – 04/24/2025" keeps its en dash.
+    // WinAnsi has the curly quotes, the "…" and both dashes: they print as typed, as wide as on the desk, and
+    // "Bulletin 8 – 04/24/2025" keeps its en dash.
+    .replaceAll("…", "\\205")
+    .replaceAll("‘", "\\221")
+    .replaceAll("’", "\\222")
+    .replaceAll("“", "\\223")
+    .replaceAll("”", "\\224")
+    .replaceAll("„", "\\204")
     .replaceAll("–", "\\226")
     .replaceAll("—", "\\227")
     // The minus sign the panel terminals print (12V− (AUX)) is not in WinAnsi.
     .replaceAll("−", "-")
-    .replace(/[“”„]/g, '"')
     // Not in WinAnsi or the cut: `showText` prints ≤ and ≥ in a face that has them. Here they stay readable as <= and >=, Greek mu as the micro sign (Latin-1 µ) it looks like.
     .replaceAll("≤", "<=")
     .replaceAll("≥", ">=")

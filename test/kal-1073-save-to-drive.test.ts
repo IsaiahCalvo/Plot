@@ -83,7 +83,7 @@ describe("Save to OneDrive and Save to Google Drive", () => {
     const window_ = readFileSync("src/shell/save-to-drive.ts", "utf8");
     expect(window_.match(/openHomeDialog\(/g)).toHaveLength(1);
     expect(window_).toContain("width: 420,");
-    expect(readFileSync("src/shell/onedrive-modal.ts", "utf8")).not.toContain("data-save");
+    expect(readFileSync("src/shell/file-window.ts", "utf8")).not.toContain("data-save");
     expect(readFileSync("src/shell/google-drive-picker.ts", "utf8")).not.toContain("openGoogleSave");
     expect(readFileSync("src/suite/send-dialog.ts", "utf8")).toContain("width: 420,");
   });

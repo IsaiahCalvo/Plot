@@ -16,7 +16,7 @@ import {
   iconInfoCircle, iconKeyboard, iconLassoSelect, iconLayers, iconLibrary, iconLine,
   iconListChecks, iconListRows, iconLock, iconLockOpen, iconLogin, iconMeasureAngle,
   iconMeasureArea, iconMeasureLength, iconMeasurePerimeter, iconMeasureScale, iconMenu, iconMinus,
-  iconMonitorDown, iconMore, iconMoreHorizontal, iconMoveTo, iconPackage, iconPages,
+  iconMonitorDown, iconMore, iconMoreHorizontal, iconMoveTo, iconCopyTo, iconPackage, iconPages,
   iconPaintBucket, iconPan, iconPanelRight, iconPaste, iconPen, iconPlus,
   iconPolygon, iconPolyline, iconPolylineCurve, iconPrinter, iconPushPin,
   iconRect, iconRedo, iconRotateCcw, iconRotateCw, iconScissors, iconSearch,
@@ -28,8 +28,8 @@ import {
   type SuiteIcon,
 } from "../vendor/survey-feel/suiteIcons.js";
 import {
-  logoCad, logoCsv, logoExcel, logoGoogle, logoGoogleDrive, logoMicrosoft, logoOneDrive,
-  logoPdf, logoPowerPoint, logoSurvey, logoVisio, logoWalkthru, type BrandLogoPicture,
+  logoCad, logoCsv, logoExcel, logoGoogle, logoGoogleDrive, logoGoogleSheets, logoMicrosoft, logoOneDrive,
+  logoPdf, logoPowerPoint, logoSharePoint, logoSurvey, logoVisio, logoWalkthru, type BrandLogoPicture,
 } from "../vendor/survey-feel/brandLogos.js";
 
 /** Plot's name for an icon, and Survey's drawing of it. The `s…` names are Home's. */
@@ -67,7 +67,7 @@ export const SUITE_ICONS = {
   sMore: iconMore, sClose: iconClose, sSettings: iconSettings, sCloud: iconCloud,
   sMonitorDown: iconMonitorDown, sKeyboard: iconKeyboard, sInfo: iconInfoCircle, sSignout: iconSignout,
   sEdit: iconEdit, sTrash: iconTrash, sShare: iconShare, sDuplicate: iconDuplicate,
-  sMoveTo: iconMoveTo, sCopy: iconCopy, sMenu: iconMenu, sGrip: iconGrip,
+  sMoveTo: iconMoveTo, sCopyTo: iconCopyTo, sCopy: iconCopy, sMenu: iconMenu, sGrip: iconGrip,
   sUsers: iconUsers, sHomeTab: iconHomeTab, sPaste: iconPaste, sLock: iconLock,
   sLockOpen: iconLockOpen, sOffline: iconAvailableOffline, sLibrary: iconLibrary, sImage: iconImage,
 } as const satisfies Readonly<Record<string, SuiteIcon>>;
@@ -81,8 +81,8 @@ export type SuiteIconName = keyof typeof SUITE_ICONS;
  */
 export const SUITE_LOGOS = {
   surveyApp: logoSurvey, walkthruApp: logoWalkthru, filePdf: logoPdf, fileCad: logoCad, fileCsv: logoCsv,
-  excel: logoExcel, powerPoint: logoPowerPoint, visio: logoVisio, oneDrive: logoOneDrive,
-  googleDrive: logoGoogleDrive, google: logoGoogle, microsoft: logoMicrosoft,
+  excel: logoExcel, powerPoint: logoPowerPoint, visio: logoVisio, oneDrive: logoOneDrive, sharePoint: logoSharePoint,
+  googleDrive: logoGoogleDrive, googleSheets: logoGoogleSheets, google: logoGoogle, microsoft: logoMicrosoft,
 } as const satisfies Readonly<Record<string, SuiteIcon | BrandLogoPicture>>;
 
 export type SuiteLogoName = keyof typeof SUITE_LOGOS;

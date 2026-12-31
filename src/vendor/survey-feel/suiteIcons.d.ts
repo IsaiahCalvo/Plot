@@ -75,6 +75,7 @@ export declare const iconMonitorDown: SuiteIcon;
 export declare const iconMore: SuiteIcon;
 export declare const iconMoreHorizontal: SuiteIcon;
 export declare const iconMoveTo: SuiteIcon;
+export declare const iconCopyTo: SuiteIcon;
 export declare const iconPackage: SuiteIcon;
 export declare const iconPages: SuiteIcon;
 export declare const iconPagesCover: SuiteIcon;

@@ -363,6 +363,12 @@ html[data-theme="dark"] .fs-color-pop .sw.is-ink[aria-checked="true"] {
   cursor: default;
 }
 
+.fs-color-pop .cp-bylayer:disabled {
+  background: none;
+  color: var(--ink-off);
+  cursor: not-allowed;
+}
+
 .fs-color-pop .cp-bylayer:focus-visible {
   outline: none;
   box-shadow: var(--focus-ring);

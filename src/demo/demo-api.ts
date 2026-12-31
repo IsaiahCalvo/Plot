@@ -24,6 +24,7 @@ import { parseWiring } from "../document/typical-wiring-parse.ts";
 import { parseCableTypes } from "../document/cable-types.ts";
 import { parseToolSettings } from "../document/tool-settings.ts";
 import { createBackupWriter, whenIdle, type Backups } from "./demo-backups.ts";
+import { noteUnkeptWork } from "../shell/keeps-nothing.ts";
 import { askToKeep, openBigKeeps, type BigKeeps } from "./demo-idb.ts";
 import { dropLeaving, keepLeaving, leavingToTake, readLeaving, type LeavingJob } from "./leaving-copy.ts";
 import { saveState } from "../shell/contracts.ts";
@@ -318,6 +319,7 @@ function putJobs(jobs: Record<string, { document: PlotDocument; revision: string
   }
   persist(store);
   writeRevs(revs);
+  noteUnkeptWork();
 }
 
 function writeDeduplicatedKeep(storageKey: string, value: unknown): void {

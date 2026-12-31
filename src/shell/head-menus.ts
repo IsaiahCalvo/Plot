@@ -1,5 +1,5 @@
 import { watchLightMenu } from "./menu-away.ts";
-import { saveMicrosoftLabel } from "./onedrive-modal.ts";
+import { saveMicrosoftLabel } from "./file-window.ts";
 import { icon, type IconName } from "./icons.ts";
 import { tipAttrs } from "./tooltip.ts";
 
@@ -199,7 +199,7 @@ const exportGroups = [
     ["excel-sync", "Sync Excel workbook", "excel"],
   ],
   [
-    ["backup", "Save a copy of this job", "backup"],
+    ["backup", "Save a copy of this job", "package"],
   ],
 ] as const satisfies readonly (readonly (readonly [string, string, IconName])[])[];
 

@@ -5,18 +5,19 @@ const FILES = "https://files.kalvoe.com/";
 const OPEN = { "access-control-allow-origin": "*", "access-control-allow-headers": "*", "access-control-allow-methods": "*", "access-control-expose-headers": "*" };
 
 const part = (value) => Buffer.from(JSON.stringify(value)).toString("base64url");
+let made = 0;
 export function session(who = ANN, seconds = 3600) {
   const ends = Math.floor(Date.now() / 1000) + seconds;
   return {
-    access_token: `${part({ alg: "HS256", typ: "JWT" })}.${part({ sub: who.id, email: who.email, exp: ends, aud: "authenticated", role: "authenticated", session_id: `s-${who.id}` })}.c2ln`,
+    access_token: `${part({ alg: "HS256", typ: "JWT" })}.${part({ sub: who.id, email: who.email, exp: ends, aud: "authenticated", role: "authenticated", session_id: `s-${who.id}`, jti: String(made += 1) })}.c2ln`,
     token_type: "bearer", expires_in: seconds, expires_at: ends, refresh_token: `r-${who.id}`,
     user: { id: who.id, aud: "authenticated", role: "authenticated", email: who.email, user_metadata: { full_name: who.name, first_name: who.name.split(" ")[0], last_name: "Test" }, app_metadata: { provider: "email" }, identities: [], created_at: "2026-01-01T00:00:00Z" },
   };
 }
 
-/** `down`: no answer at all. `holding`: a file on its way up never lands, and `held` counts them. `broken`: every answer is a 500. `slow`: each answer waits that many ms. `role`: what Ann may do. */
+/** `down`: no answer at all. `holding`: a file on its way up never lands, and `held` counts them. `broken`: every answer is a 500. `slow`: each answer waits that many ms. `role`: what Ann may do. `finished`: keys the server no longer takes. */
 export async function standIn(context) {
-  const server = { down: false, holding: false, held: 0, broken: false, slow: 0, role: "owner", signedOut: false, jobs: [], files: {}, transfers: [], documents: [], walks: [], calls: [], opened: [] };
+  const server = { down: false, holding: false, held: 0, broken: false, slow: 0, role: "owner", signedOut: false, finished: new Set(), jobs: [], files: {}, transfers: [], documents: [], walks: [], calls: [], opened: [] };
   // The other two apps, as a page that only notes what address it was opened with.
   await context.route(/^https:\/\/(survey|walkthru)\.kalvoe\.com/, (route) => {
     server.opened.push(route.request().url());
@@ -42,6 +43,7 @@ export async function standIn(context) {
     if (url.pathname.startsWith("/auth/v1/token")) return server.signedOut ? say(400, { code: 400, error_code: "refresh_token_not_found", msg: "Invalid Refresh Token: Refresh Token Not Found" }) : say(200, session());
     if (url.pathname.startsWith("/auth/v1/logout")) return route.fulfill({ status: 204, headers: OPEN });
     if (server.signedOut) return say(401, { code: "PGRST301", message: "JWT expired" });
+    if (server.finished.has((request.headers().authorization ?? "").replace("Bearer ", ""))) return say(401, { code: "PGRST303", message: "JWT expired" });
     if (url.pathname.startsWith("/auth/v1/user")) return say(200, session().user);
     const mine = server.role ? [{ project_id: SCHOOL, name: "Hill School", role: server.role }] : [];
     const write = server.role === "owner" || server.role === "editor";

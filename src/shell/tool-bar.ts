@@ -1,5 +1,5 @@
 import { SELECT_MODES, selectMode } from "../sheet/select-mode.ts";
-import { importMicrosoftLabel } from "./onedrive-modal.ts";
+import { importMicrosoftLabel } from "./file-window.ts";
 import { FILE_ACCEPT } from "./file-import.ts";
 import type { DeskTool } from "../sheet/draw-ui.ts";
 import type { ArcConstruction, CircleConstruction } from "../document/shapes.ts";

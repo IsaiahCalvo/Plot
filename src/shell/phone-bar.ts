@@ -1,4 +1,4 @@
-import { saveMicrosoftLabel } from "./onedrive-modal.ts";
+import { saveMicrosoftLabel } from "./file-window.ts";
 import type { PlotDocument } from "../document/model.ts";
 import { otherFileName } from "./open-file-name.ts";
 import { drawingNumber, type Sheet } from "../document/sheet.ts";

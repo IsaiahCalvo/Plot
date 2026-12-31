@@ -6,6 +6,7 @@
  * session is kept in this browser, so Plot stays signed in offline and across
  * restarts. Signing out leaves every job file on the computer as it is.
  */
+import { keepOnlyFileListsOf } from "./file-lists.ts";
 import { forgetPictures } from "../sheet/set-picture-store.ts";
 import { signInCredentials } from "./turnstile.ts";
 import { createClient, type SupabaseClient, type UserIdentity, type Session } from "@supabase/supabase-js";
@@ -18,6 +19,7 @@ import { SURVEY_ORIGIN, SURVEY_KEY } from "./suite-config.ts";
 import { serverWatch, suiteUrl } from "./server-watch.ts";
 import { goToAccounts } from "../vendor/survey-feel/kalvoeAccounts.js";
 import { withSignedInGuard } from "../vendor/survey-feel/signedInRequestGuard.js";
+import { withDeviceClock, withRenewedSignIn } from "../vendor/survey-feel/signInClock.js";
 import { withQuickOfflineAuth } from "../vendor/survey-feel/quickOfflineAuth.js";
 import { authWords, companyDomainFrom, companySignInWords, isNoAnswer, isUnconfirmed, noAnswerWords, noteCompanyAttempt, termsAccepted, type AuthAct } from "./auth-flow.ts";
 import { microsoftGraphScopes } from "./microsoft-scopes.ts";
@@ -104,13 +106,21 @@ function signInClient(): SupabaseClient {
   });
 }
 
+/** A sign-in key newer than `used`: another tab's, or a fresh one. */
+async function newerSignInKey(used: string): Promise<string | null> {
+  const { data } = await suite().auth.getSession();
+  if (data.session && data.session.access_token !== used) return data.session.access_token;
+  return (await suite().auth.refreshSession()).data.session?.access_token ?? null;
+}
+
 function suite(): SupabaseClient {
   if (client) return client;
   const publicKey = env("VITE_SUITE_SUPABASE_KEY") ?? SURVEY_KEY;
   // The guard: a read never goes out signed out while a sign-in is saved here, or Survey says "no permission".
   client = withQuickOfflineAuth(createClient(suiteUrl(), publicKey, {
     auth: { persistSession: true, autoRefreshToken: true, storageKey: AUTH_STORAGE_KEY, storage: kalvoeSharedAuthStorage, ...(backFromBrowser() ? { flowType: "pkce" as const } : {}) },
-    global: { fetch: withSignedInGuard(serverWatch.wrap(fetchInTime), {
+    // A wrong clock on the computer never ends a sign-in, and never asks for a new key before every call (signInClock.js).
+    global: { fetch: withSignedInGuard(withRenewedSignIn(withDeviceClock(serverWatch.wrap(fetchInTime)), { publicKey, renew: newerSignInKey }), {
       publicKey,
       readItem: () => kalvoeSharedAuthStorage.getItem(AUTH_STORAGE_KEY),
       // A read held back never reaches the network, so it can't show that the server is back: ask it, as Survey does.
@@ -233,6 +243,8 @@ function showAccount(user: { id: string; email?: string; user_metadata?: Record<
   const named = { firstName: parts.first, lastName: parts.last, name: [parts.first, parts.last].filter(Boolean).join(" ") || null };
   if (id !== state.userId) {
     accountRevision++;
+    // Signed out, or another account: the file lists kept on this device go (KAL-1082).
+    keepOnlyFileListsOf(id);
     set({ ready: true, userId: id, email, projects: keptProjects(id), jobs: [], online: false, problem: "", listRead: false, tier: null, walkthruPlan: false, ...named });
   } else if (!state.ready || email !== state.email || named.firstName !== (state.firstName ?? "") || named.lastName !== (state.lastName ?? "")) {
     set({ ready: true, email, ...named });

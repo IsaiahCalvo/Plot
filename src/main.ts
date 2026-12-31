@@ -15,7 +15,7 @@ import { exportVisio } from "./document/visio-export.ts";
 import { bomBase, changedDevices, copyLinkedExcel, excelLink, exportLinkedExcel, previewLinkedExcel, pullLinkedExcel, pushLinkedExcel, type ExcelLink } from "./suite/microsoft-excel-sync.ts";
 import { swapSelectButtons } from "./shell/home-select-motion.ts";
 import { watchHomeTyping } from "./shell/home-typing.ts";
-import { openOneDriveModal } from "./shell/onedrive-modal.ts";
+import { openFileWindow, warmFileWindow } from "./shell/file-window.ts";
 import { googleDriveAvailable } from "./shell/google-drive-picker.ts";
 import { cloudFormats, openSaveToGoogle, openSaveToOneDrive, type SaveJob } from "./shell/save-to-drive.ts";
 import { disconnectMicrosoft, DriveError, MicrosoftDrive, microsoftFileUrl, finishMicrosoftSignIn } from "./suite/microsoft-drive.ts";
@@ -466,7 +466,7 @@ import { downloadSuiteTransfer, uploadSuiteTransfer, readSuiteTransfer, transfer
 import { fetchWalkTransfer, readWalkTransfer, walkTransferJobId, walkTransferNames, type WalkTransfer } from "./suite/walk-transfer.ts";
 import { installClientErrorReporter, installCrashLog } from "./suite/client-errors.ts";
 import { installHeadMenus, setAccountSource, type ExportFormat } from "./shell/head-menus.ts";
-import { openExportPdfDialog, type ExportChoice, type ExportKind } from "./shell/export-pdf-dialog.ts";
+import { openExportPdfDialog, type ExportChoice, type ExportInfo, type ExportKind } from "./shell/export-pdf-dialog.ts";
 import { printPdf } from "./shell/print-pdf.ts";
 import { exportFileName, exportPageCount, exportPageOf, pagesWithMarks, withoutMarks } from "./document/export-pages.ts";
 import { installSettingsWindow, openSettings, restoreSettingsForm } from "./shell/settings-window.ts";
@@ -2763,12 +2763,14 @@ function markDraggableRows(): void {
 function openHomeImport(storageOnly = false): void {
   const account = suiteState();
   const projectId = landingView.projectId;
+  warmFileWindow();
   showHomeImport({
     storageOnly,
     userId: account.userId,
     projects: account.projects.map((project) => ({ ...project, editable: canEditSuiteProject(project) })),
     signIn: openSignIn,
-    microsoft: () => importFromMicrosoft("home", undefined, true),
+    microsoft: () => importFromDrive("home"),
+    google: () => importFromDrive("home", undefined, "google"),
     blank: () => openCreateDialog(undefined, undefined, null, projectId),
     files: (files) => importHomeFiles(files, projectId),
     check: async (file) => {
@@ -8615,6 +8617,9 @@ async function scheduleExportBytes(current: PlotDocument): Promise<Uint8Array> {
   return serializeAllSchedulesBook(withAutoLocations(current, autoRoomsFor(current, rooms)));
 }
 
+const exportInfo = (current: PlotDocument): ExportInfo =>
+  ({ numPages: exportPageCount(current), currentPage: exportPageOf(current, state.selectedSheetId), marked: pagesWithMarks(current) });
+
 /** What both save windows make and say (KAL-1073): the same files, wherever they go. */
 function driveJob(): SaveJob | null {
   if (!state.document || state.busy) return null;
@@ -8625,7 +8630,8 @@ function driveJob(): SaveJob | null {
   return {
     name: state.document.project.name,
     cad: Boolean(sheet && dxfOffered(sheet)),
-    make: async (format, say) => {
+    pages: exportInfo(state.document),
+    make: async (format, say, choice) => {
       settleLatePages();
       const current = state.document;
       if (!current || path !== state.openPath) throw new Error("Another job is open now. Close this window and open Share again.");
@@ -8635,7 +8641,7 @@ function driveJob(): SaveJob | null {
         bytes = new TextEncoder().encode(pageDxf(current, sheet).text);
       } else if (format === "vsdx") bytes = await visioExportBytes(current);
       else if (format === "xlsx") bytes = await scheduleExportBytes(current);
-      else bytes = await makePrintExport(current, format, undefined, async (words) => { say(words); await new Promise((next) => setTimeout(next, 0)); });
+      else bytes = await makePrintExport(current, format, choice, async (words) => { say(words); await new Promise((next) => setTimeout(next, 0)); });
       return new Blob([new Uint8Array(bytes)], { type: cloudFormats[format][1] });
     },
     saved: (words, open) => sayNow(words, "ok", open ? { label: open.label, run: () => window.open(open.url, "_blank", "noopener,noreferrer") } : null),
@@ -8661,14 +8667,14 @@ let microsoftNewPlan: File | null = null;
 /** Runs once the job the Create dialog makes is open: Home's New template saves it as a job template (KAL-917). */
 let afterCreate: (() => void) | null = null;
 
-function importFromMicrosoft(mode: "home" | "import", error?: string, connectOnOpen = false): void {
+function importFromDrive(mode: "home" | "import", error?: string, start?: "google"): void {
   if (state.busy || (mode === "import" && (!state.document || !state.selectedSheetId || blocksEdits()))) return;
   const path = state.openPath;
   const sheet = state.selectedSheetId;
   closeChromeMenus();
   closePhoneDrawer();
-  openOneDriveModal({
-    mode, error, connectOnOpen, plotPath: mode === "import" ? path : null,
+  openFileWindow({
+    mode, error, ...(start ? { start } : {}), plotPath: mode === "import" ? path : null,
     onImport: (file) => {
       if (mode === "home") {
         importHomeFile(file);
@@ -8695,7 +8701,7 @@ function openExcelSync(connectionError?: string): void {
     } catch { return null; }
   };
   const saveLink = (link: ExcelLink) => localStorage.setItem(key, JSON.stringify(link));
-  const pick = () => openOneDriveModal({
+  const pick = () => openFileWindow({
     mode: "excel-link", plotPath: path, error: connectionError,
     onLink: (id, item) => {
       if (path !== state.openPath) throw new Error("The open project changed. Choose a workbook again.");
@@ -8709,7 +8715,7 @@ function openExcelSync(connectionError?: string): void {
   const dialog = openHomeDialog({
     title: "Sync Excel workbook",
     width: 460,
-    className: "home-drive onedrive-modal excel-sync-modal",
+    className: "home-drive excel-sync-modal",
     bodyHtml: `
       <div class="excel-sync-book">${icon("excel", 20)}<div><a target="_blank" rel="noopener noreferrer"></a><p><button type="button" class="home-drive-crumb" data-excel-other>Choose another workbook</button><button type="button" class="home-drive-crumb" data-excel-unlink>Unlink</button></p></div></div>
       <p class="home-drive-status" role="status"></p>`,
@@ -8904,7 +8910,7 @@ function openExportDialog(kind: ExportKind): void {
   openExportPdfDialog({
     kind,
     fileName: current.project.name,
-    info: { numPages: exportPageCount(current), currentPage: exportPageOf(current, state.selectedSheetId), marked: pagesWithMarks(current) },
+    info: exportInfo(current),
     run: async (choice, say) => {
       const extension = kind === "pptx" ? "pptx" : "pdf";
       const file = exportFileName(stem, extension, choice.scope);
@@ -13363,8 +13369,8 @@ async function boot(): Promise<void> {
     await bootSteps();
     readHomePageLists();
     if (microsoft?.mode === "account") openConnectedAccounts(microsoft.error);
-    else if (microsoft?.mode === "home") importFromMicrosoft("home", microsoft.error);
-    else if (microsoft?.mode === "import" && microsoftPlot === state.openPath && state.document) importFromMicrosoft("import", microsoft.error);
+    else if (microsoft?.mode === "home") importFromDrive("home", microsoft.error);
+    else if (microsoft?.mode === "import" && microsoftPlot === state.openPath && state.document) importFromDrive("import", microsoft.error);
     else if (microsoft?.mode === "save" && microsoftPlot === state.openPath && state.document) saveToMicrosoft(microsoft.error);
     else if (microsoft?.mode === "excel-link" && microsoftPlot === state.openPath && state.document) openExcelSync(microsoft.error);
     else if (microsoft) sayNow(microsoft.error ?? "Microsoft is connected. Open your project to continue.", microsoft.error ? "error" : "ok");
@@ -14485,7 +14491,7 @@ installLiftMove();
 document.addEventListener("click", (event) => {
   const target = event.target instanceof Element ? event.target : null;
   const entry = target?.closest<HTMLElement>("[data-microsoft-import]");
-  if (entry) importFromMicrosoft(entry.dataset.microsoftImport === "home" ? "home" : "import");
+  if (entry) importFromDrive(entry.dataset.microsoftImport === "home" ? "home" : "import");
   else if (target?.closest("[data-microsoft-save]")) saveToMicrosoft();
 });
 

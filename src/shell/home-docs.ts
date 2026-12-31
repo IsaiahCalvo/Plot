@@ -218,7 +218,7 @@ export function docMenuHtml(plot: LandingPlot, input: Pick<DocRowInput, "suite" 
     input.suite && readable ? row("sShare", "Invite people or copy link…", `data-suite-share="${path}"`) : "",
   ], [
     readable && facts.edit ? row("sMoveTo", "Move to project…", `data-home-move="${path}"`, locked("move")) : "",
-    readable ? row("sMoveTo", "Copy to project…", `data-home-copy="${path}"`) : "",
+    readable ? row("sCopyTo", "Copy to project…", `data-home-copy="${path}"`) : "",
     readable && facts.locking ? row(facts.lock ? "sLockOpen" : "sLock", facts.lock ? "Unlock document" : "Lock document", `data-home-lock="${path}"`, facts.locking === "own" ? "" : NOT_YOURS_TO_LOCK) : "",
     readable && facts.offline ? row("sOffline", OFFLINE_LABEL[facts.offline], `data-home-offline="${path}"`, facts.offline === "making" ? "It is being kept on this device now" : "") : "",
   ], [
@@ -279,7 +279,7 @@ export function docRowHtml(plot: LandingPlot, input: DocRowInput): string {
             <button type="button" class="home-row-main home-doc-grid${damaged ? " is-damaged" : ""}" data-home-pick="${esc(plot.path)}" aria-pressed="${on}" aria-label="${esc(label)}">
               <span class="home-c-check"></span>
               <span class="home-c-thumb">${rowPictureHtml(plot)}</span>
-              <span class="home-c-file landing-row-name"><span class="landing-row-title">${middleNameHtml(name)}</span>${note}${blocksLineHtml(plot, look)}</span>
+              <span class="home-c-file landing-row-name" translate="no"><span class="landing-row-title">${middleNameHtml(name)}</span>${note}${blocksLineHtml(plot, look)}</span>
               ${look.keys.map((key) => columnCellHtml(key, plot, look)).join("")}
               <span class="home-c-more"></span>${phoneLineHtml(plot, look)}
             </button>${rowOverlaysHtml(plot, look)}${moreButtonHtml(name)}${docMenuHtml(plot, input)}
@@ -468,7 +468,7 @@ export function bulkPaneHtml(plots: readonly LandingPlot[], input: { canDelete: 
           <div class="home-bulk-actions">
             ${row("data-home-bulk-download", "sDownload", "Export PDFs")}
             ${row("data-home-bulk-move", "sMoveTo", "Move to project…", false, lockedReason(plots, "move") ?? "")}
-            ${row("data-home-bulk-copy", "sMoveTo", "Copy to project…")}
+            ${row("data-home-bulk-copy", "sCopyTo", "Copy to project…")}
             ${row("data-home-bulk-duplicate", "sDuplicate", "Duplicate")}
             ${row("data-home-bulk-labels", "sTag", "Add labels…")}
             ${input.canShare ? row("data-home-bulk-share", "sShare", "Invite people or copy link…", false, "Plot shares one document at a time") : ""}
@@ -488,7 +488,7 @@ export function bulkMenuHtml(plots: readonly LandingPlot[], input: { canDelete: 
     row("data-home-bulk-download", "sDownload", "Export PDFs"),
     input.canShare ? `<button type="button" role="menuitem" class="home-menu-item" aria-disabled="true" data-tip="Plot shares one document at a time">${icon("sShare", 14)}<span>Invite people or copy link…</span></button>` : "",
     row("data-home-bulk-move", "sMoveTo", "Move to project…", false, lockedReason(plots, "move") ?? ""),
-    row("data-home-bulk-copy", "sMoveTo", "Copy to project…"),
+    row("data-home-bulk-copy", "sCopyTo", "Copy to project…"),
     input.canDelete ? `<div class="home-menu-sep" role="separator"></div>${row("data-home-bulk-archive", "sTrash", `Delete ${count} documents`, true, lockedReason(plots, "delete") ?? "")}` : "",
   ].join("")}</div>`;
 }
@@ -561,7 +561,7 @@ function archiveRowHtml(plot: LandingPlot, view: ArchiveView): string {
             <button type="button" class="home-row-main home-archive-grid" data-home-archive-pick="${esc(plot.path)}" aria-pressed="${on}" aria-label="${esc(name)}">
               <span class="home-c-check"></span>
               <span class="home-c-thumb">${plot.archivedProject ? rowIconThumbHtml("sFolder") : plot.remote ? rowIconThumbHtml("file") : rowPictureHtml(plot)}</span>
-              <span class="home-c-file landing-row-name"><span class="landing-row-title">${middleNameHtml(name)}</span></span>
+              <span class="home-c-file landing-row-name" translate="no"><span class="landing-row-title">${middleNameHtml(name)}</span></span>
               <span class="home-c-type">${archiveKind(plot)}</span>
               <span class="home-c-archived num">${esc(editedDate(at) || "—")}</span>
               <span class="home-c-days${left.soon ? " is-soon" : ""}">${left.text}</span>

@@ -22,6 +22,7 @@ import { canEdit, filesToUpload, folderFor, jobsBehind, jobsElsewhere, jobsToSen
 import { elsewhereHtml, suiteBarHtml, suiteDialogHtml, suiteNoteHtml, type SuiteDialog } from "./suite-landing.ts";
 import { showShareDialog } from "./share-dialog.ts";
 import { homeSelectHtml } from "../shell/home-select.ts";
+import { keepsNothing, sayNoSignIn } from "../shell/keeps-nothing.ts";
 import { goToAccounts, usesAccountsPage } from "../vendor/survey-feel/kalvoeAccounts.js";
 
 type Hooks = {
@@ -577,6 +578,8 @@ export function suiteAvailable(): boolean {
  */
 export function openSignIn(): void {
   if (!suiteAvailable()) return;
+  // The accounts page could not hand the sign-in back either.
+  if (keepsNothing()) return sayNoSignIn();
   if (usesAccountsPage()) {
     // The open job is kept in this tab, not written into the sign-in page's address.
     try { saveOAuthIntent(window.sessionStorage, window.location.search, hooks?.openPath?.()); } catch { /* storage off: he comes back to Home */ }
@@ -612,7 +615,8 @@ export function fillConnectedServices(pane: HTMLElement): void {
     host.querySelectorAll<HTMLButtonElement>("[data-account-act]").forEach((button) => button.addEventListener("click", async () => {
       const row = rows.find((entry) => entry.id === button.dataset.account);
       if (!row) return;
-      host.querySelectorAll<HTMLButtonElement>("button").forEach((each) => { each.disabled = true; });
+      // Microsoft's sign-in has its own tab, and may be left there: the rows stay live.
+      if (row.id !== "microsoft" || row.action !== "link") host.querySelectorAll<HTMLButtonElement>("button").forEach((each) => { each.disabled = true; });
       status.textContent = "";
       try {
         if (row.action === "sign-in") {

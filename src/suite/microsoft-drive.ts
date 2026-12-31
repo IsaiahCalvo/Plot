@@ -1,7 +1,10 @@
+import { keepsNothing, NO_ONEDRIVE } from "../shell/keeps-nothing.ts";
 import { finishTeamsPopup, isTeamsRoute, waitForTeamsReady } from "./teams.ts";
-import { suiteMicrosoftToken, suiteSession, signInWithProvider } from "./suite-account.ts";
+import { fileListsFor } from "./file-lists.ts";
+import { suiteMicrosoftToken, suiteSession, suiteState, signInWithProvider } from "./suite-account.ts";
 import { microsoftGraphScopes } from "./microsoft-scopes.ts";
 import { failureWords } from "../vendor/survey-feel/failureWords.js";
+import { openSignInTab, signInTabAnswer, signInTabState } from "../vendor/survey-feel/signInTab.js";
 
 const authority = "https://login.microsoftonline.com/common/oauth2/v2.0";
 const graph = "https://graph.microsoft.com/v1.0";
@@ -24,6 +27,8 @@ export type DriveItem = {
   webUrl?: string;
   folder?: object;
   file?: { mimeType?: string };
+  size?: number;
+  lastModifiedDateTime?: string;
   parentReference?: { driveId?: string; id?: string };
   remoteItem?: Partial<Omit<DriveItem, "remoteItem">>;
   "@microsoft.graph.downloadUrl"?: string;
@@ -92,8 +97,40 @@ async function bridgeSuiteMicrosoft(session: Awaited<ReturnType<typeof suiteSess
   return true;
 }
 
-export async function connectMicrosoft(mode: string, plotPath?: string | null): Promise<void> {
+/** `signal`: the window that asked has closed. `say`: what to do in the tab, once it shows Microsoft's page. */
+type ConnectAsk = { signal?: AbortSignal; say?: (words: string) => void };
+let tabWait: AbortController | undefined;
+
+/**
+ * In a browser Microsoft opens in a tab of its own, so this page and any window open on it stay (KAL-1076).
+ * A second press starts over with a new tab.
+ */
+async function connectInTab(tab: Window, { signal, say }: ConnectAsk): Promise<void> {
+  tabWait?.abort();
+  const wait = tabWait = new AbortController();
+  signal?.addEventListener("abort", () => wait.abort());
+  try {
+    if (await bridgeSuiteMicrosoft(await suiteSession().catch(() => null))) return;
+    const verifier = newVerifier();
+    const redirect = `${location.origin}/`;
+    const state = signInTabState();
+    tab.location.replace((await microsoftAuthUrl(clientId(), redirect, state, verifier)).href);
+    say?.("Say yes on the Microsoft page in the new tab. Plot finishes on its own.");
+    const answer = await signInTabAnswer(state, { signal: wait.signal });
+    if (!answer) return;
+    if (!answer.code) throw new Error("Microsoft sign-in was canceled or denied. Check your access and try again.");
+    keepToken(await exchange({ grant_type: "authorization_code", code: answer.code, code_verifier: verifier, redirect_uri: redirect }));
+  } finally {
+    tab.close();
+  }
+}
+
+export async function connectMicrosoft(mode: string, plotPath?: string | null, ask: ConnectAsk = {}): Promise<void> {
+  if (keepsNothing()) throw new Error(NO_ONEDRIVE);
   const embedded = typeof window !== "undefined" && window.parent !== window;
+  // Opened inside the press: later, a browser blocks it, and the page goes to Microsoft itself. The desktop app does that too.
+  const tab = embedded || typeof window === "undefined" || window.kalvoeDesktop ? null : openSignInTab("Microsoft");
+  if (tab) return connectInTab(tab, ask);
   const teams = embedded ? await waitForTeamsReady() : undefined;
   const popup = embedded && !teams ? window.open("about:blank", "_blank", "popup,width=560,height=720") : null;
   try {
@@ -118,9 +155,11 @@ export async function connectMicrosoft(mode: string, plotPath?: string | null): 
   }
 }
 
+const newVerifier = () => Array.from(crypto.getRandomValues(new Uint8Array(32)), (byte) => byte.toString(16).padStart(2, "0")).join("");
+
 async function connectDirect(mode: string, plotPath: string | null | undefined, popup: Window | null, teams: Awaited<ReturnType<typeof waitForTeamsReady>>): Promise<void> {
   const id = clientId();
-  const verifier = Array.from(crypto.getRandomValues(new Uint8Array(32)), (byte) => byte.toString(16).padStart(2, "0")).join("");
+  const verifier = newVerifier();
   const back = new URL(location.href);
   if (plotPath) back.searchParams.set("plot", plotPath);
   const intent: Intent = {
@@ -260,6 +299,8 @@ async function completeMicrosoftCode(intent: Intent, code: string | null): Promi
  * A browser that keeps nothing has it for the visit.
  */
 function keepToken(token: Token): void {
+  // A new sign-in may be another account: nothing of the last one's stays.
+  if (!token.since) forgetLists();
   const text = JSON.stringify({ ...token, since: token.since ?? Date.now() });
   try {
     localStorage.setItem(tokenKey, text);
@@ -294,7 +335,10 @@ export function microsoftConnected(): boolean {
   return Boolean(token && (token.refresh_token || token.expiresAt > Date.now()));
 }
 
+const forgetLists = (): void => fileListsFor(suiteState().userId).drop("microsoft/");
+
 export function disconnectMicrosoft(): void {
+  forgetLists();
   try { localStorage.removeItem(tokenKey); } catch { /* This browser keeps nothing. */ }
   sessionStorage.removeItem(tokenKey);
   sessionStorage.removeItem(pendingKey);
@@ -348,6 +392,17 @@ const segment = encodeURIComponent;
 /** A folder: its id, or the way to it from the top of the drive ("Plot"), which may not be there yet. */
 export type DriveFolder = string | { readonly path: string };
 const folderAt = (folder?: DriveFolder) => !folder ? "root" : typeof folder === "string" ? `items/${segment(folder)}` : `root:/${folder.path.split("/").map(segment).join("/")}`;
+/** The words a person typed, without the marks Microsoft's search reads as commands. */
+const plainWords = (text: string) => text.replace(/[():"*\\]/g, " ").replace(/\s+/g, " ").trim().slice(0, 120);
+const endsIn = (name: string, endings: readonly string[]) => endings.some((ending) => name.toLowerCase().endsWith(`.${ending}`));
+/** What Microsoft answers an account with no search service: a home account has none. */
+const noSearch = (error: unknown) => error instanceof DriveError && [400, 403, 404, 501].includes(error.status);
+const newestFirst = (a: DriveItem, b: DriveItem) => (b.lastModifiedDateTime ?? "").localeCompare(a.lastModifiedDateTime ?? "");
+const fileTypes = (endings: readonly string[]) => `(${endings.map((ending) => `filetype:${ending}`).join(" OR ")})`;
+const FOUND = ["id", "name", "size", "webUrl", "parentReference", "lastModifiedDateTime"];
+const SHARED_PAGE = 100;
+const SHARED_PAGES = 5;
+type Hits = { value?: { hitsContainers?: { hits?: { resource?: DriveItem }[]; moreResultsAvailable?: boolean }[] }[] };
 const children = (base: string, folder?: DriveFolder) => `${base}/${folderAt(folder)}${typeof folder === "object" ? ":" : ""}/children`;
 /** No id is your own drive. */
 const drivePath = (drive: string | null) => drive ? `/drives/${segment(drive)}` : "/me/drive";
@@ -398,6 +453,73 @@ export class MicrosoftDrive {
   async listSharedWithMe(): Promise<DriveItem[]> {
     // Microsoft retired the sharedWithMe feed. My Files includes the user's added shortcuts.
     return (await this.listMyDrive()).filter((item) => Boolean(item.remoteItem));
+  }
+
+  private async find(request: Record<string, unknown>): Promise<{ items: DriveItem[]; more: boolean }> {
+    const answer: Hits = await (await this.graph("/search/query", {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ requests: [{ entityTypes: ["driveItem"], ...request }] }),
+    })).json();
+    const boxes = answer.value?.[0]?.hitsContainers ?? [];
+    return {
+      items: boxes.flatMap((box) => box.hits ?? []).flatMap(({ resource }) => (resource?.id && resource.name ? [resource] : [])),
+      more: boxes.some((box) => box.moreResultsAvailable === true),
+    };
+  }
+
+  /** Files with these endings anywhere the account reaches: its OneDrive, SharePoint, Teams, and what others shared. */
+  async searchFiles(text: string, endings: readonly string[]): Promise<DriveItem[]> {
+    const words = plainWords(text);
+    if (!words) return [];
+    let items: DriveItem[];
+    try {
+      items = (await this.find({ query: { queryString: `${words} ${fileTypes(endings)}` }, from: 0, size: 50, fields: FOUND })).items;
+    } catch (error) {
+      if (!noSearch(error)) throw error;
+      const q = segment(words.replaceAll("'", "''"));
+      const page: Page<DriveItem> = await (await this.graph(`/me/drive/root/search(q='${q}')?$top=50`)).json();
+      items = page.value.map(realItem);
+    }
+    return items.filter((item) => !item.folder && endsIn(item.name, endings));
+  }
+
+  /** The newest files with these endings, or null for an account Microsoft keeps no such list for (a home one). */
+  async recentFiles(endings: readonly string[]): Promise<DriveItem[] | null> {
+    const ask = (more: object) => this.find({ query: { queryString: fileTypes(endings) }, from: 0, size: 25, fields: FOUND, ...more });
+    try {
+      const { items } = await ask({ sortProperties: [{ name: "lastModifiedDateTime", isDescending: true }] }).catch((error: unknown) => {
+        // A company whose search refuses a sort still gets the list.
+        if (error instanceof DriveError && error.status === 400) return ask({});
+        throw error;
+      });
+      return items.filter((item) => !item.folder && endsIn(item.name, endings)).sort(newestFirst);
+    } catch (error) {
+      if (noSearch(error)) return null;
+      throw error;
+    }
+  }
+
+  /** What other people shared, newest first. Microsoft retired its own list of these; search knows each file's people. */
+  async sharedItems(): Promise<{ items: DriveItem[]; more: boolean }> {
+    const me: { mail?: string | null; userPrincipalName?: string | null } = await (await this.graph("/me?$select=mail,userPrincipalName")).json();
+    const people = [...new Set([me.mail, me.userPrincipalName])].filter((each) => /^[^\s"\\@]+@[^\s"\\@]+$/.test(each ?? ""));
+    const found = new Map<string, DriveItem>();
+    let more = false;
+    try {
+      for (let page = 0; people.length && page < SHARED_PAGES; page += 1) {
+        const next = await this.find({
+          query: { queryString: people.map((each) => `SharedWithUsersOWSUser:"${each}"`).join(" OR ") }, from: page * SHARED_PAGE, size: SHARED_PAGE,
+        });
+        for (const item of next.items) if (item.parentReference?.driveId) found.set(`${item.parentReference.driveId}/${item.id}`, item);
+        more = next.more;
+        if (!more) break;
+      }
+    } catch (error) {
+      if (!noSearch(error)) throw error;
+    }
+    // A home account has no search: what it has is the folders it added to its own OneDrive.
+    if (!found.size) return { items: await this.listSharedWithMe(), more: false };
+    return { items: [...found.values()].sort(newestFirst), more };
   }
 
   async resolveShareLink(value: string): Promise<DriveItem> {

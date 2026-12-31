@@ -9,6 +9,7 @@ import { connectMicrosoft, DriveError, MicrosoftDrive, microsoftConnected, micro
 import { GOOGLE_SAVE_FOLDER, needsConnect, saveToGoogleDrive } from "../suite/google-drive.ts";
 import { failureWords } from "../vendor/survey-feel/failureWords.js";
 import { mountSaveToDrive, type SavePlace, type SaveProblem, type SaveSource, type SaveToDriveOptions } from "../vendor/survey-feel/saveToDrive.js";
+import { type ExportChoice, type ExportInfo, mountExportChoices, type ExportChoices } from "./export-pdf-dialog.ts";
 import { connectGoogleInTab, forgetGoogle, googleReady } from "./google-drive-picker.ts";
 import { openHomeDialog } from "./home-dialog.ts";
 import { icon } from "./icons.ts";
@@ -36,7 +37,9 @@ export type SaveJob = {
   readonly name: string;
   /** A drawing is open, so CAD is one of the types. */
   readonly cad: boolean;
-  readonly make: (format: CloudFormat, say: (words: string) => void) => Promise<Blob>;
+  /** The set's pages, to choose from for a PDF or PowerPoint. */
+  readonly pages: ExportInfo;
+  readonly make: (format: CloudFormat, say: (words: string) => void, choice?: ExportChoice) => Promise<Blob>;
   /** Tells the person, and offers the file. */
   readonly saved: (words: string, open: { label: string; url: string } | null) => void;
 };
@@ -61,11 +64,25 @@ function openSaveWindow<Id>(drive: Drive<Id>, job: SaveJob, error?: string): voi
   const title = card.querySelector<HTMLElement>(".home-dialog-title")!;
   title.classList.add("save-drive-title");
   title.insertAdjacentHTML("afterbegin", icon(drive.logo, 18));
+  const choosesPages = (type: string): type is "pdf" | "pptx" => type === "pdf" || type === "pptx";
+  let type: CloudFormat = "pdf";
+  let choices: ExportChoices | undefined;
   const window_ = mountSaveToDrive<Id, Blob>({ body: card.querySelector(".home-dialog-body")!, foot: card.querySelector(".home-dialog-foot")! }, {
     ...drive,
     drive: drive.name,
     types: cloudTypes(job.name, job.cad),
-    make: (type, { say }) => job.make(type as CloudFormat, say),
+    // Export's own choices, folded away. The other files always hold the same thing.
+    choices: {
+      label: "Pages",
+      words: () => choosesPages(type) ? choices?.words() ?? "" : ({ xlsx: "All schedules", vsdx: "All pages", dxf: "This page" })[type],
+      mount: (host) => { choices = mountExportChoices(host, "pdf", job.pages, { changed: () => window_?.changed() }); },
+      fixed: (each) => !choosesPages(each),
+    },
+    onType: (next) => {
+      type = next as CloudFormat;
+      if (choosesPages(type)) choices?.forKind(type);
+    },
+    make: async (each, { say }) => job.make(each as CloudFormat, say, choosesPages(each) ? await choices?.choice() : undefined),
     saved: ({ name, url, place }) => {
       dialog.close();
       job.saved(place === drive.name ? `Saved ${name} to ${drive.name}.` : `Saved ${name} to ${drive.name}, in ${place}.`, url ? { label: `Open in ${drive.name}`, url } : null);
@@ -153,9 +170,9 @@ export function openSaveToOneDrive(job: SaveJob & { readonly plotPath: string | 
     keep: "plot",
     stops: true,
     connected: ready,
-    connect: async () => {
-      await connectMicrosoft("save", job.plotPath);
-      // Not connected here: the page is leaving for Microsoft's, and comes back to this window.
+    connect: async ({ signal }) => {
+      await connectMicrosoft("save", job.plotPath, { signal });
+      // Not connected here: the browser blocked the tab, so the page is leaving for Microsoft's, and comes back to this window.
       return ready();
     },
     save: async (file, { name, place, taken, signal, say }) => {

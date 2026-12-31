@@ -8,7 +8,7 @@ import { renderIssuePdf } from "../src/document/index.ts";
 import { newProjectDocument } from "../src/document/new-project.ts";
 import { inspectIssuePdf, issuePdfUnprintable, PdfPageBuilder, writeArchDPdf } from "../src/document/pdf-write.ts";
 import { drawnRuns, unicodeRuns } from "../src/document/pdf-unicode.ts";
-import { unicodeFaceUnits } from "../src/document/print-text.ts";
+import { boldWidthIn, regularWidthIn, unicodeFaceUnits } from "../src/document/print-text.ts";
 import { planWalkImport, readWalkFile } from "../src/document/walk-import.ts";
 import { printPromptFrom } from "../src/sheet/print-ui.ts";
 
@@ -144,6 +144,26 @@ describe("Unicode Issue PDF (#694)", () => {
     expect(await blankGlyphs(bytes)).toEqual([]);
     expect(unicodeRuns("≤", () => true)[0]?.face, "the narrow sign, not the full-width one").toBe("UM");
     expect([..."≤≥≠≈√∞→✅"].map((ch) => unicodeFaceUnits(ch.codePointAt(0)!))).toEqual([573, 573, 573, 573, 680, 930, 1000, 1270]);
+  });
+
+  it("prints accented letters, curly quotes, Greek and Russian as wide as they are measured, in both weights, so a line stays in its box (KAL-1016)", async () => {
+    const words = ["Τοποθετήστε την κάμερα πάνω από", "Установите камеру над главным", "Zamontuj kamerę nad głównym wejściem", "Phòng họp trường", "№ 5 • 3′ 6″", "Île “É” · l’entrée…"];
+    const page = new PdfPageBuilder();
+    words.forEach((text, index) => {
+      page.textIn({ xIn: 1, yIn: 1 + index, text, sizePt: 72, font: "F1", color: "#000000" });
+      page.textIn({ xIn: 1, yIn: 12 + index, text, sizePt: 72, font: "F2", color: "#000000" });
+    });
+    const bytes = await writeArchDPdf([page.build()]);
+    expect(await blankGlyphs(bytes)).toEqual([]);
+    const pdf = await getDocument({ data: bytes.slice(), disableFontFace: true, isEvalSupported: false }).promise;
+    const { items } = await (await pdf.getPage(1)).getTextContent();
+    const wide = new Map<number, number>();
+    for (const item of items) if ("str" in item) wide.set(Math.round(item.transform[5]), (wide.get(Math.round(item.transform[5])) ?? 0) + item.width / 72);
+    await pdf.destroy();
+    const printed = [...wide].sort((a, b) => b[0] - a[0]).map(([, width]) => width);
+    const measured = [...words.map((text) => regularWidthIn(text, 72)), ...words.map((text) => boldWidthIn(text, 72))];
+    expect(printed).toHaveLength(measured.length);
+    measured.forEach((width, index) => expect(printed[index]! / width, words[index % words.length]).toBeCloseTo(1, 2));
   });
 
   it("takes a whole line's Chinese from one face", () => {
