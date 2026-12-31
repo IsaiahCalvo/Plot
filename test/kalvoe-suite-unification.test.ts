@@ -84,6 +84,20 @@ describe("shared Kal Voe sign-in", () => {
     expect(storage.getItem(AUTH_STORAGE_KEY)).toBeNull();
   });
 
+  it("links on the one accounts page in a browser on kalvoe.com, never through the sign-in server's own address", async () => {
+    const went: string[] = [];
+    const href = "https://plot.kalvoe.com/?job=7";
+    const win: Record<string, unknown> = { navigator: { onLine: true, userAgent: "Chrome" }, location: { protocol: "https:", hostname: "plot.kalvoe.com", search: "?job=7", href, origin: "https://plot.kalvoe.com", assign: (to: string) => went.push(to) } };
+    win.top = win;
+    vi.stubGlobal("window", win);
+    await linkOAuthProvider("google");
+    const page = new URL(went[0]!);
+    expect(page.origin + page.pathname).toBe("https://accounts.kalvoe.com/link");
+    expect(page.searchParams.get("provider")).toBe("google");
+    expect(page.searchParams.get("return_to")).toBe(href);
+    expect(mocks.linkIdentity).not.toHaveBeenCalled();
+  });
+
   it("links Google and Microsoft and requires one identity to remain", async () => {
     browser("plot.kalvoe.com");
     mocks.linkIdentity.mockResolvedValue({ error: null });
