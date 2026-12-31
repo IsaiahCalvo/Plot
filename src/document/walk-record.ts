@@ -28,7 +28,7 @@ export type WalkSent = {
 /** A page's Building, Wing and Floor, in the walk's own words. */
 export type PagePlace = { readonly building?: string; readonly wing?: string; readonly floor?: string };
 /** A drawn mark as the walk last sent it, and as it then stood here: each a short print (walk-marks.ts). */
-export type MarkSent = { readonly sent: string; readonly here: string; /** Its parts as last sent, a short print each. A mark from before Plot kept these has none. */ readonly parts?: readonly string[] };
+export type MarkSent = { readonly sent: string; readonly here: string; /** Its parts as last sent, a short print each. A mark from before Plot kept these has none. */ readonly parts?: readonly string[]; /** The parts a crew in Survey had changed, when it came through there: one they put back is news too. */ readonly crew?: readonly string[] };
 /** A page's plan as the walk last sent it, and as it then stood here: each a short print (walk-plans.ts). `here` is blank when Plot can't tell. */
 export type PlanSent = { readonly sent: string; readonly here: string; /** What was typed into its form boxes, a short print. A plan from before Plot kept this has none. */ readonly typed?: string; /** The /Rotate of the page as it came. A plan from before Plot kept this has none. */ readonly rotate?: number };
 export type WalkRecord = {
@@ -76,7 +76,7 @@ export function parseWalks(raw: unknown, sheets: readonly Sheet[], devices: read
     }])) : {},
     ...(Array.isArray(one.leftOut) ? { leftOut: one.leftOut.filter((name): name is string => typeof name === "string") } : {}),
     ...(isRecord(one.closets) ? { closets: Object.fromEntries(Object.entries(one.closets).filter((entry): entry is [string, string] => typeof entry[1] === "string")) } : {}),
-    ...(isRecord(one.marks) ? { marks: Object.fromEntries(Object.entries(one.marks).filter((entry): entry is [string, MarkSent] => isRecord(entry[1]) && typeof entry[1].sent === "string" && typeof entry[1].here === "string").map(([id, { sent, here, parts }]) => [id, { sent, here, ...(Array.isArray(parts) && parts.every((part) => typeof part === "string") ? { parts } : {}) }])) } : {}),
+    ...(isRecord(one.marks) ? { marks: Object.fromEntries(Object.entries(one.marks).filter((entry): entry is [string, MarkSent] => isRecord(entry[1]) && typeof entry[1].sent === "string" && typeof entry[1].here === "string").map(([id, { sent, here, parts, crew }]) => [id, { sent, here, ...(Array.isArray(parts) && parts.every((part) => typeof part === "string") ? { parts } : {}), ...(Array.isArray(crew) && crew.every((part) => typeof part === "string") ? { crew } : {}) }])) } : {}),
     ...(isRecord(one.plans) ? { plans: Object.fromEntries(Object.entries(one.plans).filter((entry): entry is [string, PlanSent] => isRecord(entry[1]) && typeof entry[1].sent === "string" && typeof entry[1].here === "string").map(([id, { sent, here, typed, rotate }]) => [id, { sent, here, ...(rotate === 0 || rotate === 90 || rotate === 180 || rotate === 270 ? { rotate } : {}), ...(typeof typed === "string" ? { typed } : {}) }])) } : {}),
     ...(isRecord(one.fromSurvey) ? { fromSurvey: Object.fromEntries(Object.entries(one.fromSurvey).filter((entry): entry is [string, string] => typeof entry[1] === "string")) } : {}),
   }));

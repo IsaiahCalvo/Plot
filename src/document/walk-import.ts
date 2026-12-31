@@ -432,7 +432,8 @@ export async function planWalkImport(document: PlotDocument, sent: WalkFile, pic
     const title = withDocumentName(pageTitle(page, walk.pkg.sourceApp, walk.pkg.pages ?? []), page, walk.pkg.pages ?? []);
     const box = planBox(page, walk.pkg.sourceApp);
     const app = walk.pkg.sourceApp === "plot" ? `plot:${clean(walk.pkg.job?.suiteJobId)}` : walk.pkg.sourceApp;
-    const key = walkPageKey(page, app);
+    // A Survey drawing that came from a walk goes by the walk's name for it (walk-own-pages.ts).
+    const key = walkPageKey(page, walk.pkg.sourceApp === "survey" && page.source?.app === "walkthru" ? "walkthru" : app);
     const own = page.ownSheet ? allSheets(draft).find((sheet) => sheet.id === page.ownSheet) : undefined;
     let had = own ?? (key ? allSheets(draft).find((sheet) => sheet.suitePage === key) : undefined);
     if (key && keeps) { keyOfPage.set(clean(page.pageId), key); placeOfKey.set(key, placeOf(page)); if (page.cameFrom?.app === "survey" && clean(page.cameFrom.nativeId)) fromSurvey[key] = clean(page.cameFrom.nativeId); }
@@ -596,8 +597,13 @@ export async function planWalkImport(document: PlotDocument, sent: WalkFile, pic
     return { sheetId: sheet.id, toPlan: (point) => spotOn(clean(pageId), sheet, point)! };
   };
   const survey = walk.pkg.sourceApp === "survey";
+  // A Category left out of the walk is named in the review. It gets no pins when the walk's pages come by way of Survey.
+  const walkPages = new Set((walk.pkg.pages ?? []).filter((page) => page.source?.app === "walkthru").map((page) => clean(page.pageId)));
+  const leftOutBefore = new Set((document.walks ?? []).flatMap((one) => one.leftOut ?? []));
   const surveyPins = survey ? (walk.pkg.items ?? []).flatMap((item) => {
     const id = clean(item.suiteId);
+    // One deleted here is offered back in the review.
+    if (memory.devices.has(id) || walkPages.has(clean(item.pageId)) && leftOutBefore.has(clean(item.library?.categoryName))) return [];
     if (!id || !isFraction(item.position) || placed.list.some((entry) => entry.suiteId === id) ||
         draft.devices.some((device) => deviceSuiteId(device) === id)) return [];
     return [{ kind: "pin", id: `survey-marker:${id}`, pageId: item.pageId, position: item.position,
