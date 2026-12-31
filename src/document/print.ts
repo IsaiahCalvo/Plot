@@ -379,7 +379,7 @@ function drawUnderlay(page: PdfPageBuilder, sheet: Sheet, pdfSource: PdfUnderlay
   page.textIn({
     xIn: xIn + 0.12,
     yIn: yIn + 0.32,
-    text: "Underlay",
+    text: "Floor plan",
     sizePt: 14,
     font: "F2",
     color: "#16324f",

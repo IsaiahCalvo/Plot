@@ -1233,6 +1233,12 @@ html[data-theme="dark"] [data-stencil] .tile-fig:has(image, img) {
     margin-bottom: var(--sc-dock-h, min(420px, 55dvh));
   }
 
+  /* The floating panel of a narrow window has its foot set above the band already. With both, a small laptop's panel
+     had no height left (KAL-1016). */
+  .app.has-schedule:has(> .schedule-dock > .schedule-card.is-wide) .desk-stack:is(.is-medium, .is-narrow) .left-panel {
+    margin-bottom: 0;
+  }
+
   #app .schedule-dock .schedule-card,
   #app .schedule-dock .schedule-card.is-wide {
     width: 100%;

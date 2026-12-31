@@ -7839,7 +7839,7 @@ async function placeUnderlay(file: File, dropped?: DropSpot): Promise<void> {
     }
     state.focus = "viewport";
     render();
-    await persistOpen("Placed Underlay");
+    await persistOpen("Placed floor plan");
     const page = (source.pageCount ?? 1) > 1 ? ` page ${source.page}` : "";
     // A kept scale is news; a plain place shows on the canvas (Rayon shows no toast).
     const placed = source.placeAt
@@ -7880,7 +7880,7 @@ async function placeUnderlay(file: File, dropped?: DropSpot): Promise<void> {
       }
     }
   } catch (error) {
-    const message = error instanceof Error ? error.message : "Plot can't place that Underlay";
+    const message = error instanceof Error ? error.message : "Plot can't place that floor plan";
     setStatus(message, "error");
   } finally {
     busy(null);
@@ -7966,7 +7966,7 @@ async function nudgeUnderlay(xIn: number, yIn: number): Promise<void> {
   const before = findSheet(state.document, state.selectedSheetId);
   try {
     // Every frame of the drag writes; the release is the one undo step.
-    dragWrite("drag:underlay", { type: "nudgeUnderlay", sheetId: state.selectedSheetId, xIn, yIn }, "Move the Underlay");
+    dragWrite("drag:underlay", { type: "nudgeUnderlay", sheetId: state.selectedSheetId, xIn, yIn }, "Move plan");
     const after = findSheet(state.document, state.selectedSheetId);
     if (before && after) {
       if (JSON.stringify(before.titleBlock) !== JSON.stringify(after.titleBlock)) {
@@ -7978,10 +7978,10 @@ async function nudgeUnderlay(xIn: number, yIn: number): Promise<void> {
     }
     window.clearTimeout(fieldSaveTimer);
     fieldSaveTimer = window.setTimeout(() => {
-      void persistOpen("Saved Underlay");
+      void persistOpen("Saved floor plan");
     }, 280);
   } catch (error) {
-    setStatus(error instanceof Error ? error.message : "Plot can't nudge the Underlay", "error");
+    setStatus(error instanceof Error ? error.message : "Plot can't move the floor plan", "error");
     render();
   }
 }
@@ -12978,7 +12978,12 @@ async function createAndSave(): Promise<void> {
     then?.();
     const plan = microsoftNewPlan;
     microsoftNewPlan = null;
-    if (plan) await placeUnderlay(plan);
+    if (plan) {
+      const madeAt = state.openPath;
+      await placeUnderlay(plan);
+      // The plan is what the job was made from, so it is there from the start: Undo took it off a job he had just opened.
+      if (state.document && state.openPath === madeAt && history.depth().past === 1 && /^(Import|Place) /.test(history.undoLabel() ?? "")) history.reset(state.document);
+    }
     await refreshJobs();
     await refreshAllPlots({ quiet: true });
   } catch (error) {

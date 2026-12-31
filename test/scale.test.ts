@@ -213,7 +213,7 @@ describe("calibrate Drawing Scale", () => {
           apply: { kind: "thisPage" },
         },
       }),
-    ).toThrow(/Place an Underlay/);
+    ).toThrow(/Place a floor plan/);
 
     const calibrated = applyAction({
       document: placePng(),

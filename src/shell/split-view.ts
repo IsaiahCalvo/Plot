@@ -379,10 +379,14 @@ function applyInsets(next: Insets): void {
   setInsets(next);
 }
 
+/** A left pane slimmer than this has no room for the page strip beside an open side panel: the panel starts under it. */
+const SLIM_PANE_PX = 600;
+
 function setInsets(next: Insets): void {
   const on = next.top + next.right + next.bottom + next.left > 0;
   const html = document.documentElement;
   html.classList.toggle("has-split", on);
+  html.classList.toggle("has-slim-pane", on && next.top + next.left === 0 && (workArea()?.width ?? Infinity) - next.right < SLIM_PANE_PX);
   if (next.top === insets.top && next.right === insets.right && next.bottom === insets.bottom && next.left === insets.left) return;
   insets = next;
   html.style.setProperty("--split-t", `${next.top}px`);

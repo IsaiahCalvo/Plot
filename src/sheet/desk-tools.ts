@@ -726,7 +726,7 @@ export function bindUnderlay(input: {
     const liveCalibrate = calibrate.session?.sheetId === input.sheet.id ? calibrate.session : null;
     if (liveCalibrate && (liveCalibrate.step === "a" || liveCalibrate.step === "b")) {
       if (!input.sheet.viewport.underlay) {
-        liveCalibrate.error = "Place an Underlay before you set Drawing Scale";
+        liveCalibrate.error = "Place a floor plan before you set Drawing Scale";
         refreshCalibrate();
         event.preventDefault();
         event.stopPropagation();
@@ -1027,7 +1027,7 @@ export function bindUnderlay(input: {
     const session = calibrate.session?.sheetId === input.sheet.id ? calibrate.session : null;
     if (session && (session.step === "a" || session.step === "b")) {
       if (!input.sheet.viewport.underlay) {
-        session.error = "Place an Underlay before you set Drawing Scale";
+        session.error = "Place a floor plan before you set Drawing Scale";
         refreshCalibrate();
         return;
       }

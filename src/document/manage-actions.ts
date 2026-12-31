@@ -19,7 +19,7 @@ export type ManageAction =
   | { readonly type: "placeUnplacedDevice"; readonly sheetId: string; readonly deviceId: string; readonly xIn: number; readonly yIn: number };
 
 export const MANAGE_ACTION_LABELS: Readonly<Record<ManageAction["type"], string>> = {
-  removeUnderlay: "Remove the Underlay",
+  removeUnderlay: "Remove floor plan",
   deleteView: "Delete View",
   removeSheetTable: "Remove the schedule from the Page",
   removeNotes: "Delete the Keynotes frame",
@@ -38,7 +38,7 @@ export function applyManageSheetAction(sheet: Sheet, action: Exclude<ManageActio
   switch (action.type) {
     case "removeUnderlay":
       if (!sheet.viewport.underlay) {
-        throw new ManageError("This Page has no Underlay");
+        throw new ManageError("This Page has no floor plan");
       }
       // The Drawing Scale came from the plan he took away; the Viewport keeps it
       // so Devices and Shapes do not change size under him (Replace re-places).

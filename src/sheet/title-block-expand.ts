@@ -75,7 +75,7 @@ export function titleBlockLine(open = expanded): string {
 export function titleBlockExpandToolHtml(open = expanded): string {
   const word = open ? "Collapse" : "Expand";
   const tip = open ? "Put the title block back on the Page" : saveState.get() === "readonly" ? "Show the title block big and level" : "Show the title block big and level to type in";
-  return `<button type="button" class="mode-tool" data-tb-expand aria-pressed="${open}" data-tip="${tip}">${icon(open ? "collapse" : "expand", 14)}<span>${word}</span></button>`;
+  return `<button type="button" class="mode-tool" data-tb-expand aria-label="${word}" aria-pressed="${open}" data-tip="${tip}">${icon(open ? "collapse" : "expand", 14)}<span>${word}</span></button>`;
 }
 
 /** The strip is chrome the app paints; flip its button and line in place, as Move plan's lock does. */

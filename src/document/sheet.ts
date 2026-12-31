@@ -453,8 +453,8 @@ export function scaleHint(sheet: Sheet): string {
   const fixed = sheet.kind === "detail" || sheet.kind === "schedule" || sheet.kind === "riser" || sheet.kind === "diagram" || sheet.kind === "photos" || sheet.kind === "typical";
   if (fixed) return "This page has no scale, so it prints None.";
   const unscaled = /^B\d+$/.test(sheet.id) ? "NTS" : "None";
-  if (sheet.viewport.underlay) return `Calibrate sets this from two points on the Underlay. With no scale it prints ${unscaled}.`;
-  return `Place an Underlay first. With no scale it prints ${unscaled}.`;
+  if (sheet.viewport.underlay) return `Calibrate sets this from two points on the floor plan. With no scale it prints ${unscaled}.`;
+  return `Place a floor plan first. With no scale it prints ${unscaled}.`;
 }
 
 /** The Drawing Size the title block prints: the set's paper (11x17 when the set prints on it), else the template's, Arch D. */

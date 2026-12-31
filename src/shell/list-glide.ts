@@ -1,3 +1,4 @@
+import { fromFirstFrame } from "../vendor/survey-feel/utils/motion.js";
 import { reducedMotion } from "./dialog-fade.ts";
 import { laidOutBox } from "./flip-glide.ts";
 import { settleEase, settleMs } from "./paint-slots.ts";
@@ -94,6 +95,6 @@ export function captureListRows(app: ParentNode, grown: readonly List[]): (() =>
         }
       }
     }
-    for (const { el, dy, duration } of moves) el.animate([{ transform: `translateY(${dy}px)` }, { transform: "translateY(0)" }], { duration, easing });
+    for (const { el, dy, duration } of moves) fromFirstFrame(el.animate([{ transform: `translateY(${dy}px)` }, { transform: "translateY(0)" }], { duration, easing }));
   };
 }

@@ -117,7 +117,7 @@ export function viewLockNow(): { readonly locked: boolean } | null {
 
 function viewLockToolHtml(locked: boolean): string {
   const word = locked ? "Unlock view" : "Lock view";
-  return `<button type="button" class="mode-tool" data-view-lock aria-pressed="${locked}" data-tip="${word}">${icon(locked ? "lock" : "unlock", 14)}<span>${word}</span></button>`;
+  return `<button type="button" class="mode-tool" data-view-lock aria-label="${word}" aria-pressed="${locked}" data-tip="${word}">${icon(locked ? "lock" : "unlock", 14)}<span>${word}</span></button>`;
 }
 
 function onViewLock(event: MouseEvent): void {

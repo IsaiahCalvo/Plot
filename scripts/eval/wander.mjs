@@ -2,6 +2,10 @@
 //   SEED=7 STEPS=60 SHOW=30 node scripts/eval/run.mjs wander     PICTURES=<folder> keeps a picture of each fault
 // After every step the window must still be whole. At the end what is on screen is what a fresh start paints, and a run
 // of Undo and Redo gives the same job back. The idea and its shape are Survey's (scripts/evals/areas/wander.mjs).
+import { execFileSync } from "node:child_process";
+import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { sleep } from "./kit.mjs";
 
 const dice = (seed) => () => { seed = (seed + 0x6d2b79f5) | 0; let v = Math.imul(seed ^ (seed >>> 15), 1 | seed); v = (v + Math.imul(v ^ (v >>> 7), 61 | v)) ^ v; return ((v ^ (v >>> 14)) >>> 0) / 4294967296; };
@@ -171,9 +175,22 @@ export async function wander(bench, check) {
     await check("Any order", `The window stays whole (seed ${seed})`, async () => {
       const w = await bench.window({ light: seed % 2 === 0, ...(seed % 3 === 0 ? { width: 1100, height: 720 } : {}) });
       const { page } = w;
-      await w.open(seed % 2 ? "Sample Two-Story School" : "Sample School");
+      let called = seed % 2 ? "Sample Two-Story School" : "Sample School";
+      // FROM=new starts an empty job, FROM=<file> one made from that plan.
+      if (process.env.FROM) {
+        const keys = () => page.evaluate(() => Object.keys(globalThis.__plotSiteJobs()));
+        await w.home(); const old = new Set(await keys());
+        if (process.env.FROM === "new") {
+          await page.getByRole("button", { name: "New / Import" }).first().click();
+          await page.getByRole("dialog").last().getByText("New document").first().click(); await sleep(700);
+          await page.keyboard.type("Empty Job");
+          const go = page.getByRole("dialog").last().getByRole("button", { name: /^Create/ }).last(); if (await go.count()) await go.click();
+          await page.waitForSelector(".app.has-project", { timeout: 20_000 });
+        } else { const { opened, said } = await w.bring(process.env.FROM); if (!opened) throw new Error(`the plan does not open: ${said}`); }
+        for (let i = 0; i < 20 && !(called = (await keys()).find((key) => !old.has(key))); i += 1) await sleep(300);
+      } else await w.open(called);
       // The job without the time it was saved, what is picked, and where Plot itself put a list of notes nobody has moved.
-      const text = async () => JSON.stringify(await w.job(), (key, value) => (/^(savedAt|updatedAt|modifiedAt|activity|revisionTime|selection|lastOpenSheetId|tagKept)$/.test(key) || (key === "notes" && value?.placed === false) ? undefined : value));
+      const text = async () => JSON.stringify(await w.job(called), (key, value) => (/^(savedAt|updatedAt|modifiedAt|activity|revisionTime|selection|lastOpenSheetId|tagKept)$/.test(key) || (key === "notes" && value?.placed === false) ? undefined : value));
       const began = await text();
       const { did, wrong, say } = await walk(w, seed, Number(process.env.STEPS ?? 50));
       if (process.env.LOG) console.log(did.map((what, i) => `${i + 1} ${what}`).join("\n"));
@@ -210,6 +227,54 @@ export async function wander(bench, check) {
         const off = both.filter((id) => drawn[id].some((n, i) => Math.abs(n - fresh[id][i]) > 4));
         const gone = Object.keys(drawn).filter((id) => !fresh[id]), extra = Object.keys(fresh).filter((id) => !drawn[id]);
         if (both.length && (off.length || gone.length || extra.length)) await say(`a fresh start looks different: ${off.length} moved, ${gone.length} gone, ${extra.length} more${off.length ? ` (${off[0]} ${drawn[off[0]]} then ${fresh[off[0]]})` : ""}`);
+      }
+      // FILES=1: whatever state the job is in, each file still goes out whole, and the saved copy opens as the same job.
+      if (process.env.FILES) {
+        const dir = mkdtempSync(join(tmpdir(), "wander-"));
+        const run = (tool, ...args) => { try { return execFileSync(tool, args, { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"], maxBuffer: 1 << 28 }); } catch (error) { return `!${error.stderr || error.message}`; } };
+        const pages = await page.locator(".sheet-tab:visible").count();
+        for (const label of ["Export PDF", "PowerPoint", "Excel", "Visio", "CAD", "Save a copy"]) {
+          // A page with no plan has no CAD file: its row is off.
+          if (label === "CAD") {
+            await page.locator('[data-head-menu="share"]').click(); await sleep(300);
+            const off = await page.locator("#head-menu-share .menu-item", { hasText: "CAD" }).first().evaluate((e) => e.disabled || e.getAttribute("aria-disabled") === "true").catch(() => true);
+            await page.keyboard.press("Escape"); await sleep(300);
+            if (off) continue;
+          }
+          const file = await w.save(label).catch((error) => String(error).slice(0, 80));
+          if (typeof file === "string") { await say(`${label}: no file (${file}; ${(await page.evaluate(() => globalThis.__evalToasts?.at(-1))) ?? ""})`); await page.keyboard.press("Escape"); continue; }
+          const name = file.suggestedFilename(), at = join(dir, name);
+          await file.saveAs(at); await sleep(500);
+          if (/\.pdf$/.test(name)) {
+            const about = run("pdfinfo", at), words = run("pdftotext", at, "-");
+            if (!/Pages:\s+\d/.test(about) || Number(/Pages:\s+(\d+)/.exec(about)?.[1]) < pages) await say(`the PDF is not whole: ${pages} pages here, ${about.slice(0, 80)}`);
+            const odd = /.{0,20}\b(undefined|NaN)\b.{0,20}|\[object Object\]/.exec(words); if (odd) await say(`the PDF says ${odd[0]}`);
+          } else if (/\.(pptx|xlsx|vsdx|zip)$/.test(name)) {
+            const about = run("unzip", "-tq", at); if (!/No errors/.test(about)) await say(`${name} is not whole: ${about.slice(0, 100)}`);
+            const odd = /.{0,20}(>undefined<|"NaN"|"undefined"|>NaN<|\[object Object\]).{0,20}/.exec(run("unzip", "-p", at, "*.xml")); if (odd) await say(`${name} says ${odd[0]}`);
+          } else if (/\.dxf$/.test(name)) {
+            const text = readFileSync(at, "latin1"); if (!/EOF\s*$/.test(text) || /\bNaN\b|undefined|Infinity/.test(text)) await say(`${name} is not whole`);
+          } else if (/\.plt$/.test(name)) {
+            const bare = (value) => JSON.stringify(value, (key, v) => (/^(savedAt|updatedAt|modifiedAt|activity|revisionTime|selection|lastOpenSheetId|tagKept)$/.test(key) ? undefined : v)).length;
+            const before = bare(await w.job(called));
+            const next = await bench.window(); await next.home();
+            await next.page.getByRole("button", { name: "New / Import" }).first().click();
+            const [chooser] = await Promise.all([next.page.waitForEvent("filechooser"), next.page.getByText("Choose a file").click()]);
+            const jobs = () => next.page.evaluate(() => Object.entries(globalThis.__plotSiteJobs()).map(([key, one]) => [key, JSON.parse(JSON.stringify(one.document ?? one))]));
+            const old = new Set((await jobs()).map(([key]) => key));
+            await chooser.setFiles(at);
+            if (!(await next.page.waitForSelector(".app.has-project", { timeout: 20_000 }).then(() => true, () => false))) await say(`the saved copy does not open: ${await next.page.evaluate(() => globalThis.__evalToasts.join(" "))}`);
+            else {
+              await sleep(1500);
+              const [, copy] = (await jobs()).find(([key]) => !old.has(key)) ?? [];
+              const after = copy ? bare(copy) : 0;
+              if (Math.abs(after - before) > before / 100) await say(`the saved copy opens as another job: ${before} letters, then ${after}`);
+            }
+            await next.shut();
+          } else await say(`${label} gives ${name}`);
+          if (process.env.LOG) console.log(label, name);
+        }
+        rmSync(dir, { recursive: true, force: true });
       }
       for (const what of w.errors) await say(`an error: ${what.slice(0, 160)}`);
       await w.shut();

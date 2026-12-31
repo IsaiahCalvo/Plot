@@ -630,7 +630,7 @@ async function walkViewport(browser, viewport) {
   record({
     viewport: viewport.name,
     step: "2 underlay",
-    clicked: "Place Underlay adelphi-l1.png",
+    clicked: "Place floor plan adelphi-l1.png",
     ok: underlayPlaced,
     happened: (await toastText(page)) || (underlayPlaced ? "underlay node present" : "no underlay"),
   });

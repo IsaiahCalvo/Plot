@@ -199,7 +199,7 @@ describe("place and nudge an Underlay", () => {
         document,
         action: { type: "nudgeUnderlay", sheetId: "B1", xIn: 1, yIn: 1 },
       }),
-    ).toThrow(/no Underlay/);
+    ).toThrow(/no floor plan/);
   });
 
   it("fits source aspect into the Viewport without using source units as paper inches", () => {

@@ -126,21 +126,21 @@ function underlayParts(sheet: Sheet): { everyday: string; contrast: string; file
   ).join("");
   const value = Math.round(display.opacity * 100);
   const slider = `<div class="pp-slider">
-      <input type="range" min="${Math.round(MIN_UNDERLAY_OPACITY * 100)}" max="100" step="5" value="${value}" data-underlay-opacity aria-label="Underlay opacity" aria-valuetext="${percent(display.opacity)}" style="--fill-pct:${value}%" ${off} />
+      <input type="range" min="${Math.round(MIN_UNDERLAY_OPACITY * 100)}" max="100" step="5" value="${value}" data-underlay-opacity aria-label="Floor plan opacity" aria-valuetext="${percent(display.opacity)}" style="--fill-pct:${value}%" ${off} />
       <output class="pp-slider-value num" data-underlay-opacity-value>${percent(display.opacity)}</output>
     </div>`;
   const contrastValue = Math.round((display.levels ?? 0) * 100);
   const contrastMax = Math.round(MAX_UNDERLAY_LEVELS * 100);
   // Color shows the file as it is, so it has no Contrast.
   const contrast = display.tone !== "faded" ? "" : ppKit.row("Contrast", `<div class="pp-slider">
-      <input type="range" min="0" max="${contrastMax}" step="1" value="${contrastValue}" data-underlay-levels aria-label="Underlay contrast" aria-valuetext="${contrastValue}%" title="Darkens a pale plan: its own line tone prints as black lines do. 0% leaves the plan as drawn." style="--fill-pct:${(contrastValue / contrastMax) * 100}%" ${off} />
+      <input type="range" min="0" max="${contrastMax}" step="1" value="${contrastValue}" data-underlay-levels aria-label="Floor plan contrast" aria-valuetext="${contrastValue}%" title="Darkens a pale plan: its own line tone prints as black lines do. 0% leaves the plan as drawn." style="--fill-pct:${(contrastValue / contrastMax) * 100}%" ${off} />
       <output class="pp-slider-value num" data-underlay-levels-value>${contrastValue}%</output>
     </div>`);
   installUnderlayPanelListeners();
   settleSliders();
   return {
     everyday: `
-    ${ppKit.row("Display", `<div class="seg pp-seg" role="group" aria-label="Underlay display">${tones}</div>`)}
+    ${ppKit.row("Display", `<div class="seg pp-seg" role="group" aria-label="Floor plan display">${tones}</div>`)}
     ${ppKit.row("Opacity", slider)}
     ${planLayersRowHtml(sheet)}`,
     contrast,
@@ -155,7 +155,7 @@ function underlayParts(sheet: Sheet): { everyday: string; contrast: string; file
  */
 export function underlaySectionHtml(sheet: Sheet): string {
   const parts = underlayParts(sheet);
-  return parts ? ppKit.section("underlay", "Underlay", parts.everyday + parts.contrast) : "";
+  return parts ? ppKit.section("underlay", "Floor plan", parts.everyday + parts.contrast) : "";
 }
 
 /** The Underlay's two everyday rows, for the page rail's own section. */
@@ -362,7 +362,7 @@ function onClick(event: MouseEvent): void {
   if (!button || button.disabled || !isUnderlayTone(tone) || button.getAttribute("aria-pressed") === "true") {
     return;
   }
-  send({ type: "setUnderlayDisplay", sheetId: sheetId(), display: { tone } }, tone === "color" ? "Underlay in color" : tone === "photo" ? "Underlay as a photo" : "Underlay faded");
+  send({ type: "setUnderlayDisplay", sheetId: sheetId(), display: { tone } }, tone === "color" ? "Floor plan in color" : tone === "photo" ? "Floor plan as a photo" : "Floor plan faded");
 }
 
 /** Set from plan: the plan's own line tone, measured again (after a crop, or on a job placed before Contrast). */
@@ -510,7 +510,7 @@ function commitOpacity(field: HTMLInputElement): void {
     return;
   }
   const refocus = document.activeElement === field;
-  send({ type: "setUnderlayDisplay", sheetId: sheetId(), display: { opacity } }, `Underlay at ${percent(opacity)}`);
+  send({ type: "setUnderlayDisplay", sheetId: sheetId(), display: { opacity } }, `Floor plan at ${percent(opacity)}`);
   if (refocus) {
     document.querySelector<HTMLInputElement>("[data-underlay-opacity]")?.focus({ preventScroll: true });
   }
@@ -525,7 +525,7 @@ function commitLevels(field: HTMLInputElement): void {
     return;
   }
   const refocus = document.activeElement === field;
-  send({ type: "setUnderlayDisplay", sheetId: sheetId(), display: { levels } }, `Underlay contrast at ${Math.round(levels * 100)}%`);
+  send({ type: "setUnderlayDisplay", sheetId: sheetId(), display: { levels } }, `Floor plan contrast at ${Math.round(levels * 100)}%`);
   if (refocus) {
     document.querySelector<HTMLInputElement>("[data-underlay-levels]")?.focus({ preventScroll: true });
   }

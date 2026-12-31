@@ -1,3 +1,4 @@
+import { fromFirstFrame } from "../vendor/survey-feel/utils/motion.js";
 import { reducedMotion } from "./dialog-fade.ts";
 import { motionMs } from "./motion-time.ts";
 import { settleEase } from "./paint-slots.ts";
@@ -64,7 +65,7 @@ function grow(card: HTMLElement, was: Held, now: Held): void {
   card.style.overflow = "clip";
   // `is-growing` keeps each part at its full height (chrome.css): the parts of a shorter window would squeeze.
   card.classList.add("is-growing");
-  const run = card.animate([{ height: `${was.height}px`, minHeight: "0px" }, { height: `${now.height}px`, minHeight: "0px" }], { duration, easing });
+  const run = fromFirstFrame(card.animate([{ height: `${was.height}px`, minHeight: "0px" }, { height: `${now.height}px`, minHeight: "0px" }], { duration, easing }));
   // A part moves with the part that holds it, so each takes only what is left over.
   const moved = new Map<string, number>();
   for (const [key, part] of partsOf(card)) {
@@ -73,7 +74,7 @@ function grow(card: HTMLElement, was: Held, now: Held): void {
     const whole = top === undefined || !now.tops.has(key) ? carried : top - now.tops.get(key)!;
     moved.set(key, whole);
     const dy = whole - carried;
-    if (Math.abs(dy) > 1) part.animate([{ transform: `translateY(${dy}px)` }, { transform: "translateY(0)" }], { duration, easing });
+    if (Math.abs(dy) > 1) fromFirstFrame(part.animate([{ transform: `translateY(${dy}px)` }, { transform: "translateY(0)" }], { duration, easing }));
   }
   const done = (): void => {
     growing.delete(card);
