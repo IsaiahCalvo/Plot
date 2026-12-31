@@ -76,6 +76,18 @@ export function keepListFocus(): () => void {
       };
     }
   }
+  // A Typical's row: the paint that follows the panel opening builds the list again, up to two seconds later on a
+  // slow computer, and the keys fell to the plan, so Enter opened nothing. The same Typical's new row takes them.
+  const typicalRow = active instanceof HTMLElement ? active.closest<HTMLElement>("[data-left-panel-host] .ty-row[data-ty-open]") : null;
+  if (typicalRow) {
+    const selector = `[data-left-panel-host] .ty-row[data-ty-open="${CSS.escape(typicalRow.dataset.tyOpen ?? "")}"]`;
+    return () => {
+      const now = document.activeElement;
+      if (now instanceof HTMLElement && now !== document.body && now.isConnected && !now.matches("[data-desk]")) return;
+      const again = document.querySelector<HTMLElement>(selector);
+      if (again && again.getClientRects().length > 0) again.focus({ preventScroll: true });
+    };
+  }
   const pane = active instanceof HTMLElement && active.matches(KEPT_ROWS) ? active.closest<HTMLElement>("[data-left-panel-host] [data-left-pane]") : null;
   // A Sheet's row: the keys stay with that Sheet, not with the row at its old place. Undo of Alt+Down
   // moved B01 back, the paint reused the rows in place, and the keys sat on B02's row, so the next

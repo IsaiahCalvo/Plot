@@ -14,6 +14,7 @@ import { sharedFloor } from "./walk-places.ts";
 import type { PlotDocument } from "./model.ts";
 import { copyPageKeepingLayers } from "./pdf-plan-layers.ts";
 import { ARCH_D_HEIGHT_IN, ARCH_D_WIDTH_IN, PT_PER_IN } from "./pdf-write.ts";
+import { planDrawn } from "./plan-drawn.ts";
 import { bookmarkTitles } from "./set-check.ts";
 import { roomOf, typicalOf } from "./set-schedules/table.ts";
 import { allSheets, drawingNumber } from "./sheet.ts";
@@ -54,6 +55,8 @@ export type KvjobPagePlan = { readonly box: { readonly x: number; readonly y: nu
   readonly walk?: { readonly page: string; readonly box: { readonly x: number; readonly y: number; readonly width: number; readonly height: number }; readonly widthPt: number; readonly heightPt: number; readonly turn?: number; readonly rotate?: number; readonly fromSurvey?: string };
   /** Whether the plan shows its cameras' view cones, which start hidden and turn on with the first camera. */
   readonly viewCones?: boolean;
+  /** What is drawn on the plan, in a few letters. The same as last time: only the title block changed, or nothing did (KAL-1055). */
+  readonly drawn?: string;
   readonly itemLayers?: readonly string[]; readonly notes?: { readonly layer: string; readonly texts: readonly string[] } };
 export type KvjobLibrary = { readonly categoryEntryId?: string; readonly typeEntryId?: string; readonly categoryName: string; readonly typeName?: string;
   /** What the walk called this Category, when Plot calls it something else: Survey matches its Template by either. */
@@ -300,6 +303,7 @@ function pagePlan(document: PlotDocument, sheet: Sheet, page: KvjobPage, exporte
     ...(scale ? { inPerRealIn: scale * printedPerPaper(page.widthPt, page.heightPt) } : {}),
     ...(walk ? { walk } : {}),
     viewCones: !isLayerHidden(sheet.layerStates, LAYER_VIEW_CONES),
+    drawn: planDrawn(document, sheet, sheet.shapes.filter((shape) => !goesOutAsMark(sheet, shape))),
     ...(itemLayers.length ? { itemLayers } : {}),
     ...(notes && notesLayer ? { notes: { layer: notesLayer, texts: notes.notes.map((note) => note.text) } } : {}),
   };

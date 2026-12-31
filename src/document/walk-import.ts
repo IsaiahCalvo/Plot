@@ -23,7 +23,7 @@ import { walkMemory, type PagePlace, type WalkRecord } from "./walk-record.ts";
 import { collectMedia, mediaSaid, mediaTakenOff, mediaWords, newMedia, walkPhoto, type WalkMedia } from "./walk-media.ts";
 import { markDeletedHere } from "./field-mark-memory.ts";
 import { withOwnPages } from "./walk-own-pages.ts";
-import { placeChanges, placeOf } from "./walk-places.ts";
+import { pageSheetName, placeChanges, placeOf } from "./walk-places.ts";
 import { resentChanges, sentOf, type ResentItem, type WalkChange } from "./walk-resend.ts";
 import { unmeasuredPlanSteps } from "./underlay-settle.ts";
 import type { PlanMeasure } from "./underlay-display.ts";
@@ -436,7 +436,9 @@ export async function planWalkImport(document: PlotDocument, sent: WalkFile, pic
     const key = walkPageKey(page, walk.pkg.sourceApp === "survey" && page.source?.app === "walkthru" ? "walkthru" : app);
     const own = page.ownSheet ? allSheets(draft).find((sheet) => sheet.id === page.ownSheet) : undefined;
     let had = own ?? (key ? allSheets(draft).find((sheet) => sheet.suitePage === key) : undefined);
-    if (key && keeps) { keyOfPage.set(clean(page.pageId), key); placeOfKey.set(key, placeOf(page)); if (page.cameFrom?.app === "survey" && clean(page.cameFrom.nativeId)) fromSurvey[key] = clean(page.cameFrom.nativeId); }
+    // Survey's name for the drawing is not the walk's: what the walk called the page stays known.
+    const called = own ? "" : fromWalkthru ? title : key && memory.places.get(key)?.title;
+    if (key && keeps) { keyOfPage.set(clean(page.pageId), key); placeOfKey.set(key, { ...placeOf(page), ...(called ? { title: called } : {}) }); if (page.cameFrom?.app === "survey" && clean(page.cameFrom.nativeId)) fromSurvey[key] = clean(page.cameFrom.nativeId); }
     if (key && !had && (memory.pages.has(key) || page.ownSheetGone)) {
       // Its Sheet was deleted here: it comes back only when the designer ticks it, and its devices with it.
       const id = `page:${key}`;
@@ -506,17 +508,8 @@ export async function planWalkImport(document: PlotDocument, sent: WalkFile, pic
     const fallbackTitle = floor !== null && !floorReassigned
       ? floorPlanTitle(floor)
       : (floorWords ? (/\bplan$/i.test(floorWords) ? floorWords : `${floorWords} Plan`) : floorPlanTitle(1));
-    // Keep descriptive walk floor words (like "Level 1", "First Floor", "Basement", "Cellar",
-    // or unparsed labels) on the Sheet name even when the page already carries a walk title (#530).
     const floorCode = floor !== null ? floorLabel(floor) : "";
-    const keepFloorWords = Boolean(
-      floorWords &&
-      (floor === null || floorWords.toLowerCase() !== floorCode.toLowerCase()) &&
-      (!title || !title.toLowerCase().includes(floorWords.toLowerCase())),
-    );
-    const sheetName = title
-      ? (keepFloorWords ? `${title} — ${floorWords}` : title)
-      : fallbackTitle;
+    const sheetName = title ? pageSheetName(title, floorWords, floorReassigned) : fallbackTitle;
     pageStep({ type: "createSheet", section: "B", name: sheetName, buildingFloor: floor ?? 1 });
     const made = allSheets(draft).find((sheet) => !before.has(sheet.id))!;
     planSheetIds.add(made.id);

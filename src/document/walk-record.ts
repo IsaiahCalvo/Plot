@@ -26,7 +26,7 @@ export type WalkSent = {
   readonly media?: readonly string[];
 };
 /** A page's Building, Wing and Floor, in the walk's own words. */
-export type PagePlace = { readonly building?: string; readonly wing?: string; readonly floor?: string };
+export type PagePlace = { readonly building?: string; readonly wing?: string; readonly floor?: string; /** What the walk calls the page. A page from before Plot kept this has none. */ readonly title?: string };
 /** A drawn mark as the walk last sent it, and as it then stood here: each a short print (walk-marks.ts). */
 export type MarkSent = { readonly sent: string; readonly here: string; /** Its parts as last sent, a short print each. A mark from before Plot kept these has none. */ readonly parts?: readonly string[]; /** The parts a crew in Survey had changed, when it came through there: one they put back is news too. */ readonly crew?: readonly string[] };
 /** A page's plan as the walk last sent it, and as it then stood here: each a short print (walk-plans.ts). `here` is blank when Plot can't tell. */
@@ -68,7 +68,7 @@ export function parseWalks(raw: unknown, sheets: readonly Sheet[], devices: read
     ...text(one, "sentAt"),
     ...text(one, "note"),
     pages: isRecord(one.pages) ? Object.fromEntries(Object.entries(one.pages).filter((entry): entry is [string, string] => typeof entry[1] === "string")) : {},
-    ...(isRecord(one.places) ? { places: Object.fromEntries(Object.entries(one.places).filter((entry): entry is [string, Record<string, unknown>] => isRecord(entry[1])).map(([key, place]) => [key, { ...text(place, "building"), ...text(place, "wing"), ...text(place, "floor") }])) } : {}),
+    ...(isRecord(one.places) ? { places: Object.fromEntries(Object.entries(one.places).filter((entry): entry is [string, Record<string, unknown>] => isRecord(entry[1])).map(([key, place]) => [key, { ...text(place, "building"), ...text(place, "wing"), ...text(place, "floor"), ...text(place, "title") }])) } : {}),
     devices: isRecord(one.devices) ? Object.fromEntries(Object.entries(one.devices).filter((entry): entry is [string, Record<string, unknown>] => isRecord(entry[1])).map(([id, sent]) => [id, {
       ...text(sent, "tag"), ...text(sent, "tagHere"), ...text(sent, "page"), ...text(sent, "location"), ...text(sent, "category"), ...text(sent, "note"),
       ...(Number.isFinite(sent.x) && Number.isFinite(sent.y) ? { x: sent.x as number, y: sent.y as number } : {}),

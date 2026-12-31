@@ -803,6 +803,24 @@ describe("keys on the pages Plot draws, in the browser (2)", () => {
     await page.waitForFunction(() => document.querySelector("[data-history=undo]")?.getAttribute("aria-label") === "Undo Nudge", undefined, { timeout: 5000 });
     await page.context().close();
   }, 120_000);
+  it("a paint just after the Typicals panel opens leaves the keys on the row they are on", async () => {
+    const page = await open();
+    // The keys go to the first row in the frame it shows, before the paint that follows the panel.
+    await page.evaluate(() => {
+      const look = (): void => {
+        const row = document.querySelector<HTMLElement>("[data-left-panel-host] .ty-row");
+        if (row) row.focus();
+        else requestAnimationFrame(look);
+      };
+      look();
+    });
+    await page.locator('[data-left-panel="typicals"]').first().evaluate((el) => (el as HTMLElement).click());
+    await page.waitForFunction(() => document.activeElement?.matches(".ty-row") ?? false, undefined, { timeout: 15_000 });
+    // That paint built the list again and gave the keys to the plan, so Enter opened nothing.
+    await page.waitForTimeout(2500);
+    expect(await page.evaluate(() => document.activeElement?.matches("[data-left-panel-host] .ty-row") ?? false)).toBe(true);
+    await page.context().close();
+  }, 120_000);
   it("in a Typical, Ctrl+Z after Add part gives the keys back to Add part, and so does Ctrl+Y", async () => {
     const page = await open();
     await page.locator('[data-left-panel="typicals"]').first().evaluate((el) => (el as HTMLElement).click());

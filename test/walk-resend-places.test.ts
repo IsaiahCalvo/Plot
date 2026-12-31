@@ -62,3 +62,34 @@ describe("a tag that is a name", () => {
     expect(doc.devices.map((one) => one.name)).toEqual(["Lobby cam", "C-1-02"]);
   });
 });
+
+describe("a page's name changed in Walkthru after the first send", () => {
+  type Named = Place & { title: string };
+  const named = (place: Named) => walkOf({ pages: [{ id: "page-1", floor: "", ...place }], nodes });
+  const had = async (place: Named) => parsePlot(serializePlot((await landed(createProject({ name: "Names" }), await named(place))).document));
+  it("goes to the Sheet, with the walk's floor words", async () => {
+    const before = await had({ title: "Plans", floor: "Level 1" });
+    expect(page(before).name).toBe("Plans — Level 1");
+    const { plan, document } = await landed(before, await named({ title: "East wing", floor: "Level 1" }));
+    expect(rows(plan)).toEqual([['B01 Name: "Plans — Level 1" to "East wing — Level 1"', true]]);
+    expect([page(document).name, page(document).titleBlock.drawingTitle]).toEqual(["East wing — Level 1", "East wing — Level 1"]);
+    expect((await planWalkImport(document, await named({ title: "East wing", floor: "Level 1" }))).changes).toBeUndefined();
+  });
+
+  it("is not ticked when the designer named the Sheet, and says nothing when only the designer did", async () => {
+    let before = await had({ title: "Plans" });
+    before = applyAction({ document: before, action: { type: "editTitleBlockField", sheetId: page(before).id, edit: { field: "drawingTitle", value: "First Floor" } } });
+    expect((await planWalkImport(before, await named({ title: "Plans" }))).changes).toBeUndefined();
+    const { plan, document } = await landed(before, await named({ title: "East wing" }));
+    expect(plan.changes).toMatchObject([{ id: "name:walkthru:page-1", ticked: false, why: "You changed this here." }]);
+    expect(page(document).name).toBe("First Floor");
+    const took = await landed(before, await named({ title: "East wing" }), {}, { ticks: { "name:walkthru:page-1": true } });
+    expect(page(took.document).name).toBe("East wing");
+  });
+
+  it("is left alone on a job from before Plot kept the walk's names", async () => {
+    const before = await had({ title: "Plans" });
+    const old = { ...before, walks: before.walks!.map((one) => ({ ...one, places: { "walkthru:page-1": {} } })) } as PlotDocument;
+    expect((await planWalkImport(old, await named({ title: "East wing" }))).changes).toBeUndefined();
+  });
+});

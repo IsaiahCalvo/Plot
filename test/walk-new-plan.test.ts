@@ -70,6 +70,20 @@ describe("a walk whose plan got a new version (KAL-1055)", () => {
     expect(underlay(again.document).pageScales).toEqual(underlay(scaled).pageScales);
   });
 
+  it.each([90, 180, 270])("keeps the way up the page came, when it was turned %i in Walkthru and then got a new version", async (turn) => {
+    const first = await start();
+    const turned = reopened((await landed(first, await send({ draw: "Rev A", turn }))).document);
+    for (const before of [first, turned]) {
+      const again = await landed(before, await send({ draw: "Rev B", turn, size: 1.5 }));
+      expect(again.plan.changes).toEqual([{ ...row, ticked: true }]);
+      expect(underlay(again.document).placement).toEqual(underlay(first).placement);
+      expect(again.document.devices).toEqual(first.devices);
+      const pdf = await PDFDocument.load(decodeUnderlayBytes(underlay(again.document).source.bytesBase64));
+      expect(pdf.getPage(0).getRotation().angle).toBe(0);
+      expect((await landed(reopened(again.document), await send({ draw: "Rev B", turn, size: 1.5 }))).plan.changes).toBeUndefined();
+    }
+  });
+
   it("waits for a tick when the designer put another plan there", async () => {
     const first = await start();
     const other = await landed(createProject({ name: "Other" }), await send({ draw: "Architect's own" }));
