@@ -67,22 +67,25 @@ export function dxfNum(value: number): string {
   return text === "-0" || text === "" ? "0.0" : text.includes(".") ? text : `${text}.0`;
 }
 
-/** Text for an R2000 file (ANSI_1252): characters past ASCII as AutoCAD's \U+XXXX, control characters dropped. */
+/** Text for an R2000 file (ANSI_1252): characters past ASCII as AutoCAD's \U+XXXX, control characters dropped and a tab as a space. */
 export function dxfText(value: string): string {
   let out = "";
   for (const ch of value) {
     const code = ch.codePointAt(0)!;
-    if (code < 32) continue;
+    if (code < 32) {
+      if (ch === "\t") out += " ";
+      continue;
+    }
     out += code > 126 ? `\\U+${code.toString(16).toUpperCase().padStart(4, "0")}` : ch;
   }
   return out;
 }
 
-/** MTEXT contents: a backslash and braces escaped, each line break as \P. */
+/** MTEXT contents: a backslash and braces escaped, each line break as \P, a tab as ^I and a caret as "^ ". */
 export function mtextContents(value: string): string {
   return value
     .split(/\r?\n/)
-    .map((line) => dxfText(line.replace(/\\/g, "\\\\").replace(/[{}]/g, (b) => `\\${b}`)))
+    .map((line) => dxfText(line.replace(/\\/g, "\\\\").replace(/[{}]/g, (b) => `\\${b}`).replaceAll("^", "^ ").replaceAll("\t", "^I")))
     .join("\\P");
 }
 
@@ -175,7 +178,7 @@ const V_ALIGN = { left: 0, center: 0, middle: 2 } as const;
 function textGroups(o: Out, at: DxfPoint, height: number, value: string, align: "left" | "center" | "middle", rotDeg = 0): void {
   o.p(10, at);
   o.f(40, height);
-  o.s(1, dxfText(value));
+  o.s(1, dxfText(value.replaceAll("^", "^ ")));
   if (rotDeg) o.f(50, rotDeg);
   o.s(7, "Standard");
   if (H_ALIGN[align]) o.i(72, H_ALIGN[align]);

@@ -5,6 +5,7 @@ import { actions } from "./actions.mjs";
 import { big } from "./big.mjs";
 import { bench } from "./kit.mjs";
 import { keys, windows } from "./keys.mjs";
+import { keyboards } from "./keyboards.mjs";
 import { layouts } from "./layouts.mjs";
 import { look } from "./look.mjs";
 import { narrow } from "./narrow.mjs";
@@ -28,7 +29,7 @@ import { wander } from "./wander.mjs";
 import { aids } from "./aids.mjs";
 import { drawing, filesIn, filesOut } from "./works.mjs";
 
-const AREAS = { "files-in": filesIn, "files-out": filesOut, drawing, shapes: shaping, plan, layouts, keys, windows, actions, odd, online, much, look, states, narrow, steady, aids, clash, fingers, drags, presses, wander, snap, motion, slow, big, marks, speed };
+const AREAS = { "files-in": filesIn, "files-out": filesOut, drawing, shapes: shaping, plan, layouts, keys, keyboards, windows, actions, odd, online, much, look, states, narrow, steady, aids, clash, fingers, drags, presses, wander, snap, motion, slow, big, marks, speed };
 const wanted = process.argv.slice(2);
 const b = await bench(process.env.SITE ?? "dist-site");
 const rows = [];

@@ -1,3 +1,4 @@
+import { typedKey } from "../shell/keyboards.ts";
 import { isReadOnlyTab } from "../shell/read-only.ts";
 import { offerFirstPick } from "./first-pick.ts";
 import { viewportBoxInches } from "../document/sheet.ts";
@@ -367,7 +368,7 @@ export function bindHandGearDesk(): void {
     else if (event.key === "Tab") done = pickNext(pick, event.shiftKey);
     // F2 or Enter (Plot's Edit text keys, keymap.ts) edits the picked box's tag; typing a letter starts a new one (Visio: "When a shape is selected and you start typing").
     else if (event.key === "F2" || event.key === "Enter") done = editTagInPlace(pick);
-    else if (startsTyping(event)) done = editTagInPlace(pick, event.key);
+    else if (startsTyping(event)) done = editTagInPlace(pick, typedKey(event));
     if (done) { event.preventDefault(); event.stopPropagation(); }
   }, true);
   // A double-click on a box edits its tag where it sits (Visio: "double-click the shape that you want to edit").

@@ -8,6 +8,8 @@
  * of the left panel between keys cannot drop one. `main.ts` fills `notesListActions`.
  */
 
+import { typedKey } from "../shell/keyboards.ts";
+
 export type NotesListActions = {
   select: (noteId: string) => Promise<void>;
   edit: (noteId: string, text: string) => void;
@@ -134,7 +136,7 @@ function onEarlyKey(event: KeyboardEvent): void {
   }
   event.preventDefault();
   event.stopImmediatePropagation();
-  held.push(event.key);
+  held.push(typedKey(event));
 }
 
 async function addThenDrain(actions: NotesListActions): Promise<void> {

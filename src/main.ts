@@ -1,4 +1,5 @@
 // First: its key listener stands ahead of every other one.
+import "./shell/keyboards.ts";
 import type { DropSpot } from "./sheet/desk-underlay.ts";
 import { isGeneratedPage } from "./document/page-sources.ts";
 import { placePicture } from "./sheet/picture-ui.ts";

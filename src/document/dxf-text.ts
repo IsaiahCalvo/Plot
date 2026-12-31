@@ -61,7 +61,7 @@ const H_ALIGN = ["left", "center", "right"] as const;
 
 /** One TEXT, ATTRIB or ATTDEF in its own coordinates. Null when it draws nothing. */
 export function textOf(t: Tags, mirrorX: boolean): DxfText | null {
-  const value = decodeTextCodes(t.str(1)).replace(/\s+$/, "");
+  const value = decodeTextCodes(t.str(1).replace(/\^I/g, " ").replace(/\^ /g, "^")).replace(/\s+$/, "");
   if (!value.trim()) return null;
   const hCode = t.int(72);
   const vCode = t.has(73) ? t.int(73) : t.int(74);
