@@ -343,6 +343,7 @@ import { autoRoomsFor, withAutoLocations } from "./document/auto-location.ts";
 import { derivedRooms, setDerivedRooms, withDerivedLocations, withRoomsFilled } from "./sheet/derived-rooms.ts";
 import { installSheetStrip, syncSheetStrip } from "./shell/sheet-strip.ts";
 import { installDeviceKeys, keepDeviceFocus, syncDeviceTabStop } from "./sheet/device-keys.ts";
+import { blockArtSvg } from "./sheet/block-art.ts";
 import { installKeyPlace, provideKeyPlace, syncKeyPlace } from "./sheet/key-place.ts";
 import { importSummary, skippedColumnsLine, type ImportReport } from "./document/excel-import.ts";
 import { applyScheduleExcelOn, scheduleTitle, skippedScheduleColumns } from "./document/schedule.ts";
@@ -14271,7 +14272,7 @@ installKeyPlace();
 provideKeyPlace({
   pending: () => {
     const block = state.pendingBlockId && state.document ? state.document.stencil.blocks.find((item) => item.id === state.pendingBlockId) : undefined;
-    return block && state.document ? { blockId: block.id, figure: block.figure, name: tileWords(state.document, block).name } : null;
+    return block && state.document ? { blockId: block.id, art: blockArtSvg(state.document, block), name: tileWords(state.document, block).name } : null;
   },
   sheet: () => selectedSheet() ?? null,
   zoom: () => (state.selectedSheetId ? cameraFor(state.selectedSheetId).zoom : 1),

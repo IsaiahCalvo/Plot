@@ -858,13 +858,14 @@ span.cat-fold {
   color: var(--paper-ink);
 }
 
-/* Dark: the symbol keeps its black ink on a small white well of paper, so the
-   tile itself is not the brightest thing on screen. */
-html[data-theme="dark"] [data-stencil] .tile-fig {
-  width: 48px;
-  height: 48px;
-  margin-top: -4px;
-  margin-bottom: var(--sp-1);
+/* Dark: the symbol is drawn in light ink on the tile itself, turned the way Dark pages turns a page (view-looks.css),
+   so no white boxes stand in the panel (Isaiah, 2026-12-30, on the drawers). A photo is never turned: it keeps
+   a small well of paper. */
+html[data-theme="dark"] [data-stencil] .tile-fig svg:not(:has(image)) {
+  filter: invert(0.9) hue-rotate(180deg);
+}
+
+html[data-theme="dark"] [data-stencil] .tile-fig:has(image, img) {
   border-radius: var(--r-small);
   background: var(--paper);
 }
@@ -886,10 +887,13 @@ html[data-theme="dark"] [data-stencil] .tile-fig {
 }
 
 [data-stencil] .tile-name {
+  /* A name as wide as its tile takes a second line and stays clear of the edges. Two cameras can differ only in the
+     last letters of a long model number, so it may take three. */
+  padding: 0 2px;
   display: -webkit-box;
   -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-  line-clamp: 2;
+  -webkit-line-clamp: 3;
+  line-clamp: 3;
   white-space: normal;
   overflow-wrap: anywhere;
   font-weight: var(--weight-medium);
@@ -2149,7 +2153,7 @@ html[data-status-off~="sum"] .sc-stat[data-stat="sum"] {
 .sc-list {
   display: flex;
   flex-direction: column;
-  gap: var(--sp-15);
+  gap: 2px;
 }
 
 .sc-card {
@@ -2157,11 +2161,10 @@ html[data-status-off~="sum"] .sc-stat[data-stat="sum"] {
   align-items: center;
   gap: var(--sp-25);
   width: 100%;
-  min-height: 56px;
+  min-height: 48px;
   margin: 0;
-  padding: var(--sp-25) var(--sp-25) var(--sp-25) var(--sp-3);
+  padding: var(--sp-15) var(--sp-25) var(--sp-15) var(--sp-3);
   border: 1px solid transparent;
-  border-bottom: var(--bd-hairline);
   border-radius: var(--r-control);
   background: var(--panel);
   color: var(--ink);

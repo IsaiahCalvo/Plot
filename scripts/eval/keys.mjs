@@ -1,5 +1,6 @@
 // Keys alone, a small window, and the words on the screen.
-import { rest, share, sleep } from "./kit.mjs";
+import sharp from "sharp";
+import { openPanel, rest, share, sleep } from "./kit.mjs";
 
 const stop = (page) => page.evaluate(() => {
   const e = document.activeElement;
@@ -52,6 +53,42 @@ export async function keys(bench, check) {
     if (at !== name) lost.push(`${name}: goes to ${String(at).slice(0, 30)}`);
     await w.calm();
   }
+  // A Block set down with no mouse: the cursor on the plan shows the tile's own symbol, and Enter sets it down.
+  await w.calm();
+  await openPanel(page, "Blocks");
+  const photo = await sharp({ create: { width: 48, height: 48, channels: 3, background: "#cc5522" } }).png().toBuffer();
+  await page.setInputFiles("[data-custom-block-file=image]", { name: "Red camera.png", mimeType: "image/png", buffer: photo });
+  await sleep(900);
+  const other = [];
+  const ids = await page.evaluate(() => {
+    const tiles = [...document.querySelectorAll("[data-stencil] [data-block-id]")].filter((e) => e.querySelector(".tile-fig svg") && e.getClientRects().length);
+    return [...tiles.filter((e) => e.querySelector(".tile-fig image")).slice(0, 1), ...tiles.slice(0, 7)].map((e) => e.dataset.blockId);
+  });
+  for (const id of ids) {
+    await page.evaluate((block) => document.querySelector(`[data-stencil] [data-block-id="${block}"]`).focus(), id);
+    await page.keyboard.press("Enter");
+    await sleep(250);
+    const wrong = await page.evaluate((block) => {
+      const tile = document.querySelector(`[data-stencil] [data-block-id="${block}"]`), at = document.querySelector("[data-key-place] > svg");
+      return !at ? "no cursor" : at.innerHTML !== tile.querySelector(".tile-fig svg").innerHTML ? "another symbol" : null;
+    }, id);
+    // However far the arrows go, the cursor stays on the part of the plan that shows.
+    for (let i = 0; i < 9; i += 1) await page.keyboard.press(i % 2 ? "Shift+ArrowUp" : "Shift+ArrowLeft");
+    for (let i = 0; i < 6; i += 1) await page.keyboard.press("Shift+ArrowUp");
+    const lostIt = await page.evaluate(() => {
+      const box = (query) => document.querySelector(query)?.getBoundingClientRect();
+      const at = box("[data-key-place]"), plan = box("[data-desk] [data-viewport]");
+      return !at || !plan || at.y + at.height / 2 < plan.y - 2 || at.x + at.width / 2 < plan.x - 2;
+    });
+    const count = () => page.locator("[data-desk] [data-device-id]").count();
+    const before = await count();
+    await page.keyboard.press("Enter");
+    await sleep(350);
+    if (wrong) other.push(`${id}: ${wrong}`); else if (lostIt) other.push(`${id}: the cursor leaves the plan`); else if (await count() <= before) other.push(`${id}: not set down`);
+    await page.keyboard.press("Escape");
+    await sleep(120);
+  }
+  await check("Keys", "A Block set down with the keys shows its own symbol", () => share(ids.length, other));
   await check("Keys", "A menu takes the keys and gives them back", () => share(tried * 2, lost));
   await check("Keys", "Each stop shows a ring", () => share(stops.length, stops.filter((s) => !s.ringed).map((s) => s.name || s.tag)));
   await check("Keys", "A tip shows for each stop that has one", () => share(stops.length, stops.filter((s) => s.tipless).map((s) => s.name || s.tag)));

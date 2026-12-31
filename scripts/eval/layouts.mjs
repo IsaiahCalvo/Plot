@@ -150,7 +150,7 @@ async function everyLayout(bench, check) {
         const row = page.locator(`[data-left-pane="sheets"] .sl-row[data-open-sheet="${at}"]`);
         if (!(await row.count())) { gone -= 1; continue; }
         await row.click();
-        await sleep(900);
+        await sleep(900); await rest(page);
         const s = await seen(page, at);
         if (s.current !== at || s.share < 0.9) wrong.go.push(`${name} ${at}: on ${s.current}, ${Math.round(s.share * 100)}% seen`);
         // Its pair, where both fit side by side.
@@ -170,40 +170,46 @@ async function everyLayout(bench, check) {
       }
       // The next page comes in a glide, not a jump; in Page by page it takes the place of this one.
       if (scroll !== "page") {
-        await page.locator('[data-left-pane="sheets"] .sl-row[data-open-sheet="C1"]').click();
-        await sleep(900);
-        await page.evaluate(() => {
-          globalThis.__way = [];
-          const from = performance.now();
-          const look = () => { const e = document.querySelector('[data-ws-page="C2"]'); if (e) { const r = e.getBoundingClientRect(); globalThis.__way.push([performance.now() - from, r.x, r.y]); } if (performance.now() - from < 900) requestAnimationFrame(look); };
-          look();
-        });
-        await page.keyboard.press("PageDown");
-        await sleep(1000);
-        const way = await page.evaluate(() => globalThis.__way);
-        const spots = new Set(way.map(([, x, y]) => `${Math.round(x)} ${Math.round(y)}`));
-        const [, x0, y0] = way[0], [, x1, y1] = way.at(-1);
-        const all = Math.hypot(x1 - x0, y1 - y0), step = Math.max(0, ...way.slice(1).map(([, x, y], i) => Math.hypot(x - way[i][1], y - way[i][2])));
-        // A jump is one step that takes most of the way. Spots alone counted a glide with few frames, on a busy computer, as one.
-        if (all > 4 && (spots.size < 4 || step > all * 0.75)) wrong.glide.push(`${name}: ${spots.size} spots, ${Math.round((step / all) * 100)}% in one step`);
+        for (let go = 0; go < 5; go += 1) {
+          await page.locator('[data-left-pane="sheets"] .sl-row[data-open-sheet="C1"]').click();
+          await sleep(900); await rest(page);
+          await page.evaluate(() => {
+            globalThis.__way = [];
+            const from = performance.now();
+            const look = () => { const e = document.querySelector('[data-ws-page="C2"]'); if (e) { const r = e.getBoundingClientRect(); globalThis.__way.push([performance.now() - from, r.x, r.y]); } if (performance.now() - from < 900) requestAnimationFrame(look); };
+            look();
+          });
+          await page.keyboard.press("PageDown");
+          await sleep(1000);
+          const way = await page.evaluate(() => globalThis.__way);
+          const spots = new Set(way.map(([, x, y]) => `${Math.round(x)} ${Math.round(y)}`));
+          const [, x0, y0] = way[0], [, x1, y1] = way.at(-1);
+          const all = Math.hypot(x1 - x0, y1 - y0), step = Math.max(0, ...way.slice(1).map(([, x, y], i) => Math.hypot(x - way[i][1], y - way[i][2])));
+          // On a busy computer the window may draw too few frames to tell a glide from a jump: look again.
+          const gap = Math.max(0, ...way.slice(1).map(([t], i) => t - way[i][0]));
+          if (gap > 80 && go < 4) continue;
+          // A jump is one step that takes most of the way. Spots alone counted a glide with few frames, on a busy computer, as one.
+          if (all > 4 && (spots.size < 4 || step > all * 0.75)) wrong.glide.push(`${name}: ${spots.size} spots, ${Math.round((step / all) * 100)}% in one step`);
+          break;
+        }
         glides += 1;
       }
       // A page moved mostly out of view comes back with a click on its own row.
       await page.locator('[data-left-pane="sheets"] .sl-row[data-open-sheet="B2"]').click();
-      await sleep(900);
+      await sleep(900); await rest(page);
       const put = await seen(page, "B2");
       await page.mouse.move(put.room[0] + put.room[2] / 2, put.room[1] + put.room[3] / 2);
       await page.mouse.wheel(0, put.h * 0.4);
       await sleep(60);
       await page.locator('[data-left-pane="sheets"] .sl-row[data-open-sheet="B2"]').click();
-      await sleep(900);
+      await sleep(900); await rest(page);
       const again = await seen(page, "B2");
       // One that is still whole in the window stays where he put it.
       const whole = again.y >= again.tabs && again.y + again.h <= again.dock;
       if (again.current !== "B2" || (!whole && Math.hypot(again.x - put.x, again.y - put.y) > 2)) wrong.again.push(`${name}: ${Math.round(again.x - put.x)}, ${Math.round(again.y - put.y)} off`);
       // Shutting and opening the panel leaves the page he reads in view, and shutting it again puts it back.
       await page.locator('[data-left-pane="sheets"] .sl-row[data-open-sheet="B2"]').click();
-      await sleep(900);
+      await sleep(900); await rest(page);
       await page.keyboard.press("Alt+0");
       await sleep(800);
       const a = await seen(page, "B2");

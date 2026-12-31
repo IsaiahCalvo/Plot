@@ -88,6 +88,10 @@ export async function turnLikeOld(
     const [was, now] = [await pageAngle(old.source), await pageAngle(next)];
     turn = now === norm(was - turned);
     stands = now === was;
+  } else if (!pdf && old.source.kind !== "pdf" && sameUnderlaySize(old.source, size)) {
+    // A picture has no /Rotate to read. Only the very picture on the page (or its scan, before Clean scan) stands as it does.
+    stands = [old.source.bytesBase64, old.source.asScanned?.bytesBase64].includes(next.bytesBase64);
+    turn = !stands;
   }
   if (stands) return { ...next, turned };
   if (!turn || (!pdf && !turnPicture)) return next;

@@ -45,7 +45,7 @@ async function twoFingers(bench, check) {
       await touch("touchEnd", []);
       await sleep(700);
     };
-    const tap = async (at) => { await touch("touchStart", [at]); await sleep(40); await touch("touchEnd", []); await sleep(450); };
+    const tap = async (at) => { const down = touch("touchStart", [at]); await sleep(40); await Promise.all([down, touch("touchEnd", [])]); await sleep(450); };
     const fit = async () => { await page.keyboard.press("Control+0"); await sleep(800); };
     const wrong = [];
     let looks = 0;
@@ -118,9 +118,10 @@ async function heldRows(bench, check) {
           return null;
         }, sel);
         if (!at) return null;
-        await line.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [at] });
+        // Not waited for: a busy page answers late, and a tap would turn into a hold. A real finger lifts when it lifts.
+        const down = line.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [at] });
         await sleep(ms);
-        await line.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+        await Promise.all([down, line.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] })]);
         await sleep(500);
         return w.page.evaluate(MENUS);
       };

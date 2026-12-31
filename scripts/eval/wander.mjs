@@ -37,7 +37,8 @@ const LOOK = () => {
   const held = document.activeElement;
   if (held && held !== document.body && !held.checkVisibility()) bad.push(`the keys are on something hidden: ${name(held)}`);
   if (!document.querySelector("[role=dialog][aria-modal=true]")) {
-    const lost = held === document.body || !held;
+    // A press on plain words leaves the keys on the page itself, and every shortcut still answers. A field, button or window that is gone does not.
+    const lost = (held === document.body || !held) && !window.__plainPress;
     if (lost) bad.push("the keys are on nothing");
   }
   const paper = [...document.querySelectorAll("[data-desk] .paper-slot, [data-ws-page]")].some(shown);
@@ -64,6 +65,10 @@ async function walk(w, seed, steps) {
   const next = dice(seed), pick = (list) => list[Math.floor(next() * list.length)];
   const did = [], wrong = [];
   const m = page.mouse;
+  await page.evaluate(() => {
+    addEventListener("focusin", () => { window.__plainPress = false; }, true);
+    addEventListener("pointerdown", (e) => { if (!e.target.closest?.("button,input,textarea,select,a,[tabindex],[contenteditable]")) window.__plainPress = true; }, true);
+  });
   const desk = await page.evaluate(() => { const r = document.querySelector("[data-desk]").getBoundingClientRect(); return [r.x, r.y, r.width, r.height]; });
   const spot = () => [desk[0] + desk[2] * (0.1 + next() * 0.75), desk[1] + desk[3] * (0.12 + next() * 0.68)];
   const tools = await page.evaluate(() => [...new Set([...document.querySelectorAll("[data-desk-tool]")].map((e) => e.dataset.deskTool))].filter(Boolean));

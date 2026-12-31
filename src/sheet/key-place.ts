@@ -1,10 +1,6 @@
 import { isTextEntryTarget } from "../document/history.ts";
 import { viewportBoxInches, type Sheet } from "../document/sheet.ts";
-import { clampViewportInches } from "./drop-hit.ts";
-import { arrowToPlanAxis } from "./viewport-camera.ts";
 import { viewportInchesFromClient } from "./desk.ts";
-import { figureSvg } from "./figures.ts";
-import type { FigureId } from "../document/device.ts";
 import { camera } from "../shell/contracts.ts";
 
 /**
@@ -17,7 +13,8 @@ import { camera } from "../shell/contracts.ts";
  */
 
 export type KeyPlaceHost = {
-  pending: () => { blockId: string; figure: FigureId | null; name: string } | null;
+  /** `art` is the symbol as the tile and the mouse's ghost draw it, a Block made from a picture too. */
+  pending: () => { blockId: string; art: string; name: string } | null;
   sheet: () => Sheet | null;
   zoom: () => number;
   drop: (blockId: string, xIn: number, yIn: number) => void;
@@ -26,6 +23,9 @@ export type KeyPlaceHost = {
 let host: KeyPlaceHost | null = null;
 let cursor: { blockId: string; sheetId: string; xIn: number; yIn: number } | null = null;
 let lastInput: "key" | "pointer" = "pointer";
+/** The tile the keys armed. They work the plan while the cursor stands, and go back to the tile on Esc. */
+let armedFrom: string | null = null;
+let stopped = false;
 
 export function provideKeyPlace(next: KeyPlaceHost): void {
   host = next;
@@ -65,6 +65,27 @@ function say(text: string): void {
   live.textContent = text;
 }
 
+/** The part of the plan he can see, in client px. */
+function inView(): { left: number; right: number; top: number; bottom: number } | null {
+  const frame = viewport();
+  const f = frame?.getBoundingClientRect();
+  const d = frame?.closest("[data-desk]")?.getBoundingClientRect();
+  if (!f || !d) return null;
+  const box = { left: Math.max(f.left, d.left), right: Math.min(f.right, d.right), top: Math.max(f.top, d.top), bottom: Math.min(f.bottom, d.bottom) };
+  return box.right > box.left && box.bottom > box.top ? box : null;
+}
+
+/** The spot this many screen px from the cursor. The plan has no end, but the cursor never leaves what shows. */
+function spotBy(dx: number, dy: number, sheet: Sheet): { xIn: number; yIn: number } | null {
+  const frame = viewport();
+  const at = cursor ? toClient(cursor.xIn, cursor.yIn) : null;
+  const room = inView();
+  if (!frame || !host || !at || !room) return null;
+  const x = Math.min(room.right, Math.max(room.left, at.x + dx));
+  const y = Math.min(room.bottom, Math.max(room.top, at.y + dy));
+  return viewportInchesFromClient(frame, host.zoom(), x, y, viewportBoxInches(sheet));
+}
+
 /** Start the cursor in the middle of the part of the plan he can see. */
 function startCursor(): boolean {
   const pending = host?.pending();
@@ -72,12 +93,17 @@ function startCursor(): boolean {
   const frame = viewport();
   const desk = frame?.closest<HTMLElement>("[data-desk]");
   if (!pending || !sheet || !frame || !desk || !host) return false;
-  const f = frame.getBoundingClientRect();
-  const d = desk.getBoundingClientRect();
-  const cx = (Math.max(f.left, d.left) + Math.min(f.right, d.right)) / 2;
-  const cy = (Math.max(f.top, d.top) + Math.min(f.bottom, d.bottom)) / 2;
+  const room = inView() ?? frame.getBoundingClientRect();
+  const cx = (room.left + room.right) / 2;
+  const cy = (room.top + room.bottom) / 2;
   const at = viewportInchesFromClient(frame, host.zoom(), cx, cy, viewportBoxInches(sheet));
   cursor = { blockId: pending.blockId, sheetId: sheet.id, xIn: at.xIn, yIn: at.yIn };
+  // Left on the tile, the arrows walked the tiles and the next Enter let the Block go again.
+  const tile = document.activeElement?.closest<HTMLElement>("[data-stencil] .tile[data-block-id]");
+  if (tile) {
+    armedFrom = tile.dataset.blockId ?? null;
+    desk.focus({ preventScroll: true });
+  }
   say(`${pending.name} ready. Arrows move it, Enter drops it, Esc stops.`);
   return true;
 }
@@ -90,6 +116,11 @@ export function syncKeyPlace(): void {
     cursor = null;
   }
   if (!cursor && pending && sheet && lastInput === "key") startCursor();
+  if (!pending && armedFrom) {
+    const tile = document.querySelector<HTMLElement>(`[data-stencil] .tile[data-block-id="${CSS.escape(armedFrom)}"]`);
+    if (stopped && document.activeElement?.matches("body, [data-desk]")) tile?.focus({ preventScroll: true });
+    armedFrom = null;
+  }
   let node = document.querySelector<HTMLElement>("[data-key-place]");
   const at = cursor ? toClient(cursor.xIn, cursor.yIn) : null;
   if (!cursor || !pending || !at) {
@@ -102,24 +133,21 @@ export function syncKeyPlace(): void {
     node.className = "key-place";
     node.dataset.keyPlace = pending.blockId;
     node.setAttribute("aria-hidden", "true");
-    node.innerHTML = `<span class="key-place-cross"></span>${pending.figure ? figureSvg(pending.figure) : ""}`;
+    node.innerHTML = `<span class="key-place-cross"></span>${pending.art}`;
     document.body.append(node);
   }
   node.style.left = `${Math.round(at.x)}px`;
   node.style.top = `${Math.round(at.y)}px`;
 }
 
-/** One arrow step, in inches: 12 screen px, or 60 with Shift. */
-function stepIn(long: boolean): number {
-  const a = toClient(0, 0);
-  const b = toClient(1, 0);
-  const px = a && b ? Math.abs(b.x - a.x) : 96;
-  return (long ? 60 : 12) / Math.max(px, 1e-6);
-}
+/** One arrow step, in screen px: a long one with Shift. */
+const STEP = 12;
+const LONG_STEP = 60;
 
 function onKey(event: KeyboardEvent): void {
   // Only a key that arms or moves counts; Shift for a 15° step does not bring the cursor.
   if (event.key === "Enter" || event.key === " " || event.key.startsWith("Arrow")) lastInput = "key";
+  stopped = event.key === "Escape";
   if (!host?.pending() || event.ctrlKey || event.metaKey || event.altKey || isTextEntryTarget(event.target)) return;
   const from = event.target instanceof Element ? event.target : null;
   if (from?.closest("[data-stencil], .dialog, .popover, .canvas-menu, .command-line, .schedule-dock, .props-panel")) return;
@@ -131,18 +159,20 @@ function onKey(event: KeyboardEvent): void {
   if (!cursor || !sheet) return;
   event.preventDefault();
   event.stopImmediatePropagation();
-  const box = viewportBoxInches(sheet);
+  // Enter held down on a tile must not go on to lay a row of Devices.
+  if (event.repeat && !dir) return;
   if (dir) {
-    const step = stepIn(event.shiftKey);
-    const along = arrowToPlanAxis(dir[0] * step, dir[1] * step);
-    const next = clampViewportInches({ xIn: cursor.xIn + along.dx, yIn: cursor.yIn + along.dy }, box);
-    cursor = { ...cursor, ...next };
+    const step = event.shiftKey ? LONG_STEP : STEP;
+    cursor = { ...cursor, ...spotBy(dir[0] * step, dir[1] * step, sheet) };
     syncKeyPlace();
     return;
   }
   const { blockId, xIn, yIn } = cursor;
-  // The next tag goes one long step to the right, so Enter, Enter lays a row.
-  cursor = { ...cursor, ...clampViewportInches({ xIn: xIn + stepIn(true), yIn }, box) };
+  // The next tag goes one long step to the right, so Enter, Enter lays a row. At the right edge it goes down.
+  const at = toClient(xIn, yIn);
+  const room = inView();
+  const full = Boolean(at && room && at.x + LONG_STEP > room.right);
+  cursor = { ...cursor, ...(full ? spotBy(0, LONG_STEP, sheet) : spotBy(LONG_STEP, 0, sheet)) };
   host.drop(blockId, xIn, yIn);
   syncKeyPlace();
 }

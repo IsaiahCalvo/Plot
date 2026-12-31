@@ -48,6 +48,21 @@ export const cut = (page, where) => page.evaluate((at) => {
   return { all, wrong };
 }, where);
 
+/** Dark only: a white box behind a drawn symbol. The paper of a page, a photo and a picked color may be white. */
+const whiteBoxes = (page, where) => page.evaluate((at) => {
+  const wrong = [];
+  for (const e of document.querySelectorAll("body *")) {
+    if (e.closest("svg") !== null && e.tagName !== "svg" || e.closest("[data-desk]") || !e.checkVisibility({ opacityProperty: true })) continue;
+    const art = e.tagName === "svg" ? e : e.querySelector("svg");
+    if (!art || e.querySelector("img,canvas,image")) continue;
+    const r = e.getBoundingClientRect();
+    if (r.width < 18 || r.height < 18 || r.bottom < 0 || r.top > innerHeight) continue;
+    const [red, green, blue, clear = 1] = getComputedStyle(e).backgroundColor.match(/[\d.]+/g).map(Number);
+    if (clear > 0.6 && Math.min(red, green, blue) > 224) wrong.push(`${at} ${e.className?.baseVal ?? e.className} ${Math.round(r.width)}x${Math.round(r.height)}`);
+  }
+  return [...new Set(wrong)];
+}, where);
+
 const moving = (page) => page.evaluate(() => {
   const found = new Map();
   let all = 0;
@@ -181,10 +196,11 @@ async function modes(bench, check, light) {
   const mode = light ? "light" : "dark";
   const w = await bench.window({ light });
   const { page } = w;
-  const ink = { all: 0, wrong: [] }, words = { all: 0, wrong: [] };
+  const ink = { all: 0, wrong: [] }, words = { all: 0, wrong: [] }, white = { all: 0, wrong: [] };
   const read = async (where) => {
     const c = await contrast(page, where); ink.all += c.all; ink.wrong.push(...c.wrong);
     const t = await cut(page, where); words.all += t.all; words.wrong.push(...t.wrong);
+    if (!light) { const b = await whiteBoxes(page, where); white.all += 1; if (b.length) white.wrong.push(b.slice(0, 3).join(", ")); }
   };
   await w.home();
   await read("Home");
@@ -211,6 +227,7 @@ async function modes(bench, check, light) {
   await check("Look", `No word is cut without "…" (${mode})`, () => share(words.all, words.wrong));
   await check("Look", `The rail's icons stay put when a panel opens (${mode})`, () => share(opened, moved));
   if (!light) {
+    await check("Look", "No white box stands behind a symbol in dark", () => share(white.all, white.wrong));
     const size = await sizes(page);
     await check("Look", "The bars and rails keep the suite's sizes", () => share(size.all, size.wrong));
     const { kinds } = await moving(page);
