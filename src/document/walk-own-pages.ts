@@ -12,7 +12,7 @@ import { walkMemory } from "./walk-record.ts";
  */
 
 type CameFrom = { readonly app?: string; readonly jobId?: string; readonly nativeId?: string; readonly part?: string };
-type Page = { readonly pageId?: string; readonly source?: { readonly app?: string; readonly nativeId?: string }; readonly cameFrom?: CameFrom; readonly ownSheet?: string; readonly ownSheetGone?: true };
+type Page = { readonly pageId?: string; readonly source?: { readonly app?: string; readonly nativeId?: string }; readonly cameFrom?: CameFrom; /** What Survey called this page in the versions of the drawing before this one. */ readonly earlier?: unknown; readonly ownSheet?: string; readonly ownSheetGone?: true };
 type Item = { readonly suiteId?: string; readonly pageId?: string; readonly tag?: unknown; readonly walkTag?: unknown; readonly notes?: unknown };
 type Package = { readonly sourceApp?: string; readonly job?: { readonly suiteJobId?: string }; readonly pages?: readonly Page[]; readonly items?: readonly Item[]; readonly annotations?: readonly unknown[] };
 
@@ -33,6 +33,38 @@ export async function broughtMarkId(walkId: string, markId: string): Promise<str
 
 const WALK_PAGE = /^walkthru:/;
 const BLANK_LINES = /\n\s*\n/;
+
+/**
+ * What Survey may have called this job before: a drawing in no Project is a job of its own, under the id of the
+ * version in use, so a new version comes as a job of another name (KAL-1055). The job's own id first, then older ones.
+ */
+export function surveyJobIds(pkg: { readonly job?: { readonly suiteJobId?: string }; readonly pages?: readonly { readonly source?: { readonly app?: string; readonly nativeId?: string }; readonly earlier?: unknown }[] }): readonly string[] {
+  const id = clean(pkg.job?.suiteJobId);
+  if (!id) return [];
+  const documentOf = (page: unknown) => { const name = clean(page) ?? ""; return name.slice(0, Math.max(0, name.lastIndexOf(":"))); };
+  const before = (pkg.pages ?? []).filter((page) => page.source?.app === "survey" && documentOf(page.source.nativeId) === id)
+    .flatMap((page) => (Array.isArray(page.earlier) ? page.earlier.map(documentOf) : []));
+  return [...new Set([id, ...before.filter(Boolean)])];
+}
+
+/**
+ * The crew uploaded a new version of a drawing they sent before (KAL-1055). The version has an id of its own, so each
+ * page goes by the name its Page here was made with.
+ */
+function withEarlierPages<P extends Package>(document: PlotDocument, pkg: P): P {
+  if (!pkg.pages?.some((page) => Array.isArray(page.earlier))) return pkg;
+  const memory = walkMemory(document, "");
+  const known = new Set([...memory.pages.keys(), ...allSheets(document).flatMap((sheet) => sheet.suitePage ?? [])]);
+  const taken = new Set(pkg.pages.map((page) => walkPageKey(page, "survey")));
+  const pages = pkg.pages.map((page) => {
+    if (page.source?.app !== "survey" || !Array.isArray(page.earlier) || known.has(walkPageKey(page, "survey") ?? "")) return page;
+    const was = page.earlier.map(clean).find((id) => id && known.has(`survey:${id}`) && !taken.has(`survey:${id}`));
+    if (!was) return page;
+    taken.add(`survey:${was}`);
+    return { ...page, source: { ...page.source, nativeId: was } };
+  });
+  return { ...pkg, pages };
+}
 
 /**
  * A Survey file of drawings that came from a walk this job has too (KAL-1055): each page goes by the walk's name for
@@ -99,7 +131,7 @@ function withWalkPages<P extends Package>(document: PlotDocument, pkg: P): P {
  * stays the walk's and says so (`ownSheetGone`), as does a mark that was deleted here (`goneHere`).
  */
 export async function withOwnPages<P extends Package>(document: PlotDocument, pkg: P): Promise<P> {
-  if (pkg.sourceApp === "survey") return withWalkPages(document, pkg);
+  if (pkg.sourceApp === "survey") return withWalkPages(document, withEarlierPages(document, pkg));
   if (pkg.sourceApp !== "walkthru" || !pkg.pages?.some((page) => page.cameFrom?.app === "plot" && page.cameFrom.jobId === document.project.id)) return pkg;
   const sheets = new Map(allSheets(document).map((sheet) => [sheet.id, sheet]));
   const own = new Map<string, string>();
