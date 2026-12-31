@@ -281,9 +281,11 @@ export function renderBottomStripHtml(input: { scaleLabel?: string; hasUnderlay?
  * Inside a Viewport the percent is the view's own, 100% at its printed framing
  * (docs/ui/viewports/DESIGN.md). It read 100% with the whole page at 24% on
  * screen and nothing said why (KAL-798, tester B#32): it now says "View".
+ * With the view locked a zoom moves the whole Page, so the percent is the Page's there too: it fell from
+ * 59% to 20% as a plan was placed, with nothing moved on screen (KAL-1016).
  */
 function inViewport(): boolean {
-  return typeof document !== "undefined" && document.querySelector<HTMLElement>("[data-desk]")?.dataset.focus === "viewport";
+  return typeof document !== "undefined" && document.querySelector<HTMLElement>("[data-desk]")?.dataset.focus === "viewport" && !viewLockNow()?.locked;
 }
 
 /** Called after every paint and whenever the camera moves. */
