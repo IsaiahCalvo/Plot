@@ -1,3 +1,4 @@
+import { KEEPS_NOTHING_WHY, keepsNothing } from "../shell/keeps-nothing.ts";
 import { busyLabelHtml } from "../shell/busy-label.ts";
 import { importMicrosoftLabel } from "../shell/onedrive-modal.ts";
 import { FILE_ACCEPT } from "../shell/file-import.ts";
@@ -331,7 +332,7 @@ function landingRowHtml(plot: LandingPlot, current = false, suite?: LandingSuite
   if (plot.remote) {
     return `<li class="landing-elsewhere-row" data-elsewhere-job="${escapeAttr(plot.remote.id)}">
       <span class="landing-row-ic home-thumb is-icon">${icon("file", 16)}</span>
-      <span class="landing-row-title">${escapeAttr(name)}</span>
+      <span translate="no" class="landing-row-title">${escapeAttr(name)}</span>
       <span class="landing-row-meta"><span class="landing-row-job">${escapeAttr(plot.projectLabel ?? "")}</span><span class="landing-row-when num">${escapeAttr(savedWhen(plot.modifiedAt))}</span></span>
       <span class="landing-elsewhere-go">${plot.remote.available
         ? `<button type="button" class="p-btn is-ghost landing-copy" aria-label="Copy ${escapeAttr(name)} to this device" data-suite-copy="${escapeAttr(plot.remote.id)}">${icon("fileDown", 16)}Copy to this device</button>`
@@ -362,7 +363,7 @@ function landingRowHtml(plot: LandingPlot, current = false, suite?: LandingSuite
           <li>
             <button type="button" class="landing-row${damaged ? " is-damaged" : ""}" data-open-path="${escapeAttr(plot.path)}" aria-label="Open ${escapeAttr(where)}${damaged ? `. ${escapeAttr(tip)}` : ""}" aria-current="${current ? "true" : "false"}"${damaged ? ` data-tip="${escapeAttr(tip)}"` : ""}>
               <span class="landing-row-ic">${icon(damaged ? "warn" : "file", 16)}</span>
-              <span class="landing-row-name"><span class="landing-row-title">${escapeAttr(name)}</span>${badge}</span>
+              <span class="landing-row-name"><span translate="no" class="landing-row-title">${escapeAttr(name)}</span>${badge}</span>
               <span class="landing-row-meta"><span class="landing-row-job${sameFolder ? " is-same" : ""}">${escapeAttr(plot.projectLabel ?? plot.jobFolder ?? "")}</span><span class="landing-row-when num">${escapeAttr(savedWhen(plot.modifiedAt))}</span></span>
             </button>${share}${remove}
           </li>`;
@@ -666,6 +667,7 @@ const NO_ARCHIVE: ArchiveView = { query: "", sort: "archived", selectMode: false
  * them, with Sign in when signed out.
  */
 function deviceNoticeHtml(plots: readonly LandingPlot[], signedIn: boolean): string {
+  if (keepsNothing()) return `<div class="home-device-note is-unkept" role="alert">${icon("warn", 14)}<span>${KEEPS_NOTHING_WHY}</span></div>`;
   if (!plots.some((plot) => !plot.remote && plot.projectLabel === ON_THIS_DEVICE)) return "";
   return `<div class="home-device-note" role="note">${icon("sDownload", 14)}<span>${signedIn
     ? placeWords('Files marked "On this device" are only in this browser. Share one to put it in a project, so you can use it anywhere.')

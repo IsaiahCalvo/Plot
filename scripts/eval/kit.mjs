@@ -1,5 +1,9 @@
 // The bench the scores run on: one built site, one browser, a fresh private window for every group of checks.
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { chromium } from "playwright";
+import { TRANSLATE } from "./translated.mjs";
 import { serveStatic } from "../lib/control-sweep-serve.mjs";
 
 export const sleep = (ms) => new Promise((done) => setTimeout(done, ms));
@@ -7,14 +11,26 @@ export const sleep = (ms) => new Promise((done) => setTimeout(done, ms));
 /** Waits for menus, windows and glides to come to rest: with other windows at work a set wait is too short. */
 export const rest = (page) => page.waitForFunction(() => document.getAnimations().every((a) => a.playState !== "running" || a.effect?.getComputedTiming().iterations === Infinity), null, { timeout: 5000, polling: 50 }).catch(() => {});
 
+/** A browser with Chrome's own "Don't allow sites to save data on your device" on. It is a setting of the whole browser, so it is its own one. */
+async function keepsNothing(how) {
+  const profile = mkdtempSync(join(tmpdir(), "plot-eval-"));
+  mkdirSync(join(profile, "Default"));
+  writeFileSync(join(profile, "Default", "Preferences"), JSON.stringify({ profile: { default_content_setting_values: { cookies: 2 } } }));
+  const context = await chromium.launchPersistentContext(profile, { ...how, args: ["--headless=new"], ...(process.env.CHROME ? { executablePath: process.env.CHROME } : {}) });
+  // The browser still writes there for a moment after it shuts.
+  process.on("exit", () => { try { rmSync(profile, { recursive: true, force: true }); } catch { /* the computer clears it */ } });
+  return context;
+}
+
 export async function bench(siteDir) {
   // A web address is scored as it stands: signed out, so nothing goes to an account.
   const site = /^https?:/.test(siteDir) ? { url: siteDir.replace(/\/$/, "") } : await serveStatic(siteDir);
   // The live site sends /index.html on to /, a wait nobody who types the address has.
   const start = `${site.url}/${site.close ? "index.html" : ""}`;
   const browser = await chromium.launch(process.env.CHROME ? { executablePath: process.env.CHROME } : {});
-  const window = async ({ width = 1440, height = 900, light = false, still = false, touch = false, screen } = {}) => {
-    const context = await browser.newContext({ viewport: { width, height }, acceptDownloads: true, serviceWorkers: "block", ...(still ? { reducedMotion: "reduce" } : {}), ...(touch ? { hasTouch: true } : {}), ...(screen ? { screen } : {}) });
+  const window = async ({ width = 1440, height = 900, light = false, still = false, touch = false, screen, keeps = !process.env.KEEPS_NOTHING, translate = process.env.TRANSLATE } = {}) => {
+    const how = { viewport: { width, height }, acceptDownloads: true, serviceWorkers: "block", ...(still ? { reducedMotion: "reduce" } : {}), ...(touch ? { hasTouch: true } : {}), ...(screen ? { screen } : {}) };
+    const context = keeps ? await browser.newContext(how) : await keepsNothing(how);
     await context.addInitScript((mode) => {
       try { localStorage.setItem("kalvoe.appearance", mode); } catch { /* about:blank */ }
       // A toast can be gone before a script looks, so each one's words are kept.
@@ -23,6 +39,7 @@ export async function bench(siteDir) {
         for (const change of changes) for (const node of change.addedNodes) if (node.nodeType === 1 && node.matches("[class*=toast]:not([class*=stack])")) globalThis.__evalToasts.push(node.innerText.trim());
       }).observe(document, { childList: true, subtree: true });
     }, light ? "light" : "dark");
+    if (translate) await context.addInitScript(TRANSLATE, translate);
     const page = await context.newPage();
     const errors = [];
     page.on("pageerror", (error) => errors.push(error.message));

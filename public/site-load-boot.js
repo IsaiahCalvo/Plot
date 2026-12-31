@@ -8,7 +8,8 @@
 })();
 (function () {
   var shown = false;
-  var STAY = window.kalvoeDesktop ? " Your jobs stay saved on this computer." : " Your jobs stay saved in this browser.";
+  var root = document.documentElement;
+  var STAY = root && root.dataset && root.dataset.keepsNothing !== undefined ? "" : window.kalvoeDesktop ? " Your jobs stay saved on this computer." : " Your jobs stay saved in this browser.";
   var AGAIN = "plot.load-again";
   var FIRST = "plot.load-first-miss";
   var LOAD = /dynamically imported module|Importing a module script failed|Failed to load module script|Unable to preload|Setting up fake worker failed|Loading chunk|ChunkLoadError/i;

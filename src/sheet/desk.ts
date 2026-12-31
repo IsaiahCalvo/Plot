@@ -796,7 +796,7 @@ export function renderDeskRegionHtml(input: DeskRenderInput): string {
     <div class="desk-frame">
     <div class="desk" data-desk="sheet" data-sheet-id="${escapeAttr(input.sheet.id)}"${picksOnPage(input.sheet) ? ' data-picks="page"' : ""} data-focus="${input.focus}" data-tool="${tool}" tabindex="0">
       <div class="desk-space">
-        <div class="paper-slot" style="width:${paperW}px;height:${paperH}px${pageLookStyle(input.document, input.sheet)}">
+        <div class="paper-slot" translate="no" style="width:${paperW}px;height:${paperH}px${pageLookStyle(input.document, input.sheet)}">
           ${renderPaperHtml(input, input.sheet, { liveVp })}
         </div>
       </div>

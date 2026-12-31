@@ -1,3 +1,4 @@
+import { keepsNothing, NO_ONEDRIVE } from "../shell/keeps-nothing.ts";
 import { finishTeamsPopup, isTeamsRoute, waitForTeamsReady } from "./teams.ts";
 import { suiteMicrosoftToken, suiteSession, signInWithProvider } from "./suite-account.ts";
 import { microsoftGraphScopes } from "./microsoft-scopes.ts";
@@ -119,6 +120,7 @@ async function connectInTab(tab: Window, signal?: AbortSignal): Promise<void> {
 }
 
 export async function connectMicrosoft(mode: string, plotPath?: string | null, { signal }: { signal?: AbortSignal } = {}): Promise<void> {
+  if (keepsNothing()) throw new Error(NO_ONEDRIVE);
   const embedded = typeof window !== "undefined" && window.parent !== window;
   // Opened inside the press: later, a browser blocks it, and the page goes to Microsoft itself. The desktop app does that too.
   const tab = embedded || typeof window === "undefined" || window.kalvoeDesktop ? null : openSignInTab("Microsoft");
