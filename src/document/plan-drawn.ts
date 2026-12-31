@@ -22,9 +22,11 @@ export function planDrawn(document: PlotDocument, sheet: Sheet, printed: readonl
   const { underlay, drawingScale } = sheet.viewport;
   const plan = underlay && { ...underlay, trace: undefined, source: [filePrint(underlay.source), underlay.source.page] };
   const markers = sheet.markers.map(({ id: _id, ...marker }) => marker);
+  // The app moves a box of notes nobody placed out of the way of the Devices: that is no change to the drawing.
+  const notes = sheet.notes && !sheet.notes.placed ? { ...sheet.notes, xIn: undefined, yIn: undefined, heightIn: undefined } : sheet.notes;
   const used = new Set([underlay?.layerId, sheet.notes?.layerId, ...[...printed, ...markers, ...(sheet.pathways ?? [])].map((one) => one.layerId)]);
   return shortPrint([
-    plan, drawingScale, sheetViewports(sheet), sheet.views, printed, markers, sheet.notes, sheet.pathways, sheet.north, sheet.template.paper,
+    plan, drawingScale, sheetViewports(sheet), sheet.views, printed, markers, notes, sheet.pathways, sheet.north, sheet.template.paper,
     document.layers.filter(({ id }) => used.has(id)).map(({ id, color, noPrint, opacity }) => [id, color, noPrint, opacity]),
     sheet.layerStates.filter(({ layerId, hidden }) => hidden && used.has(layerId)).map(({ layerId }) => layerId).sort(),
   ]);
