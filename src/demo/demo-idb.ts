@@ -32,6 +32,8 @@ export type BigKeeps = Pick<Storage, "getItem" | "setItem" | "removeItem"> & {
   readonly hasBlobPool?: boolean;
   /** Read a hydrated content-addressed blob by id. */
   getBlob?(id: string): string | undefined;
+  /** The blobs of `ids` that are not known to be down yet. */
+  blobsOnWay?(ids: ReadonlySet<string>): Map<string, string>;
   /** Persist any new blobs (skips blobs already written to IndexedDB). */
   putBlobs?(entries: ReadonlyMap<string, string>): void;
   /** Delete stored blobs no longer referenced by any live keep. */
@@ -288,6 +290,7 @@ export async function openBigKeeps(
     setItem: (key, value) => put(key, value),
     removeItem: (key) => put(key, null),
     getBlob: (id) => blobMemory.get(id),
+    blobsOnWay: (ids) => new Map([...ids].filter((id) => blobMemory.has(id) && !persistedBlobs.has(id)).map((id) => [id, blobMemory.get(id)!])),
     putBlobs: (entries) => {
       if (!hasBlobPool || entries.size === 0) return;
       let added = false;

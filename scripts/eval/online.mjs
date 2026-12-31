@@ -110,6 +110,23 @@ export async function online(bench, check) {
       return share(3, [...(told ? [] : ["the dot still says it is up"]), ...(kept ? [] : ["not kept here"]), ...(back ? [] : ["never went up"])]);
     });
 
+    await check("Signed in", "The page reloaded while the job is still going up: the next start sends it", async () => {
+      await until(() => server.jobs[0]?.file_key?.includes(server.jobs[0].revision), 700);
+      server.holding = true;
+      const [had, was] = [server.jobs[0].revision, server.held];
+      await box(page, 700);
+      const drawn = await until(() => server.jobs[0].revision !== had, 100);
+      // A job on screen waits a while before its file goes up: a hidden page sends it at once.
+      const going = await until(() => server.held > was, 900);
+      const newest = server.jobs[0].revision;
+      // The old page is gone, and the new one may send within its first second.
+      await page.reload({ waitUntil: "commit" });
+      server.holding = false;
+      const up = await until(() => server.jobs[0].file_key?.includes(newest) && server.files[server.jobs[0].file_key], 900);
+      await page.evaluate(() => { globalThis.__lost = []; addEventListener("unhandledrejection", (event) => globalThis.__lost.push(String(event.reason?.message ?? event.reason))); });
+      return share(3, [...(drawn ? [] : ["the list never named the new save"]), ...(going ? [] : ["its file never set off"]), ...(up ? [] : ["never went up"])]);
+    });
+
     await check("Signed in", "Access taken away: he is told, and the job stays with him", async () => {
       server.role = null;
       await page.evaluate(() => { window.dispatchEvent(new Event("focus")); document.dispatchEvent(new Event("visibilitychange")); });

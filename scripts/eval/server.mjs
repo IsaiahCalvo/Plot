@@ -14,9 +14,9 @@ export function session(who = ANN, seconds = 3600) {
   };
 }
 
-/** `down`: no answer at all. `broken`: every answer is a 500. `slow`: each answer waits that many ms. `role`: what Ann may do. */
+/** `down`: no answer at all. `holding`: a file on its way up never lands, and `held` counts them. `broken`: every answer is a 500. `slow`: each answer waits that many ms. `role`: what Ann may do. */
 export async function standIn(context) {
-  const server = { down: false, broken: false, slow: 0, role: "owner", signedOut: false, jobs: [], files: {}, transfers: [], documents: [], walks: [], calls: [], opened: [] };
+  const server = { down: false, holding: false, held: 0, broken: false, slow: 0, role: "owner", signedOut: false, jobs: [], files: {}, transfers: [], documents: [], walks: [], calls: [], opened: [] };
   // The other two apps, as a page that only notes what address it was opened with.
   await context.route(/^https:\/\/(survey|walkthru)\.kalvoe\.com/, (route) => {
     server.opened.push(route.request().url());
@@ -35,6 +35,7 @@ export async function standIn(context) {
     server.calls.push(`${request.method()} ${url.pathname}${body.op ? ` ${body.op}` : ""}`);
     if (url.href.startsWith(FILES)) {
       const key = decodeURIComponent(url.pathname.slice(1));
+      if (request.method() === "PUT" && server.holding) { server.held += 1; return; }
       if (request.method() === "PUT") { server.files[key] = request.postDataBuffer(); return route.fulfill({ status: 200, headers: OPEN, body: "" }); }
       return server.files[key] ? route.fulfill({ status: 200, headers: OPEN, body: server.files[key] }) : route.fulfill({ status: 404, headers: OPEN });
     }

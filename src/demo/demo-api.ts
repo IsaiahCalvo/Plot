@@ -25,6 +25,7 @@ import { parseCableTypes } from "../document/cable-types.ts";
 import { parseToolSettings } from "../document/tool-settings.ts";
 import { createBackupWriter, whenIdle, type Backups } from "./demo-backups.ts";
 import { askToKeep, openBigKeeps, type BigKeeps } from "./demo-idb.ts";
+import { dropLeaving, keepLeaving, leavingToTake, readLeaving, type LeavingJob } from "./leaving-copy.ts";
 import { saveState } from "../shell/contracts.ts";
 import { inDesktopApp, placeWords } from "../shell/desktop-words.ts";
 import { NO_LOCAL_APP } from "../shell/map-fetch.ts";
@@ -251,6 +252,55 @@ function noteUnwritten(): void {
   whenIdle(() => writeStore());
 }
 
+/** Jobs saved here whose write to IndexedDB is not known to have landed. */
+const notDown = new Set<string>();
+/** A closing page has little time and localStorage little room: a file longer than this stays behind. */
+const LEAVING_FILES_MAX = 1_500_000;
+const leavingKey = (): string => key("leaving.v1");
+
+/** The page goes away with a write still on its way: the jobs it carries go to localStorage as well (leaving-copy.ts). */
+function keepWhatIsNotDown(): void {
+  if (!big.hasBlobPool || !memory || notDown.size === 0) return;
+  const lookup = big.getBlob ? (id: string) => big.getBlob!(id) : undefined;
+  const jobs: Record<string, LeavingJob> = {};
+  for (const path of notDown) {
+    const document = memory[path];
+    if (!document) {
+      jobs[path] = { rev: null, text: null };
+      continue;
+    }
+    const { json: text, blobs } = jobText(document, lookup);
+    big.putBlobs?.(blobs);
+    const files = big.blobsOnWay?.(collectReferencedBlobIds(text)) ?? new Map<string, string>();
+    const long = [...files.values()].reduce((sum, file) => sum + file.length, 0);
+    if (long > LEAVING_FILES_MAX) continue;
+    jobs[path] = { rev: memoryRevs[path] ?? null, text, ...(files.size > 0 ? { files: Object.fromEntries(files) } : {}) };
+  }
+  keepLeaving(localStorage, leavingKey(), jobs);
+}
+
+/** Lays the jobs a closing page left over `store`, where they are the newest save. They count as this tab's own until they are down. */
+function takeLeft(store: Store, revs: Revs, revsAreKept: boolean): void {
+  if (!big.hasBlobPool) return;
+  for (const [path, job] of leavingToTake(readLeaving(localStorage, leavingKey()), revsAreKept ? revs : null)) {
+    if (changed.has(path)) continue;
+    if (job.text === null) delete store[path];
+    else {
+      try {
+        big.putBlobs?.(new Map(Object.entries(job.files ?? {})));
+        store[path] = readForHome(unpackDeduplicatedJson(job.text, big.getBlob ? (id) => big.getBlob!(id) : undefined, leaveMissing));
+        delete unreadable[path];
+        if (job.rev !== null) revs[path] = job.rev;
+      } catch {
+        // A copy that won't read leaves the last save in its place.
+        continue;
+      }
+    }
+    changed.add(path);
+    notDown.add(path);
+  }
+}
+
 /** Put these jobs in the store (null takes one out) with their revisions, and note them as this tab's own. */
 function putJobs(jobs: Record<string, { document: PlotDocument; revision: string } | null>): void {
   const store: Store = { ...(memory ?? load()) };
@@ -264,6 +314,7 @@ function putJobs(jobs: Record<string, { document: PlotDocument; revision: string
       delete revs[path];
     }
     changed.add(path);
+    notDown.add(path);
   }
   persist(store);
   writeRevs(revs);
@@ -303,6 +354,7 @@ let waitingToWrite = false;
  * A closing page has no time to wait, so it writes what it holds at once.
  */
 export function writeStore(now = leaving): void {
+  if (now) keepWhatIsNotDown();
   if (!unwritten) return;
   const locks = (globalThis as { navigator?: { locks?: LockManager } }).navigator?.locks;
   if (now || !locks) {
@@ -346,7 +398,9 @@ async function takeOtherTabsSaves(): Promise<void> {
       }
     }
     Object.assign(unreadable, setAside);
-    for (const path of changed) {
+    const own = [...changed];
+    takeLeft(store, revs, true);
+    for (const path of own) {
       if (memory[path]) store[path] = memory[path]!;
       else delete store[path];
       if (memoryRevs[path]) revs[path] = memoryRevs[path]!;
@@ -380,6 +434,7 @@ function putDown(): Promise<void> {
   // older revision down and clear the flag, so the next save read it back as another tab's and said
   // "changed in another window" (2026-11-02, two arrow nudges on a wall box, then Add a Sheet).
   const revs = seenRevs;
+  const landing = new Map([...notDown].map((path) => [path, memory?.[path] ? (memoryRevs[path] ?? null) : null]));
   // A closing page never hears that its jobs landed. Their write is already on its way, so the revisions go
   // too: without them another open tab would keep its older copy and write that over this save. A first
   // save still sends its plan files ahead of the jobs, so there the revisions wait as usual.
@@ -400,6 +455,7 @@ function putDown(): Promise<void> {
     revsInFlight -= 1;
     // Not written (no room): these stay this tab's own for the next try.
     if (failed.has("jobs")) for (const path of mine) changed.add(path);
+    const allDown = !failed.has("jobs") && gen === revsGen && !unwritten;
     if (gen === revsGen) {
       try {
         localStorage.setItem(REVS_KEY, revs);
@@ -409,6 +465,10 @@ function putDown(): Promise<void> {
         // Kept in memory.
         refusedRevs = localStorageRevs();
       }
+    }
+    if (allDown) {
+      notDown.clear();
+      dropLeaving(localStorage, leavingKey(), landing, JSON.parse(revs) as Revs);
     }
     if (!unwritten && revsInFlight === 0) revsPending = false;
   });
@@ -472,6 +532,8 @@ function load(): Store {
       delete memory[path];
     }
   }
+  takeLeft(memory, memoryRevs, localStorageRevs() !== "{}");
+  if (notDown.size > 0) writeRevs(memoryRevs);
   // The samples go in on the first visit only, so a renamed or changed sample stays as he left it.
   if (fresh) {
     for (const [path, seed] of Object.entries(options.seeds)) memory[path] ??= readForHome(seed);
@@ -1051,8 +1113,13 @@ export async function installDemoApi(next: DemoOptions): Promise<void> {
   });
   // A backup noted but not yet written goes down before the page does.
   window.addEventListener("pagehide", () => {
+    leaving = true;
     writeStore(true);
     backups.flush();
+  });
+  // Back from the browser's own keep of the page: saves are read as usual again.
+  window.addEventListener("pageshow", () => {
+    leaving = false;
   });
   window.addEventListener("visibilitychange", () => {
     if (document.visibilityState === "hidden") writeStore();
