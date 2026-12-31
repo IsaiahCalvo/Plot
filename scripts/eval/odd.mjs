@@ -533,6 +533,22 @@ export async function odd(bench, check) {
     return share(6, wrong);
   });
 
+  await check("Odd use", "In a small window a notice that stays up stands beside an open left panel, not under it", async () => {
+    const [one, p] = await readOnly();
+    const wrong = [];
+    for (const [width, height] of [[1100, 720], [1024, 768], [768, 1024]]) {
+      await p.setViewportSize({ width, height }); await sleep(500);
+      if (!(await p.locator('.rail-btn[data-left-panel="layers"][aria-pressed="true"]').count())) await rail(p, "layers");
+      const hidden = await p.evaluate(() => {
+        const r = document.querySelector(".save-banner").getBoundingClientRect();
+        return [r.left + 6, r.right - 6].filter((x) => !document.elementFromPoint(x, r.top + r.height / 2)?.closest(".save-banner")).length;
+      });
+      if (hidden) wrong.push(`${width} wide`);
+    }
+    await one.shut();
+    return share(3, wrong);
+  });
+
   await check("Odd use", "A Schedule that fills the canvas keeps the picked row's bar by its head, and a rail button shows its panel", async () => {
     const one = await bench.window();
     const p = one.page;
