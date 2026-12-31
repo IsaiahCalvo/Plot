@@ -325,7 +325,7 @@ export function projectMenuRows(project: HomeProject, role: ProjectRole): readon
     ["survey", "surveyApp", "Send to Survey", edits && files],
     ["walkthru", "walkthruApp", "Send to Walkthru", edits && files],
     ["team", "sUsers", "Manage team", shared],
-    ["link", "sLink", "Get link", shared && role === "owner"],
+    ["link", "share", "Share", shared && role === "owner"],
     ["export", "sDownload", "Export", files],
     ["leave", "sSignout", "Leave project", shared && role !== "owner"],
     ["delete", "sTrash", "Delete", role === "owner" && !loose],

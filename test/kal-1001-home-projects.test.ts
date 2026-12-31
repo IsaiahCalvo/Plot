@@ -37,7 +37,7 @@ describe("the project's heading and menu", () => {
 
   it("lists More in one order and leaves out what this person may not do", () => {
     const labels = (role: "owner" | "editor" | "viewer", at = project) => projectMenuRows(at, role).map(([, , label]) => label);
-    expect(labels("owner")).toEqual(["Open", "Rename", "Project settings", "Duplicate", "Send to Survey", "Send to Walkthru", "Manage team", "Get link", "Export", "Delete"]);
+    expect(labels("owner")).toEqual(["Open", "Rename", "Project settings", "Duplicate", "Send to Survey", "Send to Walkthru", "Manage team", "Share", "Export", "Delete"]);
     expect(labels("editor")).toEqual(["Open", "Rename", "Project settings", "Duplicate", "Send to Survey", "Send to Walkthru", "Manage team", "Export", "Leave project"]);
     expect(labels("viewer")).toEqual(["Open", "Project settings", "Manage team", "Export", "Leave project"]);
     expect(labels("owner", { ...project, id: local })).toEqual(["Open", "Rename", "Duplicate", "Send to Survey", "Send to Walkthru", "Export", "Delete"]);
