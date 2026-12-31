@@ -288,3 +288,14 @@ it("remembers what it took from Survey, and tells Survey with the newer word", a
   expect(sent.items.find((item: any) => item.suiteId === second.suiteId).taken).toBeUndefined();
   expect(sent.items.find((item: any) => item.suiteId === "f-9").taken).toMatchObject({ tag: said("FOUND-9") });
 });
+
+it("says which Sheets the field put a new plan on in Survey", async () => {
+  const { pkg, read } = await made("Replanned", ["--block", "block-c", "--at", "5,5"]);
+  expect((await read({ items: pkg.items })).notes).toBeUndefined();
+  const page = pkg.pages.find((one: any) => one.pageId === pkg.items[0].pageId);
+  expect((await read({ items: pkg.items, pages: [{ ...page, ownPlan: true }] })).notes).toEqual([
+    "The field put a new plan on B01 in Survey. It stays there, so ask them for the PDF.",
+  ]);
+  // Two names for one Sheet are one Sheet.
+  expect((await read({ items: pkg.items, pages: [{ ...page, ownPlan: true }, { ...page, ownPlan: true }] })).notes).toHaveLength(1);
+});

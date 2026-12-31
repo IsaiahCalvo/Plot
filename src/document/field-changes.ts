@@ -55,7 +55,7 @@ export type KvjobMarkup = {
 };
 type InPage = { readonly pageId?: string; readonly title?: string; readonly widthPt?: number; readonly heightPt?: number; readonly source?: { readonly app?: string; readonly nativeId?: string };
   /** This job's own Sheet, in a walk made from this job (walk-own-pages.ts). */
-  readonly ownSheet?: string };
+  readonly ownSheet?: string; /** The crew uploaded a version of their own of this drawing in Survey. Its plan stays there. */ readonly ownPlan?: boolean };
 
 /** Whether the job has a closet of this name or room, so a panel put there moves into it (wall-fields/closets.ts). */
 const closetNamed = (document: PlotDocument, words: string): boolean =>
@@ -701,6 +701,12 @@ export function fieldSuggestions(
     });
   }
   notes.push(...noBlock);
+  const newPlans = pkg.sourceApp === "survey" ? sheets.filter((sheet) => (pkg.pages ?? []).some((page) => page.ownPlan === true && sheetOfPage(sheets, page, pkg.sourceApp) === sheet)) : [];
+  if (newPlans.length) {
+    const names = newPlans.map((sheet) => drawingNumber(sheet.id));
+    notes.push(newPlans.length === 1 ? `The field put a new plan on ${names[0]} in Survey. It stays there, so ask them for the PDF.`
+      : `The field put new plans on ${names.slice(0, -1).join(", ")} and ${names.at(-1)} in Survey. They stay there, so ask them for the PDFs.`);
+  }
   for (const { suiteId, device: own, media } of fieldMedia(pkg, bySuite, deviceOfMedia, notes)) {
     const words = mediaWords(media);
     // A copy made here keeps the shared id: the photo is for the one its item names, else the first.
