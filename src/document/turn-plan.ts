@@ -7,7 +7,7 @@ import { pageScaleOf, standardScales } from "./scale.ts";
 import { viewportBoxInches, type Sheet } from "./sheet.ts";
 import { rotateShapeAbout, shapeBox, turnPoint, type Box, type Point } from "./shapes.ts";
 import { decodeUnderlayBytes, encodeUnderlayBytes, planTurnedOf, type PlaceUnderlayInput, type Underlay, type UnderlayPageScale } from "./underlay.ts";
-import { sameUnderlaySize } from "./underlay-carry.ts";
+import { sameUnderlayShape } from "./underlay-carry.ts";
 import { shownPlacement } from "./underlay-clip.ts";
 
 /**
@@ -80,15 +80,15 @@ export async function turnLikeOld(
   let turn = false;
   // It stands as the old one does already: the turned page exported and brought back, or placed again.
   let stands = false;
-  if (quarter && !sameUnderlaySize(size, across)) {
-    turn = sameUnderlaySize(old.source, across);
-    stands = sameUnderlaySize(old.source, size);
-  } else if (pdf && old.source.kind === "pdf" && sameUnderlaySize(old.source, size)) {
+  if (quarter && !sameUnderlayShape(size, across)) {
+    turn = sameUnderlayShape(old.source, across);
+    stands = sameUnderlayShape(old.source, size);
+  } else if (pdf && old.source.kind === "pdf" && sameUnderlayShape(old.source, size)) {
     // Half a turn, or a square page: the size says nothing, so the page's own /Rotate does.
     const [was, now] = [await pageAngle(old.source), await pageAngle(next)];
     turn = now === norm(was - turned);
     stands = now === was;
-  } else if (!pdf && old.source.kind !== "pdf" && sameUnderlaySize(old.source, size)) {
+  } else if (!pdf && old.source.kind !== "pdf" && sameUnderlayShape(old.source, size)) {
     // A picture has no /Rotate to read. Only the very picture on the page (or its scan, before Clean scan) stands as it does.
     stands = [old.source.bytesBase64, old.source.asScanned?.bytesBase64].includes(next.bytesBase64);
     turn = !stands;

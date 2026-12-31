@@ -32,6 +32,10 @@ const wordsPrint = (words: string): string => printOf(words.length, (i) => words
 /** The plan as it stands on the Sheet: its file, its page, and the turn the designer gave it. */
 const herePrint = ({ source }: Underlay): string => `${wordsPrint(source.bytesBase64)}.${source.page}`;
 
+/** Whether the plan here draws what the walk last sent. Rotate plan writes the file anew and draws nothing else, and the new version is turned the same. */
+const sentPlan = async ({ source }: Underlay, sent: string): Promise<boolean> =>
+  source.kind === "pdf" && !source.levelled && await planPrint(decodeUnderlayBytes(source.bytesBase64), source.page - 1) === sent;
+
 /** What says nothing of the drawing: who holds it, notes about it, and how its bytes are packed. */
 const NOT_DRAWN = new Set(["/Parent", "/P", "/Metadata", "/PieceInfo", "/LastModified", "/StructParent", "/StructParents", "/Length", "/Filter", "/DecodeParms"]);
 
@@ -186,7 +190,7 @@ export class WalkPlans {
     const fits = sameUnderlayShape(here.source, size);
     const why = this.#older ? "This file is older than the last one."
       : !was?.here ? "Plot can't tell if you changed this here."
-      : herePrint(here) !== was.here ? "You changed this plan here."
+      : herePrint(here) !== was.here && !(await sentPlan(here, was.sent)) ? "You changed this plan here."
       : !fits ? "The new page has another shape, so check where the Blocks sit after."
       : undefined;
     const id = `plan:${key}`;
