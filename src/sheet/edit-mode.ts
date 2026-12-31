@@ -7,6 +7,7 @@ import { keyText } from "../shell/keymap.ts";
 import { stripSlot } from "../shell/mode-paint.ts";
 import { titleBlockExpandToolHtml, titleBlockLine } from "./title-block-expand.ts";
 import { icon } from "../shell/icons.ts";
+import { saveState } from "../shell/contracts.ts";
 import { panelAction } from "../shell/selection-panel.ts";
 
 /**
@@ -35,12 +36,11 @@ const WORD: Readonly<Record<Exclude<DeskFocus, "sheet">, string>> = {
 };
 
 /** What each mode means, in one short line after its name. */
-const LINE: Readonly<Record<Exclude<DeskFocus, "sheet">, string>> = {
+const LINE = {
   // Pages Plot lays out: zoom and pan stay after Done and never change what prints. A floor plan's
   // strip says its own line (UNLOCKED_LINE / LOCKED_LINE below).
   viewport: "Zoom and pan here are for working. The Page shows what prints.",
-  // Read from title-block-expand.ts, which changes it while the big copy is up.
-  titleBlock: titleBlockLine(false),
+  // titleBlock's is read from title-block-expand.ts, which changes it while the big copy is up.
 };
 
 export interface ModeStrip {
@@ -85,10 +85,10 @@ export function editBarHtml(focus: DeskFocus | undefined): string {
     // Painted put away, always: the paint stays the same text while the copy is
     // up, so no repaint swaps the desk under the caret. title-block-expand.ts
     // turns the button and line to Collapse after each paint.
-    return modeStripHtml({ focus, word: WORD[focus], line: LINE[focus], tools: titleBlockExpandToolHtml(false) });
+    return modeStripHtml({ focus, word: WORD[focus], line: titleBlockLine(false), tools: titleBlockExpandToolHtml(false) });
   }
   const lock = viewLock();
-  if (lock) return modeStripHtml({ focus, word: WORD[focus], line: lock.locked ? LOCKED_LINE : UNLOCKED_LINE, tools: viewLockToolHtml(lock.locked) });
+  if (lock) return modeStripHtml({ focus, word: WORD[focus], line: lock.locked ? LOCKED_LINE : saveState.get() === "readonly" ? LOOKING_LINE : UNLOCKED_LINE, tools: viewLockToolHtml(lock.locked) });
   return modeStripHtml({ focus, word: WORD[focus], line: LINE[focus] });
 }
 
@@ -100,6 +100,8 @@ export function editBarHtml(focus: DeskFocus | undefined): string {
 // The two lines are near one length, and the button keeps one width, so Lock and Unlock don't
 // resize the tab card or move the button under the pointer (real-user audit, Nov 17).
 const UNLOCKED_LINE = "Zoom and pan set what prints. Lock the view to keep it.";
+/** In a job this tab only reads, the plan goes back on Done and nothing he zooms prints. */
+const LOOKING_LINE = "Zoom and pan to look around. What prints stays the same.";
 const LOCKED_LINE = "View locked: zoom and pan move the Page, not the plan.";
 
 /** The Sheet on the desk's view lock, or null where the Viewport's view never changes what prints. */

@@ -680,6 +680,50 @@ export async function odd(bench, check) {
     return share(7, wrong);
   });
 
+  await check("Odd use", "In a read-only tab he can zoom and pan inside a floor plan, the bar says that is only a look, and Done puts it back", async () => {
+    const [one, p] = await readOnly();
+    const wrong = [];
+    const want = (good, words) => { if (!good) wrong.push(words); };
+    const plan = () => p.evaluate(() => { const r = document.querySelector(".desk [data-device-id]").getBoundingClientRect(); return [r.x, r.y].map(Math.round).join(); });
+    const start = await plan();
+    await p.mouse.dblclick(520, 620); await sleep(700);
+    want(/look around/.test(await p.locator(".mode-line").innerText().catch(() => "")), "the bar does not say it is only a look");
+    want(await p.locator(".mode-strip [data-view-lock]").isDisabled().catch(() => false) && await p.locator(".strip-btn[data-view-lock]").isDisabled().catch(() => false), "Lock view is on");
+    await p.mouse.move(520, 500); await p.mouse.wheel(0, -200); await sleep(500);
+    const near = await plan();
+    want(near !== start, "the wheel does not zoom the plan");
+    await p.keyboard.down("Space"); await p.mouse.down(); await p.mouse.move(600, 560, { steps: 5 }); await p.mouse.up(); await p.keyboard.up("Space"); await sleep(500);
+    want(await plan() !== near, "Space and a drag do not pan the plan");
+    await p.locator("[data-edit-done]").click(); await sleep(900);
+    want(await plan() === start, "Done leaves the plan moved");
+    await one.shut();
+    return share(5, wrong);
+  });
+
+  await check("Odd use", "In a read-only tab the title block can be read and made big, takes no letters, and takes them once he takes over", async () => {
+    const [one, p] = await readOnly();
+    const wrong = [];
+    const want = (good, words) => { if (!good) wrong.push(words); };
+    const number = () => p.locator(".title-strip:not(.tb-float-strip) [data-field=jobNumber]").first().innerText();
+    await p.mouse.dblclick(1050, 600); await sleep(900);
+    const line = () => p.locator(".mode-line").innerText().catch(() => "");
+    want(/read the title block/.test(await line()), `the bar says "${await line()}"`);
+    await p.keyboard.type("ZZ"); await sleep(400);
+    want(await number() === "SAMPLE-01", "letters land on the Page");
+    await p.locator("[data-tb-expand]").click(); await sleep(900);
+    want(!/type/i.test(await line()), "the big copy says to type");
+    await p.locator(".tb-float-strip [data-field=jobNumber]").click(); await p.keyboard.type("ZZ"); await sleep(400);
+    want(!/ZZ/.test(await p.locator(".tb-float-strip [data-field=jobNumber]").innerText()), "the big copy takes letters");
+    await p.locator("[data-tb-expand]").click(); await sleep(900);
+    await p.locator(".save-banner button", { hasText: "Take over editing" }).click(); await sleep(1500);
+    if (!(await p.locator(".title-strip.is-editing").count())) { await p.mouse.dblclick(1050, 600); await sleep(900); }
+    want(/^Type in/.test(await line()), `after taking over the bar says "${await line()}"`);
+    await p.locator(".title-strip.is-editing [data-field=jobNumber]").first().click(); await p.keyboard.press("End"); await p.keyboard.type("Z"); await sleep(500);
+    want(await number() === "SAMPLE-01Z", `after taking over a letter gives "${await number()}"`);
+    await one.shut();
+    return share(6, wrong);
+  });
+
   await check("Odd use", "In a read-only tab a Schedule opens to look at, takes no typing, and Take over editing can be pressed over it", async () => {
     const [one, p] = await readOnly();
     const wrong = [];

@@ -63,7 +63,8 @@
   margin-block-end: -1lh;
 }
 
-.title-strip.is-editing [data-field][data-tb-readonly] {
+.title-strip.is-editing [data-field][data-tb-readonly],
+:root[data-readonly] .title-strip.is-editing [data-field] {
   cursor: default;
 }
 
