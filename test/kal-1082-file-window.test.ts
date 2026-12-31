@@ -160,3 +160,7 @@ it("is one window: no older picker is left", () => {
   expect(main.match(/openFileWindow\(\{/g)).toHaveLength(2);
   expect(readFileSync("src/shell/google-drive-picker.ts", "utf8")).not.toContain("openHomeDialog");
 });
+
+it("waits for a press on Connect, as Survey and Walkthru do: no sign-in tab opens by itself", () => {
+  expect(readFileSync("src/shell/file-window.ts", "utf8")).not.toMatch(/\.click\(\)/);
+});

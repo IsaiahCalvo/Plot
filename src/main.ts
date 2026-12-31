@@ -2769,8 +2769,8 @@ function openHomeImport(storageOnly = false): void {
     userId: account.userId,
     projects: account.projects.map((project) => ({ ...project, editable: canEditSuiteProject(project) })),
     signIn: openSignIn,
-    microsoft: () => importFromDrive("home", undefined, true),
-    google: () => importFromDrive("home", undefined, true, "google"),
+    microsoft: () => importFromDrive("home"),
+    google: () => importFromDrive("home", undefined, "google"),
     blank: () => openCreateDialog(undefined, undefined, null, projectId),
     files: (files) => importHomeFiles(files, projectId),
     check: async (file) => {
@@ -8667,14 +8667,14 @@ let microsoftNewPlan: File | null = null;
 /** Runs once the job the Create dialog makes is open: Home's New template saves it as a job template (KAL-917). */
 let afterCreate: (() => void) | null = null;
 
-function importFromDrive(mode: "home" | "import", error?: string, connectOnOpen = false, start?: "google"): void {
+function importFromDrive(mode: "home" | "import", error?: string, start?: "google"): void {
   if (state.busy || (mode === "import" && (!state.document || !state.selectedSheetId || blocksEdits()))) return;
   const path = state.openPath;
   const sheet = state.selectedSheetId;
   closeChromeMenus();
   closePhoneDrawer();
   openFileWindow({
-    mode, error, connectOnOpen, ...(start ? { start } : {}), plotPath: mode === "import" ? path : null,
+    mode, error, ...(start ? { start } : {}), plotPath: mode === "import" ? path : null,
     onImport: (file) => {
       if (mode === "home") {
         importHomeFile(file);
