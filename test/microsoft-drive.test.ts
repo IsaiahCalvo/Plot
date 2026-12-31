@@ -4,7 +4,7 @@ import { exportMenuHtml, shareExportItems } from "../src/shell/head-menus.ts";
 import { homeImportBodyHtml, showHomeImport } from "../src/shell/home-import.ts";
 import { accountMenuHtml } from "../src/shell/home.ts";
 import { opensHere } from "../src/shell/onedrive-modal.ts";
-import { connectMicrosoft, disconnectMicrosoft, finishMicrosoftSignIn, MicrosoftDrive, microsoftAuthUrl, microsoftConnected, microsoftHosts, microsoftFileUrl, realItem } from "../src/suite/microsoft-drive.ts";
+import { connectMicrosoft, disconnectMicrosoft, finishMicrosoftSignIn, MicrosoftDrive, microsoftAuthUrl, microsoftAccountName, microsoftConnected, microsoftHosts, microsoftFileUrl, realItem } from "../src/suite/microsoft-drive.ts";
 
 const json = (data: unknown, status = 200) => new Response(JSON.stringify(data), { status });
 const fake = (handler: (url: URL, init: RequestInit) => Response) => {
@@ -45,6 +45,33 @@ describe("Microsoft connection", () => {
     expect(tokenFetch).toHaveBeenCalledTimes(1);
     expect(microsoftConnected()).toBe(true);
     disconnectMicrosoft();
+    expect(microsoftConnected()).toBe(false);
+  });
+
+  /** A connected window whose kept things outlive the visit. */
+  function connected(token: object) {
+    browser();
+    const kept = new Map<string, string>([["plot.microsoft.token", JSON.stringify(token)]]);
+    vi.stubGlobal("localStorage", {
+      getItem: (key: string) => kept.get(key) ?? null,
+      setItem: (key: string, value: string) => kept.set(key, value),
+      removeItem: (key: string) => kept.delete(key),
+    });
+    return kept;
+  }
+
+  it("is still linked in the next visit, names the account, and forgets both when unlinked", () => {
+    const claims = btoa(String.fromCharCode(...new TextEncoder().encode(JSON.stringify({ preferred_username: "zoé@example.com" })))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+    const kept = connected({ access_token: "a", refresh_token: "r", id_token: `x.${claims}.y`, expiresAt: Date.now() - 1, since: Date.now() - 60_000 });
+    expect(microsoftConnected()).toBe(true);
+    expect(microsoftAccountName()).toBe("zoé@example.com");
+    disconnectMicrosoft();
+    expect(kept.size).toBe(0);
+    expect(microsoftAccountName()).toBe("");
+  });
+
+  it("does not say linked once Microsoft has ended the sign-in, a day after it began", () => {
+    connected({ access_token: "a", refresh_token: "r", expiresAt: Date.now() + 60_000, since: Date.now() - 25 * 60 * 60_000 });
     expect(microsoftConnected()).toBe(false);
   });
 

@@ -17,7 +17,7 @@ import { watchHomeTyping } from "./shell/home-typing.ts";
 import { openOneDriveModal } from "./shell/onedrive-modal.ts";
 import { googleDriveAvailable } from "./shell/google-drive-picker.ts";
 import { cloudFormats, openSaveToGoogle, openSaveToOneDrive, type SaveJob } from "./shell/save-to-drive.ts";
-import { DriveError, MicrosoftDrive, microsoftFileUrl, finishMicrosoftSignIn } from "./suite/microsoft-drive.ts";
+import { disconnectMicrosoft, DriveError, MicrosoftDrive, microsoftFileUrl, finishMicrosoftSignIn } from "./suite/microsoft-drive.ts";
 import { pageDxf } from "./document/dxf-page.ts";
 import { isUuid, keepShare } from "./document/suite-link.ts";
 import { paintAnnotationStyles } from "./shell/contracts.ts";
@@ -268,6 +268,7 @@ import { loadPlanText, planTextNow, planTextPending } from "./document/plan-text
 import type { PlanTextBox } from "./document/plan-text.ts";
 import { goToPlace } from "./sheet/place-marks.ts";
 import { clearFoundWords, markFoundWords } from "./sheet/find-mark.ts";
+import { pagePictureOff } from "./sheet/page-picture-off.ts";
 import { copyPictureNow, copyViewPicture, openPicturePdf, pagePdfForPicture, pdfPagePicture } from "./sheet/copy-picture.ts";
 import { TAG_AT_MAX_IN, type DevicePin } from "./document/device.ts";
 import { frameToolBarHtml, renderAppFrameHtml } from "./shell/frame.ts";
@@ -4586,6 +4587,7 @@ function leaveEmptyLocalProject(): void {
  */
 async function deleteAccountAndLeave(): Promise<void> {
   const gone = await deleteSuiteAccount();
+  disconnectMicrosoft();
   // The rails kept for the next start hold that account's picture and name.
   (window as { railPaint?: { forget(): void } }).railPaint?.forget();
   forgetAccountMarks(gone);
@@ -13924,6 +13926,8 @@ function provideSlots(): void {
     const sheet = sheets.find((each) => each.id.startsWith("B")) ?? sheets[0];
     if (!sheet) throw new Error("This job has no Pages");
     await Promise.all([vendorArtReady(), loadArt()]);
+    const drawn = await pagePictureOff(doc, sheet.id, 1100);
+    if (drawn) return drawn;
     const pdf = await openPicturePdf(await renderPreviewPdf(doc, sheet.id));
     try {
       return (await pdfPagePicture(await pdf.getPage(1), undefined, 1100)).blob;

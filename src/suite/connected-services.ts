@@ -38,6 +38,8 @@ export function accountRows(input: {
   email: string | null;
   identities: readonly IdentityLike[];
   microsoftDrive: boolean;
+  /** The Microsoft account OneDrive is linked with. */
+  microsoftEmail?: string | null;
   googleDrive: boolean;
   googleShown: boolean;
   /** The Google account Google Drive is linked with. */
@@ -65,7 +67,7 @@ export function accountRows(input: {
     const blocked = signIns.length > 0 && only && !drive;
     return { id, name, status, linked: true, action: "unlink", blocked, identities: only ? [] : signIns, drive };
   };
-  rows.push(company("microsoft", "Microsoft", "azure", input.microsoftDrive, "OneDrive"));
+  rows.push(company("microsoft", "Microsoft", "azure", input.microsoftDrive, "OneDrive", input.microsoftDrive ? input.microsoftEmail ?? "" : ""));
   if (input.googleShown || input.googleDrive || input.googleUnknown || input.identities.some((entry) => entry.provider === "google")) {
     rows.push(company("google", "Google", "google", input.googleDrive, "Google Drive", input.googleEmail ?? "", input.googleUnknown));
   }
