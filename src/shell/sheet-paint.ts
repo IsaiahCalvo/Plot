@@ -187,6 +187,13 @@ export function applyChromeEdits(app: Element, skeleton: string, edits: readonly
 }
 
 /**
+ * What a paint may also write on the strip by the zoom: its Snap and Lock buttons and their ticks. Nothing but the
+ * strip shows them, and every press on it is heard further up. A press on Lock view built the whole page again:
+ * 250 ms, and with both panels open the bars jumped 78px and back (KAL-1016).
+ */
+const STRIP_ATTRS: ReadonlySet<string> = new Set(["aria-pressed", "aria-checked", "href"]);
+
+/**
  * True when each edit only brings the skeleton up to what is on screen already:
  * every attribute it changes the live node has now, or is one of `allowed`.
  * The rail opens and closes the left panel in place (bind-chrome.ts), so the
@@ -207,10 +214,11 @@ export function caughtUp(app: Element, before: string, edits: readonly ChromeEdi
     if (edit.attrs === undefined) return true;
     const el = live[edit.index]!;
     if (el.localName.toLowerCase() !== all[edit.index]!.name) return false;
+    const inStrip = el.closest("[data-bottom-strip]") !== null;
     const was = attrMap(all[edit.index]!.attrs, scratch);
     const now = attrMap(edit.attrs, scratch);
     const names = new Set([...was.keys(), ...now.keys()]);
-    return [...names].every((name) => norm(name, was.get(name)) === norm(name, now.get(name)) || allowed.has(name) || norm(name, now.get(name)) === norm(name, el.getAttribute(name)));
+    return [...names].every((name) => norm(name, was.get(name)) === norm(name, now.get(name)) || allowed.has(name) || (inStrip && STRIP_ATTRS.has(name)) || norm(name, now.get(name)) === norm(name, el.getAttribute(name)));
   });
 }
 

@@ -1096,6 +1096,39 @@ let barsAs: { as: string; strip: HTMLElement | null; bar: HTMLElement | null; ro
 /** The strip's width the bar was last placed by; another value on it is the dock's fit trying one. */
 let barsClear = "";
 
+/** The strip as the bars were last placed by it, and what else was so then: the window, the panels, the bars' size. */
+let stripPlaced: { readonly strip: HTMLElement; readonly as: string; readonly width: number; readonly shift: number } | null = null;
+/** The strip on its way to its new words' width. */
+let stripEases: { readonly strip: HTMLElement } | null = null;
+
+/**
+ * The strip says more in a Viewport ("View 100%") than on a Page ("83%"), and the tools make room for it: both moved
+ * 36px in one frame at each double-click into a plan. They glide there together. Only for the words: a panel, a new
+ * window size and another size of the bars have glides of their own.
+ */
+function glideForWords(frame: HTMLElement, strip: HTMLElement, bar: HTMLElement, width: number, shift: number): void {
+  const was = stripPlaced;
+  const as = `${window.innerWidth}x${window.innerHeight} ${barsNow()} ${frame.className} ${frame.dataset.openPane ?? ""} ${strip.className} ${document.documentElement.className}`;
+  stripPlaced = { strip, as, width, shift };
+  if (!was || was.strip !== strip || was.as !== as || Math.abs(was.width - width) < 2 || reducedMotion()) return;
+  const timing = { duration: motionMs("--motion-panel"), easing: "cubic-bezier(0.33, 1, 0.68, 1)" };
+  const eased = easeWidth(strip, was.width, timing);
+  if (!eased) return;
+  // Its words are at their full length from the start: none of them stand outside the strip on the way.
+  strip.animate([{ overflow: "clip" }, { overflow: "clip" }], timing);
+  const mine = { strip };
+  stripEases = mine;
+  const done = (): void => {
+    if (stripEases === mine) stripEases = null;
+    writeBars?.();
+  };
+  eased.finished.then(done, done);
+  if (was.shift !== shift) bar.animate([{ transform: `translateX(${was.shift - shift}px)` }, { transform: "translateX(0)" }], timing);
+}
+
+/** The dock the bars were last placed beside: a paint that builds a new one fits it at once. */
+let dockPlaced: Element | null = null;
+
 function watchStripWidth(frame: HTMLElement): void {
   const strip = frame.classList.contains("is-phone") ? null : frame.querySelector<HTMLElement>("[data-bottom-strip]");
   const bar = frame.querySelector<HTMLElement>(".region-tool-bar");
@@ -1108,6 +1141,8 @@ function watchStripWidth(frame: HTMLElement): void {
     if (!atEnd && frame.classList.contains("is-props-gliding")) return;
     // The left panel's slide is the same (#854): it set a wrong shift mid-slide, and the dock lurched 95px the wrong way.
     if (!atEnd && frame.classList.contains("is-left-sliding")) return;
+    // The strip is easing to its new words: the shift is set for where it ends.
+    if (stripEases && strip && stripEases.strip === strip) return;
     const shown = Boolean(strip?.isConnected && bar && room && barsSize.get() !== "hidden");
     const stripBox = shown ? laidOutBox(strip!) : null;
     const width = stripBox ? Math.ceil(stripBox.width) : 0;
@@ -1137,6 +1172,7 @@ function watchStripWidth(frame: HTMLElement): void {
       if (bar.querySelector(".command-stack") && bar.style.getPropertyValue("--row-room") !== rowRoom) bar.style.setProperty("--row-room", rowRoom);
     }
     if (!bar) return;
+    if (strip && width > 0) glideForWords(frame, strip, bar, width, shift);
     // The dock's fit writes the room it tried here too (dock-fit.ts): this is the one in use.
     if (bar.style.getPropertyValue("--strip-w") !== `${clear}px`) bar.style.setProperty("--strip-w", `${clear}px`);
     barsClear = `${clear}px`;
@@ -1148,8 +1184,10 @@ function watchStripWidth(frame: HTMLElement): void {
   };
   // A paint can bring the dock back unfolded, and it is as wide as all its tools until the next frame: the bar
   // was placed for that width and stood 91px to the left until something else moved it (KAL-1001).
+  // One brought back folded may still be too wide for its room, and the strip beside it has its words back.
   const dock = strip && barsNow() !== "large" ? frame.querySelector("[data-dock]") : null;
-  if (dock && !slideComing && !dock.classList.contains("is-fold") && !frame.matches(".is-props-gliding, .is-left-sliding")) fitDockNow();
+  if (dock && !slideComing && (dock !== dockPlaced || !dock.classList.contains("is-fold")) && !frame.matches(".is-props-gliding, .is-left-sliding")) fitDockNow();
+  dockPlaced = dock;
   writeBars = write;
   placeBars.provide(() => {
     writeBars?.();

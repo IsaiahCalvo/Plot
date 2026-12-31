@@ -19,7 +19,7 @@ const FILM = ([sel, key, axis]) => {
 const ORDER = ([sel, key, axis]) => [...document.querySelectorAll(sel)].filter((e) => e.checkVisibility()).sort((a, b) => { const [p, q] = [a.getBoundingClientRect(), b.getBoundingClientRect()]; return axis === "x" ? p.x - q.x : p.y - q.y; }).map((e) => e.getAttribute(key));
 
 /** A row's biggest step between two frames, when it is more than the 200 ms glide could take it in that time, over the way that row went. */
-function jump(film) {
+export function jump(film) {
   const way = {};
   for (const [, at] of film) for (const [name, x] of Object.entries(at)) way[name] = [Math.min(way[name]?.[0] ?? x, x), Math.max(way[name]?.[1] ?? x, x)];
   for (let i = 1; i < film.length; i += 1) {

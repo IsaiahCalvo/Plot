@@ -193,7 +193,7 @@ export function inSetHtml(sheet: Sheet): string {
   const box = `<label class="p-check pc-check pc-in-set" title="${esc(tip)}"><input type="checkbox" data-pc-in-set="${esc(sheet.id)}" ${on ? "checked" : ""} ${off} /><span>In the set</span></label>`;
   const note = on
     ? ""
-    : `<p class="pp-note pc-in-set-note is-draft" data-pc-draft>Draft — not in the set. It stays here, but Issue leaves it out and the Drawing List skips it.</p><div class="pp-actions"><button type="button" class="pp-btn" data-pc-print-draft="${esc(sheet.id)}" ${plotBusy.get() ? "disabled" : ""} title="One PDF of this Page, marked DRAFT — NOT FOR CONSTRUCTION. The set stays as it is.">${icon("print", 14)}Print this draft</button></div>`;
+    : `<p class="pp-note pc-in-set-note is-draft" data-pc-draft>Draft, not in the set. It stays here, but Issue leaves it out and the Drawing List skips it.</p><div class="pp-actions"><button type="button" class="pp-btn" data-pc-print-draft="${esc(sheet.id)}" ${plotBusy.get() ? "disabled" : ""} title="One PDF of this Page, marked DRAFT — NOT FOR CONSTRUCTION. The set stays as it is.">${icon("print", 14)}Print this draft</button></div>`;
   return `${box}${note}`;
 }
 
