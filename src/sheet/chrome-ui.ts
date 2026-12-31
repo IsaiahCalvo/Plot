@@ -302,7 +302,7 @@ export type LandingPlot = {
   /** What its row can do: rename, lock, archive, keep offline (home-online.ts). */
   facts?: DocFacts;
   /** Whose it is, for a project's Owner column (KAL-1001). */
-  owner?: { readonly name: string; readonly id: string } | null;
+  owner?: { readonly name: string; readonly id: string; readonly face?: string } | null;
   /** In Archive only: this row is a whole project, by its id (KAL-1001 E80). */
   archivedProject?: string;
 };

@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { applyAction, createProject } from "../src/document/model.ts";
 import { pageRailHtml } from "../src/shell/page-rail.ts";
 import { headActionsHtml, issueRowHtml, renderPropsHeaderHtml, rightStripHtml } from "../src/shell/context-rail.ts";
-import { expandProps, propsBodyShown, propsFold, resetPropsFold, setPropsOpen, toggleProps } from "../src/shell/props-fold.ts";
+import { expandProps, propsBodyShown, propsFold, resetPropsFold, roomForBothPanels, setPropsOpen, shutPropsForRoom, toggleProps } from "../src/shell/props-fold.ts";
 import { selectionBarButtons } from "../src/sheet/selection-bar-html.ts";
 import { iconNames } from "../src/shell/icons.ts";
 
@@ -49,9 +49,20 @@ describe("the panel is docked and opens and shuts from its strip", () => {
       expect(kept.get("plot.propsOpen.v2")).toBe("0");
       setPropsOpen(true);
       expect(kept.get("plot.propsOpen.v2")).toBe("1");
+      // Shut for the page's room, it is still open on his next visit.
+      shutPropsForRoom();
+      expect(propsFold.get().open).toBe(false);
+      expect(kept.get("plot.propsOpen.v2")).toBe("1");
     } finally {
       delete (globalThis as { localStorage?: Storage }).localStorage;
     }
+  });
+
+  it("knows a window with no room for both side panels", () => {
+    expect(roomForBothPanels(820, 320, 264, 96)).toBe(false);
+    expect(roomForBothPanels(1024, 320, 264, 96)).toBe(false);
+    expect(roomForBothPanels(1180, 320, 264, 96)).toBe(true);
+    expect(roomForBothPanels(1440, 320, 264, 96)).toBe(true);
   });
 
   // Isaiah, 2026-12-24: two collapse buttons side by side made no sense. The strip's one stays.

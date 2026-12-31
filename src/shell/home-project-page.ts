@@ -172,9 +172,9 @@ export function projectEmptyHtml(viewer: boolean): string {
   });
 }
 
-/** Whose a file is, for the Owner column: the person who put it there, else the project's owner. */
-export function fileOwner(projectId: string, by: string | null | undefined, me: { id: string | null; name: string }): { name: string; id: string } | null {
-  if (!isUuid(projectId)) return { name: me.id ? me.name : "You", id: me.id ?? "this-device" };
+/** Whose a file is, for the Owner column: the person who put it there, else the project's owner. With no account, `face` is the name your own picture is drawn from (home.ts), so the two are one. */
+export function fileOwner(projectId: string, by: string | null | undefined, me: { id: string | null; name: string }): { name: string; id: string; face?: string } | null {
+  if (!isUuid(projectId)) return me.id ? { name: me.name, id: me.id } : { name: "You", id: "Guest", face: "Guest" };
   const known = projectPeople(projectId);
   const id = by ?? known?.detail.ownerId ?? null;
   if (!id) return null;

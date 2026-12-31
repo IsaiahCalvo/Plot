@@ -97,7 +97,7 @@ import { bindPaneSlide } from "./shell/pane-slide.ts";
 import { holdOpenMenus, placeFlyouts } from "./shell/flyouts.ts";
 import { keyText, matchesShortcut, viewKey } from "./shell/keymap.ts";
 import { installReadOnlyFields } from "./shell/read-only.ts";
-import { focusDeskForKeys, installTabStart } from "./shell/tab-start.ts";
+import { focusDeskForKeys, heldByKeys, installTabStart } from "./shell/tab-start.ts";
 import { installFirstPress } from "./shell/first-press.ts";
 import { installLiftMove } from "./shell/lift-move.ts";
 import { fieldAtRest, installFieldRest, showSavedInFieldAtRest } from "./shell/field-rest.ts";
@@ -6093,8 +6093,7 @@ function patchPaint(app: HTMLElement, paint: SplitPaint): boolean {
   // schedule's Find box keeps its pressed button too: Replace All's edit paints,
   // and Esc then shut the whole schedule, not the box.
   const active = document.activeElement;
-  const heldByKeys = active instanceof HTMLElement && active !== document.body && active.matches(":focus-visible");
-  if (!active || active === document.body || !(heldByKeys || isTextEntryTarget(active) || active.closest(".dialog, .popover, .canvas-menu, .schedule-dock, .split-host, .command-line, [data-desk], [data-rev-section], [data-grid-find], [data-grid-filter-menu]"))) {
+  if (!active || active === document.body || !(heldByKeys(active) || isTextEntryTarget(active) || active.closest(".dialog, .popover, .canvas-menu, .schedule-dock, .split-host, .command-line, [data-desk], [data-rev-section], [data-grid-find], [data-grid-filter-menu]"))) {
     focusDeskForKeys(app.querySelector<HTMLElement>("[data-desk]"));
   }
   return true;
@@ -8686,11 +8685,10 @@ function openExcelSync(connectionError?: string): void {
 
   const dialog = openHomeDialog({
     title: "Sync Excel workbook",
-    message: "Pull brings the changes made in Excel into Plot. Push replaces the workbook with Plot’s schedules.",
-    width: 510,
+    width: 460,
     className: "home-drive onedrive-modal excel-sync-modal",
     bodyHtml: `
-      <div class="excel-sync-book"><a target="_blank" rel="noopener noreferrer"></a><button type="button" class="home-dialog-btn" data-excel-other>Choose another workbook</button><button type="button" class="home-dialog-btn" data-excel-unlink>Unlink workbook</button></div>
+      <div class="excel-sync-book">${icon("excel", 20)}<div><a target="_blank" rel="noopener noreferrer"></a><p><button type="button" class="home-drive-crumb" data-excel-other>Choose another workbook</button><button type="button" class="home-drive-crumb" data-excel-unlink>Unlink</button></p></div></div>
       <p class="home-drive-status" role="status"></p>`,
     footerHtml: " ",
   });
@@ -8702,20 +8700,25 @@ function openExcelSync(connectionError?: string): void {
   workbook.textContent = link.name;
   const status = modal.querySelector<HTMLElement>("[role=status]")!;
   const actions = modal.querySelector<HTMLElement>(".home-dialog-foot")!;
+  const say = (words = "", wrong = false) => {
+    status.textContent = words || "Get changes brings in what was changed in Excel. Send to Excel replaces the workbook with Plot’s schedules.";
+    status.toggleAttribute("data-wrong", wrong);
+  };
+  say();
   let busy = false;
   let recovery = false;
   let confirmPush = false;
   let clashReview: ((choice: "keep-mine" | "take-excel") => Promise<void>) | undefined;
-  let preview: { before: PlotDocument; after: PlotDocument; link: ExcelLink } | undefined;
+  let preview: { before: PlotDocument; after: PlotDocument; link: ExcelLink; /** Nothing was changed in Excel. */ quiet: boolean } | undefined;
   const active = () => {
     if (path !== state.openPath || !state.document || state.busy || blocksEdits()) throw new Error("Reopen Excel sync in the project you want to edit.");
     return state.document;
   };
   /** `doing` is what the window says while the button works. */
-  const button = (label: string, run: () => unknown, doing = "", primary = false) => {
+  const button = (label: string, run: () => unknown, doing = "", primary: boolean | "danger" = false) => {
     const item = document.createElement("button");
     item.type = "button";
-    item.className = `home-dialog-btn${primary ? " is-primary" : ""}`;
+    item.className = `home-dialog-btn${primary === "danger" ? " is-danger" : primary ? " is-primary" : ""}`;
     item.textContent = label;
     item.addEventListener("click", async () => {
       if (busy) return;
@@ -8723,7 +8726,7 @@ function openExcelSync(connectionError?: string): void {
       dialog.hold(true);
       // The pressed row stays as it is, only off, until the work ends.
       for (const each of [other, unlink, ...actions.querySelectorAll("button")]) each.disabled = true;
-      if (doing) status.textContent = doing;
+      if (doing) say(doing);
       try { await run(); }
       catch (error) {
         if (error instanceof DriveError && error.status === 401) {
@@ -8732,7 +8735,7 @@ function openExcelSync(connectionError?: string): void {
           return;
         }
         recovery = error instanceof DriveError && [412, 423].includes(error.status);
-        status.textContent = error instanceof Error ? error.message : "Plot could not sync the workbook.";
+        say(error instanceof Error ? error.message : "Plot could not sync the workbook.", true);
       } finally {
         busy = false;
         dialog.hold(false);
@@ -8748,79 +8751,80 @@ function openExcelSync(connectionError?: string): void {
     // The pressed button is gone: the step's first one, always the safe way back, takes the focus.
     if (!modal.contains(document.activeElement)) actions.querySelector("button")?.focus({ preventScroll: true });
   };
+  const apply = async () => {
+    const staged = preview!;
+    if (active() !== staged.before) {
+      preview = undefined;
+      throw new Error("The project changed. Get the changes again.");
+    }
+    if ((await drive.driveItem(link.driveId, link.itemId)).eTag !== staged.link.eTag || active() !== staged.before) {
+      preview = undefined;
+      throw new Error("The workbook or project changed. Get the changes again.");
+    }
+    closeFieldSession();
+    if (staged.after !== staged.before) {
+      state.document = staged.after;
+      history.checkpoint({ document: staged.after, label: "Get changes from Excel", pickBefore: staged.before.selection });
+      const saved = persistOpen("Saved", true);
+      render();
+      if (!await saved) {
+        preview = undefined;
+        throw new Error("Plot applied the changes in this tab. Save the project before syncing again.");
+      }
+    }
+    saveLink(staged.link);
+    dialog.close();
+    sayNow(staged.quiet ? "Up to date. Nothing was changed in Excel." : "Brought in the changes from Excel.", "ok");
+  };
   const steps = () => {
     if (preview) {
-      button("Cancel", () => { preview = undefined; status.textContent = ""; });
-      button("Apply workbook changes", async () => {
-        const staged = preview!;
-        if (active() !== staged.before) {
-          preview = undefined;
-          throw new Error("The project changed. Pull latest again.");
-        }
-        if ((await drive.driveItem(link.driveId, link.itemId)).eTag !== staged.link.eTag || active() !== staged.before) {
-          preview = undefined;
-          throw new Error("The workbook or project changed. Pull latest again.");
-        }
-        closeFieldSession();
-        if (staged.after !== staged.before) {
-          state.document = staged.after;
-          history.checkpoint({ document: staged.after, label: "Pull Excel workbook", pickBefore: staged.before.selection });
-          const saved = persistOpen("Saved", true);
-          render();
-          if (!await saved) {
-            preview = undefined;
-            throw new Error("Plot applied the changes in this tab. Save the project before syncing again.");
-          }
-        }
-        saveLink(staged.link);
-        dialog.close();
-        sayNow("Pulled the latest Excel workbook.", "ok");
-      }, "Applying the changes…", true);
+      button("Cancel", () => { preview = undefined; say(); });
+      button("Bring in the changes", apply, "Bringing in the changes…", true);
       return;
     }
     if (clashReview) {
-      button("Cancel", () => { clashReview = undefined; status.textContent = ""; });
-      button("Keep Plot values in conflicts", () => clashReview!("keep-mine"));
-      button("Use Excel values in conflicts", () => clashReview!("take-excel"));
+      button("Cancel", () => { clashReview = undefined; say(); });
+      button("Keep Plot’s", () => clashReview!("keep-mine"));
+      button("Use Excel’s", () => clashReview!("take-excel"));
       return;
     }
     if (confirmPush) {
-      button("Cancel", () => { confirmPush = false; status.textContent = ""; });
+      button("Cancel", () => { confirmPush = false; say(); });
       button("Replace workbook", async () => {
         confirmPush = false;
         const current = active();
         const rooms = await planRoomsOf(current);
         const bytes = exportLinkedExcel(current, rooms);
-        if (active() !== current) throw new Error("The project changed. Try pushing again.");
+        if (active() !== current) throw new Error("The project changed. Send it again.");
         saveLink({ ...await pushLinkedExcel(drive, link, bytes), bom: bomBase(current) });
         if (state.document === current && path === state.openPath && !blocksEdits()) {
           const baseline = (["camera", "door", "patching"] as const).reduce((document, kind) =>
             applyAction({ document, action: { type: "exportSchedule", kind, rooms } }), current);
           state.document = baseline;
-          history.checkpoint({ document: baseline, label: "Push Excel workbook", policy: "skip" });
+          history.checkpoint({ document: baseline, label: "Send to Excel", policy: "skip" });
           render();
           await persistOpen("Saved", true);
         }
         dialog.close();
-        sayNow("Saved the Excel workbook.", "ok");
-      }, "Saving the workbook…", true);
+        sayNow("Sent to the Excel workbook.", "ok");
+      }, "Saving the workbook…", "danger");
       return;
     }
-    if (recovery) button("Save as copy", async () => {
+    if (recovery) button("Save a copy", async () => {
       const current = active();
       const bytes = exportLinkedExcel(current, await planRoomsOf(current));
       if (active() !== current) throw new Error("The project changed. Try saving the copy again.");
       const copy = await copyLinkedExcel(drive, link, bytes);
       workbook.href = copy.webUrl;
       workbook.textContent = copy.name;
-      status.textContent = "Saved a copy. The sync link still points to the original workbook.";
+      say("Saved a copy. Plot still syncs with the first workbook.");
       recovery = false;
     }, "Saving a copy…");
-    button("Push to Excel", () => {
+    button("Send to Excel", () => {
       confirmPush = true;
-      status.textContent = "Replace the whole workbook with Plot’s current schedules? Other tabs and formulas will be removed.";
+      say("Replace the whole workbook with Plot’s schedules? Other tabs and formulas in it will be removed.");
     });
-    button("Pull latest", async () => {
+    button("Get changes", async () => {
       active();
       const pulled = await pullLinkedExcel(drive, link);
       settleLatePages();
@@ -8835,18 +8839,23 @@ function openExcelSync(connectionError?: string): void {
           rooms = await planRoomsOf(before);
           result = await previewLinkedExcel(before, pulled.bytes, rooms, undefined, link.bom);
         }
-        if (active() !== before) throw new Error("The project changed. Pull latest again.");
+        if (active() !== before) throw new Error("The project changed. Get the changes again.");
         clashReview = undefined;
-        preview = { before, after: result.after, link: { ...pulled.link, bom: result.bom } };
         const changed = changedDevices(before, result.after, rooms);
         const bomChanged = JSON.stringify(before.bomItems) !== JSON.stringify(result.after.bomItems);
-        status.textContent = `Reviewed ${result.tabs.join(", ")}. ${changed.length ? `Device changes for ${changed.join(", ")}. ` : ""}${bomChanged ? "BOM Other Items will change." : ""}${!changed.length && !bomChanged ? "No device or BOM item changes." : ""}`;
+        preview = { before, after: result.after, link: { ...pulled.link, bom: result.bom }, quiet: !changed.length && !bomChanged };
+        if (preview.quiet) return apply();
+        say([
+          changed.length ? `Excel changes ${changed.length} Device${changed.length === 1 ? "" : "s"}: ${changed.join(", ")}.` : "",
+          bomChanged ? "BOM Other Items will change." : "",
+        ].filter(Boolean).join(" "));
       };
       try { await stage(); }
       catch (error) {
         if (!(error instanceof ScheduleClashError || error instanceof PatchingClashError)) throw error;
         clashReview = stage;
-        status.textContent = `Plot and Excel changed the same cells. First conflicts: ${error.clashes.slice(0, 5).map(({ tag, field, mine, excel }) => `${tag} ${field} (Plot: ${mine}, Excel: ${excel})`).join(". ")}.`;
+        const more = error.clashes.length - 5;
+        say(`Changed in both Plot and Excel. Which should win? ${error.clashes.slice(0, 5).map(({ tag, field, mine, excel }) => `${tag} ${field}: Plot has ${mine || "nothing"}, Excel has ${excel || "nothing"}`).join(". ")}.${more > 0 ? ` And ${more} more.` : ""}`);
       }
     }, "Reading the workbook…", true);
   };
