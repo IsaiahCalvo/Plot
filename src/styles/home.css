@@ -334,6 +334,8 @@
    the phone has no pane. The loading card follows the same rule. */
 @media screen and (min-device-width: 600px) and (min-device-height: 600px), screen and (not (pointer: coarse)) {
   .home-page { container: home-page / inline-size; }
+  /* Two cards one over the other keep a height to work in: in a low window the page scrolls to the second. */
+  .home-page:has(> .home-panes) { overflow-y: auto; }
 }
 @container home-page (width < 610px) {
   .home-page > .home-ledger.has-preview { grid-template-columns: minmax(0, 1fr); }
@@ -889,13 +891,13 @@
 /* A page too narrow for a list beside what it opens: the list stands over it,
    as Survey's (hub.css .projects-desktop-layout). */
 @container home-page (width < 620px) {
-  .home-panes:not(.is-three) { grid-template-rows: minmax(140px, 34%) minmax(0, 1fr); grid-template-columns: minmax(0, 1fr); }
-  .home-panes[data-home-templates] { grid-template-rows: minmax(0, 1fr) minmax(0, 1fr); }
+  .home-panes:not(.is-three) { grid-template-rows: minmax(140px, 34%) minmax(260px, 1fr); grid-template-columns: minmax(0, 1fr); }
+  .home-panes[data-home-templates] { grid-template-rows: minmax(160px, 1fr) minmax(260px, 1fr); }
 }
 /* Blocks and Typicals: the list between the groups and the preview was squeezed
    to nothing, so the preview goes under both. */
 @container home-page (width < 780px) {
-  .home-panes.is-three { grid-template-rows: minmax(0, 1fr) minmax(200px, 42%); grid-template-columns: 180px minmax(0, 1fr); }
+  .home-panes.is-three { grid-template-rows: minmax(180px, 1fr) minmax(200px, 42%); grid-template-columns: 180px minmax(0, 1fr); }
   .home-panes.is-three > .home-side-preview { grid-column: 1 / -1; }
   /* A low, wide card: the picture at the left, whole, and its words beside it. */
   .home-panes.is-three .home-preview { position: relative; padding-left: calc(42% + 18px); }
@@ -1133,6 +1135,8 @@
 .home-detail .landing-results .home-cols { top: 0; }
 
 .home-side-preview > .home-preview { height: 100%; }
+/* An empty page's words and button are never cut: the card scrolls to them. */
+.home-side-preview > .home-preview:has(> .home-empty) { height: auto; min-height: 100%; }
 
 .home-ledger .landing-empty,
 .home-detail .landing-empty { padding: 40px 16px; text-align: center; }

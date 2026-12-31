@@ -12,6 +12,10 @@
   overflow: hidden;
 }
 
+/* Clipped, not hidden: a hidden box still scrolls to what Tab reaches, and the whole window slid up. */
+.app,
+#app .desk-stack[data-app-frame] { overflow: clip; }
+
 /* `desk.css` loads after this file and sets `.app .desk-stack` to `display:
    block`. Every frame rule is written from `#app` to outrank that. */
 #app .desk-stack[data-app-frame] {
