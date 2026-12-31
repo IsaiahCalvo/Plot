@@ -142,9 +142,13 @@ function keepPaneButton(active: HTMLElement): () => void {
   // can finish saving just afterwards and replace the focused input. Search text too: the plan's words
   // read late painted under him, and the select below threw away the letters he had typed.
   const search = active instanceof HTMLInputElement && active.matches("[data-stencil-search], [data-library-search], [data-find] input") ? active : null;
-  if ((!pane && !card) || (lastInput !== "key" && !search)) return () => {};
-  const start = search?.selectionStart;
-  const end = search?.selectionEnd;
+  // A field he clicked is his to type in, as search is: the panel's own late paint, up to two seconds after it
+  // opened on a slow computer, dropped the caret, and the next Tab went to the plan.
+  const clicked = lastInput !== "key" && kind === "input" && !(active as HTMLInputElement).matches("[type=checkbox], [type=radio]") ? (active as HTMLInputElement) : null;
+  const caret = search ?? clicked;
+  if ((!pane && !card) || (lastInput !== "key" && !caret)) return () => {};
+  const start = caret?.selectionStart;
+  const end = caret?.selectionEnd;
   const deskAt = document.querySelector<HTMLElement>("[data-desk]:not(.sp-desk)");
   const sheetAt = deskAt?.dataset.sheetId;
   // A press that armed a tool hands the keys to the plan for it (Trace outline, Place marker).
@@ -180,7 +184,7 @@ function keepPaneButton(active: HTMLElement): () => void {
     }
     if (!again || again.getClientRects().length === 0 || (again as HTMLButtonElement).disabled) return;
     again.focus({ preventScroll: true });
-    if (search && again instanceof HTMLInputElement && start != null && end != null) {
+    if (caret && again instanceof HTMLInputElement && start != null && end != null) {
       again.setSelectionRange(start, end);
     } else if ((again instanceof HTMLInputElement || again instanceof HTMLTextAreaElement) && typeof again.selectionStart === "number") again.select();
   };
