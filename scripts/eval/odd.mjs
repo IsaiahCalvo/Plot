@@ -229,6 +229,53 @@ export async function odd(bench, check) {
     return share(files.length, wrong);
   });
 
+  // Survey had both of these, and so did Plot (KAL-1053, KAL-1016).
+  await check("Odd use", "A half drawn Polyline stays when he picks another tool, goes Home or reloads", async () => {
+    const ways = {
+      "another tool": (p) => p.locator('[data-desk-tool="select"]:visible').first().click(),
+      Home: (p) => p.locator("[data-app-tab-home]").click(),
+      reload: async (p) => { await p.reload(); await p.waitForSelector("html[data-booted]", { state: "attached" }); },
+    };
+    const lost = await Promise.all(Object.entries(ways).map(async ([name, leave]) => {
+      const one = await bench.window(), p = one.page;
+      await one.open();
+      const runs = () => p.evaluate(() => JSON.stringify(Object.entries(globalThis.__plotSiteJobs()).find(([path]) => path.includes("Sample School"))?.[1] ?? "").split('"kind":"polyline"').length);
+      await p.locator(".sheet-tab", { hasText: "A02" }).first().click(); await sleep(900);
+      const was = await runs();
+      await p.evaluate(() => document.querySelector('[data-desk-tool="polyline"]')?.click()); await sleep(300);
+      for (const [x, y] of [[500, 400], [620, 420], [640, 520]]) { await p.mouse.move(x, y); await p.mouse.click(x, y); await sleep(120); }
+      await leave(p); await sleep(3000);
+      const kept = (await runs()) === was + 1;
+      await one.shut();
+      return kept ? "" : name;
+    }));
+    return share(3, lost.filter(Boolean));
+  });
+
+  await check("Odd use", "A press on Home's side list while the app still loads opens that list", async () => {
+    const lost = await Promise.all(["Projects", "Templates", "Archive"].map(async (name) => {
+      const one = await bench.window(), p = one.page;
+      await one.home(); await sleep(2500);
+      const slow = await p.context().newCDPSession(p);
+      await slow.send("Emulation.setCPUThrottlingRate", { rate: 6 });
+      await p.reload({ waitUntil: "commit" });
+      let at = null;
+      for (let i = 0; i < 300 && !at; i += 1) {
+        at = await p.evaluate((word) => {
+          const box = [...document.querySelectorAll("[data-rail-paint] span")].find((el) => el.textContent.trim() === word)?.getBoundingClientRect();
+          return box?.width ? { x: box.x + box.width / 2, y: box.y + box.height / 2 } : null;
+        }, name).catch(() => null);
+        if (!at) await sleep(10);
+      }
+      if (at) await p.mouse.click(at.x, at.y);
+      await slow.send("Emulation.setCPUThrottlingRate", { rate: 1 }); await sleep(3000);
+      const open = await p.evaluate(() => document.querySelector('.home-side .home-nav-row[aria-current="page"]')?.textContent.trim() ?? "");
+      await one.shut();
+      return open.startsWith(name) ? "" : `${name}: ${open || "nothing"}`;
+    }));
+    return share(3, lost.filter(Boolean));
+  });
+
   await check("Odd use", "No error in the console", () => share(1, w.errors.filter((e) => !/QuotaExceeded|full disk/.test(e))));
   await w.shut();
 }

@@ -142,6 +142,9 @@ function section(key: string, title: string, rows: string, extra = ""): string {
     </div>`;
 }
 
+/** A pick's kind or count, kept for what reads the section alone: the panel's own title already shows it. */
+export const saidAbove = (words: string, cls = ""): string => `<span class="pp-said" hidden><span class="pp-kind${cls}">${words}</span></span>`;
+
 function row(label: string, value: string, attrs = ""): string {
   return `<div class="pp-row" ${attrs}><span class="pp-label">${esc(label)}</span><div class="pp-val">${value}</div></div>`;
 }
@@ -707,7 +710,7 @@ function shapeBody(document: PlotDocument, sheet: Sheet, shapeId: string): strin
     : "";
   return `
     ${closetTag ? nextStepHtml(document, sheet) : ""}
-    ${section("selection", "Selection", selectionRows + leaderRow, `<span class="pp-kind">${esc(closetTag ? "Closet tag" : shapeWord(shape))}</span>`)}
+    ${section("selection", "Selection", selectionRows + leaderRow, closetTag ? `<span class="pp-kind">Closet tag</span>` : saidAbove(esc(shapeWord(shape))))}
     ${closetTag ? "" : factsSection(shape)}
     ${section("modify", "Modify", modifyRows + lineUpRowHtml(sheet, [{ kind: "shape", id: shape.id }]))}
     ${styleRows ? section("style", "Style", styleRows) : ""}
@@ -752,7 +755,7 @@ function multiBody(document: PlotDocument, sheet: Sheet, items: readonly { kind:
     devices >= 2 ? row("Tags", `<button type="button" class="pp-btn" data-renumber-start title="Number these Blocks again in walking order">${icon("renumber", 14)}Renumber…</button>`) : "",
   ].join("");
   const kindWord = devices ? "Blocks" : shapeIds.length ? "Annotations" : "items";
-  const count = oneKind ? `<span class="pp-kind">${items.length} ${kindWord}</span>` : `<span class="pp-kind num">${items.length}</span>`;
+  const count = saidAbove(oneKind ? `${items.length} ${kindWord}` : String(items.length), oneKind ? "" : " num");
   const manyStyleRows = shapes.length > 0 ? styleRowsHtml(shapes) + textBackgroundRowHtml(shapes) : "";
   const style = manyStyleRows ? section("style", "Style", manyStyleRows) : "";
   void document;

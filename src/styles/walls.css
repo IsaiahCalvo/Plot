@@ -160,6 +160,11 @@
   width: 132px;
 }
 
+/* Beside the kinds and Once or Loop in one row, not a third row of its own. */
+.arg-pill:has(> [data-opening-width]) {
+  width: 116px;
+}
+
 /* A refused value reads red, box and words (UI audit 41: #app's ink beat it before). */
 #app .arg-pill input.is-refused {
   color: var(--error);

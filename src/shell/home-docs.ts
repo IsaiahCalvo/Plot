@@ -103,13 +103,14 @@ export function formatSize(bytes: number | undefined): string {
   return `${n} B`;
 }
 
-/** Edited on a project's page, Survey's shortWhen: "Today", "3d ago", then "Nov 2". */
+/** Edited on a project's page, Survey's shortWhen: "Today", "3d ago", then "Nov 2", with its year when that is another one. */
 export function shortWhen(iso: string | undefined, now = Date.now()): string {
   const at = Date.parse(iso ?? "");
   if (!Number.isFinite(at) || at <= 0) return "—";
   const days = Math.floor((now - at) / 86_400_000);
   if (days <= 0) return "Today";
-  return days < 30 ? `${days}d ago` : new Date(at).toLocaleDateString(undefined, { month: "short", day: "numeric" });
+  const other = new Date(at).getFullYear() !== new Date(now).getFullYear();
+  return days < 30 ? `${days}d ago` : new Date(at).toLocaleDateString(undefined, { month: "short", day: "numeric", ...(other ? { year: "numeric" } : {}) });
 }
 
 /** The Last edited cell: the time over the date, 11px on a 1.35 line, as Survey's; Compact gives the relative time on one line. */

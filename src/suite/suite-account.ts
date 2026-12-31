@@ -82,12 +82,34 @@ const fetchInTime: typeof fetch = (input, init) => {
 const OFFLINE = "Offline. Shared jobs send when Plot is back online.";
 const NO_SIGNAL = /fetch|network|timed? ?out|abort/i;
 
+/**
+ * KAL-1078: a sign-in from the desktop app runs in the person's own browser and
+ * comes back as `?code=`, which is good only with a secret this window keeps
+ * (PKCE). The rest of Plot stays on the plain flow: its emailed links are often
+ * opened on another device, which has no such secret. Plot's own Microsoft link
+ * comes back with a `state` too.
+ */
+function backFromBrowser(): boolean {
+  if (typeof window === "undefined" || !window.kalvoeDesktop?.signInReturn) return false;
+  const answer = new URLSearchParams(window.location.search);
+  return answer.has("code") && !answer.has("state");
+}
+
+/** The client that sends a person to Google, Microsoft or their company's page. */
+function signInClient(): SupabaseClient {
+  if (typeof window === "undefined" || !window.kalvoeDesktop?.signInReturn) return suite();
+  return createClient(suiteUrl(), env("VITE_SUITE_SUPABASE_KEY") ?? SURVEY_KEY, {
+    auth: { flowType: "pkce", persistSession: true, autoRefreshToken: false, detectSessionInUrl: false, storageKey: AUTH_STORAGE_KEY, storage: kalvoeSharedAuthStorage },
+    global: { fetch: fetchInTime },
+  });
+}
+
 function suite(): SupabaseClient {
   if (client) return client;
   const publicKey = env("VITE_SUITE_SUPABASE_KEY") ?? SURVEY_KEY;
   // The guard: a read never goes out signed out while a sign-in is saved here, or Survey says "no permission".
   client = withQuickOfflineAuth(createClient(suiteUrl(), publicKey, {
-    auth: { persistSession: true, autoRefreshToken: true, storageKey: AUTH_STORAGE_KEY, storage: kalvoeSharedAuthStorage },
+    auth: { persistSession: true, autoRefreshToken: true, storageKey: AUTH_STORAGE_KEY, storage: kalvoeSharedAuthStorage, ...(backFromBrowser() ? { flowType: "pkce" as const } : {}) },
     global: { fetch: withSignedInGuard(serverWatch.wrap(fetchInTime), {
       publicKey,
       readItem: () => kalvoeSharedAuthStorage.getItem(AUTH_STORAGE_KEY),
@@ -437,12 +459,23 @@ export function sendResetLink(email: string, captchaToken?: string): Promise<str
   return authCall("send a reset link", () => suite().auth.resetPasswordForEmail(email.trim(), { redirectTo: `${SURVEY_ORIGIN}/reset-password`, ...(captchaToken ? { captchaToken } : {}) }));
 }
 
+/**
+ * Where Google, Microsoft or a company's page sends the person back to. Google
+ * signs nobody in inside an app's window, so the desktop app opens the page in
+ * the person's own browser, waits at an address on this computer and then opens
+ * Plot here with the answer (KAL-1078, desktop/main.cjs).
+ */
+async function signInReturn(): Promise<string> {
+  const plot = window.location.origin + "/";
+  return (await window.kalvoeDesktop?.signInReturn?.(plot).catch(() => "")) || plot;
+}
+
 /** Go to the company's own sign-in page. Null means the page is on its way there. */
 export async function signInWithCompany(domain: string, captchaToken?: string): Promise<string | null> {
   if (globalThis.navigator?.onLine === false) return noAnswerWords("start company sign-in");
   try {
     noteCompanyAttempt(globalThis.window?.sessionStorage, domain);
-    const { error } = await answered(suite().auth.signInWithSSO({ domain, options: { redirectTo: window.location.origin + "/", ...(captchaToken ? { captchaToken } : {}) } }));
+    const { error } = await answered(signInClient().auth.signInWithSSO({ domain, options: { redirectTo: await signInReturn(), ...(captchaToken ? { captchaToken } : {}) } }));
     return error ? companySignInWords(error, domain) : null;
   } catch (error) {
     return companySignInWords(error, domain);
@@ -459,10 +492,10 @@ export function suiteMicrosoftToken(session: Pick<Session, "provider_token" | "u
 
 export async function signInWithProvider(provider: OAuthProvider, graphConsent = false): Promise<string | null> {
   try {
-    const { error } = await suite().auth.signInWithOAuth({
+    const { error } = await signInClient().auth.signInWithOAuth({
       provider,
       options: {
-        redirectTo: window.location.origin + "/",
+        redirectTo: await signInReturn(),
         ...(provider === "azure" ? { scopes: graphConsent ? `email ${microsoftGraphScopes}` : "email" } : {}),
       },
     });
@@ -481,9 +514,9 @@ export async function getLinkedIdentities(): Promise<UserIdentity[]> {
 /** In a browser on kalvoe.com the shared accounts page adds the sign-in and comes back (KAL-1075). */
 export async function linkOAuthProvider(provider: OAuthProvider): Promise<void> {
   if (goToAccounts("link", { provider })) return;
-  const { error } = await suite().auth.linkIdentity({
+  const { error } = await signInClient().auth.linkIdentity({
     provider,
-    options: { redirectTo: window.location.origin + "/", ...(provider === "azure" ? { scopes: "email" } : {}) },
+    options: { redirectTo: await signInReturn(), ...(provider === "azure" ? { scopes: "email" } : {}) },
   });
   if (error) throw error;
 }

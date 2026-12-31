@@ -15,7 +15,7 @@ const smallUploadLimit = 4 * 1024 * 1024;
 const chunkSize = 10 * 320 * 1024;
 export const microsoftHosts = ["*.sharepoint.com", "*.1drv.com", "*.livefilestore.com", "*.microsoftpersonalcontent.com", "api.onedrive.com"];
 
-type Token = { suiteUserId?: string; access_token: string; refresh_token?: string; expires_in: number; expiresAt: number };
+type Token = { suiteUserId?: string; access_token: string; refresh_token?: string; id_token?: string; expires_in: number; expiresAt: number; /** When the person signed in. */ since?: number };
 type Intent = { state: string; verifier: string; redirect: string; returnPath: string; mode: string; started: number };
 export type DriveItem = {
   id: string;
@@ -86,9 +86,9 @@ async function bridgeSuiteMicrosoft(session: Awaited<ReturnType<typeof suiteSess
     headers: { Authorization: `Bearer ${providerToken}` }, credentials: "omit", redirect: "error",
   });
   if (!response.ok) return false;
-  sessionStorage.setItem(tokenKey, JSON.stringify({
-    access_token: providerToken, expiresAt: Date.now() + 60 * 60_000, suiteUserId: session.user.id,
-  }));
+  keepToken({
+    access_token: providerToken, expiresAt: Date.now() + 60 * 60_000, suiteUserId: session.user.id, expires_in: 60 * 60,
+  });
   return true;
 }
 
@@ -248,16 +248,45 @@ async function completeMicrosoftCode(intent: Intent, code: string | null): Promi
   if (!code) return { mode, error: "Microsoft sign-in was canceled or denied. Check your access and try again." };
   try {
     const token = await exchange({ grant_type: "authorization_code", code, code_verifier: intent.verifier, redirect_uri: intent.redirect });
-    sessionStorage.setItem(tokenKey, JSON.stringify(token));
+    keepToken(token);
     return { mode };
   } catch (error) {
     return { mode, error: failureWords("Could not connect Microsoft.", error) };
   }
 }
 
+/**
+ * The sign-in is kept on this device, as Survey keeps it, so a second tab and the next start still have OneDrive.
+ * A browser that keeps nothing has it for the visit.
+ */
+function keepToken(token: Token): void {
+  const text = JSON.stringify({ ...token, since: token.since ?? Date.now() });
+  try {
+    localStorage.setItem(tokenKey, text);
+    sessionStorage.removeItem(tokenKey);
+  } catch { sessionStorage.setItem(tokenKey, text); }
+}
+
 function readToken(): Token | null {
-  try { return JSON.parse(sessionStorage.getItem(tokenKey) ?? "null") as Token | null; }
-  catch { return null; }
+  const from = (store: () => Storage): Token | null => {
+    try { return JSON.parse(store().getItem(tokenKey) ?? "null") as Token | null; }
+    catch { return null; }
+  };
+  const token = from(() => localStorage) ?? from(() => sessionStorage);
+  // Microsoft ends a web page's sign-in a day after it began, whatever was renewed since.
+  return token?.since && Date.now() - token.since > 24 * 60 * 60_000 ? null : token;
+}
+
+/** The address of the Microsoft account that is linked, for Settings to show; "" when Microsoft did not say. */
+export function microsoftAccountName(): string {
+  const claims = readToken()?.id_token?.split(".")[1];
+  if (!claims) return "";
+  try {
+    const bytes = Uint8Array.from(atob(claims.replace(/-/g, "+").replace(/_/g, "/")), (char) => char.charCodeAt(0));
+    const said = JSON.parse(new TextDecoder().decode(bytes)) as { preferred_username?: unknown; email?: unknown };
+    const name = said.preferred_username ?? said.email;
+    return typeof name === "string" ? name : "";
+  } catch { return ""; }
 }
 
 export function microsoftConnected(): boolean {
@@ -266,6 +295,7 @@ export function microsoftConnected(): boolean {
 }
 
 export function disconnectMicrosoft(): void {
+  try { localStorage.removeItem(tokenKey); } catch { /* This browser keeps nothing. */ }
   sessionStorage.removeItem(tokenKey);
   sessionStorage.removeItem(pendingKey);
 }
@@ -285,8 +315,11 @@ async function accessToken(rejected?: string): Promise<string> {
   if (token && token.access_token !== rejected && token.expiresAt > Date.now() + 60_000) return token.access_token;
   if (!token?.refresh_token) throw new DriveError(401, "Connect Microsoft to browse your files.");
   refresh ??= exchange({ grant_type: "refresh_token", refresh_token: token.refresh_token }).then((next) => {
-    if (readToken()?.access_token !== token.access_token) throw new Error("Microsoft was disconnected.");
-    sessionStorage.setItem(tokenKey, JSON.stringify({ ...next, refresh_token: next.refresh_token ?? token.refresh_token }));
+    const now = readToken();
+    if (!now) throw new Error("Microsoft was disconnected.");
+    // Another tab renewed it first.
+    if (now.access_token !== token.access_token) return now.access_token;
+    keepToken({ ...next, refresh_token: next.refresh_token ?? token.refresh_token, id_token: next.id_token ?? token.id_token, since: token.since });
     return next.access_token;
   }).catch((error: unknown) => {
     if (error instanceof DriveError && error.status === 400 && readToken()?.access_token === token.access_token) disconnectMicrosoft();

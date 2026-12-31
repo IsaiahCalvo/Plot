@@ -1,5 +1,5 @@
 import { googleDriveAvailable, googleDriveConnected, disconnectGoogleDrive, readGoogleLink } from "../shell/google-drive-picker.ts";
-import { connectMicrosoft, disconnectMicrosoft, microsoftConnected } from "./microsoft-drive.ts";
+import { connectMicrosoft, disconnectMicrosoft, microsoftAccountName, microsoftConnected } from "./microsoft-drive.ts";
 import { accountRows, accountRowsHtml, accountRowsLoadingHtml } from "./connected-services.ts";
 import type { UserIdentity } from "@supabase/supabase-js";
 /**
@@ -605,7 +605,7 @@ export function fillConnectedServices(pane: HTMLElement): void {
   const email = suiteState().email;
   const paint = (identities: readonly UserIdentity[], google: { connected: boolean; email: string | null } | null = { connected: googleDriveConnected(), email: null }): void => {
     const rows = accountRows({
-      email, identities, microsoftDrive: microsoftConnected(), googleDrive: Boolean(google?.connected), googleShown: googleDriveAvailable() || Boolean(email),
+      email, identities, microsoftDrive: microsoftConnected(), microsoftEmail: microsoftAccountName(), googleDrive: Boolean(google?.connected), googleShown: googleDriveAvailable() || Boolean(email),
       googleEmail: google?.email, googleUnknown: !google,
     });
     host.innerHTML = accountRowsHtml(rows);
@@ -662,6 +662,8 @@ export function signOutNow(): void {
   // The rails kept for the next start hold this account's picture and name.
   (window as { railPaint?: { forget(): void } }).railPaint?.forget();
   forgetKeptProjects(suiteState().userId);
+  // The next person at this computer must not find this one's OneDrive.
+  disconnectMicrosoft();
   void signOut().then(() => hooks?.status("Signed out. Your job files stay on this computer.", "ok"));
 }
 

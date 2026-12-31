@@ -30,7 +30,9 @@ const mess = (page, where) => page.evaluate((at) => {
     if (/\b(undefined|NaN|null|\[object)\b/.test(words) || /(^|\s)1 (files|pages|sheets|devices|projects|documents|jobs|photos|marks)\b/i.test(words)) wrong.push(`${at}: says "${words.slice(0, 40)}"`);
     const top_ = document.elementFromPoint((left + right) / 2, (top + bottom) / 2);
     if (!top_ || !(e.contains(top_) || top_.contains(e))) continue;
-    boxes.push({ e, words, left, top, right, bottom });
+    // Line by line: two halves of one name that wraps share a box, not a line.
+    const lines = [...range.getClientRects()].map((r) => ({ left: Math.max(left, r.left), top: Math.max(top, r.top), right: Math.min(right, r.right), bottom: Math.min(bottom, r.bottom) }));
+    boxes.push({ e, words, lines });
   }
   for (let i = 0; i < boxes.length; i += 1) {
     for (let k = i + 1; k < boxes.length; k += 1) {
@@ -38,7 +40,7 @@ const mess = (page, where) => page.evaluate((at) => {
       if (a.e.contains(b.e) || b.e.contains(a.e)) continue;
       // A menu or a window hides what is under it.
       if (a.e.closest("[role=menu],[role=dialog]") !== b.e.closest("[role=menu],[role=dialog]")) continue;
-      if (Math.min(a.right, b.right) - Math.max(a.left, b.left) > 3 && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 4) wrong.push(`${at}: "${a.words.slice(0, 20)}" lies on "${b.words.slice(0, 20)}"`);
+      if (a.lines.some((x) => b.lines.some((y) => Math.min(x.right, y.right) - Math.max(x.left, y.left) > 3 && Math.min(x.bottom, y.bottom) - Math.max(x.top, y.top) > 4))) wrong.push(`${at}: "${a.words.slice(0, 20)}" lies on "${b.words.slice(0, 20)}"`);
     }
   }
   return { all: boxes.length + 1, wrong };

@@ -19,7 +19,7 @@ function pageFor(search: string, session: string | null): string | undefined {
     location,
     sessionStorage,
     window: { location, sessionStorage },
-    document: { documentElement: { setAttribute: (name: string, value: string) => { marks[name] = value; } } },
+    document: { addEventListener: () => {}, documentElement: { setAttribute: (name: string, value: string) => { marks[name] = value; } } },
   });
   return marks["data-boot-page"];
 }

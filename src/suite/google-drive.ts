@@ -91,16 +91,19 @@ function readClaim(since: number): string | null {
   return null;
 }
 
+const refusedWords = (result: unknown): string =>
+  result === "no_access" ? "Google was not connected: Plot needs permission to open and save your files."
+    : result === "cancelled" ? "Google was not connected: you stopped before saying yes."
+      : "Google sign-in did not finish. Try again.";
+
 /** What the finish page said when the sign-in did not work out, or null. */
 function refused(since: number): string | null {
   try {
     const result = JSON.parse(localStorage.getItem(CLAIM_RESULT_KEY) ?? "null") as { provider?: unknown; cancelled?: unknown; result?: unknown; at?: unknown } | null;
     if (result?.provider !== "google" || typeof result.at !== "number" || result.at < since - 1000 || result.cancelled !== true) return null;
     localStorage.removeItem(CLAIM_RESULT_KEY);
-    if (result.result === "no_access") return "Google was not connected: Plot needs permission to open and save your files.";
-    if (result.result === "cancelled") return "Google was not connected: you stopped before saying yes.";
+    return refusedWords(result.result);
   } catch { return null; /* Storage off. */ }
-  return "Google sign-in did not finish. Try again.";
 }
 
 function finishClaim(ok: boolean): void {
@@ -111,10 +114,36 @@ function finishClaim(ok: boolean): void {
 }
 
 /**
+ * The desktop app opens Google in the person's own browser (Google refuses an
+ * app's window) and gives back what the finish page left (KAL-1078).
+ */
+async function connectOnDesktop(desktop: DesktopDrive, stopped: () => boolean, call: SuiteCall): Promise<void> {
+  // The person closed the window that asked, so the app stops waiting too.
+  const watch = setInterval(() => { if (stopped()) desktop.cancel(); }, 300);
+  try {
+    const back = await desktop.start();
+    const res = await driveCall<{ url?: string }>("connect", { provider: "google", appOrigin: location.origin, client: "desktop", back }, call);
+    if (problem(res)) throw new GoogleDriveError(res.error, res.code ?? null);
+    if (!res.url) throw new GoogleDriveError("Could not start Google sign-in.");
+    const answer = await desktop.open(res.url);
+    if (!answer || stopped()) throw new GoogleDriveError("Google sign-in was closed. Try again.");
+    if (!answer.code) throw new GoogleDriveError(refusedWords(answer.result));
+    const claimed = await driveCall("claim", { provider: "google", code: answer.code }, call);
+    if (problem(claimed)) throw new GoogleDriveError(claimed.error, claimed.code ?? null);
+  } finally {
+    clearInterval(watch);
+    desktop.cancel();
+  }
+}
+
+/**
  * Connect Google in `tab` (opened during the click). Resolves once the server
  * holds the sign-in; throws with words for the person otherwise.
  */
-export async function connectGoogle(tab: Window, { stopped = (): boolean => false, call = defaultCall } = {}): Promise<void> {
+export async function connectGoogle(tab: Window | null, { stopped = (): boolean => false, call = defaultCall } = {}): Promise<void> {
+  const desktop = globalThis.window?.kalvoeDesktop?.drive;
+  if (desktop) return connectOnDesktop(desktop, stopped, call);
+  if (!tab) throw new GoogleDriveError("Google sign-in was closed. Try again.");
   const started = Date.now();
   const res = await driveCall<{ url?: string }>("connect", { provider: "google", appOrigin: location.origin, client: "web" }, call);
   if (problem(res)) throw new GoogleDriveError(res.error, res.code ?? null);

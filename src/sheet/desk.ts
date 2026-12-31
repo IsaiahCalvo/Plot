@@ -4123,11 +4123,11 @@ export function bindDesk(input: {
         const tool = button.dataset.deskTool;
         // A tool picked from the dock is the plain tool; Trace arms Polygon itself after this.
         takeTraceArming();
+        // Line up's points are no Polyline: they go before the run below is looked at.
+        if (isMatchMode()) resetDrawSession();
         setMatchMode(null);
         if (tool === "select" || tool === "pan" || tool === "erase" || tool === "trim" || tool === "offset" || tool === "fillet" || tool === "chamfer" || tool === "rotate" || tool === "move" || tool === "copy" || tool === "scale" || tool === "mirror" || tool === "array" || tool === "dimension" || tool === "measure" || tool === "opening" || tool === "zone" || tool === "hatch" || isPlaceTool(tool ?? "") || isDrawTool(tool ?? "")) {
-          if (tool !== input.tool) {
-            resetDrawSession();
-          }
+          // What stands of a half drawn run is kept there, so nothing is thrown away here (takeDeskTool).
           input.onTool?.(tool as DeskTool);
         }
       });

@@ -12,6 +12,15 @@
   var result = params.get('result') || 'connected';
   var code = (new URLSearchParams(location.hash.replace(/^#/, ''))).get('code') || '';
   if (result === 'finish' && !/^[A-Z0-9]{4}-[A-Z0-9]{4}$/.test(code)) result = 'failed';
+  // Plot's desktop app opens this page in the person's own browser and waits
+  // at an address on this computer (desktop/browserSignIn.cjs). It gets the code,
+  // or the refusal, and sends a refusal back here (&told=1) to be explained.
+  var back = params.get('app') === 'desktop' && !params.has('told') && /^(\d{4,5})-([a-f0-9]{24})$/.exec(params.get('back') || '');
+  if (back) {
+    location.replace('http://127.0.0.1:' + back[1] + '/' + back[2] + '?provider=' + provider + '&result=' + encodeURIComponent(result)
+      + (result === 'finish' ? '&code=' + encodeURIComponent(code) : '&next=' + encodeURIComponent(location.origin + location.pathname + location.search + '&told=1')));
+    return;
+  }
   var $ = function (id) { return document.getElementById(id); };
   function say(title, text, state) {
     $('title').textContent = title;

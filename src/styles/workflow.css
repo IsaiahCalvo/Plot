@@ -15,8 +15,20 @@
   min-width: 0;
 }
 
+/* The Layer's color stands inside the field, so the field starts where the ones under it start. */
+.pp-layer-pick {
+  position: relative;
+}
+
 .pp-layer-pick > .pp-pill {
-  margin: 0 var(--sp-05) 0 var(--sp-1);
+  position: absolute;
+  left: 9px;
+  z-index: 1;
+  pointer-events: none;
+}
+
+#app .pp-layer-pick > .pp-pill + .pp-select select {
+  padding-left: 22px;
 }
 
 .pp-jump.p-btn.is-icon {

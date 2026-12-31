@@ -121,7 +121,8 @@ const plural = (count: number, one: string): string => `${count} ${one}${count =
 
 export function accessCountWords(access: ProjectAccess): string {
   const pending = access.invites.filter((invite) => invite.email).length;
-  return `${plural(access.people.length, "member")} · ${pending} pending · ${plural(access.invites.length - pending, "share link")}`;
+  const links = access.invites.length - pending;
+  return [plural(access.people.length, "member"), pending ? `${pending} pending` : "", links ? plural(links, "share link") : ""].filter(Boolean).join(" · ");
 }
 
 function rowHtml(row: { key: string; face: string; fill: string; name: string; you?: boolean; under: string; mono?: boolean; role: string; status: string; pending?: boolean }): string {
