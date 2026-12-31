@@ -16,6 +16,7 @@ import { mountFileBrowser, warmPlace } from "../vendor/survey-feel/fileBrowser.j
 import { checkGoogleDrive, connectGoogleInTab, forgetGoogle, googleDriveAvailable, googleDriveLinked } from "./google-drive-picker.ts";
 import { openHomeDialog } from "./home-dialog.ts";
 import { icon } from "./icons.ts";
+import { BACK_INSIDE } from "./shut-top.ts";
 
 export const importMicrosoftLabel = "Import from OneDrive / SharePoint";
 export const saveMicrosoftLabel = "Save to OneDrive";
@@ -168,4 +169,6 @@ export function openFileWindow(options: Options): void {
     classes: { button: "home-dialog-btn", primary: "home-dialog-btn is-primary", field: "home-dialog-field" },
     ...(options.error ? { error: options.error } : {}),
   });
+  // Back clears a search, then goes one folder up, then shuts the window.
+  card.addEventListener(BACK_INSIDE, (event) => { if (window_.back()) event.preventDefault(); });
 }

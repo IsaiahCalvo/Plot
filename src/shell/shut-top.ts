@@ -10,6 +10,9 @@ const shown = (): HTMLElement[] =>
 
 const isModal = (el: HTMLElement) => el.matches('[aria-modal="true"], dialog[open]');
 
+/** Asked of the top window first. One with a step of its own to go back (a folder, a search) takes it and prevents the rest. */
+export const BACK_INSIDE = "plot-back-inside";
+
 /** The longest a window takes to fade out, and a little more. */
 const GONE_MS = 300;
 
@@ -18,6 +21,7 @@ export async function shutTop(): Promise<"none" | "shut" | "stays"> {
   if (before.length === 0) return "none";
   // A window over the rest takes the key; without one, the last card or menu put on the page.
   const top = before.filter(isModal).at(-1) ?? before.at(-1)!;
+  if (!top.dispatchEvent(new Event(BACK_INSIDE, { cancelable: true }))) return "stays";
   const active = document.activeElement;
   const at = active && active !== document.body && top.contains(active) ? active : top;
   at.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", code: "Escape", bubbles: true, cancelable: true }));
