@@ -4,7 +4,7 @@ import bidiFactory from "bidi-js";
 import { PDFDict, PDFDocument, PDFName, PDFRawStream, decodePDFRawStream } from "pdf-lib";
 import { getDocument } from "pdfjs-dist/legacy/build/pdf.mjs";
 import { describe, expect, it } from "vitest";
-import { renderIssuePdf } from "../src/document/index.ts";
+import { applyAction, renderIssuePdf } from "../src/document/index.ts";
 import { newProjectDocument } from "../src/document/new-project.ts";
 import { inspectIssuePdf, issuePdfUnprintable, PdfPageBuilder, writeArchDPdf } from "../src/document/pdf-write.ts";
 import { drawnRuns, unicodeRuns } from "../src/document/pdf-unicode.ts";
@@ -172,5 +172,18 @@ describe("Unicode Issue PDF (#694)", () => {
     expect(unicodeRuns("会議室", latin).map((run) => run.face)).toEqual(["UJ"]);
     // A mark that only says which way words run draws nothing.
     expect(unicodeRuns("A\u200e1", latin)).toEqual([{ face: "latin", text: "A1" }]);
+  });
+});
+
+describe("an italic box in another alphabet", () => {
+  it.each([["regular", "LiberationSans-Italic"], ["bold", "LiberationSans-BoldItalic"]] as const)("prints %s words in the italic face", async (weight, face) => {
+    const sheeted = applyAction({ document: newProjectDocument({ name: "Letters" }), action: { type: "createSheet", section: "B", buildingFloor: 1 } });
+    const sheetId = sheeted.sections.flatMap((section) => section.sheets).at(-1)!.id;
+    const doc = applyAction({ document: sheeted, action: { type: "drawText", sheetId, origin: { xIn: 3, yIn: 3 }, text: "Камера на стене", look: { italic: true, weight } } });
+    const pdf = await PDFDocument.load(await renderIssuePdf(doc));
+    // Type0 is how a letter past the page fonts is written.
+    const names = pdf.context.enumerateIndirectObjects().flatMap(([, obj]) => obj instanceof PDFDict && obj.get(PDFName.of("Subtype"))?.toString() === "/Type0" ? [obj.get(PDFName.of("BaseFont"))!.toString()] : []);
+    expect(names.map((name) => name.replace(/^\/|-\d+$/g, ""))).toEqual([face]);
+    expect(await pdfText(await renderIssuePdf(doc)).then((pages) => pages.join(" "))).toContain("Камера на стене");
   });
 });

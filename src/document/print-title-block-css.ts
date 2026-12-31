@@ -1,3 +1,4 @@
+import { linePieces } from "./line-breaks.ts";
 import { boldWidthIn, regularWidthIn } from "./print-text.ts";
 
 /**
@@ -86,7 +87,7 @@ export function wrapLines(text: string, maxIn: number, style: TextStyle): string
   const out: string[] = [];
   for (const paragraph of text.replaceAll("\r\n", "\n").split("\n")) {
     let line = "";
-    for (const word of paragraph.split(/(?<= )/)) {
+    for (const word of linePieces(paragraph)) {
       const candidate = line + word;
       if (line && widthIn(candidate.trimEnd(), style) > maxIn) {
         out.push(line.trimEnd());
