@@ -277,6 +277,6 @@ export function movePlanBarHtml(): string {
   const locked = isPlanLocked();
   const line = locked ? "Drag or use the arrow keys to move your work. The plan stays put." : "Drag or use the arrow keys to move the plan and your unlocked work.";
   const lock = locked ? "Unlock plan" : "Lock plan";
-  const tools = `<button type="button" class="mode-tool" data-plan-lock aria-pressed="${locked}" data-tip="${lock}">${icon(locked ? "lock" : "unlock", 14)}<span>${lock}</span></button>`;
+  const tools = `<button type="button" class="mode-tool" data-plan-lock aria-label="${lock}" aria-pressed="${locked}" data-tip="${lock}">${icon(locked ? "lock" : "unlock", 14)}<span>${lock}</span></button>`;
   return modeStripHtml({ focus: "viewport", word: "Move plan", line, doneAttr: "data-move-plan-done", kind: "is-move-plan", tools });
 }

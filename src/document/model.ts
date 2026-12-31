@@ -1523,7 +1523,7 @@ function placeUnderlayOn(input: {
       viewport: viewportBoxInches(current),
     });
   } catch (error) {
-    throw new PlotDocumentError(error instanceof Error ? error.message : "Plot can't place the Underlay");
+    throw new PlotDocumentError(error instanceof Error ? error.message : "Plot can't place the floor plan");
   }
   if (old && input.source.keepBox) {
     return updateSheet(input.document, input.sheetId, { ...current, viewport: { ...current.viewport, underlay: inOldBox(old, underlay) } }, input.now);
@@ -1566,7 +1566,7 @@ function nudgeUnderlayOn(input: {
     throw new PlotDocumentError(`Page ${input.sheetId} has no floor plan to move`);
   }
   if (isLayerLocked(current.layerStates, current.viewport.underlay.layerId)) {
-    throw new PlotDocumentError("The Underlay is locked on this Page");
+    throw new PlotDocumentError("The floor plan is locked on this Page");
   }
   let underlay: Underlay;
   try {

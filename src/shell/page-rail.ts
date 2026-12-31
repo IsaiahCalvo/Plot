@@ -392,7 +392,7 @@ export function pageRailHtml(document: PlotDocument, sheet: Sheet): string {
   const card = pageCardParts(document, sheet);
   const front = frontRailParts(document, sheet);
   const underlay = sheet.viewport.underlay;
-  const underlayRows = underlay ? underlayRowsHtml(sheet) : sheet.kind === "plan" ? ppKit.row("Floor plan", ppKit.stat("None", "Place floor plan puts a PDF, a DXF or a picture here")) : "";
+  const underlayRows = underlay ? underlayRowsHtml(sheet) : sheet.kind === "plan" ? ppKit.row("File", ppKit.stat("None", "Place floor plan puts a PDF, a DXF or a picture here")) : "";
   const pageBody = `<div class="pp-body">${sheetRows(document, sheet)}`;
   if (card.generated) {
     // A page Plot draws: its card, with the name first.
@@ -403,7 +403,7 @@ export function pageRailHtml(document: PlotDocument, sheet: Sheet): string {
   // A page he draws (Plot audit, Dec 7): three short groups, Page, Underlay and Prints, and the rare
   // things behind More: the Block count, floor areas (unless the Page has some), For Record, Duplicate.
   const page = card.main.replace(`<div class="pp-body">`, pageBody);
-  const under = underlayRows ? ppKit.section("page-underlay", "Underlay", underlayRows) : "";
+  const under = underlayRows ? ppKit.section("page-underlay", "Floor plan", underlayRows) : "";
   const areas = floorAreasRailHtml(document, sheet);
   const hasAreas = sheet.kind === "plan" && floorAreasOf(sheet).length > 0;
   const moreBody = `${card.more}${hasAreas ? "" : areas}${front.more}${ppKit.section("page-more", "This Page", forRecordRow(sheet) + duplicateHtml(document, sheet))}${underlayMoreHtml(sheet)}`;

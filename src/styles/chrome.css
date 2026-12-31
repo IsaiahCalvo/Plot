@@ -3896,6 +3896,12 @@ html.tools-folded :is(.dock, .bottom-strip, .calibrate-card, .object-iso-chip, .
   max-width: 100%;
 }
 
+/* With no button but the close, that one stays beside the words: it fell to a row of its own at the left. */
+.is-medium.is-left-open .toast:not(:has(.toast-action)),
+.is-narrow.is-left-open .toast:not(:has(.toast-action)) {
+  flex-wrap: nowrap;
+}
+
 .is-medium.is-left-open .toast > .toast-words,
 .is-narrow.is-left-open .toast > .toast-words {
   flex: 1 1 0;
