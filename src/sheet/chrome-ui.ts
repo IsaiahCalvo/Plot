@@ -312,6 +312,8 @@ function savedWhen(iso: string | undefined, now = new Date()): string {
   const at = iso ? new Date(iso) : null;
   if (!at || Number.isNaN(at.getTime())) return "";
   const time = at.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
+  // A job from another year says which: "Dec 30, 5:20 PM" of last year read as yesterday.
+  if (at.getFullYear() !== now.getFullYear()) return at.toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" });
   return at.toDateString() === now.toDateString() ? time : `${at.toLocaleDateString(undefined, { month: "short", day: "numeric" })}, ${time}`;
 }
 

@@ -234,7 +234,8 @@ export const JOB_COMMANDS: Command[] = [
       }
       // Read against the job as it exports, with the room names its plans fill in, so a Location Plot sent is no change.
       const before = await withPlanRoomsCli(openJob(ctx.root, jobArg(args)).document);
-      const listed = fieldSuggestions(before, await withOwnPages(before, pkg), await walkPageTurns(bytes, allSheets(before)), picks);
+      const named = await withOwnPages(before, pkg);
+      const listed = fieldSuggestions(before, named, await walkPageTurns(bytes, allSheets(before), named.pages), picks);
       const age = fieldFileAge(before, pkg, listed.suggestions);
       const view = (list: typeof listed.suggestions) =>
         list.map((s) => ({

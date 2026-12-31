@@ -1107,7 +1107,8 @@ button:disabled,
 
 .desk-stack:not(.is-phone) .dock-slot > .command-stack > .command-bar {
   order: 1;
-  flex: 1 1 380px;
+  /* Once and Loop with one more choice (Rectangle's 2 corners or 3 points) still fit beside it. */
+  flex: 1 1 290px;
   min-width: 0;
 }
 
@@ -2490,7 +2491,7 @@ label.dock-btn {
 .landing-cols,
 .landing-row {
   display: grid;
-  grid-template-columns: 16px minmax(0, 1.4fr) minmax(0, 1fr) minmax(88px, auto) 16px;
+  grid-template-columns: 16px minmax(0, 1.4fr) minmax(0, 1fr) 112px 16px;
   align-items: center;
   column-gap: var(--sp-25);
   padding: 0 var(--sp-25);
@@ -3568,6 +3569,8 @@ label.dock-btn {
 .props-head-text {
   flex: 1 1 auto;
   min-width: 0;
+  /* The words' own 6 px is the job name's press shape: they start where the sections' words start. */
+  margin-left: calc(-1 * var(--sp-15));
 }
 
 .props-title h2,

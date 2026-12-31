@@ -71,8 +71,12 @@ export async function steady(bench, check) {
   };
   const both = (all) => ({ score: all.filter((one) => one.ok).length / all.length, note: all.map((one) => `${one.name}: ${one.note}`).join("; ") });
 
+  // A picture drawn in the window puts its fonts in the page, and the browser lays the whole list out again for each.
+  await page.addInitScript(() => { window.__fonts = []; document.fonts?.addEventListener("loadingdone", (event) => window.__fonts.push(...event.fontfaces.map((one) => one.family))); });
   await w.home();
   await sleep(4000);
+  const pictures = await page.evaluate(() => { const rows = [...document.querySelectorAll("[data-home-thumb]")]; return { all: rows.length, shown: rows.filter((one) => one.querySelector("img")).length, fonts: window.__fonts.filter((one) => !one.includes("Geist")) }; });
+  await check("Steady", "Home's small pictures come without laying the list out again", async () => ({ score: pictures.all > 0 && pictures.shown === pictures.all && pictures.fonts.length === 0 ? 1 : 0, note: `${pictures.shown} of ${pictures.all} pictures, ${pictures.fonts.length} of their fonts put in the page${pictures.fonts.length ? `: ${pictures.fonts.slice(0, 3)}` : ""}` }));
   await atRest("Home");
   await w.open();
   await tab("B01");

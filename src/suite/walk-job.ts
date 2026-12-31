@@ -35,15 +35,15 @@ export function archiveRefusal(job: Pick<SuiteJob, "name" | "canManage">, opened
  * The shared document a walk or a Survey job already made in one of these Projects, for a computer that has no copy of it (KAL-1055).
  * The id of such a document comes from its walk and its Project, or the server says which walk it was made from, so nothing is guessed.
  * One in use goes before one in Archive, then the Project on screen, then the one saved last. `madeFrom`: the Plot jobs the walk
- * itself was made from, and those the server says were made from it.
+ * itself was made from, and those the server says were made from it. `walkIds`: a Survey drawing has one for each of its versions.
  */
 export async function sharedForWalk(
-  walkId: string,
+  walkIds: string | readonly string[],
   projectIds: readonly string[],
   suite: { readonly jobs: readonly SuiteJob[]; readonly archivedJobs?: readonly SuiteJob[] | undefined },
   options: { readonly madeFrom?: ReadonlySet<string>; readonly onScreen?: string | null | undefined } = {},
 ): Promise<{ readonly remote?: SuiteJob; readonly shelved?: SuiteJob }> {
-  const ids = new Set([...(await Promise.all(projectIds.map((projectId) => walkTransferJobId({ projectId, walkId })))), ...(options.madeFrom ?? [])]);
+  const ids = new Set([...(await Promise.all(projectIds.flatMap((projectId) => [walkIds].flat().map((walkId) => walkTransferJobId({ projectId, walkId }))))), ...(options.madeFrom ?? [])]);
   const projects = new Set(projectIds);
   const first = (jobs: readonly SuiteJob[] = []) => jobs.filter((job) => ids.has(job.id) && projects.has(job.projectId)).sort((a, b) =>
     Number(b.projectId === options.onScreen) - Number(a.projectId === options.onScreen) || b.updatedAt.localeCompare(a.updatedAt))[0];

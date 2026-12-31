@@ -11,6 +11,7 @@ import { decodeUnderlayBytes } from "./underlay.ts";
 
 type Fraction = { readonly x: number; readonly y: number };
 type PageRef = { readonly pageId?: string; readonly file?: string; readonly pageIndex?: number; readonly source?: { readonly nativeId?: string } };
+type NamedPage = PageRef & { readonly source?: { readonly app?: string } };
 
 const clean = (value: unknown): string => (typeof value === "string" ? value.trim() : typeof value === "number" && Number.isFinite(value) ? String(value) : "");
 
@@ -57,10 +58,11 @@ export async function placedTurn(sheet: Sheet): Promise<number | undefined> {
 
 /**
  * The turn of each page Walkthru or Survey made, by page id: the turn of the plan on the Sheet the job made from it, else the page PDF's
- * in the job file, as the import reads it. A page whose PDF the file leaves out is 0. Pages Plot printed are left out.
+ * in the job file, as the import reads it. `named`: the pages as this job names them (walk-own-pages.ts). A page whose PDF the file leaves out is 0. Pages Plot printed are left out.
  */
-export async function walkPageTurns(bytes: Uint8Array, sheets: readonly Sheet[] = []): Promise<Map<string, number>> {
+export async function walkPageTurns(bytes: Uint8Array, sheets: readonly Sheet[] = [], named: readonly NamedPage[] = []): Promise<Map<string, number>> {
   const turns = new Map<string, number>();
+  const names = new Map(named.map((page) => [clean(page.pageId), page]));
   let files: Record<string, Uint8Array>;
   try {
     files = unzipJobFile(bytes);
@@ -70,7 +72,7 @@ export async function walkPageTurns(bytes: Uint8Array, sheets: readonly Sheet[] 
   }
   const raw = files["package.json"];
   if (!raw) return turns;
-  let pkg: { sourceApp?: string; pages?: readonly (PageRef & { source?: { app?: string } })[] };
+  let pkg: { sourceApp?: string; pages?: readonly NamedPage[] };
   try {
     pkg = JSON.parse(strFromU8(raw));
   } catch {
@@ -80,7 +82,8 @@ export async function walkPageTurns(bytes: Uint8Array, sheets: readonly Sheet[] 
     const app = page.source?.app ?? pkg.sourceApp;
     if (app !== "walkthru" && app !== "survey") continue;
     const index = Number.isInteger(page.pageIndex) ? page.pageIndex! : 0;
-    const key = walkPageKey(page, app);
+    const known = names.get(clean(page.pageId)) ?? page;
+    const key = walkPageKey(known, known.source?.app ?? app);
     const sheet = key ? sheets.find((one) => one.suitePage === key) : undefined;
     turns.set(clean(page.pageId), (sheet && await placedTurn(sheet)) ?? await pageTurn(files[clean(page.file)], index));
   }

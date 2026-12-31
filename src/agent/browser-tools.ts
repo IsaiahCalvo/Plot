@@ -278,7 +278,8 @@ export function browserToolExecutor(host: BrowserHost) {
         const bytes = await packageBytes(host, args);
         const pkg = readFieldPackage(fieldChangesIn(bytes));
         const picks = record(args.picks) ? args.picks as Record<string, string> : {};
-        const { suggestions, notes } = fieldSuggestions(await host.withRooms(doc), await withOwnPages(doc, pkg), await walkPageTurns(bytes, allSheets(doc)), picks);
+        const named = await withOwnPages(doc, pkg);
+        const { suggestions, notes } = fieldSuggestions(await host.withRooms(doc), named, await walkPageTurns(bytes, allSheets(doc), named.pages), picks);
         const age = fieldFileAge(doc, pkg, suggestions);
         const warning = suggestions.length ? [otherJobWords(doc, pkg), age.words].filter(Boolean).join(" ") : "";
         const summarize = (items: typeof suggestions) => items.map((item) => ({

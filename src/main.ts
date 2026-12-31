@@ -3,6 +3,7 @@ import type { DropSpot } from "./sheet/desk-underlay.ts";
 import { isGeneratedPage } from "./document/page-sources.ts";
 import { placePicture } from "./sheet/picture-ui.ts";
 import "./shell/key-custom.ts";
+import { giveEarlyPress } from "./shell/early-press.ts";
 import { installViewCard } from "./shell/view-card.ts";
 import { watchLightMenu } from "./shell/menu-away.ts";
 import { installViewLooks } from "./shell/view-looks.ts";
@@ -17,7 +18,7 @@ import { watchHomeTyping } from "./shell/home-typing.ts";
 import { openOneDriveModal } from "./shell/onedrive-modal.ts";
 import { googleDriveAvailable } from "./shell/google-drive-picker.ts";
 import { cloudFormats, openSaveToGoogle, openSaveToOneDrive, type SaveJob } from "./shell/save-to-drive.ts";
-import { DriveError, MicrosoftDrive, microsoftFileUrl, finishMicrosoftSignIn } from "./suite/microsoft-drive.ts";
+import { disconnectMicrosoft, DriveError, MicrosoftDrive, microsoftFileUrl, finishMicrosoftSignIn } from "./suite/microsoft-drive.ts";
 import { pageDxf } from "./document/dxf-page.ts";
 import { isUuid, keepShare } from "./document/suite-link.ts";
 import { paintAnnotationStyles } from "./shell/contracts.ts";
@@ -191,7 +192,7 @@ import { kvjobZip, withoutSentMarks } from "./document/kvjob.ts";
 import { acceptActions, fieldChangesIn, fieldSuggestions, awayJobWords, otherJobWords, plotReturnJobId, readFieldPackage, sameSuggestions, type FieldPackage, type FieldSuggestion } from "./document/field-changes.ts";
 import { fieldFileAge } from "./document/field-file-age.ts";
 import { walkPageTurns } from "./document/walk-page.ts";
-import { withOwnPages } from "./document/walk-own-pages.ts";
+import { surveyJobIds, withOwnPages } from "./document/walk-own-pages.ts";
 import { openFieldReview } from "./sheet/field-review.ts";
 import { packPdf } from "./document/pdf-pack.ts";
 import { openWalkReview } from "./sheet/walk-review.ts";
@@ -268,6 +269,7 @@ import { loadPlanText, planTextNow, planTextPending } from "./document/plan-text
 import type { PlanTextBox } from "./document/plan-text.ts";
 import { goToPlace } from "./sheet/place-marks.ts";
 import { clearFoundWords, markFoundWords } from "./sheet/find-mark.ts";
+import { pagePictureOff } from "./sheet/page-picture-off.ts";
 import { copyPictureNow, copyViewPicture, openPicturePdf, pagePdfForPicture, pdfPagePicture } from "./sheet/copy-picture.ts";
 import { TAG_AT_MAX_IN, type DevicePin } from "./document/device.ts";
 import { frameToolBarHtml, renderAppFrameHtml } from "./shell/frame.ts";
@@ -968,6 +970,7 @@ window.addEventListener("beforeunload", (event) => {
   // Words typed in a box go in the job when he leaves the box; closing or
   // reloading the page leaves it too (#942: they were dropped with no question).
   finishScheduleTyping();
+  keepStandingRun();
   if (typingNotSaved()) (document.activeElement as HTMLElement).blur();
   keepOpenView();
   if (fieldSaveTimer !== undefined) {
@@ -3065,13 +3068,14 @@ async function openPlotReturn(walk: WalkFile, bytes: Uint8Array, isCurrent: () =
 }
 
 /** Which walk or Survey job a package is, and which documents here were made from it. */
-function sameWalkAs(walk: WalkFile): { readonly survey: boolean; readonly walkId: string | undefined; readonly madeFrom: ReadonlySet<string>; readonly madeIt: (plot: LandingPlot) => boolean } {
+function sameWalkAs(walk: WalkFile): { readonly survey: boolean; readonly walkId: string | undefined; readonly ids: readonly string[]; readonly madeFrom: ReadonlySet<string>; readonly madeIt: (plot: LandingPlot) => boolean } {
   const survey = walk.pkg.sourceApp === "survey";
   const walkId = survey || walk.pkg.sourceApp === "walkthru" ? walk.pkg.job?.suiteJobId?.trim() || undefined : undefined;
   // A walk made from a job in Walkthru is that job's too, before it has ever come back.
   const madeFrom = new Set((walk.pkg.pages ?? []).flatMap((page) => (page.cameFrom?.app === "plot" && page.cameFrom.jobId ? [page.cameFrom.jobId] : [])));
-  const madeIt = (plot: LandingPlot) => (walkId !== undefined && Boolean((survey ? plot.share?.surveyIds : plot.share?.walkIds)?.includes(walkId))) || madeFrom.has(plot.share?.projectId ?? "");
-  return { survey, walkId, madeFrom, madeIt };
+  const ids = survey ? surveyJobIds(walk.pkg) : walkId ? [walkId] : [];
+  const madeIt = (plot: LandingPlot) => Boolean((survey ? plot.share?.surveyIds : plot.share?.walkIds)?.some((id) => ids.includes(id))) || madeFrom.has(plot.share?.projectId ?? "");
+  return { survey, walkId, ids, madeFrom, madeIt };
 }
 
 /** The document in use that was saved last, else the last one in Archive. */
@@ -3079,8 +3083,10 @@ const lastSaved = (plots: readonly LandingPlot[]): LandingPlot | undefined =>
   [...inUseFirst(plots, isShelved)].sort((a, b) => (b.modifiedAt ?? "").localeCompare(a.modifiedAt ?? ""))[0];
 
 /** The jobs a walk was made from, and the shared ones the server says were made from it. */
-async function madeFromToo(walkId: string, survey: boolean, madeFrom: ReadonlySet<string>): Promise<ReadonlySet<string>> {
-  return suiteState().email ? new Set([...madeFrom, ...await jobsMadeFrom(walkSource(walkId, survey))]) : madeFrom;
+async function madeFromToo(ids: readonly string[], survey: boolean, madeFrom: ReadonlySet<string>): Promise<ReadonlySet<string>> {
+  if (!suiteState().email) return madeFrom;
+  // The last few versions are enough: each send notes its own.
+  return new Set([...madeFrom, ...(await Promise.all(ids.slice(0, 8).map((id) => jobsMadeFrom(walkSource(id, survey))))).flat()]);
 }
 
 /**
@@ -3089,12 +3095,12 @@ async function madeFromToo(walkId: string, survey: boolean, madeFrom: ReadonlySe
  * into this one. Answers with its job id, undefined when the walk is new here, null when the designer picks neither.
  */
 async function documentOfWalk(walk: WalkFile, project: { readonly id: string; readonly name: string }): Promise<string | undefined | null> {
-  const { survey, walkId, madeFrom, madeIt } = sameWalkAs(walk);
+  const { survey, walkId, ids, madeFrom, madeIt } = sameWalkAs(walk);
   if (!walkId) return undefined;
   const made = (await api<PlotsResponse>("/api/plots")).plots.filter(madeIt);
   const here = lastSaved(made.filter((plot) => plot.share?.suite?.projectId === project.id));
   if (here) return here.share!.suite!.jobId;
-  const { remote, shelved } = await sharedForWalk(walkId, [project.id], suiteState(), { madeFrom: await madeFromToo(walkId, survey, madeFrom) });
+  const { remote, shelved } = await sharedForWalk(ids, [project.id], suiteState(), { madeFrom: await madeFromToo(ids, survey, madeFrom) });
   const online = remote ?? shelved;
   if (online) return online.id;
   const loose = lastSaved(made.filter((plot) => plot.share && !plot.share.suite));
@@ -3113,7 +3119,7 @@ async function documentOfWalk(walk: WalkFile, project: { readonly id: string; re
  * changed, or to make a second. The one saved last when there are several. Answers true when there is nothing left to do.
  */
 async function openSameWalk(walk: WalkFile, isCurrent: () => boolean, finish: () => void): Promise<boolean> {
-  const { survey, walkId, madeFrom, madeIt } = sameWalkAs(walk);
+  const { survey, walkId, ids, madeFrom, madeIt } = sameWalkAs(walk);
   if (!walkId) return false;
   const listed = await api<PlotsResponse>("/api/plots");
   if (!isCurrent()) return true;
@@ -3121,7 +3127,7 @@ async function openSameWalk(walk: WalkFile, isCurrent: () => boolean, finish: ()
   // Not on this computer: the document this walk made may be shared in one of his Projects (KAL-1055).
   if ((!match || match.share?.suite) && suiteState().email) await refreshSuite();
   if (!isCurrent()) return true;
-  const shared = match ? {} : await sharedForWalk(walkId, editableProjects(), suiteState(), { madeFrom: await madeFromToo(walkId, survey, madeFrom), onScreen: landingView.projectId });
+  const shared = match ? {} : await sharedForWalk(ids, editableProjects(), suiteState(), { madeFrom: await madeFromToo(ids, survey, madeFrom), onScreen: landingView.projectId });
   if (!isCurrent()) return true;
   const online = shared.remote ?? shared.shelved;
   if (!match && !online) return false;
@@ -4517,6 +4523,7 @@ async function renameJobTab(path: string): Promise<void> {
 
 /** The work on screen is written, or he is told why not: what Home and a tab switch both need first. */
 async function settledToLeave(): Promise<boolean> {
+  keepStandingRun();
   await flushPendingFieldSave();
   await persistChain;
   const saved = saveState.get();
@@ -4586,6 +4593,7 @@ function leaveEmptyLocalProject(): void {
  */
 async function deleteAccountAndLeave(): Promise<void> {
   const gone = await deleteSuiteAccount();
+  disconnectMicrosoft();
   // The rails kept for the next start hold that account's picture and name.
   (window as { railPaint?: { forget(): void } }).railPaint?.forget();
   forgetAccountMarks(gone);
@@ -4604,6 +4612,7 @@ async function returnToHome(): Promise<void> {
     return;
   }
   if (!state.document || state.busy) return;
+  keepStandingRun();
   state.busy = true;
   try {
     await flushPendingFieldSave();
@@ -6968,6 +6977,7 @@ function bind(): void {
       getZoom: () => (state.selectedSheetId ? cameraFor(state.selectedSheetId).zoom : 1),
       onPickBlock: (blockId, typicalId) => {
         quickInsertTypical = blockId && typicalId ? { blockId, typicalId } : null;
+        keepStandingRun();
         state.pendingBlockId = blockId;
         state.tool = "select";
         state.pendingMarkerNoteId = null;
@@ -9054,7 +9064,8 @@ async function reviewFieldPackage(bytes: Uint8Array, fileName: string, transfer?
   const read = async () => {
     const current = state.document;
     if (!current || state.openPath !== path) return null;
-    const [turns, rooms, named] = await Promise.all([walkPageTurns(bytes, allSheets(current)), roomsForBlankLocations(current).catch(() => []), withOwnPages(current, pkg)]);
+    const named = await withOwnPages(current, pkg);
+    const [turns, rooms] = await Promise.all([walkPageTurns(bytes, allSheets(current), named.pages), roomsForBlankLocations(current).catch(() => [])]);
     // Still the same job. Plot writes to it by itself too (Tags settling just after it opens, a save): asking for the
     // very same document here closed the review, or let Accept do nothing, without a word.
     if (!state.document || state.openPath !== path) return null;
@@ -11470,8 +11481,8 @@ function markWords(mark: WordMark, pieces: readonly WordPiece[]): void {
 /** Arms a tool without painting, for a caller that paints next anyway. */
 /**
  * A Polyline, Wall, Pathway, Spline or Polygon that already stands goes into the
- * job when its command is ended by another tool or another Sheet, as it does on
- * Esc. Typing "rectangle" in the middle of a Polyline used to throw the run away.
+ * job when its command is ended by another tool, another Sheet, a Block to place, Home,
+ * another job or a closed page, as it does on Esc. Typing "rectangle" in the middle of a Polyline used to throw the run away.
  */
 function keepStandingRun(): void {
   const sheetId = state.selectedSheetId;
@@ -11496,7 +11507,10 @@ function dropDrawnPick(): boolean {
 }
 
 function takeDeskTool(tool: DeskTool): void {
-  if (tool !== state.tool) keepStandingRun();
+  if (tool !== state.tool) {
+    keepStandingRun();
+    resetDrawSession();
+  }
   // Survey: taking a drawing tool lets go of the pick, so the settings on show are the tool's own.
   if (tool !== state.tool && (isDrawTool(tool) || tool === "erase") && state.document && state.document.selection.kind !== "none") void selectItems([]);
   // What he draws next must show.
@@ -12592,6 +12606,7 @@ function bindGlobalKeys(): void {
     if (event.key === "Escape" && event.code !== LEAVE_MODE_CODE && state.tool !== "select") {
       event.preventDefault();
       if (dropDrawnPick()) return;
+      keepStandingRun();
       resetDrawSession();
       state.tool = "select";
       setStatus("Select");
@@ -12847,6 +12862,7 @@ async function createAndSave(): Promise<void> {
     return;
   }
 
+  keepStandingRun();
   state.busy = true;
   render();
   try {
@@ -13027,6 +13043,7 @@ async function openJob(relativePath: string): Promise<void> {
   }
   state.jobError = "";
   state.nameError = "";
+  keepStandingRun();
   state.busy = true;
   render();
   if (!state.document) showJobOpening(relativePath);
@@ -13288,6 +13305,7 @@ function escapeAttr(value: string): string {
  * job are in. The browser walks wait on this mark, not on a quiet network.
  */
 async function boot(): Promise<void> {
+  giveEarlyPress();
   try {
     const microsoft = await finishMicrosoftSignIn();
     if (microsoft?.mode === "popup") return;
@@ -13924,6 +13942,8 @@ function provideSlots(): void {
     const sheet = sheets.find((each) => each.id.startsWith("B")) ?? sheets[0];
     if (!sheet) throw new Error("This job has no Pages");
     await Promise.all([vendorArtReady(), loadArt()]);
+    const drawn = await pagePictureOff(doc, sheet.id, 1100);
+    if (drawn) return drawn;
     const pdf = await openPicturePdf(await renderPreviewPdf(doc, sheet.id));
     try {
       return (await pdfPagePicture(await pdf.getPage(1), undefined, 1100)).blob;

@@ -96,6 +96,8 @@ describe("Connected services shows one state and one button per account", () => 
     const html = accountRowsHtml([microsoft!]);
     expect(html.match(/<button/g)).toHaveLength(1);
     expect(html).not.toContain("Link Microsoft");
+    const linked = accountRows({ email: "pat@example.com", identities: [mail], microsoftDrive: true, microsoftEmail: "work@example.com", googleDrive: false, googleShown: false });
+    expect(linked[1]!.status).toBe("Linked as work@example.com · OneDrive");
   });
 
   it("holds Unlink back, and says why in words, when it is the only way to sign in", () => {
