@@ -412,6 +412,9 @@ export async function planWalkImport(document: PlotDocument, sent: WalkFile, pic
   const memory: Memory = keeps ? walkMemory(document, walkId) : { record: undefined, pages: new Map(), places: new Map(), devices: new Map(), closets: new Map(), marks: new Map(), plans: new Map(), fromSurvey: new Map() };
   const ticks = options.ticks ?? {};
   const older = Boolean(memory.record?.sentAt && clean(walk.pkg.exportedAt) && clean(walk.pkg.exportedAt) < memory.record.sentAt);
+  // Its photos may have come by way of Survey since: a file from between the two is older for those alone.
+  const photosAt = memory.record?.mediaAt;
+  const olderPhotos = older || Boolean(photosAt && clean(walk.pkg.exportedAt) && clean(walk.pkg.exportedAt) < photosAt);
   const plans = keeps ? new WalkPlans({ was: memory.plans, older, ticks }) : undefined;
   const keyOfPage = new Map<string, string>();
   const placeOfKey = new Map<string, PagePlace>();
@@ -672,10 +675,10 @@ export async function planWalkImport(document: PlotDocument, sent: WalkFile, pic
     const device = document.devices.find((one) => deviceSuiteId(one) === suiteId);
     const before = memory.record?.devices[suiteId]?.media;
     const { off, now } = mediaTakenOff(device?.jobAttachments ?? [], (item.mediaIds ?? []).map(clean).filter(Boolean), before, said);
-    if (now.length || before) mediaNow.set(suiteId, older && before ? before : now);
+    if (now.length || before) mediaNow.set(suiteId, olderPhotos && before ? before : now);
     if (!device || !off.length) continue;
     const id = `media:${suiteId}`;
-    const ticked = ticks[id] ?? !older;
+    const ticked = ticks[id] ?? !olderPhotos;
     mediaChanges.push({ id, kind: "media", tag: device.name, words: `Take ${mediaWords(off)} off ${device.name}`, ticked });
     if (!ticked) continue;
     const gone = new Set(off.map((entry) => entry.mediaId));
@@ -685,7 +688,7 @@ export async function planWalkImport(document: PlotDocument, sent: WalkFile, pic
   for (const { suiteId, attachments: entries, evidence, description, had } of placed.itemData) {
     const all = entries.flatMap((id) => attachments.get(id) ?? []);
     // One the field took off stays off, unless the walk gives it to this device anew.
-    const stayOff = new Set((had?.fieldMediaOff ?? []).filter((id) => older || memory.record?.devices[suiteId]?.media?.includes(id)));
+    const stayOff = new Set((had?.fieldMediaOff ?? []).filter((id) => olderPhotos || memory.record?.devices[suiteId]?.media?.includes(id)));
     const found = had ? newMedia(had.jobAttachments, all.filter((entry) => !stayOff.has(entry.mediaId))) : all;
     if (had && found.length) mediaHere.push({ tag: had.name, media: found.map(({ kind, file }) => ({ kind, file })) });
     const photo = walkPhoto(found);
@@ -750,6 +753,7 @@ export async function planWalkImport(document: PlotDocument, sent: WalkFile, pic
       id: walkId,
       ...(startedInSurvey ? { app: "survey" as const } : {}),
       ...(older ? { sentAt: memory.record!.sentAt } : clean(walk.pkg.exportedAt) ? { sentAt: clean(walk.pkg.exportedAt) } : {}),
+      ...(photosAt && olderPhotos ? { mediaAt: photosAt } : {}),
       ...(walkNote || memory.record?.note ? { note: walkNote || memory.record?.note } : {}),
       pages: Object.fromEntries([...keyOfPage.values()].flatMap((key) => (titles.has(key) ? [[key, titles.get(key)!]] : []))),
       places: Object.fromEntries([...placeOfKey].filter(([key]) => titles.has(key))),

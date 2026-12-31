@@ -77,7 +77,7 @@ export type KvjobItem = FieldEvidence & {
   /** What Plot took from Survey for it: a word of Survey's that is still one of these gives way to Plot's newer one. */
   readonly taken?: FieldTaken;
   /** The walk's last words for it (walkSaid), so Survey knows them when that walk comes to it by itself. */
-  readonly walk?: { readonly from: number; readonly location?: string; readonly note?: string };
+  readonly walk?: { readonly from: number; readonly location?: string; readonly note?: string; readonly media?: readonly string[] };
   /** Its Typical's code: the package's `typicals` has the rest. */
   readonly typicalCode?: string;
   readonly mediaIds: readonly string[];
@@ -97,7 +97,9 @@ export type KvjobPackage = {
     /** The walks the job was made from, so Survey knows a mark it drew itself before the walk. */
     readonly walkIds?: readonly string[];
     /** When each of them was sent, the last time it came here; blank when it didn't say. */
-    readonly walkSentAt?: readonly string[]; readonly source: { readonly app: "plot"; readonly nativeId: string } };
+    readonly walkSentAt?: readonly string[];
+    /** When the walk sent its photos, for one whose photos came by way of Survey since. */
+    readonly walkMediaAt?: readonly string[]; readonly source: { readonly app: "plot"; readonly nativeId: string } };
   readonly pages: readonly KvjobPage[];
   readonly items: readonly KvjobItem[];
   /** The Typicals the items use, each with the checklist Survey gives its Category (KAL-1012). */

@@ -75,6 +75,8 @@ export type FieldPackage = { readonly format?: string; readonly sourceApp?: stri
   readonly removed?: readonly { readonly suiteId?: string; readonly tag?: string; readonly pageId?: string; readonly nativeId?: string }[];
   /** What the field added to a device, by its shared id: `{ mediaId, kind: "photo", file: "media/...", suiteId }`. */
   readonly media?: readonly WalkMedia[];
+  /** The photos each walk brought straight to Survey, by device (mediaBySurvey). */
+  readonly walkMedia?: unknown;
   /** The zip's own files, for the media. Only `readFieldPackage` sets it. */
   readonly files?: Readonly<Record<string, Uint8Array>>;
 };
