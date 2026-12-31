@@ -176,6 +176,58 @@ export async function readProjectCrossAppAssets(projectId: string): Promise<Cros
   return [...collect("survey", documents).filter((row) => !archived.has(row.id)), ...collect("walkthru", assets.data.walkthroughs)];
 }
 
+export type ProjectAsset = CrossAppAsset & { projectId: string };
+type ListedRow = { id?: unknown; project_id?: unknown; name?: unknown };
+type SentRow = { id?: unknown; project_id?: unknown; source_app?: unknown; target_app?: unknown; created_at?: unknown; metadata?: { sourceId?: unknown; mode?: unknown } | null };
+/** One answer holds this many documents; more come a page at a time. */
+const DOCUMENTS_A_PAGE = 500;
+
+function answered<Row>(answer: unknown): Row[] {
+  const { data, error } = answer as { data?: unknown; error?: unknown };
+  if (error) throw error;
+  return Array.isArray(data) ? data as Row[] : [];
+}
+
+async function surveyDocuments(): Promise<ListedRow[]> {
+  const rows: ListedRow[] = [];
+  for (let from = 0; ; from += DOCUMENTS_A_PAGE) {
+    const page = answered<ListedRow>(await suiteTable("documents").select("id,name,project_id")
+      .not("project_id", "is", null).is("user_archived_at", null).is("superseded_by", null).eq("archived", false)
+      .order("id").range(from, from + DOCUMENTS_A_PAGE - 1));
+    rows.push(...page);
+    if (page.length < DOCUMENTS_A_PAGE) return rows;
+  }
+}
+
+/**
+ * One app's files in all of these Projects, in the Projects' order, then by
+ * name (KAL-1082). One question for all of them: asked Project by Project, an
+ * account with 81 waited for 162 answers.
+ */
+export async function readAppAssets(app: TransferTarget, projectIds: readonly string[]): Promise<ProjectAsset[]> {
+  if (!projectIds.length) return [];
+  const p_project_ids = [...projectIds];
+  const [files, sent] = await Promise.all([
+    app === "survey" ? surveyDocuments() : suiteRpc("suite_list_walks", { p_project_ids }).then(answered<ListedRow>),
+    // Which copy was sent is extra: a list without it still works.
+    suiteRpc("suite_list_transfers", { p_project_ids }).then(answered<SentRow>).catch(() => []),
+  ]);
+  const toPlot = sent.filter((entry) => entry.target_app === "plot" && entry.source_app === app && isUuid(entry.id));
+  const place = new Map(projectIds.map((id, index) => [id, index]));
+  const inProject = (id: unknown) => files.filter((file) => file.project_id === id).length;
+  /** An older Survey copy names no document: it is this one's when the Project has one of each. */
+  const only = (id: unknown) => {
+    const unnamed = toPlot.filter((entry) => entry.project_id === id && entry.metadata?.mode === "import" && entry.metadata.sourceId === undefined);
+    return app === "survey" && unnamed.length === 1 && inProject(id) === 1 ? unnamed[0] : undefined;
+  };
+  return files.flatMap((file): ProjectAsset[] => {
+    const { id, name, project_id: projectId } = file;
+    if (!isUuid(id) || typeof name !== "string" || typeof projectId !== "string" || !place.has(projectId)) return [];
+    const copy = toPlot.find((entry) => entry.project_id === projectId && entry.metadata?.sourceId === id) ?? only(projectId);
+    return [{ id, app, name, projectId, ...(copy ? { transferId: copy.id as string } : {}), ...(typeof copy?.created_at === "string" ? { sentAt: copy.created_at } : {}) }];
+  }).sort((a, b) => place.get(a.projectId)! - place.get(b.projectId)! || a.name.localeCompare(b.name, undefined, { numeric: true }));
+}
+
 /**
  * Which of the other two apps has a file in a Project this account can open
  * (KAL-1067). New / Import offers an app only then. One row of each is read,

@@ -88,6 +88,12 @@ OneDrive and Save to Google Drive (KAL-1073). `src/shell/save-to-drive.ts` puts
 it in Plot's dialog and talks to the drives; `src/styles/save-to-drive.css`
 gives the colour names.
 
+`fileBrowser.css`, `fileBrowser.js` and `keptLists.js` are the one window over
+OneDrive, SharePoint and Google Drive, and the lists it keeps on the device
+(KAL-1082). `src/shell/file-window.ts` puts it in Plot's dialog,
+`src/suite/drive-source.ts` reads the drives, and `src/suite/file-lists.ts`
+holds the lists of the account signed in.
+
 - Never edit the `.js` or `.css` files here. Change them in Survey, then copy them in:
   `node scripts/sync-survey-feel.mjs ../Survey`.
 - `manifest.json` records Survey's commit and each file's SHA-256. The test

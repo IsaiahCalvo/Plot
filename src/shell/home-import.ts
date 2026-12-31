@@ -1,8 +1,9 @@
 import { suiteAppOrigin } from "../suite/suite-config.ts";
-import { projectFilesByApp, readProjectCrossAppAssets, usesSurveyPdf, type CrossAppAsset, type TransferTarget } from "../suite/suite-transfer.ts";
+import { projectFilesByApp, readAppAssets, usesSurveyPdf, type CrossAppAsset, type ProjectAsset, type TransferTarget } from "../suite/suite-transfer.ts";
+import { fileListsFor } from "../suite/file-lists.ts";
 import { deviceJobsImporter } from "../suite/device-jobs.ts";
 import { microsoftConnected } from "../suite/microsoft-drive.ts";
-import { checkGoogleDrive, googleDriveAvailable, googleDriveLinked, openGoogleDrive } from "./google-drive-picker.ts";
+import { checkGoogleDrive, googleDriveAvailable, googleDriveLinked } from "./google-drive-picker.ts";
 
 import { isNightly } from "../document/nightly.ts";
 import { FILE_ACCEPT } from "./file-import.ts";
@@ -100,23 +101,40 @@ export function askSameWalk(input: { walk: string; document: string; survey?: bo
   });
 }
 
-const ASSET_READS_AT_ONCE = 6;
-const ASSETS_KEPT_MS = 30_000;
-/** Each project's files as last read: opening the window again right away asks nothing (#900). */
-const assetCache = new Map<string, { at: number; rows: CrossAppAsset[] }>();
-function freshAssets(userId: string | null, projectId: string): CrossAppAsset[] | undefined {
-  const kept = assetCache.get(`${userId}:${projectId}`);
-  return kept && Date.now() - kept.at < ASSETS_KEPT_MS ? kept.rows : undefined;
+/** A list read again keeps every row where it stood; new ones come under them. */
+export function inPlace<Row extends { id: string; projectId: string }>(shown: readonly Row[], next: readonly Row[]): Row[] {
+  const key = (row: Row) => `${row.projectId}:${row.id}`;
+  const byKey = new Map(next.map((row) => [key(row), row]));
+  const stay = shown.flatMap((row) => byKey.get(key(row)) ?? []);
+  const had = new Set(stay.map(key));
+  return [...stay, ...next.filter((row) => !had.has(key(row)))];
 }
 
-/** Read each project's files, a few projects at once, until `got` says the window has closed. */
-export async function readProjectAssets<Rows>(projectIds: readonly string[], read: (projectId: string) => Promise<Rows>, got: (projectId: string, rows: Rows) => boolean): Promise<void> {
-  const waiting = [...projectIds];
-  let open = true;
-  const next = async (): Promise<void> => {
-    for (let id = waiting.shift(); id !== undefined && open; id = waiting.shift()) open = got(id, await read(id)) && open;
-  };
-  await Promise.all(Array.from({ length: ASSET_READS_AT_ONCE }, next));
+/** One app's files in every Project: as this device saw them last time, then as they are now (KAL-1082). */
+class AppFiles {
+  rows: ProjectAsset[] | null;
+  state: "asking" | "done" | "failed" = "done";
+  /** Set by the list while it shows. */
+  changed: () => void = () => undefined;
+  private readonly app: TransferTarget;
+  private readonly options: HomeImportOptions;
+  constructor(app: TransferTarget, options: HomeImportOptions) {
+    this.app = app;
+    this.options = options;
+    this.rows = fileListsFor(options.userId).get<ProjectAsset>(this.key)?.rows ?? null;
+    this.ask();
+  }
+  private get key(): string { return `apps/${this.app}`; }
+  ask(): void {
+    if (this.state === "asking") return;
+    this.state = "asking";
+    const kept = fileListsFor(this.options.userId);
+    void readAppAssets(this.app, this.options.projects.map((project) => project.id)).then((next) => {
+      this.rows = inPlace(this.rows ?? [], next);
+      this.state = "done";
+      kept.put(this.key, { rows: next });
+    }, () => { this.state = "failed"; }).then(() => this.changed());
+  }
 }
 
 const OTHER_APPS = ["survey", "walkthru"] as const;
@@ -145,6 +163,7 @@ export type HomeImportOptions = {
   projects: readonly { id: string; name: string; editable: boolean }[];
   signIn: () => void;
   microsoft: () => void;
+  google: () => void;
   blank: () => void;
   files: (files: readonly File[]) => void;
   /** Reads one file before the window closes: a file Plot can't open is refused here, in words. */
@@ -184,7 +203,7 @@ export function showHomeImport(options: HomeImportOptions): void {
     button.querySelector(".new-import__side")!.textContent = word ?? "";
   });
   card.querySelector("[data-home-microsoft]")?.addEventListener("click", () => closeThen(options.microsoft));
-  card.querySelector("[data-home-google]")?.addEventListener("click", () => closeThen(google ? () => openGoogleDrive((file) => options.files([file])) : options.signIn));
+  card.querySelector("[data-home-google]")?.addEventListener("click", () => closeThen(google ? options.google : options.signIn));
   card.querySelector("[data-home-blank]")?.addEventListener("click", () => closeThen(options.blank));
 
   // One line, always there, so words that come never grow the window. It holds the window while it works.
@@ -247,8 +266,10 @@ export function showHomeImport(options: HomeImportOptions): void {
   if (options.storageOnly) return;
 
   const bindApp = (app: TransferTarget) => {
+    // Asked for as the window opens, so the list is there when its row is pressed.
+    const files = new AppFiles(app, options);
     const row = card.querySelector<HTMLButtonElement>(`[data-home-app="${app}"]`)!;
-    row.addEventListener("click", () => showAppFiles({ app, row, page, options, say, close: dialog.close, busy: (on) => { importing = on; } }));
+    row.addEventListener("click", () => showAppFiles({ app, files, row, page, options, say, close: dialog.close, busy: (on) => { importing = on; } }));
   };
   apps.forEach(bindApp);
   void askApps(options.userId).then((now) => {
@@ -267,6 +288,7 @@ export function showHomeImport(options: HomeImportOptions): void {
 /** One app's files, over the window's first page at its size, so nothing jumps. */
 function showAppFiles(input: {
   app: TransferTarget;
+  files: AppFiles;
   row: HTMLElement;
   page: HTMLElement;
   options: HomeImportOptions;
@@ -291,6 +313,7 @@ function showAppFiles(input: {
   const back = list.querySelector<HTMLButtonElement>("[data-home-import-back]")!;
   back.focus({ preventScroll: true });
   back.addEventListener("click", () => {
+    input.files.changed = () => undefined;
     list.remove();
     page.dataset.page = "main";
     say("", null);
@@ -331,6 +354,7 @@ function showAppFiles(input: {
       page.dataset.busy = "false";
       side.textContent = "Import";
       buttons.forEach((button) => { button.disabled = false; });
+      draw();
     }
   };
 
@@ -356,44 +380,52 @@ function showAppFiles(input: {
     return item;
   };
 
-  const files = list.querySelector<HTMLElement>("[data-home-account-files]")!;
-  const load = () => {
-    // Each project's files, filled in as they arrive. Rows show in project order, so a late one never pushes a row down.
-    const assets: (CrossAppAsset[] | null | undefined)[] = options.projects.map((project) => freshAssets(options.userId, project.id));
-    const rows = document.createElement("ul");
-    const more = document.createElement("p");
-    more.setAttribute("role", "status");
-    let shown = 0;
-    files.replaceChildren();
-    const extend = () => {
-      while (shown < assets.length && assets[shown] !== undefined) {
-        const project = options.projects[shown]!;
-        rows.append(...(assets[shown] ?? []).filter((asset) => asset.app === app).map((asset) => rowOf(project, asset)));
-        shown += 1;
-      }
-      if (rows.childElementCount && !rows.isConnected) files.prepend(rows);
-      if (shown < assets.length) more.textContent = `Loading ${words} files…`;
-      else if (assets.includes(null)) {
-        more.remove();
-        const failed = document.createElement("div");
-        failed.className = "new-import__failed";
-        failed.innerHTML = `<span>${rows.childElementCount ? `Some ${words} files` : `Your ${words} files`} could not be loaded.</span><button type="button" class="new-import__button">Try again</button>`;
-        failed.querySelector("button")!.onclick = () => { load(); back.focus({ preventScroll: true }); };
-        files.append(failed);
-        return;
-      } else more.textContent = rows.childElementCount ? "" : `No ${words} documents in your shared projects.`;
-      if (more.textContent) files.append(more);
-      else more.remove();
-    };
-    extend();
-    // A few projects at a time: an account with 81 projects used to send 162 requests at once (#900).
-    const missing = options.projects.filter((_, index) => !assets[index]).map((project) => project.id);
-    void readProjectAssets(missing, (id) => readProjectCrossAppAssets(id).catch(() => null), (projectId, found) => {
-      assets[options.projects.findIndex((project) => project.id === projectId)] = found;
-      if (found) assetCache.set(`${options.userId}:${projectId}`, { at: Date.now(), rows: found });
-      if (list.isConnected) extend();
-      return list.isConnected;
-    });
+  const host = list.querySelector<HTMLElement>("[data-home-account-files]")!;
+  const { files } = input;
+  const byId = new Map(options.projects.map((project) => [project.id, project]));
+  let shown = "";
+  const draw = () => {
+    const rows = (files.rows ?? []).filter((asset) => byId.has(asset.projectId));
+    const now = JSON.stringify([rows, files.state === "failed", files.rows === null]);
+    // The same answer as before: the row in hand, and the focus on it, stay. While a file comes in the list waits.
+    if (now === shown || page.dataset.busy === "true") return;
+    shown = now;
+    const held = host.contains(document.activeElement);
+    const parts: HTMLElement[] = [];
+    if (rows.length) {
+      const all = document.createElement("ul");
+      all.append(...rows.map((asset) => rowOf(byId.get(asset.projectId)!, asset)));
+      parts.push(all);
+    }
+    if (files.state === "failed") {
+      const failed = document.createElement("div");
+      failed.className = "new-import__failed";
+      failed.setAttribute("role", "status");
+      failed.innerHTML = `<span>${rows.length ? `Plot couldn't get your newest ${words} files.` : `Plot couldn't get your ${words} files.`}</span><button type="button" class="new-import__button">Try again</button>`;
+      failed.querySelector("button")!.onclick = () => {
+        back.focus({ preventScroll: true });
+        files.ask();
+        draw();
+      };
+      parts.push(failed);
+    } else if (files.rows === null) {
+      const wait = document.createElement("div");
+      wait.setAttribute("role", "status");
+      wait.setAttribute("aria-label", `Loading ${words} files…`);
+      wait.innerHTML = [62, 44, 70, 52, 38].map((width) => `<div class="new-import__wait" aria-hidden="true"><i style="width:${width}%"></i></div>`).join("");
+      parts.push(wait);
+    } else if (!rows.length) {
+      const none = document.createElement("p");
+      none.textContent = `No ${words} documents in your shared projects.`;
+      parts.push(none);
+    }
+    const top = host.scrollTop;
+    host.replaceChildren(...parts);
+    host.scrollTop = top;
+    if (held) back.focus({ preventScroll: true });
   };
-  load();
+  files.changed = draw;
+  // Failed while the window's first page showed: the press asks again.
+  if (files.state === "failed") files.ask();
+  draw();
 }

@@ -1,6 +1,6 @@
 import { KEEPS_NOTHING_WHY, keepsNothing } from "../shell/keeps-nothing.ts";
 import { busyLabelHtml } from "../shell/busy-label.ts";
-import { importMicrosoftLabel } from "../shell/onedrive-modal.ts";
+import { importMicrosoftLabel } from "../shell/file-window.ts";
 import { FILE_ACCEPT } from "../shell/file-import.ts";
 import type { PlotDocument, Section } from "../document/model.ts";
 import { allSheets } from "../document/sheet.ts";

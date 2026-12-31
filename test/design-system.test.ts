@@ -14,6 +14,8 @@ import { describe, expect, it } from "vitest";
 const SRC = path.resolve(import.meta.dirname, "..", "src");
 const TOKENS = "styles/tokens.css";
 const SUITE_TOKENS = "vendor/survey-feel/suite-tokens.css";
+/** Copied byte for byte: at phone width its row of places slides with no bar under it. */
+const FILE_WINDOW = "vendor/survey-feel/fileBrowser.css";
 const SCROLL = "styles/scroll.css";
 
 function cssFiles(dir: string): string[] {
@@ -88,7 +90,7 @@ describe("design system guard", () => {
 
   it("styles scrollbars only in the scroll component", () => {
     const scrollbar = /scrollbar|\.scroll-(?:rail|rails|thumb)\b/i;
-    expect(report(hits((line) => scrollbar.test(line), (name) => name !== SCROLL && name !== TOKENS))).toEqual([]);
+    expect(report(hits((line) => scrollbar.test(line), (name) => name !== SCROLL && name !== TOKENS && name !== FILE_WINDOW))).toEqual([]);
   });
 
   it("keeps the scroll component on Rayon's measured numbers", () => {
