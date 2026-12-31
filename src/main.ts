@@ -2755,6 +2755,10 @@ function openHomeImport(storageOnly = false): void {
     microsoft: () => importFromMicrosoft("home", undefined, true),
     blank: () => openCreateDialog(undefined, undefined, null, projectId),
     files: (files) => importHomeFiles(files, projectId),
+    check: async (file) => {
+      if (OPENS_AS_IT_IS.test(file.name)) return;
+      await checkImportFile(file, readImportFile);
+    },
     surveyPdf: importHomeSurveyPdf,
     // Survey's "Kal Voe transfer link" field: the link's project and transfer open the review here.
     transfer: (link) => {
@@ -2828,6 +2832,9 @@ function importHomeFiles(files: readonly File[], projectId = landingView.project
     return null;
   });
 }
+
+/** Files that are not a plan: a job file, a saved copy, the jobs file. Each says itself what is wrong with it. */
+const OPENS_AS_IT_IS = /\.(kvjob|plt|json)$/i;
 
 /** Which Home file pick is newest (importHomeFile). */
 const homePick = newestPick();
