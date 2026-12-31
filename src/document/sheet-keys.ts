@@ -41,6 +41,9 @@ function drawnAs(letter: string, sheet: Sheet): string | null {
   return sheet.generated ? `${letter}|${sheet.generated.recipe}|${sheet.generated.key}` : null;
 }
 
+/** The key of a new Page Plot draws itself: what it shows, not its number, so many steps at once give the same key as each step by itself. */
+const drawnKey = (as: string): string => as.split("|").map(encodeURIComponent).join("|");
+
 type Host = { readonly sections: readonly { readonly letter: string; readonly sheets: readonly Sheet[] }[]; readonly pastSheetKeys?: readonly string[] };
 
 const withKey = (sheet: Sheet, key: string): Sheet => {
@@ -51,8 +54,9 @@ const withKey = (sheet: Sheet, key: string): Sheet => {
 
 /**
  * The Pages after a step, each by its own key: a Page Plot draws itself keeps the key it had when its number moves,
- * and a new Page under a number another Page went out by, one that is gone now too, takes a key of its own.
- * `pastSheetKeys` holds the keys of the gone ones: "B7", or "G2 G|wallLayout|wall:MDF" for one Plot drew, which takes it up again when it is back.
+ * a new one goes by what it shows, and a new Page under a number another Page went out by, one that is gone now too,
+ * takes a key of its own. `pastSheetKeys` holds the keys of the gone ones: "B7", or "G2 G|wallLayout|wall:MDF" for one
+ * Plot drew under its number, which takes it up again when it is back.
  */
 export function newKeysInStep<D extends Host>(before: D, after: D): D {
   if (after === before || after.sections === before.sections) return after;
@@ -69,11 +73,14 @@ export function newKeysInStep<D extends Host>(before: D, after: D): D {
   const past = [
     ...gone.filter((one) => !now.has(one.slice(one.indexOf(" ") + 1))),
     // One he took over by hand is still here, under the same number and key.
-    ...was.filter(([as, sheet]) => !now.has(as) && !others.some((one) => one.id === sheet.id && (one.suiteKey ?? one.id) === had.get(sheet.id))).map(([as, sheet]) => `${had.get(sheet.id)!} ${as}`),
+    ...was.filter(([as, sheet]) => !now.has(as) && !others.some((one) => one.id === sheet.id && (one.suiteKey ?? one.id) === had.get(sheet.id))).filter(([as, sheet]) => had.get(sheet.id) !== drawnKey(as)).map(([as, sheet]) => `${had.get(sheet.id)!} ${as}`),
   ];
+  const fresh = new Map([...now].flatMap(([as, sheet]) => (kept.has(sheet) ? [] : [[sheet, drawnKey(as)] as const])));
   const taken = new Set([...past.map((one) => one.split(" ")[0]!), ...kept.values(), ...others.flatMap((sheet) => sheet.suiteKey ?? [])]);
   const stamp = (sheet: Sheet): Sheet => {
     if (kept.has(sheet)) return withKey(sheet, kept.get(sheet)!);
+    const own = fresh.get(sheet);
+    if (own) return withKey(sheet, freeKey(own, taken));
     return sheet.suiteKey || !taken.has(sheet.id) ? sheet : withKey(sheet, freeKey(sheet.id, taken));
   };
   let changed = false;

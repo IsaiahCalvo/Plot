@@ -96,12 +96,25 @@ describe("a Page Plot draws itself", () => {
 
   it("keeps its key when one before it moves its number, and is known again when it comes back", () => {
     const more = newKeysInStep(first, set([drawn("G1", "wall:new"), drawn("G2", "wall:a"), drawn("G3", "wall:b")]) as typeof first);
-    expect(said(more)).toEqual({ "wall:new": "G1~2", "wall:a": "G1", "wall:b": "G2" });
+    expect(said(more)).toEqual({ "wall:new": "G|wallLayout|wall%3Anew", "wall:a": "G1", "wall:b": "G2" });
     const less = newKeysInStep(more, { ...more, sections: [{ letter: "G", sheets: [drawn("G1", "wall:b", { suiteKey: "G2" })] }] });
     expect(said(less)).toEqual({ "wall:b": "G2" });
     const again = newKeysInStep(less, { ...less, sections: [{ letter: "G", sheets: [drawn("G1", "wall:a"), drawn("G2", "wall:b", { suiteKey: "G2" }), drawn("G3", "wall:c")] }] });
-    expect(said(again)).toEqual({ "wall:a": "G1", "wall:b": "G2", "wall:c": "G3" });
-    expect(again.sections[0]!.sheets.filter((sheet) => sheet.suiteKey)).toEqual([]);
+    expect(said(again)).toEqual({ "wall:a": "G1", "wall:b": "G2", "wall:c": "G|wallLayout|wall%3Ac" });
+    // The gone one's key is kept only where it was its number: one that goes by what it shows has it again anyway.
+    expect([more, less, again].map((doc) => (doc as { pastSheetKeys?: string[] }).pastSheetKeys ?? [])).toEqual([[], ["G1 G|wallLayout|wall:a"], []]);
+  });
+
+  it("gets the same key whether the Pages came one by one or all at once", () => {
+    const steps = [["wall:c", "wall:a"], ["wall:c", "wall:x", "wall:a"], ["wall:d", "wall:c", "wall:a"]].map((names) => set(names.map((name, index) => drawn(`G${index + 1}`, name))));
+    const start = set([drawn("G1", "wall:a")]);
+    // Each step's Pages as Plot draws them: a Page that stays brings what it has.
+    const step = (before: typeof start, next: typeof start) => {
+      const own = new Map(before.sections[0]!.sheets.map((sheet) => [sheet.name, sheet.suiteKey]));
+      const sheets = next.sections[0]!.sheets.map((sheet) => (own.get(sheet.name) ? { ...sheet, suiteKey: own.get(sheet.name)! } : sheet));
+      return newKeysInStep(before, { ...before, sections: [{ letter: "G", sheets }] });
+    };
+    expect(steps.reduce(step, start)).toEqual(step(start, steps.at(-1)!));
   });
 
   it("is the same document when no Page changed its number, and keeps its key when he takes it over", () => {

@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import { applyAction, applyActionHoldingPages, settleDragPages, type PlotAction, type PlotDocument } from "../src/document/model.ts";
 import { deviceHome } from "../src/document/closet-homes.ts";
 import { allSheets } from "../src/document/sheet.ts";
+import { sheetKeys } from "../src/document/sheet-keys.ts";
 import { sampleSchool } from "../scripts/demo/make-site-jobs.ts";
 
 /**
@@ -83,6 +84,17 @@ describe("a quick edit on the plan, settled a moment later", () => {
     expect(late.issues).toEqual(full.issues);
     expect(plain(late)).toBe(plain(full));
     // 140 whole edits on the school: 40 s alone on the cloud box, past 60 s beside three other files on GitHub (PR 912).
+  }, 120_000);
+
+  it("a Page whose number moves with the late pages keeps the name a job file gave it (KAL-1055)", () => {
+    // A job from before Pages Plot draws went by what they show: each goes by its number.
+    const older: PlotDocument = { ...school, sections: school.sections.map((section) => ({ ...section, sheets: section.sheets.map(({ suiteKey: _key, ...sheet }) => sheet) })) } as PlotDocument;
+    const bom = (job: PlotDocument) => allSheets(job).find((sheet) => sheet.generated?.key === "schedule:bom:1")!;
+    let held = older;
+    for (let i = 0; i < 70; i += 1) held = applyActionHoldingPages({ document: held, action: { type: "dropDevice", sheetId, blockId: device.blockId, xIn: 3 + (i % 12), yIn: 3 + Math.floor(i / 12) }, now });
+    const late = settleDragPages(held, older);
+    expect(bom(late).id).not.toBe(bom(older).id);
+    expect(sheetKeys(allSheets(late)).get(bom(late).id)).toBe(bom(older).id);
   }, 120_000);
 
   it("cables moved nearer another closet land on its switch with the late pages, as in the full edit", () => {

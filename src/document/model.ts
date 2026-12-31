@@ -2788,7 +2788,9 @@ export function settleDragPages(edited: PlotDocument, from?: PlotDocument): Plot
   }
   // The issues follow the pages first and then take the new ones: taken first, against Sheet numbers the
   // pages had already left, a new cable page on G06 counted as "already in" the revision (#840).
-  return settled === edited ? edited : newRiserPagesInIssue((from ?? after).sections, issuesFollowPages(from ?? after, settled));
+  if (settled === edited) return edited;
+  // Each page keeps the name other apps know it by, as in a full edit: here is where its number moves.
+  return newKeysInStep(from ?? edited, newRiserPagesInIssue((from ?? after).sections, issuesFollowPages(from ?? after, settled)));
 }
 
 /**
