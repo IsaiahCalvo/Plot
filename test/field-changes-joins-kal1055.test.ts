@@ -299,3 +299,27 @@ it("says which Sheets the field put a new plan on in Survey", async () => {
   // Two names for one Sheet are one Sheet.
   expect((await read({ items: pkg.items, pages: [{ ...page, ownPlan: true }, { ...page, ownPlan: true }] })).notes).toHaveLength(1);
 });
+
+it("keeps a device out that was deleted here, and a found one as it was changed here after", async () => {
+  const { pkg, read } = await made("Out", ["--block", "block-c", "--at", "5,5", "--at", "7,5"]);
+  const items = [found(pkg, "f-1", "NEW-1", "Cameras"), { ...found(pkg, "f-2", "NEW-2", "Cameras"), location: "Hall", position: { x: 0.6, y: 0.5 } }];
+  await read({ items }, "--accept", "all");
+  const idOf = (suiteId: string) => doc("Out").devices.find((one: any) => one.suiteId === suiteId).id;
+
+  // The designer changes one after Plot took it: its first Tag, Location and spot are no news.
+  await ok("device", "set", "Out", idOf("f-2"), "--tag", "MINE", "--location", "Office");
+  await ok("device", "move", "Out", idOf("f-2"), "--to", "9,9");
+  expect((await read({ items })).suggestions).toEqual([]);
+  // A word the crew gave since then is.
+  expect((await read({ items: [items[0]!, { ...items[1]!, location: "Attic" }] })).suggestions.map((one: any) => one.words)).toEqual(['MINE\'s Location: "Office" to "Attic"']);
+
+  // Deleted here, the ones the field found and the ones Plot sent both stay out, and the note names them.
+  await ok("device", "delete", "Out", idOf("f-1"), "--gap");
+  const sent = pkg.items[0];
+  await ok("device", "delete", "Out", doc("Out").devices.find((one: any) => one.name === sent.tag).id, "--gap");
+  const listed = await read({ items: [...items, { ...sent, tag: "CREW", source: { app: "plot", nativeId: sent.source.nativeId }, takenSeen: {} }] });
+  expect(listed.suggestions).toEqual([]);
+  const notes = (listed.notes ?? listed.leftOut).join("\n");
+  expect(notes).toContain("You deleted NEW-1 here, so it stays out.");
+  expect(notes).toContain("is not in this job now");
+}, 120_000);

@@ -531,6 +531,8 @@ export function fieldSuggestions(
   const push = (s: Unnumbered) => out.push({ ...s, n: out.length + 1 } as FieldSuggestion);
   const sentAt = pkg.sourceApp === "survey" ? clean(pkg.exportedAt) : "";
   const usedWalkIds = new Set<string>();
+  const deletedHere = new Set(pkg.sourceApp === "survey" ? document.fieldGone : []);
+  const stayOut: string[] = [];
   const came: CameAgain[] = [];
   const foundKinds = new Map<number, string>();
   const deviceOf = new Map<string, Device>();
@@ -552,6 +554,13 @@ export function fieldSuggestions(
     const before = matches.length === 0 ? walkSent.get(suiteId) : undefined;
     const given = before && clean(item.tag) === (before.tag ?? "") ? before.tagHere : undefined;
     const newTag = given && !document.devices.some((one) => one.name.toLowerCase() === given.toLowerCase()) ? given : clean(item.tag);
+    if (matches.length === 0 && !item.back && (deletedHere.has(suiteId) || item.takenSeen)) {
+      // `takenSeen` is on every device Survey had from this job.
+      if (deletedHere.has(suiteId)) stayOut.push(nameOf(document, item));
+      else notes.push(`${nameOf(document, item)} is not in this job now, so its field changes are left out.`);
+      for (const id of item.mediaIds ?? []) if (!deviceOfMedia.has(clean(id))) deviceOfMedia.set(clean(id), null);
+      continue;
+    }
     if (matches.length === 0) {
       if (!where || !isFraction(item.position)) {
         // Survey says only what changed, so a device deleted here comes back with no spot and no Tag.
@@ -701,6 +710,8 @@ export function fieldSuggestions(
     });
   }
   notes.push(...noBlock);
+  if (stayOut.length) notes.push(stayOut.length > 3 ? `You deleted ${stayOut.length} Devices the field still has, so they stay out.`
+    : `You deleted ${stayOut.length === 1 ? stayOut[0] : `${stayOut.slice(0, -1).join(", ")} and ${stayOut.at(-1)}`} here, so ${stayOut.length === 1 ? "it stays" : "they stay"} out.`);
   const newPlans = pkg.sourceApp === "survey" ? sheets.filter((sheet) => (pkg.pages ?? []).some((page) => page.ownPlan === true && sheetOfPage(sheets, page, pkg.sourceApp) === sheet)) : [];
   if (newPlans.length) {
     const names = newPlans.map((sheet) => drawingNumber(sheet.id));
@@ -1139,17 +1150,26 @@ function takenFrom(item: InItem, at: string, keys: readonly (keyof FieldTaken)[]
  * designer changed it after, and a word put back is a change. Put back when nothing was taken, it is none.
  */
 function isNews(item: InItem, device: Device, key: keyof FieldTaken): boolean {
-  if (!item.takenSeen) return true;
+  if (!seenOf(item)) return true;
   const take = takenSince(item, device, key);
   if (!take) return !item.undone?.includes(key);
   if ("said" in take) return clean(key === "notes" ? evidenceNotes(item.notes) : item[key as "tag"]) !== take.said;
   return !isFraction(item.position) || Math.hypot(item.position.x - take.x, item.position.y - take.y) > 1e-5;
 }
 
+/**
+ * When each word was last taken here, as far as Survey knows. A device the field found comes whole, from Survey's own
+ * marker, until Survey reads a job with it: nothing taken from it has been seen there yet.
+ */
+function seenOf(item: InItem): NonNullable<InItem["takenSeen"]> | undefined {
+  return item.takenSeen ?? (item.source?.app === "survey" ? {} : undefined);
+}
+
 /** What was taken here of this word after the job the field's file was made on. */
 function takenSince(item: InItem, device: Device, key: keyof FieldTaken): FieldTaken[keyof FieldTaken] {
-  const take = item.takenSeen ? device.fieldTaken?.[key] : undefined;
-  return take && take.at !== item.takenSeen![key] ? take : undefined;
+  const seen = seenOf(item);
+  const take = seen ? device.fieldTaken?.[key] : undefined;
+  return take && take.at !== seen![key] ? take : undefined;
 }
 
 /**
@@ -1165,8 +1185,9 @@ function noteBefore(was: NonNullable<InItem["was"]>, said: string, now: string, 
 
 /** The field's words with what they were before it changed them: what was taken here since, else what Plot sent. */
 function evidenceSince(item: InItem, device: Device): InItem {
-  if (!item.takenSeen) return item;
+  if (!seenOf(item)) return item;
   const notes = takenSince(item, device, "notes");
+  if (!item.was && notes && "said" in notes && item.source?.app === "survey") item = { ...item, was: { notes: notes.said, answers: {} } };
   const { description, ...rest } = item;
   return {
     ...rest,
