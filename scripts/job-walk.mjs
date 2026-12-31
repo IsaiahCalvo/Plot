@@ -508,15 +508,15 @@ async function walkViewport(browser, viewport) {
 
   await openFile(page);
   const renameTo = `${nameA} Renamed`;
-  if ((await page.locator("#rename").count()) > 0) {
-    await page.locator("#rename").fill(renameTo);
-    await page.locator("#rename-save").click();
+  const nameField = '[data-rail-window-pop="project"] [data-pp-edit="project-name"]';
+  await clickFirst(page, '[data-menu-rename], [data-forward="[data-menu-rename]"]');
+  if ((await page.locator(nameField).count()) > 0) {
+    await page.locator(nameField).fill(renameTo);
+    await page.locator(nameField).press("Enter");
     await page.waitForTimeout(400);
-    // The name is on the title bar on a laptop and in the File drawer's own
-    // field on a phone, so read whichever of the two is on the screen.
     const shown =
       (await page.locator(".title-project").innerText().catch(() => "")) ||
-      (await page.locator("#rename").inputValue().catch(() => ""));
+      (await page.locator(nameField).inputValue().catch(() => ""));
     const renamed = shown || (await toastText(page));
     record({
       viewport: viewport.name,
@@ -535,6 +535,7 @@ async function walkViewport(browser, viewport) {
     });
     await shot(page, `broken-rename-missing-${viewport.name}`);
   }
+  await page.keyboard.press("Escape");
 
   await openFile(page);
   const saveClick = await clickFirst(page, "#save-plot");

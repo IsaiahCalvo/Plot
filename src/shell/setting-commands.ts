@@ -74,6 +74,8 @@ export function goToSetting(at: string): void {
     }
     const target = again.matches("input, select, textarea, button") ? again : again.querySelector<HTMLElement>("input, select, textarea, button");
     target?.focus({ preventScroll: false });
+    // The value comes picked, as when Tab reaches it: type to replace it.
+    if (target?.matches("input:not([type]), input[type=text]")) (target as HTMLInputElement).select?.();
     const row = again.closest<HTMLElement>(".pp-row, .pp-sect");
     row?.classList.add("is-found");
     window.setTimeout(() => row?.classList.remove("is-found"), 1600);

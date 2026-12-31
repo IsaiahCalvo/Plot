@@ -53,7 +53,7 @@ function sheetB1(document: ReturnType<typeof createProject>) {
 }
 
 function fileHtml(open = true): string {
-  return renderFileMenuHtml({ open, projectName: "Desk Job", renameName: "Desk Job", renameError: "", busy: false });
+  return renderFileMenuHtml({ open, projectName: "Desk Job", busy: false });
 }
 
 function leftSide(document = jobWithSheet()): string {
@@ -350,7 +350,7 @@ describe("the rail and the panels", () => {
   it("has no Home button in the rail, only the tab over it and the Menu's row", () => {
     resetChromeState();
     expect(leftSide()).not.toMatch(/class="rail-btn"[^>]*(data-return-home|aria-label="Home")/);
-    expect(renderFileMenuHtml({ open: false, projectName: "Job", renameName: "Job", renameError: "", busy: false })).toContain("data-return-home");
+    expect(renderFileMenuHtml({ open: false, projectName: "Job", busy: false })).toContain("data-return-home");
   });
 
   // Version 2's right rail held Layers, Notes and Schedules as tabs. Version 3
@@ -430,7 +430,7 @@ describe("the phone", () => {
     expect(html).toContain('data-forward="[data-add-sheet=&quot;B&quot;]"');
     expect(html).toContain('data-forward="[data-empty-create]"');
     expect(html).toContain('data-forward="[data-open-another]"');
-    expect(html).toContain("data-rename-slot");
+    expect(html).toContain('data-forward="[data-menu-rename]"');
   });
 
   // Audit D-1: a verb was live in one drawer and disabled in another. The
@@ -449,7 +449,7 @@ describe("the phone", () => {
 describe("File and the dialogs", () => {
   it("File is the Project verbs, with Issue left to the properties header", () => {
     const html = fileHtml();
-    expect(html).toContain('id="rename-form"');
+    expect(html).toContain("data-menu-rename");
     expect(html).toContain('id="save-plot"');
     expect(html).toContain('data-add-sheet="B"');
     expect(html).toContain("data-empty-create");

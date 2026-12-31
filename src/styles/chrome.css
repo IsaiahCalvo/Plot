@@ -1540,9 +1540,9 @@ button:disabled,
   padding: 0;
   border: 0;
   background: none;
+  /* Keys are words in a menu, so they take the menu's own font (SUITE-RULES "One font"). */
   color: var(--ink-faint);
-  font: var(--weight-medium) var(--text-sm) / var(--lh-sm) var(--font-mono);
-  letter-spacing: var(--tracking-mono);
+  font: var(--weight-regular) var(--text-sm) / var(--lh-sm) var(--font-ui);
   white-space: nowrap;
 }
 
@@ -1918,26 +1918,9 @@ label.dock-btn {
   font-size: var(--text-sm);
 }
 
-.file-popover .rename {
-  display: flex;
-  flex-direction: column;
-  gap: var(--sp-1);
-  padding-bottom: var(--sp-1);
-}
-
-.file-popover .rename .p-btn {
-  align-self: flex-end;
-  margin-right: var(--sp-2);
-}
-
 .field-error {
   color: var(--error);
   font-size: var(--text-sm);
-}
-
-/* The Rename field's line is always drawn, so a wrong name repaints only its words. */
-.menu-field .field-error:empty {
-  display: none;
 }
 
 /* --- tooltip -------------------------------------------------------------- */
@@ -4439,20 +4422,6 @@ html.tools-folded :is(.dock, .bottom-strip, .calibrate-card, .object-iso-chip, .
   color: var(--ink-muted);
   text-overflow: ellipsis;
   white-space: nowrap;
-}
-
-.phone-rename {
-  padding: var(--sp-1) var(--sp-2);
-}
-
-.phone-rename .rename {
-  display: flex;
-  flex-direction: column;
-  gap: var(--sp-1);
-}
-
-.phone-rename input {
-  height: 44px;
 }
 
 .app:has(> .desk-stack.is-phone) .schedule-dock {

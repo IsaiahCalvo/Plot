@@ -117,10 +117,10 @@ describe("G02's rack prints at Schneider's sizes", () => {
 });
 
 describe("the Project window", () => {
-  it("lays its sections out in two columns, with their bottom rules level", () => {
+  it("lays its sections out in two columns, with no hole beside a short one", () => {
     const css = readFileSync("src/styles/right-rail.css", "utf8");
-    expect(css).toMatch(/\.rw-body > \[data-project-window\] \{\s*display: contents;/);
-    expect(css).toMatch(/\.rw-window\.is-wide \.rw-body \{[^}]*align-items: stretch;/);
+    expect(css).toMatch(/\.rw-body > \[data-project-window\] \{\s*columns: 2 300px;/);
+    expect(css).toMatch(/\[data-project-window\] \.pp-sect \{\s*break-inside: avoid;/);
   });
 });
 

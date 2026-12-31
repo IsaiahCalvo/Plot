@@ -286,6 +286,7 @@ import { applyChromeState, bindAppFrame, closeOverlaidLeftPanel, closePhoneDrawe
 import { setRealSize } from "./shell/real-size.ts";
 import { chromeState, eraseRadiusIn, openLeftPanel, setChromeState, toggleDrawRepeat, type DrawRepeat } from "./shell/chrome-state.ts";
 import { openCommandLine } from "./shell/command-line.ts";
+import { goToSetting } from "./shell/setting-commands.ts";
 import { allCommands, commandById, exactShortName, registerCommand, registerFinder, runCommand } from "./shell/command-registry.ts";
 import { findItemCommands, hiddenDeviceWords } from "./shell/find-commands.ts";
 import { closetsOf } from "./document/links/types.ts";
@@ -493,7 +494,6 @@ type AppState = {
   jobsRoot: string;
   jobFolder: string;
   projectName: string;
-  renameName: string;
   openPath: string | null;
   document: PlotDocument | null;
   selectedSheetId: string | null;
@@ -513,7 +513,6 @@ type AppState = {
   statusGoSheet?: string | null;
   jobError: string;
   nameError: string;
-  renameError: string;
   busy: boolean;
   selectedDeviceId: string | null;
   pendingBlockId: string | null;
@@ -544,7 +543,6 @@ const state: AppState = {
   jobsRoot: "",
   jobFolder: "",
   projectName: "",
-  renameName: "",
   openPath: null,
   document: null,
   selectedSheetId: null,
@@ -560,7 +558,6 @@ const state: AppState = {
   statusKind: "ok",
   jobError: "",
   nameError: "",
-  renameError: "",
   busy: false,
   selectedDeviceId: null,
   pendingBlockId: null,
@@ -4405,6 +4402,7 @@ function bindHome(): void {
   document.querySelectorAll("[data-return-home]").forEach((button) => {
     button.addEventListener("click", () => void returnToHome());
   });
+  document.querySelector("[data-menu-rename]")?.addEventListener("click", () => goToSetting('[data-pp-edit="project-name"]'));
 }
 
 /**
@@ -6145,8 +6143,6 @@ function appHtml(): string {
     ? renderFileMenuHtml({
         open: state.chrome.file,
         projectName: state.document.project.name,
-        renameName: state.renameName,
-        renameError: state.renameError,
         busy: state.busy,
       })
     : "";
@@ -6444,7 +6440,6 @@ onSlotPatched("dialog-delete", bindDeleteDialog);
 function bind(): void {
   const jobFolder = document.querySelector("#job-folder");
   const projectName = document.querySelector("#project-name");
-  const rename = document.querySelector("#rename");
   if (jobFolder instanceof HTMLInputElement) {
     jobFolder.addEventListener("input", () => {
       state.jobFolder = jobFolder.value;
@@ -6483,12 +6478,6 @@ function bind(): void {
   document.querySelector<HTMLInputElement>("#project-site")?.addEventListener("input", (event) => {
     createExtras.site = (event.target as HTMLInputElement).value;
   });
-  if (rename instanceof HTMLInputElement) {
-    rename.addEventListener("input", () => {
-      state.renameName = rename.value;
-      state.renameError = "";
-    });
-  }
 
   document.querySelector("#create-form")?.addEventListener("submit", (event) => {
     event.preventDefault();
@@ -6525,10 +6514,6 @@ function bind(): void {
     if (event.target instanceof HTMLElement && event.target.dataset.openDialog !== undefined) {
       closeFileDialog();
     }
-  });
-  document.querySelector("#rename-form")?.addEventListener("submit", (event) => {
-    event.preventDefault();
-    void renameAndSave();
   });
   document.querySelector("#save-plot")?.addEventListener("click", (event) => {
     event.preventDefault();
@@ -7202,7 +7187,6 @@ async function writeStep(before: PlotDocument | null, okPrefix: string): Promise
     }
     state.openPath = saved.path;
     state.projectName = saved.document.project.name;
-    state.renameName = saved.document.project.name;
     // Done: the menu shuts, as a menu does after its command (the toast says the new name).
     closeChromeMenus();
     jobExcelEdits = saved.excelKept === true;
@@ -12528,17 +12512,11 @@ function bindGlobalKeys(): void {
     const menus = state.chrome;
     if (event.key === "Escape" && (menus.file || menus.sheets || menus.layers || menus.draw || menus.notes || menus.schedules || menus.more)) {
       event.preventDefault();
-      // Esc keeps the name, as the field's own error line says and as Esc
-      // cancels a rename in Windows; the focus goes back to Menu (WAI-ARIA
-      // menu button pattern), not to the page.
-      const inRename = event.target instanceof Element && event.target.closest(".file-popover") !== null;
-      if (menus.file && state.document) {
-        state.renameName = state.document.project.name;
-        state.renameError = "";
-      }
+      // The focus goes back to Menu (WAI-ARIA menu button pattern), not to the page.
+      const inMenu = event.target instanceof Element && event.target.closest(".file-popover") !== null;
       closeChromeMenus();
       render();
-      if (inRename) document.querySelector<HTMLElement>("[data-rail-file]")?.focus({ preventScroll: true });
+      if (inMenu) document.querySelector<HTMLElement>("[data-rail-file]")?.focus({ preventScroll: true });
       return;
     }
     if (event.key === "Escape" && (state.deletePromptId || state.deletePromptIds.length > 0)) {
@@ -12887,7 +12865,6 @@ async function createAndSave(): Promise<void> {
     state.deletePromptId = null;
     state.focus = "sheet";
     state.projectName = saved.document.project.name;
-    state.renameName = saved.document.project.name;
     writeSession();
     closeChromeMenus();
     createStash = null;
@@ -12924,25 +12901,16 @@ async function createAndSave(): Promise<void> {
   }
 }
 
-async function renameAndSave(name?: string): Promise<void> {
-  // Typed in the File menu: once renamed, the focus goes back to the menu's button.
-  const fromMenu = document.activeElement instanceof Element && document.activeElement.closest(".file-popover") !== null;
-  let renamedHere = false;
+async function renameAndSave(typed: string): Promise<void> {
   if (state.busy || !state.document || !state.openPath) {
     return;
   }
-  state.renameName = withoutPltExtension(name ?? readField("rename"));
-  state.renameError = "";
-  if (state.renameName.trim() === "") {
-    state.renameError = `A Project needs a name. Type one, or press Esc to keep "${state.document.project.name}".`;
-    render();
-    return;
-  }
+  const name = withoutPltExtension(typed);
   try {
-    validatePlotName(state.renameName, "Project name");
+    if (name.trim() === "") throw new Error("A Project needs a name");
+    validatePlotName(name, "Project name");
   } catch (error) {
-    // Said under the field, as a blank name is; a toast on top said it twice.
-    state.renameError = error instanceof Error ? error.message : "Plot can't use that Project name";
+    setStatus(error instanceof Error ? error.message : "Plot can't use that Project name", "error");
     render();
     return;
   }
@@ -12953,25 +12921,20 @@ async function renameAndSave(name?: string): Promise<void> {
     const next = withLastOpenSheet(
       applyTracked({
         document: state.document,
-        action: { type: "renameProject", name: state.renameName },
+        action: { type: "renameProject", name },
       }),
     );
     // The file takes the Project's name, with its Excel sidecar and backups.
     const stable = hostedPlot() && fileNameFromRelativePath(state.openPath) === `${next.project.id}.plt`;
     const saved = stable
       ? await guardedSave({ jobFolder: state.jobFolder, fileName: fileNameFromRelativePath(state.openPath), document: next, waitForCommit: true })
-      : await guardedRename({ path: state.openPath, name: state.renameName, document: next });
+      : await guardedRename({ path: state.openPath, name, document: next });
     if (!saved?.document) {
       return;
     }
     state.document = saved.document;
     state.openPath = saved.path;
     state.projectName = saved.document.project.name;
-    state.renameName = saved.document.project.name;
-    // Done: the menu shuts, as a menu does after its command (the toast says the new name),
-    // and the focus goes back to its button (WAI-ARIA menu button pattern).
-    closeChromeMenus();
-    renamedHere = true;
     jobExcelEdits = saved.excelKept === true;
     writeSession();
     const renamed = `Renamed to ${saved.document.project.name}`;
@@ -12982,7 +12945,6 @@ async function renameAndSave(name?: string): Promise<void> {
   } finally {
     state.busy = false;
     render();
-    if (fromMenu && renamedHere) document.querySelector<HTMLElement>("[data-rail-file]")?.focus({ preventScroll: true });
   }
 }
 
@@ -13041,7 +13003,6 @@ async function openJob(relativePath: string): Promise<void> {
   }
   state.jobError = "";
   state.nameError = "";
-  state.renameError = "";
   state.busy = true;
   render();
   if (!state.document) showJobOpening(relativePath);
@@ -13083,7 +13044,6 @@ async function openJob(relativePath: string): Promise<void> {
     void refreshJobExcelEdits();
     state.jobFolder = jobFolderFromRelativePath(opened.path);
     state.projectName = opened.document.project.name;
-    state.renameName = opened.document.project.name;
     const restored = state.selectedSheetId && !otherJob ? findSheet(opened.document, state.selectedSheetId) : undefined;
     const left = lastJobPage(opened.path);
     state.selectedSheetId = restored?.id ?? (left && findSheet(opened.document, left) ? left : sheetToOpen(opened.document));
@@ -13734,9 +13694,7 @@ function provideSlots(): void {
     icon: "file",
     words: "name project",
     run: () => {
-      state.chrome = { ...CHROME_CLOSED, file: true };
-      render();
-      document.querySelector<HTMLInputElement>("#rename")?.select();
+      goToSetting('[data-pp-edit="project-name"]');
     },
     enabled: () => Boolean(state.document),
   });

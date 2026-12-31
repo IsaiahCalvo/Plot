@@ -130,7 +130,7 @@ export function renderPhoneFileDrawerHtml(input: { document: PlotDocument; openF
         <button type="button" class="phone-row" data-microsoft-save aria-haspopup="dialog">${icon("oneDrive", 20)}<span class="phone-row-text"><b>${saveMicrosoftLabel}</b></span></button>
         ${row("Import job file (.kvjob)", "importIn", "[data-import-walk]", "Bring in pages and Blocks from Plot or Walkthru")}
         ${row("Import field changes", "fieldChanges", "[data-import-field-changes]", "Bring back edits from Survey")}
-        <div class="phone-rename" data-rename-slot></div>
+        ${row("Rename", "pencil", "[data-menu-rename]", "The job file takes the name too")}
         <button type="button" class="phone-row" data-show-pane="history">${icon("history", 20)}<span class="phone-row-text"><b>History</b><span>Every step, to go back or forward</span></span></button>
         <button type="button" class="phone-row" data-show-pane="markups">${icon("annotations", 20)}<span class="phone-row-text"><b>Annotations</b><span>Everything drawn on this Page</span></span></button>
         ${row("New / Import", "folderPlus", "[data-empty-create]", "Start a Document or Project, or bring in a file")}

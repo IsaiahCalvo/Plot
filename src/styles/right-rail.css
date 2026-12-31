@@ -99,6 +99,19 @@
   font: inherit;
 }
 
+/* A window says its name as every dialog does (home.css .home-dialog-title). */
+.rw-window > .rw-head {
+  min-height: 44px;
+  padding: 0 var(--sp-2) 0 var(--sp-3);
+}
+
+.rw-window > .rw-head h2 {
+  color: var(--ink);
+  font-size: 16px;
+  font-weight: 700;
+  letter-spacing: -0.015em;
+}
+
 .pp-more-body,
 .rw-body {
   min-height: 0;
@@ -176,18 +189,29 @@
   color: var(--ink-muted);
 }
 
-/* A window's sections lay out in two columns when it is wide enough. */
-.rw-window.is-wide .rw-body {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
-  /* Side by side, two sections share a height, so their bottom rules line up. */
-  align-items: stretch;
+/* The Project window's sections lay out in two columns when it is wide enough
+   (UI audit 22: one 600 px column). Columns, not a grid: a short section
+   leaves no hole beside a long one. They sit on the box inside the scroller,
+   whose own height would push them out sideways. */
+.rw-body > [data-project-window] {
+  columns: 2 300px;
+  column-gap: 0;
 }
 
-/* The Project window wraps its sections in one box; its sections are the
-   grid's columns, not that box (UI audit 22: one 600 px column). */
-.rw-body > [data-project-window] {
+[data-project-window] .pp-sect {
+  break-inside: avoid;
+}
+
+[data-project-window] [data-page-card="project"] {
   display: contents;
+}
+
+/* A note reads as a caption here too, as in the rail. */
+.rw-window .pp-note {
+  margin: 0;
+  color: var(--ink-muted);
+  font-size: var(--text-sm);
+  line-height: 1.35;
 }
 
 /* A window has room to wrap a long field name: "Extra for wa…" cut off the

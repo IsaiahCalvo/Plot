@@ -312,7 +312,7 @@ async function auditViewport(browser, viewport) {
   });
   for (const [control, selector] of [
     ["Save", "#save-plot"],
-    ["Rename", "#rename-save"],
+    ["Rename", phone ? '[data-forward="[data-menu-rename]"]' : "[data-menu-rename]"],
     ["Open another", "[data-open-another]"],
     ["Issue", "#print-set"],
   ]) {
@@ -343,11 +343,11 @@ async function auditViewport(browser, viewport) {
         }
         const toast = await page.locator(".toast").textContent().catch(() => "");
         if (control === "Rename") {
-          // Renaming to the name it already has keeps the same file, and the
-          // tab must stay the editor, not turn read-only.
+          // Rename opens Project settings with the name picked.
           await page.waitForTimeout(400);
-          const readOnly = await page.locator('[data-save-state="readonly"], .phone-chip-save:text-is("Read-only")').count();
-          return { ok: readOnly === 0, note: readOnly === 0 ? toast || "renamed" : "the tab turned read-only" };
+          const at = await page.evaluate(() => document.activeElement?.getAttribute("data-pp-edit") ?? "");
+          await page.keyboard.press("Escape");
+          return { ok: at === "project-name", note: at === "project-name" ? "the name is picked" : "the caret is not in the name" };
         }
         return { ok: true, note: toast || "clicked" };
       },

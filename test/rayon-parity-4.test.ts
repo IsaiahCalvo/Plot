@@ -31,7 +31,7 @@ describe("Rayon parity 4: the left panel's width drags at its edge", () => {
       sheet,
       busy: false,
       stencilHtml: renderStencilHtml({ document, pendingBlockId: null, selectedDeviceId: null }),
-      fileHtml: renderFileMenuHtml({ open: false, projectName: "Desk Job", renameName: "Desk Job", renameError: "", busy: false }),
+      fileHtml: renderFileMenuHtml({ open: false, projectName: "Desk Job", busy: false }),
       fileOpen: false,
       pendingMarkerNoteId: null,
       pendingMarkerPuff: false,
