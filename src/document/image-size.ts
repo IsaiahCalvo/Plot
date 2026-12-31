@@ -1,3 +1,29 @@
+/** The Orientation (1 to 8) in EXIF notes that start at `tiff`. 1 when they say nothing. */
+function exifTurn(view: DataView, tiff: number, end: number): number {
+  if (tiff + 8 > end) return 1;
+  const little = view.getUint8(tiff) === 0x49;
+  const table = tiff + view.getUint32(tiff + 4, little);
+  if (table + 2 > end) return 1;
+  const count = view.getUint16(table, little);
+  for (let i = 0, row = table + 2; i < count && row + 12 <= end; i += 1, row += 12) {
+    if (view.getUint16(row, little) !== 0x0112) continue;
+    const turn = view.getUint16(row + 8, little);
+    return turn >= 1 && turn <= 8 ? turn : 1;
+  }
+  return 1;
+}
+
+/** How a PNG is turned: the same note as a JPEG's, in its eXIf part. */
+export function pngTurn(bytes: Uint8Array): number {
+  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  for (let at = 8; at + 12 <= bytes.length; at += 12 + view.getUint32(at)) {
+    const type = view.getUint32(at + 4);
+    if (type === 0x65584966) return exifTurn(view, at + 8, Math.min(bytes.length, at + 8 + view.getUint32(at)));
+    if (type === 0x49454e44) return 1;
+  }
+  return 1;
+}
+
 /**
  * How a JPEG is turned (its EXIF Orientation, 1 to 8): a phone stores a
  * sideways photo as the sensor saw it and says here how to turn it. Browsers
@@ -13,16 +39,7 @@ export function jpegTurn(bytes: Uint8Array): number {
     const tiff = at + 10;
     const end = Math.min(bytes.length, at + 2 + size);
     if (marker === 0xe1 && tiff + 8 <= end && view.getUint32(at + 4) === 0x45786966) {
-      const little = bytes[tiff] === 0x49;
-      const table = tiff + view.getUint32(tiff + 4, little);
-      if (table + 2 > end) return 1;
-      const count = view.getUint16(table, little);
-      for (let i = 0, row = table + 2; i < count && row + 12 <= end; i += 1, row += 12) {
-        if (view.getUint16(row, little) !== 0x0112) continue;
-        const turn = view.getUint16(row + 8, little);
-        return turn >= 1 && turn <= 8 ? turn : 1;
-      }
-      return 1;
+      return exifTurn(view, tiff, end);
     }
     at += 2 + size;
   }
@@ -53,7 +70,10 @@ export function isCmykJpeg(bytes: Uint8Array): boolean {
 /** Width and height in pixels from a PNG or JPEG header, as the picture shows (a sideways phone photo upright). */
 export function imageSize(bytes: Uint8Array): { width: number; height: number } | null {
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
-  if (bytes.length > 24 && bytes[0] === 0x89 && bytes[1] === 0x50) return { width: view.getUint32(16), height: view.getUint32(20) };
+  if (bytes.length > 24 && bytes[0] === 0x89 && bytes[1] === 0x50) {
+    const [width, height] = [view.getUint32(16), view.getUint32(20)];
+    return pngTurn(bytes) >= 5 ? { width: height, height: width } : { width, height };
+  }
   if (bytes[0] === 0xff && bytes[1] === 0xd8) {
     let at = 2;
     while (at + 9 < bytes.length) {
