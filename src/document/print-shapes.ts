@@ -10,7 +10,7 @@ import { lineStartIn, linesTopIn, textRegular, textRowOf, textSideOf, textSizeOf
 import { HALO_COLOR } from "./halo.ts";
 import { PLAN_CASING_IN, planNeedsCasing } from "./underlay-display.ts";
 import { viewportBoxInches, type Sheet } from "./sheet.ts";
-import { n, pageToPdf, pdfEscape, pdfUnprintable, type PathPointIn, type PathSegmentIn, type PdfPageBuilder } from "./pdf-write.ts";
+import { n, pageToPdf, pdfEscape, type PathPointIn, type PathSegmentIn, type PdfPageBuilder } from "./pdf-write.ts";
 import { paintLiftedImage, paintLiftedText } from "./print-lifted-text.ts";
 import { arcSegments, cloudPrintPaths, shapePrintPaths, type PrintPath } from "./print-shape-geometry.ts";
 import { drawDimensions } from "./print-dimensions.ts";
@@ -28,6 +28,7 @@ import {
 import { shapeTurnDeg, type Shape } from "./shapes.ts";
 import { paperFontFor } from "./paper-fonts/index.ts";
 import { wordRules, wordsInk } from "./word-marks.ts";
+import { keepRightToLeft } from "./line-breaks.ts";
 import { letterLayoutOf } from "./letter-line.ts";
 import { CLOUD_DELTA_FILL, CLOUD_DELTA_STROKE_IN, cloudDelta } from "./cloud-delta.ts";
 import { drawWallScene } from "./print-walls.ts";
@@ -260,7 +261,7 @@ function paintTextBox(page: PdfPageBuilder, shape: Shape, o: Offset): void {
   const sizePt = textSizeOf(geom);
   const lineIn = (SHAPE_TEXT_LINE_IN * sizePt) / SHAPE_TEXT_PT;
   const regular = textRegular(geom);
-  const lines = wrapShapeText(geom.text, Math.max(0, geom.widthIn - SHAPE_TEXT_PAD_X_IN * 2), sizePt, regular);
+  const lines = keepRightToLeft(wrapShapeText(geom.text, Math.max(0, geom.widthIn - SHAPE_TEXT_PAD_X_IN * 2), sizePt, regular), geom.text);
   const see = shape.stroke.opacity !== undefined && shape.stroke.opacity < 1 ? shape.stroke.opacity : 0;
   const sizeIn = sizePt / 72;
   const baseline = (lineIn - sizeIn) / 2 + sizeIn * 0.8;
@@ -276,7 +277,7 @@ function paintTextBox(page: PdfPageBuilder, shape: Shape, o: Offset): void {
     }
     const wide = lineWidthIn(line, sizePt, regular);
     const left = x + lineStartIn(side, geom.widthIn, wide, SHAPE_TEXT_PAD_X_IN);
-    const pieces = tabPieces(line, sizePt, regular).filter((piece) => piece.text).map((piece) => ({ xIn: left + piece.atIn, yIn: top + baseline, text: piece.text, sizePt, font: regular ? ("F1" as const) : ("F2" as const), color: ink, ...(geom.italic && pdfUnprintable(line).length === 0 ? { paper: paperFontFor("arial", !regular, true) } : {}) }));
+    const pieces = tabPieces(line, sizePt, regular).filter((piece) => piece.text).map((piece) => ({ xIn: left + piece.atIn, yIn: top + baseline, text: piece.text, sizePt, font: regular ? ("F1" as const) : ("F2" as const), color: ink, ...(geom.italic ? { paper: paperFontFor("arial", !regular, true) } : {}) }));
     // The words take the outline's opacity, as the desk paints them (UI audit 21).
     if (see) page.save().fillAlpha(see).strokeAlpha(see);
     for (const words of pieces) {

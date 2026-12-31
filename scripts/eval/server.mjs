@@ -15,9 +15,9 @@ export function session(who = ANN, seconds = 3600) {
   };
 }
 
-/** `down`: no answer at all. `holding`: a file on its way up never lands, and `held` counts them. `broken`: every answer is a 500. `slow`: each answer waits that many ms. `role`: what Ann may do. `finished`: keys the server no longer takes. `taken`: job ids that a Project Ann can't see holds. `same`: another window's server, for two people on one job. */
+/** `down`: no answer at all. `holding`: a file on its way up never lands, and `held` counts them. `broken`: every answer is a 500. `filtered`: a company's web filter answers with a page of its own, under this status. `slow`: each answer waits that many ms. `role`: what Ann may do. `finished`: keys the server no longer takes. `taken`: job ids that a Project Ann can't see holds. `same`: another window's server, for two people on one job. */
 export async function standIn(context, same = null) {
-  const server = same ?? { down: false, holding: false, held: 0, broken: false, slow: 0, role: "owner", signedOut: false, finished: new Set(), taken: new Set(), jobs: [], files: {}, transfers: [], documents: [], walks: [], calls: [], opened: [] };
+  const server = same ?? { down: false, holding: false, held: 0, broken: false, filtered: 0, slow: 0, role: "owner", signedOut: false, finished: new Set(), taken: new Set(), jobs: [], files: {}, transfers: [], documents: [], walks: [], calls: [], opened: [] };
   // The other two apps, as a page that only notes what address it was opened with.
   await context.route(/^https:\/\/(survey|walkthru)\.kalvoe\.com/, (route) => {
     server.opened.push(route.request().url());
@@ -31,6 +31,7 @@ export async function standIn(context, same = null) {
     if (server.slow) await new Promise((done) => setTimeout(done, server.slow));
     if (server.down) return route.abort("connectionrefused").catch(() => {});
     if (server.broken) return say(500, { code: "XX000", message: "internal error: relation pg_toast_2619 does not exist" });
+    if (server.filtered) return route.fulfill({ status: server.filtered, headers: { ...OPEN, "content-type": "text/html; charset=utf-8" }, body: "<!DOCTYPE html><html><head><title>Blocked</title></head><body><h1>Access denied by your organization's web filter</h1></body></html>" });
     let body = {};
     try { body = request.postDataJSON() ?? {}; } catch { /* a file */ }
     server.calls.push(`${request.method()} ${url.pathname}${body.op ? ` ${body.op}` : ""}`);

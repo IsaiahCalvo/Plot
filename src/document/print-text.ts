@@ -1,3 +1,4 @@
+import { linePieces } from "./line-breaks.ts";
 import { calloutFollowing } from "./callout-bend.ts";
 import { BOLD, REGULAR } from "./paper-fonts/unicode/widths.ts";
 import type { CalloutGeom } from "./shapes.ts";
@@ -154,7 +155,7 @@ export function wrapShapeText(text: string, maxIn: number, sizePt = SHAPE_TEXT_P
   const lines: string[] = [];
   for (const paragraph of text.replaceAll("\r\n", "\n").split("\n")) {
     let line = "";
-    for (const word of paragraph.split(/(?<=[ \t])/)) {
+    for (const word of linePieces(paragraph)) {
       const candidate = line + word;
       if (!line || widthOf(candidate.trimEnd(), sizePt) <= maxIn) {
         line = candidate;

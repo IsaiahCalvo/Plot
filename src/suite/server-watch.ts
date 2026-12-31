@@ -5,11 +5,12 @@
  */
 import { canReachServer, createServerWatch, onServerBack as whenBack } from "../vendor/survey-feel/serverReachable.js";
 import { SURVEY_URL } from "./suite-config.ts";
+import { fetchPastFilter } from "./web-filter.ts";
 
 export const suiteUrl = (): string =>
   (import.meta as { env?: Record<string, string | undefined> }).env?.["VITE_SUITE_SUPABASE_URL"]?.trim() || SURVEY_URL;
 
-export const serverWatch = createServerWatch({ check: () => canReachServer(suiteUrl(), { timeoutMs: 5000 }) });
+export const serverWatch = createServerWatch({ check: () => canReachServer(suiteUrl(), { timeoutMs: 5000, fetchImpl: fetchPastFilter }) });
 
 /** Runs `fn` each time the server answers again. Returns the way to stop. */
 export const onServerBack = (fn: () => void): (() => void) => whenBack(fn, serverWatch);

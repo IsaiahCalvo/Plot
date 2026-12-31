@@ -1,3 +1,5 @@
+import { linePieces } from "./line-breaks.ts";
+
 /**
  * The Notes frame is set in "Times New Roman" on screen (src/styles/draw.css
  * `.notes-heading`, `.notes-number`, `.notes-text`). The PDF uses the standard
@@ -41,7 +43,7 @@ export function wrapTimes(text: string, maxIn: number, sizePt: number): string[]
   const out: string[] = [];
   for (const paragraph of text.replaceAll("\r\n", "\n").split("\n")) {
     let line = "";
-    for (const word of paragraph.split(/(?<= )/)) {
+    for (const word of linePieces(paragraph)) {
       if (!line || fits(line + word)) {
         line += word;
       } else {

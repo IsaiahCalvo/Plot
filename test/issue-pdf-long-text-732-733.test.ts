@@ -54,7 +54,8 @@ describe("a long Text mark from a walk (#732)", () => {
     const { job, sheet } = await walkWithNote(text);
     const pages = await pdfText(await renderIssuePdf(job));
     const page = pages.find((one) => one.includes(`Drawing Number ${drawingNumber(sheet.id)}`) && one.includes("Chain-1206"))!;
-    const printed = page.split("Chain-1206 made-up note").length - 1;
+    // A line may end after a hyphen, as on the desk: "Chain-" on one line, "1206" on the next.
+    const printed = page.replaceAll("- ", "-").split("Chain-1206 made-up note").length - 1;
     // Grok's PDF held 7 of the about 65 repeats.
     expect(printed).toBe(text.split("Chain-1206 made-up note").length - 1);
   }, 60_000);

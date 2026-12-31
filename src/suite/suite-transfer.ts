@@ -2,6 +2,7 @@ import { isUuid } from "../document/suite-link.ts";
 import { archivedSurveyDocuments, downloadSurveyPdf, suiteRpc, suiteSession, suiteTable } from "./suite-account.ts";
 import { failureWords } from "../vendor/survey-feel/failureWords.js";
 import { SURVEY_KEY, SURVEY_ORIGIN, SURVEY_URL, WALKTHRU_ORIGIN } from "./suite-config.ts";
+import { isFilterPage } from "./web-filter.ts";
 
 const MAX_BYTES = 150 * 1024 * 1024;
 
@@ -75,6 +76,8 @@ async function call(body: Record<string, unknown>) {
     },
     body: JSON.stringify(body),
   });
+  // A web filter's own page says nothing about his access.
+  if (isFilterPage(reply)) throw new Error(failureWords("Plot couldn't reach this transfer", new TypeError("Failed to fetch")));
   if (!reply.ok) throw new Error(transferTrouble(reply.status));
   return reply.json();
 }
@@ -94,7 +97,7 @@ export async function uploadSuiteTransfer(projectId: string | null, targetApp: T
   const uploaded = await fetch(link.uploadUrl, {
     method: "PUT", body: bytes, headers: { "Content-Type": "application/zip" }, redirect: "error",
   });
-  if (!uploaded.ok) throw new Error("The upload didn't finish. Try again.");
+  if (!uploaded.ok || isFilterPage(uploaded)) throw new Error("The upload didn't finish. Try again.");
   const committed = await call({ op: "commit", transferId: link.transferId, bytes: bytes.length });
   if (committed.ok !== true || committed.transferId !== link.transferId) throw new Error("The file didn't reach the other app. Try again.");
   return { projectId, transferId: link.transferId };
@@ -109,7 +112,7 @@ export async function downloadSuiteTransfer(transfer: SuiteTransfer): Promise<{ 
     throw new Error("Plot couldn't find a job package for this project.");
   }
   const reply = await fetch(link.downloadUrl, { redirect: "error", cache: "no-store" });
-  if (!reply.ok || !reply.body) throw new Error("The download didn't finish. Try again.");
+  if (!reply.ok || !reply.body || isFilterPage(reply)) throw new Error("The download didn't finish. Try again.");
   const reader = reply.body.getReader();
   const chunks: Uint8Array[] = [];
   let length = 0;

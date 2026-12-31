@@ -203,8 +203,8 @@ export async function online(bench, check) {
     const w = await start(null, { jobs: [theirs], documents: [{ id: "cccccccc-0000-4000-8000-000000000001", name: "Hill floor 1" }] });
     const { page, server } = w;
     await until(async () => page.evaluate(() => /Pro/.test(document.querySelector(".home-profile-who")?.innerText ?? "")), 80);
-    server[mode] = true;
-    const said = mode === "down" ? "no answer" : "errors";
+    server[mode] = mode === "filtered" ? 403 : true;
+    const said = { down: "no answer", broken: "errors", filtered: "a web filter's page" }[mode];
     await check("Signed in", `Every account window with ${said} from the server: plain words and a way on`, async () => {
       const wrong = [];
       const look = async (name, wait = 3500) => {
@@ -280,5 +280,28 @@ export async function online(bench, check) {
     return share(6, wrong.flat());
   });
 
-  await Promise.all([clocks(), desk(), takenRow(), slow(), broken("down"), broken("broken")]);
+  // The sign-in library takes any 4xx to a renewal as "this key is dead", and the sign-in is one for all three apps.
+  const filter = () => check("Signed in", "A company's web filter answers with its own page as the sign-in renews: he stays signed in, and his work loads once it lets go", async () => {
+    const wrong = await Promise.all([403, 404, 200].map(async (status) => {
+      const w = await bench.window();
+      const server = await standIn(w.context);
+      await w.home();
+      await server.signIn(w.page);
+      await w.page.evaluate(() => { const kept = JSON.parse(localStorage.getItem("kv_sb_auth")); kept.expires_at = Math.floor(Date.now() / 1000) - 60; localStorage.setItem("kv_sb_auth", JSON.stringify(kept)); });
+      server.filtered = status;
+      await w.page.reload();
+      await w.page.waitForSelector("html[data-booted]", { state: "attached" });
+      await sleep(8000);
+      const kept = await w.page.evaluate(() => Boolean(localStorage.getItem("kv_sb_auth")));
+      const words = await main(w.page);
+      server.filtered = 0;
+      await go(w.page, "projects");
+      const back = await until(async () => /Hill School/.test(await main(w.page)), 400);
+      await w.shut();
+      return [...(kept ? [] : [`${status}: signed out`]), ...(back ? [] : [`${status}: no projects once it let go`]), ...(/DOCTYPE|JSON|web filter/.test(words) ? [`${status}: raw words`] : [])];
+    }));
+    return share(6, wrong.flat());
+  });
+
+  await Promise.all([clocks(), filter(), desk(), takenRow(), slow(), broken("down"), broken("broken"), broken("filtered")]);
 }

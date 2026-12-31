@@ -5,7 +5,7 @@ PDF's own page fonts lack: accented Latin, Greek, Cyrillic, Vietnamese and
 the signs of running text. The desk sets words in Arial, so a Greek or Russian
 word prints as wide as it stands on screen and its lines break in the same places.
 
-Writes Sans.ttf.deflate and SansBold.ttf.deflate, the `Sans` line of
+Writes Sans, SansBold, SansItalic and SansBoldItalic (.ttf.deflate), the `Sans` line of
 coverage.ts, and widths.ts (also the widths of the accented letters and quotes
 the page fonts do print, and Hebrew's and Thai's from their own faces). Run: python3 scripts/sans-unicode-fonts.py
 """
@@ -51,7 +51,8 @@ def width_rows(font: TTFont, codes: list[int]) -> list[str]:
     return rows
 
 
-faces = {"Sans": TTFont(LIB / "LiberationSans-Regular.ttf", recalcTimestamp=False), "SansBold": TTFont(LIB / "LiberationSans-Bold.ttf", recalcTimestamp=False)}
+CUTS = {"Sans": "Regular", "SansBold": "Bold", "SansItalic": "Italic", "SansBoldItalic": "BoldItalic"}
+faces = {name: TTFont(LIB / f"LiberationSans-{cut}.ttf", recalcTimestamp=False) for name, cut in CUTS.items()}
 codes = sorted(c for c in set.intersection(*(set(f.getBestCmap()) for f in faces.values())) if wanted(c))
 # Two base-36 digits hold a width up to 1295. The few wider letters (the Roman numeral VIII) stay with Noto Sans.
 wide = {c for f in faces.values() for c in codes if f["hmtx"][f.getBestCmap()[c]][0] * 1000 / f["head"].unitsPerEm >= 1295}
