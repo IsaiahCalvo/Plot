@@ -27,6 +27,8 @@ export type AccountView = {
   /** For your picture at the rail's foot, the same as Home's: its colour comes from the id. */
   readonly userId?: string | null;
   readonly name?: string | null;
+  /** Two-step sign-in is on: a new password needs the code too (KAL-1086). */
+  readonly twoStep?: boolean;
   /** The open job is shared with this person as a Viewer. */
   readonly viewOnly?: boolean;
 };
