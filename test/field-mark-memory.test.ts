@@ -267,3 +267,22 @@ describe("ink the eraser cut in pieces is one mark (KAL-1055)", async () => {
     expect(kinds(undone, from(undone, whole))).toEqual([]);
   });
 });
+
+describe("a red line the field changed in one way and the designer in another (KAL-1055)", async () => {
+  const start = (await landed(createProject({ name: "Both" }), await walkOf({ nodes: [{ id: "c1", tag: "C1", x: 0.2, y: 0.3 }] }))).document;
+  const taken = take(start, from(start, [line]));
+  const id = page(taken).shapes[0]!.id;
+  const blue = applyAction({ document: taken, action: { type: "setShapeStroke", sheetId: page(taken).id, shapeId: id, stroke: { color: "#0000ff" } } });
+  const moved = { ...line, id, points: [{ x: 0.4, y: 0.3 }, { x: 0.45, y: 0.4 }], print: "moved", takenSeen: "" };
+  const at = (document: PlotDocument) => { const [shape] = page(document).shapes; const geom = shape!.geom as { a: { xIn: number } }; return [shape!.stroke.color, geom.a.xIn > (page(taken).shapes[0]!.geom as { a: { xIn: number } }).a.xIn + 0.5]; };
+
+  it("moves and keeps the designer's color, and the job file still says it was changed here", () => {
+    const after = take(blue, from(blue, [{ ...moved, changedParts: ["spot"] }], { exportedAt: "2026-12-31T00:00:00Z" }));
+    expect(at(after)).toEqual(["#0000ff", true]);
+    expect(markChangedHere(page(after), page(after).shapes[0]!)).toBe(true);
+  });
+
+  it("takes the whole mark from a Survey that doesn't say which part changed", () => {
+    expect(at(take(blue, from(blue, [moved])))).toEqual(["#ff0000", true]);
+  });
+});

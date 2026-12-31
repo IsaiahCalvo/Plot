@@ -59,6 +59,8 @@ export type LookedMarkup = Omit<KvjobMarkup, "shape"> & {
   readonly untouched?: boolean;
   /** How it looks in Survey, in a few letters, when the field changed it. */
   readonly print?: string;
+  /** Which of "spot", "look" and "words" the field changed since the job came there. A file from an older Survey doesn't say. */
+  readonly changedParts?: readonly string[];
   /** The field changed how it looks, told, and put it back, all since the last job came to it. */
   readonly undone?: boolean;
   /** When a look of it was last taken here, as far as that job knew. A file from an older Survey doesn't say. */
