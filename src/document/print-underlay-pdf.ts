@@ -425,8 +425,9 @@ function sharedPageEmbedder(out: PDFDocument): (source: PdfUnderlaySource) => Pr
 }
 
 const sameBytes = (a: Uint8Array, b: Uint8Array): boolean => a.length === b.length && a.every((byte, i) => byte === b[i]);
-/** What makes two pictures draw the same. Interpolate is a hint (EDC's page sets it, Plot's copy does not), so it is left out. */
-const PICTURE_KEYS = ["Width", "Height", "ColorSpace", "BitsPerComponent", "Filter", "DecodeParms", "Decode", "SMask", "Mask", "ImageMask", "Intent"];
+/** What makes two pictures draw the same. Interpolate is a hint (EDC's page sets it, Plot's copy does not), so it is left out. OC is the layer
+ * a picture sits on: the same picture on a hidden layer must not stand in for the one that shows, or the other way round. */
+const PICTURE_KEYS = ["Width", "Height", "ColorSpace", "BitsPerComponent", "Filter", "DecodeParms", "Decode", "SMask", "Mask", "ImageMask", "Intent", "OC"];
 
 /**
  * One copy of each picture in the set. A photo placed beside the plan is often on the plan's own page too, clipped
