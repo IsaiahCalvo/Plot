@@ -225,6 +225,7 @@ import { focusDeskForKeys } from "../shell/tab-start.ts";
 import { objectIsolateChipHtml } from "./object-isolate-ui.ts";
 import { deskDocument, deskSheet, objectViewOn } from "./object-view.ts";
 import { pageLookStyle } from "./page-look.ts";
+import { pressesButton } from "../shell/own-keys.ts";
 
 export type DeskCamera = {
   zoom: number;
@@ -3613,6 +3614,7 @@ export function bindDesk(input: {
       }
       return;
     }
+    if (pressesButton(event)) return;
     if (event.key === "Enter" && !isTextEntryTarget(event.target) && isDrawTool(input.tool ?? "select") && trackingActive()) {
       // Enter ends TRACKING (the Distance field's Enter does the work), never the draw.
       event.preventDefault();

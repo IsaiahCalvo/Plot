@@ -296,7 +296,14 @@ describe("KAL-1016: views, the Highlighter and the first press", () => {
   it("Escape in Add Page hands the keys back to its button", async () => {
     const page = await open();
     const plus = page.locator('button[aria-label="Add Page"]').first();
-    await plus.focus();
+    // Reached with real Tab presses, as he does it: the plan's late paint leaves such a button its keys,
+    // and takes them back from one that code put them on (patchPaint in main.ts).
+    await expect.poll(async () => {
+      await plus.focus();
+      await page.keyboard.press("Shift+Tab");
+      await page.keyboard.press("Tab");
+      return plus.evaluate((node) => node.matches(":focus-visible"));
+    }).toBe(true);
     await page.keyboard.press("Enter");
     await page.locator("[data-add-sheet-card]").waitFor();
     await page.keyboard.press("Escape");

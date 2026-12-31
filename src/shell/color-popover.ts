@@ -79,7 +79,7 @@ function remember(hex: string): void {
   }
 }
 
-let open: { root: HTMLElement; close: () => void } | null = null;
+let open: { root: HTMLElement; button: () => HTMLElement; close: (keep?: boolean) => void } | null = null;
 
 export function closeColorPopover(): void {
   open?.close();
@@ -145,7 +145,11 @@ function hangOf(anchor: HTMLElement) {
 }
 
 export function openColorPopover(pick: ColorPick): void {
+  // A second press on its own button shuts it, as every other menu's does.
+  const pressed = globalThis.event?.type === "click" && globalThis.event.target instanceof Node ? globalThis.event.target : null;
+  const again = pressed !== null && open !== null && open.button().contains(pressed);
   closeColorPopover();
+  if (again) return;
   pickerLoaded ??= import("../../vendor/vanilla-colorful/hex-color-picker.js").catch((error: unknown) => {
     pickerLoaded = null;
     throw error;
@@ -202,6 +206,11 @@ export function openColorPopover(pick: ColorPick): void {
     anchor = next;
     stop();
     stop = floatBeside(root, anchor, hangOf(anchor));
+  };
+
+  const button = (): HTMLElement => {
+    reanchor();
+    return anchor;
   };
 
   const commit = (hex: string, opacity: number, from?: Element): boolean => {
@@ -329,17 +338,9 @@ export function openColorPopover(pick: ColorPick): void {
   });
   pctField?.addEventListener("change", () => typedPct());
 
-  const onKey = (event: KeyboardEvent): void => {
-    if (event.key === "Escape") {
-      event.stopPropagation();
-      close(false);
-      anchor.focus();
-    }
-  };
   const onDown = (event: PointerEvent): void => {
-    if (!root.contains(event.target as Node) && !anchor.contains(event.target as Node)) close();
+    if (!root.contains(event.target as Node) && !button().contains(event.target as Node)) close();
   };
-  document.addEventListener("keydown", onKey, true);
   document.addEventListener("pointerdown", onDown, true);
 
   /** `keep`: a color half typed is taken, as a click on the page does it. Escape drops it. */
@@ -351,17 +352,29 @@ export function openColorPopover(pick: ColorPick): void {
     release();
     stop();
     window.removeEventListener("pointerup", release);
-    document.removeEventListener("keydown", onKey, true);
     document.removeEventListener("pointerdown", onDown, true);
     root.remove();
     open = null;
   }
-  open = { root, close: () => close() };
+  open = { root, button, close };
   (root.querySelector<HTMLElement>('.sw[aria-checked="true"], .cp-none[aria-pressed="true"]') ?? root.querySelector<HTMLElement>(".sw"))?.focus();
 }
 
+/** Escape drops a color half typed, and the button has the keys again. */
+function onKey(event: KeyboardEvent): void {
+  if (event.key !== "Escape" || !open) return;
+  event.preventDefault();
+  event.stopImmediatePropagation();
+  const button = open.button();
+  open.close(false);
+  button.focus();
+}
+
+// On the window, from the start: an armed tool must not hear this Escape first (line-card.ts).
+if (typeof window !== "undefined") window.addEventListener("keydown", onKey, true);
+
 watchLightMenu({
   isOpen: () => open !== null,
-  holds: (target) => Boolean(open?.root.contains(target)),
+  holds: (target) => Boolean(open && (open.root.contains(target) || open.button().contains(target))),
   close: () => open?.close(),
 });

@@ -277,7 +277,7 @@ import { closeTab, forgetTab, noteOpenJob, openTabs, pathsToClose, renameTab, re
 import { toggleFullScreen } from "./shell/full-screen.ts";
 import { startMeasure } from "./sheet/dimension-run.ts";
 import { aroundTabPaint, bindTabStrip } from "./shell/app-tab-strip.ts";
-import { inCard } from "./shell/own-keys.ts";
+import { inCard, pressesButton } from "./shell/own-keys.ts";
 import { keepPanelFocus, burstAction, burstQuiet, panelAction } from "./shell/selection-panel.ts";
 import { closetStepsOwed, setClosetStepsLate } from "./shell/page-rail.ts";
 import "./shell/map-dialog.ts";
@@ -12789,12 +12789,13 @@ function bindGlobalKeys(): void {
         return;
       }
     }
-    if (event.key === "Enter" && isDrawTool(state.tool) && enterTracking()) {
+    const itsButton = pressesButton(event);
+    if (event.key === "Enter" && !itsButton && isDrawTool(state.tool) && enterTracking()) {
       // Enter ends TRACKING, never the draw.
       event.preventDefault();
       return;
     }
-    if (event.key === "Enter" && isDrawTool(state.tool)) {
+    if (event.key === "Enter" && !itsButton && isDrawTool(state.tool)) {
       event.preventDefault();
       const commit = finishDraw();
       if (commit) {

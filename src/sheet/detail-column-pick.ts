@@ -7,6 +7,7 @@ import { pickDevices } from "../shell/show-on.ts";
 import { sheetHost } from "./sheet-manage.ts";
 import { paperPressOn, startAreaSelect, toolPress } from "./area-select.ts";
 import { writeSheetCss } from "./write-sheet-css.ts";
+import { pressesButton } from "../shell/own-keys.ts";
 
 /**
  * A Typical's detail on an L, O or T Sheet is one shape, as a Visio shape is:
@@ -154,7 +155,7 @@ export function bindDetailPick(): void {
     if (!picked.includes(id ?? "")) pickDetail(id);
   }, true);
   window.addEventListener("keydown", (event) => {
-    if (picked.length === 0 || isTextEntryTarget(event.target) || event.ctrlKey || event.metaKey || event.altKey) return;
+    if (picked.length === 0 || isTextEntryTarget(event.target) || pressesButton(event) || event.ctrlKey || event.metaKey || event.altKey) return;
     if (!picked.some((id) => document.querySelector(`[data-desk] ${HIT}[data-open-typical="${CSS.escape(id)}"]`))) {
       pickDetail(null);
       return;

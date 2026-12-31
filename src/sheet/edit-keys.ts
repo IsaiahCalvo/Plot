@@ -20,6 +20,7 @@ import { installPlacePicture } from "./picture-ui.ts";
 import { installImportSvg } from "./svg-import-ui.ts";
 import { selectOptionEnter, selectOptionEscape, selectOptionKey } from "./select-options.ts";
 import { currentArgs, editSession, endEdit, endsRepeatingCopy, flipMode, modeOf, setArg, setMode } from "./edit-state.ts";
+import { pressesButton } from "../shell/own-keys.ts";
 
 /**
  * The keyboard and the command-bar clicks for an edit command. Installed once
@@ -59,7 +60,7 @@ function focusPill(key: ArgKey | null, append?: string): boolean {
 
 function onKey(event: KeyboardEvent): void {
   const s = editSession();
-  if (!s || event.ctrlKey || event.metaKey || event.altKey) return;
+  if (!s || event.ctrlKey || event.metaKey || event.altKey || pressesButton(event)) return;
   const inPill = event.target instanceof HTMLInputElement && event.target.dataset.editArg !== undefined;
   if (!inPill && isTextEntryTarget(event.target)) return;
   // "Select objects": F, WP, CP, ALL typed, then Enter or Space; Esc leaves a fence or the letters.

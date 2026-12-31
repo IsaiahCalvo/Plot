@@ -209,7 +209,6 @@ export function closeStyleCard(focus = false): void {
   card = null;
   stop();
   root.remove();
-  document.removeEventListener("keydown", onKey, true);
   document.removeEventListener("pointerdown", onDown, true);
   const button = buttonFor(kind);
   button?.classList.remove("is-open");
@@ -218,11 +217,14 @@ export function closeStyleCard(focus = false): void {
 }
 
 function onKey(event: KeyboardEvent): void {
-  if (event.key !== "Escape") return;
+  if (event.key !== "Escape" || !card) return;
   event.preventDefault();
   event.stopImmediatePropagation();
   closeStyleCard(true);
 }
+
+// On the window, from the start: an armed tool must not hear this Escape first (line-card.ts).
+if (typeof window !== "undefined") window.addEventListener("keydown", onKey, true);
 
 function onDown(event: PointerEvent): void {
   if (!card || !(event.target instanceof Node) || card.root.contains(event.target) || buttonFor(card.kind)?.contains(event.target)) return;
@@ -261,7 +263,6 @@ export function toggleStyleCard(kind: Kind, facts: CardFacts, refuse: (why: stri
           : fillPick ? applyStyleEdit(root, { fill: fillPick === "none" ? { kind: "none" } : { color: fillPick } }, true) : undefined;
     if (typeof refused === "string") refuse(refused);
   });
-  document.addEventListener("keydown", onKey, true);
   document.addEventListener("pointerdown", onDown, true);
 }
 

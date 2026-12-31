@@ -61,14 +61,16 @@ function inkOf(segments: readonly [{ xIn: number; yIn: number }, { xIn: number; 
   return segments.reduce((sum, [a, b]) => sum + Math.max(Math.hypot(a.xIn - b.xIn, a.yIn - b.yIn), 0.04), 0);
 }
 
-let open: { root: HTMLElement; close: () => void } | null = null;
+let open: { root: HTMLElement; anchor: HTMLElement; close: () => void } | null = null;
 
 export function closeFillTypeMenu(): void {
   open?.close();
 }
 
 export function openFillTypeMenu(anchor: HTMLElement, now: string, onPick: (value: string) => void): void {
+  const again = open?.anchor === anchor;
   closeFillTypeMenu();
+  if (again) return;
   const root = document.createElement("div");
   root.className = "fs-pop fs-type-menu";
   root.setAttribute("role", "listbox");
@@ -98,33 +100,36 @@ export function openFillTypeMenu(anchor: HTMLElement, now: string, onPick: (valu
       next?.focus();
     }
   });
-  const onKey = (event: KeyboardEvent): void => {
-    if (event.key === "Escape") {
-      event.stopPropagation();
-      close();
-      anchor.focus();
-    }
-  };
   const onDown = (event: PointerEvent): void => {
     if (!root.contains(event.target as Node) && !anchor.contains(event.target as Node)) close();
   };
-  document.addEventListener("keydown", onKey, true);
   document.addEventListener("pointerdown", onDown, true);
   const stop = floatBeside(root, anchor, { placement: "bottom-start", gap: 4, fitHeight: true, minHeight: 160 });
   function close(): void {
     if (!open || open.root !== root) return;
     stop();
-    document.removeEventListener("keydown", onKey, true);
     document.removeEventListener("pointerdown", onDown, true);
     root.remove();
     open = null;
   }
-  open = { root, close };
+  open = { root, anchor, close };
   (options.find((o) => o.getAttribute("aria-selected") === "true") ?? options[0])?.focus();
 }
 
+function onKey(event: KeyboardEvent): void {
+  if (event.key !== "Escape" || !open) return;
+  event.preventDefault();
+  event.stopImmediatePropagation();
+  const { anchor } = open;
+  open.close();
+  anchor.focus();
+}
+
+// On the window, from the start: an armed tool must not hear this Escape first (line-card.ts).
+if (typeof window !== "undefined") window.addEventListener("keydown", onKey, true);
+
 watchLightMenu({
   isOpen: () => open !== null,
-  holds: (target) => Boolean(open?.root.contains(target)),
+  holds: (target) => Boolean(open?.root.contains(target) || open?.anchor.contains(target)),
   close: () => open?.close(),
 });
