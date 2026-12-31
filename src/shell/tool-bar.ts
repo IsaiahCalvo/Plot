@@ -36,7 +36,8 @@ type Entry =
   | { kind: "verb"; label: string; icon: IconName; key?: string; attrs: string }
   | { kind: "file"; label: string; icon: IconName };
 
-type Group = { id: FlyoutName; title: string; faces: readonly Entry[]; menu: readonly Entry[] };
+/** `lines`: the rows of the menu that start another kind of job, each with a thin line over it (SUITE-RULES, Long menus). */
+type Group = { id: FlyoutName; title: string; faces: readonly Entry[]; menu: readonly Entry[]; lines?: readonly number[] };
 
 const t = (tool: DeskTool): Entry => ({ kind: "tool", tool });
 const floorPlan: Entry = { kind: "file", label: "Import plan or data", icon: "importIn" };
@@ -54,15 +55,15 @@ export const DOCK_GROUPS: readonly Group[] = [
   // Survey's five groups in its order (KAL-1001), each tool in one group only. A closed
   // group shows its lead: Pen, Rectangle, Text, Dimension, the plan.
   { id: "g-draw", title: "Draw", faces: [t("pen"), t("highlighter"), t("erase")], menu: [t("pen"), t("highlighter"), t("erase")] },
-  { id: "g-shapes", title: "Shapes", faces: [t("rectangle"), t("circle"), t("line"), t("arrow")], menu: [t("rectangle"), t("circle"), t("polygon"), t("cloud"), t("polyline"), t("line"), t("arrow"), t("arc"), t("spline"), t("ttr"), t("ttt"), t("hatch")] },
+  { id: "g-shapes", title: "Shapes", faces: [t("rectangle"), t("circle"), t("line"), t("arrow")], menu: [t("rectangle"), t("circle"), t("polygon"), t("cloud"), t("polyline"), t("line"), t("arrow"), t("arc"), t("spline"), t("ttr"), t("ttt"), t("hatch")], lines: [7, 11] },
   { id: "g-text", title: "Text", faces: [t("text"), t("callout")], menu: [t("text"), t("callout")] },
   // Dimension prints on the drawing and Measure does not, so both stay.
   { id: "g-measure", title: "Measure", faces: [t("dimension"), t("measure"), calibrate], menu: [t("dimension"), t("measure"), calibrate] },
-  { id: "g-insert", title: "Insert", faces: [t("stamp"), t("sticky"), picture, t("hyperlink")], menu: [t("stamp"), t("sticky"), picture, t("hyperlink"), floorPlan, mapBackground, importSvg, t("cropplan"), block, notesFrame, marker, t("view")] },
+  { id: "g-insert", title: "Insert", faces: [t("stamp"), t("sticky"), picture, t("hyperlink")], menu: [t("stamp"), t("sticky"), picture, t("hyperlink"), floorPlan, mapBackground, importSvg, t("cropplan"), block, notesFrame, marker, t("view")], lines: [4, 8] },
   // Plot's own: what a plan is drawn with, then the edits.
-  { id: "g-elements", title: "Elements", faces: [t("wall"), t("opening"), t("zone"), t("divider")], menu: [t("wall"), t("opening"), t("zone"), t("divider"), t("pathway"), t("matchline")] },
-  { id: "g-modify", title: "Modify", faces: [t("move"), t("copy"), t("rotate"), t("mirror")], menu: [t("move"), t("copy"), t("stretch"), t("rotate"), t("scale"), t("mirror"), t("array"), t("polar"), t("patharray"), t("align"), t("offset")] },
-  { id: "g-edit", title: "Edit", faces: [t("trim"), t("fillet"), group, ungroup], menu: [t("trim"), t("extend"), t("lengthen"), t("fillet"), t("chamfer"), t("join"), t("explode"), t("break"), t("divide"), t("matchprop"), group, ungroup] },
+  { id: "g-elements", title: "Elements", faces: [t("wall"), t("opening"), t("zone"), t("divider")], menu: [t("wall"), t("opening"), t("zone"), t("divider"), t("pathway"), t("matchline")], lines: [4] },
+  { id: "g-modify", title: "Modify", faces: [t("move"), t("copy"), t("rotate"), t("mirror")], menu: [t("move"), t("copy"), t("stretch"), t("rotate"), t("scale"), t("mirror"), t("array"), t("polar"), t("patharray"), t("align"), t("offset")], lines: [6, 9] },
+  { id: "g-edit", title: "Edit", faces: [t("trim"), t("fillet"), group, ungroup], menu: [t("trim"), t("extend"), t("lengthen"), t("fillet"), t("chamfer"), t("join"), t("explode"), t("break"), t("divide"), t("matchprop"), group, ungroup], lines: [5, 9] },
 ];
 
 function faceHtml(entry: Entry, armed: DeskTool): string {
@@ -106,7 +107,7 @@ function groupHtml(group: Group, armed: DeskTool): string {
           <button type="button" class="dock-caret ${on ? "is-on" : ""}" data-flyout="${group.id}" aria-expanded="${open}" aria-haspopup="menu" ${tipAttrs(`More ${group.title} tools`)}><span class="dock-name">${group.title}</span>${icon("caret", 12)}</button>
           <div class="popover flyout dock-menu" role="menu" aria-label="${group.title}" ${open ? "" : "hidden"}>
             <p class="menu-group">${group.title}</p>
-            ${group.menu.map((entry) => menuRowHtml(entry, armed)).join("")}
+            ${group.menu.map((entry, at) => `${group.lines?.includes(at) ? '<div class="menu-rule" role="separator"></div>' : ""}${menuRowHtml(entry, armed)}`).join("")}
           </div>
         </span>
       </div>`;

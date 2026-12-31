@@ -148,7 +148,7 @@ export function wallToolBody(tool: string): string | null {
     return ppKit.section("next", "Next opening", rows);
   }
   if (tool === "zone") {
-    return ppKit.section("next", "Location", `<p class="pp-empty">Click inside a room closed by Plot walls. Plot finds its outline at the wall faces and shows its area. Rooms drawn only on a PDF plan have no Plot walls: click once, then click each corner of the room. Enter closes it.</p>`);
+    return ppKit.section("next", "Location", `<p class="pp-note">Click inside a room with Plot walls, and Plot outlines it and shows its area. On a PDF plan, click each corner of the room, then press Enter.</p>`);
   }
   return null;
 }
