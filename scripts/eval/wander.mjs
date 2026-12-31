@@ -175,8 +175,20 @@ export async function wander(bench, check) {
     await check("Any order", `The window stays whole (seed ${seed})`, async () => {
       const w = await bench.window({ light: seed % 2 === 0, ...(seed % 3 === 0 ? { width: 1100, height: 720 } : {}) });
       const { page } = w;
-      const called = seed % 2 ? "Sample Two-Story School" : "Sample School";
-      await w.open(called);
+      let called = seed % 2 ? "Sample Two-Story School" : "Sample School";
+      // FROM=new starts an empty job, FROM=<file> one made from that plan.
+      if (process.env.FROM) {
+        const keys = () => page.evaluate(() => Object.keys(globalThis.__plotSiteJobs()));
+        await w.home(); const old = new Set(await keys());
+        if (process.env.FROM === "new") {
+          await page.getByRole("button", { name: "New / Import" }).first().click();
+          await page.getByRole("dialog").last().getByText("New document").first().click(); await sleep(700);
+          await page.keyboard.type("Empty Job");
+          const go = page.getByRole("dialog").last().getByRole("button", { name: /^Create/ }).last(); if (await go.count()) await go.click();
+          await page.waitForSelector(".app.has-project", { timeout: 20_000 });
+        } else { const { opened, said } = await w.bring(process.env.FROM); if (!opened) throw new Error(`the plan does not open: ${said}`); }
+        for (let i = 0; i < 20 && !(called = (await keys()).find((key) => !old.has(key))); i += 1) await sleep(300);
+      } else await w.open(called);
       // The job without the time it was saved, what is picked, and where Plot itself put a list of notes nobody has moved.
       const text = async () => JSON.stringify(await w.job(called), (key, value) => (/^(savedAt|updatedAt|modifiedAt|activity|revisionTime|selection|lastOpenSheetId|tagKept)$/.test(key) || (key === "notes" && value?.placed === false) ? undefined : value));
       const began = await text();
