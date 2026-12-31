@@ -10,15 +10,30 @@ import { camera } from "../shell/contracts.ts";
  * move it (Shift for a long step), Enter drops the Device there, and the
  * cursor steps right so the next Enter drops the next tag beside it. Esc stops,
  * as it does for a click-armed Block. An arrow press arms the cursor too.
+ * A Library symbol is placed the same way, from its card.
  */
+
+export type KeyPending = {
+  blockId: string;
+  art: string;
+  name: string;
+  /** A Library symbol shows at the size it lands, and turned as R left it. A Block shows its tile's symbol. */
+  shown?: { widthPx: number; heightPx: number; turn: string };
+};
 
 export type KeyPlaceHost = {
   /** `art` is the symbol as the tile and the mouse's ghost draw it, a Block made from a picture too. */
-  pending: () => { blockId: string; art: string; name: string } | null;
+  pending: () => KeyPending | null;
   sheet: () => Sheet | null;
   zoom: () => number;
   drop: (blockId: string, xIn: number, yIn: number) => void;
 };
+
+/** What the arrows walk and Enter arms: a Block's tile, or a Library symbol's card. */
+const TILES = "[data-stencil] .tile[data-block-id], [data-stencil] .lib-card[data-symbol-id]";
+const tileId = (tile: HTMLElement): string => tile.dataset.blockId ?? `${SYMBOL}${tile.dataset.symbolId}`;
+/** A Library symbol's id among the Blocks' ids. */
+export const SYMBOL = "symbol:";
 
 let host: KeyPlaceHost | null = null;
 let cursor: { blockId: string; sheetId: string; xIn: number; yIn: number } | null = null;
@@ -26,6 +41,11 @@ let lastInput: "key" | "pointer" = "pointer";
 /** The tile the keys armed. They work the plan while the cursor stands, and go back to the tile on Esc. */
 let armedFrom: string | null = null;
 let stopped = false;
+
+/** Esc was pressed on what the keys armed, by a listener that may run before this one: the keys go back to its tile. */
+export function stopKeyPlace(): void {
+  stopped = true;
+}
 
 export function provideKeyPlace(next: KeyPlaceHost): void {
   host = next;
@@ -99,9 +119,9 @@ function startCursor(): boolean {
   const at = viewportInchesFromClient(frame, host.zoom(), cx, cy, viewportBoxInches(sheet));
   cursor = { blockId: pending.blockId, sheetId: sheet.id, xIn: at.xIn, yIn: at.yIn };
   // Left on the tile, the arrows walked the tiles and the next Enter let the Block go again.
-  const tile = document.activeElement?.closest<HTMLElement>("[data-stencil] .tile[data-block-id]");
+  const tile = document.activeElement?.closest<HTMLElement>(TILES);
   if (tile) {
-    armedFrom = tile.dataset.blockId ?? null;
+    armedFrom = tileId(tile);
     desk.focus({ preventScroll: true });
   }
   say(`${pending.name} ready. Arrows move it, Enter drops it, Esc stops.`);
@@ -117,7 +137,7 @@ export function syncKeyPlace(): void {
   }
   if (!cursor && pending && sheet && lastInput === "key") startCursor();
   if (!pending && armedFrom) {
-    const tile = document.querySelector<HTMLElement>(`[data-stencil] .tile[data-block-id="${CSS.escape(armedFrom)}"]`);
+    const tile = [...document.querySelectorAll<HTMLElement>(TILES)].find((node) => tileId(node) === armedFrom);
     if (stopped && document.activeElement?.matches("body, [data-desk]")) tile?.focus({ preventScroll: true });
     armedFrom = null;
   }
@@ -135,6 +155,11 @@ export function syncKeyPlace(): void {
     node.setAttribute("aria-hidden", "true");
     node.innerHTML = `<span class="key-place-cross"></span>${pending.art}`;
     document.body.append(node);
+  }
+  const drawn = node.querySelector<SVGElement>(":scope > svg");
+  if (drawn && pending.shown) {
+    const { widthPx, heightPx, turn } = pending.shown;
+    Object.assign(drawn.style, { width: `${widthPx}px`, height: `${heightPx}px`, inset: "auto", left: `calc(50% - ${widthPx / 2}px)`, top: `calc(50% - ${heightPx / 2}px)`, rotate: turn });
   }
   node.style.left = `${Math.round(at.x)}px`;
   node.style.top = `${Math.round(at.y)}px`;
@@ -179,12 +204,12 @@ function onKey(event: KeyboardEvent): void {
 
 /** Arrow keys walk the Stencil's tiles by where they sit on screen. */
 function onTileKey(event: KeyboardEvent): void {
-  const tile = event.target instanceof HTMLElement ? event.target.closest<HTMLElement>("[data-stencil] .tile[data-block-id]") : null;
+  const tile = event.target instanceof HTMLElement ? event.target.closest<HTMLElement>(TILES) : null;
   if (!tile || event.ctrlKey || event.metaKey || event.altKey) return;
   const dirs: Record<string, [number, number]> = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
   const dir = dirs[event.key];
   if (!dir) return;
-  const tiles = [...document.querySelectorAll<HTMLElement>("[data-stencil] .tile[data-block-id]")].filter((node) => !node.hidden && node.getClientRects().length > 0);
+  const tiles = [...document.querySelectorAll<HTMLElement>(TILES)].filter((node) => !node.hidden && node.getClientRects().length > 0);
   const here = tile.getBoundingClientRect();
   const hx = here.left + here.width / 2;
   const hy = here.top + here.height / 2;
@@ -207,7 +232,7 @@ function onTileKey(event: KeyboardEvent): void {
     best.node.scrollIntoView({ block: "nearest" });
   } else if (event.key === "ArrowUp") {
     // Up from the top row goes back to the search Down came from (round four, fault 86).
-    tile.closest("[data-left-pane]")?.querySelector<HTMLInputElement>("[data-stencil-search]")?.focus();
+    tile.closest("[data-left-pane]")?.querySelector<HTMLInputElement>(tile.matches(".lib-card") ? "[data-library-search]" : "[data-stencil-search]")?.focus();
   }
 }
 

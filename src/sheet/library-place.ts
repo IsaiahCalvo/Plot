@@ -14,6 +14,7 @@ import { applyLibraryFilter, libraryView } from "./library-panel.ts";
 import { symbolPreviewSvg } from "./symbol-svg.ts";
 import { isWallSymbol, openingFactFor, wallDropFor } from "./library-opening.ts";
 import { setFocusedOpening } from "./wall-focus.ts";
+import { SYMBOL, stopKeyPlace, syncKeyPlace, type KeyPending } from "./key-place.ts";
 import { DRAG_START_PX } from "./handle-kit.ts";
 
 /**
@@ -45,6 +46,31 @@ function sheetOnDesk(document: PlotDocument): Sheet | undefined {
   return id ? allSheets(document).find((item) => item.id === id) : undefined;
 }
 
+/** The symbol's size on screen as it will land. */
+function shownSize(symbol: LibrarySymbol, sheet: Sheet | undefined): { widthPx: number; heightPx: number } {
+  const size = sheet ? paperSizeOf(symbol, sheet) : { widthIn: symbol.worldW / 72, heightIn: symbol.worldH / 72 };
+  // Both cameras: a view zoomed inside its frame shows the drop bigger.
+  const k = PX_PER_IN * (ctx?.getZoom() ?? 1) * liveViewportCam().zoom;
+  return { widthPx: Math.max(12, size.widthIn * k), heightPx: Math.max(12, size.heightIn * k) };
+}
+
+/** The armed symbol, for the keys to place as they place a Block (key-place.ts). */
+export function symbolForKeys(): KeyPending | null {
+  const symbol = libraryView.armed ? librarySymbol(libraryView.armed) : undefined;
+  if (!symbol) return null;
+  const shown = { ...shownSize(symbol, ctx ? sheetNow(ctx) : undefined), turn: ghostTurn() };
+  return { blockId: `${SYMBOL}${symbol.id}`, art: symbolPreviewSvg(symbol, "lib-ghost-svg", 0), name: symbol.name, shown };
+}
+
+/** Enter with the keys' cross at this spot. */
+export function placeSymbolByKey(xIn: number, yIn: number): void {
+  const symbol = libraryView.armed ? librarySymbol(libraryView.armed) : undefined;
+  if (!symbol) return;
+  const keep = placeMode.repeat !== "once";
+  placeAt(symbol, { xIn, yIn });
+  if (!keep) armSymbol(null);
+}
+
 function makeGhost(symbol: LibrarySymbol, x: number, y: number): HTMLElement {
   ghost?.remove();
   const node = document.createElement("div");
@@ -53,12 +79,10 @@ function makeGhost(symbol: LibrarySymbol, x: number, y: number): HTMLElement {
   node.dataset.symbolId = symbol.id;
   node.innerHTML = symbolPreviewSvg(symbol, "lib-ghost-svg", 0);
   const sheet = ctx ? sheetNow(ctx) : undefined;
-  const size = sheet ? paperSizeOf(symbol, sheet) : { widthIn: symbol.worldW / 72, heightIn: symbol.worldH / 72 };
-  // Both cameras: a view zoomed inside its frame shows the drop bigger.
-  const k = PX_PER_IN * (ctx?.getZoom() ?? 1) * liveViewportCam().zoom;
   // The drawing's own box fills the ghost, so the ghost is the drop at true size.
-  node.style.width = `${Math.max(12, size.widthIn * k)}px`;
-  node.style.height = `${Math.max(12, size.heightIn * k)}px`;
+  const size = shownSize(symbol, sheet);
+  node.style.width = `${size.widthPx}px`;
+  node.style.height = `${size.heightPx}px`;
   node.style.setProperty("--turn", ghostTurn());
   document.body.append(node);
   ghost = node;
@@ -140,7 +164,14 @@ function place(symbolId: string, clientX: number, clientY: number): boolean {
     return false;
   }
   // The one screen-to-plan mapping, both cameras and a turned view's turn.
-  const at = planInchesAt(viewport, c.getZoom(), clientX, clientY, viewportBoxInches(sheet));
+  return placeAt(symbol, planInchesAt(viewport, c.getZoom(), clientX, clientY, viewportBoxInches(sheet)));
+}
+
+/** Put the symbol down at a spot on the plan. */
+function placeAt(symbol: LibrarySymbol, at: { xIn: number; yIn: number }): boolean {
+  const c = ctx;
+  const sheet = c ? sheetNow(c) : undefined;
+  if (!c || !sheet) return false;
   // A door or window on a Wall becomes that Wall's Opening (library-opening.ts).
   const wall = wallDropFor({ symbol, sheet, at, zoom: c.getZoom() });
   if (wall?.type === "opening") {
@@ -150,7 +181,7 @@ function place(symbolId: string, clientX: number, clientY: number): boolean {
     return true;
   }
   const id = crypto.randomUUID();
-  panelAction.peek()?.({ type: "placeSymbol", sheetId: sheet.id, symbolId, at, id, rotationDeg: turn }, `Placed ${symbol.name}`);
+  panelAction.peek()?.({ type: "placeSymbol", sheetId: sheet.id, symbolId: symbol.id, at, id, rotationDeg: turn }, `Placed ${symbol.name}`);
   if (ctx && sheetNow(ctx)?.shapes.some((shape) => shape.id === id)) {
     selectItems.peek()?.([{ kind: "shape", id }]);
   }
@@ -166,6 +197,7 @@ export function armSymbol(symbolId: string | null): void {
   if (!symbolId) {
     turn = 0;
     dropGhost();
+    syncKeyPlace();
     // The dock comes back in place of the placing bar.
     if (wasArmed) ctx?.onArmed("");
   } else {
@@ -173,6 +205,8 @@ export function armSymbol(symbolId: string | null): void {
     closePhoneDrawer();
     // At 1024 the Libraries panel lies over the plan: it gets out of the way, as it does for a Block (UI audit 37).
     closeOverlaidLeftPanel();
+    // Before the words below paint the window: that paint keeps the keys where they are.
+    syncKeyPlace();
     const symbol = librarySymbol(symbolId);
     if (symbol) {
       // The Block's shape, "Click the plan…", so the status line says it and no toast repeats the placing bar.
@@ -287,6 +321,7 @@ function onArmedKey(event: KeyboardEvent): void {
   if (event.key === "Escape") {
     event.preventDefault();
     event.stopPropagation();
+    stopKeyPlace();
     armSymbol(null);
     applyLibraryFilter();
   } else if (event.key === "r" || event.key === "R") {
@@ -294,6 +329,7 @@ function onArmedKey(event: KeyboardEvent): void {
     event.stopPropagation();
     turn = (turn + (event.shiftKey ? 270 : 90)) % 360;
     ghost?.style.setProperty("--turn", ghostTurn());
+    syncKeyPlace();
   }
 }
 

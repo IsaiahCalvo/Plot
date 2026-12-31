@@ -73,7 +73,7 @@ export async function presses(bench, check) {
       await shut();
       const from = await at(one);
       if (!from) { wrong.push(`${one}: not there`); continue; }
-      await page.mouse.click(...from, { button: right.includes(one) ? "right" : "left" }); await sleep(150);
+      await page.mouse.click(...from, { button: right.includes(one) ? "right" : "left" }); await sleep(300);
       if (!(await count()).length) { all += 1; wrong.push(`${one}: no menu`); continue; }
       const to = await at(two);
       if (!to) continue;

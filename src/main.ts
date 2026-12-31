@@ -344,7 +344,8 @@ import { derivedRooms, setDerivedRooms, withDerivedLocations, withRoomsFilled } 
 import { installSheetStrip, syncSheetStrip } from "./shell/sheet-strip.ts";
 import { installDeviceKeys, keepDeviceFocus, syncDeviceTabStop } from "./sheet/device-keys.ts";
 import { blockArtSvg } from "./sheet/block-art.ts";
-import { installKeyPlace, provideKeyPlace, syncKeyPlace } from "./sheet/key-place.ts";
+import { SYMBOL, installKeyPlace, provideKeyPlace, syncKeyPlace } from "./sheet/key-place.ts";
+import { placeSymbolByKey, symbolForKeys } from "./sheet/library-place.ts";
 import { importSummary, skippedColumnsLine, type ImportReport } from "./document/excel-import.ts";
 import { applyScheduleExcelOn, scheduleTitle, skippedScheduleColumns } from "./document/schedule.ts";
 import { applyPatchingExcelOn, withWroteFor } from "./document/patching.ts";
@@ -14294,11 +14295,11 @@ installKeyPlace();
 provideKeyPlace({
   pending: () => {
     const block = state.pendingBlockId && state.document ? state.document.stencil.blocks.find((item) => item.id === state.pendingBlockId) : undefined;
-    return block && state.document ? { blockId: block.id, art: blockArtSvg(state.document, block), name: tileWords(state.document, block).name } : null;
+    return block && state.document ? { blockId: block.id, art: blockArtSvg(state.document, block), name: tileWords(state.document, block).name } : symbolForKeys();
   },
   sheet: () => selectedSheet() ?? null,
   zoom: () => (state.selectedSheetId ? cameraFor(state.selectedSheetId).zoom : 1),
-  drop: (blockId, xIn, yIn) => void dropDevice(blockId, xIn, yIn),
+  drop: (blockId, xIn, yIn) => (blockId.startsWith(SYMBOL) ? placeSymbolByKey(xIn, yIn) : void dropDevice(blockId, xIn, yIn)),
 });
 bindHistoryPanel();
 bindMarkupsPanel();
