@@ -114,7 +114,7 @@ async function walk(w, seed, steps) {
       for (let i = 0; i < 4; i += 1) { await m.wheel(0, way * 90); await sleep(20); }
       await page.keyboard.up("Control");
     },
-    keys: async () => { const key = pick(KEYS); did.push(key); await page.keyboard.press(key); },
+    keys: async () => { const key = pick(process.env.EDITS ? KEYS.filter((k) => !/^Control\+[zy]$/.test(k)) : KEYS); did.push(key); await page.keyboard.press(key); },
     type: async () => {
       const at = await page.evaluate((n) => {
         const all = [...document.querySelectorAll("input[type=text],input[type=number],input:not([type]),textarea")].filter((e) => !e.readOnly && !e.disabled && e.checkVisibility()).map((e) => e.getBoundingClientRect()).filter((r) => r.width > 20 && r.y > 0 && r.bottom < innerHeight)
@@ -137,7 +137,7 @@ async function walk(w, seed, steps) {
         const top = document.elementFromPoint(x, y);
         return top && (e === top || e.contains(top)) ? { name: `${e.getAttribute("aria-label") || e.innerText || ""}`.trim().replace(/\s+/g, " ").slice(0, 60), x, y, menu: Boolean(e.closest("[role=menu],[role=listbox],.popover,.menu,[role=dialog]")) } : null;
       }).filter(Boolean));
-      const can = all.filter((b) => b.name && !NOT.test(b.name)), over = can.filter((b) => b.menu);
+      const can = all.filter((b) => b.name && !NOT.test(b.name) && !(process.env.EDITS && /^(undo|redo)\b/i.test(b.name))), over = can.filter((b) => b.menu);
       const one = pick(over.length && next() < 0.7 ? over : can);
       if (!one) return acts.keys();
       did.push(`“${one.name}”`);
@@ -145,9 +145,13 @@ async function walk(w, seed, steps) {
     },
   };
   const odds = ["draw", "draw", "draw", "press", "mark", "mark", "mark", "right", "zoom", "keys", "keys", "keys", "type", "button", "button", "button", "button", "button", "button"];
+  // EDITS=1: mostly work on the job itself, and no Undo on the way, so the run back at the end is long.
+  if (process.env.EDITS) odds.splice(0, odds.length, "draw", "draw", "draw", "press", "mark", "mark", "mark", "right", "keys", "type", "type", "button", "button");
   const home = (await page.evaluate(LOOK)).rail;
   for (let i = 0; i < steps; i += 1) {
     await acts[pick(odds)]();
+    // A link opened a tab of its own: behind it Plot's tab draws one frame a second, and every fade looks stuck.
+    for (const other of page.context().pages()) if (other !== page) { await other.close(); await page.bringToFront(); }
     await sleep(420);
     let now = await page.evaluate(LOOK);
     // Something still on its way in or out gets its time.
@@ -168,24 +172,30 @@ export async function wander(bench, check) {
       const w = await bench.window({ light: seed % 2 === 0, ...(seed % 3 === 0 ? { width: 1100, height: 720 } : {}) });
       const { page } = w;
       await w.open(seed % 2 ? "Sample Two-Story School" : "Sample School");
+      // The job without the time it was saved, what is picked, and where Plot itself put a list of notes nobody has moved.
+      const text = async () => JSON.stringify(await w.job(), (key, value) => (/^(savedAt|updatedAt|modifiedAt|activity|revisionTime|selection|lastOpenSheetId|tagKept)$/.test(key) || (key === "notes" && value?.placed === false) ? undefined : value));
+      const began = await text();
       const { did, wrong, say } = await walk(w, seed, Number(process.env.STEPS ?? 50));
       if (process.env.LOG) console.log(did.map((what, i) => `${i + 1} ${what}`).join("\n"));
       for (let i = 0; i < 6; i += 1) { await page.keyboard.press("Escape"); await sleep(150); }
       const open = await page.evaluate(() => [...document.querySelectorAll("[role=dialog][aria-modal=true],[role=menu],.popover:not([hidden])")].filter((e) => e.checkVisibility({ opacityProperty: true }) && e.getBoundingClientRect().width > 2).map((e) => (e.getAttribute("aria-label") || e.innerText).trim().slice(0, 40)));
       if (open.length) await say(`after Escape six times still open: ${open.join(" | ")}`);
-      // Undo and Redo: the same job, but for the time it was saved and what is picked.
-      const text = async () => JSON.stringify(await w.job(), (key, value) => (/^(savedAt|updatedAt|modifiedAt|activity|revisionTime|selection|lastOpenSheetId|tagKept)$/.test(key) ? undefined : value));
-      for (let i = 0; i < 12; i += 1) await page.keyboard.press("Control+y");
-      await sleep(1500);
+      // Undo back to the first moment gives the job as it was opened, and Redo gives every step back.
+      const can = (what) => page.evaluate((name) => { const e = document.querySelector(`[data-history="${name}"]`); return Boolean(e) && !e.disabled && e.getAttribute("aria-disabled") !== "true"; }, what);
+      const all = async (key, what) => { let n = 0; while (n < 200 && await can(what)) { await page.keyboard.press(key); n += 1; await sleep(60); } await sleep(1800); return n; };
+      const same = async (want, now, words) => {
+        if (now === want) return;
+        const at = [...want].findIndex((c, i) => c !== now[i]);
+        await say(`${words}: …${want.slice(Math.max(0, at - 90), at + 90)}… is now …${now.slice(Math.max(0, at - 90), at + 90)}…`);
+      };
+      await all("Control+y", "redo");
       const end = await text();
-      for (let i = 0; i < 6; i += 1) { await page.keyboard.press("Control+z"); await sleep(150); }
-      for (let i = 0; i < 6; i += 1) { await page.keyboard.press("Control+y"); await sleep(150); }
-      await sleep(1800);
-      const again = await text();
-      if (again !== end) {
-        const at = [...end].findIndex((c, i) => c !== again[i]);
-        await say(`six Undos and six Redos do not give the job back: …${end.slice(Math.max(0, at - 60), at + 60)}… is now …${again.slice(Math.max(0, at - 60), at + 60)}…`);
-      }
+      const back = await all("Control+z", "undo");
+      if (process.env.LOG) console.log(`${back} Undos`);
+      // Plot keeps 50 steps: past that the first moment is out of reach.
+      if (back < 50) await same(began, await text(), `${back} Undos do not give the first job back`);
+      await all("Control+y", "redo");
+      await same(end, await text(), "every Redo does not give the last job back");
       // What the edits left on screen is what a fresh start paints.
       const drawn = await page.evaluate(DRAWN);
       await page.reload();
