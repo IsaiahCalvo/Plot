@@ -1107,7 +1107,8 @@ button:disabled,
 
 .desk-stack:not(.is-phone) .dock-slot > .command-stack > .command-bar {
   order: 1;
-  flex: 1 1 380px;
+  /* Once and Loop with one more choice (Rectangle's 2 corners or 3 points) still fit beside it. */
+  flex: 1 1 290px;
   min-width: 0;
 }
 
@@ -3567,6 +3568,8 @@ label.dock-btn {
 .props-head-text {
   flex: 1 1 auto;
   min-width: 0;
+  /* The words' own 6 px is the job name's press shape: they start where the sections' words start. */
+  margin-left: calc(-1 * var(--sp-15));
 }
 
 .props-title h2,

@@ -66,7 +66,7 @@ export function matchLineToolBody(document: PlotDocument, sheet: Sheet | null): 
   if (!sheet) return "";
   const rows = `
     ${ppKit.row("See Page", targetSelect(document, sheet.id, nextMatchTarget(document, sheet.id), "data-match-next"))}
-    <p class="pp-empty">Click two points where this plan stops. The label names the Page that picks up.</p>`;
+    <p class="pp-note">Click two points where this plan stops. The label names the Page that picks up.</p>`;
   return ppKit.section("next", "Next match line", rows);
 }
 

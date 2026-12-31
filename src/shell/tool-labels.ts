@@ -131,7 +131,7 @@ export function toolTitle(tool: DeskTool): string {
  */
 export function typedHint(key: string | null | undefined): string | null {
   if (!key) return null;
-  return /^[A-Z]{1,4}$/.test(key) ? `${key} ↵` : key;
+  return /^[A-Z]+$/.test(key) ? `${key} ↵` : key;
 }
 
 /** Survey's tool letters: one press takes the tool. Every other letter opens the command line. */
