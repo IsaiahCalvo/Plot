@@ -1,4 +1,4 @@
-import { concatTransformationMatrix, decodePDFRawStream, drawObject, PDFArray, PDFDict, PDFDocument, PDFHexString, PDFName, PDFRawStream, PDFRef, PDFString, popGraphicsState, pushGraphicsState } from "pdf-lib";
+import { concatTransformationMatrix, decodePDFRawStream, drawObject, PDFArray, PDFDict, PDFDocument, PDFHexString, PDFName, PDFRawStream, PDFRef, PDFStream, PDFString, popGraphicsState, pushGraphicsState } from "pdf-lib";
 import { describe, expect, it } from "vitest";
 import { applyAction, createProject, renderIssuePdf } from "../src/document/index.ts";
 import { giveFormPictures } from "../src/document/pdf-form-pictures.ts";
@@ -103,6 +103,26 @@ describe("words typed in a PDF's form", () => {
     // The words can't be drawn; the ticked box beside them still is.
     expect(bad).toContain("/M0 Do");
     expect(bad).not.toContain("/M1 Do");
+  });
+
+  it("draws round buttons too, and a line of 1 pt where only its color is given", async () => {
+    const doc = await PDFDocument.create();
+    const page = doc.addPage([400, 300]);
+    const group = doc.getForm().createRadioGroup("mount");
+    group.addOptionToPage("Wall", page, { x: 50, y: 50, width: 20, height: 20 });
+    group.addOptionToPage("Ceiling", page, { x: 90, y: 50, width: 20, height: 20 });
+    group.select("Ceiling");
+    const widgets = page.node.Annots()!.asArray().map((item) => doc.context.lookup(item, PDFDict));
+    for (const widget of widgets) for (const key of ["AP", "BS"]) widget.delete(PDFName.of(key));
+    await giveFormPictures(doc, 0);
+    const picked = widgets.map((widget) => widget.lookup(PDFName.of("AS"), PDFName).decodeText());
+    expect(picked[0]).toBe("Off");
+    expect(picked[1]).not.toBe("Off");
+    widgets.forEach((widget, index) => {
+      const normal = widget.lookup(PDFName.of("AP"), PDFDict).lookup(PDFName.of("N"), PDFDict);
+      expect(normal.lookup(PDFName.of(picked[index]!))).toBeInstanceOf(PDFStream);
+      expect(widget.lookup(PDFName.of("BS"), PDFDict).get(PDFName.of("W"))?.toString()).toBe("1");
+    });
   });
 
   it("leaves a file with no form alone", async () => {
