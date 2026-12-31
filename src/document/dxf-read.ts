@@ -1,5 +1,5 @@
 import { compose, IDENTITY, rotate, scaleBy, transformPath, transformText, translate, type Affine, type DxfPath, type DxfText } from "./dxf-geom.ts";
-import { entityShapes, mirroredOcs, polylinePath } from "./dxf-entities.ts";
+import { entityShapes, mirroredOcs, meshPaths, polylinePath } from "./dxf-entities.ts";
 import { DXF_MAX_PIECES, dxfRecords, dxfSections, readDxfTags, Tags, type DxfRecord } from "./dxf-tags.ts";
 import { dxfExtents, dropFarOff, type DxfBox } from "./dxf-extents.ts";
 import { mleaderShapes } from "./dxf-mleader.ts";
@@ -88,7 +88,7 @@ function blocksOf(section: readonly { code: number; value: string }[]): Map<stri
 }
 
 type Out = { paths: DxfPath[]; texts: DxfText[]; pieces: number; inserts: number; capped: boolean; paper: number };
-type Ctx = { readonly m: Affine; readonly inherit: string | null; readonly depth: number; readonly active: ReadonlySet<string> };
+type Ctx = { readonly m: Affine; readonly inherit: string | null; readonly depth: number; readonly active: ReadonlySet<string>; /** The tags the reference fills in itself. */ readonly filled?: ReadonlySet<string> };
 
 class Walker {
   readonly out: Out = { paths: [], texts: [], pieces: 0, inserts: 0, capped: false, paper: 0 };
@@ -96,6 +96,7 @@ class Walker {
   private readonly blocks: Map<string, Block>;
   private readonly maxPieces: number;
   private readonly blockNames: ReadonlyMap<string, string>;
+  private meshPieces = 0;
 
   constructor(layers: Map<string, Layer>, blocks: Map<string, Block>, maxPieces: number, blockNames: ReadonlyMap<string, string>) {
     this.layers = layers;
@@ -156,8 +157,10 @@ class Walker {
       const layer = this.layerOf(t, ctx);
       if (t.int(60) === 1 || this.layers.get(layer)?.hidden) continue;
       if (type === "POLYLINE") {
-        const path = polylinePath(t, followers);
-        if (path) this.add([path], [], ctx.m, layer);
+        const mesh = meshPaths(t, followers);
+        const path = mesh ? null : polylinePath(t, followers);
+        if (mesh) this.addMesh(mesh, ctx.m, layer);
+        else if (path) this.add([path], [], ctx.m, layer);
       } else if (type === "ACAD_TABLE") {
         // A table draws its cells as an anonymous block, placed like an INSERT.
         const own = tags.findIndex((tag) => tag.code === 100 && tag.value.trim() === "AcDbTable");
@@ -172,25 +175,35 @@ class Walker {
           this.insert("INSERT", new Tags(place.map(([code, value]) => ({ code, value: String(value) }))), layer, ctx);
         }
       } else if (type === "INSERT" || type === "DIMENSION") {
-        this.insert(type, t, layer, ctx);
+        this.insert(type, t, layer, ctx, new Set(followers.map((one) => one.str(2).trim().toUpperCase())));
         for (const attrib of followers) {
           const shapes = entityShapes("ATTRIB", attrib.list);
           const own = this.layerOf(attrib, ctx);
           if (shapes && !this.layers.get(own)?.hidden) this.add(shapes.paths, shapes.texts, ctx.m, own);
         }
       } else {
+        // A block's fixed words, unless the reference carries them too.
+        if (type === "ATTDEF" && (ctx.depth === 0 || ctx.filled?.has(t.str(2).trim().toUpperCase()))) continue;
         const shapes = entityShapes(type, tags);
-        if (shapes) this.add(shapes.paths, shapes.texts, ctx.m, layer);
+        if (shapes && (type === "3DFACE" || type === "MESH")) this.addMesh(shapes.paths, ctx.m, layer);
+        else if (shapes) this.add(shapes.paths, shapes.texts, ctx.m, layer);
       }
     }
   }
 
-  private insert(type: string, t: Tags, layer: string, ctx: Ctx): void {
+  /** A 3D shape's edges, up to a quarter of what a plan may hold: a finely cut chair must not push the walls out. */
+  private addMesh(paths: readonly DxfPath[], m: Affine, layer: string): void {
+    if (this.meshPieces + paths.length > this.maxPieces / 4) return;
+    this.meshPieces += paths.length;
+    this.add(paths, [], m, layer);
+  }
+
+  private insert(type: string, t: Tags, layer: string, ctx: Ctx, filled?: ReadonlySet<string>): void {
     const name = t.str(2).trim().toUpperCase();
     const block = this.blocks.get(name);
     if (!block || ctx.depth >= MAX_DEPTH || ctx.active.has(name)) return;
     const active = new Set(ctx.active).add(name);
-    const next = (m: Affine): Ctx => ({ m, inherit: layer, depth: ctx.depth + 1, active });
+    const next = (m: Affine): Ctx => ({ m, inherit: layer, depth: ctx.depth + 1, active, filled });
     // A dimension's block is drawn where it is, in the coordinates around it.
     if (type === "DIMENSION") {
       this.out.inserts += 1;

@@ -24,6 +24,10 @@ export type DxfText = {
   readonly wrap: number;
   /** Baseline to baseline, as a multiple of the height. */
   readonly spacing: number;
+  /** Each line's own height as a share of `height`, when the words change size part way. */
+  readonly sizes?: readonly number[];
+  /** Words set to run `across` units (TEXT Aligned and Fit): Aligned grows as tall as it gets wide, Fit only widens. */
+  readonly fit?: { readonly across: number; readonly tall: boolean };
   /** The DXF layer it is drawn on, as the file names it. */
   readonly layer?: string;
 };
@@ -65,7 +69,7 @@ export function transformText(m: Affine, text: DxfText): DxfText {
   const up = { x: -m[0] * Math.sin(text.rotation) + m[2] * Math.cos(text.rotation), y: -m[1] * Math.sin(text.rotation) + m[3] * Math.cos(text.rotation) };
   const across = Math.hypot(dir.x, dir.y) || 1;
   const tall = Math.hypot(up.x, up.y) || 1;
-  const sized = { ...text, at: apply(m, text.at), height: text.height * tall, widthFactor: text.widthFactor * (across / tall), wrap: text.wrap * across };
+  const sized = { ...text, at: apply(m, text.at), height: text.height * tall, widthFactor: text.widthFactor * (across / tall), wrap: text.wrap * across, ...(text.fit ? { fit: { ...text.fit, across: text.fit.across * across } } : {}) };
   if (dir.x * up.y - dir.y * up.x >= 0) return { ...sized, rotation: Math.atan2(dir.y, dir.x) };
   return { ...sized, ...readableMirror(Math.atan2(dir.y, dir.x), Math.atan2(-up.x, up.y), text) };
 }
