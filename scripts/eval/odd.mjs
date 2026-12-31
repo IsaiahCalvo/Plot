@@ -155,6 +155,47 @@ export async function odd(bench, check) {
     return { score: got.opened && left.n && !left.gps ? 1 : 0, note: `${left.n} pictures, ${left.gps} with a place` };
   });
 
+  await check("Odd use", "A plan scanned on gray paper, an aerial and a black drawing read the same as they came in and after a reload", async () => {
+    const { mkdtempSync, writeFileSync } = await import("node:fs");
+    const { tmpdir } = await import("node:os");
+    const { join } = await import("node:path");
+    const { PDFDocument, rgb } = await import("pdf-lib");
+    const pdf = await PDFDocument.create();
+    const plan = (paper, ink) => {
+      const sheet = pdf.addPage([1296, 864]);
+      if (paper < 1) sheet.drawRectangle({ x: 60, y: 60, width: 1100, height: 700, color: rgb(paper, paper, paper) });
+      for (let i = 0; i < 12; i += 1) {
+        sheet.drawLine({ start: { x: 100 + i * 90, y: 100 }, end: { x: 100 + i * 90, y: 700 }, thickness: 3, color: rgb(ink, ink, ink) });
+        sheet.drawLine({ start: { x: 100, y: 100 + i * 50 }, end: { x: 1090, y: 100 + i * 50 }, thickness: 3, color: rgb(ink, ink, ink) });
+      }
+    };
+    plan(0.866, 0.73);
+    plan(1, 0);
+    const roofs = pdf.addPage([1296, 864]);
+    for (let i = 0; i < 24; i += 1) for (let j = 0; j < 16; j += 1) { const t = 0.12 + ((i * 7 + j * 11) % 17) / 26; roofs.drawRectangle({ x: i * 54, y: j * 54, width: 55, height: 55, color: rgb(t, t, t * 0.9) }); }
+    const file = join(mkdtempSync(join(tmpdir(), "plot-eval-")), "scan.pdf");
+    writeFileSync(file, await pdf.save());
+    const other = await bench.window();
+    const wrong = [];
+    const { opened } = await other.bring(file);
+    await other.page.getByRole("button", { name: /^Import all/ }).last().click(); await sleep(3500);
+    const looks = () => other.page.evaluate(() => {
+      const all = globalThis.__plotSiteJobs();
+      const one = all[Object.keys(all).find((key) => !key.includes("Sample"))];
+      return JSON.parse(JSON.stringify(one?.document ?? one ?? { sections: [] }));
+    }).then((job) => job.sections.flatMap((section) => section.sheets).filter((sheet) => sheet.viewport?.underlay).map((sheet) => sheet.viewport.underlay.display));
+    const came = await looks();
+    if (!opened || came.length !== 3) wrong.push(`${came.length} plans came in`);
+    // Paper at 0.866 stays lighter than its ink by a clear step, and well off the flat gray.
+    if (!(came[0]?.tone === "faded" && came[0].levels > 0.2 && came[0].levels < 0.7)) wrong.push(`gray paper: ${JSON.stringify(came[0])}`);
+    if (!(came[1]?.tone === "faded" && !came[1].levels)) wrong.push(`black drawing: ${JSON.stringify(came[1])}`);
+    if (came[2]?.tone !== "photo") wrong.push(`aerial: ${JSON.stringify(came[2])}`);
+    await other.page.reload(); await other.page.waitForSelector(".app.has-project", { timeout: 30_000 }); await sleep(1500);
+    if (JSON.stringify(await looks()) !== JSON.stringify(came)) wrong.push("they look different after a reload");
+    await other.shut();
+    return share(5, wrong);
+  });
+
   await check("Odd use", "Opening and closing a job leaves nothing behind", async () => {
     const cdp = await w.context.newCDPSession(page);
     await cdp.send("Performance.enable");

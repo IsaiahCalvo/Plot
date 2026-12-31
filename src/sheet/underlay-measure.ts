@@ -85,6 +85,12 @@ export function measureOfPlaceInput(input: PlaceUnderlayInput, carriedClip?: Cli
   }
 }
 
+/** What a measured plan is placed with: an aerial goes in as Photo, a gray drawing with its line tone. Not measured, it is looked at when the job next opens. */
+export function placedLook(measured: PlanMeasure | undefined): Pick<PlaceUnderlayInput, "tone" | "levels" | "measured"> {
+  if (!measured) return { measured: false };
+  return { ...(measured.look === "photo" ? { tone: "photo" as const } : {}), ...(measured.levels ? { levels: measured.levels } : {}) };
+}
+
 /** The look and line tone of the plan on a Sheet, over the part its crop shows. */
 export function measureOfUnderlay(underlay: Underlay): Promise<PlanMeasure | undefined> {
   try {

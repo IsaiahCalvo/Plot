@@ -6,7 +6,7 @@ import type { PageIn } from "../document/pages-in.ts";
 import { decodeUnderlayBytes, type PlaceUnderlayInput, type Underlay } from "../document/underlay.ts";
 import { icon } from "../shell/icons.ts";
 import { pdfjs } from "./pdfjs.ts";
-import { measureOfPdfPage } from "./underlay-measure.ts";
+import { measureOfPdfPage, placedLook } from "./underlay-measure.ts";
 import { pdfRenderOptions } from "./underlay-raster.ts";
 import { inspectPdfBytes, inspectUnderlayFile } from "./underlay-source.ts";
 import { largestFittingScale, printedScaleLabel, printedScalesIn } from "../document/printed-scale.ts";
@@ -333,7 +333,7 @@ export async function readPdfPages(source: PlaceUnderlayInput, picks: readonly P
         sourceWidth: width,
         sourceHeight: height,
         // Measured as one plan placed alone is, so the plan looks the same now and the next time the job opens.
-        ...(measure ? { ...(measure.look === "photo" ? { tone: "photo" as const } : {}), ...(measure.levels ? { levels: measure.levels } : {}) } : { measured: false }),
+        ...placedLook(measure),
         ...(native ? { printed: native } : {}),
         ...(native && fit ? { placeAt: { native, target: fit.paperInPerWorldIn, label: fit.label } } : {}),
       });

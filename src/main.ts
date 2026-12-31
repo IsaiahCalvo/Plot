@@ -364,7 +364,7 @@ import { pagesInWords, putPagesIn } from "./document/pages-in.ts";
 import { decodeUnderlayBytes, type PlaceUnderlayInput } from "./document/underlay.ts";
 import { openDxfPlan } from "./sheet/dxf-plan.ts";
 import { isDwgFile, isDxfFile } from "./document/dxf-tags.ts";
-import { measureOfPlaceInput, measureOfUnderlay } from "./sheet/underlay-measure.ts";
+import { measureOfPlaceInput, measureOfUnderlay, placedLook } from "./sheet/underlay-measure.ts";
 import { unmeasuredPlanSteps } from "./document/underlay-settle.ts";
 import { sameUnderlaySize } from "./document/underlay-carry.ts";
 import { devicesAtPlanChanges } from "./document/plan-diff.ts";
@@ -2926,7 +2926,7 @@ function deskCompany(): CompanyChrome | undefined {
 
 /** A new document with every page of a plan file on a Page of its own: nobody is asked which. */
 async function withWholePlan(made: PlotDocument, sheet: Sheet, source: PlaceUnderlayInput): Promise<PlotDocument> {
-  if (source.mimeType !== "application/pdf" || (source.pageCount ?? 1) < 2) return applyAction({ document: made, action: { type: "placeUnderlay", sheetId: sheet.id, ...source } });
+  if (source.mimeType !== "application/pdf" || (source.pageCount ?? 1) < 2) return applyAction({ document: made, action: { type: "placeUnderlay", sheetId: sheet.id, ...source, ...(source.levels === undefined ? placedLook(await measureOfPlaceInput(source)) : {}) } });
   const picks = await allPdfPages(decodeUnderlayBytes(source.bytesBase64));
   const pages = await readPdfPages(source, picks, viewportBoxInches(sheet), made.printPaper === "ansiB" ? "half" : "arch-d");
   return putPagesIn(made, sheet.id, pages).document;
