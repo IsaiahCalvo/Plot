@@ -24,7 +24,7 @@
     "src/utils/calloutBend.js": "61197fc734b874cd21551f0381452cbfe3ba7d7229d2ca3314f2ce23b6b6910d",
     "src/components/TextAlignGrid.css": "7ddc0c4e660875eb94223ff7a5e07c9650f61448f0a4d41fcab6bfa74a246a4f",
     "src/styles/suite-tokens.css": "f740407383d754c0597b404b3cea891649f961cbd768576449f43e9a0123d799",
-    "src/utils/suiteIcons.js": "07b97e097494f97e51ef178ddf7c4e04bb947f1ef31830a18437754446598c09",
+    "src/utils/suiteIcons.js": "f0342d604831444f61fe7999892abde7a11830cb77bf985ac71ec323adbc6c01",
     "src/utils/motion.js": "df468cff5e76991748b3fb691f5502477e3b2430a87cfdc405a31a3a79adf05f",
     "src/tabs/tabStripGlide.js": "e109ae6141cf5e07e9e030dc3c6d3d7f64a1429e1dd7bd96e24a8ccb5984651e",
     "src/sidebar/railFootFlip.js": "eee887a082444ad24063fbc7bbac68b6f16bf9da9fbeb3dd54aae8595f371ebf",
