@@ -2,7 +2,8 @@ import { strToU8, zipSync } from "fflate";
 import { PDFDocument } from "pdf-lib";
 import { expect, it } from "vitest";
 import { createProject, parsePlot, serializePlot, type PlotDocument } from "../src/document/model.ts";
-import { allSheets } from "../src/document/sheet.ts";
+import { allSheets, drawingNumber } from "../src/document/sheet.ts";
+import { kvjobPackage } from "../src/document/kvjob.ts";
 import { readWalkFile } from "../src/document/walk-import.ts";
 import { landed, walkOf } from "./walk-kit.ts";
 
@@ -71,4 +72,18 @@ it("fills a blank Location from the walk", async () => {
   const before = await job();
   const { document } = await landed(before, await back(before, [{ ...same[0]!, location: "Lobby" }, same[1]!], from(before)));
   expect(document.devices.find((one) => one.suiteId === "c1")!.fields?.location).toBe("Lobby");
+});
+
+it("tells Survey which of its drawings a walk's page started as, also after the job is saved and the walk comes again", async () => {
+  const survey = { app: "survey", jobId: "p", nativeId: "doc-1:2" };
+  const started = (document: PlotDocument) => {
+    const saved = parsePlot(serializePlot(document));
+    const pages = allSheets(saved).map((sheet) => ({ title: `${drawingNumber(sheet.id)} ${sheet.name}`, widthPt: 1224, heightPt: 792 }));
+    return kvjobPackage(saved, pages, "2026-12-30T00:00:00.000Z").pages.flatMap((page) => (page.plan?.walk ? [page.plan.walk.fromSurvey] : []));
+  };
+  const empty = createProject({ name: "Oak" });
+  const first = (await landed(empty, await back(empty, [], survey))).document;
+  expect(started(first)).toEqual(["doc-1:2"]);
+  expect(started((await landed(first, await back(first, same, survey))).document)).toEqual(["doc-1:2"]);
+  expect(started((await landed(empty, await back(empty, same, undefined))).document)).toEqual([undefined]);
 });
