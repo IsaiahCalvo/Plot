@@ -42,6 +42,22 @@ export async function online(bench, check) {
     await page.locator("[role=dialog]:visible button", { hasText: /^Save$/ }).click();
   };
 
+  /** The same .plt shared by another company: its row is taken by a Project Ann can't see. */
+  const takenRow = async () => {
+    const { page, server, shut } = await start(null);
+    await page.locator('.landing-row-title:has-text("Sample School")').first().dblclick();
+    await page.waitForSelector(".app.has-project");
+    server.taken.add(await page.evaluate(() => Object.values(globalThis.__plotSiteJobs()).map((kept) => (kept.document ?? kept).project).find((one) => one.name === "Sample School").id));
+    await check("Signed in", "Share a file another company shared first: it goes up as a job of its own", async () => {
+      await menu(page, "Invite people");
+      await toProject(page);
+      const up = await until(() => server.jobs.length === 1 && Object.keys(server.files).length === 1, 100);
+      const toasts = await page.evaluate(() => globalThis.__evalToasts.join(" "));
+      return share(2, [...(up ? [] : ["not sent"]), ...(/can.t/.test(toasts) ? [`says ${toasts}`] : [])]);
+    });
+    await shut?.();
+  };
+
   const desk = async () => {
     const w = await start(null);
     const { page, server } = w;
@@ -264,5 +280,5 @@ export async function online(bench, check) {
     return share(6, wrong.flat());
   });
 
-  await Promise.all([clocks(), desk(), slow(), broken("down"), broken("broken")]);
+  await Promise.all([clocks(), desk(), takenRow(), slow(), broken("down"), broken("broken")]);
 }
