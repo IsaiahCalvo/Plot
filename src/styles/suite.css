@@ -257,6 +257,7 @@
 .suite-auth.suite-auth .suite-auth-terms { margin: 8px 0 0; color: var(--ink-muted); font-size: 12px; line-height: 1.45; text-align: center; }
 .suite-auth.suite-auth .suite-auth-foot { margin: 20px 0 0; padding-top: 20px; border-top: 1px solid var(--hairline-mid); color: var(--ink-muted); font-size: 12.5px; text-align: center; }
 .suite-auth-foot > p { margin: 8px 0; }
+.suite-auth-code-foot { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px 16px; }
 .suite-auth-skip { display: block; margin: 16px auto 0; padding: 8px; border: 0; background: transparent; color: var(--ink-muted); font: 400 12px/1.4 var(--font-ui); cursor: pointer; transition: color var(--motion-state) var(--ease-out); }
 .suite-auth-skip:hover { color: var(--ink-body); }
 .suite-auth-skip:disabled { color: var(--ink-off); cursor: not-allowed; }

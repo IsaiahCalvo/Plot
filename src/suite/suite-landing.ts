@@ -69,10 +69,10 @@ function shortWhen(iso: string): string {
 }
 
 /** The sign-in card, or the question about a newer save, or nothing. */
-export function suiteDialogHtml(dialog: SuiteDialog | null): string {
+export function suiteDialogHtml(dialog: SuiteDialog | null, passkeys = false): string {
   if (!dialog) return "";
   if (dialog.kind === "behind") return behindHtml(dialog);
-  return authDialogHtml(dialog);
+  return authDialogHtml(dialog, passkeys);
 }
 
 function behindHtml(dialog: Extract<SuiteDialog, { kind: "behind" }>): string {

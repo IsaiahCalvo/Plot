@@ -12,17 +12,18 @@ import type { UserIdentity } from "@supabase/supabase-js";
 import { clearOAuthIntent, saveOAuthIntent } from "./oauth-intent.ts";
 import { bindTurnstile, siteKey, turnstileBroken, turnstileResponse } from "./turnstile.ts";
 import { EMPTY_AUTH_FIELDS, passwordRulesHtml, resendWords, type AuthDialog, type AuthFields, type AuthMode } from "./auth-form.ts";
-import { COMPANY_DOMAIN_MISSING, companyDomainFrom, companyFailureIn, companyOfferWords, companyRequiredWords, passwordMeetsRules, resendWaitSeconds } from "./auth-flow.ts";
+import { COMPANY_DOMAIN_MISSING, companyDomainFrom, companyFailureIn, companyOfferWords, companyRequiredWords, PASSKEY_ASK, passwordMeetsRules, resendWaitSeconds } from "./auth-flow.ts";
 import type { LandingPlot, LandingSuite } from "../sheet/chrome-ui.ts";
 import { PLOT_NAME_MAX } from "../document/names.ts";
 import { jobIdFor, type SuiteLink } from "../document/suite-link.ts";
-import { accountMoved, forgetKeptProjects, getLinkedIdentities, linkOAuthProvider, unlinkIdentityAccount, downloadJobFile, onSuiteChange, refreshJobs, refreshSuite, removeJob, sendJobs, resendConfirmation, sendResetLink, signIn, signInWithCompany, signInWithProvider, signUp, type OAuthProvider, signOut, startSuite, syncSuiteSession, suiteState, uploadJobFile } from "./suite-account.ts";
+import { accountMoved, enterRecoveryCode, forgetKeptProjects, getLinkedIdentities, linkOAuthProvider, unlinkIdentityAccount, downloadJobFile, leaveSecondStep, onSuiteChange, proveSecondStep, refreshJobs, refreshSuite, removeJob, sendJobs, resendConfirmation, sendResetLink, signIn, signInWithCompany, signInWithHandedKey, signInWithProvider, signUp, type OAuthProvider, signOut, startSuite, syncSuiteSession, suiteState, uploadJobFile, waitsForCode } from "./suite-account.ts";
 import { isEmail } from "./suite-invites.ts";
 import { canEdit, filesToUpload, folderFor, jobsBehind, jobsElsewhere, jobsToSend, jobsToTakeOut, plotFileKey, sharedInName, type BehindJob, type LocalJob, type SuiteJob } from "./suite-jobs.ts";
 import { elsewhereHtml, suiteBarHtml, suiteDialogHtml, suiteNoteHtml, type SuiteDialog } from "./suite-landing.ts";
 import { showShareDialog } from "./share-dialog.ts";
 import { homeSelectHtml } from "../shell/home-select.ts";
 import { keepsNothing, sayNoSignIn } from "../shell/keeps-nothing.ts";
+import type { PasskeyReturn } from "./passkey.ts";
 import { goToAccounts, usesAccountsPage } from "../vendor/survey-feel/kalvoeAccounts.js";
 
 type Hooks = {
@@ -165,7 +166,7 @@ export function landingRows(): LandingSuite | undefined {
 }
 
 export function suiteDialogNow(): string {
-  return suiteDialogHtml(dialog);
+  return suiteDialogHtml(dialog, passkeysOn);
 }
 
 /**
@@ -555,7 +556,9 @@ async function listQuietly(): Promise<readonly LandingPlot[]> {
 function setDialog(next: SuiteDialog | null): void {
   dialog = next;
   hooks?.paint();
-  if (next?.kind === "sign-in") focusAuth(next);
+  if (next?.kind !== "sign-in") return;
+  focusAuth(next);
+  offerPasskeys();
 }
 
 /** The first field still to fill in, else the last one; the card's main button when it has no form (Check your email). */
@@ -590,7 +593,42 @@ export function openSignIn(): void {
     goToAccounts("signIn", { noAccount: true });
     return;
   }
-  setDialog({ kind: "sign-in", email: "", error: "", busy: false });
+  const half = waitsForCode();
+  if (half) return openAuthForm("code", half);
+  openAuthForm("login", "");
+}
+
+/** Back from Google, Microsoft, a company's page or an emailed link, with the code from the authenticator app still to come (KAL-1086). */
+export function askForWaitingCode(): void {
+  if (waitsForCode()) openSignIn();
+}
+
+let passkeysOn = false;
+
+/** The button comes once the server says that it takes passkeys. Only the desktop app shows it: the web has the accounts page. */
+function offerPasskeys(): void {
+  if (passkeysOn || !globalThis.window?.kalvoeDesktop?.signInReturn) return;
+  void import("./passkey.ts").then(({ passkeysAreOn }) => passkeysAreOn()).then((on) => {
+    if (!on || passkeysOn) return;
+    passkeysOn = true;
+    if (dialog?.kind === "sign-in") hooks?.paint();
+  }).catch(() => undefined);
+}
+
+/** What the passkey page answered this window with, or null when none was asked. Read before the sign-in client reads the address. */
+export async function takePasskeyAnswer(): Promise<PasskeyReturn | null> {
+  try {
+    if (window.sessionStorage.getItem(PASSKEY_ASK) === null) return null;
+    return (await import("./passkey.ts")).passkeyAnswer();
+  } catch {
+    return null;
+  }
+}
+
+/** Sign in with that answer, or say in the card why it didn't work. */
+export async function finishPasskey(answer: PasskeyReturn): Promise<void> {
+  const problem = "problem" in answer ? answer.problem : await signInWithHandedKey(answer.refreshToken);
+  if (problem) openAuthForm("login", "", { error: problem });
 }
 
 let connectedError = "";
@@ -735,6 +773,7 @@ export function bindSuiteLanding(root: ParentNode): void {
   root.querySelectorAll<HTMLButtonElement>("[data-suite-oauth]").forEach((button) => {
     button.addEventListener("click", () => void submitOAuth(button.dataset.suiteOauth === "azure" ? "azure" : "google"));
   });
+  root.querySelector("[data-suite-passkey]")?.addEventListener("click", () => void submitOAuth("passkey"));
   bindAuth(root);
 }
 
@@ -776,12 +815,23 @@ function bindAuth(root: ParentNode): void {
   card.addEventListener("input", (event) => {
     if (dialog?.kind !== "sign-in" || !(event.target instanceof HTMLInputElement)) return;
     const box = event.target;
+    // The app's code is six numbers, and the sixth sends it.
+    const digits = box.dataset.suiteField === "code" && !dialog.lost;
+    if (digits) box.value = box.value.replace(/\D/g, "").slice(0, 6);
     const which = box.dataset.suiteField as "email" | Exclude<keyof AuthFields, "agreed"> | undefined;
     if (which === "email") dialog.email = box.value;
     else if (which) dialog.fields = { ...EMPTY_AUTH_FIELDS, ...dialog.fields, [which]: box.value };
     else if ("suiteAgree" in box.dataset) dialog.fields = { ...EMPTY_AUTH_FIELDS, ...dialog.fields, agreed: box.checked };
     const rules = card.querySelector<HTMLElement>("[data-suite-password-rules]");
     if (rules && dialog.fields) rules.innerHTML = passwordRulesHtml(dialog.fields.password, { email: dialog.email, firstName: dialog.fields.first, lastName: dialog.fields.last });
+    if (digits && box.value.length === 6) void submitCode();
+  });
+  card.querySelector("[data-suite-lost]")?.addEventListener("click", () => {
+    if (dialog?.kind === "sign-in" && !dialog.busy) openAuthForm("code", dialog.email, { lost: !dialog.lost });
+  });
+  card.querySelector("[data-suite-other-account]")?.addEventListener("click", () => {
+    const asked = dialog;
+    if (asked?.kind === "sign-in" && !asked.busy) void leaveSecondStep().then(() => { if (dialog === asked) openAuthForm("login", ""); });
   });
   card.querySelectorAll<HTMLButtonElement>("[data-suite-auth]").forEach((button) => {
     button.addEventListener("click", () => {
@@ -816,13 +866,13 @@ function tickResend(): void {
   if (off) resendTick = setTimeout(tickResend, 1000);
 }
 
-async function submitOAuth(provider: OAuthProvider): Promise<void> {
+async function submitOAuth(provider: OAuthProvider | "passkey"): Promise<void> {
   if (dialog?.kind !== "sign-in" || dialog.busy) return;
   const { email, mode, fields } = dialog;
   setDialog({ ...dialog, busy: true, error: "", message: "", provider });
   try {
     saveOAuthIntent(window.sessionStorage, window.location.search, hooks?.openPath?.());
-    const problem = await signInWithProvider(provider);
+    const problem = provider === "passkey" ? await (await import("./passkey.ts")).leaveForPasskey() : await signInWithProvider(provider);
     if (problem) {
       clearOAuthIntent(window.sessionStorage);
       setDialog({ kind: "sign-in", mode, fields, email, busy: false, error: problem });
@@ -881,14 +931,33 @@ function sayInAuth(words: string, field = ""): void {
   card.scrollTop = 0;
 }
 
+/** The code from the authenticator app, or the recovery code: Survey's SecondStepForm. */
+async function submitCode(): Promise<void> {
+  if (dialog?.kind !== "sign-in" || dialog.busy || !hooks) return;
+  const { email, lost } = dialog;
+  const code = document.querySelector<HTMLInputElement>('.suite-auth [data-suite-field="code"]')?.value ?? "";
+  if (!lost && code.length !== 6) return sayInAuth("Enter the 6 numbers from your authenticator app.", "code");
+  if (lost && !code.trim()) return sayInAuth("Enter your recovery code.", "code");
+  // Dropped in another window, or run out: there is no sign-in left to finish.
+  if (!waitsForCode()) return openAuthForm("login", email);
+  const sent = (dialog = { ...dialog, fields: { ...EMPTY_AUTH_FIELDS, code }, busy: true, error: "" });
+  hooks.paint();
+  focusAuth(sent);
+  const problem = await (lost ? enterRecoveryCode(code) : proveSecondStep(code));
+  if (dialog !== sent) return;
+  if (problem) openAuthForm("code", email, { lost, error: problem });
+  else signedInNow(email);
+}
+
 async function submitAuth(): Promise<void> {
   if (dialog?.kind !== "sign-in" || dialog.busy || !hooks) return;
+  if (dialog.mode === "code") return submitCode();
   const card = document.querySelector<HTMLElement>(".suite-auth");
   // A password manager can fill a field without an input event: read them all as they stand.
   const value = (which: string, kept: string) => card?.querySelector<HTMLInputElement>(`[data-suite-field="${which}"]`)?.value ?? kept;
   const mode = dialog.mode ?? "login";
   const was = { ...EMPTY_AUTH_FIELDS, ...dialog.fields };
-  const fields: AuthFields = { first: value("first", was.first), last: value("last", was.last), password: value("password", was.password), confirm: value("confirm", was.confirm), domain: value("domain", was.domain), agreed: card?.querySelector<HTMLInputElement>("[data-suite-agree]")?.checked ?? was.agreed };
+  const fields: AuthFields = { first: value("first", was.first), last: value("last", was.last), password: value("password", was.password), confirm: value("confirm", was.confirm), domain: value("domain", was.domain), code: "", agreed: card?.querySelector<HTMLInputElement>("[data-suite-agree]")?.checked ?? was.agreed };
   const email = value("email", dialog.email).trim();
   const sentAt = dialog.sentAt ?? 0;
   if (mode === "confirm" || (mode === "reset" && resendWaitSeconds(sentAt) > 0)) return;
@@ -932,6 +1001,7 @@ async function submitAuth(): Promise<void> {
   if (!waiting()) return;
   if (answer === null) signedInNow(email);
   else if (typeof answer === "string") stay(answer);
+  else if ("code" in answer) openAuthForm("code", email);
   else if ("unconfirmed" in answer) openAuthForm("confirm", email, { fields, error: answer.unconfirmed });
   else openAuthForm("sso", email, { fields: { ...EMPTY_AUTH_FIELDS, domain: answer.domain }, error: answer.sso === "required" ? companyRequiredWords(answer.domain) : companyOfferWords(answer.domain) });
 }

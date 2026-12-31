@@ -97,6 +97,21 @@ export function authWords(error: unknown, act: AuthAct): string {
   return text || `Could not ${act} right now. Try again.`;
 }
 
+/** What a refused code or recovery code says (Survey's secondStepErrorMessage). */
+export function secondStepWords(error: unknown): string {
+  if (isNoAnswer(error)) return "Couldn't reach the sign-in server. Check your connection and try again.";
+  const { code = "", status } = (error ?? {}) as AuthErrorLike;
+  if (code === "mfa_verification_failed") return "That code isn't right. Enter the newest one your app shows.";
+  if (code === "recovery_code_wrong") return "That recovery code isn't right. Check it and try again.";
+  if (code === "recovery_code_wait") return "Too many wrong codes. Try again in an hour.";
+  if (code === "over_request_rate_limit" || status === 429) return "Too many tries. Wait a few minutes, then try again.";
+  return "Something went wrong on our side. Please try again.";
+}
+
+/** Where the tab keeps a passkey ask while the person is in their browser (passkey.ts). */
+export const PASSKEY_ASK = "plot.passkey-ask";
+export const PASSKEY_FAILED = "That passkey didn't work. Try again, or sign in another way.";
+
 /** "jane@acme.com", "https://acme.com/x" or "acme.com" as "acme.com"; empty when it is none of them. */
 export function companyDomainFrom(input: string): string {
   let value = input.trim().toLowerCase();
