@@ -7,6 +7,8 @@ import { bomBase, changedDevices, exportLinkedExcel, previewLinkedExcel, type Bo
 import { sampleSchool } from "../scripts/demo/make-site-jobs.ts";
 
 let pushed: PlotDocument;
+/** The same job before any push or pull: nothing to compare the workbook with. */
+let neverSynced: PlotDocument;
 let tabs: XlsxTab[];
 
 beforeAll(async () => {
@@ -14,6 +16,7 @@ beforeAll(async () => {
   const withItem = applyAction({ document: school, action: { type: "setBomItems", edits: [
     { id: "a", field: "description", value: "Patch cord 3 ft" }, { id: "a", field: "partNumber", value: "PC-3" }, { id: "a", field: "qty", value: "10" }, { id: "a", field: "option", value: "yes" },
   ] } });
+  neverSynced = withItem;
   tabs = await readXlsxTabs(exportLinkedExcel(withItem));
   pushed = (["camera", "door", "patching"] as const).reduce((document, kind) => applyAction({ document, action: { type: "exportSchedule", kind } }), withItem);
 });
@@ -59,6 +62,20 @@ it("a Location kept in Plot stays kept on the next pull", async () => {
   expect(locationOf(kept.after, "C-1-01")).toBe("Stair A");
   const again = await pull(kept.after, bytes, kept.bom);
   expect(locationOf(again.after, "C-1-01")).toBe("Stair A");
+});
+
+it.each(["Camera Schedule", "Patching Schedule"])("a first pull takes a Location typed on the %s tab alone", async (name) => {
+  const bytes = edited([[name, "C-1-01", "Location", "Main lobby north"]]);
+  // Nothing to compare with yet, so Plot asks. The other tab still says the old room: that is not an answer.
+  await expect(pull(neverSynced, bytes, undefined)).rejects.toThrow(/both changed/);
+  const first = await pull(neverSynced, bytes, undefined, "take-excel");
+  expect(first.changed).toContain("C-1-01");
+  expect(locationOf(first.after, "C-1-01")).toBe("Main lobby north");
+  const second = await pull(first.after, bytes, first.bom);
+  expect(second.changed).toEqual([]);
+  expect(locationOf(second.after, "C-1-01")).toBe("Main lobby north");
+  const kept = await pull(neverSynced, bytes, undefined, "keep-mine");
+  expect(locationOf(kept.after, "C-1-01")).toBe(locationOf(neverSynced, "C-1-01"));
 });
 
 it("a BOM row typed in Excel comes in once, and follows its later edits", async () => {

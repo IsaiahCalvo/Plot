@@ -145,6 +145,32 @@ function bomAction(document: PlotDocument, rows: XlsxTab["rows"], base?: BomBase
   return { action: { type: "setBomItems", edits }, cells: cellsById };
 }
 
+type Resolution<Field> = { tag: string; field: Field; choice: ScheduleClashChoice };
+
+/**
+ * Apply one tab over what the tabs before it changed. A Location sits on two tabs: a tab that still says what
+ * the job said is not an edit, so it never undoes the cell typed on the other tab (KAL-1074).
+ */
+function applyTab<Field extends string>(
+  job: PlotDocument, after: PlotDocument,
+  Clash: new (...args: never[]) => Error & { clashes: readonly { tag: string; field: Field }[] },
+  choice: ScheduleClashChoice | undefined,
+  apply: (on: PlotDocument, resolutions?: Resolution<Field>[]) => PlotDocument,
+): PlotDocument {
+  const clashesOn = (on: PlotDocument): Error & { clashes: readonly { tag: string; field: Field }[] } | undefined => {
+    try { apply(on); } catch (error) { if (error instanceof Clash) return error; throw error; }
+    return undefined;
+  };
+  const found = clashesOn(after);
+  if (!found) return apply(after);
+  const key = ({ tag, field }: { tag: string; field: Field }): string => `${tag}\n${field}`;
+  const own = after === job ? found : clashesOn(job);
+  const edited = new Set(own?.clashes.map(key));
+  if (own && !choice) throw own;
+  return apply(after, found.clashes.map(({ tag, field }) =>
+    ({ tag, field, choice: edited.has(key({ tag, field })) && choice ? choice : "keep-mine" })));
+}
+
 export async function previewLinkedExcel(document: PlotDocument, bytes: Uint8Array, rooms?: AutoRooms, choice?: ScheduleClashChoice, base?: BomBase) {
   let after = document;
   let bom = base;
@@ -155,24 +181,14 @@ export async function previewLinkedExcel(document: PlotDocument, bytes: Uint8Arr
     if (kind) {
       const rows = parseScheduleTable(tab.rows);
       if (rows.length) {
-        try {
-          after = applyAction({ document: after, action: { type: "applyScheduleExcel", kind, rows, rooms } });
-        } catch (error) {
-          if (!(error instanceof ScheduleClashError) || !choice) throw error;
-          const resolutions = error.clashes.map(({ tag, field }) => ({ tag, field, choice }));
-          after = applyAction({ document: after, action: { type: "applyScheduleExcel", kind, rows, rooms, resolutions } });
-        }
+        after = applyTab(document, after, ScheduleClashError, choice, (on, resolutions) =>
+          applyAction({ document: on, action: { type: "applyScheduleExcel", kind, rows, rooms, ...(resolutions ? { resolutions } : {}) } }));
       }
     } else if (name === PATCHING_TITLE.toLowerCase()) {
       const rows = parsePatchingTable(tab.rows);
       if (rows.length) {
-        try {
-          after = applyAction({ document: after, action: { type: "applyPatchingExcel", rows, rooms } });
-        } catch (error) {
-          if (!(error instanceof PatchingClashError) || !choice) throw error;
-          const resolutions = error.clashes.map(({ tag, field }) => ({ tag, field, choice }));
-          after = applyAction({ document: after, action: { type: "applyPatchingExcel", rows, rooms, resolutions } });
-        }
+        after = applyTab(document, after, PatchingClashError, choice, (on, resolutions) =>
+          applyAction({ document: on, action: { type: "applyPatchingExcel", rows, rooms, ...(resolutions ? { resolutions } : {}) } }));
       }
     } else if (name === bomTab.toLowerCase()) {
       const { action, cells } = bomAction(after, tab.rows, base, choice);
