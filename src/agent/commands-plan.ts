@@ -157,11 +157,14 @@ async function inspectFile(file: string, page: number, whole = false): Promise<I
     const { dxfToPdf } = await import("../document/dxf-to-pdf.ts");
     const { looksLikeDwg } = await import("../document/dxf-tags.ts");
     const dwg = looksLikeDwg(bytes) ? await import("../document/dwg-read.ts") : null;
+    let skipped = 0;
     const fail = (error: unknown): never => {
-      const words = dwg ? dwg.dwgWords(error).message : error instanceof Error ? error.message : "";
+      const words = dwg ? dwg.dwgWords(error, skipped).message : error instanceof Error ? error.message : "";
       throw new ArgsError(words || `Plot can't read ${path.basename(file)}.`);
     };
-    const dxf = dwg ? (await dwg.dwgToDxf(bytes).catch(fail)).dxf : bytes;
+    const read = dwg ? await dwg.dwgToDxf(bytes).catch(fail) : null;
+    skipped = read?.skipped ?? 0;
+    const dxf = read?.dxf ?? bytes;
     const made = await dxfToPdf(dxf, path.basename(file)).catch(fail);
     return inspectPdf(file, made.bytes, 1, whole);
   }

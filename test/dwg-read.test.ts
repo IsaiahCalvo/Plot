@@ -62,6 +62,10 @@ describe("DWG floor plans (vendor/dwg)", () => {
 
   it("words the DXF reader's refusals for the DWG the person picked", () => {
     expect(dwgWords(new Error("That DXF has nothing in model space.")).message).toBe("That DWG has nothing in model space.");
+    // 183 damaged copies of the three fixtures: with every part unreadable, it blamed the layers.
+    const none = new Error("That DXF has nothing Plot can draw. Check that the floor plan's layers are on and thawed, then save it again.");
+    expect(dwgWords(none).message).toContain("layers are on");
+    expect(dwgWords(none, 197).message).toBe(DWG_DAMAGED);
     expect(dxfPlacedNote("A.dwg", { units: TWIN.units, capped: false, farOff: 0 }, 3)).toContain("could not read 3 parts of the drawing");
   });
 });
