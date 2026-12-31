@@ -24,6 +24,7 @@ import { placeFlyouts } from "./flyouts.ts";
 import { watchLightMenu } from "./menu-away.ts";
 import { openPaneList, phoneLayerPane } from "./left-panel.ts";
 import { syncRailSeats } from "./pane-families.ts";
+import { slidePaneTab } from "./pane-tab-slide.ts";
 import { seatLeftPanels } from "./left-seat.ts";
 import { focusDeskForKeys, landKeys } from "./tab-start.ts";
 import { untilHeActs } from "./keep-keys.ts";
@@ -196,10 +197,12 @@ function onChromeClick(event: MouseEvent): void {
   const paneTab = hit("[data-pane-tab]");
   if (paneTab) {
     const to = paneTab.dataset.leftPanel as LeftPane;
-    // The Blocks panel is on its other tab, or he asked for that one: set it before the panel shows, so it opens at its own width.
-    if (to === "stencil") document.querySelector<HTMLElement>(`[data-stencil-tab="${paneTab.dataset.paneTab === "libraries" ? "libraries" : "blocks"}"]`)?.click();
-    openLeftPanel(to);
-    applyChromeState();
+    slidePaneTab(() => {
+      // The Blocks panel is on its other tab, or he asked for that one: set it before the panel shows, so it opens at its own width.
+      if (to === "stencil") document.querySelector<HTMLElement>(`[data-stencil-tab="${paneTab.dataset.paneTab === "libraries" ? "libraries" : "blocks"}"]`)?.click();
+      openLeftPanel(to);
+      applyChromeState();
+    });
     // The tab he pressed went with its panel: the keys go to the same tab in the one that came, or to the Blocks panel's search, as its own tabs do.
     const search = paneTab.dataset.paneTab === "libraries" ? "[data-library-search]" : "[data-stencil-search]";
     const fine = !window.matchMedia?.("(pointer: coarse)").matches;

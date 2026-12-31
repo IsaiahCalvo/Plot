@@ -1,13 +1,13 @@
 import "../styles/pen-type-card.css";
 import { inkOutline } from "../document/ink-outline.ts";
-import { PEN_TYPES, penWidths, type InkSample, type PenType } from "../document/pen-type.ts";
+import { OFFERED_PEN_TYPES, penWidths, type InkSample, type PenType } from "../document/pen-type.ts";
 
 /**
- * Survey's pen picker (PenTypePicker.jsx): three round tiles, each with its name and what it does. The
- * disc draws a wave with that pen's own width rule, so the tile shows what you will draw.
+ * Survey's pen picker (PenTypePicker.jsx): two plain tiles, each with its name and what it does
+ * (KAL-1064). The pill beside the settings draws a wave with that pen's own width rule.
  */
 
-/** A wave with a dip: slow at the ends and quick in the middle, so Pro shows how speed thins it. */
+/** A wave with a dip: slow at the ends and quick in the middle, so Pressure shows how speed thins it. */
 const WAVE: readonly InkSample[] = (() => {
   const points: InkSample[] = [];
   let t = 0;
@@ -39,7 +39,7 @@ export function penSampleSvg(type: PenType, width = 48, height = 36): string {
 
 /** `null`: the picked strokes differ. */
 export function penBodyHtml(now: PenType | null): string {
-  const tile = ({ value, label, sub }: (typeof PEN_TYPES)[number]): string =>
-    `<button type="button" class="pen-tile${value === now ? " is-on" : ""}" data-line-pen="${value}" aria-pressed="${value === now}" aria-label="${label}: ${sub}"><span class="pen-disc">${penSampleSvg(value)}</span><span class="pen-name">${label}</span><span class="pen-sub">${sub}</span></button>`;
-  return `<div class="pen-types" data-line-part="pen" role="group" aria-label="Pen type">${PEN_TYPES.map(tile).join("")}</div>`;
+  const tile = ({ value, label, sub }: (typeof OFFERED_PEN_TYPES)[number]): string =>
+    `<button type="button" class="pen-tile${value === now ? " is-on" : ""}" data-line-pen="${value}" aria-pressed="${value === now}" aria-label="${label}: ${sub}"><span class="pen-name">${label}</span><span class="pen-sub">${sub}</span></button>`;
+  return `<div class="pen-types" data-line-part="pen" role="group" aria-label="Pen type">${OFFERED_PEN_TYPES.map(tile).join("")}</div>`;
 }

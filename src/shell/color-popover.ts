@@ -6,6 +6,7 @@ import { alphaBarHtml, bindAlphaDrag, bottomRowHtml, gridColors, paintAlphaBar, 
 import { floatBeside } from "./float.ts";
 import { icon } from "./icons.ts";
 import { leaveField } from "./leave-field.ts";
+import { letIntoModal } from "./modal-trap.ts";
 import { installSwatchKeys, isLightColor, markSwatch, swatchGroupHtml, type Swatch } from "./swatch-picker.ts";
 
 /**
@@ -117,6 +118,23 @@ function gridHtml(pick: Pick<ColorPick, "none" | "match">, current: string | nul
   return swatchGroupHtml({ label: "Preset colors", swatches: first ? colors.slice(1) : colors, current, attrsOf: (s) => `data-pick="${s.value}"`, cls: "fs-chip", groupCls: "cp-grid", lead: first });
 }
 
+/**
+ * No paper behind the sample (KAL-1064): an ink the card would hide gets a thin line round it instead.
+ * The dark card is near black and the light one white: which of the two the ink would vanish on.
+ */
+export function sampleRim(hex: string): "dark" | "light" | null {
+  const ink = normalizeHex(hex);
+  if (!ink) return null;
+  const rgb = [1, 3, 5].map((at) => Number.parseInt(ink.slice(at, at + 2), 16));
+  const near = (card: readonly number[]): boolean => Math.hypot(...rgb.map((value, i) => value - card[i]!)) < 70;
+  return near([28, 28, 30]) ? "dark" : near([255, 255, 255]) ? "light" : null;
+}
+
+function paintRim(root: HTMLElement): void {
+  const sample = root.querySelector<HTMLElement>(".cp-sample");
+  if (sample) sample.dataset.rim = sampleRim(root.style.getPropertyValue("--cp-line").trim()) ?? "";
+}
+
 export function popoverHtml(pick: Pick<ColorPick, "label" | "value" | "opacity" | "byLayer" | "tabs" | "none" | "match" | "sample">, recent: readonly string[]): string {
   const current = normalizeHex(pick.value);
   const color = current ?? "#000000";
@@ -139,9 +157,9 @@ export function popoverHtml(pick: Pick<ColorPick, "label" | "value" | "opacity" 
     </div>`;
 }
 
-/** Above a button on the tools' card or the selection bar, beside one in a panel. */
+/** Above a button on the tools' card or the selection bar, beside one in a panel, past the end of a dialog's row. */
 function hangOf(anchor: HTMLElement) {
-  return { placement: anchor.closest("[data-command-stack], [data-selection-bar]") ? "top-start" : "left-start", gap: 8, fitHeight: true, minHeight: 200 } as const;
+  return { placement: anchor.closest("[data-command-stack], [data-selection-bar]") ? "top-start" : anchor.closest(".home-dialog") ? "right-start" : "left-start", gap: 8, fitHeight: true, minHeight: 200 } as const;
 }
 
 export function openColorPopover(pick: ColorPick): void {
@@ -166,7 +184,9 @@ export function openColorPopover(pick: ColorPick): void {
   root.innerHTML = popoverHtml(pick, recentColors());
   if (pick.sample) root.style.cssText = pick.sample.style;
   root.classList.toggle("is-none", pick.none?.on === true);
+  paintRim(root);
   document.body.append(root);
+  const leaveModal = letIntoModal(root);
   const picker = root.querySelector("hex-color-picker") as (HTMLElement & { color: string }) | null;
   const hexField = root.querySelector<HTMLInputElement>(".cp-hex input")!;
   const pctField = root.querySelector<HTMLInputElement>("[data-cp-opacity]");
@@ -187,6 +207,7 @@ export function openColorPopover(pick: ColorPick): void {
     const side = pick.tabs?.on === "fill" ? "fill" : "line";
     root.style.setProperty(`--cp-${side}`, color);
     root.style.setProperty(`--cp-${side}-a`, String(alpha));
+    paintRim(root);
   };
   const say = (words: string, field?: HTMLElement): void => {
     error.hidden = false;
@@ -354,6 +375,7 @@ export function openColorPopover(pick: ColorPick): void {
     window.removeEventListener("pointerup", release);
     document.removeEventListener("pointerdown", onDown, true);
     root.remove();
+    leaveModal();
     open = null;
   }
   open = { root, button, close };

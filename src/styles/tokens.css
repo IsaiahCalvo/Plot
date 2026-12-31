@@ -70,14 +70,11 @@
   /* The View card's Page grid on the paper, in Survey's blue, and the light glow a dark Page turns into its shadow (KAL-1001). */
   --page-grid-line: rgb(37 99 235 / 0.16);
   --shadow-dark-page: 0 2px 14px rgb(255 255 255 / 0.45);
-  /* The round Custom color button, as Survey's: every hue, and a white plus over the color he made (KAL-1001). */
+  /* The round Custom color button, as Survey's: every hue, and a plus that reads on the color in its middle (KAL-1001, KAL-1064). */
   --hue-ring: conic-gradient(#ff3b30, #ffcc00, #34c759, #00c7ff, #5856d6, #ff2d92, #ff3b30);
   /* The pen picker's round samples: the same in light and dark, as Survey's. */
-  --pen-disc: #23272e;
-  --pen-disc-ink: #ff5a5f;
-  --pen-disc-ring: #ffffff;
   --on-color: #ffffff;
-  --on-color-edge: rgb(0 0 0 / 0.7);
+  --on-light-color: #131313;
   --handle-ring: var(--select);
   /* Survey's eraser band and lit marks (eraserLook.js), and its finish and text ticks. On the paper, so the same in light and dark. */
   --erase-edge: #313131;
@@ -228,6 +225,9 @@ html[data-theme="dark"] :is(.paper, .paper-draft, .theme-paper, [data-stencil] .
   /* A centred dialog card: Survey's --shadow-dialog, no ring. The card draws its own line border. */
   --shadow-dialog: 0 24px 60px rgba(0, 0, 0, 0.16);
   --shadow-popover: var(--shadow-float);
+  /* A thin line round an ink the card behind it would hide: near-black ink on dark, near-white on light (KAL-1064). */
+  --rim-dark-ink: none;
+  --rim-light-ink: drop-shadow(0 0 0.8px rgba(0, 0, 0, 0.6)) drop-shadow(0 0 1.2px rgba(0, 0, 0, 0.35));
   --shadow-paper: 0 0 0 0.5px #00000014, 0 1px 3px #0000000f, 0 4px 16px #00000014;
   /* Home's own drops (KAL-907): a menu or popover that already has its line border, a phone
      sheet, a dialog card, a picked-up page. Survey's light drops (its --shadow-popover,
@@ -336,6 +336,8 @@ html[data-theme="dark"] :is(.paper, .paper-draft, .theme-paper, [data-stencil] .
   --shadow-tip: 0 12px 30px #00000080;
   --shadow-dialog: 0 24px 60px rgba(0, 0, 0, 0.55);
   --shadow-popover: var(--shadow-float);
+  --rim-dark-ink: drop-shadow(0 0 0.8px rgba(255, 255, 255, 0.75)) drop-shadow(0 0 1.2px rgba(255, 255, 255, 0.45));
+  --rim-light-ink: none;
   --shadow-paper: 0 0 0 0.5px #00000066, 0 1px 3px #00000059, 0 4px 16px #00000066;
   --shadow-menu: 0 12px 28px rgba(0, 0, 0, 0.5);
   --shadow-sheet: 0 18px 54px rgba(0, 0, 0, 0.52);

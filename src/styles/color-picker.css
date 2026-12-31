@@ -26,13 +26,20 @@
   padding: 9px;
 }
 
-/* The sample sits on paper: a pale line on a dark card would not read as it prints. */
+/* The sample stands on the card itself, with no paper behind it (KAL-1064). */
 .fs-color-pop .cp-sample svg {
   display: block;
   width: 192px;
   height: 41px;
-  border-radius: 6px;
-  background: var(--paper);
+}
+
+/* An ink the card would hide gets a thin line round it, in that mode only (tokens.css). */
+.fs-color-pop .cp-sample[data-rim="dark"] svg {
+  filter: var(--rim-dark-ink);
+}
+
+.fs-color-pop .cp-sample[data-rim="light"] svg {
+  filter: var(--rim-light-ink);
 }
 
 .fs-color-pop .cp-card {

@@ -1,4 +1,5 @@
 import { toggleTextAlignCard } from "./text-align-card.ts";
+import { glideSamples } from "./sample-glide.ts";
 import { isWordMark, markWord, WORD_MARKS } from "./text-side.ts";
 import { textAlignLabel } from "../vendor/survey-feel/textAlignGrid.js";
 import { calloutHeadWord } from "../document/callout-head.ts";
@@ -113,6 +114,10 @@ function rowFill(from: HTMLElement): FillStyle | undefined {
 
 /** Sends the edit to the target. A string back means Plot refused it, and says why. */
 export function applyStyleEdit(from: HTMLElement, edit: ShapeStyleEdit, inline = false): string | void {
+  return glideSamples(() => sendStyleEdit(from, edit, inline));
+}
+
+function sendStyleEdit(from: HTMLElement, edit: ShapeStyleEdit, inline: boolean): string | void {
   const tool = from.dataset.fsTool;
   if (tool === "wall") return editNextWall(edit);
   if (tool && isPaintTool(tool)) return editTool(tool, edit);

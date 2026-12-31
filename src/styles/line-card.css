@@ -97,11 +97,23 @@
   padding: 0;
   border: 0;
   border-radius: 50%;
-  background: var(--hue-ring);
+  background: none;
+  isolation: isolate;
   color: var(--ink);
   cursor: pointer;
 }
 
+/* The rainbow. It and the plus always stay, so the way to the color picker is never lost (Isaiah, 2026-12-31). */
+#app .quick-custom::after {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  border-radius: 50%;
+  background: var(--hue-ring);
+}
+
+/* The middle: the bar's own fill, or the color in use when it is none of the three. */
 #app .quick-custom::before {
   content: "";
   position: absolute;
@@ -114,14 +126,23 @@
   position: relative;
 }
 
+/* In use, it is as big as a picked disc: the same fill and gap, with the rainbow for its ring. */
+#app .quick-custom.is-on::after {
+  inset: -4px;
+}
+
 #app .quick-custom.is-on::before {
+  inset: 0;
   background: var(--swatch);
-  box-shadow: 0 0 0 1px var(--chrome);
+  box-shadow: 0 0 0 2px var(--chrome);
 }
 
 #app .quick-custom.is-on > .ic {
   color: var(--on-color);
-  filter: drop-shadow(0 0 1px var(--on-color-edge));
+}
+
+#app .quick-custom.is-on.is-light > .ic {
+  color: var(--on-light-color);
 }
 
 #app .quick-custom:hover {
@@ -135,6 +156,12 @@
 #app .quick-custom:focus-visible {
   outline: none;
   box-shadow: var(--focus-ring);
+}
+
+#app .quick-custom.is-on:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 5px;
+  box-shadow: none;
 }
 
 #app .set-pill {

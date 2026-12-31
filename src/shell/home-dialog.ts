@@ -65,6 +65,9 @@ export function homeDialogHtml(input: HomeDialogInput, id = "home-dialog"): stri
   </div>`;
 }
 
+/** The color popover (color-popover.ts), open over a dialog. */
+const overDialog = (): boolean => document.querySelector(".fs-color-pop") !== null;
+
 const FOCUSABLE = "button:not(:disabled), [href], input:not(:disabled), select:not(:disabled), textarea:not(:disabled), [tabindex]:not([tabindex='-1'])";
 
 /** Open a dialog over the page; it returns the card (to bind its parts) and its close. */
@@ -86,6 +89,8 @@ export function openHomeDialog(input: HomeDialogInput): HomeDialog {
   stack.push(scrim);
   const onKey = (event: KeyboardEvent) => {
     if (stack.at(-1) !== scrim || event.defaultPrevented) return;
+    // The color popover over it takes its own keys: Escape shuts the popover, not the dialog under it too.
+    if (overDialog()) return;
     if (event.key === "Escape") {
       event.preventDefault();
       event.stopPropagation();
@@ -109,6 +114,7 @@ export function openHomeDialog(input: HomeDialogInput): HomeDialog {
     closed = true;
     unglide();
     document.removeEventListener("keydown", onKey, true);
+    window.removeEventListener("pointerdown", onAnyDown, true);
     stack.splice(stack.indexOf(scrim), 1);
     if (app) app.inert = wasInert;
     // Leaving, it is no longer a dialog for anything that asks (a New Document waits for open dialogs to go).
@@ -140,9 +146,13 @@ export function openHomeDialog(input: HomeDialogInput): HomeDialog {
     }
   }
   document.addEventListener("keydown", onKey, true);
+  let popoverWasOpen = false;
+  const onAnyDown = (): void => { popoverWasOpen = overDialog(); };
+  window.addEventListener("pointerdown", onAnyDown, true);
   // A press that starts and ends on the scrim closes it (Survey's onClick), not one that ends there from a drag.
   let downOnScrim = false;
-  scrim.addEventListener("pointerdown", (event) => { downOnScrim = event.target === scrim; });
+  // On the way in, before the press shuts an open color popover: that press does no more than that.
+  scrim.addEventListener("pointerdown", (event) => { downOnScrim = event.target === scrim && !popoverWasOpen; });
   scrim.addEventListener("click", (event) => {
     if (event.target === scrim && downOnScrim && !busy && (input.scrimCloses?.() ?? true)) close();
   });
