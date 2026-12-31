@@ -75,7 +75,8 @@ export function renderFieldReviewHtml(input: { suggestions: readonly FieldSugges
   const groups = GROUPS.map((group) => {
     const rows = input.suggestions.filter((s) => s.kind === group.kind);
     if (rows.length === 0) return "";
-    const title = rows.every((s) => s.kind !== "photos" || s.attachments.every((entry) => mediaSort(entry) === "photo")) ? group.title : "New Media";
+    const title = rows.some((s) => s.kind === "photos" && s.takeOff) ? "Photos and media"
+      : rows.every((s) => s.kind !== "photos" || s.attachments.every((entry) => mediaSort(entry) === "photo")) ? group.title : "New Media";
     return `
     <section class="ir-group">
       <h3>${title} <span class="num">${rows.length}</span></h3>

@@ -322,3 +322,38 @@ describe("a sticky note the field placed (KAL-1055)", async () => {
     expect([after!.sticky, after!.note]).toEqual([true, "Door swings in"]);
   });
 });
+
+describe("a red line the field told of, taken here, and changed on both sides after (KAL-1055)", async () => {
+  const start = (await landed(createProject({ name: "Parts" }), await walkOf({ nodes: [{ id: "c1", tag: "C1", x: 0.2, y: 0.3 }] }))).document;
+  const told = (print: string, more: object = {}) => ({ ...line, print, ...more });
+  const at = (day: number) => ({ exportedAt: `2026-12-${day}T12:00:00.000Z` });
+  const first = take(start, from(start, [told("w1~a.b.c")], at(10)));
+  const shape = (document: PlotDocument) => page(document).shapes[0]!;
+  const edit = (document: PlotDocument, change: (one: Shape) => Shape) => parsePlot(serializePlot({ ...document, sections: document.sections.map((section) => ({ ...section, sheets: section.sheets.map((sheet) => (sheet.id === page(document).id ? { ...sheet, shapes: sheet.shapes.map(change) } : sheet)) })) } as PlotDocument));
+  const recolored = edit(first, (one) => ({ ...one, stroke: { ...one.stroke, color: "#0000ff" } }));
+
+  it("takes a move and keeps the color given here since, and still says it was changed here", () => {
+    const moved = from(recolored, [told("w2~z.b.c", { points: [{ x: 0.4, y: 0.3 }, { x: 0.45, y: 0.4 }], takenSeen: "" })], at(11));
+    const next = take(recolored, moved);
+    expect(shape(next).stroke.color).toBe("#0000ff");
+    expect(shape(next).geom).not.toEqual(shape(recolored).geom);
+    expect(markChangedHere(page(next), shape(next))).toBe(true);
+    // The same told once more is no news.
+    expect(kinds(next, from(next, [told("w2~z.b.c", { points: [{ x: 0.4, y: 0.3 }, { x: 0.45, y: 0.4 }], takenSeen: "" })], at(12)))).toEqual([]);
+  });
+
+  it("takes a Note alone and still says its color was changed here", () => {
+    expect(markChangedHere(page(recolored), shape(recolored))).toBe(true);
+    const next = take(recolored, from(recolored, [told("w1~a.b.c", { note: "Crew note", changedFacts: ["note"], takenSeen: "" })], at(11)));
+    expect(shape(next)).toMatchObject({ note: "Crew note", stroke: { color: "#0000ff" } });
+    expect(markChangedHere(page(next), shape(next))).toBe(true);
+    // The Note itself is not a change made here.
+    const plain = take(first, from(first, [told("w1~a.b.c", { note: "Crew note", changedFacts: ["note"], takenSeen: "" })], at(11)));
+    expect(markChangedHere(page(plain), shape(plain))).toBe(false);
+  });
+
+  it("remembers the Note it took beside a new look", () => {
+    const next = take(recolored, from(recolored, [told("w2~z.b.c", { note: "Crew note", changedFacts: ["note"], points: [{ x: 0.4, y: 0.3 }, { x: 0.45, y: 0.4 }], takenSeen: "" })], at(11)));
+    expect(page(next).fieldMarks![shape(next).id]!.facts).toMatchObject({ note: "Crew note", at: at(11).exportedAt });
+  });
+});

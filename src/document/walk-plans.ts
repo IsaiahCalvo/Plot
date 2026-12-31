@@ -3,7 +3,7 @@ import type { PlotAction, PlotDocument } from "./model.ts";
 import { loadBroughtPdf } from "./pdf-unlock.ts";
 import { sameDrawingSource } from "./plan-space.ts";
 import { allSheets, drawingNumber, type Sheet } from "./sheet.ts";
-import { turnLikeOld } from "./turn-plan.ts";
+import { turnedPdfBytes, turnLikeOld } from "./turn-plan.ts";
 import { sameUnderlayShape } from "./underlay-carry.ts";
 import { decodeUnderlayBytes, type PlaceUnderlayInput, type Underlay } from "./underlay.ts";
 import type { PlanSent } from "./walk-record.ts";
@@ -31,6 +31,10 @@ const wordsPrint = (words: string): string => printOf(words.length, (i) => words
 
 /** The plan as it stands on the Sheet: its file, its page, and the turn the designer gave it. */
 const herePrint = ({ source }: Underlay): string => `${wordsPrint(source.bytesBase64)}.${source.page}`;
+
+/** Whether the plan here draws what the walk last sent. Rotate plan writes the file anew and draws nothing else, and the new version is turned the same. */
+const sentPlan = async ({ source }: Underlay, sent: string): Promise<boolean> =>
+  source.kind === "pdf" && !source.levelled && await planPrint(decodeUnderlayBytes(source.bytesBase64), source.page - 1) === sent;
 
 /** What says nothing of the drawing: who holds it, notes about it, and how its bytes are packed. */
 const NOT_DRAWN = new Set(["/Parent", "/P", "/Metadata", "/PieceInfo", "/LastModified", "/StructParent", "/StructParents", "/Length", "/Filter", "/DecodeParms"]);
@@ -125,6 +129,22 @@ const rotateIn = async (bytes: Uint8Array, index: number): Promise<number> => {
 const rotateOf = async ({ kind, bytesBase64, page, turned = 0, levelled }: { readonly kind: string; readonly bytesBase64: string; readonly page?: number; readonly turned?: number; readonly levelled?: unknown }): Promise<number | undefined> =>
   kind === "pdf" && !levelled ? quarterTurn(await rotateIn(decodeUnderlayBytes(bytesBase64), (page ?? 1) - 1) - turned) : undefined;
 
+/**
+ * Someone turned the page in Walkthru, and then it got a new version. The Sheet keeps the way up the page first came
+ * (KAL-1005), so the new version is turned back to it, or it lies across the old one and every Block stands off its
+ * room. An architect may save the same way up with another /Rotate: one that fits as it comes is left alone.
+ */
+async function wayItCame(here: Underlay, came: number | undefined, next: PlaceUnderlayInput): Promise<PlaceUnderlayInput> {
+  if (came === undefined || next.mimeType !== "application/pdf") return next;
+  const back = quarterTurn(came - (await rotateIn(decodeUnderlayBytes(next.bytesBase64), (next.page ?? 1) - 1)));
+  const size = { width: next.sourceWidth, height: next.sourceHeight };
+  const turned = back % 180 ? { width: size.height, height: size.width } : size;
+  // The shape before the designer turned the plan here.
+  const old = (here.source.turned ?? 0) % 180 ? { width: here.source.height, height: here.source.width } : here.source;
+  if (!back || !sameUnderlayShape(old, turned)) return next;
+  return { ...next, bytesBase64: await turnedPdfBytes({ source: next }, back), sourceWidth: turned.width, sourceHeight: turned.height };
+}
+
 export class WalkPlans {
   readonly changes: WalkChange[] = [];
   readonly #seen: Seen[] = [];
@@ -165,12 +185,12 @@ export class WalkPlans {
     if (!seen.changed) return [];
     const next = await read();
     if (!next) return [];
-    const placed = await turnLikeOld(here, next);
+    const placed = await turnLikeOld(here, await wayItCame(here, was?.rotate, next));
     const size = { width: placed.sourceWidth, height: placed.sourceHeight };
     const fits = sameUnderlayShape(here.source, size);
     const why = this.#older ? "This file is older than the last one."
       : !was?.here ? "Plot can't tell if you changed this here."
-      : herePrint(here) !== was.here ? "You changed this plan here."
+      : herePrint(here) !== was.here && !(await sentPlan(here, was.sent)) ? "You changed this plan here."
       : !fits ? "The new page has another shape, so check where the Blocks sit after."
       : undefined;
     const id = `plan:${key}`;

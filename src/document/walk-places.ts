@@ -7,7 +7,7 @@ import type { WalkChange } from "./walk-resend.ts";
 
 /**
  * A page's Building, Wing and Floor, typed in Walkthru after the job first took the walk (KAL-1055). They came with a
- * new page only, so a place filled in later never reached Plot, its tags or its schedules.
+ * new page only, so a place filled in later never reached Plot, its tags or its schedules. The same for its name.
  */
 
 const FIELDS = ["building", "wing", "floor"] as const;
@@ -28,6 +28,16 @@ export function sharedFloor(document: Pick<PlotDocument, "walks">, sheet: Sheet)
   const noneSaid = key && sheet.buildingFloor === 1 && !sheet.importedFloorLabel && !hasFloorAreas(sheet)
     && document.walks?.some((walk) => walk.places?.[key]) && !document.walks.some((walk) => walk.places?.[key]?.floor);
   return noneSaid ? undefined : sheetFloorLabel(sheet);
+}
+
+/**
+ * What a Sheet made from this page is called: the page's title, with the walk's floor words ("Level 1", "Basement")
+ * when the title doesn't have them (#530). `moved`: Plot gave the Sheet another floor code than the words say (#562).
+ */
+export function pageSheetName(title: string, words: string, moved = false): string {
+  const code = parseFloor(words);
+  const own = words && (moved || code === null || words.toLowerCase() !== floorLabel(code).toLowerCase()) && !title.toLowerCase().includes(words.toLowerCase());
+  return own ? `${title} — ${words}` : title;
 }
 
 /** The walk's floor words as a Sheet says them: "2" for "2", "Level 2" for "Level 2". A new page with none is on floor 1. */
@@ -59,10 +69,23 @@ export function placeChanges(input: {
   const shown = (field: Field, words: string): string => (field === "floor" ? floorHere(words).shown : field === "building" && words ? input.short(words) : words);
   const onSheet = (sheet: Sheet, field: Field): string => (field === "floor" ? sheetFloorLabel(sheet) : clean(sheet[field]));
 
+  const said = (value: string) => (value ? `"${value}"` : "blank");
   for (const page of input.pages) {
     const sheet = allSheets(document).find((one) => one.id === page.sheetId);
     if (!sheet) continue;
     const was = input.sent.get(page.key);
+    // A floor renamed in the walk. The designer's own name for the Sheet stays until they tick it.
+    if (was?.title && page.place.title) {
+      const [before, to] = [was, page.place].map((place) => pageSheetName(place.title!, place.floor ?? "")) as [string, string];
+      if (before !== to && sheet.name !== to) {
+        const why = input.older ? "This file is older than the last one." : sheet.name === before ? undefined : "You changed this here.";
+        const id = `name:${page.key}`;
+        const ticked = input.ticks[id] ?? !why;
+        const number = drawingNumber(sheet.id);
+        changes.push({ id, kind: "name", tag: number, words: `${number} Name: ${said(sheet.name)} to ${said(to)}`, ticked, ...(why ? { why } : {}) });
+        if (ticked) step({ type: "editTitleBlockField", sheetId: sheet.id, edit: { field: "drawingTitle", value: to } });
+      }
+    }
     for (const field of FIELDS) {
       const words = page.place[field] ?? "";
       const before = was?.[field] ?? "";
@@ -77,7 +100,6 @@ export function placeChanges(input: {
       const id = `${field}:${page.key}`;
       const ticked = input.ticks[id] ?? !why;
       const number = drawingNumber(sheet.id);
-      const said = (value: string) => (value ? `"${value}"` : "blank");
       changes.push({ id, kind: field, tag: number, words: `${number} ${TITLE[field]}: ${said(here)} to ${said(to)}`, ticked, ...(why ? { why } : {}) });
       if (!ticked) continue;
       if (field === "building") step({ type: "setSheetBuilding", sheetId: sheet.id, building: to });
