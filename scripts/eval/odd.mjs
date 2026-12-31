@@ -1,5 +1,6 @@
 // Plot used the way people really use it: Back, a press in the middle of typing, no room left, a part that won't load,
 // Undo in a hurry, the same job opened again and again. Each line is a fault found once by hand (KAL-1016).
+import { listed, runAction } from "./actions.mjs";
 import { share, sleep } from "./kit.mjs";
 
 /** An 8 by 6 photo with a GPS place in it, turned, as a phone makes them. */
@@ -441,6 +442,31 @@ export async function odd(bench, check) {
     const tools = await next.evaluate(() => [...document.querySelectorAll(".dock button[data-ro]")].filter((e) => e.checkVisibility()).map((e) => [e.getAttribute("aria-label") || e.innerText.trim(), e.dataset.tip || e.title]));
     await one.shut();
     return share(Math.max(tools.length, 20), [...tools.filter(([, tip]) => !/read-only/i.test(tip)).map(([name]) => name), ...Array(Math.max(0, 20 - tools.length)).fill("no tool")]);
+  });
+
+  await check("Odd use", "In a read-only tab no action says it did what it was refused, and none asks for a file or opens a window for it", async () => {
+    const one = await bench.window();
+    await one.open(); await sleep(500);
+    const next = await one.page.context().newPage();
+    const wrong = [];
+    let now = "";
+    next.on("filechooser", () => wrong.push(`${now} asks for a file`));
+    await next.goto(bench.start); await next.waitForSelector("html[data-booted]", { state: "attached" }); await sleep(800);
+    if (!(await next.locator(".app.has-project").count())) await next.locator(".landing-row-title", { hasText: "Sample School" }).first().dblclick();
+    await next.waitForSelector(".save-banner:not([hidden])"); await sleep(800);
+    const found = new Map(await listed(next, "tdwhspi"));
+    let ran = 0;
+    for (const [id, label] of found) {
+      if (!/^(Trim margins|Words to front|Hatches to back|Show all Layers|Duplicate this Page|Place floor plan|Import SVG|Delete duplicates|Image)$/.test(label)) continue;
+      now = label; ran += 1;
+      await next.keyboard.press("Escape"); await next.evaluate(() => { globalThis.__evalToasts = []; });
+      await runAction(next, id, label); await sleep(700);
+      const said = await next.evaluate(() => [...new Set([...globalThis.__evalToasts, ...[...document.querySelectorAll(".toast, [aria-modal=true]")].filter((e) => e.checkVisibility()).map((e) => e.innerText.trim().slice(0, 40))])].filter(Boolean).join(" / "));
+      if (said) wrong.push(`${label}: ${said}`);
+    }
+    await one.shut();
+    const each = [...new Map(wrong.map((words) => [words.split(/:| asks/)[0], words])).values()];
+    return share(9, [...each, ...Array(Math.max(0, 9 - ran)).fill("not found")]);
   });
 
   await check("Odd use", "No error in the console", () => share(1, w.errors.filter((e) => !/QuotaExceeded|full disk/.test(e))));

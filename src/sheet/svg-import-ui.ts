@@ -1,3 +1,4 @@
+import { blocksEdits } from "../shell/save-guard.ts";
 import type { Point } from "../document/geom.ts";
 import { isSvgFileName, svgImport } from "../document/svg-import.ts";
 import { registerCommand } from "../shell/command-registry.ts";
@@ -81,6 +82,7 @@ export function installImportSvg(): void {
   installed = true;
   rememberDrops();
   const run = (): void => {
+    if (blocksEdits()) return;
     void importSvg().then((said) => {
       if (said) say(said.words, said.tone);
     });

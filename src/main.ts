@@ -4654,6 +4654,20 @@ async function returnToHome(): Promise<void> {
 }
 
 /**
+ * A read-only or locked job turned an edit down since his last press or key. The command that sent
+ * it goes on to say "Margins trimmed" or "Words brought to front", which is not so: setStatus drops
+ * those words, and the notice, which flashes, says why.
+ */
+let editRefused = false;
+for (const kind of ["pointerdown", "keydown"] as const) document.addEventListener(kind, () => { editRefused = false; }, true);
+// Nor does it ask for a file it can't place.
+document.addEventListener("click", (event) => {
+  if (!state.document || !(event.target instanceof Element) || !event.target.closest("[data-underlay-proxy], input[data-underlay-file], [data-place-picture], [data-import-svg]") || !blocksEdits()) return;
+  event.preventDefault();
+  event.stopImmediatePropagation();
+}, true);
+
+/**
  * The one door every document write goes through. It applies the action and
  * records the checkpoint together, so no call site can write the document and
  * forget the undo step.
@@ -4671,6 +4685,7 @@ function applyTracked(input: {
 }): PlotDocument {
   // A read-only tab (another tab edits this job) drops the edit; the banner says why.
   if (blocksEdits()) {
+    if (historyLabel(input.action) !== null) editRefused = true;
     return input.document;
   }
   if (fieldSession && input.fieldSession !== fieldSession.key) {
@@ -4896,6 +4911,10 @@ function setStatus(
   action: { label: string; run: () => void } | null = null,
   durationMs?: number,
 ): void {
+  if (editRefused && kind === "ok" && message) {
+    if (state.status) clearStatus();
+    return;
+  }
   if (heldNote && kind === "ok" && message && message !== HELD_WORDS && !/held inside/i.test(message)) {
     message = `${message} · held inside the Viewport`;
   }
@@ -8014,6 +8033,7 @@ async function setPlainDrawingScale(label: string | null): Promise<void> {
 }
 
 function openDuplicatePrompt(): void {
+  if (state.document && blocksEdits()) return;
   const sheet = selectedSheet();
   // A page Plot draws copies at once, with no floor to ask for (sheet-menu.ts).
   if (sheet?.generated && duplicateGeneratedPage(sheet.id)) return;
@@ -14012,6 +14032,7 @@ function provideSlots(): void {
       const before = state.document;
       try {
         state.document = applyTracked({ document: state.document, action });
+        if (editRefused) return false;
         if (then?.pick && state.selectedSheetId) {
           state.document = applyTracked({ document: state.document, action: { type: "selectItems", sheetId: state.selectedSheetId, items: then.pick } });
         }

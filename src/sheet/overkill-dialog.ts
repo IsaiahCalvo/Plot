@@ -1,3 +1,4 @@
+import { blocksEdits } from "../shell/save-guard.ts";
 import { doubledDevices, doubledExtras } from "../document/device-doubles.ts";
 import { OVERKILL_DEFAULTS, overkillOn, type OverkillIgnore } from "../document/edit-overkill.ts";
 import { isLayerHidden, isLayerLocked } from "../document/layers.ts";
@@ -37,7 +38,7 @@ function close(): void {
 
 export function openOverkill(): void {
   const d = editDesk();
-  if (!d) return;
+  if (!d || blocksEdits()) return;
   close();
   const picked = currentItems().filter((i) => i.kind === "shape");
   const editable = (layerId: string): boolean => !isLayerHidden(d.sheet.layerStates, layerId) && !isLayerLocked(d.sheet.layerStates, layerId);
