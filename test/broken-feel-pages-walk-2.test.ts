@@ -18,9 +18,14 @@ import { undoLabel, openSheet, drawRectangles, pagesWalk } from "./broken-feel-p
  */
 async function holdKeys(page: Page, control: Locator): Promise<void> {
   await page.waitForFunction(() => document.activeElement?.matches("[data-desk]") ?? false, undefined, { timeout: 15_000 });
+  await focusHeld(control);
+}
+
+/** Puts the keys on a control and waits until they stay there: a late paint of the page can still take them. */
+async function focusHeld(control: Locator): Promise<void> {
   for (let i = 0; i < 20; i += 1) {
     await control.focus();
-    await page.waitForTimeout(500);
+    await control.page().waitForTimeout(500);
     if (await control.evaluate((el) => el === document.activeElement)) return;
   }
 }
@@ -567,7 +572,7 @@ describe("keys on the pages Plot draws, in the browser (2)", () => {
     await openSheet(page, "B1");
     const active = (): Promise<string> => page.evaluate(() => (document.activeElement as HTMLElement | null)?.getAttribute("aria-label") ?? document.activeElement?.tagName ?? "none");
     await page.click('[data-left-panel="layers"]');
-    await page.focus('[data-left-pane=layers] [data-layer-id="layer-cameras"] [data-layer-lock]');
+    await focusHeld(page.locator('[data-left-pane=layers] [data-layer-id="layer-cameras"] [data-layer-lock]'));
     // Down did nothing on a Layer's buttons.
     await page.keyboard.press("ArrowDown");
     expect(await active()).toBe("Lock Doors");

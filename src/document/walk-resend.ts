@@ -54,6 +54,8 @@ export function resentChanges(input: {
   pkg: FieldPackage & { readonly pages?: readonly { readonly pageId?: string; readonly widthPt?: number; readonly heightPt?: number }[] };
   items: readonly ResentItem[];
   turns: ReadonlyMap<string, number>;
+  /** The same turns by the walk's own key of the page, those of pages this file has nothing on, or no longer has, with them. */
+  turnOfPage?: ReadonlyMap<string, number>;
   sent: ReadonlyMap<string, WalkSent>;
   ticks: Readonly<Record<string, boolean>>;
   /** The file is from before the walk's last send: nothing in it starts ticked. */
@@ -89,8 +91,6 @@ export function resentChanges(input: {
     const at = own?.source?.app === "plot" ? planAt(sheet!, own, { x: was.x, y: was.y }) : underlayToViewport({ u: spot.x, v: spot.y }, plan!.placement);
     return Math.hypot(at.xIn - device.placement.xIn, at.yIn - device.placement.yIn) <= 0.02;
   };
-  const turnOfPage = new Map(back.filter((one) => one.page).map((one) => [one.page!, input.turns.get(clean(one.item.pageId)) ?? 0]));
-
   type Found = { readonly change: Omit<WalkChange, "ticked">; readonly suggestion: FieldSuggestion };
   const found: Found[] = [];
   const add = (kind: WalkChange["kind"], suiteId: string, device: Device, suggestion: FieldSuggestion, words: string, state: "same" | "mine" | "unknown") => found.push({
@@ -109,7 +109,7 @@ export function resentChanges(input: {
       if (known && was.page === page && was.x !== undefined && was.y !== undefined && !farOnPage(item.position!, { x: was.x, y: was.y }, clean(item.pageId))) continue;
       const to = drawingNumber(suggestion.sheetId);
       add("move", suiteId, device, suggestion, suggestion.fromSheetId ? `Move ${device.name} from ${drawingNumber(suggestion.fromSheetId)} to ${to}` : `Move ${device.name} on ${to}`,
-        state(known && untouchedSpot(device, was, turnOfPage.get(was.page!) ?? 0)));
+        state(known && untouchedSpot(device, was, input.turnOfPage?.get(was.page!) ?? 0)));
     } else if (suggestion.kind === "tag") {
       if (known && clean(item.tag) === (was.tag ?? "")) continue;
       add("tag", suiteId, device, suggestion, `Rename ${device.name} to ${suggestion.newTag}`, state(known && device.name === (was.tagHere ?? was.tag)));

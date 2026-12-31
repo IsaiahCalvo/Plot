@@ -1983,16 +1983,17 @@ export function parseDevice(value: unknown): Device {
 
 export const FIELD_TAKEN_WORDS = ["tag", "location", "wing", "notes", "description"] as const;
 /** The field's own words and spot (a fraction of its page), each with when the file that brought it was made. */
-export type FieldTaken = { readonly [K in (typeof FIELD_TAKEN_WORDS)[number]]?: { readonly said: string; readonly at: string } } & {
+export type FieldTaken = { readonly [K in (typeof FIELD_TAKEN_WORDS)[number]]?: { readonly said: string; readonly at: string;
+  /** What a walk had said straight to Survey by then, and when. The walk's next word here is held against it. */ readonly walk?: { readonly id: string; readonly at: string; readonly said: string } } } & {
   readonly spot?: { readonly x: number; readonly y: number; readonly at: string };
 };
 
 function parseFieldTaken(value: unknown): { fieldTaken?: FieldTaken } {
   if (!value || typeof value !== "object") return {};
-  const from = value as Record<string, { said?: unknown; at?: unknown; x?: unknown; y?: unknown } | undefined>;
+  const from = value as Record<string, { said?: unknown; at?: unknown; x?: unknown; y?: unknown; walk?: { id?: unknown; at?: unknown; said?: unknown } } | undefined>;
   const words = FIELD_TAKEN_WORDS.flatMap((key) => {
     const one = from[key];
-    return typeof one?.said === "string" && typeof one.at === "string" ? [[key, { said: one.said, at: one.at }] as const] : [];
+    return typeof one?.said === "string" && typeof one.at === "string" ? [[key, { said: one.said, at: one.at, ...(typeof one.walk?.id === "string" && typeof one.walk.at === "string" && typeof one.walk.said === "string" ? { walk: { id: one.walk.id, at: one.walk.at, said: one.walk.said } } : {}) }] as const] : [];
   });
   const spot = from.spot;
   const kept = {

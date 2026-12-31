@@ -397,6 +397,21 @@ describe("keys on the pages Plot draws, in the browser", () => {
     await page.context().close();
   }, 120_000);
 
+  it("a click in a Closet's name keeps the keys there through a paint", async () => {
+    const page = await open();
+    await openSheet(page, "B1");
+    await page.locator('.icon-rail [data-left-panel="closets"]').click();
+    await page.locator('.left-panel:visible input[data-cl-field="name"]').first().click();
+    // A paint he did not ask for with a key or a press, as the panel's own late one is on a slow computer.
+    const other = page.locator(".left-panel:visible .clo-main[aria-pressed=false]").first();
+    await page.evaluate(() => { (window as unknown as { was: Element | null }).was = document.activeElement; });
+    await other.evaluate((el) => (el as HTMLElement).click());
+    await page.waitForFunction(() => !(window as unknown as { was: Element }).was.isConnected, undefined, { timeout: 5000 });
+    await page.waitForTimeout(500);
+    expect(await page.evaluate(() => document.activeElement?.matches('[data-cl-field="name"]') ?? false)).toBe(true);
+    await page.context().close();
+  }, 120_000);
+
   it("the action search finds the Next card's step, so the keys reach it without forty Tabs", async () => {
     // The sample school is ready to issue, and Issue has no card (it is the header's button): B01 with
     // its scale wiped has a step to take, "Set the scale".
