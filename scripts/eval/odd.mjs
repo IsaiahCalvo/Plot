@@ -252,6 +252,90 @@ export async function odd(bench, check) {
     return share(3, lost.filter(Boolean));
   });
 
+  await check("Odd use", "A list of the tool settings row, open while the row is drawn again: Escape and a second press still know its button", async () => {
+    const one = await bench.window(), p = one.page;
+    await one.open();
+    await p.locator(".sheet-tab", { hasText: "A02" }).first().click(); await sleep(900);
+    await p.evaluate(() => document.querySelector('[data-desk-tool="callout"]')?.click()); await sleep(400);
+    const pill = p.locator('.set-pill[data-line-open="head"]:visible'), list = p.locator(".line-card.is-head:visible");
+    // The row is made anew, as entering a Viewport or a save's answer does it.
+    const anew = () => p.evaluate(() => { const old = document.querySelector('.set-pill[data-line-open="head"]'); old.replaceWith(old.cloneNode(true)); });
+    const wrong = [];
+    await pill.click(); await list.waitFor(); await anew(); await p.keyboard.press("Escape"); await sleep(300);
+    if (!(await p.evaluate(() => document.activeElement?.matches('.set-pill[data-line-open="head"]')))) wrong.push("the keys are on nothing");
+    await pill.click(); await list.waitFor(); await anew(); await pill.click(); await sleep(400);
+    if (await list.count()) wrong.push("a second press opened it again");
+    await one.shut();
+    return share(2, wrong);
+  });
+
+  await check("Odd use", "Every list button of the tool settings row and the bottom bar shuts its list on the second press", async () => {
+    const one = await bench.window(), p = one.page;
+    await one.open();
+    await p.locator(".sheet-tab", { hasText: "A02" }).first().click(); await sleep(900);
+    const arm = () => p.evaluate(() => { const b = document.querySelector('[data-desk-tool="callout"]'); if (b.getAttribute("aria-pressed") !== "true") b.click(); });
+    await arm(); await sleep(400);
+    const buttons = p.locator("[data-command-stack] [aria-haspopup]:visible, .dock [aria-haspopup]:visible");
+    const up = () => p.evaluate(() => [...document.querySelectorAll("[role=dialog],[role=menu],[role=listbox],.popover,.flyout,.list-card")].filter((e) => e.checkVisibility()).length);
+    const wrong = [], all = await buttons.count();
+    for (let i = 0; i < all; i += 1) {
+      const name = await buttons.nth(i).getAttribute("aria-label"), before = await up();
+      await buttons.nth(i).click(); await sleep(250);
+      const open = await up();
+      await buttons.nth(i).click(); await sleep(300);
+      if (open <= before) wrong.push(`${name} did not open`);
+      else if ((await up()) > before) wrong.push(`${name} stays open`);
+      await p.keyboard.press("Escape"); await arm(); await sleep(120);
+    }
+    await one.shut();
+    return share(all, wrong);
+  });
+
+  await check("Odd use", "Enter presses the button he reached with Tab, whatever tool is in hand; after the mouse it ends the line", async () => {
+    const one = await bench.window(), p = one.page;
+    await one.open();
+    await p.locator(".sheet-tab", { hasText: "G02" }).first().click(); await sleep(900);
+    const plus = p.locator('button[aria-label="Add Page"]').first(), card = p.locator("[data-add-sheet-card]");
+    const wrong = [], tools = ["pen", "polyline", "rectangle", "text", "wall", "measure", "move", "offset", "ttr"];
+    for (const tool of tools) {
+      await p.evaluate((t) => document.querySelector(`[data-desk-tool="${t}"]`).click(), tool); await sleep(150);
+      await plus.focus(); await p.keyboard.press("Shift+Tab"); await p.keyboard.press("Tab");
+      await p.keyboard.press("Enter"); await sleep(150);
+      if (await card.count()) await p.keyboard.press("Escape"); else wrong.push(tool);
+      await sleep(80);
+    }
+    const lines = () => p.locator('[data-desk] [data-shape-id]').count(), had = await lines();
+    await p.evaluate(() => document.querySelector('[data-desk-tool="polyline"]').click()); await sleep(150);
+    await plus.focus();
+    for (const [x, y] of [[560, 300], [660, 330], [700, 420]]) { await p.mouse.click(x, y); await sleep(350); }
+    await p.keyboard.press("Enter"); await sleep(500);
+    if (await card.count()) wrong.push("Enter opened Add Page in the middle of a Polyline");
+    if ((await lines()) <= had) wrong.push("Enter did not end the Polyline");
+    await one.shut();
+    return share(tools.length + 2, wrong);
+  });
+
+  await check("Odd use", "Escape in a list of the bar over a mark shuts that list alone, with a tool still in hand", async () => {
+    const one = await bench.window(), p = one.page;
+    await one.open();
+    await p.locator(".sheet-tab", { hasText: "G02" }).first().click(); await sleep(900);
+    await p.evaluate(() => document.querySelector('[data-desk-tool="callout"]').click()); await sleep(200);
+    await p.mouse.move(630, 384); await p.mouse.down(); await p.mouse.move(470, 310, { steps: 5 }); await p.mouse.up(); await sleep(300);
+    await p.keyboard.type("Door 4"); await p.keyboard.press("Escape"); await sleep(500);
+    await p.mouse.click(550, 347); await sleep(600);
+    const wrong = [], kinds = ["line", "head"];
+    for (const kind of kinds) {
+      const button = p.locator(`[data-sel-style="${kind}"]:visible`);
+      if (!(await button.count())) { wrong.push(`no ${kind} button on the bar`); continue; }
+      await button.click(); await p.locator("[data-sel-style-card]:visible").waitFor();
+      await p.keyboard.press("Escape"); await sleep(350);
+      const now = await p.evaluate((k) => [document.querySelectorAll("[data-sel-style-card]").length, Boolean(document.activeElement?.matches(`[data-sel-style="${k}"]`))], kind);
+      if (now[0]) wrong.push(`${kind}: the list stays`); else if (!now[1]) wrong.push(`${kind}: the bar left with its keys`);
+    }
+    await one.shut();
+    return share(kinds.length, wrong);
+  });
+
   await check("Odd use", "The window closed with no question keeps the last mark and the words still being typed", async () => {
     // A phone, or a browser that closes a tab itself, asks nothing: the page hears `pagehide` and no more. In Safari the
     // write to IndexedDB asked for there is lost, so only the copy in localStorage counts: the reopened page reads that.
@@ -308,6 +392,42 @@ export async function odd(bench, check) {
       return open.startsWith(name) ? "" : `${name}: ${open || "nothing"}`;
     }));
     return share(3, lost.filter(Boolean));
+  });
+
+  await check("Odd use", "A notice that stays up, and Home's last word, lie on no button of the open job", async () => {
+    const under = (p) => p.evaluate(() => [...document.querySelectorAll("#app :is(button, [role=tab])")].filter((e) => {
+      const r = e.getBoundingClientRect();
+      const top = r.width && e.checkVisibility({ opacityProperty: true, visibilityProperty: true }) && document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2);
+      // The message lets the mouse through, so it is measured, not asked for.
+      const words = document.querySelector(".home-toast")?.getBoundingClientRect();
+      const [x, y] = [r.x + r.width / 2, r.y + r.height / 2];
+      return top && (top.closest(".save-banner") || (words && e.contains(top) && x > words.left && x < words.right && y > words.top && y < words.bottom));
+    }).map((e) => (e.getAttribute("aria-label") || e.innerText).trim().slice(0, 16)));
+    const said = await Promise.all([async (one) => {
+      await one.open(); await sleep(500);
+      const next = await one.page.context().newPage();
+      await next.goto(bench.start); await next.waitForSelector("html[data-booted]", { state: "attached" }); await sleep(800);
+      if (!(await next.locator(".app.has-project").count())) await next.locator(".landing-row-title", { hasText: "Sample School" }).first().dblclick();
+      await next.waitForSelector(".save-banner:not([hidden])"); await sleep(1200);
+      return ["a second tab", next];
+    }, async (one) => {
+      const { page } = one;
+      await one.home();
+      await page.locator(".landing-row-title", { hasText: "Sample School" }).first().click({ button: "right" });
+      await page.getByRole("menuitem", { name: /^Lock/ }).first().click();
+      await page.locator(".home-dialog").getByRole("button", { name: /^Lock/ }).click();
+      await page.locator(".home-toast").waitFor();
+      await page.locator(".landing-row-title", { hasText: "Sample School" }).first().dblclick();
+      await page.waitForSelector(".app.has-project"); await page.waitForSelector(".save-banner:not([hidden])"); await sleep(900);
+      return ["a locked job", page];
+    }].map(async (go) => {
+      const one = await bench.window();
+      const [name, page] = await go(one);
+      const hidden = await under(page);
+      await one.shut();
+      return hidden.length ? `${name}: ${hidden.length} under it, ${hidden.slice(0, 4).join(", ")}` : "";
+    }));
+    return share(2, said.filter(Boolean));
   });
 
   await check("Odd use", "No error in the console", () => share(1, w.errors.filter((e) => !/QuotaExceeded|full disk/.test(e))));

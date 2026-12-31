@@ -17,6 +17,7 @@ import { clampOpening, isOneClickKind, LAYER_WALLS, MIN_OPENING_IN, OPENING_WORD
 import { projectOnWall } from "../document/openings.ts";
 import { nudgeDelta } from "../document/drawing-geometry.ts";
 import { arrowToPlanAxis } from "./viewport-camera.ts";
+import { pressesButton } from "../shell/own-keys.ts";
 
 type Anchor = { wallId: string; geom: WallGeom; opening: Opening };
 /** A press in the Opening tool: a plain click puts the draft width under the pointer; a drag along the Wall sets the width jamb to jamb. */
@@ -335,7 +336,7 @@ function onSlideUp(event: PointerEvent): void {
 
 function onKey(event: KeyboardEvent): void {
   const c = ctx;
-  if (!c || isTyping(event.target)) {
+  if (!c || isTyping(event.target) || pressesButton(event)) {
     return;
   }
   if (trace && c.tool === "zone") {

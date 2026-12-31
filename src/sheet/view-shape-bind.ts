@@ -4,6 +4,7 @@ import { findViewport, type PlanPoint, type PlotViewport } from "../document/vie
 import { PX_PER_IN } from "./camera.ts";
 import { enlargedPlanApply } from "./enlarged-plan-bind.ts";
 import { paperInchesFromClient } from "./notes.ts";
+import { pressesButton } from "../shell/own-keys.ts";
 
 /**
  * A view's shape on the desk (docs/ui/viewports/DESIGN.md, "Polygon clip"):
@@ -157,6 +158,7 @@ export function startShapeDraw(sheet: Pick<Sheet, "id" | "template">, id: string
     apply(id, done, "Drew the view's shape");
   };
   const onKey = (event: KeyboardEvent) => {
+    if (pressesButton(event)) return;
     if (event.key === "Escape") stop();
     else if (event.key === "Enter") finish();
     else if (event.key === "Backspace") points.pop();

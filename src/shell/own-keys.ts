@@ -48,6 +48,17 @@ export function inCard(event: { key: string; target: unknown }): boolean {
 }
 
 /**
+ * Enter or Space on a button he reached with Tab presses that button. With a tool in hand the tool took
+ * Enter first, so "Add Page", a rail button or Share did nothing from the keyboard. After a press with
+ * the mouse Enter is the tool's again: he clicks Polyline, draws, and Enter ends the line.
+ */
+export function pressesButton(event: { key: string; target: unknown }): boolean {
+  if ((event.key !== "Enter" && event.key !== " ") || !focusedByKey) return false;
+  const element = event.target as { closest?: (selector: string) => unknown } | null;
+  return !!element && typeof element.closest === "function" && element.closest("button, a[href], summary") !== null;
+}
+
+/**
  * The arrows walk a toolbar's buttons (WAI-ARIA toolbar pattern): Left and Right, Home and End, round
  * the ends. The tool dock and the selection bar say role="toolbar", but an arrow there did nothing,
  * or nudged the pick on the plan (broken-feel audit, fault 100). Every button stays a Tab stop.

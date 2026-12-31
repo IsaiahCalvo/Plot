@@ -2,6 +2,7 @@ import { annotateInProgress, resetAnnotate } from "./annotate-state.ts";
 import { finishAnnotate } from "./annotate-bind.ts";
 import { liveAnnotate, repaintAnnotate } from "./dimension-ui.ts";
 import { undoMeasurePoint } from "./measure-ui.ts";
+import { pressesButton } from "../shell/own-keys.ts";
 
 /**
  * Keys while Dimension or Measure runs, taken before the app's own handlers:
@@ -24,7 +25,7 @@ export function installAnnotateKeys(): void {
     "keydown",
     (event) => {
       const l = liveAnnotate();
-      if (!l || typing(event.target) || event.ctrlKey || event.metaKey || event.altKey) {
+      if (!l || typing(event.target) || event.ctrlKey || event.metaKey || event.altKey || pressesButton(event)) {
         return;
       }
       if (event.key === "Escape" && annotateInProgress()) {

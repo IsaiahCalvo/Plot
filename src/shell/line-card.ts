@@ -14,6 +14,7 @@ import { icon } from "./icons.ts";
 import { leaveField } from "./leave-field.ts";
 import { endsBodyHtml, endsPress, endsSampleSvg, resetEndsView } from "./line-ends-card.ts";
 import { penBodyHtml, penSampleSvg } from "./pen-type-card.ts";
+import { focusDeskForKeys } from "./tab-start.ts";
 import { tipAttrs } from "./tooltip.ts";
 
 /**
@@ -219,31 +220,39 @@ let open: Open | null = null;
 const keyOf = (button: HTMLElement): string =>
   ["data-line-open", "data-fs-ids", "data-fs-tool"].map((name) => (button.hasAttribute(name) ? `[${name}="${CSS.escape(button.getAttribute(name)!)}"]` : "")).join("");
 
+/** The card's button as it stands now: a paint with the card up (a Viewport entered, a save) draws the row again. */
+const buttonNow = ({ anchor, key }: Open): HTMLElement | null => (anchor.isConnected ? anchor : document.querySelector<HTMLElement>(key));
+
 /** `keep`: a width half typed is taken, as a click on the page does it. Escape drops it. */
 export function closeLineCard(focus = false, keep = !focus): void {
   if (!open) return;
   leaveField(open.root, keep);
   if (!open) return;
-  const { root, anchor, stop, cancel } = open;
+  const { root, stop, cancel } = open;
+  const button = buttonNow(open);
   open = null;
   cancel();
   stop();
   root.remove();
-  document.removeEventListener("keydown", onKey, true);
   document.removeEventListener("pointerdown", onDown, true);
-  anchor.setAttribute("aria-expanded", "false");
-  if (focus) anchor.focus();
+  button?.setAttribute("aria-expanded", "false");
+  if (!focus) return;
+  if (button) button.focus();
+  else focusDeskForKeys(document.querySelector<HTMLElement>("[data-desk]:not(.sp-desk)"));
 }
 
 function onKey(event: KeyboardEvent): void {
-  if (event.key !== "Escape") return;
+  if (event.key !== "Escape" || !open) return;
   event.preventDefault();
   event.stopImmediatePropagation();
   closeLineCard(true);
 }
 
+// On the window, from the start: bound as the card opens it would hear Escape after an armed tool, which put the tool away and dropped the pick.
+if (typeof window !== "undefined") window.addEventListener("keydown", onKey, true);
+
 function onDown(event: PointerEvent): void {
-  if (!open || !(event.target instanceof Node) || open.root.contains(event.target) || open.anchor.contains(event.target)) return;
+  if (!open || !(event.target instanceof Node) || open.root.contains(event.target) || buttonNow(open)?.contains(event.target)) return;
   closeLineCard();
 }
 
@@ -259,7 +268,7 @@ function hang(): void {
 export function refreshLineCard(): void {
   if (!open) return;
   if (!open.anchor.isConnected) {
-    const next = document.querySelector<HTMLElement>(open.key);
+    const next = buttonNow(open);
     if (!next) return closeLineCard(false, false);
     open.anchor = next;
     hang();
@@ -411,7 +420,7 @@ function typed(field: HTMLInputElement): boolean {
 }
 
 export function toggleLineCard(anchor: HTMLElement, cardHost: LineCardHost): void {
-  const again = open?.anchor === anchor;
+  const again = open !== null && buttonNow(open) === anchor;
   closeLineCard();
   if (again) return;
   host = cardHost;
@@ -456,7 +465,6 @@ export function toggleLineCard(anchor: HTMLElement, cardHost: LineCardHost): voi
   root.addEventListener("change", (event) => {
     if (event.target instanceof HTMLInputElement && event.target.matches("[data-line-typed]")) typed(event.target);
   });
-  document.addEventListener("keydown", onKey, true);
   document.addEventListener("pointerdown", onDown, true);
   (root.querySelector<HTMLElement>(".is-on") ?? root.querySelector<HTMLElement>("[tabindex], button"))?.focus({ preventScroll: true });
 }
@@ -469,6 +477,7 @@ export function styleEdit(key: string): ShapeStyleEdit {
 
 watchLightMenu({
   isOpen: () => open !== null,
-  holds: (target) => Boolean(open?.root.contains(target)),
+  // Its button too: that press shuts it itself (toggleLineCard), and shut here first it would only open again.
+  holds: (target) => Boolean(open && (open.root.contains(target) || buttonNow(open)?.contains(target))),
   close: () => closeLineCard(),
 });

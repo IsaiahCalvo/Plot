@@ -59,10 +59,40 @@ const pictures = (page, a, b) => page.evaluate(async ([one, two]) => {
   return off / (x.length / 4);
 }, [a, b]);
 
+/** How each button would look switched off: no frame it never had, no color kept, words a person can still make out, the same size. */
+const offLook = (page, ids) => page.evaluate(({ ids }) => {
+    const still = document.createElement("style"); still.textContent = "*,*::before,*::after{transition:none!important}"; document.head.append(still);
+    const pen = document.createElement("canvas").getContext("2d", { willReadFrequently: true });
+    const rgba = (c) => { pen.clearRect(0, 0, 1, 1); pen.fillStyle = c; pen.fillRect(0, 0, 1, 1); const [r, g, b, a] = pen.getImageData(0, 0, 1, 1).data; return [r, g, b, a / 255]; };
+    const over = (t, u, o = 1) => [0, 1, 2].map((i) => t[i] * t[3] * o + u[i] * (1 - t[3] * o));
+    const lum = (c) => { const [r, g, b] = c.map((v) => { v /= 255; return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
+    const ratio = (a, b) => { const [x, y] = [lum(a), lum(b)].sort((m, n) => n - m); return (x + 0.05) / (y + 0.05); };
+    const look = (e) => {
+      const line = []; for (let x = e.parentElement; x; x = x.parentElement) line.unshift(getComputedStyle(x).backgroundColor);
+      const under = line.reduce((u, c) => over(rgba(c), u), [255, 255, 255]);
+      const s = getComputedStyle(e), fill = over(rgba(s.backgroundColor), under, +s.opacity);
+      const w = document.createTreeWalker(e, NodeFilter.SHOW_TEXT); let words = null; while (w.nextNode()) if (w.currentNode.data.trim()) { words = w.currentNode.parentElement; break; }
+      const inkOf = words ?? e.querySelector("svg") ?? e; const ink = over(rgba(getComputedStyle(inkOf).color), fill, +s.opacity);
+      const framed = parseFloat(s.borderTopWidth) > 0 && s.borderTopStyle !== "none" && ratio(over(rgba(s.borderTopColor), under), under) > 1.12 && ratio(over(rgba(s.borderTopColor), under), fill) > 1.02;
+      const r = e.getBoundingClientRect(); const sat = Math.max(...fill) - Math.min(...fill);
+      return { framed, ink: ratio(ink, fill), sat, size: [r.width, r.height].map(Math.round).join("x"), words: !!words };
+    };
+    const out = [];
+    for (const id of ids) {
+      const e = document.querySelector(`[data-eval-id="${id}"]`); if (!e || !(e instanceof HTMLButtonElement)) continue;
+      const on = look(e); e.disabled = true; const off = look(e); e.disabled = false;
+      const filled = /is-primary|is-danger/.test(e.className) || (!e.className && on.sat > 40), chosen = e.matches("[aria-pressed=true],[aria-checked=true],[aria-selected=true]"), swatch = e.matches(".sw");
+      const why = [!filled && !on.framed && off.framed && "grows a frame", !swatch && off.words && off.ink < 1.9 && `can't be read (${off.ink.toFixed(2)})`, filled && !chosen && off.sat > 40 && "keeps its color", off.size !== on.size && `size ${on.size} to ${off.size}`].filter(Boolean);
+      out.push({ cls: e.className, name: (e.getAttribute("aria-label") || e.innerText).trim().slice(0, 26), why });
+    }
+    still.remove(); return out;
+  }, { ids });
+
 /** Measures each button on the screen that `done` has not had yet: one of a kind is enough, on each kind of ground. */
 export async function measure(page, where, out, done) {
   const all = (await visibleButtons(page)).filter((b) => !b.swatch && !done.has(b.key) && done.add(b.key));
   if (!all.length) return;
+  for (const one of await offLook(page, all.map((b) => b.id))) { out.offs += 1; if (one.why.length) out.off.push(`${where}: ${one.name || one.cls}: ${one.why.join(", ")}`); }
   // The steps are measured without their fade, so a look is read the moment it is set.
   const still = await page.addStyleTag({ content: "*,*::before,*::after{transition-duration:0s!important;transition-delay:0s!important}" });
   for (const b of all) {
@@ -173,7 +203,7 @@ async function chooseSettings(w, out, done) {
 
 export async function states(bench, check) {
   await Promise.all([false, true].map(async (light) => {
-    const out = { all: 0, wrong: [] }, done = new Set();
+    const out = { all: 0, wrong: [], offs: 0, off: [] }, done = new Set();
     const start = Promise.all([home, chooseSettings].map(async (part) => { const w = await bench.window({ light }); await part(w, out, done); await w.shut(); }));
     // A lane that breaks first must say what broke, not that the browser shut under this.
     start.catch(() => {});
@@ -201,5 +231,6 @@ export async function states(bench, check) {
     }));
     await start;
     await check("States", `Every button shows hover, press and its cursor, and a press that slides off does nothing (${light ? "light" : "dark"})`, () => share(out.all, out.wrong));
+    await check("States", `Every button switched off reads as off: no new frame, no color, the same size (${light ? "light" : "dark"})`, () => share(out.offs, out.off));
   }));
 }
