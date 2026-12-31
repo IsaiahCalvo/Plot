@@ -832,7 +832,7 @@ export function renderPaperHtml(input: DeskRenderInput, sheet: Sheet, opts: { li
   return `
           <div class="paper" data-paper="true" style="width:${paperW}px;height:${paperH}px">
             ${paperSvg({ sheet: sheet, document: input.document, focus: input.focus })}
-            ${sheet.inSet === false ? `<div class="paper-draft" data-paper-draft role="note">Draft — not in the set</div>` : ""}
+            ${sheet.inSet === false ? `<div class="paper-draft" data-paper-draft role="note">Draft, not in the set</div>` : ""}
             <div class="viewport-hit ${input.focus === "viewport" ? "is-live" : ""} ${isCalibrating(sheet.id) ? "is-calibrating" : ""} ${isPatchingSheet(sheet) ? "is-patching" : ""} ${isRiserSheet(sheet) ? "is-riser" : ""}${underlayOff ? " is-underlay-off" : ""}" data-viewport="true"${liveVp ? ` data-live-viewport="${escapeAttr(liveVp.id)}"` : ""} style="left:${hitBox.x * PX_PER_IN}px;top:${hitBox.y * PX_PER_IN}px;width:${hitBox.w * PX_PER_IN}px;height:${hitBox.h * PX_PER_IN}px${liveVp ? `;--vp-k:${liveVp.k}` : ""}${liveVp?.clip.kind === "polygon" ? `;clip-path:${shapeClipCss(liveVp)}` : ""}">
               ${viewportEmptyHtml(input)}
               <div class="viewport-world" data-viewport-world${cam.rotationDeg ? " data-turned" : ""} style="transform:${viewportWorldTransform(cam)};--plan-zoom:${cam.zoom};--paper-mark-scale:${viewCommits(sheet) || liveVp ? 1 / cam.zoom : 1}${cam.rotationDeg ? `;--vp-turn:${cam.rotationDeg}deg` : ""}${liveVp ? `;right:auto;bottom:auto;width:${view.w * PX_PER_IN}px;height:${view.h * PX_PER_IN}px` : ""}">
