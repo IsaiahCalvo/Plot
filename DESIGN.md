@@ -20,8 +20,8 @@ colors:
   accent-hover: "#A64525"
   accent-press: "#8F3A1E"
   accent-wash: "#F8EDEA"
-  ok: "#1F7A4D"
-  warn: "#9A5B00"
+  ok: "#107C41"
+  warn: "#9C5700"
   error: "#D92D20"
   select: "#4A90E2"
   snap-mark: "#8B5CF6"
@@ -237,7 +237,7 @@ Rayon has no phone layout; this one is Plot's own.
 | `--pressed` | `#EBEBEB` | A grey control while the mouse is down |
 | `--pressed-2` | `#E0E0E0` | The same, on a control whose hover or chosen fill is already `--fill-2` (its rule names it as `--press-fill`) |
 | `--edge` | `#8A8A8F` | The only line that shows a control is there |
-| `--ok` / `--warn` / `--error` | `#1F7A4D` / `#9A5B00` / `#D92D20` | Saved dot / sticky warnings / errors on a field or in a toast |
+| `--ok` / `--warn` / `--error` | `#107C41` / `#9C5700` / `#D92D20` | Saved dot / sticky warnings / errors on a field or in a toast |
 
 **On-canvas feedback** (interface, never prints):
 

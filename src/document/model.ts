@@ -1,5 +1,5 @@
 import { parseActivity, type ActivityEvent } from "./activity.ts";
-import { fieldRemovedDevice, parseFieldRemoved } from "./field-removed.ts";
+import { fieldRemovedDevice, goneForField, parseFieldGone, parseFieldRemoved } from "./field-removed.ts";
 import { ALLOWANCE_KEYS, ALLOWANCE_LIMITS, checkAllowance, parseCableAllowances, withAllowance, type CableAllowanceKey, type CableAllowances } from "./cable-allowances.ts";
 import { watchFields, withKeptFields, type KeptFields } from "./kept-fields.ts";
 import { lineUpField, type PlanLineUp } from "./plan-line-up.ts";
@@ -666,6 +666,8 @@ export type PlotDocument = {
   readonly walks?: readonly WalkRecord[];
   /** Devices deleted here because the field deleted them, whole, so one the field brings back is as it was (field-removed.ts). */
   readonly fieldRemoved?: readonly Device[];
+  /** Shared ids of Devices another app made and this job deleted, so a crew that still has one doesn't bring it back (KAL-1055). */
+  readonly fieldGone?: readonly string[];
   /** Fields a newer Plot wrote, set aside until this job is saved (kept-fields.ts). */
   readonly keptFields?: KeptFields;
   /**
@@ -1903,9 +1905,11 @@ function withDevices(
   now?: Date,
   extra?: { deviceDeleteMode?: DeviceDeleteMode },
 ): PlotDocument {
+  const fieldGone = goneForField(document, devices);
   return withPatchingSheets(
     pruneDocument({
       ...document,
+      ...(fieldGone === document.fieldGone ? {} : { fieldGone }),
       project: { ...document.project, updatedAt: nowIso(now) },
       // A Panel or switch that names a Device by tag follows a renamed tag (tag-refs.ts).
       devices: withTagRefsFollowing(document.devices, devices),
@@ -5712,8 +5716,9 @@ export function parsePlotValue(input: unknown, asLockCopy = false, pages: "work-
   const viewed = laidOut.viewportViews ? setViewportViewsOn(laidOut, laidOut.viewportViews) : laidOut;
   const walks = parseWalks(raw.walks, allSheets(parsed), parsed.devices);
   const fieldRemoved = parseFieldRemoved(raw.fieldRemoved);
+  const fieldGone = parseFieldGone(raw.fieldGone);
   const keptFields = watched.kept();
-  return pruneDocument({ ...viewed, lastOpenSheetId, selection: pruneSelection(incoming, selectedSheet), ...(walks ? { walks } : {}), ...(fieldRemoved ? { fieldRemoved } : {}), ...(keptFields ? { keptFields } : {}) });
+  return pruneDocument({ ...viewed, lastOpenSheetId, selection: pruneSelection(incoming, selectedSheet), ...(walks ? { walks } : {}), ...(fieldRemoved ? { fieldRemoved } : {}), ...(fieldGone ? { fieldGone } : {}), ...(keptFields ? { keptFields } : {}) });
 }
 
 /**

@@ -252,6 +252,40 @@ export async function odd(bench, check) {
     return share(3, lost.filter(Boolean));
   });
 
+  await check("Odd use", "The window closed with no question keeps the last mark and the words still being typed", async () => {
+    // A phone, or a browser that closes a tab itself, asks nothing: the page hears `pagehide` and no more. In Safari the
+    // write to IndexedDB asked for there is lost, so only the copy in localStorage counts: the reopened page reads that.
+    const ways = {
+      "a mark": async (p) => {
+        await p.evaluate(() => document.querySelector('[data-desk-tool="rectangle"]')?.click()); await sleep(300);
+        await p.mouse.move(520, 380); await p.mouse.down(); await p.mouse.move(600, 440, { steps: 5 }); await p.mouse.up();
+        return '"kind":"rectangle"';
+      },
+      "a page's name": async (p) => {
+        await p.getByLabel("Page name").click({ clickCount: 3 }); await p.keyboard.type("Closing time");
+        return "Closing time";
+      },
+    };
+    const lost = await Promise.all(Object.entries(ways).map(async ([name, make]) => {
+      const one = await bench.window(), p = one.page;
+      await one.open();
+      await p.locator(".sheet-tab", { hasText: "A02" }).first().click(); await sleep(900);
+      const count = (page, words) => page.evaluate((w) => JSON.stringify(Object.entries(globalThis.__plotSiteJobs()).find(([path]) => path.includes("Sample School"))?.[1] ?? "").split(w).length, words);
+      // Safari's loss, played: a page that goes writes nothing more to IndexedDB.
+      await p.evaluate(() => addEventListener("pagehide", () => { IDBObjectStore.prototype.put = () => { throw new Error("gone"); }; }, true));
+      const before = await count(p, name === "a mark" ? '"kind":"rectangle"' : "Closing time");
+      const words = await make(p);
+      const context = p.context();
+      const next = await context.newPage();
+      await p.close();
+      await next.goto(bench.start); await next.waitForSelector("html[data-booted]", { state: "attached" }); await sleep(1500);
+      const kept = (await count(next, words)) > before;
+      await one.shut();
+      return kept ? "" : name;
+    }));
+    return share(2, lost.filter(Boolean));
+  });
+
   await check("Odd use", "A press on Home's side list while the app still loads opens that list", async () => {
     const lost = await Promise.all(["Projects", "Templates", "Archive"].map(async (name) => {
       const one = await bench.window(), p = one.page;

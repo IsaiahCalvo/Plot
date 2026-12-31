@@ -962,11 +962,21 @@ window.addEventListener("beforeunload", (event) => {
     event.preventDefault();
     event.returnValue = "";
   }
-  leavingPage = true;
+  leavePage();
   // Stayed on the page: saves wait for the frame again.
   window.setTimeout(() => {
     leavingPage = false;
   }, 0);
+});
+// A page can go with no question first (a phone, a tab the browser closes itself): the same steps, which do nothing twice.
+window.addEventListener("pagehide", () => leavePage());
+window.addEventListener("pageshow", () => {
+  leavingPage = false;
+});
+
+/** The page goes away: everything he did is on its way to where it is kept. */
+function leavePage(): void {
+  leavingPage = true;
   // Words typed in a box go in the job when he leaves the box; closing or
   // reloading the page leaves it too (#942: they were dropped with no question).
   finishScheduleTyping();
@@ -977,7 +987,7 @@ window.addEventListener("beforeunload", (event) => {
     void flushPendingFieldSave();
   }
   for (const go of [...waitingForPaint]) go();
-});
+}
 // A hidden tab gets no next frame, its timers slow down and its computer may be shut: what he just drew is saved now,
 // not when he comes back to it.
 document.addEventListener("visibilitychange", () => {
