@@ -20,6 +20,12 @@ const LOOK = () => {
   const FLOATS = "[role=dialog],[role=menu],[role=listbox],[role=tooltip],.popover:not([hidden]),.menu:not([hidden]),[data-selection-bar],.toast";
   const floats = [...document.querySelectorAll(FLOATS)].filter(shown).filter((e) => !e.parentElement.closest(FLOATS));
   for (const e of floats) { const r = e.getBoundingClientRect(); if (r.left < -1 || r.top < -1 || r.right > innerWidth + 1 || r.bottom > innerHeight + 1) bad.push(`out of the window: ${name(e)}`); }
+  // A note lets presses through, so nothing that asks "what is on top" sees it lie on a button.
+  for (const note of [...document.querySelectorAll("[data-canvas-readout] > *,.toast")].filter(shown)) {
+    const r = note.getBoundingClientRect();
+    const on = [...document.querySelectorAll(".sheet-tabs button,.dock button,.icon-rail button,[data-bottom-strip] button")].find((b) => { const q = b.getBoundingClientRect(); return shown(b) && q.width && q.left < r.right - 2 && q.right > r.left + 2 && q.top < r.bottom - 2 && q.bottom > r.top + 2; });
+    if (on) bad.push(`“${note.textContent.trim().slice(0, 40)}” lies on the button ${name(on)}`);
+  }
   // A list inside a side panel and a tool's own palette are no menus.
   const menus = floats.filter((e) => e.matches("[role=menu],[role=listbox],.popover,.menu") && !e.closest("[data-left-panel-host],[data-props]") && !/stamps/.test(name(e)));
   // A menu's own side menu, or the list of a field in it, is part of it.

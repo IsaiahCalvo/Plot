@@ -562,6 +562,10 @@ body:has(> .dialog-backdrop, .dialog-host > .dialog-backdrop) .selection-bar {
   top: 76px;
 }
 
+.region-canvas-top:has(.mode-strip) > .canvas-readout {
+  top: 76px;
+}
+
 .region-canvas-top.has-minimap:has(.mode-strip) > .canvas-readout {
   top: 204px;
 }

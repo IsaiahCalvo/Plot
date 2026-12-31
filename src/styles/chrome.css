@@ -2367,10 +2367,11 @@ label.dock-btn {
   }
 }
 
-/* Top-right of the canvas: the mode when it is not Sheet, and the pointer. */
+/* Top-right of the canvas: "1 of 2 here". Under the Page tabs, as a toast: on them it covered + and All Pages for as
+   long as the pick stood. */
 .canvas-readout {
   position: absolute;
-  top: var(--sp-2);
+  top: calc(var(--sp-2) + 30px + var(--sp-15));
   right: var(--sp-2);
   display: flex;
   gap: var(--sp-1);
