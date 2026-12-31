@@ -5,7 +5,7 @@ import { parseTextBackground, type TextBackground } from "./text-background.ts";
 import { parseFillStyle, type FillStyle } from "./fill-style.ts";
 import { parseLineEnds, type LineEnds } from "./line-ends.ts";
 import { isCalloutHead, type CalloutHead } from "./callout-head.ts";
-import { isPenType, type PenType } from "./pen-type.ts";
+import { isPenType, OFFERED_PEN_TYPES, type PenType } from "./pen-type.ts";
 import { parseWordMarks, type WordMarks } from "./word-marks.ts";
 import { parseTextSize } from "./text-size.ts";
 import { SHIFT_STEP_CHOICES, SHIFT_STEP_DEG } from "./geom.ts";
@@ -238,7 +238,7 @@ const HEX = /^#[0-9a-f]{6}$/i;
 
 /** The tool's arrowhead or pen type, when it is not the one it starts with. */
 const ownHead = (head: unknown): Pick<ToolPaint, "head"> => (isCalloutHead(head) && head !== "solid" ? { head } : {});
-const ownPen = (pen: unknown): Pick<ToolPaint, "pen"> => (isPenType(pen) && pen !== "basic" ? { pen } : {});
+const ownPen = (pen: unknown): Pick<ToolPaint, "pen"> => (isPenType(pen) && pen !== "basic" && OFFERED_PEN_TYPES.some((type) => type.value === pen) ? { pen } : {});
 
 function cleanPaint(paint: ToolPaint): ToolPaint {
   const stroke = defaultStroke(paint.stroke);

@@ -16,6 +16,10 @@ smooth curve. `src/document/ink-steady.ts` calls it.
 `src/utils/`) turn a Pen stroke you hold at its end into a clean shape: what it reads as,
 when the Pen rests, and the drag after (KAL-1062). `src/document/ink-shape.ts` calls them.
 
+`utils/sampleMorph.js`, with `utils/iconMorph.js` and `utils/areaToolGlyphs.js` (Survey's `src/utils/`),
+turns one small drawing into the next: an ending into another, a solid line into dashes, a Basic pen
+into Pressure (KAL-1064). `src/shell/sample-glide.ts` plays it after a pick.
+
 `userColors.js` (Survey's `src/utils/`) and `accountName.js` (Survey's
 `src/home/`) are Home's shared rules: the colour of a person's chip and the
 name the account menu shows. `src/shell/home.ts` reads them.

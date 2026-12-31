@@ -80,7 +80,7 @@ export function withShapeStyle(sheet: Sheet, shapeIds: readonly string[], edit: 
     throw new Error("Only a Callout takes an arrowhead here.");
   }
   if (edit.pen && !targets.some(takesPenType)) {
-    throw new Error("Only a Pen stroke takes a pen type.");
+    throw new Error("Only a Pen or Highlighter stroke takes a pen type.");
   }
   if (edit.curve !== undefined && !targets.some((shape) => polylineCurved(shape) !== null)) {
     throw new Error("Only an open Polyline with three or more points can bend.");

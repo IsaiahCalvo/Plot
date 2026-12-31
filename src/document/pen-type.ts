@@ -2,18 +2,24 @@ import type { Point } from "./geom.ts";
 import type { Shape } from "./shapes.ts";
 
 /**
- * The Pen's three types, with Survey's names, widths and numbers (its penTypes.js, measured off Drawboard):
- * Basic keeps one width; Pro follows a pen's pressure, or a mouse's speed; Calligraphy follows the way the
- * line runs, wide going down and thin going across. A stroke keeps a share of its picked width for each of
+ * The Pen's and the Highlighter's types, with Survey's names, widths and numbers (its penTypes.js, measured off Drawboard):
+ * Basic keeps one width; Pressure (stored as "pro") follows a pen's pressure, or a mouse's speed;
+ * Calligraphy follows the way the line runs, wide going down and thin going across. A stroke keeps a share of its picked width for each of
  * its points, so a new width keeps its look.
  */
 export type PenType = "basic" | "pro" | "calligraphy";
 
 export const PEN_TYPES: readonly { readonly value: PenType; readonly label: string; readonly sub: string }[] = [
   { value: "basic", label: "Basic", sub: "Fixed width" },
-  { value: "pro", label: "Pro", sub: "Variable width" },
+  { value: "pro", label: "Pressure", sub: "Variable width" },
   { value: "calligraphy", label: "Calligraphy", sub: "Dynamic width" },
 ];
+
+/**
+ * What the tools offer, as Survey (KAL-1064). Calligraphy is no longer offered: a stroke drawn with it
+ * keeps its look, and a tool that had it picked goes back to Basic.
+ */
+export const OFFERED_PEN_TYPES = PEN_TYPES.filter((type) => type.value !== "calligraphy");
 
 export const isPenType = (value: unknown): value is PenType => PEN_TYPES.some((type) => type.value === value);
 export const penTypeWord = (type: PenType): string => PEN_TYPES.find((item) => item.value === type)!.label;
@@ -156,7 +162,7 @@ export function widthsOn(from: readonly Point[], widths: readonly number[], to: 
 }
 
 /** A Pen stroke, not a Highlighter's: the only mark that takes a pen type. */
-export const takesPenType = (shape: Pick<Shape, "geom" | "stroke">): boolean => shape.geom.kind === "pen" && shape.stroke.blend !== "multiply";
+export const takesPenType = (shape: Pick<Shape, "geom">): boolean => shape.geom.kind === "pen";
 
 export const penTypeOf = (shape: Pick<Shape, "geom">): PenType => (shape.geom.kind === "pen" ? (shape.geom.pen ?? "basic") : "basic");
 

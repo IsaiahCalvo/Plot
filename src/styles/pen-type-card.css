@@ -1,13 +1,13 @@
-/* Survey's pen picker (shell/pen-type-card.ts): three round tiles in a row. */
+/* Survey's pen picker (shell/pen-type-card.ts): two plain tiles side by side. */
 
 .fs-pop.line-card.is-pen {
-  width: 280px;
+  width: 236px;
   padding: 5px;
 }
 
 .pen-types {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 6px;
   padding: 6px;
 }
@@ -46,18 +46,8 @@
   box-shadow: var(--focus-ring);
 }
 
-.pen-disc {
-  display: grid;
-  place-items: center;
-  width: 50px;
-  height: 50px;
-  border-radius: 50%;
-  background: var(--pen-disc);
-  color: var(--pen-disc-ink);
-}
-
-.pen-tile.is-on .pen-disc {
-  box-shadow: 0 0 0 2px var(--pen-disc-ring), 0 0 0 3px var(--on-color-edge);
+.pen-types .pen-tile.is-on:not(:active) {
+  background: var(--fill-2);
 }
 
 .pen-name {

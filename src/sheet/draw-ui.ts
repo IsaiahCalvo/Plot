@@ -1610,7 +1610,7 @@ function calloutHeadNow(): { head?: CalloutHead } {
 /** A stroke's line with the shake out, and its changing width when the Pen is Pro or Calligraphy. A Highlighter keeps one width. */
 function inkedStroke(tool: DrawTool, drawn: readonly InkSample[], stroke: StrokeStyle, zoom: number) {
   const points = smoothInk(drawn, 96 * Math.max(zoom, 0.04)).map(({ xIn, yIn }) => ({ xIn, yIn }));
-  const type = tool === "pen" ? paintForTool(toolSettings(), "pen").pen : undefined;
+  const type = tool === "pen" || tool === "highlighter" ? paintForTool(toolSettings(), tool).pen : undefined;
   return { points, ...(type ? inkFor(type, drawn, points, stroke.weightIn) : {}) };
 }
 

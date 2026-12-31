@@ -77,7 +77,7 @@ export function styleRowHtml(armed: string): string {
     canCloud: tool === "cloud" || CLOUD_BORDER_TOOLS.includes(tool),
     onlyCloud: tool === "cloud",
     ...(tool === "callout" ? { head: paint.head ?? "solid" as const } : {}),
-    ...(tool === "pen" ? { pen: paint.pen ?? "basic" as const } : {}),
+    ...(tool === "pen" || tool === "highlighter" ? { pen: paint.pen ?? "basic" as const } : {}),
     filled: fills !== null && fills[0]!.kind !== "none",
   };
   const target = `data-fs-tool="${tool}"`;

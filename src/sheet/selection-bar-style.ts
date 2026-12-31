@@ -1,4 +1,5 @@
 import "../styles/selection-bar-style.css";
+import { glideSamples } from "../shell/sample-glide.ts";
 import { canFill, FILL_PRESETS, fillOf, type FillStyle } from "../document/fill-style.ts";
 import { takesCloudStyle } from "../document/cloud-border.ts";
 import { DASH_PRESETS } from "../document/dash-presets.ts";
@@ -253,7 +254,7 @@ export function toggleStyleCard(kind: Kind, facts: CardFacts, refuse: (why: stri
     const pressed = event.target instanceof Element ? event.target.closest<HTMLElement>("button") : null;
     if (!pressed) return;
     const ends = endsPress(pressed);
-    if (ends === "view") return refreshStyleCard(shown);
+    if (ends === "view") return glideSamples(() => refreshStyleCard(shown));
     const { linePt, lineOpacity, lineDash, lineHead, linePen, fillPick } = pressed.dataset;
     const refused = lineHead ? applyStyleEdit(root, { head: lineHead as CalloutHead }, true) : linePen ? applyStyleEdit(root, { pen: linePen as PenType }, true) : ends ? applyStyleEdit(root, { ends }, true) : linePt ? applyStyleEdit(root, { stroke: { weightIn: weightInOf(Number(linePt)) } }, true)
       : lineOpacity ? applyStyleEdit(root, { stroke: { opacity: Number(lineOpacity) / 100 } }, true)

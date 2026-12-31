@@ -4,7 +4,7 @@ import { CALLOUT_HEADS } from "../src/document/callout-head.ts";
 import { pageDxf } from "../src/document/dxf-page.ts";
 import { ERASE_SIZES_PT, sliderAtPt, sliderPtAt } from "../src/document/line-weight.ts";
 import { PdfPageBuilder } from "../src/document/pdf-write.ts";
-import { calligraphyFactor, penTypeOf, penWidths, proPressureFactor, proSpeedFactor } from "../src/document/pen-type.ts";
+import { calligraphyFactor, OFFERED_PEN_TYPES, penTypeOf, penWidths, proPressureFactor, proSpeedFactor } from "../src/document/pen-type.ts";
 import { drawShapes } from "../src/document/print-shapes.ts";
 import { parseShape, type Shape } from "../src/document/shapes.ts";
 import { defaultToolSettings, paintForTool, parseToolSettings, withToolPaint, type PaintTool, type ToolPaint } from "../src/document/tool-settings.ts";
@@ -12,6 +12,7 @@ import { CALLOUT_WORDS_INK, wordsInk } from "../src/document/word-marks.ts";
 import { resetChromeState } from "../src/shell/chrome-state.ts";
 import { renderCommandStackHtml } from "../src/shell/command-bar.ts";
 import { eraseSizePillHtml } from "../src/shell/line-card.ts";
+import { penBodyHtml } from "../src/shell/pen-type-card.ts";
 import { showWordsRow, styleRowHtml } from "../src/shell/style-row.ts";
 import { styleButtonsHtml, styleFactsOf } from "../src/sheet/selection-bar-style.ts";
 
@@ -66,7 +67,7 @@ describe("the Pen's three types", () => {
       expect(pageDxf(doc, S).text).toContain("HATCH");
       expect(first(style(doc, { pen: "basic" })).geom).toEqual(first(plain).geom);
     }
-    expect(() => style(job(line), { pen: "pro" })).toThrow("Only a Pen stroke");
+    expect(() => style(job(line), { pen: "pro" })).toThrow("Only a Pen or Highlighter stroke");
   });
 
   it("drops widths that do not fit the line, rather than draw them wrong", () => {
@@ -75,10 +76,18 @@ describe("the Pen's three types", () => {
     expect(penTypeOf(parseShape(odd) as Shape)).toBe("basic");
   });
 
-  it("are kept with the Pen tool, and shown first on its row", () => {
-    expect(kept("pen", { pen: "calligraphy" }).pen).toBe("calligraphy");
+  it("are Basic and Pressure, kept with the Pen and the Highlighter, and shown first on their rows (KAL-1064)", () => {
+    expect(OFFERED_PEN_TYPES.map((type) => type.label)).toEqual(["Basic", "Pressure"]);
+    expect(kept("pen", { pen: "pro" }).pen).toBe("pro");
+    expect(kept("highlighter", { pen: "pro" }).pen).toBe("pro");
+    // Calligraphy is no longer offered: a tool that had it goes back to Basic.
+    expect(kept("pen", { pen: "calligraphy" }).pen).toBeUndefined();
+    const card = penBodyHtml("pro");
+    expect(card.match(/data-line-pen="[^"]+"/g)).toEqual(['data-line-pen="basic"', 'data-line-pen="pro"']);
+    expect(card).not.toContain("<svg");
     expect(kept("pen", { pen: "crayon" as never }).pen).toBeUndefined();
-    expect(styleRowHtml("highlighter")).not.toContain('data-line-open="pen"');
+    expect(styleRowHtml("line")).not.toContain('data-line-open="pen"');
+    expect(styleRowHtml("highlighter")).toContain('data-line-open="pen"');
   });
 });
 
