@@ -349,7 +349,3 @@ html[data-theme="dark"] .lib-prev .symbol-preview {
   cursor: pointer;
 }
 
-.block-import-controls label:focus-within {
-  outline: 2px solid currentColor;
-  outline-offset: -2px;
-}

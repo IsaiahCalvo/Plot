@@ -137,10 +137,10 @@ function spotRow(document: PlotDocument, closet: Closet, sheet: Sheet | null, ed
   const riser = !!sheet && !!raw && sheet.buildingFloor !== raw.buildingFloor && !isSitePlanSheet(sheet) && (raw.kind ?? "room") === "room" && (!raw.building?.trim() || !sheet.building?.trim() || sameBuildingName(raw.building, sheet.building));
   if (riser) {
     const label = here ? "Move riser tag" : "Show riser on plan";
-    return `<div class="clo-row">${fact}<button type="button" class="p-btn is-ghost" data-cl-spot="${esc(closet.id)}" data-cl-riser="1" ${edit ? "" : "disabled"} title="Puts a tag like RISER DOWN TO ${esc(closet.name)} where this floor's cables go down or up to the closet: click to set it down. Esc cancels.">${icon("plus", 14)}${label}</button></div>`;
+    return `<div class="clo-row">${fact}<button type="button" class="p-btn is-ghost" data-cl-spot="${esc(closet.id)}" data-cl-riser="1" ${edit ? "" : "disabled"} title="Puts a tag like RISER DOWN TO ${esc(closet.name)} where this floor's cables go down or up to the closet: click to set it down. Esc cancels.">${icon(here ? "move" : "plus", 14)}${label}</button></div>`;
   }
   const words = here ? "Move on this plan" : "Show on plan";
-  return `<div class="clo-row">${fact}<button type="button" class="p-btn is-ghost" data-cl-spot="${esc(closet.id)}" ${edit ? "" : "disabled"} title="Puts a tag like ${esc(closet.name)} (120) on the plan: click in the room to set it down. Esc cancels.">${icon("plus", 14)}${words}</button></div>`;
+  return `<div class="clo-row">${fact}<button type="button" class="p-btn is-ghost" data-cl-spot="${esc(closet.id)}" ${edit ? "" : "disabled"} title="Puts a tag like ${esc(closet.name)} (120) on the plan: click in the room to set it down. Esc cancels.">${icon(here ? "move" : "plus", 14)}${words}</button></div>`;
 }
 
 function allSheetsOf(document: PlotDocument): Sheet[] {

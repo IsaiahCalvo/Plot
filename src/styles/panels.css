@@ -440,7 +440,8 @@ input[list]::-webkit-calendar-picker-indicator {
   border: 1px solid var(--chrome);
   border-radius: 2px;
   background: var(--ink-faint);
-  box-shadow: 0 0 0 1px var(--hairline-mid);
+  /* Firm enough that a black layer still shows on the dark panel. */
+  box-shadow: 0 0 0 1px var(--hairline-strong);
 }
 
 .pp-joined {
@@ -621,18 +622,20 @@ input[list]::-webkit-calendar-picker-indicator {
   height: var(--h-control);
   margin: 0;
   padding: 0 var(--sp-2);
-  border: 1px solid transparent;
+  /* The one field look, as .pp-input: the edge line on the panel. */
+  border: 1px solid var(--edge);
   border-radius: var(--r-control);
-  background: var(--fill);
+  background: var(--panel);
   color: var(--ink-muted);
 }
 
 .p-search:hover {
-  border-color: var(--hairline-strong);
+  background: var(--fill);
 }
 
 .p-search:focus-within {
-  border-color: var(--accent);
+  border-color: var(--ink-muted);
+  background: var(--fill-2);
   box-shadow: none;
 }
 
@@ -1241,7 +1244,12 @@ html[data-theme="dark"] [data-stencil] .tile-fig:has(image, img) {
     animation: none;
   }
 
-  #app .schedule-dock /* The one Print control (slice 12): where the schedule prints, in or off the set, its columns. */
+  #app .schedule-dock .sc-wrap {
+    flex: 1 1 auto;
+  }
+}
+
+/* The one Print control (slice 12): where the schedule prints, in or off the set, its columns. */
 .sc-print {
   position: relative;
 }
@@ -1273,17 +1281,21 @@ html[data-theme="dark"] [data-stencil] .tile-fig:has(image, img) {
   bottom: auto;
 }
 
+/* Lines, rows and ticks start on the menu rows' own left edge. */
 .sc-print-where,
 .sc-print-note,
 .sc-print-label {
   margin: 0;
-  padding: var(--sp-1) var(--sp-2);
-  color: var(--ink);
+  padding: var(--sp-1) var(--menu-item-pad-x);
+  color: var(--ink-muted);
   font: var(--weight-regular) var(--text-sm) / var(--lh-sm) var(--font-ui);
 }
 
 .sc-print-label {
-  padding-bottom: 0;
+  margin-top: var(--sp-1);
+  padding-top: var(--sp-2);
+  border-top: 1px solid var(--hairline-mid);
+  color: var(--ink);
   font-weight: var(--weight-medium, 500);
 }
 
@@ -1297,7 +1309,7 @@ html[data-theme="dark"] [data-stencil] .tile-fig:has(image, img) {
   align-items: center;
   justify-content: space-between;
   min-height: 26px;
-  padding: 0 var(--sp-1) 0 var(--sp-2);
+  padding: 0 var(--sp-1) 0 var(--menu-item-pad-x);
   border-radius: var(--r-control);
   font: var(--weight-regular) var(--text-sm) / var(--lh-sm) var(--font-ui);
 }
@@ -1309,7 +1321,7 @@ html[data-theme="dark"] [data-stencil] .tile-fig:has(image, img) {
 .sc-print-col label {
   display: flex;
   flex: 1;
-  gap: var(--sp-1);
+  gap: var(--sp-2);
   align-items: center;
   justify-content: flex-start;
   min-width: 0;
@@ -1331,20 +1343,15 @@ html[data-theme="dark"] [data-stencil] .tile-fig:has(image, img) {
 
 .sc-print-row {
   display: flex;
-  gap: var(--sp-1);
+  gap: var(--sp-2);
   align-items: center;
-  padding: var(--sp-1) var(--sp-2);
+  padding: var(--sp-1) var(--menu-item-pad-x);
   font: var(--weight-regular) var(--text-sm) / var(--lh-sm) var(--font-ui);
 }
 
 .sc-print-row select {
   flex: 1;
   min-width: 0;
-}
-
-.sc-wrap {
-    flex: 1 1 auto;
-  }
 }
 
 .schedule-card {
@@ -2082,6 +2089,13 @@ html[data-theme="dark"] [data-stencil] .tile-fig:has(image, img) {
 /* A low window: its two or three lines are two rows of the table. */
 @media (max-height: 700px) {
   .sc-grid-hint {
+    display: none;
+  }
+}
+
+/* In the dock of a laptop's window the table shows five rows: the lines wait for Fill the canvas. */
+@media (max-height: 1000px) {
+  .schedule-card:not(.is-wide) .sc-grid-hint {
     display: none;
   }
 }

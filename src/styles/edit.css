@@ -177,10 +177,9 @@
 .canvas-menu kbd {
   flex: 0 0 auto;
   color: var(--ink-faint);
-  font-family: var(--font-mono);
+  font-family: var(--font-ui);
   font-size: 12px;
-  font-weight: 500;
-  letter-spacing: 0.5px;
+  font-weight: 400;
 }
 
 /* A phone has no keyboard to press them with. */

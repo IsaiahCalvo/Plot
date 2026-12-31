@@ -2730,14 +2730,14 @@ label.dock-btn {
   height: var(--h-control);
   margin: 0;
   padding: 0 var(--sp-15);
-  border: 1px solid transparent;
+  border: 1px solid var(--edge);
   border-radius: var(--r-control);
-  background: var(--fill);
+  background: var(--panel);
   color: var(--ink-muted);
 }
 
 .search:hover {
-  border-color: var(--hairline-strong);
+  background: var(--fill);
 }
 
 .search:focus-within {
