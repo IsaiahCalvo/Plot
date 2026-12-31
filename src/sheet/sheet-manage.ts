@@ -1,3 +1,4 @@
+import { isReadOnlyTab } from "../shell/read-only.ts";
 import { floorAbove, isRoof } from "../document/floor-label.ts";
 import "../styles/sheets-history.css";
 import { nextSheetId, SECTION_LETTERS, type PlotAction, type PlotDocument, type SectionLetter } from "../document/model.ts";
@@ -116,7 +117,7 @@ export function renameSheet(sheetId: string, anchor: HTMLElement | null): void {
   const doc = host?.document();
   const sheet = doc ? findSheet(doc, sheetId) : undefined;
   const target = anchor ?? document.querySelector<HTMLElement>(`[data-sheet-tab="${CSS.escape(sheetId)}"]`) ?? document.querySelector<HTMLElement>(`.sl-row[data-open-sheet="${CSS.escape(sheetId)}"]`);
-  if (!host || !sheet || !target) return;
+  if (!host || !sheet || !target || isReadOnlyTab()) return;
   if (!target.dataset.sheetTab) target.dataset.sheetTab = sheetId;
   startSheetRename(target, sheetTitle(sheet), (name) => {
     host.run([{ type: "editTitleBlockField", sheetId, edit: { field: "drawingTitle", value: name } }], `Rename Page ${drawingNumber(sheetId)}`, "Page renamed");

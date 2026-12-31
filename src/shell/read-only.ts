@@ -16,12 +16,25 @@ import { repaintApp, saveState } from "./contracts.ts";
 import { bannerWhy } from "./save-banner.ts";
 
 /** The places that change the job. The desk's own gestures are refused by `blocksEdits`. */
-const SURFACES = ["[data-selection-section]", "[data-left-pane='notes']", ".device-card", "[data-notes-frame]", "[data-title-block]"];
+const SURFACES = ["[data-selection-section]", "[data-left-pane='notes']", ".device-card", "[data-notes-frame]", "[data-title-block]",
+  // Menus and cards over the desk: what would change the job is off in them too.
+  "[data-rail-window-pop]:not([data-rail-window-pop='settings'])", "[data-rail-more-pop]", ".sheet-menu", ".tab-menu", ".tile-menu", ".layer-menu", ".plan-layers-menu", ".hand-card", ".closet-card",
+  // An open schedule's own buttons: Import, Paste and the print settings write to the job.
+  ".sc-head"];
 const TEXT = "input:not([type]), input[type='text'], input[type='number'], input[type='search']:not([data-find]), textarea";
 const SWITCHES = "input[type='checkbox'], input[type='radio'], input[type='range'], select, button";
 /** Buttons that only show or move the view, never the job. */
-const LOOK_ONLY = "[data-pp-fold], [data-layer-jump]";
-const why = () => bannerWhy() ?? "Read-only in this tab. Take over editing to change it.";
+const LOOK_ONLY = [
+  "[data-left-close], [data-pane-tab], [data-stencil-tab]",
+  "[data-pp-fold], [data-rail-more], [data-rail-window], [data-rail-close], [data-layer-jump], [data-page-go], [data-pc-open-layers]",
+  ...["open", "copy", "export-dxf", "print-draft"].map((id) => `[data-sheet-item='${id}']`),
+  "[data-walk-start], [data-layer-walk-close]",
+  ...["open-find", "schedule-wide", "schedule-area", "export-schedule-xlsx", "export-all-xlsx", "copy-schedule", "schedule-to-pane", "close-schedule", "put-schedule-sheets"].map((id) => `[data-${id}]`),
+  "[data-forward$='[data-open-find]'], [data-forward$='[data-schedule-wide]']",
+  "[data-layer-item='select'], [data-hand-close], [data-closet-done]",
+].join(", ");
+/** Why nothing in this tab may change the job. */
+export const readOnlyWhy = () => bannerWhy() ?? "Read-only in this tab. Take over editing to change it.";
 /**
  * Tools that only draw or place: armed in a read-only tab they said "Set the
  * first point" and then dropped the work (round 7 review). Select, Pan, Measure
@@ -32,7 +45,10 @@ const DRAW_TOOLS = [
   ".dock button[data-forward]",
   ".dock [data-place-picture]",
   ".dock label.dock-btn input[type='file']",
-  ".tile[data-block-id]",
+  ".tile[data-block-id], .lib-card",
+  // The left panel's own buttons that change the job. Folds, tabs, search and the lists stay.
+  "[data-add-sheet], [data-add-sheet-menu]",
+  ...["layer-add", "layer-color", "layer-print", "layer-hide", "layer-lock", "layer-walk-keep", "block-new", "custom-block-file", "find-with", "replace-one", "replace-all"].map((id) => `[data-left-panel-host] [data-${id}]`),
 ].join(", ");
 
 let watcher: MutationObserver | null = null;
@@ -52,7 +68,7 @@ function markText(field: HTMLInputElement | HTMLTextAreaElement): void {
   field.readOnly = true;
   field.tabIndex = -1;
   field.setAttribute("aria-readonly", "true");
-  if (!field.title) field.title = why();
+  if (!field.title) field.title = readOnlyWhy();
 }
 
 function markSwitch(control: HTMLElement): void {
@@ -63,9 +79,10 @@ function markSwitch(control: HTMLElement): void {
   const { tip } = control.dataset;
   // A tool has its own tip ("Pen", P), and a title beside a tip never shows. So the tip says why.
   if (tip) {
-    control.dataset.tip = `${tip}. ${why()}`;
+    control.dataset.tip = `${tip}. ${readOnlyWhy()}`;
     delete control.dataset.tipKey;
-  } else if (!control.title) control.title = why();
+    // Its old words told how to use it ("Drag onto the Viewport"), which this tab can't do.
+  } else control.title = readOnlyWhy();
 }
 
 /** Mark every job-editing field under `root` (or the page) read-only. */

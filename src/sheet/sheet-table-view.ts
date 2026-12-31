@@ -1,3 +1,4 @@
+import { isReadOnlyTab } from "../shell/read-only.ts";
 import { sheetTableCells as cellsOf, sheetTableTitle as titleOf } from "../document/sheet-table-cells.ts";
 import type { PlotDocument, Sheet } from "../document/model.ts";
 import type { SheetTable } from "../document/sheet-table.ts";
@@ -75,7 +76,7 @@ export function bindSheetTable(input: {
   frame.addEventListener("pointerdown", (event) => {
     const target = event.target instanceof Element ? event.target : null;
     const handle = (target?.closest<HTMLElement>("[data-sheet-table-handle]")?.dataset.sheetTableHandle ?? null) as HandleId | null;
-    if (event.button !== 0 || (!handle && !target?.closest("[data-sheet-table-move]"))) return;
+    if (event.button !== 0 || isReadOnlyTab() || (!handle && !target?.closest("[data-sheet-table-move]"))) return;
     const origin = paperInchesFromClient(input.paper, input.sheet, event.clientX, event.clientY);
     const corner = handle ? cornerOf(handle, live) : { xIn: live.xIn, yIn: live.yIn };
     drag = { handle, grab: { xIn: origin.xIn - corner.xIn, yIn: origin.yIn - corner.yIn }, start: { ...live }, downX: event.clientX, downY: event.clientY, moved: false };

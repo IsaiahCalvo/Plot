@@ -132,14 +132,22 @@ function stopBandGlide(): void {
 }
 
 /** Move all three edges in one glide. The larger box holds the grid while the clip reveals it. */
+/** The table took its new place: the picked rows' bar follows (selection-bar.ts). It stayed behind, over the rows. */
+function moved(): void {
+  document.dispatchEvent(new Event("plot-bars-moved"));
+}
+
 function glideBand(dock: HTMLElement, was: DOMRect, box: BandBox): void {
   const now = dock.getBoundingClientRect();
   const ms = motionMs("--motion-panel");
   if (ms <= 0 || typeof dock.animate !== "function" || now.width <= 0 ||
       (Math.abs(now.top - was.top) < 1 && Math.abs(now.left - was.left) < 1 && Math.abs(now.width - was.width) < 1)) {
     dock.classList.remove("is-fill-gliding");
+    moved();
     return;
   }
+  // While it glides the bar has no place of its own.
+  document.querySelector<HTMLElement>("[data-selection-bar]")?.setAttribute("hidden", "");
   const width = Math.max(was.width, now.width);
   const height = Math.max(was.height, now.height);
   dock.style.height = `${height}px`;
@@ -158,6 +166,7 @@ function glideBand(dock: HTMLElement, was: DOMRect, box: BandBox): void {
     // Commit the final box before re-enabling the left panel's CSS transition.
     dock.getBoundingClientRect();
     stopBandGlide();
+    moved();
   }, () => undefined);
 }
 
@@ -207,6 +216,7 @@ export function syncScheduleDock(options: { ease?: boolean } = {}): void {
     else if (options.ease) {
       dock.getBoundingClientRect();
       dock.classList.remove("is-fill-gliding");
+      moved();
     }
   }
   if (edge) {

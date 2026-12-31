@@ -1,3 +1,4 @@
+import { isReadOnlyTab } from "../shell/read-only.ts";
 import { offerFirstPick } from "./first-pick.ts";
 import { viewportBoxInches } from "../document/sheet.ts";
 import { boxPart, boxRects, dragStepIn, findBox, GRID_IN, handArea, type HandBox, type HandLayout } from "../document/hand-gear.ts";
@@ -316,6 +317,11 @@ export function bindHandGearDesk(): void {
       // Ctrl (Cmd on a Mac) still adds the box to the pick, at once, as draw.io does. A drag from
       // there copies the whole pick; a click on a box already picked takes it out, on the release,
       // so a copy drag never drops the box it started on (draw.io's delayed selection).
+      if (isReadOnlyTab()) {
+        // Only looking: a press picks the box, and nothing moves or copies.
+        setHandPicks(sheetId, isCopyEvent(event) ? (ids.includes(id) ? ids.filter((one) => one !== id) : [...ids, id]) : [id], true);
+        return;
+      }
       if (isCopyEvent(event)) {
         const had = ids.includes(id);
         const next = had ? ids : [...ids, id];

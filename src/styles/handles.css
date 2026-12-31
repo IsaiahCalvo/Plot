@@ -240,3 +240,7 @@ body:not([data-pin-shown]) .kit-pin * {
   transform-origin: center;
   transform: scale(var(--handle-zoom-k, 1));
 }
+
+/* A job this tab only reads: a pick keeps its frame, with nothing on it to pull, and no hand says it moves (read-only.ts). */
+html[data-readonly] .desk :is(.handle, .handle-grab, .handle-pad, .kit-rotate, .kit-pin-at, .kit-turn, .kit-html, .range-handles, .grip-pad) { display: none; }
+html[data-readonly] .desk[data-tool="select"]:is([data-over-pick], *) :is(.device-mark, .device-label, .shape-mark, .shape-text, .sheet-table, .sheet-view, .notes-frame, .notes-frame *, .rs-label-box, .rs-hit, [data-riser-group], [data-wall-box], [data-hand-box], [data-enlarged-plan], [data-enlarged-plan] *) { cursor: default !important; }

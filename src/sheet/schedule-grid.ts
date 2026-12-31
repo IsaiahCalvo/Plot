@@ -22,6 +22,7 @@ import { blockLabel, tileWords } from "./stencil.ts";
 import { selectedDeviceIds } from "../document/select.ts";
 import { duplicateCells, invalidCells, keptRows, orderedRows, scheduleContextItems } from "./schedule-link.ts";
 import { openMenuAt } from "./context-menu-bind.ts";
+import { isReadOnlyTab, readOnlyWhy } from "../shell/read-only.ts";
 import type { Row } from "./context-menu.ts";
 import { headerMenuItems, hiddenColumns, setColumnHidden, showAllColumns, storeColumnWidths, storedColumnWidths } from "./schedule-columns.ts";
 import { toTsv } from "../document/delimited.ts";
@@ -1124,7 +1125,7 @@ function noteOf(state: Live, x: number, y: number): { row: string; col: string; 
 function editNote(state: Live, x: number, y: number): void {
   const at = noteOf(state, x, y);
   const cell = cellAt(state, x, y);
-  if (!at || !cell) return;
+  if (!at || !cell || isReadOnlyTab()) return;
   openNoteEditor(cell, at.text, (text) => {
     if (text !== null && text.trim() !== at.text.trim()) state.handlers.onTableActions?.(state.kind, [{ type: "setCellNote", kind: state.kind, row: at.row, col: at.col, text }]);
     focusSinkSoon();
@@ -3044,10 +3045,21 @@ export function setScheduleColumnWidths(kind: OpenScheduleKind, columns: readonl
   return true;
 }
 
+/** The table as this tab may use it: read-only, no cell takes typing, and each one says why on hover. */
+function shownView(document: PlotDocument, kind: OpenScheduleKind): GridView {
+  const view = gridViewOf(document, kind);
+  if (!isReadOnlyTab()) return view;
+  // With no list to pick from, a Type's cell would show its short code: it reads the name the list shows.
+  const at = view.columns.findIndex((column) => column.key === "type");
+  const names = new Map(typeSource(document, kind).flatMap((item) => (typeof item === "object" ? [[String(item.id), String(item.name)] as const] : [])));
+  const cells = at < 0 || view.columns[at]?.readOnly ? view.cells : view.cells.map((row) => row.map((cell, index) => (index === at ? names.get(cell) ?? cell : cell)));
+  return { ...view, cells, lookOnly: true, columns: view.columns.map((column) => ({ ...column, readOnly: true, why: readOnlyWhy() })) };
+}
+
 export function refreshScheduleGrid(document: PlotDocument): void {
   if (waiting && waiting.kind === document.scheduleView) waiting = { ...waiting, document };
   if (live && live.host.isConnected && document.scheduleView === live.kind) {
-    const view = gridViewOf(document, live.kind);
+    const view = shownView(document, live.kind);
     if (shapeOf(live.view) !== shapeOf(view)) {
       const spot = window.document.createComment("grid");
       const handlers = live.handlers;
@@ -3076,8 +3088,17 @@ export function stashScheduleGrid(): void {
  */
 type MenuLike = { title: string; onclick?: () => void; shortcut?: string; type?: string; disabled?: boolean };
 
+/** The menu items that only look: they sort, filter, hide a column on this computer, copy or find. */
+const GRID_LOOKS = /^(Filter|Turn off Filter|Clear Filter|Reapply|Custom Sort|Sort |Show |Hide |Copy)/;
+
 /** The grid's menu items as canvas menu rows: same words, same keys, Plot's dress. */
 function menuRows(items: readonly MenuLike[]): Row[] {
+  const why = isReadOnlyTab() ? readOnlyWhy() : null;
+  const rows = plainRows(items);
+  return why === null ? rows : rows.map((row) => (row.kind === "item" && !row.off && !GRID_LOOKS.test(row.label) ? { ...row, off: true, why } : row));
+}
+
+function plainRows(items: readonly MenuLike[]): Row[] {
   return items.map((entry, index): Row =>
     entry.type === "line" || entry.type === "divisor"
       ? { kind: "rule" }
@@ -3136,7 +3157,7 @@ export function mountScheduleGrid(input: GridMount): void {
     syncGridKeys();
     return;
   }
-  const view = gridViewOf(input.document, input.kind);
+  const view = shownView(input.document, input.kind);
   if (live && live.kind !== input.kind) destroy();
   // A custom table's columns change under it (renamed, added, named by a paste): the engine takes new columns only when made again.
   if (!live || shapeOf(live.view) !== shapeOf(view)) {
@@ -3170,7 +3191,7 @@ export type PaneGrid = {
  */
 export function mountPaneGrid(input: { slot: HTMLElement; document: PlotDocument; kind: OpenScheduleKind; handlers: GridHandlers }): PaneGrid {
   bindGridKeysClass();
-  const view = gridViewOf(input.document, input.kind);
+  const view = shownView(input.document, input.kind);
   let state = create({ document: input.document, kind: input.kind, view, handlers: input.handlers });
   paneGrids.add(state);
   input.slot.replaceChildren(state.host);
@@ -3198,7 +3219,7 @@ export function mountPaneGrid(input: { slot: HTMLElement; document: PlotDocument
     },
     refresh(document) {
       if (!state.host.isConnected) return;
-      const next = gridViewOf(document, state.kind);
+      const next = shownView(document, state.kind);
       if (shapeOf(state.view) !== shapeOf(next)) {
         // New columns: a fresh grid in the same place (a custom table, slice 17).
         const old = state;
@@ -3386,5 +3407,5 @@ function openDupesBox(state: Live): void {
 
 /** What the engine fixes when a grid is made: its columns' keys and names. */
 function shapeOf(view: GridView): string {
-  return view.columns.map((column) => `${column.key}\u0001${column.title}`).join("\u0002");
+  return `${view.lookOnly === true}\u0002${view.columns.map((column) => `${column.key}\u0001${column.title}`).join("\u0002")}`;
 }

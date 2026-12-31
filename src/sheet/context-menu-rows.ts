@@ -1,9 +1,10 @@
+import { isReadOnlyTab, readOnlyWhy } from "../shell/read-only.ts";
 import { icon, type IconName } from "../shell/icons.ts";
 import { tipAttrs } from "../shell/tooltip.ts";
 
-export type ItemRow = { kind: "item"; id: string; label: string; key?: string; icon?: IconName; off?: boolean; run: () => void };
+export type ItemRow = { kind: "item"; id: string; label: string; key?: string; icon?: IconName; off?: boolean; why?: string; run: () => void };
 
-export type SubRow = { kind: "sub"; id: string; label: string; rows: Row[]; off?: boolean };
+export type SubRow = { kind: "sub"; id: string; label: string; rows: Row[]; off?: boolean; why?: string };
 
 /** One row of the canvas menu (context-menu.ts): an item, a submenu, a rule, the page's name, or Survey's row of icons. */
 export type Row =
@@ -73,6 +74,26 @@ export function rowIcon(row: Row): IconName | undefined {
   return ROW_ICONS[row.id];
 }
 
+/** Rows that only look, copy or pick: they stay on in a job this tab only reads. */
+const LOOKS = new Set([
+  "copy", "copy-format", "copy-picture", "info", "select-all", "same-kind", "same-layer", "quick-select", "zoom-selection",
+  "object-only", "object-hide", "object-show-all", "box-show", "box-settings", "riser-show", "riser-closet", "detail-open",
+  "detail-devices", "hand-copy", "row-open", "row-show", "row-copy", "page-go",
+]);
+
+/** The menu as this tab may use it. Read-only: each row that would change the job is off and says why, and a submenu with nothing left in it is off too. */
+export function rowsAllowed(rows: readonly Row[], why: string | null = isReadOnlyTab() ? readOnlyWhy() : null): Row[] {
+  if (why === null) return [...rows];
+  const one = (row: ItemRow): ItemRow => (LOOKS.has(row.id) || row.off ? row : { ...row, off: true, why });
+  return rows.map((row): Row => {
+    if (row.kind === "item") return one(row);
+    if (row.kind === "icons") return { ...row, rows: row.rows.map(one) };
+    if (row.kind !== "sub" || row.off) return row;
+    const inner = rowsAllowed(row.rows, why);
+    return inner.some((each) => (each.kind === "item" || each.kind === "sub") && !each.off) ? { ...row, rows: inner } : { ...row, rows: inner, off: true, why };
+  });
+}
+
 export function rowsHtml(rows: readonly Row[]): string {
   // A glyph on some rows: the others keep its room, so every label lines up.
   const marked = rows.some((row) => rowIcon(row) !== undefined);
@@ -87,11 +108,11 @@ export function rowsHtml(rows: readonly Row[]): string {
       if (row.kind === "rule") return `<div class="menu-rule" role="separator"></div>`;
       if (row.kind === "head") return `<div class="menu-head" role="presentation">${escapeHtml(row.label)}</div>`;
       if (row.kind === "icons") {
-        const buttons = row.rows.map((one) => `<button type="button" class="menu-item menu-icon${danger(one)}" role="menuitem" data-canvas-item="${one.id}" ${tipAttrs(one.label, one.key ?? null)} ${one.off ? "disabled" : ""}>${icon(rowIcon(one) ?? "more", 16)}</button>`).join("");
+        const buttons = row.rows.map((one) => `<button type="button" class="menu-item menu-icon${danger(one)}" role="menuitem" data-canvas-item="${one.id}" ${one.off && one.why ? tipAttrs(`${one.label}. ${one.why}`, null) : tipAttrs(one.label, one.key ?? null)} ${one.off ? "disabled" : ""}>${icon(rowIcon(one) ?? "more", 16)}</button>`).join("");
         return `<div class="menu-icons" role="group" aria-label="Edit">${buttons}</div>`;
       }
-      if (row.kind === "sub") return `<button type="button" class="menu-item" role="menuitem" aria-haspopup="menu" aria-expanded="false" data-canvas-sub="${row.id}" ${row.off ? "disabled" : ""}>${lead(row)}<span>${escapeHtml(row.label)}</span>${icon("chev", 12)}</button>`;
-      return `<button type="button" class="menu-item${danger(row)}" role="menuitem" data-canvas-item="${row.id}" ${row.off ? "disabled" : ""}>${lead(row)}<span>${escapeHtml(row.label)}</span>${row.key ? `<kbd>${escapeHtml(row.key)}</kbd>` : ""}</button>`;
+      if (row.kind === "sub") return `<button type="button" class="menu-item" role="menuitem" aria-haspopup="menu" aria-expanded="false" data-canvas-sub="${row.id}" ${row.off ? "disabled" : ""}${row.off && row.why ? ` title="${escapeHtml(row.why).replaceAll('"', "&quot;")}"` : ""}>${lead(row)}<span>${escapeHtml(row.label)}</span>${icon("chev", 12)}</button>`;
+      return `<button type="button" class="menu-item${danger(row)}" role="menuitem" data-canvas-item="${row.id}" ${row.off ? "disabled" : ""}${row.off && row.why ? ` title="${escapeHtml(row.why).replaceAll('"', "&quot;")}"` : ""}>${lead(row)}<span>${escapeHtml(row.label)}</span>${row.key ? `<kbd>${escapeHtml(row.key)}</kbd>` : ""}</button>`;
     })
     .join("");
 }

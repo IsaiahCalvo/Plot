@@ -1,3 +1,4 @@
+import { isReadOnlyTab } from "../shell/read-only.ts";
 import type { InkSample } from "../document/pen-type.ts";
 import { parseWordMarks, wordsInk } from "../document/word-marks.ts";
 import { isShapeLocked } from "../document/mark-facts.ts";
@@ -1585,7 +1586,7 @@ export function bindShapeEditing(input: {
       .map((item) => item.id)
       .filter((id) => {
         const shape = input.sheet.shapes.find((entry) => entry.id === id);
-        return shape ? !isShapeLocked(input.sheet, shape) : false;
+        return shape ? !isShapeHeld(input.sheet, shape) : false;
       });
 
   const pointFrom = (event: PointerEvent): ScalePoint =>
@@ -1768,7 +1769,7 @@ export function bindShapeEditing(input: {
   const pressGrip = (event: PointerEvent, id: string, which: string, point: ScalePoint): boolean => {
     const shape = shapeOf(id);
     const spec = shape ? vertexSpec(shape.geom) : null;
-    if (!shape || !spec || isShapeLocked(input.sheet, shape)) {
+    if (!shape || !spec || isShapeHeld(input.sheet, shape)) {
       return false;
     }
     const vertex = gripIndex(which, "v");
@@ -2499,9 +2500,9 @@ export function bindShapeEditing(input: {
     if (items.length === 0 || items.length !== selected().filter((item) => item.kind !== "pathway").length) return false;
     const stuck = items.some((item) => {
       const shape = item.kind === "shape" ? shapeOf(item.id) : null;
-      if (shape) return isShapeLocked(input.sheet, shape);
+      if (shape) return isShapeHeld(input.sheet, shape);
       const device = item.kind === "device" ? liveDevices().find((entry) => entry.id === item.id) : undefined;
-      return !device || isDeviceLocked(input.sheet.layerStates, device);
+      return !device || (isReadOnlyTab() || isDeviceLocked(input.sheet.layerStates, device));
     });
     if (stuck) return false;
     const lone = items.length === 1 && items[0]!.kind === "shape" ? shapeOf(items[0]!.id) : null;
@@ -2616,7 +2617,7 @@ export function bindShapeEditing(input: {
         ghostBody = id;
       }
       const shape = id && !ghostBody ? shapeOf(id) : null;
-      if (shape && which === "pin" && !isShapeLocked(input.sheet, shape)) {
+      if (shape && which === "pin" && !isShapeHeld(input.sheet, shape)) {
         const key = pinKey([{ kind: "shape", id: shape.id }]);
         // The pin lives in the Shape's own turned frame, as Visio's LocPin does.
         const frame = shapeFrame(shape);
@@ -2635,7 +2636,7 @@ export function bindShapeEditing(input: {
       // A turned Shape is asked in its own turned box, where its rotate handle stands clear of it.
       const pressFrame = shape ? shapeFrame(shape) : null;
       const grab = shape && pressFrame ? grabForPress({ handle: which, box: pressFrame.box, point: paperToFrame(pressFrame, point) }) : "handle";
-      if (id && which && shape && grab === "handle" && !isShapeLocked(input.sheet, shape)) {
+      if (id && which && shape && grab === "handle" && !isShapeHeld(input.sheet, shape)) {
         drag = dragForHandle(which, shape, point);
         pointerId = event.pointerId;
         input.onEditStart?.();
@@ -2731,7 +2732,7 @@ export function bindShapeEditing(input: {
         pointerId = event.pointerId;
         input.onEditStart?.();
         attach();
-      } else if (shape && !isShapeLocked(input.sheet, shape)) {
+      } else if (shape && !isShapeHeld(input.sheet, shape)) {
         const ids = next.filter((item) => item.kind === "shape").map((item) => item.id);
         drag = shapeMove(ids, point);
         pointerId = event.pointerId;
@@ -2909,7 +2910,7 @@ export function bindShapeEditing(input: {
       const shapeId = handle.getAttribute("data-handle-shape");
       if (shapeId && items[0]!.kind === "shape" && items[0]!.id === shapeId) {
         const shape = shapeOf(shapeId);
-        if (!shape || isShapeLocked(input.sheet, shape)) return null;
+        if (!shape || isShapeHeld(input.sheet, shape)) return null;
         const frame = shapeFrame(shape);
         return {
           deg: frame.deg,
@@ -3039,6 +3040,11 @@ function nearestDeviceMark(clientX: number, clientY: number, radius: number): HT
     }
   }
   return best;
+}
+
+/** Nothing may move it: it is locked, or this tab only reads the job. A press still picks it. */
+function isShapeHeld(sheet: Sheet, shape: Shape): boolean {
+  return isReadOnlyTab() || isShapeLocked(sheet, shape);
 }
 
 /** The Shapes a click may cycle to: shown, on a Layer that is neither hidden nor locked, and not hidden by Show only these. */

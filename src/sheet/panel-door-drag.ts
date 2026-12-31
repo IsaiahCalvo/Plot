@@ -1,3 +1,4 @@
+import { isReadOnlyTab } from "../shell/read-only.ts";
 import type { PlotAction } from "../document/model.ts";
 import type { PanelBuild, Landing } from "../document/panel-layout/index.ts";
 import { panelPageOf } from "../document/page-sources.ts";
@@ -152,7 +153,7 @@ export function bindPanelDoorDrag(): void {
   bound = true;
   window.addEventListener("pointerdown", (event) => {
     if (event.button !== 0 || event.shiftKey || event.ctrlKey || event.metaKey || toolPress(event)) return;
-    if (!panelAction.peek()) return;
+    if (!panelAction.peek() || isReadOnlyTab()) return;
     const target = event.target instanceof Element ? event.target : null;
     if (!target?.closest("[data-desk]")) return;
     const hit = target.closest<SVGElement>(DOOR_HIT) ?? under(event.clientX, event.clientY, DOOR_HIT);

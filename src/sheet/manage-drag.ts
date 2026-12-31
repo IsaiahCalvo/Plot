@@ -1,3 +1,4 @@
+import { isReadOnlyTab } from "../shell/read-only.ts";
 import { isTextEntryTarget } from "../document/history.ts";
 import { nudgeDelta } from "../document/drawing-geometry.ts";
 import { burstAction, panelAction } from "../shell/selection-panel.ts";
@@ -156,6 +157,7 @@ function overViewport(event: PointerEvent): boolean {
 }
 
 function onPointerDown(event: PointerEvent): void {
+  if (isReadOnlyTab()) return;
   const target = event.target instanceof Element ? event.target : null;
   const marker = target?.closest<HTMLElement>("[data-marker-id]");
   if (marker && !marker.closest("[data-region=right-rail], .left-panel")) {

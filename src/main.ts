@@ -43,7 +43,7 @@ import { framePickedOn, syncFramePick } from "./sheet/frame-pick.ts";
 import { devicesLandedOn, landedOnWords } from "./document/landed-on.ts";
 import { onPlanTextRead, usePdfjs, usePicturePixels, type PdfjsLike } from "./document/plan-text-read.ts";
 import { openMenuAt } from "./sheet/context-menu-bind.ts";
-import { rowsFor } from "./sheet/context-menu.ts";
+import { rowsAllowed, rowsFor } from "./sheet/context-menu.ts";
 import { currentItems } from "./sheet/edit-command.ts";
 import { canMoveToSheet, moveToSheetRows } from "./sheet/move-to-sheet-ui.ts";
 import { newProjectDocument, withProjectSite } from "./document/new-project.ts";
@@ -96,7 +96,7 @@ import { aroundWholePaint, bindDockSwap } from "./shell/dock-swap.ts";
 import { bindPaneSlide } from "./shell/pane-slide.ts";
 import { holdOpenMenus, placeFlyouts } from "./shell/flyouts.ts";
 import { keyText, matchesShortcut, viewKey } from "./shell/keymap.ts";
-import { installReadOnlyFields } from "./shell/read-only.ts";
+import { installReadOnlyFields, isReadOnlyTab } from "./shell/read-only.ts";
 import { focusDeskForKeys, heldByKeys, installTabStart } from "./shell/tab-start.ts";
 import { installFirstPress } from "./shell/first-press.ts";
 import { installLiftMove } from "./shell/lift-move.ts";
@@ -893,6 +893,8 @@ function transformPick(edit: PickTransform, policy: CheckpointPolicy): void {
 
 /** One write a moment after the last small edit, so a burst of edits is one save. */
 function saveSoon(okPrefix: string): void {
+  // Nothing a read-only tab does waits to be saved, so its dot never says it does.
+  if (isReadOnlyTab()) return;
   if (saveState.get() === "saved") saveState.set("unsaved");
   // Counted from the first edit that waits, so strokes that follow each other closely are still written.
   if (fieldSaveTimer === undefined) saveAskedAt = performance.now();
@@ -1245,8 +1247,8 @@ let pagesLate = false;
 const QUICK_EDITS: ReadonlySet<PlotAction["type"]> = new Set<PlotAction["type"]>(["moveDevices", "dropDevice", "deleteSelection", "setDevicesField", "editScheduleField", "setDeviceRotation", "setDeviceTag", "editVerb", "moveShapes", "resizeShape", "rotateShape", "setShapeEnd", "editShapeVertex", "resizeDevice", "setDeviceView", "setDeviceRange", "editPathway"]);
 
 /** The jobs a quick edit left with pages unworked: an undo step that holds one lays it out before it shows. */
-/** Actions that only change what is picked. */
-const PICKS: ReadonlySet<PlotAction["type"]> = new Set<PlotAction["type"]>(["selectItems", "selectWindow", "selectCrossing", "selectLasso", "selectNote", "selectMarker", "clearSelection"]);
+/** Actions that only change what is picked, or which table is open. */
+const PICKS: ReadonlySet<PlotAction["type"]> = new Set<PlotAction["type"]>(["selectItems", "selectWindow", "selectCrossing", "selectLasso", "selectNote", "selectMarker", "clearSelection", "openSchedule", "closeSchedule"]);
 const lateDocs = new WeakMap<PlotDocument, PlotDocument>();
 /** The job before the first quick edit since the pages were last laid out: where the issues follow each page from. */
 let lateFrom: PlotDocument | null = null;
@@ -4684,7 +4686,8 @@ function applyTracked(input: {
   fieldSession?: string;
 }): PlotDocument {
   // A read-only tab (another tab edits this job) drops the edit; the banner says why.
-  if (blocksEdits()) {
+  // A pick is no edit: a person who may only look can still pick a Device and read its card, or open a schedule.
+  if (!PICKS.has(input.action.type) && blocksEdits()) {
     if (historyLabel(input.action) !== null) editRefused = true;
     return input.document;
   }
@@ -13673,7 +13676,7 @@ function provideSlots(): void {
     rowsFor: (deviceId, pick) => rowsFor(null, deviceId, pick, null),
     openMenu: (rows) => {
       const box = document.querySelector<HTMLElement>("[data-viewport], .desk-canvas")?.getBoundingClientRect();
-      openMenuAt(box ? box.left + box.width / 2 - 90 : 400, box ? box.top + 60 : 120, rows, false);
+      openMenuAt(box ? box.left + box.width / 2 - 90 : 400, box ? box.top + 60 : 120, rowsAllowed(rows), false);
     },
   });
   enlargedPlanApply.provide((op, done) => {
@@ -13751,7 +13754,7 @@ function provideSlots(): void {
     run: () => {
       // The same list as the right-click menu's, under the command bar.
       const box = document.querySelector<HTMLElement>("[data-viewport], .desk-canvas")?.getBoundingClientRect();
-      openMenuAt(box ? box.left + box.width / 2 - 90 : 400, box ? box.top + 60 : 120, moveToSheetRows(), false);
+      openMenuAt(box ? box.left + box.width / 2 - 90 : 400, box ? box.top + 60 : 120, rowsAllowed(moveToSheetRows()), false);
     },
     enabled: () => canMoveToSheet(),
   });
@@ -14150,7 +14153,7 @@ function provideSlots(): void {
 function renameSheetTab(sheetId: string | null): void {
   const sheet = sheetId && state.document ? findSheet(state.document, sheetId) : undefined;
   const tab = sheetId ? document.querySelector<HTMLElement>(`[data-sheet-tab="${CSS.escape(sheetId)}"]`) : null;
-  if (!sheet || !tab) return;
+  if (!sheet || !tab || isReadOnlyTab()) return;
   startSheetRename(tab, sheet.titleBlock.drawingTitle || sheet.name, (name) => {
     panelAction.peek()?.({ type: "editTitleBlockField", sheetId: sheet.id, edit: { field: "drawingTitle", value: name } }, "Page renamed");
   });
@@ -14344,7 +14347,12 @@ configureSaveGuard({
   signIn: openSignIn,
   freePlan: () => suiteState().tier?.toLowerCase() === "free" && !suiteState().walkthruPlan,
   seePlans: () => void window.open(plansAddress(), "_blank", "noopener"),
-  reopen: (path) => openExisting(path),
+  // Take over reads the file again: a table he was looking at stays open.
+  reopen: async (path) => {
+    const table = state.document?.scheduleView;
+    await openExisting(path);
+    if (table && state.document && state.openPath === path && !state.document.scheduleView) await openSchedule(table);
+  },
   refreshPlots: () => refreshAllPlots({ quiet: true }),
   adopt: (path) => {
     state.openPath = path;

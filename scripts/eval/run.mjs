@@ -1,5 +1,5 @@
 // Scores Plot area by area, on a built site: does it work, is it quick, does it look right.
-//   npm run site:build && node scripts/eval/run.mjs [area ...]     SITE=<folder>  OUT=<file.json>  CHROME=<path>
+//   npm run site:build && node scripts/eval/run.mjs [area ...]     SITE=<folder>  ONLY=<words in a line's name>  OUT=<file.json>  CHROME=<path>
 import { writeFileSync } from "node:fs";
 import { actions } from "./actions.mjs";
 import { big } from "./big.mjs";
@@ -32,7 +32,9 @@ const AREAS = { "files-in": filesIn, "files-out": filesOut, drawing, shapes: sha
 const wanted = process.argv.slice(2);
 const b = await bench(process.env.SITE ?? "dist-site");
 const rows = [];
+const only = new RegExp(process.env.ONLY ?? "", "i");
 const check = async (area, name, run) => {
+  if (!only.test(name)) return;
   const started = Date.now();
   let got;
   try { got = await run(); } catch (error) { got = { score: 0, note: `broke: ${error.message.split("\n")[0]}` }; }

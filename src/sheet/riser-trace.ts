@@ -1,3 +1,4 @@
+import { isReadOnlyTab } from "../shell/read-only.ts";
 import { bindRiserGlide } from "./riser-glide.ts";
 import { offerFirstPick } from "./first-pick.ts";
 import { applyClosetAction } from "../document/closet-apply.ts";
@@ -350,7 +351,7 @@ function lockedPage(sheetId: string): boolean {
 function onLabelDown(event: PointerEvent): void {
   const el = event.target instanceof Element ? event.target.closest<SVGElement>(".riser-sheet [data-riser-label]") : null;
   const svg = el?.closest<SVGSVGElement>("svg.riser-sheet");
-  if (!el || !svg || event.button !== 0 || !current || isEditingText()) return;
+  if (!el || !svg || event.button !== 0 || !current || isEditingText() || isReadOnlyTab()) return;
   const key = el.dataset.riserLabel ?? "";
   const sheetId = deskSheetId(svg);
   const offsets = riserLabelOffsets(current);
@@ -1018,7 +1019,7 @@ function placeAction(d: ClosetDrag): Extract<ClosetAction, { type: "placeRiserCl
 function onClosetDown(event: PointerEvent): void {
   const hit = event.target instanceof Element ? event.target.closest<SVGRectElement>(".riser-sheet rect[data-open-closet]") : null;
   const svg = hit?.closest<SVGSVGElement>("svg.riser-sheet");
-  if (!hit || !svg || event.button !== 0 || !current || isEditingText() || drag) return;
+  if (!hit || !svg || event.button !== 0 || !current || isEditingText() || drag || isReadOnlyTab()) return;
   const id = hit.dataset.openCloset ?? "";
   const plan = closetPlanOf(current);
   const closet = findCloset(plan, id);
