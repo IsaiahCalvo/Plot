@@ -2,6 +2,7 @@ import { vectorArt } from "./custom-symbol.ts";
 import type { PlotAction } from "./model.ts";
 import { visioGeometry, type Ink, type Point } from "./visio-geometry.ts";
 import { readVisio, type VisioPart } from "./visio-read.ts";
+import { onWhite } from "./visio-theme.ts";
 
 export type VisioStencilArt = {
   readonly name: string;
@@ -14,12 +15,6 @@ export type VisioStencilArt = {
 };
 
 export type VisioMasterArt = { readonly id: string; readonly name: string; readonly art: VisioStencilArt | null };
-
-/** A symbol has no see-through paint, so a colour is mixed with the white paper it would let through. */
-function onWhite(color: string | null, share = 1): string | null {
-  if (!color || share >= 1) return color;
-  return `#${[1, 3, 5].map((at) => Math.round(255 + (parseInt(color.slice(at, at + 2), 16) - 255) * share).toString(16).padStart(2, "0")).join("")}`;
-}
 
 /** The lines of a hatched fill inside one outline, each as its two ends. */
 function hatchInside(path: Ink): Point[][] {
@@ -73,7 +68,8 @@ export function visioStencilArt(part: VisioPart): VisioStencilArt | null {
     height: (top - bottom) / scale,
     paths: ink.flatMap((path) => {
       const as = (points: readonly Point[], stroke: string | null, fill: string | null, weight: number) => ({ points: points.map(normalize), stroke, fill, weight: weight / scale });
-      const stroke = onWhite(path.stroke, path.strokeAlpha), fill = onWhite(path.fill, path.fillAlpha);
+      // A symbol has no see-through paint, so a color is mixed with the white paper it would let through.
+      const stroke = path.stroke && onWhite(path.stroke, path.strokeAlpha), fill = path.fill && onWhite(path.fill, path.fillAlpha);
       const hatch = hatchInside(path);
       if (!hatch.length) return [as(path.points, stroke, fill, path.weight)];
       // The fill, its hatch, then the outline over both.
