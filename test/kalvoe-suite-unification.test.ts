@@ -112,6 +112,7 @@ describe("shared Kal Voe sign-in", () => {
     expect(await getLinkedIdentities()).toEqual([google, azure]);
     await unlinkIdentityAccount(azure);
     expect(mocks.unlinkIdentity).toHaveBeenCalledWith(azure);
+    expect(mocks.rpc).toHaveBeenCalledWith("begin_auth_change", { p_action: "identity" });
     mocks.getUserIdentities.mockResolvedValue({ data: { identities: [google] } });
     await expect(unlinkIdentityAccount(google)).rejects.toThrow("at least one");
     expect(mocks.unlinkIdentity).toHaveBeenCalledTimes(1);
