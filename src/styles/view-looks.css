@@ -1,0 +1,165 @@
+/* How a Page looks on screen (shell/view-looks.ts): Survey's Paper, Page grid, Dark pages and Thin PDF lines
+   (paperOverlays.css, pageGrid.css, darkPages.css, thinLines.css; KAL-1001). None of it prints or exports.
+   The switches are read from <html> as inherited values, so a split pane's Page, in a tree of its own, follows
+   them too. The whole set paints the same looks on its board (shell/board-looks.ts). */
+
+@media screen {
+  html:is([data-page-grid="on"], [data-paper-overlay]) {
+    --page-look: "";
+    --page-look-layer: isolate;
+  }
+
+  html[data-page-grid="on"] {
+    --page-grid-ink: var(--page-grid-line);
+  }
+
+  /* Survey's numbers: the Page turns to a soft near-black and its ink to a soft white, and hue-rotate puts the
+     colors back. The paper's shadow would turn into a white glow, so it is a light one that turns dark. */
+  html[data-dark-pages="on"] {
+    --page-filter: invert(0.9) hue-rotate(180deg);
+    --page-shadow: var(--shadow-dark-page);
+  }
+
+  html[data-thin-lines="thin"] {
+    --thin-lines: url(#survey-thin-lines-thin);
+  }
+
+  html[data-thin-lines="medium"] {
+    --thin-lines: url(#survey-thin-lines-medium);
+  }
+
+  html[data-thin-lines="thick"] {
+    --thin-lines: url(#survey-thin-lines-thick);
+  }
+}
+
+/* Fine, Normal and Wide glide to their size (Survey, owner 2026-11-09); a slider drag follows the thumb. */
+@property --page-grid-base-pt {
+  syntax: "<number>";
+  inherits: true;
+  initial-value: 36;
+}
+
+html[data-page-grid-animate] {
+  transition: --page-grid-base-pt 360ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html[data-page-grid-animate] {
+    transition: none;
+  }
+}
+
+/* The desk sizes a Page's slot to the zoom; a split pane and the whole set scale it instead. */
+.desk:not(.sp-desk) .paper-slot {
+  --slot-zoom: var(--desk-zoom, 1);
+}
+
+.paper-slot {
+  isolation: var(--page-look-layer, auto);
+  filter: var(--page-filter, none);
+}
+
+.ws-board {
+  filter: var(--page-filter, none);
+}
+
+.paper-slot::before {
+  box-shadow: var(--page-shadow, var(--shadow-paper));
+}
+
+/* One sheet the size of the printed page: the grid, then the paper under it. It multiplies into the page, so
+   ink stays ink, as if the lines lay under it. */
+.paper-slot::after {
+  --paper-s: calc(var(--paper-pt, 1.3333) * var(--slot-zoom, 1));
+  /* One screen pixel, also where the slot itself is scaled. */
+  --grid-hair: calc(1px * var(--slot-zoom, 1) / var(--desk-zoom, 1));
+  /* A drawing size (ft, m) is this Page's own points in a foot, held between Survey's 2 and 720 points. With no
+     Drawing Scale, or a paper size, there is nothing to work out and the shared step stands. */
+  --page-grid-pt: clamp(2, calc(var(--foot-pt) * var(--page-grid-feet)), 720);
+  --page-grid-step: calc(var(--paper-s) * var(--page-grid-pt, var(--page-grid-base-pt, 36)) * 1px);
+  content: var(--page-look, none);
+  position: absolute;
+  z-index: 60;
+  top: 0;
+  bottom: 0;
+  left: -1.515%;
+  right: -1.515%;
+  mix-blend-mode: multiply;
+  pointer-events: none;
+  background-image:
+    linear-gradient(to right, var(--page-grid-ink, transparent) var(--grid-hair), transparent var(--grid-hair)),
+    linear-gradient(to bottom, var(--page-grid-ink, transparent) var(--grid-hair), transparent var(--grid-hair)),
+    var(--paper-1-img, none),
+    var(--paper-2-img, none),
+    var(--paper-3-img, none);
+  background-repeat: repeat, repeat, var(--paper-1-repeat, no-repeat), var(--paper-2-repeat, no-repeat), var(--paper-3-repeat, no-repeat);
+  background-size:
+    var(--page-grid-step) var(--page-grid-step),
+    var(--page-grid-step) var(--page-grid-step),
+    max(1px, calc(var(--paper-s) * var(--paper-1-w, 1) * 1px + var(--paper-1-wp, 0) * 1%)) max(1px, calc(var(--paper-s) * var(--paper-1-h, 1) * 1px + var(--paper-1-hp, 0) * 1%)),
+    max(1px, calc(var(--paper-s) * var(--paper-2-w, 1) * 1px + var(--paper-2-wp, 0) * 1%)) max(1px, calc(var(--paper-s) * var(--paper-2-h, 1) * 1px + var(--paper-2-hp, 0) * 1%)),
+    max(1px, calc(var(--paper-s) * var(--paper-3-w, 1) * 1px + var(--paper-3-wp, 0) * 1%)) max(1px, calc(var(--paper-s) * var(--paper-3-h, 1) * 1px + var(--paper-3-hp, 0) * 1%));
+  background-position:
+    0 0,
+    0 0,
+    calc(var(--paper-s) * var(--paper-1-x, 0) * 1px + var(--paper-1-xp, 0) * 1%) calc(var(--paper-s) * var(--paper-1-y, 0) * 1px + var(--paper-1-yp, 0) * 1%),
+    calc(var(--paper-s) * var(--paper-2-x, 0) * 1px + var(--paper-2-xp, 0) * 1%) calc(var(--paper-s) * var(--paper-2-y, 0) * 1px + var(--paper-2-yp, 0) * 1%),
+    calc(var(--paper-s) * var(--paper-3-x, 0) * 1px + var(--paper-3-xp, 0) * 1%) calc(var(--paper-s) * var(--paper-3-y, 0) * 1px + var(--paper-3-yp, 0) * 1%);
+}
+
+/* The plan's own lines only: never the marks, the Blocks or the title block. */
+.underlay-host .underlay-graphic {
+  filter: var(--thin-lines,) url(#underlay-tone);
+}
+
+.underlay-host .underlay-graphic:is([data-tone="color"], [data-baked]),
+.underlay-host .underlay-picture-tone {
+  filter: var(--thin-lines, none);
+}
+
+.underlay-host .underlay-picture-tone + .underlay-graphic {
+  filter: none;
+}
+
+/* Survey's notice while the marks are hidden, over the bars along the bottom: its toast, with a way back. */
+.marks-hidden-chip {
+  position: fixed;
+  z-index: var(--z-drawer);
+  left: 50%;
+  display: inline-flex;
+  align-items: center;
+  gap: 16px;
+  box-sizing: border-box;
+  width: max-content;
+  padding: 9px 14px;
+  border: 1px solid var(--hairline-mid);
+  border-radius: var(--r-menu);
+  background: var(--panel);
+  box-shadow: var(--shadow-tip);
+  color: var(--ink);
+  font: var(--weight-medium) var(--text-toast) / var(--lh-toast) var(--font-ui);
+  translate: -50% 0;
+  animation: plot-pop-up var(--motion-toast) var(--ease-out);
+}
+
+.marks-hidden-chip .marks-hidden-show {
+  padding: 0;
+  border: 0;
+  border-radius: 2px;
+  background: none;
+  color: var(--accent);
+  font: 400 13px/1.4 var(--font-ui);
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.marks-hidden-chip .marks-hidden-show:hover {
+  background: none;
+  color: var(--accent-hover);
+}
+
+.marks-hidden-chip .marks-hidden-show:active {
+  background: none;
+  color: var(--accent-press);
+}

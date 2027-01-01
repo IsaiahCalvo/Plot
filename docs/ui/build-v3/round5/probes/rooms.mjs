@@ -1,0 +1,21 @@
+// Location from room names: open the Maple job fresh, open the Schedules, read every Location.
+import { execSync } from "node:child_process";
+import { open, openJob, shot, log, wait } from "./lib.mjs";
+const JOBS = process.env.R5_JOBS;
+const ORIG = process.env.R5_MAPLE;
+execSync(`rm -rf "${JOBS}/Maple Ave School" && cp -r "${ORIG}" "${JOBS}/Maple Ave School"`);
+const { browser, page, errors } = await open();
+await openJob(page, "Maple");
+await page.click('[aria-label="Schedules"]'); await wait(page, 300);
+await page.locator('[data-open-schedule="camera"]').click(); await wait(page, 3500);
+const rows = () => page.evaluate(() => [...document.querySelectorAll(".jss_worksheet tbody tr")].map((tr) => [...tr.querySelectorAll("td")].slice(1).map((td) => td.textContent).join(" | ")));
+log("toast", await page.evaluate(() => document.querySelector(".toast")?.textContent ?? ""));
+log("camera rows", await rows());
+await shot(page, "r1-camera-rooms");
+await page.locator('[data-open-schedule="door"]').click(); await wait(page, 1500);
+log("door rows", await rows());
+await shot(page, "r2-door-schedule");
+await page.locator('[data-open-schedule="patching"]').click(); await wait(page, 1500);
+log("patching rows", await rows());
+log("errors", errors);
+await browser.close();

@@ -1,0 +1,2138 @@
+{
+  "round": "2026-10-01 hardware and cameras",
+  "dpi": 200,
+  "source": "SE-011 Rev2 (Rock Center), Galaxy Core and Shell Rev3, 550 Madison submittal Rev2, Columbia Site O Rev4; AV (V family): Bogen connectivity drawings, RCH AV shop drawings and SE-011's PoE camera details; page per region",
+  "regions": [
+    {
+      "region": "a1-elevations",
+      "title": "A1 elevations (SE-011's 3'-6\" x 8'-0\" door, 10'-0\" ceiling)",
+      "typical": "a1",
+      "source": "SE-011 Rev2 (Rock Center), page 81",
+      "schneider": "a1-elevations-schneider.png",
+      "plotSvg": "a1-elevations-plot.svg",
+      "plotPng": "a1-elevations-plot.png",
+      "changed": "Rebuilt one to one with SE-011 after the independent door audit (audit/doors.md); every change is listed in audit/doors-fixes.md. Schneider's door, 3\" frame face, lock and hinge at 42\", curly quotes, the 42\" dimension broken around its words.",
+      "justified": [
+        "Captions on one line each, \"Entry (Unsecured Side)\" and \"Exit (Secured Side)\" (Isaiah's approved formatting).",
+        "Schneider's lines and words look heavier on screen: his CAD export stacks each line 3 to 5 times and each word 2 to 4 times (checked with PyMuPDF), so the render darkens them. The widths are the same (0.25 pt wires, 0.5 pt boxes, 1 pt cables); on paper they print the same."
+      ]
+    },
+    {
+      "region": "a1-elevations-42x96",
+      "title": "A1 elevations, door size given as 42 x 96 (now A1's own)",
+      "typical": "a1-42x96",
+      "source": "SE-011 Rev2 (Rock Center), page 81",
+      "schneider": "a1-elevations-42x96-schneider.png",
+      "plotSvg": "a1-elevations-42x96-plot.svg",
+      "plotPng": "a1-elevations-42x96-plot.png",
+      "changed": "Rebuilt one to one with SE-011 after the independent door audit (audit/doors.md); every change is listed in audit/doors-fixes.md. The same as A1: Schneider's door is A1's default now.",
+      "justified": [
+        "Schneider's lines and words look heavier on screen: his CAD export stacks each line 3 to 5 times and each word 2 to 4 times (checked with PyMuPDF), so the render darkens them. The widths are the same (0.25 pt wires, 0.5 pt boxes, 1 pt cables); on paper they print the same."
+      ]
+    },
+    {
+      "region": "a1-key-list",
+      "title": "A1 key list",
+      "typical": "a1",
+      "source": "SE-011 Rev2 (Rock Center), page 81",
+      "schneider": "a1-key-list-schneider.png",
+      "plotSvg": "a1-key-list-plot.svg",
+      "plotPng": "a1-key-list-plot.png",
+      "changed": "No change; circles, digits, words and row spacing coincide.",
+      "justified": [
+        "Schneider's lines and words look heavier on screen: his CAD export stacks each line 3 to 5 times and each word 2 to 4 times (checked with PyMuPDF), so the render darkens them. The widths are the same (0.25 pt wires, 0.5 pt boxes, 1 pt cables); on paper they print the same."
+      ]
+    },
+    {
+      "region": "a1-home-runs-label-boxes",
+      "title": "A1 wiring: home runs and label boxes",
+      "typical": "a1",
+      "source": "SE-011 Rev2 (Rock Center), page 81",
+      "schneider": "a1-home-runs-label-boxes-schneider.png",
+      "plotSvg": "a1-home-runs-label-boxes-plot.svg",
+      "plotPng": "a1-home-runs-label-boxes-plot.png",
+      "changed": "Rebuilt one to one with SE-011 after the independent door audit (audit/doors.md); every change is listed in audit/doors-fixes.md. Columns back at Schneider's x with his reader; label words start 4 pt above the box end, as his.",
+      "justified": [
+        "Schneider's lines and words look heavier on screen: his CAD export stacks each line 3 to 5 times and each word 2 to 4 times (checked with PyMuPDF), so the render darkens them. The widths are the same (0.25 pt wires, 0.5 pt boxes, 1 pt cables); on paper they print the same."
+      ]
+    },
+    {
+      "region": "a1-card-reader",
+      "title": "A1 wiring: card reader (SE-011's block)",
+      "typical": "a1",
+      "source": "SE-011 Rev2 (Rock Center), page 81",
+      "schneider": "a1-card-reader-schneider.png",
+      "plotSvg": "a1-card-reader-plot.svg",
+      "plotPng": "a1-card-reader-plot.png",
+      "changed": "Rebuilt one to one with SE-011 after the independent door audit (audit/doors.md); every change is listed in audit/doors-fixes.md. SE-011's ten-terminal block word for word (+24 VDC, typos kept), 69.75 pt box, White and Green to the far left, Red and Black to the far right, \"Card Reader\" in Arial.",
+      "justified": [
+        "Every terminal is the plain open circle (Isaiah's ruling, 2026-10-01); Schneider's screw terminals are slashed circles.",
+        "Schneider's lines and words look heavier on screen: his CAD export stacks each line 3 to 5 times and each word 2 to 4 times (checked with PyMuPDF), so the render darkens them. The widths are the same (0.25 pt wires, 0.5 pt boxes, 1 pt cables); on paper they print the same."
+      ]
+    },
+    {
+      "region": "a1w-card-reader",
+      "title": "A1 Wiegand variant (library A2): card reader (HID Signo terminals)",
+      "typical": "a1w",
+      "source": "SE-011 Rev2 (Rock Center), page 81",
+      "schneider": "a1w-card-reader-schneider.png",
+      "plotSvg": "a1w-card-reader-plot.svg",
+      "plotPng": "a1w-card-reader-plot.png",
+      "changed": "EDC library variant with the device swapped: HID Signo's terminal strip on a six-conductor L1. \"Card Reader\" in Arial, as Schneider's.",
+      "justified": [
+        "Device swap, allowed in an EDC library typical."
+      ]
+    },
+    {
+      "region": "a1-door-contact",
+      "title": "A1 wiring: door contact",
+      "typical": "a1",
+      "source": "SE-011 Rev2 (Rock Center), page 81",
+      "schneider": "a1-door-contact-schneider.png",
+      "plotSvg": "a1-door-contact-plot.svg",
+      "plotPng": "a1-door-contact-plot.png",
+      "changed": "Rebuilt one to one with SE-011 after the independent door audit (audit/doors.md); every change is listed in audit/doors-fixes.md. The column follows Schneider's reader back to his x.",
+      "justified": [
+        "Schneider's lines and words look heavier on screen: his CAD export stacks each line 3 to 5 times and each word 2 to 4 times (checked with PyMuPDF), so the render darkens them. The widths are the same (0.25 pt wires, 0.5 pt boxes, 1 pt cables); on paper they print the same."
+      ]
+    },
+    {
+      "region": "a1-lock-rex",
+      "title": "A1 wiring: lock and REX",
+      "typical": "a1",
+      "source": "SE-011 Rev2 (Rock Center), page 81",
+      "schneider": "a1-lock-rex-schneider.png",
+      "plotSvg": "a1-lock-rex-plot.svg",
+      "plotPng": "a1-lock-rex-plot.png",
+      "changed": "Rebuilt one to one with SE-011 after the independent door audit (audit/doors.md); every change is listed in audit/doors-fixes.md. The column follows Schneider's reader back to his x.",
+      "justified": [
+        "Schneider's lines and words look heavier on screen: his CAD export stacks each line 3 to 5 times and each word 2 to 4 times (checked with PyMuPDF), so the render darkens them. The widths are the same (0.25 pt wires, 0.5 pt boxes, 1 pt cables); on paper they print the same."
+      ]
+    },
+    {
+      "region": "a1-hinge",
+      "title": "A1 wiring: power transfer hinge and breakout",
+      "typical": "a1",
+      "source": "SE-011 Rev2 (Rock Center), page 81",
+      "schneider": "a1-hinge-schneider.png",
+      "plotSvg": "a1-hinge-plot.svg",
+      "plotPng": "a1-hinge-plot.png",
+      "changed": "Rebuilt one to one with SE-011 after the independent door audit (audit/doors.md); every change is listed in audit/doors-fixes.md. \"Wt\" under the hinge, as SE-011's text layer reads; the eight pass-through lines in the hinge box.",
+      "justified": [
+        "Schneider's lines and words look heavier on screen: his CAD export stacks each line 3 to 5 times and each word 2 to 4 times (checked with PyMuPDF), so the render darkens them. The widths are the same (0.25 pt wires, 0.5 pt boxes, 1 pt cables); on paper they print the same."
+      ]
+    },
+    {
+      "region": "a1-whole",
+      "title": "Door Type A1, whole detail",
+      "typical": "a1",
+      "source": "SE-011 Rev2 (Rock Center), page 81",
+      "schneider": "a1-whole-schneider.png",
+      "plotSvg": "a1-whole-plot.svg",
+      "plotPng": "a1-whole-plot.png",
+      "changed": "Rebuilt one to one with SE-011 after the independent door audit (audit/doors.md); every change is listed in audit/doors-fixes.md. Title in Calibri Bold and Arial Bold at Schneider's start.",
+      "justified": [
+        "Captions on one line each (Isaiah's approved formatting).",
+        "Every terminal is the plain open circle (Isaiah's ruling, 2026-10-01); Schneider's screw terminals are slashed circles.",
+        "Schneider's lines and words look heavier on screen: his CAD export stacks each line 3 to 5 times and each word 2 to 4 times (checked with PyMuPDF), so the render darkens them. The widths are the same (0.25 pt wires, 0.5 pt boxes, 1 pt cables); on paper they print the same."
+      ]
+    },
+    {
+      "region": "n1-recessed",
+      "title": "N1 recessed ceiling mounted",
+      "typical": "n1",
+      "source": "SE-011 Rev2 (Rock Center), page 95",
+      "schneider": "n1-recessed-schneider.png",
+      "plotSvg": "n1-recessed-plot.svg",
+      "plotPng": "n1-recessed-plot.png",
+      "changed": "Lifted from SE-011 by construction (scripts/typical-gen/lift-scene.py): every path and word of SEC-O01 in place, the slab hatch as vector line work at Schneider's pitch and phase; Axis's vector art (TP3202, P3265-LV) fitted to the ink bounds of his two rasters.",
+      "justified": [
+        "Fonts: Liberation Sans for Arial (metric twin), so glyph edges differ by under a pixel at 300 dpi.",
+        "Device art is Axis's line drawing in Schneider's box, not his raster."
+      ]
+    },
+    {
+      "region": "n1-surface",
+      "title": "N1 surface ceiling mounted",
+      "typical": "n1",
+      "source": "SE-011 Rev2 (Rock Center), page 95",
+      "schneider": "n1-surface-schneider.png",
+      "plotSvg": "n1-surface-plot.svg",
+      "plotPng": "n1-surface-plot.png",
+      "changed": "Lifted from SE-011 by construction (scripts/typical-gen/lift-scene.py): every path and word of SEC-O01 in place, the slab hatch as vector line work at Schneider's pitch and phase; Axis's vector art (TP3202, P3265-LV) fitted to the ink bounds of his two rasters.",
+      "justified": [
+        "Fonts: Liberation Sans for Arial (metric twin), so glyph edges differ by under a pixel at 300 dpi.",
+        "Device art is Axis's line drawing in Schneider's box, not his raster."
+      ]
+    },
+    {
+      "region": "n1-wiring",
+      "title": "N1 wiring",
+      "typical": "n1",
+      "source": "SE-011 Rev2 (Rock Center), page 95",
+      "schneider": "n1-wiring-schneider.png",
+      "plotSvg": "n1-wiring-plot.svg",
+      "plotPng": "n1-wiring-plot.png",
+      "changed": "Lifted from SE-011 by construction (scripts/typical-gen/lift-scene.py): every path and word of SEC-O01 in place, the slab hatch as vector line work at Schneider's pitch and phase; Axis's vector art (TP3202, P3265-LV) fitted to the ink bounds of his two rasters.",
+      "justified": [
+        "Fonts: Liberation Sans for Arial (metric twin), so glyph edges differ by under a pixel at 300 dpi.",
+        "Device art is Axis's line drawing in Schneider's box, not his raster."
+      ]
+    },
+    {
+      "region": "n1-whole",
+      "title": "Camera Type N1, whole detail",
+      "typical": "n1",
+      "source": "SE-011 Rev2 (Rock Center), page 95",
+      "schneider": "n1-whole-schneider.png",
+      "plotSvg": "n1-whole-plot.svg",
+      "plotPng": "n1-whole-plot.png",
+      "changed": "Lifted from SE-011 by construction (scripts/typical-gen/lift-scene.py): every path and word of SEC-O01 in place, the slab hatch as vector line work at Schneider's pitch and phase; Axis's vector art (TP3202, P3265-LV) fitted to the ink bounds of his two rasters.",
+      "justified": [
+        "Fonts: Liberation Sans for Arial (metric twin), so glyph edges differ by under a pixel at 300 dpi.",
+        "Device art is Axis's line drawing in Schneider's box, not his raster."
+      ]
+    },
+    {
+      "region": "b4-whole",
+      "title": "Door Type B4 (maglock, REX motion, push button), whole detail",
+      "typical": "b4",
+      "source": "SE-011 Rev2 (Rock Center), page 83",
+      "schneider": "b4-whole-schneider.png",
+      "plotSvg": "b4-whole-plot.svg",
+      "plotPng": "b4-whole-plot.png",
+      "changed": "Rebuilt one to one with the page after the independent door audit (audit/doors.md, doors-2.md); every change is listed in audit/doors-fixes.md. Lock power and REX spliced in the junction box exactly as SE-011 (L4, E1, D1); SE-011's reader, door, heights, words and layout.",
+      "justified": [
+        "Flag for Isaiah: SE-011 labels the REX pair it splices to the button's NO pole Red / Black, the pair its own device end lands on the motion sensor's power. Spliced there the button would short the sensor's supply, so Plot splices the pair that lands on relay 1 (Green / White). Words differ only there.",
+        "Every terminal is the plain open circle (Isaiah's ruling, 2026-10-01); Schneider's screw terminals are slashed circles.",
+        "Schneider's lines and words look heavier on screen: his CAD export stacks each line several times. Widths are the same; on paper they print the same."
+      ]
+    },
+    {
+      "region": "b4-elevations",
+      "title": "B4 elevations: cage door",
+      "typical": "b4",
+      "source": "SE-011 Rev2 (Rock Center), page 83",
+      "schneider": "b4-elevations-schneider.png",
+      "plotSvg": "b4-elevations-plot.svg",
+      "plotPng": "b4-elevations-plot.png",
+      "changed": "Rebuilt one to one with the page after the independent door audit (audit/doors.md, doors-2.md); every change is listed in audit/doors-fixes.md. Mesh of 6 x 11 heavy cells, trim plates at 42\", bubbles and conduits where SE-011 has them, Floor label, both 42\" dimensions, six-item key list.",
+      "justified": [
+        "Schneider's mesh is a raster fill; Plot draws the same 6 x 11 cells as 1 pt lines.",
+        "Schneider's lines and words look heavier on screen: his CAD export stacks each line several times. Widths are the same; on paper they print the same."
+      ]
+    },
+    {
+      "region": "b4-motion",
+      "title": "B4 wiring: REX motion detector (Bosch DS160 strip)",
+      "typical": "b4",
+      "source": "SE-011 Rev2 (Rock Center), page 83",
+      "schneider": "b4-motion-schneider.png",
+      "plotSvg": "b4-motion-plot.svg",
+      "plotPng": "b4-motion-plot.png",
+      "changed": "Rebuilt one to one with the page after the independent door audit (audit/doors.md, doors-2.md); every change is listed in audit/doors-fixes.md. E1 to relay 2, L2 over relay 1, the DIP switch strip under the box (1, 3, 7 on).",
+      "justified": [
+        "Every terminal is the plain open circle (Isaiah's ruling, 2026-10-01); Schneider's screw terminals are slashed circles.",
+        "Schneider's lines and words look heavier on screen: his CAD export stacks each line several times. Widths are the same; on paper they print the same."
+      ]
+    },
+    {
+      "region": "b4-push-maglock",
+      "title": "B4 wiring: push button and maglock",
+      "typical": "b4",
+      "source": "SE-011 Rev2 (Rock Center), page 83",
+      "schneider": "b4-push-maglock-schneider.png",
+      "plotSvg": "b4-push-maglock-plot.svg",
+      "plotPng": "b4-push-maglock-plot.png",
+      "changed": "Rebuilt one to one with the page after the independent door audit (audit/doors.md, doors-2.md); every change is listed in audit/doors-fixes.md. Button drawn as SE-011's NO / NC plunger with bare leads on D1; maglock door contact on White, Black, Red as SE-011.",
+      "justified": [
+        "Schneider's lines and words look heavier on screen: his CAD export stacks each line several times. Widths are the same; on paper they print the same."
+      ]
+    },
+    {
+      "region": "g1-whole",
+      "title": "Door Type G1 (strike, REX motion), whole detail",
+      "typical": "g1",
+      "source": "SE-011 Rev2 (Rock Center), page 87",
+      "schneider": "g1-whole-schneider.png",
+      "plotSvg": "g1-whole-plot.svg",
+      "plotPng": "g1-whole-plot.png",
+      "changed": "Rebuilt one to one with the page after the independent door audit (audit/doors.md, doors-2.md); every change is listed in audit/doors-fixes.md. No L4 (the strike's leads rise to an open peak, power by others), A1's Door Operation text, Arial Bold heading.",
+      "justified": [
+        "Every terminal is the plain open circle (Isaiah's ruling, 2026-10-01); Schneider's screw terminals are slashed circles.",
+        "Schneider's lines and words look heavier on screen: his CAD export stacks each line several times. Widths are the same; on paper they print the same."
+      ]
+    },
+    {
+      "region": "g1-elevations",
+      "title": "G1 elevations: storefront glass door",
+      "typical": "g1",
+      "source": "SE-011 Rev2 (Rock Center), page 87",
+      "schneider": "g1-elevations-schneider.png",
+      "plotSvg": "g1-elevations-plot.svg",
+      "plotPng": "g1-elevations-plot.png",
+      "changed": "Rebuilt one to one with the page after the independent door audit (audit/doors.md, doors-2.md); every change is listed in audit/doors-fixes.md. Narrow frame with rails, hatch upper left and lower right, pull and L bar, 4-1-3 on the head with one conduit, home run from the box's side.",
+      "justified": [
+        "Schneider's lines and words look heavier on screen: his CAD export stacks each line several times. Widths are the same; on paper they print the same."
+      ]
+    },
+    {
+      "region": "g1-wiring",
+      "title": "G1 wiring",
+      "typical": "g1",
+      "source": "SE-011 Rev2 (Rock Center), page 87",
+      "schneider": "g1-wiring-schneider.png",
+      "plotSvg": "g1-wiring-plot.svg",
+      "plotPng": "g1-wiring-plot.png",
+      "changed": "Rebuilt one to one with the page after the independent door audit (audit/doors.md, doors-2.md); every change is listed in audit/doors-fixes.md. \"Cable Label:\" inside the column next to the CR tag, L2 Green and White slanting into relay 1, DIP switch strip, \"Electric Lock\".",
+      "justified": [
+        "Every terminal is the plain open circle (Isaiah's ruling, 2026-10-01); Schneider's screw terminals are slashed circles.",
+        "Schneider's lines and words look heavier on screen: his CAD export stacks each line several times. Widths are the same; on paper they print the same."
+      ]
+    },
+    {
+      "region": "b3-whole",
+      "title": "Door Type B3 (pair, exit devices), whole detail",
+      "typical": "b3",
+      "source": "Galaxy Core and Shell Rev3, page 127",
+      "schneider": "b3-whole-schneider.png",
+      "plotSvg": "b3-whole-plot.svg",
+      "plotPng": "b3-whole-plot.png",
+      "changed": "Rebuilt one to one with the page after the independent door audit (audit/doors.md, doors-2.md); every change is listed in audit/doors-fixes.md. Galaxy's 8-pin reader, GRI 6644-1 assemblies on L2 (split to both leaves in the box) and on L3 (contacts in series), two 10-pin hinges, -310-Ryyzz labels.",
+      "justified": [
+        "Every terminal is the plain open circle (Isaiah's ruling, 2026-10-01); Schneider's screw terminals are slashed circles.",
+        "Schneider's lines and words look heavier on screen: his CAD export stacks each line several times. Widths are the same; on paper they print the same."
+      ]
+    },
+    {
+      "region": "b3-elevations",
+      "title": "B3 elevations: pair",
+      "typical": "b3",
+      "source": "Galaxy Core and Shell Rev3, page 127",
+      "schneider": "b3-elevations-schneider.png",
+      "plotSvg": "b3-elevations-plot.svg",
+      "plotPng": "b3-elevations-plot.png",
+      "changed": "Rebuilt one to one with the page after the independent door audit (audit/doors.md, doors-2.md); every change is listed in audit/doors-fixes.md. Meeting stiles as one line (no astragal), reader on the right, 5-3-4-5 at 42\" and 1-1 at the head, 1\", 1/2\" and 3/4\" callouts.",
+      "justified": [
+        "Schneider's lines and words look heavier on screen: his CAD export stacks each line several times. Widths are the same; on paper they print the same."
+      ]
+    },
+    {
+      "region": "d2-whole",
+      "title": "Door Type D2 (overhead door), whole detail",
+      "typical": "d2",
+      "source": "Galaxy Core and Shell Rev3, page 129",
+      "schneider": "d2-whole-schneider.png",
+      "plotSvg": "d2-whole-plot.svg",
+      "plotPng": "d2-whole-plot.png",
+      "changed": "Rebuilt one to one with the page after the independent door audit (audit/doors.md, doors-2.md); every change is listed in audit/doors-fixes.md. No ceiling, no junction box in the wiring, Galaxy's Door Operation words, armored cable from the low box, title all Calibri Bold.",
+      "justified": [
+        "Galaxy's revision deltas (triangle 2) are job marks and are not carried into a library typical (Isaiah's ruling).",
+        "Schneider's lines and words look heavier on screen: his CAD export stacks each line several times. Widths are the same; on paper they print the same."
+      ]
+    },
+    {
+      "region": "d2-wiring",
+      "title": "D2 wiring",
+      "typical": "d2",
+      "source": "Galaxy Core and Shell Rev3, page 129",
+      "schneider": "d2-wiring-schneider.png",
+      "plotSvg": "d2-wiring-plot.svg",
+      "plotPng": "d2-wiring-plot.png",
+      "changed": "Rebuilt one to one with the page after the independent door audit (audit/doors.md, doors-2.md); every change is listed in audit/doors-fixes.md. GRI 6644-1 assembly on L3, \"Door Contact\", \"Push Button (by other)\", operator \"Open / Input\" in the box.",
+      "justified": [
+        "Every terminal is the plain open circle (Isaiah's ruling, 2026-10-01); Schneider's screw terminals are slashed circles.",
+        "Schneider's lines and words look heavier on screen: his CAD export stacks each line several times. Widths are the same; on paper they print the same."
+      ]
+    },
+    {
+      "region": "t1-turnstile-io",
+      "title": "Turnstile T1: controller I/O against 550 Madison's Gunnebo access card",
+      "typical": "t1",
+      "source": "550 Madison submittal Rev2, page 76",
+      "schneider": "t1-turnstile-io-schneider.png",
+      "plotSvg": "t1-turnstile-io-plot.svg",
+      "plotPng": "t1-turnstile-io-plot.png",
+      "changed": "Rebuilt one to one with the page after the independent door audit (audit/doors.md, doors-2.md); every change is listed in audit/doors-fixes.md. Terminal words as Madison's Gunnebo access card and DTC card (Ground ... General Alarm, 24VDC, Common); FACP on E2 (Madison: 2C#18AWG), valid outputs on E1 (Madison: L4), General Alarm on D1 with its two spares, Madison's labels.",
+      "justified": [
+        "550 Madison draws the turnstile as a panel termination sheet, not a door column; Plot draws it as an EDC typical, so only the terminal words, cables and landings compare.",
+        "Every terminal is the plain open circle (Isaiah's ruling, 2026-10-01); Schneider's screw terminals are slashed circles."
+      ]
+    },
+    {
+      "region": "cam-rc-n2",
+      "title": "Rock Center SE-011 Camera Type N2, whole detail",
+      "typical": "rc-N2",
+      "source": "SE-011 Rev2 (Rock Center), page 95",
+      "schneider": "cam-rc-n2-schneider.png",
+      "plotSvg": "cam-rc-n2-plot.svg",
+      "plotPng": "cam-rc-n2-plot.png",
+      "changed": "Lifted from Schneider's PDF by construction (scripts/typical-gen/lift-scene.py): every path and word of his column in place, the pattern hatches as vector line work at his pitch and phase; only the device rasters are replaced and the revision clouds and deltas left off.",
+      "justified": [
+        "Device art: the maker's crisp vector drawing of the device and view Schneider pictured (Axis dimension drawings), fitted to the ink bounds of his raster, so outline, size and position are his. Where his picture is the P3265-LV dome (P1, P2, P3, P5, whatever the key names) the P3265-LV is drawn; R1 is the P4705-PLVE front view with both domes. The TQ5001-E wall mount (P3) and the Q2 P3265-LVE have no matching maker view and are his picture traced to line work.",
+        "Fonts: Carlito for Calibri, Liberation Sans for Arial (metric twins), so glyph edges differ by under a pixel at 300 dpi."
+      ]
+    },
+    {
+      "region": "cam-rc-n3",
+      "title": "Rock Center SE-011 Camera Type N3, whole detail",
+      "typical": "rc-N3",
+      "source": "SE-011 Rev2 (Rock Center), page 96",
+      "schneider": "cam-rc-n3-schneider.png",
+      "plotSvg": "cam-rc-n3-plot.svg",
+      "plotPng": "cam-rc-n3-plot.png",
+      "changed": "Lifted from Schneider's PDF by construction (scripts/typical-gen/lift-scene.py): every path and word of his column in place, the pattern hatches as vector line work at his pitch and phase; only the device rasters are replaced and the revision clouds and deltas left off.",
+      "justified": [
+        "Device art: the maker's crisp vector drawing of the device and view Schneider pictured (Axis dimension drawings), fitted to the ink bounds of his raster, so outline, size and position are his. Where his picture is the P3265-LV dome (P1, P2, P3, P5, whatever the key names) the P3265-LV is drawn; R1 is the P4705-PLVE front view with both domes. The TQ5001-E wall mount (P3) and the Q2 P3265-LVE have no matching maker view and are his picture traced to line work.",
+        "Fonts: Carlito for Calibri, Liberation Sans for Arial (metric twins), so glyph edges differ by under a pixel at 300 dpi."
+      ]
+    },
+    {
+      "region": "cam-rc-p1",
+      "title": "Rock Center SE-011 Camera Type P1, whole detail",
+      "typical": "rc-P1",
+      "source": "SE-011 Rev2 (Rock Center), page 96",
+      "schneider": "cam-rc-p1-schneider.png",
+      "plotSvg": "cam-rc-p1-plot.svg",
+      "plotPng": "cam-rc-p1-plot.png",
+      "changed": "Lifted from Schneider's PDF by construction (scripts/typical-gen/lift-scene.py): every path and word of his column in place, the pattern hatches as vector line work at his pitch and phase; only the device rasters are replaced and the revision clouds and deltas left off.",
+      "justified": [
+        "Device art: the maker's crisp vector drawing of the device and view Schneider pictured (Axis dimension drawings), fitted to the ink bounds of his raster, so outline, size and position are his. Where his picture is the P3265-LV dome (P1, P2, P3, P5, whatever the key names) the P3265-LV is drawn; R1 is the P4705-PLVE front view with both domes. The TQ5001-E wall mount (P3) and the Q2 P3265-LVE have no matching maker view and are his picture traced to line work.",
+        "Fonts: Carlito for Calibri, Liberation Sans for Arial (metric twins), so glyph edges differ by under a pixel at 300 dpi."
+      ]
+    },
+    {
+      "region": "cam-rc-p2",
+      "title": "Rock Center SE-011 Camera Type P2, whole detail",
+      "typical": "rc-P2",
+      "source": "SE-011 Rev2 (Rock Center), page 97",
+      "schneider": "cam-rc-p2-schneider.png",
+      "plotSvg": "cam-rc-p2-plot.svg",
+      "plotPng": "cam-rc-p2-plot.png",
+      "changed": "Lifted from Schneider's PDF by construction (scripts/typical-gen/lift-scene.py): every path and word of his column in place, the pattern hatches as vector line work at his pitch and phase; only the device rasters are replaced and the revision clouds and deltas left off.",
+      "justified": [
+        "Device art: the maker's crisp vector drawing of the device and view Schneider pictured (Axis dimension drawings), fitted to the ink bounds of his raster, so outline, size and position are his. Where his picture is the P3265-LV dome (P1, P2, P3, P5, whatever the key names) the P3265-LV is drawn; R1 is the P4705-PLVE front view with both domes. The TQ5001-E wall mount (P3) and the Q2 P3265-LVE have no matching maker view and are his picture traced to line work.",
+        "Fonts: Carlito for Calibri, Liberation Sans for Arial (metric twins), so glyph edges differ by under a pixel at 300 dpi."
+      ]
+    },
+    {
+      "region": "cam-rc-p3",
+      "title": "Rock Center SE-011 Camera Type P3, whole detail",
+      "typical": "rc-P3",
+      "source": "SE-011 Rev2 (Rock Center), page 97",
+      "schneider": "cam-rc-p3-schneider.png",
+      "plotSvg": "cam-rc-p3-plot.svg",
+      "plotPng": "cam-rc-p3-plot.png",
+      "changed": "Lifted from Schneider's PDF by construction (scripts/typical-gen/lift-scene.py): every path and word of his column in place, the pattern hatches as vector line work at his pitch and phase; only the device rasters are replaced and the revision clouds and deltas left off.",
+      "justified": [
+        "Device art: the maker's crisp vector drawing of the device and view Schneider pictured (Axis dimension drawings), fitted to the ink bounds of his raster, so outline, size and position are his. Where his picture is the P3265-LV dome (P1, P2, P3, P5, whatever the key names) the P3265-LV is drawn; R1 is the P4705-PLVE front view with both domes. The TQ5001-E wall mount (P3) and the Q2 P3265-LVE have no matching maker view and are his picture traced to line work.",
+        "Fonts: Carlito for Calibri, Liberation Sans for Arial (metric twins), so glyph edges differ by under a pixel at 300 dpi."
+      ]
+    },
+    {
+      "region": "cam-rc-p4",
+      "title": "Rock Center SE-011 Camera Type P4, whole detail",
+      "typical": "rc-P4",
+      "source": "SE-011 Rev2 (Rock Center), page 97",
+      "schneider": "cam-rc-p4-schneider.png",
+      "plotSvg": "cam-rc-p4-plot.svg",
+      "plotPng": "cam-rc-p4-plot.png",
+      "changed": "Lifted from Schneider's PDF by construction (scripts/typical-gen/lift-scene.py): every path and word of his column in place, the pattern hatches as vector line work at his pitch and phase; only the device rasters are replaced and the revision clouds and deltas left off.",
+      "justified": [
+        "Device art: the maker's crisp vector drawing of the device and view Schneider pictured (Axis dimension drawings), fitted to the ink bounds of his raster, so outline, size and position are his. Where his picture is the P3265-LV dome (P1, P2, P3, P5, whatever the key names) the P3265-LV is drawn; R1 is the P4705-PLVE front view with both domes. The TQ5001-E wall mount (P3) and the Q2 P3265-LVE have no matching maker view and are his picture traced to line work.",
+        "Fonts: Carlito for Calibri, Liberation Sans for Arial (metric twins), so glyph edges differ by under a pixel at 300 dpi."
+      ]
+    },
+    {
+      "region": "cam-rc-q1",
+      "title": "Rock Center SE-011 Camera Type Q1, whole detail",
+      "typical": "rc-Q1",
+      "source": "SE-011 Rev2 (Rock Center), page 98",
+      "schneider": "cam-rc-q1-schneider.png",
+      "plotSvg": "cam-rc-q1-plot.svg",
+      "plotPng": "cam-rc-q1-plot.png",
+      "changed": "Lifted from Schneider's PDF by construction (scripts/typical-gen/lift-scene.py): every path and word of his column in place, the pattern hatches as vector line work at his pitch and phase; only the device rasters are replaced and the revision clouds and deltas left off.",
+      "justified": [
+        "Device art: the maker's crisp vector drawing of the device and view Schneider pictured (Axis dimension drawings), fitted to the ink bounds of his raster, so outline, size and position are his. Where his picture is the P3265-LV dome (P1, P2, P3, P5, whatever the key names) the P3265-LV is drawn; R1 is the P4705-PLVE front view with both domes. The TQ5001-E wall mount (P3) and the Q2 P3265-LVE have no matching maker view and are his picture traced to line work.",
+        "Fonts: Carlito for Calibri, Liberation Sans for Arial (metric twins), so glyph edges differ by under a pixel at 300 dpi."
+      ]
+    },
+    {
+      "region": "cam-rc-q2",
+      "title": "Rock Center SE-011 Camera Type Q2, whole detail",
+      "typical": "rc-Q2",
+      "source": "SE-011 Rev2 (Rock Center), page 98",
+      "schneider": "cam-rc-q2-schneider.png",
+      "plotSvg": "cam-rc-q2-plot.svg",
+      "plotPng": "cam-rc-q2-plot.png",
+      "changed": "Lifted from Schneider's PDF by construction (scripts/typical-gen/lift-scene.py): every path and word of his column in place, the pattern hatches as vector line work at his pitch and phase; only the device rasters are replaced and the revision clouds and deltas left off.",
+      "justified": [
+        "Device art: the maker's crisp vector drawing of the device and view Schneider pictured (Axis dimension drawings), fitted to the ink bounds of his raster, so outline, size and position are his. Where his picture is the P3265-LV dome (P1, P2, P3, P5, whatever the key names) the P3265-LV is drawn; R1 is the P4705-PLVE front view with both domes. The TQ5001-E wall mount (P3) and the Q2 P3265-LVE have no matching maker view and are his picture traced to line work.",
+        "Fonts: Carlito for Calibri, Liberation Sans for Arial (metric twins), so glyph edges differ by under a pixel at 300 dpi."
+      ]
+    },
+    {
+      "region": "cam-rc-o1",
+      "title": "Rock Center SE-011 Camera Type O1, whole detail",
+      "typical": "rc-O1",
+      "source": "SE-011 Rev2 (Rock Center), page 98",
+      "schneider": "cam-rc-o1-schneider.png",
+      "plotSvg": "cam-rc-o1-plot.svg",
+      "plotPng": "cam-rc-o1-plot.png",
+      "changed": "Lifted from Schneider's PDF by construction (scripts/typical-gen/lift-scene.py): every path and word of his column in place, the pattern hatches as vector line work at his pitch and phase; only the device rasters are replaced and the revision clouds and deltas left off.",
+      "justified": [
+        "Device art: the maker's crisp vector drawing of the device and view Schneider pictured (Axis dimension drawings), fitted to the ink bounds of his raster, so outline, size and position are his. Where his picture is the P3265-LV dome (P1, P2, P3, P5, whatever the key names) the P3265-LV is drawn; R1 is the P4705-PLVE front view with both domes. The TQ5001-E wall mount (P3) and the Q2 P3265-LVE have no matching maker view and are his picture traced to line work.",
+        "Fonts: Carlito for Calibri, Liberation Sans for Arial (metric twins), so glyph edges differ by under a pixel at 300 dpi."
+      ]
+    },
+    {
+      "region": "cam-rc-p5",
+      "title": "Rock Center SE-011 Camera Type P5, whole detail",
+      "typical": "rc-P5",
+      "source": "SE-011 Rev2 (Rock Center), page 99",
+      "schneider": "cam-rc-p5-schneider.png",
+      "plotSvg": "cam-rc-p5-plot.svg",
+      "plotPng": "cam-rc-p5-plot.png",
+      "changed": "Lifted from Schneider's PDF by construction (scripts/typical-gen/lift-scene.py): every path and word of his column in place, the pattern hatches as vector line work at his pitch and phase; only the device rasters are replaced and the revision clouds and deltas left off.",
+      "justified": [
+        "Device art: the maker's crisp vector drawing of the device and view Schneider pictured (Axis dimension drawings), fitted to the ink bounds of his raster, so outline, size and position are his. Where his picture is the P3265-LV dome (P1, P2, P3, P5, whatever the key names) the P3265-LV is drawn; R1 is the P4705-PLVE front view with both domes. The TQ5001-E wall mount (P3) and the Q2 P3265-LVE have no matching maker view and are his picture traced to line work.",
+        "Fonts: Carlito for Calibri, Liberation Sans for Arial (metric twins), so glyph edges differ by under a pixel at 300 dpi."
+      ]
+    },
+    {
+      "region": "cam-rc-r1",
+      "title": "Rock Center SE-011 Camera Type R1, whole detail",
+      "typical": "rc-R1",
+      "source": "SE-011 Rev2 (Rock Center), page 99",
+      "schneider": "cam-rc-r1-schneider.png",
+      "plotSvg": "cam-rc-r1-plot.svg",
+      "plotPng": "cam-rc-r1-plot.png",
+      "changed": "Lifted from Schneider's PDF by construction (scripts/typical-gen/lift-scene.py): every path and word of his column in place, the pattern hatches as vector line work at his pitch and phase; only the device rasters are replaced and the revision clouds and deltas left off.",
+      "justified": [
+        "Device art: the maker's crisp vector drawing of the device and view Schneider pictured (Axis dimension drawings), fitted to the ink bounds of his raster, so outline, size and position are his. Where his picture is the P3265-LV dome (P1, P2, P3, P5, whatever the key names) the P3265-LV is drawn; R1 is the P4705-PLVE front view with both domes. The TQ5001-E wall mount (P3) and the Q2 P3265-LVE have no matching maker view and are his picture traced to line work.",
+        "Fonts: Carlito for Calibri, Liberation Sans for Arial (metric twins), so glyph edges differ by under a pixel at 300 dpi."
+      ]
+    },
+    {
+      "region": "cam-550-n1",
+      "title": "550 Madison Camera Type N1, whole detail",
+      "typical": "550-N1",
+      "source": "550 Madison submittal Rev2, page 66",
+      "schneider": "cam-550-n1-schneider.png",
+      "plotSvg": "cam-550-n1-plot.svg",
+      "plotPng": "cam-550-n1-plot.png",
+      "changed": "Lifted from Schneider's PDF by construction (scripts/typical-gen/lift-scene.py): every path and word of his column in place, the pattern hatches as vector line work at his pitch and phase; only the device rasters are replaced and the revision clouds and deltas left off.",
+      "justified": [
+        "Device art: 550 Madison draws most devices as vector line work, kept as his. His Hanwha pictures (P1, P2, Q1, Q2, Q3) have no maker vector drawing in his pose and are his pictures traced to line work in his outline box.",
+        "Fonts: 550 Madison sets every word in Verdana; Plot draws and prints it in DejaVu Sans (Bitstream Vera's heir), each run scaled to the width his Verdana set (needs Isaiah's approval of the substitute).",
+        "The sheet's numbered Notes column stands right of each column, so \"See Note 2\" and \"See Note 3\" resolve; R1 and S1's revision cloud and delta 2 are left off."
+      ]
+    },
+    {
+      "region": "cam-550-n2",
+      "title": "550 Madison Camera Type N2, whole detail",
+      "typical": "550-N2",
+      "source": "550 Madison submittal Rev2, page 66",
+      "schneider": "cam-550-n2-schneider.png",
+      "plotSvg": "cam-550-n2-plot.svg",
+      "plotPng": "cam-550-n2-plot.png",
+      "changed": "Lifted from Schneider's PDF by construction (scripts/typical-gen/lift-scene.py): every path and word of his column in place, the pattern hatches as vector line work at his pitch and phase; only the device rasters are replaced and the revision clouds and deltas left off.",
+      "justified": [
+        "Device art: 550 Madison draws most devices as vector line work, kept as his. His Hanwha pictures (P1, P2, Q1, Q2, Q3) have no maker vector drawing in his pose and are his pictures traced to line work in his outline box.",
+        "Fonts: 550 Madison sets every word in Verdana; Plot draws and prints it in DejaVu Sans (Bitstream Vera's heir), each run scaled to the width his Verdana set (needs Isaiah's approval of the substitute).",
+        "The sheet's numbered Notes column stands right of each column, so \"See Note 2\" and \"See Note 3\" resolve; R1 and S1's revision cloud and delta 2 are left off."
+      ]
+    },
+    {
+      "region": "cam-550-n3",
+      "title": "550 Madison Camera Type N3, whole detail",
+      "typical": "550-N3",
+      "source": "550 Madison submittal Rev2, page 66",
+      "schneider": "cam-550-n3-schneider.png",
+      "plotSvg": "cam-550-n3-plot.svg",
+      "plotPng": "cam-550-n3-plot.png",
+      "changed": "Lifted from Schneider's PDF by construction (scripts/typical-gen/lift-scene.py): every path and word of his column in place, the pattern hatches as vector line work at his pitch and phase; only the device rasters are replaced and the revision clouds and deltas left off.",
+      "justified": [
+        "Device art: 550 Madison draws most devices as vector line work, kept as his. His Hanwha pictures (P1, P2, Q1, Q2, Q3) have no maker vector drawing in his pose and are his pictures traced to line work in his outline box.",
+        "Fonts: 550 Madison sets every word in Verdana; Plot draws and prints it in DejaVu Sans (Bitstream Vera's heir), each run scaled to the width his Verdana set (needs Isaiah's approval of the substitute).",
+        "The sheet's numbered Notes column stands right of each column, so \"See Note 2\" and \"See Note 3\" resolve; R1 and S1's revision cloud and delta 2 are left off."
+      ]
+    },
+    {
+      "region": "cam-550-n4",
+      "title": "550 Madison Camera Type N4, whole detail",
+      "typical": "550-N4",
+      "source": "550 Madison submittal Rev2, page 67",
+      "schneider": "cam-550-n4-schneider.png",
+      "plotSvg": "cam-550-n4-plot.svg",
+      "plotPng": "cam-550-n4-plot.png",
+      "changed": "Lifted from Schneider's PDF by construction (scripts/typical-gen/lift-scene.py): every path and word of his column in place, the pattern hatches as vector line work at his pitch and phase; only the device rasters are replaced and the revision clouds and deltas left off.",
+      "justified": [
+        "Device art: 550 Madison draws most devices as vector line work, kept as his. His Hanwha pictures (P1, P2, Q1, Q2, Q3) have no maker vector drawing in his pose and are his pictures traced to line work in his outline box.",
+        "Fonts: 550 Madison sets every word in Verdana; Plot draws and prints it in DejaVu Sans (Bitstream Vera's heir), each run scaled to the width his Verdana set (needs Isaiah's approval of the substitute).",
+        "The sheet's numbered Notes column stands right of each column, so \"See Note 2\" and \"See Note 3\" resolve; R1 and S1's revision cloud and delta 2 are left off."
+      ]
+    },
+    {
+      "region": "cam-550-n5",
+      "title": "550 Madison Camera Type N5, whole detail",
+      "typical": "550-N5",
+      "source": "550 Madison submittal Rev2, page 67",
+      "schneider": "cam-550-n5-schneider.png",
+      "plotSvg": "cam-550-n5-plot.svg",
+      "plotPng": "cam-550-n5-plot.png",
+      "changed": "Lifted from Schneider's PDF by construction (scripts/typical-gen/lift-scene.py): every path and word of his column in place, the pattern hatches as vector line work at his pitch and phase; only the device rasters are replaced and the revision clouds and deltas left off.",
+      "justified": [
+        "Device art: 550 Madison draws most devices as vector line work, kept as his. His Hanwha pictures (P1, P2, Q1, Q2, Q3) have no maker vector drawing in his pose and are his pictures traced to line work in his outline box.",
+        "Fonts: 550 Madison sets every word in Verdana; Plot draws and prints it in DejaVu Sans (Bitstream Vera's heir), each run scaled to the width his Verdana set (needs Isaiah's approval of the substitute).",
+        "The sheet's numbered Notes column stands right of each column, so \"See Note 2\" and \"See Note 3\" resolve; R1 and S1's revision cloud and delta 2 are left off."
+      ]
+    },
+    {
+      "region": "cam-550-o1",
+      "title": "550 Madison Camera Type O1, whole detail",
+      "typical": "550-O1",
+      "source": "550 Madison submittal Rev2, page 67",
+      "schneider": "cam-550-o1-schneider.png",
+      "plotSvg": "cam-550-o1-plot.svg",
+      "plotPng": "cam-550-o1-plot.png",
+      "changed": "Lifted from Schneider's PDF by construction (scripts/typical-gen/lift-scene.py): every path and word of his column in place, the pattern hatches as vector line work at his pitch and phase; only the device rasters are replaced and the revision clouds and deltas left off.",
+      "justified": [
+        "Device art: 550 Madison draws most devices as vector line work, kept as his. His Hanwha pictures (P1, P2, Q1, Q2, Q3) have no maker vector drawing in his pose and are his pictures traced to line work in his outline box.",
+        "Fonts: 550 Madison sets every word in Verdana; Plot draws and prints it in DejaVu Sans (Bitstream Vera's heir), each run scaled to the width his Verdana set (needs Isaiah's approval of the substitute).",
+        "The sheet's numbered Notes column stands right of each column, so \"See Note 2\" and \"See Note 3\" resolve; R1 and S1's revision cloud and delta 2 are left off."
+      ]
+    },
+    {
+      "region": "cam-550-o2",
+      "title": "550 Madison Camera Type O2, whole detail",
+      "typical": "550-O2",
+      "source": "550 Madison submittal Rev2, page 68",
+      "schneider": "cam-550-o2-schneider.png",
+      "plotSvg": "cam-550-o2-plot.svg",
+      "plotPng": "cam-550-o2-plot.png",
+      "changed": "Lifted from Schneider's PDF by construction (scripts/typical-gen/lift-scene.py): every path and word of his column in place, the pattern hatches as vector line work at his pitch and phase; only the device rasters are replaced and the revision clouds and deltas left off.",
+      "justified": [
+        "Device art: 550 Madison draws most devices as vector line work, kept as his. His Hanwha pictures (P1, P2, Q1, Q2, Q3) have no maker vector drawing in his pose and are his pictures traced to line work in his outline box.",
+        "Fonts: 550 Madison sets every word in Verdana; Plot draws and prints it in DejaVu Sans (Bitstream Vera's heir), each run scaled to the width his Verdana set (needs Isaiah's approval of the substitute).",
+        "The sheet's numbered Notes column stands right of each column, so \"See Note 2\" and \"See Note 3\" resolve; R1 and S1's revision cloud and delta 2 are left off."
+      ]
+    },
+    {
+      "region": "cam-550-o3",
+      "title": "550 Madison Camera Type O3, whole detail",
+      "typical": "550-O3",
+      "source": "550 Madison submittal Rev2, page 68",
+      "schneider": "cam-550-o3-schneider.png",
+      "plotSvg": "cam-550-o3-plot.svg",
+      "plotPng": "cam-550-o3-plot.png",
+      "changed": "Lifted from Schneider's PDF by construction (scripts/typical-gen/lift-scene.py): every path and word of his column in place, the pattern hatches as vector line work at his pitch and phase; only the device rasters are replaced and the revision clouds and deltas left off.",
+      "justified": [
+        "Device art: 550 Madison draws most devices as vector line work, kept as his. His Hanwha pictures (P1, P2, Q1, Q2, Q3) have no maker vector drawing in his pose and are his pictures traced to line work in his outline box.",
+        "Fonts: 550 Madison sets every word in Verdana; Plot draws and prints it in DejaVu Sans (Bitstream Vera's heir), each run scaled to the width his Verdana set (needs Isaiah's approval of the substitute).",
+        "The sheet's numbered Notes column stands right of each column, so \"See Note 2\" and \"See Note 3\" resolve; R1 and S1's revision cloud and delta 2 are left off."
+      ]
+    },
+    {
+      "region": "cam-550-o4",
+      "title": "550 Madison Camera Type O4, whole detail",
+      "typical": "550-O4",
+      "source": "550 Madison submittal Rev2, page 68",
+      "schneider": "cam-550-o4-schneider.png",
+      "plotSvg": "cam-550-o4-plot.svg",
+      "plotPng": "cam-550-o4-plot.png",
+      "changed": "Lifted from Schneider's PDF by construction (scripts/typical-gen/lift-scene.py): every path and word of his column in place, the pattern hatches as vector line work at his pitch and phase; only the device rasters are replaced and the revision clouds and deltas left off.",
+      "justified": [
+        "Device art: 550 Madison draws most devices as vector line work, kept as his. His Hanwha pictures (P1, P2, Q1, Q2, Q3) have no maker vector drawing in his pose and are his pictures traced to line work in his outline box.",
+        "Fonts: 550 Madison sets every word in Verdana; Plot draws and prints it in DejaVu Sans (Bitstream Vera's heir), each run scaled to the width his Verdana set (needs Isaiah's approval of the substitute).",
+        "The sheet's numbered Notes column stands right of each column, so \"See Note 2\" and \"See Note 3\" resolve; R1 and S1's revision cloud and delta 2 are left off."
+      ]
+    },
+    {
+      "region": "cam-550-p1",
+      "title": "550 Madison Camera Type P1, whole detail",
+      "typical": "550-P1",
+      "source": "550 Madison submittal Rev2, page 69",
+      "schneider": "cam-550-p1-schneider.png",
+      "plotSvg": "cam-550-p1-plot.svg",
+      "plotPng": "cam-550-p1-plot.png",
+      "changed": "Lifted from Schneider's PDF by construction (scripts/typical-gen/lift-scene.py): every path and word of his column in place, the pattern hatches as vector line work at his pitch and phase; only the device rasters are replaced and the revision clouds and deltas left off.",
+      "justified": [
+        "Device art: 550 Madison draws most devices as vector line work, kept as his. His Hanwha pictures (P1, P2, Q1, Q2, Q3) have no maker vector drawing in his pose and are his pictures traced to line work in his outline box.",
+        "Fonts: 550 Madison sets every word in Verdana; Plot draws and prints it in DejaVu Sans (Bitstream Vera's heir), each run scaled to the width his Verdana set (needs Isaiah's approval of the substitute).",
+        "The sheet's numbered Notes column stands right of each column, so \"See Note 2\" and \"See Note 3\" resolve; R1 and S1's revision cloud and delta 2 are left off."
+      ]
+    },
+    {
+      "region": "cam-550-p2",
+      "title": "550 Madison Camera Type P2, whole detail",
+      "typical": "550-P2",
+      "source": "550 Madison submittal Rev2, page 69",
+      "schneider": "cam-550-p2-schneider.png",
+      "plotSvg": "cam-550-p2-plot.svg",
+      "plotPng": "cam-550-p2-plot.png",
+      "changed": "Lifted from Schneider's PDF by construction (scripts/typical-gen/lift-scene.py): every path and word of his column in place, the pattern hatches as vector line work at his pitch and phase; only the device rasters are replaced and the revision clouds and deltas left off.",
+      "justified": [
+        "Device art: 550 Madison draws most devices as vector line work, kept as his. His Hanwha pictures (P1, P2, Q1, Q2, Q3) have no maker vector drawing in his pose and are his pictures traced to line work in his outline box.",
+        "Fonts: 550 Madison sets every word in Verdana; Plot draws and prints it in DejaVu Sans (Bitstream Vera's heir), each run scaled to the width his Verdana set (needs Isaiah's approval of the substitute).",
+        "The sheet's numbered Notes column stands right of each column, so \"See Note 2\" and \"See Note 3\" resolve; R1 and S1's revision cloud and delta 2 are left off."
+      ]
+    },
+    {
+      "region": "cam-550-q1",
+      "title": "550 Madison Camera Type Q1, whole detail",
+      "typical": "550-Q1",
+      "source": "550 Madison submittal Rev2, page 69",
+      "schneider": "cam-550-q1-schneider.png",
+      "plotSvg": "cam-550-q1-plot.svg",
+      "plotPng": "cam-550-q1-plot.png",
+      "changed": "Lifted from Schneider's PDF by construction (scripts/typical-gen/lift-scene.py): every path and word of his column in place, the pattern hatches as vector line work at his pitch and phase; only the device rasters are replaced and the revision clouds and deltas left off.",
+      "justified": [
+        "Device art: 550 Madison draws most devices as vector line work, kept as his. His Hanwha pictures (P1, P2, Q1, Q2, Q3) have no maker vector drawing in his pose and are his pictures traced to line work in his outline box.",
+        "Fonts: 550 Madison sets every word in Verdana; Plot draws and prints it in DejaVu Sans (Bitstream Vera's heir), each run scaled to the width his Verdana set (needs Isaiah's approval of the substitute).",
+        "The sheet's numbered Notes column stands right of each column, so \"See Note 2\" and \"See Note 3\" resolve; R1 and S1's revision cloud and delta 2 are left off."
+      ]
+    },
+    {
+      "region": "cam-550-q2",
+      "title": "550 Madison Camera Type Q2, whole detail",
+      "typical": "550-Q2",
+      "source": "550 Madison submittal Rev2, page 70",
+      "schneider": "cam-550-q2-schneider.png",
+      "plotSvg": "cam-550-q2-plot.svg",
+      "plotPng": "cam-550-q2-plot.png",
+      "changed": "Lifted from Schneider's PDF by construction (scripts/typical-gen/lift-scene.py): every path and word of his column in place, the pattern hatches as vector line work at his pitch and phase; only the device rasters are replaced and the revision clouds and deltas left off.",
+      "justified": [
+        "Device art: 550 Madison draws most devices as vector line work, kept as his. His Hanwha pictures (P1, P2, Q1, Q2, Q3) have no maker vector drawing in his pose and are his pictures traced to line work in his outline box.",
+        "Fonts: 550 Madison sets every word in Verdana; Plot draws and prints it in DejaVu Sans (Bitstream Vera's heir), each run scaled to the width his Verdana set (needs Isaiah's approval of the substitute).",
+        "The sheet's numbered Notes column stands right of each column, so \"See Note 2\" and \"See Note 3\" resolve; R1 and S1's revision cloud and delta 2 are left off."
+      ]
+    },
+    {
+      "region": "cam-550-r1",
+      "title": "550 Madison Camera Type R1, whole detail",
+      "typical": "550-R1",
+      "source": "550 Madison submittal Rev2, page 70",
+      "schneider": "cam-550-r1-schneider.png",
+      "plotSvg": "cam-550-r1-plot.svg",
+      "plotPng": "cam-550-r1-plot.png",
+      "changed": "Lifted from Schneider's PDF by construction (scripts/typical-gen/lift-scene.py): every path and word of his column in place, the pattern hatches as vector line work at his pitch and phase; only the device rasters are replaced and the revision clouds and deltas left off.",
+      "justified": [
+        "Device art: 550 Madison draws most devices as vector line work, kept as his. His Hanwha pictures (P1, P2, Q1, Q2, Q3) have no maker vector drawing in his pose and are his pictures traced to line work in his outline box.",
+        "Fonts: 550 Madison sets every word in Verdana; Plot draws and prints it in DejaVu Sans (Bitstream Vera's heir), each run scaled to the width his Verdana set (needs Isaiah's approval of the substitute).",
+        "The sheet's numbered Notes column stands right of each column, so \"See Note 2\" and \"See Note 3\" resolve; R1 and S1's revision cloud and delta 2 are left off."
+      ]
+    },
+    {
+      "region": "cam-550-s1",
+      "title": "550 Madison Camera Type S1, whole detail",
+      "typical": "550-S1",
+      "source": "550 Madison submittal Rev2, page 70",
+      "schneider": "cam-550-s1-schneider.png",
+      "plotSvg": "cam-550-s1-plot.svg",
+      "plotPng": "cam-550-s1-plot.png",
+      "changed": "Lifted from Schneider's PDF by construction (scripts/typical-gen/lift-scene.py): every path and word of his column in place, the pattern hatches as vector line work at his pitch and phase; only the device rasters are replaced and the revision clouds and deltas left off.",
+      "justified": [
+        "Device art: 550 Madison draws most devices as vector line work, kept as his. His Hanwha pictures (P1, P2, Q1, Q2, Q3) have no maker vector drawing in his pose and are his pictures traced to line work in his outline box.",
+        "Fonts: 550 Madison sets every word in Verdana; Plot draws and prints it in DejaVu Sans (Bitstream Vera's heir), each run scaled to the width his Verdana set (needs Isaiah's approval of the substitute).",
+        "The sheet's numbered Notes column stands right of each column, so \"See Note 2\" and \"See Note 3\" resolve; R1 and S1's revision cloud and delta 2 are left off."
+      ]
+    },
+    {
+      "region": "cam-550-e1",
+      "title": "550 Madison Camera Type E1, whole detail",
+      "typical": "550-E1",
+      "source": "550 Madison submittal Rev2, page 71",
+      "schneider": "cam-550-e1-schneider.png",
+      "plotSvg": "cam-550-e1-plot.svg",
+      "plotPng": "cam-550-e1-plot.png",
+      "changed": "Lifted from Schneider's PDF by construction (scripts/typical-gen/lift-scene.py): every path and word of his column in place, the pattern hatches as vector line work at his pitch and phase; only the device rasters are replaced and the revision clouds and deltas left off.",
+      "justified": [
+        "Device art: 550 Madison draws most devices as vector line work, kept as his. His Hanwha pictures (P1, P2, Q1, Q2, Q3) have no maker vector drawing in his pose and are his pictures traced to line work in his outline box.",
+        "Fonts: 550 Madison sets every word in Verdana; Plot draws and prints it in DejaVu Sans (Bitstream Vera's heir), each run scaled to the width his Verdana set (needs Isaiah's approval of the substitute).",
+        "The sheet's numbered Notes column stands right of each column, so \"See Note 2\" and \"See Note 3\" resolve; R1 and S1's revision cloud and delta 2 are left off."
+      ]
+    },
+    {
+      "region": "cam-550-e2",
+      "title": "550 Madison Camera Type E2, whole detail",
+      "typical": "550-E2",
+      "source": "550 Madison submittal Rev2, page 71",
+      "schneider": "cam-550-e2-schneider.png",
+      "plotSvg": "cam-550-e2-plot.svg",
+      "plotPng": "cam-550-e2-plot.png",
+      "changed": "Lifted from Schneider's PDF by construction (scripts/typical-gen/lift-scene.py): every path and word of his column in place, the pattern hatches as vector line work at his pitch and phase; only the device rasters are replaced and the revision clouds and deltas left off.",
+      "justified": [
+        "Device art: 550 Madison draws most devices as vector line work, kept as his. His Hanwha pictures (P1, P2, Q1, Q2, Q3) have no maker vector drawing in his pose and are his pictures traced to line work in his outline box.",
+        "Fonts: 550 Madison sets every word in Verdana; Plot draws and prints it in DejaVu Sans (Bitstream Vera's heir), each run scaled to the width his Verdana set (needs Isaiah's approval of the substitute).",
+        "The sheet's numbered Notes column stands right of each column, so \"See Note 2\" and \"See Note 3\" resolve; R1 and S1's revision cloud and delta 2 are left off."
+      ]
+    },
+    {
+      "region": "cam-550-q3",
+      "title": "550 Madison Camera Type Q3, whole detail",
+      "typical": "550-Q3",
+      "source": "550 Madison submittal Rev2, page 71",
+      "schneider": "cam-550-q3-schneider.png",
+      "plotSvg": "cam-550-q3-plot.svg",
+      "plotPng": "cam-550-q3-plot.png",
+      "changed": "Lifted from Schneider's PDF by construction (scripts/typical-gen/lift-scene.py): every path and word of his column in place, the pattern hatches as vector line work at his pitch and phase; only the device rasters are replaced and the revision clouds and deltas left off.",
+      "justified": [
+        "Device art: 550 Madison draws most devices as vector line work, kept as his. His Hanwha pictures (P1, P2, Q1, Q2, Q3) have no maker vector drawing in his pose and are his pictures traced to line work in his outline box.",
+        "Fonts: 550 Madison sets every word in Verdana; Plot draws and prints it in DejaVu Sans (Bitstream Vera's heir), each run scaled to the width his Verdana set (needs Isaiah's approval of the substitute).",
+        "The sheet's numbered Notes column stands right of each column, so \"See Note 2\" and \"See Note 3\" resolve; R1 and S1's revision cloud and delta 2 are left off."
+      ]
+    },
+    {
+      "region": "cam-550-n6",
+      "title": "550 Madison Camera Type N6, whole detail",
+      "typical": "550-N6",
+      "source": "550 Madison submittal Rev2, page 72",
+      "schneider": "cam-550-n6-schneider.png",
+      "plotSvg": "cam-550-n6-plot.svg",
+      "plotPng": "cam-550-n6-plot.png",
+      "changed": "Lifted from Schneider's PDF by construction (scripts/typical-gen/lift-scene.py): every path and word of his column in place, the pattern hatches as vector line work at his pitch and phase; only the device rasters are replaced and the revision clouds and deltas left off.",
+      "justified": [
+        "Device art: 550 Madison draws most devices as vector line work, kept as his. His Hanwha pictures (P1, P2, Q1, Q2, Q3) have no maker vector drawing in his pose and are his pictures traced to line work in his outline box.",
+        "Fonts: 550 Madison sets every word in Verdana; Plot draws and prints it in DejaVu Sans (Bitstream Vera's heir), each run scaled to the width his Verdana set (needs Isaiah's approval of the substitute).",
+        "The sheet's numbered Notes column stands right of each column, so \"See Note 2\" and \"See Note 3\" resolve; R1 and S1's revision cloud and delta 2 are left off."
+      ]
+    },
+    {
+      "region": "cam-550-n7",
+      "title": "550 Madison Camera Type N7, whole detail",
+      "typical": "550-N7",
+      "source": "550 Madison submittal Rev2, page 72",
+      "schneider": "cam-550-n7-schneider.png",
+      "plotSvg": "cam-550-n7-plot.svg",
+      "plotPng": "cam-550-n7-plot.png",
+      "changed": "Lifted from Schneider's PDF by construction (scripts/typical-gen/lift-scene.py): every path and word of his column in place, the pattern hatches as vector line work at his pitch and phase; only the device rasters are replaced and the revision clouds and deltas left off.",
+      "justified": [
+        "Device art: 550 Madison draws most devices as vector line work, kept as his. His Hanwha pictures (P1, P2, Q1, Q2, Q3) have no maker vector drawing in his pose and are his pictures traced to line work in his outline box.",
+        "Fonts: 550 Madison sets every word in Verdana; Plot draws and prints it in DejaVu Sans (Bitstream Vera's heir), each run scaled to the width his Verdana set (needs Isaiah's approval of the substitute).",
+        "The sheet's numbered Notes column stands right of each column, so \"See Note 2\" and \"See Note 3\" resolve; R1 and S1's revision cloud and delta 2 are left off."
+      ]
+    },
+    {
+      "region": "cam-col-n1",
+      "title": "Columbia Site O Camera Type N1, whole detail",
+      "typical": "col-N1",
+      "source": "Columbia Site O Rev4, page 67",
+      "schneider": "cam-col-n1-schneider.png",
+      "plotSvg": "cam-col-n1-plot.svg",
+      "plotPng": "cam-col-n1-plot.png",
+      "changed": "Lifted from Schneider's PDF by construction (scripts/typical-gen/lift-scene.py): every path and word of his column in place, the pattern hatches as vector line work at his pitch and phase; only the device rasters are replaced and the revision clouds and deltas left off.",
+      "justified": [
+        "Fonts: Carlito for Calibri, Liberation Sans for Arial (metric twins), so glyph edges differ by under a pixel at 300 dpi.",
+        "Columbia's revision clouds and delta 4 are job revision marks and are left off (needs Isaiah's sign-off)."
+      ]
+    },
+    {
+      "region": "cam-col-n2",
+      "title": "Columbia Site O Camera Type N2, whole detail",
+      "typical": "col-N2",
+      "source": "Columbia Site O Rev4, page 67",
+      "schneider": "cam-col-n2-schneider.png",
+      "plotSvg": "cam-col-n2-plot.svg",
+      "plotPng": "cam-col-n2-plot.png",
+      "changed": "Lifted from Schneider's PDF by construction (scripts/typical-gen/lift-scene.py): every path and word of his column in place, the pattern hatches as vector line work at his pitch and phase; only the device rasters are replaced and the revision clouds and deltas left off.",
+      "justified": [
+        "Fonts: Carlito for Calibri, Liberation Sans for Arial (metric twins), so glyph edges differ by under a pixel at 300 dpi.",
+        "Columbia's revision clouds and delta 4 are job revision marks and are left off (needs Isaiah's sign-off)."
+      ]
+    },
+    {
+      "region": "cam-col-n3",
+      "title": "Columbia Site O Camera Type N3, whole detail",
+      "typical": "col-N3",
+      "source": "Columbia Site O Rev4, page 67",
+      "schneider": "cam-col-n3-schneider.png",
+      "plotSvg": "cam-col-n3-plot.svg",
+      "plotPng": "cam-col-n3-plot.png",
+      "changed": "Lifted from Schneider's PDF by construction (scripts/typical-gen/lift-scene.py): every path and word of his column in place, the pattern hatches as vector line work at his pitch and phase; only the device rasters are replaced and the revision clouds and deltas left off.",
+      "justified": [
+        "Fonts: Carlito for Calibri, Liberation Sans for Arial (metric twins), so glyph edges differ by under a pixel at 300 dpi.",
+        "Columbia's revision clouds and delta 4 are job revision marks and are left off (needs Isaiah's sign-off)."
+      ]
+    },
+    {
+      "region": "cam-col-o1",
+      "title": "Columbia Site O Camera Type O1, whole detail",
+      "typical": "col-O1",
+      "source": "Columbia Site O Rev4, page 67",
+      "schneider": "cam-col-o1-schneider.png",
+      "plotSvg": "cam-col-o1-plot.svg",
+      "plotPng": "cam-col-o1-plot.png",
+      "changed": "Lifted from Schneider's PDF by construction (scripts/typical-gen/lift-scene.py): every path and word of his column in place, the pattern hatches as vector line work at his pitch and phase; only the device rasters are replaced and the revision clouds and deltas left off.",
+      "justified": [
+        "Fonts: Carlito for Calibri, Liberation Sans for Arial (metric twins), so glyph edges differ by under a pixel at 300 dpi.",
+        "Columbia's revision clouds and delta 4 are job revision marks and are left off (needs Isaiah's sign-off)."
+      ]
+    },
+    {
+      "region": "cam-col-o2",
+      "title": "Columbia Site O Camera Type O2, whole detail",
+      "typical": "col-O2",
+      "source": "Columbia Site O Rev4, page 68",
+      "schneider": "cam-col-o2-schneider.png",
+      "plotSvg": "cam-col-o2-plot.svg",
+      "plotPng": "cam-col-o2-plot.png",
+      "changed": "Lifted from Schneider's PDF by construction (scripts/typical-gen/lift-scene.py): every path and word of his column in place, the pattern hatches as vector line work at his pitch and phase; only the device rasters are replaced and the revision clouds and deltas left off.",
+      "justified": [
+        "Fonts: Carlito for Calibri, Liberation Sans for Arial (metric twins), so glyph edges differ by under a pixel at 300 dpi.",
+        "Columbia's revision clouds and delta 4 are job revision marks and are left off (needs Isaiah's sign-off)."
+      ]
+    },
+    {
+      "region": "cam-gx-n1",
+      "title": "Galaxy Core and Shell Camera Type N1, whole detail",
+      "typical": "gx-N1",
+      "source": "Galaxy Core and Shell Rev3, page 146",
+      "schneider": "cam-gx-n1-schneider.png",
+      "plotSvg": "cam-gx-n1-plot.svg",
+      "plotPng": "cam-gx-n1-plot.png",
+      "changed": "Lifted from Schneider's PDF by construction (scripts/typical-gen/lift-scene.py): every path and word of his column in place, the pattern hatches as vector line work at his pitch and phase; only the device rasters are replaced and the revision clouds and deltas left off.",
+      "justified": [
+        "Device art: where Axis's own vector drawing matches Schneider's picture (N1 mount, the soffit and wall side views N6 to N9 and N16, the N12 to N14 pendant, arm and corner kits) it fills his ink box; where it does not (his generic dome picture on N1, N2, N4, N5, N10, N11, N12, N13, N17; the N3 dome and gang box plate; O1's sensor, accessory and main unit) his picture is redrawn as filled vector regions per gray band, so outline, size, shading and paint order are his.",
+        "Fonts: Carlito for Calibri, Liberation Sans for Arial (metric twins), so glyph edges differ by under a pixel at 300 dpi.",
+        "Revision clouds and deltas (N5, N6, N8, N10, N12, N13, N14, O1, N16) are job revision marks and are left off, per the rulings."
+      ]
+    },
+    {
+      "region": "cam-gx-n2",
+      "title": "Galaxy Core and Shell Camera Type N2, whole detail",
+      "typical": "gx-N2",
+      "source": "Galaxy Core and Shell Rev3, page 146",
+      "schneider": "cam-gx-n2-schneider.png",
+      "plotSvg": "cam-gx-n2-plot.svg",
+      "plotPng": "cam-gx-n2-plot.png",
+      "changed": "Lifted from Schneider's PDF by construction (scripts/typical-gen/lift-scene.py): every path and word of his column in place, the pattern hatches as vector line work at his pitch and phase; only the device rasters are replaced and the revision clouds and deltas left off.",
+      "justified": [
+        "Device art: where Axis's own vector drawing matches Schneider's picture (N1 mount, the soffit and wall side views N6 to N9 and N16, the N12 to N14 pendant, arm and corner kits) it fills his ink box; where it does not (his generic dome picture on N1, N2, N4, N5, N10, N11, N12, N13, N17; the N3 dome and gang box plate; O1's sensor, accessory and main unit) his picture is redrawn as filled vector regions per gray band, so outline, size, shading and paint order are his.",
+        "Fonts: Carlito for Calibri, Liberation Sans for Arial (metric twins), so glyph edges differ by under a pixel at 300 dpi.",
+        "Revision clouds and deltas (N5, N6, N8, N10, N12, N13, N14, O1, N16) are job revision marks and are left off, per the rulings."
+      ]
+    },
+    {
+      "region": "cam-gx-n3",
+      "title": "Galaxy Core and Shell Camera Type N3, whole detail",
+      "typical": "gx-N3",
+      "source": "Galaxy Core and Shell Rev3, page 147",
+      "schneider": "cam-gx-n3-schneider.png",
+      "plotSvg": "cam-gx-n3-plot.svg",
+      "plotPng": "cam-gx-n3-plot.png",
+      "changed": "Lifted from Schneider's PDF by construction (scripts/typical-gen/lift-scene.py): every path and word of his column in place, the pattern hatches as vector line work at his pitch and phase; only the device rasters are replaced and the revision clouds and deltas left off.",
+      "justified": [
+        "Device art: where Axis's own vector drawing matches Schneider's picture (N1 mount, the soffit and wall side views N6 to N9 and N16, the N12 to N14 pendant, arm and corner kits) it fills his ink box; where it does not (his generic dome picture on N1, N2, N4, N5, N10, N11, N12, N13, N17; the N3 dome and gang box plate; O1's sensor, accessory and main unit) his picture is redrawn as filled vector regions per gray band, so outline, size, shading and paint order are his.",
+        "Fonts: Carlito for Calibri, Liberation Sans for Arial (metric twins), so glyph edges differ by under a pixel at 300 dpi.",
+        "Revision clouds and deltas (N5, N6, N8, N10, N12, N13, N14, O1, N16) are job revision marks and are left off, per the rulings."
+      ]
+    },
+    {
+      "region": "cam-gx-n4",
+      "title": "Galaxy Core and Shell Camera Type N4, whole detail",
+      "typical": "gx-N4",
+      "source": "Galaxy Core and Shell Rev3, page 147",
+      "schneider": "cam-gx-n4-schneider.png",
+      "plotSvg": "cam-gx-n4-plot.svg",
+      "plotPng": "cam-gx-n4-plot.png",
+      "changed": "Lifted from Schneider's PDF by construction (scripts/typical-gen/lift-scene.py): every path and word of his column in place, the pattern hatches as vector line work at his pitch and phase; only the device rasters are replaced and the revision clouds and deltas left off.",
+      "justified": [
+        "Device art: where Axis's own vector drawing matches Schneider's picture (N1 mount, the soffit and wall side views N6 to N9 and N16, the N12 to N14 pendant, arm and corner kits) it fills his ink box; where it does not (his generic dome picture on N1, N2, N4, N5, N10, N11, N12, N13, N17; the N3 dome and gang box plate; O1's sensor, accessory and main unit) his picture is redrawn as filled vector regions per gray band, so outline, size, shading and paint order are his.",
+        "Fonts: Carlito for Calibri, Liberation Sans for Arial (metric twins), so glyph edges differ by under a pixel at 300 dpi.",
+        "Revision clouds and deltas (N5, N6, N8, N10, N12, N13, N14, O1, N16) are job revision marks and are left off, per the rulings."
+      ]
+    },
+    {
+      "region": "cam-gx-n5",
+      "title": "Galaxy Core and Shell Camera Type N5, whole detail",
+      "typical": "gx-N5",
+      "source": "Galaxy Core and Shell Rev3, page 147",
+      "schneider": "cam-gx-n5-schneider.png",
+      "plotSvg": "cam-gx-n5-plot.svg",
+      "plotPng": "cam-gx-n5-plot.png",
+      "changed": "Lifted from Schneider's PDF by construction (scripts/typical-gen/lift-scene.py): every path and word of his column in place, the pattern hatches as vector line work at his pitch and phase; only the device rasters are replaced and the revision clouds and deltas left off.",
+      "justified": [
+        "Device art: where Axis's own vector drawing matches Schneider's picture (N1 mount, the soffit and wall side views N6 to N9 and N16, the N12 to N14 pendant, arm and corner kits) it fills his ink box; where it does not (his generic dome picture on N1, N2, N4, N5, N10, N11, N12, N13, N17; the N3 dome and gang box plate; O1's sensor, accessory and main unit) his picture is redrawn as filled vector regions per gray band, so outline, size, shading and paint order are his.",
+        "Fonts: Carlito for Calibri, Liberation Sans for Arial (metric twins), so glyph edges differ by under a pixel at 300 dpi.",
+        "Revision clouds and deltas (N5, N6, N8, N10, N12, N13, N14, O1, N16) are job revision marks and are left off, per the rulings."
+      ]
+    },
+    {
+      "region": "cam-gx-n6",
+      "title": "Galaxy Core and Shell Camera Type N6, whole detail",
+      "typical": "gx-N6",
+      "source": "Galaxy Core and Shell Rev3, page 148",
+      "schneider": "cam-gx-n6-schneider.png",
+      "plotSvg": "cam-gx-n6-plot.svg",
+      "plotPng": "cam-gx-n6-plot.png",
+      "changed": "Lifted from Schneider's PDF by construction (scripts/typical-gen/lift-scene.py): every path and word of his column in place, the pattern hatches as vector line work at his pitch and phase; only the device rasters are replaced and the revision clouds and deltas left off.",
+      "justified": [
+        "Device art: where Axis's own vector drawing matches Schneider's picture (N1 mount, the soffit and wall side views N6 to N9 and N16, the N12 to N14 pendant, arm and corner kits) it fills his ink box; where it does not (his generic dome picture on N1, N2, N4, N5, N10, N11, N12, N13, N17; the N3 dome and gang box plate; O1's sensor, accessory and main unit) his picture is redrawn as filled vector regions per gray band, so outline, size, shading and paint order are his.",
+        "Fonts: Carlito for Calibri, Liberation Sans for Arial (metric twins), so glyph edges differ by under a pixel at 300 dpi.",
+        "Revision clouds and deltas (N5, N6, N8, N10, N12, N13, N14, O1, N16) are job revision marks and are left off, per the rulings."
+      ]
+    },
+    {
+      "region": "cam-gx-n7",
+      "title": "Galaxy Core and Shell Camera Type N7, whole detail",
+      "typical": "gx-N7",
+      "source": "Galaxy Core and Shell Rev3, page 148",
+      "schneider": "cam-gx-n7-schneider.png",
+      "plotSvg": "cam-gx-n7-plot.svg",
+      "plotPng": "cam-gx-n7-plot.png",
+      "changed": "Lifted from Schneider's PDF by construction (scripts/typical-gen/lift-scene.py): every path and word of his column in place, the pattern hatches as vector line work at his pitch and phase; only the device rasters are replaced and the revision clouds and deltas left off.",
+      "justified": [
+        "Device art: where Axis's own vector drawing matches Schneider's picture (N1 mount, the soffit and wall side views N6 to N9 and N16, the N12 to N14 pendant, arm and corner kits) it fills his ink box; where it does not (his generic dome picture on N1, N2, N4, N5, N10, N11, N12, N13, N17; the N3 dome and gang box plate; O1's sensor, accessory and main unit) his picture is redrawn as filled vector regions per gray band, so outline, size, shading and paint order are his.",
+        "Fonts: Carlito for Calibri, Liberation Sans for Arial (metric twins), so glyph edges differ by under a pixel at 300 dpi.",
+        "Revision clouds and deltas (N5, N6, N8, N10, N12, N13, N14, O1, N16) are job revision marks and are left off, per the rulings."
+      ]
+    },
+    {
+      "region": "cam-gx-n8",
+      "title": "Galaxy Core and Shell Camera Type N8, whole detail",
+      "typical": "gx-N8",
+      "source": "Galaxy Core and Shell Rev3, page 148",
+      "schneider": "cam-gx-n8-schneider.png",
+      "plotSvg": "cam-gx-n8-plot.svg",
+      "plotPng": "cam-gx-n8-plot.png",
+      "changed": "Lifted from Schneider's PDF by construction (scripts/typical-gen/lift-scene.py): every path and word of his column in place, the pattern hatches as vector line work at his pitch and phase; only the device rasters are replaced and the revision clouds and deltas left off.",
+      "justified": [
+        "Device art: where Axis's own vector drawing matches Schneider's picture (N1 mount, the soffit and wall side views N6 to N9 and N16, the N12 to N14 pendant, arm and corner kits) it fills his ink box; where it does not (his generic dome picture on N1, N2, N4, N5, N10, N11, N12, N13, N17; the N3 dome and gang box plate; O1's sensor, accessory and main unit) his picture is redrawn as filled vector regions per gray band, so outline, size, shading and paint order are his.",
+        "Fonts: Carlito for Calibri, Liberation Sans for Arial (metric twins), so glyph edges differ by under a pixel at 300 dpi.",
+        "Revision clouds and deltas (N5, N6, N8, N10, N12, N13, N14, O1, N16) are job revision marks and are left off, per the rulings."
+      ]
+    },
+    {
+      "region": "cam-gx-n9",
+      "title": "Galaxy Core and Shell Camera Type N9, whole detail",
+      "typical": "gx-N9",
+      "source": "Galaxy Core and Shell Rev3, page 148",
+      "schneider": "cam-gx-n9-schneider.png",
+      "plotSvg": "cam-gx-n9-plot.svg",
+      "plotPng": "cam-gx-n9-plot.png",
+      "changed": "Lifted from Schneider's PDF by construction (scripts/typical-gen/lift-scene.py): every path and word of his column in place, the pattern hatches as vector line work at his pitch and phase; only the device rasters are replaced and the revision clouds and deltas left off.",
+      "justified": [
+        "Device art: where Axis's own vector drawing matches Schneider's picture (N1 mount, the soffit and wall side views N6 to N9 and N16, the N12 to N14 pendant, arm and corner kits) it fills his ink box; where it does not (his generic dome picture on N1, N2, N4, N5, N10, N11, N12, N13, N17; the N3 dome and gang box plate; O1's sensor, accessory and main unit) his picture is redrawn as filled vector regions per gray band, so outline, size, shading and paint order are his.",
+        "Fonts: Carlito for Calibri, Liberation Sans for Arial (metric twins), so glyph edges differ by under a pixel at 300 dpi.",
+        "Revision clouds and deltas (N5, N6, N8, N10, N12, N13, N14, O1, N16) are job revision marks and are left off, per the rulings."
+      ]
+    },
+    {
+      "region": "cam-gx-n10",
+      "title": "Galaxy Core and Shell Camera Type N10, whole detail",
+      "typical": "gx-N10",
+      "source": "Galaxy Core and Shell Rev3, page 149",
+      "schneider": "cam-gx-n10-schneider.png",
+      "plotSvg": "cam-gx-n10-plot.svg",
+      "plotPng": "cam-gx-n10-plot.png",
+      "changed": "Lifted from Schneider's PDF by construction (scripts/typical-gen/lift-scene.py): every path and word of his column in place, the pattern hatches as vector line work at his pitch and phase; only the device rasters are replaced and the revision clouds and deltas left off.",
+      "justified": [
+        "Device art: where Axis's own vector drawing matches Schneider's picture (N1 mount, the soffit and wall side views N6 to N9 and N16, the N12 to N14 pendant, arm and corner kits) it fills his ink box; where it does not (his generic dome picture on N1, N2, N4, N5, N10, N11, N12, N13, N17; the N3 dome and gang box plate; O1's sensor, accessory and main unit) his picture is redrawn as filled vector regions per gray band, so outline, size, shading and paint order are his.",
+        "Fonts: Carlito for Calibri, Liberation Sans for Arial (metric twins), so glyph edges differ by under a pixel at 300 dpi.",
+        "Revision clouds and deltas (N5, N6, N8, N10, N12, N13, N14, O1, N16) are job revision marks and are left off, per the rulings."
+      ]
+    },
+    {
+      "region": "cam-gx-n11",
+      "title": "Galaxy Core and Shell Camera Type N11, whole detail",
+      "typical": "gx-N11",
+      "source": "Galaxy Core and Shell Rev3, page 149",
+      "schneider": "cam-gx-n11-schneider.png",
+      "plotSvg": "cam-gx-n11-plot.svg",
+      "plotPng": "cam-gx-n11-plot.png",
+      "changed": "Lifted from Schneider's PDF by construction (scripts/typical-gen/lift-scene.py): every path and word of his column in place, the pattern hatches as vector line work at his pitch and phase; only the device rasters are replaced and the revision clouds and deltas left off.",
+      "justified": [
+        "Device art: where Axis's own vector drawing matches Schneider's picture (N1 mount, the soffit and wall side views N6 to N9 and N16, the N12 to N14 pendant, arm and corner kits) it fills his ink box; where it does not (his generic dome picture on N1, N2, N4, N5, N10, N11, N12, N13, N17; the N3 dome and gang box plate; O1's sensor, accessory and main unit) his picture is redrawn as filled vector regions per gray band, so outline, size, shading and paint order are his.",
+        "Fonts: Carlito for Calibri, Liberation Sans for Arial (metric twins), so glyph edges differ by under a pixel at 300 dpi.",
+        "Revision clouds and deltas (N5, N6, N8, N10, N12, N13, N14, O1, N16) are job revision marks and are left off, per the rulings."
+      ]
+    },
+    {
+      "region": "cam-gx-n12",
+      "title": "Galaxy Core and Shell Camera Type N12, whole detail",
+      "typical": "gx-N12",
+      "source": "Galaxy Core and Shell Rev3, page 149",
+      "schneider": "cam-gx-n12-schneider.png",
+      "plotSvg": "cam-gx-n12-plot.svg",
+      "plotPng": "cam-gx-n12-plot.png",
+      "changed": "Lifted from Schneider's PDF by construction (scripts/typical-gen/lift-scene.py): every path and word of his column in place, the pattern hatches as vector line work at his pitch and phase; only the device rasters are replaced and the revision clouds and deltas left off.",
+      "justified": [
+        "Device art: where Axis's own vector drawing matches Schneider's picture (N1 mount, the soffit and wall side views N6 to N9 and N16, the N12 to N14 pendant, arm and corner kits) it fills his ink box; where it does not (his generic dome picture on N1, N2, N4, N5, N10, N11, N12, N13, N17; the N3 dome and gang box plate; O1's sensor, accessory and main unit) his picture is redrawn as filled vector regions per gray band, so outline, size, shading and paint order are his.",
+        "Fonts: Carlito for Calibri, Liberation Sans for Arial (metric twins), so glyph edges differ by under a pixel at 300 dpi.",
+        "Revision clouds and deltas (N5, N6, N8, N10, N12, N13, N14, O1, N16) are job revision marks and are left off, per the rulings."
+      ]
+    },
+    {
+      "region": "cam-gx-n13",
+      "title": "Galaxy Core and Shell Camera Type N13, whole detail",
+      "typical": "gx-N13",
+      "source": "Galaxy Core and Shell Rev3, page 150",
+      "schneider": "cam-gx-n13-schneider.png",
+      "plotSvg": "cam-gx-n13-plot.svg",
+      "plotPng": "cam-gx-n13-plot.png",
+      "changed": "Lifted from Schneider's PDF by construction (scripts/typical-gen/lift-scene.py): every path and word of his column in place, the pattern hatches as vector line work at his pitch and phase; only the device rasters are replaced and the revision clouds and deltas left off.",
+      "justified": [
+        "Device art: where Axis's own vector drawing matches Schneider's picture (N1 mount, the soffit and wall side views N6 to N9 and N16, the N12 to N14 pendant, arm and corner kits) it fills his ink box; where it does not (his generic dome picture on N1, N2, N4, N5, N10, N11, N12, N13, N17; the N3 dome and gang box plate; O1's sensor, accessory and main unit) his picture is redrawn as filled vector regions per gray band, so outline, size, shading and paint order are his.",
+        "Fonts: Carlito for Calibri, Liberation Sans for Arial (metric twins), so glyph edges differ by under a pixel at 300 dpi.",
+        "Revision clouds and deltas (N5, N6, N8, N10, N12, N13, N14, O1, N16) are job revision marks and are left off, per the rulings."
+      ]
+    },
+    {
+      "region": "cam-gx-n14",
+      "title": "Galaxy Core and Shell Camera Type N14, whole detail",
+      "typical": "gx-N14",
+      "source": "Galaxy Core and Shell Rev3, page 150",
+      "schneider": "cam-gx-n14-schneider.png",
+      "plotSvg": "cam-gx-n14-plot.svg",
+      "plotPng": "cam-gx-n14-plot.png",
+      "changed": "Lifted from Schneider's PDF by construction (scripts/typical-gen/lift-scene.py): every path and word of his column in place, the pattern hatches as vector line work at his pitch and phase; only the device rasters are replaced and the revision clouds and deltas left off.",
+      "justified": [
+        "Device art: where Axis's own vector drawing matches Schneider's picture (N1 mount, the soffit and wall side views N6 to N9 and N16, the N12 to N14 pendant, arm and corner kits) it fills his ink box; where it does not (his generic dome picture on N1, N2, N4, N5, N10, N11, N12, N13, N17; the N3 dome and gang box plate; O1's sensor, accessory and main unit) his picture is redrawn as filled vector regions per gray band, so outline, size, shading and paint order are his.",
+        "Fonts: Carlito for Calibri, Liberation Sans for Arial (metric twins), so glyph edges differ by under a pixel at 300 dpi.",
+        "Revision clouds and deltas (N5, N6, N8, N10, N12, N13, N14, O1, N16) are job revision marks and are left off, per the rulings."
+      ]
+    },
+    {
+      "region": "cam-gx-o1",
+      "title": "Galaxy Core and Shell Camera Type O1, whole detail",
+      "typical": "gx-O1",
+      "source": "Galaxy Core and Shell Rev3, page 150",
+      "schneider": "cam-gx-o1-schneider.png",
+      "plotSvg": "cam-gx-o1-plot.svg",
+      "plotPng": "cam-gx-o1-plot.png",
+      "changed": "Lifted from Schneider's PDF by construction (scripts/typical-gen/lift-scene.py): every path and word of his column in place, the pattern hatches as vector line work at his pitch and phase; only the device rasters are replaced and the revision clouds and deltas left off.",
+      "justified": [
+        "Device art: where Axis's own vector drawing matches Schneider's picture (N1 mount, the soffit and wall side views N6 to N9 and N16, the N12 to N14 pendant, arm and corner kits) it fills his ink box; where it does not (his generic dome picture on N1, N2, N4, N5, N10, N11, N12, N13, N17; the N3 dome and gang box plate; O1's sensor, accessory and main unit) his picture is redrawn as filled vector regions per gray band, so outline, size, shading and paint order are his.",
+        "Fonts: Carlito for Calibri, Liberation Sans for Arial (metric twins), so glyph edges differ by under a pixel at 300 dpi.",
+        "Revision clouds and deltas (N5, N6, N8, N10, N12, N13, N14, O1, N16) are job revision marks and are left off, per the rulings."
+      ]
+    },
+    {
+      "region": "cam-gx-n16",
+      "title": "Galaxy Core and Shell Camera Type N16, whole detail",
+      "typical": "gx-N16",
+      "source": "Galaxy Core and Shell Rev3, page 150",
+      "schneider": "cam-gx-n16-schneider.png",
+      "plotSvg": "cam-gx-n16-plot.svg",
+      "plotPng": "cam-gx-n16-plot.png",
+      "changed": "Lifted from Schneider's PDF by construction (scripts/typical-gen/lift-scene.py): every path and word of his column in place, the pattern hatches as vector line work at his pitch and phase; only the device rasters are replaced and the revision clouds and deltas left off.",
+      "justified": [
+        "Device art: where Axis's own vector drawing matches Schneider's picture (N1 mount, the soffit and wall side views N6 to N9 and N16, the N12 to N14 pendant, arm and corner kits) it fills his ink box; where it does not (his generic dome picture on N1, N2, N4, N5, N10, N11, N12, N13, N17; the N3 dome and gang box plate; O1's sensor, accessory and main unit) his picture is redrawn as filled vector regions per gray band, so outline, size, shading and paint order are his.",
+        "Fonts: Carlito for Calibri, Liberation Sans for Arial (metric twins), so glyph edges differ by under a pixel at 300 dpi.",
+        "Revision clouds and deltas (N5, N6, N8, N10, N12, N13, N14, O1, N16) are job revision marks and are left off, per the rulings."
+      ]
+    },
+    {
+      "region": "cam-gx-n17",
+      "title": "Galaxy Core and Shell Camera Type N17, whole detail",
+      "typical": "gx-N17",
+      "source": "Galaxy Core and Shell Rev3, page 151",
+      "schneider": "cam-gx-n17-schneider.png",
+      "plotSvg": "cam-gx-n17-plot.svg",
+      "plotPng": "cam-gx-n17-plot.png",
+      "changed": "Lifted from Schneider's PDF by construction (scripts/typical-gen/lift-scene.py): every path and word of his column in place, the pattern hatches as vector line work at his pitch and phase; only the device rasters are replaced and the revision clouds and deltas left off.",
+      "justified": [
+        "Device art: where Axis's own vector drawing matches Schneider's picture (N1 mount, the soffit and wall side views N6 to N9 and N16, the N12 to N14 pendant, arm and corner kits) it fills his ink box; where it does not (his generic dome picture on N1, N2, N4, N5, N10, N11, N12, N13, N17; the N3 dome and gang box plate; O1's sensor, accessory and main unit) his picture is redrawn as filled vector regions per gray band, so outline, size, shading and paint order are his.",
+        "Fonts: Carlito for Calibri, Liberation Sans for Arial (metric twins), so glyph edges differ by under a pixel at 300 dpi.",
+        "Revision clouds and deltas (N5, N6, N8, N10, N12, N13, N14, O1, N16) are job revision marks and are left off, per the rulings."
+      ]
+    },
+    {
+      "region": "a1-osdp-whole",
+      "title": "Door Type A1-OSDP (EDC's copy of A1, OSDP reader)",
+      "typical": "a1-osdp",
+      "source": "none: no Schneider counterpart in the four jobs",
+      "schneider": null,
+      "plotSvg": "a1-osdp-whole-plot.svg",
+      "plotPng": "a1-osdp-whole-plot.png",
+      "changed": "EDC library typical (library A3): SE-011's A1 with only the reader swapped for the 4-wire OSDP reader, on EDC's 3'-0\" x 7'-0\" door.",
+      "justified": []
+    },
+    {
+      "region": "d5-whole",
+      "title": "Door Type D5 (cage gate: reader, strike, contact, push button)",
+      "typical": "d5",
+      "source": "none: no Schneider counterpart in the four jobs",
+      "schneider": null,
+      "plotSvg": "d5-whole-plot.svg",
+      "plotPng": "d5-whole-plot.png",
+      "changed": "EDC preset on the cage door context. The push button breaks the fail-safe strike's power on its NC pole and sends REX on its NO pole, spliced in the junction box as SE-011 B4.",
+      "justified": []
+    },
+    {
+      "region": "g5-whole",
+      "title": "Door Type G5 (automatic sliding glass door)",
+      "typical": "g5",
+      "source": "none: no Schneider counterpart in the four jobs",
+      "schneider": null,
+      "plotSvg": "g5-whole-plot.svg",
+      "plotPng": "g5-whole-plot.png",
+      "changed": "EDC preset: bi-parting glass slider, operator open input on D1 (Red/Black, White/Green spare), glass-break detector on its own L2 cable.",
+      "justified": [
+        "No sliding door typical in the four Schneider jobs (Galaxy G6 is a revolving door)."
+      ]
+    },
+    {
+      "region": "t1-whole",
+      "title": "Turnstile Type T1, whole detail",
+      "typical": "t1",
+      "source": "none: no Schneider counterpart in the four jobs",
+      "schneider": null,
+      "plotSvg": "t1-whole-plot.svg",
+      "plotPng": "t1-whole-plot.png",
+      "changed": "EDC preset: pedestal lane, entry and exit readers, controller I/O with 550 Madison's words and cables.",
+      "justified": []
+    },
+    {
+      "region": "v1-sections",
+      "title": "V1 ceiling speaker: lay-in tile and gypsum board sections",
+      "typical": "V1",
+      "reference": "SE-011 Rev2 (Rock Center), page 95",
+      "referencePng": "v1-sections-reference.png",
+      "plotSvg": "v1-sections-plot.svg",
+      "plotPng": "v1-sections-plot.png",
+      "changed": "Bogen S86T725PG8WBR on an RE84 back can hung from structure on support wires (keyed): TB8 tile bridge (tile), or support rails on the ceiling framing (gypsum). Key bubbles on the parts, the support wires' beside the wire on a leader; cable words, and in the lay-in view the cable connector and terminal strip, named on leaders from a column left of the can, N1's way. Gypsum view: the word column, every leader and every left target (the cable, tapped left of the J-hook) stand left of the left framing's hanger wire, so no leader starts on or crosses framing, rails or hanger.",
+      "justified": []
+    },
+    {
+      "region": "v1-wiring",
+      "title": "V1 wiring: 70 V line looped in and out on each speaker's screws",
+      "typical": "V1",
+      "reference": "Bogen, Series_Parallel_Speaker_Wiring.pdf",
+      "referencePng": "v1-wiring-reference.png",
+      "plotSvg": "v1-wiring-plot.svg",
+      "plotPng": "v1-wiring-plot.png",
+      "changed": "Each speaker hangs below its dashed Back Can (the can the sections show the cable entering by its Cable Connector); the U1 cables open into conductors in it, the in and out conductors cross once on straight runs there (SE-011 M3), and drop clean onto the tap and COM, in and out on the same screws (Bogen's parallel drawing). No hop, no splice.",
+      "justified": [
+        "Bogen's drawings are colored and partly raster (speaker pictures); Plot's are line work only, in Schneider's weights. The reference is shown for what is wired and how, not for a line-by-line overlay."
+      ]
+    },
+    {
+      "region": "v1-transformer",
+      "title": "V1 speaker box: BR terminal strip and T725 transformer",
+      "typical": "V1",
+      "reference": "Bogen, Speaker_with_Recessed_Volume_Conttrol_Assembly.pdf",
+      "referencePng": "v1-transformer-reference.png",
+      "plotSvg": "v1-transformer-plot.svg",
+      "plotPng": "v1-transformer-plot.png",
+      "changed": "The two screws in use, named as Bogen's A&E specification labels the BR strip (4, 2, 1, 1/2, 1/4, 1/8 W and COM): 1W and COM, each wired from its screw to the T725 primary, the secondary to the cone. Tap: 1 W @ 70 V.",
+      "justified": []
+    },
+    {
+      "region": "v2-elevation",
+      "title": "V2 wall baffle speaker: wall section",
+      "typical": "V2",
+      "reference": "Elyon for Schneider, RCH AV System Shop Drawings Rev0, page 14",
+      "referencePng": "v2-elevation-reference.png",
+      "plotSvg": "v2-elevation-plot.svg",
+      "plotPng": "v2-elevation-plot.png",
+      "changed": "SE-011 N2's construction at N2's sizes: thin gray wall capped by the finished ceiling, box through the wall, conduit in the cavity stopping under the ceiling with a break, cable over the ceiling and down to the speaker; speaker drawn N2's size with its bubble inside. Height in the notes (7'-6\" to center, Elyon's Terrace Speaker Height).",
+      "justified": []
+    },
+    {
+      "region": "v3-elevations",
+      "title": "V3 horn: interior and exterior wall sections",
+      "typical": "V3",
+      "reference": "Bogen, Horn_Speaker_Mounting_Strap.pdf",
+      "referencePng": "v3-elevations-reference.png",
+      "plotSvg": "v3-elevations-plot.svg",
+      "plotPng": "v3-elevations-plot.png",
+      "changed": "Interior: N2's construction, 4\" square box through the wall. Exterior: N2's hatched surface view; the horn on the wall, the TCSPT1 terminal cover on its back, the wet-location conduit from the cover through the wall, cut with a break inside. 7'-8\" to center.",
+      "justified": []
+    },
+    {
+      "region": "v3-wiring",
+      "title": "V3 wiring: horn screws 1 and 2, tap at selector position 4",
+      "typical": "V3",
+      "reference": "Bogen, SPT15A_&_5A_Tap_Settings.pdf",
+      "referencePng": "v3-wiring-reference.png",
+      "plotSvg": "v3-wiring-plot.svg",
+      "plotPng": "v3-wiring-plot.png",
+      "changed": "The SPT15A's screws 1 and 2 as Bogen prints them; Tap: Position 4 (7.5 W @ 70 V); the horn hangs below its Junction Box, the line looped in and out on its screws, every conductor named below the box. Inside the horn, screw 1 to the common end of the line transformer primary, screw 2 through the rotary tap selector (wiper on the position-4 tap) and the secondary to the driver (Bogen SPT15A tap sheet: selector picks the tap, screws 1 and 2).",
+      "justified": []
+    },
+    {
+      "region": "v4-wiring",
+      "title": "V4 siren: UTI1 AUX dry contact to an Edwards 5530M-24N5",
+      "typical": "V4",
+      "reference": "SE-011 Rev2 (Rock Center), page 89",
+      "referencePng": "v4-wiring-reference.png",
+      "plotSvg": "v4-wiring-plot.svg",
+      "plotPng": "v4-wiring-plot.png",
+      "changed": "The UTI1 (head-end, Type V10) in the source rack: its AUX CONTACT strip as Bogen prints it, the relay wired to its screws; COM and N.O. on U3 to the siren's 24 V input board IN4 and +VS, N jumpered to GND (Edwards installation sheet, Figure 6, method 2). The siren hangs below its Signal Box, where the 120 VAC (Black, White, Green) is spliced to its two black leads and green/yellow earth ground (Edwards Figure 4). Tone trigger set to Tone Follow Contact; AUX enabled for the tone trigger event only (UTI1 manual), so voice pages never sound it.",
+      "justified": []
+    },
+    {
+      "region": "v4-elevation",
+      "title": "V4 siren: wall section, SEC-M01 M3 height",
+      "typical": "V4",
+      "reference": "SE-011 Rev2 (Rock Center), page 89",
+      "referencePng": "v4-elevation-reference.png",
+      "plotSvg": "v4-elevation-plot.svg",
+      "plotPng": "v4-elevation-plot.png",
+      "changed": "N2's hatched surface view; the Edwards 5530M-24N5 as Edwards' Figure 1 mounts it: signal box flat on the wall, horn on top, two raceways into the 1/2\" knockouts in the box bottom (signal, and 120 VAC with earth ground). M3's note (18\" below the finished ceiling) and an Operation block.",
+      "justified": []
+    },
+    {
+      "region": "v5-elevation",
+      "title": "V5 strobe: wall section (NFPA 72 lens 80–96 in)",
+      "typical": "V5",
+      "reference": "SE-011 Rev2 (Rock Center), page 95",
+      "referencePng": "v5-elevation-reference.png",
+      "plotSvg": "v5-elevation-plot.svg",
+      "plotPng": "v5-elevation-plot.png",
+      "changed": "Algo 8128 at 86\" to center (in the notes); its own 4.8 in lens (Algo's sheet) must stay wholly within 80–96\". N2's construction at N2's sizes: Telecom Outlet drawn in the box, patch cord out to the strobe, bubble inside the strobe.",
+      "justified": []
+    },
+    {
+      "region": "v6-elevation",
+      "title": "V6 horn and strobe: wall section",
+      "typical": "V6",
+      "reference": "SE-011 Rev2 (Rock Center), page 95",
+      "referencePng": "v6-elevation-reference.png",
+      "plotSvg": "v6-elevation-plot.svg",
+      "plotPng": "v6-elevation-plot.png",
+      "changed": "Algo 8186 horn over an Algo 8128 strobe, each on its own double gang box through N2's wall, conduit between the boxes, outlet and patch cord drawn in each; heights in the notes.",
+      "justified": []
+    },
+    {
+      "region": "v6-wiring",
+      "title": "V6 wiring: two PoE home runs, each to a telecom outlet and patch cord",
+      "typical": "V6",
+      "reference": "SE-011 Rev2 (Rock Center), page 95",
+      "referencePng": "v6-wiring-reference.png",
+      "plotSvg": "v6-wiring-plot.svg",
+      "plotPng": "v6-wiring-plot.png",
+      "changed": "Each CAT6 (A1) lands on a Telecom Outlet in the device's Junction Box; a CAT6 patch cord runs down to the device below it, as SEC-O01 N1.",
+      "justified": []
+    },
+    {
+      "region": "v7-sections",
+      "title": "V7 IP ceiling speaker sections",
+      "typical": "V7",
+      "reference": "SE-011 Rev2 (Rock Center), page 95",
+      "referencePng": "v7-sections-reference.png",
+      "plotSvg": "v7-sections-plot.svg",
+      "plotPng": "v7-sections-plot.png",
+      "changed": "Bogen NQ-S1810CT-T1 in the V1 sections; the CAT6 lands on a telecom outlet above the ceiling and a patch cord runs into the can, as N1; words left of the can on leaders that cross nothing, the cable words with a tap on the cable.",
+      "justified": []
+    },
+    {
+      "region": "v8-wiring",
+      "title": "V8 call switch on the speaker's CAN bus",
+      "typical": "V8",
+      "reference": "SE-011 Rev2 (Rock Center), page 95",
+      "referencePng": "v8-wiring-reference.png",
+      "plotSvg": "v8-wiring-plot.svg",
+      "plotPng": "v8-wiring-plot.png",
+      "changed": "Section: N2's construction, speaker box with Telecom Outlet and patch cord drawn, conduit down to the call switch's box, both devices N2's size with bubbles inside. Speaker: CAT6 to a telecom outlet in its Junction Box, patch cord to the speaker below. CANH to CH, CANL to CL, 5V and GND (U2, labelled, tagged at both boxes) to the call switch below its Junction Box; screws GND, CL, CH, 5V as Bogen's NQ-E7020 Application Manual names them.",
+      "justified": []
+    },
+    {
+      "region": "v9-wiring",
+      "title": "V9 volume control (attenuator) on the 70 V line",
+      "typical": "V9",
+      "reference": "Bogen, Speaker_Line_Attenuator.pdf",
+      "referencePng": "v9-wiring-reference.png",
+      "plotSvg": "v9-wiring-plot.svg",
+      "plotPng": "v9-wiring-plot.png",
+      "changed": "The AT35A's leads 70V RED, COM BLACK and GREEN spliced in its Junction Box, every conductor there named by color; U1 in, U1 out (its own label and code tag) to the V1 speakers' taps in their back cans, looped in and out on each speaker's screws, the crossing inside the can's box.",
+      "justified": [
+        "Bogen's drawings are colored and partly raster (speaker pictures); Plot's are line work only, in Schneider's weights. The reference is shown for what is wired and how, not for a line-by-line overlay."
+      ]
+    },
+    {
+      "region": "v10-wiring",
+      "title": "V10 head-end: telephone system to UTI1 to TPU60B, one rack",
+      "typical": "V10",
+      "reference": "Bogen, UTI312_to_TPU_Amplifiers.pdf",
+      "referencePng": "v10-wiring-reference.png",
+      "plotSvg": "v10-wiring-plot.svg",
+      "plotPng": "v10-wiring-plot.png",
+      "changed": "One building, one rack (ruling in v10-head-end.md). Telephone system loop start trunk port into the UTI1's TRUNK/PAGE PORT, switches LS and TRUNK (UTI1 manual p. 7; Bogen's PBX to UTI1 switch set up), GND STRT unconnected (note 7). UTI1 PAGE ONLY T and R onto the TPU60B's TEL T and R, Blue on T, Black on R, as this Bogen drawing lands an interface on TEL (UTI1 manual p. 11: outputs compatible with amplifier inputs; TPU manual p. 6, Fig. 4: TEL to a telephone paging access device); + and - unused (note 1). Alert contact on TN (Red) and C (Black); AUX COM and N.O. to the siren. TPU 70 V and COM to the zone, shorting clip left in place (note 4), GND to the ground bar. No MVP130BG: Bogen documents it only as a site-to-site pair (mvp130.pdf p. 3).",
+      "justified": [
+        "Bogen's drawings are colored and partly raster (speaker pictures); Plot's are line work only, in Schneider's weights. The reference is shown for what is wired and how, not for a line-by-line overlay."
+      ]
+    },
+    {
+      "region": "v10-rack",
+      "title": "V10 head-end rack elevation",
+      "typical": "V10",
+      "reference": "Elyon for Schneider, RCH AV System Shop Drawings Rev0, page 15",
+      "referencePng": "v10-rack-reference.png",
+      "plotSvg": "v10-rack-plot.svg",
+      "plotPng": "v10-rack-plot.png",
+      "changed": "One rack elevation, as Elyon's: shelf with the UTI1, TPU60B between the RPK82's two brackets, power strip, ground bar in its own space below it on the left rail; power strip cord to the receptacle, field cables to the ceiling, rack and receptacle heights. No patch panel: nothing in the rack has a network port. Bubbles for small equipment sit in a column beside the rack on leaders. Words (2026-10-03): Plot's own notes say what happens in active voice (\"people can always leave from the inside\", \"the inside lever always lets people out\"), not \"free egress is kept\".",
+      "justified": []
+    },
+    {
+      "region": "a6-verkada-whole",
+      "title": "Door Type A6 (Verkada: AD34 reader, electric strike, door contact, REX motion sensor)",
+      "typical": "a6",
+      "source": "none: no Schneider counterpart in the four jobs",
+      "schneider": null,
+      "plotSvg": "a6-verkada-whole-plot.svg",
+      "plotPng": "a6-verkada-whole-plot.png",
+      "changed": "EDC library typical: Verkada AD34 on an AC12, AC42 or AC62. Lock wet on the door relay NO and COM, To Access Control Panel. REX motion sensor's relay 1 to REX1 and GND, its power from 12V+ and 12V− in the AUX block (AC42, AC62) or 12V Out on the AC12, which needs PoE+, PoE++ or DC (audit/edc-library-fixes-2.md). Bosch's DS160 strip order, the reader shield note. Every controller landing listed under Door Operation (Verkada's printed words). Words (2026-10-03): Plot's own notes say what happens in active voice (\"people can always leave from the inside\", \"the inside lever always lets people out\"), not \"free egress is kept\".",
+      "justified": [
+        "No Schneider counterpart: Verkada doors are EDC's own (sources in verkada-doors.md)."
+      ]
+    },
+    {
+      "region": "a7-verkada-whole",
+      "title": "Door Type A7 (Verkada: AD34 reader, electrified mortise lock with built-in REX)",
+      "typical": "a7",
+      "source": "none: no Schneider counterpart in the four jobs",
+      "schneider": null,
+      "plotSvg": "a7-verkada-whole-plot.svg",
+      "plotPng": "a7-verkada-whole-plot.png",
+      "changed": "A1-OSDP with the Verkada AD34 and the controller's words. No REX device: L2 Green/White to the lock's REX switch through the hinge, Red/Black cut in the box. Lock on NO and COM, To Access Control Panel. Words (2026-10-03): Plot's own notes say what happens in active voice (\"people can always leave from the inside\", \"the inside lever always lets people out\"), not \"free egress is kept\".",
+      "justified": []
+    },
+    {
+      "region": "a8-verkada-whole",
+      "title": "Door Type A8 (Verkada: AD34 reader, electric strike, door contact, no REX)",
+      "typical": "a8",
+      "source": "none: no Schneider counterpart in the four jobs",
+      "schneider": null,
+      "plotSvg": "a8-verkada-whole-plot.svg",
+      "plotPng": "a8-verkada-whole-plot.png",
+      "changed": "A6 without the REX motion sensor and without L2: mechanical free egress, the K-12 add-on door EDC's jobs call 'no REX'. Words (2026-10-03): Plot's own notes say what happens in active voice (\"people can always leave from the inside\", \"the inside lever always lets people out\"), not \"free egress is kept\".",
+      "justified": []
+    },
+    {
+      "region": "b5-verkada-whole",
+      "title": "Door Type B5 (Verkada: maglock, REX motion sensor and push button, wired as B4)",
+      "typical": "b5",
+      "source": "none: no Schneider counterpart in the four jobs",
+      "schneider": null,
+      "plotSvg": "b5-verkada-whole-plot.svg",
+      "plotPng": "b5-verkada-whole-plot.png",
+      "changed": "B4's safe wiring on a Verkada controller: the fail-safe maglock wet on NC and COM; motion relay 2 and the button's NC pole break lock power in the box; relay 1 and the button's NO pole on the REX pair (Green/White) to REX1.",
+      "justified": [
+        "Five crossings where the splice rows run across the in-box cables, as B4 has them; the REX-pair jumpers splice like color to like color, so they no longer cross each other."
+      ]
+    },
+    {
+      "region": "a9-verkada-intercom-whole",
+      "title": "Door Type A9 (Verkada main-entrance intercom door: the TD53 with its built-in reader is the door's controller; electric strike, door contact, REX motion sensor)",
+      "typical": "a9",
+      "source": "none: no Schneider counterpart in the four jobs",
+      "schneider": null,
+      "plotSvg": "a9-verkada-intercom-whole-plot.svg",
+      "plotPng": "a9-verkada-intercom-whole-plot.png",
+      "changed": "Rewired per the 2026-10-02 ruling (typicals-decisions.md): the TD53 is the door's own controller, wired as its install guide p.20 shows. A1 PoE home run to the switch. L3 door contact on IN 1 and GND, L2 REX relay on IN 2 and GND (Red and Black spare). E1 from relay 1 NO and COM to the lock power supply's trigger input. L4 strike on the supply's output, fail secure on NO and COM. E2 brings the sensor's 12 VDC from the supply's AUX. No RS-485 to a panel. Top of the intercom no higher than 48 in.",
+      "justified": [
+        "No Schneider counterpart: the intercom door is EDC's own.",
+        "The circuit checker flags relay 1 as an exposed release on the unsecured side. A9 keeps it as a written exception: it is Verkada's own wiring, and the supply sits on the secure side."
+      ]
+    },
+    {
+      "region": "lib-s1-ptz-pole",
+      "title": "Camera Type S1 (Verkada PTZ on a pole) beside Columbia O2",
+      "typical": "lib-s1",
+      "source": "Columbia Site O Rev4, page 68",
+      "schneider": "lib-s1-ptz-pole-schneider.png",
+      "plotSvg": "lib-s1-ptz-pole-plot.svg",
+      "plotPng": "lib-s1-ptz-pole-plot.png",
+      "changed": "EDC library typical: the Schneider page with only the devices swapped (Verkada CP63-E PTZ on its own pendant cap, ACC-MNT-XLARM-1 large arm, ACC-MNT-POLE-1 pole mount) on Columbia Site O SEC-O02's pole, box, surge protector and ground. The CP63-E is Verkada's own front view from its A&E CP63E.dxf (docs/ui/build-v4/VERKADA-AE.md).",
+      "justified": [
+        "Device art: the CP63-E, its cap and the large arm are drawn from Verkada's published sizes (no vector drawing), fitted to Schneider's device boxes, so the PTZ reads small in his dome's box."
+      ]
+    },
+    {
+      "region": "lib-s2-ptz-wall",
+      "title": "Camera Type S2 (Verkada PTZ on a wall arm) beside Rock Center P3",
+      "typical": "lib-s2",
+      "source": "SE-011 Rev2 (Rock Center), page 97",
+      "schneider": "lib-s2-ptz-wall-schneider.png",
+      "plotSvg": "lib-s2-ptz-wall-plot.svg",
+      "plotPng": "lib-s2-ptz-wall-plot.png",
+      "changed": "EDC library typical: the Schneider page with only the devices swapped (Verkada CP63-E PTZ on its own pendant cap, ACC-MNT-XLARM-1 large arm) on SE-011 P3's stone wall, junction box and notes. The CP63-E is Verkada's own front view from its A&E CP63E.dxf (docs/ui/build-v4/VERKADA-AE.md).",
+      "justified": [
+        "Device art: the CP63-E, its cap and the large arm are drawn from Verkada's published sizes (no vector drawing), fitted to Schneider's device boxes, so the PTZ reads small in his dome's box."
+      ]
+    },
+    {
+      "region": "lib-n12-pole-cat6",
+      "title": "Camera Type N12 (Verkada outdoor dome on a pole, outdoor CAT6)",
+      "typical": "lib-n12",
+      "source": "none: no Schneider counterpart in the four jobs",
+      "schneider": null,
+      "plotSvg": "lib-n12-pole-cat6-plot.svg",
+      "plotPng": "lib-n12-pole-cat6-plot.png",
+      "changed": "Mounts drawn from Verkada's A&E mechanical drawings (pendant cap, corner mount; docs/ui/build-v4/VERKADA-AE.md). Generated from Columbia O2's inputs (words, label, surge protector and ground in the box) with Verkada's pendant cap, arm and pole mount; home run A7, outdoor CAT6; a NEMA 4X weatherproof box. Pole ruling 2026-10-02: the NetWay goes on poles fed by fiber or past 295 ft of copper (N13); a short copper pole keeps outdoor CAT6 into the NEMA box with its surge protector, and the notes say so.",
+      "justified": [
+        "No Schneider page carries an outdoor cable code; Columbia's lifted O2 prints A1, so this one is generated (N6 stays the one-to-one copy)."
+      ]
+    },
+    {
+      "region": "lib-n13-pole-fiber",
+      "title": "Camera Type N13 (Verkada outdoor dome on a pole, fiber)",
+      "typical": "lib-n13",
+      "source": "none: no Schneider counterpart in the four jobs",
+      "schneider": null,
+      "plotSvg": "lib-n13-pole-fiber-plot.svg",
+      "plotPng": "lib-n13-pole-fiber-plot.png",
+      "changed": "Mounts drawn from Verkada's A&E mechanical drawings (pendant cap, corner mount; docs/ui/build-v4/VERKADA-AE.md). N12 on a long run: fiber (N1, LC into the SFP) to an Altronix NetWaySP4BTWPX outdoor PoE switch on its PMK2 pole kit (Isaiah, 2026-10-02), which has its own power supply on 120VAC by the electrician. The NetWay is its own outdoor box, so no NEMA pole box is drawn round it; the surge protector and its ground sit inside the NetWay's box (Isaiah, 2026-10-02). Pole ruling 2026-10-02: the NetWay goes on poles fed by fiber or past 295 ft of copper (N13); a short copper pole keeps outdoor CAT6 into the NEMA box with its surge protector, and the notes say so.",
+      "justified": [
+        "No fiber pole in the four Schneider sets; Verkada's 'Use Verkada Cameras over Fiber' page gives the parts."
+      ]
+    },
+    {
+      "region": "lib-q3-lpr-pole",
+      "title": "Camera Type Q3 (Verkada CB63-TE license plate camera on a pole)",
+      "typical": "lib-q3",
+      "source": "none: no Schneider counterpart in the four jobs",
+      "schneider": null,
+      "plotSvg": "lib-q3-lpr-pole-plot.svg",
+      "plotPng": "lib-q3-lpr-pole-plot.png",
+      "changed": "The bullet's plate fixes straight to the pole mount (hole pattern 2, CB series) at 9'-0\", inside Verkada's 8 to 10 ft; A7 home run, surge and ground as N12; Verkada's LPR aiming rules as notes. The bullet is Verkada's own side view with its built-in visor (CB63-TE datasheet p.3). Pole ruling 2026-10-02: the NetWay goes on poles fed by fiber or past 295 ft of copper (N13); a short copper pole keeps outdoor CAT6 into the NEMA box with its surge protector, and the notes say so.",
+      "justified": [
+        "No LPR camera in the four Schneider sets."
+      ]
+    },
+    {
+      "region": "lib-w2-ap-wall",
+      "title": "Network Type W2 (HPE Aruba AP-635 on a wall) beside Rock Center K2A",
+      "typical": "lib-w2",
+      "source": "SE-011 Rev2 (Rock Center), page 78",
+      "schneider": "lib-w2-ap-wall-schneider.png",
+      "plotSvg": "lib-w2-ap-wall-plot.svg",
+      "plotPng": "lib-w2-ap-wall-plot.png",
+      "changed": "EDC library typical: SE-011 SEC-K02 K2A with only the device swapped. The Aiphone IX-DV substation becomes the HPE Aruba AP-635 (front and side, on its AP-220-MNT-W1 flat mount, named in the key line); its words (key, wiring box, label W-yy-zz) follow. Wall, 4\" junction box, 3/4\" conduit, telecom outlet, A1 home run and CAT6 patch cord are Schneider's. The dimension reads 10'-0\", the wall AP's default height (Isaiah, 2026-10-02), in place of his 4'-11\".",
+      "justified": [
+        "The AP's art is HPE's own Visio look when the vendor art is loaded, else an outline drawn from HPE's published 8.66 x 8.66 x 2.01 in.",
+        "The note points at the Patching Schedule, not the Intercom Schedule (SEC-K01)."
+      ]
+    },
+    {
+      "region": "lib-j1-outlet-wall",
+      "title": "Network Type J1 (wall data outlet, 2 jacks)",
+      "typical": "lib-j1",
+      "source": "none: no Schneider counterpart in the four jobs",
+      "schneider": null,
+      "plotSvg": "lib-j1-outlet-wall-plot.svg",
+      "plotPng": "lib-j1-outlet-wall-plot.png",
+      "changed": "Generated: front view at 18\" AFF, enlarged section with 4\" square box, single-gang mud ring, Leviton QuickPort plate and jacks, conduit to above the ceiling, patch cord; N1-style wiring, one A1 home run per jack to the patch panel in the IDF.",
+      "justified": [
+        "No Schneider set draws this detail; see network-typicals.md."
+      ]
+    },
+    {
+      "region": "lib-j2-outlet-wall-4",
+      "title": "Network Type J2 (wall data outlet, 4 jacks)",
+      "typical": "lib-j2",
+      "source": "none: no Schneider counterpart in the four jobs",
+      "schneider": null,
+      "plotSvg": "lib-j2-outlet-wall-4-plot.svg",
+      "plotPng": "lib-j2-outlet-wall-4-plot.png",
+      "changed": "J1 with four jacks and four home runs (DOA to DOD).",
+      "justified": [
+        "No Schneider set draws this detail; see network-typicals.md."
+      ]
+    },
+    {
+      "region": "lib-j3-outlet-ceiling",
+      "title": "Network Type J3 (ceiling data outlet, 1 jack)",
+      "typical": "lib-j3",
+      "source": "none: no Schneider counterpart in the four jobs",
+      "schneider": null,
+      "plotSvg": "lib-j3-outlet-ceiling-plot.svg",
+      "plotPng": "lib-j3-outlet-ceiling-plot.png",
+      "changed": "Generated: enlarged gypsum ceiling section, box above, mud ring through the board, plate and jack, patch cord to the ceiling device.",
+      "justified": [
+        "No Schneider set draws this detail; see network-typicals.md."
+      ]
+    },
+    {
+      "region": "lib-w1-ap-ceiling",
+      "title": "Network Type W1 (HPE Aruba AP-635, ceiling grid and hard lid, CAT6)",
+      "typical": "lib-w1",
+      "source": "none: no Schneider counterpart in the four jobs",
+      "schneider": null,
+      "plotSvg": "lib-w1-ap-ceiling-plot.svg",
+      "plotPng": "lib-w1-ap-ceiling-plot.png",
+      "changed": "Generated in SE-011 N1's way: slab, J-hooked cable, telecom outlet, patch cord, words on leaders. Grid: AP on the T-bar by its rail adapter, outlet box above the tile. Hard lid: AP on its flat mount over a 4\" box with a mud ring. Wiring is N1's.",
+      "justified": [
+        "No Schneider page hangs a device under a lay-in tile; N1's recessed dome is not how an AP mounts."
+      ]
+    },
+    {
+      "region": "lib-w3-ap-ceiling-6a",
+      "title": "Network Type W3 (W1 on CAT6A, A4)",
+      "typical": "lib-w3",
+      "source": "none: no Schneider counterpart in the four jobs",
+      "schneider": null,
+      "plotSvg": "lib-w3-ap-ceiling-6a-plot.svg",
+      "plotPng": "lib-w3-ap-ceiling-6a-plot.png",
+      "changed": "W1 with the home run on A4 and a CAT6A patch cord.",
+      "justified": [
+        "No Schneider set draws this detail; see network-typicals.md."
+      ]
+    },
+    {
+      "region": "lib-w4-ap-wall-6a",
+      "title": "Network Type W4 (W2 on CAT6A, A4)",
+      "typical": "lib-w4",
+      "source": "none: no Schneider counterpart in the four jobs",
+      "schneider": null,
+      "plotSvg": "lib-w4-ap-wall-6a-plot.svg",
+      "plotPng": "lib-w4-ap-wall-6a-plot.png",
+      "changed": "W2 with the cable code A4 and a CAT6A patch cord (bound words on K2A).",
+      "justified": [
+        "A4 is CAT6A (cable-codes.md)."
+      ]
+    },
+    {
+      "region": "lib-u1-rack-2post",
+      "title": "Network Type U1 (IDF rack, two-post)",
+      "typical": "lib-u1",
+      "source": "none: no Schneider counterpart in the four jobs",
+      "schneider": null,
+      "plotSvg": "lib-u1-rack-2post-plot.svg",
+      "plotPng": "lib-u1-rack-2post-plot.png",
+      "changed": "Generated in SE-014's rack style: units numbered on the rail, items as labeled bars with key bubbles, sandwiched switches, fiber enclosure, managers, PDU and UPS; current table.",
+      "justified": [
+        "SE-014's two-post racks (SE-T-G02) hold no UPS or PDU; this follows the rack decisions doc instead of one page."
+      ]
+    },
+    {
+      "region": "lib-u2-rack-4post",
+      "title": "Network Type U2 (IDF rack, four-post)",
+      "typical": "lib-u2",
+      "source": "none: no Schneider counterpart in the four jobs",
+      "schneider": null,
+      "plotSvg": "lib-u2-rack-4post-plot.svg",
+      "plotPng": "lib-u2-rack-4post-plot.png",
+      "changed": "U1 on APC's AR203A four-post frame, no vertical managers.",
+      "justified": [
+        "No Schneider set draws this detail; see network-typicals.md."
+      ]
+    },
+    {
+      "region": "lib-c2-wireless-lock-pim",
+      "title": "Door Type C2 (Schlage AD-400 wireless lock on a PIM400-485, Verkada AC12 or AC42)",
+      "typical": "lib-c2",
+      "source": "none: no Schneider counterpart in the four jobs",
+      "schneider": null,
+      "plotSvg": "lib-c2-wireless-lock-pim-plot.svg",
+      "plotPng": "lib-c2-wireless-lock-pim-plot.png",
+      "changed": "EDC library typical: the AD-400 carries its reader, REX switch and door position switch and runs on four AA batteries, so no wire goes to the door. The PIM400-485 is the only wired part, one L6 from the controller's reader block, a composite of a 22/2 shielded twisted pair and an 18/2 in one jacket (no part number): White A to TDA-, Green B to RDB+, Red + and Black - to POWER (Verkada's AD Series Wireless Lock Setup page). The PIM shows in the wiring only; its mounting, range and jumper rules are notes. Words (2026-10-03): Plot's own notes say what happens in active voice (\"people can always leave from the inside\", \"the inside lever always lets people out\"), not \"free egress is kept\".",
+      "justified": [
+        "No Schneider counterpart: SE-011's C1 is an ASSA lock with no drawing; Schlage and Verkada sources in wireless-lock-vape.md."
+      ]
+    },
+    {
+      "region": "lib-m5-vape-sensor",
+      "title": "Miscellaneous Type M5 (Verkada SV23 vape and air quality sensor, grid and hard lid)",
+      "typical": "lib-m5",
+      "source": "none: no Schneider counterpart in the four jobs",
+      "schneider": null,
+      "plotSvg": "lib-m5-vape-sensor-plot.svg",
+      "plotPng": "lib-m5-vape-sensor-plot.png",
+      "changed": "Generated in W1's way (slab, J-hooked CAT6, outlet in a 4\" box above the ceiling, patch cord down). Grid: the mount plate screwed through the tile with the three M4 x 50 mm machine screws, wing nuts and washers from the box. Hard lid: the plate on a single-gang mud ring over the box. A1 home run, N1's wiring. Verkada's 8 to 9 ft ceiling limit as a callout and a note.",
+      "justified": [
+        "No vape sensor in the four Schneider sets; the install steps are Verkada's SV21/SV23/SV25 install guide."
+      ]
+    },
+    {
+      "region": "lib-n4-dome-wall-arm",
+      "title": "Camera Type N4 (Verkada dome on a wall arm) beside Rock Center P3",
+      "typical": "lib-n4",
+      "source": "SE-011 Rev2 (Rock Center), page 97",
+      "schneider": "lib-n4-dome-wall-arm-schneider.png",
+      "plotSvg": "lib-n4-dome-wall-arm-plot.svg",
+      "plotPng": "lib-n4-dome-wall-arm-plot.png",
+      "changed": "Mounts drawn from Verkada's A&E mechanical drawings (pendant cap, corner mount; docs/ui/build-v4/VERKADA-AE.md). EDC library typical: the Schneider page with only the devices swapped, the mounts joined part to part at the maker's sizes: ACC-MNT-ARM-1 on the stone wall's face, ACC-MNT-PEND-1 on its 1.5 in NPT end, the CD63-E on the cap (Verkada accessories catalog p.6, p.16).",
+      "justified": []
+    },
+    {
+      "region": "lib-n5-dome-corner",
+      "title": "Camera Type N5 (Verkada dome on a corner mount) beside Rock Center P3",
+      "typical": "lib-n5",
+      "source": "SE-011 Rev2 (Rock Center), page 97",
+      "schneider": "lib-n5-dome-corner-schneider.png",
+      "plotSvg": "lib-n5-dome-corner-plot.svg",
+      "plotPng": "lib-n5-dome-corner-plot.png",
+      "changed": "Mounts drawn from Verkada's A&E mechanical drawings (pendant cap, corner mount; docs/ui/build-v4/VERKADA-AE.md). EDC library typical: the Schneider page with only the devices swapped, the mounts joined part to part at the maker's sizes: ACC-MNT-CORNER-1, then ACC-MNT-ARM-1 on its face plate, ACC-MNT-PEND-1 and the CD63-E (catalog p.6, p.14, p.16). The corner mount takes a fifth key line and bubble.",
+      "justified": []
+    },
+    {
+      "region": "lib-n6-dome-pole",
+      "title": "Camera Type N6 (Verkada dome on a pole) beside Columbia O2",
+      "typical": "lib-n6",
+      "source": "Columbia Site O Rev4, page 68",
+      "schneider": "lib-n6-dome-pole-schneider.png",
+      "plotSvg": "lib-n6-dome-pole-plot.svg",
+      "plotPng": "lib-n6-dome-pole-plot.png",
+      "changed": "Mounts drawn from Verkada's A&E mechanical drawings (pendant cap, corner mount; docs/ui/build-v4/VERKADA-AE.md). EDC library typical: the Schneider page with only the devices swapped, the mounts joined part to part at the maker's sizes: ACC-MNT-POLE-1 at the pole's face, ACC-MNT-ARM-1, ACC-MNT-PEND-1 and the CD63-E; O2's arm underside and pendant canopy lines go with his parts.",
+      "justified": []
+    },
+    {
+      "region": "lib-r2-dual-wall-arm",
+      "title": "Camera Type R2 (Verkada dual-sensor on a wall arm) beside Rock Center P3",
+      "typical": "lib-r2",
+      "source": "SE-011 Rev2 (Rock Center), page 97",
+      "schneider": "lib-r2-dual-wall-arm-schneider.png",
+      "plotSvg": "lib-r2-dual-wall-arm-plot.svg",
+      "plotPng": "lib-r2-dual-wall-arm-plot.png",
+      "changed": "EDC library typical: the Schneider page with only the devices swapped, the mounts joined part to part at the maker's sizes: ACC-MNT-ARM-1, the two-camera pendant cap ACC-MNT-YPEND-1 (catalog p.23; PEND-1 fits domes only) and the CY53-E.",
+      "justified": []
+    },
+    {
+      "region": "lib-r3-multi-pole",
+      "title": "Camera Type R3 (i-PRO multi-sensor on a pole) beside Columbia O2",
+      "typical": "lib-r3",
+      "source": "Columbia Site O Rev4, page 68",
+      "schneider": "lib-r3-multi-pole-schneider.png",
+      "plotSvg": "lib-r3-multi-pole-plot.svg",
+      "plotPng": "lib-r3-multi-pole-plot.png",
+      "changed": "EDC library typical: the Schneider page with only the devices swapped, the mounts joined part to part at the maker's sizes: WV-QPL500-W, WV-QWL500-W and the WV-S8544L on its own attachment plate (WV-QWL500-W instructions, step 5), no pendant kit.",
+      "justified": []
+    },
+    {
+      "region": "lib-m6-intrusion",
+      "title": "Miscellaneous Type M6 (Honeywell VISTA-21iP intrusion alarm: keypad, door contact, motion, glass break, siren)",
+      "typical": "lib-m6",
+      "source": "none: no Schneider counterpart in the four jobs",
+      "schneider": null,
+      "plotSvg": "lib-m6-intrusion-plot.svg",
+      "plotPng": "lib-m6-intrusion-plot.png",
+      "changed": "EDC library typical drawn from Honeywell's sheets: the room wall and the panel backboard at 1/2\" = 1'-0\" with each part's stencil at its published size; the wiring from the VISTA-21iP's numbered screws (quick install guide 800-25360V1A p. 2) to each device. Zones 2, 3 and 5 close through a 2000 ohm resistor at the device (guide 800-25358V1A p. 8); the bell output through 820 ohms across the siren (p. 6). Keypad on D3, detectors on D4, door contact on L3, transformer and siren on E2, IP on A1. Words (2026-10-03): Plot's own notes say what happens in active voice (\"people can always leave from the inside\", \"the inside lever always lets people out\"), not \"free egress is kept\".",
+      "justified": [
+        "No Schneider counterpart: none of the four Schneider sets has a hardwired alarm panel; the Honeywell and Interlogix sources are in intrusion-cellular.md."
+      ]
+    },
+    {
+      "region": "lib-m7-cellular",
+      "title": "Miscellaneous Type M7 (WilsonPro Enterprise 1300 cellular booster, common mode, three domes)",
+      "typical": "lib-m7",
+      "source": "none: no Schneider counterpart in the four jobs",
+      "schneider": null,
+      "plotSvg": "lib-m7-cellular-plot.svg",
+      "plotPng": "lib-m7-cellular-plot.png",
+      "changed": "EDC library typical: a building section at 1/4\" = 1'-0\" (donor on a roof mast, surge protector at the point of entry, amplifier on the IDF backboard, tap and splitter above the ceiling, three domes) and the RF wiring port to port on J2 (1/2\" 50 ohm), the surge protector's ground on #10 AWG to the telecom ground bar (Wilson guide GDE000151 p. 5). 2026-10-03: the amplifier's AC adapter goes \"To 120 VAC UPS Receptacle\", its voltage on the legend row.",
+      "justified": [
+        "No Schneider counterpart: no cellular booster in the four Schneider sets; Wilson sources in intrusion-cellular.md."
+      ]
+    },
+    {
+      "region": "lib-x1-lens",
+      "title": "LENS Type X1 (IP lockdown button (CyberData 011049 under an STI cover), CAT6 on its own PoE port)",
+      "typical": "lib-x1",
+      "source": "none: no Schneider counterpart in the four jobs",
+      "schneider": null,
+      "plotSvg": "lib-x1-lens-plot.svg",
+      "plotPng": "lib-x1-lens-plot.png",
+      "changed": "EDC library typical built from lens-design.md section 7 (T1): the wall or backboard view, the key list, operation and notes, and the wiring terminal to terminal with the makers' printed terminal names. Field cables land on the cabinet's terminal strip; short \"In Cabinet\" wires carry each conductor to its board.",
+      "justified": [
+        "No Schneider counterpart: no LENS in the four Schneider sets. Sources: docs/reference/lens-design.md and lens-demo-wall.md (EDC's demo wall)."
+      ]
+    },
+    {
+      "region": "lib-x2-lens",
+      "title": "LENS Type X2 (Wired STI Stopper on an IP-1522LR input, wetted from Vout; LED on strobe circuit A)",
+      "typical": "lib-x2",
+      "source": "none: no Schneider counterpart in the four jobs",
+      "schneider": null,
+      "plotSvg": "lib-x2-lens-plot.svg",
+      "plotPng": "lib-x2-lens-plot.png",
+      "changed": "EDC library typical built from lens-design.md section 7 (T2): the wall or backboard view, the key list, operation and notes, and the wiring terminal to terminal with the makers' printed terminal names. Field cables land on the cabinet's terminal strip; short \"In Cabinet\" wires carry each conductor to its board.",
+      "justified": [
+        "No Schneider counterpart: no LENS in the four Schneider sets. Sources: docs/reference/lens-design.md and lens-demo-wall.md (EDC's demo wall)."
+      ]
+    },
+    {
+      "region": "lib-x3-lens",
+      "title": "LENS Type X3 (2-button box (Strobes On, Reset) on the \"Reset and Strobes\" IP-1522LR)",
+      "typical": "lib-x3",
+      "source": "none: no Schneider counterpart in the four jobs",
+      "schneider": null,
+      "plotSvg": "lib-x3-lens-plot.svg",
+      "plotPng": "lib-x3-lens-plot.png",
+      "changed": "EDC library typical built from lens-design.md section 7 (T3): the wall or backboard view, the key list, operation and notes, and the wiring terminal to terminal with the makers' printed terminal names. Field cables land on the cabinet's terminal strip; short \"In Cabinet\" wires carry each conductor to its board.",
+      "justified": [
+        "No Schneider counterpart: no LENS in the four Schneider sets. Sources: docs/reference/lens-design.md and lens-demo-wall.md (EDC's demo wall)."
+      ]
+    },
+    {
+      "region": "lib-x4-lens",
+      "title": "LENS Type X4 (4-button box (Evacuate, Shelter, Strobes On, Reset) on two IP-1522LRs)",
+      "typical": "lib-x4",
+      "source": "none: no Schneider counterpart in the four jobs",
+      "schneider": null,
+      "plotSvg": "lib-x4-lens-plot.svg",
+      "plotPng": "lib-x4-lens-plot.png",
+      "changed": "EDC library typical built from lens-design.md section 7 (T4): the wall or backboard view, the key list, operation and notes, and the wiring terminal to terminal with the makers' printed terminal names. Field cables land on the cabinet's terminal strip; short \"In Cabinet\" wires carry each conductor to its board.",
+      "justified": [
+        "No Schneider counterpart: no LENS in the four Schneider sets. Sources: docs/reference/lens-design.md and lens-demo-wall.md (EDC's demo wall)."
+      ]
+    },
+    {
+      "region": "lib-x5-lens",
+      "title": "LENS Type X5 (Interior strobe (Tomar RECT-37, blue) on a head-end relay and D-1384 fuse)",
+      "typical": "lib-x5",
+      "source": "none: no Schneider counterpart in the four jobs",
+      "schneider": null,
+      "plotSvg": "lib-x5-lens-plot.svg",
+      "plotPng": "lib-x5-lens-plot.png",
+      "changed": "EDC library typical built from lens-design.md section 7 (T5): the wall or backboard view, the key list, operation and notes, and the wiring terminal to terminal with the makers' printed terminal names. Field cables land on the cabinet's terminal strip; short \"In Cabinet\" wires carry each conductor to its board.",
+      "justified": [
+        "No Schneider counterpart: no LENS in the four Schneider sets. Sources: docs/reference/lens-design.md and lens-demo-wall.md (EDC's demo wall)."
+      ]
+    },
+    {
+      "region": "lib-x6-lens",
+      "title": "LENS Type X6 (Exterior strobe on the LENS expansion's ACM8, triggered from the head end)",
+      "typical": "lib-x6",
+      "source": "none: no Schneider counterpart in the four jobs",
+      "schneider": null,
+      "plotSvg": "lib-x6-lens-plot.svg",
+      "plotPng": "lib-x6-lens-plot.png",
+      "changed": "EDC library typical built from lens-design.md section 7 (T6): the wall or backboard view, the key list, operation and notes, and the wiring terminal to terminal with the makers' printed terminal names. Field cables land on the cabinet's terminal strip; short \"In Cabinet\" wires carry each conductor to its board.",
+      "justified": [
+        "No Schneider counterpart: no LENS in the four Schneider sets. Sources: docs/reference/lens-design.md and lens-demo-wall.md (EDC's demo wall)."
+      ]
+    },
+    {
+      "region": "lib-x7-lens",
+      "title": "LENS Type X7 (Backup police dialer (Viking K-202-DVA) on the \"AC Power and Battery\" relay 2)",
+      "typical": "lib-x7",
+      "source": "none: no Schneider counterpart in the four jobs",
+      "schneider": null,
+      "plotSvg": "lib-x7-lens-plot.svg",
+      "plotPng": "lib-x7-lens-plot.png",
+      "changed": "Head-end view redrawn 2026-10-02: the LENS IP cabinet from the front, door removed, with every board as EDC's demo wall has it (supply, fuse block, Fusion server, two I/O modules, dialer, battery); this detail's parts bold, the rest thin. EDC library typical built from lens-design.md section 7 (T7): the wall or backboard view, the key list, operation and notes, and the wiring terminal to terminal with the makers' printed terminal names. Field cables land on the cabinet's terminal strip; short \"In Cabinet\" wires carry each conductor to its board. The LENS IP cabinet is drawn from the front, door off, with its boards (lens-demo-wall.md 1.3); this detail's parts bold. The 12 VDC barrel cord now runs down onto the fuse block's V4+ terminal (audit 2, 2026-10-02).",
+      "justified": [
+        "No Schneider counterpart: no LENS in the four Schneider sets. Sources: docs/reference/lens-design.md and lens-demo-wall.md (EDC's demo wall)."
+      ]
+    },
+    {
+      "region": "lib-x8-lens",
+      "title": "LENS Type X8 (ATS EverAlert Integrator on relay 1, 18/2 at 15 ft or less)",
+      "typical": "lib-x8",
+      "source": "none: no Schneider counterpart in the four jobs",
+      "schneider": null,
+      "plotSvg": "lib-x8-lens-plot.svg",
+      "plotPng": "lib-x8-lens-plot.png",
+      "changed": "Head-end view redrawn 2026-10-02: the LENS IP cabinet from the front with its boards, this detail's I/O module bold, and the EverAlert Integrator beside the cabinet. EDC library typical built from lens-design.md section 7 (T8): the wall or backboard view, the key list, operation and notes, and the wiring terminal to terminal with the makers' printed terminal names. Field cables land on the cabinet's terminal strip; short \"In Cabinet\" wires carry each conductor to its board. The LENS IP cabinet is drawn from the front, door off, with its boards (lens-demo-wall.md 1.3); this detail's parts bold.",
+      "justified": [
+        "No Schneider counterpart: no LENS in the four Schneider sets. Sources: docs/reference/lens-design.md and lens-demo-wall.md (EDC's demo wall)."
+      ]
+    },
+    {
+      "region": "lib-x9-lens",
+      "title": "LENS Type X9 (Power supervision: AL400ULXB2 AC fail and battery fail into the I/O module)",
+      "typical": "lib-x9",
+      "source": "none: no Schneider counterpart in the four jobs",
+      "schneider": null,
+      "plotSvg": "lib-x9-lens-plot.svg",
+      "plotPng": "lib-x9-lens-plot.png",
+      "changed": "Head-end view redrawn 2026-10-02: the LENS IP cabinet from the front with its boards, the AL400ULXB2 and the I/O module it supervises bold. EDC library typical built from lens-design.md section 7 (T9): the wall or backboard view, the key list, operation and notes, and the wiring terminal to terminal with the makers' printed terminal names. Field cables land on the cabinet's terminal strip; short \"In Cabinet\" wires carry each conductor to its board. The LENS IP cabinet is drawn from the front, door off, with its boards (lens-demo-wall.md 1.3); this detail's parts bold.",
+      "justified": [
+        "No Schneider counterpart: no LENS in the four Schneider sets. Sources: docs/reference/lens-design.md and lens-demo-wall.md (EDC's demo wall)."
+      ]
+    },
+    {
+      "region": "lib-x10-lens",
+      "title": "LENS Type X10 (Wired Stopper on the LENS-2 66 block, pairs 26 and 27)",
+      "typical": "lib-x10",
+      "source": "none: no Schneider counterpart in the four jobs",
+      "schneider": null,
+      "plotSvg": "lib-x10-lens-plot.svg",
+      "plotPng": "lib-x10-lens-plot.png",
+      "changed": "EDC library typical built from lens-design.md section 7 (T10): the wall or backboard view, the key list, operation and notes, and the wiring terminal to terminal with the makers' printed terminal names. Field cables land on the cabinet's terminal strip; short \"In Cabinet\" wires carry each conductor to its board. The LENS-2 cabinet is drawn from the front, door off, with its boards as EDC's demo wall has them (lens-demo-wall.md 1.1 and 4.3): AL1012ULXB, 66 block, DNA-510, K-202-DVA, LENS-2 Rev 3 with TDR1 and TDR2, fuse block; this detail's part bold.",
+      "justified": [
+        "No Schneider counterpart: no LENS in the four Schneider sets. Sources: docs/reference/lens-design.md and lens-demo-wall.md (EDC's demo wall)."
+      ]
+    },
+    {
+      "region": "lib-x11-lens",
+      "title": "LENS Type X11 (Strobe on the LENS-2 66 block, circuit A pair 37)",
+      "typical": "lib-x11",
+      "source": "none: no Schneider counterpart in the four jobs",
+      "schneider": null,
+      "plotSvg": "lib-x11-lens-plot.svg",
+      "plotPng": "lib-x11-lens-plot.png",
+      "changed": "EDC library typical built from lens-design.md section 7 (T11): the wall or backboard view, the key list, operation and notes, and the wiring terminal to terminal with the makers' printed terminal names. Field cables land on the cabinet's terminal strip; short \"In Cabinet\" wires carry each conductor to its board. The LENS-2 cabinet is drawn from the front, door off, with its boards as EDC's demo wall has them (lens-demo-wall.md 1.1 and 4.3): AL1012ULXB, 66 block, DNA-510, K-202-DVA, LENS-2 Rev 3 with TDR1 and TDR2, fuse block; this detail's part bold.",
+      "justified": [
+        "No Schneider counterpart: no LENS in the four Schneider sets. Sources: docs/reference/lens-design.md and lens-demo-wall.md (EDC's demo wall)."
+      ]
+    },
+    {
+      "region": "lib-x12-lens",
+      "title": "LENS Type X12 (PA tie-in: Viking DNA-510 audio and page relay into the paging head end)",
+      "typical": "lib-x12",
+      "source": "none: no Schneider counterpart in the four jobs",
+      "schneider": null,
+      "plotSvg": "lib-x12-lens-plot.svg",
+      "plotPng": "lib-x12-lens-plot.png",
+      "changed": "EDC library typical built from lens-design.md section 7 (T12): the wall or backboard view, the key list, operation and notes, and the wiring terminal to terminal with the makers' printed terminal names. Field cables land on the cabinet's terminal strip; short \"In Cabinet\" wires carry each conductor to its board. The LENS-2 cabinet is drawn from the front, door off, with its boards as EDC's demo wall has them (lens-demo-wall.md 1.1 and 4.3): AL1012ULXB, 66 block, DNA-510, K-202-DVA, LENS-2 Rev 3 with TDR1 and TDR2, fuse block; this detail's part bold.",
+      "justified": [
+        "No Schneider counterpart: no LENS in the four Schneider sets. Sources: docs/reference/lens-design.md and lens-demo-wall.md (EDC's demo wall)."
+      ]
+    },
+    {
+      "region": "lib-z1-clock",
+      "title": "Clock Type Z1 (Sapling SMA 3000 master clock on the MDF backboard, CAT6 and a UPS outlet)",
+      "typical": "lib-z1",
+      "source": "none: no Schneider counterpart in the four jobs",
+      "schneider": null,
+      "plotSvg": "lib-z1-clock-plot.svg",
+      "plotPng": "lib-z1-clock-plot.png",
+      "changed": "EDC library typical built from clock-design.md 2 to 4: Sapling's sizes, Plot's heights (classroom 8'-0\", gym 10'-0\" with a guard, pole clock bottom 7'-0\"), the key list and notes; wiring where the clock has any.",
+      "justified": [
+        "No Schneider counterpart: no clock system in the four Schneider sets. Sources in docs/reference/clock-design.md."
+      ]
+    },
+    {
+      "region": "lib-z2-clock",
+      "title": "Clock Type Z2 (Classroom wireless clock, 16 in, 8'-0\" to center)",
+      "typical": "lib-z2",
+      "source": "none: no Schneider counterpart in the four jobs",
+      "schneider": null,
+      "plotSvg": "lib-z2-clock-plot.svg",
+      "plotPng": "lib-z2-clock-plot.png",
+      "changed": "EDC library typical built from clock-design.md 2 to 4: Sapling's sizes, Plot's heights (classroom 8'-0\", gym 10'-0\" with a guard, pole clock bottom 7'-0\"), the key list and notes; wiring where the clock has any.",
+      "justified": [
+        "No Schneider counterpart: no clock system in the four Schneider sets. Sources in docs/reference/clock-design.md."
+      ]
+    },
+    {
+      "region": "lib-z3-clock",
+      "title": "Clock Type Z3 (Gym clock at 10'-0\" with the SAG-1200 wire guard)",
+      "typical": "lib-z3",
+      "source": "none: no Schneider counterpart in the four jobs",
+      "schneider": null,
+      "plotSvg": "lib-z3-clock-plot.svg",
+      "plotPng": "lib-z3-clock-plot.png",
+      "changed": "Gym wall section redrawn 2026-10-02: the SAG-1200 wire guard drawn over the clock from the side (22.4 x 19.4 x 4.8 in, Sapling), keyed 2. EDC library typical built from clock-design.md 2 to 4: Sapling's sizes, Plot's heights (classroom 8'-0\", gym 10'-0\" with a guard, pole clock bottom 7'-0\"), the key list and notes; wiring where the clock has any.",
+      "justified": [
+        "No Schneider counterpart: no clock system in the four Schneider sets. Sources in docs/reference/clock-design.md."
+      ]
+    },
+    {
+      "region": "lib-z4-clock",
+      "title": "Clock Type Z4 (Two-sided corridor clock, lowest edge 7'-0\" (ADA))",
+      "typical": "lib-z4",
+      "source": "none: no Schneider counterpart in the four jobs",
+      "schneider": null,
+      "plotSvg": "lib-z4-clock-plot.svg",
+      "plotPng": "lib-z4-clock-plot.png",
+      "changed": "Key list 2026-10-03: the two clocks in the SAH-1BD-12R-0 housing are named battery clocks (Sapling SAL), their voltage on the legend row. EDC library typical built from clock-design.md 2 to 4: Sapling's sizes, Plot's heights (classroom 8'-0\", gym 10'-0\" with a guard, pole clock bottom 7'-0\"), the key list and notes; wiring where the clock has any.",
+      "justified": [
+        "No Schneider counterpart: no clock system in the four Schneider sets. Sources in docs/reference/clock-design.md."
+      ]
+    },
+    {
+      "region": "lib-z5-clock",
+      "title": "Clock Type Z5 (IP clock on one CAT6 drop, PoE Class 1)",
+      "typical": "lib-z5",
+      "source": "none: no Schneider counterpart in the four jobs",
+      "schneider": null,
+      "plotSvg": "lib-z5-clock-plot.svg",
+      "plotPng": "lib-z5-clock-plot.png",
+      "changed": "EDC library typical built from clock-design.md 2 to 4: Sapling's sizes, Plot's heights (classroom 8'-0\", gym 10'-0\" with a guard, pole clock bottom 7'-0\"), the key list and notes; wiring where the clock has any.",
+      "justified": [
+        "No Schneider counterpart: no clock system in the four Schneider sets. Sources in docs/reference/clock-design.md."
+      ]
+    },
+    {
+      "region": "lib-z6-clock",
+      "title": "Clock Type Z6 (Wireless repeater on its 120 VAC outlet)",
+      "typical": "lib-z6",
+      "source": "none: no Schneider counterpart in the four jobs",
+      "schneider": null,
+      "plotSvg": "lib-z6-clock-plot.svg",
+      "plotPng": "lib-z6-clock-plot.png",
+      "changed": "EDC library typical built from clock-design.md 2 to 4: Sapling's sizes, Plot's heights (classroom 8'-0\", gym 10'-0\" with a guard, pole clock bottom 7'-0\"), the key list and notes; wiring where the clock has any.",
+      "justified": [
+        "No Schneider counterpart: no clock system in the four Schneider sets. Sources in docs/reference/clock-design.md."
+      ]
+    },
+    {
+      "region": "lib-z7-clock",
+      "title": "Clock Type Z7 (2-wire run from the converter box, clocks daisy-chained)",
+      "typical": "lib-z7",
+      "source": "none: no Schneider counterpart in the four jobs",
+      "schneider": null,
+      "plotSvg": "lib-z7-clock-plot.svg",
+      "plotPng": "lib-z7-clock-plot.png",
+      "changed": "EDC library typical built from clock-design.md 2 to 4: Sapling's sizes, Plot's heights (classroom 8'-0\", gym 10'-0\" with a guard, pole clock bottom 7'-0\"), the key list and notes; wiring where the clock has any.",
+      "justified": [
+        "No Schneider counterpart: no clock system in the four Schneider sets. Sources in docs/reference/clock-design.md."
+      ]
+    },
+    {
+      "region": "lib-z8-clock",
+      "title": "Clock Type Z8 (Bell tie-in: master relay zone 1 to a PCM2000's EM/SC on 18/2)",
+      "typical": "lib-z8",
+      "source": "none: no Schneider counterpart in the four jobs",
+      "schneider": null,
+      "plotSvg": "lib-z8-clock-plot.svg",
+      "plotPng": "lib-z8-clock-plot.png",
+      "changed": "EDC library typical built from clock-design.md 2 to 4: Sapling's sizes, Plot's heights (classroom 8'-0\", gym 10'-0\" with a guard, pole clock bottom 7'-0\"), the key list and notes; wiring where the clock has any. Words (2026-10-03): Plot's own notes say what happens in active voice (\"people can always leave from the inside\", \"the inside lever always lets people out\"), not \"free egress is kept\".",
+      "justified": [
+        "No Schneider counterpart: no clock system in the four Schneider sets. Sources in docs/reference/clock-design.md."
+      ]
+    },
+    {
+      "region": "lib-v11-paging",
+      "title": "Paging Type V11 (Nyquist amplifier channel driving one existing 70 V zone)",
+      "typical": "lib-v11",
+      "source": "none: no Schneider counterpart in the four jobs",
+      "schneider": null,
+      "plotSvg": "lib-v11-paging-plot.svg",
+      "plotPng": "lib-v11-paging-plot.png",
+      "changed": "EDC library typical built from paging-design.md 5e and paging-demo-wall.md: the view, the key list, operation and notes, and the wiring terminal to terminal with Bogen's, Algo's and Viking's printed terminal names. Terminal order is chosen so no two lines cross.",
+      "justified": [
+        "No Schneider or Bogen connectivity page for this exact hookup; sources in docs/reference/paging-design.md and paging-demo-wall.md."
+      ]
+    },
+    {
+      "region": "lib-v12-paging",
+      "title": "Paging Type V12 (Algo 8301 into a PCM2000's page port (contact start))",
+      "typical": "lib-v12",
+      "source": "none: no Schneider counterpart in the four jobs",
+      "schneider": null,
+      "plotSvg": "lib-v12-paging-plot.svg",
+      "plotPng": "lib-v12-paging-plot.png",
+      "changed": "EDC library typical built from paging-design.md 5e and paging-demo-wall.md: the view, the key list, operation and notes, and the wiring terminal to terminal with Bogen's, Algo's and Viking's printed terminal names. Terminal order is chosen so no two lines cross.",
+      "justified": [
+        "No Schneider or Bogen connectivity page for this exact hookup; sources in docs/reference/paging-design.md and paging-demo-wall.md."
+      ]
+    },
+    {
+      "region": "lib-v13-paging",
+      "title": "Paging Type V13 (Algo 8373 switching one TPU into three zones)",
+      "typical": "lib-v13",
+      "source": "none: no Schneider counterpart in the four jobs",
+      "schneider": null,
+      "plotSvg": "lib-v13-paging-plot.svg",
+      "plotPng": "lib-v13-paging-plot.png",
+      "changed": "EDC library typical built from paging-design.md 5e and paging-demo-wall.md: the view, the key list, operation and notes, and the wiring terminal to terminal with Bogen's, Algo's and Viking's printed terminal names. Terminal order is chosen so no two lines cross.",
+      "justified": [
+        "No Schneider or Bogen connectivity page for this exact hookup; sources in docs/reference/paging-design.md and paging-demo-wall.md."
+      ]
+    },
+    {
+      "region": "lib-v14-paging",
+      "title": "Paging Type V14 (Classroom station on an NQ-E7030: 25 V speaker and call switch on U5)",
+      "typical": "lib-v14",
+      "source": "none: no Schneider counterpart in the four jobs",
+      "schneider": null,
+      "plotSvg": "lib-v14-paging-plot.svg",
+      "plotPng": "lib-v14-paging-plot.png",
+      "changed": "EDC library typical built from paging-design.md 5e and paging-demo-wall.md: the view, the key list, operation and notes, and the wiring terminal to terminal with Bogen's, Algo's and Viking's printed terminal names. Terminal order is chosen so no two lines cross.",
+      "justified": [
+        "No Schneider or Bogen connectivity page for this exact hookup; sources in docs/reference/paging-design.md and paging-demo-wall.md."
+      ]
+    },
+    {
+      "region": "lib-v15-paging",
+      "title": "Paging Type V15 (LENS relay into an NQ-E7010 input: emergency all-call routine)",
+      "typical": "lib-v15",
+      "source": "none: no Schneider counterpart in the four jobs",
+      "schneider": null,
+      "plotSvg": "lib-v15-paging-plot.svg",
+      "plotPng": "lib-v15-paging-plot.png",
+      "changed": "EDC library typical built from paging-design.md 5e and paging-demo-wall.md: the view, the key list, operation and notes, and the wiring terminal to terminal with Bogen's, Algo's and Viking's printed terminal names. Terminal order is chosen so no two lines cross.",
+      "justified": [
+        "No Schneider or Bogen connectivity page for this exact hookup; sources in docs/reference/paging-design.md and paging-demo-wall.md."
+      ]
+    },
+    {
+      "region": "lib-v16-paging",
+      "title": "Paging Type V16 (LENS-2's DNA-510 into the PCM2000 OVERRIDE and EM/SC)",
+      "typical": "lib-v16",
+      "source": "none: no Schneider counterpart in the four jobs",
+      "schneider": null,
+      "plotSvg": "lib-v16-paging-plot.svg",
+      "plotPng": "lib-v16-paging-plot.png",
+      "changed": "EDC library typical built from paging-design.md 5e and paging-demo-wall.md: the view, the key list, operation and notes, and the wiring terminal to terminal with Bogen's, Algo's and Viking's printed terminal names. Terminal order is chosen so no two lines cross.",
+      "justified": [
+        "No Schneider or Bogen connectivity page for this exact hookup; sources in docs/reference/paging-design.md and paging-demo-wall.md."
+      ]
+    },
+    {
+      "region": "lib-v17-paging",
+      "title": "Paging Type V17 (Nyquist C4000 head end in a 10U wall cabinet (EDC's default))",
+      "typical": "lib-v17",
+      "source": "none: no Schneider counterpart in the four jobs",
+      "schneider": null,
+      "plotSvg": "lib-v17-paging-plot.svg",
+      "plotPng": "lib-v17-paging-plot.png",
+      "changed": "Cabinet view redrawn 2026-10-02: the 10U wall cabinet from the front, door removed, rack space by rack space (switch, controller and preamp, I/O and ATA, vent, amplifier, room for a second), the UPS on its wall shelf under it. EDC library typical built from paging-design.md 5e and paging-demo-wall.md: the view, the key list, operation and notes, and the wiring terminal to terminal with Bogen's, Algo's and Viking's printed terminal names. Terminal order is chosen so no two lines cross.",
+      "justified": [
+        "No Schneider or Bogen connectivity page for this exact hookup; sources in docs/reference/paging-design.md and paging-demo-wall.md."
+      ]
+    },
+    {
+      "region": "lib-c1-wireless-lock",
+      "title": "Door Type C1 (Schlage AD-400 wireless lock on its gateway, Type M4)",
+      "typical": "lib-c1",
+      "source": "none: no Schneider counterpart in the four jobs",
+      "schneider": null,
+      "plotSvg": "lib-c1-wireless-lock-plot.svg",
+      "plotPng": "lib-c1-wireless-lock-plot.png",
+      "changed": "Was a form with no drawing. Now the AD-400 at the door with its DPS option, as C2 draws it, with no PIM and no cable: the lock runs on four AA batteries (6 VDC) and talks to its gateway (M4) by 900 MHz radio. Notes give the 200 ft, same-floor rule. Words (2026-10-03): Plot's own notes say what happens in active voice (\"people can always leave from the inside\", \"the inside lever always lets people out\"), not \"free egress is kept\".",
+      "justified": [
+        "No Schneider counterpart; makers' sources in docs/ui/build-v4/TYPICALS-GAPS.md."
+      ]
+    },
+    {
+      "region": "lib-m4-wireless-lock-gateway",
+      "title": "Miscellaneous Type M4 (Schlage PIM400-485 wireless lock gateway)",
+      "typical": "lib-m4",
+      "source": "none: no Schneider counterpart in the four jobs",
+      "schneider": null,
+      "plotSvg": "lib-m4-wireless-lock-gateway-plot.svg",
+      "plotPng": "lib-m4-wireless-lock-gateway-plot.png",
+      "changed": "Was a form with no drawing (\"Zigbee Gateway\"). Now the PIM400-485 on the wall at 7'-0\" to center, drawn to its 6.3 x 3.2 x 2.2 in, with C2's L6 to the panel's reader port (White A to TDA-, Green B to RDB+, Red + and Black - to POWER).",
+      "justified": [
+        "No Schneider counterpart; makers' sources in docs/ui/build-v4/TYPICALS-GAPS.md."
+      ]
+    },
+    {
+      "region": "lib-m8-ptp-radio",
+      "title": "Miscellaneous Type M8 (point-to-point radio, no product named)",
+      "typical": "lib-m8",
+      "source": "none: no Schneider counterpart in the four jobs",
+      "schneider": null,
+      "plotSvg": "lib-m8-ptp-radio-plot.svg",
+      "plotPng": "lib-m8-ptp-radio-plot.png",
+      "changed": "Was a form with no drawing. Now M7's building section: a generic panel radio on a roof mast, a grounded Ubiquiti ETH-SP-G2 surge protector, outdoor CAT6 (A7) to a PoE injector on the IDF backboard. The radio, its injector and its beam are left for the maker's. Words (2026-10-03): Plot's own notes say what happens in active voice (\"people can always leave from the inside\", \"the inside lever always lets people out\"), not \"free egress is kept\".",
+      "justified": [
+        "No Schneider counterpart; makers' sources in docs/ui/build-v4/TYPICALS-GAPS.md."
+      ]
+    },
+    {
+      "region": "lib-m9-af60-lr",
+      "title": "Miscellaneous Type M9 (Ubiquiti airFiber 60 LR)",
+      "typical": "lib-m9",
+      "source": "none: no Schneider counterpart in the four jobs",
+      "schneider": null,
+      "plotSvg": "lib-m9-af60-lr-plot.svg",
+      "plotPng": "lib-m9-af60-lr-plot.png",
+      "changed": "Was a form with no drawing. Now the AF60-LR drawn to Ø16.3 x 14.2 in on a roof mast, an ETH-SP-G2 surge protector grounded to the telecom ground bar, outdoor CAT6 (A7) to the 48 VDC PoE adapter from its box on the IDF backboard (passive PoE, 18 W).",
+      "justified": [
+        "No Schneider counterpart; makers' sources in docs/ui/build-v4/TYPICALS-GAPS.md."
+      ]
+    },
+    {
+      "region": "lib-v18-nyquist-amplifier",
+      "title": "Paging Type V18 (Bogen NQ-A4060-G2 amplifier on its own, 10U wall cabinet)",
+      "typical": "lib-v18",
+      "source": "none: no Schneider counterpart in the four jobs",
+      "schneider": null,
+      "plotSvg": "lib-v18-nyquist-amplifier-plot.svg",
+      "plotPng": "lib-v18-nyquist-amplifier-plot.png",
+      "changed": "New, for the AMP Block, which had no Typical. V17's amplifier on its own in a 10U wall cabinet: CAT6 (A1) to the paging switch, CH 1 and CH 2 bridged on two existing 70 V zones (U1, Type V11), the line cord to a UPS.",
+      "justified": [
+        "No Schneider counterpart; makers' sources in docs/ui/build-v4/TYPICALS-GAPS.md."
+      ]
+    }
+  ]
+}

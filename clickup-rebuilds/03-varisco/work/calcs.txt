@@ -1,0 +1,786 @@
+===== originals/calc-ac-gym-music.xlsm ['Labor Calculator', 'Parts Calculator', 'Bill of Materials', 'Parts List', 'Contract Pricing']
+-- Labor Calculator 40
+   Door Labor Configuration Type | Door Type 1  | Door Type 1 Labor Calculation | Door Type 2 | Door Type 2 Labor Calculation | Door Type 3 | Door Type 3 Labor Calculation | Door Type 4 
+*DPI ONLY* |  Door Type 4 Labor Calc
+   Number of Doors: | 1 | 1 | 2
+   Installation Type: | NEW | 1 | NEW | 1 | EXISTING | EXISTING
+   Reader Status:  | NEW | 1.25 | NEW | 1.25 | N/A | N/A
+   Reader Type: | MULLION | 0.25 | MULLION | 0.25 | N/A | N/A
+   Door Category: | EXTERIOR | 0.5 | INTERIOR | 0.25 | INTERIOR | 0.25 | INTERIOR | 0.25
+   Locking Mechanism: | RIM Surface Strike | 2 | Recessed Strike | 3 | N/A | N/A
+   Wiring Requirements: | REUSE WIRING | NEW WIRING | 2 | REUSE WIRING | REUSE WIRING
+   Distance to Control Panel: | Near <25FT | Normal <100FT | 0.5 | Near <25FT | Near <25FT
+   Wiring Environment: | Easy | Difficult | 1 | Easy | Easy
+   Additional Features- TRIM/ EXIT DEVICE/ CONDUIT: | NO | NO | NO | NO
+   Project Timeline: | Standard | Standard | Standard | Standard
+   Door Labor Estimate(Hours): | 5 | 5.75 | 10.75
+   Wiring Labor Estimate (Hours): | 3.5 | 3.5
+   EDC Field Tech/ Locksmith Man Hour Rate: | 300
+   EDC Wiring Man Hour Rate: | 180
+   Door Type Labor Total:  | 1500 | 1725 | 3225
+   Wiring Labor Total:  | 630 | 630 | 630
+   Headend Controller Trove Labor Calculation 
+   AC System Type: | NEW | 0.3
+   AC Software Vendor: | Verkada | RESET LABOR ONLY | MASTER RESET ONLY
+   Number AC Equipment Closets:
+   Number of 1501/1502, AC12, 2 Door Trove: | 2 | 2
+   Number of 1502w/ 1 sub, AC42, 4 Door Troves:
+   Number of 1502w/ up to 3 sub,  AC  8 Door Troves:
+   Number of 1502w/ up to 7 sub, AC62, 16 Door Troves:
+   Number of Wireless PIMS/ GWEs:
+   Number of I/O Boards:
+   Total Number of Wireless Doors:
+   How many Shielded Runs for GWE or Sub Boards:
+   How many Cat6 Runs for Controllers: | 2 | 3
+   Training Half Days (Required per Site) : | 6
+   Headend Labor Estimate (Man Hours): | 2.3
+   Headend Wiring Estimate (Hours): | 3
+   Access Control Field Tech Hourly Rate : | 250
+   Headend Install :  | 575
+   Headend, GWE/ PIM, MISC, Wiring Labor :  | 540
+   System Configuration Labor Total:  | 600
+   Project Management, Engineering, & Documentation :  | 80
+   Training : 
+-- Parts Calculator 62
+     | 6
+   RESET PARTS ONLY DOEN'T WORK | Deal Status | Registered |   | Total Price: | 10977 |  
+   Estimated Cost: | 2523.04
+   Gross Profit: | 8453.96
+   Customer Discount: | EDC Discount | Margin: | 0.7701521362849594
+   Margin less maint. | 0.7701521362849594
+   Price per Door: | 5488.5
+   Quantity | Part # | Description | Contract Price | Additional Discount | Fixed Price | Price | Ext. Price | EDC Cost | Ext. Cost | % Margin
+   Verkada | 2 | AC12-HW | Verkada AC12 1 Door Controller | 899 | 899 | 1798 | 467.48 | 934.96 | 0.48 |   | AC12-HW
+   2 | AD34-HW | Verkada AD34 Multi-format Card Reader | 349 | 349 | 698 | 181.48 | 362.96 | 0.48000000000000004 |   | AD34-HW
+   2 | LIC-AC-5Y-CAP | Verkada 5-Year Door License, Capacity Increase | 999 | 999 | 1998 | 519.48 | 1038.96 | 0.48 |   | LIC-AC-5Y-CAP
+   2 | ACC-POE-60WHS-NA | Verkada PoE++ (802.3bt-2018) Injector, GigE, High Surge Protection, North America | 179 | 179 | 358 | 93.08 | 186.16 | 0.48 |   | ACC-POE-60WHS-NA
+   #N/A |   |   |   |   |   |   |   |   |   | No Results
+   #N/A |   |   |   |   |   |   |   |   |   | No Results
+   #N/A |   |   |   |   |   |   |   |   |   | No Results
+   #N/A |   |   |   |   |   |   |   |   |   | No Results
+   #N/A |   |   |   |   |   |   |   |   |   | No Results
+   #N/A |   |   |   |   |   |   |   |   |   | No Results
+   #N/A |   |   |   |   |   |   |   |   |   | No Results
+   #N/A |   |   |   |   |   |   |   |   |   | No Results
+   #N/A |   |   |   |   |   |   |   |   |   | No Results
+   #N/A |   |   |   |   |   |   |   |   |   | No Results
+   #N/A |   |   |   |   |   |   |   |   |   | No Results
+   #N/A |   |   |   |   |   |   |   |   |   | No Results
+   #N/A |   |   |   |   |   |   |   |   |   | No Results
+   #N/A |   |   |   |   |   |   |   |   |   | No Results
+   #N/A |   |   |   |   |   |   |   |   |   | No Results
+   #N/A |   |   |   |   |   |   |   |   |   | No Results
+   #N/A |   |   |   |   |   |   |   |   |   | No Results
+   #N/A |   |   |   |   |   |   |   |   |   | No Results
+   #N/A |   |   |   |   |   |   |   |   |   | No Results
+   #N/A |   |   |   |   |   |   |   |   |   | No Results
+   #N/A |   |   |   |   |   |   |   |   |   | No Results
+   #N/A |   |   |   |   |   |   |   |   |   |   | No Results
+   Custom Parts |   |   |   |   |   |   |   |  
+     |   |   |   |   |   |   |  
+     |   |   |   |   |   |   |  
+     |   |   |   |   |   |   |  
+     |   |   |   |   |   |   |  
+   Additional Parts | LENSUPS1500a | Uninterruptible Power Supply (1500a) | 348 | 348 | 182.78 |  
+   LENSUPSshelf | Wall mount shelf for 1500a UPS | 50 | 50 | 29.99 |  
+     |   |   |   |   |   |   |  
+   EDC Conduit | Conduit  | 1500 | 1500 |   |   |  
+   Edc Misc Parts | Coduit and parts | 500 | 500 |   |   |  
+     |   |   |   |   |  
+   1 | HES 9600-630  | SS Surface Electric Strike Fire Rated | 280 | 280 | 280 |   |   |  
+   1 | HES 5000-12/24D -501-630 | Low Profile recessed Electric Stike | 195 | 195 | 195 |   |   |  
+     |   |   |   |   |   |   |  
+     |   |   |   |   |   |   |  
+     |   |   |   |   |   |   |  
+     |   |   |   |   |   |   |  
+     |   |   |   |   |   |   |  
+     |   |   |   |   |   |   |  
+   MUST ADD PARTS | MUST ADD PARTS |  
+   Maintenance | Annual Maintenance & Support | Software Licenses / Support (Manual Entry) |  
+   MUST ADD PARTS | MUST ADD PARTS
+   Labor | 1 | Prof Services - Door Labor | Door Hardware Install, Mounting & Termination | 3225 | 3225 | 1
+   1 | Prof Services - Wiring Labor | Door & Headend Wiring /Cabling | 1170 | 1170 | 1
+   1 | Prof Services - Headend Install | Controller / Trove Installation | 575 | 575 | 1
+   1 | Prof Services - System Configuration | System Configuration & Commissioning | 600 | 600 | 1
+   1 | Prof Services - Project Management | PM, Engineering & Documentation | 80 | 80 | 1
+   Prof Services - Training | On-site Administrator Training |  
+-- Bill of Materials 14
+   Site: |   |  
+   Quantity | Part # | Description | Price | Ext. Price
+   2 | AC12-HW | Verkada AC12 1 Door Controller | 899 | 1798
+   2 | AD34-HW | Verkada AD34 Multi-format Card Reader | 349 | 698
+   2 | LIC-AC-5Y-CAP | Verkada 5-Year Door License, Capacity Increase | 999 | 1998
+   2 | ACC-POE-60WHS-NA | Verkada PoE++ (802.3bt-2018) Injector, GigE, High Surge Protection, North America | 179 | 358
+   1 | HES 9600-630  | SS Surface Electric Strike Fire Rated | 280 | 280
+   1 | HES 5000-12/24D -501-630 | Low Profile recessed Electric Stike | 195 | 195
+   1 | Prof Services - Door Labor | Door Hardware Install, Mounting & Termination | 3225 | 3225
+   1 | Prof Services - Wiring Labor | Door & Headend Wiring /Cabling | 1170 | 1170
+   1 | Prof Services - Headend Install | Controller / Trove Installation | 575 | 575
+   1 | Prof Services - System Configuration | System Configuration & Commissioning | 600 | 600
+   1 | Prof Services - Project Management | PM, Engineering & Documentation | 80 | 80
+   Grand Total: | 10977
+-- Parts List 14
+   Quantity
+   >0
+   Quantity | Part # | Description | Price | Ext. Price
+   2 | AC12-HW | Verkada AC12 1 Door Controller | 899 | 1798
+   2 | AD34-HW | Verkada AD34 Multi-format Card Reader | 349 | 698
+   2 | LIC-AC-5Y-CAP | Verkada 5-Year Door License, Capacity Increase | 999 | 1998
+   2 | ACC-POE-60WHS-NA | Verkada PoE++ (802.3bt-2018) Injector, GigE, High Surge Protection, North America | 179 | 358
+   1 | HES 9600-630  | SS Surface Electric Strike Fire Rated | 280 | 280
+   1 | HES 5000-12/24D -501-630 | Low Profile recessed Electric Stike | 195 | 195
+   1 | Prof Services - Door Labor | Door Hardware Install, Mounting & Termination | 3225 | 3225
+   1 | Prof Services - Wiring Labor | Door & Headend Wiring /Cabling | 1170 | 1170
+   1 | Prof Services - Headend Install | Controller / Trove Installation | 575 | 575
+   1 | Prof Services - System Configuration | System Configuration & Commissioning | 600 | 600
+   1 | Prof Services - Project Management | PM, Engineering & Documentation | 80 | 80
+-- Contract Pricing 649
+   CB52-256E-HW | Verkada CB52-E Outdoor Bullet Camera, 5MP, Zoom Lens, 256GB of Storage, Maximum 30 Days of Retention | 1899 | A1 | 1519.2 | 987.48 | 949.5 | 2
+   CB52-256TE-HW | Verkada CB52-E Outdoor Bullet Camera, 5MP, Telephoto Zoom Lens, 256GB of Storage, Maximum 30 Days of Retention | 2099 | A1 | 1679.2 | 1091.48 | 1049.5 | 2
+   CB52-2TBE-HW | Verkada CB52-E Outdoor Bullet Camera, 5MP, Zoom Lens, 2TB of Storage, Maximum 365 Days of Retention | 6199 | A1 | 4959.2 | 3223.48 | 3099.5 | 2
+   CB52-2TBTE-HW | Verkada CB52-TE Outdoor Bullet Camera, 5MP, Telephoto Zoom Lens, 2TB of Storage, Maximum 365 Days of Retention | 6399 | A1 | 5119.2 | 3327.48 | 3199.5 | 2
+   CB52-512E-HW | Verkada CB52-E Outdoor Bullet Camera, 5MP, Zoom Lens, 512GB of Storage, Maximum 60 Days of Retention | 2599 | A1 | 2079.2 | 1351.48 | 1299.5 | 2
+   CB52-512TE-HW | Verkada CB52-E Outdoor Bullet Camera, 5MP, Telephoto Zoom Lens, 512GB of Storage, Maximum 60 Days of Retention | 2799 | A1 | 2239.2 | 1455.48 | 1399.5 | 2
+   CB52-768E-HW | Verkada CB52-E Outdoor Bullet Camera, 5MP, Zoom Lens, 768GB of Storage, Maximum 90 Days of Retention | 3299 | A1 | 2639.2 | 1715.48 | 1649.5 | 2
+   CB52-768TE-HW | Verkada CB52-E Outdoor Bullet Camera, 5MP, Telephoto Zoom Lens, 768GB of Storage, Maximum 90 Days of Retention | 3499 | A1 | 2799.2 | 1819.48 | 1749.5 | 2
+   CB53-1TBE-HW | Verkada CB53-E Outdoor Bullet Camera, 5MP, Zoom Lens, 768GB of Storage, Maximum 120 Days of Retention | 3999 | A1 | 3199.2 | 2079.48 | 1999.5 | 2
+   CB53-1TBTE-HW | Verkada CB53-E Outdoor Bullet Camera, 5MP, Telephoto Zoom Lens, 768GB of Storage, Maximum 120 Days of Retention | 4199 | A1 | 3359.2 | 2183.48 | 2099.5 | 2
+   CB53-256E-HW | Verkada CB53-E Outdoor Bullet Camera, 5MP, Zoom Lens, 256GB of Storage, Maximum 30 Days of Retention | 1899 | A1 | 1519.2 | 987.48 | 949.5 | 2
+   CB53-256TE-HW | Verkada CB53-E Outdoor Bullet Camera, 5MP, Telephoto Zoom Lens, 256GB of Storage, Maximum 30 Days of Retention | 2099 | A1 | 1679.2 | 1091.48 | 1049.5 | 2
+   CB53-2TBE-HW | Verkada CB53-E Outdoor Bullet Camera, 5MP, Zoom Lens, 2TB of Storage, Maximum 365 Days of Retention | 6199 | A1 | 4959.2 | 3223.48 | 3099.5 | 2
+   CB53-2TBTE-HW | Verkada CB53-TE Outdoor Bullet Camera, 5MP, Telephoto Zoom Lens, 2TB of Storage, Maximum 365 Days of Retention | 6399 | A1 | 5119.2 | 3327.48 | 3199.5 | 2
+   CB53-512E-HW | Verkada CB53-E Outdoor Bullet Camera, 5MP, Zoom Lens, 512GB of Storage, Maximum 60 Days of Retention | 2599 | A1 | 2079.2 | 1351.48 | 1299.5 | 2
+   CB53-512TE-HW | Verkada CB53-E Outdoor Bullet Camera, 5MP, Telephoto Zoom Lens, 512GB of Storage, Maximum 60 Days of Retention | 2799 | A1 | 2239.2 | 1455.48 | 1399.5 | 2
+   CB53-768E-HW | Verkada CB53-E Outdoor Bullet Camera, 5MP, Zoom Lens, 768GB of Storage, Maximum 90 Days of Retention | 3299 | A1 | 2639.2 | 1715.48 | 1649.5 | 2
+   CB53-768TE-HW | Verkada CB53-E Outdoor Bullet Camera, 5MP, Telephoto Zoom Lens, 768GB of Storage, Maximum 90 Days of Retention | 3499 | A1 | 2799.2 | 1819.48 | 1749.5 | 2
+   CB62-1TBE-HW | Verkada CB62-E Outdoor Bullet Camera, 4K, Zoom Lens, 1TB of Storage, Maximum 60 Days of Retention | 3799 | A1 | 3039.2 | 1975.48 | 1899.5 | 2
+   CB62-1TBTE-HW | Verkada CB62-TE Outdoor Bullet Camera, 4K, Telephoto Zoom Lens, 1TB of Storage, Maximum 60 Days of Retention | 3999 | A1 | 3199.2 | 2079.48 | 1999.5 | 2
+   CB62-2TBE-HW | Verkada CB62-E Outdoor Bullet Camera, 4K, Zoom Lens, 2TB of Storage, Maximum 90 Days of Retention | 5999 | A1 | 4799.2 | 3119.48 | 2999.5 | 2
+   CB62-2TBTE-HW | Verkada CB62-TE Outdoor Bullet Camera, 4K, Telephoto Zoom Lens, 2TB of Storage, Maximum 90 Days of Retention | 6199 | A1 | 4959.2 | 3223.48 | 3099.5 | 2
+   CB62-512E-HW | Verkada CB62-E Outdoor Bullet Camera, 4K, Zoom Lens, 512GB of Storage, Maximum 30 Days of Retention | 2399 | A1 | 1919.2 | 1247.48 | 1199.5 | 2
+   CB62-512TE-HW | Verkada CB62-TE Outdoor Bullet Camera, 4K, Telephoto Zoom Lens, 512GB of Storage, Maximum 30 Days of Retention | 2599 | A1 | 2079.2 | 1351.48 | 1299.5 | 2
+   CB63-1TBE-HW | Verkada CB63-E Outdoor Bullet Camera, 4K, Zoom Lens, 1TB of Storage, Maximum 60 Days of Retention | 3799 | A1 | 3039.2 | 1975.48 | 1899.5 | 2
+   CB63-1TBTE-HW | Verkada CB63-TE Outdoor Bullet Camera, 4K, Telephoto Zoom Lens, 1TB of Storage, Maximum 60 Days of Retention | 3999 | A1 | 3199.2 | 2079.48 | 1999.5 | 2
+   CB63-2TBE-HW | Verkada CB63-E Outdoor Bullet Camera, 4K, Zoom Lens, 2TB of Storage, Maximum 90 Days of Retention | 5999 | A1 | 4799.2 | 3119.48 | 2999.5 | 2
+   CB63-2TBTE-HW | Verkada CB63-TE Outdoor Bullet Camera, 4K, Telephoto Zoom Lens, 2TB of Storage, Maximum 90 Days of Retention | 6199 | A1 | 4959.2 | 3223.48 | 3099.5 | 2
+   CB63-3TBE-HW | Verkada CB63-E Outdoor Bullet Camera, 4K, Zoom Lens, 3TB of Storage, Maximum 120 Days of Retention | 8199 | A1 | 6559.2 | 4263.48 | 4099.5 | 2
+   CB63-3TBTE-HW | Verkada CB63-TE Outdoor Bullet Camera, 4K, Telephoto Zoom Lens, 3TB of Storage, Maximum 120 Days of Retention | 8399 | A1 | 6719.2 | 4367.48 | 4199.5 | 2
+   CB63-512E-HW | Verkada CB63-E Outdoor Bullet Camera, 4K, Zoom Lens, 512GB of Storage, Maximum 30 Days of Retention | 2399 | A1 | 1919.2 | 1247.48 | 1199.5 | 2
+   CB63-512TE-HW | Verkada CB63-TE Outdoor Bullet Camera, 4K, Telephoto Zoom Lens, 512GB of Storage, Maximum 30 Days of Retention | 2599 | A1 | 2079.2 | 1351.48 | 1299.5 | 2
+   CC300-4TB-HW | Verkada Command Connector, 1U rack mount, 30 day retention for up to 10 5MP or 5 4K channels, 4TB net storage | 4499 | A1 | 3599.2 | 2339.48 | 2249.5 | 1
+   CC300-8TB-HW | Verkada Command Connector, 1U rack mount, 60 day retention for up to 10 5MP or 5 4K channels, 8TB net storage | 4999 | A1 | 3999.2 | 2599.48 | 2499.5 | 1
+   CC500-16TB-HW | Verkada Command Connector, 1U rack mount, 60 day retention for up to 25 5MP or 12 4K channels, 16TB net storage | 7999 | A1 | 6399.2 | 4159.48 | 3999.5 | 1
+   CC500-8TB-HW | Verkada Command Connector, 1U rack mount, 30 day retention for up to 25 5MP or 12 4K channels, 8TB net storage. | 6999 | A1 | 5599.2 | 3639.48 | 3499.5 | 1
+   CC700-16TB-HW | Verkada Command Connector, 1U rack mount, 30 day retention for up to 50 5MP or 25 4K channels, 16TB net storage | 9999 | A1 | 7999.2 | 5199.48 | 4999.5 | 1
+   CC700-32TB-HW | Verkada Command Connector, 1U rack mount, 60 day retention for up to 50 5MP or 25 4K channels. 32TB net storage. | 11999 | A1 | 9599.2 | 6239.48 | 5999.5 | 1
+   CD22-256-HW | Verkada CD22 Indoor Dome Camera, 3MP, Fixed Lens, 256GB of Storage, Maximum 30 Days of Retention | 799 | A1 | 639.2 | 415.48 | 399.5 | 2
+   CD22-512-HW | Verkada CD22 Indoor Dome Camera, 3MP, Fixed Lens, 512GB of Storage, Maximum 60 Days of Retention | 1499 | A1 | 1199.2 | 779.48 | 749.5 | 2
+   CD22-768-HW | Verkada CD22 Indoor Dome Camera, 3MP, Fixed Lens, 768GB of Storage, Maximum 90 Days of Retention | 2199 | A1 | 1759.2 | 1143.48 | 1099.5 | 2
+   CD22-256E-HW | Verkada CD22 Outdoor Dome Camera, 3MP, Fixed Lens, 256GB of Storage, Maximum 30 Days of Retention | 999 | A1 | 799.2 | 519.48 | 499.5 | 2
+   CD22-512E-HW | Verkada CD22 Outdoor Dome Camera, 3MP, Fixed Lens, 512GB of Storage, Maximum 60 Days of Retention | 1699 | A1 | 1359.2 | 883.48 | 849.5 | 2
+   CD22-768E-HW | Verkada CD22 Outdoor Dome Camera, 3MP, Fixed Lens, 768GB of Storage, Maximum 90 Days of Retention | 2399 | A1 | 1919.2 | 1247.48 | 1199.5 | 2
+   CD32-256-HW | Verkada CD32 Indoor Dome Camera, 3MP, Fixed Lens, 256GB of Storage, Maximum 30 Days of Retention | 999 | A1 | 799.2 | 519.48 | 499.5 | 2
+   CD32-256E-HW | Verkada CD32 Outdoor Dome Camera, 3MP, Fixed Lens, 256GB of Storage, Maximum 30 Days of Retention | 1199 | A1 | 959.2 | 623.48 | 599.5 | 2
+   CD32-512-HW | Verkada CD32 Indoor Dome Camera, 3MP, Fixed Lens, 512GB of Storage, Maximum 60 Days of Retention | 1699 | A1 | 1359.2 | 883.48 | 849.5 | 2
+   CD32-512E-HW | Verkada CD32 Outdoor Dome Camera, 3MP, Fixed Lens, 512GB of Storage, Maximum 60 Days of Retention | 1899 | A1 | 1519.2 | 987.48 | 949.5 | 2
+   CD32-768-HW | Verkada CD32 Indoor Dome Camera, 3MP, Fixed Lens, 768GB of Storage, Maximum 90 Days of Retention | 2399 | A1 | 1919.2 | 1247.48 | 1199.5 | 2
+   CD32-768E-HW | Verkada CD32 Outdoor Dome Camera, 3MP, Fixed Lens, 768GB of Storage, Maximum 90 Days of Retention | 2599 | A1 | 2079.2 | 1351.48 | 1299.5 | 2
+   CD42-256-HW | Verkada CD42 Indoor Dome Camera, 5MP, Fixed Lens, 256GB of Storage, Maximum 30 Days of Retention | 999 | A1 | 799.2 | 519.48 | 499.5 | 2
+   CD42-256E-HW | Verkada CD42-E Outdoor Dome Camera, 5MP, Fixed Lens, 256GB of Storage, Maximum 30 Days of Retention | 1199 | A1 | 959.2 | 623.48 | 599.5 | 2
+   CD43-1TB-HW | Verkada CD43 Indoor Dome Camera, 5MP, Fixed Lens, 1TB of Storage, Maximum 120 Days of Retention | 3299 | A1 | 2639.2 | 1715.48 | 1649.5 | 2
+   CD43-1TBE-HW | Verkada CD43-E Outdoor Dome Camera, 5MP, Fixed Lens, 1TBE of Storage, Maximum 120 Days of Retention | 3499 | A1 | 2799.2 | 1819.48 | 1749.5 | 2
+   CD43-256-HW | Verkada CD43 Indoor Dome Camera, 5MP, Fixed Lens, 256GB of Storage, Maximum 30 Days of Retention | 1199 | A1 | 959.2 | 623.48 | 599.5 | 2
+   CD43-256E-HW | Verkada CD43-E Outdoor Dome Camera, 5MP, Fixed Lens, 256GB of Storage, Maximum 30 Days of Retention | 1399 | A1 | 1119.2 | 727.48 | 699.5 | 2
+   CD43-2TB-HW | Verkada CD43 Indoor Dome Camera, 5MP, Fixed Lens, 2TB of Storage, Maximum 365 Days of Retention | 5499 | A1 | 4399.2 | 2859.48 | 2749.5 | 2
+   CD43-2TBE-HW | Verkada CD43-E Outdoor Dome Camera, 5MP, Fixed Lens, 2TB of Storage, Maximum 365 Days of Retention | 5699 | A1 | 4559.2 | 2963.48 | 2849.5 | 2
+   CD43-512-HW | Verkada CD43 Indoor Dome Camera, 5MP, Fixed Lens, 512GB of Storage, Maximum 60 Days of Retention | 1899 | A1 | 1519.2 | 987.48 | 949.5 | 2
+   CD43-512E-HW | Verkada CD43-E Outdoor Dome Camera, 5MP, Fixed Lens, 512GB of Storage, Maximum 60 Days of Retention | 2099 | A1 | 1679.2 | 1091.48 | 1049.5 | 2
+   CD43-768-HW | Verkada CD43 Indoor Dome Camera, 5MP, Fixed Lens, 768GB of Storage, Maximum 90 Days of Retention | 2599 | A1 | 2079.2 | 1351.48 | 1299.5 | 2
+   CD43-768E-HW | Verkada CD43-E Outdoor Dome Camera, 5MP, Fixed Lens, 768GB of Storage, Maximum 90 Days of Retention | 2799 | A1 | 2239.2 | 1455.48 | 1399.5 | 2
+   CD52-256-HW | Verkada CD52 Indoor Dome Camera, 5MP, Zoom Lens, 256GB of Storage, Maximum 30 Days of Retention | 1199 | A1 | 959.2 | 623.48 | 599.5 | 2
+   CD52-256E-HW | Verkada CD52-E Outdoor Dome Camera, 5MP, Zoom Lens, 256GB of Storage, Maximum 30 Days of Retention | 1399 | A1 | 1119.2 | 727.48 | 699.5 | 2
+   CD53-1TB-HW | Verkada CD53 Indoor Dome Camera, 5MP, Zoom Lens, 1TB of Storage, Maximum 120 Days of Retention | 3699 | A1 | 2959.2 | 1923.48 | 1849.5 | 2
+   CD53-1TBE-HW | Verkada CD53-E Outdoor Dome Camera, 5MP, Zoom Lens, 1TB of Storage, Maximum 120 Days of Retention | 3899 | A1 | 3119.2 | 2027.48 | 1949.5 | 2
+   CD53-256-HW | Verkada CD53 Indoor Dome Camera, 5MP, Zoom Lens, 256GB of Storage, Maximum 30 Days of Retention | 1599 | A1 | 1279.2 | 831.48 | 799.5 | 2
+   CD53-256E-HW | Verkada CD53-E Outdoor Dome Camera, 5MP, Zoom Lens, 256GB of Storage, Maximum 30 Days of Retention | 1799 | A1 | 1439.2 | 935.48 | 899.5 | 2
+   CD53-2TB-HW | Verkada CD53 Indoor Dome Camera, 5MP, Zoom Lens, 2TB of Storage, Maximum 365 Days of Retention | 5899 | A1 | 4719.2 | 3067.48 | 2949.5 | 2
+   CD53-2TBE-HW | Verkada CD53-E Outdoor Dome Camera, 5MP, Zoom Lens, 2TB of Storage, Maximum 365 Days of Retention | 6099 | A1 | 4879.2 | 3171.48 | 3049.5 | 2
+===== originals/calc-cameras-233-243-woodside-18-heller.xlsm ['Labor Calculator', 'Parts Calculator', 'Bill of Materials', 'Parts List', 'Contract Pricing']
+-- Labor Calculator 22
+   Version: | 3.9 |   |   |  
+   Select project type (PUBLIC = Prevailing Wage)  → | PUBLIC | Customer Name | Maria V Schools
+   Site Name |  
+     | Cable | Data
+   INPUT | Data Price | Cable Price | Cost | Cabling | Install | Config | PM | Training | Maint | Ext Costs | Data | Cable | Parts
+   Number of Indoor Cameras: | 4 | 35 | 320 | 131 | 1280 | 84 | 56 | 500 | 524 | 0.15 | 2
+   Number of Outdoor Cameras: | 7 | 35 | 640 | 491 | 4480 | 147 | 98 | 875 | 3437 | 0.15 | 4
+   How many CAT6 cable runs  do we need for these cameras? | 11 | 465 | 214 | 5115 | 2354 | 2.9 | 70
+   Number of Data Swiches: | 1105 | 200 | 4.9
+   Number of Wireless Radios: | 450 | 960 | 591 | 2 | 6
+   Number of Monitors: | 225 | 1380 | 820 | 1 | 8.63
+   How many monitors need a cable run? | 465 | 214 | 2.9 | 70
+   How many half-days of training to include? | 900 | 400 | 4
+     | TOTAL: | 10875 | 231 | 154 | 1375 | 6315
+   Approx. Cost | Minimums
+   Cabling Parts & Labor | 10875 | 6409 | 2800 |   | Price | Cost
+   Installation | 25 | Install Hourly Rate | 225 | 100
+   Configuration | 231 | 50 | 225 | Config Hourly Rate | 225 | 80
+   Project Management | 154 | 50 | 50 | PM Hourly Rate | 225 | 100
+   Training | 50 | Cabling Hourly Rate | 160 | 108
+   Annual Maintenance
+    
+-- Parts Calculator 61
+     | 6
+   Deal Status | Registered |   | Total Price: | 74952 |  
+   Estimated Cost: | 36758.69
+   Gross Profit: | 38193.31
+   Customer Discount: | EDC Discount | Margin: | 0.5095702582986444
+   Margin less maint. | 0.5095702582986444
+   Price per Camera: | 6813.818181818182
+   Quantity | Part # | Description | Contract Price | Additional Discount | Fixed Price | Price | Ext. Price | EDC Cost | Ext. Cost | % Margin
+   Verkada | 2 | CD53-256-HW | Verkada CD53 Indoor Dome Camera, 5MP, Zoom Lens, 256GB of Storage, Maximum 30 Days of Retention | 1599 | 1599 | 3198 | 831.48 | 1662.96 | 0.48 |   | CD53-256-HW
+   2 | CM42-256-HW | Verkada CM42 Indoor Mini Dome Camera, 5MP, Fixed Lens, 256GB of Storage, Maximum 30 Days of Retention | 899 | 899 | 1798 | 467.48 | 934.96 | 0.48 |   | CM42-256-HW
+   4 | ACC-MNT-CJBOX-1 | Verkada Circle Junction Box Mount | 129 | 129 | 516 | 67.08 | 268.32 | 0.48000000000000004 |   | ACC-MNT-CJBOX-1
+   2 | CD63-512E-HW | Verkada CD63-E Outdoor Dome Camera, 4K, Zoom Lens, 512GB of Storage, Maximum 30 Days of Retention | 2299 | 2299 | 4598 | 1195.48 | 2390.96 | 0.48 |   | CD63-512E-HW
+   2 | ACC-MNT-LBRAC-1 | Verkada L-Bracket Mount | 159 | 159 | 318 | 82.68 | 165.36 | 0.48 |   | ACC-MNT-LBRAC-1
+   6 | LIC-CAM-5Y-CAP | Verkada 5-Year Camera License, Capacity Increase | 1099 | 1099 | 6594 | 571.48 | 3428.88 | 0.48 |   | LIC-CAM-5Y-CAP
+   4 | CH63-2TBE-HW | Verkada CH63-E Outdoor Four-Camera Multisensor Camera, 4x4K, Zoom Lens, 2TB of Storage, Maximum 30 Days of Retention | 4899 | 4899 | 19596 | 2547.48 | 10189.92 | 0.48 |   | CH63-2TBE-HW
+   4 | ACC-MNT-CORNER-1 | Verkada Corner Mount | 229 | 229 | 916 | 119.08 | 476.32 | 0.48 |   | ACC-MNT-CORNER-1
+   5 | ACC-MNT-XLARM-1 | Verkada Large Arm Mount (PTZ) | 189 | 189 | 945 | 98.28 | 491.4 | 0.48000000000000004 |   | ACC-MNT-XLARM-1
+   4 | ACC-MNT-HPEND-1 | Verkada Four-Camera Multisensor Pendant Cap Mount | 159 | 159 | 636 | 82.68 | 330.72 | 0.48 |   | ACC-MNT-HPEND-1
+   5 | ACC-POE-90W-NA | Verkada 90W PoE++ (802.3bt Type 4) Injector, GigE, Indoor, North America Type B Plug | 169 | 169 | 845 | 143.65 | 718.25 | 0.15 |   | ACC-POE-90W-NA
+   1 | ACC-MNT-YPEND-1 | Verkada Two-Camera Multisensor Pendant Cap Mount | 129 | 129 | 129 | 67.08 | 67.08 | 0.48000000000000004 |   | ACC-MNT-YPEND-1
+   4 | LIC-CAM-MLT4-5Y-CAP | Verkada 5-Year Four-Camera Multisensor License, Capacity Increase | 3249 | 3249 | 12996 | 1689.48 | 6757.92 | 0.48 |   | LIC-CAM-MLT4-5Y-CAP
+   1 | LIC-CAM-MLT2-5Y-CAP | Verkada 5-Year Two-Camera Multisensor License, Capacity Increase | 1999 | 1999 | 1999 | 1039.48 | 1039.48 | 0.48 |   | LIC-CAM-MLT2-5Y-CAP
+   1 | ACC-MNT-SJBOX-1 | Verkada Square Junction Box Mount | 109 | 109 | 109 | 56.68 | 56.68 | 0.48 |   | ACC-MNT-SJBOX-1
+   1 | CY53-512E-HW | Verkada CY53-E Outdoor Two-Camera Multisensor, 2x5MP, Zoom Lens, 512GB of Storage, Maximum 30 Days of Retention | 2299 | 2299 | 2299 | 1195.48 | 1195.48 | 0.48 |   | CY53-512E-HW
+   #N/A |   |   |   |   |   |   |   |   |   | No Results
+   #N/A |   |   |   |   |   |   |   |   |   | No Results
+   #N/A |   |   |   |   |   |   |   |   |   | No Results
+   #N/A |   |   |   |   |   |   |   |   |   | No Results
+   #N/A |   |   |   |   |   |   |   |   |   | No Results
+   #N/A |   |   |   |   |   |   |   |   |   | No Results
+   #N/A |   |   |   |   |   |   |   |   |   | No Results
+   #N/A |   |   |   |   |   |   |   |   |   | No Results
+   #N/A |   |   |   |   |   |   |   |   |   | No Results
+   #N/A |   |   |   |   |   |   |   |   |   |   | No Results
+   Custom Parts |   |   |   |   |   |   |   |  
+     |   |   |   |   |   |   |  
+     |   |   |   |   |   |   |  
+     |   |   |   |   |   |   |  
+     |   |   |   |   |   |   |  
+   Additional Parts | LENSUPS1500a | Uninterruptible Power Supply (1500a) | 348 | 348 | 182.78 |  
+   LENSUPSshelf | Wall mount shelf for 1500a UPS | 50 | 50 | 29.99 |  
+     |   |   |   |   |   |   |  
+   1 | Conduit Labor | Conduit Labor  | 5600 | 5600 | 5600 |   |   |  
+   1 | Coduit labor and Parts | Conduit Labor and Parts | 600 | 600 | 600 |   |   |  
+     |   |   |   |   |   |   |  
+     |   |   |   |   |   |   |  
+     |   |   |   |   |   |   |  
+     |   |   |   |   |   |   |  
+     |   |   |   |   |   |   |  
+     |   |   |   |   |   |   |  
+     |   |   |   |   |   |   |  
+     |   |   |   |   |   |   |  
+     |   |   |   |   |   |   |  
+   MUST ADD PARTS | MUST ADD PARTS |  
+   Maintenance | EDC Video Maintenance | Maintenance & Support |  
+   MUST ADD PARTS | MUST ADD PARTS
+   Labor | 1 | Prof Services - Cabling Parts & Labor | Cabling, Camera Install & Positioning | 10875 | 10875 | 6584 | 0.39457471264367816
+   Prof Services - Installation | NVR & Data Installation | Estimated Cost of Cabling Parts & Labor |  
+   1 | Prof Services - Configuration | System Configuration | 231 | 231 | 1
+   1 | Prof Services - Project Management | Project Management | 154 | 154 | 1
+   Prof Services - Training | Training |  
+-- Bill of Materials 24
+   Site: |   |   |  
+   Quantity | Part # | Description | Price | Ext. Price
+   2 | CD53-256-HW | Verkada CD53 Indoor Dome Camera, 5MP, Zoom Lens, 256GB of Storage, Maximum 30 Days of Retention | 1599 | 3198
+   2 | CM42-256-HW | Verkada CM42 Indoor Mini Dome Camera, 5MP, Fixed Lens, 256GB of Storage, Maximum 30 Days of Retention | 899 | 1798
+   4 | ACC-MNT-CJBOX-1 | Verkada Circle Junction Box Mount | 129 | 516
+   2 | CD63-512E-HW | Verkada CD63-E Outdoor Dome Camera, 4K, Zoom Lens, 512GB of Storage, Maximum 30 Days of Retention | 2299 | 4598
+   2 | ACC-MNT-LBRAC-1 | Verkada L-Bracket Mount | 159 | 318
+   6 | LIC-CAM-5Y-CAP | Verkada 5-Year Camera License, Capacity Increase | 1099 | 6594
+   4 | CH63-2TBE-HW | Verkada CH63-E Outdoor Four-Camera Multisensor Camera, 4x4K, Zoom Lens, 2TB of Storage, Maximum 30 Days of Retention | 4899 | 19596
+   4 | ACC-MNT-CORNER-1 | Verkada Corner Mount | 229 | 916
+   5 | ACC-MNT-XLARM-1 | Verkada Large Arm Mount (PTZ) | 189 | 945
+   4 | ACC-MNT-HPEND-1 | Verkada Four-Camera Multisensor Pendant Cap Mount | 159 | 636
+   5 | ACC-POE-90W-NA | Verkada 90W PoE++ (802.3bt Type 4) Injector, GigE, Indoor, North America Type B Plug | 169 | 845
+   1 | ACC-MNT-YPEND-1 | Verkada Two-Camera Multisensor Pendant Cap Mount | 129 | 129
+   4 | LIC-CAM-MLT4-5Y-CAP | Verkada 5-Year Four-Camera Multisensor License, Capacity Increase | 3249 | 12996
+   1 | LIC-CAM-MLT2-5Y-CAP | Verkada 5-Year Two-Camera Multisensor License, Capacity Increase | 1999 | 1999
+   1 | ACC-MNT-SJBOX-1 | Verkada Square Junction Box Mount | 109 | 109
+   1 | CY53-512E-HW | Verkada CY53-E Outdoor Two-Camera Multisensor, 2x5MP, Zoom Lens, 512GB of Storage, Maximum 30 Days of Retention | 2299 | 2299
+   1 | Conduit Labor | Conduit Labor  | 5600 | 5600
+   1 | Coduit labor and Parts | Conduit Labor and Parts | 600 | 600
+   1 | Prof Services - Cabling Parts & Labor | Cabling, Camera Install & Positioning | 10875 | 10875
+   1 | Prof Services - Configuration | System Configuration | 231 | 231
+   1 | Prof Services - Project Management | Project Management | 154 | 154
+   Grand Total: | 74952
+-- Parts List 24
+   Quantity
+   >0
+   Quantity | Part # | Description | Price | Ext. Price
+   2 | CD53-256-HW | Verkada CD53 Indoor Dome Camera, 5MP, Zoom Lens, 256GB of Storage, Maximum 30 Days of Retention | 1599 | 3198
+   2 | CM42-256-HW | Verkada CM42 Indoor Mini Dome Camera, 5MP, Fixed Lens, 256GB of Storage, Maximum 30 Days of Retention | 899 | 1798
+   4 | ACC-MNT-CJBOX-1 | Verkada Circle Junction Box Mount | 129 | 516
+   2 | CD63-512E-HW | Verkada CD63-E Outdoor Dome Camera, 4K, Zoom Lens, 512GB of Storage, Maximum 30 Days of Retention | 2299 | 4598
+   2 | ACC-MNT-LBRAC-1 | Verkada L-Bracket Mount | 159 | 318
+   6 | LIC-CAM-5Y-CAP | Verkada 5-Year Camera License, Capacity Increase | 1099 | 6594
+   4 | CH63-2TBE-HW | Verkada CH63-E Outdoor Four-Camera Multisensor Camera, 4x4K, Zoom Lens, 2TB of Storage, Maximum 30 Days of Retention | 4899 | 19596
+   4 | ACC-MNT-CORNER-1 | Verkada Corner Mount | 229 | 916
+   5 | ACC-MNT-XLARM-1 | Verkada Large Arm Mount (PTZ) | 189 | 945
+   4 | ACC-MNT-HPEND-1 | Verkada Four-Camera Multisensor Pendant Cap Mount | 159 | 636
+   5 | ACC-POE-90W-NA | Verkada 90W PoE++ (802.3bt Type 4) Injector, GigE, Indoor, North America Type B Plug | 169 | 845
+   1 | ACC-MNT-YPEND-1 | Verkada Two-Camera Multisensor Pendant Cap Mount | 129 | 129
+   4 | LIC-CAM-MLT4-5Y-CAP | Verkada 5-Year Four-Camera Multisensor License, Capacity Increase | 3249 | 12996
+   1 | LIC-CAM-MLT2-5Y-CAP | Verkada 5-Year Two-Camera Multisensor License, Capacity Increase | 1999 | 1999
+   1 | ACC-MNT-SJBOX-1 | Verkada Square Junction Box Mount | 109 | 109
+   1 | CY53-512E-HW | Verkada CY53-E Outdoor Two-Camera Multisensor, 2x5MP, Zoom Lens, 512GB of Storage, Maximum 30 Days of Retention | 2299 | 2299
+   1 | Conduit Labor | Conduit Labor  | 5600 | 5600
+   1 | Coduit labor and Parts | Conduit Labor and Parts | 600 | 600
+   1 | Prof Services - Cabling Parts & Labor | Cabling, Camera Install & Positioning | 10875 | 10875
+   1 | Prof Services - Configuration | System Configuration | 231 | 231
+   1 | Prof Services - Project Management | Project Management | 154 | 154
+-- Contract Pricing 649
+   CB52-256E-HW | Verkada CB52-E Outdoor Bullet Camera, 5MP, Zoom Lens, 256GB of Storage, Maximum 30 Days of Retention | 1899 | A1 | 1519.2 | 987.48 | 949.5 | 2
+   CB52-256TE-HW | Verkada CB52-E Outdoor Bullet Camera, 5MP, Telephoto Zoom Lens, 256GB of Storage, Maximum 30 Days of Retention | 2099 | A1 | 1679.2 | 1091.48 | 1049.5 | 2
+   CB52-2TBE-HW | Verkada CB52-E Outdoor Bullet Camera, 5MP, Zoom Lens, 2TB of Storage, Maximum 365 Days of Retention | 6199 | A1 | 4959.2 | 3223.48 | 3099.5 | 2
+   CB52-2TBTE-HW | Verkada CB52-TE Outdoor Bullet Camera, 5MP, Telephoto Zoom Lens, 2TB of Storage, Maximum 365 Days of Retention | 6399 | A1 | 5119.2 | 3327.48 | 3199.5 | 2
+   CB52-512E-HW | Verkada CB52-E Outdoor Bullet Camera, 5MP, Zoom Lens, 512GB of Storage, Maximum 60 Days of Retention | 2599 | A1 | 2079.2 | 1351.48 | 1299.5 | 2
+   CB52-512TE-HW | Verkada CB52-E Outdoor Bullet Camera, 5MP, Telephoto Zoom Lens, 512GB of Storage, Maximum 60 Days of Retention | 2799 | A1 | 2239.2 | 1455.48 | 1399.5 | 2
+   CB52-768E-HW | Verkada CB52-E Outdoor Bullet Camera, 5MP, Zoom Lens, 768GB of Storage, Maximum 90 Days of Retention | 3299 | A1 | 2639.2 | 1715.48 | 1649.5 | 2
+   CB52-768TE-HW | Verkada CB52-E Outdoor Bullet Camera, 5MP, Telephoto Zoom Lens, 768GB of Storage, Maximum 90 Days of Retention | 3499 | A1 | 2799.2 | 1819.48 | 1749.5 | 2
+   CB53-1TBE-HW | Verkada CB53-E Outdoor Bullet Camera, 5MP, Zoom Lens, 768GB of Storage, Maximum 120 Days of Retention | 3999 | A1 | 3199.2 | 2079.48 | 1999.5 | 2
+   CB53-1TBTE-HW | Verkada CB53-E Outdoor Bullet Camera, 5MP, Telephoto Zoom Lens, 768GB of Storage, Maximum 120 Days of Retention | 4199 | A1 | 3359.2 | 2183.48 | 2099.5 | 2
+   CB53-256E-HW | Verkada CB53-E Outdoor Bullet Camera, 5MP, Zoom Lens, 256GB of Storage, Maximum 30 Days of Retention | 1899 | A1 | 1519.2 | 987.48 | 949.5 | 2
+   CB53-256TE-HW | Verkada CB53-E Outdoor Bullet Camera, 5MP, Telephoto Zoom Lens, 256GB of Storage, Maximum 30 Days of Retention | 2099 | A1 | 1679.2 | 1091.48 | 1049.5 | 2
+   CB53-2TBE-HW | Verkada CB53-E Outdoor Bullet Camera, 5MP, Zoom Lens, 2TB of Storage, Maximum 365 Days of Retention | 6199 | A1 | 4959.2 | 3223.48 | 3099.5 | 2
+   CB53-2TBTE-HW | Verkada CB53-TE Outdoor Bullet Camera, 5MP, Telephoto Zoom Lens, 2TB of Storage, Maximum 365 Days of Retention | 6399 | A1 | 5119.2 | 3327.48 | 3199.5 | 2
+   CB53-512E-HW | Verkada CB53-E Outdoor Bullet Camera, 5MP, Zoom Lens, 512GB of Storage, Maximum 60 Days of Retention | 2599 | A1 | 2079.2 | 1351.48 | 1299.5 | 2
+   CB53-512TE-HW | Verkada CB53-E Outdoor Bullet Camera, 5MP, Telephoto Zoom Lens, 512GB of Storage, Maximum 60 Days of Retention | 2799 | A1 | 2239.2 | 1455.48 | 1399.5 | 2
+   CB53-768E-HW | Verkada CB53-E Outdoor Bullet Camera, 5MP, Zoom Lens, 768GB of Storage, Maximum 90 Days of Retention | 3299 | A1 | 2639.2 | 1715.48 | 1649.5 | 2
+   CB53-768TE-HW | Verkada CB53-E Outdoor Bullet Camera, 5MP, Telephoto Zoom Lens, 768GB of Storage, Maximum 90 Days of Retention | 3499 | A1 | 2799.2 | 1819.48 | 1749.5 | 2
+   CB62-1TBE-HW | Verkada CB62-E Outdoor Bullet Camera, 4K, Zoom Lens, 1TB of Storage, Maximum 60 Days of Retention | 3799 | A1 | 3039.2 | 1975.48 | 1899.5 | 2
+   CB62-1TBTE-HW | Verkada CB62-TE Outdoor Bullet Camera, 4K, Telephoto Zoom Lens, 1TB of Storage, Maximum 60 Days of Retention | 3999 | A1 | 3199.2 | 2079.48 | 1999.5 | 2
+   CB62-2TBE-HW | Verkada CB62-E Outdoor Bullet Camera, 4K, Zoom Lens, 2TB of Storage, Maximum 90 Days of Retention | 5999 | A1 | 4799.2 | 3119.48 | 2999.5 | 2
+   CB62-2TBTE-HW | Verkada CB62-TE Outdoor Bullet Camera, 4K, Telephoto Zoom Lens, 2TB of Storage, Maximum 90 Days of Retention | 6199 | A1 | 4959.2 | 3223.48 | 3099.5 | 2
+   CB62-512E-HW | Verkada CB62-E Outdoor Bullet Camera, 4K, Zoom Lens, 512GB of Storage, Maximum 30 Days of Retention | 2399 | A1 | 1919.2 | 1247.48 | 1199.5 | 2
+   CB62-512TE-HW | Verkada CB62-TE Outdoor Bullet Camera, 4K, Telephoto Zoom Lens, 512GB of Storage, Maximum 30 Days of Retention | 2599 | A1 | 2079.2 | 1351.48 | 1299.5 | 2
+   CB63-1TBE-HW | Verkada CB63-E Outdoor Bullet Camera, 4K, Zoom Lens, 1TB of Storage, Maximum 60 Days of Retention | 3799 | A1 | 3039.2 | 1975.48 | 1899.5 | 2
+   CB63-1TBTE-HW | Verkada CB63-TE Outdoor Bullet Camera, 4K, Telephoto Zoom Lens, 1TB of Storage, Maximum 60 Days of Retention | 3999 | A1 | 3199.2 | 2079.48 | 1999.5 | 2
+   CB63-2TBE-HW | Verkada CB63-E Outdoor Bullet Camera, 4K, Zoom Lens, 2TB of Storage, Maximum 90 Days of Retention | 5999 | A1 | 4799.2 | 3119.48 | 2999.5 | 2
+   CB63-2TBTE-HW | Verkada CB63-TE Outdoor Bullet Camera, 4K, Telephoto Zoom Lens, 2TB of Storage, Maximum 90 Days of Retention | 6199 | A1 | 4959.2 | 3223.48 | 3099.5 | 2
+   CB63-3TBE-HW | Verkada CB63-E Outdoor Bullet Camera, 4K, Zoom Lens, 3TB of Storage, Maximum 120 Days of Retention | 8199 | A1 | 6559.2 | 4263.48 | 4099.5 | 2
+   CB63-3TBTE-HW | Verkada CB63-TE Outdoor Bullet Camera, 4K, Telephoto Zoom Lens, 3TB of Storage, Maximum 120 Days of Retention | 8399 | A1 | 6719.2 | 4367.48 | 4199.5 | 2
+   CB63-512E-HW | Verkada CB63-E Outdoor Bullet Camera, 4K, Zoom Lens, 512GB of Storage, Maximum 30 Days of Retention | 2399 | A1 | 1919.2 | 1247.48 | 1199.5 | 2
+   CB63-512TE-HW | Verkada CB63-TE Outdoor Bullet Camera, 4K, Telephoto Zoom Lens, 512GB of Storage, Maximum 30 Days of Retention | 2599 | A1 | 2079.2 | 1351.48 | 1299.5 | 2
+   CC300-4TB-HW | Verkada Command Connector, 1U rack mount, 30 day retention for up to 10 5MP or 5 4K channels, 4TB net storage | 4499 | A1 | 3599.2 | 2339.48 | 2249.5 | 1
+   CC300-8TB-HW | Verkada Command Connector, 1U rack mount, 60 day retention for up to 10 5MP or 5 4K channels, 8TB net storage | 4999 | A1 | 3999.2 | 2599.48 | 2499.5 | 1
+   CC500-16TB-HW | Verkada Command Connector, 1U rack mount, 60 day retention for up to 25 5MP or 12 4K channels, 16TB net storage | 7999 | A1 | 6399.2 | 4159.48 | 3999.5 | 1
+   CC500-8TB-HW | Verkada Command Connector, 1U rack mount, 30 day retention for up to 25 5MP or 12 4K channels, 8TB net storage. | 6999 | A1 | 5599.2 | 3639.48 | 3499.5 | 1
+   CC700-16TB-HW | Verkada Command Connector, 1U rack mount, 30 day retention for up to 50 5MP or 25 4K channels, 16TB net storage | 9999 | A1 | 7999.2 | 5199.48 | 4999.5 | 1
+   CC700-32TB-HW | Verkada Command Connector, 1U rack mount, 60 day retention for up to 50 5MP or 25 4K channels. 32TB net storage. | 11999 | A1 | 9599.2 | 6239.48 | 5999.5 | 1
+   CD22-256-HW | Verkada CD22 Indoor Dome Camera, 3MP, Fixed Lens, 256GB of Storage, Maximum 30 Days of Retention | 799 | A1 | 639.2 | 415.48 | 399.5 | 2
+   CD22-512-HW | Verkada CD22 Indoor Dome Camera, 3MP, Fixed Lens, 512GB of Storage, Maximum 60 Days of Retention | 1499 | A1 | 1199.2 | 779.48 | 749.5 | 2
+   CD22-768-HW | Verkada CD22 Indoor Dome Camera, 3MP, Fixed Lens, 768GB of Storage, Maximum 90 Days of Retention | 2199 | A1 | 1759.2 | 1143.48 | 1099.5 | 2
+   CD22-256E-HW | Verkada CD22 Outdoor Dome Camera, 3MP, Fixed Lens, 256GB of Storage, Maximum 30 Days of Retention | 999 | A1 | 799.2 | 519.48 | 499.5 | 2
+   CD22-512E-HW | Verkada CD22 Outdoor Dome Camera, 3MP, Fixed Lens, 512GB of Storage, Maximum 60 Days of Retention | 1699 | A1 | 1359.2 | 883.48 | 849.5 | 2
+   CD22-768E-HW | Verkada CD22 Outdoor Dome Camera, 3MP, Fixed Lens, 768GB of Storage, Maximum 90 Days of Retention | 2399 | A1 | 1919.2 | 1247.48 | 1199.5 | 2
+   CD32-256-HW | Verkada CD32 Indoor Dome Camera, 3MP, Fixed Lens, 256GB of Storage, Maximum 30 Days of Retention | 999 | A1 | 799.2 | 519.48 | 499.5 | 2
+   CD32-256E-HW | Verkada CD32 Outdoor Dome Camera, 3MP, Fixed Lens, 256GB of Storage, Maximum 30 Days of Retention | 1199 | A1 | 959.2 | 623.48 | 599.5 | 2
+   CD32-512-HW | Verkada CD32 Indoor Dome Camera, 3MP, Fixed Lens, 512GB of Storage, Maximum 60 Days of Retention | 1699 | A1 | 1359.2 | 883.48 | 849.5 | 2
+   CD32-512E-HW | Verkada CD32 Outdoor Dome Camera, 3MP, Fixed Lens, 512GB of Storage, Maximum 60 Days of Retention | 1899 | A1 | 1519.2 | 987.48 | 949.5 | 2
+   CD32-768-HW | Verkada CD32 Indoor Dome Camera, 3MP, Fixed Lens, 768GB of Storage, Maximum 90 Days of Retention | 2399 | A1 | 1919.2 | 1247.48 | 1199.5 | 2
+   CD32-768E-HW | Verkada CD32 Outdoor Dome Camera, 3MP, Fixed Lens, 768GB of Storage, Maximum 90 Days of Retention | 2599 | A1 | 2079.2 | 1351.48 | 1299.5 | 2
+   CD42-256-HW | Verkada CD42 Indoor Dome Camera, 5MP, Fixed Lens, 256GB of Storage, Maximum 30 Days of Retention | 999 | A1 | 799.2 | 519.48 | 499.5 | 2
+   CD42-256E-HW | Verkada CD42-E Outdoor Dome Camera, 5MP, Fixed Lens, 256GB of Storage, Maximum 30 Days of Retention | 1199 | A1 | 959.2 | 623.48 | 599.5 | 2
+   CD43-1TB-HW | Verkada CD43 Indoor Dome Camera, 5MP, Fixed Lens, 1TB of Storage, Maximum 120 Days of Retention | 3299 | A1 | 2639.2 | 1715.48 | 1649.5 | 2
+   CD43-1TBE-HW | Verkada CD43-E Outdoor Dome Camera, 5MP, Fixed Lens, 1TBE of Storage, Maximum 120 Days of Retention | 3499 | A1 | 2799.2 | 1819.48 | 1749.5 | 2
+   CD43-256-HW | Verkada CD43 Indoor Dome Camera, 5MP, Fixed Lens, 256GB of Storage, Maximum 30 Days of Retention | 1199 | A1 | 959.2 | 623.48 | 599.5 | 2
+   CD43-256E-HW | Verkada CD43-E Outdoor Dome Camera, 5MP, Fixed Lens, 256GB of Storage, Maximum 30 Days of Retention | 1399 | A1 | 1119.2 | 727.48 | 699.5 | 2
+   CD43-2TB-HW | Verkada CD43 Indoor Dome Camera, 5MP, Fixed Lens, 2TB of Storage, Maximum 365 Days of Retention | 5499 | A1 | 4399.2 | 2859.48 | 2749.5 | 2
+   CD43-2TBE-HW | Verkada CD43-E Outdoor Dome Camera, 5MP, Fixed Lens, 2TB of Storage, Maximum 365 Days of Retention | 5699 | A1 | 4559.2 | 2963.48 | 2849.5 | 2
+   CD43-512-HW | Verkada CD43 Indoor Dome Camera, 5MP, Fixed Lens, 512GB of Storage, Maximum 60 Days of Retention | 1899 | A1 | 1519.2 | 987.48 | 949.5 | 2
+   CD43-512E-HW | Verkada CD43-E Outdoor Dome Camera, 5MP, Fixed Lens, 512GB of Storage, Maximum 60 Days of Retention | 2099 | A1 | 1679.2 | 1091.48 | 1049.5 | 2
+   CD43-768-HW | Verkada CD43 Indoor Dome Camera, 5MP, Fixed Lens, 768GB of Storage, Maximum 90 Days of Retention | 2599 | A1 | 2079.2 | 1351.48 | 1299.5 | 2
+   CD43-768E-HW | Verkada CD43-E Outdoor Dome Camera, 5MP, Fixed Lens, 768GB of Storage, Maximum 90 Days of Retention | 2799 | A1 | 2239.2 | 1455.48 | 1399.5 | 2
+   CD52-256-HW | Verkada CD52 Indoor Dome Camera, 5MP, Zoom Lens, 256GB of Storage, Maximum 30 Days of Retention | 1199 | A1 | 959.2 | 623.48 | 599.5 | 2
+   CD52-256E-HW | Verkada CD52-E Outdoor Dome Camera, 5MP, Zoom Lens, 256GB of Storage, Maximum 30 Days of Retention | 1399 | A1 | 1119.2 | 727.48 | 699.5 | 2
+   CD53-1TB-HW | Verkada CD53 Indoor Dome Camera, 5MP, Zoom Lens, 1TB of Storage, Maximum 120 Days of Retention | 3699 | A1 | 2959.2 | 1923.48 | 1849.5 | 2
+   CD53-1TBE-HW | Verkada CD53-E Outdoor Dome Camera, 5MP, Zoom Lens, 1TB of Storage, Maximum 120 Days of Retention | 3899 | A1 | 3119.2 | 2027.48 | 1949.5 | 2
+   CD53-256-HW | Verkada CD53 Indoor Dome Camera, 5MP, Zoom Lens, 256GB of Storage, Maximum 30 Days of Retention | 1599 | A1 | 1279.2 | 831.48 | 799.5 | 2
+   CD53-256E-HW | Verkada CD53-E Outdoor Dome Camera, 5MP, Zoom Lens, 256GB of Storage, Maximum 30 Days of Retention | 1799 | A1 | 1439.2 | 935.48 | 899.5 | 2
+   CD53-2TB-HW | Verkada CD53 Indoor Dome Camera, 5MP, Zoom Lens, 2TB of Storage, Maximum 365 Days of Retention | 5899 | A1 | 4719.2 | 3067.48 | 2949.5 | 2
+   CD53-2TBE-HW | Verkada CD53-E Outdoor Dome Camera, 5MP, Zoom Lens, 2TB of Storage, Maximum 365 Days of Retention | 6099 | A1 | 4879.2 | 3171.48 | 3049.5 | 2
+===== originals/calc-cameras-381-woodside.xlsm ['Labor Calculator', 'Parts Calculator', 'Bill of Materials', 'Parts List', 'Contract Pricing']
+-- Labor Calculator 22
+   Version: | 3.9 |   |   |  
+   Select project type (PUBLIC = Prevailing Wage)  → | PUBLIC | Customer Name | 282 Woodside MV
+   Site Name |  
+     | Cable | Data
+   INPUT | Data Price | Cable Price | Cost | Cabling | Install | Config | PM | Training | Maint | Ext Costs | Data | Cable | Parts
+   Number of Indoor Cameras: | 35 | 320 | 131 | 0.15 | 2
+   Number of Outdoor Cameras: | 3 | 35 | 640 | 491 | 1920 | 63 | 42 | 375 | 1473 | 0.15 | 4
+   How many CAT6 cable runs  do we need for these cameras? | 3 | 465 | 214 | 1395 | 642 | 2.9 | 70
+   Number of Data Swiches: | 1105 | 200 | 4.9
+   Number of Wireless Radios: | 450 | 960 | 591 | 2 | 6
+   Number of Monitors: | 225 | 1380 | 820 | 1 | 8.63
+   How many monitors need a cable run? | 465 | 214 | 2.9 | 70
+   How many half-days of training to include? | 900 | 400 | 4
+     | TOTAL: | 3315 | 63 | 42 | 375 | 2115
+   Approx. Cost | Minimums
+   Cabling Parts & Labor | 3315 | 2209 | 1400 |   | Price | Cost
+   Installation | 25 | Install Hourly Rate | 225 | 100
+   Configuration | 225 | 50 | 225 | Config Hourly Rate | 225 | 80
+   Project Management | 50 | 50 | 50 | PM Hourly Rate | 225 | 100
+   Training | 50 | Cabling Hourly Rate | 160 | 108
+   Annual Maintenance
+    
+-- Parts Calculator 61
+     | 6
+   Deal Status | Registered |   | Total Price: | 19818 |  
+   Estimated Cost: | 10878.33
+   Gross Profit: | 8939.67
+   Customer Discount: | EDC Discount | Margin: | 0.45108840448077503
+   Margin less maint. | 0.45108840448077503
+   Price per Camera: | 6606
+   Quantity | Part # | Description | Contract Price | Additional Discount | Fixed Price | Price | Ext. Price | EDC Cost | Ext. Cost | % Margin
+   Verkada | 1 | CB63-512E-HW | Verkada CB63-E Outdoor Bullet Camera, 4K, Zoom Lens, 512GB of Storage, Maximum 30 Days of Retention | 2399 | 2399 | 2399 | 1247.48 | 1247.48 | 0.48 |   | CB63-512E-HW
+   1 | ACC-MNT-SJBOX-1 | Verkada Square Junction Box Mount | 109 | 109 | 109 | 56.68 | 56.68 | 0.48 |   | ACC-MNT-SJBOX-1
+   1 | CD53-512E-HW | Verkada CD53-E Outdoor Dome Camera, 5MP, Zoom Lens, 512GB of Storage, Maximum 60 Days of Retention | 2499 | 2499 | 2499 | 1299.48 | 1299.48 | 0.48 |   | CD53-512E-HW
+   1 | ACC-MNT-CJBOX-1 | Verkada Circle Junction Box Mount | 129 | 129 | 129 | 67.08 | 67.08 | 0.48000000000000004 |   | ACC-MNT-CJBOX-1
+   2 | LIC-CAM-5Y-CAP | Verkada 5-Year Camera License, Capacity Increase | 1099 | 1099 | 2198 | 571.48 | 1142.96 | 0.48 |   | LIC-CAM-5Y-CAP
+   1 | CH63-2TBE-HW | Verkada CH63-E Outdoor Four-Camera Multisensor Camera, 4x4K, Zoom Lens, 2TB of Storage, Maximum 30 Days of Retention | 4899 | 4899 | 4899 | 2547.48 | 2547.48 | 0.48 |   | CH63-2TBE-HW
+   1 | LIC-CAM-MLT4-5Y-CAP | Verkada 5-Year Four-Camera Multisensor License, Capacity Increase | 3249 | 3249 | 3249 | 1689.48 | 1689.48 | 0.48 |   | LIC-CAM-MLT4-5Y-CAP
+   1 | ACC-MNT-CORNER-1 | Verkada Corner Mount | 229 | 229 | 229 | 119.08 | 119.08 | 0.48 |   | ACC-MNT-CORNER-1
+   1 | ACC-MNT-HPEND-1 | Verkada Four-Camera Multisensor Pendant Cap Mount | 159 | 159 | 159 | 82.68 | 82.68 | 0.48 |   | ACC-MNT-HPEND-1
+   1 | ACC-MNT-XLARM-1 | Verkada Large Arm Mount (PTZ) | 189 | 189 | 189 | 98.28 | 98.28 | 0.48 |   | ACC-MNT-XLARM-1
+   1 | ACC-POE-90W-NA | Verkada 90W PoE++ (802.3bt Type 4) Injector, GigE, Indoor, North America Type B Plug | 169 | 169 | 169 | 143.65 | 143.65 | 0.14999999999999997 |   | ACC-POE-90W-NA
+   #N/A |   |   |   |   |   |   |   |   |   | No Results
+   #N/A |   |   |   |   |   |   |   |   |   | No Results
+   #N/A |   |   |   |   |   |   |   |   |   | No Results
+   #N/A |   |   |   |   |   |   |   |   |   | No Results
+   #N/A |   |   |   |   |   |   |   |   |   | No Results
+   #N/A |   |   |   |   |   |   |   |   |   | No Results
+   #N/A |   |   |   |   |   |   |   |   |   | No Results
+   #N/A |   |   |   |   |   |   |   |   |   | No Results
+   #N/A |   |   |   |   |   |   |   |   |   | No Results
+   #N/A |   |   |   |   |   |   |   |   |   | No Results
+   #N/A |   |   |   |   |   |   |   |   |   | No Results
+   #N/A |   |   |   |   |   |   |   |   |   | No Results
+   #N/A |   |   |   |   |   |   |   |   |   | No Results
+   #N/A |   |   |   |   |   |   |   |   |   | No Results
+   #N/A |   |   |   |   |   |   |   |   |   |   | No Results
+   Custom Parts |   |   |   |   |   |   |   |  
+     |   |   |   |   |   |   |  
+     |   |   |   |   |   |   |  
+     |   |   |   |   |   |   |  
+     |   |   |   |   |   |   |  
+   Additional Parts | LENSUPS1500a | Uninterruptible Power Supply (1500a) | 348 | 348 | 182.78 |  
+   LENSUPSshelf | Wall mount shelf for 1500a UPS | 50 | 50 | 29.99 |  
+     |   |   |   |   |   |   |  
+     |   |   |   |   |   |   |  
+     |   |   |   |   |   |   |  
+     |   |   |   |   |   |   |  
+     |   |   |   |   |   |   |  
+     |   |   |   |   |   |   |  
+     |   |   |   |   |   |   |  
+     |   |   |   |   |   |   |  
+     |   |   |   |   |   |   |  
+     |   |   |   |   |   |   |  
+     |   |   |   |   |   |   |  
+     |   |   |   |   |   |   |  
+   MUST ADD PARTS | MUST ADD PARTS |  
+   Maintenance | EDC Video Maintenance | Maintenance & Support |  
+   MUST ADD PARTS | MUST ADD PARTS
+   Labor | 1 | Prof Services - Cabling Parts & Labor | Cabling, Camera Install & Positioning | 3315 | 3315 | 2384 | 0.2808446455505279
+   Prof Services - Installation | NVR & Data Installation | Estimated Cost of Cabling Parts & Labor |  
+   1 | Prof Services - Configuration | System Configuration | 225 | 225 | 1
+   1 | Prof Services - Project Management | Project Management | 50 | 50 | 1
+   Prof Services - Training | Training |  
+-- Bill of Materials 17
+   Site: |   |   |  
+   Quantity | Part # | Description | Price | Ext. Price
+   1 | CB63-512E-HW | Verkada CB63-E Outdoor Bullet Camera, 4K, Zoom Lens, 512GB of Storage, Maximum 30 Days of Retention | 2399 | 2399
+   1 | ACC-MNT-SJBOX-1 | Verkada Square Junction Box Mount | 109 | 109
+   1 | CD53-512E-HW | Verkada CD53-E Outdoor Dome Camera, 5MP, Zoom Lens, 512GB of Storage, Maximum 60 Days of Retention | 2499 | 2499
+   1 | ACC-MNT-CJBOX-1 | Verkada Circle Junction Box Mount | 129 | 129
+   2 | LIC-CAM-5Y-CAP | Verkada 5-Year Camera License, Capacity Increase | 1099 | 2198
+   1 | CH63-2TBE-HW | Verkada CH63-E Outdoor Four-Camera Multisensor Camera, 4x4K, Zoom Lens, 2TB of Storage, Maximum 30 Days of Retention | 4899 | 4899
+   1 | LIC-CAM-MLT4-5Y-CAP | Verkada 5-Year Four-Camera Multisensor License, Capacity Increase | 3249 | 3249
+   1 | ACC-MNT-CORNER-1 | Verkada Corner Mount | 229 | 229
+   1 | ACC-MNT-HPEND-1 | Verkada Four-Camera Multisensor Pendant Cap Mount | 159 | 159
+   1 | ACC-MNT-XLARM-1 | Verkada Large Arm Mount (PTZ) | 189 | 189
+   1 | ACC-POE-90W-NA | Verkada 90W PoE++ (802.3bt Type 4) Injector, GigE, Indoor, North America Type B Plug | 169 | 169
+   1 | Prof Services - Cabling Parts & Labor | Cabling, Camera Install & Positioning | 3315 | 3315
+   1 | Prof Services - Configuration | System Configuration | 225 | 225
+   1 | Prof Services - Project Management | Project Management | 50 | 50
+   Grand Total: | 19818
+-- Parts List 17
+   Quantity
+   >0
+   Quantity | Part # | Description | Price | Ext. Price
+   1 | CB63-512E-HW | Verkada CB63-E Outdoor Bullet Camera, 4K, Zoom Lens, 512GB of Storage, Maximum 30 Days of Retention | 2399 | 2399
+   1 | ACC-MNT-SJBOX-1 | Verkada Square Junction Box Mount | 109 | 109
+   1 | CD53-512E-HW | Verkada CD53-E Outdoor Dome Camera, 5MP, Zoom Lens, 512GB of Storage, Maximum 60 Days of Retention | 2499 | 2499
+   1 | ACC-MNT-CJBOX-1 | Verkada Circle Junction Box Mount | 129 | 129
+   2 | LIC-CAM-5Y-CAP | Verkada 5-Year Camera License, Capacity Increase | 1099 | 2198
+   1 | CH63-2TBE-HW | Verkada CH63-E Outdoor Four-Camera Multisensor Camera, 4x4K, Zoom Lens, 2TB of Storage, Maximum 30 Days of Retention | 4899 | 4899
+   1 | LIC-CAM-MLT4-5Y-CAP | Verkada 5-Year Four-Camera Multisensor License, Capacity Increase | 3249 | 3249
+   1 | ACC-MNT-CORNER-1 | Verkada Corner Mount | 229 | 229
+   1 | ACC-MNT-HPEND-1 | Verkada Four-Camera Multisensor Pendant Cap Mount | 159 | 159
+   1 | ACC-MNT-XLARM-1 | Verkada Large Arm Mount (PTZ) | 189 | 189
+   1 | ACC-POE-90W-NA | Verkada 90W PoE++ (802.3bt Type 4) Injector, GigE, Indoor, North America Type B Plug | 169 | 169
+   1 | Prof Services - Cabling Parts & Labor | Cabling, Camera Install & Positioning | 3315 | 3315
+   1 | Prof Services - Configuration | System Configuration | 225 | 225
+   1 | Prof Services - Project Management | Project Management | 50 | 50
+-- Contract Pricing 649
+   CB52-256E-HW | Verkada CB52-E Outdoor Bullet Camera, 5MP, Zoom Lens, 256GB of Storage, Maximum 30 Days of Retention | 1899 | A1 | 1519.2 | 987.48 | 949.5 | 2
+   CB52-256TE-HW | Verkada CB52-E Outdoor Bullet Camera, 5MP, Telephoto Zoom Lens, 256GB of Storage, Maximum 30 Days of Retention | 2099 | A1 | 1679.2 | 1091.48 | 1049.5 | 2
+   CB52-2TBE-HW | Verkada CB52-E Outdoor Bullet Camera, 5MP, Zoom Lens, 2TB of Storage, Maximum 365 Days of Retention | 6199 | A1 | 4959.2 | 3223.48 | 3099.5 | 2
+   CB52-2TBTE-HW | Verkada CB52-TE Outdoor Bullet Camera, 5MP, Telephoto Zoom Lens, 2TB of Storage, Maximum 365 Days of Retention | 6399 | A1 | 5119.2 | 3327.48 | 3199.5 | 2
+   CB52-512E-HW | Verkada CB52-E Outdoor Bullet Camera, 5MP, Zoom Lens, 512GB of Storage, Maximum 60 Days of Retention | 2599 | A1 | 2079.2 | 1351.48 | 1299.5 | 2
+   CB52-512TE-HW | Verkada CB52-E Outdoor Bullet Camera, 5MP, Telephoto Zoom Lens, 512GB of Storage, Maximum 60 Days of Retention | 2799 | A1 | 2239.2 | 1455.48 | 1399.5 | 2
+   CB52-768E-HW | Verkada CB52-E Outdoor Bullet Camera, 5MP, Zoom Lens, 768GB of Storage, Maximum 90 Days of Retention | 3299 | A1 | 2639.2 | 1715.48 | 1649.5 | 2
+   CB52-768TE-HW | Verkada CB52-E Outdoor Bullet Camera, 5MP, Telephoto Zoom Lens, 768GB of Storage, Maximum 90 Days of Retention | 3499 | A1 | 2799.2 | 1819.48 | 1749.5 | 2
+   CB53-1TBE-HW | Verkada CB53-E Outdoor Bullet Camera, 5MP, Zoom Lens, 768GB of Storage, Maximum 120 Days of Retention | 3999 | A1 | 3199.2 | 2079.48 | 1999.5 | 2
+   CB53-1TBTE-HW | Verkada CB53-E Outdoor Bullet Camera, 5MP, Telephoto Zoom Lens, 768GB of Storage, Maximum 120 Days of Retention | 4199 | A1 | 3359.2 | 2183.48 | 2099.5 | 2
+   CB53-256E-HW | Verkada CB53-E Outdoor Bullet Camera, 5MP, Zoom Lens, 256GB of Storage, Maximum 30 Days of Retention | 1899 | A1 | 1519.2 | 987.48 | 949.5 | 2
+   CB53-256TE-HW | Verkada CB53-E Outdoor Bullet Camera, 5MP, Telephoto Zoom Lens, 256GB of Storage, Maximum 30 Days of Retention | 2099 | A1 | 1679.2 | 1091.48 | 1049.5 | 2
+   CB53-2TBE-HW | Verkada CB53-E Outdoor Bullet Camera, 5MP, Zoom Lens, 2TB of Storage, Maximum 365 Days of Retention | 6199 | A1 | 4959.2 | 3223.48 | 3099.5 | 2
+   CB53-2TBTE-HW | Verkada CB53-TE Outdoor Bullet Camera, 5MP, Telephoto Zoom Lens, 2TB of Storage, Maximum 365 Days of Retention | 6399 | A1 | 5119.2 | 3327.48 | 3199.5 | 2
+   CB53-512E-HW | Verkada CB53-E Outdoor Bullet Camera, 5MP, Zoom Lens, 512GB of Storage, Maximum 60 Days of Retention | 2599 | A1 | 2079.2 | 1351.48 | 1299.5 | 2
+   CB53-512TE-HW | Verkada CB53-E Outdoor Bullet Camera, 5MP, Telephoto Zoom Lens, 512GB of Storage, Maximum 60 Days of Retention | 2799 | A1 | 2239.2 | 1455.48 | 1399.5 | 2
+   CB53-768E-HW | Verkada CB53-E Outdoor Bullet Camera, 5MP, Zoom Lens, 768GB of Storage, Maximum 90 Days of Retention | 3299 | A1 | 2639.2 | 1715.48 | 1649.5 | 2
+   CB53-768TE-HW | Verkada CB53-E Outdoor Bullet Camera, 5MP, Telephoto Zoom Lens, 768GB of Storage, Maximum 90 Days of Retention | 3499 | A1 | 2799.2 | 1819.48 | 1749.5 | 2
+   CB62-1TBE-HW | Verkada CB62-E Outdoor Bullet Camera, 4K, Zoom Lens, 1TB of Storage, Maximum 60 Days of Retention | 3799 | A1 | 3039.2 | 1975.48 | 1899.5 | 2
+   CB62-1TBTE-HW | Verkada CB62-TE Outdoor Bullet Camera, 4K, Telephoto Zoom Lens, 1TB of Storage, Maximum 60 Days of Retention | 3999 | A1 | 3199.2 | 2079.48 | 1999.5 | 2
+   CB62-2TBE-HW | Verkada CB62-E Outdoor Bullet Camera, 4K, Zoom Lens, 2TB of Storage, Maximum 90 Days of Retention | 5999 | A1 | 4799.2 | 3119.48 | 2999.5 | 2
+   CB62-2TBTE-HW | Verkada CB62-TE Outdoor Bullet Camera, 4K, Telephoto Zoom Lens, 2TB of Storage, Maximum 90 Days of Retention | 6199 | A1 | 4959.2 | 3223.48 | 3099.5 | 2
+   CB62-512E-HW | Verkada CB62-E Outdoor Bullet Camera, 4K, Zoom Lens, 512GB of Storage, Maximum 30 Days of Retention | 2399 | A1 | 1919.2 | 1247.48 | 1199.5 | 2
+   CB62-512TE-HW | Verkada CB62-TE Outdoor Bullet Camera, 4K, Telephoto Zoom Lens, 512GB of Storage, Maximum 30 Days of Retention | 2599 | A1 | 2079.2 | 1351.48 | 1299.5 | 2
+   CB63-1TBE-HW | Verkada CB63-E Outdoor Bullet Camera, 4K, Zoom Lens, 1TB of Storage, Maximum 60 Days of Retention | 3799 | A1 | 3039.2 | 1975.48 | 1899.5 | 2
+   CB63-1TBTE-HW | Verkada CB63-TE Outdoor Bullet Camera, 4K, Telephoto Zoom Lens, 1TB of Storage, Maximum 60 Days of Retention | 3999 | A1 | 3199.2 | 2079.48 | 1999.5 | 2
+   CB63-2TBE-HW | Verkada CB63-E Outdoor Bullet Camera, 4K, Zoom Lens, 2TB of Storage, Maximum 90 Days of Retention | 5999 | A1 | 4799.2 | 3119.48 | 2999.5 | 2
+   CB63-2TBTE-HW | Verkada CB63-TE Outdoor Bullet Camera, 4K, Telephoto Zoom Lens, 2TB of Storage, Maximum 90 Days of Retention | 6199 | A1 | 4959.2 | 3223.48 | 3099.5 | 2
+   CB63-3TBE-HW | Verkada CB63-E Outdoor Bullet Camera, 4K, Zoom Lens, 3TB of Storage, Maximum 120 Days of Retention | 8199 | A1 | 6559.2 | 4263.48 | 4099.5 | 2
+   CB63-3TBTE-HW | Verkada CB63-TE Outdoor Bullet Camera, 4K, Telephoto Zoom Lens, 3TB of Storage, Maximum 120 Days of Retention | 8399 | A1 | 6719.2 | 4367.48 | 4199.5 | 2
+   CB63-512E-HW | Verkada CB63-E Outdoor Bullet Camera, 4K, Zoom Lens, 512GB of Storage, Maximum 30 Days of Retention | 2399 | A1 | 1919.2 | 1247.48 | 1199.5 | 2
+   CB63-512TE-HW | Verkada CB63-TE Outdoor Bullet Camera, 4K, Telephoto Zoom Lens, 512GB of Storage, Maximum 30 Days of Retention | 2599 | A1 | 2079.2 | 1351.48 | 1299.5 | 2
+   CC300-4TB-HW | Verkada Command Connector, 1U rack mount, 30 day retention for up to 10 5MP or 5 4K channels, 4TB net storage | 4499 | A1 | 3599.2 | 2339.48 | 2249.5 | 1
+   CC300-8TB-HW | Verkada Command Connector, 1U rack mount, 60 day retention for up to 10 5MP or 5 4K channels, 8TB net storage | 4999 | A1 | 3999.2 | 2599.48 | 2499.5 | 1
+   CC500-16TB-HW | Verkada Command Connector, 1U rack mount, 60 day retention for up to 25 5MP or 12 4K channels, 16TB net storage | 7999 | A1 | 6399.2 | 4159.48 | 3999.5 | 1
+   CC500-8TB-HW | Verkada Command Connector, 1U rack mount, 30 day retention for up to 25 5MP or 12 4K channels, 8TB net storage. | 6999 | A1 | 5599.2 | 3639.48 | 3499.5 | 1
+   CC700-16TB-HW | Verkada Command Connector, 1U rack mount, 30 day retention for up to 50 5MP or 25 4K channels, 16TB net storage | 9999 | A1 | 7999.2 | 5199.48 | 4999.5 | 1
+   CC700-32TB-HW | Verkada Command Connector, 1U rack mount, 60 day retention for up to 50 5MP or 25 4K channels. 32TB net storage. | 11999 | A1 | 9599.2 | 6239.48 | 5999.5 | 1
+   CD22-256-HW | Verkada CD22 Indoor Dome Camera, 3MP, Fixed Lens, 256GB of Storage, Maximum 30 Days of Retention | 799 | A1 | 639.2 | 415.48 | 399.5 | 2
+   CD22-512-HW | Verkada CD22 Indoor Dome Camera, 3MP, Fixed Lens, 512GB of Storage, Maximum 60 Days of Retention | 1499 | A1 | 1199.2 | 779.48 | 749.5 | 2
+   CD22-768-HW | Verkada CD22 Indoor Dome Camera, 3MP, Fixed Lens, 768GB of Storage, Maximum 90 Days of Retention | 2199 | A1 | 1759.2 | 1143.48 | 1099.5 | 2
+   CD22-256E-HW | Verkada CD22 Outdoor Dome Camera, 3MP, Fixed Lens, 256GB of Storage, Maximum 30 Days of Retention | 999 | A1 | 799.2 | 519.48 | 499.5 | 2
+   CD22-512E-HW | Verkada CD22 Outdoor Dome Camera, 3MP, Fixed Lens, 512GB of Storage, Maximum 60 Days of Retention | 1699 | A1 | 1359.2 | 883.48 | 849.5 | 2
+   CD22-768E-HW | Verkada CD22 Outdoor Dome Camera, 3MP, Fixed Lens, 768GB of Storage, Maximum 90 Days of Retention | 2399 | A1 | 1919.2 | 1247.48 | 1199.5 | 2
+   CD32-256-HW | Verkada CD32 Indoor Dome Camera, 3MP, Fixed Lens, 256GB of Storage, Maximum 30 Days of Retention | 999 | A1 | 799.2 | 519.48 | 499.5 | 2
+   CD32-256E-HW | Verkada CD32 Outdoor Dome Camera, 3MP, Fixed Lens, 256GB of Storage, Maximum 30 Days of Retention | 1199 | A1 | 959.2 | 623.48 | 599.5 | 2
+   CD32-512-HW | Verkada CD32 Indoor Dome Camera, 3MP, Fixed Lens, 512GB of Storage, Maximum 60 Days of Retention | 1699 | A1 | 1359.2 | 883.48 | 849.5 | 2
+   CD32-512E-HW | Verkada CD32 Outdoor Dome Camera, 3MP, Fixed Lens, 512GB of Storage, Maximum 60 Days of Retention | 1899 | A1 | 1519.2 | 987.48 | 949.5 | 2
+   CD32-768-HW | Verkada CD32 Indoor Dome Camera, 3MP, Fixed Lens, 768GB of Storage, Maximum 90 Days of Retention | 2399 | A1 | 1919.2 | 1247.48 | 1199.5 | 2
+   CD32-768E-HW | Verkada CD32 Outdoor Dome Camera, 3MP, Fixed Lens, 768GB of Storage, Maximum 90 Days of Retention | 2599 | A1 | 2079.2 | 1351.48 | 1299.5 | 2
+   CD42-256-HW | Verkada CD42 Indoor Dome Camera, 5MP, Fixed Lens, 256GB of Storage, Maximum 30 Days of Retention | 999 | A1 | 799.2 | 519.48 | 499.5 | 2
+   CD42-256E-HW | Verkada CD42-E Outdoor Dome Camera, 5MP, Fixed Lens, 256GB of Storage, Maximum 30 Days of Retention | 1199 | A1 | 959.2 | 623.48 | 599.5 | 2
+   CD43-1TB-HW | Verkada CD43 Indoor Dome Camera, 5MP, Fixed Lens, 1TB of Storage, Maximum 120 Days of Retention | 3299 | A1 | 2639.2 | 1715.48 | 1649.5 | 2
+   CD43-1TBE-HW | Verkada CD43-E Outdoor Dome Camera, 5MP, Fixed Lens, 1TBE of Storage, Maximum 120 Days of Retention | 3499 | A1 | 2799.2 | 1819.48 | 1749.5 | 2
+   CD43-256-HW | Verkada CD43 Indoor Dome Camera, 5MP, Fixed Lens, 256GB of Storage, Maximum 30 Days of Retention | 1199 | A1 | 959.2 | 623.48 | 599.5 | 2
+   CD43-256E-HW | Verkada CD43-E Outdoor Dome Camera, 5MP, Fixed Lens, 256GB of Storage, Maximum 30 Days of Retention | 1399 | A1 | 1119.2 | 727.48 | 699.5 | 2
+   CD43-2TB-HW | Verkada CD43 Indoor Dome Camera, 5MP, Fixed Lens, 2TB of Storage, Maximum 365 Days of Retention | 5499 | A1 | 4399.2 | 2859.48 | 2749.5 | 2
+   CD43-2TBE-HW | Verkada CD43-E Outdoor Dome Camera, 5MP, Fixed Lens, 2TB of Storage, Maximum 365 Days of Retention | 5699 | A1 | 4559.2 | 2963.48 | 2849.5 | 2
+   CD43-512-HW | Verkada CD43 Indoor Dome Camera, 5MP, Fixed Lens, 512GB of Storage, Maximum 60 Days of Retention | 1899 | A1 | 1519.2 | 987.48 | 949.5 | 2
+   CD43-512E-HW | Verkada CD43-E Outdoor Dome Camera, 5MP, Fixed Lens, 512GB of Storage, Maximum 60 Days of Retention | 2099 | A1 | 1679.2 | 1091.48 | 1049.5 | 2
+   CD43-768-HW | Verkada CD43 Indoor Dome Camera, 5MP, Fixed Lens, 768GB of Storage, Maximum 90 Days of Retention | 2599 | A1 | 2079.2 | 1351.48 | 1299.5 | 2
+   CD43-768E-HW | Verkada CD43-E Outdoor Dome Camera, 5MP, Fixed Lens, 768GB of Storage, Maximum 90 Days of Retention | 2799 | A1 | 2239.2 | 1455.48 | 1399.5 | 2
+   CD52-256-HW | Verkada CD52 Indoor Dome Camera, 5MP, Zoom Lens, 256GB of Storage, Maximum 30 Days of Retention | 1199 | A1 | 959.2 | 623.48 | 599.5 | 2
+   CD52-256E-HW | Verkada CD52-E Outdoor Dome Camera, 5MP, Zoom Lens, 256GB of Storage, Maximum 30 Days of Retention | 1399 | A1 | 1119.2 | 727.48 | 699.5 | 2
+   CD53-1TB-HW | Verkada CD53 Indoor Dome Camera, 5MP, Zoom Lens, 1TB of Storage, Maximum 120 Days of Retention | 3699 | A1 | 2959.2 | 1923.48 | 1849.5 | 2
+   CD53-1TBE-HW | Verkada CD53-E Outdoor Dome Camera, 5MP, Zoom Lens, 1TB of Storage, Maximum 120 Days of Retention | 3899 | A1 | 3119.2 | 2027.48 | 1949.5 | 2
+   CD53-256-HW | Verkada CD53 Indoor Dome Camera, 5MP, Zoom Lens, 256GB of Storage, Maximum 30 Days of Retention | 1599 | A1 | 1279.2 | 831.48 | 799.5 | 2
+   CD53-256E-HW | Verkada CD53-E Outdoor Dome Camera, 5MP, Zoom Lens, 256GB of Storage, Maximum 30 Days of Retention | 1799 | A1 | 1439.2 | 935.48 | 899.5 | 2
+   CD53-2TB-HW | Verkada CD53 Indoor Dome Camera, 5MP, Zoom Lens, 2TB of Storage, Maximum 365 Days of Retention | 5899 | A1 | 4719.2 | 3067.48 | 2949.5 | 2
+   CD53-2TBE-HW | Verkada CD53-E Outdoor Dome Camera, 5MP, Zoom Lens, 2TB of Storage, Maximum 365 Days of Retention | 6099 | A1 | 4879.2 | 3171.48 | 3049.5 | 2
+===== originals/calc-cameras-cafe-hall.xlsm ['Labor Calculator', 'Parts Calculator', 'Bill of Materials', 'Parts List', 'Contract Pricing']
+-- Labor Calculator 22
+   Version: | 3.9 |   |   |  
+   Select project type (PUBLIC = Prevailing Wage)  → | PUBLIC | Customer Name | MV Café and Hall 
+   Site Name |  
+     | Cable | Data
+   INPUT | Data Price | Cable Price | Cost | Cabling | Install | Config | PM | Training | Maint | Ext Costs | Data | Cable | Parts
+   Number of Indoor Cameras: | 4 | 35 | 320 | 131 | 1280 | 84 | 56 | 500 | 524 | 0.15 | 2
+   Number of Outdoor Cameras: | 35 | 640 | 491 | 0.15 | 4
+   How many CAT6 cable runs  do we need for these cameras? | 4 | 465 | 214 | 1860 | 856 | 2.9 | 70
+   Number of Data Swiches: | 1105 | 200 | 4.9
+   Number of Wireless Radios: | 450 | 960 | 591 | 2 | 6
+   Number of Monitors: | 225 | 1380 | 820 | 1 | 8.63
+   How many monitors need a cable run? | 465 | 214 | 2.9 | 70
+   How many half-days of training to include? | 900 | 400 | 4
+     | TOTAL: | 3140 | 84 | 56 | 500 | 1380
+   Approx. Cost | Minimums
+   Cabling Parts & Labor | 3140 | 1474 | 1400 |   | Price | Cost
+   Installation | 25 | Install Hourly Rate | 225 | 100
+   Configuration | 225 | 50 | 225 | Config Hourly Rate | 225 | 80
+   Project Management | 56 | 50 | 50 | PM Hourly Rate | 225 | 100
+   Training | 50 | Cabling Hourly Rate | 160 | 108
+   Annual Maintenance
+    
+-- Parts Calculator 61
+     | 6
+   Deal Status | Registered |   | Total Price: | 14029 |  
+   Estimated Cost: | 7165.16
+   Gross Profit: | 6863.84
+   Customer Discount: | EDC Discount | Margin: | 0.48926081687932144
+   Margin less maint. | 0.48926081687932144
+   Price per Camera: | 3507.25
+   Quantity | Part # | Description | Contract Price | Additional Discount | Fixed Price | Price | Ext. Price | EDC Cost | Ext. Cost | % Margin
+   Verkada | 3 | CD53-256-HW | Verkada CD53 Indoor Dome Camera, 5MP, Zoom Lens, 256GB of Storage, Maximum 30 Days of Retention | 1599 | 1599 | 4797 | 831.48 | 2494.44 | 0.48 |   | CD53-256-HW
+   1 | CM42-256-HW | Verkada CM42 Indoor Mini Dome Camera, 5MP, Fixed Lens, 256GB of Storage, Maximum 30 Days of Retention | 899 | 899 | 899 | 467.48 | 467.48 | 0.48 |   | CM42-256-HW
+   4 | ACC-MNT-CJBOX-1 | Verkada Circle Junction Box Mount | 129 | 129 | 516 | 67.08 | 268.32 | 0.48000000000000004 |   | ACC-MNT-CJBOX-1
+   4 | LIC-CAM-5Y-CAP | Verkada 5-Year Camera License, Capacity Increase | 1099 | 1099 | 4396 | 571.48 | 2285.92 | 0.48 |   | LIC-CAM-5Y-CAP
+   #N/A |   |   |   |   |   |   |   |   |   | No Results
+   #N/A |   |   |   |   |   |   |   |   |   | No Results
+   #N/A |   |   |   |   |   |   |   |   |   | No Results
+   #N/A |   |   |   |   |   |   |   |   |   | No Results
+   #N/A |   |   |   |   |   |   |   |   |   | No Results
+   #N/A |   |   |   |   |   |   |   |   |   | No Results
+   #N/A |   |   |   |   |   |   |   |   |   | No Results
+   #N/A |   |   |   |   |   |   |   |   |   | No Results
+   #N/A |   |   |   |   |   |   |   |   |   | No Results
+   #N/A |   |   |   |   |   |   |   |   |   | No Results
+   #N/A |   |   |   |   |   |   |   |   |   | No Results
+   #N/A |   |   |   |   |   |   |   |   |   | No Results
+   #N/A |   |   |   |   |   |   |   |   |   | No Results
+   #N/A |   |   |   |   |   |   |   |   |   | No Results
+   #N/A |   |   |   |   |   |   |   |   |   | No Results
+   #N/A |   |   |   |   |   |   |   |   |   | No Results
+   #N/A |   |   |   |   |   |   |   |   |   | No Results
+   #N/A |   |   |   |   |   |   |   |   |   | No Results
+   #N/A |   |   |   |   |   |   |   |   |   | No Results
+   #N/A |   |   |   |   |   |   |   |   |   | No Results
+   #N/A |   |   |   |   |   |   |   |   |   | No Results
+   #N/A |   |   |   |   |   |   |   |   |   |   | No Results
+   Custom Parts |   |   |   |   |   |   |   |  
+     |   |   |   |   |   |   |  
+     |   |   |   |   |   |   |  
+     |   |   |   |   |   |   |  
+     |   |   |   |   |   |   |  
+   Additional Parts | LENSUPS1500a | Uninterruptible Power Supply (1500a) | 348 | 348 | 182.78 |  
+   LENSUPSshelf | Wall mount shelf for 1500a UPS | 50 | 50 | 29.99 |  
+     |   |   |   |   |   |   |  
+     |   |   |   |   |   |   |  
+     |   |   |   |   |   |   |  
+     |   |   |   |   |   |   |  
+     |   |   |   |   |   |   |  
+     |   |   |   |   |   |   |  
+     |   |   |   |   |   |   |  
+     |   |   |   |   |   |   |  
+     |   |   |   |   |   |   |  
+     |   |   |   |   |   |   |  
+     |   |   |   |   |   |   |  
+     |   |   |   |   |   |   |  
+   MUST ADD PARTS | MUST ADD PARTS |  
+   Maintenance | EDC Video Maintenance | Maintenance & Support |  
+   MUST ADD PARTS | MUST ADD PARTS
+   Labor | 1 | Prof Services - Cabling Parts & Labor | Cabling, Camera Install & Positioning | 3140 | 3140 | 1649 | 0.4748407643312102
+   Prof Services - Installation | NVR & Data Installation | Estimated Cost of Cabling Parts & Labor |  
+   1 | Prof Services - Configuration | System Configuration | 225 | 225 | 1
+   1 | Prof Services - Project Management | Project Management | 56 | 56 | 1
+   Prof Services - Training | Training |  
+-- Bill of Materials 10
+   Site: |   |   |  
+   Quantity | Part # | Description | Price | Ext. Price
+   3 | CD53-256-HW | Verkada CD53 Indoor Dome Camera, 5MP, Zoom Lens, 256GB of Storage, Maximum 30 Days of Retention | 1599 | 4797
+   1 | CM42-256-HW | Verkada CM42 Indoor Mini Dome Camera, 5MP, Fixed Lens, 256GB of Storage, Maximum 30 Days of Retention | 899 | 899
+   4 | ACC-MNT-CJBOX-1 | Verkada Circle Junction Box Mount | 129 | 516
+   4 | LIC-CAM-5Y-CAP | Verkada 5-Year Camera License, Capacity Increase | 1099 | 4396
+   1 | Prof Services - Cabling Parts & Labor | Cabling, Camera Install & Positioning | 3140 | 3140
+   1 | Prof Services - Configuration | System Configuration | 225 | 225
+   1 | Prof Services - Project Management | Project Management | 56 | 56
+   Grand Total: | 14029
+-- Parts List 10
+   Quantity
+   >0
+   Quantity | Part # | Description | Price | Ext. Price
+   3 | CD53-256-HW | Verkada CD53 Indoor Dome Camera, 5MP, Zoom Lens, 256GB of Storage, Maximum 30 Days of Retention | 1599 | 4797
+   1 | CM42-256-HW | Verkada CM42 Indoor Mini Dome Camera, 5MP, Fixed Lens, 256GB of Storage, Maximum 30 Days of Retention | 899 | 899
+   4 | ACC-MNT-CJBOX-1 | Verkada Circle Junction Box Mount | 129 | 516
+   4 | LIC-CAM-5Y-CAP | Verkada 5-Year Camera License, Capacity Increase | 1099 | 4396
+   1 | Prof Services - Cabling Parts & Labor | Cabling, Camera Install & Positioning | 3140 | 3140
+   1 | Prof Services - Configuration | System Configuration | 225 | 225
+   1 | Prof Services - Project Management | Project Management | 56 | 56
+-- Contract Pricing 649
+   CB52-256E-HW | Verkada CB52-E Outdoor Bullet Camera, 5MP, Zoom Lens, 256GB of Storage, Maximum 30 Days of Retention | 1899 | A1 | 1519.2 | 987.48 | 949.5 | 2
+   CB52-256TE-HW | Verkada CB52-E Outdoor Bullet Camera, 5MP, Telephoto Zoom Lens, 256GB of Storage, Maximum 30 Days of Retention | 2099 | A1 | 1679.2 | 1091.48 | 1049.5 | 2
+   CB52-2TBE-HW | Verkada CB52-E Outdoor Bullet Camera, 5MP, Zoom Lens, 2TB of Storage, Maximum 365 Days of Retention | 6199 | A1 | 4959.2 | 3223.48 | 3099.5 | 2
+   CB52-2TBTE-HW | Verkada CB52-TE Outdoor Bullet Camera, 5MP, Telephoto Zoom Lens, 2TB of Storage, Maximum 365 Days of Retention | 6399 | A1 | 5119.2 | 3327.48 | 3199.5 | 2
+   CB52-512E-HW | Verkada CB52-E Outdoor Bullet Camera, 5MP, Zoom Lens, 512GB of Storage, Maximum 60 Days of Retention | 2599 | A1 | 2079.2 | 1351.48 | 1299.5 | 2
+   CB52-512TE-HW | Verkada CB52-E Outdoor Bullet Camera, 5MP, Telephoto Zoom Lens, 512GB of Storage, Maximum 60 Days of Retention | 2799 | A1 | 2239.2 | 1455.48 | 1399.5 | 2
+   CB52-768E-HW | Verkada CB52-E Outdoor Bullet Camera, 5MP, Zoom Lens, 768GB of Storage, Maximum 90 Days of Retention | 3299 | A1 | 2639.2 | 1715.48 | 1649.5 | 2
+   CB52-768TE-HW | Verkada CB52-E Outdoor Bullet Camera, 5MP, Telephoto Zoom Lens, 768GB of Storage, Maximum 90 Days of Retention | 3499 | A1 | 2799.2 | 1819.48 | 1749.5 | 2
+   CB53-1TBE-HW | Verkada CB53-E Outdoor Bullet Camera, 5MP, Zoom Lens, 768GB of Storage, Maximum 120 Days of Retention | 3999 | A1 | 3199.2 | 2079.48 | 1999.5 | 2
+   CB53-1TBTE-HW | Verkada CB53-E Outdoor Bullet Camera, 5MP, Telephoto Zoom Lens, 768GB of Storage, Maximum 120 Days of Retention | 4199 | A1 | 3359.2 | 2183.48 | 2099.5 | 2
+   CB53-256E-HW | Verkada CB53-E Outdoor Bullet Camera, 5MP, Zoom Lens, 256GB of Storage, Maximum 30 Days of Retention | 1899 | A1 | 1519.2 | 987.48 | 949.5 | 2
+   CB53-256TE-HW | Verkada CB53-E Outdoor Bullet Camera, 5MP, Telephoto Zoom Lens, 256GB of Storage, Maximum 30 Days of Retention | 2099 | A1 | 1679.2 | 1091.48 | 1049.5 | 2
+   CB53-2TBE-HW | Verkada CB53-E Outdoor Bullet Camera, 5MP, Zoom Lens, 2TB of Storage, Maximum 365 Days of Retention | 6199 | A1 | 4959.2 | 3223.48 | 3099.5 | 2
+   CB53-2TBTE-HW | Verkada CB53-TE Outdoor Bullet Camera, 5MP, Telephoto Zoom Lens, 2TB of Storage, Maximum 365 Days of Retention | 6399 | A1 | 5119.2 | 3327.48 | 3199.5 | 2
+   CB53-512E-HW | Verkada CB53-E Outdoor Bullet Camera, 5MP, Zoom Lens, 512GB of Storage, Maximum 60 Days of Retention | 2599 | A1 | 2079.2 | 1351.48 | 1299.5 | 2
+   CB53-512TE-HW | Verkada CB53-E Outdoor Bullet Camera, 5MP, Telephoto Zoom Lens, 512GB of Storage, Maximum 60 Days of Retention | 2799 | A1 | 2239.2 | 1455.48 | 1399.5 | 2
+   CB53-768E-HW | Verkada CB53-E Outdoor Bullet Camera, 5MP, Zoom Lens, 768GB of Storage, Maximum 90 Days of Retention | 3299 | A1 | 2639.2 | 1715.48 | 1649.5 | 2
+   CB53-768TE-HW | Verkada CB53-E Outdoor Bullet Camera, 5MP, Telephoto Zoom Lens, 768GB of Storage, Maximum 90 Days of Retention | 3499 | A1 | 2799.2 | 1819.48 | 1749.5 | 2
+   CB62-1TBE-HW | Verkada CB62-E Outdoor Bullet Camera, 4K, Zoom Lens, 1TB of Storage, Maximum 60 Days of Retention | 3799 | A1 | 3039.2 | 1975.48 | 1899.5 | 2
+   CB62-1TBTE-HW | Verkada CB62-TE Outdoor Bullet Camera, 4K, Telephoto Zoom Lens, 1TB of Storage, Maximum 60 Days of Retention | 3999 | A1 | 3199.2 | 2079.48 | 1999.5 | 2
+   CB62-2TBE-HW | Verkada CB62-E Outdoor Bullet Camera, 4K, Zoom Lens, 2TB of Storage, Maximum 90 Days of Retention | 5999 | A1 | 4799.2 | 3119.48 | 2999.5 | 2
+   CB62-2TBTE-HW | Verkada CB62-TE Outdoor Bullet Camera, 4K, Telephoto Zoom Lens, 2TB of Storage, Maximum 90 Days of Retention | 6199 | A1 | 4959.2 | 3223.48 | 3099.5 | 2
+   CB62-512E-HW | Verkada CB62-E Outdoor Bullet Camera, 4K, Zoom Lens, 512GB of Storage, Maximum 30 Days of Retention | 2399 | A1 | 1919.2 | 1247.48 | 1199.5 | 2
+   CB62-512TE-HW | Verkada CB62-TE Outdoor Bullet Camera, 4K, Telephoto Zoom Lens, 512GB of Storage, Maximum 30 Days of Retention | 2599 | A1 | 2079.2 | 1351.48 | 1299.5 | 2
+   CB63-1TBE-HW | Verkada CB63-E Outdoor Bullet Camera, 4K, Zoom Lens, 1TB of Storage, Maximum 60 Days of Retention | 3799 | A1 | 3039.2 | 1975.48 | 1899.5 | 2
+   CB63-1TBTE-HW | Verkada CB63-TE Outdoor Bullet Camera, 4K, Telephoto Zoom Lens, 1TB of Storage, Maximum 60 Days of Retention | 3999 | A1 | 3199.2 | 2079.48 | 1999.5 | 2
+   CB63-2TBE-HW | Verkada CB63-E Outdoor Bullet Camera, 4K, Zoom Lens, 2TB of Storage, Maximum 90 Days of Retention | 5999 | A1 | 4799.2 | 3119.48 | 2999.5 | 2
+   CB63-2TBTE-HW | Verkada CB63-TE Outdoor Bullet Camera, 4K, Telephoto Zoom Lens, 2TB of Storage, Maximum 90 Days of Retention | 6199 | A1 | 4959.2 | 3223.48 | 3099.5 | 2
+   CB63-3TBE-HW | Verkada CB63-E Outdoor Bullet Camera, 4K, Zoom Lens, 3TB of Storage, Maximum 120 Days of Retention | 8199 | A1 | 6559.2 | 4263.48 | 4099.5 | 2
+   CB63-3TBTE-HW | Verkada CB63-TE Outdoor Bullet Camera, 4K, Telephoto Zoom Lens, 3TB of Storage, Maximum 120 Days of Retention | 8399 | A1 | 6719.2 | 4367.48 | 4199.5 | 2
+   CB63-512E-HW | Verkada CB63-E Outdoor Bullet Camera, 4K, Zoom Lens, 512GB of Storage, Maximum 30 Days of Retention | 2399 | A1 | 1919.2 | 1247.48 | 1199.5 | 2
+   CB63-512TE-HW | Verkada CB63-TE Outdoor Bullet Camera, 4K, Telephoto Zoom Lens, 512GB of Storage, Maximum 30 Days of Retention | 2599 | A1 | 2079.2 | 1351.48 | 1299.5 | 2
+   CC300-4TB-HW | Verkada Command Connector, 1U rack mount, 30 day retention for up to 10 5MP or 5 4K channels, 4TB net storage | 4499 | A1 | 3599.2 | 2339.48 | 2249.5 | 1
+   CC300-8TB-HW | Verkada Command Connector, 1U rack mount, 60 day retention for up to 10 5MP or 5 4K channels, 8TB net storage | 4999 | A1 | 3999.2 | 2599.48 | 2499.5 | 1
+   CC500-16TB-HW | Verkada Command Connector, 1U rack mount, 60 day retention for up to 25 5MP or 12 4K channels, 16TB net storage | 7999 | A1 | 6399.2 | 4159.48 | 3999.5 | 1
+   CC500-8TB-HW | Verkada Command Connector, 1U rack mount, 30 day retention for up to 25 5MP or 12 4K channels, 8TB net storage. | 6999 | A1 | 5599.2 | 3639.48 | 3499.5 | 1
+   CC700-16TB-HW | Verkada Command Connector, 1U rack mount, 30 day retention for up to 50 5MP or 25 4K channels, 16TB net storage | 9999 | A1 | 7999.2 | 5199.48 | 4999.5 | 1
+   CC700-32TB-HW | Verkada Command Connector, 1U rack mount, 60 day retention for up to 50 5MP or 25 4K channels. 32TB net storage. | 11999 | A1 | 9599.2 | 6239.48 | 5999.5 | 1
+   CD22-256-HW | Verkada CD22 Indoor Dome Camera, 3MP, Fixed Lens, 256GB of Storage, Maximum 30 Days of Retention | 799 | A1 | 639.2 | 415.48 | 399.5 | 2
+   CD22-512-HW | Verkada CD22 Indoor Dome Camera, 3MP, Fixed Lens, 512GB of Storage, Maximum 60 Days of Retention | 1499 | A1 | 1199.2 | 779.48 | 749.5 | 2
+   CD22-768-HW | Verkada CD22 Indoor Dome Camera, 3MP, Fixed Lens, 768GB of Storage, Maximum 90 Days of Retention | 2199 | A1 | 1759.2 | 1143.48 | 1099.5 | 2
+   CD22-256E-HW | Verkada CD22 Outdoor Dome Camera, 3MP, Fixed Lens, 256GB of Storage, Maximum 30 Days of Retention | 999 | A1 | 799.2 | 519.48 | 499.5 | 2
+   CD22-512E-HW | Verkada CD22 Outdoor Dome Camera, 3MP, Fixed Lens, 512GB of Storage, Maximum 60 Days of Retention | 1699 | A1 | 1359.2 | 883.48 | 849.5 | 2
+   CD22-768E-HW | Verkada CD22 Outdoor Dome Camera, 3MP, Fixed Lens, 768GB of Storage, Maximum 90 Days of Retention | 2399 | A1 | 1919.2 | 1247.48 | 1199.5 | 2
+   CD32-256-HW | Verkada CD32 Indoor Dome Camera, 3MP, Fixed Lens, 256GB of Storage, Maximum 30 Days of Retention | 999 | A1 | 799.2 | 519.48 | 499.5 | 2
+   CD32-256E-HW | Verkada CD32 Outdoor Dome Camera, 3MP, Fixed Lens, 256GB of Storage, Maximum 30 Days of Retention | 1199 | A1 | 959.2 | 623.48 | 599.5 | 2
+   CD32-512-HW | Verkada CD32 Indoor Dome Camera, 3MP, Fixed Lens, 512GB of Storage, Maximum 60 Days of Retention | 1699 | A1 | 1359.2 | 883.48 | 849.5 | 2
+   CD32-512E-HW | Verkada CD32 Outdoor Dome Camera, 3MP, Fixed Lens, 512GB of Storage, Maximum 60 Days of Retention | 1899 | A1 | 1519.2 | 987.48 | 949.5 | 2
+   CD32-768-HW | Verkada CD32 Indoor Dome Camera, 3MP, Fixed Lens, 768GB of Storage, Maximum 90 Days of Retention | 2399 | A1 | 1919.2 | 1247.48 | 1199.5 | 2
+   CD32-768E-HW | Verkada CD32 Outdoor Dome Camera, 3MP, Fixed Lens, 768GB of Storage, Maximum 90 Days of Retention | 2599 | A1 | 2079.2 | 1351.48 | 1299.5 | 2
+   CD42-256-HW | Verkada CD42 Indoor Dome Camera, 5MP, Fixed Lens, 256GB of Storage, Maximum 30 Days of Retention | 999 | A1 | 799.2 | 519.48 | 499.5 | 2
+   CD42-256E-HW | Verkada CD42-E Outdoor Dome Camera, 5MP, Fixed Lens, 256GB of Storage, Maximum 30 Days of Retention | 1199 | A1 | 959.2 | 623.48 | 599.5 | 2
+   CD43-1TB-HW | Verkada CD43 Indoor Dome Camera, 5MP, Fixed Lens, 1TB of Storage, Maximum 120 Days of Retention | 3299 | A1 | 2639.2 | 1715.48 | 1649.5 | 2
+   CD43-1TBE-HW | Verkada CD43-E Outdoor Dome Camera, 5MP, Fixed Lens, 1TBE of Storage, Maximum 120 Days of Retention | 3499 | A1 | 2799.2 | 1819.48 | 1749.5 | 2
+   CD43-256-HW | Verkada CD43 Indoor Dome Camera, 5MP, Fixed Lens, 256GB of Storage, Maximum 30 Days of Retention | 1199 | A1 | 959.2 | 623.48 | 599.5 | 2
+   CD43-256E-HW | Verkada CD43-E Outdoor Dome Camera, 5MP, Fixed Lens, 256GB of Storage, Maximum 30 Days of Retention | 1399 | A1 | 1119.2 | 727.48 | 699.5 | 2
+   CD43-2TB-HW | Verkada CD43 Indoor Dome Camera, 5MP, Fixed Lens, 2TB of Storage, Maximum 365 Days of Retention | 5499 | A1 | 4399.2 | 2859.48 | 2749.5 | 2
+   CD43-2TBE-HW | Verkada CD43-E Outdoor Dome Camera, 5MP, Fixed Lens, 2TB of Storage, Maximum 365 Days of Retention | 5699 | A1 | 4559.2 | 2963.48 | 2849.5 | 2
+   CD43-512-HW | Verkada CD43 Indoor Dome Camera, 5MP, Fixed Lens, 512GB of Storage, Maximum 60 Days of Retention | 1899 | A1 | 1519.2 | 987.48 | 949.5 | 2
+   CD43-512E-HW | Verkada CD43-E Outdoor Dome Camera, 5MP, Fixed Lens, 512GB of Storage, Maximum 60 Days of Retention | 2099 | A1 | 1679.2 | 1091.48 | 1049.5 | 2
+   CD43-768-HW | Verkada CD43 Indoor Dome Camera, 5MP, Fixed Lens, 768GB of Storage, Maximum 90 Days of Retention | 2599 | A1 | 2079.2 | 1351.48 | 1299.5 | 2
+   CD43-768E-HW | Verkada CD43-E Outdoor Dome Camera, 5MP, Fixed Lens, 768GB of Storage, Maximum 90 Days of Retention | 2799 | A1 | 2239.2 | 1455.48 | 1399.5 | 2
+   CD52-256-HW | Verkada CD52 Indoor Dome Camera, 5MP, Zoom Lens, 256GB of Storage, Maximum 30 Days of Retention | 1199 | A1 | 959.2 | 623.48 | 599.5 | 2
+   CD52-256E-HW | Verkada CD52-E Outdoor Dome Camera, 5MP, Zoom Lens, 256GB of Storage, Maximum 30 Days of Retention | 1399 | A1 | 1119.2 | 727.48 | 699.5 | 2
+   CD53-1TB-HW | Verkada CD53 Indoor Dome Camera, 5MP, Zoom Lens, 1TB of Storage, Maximum 120 Days of Retention | 3699 | A1 | 2959.2 | 1923.48 | 1849.5 | 2
+   CD53-1TBE-HW | Verkada CD53-E Outdoor Dome Camera, 5MP, Zoom Lens, 1TB of Storage, Maximum 120 Days of Retention | 3899 | A1 | 3119.2 | 2027.48 | 1949.5 | 2
+   CD53-256-HW | Verkada CD53 Indoor Dome Camera, 5MP, Zoom Lens, 256GB of Storage, Maximum 30 Days of Retention | 1599 | A1 | 1279.2 | 831.48 | 799.5 | 2
+   CD53-256E-HW | Verkada CD53-E Outdoor Dome Camera, 5MP, Zoom Lens, 256GB of Storage, Maximum 30 Days of Retention | 1799 | A1 | 1439.2 | 935.48 | 899.5 | 2
+   CD53-2TB-HW | Verkada CD53 Indoor Dome Camera, 5MP, Zoom Lens, 2TB of Storage, Maximum 365 Days of Retention | 5899 | A1 | 4719.2 | 3067.48 | 2949.5 | 2
+   CD53-2TBE-HW | Verkada CD53-E Outdoor Dome Camera, 5MP, Zoom Lens, 2TB of Storage, Maximum 365 Days of Retention | 6099 | A1 | 4879.2 | 3171.48 | 3049.5 | 2

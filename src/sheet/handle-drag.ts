@@ -1,4 +1,5 @@
 import type { Box } from "../document/shapes.ts";
+import { resizeArrowCursor } from "./arrow-cursor.ts";
 import { handleAxesOf, type HandleId } from "./handles.ts";
 
 /**
@@ -22,17 +23,24 @@ const RESIZE_CURSORS = [
 
 const CURSOR_INDEX: Partial<Record<HandleId, number>> = { tl: 0, mt: 1, tr: 2, mr: 3, br: 4, mb: 5, bl: 6, ml: 7 };
 
-/** Spec 5.6 -- the resize cursor rotates with the shape. */
+/** The way each grabber pulls, in degrees clockwise from straight right. */
+const PULL_DEG: Partial<Record<HandleId, number>> = { mr: 0, br: 45, mb: 90, bl: 135, ml: 180, tl: 225, mt: 270, tr: 315 };
+
+/**
+ * Survey's cursors (handleCursors.js): a double arrow at the exact angle the grabber pulls on a
+ * resize grabber, and the pointing hand on the rotate handle. The value holds double quotes:
+ * escape it inside a style attribute.
+ */
 export function cursorForHandle(id: HandleId, angleDeg = 0): string {
   if (id === "mtr") {
-    return "crosshair";
+    return "pointer";
   }
   const base = CURSOR_INDEX[id];
   if (base === undefined) {
     return "move";
   }
   const offset = Math.round((((angleDeg % 360) + 360) % 360) / 45) % 8;
-  return RESIZE_CURSORS[(base + offset) % 8]!;
+  return resizeArrowCursor(PULL_DEG[id]! + angleDeg, RESIZE_CURSORS[(base + offset) % 8]!);
 }
 
 /** The corner or edge midpoint a handle sits on, in inches. */

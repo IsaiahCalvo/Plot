@@ -1,0 +1,11 @@
+import { open, shot, log, wait } from "./lib.mjs";
+const { browser, page, errors } = await open();
+await wait(page, 800);
+await page.click("[data-open-path]");
+await wait(page, 3000);
+await shot(page, "p1-opened");
+log("body", (await page.evaluate(() => document.body.innerText)).slice(0, 2500));
+log("attrs", await page.evaluate(() => [...new Set([...document.querySelectorAll("*")].flatMap(e => [...e.attributes].map(a => a.name).filter(n => n.startsWith("data-"))))].join(" ")));
+log("titles", await page.evaluate(() => [...document.querySelectorAll("[title],[aria-label]")].filter(e=>e.getBoundingClientRect().width>0).map(e => (e.getAttribute("aria-label")||"")+" | "+(e.getAttribute("title")||"")).join("\n")));
+log("errors", errors);
+await browser.close();

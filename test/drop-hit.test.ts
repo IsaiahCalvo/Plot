@@ -116,7 +116,8 @@ describe("stencil drop hit at sheet-fit zoom", () => {
       clientY: centerY,
       box: scene.box,
     });
-    expect(edge.xIn).toBe(scene.box.w);
+    // The point is the pointer's own, a hair past the box: nothing pulls it to the edge any more (endless canvas).
+    expect(edge.xIn).toBe(rawEdge.xIn);
     expect(edge.yIn).toBeGreaterThan(0);
 
     const dropped = applyAction({
@@ -125,7 +126,8 @@ describe("stencil drop hit at sheet-fit zoom", () => {
     });
     const device = dropped.devices[0];
     expect(device?.name).toBe("C-1-01");
-    expect(device?.placement).toMatchObject({ kind: "placed", sheetId: "B1", xIn: scene.box.w, yIn: edge.yIn });
+    // Dropped on the frame's very edge, the symbol stays where he let go; the frame crops what is past it.
+    expect(device?.placement).toMatchObject({ kind: "placed", sheetId: "B1", xIn: edge.xIn, yIn: edge.yIn });
   });
 
   it("does not create a Device for a miss off the Viewport or a click that stays on the stencil", () => {
@@ -265,5 +267,19 @@ describe("stencil drop hit at sheet-fit zoom", () => {
     const opened = openPlot({ path: file });
     expect(unplacedDevices(opened.devices)[0]?.placement).toEqual({ kind: "unplaced" });
     expect(opened.devices[0]?.placement.kind).not.toBe("placed");
+  });
+});
+
+describe("a Stencil tile on a phone drawer", () => {
+  const paper = { left: 0, top: 0, right: 390, bottom: 520 };
+  it("picks the Block on a tap even when the paper lies under the drawer", () => {
+    expect(
+      stencilDropTarget({ clientX: 54, clientY: 500, startX: 55, startY: 501, viewport: paper, titleBlock: null, unplaced: null, notes: null }),
+    ).toBe("pick");
+  });
+  it("never drops on paper a panel covers", () => {
+    expect(
+      stencilDropTarget({ clientX: 200, clientY: 480, startX: 54, startY: 500, viewport: paper, titleBlock: null, unplaced: null, notes: null, covered: true }),
+    ).toBe("miss");
   });
 });

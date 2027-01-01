@@ -1,0 +1,36 @@
+import { openJob, log, wait, state, shot } from "./lib.mjs";
+const { browser, page, errors } = await openJob();
+const ids = () => page.evaluate(() => [...document.querySelectorAll("[data-shape-layer] [data-shape-id]")].map((e) => e.dataset.shapeId));
+const b = await ids();
+await page.keyboard.press("r"); await page.keyboard.press("Enter"); await page.mouse.click(820, 520); await page.mouse.click(960, 640); await wait(page, 500);
+await page.keyboard.press("Escape"); await wait(page, 200); await page.keyboard.press("r"); await page.keyboard.press("Enter"); await page.mouse.click(990, 520); await page.mouse.click(1040, 600); await wait(page, 500);
+const made = (await ids()).filter((x) => !b.includes(x));
+log("made", made);
+await page.mouse.click(1200, 820); await wait(page, 200);
+// window select both
+await page.mouse.move(800, 500); await page.mouse.down(); await page.mouse.move(1050, 660, { steps: 8 }); await page.mouse.up(); await wait(page, 400);
+const box = () => page.evaluate(() => { const r = document.querySelector("[data-selection-box] .select-frame")?.getBoundingClientRect(); return r ? [Math.round(r.x), Math.round(r.y), Math.round(r.width), Math.round(r.height)] : null; });
+const hs = () => page.evaluate(() => [...document.querySelectorAll("[data-handle-group]")].map((e) => { const r = e.getBoundingClientRect(); return [e.getAttribute("data-handle"), Math.round(r.x + r.width / 2), Math.round(r.y + r.height / 2)]; }));
+log("sel", (await state(page)).selShape.length, await box());
+const h = await hs(); log("group handles", h);
+await shot(page, "multi-handles");
+const br = h.find((x) => x[0] === "br");
+await page.mouse.move(br[1], br[2]); await page.mouse.down(); await page.mouse.move(br[1] + 60, br[2] + 30, { steps: 6 });
+await shot(page, "multi-scaling");
+await page.mouse.up(); await wait(page, 500);
+log("after scale", { box: await box(), undo: (await state(page)).undo });
+const rz = (await hs()).find((x) => x[0] === "mtr");
+await page.mouse.move(rz[1], rz[2]); await page.mouse.down(); await page.keyboard.down("Shift"); await page.mouse.move(rz[1] + 40, rz[2] + 80, { steps: 8 });
+await shot(page, "multi-rotating");
+await page.mouse.up(); await page.keyboard.up("Shift"); await wait(page, 500);
+log("after rotate", { box: await box(), undo: (await state(page)).undo, sel: (await state(page)).selShape.length });
+await page.keyboard.press("Control+z"); await wait(page, 400);
+log("undo rotate", { box: await box(), undo: (await state(page)).undo, sel: (await state(page)).selShape.length });
+await page.keyboard.press("Control+z"); await wait(page, 400);
+log("undo scale", { box: await box(), undo: (await state(page)).undo, sel: (await state(page)).selShape.length });
+// zero-move click on a group handle
+const h2 = (await hs()).find((x) => x[0] === "tl");
+await page.mouse.click(h2[1], h2[2]); await wait(page, 400);
+log("click handle no move", { undo: (await state(page)).undo });
+log("errors", errors);
+await browser.close();

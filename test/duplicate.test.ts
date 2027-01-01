@@ -15,6 +15,8 @@ import {
   serializePlot,
 } from "../src/document/index.ts";
 import { makePng } from "./underlay-fixtures.ts";
+import { retitleForFloor } from "../src/document/duplicate.ts";
+import { withoutDefaultNotes } from "./bare-sheet.ts";
 
 const temps: string[] = [];
 
@@ -112,7 +114,7 @@ describe("Duplicate Sheet", () => {
     let document = withSheet(1);
     document = drop(document, "block-c");
     document = placeUnderlay(document);
-    document = applyAction({ document, action: { type: "addNotes", sheetId: "B1" } });
+    document = applyAction({ document: withoutDefaultNotes(document), action: { type: "addNotes", sheetId: "B1" } });
     document = applyAction({
       document,
       action: { type: "editTitleBlockField", sheetId: "B1", edit: { field: "drawingTitle", value: "Level 1" } },
@@ -130,7 +132,7 @@ describe("Duplicate Sheet", () => {
     let document = withSheet(1);
     document = drop(document, "block-c", 5, 4);
     document = placeUnderlay(document);
-    document = applyAction({ document, action: { type: "addNotes", sheetId: "B1" } });
+    document = applyAction({ document: withoutDefaultNotes(document), action: { type: "addNotes", sheetId: "B1" } });
     const noteId = findSheet(document, "B1")!.notes!.notes[0]!.id;
     document = applyAction({
       document,
@@ -164,7 +166,8 @@ describe("Duplicate Sheet", () => {
     document = applyAction({ document, action: { type: "nudgeUnderlay", sheetId: "B2", xIn: 1.5, yIn: 0.5 } });
     document = applyAction({
       document,
-      action: { type: "editTitleBlockField", sheetId: "B2", edit: { field: "site", value: "Copy site" } },
+      // The site is typed once for the set now, so the copy's own field is its drawing title.
+      action: { type: "editTitleBlockField", sheetId: "B2", edit: { field: "drawingTitle", value: "Copy title" } },
     });
     const sourceDeviceBefore = placedDevicesOnSheet(document.devices, "B1")[0]!;
     const copiedDevice = placedDevicesOnSheet(document.devices, "B2")[0]!;
@@ -180,6 +183,7 @@ describe("Duplicate Sheet", () => {
     const source = findSheet(document, "B1")!;
     expect(source.notes?.notes[0]?.text).toBe("Mount at 9 ft");
     expect(source.titleBlock.site).toBe("Adelphi");
+    expect(source.titleBlock.drawingTitle).not.toBe("Copy title");
     expect(source.viewport.underlay?.placement).toEqual(sourceBefore.viewport.underlay?.placement);
     expect(source.shapes[0]?.stroke.color).not.toBe("#c00");
     const sourceDevice = placedDevicesOnSheet(document.devices, "B1")[0]!;
@@ -195,7 +199,7 @@ describe("Duplicate Sheet", () => {
     document = drop(document, "block-c");
     document = drop(document, "block-d", 7, 4);
     document = placeUnderlay(document);
-    document = applyAction({ document, action: { type: "addNotes", sheetId: "B1" } });
+    document = applyAction({ document: withoutDefaultNotes(document), action: { type: "addNotes", sheetId: "B1" } });
     document = duplicate(document, 2, true);
 
     const opened = openPlot({
@@ -231,14 +235,24 @@ describe("Duplicate Sheet", () => {
 
   it("rejects an empty or invalid building floor", () => {
     const document = withSheet(1);
-    expect(() => duplicate(document, 0, true)).toThrow(/Building floor must be a whole number of 1 or more/);
-    expect(() => duplicate(document, 1.5, true)).toThrow(/Building floor must be a whole number of 1 or more/);
-    expect(() => duplicate(document, -2, true)).toThrow(/Building floor must be a whole number of 1 or more/);
+    expect(() => duplicate(document, 0, true)).toThrow(/Type a floor of 1 or more/);
+    expect(() => duplicate(document, 1.25, true)).toThrow(/Type a floor of 1 or more/);
+    expect(() => duplicate(document, -12, true)).toThrow(/Type a floor of 1 or more/);
+  });
+
+  it("names a new Page Page B01, and gives a copy the new number whether its source says Page or Sheet (KAL-592)", () => {
+    const fresh = withSheet(1);
+    expect(findSheet(fresh, "B1")!.name).toBe("Page B01");
+    expect(findSheet(duplicate(fresh, 2, false), "B2")!.name).toBe("Page B02");
+    const old = { ...fresh, sections: fresh.sections.map((section) => ({ ...section, sheets: section.sheets.map((sheet) => ({ ...sheet, name: "Sheet B01", titleBlock: { ...sheet.titleBlock, drawingTitle: "Sheet B01" } })) })) };
+    const copy = findSheet(duplicate(old, 2, false), "B2")!;
+    expect(copy.name).toBe("Page B02");
+    expect(copy.titleBlock.drawingTitle).toBe("Page B02");
   });
 
   it("duplicates a Sheet with no Devices", () => {
     let document = withSheet(1);
-    document = applyAction({ document, action: { type: "addNotes", sheetId: "B1" } });
+    document = applyAction({ document: withoutDefaultNotes(document), action: { type: "addNotes", sheetId: "B1" } });
     document = duplicate(document, 2, true);
     expect(document.devices).toEqual([]);
     expect(findSheet(document, "B2")?.notes?.notes).toHaveLength(1);
@@ -275,5 +289,42 @@ describe("Duplicate Sheet", () => {
     delete raw.duplicateBringDevices;
     const opened = parsePlot(`${JSON.stringify(raw, null, 2)}\n`);
     expect(opened.duplicateBringDevices).toBe(true);
+  });
+});
+
+describe("Duplicate Sheet for the next floor (workflow audit 5)", () => {
+  it("clears network facts and revisions by default, and takes the title from the dialog", () => {
+    let document = withSheet(1);
+    document = drop(document, "block-c");
+    const cameraId = document.devices[0]!.id;
+    document = applyAction({ document, action: { type: "editPatchingField", deviceId: cameraId, field: "ip", value: "10.20.1.102" } });
+    document = applyAction({ document, action: { type: "editTitleBlockField", sheetId: "B1", edit: { field: "drawingTitle", value: "First Floor Security Plan" } } });
+    document = applyAction({ document, action: { type: "editTitleBlockField", sheetId: "B1", edit: { field: "revision", row: 0, column: "number", value: "0" } } });
+    const copy = applyAction({
+      document,
+      action: { type: "duplicateSheet", sheetId: "B1", buildingFloor: 2, bringDevices: true, title: "Second Floor Security Plan" },
+    });
+    const b2 = findSheet(copy, "B2")!;
+    expect(b2.titleBlock.drawingTitle).toBe("Second Floor Security Plan");
+    expect(b2.titleBlock.revisions.every((row) => row.number === "")).toBe(true);
+    expect(findSheet(copy, "B1")!.titleBlock.revisions[0]!.number).toBe("0");
+    const floor2 = placedDevicesOnSheet(copy.devices, "B2");
+    expect(floor2.map((device) => [device.name, device.patch.ip])).toEqual([["C-2-01", ""]]);
+    expect(copy.devices.find((device) => device.id === cameraId)!.patch.ip).toBe("10.20.1.102");
+
+    const kept = applyAction({
+      document,
+      action: { type: "duplicateSheet", sheetId: "B1", buildingFloor: 2, bringDevices: true, copyPatch: true, copyRevisions: true },
+    });
+    expect(placedDevicesOnSheet(kept.devices, "B2")[0]!.patch.ip).toBe("10.20.1.102");
+    expect(findSheet(kept, "B2")!.titleBlock.revisions[0]!.number).toBe("0");
+  });
+
+  it("swaps the floor word in a title", () => {
+    expect(retitleForFloor("First Floor Security Plan", 1, 2)).toBe("Second Floor Security Plan");
+    expect(retitleForFloor("FIRST FLOOR PLAN", 1, 3)).toBe("THIRD FLOOR PLAN");
+    expect(retitleForFloor("Level 1 Access Control", 1, 2)).toBe("Level 2 Access Control");
+    expect(retitleForFloor("1st Floor Cameras", 1, 2)).toBe("2nd Floor Cameras");
+    expect(retitleForFloor("Security Plan", 1, 2)).toBe("Security Plan");
   });
 });

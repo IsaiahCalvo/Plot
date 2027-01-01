@@ -1,5 +1,5 @@
 import { screenPxToInches, screenPxToUserUnits } from "../document/drawing-geometry.ts";
-import { boxContains, geomContainsPoint, isClosedGeom, type Box, distanceToShape, type Shape } from "../document/shapes.ts";
+import { boxContains, isClosedGeom, shapeContainsPoint, type Box, distanceToShape, type Shape } from "../document/shapes.ts";
 import { PX_PER_IN } from "./camera.ts";
 import type { HandleId } from "./handles.ts";
 
@@ -30,8 +30,16 @@ export function hitStrokeUnits(zoom: number, weightIn: number): number {
 }
 
 /**
+ * The same width as a style that follows the zoom by itself (`--screen-px`), so a zoom that comes to rest makes no
+ * mark again: on a page with 1,500 marks that took 70 ms. `least`: the drawing's own width, in user units.
+ */
+export function hitStrokeCss(weightIn: number, least = 0): string {
+  return `stroke-width:max(${HIT_FLOOR_PX} * var(--screen-px, 1px), ${Math.round(Math.max(least, weightIn * PX_PER_IN + HIT_MARGIN_PX) * 1000) / 1000}px)`;
+}
+
+/**
  * How close, in inches, a pointer has to be to this Shape at this zoom: half the
- * fat stroke, because a stroke straddles its centreline.
+ * fat stroke, because a stroke straddles its centerline.
  */
 export function pickToleranceIn(zoom: number, weightIn: number): number {
   return hitStrokeUnits(zoom, weightIn) / (2 * PX_PER_IN);
@@ -87,7 +95,7 @@ export function interiorShapeUnderPointer(input: {
   }
   for (let index = input.shapes.length - 1; index >= 0; index -= 1) {
     const shape = input.shapes[index];
-    if (shape && isClosedGeom(shape.geom) && geomContainsPoint(shape.geom, input.point)) {
+    if (shape && isClosedGeom(shape.geom) && shapeContainsPoint(shape, input.point)) {
       return shape;
     }
   }
@@ -105,7 +113,7 @@ export function handleToleranceIn(zoom: number, handleScreenPx: number): number 
 /**
  * What a press means when the DOM reports a handle under the pointer.
  *
- * The rotate handle stands on a stem 36 screen px above the top-centre box
+ * The rotate handle stands on a stem 36 screen px above the top-center box
  * handle, and its grab circle has a screen-pixel floor so it is reachable at Fit
  * sheet. Both of those make it easier to hit, which is exactly the risk: a press
  * aimed at the top edge of a rectangle used to turn the rectangle instead of

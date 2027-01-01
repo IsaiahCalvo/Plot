@@ -1,0 +1,90 @@
+/* The list every drop-down opens (shell/list-card.ts): Survey's ValueSelect
+   card in Plot's own menu tokens (KAL-1001). */
+
+.list-card {
+  position: fixed;
+  inset: auto;
+  z-index: var(--z-popover);
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  width: max-content;
+  max-width: min(320px, calc(100vw - 16px));
+  height: auto;
+  margin: 0;
+  padding: var(--sp-1);
+  overflow: hidden;
+  border: 0;
+  border-radius: var(--r-menu);
+  background: var(--chrome);
+  box-shadow: var(--shadow-float);
+  color: var(--ink);
+  font: var(--menu-font);
+  user-select: none;
+  animation: plot-pop-down var(--dur-fade) var(--ease);
+}
+
+/* The card is capped to the room it has (float.ts); the rows are Survey's 320px at most, and scroll. */
+.lc-list {
+  flex: 0 1 auto;
+  min-height: 0;
+  max-height: 312px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.list-card[data-side="top"] {
+  animation-name: plot-pop-up;
+}
+
+.lc-row {
+  display: flex;
+  flex: none;
+  align-items: center;
+  box-sizing: border-box;
+  min-height: var(--h-control);
+  padding: 4px var(--menu-item-pad-x);
+  border-radius: var(--r-menu-row);
+  cursor: pointer;
+}
+
+/* The mouse moves the same mark the arrow keys do, so there is only ever one. */
+.lc-row:hover:not([aria-disabled="true"]),
+.lc-row.is-at:not([aria-disabled="true"]) {
+  background: var(--fill);
+}
+
+.lc-row[aria-selected="true"] {
+  background: var(--fill-2);
+  --press-fill: var(--pressed-2);
+  font-weight: var(--weight-strong);
+}
+
+.lc-row:active:not([aria-disabled="true"]) {
+  background: var(--press-fill, var(--pressed));
+}
+
+.lc-row[aria-disabled="true"] {
+  color: var(--ink-off);
+  cursor: not-allowed;
+}
+
+/* A long name takes a second line, then an ellipsis, as in Survey. */
+.lc-words {
+  display: -webkit-box;
+  min-width: 0;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  overflow-wrap: anywhere;
+}
+
+.lc-group {
+  margin: 0;
+  padding: 6px var(--menu-item-pad-x) 2px;
+  color: var(--ink-muted);
+  font-size: 11px;
+  font-weight: var(--weight-strong);
+  line-height: 16px;
+}

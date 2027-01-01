@@ -25,7 +25,10 @@ describe("title strip", () => {
     expect(html).toContain('class="tb-project"');
     expect(html).toContain("EASTERN DATACOMM, LLC");
     expect(html).toContain("REVISION");
-    expect(html).not.toContain("<svg");
+    // The words are HTML; the lines layer at the printed weights (2026-10-04) and a floor plan's north arrow (KAL-1019) are SVG.
+    const words = html.replace(/<svg class="tb-(lines|north)"[\s\S]*?<\/svg>/g, "");
+    expect(words).not.toContain("<svg");
+    expect(words).not.toContain("<text");
     expect(html).not.toMatch(/labelText|Project<\/text>/);
     expect(html).not.toContain(">Project<");
     expect(html).not.toContain(">Address<");
@@ -95,9 +98,9 @@ describe("title block field helpers", () => {
     expect(overflowLineCount({ over: 0.4, lineHeight: 12 })).toBe(0);
     expect(overflowLineCount({ over: 13, lineHeight: 12 })).toBe(2);
     expect(overflowSentence("Systems Description", 1)).toBe(
-      "Systems Description is 1 line over its box and will clip when issued.",
+      "Systems Description is 1 line over its box and gets cut off when issued.",
     );
-    expect(overflowSentence("Address", 3)).toBe("Address is 3 lines over its box and will clip when issued.");
+    expect(overflowSentence("Address", 3)).toBe("Address is 3 lines over its box and gets cut off when issued.");
   });
 
   it("takes a pasted paragraph into a single-line field as one line", () => {

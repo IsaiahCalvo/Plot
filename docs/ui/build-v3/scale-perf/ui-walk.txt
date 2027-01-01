@@ -1,0 +1,31 @@
+PASS 60 Sheets: the strip shows it is cut and offers the list (sheet-tab-rail is-overflow is-cut-end)
+PASS mouse wheel scrolls the tab strip (scrollLeft 480)
+PASS the list names every Sheet (60 rows)
+PASS picking E13 from the list opens it and scrolls its tab into view
+PASS Ctrl+PageUp opens the previous Sheet
+PASS Ctrl+PageDown opens the next Sheet
+PASS no page errors (60 Sheets)
+PASS Door Schedule pairs the Demo's front door reader and contact (1 | CR-1-01 | Card reader (CR) | B01 | Reception door | CR-1-01 | DC-1-01 |  | Reception |  / 2 | CR-1-02 | Card reader (CR) | B01 |  |  |  |  | Conference 110 |  / 3 | CR-1-03 | Card reader (CR) | B02 | B02 door | CR-1-03 | DC-1-02 |  |  | )
+PASS opening a schedule writes no undo step (Nothing to undo)
+PASS opening a schedule leaves the job file as it was
+PASS blank Locations show the plan's rooms (Reception)
+PASS right-click on a schedule row opens one menu, Plot's (Show on planShift+Z, Delete Device…, CopyCtrl+C, PasteCtrl+V, ClearDelete)
+PASS Title block mode: the right panel does not scroll sideways (overflow 0px)
+PASS no page errors (schedules)
+PASS 1024: the schedule card keeps its close button on the card ({"in":true,"card":428,"overlap":false})
+PASS 1024: Find, Full width, Put on sheet and Import move into the … menu (4 rows)
+PASS no page errors (1024)
+PASS phone: 500-Device Sheet pinches and settles (490 marks)
+PASS no page errors (phone)
+PASS keyboard: Tab reaches the plan's Devices, named by tag and type (ACP-1-01, Access panel)
+PASS keyboard: arrows walk the Devices in tag order (C-1-02, Camera)
+PASS keyboard: Space picks the focused Device
+PASS keyboard: Enter on a picked Device opens its fields (SELECT)
+PASS keyboard: Esc goes back to the Device
+PASS keyboard: the next Tab leaves the plan (one stop, not every Device) (BUTTON.dock-btn Select)
+PASS keyboard: arrows walk the Stencil tiles (Camera -> Card reader)
+PASS keyboard: Enter arms the Block and shows a placement cursor
+PASS keyboard: Enter drops the Device at the cursor, and again beside it (12 -> 14)
+PASS no page errors (keyboard)
+
+29 passed, 0 failed

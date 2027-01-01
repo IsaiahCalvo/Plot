@@ -1,0 +1,21 @@
+// W3: duplicate the floor 1 Sheet for floor 2, then adjust (new underlay page, title, tags).
+import { open, shot, log, wait, click, clickXY, type, key, tally, t0, secs, visibleText } from "./lib.mjs";
+const { browser, page, errors } = await open();
+await page.click('[data-open-path*="Maple"]'); await wait(page, 2000);
+const T = t0();
+await click(page, 'button:has-text("Duplicate sheet")'); await wait(page, 600);
+await shot(page, "w3a-1-dialog");
+log("dialog", await page.evaluate(() => [...document.querySelectorAll("[role=dialog], .dialog, dialog")].filter((e) => e.getClientRects().length).map((e) => e.innerText.replace(/\n/g, " | ")).join(" || ")));
+log("inputs", await page.evaluate(() => [...document.querySelectorAll("[role=dialog] input, .dialog input, dialog input")].filter((e) => e.getClientRects().length).map((e) => `${e.type}:${e.value}:${e.checked}`)));
+log("focus", await page.evaluate(() => document.activeElement?.outerHTML.slice(0, 120)));
+await key(page, "Enter"); await wait(page, 1500);
+await shot(page, "w3a-2-copy");
+log("tabs", await page.evaluate(() => document.querySelector(".sheet-tabs, [data-sheet-tabs]")?.innerText.replace(/\n/g, " ")));
+log("tags on copy", await page.evaluate(() => [...document.querySelectorAll("[data-device-id]")].map((e) => e.textContent.trim()).filter(Boolean).join(" ")));
+log("tb", (await page.evaluate(() => document.querySelector("[data-title-block]")?.innerText.replace(/\n/g, " | "))).slice(0, 400));
+log("panel", await page.evaluate(() => document.querySelector(".props-panel")?.innerText.replace(/\n/g, " | ")));
+log("notes on copy", await page.evaluate(() => [...document.querySelectorAll("[data-notes-frame] [data-note-text]")].map((e) => e.value)));
+log("time", secs(T)); log("tally", tally); log("errors", errors);
+await browser.close();
+const { execSync } = await import("node:child_process"); const { S } = await import("./lib.mjs");
+execSync(`rm -rf "${S}/maple-dup" && cp -r "${S}/wf-jobs/Maple Ave School" "${S}/maple-dup"`);

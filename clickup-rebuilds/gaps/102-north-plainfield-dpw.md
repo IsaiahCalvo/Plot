@@ -1,0 +1,13 @@
+# Job 102: North Plainfield DPW camera replacement with i-PRO 4K (ClickUp 86ahv6mpa)
+
+- Job: jobs/North Plainfield DPW/ ("North Plainfield DPW.pdf"). Built Nov 14 on bf4c8522 from the System Surveyor aerial layout (Jul 30 2026) and the i-PRO quote of Aug 28 (X-0000IZdDpQAL, $23,779.40). i-PRO calculator, SOW and photos not downloaded. 9 Pages, job check passes.
+- Built: plan = the layout's aerial (xref 31), photo tone, scale guessed then NTS, north unknown. Six cameras at the layout spots with the layout's headings read from its wedges (work/marks.py): C-1-01/02 WV-S8574L multi-sensors on the 254 Steiner corners with four heads each (`device view --heads`), C-1-03/05/06 WV-S15700-V2LN bullets, C-1-04 WV-S25700-V2LN dome. Two more bullets unplaced (the quote buys 5, the layout shows 3). Typicals R1/Q1/N1 retyped from the i-PRO S8544L/S15500/S25500 library ones with the quote's mounts (WV-QCN500-W corner, WV-QSR503-W shroud, WV-QWL501-W, WV-QJB500-W, WV-QWL500-W); corner bracket drawn through swap-part. NVR-RL-1-48TB-V8 as a BOM row. Closet "DPW Office" verify (head end not on the layout), network and rack by others.
+
+1. FIXED (lead thread, Nov 14: catalog and lenses for WV-S8574L, S15700-V2LN, S15701-Z3L, S25700-V2LN from i-PRO's sheets; library Typicals N34 dome wall, Q11 and Q12 bullets, R20 multi-sensor wall. The S15700-V2LN's PoE comes from a reseller's copy of the sheet, 802.3af Class 2, 3.8 W: check it) The 2026 i-PRO 4K line (WV-S8574L, WV-S15700-V2LN, WV-S15701-Z3L, WV-S25700-V2LN) is not in Plot's catalog: rows were retyped on the older S8544L/S15500/S25500 Typicals, so lens figures (reach, angle) are the old models'. Adding them would draw the right cones.
+2. FIXED (lead thread, Nov 14: gear catalog NVRRL, NVR-RL-1-48TB-V8, 1U, 21.5 in deep, 300 W, 48 TB raw / 32 TB usable: `gear add <job> <closet> NVR-RL-1-48TB-V8`) No recorder part for i-PRO/Video Insight servers (NVR-RL-1-48TB-V8 also in job 85): typed as a BOM row, so the riser and wall layout show no recorder and the storage table has no box to size against.
+3. NOTE Quote vs layout disagree on bullet count (5 vs 3) and model (S15700-V2LN vs S15701-Z3L); built the later quote's model and count, two bullets unplaced.
+4. NOTE The aerial keeps the layout's red cable-path pin (baked into the picture).
+5. WITHDRAWN (Nov 14, found later) A Sheet does rename: `sheet title <job> <sheet> --field drawingTitle --value "Site Plan"`. Only discoverability: `sheet set` and `sheet list` do not point to it.
+
+## Re-check Nov 15 on lead 0aaea6f1 (rebuild thread)
+Re-issued: 9 Pages, check passes. Swapped to the library i-PRO WV-S8574L, WV-S15700-V2LN and WV-S25700-V2LN, so the three warnings are gone.

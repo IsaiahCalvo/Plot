@@ -75,8 +75,8 @@ describe("moving a Shape", () => {
 
   it("refuses to move a Shape that is not on the Sheet", () => {
     const sheet = findSheet(withLine(), "B1")!;
-    expect(() => moveShapesOn(sheet, ["nope"], 1, 0)).toThrow(/not on this Sheet/);
-    expect(() => moveShapesOn(sheet, [], 1, 0)).toThrow(/Pick a Shape/);
+    expect(() => moveShapesOn(sheet, ["nope"], 1, 0)).toThrow(/not on this Page/);
+    expect(() => moveShapesOn(sheet, [], 1, 0)).toThrow(/Pick an Annotation/);
   });
 });
 
@@ -118,12 +118,12 @@ describe("resizing a Shape", () => {
     const sheet = findSheet(withLine(), "B1")!;
     const box = { xIn: 2, yIn: 2, widthIn: 8, heightIn: 1 };
     expect(geomBox(resizeShapeOn(sheet, sheet.shapes[0]!.id, box).shapes[0]!.geom).widthIn).toBeCloseTo(8, 6);
-    expect(() => resizeShapeOn(sheet, "nope", box)).toThrow(/not on this Sheet/);
+    expect(() => resizeShapeOn(sheet, "nope", box)).toThrow(/not on this Page/);
   });
 });
 
 describe("rotating a Shape", () => {
-  it("turns a line a quarter turn about its own centre", () => {
+  it("turns a line a quarter turn about its own center", () => {
     const turned = rotateShapeAbout(line({ xIn: 2, yIn: 4 }, { xIn: 6, yIn: 4 }), 90);
     expect(turned.geom).toMatchObject({ a: { xIn: 4, yIn: 2 }, b: { xIn: 4, yIn: 6 } });
   });

@@ -1,0 +1,172 @@
+node bin/plot.mjs device add 'Somers Point' --block GW --sheet B01 --typical library:M17 --at 4.711,8.981 --location GWE-1 | grep -E 'error'
+node bin/plot.mjs device add 'Somers Point' --block D --sheet B01 --typical library:C3 --at 5.168,9.293 --at 4.213,9.220 --at 4.754,8.430 --location 'Classroom door near GWE-1' | grep -E 'error'
+node bin/plot.mjs device add 'Somers Point' --block GW --sheet B01 --typical library:M17 --at 4.711,10.639 --location GWE-2 | grep -E 'error'
+node bin/plot.mjs device add 'Somers Point' --block D --sheet B01 --typical library:C3 --at 5.168,10.951 --at 4.255,10.327 --location 'Classroom door near GWE-2' | grep -E 'error'
+node bin/plot.mjs device add 'Somers Point' --block GW --sheet B01 --typical library:M17 --at 4.057,12.778 --location GWE-3 | grep -E 'error'
+node bin/plot.mjs device add 'Somers Point' --block D --sheet B01 --typical library:C3 --at 4.513,13.090 --at 3.601,12.465 --location 'Classroom door near GWE-3' | grep -E 'error'
+node bin/plot.mjs device add 'Somers Point' --block GW --sheet B01 --typical library:M17 --at 4.697,14.057 --location GWE-4 | grep -E 'error'
+node bin/plot.mjs device add 'Somers Point' --block D --sheet B01 --typical library:C3 --at 5.153,14.370 --at 4.241,13.745 --location 'Classroom door near GWE-4' | grep -E 'error'
+node bin/plot.mjs device add 'Somers Point' --block GW --sheet B01 --typical library:M17 --at 4.653,15.803 --location GWE-5 | grep -E 'error'
+node bin/plot.mjs device add 'Somers Point' --block D --sheet B01 --typical library:C3 --at 5.109,16.115 --at 4.197,15.491 --location 'Classroom door near GWE-5' | grep -E 'error'
+node bin/plot.mjs device add 'Somers Point' --block GW --sheet B01 --typical library:M17 --at 4.639,17.286 --location GWE-6 | grep -E 'error'
+node bin/plot.mjs device add 'Somers Point' --block D --sheet B01 --typical library:C3 --at 5.095,17.599 --at 4.183,16.974 --location 'Classroom door near GWE-6' | grep -E 'error'
+node bin/plot.mjs device add 'Somers Point' --block GW --sheet B01 --typical library:M17 --at 4.188,18.101 --location GWE-7 | grep -E 'error'
+node bin/plot.mjs device add 'Somers Point' --block D --sheet B01 --typical library:C3 --at 4.644,18.413 --at 3.732,17.789 --location 'Classroom door near GWE-7' | grep -E 'error'
+node bin/plot.mjs device add 'Somers Point' --block GW --sheet B01 --typical library:M17 --at 9.031,10.290 --location GWE-8 | grep -E 'error'
+node bin/plot.mjs device add 'Somers Point' --block D --sheet B01 --typical library:C3 --at 9.487,10.602 --at 8.575,9.978 --location 'Classroom door near GWE-8' | grep -E 'error'
+node bin/plot.mjs device add 'Somers Point' --block GW --sheet B01 --typical library:M17 --at 11.388,10.058 --location GWE-9 | grep -E 'error'
+node bin/plot.mjs device add 'Somers Point' --block D --sheet B01 --typical library:C3 --at 11.844,10.370 --at 10.931,9.746 --location 'Classroom door near GWE-9' | grep -E 'error'
+node bin/plot.mjs device add 'Somers Point' --block GW --sheet B01 --typical library:M17 --at 13.148,10.058 --location GWE-10 | grep -E 'error'
+node bin/plot.mjs device add 'Somers Point' --block D --sheet B01 --typical library:C3 --at 13.604,10.370 --at 12.691,9.746 --location 'Classroom door near GWE-10' | grep -E 'error'
+node bin/plot.mjs device add 'Somers Point' --block GW --sheet B01 --typical library:M17 --at 15.344,10.058 --location GWE-11 | grep -E 'error'
+node bin/plot.mjs device add 'Somers Point' --block D --sheet B01 --typical library:C3 --at 15.800,10.370 --at 14.888,9.746 --location 'Classroom door near GWE-11' | grep -E 'error'
+node bin/plot.mjs device add 'Somers Point' --block GW --sheet B01 --typical library:M17 --at 17.729,10.058 --location GWE-12 | grep -E 'error'
+node bin/plot.mjs device add 'Somers Point' --block D --sheet B01 --typical library:C3 --at 18.185,10.370 --at 17.273,9.746 --location 'Classroom door near GWE-12' | grep -E 'error'
+node bin/plot.mjs device add 'Somers Point' --block GW --sheet B01 --typical library:M17 --at 20.187,9.985 --location GWE-13 | grep -E 'error'
+node bin/plot.mjs device add 'Somers Point' --block D --sheet B01 --typical library:C3 --at 20.643,10.297 --at 19.731,9.673 --location 'Classroom door near GWE-13' | grep -E 'error'
+node bin/plot.mjs device add 'Somers Point' --block GW --sheet B01 --typical library:M17 --at 22.020,9.199 --location GWE-14 | grep -E 'error'
+node bin/plot.mjs device add 'Somers Point' --block D --sheet B01 --typical library:C3 --at 22.476,9.512 --at 21.564,8.887 --location 'Classroom door near GWE-14' | grep -E 'error'
+node bin/plot.mjs device add 'Somers Point' --block GW --sheet B01 --typical library:M17 --at 24.144,9.199 --location GWE-15 | grep -E 'error'
+node bin/plot.mjs device add 'Somers Point' --block D --sheet B01 --typical library:C3 --at 24.600,9.512 --at 23.687,8.887 --location 'Classroom door near GWE-15' | grep -E 'error'
+node bin/plot.mjs device add 'Somers Point' --block GW --sheet B01 --typical library:M17 --at 23.562,8.065 --location GWE-16 | grep -E 'error'
+node bin/plot.mjs device add 'Somers Point' --block D --sheet B01 --typical library:C3 --at 24.018,8.377 --at 23.106,7.753 --location 'Classroom door near GWE-16' | grep -E 'error'
+node bin/plot.mjs device add 'Somers Point' --block GW --sheet B01 --typical library:M17 --at 20.725,12.588 --location GWE-17 | grep -E 'error'
+node bin/plot.mjs device add 'Somers Point' --block D --sheet B01 --typical library:C3 --at 21.182,12.901 --at 20.269,12.276 --location 'Classroom door near GWE-17' | grep -E 'error'
+node bin/plot.mjs device add 'Somers Point' --block GW --sheet B01 --typical library:M17 --at 19.373,13.723 --location GWE-18 | grep -E 'error'
+node bin/plot.mjs device add 'Somers Point' --block D --sheet B01 --typical library:C3 --at 19.829,14.035 --at 18.917,13.411 --location 'Classroom door near GWE-18' | grep -E 'error'
+node bin/plot.mjs device add 'Somers Point' --block GW --sheet B01 --typical library:M17 --at 24.536,13.592 --location GWE-19 | grep -E 'error'
+node bin/plot.mjs device add 'Somers Point' --block D --sheet B01 --typical library:C3 --at 24.992,13.904 --at 24.080,13.280 --location 'Classroom door near GWE-19' | grep -E 'error'
+node bin/plot.mjs device add 'Somers Point' --block GW --sheet B01 --typical library:M17 --at 25.714,15.163 --location GWE-20 | grep -E 'error'
+node bin/plot.mjs device add 'Somers Point' --block D --sheet B01 --typical library:C3 --at 26.171,15.475 --at 25.258,14.851 --location 'Classroom door near GWE-20' | grep -E 'error'
+node bin/plot.mjs device add 'Somers Point' --block GW --sheet B01 --typical library:M17 --at 20.478,15.687 --location GWE-21 | grep -E 'error'
+node bin/plot.mjs device add 'Somers Point' --block D --sheet B01 --typical library:C3 --at 20.934,15.999 --at 20.022,15.374 --location 'Classroom door near GWE-21' | grep -E 'error'
+node bin/plot.mjs device add 'Somers Point' --block GW --sheet B01 --typical library:M17 --at 18.224,16.705 --location GWE-22 | grep -E 'error'
+node bin/plot.mjs device add 'Somers Point' --block D --sheet B01 --typical library:C3 --at 18.680,17.017 --at 17.768,16.393 --location 'Classroom door near GWE-22' | grep -E 'error'
+node bin/plot.mjs device add 'Somers Point' --block GW --sheet B01 --typical library:M17 --at 17.147,16.705 --location GWE-23 | grep -E 'error'
+node bin/plot.mjs device add 'Somers Point' --block D --sheet B01 --typical library:C3 --at 17.604,17.017 --at 16.691,16.393 --location 'Classroom door near GWE-23' | grep -E 'error'
+node bin/plot.mjs device add 'Somers Point' --block GW --sheet B01 --typical library:M17 --at 18.136,15.716 --location GWE-24 | grep -E 'error'
+node bin/plot.mjs device add 'Somers Point' --block D --sheet B01 --typical library:C3 --at 18.593,16.028 --at 17.680,15.404 --location 'Classroom door near GWE-24' | grep -E 'error'
+node bin/plot.mjs device add 'Somers Point' --block GW --sheet B01 --typical library:M17 --at 16.740,15.730 --location GWE-25 | grep -E 'error'
+node bin/plot.mjs device add 'Somers Point' --block D --sheet B01 --typical library:C3 --at 17.196,16.042 --at 16.284,15.418 --location 'Classroom door near GWE-25' | grep -E 'error'
+node bin/plot.mjs device add 'Somers Point' --block GW --sheet B01 --typical library:M17 --at 14.951,15.730 --location GWE-26 | grep -E 'error'
+node bin/plot.mjs device add 'Somers Point' --block D --sheet B01 --typical library:C3 --at 15.407,16.042 --at 14.495,15.418 --location 'Classroom door near GWE-26' | grep -E 'error'
+node bin/plot.mjs device add 'Somers Point' --block GW --sheet B01 --typical library:M17 --at 12.144,15.861 --location GWE-27 | grep -E 'error'
+node bin/plot.mjs device add 'Somers Point' --block D --sheet B01 --typical library:C3 --at 12.600,16.173 --at 11.688,15.549 --location 'Classroom door near GWE-27' | grep -E 'error'
+node bin/plot.mjs device add 'Somers Point' --block GW --sheet B01 --typical library:M17 --at 9.031,15.759 --location GWE-28 | grep -E 'error'
+node bin/plot.mjs device add 'Somers Point' --block D --sheet B01 --typical library:C3 --at 9.487,16.071 --at 8.575,15.447 --location 'Classroom door near GWE-28' | grep -E 'error'
+node bin/plot.mjs device add 'Somers Point' --block GW --sheet B01 --typical library:M17 --at 9.031,13.854 --location GWE-29 | grep -E 'error'
+node bin/plot.mjs device add 'Somers Point' --block D --sheet B01 --typical library:C3 --at 9.487,14.166 --at 8.575,13.542 --location 'Classroom door near GWE-29' | grep -E 'error'
+node bin/plot.mjs device add 'Somers Point' --block GW --sheet B01 --typical library:M17 --at 9.148,11.105 --location GWE-30 | grep -E 'error'
+node bin/plot.mjs device add 'Somers Point' --block D --sheet B01 --typical library:C3 --at 9.604,11.417 --at 8.691,10.793 --location 'Classroom door near GWE-30' | grep -E 'error'
+node bin/plot.mjs device add 'Somers Point' --block D --sheet B01 --typical library:A8 --at 5.133,7.338 --location Ext.-E-1 | grep -E 'error'
+# EXT-E-1 existing
+node bin/plot.mjs device add 'Somers Point' --block D --sheet B01 --typical library:A8 --at 5.002,18.654 --location Ext.-E-2 | grep -E 'error'
+# EXT-E-2 existing
+node bin/plot.mjs device add 'Somers Point' --block D --sheet B01 --typical library:A8 --at 10.268,8.967 --location Ext.-E-3 | grep -E 'error'
+# EXT-E-3 existing
+node bin/plot.mjs device add 'Somers Point' --block D --sheet B01 --typical library:A8 --at 21.235,7.512 --location Ext.-E-4 | grep -E 'error'
+# EXT-E-4 existing
+node bin/plot.mjs device add 'Somers Point' --block D --sheet B01 --typical library:A8 --at 20.187,17.868 --location Ext.-E-5 | grep -E 'error'
+# EXT-E-5 existing
+node bin/plot.mjs device add 'Somers Point' --block D --sheet B01 --typical library:A8 --at 26.020,12.210 --location Ext.-E-6 | grep -E 'error'
+# EXT-E-6 existing
+node bin/plot.mjs device add 'Somers Point' --block D --sheet B01 --typical library:A8 --at 25.671,17.097 --location Ext.-E-7 | grep -E 'error'
+# EXT-E-7 existing
+node bin/plot.mjs device add 'Somers Point' --block D --sheet B01 --typical library:A8 --at 7.097,14.028 --location Ext.-N-1 | grep -E 'error'
+# EXT-N-1 new
+node bin/plot.mjs device add 'Somers Point' --block D --sheet B01 --typical library:A8 --at 11.533,7.716 --location Ext.-N-2 | grep -E 'error'
+# EXT-N-2 new
+node bin/plot.mjs device add 'Somers Point' --block D --sheet B01 --typical library:A8 --at 10.239,12.356 --location Ext.-N-3 | grep -E 'error'
+# EXT-N-3 new
+node bin/plot.mjs device add 'Somers Point' --block D --sheet B01 --typical library:A8 --at 10.239,13.098 --location Ext.-N-4 | grep -E 'error'
+# EXT-N-4 new
+node bin/plot.mjs device add 'Somers Point' --block D --sheet B01 --typical library:A8 --at 10.166,13.854 --location Ext.-N-5 | grep -E 'error'
+# EXT-N-5 new
+node bin/plot.mjs device add 'Somers Point' --block D --sheet B01 --typical library:A8 --at 10.369,17.025 --location Ext.-N-6 | grep -E 'error'
+# EXT-N-6 new
+node bin/plot.mjs device add 'Somers Point' --block D --sheet B01 --typical library:A8 --at 18.326,13.054 --location Ext.-N-7 | grep -E 'error'
+# EXT-N-7 new
+node bin/plot.mjs device add 'Somers Point' --block D --sheet B01 --typical library:A8 --at 27.067,12.967 --location Ext.-N-8 | grep -E 'error'
+# EXT-N-8 new
+node bin/plot.mjs device add 'Somers Point' --block D --sheet B01 --typical library:A8 --at 26.645,7.265 --location Ext.-N-9 | grep -E 'error'
+# EXT-N-9 new
+node bin/plot.mjs device add 'Somers Point' --block D --sheet B01 --typical library:A8 --at 20.056,16.472 --location Int-E-1 | grep -E 'error'
+# INT-E-1 existing
+node bin/plot.mjs device add 'Somers Point' --block D --sheet B01 --typical library:A8 --at 20.187,16.996 --location Int-E-2 | grep -E 'error'
+# INT-E-2 existing
+node bin/plot.mjs device add 'Somers Point' --block GW --sheet B02 --typical library:M17 --at 5.788,16.744 --location GWE-1 | grep -E 'error'
+node bin/plot.mjs device add 'Somers Point' --block D --sheet B02 --typical library:C3 --at 6.307,17.098 --at 5.222,17.015 --at 5.836,16.117 --location 'Classroom door near GWE-1' | grep -E 'error'
+node bin/plot.mjs device add 'Somers Point' --block GW --sheet B02 --typical library:M17 --at 7.193,12.396 --location GWE-2 | grep -E 'error'
+node bin/plot.mjs device add 'Somers Point' --block D --sheet B02 --typical library:C3 --at 7.712,12.751 --at 6.627,12.668 --at 7.241,11.770 --location 'Classroom door near GWE-2' | grep -E 'error'
+node bin/plot.mjs device add 'Somers Point' --block GW --sheet B02 --typical library:M17 --at 12.136,9.074 --location GWE-3 | grep -E 'error'
+node bin/plot.mjs device add 'Somers Point' --block D --sheet B02 --typical library:C3 --at 12.654,9.428 --at 11.569,9.345 --at 12.184,8.447 --location 'Classroom door near GWE-3' | grep -E 'error'
+node bin/plot.mjs device add 'Somers Point' --block GW --sheet B02 --typical library:M17 --at 12.037,11.090 --location GWE-4 | grep -E 'error'
+node bin/plot.mjs device add 'Somers Point' --block D --sheet B02 --typical library:C3 --at 12.555,11.445 --at 11.470,11.362 --at 12.085,10.464 --location 'Classroom door near GWE-4' | grep -E 'error'
+node bin/plot.mjs device add 'Somers Point' --block GW --sheet B02 --typical library:M17 --at 13.111,14.215 --location GWE-5 | grep -E 'error'
+node bin/plot.mjs device add 'Somers Point' --block D --sheet B02 --typical library:C3 --at 13.629,14.569 --at 12.545,14.486 --at 13.159,13.588 --location 'Classroom door near GWE-5' | grep -E 'error'
+node bin/plot.mjs device add 'Somers Point' --block GW --sheet B02 --typical library:M17 --at 14.301,14.281 --location GWE-6 | grep -E 'error'
+node bin/plot.mjs device add 'Somers Point' --block D --sheet B02 --typical library:C3 --at 14.820,14.635 --at 13.735,14.552 --at 14.349,13.654 --location 'Classroom door near GWE-6' | grep -E 'error'
+node bin/plot.mjs device add 'Somers Point' --block GW --sheet B02 --typical library:M17 --at 15.442,15.372 --location GWE-7 | grep -E 'error'
+node bin/plot.mjs device add 'Somers Point' --block D --sheet B02 --typical library:C3 --at 15.960,15.726 --at 14.875,15.643 --at 15.490,14.745 --location 'Classroom door near GWE-7' | grep -E 'error'
+node bin/plot.mjs device add 'Somers Point' --block GW --sheet B02 --typical library:M17 --at 16.301,12.727 --location GWE-8 | grep -E 'error'
+node bin/plot.mjs device add 'Somers Point' --block D --sheet B02 --typical library:C3 --at 16.820,13.082 --at 15.735,12.998 --at 16.349,12.101 --location 'Classroom door near GWE-8' | grep -E 'error'
+node bin/plot.mjs device add 'Somers Point' --block GW --sheet B02 --typical library:M17 --at 17.756,14.876 --location GWE-9 | grep -E 'error'
+node bin/plot.mjs device add 'Somers Point' --block D --sheet B02 --typical library:C3 --at 18.274,15.230 --at 17.238,14.521 --location 'Classroom door near GWE-9' | grep -E 'error'
+node bin/plot.mjs device add 'Somers Point' --block GW --sheet B02 --typical library:M17 --at 20.583,14.281 --location GWE-10 | grep -E 'error'
+node bin/plot.mjs device add 'Somers Point' --block D --sheet B02 --typical library:C3 --at 21.101,14.635 --at 20.064,13.926 --location 'Classroom door near GWE-10' | grep -E 'error'
+node bin/plot.mjs device add 'Somers Point' --block GW --sheet B02 --typical library:M17 --at 23.558,14.281 --location GWE-11 | grep -E 'error'
+node bin/plot.mjs device add 'Somers Point' --block D --sheet B02 --typical library:C3 --at 24.076,14.635 --at 23.040,13.926 --location 'Classroom door near GWE-11' | grep -E 'error'
+node bin/plot.mjs device add 'Somers Point' --block GW --sheet B02 --typical library:M17 --at 25.459,15.868 --location GWE-12 | grep -E 'error'
+node bin/plot.mjs device add 'Somers Point' --block D --sheet B02 --typical library:C3 --at 25.977,16.222 --at 24.940,15.513 --location 'Classroom door near GWE-12' | grep -E 'error'
+node bin/plot.mjs device add 'Somers Point' --block GW --sheet B02 --typical library:M17 --at 25.343,12.198 --location GWE-13 | grep -E 'error'
+node bin/plot.mjs device add 'Somers Point' --block D --sheet B02 --typical library:C3 --at 25.862,12.553 --at 24.825,11.843 --location 'Classroom door near GWE-13' | grep -E 'error'
+node bin/plot.mjs device add 'Somers Point' --block GW --sheet B02 --typical library:M17 --at 25.343,8.826 --location GWE-14 | grep -E 'error'
+node bin/plot.mjs device add 'Somers Point' --block D --sheet B02 --typical library:C3 --at 25.862,9.180 --at 24.825,8.471 --location 'Classroom door near GWE-14' | grep -E 'error'
+node bin/plot.mjs device add 'Somers Point' --block GW --sheet B02 --typical library:M17 --at 25.343,5.140 --location GWE-15 | grep -E 'error'
+node bin/plot.mjs device add 'Somers Point' --block D --sheet B02 --typical library:C3 --at 25.862,5.494 --at 24.825,4.785 --location 'Classroom door near GWE-15' | grep -E 'error'
+node bin/plot.mjs device add 'Somers Point' --block D --sheet B02 --typical library:A8 --at 25.277,2.958 --location Ext.-E-1 | grep -E 'error'
+# EXT-E-1 existing
+node bin/plot.mjs device add 'Somers Point' --block D --sheet B02 --typical library:A8 --at 29.360,4.809 --location Ext.-E-2 | grep -E 'error'
+# EXT-E-2 existing
+node bin/plot.mjs device add 'Somers Point' --block D --sheet B02 --typical library:A8 --at 25.955,18.545 --location Ext.-E-3 | grep -E 'error'
+# EXT-E-3 existing
+node bin/plot.mjs device add 'Somers Point' --block D --sheet B02 --typical library:A8 --at 18.566,17.438 --location Ext.-E-4 | grep -E 'error'
+# EXT-E-4 existing
+node bin/plot.mjs device add 'Somers Point' --block D --sheet B02 --typical library:A8 --at 7.342,19.537 --location Ext.-E-5 | grep -E 'error'
+# EXT-E-5 existing
+node bin/plot.mjs device add 'Somers Point' --block D --sheet B02 --typical library:A8 --at 13.194,9.768 --location Ext.-E-6 | grep -E 'error'
+# EXT-E-6 existing
+node bin/plot.mjs device add 'Somers Point' --block D --sheet B02 --typical library:A8 --at 19.921,10.727 --location Ext.-N-1 | grep -E 'error'
+# EXT-N-1 new
+node bin/plot.mjs device add 'Somers Point' --block D --sheet B02 --typical library:A8 --at 28.616,16.562 --location Ext.-N-2 | grep -E 'error'
+# EXT-N-2 new
+node bin/plot.mjs device add 'Somers Point' --block D --sheet B02 --typical library:A8 --at 12.995,17.570 --location Ext.-N-3 | grep -E 'error'
+# EXT-N-3 new
+node bin/plot.mjs device add 'Somers Point' --block D --sheet B02 --typical library:A8 --at 3.160,15.405 --location Ext.-N-4 | grep -E 'error'
+# EXT-N-4 new
+node bin/plot.mjs device add 'Somers Point' --block D --sheet B02 --typical library:A8 --at 3.210,13.884 --location Ext.-N-5 | grep -E 'error'
+# EXT-N-5 new
+node bin/plot.mjs device add 'Somers Point' --block D --sheet B02 --typical library:A8 --at 4.598,10.958 --location Ext.-N-6 | grep -E 'error'
+# EXT-N-6 new
+node bin/plot.mjs device add 'Somers Point' --block D --sheet B02 --typical library:A8 --at 5.639,6.941 --location Ext.-N-7 | grep -E 'error'
+# EXT-N-7 new
+node bin/plot.mjs device add 'Somers Point' --block D --sheet B02 --typical library:A8 --at 12.549,7.090 --location Ext.-N-8 | grep -E 'error'
+# EXT-N-8 new
+node bin/plot.mjs device add 'Somers Point' --block D --sheet B02 --typical library:A8 --at 18.202,16.165 --location Int-E-1 | grep -E 'error'
+# INT-E-1 existing
+node bin/plot.mjs device add 'Somers Point' --block GW --sheet B03 --typical library:M17 --at 11.520,13.953 --location GWE-16 | grep -E 'error'
+node bin/plot.mjs device add 'Somers Point' --block D --sheet B03 --typical library:C3 --at 12.039,14.307 --at 11.165,14.471 --at 11.001,13.598 --at 11.875,13.434 --location 'Classroom door near GWE-16' | grep -E 'error'
+node bin/plot.mjs device add 'Somers Point' --block GW --sheet B03 --typical library:M17 --at 14.498,13.953 --location GWE-17 | grep -E 'error'
+node bin/plot.mjs device add 'Somers Point' --block D --sheet B03 --typical library:C3 --at 15.017,14.307 --at 13.931,14.224 --at 14.546,13.326 --location 'Classroom door near GWE-17' | grep -E 'error'
+node bin/plot.mjs device add 'Somers Point' --block GW --sheet B03 --typical library:M17 --at 17.558,13.953 --location GWE-18 | grep -E 'error'
+node bin/plot.mjs device add 'Somers Point' --block D --sheet B03 --typical library:C3 --at 18.077,14.307 --at 16.991,14.224 --at 17.606,13.326 --location 'Classroom door near GWE-18' | grep -E 'error'
+node bin/plot.mjs device add 'Somers Point' --block GW --sheet B03 --typical library:M17 --at 21.132,13.953 --location GWE-19 | grep -E 'error'
+node bin/plot.mjs device add 'Somers Point' --block D --sheet B03 --typical library:C3 --at 21.651,14.307 --at 20.565,14.224 --at 21.180,13.326 --location 'Classroom door near GWE-19' | grep -E 'error'
+node bin/plot.mjs device add 'Somers Point' --block GW --sheet B03 --typical library:M17 --at 24.110,14.399 --location GWE-20 | grep -E 'error'
+node bin/plot.mjs device add 'Somers Point' --block D --sheet B03 --typical library:C3 --at 24.629,14.754 --at 23.543,14.671 --at 24.158,13.772 --location 'Classroom door near GWE-20' | grep -E 'error'
+node bin/plot.mjs device add 'Somers Point' --block GW --sheet B03 --typical library:M17 --at 23.944,11.190 --location GWE-21 | grep -E 'error'
+node bin/plot.mjs device add 'Somers Point' --block D --sheet B03 --typical library:C3 --at 24.463,11.545 --at 23.377,11.462 --at 23.992,10.563 --location 'Classroom door near GWE-21' | grep -E 'error'
+node bin/plot.mjs device add 'Somers Point' --block GW --sheet B03 --typical library:M17 --at 24.110,8.063 --location GWE-22 | grep -E 'error'
+node bin/plot.mjs device add 'Somers Point' --block D --sheet B03 --typical library:C3 --at 24.629,8.418 --at 23.543,8.335 --at 24.158,7.436 --location 'Classroom door near GWE-22' | grep -E 'error'
+node bin/plot.mjs device add 'Somers Point' --block GW --sheet B03 --typical library:M17 --at 24.110,4.638 --location GWE-23 | grep -E 'error'
+node bin/plot.mjs device add 'Somers Point' --block D --sheet B03 --typical library:C3 --at 24.629,4.993 --at 23.543,4.910 --at 24.158,4.011 --location 'Classroom door near GWE-23' | grep -E 'error'

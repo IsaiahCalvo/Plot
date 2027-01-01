@@ -1,0 +1,21 @@
+import { openJob, log, wait, state, rect } from "./lib.mjs";
+const { browser, page } = await openJob();
+const ids = () => page.evaluate(() => [...document.querySelectorAll("[data-shape-id]")].map(e => e.dataset.shapeId));
+const b = await ids();
+await page.keyboard.press("r"); await page.mouse.click(820, 520); await page.mouse.click(960, 640); await wait(page, 600);
+const A = (await ids()).filter(x => !b.includes(x))[0];
+const arm = () => page.evaluate(() => { window.__ev = []; window.__po?.disconnect(); window.__po = new PerformanceObserver((l) => l.getEntries().forEach((e) => window.__ev.push({ n: e.name, d: Math.round(e.duration), p: Math.round(e.processingEnd - e.processingStart) }))); window.__po.observe({ type: "event", durationThreshold: 16, buffered: false }); });
+const read = () => page.evaluate(() => { const g = {}; for (const e of window.__ev) { (g[e.n] ||= []).push(e.p); } return Object.fromEntries(Object.entries(g).map(([k, v]) => [k, { n: v.length, max: Math.max(...v), med: v.sort((a, b) => a - b)[Math.floor(v.length / 2)] }])); });
+const run = async (label, x, y, dx, dy, n = 25) => { await arm(); await page.mouse.move(x, y); await page.mouse.down(); for (let i = 1; i <= n; i++) { await page.mouse.move(x + dx * i, y + dy * i); await page.evaluate(() => new Promise(r => requestAnimationFrame(r))); } await page.mouse.up(); await wait(page, 600); log(label, await read()); };
+await run("move rect (selected)", 821, 580, 3, 2);
+const hs = await page.evaluate(() => [...document.querySelectorAll(".handle-square")].filter(e => e.getClientRects().length).map(e => { const r = e.getBoundingClientRect(); return [Math.round(r.x + r.width / 2), Math.round(r.y + r.height / 2)]; }));
+await run("resize rect", hs[2][0], hs[2][1], 2, 2, 20);
+await run("device drag", 665, 302, 3, 2);
+await page.keyboard.press("Escape");
+await run("window select", 700, 150, 6, 5);
+// click latencies
+await arm(); for (let i = 0; i < 4; i++) { await page.mouse.click(665, 302); await wait(page, 150); await page.mouse.click(1000, 800); await wait(page, 150); } await wait(page, 400);
+log("click select/deselect", await read());
+await arm(); await page.keyboard.press("Control+z"); await wait(page, 300); await page.keyboard.press("Control+z"); await wait(page, 600);
+log("undo keypress", await read());
+await browser.close();

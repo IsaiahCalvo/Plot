@@ -22,6 +22,8 @@ import {
   serializePatchingXlsx,
 } from "../src/document/index.ts";
 import { writeXlsxSheet } from "../src/document/xlsx.ts";
+import { applyPatchingExcelOn } from "../src/document/patching.ts";
+import { noAutoSchedules } from "./no-auto-schedules.ts";
 
 const temps: string[] = [];
 
@@ -39,7 +41,7 @@ afterEach(() => {
 
 function withSheet(floor = 2) {
   return applyAction({
-    document: createProject({ name: "Adelphi Site" }),
+    document: noAutoSchedules(createProject({ name: "Adelphi Site" })),
     action: { type: "createSheet", section: "B", buildingFloor: floor },
   });
 }
@@ -104,6 +106,11 @@ describe("Patching Schedule membership", () => {
     expect(patchingRowsOf(document).find((row) => row.tag === "SW-2-01")?.unplaced).toBe(true);
     expect(patchingRowsOf(document).some((row) => row.tag.startsWith("D-") || row.tag.startsWith("DC-") || row.tag.startsWith("MD-") || row.tag.startsWith("PB-"))).toBe(false);
     expect(ipDevicesOf(document)).toHaveLength(3);
+    // Looking at the schedule never adds a Sheet; Put on Sheets does.
+    expect(document.sections.flatMap((section) => section.sheets).some((sheet) => isPatchingSheet(sheet))).toBe(false);
+    // (A short one rides G's Schedules Sheet, patching-ride.test.ts: this job gives it its own.)
+    document = applyAction({ document, action: { type: "setScheduleAlone", kind: "patching", alone: true } });
+    document = applyAction({ document, action: { type: "buildPatchingSchedule" } });
     expect(document.sections.find((section) => section.letter === "D")?.title).toBe("Schedules");
     expect(document.sections.find((section) => section.letter === "D")?.sheets.some((sheet) => isPatchingSheet(sheet))).toBe(true);
   });
@@ -149,10 +156,10 @@ describe("Patching columns and Excel", () => {
     });
     expect(() =>
       parsePatchingTsv("Tag\tPassword\nC-2-01\tsecret"),
-    ).toThrow(/passwords, licenses, BACnet, or servers/);
+    ).toThrow(/passwords, licenses, BACnet or servers/);
   });
 
-  it("saves a patching workbook next to the .plt in a temp job folder", () => {
+  it("saves a patching workbook next to the .plt in a temp job folder", async () => {
     const folder = tempDir();
     let document = drop(withSheet(), "block-c", 5, 4);
     document = applyAction({
@@ -165,8 +172,8 @@ describe("Patching columns and Excel", () => {
     });
     const xlsxPath = patchingXlsxPathFor(filePath);
     expect(existsSync(xlsxPath)).toBe(true);
-    const rows = parsePatchingXlsx(readFileSync(xlsxPath));
-    expect(rows[0]).toMatchObject({ tag: "C-2-01", location: "B1", vlan: "40" });
+    const rows = await parsePatchingXlsx(readFileSync(xlsxPath));
+    expect(rows[0]).toMatchObject({ tag: "C-2-01", location: "", vlan: "40" });
   });
 
   it("applies Excel by tag without moving a Device on the plan", () => {
@@ -309,14 +316,14 @@ describe("Patching Survey disagreement", () => {
 });
 
 describe("Patching Sheets and leftover pages", () => {
-  it("keeps twenty-one IP Devices on one Arch D sheet and tightens a few leftovers", () => {
+  it("fills an Arch D sheet (27 lines) before it breaks and tightens a few leftovers", () => {
     expect(patchingSheetSizes(0)).toEqual([0]);
-    expect(patchingSheetSizes(21)).toEqual([21]);
-    expect(patchingSheetSizes(22)).toEqual([22]);
-    expect(patchingSheetSizes(25)).toEqual([25]);
-    expect(patchingSheetSizes(26)).toEqual([21, 5]);
-    expect(patchingSheetSizes(42)).toEqual([21, 21]);
-    expect(patchingSheetSizes(43)).toEqual([21, 22]);
+    expect(patchingSheetSizes(27)).toEqual([27]);
+    expect(patchingSheetSizes(28)).toEqual([28]);
+    expect(patchingSheetSizes(31)).toEqual([31]);
+    expect(patchingSheetSizes(32)).toEqual([27, 5]);
+    expect(patchingSheetSizes(54)).toEqual([27, 27]);
+    expect(patchingSheetSizes(55)).toEqual([27, 28]);
 
     let document = withSheet();
     for (let i = 0; i < 22; i += 1) {
@@ -331,26 +338,26 @@ describe("Patching Sheets and leftover pages", () => {
 
   it("keeps title block, notes, shapes, and floor on a Patching Sheet after a field edit", () => {
     let document = drop(withSheet(), "block-c");
-    document = applyAction({ document, action: { type: "openSchedule", kind: "patching" } });
+    document = applyAction({ document, action: { type: "buildPatchingSchedule" } });
     document = applyAction({
       document,
-      action: { type: "editTitleBlockField", sheetId: "PS1", edit: { field: "drawingTitle", value: "Job Patching" } },
+      action: { type: "editTitleBlockField", sheetId: "D1", edit: { field: "drawingTitle", value: "Job Patching" } },
     });
-    document = applyAction({ document, action: { type: "addNotes", sheetId: "PS1" } });
+    document = applyAction({ document, action: { type: "addNotes", sheetId: "D1" } });
     document = applyAction({
       document,
-      action: { type: "drawRectangle", sheetId: "PS1", a: { xIn: 2, yIn: 2 }, b: { xIn: 4, yIn: 3 } },
+      action: { type: "drawRectangle", sheetId: "D1", a: { xIn: 2, yIn: 2 }, b: { xIn: 4, yIn: 3 } },
     });
     document = applyAction({
       document,
-      action: { type: "setSheetBuildingFloor", sheetId: "PS1", buildingFloor: 3 },
+      action: { type: "setSheetBuildingFloor", sheetId: "D1", buildingFloor: 3 },
     });
-    const before = findSheet(document, "PS1");
+    const before = findSheet(document, "D1");
     document = applyAction({
       document,
       action: { type: "editPatchingField", deviceId: document.devices[0]!.id, field: "ip", value: "10.0.0.1" },
     });
-    const after = findSheet(document, "PS1");
+    const after = findSheet(document, "D1");
     expect(after?.titleBlock.drawingTitle).toBe("Job Patching");
     expect(after?.notes).toEqual(before?.notes);
     expect(after?.shapes).toEqual(before?.shapes);
@@ -380,7 +387,7 @@ describe("Patching Sheets and leftover pages", () => {
     expect(next.find((section) => section.letter === "B")?.sheets).toEqual(document.sections.find((section) => section.letter === "B")?.sheets);
   });
 
-  it("keeps Patching Sheets and Excel after save and open", () => {
+  it("keeps Patching Sheets and Excel after save and open", async () => {
     const folder = tempDir();
     let document = drop(withSheet(), "block-acp");
     document = applyAction({
@@ -396,7 +403,7 @@ describe("Patching Sheets and leftover pages", () => {
     expect(opened.scheduleView).toBe("patching");
     expect(patchingRowsOf(opened).map((row) => row.tag)).toEqual(["ACP-2-01", "WAP-2-01"]);
     expect(opened.devices.find((device) => device.name === "WAP-2-01")?.placement).toEqual({ kind: "unplaced" });
-    expect(parsePatchingXlsx(readFileSync(patchingXlsxPathFor(filePath))).map((row) => row.tag)).toEqual([
+    expect((await parsePatchingXlsx(readFileSync(patchingXlsxPathFor(filePath)))).map((row) => row.tag)).toEqual([
       "ACP-2-01",
       "WAP-2-01",
     ]);
@@ -410,7 +417,9 @@ describe("Patching edge cases", () => {
       action: { type: "openSchedule", kind: "patching" },
     });
     expect(patchingRowsOf(empty)).toEqual([]);
-    expect(empty.sections.find((section) => section.letter === "D")?.sheets.filter(isPatchingSheet)).toHaveLength(1);
+    expect(empty.sections.find((section) => section.letter === "D")?.sheets.filter(isPatchingSheet) ?? []).toHaveLength(0);
+    const built = applyAction({ document: empty, action: { type: "buildPatchingSchedule" } });
+    expect(built.sections.find((section) => section.letter === "D")?.sheets.filter(isPatchingSheet)).toHaveLength(1);
 
     const doorsOnly = applyAction({
       document: drop(withSheet(), "block-d"),
@@ -419,35 +428,50 @@ describe("Patching edge cases", () => {
     expect(patchingRowsOf(doorsOnly)).toEqual([]);
   });
 
-  it("rejects an unknown tag, a door tag, and a drop on a Patching Sheet", () => {
+  it("applies what matches, adds a known prefix as Unplaced, and lists the rest (workflow audit 4)", () => {
     let document = drop(withSheet(), "block-c");
-    expect(() =>
-      applyAction({
-        document,
-        action: { type: "applyPatchingExcel", rows: [patchRow("SW-9-01", { ip: "10.0.0.3" })] },
-      }),
-    ).toThrow(/not a Device/);
     document = drop(document, "block-d", 8, 3);
-    expect(() =>
-      applyAction({
-        document,
-        action: { type: "applyPatchingExcel", rows: [patchRow("D-2-01", { ip: "10.0.0.3" })] },
-      }),
-    ).toThrow(/not an IP Device/);
+    document = applyAction({ document, action: { type: "exportSchedule", kind: "patching" } });
+    const rows = [
+      patchRow("C-2-01", { mac: "00:11:22:33:44:55", description: "Lobby", location: "Lobby 101" }),
+      patchRow("SW-1-01", { description: "Core switch", ip: "10.0.0.2" }),
+      patchRow("ZZ-1-01", { ip: "10.0.0.9" }),
+      patchRow("D-2-01", { ip: "10.0.0.3" }),
+      patchRow("C-2-01", { mac: "dup" }),
+    ];
+    const result = applyPatchingExcelOn({ document, rows });
+    expect(result.report.updated).toEqual(["C-2-01"]);
+    expect(result.report.added).toEqual([{ tag: "SW-1-01", block: "Switch" }]);
+    expect(result.report.skipped.map((row) => [row.tag, row.reason])).toEqual([
+      ["C-2-01", "duplicate"],
+      ["ZZ-1-01", "unknown-block"],
+      ["D-2-01", "wrong-kind"],
+    ]);
+    const applied = applyAction({ document, action: { type: "applyPatchingExcel", rows } });
+    const camera = applied.devices.find((device) => device.name === "C-2-01")!;
+    expect(camera.patch.mac).toBe("00:11:22:33:44:55");
+    expect(camera.fields?.location).toBe("Lobby 101");
+    const sw = applied.devices.find((device) => device.name === "SW-1-01")!;
+    expect(sw.placement.kind).toBe("unplaced");
+    expect(sw.patch.ip).toBe("10.0.0.2");
+    expect(applied.devices.some((device) => device.name === "ZZ-1-01")).toBe(false);
+    // The review step picks a Block for the row Plot could not place.
+    const picked = applyAction({ document: applied, action: { type: "applyPatchingExcel", rows: [rows[2]!], blocks: { "ZZ-1-01": "block-wap" } } });
+    expect(picked.devices.find((device) => device.name === "ZZ-1-01")?.blockId).toBe("block-wap");
     document = applyAction({ document, action: { type: "buildPatchingSchedule" } });
     expect(() =>
       applyAction({
         document,
-        action: { type: "dropDevice", sheetId: "PS1", blockId: "block-c", xIn: 4, yIn: 3 },
+        action: { type: "dropDevice", sheetId: "D1", blockId: "block-c", xIn: 4, yIn: 3 },
       }),
-    ).toThrow(/not a Patching Schedule/);
+    ).toThrow(/D01 is not a floor plan/);
   });
 
-  it("reads an empty worksheet as no rows", () => {
+  it("reads an empty worksheet as no rows", async () => {
     const bytes = writeXlsxSheet({
       sheetName: "Patching Schedule",
       rows: [["Tag", "Description", "Location", "Switch", "Switch port", "Patch-panel port", "VLAN", "IP", "Subnet mask", "Gateway", "MAC"]],
     });
-    expect(parsePatchingXlsx(bytes)).toEqual([]);
+    expect(await parsePatchingXlsx(bytes)).toEqual([]);
   });
 });

@@ -504,36 +504,33 @@ Clicking a member of a Group selects the whole Group. Hidden and locked Layers a
 
 ### 5.2 Handle visuals
 
-One palette, one module, every surface reads it.
+Survey's look (KAL-989, 2026-12-23): the apps share these sizes and colors. Sizes are in screen px
+and grow by Survey's `sqrt` rule (`src/sheet/handle-kit.ts`).
 
-| Token | Value |
+| Part | Look |
 |---|---|
-| Handle fill | `#FFFFFF` |
-| Handle ring | `var(--accent)` `#1F6CA8` |
-| Invalid ring (a drop that will be rejected) | `var(--error)` `#B4231C` |
-| Ring width | `1.5px`, drawn with `vector-effect: non-scaling-stroke` |
-| Primary handle | **7 × 7 screen px square**, `rx 1` |
-| Endpoint handle (line, arrow) | **11 × 11 screen px square**, `rx 1` |
-| Secondary handle (bend, vertex) | **8 × 8 screen px square rotated 45°** |
-| Edge grabber | **24 × 6 screen px bar**, `rx 2` |
-| Rotation handle | **circle, r 5.5 screen px**, with the rotate glyph |
+| Pick | a light blue wash (`--pick-wash`) over the Shape's box. The Shape keeps its own color. |
+| Corner | round dot, 11 px, white, soft gray edge (`--handle-edge`), a shadow |
+| Side | pill, 24 × 6 px, same white and edge |
+| Rotate handle | round dot with the turn glyph, no stem. It hangs below the box and goes above when a bar covers that spot (`turn-side.ts`). |
+| Line end, polygon corner, Callout point | round dot, 11 px, white, 1.5 px blue ring |
+| Add a corner | smaller dot with a + on the middle of a side of 33 px or more |
+| Hovered, or about to be taken by a box | a faint blue halo behind the Shape (`mark-halo.ts`) |
 
-Squares, not pills: a drafting tool's handles read as square, and the one circle in the set means
-*rotate*, so shape carries the meaning as well as position. Sizes scale by `sqrt(1 / zoom)` clamped
-at `sqrt(3)`, not by `1 / zoom` — the square root is what keeps handles near-constant on screen
-without ballooning when he zooms far out.
+A handle grows to 1.1 of its size under the pointer. Handles and the wash hide while you move,
+resize or turn. Resize cursors turn with the box (`arrow-cursor.ts`).
 
 ### 5.3 Handle sets per kind
 
 | Selection | Handles |
 |---|---|
-| Rectangle, Circle, Cloud, Text box, closed Polyline, Polygon (box mode) | 4 corner squares + 4 edge bars + rotation arm |
-| Line, Arrow | 2 endpoint squares + 1 bend diamond at the midpoint |
+| Rectangle, Circle, Cloud, Text box, closed Polyline, Polygon (box mode) | 4 corner dots + 4 side pills + rotate handle |
+| Line, Arrow | 2 end dots + 1 bend dot in the middle |
 | Open Polyline, Pen, Freehand | bounding-box handles as above; per-vertex editing optional |
-| Polygon, Polyline in vertex mode | one diamond per vertex |
+| Polygon, Polyline in vertex mode | one dot per corner, a + on each long side |
 | Callout | knee, arrow tip, and text box handles, same visual language |
-| Device | 4 corner squares only — a Device has a Figure, not a free box |
-| Notes frame | 4 corner squares + 4 edge bars, no rotation (the frame is axis-aligned page space) |
+| Device | 4 corner dots only — a Device has a Figure, not a free box |
+| Notes frame | 4 corner dots + 4 side pills, no rotation (the frame is axis-aligned page space) |
 | Group | one box around the union, corners + edges, no rotation |
 
 **Adaptive culling.** When the selection box is too small to hold all eight grabbers without
@@ -541,20 +538,24 @@ overlap, the set degrades `all → corners → single` (bottom-right only). Fit 
 `boxW ≥ 2r + gap` and `boxH ≥ 2r + gap`; the full set additionally needs
 `boxW ≥ 2r + barW + 2 gap` and `boxH ≥ 2r + barH + 2 gap`, with `gap = 4` screen px. A Cloud always
 keeps all handles — losing an axis on a revision cloud is a bug — and renders its edge grabbers as
-corner-sized squares pushed out along the frame normal instead of bars. The rotation arm sits
-`max(36, r + halfTopHandle + gap)` screen px above the top-centre grabber.
+corner-sized dots pushed out along the frame normal instead of bars. The rotate handle sits
+`max(36, r + halfSideHandle + gap)` screen px below the bottom middle grabber.
 
 ### 5.4 Marquee
 
-- **Left to right = Window**: only Shapes and Devices fully enclosed. Fill `rgba(31,108,168,.15)`,
-  stroke `rgba(31,108,168,.8)` solid.
-- **Right to left = Crossing**: anything the box touches. Fill `rgba(31,122,77,.15)`, stroke
-  `rgba(31,122,77,.8)` dashed `5,5`.
-- Both use `vector-effect: non-scaling-stroke` so the band is 1px at any zoom.
-- **Shift unions** with the existing selection, **Alt subtracts**, and if both are held **Alt wins**.
-  The decision is read from the modifiers captured at drag start.
-- Lasso is the same machinery with a freeform path and the same inside-versus-touching rule.
-- `Esc` cancels an in-flight marquee. Clicking blank paper with nothing held clears the selection.
+Survey's rules and colors, the same in every app (KAL-989, 2026-12-23). They replace the
+AutoCAD keys of 2026-10-20.
+
+- **Left to right = Window**: only what is fully inside. Solid blue (`--pick-window-*`).
+- **Right to left = Crossing**: anything the box touches, by its drawn line and not its box.
+  Dashed green (`--pick-crossing-*`). `Space` swaps the two during a drag.
+- **A plain drag or click starts a new selection. `Shift` adds. `Alt` takes away.** The keys are
+  read when the drag starts.
+- A hollow Shape is picked by its line. A press in its empty middle starts a box, unless it is
+  picked already: then it moves.
+- A press on a Shape that is not picked picks it on release; a drag from there draws a box.
+- Lasso and Fence follow the same rules.
+- `Esc` cancels a drag in flight. A click on blank paper clears the selection.
 
 ### 5.5 Drag modes
 
@@ -1012,7 +1013,7 @@ is in an input, a textarea, or a title-block field.
 frame's reading order: title bar → tool bar → left rail → desk → right rail → status strip
 
 **Panels** — `F7` toggle the left rail · `F8` toggle the right rail · `F9` Layers ·
-`F10` Notes · `F11` Schedules
+`Alt 8` Notes · `Alt 4` Schedules (since 2026-10-13 `F10` is polar tracking and `F11` snap tracking)
 
 **Modes and cancel** — double-click the Viewport to enter it, double-click the strip to enter Title
 block, `Esc` to leave. `Esc` unwinds one layer at a time: in-flight gesture → draft → flyout →
@@ -1103,7 +1104,7 @@ one. "Measure" means read the value out of the DOM or the computed style, not ju
     node remains in the DOM afterwards.
 28. Selecting a hairline Shape at 10% zoom succeeds on the first click: the hit target's computed
     stroke width is at least 14 screen px.
-29. Handle sets match §5.3 per kind, handles are squares except the rotation circle, and a selection
+29. Handle sets match §5.3 per kind, handles are round dots and side pills, and a selection
     box under 20 × 20 screen px shows a degraded set rather than overlapping grabbers.
 30. Undo and Redo buttons exist in the tool bar, are `disabled` when their stack is empty, and one
     resize drag of any length is exactly one `Ctrl+Z`.

@@ -1,0 +1,9 @@
+site-camden-aerial.jpg
+Source: USGS The National Map, USGSNAIPPlus ImageServer (public domain).
+  https://imagery.nationalmap.gov/arcgis/rest/services/USGSNAIPPlus/ImageServer/exportImage
+Imagery: USDA NAIP, tile m_3907508_nw_18_030_20230728, flown 2023-07-28, 0.3 m source resolution.
+Fetched: 2026-11-12, by bounding box only (no name or address sent).
+Export: EPSG:3424 (NAD83 New Jersey State Plane, US survey feet), box 327183,409259 to 328661,410307, 2956 x 2096 px, 0.5 ft per pixel, north up.
+Street names on the Sheet: U.S. Census TIGERweb Transportation map service (public domain), queried by the same box. Street lines were set by eye on the aerial (the Census lines sit up to about 20 ft off it).
+Site identification: the campus was found by a box query of the USGS National Structures Dataset (schools layer), which puts the charter school network's two school points on this block; the job's source files give no address. To be confirmed with the school.
+Used as the underlay of Sheet B01 (Site Plan) of the Camden Academy job; the line work was traced over it by Eastern DataComm.

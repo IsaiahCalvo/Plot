@@ -1,0 +1,31 @@
+{"label":"desk-1440","check":"osdp-opens-on-wiegand","ok":true,"names":["+VDC","Ground (RTN)","Data 1","Data 0","LED (GRN)","Beeper","Hold","LED (RED)","Tamper 2","Tamper 1"]}
+{"label":"desk-1440","check":"osdp-delete-wired-asks","ok":true,"asked":"Orange of L1 is landed on LED (GRN).\n      Delete and unland\n      Keep it"}
+{"label":"desk-1440","check":"osdp-deleted-six","ok":true,"names":["+VDC","Ground (RTN)","Data 1","Data 0"],"asked":[false,false,true,false,false]}
+{"label":"desk-1440","check":"osdp-warns-landed-nowhere","ok":true,"warnings":["Orange of L1 is landed nowhere. Land it on a terminal or mark it spare.","Brown of L1 is landed nowhere. Land it on a terminal or mark it spare."]}
+{"label":"desk-1440","check":"osdp-delete-undo-redo","ok":true,"before":"[\"+VDC\",\"Ground (RTN)\",\"Data 1\",\"Data 0\"]","undone":"[\"+VDC\",\"Ground (RTN)\",\"Data 1\",\"Data 0\",\"Tamper 1\"]"}
+{"label":"desk-1440","check":"osdp-renamed","ok":true,"names":["+12 VDC","GND","RS-485 A","RS-485 B"],"focus":"name:RS-485 B"}
+{"label":"desk-1440","check":"osdp-rename-keeps-landings","ok":true,"landings":["Red>+12 VDC","Black>GND","White>RS-485 A","Green>RS-485 B","Orange>Not landed","Brown>Not landed"]}
+{"label":"desk-1440","check":"osdp-rename-undo-redo","ok":true,"before":"[\"+12 VDC\",\"GND\",\"RS-485 A\",\"RS-485 B\"]","undone":"[\"+12 VDC\",\"GND\",\"RS-485 A\",\"Data 0\"]"}
+{"label":"desk-1440","check":"osdp-reordered-by-drag","ok":true,"names":["RS-485 A","RS-485 B","+12 VDC","GND"]}
+{"label":"desk-1440","check":"osdp-reorder-undo-redo","ok":true,"before":"[\"RS-485 A\",\"RS-485 B\",\"+12 VDC\",\"GND\"]","undone":"[\"RS-485 A\",\"+12 VDC\",\"GND\",\"RS-485 B\"]"}
+{"label":"desk-1440","check":"osdp-two-on-one-warns","ok":true,"warnings":["RS-485 B on the Card Reader has 2 wires: White of L1 and Green of L1."]}
+{"label":"desk-1440","check":"osdp-landed-by-drag","ok":true,"landings":["Red>+12 VDC","Black>GND","White>RS-485 A","Green>RS-485 B"],"warnings":[]}
+{"label":"desk-1440","check":"osdp-land-undo-redo","ok":true,"before":"[\"Red>+12 VDC\",\"Black>GND\",\"White>RS-485 A\",\"Green>RS-485 B\"]","undone":"[\"Red>+12 VDC\",\"Black>GND\",\"White>RS-485 B\",\"Green>RS-485 B\"]"}
+{"label":"desk-1440","check":"osdp-saved-to-library","ok":true,"saved":"osdp-reader-4-terminals"}
+{"label":"desk-1440","check":"rex-opens-relay-only","ok":true,"names":["Relay 1 NO","Relay 1 C"],"landings":["White>Relay 1 NO","Green>Relay 1 C","Red>Spare, cut in the box","Black>Spare, cut in the box"]}
+{"label":"desk-1440","check":"rex-added-two","ok":true,"names":["Relay 1 NO","Relay 1 C","Power +","Power −"],"focus":"name:Power −"}
+{"label":"desk-1440","check":"rex-add-undo-redo","ok":true,"before":"[\"Relay 1 NO\",\"Relay 1 C\",\"Power +\",\"Power −\"]","undone":"[\"Relay 1 NO\",\"Relay 1 C\",\"Power +\",\"Terminal 4\"]"}
+{"label":"desk-1440","check":"rex-power-landed","ok":true,"landings":["White>Relay 1 NO","Green>Relay 1 C","Red>Power +","Black>Power −"],"warnings":[]}
+{"label":"desk-1440","check":"rex-land-undo-redo","ok":true,"before":"[\"White>Relay 1 NO\",\"Green>Relay 1 C\",\"Red>Power +\",\"Black>Power −\"]","undone":"[\"White>Relay 1 NO\",\"Green>Relay 1 C\",\"Red>Power +\",\"Black>Spare, cut in the box\"]"}
+{"label":"desk-1440","check":"reload-keeps-both","ok":true,"rex":["Relay 1 NO","Relay 1 C","Power +","Power −"],"cr":["RS-485 A","RS-485 B","+12 VDC","GND"]}
+{"label":"phone-390","check":"phone-fits","ok":true,"page":0,"dialogRight":0}
+{"label":"phone-390","check":"phone-add-and-land","ok":true,"names":["Relay 1 NO","Relay 1 C","Power +"],"landings":["White>Relay 1 NO","Green>Relay 1 C","Red>Power +","Black>Spare, cut in the box"]}
+{"label":"keys-1440","check":"keys-open-focus-first-name","ok":true,"focus":"name:Relay 1 NO"}
+{"label":"keys-1440","check":"keys-add-rename-move","ok":true,"names":["Relay 1 NO","Relay 1 C","Power +","Power −"],"focus":"kind:Power −"}
+{"label":"keys-1440","check":"keys-kind","ok":true,"kind":"spring"}
+{"label":"keys-1440","check":"keys-land-by-typing","ok":true,"landings":["White>Relay 1 NO","Green>Relay 1 C","Red>Power +","Black>Power −"],"warnings":[]}
+{"label":"keys-1440","check":"keys-undo-redo","ok":true,"undone":["White>Relay 1 NO","Green>Relay 1 C","Red>Power +","Black>Power +"],"focus":"land:L2#3"}
+{"label":"keys-1440","check":"keys-delete-asks-escape-keeps","ok":true,"focus":"close"}
+{"label":"keys-1440","check":"keys-delete-unland","ok":true,"names":["Relay 1 NO","Relay 1 C","Power +"],"warnings":["Black of L2 is landed nowhere. Land it on a terminal or mark it spare."]}
+{"label":"keys-1440","check":"keys-escape-closes-back-to-button","ok":true,"open":false,"focus":"REX"}
+{"checks":30,"failed":[]}

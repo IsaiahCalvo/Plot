@@ -1,0 +1,6 @@
+door: type + Tab: {"sel":"3","d":"Main entry"}
+plan label C-LOBBY: {"x":464,"y":581}
+errors: ["console: Failed to load resource: the server responded with a status of 404 (Not Found)"]
+phone scroll: {"sw":1270,"cw":356,"sh":452,"ch":452,"before":0,"after":400,"top":0,"page":390}
+phone tap focus: {"st":{"undo":null,"card":true},"a":"desk"}
+errors: ["console: Failed to load resource: the server responded with a status of 404 (Not Found)"]

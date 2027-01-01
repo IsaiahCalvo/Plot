@@ -1,0 +1,5 @@
+# One Kal Voe account, one page to delete it: Survey's (KAL-1001).
+/delete-account https://survey.kalvoe.com/delete-account/ 302
+/delete-account/ https://survey.kalvoe.com/delete-account/ 302
+# Cloudflare Pages SPA fallback (existing static files in /assets/* and /seed/* are served directly first).
+/* /index.html 200

@@ -1,0 +1,1 @@
+- Owner-furnished lock warning FIXED (b557684c): a row whose part reads Owner furnished, OFE, OFCI or TBD raises no drawn-part warning; Omega's drawn-part list is empty.

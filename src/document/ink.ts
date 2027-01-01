@@ -1,7 +1,8 @@
 import { distance, MIN_SEGMENT_IN, pointOnSegment, projectOnSegment, type Point } from "./geom.ts";
 
 export const PEN_SAMPLE_IN = 0.035;
-export const ERASE_RADIUS_IN = 0.16;
+/** Survey's eraser is 20 pt across. */
+export const ERASE_RADIUS_IN = 10 / 72;
 export const MIN_INK_IN = 0.08;
 export const CUBIC_SAMPLE_STEPS = 8;
 
@@ -38,11 +39,14 @@ export function polylineLength(points: readonly Point[]): number {
   return length;
 }
 
-export function requireInkPoints(points: readonly Point[], label: string): Point[] {
+/** Closer than this two points of a Pen stroke are one: the smoothed curve keeps its short pieces (ink-steady.ts). */
+export const PEN_KEEP_IN = 0.002;
+
+export function requireInkPoints(points: readonly Point[], label: string, minDist = PEN_SAMPLE_IN / 2): Point[] {
   if (!Array.isArray(points) || points.length < 2) {
     throw new Error(`${label} needs a stroke`);
   }
-  const thinned = thinPoints(points, PEN_SAMPLE_IN / 2);
+  const thinned = thinPoints(points, minDist);
   if (thinned.length < 2 || polylineLength(thinned) < MIN_INK_IN) {
     throw new Error(`${label} is too short`);
   }
@@ -143,75 +147,95 @@ function pointNearSwipe(point: Point, swipe: readonly Point[], radius: number): 
   return false;
 }
 
-function segmentNearSwipe(a: Point, b: Point, swipe: readonly Point[], radius: number): boolean {
-  if (pointNearSwipe(a, swipe, radius) || pointNearSwipe(b, swipe, radius)) {
-    return true;
-  }
-  const samples = Math.max(2, Math.ceil(distance(a, b) / (radius / 2)));
-  for (let i = 0; i <= samples; i += 1) {
-    if (pointNearSwipe(pointOnSegment(a, b, i / samples), swipe, radius)) {
-      return true;
+/** The stretches of the segment a-b that lie outside the swipe, as [from, to] shares of its length. */
+function keptStretches(a: Point, b: Point, swipe: readonly Point[], radius: number): [number, number][] {
+  const near = (t: number): boolean => pointNearSwipe(pointOnSegment(a, b, t), swipe, radius);
+  const samples = Math.max(2, Math.ceil(distance(a, b) / (radius / 4)));
+  /** Where the eraser's edge crosses, between a share that stays and one that goes. */
+  const edge = (from: number, to: number): number => {
+    const start = near(from);
+    let low = from;
+    let high = to;
+    for (let i = 0; i < 12; i += 1) {
+      const middle = (low + high) / 2;
+      if (near(middle) === start) low = middle;
+      else high = middle;
     }
+    return (low + high) / 2;
+  };
+  const kept: [number, number][] = [];
+  let was = near(0);
+  let from = 0;
+  for (let i = 1; i <= samples; i += 1) {
+    const t = i / samples;
+    const now = near(t);
+    if (now === was) continue;
+    const at = edge((i - 1) / samples, t);
+    if (now) kept.push([from, at]);
+    else from = at;
+    was = now;
   }
-  return false;
+  if (!was) kept.push([from, 1]);
+  return kept;
 }
 
+/** Cut the ink where the eraser's edge crosses it, and keep what is left. */
 export function carvePolyline(points: readonly Point[], swipe: readonly Point[], radius = ERASE_RADIUS_IN): Point[][] {
   if (points.length < 2 || swipe.length === 0) {
     return [ [...points] ];
   }
-  const keep: boolean[] = [];
-  for (let i = 0; i < points.length - 1; i += 1) {
-    keep.push(!segmentNearSwipe(points[i]!, points[i + 1]!, swipe, radius));
-  }
   const pieces: Point[][] = [];
   let current: Point[] = [];
-  for (let i = 0; i < keep.length; i += 1) {
+  for (let i = 0; i < points.length - 1; i += 1) {
     const a = points[i]!;
     const b = points[i + 1]!;
-    if (keep[i]) {
-      if (current.length === 0) {
-        current.push(a);
-      }
-      current.push(b);
-    } else if (current.length >= 2) {
+    const kept = keptStretches(a, b, swipe, radius);
+    if (current.length > 0 && kept[0]?.[0] !== 0) {
       pieces.push(current);
       current = [];
-    } else {
-      current = [];
+    }
+    for (const [from, to] of kept) {
+      if (from > 0 && current.length > 0) {
+        pieces.push(current);
+        current = [];
+      }
+      if (current.length === 0) current.push(from === 0 ? a : pointOnSegment(a, b, from));
+      current.push(to === 1 ? b : pointOnSegment(a, b, to));
+      if (to < 1) {
+        pieces.push(current);
+        current = [];
+      }
     }
   }
-  if (current.length >= 2) {
-    pieces.push(current);
-  }
+  if (current.length >= 2) pieces.push(current);
   return pieces.filter((piece) => piece.length >= 2 && polylineLength(piece) >= MIN_INK_IN);
 }
 
 export function parseCubics(value: unknown): Cubic[] {
   if (!Array.isArray(value) || value.length === 0) {
-    throw new Error("PLT freehand curve is invalid");
+    throw new Error("A freehand curve is damaged.");
   }
   return value.map((item, index) => {
     if (typeof item !== "object" || item === null) {
-      throw new Error(`PLT cubic ${index + 1} is invalid`);
+      throw new Error("A freehand curve is damaged.");
     }
     const record = item as { p0?: unknown; c1?: unknown; c2?: unknown; p1?: unknown };
     return {
-      p0: requireNamedPoint(record.p0, `Cubic ${index + 1} start`),
-      c1: requireNamedPoint(record.c1, `Cubic ${index + 1} control 1`),
-      c2: requireNamedPoint(record.c2, `Cubic ${index + 1} control 2`),
-      p1: requireNamedPoint(record.p1, `Cubic ${index + 1} end`),
+      p0: requireNamedPoint(record.p0, "A point on a freehand curve"),
+      c1: requireNamedPoint(record.c1, "A point on a freehand curve"),
+      c2: requireNamedPoint(record.c2, "A point on a freehand curve"),
+      p1: requireNamedPoint(record.p1, "A point on a freehand curve"),
     };
   });
 }
 
 function requireNamedPoint(value: unknown, label: string): Point {
   if (typeof value !== "object" || value === null) {
-    throw new Error(`${label} is invalid`);
+    throw new Error(`${label} is damaged.`);
   }
   const record = value as { xIn?: unknown; yIn?: unknown };
   if (typeof record.xIn !== "number" || !Number.isFinite(record.xIn) || typeof record.yIn !== "number" || !Number.isFinite(record.yIn)) {
-    throw new Error(`${label} is invalid`);
+    throw new Error(`${label} is damaged.`);
   }
   return { xIn: record.xIn, yIn: record.yIn };
 }

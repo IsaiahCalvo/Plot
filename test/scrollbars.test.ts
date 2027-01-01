@@ -17,36 +17,36 @@ import {
 describe("thumb math — spec §7.2", () => {
   it("sizes the thumb by the ratio of viewport to content", () => {
     const axis = scrollbarAxis({ viewportSize: 900, contentSize: 1800, scrollOffset: 0, trackSize: 900 });
-    // ratio 0.5 of a 900px rail, inside a 900 - 12 = 888px usable track.
-    expect(axis.size).toBe(450);
+    // Rayon: ratio 0.5 of the 900 - 2 x 2 = 896px usable track.
+    expect(axis.size).toBe(448);
     expect(axis.maxScroll).toBe(900);
-    expect(axis.travel).toBe(888 - 450);
+    expect(axis.travel).toBe(896 - 448);
   });
 
-  it("starts the thumb 6px in from the near end", () => {
+  it("starts the thumb 2px in from the near end", () => {
     const axis = scrollbarAxis({ viewportSize: 400, contentSize: 1200, scrollOffset: 0, trackSize: 400 });
     expect(axis.start).toBe(EDGE_INSET);
   });
 
-  it("puts the thumb's far end 6px in from the far end at full scroll", () => {
+  it("puts the thumb's far end 2px in from the far end at full scroll", () => {
     const track = 400;
     const axis = scrollbarAxis({ viewportSize: 400, contentSize: 1200, scrollOffset: 800, trackSize: track });
     expect(axis.start + axis.size).toBeCloseTo(track - EDGE_INSET, 6);
   });
 
-  it("holds the 36px floor on a very long document", () => {
+  it("holds the 18px floor on a very long document", () => {
     const axis = scrollbarAxis({ viewportSize: 900, contentSize: 900_000, scrollOffset: 0, trackSize: 900 });
     expect(axis.size).toBe(MIN_THUMB);
-    expect(axis.travel).toBe(888 - MIN_THUMB);
+    expect(axis.travel).toBe(896 - MIN_THUMB);
   });
 
   it("never lets the thumb outgrow the usable track", () => {
     const axis = scrollbarAxis({ viewportSize: 900, contentSize: 901, scrollOffset: 0, trackSize: 900 });
-    expect(axis.size).toBeLessThanOrEqual(888);
+    expect(axis.size).toBeLessThanOrEqual(896);
   });
 
   it("collapses to nothing when the rail is shorter than its two insets", () => {
-    const axis = scrollbarAxis({ viewportSize: 100, contentSize: 400, scrollOffset: 0, trackSize: 8 });
+    const axis = scrollbarAxis({ viewportSize: 100, contentSize: 400, scrollOffset: 0, trackSize: 4 });
     expect(axis.size).toBe(0);
     expect(axis.travel).toBe(0);
   });
@@ -178,7 +178,7 @@ describe("both rails from one set of extents", () => {
   });
 });
 
-describe("visibility timing \u2014 700ms then a 200ms fade", () => {
+describe("visibility timing \u2014 Rayon hides 700ms after the last scroll, with no fade", () => {
   let seen: Visibility[];
   let clock: { show(): void; cancel(): void };
 
@@ -208,14 +208,22 @@ describe("visibility timing \u2014 700ms then a 200ms fade", () => {
     expect(last().visible).toBe(false);
   });
 
-  it("still takes clicks while it fades, and stops when the fade ends", () => {
+  it("hides and stops taking clicks in the same moment, as Rayon does", () => {
+    expect(FADE_MS).toBe(0);
     clock.show();
     vi.advanceTimersByTime(HOLD_MS);
-    expect(last()).toEqual({ visible: false, painted: true });
-    vi.advanceTimersByTime(FADE_MS - 1);
-    expect(last().painted).toBe(true);
-    vi.advanceTimersByTime(1);
     expect(last()).toEqual({ visible: false, painted: false });
+  });
+
+  it("still fades first when a caller asks for a fade", () => {
+    const faded: Visibility[] = [];
+    const slow = createFadeClock((state) => faded.push(state), 100, 50);
+    slow.show();
+    vi.advanceTimersByTime(100);
+    expect(faded[faded.length - 1]).toEqual({ visible: false, painted: true });
+    vi.advanceTimersByTime(50);
+    expect(faded[faded.length - 1]).toEqual({ visible: false, painted: false });
+    slow.cancel();
   });
 
   it("re-arms the hold on every call, so scrolling keeps the bars up", () => {
@@ -228,13 +236,11 @@ describe("visibility timing \u2014 700ms then a 200ms fade", () => {
     expect(last().visible).toBe(false);
   });
 
-  it("takes the fade back if it is shown again mid-fade", () => {
+  it("comes straight back when scrolled again after hiding", () => {
     clock.show();
     vi.advanceTimersByTime(HOLD_MS + 100);
     expect(last().visible).toBe(false);
     clock.show();
     expect(last()).toEqual({ visible: true, painted: true });
-    vi.advanceTimersByTime(FADE_MS);
-    expect(last().painted).toBe(true);
   });
 });

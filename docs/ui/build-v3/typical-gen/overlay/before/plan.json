@@ -1,0 +1,237 @@
+[
+ {
+  "job": "a1",
+  "name": "a1-home-runs-and-tags-before",
+  "item": "7, 9",
+  "page": 81,
+  "rect": [
+   75,
+   272,
+   300,
+   380
+  ],
+  "s": [
+   79.36,
+   360
+  ],
+  "ours": {
+   "tag": "junctionBox",
+   "at": "topLeft"
+  },
+  "png": "docs/ui/build-v3/typical-gen/overlay/before/a1-before.png",
+  "ourAnchorPx": [
+   107.23749999999997,
+   1017.3333333333333
+  ],
+  "dpi": 200
+ },
+ {
+  "job": "a1",
+  "name": "a1-rex-breakout-before",
+  "item": "2",
+  "page": 81,
+  "rect": [
+   228,
+   435,
+   300,
+   500
+  ],
+  "s": [
+   79.36,
+   360
+  ],
+  "ours": {
+   "tag": "junctionBox",
+   "at": "topLeft"
+  },
+  "png": "docs/ui/build-v3/typical-gen/overlay/before/a1-before.png",
+  "ourAnchorPx": [
+   107.23749999999997,
+   1017.3333333333333
+  ],
+  "dpi": 200
+ },
+ {
+  "job": "a1",
+  "name": "a1-hinge-and-regroup-before",
+  "item": "2, 7",
+  "page": 81,
+  "rect": [
+   215,
+   535,
+   305,
+   625
+  ],
+  "s": [
+   247.5,
+   562.5
+  ],
+  "ours": {
+   "tag": "device:PTH",
+   "at": "topLeft"
+  },
+  "png": "docs/ui/build-v3/typical-gen/overlay/before/a1-before.png",
+  "ourAnchorPx": [
+   528.7625000000002,
+   1311.3333333333333
+  ],
+  "dpi": 200
+ },
+ {
+  "job": "a1",
+  "name": "a1-card-reader-before",
+  "item": "4",
+  "page": 81,
+  "rect": [
+   80,
+   600,
+   172,
+   762
+  ],
+  "s": [
+   91.13,
+   684
+  ],
+  "ours": {
+   "tag": "device:CR",
+   "at": "topLeft"
+  },
+  "png": "docs/ui/build-v3/typical-gen/overlay/before/a1-before.png",
+  "ourAnchorPx": [
+   73.23749999999995,
+   1659.333333333333
+  ],
+  "dpi": 200
+ },
+ {
+  "job": "a1",
+  "name": "a1-door-contact-before",
+  "item": "5",
+  "page": 81,
+  "rect": [
+   165,
+   600,
+   215,
+   762
+  ],
+  "s": [
+   180,
+   684
+  ],
+  "ours": {
+   "tag": "device:DC",
+   "at": "topLeft"
+  },
+  "png": "docs/ui/build-v3/typical-gen/overlay/before/a1-before.png",
+  "ourAnchorPx": [
+   345.23749999999995,
+   1659.333333333333
+  ],
+  "dpi": 200
+ },
+ {
+  "job": "a1",
+  "name": "a1-lock-rex-before",
+  "item": "6, 2",
+  "page": 81,
+  "rect": [
+   225,
+   600,
+   300,
+   765
+  ],
+  "s": [
+   238.72,
+   684
+  ],
+  "ours": {
+   "tag": "device:LK",
+   "at": "topLeft"
+  },
+  "png": "docs/ui/build-v3/typical-gen/overlay/before/a1-before.png",
+  "ourAnchorPx": [
+   479.23749999999995,
+   1659.333333333333
+  ],
+  "dpi": 200
+ },
+ {
+  "job": "a1",
+  "name": "a1-wiring-before",
+  "item": "all",
+  "page": 81,
+  "rect": [
+   58,
+   270,
+   336,
+   770
+  ],
+  "s": [
+   79.36,
+   360
+  ],
+  "ours": {
+   "tag": "junctionBox",
+   "at": "topLeft"
+  },
+  "png": "docs/ui/build-v3/typical-gen/overlay/before/a1-before.png",
+  "ourAnchorPx": [
+   107.23749999999997,
+   1017.3333333333333
+  ],
+  "dpi": 200
+ },
+ {
+  "job": "n1",
+  "name": "n1-recessed-before",
+  "item": "8",
+  "page": 95,
+  "rect": [
+   80,
+   45,
+   322,
+   155
+  ],
+  "s": [
+   90,
+   74.73
+  ],
+  "ours": {
+   "tag": "slab",
+   "at": "topLeft",
+   "index": 0
+  },
+  "png": "docs/ui/build-v3/typical-gen/overlay/before/n1-before.png",
+  "ourAnchorPx": [
+   89.99999999999999,
+   155.99999999999997
+  ],
+  "dpi": 200
+ },
+ {
+  "job": "n1",
+  "name": "n1-wiring-before",
+  "item": "7, 9",
+  "page": 95,
+  "rect": [
+   200,
+   265,
+   460,
+   760
+  ],
+  "s": [
+   220.5,
+   360
+  ],
+  "ours": {
+   "tag": "junctionBox",
+   "at": "topLeft"
+  },
+  "png": "docs/ui/build-v3/typical-gen/overlay/before/n1-before.png",
+  "ourAnchorPx": [
+   343,
+   933.6805555555555
+  ],
+  "dpi": 200
+ }
+]

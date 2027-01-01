@@ -4,6 +4,18 @@ export type Point = {
 };
 
 export const SHIFT_STEP_DEG = 15;
+/** The Shift snap angles Settings offers, as Survey's. */
+export const SHIFT_STEP_CHOICES: readonly number[] = [15, 45, 90];
+let shiftStep = SHIFT_STEP_DEG;
+
+/** Settings > Annotations, Shift snap angle: the steps Shift keeps lines, sides and turns on. */
+export function setShiftStepDeg(deg: number | undefined): void {
+  shiftStep = deg !== undefined && SHIFT_STEP_CHOICES.includes(deg) ? deg : SHIFT_STEP_DEG;
+}
+
+export function shiftStepDeg(): number {
+  return shiftStep;
+}
 export const MIN_SEGMENT_IN = 1e-4;
 export const SNAP_APERTURE_PX = 16;
 export const STRAIGHT_SNAP_PX = 10;
@@ -11,14 +23,14 @@ export const MAX_POLY_POINTS = 2000;
 
 export function requireFinite(value: number, label: string): number {
   if (typeof value !== "number" || !Number.isFinite(value)) {
-    throw new Error(`${label} is invalid`);
+    throw new Error(`${label} needs a number.`);
   }
   return value;
 }
 
 export function requirePoint(value: unknown, label: string): Point {
   if (typeof value !== "object" || value === null) {
-    throw new Error(`${label} is invalid`);
+    throw new Error(`Plot can't read the ${label}.`);
   }
   const record = value as { xIn?: unknown; yIn?: unknown };
   return {
@@ -63,7 +75,7 @@ export function constrainSegmentTo15(from: Point, to: Point, shiftHeld: boolean)
   if (length < MIN_SEGMENT_IN) {
     return to;
   }
-  const step = degToRad(SHIFT_STEP_DEG);
+  const step = degToRad(shiftStep);
   const snapped = Math.round(angleOf(from, to) / step) * step;
   return {
     xIn: from.xIn + Math.cos(snapped) * length,
@@ -137,7 +149,7 @@ export function perpendicularFoot(from: Point, a: Point, b: Point): Point | null
 export function circleFrom2Points(a: Point, b: Point): { cx: number; cy: number; r: number } {
   const r = distance(a, b) / 2;
   if (r < MIN_SEGMENT_IN) {
-    throw new Error("Circle needs two distinct points");
+    throw new Error("Circle needs two different points");
   }
   const mid = midpoint(a, b);
   return { cx: mid.xIn, cy: mid.yIn, r };
@@ -263,7 +275,7 @@ export const DEFAULT_WALL_THICKNESS_IN = 0.125;
 export function offsetSegment(a: Point, b: Point, distanceIn: number): { a: Point; b: Point } {
   const len = distance(a, b);
   if (len < MIN_SEGMENT_IN) {
-    throw new Error("Offset needs a real length");
+    throw new Error("Type an offset above 0");
   }
   const nx = -(b.yIn - a.yIn) / len;
   const ny = (b.xIn - a.xIn) / len;
@@ -287,7 +299,7 @@ export function wallEdges(
 export function signedOffset(a: Point, b: Point, point: Point): number {
   const len = distance(a, b);
   if (len < MIN_SEGMENT_IN) {
-    throw new Error("Offset needs a real length");
+    throw new Error("Type an offset above 0");
   }
   const nx = -(b.yIn - a.yIn) / len;
   const ny = (b.xIn - a.xIn) / len;
@@ -295,11 +307,30 @@ export function signedOffset(a: Point, b: Point, point: Point): number {
 }
 
 export function uniquePoints(points: readonly Point[], tol = 1e-7): Point[] {
+  // A grid of cells far wider than `tol`: a point meets the ones in its own cell, and in the next one
+  // only when it lies on the edge between them. A detached page's 50,000 snap points take a few ms.
+  const cell = Math.max(tol, 1e-9) * 1000;
+  const grid = new Map<number, Point[]>();
   const next: Point[] = [];
+  // Two cells may share a key: their points are compared, and found apart.
+  const keyOf = (ix: number, iy: number): number => ix * 1_000_003 + iy;
   for (const point of points) {
-    if (!next.some((seen) => samePoint(seen, point, tol))) {
-      next.push(point);
+    const x0 = Math.floor((point.xIn - tol) / cell);
+    const x1 = Math.floor((point.xIn + tol) / cell);
+    const y0 = Math.floor((point.yIn - tol) / cell);
+    const y1 = Math.floor((point.yIn + tol) / cell);
+    let seen = false;
+    for (let ix = x0; ix <= x1 && !seen; ix += 1) {
+      for (let iy = y0; iy <= y1 && !seen; iy += 1) {
+        seen = grid.get(keyOf(ix, iy))?.some((other) => samePoint(other, point, tol)) === true;
+      }
     }
+    if (seen) continue;
+    next.push(point);
+    const key = keyOf(Math.floor(point.xIn / cell), Math.floor(point.yIn / cell));
+    const list = grid.get(key);
+    if (list) list.push(point);
+    else grid.set(key, [point]);
   }
   return next;
 }

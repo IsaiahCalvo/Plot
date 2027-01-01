@@ -1,0 +1,694 @@
+{
+ "code": "M1",
+ "leadPart": "AMP",
+ "title": "Miscellaneous Type M1 Layout and Wiring",
+ "font": "arial",
+ "context": {
+  "kind": "elev",
+  "ceilingIn": 108,
+  "views": [
+   {
+    "caption": "Building Section - Cellular Booster",
+    "mount": "section",
+    "widthIn": 220,
+    "ceilingIn": 108,
+    "roofIn": 132,
+    "scale": 0.020833333333333332,
+    "parts": [
+     "MST",
+     "DON",
+     "DON2",
+     "SP",
+     "BB",
+     "AMP",
+     "TGB"
+    ],
+    "at": {
+     "MST": 30,
+     "DON": 14,
+     "DON2": 24,
+     "SP": 66,
+     "BB": 120,
+     "AMP": 128,
+     "TGB": 106
+    },
+    "runs": [
+     {
+      "from": "DON",
+      "to": "SP",
+      "words": [
+       "J2"
+      ]
+     },
+     {
+      "from": "SP",
+      "to": "AMP",
+      "words": [
+       "J2"
+      ]
+     },
+     {
+      "from": "SP",
+      "to": "TGB",
+      "words": [
+       "#10 AWG Ground"
+      ],
+      "dash": true,
+      "across": true
+     },
+     {
+      "from": "MST",
+      "to": "TGB",
+      "dash": true,
+      "across": true
+     }
+    ],
+    "dims": [
+     "AMP"
+    ]
+   }
+  ]
+ },
+ "deviceOrder": [
+  "DON",
+  "DON2",
+  "SP",
+  "SP2",
+  "AMP"
+ ],
+ "parts": [
+  {
+   "id": "DON",
+   "kind": "donorAntenna",
+   "label": "Donor Antenna",
+   "keyText": "WilsonPro, Wideband Directional Antenna, Outdoor, 311233 (314411 in the kit)",
+   "productId": "WilsonPro 311233",
+   "stencil": {
+    "model": "wilson/311233",
+    "view": "side"
+   },
+   "size": {
+    "w": 3.7,
+    "h": 12.1,
+    "d": 8.2
+   },
+   "mount": {
+    "heightIn": 196,
+    "ref": "floor"
+   },
+   "slot": "wall",
+   "face": "both",
+   "terminals": [
+    {
+     "jack": "n",
+     "name": "N",
+     "text": "N-FEMALE",
+     "role": "data"
+    }
+   ],
+   "byOthers": false
+  },
+  {
+   "id": "DON2",
+   "kind": "donorAntenna",
+   "label": "Donor Antenna",
+   "keyText": "WilsonPro, Wideband Directional Antenna, Outdoor, 311233 (314411 in the kit)",
+   "productId": "WilsonPro 311233",
+   "stencil": {
+    "model": "wilson/311233",
+    "view": "side"
+   },
+   "size": {
+    "w": 3.7,
+    "h": 12.1,
+    "d": 8.2
+   },
+   "mount": {
+    "heightIn": 196,
+    "ref": "floor"
+   },
+   "slot": "wall",
+   "face": "both",
+   "terminals": [
+    {
+     "jack": "n",
+     "name": "N",
+     "text": "N-FEMALE",
+     "role": "data"
+    }
+   ],
+   "byOthers": false,
+   "keyAs": "DON"
+  },
+  {
+   "id": "MST",
+   "kind": "mountKit",
+   "art": "mast",
+   "label": "Antenna Mast",
+   "keyText": "Antenna Pipe Mast, 1-1/4\" to 2\", on Non-Penetrating Roof Mount",
+   "productId": "Pipe mast",
+   "byOthers": true,
+   "size": {
+    "w": 2,
+    "h": 72,
+    "d": 2
+   },
+   "mount": {
+    "heightIn": 168,
+    "ref": "floor"
+   },
+   "slot": "overDoor",
+   "face": "both",
+   "terminals": []
+  },
+  {
+   "id": "SP",
+   "kind": "surgeProtector",
+   "label": "Surge Protector",
+   "keyText": "WilsonPro, Lightning Surge Protector, 50 Ohm, 859902",
+   "productId": "WilsonPro 859902",
+   "stencil": {
+    "model": "wilson/859902",
+    "view": "front"
+   },
+   "size": {
+    "w": 5,
+    "h": 1.75,
+    "d": 1.25
+   },
+   "mount": {
+    "heightIn": 140,
+    "ref": "floor"
+   },
+   "slot": "frameHead",
+   "face": "both",
+   "terminals": [
+    {
+     "jack": "n",
+     "name": "ANT",
+     "text": "ANTENNA",
+     "role": "data"
+    },
+    {
+     "jack": "n",
+     "name": "AMP",
+     "text": "AMPLIFIER",
+     "role": "data"
+    },
+    {
+     "name": "GND",
+     "text": "GROUND SCREW",
+     "role": "ground"
+    }
+   ],
+   "byOthers": false
+  },
+  {
+   "id": "SP2",
+   "kind": "surgeProtector",
+   "label": "Surge Protector",
+   "keyText": "WilsonPro, Lightning Surge Protector, 50 Ohm, 859902",
+   "productId": "WilsonPro 859902",
+   "stencil": {
+    "model": "wilson/859902",
+    "view": "front"
+   },
+   "size": {
+    "w": 5,
+    "h": 1.75,
+    "d": 1.25
+   },
+   "mount": {
+    "heightIn": 140,
+    "ref": "floor"
+   },
+   "slot": "frameHead",
+   "face": "both",
+   "terminals": [
+    {
+     "jack": "n",
+     "name": "ANT",
+     "text": "ANTENNA",
+     "role": "data"
+    },
+    {
+     "jack": "n",
+     "name": "AMP",
+     "text": "AMPLIFIER",
+     "role": "data"
+    },
+    {
+     "name": "GND",
+     "text": "GROUND SCREW",
+     "role": "ground"
+    }
+   ],
+   "byOthers": false,
+   "keyAs": "SP"
+  },
+  {
+   "id": "AMP",
+   "kind": "amplifier",
+   "label": "Cell Signal Amplifier",
+   "keyText": "WilsonPro, Enterprise 4330 Wall-Mount Kit, 462075",
+   "productId": "WilsonPro Enterprise 4330",
+   "stencil": {
+    "model": "wilson/1300",
+    "view": "front"
+   },
+   "size": {
+    "w": 19,
+    "h": 12,
+    "d": 2.5
+   },
+   "mount": {
+    "heightIn": 60,
+    "ref": "floor"
+   },
+   "slot": "backboard",
+   "face": "both",
+   "terminals": [
+    {
+     "jack": "n",
+     "name": "OUT1",
+     "text": "OUTSIDE 1",
+     "role": "data"
+    },
+    {
+     "jack": "n",
+     "name": "OUT2",
+     "text": "OUTSIDE 2",
+     "role": "data"
+    },
+    {
+     "jack": "n",
+     "name": "OUT3",
+     "text": "OUTSIDE 3",
+     "role": "data"
+    },
+    {
+     "jack": "n",
+     "name": "IN1",
+     "text": "INSIDE 1",
+     "role": "data"
+    },
+    {
+     "jack": "n",
+     "name": "IN2",
+     "text": "INSIDE 2",
+     "role": "data"
+    },
+    {
+     "jack": "n",
+     "name": "IN3",
+     "text": "INSIDE 3",
+     "role": "data"
+    },
+    {
+     "jack": "n",
+     "name": "IN4",
+     "text": "INSIDE 4",
+     "role": "data"
+    },
+    {
+     "jack": "rj45",
+     "name": "ETH",
+     "text": "ETHERNET",
+     "role": "data"
+    },
+    {
+     "jack": "cord",
+     "name": "AC",
+     "text": "POWER SUPPLY",
+     "role": "mains"
+    }
+   ],
+   "byOthers": false
+  },
+  {
+   "id": "BB",
+   "kind": "other",
+   "art": "backboard",
+   "label": "Plywood Backboard",
+   "keyText": "3/4\" Fire-Rated Plywood Backboard, 4'-0\" x 8'-0\"",
+   "productId": "Plywood backboard",
+   "byOthers": true,
+   "size": {
+    "w": 48,
+    "h": 96,
+    "d": 0.75
+   },
+   "mount": {
+    "heightIn": 54,
+    "ref": "floor"
+   },
+   "slot": "backboard",
+   "face": "both",
+   "role": "enclosure",
+   "terminals": []
+  },
+  {
+   "id": "TGB",
+   "kind": "other",
+   "label": "Ground Bar",
+   "keyText": "Telecommunications Ground Bar, Bonded to the Building Grounding Electrode",
+   "productId": "Telecom ground bar",
+   "byOthers": true,
+   "size": {
+    "w": 12,
+    "h": 2,
+    "d": 1
+   },
+   "mount": {
+    "heightIn": 90,
+    "ref": "floor"
+   },
+   "slot": "wallHinge",
+   "face": "both",
+   "terminals": []
+  }
+ ],
+ "cables": [
+  {
+   "id": "DN1",
+   "code": "J2",
+   "connector": "none",
+   "conductors": [],
+   "from": "DON",
+   "plugTo": "SP",
+   "label": "DN-yy-zz"
+  },
+  {
+   "id": "DN1A",
+   "code": "J2",
+   "connector": "none",
+   "conductors": [],
+   "from": "SP",
+   "plugTo": "AMP"
+  },
+  {
+   "id": "DN2",
+   "code": "J2",
+   "connector": "none",
+   "conductors": [],
+   "from": "DON2",
+   "plugTo": "SP2",
+   "label": "DN-yy-zz"
+  },
+  {
+   "id": "DN2A",
+   "code": "J2",
+   "connector": "none",
+   "conductors": [],
+   "from": "SP2",
+   "plugTo": "AMP"
+  },
+  {
+   "id": "IN1",
+   "code": "J2",
+   "connector": "none",
+   "conductors": [],
+   "from": "AMP",
+   "label": "IN-yy-zz",
+   "home": "To Dome Run 1 (Types M3 to M8; see plan)"
+  },
+  {
+   "id": "IN2",
+   "code": "J2",
+   "connector": "none",
+   "conductors": [],
+   "from": "AMP",
+   "label": "IN-yy-zz",
+   "home": "To Dome Run 2 (Types M3 to M8; see plan)"
+  },
+  {
+   "id": "IN3",
+   "code": "J2",
+   "connector": "none",
+   "conductors": [],
+   "from": "AMP",
+   "label": "IN-yy-zz",
+   "home": "To Dome Run 3 (Types M3 to M8; see plan)"
+  },
+  {
+   "id": "IN4",
+   "code": "J2",
+   "connector": "none",
+   "conductors": [],
+   "from": "AMP",
+   "label": "IN-yy-zz",
+   "home": "To Dome Run 4 (Types M3 to M8; see plan)"
+  },
+  {
+   "id": "GND",
+   "code": "",
+   "tickText": "#10 AWG Cu",
+   "home": "To Telecom Ground Bar (By Others)",
+   "homeRoles": {
+    "Green": "ground"
+   },
+   "conductors": [
+    {
+     "color": "Green",
+     "to": [
+      {
+       "part": "SP",
+       "terminal": "GND"
+      },
+      {
+       "part": "SP2",
+       "terminal": "GND"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "PWR",
+   "code": "",
+   "home": "To 120 VAC UPS Receptacle (By Others)",
+   "plugTo": "AMP",
+   "conductors": []
+  },
+  {
+   "id": "NET",
+   "code": "A1",
+   "label": "DAS-yy-zz",
+   "home": "To Network Switch (Optional, By Others)",
+   "plugTo": "AMP",
+   "conductors": []
+  }
+ ],
+ "avLines": [
+  {
+   "cable": "DN1",
+   "from": {
+    "part": "DON",
+    "lands": [
+     "N"
+    ]
+   },
+   "drops": [
+    {
+     "part": "SP",
+     "lands": [
+      "ANT"
+     ]
+    }
+   ]
+  },
+  {
+   "cable": "DN1A",
+   "from": {
+    "part": "SP",
+    "lands": [
+     "AMP"
+    ]
+   },
+   "drops": [
+    {
+     "part": "AMP",
+     "lands": [
+      "OUT1"
+     ]
+    }
+   ]
+  },
+  {
+   "cable": "DN2",
+   "from": {
+    "part": "DON2",
+    "lands": [
+     "N"
+    ]
+   },
+   "drops": [
+    {
+     "part": "SP2",
+     "lands": [
+      "ANT"
+     ]
+    }
+   ]
+  },
+  {
+   "cable": "DN2A",
+   "from": {
+    "part": "SP2",
+    "lands": [
+     "AMP"
+    ]
+   },
+   "drops": [
+    {
+     "part": "AMP",
+     "lands": [
+      "OUT2"
+     ]
+    }
+   ]
+  },
+  {
+   "cable": "IN1",
+   "from": {
+    "part": "AMP",
+    "lands": [
+     "IN1"
+    ]
+   },
+   "drops": []
+  },
+  {
+   "cable": "IN2",
+   "from": {
+    "part": "AMP",
+    "lands": [
+     "IN2"
+    ]
+   },
+   "drops": []
+  },
+  {
+   "cable": "IN3",
+   "from": {
+    "part": "AMP",
+    "lands": [
+     "IN3"
+    ]
+   },
+   "drops": []
+  },
+  {
+   "cable": "IN4",
+   "from": {
+    "part": "AMP",
+    "lands": [
+     "IN4"
+    ]
+   },
+   "drops": []
+  },
+  {
+   "cable": "GND",
+   "drops": [
+    {
+     "part": "SP",
+     "lands": [
+      "GND"
+     ]
+    },
+    {
+     "part": "SP2",
+     "lands": [
+      "GND"
+     ]
+    }
+   ]
+  },
+  {
+   "cable": "PWR",
+   "drops": [
+    {
+     "part": "AMP",
+     "lands": [
+      "AC"
+     ]
+    }
+   ]
+  },
+  {
+   "cable": "NET",
+   "drops": [
+    {
+     "part": "AMP",
+     "lands": [
+      "ETH"
+     ]
+    }
+   ]
+  }
+ ],
+ "labelLegend": [
+  "Cable Label:",
+  "yy-Floor Number",
+  "zz-Device Number"
+ ],
+ "subtitle": "Cellular Booster Head End, WilsonPro 4330",
+ "notes": {
+  "heading": "Notes:",
+  "paragraphs": [
+   "1. Surge protector outside the building where the coax enters, in line between the donor antenna and the amplifier, its ground screw on #10 AWG copper to the telecom ground bar. Bond the mast to the same ground (Wilson guide p. 5; NEC 810.15, 810.21).",
+   "2. Donor antenna no higher than 31'-9\" above ground (AWS rule, guide p. 42), aimed at the tower. Keep it as far from the dome antennas as you can and pointed away from them; a yellow or red band on the screen means they hear each other (guide pp. 8-9).",
+   "3. Coax J2: CommScope AL4RPV-50 1/2 in heliax, N connectors (L4TMN-PSA), hand tight on the amplifier. Keep every dome 6 ft from where people stand.",
+   "4. Each INSIDE port starts one dome run on the plan: -7 dB taps 859114 (Types M3, M5, M7) feed the domes along the run and the run ends on a dome or a gym panel (Types M4, M6, M8).",
+   "5. Plug the amplifier's power supply into the 1500VA UPS (LENSUPS1500 on its wall shelf). Its LTE modem reaches WilsonPro Cloud; the CAT6 is optional.",
+   "6. Two donors per amplifier on one pole and non-penetrating roof mount (NP-60-200), each with its own surge protector: one aimed West (Bands 25/4 and 5) and one East (Band 12/13), per the optimization result. Commercial AT&T / T-Mobile / Verizon only: not FirstNet / ERCES."
+  ]
+ },
+ "cableLabelRule": "IN-yy-zz",
+ "defaultCable": "(4)J2",
+ "rows": [
+  {
+   "key": 1,
+   "words": "WilsonPro, Wideband Directional Antenna, Outdoor, 311233 (314411 in the kit)",
+   "maker": "WilsonPro",
+   "partNumber": "311233",
+   "description": "Wide Band Directional Donor Antenna, 700-2700 MHz (two per amplifier, east and west; 1 in the kit)"
+  },
+  {
+   "key": 2,
+   "words": "Antenna Pipe Mast, 1-1/4\" to 2\", on Non-Penetrating Roof Mount",
+   "maker": "",
+   "partNumber": "",
+   "description": "Antenna Pipe Mast, 1-1/4\" to 2\", on Non-Penetrating Roof Mount"
+  },
+  {
+   "key": 3,
+   "words": "WilsonPro, Lightning Surge Protector, 50 Ohm, 859902",
+   "maker": "WilsonPro",
+   "partNumber": "859902",
+   "description": "Lightning Surge Protector, N-Female, 50 Ohm (one per donor; 1 in the kit)"
+  },
+  {
+   "key": 4,
+   "words": "WilsonPro, Enterprise 4330 Wall-Mount Kit, 462075",
+   "maker": "WilsonPro",
+   "partNumber": "462075",
+   "description": "Enterprise 4330 Wall-Mount Kit"
+  },
+  {
+   "key": 5,
+   "words": "3/4\" Fire-Rated Plywood Backboard, 4'-0\" x 8'-0\"",
+   "maker": "",
+   "partNumber": "",
+   "description": "3/4\" Fire-Rated Plywood Backboard, 4'-0\" x 8'-0\""
+  },
+  {
+   "key": 6,
+   "words": "Telecommunications Ground Bar, Bonded to the Building Grounding Electrode",
+   "maker": "",
+   "partNumber": "",
+   "description": "Telecommunications Ground Bar, Bonded to the Building Grounding Electrode"
+  }
+ ]
+}

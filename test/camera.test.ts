@@ -3,7 +3,6 @@ import {
   clampZoom,
   contentExtent,
   contentPointUnderPointer,
-  cursorReadout,
   fillZoom,
   fitWidthZoom,
   fitZoom,
@@ -223,17 +222,7 @@ describe("reveal is the minimum scroll — spec §6.2, §2.9", () => {
   });
 });
 
-describe("the cursor readout — spec §2.7", () => {
-  it("says feet and inches when the Sheet has a Drawing Scale", () => {
-    // 1/8in = 1ft, so one paper inch is eight real feet.
-    const readout = cursorReadout({ xIn: 1.5, yIn: 1, paperInPerWorldIn: 0.125 / 12 });
-    expect(readout).toBe("x 12'-0\" y 8'-0\"");
-  });
-
-  it("says where he is on the paper, and labels it, when there is no scale", () => {
-    expect(cursorReadout({ xIn: 4.25, yIn: 3.1, paperInPerWorldIn: null })).toBe('x 4.25" y 3.10" paper');
-  });
-
+describe("feet and inches", () => {
   it("rounds feet and inches the way a plan is dimensioned", () => {
     expect(formatFeetInches(148)).toBe("12'-4\"");
     expect(formatFeetInches(0)).toBe("0'-0\"");

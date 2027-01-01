@@ -1,0 +1,115 @@
+/* Loading skeletons, the same as Survey's (src/components/skeleton.css; owner
+   2026-11-27: "Survey needs to be treated as the standard"). Placeholders are
+   shaped like the real rows so nothing moves when the data lands. The whole
+   group waits 300ms (a fast load shows nothing) and fades in over 240ms.
+   Blocks stay still: Survey uses no shimmer anywhere.
+
+   Colour: Survey paints a block in raised-2 (its --surface-3), and a page or
+   file thumbnail in raised-2 with 12% of text-3 mixed in. Plot's names for the
+   same suite greys are --fill-2 and --ink-muted, so light and dark both
+   follow. Markup: src/shell/skeleton.ts. */
+.sk {
+  --sk-base: var(--fill-2);
+  opacity: 0;
+  animation: skIn 240ms ease-out both;
+  animation-delay: 300ms;
+}
+
+.sk[data-sk-immediate="true"] {
+  animation-delay: 0ms;
+}
+
+.sk-block {
+  display: block;
+  flex: none;
+  border-radius: 4px;
+  background-color: var(--sk-base, var(--fill-2));
+}
+
+.sk-block.is-round {
+  border-radius: 50%;
+}
+
+.sk-block.is-paper {
+  background-color: color-mix(in srgb, var(--ink-muted) 12%, var(--fill-2));
+  border-radius: 2px;
+}
+
+.sk-visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+@keyframes skIn {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sk {
+    animation-duration: 1ms;
+  }
+}
+
+/* --- Projects page: the table's head and rows at their real sizes -------- */
+.sk-landing {
+  position: relative;
+}
+
+.sk-landing-cols,
+.sk-landing-row {
+  display: grid;
+  grid-template-columns: 16px minmax(0, 1.4fr) minmax(0, 1fr) minmax(88px, auto) 16px;
+  align-items: center;
+  column-gap: var(--sp-25);
+  padding: 0 var(--sp-25);
+}
+
+.sk-landing-cols {
+  height: var(--h-control);
+  border-bottom: var(--bd-hairline);
+}
+
+.sk-landing-list {
+  display: grid;
+  gap: 2px;
+  margin: var(--sp-1) 0 0;
+}
+
+.sk-landing-row {
+  height: 36px;
+}
+
+.sk-landing-row > .is-paper {
+  justify-self: center;
+}
+
+.sk-landing .sk-end {
+  justify-self: end;
+}
+
+/* --- A short list of one-line rows (Start from a Job template) ---------- */
+.sk-list {
+  position: relative;
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.sk-list-row {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  height: 32px;
+  padding: 0 var(--sp-2);
+}

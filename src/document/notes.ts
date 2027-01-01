@@ -5,7 +5,7 @@ import { viewportBoxInches, type Sheet } from "./sheet.ts";
 export const NOTES_HEADING = "Note:" as const;
 
 export const MIN_NOTES_WIDTH_IN = 1.6;
-export const MIN_NOTES_HEIGHT_IN = 1.2;
+export const MIN_NOTES_HEIGHT_IN = 0.6;
 export const NOTE_TEXT_MAX = 8000;
 
 export const DEFAULT_NOTES_FRAME = {
@@ -28,6 +28,18 @@ export type NotesFrame = {
   readonly heightIn: number;
   readonly layerId: string;
   readonly notes: readonly Note[];
+  /**
+   * True: he dragged the height, and it stays, growing only when the notes
+   * need more. False: it follows the notes (notes-fit.ts). Absent only in a
+   * file from before frames were fitted.
+   */
+  readonly manualHeight?: boolean;
+  /**
+   * True once he moved or resized the frame: Plot keeps his spot. False: Plot
+   * keeps it in the corner with the most blank paper (sheet/notes-settle.ts).
+   * Absent only in a file from before; the parser decides (wasPlottedSpot).
+   */
+  readonly placed?: boolean;
 };
 
 export type Marker = {
@@ -55,24 +67,24 @@ function newId(): string {
 
 function requireFinite(value: number, label: string): number {
   if (typeof value !== "number" || !Number.isFinite(value)) {
-    throw new NotesError(`${label} is invalid`);
+    throw new NotesError(`${label} needs a number.`);
   }
   return value;
 }
 
 export function requireNoteNumber(value: number): number {
   if (typeof value !== "number" || !Number.isInteger(value) || value < 1) {
-    throw new NotesError("Note number must be a whole number of 1 or more");
+    throw new NotesError("Type a keynote number of 1 or more");
   }
   return value;
 }
 
 export function requireNoteText(value: string): string {
   if (typeof value !== "string") {
-    throw new NotesError("Note text is invalid");
+    throw new NotesError("Type the keynote as text.");
   }
   if (value.length > NOTE_TEXT_MAX) {
-    throw new NotesError(`Note text is too long (${NOTE_TEXT_MAX} characters)`);
+    throw new NotesError(`That keynote is too long. Keep it to ${NOTE_TEXT_MAX} characters.`);
   }
   return value;
 }
@@ -93,6 +105,7 @@ export function emptyNotesFrame(paper: { widthIn: number; heightIn: number }): N
     heightIn,
     layerId: LAYER_NOTES,
     notes: [{ id: newId(), number: 1, text: "" }],
+    placed: false,
   };
 }
 
@@ -107,7 +120,7 @@ export function findNote(frame: NotesFrame | null | undefined, noteId: string): 
 export function requireNote(frame: NotesFrame | null | undefined, noteId: string): Note {
   const note = findNote(frame, noteId);
   if (!note) {
-    throw new NotesError("That Note is not on this Sheet");
+    throw new NotesError("That Keynote is not on this Page");
   }
   return note;
 }
@@ -119,7 +132,7 @@ export function findMarker(markers: readonly Marker[], markerId: string): Marker
 export function requireMarker(markers: readonly Marker[], markerId: string): Marker {
   const marker = findMarker(markers, markerId);
   if (!marker) {
-    throw new NotesError("That Marker is not on this Sheet");
+    throw new NotesError("That Keynote symbol is not on this Page");
   }
   return marker;
 }
@@ -130,6 +143,24 @@ export function markersOfNote(markers: readonly Marker[], noteId: string): Marke
 
 export function markerNumber(frame: NotesFrame | null | undefined, marker: Marker): number | null {
   return findNote(frame, marker.noteId)?.number ?? null;
+}
+
+/**
+ * The numbers the issued sheet prints, by note id: the notes with words, in
+ * list order, counted 1, 2, 3 with no gaps, as Schneider's lists run. A
+ * blank note prints nothing and takes no number. The list and every SEE
+ * NOTE marker read these, so they always agree on paper.
+ */
+export function printedNoteNumbers(frame: NotesFrame | null | undefined): ReadonlyMap<string, number> {
+  const out = new Map<string, number>();
+  const written = (frame?.notes ?? []).filter((note) => note.text.trim()).sort((a, b) => a.number - b.number);
+  written.forEach((note, index) => out.set(note.id, index + 1));
+  return out;
+}
+
+/** A Marker's number on paper (printedNoteNumbers); a blank or missing note reads as its own number, or null. */
+export function printedMarkerNumber(frame: NotesFrame | null | undefined, marker: Marker): number | null {
+  return printedNoteNumbers(frame).get(marker.noteId) ?? markerNumber(frame, marker);
 }
 
 export function highlightedNoteId(selection: PlotSelection, markers: readonly Marker[]): string | null {
@@ -173,34 +204,49 @@ export function requireNotesOnPaper(
   sheet: Sheet,
   box: { xIn: number; yIn: number; widthIn: number; heightIn: number },
 ): { xIn: number; yIn: number; widthIn: number; heightIn: number } {
-  requireFinite(box.xIn, "Notes X");
-  requireFinite(box.yIn, "Notes Y");
-  requireFinite(box.widthIn, "Notes width");
-  requireFinite(box.heightIn, "Notes height");
+  requireFinite(box.xIn, "Keynotes X");
+  requireFinite(box.yIn, "Keynotes Y");
+  requireFinite(box.widthIn, "Keynotes width");
+  requireFinite(box.heightIn, "Keynotes height");
   return clampNotesBox(sheet.template.paper, box);
 }
 
 export function requireViewportMarkerPoint(sheet: Sheet, xIn: number, yIn: number): { xIn: number; yIn: number } {
   if (typeof xIn !== "number" || !Number.isFinite(xIn) || typeof yIn !== "number" || !Number.isFinite(yIn)) {
-    throw new NotesError("Drop the Marker in the Viewport");
+    throw new NotesError("Drop the Keynote in the Viewport");
   }
   const box = viewportBoxInches(sheet);
   if (xIn < 0 || yIn < 0 || xIn > box.w || yIn > box.h) {
-    throw new NotesError("Drop the Marker in the Viewport");
+    throw new NotesError("Drop the Keynote in the Viewport");
   }
   return { xIn, yIn };
 }
 
-export function addNotesOn(sheet: Sheet): Sheet {
+/**
+ * Place the Notes frame. `at` is the spot the desk found in empty paper
+ * (`notes-spot.ts`); without one (a script, an old caller) it takes the
+ * standard spot at the foot of the drawing area beside the title block. Either
+ * way it is kept whole on the paper and no smaller than a frame can be.
+ */
+export function addNotesOn(sheet: Sheet, at?: { xIn: number; yIn: number; widthIn: number; heightIn: number }): Sheet {
   if (sheet.notes) {
-    throw new NotesError("This Sheet already has Notes");
+    throw new NotesError("This Page already has Keynotes");
   }
-  return { ...sheet, notes: emptyNotesFrame(sheet.template.paper) };
+  const frame = emptyNotesFrame(sheet.template.paper);
+  if (!at || ![at.xIn, at.yIn, at.widthIn, at.heightIn].every(Number.isFinite)) {
+    return { ...sheet, notes: frame };
+  }
+  const paper = sheet.template.paper;
+  const widthIn = Math.min(paper.widthIn, Math.max(MIN_NOTES_WIDTH_IN, at.widthIn));
+  const heightIn = Math.min(paper.heightIn, Math.max(MIN_NOTES_HEIGHT_IN, at.heightIn));
+  const xIn = Math.max(0, Math.min(at.xIn, paper.widthIn - widthIn));
+  const yIn = Math.max(0, Math.min(at.yIn, paper.heightIn - heightIn));
+  return { ...sheet, notes: { ...frame, xIn, yIn, widthIn, heightIn } };
 }
 
 export function addNoteItemOn(sheet: Sheet, text = ""): Sheet {
   if (!sheet.notes) {
-    throw new NotesError("Add Notes to this Sheet first");
+    throw new NotesError("Add Keynotes to this Page first");
   }
   const note: Note = {
     id: newId(),
@@ -212,7 +258,7 @@ export function addNoteItemOn(sheet: Sheet, text = ""): Sheet {
 
 export function editNoteOn(sheet: Sheet, input: { noteId: string; number?: number; text?: string }): Sheet {
   if (!sheet.notes) {
-    throw new NotesError("This Sheet has no Notes");
+    throw new NotesError("This Page has no Keynotes");
   }
   requireNote(sheet.notes, input.noteId);
   return {
@@ -235,19 +281,28 @@ export function editNoteOn(sheet: Sheet, input: { noteId: string; number?: numbe
 
 export function deleteNoteOn(sheet: Sheet, noteId: string): Sheet {
   if (!sheet.notes) {
-    throw new NotesError("This Sheet has no Notes");
+    throw new NotesError("This Page has no Keynotes");
   }
-  requireNote(sheet.notes, noteId);
+  const gone = requireNote(sheet.notes, noteId);
+  const left = sheet.notes.notes.filter((note) => note.id !== noteId);
+  // The notes after it close up, as a numbered list in Word does and as the sheet prints them
+  // (bughunt 32: deleting note 2 left the panel reading 1, 3 while the PDF read 1, 2).
+  const shared = left.some((note) => note.number === gone.number);
+  const notes = shared ? left : left.map((note) => (note.number > gone.number ? { ...note, number: note.number - 1 } : note));
   return {
     ...sheet,
-    notes: { ...sheet.notes, notes: sheet.notes.notes.filter((note) => note.id !== noteId) },
+    notes: { ...sheet.notes, notes },
     markers: sheet.markers.filter((marker) => marker.noteId !== noteId),
   };
 }
 
-export function moveNotesOn(sheet: Sheet, xIn: number, yIn: number): Sheet {
+export function moveNotesOn(sheet: Sheet, xIn: number, yIn: number, auto = false): Sheet {
   if (!sheet.notes) {
-    throw new NotesError("This Sheet has no Notes to move");
+    throw new NotesError("This Page has no Keynotes to move");
+  }
+  if (auto && sheet.notes.placed === true) {
+    // He put it there; Plot does not move it again.
+    return sheet;
   }
   const box = requireNotesOnPaper(sheet, {
     xIn,
@@ -255,28 +310,43 @@ export function moveNotesOn(sheet: Sheet, xIn: number, yIn: number): Sheet {
     widthIn: sheet.notes.widthIn,
     heightIn: sheet.notes.heightIn,
   });
-  return { ...sheet, notes: { ...sheet.notes, xIn: box.xIn, yIn: box.yIn } };
+  return { ...sheet, notes: { ...sheet.notes, xIn: box.xIn, yIn: box.yIn, placed: !auto } };
 }
 
-export function resizeNotesOn(sheet: Sheet, widthIn: number, heightIn: number): Sheet {
+/**
+ * Resize the frame. With `at`, the top left moves too: a drag on the top or
+ * left edge (or a corner other than the bottom right) keeps the far side still.
+ */
+export function resizeNotesOn(
+  sheet: Sheet,
+  widthIn: number,
+  heightIn: number,
+  at?: { xIn: number; yIn: number },
+  auto = false,
+): Sheet {
   if (!sheet.notes) {
-    throw new NotesError("This Sheet has no Notes to resize");
+    throw new NotesError("This Page has no Keynotes to resize");
+  }
+  if (auto && sheet.notes.placed === true) {
+    // He put it there; Plot does not move or resize it again.
+    return sheet;
   }
   const box = requireNotesOnPaper(sheet, {
-    xIn: sheet.notes.xIn,
-    yIn: sheet.notes.yIn,
+    xIn: at?.xIn ?? sheet.notes.xIn,
+    yIn: at?.yIn ?? sheet.notes.yIn,
     widthIn,
     heightIn,
   });
+  const dragged = !auto && (Math.abs(box.heightIn - sheet.notes.heightIn) > 0.01 || sheet.notes.manualHeight === true);
   return {
     ...sheet,
-    notes: { ...sheet.notes, xIn: box.xIn, yIn: box.yIn, widthIn: box.widthIn, heightIn: box.heightIn },
+    notes: { ...sheet.notes, xIn: box.xIn, yIn: box.yIn, widthIn: box.widthIn, heightIn: box.heightIn, manualHeight: dragged, placed: !auto },
   };
 }
 
 export function addMarkerOn(sheet: Sheet, input: { noteId: string; xIn: number; yIn: number; puff?: boolean }): Sheet {
   if (!sheet.notes) {
-    throw new NotesError("Add Notes before you drop a Marker");
+    throw new NotesError("Add Keynotes before you drop a Keynote");
   }
   requireNote(sheet.notes, input.noteId);
   const point = requireViewportMarkerPoint(sheet, input.xIn, input.yIn);
@@ -293,7 +363,7 @@ export function addMarkerOn(sheet: Sheet, input: { noteId: string; xIn: number; 
 
 export function retargetMarkerOn(sheet: Sheet, markerId: string, noteId: string): Sheet {
   if (!sheet.notes) {
-    throw new NotesError("This Sheet has no Notes");
+    throw new NotesError("This Page has no Keynotes");
   }
   requireMarker(sheet.markers, markerId);
   requireNote(sheet.notes, noteId);
@@ -332,7 +402,7 @@ export function selectNoteOn(
     };
   }
   if (!sheet.notes) {
-    throw new NotesError("This Sheet has no Notes");
+    throw new NotesError("This Page has no Keynotes");
   }
   requireNote(sheet.notes, noteId);
   return { sheet, selection: { kind: "note", sheetId: sheet.id, noteId } };
@@ -372,6 +442,9 @@ export function pruneSelection(selection: PlotSelection, sheet: Sheet | undefine
     }
     if (item.kind === "shape") {
       return sheet.shapes.some((shape) => shape.id === item.id);
+    }
+    if (item.kind === "pathway") {
+      return (sheet.pathways ?? []).some((pathway) => pathway.id === item.id);
     }
     return true;
   });

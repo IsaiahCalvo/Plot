@@ -1,0 +1,20 @@
+/* Change case and Number text boxes (AutoCAD's TCASE, TCOUNT): the Quick Select look, the choices stacked. */
+.qselect-how.tt-stack {
+  flex-direction: column;
+  gap: var(--sp-1);
+}
+
+.tt-scope,
+.tt-preview {
+  margin: 0;
+  color: var(--ink-muted);
+}
+
+.tt-preview {
+  min-height: 1.4em;
+  overflow-wrap: anywhere;
+}
+
+.dialog-backdrop .dialog > .tt-preview.is-error {
+  color: var(--error-text);
+}

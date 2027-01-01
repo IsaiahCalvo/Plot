@@ -1,0 +1,30 @@
+/* The line in the middle while a job opens (src/shell/job-opening.ts), as Survey's QuietLoading. */
+.job-opening {
+  position: fixed;
+  inset: 0;
+  z-index: 2147483001;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  color: var(--ink-muted);
+  font-size: 13px;
+  line-height: 18px;
+  pointer-events: none;
+  animation: job-opening-in 220ms var(--ease-state, ease-out) 300ms both;
+}
+.job-opening::before {
+  content: "";
+  width: 120px;
+  height: 3px;
+  border-radius: 2px;
+  background: linear-gradient(var(--ink-body), var(--ink-body)) 0 0 / 40% 100% no-repeat color-mix(in srgb, var(--ink-muted) 22%, transparent);
+  animation: job-opening-bar 1.4s ease-in-out infinite;
+}
+@keyframes job-opening-in { from { opacity: 0; } to { opacity: 1; } }
+@keyframes job-opening-bar { from { background-position: -67% 0; } to { background-position: 167% 0; } }
+@media (prefers-reduced-motion: reduce) {
+  .job-opening { animation-duration: 1ms; }
+  .job-opening::before { animation: none; background-position: 50% 0; }
+}

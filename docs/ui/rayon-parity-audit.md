@@ -114,6 +114,34 @@ Used the tools on 2026-09-26, then undid. The bar above the dock is 12px, and th
 | Boolean | “Select entities to union.” |
 | Bucket | Pick an insertion point. It makes a filled shape and shows the area. |
 
+## Open items, checked 2026-11-16
+
+Rechecked on the Sample School at 1440 x 900. Most of the list above is built: Wall, Opening, Location, Spline, the whole Modify list except Boolean, Dimension, Measure with Area, page tabs with a list of every Page, and Ctrl+K. These are the gaps a daily user still felt, fixed one commit each (polish lane 3). Test: `test/polish-3-rayon.test.ts`.
+
+| Item | Status |
+|---|---|
+| Offset ignored a Shape picked first and asked for it again. Rayon: "Select the objects. Then set offset distance." | **Done.** One Shape Offset can copy, picked first, goes straight to "Click the side for the copy". |
+| An edit command's Distance pill cut its hint to "feet, or", so you could not tell a bare number means feet. | **Done.** The pill with the feet hint is 184 px wide and shows `feet, or 6"` whole. |
+| Typing a length (Line, Polyline, Arrow, Polygon, Pathway) left the rubber band on the pointer: "10" still showed 69'-11" until Enter. | **Done.** While you type, the preview and its pill show the typed length (and a typed angle) toward the pointer; the next point follows the pointer again. |
+| The page tabs' list of every Page was 180 px wide and cut names: "C01 · Security Systems…", "G02 · Wall Layouts and…". | **Done.** The list is 360 px wide, drops from under the list button, and shows every name whole. |
+| The zoom menu's Minimap row sat 17 px in from every other label, and read as part of "Zoom to 400%". | **Done.** Every label in the menu lines up with Minimap's, as Rayon's checked menus do, and a rule sets the toggle apart. |
+| A right-click menu opened by the mouse drew the focus ring round "Select all" when a key had been pressed before, so the menu looked half picked. | **Done.** Opened by the mouse, no row is ringed or filled; the first arrow key shows the ring and the fill as before. |
+| Command prompts spelled the word two ways: "Click the Annotation to offset" but "Click the annotation to divide" (Break, Divide). | **Done.** Every edit prompt says Annotation, Plot's word for a drawn mark. |
+
+Fixed after that pass (polish lane 5, same day). Tests: `test/polish-5-panel.test.ts`, `test/polish-5-units.test.ts`.
+
+| Item | Status |
+|---|---|
+| A drawn Shape's panel showed X,Y in paper inches beside Width and Height in feet, and only Text had a Rotation row. | **Done.** On a Page with a Drawing Scale all four read in the building's feet and inches, X and Y from the Page's top-left corner. With no scale all four read paper inches. A Shape that keeps its turn has a Rotation row, and a turned Shape shows its own Width and Height. |
+| Wall Thickness read `6" in` and Opening Width `3'-0" ft/in`. | **Done.** A value with its own marks has no unit word beside it. A Dimension's Offset had the same fault and is fixed too. |
+| A Block's Tag could not be typed in the Block panel. | **Done.** The Tag is a field. It runs the Schedule's rename checks. Clear it and Plot numbers the Block again. |
+
+Still open, biggest first:
+
+- **Guideline, Boolean and Angular dimension** from Rayon's menus are not built. Angular dimension is not a small addition: a Dimension keeps two points and one straight line (`src/document/dimension.ts`), and an angle needs its own kind of Shape with an arc, a saved form in the `.plt`, and its own drawing on the desk and in the PDF.
+- **An Arc and a Cloud drawn from two corners** have no Rotation row. Plot does not keep their turn, so the field would read 0 after every turn.
+- **Rayon's percent scale** in the Shape panel is not built.
+
 ## Sources
 
 - https://docs.rayon.design/llms.txt
