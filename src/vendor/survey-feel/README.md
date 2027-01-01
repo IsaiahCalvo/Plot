@@ -37,6 +37,9 @@ Voe page, accounts.kalvoe.com, and builds its address and the way back
 code from the authenticator app: until then nobody is signed in (KAL-1086).
 `src/suite/suite-account.ts` asks it. `passkeyHandOver.js` brings a passkey sign-in from
 accounts.kalvoe.com back to the desktop app, locked. `src/suite/passkey.ts` uses it.
+`humanCheck.js` runs the "are you a person?" check in a frame of accounts.kalvoe.com/check,
+only when the sign-in server asks for it. `checked` in `src/suite/suite-account.ts` puts
+every call the server guards through it.
 
 `railFootFlip.js` (Survey's `src/sidebar/`) moves the left rail's foot to its
 place under an open panel and back. `src/shell/rail-foot.ts` runs it.
