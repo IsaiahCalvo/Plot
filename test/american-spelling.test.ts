@@ -27,6 +27,9 @@ const ALLOWED = [
   { file: "src/document/svg-style.ts", word: "lightgrey" },
   // The value Survey's Google finish page writes (google-connected.html): read here, never shown.
   { file: "src/suite/google-drive.ts", word: "cancelled" },
+  // The name Survey's shared passkey file gives a closed window (passkeyHandOver.js, byte for byte): read here, never shown.
+  { file: "src/suite/passkey.ts", word: "cancelled" },
+  { file: "src/vendor/survey-feel/passkeyHandOver.d.ts", word: "cancelled" },
 ];
 
 function files(dir: string): string[] {

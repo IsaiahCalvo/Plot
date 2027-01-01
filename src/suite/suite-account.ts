@@ -613,15 +613,16 @@ export async function getLinkedIdentities(): Promise<UserIdentity[]> {
 }
 
 /** With two-step sign-in on, the server adds or takes off Google or Microsoft only after the finished sign-in says so (KAL-1086). */
-async function askToChangeSignIns(): Promise<void> {
-  try { await suite().rpc("begin_auth_change", { p_action: "identity" }); } catch { /* the change itself says what is wrong */ }
+async function askToChangeSignIns(client: SupabaseClient): Promise<void> {
+  try { await client.rpc("begin_auth_change", { p_action: "identity" }); } catch { /* the change itself says what is wrong */ }
 }
 
 /** In a browser on kalvoe.com the shared accounts page adds the sign-in and comes back (KAL-1075). */
 export async function linkOAuthProvider(provider: OAuthProvider): Promise<void> {
   if (goToAccounts("link", { provider })) return;
-  await askToChangeSignIns();
-  const { error } = await signInClient().auth.linkIdentity({
+  const client = signInClient();
+  await askToChangeSignIns(client);
+  const { error } = await client.auth.linkIdentity({
     provider,
     options: { redirectTo: await signInReturn(), ...(provider === "azure" ? { scopes: "email" } : {}) },
   });
@@ -637,7 +638,7 @@ export async function unlinkIdentityAccount(identity: UserIdentity): Promise<voi
     if (identities.length <= 1) throw new Error("Keep at least one sign-in method.");
     const linked = identities.find((entry) => entry.identity_id === identity.identity_id);
     if (!linked) throw new Error("This sign-in method is no longer linked.");
-    await askToChangeSignIns();
+    await askToChangeSignIns(suite());
     const { error } = await suite().auth.unlinkIdentity(linked);
     if (error) throw error;
   } finally {
