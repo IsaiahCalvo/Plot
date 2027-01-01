@@ -12599,6 +12599,8 @@ function bindGlobalKeys(): void {
     placeFlyouts();
   });
   window.addEventListener("keydown", (event) => {
+    // The check at sign-in is a native dialog with its own Escape: what is under it stays (KAL-1086).
+    if (event.target instanceof Element && event.target.closest("dialog")) return;
     const menus = state.chrome;
     if (event.key === "Escape" && (menus.file || menus.sheets || menus.layers || menus.draw || menus.notes || menus.schedules || menus.more)) {
       event.preventDefault();

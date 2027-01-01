@@ -138,6 +138,22 @@ function trap(modal: HTMLElement): void {
  */
 let sweptAt = 0;
 
+/** The traps at rest while a native dialog stands over them. */
+const resting = new Set<FocusTrap>();
+
+/**
+ * The check at sign-in (vendor/survey-feel/humanCheck.js, KAL-1086) is a native dialog over Plot's own. The browser
+ * keeps the keys in it, and the trap below took every Tab, so the check could not be reached from Cancel.
+ */
+function restUnderNative(): void {
+  if (document.querySelector("dialog[open]")) {
+    for (const focusTrap of traps.values()) if (!resting.has(focusTrap)) resting.add(focusTrap.pause());
+  } else {
+    for (const focusTrap of resting) focusTrap.unpause();
+    resting.clear();
+  }
+}
+
 function sweep(): void {
   sweptAt = performance.now();
   for (const [modal, focusTrap] of traps) {
@@ -153,6 +169,7 @@ function sweep(): void {
     ensureDialogX(modal);
     trap(modal);
   });
+  restUnderNative();
 }
 
 /**
@@ -266,7 +283,7 @@ export function bindModalTraps(): void {
     childList: true,
     subtree: true,
     attributes: true,
-    attributeFilter: ["aria-modal", "hidden"],
+    attributeFilter: ["aria-modal", "hidden", "open"],
   });
   sweep();
 }

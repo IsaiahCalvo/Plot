@@ -225,6 +225,13 @@
 .dialog-backdrop .suite-auth.suite-auth .suite-auth-agree:hover { color: var(--ink); }
 .dialog-backdrop .suite-auth.suite-auth .suite-auth-agree:active { color: var(--ink-muted); }
 .suite-auth-check { min-height: 65px; margin-top: 12px; }
+/* The check when the sign-in server asks for it (vendor/survey-feel/humanCheck.js, KAL-1086), in Plot's own colour names. */
+[data-human-check] {
+  --text-1: var(--ink);
+  --border: var(--hairline-mid);
+  --border-strong: var(--edge);
+  --surface-2: var(--panel);
+}
 .suite-auth.suite-auth a { border-radius: 2px; color: var(--ink-body); transition: color var(--motion-state) var(--ease-out); }
 .suite-auth.suite-auth a:hover { color: var(--ink); }
 .suite-auth :is(a, button):focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
