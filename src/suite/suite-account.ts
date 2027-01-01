@@ -22,8 +22,9 @@ import { goToAccounts } from "../vendor/survey-feel/kalvoeAccounts.js";
 import { withSignedInGuard } from "../vendor/survey-feel/signedInRequestGuard.js";
 import { withDeviceClock, withRenewedSignIn } from "../vendor/survey-feel/signInClock.js";
 import { withQuickOfflineAuth } from "../vendor/survey-feel/quickOfflineAuth.js";
+import { withHumanCheck } from "../vendor/survey-feel/humanCheck.js";
 import { provenFactors, SECOND_STEP_REFUSED_MESSAGE, sessionNeedsSecondStep } from "../vendor/survey-feel/secondStep.js";
-import { authWords, companyDomainFrom, companySignInWords, isNoAnswer, isUnconfirmed, noAnswerWords, noteCompanyAttempt, PASSKEY_FAILED, secondStepWords, termsAccepted, type AuthAct } from "./auth-flow.ts";
+import { authWords, companyDomainFrom, companySignInWords, isHumanCheck, isNoAnswer, isUnconfirmed, noAnswerWords, noteCompanyAttempt, PASSKEY_FAILED, secondStepWords, termsAccepted, type AuthAct } from "./auth-flow.ts";
 import { microsoftGraphScopes } from "./microsoft-scopes.ts";
 import { profileNameMetadata, profileNameParts, profileNameProblem } from "./profile-name.ts";
 import { currentPasswordProblem, onlyNameSavedWords, savedWords } from "./password-change.ts";
@@ -327,10 +328,11 @@ async function mailProfileChange(changedFields: readonly string[]): Promise<bool
  * it. The database then takes a new one only from a session that asked (begin_auth_change).
  */
 export async function savePasswordAndName(input: { current: string; next: string; name: { first: string; last: string } | null; captchaToken?: string }): Promise<{ problem: string } | { message: string }> {
-  if (!state.email) return { problem: "Sign in again, then change your password." };
+  const { email } = state;
+  if (!email) return { problem: "Sign in again, then change your password." };
   if (globalThis.navigator?.onLine === false) return { problem: noAnswerWords("change your password") };
   try {
-    const { data, error } = await answered(suite().auth.signInWithPassword(signInCredentials(state.email, input.current, input.captchaToken)));
+    const { data, error } = await checked((pass) => suite().auth.signInWithPassword(signInCredentials(email, input.current, pass)), { action: "account", pass: input.captchaToken });
     if (error) return { problem: currentPasswordProblem(error) };
     // Two-step sign-in was turned on elsewhere since: this is a new sign-in, and it waits for its code.
     if (sessionNeedsSecondStep(data.session)) return { problem: SECOND_STEP_REFUSED_MESSAGE };
@@ -414,11 +416,21 @@ function answered<T>(work: Promise<T>, ms = AUTH_MS): Promise<T> {
   return Promise.race([work, late]).finally(() => clearTimeout(timer));
 }
 
-/** One call to the account server: null when it went, else why not in words. */
-async function authCall(act: AuthAct, call: () => Promise<{ error: unknown }>): Promise<string | null> {
+type Check = { readonly action: string; readonly pass?: string | undefined };
+
+/**
+ * A call the sign-in server may want the "are you a person?" check for (KAL-1086): it goes again with the pass once the
+ * server has asked. Each try has its own time limit, so the time a person takes at the check never counts.
+ */
+function checked<Answer extends { error: unknown }>(call: (pass: string) => Promise<Answer>, { action, pass = "" }: Check): Promise<Answer> {
+  return withHumanCheck((fresh) => answered(call(fresh)), { action, pass });
+}
+
+/** One call to the account server: null when it went, else why not in words. `check`: the server may ask for a person first. */
+async function authCall(act: AuthAct, call: (pass: string) => Promise<{ error: unknown }>, check?: Check): Promise<string | null> {
   if (globalThis.navigator?.onLine === false) return noAnswerWords(act);
   try {
-    const { error } = await answered(call());
+    const { error } = await (check ? checked(call, check) : answered(call("")));
     return error ? authWords(error, act) : null;
   } catch (error) {
     return authWords(error, act);
@@ -444,10 +456,10 @@ export async function signIn(email: string, password: string, captchaToken?: str
   if (globalThis.navigator?.onLine === false) return noAnswerWords("sign in");
   if (await companyAnswer("sso_required_for_email", email)) return { sso: "required", domain: companyDomainFrom(email) };
   try {
-    const { data, error } = await answered(suite().auth.signInWithPassword(signInCredentials(email, password, captchaToken)));
+    const { data, error } = await checked((pass) => suite().auth.signInWithPassword(signInCredentials(email, password, pass)), { action: "login", pass: captchaToken });
     if (error) {
       // A work email whose company signs in with its own account usually has no password here.
-      if (!isNoAnswer(error) && (await companyAnswer("company_sign_in_for_email", email))) return { sso: "offered", domain: companyDomainFrom(email) };
+      if (!isNoAnswer(error) && !isHumanCheck(error) && (await companyAnswer("company_sign_in_for_email", email))) return { sso: "offered", domain: companyDomainFrom(email) };
       // The person's own link may be lost or too old: the form offers another (Walkthru's).
       if (isUnconfirmed(error)) return { unconfirmed: authWords(error, "sign in") };
       return authWords(error, "sign in");
@@ -516,14 +528,14 @@ export async function signInWithHandedKey(refreshToken: string): Promise<string 
 /** Make a Kal Voe account (Survey's signUp). The link in the email comes back to Plot, signed in. */
 export async function signUp(input: { email: string; password: string; firstName: string; lastName: string; captchaToken?: string }): Promise<{ problem: string } | { signedIn: boolean }> {
   let signedIn = false;
-  const problem = await authCall("create your account", async () => {
+  const problem = await authCall("create your account", async (pass) => {
     const { data, error } = await suite().auth.signUp({
       email: input.email.trim(),
       password: input.password,
       options: {
         data: { ...profileNameMetadata(input.firstName, input.lastName), terms_accepted: termsAccepted() },
         emailRedirectTo: window.location.origin + "/",
-        ...(input.captchaToken ? { captchaToken: input.captchaToken } : {}),
+        ...(pass ? { captchaToken: pass } : {}),
       },
     });
     if (!error && data.session) {
@@ -532,18 +544,18 @@ export async function signUp(input: { email: string; password: string; firstName
       void refreshSuite();
     }
     return { error };
-  });
+  }, { action: "signup", pass: input.captchaToken });
   return problem ? { problem } : { signedIn };
 }
 
 /** Send the "confirm your email" link again. */
 export function resendConfirmation(email: string): Promise<string | null> {
-  return authCall("send the email", () => suite().auth.resend({ type: "signup", email: email.trim(), options: { emailRedirectTo: window.location.origin + "/" } }));
+  return authCall("send the email", (pass) => suite().auth.resend({ type: "signup", email: email.trim(), options: { emailRedirectTo: window.location.origin + "/", ...(pass ? { captchaToken: pass } : {}) } }), { action: "resend" });
 }
 
 /** Email a link that sets a new password. It opens Survey's one page for that, for the one account. */
 export function sendResetLink(email: string, captchaToken?: string): Promise<string | null> {
-  return authCall("send a reset link", () => suite().auth.resetPasswordForEmail(email.trim(), { redirectTo: `${SURVEY_ORIGIN}/reset-password`, ...(captchaToken ? { captchaToken } : {}) }));
+  return authCall("send a reset link", (pass) => suite().auth.resetPasswordForEmail(email.trim(), { redirectTo: `${SURVEY_ORIGIN}/reset-password`, ...(pass ? { captchaToken: pass } : {}) }), { action: "reset", pass: captchaToken });
 }
 
 /**
@@ -562,7 +574,9 @@ export async function signInWithCompany(domain: string, captchaToken?: string): 
   if (globalThis.navigator?.onLine === false) return noAnswerWords("start company sign-in");
   try {
     noteCompanyAttempt(globalThis.window?.sessionStorage, domain);
-    const { error } = await answered(signInClient().auth.signInWithSSO({ domain, options: { redirectTo: await signInReturn(), ...(captchaToken ? { captchaToken } : {}) } }));
+    const { auth } = signInClient();
+    // The way back is asked for again after the check: the desktop app keeps one for a minute only.
+    const { error } = await checked(async (pass) => auth.signInWithSSO({ domain, options: { redirectTo: await signInReturn(), ...(pass ? { captchaToken: pass } : {}) } }), { action: "sso", pass: captchaToken });
     return error ? companySignInWords(error, domain) : null;
   } catch (error) {
     return companySignInWords(error, domain);

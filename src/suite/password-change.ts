@@ -1,4 +1,4 @@
-import { isNoAnswer, passwordMeetsRules, type PasswordOwner } from "./auth-flow.ts";
+import { HUMAN_CHECK_WORDS, isHumanCheck, isNoAnswer, passwordMeetsRules, type PasswordOwner } from "./auth-flow.ts";
 
 /** Settings > General > Edit profile > "Change password (optional)": Survey's checks and words (AccountSettings.jsx, KAL-1001 E13). */
 export type PasswordDraft = { readonly current: string; readonly next: string; readonly confirm: string };
@@ -28,6 +28,7 @@ export function resetLinkSentWords(email: string): string {
 
 /** What a refused check of the current password says. */
 export function currentPasswordProblem(error: unknown): string {
+  if (isHumanCheck(error)) return HUMAN_CHECK_WORDS;
   const info = (error ?? {}) as { message?: string; code?: string };
   const text = String(info.message ?? "");
   if (/captcha|verification|human/i.test(text)) return "Verification failed — please redo the \"I'm human\" check and save again.";

@@ -80,6 +80,14 @@ export function isUnconfirmed(error: unknown): boolean {
   return info.code === "email_not_confirmed" || /^email not confirmed$/i.test(String(info.message ?? ""));
 }
 
+/** True when the "are you a person?" check was not passed (vendor/survey-feel/humanCheck.js): the email and password were never looked at. */
+export function isHumanCheck(error: unknown): boolean {
+  return /^(captcha|human_check)_failed$/.test(String((error as AuthErrorLike | null)?.code ?? ""));
+}
+
+/** Survey's HUMAN_CHECK_MESSAGE. */
+export const HUMAN_CHECK_WORDS = "The check that you are a person did not finish. Try again.";
+
 export function noAnswerWords(act: AuthAct): string {
   return `Could not ${act} right now. Check your connection and try again.`;
 }
@@ -87,6 +95,7 @@ export function noAnswerWords(act: AuthAct): string {
 /** Survey's words for what the sign-in server said (authErrorMessage), after Walkthru's for no answer at all. */
 export function authWords(error: unknown, act: AuthAct): string {
   if (isNoAnswer(error)) return noAnswerWords(act);
+  if (isHumanCheck(error)) return HUMAN_CHECK_WORDS;
   const info = (error ?? {}) as AuthErrorLike;
   const text = String(info.message ?? "");
   const code = String(info.code ?? "");
@@ -132,6 +141,7 @@ export function companySignInWords(error: unknown, domain: string): string {
     return `Company sign-in isn't set up${domain ? ` for ${domain}` : ""} yet. Your company's owner sets it up in Survey, under Company. Sign in with your email for now.`;
   }
   if (isNoAnswer(error)) return noAnswerWords("start company sign-in");
+  if (isHumanCheck(error)) return HUMAN_CHECK_WORDS;
   return text || "Company sign-in failed. Please try again.";
 }
 
