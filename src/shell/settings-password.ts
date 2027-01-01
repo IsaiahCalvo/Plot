@@ -9,13 +9,15 @@ import { accountsUrl, usesAccountsPage } from "../vendor/survey-feel/kalvoeAccou
  * "Change password (optional)" in Settings > General > Edit profile (KAL-1001 E13): Survey's block, field for
  * field. What is typed is never written into the markup; `fillPasswords` puts it back after a repaint.
  */
-export function passwordBlockHtml(input: { off: boolean; rulesOpen: boolean; draft: PasswordDraft; owner: PasswordOwner }): string {
+export function passwordBlockHtml(input: { off: boolean; rulesOpen: boolean; draft: PasswordDraft; owner: PasswordOwner; twoStep?: boolean }): string {
   // On kalvoe.com a password is typed on the one Kal Voe sign-in page and nowhere else (KAL-1057).
-  if (usesAccountsPage()) {
+  // With two-step sign-in on, that page also asks for the code (KAL-1086).
+  const here = usesAccountsPage();
+  if (here || input.twoStep) {
     return `<hr class="settings-divider"><div class="settings-password" role="group" aria-labelledby="settings-password-title">
       <div class="settings-password-title" id="settings-password-title">Password</div>
       <p class="settings-field-hint">One password for Survey, Walkthru and Plot.</p>
-      <a class="settings-text-link" href="${esc(accountsUrl("password"))}">Change password</a>
+      <a class="settings-text-link" href="${esc(accountsUrl("password"))}"${here ? "" : ' target="_blank" rel="noreferrer"'}>Change password</a>
     </div>`;
   }
   const off = input.off ? " disabled" : "";

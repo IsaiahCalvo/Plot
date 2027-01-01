@@ -25,6 +25,7 @@ import { profileNameProblem } from "../suite/profile-name.ts";
 import { bindTurnstile, siteKey, turnstileBroken, turnstileResponse } from "../suite/turnstile.ts";
 import { ACCOUNT_EXPORT_FAILED, YOUR_DATA_ROW, accountExportDoneText, exportButtonLabel, type ExportProgress } from "../suite/account-export.ts";
 import { failureWords } from "../vendor/survey-feel/failureWords.js";
+import { accountsUrl, goToAccounts } from "../vendor/survey-feel/kalvoeAccounts.js";
 
 /**
  * Settings (docs/suite/SUITE-RULES.md "Settings"): the same sections, in the
@@ -159,7 +160,7 @@ function profileFormHtml(view: AccountView): string {
       <h3 class="settings-group-title" id="settings-profile-heading">Profile</h3>
       <div class="settings-form-row">${field("settings-first-name", "first", "First name", "given-name")}${field("settings-last-name", "last", "Last name", "family-name")}</div>
       <div class="settings-form-group"><label for="settings-email">Email</label><input id="settings-email" data-kind="name" type="email" value="${esc(view.email ?? "")}" autocomplete="email" disabled><div class="settings-field-hint">You can't change your email.</div></div>
-      ${passwordBlockHtml({ off: saving, rulesOpen, draft: password, owner: owner() })}
+      ${passwordBlockHtml({ off: saving, rulesOpen, draft: password, owner: owner(), twoStep: view.twoStep })}
       <div class="settings-btn-group">${save}<button type="button" class="settings-btn is-form" data-settings-act="cancel-profile"${off}>Cancel</button></div>
     </form>`;
 }
@@ -183,7 +184,8 @@ function yourDataHtml(): string {
 }
 
 /**
- * Account: Your data (on the hosted Plot), Sign out, then Delete account
+ * Account: Passkeys and two-step sign-in (kept on the one Kal Voe account page),
+ * Your data (on the hosted Plot), Sign out, then Delete account
  * last, away from the everyday ones, as Survey's. Signed in to an account
  * Plot can reach, Your data is Survey's Download my data (the whole account,
  * and the jobs this browser keeps); signed out, or where Plot can't reach the
@@ -193,6 +195,7 @@ function yourDataHtml(): string {
 function accountHtml(view: AccountView): string {
   const hosted = typeof document !== "undefined" && document.documentElement?.dataset.plotHosted !== undefined;
   const rows: string[] = [];
+  if (view.email && view.available) rows.push(row("Passkeys and two-step sign-in", button("Manage", 'data-settings-act="sign-in-security"'), "Sign in with your face or finger, and ask for a code after your password.", { action: true, attrs: 'data-pref-row="sign-in-security"' }));
   if (hosted && view.email && view.available) {
     rows.push(yourDataHtml());
   } else if (hosted) {
@@ -530,6 +533,8 @@ export function installSettingsWindow(actions: SettingsActions): void {
   // These stay in the window: the form opens, closes or saves in place.
   const inPlace: Record<string, () => void> = { "edit-profile": () => startEditProfile(), "cancel-profile": () => cancelEditProfile(), "delete-account": () => void deleteAccountFlow(), "download-my-data": () => void downloadMyDataFlow(),
     "reset-link": () => void sendPasswordLink(),
+    // In a browser on kalvoe.com it goes there and comes back; anywhere else it opens beside Plot.
+    "sign-in-security": () => { if (!goToAccounts("security")) window.open(accountsUrl("security"), "_blank", "noopener"); },
     "copy-crashes": () => void copyCrashes(() => refreshPane("crash-reports")),
     "clear-crashes": () => clearCrashes(() => refreshPane("crash-reports")),
   };

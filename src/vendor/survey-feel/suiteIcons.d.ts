@@ -85,6 +85,7 @@ export declare const iconPagesSingle: SuiteIcon;
 export declare const iconPaintBucket: SuiteIcon;
 export declare const iconPan: SuiteIcon;
 export declare const iconPanelRight: SuiteIcon;
+export declare const iconPasskey: SuiteIcon;
 export declare const iconPaste: SuiteIcon;
 export declare const iconPen: SuiteIcon;
 export declare const iconPlus: SuiteIcon;

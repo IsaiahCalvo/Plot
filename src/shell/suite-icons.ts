@@ -17,7 +17,7 @@ import {
   iconListChecks, iconListRows, iconLock, iconLockOpen, iconLogin, iconMeasureAngle,
   iconMeasureArea, iconMeasureLength, iconMeasurePerimeter, iconMeasureScale, iconMenu, iconMinus,
   iconMonitorDown, iconMore, iconMoreHorizontal, iconMoveTo, iconCopyTo, iconPackage, iconPages,
-  iconPaintBucket, iconPan, iconPanelRight, iconPaste, iconPen, iconPlus,
+  iconPaintBucket, iconPan, iconPanelRight, iconPasskey, iconPaste, iconPen, iconPlus,
   iconPolygon, iconPolyline, iconPolylineCurve, iconPrinter, iconPushPin,
   iconRect, iconRedo, iconRotateCcw, iconRotateCw, iconScissors, iconSearch,
   iconSelectCursor, iconSelectGroup, iconSettings, iconShapeCloud, iconShare,
@@ -70,6 +70,7 @@ export const SUITE_ICONS = {
   sMoveTo: iconMoveTo, sCopyTo: iconCopyTo, sCopy: iconCopy, sMenu: iconMenu, sGrip: iconGrip,
   sUsers: iconUsers, sHomeTab: iconHomeTab, sPaste: iconPaste, sLock: iconLock,
   sLockOpen: iconLockOpen, sOffline: iconAvailableOffline, sLibrary: iconLibrary, sImage: iconImage,
+  passkey: iconPasskey,
 } as const satisfies Readonly<Record<string, SuiteIcon>>;
 
 export type SuiteIconName = keyof typeof SUITE_ICONS;

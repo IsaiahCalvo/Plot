@@ -4,6 +4,7 @@ import { fileListsFor } from "./file-lists.ts";
 import { suiteMicrosoftToken, suiteSession, suiteState, signInWithProvider } from "./suite-account.ts";
 import { microsoftGraphScopes } from "./microsoft-scopes.ts";
 import { failureWords } from "../vendor/survey-feel/failureWords.js";
+import { provenFactors } from "../vendor/survey-feel/secondStep.js";
 import { openSignInTab, signInTabAnswer, signInTabState } from "../vendor/survey-feel/signInTab.js";
 
 const authority = "https://login.microsoftonline.com/common/oauth2/v2.0";
@@ -136,7 +137,8 @@ export async function connectMicrosoft(mode: string, plotPath?: string | null, a
   try {
     const session = typeof window !== "undefined" ? await suiteSession().catch(() => null) : null;
     if (await bridgeSuiteMicrosoft(session)) return;
-    if (!embedded && session?.user.app_metadata.provider === "azure" && sessionStorage.getItem(directAccountKey) !== session.user.id) {
+    // With two-step sign-in on, a new Microsoft sign-in would wait for its code again: Plot asks Microsoft itself instead.
+    if (!embedded && session?.user.app_metadata.provider === "azure" && !provenFactors(session.user).length && sessionStorage.getItem(directAccountKey) !== session.user.id) {
       const back = new URL(location.href);
       if (plotPath) back.searchParams.set("plot", plotPath);
       sessionStorage.setItem(consentKey, JSON.stringify({ mode, userId: session.user.id, back: back.pathname + back.search + back.hash, started: Date.now() }));

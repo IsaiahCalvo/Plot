@@ -22,7 +22,9 @@ import { goToAccounts } from "../vendor/survey-feel/kalvoeAccounts.js";
 import { withSignedInGuard } from "../vendor/survey-feel/signedInRequestGuard.js";
 import { withDeviceClock, withRenewedSignIn } from "../vendor/survey-feel/signInClock.js";
 import { withQuickOfflineAuth } from "../vendor/survey-feel/quickOfflineAuth.js";
-import { authWords, companyDomainFrom, companySignInWords, isNoAnswer, isUnconfirmed, noAnswerWords, noteCompanyAttempt, termsAccepted, type AuthAct } from "./auth-flow.ts";
+import { withHumanCheck } from "../vendor/survey-feel/humanCheck.js";
+import { provenFactors, SECOND_STEP_REFUSED_MESSAGE, sessionNeedsSecondStep } from "../vendor/survey-feel/secondStep.js";
+import { authWords, companyDomainFrom, companySignInWords, isHumanCheck, isNoAnswer, isUnconfirmed, noAnswerWords, noteCompanyAttempt, PASSKEY_FAILED, secondStepWords, termsAccepted, type AuthAct } from "./auth-flow.ts";
 import { microsoftGraphScopes } from "./microsoft-scopes.ts";
 import { profileNameMetadata, profileNameParts, profileNameProblem } from "./profile-name.ts";
 import { currentPasswordProblem, onlyNameSavedWords, savedWords } from "./password-change.ts";
@@ -41,6 +43,8 @@ export type SuiteState = {
   readonly lastName?: string;
   /** "First Last", for the account chip; null when the account has no name. */
   readonly name?: string | null;
+  /** Two-step sign-in is on for the account (KAL-1086). */
+  readonly twoStep?: boolean;
   readonly projects: readonly SuiteProject[];
   readonly jobs: readonly SuiteJob[];
   /** KAL-1001: shared jobs in Archive; undefined while the server can't lock or archive a job yet. */
@@ -150,9 +154,10 @@ export function suiteTable(name: string) {
   return suite().from(name);
 }
 
+/** The finished sign-in; one that still waits for its second step is none (KAL-1086). */
 export async function suiteSession() {
   const { data, error } = await suite().auth.getSession();
-  return error ? null : data.session;
+  return error || sessionNeedsSecondStep(data.session) ? null : data.session;
 }
 
 /** The project's documents that are in Survey's Archive. The asset list still names them (Survey #2222). */
@@ -237,17 +242,17 @@ function keepProjects(userId: string | null, projects: readonly SuiteProject[]):
   }
 }
 
-function showAccount(user: { id: string; email?: string; user_metadata?: Record<string, unknown> } | undefined): void {
+function showAccount(user: { id: string; email?: string; user_metadata?: Record<string, unknown>; factors?: unknown } | undefined): void {
   const id = user?.id ?? null;
   const email = user?.email ?? null;
   const parts = profileNameParts(user?.user_metadata);
-  const named = { firstName: parts.first, lastName: parts.last, name: [parts.first, parts.last].filter(Boolean).join(" ") || null };
+  const named = { firstName: parts.first, lastName: parts.last, name: [parts.first, parts.last].filter(Boolean).join(" ") || null, twoStep: provenFactors(user).length > 0 };
   if (id !== state.userId) {
     accountRevision++;
     // Signed out, or another account: the file lists kept on this device go (KAL-1082).
     keepOnlyFileListsOf(id);
     set({ ready: true, userId: id, email, projects: keptProjects(id), jobs: [], online: false, problem: "", listRead: false, tier: null, walkthruPlan: false, ...named });
-  } else if (!state.ready || email !== state.email || named.firstName !== (state.firstName ?? "") || named.lastName !== (state.lastName ?? "")) {
+  } else if (!state.ready || email !== state.email || named.firstName !== (state.firstName ?? "") || named.lastName !== (state.lastName ?? "") || named.twoStep !== Boolean(state.twoStep)) {
     set({ ready: true, email, ...named });
   }
 }
@@ -266,6 +271,21 @@ function storedSession(): Session | null {
   const stored = kalvoeSharedAuthStorage.getItem(AUTH_STORAGE_KEY);
   const session = storedSuiteUserId(stored) ? (JSON.parse(stored!) as Session) : null;
   return session?.access_token && session.refresh_token ? session : null;
+}
+
+/** The sign-in kept here that still waits for the code from the authenticator app: nobody is signed in with it. */
+function halfSession(): Session | null {
+  try {
+    const session = JSON.parse(kalvoeSharedAuthStorage.getItem(AUTH_STORAGE_KEY) ?? "null") as Session | null;
+    return sessionNeedsSecondStep(session) ? session : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Whose code Plot waits for: the account's email, or null when no sign-in is half done. */
+export function waitsForCode(): string | null {
+  return halfSession()?.user.email ?? null;
 }
 
 function saveNameWords(message: string): string {
@@ -308,11 +328,14 @@ async function mailProfileChange(changedFields: readonly string[]): Promise<bool
  * it. The database then takes a new one only from a session that asked (begin_auth_change).
  */
 export async function savePasswordAndName(input: { current: string; next: string; name: { first: string; last: string } | null; captchaToken?: string }): Promise<{ problem: string } | { message: string }> {
-  if (!state.email) return { problem: "Sign in again, then change your password." };
+  const { email } = state;
+  if (!email) return { problem: "Sign in again, then change your password." };
   if (globalThis.navigator?.onLine === false) return { problem: noAnswerWords("change your password") };
   try {
-    const { error } = await answered(suite().auth.signInWithPassword(signInCredentials(state.email, input.current, input.captchaToken)));
+    const { data, error } = await checked((pass) => suite().auth.signInWithPassword(signInCredentials(email, input.current, pass)), { action: "account", pass: input.captchaToken });
     if (error) return { problem: currentPasswordProblem(error) };
+    // Two-step sign-in was turned on elsewhere since: this is a new sign-in, and it waits for its code.
+    if (sessionNeedsSecondStep(data.session)) return { problem: SECOND_STEP_REFUSED_MESSAGE };
   } catch (error) {
     return { problem: currentPasswordProblem(error) };
   }
@@ -360,7 +383,7 @@ export function startSuite(): Promise<void> {
     try {
       const kept = storedUser();
       if (kept) showAccount(kept);
-      suite().auth.onAuthStateChange((_event, session) => showAccount(session?.user ?? storedUser()));
+      suite().auth.onAuthStateChange((_event, session) => showAccount((sessionNeedsSecondStep(session) ? undefined : session?.user) ?? storedUser()));
       // Say so once the server is gone, not when the read under way gives up; read the lists again when it answers.
       serverWatch.subscribe(() => {
         if (!serverWatch.isGone()) void refreshSuite();
@@ -393,11 +416,21 @@ function answered<T>(work: Promise<T>, ms = AUTH_MS): Promise<T> {
   return Promise.race([work, late]).finally(() => clearTimeout(timer));
 }
 
-/** One call to the account server: null when it went, else why not in words. */
-async function authCall(act: AuthAct, call: () => Promise<{ error: unknown }>): Promise<string | null> {
+type Check = { readonly action: string; readonly pass?: string | undefined };
+
+/**
+ * A call the sign-in server may want the "are you a person?" check for (KAL-1086): it goes again with the pass once the
+ * server has asked. Each try has its own time limit, so the time a person takes at the check never counts.
+ */
+function checked<Answer extends { error: unknown }>(call: (pass: string) => Promise<Answer>, { action, pass = "" }: Check): Promise<Answer> {
+  return withHumanCheck((fresh) => answered(call(fresh)), { action, pass });
+}
+
+/** One call to the account server: null when it went, else why not in words. `check`: the server may ask for a person first. */
+async function authCall(act: AuthAct, call: (pass: string) => Promise<{ error: unknown }>, check?: Check): Promise<string | null> {
   if (globalThis.navigator?.onLine === false) return noAnswerWords(act);
   try {
-    const { error } = await answered(call());
+    const { error } = await (check ? checked(call, check) : answered(call("")));
     return error ? authWords(error, act) : null;
   } catch (error) {
     return authWords(error, act);
@@ -415,22 +448,23 @@ async function companyAnswer(rpc: "sso_required_for_email" | "company_sign_in_fo
   }
 }
 
-export type SignInAnswer = null | string | { readonly unconfirmed: string } | { readonly sso: "required" | "offered"; readonly domain: string };
+export type SignInAnswer = null | string | { readonly unconfirmed: string } | { readonly code: true } | { readonly sso: "required" | "offered"; readonly domain: string };
 
-/** Sign in with email and password: null when in, the words when not, or the company whose own sign-in it needs (Survey's AuthModal). */
+/** Sign in with email and password: null when in, the words when not, the code it still waits for, or the company whose own sign-in it needs (Survey's AuthModal). */
 export async function signIn(email: string, password: string, captchaToken?: string): Promise<SignInAnswer> {
   if (!email.trim() || !password) return "Type your email and password.";
   if (globalThis.navigator?.onLine === false) return noAnswerWords("sign in");
   if (await companyAnswer("sso_required_for_email", email)) return { sso: "required", domain: companyDomainFrom(email) };
   try {
-    const { data, error } = await answered(suite().auth.signInWithPassword(signInCredentials(email, password, captchaToken)));
+    const { data, error } = await checked((pass) => suite().auth.signInWithPassword(signInCredentials(email, password, pass)), { action: "login", pass: captchaToken });
     if (error) {
       // A work email whose company signs in with its own account usually has no password here.
-      if (!isNoAnswer(error) && (await companyAnswer("company_sign_in_for_email", email))) return { sso: "offered", domain: companyDomainFrom(email) };
+      if (!isNoAnswer(error) && !isHumanCheck(error) && (await companyAnswer("company_sign_in_for_email", email))) return { sso: "offered", domain: companyDomainFrom(email) };
       // The person's own link may be lost or too old: the form offers another (Walkthru's).
       if (isUnconfirmed(error)) return { unconfirmed: authWords(error, "sign in") };
       return authWords(error, "sign in");
     }
+    if (sessionNeedsSecondStep(data.session)) return { code: true };
     showAccount(data.user ?? undefined);
     await refreshSuite();
     return null;
@@ -439,17 +473,69 @@ export async function signIn(email: string, password: string, captchaToken?: str
   }
 }
 
+/** One try at finishing a sign-in: null when it is whole, else why not in words. */
+async function finishSignIn(attempt: () => Promise<{ error: unknown }>): Promise<string | null> {
+  try {
+    const { error } = await answered(attempt());
+    if (error) return secondStepWords(error);
+  } catch (error) {
+    return secondStepWords(error);
+  }
+  showAccount(storedUser());
+  await refreshSuite();
+  return null;
+}
+
+/** The code from the authenticator app (Survey's proveSecondStep). An account can have more than one app. */
+export function proveSecondStep(code: string): Promise<string | null> {
+  return finishSignIn(async () => {
+    let failure: { code?: string } | null = null;
+    for (const factor of provenFactors(halfSession()?.user)) {
+      const { error } = await suite().auth.mfa.challengeAndVerify({ factorId: factor.id, code });
+      if (!error) return { error: null };
+      failure = error;
+      if (error.code !== "mfa_verification_failed") break;
+    }
+    return { error: failure ?? new Error("no sign-in waits for a code") };
+  });
+}
+
+/** The one code for a lost phone (Survey's enterRecoveryCode). It turns the second step off. */
+export function enterRecoveryCode(code: string): Promise<string | null> {
+  return finishSignIn(async () => {
+    const { data, error } = await suite().rpc("use_recovery_code", { p_code: code });
+    if (error) return { error };
+    if (data !== "ok") return { error: { code: data === "wait" ? "recovery_code_wait" : "recovery_code_wrong" } };
+    const renewed = await suite().auth.refreshSession();
+    if (!renewed.error) void mailProfileChange(["second_step"]);
+    return { error: renewed.error };
+  });
+}
+
+/** "Use another account": the half sign-in is dropped, on this device only. */
+export async function leaveSecondStep(): Promise<void> {
+  await suite().auth.signOut({ scope: "local" }).catch(() => undefined);
+}
+
+/** A sign-in finished in the person's browser and handed to this window (passkey.ts): null when in, else why not in words. */
+export async function signInWithHandedKey(refreshToken: string): Promise<string | null> {
+  const problem = await authCall("sign in", () => suite().auth.refreshSession({ refresh_token: refreshToken }));
+  if (problem) return problem === noAnswerWords("sign in") ? problem : PASSKEY_FAILED;
+  await refreshSuite();
+  return null;
+}
+
 /** Make a Kal Voe account (Survey's signUp). The link in the email comes back to Plot, signed in. */
 export async function signUp(input: { email: string; password: string; firstName: string; lastName: string; captchaToken?: string }): Promise<{ problem: string } | { signedIn: boolean }> {
   let signedIn = false;
-  const problem = await authCall("create your account", async () => {
+  const problem = await authCall("create your account", async (pass) => {
     const { data, error } = await suite().auth.signUp({
       email: input.email.trim(),
       password: input.password,
       options: {
         data: { ...profileNameMetadata(input.firstName, input.lastName), terms_accepted: termsAccepted() },
         emailRedirectTo: window.location.origin + "/",
-        ...(input.captchaToken ? { captchaToken: input.captchaToken } : {}),
+        ...(pass ? { captchaToken: pass } : {}),
       },
     });
     if (!error && data.session) {
@@ -458,18 +544,18 @@ export async function signUp(input: { email: string; password: string; firstName
       void refreshSuite();
     }
     return { error };
-  });
+  }, { action: "signup", pass: input.captchaToken });
   return problem ? { problem } : { signedIn };
 }
 
 /** Send the "confirm your email" link again. */
 export function resendConfirmation(email: string): Promise<string | null> {
-  return authCall("send the email", () => suite().auth.resend({ type: "signup", email: email.trim(), options: { emailRedirectTo: window.location.origin + "/" } }));
+  return authCall("send the email", (pass) => suite().auth.resend({ type: "signup", email: email.trim(), options: { emailRedirectTo: window.location.origin + "/", ...(pass ? { captchaToken: pass } : {}) } }), { action: "resend" });
 }
 
 /** Email a link that sets a new password. It opens Survey's one page for that, for the one account. */
 export function sendResetLink(email: string, captchaToken?: string): Promise<string | null> {
-  return authCall("send a reset link", () => suite().auth.resetPasswordForEmail(email.trim(), { redirectTo: `${SURVEY_ORIGIN}/reset-password`, ...(captchaToken ? { captchaToken } : {}) }));
+  return authCall("send a reset link", (pass) => suite().auth.resetPasswordForEmail(email.trim(), { redirectTo: `${SURVEY_ORIGIN}/reset-password`, ...(pass ? { captchaToken: pass } : {}) }), { action: "reset", pass: captchaToken });
 }
 
 /**
@@ -488,7 +574,9 @@ export async function signInWithCompany(domain: string, captchaToken?: string): 
   if (globalThis.navigator?.onLine === false) return noAnswerWords("start company sign-in");
   try {
     noteCompanyAttempt(globalThis.window?.sessionStorage, domain);
-    const { error } = await answered(signInClient().auth.signInWithSSO({ domain, options: { redirectTo: await signInReturn(), ...(captchaToken ? { captchaToken } : {}) } }));
+    const { auth } = signInClient();
+    // The way back is asked for again after the check: the desktop app keeps one for a minute only.
+    const { error } = await checked(async (pass) => auth.signInWithSSO({ domain, options: { redirectTo: await signInReturn(), ...(pass ? { captchaToken: pass } : {}) } }), { action: "sso", pass: captchaToken });
     return error ? companySignInWords(error, domain) : null;
   } catch (error) {
     return companySignInWords(error, domain);
@@ -524,10 +612,17 @@ export async function getLinkedIdentities(): Promise<UserIdentity[]> {
   return data.identities;
 }
 
+/** With two-step sign-in on, the server adds or takes off Google or Microsoft only after the finished sign-in says so (KAL-1086). */
+async function askToChangeSignIns(client: SupabaseClient): Promise<void> {
+  try { await client.rpc("begin_auth_change", { p_action: "identity" }); } catch { /* the change itself says what is wrong */ }
+}
+
 /** In a browser on kalvoe.com the shared accounts page adds the sign-in and comes back (KAL-1075). */
 export async function linkOAuthProvider(provider: OAuthProvider): Promise<void> {
   if (goToAccounts("link", { provider })) return;
-  const { error } = await signInClient().auth.linkIdentity({
+  const client = signInClient();
+  await askToChangeSignIns(client);
+  const { error } = await client.auth.linkIdentity({
     provider,
     options: { redirectTo: await signInReturn(), ...(provider === "azure" ? { scopes: "email" } : {}) },
   });
@@ -543,6 +638,7 @@ export async function unlinkIdentityAccount(identity: UserIdentity): Promise<voi
     if (identities.length <= 1) throw new Error("Keep at least one sign-in method.");
     const linked = identities.find((entry) => entry.identity_id === identity.identity_id);
     if (!linked) throw new Error("This sign-in method is no longer linked.");
+    await askToChangeSignIns(suite());
     const { error } = await suite().auth.unlinkIdentity(linked);
     if (error) throw error;
   } finally {
@@ -671,6 +767,18 @@ export async function refreshJobs(): Promise<void> {
   set({ ...(projects ? { projects } : {}), jobs: listed.filter((job) => !job.archivedAt), archivedJobs: noJobStates ? undefined : listed.filter((job) => job.archivedAt) });
 }
 
+/**
+ * Two-step sign-in was turned on elsewhere, which ended this sign-in, but its key still looks good here for up to an
+ * hour (KAL-1086). A new key would know better; refused one, Plot signs out, unless another tab signed in meanwhile.
+ */
+async function endOldSignIn(): Promise<void> {
+  const used = storedSession()?.access_token;
+  const { error } = await suite().auth.refreshSession().catch((thrown: unknown) => ({ error: thrown }));
+  if (!error || isNoAnswer(error) || storedSession()?.access_token !== used) return;
+  await signOut().catch(() => undefined);
+  set({ problem: "Sign in again." });
+}
+
 /** A server that answered with an error gets asked again soon, then on the minute's round like the rest. */
 const ASK_AGAIN = [5_000, 10_000, 20_000];
 let askedAgain = 0;
@@ -720,6 +828,7 @@ export async function refreshSuite(): Promise<void> {
   } catch (error) {
     if (!current()) return;
     const message = error instanceof Error ? error.message : String((error as { message?: unknown })?.message ?? error);
+    if (message === "second_step_needed") void endOldSignIn();
     const noSignal = NO_SIGNAL.test(message);
     set({ online: false, problem: noSignal ? OFFLINE : "Your shared jobs didn't load." });
     // No signal is the server watch's to follow. A window out of sight asks when it is looked at again.

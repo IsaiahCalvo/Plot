@@ -7,6 +7,7 @@ import {
   createKalvoeSharedAuthStorage,
   KALVOE_AUTH_KEY,
 } from "../vendor/survey-feel/kalvoeSharedAuthStorage.js";
+import { sessionNeedsSecondStep } from "../vendor/survey-feel/secondStep.js";
 
 export const AUTH_STORAGE_KEY = KALVOE_AUTH_KEY;
 /** Plot kept its session here before the suite shared one sign-in. */
@@ -24,12 +25,15 @@ export const kalvoeSharedAuthStorage = {
   removeItem: (key: string): void => { if (typeof window !== "undefined") store().removeItem(key); },
 };
 
-/** Supabase stores the user alongside its tokens. Read only the id for account changes. */
+/**
+ * Supabase stores the user alongside its tokens. Read only the id for account changes.
+ * A sign-in that still waits for its second step is nobody's yet (KAL-1086).
+ */
 export function storedSuiteUserId(value: string | null): string | null {
   if (!value) return null;
   try {
     const session = JSON.parse(value);
-    return typeof session?.user?.id === "string" ? session.user.id : null;
+    return typeof session?.user?.id === "string" && !sessionNeedsSecondStep(session) ? session.user.id : null;
   } catch {
     return null;
   }

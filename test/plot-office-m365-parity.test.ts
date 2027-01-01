@@ -168,6 +168,20 @@ describe("Microsoft sign-in and Teams", () => {
     });
   });
 
+  it("asks Microsoft itself in the desktop app once two-step sign-in is on: a new Kal Voe sign-in would wait for its code (KAL-1086)", async () => {
+    auth.signInWithOAuth.mockClear();
+    auth.getSession.mockResolvedValue({ data: { session: { user: { ...user, factors: [{ id: "app", status: "verified" }] } } }, error: null });
+    const assign = vi.fn();
+    const window = { parent: null as unknown, kalvoeDesktop: {} };
+    window.parent = window;
+    vi.stubGlobal("window", window);
+    vi.stubGlobal("location", { origin: "https://plot.example", href: "https://plot.example/", assign });
+    vi.stubGlobal("sessionStorage", { setItem: vi.fn(), getItem: () => null, removeItem: vi.fn() });
+    await connectMicrosoft("save");
+    expect(String(assign.mock.calls[0]![0])).toMatch(/^https:\/\/login\.microsoftonline\.com\//);
+    expect(auth.signInWithOAuth).not.toHaveBeenCalled();
+  });
+
   it("falls back after the Teams handshake times out and checks popup window and state", async () => {
     auth.getSession.mockResolvedValue({ data: { session: null }, error: null });
     teams.initialize.mockImplementationOnce(() => new Promise<void>(() => {}));

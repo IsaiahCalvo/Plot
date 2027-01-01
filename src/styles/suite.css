@@ -225,6 +225,13 @@
 .dialog-backdrop .suite-auth.suite-auth .suite-auth-agree:hover { color: var(--ink); }
 .dialog-backdrop .suite-auth.suite-auth .suite-auth-agree:active { color: var(--ink-muted); }
 .suite-auth-check { min-height: 65px; margin-top: 12px; }
+/* The check when the sign-in server asks for it (vendor/survey-feel/humanCheck.js, KAL-1086), in Plot's own colour names. */
+[data-human-check] {
+  --text-1: var(--ink);
+  --border: var(--hairline-mid);
+  --border-strong: var(--edge);
+  --surface-2: var(--panel);
+}
 .suite-auth.suite-auth a { border-radius: 2px; color: var(--ink-body); transition: color var(--motion-state) var(--ease-out); }
 .suite-auth.suite-auth a:hover { color: var(--ink); }
 .suite-auth :is(a, button):focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
@@ -257,6 +264,7 @@
 .suite-auth.suite-auth .suite-auth-terms { margin: 8px 0 0; color: var(--ink-muted); font-size: 12px; line-height: 1.45; text-align: center; }
 .suite-auth.suite-auth .suite-auth-foot { margin: 20px 0 0; padding-top: 20px; border-top: 1px solid var(--hairline-mid); color: var(--ink-muted); font-size: 12.5px; text-align: center; }
 .suite-auth-foot > p { margin: 8px 0; }
+.suite-auth-code-foot { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px 16px; }
 .suite-auth-skip { display: block; margin: 16px auto 0; padding: 8px; border: 0; background: transparent; color: var(--ink-muted); font: 400 12px/1.4 var(--font-ui); cursor: pointer; transition: color var(--motion-state) var(--ease-out); }
 .suite-auth-skip:hover { color: var(--ink-body); }
 .suite-auth-skip:disabled { color: var(--ink-off); cursor: not-allowed; }

@@ -80,6 +80,14 @@ export function isUnconfirmed(error: unknown): boolean {
   return info.code === "email_not_confirmed" || /^email not confirmed$/i.test(String(info.message ?? ""));
 }
 
+/** True when the "are you a person?" check was not passed (vendor/survey-feel/humanCheck.js): the email and password were never looked at. */
+export function isHumanCheck(error: unknown): boolean {
+  return /^(captcha|human_check)_failed$/.test(String((error as AuthErrorLike | null)?.code ?? ""));
+}
+
+/** Survey's HUMAN_CHECK_MESSAGE. */
+export const HUMAN_CHECK_WORDS = "The check that you are a person did not finish. Try again.";
+
 export function noAnswerWords(act: AuthAct): string {
   return `Could not ${act} right now. Check your connection and try again.`;
 }
@@ -87,6 +95,7 @@ export function noAnswerWords(act: AuthAct): string {
 /** Survey's words for what the sign-in server said (authErrorMessage), after Walkthru's for no answer at all. */
 export function authWords(error: unknown, act: AuthAct): string {
   if (isNoAnswer(error)) return noAnswerWords(act);
+  if (isHumanCheck(error)) return HUMAN_CHECK_WORDS;
   const info = (error ?? {}) as AuthErrorLike;
   const text = String(info.message ?? "");
   const code = String(info.code ?? "");
@@ -96,6 +105,21 @@ export function authWords(error: unknown, act: AuthAct): string {
   if (/captcha|verification|human/i.test(text)) return "Verification failed — please redo the \"I'm human\" check and try again.";
   return text || `Could not ${act} right now. Try again.`;
 }
+
+/** What a refused code or recovery code says (Survey's secondStepErrorMessage). */
+export function secondStepWords(error: unknown): string {
+  if (isNoAnswer(error)) return "Couldn't reach the sign-in server. Check your connection and try again.";
+  const { code = "", status } = (error ?? {}) as AuthErrorLike;
+  if (code === "mfa_verification_failed") return "That code isn't right. Enter the newest one your app shows.";
+  if (code === "recovery_code_wrong") return "That recovery code isn't right. Check it and try again.";
+  if (code === "recovery_code_wait") return "Too many wrong codes. Try again in an hour.";
+  if (code === "over_request_rate_limit" || status === 429) return "Too many tries. Wait a few minutes, then try again.";
+  return "Something went wrong on our side. Please try again.";
+}
+
+/** Where the tab keeps a passkey ask while the person is in their browser (passkey.ts). */
+export const PASSKEY_ASK = "plot.passkey-ask";
+export const PASSKEY_FAILED = "That passkey didn't work. Try again, or sign in another way.";
 
 /** "jane@acme.com", "https://acme.com/x" or "acme.com" as "acme.com"; empty when it is none of them. */
 export function companyDomainFrom(input: string): string {
@@ -117,6 +141,7 @@ export function companySignInWords(error: unknown, domain: string): string {
     return `Company sign-in isn't set up${domain ? ` for ${domain}` : ""} yet. Your company's owner sets it up in Survey, under Company. Sign in with your email for now.`;
   }
   if (isNoAnswer(error)) return noAnswerWords("start company sign-in");
+  if (isHumanCheck(error)) return HUMAN_CHECK_WORDS;
   return text || "Company sign-in failed. Please try again.";
 }
 

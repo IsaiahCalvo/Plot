@@ -68,6 +68,11 @@ Set `VITE_TURNSTILE_SITE_KEY` in the Plot Pages build to enable the
 challenge in the password sign-in dialog. The site key must allow
 `plot.kalvoe.com`, and Survey Auth must validate it with its matching secret.
 
+Without the key, or when the widget can't load, Plot asks for the check only
+when Survey Auth answers `captcha_failed`. It then runs in a frame of
+`accounts.kalvoe.com/check` (`src/vendor/survey-feel/humanCheck.js`), so
+`public/_headers` must keep that address in `frame-src`.
+
 ### Plot cloud jobs from MCP
 
 Set `KALVOE_AGENT_TOKEN` in the MCP server environment, or start

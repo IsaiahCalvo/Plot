@@ -459,7 +459,7 @@ import { loadToolSettings, onToolSettingsChange, setToolSettings, toolSettings }
 import { plainLoadWords, stopIfUnloaded } from "./shell/load-failure.ts";
 import { hasOAuthIntent, takeOAuthIntent } from "./suite/oauth-intent.ts";
 import { deviceJobsImporter } from "./suite/device-jobs.ts";
-import { showExpiredLink, showOAuthReturnError, bindShareButtons, bindCopyButtons, bindSuiteLanding, createShareHtml, createShareLink, landingAccount, openShareFor, openSignIn, openConnectedAccounts, fillConnectedServices, resetCreateShare, landingRows, copyHere, putInProject, lastEditOwed, notOnlineWhy, sendLastEdits, sendShared, signOutNow, startSuiteLanding, suiteAvailable, suiteDialogNow } from "./suite/suite-main.ts";
+import { askForWaitingCode, finishPasskey, showExpiredLink, showOAuthReturnError, bindShareButtons, bindCopyButtons, bindSuiteLanding, createShareHtml, createShareLink, landingAccount, openShareFor, openSignIn, openConnectedAccounts, fillConnectedServices, resetCreateShare, landingRows, copyHere, putInProject, lastEditOwed, notOnlineWhy, sendLastEdits, sendShared, signOutNow, startSuiteLanding, suiteAvailable, suiteDialogNow, takePasskeyAnswer } from "./suite/suite-main.ts";
 import { plansAddress } from "./suite/plans.ts";
 import { createSuiteProject, deleteAccount as deleteSuiteAccount, downloadAccountData, jobsMadeFrom, onSuiteChange, refreshSuite, savePasswordAndName, saveProfileName, sendResetLink, suiteRpc, suiteSession, suiteState } from "./suite/suite-account.ts";
 import { plotFileKey, walkSource, type SuiteJob, canEdit as canEditSuiteProject, projectAccess, viewsOnly } from "./suite/suite-jobs.ts";
@@ -12599,6 +12599,8 @@ function bindGlobalKeys(): void {
     placeFlyouts();
   });
   window.addEventListener("keydown", (event) => {
+    // The check at sign-in is a native dialog with its own Escape: what is under it stays (KAL-1086).
+    if (event.target instanceof Element && event.target.closest("dialog")) return;
     const menus = state.chrome;
     if (event.key === "Escape" && (menus.file || menus.sheets || menus.layers || menus.draw || menus.notes || menus.schedules || menus.more)) {
       event.preventDefault();
@@ -13421,7 +13423,7 @@ function installHeaderAccount(): void {
     if (!link || !suiteState().email) return null;
     return projectAccess(suiteState(), link.projectId)?.state === "gone" ? PROJECT_GONE : notOnlineWhy(link.jobId);
   });
-  setAccountSource(() => ({ viewOnly: openViewOnly(), available: suiteAvailable(), email: suiteState().email, firstName: suiteState().firstName ?? "", lastName: suiteState().lastName ?? "", userId: suiteState().userId, name: suiteState().name }));
+  setAccountSource(() => ({ viewOnly: openViewOnly(), available: suiteAvailable(), email: suiteState().email, firstName: suiteState().firstName ?? "", lastName: suiteState().lastName ?? "", userId: suiteState().userId, name: suiteState().name, twoStep: suiteState().twoStep }));
   document.addEventListener("click", (event) => {
     const target = event.target instanceof Element ? event.target : null;
     if (target?.closest("[data-phone-export-pdf]")) void exportProject("pdf");
@@ -13477,6 +13479,7 @@ async function bootSteps(): Promise<void> {
   void loadVendorArt(() => render());
   installCrashLog();
   if (!(globalThis as { plotSuiteOff?: boolean }).plotSuiteOff) installClientErrorReporter(suiteRpc);
+  const passkey = await takePasskeyAnswer();
   const callback = new URL(window.location.href);
   const oauthError = new URLSearchParams(callback.hash.slice(1)).has("error") || callback.searchParams.has("error");
   // KAL-907: labels and Last opened live in the Kal Voe account; bring them into step on sign-in and
@@ -13536,7 +13539,9 @@ async function bootSteps(): Promise<void> {
     openPath: () => state.openPath,
     follow: (path, revision) => followTheirs(path, revision),
   });
-  if (callback.hash.includes("access_token=") || oauthError || callback.searchParams.has("code")) await suiteReady;
+  const signInBack = callback.hash.includes("access_token=") || oauthError || callback.searchParams.has("code");
+  if (signInBack || passkey) await suiteReady;
+  if (passkey) await finishPasskey(passkey);
   // Back from the Kal Voe sign-in page, signed in or not: the job he had open comes back.
   const awaySignIn = (() => { try { return hasOAuthIntent(window.sessionStorage); } catch { return false; } })();
   if (suiteState().email || oauthError || awaySignIn) {
@@ -13562,6 +13567,7 @@ async function bootSteps(): Promise<void> {
       }
     } catch { /* The tab may restrict browser storage. */ }
   }
+  if (signInBack && !oauthError) askForWaitingCode();
   installHeaderAccount();
   // The test site fetches the drawing art after its first screen (typical-gen/art.ts): paint again when it lands.
   if (!artReady()) void loadArt().then(() => render(), () => undefined);
