@@ -6,7 +6,7 @@ import { allSheets } from "../src/document/sheet.ts";
 import { floorAreasRailHtml } from "../src/shell/floor-areas-rail.ts";
 import { jobTemplateStartHtml } from "../src/shell/job-templates.ts";
 import { pageCardHtml } from "../src/shell/page-card.ts";
-import { generalHtml } from "../src/shell/settings-window.ts";
+import { accountHtml } from "../src/shell/settings-account.ts";
 
 describe("Wave 14 suite UI polish — placeholders, focus rings, tokens, and suite words", () => {
   it("sets accessible --ink-muted placeholders globally in base.css while keeping disabled placeholders dimmed in states.css", () => {
@@ -82,11 +82,11 @@ describe("Wave 14 suite UI polish — placeholders, focus rings, tokens, and sui
   });
 
   it("uses suite words Project and Blocks consistently in Settings and Job templates UI", () => {
-    const signedOut = generalHtml({ available: true, email: null });
-    expect(signedOut).toContain("Sign in with your Kal Voe account to share Projects.");
+    const signedOut = accountHtml({ available: true, email: null });
+    expect(signedOut).toContain("Sign in with your Kal Voe account to keep your work online and share it.");
 
-    const signedIn = generalHtml({ available: true, email: "isaiah@example.com" });
-    expect(signedIn).toContain("Sign out of Plot on this device.");
+    const signedIn = accountHtml({ available: true, email: "isaiah@example.com" });
+    expect(signedIn).toContain("Of Plot, on this device.");
 
     const startHtml = jobTemplateStartHtml();
     expect(startHtml).toContain("The new Project gets the template's Pages");

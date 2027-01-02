@@ -348,7 +348,7 @@ export function bindUnderlay(input: {
   let streaming = false;
   // Hold to shape (ink-shape.ts): once the Pen rests, its stroke turns into the clean shape it looks like.
   const penHold = createHoldWatch(() => {
-    if (!streaming || !holdPenStroke(input.zoom())) return false;
+    if (!streaming || toolSettings().holdToShapeOff || !holdPenStroke(input.zoom())) return false;
     refreshDraw();
     return true;
   });

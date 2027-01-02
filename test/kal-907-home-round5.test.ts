@@ -59,7 +59,7 @@ describe("account menu (decision 9)", () => {
     expect(accountInitials("QA (agents)")).toBe("QA");
     expect(tierLabel(null)).toBeTruthy();
     const html = accountMenuHtml({ email: "a@b.co", name: "Ada Byron" } as never, "abc1234");
-    for (const words of ["Settings / Account", "Connected Storage", "Keyboard shortcuts", "Help &amp; support", "Sign out", "Plot 0.1.0", "Build abc1234"]) expect(html).toContain(words);
+    for (const words of ["Settings / Account", "Connected services", "Keyboard shortcuts", "Help &amp; support", "Sign out", "Plot 0.1.0", "Build abc1234"]) expect(html).toContain(words);
     setAccountMenu(true, true);
     expect(accountMenuHtml({ email: "a@b.co" } as never, "x")).toContain("Sign out of Plot?");
     setAccountMenu(false, false);
@@ -282,6 +282,8 @@ describe("Home in Light (owner 2026-12-17: the Appearance choice stays, the same
   it("takes every colour from Plot's theme tokens: no dark value is baked into Home's styles", () => {
     const colours = [...css.matchAll(/#[0-9a-fA-F]{3,8}\b|rgba?\([^)]*\)/g)].map((match) => match[0]);
     expect(colours).toEqual([]);
+    const settingsCss = readFileSync("src/styles/settings.css", "utf8");
+    expect(settingsCss).not.toMatch(/#[0-9a-fA-F]{3,8}\b|rgba?\(/);
     // The avatar's initials ink sits on the person's own pastel colour, so its token is one value in both modes.
     expect(css).toMatch(/\.home-avatar \{[^}]*color: var\(--ink-on-person\);/);
     expect(tokens.match(/--ink-on-person: #1c1f26;/g)).toHaveLength(1);
@@ -291,13 +293,19 @@ describe("Home in Light (owner 2026-12-17: the Appearance choice stays, the same
     }
     // Scrims are the theme's overlay: Survey's light scrim in Light, rgba(10,10,11,.6) in Dark.
     expect(css).not.toContain("rgba(10, 10, 11");
-    expect(css.match(/var\(--overlay\)/g)!.length).toBeGreaterThanOrEqual(3);
+    expect((css + settingsCss).match(/var\(--overlay\)/g)!.length).toBeGreaterThanOrEqual(3);
   });
 
   it("hovers a control on the ground with the ground's own step, so it shows in Light too", () => {
     // Each names its own press, darker than the hover: Light's press is the hover's grey (KAL-1001).
     expect(css).toContain(".home-dialog-btn:hover { background: var(--hover-ground); --press-fill: var(--pressed-ground); }");
-    expect(css).toContain('[data-rail-window-pop="settings"] .settings-tab:hover { background: var(--hover-ground); --press-fill: var(--pressed-ground); color: var(--ink); }');
+    // Settings' list lies on the panel, and its X on the ground (the suite's own file, KAL-1088).
+    const settings = readFileSync("src/vendor/survey-feel/home/settingsWindow.css", "utf8");
+    expect(settings).toContain(".kvset-item:hover { background: var(--kv-raised); }");
+    expect(settings).toContain(".kvset-icon-btn:hover { background: var(--kv-ground-hover); color: var(--kv-text); }");
+    const own = readFileSync("src/styles/settings.css", "utf8");
+    expect(own).toContain(".kvset .kvset-icon-btn { --press-fill: var(--kv-ground-pressed); }");
+    expect(own).toMatch(/\.kvset :is\([^)]*\.kvset-item[^{]*\{ --press-fill: var\(--kv-pressed-2\); \}/);
     // A red button's hover is a different red in both modes.
     expect(css).toContain(".home-dialog-btn.is-danger:hover { border-color: var(--danger-fill-hover); background: var(--danger-fill-hover); }");
   });

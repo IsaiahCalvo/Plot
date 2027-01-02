@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { accountMenuHtml } from "../src/shell/home.ts";
 import { afterEach, expect, it } from "vitest";
 import { setNightlyForRun } from "../src/document/nightly.ts";
@@ -42,10 +43,12 @@ it("uses Survey's avatar color for the signed-in user ID", () => {
   expect(homeNavHtml("documents", { ...profile, email: "new.address@example.com" })).toContain(color);
 });
 
-it("renders the account settings window on Home before a drawing is open", () => {
+it("opens Settings from Home before a drawing is open", () => {
   const html = renderLandingDeskHtml();
   // Round 5: the account menu is drawn when it opens (Survey's); its Settings row is there then.
   expect(html).toContain("data-home-profile-chip");
   expect(accountMenuHtml(undefined, "dev")).toContain("data-home-settings");
-  expect(html).toContain('data-rail-window-pop="settings" hidden');
+  // Settings lies on the page beside the app, and is made as it opens: no second, hidden copy is drawn with Home (KAL-1088).
+  expect(readFileSync("src/main.ts", "utf8")).toContain('if (row.matches("[data-home-settings]")) openSettings();');
+  expect(html).not.toContain("data-settings-window");
 });

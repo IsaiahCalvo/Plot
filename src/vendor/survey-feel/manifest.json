@@ -24,7 +24,7 @@
     "src/utils/calloutBend.js": "61197fc734b874cd21551f0381452cbfe3ba7d7229d2ca3314f2ce23b6b6910d",
     "src/components/TextAlignGrid.css": "7ddc0c4e660875eb94223ff7a5e07c9650f61448f0a4d41fcab6bfa74a246a4f",
     "src/styles/suite-tokens.css": "7833390a8a48e428349f260b31e741ef836ce4973ad67c5a4e6c55c22f502cbc",
-    "src/utils/suiteIcons.js": "a2c3f23b9d47594a9049ad5c2952dea88cc621bd118d196d44361a797e942274",
+    "src/utils/suiteIcons.js": "78745bd4760e37ee572377e260afa651dce5561cef7e8de7b616842420d5217b",
     "src/utils/motion.js": "df468cff5e76991748b3fb691f5502477e3b2430a87cfdc405a31a3a79adf05f",
     "src/tabs/tabStripGlide.js": "e109ae6141cf5e07e9e030dc3c6d3d7f64a1429e1dd7bd96e24a8ccb5984651e",
     "src/sidebar/railFootFlip.js": "eee887a082444ad24063fbc7bbac68b6f16bf9da9fbeb3dd54aae8595f371ebf",
@@ -45,7 +45,7 @@
     "src/utils/heldShapeAdjust.js": "adb7710db738f314af90b7241754d02070dffeeea6b37c7aa6685ec2b9e418f5",
     "src/home/newImport.js": "a124b73a7b99befd231e99407895fb336a5889d2975df46b043f9e41dc52b891",
     "src/home/newImport.css": "33a7a9bcd01c1efc564946f429cb3444b8a24e7caabd0dab84a4d8efb609296d",
-    "src/utils/brandLogos.js": "1cdf708d85ea30e3f312afb7afc7f67b601c33340a24e180075b9275850797c5",
+    "src/utils/brandLogos.js": "ac5e44369ea2d254b6abd06314bb8afa8d5bb8e75667b6a34ea669e79bc0fcc6",
     "src/utils/listContextMenu.js": "11ab84b66f031f2e8478c8a66951a3233052d1e51af2130fd15fbde428aa2597",
     "src/utils/nativeContextMenuGuard.js": "70a1037db60136a9e2a939a726d9616d47cee9a84200ac46565a55a996bd4485",
     "src/home/saveToDrive.js": "719a2e6d0c687e731d42181bf55e1f992e9fbcc32ccd64b1eeaec5e9d28922ca",
@@ -62,6 +62,13 @@
     "src/utils/keyboardLetters.js": "d39d7ec54c390a9de9b00345e9328779a3573bd970fc4120e3298b2a2d2e139d",
     "src/utils/secondStep.js": "cad8f36917094b6698a7a1dd179d282b8b84538d02ad016967da1a40dad5d9fd",
     "src/utils/passkeyHandOver.js": "a595c03624b1074b2fce8cc43b75fbc4d88bc0598607617bfe625db7c355d455",
-    "src/utils/humanCheck.js": "3f0ca77434491d80312de4c3babcbdbe1bfc4b25ca91a65002666f9b07d206d3"
+    "src/utils/humanCheck.js": "3f0ca77434491d80312de4c3babcbdbe1bfc4b25ca91a65002666f9b07d206d3",
+    "src/home/settingsSections.js": "5d2d1681e966932920e711e6cfa7f9cc0587a9ab69ed8a01ac49027f2f6d9ad5",
+    "src/home/settingsSearch.js": "5dc9ecdbadf3a7261190aa824c982a9c9a7926c3b7cda18c5ca0dc1c1a45ea2b",
+    "src/home/settingsWindow.js": "b2898215043ab33e7a3e991bfc1b04a7118883ce44e62e25402788396af26569",
+    "src/home/settingsWindow.css": "d8dcb42129c8b886f7f7c5d54d0f24ecf232299e09fb205dce22932882fd8dff",
+    "src/home/settingsConnected.js": "65c835043bb2438da534120db895ea2c94895070055192bb0736000b6abd8220",
+    "src/home/settingsSecurity.js": "da0fda1cd628aec63a82be2c545dd01f392f1d0afb5b9c28988a4275910c6448",
+    "src/home/settingsSync.js": "c1ac642746b4633b0628f37e84328b9a57c92104af0d9d8a9e711274e6de8de4"
   }
 }

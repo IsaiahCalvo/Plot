@@ -48,7 +48,7 @@ import {
 } from "./camera.ts";
 import { keepTurnSide } from "./turn-side.ts";
 import { bindScrollbars, type ScrollbarHandle } from "./scrollbars.ts";
-import { WHEEL_SETTLE_MS, createMouseWheelLock, createWheelRegimeLock, wheelIntent, wheelZoomFactor, type WheelIntent } from "./wheel.ts";
+import { WHEEL_SETTLE_MS, createMouseWheelLock, createWheelRegimeLock, scrollsByShift, wheelIntent, wheelZoomFactor, type WheelIntent } from "./wheel.ts";
 import { liveCardCamera } from "./title-block-expand-gestures.ts";
 import { ZOOM_GLIDE_MS, createZoomGlide, prefersReducedMotion, retargetZoomGlide, rubberZoom, stepZoomGlide, unrubberZoom, type GlideMode, type ZoomGlide } from "./zoom-glide.ts";
 import { easeOutCubic } from "../vendor/survey-feel/zoomGlide.js";
@@ -3025,6 +3025,13 @@ export function bindDesk(input: {
       return;
     }
     if (intent.kind === "pan") {
+      if (scrollsByShift(event)) {
+        // The browser would scroll this one sideways.
+        event.preventDefault();
+        desk.scrollBy({ left: intent.dxPx, top: intent.dyPx, behavior: "instant" });
+        flash();
+        return;
+      }
       if (turnsPage(event, intent.dxPx, intent.dyPx)) return;
       // The sheet camera is the desk's own scroller, so a pan is native: the
       // browser scrolls both axes, Shift+wheel goes sideways. §7.5, AUDIT SC-6.

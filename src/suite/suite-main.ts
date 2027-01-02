@@ -1,6 +1,4 @@
-import { googleDriveAvailable, googleDriveConnected, disconnectGoogleDrive, readGoogleLink } from "../shell/google-drive-picker.ts";
-import { connectMicrosoft, disconnectMicrosoft, microsoftAccountName, microsoftConnected } from "./microsoft-drive.ts";
-import { accountRows, accountRowsHtml, accountRowsLoadingHtml } from "./connected-services.ts";
+import { disconnectMicrosoft } from "./microsoft-drive.ts";
 import type { UserIdentity } from "@supabase/supabase-js";
 /**
  * KAL-580: the Projects page's sign-in and sharing, wired to the page.
@@ -16,7 +14,7 @@ import { COMPANY_DOMAIN_MISSING, companyDomainFrom, companyFailureIn, companyOff
 import type { LandingPlot, LandingSuite } from "../sheet/chrome-ui.ts";
 import { PLOT_NAME_MAX } from "../document/names.ts";
 import { jobIdFor, type SuiteLink } from "../document/suite-link.ts";
-import { accountMoved, enterRecoveryCode, forgetKeptProjects, getLinkedIdentities, linkOAuthProvider, unlinkIdentityAccount, downloadJobFile, leaveSecondStep, onSuiteChange, proveSecondStep, refreshJobs, refreshSuite, removeJob, sendJobs, resendConfirmation, sendResetLink, signIn, signInWithCompany, signInWithHandedKey, signInWithProvider, signUp, type OAuthProvider, signOut, startSuite, syncSuiteSession, suiteState, uploadJobFile, waitsForCode } from "./suite-account.ts";
+import { accountMoved, enterRecoveryCode, forgetKeptProjects, linkOAuthProvider, unlinkIdentityAccount, downloadJobFile, leaveSecondStep, onSuiteChange, proveSecondStep, refreshJobs, refreshSuite, removeJob, sendJobs, resendConfirmation, sendResetLink, signIn, signInWithCompany, signInWithHandedKey, signInWithProvider, signUp, type OAuthProvider, signOut, startSuite, syncSuiteSession, suiteState, uploadJobFile, waitsForCode } from "./suite-account.ts";
 import { isEmail } from "./suite-invites.ts";
 import { canEdit, filesToUpload, folderFor, jobsBehind, jobsElsewhere, jobsToSend, jobsToTakeOut, plotFileKey, sharedInName, type BehindJob, type LocalJob, type SuiteJob } from "./suite-jobs.ts";
 import { elsewhereHtml, suiteBarHtml, suiteDialogHtml, suiteNoteHtml, type SuiteDialog } from "./suite-landing.ts";
@@ -203,6 +201,20 @@ function sharedOnScreen(): boolean {
 
 function pageHidden(): boolean {
   return typeof document !== "undefined" && document.hidden;
+}
+
+/** The jobs here whose newest save is not online yet, by path, each with why its last send failed (Settings > Sync, KAL-1088). */
+export function jobsWaiting(local: readonly LocalJob[]): Map<string, string | null> {
+  const suite = suiteState();
+  const paths = [...jobsToSend(local, listed(suite), suite.projects, knownSaves()), ...filesToUpload(local, suite.jobs, suite.projects)].map((each) => each.path);
+  return new Map(paths.map((path) => [path, notOnlineWhy(local.find((job) => job.path === path)?.share?.suite?.jobId ?? "")]));
+}
+
+/** Sync now: every waiting save goes at once, one whose last send failed too. */
+export async function sendWaiting(): Promise<void> {
+  retryUploadAt.clear();
+  sendNow = true;
+  await sendShared(true);
 }
 
 /** The job on screen was closed, or the page is on its way out: send each waiting save now, not after its wait (KAL-996). */
@@ -631,76 +643,25 @@ export async function finishPasskey(answer: PasskeyReturn): Promise<void> {
   if (problem) openAuthForm("login", "", { error: problem });
 }
 
-let connectedError = "";
-
-/** Manage the accounts linked to this Kal Voe account: Settings' Connected services (KAL-917). */
+/** Settings at Connected services, with what went wrong on Microsoft's page. */
 export function openConnectedAccounts(microsoftError = ""): void {
-  connectedError = microsoftError;
   // Loaded when asked: Settings' modules touch the page, and tests load this file with no page.
-  void import("../shell/settings-window.ts").then(({ openSettings }) => openSettings("connected"));
+  void import("../shell/settings-window.ts").then(({ openConnectedServices }) => openConnectedServices(microsoftError));
 }
 
-/** Fills Settings' Connected services: one row per account, one state and one button each. */
-export function fillConnectedServices(pane: HTMLElement): void {
-  const host = pane.querySelector<HTMLElement>("[data-connected-rows]");
-  const status = pane.querySelector<HTMLElement>("[data-connected-status]");
-  if (!host || !status) return;
-  status.textContent = connectedError;
-  connectedError = "";
-  const email = suiteState().email;
-  const paint = (identities: readonly UserIdentity[], google: { connected: boolean; email: string | null } | null = { connected: googleDriveConnected(), email: null }): void => {
-    const rows = accountRows({
-      email, identities, microsoftDrive: microsoftConnected(), microsoftEmail: microsoftAccountName(), googleDrive: Boolean(google?.connected), googleShown: googleDriveAvailable() || Boolean(email),
-      googleEmail: google?.email, googleUnknown: !google,
-    });
-    host.innerHTML = accountRowsHtml(rows);
-    host.querySelectorAll<HTMLButtonElement>("[data-account-act]").forEach((button) => button.addEventListener("click", async () => {
-      const row = rows.find((entry) => entry.id === button.dataset.account);
-      if (!row) return;
-      // Microsoft's sign-in has its own tab, and may be left there: the rows stay live.
-      if (row.id !== "microsoft" || row.action !== "link") host.querySelectorAll<HTMLButtonElement>("button").forEach((each) => { each.disabled = true; });
-      status.textContent = "";
-      try {
-        if (row.action === "sign-in") {
-          const { closeRailLayers } = await import("../shell/rail-more.ts");
-          closeRailLayers();
-          openSignIn();
-          return;
-        }
-        if (row.action === "check") {
-          fillConnectedServices(pane);
-          return;
-        }
-        if (row.action === "link" && row.id === "microsoft") {
-          await connectMicrosoft("account");
-        } else if (row.action === "link") {
-          saveOAuthIntent(window.sessionStorage, window.location.search, hooks?.openPath?.());
-          await linkOAuthProvider("google");
-          return;
-        } else {
-          if (row.drive && row.id === "microsoft") disconnectMicrosoft();
-          if (row.drive && row.id === "google") await disconnectGoogleDrive();
-          for (const identity of row.identities) await unlinkIdentityAccount(identity as UserIdentity);
-        }
-      } catch {
-        if (row.action === "link" && row.id === "google") clearOAuthIntent(window.sessionStorage);
-        // Kept for the repaint below, which starts with an empty line.
-        connectedError = row.action === "unlink" ? `${row.name} stayed linked. Try again.` : `Plot couldn't link ${row.name}. Try again.`;
-      }
-      fillConnectedServices(pane);
-    }));
-  };
-  if (!email) {
-    paint([]);
-    return;
+/** Settings > Sign-in and security: Google or Microsoft as one more way to sign in. The web leaves for the accounts page. */
+export async function addLogin(provider: OAuthProvider): Promise<void> {
+  saveOAuthIntent(window.sessionStorage, window.location.search, hooks?.openPath?.());
+  try {
+    await linkOAuthProvider(provider);
+  } catch (error) {
+    clearOAuthIntent(window.sessionStorage);
+    throw error;
   }
-  host.innerHTML = accountRowsLoadingHtml();
-  // The server keeps the Google Drive link, so ask it: this tab may never have opened Google Drive.
-  void Promise.all([getLinkedIdentities(), googleDriveAvailable() ? readGoogleLink() : undefined]).then(([identities, google]) => paint(identities, google), () => {
-    host.innerHTML = '<button type="button" class="settings-btn settings-again" data-connected-again>Try again</button>';
-    status.textContent = "Plot couldn't load your sign-in methods.";
-    host.querySelector("[data-connected-again]")!.addEventListener("click", () => fillConnectedServices(pane));
-  });
+}
+
+export async function removeLogin(identities: readonly unknown[]): Promise<void> {
+  for (const identity of identities) await unlinkIdentityAccount(identity as UserIdentity);
 }
 
 /** Sign out. The job files stay on this computer. */

@@ -1,3 +1,4 @@
+import { companyLogoOf, type CompanyLogo } from "./company-logo.ts";
 import { jobNumberProblem } from "./title-block-fit.ts";
 import type { TypicalImage } from "./typicals.ts";
 import { parsePortSnapshot, type PortSnapshot } from "./issued-ports.ts";
@@ -70,6 +71,8 @@ export type FrontMatter = {
   readonly attachments?: readonly Attachment[];
   /** A picture on the cover under the title stack: the campus aerial key (Calvary gap 15). Missing: none. */
   readonly coverPicture?: TypicalImage;
+  /** The firm's logo on every title block and the cover (company-logo.ts). Missing: none, or Eastern DataComm's own. */
+  readonly companyLogo?: CompanyLogo;
   /**
    * More site addresses the cover prints under the title block's own (Varisco's 231, 233, 243 and 381
    * Woodside, S21-10). Missing: none, and the cover adds each own-site Sheet's address by itself.
@@ -221,6 +224,7 @@ export function parseFrontMatter(value: unknown): FrontMatter | undefined {
   if (typeof value !== "object" || value === null) return undefined;
   const raw = value as Record<string, unknown>;
   const base = defaultFrontMatter();
+  const companyLogo = companyLogoOf(raw.companyLogo);
   return {
     jobNumber: text(raw.jobNumber, 60),
     submittalNumber: text(raw.submittalNumber, 60),
@@ -234,6 +238,7 @@ export function parseFrontMatter(value: unknown): FrontMatter | undefined {
     ...(Array.isArray(raw.rfis) ? { rfis: raw.rfis.flatMap((item) => parseRfi(item) ?? []) } : {}),
     ...(Array.isArray(raw.attachments) ? { attachments: raw.attachments.flatMap((item) => parseAttachment(item) ?? []) } : {}),
     ...coverPictureOf(raw.coverPicture),
+    ...(companyLogo ? { companyLogo } : {}),
     ...(Array.isArray(raw.addresses) && strings(raw.addresses).length > 0 ? { addresses: strings(raw.addresses).map((line) => line.slice(0, 120)).slice(0, 12) } : {}),
   };
 }

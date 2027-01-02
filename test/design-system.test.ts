@@ -16,6 +16,8 @@ const TOKENS = "styles/tokens.css";
 const SUITE_TOKENS = "vendor/survey-feel/suite-tokens.css";
 /** Copied byte for byte: at phone width its row of places slides with no bar under it. */
 const FILE_WINDOW = "vendor/survey-feel/fileBrowser.css";
+/** Copied byte for byte: Settings' page keeps the room of its scrollbar, so nothing moves from one section to the next. */
+const SETTINGS_WINDOW = "vendor/survey-feel/home/settingsWindow.css";
 const SCROLL = "styles/scroll.css";
 
 function cssFiles(dir: string): string[] {
@@ -90,7 +92,7 @@ describe("design system guard", () => {
 
   it("styles scrollbars only in the scroll component", () => {
     const scrollbar = /scrollbar|\.scroll-(?:rail|rails|thumb)\b/i;
-    expect(report(hits((line) => scrollbar.test(line), (name) => name !== SCROLL && name !== TOKENS && name !== FILE_WINDOW))).toEqual([]);
+    expect(report(hits((line) => scrollbar.test(line), (name) => name !== SCROLL && name !== TOKENS && name !== FILE_WINDOW && name !== SETTINGS_WINDOW))).toEqual([]);
   });
 
   it("keeps the scroll component on Rayon's measured numbers", () => {

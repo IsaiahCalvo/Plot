@@ -204,7 +204,7 @@ export function offersDesktopApp(): boolean {
  * Survey's ProfileMenu (HubShell.jsx): opens above the chip inside the rail,
  * 270px; the head (34px picture, the name 13/600, the email 11px muted),
  * a line, the rows (Archive on a phone, Settings / Account, Connected
- * Storage, Get the desktop app in a computer's browser, Keyboard shortcuts,
+ * services, Get the desktop app in a computer's browser, Keyboard shortcuts,
  * Help & support, Sign out, which asks first),
  * then the footer "Plot <version>" and "Build <sha>".
  */
@@ -225,7 +225,7 @@ export function accountMenuHtml(profile: HomeProfile | undefined, build: string,
           <div class="home-profile-actions">
             <div class="home-phone-archive">${row("sClock", "Archive", 'data-home-view="archive"')}</div>
             ${row("sSettings", "Settings / Account", "data-home-settings")}
-            ${row("sCloud", "Connected Storage", "data-home-storage")}
+            ${row("plug", "Connected services", "data-home-storage")}
             ${offersDesktopApp() ? `<div class="home-desktop-only">${row("sMonitorDown", "Get the desktop app", "data-home-desktop-app")}</div>` : ""}
             <div class="home-desktop-only">${row("sKeyboard", "Keyboard shortcuts", "data-home-shortcuts")}</div>
             ${row("sInfo", "Help &amp; support", "data-home-help")}

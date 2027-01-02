@@ -84,8 +84,7 @@
    -------------------------------------------------------------------------- */
 #app :is(.home-head-actions, .home-count-tools, .home-bulk-bar) :is(.p-btn, .home-count-btn),
 .dialog-backdrop .dialog > :is(.dialog-actions, .dialog-foot):last-child button,
-.dialog-backdrop .dialog > form:last-child > :is(.dialog-actions, .dialog-foot):last-child button,
-[data-settings-window] .settings-panes .settings-btn {
+.dialog-backdrop .dialog > form:last-child > :is(.dialog-actions, .dialog-foot):last-child button {
   --fill: var(--hover-ground);
   --pressed: var(--pressed-ground);
 }
@@ -359,6 +358,7 @@
       take --ink-off (the suite's text-off), whatever colour they had, and the
       control keeps its own fill. No hover, no press, and the cursor says no.
       A tick box greys its line and its fill (section 5). A coloured button drops to the grey fill.
+      Settings' own controls take the suite's file instead (settingsWindow.css).
    -------------------------------------------------------------------------- */
 :is(#app, body) :is(button, input, select, textarea):disabled,
 :is(#app, body) [aria-disabled="true"],
@@ -366,7 +366,7 @@
   cursor: not-allowed;
 }
 
-:is(#app, body) :is(button:disabled, [aria-disabled="true"], select:disabled, textarea:disabled, input:disabled:not([type="checkbox"], [type="radio"], [type="range"], [type="file"])):not(.paper *) {
+:is(#app, body) :is(button:disabled, [aria-disabled="true"], select:disabled, textarea:disabled, input:disabled:not([type="checkbox"], [type="radio"], [type="range"], [type="file"])):not(.paper *, .kvset *) {
   color: var(--ink-off) !important;
   opacity: 1;
 }
@@ -641,21 +641,21 @@ body > .sheet-drag-ghost .sl-row {
   }
 
   /* Switches lost their track and knob with their fills: a line round the track, filled while on (Survey's contrastTheme.css). */
-  :is(.toolbars-knob, .view-knob, .settings-switch-track) {
+  :is(.toolbars-knob, .view-knob) {
     background: Canvas !important;
     box-shadow: none !important;
     outline: 1px solid CanvasText;
   }
 
-  [aria-checked="true"] > :is(.toolbars-knob, .view-knob, .settings-switch-track) {
+  [aria-checked="true"] > :is(.toolbars-knob, .view-knob) {
     background: Highlight !important;
   }
 
-  :is(.toolbars-knob, .view-knob, .settings-switch-track)::after {
+  :is(.toolbars-knob, .view-knob)::after {
     background: CanvasText !important;
   }
 
-  [aria-checked="true"] > :is(.toolbars-knob, .view-knob, .settings-switch-track)::after {
+  [aria-checked="true"] > :is(.toolbars-knob, .view-knob)::after {
     background: HighlightText !important;
   }
 

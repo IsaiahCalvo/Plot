@@ -14,6 +14,7 @@ import { PX, TB_CSS, block, blockHeight, type TbRect, type TbText } from "./prin
 
 export type { TbRect, TbText };
 import { layoutBrand, layoutRevision } from "./print-title-block-parts.ts";
+import type { TypicalImage } from "./typicals.ts";
 import { clampedDrawingTitle, fittedStyle } from "./title-block-fit.ts";
 
 /**
@@ -49,6 +50,8 @@ export type TitleBlockPrintValues = {
   readonly companyPhone: string;
   readonly companySite: string;
   readonly legalLine: string;
+  /** The firm's own logo; Eastern DataComm's needs none (print-logo.ts). */
+  readonly companyLogo?: TypicalImage;
   /** "Job Number: 24-117" under the address; absent or "" prints nothing (decision 7). */
   readonly jobNumber?: string;
 };

@@ -182,7 +182,6 @@ export async function measure(page, where, out, done) {
 }
 
 const HOME = ["Projects", "Templates", "Library", "Archive"];
-const SETTINGS = ["General", "Annotations", "Connected services", "Company", "Crash reports", "Privacy"];
 
 async function home(w, out, done) {
   const { page } = w;
@@ -224,10 +223,14 @@ async function chooseSettings(w, out, done) {
   await page.getByRole("button", { name: "Open account menu" }).first().click();
   await page.locator("[role=menu]").getByText(/^Settings/).first().click();
   await sleep(400);
-  for (const name of SETTINGS) {
-    const tab = page.locator("[data-settings-window]").getByRole("tab", { name, exact: true }).or(page.locator("[data-settings-window] .settings-tab", { hasText: name })).first();
-    if (!(await tab.count())) continue;
-    if (!(await tab.click({ timeout: 3000 }).then(() => true, () => false))) { out.all += 1; out.wrong.push(`Settings, ${name}: can't be opened`); continue; }
+  // Each section in Settings' list, by its own words.
+  const items = page.locator("[data-settings-window] .kvset-item[data-section]");
+  const ids = await items.evaluateAll((all) => all.map((one) => one.dataset.section));
+  if (!ids.length) { out.all += 1; out.wrong.push("Settings: no sections"); }
+  for (const id of ids) {
+    const item = page.locator(`[data-settings-window] .kvset-item[data-section="${id}"]`);
+    const name = (await item.locator(".kvset-item__name").textContent()).trim();
+    if (!(await item.click({ timeout: 3000 }).then(() => true, () => false))) { out.all += 1; out.wrong.push(`Settings, ${name}: can't be opened`); continue; }
     await sleep(300);
     await measure(page, `Settings, ${name}`, out, done);
   }

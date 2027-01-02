@@ -20,6 +20,7 @@ import { setPrintedWords } from "./set-printed-words.ts";
 import { artGeneration } from "./typical-gen/art.ts";
 import { authoredSheets, drawingNumber, setSheets, type Sheet } from "./sheet.ts";
 import { bubbleTextOf, bubblesOn, countsCables, loneHalfOf } from "./tag-bubble.ts";
+import { logoForFirm } from "./company-logo.ts";
 import { typicalCode, TYPICAL_KIND_INFO, type Typical, type TypicalImage } from "./typicals.ts";
 import { legendRowHidden, type Overrides } from "./overrides.ts";
 import { legendLineWords, legendRowOrder, legendRowWords, sortLegendRows } from "./legend-overrides.ts";
@@ -74,7 +75,7 @@ export type CoverFacts = {
   readonly basis: string;
   readonly status: string;
   /** The firm's lines; no `name` reads as Eastern DataComm's, as every cover printed before the field. */
-  readonly company: { readonly name?: string; readonly address: string; readonly phone: string; readonly site: string };
+  readonly company: { readonly name?: string; readonly address: string; readonly phone: string; readonly site: string; /** Its own logo, when the job has one. */ readonly logo?: TypicalImage };
   /** The picture under the title stack, when he gave the cover one. */
   readonly picture?: TypicalImage;
 };
@@ -115,6 +116,7 @@ export function coverFacts(host: FrontHost): CoverFacts {
   const rest = own.filter((line) => line && !seen.has(plainAddress(line)) && seen.add(plainAddress(line)));
   const moreSites = rest.filter((line) => named.has(plainAddress(line))).map((line) => ({ site: named.get(plainAddress(line))!, address: line }));
   const moreAddresses = [...typed, ...rest.filter((line) => !named.has(plainAddress(line)))];
+  const logo = logoForFirm(front.companyLogo, shared(host, (sheet) => sheet.titleBlock.companyName));
   return {
     projectName: shared(host, (sheet) => sheet.titleBlock.projectName) || host.project.name,
     site,
@@ -133,6 +135,7 @@ export function coverFacts(host: FrontHost): CoverFacts {
       address: shared(host, (sheet) => sheet.titleBlock.companyAddress),
       phone: shared(host, (sheet) => sheet.titleBlock.companyPhone),
       site: shared(host, (sheet) => sheet.titleBlock.companySite),
+      ...(logo ? { logo } : {}),
     },
     ...(front.coverPicture ? { picture: front.coverPicture } : {}),
   };

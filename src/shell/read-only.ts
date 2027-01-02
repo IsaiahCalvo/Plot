@@ -18,7 +18,7 @@ import { bannerWhy } from "./save-banner.ts";
 /** The places that change the job. The desk's own gestures are refused by `blocksEdits`. */
 const SURFACES = ["[data-selection-section]", "[data-left-pane='notes']", ".device-card", "[data-notes-frame]", "[data-title-block]",
   // Menus and cards over the desk: what would change the job is off in them too.
-  "[data-rail-window-pop]:not([data-rail-window-pop='settings'])", "[data-rail-more-pop]", ".sheet-menu", ".tab-menu", ".tile-menu", ".layer-menu", ".plan-layers-menu", ".hand-card", ".closet-card",
+  "[data-rail-window-pop]", "[data-rail-more-pop]", ".sheet-menu", ".tab-menu", ".tile-menu", ".layer-menu", ".plan-layers-menu", ".hand-card", ".closet-card",
   // An open schedule's own buttons: Import, Paste and the print settings write to the job.
   ".sc-head"];
 const TEXT = "input:not([type]), input[type='text'], input[type='number'], input[type='search']:not([data-find]), textarea";
@@ -26,7 +26,7 @@ const SWITCHES = "input[type='checkbox'], input[type='radio'], input[type='range
 /** Buttons that only show or move the view, never the job. */
 const LOOK_ONLY = [
   "[data-left-close], [data-pane-tab], [data-stencil-tab]",
-  "[data-pp-fold], [data-rail-more], [data-rail-window], [data-rail-close], [data-layer-jump], [data-page-go], [data-pc-open-layers]",
+  "[data-pp-fold], [data-rail-more], [data-rail-window], [data-rail-close], [data-open-settings], [data-layer-jump], [data-page-go], [data-pc-open-layers]",
   ...["open", "copy", "export-dxf", "print-draft"].map((id) => `[data-sheet-item='${id}']`),
   "[data-walk-start], [data-layer-walk-close]",
   ...["open-find", "schedule-wide", "schedule-area", "export-schedule-xlsx", "export-all-xlsx", "copy-schedule", "schedule-to-pane", "close-schedule", "put-schedule-sheets"].map((id) => `[data-${id}]`),

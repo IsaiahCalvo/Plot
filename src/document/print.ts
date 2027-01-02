@@ -92,7 +92,8 @@ import { isDetailSheet, typicalSheetOf, typicalsInSet } from "./detail-sheets.ts
 import { drawFrontSheet } from "./print-front.ts";
 import { isFrontSheet } from "./front-sheets.ts";
 import type { FrontHost } from "./front-data.ts";
-import { jobNumberLine, type FrontMatter, type SetIssue } from "./front-matter.ts";
+import { logoForFirm } from "./company-logo.ts";
+import { frontOf, jobNumberLine, type FrontMatter, type SetIssue } from "./front-matter.ts";
 import type { CableType } from "./cable-types.ts";
 import { typicalCode, type Typical } from "./typicals.ts";
 import type { TagStyle } from "./typical-actions.ts";
@@ -221,6 +222,7 @@ export const DRAFT_MARK = "DRAFT — NOT FOR CONSTRUCTION";
 
 function drawTitleBlock(page: PdfPageBuilder, document: PrintDocument, sheet: Sheet, draft = false): void {
   const tb = sheet.titleBlock;
+  const logo = logoForFirm(frontOf(document).companyLogo, tb.companyName);
   page.fillRgb("#ffffff").rectIn(0, 0, ARCH_D_WIDTH_IN, ARCH_D_HEIGHT_IN, "f");
   page.strokeRgb("#111111").lineWidthIn(0.012);
   // The Viewport's border prints after its content (drawViewportEdge), so
@@ -244,6 +246,7 @@ function drawTitleBlock(page: PdfPageBuilder, document: PrintDocument, sheet: Sh
     companyPhone: tb.companyPhone,
     companySite: tb.companySite,
     legalLine: tb.legalLine,
+    ...(logo ? { companyLogo: logo } : {}),
     jobNumber: jobNumberLine(document),
   });
   const north = titleBlockNorth(sheet);

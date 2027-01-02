@@ -1,5 +1,8 @@
 import { STRIP_HEIGHT_IN, STRIP_INSET_Y_IN, STRIP_RIGHT_IN } from "../sheet/title-block-layout.ts";
-import { ARCH_D_WIDTH_IN, PT_PER_IN, n, rgb, type PdfPageBuilder } from "./pdf-write.ts";
+import { ARCH_D_HEIGHT_IN, ARCH_D_WIDTH_IN, PT_PER_IN, imageFromBytes, n, rgb, type PdfPageBuilder } from "./pdf-write.ts";
+import { isEdcCompany } from "./sheet.ts";
+import type { TypicalImage } from "./typicals.ts";
+import { decodeUnderlayBytes } from "./underlay.ts";
 import { logoOperators } from "./print-logo.ts";
 import { PX, TB_CSS } from "./print-title-block-css.ts";
 import { titleBlockPrintLayout, type TitleBlockPrintValues, type TbRect } from "./print-title-block-layout.ts";
@@ -55,6 +58,17 @@ function color(hex: string): string {
   return `${n(r)} ${n(g)} ${n(b)} rg`;
 }
 
+/** One picture read once, however many Pages print it: the writer then stores it once too. */
+const printed = new WeakMap<TypicalImage, ReturnType<typeof imageFromBytes>>();
+export function printedPicture(image: TypicalImage): ReturnType<typeof imageFromBytes> {
+  let drawn = printed.get(image);
+  if (drawn === undefined) {
+    drawn = imageFromBytes({ mimeType: image.mimeType, bytes: decodeUnderlayBytes(image.bytesBase64), boundedPng: true });
+    printed.set(image, drawn);
+  }
+  return drawn;
+}
+
 /**
  * Paint the title block: white boxes, their 1 px rounded borders (the ring
  * between the outer curve and the curve 1 px in, as Chrome paints a rounded
@@ -78,10 +92,25 @@ export function drawTitleBlockStrip(page: PdfPageBuilder, values: TitleBlockPrin
     );
   }
   const logo = layout.logo;
-  // Another firm's title block has no logo box (print-title-block-parts.ts layoutBrand).
-  if (logo.w > 0) ops.push(logoOperators({ x: logo.x * PT_PER_IN, y: logo.y * PT_PER_IN, w: logo.w * PT_PER_IN, h: logo.h * PT_PER_IN }));
+  const picture = isEdcCompany(values.companyName) ? undefined : values.companyLogo;
+  if (logo.w > 0 && !picture) ops.push(logoOperators({ x: logo.x * PT_PER_IN, y: logo.y * PT_PER_IN, w: logo.w * PT_PER_IN, h: logo.h * PT_PER_IN }));
   ops.push("Q");
   page.raw(ops.join("\n"));
+  const drawn = logo.w > 0 && picture ? printedPicture(picture) : null;
+  if (drawn) {
+    // The strip stands up the right edge a quarter turn to the left, and the picture with it.
+    page.imageIn({
+      xIn: ARCH_D_WIDTH_IN - STRIP_RIGHT_IN - STRIP_HEIGHT_IN + logo.y,
+      yIn: ARCH_D_HEIGHT_IN - STRIP_INSET_Y_IN - logo.x - logo.w,
+      wIn: logo.h,
+      hIn: logo.w,
+      widthPx: drawn.width,
+      heightPx: drawn.height,
+      turn: 270,
+      smooth: true,
+      ...drawn,
+    });
+  }
   for (const text of layout.texts) {
     page.stripText({
       sxIn: text.x,

@@ -6,6 +6,7 @@ import { imageFromBytes, PT_PER_IN, ARCH_D_HEIGHT_IN, type PdfPageBuilder } from
 import { decodeUnderlayBytes } from "./underlay.ts";
 import { drawCustomSymbol } from "./custom-symbol.ts";
 import { figureOperators } from "./print-figures.ts";
+import { printedPicture } from "./print-title-block.ts";
 import { logoOperators } from "./print-logo.ts";
 import { boldWidthIn, regularWidthIn } from "./print-text.ts";
 import { viewportBoxInches, type Sheet } from "./sheet.ts";
@@ -59,8 +60,8 @@ export function drawFrontItems(page: PdfPageBuilder, items: readonly FrontItem[]
         break;
       }
       case "picture": {
-        const image = imageFromBytes({ mimeType: item.image.mimeType, bytes: decodeUnderlayBytes(item.image.bytesBase64) });
-        if (image) page.imageIn({ xIn: view.x + item.x, yIn: view.y + item.y, wIn: item.w, hIn: item.h, widthPx: image.width, heightPx: image.height, bytes: image.bytes, filter: image.filter, colorSpace: image.colorSpace, ...(image.alpha ? { alpha: image.alpha } : {}), ...(item.turn ? { turn: item.turn } : {}) });
+        const image = item.mark ? printedPicture(item.image) : imageFromBytes({ mimeType: item.image.mimeType, bytes: decodeUnderlayBytes(item.image.bytesBase64) });
+        if (image) page.imageIn({ xIn: view.x + item.x, yIn: view.y + item.y, wIn: item.w, hIn: item.h, widthPx: image.width, heightPx: image.height, bytes: image.bytes, filter: image.filter, colorSpace: image.colorSpace, ...(image.alpha ? { alpha: image.alpha } : {}), ...(item.turn ? { turn: item.turn } : {}), ...(item.mark ? { smooth: true } : {}) });
         break;
       }
       case "hint":

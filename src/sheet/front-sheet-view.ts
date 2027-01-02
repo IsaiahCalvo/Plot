@@ -93,7 +93,7 @@ function frontHits(doc: PlotDocument, sheet: Sheet, items: readonly FrontItem[])
         const left = item.anchor === "middle" ? item.x - w / 2 : item.x;
         return `<rect class="ds-hit" stroke-width="0" data-open-field="${esc(item.field)}" x="${r(left)}" y="${r(item.y - size * 1.05)}" width="${r(w)}" height="${r(size * 1.45)}" fill="transparent" pointer-events="all"><title>${esc("Double-click to add it")}</title></rect>`;
       }
-      if (item.kind === "picture" && sheet.kind === "cover") {
+      if (item.kind === "picture" && !item.mark && sheet.kind === "cover") {
         // The picture itself: a double-click picks another, a right-click offers Remove.
         return `<rect class="ds-hit" stroke-width="0" data-open-field="${COVER_PICTURE_FIELD}" x="${r(item.x)}" y="${r(item.y)}" width="${r(item.w)}" height="${r(item.h)}" fill="transparent" pointer-events="all"><title>Site picture: double-click to replace it</title></rect>`;
       }

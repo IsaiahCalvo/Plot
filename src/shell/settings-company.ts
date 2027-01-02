@@ -8,8 +8,10 @@ import {
   declineCompanyInvite,
   deleteCompany,
   companyFileSlug,
+  createCompany,
   emailCompanyInvite,
   formatBytesShort,
+  getCompanyDetails,
   getMyCompany,
   inviteEmailSummary,
   inviteToCompany,
@@ -22,6 +24,7 @@ import {
   removeFromCompany,
   renameCompany,
   roleLabel,
+  saveCompanyDetails,
   setCompanyRole,
   type ActivityKind,
   type Company,
@@ -31,16 +34,21 @@ import {
   type InviteMail,
   type MyCompanyInvite,
 } from "../suite/company.ts";
+import { DETAILS_MAX, keepCompanyDetails, keptCompanyDetails, type CompanyDetails, type CompanyDetailsDraft } from "../suite/company-details.ts";
 import { fileDay } from "../suite/file-day.ts";
 import { suiteState } from "../suite/suite-account.ts";
 import { SURVEY_ORIGIN } from "../suite/suite-config.ts";
+import { companyLogoAddress, LOGO_ACCEPT } from "./company-logo-file.ts";
 import { homeConfirm } from "./home-dialog.ts";
-import { button, esc, noteHtml, type SettingsNote } from "./settings-rows.ts";
+import { clearSettingsNote, drawSettings, failInSettings, sayInSettings } from "./settings-page.ts";
+import { button, empty, esc, failed, link, part, pick, row, waiting } from "./settings-rows.ts";
+import { settingLabel } from "../vendor/survey-feel/home/settingsSections.js";
 
 /**
- * Settings > Company (KAL-1001 E6): Survey's CompanyPanel.jsx, over the same company. It shows only to a person
- * who is in a company or has an invite to one. The buttons a role can't use are left out, and the database
- * checks the role again. Paying for seats and company sign-in are set up in Survey; one row here opens it.
+ * Settings > Company (KAL-1001 E6, KAL-1088): Survey's CompanyPanel.jsx, over the same company. Everyone signed in
+ * has the section: start a company, take an invite, see the people, leave. The buttons a role can't use are left
+ * out, and the database checks the role again. Paying for seats and company sign-in are set up in Survey; a row
+ * for each opens it.
  */
 
 type View = {
@@ -49,11 +57,18 @@ type View = {
   members: CompanyMember[];
   invites: CompanyInvite[];
   mine: MyCompanyInvite[];
-  /** Someone who just left, or declined, reads what happened before the section goes. */
-  stay: boolean;
-  note: SettingsNote | null;
+  /** A failed read is not "no company": the page never offers to start one over it. */
+  state: "reading" | "failed" | "read";
+  why: string;
   busy: boolean;
+  /** The name typed under Start a company. */
+  starting: string;
   renaming: string | null;
+  /** Its address, phone, website, license and logo: read by itself, so a server without them breaks one row only. */
+  details: CompanyDetails | null;
+  detailsState: "reading" | "failed" | "read";
+  /** What is typed in their form; null while it is shut. */
+  draft: CompanyDetailsDraft | null;
   emails: string;
   inviteRole: string;
   removing: string | null;
@@ -67,10 +82,14 @@ const fresh = (user: string | null): View => ({
   members: [],
   invites: [],
   mine: [],
-  stay: false,
-  note: null,
+  state: "reading",
+  why: "",
   busy: false,
+  starting: "",
   renaming: null,
+  details: keptCompanyDetails(user),
+  detailsState: "reading",
+  draft: null,
   emails: "",
   inviteRole: "member",
   removing: null,
@@ -79,23 +98,21 @@ const fresh = (user: string | null): View => ({
 });
 
 let view = fresh(null);
-let repaint: () => void = () => {};
-
-export function companyShown(): boolean {
-  return view.company !== null || view.mine.length > 0 || view.stay;
-}
+const repaint = (): void => drawSettings("company");
 
 /** For a test, and for a picture of each state. */
 export function setCompanyView(next: Partial<View>): void {
-  view = { ...fresh(view.user), ...next };
+  view = { ...fresh(view.user), state: "read", ...next };
 }
 
 const isAdmin = (): boolean => view.company?.my_role === "owner" || view.company?.my_role === "admin";
+/** The company whose sign-in this person can set up: its name for an owner or an admin, else empty. */
+export const ownCompany = (): string => (isAdmin() ? view.company?.name ?? "" : "");
 const isOwner = (): boolean => view.company?.my_role === "owner";
 const words = (error: unknown): string => (error instanceof Error && error.message) || "Could not load your company.";
 
-/** Read the company of the person signed in; false when it could not be read. Quiet: a failure shows only once the section is on screen. */
-export async function loadCompany(user: string | null, loud = false): Promise<boolean> {
+/** Read the company of the person signed in; false when it could not be read. `log` reads the activity too. */
+export async function loadCompany(user: string | null, log = false): Promise<boolean> {
   if (view.user !== user) view = fresh(user);
   if (!user) {
     repaint();
@@ -107,26 +124,58 @@ export async function loadCompany(user: string | null, loud = false): Promise<bo
       ? await Promise.all([listCompanyMembers(company.id), company.my_role === "member" ? [] : listCompanyInvites(company.id), []])
       : [[], [], await myCompanyInvites()];
     if (view.user !== user) return true;
-    view = { ...view, company, members, invites, mine };
+    view = { ...view, company, members, invites, mine, state: "read", why: "" };
+    if (company) void loadDetails();
+    else {
+      view = { ...view, details: null, detailsState: "read", draft: null };
+      keepCompanyDetails(user, null);
+    }
   } catch (error) {
-    if (view.user !== user || !loud) return false;
-    view.note = { kind: "error", words: words(error) };
+    if (view.user !== user) return false;
+    // What was read before still stands.
+    if (view.state !== "read") view = { ...view, state: "failed", why: words(error) };
+    else if (log) failInSettings(words(error));
+    repaint();
+    return false;
   }
   repaint();
-  if (loud && isAdmin()) await loadLog(false);
+  if (log && isAdmin()) await loadLog(false);
   return true;
 }
 
-/** The section came on screen: read it all again, with what was said before gone. */
-export function openCompany(): void {
-  view.note = null;
-  view.stay = companyShown() && !view.company && !view.mine.length;
-  void loadCompany(view.user, true);
+/** The company's lines, which new jobs start with: a copy stays on this device for one made with no internet. */
+async function loadDetails(): Promise<void> {
+  const { user, company } = view;
+  if (!user || !company) return;
+  let got: CompanyDetails | null = null;
+  try {
+    got = await getCompanyDetails();
+  } catch {
+    // Said in the row, with Try again. The copy on this device still stands.
+  }
+  if (view.user !== user || view.company?.id !== company.id) return;
+  view.detailsState = got ? "read" : "failed";
+  if (got) {
+    view.details = got;
+    keepCompanyDetails(user, got);
+  }
+  repaint();
 }
 
-export function leaveCompanySection(): void {
-  view = { ...view, stay: false, note: null, renaming: null, removing: null };
+/** The section came on screen: read it all again, with no half-finished form from before. */
+export function openCompany(user: string | null): void {
+  view = { ...view, renaming: null, removing: null, draft: null, ...(view.state === "failed" ? { state: "reading" as const } : {}) };
+  void loadCompany(user, true);
 }
+
+/** Company settings with no row just now: a person in a company can't start one, and only its people can leave it. */
+export function companyMissing(): string[] {
+  if (view.state !== "read") return [];
+  return view.company ? ["company-start", ...(isAdmin() ? [] : ["company-activity", "company-sign-in"])] : ["company-people", "company-leave", "company-activity", "company-details", "company-sign-in"];
+}
+
+/** What the search says beside People. */
+export const companyValue = (id: string): string => (id === "company-people" && view.company ? `${view.company.member_count} of ${view.company.seat_limit} seats` : "");
 
 async function loadLog(older: boolean): Promise<void> {
   const { company, log } = view;
@@ -143,7 +192,7 @@ async function loadLog(older: boolean): Promise<void> {
   } catch (error) {
     if (view.log !== log) return;
     log.failed = true;
-    view.note = { kind: "error", words: words(error) };
+    if (log.rows.length) failInSettings(words(error));
   }
   log.loading = false;
   repaint();
@@ -153,19 +202,19 @@ async function loadLog(older: boolean): Promise<void> {
 async function act(run: () => Promise<string | void>): Promise<void> {
   if (view.busy) return;
   view.busy = true;
-  view.note = null;
+  clearSettingsNote();
   repaint();
+  let said = "";
+  let wrong = "";
   try {
-    const said = await run();
-    if (said) view.note = { kind: "message", words: said };
-    view.stay = true;
+    said = (await run()) ?? "";
   } catch (error) {
-    view.note = { kind: "error", words: words(error) };
+    wrong = words(error);
   }
-  const { note } = view;
   await loadCompany(view.user);
   view.busy = false;
-  view.note = note;
+  if (wrong) failInSettings(wrong);
+  else if (said) sayInSettings(said);
   repaint();
   if (isAdmin()) await loadLog(false);
 }
@@ -178,18 +227,19 @@ async function sendInvites(): Promise<void> {
   if (!org || !list.length || view.busy) return;
   await act(async () => {
     const sent: { address: string; mail: InviteMail }[] = [];
-    const failed: string[] = [];
+    const refused: { email: string; why: string }[] = [];
     for (const email of list) {
       try {
         const invite = await inviteToCompany(org, email, view.inviteRole);
         sent.push({ address: email, mail: invite ? await emailCompanyInvite(invite, inviterName()) : "failed" });
       } catch (error) {
-        failed.push(words(error));
+        refused.push({ email, why: words(error) });
       }
     }
-    if (sent.length) view.emails = "";
+    // What did not go stays typed, and says which one it was.
+    view.emails = refused.map((one) => one.email).join(", ");
     const summary = inviteEmailSummary(sent);
-    if (failed.length) throw new Error([summary, ...failed].filter(Boolean).join(" "));
+    if (refused.length) throw new Error([summary, ...refused.map((one) => (list.length > 1 ? `${one.email}: ${one.why}` : one.why))].filter(Boolean).join(" "));
     return summary;
   });
 }
@@ -214,20 +264,15 @@ async function downloadLog(): Promise<void> {
     log.said = `Downloaded ${all.length} ${all.length === 1 ? "row" : "rows"}.`;
   } catch (error) {
     log.said = "";
-    view.note = { kind: "error", words: words(error) };
+    failInSettings(words(error));
   }
   repaint();
 }
 
 /* ---------- What it looks like ---------- */
 
-const CARET = '<svg class="pp-caret" viewBox="0 0 12 12" aria-hidden="true"><path d="m3 4.5 3 3 3-3"/></svg>';
-
-function pick(id: string, label: string, options: readonly (readonly [string, string])[], value: string, extra = ""): string {
-  return `<span class="pp-select company-pick"${extra}><select data-company-pick="${esc(id)}" aria-label="${esc(label)}"${view.busy ? " disabled" : ""}>${options.map(([key, name]) => `<option value="${esc(key)}"${key === value ? " selected" : ""}>${esc(name)}</option>`).join("")}</select>${CARET}</span>`;
-}
-
-const small = (name: string, act: string, kind = "", off = view.busy, doing = ""): string => button(name, `data-company-act="${esc(act)}"${off ? " disabled" : ""}`, kind, doing);
+const choose = (id: string, label: string, options: readonly (readonly [string, string])[], value: string, width = 0): string => pick(`data-company-pick="${esc(id)}"`, label, options, value, { off: view.busy, width });
+const small = (name: string, act: string, more: { kind?: "accent" | "danger"; off?: boolean; doing?: string; label?: string } = {}): string => button(name, `data-company-act="${esc(act)}"`, { ...more, off: more.off ?? view.busy });
 
 function day(iso: string): string {
   return new Date(iso).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" });
@@ -238,110 +283,183 @@ function when(iso: string): string {
   return Number.isNaN(date.getTime()) ? "" : date.toLocaleString(undefined, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
 }
 
-function section(title: string, body: string, about = "", more = ""): string {
-  return `<section class="settings-group${more}">${title ? `<h3 class="settings-group-title">${esc(title)}</h3>` : ""}${about ? `<p class="settings-row-hint">${esc(about)}</p>` : ""}${body}</section>`;
-}
-
-function stat(label: string, value: string, meter?: readonly [number, number]): string {
-  const share = meter && meter[1] > 0 ? Math.min(100, (meter[0] / meter[1]) * 100) : 0;
-  const bar = meter ? `<div class="company-meter" role="meter" aria-label="${esc(label)}" aria-valuemin="0" aria-valuemax="${meter[1]}" aria-valuenow="${meter[0]}"><div style="width:${Math.max(share, meter[0] > 0 ? 1 : 0)}%"></div></div>` : "";
-  return `<div class="company-stat"><div class="company-stat-label">${esc(label)}</div><div class="company-stat-value">${esc(value)}</div>${bar}</div>`;
-}
-
 const ROLES = [["member", "Member"], ["admin", "Admin"], ["owner", "Owner"]] as const;
+const YOU_ARE: Readonly<Record<string, string>> = { owner: "You are an owner.", admin: "You are an admin.", member: "You are a member." };
+const face = (letter: string): string => `<span class="company-avatar">${esc(letter)}</span>`;
+
+function meter(label: string, used: number, limit: number): string {
+  const share = limit > 0 ? Math.min(100, (used / limit) * 100) : 0;
+  return `<div class="kvset-meter" role="meter" aria-label="${esc(label)}" aria-valuemin="0" aria-valuemax="${limit}" aria-valuenow="${used}"><span style="width:${Math.max(share, used > 0 ? 1 : 0)}%"></span></div>`;
+}
+
+/** A form with one box and its button. */
+function nameForm(form: string, field: string, id: string, value: string, placeholder: string, foot: string, intro = ""): string {
+  return `<form class="kvset-form" data-company-form="${form}" novalidate>${intro ? `<p class="kvset-line">${esc(intro)}</p>` : ""}<label class="kvset-field">Company name<input class="kvset-input" id="${id}" type="text" data-kind="name" data-company-field="${field}" value="${esc(value)}" maxlength="120"${placeholder ? ` placeholder="${placeholder}"` : ""}${view.busy ? " disabled" : ""}></label><div class="kvset-buttons">${foot}</div></form>`;
+}
 
 function headHtml(company: Company): string {
   const paid = company.billing_status === "active" || company.billing_status === "trialing";
+  const late = company.billing_status === "past_due";
+  const name = view.renaming !== null
+    ? nameForm("rename", "renaming", "company-rename", view.renaming, "", button("Save", "data-company-submit", { kind: "accent", submit: true, off: view.busy || !view.renaming.trim() }) + small("Cancel", "rename-cancel"))
+    : row({ name: company.name, line: YOU_ARE[company.my_role] ?? "You are a member.", control: isAdmin() ? small("Rename", "rename", { label: "Rename the company" }) : "" });
+  const storage = `<div class="kvset-row"><div class="kvset-words"><div class="kvset-name">Shared storage</div>${meter("Shared storage", company.storage_used_bytes, company.storage_limit_bytes)}</div><div class="kvset-control"><span class="kvset-state">${esc(`${formatBytesShort(company.storage_used_bytes)} of ${formatBytesShort(company.storage_limit_bytes)}`)}</span></div></div>`;
+  const unpaid = paid || late ? null : isOwner() ? "Everyone in a seat gets Survey Enterprise. Until then, people keep their own plan." : "Until an owner pays for the company plan, everyone keeps their own plan.";
+  const plan = row({ name: "Company plan", line: unpaid, state: paid ? "Enterprise" : late ? "Payment due" : "Not paid yet", ...(late ? { tone: "bad" as const } : {}) });
+  const inSurvey = (what: string): string => link("Open in Survey", `${SURVEY_ORIGIN}/?settings=company`, { label: `Open ${what} in Survey` });
+  const seats = isOwner() ? row({ name: "Seats and card", line: "Only the owner who paid can open it.", control: inSurvey("seats and card") }) : "";
+  const signIn = isAdmin() ? row({ id: "company-sign-in", line: "Set up in Survey, for all three apps.", control: inSurvey("company sign-in") }) : "";
+  return part(name) + part(detailsHtml(company)) + part(storage + plan + seats + signIn);
+}
+
+const PICTURE = /^data:image\/(?:png|jpeg);base64,[A-Za-z0-9+/]+=*$/;
+const logoHtml = (logo: string): string => (PICTURE.test(logo) ? `<span class="company-logo"><img src="${logo}" alt=""></span>` : "");
+
+/** Logo and address, which a new job's title blocks and cover start with. */
+function detailsHtml(company: Company): string {
+  const { details, detailsState, draft } = view;
+  if (draft && isAdmin()) return detailsFormHtml(draft);
+  const known = details?.organizationId === company.id ? details : null;
+  if (!known) {
+    if (detailsState === "failed") return row({ id: "company-details", line: "Couldn’t load this.", bad: true, control: small("Try again", "details-again", { label: "Try again to load the logo and address" }) });
+    return row({ id: "company-details", lineHtml: '<span class="kvset-wait" role="status" aria-label="Loading…"></span>' });
+  }
+  const any = [known.logo, known.address, known.phone, known.website, known.license].some((one) => one.trim());
+  const first = known.address.split("\n").map((one) => one.trim()).find(Boolean) || known.phone.trim() || known.website.trim();
+  const line = any ? first || "On the title blocks and cover of new jobs." : isAdmin() ? "Goes on the title blocks and cover of new jobs." : "An owner or admin can add them.";
+  const change = isAdmin() ? small(any ? "Change" : "Add", "details", { label: any ? "Change the logo and address" : "Add a logo and address" }) : "";
+  return row({ id: "company-details", line, control: logoHtml(known.logo) + change });
+}
+
+const DETAILS_FIELDS = ["address", "phone", "website", "license", "logo"] as const;
+/** What the form holds that the company doesn't have yet. */
+function changedDetails(): Partial<CompanyDetailsDraft> {
+  const { details, draft } = view;
+  if (!draft || !details) return {};
+  return Object.fromEntries(DETAILS_FIELDS.map((one) => [one, one === "logo" ? draft[one] : draft[one].trim()] as const).filter(([one, value]) => value !== details[one]));
+}
+const canSaveDetails = (): boolean => !view.busy && Object.keys(changedDetails()).length > 0;
+
+function detailsFormHtml(draft: CompanyDetailsDraft): string {
   const off = view.busy ? " disabled" : "";
-  const head =
-    view.renaming !== null
-      ? `<form class="company-line" data-company-form="rename"><div class="settings-form-group company-grow"><label for="company-rename">Company name</label><input id="company-rename" data-kind="name" data-company-field="renaming" value="${esc(view.renaming)}" maxlength="120"${off}></div><button type="button" class="settings-btn is-form" data-company-act="rename-cancel"${off}>Cancel</button><button type="submit" class="settings-btn is-primary is-form" data-company-submit${view.busy || !view.renaming.trim() ? " disabled" : ""}>Save</button></form>`
-      : `<div class="company-head"><h3 class="settings-group-title">${esc(company.name)}</h3><span class="company-tag">${roleLabel(company.my_role)}</span>${isAdmin() ? `<button type="button" class="settings-text-link" data-company-act="rename">Rename</button>` : ""}</div>`;
-  const stats = `<div class="company-stats">${stat("Seats", `${company.seats_used} of ${company.seat_limit}`, [company.seats_used, company.seat_limit])}${stat("Shared storage", `${formatBytesShort(company.storage_used_bytes)} of ${formatBytesShort(company.storage_limit_bytes)}`, [company.storage_used_bytes, company.storage_limit_bytes])}${stat("Company plan", paid ? "Enterprise" : company.billing_status === "past_due" ? "Payment due" : "Not paid yet")}</div>`;
-  const plan = paid || company.billing_status === "past_due" ? "" : isOwner() ? "Everyone in a seat gets Enterprise. Until then, people keep their own plan." : "Until an owner pays for the company plan, everyone keeps the plan on their own account.";
-  const survey = isAdmin() ? `<div class="company-line is-middle"><span class="company-note company-grow">${isOwner() ? "Seats, billing and company sign-in are set up in Survey." : "Company sign-in is set up in Survey."}</span><a class="settings-btn" href="${SURVEY_ORIGIN}/?settings=company" target="_blank" rel="noopener noreferrer">Open in Survey</a></div>` : "";
-  return `<section class="settings-group">${head}${stats}${plan ? `<p class="company-note">${plan}</p>` : ""}${survey}</section>`;
+  const field = (which: "phone" | "website" | "license", label: string, kind: string, hint = "") => `<label class="kvset-field">${label}<input class="kvset-input" id="company-${which}" type="${kind}" data-company-detail="${which}" value="${esc(draft[which])}" maxlength="${DETAILS_MAX[which]}"${hint ? ` placeholder="${esc(hint)}"` : ""}${off}></label>`;
+  const logo = `<div class="kvset-field"><span>Logo</span><div class="kvset-buttons">${logoHtml(draft.logo)}${small(draft.logo ? "Choose another" : "Choose a picture", "logo", { label: draft.logo ? "Choose another logo" : "Choose a logo" })}${draft.logo ? small("Remove", "logo-remove", { kind: "danger", label: "Remove the logo" }) : ""}<input type="file" accept="${LOGO_ACCEPT}" data-company-logo-file aria-label="Logo" hidden></div></div>`;
+  return `<form class="kvset-form" data-setting="company-details" data-company-form="details" aria-label="Logo and address" novalidate>${logo}<label class="kvset-field">Address<textarea class="kvset-input" id="company-address" rows="2" data-company-detail="address" maxlength="${DETAILS_MAX.address}"${off}>\n${esc(draft.address)}</textarea></label><div class="kvset-fields">${field("phone", "Phone", "tel")}${field("website", "Website", "text", "acmebuilders.com")}</div>${field("license", "License line", "text", "NJ Fire Alarm License 34FA00012345")}<p class="kvset-line">New jobs start with these on their title blocks and cover. Jobs you have stay as they are.</p><div class="kvset-buttons">${button("Save", "data-company-submit", { kind: "accent", submit: true, off: !canSaveDetails() })}${small("Cancel", "details-cancel")}</div></form>`;
+}
+
+async function saveDetails(): Promise<void> {
+  const org = view.company?.id;
+  const { user, details } = view;
+  const changed = changedDetails();
+  if (!org || !user || !details || !canSaveDetails()) return;
+  await act(async () => {
+    await saveCompanyDetails(org, changed);
+    view.details = { ...details, ...changed };
+    view.draft = null;
+    keepCompanyDetails(user, view.details);
+    return "Saved. New jobs start with it.";
+  });
+}
+
+async function pickLogo(file: File): Promise<void> {
+  clearSettingsNote();
+  try {
+    const logo = await companyLogoAddress(file);
+    if (!view.draft) return;
+    view.draft = { ...view.draft, logo };
+  } catch (error) {
+    failInSettings(words(error));
+  }
+  repaint();
 }
 
 function memberHtml(member: CompanyMember): string {
-  const me = view.user;
   const name = member.full_name || member.email;
-  const self = member.user_id === me;
+  const self = member.user_id === view.user;
   const editable = isAdmin() && !self && (isOwner() || member.role !== "owner");
-  const roles = isOwner() ? ROLES : ROLES.slice(0, 2);
-  const role = editable ? pick(`role:${member.user_id}`, `Role for ${member.email}`, roles, member.role) : `<span class="company-role">${roleLabel(member.role)}</span>`;
-  const remove = editable && view.removing !== member.user_id ? small("Remove", `remove:${member.user_id}`) : "";
-  return `<li class="company-row"><span class="company-face" aria-hidden="true">${esc((name || "?").slice(0, 1).toUpperCase())}</span><div class="company-row-main"><div class="company-row-title">${esc(name)}${self ? '<span class="company-tag">You</span>' : ""}</div><div class="company-row-sub">${member.full_name ? `${esc(member.email)} · ` : ""}${member.last_sign_in_at ? `Last signed in ${day(member.last_sign_in_at)}` : "Never signed in"} · ${formatBytesShort(member.storage_bytes)}</div>${view.removing === member.user_id ? removeHtml(member) : ""}</div><div class="company-row-actions">${role}${remove}</div></li>`;
+  const role = editable ? choose(`role:${member.user_id}`, `Role for ${member.email}`, isOwner() ? ROLES : ROLES.slice(0, 2), member.role, 116) : "";
+  const remove = editable && view.removing !== member.user_id ? small("Remove", `remove:${member.user_id}`, { kind: "danger", label: `Remove ${member.email}` }) : "";
+  return row({
+    name: `${name}${self ? " (you)" : ""}`,
+    logo: face((name || "?").slice(0, 1).toUpperCase()),
+    line: `${member.full_name ? `${member.email} · ` : ""}${member.last_sign_in_at ? `Last signed in ${day(member.last_sign_in_at)}` : "Never signed in"} · ${formatBytesShort(member.storage_bytes)}`,
+    state: editable ? null : roleLabel(member.role),
+    two: Boolean(role && remove),
+    control: role + remove,
+  }) + (view.removing === member.user_id ? removeHtml(member) : "");
 }
 
 function removeHtml(member: CompanyMember): string {
-  const off = view.busy ? " disabled" : "";
   const admins = view.members.filter((one) => one.role !== "member" && one.user_id !== member.user_id);
-  const who = view.handoff && admins.length > 1 ? pick("handoff", "Who gets their projects", admins.map((one) => [one.user_id, one.full_name || one.email] as const), view.handoff, ' data-wide=""') : "";
-  return `<div class="company-remove"><p>Take ${esc(member.full_name || member.email)} out of ${esc(view.company?.name ?? "")}? They keep their own account and projects.</p><label class="company-check"><input type="checkbox" data-company-handoff${view.handoff ? " checked" : ""}${off}><span>Give an admin edit access to the projects they made while in the company</span></label>${who}<div class="company-row-actions">${small("Cancel", "remove-cancel")}${small("Remove", `remove-now:${member.user_id}`, "is-danger")}</div></div>`;
+  const who = view.handoff && admins.length > 1 ? choose("handoff", "Who gets their projects", admins.map((one) => [one.user_id, one.full_name || one.email] as const), view.handoff, 220) : "";
+  return `<div class="kvset-form"><p class="kvset-line">${esc(`Take ${member.full_name || member.email} out of ${view.company?.name ?? ""}? They keep their own account and projects.`)}</p><label class="company-check"><input type="checkbox" data-company-handoff${view.handoff ? " checked" : ""}${view.busy ? " disabled" : ""}>Give an admin edit access to the projects they made while in the company</label>${who}<div class="kvset-buttons">${small("Remove", `remove-now:${member.user_id}`, { kind: "danger" })}${small("Cancel", "remove-cancel")}</div></div>`;
 }
 
 function peopleHtml(company: Company): string {
   const { invites, members } = view;
   const left = Math.max(0, company.seat_limit - company.seats_used);
-  const about = `${company.member_count} ${company.member_count === 1 ? "person" : "people"}${invites.length ? `, ${invites.length} invited` : ""}. Seats left: ${left} of ${company.seat_limit}.`;
-  const off = view.busy || left === 0 ? " disabled" : "";
+  const off = view.busy || left === 0;
   const form = isAdmin()
-    ? `<form class="company-line" data-company-form="invite" novalidate><div class="settings-form-group company-grow"><label for="company-invite-emails">Invite by email</label><input id="company-invite-emails" data-kind="text" data-company-field="emails" value="${esc(view.emails)}" placeholder="name@company.com, another@company.com"${off}></div>${pick("invite-role", "Role for new people", ROLES.slice(0, 2), view.inviteRole)}<button type="submit" class="settings-btn is-primary is-form" data-company-submit${off || (parseEmails(view.emails).length ? "" : " disabled")}>Invite</button></form>${left === 0 ? '<p class="company-note">All seats are taken. Remove someone, or an owner adds seats in Survey.</p>' : ""}`
+    ? `<form class="kvset-form" data-company-form="invite" novalidate><label class="kvset-field">Invite by email<input class="kvset-input" id="company-invite-emails" type="text" data-kind="text" data-company-field="emails" value="${esc(view.emails)}" placeholder="name@company.com, another@company.com"${off ? " disabled" : ""}></label><div class="kvset-buttons">${choose("invite-role", "Role for new people", ROLES.slice(0, 2), view.inviteRole, 110)}${button("Invite", "data-company-submit", { kind: "accent", submit: true, off: off || !parseEmails(view.emails).length })}</div>${left === 0 ? '<p class="kvset-line">All seats are taken. Remove someone, or an owner adds seats in Survey.</p>' : ""}</form>`
     : "";
-  const waiting = invites
-    .map((one) => `<li class="company-row is-waiting"><span class="company-face" aria-hidden="true">@</span><div class="company-row-main"><div class="company-row-title">${esc(one.email)}<span class="company-tag">Invited</span></div><div class="company-row-sub">${roleLabel(one.role)} · sent ${day(one.created_at)} · ends ${day(one.expires_at)}</div></div>${isAdmin() ? `<div class="company-row-actions">${small("Email again", `mail:${one.id}`)}${small("Cancel invite", `cancel:${one.id}`)}</div>` : ""}</li>`)
-    .join("");
-  return section("People", `${form}<ul class="company-list" aria-label="People in the company">${members.map(memberHtml).join("")}${waiting}</ul>`, about);
+  const asked = invites.map((one) => row({
+    name: one.email,
+    logo: face("@"),
+    line: `Invited as ${roleLabel(one.role).toLowerCase()} · sent ${day(one.created_at)} · ends ${day(one.expires_at)}`,
+    two: isAdmin(),
+    control: isAdmin() ? small("Email again", `mail:${one.id}`, { label: `Email ${one.email} again` }) + small("Cancel", `cancel:${one.id}`, { kind: "danger", label: `Cancel the invite for ${one.email}` }) : "",
+  }));
+  const aside = `<span class="kvset-state">${esc(`${company.member_count} of ${company.seat_limit} seats${invites.length ? `, ${invites.length} invited` : ""}`)}</span>`;
+  return part(form + members.map(memberHtml).join("") + asked.join(""), { title: settingLabel("company-people", "plot"), setting: "company-people", aside });
 }
 
 function logHtml(): string {
   const { log, members } = view;
-  const chips = ACTIVITY_KINDS.map((one) => `<button type="button" class="company-chip" data-company-act="kind:${one.id}" aria-pressed="${log.kind === one.id}">${one.label}</button>`).join("");
+  const chips = ACTIVITY_KINDS.map((one) => `<button type="button" class="company-chip" data-company-act="kind:${one.id}" aria-pressed="${log.kind === one.id}">${esc(one.label)}</button>`).join("");
   const people = [["", "Everyone"] as const, ...members.map((one) => [one.user_id, one.full_name || one.email] as const)];
+  const head = `<div class="kvset-form"><p class="kvset-line">Who made, shared, moved, marked up or deleted what. Only owners and admins see it, and nobody can edit it.</p><div class="company-chips" role="group" aria-label="What to show">${chips}</div><div class="kvset-buttons">${choose("actor", "Person", people, log.actor, 180)}${small("Download CSV", "csv", { off: view.busy || !log.rows.length })}<span class="kvset-state" role="status">${esc(log.said)}</span></div></div>`;
   const list = log.rows.length
     ? `<ul class="company-log" aria-label="Activity">${log.rows.map((one) => `<li><span>${esc(activitySentence(one))}</span><time datetime="${esc(one.created_at)}">${esc(when(one.created_at))}</time></li>`).join("")}</ul>`
     : log.loading
-      ? '<p class="company-note">Loading…</p>'
+      ? waiting(3)
       : log.failed
-        ? `<div class="company-line is-middle"><span class="company-note">The activity log didn't load.</span>${small("Try again", "log-again")}</div>`
+        ? failed("The activity log didn't load.", 'data-company-act="log-again"')
         : log.kind !== "all" || log.actor
-          ? `<div class="company-line is-middle"><span class="company-note">Nothing matches what you picked.</span>${small("Show everything", "log-all")}</div>`
-          : '<p class="company-note">Nothing here yet.</p>';
-  const more = log.more ? `<div class="company-more">${small("Show older", "older", "", log.loading, log.loading ? "Loading…" : "")}</div>` : "";
-  return section(
-    "Activity log",
-    `<div class="company-filters"><div class="company-chips" role="group" aria-label="What to show">${chips}</div>${pick("actor", "Person", people, log.actor, ' data-wide=""')}${small("Download CSV", "csv", "", !log.rows.length)}<span class="company-note" role="status">${esc(log.said)}</span></div>${list}${more}`,
-    "Who made, shared, renamed, moved, marked up or deleted what, across every project your people own. Survey writes it on the server, so it can't be skipped or edited. Only owners and admins see it.",
-  );
+          ? row({ name: "Nothing matches what you picked.", control: small("Show all", "log-all") })
+          : empty("Nothing here yet.");
+  const more = log.more ? `<div class="kvset-form"><div class="kvset-buttons">${small("Show older", "older", { off: log.loading, doing: log.loading ? "Loading…" : "" })}</div></div>` : "";
+  return part(head + list + more, { title: settingLabel("company-activity", "plot"), setting: "company-activity" });
 }
 
 function endHtml(company: Company): string {
   const lastOwner = isOwner() && view.members.filter((one) => one.role === "owner").length <= 1;
   const paid = company.billing_status === "active" || company.billing_status === "trialing";
-  return section(
-    "Leave or delete",
-    `<div class="company-row-actions">${lastOwner ? "" : small("Leave company", "leave", "is-danger")}${isOwner() ? small("Delete company", "delete", "is-danger", view.busy || paid) : ""}</div>${isOwner() && paid ? '<p class="company-note company-held">Cancel the company plan in Survey before you delete the company.</p>' : ""}`,
-    "Projects and documents belong to the people who made them, so they stay when someone leaves or the company is deleted.",
-    " settings-danger-zone",
+  return part(
+    (lastOwner ? "" : row({ name: "Leave this company", line: "Your projects and documents stay yours.", control: small("Leave", "leave", { kind: "danger", label: "Leave company" }) }))
+    + (isOwner() ? row({ name: "Delete this company", line: paid ? "Cancel the company plan in Survey first." : "Everyone keeps their own account, projects and documents.", control: small("Delete", "delete", { kind: "danger", label: "Delete company", off: view.busy || paid }) }) : ""),
+    { danger: true, setting: "company-leave" },
   );
 }
 
-function invitesHtml(): string {
-  const rows = view.mine
-    .map((one) => `<li class="company-row"><div class="company-row-main"><div class="company-row-title">${esc(one.organization_name)}</div><div class="company-row-sub">${one.invited_by_email ? `${esc(one.invited_by_email)} invited you` : "You are invited"} as ${roleLabel(one.role).toLowerCase()}</div></div><div class="company-row-actions">${small("Decline", `decline:${one.id}`)}${small("Join", `join:${one.id}`, "is-primary")}</div></li>`)
-    .join("");
-  return section(
-    "Company",
-    rows ? `<ul class="company-list" aria-label="Company invites for you">${rows}</ul>` : "",
-    "A company workspace keeps all your people in one list, with roles, seats on one bill, one shared storage pool and a log of who did what. It is part of the Enterprise plan. You can be in one company at a time.",
-  );
+function noneHtml(): string {
+  const invites = view.mine.map((one) => row({
+    name: one.organization_name,
+    line: `${one.invited_by_email ? `${one.invited_by_email} invited you` : "You are invited"} as ${roleLabel(one.role).toLowerCase()}.`,
+    control: small("Decline", `decline:${one.id}`, { label: `Decline ${one.organization_name}` }) + small("Join", `join:${one.id}`, { kind: "accent", label: `Join ${one.organization_name}` }),
+  })).join("");
+  return (invites ? part(invites, { title: "You are invited" }) : "")
+    + part(
+      nameForm("start", "starting", "company-start", view.starting, "Acme Builders", button("Create", "data-company-submit", { kind: "accent", submit: true, off: view.busy || !view.starting.trim() }),
+        "One list of your people for Survey, Walkthru and Plot, with roles, shared storage and a log of who did what. To join a company instead, ask its admin to invite you by email."),
+      { title: "Start a company", setting: "company-start" },
+    );
 }
 
 export function companyHtml(): string {
   const { company } = view;
-  const body = company ? [headHtml(company), peopleHtml(company), isAdmin() ? logHtml() : "", endHtml(company)].join("") : invitesHtml();
-  return noteHtml(view.note) + body;
+  if (view.state === "reading") return part(waiting(3, "Loading your company…"));
+  if (view.state === "failed") return part(failed(view.why || "Could not load your company.", 'data-company-act="again"'));
+  return company ? [headHtml(company), peopleHtml(company), isAdmin() ? logHtml() : "", endHtml(company)].join("") : noneHtml();
 }
 
 /* ---------- What it does ---------- */
@@ -351,6 +469,12 @@ async function press(what: string): Promise<void> {
   const org = view.company;
   const member = view.members.find((one) => one.user_id === id);
   const invite = view.invites.find((one) => one.id === id);
+  if (verb === "again") {
+    view = { ...view, state: "reading" };
+    repaint();
+    await loadCompany(view.user, true);
+    return;
+  }
   if (verb === "join") return act(async () => {
     const name = view.mine.find((one) => one.id === id)?.organization_name ?? "";
     await acceptCompanyInvite(id);
@@ -366,6 +490,22 @@ async function press(what: string): Promise<void> {
     repaint();
     if (verb === "rename") document.querySelector<HTMLInputElement>("#company-rename")?.select();
     else document.querySelector<HTMLElement>('[data-company-act="rename"]')?.focus();
+  } else if (verb === "details" || verb === "details-cancel") {
+    const { details } = view;
+    view.draft = verb === "details" && details ? { address: details.address, phone: details.phone, website: details.website, license: details.license, logo: details.logo } : null;
+    clearSettingsNote();
+    repaint();
+    document.querySelector<HTMLElement>(view.draft ? '[data-company-act="logo"]' : '[data-company-act="details"]')?.focus();
+  } else if (verb === "details-again") {
+    view.detailsState = "reading";
+    repaint();
+    await loadDetails();
+  } else if (verb === "logo") {
+    document.querySelector<HTMLInputElement>("[data-company-logo-file]")?.click();
+  } else if (verb === "logo-remove" && view.draft) {
+    view.draft = { ...view.draft, logo: "" };
+    repaint();
+    document.querySelector<HTMLElement>('[data-company-act="logo"]')?.focus();
   } else if (verb === "remove" || verb === "remove-cancel") {
     const was = view.removing;
     view.removing = verb === "remove" ? id : null;
@@ -395,7 +535,7 @@ async function press(what: string): Promise<void> {
     await loadLog(false);
   } else if (verb === "log-all" || verb === "log-again") {
     view.log = { ...view.log, ...(verb === "log-all" ? { kind: "all" as const, actor: "" } : {}), rows: [], more: false, loading: true };
-    if (verb === "log-again") view.note = null;
+    if (verb === "log-again") clearSettingsNote();
     repaint();
     document.querySelector<HTMLElement>('[data-company-act^="kind:"][aria-pressed="true"]')?.focus();
     await loadLog(false);
@@ -438,9 +578,8 @@ async function picked(what: string, value: string): Promise<void> {
   }
 }
 
-/** Once: the presses, picks and typing inside the section. `paint` draws the section list and the pane again. */
-export function installCompany(paint: () => void): void {
-  repaint = paint;
+/** Once: the presses, picks and typing inside the section. */
+export function installCompany(): void {
   const inside = <T extends Element>(event: Event, selector: string): T | null => (event.target instanceof Element ? event.target.closest<T>(`[data-settings-pane="company"] ${selector}`) : null);
   document.addEventListener("click", (event) => {
     const from = inside<HTMLButtonElement>(event, "[data-company-act]");
@@ -449,24 +588,49 @@ export function installCompany(paint: () => void): void {
   document.addEventListener("change", (event) => {
     const from = inside<HTMLSelectElement>(event, "[data-company-pick]");
     if (from) void picked(from.dataset.companyPick ?? "", from.value);
+    const file = inside<HTMLInputElement>(event, "[data-company-logo-file]");
+    if (file) {
+      const picked = file.files?.[0];
+      // The same file can be picked again after a Remove.
+      file.value = "";
+      if (picked) void pickLogo(picked);
+      return;
+    }
     const box = inside<HTMLInputElement>(event, "[data-company-handoff]");
     if (!box) return;
     view.handoff = box.checked ? view.user : null;
     repaint();
   });
   document.addEventListener("input", (event) => {
+    const detail = inside<HTMLInputElement | HTMLTextAreaElement>(event, "[data-company-detail]");
+    if (detail && view.draft) {
+      view.draft = { ...view.draft, [detail.dataset.companyDetail as keyof CompanyDetailsDraft]: detail.value };
+      const save = detail.form?.querySelector<HTMLButtonElement>("[data-company-submit]");
+      if (save) save.disabled = !canSaveDetails();
+      return;
+    }
     const box = inside<HTMLInputElement>(event, "[data-company-field]");
     if (!box) return;
-    if (box.dataset.companyField === "renaming") view.renaming = box.value;
-    else view.emails = box.value;
+    const field = box.dataset.companyField as "renaming" | "starting" | "emails";
+    view[field] = box.value;
     const go = box.form?.querySelector<HTMLButtonElement>("[data-company-submit]");
-    if (go) go.disabled = view.busy || (box.dataset.companyField === "renaming" ? !box.value.trim() : !parseEmails(box.value).length);
+    if (go) go.disabled = view.busy || (field === "emails" ? !parseEmails(box.value).length : !box.value.trim());
   });
   document.addEventListener("submit", (event) => {
     const form = inside<HTMLFormElement>(event, "[data-company-form]");
     if (!form) return;
     event.preventDefault();
     if (form.dataset.companyForm === "invite") return void sendInvites();
+    if (form.dataset.companyForm === "details") return void saveDetails();
+    if (form.dataset.companyForm === "start") {
+      const starting = view.starting.trim();
+      if (!starting) return;
+      return void act(async () => {
+        await createCompany(starting);
+        view.starting = "";
+        return "Your company is ready. Invite your people below.";
+      });
+    }
     const org = view.company?.id;
     const name = view.renaming?.trim();
     if (!org || !name) return;

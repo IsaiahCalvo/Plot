@@ -9,6 +9,48 @@
  * mode, the plan in Viewport mode); what the gesture means never changes.
  */
 
+/**
+ * What a plain mouse wheel does (Settings > General > Mouse wheel, KAL-1088), for all three apps on this device. It is
+ * asked here, where a wheel's meaning is settled, so every mode follows the one choice. Only a wheel's own clicks
+ * change: two fingers on a trackpad still scroll, and a pinch or Ctrl + wheel still zooms.
+ */
+export const MOUSE_WHEEL_KEY = "kalvoe.wheel";
+/** Told on the window when the choice changes here; another tab hears it as a storage event. */
+export const MOUSE_WHEEL_EVENT = "kalvoe:wheel";
+export type MouseWheelDoes = "scroll" | "zoom";
+let wheelDoes: MouseWheelDoes | null = null;
+
+function savedWheel(): MouseWheelDoes {
+  try {
+    return localStorage.getItem(MOUSE_WHEEL_KEY) === "zoom" ? "zoom" : "scroll";
+  } catch {
+    return "scroll";
+  }
+}
+
+export function mouseWheelDoes(): MouseWheelDoes {
+  if (wheelDoes === null) {
+    wheelDoes = savedWheel();
+    if (typeof window !== "undefined" && typeof window.addEventListener === "function") {
+      window.addEventListener("storage", (event) => {
+        if (event.key === MOUSE_WHEEL_KEY || event.key === null) wheelDoes = savedWheel();
+      });
+    }
+  }
+  return wheelDoes;
+}
+
+export function setMouseWheelDoes(next: MouseWheelDoes): void {
+  mouseWheelDoes();
+  wheelDoes = next;
+  try {
+    localStorage.setItem(MOUSE_WHEEL_KEY, next);
+  } catch {
+    // A browser that saves nothing keeps the choice until Plot closes.
+  }
+  if (typeof window !== "undefined" && typeof window.dispatchEvent === "function") window.dispatchEvent(new Event(MOUSE_WHEEL_EVENT));
+}
+
 const WHEEL_LINE_PX = 16;
 const WHEEL_NOTCH_PX = 100;
 /**
@@ -76,15 +118,21 @@ export function wheelZoomFactor(deltaY: number, deltaMode: number, regime: Wheel
 /**
  * What one wheel event asks for. Ctrl or Cmd means zoom (a pinch arrives that
  * way); anything else is a pan in screen pixels on both axes, and Shift turns a
- * vertical mouse wheel sideways as a native scroller does.
+ * vertical mouse wheel sideways as a native scroller does. With the mouse wheel
+ * set to zoom, its click zooms, and Shift gives the up and down scroll back.
  */
-export function wheelIntent(event: WheelLike, viewHeightPx = 800, regime?: WheelRegime): WheelIntent {
+export function wheelIntent(event: WheelSource, viewHeightPx = 800, regime?: WheelRegime): WheelIntent {
   if (event.ctrlKey || event.metaKey) {
     const use = regime ?? wheelRegimeOf(event, viewHeightPx);
     return { kind: "zoom", factor: wheelZoomFactor(event.deltaY, event.deltaMode, use, viewHeightPx), regime: use };
   }
   let dxPx = normalizeWheelDelta(event.deltaX, event.deltaMode, viewHeightPx);
   let dyPx = normalizeWheelDelta(event.deltaY, event.deltaMode, viewHeightPx);
+  if (mouseWheelDoes() === "zoom") {
+    if (oneMouse(event)) return { kind: "zoom", factor: wheelZoomFactor(event.deltaY, event.deltaMode, "notch", viewHeightPx), regime: "notch" };
+    // A Mac has already turned a Shift + wheel sideways by the time it gets here.
+    if (scrollsByShift(event)) return { kind: "pan", dxPx: 0, dyPx: dyPx || dxPx };
+  }
   if (event.shiftKey && dxPx === 0) {
     dxPx = dyPx;
     dyPx = 0;
@@ -143,7 +191,7 @@ export function createWheelRegimeLock(
 }
 
 /** What a wheel event carries beyond `WheelLike` for telling a mouse wheel from a trackpad. */
-export type WheelSource = WheelLike & { readonly wheelDeltaY?: number };
+export type WheelSource = WheelLike & { readonly wheelDeltaX?: number; readonly wheelDeltaY?: number };
 
 /**
  * A mouse wheel's click, not a trackpad or Magic Mouse scroll. Inside a
@@ -155,11 +203,21 @@ export type WheelSource = WheelLike & { readonly wheelDeltaY?: number };
  */
 export function isMouseWheelClick(event: WheelSource): boolean {
   if (event.ctrlKey || event.metaKey || event.shiftKey || event.deltaY === 0 || event.deltaX !== 0) return false;
-  if (event.deltaMode === 1) return true;
-  if (event.deltaMode !== 0) return false;
-  const legacy = event.wheelDeltaY;
+  return isClick(event.deltaY, event.deltaMode, event.wheelDeltaY);
+}
+
+function isClick(delta: number, deltaMode: number, legacy: number | undefined): boolean {
+  if (delta === 0) return false;
+  if (deltaMode === 1) return true;
+  if (deltaMode !== 0) return false;
   if (typeof legacy !== "number" || legacy === 0 || legacy % 120 !== 0) return false;
-  return Math.abs(legacy + 3 * event.deltaY) > 1e-6;
+  return Math.abs(legacy + 3 * delta) > 1e-6;
+}
+
+/** Shift held with a mouse wheel's click, which scrolls up and down while the plain wheel zooms. */
+export function scrollsByShift(event: WheelSource): boolean {
+  if (mouseWheelDoes() !== "zoom" || !event.shiftKey || event.ctrlKey || event.metaKey || (event.deltaX !== 0 && event.deltaY !== 0)) return false;
+  return isClick(event.deltaY, event.deltaMode, event.wheelDeltaY) || isClick(event.deltaX, event.deltaMode, event.wheelDeltaX);
 }
 
 /**
@@ -177,3 +235,6 @@ export function createMouseWheelLock(now: () => number = () => performance.now()
     return mouse;
   };
 }
+
+/** One hand, one wheel: every mode reads the same stream. */
+const oneMouse = createMouseWheelLock();

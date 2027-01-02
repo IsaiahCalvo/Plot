@@ -45,6 +45,7 @@ export function withCompany(doc: PlotDocument, company: CompanyChrome): PlotDocu
   };
   return {
     ...doc,
+    ...(company.logo ? { front: { ...frontOf(doc), companyLogo: company.logo } } : {}),
     sections: doc.sections.map((section) => ({
       ...section,
       sheets: section.sheets.map((sheet) => ({ ...sheet, titleBlock: { ...sheet.titleBlock, ...lines } })),

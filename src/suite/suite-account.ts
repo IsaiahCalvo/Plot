@@ -6,6 +6,7 @@
  * session is kept in this browser, so Plot stays signed in offline and across
  * restarts. Signing out leaves every job file on the computer as it is.
  */
+import { keepOnlyCompanyDetailsOf } from "./company-details.ts";
 import { keepOnlyFileListsOf } from "./file-lists.ts";
 import { forgetPictures } from "../sheet/set-picture-store.ts";
 import { signInCredentials } from "./turnstile.ts";
@@ -27,18 +28,19 @@ import { provenFactors, SECOND_STEP_REFUSED_MESSAGE, sessionNeedsSecondStep } fr
 import { authWords, companyDomainFrom, companySignInWords, isHumanCheck, isNoAnswer, isUnconfirmed, noAnswerWords, noteCompanyAttempt, PASSKEY_FAILED, secondStepWords, termsAccepted, type AuthAct } from "./auth-flow.ts";
 import { microsoftGraphScopes } from "./microsoft-scopes.ts";
 import { profileNameMetadata, profileNameParts, profileNameProblem } from "./profile-name.ts";
-import { currentPasswordProblem, onlyNameSavedWords, savedWords } from "./password-change.ts";
+import { currentPasswordProblem, savedWords } from "./password-change.ts";
 import { requestAccountDeletion } from "./account-deletion.ts";
 import { downloadMyData, saveZipFile, type ExportProgress } from "./account-export.ts";
 import { deviceJobsReader } from "./device-jobs.ts";
 import { leavingInit } from "./undo-window.ts";
+import type { SignInServer } from "../vendor/survey-feel/home/settingsSecurity.js";
 
 export type SuiteState = {
   /** False until the saved session has been read. */
   readonly ready: boolean;
   readonly userId: string | null;
   readonly email: string | null;
-  /** The account's name parts (Settings > General > Profile); empty when not set. */
+  /** The account's name parts (Settings > Account); empty when not set. */
   readonly firstName?: string;
   readonly lastName?: string;
   /** "First Last", for the account chip; null when the account has no name. */
@@ -251,6 +253,7 @@ function showAccount(user: { id: string; email?: string; user_metadata?: Record<
     accountRevision++;
     // Signed out, or another account: the file lists kept on this device go (KAL-1082).
     keepOnlyFileListsOf(id);
+    keepOnlyCompanyDetailsOf(id);
     set({ ready: true, userId: id, email, projects: keptProjects(id), jobs: [], online: false, problem: "", listRead: false, tier: null, walkthruPlan: false, ...named });
   } else if (!state.ready || email !== state.email || named.firstName !== (state.firstName ?? "") || named.lastName !== (state.lastName ?? "") || named.twoStep !== Boolean(state.twoStep)) {
     set({ ready: true, email, ...named });
@@ -323,11 +326,43 @@ async function mailProfileChange(changedFields: readonly string[]): Promise<bool
 }
 
 /**
- * Save a new password, and the name with it when that changed too, as Survey's Edit profile does. The current
- * password is asked of the server first: being signed in alone must not let someone at an open computer change
+ * Save a new password, as Survey's Sign-in and security does. The current password is asked of the server first: being signed in alone must not let someone at an open computer change
  * it. The database then takes a new one only from a session that asked (begin_auth_change).
  */
-export async function savePasswordAndName(input: { current: string; next: string; name: { first: string; last: string } | null; captchaToken?: string }): Promise<{ problem: string } | { message: string }> {
+/** Which emails are off, asked of the sign-in server now: this device's own copy can be older than a change made in Survey. */
+export async function readEmailOff(): Promise<readonly string[]> {
+  const { data, error } = await suite().auth.getUser();
+  if (error || !data.user) throw error ?? new Error("Your sign-in has ended.");
+  showAccount(data.user);
+  const off: unknown = data.user.user_metadata?.email_off;
+  // A kind Plot has no switch for stays in the list, so saving one never turns another back on.
+  return Array.isArray(off) ? off.filter((kind): kind is string => typeof kind === "string") : [];
+}
+
+/** Keeps which emails are off on the account, for all three apps (Survey's email_off). */
+export async function saveEmailOff(off: readonly string[]): Promise<void> {
+  const { data, error } = await suite().auth.updateUser({ data: { email_off: [...off] } });
+  if (error) throw error;
+  if (data.user) showAccount(data.user);
+}
+
+export type AccountPlan = { readonly tier: string; /** Pays for the whole Suite. */ readonly suite: boolean; /** On Free here, and paying for Walkthru. */ readonly walkthru: boolean };
+
+/** The account's plan, asked now. Throws when the server can't say. */
+export async function readPlan(): Promise<AccountPlan> {
+  const yes = async (name: string, args: Record<string, unknown> = {}): Promise<boolean> => {
+    const { data, error } = await suite().rpc(name, args);
+    return !error && data === true;
+  };
+  const user = state.userId;
+  const [tier, whole] = await Promise.all([suite().rpc("my_effective_tier"), yes("holds_suite_plan").catch(() => false)]);
+  if (tier.error || typeof tier.data !== "string") throw new Error(tier.error?.message || "No answer.");
+  const walkthru = tier.data === "free" && user ? await yes("has_walkthru_paid_plan", { p_user_id: user }).catch(() => false) : false;
+  if (user === state.userId) set({ tier: tier.data, walkthruPlan: walkthru });
+  return { tier: tier.data, suite: whole, walkthru };
+}
+
+export async function savePassword(input: { current: string; next: string; captchaToken?: string }): Promise<{ problem: string } | { message: string }> {
   const { email } = state;
   if (!email) return { problem: "Sign in again, then change your password." };
   if (globalThis.navigator?.onLine === false) return { problem: noAnswerWords("change your password") };
@@ -339,24 +374,19 @@ export async function savePasswordAndName(input: { current: string; next: string
   } catch (error) {
     return { problem: currentPasswordProblem(error) };
   }
-  const changed: string[] = [];
-  if (input.name) {
-    try {
-      const { data, error } = await suite().auth.updateUser({ data: profileNameMetadata(input.name.first, input.name.last) });
-      if (error) return { problem: saveNameWords(error.message) };
-      if (data.user) showAccount(data.user);
-      changed.push("name");
-    } catch (error) {
-      return { problem: saveNameWords(error instanceof Error ? error.message : String(error)) };
-    }
-  }
   const problem = await authCall("change your password", async () => {
     const asked = await suite().rpc("begin_auth_change", { p_action: "password" });
     return asked.error ? asked : suite().auth.updateUser({ password: input.next, current_password: input.current });
   });
-  if (problem) return { problem: changed.length ? onlyNameSavedWords(problem) : problem };
-  changed.push("password");
-  return { message: savedWords(changed, await mailProfileChange(changed)) };
+  if (problem) return { problem };
+  return { message: savedWords(["password"], await mailProfileChange(["password"])) };
+}
+
+/** What Settings > Sign-in and security asks the sign-in server with (KAL-1088). Throws once the sign-in has ended. */
+export async function signInServer(): Promise<SignInServer> {
+  const session = await suiteSession();
+  if (!session) throw new Error("Your sign-in has ended.");
+  return { url: suiteUrl(), publicKey: env("VITE_SUITE_SUPABASE_KEY") ?? SURVEY_KEY, token: session.access_token, fetchImpl: serverWatch.wrap(fetchInTime) };
 }
 
 /** True when another tab or app signed someone else in, or out, and nobody told this tab. */

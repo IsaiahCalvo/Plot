@@ -1,6 +1,6 @@
 import { unpackedObjectText } from "./pdf-pack.ts";
 import { zlibSync } from "fflate";
-import { PDFDocument, PDFHexString, PDFName, type PDFPage } from "pdf-lib";
+import { PDFDocument, PDFHexString, PDFName, type PDFPage, type PDFRef } from "pdf-lib";
 import { haloWidthPt } from "./halo.ts";
 import { jpegTurn, uprightPoint } from "./image-size.ts";
 import { decodePngRgb } from "./png-read.ts";
@@ -832,6 +832,8 @@ export async function writeArchDPdf(pages: readonly PdfPageContent[], meta: Issu
     fonts.set(PDFName.of(name), name === "H1" || name === "H2" ? refs.halo : refs.ink);
   }
   const operators = await writeUnicodeText(doc, fonts, pages.map((page) => page.operators), needsUnicodeFont, pdfEscape);
+  /** The same picture on many Pages (a firm's logo) is stored once: the very same bytes, drawn the same way. */
+  const written = new Map<Uint8Array, { readonly key: string; readonly ref: PDFRef }>();
   const marked: { page: PDFPage; layers?: readonly string[] }[] = [];
   for (const [index, content] of pages.entries()) {
     const page = doc.addPage([ARCH_D_WIDTH_PT, ARCH_D_HEIGHT_PT]);
@@ -841,6 +843,12 @@ export async function writeArchDPdf(pages: readonly PdfPageContent[], meta: Issu
       const xobjects = context.obj({});
       for (const image of content.images) {
         const size = { Type: "XObject", Subtype: "Image", Width: image.width, Height: image.height, BitsPerComponent: 8, ...(image.smooth ? { Interpolate: true } : {}) };
+        const key = [image.width, image.height, image.smooth, image.colorSpace, image.decode?.join(" "), image.filter].join("|");
+        const same = written.get(image.bytes);
+        if (same?.key === key) {
+          xobjects.set(PDFName.of(image.name), same.ref);
+          continue;
+        }
         const mask = image.alpha ? context.register(context.stream(image.alpha, { ...size, ColorSpace: "DeviceGray", Filter: "FlateDecode" })) : null;
         const dict = {
           ...size,
@@ -849,7 +857,9 @@ export async function writeArchDPdf(pages: readonly PdfPageContent[], meta: Issu
           Filter: image.filter,
           ...(mask ? { SMask: mask } : {}),
         };
-        xobjects.set(PDFName.of(image.name), context.register(context.stream(image.bytes, dict)));
+        const ref = context.register(context.stream(image.bytes, dict));
+        written.set(image.bytes, { key, ref });
+        xobjects.set(PDFName.of(image.name), ref);
       }
       resources.set(PDFName.of("XObject"), xobjects);
     }

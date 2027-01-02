@@ -3538,17 +3538,6 @@ label.dock-btn {
   #app .app > .top-bar + .desk-stack.is-landing {
     height: 100dvh;
   }
-
-  .is-landing .settings-win {
-    grid-template-columns: minmax(0, 1fr);
-    /* The section list keeps its own height; the pane takes the rest. */
-    grid-template-rows: auto minmax(0, 1fr);
-  }
-
-  .is-landing .settings-nav {
-    flex-direction: row;
-    border-bottom: var(--bd-hairline);
-  }
 }
 
 /* --- the right rail: a strip of icons and the panel beside it --------------

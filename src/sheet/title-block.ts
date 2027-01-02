@@ -1,3 +1,5 @@
+import { logoForFirm } from "../document/company-logo.ts";
+import type { TypicalImage } from "../document/typicals.ts";
 import { drawingTitleClipIn, drawingTitleIsCut, drawingTitleLineLimit, fittedFontCss, type FitField } from "../document/title-block-fit.ts";
 import type { PlotDocument, Sheet } from "../document/model.ts";
 import { revisionCellCss } from "../document/revision-cell-fit.ts";
@@ -145,7 +147,7 @@ export function titleStripHtml(input: { sheet: Sheet; document: PlotDocument }):
         </div>
       </div>
       <div class="tb-brand">
-        ${brandHead(tb.companyName, field("companyName"))}<span${field("companyAddress")}>${esc(tb.companyAddress)}</span><br><span${field("companyPhone")}>${esc(tb.companyPhone)}</span>${tb.companyPhone.trim() && tb.companySite.trim() ? " · " : ""}<span${field("companySite")}>${esc(tb.companySite)}</span></div>
+        ${brandHead(tb.companyName, field("companyName"), logoForFirm(frontOf(document).companyLogo, tb.companyName))}<span${field("companyAddress")}>${esc(tb.companyAddress)}</span><br><span${field("companyPhone")}>${esc(tb.companyPhone)}</span>${tb.companyPhone.trim() && tb.companySite.trim() ? " · " : ""}<span${field("companySite")}>${esc(tb.companySite)}</span></div>
         <div class="legal"${field("legalLine")}>${esc(tb.legalLine)}</div>
       </div>
       ${titleBlockLinesSvg()}
@@ -154,13 +156,15 @@ export function titleStripHtml(input: { sheet: Sheet; document: PlotDocument }):
 }
 
 /**
- * Eastern DataComm's logo with its name under it, or another firm's name where the logo goes
+ * The firm's logo with its name under it, or its name where the logo goes when it has none
  * (print-title-block-parts.ts layoutBrand prints the same), so a set for any contractor carries its own name.
  */
-function brandHead(name: string | undefined, attrs: string): string {
+function brandHead(name: string | undefined, attrs: string, logo: TypicalImage | undefined): string {
   const edc = isEdcCompany(name);
   const firm = edc ? name?.trim() || DEFAULT_COMPANY_NAME : (name ?? "").trim();
   if (edc) return `<img src="${esc(EDC_LOGO_SRC)}" alt="Eastern DataComm" />
+        <div class="contact"><span${attrs}>${esc(firm)}</span><br>`;
+  if (logo) return `<img class="is-firm" src="data:${logo.mimeType};base64,${logo.bytesBase64}" alt="" />
         <div class="contact"><span${attrs}>${esc(firm)}</span><br>`;
   return `<div class="firm"${attrs}>${esc(firm)}</div>
         <div class="contact">`;

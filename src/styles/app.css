@@ -46,6 +46,8 @@
 @import "./job-opening.css";
 @import "./empty-states.css";
 @import "./account.css";
+@import "../vendor/survey-feel/home/settingsWindow.css";
+@import "./settings.css";
 @import "./responsive.css";
 @import "./fold.css";
 @import "./states.css";

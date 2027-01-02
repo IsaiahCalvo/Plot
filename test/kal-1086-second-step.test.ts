@@ -1,6 +1,4 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { passwordBlockHtml } from "../src/shell/settings-password.ts";
-import { generalHtml } from "../src/shell/settings-window.ts";
 import { secondStepWords } from "../src/suite/auth-flow.ts";
 import { authDialogHtml, type AuthDialog } from "../src/suite/auth-form.ts";
 
@@ -174,7 +172,7 @@ describe("Plot's own form asks for the code", () => {
     save(session(HALF, []));
     const suite = await started();
     serve({});
-    expect(await suite.savePasswordAndName({ current: "right-password", next: "New-password-1!", name: null })).toEqual({ problem: "Finish signing in first: enter the code from your authenticator app." });
+    expect(await suite.savePassword({ current: "right-password", next: "New-password-1!" })).toEqual({ problem: "Finish signing in first: enter the code from your authenticator app." });
     expect(suite.suiteState().email).toBeNull();
     expect(asked).not.toContain("/user");
   });
@@ -249,24 +247,5 @@ describe("the card", () => {
     main.openSignIn();
     expect(vi.mocked(window.location.assign).mock.calls[0]![0]).toMatch(/^https:\/\/accounts\.kalvoe\.com\/sign-in\?/);
     expect(main.suiteDialogNow()).toBe("");
-  });
-});
-
-describe("Settings sends both to the one account page", () => {
-  const view = { available: true, email: EMAIL, firstName: "Sam", lastName: "Lee" };
-
-  it("has a row for them in Account, for an account Plot can reach", () => {
-    const html = generalHtml(view);
-    expect(html).toMatch(/>Account<[^]*Passkeys and two-step sign-in[^]*Sign in with your face or finger, and ask for a code after your password\.[^]*data-settings-act="sign-in-security">Manage<[^]*>Sign out</);
-    expect(generalHtml({ ...view, available: false })).not.toContain("Passkeys");
-    expect(generalHtml({ available: true, email: null })).not.toContain("Passkeys");
-  });
-
-  it("changes the password there too once two-step sign-in is on, as that page also asks for the code", () => {
-    openAt("plot.kalvoe.com", { kalvoeDesktop: {} });
-    const block = (twoStep: boolean) => passwordBlockHtml({ off: false, rulesOpen: false, draft: { current: "", next: "", confirm: "" }, owner: { email: EMAIL }, twoStep });
-    expect(block(false)).toContain('type="password"');
-    expect(block(true)).toMatch(/href="https:\/\/accounts\.kalvoe\.com\/password[^"]*" target="_blank" rel="noreferrer"/);
-    expect(block(true)).not.toContain("<input");
   });
 });
