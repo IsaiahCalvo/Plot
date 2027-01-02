@@ -11,6 +11,7 @@ import {
   createCompany,
   emailCompanyInvite,
   formatBytesShort,
+  getCompanyDetails,
   getMyCompany,
   inviteEmailSummary,
   inviteToCompany,
@@ -23,6 +24,7 @@ import {
   removeFromCompany,
   renameCompany,
   roleLabel,
+  saveCompanyDetails,
   setCompanyRole,
   type ActivityKind,
   type Company,
@@ -32,9 +34,11 @@ import {
   type InviteMail,
   type MyCompanyInvite,
 } from "../suite/company.ts";
+import { DETAILS_MAX, keepCompanyDetails, keptCompanyDetails, type CompanyDetails, type CompanyDetailsDraft } from "../suite/company-details.ts";
 import { fileDay } from "../suite/file-day.ts";
 import { suiteState } from "../suite/suite-account.ts";
 import { SURVEY_ORIGIN } from "../suite/suite-config.ts";
+import { companyLogoAddress, LOGO_ACCEPT } from "./company-logo-file.ts";
 import { homeConfirm } from "./home-dialog.ts";
 import { clearSettingsNote, drawSettings, failInSettings, sayInSettings } from "./settings-page.ts";
 import { button, empty, esc, failed, link, part, pick, row, waiting } from "./settings-rows.ts";
@@ -43,8 +47,8 @@ import { settingLabel } from "../vendor/survey-feel/home/settingsSections.js";
 /**
  * Settings > Company (KAL-1001 E6, KAL-1088): Survey's CompanyPanel.jsx, over the same company. Everyone signed in
  * has the section: start a company, take an invite, see the people, leave. The buttons a role can't use are left
- * out, and the database checks the role again. Paying for seats and company sign-in are set up in Survey; one row
- * here opens it.
+ * out, and the database checks the role again. Paying for seats and company sign-in are set up in Survey; a row
+ * for each opens it.
  */
 
 type View = {
@@ -60,6 +64,11 @@ type View = {
   /** The name typed under Start a company. */
   starting: string;
   renaming: string | null;
+  /** Its address, phone, website, license and logo: read by itself, so a server without them breaks one row only. */
+  details: CompanyDetails | null;
+  detailsState: "reading" | "failed" | "read";
+  /** What is typed in their form; null while it is shut. */
+  draft: CompanyDetailsDraft | null;
   emails: string;
   inviteRole: string;
   removing: string | null;
@@ -78,6 +87,9 @@ const fresh = (user: string | null): View => ({
   busy: false,
   starting: "",
   renaming: null,
+  details: keptCompanyDetails(user),
+  detailsState: "reading",
+  draft: null,
   emails: "",
   inviteRole: "member",
   removing: null,
@@ -94,6 +106,8 @@ export function setCompanyView(next: Partial<View>): void {
 }
 
 const isAdmin = (): boolean => view.company?.my_role === "owner" || view.company?.my_role === "admin";
+/** The company whose sign-in this person can set up: its name for an owner or an admin, else empty. */
+export const ownCompany = (): string => (isAdmin() ? view.company?.name ?? "" : "");
 const isOwner = (): boolean => view.company?.my_role === "owner";
 const words = (error: unknown): string => (error instanceof Error && error.message) || "Could not load your company.";
 
@@ -111,6 +125,11 @@ export async function loadCompany(user: string | null, log = false): Promise<boo
       : [[], [], await myCompanyInvites()];
     if (view.user !== user) return true;
     view = { ...view, company, members, invites, mine, state: "read", why: "" };
+    if (company) void loadDetails();
+    else {
+      view = { ...view, details: null, detailsState: "read", draft: null };
+      keepCompanyDetails(user, null);
+    }
   } catch (error) {
     if (view.user !== user) return false;
     // What was read before still stands.
@@ -124,16 +143,35 @@ export async function loadCompany(user: string | null, log = false): Promise<boo
   return true;
 }
 
+/** The company's lines, which new jobs start with: a copy stays on this device for one made with no internet. */
+async function loadDetails(): Promise<void> {
+  const { user, company } = view;
+  if (!user || !company) return;
+  let got: CompanyDetails | null = null;
+  try {
+    got = await getCompanyDetails();
+  } catch {
+    // Said in the row, with Try again. The copy on this device still stands.
+  }
+  if (view.user !== user || view.company?.id !== company.id) return;
+  view.detailsState = got ? "read" : "failed";
+  if (got) {
+    view.details = got;
+    keepCompanyDetails(user, got);
+  }
+  repaint();
+}
+
 /** The section came on screen: read it all again, with no half-finished form from before. */
 export function openCompany(user: string | null): void {
-  view = { ...view, renaming: null, removing: null, ...(view.state === "failed" ? { state: "reading" as const } : {}) };
+  view = { ...view, renaming: null, removing: null, draft: null, ...(view.state === "failed" ? { state: "reading" as const } : {}) };
   void loadCompany(user, true);
 }
 
 /** Company settings with no row just now: a person in a company can't start one, and only its people can leave it. */
 export function companyMissing(): string[] {
   if (view.state !== "read") return [];
-  return view.company ? ["company-start", ...(isAdmin() ? [] : ["company-activity"])] : ["company-people", "company-leave", "company-activity"];
+  return view.company ? ["company-start", ...(isAdmin() ? [] : ["company-activity", "company-sign-in"])] : ["company-people", "company-leave", "company-activity", "company-details", "company-sign-in"];
 }
 
 /** What the search says beside People. */
@@ -268,8 +306,71 @@ function headHtml(company: Company): string {
   const storage = `<div class="kvset-row"><div class="kvset-words"><div class="kvset-name">Shared storage</div>${meter("Shared storage", company.storage_used_bytes, company.storage_limit_bytes)}</div><div class="kvset-control"><span class="kvset-state">${esc(`${formatBytesShort(company.storage_used_bytes)} of ${formatBytesShort(company.storage_limit_bytes)}`)}</span></div></div>`;
   const unpaid = paid || late ? null : isOwner() ? "Everyone in a seat gets Survey Enterprise. Until then, people keep their own plan." : "Until an owner pays for the company plan, everyone keeps their own plan.";
   const plan = row({ name: "Company plan", line: unpaid, state: paid ? "Enterprise" : late ? "Payment due" : "Not paid yet", ...(late ? { tone: "bad" as const } : {}) });
-  const survey = isAdmin() ? row({ name: isOwner() ? "Seats, billing and company sign-in" : "Company sign-in", line: "In Survey’s settings, for all three apps.", control: link("Open in Survey", `${SURVEY_ORIGIN}/?settings=company`) }) : "";
-  return part(name + storage + plan + survey);
+  const inSurvey = (what: string): string => link("Open in Survey", `${SURVEY_ORIGIN}/?settings=company`, { label: `Open ${what} in Survey` });
+  const seats = isOwner() ? row({ name: "Seats and card", line: "Only the owner who paid can open it.", control: inSurvey("seats and card") }) : "";
+  const signIn = isAdmin() ? row({ id: "company-sign-in", line: "Set up in Survey, for all three apps.", control: inSurvey("company sign-in") }) : "";
+  return part(name) + part(detailsHtml(company)) + part(storage + plan + seats + signIn);
+}
+
+const PICTURE = /^data:image\/(?:png|jpeg);base64,[A-Za-z0-9+/]+=*$/;
+const logoHtml = (logo: string): string => (PICTURE.test(logo) ? `<span class="company-logo"><img src="${logo}" alt=""></span>` : "");
+
+/** Logo and address, which a new job's title blocks and cover start with. */
+function detailsHtml(company: Company): string {
+  const { details, detailsState, draft } = view;
+  if (draft && isAdmin()) return detailsFormHtml(draft);
+  const known = details?.organizationId === company.id ? details : null;
+  if (!known) {
+    if (detailsState === "failed") return row({ id: "company-details", line: "Couldn’t load this.", bad: true, control: small("Try again", "details-again", { label: "Try again to load the logo and address" }) });
+    return row({ id: "company-details", lineHtml: '<span class="kvset-wait" role="status" aria-label="Loading…"></span>' });
+  }
+  const any = [known.logo, known.address, known.phone, known.website, known.license].some((one) => one.trim());
+  const first = known.address.split("\n").map((one) => one.trim()).find(Boolean) || known.phone.trim() || known.website.trim();
+  const line = any ? first || "On the title blocks and cover of new jobs." : isAdmin() ? "Goes on the title blocks and cover of new jobs." : "An owner or admin can add them.";
+  const change = isAdmin() ? small(any ? "Change" : "Add", "details", { label: any ? "Change the logo and address" : "Add a logo and address" }) : "";
+  return row({ id: "company-details", line, control: logoHtml(known.logo) + change });
+}
+
+const DETAILS_FIELDS = ["address", "phone", "website", "license", "logo"] as const;
+/** What the form holds that the company doesn't have yet. */
+function changedDetails(): Partial<CompanyDetailsDraft> {
+  const { details, draft } = view;
+  if (!draft || !details) return {};
+  return Object.fromEntries(DETAILS_FIELDS.map((one) => [one, one === "logo" ? draft[one] : draft[one].trim()] as const).filter(([one, value]) => value !== details[one]));
+}
+const canSaveDetails = (): boolean => !view.busy && Object.keys(changedDetails()).length > 0;
+
+function detailsFormHtml(draft: CompanyDetailsDraft): string {
+  const off = view.busy ? " disabled" : "";
+  const field = (which: "phone" | "website" | "license", label: string, kind: string, hint = "") => `<label class="kvset-field">${label}<input class="kvset-input" id="company-${which}" type="${kind}" data-company-detail="${which}" value="${esc(draft[which])}" maxlength="${DETAILS_MAX[which]}"${hint ? ` placeholder="${esc(hint)}"` : ""}${off}></label>`;
+  const logo = `<div class="kvset-field"><span>Logo</span><div class="kvset-buttons">${logoHtml(draft.logo)}${small(draft.logo ? "Choose another" : "Choose a picture", "logo", { label: draft.logo ? "Choose another logo" : "Choose a logo" })}${draft.logo ? small("Remove", "logo-remove", { kind: "danger", label: "Remove the logo" }) : ""}<input type="file" accept="${LOGO_ACCEPT}" data-company-logo-file aria-label="Logo" hidden></div></div>`;
+  return `<form class="kvset-form" data-setting="company-details" data-company-form="details" aria-label="Logo and address" novalidate>${logo}<label class="kvset-field">Address<textarea class="kvset-input" id="company-address" rows="2" data-company-detail="address" maxlength="${DETAILS_MAX.address}"${off}>\n${esc(draft.address)}</textarea></label><div class="kvset-fields">${field("phone", "Phone", "tel")}${field("website", "Website", "text", "acmebuilders.com")}</div>${field("license", "License line", "text", "NJ Fire Alarm License 34FA00012345")}<p class="kvset-line">New jobs start with these on their title blocks and cover. Jobs you have stay as they are.</p><div class="kvset-buttons">${button("Save", "data-company-submit", { kind: "accent", submit: true, off: !canSaveDetails() })}${small("Cancel", "details-cancel")}</div></form>`;
+}
+
+async function saveDetails(): Promise<void> {
+  const org = view.company?.id;
+  const { user, details } = view;
+  const changed = changedDetails();
+  if (!org || !user || !details || !canSaveDetails()) return;
+  await act(async () => {
+    await saveCompanyDetails(org, changed);
+    view.details = { ...details, ...changed };
+    view.draft = null;
+    keepCompanyDetails(user, view.details);
+    return "Saved. New jobs start with it.";
+  });
+}
+
+async function pickLogo(file: File): Promise<void> {
+  clearSettingsNote();
+  try {
+    const logo = await companyLogoAddress(file);
+    if (!view.draft) return;
+    view.draft = { ...view.draft, logo };
+  } catch (error) {
+    failInSettings(words(error));
+  }
+  repaint();
 }
 
 function memberHtml(member: CompanyMember): string {
@@ -277,7 +378,7 @@ function memberHtml(member: CompanyMember): string {
   const self = member.user_id === view.user;
   const editable = isAdmin() && !self && (isOwner() || member.role !== "owner");
   const role = editable ? choose(`role:${member.user_id}`, `Role for ${member.email}`, isOwner() ? ROLES : ROLES.slice(0, 2), member.role, 116) : "";
-  const remove = editable && view.removing !== member.user_id ? small("Remove", `remove:${member.user_id}`, { label: `Remove ${member.email}` }) : "";
+  const remove = editable && view.removing !== member.user_id ? small("Remove", `remove:${member.user_id}`, { kind: "danger", label: `Remove ${member.email}` }) : "";
   return row({
     name: `${name}${self ? " (you)" : ""}`,
     logo: face((name || "?").slice(0, 1).toUpperCase()),
@@ -306,7 +407,7 @@ function peopleHtml(company: Company): string {
     logo: face("@"),
     line: `Invited as ${roleLabel(one.role).toLowerCase()} · sent ${day(one.created_at)} · ends ${day(one.expires_at)}`,
     two: isAdmin(),
-    control: isAdmin() ? small("Email again", `mail:${one.id}`, { label: `Email ${one.email} again` }) + small("Cancel", `cancel:${one.id}`, { label: `Cancel the invite for ${one.email}` }) : "",
+    control: isAdmin() ? small("Email again", `mail:${one.id}`, { label: `Email ${one.email} again` }) + small("Cancel", `cancel:${one.id}`, { kind: "danger", label: `Cancel the invite for ${one.email}` }) : "",
   }));
   const aside = `<span class="kvset-state">${esc(`${company.member_count} of ${company.seat_limit} seats${invites.length ? `, ${invites.length} invited` : ""}`)}</span>`;
   return part(form + members.map(memberHtml).join("") + asked.join(""), { title: settingLabel("company-people", "plot"), setting: "company-people", aside });
@@ -389,6 +490,22 @@ async function press(what: string): Promise<void> {
     repaint();
     if (verb === "rename") document.querySelector<HTMLInputElement>("#company-rename")?.select();
     else document.querySelector<HTMLElement>('[data-company-act="rename"]')?.focus();
+  } else if (verb === "details" || verb === "details-cancel") {
+    const { details } = view;
+    view.draft = verb === "details" && details ? { address: details.address, phone: details.phone, website: details.website, license: details.license, logo: details.logo } : null;
+    clearSettingsNote();
+    repaint();
+    document.querySelector<HTMLElement>(view.draft ? '[data-company-act="logo"]' : '[data-company-act="details"]')?.focus();
+  } else if (verb === "details-again") {
+    view.detailsState = "reading";
+    repaint();
+    await loadDetails();
+  } else if (verb === "logo") {
+    document.querySelector<HTMLInputElement>("[data-company-logo-file]")?.click();
+  } else if (verb === "logo-remove" && view.draft) {
+    view.draft = { ...view.draft, logo: "" };
+    repaint();
+    document.querySelector<HTMLElement>('[data-company-act="logo"]')?.focus();
   } else if (verb === "remove" || verb === "remove-cancel") {
     const was = view.removing;
     view.removing = verb === "remove" ? id : null;
@@ -471,12 +588,27 @@ export function installCompany(): void {
   document.addEventListener("change", (event) => {
     const from = inside<HTMLSelectElement>(event, "[data-company-pick]");
     if (from) void picked(from.dataset.companyPick ?? "", from.value);
+    const file = inside<HTMLInputElement>(event, "[data-company-logo-file]");
+    if (file) {
+      const picked = file.files?.[0];
+      // The same file can be picked again after a Remove.
+      file.value = "";
+      if (picked) void pickLogo(picked);
+      return;
+    }
     const box = inside<HTMLInputElement>(event, "[data-company-handoff]");
     if (!box) return;
     view.handoff = box.checked ? view.user : null;
     repaint();
   });
   document.addEventListener("input", (event) => {
+    const detail = inside<HTMLInputElement | HTMLTextAreaElement>(event, "[data-company-detail]");
+    if (detail && view.draft) {
+      view.draft = { ...view.draft, [detail.dataset.companyDetail as keyof CompanyDetailsDraft]: detail.value };
+      const save = detail.form?.querySelector<HTMLButtonElement>("[data-company-submit]");
+      if (save) save.disabled = !canSaveDetails();
+      return;
+    }
     const box = inside<HTMLInputElement>(event, "[data-company-field]");
     if (!box) return;
     const field = box.dataset.companyField as "renaming" | "starting" | "emails";
@@ -489,6 +621,7 @@ export function installCompany(): void {
     if (!form) return;
     event.preventDefault();
     if (form.dataset.companyForm === "invite") return void sendInvites();
+    if (form.dataset.companyForm === "details") return void saveDetails();
     if (form.dataset.companyForm === "start") {
       const starting = view.starting.trim();
       if (!starting) return;

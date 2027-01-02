@@ -358,6 +358,7 @@
       take --ink-off (the suite's text-off), whatever colour they had, and the
       control keeps its own fill. No hover, no press, and the cursor says no.
       A tick box greys its line and its fill (section 5). A coloured button drops to the grey fill.
+      Settings' own controls take the suite's file instead (settingsWindow.css).
    -------------------------------------------------------------------------- */
 :is(#app, body) :is(button, input, select, textarea):disabled,
 :is(#app, body) [aria-disabled="true"],
@@ -365,7 +366,7 @@
   cursor: not-allowed;
 }
 
-:is(#app, body) :is(button:disabled, [aria-disabled="true"], select:disabled, textarea:disabled, input:disabled:not([type="checkbox"], [type="radio"], [type="range"], [type="file"])):not(.paper *) {
+:is(#app, body) :is(button:disabled, [aria-disabled="true"], select:disabled, textarea:disabled, input:disabled:not([type="checkbox"], [type="radio"], [type="range"], [type="file"])):not(.paper *, .kvset *) {
   color: var(--ink-off) !important;
   opacity: 1;
 }
@@ -387,8 +388,8 @@
 }
 
 /* Survey's filled button, off: the panel's fill inside a line (KAL-810). */
-:is(#app, body) :is(.p-btn.is-primary, .p-btn.is-danger, .kvset-btn.is-accent, .home-dialog-btn.is-primary, .home-dialog-btn.is-danger, .dialog-actions button:not(.secondary, .p-btn), .calibrate-actions button:not(.secondary, .p-btn)):disabled,
-:is(#app, body) :is(.p-btn.is-primary, .p-btn.is-danger, .kvset-btn.is-accent, .home-dialog-btn.is-primary, .home-dialog-btn.is-danger, .dialog-actions button:not(.secondary, .p-btn), .calibrate-actions button:not(.secondary, .p-btn)):disabled:hover {
+:is(#app, body) :is(.p-btn.is-primary, .p-btn.is-danger, .home-dialog-btn.is-primary, .home-dialog-btn.is-danger, .dialog-actions button:not(.secondary, .p-btn), .calibrate-actions button:not(.secondary, .p-btn)):disabled,
+:is(#app, body) :is(.p-btn.is-primary, .p-btn.is-danger, .home-dialog-btn.is-primary, .home-dialog-btn.is-danger, .dialog-actions button:not(.secondary, .p-btn), .calibrate-actions button:not(.secondary, .p-btn)):disabled:hover {
   border-color: var(--hairline-mid);
   background-color: var(--panel);
 }

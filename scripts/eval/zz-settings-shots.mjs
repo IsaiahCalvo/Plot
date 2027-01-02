@@ -27,6 +27,8 @@ const ANSWERS = {
   ],
   holds_suite_plan: true,
 };
+const LOGO = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAZAAAACgCAYAAAAisjrVAAADkklEQVR42u3dga3bMBBEQZWjIgwXonrdF12CYcEm7vZmgG0gIvkSBMk/DgAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA6O31PNe/5lcXQDAEBUAw6szXARAOIQEQDTEBEA4hAWBKOIQEQDiEBEA4hARAPEQEQDiEBADxEBEA8RCR75yPa5lZvwmHkAiImfUPiAjMjIiLaCYg4iEiAmImIOIhIgJiZsUD4rEXERfRTEDEQ0QExExAxENEBMTMCgbEoy4iAmImIOIhIgJiJiDiISICYmYCYgJiZikB8XiLiICYCYh4iIiAmNkSDxEREDMTEBMQMwsJiEdaRATETEDEQ0QExMwExATEzIoGxKMsIgJiJiACIiACYmZ7AuIxFhEBMRMQAREQATGzPQHxCIuIgJgJiIAIiICY2Z6AeHxFREDMBERABERAzExATEDMrHBAPLoiIiBmAiIgJiBmticgHlsRERAzAREQK//z04EgHloBARAQExBAPExEAAExAQEExAQEQEAEBEA8TEQAATEBAQTEBAQQEBMQAAEREAABMQEBBMQEBBAQExBAQExAAAREQAAExOoExK+x+c2RgJhL5iyZs81nE3/+r0smIOZsIyACIiBmAiIgAiIgZgIiIAIiIGYCIiAC4pIJiAkIAiIgAmLONgIiIAJiJiACIiACYiYgAiIgAmImIAIiIC6ZgJizjYAIiICYs42ICEjZC+YhMwEREAFxwQTEnG8EREAExJxvBERABMRMQEREQBIvl4fMBERABMTlEhBzxhEQAREQc8YREAEREDMBEREBcbEAAREQAQGYEhHxABAQAREQQEAEREAAEREQ8QAEREAEBEBEhgTE6QUEREAEBBARAREPQEAEREAAZkZEPAAEREAEBBARAREPQEQERDwABERAAEQkMCBOJSAiAtI+HpN+quWv52VBRARk9J88hEBAQEAEREAEBDwWiQFxJgQERERAov7SXAgEBOIfDfFwFgQEPBxjAuIcCAiIiIDE/lsPIRAQiH9AxENABAQ8ItEB8e0FBEREQEb8FyVCICAQ/5iIh4AICHhUogLiWwsIUPxhEQ8BERDwuEQExDc2LwQ0eWSEA0BE2gbEKQBoGBLhABCSNgHxlQECQiIcAEJSNiC+IkBgTEQDQEhKBMTXARgSFMEA4FZQBAMAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAmOENlTFxfP7bJ8UAAAAASUVORK5CYII=";
+const DETAILS = { organization_id: "o1", name: COMPANY.name, address: "24 Main Street\nTrenton, NJ 08601", phone: "609-555-0142", website: "hillelectric.example", license: "NJ Fire Alarm License 34FA0001", logo: LOGO };
 const INVITES = [{ id: "i1", email: "dana@example.test", role: "member", created_at: ago(2), expires_at: ago(-12) }];
 const LOG = [["document.edited", "Level 2.pdf"], ["member.invited", "dana@example.test", { role: "member" }], ["project.created", "Hill School"], ["member.joined", "camila.rodriguez-fernandez@example.test"]]
   .map(([action, target_label, details = {}], at) => ({ id: 90 - at, actor_email: at % 2 ? ANN.email : "ben.okafor@example.test", action, target_label, details, created_at: ago(at) }));
@@ -55,7 +57,7 @@ const run = async (name, light, signedIn = true) => {
   const [width, height, finger] = SIZES[name];
   const w = await b.window({ width, height, light, ...(finger === true ? { tablet: true, screen: { width, height } } : finger ? { touch: true } : {}) });
   const { page } = w, tag = `${name}-${light ? "light" : "dark"}${signedIn ? "" : "-out"}`;
-  let company = true, fails = false;
+  let company = true, fails = false, details = light ? 404 : DETAILS;
   try {
     const server = await standIn(w.context);
     await w.context.route(/supabase\.co\/(auth\/v1\/(user|settings|passkeys)|rest\/v1\/(rpc\/|organization_)|functions\/v1\/sheet-sync)/, (route) => {
@@ -66,6 +68,7 @@ const run = async (name, light, signedIn = true) => {
       if (last === "sheet-sync") return say({ microsoft: { connected: false, email: null }, google: { connected: true, email: "ann.test@gmail.example" } });
       if (fails && /organization/.test(last)) return say({ message: "Failed" }, 500);
       if (last === "get_my_organization" && !company) return say(null);
+      if (last === "company_details") return details === 404 ? say({ code: "PGRST202", message: "Could not find the function public.company_details" }, 404) : say(details);
       if (last in ANSWERS) return say(ANSWERS[last]);
       if (last === "organization_invites") return say(INVITES);
       if (last === "organization_activity") return say(LOG);
@@ -126,6 +129,18 @@ const run = async (name, light, signedIn = true) => {
       await page.keyboard.press("Escape");
       await sleep(400);
     }
+    if (signedIn && full && !light) {
+      await open("company");
+      await settings.locator('[data-company-act="details"]').click();
+      await sleep(300);
+      console.log(`MEASURE|${tag}|company form|${JSON.stringify(await measure(page))}`);
+      await shot(page, `${tag}-10-company-form`);
+      await settings.locator('[data-company-act="details-cancel"]').click();
+      await sleep(200);
+      await open("general");
+      const wheel = settings.locator('[data-settings-choice="wheel"][data-value="zoom"]');
+      if (await wheel.count()) { await wheel.click(); await sleep(200); await shot(page, `${tag}-05-general-wheel`); await settings.locator('[data-settings-choice="wheel"][data-value="scroll"]').click(); }
+    }
     const find = settings.getByRole("combobox", { name: "Search settings" });
     if (phone && await settings.getByRole("button", { name: "Back to all settings" }).isVisible()) { await settings.getByRole("button", { name: "Back to all settings" }).click(); await sleep(450); }
     for (const words of ["link", "password", "emails are too much", "zebra"]) {
@@ -142,7 +157,7 @@ const run = async (name, light, signedIn = true) => {
     if (signedIn && full && !light) {
       // Every setting the search knows is there to land on.
       const lost = [];
-      for (const [words, id] of [["dark mode", "appearance"], ["hold to shape", "hold-to-shape"], ["minimap", "minimap"], ["claude", "agents"], ["excel", "sheets"], ["who did what", "company-activity"], ["delete account", "delete-account"], ["crash", "crash-reports"], ["saved tools", "saved-tools"], ["my plan", "plan-current"]]) {
+      for (const [words, id] of [["dark mode", "appearance"], ["hold to shape", "hold-to-shape"], ["minimap", "minimap"], ["claude", "agents"], ["excel", "sheets"], ["who did what", "company-activity"], ["delete account", "delete-account"], ["crash", "crash-reports"], ["my plan", "plan-current"], ["our logo", "company-details"], ["okta", "company-sign-in"], ["scroll wheel", "wheel"]]) {
         if (phone && await settings.getByRole("button", { name: "Back to all settings" }).isVisible()) { await settings.getByRole("button", { name: "Back to all settings" }).click(); await sleep(450); }
         await find.fill(words);
         await sleep(150);
@@ -170,6 +185,33 @@ const run = async (name, light, signedIn = true) => {
       await page.waitForSelector("html[data-booted]", { state: "attached" });
       await sleep(3500);
       await shot(page, `${tag}-10-company-failed`);
+    }
+    if (signedIn && name === "web" && !light) {
+      // A new job starts with the company's lines and logo, and the wheel does as it was told.
+      fails = false; company = true;
+      await page.goto(b.start);
+      await page.waitForSelector("html[data-booted]", { state: "attached" });
+      await sleep(3000);
+      await page.getByRole("button", { name: "New / Import" }).first().click();
+      await sleep(400);
+      await page.locator("[data-home-blank]").first().click();
+      await page.locator("#project-name").waitFor({ state: "visible" });
+      await page.locator("#project-name").fill("Elm Street School");
+      await page.locator("[role=dialog]").last().getByRole("button", { name: "Create" }).click();
+      await sleep(5000);
+      await shot(page, `${tag}-30-new-job`);
+      const brand = page.locator(".tb-brand").first();
+      console.log(`DID|${tag}|title block: ${(await brand.textContent()).replace(/\s+/g, " ").trim()} | logo ${await brand.locator("img.is-firm").count()}`);
+      const box = await page.locator(".tb-brand img").first().boundingBox(), place = await brand.boundingBox();
+      console.log(`DID|${tag}|logo ${JSON.stringify(box)} in ${JSON.stringify(place)}`);
+      const at = () => page.evaluate(() => { const r = document.querySelector(".paper").getBoundingClientRect(); return [Math.round(r.width), Math.round(r.top)]; });
+      const turn = async (keys) => { for (const key of keys) await page.keyboard.down(key); await page.mouse.move(640, 400); await page.mouse.wheel(0, 240); for (const key of keys) await page.keyboard.up(key); await sleep(700); return at(); };
+      const was = await at(), scrolled = await turn([]);
+      await page.evaluate(() => { localStorage.setItem("kalvoe.wheel", "zoom"); window.dispatchEvent(new StorageEvent("storage", { key: "kalvoe.wheel" })); });
+      const zoomed = await turn([]), shifted = await turn(["Shift"]);
+      console.log(`DID|${tag}|wheel [width, top]: start ${was}, scrolls ${scrolled}, zooms ${zoomed}, Shift ${shifted}`);
+      await brand.scrollIntoViewIfNeeded().catch(() => {});
+      await shot(page, `${tag}-31-new-job-after`);
     }
     console.log(`ERRORS|${tag}|${w.errors.slice(0, 5).join(" ; ")}`);
   } catch (error) {

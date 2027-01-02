@@ -1,7 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { setAccountSource } from "../src/shell/head-menus.ts";
+import { setCompanyView } from "../src/shell/settings-company.ts";
 import { connectedHtml, setConnectedView } from "../src/shell/settings-connected.ts";
-import { installNotify, notifyHtml, notifyValue, turnNotify } from "../src/shell/settings-notify.ts";
+import { forgetNotify, installNotify, notifyHtml, notifyValue, openNotify, turnNotify } from "../src/shell/settings-notify.ts";
 import { provideSettingsFrame, settingsNote } from "../src/shell/settings-page.ts";
 import { forgetPlan, installPlan, openPlan, planHtml, planWord } from "../src/shell/settings-plan.ts";
 import { cancelPassword, changeLogin, installSecurity, readSecurity, securityHtml, signOutOthers, startPassword } from "../src/shell/settings-security.ts";
@@ -116,6 +117,18 @@ describe("Sign-in and security", () => {
     expect(securityHtml()).toContain("We couldn’t check how you sign in. The buttons still work.");
     expect(securityHtml()).toContain('data-settings-act="security-again"');
     expect(securityHtml()).not.toContain("kvset-state");
+    for (const id of ["sign-in-google", "sign-in-microsoft"]) expect(rowOf(securityHtml(), id)).toContain("We couldn’t check this.");
+  });
+
+  it("points an owner or an admin to the company's sign-in, and nobody else", () => {
+    page();
+    const acme = { id: "o1", name: "Acme <b>", my_role: "admin", seat_limit: 5, seats_used: 1, member_count: 1, storage_used_bytes: 0, storage_limit_bytes: 5e10, billing_status: "active" } as const;
+    setCompanyView({ company: { ...acme } });
+    expect(securityHtml()).toMatch(/Company sign-in<[^]*For everyone at Acme &lt;b&gt;<[^]*data-settings-act="go-company-sign-in"/);
+    setCompanyView({ company: { ...acme, my_role: "member" } });
+    expect(securityHtml()).not.toContain("go-company-sign-in");
+    setCompanyView({});
+    expect(securityHtml()).toMatch(/<h3[^>]*>Other devices</);
   });
 
   it("adds a login at once, asks before it takes one away, and holds back the only way in", async () => {
@@ -156,8 +169,10 @@ describe("Sign-in and security", () => {
 describe("Notifications", () => {
   it("shows a press at once, saves the kinds that are off, and puts it back when the save fails", async () => {
     told.section = "notifications";
+    forgetNotify();
     const save = vi.fn(async (_off: readonly string[]) => {});
-    installNotify(save);
+    installNotify({ readEmailOff: async () => [], saveEmailOff: save });
+    await openNotify();
     expect(names(notifyHtml())).toEqual(["email-mentions", "email-assigned"]);
     expect(notifyValue("email-mentions")).toBe("On");
     let fail: (why: Error) => void = () => {};
@@ -170,6 +185,25 @@ describe("Notifications", () => {
     expect(settingsNote()).toMatchObject({ bad: true, words: expect.stringMatching(/^Could not save that setting/) });
     expect(turnNotify("minimap")).toBe(false);
     told.section = "security";
+  });
+
+  it("waits for the server's own list before a switch works, and saves over that list, other kinds kept", async () => {
+    forgetNotify();
+    const save = vi.fn(async (_off: readonly string[]) => {});
+    installNotify({ readEmailOff: async () => { throw new TypeError("Failed to fetch"); }, saveEmailOff: save });
+    expect(notifyHtml().match(/data-settings-switch="email-\w+" disabled/g)).toHaveLength(2);
+    expect(turnNotify("email-mentions")).toBe(true);
+    await openNotify();
+    expect(save).not.toHaveBeenCalled();
+    expect(notifyValue("email-mentions")).toBe("");
+    expect(notifyHtml()).toMatch(/We couldn’t check which emails you get\.[^]*data-settings-act="notify-again"/);
+    installNotify({ readEmailOff: async () => ["assigned", "digest"], saveEmailOff: save });
+    await openNotify();
+    expect(notifyHtml()).not.toContain("disabled");
+    expect(notifyValue("email-assigned")).toBe("Off");
+    turnNotify("email-mentions");
+    expect(save).toHaveBeenCalledWith(["assigned", "digest", "mentions"]);
+    expect(notifyHtml()).toContain("Invites, changes to your access, billing, and anything about your sign-in or security.");
   });
 });
 
@@ -236,7 +270,10 @@ describe("Sync and storage", () => {
     expect(syncHtml()).not.toContain("no Project");
     facts = { ...facts, jobs: [job(), job({ path: "b.plt", project: "", removable: false }), job({ path: "c.plt", project: "", removable: false })] };
     expect(syncHtml()).toContain("2 jobs in no Project are on this device only.");
-    expect(syncHtml()).toContain("2 KB · On this device only");
+    expect(syncHtml()).toContain('2 KB · <span class="settings-warn">On this device only</span>');
+    expect(syncHtml()).toMatch(/kvset-dot is-warn[^]*settings-warn">2 jobs on this device only</);
+    expect(syncHtml()).not.toContain("Up to date");
+    expect(syncState()).toBe("2 jobs on this device only");
   });
 
   it("says Saving while a save is on its way, Not saved with the reason and Sync now once one failed, and Offline", () => {

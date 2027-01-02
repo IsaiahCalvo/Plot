@@ -3,7 +3,7 @@ import { renderFileMenuHtml } from "../src/sheet/chrome-ui.ts";
 import { setToolSettings, toolSettings } from "../src/sheet/tool-settings-client.ts";
 import { parseToolSettings } from "../src/document/tool-settings.ts";
 import { setAccountSource, type AccountView } from "../src/shell/head-menus.ts";
-import { annotationsHtml, annotationValue, turnAnnotationSwitch } from "../src/shell/settings-annotations.ts";
+import { annotationsHtml, annotationValue, installAnnotations, turnAnnotationSwitch } from "../src/shell/settings-annotations.ts";
 import { setCompanyView } from "../src/shell/settings-company.ts";
 import { generalHtml, generalValue, pickGeneral } from "../src/shell/settings-general.ts";
 import { missingSettings, plotSettingsEntries, settingsPageHtml, settingsSections } from "../src/shell/settings-window.ts";
@@ -84,9 +84,9 @@ describe("everything the search finds has its row", () => {
     setAccountSource(() => ann);
     page();
     setCompanyView({});
-    expect(missingSettings()).toEqual(["company-people", "company-leave", "company-activity"]);
+    expect(missingSettings()).toEqual(["company-people", "company-leave", "company-activity", "company-details", "company-sign-in"]);
     page(false);
-    expect(missingSettings()).toEqual(["delete-account", "download-data", "company-people", "company-leave", "company-activity"]);
+    expect(missingSettings()).toEqual(["delete-account", "download-data", "company-people", "company-leave", "company-activity", "company-details", "company-sign-in"]);
     vi.stubGlobal("plotSuiteOff", true);
     expect(missingSettings()).toContain("usage-stats");
   });
@@ -118,7 +118,7 @@ describe("General", () => {
   it("holds the looks, the units, where Plot opens, the minimap, and the keys", () => {
     page();
     const html = generalHtml();
-    expect(names(html)).toEqual(["Appearance", "Units", "When the app opens", "Minimap", "Keyboard shortcuts"]);
+    expect(names(html)).toEqual(["Appearance", "Units", "When the app opens", "Mouse wheel", "Minimap", "Keyboard shortcuts"]);
     expect([...html.matchAll(/data-settings-choice="appearance" data-value="(\w+)"[^>]*>([^<]+)</g)].map((m) => [m[1], m[2]])).toEqual([["light", "Light"], ["dark", "Dark"], ["system", "Match system"]]);
     expect(html).toMatch(/role="radio" aria-checked="true"[^>]*data-settings-choice="units" data-value="imperial">Imperial</);
     expect(html).toMatch(/role="switch"[^>]*data-settings-switch="minimap"/);
@@ -148,11 +148,32 @@ describe("Annotations", () => {
     page();
     const html = annotationsHtml();
     expect(parts(html)).toEqual(["Drawing", "Pen and touch", "Tools"]);
-    expect(names(html)).toEqual(["Snapping", "Snap to the drawing", "Shift angle", "Hold to shape", "Saved tools"]);
-    expect(html).toContain("Shift+S does the same. Hold Alt to skip it once.");
+    expect(names(html)).toEqual(["Snap to other marks", "Snap to the drawing", "Shift angle", "Hold to shape", "Saved tools"]);
+    expect(html).toContain("Shift+S turns all snapping on and off too. Hold Alt to skip it once.");
     expect(html).toMatch(/role="switch" aria-checked="true"[^>]*data-settings-switch="snapping"/);
     expect(html).toMatch(/aria-checked="true"[^>]*aria-label="15 degrees" data-settings-choice="shift-angle" data-value="15">15°</);
     expect(html).toMatch(/data-settings-act="tool-sets" aria-label="Open Saved tools"/);
+  });
+
+  it("has no Saved tools on Home, and the search says where they are", () => {
+    page();
+    setAccountSource(() => ann);
+    installAnnotations(() => false);
+    expect(annotationsHtml()).not.toContain("saved-tools");
+    const found = searchSettings("tool chest", plotSettingsEntries());
+    expect(found.results.map((one) => one.id)).not.toContain("saved-tools");
+    expect(found.elsewhere.find((one) => one.id === "saved-tools")?.where).toBe("Saved tools on the tool bar of an open job.");
+    installAnnotations(() => true);
+  });
+
+  it("says that Snap to the drawing waits for snapping, which Shift+S turns off whole", () => {
+    page();
+    const before = toolSettings();
+    setToolSettings({ ...before, snapOff: true });
+    expect(annotationsHtml()).toMatch(/aria-checked="false"[^>]*data-settings-switch="snap-drawing" disabled/);
+    expect(annotationsHtml()).toContain("Works while Snap to other marks is on.");
+    expect(annotationValue("snap-drawing")).toBe("Off");
+    setToolSettings(before);
   });
 
   it("turns Hold to shape off, and keeps it off", () => {

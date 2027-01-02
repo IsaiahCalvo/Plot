@@ -3,6 +3,7 @@ import { bindTurnstile, siteKey, turnstileBroken, turnstileResponse } from "../s
 import { EMPTY_PASSWORD, HUMAN_CHECK_FOR_LINK, HUMAN_CHECK_TO_SAVE, passwordChangeProblem, passwordTyped, resetLinkSentWords, type PasswordDraft } from "../suite/password-change.ts";
 import type { PasswordOwner } from "../suite/auth-flow.ts";
 import { failureWords } from "../vendor/survey-feel/failureWords.js";
+import { settingLabel } from "../vendor/survey-feel/home/settingsSections.js";
 import { accountsUrl, usesAccountsPage } from "../vendor/survey-feel/kalvoeAccounts.js";
 import {
   readSignInSecurity, removeLoginWords, SECURITY_UNREAD, SIGN_OUT_ELSEWHERE, signInRows, signInSecurityRows, signOutEverywhereElse,
@@ -11,7 +12,8 @@ import {
 import { accountView, type AccountView } from "./head-menus.ts";
 import { homeConfirm } from "./home-dialog.ts";
 import { icon } from "./icons.ts";
-import { clearSettingsNote, drawSettings, failInSettings, sayInSettings, showSettingValue } from "./settings-page.ts";
+import { ownCompany } from "./settings-company.ts";
+import { clearSettingsNote, drawSettings, failInSettings, goToSettings, sayInSettings, showSettingValue } from "./settings-page.ts";
 import { fillPasswords, passwordFormHtml, passwordRulesLineHtml } from "./settings-password.ts";
 import { button, failed, link, part, row } from "./settings-rows.ts";
 
@@ -68,10 +70,19 @@ function control(one: SignInSecurityRow, known: SignInSecurity | null): string {
   return link(one.button, accountsUrl(one.page || "security"), { here });
 }
 
+const NOT_READ = "We couldn’t check this.";
+
+/** Signing in through the company is set for everyone in it, in Company: its owners and admins find the way there here too. */
+function companyRow(): string {
+  const company = ownCompany();
+  if (!company) return "";
+  return row({ name: settingLabel("company-sign-in", "plot"), line: `For everyone at ${company}`, control: button("Open", 'data-settings-act="go-company-sign-in"', { label: "Open Company sign-in" }) });
+}
+
 function loginHtml(one: SignInRow): string {
   const act = one.action === "add" ? "Add" : "Remove";
   const press = one.action ? button(act, `data-settings-act="login" data-login="${one.key}"`, { ...(one.action === "remove" ? { kind: "danger" as const } : {}), label: `${act} ${one.name} sign-in`, off: Boolean(loginBusy) || Boolean(one.why) }) : "";
-  return row({ id: one.key, logo: icon(one.icon, 20), line: one.why || one.line, control: press });
+  return row({ id: one.key, logo: icon(one.icon, 20), line: one.why || one.line || (unread && !now ? NOT_READ : null), control: press });
 }
 
 const logins = (known: SignInSecurity | null): SignInRow[] => (known?.company ? [] : signInRows({ identities: known?.identities ?? null }));
@@ -88,8 +99,8 @@ export function securityHtml(view: AccountView = accountView()): string {
   const ways = logins(known).map(loginHtml).join("");
   const out = button(SIGN_OUT_ELSEWHERE.button, 'data-settings-act="sign-out-others"', { doing: signingOut ? "Signing out…" : "", label: signingOut ? "" : "Sign out everywhere else" });
   return part((unread && !known ? failed(SECURITY_UNREAD, 'data-settings-act="security-again"') : "") + rows, { title: "Signing in" })
-    + (ways ? part(ways, { title: "Other ways to sign in" }) : "")
-    + part(row({ id: "sign-out-others", line: SIGN_OUT_ELSEWHERE.line, control: out }), { title: "Your devices" });
+    + (ways || companyRow() ? part(ways + companyRow(), { title: "Other ways to sign in" }) : "")
+    + part(row({ id: "sign-out-others", line: SIGN_OUT_ELSEWHERE.line, control: out }), { title: "Other devices" });
 }
 
 const pane = (): HTMLElement | null => (typeof document === "undefined" ? null : document.querySelector<HTMLElement>(PANE));
@@ -269,6 +280,7 @@ export const securityActs: Readonly<Record<string, (from: HTMLElement) => void>>
   "cancel-password": cancelPassword,
   "reset-link": () => void sendPasswordLink(),
   "security-again": () => void readSecurity(),
+  "go-company-sign-in": () => goToSettings("company", "company-sign-in"),
   "sign-out-others": () => void signOutOthers(),
   login: (from) => void changeLogin(from.dataset.login ?? ""),
 };

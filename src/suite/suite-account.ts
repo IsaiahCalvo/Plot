@@ -6,6 +6,7 @@
  * session is kept in this browser, so Plot stays signed in offline and across
  * restarts. Signing out leaves every job file on the computer as it is.
  */
+import { keepOnlyCompanyDetailsOf } from "./company-details.ts";
 import { keepOnlyFileListsOf } from "./file-lists.ts";
 import { forgetPictures } from "../sheet/set-picture-store.ts";
 import { signInCredentials } from "./turnstile.ts";
@@ -46,8 +47,6 @@ export type SuiteState = {
   readonly name?: string | null;
   /** Two-step sign-in is on for the account (KAL-1086). */
   readonly twoStep?: boolean;
-  /** The kinds of email this account turned off (Settings > Notifications): "mentions", "assigned". */
-  readonly emailOff?: readonly string[];
   readonly projects: readonly SuiteProject[];
   readonly jobs: readonly SuiteJob[];
   /** KAL-1001: shared jobs in Archive; undefined while the server can't lock or archive a job yet. */
@@ -245,19 +244,18 @@ function keepProjects(userId: string | null, projects: readonly SuiteProject[]):
   }
 }
 
-const emailsOff = (kept: unknown): string[] => (Array.isArray(kept) ? kept.filter((kind): kind is string => kind === "mentions" || kind === "assigned") : []);
-
 function showAccount(user: { id: string; email?: string; user_metadata?: Record<string, unknown>; factors?: unknown } | undefined): void {
   const id = user?.id ?? null;
   const email = user?.email ?? null;
   const parts = profileNameParts(user?.user_metadata);
-  const named = { firstName: parts.first, lastName: parts.last, name: [parts.first, parts.last].filter(Boolean).join(" ") || null, twoStep: provenFactors(user).length > 0, emailOff: emailsOff(user?.user_metadata?.email_off) };
+  const named = { firstName: parts.first, lastName: parts.last, name: [parts.first, parts.last].filter(Boolean).join(" ") || null, twoStep: provenFactors(user).length > 0 };
   if (id !== state.userId) {
     accountRevision++;
     // Signed out, or another account: the file lists kept on this device go (KAL-1082).
     keepOnlyFileListsOf(id);
+    keepOnlyCompanyDetailsOf(id);
     set({ ready: true, userId: id, email, projects: keptProjects(id), jobs: [], online: false, problem: "", listRead: false, tier: null, walkthruPlan: false, ...named });
-  } else if (!state.ready || email !== state.email || named.firstName !== (state.firstName ?? "") || named.lastName !== (state.lastName ?? "") || named.twoStep !== Boolean(state.twoStep) || named.emailOff.join() !== (state.emailOff ?? []).join()) {
+  } else if (!state.ready || email !== state.email || named.firstName !== (state.firstName ?? "") || named.lastName !== (state.lastName ?? "") || named.twoStep !== Boolean(state.twoStep)) {
     set({ ready: true, email, ...named });
   }
 }
@@ -331,6 +329,16 @@ async function mailProfileChange(changedFields: readonly string[]): Promise<bool
  * Save a new password, as Survey's Sign-in and security does. The current password is asked of the server first: being signed in alone must not let someone at an open computer change
  * it. The database then takes a new one only from a session that asked (begin_auth_change).
  */
+/** Which emails are off, asked of the sign-in server now: this device's own copy can be older than a change made in Survey. */
+export async function readEmailOff(): Promise<readonly string[]> {
+  const { data, error } = await suite().auth.getUser();
+  if (error || !data.user) throw error ?? new Error("Your sign-in has ended.");
+  showAccount(data.user);
+  const off: unknown = data.user.user_metadata?.email_off;
+  // A kind Plot has no switch for stays in the list, so saving one never turns another back on.
+  return Array.isArray(off) ? off.filter((kind): kind is string => typeof kind === "string") : [];
+}
+
 /** Keeps which emails are off on the account, for all three apps (Survey's email_off). */
 export async function saveEmailOff(off: readonly string[]): Promise<void> {
   const { data, error } = await suite().auth.updateUser({ data: { email_off: [...off] } });

@@ -399,6 +399,12 @@
   flex: 0 0 auto;
 }
 
+/* Another firm's own logo (company-logo.ts): whole in the same place, whatever its shape. */
+.tb-brand img.is-firm {
+  width: 100%;
+  object-fit: contain;
+}
+
 /* Another firm's name, in the logo's place (print-title-block-parts.ts FIRM_STYLE). */
 .tb-brand .firm {
   /* The box's full width, whatever is typed: an empty name was 0 wide and grew by the caret's room

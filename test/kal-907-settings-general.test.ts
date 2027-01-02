@@ -74,7 +74,7 @@ describe("Settings > Account (KAL-1088)", () => {
     expect(html).toMatch(/kvset-person__face[^>]*>IC<[^]*kvset-person__name">Isaiah Calvo<[^]*One Kal Voe account for Survey, Walkthru and Plot/);
     expect(rowOf(html, "name")).toMatch(/kvset-state">Isaiah Calvo<[^]*data-settings-act="change-name" aria-label="Change your name"/);
     expect(rowOf(html, "email")).toMatch(/can’t be changed\.[^]*isaiah@example\.com/);
-    expect(rowOf(html, "sign-out")).toMatch(/Of Plot, on this device\.[^]*data-settings-act="sign-out"/);
+    expect(rowOf(html, "sign-out")).toMatch(/Of Survey, Walkthru and Plot, in this browser\.[^]*data-settings-act="sign-out"/);
     // Sign-in, looks and the jobs on this device have sections of their own.
     expect(html).not.toMatch(/Passkeys|[Pp]assword|data-settings-choice|download-my-data/);
   });

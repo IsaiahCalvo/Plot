@@ -3,6 +3,7 @@ import {
 } from "../suite/account-deletion.ts";
 import { accountDisplayName } from "../vendor/survey-feel/accountName.js";
 import { failureWords } from "../vendor/survey-feel/failureWords.js";
+import { inDesktopApp } from "./desktop-words.ts";
 import { accountView, type AccountView } from "./head-menus.ts";
 import { homeConfirm, homeTypedConfirm } from "./home-dialog.ts";
 import { icon } from "./icons.ts";
@@ -65,7 +66,7 @@ export function accountHtml(view: AccountView = accountView()): string {
   if (!view.available) return part(personHtml(view) + row({ id: "email", state: view.email, line: "Plot can't reach your Kal Voe account here, so nothing in it can be changed." }));
   const download = plotHosted() ? ' <button type="button" class="kvset-link" data-settings-act="go-download">Download your data first</button>' : "";
   return part(personHtml(view) + nameHtml(view) + row({ id: "email", line: "You sign in with it, so it can’t be changed.", state: view.email }))
-    + part(row({ id: "sign-out", line: "Of Plot, on this device.", control: button("Sign out", 'data-settings-act="sign-out"', { label: "Sign out of Plot" }) }))
+    + part(row({ id: "sign-out", line: inDesktopApp() ? "Of Plot, on this device." : "Of Survey, Walkthru and Plot, in this browser.", control: button("Sign out", 'data-settings-act="sign-out"', { label: inDesktopApp() ? "Sign out of Plot" : "Sign out of Survey, Walkthru and Plot" }) }))
     + (plotHosted()
       ? part(row({ id: "delete-account", lineHtml: `Removes everything in all three apps.${download}`, control: button("Delete", 'data-settings-act="delete-account"', { kind: "danger", label: "Delete account", doing: busy === "delete" ? "Deleting…" : "" }) }), { danger: true })
       : "");

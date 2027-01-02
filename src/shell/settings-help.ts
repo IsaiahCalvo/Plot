@@ -21,7 +21,7 @@ function when(iso: string): string {
 
 function crashesHtml(): string {
   const notes = readCrashReports();
-  const sent = sendsNothing() ? "Nothing is sent anywhere." : "We get a copy, with no names or drawings, while Send usage statistics is on.";
+  const sent = sendsNothing() ? "Nothing is sent anywhere." : "We get a copy, with no names or drawings, while Usage statistics is on.";
   const buttons = notes.length ? button("Copy", 'data-settings-act="copy-crashes"', { label: "Copy crash reports" }) + button("Clear", 'data-settings-act="clear-crashes"', { label: "Clear crash reports" }) : "";
   const list = [...notes].reverse().map((one) => `<li><details><summary><span class="settings-crash-when">${esc(when(one.at))}</span><span class="settings-crash-when">${esc(crashKindLabel(one.kind))}${one.count > 1 ? ` x${one.count}` : ""}</span><span class="settings-crash-what">${esc(one.message)}</span></summary><pre>${esc(formatCrashReports([one]).replace(/^#1 /, ""))}</pre></details></li>`).join("");
   return part(

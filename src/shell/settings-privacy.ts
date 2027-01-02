@@ -3,16 +3,19 @@ import { setUsageStatsOn, usageStatsOn } from "../suite/usage-stats.ts";
 import { placeWords } from "./desktop-words.ts";
 import { plotHosted, signedIn } from "./settings-account.ts";
 import { drawSettings, failInSettings, sayInSettings } from "./settings-page.ts";
-import { button, esc, part, row, switchRow } from "./settings-rows.ts";
+import { HELP_LINKS } from "./home-help.ts";
+import { button, esc, link, part, row, switchRow } from "./settings-rows.ts";
 
 /**
- * Settings > Privacy and data (KAL-1088): Send usage statistics, and a copy of everything. Signed in, the copy is the
+ * Settings > Privacy and data (KAL-1088): Usage statistics, and a copy of everything. Signed in, the copy is the
  * whole Kal Voe account with the jobs this browser keeps; with no account it is those jobs alone.
  */
 export type PrivacyActions = {
   /** The whole account and this browser's jobs as ZIP files, saved on this device. Throws Survey's words when it could not. */
   downloadMyData?: (onProgress: (progress: ExportProgress) => void) => Promise<{ parts: number; failures: readonly string[] }>;
 };
+
+const PRIVACY_POLICY = HELP_LINKS.find(([name]) => name === "Privacy")![2];
 
 let actions: PrivacyActions = {};
 let progress: ExportProgress | null = null;
@@ -37,8 +40,8 @@ function dataHtml(): string {
 export function privacyHtml(): string {
   const learn = sendsNothing()
     ? row({ name: "Usage statistics", line: "This copy of Plot sends nothing.", state: "Off" })
-    : switchRow("usage-stats", usageStatsOn(), "Which tools get used and what failed, from Plot on this device. No names, files or drawings.");
-  return part(learn, { title: "What we learn from you" }) + dataHtml();
+    : switchRow("usage-stats", usageStatsOn(), "What failed in Plot on this device, so we can fix it. No names, files or drawings.");
+  return part(learn + row({ name: "Privacy policy", line: "What we keep, and why.", control: link("Open", PRIVACY_POLICY, { label: "Open the Privacy policy" }) }), { title: "What we learn from you" }) + dataHtml();
 }
 
 export const usageValue = (): string => (sendsNothing() || !usageStatsOn() ? "Off" : "On");

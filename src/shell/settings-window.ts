@@ -4,12 +4,12 @@ import { accountView, type AccountView } from "./head-menus.ts";
 import { isPhone, pushBackLayer } from "./home-phone.ts";
 import { morphInner } from "./paint-slots.ts";
 import { accountActs, accountHtml, accountValue, installAccount, leaveAccount, plotHosted, signedIn, type AccountActions } from "./settings-account.ts";
-import { annotationsHtml, annotationValue, installAnnotations, pickAnnotationChoice, turnAnnotationSwitch } from "./settings-annotations.ts";
+import { annotationsHtml, annotationValue, installAnnotations, pickAnnotationChoice, SAVED_TOOLS_WHERE, savedToolsHere, turnAnnotationSwitch } from "./settings-annotations.ts";
 import { companyHtml, companyMissing, companyValue, installCompany, openCompany } from "./settings-company.ts";
 import { connectedActs, connectedHtml, forgetConnected, installConnected, openConnected, type ConnectedActions } from "./settings-connected.ts";
 import { generalHtml, generalValue, pickGeneral, turnGeneral } from "./settings-general.ts";
 import { helpActs, helpHtml, installHelp, versionWords } from "./settings-help.ts";
-import { installNotify, notifyHtml, notifyValue, turnNotify } from "./settings-notify.ts";
+import { forgetNotify, installNotify, notifyActs, notifyHtml, notifyValue, openNotify, turnNotify, type NotifyActions } from "./settings-notify.ts";
 import { clearSettingsNote, closeSettings, drawSettings, failInSettings, provideSettingsFrame, settingsNote, settingsOn, settingValue } from "./settings-page.ts";
 import { forgetPlan, installPlan, openPlan, planActs, planHtml } from "./settings-plan.ts";
 import { installPrivacy, privacyActs, privacyHtml, sendsNothing, turnUsageStats, usageValue, type PrivacyActions } from "./settings-privacy.ts";
@@ -28,7 +28,7 @@ import { SUITE_ICONS, type SuiteIconName } from "./suite-icons.ts";
  * It lies on the page beside the app, not in the app's own markup, so a repaint behind it touches nothing in it.
  * modal-trap.ts keeps the keyboard in it, and the browser's Back takes one step back in it on a phone.
  */
-export type SettingsActions = SecurityActions & AccountActions & PrivacyActions & {
+export type SettingsActions = SecurityActions & AccountActions & PrivacyActions & NotifyActions & {
   signIn: () => void;
   signOut: () => void;
   shortcuts: () => void;
@@ -36,8 +36,6 @@ export type SettingsActions = SecurityActions & AccountActions & PrivacyActions 
   jobOpen?: () => boolean;
   sync?: SyncActions;
   connected?: ConnectedActions;
-  /** Keeps the kinds of email that are off on the account. */
-  saveEmailOff?: (off: readonly string[]) => Promise<void>;
   readPlan?: () => Promise<AccountPlan>;
 };
 
@@ -75,6 +73,8 @@ export function plotSettingsEntries(view: AccountView = accountView()): Settings
   const missing = new Set(missingSettings(view));
   const inside = signedIn(view);
   return settingsEntries("plot", { signedIn: inside, phone: isPhone() })
+    // Saved tools open over a drawing: on Home the search says where they are instead.
+    .map((one) => (one.id === "saved-tools" && !savedToolsHere() ? { ...one, kind: "elsewhere" as const, section: "", where: SAVED_TOOLS_WHERE } : one))
     .filter((one) => one.kind !== "setting" || !missing.has(one.id))
     // OneDrive and the workbooks are kept in this browser, so they need no account in Plot.
     .filter((one) => !one.locked || view.available);
@@ -133,6 +133,7 @@ function onSection(id: string): void {
   paint();
   if (id === "security") openSecurity();
   else if (id === "plan") void openPlan();
+  else if (id === "notifications") void openNotify();
   else if (id === "connected-services") openConnected();
   else if (id === "company") openCompany(accountView().userId ?? null);
   else if (id === "sync") {
@@ -258,6 +259,7 @@ export function refreshSettings(): void {
     drawnFor = key;
     forgetConnected();
     forgetPlan();
+    forgetNotify();
     open.window.update({ sections: settingsSections(), entries: plotSettingsEntries() });
     onSection(shown);
     return;
@@ -281,7 +283,7 @@ export function installSettingsWindow(next: SettingsActions): void {
   actions = next;
   installAccount(next);
   installSecurity(next);
-  installNotify(next.saveEmailOff);
+  installNotify(next);
   installPlan(next.readPlan);
   installAnnotations(next.jobOpen);
   installConnected(next.connected);
@@ -293,7 +295,7 @@ export function installSettingsWindow(next: SettingsActions): void {
   globalThis.window?.addEventListener("focus", () => { if (settingsOn("security")) void readSecurity(); });
   // These open something else: the window gets out of its way first.
   const leaves: Readonly<Record<string, () => void>> = { "sign-in": next.signIn, "sign-out": next.signOut, shortcuts: next.shortcuts, "tool-sets": next.toolSets };
-  const inPlace: Readonly<Record<string, (from: HTMLElement) => void>> = { ...accountActs, ...securityActs, ...planActs, ...connectedActs, ...syncActs, ...privacyActs, ...helpActs };
+  const inPlace: Readonly<Record<string, (from: HTMLElement) => void>> = { ...accountActs, ...securityActs, ...planActs, ...connectedActs, ...syncActs, ...privacyActs, ...notifyActs, ...helpActs };
   const turn = (id: string): void => {
     if (turnNotify(id)) return;
     if (id === "usage-stats") turnUsageStats();

@@ -3,6 +3,7 @@
  * and Plot: every read and change here is the same database function Survey calls, and the database checks the
  * caller's role itself. Paying for seats and setting up company sign-in stay in Survey.
  */
+import { companyDetailsIn, type CompanyDetails, type CompanyDetailsDraft } from "./company-details.ts";
 import { failureWords } from "../vendor/survey-feel/failureWords.js";
 import { SURVEY_ORIGIN } from "./suite-config.ts";
 import { suiteFunction, suiteRpc, suiteTable } from "./suite-account.ts";
@@ -161,6 +162,11 @@ export const setCompanyRole = (org: string, user: string, role: string) => rpc("
 export const removeFromCompany = (org: string, user: string, handoffTo: string | null) => rpc<number | null>("remove_organization_member", { p_org: org, p_user: user, p_handoff_to: handoffTo }, "Could not remove this person.");
 export const leaveCompany = (org: string) => rpc("leave_organization", { p_org: org }, "Could not leave the company.");
 export const deleteCompany = (org: string) => rpc("delete_organization", { p_org: org }, "Could not delete the company.");
+
+/** Its address, phone, website, license and logo (company-details.ts); null for a person in no company. */
+export const getCompanyDetails = async (): Promise<CompanyDetails | null> => companyDetailsIn(await rpc("company_details", {}, "Couldn’t load this."));
+/** Only what changed is sent: a line left out stays as it is. */
+export const saveCompanyDetails = (org: string, changed: Partial<CompanyDetailsDraft>) => rpc("set_company_details", { p_organization_id: org, p_details: changed }, "Couldn’t save your company’s details.");
 
 export async function listCompanyInvites(org: string): Promise<CompanyInvite[]> {
   const answer = await suiteTable("organization_invites")

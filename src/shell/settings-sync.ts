@@ -57,21 +57,28 @@ function syncNow(facts: SyncFacts): { words: SyncWords; alone: number } {
   return { words, alone: kept.filter((job) => !job.project).length };
 }
 
+const aloneWords = (alone: number): string => `${jobs(alone)} on this device only`;
+
 /** For the phone's list: "Up to date", and whether something is wrong. */
 export function syncState(): { text: string; bad: boolean } | string {
   if (!actions) return "";
-  const { words } = syncNow(actions.facts());
+  const { words, alone } = syncNow(actions.facts());
+  // "Up to date" over work that nobody else can reach would be false.
+  if (words.state === "ok" && alone) return aloneWords(alone);
   return { text: words.label, bad: words.state !== "ok" && words.state !== "saving" };
 }
 
 function workHtml(facts: SyncFacts): string {
   const { words, alone } = syncNow(facts);
-  const dot = words.state === "saving" ? '<span class="busy-ring settings-saving" aria-hidden="true"></span>' : `<span class="kvset-dot is-${words.state === "ok" ? "ok" : "bad"}" aria-hidden="true"></span>`;
-  const more = alone ? ` ${jobs(alone)} in no Project ${alone === 1 ? "is" : "are"} on this device only.` : "";
+  // Jobs in no Project are nowhere but here, and nothing is on its way: say that, never "Up to date".
+  const only = words.state === "ok" && alone > 0;
+  const dot = words.state === "saving" ? '<span class="busy-ring settings-saving" aria-hidden="true"></span>' : `<span class="kvset-dot is-${only ? "warn" : words.state === "ok" ? "ok" : "bad"}" aria-hidden="true"></span>`;
+  const more = alone ? `${jobs(alone)} in no Project ${alone === 1 ? "is" : "are"} on this device only. Share ${alone === 1 ? "it" : "them"} to keep a copy online.` : "";
+  const line = only ? more : [words.detail, more].filter(Boolean).join(" ");
   return part(row({
     id: "sync-now",
-    line: words.detail + more,
-    stateHtml: `${dot} ${esc(words.label)}`,
+    line,
+    stateHtml: only ? `${dot} <span class="settings-warn">${esc(aloneWords(alone))}</span>` : `${dot} ${esc(words.label)}`,
     control: words.canSend ? button("Sync now", 'data-settings-act="sync-now"', { kind: "accent", doing: sending ? "Syncing…" : "" }) : "",
     attrs: `data-sync-state="${words.state}" role="status"`,
   }));
@@ -90,7 +97,9 @@ function keptHtml(kept: readonly KeptJob[] | null): string {
   const list = kept.slice(0, SHOWN).map((job) => row({
     name: job.name,
     logo: icon("sDoc", 18),
-    line: job.waiting ? job.waiting.why ?? KEPT_HERE.waiting : [job.bytes ? formatBytesShort(job.bytes) : "", job.project || "On this device only"].filter(Boolean).join(" · "),
+    lineHtml: job.waiting
+      ? esc(job.waiting.why ?? KEPT_HERE.waiting)
+      : [job.bytes ? esc(formatBytesShort(job.bytes)) : "", job.project ? esc(job.project) : '<span class="settings-warn">On this device only</span>'].filter(Boolean).join(" · "),
     control: job.removable ? button("Remove", `data-sync-remove="${esc(job.path)}" data-settings-act="sync-remove"`, { label: removing.has(job.path) ? "" : `Remove ${job.name} from this device`, doing: removing.has(job.path) ? "Removing…" : "" }) : "",
   }));
   return card(total + list.join("") + (kept.length > SHOWN ? empty(`And ${jobs(kept.length - SHOWN)} more, in Documents on Home.`) : ""));

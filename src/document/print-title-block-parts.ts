@@ -2,6 +2,8 @@ import { REVISION_WIDTH_IN, STRIP_HEIGHT_IN } from "../sheet/title-block-layout.
 import { PX, TB_CSS, baselineIn, block, lineIn, widthIn, wrapLines, type TbRect, type TbText } from "./print-title-block-css.ts";
 import { EDC_LOGO_ASPECT } from "./print-logo.ts";
 import { revisionCellFit } from "./revision-cell-fit.ts";
+import { fitPicture } from "./company-logo.ts";
+import type { TypicalImage } from "./typicals.ts";
 import { companyContactLine, DEFAULT_COMPANY_NAME, isEdcCompany } from "./sheet.ts";
 
 type Values = {
@@ -15,6 +17,7 @@ type Values = {
   readonly companyPhone: string;
   readonly companySite: string;
   readonly legalLine: string;
+  readonly companyLogo?: Pick<TypicalImage, "widthPx" | "heightPx">;
 };
 
 const HEADERS = ["#", "DATE", "DESCRIPTION", "BY"] as const;
@@ -97,15 +100,16 @@ const FIRM_STYLE = { sizePt: 17.2, line: 1.08, bold: true } as const;
 /**
  * `.tb-brand`: the logo, the contact lines and the legal line stacked in a
  * column, `gap: 0.07in`, centered both ways in the rounded box.
+ * A firm with no logo prints its name where the logo goes.
  */
 export function layoutBrand(values: Values, texts: TbText[], box: TbRect): TbRect {
   const pad = TB_CSS.brandPad;
   const innerW = box.w - 2 * PX - 2 * pad.x;
   const cx = box.x + box.w / 2;
-  // Eastern DataComm's set prints its logo over its name; another firm's prints its name where the logo goes.
   const edc = isEdcCompany(values.companyName);
   const firm = edc ? values.companyName?.trim() || DEFAULT_COMPANY_NAME : (values.companyName ?? "").trim();
-  const contactParts = [...(edc ? [firm] : []), values.companyAddress, companyContactLine(values.companyPhone, values.companySite)];
+  const image = edc ? undefined : values.companyLogo;
+  const contactParts = [...(edc || image ? [firm] : []), values.companyAddress, companyContactLine(values.companyPhone, values.companySite)];
   // A `<br>` line with nothing on it still takes a line.
   const contactLines = contactParts.flatMap((part) => {
     const lines = wrapLines(part, innerW, TB_CSS.contact);
@@ -117,9 +121,9 @@ export function layoutBrand(values: Values, texts: TbText[], box: TbRect): TbRec
   const total = TB_CSS.logoH + TB_CSS.brandGap + contactH + TB_CSS.brandGap + legalH;
   const content = box.h - 2 * PX - 2 * pad.top;
   const start = box.y + PX + pad.top + (content - total) / 2;
-  const logoW = TB_CSS.logoH * EDC_LOGO_ASPECT;
-  const logo = edc ? { x: cx - logoW / 2, y: start, w: logoW, h: TB_CSS.logoH } : { x: cx, y: start, w: 0, h: 0 };
-  if (!edc) {
+  const size = edc ? { w: TB_CSS.logoH * EDC_LOGO_ASPECT, h: TB_CSS.logoH } : image ? fitPicture(image, innerW, TB_CSS.logoH) : { w: 0, h: 0 };
+  const logo = { x: cx - size.w / 2, y: start + (size.h > 0 ? (TB_CSS.logoH - size.h) / 2 : 0), ...size };
+  if (!edc && !image) {
     const nameLines = wrapLines(firm, innerW, FIRM_STYLE).slice(0, 2);
     const nameH = nameLines.length * lineIn(FIRM_STYLE);
     let nameY = start + (TB_CSS.logoH - nameH) / 2;

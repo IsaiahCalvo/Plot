@@ -18,6 +18,10 @@ const planSnap = (): boolean => !(toolSettings().snapKindsOff ?? DEFAULT_SNAP_KI
 const angle = (): number => toolSettings().shiftStepDeg ?? SHIFT_STEP_DEG;
 const holds = (): boolean => toolSettings().holdToShapeOff !== true;
 
+/** Saved tools open over the drawing, so with no job open there is no row; the search says where they are. */
+export const savedToolsHere = (): boolean => jobOpen();
+export const SAVED_TOOLS_WHERE = "Saved tools on the tool bar of an open job.";
+
 let jobOpen: () => boolean = () => true;
 export function installAnnotations(open: (() => boolean) | undefined): void {
   if (open) jobOpen = open;
@@ -25,21 +29,21 @@ export function installAnnotations(open: (() => boolean) | undefined): void {
 
 export function annotationsHtml(): string {
   const phone = isPhone();
-  const keys = phone ? "" : ` ${keyInWords("snap", 1)} does the same. ${platformKeys("Hold Alt to skip it once.")}`;
-  const open = jobOpen();
+  const keys = phone ? "" : ` ${keyInWords("snap", 1)} turns all snapping on and off too. ${platformKeys("Hold Alt to skip it once.")}`;
+  const on = snapping();
   return part(
-    switchRow("snapping", snapping(), `Lines marks up with the ones beside them.${keys}`)
-    + switchRow("snap-drawing", planSnap(), "Pulls marks onto the lines and corners in the PDF.")
+    switchRow("snapping", on, `Lines marks up with the ones beside them.${keys}`)
+    + switchRow("snap-drawing", planSnap() && on, on ? "Pulls marks onto the lines and corners in the PDF." : "Works while Snap to other marks is on.", { off: !on })
     + (phone ? "" : choiceRow("shift-angle", SHIFT_STEP_CHOICES.map((deg) => ({ value: String(deg), label: `${deg}°`, says: `${deg} degrees` })), String(angle()), "Hold Shift to keep a line on these steps.")),
     { title: "Drawing" },
   )
   + part(switchRow("hold-to-shape", holds(), "Draw a shape and hold still: the sketch turns into a clean one."), { title: "Pen and touch" })
-  + part(row({ id: "saved-tools", line: open ? "Your saved colors and line weights for each tool." : "Your saved colors and line weights for each tool. Open a job to see them.", control: button("Open", 'data-settings-act="tool-sets"', { label: "Open Saved tools", off: !open }) }), { title: "Tools" });
+  + (jobOpen() ? part(row({ id: "saved-tools", line: "Your saved colors and line weights for each tool.", control: button("Open", 'data-settings-act="tool-sets"', { label: "Open Saved tools" }) }), { title: "Tools" }) : "");
 }
 
 export function annotationValue(id: string): string {
   if (id === "snapping") return snapping() ? "On" : "Off";
-  if (id === "snap-drawing") return planSnap() ? "On" : "Off";
+  if (id === "snap-drawing") return planSnap() && snapping() ? "On" : "Off";
   if (id === "hold-to-shape") return holds() ? "On" : "Off";
   return id === "shift-angle" ? `${angle()}°` : "";
 }

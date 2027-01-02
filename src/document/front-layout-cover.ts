@@ -1,4 +1,5 @@
 import type { CoverFacts } from "./front-data.ts";
+import { fitPicture } from "./company-logo.ts";
 import { lineIn, text, widthOf, wrap, type FrontItem } from "./front-layout-kit.ts";
 import { EDC_LOGO_ASPECT } from "./print-logo.ts";
 import { isEdcCompany } from "./sheet.ts";
@@ -16,6 +17,8 @@ const BIG = 78;
 const BODY = 52;
 /** The company block's type: SE-011's, scaled. */
 const COMPANY = 26;
+/** The tallest a firm's own logo prints on the cover. */
+const LOGO_H = 1.8;
 /** SE-011 packs Submittal, Systems and date closer than its other lines. */
 const TIGHT = 0.89;
 /** SE-011's line pitch: 1.65 times the type size. */
@@ -92,8 +95,8 @@ function missingHints(facts: CoverFacts): { text: string; field?: string }[] {
 }
 
 /**
- * The company block: Eastern DataComm's logo, or another firm's name where the logo goes (as the title block,
- * print-title-block-parts.ts layoutBrand), then the address split at its commas, phone and website.
+ * The company block: the firm's logo over its name, or its name alone (as the title block,
+ * print-title-block-parts.ts layoutBrand; Eastern DataComm's logo says the name), then the address split at its commas, phone and website.
  */
 function companyItems(facts: CoverFacts, x: number, y: number, w: number): FrontItem[] {
   const out: FrontItem[] = [];
@@ -105,6 +108,12 @@ function companyItems(facts: CoverFacts, x: number, y: number, w: number): Front
   } else {
     // A set with no firm yet (a Blank document) prints no one's name or mark.
     line = y + COMPANY / 72;
+    const { logo } = facts.company;
+    if (logo) {
+      const size = fitPicture(logo, w, LOGO_H);
+      out.push({ kind: "picture", mark: true, x: x + 0.1, y, ...size, image: logo });
+      line += size.h + 0.25;
+    }
     for (const piece of wrap((facts.company.name ?? "").trim(), w, COMPANY, true)) {
       out.push(text(x + 0.1, line, piece, COMPANY, true));
       line += lineIn(COMPANY, 1.25);

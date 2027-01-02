@@ -48,6 +48,7 @@ import { rowsAllowed, rowsFor } from "./sheet/context-menu.ts";
 import { currentItems } from "./sheet/edit-command.ts";
 import { canMoveToSheet, moveToSheetRows } from "./sheet/move-to-sheet-ui.ts";
 import { newProjectDocument, withProjectSite } from "./document/new-project.ts";
+import { companyChrome, keptCompanyDetails } from "./suite/company-details.ts";
 import { NO_COMPANY, type CompanyChrome } from "./document/template.ts";
 import { importSvg } from "./sheet/svg-import-ui.ts";
 import { checkImportFile, FILE_KINDS, fileRoute, newestPick } from "./shell/file-import.ts";
@@ -464,7 +465,7 @@ import { dropExcelLink, excelLinks, readExcelLink, saveExcelLink } from "./suite
 import { plansAddress } from "./suite/plans.ts";
 import { connectedActions } from "./suite/connected-services.ts";
 import { keepLastJob, lastJobToOpen } from "./shell/start-screen.ts";
-import { readPlan, saveEmailOff, createSuiteProject, deleteAccount as deleteSuiteAccount, downloadAccountData, jobsMadeFrom, onSuiteChange, refreshSuite, savePassword, saveProfileName, sendResetLink, signInServer, suiteRpc, suiteSession, suiteState } from "./suite/suite-account.ts";
+import { readEmailOff, readPlan, saveEmailOff, createSuiteProject, deleteAccount as deleteSuiteAccount, downloadAccountData, jobsMadeFrom, onSuiteChange, refreshSuite, savePassword, saveProfileName, sendResetLink, signInServer, suiteRpc, suiteSession, suiteState } from "./suite/suite-account.ts";
 import { plotFileKey, walkSource, type SuiteJob, canEdit as canEditSuiteProject, projectAccess, viewsOnly } from "./suite/suite-jobs.ts";
 import { openSendDialog, sendProblem } from "./suite/send-dialog.ts";
 import { openTransferTab, type TransferTab } from "./suite/transfer-tab.ts";
@@ -2925,11 +2926,12 @@ function importHomeFile(file: File, survey?: SurveyImportContext, projectId = la
 
 /**
  * The firm a new document's title block starts with. Plot is sold to any contractor, so a Blank document has no
- * firm's lines until he types his own; Eastern DataComm's come with Plot Nightly (docs/suite/plot-nightly.md), as
- * EDC's other trial features do, or from a job template made from an EDC job.
+ * firm's lines until he types his own, unless his company has them in Settings > Company > Logo and address. Eastern
+ * DataComm's come with Plot Nightly (docs/suite/plot-nightly.md), as EDC's other trial features do, or from a job
+ * template made from an EDC job.
  */
 function deskCompany(): CompanyChrome | undefined {
-  return isNightly() ? undefined : NO_COMPANY;
+  return isNightly() ? undefined : companyChrome(keptCompanyDetails(suiteState().userId)) ?? NO_COMPANY;
 }
 
 /** A new document with every page of a plan file on a Page of its own: nobody is asked which. */
@@ -13492,6 +13494,7 @@ function installHeaderAccount(): void {
       }),
       dropBook: (jobId) => dropExcelLink(jobId),
     },
+    readEmailOff: () => readEmailOff(),
     saveEmailOff: (off) => saveEmailOff(off),
     readPlan: () => readPlan(),
     addLogin: (provider) => addLogin(provider),

@@ -1,3 +1,5 @@
+import type { CompanyLogo } from "./company-logo.ts";
+
 export const EDC_ARCH_D_TEMPLATE_ID = "edc-arch-d-v1" as const;
 
 export type PaperSize = {
@@ -14,6 +16,8 @@ export type CompanyChrome = {
   readonly phone: string;
   readonly site: string;
   readonly legalLine: string;
+  /** Its logo, kept in the job (company-logo.ts). Eastern DataComm's is built into Plot. */
+  readonly logo?: CompanyLogo;
 };
 
 export type Template = {

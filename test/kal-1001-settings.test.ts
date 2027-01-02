@@ -106,7 +106,7 @@ describe("Crash reports and Privacy", () => {
 
   it("a Plot that never reaches the internet has nothing to turn off, and says so", () => {
     expect(settingsPageHtml("privacy")).toContain("usage-stats");
-    expect(settingsPageHtml("help")).toContain("while Send usage statistics is on.");
+    expect(settingsPageHtml("help")).toContain("while Usage statistics is on.");
     vi.stubGlobal("plotSuiteOff", true);
     expect(settingsPageHtml("help")).toContain("Nothing is sent anywhere.");
     expect(settingsPageHtml("privacy")).toContain("This copy of Plot sends nothing.");

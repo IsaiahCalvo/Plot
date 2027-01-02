@@ -202,7 +202,8 @@ export function bindSheetViews(input: {
           // The one wheel rule (wheel.ts): only a pinch or Ctrl/Cmd + wheel
           // zooms the View. A plain scroll pans the desk, as it does outside.
           const intent = wheelIntent(event, frame.clientHeight);
-          if (!inside || intent.kind !== "zoom") {
+          // This zoom is an edit to the job, so the mouse wheel's own setting never does it by itself.
+          if (!inside || intent.kind !== "zoom" || !(event.ctrlKey || event.metaKey)) {
             return;
           }
           event.preventDefault();
