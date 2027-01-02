@@ -24,5 +24,7 @@ export declare function mountSettings(root: HTMLElement, o: {
   onClose: () => void;
   value?: (setting: string) => SettingsWord;
   state?: (section: string) => SettingsWord;
+  /** The icon of a section that is not listed: a result that needs an account. */
+  sectionIcon?: (section: string) => string | undefined;
   signIn?: () => void;
 }): SettingsFrame;

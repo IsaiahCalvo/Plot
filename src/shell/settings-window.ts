@@ -178,6 +178,7 @@ export function openSettings(section?: string, setting = ""): void {
     onClose: closeSettings,
     value: valueOf,
     state: stateOf,
+    sectionIcon: (id) => suiteSections("plot", { signedIn: true }).find((one) => one.id === id)?.icon,
     signIn: () => {
       closeSettings();
       actions?.signIn();

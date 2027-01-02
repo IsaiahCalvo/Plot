@@ -23,11 +23,21 @@
 .kvset .kvset-icon-btn { --press-fill: var(--kv-ground-pressed); }
 .kvset :is(.kvset-switch, .kvset-link, .settings-rules-i, summary) { --press-fill: transparent; }
 
+.kvset .kvset-heading > h3 { font: inherit; }
+.kvset-heading > .kvset-state { font-weight: 400; }
+/* A finger has no room for two buttons beside the words: they go under them. */
+@media (max-width: 640px) {
+  .kvset-row.is-two { flex-wrap: wrap; row-gap: 8px; }
+  .kvset-row.is-two > .kvset-words { flex-basis: 0; }
+  .kvset-row.is-two > .kvset-control { flex: 1 1 100%; justify-content: flex-start; max-width: 100%; }
+  .kvset-row.is-two.is-service > .kvset-control { padding-left: 40px; }
+}
+
 .settings-face { color: #ffffff; font: 600 14px/1 var(--font-ui); }
 .kvset .kvset-form > :is(.kvset-line, .kvset-link) { margin: 0 !important; }
 .kvset .settings-reset { align-self: flex-start; font-size: 12px; }
 .kvset .settings-saving { display: inline-block; width: 12px; height: 12px; margin-right: 6px; color: var(--warn); vertical-align: -1px; }
-@media (pointer: coarse) { .kvset .settings-reset { min-height: 44px; margin: -8px 0 !important; } }
+@media (pointer: coarse) { .kvset .settings-reset { min-height: 44px; margin: -13px 0 !important; } }
 
 /* Change password's list of rules, behind its "i" (Survey's PasswordRequirements). */
 .settings-rules { position: relative; display: flex; align-items: center; gap: 8px; min-height: 18px; }

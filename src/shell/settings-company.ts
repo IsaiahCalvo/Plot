@@ -276,13 +276,14 @@ function memberHtml(member: CompanyMember): string {
   const name = member.full_name || member.email;
   const self = member.user_id === view.user;
   const editable = isAdmin() && !self && (isOwner() || member.role !== "owner");
-  const role = editable ? choose(`role:${member.user_id}`, `Role for ${member.email}`, isOwner() ? ROLES : ROLES.slice(0, 2), member.role, 100) : "";
+  const role = editable ? choose(`role:${member.user_id}`, `Role for ${member.email}`, isOwner() ? ROLES : ROLES.slice(0, 2), member.role, 116) : "";
   const remove = editable && view.removing !== member.user_id ? small("Remove", `remove:${member.user_id}`, { label: `Remove ${member.email}` }) : "";
   return row({
     name: `${name}${self ? " (you)" : ""}`,
     logo: face((name || "?").slice(0, 1).toUpperCase()),
     line: `${member.full_name ? `${member.email} · ` : ""}${member.last_sign_in_at ? `Last signed in ${day(member.last_sign_in_at)}` : "Never signed in"} · ${formatBytesShort(member.storage_bytes)}`,
     state: editable ? null : roleLabel(member.role),
+    two: Boolean(role && remove),
     control: role + remove,
   }) + (view.removing === member.user_id ? removeHtml(member) : "");
 }
@@ -304,6 +305,7 @@ function peopleHtml(company: Company): string {
     name: one.email,
     logo: face("@"),
     line: `Invited as ${roleLabel(one.role).toLowerCase()} · sent ${day(one.created_at)} · ends ${day(one.expires_at)}`,
+    two: isAdmin(),
     control: isAdmin() ? small("Email again", `mail:${one.id}`, { label: `Email ${one.email} again` }) + small("Cancel", `cancel:${one.id}`, { label: `Cancel the invite for ${one.email}` }) : "",
   }));
   const aside = `<span class="kvset-state">${esc(`${company.member_count} of ${company.seat_limit} seats${invites.length ? `, ${invites.length} invited` : ""}`)}</span>`;

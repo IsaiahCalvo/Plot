@@ -33,6 +33,8 @@ export type RowInput = {
   /** A maker's logo or a person's letter before the words. */
   readonly logo?: string;
   readonly wide?: boolean;
+  /** Two controls: on a phone they stand under the words, which need the width. */
+  readonly two?: boolean;
   readonly control?: string;
   readonly attrs?: string;
 };
@@ -40,7 +42,7 @@ export type RowInput = {
 export function row(input: RowInput): string {
   const line = input.lineHtml ?? (input.line ? esc(input.line) : "");
   const state = input.stateHtml ?? (typeof input.state === "string" && input.state ? esc(input.state) : "");
-  const kind = `kvset-row${line ? " has-line" : ""}${input.logo ? " is-service" : ""}${input.wide ? " is-wide" : ""}`;
+  const kind = `kvset-row${line ? " has-line" : ""}${input.logo ? " is-service" : ""}${input.wide ? " is-wide" : ""}${input.two ? " is-two" : ""}`;
   const control = state || input.control ? `<div class="kvset-control">${state ? `<span class="kvset-state${input.tone ? ` is-${input.tone}` : ""}">${state}</span>` : ""}${input.control ?? ""}</div>` : "";
   return `<div class="${kind}"${input.id ? ` data-setting="${input.id}"` : ""}${input.attrs ? ` ${input.attrs}` : ""}>${input.logo ? `<span class="kvset-logo" aria-hidden="true">${input.logo}</span>` : ""}<div class="kvset-words"><div class="kvset-name"${input.nameId ? ` id="${input.nameId}"` : ""}>${esc(input.name ?? settingLabel(input.id ?? ""))}</div>${line ? `<p class="kvset-line${input.bad ? " is-bad" : ""}"${input.bad ? ' role="alert"' : ""}>${line}</p>` : ""}</div>${control}</div>`;
 }

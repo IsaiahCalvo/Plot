@@ -3,6 +3,7 @@
  * and Plot: every read and change here is the same database function Survey calls, and the database checks the
  * caller's role itself. Paying for seats and setting up company sign-in stay in Survey.
  */
+import { failureWords } from "../vendor/survey-feel/failureWords.js";
 import { SURVEY_ORIGIN } from "./suite-config.ts";
 import { suiteFunction, suiteRpc, suiteTable } from "./suite-account.ts";
 
@@ -133,12 +134,12 @@ export function parseEmails(raw: string): string[] {
   return [...new Set(raw.split(/[\s,;]+/).map((one) => one.trim().toLowerCase()).filter(Boolean))];
 }
 
-type Answer = { data: unknown; error: { message?: string } | null };
+type Answer = { data: unknown; error: { message?: string } | null; status?: number };
 
-/** The database writes its refusals for people, so they are shown as they come. */
+/** The database writes its refusals for people, so those are shown as they come; words only a program writes never are. */
 function unwrap<T>(answer: unknown, fallback: string): T {
-  const { data, error } = answer as Answer;
-  if (error) throw new Error(/failed to fetch|network|timed? ?out|abort/i.test(error.message ?? "") ? `${fallback} Check your connection and try again.` : error.message || fallback);
+  const { data, error, status } = answer as Answer;
+  if (error) throw new Error(failureWords(fallback, { ...error, message: error.message, ...(status ? { status } : {}) }));
   return data as T;
 }
 

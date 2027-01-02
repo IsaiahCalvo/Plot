@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { activitySentence, activityToCsv, companyFileSlug, formatBytesShort, inviteEmailSummary, parseEmails, type CompanyActivity } from "../src/suite/company.ts";
+import { activitySentence, activityToCsv, companyFileSlug, formatBytesShort, getMyCompany, inviteEmailSummary, parseEmails, type CompanyActivity } from "../src/suite/company.ts";
 import { clearCrashReports, CRASH_LOG_MAX, isCrash, readCrashReports, recordCrash } from "../src/suite/crash-log.ts";
 import { currentPasswordProblem, passwordChangeProblem, savedWords } from "../src/suite/password-change.ts";
 import { setUsageStatsOn, usageStatsOn } from "../src/suite/usage-stats.ts";
@@ -136,6 +136,17 @@ describe("Company", () => {
     setCompanyView({ mine: [{ id: "i", organization_name: "Acme", role: "member", invited_by_email: "ann@example.com" }] });
     expect(companyHtml()).toContain("ann@example.com invited you as member");
     expect(companyHtml()).toMatch(/data-company-act="join:i"[^>]*>[^]*?Join</);
+  });
+
+  it("shows the database's own sentence, and never a program's words (KAL-1088)", async () => {
+    const say = async (error: object, status: number) => {
+      const account = await import("../src/suite/suite-account.ts");
+      const spy = vi.spyOn(account, "suiteRpc").mockResolvedValue({ data: null, error, status } as never);
+      try { return await getMyCompany().then(() => "", (why: Error) => why.message); } finally { spy.mockRestore(); }
+    };
+    expect(await say({ message: "You are already in a company." }, 400)).toBe("You are already in a company.");
+    expect(await say({ message: 'relation "organizations" does not exist', code: "42P01" }, 404)).toMatch(/^Could not load your company\. Try again\./);
+    expect(await say({ message: "Failed" }, 500)).toBe("Could not load your company. The problem is on our side, not yours. Try again in a minute.");
   });
 
   it("never says there is no company when it could not be read", () => {

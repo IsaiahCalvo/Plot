@@ -80,7 +80,8 @@ function booksHtml(): string {
   const body = books.length
     ? books.map((book) => row({
         name: book.name,
-        logo: icon("excel", 18),
+        logo: icon("excel", 20),
+        two: Boolean(book.url),
         line: `${book.job ?? "For a job that is no longer here"} · on this device`,
         control: (book.url ? link("Open", book.url, { label: `Open ${book.name}` }) : "") + button("Remove", `data-settings-act="book" data-book="${book.jobId}"`, { label: `Stop syncing ${book.name}` }),
       })).join("")
