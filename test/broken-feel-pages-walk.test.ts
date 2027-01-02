@@ -625,7 +625,11 @@ describe("keys on the pages Plot draws, in the browser", () => {
     await page.locator("#job-folder").waitFor();
     await page.keyboard.type(`Keys Job ${Date.now()}`);
     await page.keyboard.press("Enter");
-    await page.locator("[data-desk] [data-viewport-empty]").waitFor();
+    await page.locator("[data-desk] [data-viewport-empty]").waitFor().catch(async (error) => {
+      console.log("DEBUG", await page.evaluate(() => JSON.stringify({ active: document.activeElement?.outerHTML.slice(0, 200), dialogs: [...document.querySelectorAll("[role=dialog],dialog[open],[role=alert],[class*=toast]")].filter((e) => e.getClientRects().length).map((e) => (e as HTMLElement).innerText.slice(0, 400)), desk: document.querySelector("[data-desk]")?.innerHTML.slice(0, 300), tabs: [...document.querySelectorAll("[role=tab]")].map((e) => (e as HTMLElement).innerText).slice(0, 10), body: document.body.innerText.slice(0, 1500) })));
+      console.log("SHOT|walk|0|1|" + (await page.screenshot({ type: "jpeg", quality: 30 })).toString("base64"));
+      throw error;
+    });
     // The window gave the keys back to the Menu button, so Enter opened the Menu over the new job.
     await page.waitForFunction(() => document.activeElement?.matches("[data-viewport-empty] input[type=file]") ?? false);
     // Enter on that button opens the file picker. The headless browser does not always raise its picker
