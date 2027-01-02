@@ -1,0 +1,84 @@
+/* Settings in Plot (KAL-1088): what the suite's own file (vendor/survey-feel/home/settingsWindow.css) leaves to the
+   app: the dim behind, how the window comes and goes, Plot's one pressed rule, and the few pieces only some
+   sections have (the password rules, crash notes, the company's people and log). */
+
+.settings-scrim {
+  /* Over the page head's menus and picture (z 91), under the questions it asks (4300). */
+  z-index: 4200;
+  background: var(--overlay);
+  font-family: var(--font-ui);
+  animation: home-scrim-in var(--motion-dialog) var(--ease-out);
+}
+.settings-dialog {
+  box-shadow: var(--shadow-lift);
+  animation: home-dialog-in var(--motion-dialog) var(--ease-out);
+}
+.settings-dialog > .kvset { flex: 1 1 auto; }
+.settings-scrim.is-leaving { opacity: 0; transition: opacity var(--motion-dialog-exit) var(--ease-in); }
+.settings-scrim.is-leaving > .settings-dialog { animation: home-dialog-out var(--motion-dialog-exit) var(--ease-in) forwards; }
+
+/* Each control's own pressed step, for Plot's one pressed rule (states.css). */
+.kvset :is(.kvset-btn, .kvset-item, .kvset-found, .kvset-seg button, .kvset-pick) { --press-fill: var(--kv-pressed-2); }
+.kvset .kvset-btn.is-accent { --press-fill: var(--ks-accent-pressed); }
+.kvset .kvset-icon-btn { --press-fill: var(--kv-ground-pressed); }
+.kvset :is(.kvset-switch, .kvset-link, .settings-rules-i, summary) { --press-fill: transparent; }
+
+.settings-face { color: #ffffff; font: 600 14px/1 var(--font-ui); }
+.kvset .kvset-form > :is(.kvset-line, .kvset-link) { margin: 0 !important; }
+.kvset .settings-reset { align-self: flex-start; font-size: 12px; }
+.kvset .settings-saving { display: inline-block; width: 12px; height: 12px; margin-right: 6px; color: var(--warn); vertical-align: -1px; }
+@media (pointer: coarse) { .kvset .settings-reset { min-height: 44px; margin: -8px 0 !important; } }
+
+/* Change password's list of rules, behind its "i" (Survey's PasswordRequirements). */
+.settings-rules { position: relative; display: flex; align-items: center; gap: 8px; min-height: 18px; }
+.settings-rules-words { color: var(--kv-text-3); font-weight: 400; }
+.settings-rules-words.is-wrong { color: var(--kv-danger-text); font-weight: 500; }
+.kvset .settings-rules-i { position: relative; display: inline-grid; flex: none; place-items: center; width: 18px; height: 18px; padding: 0; border: 1px solid currentcolor; border-radius: 50%; background: transparent; color: var(--kv-text-3); font: italic 700 11px/1 var(--font-ui); cursor: help; }
+.kvset .settings-rules-i:hover { color: var(--kv-text); }
+.kvset .settings-rules-i:active { color: var(--kv-text-3); }
+.kvset .settings-rules-i.is-wrong { color: var(--kv-danger-text); }
+.settings-rules-card { position: absolute; bottom: calc(100% + 8px); left: 0; z-index: 2; width: 300px; max-width: 100%; padding: 12px; border: 1px solid var(--kv-line-strong); border-radius: 8px; background: var(--kv-panel); color: var(--kv-text-3); font-weight: 400; box-shadow: var(--shadow-menu); }
+.settings-rules-card > strong { display: block; margin-bottom: 8px; color: var(--kv-text); font-weight: 600; }
+.settings-rules-card li { display: flex; gap: 8px; line-height: 18px; }
+.settings-rules-card li.is-met { color: var(--kv-ok); }
+.settings-rules-card li > span:first-child { display: inline-flex; flex: none; align-items: center; justify-content: center; width: 12px; height: 18px; }
+.kvset .settings-rules-card > p { margin: 8px 0 0; padding-top: 8px; border-top: 1px solid var(--kv-line); font-size: 11px; line-height: 16px; }
+.settings-human-check { min-height: 65px; }
+@media (pointer: coarse) { .kvset .settings-rules-i::after { content: ""; position: absolute; inset: -14px; } }
+
+/* Crash notes. */
+.kvset .settings-crash-list { display: flex; flex-direction: column; gap: 6px; padding: 0 16px 16px; }
+.settings-crash-list details { padding: 8px 10px; border-radius: 6px; background: var(--kv-raised); }
+.settings-crash-list summary { display: grid; grid-template-columns: auto auto minmax(0, 1fr); align-items: baseline; gap: 8px; border-radius: 4px; color: var(--kv-text); font-size: 12px; cursor: pointer; }
+.settings-crash-list summary:hover { color: var(--kv-text-2); }
+.settings-crash-list summary:active { color: var(--kv-text-3); }
+.settings-crash-list summary:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.settings-crash-when { color: var(--kv-text-3); white-space: nowrap; }
+.settings-crash-what { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.settings-crash-list pre { margin: 8px 0 0; color: var(--kv-text-2); font: 400 11px/16px var(--font-mono); white-space: pre-wrap; overflow-wrap: anywhere; user-select: text; }
+
+/* Company: its people's letters, the log and what it shows. */
+.company-avatar { display: inline-grid; flex: none; place-items: center; width: 28px; height: 28px; border-radius: 50%; background: var(--kv-raised-2); color: var(--kv-text-2); font: 600 12px/1 var(--font-ui); }
+.kvset-logo:has(> .company-avatar) { width: 28px; height: 28px; }
+.company-check { display: flex; align-items: flex-start; gap: 8px; color: var(--kv-text-2); font-size: 12px; line-height: 16px; cursor: pointer; }
+.company-check:hover { color: var(--kv-text); }
+.company-check:active { color: var(--kv-text-3); }
+.company-check input { margin: 1px 0 0; }
+.company-chips { display: flex; flex-wrap: wrap; gap: 4px; }
+.kvset .company-chip { position: relative; height: 28px; margin: 0; padding: 0 10px; border: 1px solid var(--kv-line-strong); border-radius: 999px; background: transparent; color: var(--kv-text-2); font-size: 12px; line-height: 16px; cursor: pointer; --press-fill: var(--kv-pressed-2); }
+@media (hover: hover) { .kvset .company-chip:not([aria-pressed="true"]):hover { background: var(--kv-raised); } }
+.kvset .company-chip[aria-pressed="true"] { border-color: var(--kv-edge); background: var(--kv-raised-2); color: var(--kv-text); font-weight: 600; }
+.company-log > li { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; padding: 8px 16px; border-top: 1px solid var(--kv-line); color: var(--kv-text); font-size: 13px; line-height: 18px; }
+.company-log > li > span { min-width: 0; overflow-wrap: anywhere; }
+.company-log time { flex: none; color: var(--kv-text-3); font-size: 12px; white-space: nowrap; }
+@media (pointer: coarse) {
+  .company-chips { gap: 8px 6px; }
+  .kvset .company-chip { height: 36px; }
+  .kvset .company-chip::after { content: ""; position: absolute; inset: -4px 0; }
+}
+@media (max-width: 640px) {
+  .settings-crash-list summary { grid-template-columns: auto minmax(0, 1fr); }
+  .settings-crash-what { grid-column: 1 / -1; white-space: normal; }
+  .kvset .settings-crash-list { padding-inline: 14px; }
+  .company-log > li { flex-direction: column; gap: 2px; padding-inline: 14px; }
+}

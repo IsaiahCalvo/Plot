@@ -1,7 +1,9 @@
-import { readFileSync } from "node:fs";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { setAccountSource, type AccountView } from "../src/shell/head-menus.ts";
-import { cancelEditProfile, deleteAccountFlow, downloadMyDataFlow, generalHtml, installSettingsWindow, saveEditProfile, setDeleteAccountDialogs, startEditProfile, typeProfileName } from "../src/shell/settings-window.ts";
+import { cancelName, deleteAccountFlow, saveName as saveTypedName, setDeleteAccountDialogs, startName, typeName } from "../src/shell/settings-account.ts";
+import { provideSettingsFrame } from "../src/shell/settings-page.ts";
+import { downloadMyDataFlow } from "../src/shell/settings-privacy.ts";
+import { installSettingsWindow, settingsPageHtml } from "../src/shell/settings-window.ts";
 import { homeConfirm, homeTypedConfirm } from "../src/shell/home-dialog.ts";
 import { profileNameMetadata, profileNameParts, profileNameProblem } from "../src/suite/profile-name.ts";
 import {
@@ -31,18 +33,17 @@ vi.mock("@supabase/supabase-js", () => ({
   }),
 }));
 
-// KAL-907 (suite Home parity, Survey is the standard): Settings > General laid out as Survey's
-// AccountSettings General tab. Profile is First name / Last name / Email rows with Edit profile in the
-// heading line; Display is one Appearance row with Light | Dark | Match system on its right; Account is
-// Survey's rows, words left and a button right, Delete account last (on the hosted Plot, as Your data).
+// Settings > Account and the copy of your data in Privacy and data (KAL-907, KAL-1088), Survey's words: who you are,
+// your name changed in place, Sign out, Delete account last, and a ZIP of everything. The sizes are the shared file's
+// (vendor/survey-feel/home/settingsWindow.css), which the vendor check keeps the same as Survey's.
 
-const titles = (html: string): string[] => [...html.matchAll(/<h3 class="settings-group-title"[^>]*>([^<]+)<\/h3>/g)].map((m) => m[1]!);
-const css = readFileSync("src/styles/account.css", "utf8");
-const rule = (selector: string): string => {
-  const at = css.indexOf(`${selector} {`);
-  expect(at, selector).toBeGreaterThanOrEqual(0);
-  return css.slice(at, css.indexOf("}", at));
+/** One page as the window draws it, for this person, with its note on top. */
+const accountPage = (view: AccountView = signedIn, section = "account"): string => {
+  setAccountSource(() => view);
+  return settingsPageHtml(section);
 };
+/** One row's own HTML. */
+const rowOf = (html: string, id: string) => html.slice(html.indexOf(`data-setting="${id}"`)).split('<div class="kvset-row')[0]!;
 
 const signedIn: AccountView = { available: true, email: "isaiah@example.com", firstName: "Isaiah", lastName: "Calvo" };
 
@@ -60,96 +61,56 @@ function withDocument<T>(hosted: boolean, run: () => T): T {
   }
 }
 
+beforeEach(() => provideSettingsFrame({ section: () => "account", paint: () => {}, go: () => {}, close: () => {}, refresh: () => {} }));
 afterEach(() => {
-  cancelEditProfile();
+  cancelName();
+  provideSettingsFrame(null);
   setAccountSource(() => ({ available: false, email: null }));
 });
 
-describe("Settings > General, Survey's layout (KAL-907)", () => {
-  it("Profile: First name, Last name and Email rows, Edit profile at the heading's right, no picture", () => {
-    const html = generalHtml(signedIn);
-    const profile = html.slice(0, html.indexOf(">Display<"));
-    expect(profile).toMatch(/<div class="settings-section-head"><h3 class="settings-group-title" id="settings-profile-heading">Profile<\/h3><button type="button" class="settings-btn" data-settings-act="edit-profile">Edit profile<\/button><\/div>/);
-    expect(profile).toMatch(/<dt>First name<\/dt><dd>Isaiah<\/dd>/);
-    expect(profile).toMatch(/<dt>Last name<\/dt><dd>Calvo<\/dd>/);
-    expect(profile).toMatch(/<dt>Email<\/dt><dd><span class="settings-profile-value">isaiah@example.com<\/span><span class="settings-field-hint">You can't change your email.<\/span><\/dd>/);
-    expect(profile.indexOf("First name")).toBeLessThan(profile.indexOf("Last name"));
-    expect(profile.indexOf("Last name")).toBeLessThan(profile.indexOf("Email"));
-    // Plot's old Profile is gone: the picture and "Signed in with your Survey account".
-    expect(html).not.toContain("settings-avatar");
-    expect(html).not.toContain("Signed in with your Survey account");
+describe("Settings > Account (KAL-1088)", () => {
+  it("says whose account it is, then the name with Change, the email, and Sign out", () => {
+    const html = accountPage();
+    expect(html).toMatch(/kvset-person__face[^>]*>IC<[^]*kvset-person__name">Isaiah Calvo<[^]*One Kal Voe account for Survey, Walkthru and Plot/);
+    expect(rowOf(html, "name")).toMatch(/kvset-state">Isaiah Calvo<[^]*data-settings-act="change-name" aria-label="Change your name"/);
+    expect(rowOf(html, "email")).toMatch(/can’t be changed\.[^]*isaiah@example\.com/);
+    expect(rowOf(html, "sign-out")).toMatch(/Of Plot, on this device\.[^]*data-settings-act="sign-out"/);
+    // Sign-in, looks and the jobs on this device have sections of their own.
+    expect(html).not.toMatch(/Passkeys|[Pp]assword|data-settings-choice|download-my-data/);
   });
 
-  it("Profile: a name not set reads Not set, in the muted ink", () => {
-    const html = generalHtml({ available: true, email: "a@b.co" });
-    expect(html).toMatch(/<dt>First name<\/dt><dd class="is-empty">Not set<\/dd>/);
-    expect(html).toMatch(/<dt>Last name<\/dt><dd class="is-empty">Not set<\/dd>/);
+  it("a name not set reads Not set, and the person goes by the email", () => {
+    const html = accountPage({ available: true, email: "a@b.co" });
+    expect(rowOf(html, "name")).toContain("Not set");
+    expect(html).toMatch(/kvset-person__name">a</);
   });
 
-  it("Profile: where Plot can't reach the account, the rows are read-only and say so", () => {
-    const html = generalHtml({ available: false, email: "a@b.co", firstName: "A", lastName: "B" });
-    expect(html).not.toContain("edit-profile");
-    expect(html).toContain("your name can't be changed in Plot");
+  it("where Plot can't reach the account, the rows are read-only and say so", () => {
+    const html = accountPage({ available: false, email: "a@b.co", firstName: "A", lastName: "B" });
+    expect(html).not.toMatch(/change-name|sign-out|delete-account/);
+    expect(html).toContain("nothing in it can be changed");
   });
 
-  it("Display: one Appearance row, the words left and Light | Dark | Match system right", () => {
-    const html = generalHtml(signedIn);
-    expect(titles(html)).toEqual(["Profile", "Display", "Account"]);
-    expect(html).not.toMatch(/settings-group-title[^>]*>Appearance</);
-    const row = html.slice(html.indexOf('data-pref-row="appearance"'), html.indexOf(">Account<"));
-    expect(row).toMatch(/<span class="settings-row-name" id="settings-appearance">Appearance<\/span><span class="settings-row-hint">Light, dark, or the same as this device. Saved on this device.<\/span><\/div><div class="settings-row-value"><div class="p-seg" role="group" aria-labelledby="settings-appearance">/);
-    expect(row.match(/data-appearance="/g)).toHaveLength(3);
+  it("signed out: one card that says why to sign in, and nothing else", () => {
+    const html = accountPage({ available: true, email: null });
+    expect(html).toMatch(/Not signed in[^]*data-settings-act="sign-in"/);
+    expect(html).not.toMatch(/sign-out|change-name|delete-account/);
   });
 
-  it("Account: Sign out in Survey's words; off the hosted Plot there is no Delete account (as Your data)", () => {
-    const html = generalHtml(signedIn);
-    const account = html.slice(html.indexOf(">Account<"));
-    expect(account).toMatch(/<span class="settings-row-name">Sign out<\/span><span class="settings-row-hint">Sign out of Plot on this device.<\/span><\/div><div class="settings-row-value"><button type="button" class="settings-btn" data-settings-act="sign-out">Sign out<\/button>/);
-    expect(account).toContain("settings-action-row");
-    expect(html).not.toMatch(/Delete account/);
-    expect(html).not.toContain("Your Project files stay on this computer.");
-    expect(html).not.toContain("Sign out of Plot<");
-  });
-
-  it("Account: signed in, the hosted Plot's Your data is Survey's Download my data; signed out it keeps the jobs file", () => {
-    const html = withDocument(true, () => generalHtml(signedIn));
-    expect(titles(html)).toEqual(["Profile", "Display", "Account"]);
-    expect(html).not.toContain("Browser jobs");
-    const account = html.slice(html.indexOf(">Account<"));
-    expect(account).toMatch(/<span class="settings-row-name">Your data<\/span><span class="settings-row-hint">One ZIP file with your Survey documents, Plot jobs and Walkthru walks, /);
-    expect(account).toMatch(/<button type="button" class="settings-btn" data-settings-act="download-my-data">Download my data<\/button>/);
-    expect(account).not.toContain("data-download-browser-jobs");
-    // Your data first, then Sign out, as Survey.
-    expect(account.indexOf("Your data")).toBeLessThan(account.indexOf("data-settings-act=\"sign-out\""));
-    // Signed out, the hosted Plot still offers the file, under Account.
-    const out = withDocument(true, () => generalHtml({ available: true, email: null }));
-    expect(titles(out)).toEqual(["Profile", "Display", "Account"]);
-    expect(out).not.toContain("sign-out");
-    expect(out).toMatch(/<span class="settings-row-name">Your data<\/span><span class="settings-row-hint">One file with the jobs saved in this browser.<\/span>/);
-    expect(out).toMatch(/<button type="button" class="settings-btn" data-download-browser-jobs>Download my jobs as a file<\/button>/);
-    expect(out).toContain('role="status" data-download-browser-jobs-status');
-    // Where Plot can't reach the account, the jobs file too.
-    expect(withDocument(true, () => generalHtml({ ...signedIn, available: false }))).toContain("data-download-browser-jobs>Download my jobs as a file<");
-  });
-
-  it("Edit profile: Survey's form in place of Profile, then back with Cancel", () => {
+  it("Change: the form stands in the name's place, and Cancel puts the name back", () => {
     setAccountSource(() => signedIn);
-    withDocument(false, () => startEditProfile());
-    const html = generalHtml(signedIn);
-    expect(titles(html)).toEqual(["Profile"]);
-    expect(html).toContain("data-settings-profile-form");
-    expect(html).toMatch(/<label for="settings-first-name">First name<\/label><input id="settings-first-name" name="first" type="text" value="Isaiah" autocomplete="given-name"/);
-    expect(html).toMatch(/<label for="settings-last-name">Last name<\/label><input id="settings-last-name" name="last" type="text" value="Calvo" autocomplete="family-name"/);
-    expect(html).toMatch(/<input id="settings-email" data-kind="name" type="email" value="isaiah@example.com" autocomplete="email" disabled>/);
-    expect(html).toContain("You can't change your email.");
-    // Nothing changed yet, so Save changes waits.
-    expect(html).toMatch(/<button type="submit" class="settings-btn is-primary is-form" disabled data-settings-save-profile>Save changes<\/button>/);
-    expect(html).toContain('data-settings-act="cancel-profile">Cancel<');
-    withDocument(false, () => cancelEditProfile());
-    expect(titles(generalHtml(signedIn))).toEqual(["Profile", "Display", "Account"]);
+    withDocument(false, () => startName());
+    const html = accountPage();
+    expect(html).toMatch(/<form class="kvset-form" data-setting="name" data-settings-name-form/);
+    expect(html).toMatch(/First name<input[^>]*value="Isaiah" autocomplete="given-name"/);
+    expect(html).toMatch(/Last name<input[^>]*value="Calvo" autocomplete="family-name"/);
+    // Nothing changed yet, so Save waits.
+    expect(html).toMatch(/data-settings-save-name disabled/);
+    withDocument(false, () => cancelName());
+    expect(accountPage()).not.toContain("data-settings-name-form");
   });
 
-  it("Save changes: saves the name through the shared account and says so; a problem stays in the form", async () => {
+  it("Save: saves the name through the shared account and says so; a problem stays over the form", async () => {
     const saveName = vi.fn(async (first: string, last: string) => (first === "Bad" ? { problem: "Plot couldn’t save your name. Try again." } : { message: `Saved ${first} ${last}.` }));
     setAccountSource(() => signedIn);
     const saved = (globalThis as { document?: unknown }).document;
@@ -162,89 +123,30 @@ describe("Settings > General, Survey's layout (KAL-907)", () => {
     try {
       delete (globalThis as Record<string, unknown>).__plotSettingsWindow;
       installSettingsWindow({ signIn: () => {}, signOut: () => {}, shortcuts: () => {}, toolSets: () => {}, saveName });
-      startEditProfile();
-      // Nothing changed: Save changes waits and nothing is sent.
-      expect(typeProfileName("first", "Isaiah ")).toBe(false);
-      await saveEditProfile();
+      startName();
+      // Nothing changed: Save waits and nothing is sent.
+      expect(typeName("first", "Isaiah ")).toBe(false);
+      await saveTypedName();
       expect(saveName).not.toHaveBeenCalled();
-      // A changed name wakes Save changes; the save leaves the form and shows Survey's note.
-      expect(typeProfileName("first", "Isa")).toBe(true);
-      expect(generalHtml(signedIn)).toMatch(/value="Isa"/);
-      await saveEditProfile();
+      // A changed name wakes Save; the save leaves the form and shows the note.
+      expect(typeName("first", "Isa")).toBe(true);
+      expect(accountPage()).toMatch(/value="Isa"/);
+      await saveTypedName();
       expect(saveName).toHaveBeenLastCalledWith("Isa", "Calvo");
-      const after = generalHtml(signedIn);
-      expect(after).not.toContain("data-settings-profile-form");
-      expect(after).toMatch(/<div class="settings-note is-message" role="status">Saved Isa Calvo.<\/div>/);
-      // A refusal keeps the form and what was typed, with the calm alert above it.
-      startEditProfile();
-      typeProfileName("first", "Bad");
-      await saveEditProfile();
-      const refused = generalHtml(signedIn);
-      expect(refused).toContain("data-settings-profile-form");
+      const after = accountPage();
+      expect(after).not.toContain("data-settings-name-form");
+      expect(after).toContain('<div class="kvset-note" role="status">Saved Isa Calvo.</div>');
+      // A refusal keeps the form and what was typed, with the alert above it.
+      startName();
+      typeName("first", "Bad");
+      await saveTypedName();
+      const refused = accountPage();
+      expect(refused).toContain("data-settings-name-form");
       expect(refused).toMatch(/value="Bad"/);
-      expect(refused).toContain('<div class="settings-note is-error" role="alert">Plot couldn’t save your name. Try again.</div>');
+      expect(refused).toContain('<div class="kvset-note is-bad" role="alert">Plot couldn’t save your name. Try again.</div>');
     } finally {
       (globalThis as { document?: unknown }).document = saved;
     }
-  });
-
-});
-
-describe("Settings > General, Survey's sizes (AccountSettings.css, ButtonGroup.css)", () => {
-  it("sections: 15px 700 headings, 14px and a hairline between sections", () => {
-    expect(rule("[data-settings-window] .settings-group-title")).toMatch(/margin: 0 0 16px;[\s\S]*font: 700 15px \/ normal var\(--font-ui\);[\s\S]*letter-spacing: -0\.02em;/);
-    expect(rule("[data-settings-window] .settings-group + .settings-group")).toMatch(/margin-top: 14px;\s*padding-top: 14px;\s*border-top: 1px solid var\(--hairline-mid\);/);
-  });
-
-  it("rows: words left, control right, 16px apart, 18px between rows; titles 13/600, hints 12/1.45", () => {
-    expect(rule("[data-settings-window] .settings-row")).toMatch(/display: flex;[\s\S]*justify-content: space-between;[\s\S]*gap: 16px;/);
-    expect(rule("[data-settings-window] .settings-row + .settings-row")).toContain("margin-top: 18px;");
-    expect(rule("[data-settings-window] .settings-action-row")).toContain("align-items: center;");
-    expect(rule("[data-settings-window] .settings-row-name")).toContain("font: 600 13px / normal var(--font-ui);");
-    expect(rule("[data-settings-window] .settings-row-hint")).toContain("font: 400 12px / 1.45 var(--font-ui);");
-  });
-
-  it("Profile rows: a 120px label column, 10px rows with a hairline between, 12px labels and 13px values", () => {
-    expect(rule("[data-settings-window] .settings-profile-row")).toMatch(/grid-template-columns: 120px minmax\(0, 1fr\);[\s\S]*gap: 16px;[\s\S]*padding: 10px 0;/);
-    expect(rule("[data-settings-window] .settings-profile-row + .settings-profile-row")).toContain("border-top: 1px solid var(--hairline-mid);");
-    expect(rule("[data-settings-window] .settings-profile-row dt")).toContain("font: 500 12px / normal var(--font-ui);");
-    expect(rule("[data-settings-window] .settings-profile-row dd")).toContain("font: 400 13px / normal var(--font-ui);");
-    expect(rule("[data-settings-window] .settings-section-head")).toMatch(/justify-content: space-between;[\s\S]*margin-bottom: 8px;/);
-  });
-
-  it("buttons: Survey's small Settings button, 28px, 12px words, the identifying line", () => {
-    const btn = rule("[data-settings-window] .settings-btn");
-    expect(btn).toContain("min-height: 28px;");
-    expect(btn).toContain("padding: 4px 12px;");
-    expect(btn).toContain("border: 1px solid var(--edge);");
-    expect(btn).toContain("background: transparent;");
-    expect(btn).toContain("font: 500 12px / 1.2 var(--font-ui);");
-  });
-
-  it("the segmented choice: Survey's small button group, the chosen one neutral (never Plot's blue wash)", () => {
-    expect(rule("[data-settings-window] .settings-row .p-seg")).toMatch(/display: inline-flex;[\s\S]*border: 1px solid var\(--hairline-mid\);[\s\S]*border-radius: 6px;[\s\S]*background: var\(--panel\);/);
-    const item = rule("[data-settings-window] .settings-row .p-seg-btn");
-    expect(item).toContain("min-height: 26px;");
-    expect(item).toContain("padding: 0 10px;");
-    expect(item).toContain("font: 500 11px / 1.2 var(--font-ui);");
-    expect(item).toContain("color: var(--ink-body);");
-    const chosen = rule('[data-settings-window] .settings-row .p-seg-btn[aria-pressed="true"]');
-    expect(chosen).toContain("background: var(--fill-2);");
-    expect(chosen).toContain("font-weight: 600;");
-    expect(chosen).not.toContain("accent");
-  });
-
-  it("the pressed step is Survey's in each theme: raised-2 in light, ground in dark", () => {
-    // It is the app's own press now (KAL-1001), so Settings names no press of its own.
-    expect(css).not.toContain("--set-pressed");
-    const [light, dark] = readFileSync("src/styles/tokens.css", "utf8").split("color-scheme: dark;");
-    expect(light).toContain("--pressed: #ebebeb;");
-    expect(dark).toContain("--pressed: #131315;");
-  });
-
-  it("Plot's old Profile picture and the large Appearance control are gone", () => {
-    expect(css).not.toContain(".settings-avatar");
-    expect(css).not.toContain(".settings-group > .p-seg");
   });
 });
 
@@ -263,30 +165,18 @@ describe("the account's name (Survey's profileNameParts)", () => {
   });
 });
 
-describe("Settings > General > Account > Delete account (KAL-907, Survey's)", () => {
-  const hostedGeneral = (view: AccountView = signedIn) => withDocument(true, () => generalHtml(view));
+describe("Settings > Account > Delete account (KAL-907, Survey's)", () => {
+  const hosted = (view: AccountView = signedIn) => withDocument(true, () => accountPage(view));
 
-  it("the row: last in Account, Survey's words, the small red button; hosted, signed in and reachable only", () => {
-    const html = hostedGeneral();
-    const account = html.slice(html.indexOf(">Account<"));
-    expect(account).toMatch(/<div class="settings-row settings-action-row settings-danger-zone" data-pref-row="delete-account"><div class="settings-row-words"><span class="settings-row-name">Delete account<\/span><span class="settings-row-hint">Permanently remove your account and its data.<\/span><\/div><div class="settings-row-value"><button type="button" class="settings-btn is-danger" data-settings-act="delete-account">Delete account<\/button><\/div><\/div>/);
-    // Your data, Sign out, then Delete account, as Survey.
-    expect(account.indexOf("Your data")).toBeLessThan(account.indexOf('data-settings-act="sign-out"'));
-    expect(account.indexOf('data-settings-act="sign-out"')).toBeLessThan(account.indexOf('data-settings-act="delete-account"'));
+  it("the row: last on the page, in a card of its own; hosted, signed in and reachable only", () => {
+    const html = hosted();
+    expect(html).toMatch(/<section class="kvset-part is-danger"><div class="kvset-card"><div class="kvset-row has-line" data-setting="delete-account">/);
+    expect(rowOf(html, "delete-account")).toMatch(/Removes everything in all three apps\.[^]*data-settings-act="go-download">Download your data first<[^]*class="kvset-btn is-danger" data-settings-act="delete-account" aria-label="Delete account"/);
+    expect(html.indexOf('data-setting="sign-out"')).toBeLessThan(html.indexOf('data-setting="delete-account"'));
     // Not on a Plot that isn't hosted (as Your data), not signed out, not where Plot can't reach the account.
-    expect(generalHtml(signedIn)).not.toContain("delete-account");
-    expect(hostedGeneral({ available: true, email: null })).not.toContain("delete-account");
-    expect(hostedGeneral({ ...signedIn, available: false })).not.toContain("delete-account");
-  });
-
-  it("the red button is Survey's .account-btn-danger.account-btn-sm: soft red wash, red line, red words, 600", () => {
-    const red = rule("[data-settings-window] .settings-btn.is-danger");
-    expect(red).toContain("border-color: var(--error);");
-    expect(red).toContain("background: color-mix(in srgb, var(--error) 16%, transparent);");
-    expect(red).toContain("color: var(--error-text);");
-    expect(red).toContain("font-weight: 600;");
-    expect(rule("[data-settings-window] .settings-btn.is-danger:hover:not(:disabled)")).toContain("color-mix(in srgb, var(--error) 28%, transparent)");
-    expect(rule("[data-settings-window] .settings-btn.is-danger:disabled")).toContain("color: var(--ink-off);");
+    expect(accountPage()).not.toContain("delete-account");
+    expect(hosted({ available: true, email: null })).not.toContain("delete-account");
+    expect(hosted({ ...signedIn, available: false })).not.toContain("delete-account");
   });
 
   it("the words: Survey's two dialogs, and one sentence that it is the account for all three apps", () => {
@@ -365,7 +255,7 @@ describe("Settings > General > Account > Delete account (KAL-907, Survey's)", ()
       await deleteAccountFlow();
     });
     expect(removed).not.toHaveBeenCalled();
-    expect(hostedGeneral()).toContain('<div class="settings-note is-error" role="alert">Type DELETE to confirm account deletion.</div>');
+    expect(hosted()).toContain('<div class="kvset-note is-bad" role="alert">Type DELETE to confirm account deletion.</div>');
   });
 
   it("on its way the button reads Deleting account… and is off; a failure shows Survey's words and the button comes back", async () => {
@@ -377,16 +267,16 @@ describe("Settings > General > Account > Delete account (KAL-907, Survey's)", ()
       install(removed);
       const going = deleteAccountFlow();
       await vi.waitFor(() => expect(removed).toHaveBeenCalled());
-      expect(withDocument(true, () => generalHtml(signedIn))).toContain('class="settings-btn is-danger" data-settings-act="delete-account" disabled>Deleting account…</button>');
+      expect(hosted()).toMatch(/data-settings-act="delete-account"[^>]*aria-busy="true" disabled>[^]*?Deleting…/);
       // A second press while one is on its way sends nothing more.
       await deleteAccountFlow();
       expect(removed).toHaveBeenCalledTimes(1);
       fail(new Error(ACCOUNT_DELETION_ERROR_TEXT[503]));
       await going;
     });
-    const after = hostedGeneral();
-    expect(after).toContain(`<div class="settings-note is-error" role="alert">We couldn't cancel your subscription safely, so nothing was deleted. Try again or contact support.</div>`);
-    expect(after).toContain('data-settings-act="delete-account">Delete account</button>');
+    const after = hosted();
+    expect(after).toContain(`<div class="kvset-note is-bad" role="alert">We couldn't cancel your subscription safely, so nothing was deleted. Try again or contact support.</div>`);
+    expect(after).not.toMatch(/data-settings-act="delete-account"[^>]*disabled/);
   });
 
   it("the request: one POST to Survey's delete-account with { confirmation: \"DELETE\" }; Survey's words for each failure", async () => {
@@ -455,8 +345,8 @@ describe("Settings > General > Account > Delete account (KAL-907, Survey's)", ()
   });
 });
 
-describe("Settings > General > Account > Your data (KAL-907, Survey's Download my data)", () => {
-  const hostedGeneral = (view: AccountView = signedIn) => withDocument(true, () => generalHtml(view));
+describe("Settings > Privacy and data > Your data (KAL-907, Survey's Download my data)", () => {
+  const data = (view: AccountView = signedIn) => withDocument(true, () => accountPage(view, "privacy"));
 
   async function hosted<T>(work: () => Promise<T>): Promise<T> {
     const saved = (globalThis as { document?: unknown }).document;
@@ -473,11 +363,15 @@ describe("Settings > General > Account > Your data (KAL-907, Survey's Download m
     installSettingsWindow({ signIn: () => {}, signOut: () => {}, shortcuts: () => {}, toolSets: () => {}, downloadMyData });
   }
 
-  it("the row: Survey's words, the hint lists what the ZIP holds, before Sign out", () => {
-    const account = hostedGeneral().slice(hostedGeneral().indexOf(">Account<"));
-    expect(account).toContain('<div class="settings-row settings-action-row" data-pref-row="your-data"><div class="settings-row-words"><span class="settings-row-name">Your data</span><span class="settings-row-hint">One ZIP file with your Survey documents, Plot jobs and Walkthru walks, with their marks, photos and audio, and your account details. <a class="settings-text-link" href="https://kalvoe.com/privacy" target="_blank" rel="noopener noreferrer">Privacy policy</a></span></div><div class="settings-row-value"><button type="button" class="settings-btn" data-settings-act="download-my-data">Download my data</button></div></div>');
-    // Not on a Plot that isn't hosted.
-    expect(generalHtml(signedIn)).not.toContain("download-my-data");
+  it("the row: signed in it is the whole account, with no account it is the jobs in this browser; hosted only", () => {
+    expect(rowOf(data(), "download-data")).toMatch(/Documents, jobs and walks from all three apps, with their marks, photos and audio, in one ZIP file\.[^]*data-settings-act="download-my-data" aria-label="Download my data"/);
+    expect(data()).not.toContain("data-download-browser-jobs");
+    for (const view of [{ available: true, email: null }, { ...signedIn, available: false }]) {
+      const out = data(view);
+      expect(out).toMatch(/Jobs in this browser[^]*One file with the jobs saved in this browser\.[^]*role="status" data-download-browser-jobs-status[^]*data-download-browser-jobs aria-label="Download my jobs as a file"/);
+      expect(out).not.toContain("download-my-data");
+    }
+    expect(accountPage(signedIn, "privacy")).not.toMatch(/download-my-data|data-download-browser-jobs/);
   });
 
   it("on its way: Gathering your data…, then Downloading files N of M…, off; then Survey's saved words", async () => {
@@ -492,18 +386,18 @@ describe("Settings > General > Account > Your data (KAL-907, Survey's Download m
       install(exported);
       const going = downloadMyDataFlow();
       await vi.waitFor(() => expect(exported).toHaveBeenCalled());
-      expect(generalHtml(signedIn)).toContain('data-settings-act="download-my-data" disabled>Gathering your data…</button>');
+      expect(accountPage(signedIn, "privacy")).toMatch(/Gathering your data…[^]*data-settings-act="download-my-data"[^>]*disabled/);
       report({ done: 1, total: 3 });
-      expect(generalHtml(signedIn)).toContain('data-settings-act="download-my-data" disabled>Downloading files 1 of 3…</button>');
+      expect(accountPage(signedIn, "privacy")).toMatch(/Downloading files: 1 of 3[^]*data-settings-act="download-my-data"[^>]*disabled/);
       // A second press while one is on its way asks for nothing more.
       await downloadMyDataFlow();
       expect(exported).toHaveBeenCalledTimes(1);
       finish({ parts: 1, failures: [] });
       await going;
     });
-    const after = hostedGeneral();
-    expect(after).toContain('<div class="settings-note is-message" role="status">Your data was saved as a ZIP file.</div>');
-    expect(after).toContain('data-settings-act="download-my-data">Download my data</button>');
+    const after = data();
+    expect(after).toContain('<div class="kvset-note" role="status">Your data was saved as a ZIP file.</div>');
+    expect(after).not.toMatch(/data-settings-act="download-my-data"[^>]*disabled/);
   });
 
   it("parts and failed files in Survey's words; a refusal shows Survey's error words", async () => {
@@ -512,17 +406,17 @@ describe("Settings > General > Account > Your data (KAL-907, Survey's Download m
       install(async () => ({ parts: 2, failures: ["plot-files/jobs/a/r1.plt: no download link"] }));
       await downloadMyDataFlow();
     });
-    expect(hostedGeneral()).toContain("Your data was saved as 2 ZIP files. 1 file(s) could not be downloaded; the list is in errors.txt.");
+    expect(data()).toContain("Your data was saved as 2 ZIP files. 1 file(s) could not be downloaded; the list is in errors.txt.");
     await hosted(async () => {
       install(async () => { throw new Error("You were signed out. Sign in again, then download your data."); });
       await downloadMyDataFlow();
     });
-    expect(hostedGeneral()).toContain('<div class="settings-note is-error" role="alert">You were signed out. Sign in again, then download your data.</div>');
+    expect(data()).toContain('<div class="kvset-note is-bad" role="alert">You were signed out. Sign in again, then download your data.</div>');
     await hosted(async () => {
       install(async () => { throw new Error(""); });
       await downloadMyDataFlow();
     });
-    expect(hostedGeneral()).toContain(`<div class="settings-note is-error" role="alert">Your data couldn't be downloaded.</div>`);
+    expect(data()).toContain(`<div class="kvset-note is-bad" role="alert">Your data couldn't be downloaded.</div>`);
   });
 
   it("the shared account's export-account, as the signed-in account, with this browser's jobs", async () => {

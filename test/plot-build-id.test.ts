@@ -2,7 +2,7 @@ import { accountMenuHtml } from "../src/shell/home.ts";
 import { describe, expect, it } from "vitest";
 import { plotBuildId } from "../build-id.config.ts";
 import { plotBuild } from "../src/shell/build-id.ts";
-import { settingsWindowHtml } from "../src/shell/settings-window.ts";
+import { settingsPageHtml } from "../src/shell/settings-window.ts";
 
 // Grok, Dec 6: plot.kalvoe.com showed no build id, so a tester couldn't confirm which commit it served.
 describe("Plot's build id", () => {
@@ -18,9 +18,8 @@ describe("Plot's build id", () => {
     expect(plotBuild()).toMatch(/^([0-9a-f]{7}|dev)$/);
   });
 
-  it("shows in the account menu's footer, as Survey's; Settings keeps it out of sight for scripts (KAL-907 round 5)", () => {
-    const html = settingsWindowHtml();
-    expect(html).toContain(`<code class="settings-build" data-plot-build-id hidden>${plotBuild()}</code>`);
+  it("shows in the account menu's footer and in Settings > Help and about, as Survey's", () => {
+    expect(settingsPageHtml("help")).toContain(`build ${plotBuild()}`);
     expect(accountMenuHtml(undefined, plotBuild())).toContain(`<span>Build ${plotBuild()}</span>`);
   });
 });

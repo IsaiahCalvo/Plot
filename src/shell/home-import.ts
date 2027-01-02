@@ -55,11 +55,11 @@ function appRowHtml(app: TransferTarget): string {
   return rowHtml({ attrs: `data-home-app="${app}" aria-haspopup="true"`, icon: icon(app === "survey" ? "surveyApp" : "walkthruApp", 18), words: APP_WORDS[app], side: icon("sChevRight", 14) });
 }
 
-export function homeImportBodyHtml(options: { storageOnly: boolean; google: boolean; googleConnected: boolean | null; microsoftConnected: boolean; apps?: readonly TransferTarget[] }): string {
+export function homeImportBodyHtml(options: { google: boolean; googleConnected: boolean | null; microsoftConnected: boolean; apps?: readonly TransferTarget[] }): string {
   // `google` is whether anyone is signed in: Google Drive hangs on the Kal Voe account.
   const word = (connected: boolean | null) => driveWord({ signedIn: options.google, connected });
-  const create = options.storageOnly ? "" : `<section aria-label="Create in Plot">${rowHtml({ attrs: "data-home-blank", icon: icon("sDoc", 18), words: "New document" })}</section>`;
-  const file = options.storageOnly ? "" : `<input type="file" accept="${HOME_IMPORT_ACCEPT}${deviceJobsImporter() ? ",.json" : ""}" multiple hidden data-home-file-input />
+  const create = `<section aria-label="Create in Plot">${rowHtml({ attrs: "data-home-blank", icon: icon("sDoc", 18), words: "New document" })}</section>`;
+  const file = `<input type="file" accept="${HOME_IMPORT_ACCEPT}${deviceJobsImporter() ? ",.json" : ""}" multiple hidden data-home-file-input />
       ${rowHtml({ attrs: 'data-home-files aria-describedby="home-import-formats"', icon: icon("sUpload", 18), words: "Choose a file", small: `<small id="home-import-formats">${KINDS}</small>` })}`;
   return `<div class="new-import" data-page="main" data-busy="false">
     <div class="new-import__main">${create}<section class="new-import__from" aria-labelledby="home-import-from"><h3 id="home-import-from">Import</h3>${file}
@@ -158,7 +158,6 @@ export async function askApps(userId: string | null, storage = deviceStorage()):
 }
 
 export type HomeImportOptions = {
-  storageOnly: boolean;
   userId: string | null;
   projects: readonly { id: string; name: string; editable: boolean }[];
   signIn: () => void;
@@ -175,13 +174,13 @@ export type HomeImportOptions = {
 export function showHomeImport(options: HomeImportOptions): void {
   if (document.querySelector("[data-home-import]")) return;
   const google = googleDriveAvailable();
-  const apps = options.storageOnly ? [] : knownApps(options.userId);
+  const apps = knownApps(options.userId);
   let importing = false;
   const dialog = openHomeDialog({
-    title: options.storageOnly ? "Connected Storage" : "New / Import",
+    title: "New / Import",
     width: 400,
     className: "home-import-card",
-    bodyHtml: homeImportBodyHtml({ storageOnly: options.storageOnly, google, googleConnected: googleDriveLinked(), microsoftConnected: microsoftConnected(), apps }),
+    bodyHtml: homeImportBodyHtml({ google, googleConnected: googleDriveLinked(), microsoftConnected: microsoftConnected(), apps }),
   });
   const card = dialog.card;
   card.setAttribute("data-home-import", "");
@@ -263,8 +262,6 @@ export function showHomeImport(options: HomeImportOptions): void {
       void take([...(event.dataTransfer?.files ?? [])]);
     });
   }
-  if (options.storageOnly) return;
-
   const bindApp = (app: TransferTarget) => {
     // Asked for as the window opens, so the list is there when its row is pressed.
     const files = new AppFiles(app, options);

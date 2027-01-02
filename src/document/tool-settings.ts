@@ -108,6 +108,8 @@ export type ToolSettings = {
   readonly polarSnapStep?: number;
   /** Settings' Shift snap angle: 45 or 90. Absent is 15, as Survey's. */
   readonly shiftStepDeg?: number;
+  /** Settings' Hold to shape is off: a sketch held still stays ink. Absent is on. */
+  readonly holdToShapeOff?: true;
   /** Settings' Units: where Set scale starts. Absent is imperial. */
   readonly units?: "metric";
 };
@@ -314,6 +316,7 @@ export function parseToolSettings(raw: unknown): ToolSettings {
     ...(kindsOff.length > 0 ? { snapKindsOff: kindsOff } : {}),
     ...(typeof raw.polarDeg === "number" && POLAR_STEPS.includes(raw.polarDeg) && raw.polarDeg !== DEFAULT_POLAR_DEG ? { polarDeg: raw.polarDeg } : {}),
     ...(typeof raw.shiftStepDeg === "number" && raw.shiftStepDeg !== SHIFT_STEP_DEG && SHIFT_STEP_CHOICES.includes(raw.shiftStepDeg) ? { shiftStepDeg: raw.shiftStepDeg } : {}),
+    ...(raw.holdToShapeOff === true ? { holdToShapeOff: true as const } : {}),
     ...(raw.units === "metric" ? { units: "metric" as const } : {}),
   };
 }

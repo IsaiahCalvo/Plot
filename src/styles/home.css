@@ -2909,34 +2909,7 @@ a.home-dialog-btn { display: inline-flex; align-items: center; box-sizing: borde
 .home-drag-count { position: absolute; top: 2px; left: 2px; z-index: 20; min-width: 20px; height: 20px; box-sizing: border-box; padding: 0 6px; border-radius: 10px; background: var(--ink); color: var(--panel); font: 700 11px/20px var(--font-ui); text-align: center; }
 .home-dialog .ic { stroke-width: 1.5; }
 
-/* P6 (decision 10): Settings in Survey's shell (AccountSettings.css): a dim
-   backdrop with no blur; the card 900px, min(760px, 90vh), fading in from
-   0.98 and out the same way; the head 14px 18px on surface-2 with the
-   18/700 title and a 24px × (13px glyph, no plate); the section list is
-   settingsRail.css; the pane 18px 24px on surface-1; sections 15/700 with 16px
-   under, rows 12px labels over 13px values. */
-.rw-backdrop[data-rail-window-pop="settings"] {
-  background: var(--overlay);
-  animation: home-scrim-in var(--motion-dialog) var(--ease-out);
-}
-[data-rail-window-pop="settings"] > .rw-window {
-  width: min(900px, 95vw);
-  height: min(760px, 90vh);
-  max-height: 90vh;
-  border: 1px solid var(--hairline-mid);
-  border-radius: 10px;
-  background: var(--desk);
-  overflow: hidden;
-  animation: home-dialog-in var(--motion-dialog) var(--ease-out);
-}
-.rw-backdrop[data-rail-window-pop="settings"].is-leaving-pop > .rw-window { animation: home-dialog-out var(--motion-dialog-exit) var(--ease-in) forwards; }
-[data-rail-window-pop="settings"] .rw-head {
-  min-height: 0;
-  padding: 14px 18px;
-  border-bottom: 1px solid var(--hairline-mid);
-  background: var(--panel);
-}
-[data-rail-window-pop="settings"] .rw-head h2 { color: var(--ink); font: 700 18px/normal var(--font-ui); letter-spacing: -0.03em; }
+/* A window's x, as Survey's: a 24px button with a 13px glyph and no plate (Keyboard shortcuts). */
 .rw-x {
   display: inline-grid;
   place-items: center;
@@ -2954,40 +2927,6 @@ a.home-dialog-btn { display: inline-flex; align-items: center; box-sizing: borde
 .rw-x:hover { color: var(--ink); }
 .rw-x:active > .ic { transform: scale(.88); transition: none; }
 .rw-x:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
-[data-rail-window-pop="settings"] .rw-body { flex: 1; min-height: 0; overflow: hidden; }
-[data-rail-window-pop="settings"] .settings-panes { padding: 18px 24px; background: var(--desk); color: var(--ink); font: 400 13px/normal var(--font-ui); }
-/* The sections, rows, Profile and the choices inside General: account.css (KAL-907, Survey's AccountSettings.css). */
-/* On a phone Settings is the whole screen: the head, then the slim rail with the pane beside it
-   (Survey's AccountSettings.css phone block). It sits here to come after the desktop rules above. */
-@media (max-width: 640px), (max-device-width: 599px) and (pointer: coarse), (max-device-height: 599px) and (pointer: coarse) {
-  /* Over the page head's menus and picture (z 91), under the dialogs it opens (4300). */
-  #app .rw-backdrop[data-rail-window-pop="settings"] { z-index: 4200; padding: 0; }
-  #app .rw-backdrop[data-rail-window-pop="settings"] > .rw-window {
-    margin: 0;
-    position: absolute;
-    inset: 0;
-    width: 100%;
-    max-width: none;
-    height: 100%;
-    max-height: none;
-    border: 0;
-    border-radius: 0;
-    background: var(--panel);
-  }
-  [data-rail-window-pop="settings"] .rw-head { padding-top: calc(14px + env(safe-area-inset-top, 0px)); }
-  [data-rail-window-pop="settings"] .rw-x { position: relative; }
-  [data-rail-window-pop="settings"] .rw-x::after { content: ""; position: absolute; inset: -10px; }
-  [data-rail-window-pop="settings"] .settings-win { --settings-rail-foot: env(safe-area-inset-bottom, 0px); }
-  [data-rail-window-pop="settings"] .settings-panes {
-    padding-bottom: calc(18px + env(safe-area-inset-bottom, 0px));
-    background: var(--panel);
-  }
-  /* A card is a well in the sheet, as in Survey and Walkthru on a phone. */
-  [data-rail-window-pop="settings"] .settings-account { background: var(--desk); }
-}
-@media (max-width: 640px) {
-  [data-rail-window-pop="settings"] .settings-panes { padding-inline: 14px; }
-}
 
 /* P17: the Preview pane glides open and shut over the panel time, keeping its width (Survey's hub.css). */
 .home-ledger.has-preview { transition: grid-template-columns var(--motion-panel) var(--ease-out); }

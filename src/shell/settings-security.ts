@@ -1,22 +1,25 @@
+import type { SignInIdentity } from "../vendor/survey-feel/home/settingsSecurity.js";
 import { bindTurnstile, siteKey, turnstileBroken, turnstileResponse } from "../suite/turnstile.ts";
 import { EMPTY_PASSWORD, HUMAN_CHECK_FOR_LINK, HUMAN_CHECK_TO_SAVE, passwordChangeProblem, passwordTyped, resetLinkSentWords, type PasswordDraft } from "../suite/password-change.ts";
 import type { PasswordOwner } from "../suite/auth-flow.ts";
 import { failureWords } from "../vendor/survey-feel/failureWords.js";
 import { accountsUrl, usesAccountsPage } from "../vendor/survey-feel/kalvoeAccounts.js";
 import {
-  readSignInSecurity, SECURITY_UNREAD, SIGN_OUT_ELSEWHERE, signInSecurityRows, signOutEverywhereElse,
-  type SignInSecurity, type SignInSecurityRow, type SignInServer,
-} from "../vendor/survey-feel/settingsSecurity.js";
+  readSignInSecurity, removeLoginWords, SECURITY_UNREAD, SIGN_OUT_ELSEWHERE, signInRows, signInSecurityRows, signOutEverywhereElse,
+  type SignInRow, type SignInSecurity, type SignInSecurityRow, type SignInServer,
+} from "../vendor/survey-feel/home/settingsSecurity.js";
 import { accountView, type AccountView } from "./head-menus.ts";
 import { homeConfirm } from "./home-dialog.ts";
+import { icon } from "./icons.ts";
+import { clearSettingsNote, drawSettings, failInSettings, sayInSettings, showSettingValue } from "./settings-page.ts";
 import { fillPasswords, passwordFormHtml, passwordRulesLineHtml } from "./settings-password.ts";
-import { button, esc, group, noteHtml, row, type SettingsNote } from "./settings-rows.ts";
+import { button, failed, link, part, row } from "./settings-rows.ts";
 
 /**
- * Settings > Sign-in and security (KAL-1088): a password, passkeys, two-step sign-in, Google and Microsoft, and
- * Sign out everywhere else. The rows and words are Survey's own file, which all three apps share. Passkeys and
- * two-step sign-in change on the one Kal Voe account page; the password does too, but for the desktop app, which
- * keeps a form of its own.
+ * Settings > Sign-in and security (KAL-1088), Survey's SettingsSecurity.jsx: a password, passkeys, two-step sign-in,
+ * signing in with Google and Microsoft, and Sign out everywhere else. The rows and words are Survey's own file, which
+ * all three apps share. Passkeys and two-step sign-in change on the one Kal Voe account page; the password does too,
+ * but for the desktop app, which keeps a form of its own. The drives those companies hold are in Connected services.
  */
 
 type Answer = { problem: string } | { message: string };
@@ -27,25 +30,27 @@ export type SecurityActions = {
   savePassword?: (input: { current: string; next: string; captchaToken?: string }) => Promise<Answer>;
   /** Emails a link that sets a new password: null when it went, else why not. */
   resetLink?: (email: string, captchaToken?: string) => Promise<string | null>;
+  /** A web page leaves for the accounts page; the desktop app opens it beside. */
+  addLogin?: (provider: "google" | "azure") => Promise<void>;
+  removeLogin?: (identities: readonly SignInIdentity[]) => Promise<void>;
 };
 
 const PANE = '[data-settings-pane="security"]';
 let actions: SecurityActions = {};
-/** Draws the pane again in place (settings-window.ts). */
-let repaint: () => void = () => {};
 
 /** What the server last said, and for whom: another account never sees it. */
 let now: SignInSecurity | null = null;
 let readFor: string | null = null;
 let unread = false;
 
-let note: SettingsNote | null = null;
 let changing = false;
 /** Kept here and in the boxes only, never in the markup; gone when the form closes. */
 let draft: PasswordDraft = EMPTY_PASSWORD;
 let rulesOpen = false;
 let saving = false;
 let signingOut = false;
+/** The login being added or removed. */
+let loginBusy = "";
 
 const who = (view: AccountView = accountView()): string | null => (view.available && view.email ? view.userId || view.email : null);
 const owner = (): PasswordOwner => {
@@ -55,38 +60,42 @@ const owner = (): PasswordOwner => {
 
 function control(one: SignInSecurityRow, known: SignInSecurity | null): string {
   if (!one.button) return "";
-  if (one.key === "companies") return button(one.button, 'data-settings-act="security-companies"');
   const here = usesAccountsPage();
   // The form proves it is them by the old password, so it needs one; with two-step sign-in on, the page also asks for the code.
   if (one.key === "password" && !here && known?.password && !known.twoStep && actions.savePassword) {
     return changing ? "" : button(one.button, 'data-settings-act="change-password"');
   }
-  return `<a class="settings-btn" href="${esc(accountsUrl(one.page || "security"))}"${here ? "" : ' target="_blank" rel="noreferrer"'}>${esc(one.button)}</a>`;
+  return link(one.button, accountsUrl(one.page || "security"), { here });
 }
+
+function loginHtml(one: SignInRow): string {
+  const act = one.action === "add" ? "Add" : "Remove";
+  const press = one.action ? button(act, `data-settings-act="login" data-login="${one.key}"`, { ...(one.action === "remove" ? { kind: "danger" as const } : {}), label: `${act} ${one.name} sign-in`, off: Boolean(loginBusy) || Boolean(one.why) }) : "";
+  return row({ id: one.key, logo: icon(one.icon, 20), line: one.why || one.line, control: press });
+}
+
+const logins = (known: SignInSecurity | null): SignInRow[] => (known?.company ? [] : signInRows({ identities: known?.identities ?? null }));
 
 /** Each row stands with its plain words before the answer, so nothing moves when it comes. */
 export function securityHtml(view: AccountView = accountView()): string {
   const account = who(view);
   if (!account) return "";
   const known = readFor === account ? now : null;
-  const missing = unread && !known
-    ? `<p class="settings-row-hint settings-note-above" role="status">${esc(SECURITY_UNREAD)} <button type="button" class="settings-text-link" data-settings-act="security-again">Try again</button></p>`
-    : "";
   const rows = signInSecurityRows(known)
-    .map((one) => row(one.title, control(one, known), one.hint, { action: true, state: one.state, attrs: `data-pref-row="security-${one.key}"` })
+    .map((one) => row({ ...(one.key === "company" ? { name: one.name ?? "" } : { id: one.key }), line: one.line, state: one.state, control: control(one, known) })
       + (one.key === "password" && changing ? passwordFormHtml({ off: saving, ready: passwordTyped(draft), rulesOpen, draft, owner: owner() }) : ""))
     .join("");
-  const out = button(SIGN_OUT_ELSEWHERE.button, `data-settings-act="sign-out-others"${signingOut ? " disabled" : ""}`, "", signingOut ? "Signing out…" : "");
-  return noteHtml(note)
-    + group("Signing in", missing + rows, "settings-security-heading")
-    + group("Your devices", row(SIGN_OUT_ELSEWHERE.title, out, SIGN_OUT_ELSEWHERE.hint, { action: true, attrs: 'data-pref-row="security-sign-out-others"' }), "settings-devices-heading");
+  const ways = logins(known).map(loginHtml).join("");
+  const out = button(SIGN_OUT_ELSEWHERE.button, 'data-settings-act="sign-out-others"', { doing: signingOut ? "Signing out…" : "", label: signingOut ? "" : "Sign out everywhere else" });
+  return part((unread && !known ? failed(SECURITY_UNREAD, 'data-settings-act="security-again"') : "") + rows, { title: "Signing in" })
+    + (ways ? part(ways, { title: "Other ways to sign in" }) : "")
+    + part(row({ id: "sign-out-others", line: SIGN_OUT_ELSEWHERE.line, control: out }), { title: "Your devices" });
 }
 
 const pane = (): HTMLElement | null => (typeof document === "undefined" ? null : document.querySelector<HTMLElement>(PANE));
 
 function paint(focus?: string): void {
-  repaint();
-  afterSecurityPaint();
+  drawSettings("security");
   if (focus) pane()?.querySelector<HTMLElement>(focus)?.focus();
 }
 
@@ -113,14 +122,22 @@ export async function readSecurity(): Promise<void> {
   if (read || readFor !== account) now = read;
   unread = !read;
   readFor = account;
+  tellValues();
   // The same answer paints nothing, so a look at another window never takes the focus from a box.
   if (JSON.stringify([readFor, unread, now]) !== before) paint();
 }
 
-/** Settings opens fresh: no form, no note from before. */
-export function leaveSecurity(): void {
+/** What the search and the phone's list say each one is set to. */
+function tellValues(): void {
+  if (!now) return;
+  for (const one of signInSecurityRows(now)) if (one.state) showSettingValue(one.key, one.state);
+  for (const one of logins(now)) showSettingValue(one.key, one.on ? "On" : "Off");
+}
+
+/** The section comes on screen fresh: no form from before. */
+export function openSecurity(): void {
   closeForm();
-  note = null;
+  void readSecurity();
 }
 
 function closeForm(): void {
@@ -130,21 +147,17 @@ function closeForm(): void {
   rulesOpen = false;
 }
 
-function say(next: SettingsNote | null, focus?: string): void {
-  note = next;
-  paint(focus);
-  pane()?.querySelector<HTMLElement>(".settings-note")?.scrollIntoView?.({ block: "nearest" });
-}
-
 export function startPassword(): void {
   closeForm();
   changing = true;
-  say(null, "#settings-password-current");
+  clearSettingsNote();
+  paint("#settings-password-current");
 }
 
 export function cancelPassword(): void {
   closeForm();
-  say(null, '[data-settings-act="change-password"]');
+  clearSettingsNote();
+  paint('[data-settings-act="change-password"]');
 }
 
 /** What is typed in one of the boxes; true once Change password can be pressed. */
@@ -154,7 +167,10 @@ export function typePassword(which: keyof PasswordDraft, value: string): boolean
 }
 
 /** A problem stays above the form, in view, with what was typed kept. */
-const refuse = (words: string, focus: string): void => say({ kind: "error", words }, focus);
+function refuse(words: string, focus: string): void {
+  failInSettings(words);
+  paint(focus);
+}
 
 export async function savePasswordForm(): Promise<void> {
   if (saving || !actions.savePassword || !passwordTyped(draft)) return;
@@ -163,13 +179,15 @@ export async function savePasswordForm(): Promise<void> {
   const captchaToken = turnstileResponse();
   if (siteKey && !captchaToken && !turnstileBroken()) return refuse(HUMAN_CHECK_TO_SAVE, "[data-settings-save-password]");
   saving = true;
-  say(null);
+  clearSettingsNote();
+  paint();
   const answer = await actions.savePassword({ current: draft.current, next: draft.next, captchaToken })
     .catch((error: unknown): Answer => ({ problem: failureWords("Plot couldn’t change your password. Try again.", error) }));
   saving = false;
   if ("problem" in answer) return refuse(answer.problem, "#settings-password-current");
   closeForm();
-  say({ kind: "message", words: answer.message }, '[data-settings-act="change-password"]');
+  sayInSettings(answer.message);
+  paint('[data-settings-act="change-password"]');
 }
 
 /** "Forgot your current password? Email me a reset link" (Survey's handleSendResetLink). */
@@ -179,27 +197,53 @@ async function sendPasswordLink(): Promise<void> {
   const captchaToken = turnstileResponse();
   if (siteKey && !captchaToken && !turnstileBroken()) return refuse(HUMAN_CHECK_FOR_LINK, '[data-settings-act="reset-link"]');
   saving = true;
-  say(null);
+  clearSettingsNote();
+  paint();
   const problem = await actions.resetLink(email, captchaToken).catch(() => "Could not send a reset link right now. Try again.");
   saving = false;
-  say(problem ? { kind: "error", words: problem } : { kind: "message", words: resetLinkSentWords(email) }, '[data-settings-act="reset-link"]');
+  if (problem) failInSettings(problem);
+  else sayInSettings(resetLinkSentWords(email));
+  paint('[data-settings-act="reset-link"]');
 }
 
 /** Asks first: work another device has not sent online yet is lost with its sign-in. */
 export async function signOutOthers(confirm: typeof homeConfirm = homeConfirm): Promise<void> {
   if (signingOut || !actions.signInServer) return;
-  if (!(await confirm({ title: `${SIGN_OUT_ELSEWHERE.title}?`, message: SIGN_OUT_ELSEWHERE.ask, confirm: SIGN_OUT_ELSEWHERE.button }))) return;
+  if (!(await confirm({ title: SIGN_OUT_ELSEWHERE.title, message: SIGN_OUT_ELSEWHERE.ask, confirm: SIGN_OUT_ELSEWHERE.confirm }))) return;
   signingOut = true;
-  say(null);
-  let next: SettingsNote;
+  clearSettingsNote();
+  paint();
   try {
     await signOutEverywhereElse(await actions.signInServer());
-    next = { kind: "message", words: SIGN_OUT_ELSEWHERE.done };
+    signingOut = false;
+    sayInSettings(SIGN_OUT_ELSEWHERE.done);
   } catch (error) {
-    next = { kind: "error", words: failureWords(SIGN_OUT_ELSEWHERE.failed, error) };
+    signingOut = false;
+    failInSettings(failureWords(SIGN_OUT_ELSEWHERE.failed, error));
   }
-  signingOut = false;
-  say(next, '[data-settings-act="sign-out-others"]');
+  paint('[data-settings-act="sign-out-others"]');
+}
+
+/** Google or Microsoft as a way to sign in: added on the accounts page, taken away after a question. */
+export async function changeLogin(key: string, confirm: typeof homeConfirm = homeConfirm): Promise<void> {
+  const one = logins(now).find((each) => each.key === key);
+  if (!one?.action || loginBusy) return;
+  const words = removeLoginWords(one);
+  if (one.action === "remove" && !(await confirm({ title: words.title, message: words.message, confirm: words.confirmLabel, danger: true }))) return;
+  loginBusy = key;
+  clearSettingsNote();
+  paint();
+  let problem = "";
+  try {
+    if (one.action === "add") await actions.addLogin?.(one.provider);
+    else await actions.removeLogin?.(one.identities);
+  } catch (error) {
+    problem = failureWords(`Could not ${one.action} ${one.name}.`, error);
+  }
+  loginBusy = "";
+  await readSecurity();
+  if (problem) failInSettings(problem);
+  paint(`[data-login="${key}"]`);
 }
 
 /** The "i" by New password: hover, focus or a tap opens the list of rules. The button itself stays, so it keeps the focus. */
@@ -220,18 +264,18 @@ function paintRules(open: boolean): void {
 }
 
 /** What this section's buttons do, all in place. */
-export const securityActs: Readonly<Record<string, () => void>> = {
+export const securityActs: Readonly<Record<string, (from: HTMLElement) => void>> = {
   "change-password": startPassword,
   "cancel-password": cancelPassword,
   "reset-link": () => void sendPasswordLink(),
   "security-again": () => void readSecurity(),
   "sign-out-others": () => void signOutOthers(),
+  login: (from) => void changeLogin(from.dataset.login ?? ""),
 };
 
 /** Once: the form's typing and its "i". Before the window's own keys, so Escape shuts the open list first. */
-export function installSecurity(next: SecurityActions, draw: () => void): void {
+export function installSecurity(next: SecurityActions): void {
   actions = next;
-  repaint = draw;
   document.addEventListener("input", (event) => {
     const field = event.target instanceof HTMLInputElement ? event.target : null;
     const which = field?.dataset.settingsPassword as keyof PasswordDraft | undefined;

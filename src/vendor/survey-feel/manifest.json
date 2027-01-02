@@ -24,7 +24,7 @@
     "src/utils/calloutBend.js": "61197fc734b874cd21551f0381452cbfe3ba7d7229d2ca3314f2ce23b6b6910d",
     "src/components/TextAlignGrid.css": "7ddc0c4e660875eb94223ff7a5e07c9650f61448f0a4d41fcab6bfa74a246a4f",
     "src/styles/suite-tokens.css": "7833390a8a48e428349f260b31e741ef836ce4973ad67c5a4e6c55c22f502cbc",
-    "src/utils/suiteIcons.js": "119d6e06b01176118f1364560ed63817d805742ec7425d3a17a517b18f69680f",
+    "src/utils/suiteIcons.js": "78745bd4760e37ee572377e260afa651dce5561cef7e8de7b616842420d5217b",
     "src/utils/motion.js": "df468cff5e76991748b3fb691f5502477e3b2430a87cfdc405a31a3a79adf05f",
     "src/tabs/tabStripGlide.js": "e109ae6141cf5e07e9e030dc3c6d3d7f64a1429e1dd7bd96e24a8ccb5984651e",
     "src/sidebar/railFootFlip.js": "eee887a082444ad24063fbc7bbac68b6f16bf9da9fbeb3dd54aae8595f371ebf",
@@ -63,9 +63,12 @@
     "src/utils/secondStep.js": "cad8f36917094b6698a7a1dd179d282b8b84538d02ad016967da1a40dad5d9fd",
     "src/utils/passkeyHandOver.js": "a595c03624b1074b2fce8cc43b75fbc4d88bc0598607617bfe625db7c355d455",
     "src/utils/humanCheck.js": "3f0ca77434491d80312de4c3babcbdbe1bfc4b25ca91a65002666f9b07d206d3",
-    "src/home/settingsSections.js": "9f0de62f65268fb26f94a4d2a7bab8462ccd3faa8f016c9d0f2a55014e8b8db6",
-    "src/home/settingsRail.css": "ffa184ee4a20f0cc39412b227fd8a426ad9373ae70b966e598c714f70772a396",
-    "src/home/settingsSecurity.js": "5fb0c5ca969803e1f1426026b70d9cae654a2b18d16c3ffd0802b5aed1d1ce1d",
-    "src/home/settingsSync.js": "ee4b9401082e86d47b69f18229d35a679fd02c2d9315e0584ea27555ca5eed3c"
+    "src/home/settingsSections.js": "ddeb842a0abb6876d5465a963baa8ec613c2da13b6a4eb36421f7deebdda8ce9",
+    "src/home/settingsSearch.js": "670e74e27b2431e983ab82dd9733ec8bf3e3147f106b89e9c79ad97d7d67e549",
+    "src/home/settingsWindow.js": "ed9224b01f1797eedbd0e0671239bcf23a31840ed594c02f9d1a2cc78546d3c2",
+    "src/home/settingsWindow.css": "f60c71e469a62b612abc30e52d3560a27bfe6afe2357558ae6931877afb4c6b0",
+    "src/home/settingsConnected.js": "1d6021a2b636391a767ee45ca11e4e7b18ecf2ea2c55025289a251157ceccbe2",
+    "src/home/settingsSecurity.js": "da0fda1cd628aec63a82be2c545dd01f392f1d0afb5b9c28988a4275910c6448",
+    "src/home/settingsSync.js": "c1ac642746b4633b0628f37e84328b9a57c92104af0d9d8a9e711274e6de8de4"
   }
 }

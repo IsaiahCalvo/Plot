@@ -1,9 +1,8 @@
 import { siteKey } from "../suite/turnstile.ts";
 import { passwordRules, type PasswordOwner } from "../suite/auth-flow.ts";
 import type { PasswordDraft } from "../suite/password-change.ts";
-import { busyLabelHtml } from "./busy-label.ts";
 import { icon } from "./icons.ts";
-import { esc } from "./settings-rows.ts";
+import { button, esc } from "./settings-rows.ts";
 
 /**
  * Change password inside Settings > Sign-in and security, for where the accounts page can't be used in place: the
@@ -13,15 +12,15 @@ import { esc } from "./settings-rows.ts";
 export function passwordFormHtml(input: { off: boolean; ready: boolean; rulesOpen: boolean; draft: PasswordDraft; owner: PasswordOwner }): string {
   const off = input.off ? " disabled" : "";
   const field = (which: keyof PasswordDraft, label: string, auto: string, after = "") =>
-    `<div class="settings-form-group"><label for="settings-password-${which}">${label}</label><input id="settings-password-${which}" type="password" data-settings-password="${which}" autocomplete="${auto}"${off}>${after}</div>`;
-  return `<form class="settings-password" aria-label="Change password" data-settings-password-form novalidate>
+    `<div class="kvset-field"><label for="settings-password-${which}">${label}</label><input class="kvset-input" id="settings-password-${which}" type="password" data-settings-password="${which}" autocomplete="${auto}"${off}>${after}</div>`;
+  return `<form class="kvset-form" aria-label="Change password" data-settings-password-form novalidate>
       <input type="email" data-kind="text" name="username" autocomplete="username" value="${esc(input.owner.email ?? "")}" readonly hidden>
       ${field("current", "Current password", "current-password")}
       ${field("next", "New password", "new-password", `<div class="settings-rules" data-settings-rules>${passwordRulesLineHtml(input.draft.next, input.owner, input.rulesOpen)}</div>`)}
       ${field("confirm", "Confirm new password", "new-password")}
-      <button type="button" class="settings-text-link" data-settings-act="reset-link"${off}>Forgot your current password? Email me a reset link</button>
+      <button type="button" class="kvset-link settings-reset" data-settings-act="reset-link"${off}>Forgot your current password? Email me a reset link</button>
       ${siteKey ? '<div class="settings-human-check" data-suite-captcha="account"></div>' : ""}
-      <div class="settings-btn-group"><button type="submit" class="settings-btn is-primary is-form" data-settings-save-password${input.off || !input.ready ? " disabled" : ""}>${busyLabelHtml("Change password", "Saving…", input.off)}</button><button type="button" class="settings-btn is-form" data-settings-act="cancel-password"${off}>Cancel</button></div>
+      <div class="kvset-buttons">${button("Change password", "data-settings-save-password", { kind: "accent", submit: true, off: !input.ready, doing: input.off ? "Saving…" : "" })}${button("Cancel", 'data-settings-act="cancel-password"', { off: input.off })}</div>
     </form>`;
 }
 

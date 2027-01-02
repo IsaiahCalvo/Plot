@@ -5,19 +5,19 @@
  * Plot's own icons (walls, trims, title blocks and the like) stay in icons.ts, menu-icons.ts and icons-edit.ts.
  */
 import {
-  iconAlignCenter, iconAlignLeft, iconAlignRight, iconAnnotations, iconArrow, iconAvailableOffline,
-  iconBrush, iconCallout, iconCheck, iconChevronDown, iconChevronLeft, iconChevronRight,
-  iconChevronUp, iconClock, iconClose, iconCloud, iconCopy,
+  iconAccount, iconAlignCenter, iconAlignLeft, iconAlignRight, iconAnnotations, iconArrow, iconAvailableOffline,
+  iconBell, iconBrush, iconCallout, iconCheck, iconChevronDown, iconChevronLeft, iconChevronRight,
+  iconChevronUp, iconClock, iconClose, iconCloud, iconCompany, iconCopy, iconCreditCard,
   iconDocument, iconDownload, iconDuplicate, iconEdit, iconEditListDone,
   iconEllipse, iconEraser, iconEraserModeFull, iconEraserModePartial, iconExpandMenu, iconFileDown,
   iconFilter, iconFlipHorizontal, iconFlipVertical, iconFolder,
-  iconFormatBold, iconFormatHyperlink, iconFormatItalic, iconFormatStrikethrough, iconFormatUnderline, iconGrip, iconGroup,
+  iconFormatBold, iconFormatHyperlink, iconFormatItalic, iconFormatStrikethrough, iconFormatUnderline, iconGrip, iconGroup, iconHelp,
   iconHighlighter, iconHistory, iconHome, iconHomeTab, iconHyperlink, iconImage,
   iconInfoCircle, iconKeyboard, iconLassoSelect, iconLayers, iconLibrary, iconLine,
   iconListChecks, iconListRows, iconLock, iconLockOpen, iconLogin, iconMeasureAngle,
   iconMeasureArea, iconMeasureLength, iconMeasurePerimeter, iconMeasureScale, iconMenu, iconMinus,
   iconMonitorDown, iconMore, iconMoreHorizontal, iconMoveTo, iconCopyTo, iconPackage, iconPages,
-  iconPaintBucket, iconPan, iconPanelRight, iconPasskey, iconPaste, iconPen, iconPlus,
+  iconPaintBucket, iconPan, iconPanelRight, iconPasskey, iconPaste, iconPen, iconPlug, iconPlus,
   iconPolygon, iconPolyline, iconPolylineCurve, iconPrinter, iconPushPin,
   iconRect, iconRedo, iconRotateCcw, iconRotateCw, iconScissors, iconSearch,
   iconSelectCursor, iconSelectGroup, iconSettings, iconShapeCloud, iconShare, iconShieldCheck,
@@ -41,7 +41,7 @@ export const SUITE_ICONS = {
   eraserPartial: iconEraserModePartial, text: iconText, textBox: iconTextBox, calloutBox: iconCallout,
   hyperlink: iconHyperlink, stamp: iconStamp, stickyNote: iconStickyNote, curveSwitch: iconPolylineCurve,
   pageScale: iconMeasureScale, tapeMeasure: iconTapeMeasure, measureLength: iconMeasureLength, measureArea: iconMeasureArea,
-  measurePerimeter: iconMeasurePerimeter, measureAngle: iconMeasureAngle, textLeft: iconAlignLeft, textCenter: iconAlignCenter,
+  measurePerimeter: iconMeasurePerimeter, measureAngle: iconMeasureAngle, textLeft: iconAlignLeft, textCenter: iconAccount, iconAlignCenter,
   textRight: iconAlignRight, bold: iconFormatBold, italic: iconFormatItalic, underline: iconFormatUnderline,
   strike: iconFormatStrikethrough, layers: iconLayers, search: iconSearch, lock: iconLock,
   unlock: iconLockOpen, print: iconPrinter, trash: iconTrash, folder: iconFolder,
@@ -71,6 +71,7 @@ export const SUITE_ICONS = {
   sUsers: iconUsers, sHomeTab: iconHomeTab, sPaste: iconPaste, sLock: iconLock,
   sLockOpen: iconLockOpen, sOffline: iconAvailableOffline, sLibrary: iconLibrary, sImage: iconImage,
   passkey: iconPasskey, shieldCheck: iconShieldCheck, formatHyperlink: iconFormatHyperlink, sync: iconSync,
+  account: iconAccount, bell: iconBell, company: iconCompany, creditCard: iconCreditCard, help: iconHelp, plug: iconPlug,
 } as const satisfies Readonly<Record<string, SuiteIcon>>;
 
 export type SuiteIconName = keyof typeof SUITE_ICONS;

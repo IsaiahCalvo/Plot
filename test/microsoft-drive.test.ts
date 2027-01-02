@@ -254,13 +254,13 @@ it("allows Microsoft calls under the host CSP and offers Microsoft from Home, Ac
     expect(connect).toContain(`https://${host}`);
   }
   // New / Import is Survey's small window (KAL-1067): one row names OneDrive / SharePoint, with Connect until it is linked.
-  const body = homeImportBodyHtml({ storageOnly: false, google: true, googleConnected: false, microsoftConnected: false });
+  const body = homeImportBodyHtml({ google: true, googleConnected: false, microsoftConnected: false });
   expect(body).toContain('aria-label="Connect OneDrive / SharePoint" data-home-microsoft');
-  expect(homeImportBodyHtml({ storageOnly: true, google: true, googleConnected: true, microsoftConnected: true })).toContain('aria-label="OneDrive / SharePoint" data-home-microsoft');
+  expect(homeImportBodyHtml({ google: true, googleConnected: true, microsoftConnected: true })).toContain('aria-label="OneDrive / SharePoint" data-home-microsoft');
   expect(showHomeImport).toBeTypeOf("function");
   expect(exportMenuHtml(true)).toContain('data-export-format="microsoft"');
   expect(shareExportItems({ email: null, available: false })).toContainEqual(expect.objectContaining({ id: "export-microsoft" }));
-  expect(accountMenuHtml(undefined, "test")).toContain("Connected Storage");
+  expect(accountMenuHtml(undefined, "test")).toMatch(/data-home-storage[^>]*>[^]*?<span>Connected services</);
 });
 
 // KAL-977

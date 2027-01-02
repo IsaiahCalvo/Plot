@@ -1,525 +1,333 @@
-import { busyLabelHtml } from "./busy-label.ts";
-import { appearanceChoicesHtml } from "./appearance.ts";
-import { plotBuild } from "./build-id.ts";
+import { settingsEntries, settingsSectionAsked, settingsSections as suiteSections, type SettingsEntry, type SettingsSection } from "../vendor/survey-feel/home/settingsSections.js";
+import { mountSettings, settingsIcon, type SettingsFrame, type SettingsWord } from "../vendor/survey-feel/home/settingsWindow.js";
 import { accountView, type AccountView } from "./head-menus.ts";
-import { icon, type IconName } from "./icons.ts";
-import { closeRailLayers, installRailMore, openRailWindow, openWindowKey, railWindowHtml } from "./rail-more.ts";
-import { placeWords } from "./desktop-words.ts";
-import { homeConfirm, homeTypedConfirm } from "./home-dialog.ts";
-import {
-  DELETE_ACCOUNT_CONFIRM,
-  DELETE_ACCOUNT_FAILED,
-  DELETE_ACCOUNT_NOT_TYPED,
-  DELETE_ACCOUNT_PROMPT,
-  DELETE_ACCOUNT_ROW,
-  deleteAccountButtonState,
-  isAccountDeletionConfirmed,
-} from "../suite/account-deletion.ts";
-import { sendsNothing, clearCrashes, copyCrashes, crashReportsHtml, onCrashRecorded, privacyHtml, turnUsageStats } from "./settings-crash.ts";
-import { annotationsHtml, pickAnnotationChoice, turnAnnotationSwitch } from "./settings-annotations.ts";
-import { companyHtml, companyShown, installCompany, leaveCompanySection, openCompany } from "./settings-company.ts";
-import { button, esc, group, noteHtml, row, type SettingsNote } from "./settings-rows.ts";
-import { afterSecurityPaint, installSecurity, leaveSecurity, readSecurity, securityActs, securityHtml, type SecurityActions } from "./settings-security.ts";
-import { installSync, leaveSync, lookAtSync, syncActs, syncHtml, type SyncActions } from "./settings-sync.ts";
-import { ACCOUNT_EXPORT_FAILED, YOUR_DATA_ROW, accountExportDoneText, exportButtonLabel, type ExportProgress } from "../suite/account-export.ts";
-import { failureWords } from "../vendor/survey-feel/failureWords.js";
-import { settingsSectionAsked, settingsSectionByKey, settingsSections as suiteSections, type SettingsSection } from "../vendor/survey-feel/settingsSections.js";
+import { isPhone, pushBackLayer } from "./home-phone.ts";
+import { morphInner } from "./paint-slots.ts";
+import { accountActs, accountHtml, accountValue, installAccount, leaveAccount, plotHosted, signedIn, type AccountActions } from "./settings-account.ts";
+import { annotationsHtml, annotationValue, installAnnotations, pickAnnotationChoice, turnAnnotationSwitch } from "./settings-annotations.ts";
+import { companyHtml, companyMissing, companyValue, installCompany, openCompany } from "./settings-company.ts";
+import { connectedActs, connectedHtml, forgetConnected, installConnected, openConnected, type ConnectedActions } from "./settings-connected.ts";
+import { generalHtml, generalValue, pickGeneral, turnGeneral } from "./settings-general.ts";
+import { helpActs, helpHtml, installHelp, versionWords } from "./settings-help.ts";
+import { installNotify, notifyHtml, notifyValue, turnNotify } from "./settings-notify.ts";
+import { clearSettingsNote, closeSettings, drawSettings, failInSettings, provideSettingsFrame, settingsNote, settingsOn, settingValue } from "./settings-page.ts";
+import { forgetPlan, installPlan, openPlan, planActs, planHtml } from "./settings-plan.ts";
+import { installPrivacy, privacyActs, privacyHtml, sendsNothing, turnUsageStats, usageValue, type PrivacyActions } from "./settings-privacy.ts";
+import { noteHtml } from "./settings-rows.ts";
+import { afterSecurityPaint, installSecurity, openSecurity, readSecurity, securityActs, securityHtml, type SecurityActions } from "./settings-security.ts";
+import { installSync, lookAtSync, syncActs, syncHtml, syncState, type SyncActions } from "./settings-sync.ts";
+import type { AccountPlan } from "../suite/suite-account.ts";
+import { SUITE_ICONS, type SuiteIconName } from "./suite-icons.ts";
 
 /**
- * Settings (docs/suite/SUITE-RULES.md "Settings"): the same sections, in the
- * same order, as Survey's and Walkthru's, from the one list all three share
- * (settingsSections.js, KAL-1088). General is laid out as Survey's (KAL-907):
- * Profile (First name, Last name, Email, with Edit profile), Display
- * (Appearance), then Account (Your data, Sign out, Delete account). Plot has no
- * plan of its own, so it has no Subscription section: a section Plot does not
- * need is left out, not left empty.
+ * Settings (docs/suite/SUITE-RULES.md "Settings", KAL-1088): the same window, sections, names and search as Survey's
+ * and Walkthru's, from the files all three share (vendor/survey-feel/home/settings*.js and settingsWindow.css). The
+ * shared window draws the list, the search and the page's title; each section's rows are drawn here, by a file of
+ * its own (settings-<section>.ts).
  *
- * It is a rail window (rail-more.ts), painted hidden with the rail, so it
- * opens with no repaint, fades like the Project window, and modal-trap.ts
- * keeps the keyboard in it. Every section shows at once down the left
- * (settingsRail.css) at every size, and switches in place.
+ * It lies on the page beside the app, not in the app's own markup, so a repaint behind it touches nothing in it.
+ * modal-trap.ts keeps the keyboard in it, and the browser's Back takes one step back in it on a phone.
  */
-
-export const SETTINGS_WINDOW = "settings";
-
-export type SettingsActions = SecurityActions & {
+export type SettingsActions = SecurityActions & AccountActions & PrivacyActions & {
   signIn: () => void;
   signOut: () => void;
   shortcuts: () => void;
   toolSets: () => void;
-  /** Fills Connected services each time it is shown (KAL-917). */
-  connected?: (pane: HTMLElement) => void;
-  /** Saves the account's name in the shared Kal Voe account (Survey's Edit profile). */
-  saveName?: (first: string, last: string) => Promise<{ problem: string } | { message: string }>;
-  /**
-   * Deletes the Kal Voe account (Survey's delete-account), signs out here and
-   * goes Home. Throws Survey's words when it could not.
-   */
-  deleteAccount?: () => Promise<void>;
-  /**
-   * Download my data (Survey's): the whole Kal Voe account and this browser's
-   * jobs as ZIP files, saved on this device. Throws Survey's words when it could not.
-   */
-  downloadMyData?: (onProgress: (progress: ExportProgress) => void) => Promise<{ parts: number; failures: readonly string[] }>;
-  /** What Sync shows and does (main.ts has the jobs). */
+  jobOpen?: () => boolean;
   sync?: SyncActions;
+  connected?: ConnectedActions;
+  /** Keeps the kinds of email that are off on the account. */
+  saveEmailOff?: (off: readonly string[]) => Promise<void>;
+  readPlan?: () => Promise<AccountPlan>;
 };
 
-/** The two dialogs Delete account asks through (Survey's prompt, then its confirm); tests hand in their own. */
-export type DeleteAccountDialogs = {
-  prompt: typeof homeTypedConfirm;
-  confirm: typeof homeConfirm;
-};
-
-let deleteDialogs: DeleteAccountDialogs = { prompt: homeTypedConfirm, confirm: homeConfirm };
-
-export function setDeleteAccountDialogs(next: DeleteAccountDialogs): void {
-  deleteDialogs = next;
-}
-
-let fillConnected: ((pane: HTMLElement) => void) | undefined;
-let saveName: SettingsActions["saveName"];
-let removeAccount: SettingsActions["deleteAccount"];
-/** A Delete account on its way (Survey's `loading`): the button reads Deleting account… and is off. */
-let deleting = false;
-let exportData: SettingsActions["downloadMyData"];
-/** A Download my data on its way (Survey's exportProgress): the button says how far it is and is off. */
-let exporting: ExportProgress | null = null;
-
-let shownSection = "general";
-
-/** Edit profile (Survey's AccountSettings): the form in place of Profile, with what is typed so far. */
-let editingProfile = false;
-let draft = { first: "", last: "" };
-let saving = false;
-/** Survey's one note at the top of the pane: a calm alert, or the saved message. */
-let note: SettingsNote | null = null;
-
-/** The sections down the left. Sign-in and security, Sync and Company need an account Plot can reach. */
-export function settingsSections(view: AccountView = accountView()): SettingsSection[] {
-  return suiteSections("plot", { signedIn: Boolean(view.email && view.available), company: companyShown() });
-}
-
-function profileValue(value: string): string {
-  return value ? `<dd>${esc(value)}</dd>` : `<dd class="is-empty">Not set</dd>`;
-}
-
-/** Profile, read: First name, Last name and Email, label left and value right, Edit profile in the heading line. */
-function profileHtml(view: AccountView): string {
-  if (!view.email) {
-    const signIn = view.available ? button("Sign in", 'data-settings-act="sign-in"') : "";
-    return group("Profile", row("Not signed in", signIn, view.available ? "Sign in with your Kal Voe account to share Projects." : "", { action: true }));
-  }
-  const edit = view.available ? button("Edit profile", 'data-settings-act="edit-profile"') : "";
-  const list = `<dl class="settings-profile-list">
-      <div class="settings-profile-row"><dt>First name</dt>${profileValue(view.firstName ?? "")}</div>
-      <div class="settings-profile-row"><dt>Last name</dt>${profileValue(view.lastName ?? "")}</div>
-      <div class="settings-profile-row"><dt>Email</dt><dd><span class="settings-profile-value">${esc(view.email)}</span><span class="settings-field-hint">You can't change your email.</span></dd></div>
-    </dl>`;
-  // Plot can't reach Survey here, so the name is shown and not changed.
-  const readOnly = view.available ? "" : `<p class="settings-field-hint settings-profile-note">Plot can't reach your Kal Voe account here, so your name can't be changed in Plot.</p>`;
-  return `<div class="settings-group" aria-labelledby="settings-profile-heading"><div class="settings-section-head"><h3 class="settings-group-title" id="settings-profile-heading">Profile</h3>${edit}</div>${list}${readOnly}</div>`;
-}
-
-function nameChanged(view: AccountView): boolean {
-  return draft.first.trim() !== (view.firstName ?? "") || draft.last.trim() !== (view.lastName ?? "");
-}
-
-/** Profile, editing: Survey's form (First name and Last name side by side, Email locked), then Save changes and Cancel. */
-function profileFormHtml(view: AccountView): string {
-  const off = saving ? " disabled" : "";
-  const field = (id: string, name: "first" | "last", label: string, auto: string) =>
-    `<div class="settings-form-group"><label for="${id}">${label}</label><input id="${id}" name="${name}" type="text" value="${esc(draft[name])}" autocomplete="${auto}" data-settings-name="${name}" data-kind="name"${off}></div>`;
-  const save = `<button type="submit" class="settings-btn is-primary is-form"${saving || !nameChanged(view) ? " disabled" : ""} data-settings-save-profile>${busyLabelHtml("Save changes", "Saving…", saving)}</button>`;
-  return `<form class="settings-group settings-profile-form" aria-labelledby="settings-profile-heading" data-settings-profile-form novalidate>
-      <h3 class="settings-group-title" id="settings-profile-heading">Profile</h3>
-      <div class="settings-form-row">${field("settings-first-name", "first", "First name", "given-name")}${field("settings-last-name", "last", "Last name", "family-name")}</div>
-      <div class="settings-form-group"><label for="settings-email">Email</label><input id="settings-email" data-kind="name" type="email" value="${esc(view.email ?? "")}" autocomplete="email" disabled><div class="settings-field-hint">You can't change your email.</div></div>
-      <div class="settings-btn-group">${save}<button type="button" class="settings-btn is-form" data-settings-act="cancel-profile"${off}>Cancel</button></div>
-    </form>`;
-}
-
-/** Display: Appearance, one row (Light, Dark, Match system on the right), as Survey and Walkthru. */
-function displayHtml(): string {
-  const control = appearanceChoicesHtml(undefined, "settings-appearance");
-  return group(
-    "Display",
-    row("Appearance", control, "Light, dark, or the same as this device. Saved on this device.", { nameId: "settings-appearance", extra: "settings-pref-appearance", attrs: 'data-pref-row="appearance"' }),
-    "settings-display-heading",
-  );
-}
-
-const PRIVACY_POLICY = '<a class="settings-text-link" href="https://kalvoe.com/privacy" target="_blank" rel="noopener noreferrer">Privacy policy</a>';
-
-/** Survey's Your data row: the whole account and this browser's jobs as one ZIP file. */
-function yourDataHtml(): string {
-  const off = exporting !== null || deleting ? " disabled" : "";
-  return row(YOUR_DATA_ROW.title, button(exportButtonLabel(exporting), `data-settings-act="download-my-data"${off}`), placeWords(YOUR_DATA_ROW.hint), { action: true, hintLink: PRIVACY_POLICY, attrs: 'data-pref-row="your-data"' });
-}
-
-/**
- * Account: Your data (on the hosted Plot), Sign out, then Delete account
- * last, away from the everyday ones, as Survey's. Signed in to an account
- * Plot can reach, Your data is Survey's Download my data (the whole account,
- * and the jobs this browser keeps); signed out, or where Plot can't reach the
- * account, it stays the file of the jobs this browser keeps. Delete account is
- * on the hosted Plot only (as Your data), for a signed-in account Plot can reach.
- */
-function accountHtml(view: AccountView): string {
-  const hosted = typeof document !== "undefined" && document.documentElement?.dataset.plotHosted !== undefined;
-  const rows: string[] = [];
-  if (hosted && view.email && view.available) {
-    rows.push(yourDataHtml());
-  } else if (hosted) {
-    rows.push(`<div class="settings-row settings-action-row"><div class="settings-row-words"><span class="settings-row-name">Your data</span><span class="settings-row-hint">${placeWords("One file with the jobs saved in this browser.")}</span><span class="settings-row-hint settings-row-status" role="status" data-download-browser-jobs-status></span></div><div class="settings-row-value">${button("Download my jobs as a file", "data-download-browser-jobs")}</div></div>`);
-  }
-  if (view.email) rows.push(row("Sign out", button("Sign out", 'data-settings-act="sign-out"'), "Sign out of Plot on this device.", { action: true }));
-  if (hosted && view.email && view.available) {
-    const state = deleteAccountButtonState({ loading: deleting });
-    rows.push(row(DELETE_ACCOUNT_ROW.title, button(state.label, `data-settings-act="delete-account"${state.disabled ? " disabled" : ""}`, "is-danger"), DELETE_ACCOUNT_ROW.hint, { action: true, extra: "settings-danger-zone", attrs: 'data-pref-row="delete-account"' }));
-  }
-  return rows.length ? group("Account", rows.join(""), "settings-account-heading") : "";
-}
-
-/** General: Profile, Display (Appearance), then Account, Survey's sections, words and rows. */
-export function generalHtml(view: AccountView = accountView()): string {
-  if (!view.email && editingProfile) editingProfile = false;
-  if (editingProfile) return noteHtml(note) + profileFormHtml(view);
-  return [noteHtml(note), profileHtml(view), displayHtml(), accountHtml(view)].join("");
-}
-
-/** Connected services: the accounts linked to your Kal Voe account, filled once shown. */
-export function connectedHtml(): string {
-  return group("Connected services", `<p class="settings-row-hint">The accounts linked to your Kal Voe account.</p><p class="settings-account-error" role="status" data-connected-status></p><div data-connected-rows></div>`);
-}
-
-/** Privacy, with Crash reports under it (KAL-1088). A Plot that sends nothing has only the crash notes it keeps here. */
-const privacyPaneHtml = (): string => (sendsNothing() ? "" : privacyHtml()) + crashReportsHtml();
-
-/** True while `id` is on screen. */
-const showing = (id: string): boolean => shownSection === id && openWindowKey() === SETTINGS_WINDOW;
-
-const PANES: Readonly<Record<string, () => string>> = {
-  general: () => generalHtml(),
-  // These two are drawn only while they are looked at: one holds the way back from the accounts page, the other every job here.
-  security: () => (showing("security") ? securityHtml() : ""),
+const PAGES: Readonly<Record<string, () => string>> = {
+  account: () => accountHtml(),
+  security: () => securityHtml(),
+  notifications: notifyHtml,
+  plan: planHtml,
+  general: generalHtml,
   annotations: annotationsHtml,
   "connected-services": connectedHtml,
-  sync: () => (showing("sync") ? syncHtml() : ""),
+  sync: syncHtml,
   company: companyHtml,
-  privacy: privacyPaneHtml,
+  privacy: privacyHtml,
+  help: helpHtml,
 };
 
-function tabsHtml(): string {
-  return settingsSections()
-    .map((one) => {
-      const on = one.id === shownSection;
-      return `<button type="button" class="settings-rail__item" role="tab" id="settings-tab-${one.id}" aria-controls="settings-pane-${one.id}" aria-selected="${on}" tabindex="${on ? 0 : -1}" data-settings-tab="${one.id}">${icon(one.icon as IconName)}<span>${esc(one.label)}</span></button>`;
-    })
-    .join("");
+export function settingsSections(view: AccountView = accountView()): SettingsSection[] {
+  return suiteSections("plot", { signedIn: signedIn(view) });
 }
 
-/** Painted with the rail, hidden until opened, so it shows who is signed in now. */
-export function settingsWindowHtml(): string {
-  shownSection = settingsSectionAsked(shownSection, settingsSections());
-  // Every pane is painted, so Company can come and go with its row in the list alone.
-  const panes = Object.entries(PANES)
-    .map(([id, html]) => `<section class="settings-pane" role="tabpanel" id="settings-pane-${id}" aria-labelledby="settings-tab-${id}" data-settings-pane="${id}" ${id === shownSection ? "" : "hidden"}>${html()}</section>`)
-    .join("");
-  // The build now stands in the account menu's footer, as Survey's (P4); kept here only for scripts, out of sight.
-  const build = `<code class="settings-build" data-plot-build-id hidden>${esc(plotBuild())}</code>`;
-  const body = `<div class="settings-win" data-settings-window><div class="settings-rail" role="tablist" aria-orientation="vertical" aria-label="Settings sections">${tabsHtml()}</div><div class="settings-panes">${panes}</div>${build}</div>`;
-  return railWindowHtml(SETTINGS_WINDOW, "Settings", body, { suite: true });
+/** Settings that Plot draws no row for just now, so the search never leads to nothing. */
+export function missingSettings(view: AccountView = accountView()): string[] {
+  const inside = signedIn(view);
+  return [
+    // No server looks after the account on a local copy.
+    ...(plotHosted() ? [] : ["delete-account", "download-data"]),
+    // A local copy sends nothing, so there is nothing to turn off.
+    ...(sendsNothing() ? ["usage-stats"] : []),
+    ...(inside ? companyMissing() : []),
+  ];
 }
 
-export function openSettings(section?: string): void {
-  const asked = settingsSectionAsked(section ?? shownSection, settingsSections());
-  shownSection = asked;
-  // Survey opens Settings fresh each time: not editing, no note left from before.
-  if ((editingProfile || note) && !deleting) {
-    closeProfileForm();
-    note = null;
-    refreshGeneral();
+export function plotSettingsEntries(view: AccountView = accountView()): SettingsEntry[] {
+  const missing = new Set(missingSettings(view));
+  const inside = signedIn(view);
+  return settingsEntries("plot", { signedIn: inside, phone: isPhone() })
+    .filter((one) => one.kind !== "setting" || !missing.has(one.id))
+    // OneDrive and the workbooks are kept in this browser, so they need no account in Plot.
+    .map((one) => (one.locked && (one.id === "onedrive" || one.id === "sheets") ? { ...one, locked: false } : one))
+    .filter((one) => !one.locked || view.available);
+}
+
+/** One section's rows, with the note on top. */
+export function settingsPageHtml(section: string): string {
+  return noteHtml(settingsNote()) + (PAGES[section]?.() ?? "");
+}
+
+export function valueOf(id: string): string {
+  return settingValue(id) || accountValue(id) || generalValue(id) || annotationValue(id) || notifyValue(id) || companyValue(id)
+    || (id === "usage-stats" ? usageValue() : id === "version" ? versionWords() : "");
+}
+
+function stateOf(section: string): SettingsWord {
+  if (section === "general") return generalValue("appearance");
+  if (section === "plan") return settingValue("plan-current");
+  return section === "sync" ? syncState() : "";
+}
+
+let actions: SettingsActions | null = null;
+let open: { readonly scrim: HTMLElement; readonly window: SettingsFrame; shut: () => void } | null = null;
+let shown = "account";
+let drawnFor = "";
+
+/** The section on screen, in place: what is still there keeps its node, so the focus, the caret and a found row's light stay. */
+function paint(): void {
+  if (!open) return;
+  const { page } = open.window;
+  const found = page.querySelector<HTMLElement>(".is-found");
+  // The security check is drawn by its own maker, into a box of ours.
+  const check = page.querySelector<HTMLElement>("[data-suite-captcha]");
+  const kept = check ? [...check.childNodes] : [];
+  page.dataset.settingsPane = shown;
+  morphInner(page, settingsPageHtml(shown));
+  if (check?.isConnected) check.replaceChildren(...kept);
+  if (found?.isConnected) {
+    found.classList.add("is-found");
+    found.tabIndex = -1;
   }
-  leaveCompanySection();
-  leaveSecurity();
-  leaveSync();
-  installRailMore();
-  openRailWindow(SETTINGS_WINDOW);
-  show(asked, false);
-}
-
-/** The profile form shuts. */
-function closeProfileForm(): void {
-  editingProfile = false;
-  saving = false;
-}
-
-/** Paint one section again in place, with the keys and the caret where they were. */
-function refreshPane(id: string): void {
-  if (typeof document === "undefined") return;
-  document.querySelectorAll<HTMLElement>(`[data-settings-pane="${id}"]`).forEach((pane) => {
-    const at = pane.contains(document.activeElement) ? (document.activeElement as HTMLElement) : null;
-    const hook = at && [...at.attributes].find((one) => one.name.startsWith("data-") && one.name !== "data-kind");
-    const key = at?.id ? `#${at.id}` : hook ? `[${hook.name}="${CSS.escape(hook.value)}"]${at!.dataset.value ? `[data-value="${CSS.escape(at!.dataset.value)}"]` : ""}` : "";
-    const caret = at instanceof HTMLInputElement && at.type === "text" ? at.selectionStart : null;
-    pane.innerHTML = PANES[id]!();
-    const again = key ? pane.querySelector<HTMLElement>(key) : null;
-    again?.focus({ preventScroll: true });
-    if (caret !== null && again instanceof HTMLInputElement) again.setSelectionRange(caret, caret);
-  });
-}
-
-/** After any paint: the passwords go back in their boxes, and Connected services, filled once shown, fills again. */
-export function restoreSettingsForm(): void {
-  afterSecurityPaint();
-  if (showing("connected-services") && !document.querySelector("[data-connected-rows] > *")) fillShownConnected();
-}
-
-/** The company was read or changed: its row in the list comes or goes, and its pane is drawn again. */
-function refreshCompany(): void {
-  if (typeof document === "undefined") return;
-  if (shownSection === "company" && !companyShown()) show("general", false);
-  document.querySelectorAll<HTMLElement>("[data-settings-window] .settings-rail").forEach((nav) => {
-    const listed = [...nav.children].map((tab) => (tab as HTMLElement).dataset.settingsTab).join();
-    if (listed !== settingsSections().map((one) => one.id).join()) nav.innerHTML = tabsHtml();
-  });
-  refreshPane("company");
-}
-
-function fillShownConnected(): void {
-  const pane = typeof document === "undefined" ? null : document.querySelector<HTMLElement>('[data-settings-pane="connected-services"]');
-  if (pane && fillConnected) fillConnected(pane);
-}
-
-/** Paint General again in place (Edit profile, Cancel, a save). */
-function refreshGeneral(focus?: string): void {
-  if (typeof document === "undefined") return;
-  document.querySelectorAll<HTMLElement>('[data-settings-pane="general"]').forEach((pane) => {
-    pane.innerHTML = generalHtml();
-  });
-  if (focus) document.querySelector<HTMLElement>(`[data-settings-pane="general"] ${focus}`)?.focus();
-}
-
-/** Edit profile: the form, filled with the saved name. */
-export function startEditProfile(view: AccountView = accountView()): void {
-  draft = { first: view.firstName ?? "", last: view.lastName ?? "" };
-  closeProfileForm();
-  editingProfile = Boolean(view.email);
-  note = null;
-  refreshGeneral("#settings-first-name");
-}
-
-/** Cancel: back to the saved name, nothing kept. */
-export function cancelEditProfile(): void {
-  closeProfileForm();
-  note = null;
-  refreshGeneral('[data-settings-act="edit-profile"]');
-}
-
-/** What is typed in First name or Last name; true once Save changes can be pressed (the name differs). */
-export function typeProfileName(which: "first" | "last", value: string): boolean {
-  draft = { ...draft, [which]: value };
-  return !saving && nameChanged(accountView());
-}
-
-/** A problem stays above the form, in view, with what was typed kept. */
-function refuse(words: string, focus: string): void {
-  note = { kind: "error", words };
-  refreshGeneral(focus);
-  scrollToNote();
-}
-
-function scrollToNote(): void {
-  if (typeof document !== "undefined") document.querySelector<HTMLElement>('[data-settings-pane="general"] .settings-note')?.scrollIntoView?.({ block: "nearest" });
-}
-
-/** Save changes: the shared account keeps the name; the note says how it went. */
-export async function saveEditProfile(): Promise<void> {
-  if (saving || !saveName || !nameChanged(accountView())) return;
-  saving = true;
-  note = null;
-  refreshGeneral();
-  let answer: { problem: string } | { message: string };
-  try {
-    answer = await saveName(draft.first, draft.last);
-  } catch (error) {
-    answer = { problem: failureWords("Plot couldn’t save your name. Try again.", error) };
-  }
-  saving = false;
-  if ("problem" in answer) return refuse(answer.problem, "#settings-first-name");
-  closeProfileForm();
-  note = { kind: "message", words: answer.message };
-  refreshGeneral('[data-settings-act="edit-profile"]');
-  scrollToNote();
-}
-
-/**
- * Delete account, Survey's handleDeleteAccount: type DELETE in the first
- * dialog, say so again in the second, then one call. A wrong word, or a
- * failure, is the note at the top of General in Survey's words; on success
- * the caller has signed out and gone Home.
- */
-export async function deleteAccountFlow(): Promise<void> {
-  if (deleting || !removeAccount) return;
-  const typed = await deleteDialogs.prompt({ ...DELETE_ACCOUNT_PROMPT, danger: true, canSubmit: isAccountDeletionConfirmed });
-  if (typed === null) return;
-  if (!isAccountDeletionConfirmed(typed)) {
-    note = { kind: "error", words: DELETE_ACCOUNT_NOT_TYPED };
-    refreshGeneral();
-    return;
-  }
-  if (!(await deleteDialogs.confirm({ ...DELETE_ACCOUNT_CONFIRM, danger: true }))) return;
-  note = null;
-  deleting = true;
-  refreshGeneral();
-  try {
-    await removeAccount();
-    deleting = false;
-    refreshGeneral();
-  } catch (error) {
-    deleting = false;
-    note = { kind: "error", words: (error instanceof Error && error.message) || DELETE_ACCOUNT_FAILED };
-    refreshGeneral('[data-settings-act="delete-account"]');
-  }
-}
-
-/** The button's words as the export goes, without painting the pane again (focus stays put). */
-function paintExportButton(): void {
-  if (typeof document === "undefined") return;
-  document.querySelectorAll<HTMLButtonElement>('[data-settings-pane="general"] [data-settings-act="download-my-data"]').forEach((one) => {
-    one.textContent = exportButtonLabel(exporting);
-    one.disabled = exporting !== null || deleting;
-  });
-}
-
-/**
- * Download my data, Survey's handleDownloadMyData: one call to Survey's
- * export-account, the files fetched and zipped here, each ZIP saved. The
- * note at the top of General says how it went, in Survey's words.
- */
-export async function downloadMyDataFlow(): Promise<void> {
-  if (exporting !== null || deleting || !exportData) return;
-  note = null;
-  exporting = { done: 0, total: 0 };
-  refreshGeneral('[data-settings-act="download-my-data"]');
-  try {
-    const result = await exportData((progress) => {
-      exporting = progress;
-      paintExportButton();
-    });
-    note = { kind: "message", words: accountExportDoneText(result) };
-  } catch (error) {
-    note = { kind: "error", words: (error instanceof Error && error.message) || ACCOUNT_EXPORT_FAILED };
-  } finally {
-    exporting = null;
-    refreshGeneral('[data-settings-act="download-my-data"]');
-  }
+  if (shown === "security") afterSecurityPaint();
+  // Which of Company's settings there are is known once it is read.
+  if (shown === "company") open.window.update({ entries: plotSettingsEntries() });
 }
 
 const SYNC_LOOK_MS = 3000;
 let syncTimer: ReturnType<typeof setInterval> | undefined;
 
-/** Sync on screen looks again every few seconds: a save goes up, or a job comes in, behind this window. */
-function watchSync(): void {
+function onSection(id: string): void {
   clearInterval(syncTimer);
-  lookAtSync(true);
-  syncTimer = setInterval(() => (showing("sync") ? lookAtSync() : clearInterval(syncTimer)), SYNC_LOOK_MS);
+  clearSettingsNote();
+  const other = id !== shown;
+  shown = id;
+  if (other) leaveAccount();
+  paint();
+  if (id === "security") openSecurity();
+  else if (id === "plan") void openPlan();
+  else if (id === "connected-services") openConnected();
+  else if (id === "company") openCompany(accountView().userId ?? null);
+  else if (id === "sync") {
+    // A save goes up, or a job comes in, behind this window.
+    lookAtSync(true);
+    syncTimer = setInterval(() => (settingsOn("sync") ? lookAtSync() : clearInterval(syncTimer)), SYNC_LOOK_MS);
+  }
 }
 
-/** Show one section, in place. */
-function show(asked: string, focus: boolean): void {
-  const id = settingsSectionAsked(asked, settingsSections());
-  const left = shownSection;
-  shownSection = id;
-  if (left === "company" && id !== "company") {
-    leaveCompanySection();
-    refreshCompany();
+const SUITE: Readonly<Record<string, SuiteIconName>> = { close: "x", chevronLeft: "chevLeft", chevronRight: "chevRight" };
+const draw = (name: string, size: number): SVGElement => settingsIcon(SUITE_ICONS[SUITE[name] ?? (name as SuiteIconName)], size);
+
+/** A question, or the color card, lies over Settings and takes its own keys. */
+const covered = (): boolean => document.querySelector("[data-home-dialog-scrim]:not(.is-leaving), dialog[open]") !== null;
+
+/** Open Settings, on a section and a setting in it when asked. */
+export function openSettings(section?: string, setting = ""): void {
+  if (typeof document === "undefined") return;
+  if (open) {
+    if (section) open.window.show(settingsSectionAsked(section, settingsSections()), setting);
+    return;
   }
-  // Snapping, the minimap and the crash list change outside this window: read them again as they come on screen.
-  if (id === "annotations" || id === "privacy") refreshPane(id);
-  document.querySelectorAll<HTMLElement>("[data-settings-tab]").forEach((tab) => {
-    const on = tab.dataset.settingsTab === id;
-    tab.setAttribute("aria-selected", String(on));
-    tab.tabIndex = on ? 0 : -1;
-    if (on && focus) tab.focus();
+  const before = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+  const sections = settingsSections();
+  shown = settingsSectionAsked(section ?? shown, sections);
+  clearSettingsNote();
+  leaveAccount();
+  const scrim = document.createElement("div");
+  scrim.className = "kvset-scrim settings-scrim";
+  scrim.innerHTML = '<div class="kvset-dialog settings-dialog" role="dialog" aria-modal="true" aria-label="Settings" tabindex="-1" data-settings-window><div></div></div>';
+  const dialog = scrim.firstElementChild as HTMLElement;
+  const app = document.querySelector<HTMLElement>("#app");
+  const wasInert = app?.inert ?? false;
+  const window = mountSettings(dialog.firstElementChild as HTMLElement, {
+    app: "plot",
+    sections,
+    entries: plotSettingsEntries(),
+    icon: draw,
+    shown,
+    asked: Boolean(section),
+    onSection,
+    onClose: closeSettings,
+    value: valueOf,
+    state: stateOf,
+    signIn: () => {
+      closeSettings();
+      actions?.signIn();
+    },
   });
-  document.querySelectorAll<HTMLElement>("[data-settings-pane]").forEach((pane) => {
-    pane.hidden = pane.dataset.settingsPane !== id;
+  let unback = (): void => {};
+  /** One step back: out of a page on a phone, out of the search, then shut. */
+  const stepBack = (): boolean => {
+    if (window.back() || window.escape()) return true;
+    closeSettings();
+    return false;
+  };
+  const pushBack = (): void => {
+    unback = pushBackLayer(() => {
+      if (stepBack()) pushBack();
+    });
+  };
+  const onKey = (event: KeyboardEvent): void => {
+    if (event.key !== "Escape" || event.defaultPrevented || covered()) return;
+    event.preventDefault();
+    event.stopPropagation();
+    stepBack();
+  };
+  const shut = (): void => {
+    open = null;
+    provideSettingsFrame(null);
+    clearInterval(syncTimer);
+    document.removeEventListener("keydown", onKey);
+    unback();
+    if (app) app.inert = wasInert;
+    dialog.removeAttribute("aria-modal");
+    dialog.setAttribute("role", "presentation");
+    scrim.inert = true;
+    scrim.classList.add("is-leaving");
+    let gone = false;
+    const done = (): void => {
+      if (gone) return;
+      gone = true;
+      window.destroy();
+      scrim.remove();
+    };
+    dialog.addEventListener("animationend", (event) => { if (event.target === dialog) done(); });
+    setTimeout(done, 300);
+    if (before?.isConnected && before !== document.body) before.focus({ preventScroll: true });
+  };
+  open = { scrim, window, shut };
+  drawnFor = accountKey();
+  provideSettingsFrame({
+    section: () => (open ? shown : null),
+    paint,
+    go: (id, one) => window.show(settingsSectionAsked(id, settingsSections()), one),
+    close: () => open?.shut(),
+    refresh: () => window.refresh(),
   });
-  if (id === "security") {
-    refreshPane(id);
-    afterSecurityPaint();
-    void readSecurity();
-  }
-  if (id === "connected-services") fillShownConnected();
-  if (id === "sync") watchSync();
-  if (id === "company") openCompany();
+  // A press that starts and ends on the dim shuts it, not one that ends there from a drag.
+  let down = false;
+  scrim.addEventListener("pointerdown", (event) => { down = event.target === scrim; });
+  scrim.addEventListener("click", (event) => { if (event.target === scrim && down) closeSettings(); });
+  document.body.append(scrim);
+  if (app) app.inert = true;
+  document.addEventListener("keydown", onKey);
+  pushBack();
+  if (section) window.show(shown, setting);
+  else onSection(shown);
+  window.focus();
 }
 
-/** Once: the section list (click, Up, Down, Home, End), the switches and choices, Edit profile and the buttons. */
-export function installSettingsWindow(actions: SettingsActions): void {
+const accountKey = (): string => {
+  const view = accountView();
+  return `${view.userId ?? view.email ?? ""}:${view.available}`;
+};
+
+/** The account, or something the app holds, changed behind this window: draw what is on screen again. */
+export function refreshSettings(): void {
+  if (!open) return;
+  const key = accountKey();
+  if (key !== drawnFor) {
+    // Somebody signed in, or out: nothing read before is theirs.
+    drawnFor = key;
+    forgetConnected();
+    forgetPlan();
+    open.window.update({ sections: settingsSections(), entries: plotSettingsEntries() });
+    onSection(shown);
+    return;
+  }
+  // Sync looks by itself, and a form that is open keeps what is typed in it.
+  if (shown !== "sync") drawSettings();
+  open.window.refresh();
+}
+
+/** Settings at Connected services, with what went wrong on Microsoft's page on top. */
+export function openConnectedServices(problem = ""): void {
+  openSettings("connected-services");
+  if (problem) failInSettings(problem);
+}
+
+/** Once: the switches, choices and buttons of every section. */
+export function installSettingsWindow(next: SettingsActions): void {
   const marks = globalThis as unknown as Record<string, boolean>;
   if (typeof document === "undefined" || marks.__plotSettingsWindow) return;
   marks.__plotSettingsWindow = true;
-  fillConnected = actions.connected;
-  saveName = actions.saveName;
-  removeAccount = actions.deleteAccount;
-  exportData = actions.downloadMyData;
-  const run: Record<string, () => void> = { "sign-in": actions.signIn, "sign-out": actions.signOut, shortcuts: actions.shortcuts, "tool-sets": actions.toolSets };
-  // These stay in the window: the form opens, closes or saves in place.
-  const inPlace: Record<string, () => void> = { "edit-profile": () => startEditProfile(), "cancel-profile": () => cancelEditProfile(), "delete-account": () => void deleteAccountFlow(), "download-my-data": () => void downloadMyDataFlow(),
-    ...securityActs,
-    "security-companies": () => show("connected-services", true),
-    "copy-crashes": () => void copyCrashes(() => refreshPane("privacy")),
-    "clear-crashes": () => clearCrashes(() => refreshPane("privacy")),
-  };
-  installCompany(refreshCompany);
-  installSecurity(actions, () => refreshPane("security"));
-  installSync(actions.sync, () => refreshPane("sync"));
+  actions = next;
+  installAccount(next);
+  installSecurity(next);
+  installNotify(next.saveEmailOff);
+  installPlan(next.readPlan);
+  installAnnotations(next.jobOpen);
+  installConnected(next.connected);
+  installSync(next.sync);
+  installCompany();
+  installPrivacy(next);
+  installHelp();
   // Back from the accounts page, which the desktop app opens beside it.
-  globalThis.window?.addEventListener("focus", () => { if (showing("security")) void readSecurity(); });
-  onCrashRecorded(() => refreshPane("privacy"));
+  globalThis.window?.addEventListener("focus", () => { if (settingsOn("security")) void readSecurity(); });
+  // These open something else: the window gets out of its way first.
+  const leaves: Readonly<Record<string, () => void>> = { "sign-in": next.signIn, "sign-out": next.signOut, shortcuts: next.shortcuts, "tool-sets": next.toolSets };
+  const inPlace: Readonly<Record<string, (from: HTMLElement) => void>> = { ...accountActs, ...securityActs, ...planActs, ...connectedActs, ...syncActs, ...privacyActs, ...helpActs };
+  const turn = (id: string): void => {
+    if (turnNotify(id)) return;
+    if (id === "usage-stats") turnUsageStats();
+    else if (!turnAnnotationSwitch(id)) turnGeneral(id);
+    drawSettings();
+    open?.window.refresh();
+  };
+  const choose = (id: string, value: string): void => {
+    if (!pickGeneral(id, value)) pickAnnotationChoice(id, value);
+    drawSettings();
+    open?.window.refresh();
+  };
   document.addEventListener("click", (event) => {
-    const from = event.target instanceof Element ? event.target.closest<HTMLElement>("[data-settings-window] :is([data-settings-tab], [data-settings-switch], [data-settings-choice], [data-settings-act])") : null;
-    if (!from) return;
-    if (from.dataset.settingsTab) return show(from.dataset.settingsTab, false);
-    const { settingsSwitch, settingsChoice } = from.dataset;
-    if (settingsSwitch || settingsChoice) {
-      if (settingsSwitch === "usage-stats") turnUsageStats();
-      else if (settingsSwitch) turnAnnotationSwitch(settingsSwitch);
-      else pickAnnotationChoice(settingsChoice!, from.dataset.value ?? "");
-      return refreshPane(settingsSwitch === "usage-stats" ? "privacy" : "annotations");
-    }
-    const act = from.dataset.settingsAct ?? "";
-    if (syncActs[act]) return syncActs[act](from);
-    if (inPlace[act]) return inPlace[act]();
-    // Each of these opens something else: the window gets out of its way first.
-    closeRailLayers();
-    run[act]?.();
+    const target = event.target instanceof Element ? event.target : null;
+    if (target?.closest("[data-open-settings]")) return openSettings();
+    const from = target?.closest<HTMLButtonElement>("[data-settings-window] :is([data-settings-switch], [data-settings-choice], [data-settings-act])");
+    if (!from || from.disabled) return;
+    const { settingsSwitch, settingsChoice, settingsAct = "", value = "" } = from.dataset;
+    if (settingsSwitch) return turn(settingsSwitch);
+    if (settingsChoice) return choose(settingsChoice, value);
+    if (inPlace[settingsAct]) return inPlace[settingsAct](from);
+    closeSettings();
+    leaves[settingsAct]?.();
   });
-  // Typing keeps the draft (a repaint draws it again) and wakes Save changes once the name differs.
-  document.addEventListener("input", (event) => {
-    const field = event.target instanceof HTMLInputElement && event.target.closest("[data-settings-profile-form]") ? event.target : null;
-    if (!field) return;
-    const { settingsName } = field.dataset;
-    if (!settingsName) return;
-    const ready = typeProfileName(settingsName as "first" | "last", field.value);
-    const save = field.form?.querySelector<HTMLButtonElement>("[data-settings-save-profile]");
-    if (save) save.disabled = !ready;
-  });
-  document.addEventListener("submit", (event) => {
-    if (!(event.target instanceof HTMLFormElement) || !event.target.matches("[data-settings-profile-form]")) return;
-    event.preventDefault();
-    void saveEditProfile();
-  });
+  // The arrows walk a row of choices, as in any radio group.
   document.addEventListener("keydown", (event) => {
-    const tab = event.target instanceof HTMLElement ? event.target.closest<HTMLElement>("[data-settings-tab]") : null;
-    if (!tab) return;
-    const to = settingsSectionByKey(event.key, tab.dataset.settingsTab ?? "", settingsSections());
-    if (!to) return;
+    const at = event.target instanceof Element ? event.target.closest<HTMLElement>("[data-settings-window] .kvset-seg [role=radio]") : null;
+    const step = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[event.key];
+    if (!at || !step) return;
     event.preventDefault();
-    event.stopPropagation();
-    show(to, true);
+    const all = [...at.parentElement!.querySelectorAll<HTMLButtonElement>("[role=radio]")];
+    const to = all[(all.indexOf(at as HTMLButtonElement) + step + all.length) % all.length]!;
+    to.focus();
+    to.click();
   });
 }

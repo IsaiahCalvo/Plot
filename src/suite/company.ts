@@ -149,6 +149,8 @@ async function rpc<T>(name: string, args: Record<string, unknown>, fallback: str
 export const getMyCompany = () => rpc<Company | null>("get_my_organization", {}, "Could not load your company.");
 export const listCompanyMembers = async (org: string) => (await rpc<CompanyMember[] | null>("list_organization_members", { p_org: org }, "Could not load the people list.")) ?? [];
 export const myCompanyInvites = async () => (await rpc<MyCompanyInvite[] | null>("my_organization_invites", {}, "Could not load your invites.")) ?? [];
+/** Starts a company with the person signed in as its owner. */
+export const createCompany = (name: string) => rpc("create_organization", { p_name: name }, "Could not create the company.");
 export const renameCompany = (org: string, name: string) => rpc("rename_organization", { p_org: org, p_name: name }, "Could not rename the company.");
 export const inviteToCompany = (org: string, email: string, role: string) => rpc<string | null>("invite_organization_member", { p_org: org, p_email: email, p_role: role }, `Could not invite ${email}.`);
 export const cancelCompanyInvite = (invite: string) => rpc("revoke_organization_invite", { p_invite: invite }, "Could not cancel the invite.");

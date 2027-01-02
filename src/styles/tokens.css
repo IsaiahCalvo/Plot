@@ -243,6 +243,7 @@ html[data-theme="dark"] :is(.paper, .paper-draft, .theme-paper, [data-stencil] .
      its own words cut off at its edge (the terminal editor, Isaiah, 2026-11-17). Plain, with no blur, in all three apps
      (KAL-1001): Survey's own no-blur scrim. */
   --overlay: rgba(19, 19, 21, 0.45);
+  --select-arrow: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23666666' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E"); /* text-3: the arrow of a browser's own list */
   --scrim-canvas: color-mix(in srgb, var(--desk) 58%, transparent);
 
   /* Glyphs the schedule grid paints as background pictures. A picture cannot read a
@@ -346,6 +347,7 @@ html[data-theme="dark"] :is(.paper, .paper-draft, .theme-paper, [data-stencil] .
   --content-doc: #7ab7e6;
   --content-template: #c293e6;
   --overlay: rgba(10, 10, 11, 0.72); /* Survey's no-blur --overlay-scrim */
+  --select-arrow: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%239a9a97' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E"); /* text-3: the arrow of a browser's own list */
   --scrim-canvas: color-mix(in srgb, var(--desk) 58%, transparent);
 
   /* Glyphs the schedule grid paints as background pictures. A picture cannot read a
@@ -495,6 +497,7 @@ html[data-theme="dark"] :is(.paper, .paper-draft, .theme-paper, [data-stencil] .
   --motion-toast-exit: var(--kv-motion-toast-exit);
   --motion-panel: var(--kv-motion-panel);
   --motion-collapse: var(--kv-motion-collapse);
+  --motion-screen: var(--kv-motion-screen);
   --motion-screen-exit: var(--kv-motion-screen-exit);
   --motion-drag: var(--kv-motion-drag);
   --drag-lift-radius: 6px;
@@ -545,6 +548,7 @@ html[data-theme="dark"] :is(.paper, .paper-draft, .theme-paper, [data-stencil] .
     --motion-toast-exit: 0ms;
     --motion-panel: 0ms;
     --motion-collapse: 0ms;
+    --motion-screen: 0ms;
     --motion-screen-exit: 0ms;
     --motion-drag: 0ms;
     --motion-glide: 0ms;

@@ -3,8 +3,6 @@ import { describe, expect, it, vi } from "vitest";
 import { renderLandingDeskHtml } from "../src/sheet/chrome-ui.ts";
 import { homeNavHtml, homeTitle, templateTabsHtml } from "../src/shell/home.ts";
 import { homeTemplatesHtml } from "../src/shell/job-templates.ts";
-import { settingsWindowHtml } from "../src/shell/settings-window.ts";
-import { accountRows, accountRowsHtml } from "../src/suite/connected-services.ts";
 
 /** KAL-917: the three apps' Home pages match Survey's (Isaiah, 2026-12-08). */
 
@@ -27,7 +25,7 @@ describe("Plot Home matches Survey's", () => {
     expect(menu).toContain('role="menu"');
     expect(menu).toMatch(/home-menu-head[^]*?home-avatar is-large[^]*?pat\.lee<[^]*?pat\.lee@example\.com/);
     const rows = [...menu.matchAll(/class="home-menu-row[^"]*"[^>]*>[^]*?<span>([^<]+)<\/span>/g)].map((m) => m[1]);
-    expect(rows).toEqual(["Archive", "Settings / Account", "Connected Storage", "Keyboard shortcuts", "Help &amp; support", "Sign out"]);
+    expect(rows).toEqual(["Archive", "Settings / Account", "Connected services", "Keyboard shortcuts", "Help &amp; support", "Sign out"]);
     expect(menu).toMatch(/home-menu-row is-danger" data-home-signout/);
     expect(menu).toContain("<span>Plot 0.1.0</span><span>Build abc1234</span>");
   });
@@ -68,55 +66,6 @@ describe("Plot Home matches Survey's", () => {
     expect(projects).toMatch(/home-list-card[^]*?data-home-new-project[^]*?New project/);
     expect(projects).toContain("No projects yet");
     expect(homeTemplatesHtml()).toMatch(/home-list-card[^]*?data-home-new-template[^]*?New template/);
-  });
-
-  it("adds Connected services to Settings, after Drawing", () => {
-    const html = settingsWindowHtml();
-    expect(html.indexOf('data-settings-tab="annotations"')).toBeLessThan(html.indexOf('data-settings-tab="connected-services"'));
-    expect(html).toContain("The accounts linked to your Kal Voe account.");
-  });
-});
-
-describe("Connected services shows one state and one button per account", () => {
-  const azure = { provider: "azure", identity_id: "a", identity_data: { email: "pat@kalvoe.com" } };
-  const mail = { provider: "email", identity_id: "e", identity_data: {} };
-
-  it("lists the Kal Voe account, Microsoft and Google", () => {
-    const rows = accountRows({ email: "pat@example.com", identities: [mail], microsoftDrive: false, googleDrive: false, googleShown: true });
-    expect(rows.map((row) => [row.id, row.status, row.action])).toEqual([
-      ["kalvoe", "Signed in as pat@example.com", null],
-      ["microsoft", "Not linked", "link"],
-      ["google", "Not linked", "link"],
-    ]);
-  });
-
-  it("joins Microsoft's sign-in and OneDrive in one row with one Unlink", () => {
-    const [, microsoft] = accountRows({ email: "pat@example.com", identities: [mail, azure], microsoftDrive: true, googleDrive: false, googleShown: false });
-    expect(microsoft).toMatchObject({ status: "Linked as pat@kalvoe.com · sign-in and OneDrive", action: "unlink", blocked: false, drive: true });
-    const html = accountRowsHtml([microsoft!]);
-    expect(html.match(/<button/g)).toHaveLength(1);
-    expect(html).not.toContain("Link Microsoft");
-    const linked = accountRows({ email: "pat@example.com", identities: [mail], microsoftDrive: true, microsoftEmail: "work@example.com", googleDrive: false, googleShown: false });
-    expect(linked[1]!.status).toBe("Linked as work@example.com · OneDrive");
-  });
-
-  it("holds Unlink back, and says why in words, when it is the only way to sign in", () => {
-    const [, microsoft] = accountRows({ email: "pat@kalvoe.com", identities: [azure], microsoftDrive: false, googleDrive: false, googleShown: false });
-    expect(microsoft).toMatchObject({ action: "unlink", blocked: true });
-    expect(accountRowsHtml([microsoft!])).toMatch(/Link another sign-in method before unlinking this one\.[^]*?disabled aria-describedby="account-why-microsoft"/);
-  });
-
-  it("says it could not check, not that Google is unlinked, when the server gave no answer (KAL-977)", () => {
-    const google = accountRows({ email: "pat@example.com", identities: [mail], microsoftDrive: false, googleDrive: false, googleShown: true, googleUnknown: true })[2]!;
-    expect(google).toMatchObject({ status: "Could not check Google Drive. Check your connection.", action: "check" });
-    expect(accountRowsHtml([google])).toContain(">Try again</button>");
-    const linked = accountRows({ email: "pat@example.com", identities: [mail], microsoftDrive: false, googleDrive: true, googleShown: true, googleEmail: "pat@gmail.example" })[2]!;
-    expect(linked).toMatchObject({ status: "Linked as pat@gmail.example · Google Drive", action: "unlink" });
-  });
-
-  it("offers Sign in when no one is signed in", () => {
-    const [kalvoe] = accountRows({ email: null, identities: [], microsoftDrive: false, googleDrive: false, googleShown: false });
-    expect(kalvoe).toMatchObject({ status: "Not signed in", action: "sign-in" });
   });
 });
 

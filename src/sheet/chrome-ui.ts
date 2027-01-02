@@ -24,7 +24,6 @@ import { phoneShowLabel, showButtonHtml } from "../shell/home-phone.ts";
 import { bulkBarHtml, checkBoxHtml, COLUMN_LABEL, EDITED_CHOICES, LIST_DENSITIES, DEFAULT_COLUMNS, densityRow, filterButtonHtml, filterPopoverHtml, headCheckState, homeLedgerColumns, matchesHomeSearch, relativeTime, selectButtonHtml, viewButtonHtml, type HomeColumn, type HomeDensity, type HomeFilter } from "../shell/home-ledger.ts";
 import { docKey } from "../shell/home-marks.ts";
 import type { DocFacts } from "../shell/home-online.ts";
-import { settingsWindowHtml } from "../shell/settings-window.ts";
 import { plotBuild } from "../shell/build-id.ts";
 
 /**
@@ -142,7 +141,7 @@ export function renderFileMenuHtml(input: {
         <button type="button" class="menu-item" role="menuitem" data-open-shortcuts>${icon("keyboard")}<span>Keyboard shortcuts</span><kbd>${keyText("shortcuts")}</kbd></button>
         <button type="button" class="menu-item" role="menuitem" data-open-about>${icon("info")}<span>About Plot…</span></button>
         <div class="menu-rule"></div>
-        <button type="button" class="menu-item" role="menuitem" data-rail-window="settings">${icon("settings")}<span>Settings…</span></button>
+        <button type="button" class="menu-item" role="menuitem" data-open-settings aria-haspopup="dialog">${icon("settings")}<span>Settings…</span></button>
         ${nightlyRowHtml()}
       </div>
     </div>`;
@@ -897,7 +896,6 @@ export function renderLandingDeskHtml(input: LandingInput = {}): string {
           </div>
         </div>
       </div>
-      ${settingsWindowHtml()}
     </div>`;
 }
 

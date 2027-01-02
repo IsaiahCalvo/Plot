@@ -84,8 +84,7 @@
    -------------------------------------------------------------------------- */
 #app :is(.home-head-actions, .home-count-tools, .home-bulk-bar) :is(.p-btn, .home-count-btn),
 .dialog-backdrop .dialog > :is(.dialog-actions, .dialog-foot):last-child button,
-.dialog-backdrop .dialog > form:last-child > :is(.dialog-actions, .dialog-foot):last-child button,
-[data-settings-window] .settings-panes .settings-btn {
+.dialog-backdrop .dialog > form:last-child > :is(.dialog-actions, .dialog-foot):last-child button {
   --fill: var(--hover-ground);
   --pressed: var(--pressed-ground);
 }
@@ -641,21 +640,24 @@ body > .sheet-drag-ghost .sl-row {
   }
 
   /* Switches lost their track and knob with their fills: a line round the track, filled while on (Survey's contrastTheme.css). */
-  :is(.toolbars-knob, .view-knob, .settings-switch-track) {
+  :is(.toolbars-knob, .view-knob),
+  .kvset-switch::before {
     background: Canvas !important;
     box-shadow: none !important;
     outline: 1px solid CanvasText;
   }
 
-  [aria-checked="true"] > :is(.toolbars-knob, .view-knob, .settings-switch-track) {
+  [aria-checked="true"] > :is(.toolbars-knob, .view-knob),
+  .kvset-switch[aria-checked="true"]::before {
     background: Highlight !important;
   }
 
-  :is(.toolbars-knob, .view-knob, .settings-switch-track)::after {
+  :is(.toolbars-knob, .view-knob, .kvset-switch)::after {
     background: CanvasText !important;
   }
 
-  [aria-checked="true"] > :is(.toolbars-knob, .view-knob, .settings-switch-track)::after {
+  [aria-checked="true"] > :is(.toolbars-knob, .view-knob)::after,
+  .kvset-switch[aria-checked="true"]::after {
     background: HighlightText !important;
   }
 

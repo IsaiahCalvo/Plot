@@ -106,10 +106,12 @@ OneDrive, SharePoint and Google Drive, and the lists it keeps on the device
 `src/suite/drive-source.ts` reads the drives, and `src/suite/file-lists.ts`
 holds the lists of the account signed in.
 
-`settingsSections.js`, `settingsRail.css`, `settingsSecurity.js` and `settingsSync.js` (Survey's
-`src/home/`) are Settings: its sections and the rail they stand in, and the rows and words of Sign-in and
-security and of Sync (KAL-1088). `src/shell/settings-window.ts`, `settings-security.ts` and
-`settings-sync.ts` draw them.
+`home/settingsSections.js`, `settingsSearch.js`, `settingsWindow.js`, `settingsWindow.css`,
+`settingsConnected.js`, `settingsSecurity.js` and `settingsSync.js` (Survey's `src/home/`) are Settings
+(KAL-1088): every section and setting with its name and search words, the search, the window with its list,
+and the rows and words of Connected services, Sign-in and security and Sync. `src/shell/settings-window.ts`
+puts them on Plot's page; each section's rows are in `src/shell/settings-<section>.ts`. A new setting goes in
+Survey's `settingsSections.js` first, and its row in Plot wears `data-setting="<id>"`.
 
 - Never edit the `.js` or `.css` files here. Change them in Survey, then copy them in:
   `node scripts/sync-survey-feel.mjs ../Survey`.

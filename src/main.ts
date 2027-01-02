@@ -459,10 +459,12 @@ import { loadToolSettings, onToolSettingsChange, setToolSettings, toolSettings }
 import { plainLoadWords, stopIfUnloaded } from "./shell/load-failure.ts";
 import { hasOAuthIntent, takeOAuthIntent } from "./suite/oauth-intent.ts";
 import { deviceJobsImporter } from "./suite/device-jobs.ts";
-import { askForWaitingCode, finishPasskey, showExpiredLink, showOAuthReturnError, bindShareButtons, bindCopyButtons, bindSuiteLanding, createShareHtml, createShareLink, landingAccount, openShareFor, openSignIn, openConnectedAccounts, fillConnectedServices, resetCreateShare, landingRows, copyHere, putInProject, lastEditOwed, notOnlineWhy, sendLastEdits, sendShared, sendWaiting, jobsWaiting, signOutNow, startSuiteLanding, suiteAvailable, suiteDialogNow, takePasskeyAnswer } from "./suite/suite-main.ts";
+import { askForWaitingCode, finishPasskey, showExpiredLink, showOAuthReturnError, bindShareButtons, bindCopyButtons, bindSuiteLanding, createShareHtml, createShareLink, landingAccount, openShareFor, openSignIn, openConnectedAccounts, addLogin, removeLogin, resetCreateShare, landingRows, copyHere, putInProject, lastEditOwed, notOnlineWhy, sendLastEdits, sendShared, sendWaiting, jobsWaiting, signOutNow, startSuiteLanding, suiteAvailable, suiteDialogNow, takePasskeyAnswer } from "./suite/suite-main.ts";
 import { dropExcelLink, excelLinks, readExcelLink, saveExcelLink } from "./suite/excel-links.ts";
 import { plansAddress } from "./suite/plans.ts";
-import { createSuiteProject, deleteAccount as deleteSuiteAccount, downloadAccountData, jobsMadeFrom, onSuiteChange, refreshSuite, savePassword, saveProfileName, sendResetLink, signInServer, suiteRpc, suiteSession, suiteState } from "./suite/suite-account.ts";
+import { connectedActions } from "./suite/connected-services.ts";
+import { keepLastJob, lastJobToOpen } from "./shell/start-screen.ts";
+import { readPlan, saveEmailOff, createSuiteProject, deleteAccount as deleteSuiteAccount, downloadAccountData, jobsMadeFrom, onSuiteChange, refreshSuite, savePassword, saveProfileName, sendResetLink, signInServer, suiteRpc, suiteSession, suiteState } from "./suite/suite-account.ts";
 import { plotFileKey, walkSource, type SuiteJob, canEdit as canEditSuiteProject, projectAccess, viewsOnly } from "./suite/suite-jobs.ts";
 import { openSendDialog, sendProblem } from "./suite/send-dialog.ts";
 import { openTransferTab, type TransferTab } from "./suite/transfer-tab.ts";
@@ -473,7 +475,7 @@ import { installHeadMenus, setAccountSource, type ExportFormat } from "./shell/h
 import { openExportPdfDialog, type ExportChoice, type ExportInfo, type ExportKind } from "./shell/export-pdf-dialog.ts";
 import { printPdf } from "./shell/print-pdf.ts";
 import { exportFileName, exportPageCount, exportPageOf, pagesWithMarks, withoutMarks } from "./document/export-pages.ts";
-import { installSettingsWindow, openSettings, restoreSettingsForm } from "./shell/settings-window.ts";
+import { installSettingsWindow, openSettings, refreshSettings } from "./shell/settings-window.ts";
 import type { SyncFacts } from "./shell/settings-sync.ts";
 import { loadCompany } from "./shell/settings-company.ts";
 import { markPlotBuild, plotBuild } from "./shell/build-id.ts";
@@ -2766,12 +2768,11 @@ function markDraggableRows(): void {
   document.querySelectorAll<HTMLElement>("li.home-row[data-home-doc]").forEach((row) => { row.draggable = true; });
 }
 
-function openHomeImport(storageOnly = false): void {
+function openHomeImport(): void {
   const account = suiteState();
   const projectId = landingView.projectId;
   warmFileWindow();
   showHomeImport({
-    storageOnly,
     userId: account.userId,
     projects: account.projects.map((project) => ({ ...project, editable: canEditSuiteProject(project) })),
     signIn: openSignIn,
@@ -4391,7 +4392,7 @@ function bindHome(): void {
     } else if (target?.closest("[data-home-settings]")) {
       openSettings();
     } else if (target?.closest("[data-home-storage]")) {
-      openHomeImport(true);
+      openSettings("connected-services");
     } else if (target?.closest("[data-home-desktop-app]")) {
       closeHomeMenus();
       window.open("/desktop-app.html", "_blank", "noopener");
@@ -4792,6 +4793,7 @@ function writeSession(): void {
     }),
   );
   if (state.document && state.openPath && state.selectedSheetId) keepJobPage(state.openPath, state.selectedSheetId);
+  if (state.document) keepLastJob(state.openPath);
   if (!isPhoneHome()) {
     browserBack ??= jobBack({
       openPath: () => (state.document ? state.openPath : null),
@@ -6602,7 +6604,6 @@ function bind(): void {
   bindHomeLibrary(document);
   if (!state.document) fillHomePreviews(document);
   bindSuiteLanding(document);
-  restoreSettingsForm();
   bindSheetButtons(document);
   document.querySelector("[data-rename-sheet]")?.addEventListener("click", () => {
     closeChromeMenus();
@@ -13387,6 +13388,7 @@ async function boot(): Promise<void> {
     }
     await bootSteps();
     readHomePageLists();
+    openSettingsAsked();
     if (microsoft?.mode === "account") openConnectedAccounts(microsoft.error);
     else if (microsoft?.mode === "home") importFromDrive("home", microsoft.error);
     else if (microsoft?.mode === "import" && microsoftPlot === state.openPath && state.document) importFromDrive("import", microsoft.error);
@@ -13396,6 +13398,16 @@ async function boot(): Promise<void> {
   } finally {
     document.documentElement.dataset.booted = "true";
   }
+}
+
+/** A link to one part of Settings (?settings=security), as in Survey and Walkthru: open there, and leave the address clean. */
+function openSettingsAsked(): void {
+  const url = new URL(window.location.href);
+  const asked = url.searchParams.get("settings");
+  if (asked === null) return;
+  url.searchParams.delete("settings");
+  window.history.replaceState(window.history.state, "", `${url.pathname}${url.search}${url.hash}`);
+  openSettings(asked);
 }
 
 /**
@@ -13451,7 +13463,7 @@ function installHeaderAccount(): void {
     if (!row || row.matches("[data-home-signout]")) return;
     closeAccountMenu(false);
     if (row.matches("[data-home-settings]")) openSettings();
-    else if (row.matches("[data-home-storage]")) openConnectedAccounts();
+    else if (row.matches("[data-home-storage]")) openSettings("connected-services");
     else if (row.matches("[data-home-desktop-app]")) window.open("/desktop-app.html", "_blank", "noopener");
   });
   markPlotBuild();
@@ -13460,14 +13472,26 @@ function installHeaderAccount(): void {
     signOut: () => signOutNow(),
     shortcuts: () => document.querySelector<HTMLElement>("[data-open-shortcuts]")?.click(),
     toolSets: () => setChromeState({ flyout: "g-sets" }),
-    connected: (pane) => fillConnectedServices(pane),
+    jobOpen: () => state.document !== null,
+    connected: {
+      ...connectedActions,
+      books: () => excelLinks().map((book) => {
+        const plot = state.plots.find((each) => each.share?.projectId === book.jobId);
+        return { ...book, job: plot ? jobName(plot) : null };
+      }),
+      dropBook: (jobId) => dropExcelLink(jobId),
+    },
+    saveEmailOff: (off) => saveEmailOff(off),
+    readPlan: () => readPlan(),
+    addLogin: (provider) => addLogin(provider),
+    removeLogin: (identities) => removeLogin(identities),
     saveName: (first, last) => saveProfileName(first, last),
     signInServer: () => signInServer(),
     savePassword: (input) => savePassword(input),
     resetLink: (email, captchaToken) => sendResetLink(email, captchaToken),
     deleteAccount: () => deleteAccountAndLeave(),
     downloadMyData: (onProgress) => downloadAccountData(onProgress),
-    sync: { facts: syncFacts, send: () => sendWaiting(), remove: removeHere, unlink: (jobId) => dropExcelLink(jobId) },
+    sync: { facts: syncFacts, send: () => sendWaiting(), remove: removeHere },
   });
 }
 
@@ -13478,27 +13502,24 @@ async function removeHere(path: string): Promise<void> {
   await refreshAllPlots({ quiet: true });
 }
 
-/** Settings > Sync: this device's jobs, newest first, and the Excel workbooks they sync with (KAL-1088). */
+const jobName = (plot: LandingPlot): string => plot.projectName || plot.name.replace(/\.plt$/i, "");
+
+/** Settings > Sync and storage: this device's jobs, newest first (KAL-1088). */
 function syncFacts(): SyncFacts {
   const suite = suiteState();
   const waiting = jobsWaiting(state.plots);
   const inTabs = new Set(openTabs().map((tab) => tab.path));
-  const named = (plot: LandingPlot) => plot.projectName || plot.name.replace(/\.plt$/i, "");
   return {
     // While the account is still being read there is no problem yet: that is not "Offline" (KAL-999).
     online: navigator.onLine !== false && (suite.online || suite.problem === ""),
     jobs: state.plotsListed ? [...state.plots].sort((a, b) => (b.modifiedAt ?? "").localeCompare(a.modifiedAt ?? "")).map((plot) => ({
       path: plot.path,
-      name: named(plot),
+      name: jobName(plot),
       ...(plot.bytes !== undefined ? { bytes: plot.bytes } : {}),
       project: plot.share?.suite ? suite.projects.find((project) => project.id === plot.share!.suite!.projectId)?.name ?? plot.share.suite.projectName : "",
       waiting: waiting.has(plot.path) && { why: waiting.get(plot.path) ?? null },
       removable: !inTabs.has(plot.path) && safeToRemoveCopy(plot, suite.jobs),
     })) : null,
-    workbooks: excelLinks().map((book) => {
-      const plot = state.plots.find((each) => each.share?.projectId === book.jobId);
-      return { ...book, job: plot ? named(plot) : null };
-    }),
   };
 }
 
@@ -13529,6 +13550,8 @@ async function bootSteps(): Promise<void> {
   onSuiteChange(followOnlineLists);
   // His role in the open job's Project can change while it is open.
   onSuiteChange(followLock);
+  // Settings stands beside the app's own paint, so it is told when the account or its lists change.
+  onSuiteChange(() => refreshSettings());
   onSuiteChange((next) => {
     // Read once per account, so Settings > Company is there before Settings opens.
     if ((next.online || !next.userId) && companyReadFor !== next.userId) {
@@ -13614,7 +13637,9 @@ async function bootSteps(): Promise<void> {
       window.history.replaceState(null, "", `${url.pathname}${url.search}${url.hash}`);
     }
     const resumeProjectDocument = saved.openPath && window.history.state?.projectDocument === saved.openPath;
-    const target = plotPathForBoot({
+    // A fresh start, with nothing asked for and nothing this tab had open: Settings says where it opens.
+    const last = requested || saved.openPath || landingView.projectId ? null : lastJobToOpen(state.plots.map((plot) => plot.path));
+    const target = last ?? plotPathForBoot({
       dev: import.meta.env.DEV && !hostedPlot(),
       requested,
       savedPath: saved.openPath,

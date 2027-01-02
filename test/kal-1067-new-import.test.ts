@@ -35,28 +35,24 @@ beforeEach(() => {
 });
 
 it("shows New document and the three places a file comes from, and no app with nothing in it", () => {
-  const html = homeImportBodyHtml({ storageOnly: false, google: true, googleConnected: true, microsoftConnected: true });
+  const html = homeImportBodyHtml({ google: true, googleConnected: true, microsoftConnected: true });
   expect(rows(html)).toEqual(["New document", "Choose a file", "OneDrive / SharePoint", "Google Drive"]);
   expect(html).not.toMatch(/New project|transfer link|Survey|Walkthru|yet/);
 });
 
 it("adds a row for an app the account has files in", () => {
-  expect(rows(homeImportBodyHtml({ storageOnly: false, google: true, googleConnected: true, microsoftConnected: true, apps: ["survey", "walkthru"] })).slice(-2)).toEqual(["Survey", "Walkthru"]);
+  expect(rows(homeImportBodyHtml({ google: true, googleConnected: true, microsoftConnected: true, apps: ["survey", "walkthru"] })).slice(-2)).toEqual(["Survey", "Walkthru"]);
 });
 
 it("says the same word for the same state as Survey and Walkthru", () => {
   const drives = (google: boolean, googleConnected: boolean | null, microsoftConnected: boolean) =>
-    [...homeImportBodyHtml({ storageOnly: true, google, googleConnected, microsoftConnected }).matchAll(/new-import__side">([^<]*)</g)].map((match) => match[1]);
+    [...homeImportBodyHtml({ google, googleConnected, microsoftConnected }).matchAll(/new-import__side">([^<]*)</g)].map((match) => match[1]).slice(-2);
   expect(drives(true, false, false)).toEqual(["Connect", "Connect"]);
   expect(drives(true, null, true)).toEqual(["", ""]); // the server has not answered for Google yet
   expect(drives(true, true, true)).toEqual(["", ""]);
   expect(drives(false, null, false)).toEqual(["Sign in", "Sign in"]);
   expect(drives(false, null, true)).toEqual(["", "Sign in"]); // Plot's OneDrive needs no Kal Voe account
-  expect(rows(homeImportBodyHtml({ storageOnly: true, google: true, googleConnected: false, microsoftConnected: false }))).toEqual(["Connect OneDrive / SharePoint", "Connect Google Drive"]);
-});
-
-it("shows only the drives as Connected Storage", () => {
-  expect(rows(homeImportBodyHtml({ storageOnly: true, google: true, googleConnected: true, microsoftConnected: true }))).toEqual(["OneDrive / SharePoint", "Google Drive"]);
+  expect(rows(homeImportBodyHtml({ google: true, googleConnected: false, microsoftConnected: false }))).toEqual(["New document", "Choose a file", "Connect OneDrive / SharePoint", "Connect Google Drive"]);
 });
 
 it("learns which apps have files, keeps the answer on the device, and doesn't ask again at once", async () => {

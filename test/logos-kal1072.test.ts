@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import { exportMenuHtml } from "../src/shell/head-menus.ts";
 import { homeImportBodyHtml } from "../src/shell/home-import.ts";
 import { icon, renderIconSpriteHtml } from "../src/shell/icons.ts";
-import { accountRowsHtml } from "../src/suite/connected-services.ts";
+import { connectedHtml } from "../src/shell/settings-connected.ts";
 import { SUITE_LOGOS } from "../src/shell/suite-icons.ts";
 
 /** The logo each row of a menu draws, by the row's words. */
@@ -28,7 +28,7 @@ describe("KAL-1072: an app, a maker and a kind of file each wear their own logo"
   });
 
   it("in New / Import", () => {
-    const html = homeImportBodyHtml({ storageOnly: false, google: true, googleConnected: true, microsoftConnected: true, apps: ["survey", "walkthru"] });
+    const html = homeImportBodyHtml({ google: true, googleConnected: true, microsoftConnected: true, apps: ["survey", "walkthru"] });
     for (const [attr, logo] of [["data-home-microsoft", "oneDrive"], ["data-home-google", "googleDrive"], ['data-home-app="survey"', "surveyApp"], ['data-home-app="walkthru"', "walkthruApp"]] as const) {
       const row = html.slice(html.indexOf(attr));
       expect(/data-logo="(\w+)"/.exec(row)?.[1], attr).toBe(logo);
@@ -36,9 +36,7 @@ describe("KAL-1072: an app, a maker and a kind of file each wear their own logo"
   });
 
   it("in Connected services", () => {
-    const row = { status: "Not linked", action: null, blocked: false };
-    const html = accountRowsHtml([{ id: "microsoft", name: "Microsoft", ...row }, { id: "google", name: "Google", ...row }] as never);
-    expect([...html.matchAll(/data-logo="(\w+)"/g)].map((m) => m[1])).toEqual(["microsoft", "google"]);
+    expect([...connectedHtml().matchAll(/data-logo="(\w+)"/g)].map((m) => m[1])).toEqual(["oneDrive", "googleDrive"]);
   });
 
   it("draws another maker's logo as a picture, and our own marks in the theme's ink", () => {

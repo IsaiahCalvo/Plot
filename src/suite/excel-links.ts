@@ -25,12 +25,12 @@ export function dropExcelLink(jobId: string, store: Store = localStorage): void 
 }
 
 /** Every linked workbook on this device, by name. */
-export function excelLinks(store: Store = localStorage): { readonly jobId: string; readonly name: string }[] {
+export function excelLinks(store: Store = localStorage): { readonly jobId: string; readonly name: string; readonly url: string }[] {
   const jobs = Array.from({ length: store.length }, (_, at) => store.key(at) ?? "").filter((key) => key.startsWith(PREFIX)).map((key) => key.slice(PREFIX.length));
   return jobs
     .flatMap((jobId) => {
       const link = readExcelLink(jobId, store);
-      return link ? [{ jobId, name: link.name }] : [];
+      return link ? [{ jobId, name: link.name, url: microsoftFileUrl(link.webUrl, true).href }] : [];
     })
     .sort((a, b) => a.name.localeCompare(b.name));
 }

@@ -15,7 +15,6 @@ import { projectWindowHtml } from "./project-window.ts";
 import { keyText } from "./keymap.ts";
 import { otherFileName } from "./open-file-name.ts";
 import { accountView, headShareHtml } from "./head-menus.ts";
-import { settingsWindowHtml } from "./settings-window.ts";
 import { icon } from "./icons.ts";
 import { propsFold } from "./props-fold.ts";
 import { nextIssueNumber } from "../document/revision-actions.ts";
@@ -116,7 +115,6 @@ export function renderContextRailHtml(input: RailInput): string {
         ${slot("props", renderSelectionSectionHtml({ document: input.document, sheet, tool: input.tool }))}
       </div>
       ${slot("project-window", projectWindowHtml(input.document))}
-      ${slot("settings-window", settingsWindowHtml())}
       ${renderBottomStripHtml({ scaleLabel: scale, hasUnderlay: Boolean(sheet?.viewport.underlay), pageScaled: Boolean(sheet?.viewport.underlay && pageScaleOf(sheet.viewport.underlay)), ...(sheet?.kind === "plan" && !sheet.viewport.underlay ? { plainScale: { current: sheet.viewport.drawingScale } } : {}) })}
     </aside>
     ${rightStripHtml()}`;

@@ -21,7 +21,7 @@ export type HeadMenu = "share";
 export type AccountView = {
   readonly available: boolean;
   readonly email: string | null;
-  /** The account's name (Settings > General > Profile); empty or absent when not set. */
+  /** The account's name (Settings > Account); empty or absent when not set. */
   readonly firstName?: string;
   readonly lastName?: string;
   /** For your picture at the rail's foot, the same as Home's: its colour comes from the id. */
