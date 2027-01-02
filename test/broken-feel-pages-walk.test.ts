@@ -637,35 +637,33 @@ describe("keys on the pages Plot draws, in the browser", () => {
     await page.context().close();
   }, 120_000);
 
-  it("Home painting again while he types in New Document loses no key and keeps the caret", async () => {
+  it("a paint behind New Document while he types loses no key and keeps the caret", async () => {
     const page = await open();
     await page.locator(".rail-btn[aria-haspopup]").first().click();
     await page.locator("[role=menu] [role^=menuitem]", { hasText: "New / Import" }).first().click();
     await page.locator("[data-home-blank]").click();
     await page.locator("#job-folder").waitFor();
-    // Another tab saving a job makes Home read its list and paint, 200 ms later.
+    // Another tab putting this job in Archive says so here, and paints the page behind the window.
     await page.evaluate(() => {
-      const seen = window as unknown as { paints: number };
-      seen.paints = 0;
+      const seen = window as unknown as { swaps: number };
+      seen.swaps = 0;
       let field = document.querySelector("#job-folder");
-      const ask = () => {
+      const newValue = JSON.stringify(["Sample School/Sample School.plt"]);
+      window.setInterval(() => {
+        window.dispatchEvent(new StorageEvent("storage", { key: "plot.home.archive.v1", newValue, oldValue: "[]" }));
         const now = document.querySelector("#job-folder");
-        if (now !== field) { field = now; seen.paints += 1; }
-        if (seen.paints < 3) window.dispatchEvent(new Event("plot-jobs-changed"));
-      };
-      ask();
-      window.setInterval(ask, 400);
+        if (now !== field) seen.swaps += 1;
+        field = now;
+      }, 300);
     });
     const words = "A long job name typed while the page behind the window paints again and again";
     await page.keyboard.type(words, { delay: 25 });
-    await page.waitForFunction(() => (window as unknown as { paints: number }).paints > 0);
-    await page.keyboard.type(" and on");
-    // The caret went to all the words at once, so the next key wiped them.
-    expect(await page.locator("#job-folder").inputValue()).toBe(`${words} and on`);
-    await page.locator("#systems-description").fill("Video Surveillance");
-    await page.evaluate(() => { (window as unknown as { paints: number }).paints = 0; });
-    await page.waitForFunction(() => (window as unknown as { paints: number }).paints > 0);
-    expect(await page.locator("#systems-description").inputValue()).toBe("Video Surveillance");
+    // The plan took the keys at each paint, and the field came back a moment later with every word picked.
+    expect(await page.locator("#job-folder").inputValue()).toBe(words);
+    expect(await page.evaluate(() => (window as unknown as { swaps: number }).swaps)).toBeGreaterThan(0);
+    await page.locator("#systems-description").click();
+    await page.keyboard.type("Video Surveillance and Access Control", { delay: 25 });
+    expect(await page.locator("#systems-description").inputValue()).toBe("Video Surveillance and Access Control");
     await page.context().close();
   }, 120_000);
 
