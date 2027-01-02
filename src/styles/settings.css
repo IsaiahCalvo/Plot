@@ -23,17 +23,6 @@
 .kvset .kvset-icon-btn { --press-fill: var(--kv-ground-pressed); }
 .kvset :is(.kvset-switch, .kvset-link, .settings-rules-i, summary) { --press-fill: transparent; }
 
-.kvset .kvset-heading > h3 { font: inherit; }
-.kvset-heading > .kvset-state { font-weight: 400; }
-/* A finger has no room for two buttons beside the words: they go under them. */
-@media (max-width: 640px) {
-  .kvset-row.is-two { flex-wrap: wrap; row-gap: 8px; }
-  .kvset-row.is-two > .kvset-words { flex-basis: 0; }
-  .kvset-row.is-two > .kvset-control { flex: 1 1 100%; justify-content: flex-start; max-width: 100%; }
-  .kvset-row.is-two.is-service > .kvset-control { padding-left: 40px; }
-}
-
-.kvset .kvset-pick:active:not(:disabled) { background-color: var(--kv-pressed-2); transition: none; }
 
 .settings-face { color: var(--ink-on-person); font: 600 14px/1 var(--font-ui); }
 .kvset .kvset-form > :is(.kvset-line, .kvset-link) { margin: 0 !important; }

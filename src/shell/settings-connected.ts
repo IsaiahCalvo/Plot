@@ -86,7 +86,7 @@ function booksHtml(): string {
         control: (book.url ? link("Open", book.url, { label: `Open ${book.name}` }) : "") + button("Remove", `data-settings-act="book" data-book="${book.jobId}"`, { label: `Stop syncing ${book.name}` }),
       })).join("")
     : empty("None yet. Open a job, choose Share, then Sync Excel workbook.");
-  return part(body, { title: settingLabel("sheets"), setting: "sheets" });
+  return part(body, { title: settingLabel("sheets", "plot"), setting: "sheets" });
 }
 
 function agentLine(agent: ConnectedAgent): string {
@@ -106,7 +106,7 @@ function agentsHtml(): string {
       : agents.length === 0
         ? empty("None. An AI agent, such as Claude or ChatGPT, shows here once you let it in.")
         : agents.map((agent) => row({ name: agent.agent_name, line: agentLine(agent), control: button("Remove", `data-settings-act="agent" data-agent="${agent.id}"`, { kind: "danger", label: busy === agent.id ? "" : `Remove ${agent.agent_name}`, off: Boolean(busy), doing: busy === agent.id ? "Removing…" : "" }) })).join("");
-  return part(body, { title: settingLabel("agents"), setting: "agents" });
+  return part(body, { title: settingLabel("agents", "plot"), setting: "agents" });
 }
 
 export function connectedHtml(): string {
@@ -167,7 +167,7 @@ async function pressDrive(key: string, confirm: typeof homeConfirm = homeConfirm
     return readGoogle();
   }
   if (one.action === "disconnect") {
-    const words = disconnectWords(one);
+    const words = disconnectWords(one, { savesBack: false });
     if (!(await confirm({ title: words.title, message: words.message, confirm: words.confirmLabel }))) return;
     busy = key;
     draw();

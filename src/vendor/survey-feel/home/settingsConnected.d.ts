@@ -15,4 +15,4 @@ export declare function driveRows(now: {
   drives?: { checking?: boolean; failed?: boolean; microsoft?: Kept; google?: Kept };
   ms?: { linked?: boolean; ranOut?: boolean; unknown?: boolean; checking?: boolean; email?: string };
 }): DriveRow[];
-export declare function disconnectWords(drive: { readonly name: string }): { title: string; message: string; confirmLabel: string };
+export declare function disconnectWords(drive: { readonly name: string }, here?: { savesBack?: boolean }): { title: string; message: string; confirmLabel: string };

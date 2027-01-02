@@ -31,7 +31,7 @@ function crashesHtml(): string {
       // The status line stays, so "Cleared." is still read out once the buttons have gone.
       control: `<span class="kvset-state" role="status" data-crash-said>${esc(said)}</span>${buttons}`,
     }) + (list ? `<ul class="settings-crash-list">${list}</ul>` : ""),
-    { title: settingLabel("crash-reports"), setting: "crash-reports" },
+    { title: settingLabel("crash-reports", "plot"), setting: "crash-reports" },
   );
 }
 

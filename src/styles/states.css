@@ -640,24 +640,21 @@ body > .sheet-drag-ghost .sl-row {
   }
 
   /* Switches lost their track and knob with their fills: a line round the track, filled while on (Survey's contrastTheme.css). */
-  :is(.toolbars-knob, .view-knob),
-  .kvset-switch::before {
+  :is(.toolbars-knob, .view-knob) {
     background: Canvas !important;
     box-shadow: none !important;
     outline: 1px solid CanvasText;
   }
 
-  [aria-checked="true"] > :is(.toolbars-knob, .view-knob),
-  .kvset-switch[aria-checked="true"]::before {
+  [aria-checked="true"] > :is(.toolbars-knob, .view-knob) {
     background: Highlight !important;
   }
 
-  :is(.toolbars-knob, .view-knob, .kvset-switch)::after {
+  :is(.toolbars-knob, .view-knob)::after {
     background: CanvasText !important;
   }
 
-  [aria-checked="true"] > :is(.toolbars-knob, .view-knob)::after,
-  .kvset-switch[aria-checked="true"]::after {
+  [aria-checked="true"] > :is(.toolbars-knob, .view-knob)::after {
     background: HighlightText !important;
   }
 

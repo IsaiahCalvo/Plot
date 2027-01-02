@@ -13,7 +13,8 @@ export type SettingsEntry = {
 type App = "survey" | "walkthru" | "plot";
 export declare function settingsSections(app: App, now?: { signedIn?: boolean }): SettingsSection[];
 export declare function settingsEntries(app: App, now?: { signedIn?: boolean; phone?: boolean }): SettingsEntry[];
-export declare function settingLabel(id: string): string;
+export declare function settingLabel(id: string, app?: "survey" | "walkthru" | "plot"): string;
 export declare function isSettingsSection(id: string): boolean;
 export declare function settingsSectionAsked(asked: string | null | undefined, sections: readonly SettingsSection[]): string;
 export declare function settingsSectionByKey(key: string, id: string, sections: readonly SettingsSection[]): string | null;
+export declare function settingsSectionIcon(id: string): string | undefined;

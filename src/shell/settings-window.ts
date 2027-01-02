@@ -77,7 +77,6 @@ export function plotSettingsEntries(view: AccountView = accountView()): Settings
   return settingsEntries("plot", { signedIn: inside, phone: isPhone() })
     .filter((one) => one.kind !== "setting" || !missing.has(one.id))
     // OneDrive and the workbooks are kept in this browser, so they need no account in Plot.
-    .map((one) => (one.locked && (one.id === "onedrive" || one.id === "sheets") ? { ...one, locked: false } : one))
     .filter((one) => !one.locked || view.available);
 }
 
@@ -178,7 +177,6 @@ export function openSettings(section?: string, setting = ""): void {
     onClose: closeSettings,
     value: valueOf,
     state: stateOf,
-    sectionIcon: (id) => suiteSections("plot", { signedIn: true }).find((one) => one.id === id)?.icon,
     signIn: () => {
       closeSettings();
       actions?.signIn();

@@ -78,7 +78,7 @@ function workHtml(facts: SyncFacts): string {
 }
 
 function keptHtml(kept: readonly KeptJob[] | null): string {
-  const card = (body: string) => part(body, { title: settingLabel("kept-here"), setting: "kept-here" });
+  const card = (body: string) => part(body, { title: settingLabel("kept-here", "plot"), setting: "kept-here" });
   if (!kept) return card(rowsToCome(2, "Looking for your jobs…"));
   if (!kept.length) return card(empty("Nothing yet. A job you make or open is kept here, and opens with no internet."));
   const free = kept.filter((job) => job.removable && !removing.has(job.path));

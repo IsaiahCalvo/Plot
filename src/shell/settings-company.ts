@@ -309,7 +309,7 @@ function peopleHtml(company: Company): string {
     control: isAdmin() ? small("Email again", `mail:${one.id}`, { label: `Email ${one.email} again` }) + small("Cancel", `cancel:${one.id}`, { label: `Cancel the invite for ${one.email}` }) : "",
   }));
   const aside = `<span class="kvset-state">${esc(`${company.member_count} of ${company.seat_limit} seats${invites.length ? `, ${invites.length} invited` : ""}`)}</span>`;
-  return part(form + members.map(memberHtml).join("") + asked.join(""), { title: settingLabel("company-people"), setting: "company-people", aside });
+  return part(form + members.map(memberHtml).join("") + asked.join(""), { title: settingLabel("company-people", "plot"), setting: "company-people", aside });
 }
 
 function logHtml(): string {
@@ -327,7 +327,7 @@ function logHtml(): string {
           ? row({ name: "Nothing matches what you picked.", control: small("Show all", "log-all") })
           : empty("Nothing here yet.");
   const more = log.more ? `<div class="kvset-form"><div class="kvset-buttons">${small("Show older", "older", { off: log.loading, doing: log.loading ? "Loading…" : "" })}</div></div>` : "";
-  return part(head + list + more, { title: settingLabel("company-activity"), setting: "company-activity" });
+  return part(head + list + more, { title: settingLabel("company-activity", "plot"), setting: "company-activity" });
 }
 
 function endHtml(company: Company): string {
