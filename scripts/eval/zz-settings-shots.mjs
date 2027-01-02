@@ -79,8 +79,6 @@ const run = async (name, light, signedIn = true) => {
       const job = Object.values(globalThis.__plotSiteJobs()).map((kept) => (kept.document ?? kept).project)[0];
       localStorage.setItem(`plot.excel-link:${job.id}`, JSON.stringify({ driveId: "d", itemId: "i", eTag: "1", name: "Sample School Schedules.xlsx", webUrl: "https://example.sharepoint.com/a.xlsx" }));
     });
-    await page.reload();
-    await page.waitForSelector("html[data-booted]", { state: "attached" });
     await sleep(1500);
     await openSettings(page);
     await shot(page, `${tag}-00-open`);
@@ -152,6 +150,7 @@ const run = async (name, light, signedIn = true) => {
         await sleep(600);
         if (!(await settings.locator(`.kvset-page [data-setting="${id}"].is-found`).count())) lost.push(`${id}: not lit`);
       }
+      if (phone) { const back = settings.getByRole("button", { name: "Back to all settings" }); if (await back.isVisible()) { await back.click(); await sleep(450); } await settings.getByRole("button", { name: "Clear search" }).first().click().catch(() => {}); }
       // Switches and choices answer, and stay.
       await open("general");
       await settings.locator('[data-settings-choice="start"][data-value="last"]').click();
