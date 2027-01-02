@@ -617,7 +617,7 @@ describe("keys on the pages Plot draws, in the browser", () => {
     await page.context().close();
   }, 120_000);
 
-  it("a new job made from the Menu puts the keys on Place floor plan, not back on the Menu button", { timeout: 120_000 }, async () => {
+  it("a new job made from the Menu puts the keys on Place floor plan, not back on the Menu button", async () => {
     const page = await open();
     await page.locator(".rail-btn[aria-haspopup]").first().click();
     await page.locator("[role=menu] [role^=menuitem]", { hasText: "New / Import" }).first().click();
@@ -625,11 +625,7 @@ describe("keys on the pages Plot draws, in the browser", () => {
     await page.locator("#job-folder").waitFor();
     await page.keyboard.type(`Keys Job ${Date.now()}`);
     await page.keyboard.press("Enter");
-    await page.locator("[data-desk] [data-viewport-empty]").waitFor().catch(async (error) => {
-      console.log("DEBUG", await page.evaluate(() => JSON.stringify({ active: document.activeElement?.outerHTML.slice(0, 200), dialogs: [...document.querySelectorAll("[role=dialog],dialog[open],[role=alert],[class*=toast]")].filter((e) => e.getClientRects().length).map((e) => (e as HTMLElement).innerText.slice(0, 400)), desk: document.querySelector("[data-desk]")?.innerHTML.slice(0, 300), tabs: [...document.querySelectorAll("[role=tab]")].map((e) => (e as HTMLElement).innerText).slice(0, 10), body: document.body.innerText.slice(0, 1500) })));
-      console.log("SHOT|walk|0|1|" + (await page.screenshot({ type: "jpeg", quality: 30 })).toString("base64"));
-      throw error;
-    });
+    await page.locator("[data-desk] [data-viewport-empty]").waitFor();
     // The window gave the keys back to the Menu button, so Enter opened the Menu over the new job.
     await page.waitForFunction(() => document.activeElement?.matches("[data-viewport-empty] input[type=file]") ?? false);
     // Enter on that button opens the file picker. The headless browser does not always raise its picker
@@ -639,7 +635,39 @@ describe("keys on the pages Plot draws, in the browser", () => {
     expect(await page.evaluate(() => document.activeElement?.matches("[data-viewport-empty] input[type=file]") ?? false)).toBe(true);
     expect(await page.locator("[role=menu]:visible").count()).toBe(0);
     await page.context().close();
-  });
+  }, 120_000);
+
+  it("Home painting again while he types in New Document loses no key and keeps the caret", async () => {
+    const page = await open();
+    await page.locator(".rail-btn[aria-haspopup]").first().click();
+    await page.locator("[role=menu] [role^=menuitem]", { hasText: "New / Import" }).first().click();
+    await page.locator("[data-home-blank]").click();
+    await page.locator("#job-folder").waitFor();
+    // Another tab saving a job makes Home read its list and paint, 200 ms later.
+    await page.evaluate(() => {
+      const seen = window as unknown as { paints: number };
+      seen.paints = 0;
+      let field = document.querySelector("#job-folder");
+      const ask = () => {
+        const now = document.querySelector("#job-folder");
+        if (now !== field) { field = now; seen.paints += 1; }
+        if (seen.paints < 3) window.dispatchEvent(new Event("plot-jobs-changed"));
+      };
+      ask();
+      window.setInterval(ask, 400);
+    });
+    const words = "A long job name typed while the page behind the window paints again and again";
+    await page.keyboard.type(words, { delay: 25 });
+    await page.waitForFunction(() => (window as unknown as { paints: number }).paints > 0);
+    await page.keyboard.type(" and on");
+    // The caret went to all the words at once, so the next key wiped them.
+    expect(await page.locator("#job-folder").inputValue()).toBe(`${words} and on`);
+    await page.locator("#systems-description").fill("Video Surveillance");
+    await page.evaluate(() => { (window as unknown as { paints: number }).paints = 0; });
+    await page.waitForFunction(() => (window as unknown as { paints: number }).paints > 0);
+    expect(await page.locator("#systems-description").inputValue()).toBe("Video Surveillance");
+    await page.context().close();
+  }, 120_000);
 
   it("a left panel opened with its Alt key takes the keys, on its first control and not on Close", async () => {
     const page = await open();
