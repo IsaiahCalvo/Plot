@@ -214,13 +214,16 @@ const source = (file: string): string => readFileSync(path.join(SRC, file), "utf
 describe("interaction states guard: the open list (KAL-682)", () => {
   it("dims a disabled control's ink, never the whole control", () => {
     // A range slider has no ink to dim, so it keeps its own fade. So does a
-    // maker's logo: its colours may not change, so it fades and the words dim.
+    // maker's logo: its colours may not change, so it fades and the words dim. The suite's own Settings file is carried byte
+    // for byte and fades its buttons (KAL-1088): Plot's rule for a control that is off outweighs it, checked below.
     const faded = ruleBodies(/:disabled|\[aria-disabled="true"\]/)
       .filter((rule) => /(?:^|;)\s*opacity\s*:\s*0?\.\d/.test(rule.body) && !/type="range"|> \.ic\[data-logo\]$/.test(rule.selector.trim()))
+      .filter((rule) => rule.sheet !== "vendor/survey-feel/home/settingsWindow.css")
       .map((rule) => `${rule.sheet}  ${rule.selector}`);
     expect(faded).toEqual([]);
     expect(tokens.match(/--ink-off: #[0-9a-f]{6};/g)?.length, "--ink-off in light and in dark").toBe(2);
     expect(states).toContain("color: var(--ink-off) !important;");
+    expect(states).toMatch(/:is\(#app, body\) :is\(button:disabled[^{]*\{\s*color: var\(--ink-off\) !important;\s*opacity: 1;/);
     // A filled button, off, takes Survey's look: the panel's fill in a line (KAL-810).
     expect(states).toMatch(/:disabled[^{]*\{\s*border-color: var\(--hairline-mid\);\s*background-color: var\(--panel\);/);
   });

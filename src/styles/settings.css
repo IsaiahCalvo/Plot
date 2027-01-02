@@ -33,6 +33,8 @@
   .kvset-row.is-two.is-service > .kvset-control { padding-left: 40px; }
 }
 
+.kvset .kvset-pick:active:not(:disabled) { background-color: var(--kv-pressed-2); transition: none; }
+
 .settings-face { color: var(--ink-on-person); font: 600 14px/1 var(--font-ui); }
 .kvset .kvset-form > :is(.kvset-line, .kvset-link) { margin: 0 !important; }
 .kvset .settings-reset { align-self: flex-start; font-size: 12px; }
