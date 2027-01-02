@@ -16,7 +16,7 @@ jobs:
           cache: npm
       - run: npm ci --no-audit --no-fund
       - run: npx playwright install --with-deps chromium
-      - run: npx vitest run --project walks test/broken-feel-pages-walk.test.ts -t "Place floor plan, not back"
+      - run: npx vitest run --project walks test/broken-feel-pages-walk.test.ts
   base:
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -30,4 +30,4 @@ jobs:
           cache: npm
       - run: npm ci --no-audit --no-fund
       - run: npx playwright install --with-deps chromium
-      - run: npx vitest run --project walks test/broken-feel-pages-walk.test.ts -t "Place floor plan, not back"
+      - run: npx vitest run --project walks test/broken-feel-pages-walk.test.ts
