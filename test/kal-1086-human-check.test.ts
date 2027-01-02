@@ -124,7 +124,7 @@ describe("the sign-in server asks for a person", () => {
     const suite = await account();
     await suite.signIn(EMAIL, "right-password");
     passes = [];
-    expect(await suite.savePasswordAndName({ current: "right-password", next: "New-password-1!", name: null })).toMatchObject({ message: expect.stringContaining("password") });
+    expect(await suite.savePassword({ current: "right-password", next: "New-password-1!" })).toMatchObject({ message: expect.stringContaining("password") });
     expect(passes).toEqual([["/token", "pass-2"]]);
     expect(frames.at(-1)!.searchParams.get("action")).toBe("account");
   });

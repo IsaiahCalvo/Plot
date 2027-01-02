@@ -19,7 +19,7 @@ import { watchHomeTyping } from "./shell/home-typing.ts";
 import { openFileWindow, warmFileWindow } from "./shell/file-window.ts";
 import { googleDriveAvailable } from "./shell/google-drive-picker.ts";
 import { cloudFormats, openSaveToGoogle, openSaveToOneDrive, type SaveJob } from "./shell/save-to-drive.ts";
-import { disconnectMicrosoft, DriveError, MicrosoftDrive, microsoftFileUrl, finishMicrosoftSignIn } from "./suite/microsoft-drive.ts";
+import { disconnectMicrosoft, DriveError, MicrosoftDrive, finishMicrosoftSignIn } from "./suite/microsoft-drive.ts";
 import { pageDxf } from "./document/dxf-page.ts";
 import { isUuid, keepShare } from "./document/suite-link.ts";
 import { paintAnnotationStyles } from "./shell/contracts.ts";
@@ -73,7 +73,7 @@ import { docKey, isJobKey, markKey, markOpened, markOwner, migrateMarkKeys, move
 import { syncHomeSelects } from "./shell/home-select.ts";
 import { importManyFiles } from "./shell/home-import-many.ts";
 import { lockId, lockOf, readLocks } from "./shell/home-locks.ts";
-import { archiveSends, docFacts, inArchive, knownArchived, onlineRow, queueArchiveSend, remoteId } from "./shell/home-online.ts";
+import { archiveSends, docFacts, inArchive, knownArchived, onlineRow, queueArchiveSend, remoteId, safeToRemoveCopy } from "./shell/home-online.ts";
 import { bringHere, followOnlineLists, forgetOnline, installHomeOnline, makingOffline, readOnline, sendArchive, toggleLock, toggleOffline } from "./shell/home-online-ui.ts";
 import { forgetAccountMarks, onAccountMarks, sendLabelChanges, sendOpened, syncAccountMarks } from "./shell/home-marks-account.ts";
 import { askApps, askSameWalk, showHomeImport } from "./shell/home-import.ts";
@@ -459,9 +459,10 @@ import { loadToolSettings, onToolSettingsChange, setToolSettings, toolSettings }
 import { plainLoadWords, stopIfUnloaded } from "./shell/load-failure.ts";
 import { hasOAuthIntent, takeOAuthIntent } from "./suite/oauth-intent.ts";
 import { deviceJobsImporter } from "./suite/device-jobs.ts";
-import { askForWaitingCode, finishPasskey, showExpiredLink, showOAuthReturnError, bindShareButtons, bindCopyButtons, bindSuiteLanding, createShareHtml, createShareLink, landingAccount, openShareFor, openSignIn, openConnectedAccounts, fillConnectedServices, resetCreateShare, landingRows, copyHere, putInProject, lastEditOwed, notOnlineWhy, sendLastEdits, sendShared, signOutNow, startSuiteLanding, suiteAvailable, suiteDialogNow, takePasskeyAnswer } from "./suite/suite-main.ts";
+import { askForWaitingCode, finishPasskey, showExpiredLink, showOAuthReturnError, bindShareButtons, bindCopyButtons, bindSuiteLanding, createShareHtml, createShareLink, landingAccount, openShareFor, openSignIn, openConnectedAccounts, fillConnectedServices, resetCreateShare, landingRows, copyHere, putInProject, lastEditOwed, notOnlineWhy, sendLastEdits, sendShared, sendWaiting, jobsWaiting, signOutNow, startSuiteLanding, suiteAvailable, suiteDialogNow, takePasskeyAnswer } from "./suite/suite-main.ts";
+import { dropExcelLink, excelLinks, readExcelLink, saveExcelLink } from "./suite/excel-links.ts";
 import { plansAddress } from "./suite/plans.ts";
-import { createSuiteProject, deleteAccount as deleteSuiteAccount, downloadAccountData, jobsMadeFrom, onSuiteChange, refreshSuite, savePasswordAndName, saveProfileName, sendResetLink, suiteRpc, suiteSession, suiteState } from "./suite/suite-account.ts";
+import { createSuiteProject, deleteAccount as deleteSuiteAccount, downloadAccountData, jobsMadeFrom, onSuiteChange, refreshSuite, savePassword, saveProfileName, sendResetLink, signInServer, suiteRpc, suiteSession, suiteState } from "./suite/suite-account.ts";
 import { plotFileKey, walkSource, type SuiteJob, canEdit as canEditSuiteProject, projectAccess, viewsOnly } from "./suite/suite-jobs.ts";
 import { openSendDialog, sendProblem } from "./suite/send-dialog.ts";
 import { openTransferTab, type TransferTab } from "./suite/transfer-tab.ts";
@@ -473,6 +474,7 @@ import { openExportPdfDialog, type ExportChoice, type ExportInfo, type ExportKin
 import { printPdf } from "./shell/print-pdf.ts";
 import { exportFileName, exportPageCount, exportPageOf, pagesWithMarks, withoutMarks } from "./document/export-pages.ts";
 import { installSettingsWindow, openSettings, restoreSettingsForm } from "./shell/settings-window.ts";
+import type { SyncFacts } from "./shell/settings-sync.ts";
 import { loadCompany } from "./shell/settings-company.ts";
 import { markPlotBuild, plotBuild } from "./shell/build-id.ts";
 import { openShortcutSheet } from "./shell/shortcuts.ts";
@@ -8695,16 +8697,9 @@ function openExcelSync(connectionError?: string): void {
   closeChromeMenus();
   closePhoneDrawer();
   const path = state.openPath;
-  const key = `plot.excel-link:${state.document.project.id}`;
+  const jobId = state.document.project.id;
   const drive = new MicrosoftDrive();
-  const linked = (): ExcelLink | null => {
-    try {
-      const value = JSON.parse(localStorage.getItem(key) ?? "null") as ExcelLink | null;
-      if (value) microsoftFileUrl(value.webUrl, true);
-      return value;
-    } catch { return null; }
-  };
-  const saveLink = (link: ExcelLink) => localStorage.setItem(key, JSON.stringify(link));
+  const saveLink = (link: ExcelLink) => saveExcelLink(jobId, link);
   const pick = () => openFileWindow({
     mode: "excel-link", plotPath: path, error: connectionError,
     onLink: (id, item) => {
@@ -8713,7 +8708,7 @@ function openExcelSync(connectionError?: string): void {
       setTimeout(openExcelSync, 0);
     },
   });
-  const link = linked();
+  const link = readExcelLink(jobId);
   if (!link || connectionError) return pick();
 
   const dialog = openHomeDialog({
@@ -8894,7 +8889,7 @@ function openExcelSync(connectionError?: string): void {
   };
   other.addEventListener("click", () => { dialog.close(); pick(); });
   unlink.addEventListener("click", () => {
-    localStorage.removeItem(key);
+    dropExcelLink(jobId);
     dialog.close();
     sayNow(`Unlinked ${link.name}.`, "ok");
   });
@@ -13467,11 +13462,44 @@ function installHeaderAccount(): void {
     toolSets: () => setChromeState({ flyout: "g-sets" }),
     connected: (pane) => fillConnectedServices(pane),
     saveName: (first, last) => saveProfileName(first, last),
-    savePassword: (input) => savePasswordAndName(input),
+    signInServer: () => signInServer(),
+    savePassword: (input) => savePassword(input),
     resetLink: (email, captchaToken) => sendResetLink(email, captchaToken),
     deleteAccount: () => deleteAccountAndLeave(),
     downloadMyData: (onProgress) => downloadAccountData(onProgress),
+    sync: { facts: syncFacts, send: () => sendWaiting(), remove: removeHere, unlink: (jobId) => dropExcelLink(jobId) },
   });
+}
+
+/** Take a shared job's copy off this device. It stays online. */
+async function removeHere(path: string): Promise<void> {
+  await api("/api/plots/delete", { method: "POST", body: JSON.stringify({ path }) });
+  forgetTab(path);
+  await refreshAllPlots({ quiet: true });
+}
+
+/** Settings > Sync: this device's jobs, newest first, and the Excel workbooks they sync with (KAL-1088). */
+function syncFacts(): SyncFacts {
+  const suite = suiteState();
+  const waiting = jobsWaiting(state.plots);
+  const inTabs = new Set(openTabs().map((tab) => tab.path));
+  const named = (plot: LandingPlot) => plot.projectName || plot.name.replace(/\.plt$/i, "");
+  return {
+    // While the account is still being read there is no problem yet: that is not "Offline" (KAL-999).
+    online: navigator.onLine !== false && (suite.online || suite.problem === ""),
+    jobs: state.plotsListed ? [...state.plots].sort((a, b) => (b.modifiedAt ?? "").localeCompare(a.modifiedAt ?? "")).map((plot) => ({
+      path: plot.path,
+      name: named(plot),
+      ...(plot.bytes !== undefined ? { bytes: plot.bytes } : {}),
+      project: plot.share?.suite ? suite.projects.find((project) => project.id === plot.share!.suite!.projectId)?.name ?? plot.share.suite.projectName : "",
+      waiting: waiting.has(plot.path) && { why: waiting.get(plot.path) ?? null },
+      removable: !inTabs.has(plot.path) && safeToRemoveCopy(plot, suite.jobs),
+    })) : null,
+    workbooks: excelLinks().map((book) => {
+      const plot = state.plots.find((each) => each.share?.projectId === book.jobId);
+      return { ...book, job: plot ? named(plot) : null };
+    }),
+  };
 }
 
 async function bootSteps(): Promise<void> {
@@ -13496,11 +13524,7 @@ async function bootSteps(): Promise<void> {
   installHomeOnline({
     plot: homePlot,
     render: () => { if (!state.document) render(); },
-    removeHere: async (path) => {
-      await api("/api/plots/delete", { method: "POST", body: JSON.stringify({ path }) });
-      forgetTab(path);
-      await refreshAllPlots({ quiet: true });
-    },
+    removeHere,
   });
   onSuiteChange(followOnlineLists);
   // His role in the open job's Project can change while it is open.

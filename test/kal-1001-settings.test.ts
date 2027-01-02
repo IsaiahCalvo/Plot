@@ -8,8 +8,9 @@ import { DELETE_ACCOUNT_CONFIRM } from "../src/suite/account-deletion.ts";
 import { setAccountSource } from "../src/shell/head-menus.ts";
 import { companyHtml, companyShown, setCompanyView } from "../src/shell/settings-company.ts";
 import { crashReportsHtml, privacyHtml } from "../src/shell/settings-crash.ts";
-import { passwordBlockHtml, passwordRulesLineHtml } from "../src/shell/settings-password.ts";
-import { cancelEditProfile, generalHtml, installSettingsWindow, saveEditProfile, settingsSections, startEditProfile, typePassword, typeProfileName } from "../src/shell/settings-window.ts";
+import { passwordFormHtml, passwordRulesLineHtml } from "../src/shell/settings-password.ts";
+import { cancelPassword, savePasswordForm, securityHtml, startPassword, typePassword } from "../src/shell/settings-security.ts";
+import { installSettingsWindow, settingsSections, settingsWindowHtml } from "../src/shell/settings-window.ts";
 
 // Settings, Survey's sections, words and checks (KAL-1001 E6, E7, E12 to E15).
 
@@ -37,34 +38,37 @@ describe("Change password", () => {
   });
 
   it("never writes what is typed into the page's markup", () => {
-    const html = passwordBlockHtml({ off: false, rulesOpen: true, draft: { current: "Secret-One", next: "Secret-Two", confirm: "Secret-Two" }, owner });
+    const html = passwordFormHtml({ off: false, ready: true, rulesOpen: true, draft: { current: "Secret-One", next: "Secret-Two", confirm: "Secret-Two" }, owner });
     expect(html).not.toContain("Secret-");
-    expect(html).toContain("Change password (optional)");
-    expect(html).toContain('placeholder="Required to change password"');
+    expect(html).toContain('data-settings-save-password>Change password<');
+    // Password managers match the new password to this account by it.
+    expect(html).toContain('autocomplete="username" value="ann@example.com"');
     expect(html).toContain("Forgot your current password? Email me a reset link");
     expect(passwordRulesLineHtml("short", owner, false)).toContain("Password does not meet requirements");
     expect(passwordRulesLineHtml("", owner, false)).toContain(">Password requirements<");
   });
 
-  it("saves the name and the password together, and forgets the password", async () => {
+  it("keeps what was typed through a refusal, and forgets it once saved", async () => {
     const savePassword = vi.fn(async () => ({ message: "Saved." }));
     setAccountSource(() => ({ available: true, ...owner }));
     vi.stubGlobal("document", { documentElement: { dataset: {} }, querySelectorAll: () => [], querySelector: () => null, addEventListener: () => {} });
+    vi.stubGlobal("window", { location: new URL("https://plot.example/"), addEventListener: () => {} });
     delete (globalThis as Record<string, unknown>).__plotSettingsWindow;
     installSettingsWindow({ signIn: () => {}, signOut: () => {}, shortcuts: () => {}, toolSets: () => {}, savePassword });
-    startEditProfile();
-    typeProfileName("first", "Anna");
+    startPassword();
     expect(typePassword("next", good)).toBe(true);
-    await saveEditProfile();
+    await savePasswordForm();
     expect(savePassword).not.toHaveBeenCalled();
-    expect(generalHtml()).toContain("Please enter your current password to change your password");
+    expect(securityHtml()).toContain("Please enter your current password to change your password");
     typePassword("current", "old");
     typePassword("confirm", good);
-    await saveEditProfile();
-    expect(savePassword).toHaveBeenCalledWith({ current: "old", next: good, name: { first: "Anna", last: "Lee" }, captchaToken: undefined });
-    startEditProfile();
+    await savePasswordForm();
+    expect(savePassword).toHaveBeenCalledWith({ current: "old", next: good, captchaToken: undefined });
+    expect(securityHtml()).toContain('role="status">Saved.<');
+    expect(securityHtml()).not.toContain("<form");
+    startPassword();
     expect(typePassword("next", "")).toBe(false);
-    cancelEditProfile();
+    cancelPassword();
     setAccountSource(() => ({ available: false, email: null }));
   });
 });
@@ -96,10 +100,13 @@ describe("Crash reports and Privacy", () => {
     expect(usageStatsOn()).toBe(true);
   });
 
-  it("a Plot that never reaches the internet says nothing is sent, and has no Privacy", () => {
+  it("are one section, and a Plot that never reaches the internet has the crash notes alone in it (KAL-1088)", () => {
+    const pane = () => settingsWindowHtml().split('data-settings-pane="privacy"')[1]!;
+    expect(pane()).toMatch(/>Usage statistics<[^]*>Crash reports</);
     vi.stubGlobal("plotSuiteOff", true);
-    expect(crashReportsHtml()).toContain("Nothing is sent anywhere.");
-    expect(settingsSections().map((one) => one.id)).not.toContain("privacy");
+    expect(pane()).toContain("Nothing is sent anywhere.");
+    expect(pane()).not.toContain("usage-stats");
+    expect(settingsSections().map((one) => one.id)).toEqual(["general", "annotations", "connected-services", "privacy"]);
   });
 });
 
@@ -109,12 +116,16 @@ describe("Company", () => {
     { user_id: "me", email: "ann@example.com", full_name: "Ann Lee", role: "owner", last_sign_in_at: null, storage_bytes: 0 },
     { user_id: "u2", email: "bob@example.com", full_name: null, role: "member", last_sign_in_at: null, storage_bytes: 0 },
   ] as const;
-  afterEach(() => setCompanyView({}));
+  afterEach(() => {
+    setCompanyView({});
+    setAccountSource(() => ({ available: false, email: null }));
+  });
 
   it("is listed only for a person in a company, or with an invite to one", () => {
+    setAccountSource(() => ({ available: true, ...owner }));
     expect(companyShown()).toBe(false);
     setCompanyView({ mine: [{ id: "i", organization_name: "Acme", role: "member", invited_by_email: "ann@example.com" }] });
-    expect(settingsSections().map((one) => one.label)).toEqual(["General", "Annotations", "Connected services", "Company", "Crash reports", "Privacy"]);
+    expect(settingsSections().map((one) => one.label)).toEqual(["General", "Sign-in and security", "Annotations", "Connected services", "Sync", "Company", "Privacy"]);
     expect(companyHtml()).toContain("ann@example.com invited you as member");
     expect(companyHtml()).toContain('data-company-act="join:i">Join<');
   });

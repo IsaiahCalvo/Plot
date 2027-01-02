@@ -12,13 +12,14 @@ export function group(title: string, body: string, id = ""): string {
 /**
  * One setting, Survey's row (AccountSettings .account-pref-row): its name and
  * a short hint on the left, the control on the right. `action` lines the
- * button up with the words' middle, as Survey's account rows do.
+ * button up with the words' middle, as Survey's account rows do. `state` is a
+ * word after the name, such as On.
  */
-export function row(name: string, value: string, hint = "", options: { action?: boolean; nameId?: string; extra?: string; attrs?: string; hintLink?: string } = {}): string {
+export function row(name: string, value: string, hint = "", options: { action?: boolean; nameId?: string; extra?: string; attrs?: string; hintLink?: string; state?: string } = {}): string {
   const kind = `settings-row${options.action ? " settings-action-row" : ""}${options.extra ? ` ${options.extra}` : ""}`;
   const id = options.nameId ? ` id="${options.nameId}"` : "";
   const words = hint || options.hintLink ? `<span class="settings-row-hint">${esc(hint)}${options.hintLink ? ` ${options.hintLink}` : ""}</span>` : "";
-  return `<div class="${kind}"${options.attrs ? ` ${options.attrs}` : ""}><div class="settings-row-words"><span class="settings-row-name"${id}>${esc(name)}</span>${words}</div>${value ? `<div class="settings-row-value">${value}</div>` : ""}</div>`;
+  return `<div class="${kind}"${options.attrs ? ` ${options.attrs}` : ""}><div class="settings-row-words"><span class="settings-row-name"${id}>${esc(name)}${options.state ? `<span class="settings-row-state">${esc(options.state)}</span>` : ""}</span>${words}</div>${value ? `<div class="settings-row-value">${value}</div>` : ""}</div>`;
 }
 
 /** Survey's small (28px) outlined Settings button. */

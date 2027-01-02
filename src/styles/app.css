@@ -45,6 +45,7 @@
 @import "./skeleton.css";
 @import "./job-opening.css";
 @import "./empty-states.css";
+@import "../vendor/survey-feel/settingsRail.css";
 @import "./account.css";
 @import "./responsive.css";
 @import "./fold.css";

@@ -79,7 +79,7 @@ function esc(value: string): string {
 }
 
 const MARKS: Record<AccountRow["id"], string> = {
-  kalvoe: '<span class="settings-account-dot" aria-hidden="true"></span>',
+  kalvoe: icon("kalVoe", 24),
   microsoft: icon("microsoft", 18),
   google: icon("google", 20),
 };

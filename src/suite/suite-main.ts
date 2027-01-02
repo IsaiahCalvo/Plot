@@ -205,6 +205,20 @@ function pageHidden(): boolean {
   return typeof document !== "undefined" && document.hidden;
 }
 
+/** The jobs here whose newest save is not online yet, by path, each with why its last send failed (Settings > Sync, KAL-1088). */
+export function jobsWaiting(local: readonly LocalJob[]): Map<string, string | null> {
+  const suite = suiteState();
+  const paths = [...jobsToSend(local, listed(suite), suite.projects, knownSaves()), ...filesToUpload(local, suite.jobs, suite.projects)].map((each) => each.path);
+  return new Map(paths.map((path) => [path, notOnlineWhy(local.find((job) => job.path === path)?.share?.suite?.jobId ?? "")]));
+}
+
+/** Sync now: every waiting save goes at once, one whose last send failed too. */
+export async function sendWaiting(): Promise<void> {
+  retryUploadAt.clear();
+  sendNow = true;
+  await sendShared(true);
+}
+
 /** The job on screen was closed, or the page is on its way out: send each waiting save now, not after its wait (KAL-996). */
 export function sendLastEdits(): void {
   sendNow = true;
@@ -637,7 +651,7 @@ let connectedError = "";
 export function openConnectedAccounts(microsoftError = ""): void {
   connectedError = microsoftError;
   // Loaded when asked: Settings' modules touch the page, and tests load this file with no page.
-  void import("../shell/settings-window.ts").then(({ openSettings }) => openSettings("connected"));
+  void import("../shell/settings-window.ts").then(({ openSettings }) => openSettings("connected-services"));
 }
 
 /** Fills Settings' Connected services: one row per account, one state and one button each. */

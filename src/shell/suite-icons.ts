@@ -11,7 +11,7 @@ import {
   iconDocument, iconDownload, iconDuplicate, iconEdit, iconEditListDone,
   iconEllipse, iconEraser, iconEraserModeFull, iconEraserModePartial, iconExpandMenu, iconFileDown,
   iconFilter, iconFlipHorizontal, iconFlipVertical, iconFolder,
-  iconFormatBold, iconFormatItalic, iconFormatStrikethrough, iconFormatUnderline, iconGrip, iconGroup,
+  iconFormatBold, iconFormatHyperlink, iconFormatItalic, iconFormatStrikethrough, iconFormatUnderline, iconGrip, iconGroup,
   iconHighlighter, iconHistory, iconHome, iconHomeTab, iconHyperlink, iconImage,
   iconInfoCircle, iconKeyboard, iconLassoSelect, iconLayers, iconLibrary, iconLine,
   iconListChecks, iconListRows, iconLock, iconLockOpen, iconLogin, iconMeasureAngle,
@@ -20,15 +20,15 @@ import {
   iconPaintBucket, iconPan, iconPanelRight, iconPasskey, iconPaste, iconPen, iconPlus,
   iconPolygon, iconPolyline, iconPolylineCurve, iconPrinter, iconPushPin,
   iconRect, iconRedo, iconRotateCcw, iconRotateCw, iconScissors, iconSearch,
-  iconSelectCursor, iconSelectGroup, iconSettings, iconShapeCloud, iconShare,
-  iconSignout, iconStamp, iconStickyNote, iconTag, iconTapeMeasure, iconTemplate,
+  iconSelectCursor, iconSelectGroup, iconSettings, iconShapeCloud, iconShare, iconShieldCheck,
+  iconSignout, iconStamp, iconStickyNote, iconSync, iconTag, iconTapeMeasure, iconTemplate,
   iconText, iconTextBox, iconTextHighlightTool, iconTextSelect, iconTextSquiggleTool, iconTextStrikeTool,
   iconTextUnderlineTool, iconTrash, iconUndo, iconUngroup, iconUpload, iconUsers,
   iconWarningTriangle,
   type SuiteIcon,
 } from "../vendor/survey-feel/suiteIcons.js";
 import {
-  logoCad, logoCsv, logoExcel, logoGoogle, logoGoogleDrive, logoGoogleSheets, logoMicrosoft, logoOneDrive,
+  logoCad, logoCsv, logoExcel, logoGoogle, logoGoogleDrive, logoGoogleSheets, logoKalVoe, logoMicrosoft, logoOneDrive,
   logoPdf, logoPowerPoint, logoSharePoint, logoSurvey, logoVisio, logoWalkthru, type BrandLogoPicture,
 } from "../vendor/survey-feel/brandLogos.js";
 
@@ -70,18 +70,18 @@ export const SUITE_ICONS = {
   sMoveTo: iconMoveTo, sCopyTo: iconCopyTo, sCopy: iconCopy, sMenu: iconMenu, sGrip: iconGrip,
   sUsers: iconUsers, sHomeTab: iconHomeTab, sPaste: iconPaste, sLock: iconLock,
   sLockOpen: iconLockOpen, sOffline: iconAvailableOffline, sLibrary: iconLibrary, sImage: iconImage,
-  passkey: iconPasskey,
+  passkey: iconPasskey, shieldCheck: iconShieldCheck, formatHyperlink: iconFormatHyperlink, sync: iconSync,
 } as const satisfies Readonly<Record<string, SuiteIcon>>;
 
 export type SuiteIconName = keyof typeof SUITE_ICONS;
 
 /**
- * The logos (KAL-1072): the three suite apps, other makers, and kinds of file. Each one comes from Survey's
+ * The logos (KAL-1072): Kal Voe, the three suite apps, other makers, and kinds of file. Each one comes from Survey's
  * src/utils/brandLogos.js, made by its scripts/build-brand-logos.mjs from each owner's own file. An app is
  * always drawn by its own mark, and a kind of file by one picture, in all three apps. Never recolour one.
  */
 export const SUITE_LOGOS = {
-  surveyApp: logoSurvey, walkthruApp: logoWalkthru, filePdf: logoPdf, fileCad: logoCad, fileCsv: logoCsv,
+  kalVoe: logoKalVoe, surveyApp: logoSurvey, walkthruApp: logoWalkthru, filePdf: logoPdf, fileCad: logoCad, fileCsv: logoCsv,
   excel: logoExcel, powerPoint: logoPowerPoint, visio: logoVisio, oneDrive: logoOneDrive, sharePoint: logoSharePoint,
   googleDrive: logoGoogleDrive, googleSheets: logoGoogleSheets, google: logoGoogle, microsoft: logoMicrosoft,
 } as const satisfies Readonly<Record<string, SuiteIcon | BrandLogoPicture>>;

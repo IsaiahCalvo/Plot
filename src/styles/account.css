@@ -22,17 +22,25 @@
 /* --- Settings ----------------------------------------------------------- */
 
 /* Survey's Settings frame (KAL-917): 900px wide, one fixed height, so it never
-   jumps between sections; the section list keeps its 200px. */
+   jumps between sections. */
 .rw-window:has(> .rw-body > [data-settings-window]) {
   width: min(900px, calc(100vw - var(--sp-8)));
 }
 
 .settings-win {
-  display: grid;
-  grid-template-columns: 200px minmax(0, 1fr);
-  /* With the 36px title bar the window is 760px tall, as in Survey and Walkthru. */
-  height: min(724px, calc(100dvh - 160px));
+  display: flex;
+  height: 100%;
+  /* The rail is Survey's own file (vendor/survey-feel/settingsRail.css, KAL-1088), in Plot's own colour names.
+     The card stands clear of a phone's home bar; only the whole-screen page reaches it (home.css). */
+  --settings-rail-foot: 0px;
+  --surface-0: var(--desk);
+  --surface-3: var(--fill-2);
+  --border: var(--hairline-mid);
+  --text-1: var(--ink);
+  --text-3: var(--ink-muted);
 }
+
+.settings-rail__item { --press-fill: var(--pressed-ground); }
 
 .settings-accounts {
   display: grid;
@@ -77,60 +85,12 @@
 @media (pointer: coarse) {
   [data-settings-window] .settings-account .p-btn { min-height: 44px; }
 }
-.settings-account-dot { width: 10px; height: 10px; border-radius: 50%; background: var(--accent); }
 .settings-account-ghost { display: block; width: 50%; height: 10px; border-radius: 3px; }
 .settings-account-error:empty { display: none; }
 .settings-account-error { margin: var(--sp-2) 0 0; color: var(--error-text); }
 
-.settings-nav {
-  display: flex;
-  flex-direction: column;
-  gap: var(--sp-05);
-  padding: var(--sp-2);
-  border-right: var(--bd-hairline);
-}
-
-.settings-tab {
-  display: flex;
-  align-items: center;
-  gap: var(--sp-15);
-  width: 100%;
-  height: var(--h-control);
-  padding: 0 var(--sp-2);
-  border: 0;
-  border-radius: var(--r-menu-row);
-  background: transparent;
-  color: var(--ink-body);
-  font: var(--weight-regular) 13px / var(--lh-sm) var(--font-ui);
-  text-align: left;
-  cursor: pointer;
-}
-
-.settings-tab .ic {
-  color: var(--ink-muted);
-}
-
-@media (hover: hover) {
-  .settings-tab:hover {
-    background: var(--fill);
-    color: var(--ink);
-  }
-}
-
-/* Selected: the one selected fill; hover does not repaint it. */
-.settings-tab[aria-selected="true"],
-.settings-tab[aria-selected="true"]:hover {
-  background: var(--accent-wash);
-  color: var(--ink);
-  font-weight: var(--weight-medium);
-  cursor: default;
-}
-
-.settings-tab[aria-selected="true"] .ic {
-  color: var(--accent);
-}
-
 .settings-panes {
+  flex: 1 1 auto;
   min-width: 0;
   padding: var(--sp-3) var(--sp-4) var(--sp-4);
   overflow-y: auto;
@@ -505,59 +465,7 @@
   }
 }
 
-/* A narrow window (a phone): the name fields stack. */
-.is-phone [data-settings-window] .settings-form-row {
-  grid-template-columns: minmax(0, 1fr);
-}
-
-/* A phone keeps the list on top, so the window never scrolls sideways. */
-.is-phone .settings-win {
-  grid-template-columns: minmax(0, 1fr);
-  grid-template-rows: auto minmax(0, 1fr);
-  height: min(724px, calc(100dvh - 120px));
-}
-
-.is-phone .settings-nav {
-  flex-direction: row;
-  border-right: 0;
-  border-bottom: var(--bd-hairline);
-}
-
-/* The build Plot runs, under the section list (Grok, Dec 6: testers had no way to tell which build a page served). */
-.settings-side {
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
-  border-right: var(--bd-hairline);
-}
-
-.settings-side .settings-nav {
-  flex: 1 1 auto;
-  border-right: 0;
-}
-
-.settings-build-line {
-  margin: 0;
-  padding: var(--sp-2);
-  color: var(--ink-muted);
-  font-size: var(--text-sm);
-}
-
-.is-phone .settings-side {
-  border-right: 0;
-}
-
-/* The commit, in the mono face so it reads character by character. */
-.settings-build {
-  font-family: var(--font-mono);
-  letter-spacing: var(--tracking-mono);
-  color: var(--ink-body);
-  user-select: all;
-}
-
 /* --- Settings: the switch, Change password, Crash reports, Company (KAL-1001) --- */
-
-.settings-tab[hidden] { display: none; }
 
 /* Survey's switch (.account-switch): a 36 by 20 track in a 44px hit box. On is the accent. */
 [data-settings-window] .settings-switch {
@@ -632,11 +540,8 @@
 [data-settings-window] .settings-text-link:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 [data-settings-window] .settings-text-link:disabled { color: var(--ink-off); cursor: not-allowed; }
 
-/* Change password (.account-subsection). */
-[data-settings-window] .settings-divider { margin: 12px 0; border: 0; border-top: 1px solid var(--hairline-mid); }
-[data-settings-window] .settings-password { padding: 16px; border: 1px solid var(--hairline-mid); border-radius: 10px; background: var(--panel); }
-[data-settings-window] .settings-password-title { color: var(--ink); font: 600 13px / normal var(--font-ui); }
-[data-settings-window] .settings-password > .settings-field-hint { margin: 2px 0 12px; }
+/* Change password (.account-password-form). */
+[data-settings-window] .settings-password { margin: 14px 0 18px; padding: 14px; border: 1px solid var(--hairline-mid); border-radius: 8px; }
 [data-settings-window] .settings-password .settings-text-link { font: 600 12px / normal var(--font-ui); }
 [data-settings-window] .settings-form-group input::placeholder { color: var(--ink-muted); }
 [data-settings-window] .settings-human-check { min-height: 65px; margin-top: 12px; }
@@ -734,4 +639,34 @@
   .company-row { flex-wrap: wrap; }
   .company-row > .company-row-actions { width: 100%; padding-left: 38px; }
   .company-log > li { flex-direction: column; gap: 2px; }
+}
+
+/* --- Settings: Sign-in and security, Sync (KAL-1088), Survey's measures --- */
+
+[data-settings-window] .settings-note-above { margin: 0 0 14px; }
+[data-settings-window] .settings-note-above .settings-text-link { font-size: 12px; }
+/* A word after a row's name: On, Off, how many passkeys. */
+[data-settings-window] .settings-row-state { margin-left: 8px; padding: 1px 6px; border-radius: 4px; background: var(--fill-2); color: var(--ink-body); font-size: 11px; font-weight: 500; }
+[data-settings-window] .settings-sync-title { display: flex; align-items: center; gap: 8px; }
+[data-settings-window] .settings-sync-title > .save-dot { width: 8px; height: 8px; }
+[data-settings-window] .settings-files { margin: 0; padding: 0; list-style: none; }
+[data-settings-window] .settings-file { display: flex; align-items: center; gap: 12px; min-height: 44px; box-sizing: border-box; padding: 8px 0; }
+[data-settings-window] .settings-file + .settings-file { border-top: 1px solid var(--hairline-mid); }
+[data-settings-window] .settings-file-icon { display: grid; place-items: center; flex: none; width: 20px; color: var(--ink-muted); }
+[data-settings-window] .settings-file > .settings-row-words { flex: 1 1 auto; }
+[data-settings-window] .settings-file-name { color: var(--ink); font: 400 13px / 1.35 var(--font-ui); overflow-wrap: anywhere; }
+[data-settings-window] .settings-file > .settings-btn { flex: none; }
+
+/* Beside the slim rail the words have 306px of a 390px phone: less space round them, and a button or a choice too
+   wide to stand beside its words goes under them. */
+@media (max-width: 640px) {
+  [data-settings-window] .settings-form-row { grid-template-columns: minmax(0, 1fr); }
+  [data-settings-window] .settings-row { gap: 12px; }
+  [data-settings-window] .settings-row:has(> .settings-row-value > :is(.settings-btn, .p-seg)) { flex-wrap: wrap; row-gap: 10px; }
+  [data-settings-window] .settings-row:has(> .settings-row-value > :is(.settings-btn, .p-seg)) > .settings-row-words { flex: 1 1 100%; }
+  [data-settings-window] .settings-profile-row { grid-template-columns: minmax(0, 1fr); gap: 2px; }
+  [data-settings-window] .settings-account { flex-wrap: wrap; }
+  [data-settings-window] .settings-account > .settings-row-words { flex: 1 1 calc(100% - 48px); }
+  [data-settings-window] .settings-account > .settings-row-value:not(:empty) { flex: 1 1 100%; }
+  [data-settings-window] .settings-account .p-btn { width: 100%; }
 }

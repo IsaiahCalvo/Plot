@@ -1,6 +1,6 @@
 import { HUMAN_CHECK_WORDS, isHumanCheck, isNoAnswer, passwordMeetsRules, type PasswordOwner } from "./auth-flow.ts";
 
-/** Settings > General > Edit profile > "Change password (optional)": Survey's checks and words (AccountSettings.jsx, KAL-1001 E13). */
+/** Settings > Sign-in and security > Change password: Survey's checks and words (SettingsPasswordForm.jsx, KAL-1001 E13). */
 export type PasswordDraft = { readonly current: string; readonly next: string; readonly confirm: string };
 
 export const EMPTY_PASSWORD: PasswordDraft = { current: "", next: "", confirm: "" };
@@ -39,9 +39,4 @@ export function currentPasswordProblem(error: unknown): string {
 
 export function savedWords(changed: readonly string[], mailed: boolean): string {
   return `Your ${changed.join(" and ")} has been updated successfully.${mailed ? " A confirmation email has been sent." : ""}`;
-}
-
-/** The name went through and the password did not. */
-export function onlyNameSavedWords(problem: string): string {
-  return `Your name was saved. Your password was not changed. ${problem}`;
 }

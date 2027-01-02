@@ -297,7 +297,8 @@ describe("Home in Light (owner 2026-12-17: the Appearance choice stays, the same
   it("hovers a control on the ground with the ground's own step, so it shows in Light too", () => {
     // Each names its own press, darker than the hover: Light's press is the hover's grey (KAL-1001).
     expect(css).toContain(".home-dialog-btn:hover { background: var(--hover-ground); --press-fill: var(--pressed-ground); }");
-    expect(css).toContain('[data-rail-window-pop="settings"] .settings-tab:hover { background: var(--hover-ground); --press-fill: var(--pressed-ground); color: var(--ink); }');
+    expect(readFileSync("src/vendor/survey-feel/settingsRail.css", "utf8")).toContain(".settings-rail__item:hover { background: var(--hover-ground); color: var(--text-1); }");
+    expect(readFileSync("src/styles/account.css", "utf8")).toContain(".settings-rail__item { --press-fill: var(--pressed-ground); }");
     // A red button's hover is a different red in both modes.
     expect(css).toContain(".home-dialog-btn.is-danger:hover { border-color: var(--danger-fill-hover); background: var(--danger-fill-hover); }");
   });

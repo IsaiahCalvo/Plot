@@ -13,8 +13,8 @@ const titles = (html: string): string[] => [...html.matchAll(/<h3 class="setting
 afterEach(() => setAccountSource(() => ({ available: false, email: null })));
 
 describe("the Settings window", () => {
-  it("lists Survey's sections in Survey's order, and leaves Subscription out (KAL-1001 E6, E7, E8)", () => {
-    expect(settingsSections().map((one) => one.label)).toEqual(["General", "Annotations", "Connected services", "Crash reports", "Privacy"]);
+  it("lists the suite's sections in the suite's order, and leaves Subscription out (KAL-1001 E6, KAL-1088)", () => {
+    expect(settingsSections().map((one) => one.label)).toEqual(["General", "Annotations", "Connected services", "Privacy"]);
     const html = settingsWindowHtml();
     expect(html).toContain('data-rail-window-pop="settings"');
     expect(html).toContain(">Settings</h2>");

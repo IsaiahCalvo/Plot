@@ -20,6 +20,7 @@ const READS_AGAIN = [
   "[data-project-assets-again]",
   "[data-project-people-again]",
   "[data-settings-again]",
+  '[data-settings-act="security-again"]',
   "[data-team-again]",
   '[data-company-act="log-again"]',
 ].join(",");

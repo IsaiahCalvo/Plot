@@ -106,6 +106,11 @@ OneDrive, SharePoint and Google Drive, and the lists it keeps on the device
 `src/suite/drive-source.ts` reads the drives, and `src/suite/file-lists.ts`
 holds the lists of the account signed in.
 
+`settingsSections.js`, `settingsRail.css`, `settingsSecurity.js` and `settingsSync.js` (Survey's
+`src/home/`) are Settings: its sections and the rail they stand in, and the rows and words of Sign-in and
+security and of Sync (KAL-1088). `src/shell/settings-window.ts`, `settings-security.ts` and
+`settings-sync.ts` draw them.
+
 - Never edit the `.js` or `.css` files here. Change them in Survey, then copy them in:
   `node scripts/sync-survey-feel.mjs ../Survey`.
 - `manifest.json` records Survey's commit and each file's SHA-256. The test

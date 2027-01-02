@@ -182,7 +182,7 @@ export async function measure(page, where, out, done) {
 }
 
 const HOME = ["Projects", "Templates", "Library", "Archive"];
-const SETTINGS = ["General", "Annotations", "Connected services", "Company", "Crash reports", "Privacy"];
+const SETTINGS = ["General", "Sign-in and security", "Annotations", "Connected services", "Sync", "Company", "Privacy"];
 
 async function home(w, out, done) {
   const { page } = w;
@@ -225,7 +225,7 @@ async function chooseSettings(w, out, done) {
   await page.locator("[role=menu]").getByText(/^Settings/).first().click();
   await sleep(400);
   for (const name of SETTINGS) {
-    const tab = page.locator("[data-settings-window]").getByRole("tab", { name, exact: true }).or(page.locator("[data-settings-window] .settings-tab", { hasText: name })).first();
+    const tab = page.locator("[data-settings-window]").getByRole("tab", { name, exact: true }).first();
     if (!(await tab.count())) continue;
     if (!(await tab.click({ timeout: 3000 }).then(() => true, () => false))) { out.all += 1; out.wrong.push(`Settings, ${name}: can't be opened`); continue; }
     await sleep(300);
