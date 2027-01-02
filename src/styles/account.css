@@ -667,6 +667,10 @@
   [data-settings-window] .settings-profile-row { grid-template-columns: minmax(0, 1fr); gap: 2px; }
   [data-settings-window] .settings-account { flex-wrap: wrap; }
   [data-settings-window] .settings-account > .settings-row-words { flex: 1 1 calc(100% - 48px); }
-  [data-settings-window] .settings-account > .settings-row-value:not(:empty) { flex: 1 1 100%; }
+  [data-settings-window] .settings-account > .settings-row-value { flex: 1 1 100%; }
+  [data-settings-window] .settings-account > .settings-row-value:empty { display: none; }
+  [data-settings-window] .settings-btn-group { flex-wrap: wrap; }
+  /* The smallest phone: three choices still fit their row. */
+  [data-settings-window] .settings-row .p-seg-btn { padding-inline: clamp(6px, 2.6vw, 10px); }
   [data-settings-window] .settings-account .p-btn { width: 100%; }
 }
