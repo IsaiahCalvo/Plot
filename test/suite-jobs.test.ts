@@ -82,7 +82,8 @@ describe("what Plot sends to Survey's list", () => {
     expect(jobsToSend([local("Collier", { jobId: J1, projectId: P1 }, "r2")], [archived], projects, new Map([[J1, "r1"]]))).toEqual([]);
     // Plot keeps the archived ones in a list of their own: every send reads both.
     const sends = readFileSync("src/suite/suite-main.ts", "utf8").match(/jobsToSend\(local, [^)]*\)?/g)!;
-    expect(sends).toHaveLength(3);
+    // The fourth is Settings > Sync, which counts what still waits (KAL-1088).
+    expect(sends).toHaveLength(4);
     for (const send of sends) expect(send).toContain("listed(");
   });
 

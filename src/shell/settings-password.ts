@@ -15,7 +15,7 @@ export function passwordFormHtml(input: { off: boolean; ready: boolean; rulesOpe
   const field = (which: keyof PasswordDraft, label: string, auto: string, after = "") =>
     `<div class="settings-form-group"><label for="settings-password-${which}">${label}</label><input id="settings-password-${which}" type="password" data-settings-password="${which}" autocomplete="${auto}"${off}>${after}</div>`;
   return `<form class="settings-password" aria-label="Change password" data-settings-password-form novalidate>
-      <input type="email" name="username" autocomplete="username" value="${esc(input.owner.email ?? "")}" readonly hidden>
+      <input type="email" data-kind="text" name="username" autocomplete="username" value="${esc(input.owner.email ?? "")}" readonly hidden>
       ${field("current", "Current password", "current-password")}
       ${field("next", "New password", "new-password", `<div class="settings-rules" data-settings-rules>${passwordRulesLineHtml(input.draft.next, input.owner, input.rulesOpen)}</div>`)}
       ${field("confirm", "Confirm new password", "new-password")}
