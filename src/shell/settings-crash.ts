@@ -23,7 +23,7 @@ function when(iso: string): string {
 
 export function crashReportsHtml(): string {
   const notes = readCrashReports();
-  const words = `When Plot crashes on this device, a short note is kept here (the last 20). ${sendsNothing() ? "Nothing is sent anywhere." : "While Send usage statistics is on in Privacy, we get a copy with no names, emails, file names or drawings."}`;
+  const words = `When Plot crashes on this device, a short note is kept here (the last 20). ${sendsNothing() ? "Nothing is sent anywhere." : "While Send usage statistics is on, we get a copy with no names, emails, file names or drawings."}`;
   const buttons = notes.length ? `${button("Copy", 'data-settings-act="copy-crashes"')}${button("Clear", 'data-settings-act="clear-crashes"')}` : "";
   const list = notes.length
     ? `<ul class="settings-crash-list">${[...notes]

@@ -174,7 +174,9 @@ const SYMBOLS: ReadonlyMap<IconName, { readonly box: string; readonly body: stri
 
 /** Painted once per frame, so every `<use>` above has something to point at. */
 export function renderIconSpriteHtml(): string {
-  const symbols = [...SYMBOLS].map(([name, { box, body }]) => `<symbol id="ic-${name}" viewBox="${box}">${body}</symbol>`).join("");
+  // `.ic` strokes what it draws. Survey's glyphs say their own lines, so a part that is only filled (the gear, a dot)
+  // takes none from Plot, or it reads heavier than in Survey.
+  const symbols = [...SYMBOLS].map(([name, { box, body }]) => `<symbol id="ic-${name}" viewBox="${box}"${name in SUITE_ICONS ? ' stroke="none"' : ""}>${body}</symbol>`).join("");
   return `<svg class="icon-sprite" width="0" height="0" aria-hidden="true" focusable="false"><defs>${symbols}</defs></svg>`;
 }
 

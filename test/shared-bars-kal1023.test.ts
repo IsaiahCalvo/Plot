@@ -12,7 +12,7 @@ describe("the parts Plot shares with Survey and Walkthru (KAL-1023)", () => {
     const sprite = renderIconSpriteHtml();
     for (const [name, { box, body }] of Object.entries(SUITE_ICONS)) {
       expect(sprite.split(`id="ic-${name}"`), name).toHaveLength(2);
-      expect(sprite, name).toContain(`<symbol id="ic-${name}" viewBox="${box}">${body}</symbol>`);
+      expect(sprite, name).toContain(`<symbol id="ic-${name}" viewBox="${box}" stroke="none">${body}</symbol>`); // no line of Plot's own on a filled part
     }
     expect(new Set(iconNames()).size).toBe(iconNames().length);
   });
