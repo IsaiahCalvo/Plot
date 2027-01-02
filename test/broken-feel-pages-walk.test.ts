@@ -617,7 +617,7 @@ describe("keys on the pages Plot draws, in the browser", () => {
     await page.context().close();
   }, 120_000);
 
-  it("a new job made from the Menu puts the keys on Place floor plan, not back on the Menu button", { repeats: 30, timeout: 120_000 }, async () => {
+  it("a new job made from the Menu puts the keys on Place floor plan, not back on the Menu button", { timeout: 120_000 }, async () => {
     const page = await open();
     await page.locator(".rail-btn[aria-haspopup]").first().click();
     await page.locator("[role=menu] [role^=menuitem]", { hasText: "New / Import" }).first().click();

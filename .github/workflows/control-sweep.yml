@@ -1,19 +1,26 @@
 name: Control sweep
-# TEMPORARY on this branch (KAL-1088): pictures of Settings. Put back before the pull request is ready.
+# TEMPORARY on this branch (KAL-1088). Put back before the pull request is ready.
 on:
   workflow_dispatch:
 permissions:
   contents: read
 jobs:
-  shots:
+  walk:
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        n: [1, 2, 3, 4]
+        ref: ["", claude/gallant-brahmagupta-12ilw6]
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ matrix.ref }}
       - uses: actions/setup-node@v4
         with:
           node-version: 22
           cache: npm
       - run: npm ci --no-audit --no-fund
       - run: npx playwright install --with-deps chromium
-      - run: npx vitest run --project walks test/broken-feel-pages-walk.test.ts -t "Place floor plan, not back"
+      - run: npx vitest run --project walks test/broken-feel-pages-walk.test.ts
