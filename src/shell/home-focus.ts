@@ -35,3 +35,23 @@ export function focusByKey(key: string | null): boolean {
   el.focus({ preventScroll: true });
   return document.activeElement === el;
 }
+
+/**
+ * A field he is typing in, in a window the paint makes again (New Document): found again by its id, with the caret
+ * where it was. The window's focus trap gives the keys back a moment after a paint, with every word picked, so what
+ * he typed in that moment was lost, and Enter with it.
+ */
+export function typingSpot(): () => void {
+  const el = document.activeElement;
+  if (!(el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement) || !el.id || !el.closest('[aria-modal="true"]')) return () => {};
+  const { id, selectionStart, selectionEnd, selectionDirection } = el;
+  return () => {
+    // The same field is still there, or something took the keys on purpose.
+    const now = document.activeElement;
+    if (now && now !== document.body && now.isConnected) return;
+    const again = document.getElementById(id);
+    if (!(again instanceof HTMLInputElement || again instanceof HTMLTextAreaElement) || again.disabled || !again.closest('[aria-modal="true"]')) return;
+    again.focus({ preventScroll: true });
+    if (selectionStart !== null) again.setSelectionRange(selectionStart, selectionEnd, selectionDirection ?? undefined);
+  };
+}

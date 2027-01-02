@@ -489,7 +489,7 @@ import { homeConfirm, homePrompt, openHomeDialog } from "./shell/home-dialog.ts"
 import { captureListRows, listsThatGrew } from "./shell/list-glide.ts";
 import { hideHomeToast, homeUndoIsUp, showHomeToast } from "./shell/home-toast.ts";
 import { fadeHomeFills, homeFills } from "./shell/home-fade.ts";
-import { focusByKey, focusKeyOf } from "./shell/home-focus.ts";
+import { focusByKey, focusKeyOf, typingSpot } from "./shell/home-focus.ts";
 import { openMoveCopyDialog } from "./shell/home-move-copy.ts";
 import { failureWords } from "./vendor/survey-feel/failureWords.js";
 import { freeCopyName } from "./vendor/survey-feel/home/projectNameRules.js";
@@ -5465,6 +5465,7 @@ function render(): void {
   // Home's rows fade between picked and not, as Survey's, though each paint makes them new (home-fade.ts).
   const fills = state.document ? null : homeFills();
   const focused = state.document ? null : focusKeyOf(document.activeElement);
+  const restoreTyping = typingSpot();
   measureSettleAhead(app);
   const settleTabs = aroundTabPaint();
   painting = true;
@@ -5476,6 +5477,7 @@ function render(): void {
     dropSettleAhead();
     restoreStill();
     restoreScroll();
+    restoreTyping();
   }
   if (paintOwed) {
     paintOwed = false;
@@ -6549,6 +6551,13 @@ function bind(): void {
   }
   document.querySelector<HTMLInputElement>("#project-site")?.addEventListener("input", (event) => {
     createExtras.site = (event.target as HTMLInputElement).value;
+  });
+  // Kept as he types: a paint while the window is up emptied both.
+  document.querySelector<HTMLInputElement>("#systems-description")?.addEventListener("input", (event) => {
+    createExtras.systemsDescription = (event.target as HTMLInputElement).value;
+  });
+  document.querySelector<HTMLInputElement>("#job-number")?.addEventListener("input", (event) => {
+    createExtras.jobNumber = (event.target as HTMLInputElement).value;
   });
 
   document.querySelector("#create-form")?.addEventListener("submit", (event) => {
@@ -13258,6 +13267,8 @@ function openCreateDialog(template?: string, title?: string, plan: File | null =
   nameFollowsFolder = state.projectName.trim() === "" || state.projectName === state.jobFolder;
   resetCreateShare(createIn);
   createExtras.site = "";
+  createExtras.systemsDescription = "";
+  createExtras.jobNumber = "";
   resetJobTemplateStart(template);
   bindJobTemplates();
   void refreshJobTemplates();
