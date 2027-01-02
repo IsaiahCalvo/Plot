@@ -2982,6 +2982,8 @@ a.home-dialog-btn { display: inline-flex; align-items: center; box-sizing: borde
     padding-bottom: calc(18px + env(safe-area-inset-bottom, 0px));
     background: var(--panel);
   }
+  /* A card is a well in the sheet, as in Survey and Walkthru on a phone. */
+  [data-rail-window-pop="settings"] .settings-account { background: var(--desk); }
 }
 @media (max-width: 640px) {
   [data-rail-window-pop="settings"] .settings-panes { padding-inline: 14px; }
