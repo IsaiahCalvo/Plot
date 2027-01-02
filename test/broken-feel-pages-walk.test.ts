@@ -617,7 +617,7 @@ describe("keys on the pages Plot draws, in the browser", () => {
     await page.context().close();
   }, 120_000);
 
-  it("a new job made from the Menu puts the keys on Place floor plan, not back on the Menu button", async () => {
+  it("a new job made from the Menu puts the keys on Place floor plan, not back on the Menu button", { repeats: 30, timeout: 120_000 }, async () => {
     const page = await open();
     await page.locator(".rail-btn[aria-haspopup]").first().click();
     await page.locator("[role=menu] [role^=menuitem]", { hasText: "New / Import" }).first().click();
@@ -639,7 +639,7 @@ describe("keys on the pages Plot draws, in the browser", () => {
     expect(await page.evaluate(() => document.activeElement?.matches("[data-viewport-empty] input[type=file]") ?? false)).toBe(true);
     expect(await page.locator("[role=menu]:visible").count()).toBe(0);
     await page.context().close();
-  }, 120_000);
+  });
 
   it("a left panel opened with its Alt key takes the keys, on its first control and not on Close", async () => {
     const page = await open();
