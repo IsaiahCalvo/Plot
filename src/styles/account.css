@@ -671,6 +671,6 @@
   [data-settings-window] .settings-account > .settings-row-value:empty { display: none; }
   [data-settings-window] .settings-btn-group { flex-wrap: wrap; }
   /* The smallest phone: three choices still fit their row. */
-  [data-settings-window] .settings-row .p-seg-btn { padding-inline: clamp(6px, 2.6vw, 10px); }
+  [data-settings-window] .settings-row .p-seg-btn { padding-inline: clamp(6px, calc(5vw - 10px), 10px); }
   [data-settings-window] .settings-account .p-btn { width: 100%; }
 }
