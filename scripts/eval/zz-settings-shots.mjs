@@ -22,7 +22,7 @@ const measure = (page) => page.evaluate(() => {
   };
 });
 const openSettings = async (page) => {
-  await page.locator('[aria-label="Open account menu"]:visible').first().click();
+  await page.locator('[data-home-profile-chip]:visible').first().click();
   await sleep(300);
   await page.locator("[role=menu]:visible").getByText(/^Settings/).first().click();
   await page.locator("[data-settings-window]").waitFor({ state: "visible" });
@@ -42,6 +42,8 @@ const run = async (name, light, signedIn = true) => {
     });
     await w.home();
     if (signedIn) await server.signIn(page);
+    await page.goto(b.start);
+    await page.waitForSelector("html[data-booted]", { state: "attached" });
     await page.evaluate(() => {
       const job = Object.values(globalThis.__plotSiteJobs()).map((kept) => (kept.document ?? kept).project)[0];
       localStorage.setItem(`plot.excel-link:${job.id}`, JSON.stringify({ driveId: "d", itemId: "i", eTag: "1", name: "Sample School Schedules.xlsx", webUrl: "https://example.sharepoint.com/a.xlsx" }));
@@ -120,6 +122,6 @@ const run = async (name, light, signedIn = true) => {
   }
   await w.shut();
 };
-const all = [["web"], ["web", true], ["phone"], ["phone", true], ["phone", false, false], ["web", true, false], ["small"], ["side"], ["tablet", true]];
+const all = [["web"], ["phone"], ["small"]];
 await Promise.all([0, 1, 2].map(async (lane) => { for (const one of all.filter((_, at) => at % 3 === lane)) await run(...one); }));
 await b.shut();
